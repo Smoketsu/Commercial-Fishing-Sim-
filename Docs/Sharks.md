@@ -52,6 +52,7 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Threat.Left`, `Next` | ticks | Time left in this stage, and until the next bite |
 | `SharkView.Shallow`, `Deep` | 0.36, 3 m | Depth of a shark's middle with its fin showing, and when it is hidden or passes under the boat. At 0.36, 0.26 m of fin shows, the height Nate approved |
 | `SharkView.Cut` | 0.62 m | Depth at which the fin is under. Its label and white water are gone by then |
+| `SharkView.Fore` | 0.37 m | How far the fin is ahead of the body's middle at the water. The white water and the label use it |
 | `SharkView.rest`, `skin` | set at the start | The tail's straight position in the model, and the model's paint with a least brightness, so that a dark fin shows on a dark sea |
 | `Threat.Losses` | count | Fish taken so far |
 | `Threat.Bait` | yes or no | The net holds fish they can reach |

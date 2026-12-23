@@ -16,6 +16,7 @@ namespace Minnow
         const float Shallow=.36f;       // Depth of the body's middle with .26 m of fin showing, metres. The height Nate approved.
         const float Deep=3;             // Depth when hidden or passing under the boat, metres.
         const float Cut=.62f;           // Depth at which the fin is under, metres. Its tip is .62 m above the body's middle.
+        const float Fore=.37f;          // How far the fin is ahead of the body's middle where it meets the water, metres.
         // Rows of the white water, front to back: metres behind the fin, half width in metres, and thickness of the foam.
         static readonly float[] Back={-.9f,-.4f,.2f,1,2,3.4f,5},Half={.12f,.38f,.5f,.55f,.6f,.7f,.8f},Froth={0,1.2f,1.6f,1.3f,.9f,.45f,0};
 
@@ -74,7 +75,7 @@ namespace Minnow
             float strength=Mathf.Clamp01((Cut-depth[i])/(Cut-Shallow)); // Fades as the fin goes under.
             for(int row=0;row<Back.Length;row++)
             {
-                float a=angle-Back[row]/Mathf.Max(reach,2);
+                float a=angle+(Fore-Back[row])/Mathf.Max(reach,2);
                 var side=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a)); // Outward from the circle.
                 var p=centre+side*reach;
                 if(strength>0)
@@ -99,7 +100,7 @@ namespace Minnow
             for(int i=0;i<Pack;i++)
             {
                 float facing=Vector3.Dot(eye.forward,(fins[i]-eye.position).normalized);
-                if(depth[i]>Cut || facing<=best)continue;
+                if(depth[i]>=Cut || facing<=best)continue;
                 best=facing;point=fins[i]+Vector3.up*.6f;
             }
             return best>-2;
@@ -156,10 +157,11 @@ namespace Minnow
                 bool under=Mathf.Abs(deck.x)<3.6f && Mathf.Abs(deck.z)<8; // It would swim through the boat.
                 depth[i]=Mathf.MoveTowards(depth[i],under || !here?Deep:Shallow,dt*1.6f);
                 p.y=ocean.DisplayPlane(p.N(),out var slope);
-                fins[i]=p;
+                var sea=p; // The water above the body's middle.
                 p.y-=depth[i];
                 float beat=Time.time*(t.Stage==ThreatStage.Attack?9:5)+i*2; // Phase of the tail stroke.
                 bodies[i].SetPositionAndRotation(p,Quaternion.FromToRotation(Vector3.up,slope)*Quaternion.Euler(0,-angle*Mathf.Rad2Deg+4*Mathf.Sin(beat),0));
+                fins[i]=sea+bodies[i].forward*Fore;
                 // Turned about the body's upright axis. The model's hinge is good for 25 degrees each way.
                 if(tails[i])tails[i].rotation=bodies[i].rotation*Quaternion.Euler(0,-22*Mathf.Sin(beat-.8f),0)*rest;
                 Wash(i,angle,reach,ocean);

@@ -50,7 +50,14 @@ namespace Minnow
             Assert.That(trial.SharkDrill(),Is.False,"no second pack while one is here");
             var pack=trial.view.hull.Find("Sharks");
             Assert.That(pack && pack.gameObject.activeSelf,Is.True,"fins shown");
-            for(int i=1;i<=3;i++)Assert.That(pack.Find("Shark "+i+"/Porbeagle/Tail"),Is.Not.Null,"the detailed model and its tail");
+            for(int i=1;i<=3;i++)
+            {
+                Assert.That(pack.Find("Shark "+i+"/Porbeagle/Tail"),Is.Not.Null,"the detailed model and its tail");
+                var parts=pack.Find("Shark "+i).GetComponentsInChildren<Renderer>(true); // Body and tail.
+                Assert.That(parts.Length>=2 && System.Array.TrueForAll(parts,r=>r.gameObject.activeInHierarchy && r.enabled && !r.forceRenderingOff),
+                    Is.True,"every part of shark "+i+" is drawn");
+            }
+            Vector3 Tip(Transform shark)=>shark.TransformPoint(new Vector3(0,.62f,.26f)); // Top of its fin, world metres.
             Assert.That(pack.GetComponentsInChildren<Collider>(true),Is.Empty);
             var view=Field("sharks").GetValue(trial);
             var middle=(Vector3)view.GetType().GetField("centre",Private).GetValue(view); // Middle of their circle.
@@ -63,7 +70,7 @@ namespace Minnow
             {
                 for(int i=1;i<=3;i++)
                 {
-                    var tip=pack.Find("Shark "+i).position+Vector3.up*.62f; // Top of its fin.
+                    var tip=Tip(pack.Find("Shark "+i));
                     var at=trial.eyes.WorldToViewportPoint(tip);
                     bool above=tip.y>trial.ocean.DisplayHeight(tip.N())+.1f;
                     if(above && at.z>0 && at.x>.1f && at.x<.9f && at.y>.1f && at.y<.8f)return true;
@@ -92,7 +99,8 @@ namespace Minnow
             for(int i=1;i<=3;i++)
             {
                 var shark=pack.Find("Shark "+i);
-                float over=shark.position.y+.62f-trial.ocean.DisplayHeight(shark.position.N());
+                var tip=Tip(shark);
+                float over=tip.y-trial.ocean.DisplayHeight(tip.N());
                 if(over>best){best=over;nearest=shark;}
             }
             for(int i=0;i<20;i++) // Let the picture settle, keeping beside it.
