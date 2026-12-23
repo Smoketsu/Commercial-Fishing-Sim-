@@ -130,7 +130,7 @@ namespace Minnow
         // shortcut: nine draws for each text, move to a font shader if the readouts ever show up in the frame time.
         void Outlined(Rect bounds,GUIContent words,GUIStyle style,Color color)
         {
-            float rim=style.fontSize>=20?2.6f:2;          // Width of the outline.
+            float rim=style.fontSize>=16?2.6f:2;          // Width of the outline.
             var dark=deep;dark.a=contrast;                // The player's setting.
             style.normal.textColor=dark;
             for(int i=0;i<8;i++)

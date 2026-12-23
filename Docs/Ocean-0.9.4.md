@@ -12,7 +12,7 @@ Wave heights are unchanged, so boats float and handle as before in steady weathe
 | --- | --- | --- |
 | `waterColor` | .045, .16, .175 | Color of light coming back out of the water. |
 | `waterGlow` | .30, .75, .80 | How much of it shows everywhere (x), on high water (y) and on steep crests (z). |
-| `foamShare` | .65 | Share of whitecaps drawn in a full storm. Calm and middle seas keep all of theirs. |
+| `foamShare` | .65 | Share of whitecaps drawn in a full storm. Calm and middle seas keep all of theirs by day. At night `Whitecaps` takes away as much as a calm sea has, because under lamps it looked like pale animals. |
 | `glassCut` | .018 | Roughness added to the surface so it mirrors less like glass. |
 | `settleSeconds` | 12 | Seconds for the swell to fall one sea state after the wind drops. Shelter from land still uses `blendSeconds`. |
 | `lightSeconds` | 6 | Seconds for sun, sky, fog and exposure to reach a new weather. |

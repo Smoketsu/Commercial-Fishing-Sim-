@@ -93,6 +93,8 @@ namespace Minnow
         Vector3 Profile(float strength)=>strength<1 ? Vector3.Lerp(settings.calm,settings.moderate,strength)
             : Vector3.Lerp(settings.moderate,settings.rough+settings.stormLift,strength-1);
 
+        // HDRP's foam for an amount from the profile. The little that a calm sea has looks like pale animals under lamps, so nights go without it.
+        float Whitecaps(float amount)=>Mathf.Clamp(Night?amount-1.2f*settings.calm.z:amount,.001f,1);
         void Bands()
         {
             var a=Profile(Severity);
@@ -106,14 +108,14 @@ namespace Minnow
                 water.largeBand0Multiplier=Mathf.Clamp01(a.x*smoothGain*swell);
                 water.largeBand1Multiplier=Mathf.Clamp01(wind.y*smoothGain*chop);
                 float share=Mathf.Lerp(1,settings.foamShare,shortSea-1); // Only a sea above the middle state loses foam.
-                water.simulationFoamAmount=Mathf.Clamp(wind.z*share*chop,.001f,1);
+                water.simulationFoamAmount=Whitecaps(wind.z*share*chop);
                 water.startSmoothness=.966f-settings.glassCut-.025f*shortSea-.02f*(chop-1);
                 return;
             }
             float group=Mathf.Sin(.43f*t)*Mathf.Sin(.19f*t+1.7f);
             water.largeBand0Multiplier=Mathf.Clamp01(a.x*smoothGain*(1+.045f*group));
             water.largeBand1Multiplier=Mathf.Clamp01(a.y*smoothGain*(1+.085f*group));
-            water.simulationFoamAmount=Mathf.Clamp(a.z*(1+.15f*group),.001f,1);
+            water.simulationFoamAmount=Whitecaps(a.z*(1+.15f*group));
             water.startSmoothness=.966f-.025f*Severity-.007f*group;
         }
 
