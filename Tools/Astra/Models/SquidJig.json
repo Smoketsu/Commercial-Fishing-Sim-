@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "One squid jig, 0.10 m long, hanging along -Z from its top eye at the origin. One mesh, one material.",
+  "tris": 700,
+  "stats": {
+    "triangles": 690,
+    "width_m": 0.022,
+    "depth_m": 0.023,
+    "height_m": 0.1,
+    "base_z_m": -0.097,
+    "texture_used": 0.457
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}
