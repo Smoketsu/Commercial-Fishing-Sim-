@@ -9,7 +9,7 @@ namespace Minnow
     // This file starts the Ice Strait practice, carries orders and ice between players, and shows keys and prompts.
     public sealed partial class SeaTrial
     {
-        public const ushort IcePracticeProtocol=235;
+        public const ushort IcePracticeProtocol=244;
         bool iceRequest;              // The next connection is the Ice Strait practice. Set only while Connect runs.
         bool icePractice;             // Hosting or joining that practice, without a company.
         IceState iceSeen;             // What this screen knows about the ice. Null on a trip without any.
