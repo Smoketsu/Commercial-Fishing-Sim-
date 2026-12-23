@@ -228,14 +228,21 @@ namespace Minnow
                         w.Crew[1].Board(table+new V(i%7-3,0,i/7-3)*.2f); // Close by, where the table is the nearest thing to use.
                         if(Deck.Nearby(w.Crew[1].Pos,w.Crew[1].Mode,w.Cargo)==Fixture.Chart)break;
                     }
-                    keys[1].Panel=1;Tick(200);d=w.Mate.Display;
+                    int lease=d.Lease;   // Goes up with each new owner, so an order meant for the last one is refused.
+                    keys[1].Panel=1;Tick(1);d=w.Mate.Display;
+                    Check(w.Readings.Navigator==2 && d.Focus.Progress==100 && d.Lease!=lease,boat+" the table keeps the driver's find");
+                    Tick(200);d=w.Mate.Display;
                     Check(w.Readings.Navigator==2 && d.Cone==cone && d.Focus.Progress==100,boat+" table first");
                     Check(w.PlotRequest(2,Plot.Mark,0,default,d.Revision,d.Lease,d.Focus.Number,f),"mark from the table");
                     keys[1].Panel=0;Tick(1);
-                    Check(w.Readings.Navigator==0 && w.Mate.Display.Cone>cone && w.Mate.Display.MarkNumber>0,"back to the driver, mark kept");
+                    Check(w.Readings.Navigator==0 && w.Mate.Display.Cone>cone && w.Mate.Display.MarkNumber>0 && w.Mate.Display.Focus.Progress==100,"back to the driver, mark kept");
                     // Both gone: the sonar stops.
                     w.Act(0,ActionKey.Use,f);Tick(1);
                     Check(w.Pilot==0 && w.Mate.Display.Focus.Progress==0,"wheel left");
+                    // A driver with Fish Sign needs 120 ticks instead of 150. The find stays with someone who would need longer.
+                    w.Duties[0].Skills.Pick[1]=0;w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,f);Tick(125);
+                    keys[1].Panel=1;Tick(1);
+                    Check(w.Pilot==1 && w.Readings.Navigator==2 && w.Mate.Display.Focus.Progress==100,boat+" quick find kept");
                 }
                 finally{Deck.Use(Boat.TinMinnow);}
             }
@@ -253,7 +260,7 @@ namespace Minnow
             bool Mark(ulong who)=>w.PlotRequest(who,Plot.Mark,0,default,d.Revision,d.Lease,d.Focus.Number,f);
             Check(w.Readings.Navigator==1 && !Mark(2)&&Mark(1)&&!Mark(1),"Mark lease");
             var saved=w.Mate.Display.Mark;
-            keys[0].Panel=0;Tick();Check(!Mark(1)&&w.Readings.Navigator==2&&w.Readings.Confidence<2,"Seat migration");
+            keys[0].Panel=0;Tick();Check(!Mark(1)&&w.Readings.Navigator==2&&w.Readings.Confidence==100,"Seat migration");
             keys[1].Panel=0;
             f=NavHull(s.Center+At(13,1.5f));
             for(int i=0;i<2;i++){w.Crew[i].Board(Deck.Casting(0));keys[i].Yaw=w.Crew[i].Yaw=-90;}

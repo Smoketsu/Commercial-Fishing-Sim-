@@ -7,7 +7,7 @@ namespace Minnow
     {
         Plotter helmSonar;       // Draws it. Separate from the chart, which keeps its own picture.
         Texture2D sonarScreen;
-        int sonarTick=-1;        // Chart update shown now, so the picture is drawn once for each.
+        float sonarDue;          // When to draw it again, seconds. About six times a second, like the chart.
         bool showSonar=true;     // The player's own setting, in the menu.
         // Moving fish only. The chart has to have arrived, and the trip summary uses the same corner.
         bool SonarAtHelm(bool pilot,bool summary)=>showSonar && pilot && !menu && !summary && !wheel &&
@@ -26,9 +26,9 @@ namespace Minnow
                 sonarScreen=new Texture2D(Plotter.SonarW,Plotter.SonarH,TextureFormat.RGBA32,false)
                     {name="Helm sonar",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
             }
-            if(sonarTick!=plot.Tick)
+            if(Time.unscaledTime>=sonarDue)
             {
-                sonarTick=plot.Tick;
+                sonarDue=Time.unscaledTime+.16f;
                 var p=plot;                           // p.Cone, p.Reach: the sonar's width and depth. Zero before the first scan.
                 if(p.Cone==0){p.Cone=64;p.Reach=120;}
                 helmSonar.Sonar(latest.Hull,p);
