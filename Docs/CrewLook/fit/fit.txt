@@ -1,0 +1,435 @@
+Legs-00 row 1 col 1: Fisherman oilskins wonky bulb grin none none none
+Legs-00 row 2 col 1: Fisherman lifevest worried droop beam none none none
+Legs-00 row 3 col 1: Fisherman raincoat wide button buck none none none
+Legs-01 row 1 col 1: Fisherman holiday sleepy hook grump none none none
+Legs-01 row 2 col 1: Beanpole oilskins fierce spud whistle none none none
+Legs-01 row 3 col 1: Beanpole lifevest wonky bulb blep none none none
+Legs-02 row 1 col 1: Beanpole raincoat worried droop grin none none none
+Legs-02 row 2 col 1: Beanpole holiday wide button beam none none none
+Legs-02 row 3 col 1: Nugget oilskins sleepy hook buck none none none
+Legs-03 row 1 col 1: Nugget lifevest fierce spud grump none none none
+Legs-03 row 2 col 1: Nugget raincoat wonky bulb whistle none none none
+Legs-03 row 3 col 1: Nugget holiday worried droop blep none none none
+Glance-04 row 1 col 1: Fisherman oilskins wide button grin none none mackerel
+Glance-04 row 1 col 2: Fisherman oilskins sleepy hook beam beard fringe duck
+Glance-04 row 1 col 3: Fisherman oilskins fierce spud buck walrus shaggy none
+Glance-04 row 1 col 4: Fisherman oilskins wonky bulb grump handlebar none souwester
+Glance-04 row 2 col 1: Fisherman oilskins worried droop whistle goatee fringe beanie
+Glance-04 row 2 col 2: Fisherman oilskins wide button blep chops shaggy goggles
+Glance-04 row 2 col 3: Fisherman lifevest sleepy hook grin none none captain
+Glance-04 row 2 col 4: Fisherman lifevest fierce spud beam beard fringe mackerel
+Glance-04 row 3 col 1: Fisherman lifevest wonky bulb buck walrus shaggy duck
+Glance-04 row 3 col 2: Fisherman lifevest worried droop grump handlebar none none
+Glance-04 row 3 col 3: Fisherman lifevest wide button whistle goatee fringe souwester
+Glance-04 row 3 col 4: Fisherman lifevest sleepy hook blep chops shaggy beanie
+Glance-05 row 1 col 1: Fisherman raincoat fierce spud grin none none goggles
+Glance-05 row 1 col 2: Fisherman raincoat wonky bulb beam beard fringe captain
+Glance-05 row 1 col 3: Fisherman raincoat worried droop buck walrus shaggy mackerel
+Glance-05 row 1 col 4: Fisherman raincoat wide button grump handlebar none duck
+Glance-05 row 2 col 1: Fisherman raincoat sleepy hook whistle goatee fringe none
+Glance-05 row 2 col 2: Fisherman raincoat fierce spud blep chops shaggy souwester
+Glance-05 row 2 col 3: Fisherman holiday wonky bulb grin none none beanie
+Glance-05 row 2 col 4: Fisherman holiday worried droop beam beard fringe goggles
+Glance-05 row 3 col 1: Fisherman holiday wide button buck walrus shaggy captain
+Glance-05 row 3 col 2: Fisherman holiday sleepy hook grump handlebar none mackerel
+Glance-05 row 3 col 3: Fisherman holiday fierce spud whistle goatee fringe duck
+Glance-05 row 3 col 4: Fisherman holiday wonky bulb blep chops shaggy none
+Glance-06 row 1 col 1: Beanpole oilskins worried droop grin none none souwester
+Glance-06 row 1 col 2: Beanpole oilskins wide button beam beard fringe beanie
+Glance-06 row 1 col 3: Beanpole oilskins sleepy hook buck walrus shaggy goggles
+Glance-06 row 1 col 4: Beanpole oilskins fierce spud grump handlebar none captain
+Glance-06 row 2 col 1: Beanpole oilskins wonky bulb whistle goatee fringe mackerel
+Glance-06 row 2 col 2: Beanpole oilskins worried droop blep chops shaggy duck
+Glance-06 row 2 col 3: Beanpole lifevest wide button grin none none none
+Glance-06 row 2 col 4: Beanpole lifevest sleepy hook beam beard fringe souwester
+Glance-06 row 3 col 1: Beanpole lifevest fierce spud buck walrus shaggy beanie
+Glance-06 row 3 col 2: Beanpole lifevest wonky bulb grump handlebar none goggles
+Glance-06 row 3 col 3: Beanpole lifevest worried droop whistle goatee fringe captain
+Glance-06 row 3 col 4: Beanpole lifevest wide button blep chops shaggy mackerel
+Glance-07 row 1 col 1: Beanpole raincoat sleepy hook grin none none duck
+Glance-07 row 1 col 2: Beanpole raincoat fierce spud beam beard fringe none
+Glance-07 row 1 col 3: Beanpole raincoat wonky bulb buck walrus shaggy souwester
+Glance-07 row 1 col 4: Beanpole raincoat worried droop grump handlebar none beanie
+Glance-07 row 2 col 1: Beanpole raincoat wide button whistle goatee fringe goggles
+Glance-07 row 2 col 2: Beanpole raincoat sleepy hook blep chops shaggy captain
+Glance-07 row 2 col 3: Beanpole holiday fierce spud grin none none mackerel
+Glance-07 row 2 col 4: Beanpole holiday wonky bulb beam beard fringe duck
+Glance-07 row 3 col 1: Beanpole holiday worried droop buck walrus shaggy none
+Glance-07 row 3 col 2: Beanpole holiday wide button grump handlebar none souwester
+Glance-07 row 3 col 3: Beanpole holiday sleepy hook whistle goatee fringe beanie
+Glance-07 row 3 col 4: Beanpole holiday fierce spud blep chops shaggy goggles
+Glance-08 row 1 col 1: Nugget oilskins wonky bulb grin none none captain
+Glance-08 row 1 col 2: Nugget oilskins worried droop beam beard fringe mackerel
+Glance-08 row 1 col 3: Nugget oilskins wide button buck walrus shaggy duck
+Glance-08 row 1 col 4: Nugget oilskins sleepy hook grump handlebar none none
+Glance-08 row 2 col 1: Nugget oilskins fierce spud whistle goatee fringe souwester
+Glance-08 row 2 col 2: Nugget oilskins wonky bulb blep chops shaggy beanie
+Glance-08 row 2 col 3: Nugget lifevest worried droop grin none none goggles
+Glance-08 row 2 col 4: Nugget lifevest wide button beam beard fringe captain
+Glance-08 row 3 col 1: Nugget lifevest sleepy hook buck walrus shaggy mackerel
+Glance-08 row 3 col 2: Nugget lifevest fierce spud grump handlebar none duck
+Glance-08 row 3 col 3: Nugget lifevest wonky bulb whistle goatee fringe none
+Glance-08 row 3 col 4: Nugget lifevest worried droop blep chops shaggy souwester
+Glance-09 row 1 col 1: Nugget raincoat wide button grin none none beanie
+Glance-09 row 1 col 2: Nugget raincoat sleepy hook beam beard fringe goggles
+Glance-09 row 1 col 3: Nugget raincoat fierce spud buck walrus shaggy captain
+Glance-09 row 1 col 4: Nugget raincoat wonky bulb grump handlebar none mackerel
+Glance-09 row 2 col 1: Nugget raincoat worried droop whistle goatee fringe duck
+Glance-09 row 2 col 2: Nugget raincoat wide button blep chops shaggy none
+Glance-09 row 2 col 3: Nugget holiday sleepy hook grin none none souwester
+Glance-09 row 2 col 4: Nugget holiday fierce spud beam beard fringe beanie
+Glance-09 row 3 col 1: Nugget holiday wonky bulb buck walrus shaggy goggles
+Glance-09 row 3 col 2: Nugget holiday worried droop grump handlebar none captain
+Glance-09 row 3 col 3: Nugget holiday wide button whistle goatee fringe mackerel
+Glance-09 row 3 col 4: Nugget holiday sleepy hook blep chops shaggy duck
+Arms-10 row 1 col 1: Fisherman oilskins fierce spud grin beard shaggy none
+Arms-10 row 1 col 3: Fisherman lifevest wonky bulb beam beard shaggy none
+Arms-10 row 2 col 1: Fisherman raincoat worried droop buck beard shaggy none
+Arms-10 row 2 col 3: Fisherman holiday wide button grump beard shaggy none
+Arms-10 row 3 col 1: Beanpole oilskins sleepy hook whistle beard shaggy none
+Arms-10 row 3 col 3: Beanpole lifevest fierce spud blep beard shaggy none
+Arms-11 row 1 col 1: Beanpole raincoat wonky bulb grin beard shaggy none
+Arms-11 row 1 col 3: Beanpole holiday worried droop beam beard shaggy none
+Arms-11 row 2 col 1: Nugget oilskins wide button buck beard shaggy none
+Arms-11 row 2 col 3: Nugget lifevest sleepy hook grump beard shaggy none
+Arms-11 row 3 col 1: Nugget raincoat fierce spud whistle beard shaggy none
+Arms-11 row 3 col 3: Nugget holiday wonky bulb blep beard shaggy none
+Arms-12 row 1 col 1: Fisherman oilskins worried droop grin beard shaggy none
+Arms-12 row 1 col 3: Fisherman lifevest wide button beam beard shaggy none
+Arms-12 row 2 col 1: Fisherman raincoat sleepy hook buck beard shaggy none
+Arms-12 row 2 col 3: Fisherman holiday fierce spud grump beard shaggy none
+Arms-12 row 3 col 1: Beanpole oilskins wonky bulb whistle beard shaggy none
+Arms-12 row 3 col 3: Beanpole lifevest worried droop blep beard shaggy none
+Arms-13 row 1 col 1: Beanpole raincoat wide button grin beard shaggy none
+Arms-13 row 1 col 3: Beanpole holiday sleepy hook beam beard shaggy none
+Arms-13 row 2 col 1: Nugget oilskins fierce spud buck beard shaggy none
+Arms-13 row 2 col 3: Nugget lifevest wonky bulb grump beard shaggy none
+Arms-13 row 3 col 1: Nugget raincoat worried droop whistle beard shaggy none
+Arms-13 row 3 col 3: Nugget holiday wide button blep beard shaggy none
+
+Visible cuts by pair: looks with any, total, most in one look, where that was
+beard_beard~Hair x outfit_holiday~Nugget-holiday	3	2297	949	Arms: Nugget holiday wide button blep beard shaggy none
+hair_shaggy~Hair x hat_goggles~Gear	4	3591	921	Glance: Nugget holiday wonky bulb buck walrus shaggy goggles
+beard_beard~Hair x mouth_beam~Skin	16	12248	823	Glance: Beanpole oilskins wide button beam beard fringe beanie
+beard_beard~Hair x outfit_oilskins~Nugget-oilskins	3	2162	816	Arms: Nugget oilskins fierce spud buck beard shaggy none
+beard_beard~Hair x outfit_raincoat~Nugget-raincoat	3	2239	794	Arms: Nugget raincoat worried droop whistle beard shaggy none
+beard_beard~Hair x outfit_lifevest~Nugget-lifevest	3	2104	789	Arms: Nugget lifevest wonky bulb grump beard shaggy none
+beard_beard~Hair x mouth_grin~Skin	4	2788	715	Arms: Beanpole raincoat wide button grin beard shaggy none
+mouth_grump~Skin x outfit_raincoat~Nugget-raincoat	1	667	667	Glance: Nugget raincoat wonky bulb grump handlebar none mackerel
+beard_beard~Hair x mouth_blep~Skin	4	2411	662	Arms: Beanpole lifevest worried droop blep beard shaggy none
+mouth_whistle~Skin x outfit_raincoat~Nugget-raincoat	4	2182	658	Glance: Nugget raincoat worried droop whistle goatee fringe duck
+hair_shaggy~Hair x hat_beanie~Gear	3	1835	644	Glance: Fisherman lifevest sleepy hook blep chops shaggy beanie
+beard_beard~Hair x outfit_lifevest~Fisherman-lifevest	3	1826	628	Glance: Fisherman lifevest fierce spud beam beard fringe mackerel
+beard_beard~Hair x outfit_raincoat~Fisherman-raincoat	3	1784	627	Glance: Fisherman raincoat wonky bulb beam beard fringe captain
+beard_beard~Hair x outfit_oilskins~Fisherman-oilskins	3	1760	613	Glance: Fisherman oilskins sleepy hook beam beard fringe duck
+mouth_buck~Skin x outfit_raincoat~Nugget-raincoat	1	609	609	Glance: Nugget raincoat fierce spud buck walrus shaggy captain
+beard_beard~Hair x outfit_holiday~Fisherman-holiday	3	1628	603	Glance: Fisherman holiday worried droop beam beard fringe goggles
+beard_beard~Hair x mouth_whistle~Skin	4	2136	592	Arms: Beanpole oilskins wonky bulb whistle beard shaggy none
+beard_beard~Hair x mouth_grump~Skin	4	2245	586	Arms: Nugget lifevest sleepy hook grump beard shaggy none
+beard_beard~Hair x mouth_buck~Skin	4	2211	581	Arms: Fisherman raincoat sleepy hook buck beard shaggy none
+eyes_wide~Gear x eyes_wide~Skin	22	10131	576	Legs: Beanpole holiday wide button beam none none none
+mouth_grump~Skin x outfit_holiday~Nugget-holiday	1	575	575	Glance: Nugget holiday worried droop grump handlebar none captain
+hair_fringe~Hair x hat_beanie~Gear	4	2184	566	Glance: Nugget holiday fierce spud beam beard fringe beanie
+hair_shaggy~Hair x hat_captain~Gear	3	1608	557	Glance: Fisherman holiday wide button buck walrus shaggy captain
+mouth_grump~Skin x outfit_raincoat~Fisherman-raincoat	1	549	549	Glance: Fisherman raincoat wide button grump handlebar none duck
+mouth_buck~Skin x outfit_raincoat~Fisherman-raincoat	4	1798	548	Glance: Fisherman raincoat worried droop buck walrus shaggy mackerel
+mouth_grin~Skin x outfit_raincoat~Nugget-raincoat	1	546	546	Glance: Nugget raincoat wide button grin none none beanie
+mouth_whistle~Skin x outfit_raincoat~Fisherman-raincoat	1	543	543	Glance: Fisherman raincoat sleepy hook whistle goatee fringe none
+eyes_worried~Skin x hat_goggles~Gear	2	1035	527	Glance: Nugget lifevest worried droop grin none none goggles
+hair_fringe~Hair x mouth_whistle~Skin	12	5693	524	Glance: Fisherman holiday fierce spud whistle goatee fringe duck
+mouth_grump~Skin x outfit_oilskins~Nugget-oilskins	1	518	518	Glance: Nugget oilskins sleepy hook grump handlebar none none
+eyes_wide~Skin x hat_goggles~Gear	2	943	508	Glance: Fisherman oilskins wide button blep chops shaggy goggles
+mouth_buck~Skin x outfit_oilskins~Nugget-oilskins	4	1755	499	Legs: Nugget oilskins sleepy hook buck none none none
+hair_fringe~Hair x mouth_beam~Skin	12	5530	498	Glance: Fisherman oilskins sleepy hook beam beard fringe duck
+eyes_fierce~Skin x hat_goggles~Gear	2	917	497	Glance: Fisherman raincoat fierce spud grin none none goggles
+beard_goatee~Hair x mouth_whistle~Skin	12	5735	495	Glance: Beanpole oilskins wonky bulb whistle goatee fringe mackerel
+eyes_wonky~Skin x hat_goggles~Gear	2	933	494	Glance: Nugget holiday wonky bulb buck walrus shaggy goggles
+eyes_wide~Skin x hair_shaggy~Hair	10	4823	493	Arms: Beanpole raincoat wide button grin beard shaggy none
+hair_shaggy~Hair x outfit_raincoat~Nugget-raincoat	2	584	486	Arms: Nugget raincoat fierce spud whistle beard shaggy none
+eyes_sleepy~Skin x hat_goggles~Gear	2	902	476	Glance: Nugget raincoat sleepy hook beam beard fringe goggles
+mouth_grin~Skin x outfit_oilskins~Nugget-oilskins	1	475	475	Glance: Nugget oilskins wonky bulb grin none none captain
+mouth_grin~Skin x outfit_raincoat~Fisherman-raincoat	1	472	472	Glance: Fisherman raincoat fierce spud grin none none goggles
+eyes_worried~Skin x hair_shaggy~Hair	9	3911	453	Arms: Beanpole lifevest worried droop blep beard shaggy none
+eyes_worried~Skin x hair_fringe~Hair	5	1899	446	Glance: Nugget raincoat worried droop whistle goatee fringe duck
+eyes_wonky~Skin x hair_fringe~Hair	4	1707	443	Glance: Nugget lifevest wonky bulb whistle goatee fringe none
+mouth_blep~Skin x outfit_oilskins~Nugget-oilskins	1	442	442	Glance: Nugget oilskins wonky bulb blep chops shaggy beanie
+eyes_wide~Skin x hair_fringe~Hair	5	1851	439	Glance: Nugget holiday wide button whistle goatee fringe mackerel
+mouth_beam~Skin x outfit_raincoat~Nugget-raincoat	1	437	437	Glance: Nugget raincoat sleepy hook beam beard fringe goggles
+mouth_whistle~Skin x outfit_holiday~Nugget-holiday	1	436	436	Glance: Nugget holiday wide button whistle goatee fringe mackerel
+eyes_fierce~Skin x hair_fringe~Hair	5	1965	435	Glance: Fisherman holiday fierce spud whistle goatee fringe duck
+eyes_sleepy~Skin x hair_fringe~Hair	5	1846	434	Glance: Fisherman oilskins sleepy hook beam beard fringe duck
+eyes_fierce~Skin x hair_shaggy~Hair	10	4145	434	Arms: Beanpole lifevest fierce spud blep beard shaggy none
+mouth_grin~Skin x outfit_oilskins~Fisherman-oilskins	4	1529	432	Legs: Fisherman oilskins wonky bulb grin none none none
+mouth_grump~Skin x outfit_lifevest~Nugget-lifevest	4	1338	430	Glance: Nugget lifevest fierce spud grump handlebar none duck
+mouth_whistle~Skin x outfit_oilskins~Nugget-oilskins	1	426	426	Glance: Nugget oilskins fierce spud whistle goatee fringe souwester
+mouth_blep~Skin x outfit_raincoat~Nugget-raincoat	1	426	426	Glance: Nugget raincoat wide button blep chops shaggy none
+eyes_wonky~Skin x hair_shaggy~Hair	10	4044	425	Arms: Beanpole oilskins wonky bulb whistle beard shaggy none
+hair_fringe~Hair x hat_goggles~Gear	3	1101	419	Glance: Beanpole raincoat wide button whistle goatee fringe goggles
+beard_goatee~Hair x outfit_holiday~Nugget-holiday	1	411	411	Glance: Nugget holiday wide button whistle goatee fringe mackerel
+mouth_beam~Skin x outfit_oilskins~Nugget-oilskins	1	406	406	Glance: Nugget oilskins worried droop beam beard fringe mackerel
+mouth_whistle~Skin x outfit_oilskins~Fisherman-oilskins	1	405	405	Glance: Fisherman oilskins worried droop whistle goatee fringe beanie
+mouth_grump~Skin x outfit_lifevest~Fisherman-lifevest	1	405	405	Glance: Fisherman lifevest worried droop grump handlebar none none
+mouth_buck~Skin x outfit_oilskins~Fisherman-oilskins	1	402	402	Glance: Fisherman oilskins fierce spud buck walrus shaggy none
+hair_shaggy~Hair x mouth_buck~Skin	16	5925	402	Glance: Fisherman raincoat worried droop buck walrus shaggy mackerel
+hair_shaggy~Hair x mouth_blep~Skin	16	5630	402	Arms: Beanpole lifevest worried droop blep beard shaggy none
+beard_chops~Hair x outfit_holiday~Fisherman-holiday	1	400	400	Glance: Fisherman holiday wonky bulb blep chops shaggy none
+hair_shaggy~Hair x mouth_beam~Skin	4	1530	400	Arms: Beanpole holiday worried droop beam beard shaggy none
+mouth_blep~Skin x outfit_oilskins~Fisherman-oilskins	1	399	399	Glance: Fisherman oilskins wide button blep chops shaggy goggles
+mouth_blep~Skin x outfit_raincoat~Fisherman-raincoat	1	398	398	Glance: Fisherman raincoat fierce spud blep chops shaggy souwester
+mouth_buck~Skin x outfit_holiday~Nugget-holiday	1	393	393	Glance: Nugget holiday wonky bulb buck walrus shaggy goggles
+body_neck~Skin x outfit_oilskins~Nugget-oilskins	9	2922	391	Glance: Nugget oilskins wonky bulb grin none none captain
+hair_shaggy~Hair x mouth_grump~Skin	4	1508	391	Arms: Fisherman holiday fierce spud grump beard shaggy none
+hair_shaggy~Hair x mouth_whistle~Skin	4	1528	391	Arms: Nugget raincoat fierce spud whistle beard shaggy none
+mouth_grump~Skin x outfit_oilskins~Fisherman-oilskins	1	389	389	Glance: Fisherman oilskins wonky bulb grump handlebar none souwester
+hair_shaggy~Hair x mouth_grin~Skin	4	1514	389	Arms: Fisherman oilskins worried droop grin beard shaggy none
+eyes_sleepy~Skin x hair_shaggy~Hair	9	3321	387	Glance: Beanpole oilskins sleepy hook buck walrus shaggy goggles
+mouth_whistle~Skin x outfit_lifevest~Nugget-lifevest	1	385	385	Glance: Nugget lifevest wonky bulb whistle goatee fringe none
+eyes_wonky~Gear x eyes_wonky~Skin	22	7345	384	Glance: Nugget raincoat wonky bulb grump handlebar none mackerel
+mouth_grump~Skin x outfit_holiday~Fisherman-holiday	4	1102	384	Glance: Fisherman holiday sleepy hook grump handlebar none mackerel
+mouth_whistle~Skin x outfit_lifevest~Fisherman-lifevest	1	383	383	Glance: Fisherman lifevest wide button whistle goatee fringe souwester
+mouth_buck~Skin x outfit_lifevest~Fisherman-lifevest	1	381	381	Glance: Fisherman lifevest wonky bulb buck walrus shaggy duck
+mouth_beam~Skin x outfit_raincoat~Fisherman-raincoat	1	381	381	Glance: Fisherman raincoat wonky bulb beam beard fringe captain
+eyes_fierce~Gear x eyes_fierce~Skin	21	6322	380	Legs: Beanpole oilskins fierce spud whistle none none none
+beard_chops~Hair x mouth_blep~Skin	12	4000	375	Glance: Beanpole holiday fierce spud blep chops shaggy goggles
+eyes_worried~Gear x eyes_worried~Skin	22	7268	371	Glance: Fisherman lifevest worried droop grump handlebar none none
+mouth_buck~Skin x outfit_lifevest~Nugget-lifevest	1	364	364	Glance: Nugget lifevest sleepy hook buck walrus shaggy mackerel
+mouth_beam~Skin x outfit_oilskins~Fisherman-oilskins	1	362	362	Glance: Fisherman oilskins sleepy hook beam beard fringe duck
+mouth_grin~Skin x outfit_holiday~Nugget-holiday	1	350	350	Glance: Nugget holiday sleepy hook grin none none souwester
+mouth_grin~Gear x mouth_grin~Skin	18	5125	334	Glance: Beanpole lifevest wide button grin none none none
+mouth_beam~Gear x mouth_beam~Skin	18	4368	333	Legs: Beanpole holiday wide button beam none none none
+beard_chops~Hair x outfit_raincoat~Fisherman-raincoat	1	321	321	Glance: Fisherman raincoat fierce spud blep chops shaggy souwester
+hair_shaggy~Hair x hat_souwester~Gear	3	830	321	Glance: Fisherman raincoat fierce spud blep chops shaggy souwester
+beard_goatee~Hair x outfit_raincoat~Nugget-raincoat	1	305	305	Glance: Nugget raincoat worried droop whistle goatee fringe duck
+hair_fringe~Hair x hat_souwester~Gear	3	802	303	Glance: Fisherman lifevest wide button whistle goatee fringe souwester
+mouth_buck~Skin x outfit_holiday~Fisherman-holiday	1	303	303	Glance: Fisherman holiday wide button buck walrus shaggy captain
+mouth_blep~Skin x outfit_holiday~Nugget-holiday	4	1106	297	Glance: Nugget holiday sleepy hook blep chops shaggy duck
+mouth_grin~Skin x outfit_lifevest~Nugget-lifevest	1	285	285	Glance: Nugget lifevest worried droop grin none none goggles
+mouth_grin~Skin x outfit_lifevest~Fisherman-lifevest	1	284	284	Glance: Fisherman lifevest sleepy hook grin none none captain
+mouth_blep~Skin x outfit_lifevest~Fisherman-lifevest	1	280	280	Glance: Fisherman lifevest sleepy hook blep chops shaggy beanie
+mouth_whistle~Skin x outfit_holiday~Fisherman-holiday	1	272	272	Glance: Fisherman holiday fierce spud whistle goatee fringe duck
+beard_chops~Hair x outfit_lifevest~Fisherman-lifevest	1	271	271	Glance: Fisherman lifevest sleepy hook blep chops shaggy beanie
+mouth_beam~Skin x outfit_holiday~Nugget-holiday	1	268	268	Glance: Nugget holiday fierce spud beam beard fringe beanie
+beard_chops~Hair x outfit_holiday~Nugget-holiday	1	267	267	Glance: Nugget holiday sleepy hook blep chops shaggy duck
+mouth_blep~Skin x outfit_lifevest~Nugget-lifevest	1	262	262	Glance: Nugget lifevest worried droop blep chops shaggy souwester
+mouth_beam~Skin x outfit_lifevest~Fisherman-lifevest	4	967	261	Legs: Fisherman lifevest worried droop beam none none none
+mouth_grin~Skin x outfit_holiday~Fisherman-holiday	1	260	260	Glance: Fisherman holiday wonky bulb grin none none beanie
+beard_chops~Hair x outfit_raincoat~Nugget-raincoat	1	259	259	Glance: Nugget raincoat wide button blep chops shaggy none
+beard_goatee~Hair x outfit_raincoat~Fisherman-raincoat	1	256	256	Glance: Fisherman raincoat sleepy hook whistle goatee fringe none
+body_neck~Skin x outfit_oilskins~Fisherman-oilskins	9	1932	253	Glance: Fisherman oilskins wide button grin none none mackerel
+mouth_grump~Gear x mouth_grump~Skin	18	4249	246	Glance: Beanpole oilskins fierce spud grump handlebar none captain
+eyes_sleepy~Gear x eyes_sleepy~Skin	21	4141	238	Glance: Beanpole raincoat sleepy hook grin none none duck
+eyes_wonky~Hair x eyes_wonky~Skin	22	4437	237	Glance: Beanpole lifevest wonky bulb grump handlebar none goggles
+mouth_beam~Skin x outfit_lifevest~Nugget-lifevest	1	236	236	Glance: Nugget lifevest wide button beam beard fringe captain
+mouth_blep~Gear x mouth_blep~Skin	18	3326	231	Legs: Beanpole lifevest wonky bulb blep none none none
+mouth_blep~Skin x outfit_holiday~Fisherman-holiday	1	226	226	Glance: Fisherman holiday wonky bulb blep chops shaggy none
+body_neck~Skin x outfit_lifevest~Nugget-lifevest	9	1639	219	Legs: Nugget lifevest fierce spud grump none none none
+eyes_fierce~Skin x nose_spud~Skin	21	3990	218	Glance: Beanpole oilskins fierce spud grump handlebar none captain
+eyes_wonky~Skin x hat_captain~Gear	2	414	217	Glance: Fisherman raincoat wonky bulb beam beard fringe captain
+hair_shaggy~Hair x hat_mackerel~Gear	3	648	216	Glance: Fisherman raincoat worried droop buck walrus shaggy mackerel
+eyes_sleepy~Hair x eyes_sleepy~Skin	21	3786	214	Glance: Beanpole raincoat sleepy hook grin none none duck
+eyes_wide~Skin x hat_captain~Gear	2	401	214	Glance: Fisherman holiday wide button buck walrus shaggy captain
+eyes_worried~Skin x hat_captain~Gear	2	412	214	Glance: Beanpole lifevest worried droop whistle goatee fringe captain
+mouth_buck~Gear x mouth_buck~Skin	18	2969	212	Legs: Fisherman raincoat wide button buck none none none
+eyes_fierce~Skin x hat_captain~Gear	2	396	208	Glance: Beanpole oilskins fierce spud grump handlebar none captain
+body_neck~Skin x outfit_oilskins~Beanpole-oilskins	9	1712	207	Glance: Beanpole oilskins worried droop grin none none souwester
+beard_beard~Hair x mouth_beam~Gear	16	3182	207	Arms: Beanpole holiday worried droop beam beard shaggy none
+eyes_sleepy~Skin x hat_captain~Gear	2	398	206	Glance: Fisherman lifevest sleepy hook grin none none captain
+body_neck~Skin x outfit_raincoat~Nugget-raincoat	9	1376	203	Legs: Nugget raincoat wonky bulb whistle none none none
+mouth_beam~Skin x outfit_holiday~Fisherman-holiday	1	202	202	Glance: Fisherman holiday worried droop beam beard fringe goggles
+body_neck~Skin x outfit_lifevest~Fisherman-lifevest	9	1575	200	Glance: Fisherman lifevest sleepy hook grin none none captain
+beard_chops~Hair x hair_shaggy~Hair	12	2186	199	Glance: Beanpole holiday fierce spud blep chops shaggy goggles
+eyes_wide~Hair x hair_shaggy~Hair	10	1953	199	Arms: Fisherman lifevest wide button beam beard shaggy none
+beard_walrus~Hair x nose_droop~Skin	2	378	193	Glance: Beanpole holiday worried droop buck walrus shaggy none
+eyes_wonky~Hair x hair_shaggy~Hair	10	1801	185	Glance: Fisherman lifevest wonky bulb buck walrus shaggy duck
+hair_shaggy~Hair x outfit_holiday~Nugget-holiday	2	262	183	Arms: Nugget holiday wonky bulb blep beard shaggy none
+beard_beard~Hair x mouth_grin~Gear	4	701	179	Arms: Fisherman oilskins worried droop grin beard shaggy none
+body_neck~Skin x outfit_raincoat~Beanpole-raincoat	9	1300	172	Legs: Beanpole raincoat worried droop grin none none none
+eyes_worried~Skin x nose_droop~Skin	22	3245	170	Glance: Beanpole oilskins worried droop grin none none souwester
+body_neck~Skin x outfit_raincoat~Fisherman-raincoat	9	1151	169	Legs: Fisherman raincoat wide button buck none none none
+body_neck~Skin x outfit_holiday~Nugget-holiday	9	1138	168	Legs: Nugget holiday worried droop blep none none none
+beard_chops~Hair x outfit_oilskins~Fisherman-oilskins	1	167	167	Glance: Fisherman oilskins wide button blep chops shaggy goggles
+body_neck~Skin x outfit_holiday~Fisherman-holiday	9	1063	161	Glance: Fisherman holiday wonky bulb grin none none beanie
+beard_beard~Hair x outfit_raincoat~Beanpole-raincoat	3	178	160	Glance: Beanpole raincoat fierce spud beam beard fringe none
+beard_walrus~Hair x nose_bulb~Skin	3	463	156	Glance: Fisherman lifevest wonky bulb buck walrus shaggy duck
+body_neck~Skin x outfit_lifevest~Beanpole-lifevest	9	1308	154	Glance: Beanpole lifevest wide button grin none none none
+body_neck~Skin x outfit_holiday~Beanpole-holiday	9	1137	154	Glance: Beanpole holiday fierce spud grin none none mackerel
+beard_chops~Hair x outfit_lifevest~Nugget-lifevest	1	143	143	Glance: Nugget lifevest worried droop blep chops shaggy souwester
+eyes_wide~Skin x hat_beanie~Gear	2	144	142	Glance: Nugget raincoat wide button grin none none beanie
+eyes_wide~Skin x hat_mackerel~Gear	3	417	139	Glance: Fisherman oilskins wide button grin none none mackerel
+eyes_worried~Skin x hat_mackerel~Gear	2	276	138	Glance: Fisherman raincoat worried droop buck walrus shaggy mackerel
+eyes_wonky~Skin x hat_mackerel~Gear	2	274	137	Glance: Beanpole oilskins wonky bulb whistle goatee fringe mackerel
+beard_handlebar~Hair x nose_bulb~Skin	3	372	136	Glance: Nugget raincoat wonky bulb grump handlebar none mackerel
+eyes_fierce~Skin x hat_mackerel~Gear	2	268	134	Glance: Fisherman lifevest fierce spud beam beard fringe mackerel
+beard_walrus~Hair x nose_hook~Skin	2	262	133	Glance: Beanpole oilskins sleepy hook buck walrus shaggy goggles
+eyes_wide~Hair x hat_souwester~Gear	2	262	132	Glance: Beanpole holiday wide button grump handlebar none souwester
+eyes_sleepy~Skin x hat_mackerel~Gear	2	264	132	Glance: Fisherman holiday sleepy hook grump handlebar none mackerel
+eyes_worried~Skin x mouth_buck~Skin	3	380	128	Glance: Beanpole holiday worried droop buck walrus shaggy none
+eyes_fierce~Skin x hat_beanie~Gear	2	141	128	Glance: Nugget holiday fierce spud beam beard fringe beanie
+eyes_worried~Skin x hat_beanie~Gear	2	153	125	Glance: Fisherman oilskins worried droop whistle goatee fringe beanie
+beard_handlebar~Hair x nose_spud~Skin	2	249	125	Glance: Nugget lifevest fierce spud grump handlebar none duck
+mouth_grin~Gear x outfit_raincoat~Nugget-raincoat	1	125	125	Glance: Nugget raincoat wide button grin none none beanie
+eyes_sleepy~Hair x hair_shaggy~Hair	9	1086	124	Arms: Fisherman raincoat sleepy hook buck beard shaggy none
+eyes_wonky~Skin x hat_beanie~Gear	2	210	120	Glance: Fisherman holiday wonky bulb grin none none beanie
+eyes_worried~Skin x mouth_blep~Skin	4	452	118	Legs: Nugget holiday worried droop blep none none none
+eyes_wonky~Skin x hat_souwester~Gear	2	184	118	Glance: Fisherman oilskins wonky bulb grump handlebar none souwester
+eyes_fierce~Hair x eyes_fierce~Skin	21	2282	117	Legs: Nugget lifevest fierce spud grump none none none
+eyes_sleepy~Skin x mouth_buck~Skin	4	419	117	Legs: Nugget oilskins sleepy hook buck none none none
+eyes_fierce~Skin x mouth_grin~Skin	3	318	117	Glance: Beanpole holiday fierce spud grin none none mackerel
+eyes_fierce~Skin x mouth_beam~Skin	3	332	116	Glance: Beanpole raincoat fierce spud beam beard fringe none
+eyes_wide~Skin x mouth_buck~Skin	4	433	115	Legs: Fisherman raincoat wide button buck none none none
+eyes_wonky~Hair x hat_souwester~Gear	2	226	115	Glance: Fisherman oilskins wonky bulb grump handlebar none souwester
+eyes_worried~Skin x mouth_grump~Skin	3	345	115	Glance: Fisherman lifevest worried droop grump handlebar none none
+eyes_worried~Gear x nose_droop~Skin	22	2261	113	Glance: Beanpole oilskins worried droop grin none none souwester
+eyes_wonky~Skin x mouth_buck~Skin	3	324	113	Glance: Beanpole raincoat wonky bulb buck walrus shaggy souwester
+beard_goatee~Hair x outfit_lifevest~Nugget-lifevest	1	113	113	Glance: Nugget lifevest wonky bulb whistle goatee fringe none
+eyes_fierce~Skin x mouth_whistle~Skin	4	404	111	Legs: Beanpole oilskins fierce spud whistle none none none
+eyes_fierce~Skin x mouth_grump~Skin	4	423	111	Glance: Beanpole oilskins fierce spud grump handlebar none captain
+eyes_worried~Hair x hair_shaggy~Hair	9	984	111	Arms: Beanpole lifevest worried droop blep beard shaggy none
+eyes_worried~Skin x mouth_beam~Skin	4	418	110	Legs: Fisherman lifevest worried droop beam none none none
+eyes_worried~Hair x hat_souwester~Gear	2	218	110	Glance: Beanpole oilskins worried droop grin none none souwester
+eyes_wonky~Skin x mouth_whistle~Skin	4	404	109	Legs: Nugget raincoat wonky bulb whistle none none none
+hair_shaggy~Hair x hat_duck~Gear	4	433	109	Glance: Fisherman lifevest wonky bulb buck walrus shaggy duck
+eyes_wonky~Skin x mouth_grump~Skin	4	397	108	Glance: Beanpole lifevest wonky bulb grump handlebar none goggles
+mouth_grin~Gear x outfit_raincoat~Fisherman-raincoat	1	108	108	Glance: Fisherman raincoat fierce spud grin none none goggles
+eyes_wide~Skin x mouth_blep~Skin	4	422	107	Glance: Beanpole lifevest wide button blep chops shaggy mackerel
+eyes_sleepy~Skin x hat_souwester~Gear	2	182	107	Glance: Nugget holiday sleepy hook grin none none souwester
+eyes_wonky~Skin x mouth_blep~Skin	4	368	106	Legs: Beanpole lifevest wonky bulb blep none none none
+eyes_wide~Skin x mouth_grin~Skin	4	416	106	Glance: Beanpole lifevest wide button grin none none none
+eyes_fierce~Skin x mouth_buck~Skin	4	420	106	Glance: Fisherman oilskins fierce spud buck walrus shaggy none
+eyes_wonky~Skin x mouth_beam~Skin	3	280	106	Glance: Beanpole holiday wonky bulb beam beard fringe duck
+beard_handlebar~Hair x nose_button~Skin	2	199	106	Glance: Fisherman raincoat wide button grump handlebar none duck
+eyes_fierce~Skin x hat_souwester~Gear	2	201	106	Glance: Nugget oilskins fierce spud whistle goatee fringe souwester
+eyes_sleepy~Skin x nose_hook~Skin	21	2049	105	Arms: Beanpole oilskins sleepy hook whistle beard shaggy none
+eyes_worried~Skin x mouth_grin~Skin	4	412	105	Legs: Beanpole raincoat worried droop grin none none none
+beard_beard~Hair x body_neck~Skin	24	1842	105	Glance: Fisherman holiday worried droop beam beard fringe goggles
+eyes_sleepy~Skin x mouth_whistle~Skin	3	292	105	Glance: Beanpole holiday sleepy hook whistle goatee fringe beanie
+eyes_wonky~Skin x nose_bulb~Skin	22	1834	104	Glance: Beanpole oilskins wonky bulb whistle goatee fringe mackerel
+eyes_worried~Skin x mouth_whistle~Skin	4	403	104	Glance: Beanpole lifevest worried droop whistle goatee fringe captain
+body_neck~Skin x mouth_grin~Skin	18	1515	103	Glance: Nugget lifevest worried droop grin none none goggles
+eyes_wide~Skin x hat_souwester~Gear	2	190	103	Glance: Fisherman lifevest wide button whistle goatee fringe souwester
+eyes_fierce~Skin x mouth_blep~Skin	3	307	103	Glance: Beanpole holiday fierce spud blep chops shaggy goggles
+body_neck~Skin x mouth_grump~Skin	18	1467	102	Legs: Nugget lifevest fierce spud grump none none none
+eyes_wide~Skin x mouth_beam~Skin	4	377	101	Legs: Beanpole holiday wide button beam none none none
+eyes_sleepy~Skin x mouth_beam~Skin	4	386	101	Glance: Beanpole lifevest sleepy hook beam beard fringe souwester
+eyes_wonky~Skin x mouth_grin~Skin	4	375	100	Legs: Fisherman oilskins wonky bulb grin none none none
+beard_goatee~Hair x outfit_lifevest~Fisherman-lifevest	1	99	99	Glance: Fisherman lifevest wide button whistle goatee fringe souwester
+eyes_wide~Skin x mouth_grump~Skin	3	290	99	Glance: Beanpole holiday wide button grump handlebar none souwester
+beard_beard~Hair x outfit_holiday~Beanpole-holiday	1	99	99	Glance: Beanpole holiday wonky bulb beam beard fringe duck
+body_neck~Skin x mouth_buck~Skin	18	1459	98	Glance: Beanpole oilskins sleepy hook buck walrus shaggy goggles
+eyes_sleepy~Skin x mouth_grump~Skin	4	368	96	Legs: Fisherman holiday sleepy hook grump none none none
+body_neck~Skin x mouth_whistle~Skin	18	1519	96	Legs: Beanpole oilskins fierce spud whistle none none none
+eyes_sleepy~Skin x hat_beanie~Gear	2	99	96	Glance: Fisherman lifevest sleepy hook blep chops shaggy beanie
+body_neck~Skin x mouth_beam~Skin	18	1302	94	Legs: Fisherman lifevest worried droop beam none none none
+eyes_sleepy~Gear x nose_hook~Skin	21	1835	94	Glance: Beanpole lifevest sleepy hook beam beard fringe souwester
+eyes_fierce~Gear x nose_spud~Skin	21	1789	94	Legs: Beanpole oilskins fierce spud whistle none none none
+eyes_sleepy~Skin x mouth_blep~Skin	3	273	94	Glance: Beanpole raincoat sleepy hook blep chops shaggy captain
+beard_beard~Hair x nose_bulb~Skin	7	630	94	Glance: Fisherman raincoat wonky bulb beam beard fringe captain
+beard_handlebar~Hair x nose_hook~Skin	2	188	94	Glance: Fisherman holiday sleepy hook grump handlebar none mackerel
+beard_goatee~Hair x nose_bulb~Skin	2	171	94	Glance: Nugget lifevest wonky bulb whistle goatee fringe none
+body_neck~Skin x mouth_blep~Skin	18	1489	93	Glance: Fisherman lifevest sleepy hook blep chops shaggy beanie
+eyes_sleepy~Skin x mouth_grin~Skin	3	273	93	Glance: Beanpole raincoat sleepy hook grin none none duck
+beard_beard~Hair x nose_spud~Skin	8	700	92	Glance: Fisherman lifevest fierce spud beam beard fringe mackerel
+eyes_wide~Skin x mouth_whistle~Skin	3	263	91	Glance: Beanpole raincoat wide button whistle goatee fringe goggles
+beard_beard~Hair x mouth_buck~Gear	4	301	90	Arms: Nugget oilskins wide button buck beard shaggy none
+hat_souwester~Gear x mouth_grump~Skin	2	158	86	Glance: Fisherman oilskins wonky bulb grump handlebar none souwester
+hat_souwester~Gear x mouth_grin~Skin	2	155	86	Glance: Nugget holiday sleepy hook grin none none souwester
+mouth_beam~Gear x outfit_raincoat~Nugget-raincoat	1	86	86	Glance: Nugget raincoat sleepy hook beam beard fringe goggles
+eyes_worried~Skin x hat_souwester~Gear	2	164	85	Glance: Nugget lifevest worried droop blep chops shaggy souwester
+beard_goatee~Hair x nose_button~Skin	3	248	84	Glance: Nugget holiday wide button whistle goatee fringe mackerel
+beard_walrus~Hair x nose_button~Skin	2	166	83	Glance: Fisherman holiday wide button buck walrus shaggy captain
+beard_beard~Hair x nose_button~Skin	7	547	83	Arms: Beanpole raincoat wide button grin beard shaggy none
+hat_souwester~Gear x mouth_whistle~Skin	2	158	82	Glance: Nugget oilskins fierce spud whistle goatee fringe souwester
+eyes_wide~Skin x hat_duck~Gear	2	164	82	Glance: Fisherman raincoat wide button grump handlebar none duck
+eyes_worried~Skin x hat_duck~Gear	2	164	82	Glance: Beanpole oilskins worried droop blep chops shaggy duck
+eyes_wonky~Skin x hat_duck~Gear	2	162	81	Glance: Fisherman lifevest wonky bulb buck walrus shaggy duck
+beard_chops~Hair x eyes_wide~Skin	3	223	78	Glance: Fisherman oilskins wide button blep chops shaggy goggles
+beard_goatee~Hair x nose_spud~Skin	2	155	78	Glance: Fisherman holiday fierce spud whistle goatee fringe duck
+beard_chops~Hair x eyes_sleepy~Skin	3	219	77	Glance: Fisherman lifevest sleepy hook blep chops shaggy beanie
+mouth_buck~Skin x outfit_oilskins~Beanpole-oilskins	1	77	77	Glance: Beanpole oilskins sleepy hook buck walrus shaggy goggles
+beard_beard~Hair x outfit_lifevest~Beanpole-lifevest	1	77	77	Glance: Beanpole lifevest sleepy hook beam beard fringe souwester
+mouth_buck~Skin x outfit_lifevest~Beanpole-lifevest	1	77	77	Glance: Beanpole lifevest fierce spud buck walrus shaggy beanie
+mouth_buck~Skin x outfit_raincoat~Beanpole-raincoat	1	77	77	Glance: Beanpole raincoat wonky bulb buck walrus shaggy souwester
+beard_chops~Hair x eyes_worried~Skin	2	139	76	Glance: Beanpole oilskins worried droop blep chops shaggy duck
+mouth_grin~Gear x outfit_lifevest~Nugget-lifevest	1	76	76	Glance: Nugget lifevest worried droop grin none none goggles
+beard_beard~Hair x nose_hook~Skin	7	524	75	Glance: Fisherman oilskins sleepy hook beam beard fringe duck
+eyes_sleepy~Hair x hat_souwester~Gear	2	148	75	Glance: Nugget holiday sleepy hook grin none none souwester
+mouth_grin~Gear x outfit_oilskins~Nugget-oilskins	1	75	75	Glance: Nugget oilskins wonky bulb grin none none captain
+beard_chops~Hair x eyes_wonky~Skin	2	139	74	Glance: Fisherman holiday wonky bulb blep chops shaggy none
+mouth_buck~Gear x outfit_raincoat~Nugget-raincoat	1	74	74	Glance: Nugget raincoat fierce spud buck walrus shaggy captain
+beard_chops~Hair x eyes_fierce~Skin	2	142	73	Glance: Beanpole holiday fierce spud blep chops shaggy goggles
+eyes_fierce~Skin x hat_duck~Gear	2	146	73	Glance: Fisherman holiday fierce spud whistle goatee fringe duck
+mouth_whistle~Gear x mouth_whistle~Skin	18	992	72	Glance: Nugget oilskins fierce spud whistle goatee fringe souwester
+mouth_grin~Gear x outfit_lifevest~Fisherman-lifevest	1	72	72	Glance: Fisherman lifevest sleepy hook grin none none captain
+mouth_grin~Gear x outfit_oilskins~Fisherman-oilskins	3	136	71	Glance: Fisherman oilskins wide button grin none none mackerel
+eyes_sleepy~Skin x hat_duck~Gear	3	213	71	Glance: Fisherman oilskins sleepy hook beam beard fringe duck
+hair_shaggy~Hair x outfit_holiday~Fisherman-holiday	4	177	70	Arms: Fisherman holiday wide button grump beard shaggy none
+beard_beard~Hair x nose_droop~Skin	7	458	67	Glance: Fisherman holiday worried droop beam beard fringe goggles
+mouth_beam~Gear x outfit_raincoat~Fisherman-raincoat	1	66	66	Glance: Fisherman raincoat wonky bulb beam beard fringe captain
+beard_walrus~Hair x nose_spud~Skin	3	173	64	Glance: Fisherman oilskins fierce spud buck walrus shaggy none
+beard_handlebar~Hair x nose_droop~Skin	3	175	63	Glance: Beanpole raincoat worried droop grump handlebar none beanie
+beard_goatee~Hair x nose_hook~Skin	2	125	63	Glance: Fisherman raincoat sleepy hook whistle goatee fringe none
+hair_shaggy~Hair x outfit_lifevest~Nugget-lifevest	2	86	60	Arms: Nugget lifevest sleepy hook grump beard shaggy none
+hat_souwester~Gear x mouth_blep~Skin	2	104	59	Glance: Fisherman raincoat fierce spud blep chops shaggy souwester
+hair_shaggy~Hair x outfit_oilskins~Nugget-oilskins	2	85	59	Arms: Nugget oilskins wide button buck beard shaggy none
+eyes_wide~Skin x nose_button~Skin	22	1104	55	Legs: Beanpole holiday wide button beam none none none
+mouth_buck~Gear x outfit_oilskins~Nugget-oilskins	3	93	54	Glance: Nugget oilskins wide button buck walrus shaggy duck
+mouth_buck~Gear x outfit_lifevest~Nugget-lifevest	1	54	54	Glance: Nugget lifevest sleepy hook buck walrus shaggy mackerel
+eyes_wide~Hair x eyes_wide~Skin	22	1035	53	Legs: Fisherman raincoat wide button buck none none none
+mouth_beam~Gear x outfit_oilskins~Nugget-oilskins	1	53	53	Glance: Nugget oilskins worried droop beam beard fringe mackerel
+mouth_beam~Gear x outfit_lifevest~Nugget-lifevest	1	53	53	Glance: Nugget lifevest wide button beam beard fringe captain
+hat_souwester~Gear x mouth_beam~Skin	1	52	52	Glance: Beanpole lifevest sleepy hook beam beard fringe souwester
+beard_beard~Hair x mouth_blep~Gear	4	154	52	Arms: Nugget holiday wonky bulb blep beard shaggy none
+mouth_buck~Gear x outfit_lifevest~Fisherman-lifevest	1	51	51	Glance: Fisherman lifevest wonky bulb buck walrus shaggy duck
+mouth_buck~Gear x outfit_raincoat~Fisherman-raincoat	3	104	51	Glance: Fisherman raincoat worried droop buck walrus shaggy mackerel
+mouth_buck~Gear x outfit_oilskins~Fisherman-oilskins	1	50	50	Glance: Fisherman oilskins fierce spud buck walrus shaggy none
+eyes_fierce~Skin x outfit_raincoat~Nugget-raincoat	1	48	48	Arms: Nugget raincoat fierce spud whistle beard shaggy none
+eyes_wide~Gear x hair_shaggy~Hair	10	397	46	Arms: Beanpole raincoat wide button grin beard shaggy none
+hair_shaggy~Hair x outfit_raincoat~Fisherman-raincoat	4	94	46	Arms: Fisherman raincoat worried droop buck beard shaggy none
+beard_chops~Hair x mouth_blep~Gear	12	513	45	Glance: Fisherman oilskins wide button blep chops shaggy goggles
+eyes_fierce~Gear x hair_shaggy~Hair	10	375	44	Arms: Fisherman holiday fierce spud grump beard shaggy none
+mouth_beam~Gear x outfit_lifevest~Fisherman-lifevest	3	99	39	Glance: Fisherman lifevest fierce spud beam beard fringe mackerel
+mouth_beam~Gear x outfit_oilskins~Fisherman-oilskins	1	37	37	Glance: Fisherman oilskins sleepy hook beam beard fringe duck
+mouth_grump~Skin x outfit_oilskins~Beanpole-oilskins	1	36	36	Glance: Beanpole oilskins fierce spud grump handlebar none captain
+mouth_grump~Skin x outfit_lifevest~Beanpole-lifevest	1	36	36	Glance: Beanpole lifevest wonky bulb grump handlebar none goggles
+mouth_grump~Skin x outfit_raincoat~Beanpole-raincoat	1	36	36	Glance: Beanpole raincoat worried droop grump handlebar none beanie
+eyes_worried~Hair x eyes_worried~Skin	22	758	35	Legs: Fisherman lifevest worried droop beam none none none
+hair_fringe~Hair x hat_captain~Gear	3	105	35	Glance: Fisherman raincoat wonky bulb beam beard fringe captain
+mouth_whistle~Skin x outfit_oilskins~Beanpole-oilskins	1	35	35	Glance: Beanpole oilskins wonky bulb whistle goatee fringe mackerel
+mouth_whistle~Skin x outfit_lifevest~Beanpole-lifevest	1	35	35	Glance: Beanpole lifevest worried droop whistle goatee fringe captain
+mouth_whistle~Skin x outfit_raincoat~Beanpole-raincoat	1	35	35	Glance: Beanpole raincoat wide button whistle goatee fringe goggles
+hat_souwester~Gear x mouth_buck~Skin	1	34	34	Glance: Beanpole raincoat wonky bulb buck walrus shaggy souwester
+eyes_worried~Gear x hair_shaggy~Hair	9	190	30	Arms: Beanpole lifevest worried droop blep beard shaggy none
+mouth_grump~Gear x outfit_lifevest~Nugget-lifevest	3	40	28	Glance: Nugget lifevest fierce spud grump handlebar none duck
+eyes_fierce~Hair x hat_souwester~Gear	2	54	27	Glance: Fisherman raincoat fierce spud blep chops shaggy souwester
+mouth_whistle~Gear x outfit_lifevest~Nugget-lifevest	1	27	27	Glance: Nugget lifevest wonky bulb whistle goatee fringe none
+eyes_wonky~Gear x hair_shaggy~Hair	10	186	26	Arms: Beanpole oilskins wonky bulb whistle beard shaggy none
+beard_beard~Hair x outfit_oilskins~Beanpole-oilskins	1	26	26	Glance: Beanpole oilskins wide button beam beard fringe beanie
+mouth_whistle~Gear x outfit_oilskins~Nugget-oilskins	1	26	26	Glance: Nugget oilskins fierce spud whistle goatee fringe souwester
+mouth_whistle~Gear x outfit_raincoat~Nugget-raincoat	3	45	26	Glance: Nugget raincoat worried droop whistle goatee fringe duck
+eyes_fierce~Hair x hat_captain~Gear	2	50	25	Glance: Beanpole oilskins fierce spud grump handlebar none captain
+mouth_grump~Gear x outfit_raincoat~Nugget-raincoat	1	25	25	Glance: Nugget raincoat wonky bulb grump handlebar none mackerel
+mouth_grump~Gear x outfit_oilskins~Nugget-oilskins	1	24	24	Glance: Nugget oilskins sleepy hook grump handlebar none none
+eyes_sleepy~Gear x hair_shaggy~Hair	9	160	23	Arms: Beanpole holiday sleepy hook beam beard shaggy none
+hair_shaggy~Hair x outfit_oilskins~Fisherman-oilskins	1	22	22	Arms: Fisherman oilskins fierce spud grin beard shaggy none
+mouth_whistle~Skin x nose_spud~Skin	4	76	19	Legs: Beanpole oilskins fierce spud whistle none none none
+mouth_grump~Gear x outfit_oilskins~Fisherman-oilskins	1	19	19	Glance: Fisherman oilskins wonky bulb grump handlebar none souwester
+mouth_grump~Gear x outfit_lifevest~Fisherman-lifevest	1	19	19	Glance: Fisherman lifevest worried droop grump handlebar none none
+mouth_grump~Gear x outfit_raincoat~Fisherman-raincoat	1	19	19	Glance: Fisherman raincoat wide button grump handlebar none duck
+hair_shaggy~Hair x outfit_lifevest~Fisherman-lifevest	1	19	19	Arms: Fisherman lifevest wonky bulb beam beard shaggy none
+beard_beard~Hair x hair_shaggy~Hair	24	358	18	Arms: Fisherman raincoat worried droop buck beard shaggy none
+eyes_worried~Hair x hat_goggles~Gear	2	34	17	Glance: Fisherman holiday worried droop beam beard fringe goggles
+mouth_whistle~Gear x outfit_lifevest~Fisherman-lifevest	1	15	15	Glance: Fisherman lifevest wide button whistle goatee fringe souwester
+mouth_whistle~Gear x outfit_raincoat~Fisherman-raincoat	1	15	15	Glance: Fisherman raincoat sleepy hook whistle goatee fringe none
+mouth_whistle~Gear x outfit_oilskins~Fisherman-oilskins	1	14	14	Glance: Fisherman oilskins worried droop whistle goatee fringe beanie
+beard_chops~Hair x outfit_oilskins~Nugget-oilskins	1	14	14	Glance: Nugget oilskins wonky bulb blep chops shaggy beanie
+eyes_wide~Hair x hat_goggles~Gear	2	22	11	Glance: Fisherman oilskins wide button blep chops shaggy goggles
+mouth_blep~Gear x outfit_lifevest~Nugget-lifevest	1	9	9	Glance: Nugget lifevest worried droop blep chops shaggy souwester
+mouth_grin~Skin x nose_spud~Skin	3	24	8	Glance: Fisherman raincoat fierce spud grin none none goggles
+mouth_blep~Gear x outfit_raincoat~Nugget-raincoat	1	8	8	Glance: Nugget raincoat wide button blep chops shaggy none
+mouth_blep~Gear x outfit_oilskins~Nugget-oilskins	1	7	7	Glance: Nugget oilskins wonky bulb blep chops shaggy beanie
+mouth_buck~Skin x nose_spud~Skin	4	24	6	Glance: Fisherman oilskins fierce spud buck walrus shaggy none
+mouth_blep~Gear x outfit_lifevest~Fisherman-lifevest	1	5	5	Glance: Fisherman lifevest sleepy hook blep chops shaggy beanie
+mouth_blep~Gear x outfit_raincoat~Fisherman-raincoat	1	5	5	Glance: Fisherman raincoat fierce spud blep chops shaggy souwester
+mouth_blep~Skin x nose_spud~Skin	3	15	5	Glance: Fisherman raincoat fierce spud blep chops shaggy souwester
+mouth_grump~Skin x nose_spud~Skin	4	8	2	Legs: Nugget lifevest fierce spud grump none none none
+mouth_blep~Gear x outfit_oilskins~Fisherman-oilskins	1	2	2	Glance: Fisherman oilskins wide button blep chops shaggy goggles
