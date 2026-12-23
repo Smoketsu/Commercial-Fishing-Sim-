@@ -169,7 +169,7 @@ namespace Minnow.Longline
             if(known)return null;
             switch(s.Stage)
             {
-                case Stage.Rack:return steers?"Steer to a cod or halibut ground":s.Baited<all?$"Bait the hooks  {s.Baited}/{all}":"Throw the first marker";
+                case Stage.Rack:return BottomGround.All.Length==0?null:steers?"Steer to a cod or halibut ground":s.Baited<all?$"Bait the hooks  {s.Baited}/{all}":"Throw the first marker";
                 case Stage.Setting:
                     if(s.Phase==EndPhase.HeldA)return steers?null:"Throw the first marker";
                     if(s.Phase==EndPhase.FloatA)return steers?null:"Drop the first weight";

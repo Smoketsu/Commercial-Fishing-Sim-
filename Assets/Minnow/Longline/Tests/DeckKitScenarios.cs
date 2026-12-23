@@ -10,7 +10,7 @@ namespace Minnow.Longline
     // They use the real crew, stock and line rules. Only the hull is a stand-in for the Unity Rigidbody.
     public static class DeckKitScenarios
     {
-        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
+        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,NoGround,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
         public static Action<string> Log=_=>{}; // Optional sink for measured numbers.
         static void Check(bool ok,string what){if(!ok)throw new Exception("Deck kit: "+what);}
 
@@ -237,6 +237,18 @@ namespace Minnow.Longline
         static void NeedleTrip()
         {
             try{Region.Use(RegionId.NeedleSound);WholeTrip();}
+            finally{Region.Use(RegionId.GullInlet);}
+        }
+        // Bell Bank has no cod or halibut, so nobody is told to look for them or to bait the hooks.
+        static void NoGround()
+        {
+            var s=new Boat(BottomGround.All[0].Point,0).Kit.Gear; // A line still on its rack.
+            Check(KitGuide.Step(s,true,true,false,out _)!=null && KitGuide.Step(s,false,true,false,out _)!=null,"a lesson where there is a ground");
+            try
+            {
+                Region.Use(RegionId.BellBank);
+                Check(KitGuide.Step(s,true,true,false,out _)==null && KitGuide.Step(s,false,true,false,out _)==null,"no lesson without a ground");
+            }
             finally{Region.Use(RegionId.GullInlet);}
         }
         static float YawTo(Boat b,V target,V from)

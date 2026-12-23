@@ -43,6 +43,7 @@ namespace Minnow
             lineKitView?.Dispose();lineKitView=null;
             linePractice=false;kit=null;lineSeen=new KitPacket();
             lineEpoch=lineSequence=sentEpoch=sentRevision=0;lineChanged=false;
+            lineStage=Stage.Closed;lineCounted=-1; // Set numbers start again with the next game.
             sim.FitLine(false);
         }
         // catching: a net practice with fish, rather than the plain winch practice.
