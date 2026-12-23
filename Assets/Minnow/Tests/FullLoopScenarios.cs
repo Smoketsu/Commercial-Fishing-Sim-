@@ -54,6 +54,24 @@ namespace Minnow
             Old(60,130,1,2,1);Old(300,300,3,3,2); // Points left after steering: 1, then 2. The sonar keeps the rank they pay for.
             Old(2400,2400,4,4,4);   // Over the cap.
 
+            // A real file as the last version wrote it, with a First mate in it. The first save keeps a copy, later ones don't.
+            string dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")),file=Path.Combine(dir,"run.bin");
+            try
+            {
+                var old=Staff(2,x=>PortCodec.Save(file,x));
+                var mate=old.Book.Members[1].Training;mate.Focus=(Job)Training.Sonar;mate.XP[1]=130;mate.Best[1]=3;mate.Pick[1]=1;mate.Rank[1]=1;
+                old.Book.Generation++;PortCodec.Save(file,old.Book);
+                byte[] before=File.ReadAllBytes(file);string copy=file+".first-mate-"+old.Book.Generation;
+                foreach(var kept in Directory.GetFiles(dir,"*first-mate*"))File.Delete(kept);
+                var book=PortCodec.Load(file);Check(book.Members[1].Training.XP[0]==130 && File.ReadAllBytes(file).AsSpan().SequenceEqual(before),"opening changes no file");
+                book.Generation++;PortCodec.Save(file,book);
+                Check(File.ReadAllBytes(copy).AsSpan().SequenceEqual(before),"the old save is kept");
+                Check(PortCodec.Load(copy).Members[1].Training.XP[0]==130,"and still opens");
+                book.Generation++;PortCodec.Save(file,book);
+                Check(Directory.GetFiles(dir,"*first-mate*").Length==1 && PortCodec.Load(file).Members[1].Training.Rank[1]==1,"one copy only");
+            }
+            finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
+
             // The company's rules: nobody can train as First mate, and the captain's sonar row goes through the usual order.
             var c=Staff(2,x=>{});
             Check(!c.Outfit(1,c.Book.Revision,PortAction.Train,1) && !c.Outfit(1,c.Book.Revision,PortAction.Train,4) &&

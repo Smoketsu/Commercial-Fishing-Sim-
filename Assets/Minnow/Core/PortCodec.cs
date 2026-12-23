@@ -86,7 +86,7 @@ namespace Minnow
                         t.XP[j]=r.ReadUInt16();t.Best[j]=r.ReadByte();t.Pick[j]=r.ReadByte();t.Rank[j]=r.ReadByte();
                         Check(t.XP[j]<=2400 && t.Best[j]>=t.Level(j) && t.Best[j]<=20 && t.Pick[j]<3 && t.Rank[j]<=4);
                     }
-                    t.FoldMate();
+                    b.Folded|=t.FoldMate();
                     foreach(Job job in Training.Jobs) Check(t.Free((int)job)>=0);
                 }
                 b.Members.Add(m);
@@ -182,6 +182,9 @@ namespace Minnow
                 output.Write(hash.ComputeHash(data),0,32);
                 output.Flush(true);
             }
+            // The first save without a First mate keeps the file from before, for anyone who goes back to an older build.
+            // The number is how often the company had been saved.
+            if(prior.Folded) File.Copy(path,$"{path}.first-mate-{prior.Generation}",true);
             if(File.Exists(path)) File.Replace(temp,path,null);
             else File.Move(temp,path);
         }

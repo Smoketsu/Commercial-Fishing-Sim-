@@ -80,6 +80,7 @@ namespace Minnow
         public static Company Trial()=>new Company{Trade=new Commercial()};
         public static Company Test()=>new Company{Trade=new Commercial(),Testing=true};
         public bool Testing {get;internal set;} // Started from the test menu. Saved, sent to guests, and never changes.
+        internal bool Folded;                   // Read from a file that still had a First mate. Not saved.
         public int Start=200;                   // Dollars the company began with. Only a test company may differ.
         public bool Crewed=>Online>=(Testing?1:2); // Enough players to leave the pier.
         public int Seats=>Math.Max(2,Online);      // Crew size used for the sales target. One tester gets the two-player target.

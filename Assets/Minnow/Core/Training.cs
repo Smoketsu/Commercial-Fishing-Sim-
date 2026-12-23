@@ -59,14 +59,17 @@ namespace Minnow
         }
         // Turns a save with a First mate into one without. The experience is added to the captain's, up to the usual cap.
         // Both rows keep their skills. If the captain's points can't pay for both, the sonar skill drops to the rank they can pay for.
-        internal void FoldMate()
+        // Returns whether anything changed.
+        internal bool FoldMate()
         {
             const int c=(int)Job.Captain;
-            if((int)Focus==Sonar) Focus=Job.Captain;
-            if(XP[Sonar]==0 && Best[Sonar]==1) return; // Nothing learned as First mate, or already done.
+            bool trained=(int)Focus==Sonar; // Was training as First mate.
+            if(trained) Focus=Job.Captain;
+            if(XP[Sonar]==0 && Best[Sonar]==1) return trained; // Nothing learned as First mate, or already done.
             XP[c]=Math.Min(2400,XP[c]+XP[Sonar]);XP[Sonar]=0;
             Best[c]=(byte)Math.Max(Level(c),Math.Max(Best[c],Best[Sonar]));Best[Sonar]=1;
             while(Rank[Sonar]>0 && Free(c)<0) Rank[Sonar]--;
+            return true;
         }
         public void ResetRun()
         {
