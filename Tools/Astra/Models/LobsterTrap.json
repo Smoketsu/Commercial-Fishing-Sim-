@@ -1,15 +1,15 @@
 {
   "requests": [
-    "Traditional New England wooden lobster trap: half-round top, oak lath slats on bent bows, flat slatted base, knotted twine netting funnel entrance on one end, rope bridle, a bronze-coloured hinge pair and a wooden button latch on the door. 0.9 m long, 0.55 m wide, 0.4 m high. Weathered grey wood with green algae low down, slightly wet.",
-    "Make it look fished hard for years. Vary each slat in width, height and tone. Split and splinter several slat ends, and leave one cracked. Replace the clean nail heads with rusted ones that streak down the wood. Add dried weed caught in the lower gaps, a few barnacles near the base and frayed twine at the entrance. Dull the hinges to stained bronze. Keep the size, the shape and the working parts."
+    "Traditional New England wooden lobster trap: half-round top, oak lath slats on bent bows, flat slatted base, knotted twine netting funnel entrance on one end, rope bridle, a bronze-coloured hinge pair and a wooden button latch on the door. 0.9 m long, 0.55 m wide, 0.4 m high. Weathered grey wood with green algae low down, slightly wet."
   ],
-  "tris": 12000,
+  "tris": 12710,
   "stats": {
-    "triangles": 11964,
+    "triangles": 12624,
     "width_m": 0.55,
     "depth_m": 0.9,
     "height_m": 0.4,
     "base_z_m": 0.0,
-    "texture_used": 0.592
-  }
+    "texture_used": 0.546
+  },
+  "by_hand": "Sea growth added by hand to the trap used in the game: barnacle clusters, three strands of weed, and algae stains in the texture."
 }
