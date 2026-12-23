@@ -5396,15 +5396,17 @@ namespace Minnow
         // n is chart northing, m. Result is branch easting, m.
         static float BranchEast(float n) => 184.72f+.49f*Sin((n-300)*.21f);
 
-        // p is a world point, m. s is a surface key.
-        static UV WharfUV(V p, string s)
+        // p is a world point, m. at is its triangle's middle, m, which picks the layout,
+        // so all three corners share one. s is a surface key.
+        static UV WharfUV(V p, V at, string s)
         {
             if (s!=Trodden) return Project(p,Y,s);
             float e = p.X+225, n = p.Z+396; // Chart coordinates, m.
             float d = n-LaneNorth(e), b = e-BranchEast(n); // Traffic offsets, m.
-            if (n<320 && Abs(d)<2.7f)
+            float x = at.X+225, z = at.Z+396; // Middle's chart coordinates, m.
+            if (z<320 && Abs(z-LaneNorth(x))<3f)
                 return new UV(e/5.76f,.5f+d/5.76f);
-            if (n>302 && n<320 && Abs(b)<2.7f)
+            if (z>302 && z<320 && Abs(x-BranchEast(z))<3f)
                 return new UV(n/5.76f,.5f+b/5.76f);
             return Project(p,Y,s);
         }
@@ -5438,8 +5440,9 @@ namespace Minnow
             V f = Unit(V.Cross(b.Point-a.Point,c.Point-a.Point),Y); // Face normal.
             if (f.Y<0) f = -f;
             V normal = Unit(Y*.64f+f*.36f,Y); // Packed-snow normal.
-            T(s,a.Point,b.Point,c.Point,Y,WharfUV(a.Point,s),
-              WharfUV(b.Point,s),WharfUV(c.Point,s),
+            V at = (a.Point+b.Point+c.Point)/3; // Middle, m.
+            T(s,a.Point,b.Point,c.Point,Y,WharfUV(a.Point,at,s),
+              WharfUV(b.Point,at,s),WharfUV(c.Point,at,s),
               HeadNormal(a.Point,normal),HeadNormal(b.Point,normal),
               HeadNormal(c.Point,normal));
         }

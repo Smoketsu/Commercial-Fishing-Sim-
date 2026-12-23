@@ -154,6 +154,15 @@ namespace Minnow
                 }
             }
             Check(worst<1.5f,$"The coast hangs {worst:F1} m over the water at {where}");
+            // Corners of one triangle that take their texture from different layouts squeeze dozens of repeats into it, seen as stripes.
+            int striped=0;                                // Trodden-snow edges with more than one repeat per half metre, slivers aside.
+            foreach(var piece in pieces.Where(p=>p.Surface=="TroddenSnow"))
+                for(int i=0;i<piece.Points.Count;i++)
+                {
+                    int j=i%3==2?i-2:i+1;                 // The triangle's next corner.
+                    if((piece.Uv[i]-piece.Uv[j]).Length()>1+2*V.Distance(piece.Points[i],piece.Points[j]))striped++;
+                }
+            Check(striped==0,$"Trodden snow has {striped} striped edges");
             Check(high>60 && high<260,"Highest point "+high);
             for(int n=0;n<IceStrait.Land.Length;n++)
             {
