@@ -103,6 +103,44 @@ namespace Minnow
             for(int i=0;i<600;i++)dive.Advance(V.Zero,0,0);
             Check(dive.Groups[4].Feeding>0,"Quiet recovery");
         }
+        // Markers: quick clicks, bending a leg, removing one, reaching one, and the reason given when a button can't work.
+        static void ChartMarkers()
+        {
+            var w=new Watch();w.Join(1);w.EnableGrounds(83);
+            var keys=new Command[6];var f=NavHull(At(300,263)); // The boat, in open water.
+            w.Crew[0].Board(Deck.Stations[1].Point);keys[0].Panel=1;w.Tick(keys,f,f,sea);
+            var seen=w.Mate.Display;int sent=0; // The chart as the player still sees it, and changes made since.
+            bool Ask(Plot a,int i,V p)=>w.PlotRequest(1,a,i,p,seen.Revision+sent++,seen.Lease,0,f);
+            Check(Ask(Plot.Add,0,At(300,330)) && Ask(Plot.Add,0,At(400,330)) && Ask(Plot.Insert,1,At(350,400)),"quick clicks");
+            var r=w.Mate.Display.Route;
+            Check(r.Count==3 && r.A.X==300 && r.B.X==350 && r.C.X==400,"bent leg");
+            var own=seen.Route;own.Change(Plot.Add,0,r.A);own.Change(Plot.Add,0,r.C);own.Change(Plot.Insert,1,r.B);
+            Check(own.Equals(r),"the player's copy matches");
+            Check(Ask(Plot.Drop,0,default) && !Ask(Plot.Drop,2,default) && w.Mate.Display.Route.A.X==350,"removed one");
+            f=NavHull(At(350,400-Navigator.Near-2));w.Tick(keys,f,f,sea);Check(w.Mate.Display.Route.Count==2,"not there yet");
+            f=NavHull(At(350,400-Navigator.Near+2));w.Tick(keys,f,f,sea);Check(w.Mate.Display.Route.Count==1,"reached");
+
+            var s=new PlotState{Tick=100};
+            Check(Plotter.Why(Plot.Add,s,f)==null && Plotter.Why(Plot.Remove,s,f)!=null && Plotter.Why(Plot.Clear,s,f)!=null &&
+                Plotter.Why(Plot.Mark,s,f)!=null && Plotter.Why(Plot.Lead,s,f)!=null && Plotter.Why(Plot.Home,s,f)==null,"empty chart");
+            s.Route.Change(Plot.Home,0,default);Check(Plotter.Why(Plot.Home,s,f)!=null,"home twice");
+            while(s.Route.Count<5)s.Route.Change(Plot.Add,0,At(300,300));
+            Check(Plotter.Why(Plot.Add,s,f)!=null,"full");
+            s.A=new Echo{Number=1,Fix=f.Origin+V.UnitZ*20,Progress=100,Passes=1,Seen=100};
+            Check(Plotter.Why(Plot.Mark,s,f)==null && Plotter.Why(Plot.Lead,s,f)!=null,"one look");
+
+            var chart=new Plotter(new byte[48*60*44]){Center=At(300,300),Zoom=1};
+            var road=new Course{Count=2,A=At(300,340),B=At(380,340)};
+            Check(chart.PickLeg(road,At(300,260),Plotter.MidX+3,Plotter.MidY)==0 && chart.PickLeg(road,At(300,260),Plotter.MidX+40,Plotter.MidY-43)==1 &&
+                chart.PickLeg(road,At(300,260),Plotter.MidX+40,Plotter.MidY)==-1,"leg under the mouse");
+            Check(Plotter.ToolAt(30,650)==ChartTool.Home && Plotter.ToolAt(300,300)==ChartTool.None,"buttons");
+            // Dragging the chart draws only the new strip. It must match a chart drawn from nothing.
+            var plan=new PlotState();
+            foreach(var step in new[]{At(0,0),At(40,-25),At(-90,13),At(7,60),At(0,0)})
+            {chart.Center=At(300,300)+step;chart.Draw(f,plan,600,false,0,0);}
+            var fresh=new Plotter(new byte[48*60*44]){Center=At(300,300),Zoom=1};fresh.Draw(f,plan,600,false,0,0);
+            Check(((ReadOnlySpan<byte>)chart.Pixels).SequenceEqual(fresh.Pixels),"dragged chart");
+        }
         static void DynamicRail()
         {
             var w=new Watch();w.Join(1);w.Join(2);w.EnableGrounds(83);

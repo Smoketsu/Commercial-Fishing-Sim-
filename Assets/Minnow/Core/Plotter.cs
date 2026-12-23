@@ -8,7 +8,7 @@ namespace Minnow
     // Same bottom-up RGBA instrument and marine type strip for Unity and portable review.
     public sealed partial class Plotter
     {
-        public const string OpenTable="Hold N  Open chart and sonar";
+        public const string OpenTable="N  Open the chart";
         public static string TablePrompt(bool moving,bool open,bool occupied,string other)
         {
             if(open)return "";
@@ -18,6 +18,7 @@ namespace Minnow
         }
 
         public const int W=1200,H=700;
+        public const int MidX=CX,MidY=CY; // Middle of the chart, screen pixels.
         public static float Fit(float w,float h,float pref)=>Min(w/(W+32),h/(H+44))*Min(1,pref);
         const int X=22,Y=84,R=730,B=550,CX=376,CY=317;
         const int Chalk=0xE5F2EB,Teal=0x60EBD0,Muted=0x93AFB5,Amber=0xFFBF59,
@@ -28,13 +29,13 @@ namespace Minnow
         int tail,size;
         public V Center=At(2,-25);
         public float Zoom=1.8f;
-        V saved;float scale;Region drawn; // Centre, zoom and region the base map was last drawn for.
         Region sailed;                    // Region the boat's trail was recorded in.
         public Plotter(byte[] coverage){font=coverage;}
         public static bool OnMap(float x,float y)=>x>=X&&x<R&&y>=Y&&y<B;
         public V World(float x,float y)=>Center+At((x-CX)/Zoom,(CY-y)/Zoom);
-        int East(V p)=>CX+(int)Round((p.X-Center.X)*Zoom);
-        int North(V p)=>CY-(int)Round((p.Z-Center.Z)*Zoom);
+        // Screen pixel of a world point, on the sea floor as it was last drawn.
+        int East(V p)=>X-ox+(int)Round((p.X-root.X)*Zoom);
+        int North(V p)=>Y-oy+(int)Round((root.Z-p.Z)*Zoom);
         // Forgets the trail after a move to another region.
         void Follow(){if(sailed!=Region.Now){sailed=Region.Now;size=tail=0;}}
         // p: the boat, world metres. Adds a point to its trail every 3 m.
@@ -47,6 +48,15 @@ namespace Minnow
         public int Pick(Course route,float x,float y)
         {
             for(int i=0;i<route.Count;i++)if(Inlet.Range(World(x,y),route.At(i))*Zoom<15)return i;
+            return -1;
+        }
+        // Leg of the route under the cursor, numbered by the marker it ends at, or -1.
+        // boat: where the first leg starts, world metres. x, y: chart pixels.
+        public int PickLeg(Course route,V boat,float x,float y)
+        {
+            V p=World(x,y),a=Fishery.Flat(boat);
+            for(int i=0;i<route.Count;a=route.At(i++))
+                if(BellWater.Edge(p,a,route.At(i))*Zoom<8)return i;
             return -1;
         }
         static int Mix(int a,int b,int t)
@@ -120,9 +130,9 @@ namespace Minnow
                 }
             }
         }
-        void Base()
+        // Everything on the screen that stays the same until the region changes.
+        void Casing()
         {
-            scale=Zoom;saved=Center;drawn=Region.Now;
             var rng=new Random(901);
             Fill(0,0,W,H,0x0D191D);
             for(int y=0;y<H;y++)for(int x=0;x<W;x++)
@@ -136,29 +146,17 @@ namespace Minnow
             {Disk(x,y,6,0x152124);Disk(x,y,4,0x91978C);Line(x-3,y-1,x+3,y+1,Ink);}
             Fill(20,18,1160,57,0x192D32);
             Fill(742,Y,436,B-Y,0x061820);
-            Fill(22,560,1156,70,0x14272C);
+            Fill(22,560,bankMap?1156:708,70,0x14272C);
+            if(!bankMap)Fill(742,560,436,70,0x14272C);
             Fill(22,636,1156,44,0x223439);
             Fill(22,74,1156,2,Rule);
             Text(bankMap?"BELL BANK":Region.Now.Name.ToUpperInvariant(),37,45,25,Chalk);
-            Text(bankMap?"02  /  CHART   +   SOUNDER":$"{Region.Now.From:00}  /  CHART   +   SOUNDER",259,46,14,Muted);
+            if(bankMap)Text("02  /  CHART   +   SOUNDER",259,46,14,Muted);
+        }
+        // Lines, names and marks over the sea floor.
+        void Marks()
+        {
             clip=true;
-            int[] last=new int[R-X];
-            for(int y=Y;y<B;y++)
-            {
-                int before=-2;
-                for(int x=X;x<R;x++)
-                {
-                    var p=World(x,y);float z=bankMap?BellWater.Map.Depth(p):Depth(p);
-                    int level=z==0?-1:(int)(z/5);
-                    int color=z==0?Land:Mix(0x347987,0x092036,(int)Min(255,z*7));
-                    if(z<=0 && (x+y)%10==0)color=0xA79F81;
-                    if(z>0 && (x>X && level!=before || y>Y && level!=last[x-X]))
-                        color=(before==-1||last[x-X]==-1)?0xC7DFCC:0x57919A;
-                    if(z==0 && (before>=0 || last[x-X]>=0))color=0xE6DBAE;
-                    Dot(x,y,Mix(color,Ink,rng.Next(0,12)));
-                    last[x-X]=before=level;
-                }
-            }
             int grid=bankMap?250:Zoom>5?20:Zoom>2?50:Zoom>.9?100:Zoom>.35?250:500;
             for(int a=bankMap?-3250:-3200;a<=3200;a+=grid)
             {
@@ -166,7 +164,8 @@ namespace Minnow
                 if(x>X&&x<R)Fill(x,Y,1,B-Y,Chalk,38);
                 if(y>Y&&y<B)Fill(X,y,R-X,1,Chalk,38);
             }
-            for(int x=68;x<R;x+=109)for(int y=124;y<B-28;y+=81)
+            // Counted from the sea floor, so the numbers move with the chart.
+            for(int x=X+109-Wrap(ox-46,109);x<R;x+=109)for(int y=Y+81-Wrap(oy-40,81);y<B-10;y+=81)
             {
                 var q=World(x,y);float depth=bankMap?BellWater.Map.Depth(q):Depth(q);
                 if(depth>0 && x<R-20)Text($"{depth:F0}",x,y,11,0x86ABAE);
@@ -176,7 +175,8 @@ namespace Minnow
                 int x=East(bank.Point),y=North(bank.Point),r=(int)(bank.Width*Zoom);
                 if(x+r<X||x-r>R||y+r<Y||y-r>B)continue;
                 Arc(x,y,r,0x78C6AA,10);
-                for(int j=-r;j<r;j+=7)for(int i=-r;i<r;i+=7)
+                int first=-r+7*Math.Max(0,(X-x+r)/7),top=-r+7*Math.Max(0,(Y-y+r)/7); // Skip what is off the chart.
+                for(int j=top;j<r && y+j<B;j+=7)for(int i=first;i<r && x+i<R;i+=7)
                     if(i*i+j*j<r*r)Disk(x+i,y+j,1,Teal,62);
                 int offset=Math.Min(112,r+12);
                 if((Zoom>.72f||r>26) && x>X+54 && x<R-54 && y-offset>Y+12 && y-offset<B-12)
@@ -203,14 +203,13 @@ namespace Minnow
                 Arc(x,y,4,Amber);Line(x-4,y+4,x+4,y-4,Amber);
             }
             Fill(32,94,135,34,Ink,228);
-            Text("N   /   DEPTH M",44,111,14,Chalk);
+            Text(bankMap?"N   /   DEPTH M":"NORTH UP",44,111,14,Chalk);
             Fill(32,502,186,37,Ink,220);
             int bar=(int)(grid*Zoom);
             while(bar>110){grid/=2;bar=(int)(grid*Zoom);}
             Fill(44,519,bar,3,Chalk);Fill(44,513,2,10,Chalk);Fill(44+bar,513,2,10,Chalk);
             Text(grid+" M",54+bar,519,13,Chalk);
             clip=false;
-            Buffer.BlockCopy(Pixels,0,baseMap,0,Pixels.Length);
         }
         void Diamond(int x,int y,int r,int color)
         {
@@ -232,7 +231,7 @@ namespace Minnow
                 int x=East(t.Fix),y=North(t.Fix),c=t.Live?Amber:Muted;
                 Arc(x,y,(int)Min(500,Max(9,t.Error(state.Tick)*Zoom)),c,7);
                 Disk(x,y,5,c);
-                Text("T"+t.Number,x+10,y+12,13,c);
+                Text((bankMap?"T":"FISH ")+t.Number,x+10,y+12,13,c);
                 if(i==state.Selected && t.PredictOn(bankMap?BellWater.Map:null,state.Tick,boat,Fishery.Flat(hull.Velocity).Length(),out var hit,out _))
                 {
                     Line(x,y,East(hit),North(hit),Amber,4,1);Diamond(East(hit),North(hit),8,Amber);
@@ -245,7 +244,7 @@ namespace Minnow
                 var end=route.At(i);int x=East(end),y=North(end);
                 int c=(bankMap?BellWater.Map.Leg(last,end):Leg(last,end))?Chalk:Hot;
                 Line(East(last),North(last),x,y,c,7,1);
-                Disk(x,y,12,c);Disk(x,y,10,Ink);Text((i+1).ToString(),x,y,13,c,18,true);last=end;
+                Disk(x,y,12,c);Disk(x,y,10,Ink);Text((i+1).ToString(),x,y,15,c,18,true);last=end;
             }
             if(state.MarkNumber>0)
             {
@@ -268,15 +267,15 @@ namespace Minnow
         {
             const int ox=960,oy=347;
             float half=state.Cone*.5f;
-            Text("FWD   /   "+state.Cone+"°",758,108,15,Teal);
-            Text($"55 M   /   {state.Reach*.1f:F1} M",1028,108,14,Muted,132);
+            Text(bankMap?"FWD   /   "+state.Cone+"°":"SONAR AHEAD",758,108,15,Teal);
+            Text(bankMap?$"55 M   /   {state.Reach*.1f:F1} M":$"{state.Reach*.1f:F0} M DEEP",1028,108,14,Muted,132);
             float sweep=(state.Tick%150/75f-1)*half;
             for(int j=1;j<=214;j++)
             {
                 int w=(int)Min(Sqrt(214*214-j*j),j*Tan(half*PI/180));
                 for(int i=-w;i<=w;i++)
                 {
-                    float delta=Abs(Atan2(i,j)*180/PI-sweep);
+                    float delta=Abs(angles[j*215+Math.Abs(i)]*Math.Sign(i)-sweep);
                     Dot(ox+i,oy-j,Mix(0x10353E,0x4B9880,(int)Max(0,100-delta*8)));
                 }
             }
@@ -290,7 +289,7 @@ namespace Minnow
             {
                 var d=Unit(i*.5f*half);Line(ox,oy,ox+(int)(214*d.X),oy-(int)(214*d.Z),i==0?Chalk:0x4B8883,i==0?4:0);
             }
-            Text("PORT",765,244,13,Muted);Text("STBD",1119,244,13,Muted);
+            Text(bankMap?"PORT":"LEFT",765,244,13,Muted);Text(bankMap?"STBD":"RIGHT",1119,244,13,Muted);
             for(int i=0;i<4;i++)
             {
                 var e=state.At(i);if(!e.Live)continue;
@@ -306,25 +305,30 @@ namespace Minnow
                     Dot(x+a,y+b,v<.25f?0x259CBB:v<.46f?Teal:v<.72f?Amber:Hot,e.Progress==100?232:116);
                 }
                 if(i==state.Selected)Arc(x,y,r+7,Chalk,6);
-                Text("T"+e.Number,x+26,y-12,13,Chalk);
+                Text((bankMap?"T":"FISH ")+e.Number,x+26,y-12,13,Chalk);
             }
             Fill(752,358,416,1,Rule);
             var t=state.Focus;
-            string message=t.Number==0?(Harbor.Speed(f)>5?"SLOW TO 5 KN FOR WIDER SEARCH":"NO ECHO   /   SWEEP TOWARD BIRDS"):
+            string kind=bankMap&&t.Species==2?"HERRING":((StockKind)t.Species).ToString(),dense=t.Strength==3?"DENSE":t.Strength==2?"MEDIUM":"LIGHT";
+            string message=!bankMap?(t.Number==0?(Harbor.Speed(f)>5?"SLOW BELOW 5 KN TO SEE WIDER":"NO FISH AHEAD"):
+                !t.Live?$"FISH {t.Number} LOST {t.Age(state.Tick):F0} S AGO":t.Conflict!=0?"TWO SCHOOLS CROSSING":
+                t.Progress<100?$"READING FISH {t.Number}   {t.Progress}%":$"FISH {t.Number}   {kind}   {(t.Strength==3?"MANY":t.Strength==2?"SOME":"FEW")}"):
+                t.Number==0?(Harbor.Speed(f)>5?"SLOW TO 5 KN FOR WIDER SEARCH":"NO ECHO   /   SWEEP TOWARD BIRDS"):
                 !t.Live?$"LOST   /   T{t.Number}   {t.Age(state.Tick):F0} S AGO":
                 t.Conflict!=0?"CROSSING   /   CHANGE ANGLE":t.Progress<100?$"T{t.Number}   /   RESOLVING   {t.Progress}%":
-                $"T{t.Number}   /   LIKELY {(bankMap&&t.Species==2?"HERRING":((StockKind)t.Species).ToString())}   /   "+(t.Strength==3?"DENSE":t.Strength==2?"MEDIUM":"LIGHT");
+                $"T{t.Number}   /   LIKELY {kind}   /   "+dense;
             Text(message,760,379,16,t.Live?Amber:Muted,396);
             if(t.Number!=0)
             {
                 var at=t.Live?t.Return:t.Fix;
                 float angle=Danger.Delta(Bearing(at-f.Origin),f.Heading);
-                Text($"{(angle<0?"PORT":"STBD")} {Abs(angle):F0}°   /   {Inlet.Range(at,f.Origin):F0} M    /   {t.Layer*.1f:F1}-{t.Lower*.1f:F1} M   /   "+(t.Layer<=25?(t.Lower>50?"MIXED":"SHALLOW"):"DEEP"),760,405,15,Chalk,398);
+                Text(!bankMap?$"{(angle<0?"LEFT":"RIGHT")} {Abs(angle):F0}°   {Inlet.Range(at,f.Origin):F0} M AWAY   {t.Layer*.1f:F0}-{t.Lower*.1f:F0} M DEEP":
+                    $"{(angle<0?"PORT":"STBD")} {Abs(angle):F0}°   /   {Inlet.Range(at,f.Origin):F0} M    /   {t.Layer*.1f:F1}-{t.Lower*.1f:F1} M   /   "+(t.Layer<=25?(t.Lower>50?"MIXED":"SHALLOW"):"DEEP"),760,405,15,Chalk,398);
             }
-            else Text("CHECK RANGE / DEPTH / SHORE",760,405,13,Muted);
+            else Text(bankMap?"CHECK RANGE / DEPTH / SHORE":"STEER TOWARD DIVING BIRDS",760,405,13,Muted);
             Fill(752,425,416,1,Rule);
-            Text("ECHO HISTORY    /    16 S",760,442,12,Muted);
-            Text("BOTTOM",1032,442,12,0xC99B6E);
+            Text(bankMap?"ECHO HISTORY    /    16 S":"UNDER THE BOAT   LAST 16 S",760,442,12,Muted);
+            Text(bankMap?"BOTTOM":"SEA FLOOR",1032,442,12,0xC99B6E);
             for(int m=0;m<=30;m+=10)
             {
                 Text(m.ToString(),759,462+(int)(m*2.5f),11,Muted);
@@ -418,9 +422,9 @@ namespace Minnow
         {
             // This is a prior for one two-person, one-rod minute. No stock query here.
             Fill(47,138,656,316,Ink,244);
-            Text("ONE ROD   /   ONE MINUTE ON FISH",66,163,16,Teal);
-            Text("PLAN ONLY",560,163,13,Amber);
-            Text("HABITAT",66,196,12,Muted);
+            Text("FISHING GROUNDS   ONE ROD FOR ONE MINUTE",66,163,16,Teal);
+            Text(bankMap?"PLAN ONLY":"ESTIMATES",560,163,13,Amber);
+            Text("PLACE",66,196,12,Muted);
             Text("ROUND TRIP + DOCK",278,196,12,Muted);
             Text("CATCH RANGE",518,196,12,Muted);
             for(int i=0;i<Math.Min(6,Banks.All.Length);i++)
@@ -432,15 +436,16 @@ namespace Minnow
                 Text(b.Name,66,y,14,Chalk,184);
                 bool open=r.Length(hull.Origin,out var m,true);
                 float time=m/cruise;
-                Text(open?$"{Ceiling(time+15)}-{Ceiling(time*1.24f+15)} S":"ADD A BEND",278,y,14,open?Chalk:Hot);
+                Text(open?$"{Ceiling(time+15)}-{Ceiling(time*1.24f+15)} S":"GO AROUND LAND",278,y,14,open?Chalk:Hot);
                 bool net=Array.Exists(HerringGround.All,g=>g.Point==b.Point); // Only a net catches there.
                 Text(net?"NET ONLY":b.Zone==Habitat.Offshore?"0-4 FISH":b.Zone==Habitat.Headland?"0-3 FISH":"0-2 FISH",518,y,14,Chalk);
             }
-            Text("ALLOW 15 S TO DOCK   /   CHECK SURFACE ACTIVITY BEFORE SETTING",66,428,12,Muted,608);
+            Text("ALLOW 15 S TO DOCK   /   LOOK FOR BIRDS BEFORE SETTING",66,428,12,Muted,608);
         }
         public void Draw(Frame f,PlotState state,int seconds,bool red,int sea,int load,string alert=null)
         {
-            if(scale!=Zoom || saved!=Center || drawn!=Region.Now)Base();else Buffer.BlockCopy(baseMap,0,Pixels,0,Pixels.Length);
+            Chart();
+            if(!bankMap){Screen(f,state,seconds,red,sea,load,alert);return;}
             Text($"HDG  {(f.Heading+360)%360:000}°",560,45,19,Chalk);
             Text($"{Harbor.Speed(f):F1} KN",746,45,19,Teal);
             Text(seconds<0?"PRACTICE":$"BUYER   {seconds/60:00}:{seconds%60:00}",974,45,21,seconds<120&&seconds>=0?Hot:Chalk);
@@ -448,7 +453,7 @@ namespace Minnow
             var t=state.Focus;
             string detail=t.Number==0?"DOTTED AREAS   /   LIKELY HABITAT":t.Conflict!=0?"AMBIGUOUS   /   TRY ANOTHER HEADING":
                 t.Passes<1?"KEEP THE ECHO IN THE SECTOR":t.Passes<2?"FIRST FIX   /   MOVE 12 M AND SCAN AGAIN":
-                t.PredictOn(bankMap?BellWater.Map:null,state.Tick,f.Origin,Fishery.Flat(f.Velocity).Length(),out _,out float eta)?
+                t.PredictOn(BellWater.Map,state.Tick,f.Origin,Fishery.Flat(f.Velocity).Length(),out _,out float eta)?
                 $"EST {Bearing(t.Drift):000}°   {t.Drift.Length():F1} M/S   /   MEET IN {eta:F0} S":"NO SAFE LEAD   /   RECHECK SPEED OR FIX";
             Text(detail,38,581,15,Teal,458);
             string note=t.Passes>0?$"FIX +/- {t.Error(state.Tick):F0} M    /    "+(t.Layer>25?"POOR SURFACE SET":t.Lower>50?"MIXED / CHECK SURFACE":"CHECK FOR DIVING BIRDS"):
@@ -458,14 +463,14 @@ namespace Minnow
             bool clear=TripLength(state.Route,f.Origin,out var length,false);
             bool back=TripLength(state.Route,f.Origin,out float all,true);
             float cruise=Course.Cruise(f,red,sea,load);
-            if(Compare){if(bankMap)BankOptions();else Options(f,cruise);}
+            if(Compare)BankOptions();
             int cost=(int)Ceiling(all/cruise)+15;
             Text(!clear?"BLOCKED   /   ADD BEND":count==0?"NO ROUTE":count==1?$"1 LEG    /    {length:F0} M":$"{count} LEGS    /    {length:F0} M",526,581,15,clear?Chalk:Hot,284);
             Text(!back?"CHECK THE RUN HOME":all<1?"AT BERTH":$"INCL. RETURN   {cost:F0}-{cost+(int)(all*.24f/cruise):F0} S",526,608,14,Muted,280);
             Text(alert??(!back?"RETURN LEG BLOCKED":seconds<0?"NO DEADLINE":$"{Abs(seconds-cost)} S   "+(seconds<cost?"LATE":"SPARE")),840,581,17,
                 alert!=null||!back||seconds>=0&&seconds<cost+120?Hot:Teal,312);
-            Text(alert!=null&&alert.StartsWith("PIER")?"HOLD N AT CHART AT SEA":state.MarkNumber==0?"MMB   /   SHARE FIX":$"SHARED T{state.MarkNumber}   /   {(state.Tick-state.MarkTick)*.02f:F0} S OLD",840,608,14,Chalk,312);
-            Text(alert!=null&&alert.StartsWith("PIER")?"G  BANKS   /   RMB  PAN   /   WHEEL  ZOOM   /   C  CENTER   /   ESC  CLOSE":"G  BANKS    /    CLICK  PLOT    /    DRAG  MOVE    /    SHIFT  BEND    /    RMB  PAN    /    WHEEL  ZOOM    /    C  CENTER    /    TAB  TARGET    /    I  LEAD    /    H  HOME    /    X  CLEAR",37,658,14,Chalk,1125);
+            Text(state.MarkNumber==0?"MMB   /   SHARE FIX":$"SHARED T{state.MarkNumber}   /   {(state.Tick-state.MarkTick)*.02f:F0} S OLD",840,608,14,Chalk,312);
+            Text("G  BANKS    /    CLICK  PLOT    /    DRAG  MOVE    /    SHIFT  BEND    /    RMB  PAN    /    WHEEL  ZOOM    /    C  CENTER    /    TAB  TARGET    /    I  LEAD    /    H  HOME    /    X  CLEAR",37,658,14,Chalk,1125);
         }
     }
 }

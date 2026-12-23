@@ -359,6 +359,7 @@ namespace Minnow
             if(snap.Epoch!=latest.Epoch || snap.RecoveryClock.Active)
             {
                 plot=default;reviewing=false;
+                chartWanted=false;plannedUntil=0;
                 if(chartOpen){chartOpen=false;if(snap.DayClock>=0 && !menu)Lock();}
             }
             if(chart!=null && chartEpoch==snap.Epoch && snap.DayClock>=0)chart.Trace(snap.Hull.Origin);

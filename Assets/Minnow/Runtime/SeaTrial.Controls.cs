@@ -62,12 +62,13 @@ namespace Minnow
                 else HarborInput(k,mouse);
                 return;
             }
+            if(ChartKeys(k,latest.Get(Me)))return;
             if (k.escapeKey.wasPressedThisFrame || k.f1Key.wasPressedThisFrame)
             {
                 saleHeld=0;
                 menu=!menu;
                 captionEnd=0;
-                if (menu) {chartOpen=false;movingNode=-1;wheel=false;EndGrip();CancelPass();Unlock();}
+                if (menu) {chartOpen=chartWanted=false;movingNode=-1;wheel=false;EndGrip();CancelPass();Unlock();}
                 else
                 {
                     PlayerPrefs.SetFloat("minnow.look",sensitivity);
@@ -164,14 +165,14 @@ namespace Minnow
 #endif
             var k=Keyboard.current;
             if(releaseButtons && !chartOpen)return cmd;
-            if(k!=null && Application.isFocused && !menu && ScreenState==PortView.Sailing && k.nKey.isPressed && HasChart(latest.Get(Me)))
+            if(k!=null && Application.isFocused && !menu && ScreenState==PortView.Sailing && chartWanted && HasChart(latest.Get(Me)))
             {
                 cmd.Panel=1;if(k.qKey.isPressed)cmd.Keys|=Buttons.Brace;
                 jump=false;return cmd;
             }
             if (k!=null && Application.isFocused && !menu && !wheel && (ScreenState==PortView.Sailing || Walking))
             {
-                cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed ? 1:0);
+                cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed && !HasChart(latest.Get(Me)) ? 1:0);
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
                 cmd.Z=(k.wKey.isPressed ? 1:0)-(k.sKey.isPressed ? 1:0);
                 if (k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint;

@@ -127,7 +127,7 @@ namespace Minnow
                 case Fixture.Ice: return ice ? "E  Close ice box" : "E  Open ice box";
                 case Fixture.Hatch: return Deck.Big ? "Engine intake   /   Bilge pump   /   Patches" : hatch ? "E  Close hatch     Engine (port)   /   Bilge pump (starboard)" : "E  Open service hatch";
                 case Fixture.Chart:
-                    return "Chart   /   Hold N to scan and plot";
+                    return "N  Open the chart";
                 case Fixture.Lamp: return "E  Deck light";
                 case Fixture.Ballast: return "E  Shift ballast";
             }
