@@ -96,6 +96,8 @@ The names a change is most likely to need:
 | `ShipView.northbound` | That model, saved by the walkable ship's generator |
 | `Crab` | Her working deck: the real one on the host, the newest packet on a guest |
 | `crabEpoch`, `crabTick` | Trial and tick of that packet. Older ones are ignored |
+| `NorthboundView.Chart`, `ShipView.BridgeChart` | The chart screen on her bridge. The model's own picture on it is a fixed drawing, so the game always covers it |
+| `ShowBridgeChart`, `bridgePicture` | Puts the crew's live chart on that screen while you stand on the bridge at sea, and a dark screen otherwise. `show` says which, `picture` is what goes on |
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
 | `NorthboundPracticeProtocol` = 234 | Network version of her practice |
 
