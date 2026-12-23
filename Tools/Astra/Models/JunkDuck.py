@@ -458,18 +458,18 @@ EYE = Vector((.121, -.281, .728))
 
 up, down = [ball(c, r, Matrix.Rotation(math.radians(t), 3, "X")) for c, r, t in BILL]
 torso, breast, rump = ball((0, .035, .245), (.282, .350, .262)), ball((0, -.130, .262), (.248, .225, .245)), ball((0, .215, .300), (.215, .185, .170))
-tail = limb([(0, .20, .34, .130), (0, .300, .425, .092), (0, .358, .490, .056), (0, .388, .553, .026)])
+tail = limb([(0, .19, .33, .135), (0, .285, .405, .092), (0, .345, .480, .060), (0, .376, .555, .036), (0, .386, .610, .023), (0, .382, .645, .0150)])
 head, crown = ball((0, -.115, .668), (.208, .212, .202)), ball((0, -.125, .600), (.196, .205, .150))
 neck = limb([(0, -.085, .40, .175), (0, -.105, .58, .165)])
 lean = Matrix.Rotation(math.radians(-17), 3, "X")
 wing, tip = ball((.258, .080, .315), (.042, .200, .108), lean), limb([(.252, .16, .345, .052), (.250, .270, .412, .020)])
-hollow = limb([(.09, -.30, .602, .012), (0, -.40, .603, .015), (-.09, -.30, .602, .012)])
+hollow = limb([(.088, -.362, .600, .002), (.050, -.386, .601, .013), (0, -.408, .602, .018), (-.050, -.386, .601, .013), (-.088, -.362, .600, .002)])
 
 
 def duck(x, y, z):
     s = abs(x)
     d = melt(melt(torso(x, y, z), breast(x, y, z), .12), rump(x, y, z), .10)
-    d = melt(d, tail(x * .46, y, z), .12)
+    d = melt(d, tail(x * .62, y, z), .065)
     d = melt(d, neck(x, y, z), .09)
     d = melt(d, melt(head(x, y, z), crown(x, y, z), .06), .055)
     d = melt(d, melt(wing(s, y, z), tip(s, y, z), .05), .016)
@@ -511,7 +511,7 @@ for c, r, turn in BILL:
         put(p.t, slot, item)
     d = egg(p, (0, 0, 0), r, Value(p.t, q.outputs[0]))
     bill = d if bill is None else bill.low(d)
-mouth = p.lines([((.06, -.33, .602), (0, -.385, .603), .030, 1.0), ((-.06, -.33, .602), (0, -.385, .603), .030, 1.0)], p.here)
+mouth = p.lines([((.088, -.335, .601), (0, -.375, .603), .052, 1.0), ((-.088, -.335, .601), (0, -.375, .603), .052, 1.0)], p.here)
 bill = (bill.smooth(.0072, .0052)).high(mouth.smooth(.35, .5))
 spray = (mid * .6 + broad * .4)
 orange = p.mix(spray.smooth(.38, .62), (.560, .098, .010), (.640, .190, .042))
@@ -522,7 +522,7 @@ def spot(centre, wide, high, soft=.03):
     away = p.vec("MULTIPLY", p.vec("SUBTRACT", p.vec("ADD", mirror, p.vec("SCALE", warp, scale=.07)), tuple(centre)), (1 / wide, 1 / wide, 1 / high))
     return p.vec("LENGTH", away, out=1).smooth(1.0 + soft, 1.0 - soft)
 white, black, glint = spot(EYE, .050, .060), spot(EYE + Vector((-.006, -.006, -.003)), .034, .043), spot(EYE + Vector((-.012, -.014, .019)), .0115, .013, .08)
-flake = ((mid - .5) * .8 + (fine - .5) * .9 + (dust - .5) * .2).smooth(.185, .205)      # thin paint has flaked in places
+flake = ((mid - .5) * .8 + (fine - .5) * .9 + (dust - .5) * .2).smooth(.330, .350)      # thin paint has flaked in places
 eye = white * (1.0 - flake * .9)
 colour = p.mix(eye, colour, p.mix(mid.smooth(.4, .6), (.600, .575, .480), (.720, .700, .620)))
 colour = p.mix(black * (1.0 - flake), colour, (.011, .011, .013))
@@ -538,13 +538,13 @@ for bend in (((.000, .243), (.075, .240), (.140, .262), (.190, .300), (.222, .34
         grooves.append(((0, *a), (0, *b), .0125, (.30, .75, 1.0, .85)[k]))
 cut = p.lines(grooves, flat) * side.smooth(.215, .262)
 grooves = []
-for x in (0.0, .045, .090):
-    grooves.append(((x, .300, .505), (x * 1.1, .383, .590), .010, 1.0))
-cut = cut.high(p.lines(grooves, mirror) * p.y.smooth(.29, .33))
+for (a, b), (e, f) in (((.0, .47), (.0, .625)), ((.050, .455), (.024, .590)), ((.098, .435), (.056, .540))):      # tail feathers, seen from front and back
+    grooves.append(((a, 0, b), (e, 0, f), .0085, 1.0))
+cut = cut.high(p.lines(grooves, p.vec("MULTIPLY", mirror, (1, 0, 1))) * p.y.smooth(.27, .31))
 seam = side.smooth(.0030, .0012)
 trace = side.smooth(.010, .002)
 scuffs = [((0, -.13, .868), (0, .02, .845), .05, .22), ((.19, -.17, .74), (.2, -.12, .70), .05, .2), ((-.2, -.1, .70), (-.2, -.02, .66), .06, .24),
-          ((0, .40, .56), (0, .42, .57), .05, .34), ((.30, .05, .36), (.29, .2, .39), .035, .26), ((-.30, .0, .34), (-.29, .16, .38), .035, .26),
+          ((0, .37, .65), (0, .38, .66), .03, .26), ((.30, .05, .36), (.29, .2, .39), .035, .16), ((-.30, .0, .34), (-.29, .16, .38), .035, .16),
           ((.08, -.43, .64), (-.08, -.43, .64), .022, .34), ((.05, -.395, .56), (-.05, -.395, .56), .02, .26), ((0, -.35, .27), (.1, -.33, .22), .07, .2), ((-.24, -.2, .2), (-.2, -.28, .16), .06, .22)]
 hurt = (mid - .5) * .55 + (fine - .5) * .55 + (broad - .5) * .3 + p.lines(scuffs, wobble)
 scuff = hurt.smooth(.13, .25)
