@@ -208,7 +208,7 @@ def boots(out, x0, top, size=1.0, slim=1.0, turn=24, cuff=.055):
         C.add(ring(at(.172, .062), (0, 0, 1), .103 * g, .015, 1.8), .004)                    # rubber bumper round the toe
         U.add(cone(at(-.030, .018), at(.175, .018), .108 * g, .121 * g), .02); U.cut(box(at(.055, -.004), (.20, .020, .020), .004, frame(d, (0, 0, 1))), .004)
         for u in np.arange(.10, .27, .034): U.cut(box(at(u, -.006), (.20, .0065, .016), .003, frame(d, (0, 0, 1))), .003)
-        T.keep(lambda x, y, z: np.maximum(.02 - z, z - top) + 0 * x + 0 * y, .008); T.cut(ball(at(0, top + .01), (.092 * slim, .092 * slim, .045)), .006)      # open at the top; C.keep(lambda x, y, z: .035 - z + 0 * x + 0 * y, .004)
+        T.keep(lambda x, y, z: np.maximum(.02 - z, z - top) + 0 * x + 0 * y, .008); T.cut(ball(at(0, top + .01), (.092 * slim, .092 * slim, .045)), .006); C.keep(lambda x, y, z: .035 - z + 0 * x + 0 * y, .004)          # open at the top
         U.keep(lambda x, y, z: np.maximum(.001 - z, z - .046) + 0 * x + 0 * y, .008)
         solid(out, "boots" + tag, T, "boot", .8); solid(out, "bootband" + tag, C, "bootband", .4); solid(out, "soles" + tag, U, "sole", .4)
 
