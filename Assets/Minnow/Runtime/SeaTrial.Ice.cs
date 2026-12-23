@@ -75,7 +75,7 @@ namespace Minnow
             if(net.IsServer || data==null)return;
             if(icePractice && IceState.BoatOf(data) is Boat boat)
             {
-                if(boat==Boat.Northbound && !HasNorthbound){status="The host sails the Northbound, and this game was built without her model.";net.Shutdown();return;}
+                if(boat==Boat.Northbound && !HasNorthbound){status=HostNorthbound;net.Shutdown();return;}
                 FitBoat(boat);
             }
             var next=IceState.Read(data);

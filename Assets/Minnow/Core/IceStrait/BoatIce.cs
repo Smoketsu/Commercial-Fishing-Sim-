@@ -78,8 +78,8 @@ namespace Minnow.Icing
             {
                 double s0 = b.Centre.X - b.Size.X / 2, s1 = b.Centre.X + b.Size.X / 2, f0 = b.Centre.Z - b.Size.Z / 2, f1 = b.Centre.Z + b.Size.Z / 2; // faces, m
                 if (b.Centre.Y - b.Size.Y / 2 > .4 || b.Centre.Y + b.Size.Y / 2 < .1) continue; // overhead, or level with the deck
-                // The rails, the transom and the bow are the edges Sill, Stern and Bow already hold ice at.
-                if (s0 > plan.Half(f) - .5 || s1 < .5 - plan.Half(f) || f1 < plan.Stern || f0 > plan.Bow) continue;
+                // Sill, Stern and Bow already hold ice short of the rails, the transom and the bow.
+                if (s0 > plan.Half(f) - plan.Sill || s1 < plan.Sill - plan.Half(f) || f1 < plan.Stern || f0 > plan.Bow) continue;
                 if (s <= s0 - gap || s >= s1 + gap || f <= f0 - gap || f >= f1 + gap) continue;
                 double a = s - s0 + gap, c = s1 + gap - s, d = f - f0 + gap, e = f1 + gap - f; // depth past each face, m
                 // Fittings against a rail leave only their inboard side free.

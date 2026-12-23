@@ -29,6 +29,8 @@ namespace Minnow
         bool HasNorthbound=>view && view.northbound;
         // Shown when a company owns her and this game has no model of her. Without it the host and a guest would walk on different decks.
         const string NoNorthbound="This company owns the Northbound, and this game was built without her model. See Docs/Northbound-Working-Boat.md.";
+        // Shown to a guest in Ice Strait whose game has no model of her.
+        const string HostNorthbound="The host sails the Northbound, and this game was built without her model.";
         bool Lacks(Company b)=>!HasNorthbound && b?.Trade!=null && b.Trade.Owns(Installation.Northbound);
         // The company can choose between the two bigger boats.
         bool TwoBoats(Company b)=>HasNorthbound && b?.Trade!=null && b.Trade.Owns(Installation.Heron) && b.Trade.Owns(Installation.Northbound);

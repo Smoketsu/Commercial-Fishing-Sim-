@@ -64,6 +64,24 @@ namespace Minnow
             }
         });
 
+        // Ice pushed forward along the Northbound's rail stops short of her davit, and stays out of it when she leans.
+        static void BoatIceDavit()=>OnNorthbound(()=>
+        {
+            var davit=NorthboundHull.Blocks.Single(b=>b.Name=="Davit");
+            var w=IcyTrip(out var f);var input=new Command[6];
+            int from=Array.FindIndex(BoatIce.Plan.Patches,p=>p.Id=="RK1"); // The starboard half of the pot stack.
+            w.Ice.Loose[0]=new Chunk{Grams=20000,From=(byte)from,S=4,F=0};
+            w.Crew[0].Pos=new V(3.9f,0,-1.05f);w.IceHands[0]=new IceHand{Has=true,Tool=Tool.Pusher,Down=true};
+            void Out()
+            {
+                var heap=w.Ice.Loose[0];
+                Check(heap.Grams>0 && !davit.Contains(new V((float)heap.S,0,(float)heap.F),0,.4f),$"Ice in the davit at {heap.S:F2} {heap.F:F2}");
+            }
+            for(int t=1;t<=200;t++){input[0]=new Command{Seq=t,Z=1};w.Tick(input,f,f,sea);Out();}
+            Check(w.Ice.Loose[0].F>.8,"Never reached the corner");
+            for(int t=0;t<500;t++){w.Ice.Step(.3,-.3);Out();} // Starboard rail and bow down, radians.
+        });
+
         // A deck full of broken ice stops strikes that would land on it, not the ones that fall straight into the sea.
         static void BoatIceFull()=>EveryBoat(()=>
         {
