@@ -201,7 +201,18 @@ namespace Minnow
                 foreach(float side in new[]{0,.4f,-1.5f,3})   // Metres to the side of the ladder's line.
                 foreach(float past in new[]{-island.X-2,-2,0,.5f,3}) // Metres past the island's middle. The first is in open water.
                     Falls(f,island.Center+new V(side,0,-past),p=>p.Z>island.Center.Z);
+                // Past 32 m it comes back by itself, also when it reaches that on the tick it comes down on land.
+                var at=island.Center-V.UnitZ*2;               // Where it falls, 2 m past the middle.
+                f=Alongside(at+V.UnitZ*(32.1f-Deck.Ladder.Z)-V.UnitX*Deck.Ladder.X,.8f);
+                var w=new Watch();w.Join(1);
+                w.Line=new Ring{State=RingMode.Flying,Point=at};
+                for(int t=0;t<500;t++)w.Tick(new Command[6],f,f,sea);
+                Check(w.Line.State==RingMode.Rack,$"Ring that fell on land 32.1 m off stays out at {w.Line.Point}");
             }
+            // Just in over the long side of a quay, 10 m along it from the ladder, it slips into the water beside it.
+            var quay=InletShore.Land[5];
+            var edge=quay.Center+new V(quay.X-.1f,0,-5);      // Where it falls, .1 m in.
+            Falls(Alongside(edge+new V(3,0,10-Deck.Ladder.Z),.8f),edge,p=>V.Distance(new V(p.X,0,p.Z),edge)<.5f);
             // On Ice Strait's pier, or in the water off its end.
             Region.Use(RegionId.IceStrait);
             try
