@@ -17,6 +17,7 @@ namespace Minnow
         public Material[] iceSurfaces; // Textures of Ice Strait, in the order of IceArt.Surfaces, set when the scene is generated. Older scenes get flat colours.
         public GameObject icePier;    // Prefab with the gear on the end of her pier, or null in older scenes. See IceBuilder.Pier.
         IceScenery iceCoast;          // Shores, bergs and pier. Built on the first visit.
+        float iceRetry;               // Unscaled game time before which building iceCoast is not tried again, seconds. 0 unless it failed.
         AudioClip breakIce,ringMetal; // A mallet on ice and on bare steel.
         float nextIceWork;            // Unscaled time in seconds when a held button may act again.
 
@@ -151,7 +152,12 @@ namespace Minnow
         {
             bool here=Region.Now.Id==RegionId.IceStrait;
             if((iceCoast!=null && iceCoast.Shown)==here)return;
-            if(iceCoast==null)iceCoast=new IceScenery(iceSurfaces,icePier);
+            if(iceCoast==null)
+            {
+                if(Time.unscaledTime<iceRetry)return;
+                iceRetry=Time.unscaledTime+5; // Stands only if the next line fails.
+                iceCoast=new IceScenery(iceSurfaces,icePier);iceRetry=0;
+            }
             iceCoast.Show(here);
         }
         // The crew may be on its way here, so have the coast ready.
