@@ -32,6 +32,7 @@ namespace Minnow
         float skySeconds; // Time of day the sun and air show. Held during a recovery scene, which has no clock of its own.
         void OnDisable()
         {
+            wasOn=false;                                         // The first frame back draws everything afresh.
             daylight.Restore();
             if(!gameObject.activeInHierarchy)return;             // The workers go away with it.
             Hand(0,0,false);Hand(1,0,false);                     // Update brings them back.

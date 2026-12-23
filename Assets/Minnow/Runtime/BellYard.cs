@@ -107,7 +107,11 @@ namespace Minnow
             bool close=Inlet.Range(observer,Harbor.Berth)<285;
             if(shiftView.enabled!=close)shiftView.enabled=close;
             if(close)PoseShift(Time.time-shiftStart);
-            else foreach(var hand in hands)hand?.Show(false);
+            else
+            {
+                foreach(var hand in hands)hand?.Show(false);
+                System.Array.Clear(modelled,0,modelled.Length);  // None is on show now.
+            }
         }
         void PoseShift(float elapsed)
         {
