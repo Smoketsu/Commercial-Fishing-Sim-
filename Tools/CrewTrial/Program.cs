@@ -50,15 +50,16 @@ sealed class CrewTrial : ISea
         return tick-from;
     }
 
-    static void Deaths(int lag)
+    // The guest walks off the stern, floats, and is put back on deck by the game.
+    static void Overboard(int lag)
     {
         var t=new CrewTrial(1,lag);
-        t.bots[0].Job=TestJob.Drown;
-        int first=t.Until(()=>t.w.Crew[0].Mode==Mode.Ghost,2200,"host did not die");
-        Need(t.w.Risk.End==Loss.None && t.w.Living==1,"guest should still be alive");
-        t.bots[1].Job=TestJob.Drown;
-        int second=t.Until(()=>t.w.Risk.End==Loss.Wipe,2200,"guest did not die");
-        Console.WriteLine($"PASS  lag {lag}: host dead after {first*Motor.Dt:F1} s, guest {second*Motor.Dt:F1} s later, wipe at once");
+        t.bots[1].Job=TestJob.Swim;
+        t.Until(()=>t.w.Crew[1].Mode==Mode.Swim,500,"guest never fell in");
+        t.bots[1].Job=TestJob.Wait;
+        int swam=t.Until(()=>t.w.Crew[1].Mode==Mode.Deck,Danger.Exposure,"guest never got back"); // Ticks in the water.
+        Need(t.w.Risk.End==Loss.None && t.w.Living==2,"the trip should go on");
+        Console.WriteLine($"PASS  lag {lag}: guest back on deck after {swam*Motor.Dt:F1} s in the water");
     }
     // The guest catches a fish. Either the guest ices it, or drops out holding it and the host ices it.
     static int Fish(int seed,int lag,bool leave)
@@ -82,7 +83,7 @@ sealed class CrewTrial : ISea
     {
         foreach(int lag in new[]{0,4,10})
         {
-            Deaths(lag);
+            Overboard(lag);
             foreach(bool leave in new[]{false,true})
             {
                 int worst=Enumerable.Range(1,60).Max(seed=>Fish(seed*7919,lag,leave));

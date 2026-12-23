@@ -17,7 +17,8 @@ namespace Minnow
         int shipSent;                     // Plant revision in the last reliable packet.
         float shipReceived;               // Unscaled time in seconds when shipSeen last changed.
         bool handwheel;                     // E is held at the jammed chute's handwheel.
-        float priorLevel;                 // Own feet height last frame, deck metres. A jump means an inside ladder.
+        float priorLevel;                 // Own feet height last frame, metres: above the deck in Mode.Deck, above the sea in the air or in port.
+        Mode priorMode;                   // Own mode last frame. priorLevel only compares with the height now while the mode is the same.
         float blinkEnd;                   // Unscaled time in seconds when the ladder blink is over.
         int heardRevision,heardLost;      // Plant revision and spilled crate count already heard.
         int heardFalling;                 // Fish dropping through the hatch in the last frame.
@@ -29,6 +30,8 @@ namespace Minnow
         bool HasNorthbound=>view && view.northbound;
         // Shown when a company owns her and this game has no model of her. Without it the host and a guest would walk on different decks.
         const string NoNorthbound="This company owns the Northbound, and this game was built without her model. See Docs/Northbound-Working-Boat.md.";
+        // Shown to a guest in Ice Strait whose game has no model of her.
+        const string HostNorthbound="The host sails the Northbound, and this game was built without her model.";
         bool Lacks(Company b)=>!HasNorthbound && b?.Trade!=null && b.Trade.Owns(Installation.Northbound);
         // The company can choose between the two bigger boats.
         bool TwoBoats(Company b)=>HasNorthbound && b?.Trade!=null && b.Trade.Owns(Installation.Heron) && b.Trade.Owns(Installation.Northbound);
@@ -176,7 +179,7 @@ namespace Minnow
             if(Plant==null)return;
             bool stale=!net.IsServer && Time.unscaledTime-shipReceived>.45f;
             shipColumn=w-ShipWidth-18;
-            float y=96;
+            float y=ColumnTop;
             void Row(string text,bool alarm)=>ShipRow(ref y,text,alarm);
             string gear=stale?"Link lost":ShipGuide.Net(shipSeen);
             Row("NET   "+gear,stale || shipSeen.Escaped || Plant.NetTime>0 && (!Plant.Power || Mathf.Abs(Plant.Knots)>=3.5f));
@@ -196,6 +199,7 @@ namespace Minnow
             if(loose>0)Row(loose+(loose==1?" loose crate below":" loose crates below"),true);
         }
         const float ShipWidth=316; // Same column as the line kit and voice tiles.
+        float ColumnTop=>IceNow!=null?170:96; // Top of the first readout of the deck, net or longline. The two ice tiles come before it.
         float shipColumn;          // Left edge of that column on this screen.
         // One readout of the working deck. y: its top, moved on for the next one.
         void ShipRow(ref float y,string text,bool alarm)
@@ -204,13 +208,15 @@ namespace Minnow
         }
         void ShowShip(Sailor self)
         {
+            view.ShowDents(Deck.Boat==Boat.Northbound?Blows:null); // Another boat lets go of them.
             bool port=latest.DayClock<0,show=port && Quayside.OnShow(board); // In port, and the Heron is on display.
             bool below=!exterior && (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && Deck.InHold(self.Pos));
             if(Deck.Boat!=Boat.BlueHeron)view.Display(show,idlePlant,below,ocean);
             if(!Deck.Big && !show)return;
-            if(self.Afoot && Mathf.Abs(self.Pos.Y-priorLevel)>1 && Mathf.Abs(self.Pos.Y-priorLevel)<3)
+            // Landing from a jump changes the height from sea to deck metres, over 1 m on both big boats, and is no ladder. The tallest ladder is 3.41 m.
+            if(self.Afoot && self.Mode==priorMode && Mathf.Abs(self.Pos.Y-priorLevel)>1 && Mathf.Abs(self.Pos.Y-priorLevel)<3.5f)
                 blinkEnd=Time.unscaledTime+.45f;
-            priorLevel=self.Pos.Y;
+            priorLevel=self.Pos.Y;priorMode=self.Mode;
             if(!Deck.Big)return;
             self.Yaw=yaw; // The camera turns every frame, the sailor only every tick.
             if(Deck.Boat==Boat.Northbound){ShowCrab(self,below);return;}

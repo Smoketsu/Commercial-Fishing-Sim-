@@ -129,7 +129,7 @@ static partial class OceanBench
                     "Front crossing duration");
                 Console.WriteLine($"PASS  {route}: {rainTicks*dt:F2} s rain, {coreTicks*dt:F2} s core, {hits} hits, tick {impact}, nearest {nearest:F3}, peak {peak:F2}, {pitch:F2} pitch, {roll:F2} roll, {crossings} crossings, {sweeps} sweeps, holes {watch.Risk.Water.Holes}");
                 Require(route=="avoid" ? hits==0 && watch.Risk.Water.Total==0 && nearest>StormFront.Core:
-                    hits==1 && (watch.Risk.Water.Holes==1 || watch.Risk.Water.Holes==2) && peak>.95f,"Moving storm route");
+                    hits==1 && watch.Risk.Water.Holes==0 && peak>.95f,"Moving storm route");
                 continue;
             }
             Require(heavy?sweeps>=2:sweeps==0,"Windshield response");

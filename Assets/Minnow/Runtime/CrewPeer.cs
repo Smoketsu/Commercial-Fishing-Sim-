@@ -12,6 +12,7 @@ namespace Minnow
         public Instruments Panel;
         public float Gain, Throttle, Rudder, OceanTime, Support;
         public byte Lamp,Pranks,Hatch,Ice,Sea,Weather;
+        public AnchorState Anchored; // Fills a spare byte, so the snapshot keeps its size.
         public Danger Risk;
         public ReturnClock RecoveryClock;
         public Frame Hull;
@@ -138,12 +139,33 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadHaul(data);
         }
+        // Rock paper scissors. target: the crewmate asked or answered, or 0 when sign is this player's pick.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void SlapRpc(ulong target,HandSign sign,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleSlap(Key,target,sign);
+        }
+        // The round at each change. The picks are only in it once both hands are out.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void SlapChangeRpc(SlapImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadSlap(image);
+        }
         // The day's threat, at each change and once a second while it matters.
         [Rpc(SendTo.NotServer,RequireOwnership=true)]
         public void ThreatRpc(ThreatImage image,RpcParams info=default)
         {
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadThreat(image);
+        }
+        // Dents in the hull. data: a HullBlows, at most 357 bytes and always complete. fresh: a hit just happened.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void HullRpc(byte[] data,bool fresh,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadBlows(data,fresh);
         }
         // Blue Heron deck. epoch: trial the player sees. click: rises with every press. job, alt: what the press was for.
         [Rpc(SendTo.Server,RequireOwnership=true)]
@@ -227,6 +249,21 @@ namespace Minnow
         {
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.SafetyRequest(Key,action,revision,epoch);
+        }
+        // Beer, cigarettes and dice. act: what they asked for. target: the other player of a bet, else 0. value: the stake in
+        // dollars, or the number of the offer they accept. epoch: trial the player sees.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void ViceOrderRpc(ViceAct act,ulong target,int value,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleVice(Key,act,target,value,epoch);
+        }
+        // At each change and once a second. Each one is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void ViceRpc(ViceImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadVices(image);
         }
         // The rescue launch, ten times a second while she is out. Each one is complete, so a lost one needs no repair.
         [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]

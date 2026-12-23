@@ -20,8 +20,10 @@ namespace Minnow
         public WinchMotion Motion {get;private set;}
         public Vector3 LeverAxis=>handle.up;
         readonly Mesh cloth;
-        readonly List<Vector3> vertices=new List<Vector3>(19000);
-        readonly List<int> indices=new List<int>(55000);
+        const int Strands=75;                 // Drawn lines in one panel: both ropes, the side and 72 of mesh.
+        // Corners of every strand, six each, and the direction each faces. used: corners filled this frame. shown: panels the triangles cover.
+        readonly Vector3[] points=new Vector3[NetGear.MaxNodes*Strands*6],facing=new Vector3[NetGear.MaxNodes*Strands*6];
+        int used,shown;
         readonly Vector3[] upper=new Vector3[NetGear.MaxNodes+1],lower=new Vector3[NetGear.MaxNodes+1];
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         // Shared with LineKitView. keep: list that owns the material and later destroys it.
@@ -144,6 +146,7 @@ namespace Minnow
             {
                 floats[i]=Part(webRoot,PrimitiveType.Sphere,i%5==0?gold:orange,Vector3.zero,new Vector3(.18f,.18f,.235f));
                 weights[i]=Part(webRoot,PrimitiveType.Sphere,iron,Vector3.zero,new Vector3(.12f,.15f,.12f));
+                weights[i].GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off; // Always under water.
             }
             Rods(false);
         }
@@ -163,24 +166,33 @@ namespace Minnow
             foreach(var m in paints)Object.Destroy(m);
         }
 
-        // A single dynamic triangle mesh for all diamond strands and both edge ropes.
+        // A single dynamic triangle mesh for all diamond strands and both edge ropes. Each strand is a three-sided tube from a to b.
         void Thread(Vector3 a,Vector3 b,float radius)
         {
-            Vector3 dir=b-a;
-            if(dir.sqrMagnitude<.000001f)return;
-            dir.Normalize();
-            Vector3 u=Vector3.Cross(dir,Mathf.Abs(dir.y)<.92f ? Y:X).normalized*radius;
+            Vector3 dir=(b-a).normalized;     // Zero for a strand of no length, which then draws nothing.
+            Vector3 u=Vector3.Cross(dir,Mathf.Abs(dir.y)<.92f ? Y:X).normalized;
             Vector3 v=Vector3.Cross(dir,u)*.8660254f;
-            int start=vertices.Count;
-            vertices.Add(a+u);vertices.Add(b+u);
-            vertices.Add(a-.5f*u+v);vertices.Add(b-.5f*u+v);
-            vertices.Add(a-.5f*u-v);vertices.Add(b-.5f*u-v);
+            Edge(a,b,u,radius);Edge(a,b,v-.5f*u,radius);Edge(a,b,-.5f*u-v,radius);
+        }
+        // One long edge of a strand. way: unit direction from its middle.
+        void Edge(Vector3 a,Vector3 b,Vector3 way,float radius)
+        {
+            points[used]=a+way*radius;facing[used++]=way;
+            points[used]=b+way*radius;facing[used++]=way;
+        }
+        // The triangles only depend on the number of panels.
+        void Join(int panels)
+        {
+            var indices=new int[panels*Strands*18]; // Three sides of two triangles for each strand.
+            int n=0;
+            for(int start=0;start<panels*Strands*6;start+=6)
             for(int k=0;k<3;k++)
             {
-                int p=start+2*k,q=start+2*((k+1)%3);
-                indices.Add(p);indices.Add(q);indices.Add(p+1);
-                indices.Add(q);indices.Add(q+1);indices.Add(p+1);
+                int p=start+2*k,q=start+2*((k+1)%3);  // First corner of this edge and of the next.
+                indices[n++]=p;indices[n++]=q;indices[n++]=p+1;
+                indices[n++]=q;indices[n++]=q+1;indices[n++]=p+1;
             }
+            cloth.SetTriangles(indices,0,false);shown=panels;
         }
         void Panel(int i)
         {
@@ -251,10 +263,12 @@ namespace Minnow
             marker.rotation=Quaternion.identity;
             upper[count]=NetGear.Roller.U()-Z*.215f;
             lower[count]=NetGear.Roller.U()+Z*.215f;
-            vertices.Clear();indices.Clear();
+            used=0;
             for(int i=0;i<count;i++)Panel(i);
-            cloth.Clear();cloth.SetVertices(vertices);cloth.SetTriangles(indices,0);
-            cloth.RecalculateNormals();
+            if(count!=shown)cloth.Clear();
+            cloth.SetVertices(points,0,used);cloth.SetNormals(facing,0,used);
+            if(count!=shown)Join(count);
+            cloth.RecalculateBounds();
         }
     }
 }

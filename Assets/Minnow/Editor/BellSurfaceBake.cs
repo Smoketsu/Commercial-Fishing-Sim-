@@ -1,17 +1,19 @@
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
+using Object=UnityEngine.Object;
 
 namespace Minnow.Editor
 {
     internal static class BellSurfaceBake
     {
         // Keep maps out of Resources. The copied practice scene owns the references.
-        static Texture2D Write(string key,string channel,byte[] pixels)
+        static Texture2D Write(string name,string channel,byte[] pixels)
         {
-            string path=TrialBuilder.Dir+"/Bell-"+key+"-"+channel+".png";
-            const int size=BellFinish.Maps.Size;
+            string path=TrialBuilder.Dir+"/"+name+"-"+channel+".png";
+            int size=(int)Mathf.Sqrt(pixels.Length/4); // Square maps, four bytes a pixel.
             var raw=new Texture2D(size,size,TextureFormat.RGBA32,false,true);
             try
             {
@@ -31,19 +33,26 @@ namespace Minnow.Editor
             if(!tex)throw new IOException("Missing "+path);
             return tex;
         }
-        internal static Material[] Build()
+        // Bell Quay's materials, in the order of BellFinish.Kinds.
+        internal static Material[] Build()=>Paint("Bell-",BellFinish.Kinds,key=>{var m=new BellFinish.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+        // Needle Sound's materials, in the order of NeedleArt.Surfaces.
+        internal static Material[] Needle()=>Paint("Needle-",NeedleArt.Surfaces,key=>{var m=new NeedleArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+        // Ice Strait's materials, in the order of IceArt.Surfaces.
+        internal static Material[] Ice()=>Paint("Ice-",IceArt.Surfaces,key=>{var m=new IceArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+        // prefix: start of the file names. keys: the surfaces. draw: makes one surface's three maps, as RGBA bytes.
+        static Material[] Paint(string prefix,string[] keys,Func<string,(byte[] Colour,byte[] Normal,byte[] Mask)> draw)
         {
-            var result=new Material[BellFinish.Kinds.Length];
+            var result=new Material[keys.Length];
             for(int i=0;i<result.Length;i++)
             {
-                string key=BellFinish.Kinds[i],path=TrialBuilder.Dir+"/Bell-"+key+".mat";
+                string name=prefix+keys[i],path=TrialBuilder.Dir+"/"+name+".mat";
                 var m=AssetDatabase.LoadAssetAtPath<Material>(path);
                 bool fresh=!m;
                 if(fresh)m=new Material(Shader.Find("HDRP/Lit"));
-                var maps=new BellFinish.Maps(key);
-                m.SetTexture("_BaseColorMap",Write(key,"Colour",maps.Colour));
-                m.SetTexture("_NormalMap",Write(key,"Normal",maps.Normal));
-                m.SetTexture("_MaskMap",Write(key,"Mask",maps.Mask));
+                var maps=draw(keys[i]);
+                m.SetTexture("_BaseColorMap",Write(name,"Colour",maps.Colour));
+                m.SetTexture("_NormalMap",Write(name,"Normal",maps.Normal));
+                m.SetTexture("_MaskMap",Write(name,"Mask",maps.Mask));
                 m.SetFloat("_MetallicRemapMin",0);m.SetFloat("_MetallicRemapMax",1);
                 m.SetFloat("_SmoothnessRemapMin",0);m.SetFloat("_SmoothnessRemapMax",1);
                 HDMaterial.ValidateMaterial(m);

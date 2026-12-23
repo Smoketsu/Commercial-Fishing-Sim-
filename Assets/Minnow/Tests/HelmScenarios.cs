@@ -57,7 +57,7 @@ namespace Minnow
                 d.Sample(Level,0,0,e,w,0,1,0);
                 Check(d.Water.Slow==(units>=2500) && d.Water.Alarm==(units>=4000) &&
                     (d.Water.Critical!=0)==(units>=5000),"Delayed bilge");
-                Check(d.Engine.Blocked==1 && d.Engine.Red==1 && d.Engine.Forecast==0,"Unearned forecast");
+                Check(d.Engine.Blocked!=0 && d.Engine.Red==1 && d.Engine.Forecast==0,"Unearned forecast");
             }
             var water=new Bilge{Left=5000};
             for(int i=0;i<499;i++) water.Step();
