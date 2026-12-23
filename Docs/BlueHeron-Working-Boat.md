@@ -152,7 +152,7 @@ Code and network:
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
 | `HeronPracticeProtocol` = 283 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 277, commercial builds 278 and test companies 281 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
-| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. Its first byte is `layout` = 144, raised for shrimp. Sent reliably on every change and otherwise 12 times a second |
+| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. Its first byte is `layout` = 145, raised for shrimp. Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |
 | `Permits` | Core/Commercial.cs | Which gear may sell a species. Owning the Heron now counts as a net |
 

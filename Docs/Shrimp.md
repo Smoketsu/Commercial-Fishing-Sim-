@@ -16,7 +16,7 @@ A third net on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch. It is towed 
 | Pick the crabs and small fish out of each box and flick them over the port side | Sorting table | Look at one, hold the left mouse button, swing to port and let go |
 | Cut, ice and stow, as with any fish | Benches, chute and hold | E |
 
-- **On the bottom for 3 seconds** the net snags. It catches nothing until it lifts off, and digs up to three crabs into the catch. Speed up.
+- **On the bottom** the net slides over the mud and still catches. Much too slow for 3 seconds, and it digs in and snags. Then it catches nothing until it lifts off, and digs up to three crabs into the catch. Speed up.
 - **More than 6 m off the bottom** it passes over the shrimp. Slow down.
 - **A crab** turns its claws toward a hand that comes near. Take it from behind, and throw it within 2.5 seconds. A pinched hand can grab nothing for just over a second.
 - **A small fish** flops and changes place. In a roll above about 7 degrees everything on the table slides.
@@ -63,9 +63,10 @@ The net, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs):
 | --- | --- | --- |
 | `Band` | 6 | Catches this close above the bottom, metres. Trial |
 | `deepest`, `lift` | 44, 16 | It hangs at 44 − 16 × pace metres, with pace in metres a second. 20 m of water needs 2.9 knots, 30 m needs 1.7. Trial |
+| `drag` | 4 | It may hang this much too deep and slide over the mud before it digs in, metres. So in 20 m anything from 2.5 to 3.6 knots catches. Trial |
 | `sink` | 3 | Seconds it takes to follow a new pace. Trial |
-| `stuckTicks`, `mud` | 150 | Ticks on the bottom before it snags, and ticks so far |
-| `taut` | | The boat has pulled the whole warp tight since the net was shot. Before that the net neither sinks nor snags |
+| `stuckTicks`, `mud` | 150 | Ticks digging into the bottom before it snags, and ticks so far |
+| `taut`, `Slack` | | The boat has pulled the whole warp tight since the net was shot. Before that the panel says "Rope slack   Tow on", and the net neither sinks nor snags. `Slack` is the opposite of `taut` |
 | `Shrimping`, `Deep`, `Above`, `Snagged`, `Table` | | The shrimp net is fitted, its depth, metres to the bottom, whether it is stuck, and the sorting table |
 | `Catch.Stray`, `Mixed` | 5, 8 and 3 in 16 | What came up with a scoop: a crab, a small fish, or nothing. Trial |
 
@@ -76,7 +77,7 @@ The rest:
 | `Job.FitShrimp` | HeronWatch.cs | Fits the shrimp net. At the end of the list, because the number goes over the network |
 | `FishLot.Crabs`, `Strays` | HeronShip.cs | Crabs and small fish still in a box |
 | `shrimpRange` = 5000 | HeronShip.cs | The nearest ground is always shown, metres. Other schools show at 150 |
-| `layout` = 144 | HeronShip.cs | Version of the deck packet |
+| `layout` = 145 | HeronShip.cs | Version of the deck packet |
 | `Population.WithShrimp` | Grounds.cs | Stocks the grounds, on trips of the Blue Heron only |
 | `Hand.Engaged` | HeronWatch.cs | The player is busy with a crewmate, a patch, the tote or the life ring, so their hand stays off the table |
 | `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,200 a day is an estimate |
@@ -111,6 +112,7 @@ dotnet run -c Release --project Tools/Checks -- only Shrimp
 - `ShrimpTow`: one good tow over each ground, too slow, too fast, and a tow that starts with a slack warp.
 - `ShrimpSorting`: pinching, grabbing, throwing, letting go, and ten minutes of heavy rolling.
 - `ShrimpTrip`: a whole trip from the net to the hold and its value, which contracts ask for it, and damaged packets.
+- `MainMenuSmoke.LeftButtonGrabsAtTheShrimpTable`, in Unity's Play Mode with the Game view in focus: a real press of the left mouse button takes a fish off the table.
 - `CareerWhole` also works a shrimp contract.
 
 In `ShrimpTrip` a script that never misses throws out 40 crabs and fish from 12 boxes in about 25 seconds. A person will take several times as long.

@@ -177,6 +177,51 @@ namespace Minnow
             }
         }
 
+        // The left button at the shrimp table, from the mouse to the host's rules. It once raised the hands to catch a fish instead.
+        [UnityTest]
+        public IEnumerator LeftButtonGrabsAtTheShrimpTable()
+        {
+            var board=InputSystem.AddDevice<Keyboard>();var mouse=InputSystem.AddDevice<Mouse>();
+            var settings=InputSystem.settings;
+            var away=settings.backgroundBehavior;var editor=settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+                var trial=SeaTrial.Active;
+                trial.HostHeronTrial();
+                yield return new WaitForSecondsRealtime(2);
+                if(!Application.isFocused)Assert.Ignore("The game reads no input without the focus. Click the Game view and run this again.");
+                var watch=(Watch)Field("sim").GetValue(trial);
+                Assert.That(watch.Ship,Is.Not.Null,"Blue Heron practice is running");
+                board.MakeCurrent();mouse.MakeCurrent();
+                var table=watch.Ship.Trawl.Table;
+                var feet=new System.Numerics.Vector3(-1.4f,0,5.17f-HeronHull.Mid);feet.Y=Deck.Floor(feet); // Where a player stands to sort.
+                watch.Crew[0].Board(feet);
+                table.Load(4,0,1,3); // One small fish, so nothing pinches.
+                bool held=false;     // The hand took it.
+                for(float end=Time.realtimeSinceStartup+4,press=end-3.5f;Time.realtimeSinceStartup<end && !held;)
+                {
+                    var to=table.Strays[0].At-new System.Numerics.Vector2(feet.X,feet.Z+HeronHull.Mid); // From the feet to the fish.
+                    Field("yaw").SetValue(trial,Mathf.Repeat(Mathf.Atan2(to.X,to.Y)*Mathf.Rad2Deg,360));
+                    Field("pitch").SetValue(trial,Mathf.Atan2(Minnow.Heron.ShrimpTable.Eye-Minnow.Heron.ShrimpTable.Top-Minnow.Heron.ShrimpTable.Over,to.Length())*Mathf.Rad2Deg);
+                    if(Time.realtimeSinceStartup>press)InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left));
+                    yield return null;
+                    held=table.Strays[0].Seat==0;
+                }
+                Assert.That((bool)Field("raised").GetValue(trial),Is.False,"no hands up for a thrown fish on this boat");
+                Assert.That(held,Is.True,"the fish is in the hand");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);InputSystem.RemoveDevice(board);
+                settings.backgroundBehavior=away;settings.editorInputBehaviorInPlayMode=editor;
+                if(SeaTrial.Active && SeaTrial.Active.net.IsListening)SeaTrial.Active.net.Shutdown();
+            }
+            yield return null;
+        }
+
         static IEnumerator Picture(string name)
         {
             if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)yield break;
