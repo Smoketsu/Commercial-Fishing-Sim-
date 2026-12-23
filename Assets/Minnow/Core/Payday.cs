@@ -16,6 +16,9 @@ namespace Minnow
         public static readonly V Berth=new V(0,0,-96);
         public static V Offset(Frame f)=>Berth-Fishery.Flat(f.Origin);
         public static bool Inside(Frame f)=>Math.Abs(Offset(f).X)<=8 && Math.Abs(Offset(f).Z)<=12;
+        // Where a route from the boat starts, world metres. A boat lying in the berth is too near the quay for the room
+        // Soundings.Leg keeps from land, so every way out would look blocked. It starts from the middle of the berth.
+        public static V Start(V boat)=>Inside(new Frame(boat,default,default,default,default))?Berth:boat;
         public static float Speed(Frame f)=>Fishery.Flat(f.Velocity).Length()*MetresToKnots;
         public static float DockLimit(int rank)=>LimitKnots*(1+.05f*Math.Clamp(rank,0,4));
         public static bool Safe(Frame f,int rank=0)=>Inside(f) && Speed(f)<DockLimit(rank);
@@ -80,6 +83,7 @@ namespace Minnow
         public static Company Trial()=>new Company{Trade=new Commercial()};
         public static Company Test()=>new Company{Trade=new Commercial(),Testing=true};
         public bool Testing {get;internal set;} // Started from the test menu. Saved, sent to guests, and never changes.
+        internal bool Folded;                   // Read from a file that still had a First mate. Not saved.
         public int Start=200;                   // Dollars the company began with. Only a test company may differ.
         public bool Crewed=>Online>=(Testing?1:2); // Enough players to leave the pier.
         public int Seats=>Math.Max(2,Online);      // Crew size used for the sales target. One tester gets the two-player target.

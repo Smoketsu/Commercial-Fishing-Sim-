@@ -28,7 +28,7 @@ namespace Minnow
         {
             if(AtPier!=inDesk)
             {
-                inDesk=AtPier;ashore=false;section=Stop.Desk;tryKit=RailKit.None;menu=false;EndGrip();jump=false;
+                inDesk=AtPier;ashore=false;section=Stop.Desk;tryKit=RailKit.None;menu=voiceSettings=false;EndGrip();jump=false;
                 if(inDesk) Unlock();
                 else {Lock();yaw=pitch=0;wasLocal=true;atHelm=exterior=false;}
             }
@@ -48,6 +48,7 @@ namespace Minnow
             if(GUILayout.Button("Disconnect",GUILayout.Width(110))) net.Shutdown();
             GUILayout.EndHorizontal();
             JoinCodeRow();
+            if(!frozen)VoiceLine();
             scroll=GUILayout.BeginScrollView(scroll);
             var b=board;
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
@@ -63,6 +64,7 @@ namespace Minnow
             else if(section!=Stop.Desk)StopDesk(b);
             else
             {
+                GuideDesk();
                 int goal=b.Target>0 ? b.Target:b.Crewed ? Harbor.Target(b.Seats):0;
                 GUILayout.Label($"<size=20><b>Company ${b.Cash}      Sold on time ${b.Banked}      Target {(goal==0 ? "—":"$"+goal)}</b></size>");
                 GUILayout.Label($"Captain    {b.Label(b.Captain)}      /      Mate    {b.Label(b.Mate)}      /      {b.Online} in the crew");
@@ -102,15 +104,15 @@ namespace Minnow
                     if(GUILayout.Button($"View {place} chart    /    Compare grounds")){reviewing=true;refreshChart=0;}
                     GUILayout.Space(8);
                     GUILayout.Label("Mackerel    $25 fresh    /    $20 after 4 min    /    $12.50 after 8 min    ·    Ice locks the grade");
-                    GUILayout.Label("21 min at sea. Check the chart and watch for diving gulls. Return below 2 kn. M ties the lines. Hold H to sell.");
-                    GUILayout.Label("Late return pays half for latched boxes. A sinking or wipe loses all catch. Neither earns credit.");
-                    GUILayout.Label("N monitors helm, chart or open hatch. B clears intake. Q braces. Open the stern hatch for P pump and T patches. Rescue swimmers within 35 s.");
+                    GUILayout.Label(Keys.Say("21 min at sea. Check the chart and watch for diving gulls. Return below 2 kn. M ties the lines. Hold H to sell."));
+                    GUILayout.Label("Late return pays half for latched boxes. A sinking loses all catch. Neither earns credit.");
+                    GUILayout.Label(Keys.Say("N monitors helm, chart or open hatch. B clears intake. Q braces. Open the stern hatch for P pump and T patches. Swimmers are back on deck after 35 s."));
                     if(replay)
                     {
                         GUILayout.Label($"<b>Replay day {b.Last.Day}</b> with everyone connected now. Original target and seed. Mid-trip cargo resets.");
                         GUILayout.Label("Replacements can join here. Prior wallets stay with their owners. Check officers before departing.");
                     }
-                    if(!b.Crewed) GUILayout.Label("Waiting for a second player. Use Join crew on another client.");
+                    if(!b.Crewed) GUILayout.Label("Waiting for a second player. They choose Join a crew in the main menu.");
                     else if(b.Seat(Me)!=b.Captain) GUILayout.Label("Waiting for the captain to depart.");
                     else if(GUILayout.Button(Stragglers()+(replay ? $"Replay day {b.Last.Day} with a crew of {b.Online}":
                         b.Days.Count==0 ? $"Sign ${goal} quota and depart" : "Same loadout    /    Start day "+(b.Days.Count+1)),
@@ -118,7 +120,7 @@ namespace Minnow
                 }
                 OutfitDesk(b);
                 if(GUILayout.Button(voiceSettings ? "Hide voice settings":"Crew voice    /    Enable microphone and set volume")) voiceSettings=!voiceSettings;
-                if(voiceSettings) {GUILayout.Label("Voice transmits only at sea. Hold V for radio.");VoiceControls();}
+                if(voiceSettings) {GUILayout.Label(Keys.Say("Works here and at sea. Voices fade with distance, up to 18 m. Hold V for crew radio."));VoiceControls();}
                 int settled=b.Days.Count-(b.Stage==TripStage.Replay || b.Stage==TripStage.Sailing ? 1:0);
                 if(settled>0)
                 {
@@ -195,7 +197,7 @@ namespace Minnow
             if(gear)
             {
                 GUILayout.Label("LineKit is Tin Minnow's small longline kit. It is fitted before the next trip. Cod $40 and halibut $55 each, iced fresh.");
-                GUILayout.Label("Net is Tin Minnow's ring net. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
+                GUILayout.Label("Net is Tin Minnow's ring net. One steers, one works the winch. Alone, the autopilot steers a path you draw on the chart. It is fitted before the next trip. Mackerel $25 and herring $37.50 each, iced fresh.");
                 KitPick(b);
             }
             if(boats)
@@ -242,8 +244,8 @@ namespace Minnow
                 d.Late ? "BACK LATE    /    Half price, cash only":"ON TIME";
             GUILayout.Label($"<b>DAY {d.Day}     {result}     /     {d.Ticks/50/60:00}:{d.Ticks/50%60:00} at sea</b>");
             for(int i=0;i<d.Awards.Length;i++)
-                GUILayout.Label($"{b.Label(d.Crew[i])}    +{d.Awards[i]%1000} XP    {Training.Names[d.Awards[i]/1000]}");
-            if(wreck) GUILayout.Label("Tug returned the boat. All catch lost. Everyone revived. Previous quota credit stands.");
+                GUILayout.Label($"{b.Label(d.Crew[i])}    +{d.Awards[i]%1000} XP    {Training.Name(d.Awards[i]/1000)}");
+            if(wreck) GUILayout.Label("Tug returned the boat. All catch lost. Previous quota credit stands.");
             GUILayout.Label($"Opening ${d.Opening}     Sale +${d.Gross}     Quota +${d.Credit}     Before wages ${d.Opening+d.Gross}");
             GUILayout.Label($"<b>{d.Deposited} deposited</b>    /    Fresh value ${d.FreshCents/100f:F2}    /    Grade loss ${d.GradeLossCents/100f:F2}    /    Trip loss ${d.OnTimeValue-d.Gross}");
             for(int k=0;k<=d.Boxes.Length;k++)

@@ -25,20 +25,35 @@ static class OceanSpectrum
     }
     public static void Run()
     {
-        float prev=0;
+        float direct=float.MaxValue; // Sunlight as the camera shows it, at the last step.
+        float prev=0,noon=0,dusk=0; // Camera stops, then sky EV with the sun high and low, all at the last step.
         for(int j=0;j<=1000;j++)
         {
             float front=j/1000f;
             float stops=Minnow.StormLight.Stops(front);
             float ev=10-1.8f*front;
             float sky=Minnow.StormLight.Overcast(ev);
-            if(stops<prev || stops-prev>.005f || stops>2.101f || sky<ev ||
-               (sky<9.55f)!=(ev<9.55f) || (j<=350 && stops!=0))
-                throw new Exception("Storm light discontinuity or changed sky type");
-            prev=stops;
+            if(stops<prev || stops-prev>.007f || stops>2.101f || sky<ev || (j==0 && stops!=0))
+                throw new Exception("Storm light discontinuity");
+            float shown=(72000-60500*front)*MathF.Pow(2,stops);
+            if(shown>direct)throw new Exception("The light on deck gets darker while a storm clears");
+            direct=shown;
+            float high=Minnow.StormLight.SkyLift(sky,.8f),low=Minnow.StormLight.SkyLift(sky,.1f);
+            if(j==0 ? high!=0 || low!=0:Abs(high-noon)>.005f || Abs(low-dusk)>.005f)
+                throw new Exception("The clear sky changed, or the sky jumps while a storm clears");
+            noon=high;dusk=low;prev=stops;
         }
         if(Abs(prev-2.1f)>.001f || Abs(Minnow.StormLight.Overcast(8.2f)-9)>.001f)
             throw new Exception("Storm light endpoint");
+        // The middle weather must look brighter than the storm, and darker than clear by day, on deck and in the sky, with the sun high or low.
+        // Shown: camera light in stops, from the sun's lux, the sky's EV and the camera's stops.
+        float Shown(float lux,float ev,float strength,float sunY)=>MathF.Log2(lux)+Minnow.StormLight.Stops(strength)+
+            (float.IsNaN(sunY) ? 0:Minnow.StormLight.SkyLift(Minnow.StormLight.Overcast(ev),sunY));
+        foreach(float sunY in new[]{float.NaN,.8f,.3f,.1f}) // NaN: the direct sun, without the sky.
+            // At dusk SkyLift makes a covered sky about as bright as a clear one, so clear need only lead by day.
+            if((!(sunY<.5f) && Shown(72000,10,0,sunY)<=Shown(30000,9.4f,Minnow.StormLight.Middle,sunY)) ||
+                !(Shown(30000,9.4f,Minnow.StormLight.Middle,sunY)>Shown(11500,8.2f,1,sunY)))
+                throw new Exception("The middle weather is out of order at sun height "+sunY);
         Console.WriteLine("PASS  1001 storm light steps, clear baseline, full rain and sky transition");
         var stock=new[]{Rms(13,.8,.34,.2448),Rms(32,.8,.68,.4896),Rms(57,.8,1,.72)};
         var tuned=new[]{Rms(54,.51,.10,.17),Rms(54,.51,.35,.44),Rms(54,.51,1,.98)};

@@ -78,7 +78,7 @@ namespace Minnow
             }
             Check(landed>1,"Nothing lands on deck");
             int inboard=Array.FindLastIndex(plan.Patches,x=>Math.Abs(x.S)<plan.Half(x.F));var mallet=new IceHand{Has=true};
-            Check(IceGuide.Hint(w.ShowIce(1,1),mallet,inboard,BoatIce.Rack).Contains("Clear the deck first"),"Offered ice with nowhere to land");
+            Check(IceGuide.Hint(w.ShowIce(1,1),mallet,inboard,BoatIce.Rack).Contains("Push the loose ice overboard"),"Offered ice with nowhere to land");
             for(int t=0;t<IceField.FallTicks;t++)w.Ice.Step(0,0);
             // The smallest piece a strike can leave can still be aimed at and broken.
             int port=Array.FindIndex(plan.Patches,x=>x.Id=="PR2");V feet=new V((float)plan.Patches[port].S+1,0,(float)plan.Patches[port].F);

@@ -69,7 +69,7 @@ namespace Minnow.Heron
             var h=w.Crew[i];var job=w.Context(i);int b=w.Bay(h.Pos);
             if(h.Stun>0)return "Hit by a crate  /  recovering";
             if(h.Climb>0)return "On the ladder";
-            if(h.Box&&h.Lower&&b<0&&w.Nearest(h.Pos)>=0)return "Q + walk  Push crates aside";
+            if(h.Box&&h.Lower&&b<0&&w.Nearest(h.Pos)>=0)return "Hold Q  Walk to push crates";
             if(h.Lower&&b>=0&&job!=Job.Pickup)
             {
                 string prefix=HeronDeck.Name(b)+"  "+w.Count[b]+"/8     ";
@@ -79,29 +79,29 @@ namespace Minnow.Heron
                 return prefix+(h.Box?w.Count[b]<8?"E  Stack    ":"Full    ":w.Count[b]>w.Strapped[b]?"E  Take box    ":"")+"R  Latch";
             }
             if(w.Scenario==Run.Spill&&!w.Shut[2]&&h.Lower&&job==Job.None&&!h.Box&&w.Tick<502)
-                return "P3 unlatched  /  approach port rack 3 and press R";
+                return "Rack P3 is open. Latch it";
             switch(job){
-                case Job.Helm:return w.Pilot==i?"W S  Throttle    A D  Rudder    E  Leave helm":w.Pilot>=0?"Helm occupied":"E  Take helm";
+                case Job.Helm:return w.Pilot==i?Watch.Steering:w.Pilot>=0?"Wheel in use":"E  Take the wheel";
                 case Job.Net:return w.NetTime>0?(Math.Abs(w.Knots)>3.5f?"Slow down to resume":"Winch  "+w.NetTime.ToString("0.0")+" s"):
                     !w.Power?"Restore power":Math.Abs(w.Knots)>3?"Slow below 3 kn":w.Made>92?"Hold limit reached":w.NetPhase==0?"E  Shoot net":"E  Haul net";
                 case Job.Sort:return "E  Sort catch  /  "+w.Raw+" waiting";
                 case Job.Cut:return "E  Process catch  /  "+w.Sorted+" sorted";
                 case Job.Pack:return "E  Take iced crate  /  "+w.Cut+" ready";
-                case Job.Load:return w.CanFeed?"E  Feed chute":"Blocked  /  return crate to ice bench";
-                case Job.Return:return "E  Return crate to ice bench";
+                case Job.Load:return w.CanFeed?"E  Feed chute":"Chute blocked. Take it to the ice bench";
+                case Job.Return:return "E  Put crate on ice bench";
                 case Job.Unlock:case Job.Lock:return w.Locked?(w.Fault!=0||w.Damage?"Locked  /  service below":"E  Release deck lock"):"E  Lock feed";
                 case Job.Wind:return "Hold E  Wind down  "+(int)(w.Wind*100)+"%";
                 case Job.Inspect:return w.Panel?"E  Refit inspection panel":"E  Remove inspection panel";
                 case Job.Brake:return "E  Set brake";
                 case Job.Reset:return "E  Reset brake and drive";
                 case Job.Take:return w.Drop>0?"Indexing...":"E  Take from chute";
-                case Job.Pickup:return "E  Recover loose crate    Q + walk  Push aside";
+                case Job.Pickup:return "E  Pick up loose crate    Hold Q  Push it aside";
                 case Job.Repair:return w.Locked?"E  Repair handwheel":"Lock feed on deck before repair";
                 case Job.Power:return w.Power?"E  Isolate auxiliary power":"E  Restore power";
                 case Job.Chart:return w.Made==0?"E  Plot fishing course 012°":"E  Plot return course 192°";
                 case Job.Ladder:case Job.Escape:return h.Lower?"E  Go up":"E  Go below";
-                default:return h.Box?(h.Lower?"Face a rack   /   R opens or latches":"Carry to starboard chute"):
-                    w.Fault==1&&!w.Locked?"Jam  /  lock feed on deck":h.Lower?"Forward escape ladder   /   aft engine room":"Stern winch   /   port processing   /   starboard chute";
+                default:return h.Box?(h.Lower?"Face a rack to stack it":"Carry to the chute on the right"):
+                    w.Fault==1&&!w.Locked?"Chute jammed. Lock the feed on deck":h.Lower?"Forward escape ladder   /   aft engine room":"Winch at the stern, cutting left, chute right";
             }
         }
         public static string Status(HeronWatch w)

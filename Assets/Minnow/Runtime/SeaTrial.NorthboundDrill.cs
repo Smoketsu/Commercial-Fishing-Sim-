@@ -49,7 +49,7 @@ namespace Minnow
             crabDrill=new CrabCrew(drillHost);
             QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;
             yield return null;
-            port=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
+            port=joinPort=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
             float until=Time.realtimeSinceStartup+420; // Whole drill, in seconds.
             bool Late()=>Time.realtimeSinceStartup>until;
             if(drillHost){testSeed="83";HostNorthboundTrial();}

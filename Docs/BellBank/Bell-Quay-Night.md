@@ -37,6 +37,21 @@ Alternatively, copy the Overlay directory contents into a clean checkout of the 
 3. Hold **N** for the navigator chart. Tap **Q** to send the next course and depth, release **N**, then tap **Q** at the helm to acknowledge. **V** switches the local chart operator. The report expires after ten seconds and never steers for the captain.
 4. Inside the four lights below 2 knots, release chart controls, tap **M** to tie and hold **H** for 43 consecutive fixed steps to sell. Tying alone leaves the deadline running. **F8** returns to the pier and restores the previous route and weather selection.
 
+### Seeing at night and in fog
+
+The night was black in play because the camera kept its daylight setting while the sky and moon were more than ten times dimmer. The boat's deck flood also stayed off. Now:
+
+| Name | Where | Meaning |
+|---|---|---|
+| `BellNight.SkyEV` | BellNight.cs | Brightness of the night sky and fog, in stops. Raise it for a brighter fog and water |
+| `BellNight.Moon` | BellNight.cs | Moonlight in lux |
+| `BellNight.Stops` | BellNight.cs | How far the camera opens past daylight. Raise it to brighten everything |
+| `Ocean.OpenLens` | Ocean.cs | Sets the camera from its daylight setting, so repeated calls never add up |
+| `BellPractice.HelmLevel` | BellWatch.cs | Keeps the wheel's lamp and the gauges as bright as before while the lens is open |
+| `BellPractice.lanterns` | BellWatch.cs | Lamps on the two bell buoys, lit only at night |
+
+The deck flood is on for the whole night return. By day, the practice's fog uses the main game's `StormLight`. `BellTests.NightAndFogStayBrightEnoughToSee` checks the sums. Contracts at Bell Bank have no night and are unchanged.
+
 ## Evidence and remaining checks
 
 The portable Bell Bank suite passed both return cases. The on-time receipt was $900 with $900 quota credit. Withholding the bell through closing gave $450 and zero credit. The closest sampled reference-point clearances were 14.48 m on the chart, 43.13 m beyond the reef exclusion and 10.86 m to the nearer entrance lamp. These measurements do not establish full-hull clearance. The general checks log contains 208 PASS entries.

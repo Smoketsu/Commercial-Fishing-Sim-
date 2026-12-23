@@ -23,6 +23,7 @@ namespace Minnow
             vessel.ResetAtSea(false);
             previous=vessel.Pose;
             ReturnWeather();
+            ocean.Settle();
             epoch++;
             return true;
         }
@@ -46,6 +47,7 @@ namespace Minnow
             skipReturn=false;
             returnClock=default;
             ReturnWeather();
+            ocean.Settle();
             if(company==null) ResetTrial();
         }
 
@@ -105,29 +107,12 @@ namespace Minnow
             eyes.fieldOfView=2*Mathf.Rad2Deg*Mathf.Atan(18/(lens*Mathf.Clamp(eyes.aspect,.8f,16f/9)));
             eyes.transform.SetPositionAndRotation(shot.Eye.U(),Quaternion.LookRotation((shot.Focus-shot.Eye).U()));
         }
+        ReturnFoamView returnFoam; // White water of the rescue scenes. Built the first time one plays.
         void ReturnWash()
         {
-            // Reuse the crest pool. Only the surface foam samples HDRP.
-            float strength=shot.Sinking ? shot.Wash:shot.Wake;
-            for(int j=0;j<view.crest.Length;j++)
-            {
-                var foam=view.crest[j];
-                foam.gameObject.SetActive(strength>.015f);
-                if(strength<=.015f) continue;
-                float sign=j%2==0 ? -1:1;
-                float u=Mathf.Repeat(j*.213f+shotTime*.32f,1);
-                var p=shot.Boat.U();
-                if(shot.Sinking)
-                    p+=new Vector3(sign*(2.12f+.62f*u),0,(j-12.5f)*.48f);
-                else
-                {
-                    if(j%4<2 && !shot.Home) p=shot.Tug.U();
-                    p+=new Vector3(sign*(2.24f+1.7f*u),0,3-13*u);
-                }
-                p.y=ocean.DisplayHeight(p.N())+.025f;
-                foam.position=p;
-                foam.localScale=new Vector3(.52f,.22f,2.75f)*(strength*(1.1f-u*.65f));
-            }
+            var fx=ocean.contact;
+            if(returnFoam==null && fx && fx.Foam)returnFoam=new ReturnFoamView(fx);
+            if(ocean.settings)returnFoam?.Show(shot,ocean.settings);
         }
         void ClearReturn()
         {
@@ -137,7 +122,7 @@ namespace Minnow
             Rain(0,0);
             tug.gameObject.SetActive(false);
             foreach(var piece in hawser) piece.gameObject.SetActive(false);
-            foreach(var foam in view.crest) foam.gameObject.SetActive(false);
+            returnFoam?.Hide();
             view.ring.gameObject.SetActive(true);
             view.tote.gameObject.SetActive(true);
             eyes.fieldOfView=fov;
@@ -171,7 +156,7 @@ namespace Minnow
                 c.Kind==ReturnKind.Sinking ? "LATER     /     Refloated and under tow" :
                 "CREW RECOVERED     /     Tow dispatched";
             GUI.Box(new Rect(width/2-236,height-92,472,28),title);
-            GUI.Label(new Rect(26,height-48,530,28),net.IsHost ? "Space    Skip for crew        Esc    Menu":"Esc    Menu");
+            GUI.Label(new Rect(26,height-48,530,28),net.IsHost ? Keys.Say("Space    Skip for crew        Esc    Menu"):"Esc    Menu");
             if(menu && GUI.Button(new Rect(width/2-90,height/2-18,180,36),"Disconnect")) net.Shutdown();
         }
     }
