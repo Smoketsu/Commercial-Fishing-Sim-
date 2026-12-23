@@ -169,7 +169,8 @@ namespace Minnow
             Boards(stop);
             if(status!="Ready" && status!="Connected")
             {
-                var bar=new Rect(width-470,height-64,440,52);
+                float high=Mathf.Max(52,MenuLook.SayHeight(status,408,16)+12); // Of the box, so a longer message fits.
+                var bar=new Rect(width-470,height-12-high,440,high);
                 MenuLook.Box(bar,MenuLook.Panel,10);
                 MenuLook.Say(new Rect(bar.x+16,bar.y+4,bar.width-32,bar.height-8),status,MenuLook.Gold,16,TextAnchor.MiddleLeft);
             }

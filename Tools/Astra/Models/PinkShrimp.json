@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "One raw northern pink shrimp (Pandalus borealis), just caught, lying dead on its side on a sorting table, seen from 0.2 to 0.7 m. It will be copied sixteen times into a heap, so the triangle budget is small: 600. It must read at once as a shrimp and never as a grub or a tube. Finish: photorealistic wild animal, raw and wet. One continuous animal with no parts that look stuck on. No blood.\nMetres. Lying on its left side: the animal's belly-to-back direction is horizontal (X), its side-to-side direction is vertical (Z). Front toward -Y, base at z=0, up +Z, centred on X=0, Y=0. Body about 0.11 long along the curve of the back from the eyes to the end of the tail fan, gently curled toward the belly. Shell about 0.017 deep (belly to back) and only 0.011 thick (side to side), deepest at the third tail segment. Feelers may reach further. One material, no moving parts.\nAnatomy, all of it visible: head shell about one third of the length, a smooth curved shield. From its front a LONG THIN BEAK (rostrum), nearly as long as the head shell, flat from side to side, curving UPWARD away from the belly, toothed along the top and bottom edge. One large round black eye on a short stalk on each side of the beak's base. Six tail segments with shells that overlap like roof tiles, each lower edge a rounded lobe over the belly, with the clear HUMP of a pandalid at the third segment, where the back bends. Then a tail fan with one narrow pointed middle spike and two rounded blades on each side, slightly spread. Thin jointed walking legs folded back under the head shell, and five pairs of small flap legs hanging under the tail, ALL OF THEM FROM THE BELLY EDGE ONLY, none on the back or on the flank. Two pairs of feelers from below the eyes: one pair short, one pair very thin, dark red, longer than the body, trailing loosely backward in soft uneven curves and lying down on the table.\nSpend triangles on the side outline: beak, hump, scalloped belly edge, tail fan. Body rings of six or eight sides, flattened. Legs and feelers may be flat strips a single quad wide, 0.4 to 0.7 mm across, seen from both sides (give both faces); never thick spikes, shards or loose triangles. Beak teeth, segment edges, leg joints and pores go in the normal and colour map where the mesh cannot hold them.\nColour: raw, never cooked orange and never white: see-through pinkish red, with a paler greyish pink flank and belly, deeper red at the edge of every shell, along the back, on the head shell, the beak and the tail fan; a faint darker shadow of the gut and of the head's insides showing through; fine uneven red specks. Glassy wet shine, broken and uneven, duller at the shell edges.\nTexture rules: nothing is evenly repeated, no neat parallel groups, no lettering. Use at least half of the texture."
+  ],
+  "tris": 600,
+  "stats": {
+    "triangles": 600,
+    "width_m": 0.066,
+    "depth_m": 0.109,
+    "height_m": 0.011,
+    "base_z_m": 0.0,
+    "texture_used": 0.673
+  },
+  "by_hand": "Shell colour reworked by hand."
+}

@@ -74,13 +74,13 @@ namespace Minnow
                     {
                         p.Visible&=a.Contact>.022f;
                         p.Position.Y=.024f;
-                        float r=(k==2?5.4f:1)*(.84f+.42f*(1-a.Contact));
+                        float r=(k==2?3.4f:1)*(.84f+.42f*(1-a.Contact));
                         p.Scale=new V(r,a.Contact,r);
                         p.Rotation=Turn(k<3?PI*.5f:0);
                     }
                     else if(kind==InletMotion.Blow)
                     {
-                        p.Visible&=a.Breath>.025f;p.Position.Y=.86f;
+                        p.Visible&=a.Breath>.025f;p.Position+=V.Transform(new V(0,.55f,2.6f),a.Rotation); // The blowhole.
                         p.Scale=new V(a.Breath);
                         p.Rotation=Turn(0,.08f,-.33f*f.Wind);
                     }
@@ -90,7 +90,7 @@ namespace Minnow
                         if(k==3 && a.Point.Y>.5f)p.Water=-1;
                     }
                     break;
-                case InletMotion.Rest:p.Rotation=Turn(-1.38f+id*.22f,-.09f);break;
+                case InletMotion.Rest:p.Rotation=Inlet.Lie(-1.38f+id*.22f);break;
                 case InletMotion.Look:p.Rotation=Turn(id<2?Surface[id+3].Look:.52f*Sin(t*.54f+id),-.18f+.1f*Sin(t+id));break;
                 case InletMotion.Fluke:p.Rotation=Turn(0,.32f*Sin(Surface[id].Roll-.6f));break;
                 case InletMotion.Bird:

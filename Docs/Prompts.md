@@ -125,7 +125,7 @@ A prompt is plain text, and the screen draws its keys as pictures. `PromptLine` 
 | `KeyArt.Scale` | 3 | Pixels for one readout unit |
 | `KeyArt.High` | 40 | Height of each picture, readout units |
 | `KeyArt.CapWide`, `MouseWide` | 40, 30 | Width of a key and of a mouse |
-| `KeyArt.CapEnd` | 16 | Part at each end of a key that keeps its shape when the key is wide. `MenuLook.Snap` puts the joints on whole pixels, so no line shows there |
+| `KeyArt.CapEnd` | 16 | Part at each end of a key that keeps its shape when the key is wide. The middle reaches two screen pixels (`under`) below both ends, so no line shows where they meet |
 | `Ring`, `Cream`, `Lip`, `Lit` | colours | Outline, face, lower edge of a key, and the mouse button to press |
 | `keyArt`, `disc` | textures | The pictures of `KeyArt`, and the white circle behind the icons |
 | `KeyRoom` | 6 | Space inside a key beside its letters |

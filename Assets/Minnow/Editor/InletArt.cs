@@ -21,6 +21,7 @@ namespace Minnow.Editor
             // shapes are drawn only from far away.
             public readonly List<Model> Models=new List<Model>();
             public bool Replaced;
+            public string Bone;                           // Moving child of the parent part's model that this part turns, or null.
             public List<V> Points=new List<V>();
             public List<int> Paint=new List<int>();
         }
