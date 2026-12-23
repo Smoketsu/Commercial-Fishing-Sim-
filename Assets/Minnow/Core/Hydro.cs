@@ -30,6 +30,15 @@ namespace Minnow
             float fade=Math.Clamp((6.5f-surge)/3f,0,1);
             return 1+boost*power*fade*fade*(3-2*fade);
         }
+        // Hard stop: slows the boat evenly in whatever direction she moves, m/s2, and lets her settle without a jerk.
+        // velocity: over the ground. From full speed it takes about 3, 3 and 5 seconds: Tin Minnow, Blue Heron, Northbound.
+        // Tin Minnow's limit stays below what makes a loose tote slide (Tote.Step).
+        public static V Brake(V velocity)
+        {
+            velocity.Y=0;
+            float speed=velocity.Length();
+            return speed<1e-4f?V.Zero:velocity/-speed*MathF.Min(Deck.Pick(2.6f,1.5f,.9f),2*speed);
+        }
         public static float Drag(float speed) => -speed*(.085f+.026f*MathF.Abs(speed));
     }
 }

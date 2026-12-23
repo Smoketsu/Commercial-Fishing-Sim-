@@ -218,6 +218,8 @@ namespace Minnow
             body.AddForceAtPosition(-right*(watch.Rudder*flow*tuning.rudderForce*wet*Encounter.Rudder),
                 body.worldCenterOfMass-forward*arm);
             body.AddTorque(-Vector3.up*body.angularVelocity.y*body.mass*Deck.Pick(6,HeronHull.YawDamping,NorthboundHull.YawDamping));
+            if(watch.HardStop)body.AddForce((Hydro.Brake(body.linearVelocity.N())*(body.mass*wet)).U());
+            if(watch.Anchored==AnchorState.Holding)HoldLines(watch.AnchorAt);
             // Bounded restoring moment for extreme crest hits.
             Vector3 up=body.rotation*Vector3.up;
             float heel=Vector3.Angle(up,Vector3.up);

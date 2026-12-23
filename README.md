@@ -84,6 +84,8 @@ These are for the Tin Minnow. The other trials show their own keys on screen, an
 | Hold Q | Brace in place on deck |
 | E | Use a nearby station, take or leave the wheel, open or close the ice chest and stern hatch, climb from the water |
 | W/S, A/D at the wheel | Change throttle, which stays where you leave it and goes into reverse. Steer |
+| Hold Space at the wheel | [Hard stop](Docs/Anchor.md). The boat stops within a few seconds and the engine goes to neutral |
+| X at the wheel | Drop the [anchor](Docs/Anchor.md), or raise it. It stops the boat and holds her in place, also with nobody at the wheel |
 | C at the wheel | Toggle the outside view. The mouse orbits |
 | P at the wheel as last survivor | Hold or release the heading |
 

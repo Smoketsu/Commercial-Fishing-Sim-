@@ -132,6 +132,8 @@ namespace Minnow
             if (board==null && k.f6Key.wasPressedThisFrame) local.UseRpc(ActionKey.Overboard);
             if (board==null && k.f7Key.wasPressedThisFrame) local.UseRpc(ActionKey.Respawn);
             if (k.cKey.wasPressedThisFrame && latest.Pilot==Me) exterior=!exterior;
+            if (k.xKey.wasPressedThisFrame && latest.Pilot==Me)
+                local.UseRpc(latest.Anchored==AnchorState.Up ? ActionKey.DropAnchor:ActionKey.RaiseAnchor);
             if (k.spaceKey.wasPressedThisFrame && self.Mode==Mode.Deck && !self.Holding) jump=true;
             if (!net.IsHost || company!=null) return;
             if (k.digit1Key.wasPressedThisFrame) Preset(0);
@@ -179,7 +181,7 @@ namespace Minnow
                 if (k.tKey.isPressed || handwheel) cmd.Keys|=Buttons.Work;
                 if (k.qKey.isPressed) cmd.Keys|=Buttons.Brace;
                 if (Mouse.current!=null && Mouse.current.rightButton.isPressed) cmd.Keys|=Buttons.Ease;
-                if (jump) cmd.Keys|=Buttons.Jump;
+                if (jump || k.spaceKey.isPressed && latest.Pilot==Me) cmd.Keys|=Buttons.Jump; // At the wheel, held: the hard stop.
                 if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
                 if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
             }
@@ -380,7 +382,7 @@ namespace Minnow
             }
             trialScroll=GUILayout.BeginScrollView(trialScroll);
             GUILayout.Label(latest.Pranks==0?"Rescues only":"Crew pranks on");
-            GUILayout.Label("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Drop\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nM  Tie / cast off     Hold H  Sell and end day");
+            GUILayout.Label("Tab  Trip summary     F3  Diagnostics\nWASD  Move     E  Use     Q  Brace     G  Drop\nR  Rod / fish / pack     LMB  Cast / strike / wind\nRMB  Ease     X  Cut     B  Bait / clear intake\nE  Take / leave helm     C  Camera     N  Monitor\nAt the helm     Hold Space  Hard stop     X  Anchor\nLMB  Toss / hold to catch     E  Gloves\nMMB  Ping / hold for orders     V  Radio\nP  Pump     T  Patch     Q + T  Seal seam\nM  Tie / cast off     Hold H  Sell and end day");
             if(Rigged==RailKit.Longline)
                 GUILayout.Label("Longline     Hold LMB at a tub  Bait     E  Next step\nLMB  Run     Shift + LMB  Slow     RMB  Brake     R  Let out\nX  Emergency stop     Shift + X  Unlock cutting, then\nZ  Cut hook     Shift + Z  Cut line     Ctrl + Z  Abandon"+
                     (net.IsHost && company==null?"\nDelete  Hauler power on or off":""));

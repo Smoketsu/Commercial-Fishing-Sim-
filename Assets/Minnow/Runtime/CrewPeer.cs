@@ -12,6 +12,7 @@ namespace Minnow
         public Instruments Panel;
         public float Gain, Throttle, Rudder, OceanTime, Support;
         public byte Lamp,Pranks,Hatch,Ice,Sea,Weather;
+        public AnchorState Anchored; // Fills a spare byte, so the snapshot keeps its size.
         public Danger Risk;
         public ReturnClock RecoveryClock;
         public Frame Hull;

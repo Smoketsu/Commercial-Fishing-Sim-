@@ -140,6 +140,7 @@ namespace Minnow
                 Notice(latest.Panel.Red!=0?"Redline · Half speed":latest.Panel.Forecast>0?$"Redline in {latest.Panel.Forecast}s":"Intake fouled · Service hatch",honey);
             if(r.End!=Loss.None)Notice("Drill ended · "+r.End+(net.IsHost?" · F8 to reset":""),honey);
             if(r.Auto!=0)Notice($"Course held · {r.Course:000}°",seaGlass);
+            if(latest.Anchored!=AnchorState.Up)Notice(latest.Anchored==AnchorState.Holding?"Anchor holding":"Anchor going down",seaGlass);
             if(menu)return living;
             if(stats)GUI.Box(new Rect(16,430,425,44),
                 $"Port {water.Left/50f:F1}    Starboard {water.Right/50f:F1}    Valve {(water.Pump==0?"off":"bilge")}\n"+
