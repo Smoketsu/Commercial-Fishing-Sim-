@@ -73,6 +73,22 @@ namespace Minnow.Heron
         public bool Hurt(int seat)=>nip[seat]>0;
         // Whether h stands at the table with free hands.
         public static bool At(Hand h)=>h.Active && !h.Lower && !h.Box && !h.Engaged && h.Stun<=0 && h.Climb<=0 && HeronDeck.Range(h.Pos,-1.77f,5.17f)<=1.15f*1.15f;
+        // The way a camera looks, in deck directions, because it leans less with the boat than the table does.
+        // yaw, pitch: of the camera against its own horizon, degrees, pitch down. lean: turns the camera's horizon into the deck's. d: the way it looks.
+        public static (float Yaw,float Pitch) Turn(float yaw,float pitch,System.Numerics.Quaternion lean)
+        {
+            float down=pitch*.017453293f,way=yaw*.017453293f; // The same angles in radians.
+            var d=V.Transform(new V(MathF.Cos(down)*MathF.Sin(way),-MathF.Sin(down),MathF.Cos(down)*MathF.Cos(way)),lean);
+            return (MathF.Atan2(d.X,d.Z)*57.29578f,-MathF.Asin(Math.Clamp(d.Y,-1,1))*57.29578f);
+        }
+        // The steps that walk the same way when a command's yaw changes. c: the command, already with its new yaw. yaw: the old one, degrees.
+        public static Command Walk(Command c,float yaw)
+        {
+            float turn=(c.Yaw-yaw)*.017453293f,sin=MathF.Sin(turn),cos=MathF.Cos(turn); // How far the yaw moved.
+            float fit=MathF.Max(1,MathF.Sqrt(c.X*c.X+c.Z*c.Z));                         // Two keys at once are no faster than one.
+            (c.X,c.Z)=(Math.Clamp((c.X*cos-c.Z*sin)/fit,-1,1),Math.Clamp((c.Z*cos+c.X*sin)/fit,-1,1));
+            return c;
+        }
         // The spot on the table that somebody looks at, or null when they look past it. feet: model metres. yaw, pitch: degrees, pitch down.
         public static F? Aim(V feet,float yaw,float pitch)
         {

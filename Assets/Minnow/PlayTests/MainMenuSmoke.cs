@@ -198,6 +198,7 @@ namespace Minnow
                 if(!Application.isFocused)Assert.Ignore("The game reads no input without the focus. Click the Game view and run this again.");
                 Assert.That(watch.Ship!=null && watch.Crew[0].Id!=0,Is.True,"Blue Heron practice is running with a player aboard");
                 trial.view.heightTrial=1; // Average height. The pitch below is worked out for it.
+                Field("roll").SetValue(trial,1f); // The camera leans as far as the boat, so the yaw and pitch below are deck directions.
                 var table=watch.Ship.Trawl.Table;
                 var feet=new System.Numerics.Vector3(-1.4f,0,5.17f-HeronHull.Mid);feet.Y=Deck.Floor(feet); // Where a player stands to sort.
                 watch.Crew[0].Board(feet);

@@ -143,6 +143,26 @@ namespace Minnow
             Look(new F(-2.4f,5.1f),true,2);Check(table.Strays[0].Seat==0,"held");table.Leave(0);Check(table.Strays[0].Seat<0 && !table.Hurt(0),"their place is free again");
             Put(true);
             Look(new F(-2.9f,5.6f),false,80);
+            // On a leaning boat too: the camera takes 12% of the lean, the table all of it. The crosshair's ray, followed in the world, meets the hand.
+            foreach(float roll in new[]{-12f,-5f,5f,12f})
+                foreach(float way in new[]{230f,270f,300f}) // Camera's yaw, degrees.
+                {
+                    var hull=Hull(V.Zero,0,roll);                                                   // The boat.
+                    var level=System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitY,hull.Heading*.017453293f); // Her heading without the lean.
+                    var cam=System.Numerics.Quaternion.Slerp(level,hull.Rotation,.12f);             // The camera's horizon.
+                    var aim=ShrimpTable.Turn(way,30,System.Numerics.Quaternion.Inverse(hull.Rotation)*cam);
+                    var spot=ShrimpTable.Aim(V.Zero,aim.Yaw,aim.Pitch);
+                    var ray=ShrimpTable.Turn(way,30,cam);                                           // The crosshair in the world.
+                    var to=hull.Direction(new V(spot.Value.X,ShrimpTable.Top+ShrimpTable.Over-ShrimpTable.Eye,spot.Value.Y)); // From the eye to the hand.
+                    float off=MathF.Abs(MathF.IEEERemainder(MathF.Atan2(to.X,to.Z)*57.29578f-ray.Yaw,360))+MathF.Abs(-MathF.Asin(to.Y/to.Length())*57.29578f-ray.Pitch);
+                    Check(off<.05f,$"roll {roll}, yaw {way}: the hand is {off} degrees off the crosshair");
+                    // And they walk the same way as before.
+                    foreach(var keys in new[]{new F(0,1),new F(1,1),new F(-1,0)}) // Side and forward.
+                    {
+                        var plain=new Command{Seq=1,X=keys.X,Z=keys.Y,Yaw=way};var turned=plain;turned.Yaw=aim.Yaw;turned=ShrimpTable.Walk(turned,way);
+                        Check(turned.Valid && V.Distance(Motor.Wish(plain),Motor.Wish(turned))<.001f,"walks the way they look");
+                    }
+                }
             // Letting go gently leaves it on the table. A quick swing sends it over the side, from well inside the rim.
             Put(true);Look(new F(-2.4f,5.02f),false);Look(new F(-2.4f,5.02f),true,3);
             Check(table.Strays[0].Seat==0 && Seen(t).Plant.Trawl.Table.Strays[0].Seat==0,"held from behind, on every screen");
