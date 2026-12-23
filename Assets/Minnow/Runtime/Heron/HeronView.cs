@@ -288,6 +288,8 @@ namespace Minnow.Heron
             }
             foreach(var b in w.Loose)if(b.On)Box(b.X,HeronDeck.Floor+b.Y,b.Z,0,b.Tilt);
         }
+        // The pusher that crew slot seat holds in the last frame drawn, or null.
+        public Transform Pusher(HeronWatch w,int seat)=>w.Trawl==null?null:trawl?.Held(w.Trawl,seat);
         public void Draw(HeronWatch w,int me,float yaw,float pitch,bool outside)
         {
             if(!fitted)root.SetPositionAndRotation(new Vector3(w.X,w.Heave,w.Z),Quaternion.Euler(-w.Pitch,w.Heading,w.Roll));
@@ -317,14 +319,13 @@ namespace Minnow.Heron
                     Box(point.x,point.y,point.z,angle);
                 }
                 if(i!=me)continue;
-                var way=rot; // How the arms are turned. A pusher follows the camera slowly.
-                bool push=w.Trawl!=null&&trawl.Grip(w.Trawl,i,out way);
-                if(!push)way=rot;
+                var tool=Pusher(w,i);bool push=tool; // The pusher in these hands.
+                var way=push?tool.localRotation:rot; // How the arms are turned. A pusher follows the camera slowly.
                 bool grip=!outside&&h.Stun<=0&&(!fitted||h.Box||push); // The main game draws its own empty hands.
                 for(int j=0;j<2;j++){
                     int sign=2*j-1;
                     float y=(h.Duck?.58f:1.12f)-(h.Box?0:.27f);
-                    var end=feet+way*(push?new Vector3(sign*.2f,1.16f,.3f):new Vector3(sign*.33f,y,h.Box?.55f:.32f));
+                    var end=push?tool.localPosition+way*TrawlView.Grip(sign):feet+way*new Vector3(sign*.33f,y,h.Box?.55f:.32f); // Rises with a lifted blade.
                     var begin=feet+way*(push?new Vector3(sign*.28f,1.2f,-.25f):new Vector3(sign*.39f,y+.09f,0));
                     hands[j].SetLocalPositionAndRotation(end,way);
                     arms[j].SetLocalPositionAndRotation(begin,Quaternion.FromToRotation(Vector3.up,end-begin));

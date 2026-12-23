@@ -554,6 +554,8 @@ namespace Minnow
             ShowVices(self);
             if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
             else if(!SlapHands(self) && !WorkHands(self))EmptyHands(self);
+            AimDrill();
         }
+        partial void AimDrill(); // Moves the camera for a scripted picture. Only development builds have it.
     }
 }

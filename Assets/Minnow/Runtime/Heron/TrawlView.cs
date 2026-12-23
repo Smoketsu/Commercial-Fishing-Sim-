@@ -73,11 +73,13 @@ namespace Minnow.Heron
             rod.localPosition=(a+b)/2;rod.localRotation=Quaternion.FromToRotation(Y,b-a);
             rod.localScale=new Vector3(2*radius,(b-a).magnitude/2,2*radius);
         }
-        // True when crew slot seat holds a pusher. way: how it is turned now.
-        public bool Grip(HeronTrawl t,int seat,out Quaternion way)
+        // Middle of a hand on the grip bar of a pusher, in the pusher's own metres. sign: -1 left, 1 right.
+        public static Vector3 Grip(int sign)=>new Vector3(sign*.2f,1.16f,.3f);
+        // The pusher that crew slot seat holds, as Show last placed it, or null. Its origin is between the feet, higher while the blade is lifted.
+        public Transform Held(HeronTrawl t,int seat)
         {
-            for(int n=0;n<2;n++)if(t.Pushers[n].Seat==seat){way=Quaternion.Euler(0,turn[n],0);return true;}
-            way=Quaternion.identity;return false;
+            for(int n=0;n<2;n++)if(held[n]&&t.Pushers[n].Seat==seat)return tools[n];
+            return null;
         }
 
         // w: machines and crew. me: this player's crew slot. yaw: way their camera looks, degrees. sea: height of the drawn sea at a world point.
