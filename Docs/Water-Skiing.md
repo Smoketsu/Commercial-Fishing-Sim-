@@ -14,7 +14,7 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 - The captain decides how rough it is: speed, turns and waves all come through the rope.
 - If the boat stops, you sink, and the rope brings you home by itself.
 - Hitting land, a quay or the boat knocks you over. It cannot kill you, and there are no sharks for skiers.
-- The whole crew except the pilot can ride at once. Ropes have three lengths.
+- The whole crew except the pilot can ride at once. Ropes have six lengths.
 - The number at the top counts the fish of this ride. They earn nothing and are not cargo.
 
 ## How it works
@@ -33,7 +33,7 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 
 | Variable | Value | Meaning |
 | --- | --- | --- |
-| `Rope`, `Longer` | 12, 2.5 | Metres of rope, and how much more the second and third length have |
+| `Rope`, `Longer` | 17, 2.5 | Metres of the shortest rope, and how much two steps of the six lengths add |
 | `Out`, `In` | 0.5, 4 | Rope paid out as a share of the boat's speed, and reeled in, m/s |
 | `Aboard` | 1.6 | Metres of rope left when the rider climbs the ladder |
 | `Least`, `Sink` | 3, 2.2 | Boat speed needed to start or stand up, and rider speed below which they sink, m/s |

@@ -24,7 +24,7 @@ namespace Minnow
 
         static void SkiRide()=>OnBoats(()=>
         {
-            var w=new Watch();w.Join(1);w.Join(2);
+            var w=new Watch();w.Join(1);w.Join(6); // 6 rides the shortest rope.
             var keys=new Command[6];var f=OpenSea;float speed=5;
             void Run(int ticks,float x=0,Buttons press=0)
             {
@@ -43,11 +43,13 @@ namespace Minnow
             Check(!Deck.Blocked(s.Pos,1.78f,0) && Deck.Nearby(s.Pos,s.Mode,0)==Fixture.Board,"board station "+Deck.Boat);
             var still=new Frame(f.Origin,f.Rotation,V.Zero,V.Zero,f.Centre);
             w.Act(1,ActionKey.Use,still);Check(s.Mode==Mode.Deck,"not at rest");
+            w.Act(1,ActionKey.Use,Towing(f,-speed,0));Check(s.Mode==Mode.Deck,"not astern");
             w.Act(1,ActionKey.Use,Towing(f,speed,0));Check(s.Mode==Mode.Ski,"away");
+            w.Act(1,ActionKey.Use,Towing(f,speed,0));Check(s.Rescue==0,"a double press does not end the ride");
             Run(450);
             Check(!Ski.Down(s) && Ski.Paid(s) && s.Pos.Y==0 && MathF.Abs(s.Pos.X-Ski.Cleat.X)<.5f,"settles behind the boat "+s.Pos);
             // Carving swings out past the wake and comes back on its own.
-            Run(200,1);Check(!Ski.Down(s) && s.Pos.X>Ski.Ridge(s.Pos.Z)+1 && s.Pos.X-Ski.Cleat.X<Ski.Length(2),"carves out "+Deck.Boat+s.Pos);
+            Run(200,1);Check(!Ski.Down(s) && s.Pos.X>Ski.Ridge(s.Pos.Z)+1 && s.Pos.X-Ski.Cleat.X<Ski.Length(6),"carves out "+Deck.Boat+s.Pos);
             // Letting go before touching down lands it. Holding the edge does not.
             float top=0;int flying=0;
             void Cross(bool hold)

@@ -133,7 +133,7 @@ namespace Minnow
                     return "N  Open the chart";
                 case Fixture.Lamp: return "E  Deck light";
                 case Fixture.Ballast: return "E  Move ballast";
-                case Fixture.Board: return Ski.Ready(f) ? "E  Water ski" : "Water ski: sail faster";
+                case Fixture.Board: return Ski.Ready(f) ? "E  Water ski" : "";
             }
             return s.Mode==Mode.Swim ? "Swim to the orange stern ladder" :
                 s.Braced==1 ? "Braced" : "";
@@ -204,7 +204,7 @@ namespace Minnow
                 return;
             }
             if (s.Mode==Mode.Helm) {Release(s.Id); s.Board(Deck.Pilot);return;}
-            if (s.Mode==Mode.Ski) {s.Rescue^=1;return;} // Reel in, or let the rope out again.
+            if (s.Mode==Mode.Ski) {if (s.SignalTicks>=25) s.Rescue^=1;return;} // Reel in, or let the rope out again. A second press of the E that began the ride does neither.
             if (Line.State==RingMode.Held && Line.User==s.Id) return;
             if (s.Mode==Mode.Swim && Line.State==RingMode.Floating && Reach(s,Line))
             {
