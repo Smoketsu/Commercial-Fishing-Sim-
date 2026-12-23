@@ -69,14 +69,12 @@ namespace Minnow.Editor
             v.hands=Root(t,"Local fishing hands",Vector3.zero);
             v.right=Root(v.hands,"Right grip",Vector3.zero);
             v.left=Root(v.hands,"Left grip",Vector3.zero);
-            for(int i=0;i<2;i++)
-            {
-                v.gloves[i]=AstraModels.Place("WorkGlove",v.hands,Vector3.zero);
-                foreach(var part in v.gloves[i].GetComponentsInChildren<Renderer>())part.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
+            for(int i=0;i<2;i++)v.gloves[i]=AstraModels.Place("WorkGlove",v.hands,Vector3.zero);
             v.rightSleeve=kit.Copy("Sleeve",v.hands);
             v.leftSleeve=kit.Copy("Sleeve",v.hands);
             PassingKit(v,t);
+            // The own hands cast no shadow, like the own empty arms. A sleeve lies so close on the glove that its shadow there breaks into saw teeth.
+            foreach(var part in v.hands.GetComponentsInChildren<Renderer>(true))part.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             v.crate=kit.Copy("Tray",t);
             v.ice=kit.Copy("Flakes",v.crate);
             v.contents=kit.Copy("TrayCap",v.crate);
