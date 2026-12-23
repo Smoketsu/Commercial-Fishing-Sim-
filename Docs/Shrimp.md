@@ -50,6 +50,7 @@ The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). Posi
 | `grab` | .17 | How close the hand must be to take one, metres. Trial |
 | `flick` | 1.1 | Slowest hand that throws, metres a second. Trial |
 | `nipTicks`, `patience` | 60, 125 | How long a pinch hurts, and how long a crab stays quiet in a hand. 50 ticks are a second. Trial |
+| `room`, `crawl` | 0.3, 0.5 | A loose crab crawls this far away from the rim, metres, and how fast, metres a second. The players' side is left out. So there is always room behind it |
 | `flight`, `rest` | 22, 25 | Ticks a flicked one flies over the table, and ticks before a clean box moves on |
 | `Scoops`, `Busy`, `Count`, `Clean` | | Scoops on the table, whether there are any, strays left, and ready to move on |
 | `Hurt(seat)`, `At(hand)`, `Aim(…)` | | This crew slot was pinched, somebody stands at the table with free hands, and the spot they look at |

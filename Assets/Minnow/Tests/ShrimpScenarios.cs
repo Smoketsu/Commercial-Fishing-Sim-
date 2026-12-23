@@ -246,6 +246,14 @@ namespace Minnow
             // Holding the button down does not collect what the hand passes over.
             Put(false);Look(new F(-2.9f,5.6f),true,5);Look(new F(-2.4f,5.1f),true,3);
             Check(table.Strays[0].Seat<0,"each grab is a new press");
+            // A crab let go in a corner crawls out by itself, so there is room behind it. A fish stays.
+            t.Inputs[0]=default;
+            foreach(float x in new[]{ShrimpTable.Left+.1f,ShrimpTable.Right-.1f})
+                foreach(float z in new[]{ShrimpTable.Aft+.1f,ShrimpTable.Fore-.1f})
+                {
+                    Put(true);table.Strays[0].At=new F(x,z);t.Run(50);var spot=table.Strays[0].At;
+                    Check(spot.X>ShrimpTable.Left+.29f && spot.Y>ShrimpTable.Aft+.29f && spot.Y<ShrimpTable.Fore-.29f,"room behind a crab from "+x+" "+z);
+                }
             // Ten minutes of heavy rolling with nobody there: they slide about but stay on the table, and the box is never clean.
             t.Inputs[0]=default;t.W.Crew[0].Board(new V(2.6f,0,-4));table.Load(4,2,2,3);
             var at=t.Hull.Origin;float moved=0;var start=table.Strays[0].At;
