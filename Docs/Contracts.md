@@ -2,7 +2,7 @@
 
 Contract one is always the same. From contract two, the game writes three offers for the crew to choose from. This page is for anyone adding a region, a fish or a threat.
 
-**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet and Bell Bank are open. Freezing weather and sharks are saved with a contract but do nothing in the main game yet.
+**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet and Bell Bank are open. Bell Bank herring jobs for Tin Minnow's net can have [sharks](Sharks.md). Freezing weather is saved with a contract but does nothing in the main game yet.
 
 **Turn it off:** set `Career` to false in [Payday.cs](../Assets/Minnow/Core/Payday.cs). Ordinary companies then stop after contract one, as before. A company already past it still opens and goes on.
 
@@ -56,6 +56,8 @@ In the company game the contract picks the region. The host switches as the trip
 
 ## Kit for the contract
 
+The herring grounds of Gull Inlet are stocked on trips with Tin Minnow's net and on every trip of the Blue Heron.
+
 Signing a contract fits the kit its fish needs, when the company owns it: the net for herring, the longline for cod and halibut. The captain can change it at the desk between days, and that pick lasts until the contract ends. A reload forgets the pick, so the desk also offers the change before a day is replayed.
 
 ## Add a catch
@@ -64,7 +66,7 @@ Add a row to `CatchPlan.All` in [Contracts.cs](../Assets/Minnow/Core/Contracts.c
 
 ## Add a threat
 
-Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the design gives it. Leave `Ready` false until it works in the main game.
+Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the design gives it. Leave `Ready` false until it works in the main game. If only some gear can meet it, say so where `Contracts.Offers` picks the threat, as it does for sharks. `PortTransition` in SeaTrial.Payday.cs starts it at departure.
 
 ## Names and values
 
@@ -92,6 +94,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear or boat to buy first, and whether it needs the Blue Heron |
 | `Contract.Region`, `Fish`, `Days`, `Target`, `Weather`, `Threat` | Contracts.cs | What the crew signs |
 | `Contracts.Desk`, `PlanFor` | Contracts.cs | Offers as the crew sees them after shopping, and the gear this company would use for one |
+| `Company.LockerOpen` | Payday.cs | Crew may train and buy their own gear: before the first trip, between days, and between contracts |
 | `Company.Equipped(offer)` | Payday.cs | The company owns gear that can reach this offer's quota, so it can sign |
 | `Payday.MaxWage` | Payday.cs | 10,000, the most dollars one person can be paid for a day |
 | `Payday.TestStartLimit` | TestCompany.cs | 2,000,000, the most dollars a test company may have begun with, counting money added later |
@@ -124,4 +127,6 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 
 ## Checks
 
-`dotnet run -c Release --project Tools/Checks -- only Contract`, `only Region` and `only Career`. The last one opens four real saves from the version before this, and plays 30 contracts in a row.
+`dotnet run -c Release --project Tools/Checks -- only Contract`, `only Region` and `only Career`. The last one opens four real saves from the version before this, plays 30 contracts in a row, and runs `CareerWhole`.
+
+`CareerWhole` plays one ordinary company with two, four and six crew from its first day until it clears a crab contract. It buys the net, the Blue Heron and the Northbound, works Gull Inlet and Bell Bank, pays everyone $25 a day, uses the lockers, and reopens the save after every step. On the first day of each job a scripted crew really catches fish of the kind the contract asks for. Tin Minnow's rods use a ready-filled chest instead. The rest of each day is topped up to seven eighths of `CatchPlan.Day`, the most any contract asks. It does not test the longline kit, sailing time, or anything drawn by Unity.

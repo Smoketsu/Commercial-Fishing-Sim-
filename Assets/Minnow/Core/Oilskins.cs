@@ -13,6 +13,7 @@ namespace Minnow
         public readonly int[][] Triangles=new int[5][];
         public readonly int[] Count=new int[5];
         public int Used {get;private set;}
+        public SeaMotion.Palm Left,Right;                       // The hands last drawn, for the modelled crew to copy.
         bool indexed;
         V across,up;
         int band;
@@ -51,6 +52,7 @@ namespace Minnow
         }
         public void Arm(int side,V shoulder,V elbow,SeaMotion.Palm hand)
         {
+            if(side<0)Left=hand;else Right=hand;
             var wrist=hand.Wrist;
             V axis=elbow-wrist;
             float length=axis.Length();

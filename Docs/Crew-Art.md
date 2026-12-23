@@ -1,0 +1,97 @@
+# Crew characters and the creation screen
+
+Three bodies share one skeleton. Every face, hat and outfit is a separate piece, modelled once, and any mix fits any body.
+Players choose their own on the main menu under **Your crew member**. Everyone aboard sees the choice.
+
+## What can be swapped
+
+| Slot | Choices |
+|---|---|
+| Body | Fisherman, Beanpole, Nugget |
+| Outfit, for each body | Oilskins, life vest and flippers, raincoat, aloha shirt |
+| Eyes with brows and lids | Wonky, worried, wide, sleepy, fierce |
+| Nose | Bulb, droop, button, hook, spud |
+| Mouth with chin and teeth | Grin, beam, buck, grump, whistle, blep |
+| Facial hair | None, beard, walrus, handlebar, goatee, chops |
+| Hair | None, fringe, shaggy |
+| Headgear | None, souwester, beanie, goggles, captain, mackerel, duck |
+| Colours | Six skin tones, seven hair colours |
+
+## How it fits together
+
+| Part | What it does |
+|---|---|
+| `Tools/Crew/sdf.py`, `sculpt.py` | Sculpting kit: blended shapes, hair locks, folds, stitches, hands, sleeves, boots |
+| `Tools/Crew/heads.py` | Every head part, sculpted round one shared head |
+| `Tools/Crew/bodies.py` | The three bodies, their skeleton and measurements, and the four outfits |
+| `Tools/Crew/paint.py` | Painted surfaces |
+| `Tools/Crew/build.py` | Sculpts, makes game models, bakes textures, exports |
+| `Tools/Crew/sheet.py` | Quick contact sheet of head parts |
+| `Editor/CrewArt.cs` | Import settings, materials, the closet asset and the creation screen's camera and light |
+| `Runtime/CrewCloset.cs` | One asset holding every model and material. The boat and the menu use the same one |
+| `Runtime/CrewWardrobe.cs` | Reads `Wardrobe.json` and keeps this player's own look |
+| `Runtime/CrewCreator.cs` | The character creation screen |
+| `Runtime/CrewFigure.cs` | One crew member: worn pieces, tints, joints, hands, face, wet and ice |
+| `Core/CrewLook.cs` | Packs a look into one number for saving and sending. Tested without Unity |
+
+**Head parts.** The mouth brings the whole lower face and the eyes bring the upper one. They overlap along a line under the eyes and
+above the ears. `Heads.fbx` holds all of them. The game hangs it on the body's head bone, stretched by that body's `Stretch`.
+
+**Outfits.** Each outfit is one function that uses the fisherman's measurements. `Body.z()` and `Body.x()` carry a height or width over to
+the other bodies, so a new outfit is written once and comes out for all three.
+
+**Movement.** The old box crew is still there, unseen, and still takes every pose. After each frame's posing the figure reads the boxes and
+bends real joints to match. Movement, collision and reach did not change. With no crew models in the project the box crew is drawn.
+
+**Online.** `CrewPeer.Look` holds the player's look. It changes nothing but appearance.
+Each player sends their look to the host once, on joining. The host keeps the first one until they leave, so everyone sees the same clothes
+and a tampered game cannot make every PC rebuild figures nonstop. A number that asks
+for an item that does not exist gets the first item in that slot. The network version numbers in `SeaTrial.cs` went up with it.
+
+**Saving.** The look is kept in PlayerPrefs under `minnow.crewLook`. Company saves are not touched, and nothing costs money.
+
+**Using the screen elsewhere.** `CrewCreator` needs only `closet` (`ShipView.closet` in Sea Trial) and `eye`, the camera. The crew member stands
+at the component's own transform and faces its forward, so it can be a child of a boat. The studio light in `CrewArt.Studio` is only for the
+menu scene, which has none of its own.
+
+| Call | What it does |
+|---|---|
+| `Show()` | Opens the screen. `Open` stays true until Save or Cancel, and then the camera goes back where it was |
+| `Greet()` | Stands the saved crew member there, waving, with the screen closed. They come back after the screen closes |
+| `Leave()` | Puts them away. Call it before a trip starts |
+
+## Wardrobe.json
+
+| Field | Meaning |
+|---|---|
+| `Slots` | `Key` name in code, `Title` name on screen, `Items` the choices. `none` leaves the slot bare |
+| `Shapes` | `Key` the body's FBX, `Face` middle of its head in metres, `Stretch` how the shared head is stretched to fit |
+| `Skins`, `Dyes` | Hex colours the skin and hair textures are multiplied by |
+| `Looks` | `Worn`: one item index per slot. These six are used until a player chooses |
+
+A mesh is named `slot_item~Set`. `Set` is the group of textures and the material it uses.
+
+## Add a piece
+
+1. Head part: write a function in `heads.py` and add it to its list at the bottom. Outfit: write a function in `bodies.py`, add it to
+   `OUTFITS`, and give each body its colours in `DYES`. Add new items at the end, so saved looks keep their meaning. A slot holds 32.
+2. Run the steps below. They need `pip install bpy==5.3.1 numpy scipy scikit-image pillow`.
+
+       cd Tools/Crew
+       python build.py sculpt duck          # only the parts named; no names means everything
+       python build.py low
+       python build.py bake Gear            # python build.py sets lists the sets
+       python build.py export
+
+3. In Unity: **Minnow/1  Generate and open Sea Trial**, then **Minnow/Make the main menu scene**.
+   Generate Sea Trial again before **Build all trials in one player** too. That command uses the boat already saved in the scene, so
+   skipping this leaves the old box crew aboard.
+
+A new head part shares textures with the others in its set, so bake that whole set again.
+
+## Known limits
+
+- First-person hands are still the old gloves and sleeves.
+- Each worn piece is its own skinned mesh, about sixteen for one crew member. Merge them if six crew cost too much.
+- Arms stretch up to 1.4 times to reach a grip, as the box sleeves do.
+- `Freeze` exists on the figure, but no weather calls it yet.
