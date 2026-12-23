@@ -49,6 +49,8 @@ namespace Minnow
         void ReleaseWork(int slot)
         {
             LeaveRepairs(slot);
+            if(Valves.First==slot+1)Valves.First=0;
+            if(Valves.Second==slot+1)Valves.Second=0;
             // A replacement can arrive before the next simulation step.
             if(Readings.Navigator==slot+1)
             {
@@ -99,7 +101,7 @@ namespace Minnow
                 bool moving=s.Mode==Mode.Helm ? MathF.Abs(c.X)+MathF.Abs(c.Z)>.1f :
                     s.Mode==Mode.Deck && s.Velocity.LengthSquared()>.04f;
                 bool work=s.Mode==Mode.Ghost ? s.Mark!=Signal.None : (moving || monitor || gear ||
-                    s.Repair>0 || (c.Has(Buttons.Reel) && Risk.Hauling!=0));
+                    s.Repair>0 || Valves.Has(i+1) || (c.Has(Buttons.Reel) && Risk.Hauling!=0));
                 Duties[i].Observe(s.Mode==Mode.Ghost,i==eng);
                 if(!Harbor.Inside(f)) Duties[i].Step(work);
                 else Duties[i].BreakObservation();

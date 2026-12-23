@@ -35,10 +35,11 @@ namespace Minnow
         {
             if(puffs)Destroy(puffs.gameObject);
             if(soot)Destroy(soot);
+            bangAt=-9;                  // Its smoke stays behind with the boat it came from.
         }
         void RemoveTuning()
         {
-            DropTuneView();tuneSeen=default;tuneShared=default;tuning=false;bangAt=-9;
+            DropTuneView();tuneSeen=default;tuneShared=default;tuning=false;
             if(tuneGauge)Destroy(tuneGauge);
             if(tuneWheel)Destroy(tuneWheel);
         }
@@ -102,8 +103,9 @@ namespace Minnow
         // hint: the prompt so far.
         string TuneHint(Sailor self,string hint)
         {
-            if(tuning)return (TuneNow.Second!=0 && TuneNow.Has(MyPlace)?"Mouse  Keep your needle green":"Mouse  Keep both needles green")+"     B  Leave";
+            if(tuning)return (TuneNow.Second!=0 && TuneNow.Has(MyPlace)?"Keep your needle green with the mouse":"Keep both needles green with the mouse")+"     B  Leave";
             if(!CanTune(self) || latest.Fishing.Busy(Me))return hint;
+            if(Deck.Big && PromptLine.HasKeys(PromptLine.Read(hint)))return hint+"     B  Tune the engine"; // The Northbound's breaker is there too.
             return "B  Tune the engine"+(Deck.Big?"":"     E  Close hatch");
         }
         // The two gauges and valves. w, h: screen size in readout units.

@@ -67,8 +67,8 @@ namespace Minnow
         float tune;                              // Its Tune as a share, without the rounding.
         int hot,calm;                            // Ticks a needle has been in the red, and ticks until she can backfire again.
         void ResetTuning(){Valves=default;tune=0;hot=calm=0;}
-        // Can this crew member work at the open engine now? The weed comes first when the intake is fouled.
-        bool AtEngine(int i,Command c)=>i>=0 && i<Crew.Length && Crew[i].Id!=0 && c.Panel==Tuning.Panel && HatchOpen && Readings.Blocked==0 &&
+        // Can this crew member work at the open engine now? A leak comes first, and so does the weed when the intake is fouled.
+        bool AtEngine(int i,Command c)=>i>=0 && i<Crew.Length && Crew[i].Id!=0 && c.Panel==Tuning.Panel && HatchOpen && Readings.Blocked==0 && Risk.Water.Total==0 && Risk.Water.Holes==0 &&
             Danger.AtLocker(Crew[i].Pos) && CrewRules.Available(Crew[i],Box.Owner,Line.User) && !Fishing.Busy(Crew[i].Id);
         void StepTuning(Command[] input)
         {
