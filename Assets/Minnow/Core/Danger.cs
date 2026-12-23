@@ -211,7 +211,7 @@ namespace Minnow
                 if(s.Mode==Mode.Towed && Risk.Hauling!=0 && Line.User==s.Id) continue; // A crewmate is pulling them in.
                 if(++s.Exposed<ExposureLimit(i)) continue;
                 Release(s.Id);
-                s.Board(Deck.Spawn(i));s.Exposed=0;
+                s.Board(Deck.Spawn(i));s.Patch=s.Repair=0;s.Exposed=0;
             }
         }
 

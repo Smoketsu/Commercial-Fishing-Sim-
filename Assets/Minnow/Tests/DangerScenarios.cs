@@ -122,7 +122,7 @@ namespace Minnow
                 var w=new Watch();var cmd=new Command[6]; // cmd: no input from anyone.
                 for(int i=0;i<crew;i++)w.Join((ulong)i+1);
                 if(danger)w.StartTrip(6);
-                for(int i=0;i<crew;i++)w.Act(i,ActionKey.Overboard,Dock());
+                for(int i=0;i<crew;i++){w.Act(i,ActionKey.Overboard,Dock());w.Crew[i].Patch=1;} // Each still holds a leak patch.
                 int wet=0; // Ticks the last player spent in the water.
                 for(int n=0;n<2000;n++)
                 {
@@ -133,7 +133,7 @@ namespace Minnow
                 }
                 Check(wet==Danger.Exposure-1,"Time in the water");
                 for(int i=0;i<crew;i++)
-                    Check(w.Crew[i].Mode==Mode.Deck && w.Crew[i].Pos==Deck.Spawn(i) && w.Crew[i].Exposed==0,"Not back on deck");
+                    Check(w.Crew[i].Mode==Mode.Deck && w.Crew[i].Pos==Deck.Spawn(i) && w.Crew[i].Exposed==0 && w.Crew[i].Patch==0,"Not back on deck");
                 Check(w.Living==crew && w.Risk.End==Loss.None,"The trip must go on");
                 w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,Dock());
                 Check(w.Pilot==1,"Back at work");

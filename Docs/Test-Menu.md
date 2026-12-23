@@ -34,7 +34,7 @@ In Unity, open **Project Settings → Player → Scripting Define Symbols**, add
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the menu out of a build. |
-| `TestProtocol` = 104 | `SeaTrial.cs` | Network version of test companies. Raise it whenever network data or the company report changes layout. |
+| `TestProtocol` = 153 | `SeaTrial.cs` | Network version of test companies. Raise it whenever network data or the company report changes layout. |
 | `testRequest` | `SeaTrial.Payday.cs` | True only while the test buttons are connecting. Picks the test folder and protocol. |
 | `Company.Testing` | `Payday.cs` | The company is a test. Saved and sent to guests. Set only when it is created. |
 | `Company.Start` | `Payday.cs` | Dollars the company began with, 200 in ordinary play. Added test money goes here so every later day still adds up. |
