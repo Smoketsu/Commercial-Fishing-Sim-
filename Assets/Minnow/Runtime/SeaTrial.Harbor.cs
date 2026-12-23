@@ -164,7 +164,8 @@ namespace Minnow
             foreach(var stop in Quayside.Stops)
                 if(stop.kind==near)ActionHint("E  "+stop.name);
             bool show=Quayside.OnShow(board),below=Quayside.Below(self.Pos,display.Hull,show); // Heron on display, and in a hold.
-            if(self.Mode==Mode.Ashore && Quayside.Ladder(self.Pos,display.Hull,show,out _))ActionHint(below?"E  Climb up":"E  Climb down to the hold");
+            if(self.Mode==Mode.Ashore && Quayside.Ladder(self.Pos,display.Hull,show,out var end)) // end: where the ladder leads, world metres.
+                ActionHint(end.Y>self.Pos.Y?"E  Climb up":"E  Climb down");
             if(self.Mode==Mode.Swim)
             {
                 ActionHint("R  Return to the quay");

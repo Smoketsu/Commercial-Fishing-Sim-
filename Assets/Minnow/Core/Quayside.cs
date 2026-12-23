@@ -44,10 +44,17 @@ namespace Minnow
         // Is this person below deck on any boat in port? show: the Blue Heron is on display.
         public static bool Below(V feet,Frame hull,bool show)=>
             Deck.InHold(hull.Local(feet)) || show && HeronHull.InHold(Display.Local(feet));
-        // Other end of the inside ladder within reach. False when there is none.
+        const float reach=.8f; // Metres from the feet to an end of a Northbound ladder, as at sea.
+        // Other end of the inside ladder within reach, world metres. False when there is none.
         public static bool Ladder(V feet,Frame hull,bool show,out V other)
         {
             other=default;
+            if(Deck.Boat==Boat.Northbound)
+            {
+                var ends=NorthboundHull.Ladders;V own=hull.Local(feet); // Pairs of ends, bottom first, and the feet, in her deck metres.
+                for(int i=0;i<ends.Length;i++)
+                    if(V.Distance(own,ends[i])<=reach){other=hull.World(ends[i^1]);return true;}
+            }
             if(Deck.Boat!=Boat.BlueHeron && !show)return false;
             var ship=Deck.Boat==Boat.BlueHeron?hull:Display;               // Only one Blue Heron is ever in port.
             V p=ship.Local(feet);bool below=HeronHull.InHold(p);
