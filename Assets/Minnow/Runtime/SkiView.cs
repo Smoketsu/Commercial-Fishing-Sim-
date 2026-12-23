@@ -9,16 +9,17 @@ namespace Minnow
     // shortcut: simple shapes built in code. Swap in detailed models when some are made.
     sealed class SkiView
     {
-        const int Pieces=8,Bubbles=5;                       // Straight pieces of each rope, and bubbles over each fish.
+        const int Pieces=8;                                 // Straight pieces of each rope.
+        public static readonly Vector3 Low=new Vector3(0,-.2f,.52f); // The handle from the eyes of a rider in the water, metres.
         sealed class Set                                    // What one crew place needs.
         {
             public Transform Root,Board,Handle,Fish,Prize;  // Everything, the cover, the rope's handle, the leaping fish and a grabbed one.
-            public readonly Transform[] Rope=new Transform[Pieces],Foam=new Transform[Bubbles];
+            public readonly Transform[] Rope=new Transform[Pieces];
         }
         readonly ShipView ship;
         readonly Transform root;                            // Parent of it all.
         readonly List<Material> paints=new List<Material>();// Destroyed with the view.
-        readonly Material wood,iron,line,back,belly,white;
+        readonly Material wood,iron,line,back,belly;
         readonly Set[] sets=new Set[6];                     // One for each crew place, built when first used.
 
         public SkiView(ShipView ship)
@@ -31,7 +32,6 @@ namespace Minnow
             wood=Paint("Hatch cover",new Color(.42f,.22f,.09f));iron=Paint("Cover straps",new Color(.16f,.18f,.19f),.6f);
             line=Paint("Tow rope",new Color(.9f,.62f,.16f));
             back=Paint("Fish back",new Color(.07f,.27f,.38f),.4f);belly=Paint("Fish belly",new Color(.78f,.85f,.86f),.5f);
-            white=Paint("Bubbles",new Color(.93f,.97f,.98f));
         }
         Set Build(int i)
         {
@@ -42,7 +42,6 @@ namespace Minnow
             s.Handle=NetRigView.Group(s.Root,"Handle",Vector3.zero);
             NetRigView.Part(s.Handle,PrimitiveType.Cylinder,wood,Vector3.zero,new Vector3(.035f,.2f,.035f)).localRotation=Quaternion.Euler(0,0,90);
             for(int k=0;k<Pieces;k++)s.Rope[k]=NetRigView.Part(s.Root,PrimitiveType.Cube,line,Vector3.zero,Vector3.one);
-            for(int k=0;k<Bubbles;k++)s.Foam[k]=NetRigView.Part(s.Root,PrimitiveType.Sphere,white,Vector3.zero,Vector3.one);
             s.Fish=BuildFish(s.Root);s.Prize=BuildFish(s.Root);
             return s;
         }
@@ -94,7 +93,7 @@ namespace Minnow
             else set.Board.SetPositionAndRotation(feet,facing*Quaternion.Euler(-7-2.5f*s.Velocity.Y,0,Lean(s,hull)));
 
             Vector3 grip;                                   // Middle of the handle.
-            if(eye)grip=eye.position+facing*new Vector3(0,down?-.12f:-.37f,.52f);
+            if(eye)grip=eye.position+facing*(down?Low:new Vector3(0,-.37f,.52f));
             else
             {
                 var body=ship.sailors[i];
@@ -119,12 +118,13 @@ namespace Minnow
             set.Prize.gameObject.SetActive(prize);
             if(prize)
             {
-                var hand=eye?eye.position+facing*new Vector3(.3f,.1f,.46f):ship.sailors[i].TransformPoint(.42f,1.95f,.12f);
-                set.Prize.SetPositionAndRotation(hand,facing*Quaternion.Euler(-80,40*Mathf.Sin(Time.time*22),0));
+                var hand=eye?eye.position+facing*new Vector3(.24f,.01f,.58f):ship.sailors[i].TransformPoint(.42f,1.95f,.12f);
+                set.Prize.SetPositionAndRotation(hand,facing*Quaternion.Euler(-80,40*Mathf.Sin(Time.time*22),0)*Quaternion.Euler(0,0,90)); // Nose up, its side to the rider.
+                set.Prize.localScale=Vector3.one*(eye?.6f:1); // Smaller up close, so all of it fits in view.
             }
         }
-        // The fish of the rider in place i. sea: the water under it. high: its height above that, metres. hint: 0 to 1, how close the leap is.
-        public void Fish(int i,bool leaping,float hint,Vector3 sea,float high,Sailor s,Frame hull)
+        // The fish of the rider in place i. sea: the water under it. high: its height above that, metres.
+        public void Fish(int i,bool leaping,Vector3 sea,float high,Sailor s,Frame hull)
         {
             var set=sets[i];
             set.Fish.gameObject.SetActive(leaping);
@@ -132,14 +132,6 @@ namespace Minnow
             {
                 float t=(s.SignalTicks%Ski.Gap)*Motor.Dt-Ski.Leap; // Seconds from the top of the leap.
                 set.Fish.SetPositionAndRotation(sea+Vector3.up*high,Quaternion.Euler(85*t,hull.Heading,20*Mathf.Sin(Time.time*25)));
-            }
-            for(int k=0;k<Bubbles;k++)
-            {
-                bool on=hint>0;set.Foam[k].gameObject.SetActive(on);
-                if(!on)continue;
-                float a=k*1.257f+Time.time*3,beat=.5f+.5f*Mathf.Sin(Time.time*13+k*2); // Place round the ring, and how big it is now.
-                set.Foam[k].position=sea+new Vector3(Mathf.Sin(a),0,Mathf.Cos(a))*(.75f-.45f*hint);
-                set.Foam[k].localScale=new Vector3(1,.45f,1)*((.12f+.2f*hint)*(.5f+beat));
             }
         }
         public void Dispose()

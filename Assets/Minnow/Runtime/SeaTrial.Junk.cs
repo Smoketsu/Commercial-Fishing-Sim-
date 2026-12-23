@@ -18,7 +18,6 @@ namespace Minnow
         const string JunkPref="minnow.junk."; // With the company's save name: what stands on her roof, one bit each. Host's computer only.
         const float JunkCheer=5;        // Seconds that the words about the contents stay.
         const float Heave=.35f;         // Seconds that one pull takes the arms.
-        const int Boil=40;              // Drops in the air at once over a diving piece.
         JunkImage junkSeen;             // Last state this screen received.
         float junkSince;                // Unscaled time in seconds when its phase last changed.
         int junkShared,junkEpoch=-1;    // Host only. Watch.JunkChange at the last send, and the trial that StartJunk was called for.
@@ -158,15 +157,7 @@ namespace Minnow
             var j=JunkNow;
             if(junkView==null || j.Phase!=JunkPhase.Hooked || j.Diving==0)return;
             var top=junkView.At;top.y=ocean.DisplayHeight(top.N()); // The water above it.
-            for(int k=0;k<Boil;k++)
-            {
-                float beat=Time.time*(1.5f+Chance(k,0))+Chance(k,1),t=beat-Mathf.Floor(beat); // t: share of this drop's flight, 0 to 1.
-                int n=k+Boil*((int)beat%997);                // A new drop on every flight.
-                float turn=Chance(n,2)*6.2832f,age=t*.6f,up=1.4f+1.7f*Chance(n,3),high=age*(up-4.905f*age); // Its bearing, seconds in the air, first speed and height.
-                if(high<0)continue;
-                var way=new Vector3(Mathf.Cos(turn),0,Mathf.Sin(turn));
-                FlyingDrop(top+way*(.2f+.5f*Chance(n,4)+.5f*age)+Vector3.up*high,way*.5f+Vector3.up*(up-9.81f*age),(.015f+.035f*Chance(n,5))*(1-t));
-            }
+            Boil(top,1);
         }
         // This player's own gloves on the rope, or on the bar at the lid. False when they do neither.
         bool JunkHands(Sailor s)
