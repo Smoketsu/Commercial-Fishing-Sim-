@@ -15,10 +15,10 @@ namespace Minnow.Longline
         public const int Hold=100;                // Ticks the pull must stay below Eased first, two seconds.
         public bool On {get;private set;}
         int until;                                // Tick at which the warning may go.
-        // Call at every look at the line. A snag has a warning of its own.
+        // Call for every new state of the line, whether or not the warning is on screen. A snag has a warning of its own.
         public bool See(Set s)
         {
-            if(s.Load>Eased)until=s.Tick+Hold;
+            if(s.Load>=Eased)until=s.Tick+Hold;
             On=!s.Snagged && s.Stage>=Stage.Picked && s.Stage<Stage.Done && (s.Load>Heavy || On && s.Tick<until);
             return On;
         }

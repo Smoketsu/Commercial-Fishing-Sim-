@@ -29,7 +29,7 @@ namespace Minnow
         bool LineStale=>!net.IsServer && Time.unscaledTime-lineReceived>.45f;
         const string LinePref="minnow.linesets"; // How many sets this player has seen through, kept on their computer. After three the lessons stay away.
         Stage lineStage=Stage.Closed; // Stage of the line when it was last drawn.
-        PullWarning linePull;         // Keeps the warning of a heavy pull steady.
+        PullWarning linePull;         // Keeps the warning of a heavy pull steady. It sees every new state of the line, also while the chart hides the warning.
         int lineCounted=-1;           // The last set that was counted.
         public KitPacket LatestLine=>lineSeen;
 
@@ -44,7 +44,7 @@ namespace Minnow
             lineKitView?.Dispose();lineKitView=null;
             linePractice=false;kit=null;lineSeen=new KitPacket();
             lineEpoch=lineSequence=sentEpoch=sentRevision=0;lineChanged=false;
-            lineStage=Stage.Closed;lineCounted=-1; // Set numbers start again with the next game.
+            linePull=default;lineStage=Stage.Closed;lineCounted=-1; // Set numbers start again with the next game.
             sim.FitLine(false);
         }
         // catching: a net practice with fish, rather than the plain winch practice.
@@ -100,7 +100,7 @@ namespace Minnow
         void ShareLine()
         {
             if(kit==null){if(lineSeen.Line!=null)lineSeen=new KitPacket();return;}
-            lineSeen.Follow(kit,epoch);lineReceived=Time.unscaledTime;
+            lineSeen.Follow(kit,epoch);lineReceived=Time.unscaledTime;linePull.See(lineSeen.Line);
             if(net.ConnectedClientsIds.Count<2)return;
             // Changes go reliably at once. In between, ten full copies a second may be lost safely.
             if(lineChanged || sentEpoch!=kit.Gear.Epoch || sentRevision!=kit.Gear.Revision)
@@ -112,7 +112,8 @@ namespace Minnow
         }
         public void ReadLine(byte[] data)
         {
-            if(!net.IsServer && data!=null && data.Length<=1200 && lineSeen.Read(data))lineReceived=Time.unscaledTime;
+            if(net.IsServer || data==null || data.Length>1200 || !lineSeen.Read(data))return;
+            lineReceived=Time.unscaledTime;linePull.See(lineSeen.Line);
         }
 
         int LineSeat(){for(int i=0;i<6;i++)if(latest.At(i).Id==Me)return i+1;return 0;}
@@ -231,7 +232,7 @@ namespace Minnow
                 lineCounted=s.Epoch;PlayerPrefs.SetInt(LinePref,PlayerPrefs.GetInt(LinePref,0)+1);
             }
             lineStage=s.Stage;
-            bool heavy=linePull.See(s); // The line pulls too hard.
+            bool heavy=linePull.On; // The line pulls too hard.
             if(summary)
             {
                 Row($"{s.Returned}/{s.Hooks.Length} hooks back    {s.Load*.001f:F1} kN",heavy?honey:seaGlass);
