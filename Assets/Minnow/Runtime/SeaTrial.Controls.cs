@@ -23,7 +23,7 @@ namespace Minnow
             screenWater=PlayerPrefs.GetFloat("minnow.screenWater",.75f);
             contactVolume=PlayerPrefs.GetFloat("minnow.contacts",1);
             quietCabin=PlayerPrefs.GetInt("minnow.quietCabin",0)!=0;
-            guideOn=PlayerPrefs.GetInt(GuidePref,1)!=0;
+            guideOn=PlayerPrefs.GetInt(GuidePref,1)!=0;tipMarks=PlayerPrefs.GetInt(TipPref,0);
         }
         // Keeps the choices of the F1 menu and the main menu's settings on this computer.
         void SaveComfort()
@@ -42,7 +42,7 @@ namespace Minnow
         // View and comfort choices, shared by the F1 menu and the main menu's settings.
         void ComfortOptions()
         {
-            SetGuide(GUILayout.Toggle(guideOn,"First-trip guide"));
+            SetGuide(GUILayout.Toggle(guideOn,"Tips"));
             compact=GUILayout.Toggle(compact,"Compact helm instruments");
             showSonar=GUILayout.Toggle(showSonar,"Sonar at the wheel");
             fov=Slider("Field of view",fov,55,105);

@@ -68,15 +68,27 @@ namespace Minnow
             Check(p.SetLines(1,p.Book.Generation,p.Book.Lines,Dock(),true) && Now(Dock())==TripStep.Sell,"tied up");
             Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),t.w.Fishing) && Now(Dock())==TripStep.Pay,"sold");
             Check(p.Pay(1,p.Book.Revision,new[]{0,0}) && Now(Dock())==TripStep.Done,"paid");
-            // Every step has a title and advice for the captain and the crew.
+            // Every tip is short and names no key, whoever reads it and whatever their rod does.
             Check(FirstTrip.Titles.Length==(int)TripStep.Done,"titles");
-            foreach(TripStep step in Enum.GetValues(typeof(TripStep)))
-                Check(FirstTrip.Advice(step,true,true,null,default,false,0,false,"Mate 1").Length>9 && FirstTrip.Advice(step,false,false,RodPhase.Dip,default,true,1,true,"Mate 1").Length>9,"advice for "+step);
+            foreach(TripStep step in Enum.GetValues(typeof(TripStep)))foreach(bool pilot in new[]{true,false})
+                for(int rod=-1;rod<=(int)RodPhase.Thrown;rod++)foreach(int loose in new[]{0,1})
+                {
+                    string tip=FirstTrip.Tip(step,pilot,pilot,rod<0?null:(RodPhase)rod,default,loose>0,loose,pilot,pilot);
+                    Check(tip==null || tip.Split(' ').Length<=8 && !PromptLine.HasKeys(PromptLine.Read(tip)),"tip for "+step+": "+tip);
+                }
+            foreach(var step in new[]{TripStep.Crew,TripStep.Sign,TripStep.Pay})Check(FirstTrip.Advice(step,true,"Mate 1").Length>9 && FirstTrip.Advice(step,false,"Mate 1").Length>9,"advice for "+step);
             // open: the lid is up. loose: fish on the deck. count: fish in the box.
-            string Ice(bool open,int loose,byte count=0)=>FirstTrip.Advice(TripStep.Ice,true,true,null,new CatchHold{Count=count},open,loose,false,"Mate 1");
-            Check(Ice(true,1,4).Contains("add ice") && Ice(true,1,3).StartsWith("Press R by the fish"),"a full box takes no fifth fish");
-            Check(Ice(false,0).StartsWith("Open the green ice chest with E") && Ice(true,0).Contains("add ice") &&
-                Ice(false,1).StartsWith("Press R by the fish") && Ice(true,1).StartsWith("Press R by the fish"),"no fish to pick up, so see to the chest");
+            string Ice(bool open,int loose,byte count=0)=>FirstTrip.Tip(TripStep.Ice,false,true,null,new CatchHold{Count=count},open,loose,false,false);
+            Check(Ice(true,1,4).StartsWith("Add ice") && Ice(true,1,3).StartsWith("Pick up"),"a full box takes no fifth fish");
+            Check(Ice(false,0).StartsWith("Open the ice chest") && Ice(true,0).StartsWith("Add ice") && Ice(false,1).StartsWith("Pick up"),"no fish to pick up, so see to the chest");
+            // A step done three times is learned. The others are not, and going back counts for nothing.
+            int marks=0;
+            for(int i=0;i<5;i++)
+            {
+                Check(FirstTrip.Learned(marks,TripStep.Catch)==Math.Min(i,FirstTrip.Lessons),"learned so far");
+                foreach(var (from,to) in new[]{(TripStep.Find,TripStep.Find),(TripStep.Catch,TripStep.Find),(TripStep.Catch,TripStep.Ice),(TripStep.Ice,TripStep.Catch)})marks=FirstTrip.Mark(marks,from,to);
+            }
+            Check(FirstTrip.Learned(marks,TripStep.Ice)==3 && FirstTrip.Learned(marks,TripStep.Find)==0 && FirstTrip.Learned(marks,TripStep.Home)==0,"each step by itself");
         }
     }
 }
