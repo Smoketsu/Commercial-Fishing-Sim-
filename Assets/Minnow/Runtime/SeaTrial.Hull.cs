@@ -23,8 +23,8 @@ namespace Minnow
             bool fresh=blowsSent!=sim.Blows.Revision; // Something changed. Otherwise repeat once a second for late joiners.
             if(!fresh && (sim.Blows.Hits.Count==0 || tick%50!=7))return;
             blowsSent=sim.Blows.Revision;
+            if(net.ConnectedClientsIds.Count>1)local.HullRpc(sim.Blows.Write(epoch),fresh); // Before the sound, so that nothing wrong with it can hold this up.
             if(fresh && sim.Blows.Hits.Count>0)HearBlow(sim.Blows.Last);
-            if(net.ConnectedClientsIds.Count>1)local.HullRpc(sim.Blows.Write(epoch),fresh);
         }
         // fresh: it just happened, so it can be heard.
         public void ReadBlows(byte[] data,bool fresh)
@@ -35,6 +35,7 @@ namespace Minnow
             blowsSeen=next;blowsEpoch=age;
             if(fresh && next.Hits.Count>0)HearBlow(next.Last);
         }
-        void HearBlow(V at)=>Spot("WaveStrike",at,1,Bus.Environment,"Hull struck");
+        // crash: loaded by PrepareDangerAudio. It is a field recording, so the deck sounds do not hold it.
+        void HearBlow(V at)=>Spot(crash,at,1,Bus.Environment,"Hull struck");
     }
 }
