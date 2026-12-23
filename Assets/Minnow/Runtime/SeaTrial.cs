@@ -55,7 +55,7 @@ namespace Minnow
 
         void Awake()
         {
-            string missing=view.MissingGear();                   // Models this scene was generated without.
+            string missing=view.MissingGear() ?? (inlet && inlet.Outdated?"separate boots for the quay workers":null); // What this scene was generated without.
             if(missing!=null)
             {
                 outdated=true;enabled=false;                     // Also stops this component's updates and screens.
@@ -480,7 +480,7 @@ namespace Minnow
             {
                 int held=latest.Fishing.Owned(Me);
                 bool bite=held>=0 && latest.Fishing.At(held).Phase==RodPhase.Dip;
-                inlet.ListenerGain=EnvironmentGain;
+                inlet.ListenerGain=EnvironmentGain;inlet.closet=view.closet;
                 inlet.Show(latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
             }
             ShowRegion();

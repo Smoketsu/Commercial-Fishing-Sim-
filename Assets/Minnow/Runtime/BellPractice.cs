@@ -47,6 +47,7 @@ namespace Minnow
             var props=new MaterialPropertyBlock();
             props.SetTexture("_BaseColorMap",dash);props.SetTexture("_EmissiveColorMap",dash);
             view.panel.SetPropertyBlock(props);view.panel.enabled=true;
+            closet=view.closet;
             ocean.Set(0,1,1);Scenery();StartWeather();ResetPier();
         }
         void ResetPier()
