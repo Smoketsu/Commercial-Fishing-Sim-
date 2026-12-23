@@ -105,11 +105,14 @@ namespace Minnow
             var dents=HullDent.Bend(hits,skins);
             var made=new Result();
             for(int i=0;i<skins.Count;i++)made.Skins.Add(Pack(skins[i],raws[i].Part));
-            foreach(var dent in dents)
+            var scars=new Raw[dents.Count];             // Scraped paint of each dent, and its two pictures.
+            byte[][] colours=new byte[dents.Count][],masks=new byte[dents.Count][];
+            Parallel.For(0,dents.Count,HullDent.Cores,i=>
             {
-                made.Scars.Add(Pack(dent.Scar(skins),-1));
-                made.Colours.Add(dent.Picture(Wide,High,out byte[] mask));made.Masks.Add(mask);
-            }
+                scars[i]=Pack(dents[i].Scar(skins),-1);
+                colours[i]=dents[i].Picture(Wide,High,out masks[i]);
+            });
+            made.Scars.AddRange(scars);made.Colours.AddRange(colours);made.Masks.AddRange(masks);
             return made;
         }
         static Raw Pack(HullSkin s,int part)=>new Raw{Part=part,

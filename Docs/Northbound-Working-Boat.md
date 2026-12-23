@@ -114,7 +114,7 @@ A hard knock leaves a dent where she was struck: sides, bow, stern or bottom. Th
 1. On the host, `Vessel.OnCollisionEnter` turns a collision with anything solid into a `HullHit`. `Watch.StrikeBottom` does the same when she runs aground at over 3 m/s, `Shoals.Hard`.
 2. Any other threat calls `Watch.Strike(new HullHit(point, push, energy))` on the host. `point` is in deck metres, `push` is the way the thing moves seen from the boat, one metre long, and `energy` is in joules. `HullHit.From` works the energy out from speed and weight.
 3. `HullBlows` keeps the list. The host sends the whole list after each hit and once a second, so a late joiner gets it too.
-4. `NorthboundDents` bends copies of her hull meshes in every player's game. The same list gives the same dents. The work runs beside the game, so a dent appears some tenths of a second after the hit.
+4. `NorthboundDents` bends copies of her hull meshes in every player's game. The same list gives the same dents. The work runs beside the game, so a dent appears about a second after the hit. All dents are made again after each hit, so with many of them it takes longer. `HullDent.Cores` limits this work to half the processor cores.
 
 | Name | Value | Meaning |
 | --- | --- | --- |
