@@ -15,6 +15,7 @@ namespace Minnow
         {
             focusFish=PlayerPrefs.GetInt("minnow.fishFocus",1)!=0;
             compact=PlayerPrefs.GetInt("minnow.compact")==1;
+            showSonar=PlayerPrefs.GetInt("minnow.sonar",1)==1;
             sensitivity=PlayerPrefs.GetFloat("minnow.look",.12f);
             fov=PlayerPrefs.GetFloat("minnow.fov",78);
             roll=PlayerPrefs.GetFloat("minnow.roll",.12f);
@@ -85,6 +86,7 @@ namespace Minnow
                     PlayerPrefs.SetFloat("minnow.contacts",contactVolume);
                     PlayerPrefs.SetInt("minnow.quietCabin",quietCabin ? 1:0);
                     PlayerPrefs.SetInt("minnow.compact",compact ? 1:0);
+                    PlayerPrefs.SetInt("minnow.sonar",showSonar ? 1:0);
                     SaveDeckOptions();PlayerPrefs.Save();Lock();
                 }
                 return;
@@ -403,6 +405,7 @@ namespace Minnow
             if(IceNow!=null)
                 GUILayout.Label("Ice     At the tool rack  E  Take mallet     R  Take pusher\nHold LMB  Swing or push     G  Put away\nLand to windward stops the spray");
             compact=GUILayout.Toggle(compact,"Compact helm instruments");
+            showSonar=GUILayout.Toggle(showSonar,"Sonar at the wheel");
             fov=Slider("Field of view",fov,55,105);
             FishingFocusOption();
             sensitivity=Slider("Mouse sensitivity",sensitivity,.025f,.45f);

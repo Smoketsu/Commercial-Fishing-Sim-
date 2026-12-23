@@ -201,6 +201,45 @@ namespace Minnow
             Ask(Plot.Add,0,b);Scan(f,2);view=host.Display;Send();
             Check(!under && queue.Show(view).Route.Count==1,"lost the chart");
         }
+        // The sonar runs for whoever drives while the chart table is empty, with their own training. The table comes first.
+        static void HelmSonar()
+        {
+            foreach(Boat boat in new[]{Boat.TinMinnow,Boat.BlueHeron,Boat.Northbound})
+            {
+                try
+                {
+                    Deck.Use(boat);
+                    var w=new Watch();w.Join(1);w.Join(2);w.EnableGrounds(83);
+                    var keys=new Command[6];var s=w.Grounds.Groups[4];s.Start(18,18);s.Center=At(300,300);
+                    var f=NavHull(At(300,263)); // A school 37 m ahead of the bow.
+                    void Tick(int n){for(int i=0;i<n;i++)w.Tick(keys,f,f,sea);}
+                    Tick(200);Check(w.Mate.Display.Focus.Number==0,"nobody at the wheel or the table");
+                    w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,f);Check(w.Pilot==1,"driving");
+                    Tick(200);var d=w.Mate.Display;
+                    Check(d.Focus.Number>0 && d.Focus.Progress==100 && w.Readings.Navigator==0,boat+" fish at the wheel");
+                    int cone=d.Cone;
+                    Check(!w.PlotRequest(1,Plot.Add,0,At(300,330),d.Revision,d.Lease,0,f),"the chart is still changed only at its table");
+                    w.Duties[0]=new Duty(new Training());w.Duties[0].Skills.Pick[1]=1;w.Duties[0].Skills.Rank[1]=2;
+                    Tick(1);Check(w.Mate.Display.Cone>cone,"the driver's own training");
+                    // Someone sits down at the table and takes over the sonar. The driver still gets the same picture.
+                    V table=Array.Find(Deck.Stations,x=>x.Kind==Fixture.Chart).Point;
+                    for(int i=0;i<49;i++)
+                    {
+                        w.Crew[1].Board(table+new V(i%7-3,0,i/7-3)*.2f); // Close by, where the table is the nearest thing to use.
+                        if(Deck.Nearby(w.Crew[1].Pos,w.Crew[1].Mode,w.Cargo)==Fixture.Chart)break;
+                    }
+                    keys[1].Panel=1;Tick(200);d=w.Mate.Display;
+                    Check(w.Readings.Navigator==2 && d.Cone==cone && d.Focus.Progress==100,boat+" table first");
+                    Check(w.PlotRequest(2,Plot.Mark,0,default,d.Revision,d.Lease,d.Focus.Number,f),"mark from the table");
+                    keys[1].Panel=0;Tick(1);
+                    Check(w.Readings.Navigator==0 && w.Mate.Display.Cone>cone && w.Mate.Display.MarkNumber>0,"back to the driver, mark kept");
+                    // Both gone: the sonar stops.
+                    w.Act(0,ActionKey.Use,f);Tick(1);
+                    Check(w.Pilot==0 && w.Mate.Display.Focus.Progress==0,"wheel left");
+                }
+                finally{Deck.Use(Boat.TinMinnow);}
+            }
+        }
         static void DynamicRail()
         {
             var w=new Watch();w.Join(1);w.Join(2);w.EnableGrounds(83);

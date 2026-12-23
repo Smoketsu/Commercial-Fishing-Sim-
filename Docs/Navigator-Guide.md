@@ -29,6 +29,8 @@ A red line crosses land. Drag it around. The chart also says how much time is le
 
 ## Find fish
 
+**The person at the wheel sees the sonar too**, at the bottom right. It works without anybody at the chart table, with the driver's own First mate training. When someone sits down at the table, the sonar uses theirs and both see the same picture. Marking and meeting fish is still done at the table. F1 has a switch to hide it.
+
 1. Steer toward diving birds at 5 knots or less. The sonar looks forward from the bow and sees wider when you are slow.
 2. Keep the fish in the sonar for three seconds, until the chart names them. **Next fish** (Tab) picks another school.
 3. **Mark fish** (F, or tap the middle mouse button) puts a flag on the chart and in the world for everyone. It stays where the fish were and shows how long ago that was. In the world it goes away after two minutes, or when land hides it.

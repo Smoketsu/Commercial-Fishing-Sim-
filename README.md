@@ -108,6 +108,7 @@ E also works the light switch just inside the port side of the cabin, and in pra
 | --- | --- |
 | N at the chart table | Open or close the chart and sonar |
 | Hold N | Watch the gauges at the wheel or open stern hatch |
+| At the wheel | The sonar shows bottom right. Turn it off under F1, **Sonar at the wheel** |
 | Middle mouse | Tap to mark a station or share a chart contact. Hold and drag to give an order |
 | Hold V | Talk on the crew radio, once your microphone is on |
 | M inside the lamps | Tie up below 2 knots, or cast off again. The clock keeps running |
