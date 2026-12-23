@@ -5,18 +5,46 @@ using UnityEngine;
 
 namespace Minnow
 {
-    // The trip tab of the desk: the sea chart of the job, with a ring around grounds where its fish really gather, and the jobs on paper
-    // slips at the right. Core/JobChart.cs draws the chart and picks the grounds. Guide: Docs/Menus.md.
+    // The trip tab of the desk: each job is a postcard of its place on a wooden table, with the picked one large. The stamp on it is the
+    // real chart with a ring around the ground where its fish gather. Core/JobChart.cs draws charts and picks the grounds.
+    // Guide: Docs/Menus.md.
     public sealed partial class SeaTrial
     {
-        const float SlipSide=440;               // How much of the chart the slips cover at the right, page units.
-        JobChart jobChart;                      // The chart on screen, or null while the first one is drawn.
-        Texture2D chartPicture;                 // Its picture.
-        Contract chartJob;                      // The job it is for.
-        (Contract job,int wide,int high) chartKey; // What the chart on screen or being drawn is for: the job and the size of the page.
-        Task<JobChart> chartTask;               // Draws the next chart away from the main thread, or null.
-        JobSpot[] chartSpots=System.Array.Empty<JobSpot>(); // Every ground on it for the fish of the job.
-        JobSpot? chartPick;                     // The one the job sends the crew to.
+        // A sea chart that is drawn away from the main thread and shown when it is ready.
+        sealed class ChartPicture
+        {
+            public JobChart Chart;              // The chart on screen, or null while the first one is drawn.
+            public Texture2D Picture;           // Its picture.
+            public Contract Job;                // The job it is for.
+            (Contract job,int wide,int high) key; // What the chart on screen or being drawn is for: the job and the size of the page.
+            Task<JobChart> task;                // Draws the next chart, or null.
+            // Asks for the chart of a job. The one before stays until it is ready. The sizes are as in JobChart.
+            public void Want(Contract job,int wide,int high,float top,float right,float fine)
+            {
+                if(task!=null && task.IsCompleted)
+                {
+                    if(task.Status==TaskStatus.RanToCompletion)Show(task.Result);
+                    else Debug.LogException(task.Exception);
+                    task=null;
+                }
+                var now=(job,wide,high);        // The chart this page needs.
+                if(task!=null || now.Equals(key))return;
+                key=now;task=Task.Run(()=>new JobChart(job,wide,high,top,right,fine));
+            }
+            void Show(JobChart drawn)
+            {
+                if(Picture)Destroy(Picture);
+                Chart=drawn;Job=key.job;
+                Picture=new Texture2D(drawn.W,drawn.H,TextureFormat.RGBA32,false){name="Job chart",hideFlags=HideFlags.HideAndDontSave,wrapMode=TextureWrapMode.Clamp};
+                Picture.LoadRawTextureData(drawn.Pixels);Picture.Apply(false,true);
+            }
+            public void Drop(){if(Picture)Destroy(Picture);Chart=null;Picture=null;task=null;key=default;}
+        }
+        const float SlipSide=440;               // How much of the chart behind the other tabs their papers cover at the right, page units.
+        const float CardWide=1020,CardHigh=728; // A postcard at full size, page units.
+        const float SmallCard=.46f;             // Size of the postcards that are not picked.
+        const float StampWide=360,StampHigh=452;// The page the chart on a stamp is drawn for. The stamp shows it much smaller.
+        readonly ChartPicture seaChart=new ChartPicture(),stampChart=new ChartPicture(); // Behind the other tabs, and on the stamp.
         static readonly Dictionary<string,Texture2D> menuPictures=new Dictionary<string,Texture2D>();
         // A picture from Runtime/Resources, or null when it is missing.
         static Texture2D MenuPicture(string name)
@@ -30,104 +58,127 @@ namespace Minnow
             if(picture)GUI.DrawTexture(at,picture,ScaleMode.ScaleToFit);
         }
 
-        // The chart under every page. marks: also the dock, the route and the grounds.
-        void PaintChart(Contract job,bool marks)
+        // The chart under the crew, training and pay tabs.
+        void PaintChart(Contract job)
         {
             if(Event.current.type!=EventType.Repaint)return;
             PaperLook.Fill(new Rect(0,0,pageWide,pageHigh),PaperLook.Sand);
-            if(chartTask!=null && chartTask.IsCompleted)
-            {
-                if(chartTask.Status==TaskStatus.RanToCompletion)ShowChart(chartTask.Result,chartKey.job);
-                else Debug.LogException(chartTask.Exception);
-                chartTask=null;
-            }
-            var key=(job,Mathf.CeilToInt(pageWide),Mathf.CeilToInt(pageHigh)); // The chart this page needs.
-            if(chartTask==null && !key.Equals(chartKey))
-            {
-                chartKey=key;float right=SlipSide+left; // Covered by the slips, page units.
-                chartTask=Task.Run(()=>new JobChart(key.job,key.Item2,key.Item3,TopBar,right,1.5f));
-            }
-            if(jobChart==null)return;
-            GUI.DrawTexture(new Rect(0,0,jobChart.Wide,jobChart.High),chartPicture);
-            foreach(var depth in jobChart.Depths)
+            seaChart.Want(job,Mathf.CeilToInt(pageWide),Mathf.CeilToInt(pageHigh),TopBar,SlipSide+left,1.5f);
+            var chart=seaChart.Chart;
+            if(chart==null)return;
+            GUI.DrawTexture(new Rect(0,0,chart.Wide,chart.High),seaChart.Picture);
+            foreach(var depth in chart.Depths)
                 PaperLook.Say(new Rect(depth.X-20,depth.Y-10,40,20),depth.Metres.ToString(),17,PaperLook.Hex(0x4C5F66),PaperLook.Type.Plain,TextAnchor.MiddleCenter);
-            if(!marks || !chartJob.Equals(job))return;
-            Vector2 On(System.Numerics.Vector3 p){var (x,y)=jobChart.At(p);return new Vector2(x,y);}
-            void Name(Vector2 middle,string text,int size,Color c)
-            {
-                float wide=PaperLook.Width(text,size)+20;
-                var at=new Rect(middle.x-wide/2,middle.y-size*.7f,wide,size*1.4f);
-                PaperLook.Fill(at,PaperLook.White);PaperLook.Frame(at,c);
-                PaperLook.Say(at,text,size,c,PaperLook.Type.Plain,TextAnchor.MiddleCenter);
-            }
-            foreach(var spot in chartSpots)
-            {
-                var at=On(spot.Point);
-                if(chartPick is JobSpot goal && goal.Name==spot.Name || at.y<TopBar+30 || at.y>pageHigh-60 || at.x<60 || at.x>pageWide-SlipSide-left-60)continue;
-                PaintFish(new Rect(at.x-50,at.y-25,100,50),job.Fish);
-                Name(at+Vector2.up*36,spot.Name,22,PaperLook.Ink);
-            }
-            var dock=On(Harbor.Berth);
-            if(chartPick is JobSpot pick)
-            {
-                var at=On(pick.Point);
-                float round=Mathf.Clamp(60*jobChart.Zoom,62,120); // The ground is about 60 m around its middle.
-                if(jobChart.Straight(pick.Point))PaperLook.Dashes(dock,Vector2.MoveTowards(at,dock,round),PaperLook.Crimson);
-                PaperLook.Ring(at,round,PaperLook.Crimson);
-                PaintFish(new Rect(at.x-round*.8f,at.y-round*.4f,round*1.6f,round*.8f),job.Fish);
-                // Under the ring, or over it where the page ends.
-                Name(at+Vector2.up*(at.y+round+50>pageHigh?-round-26:round+26),pick.Name,28,PaperLook.Crimson);
-            }
-            PaperLook.Fill(new Rect(dock.x-9,dock.y-9,18,18),PaperLook.Ink);
-            PaperLook.Say(new Rect(dock.x-116,dock.y-18,100,36),"DOCK",28,PaperLook.Ink,PaperLook.Type.Plain,TextAnchor.MiddleRight);
         }
-        void ShowChart(JobChart drawn,Contract job)
+        // The wooden table under the postcards.
+        void PaintTable()
         {
-            jobChart=drawn;chartJob=job;chartSpots=JobChart.Spots(job);chartPick=JobChart.Pick(job);
-            if(chartPicture)Destroy(chartPicture);
-            chartPicture=new Texture2D(drawn.W,drawn.H,TextureFormat.RGBA32,false){name="Job chart",hideFlags=HideFlags.HideAndDontSave,wrapMode=TextureWrapMode.Clamp};
-            chartPicture.LoadRawTextureData(drawn.Pixels);chartPicture.Apply(false,true);
+            var page=new Rect(0,0,pageWide,pageHigh);
+            PaperLook.Fill(page,PaperLook.Hex(0x4A2C1A));
+            var wood=MenuPicture("MenuTable");
+            if(wood)GUI.DrawTexture(page,wood,ScaleMode.ScaleAndCrop);
         }
+
+        // One job as a postcard of its place. corner: its top left. scale: 1 for full size. degrees: how crooked it lies.
+        // line: written under the picture. notes: warnings, on red labels. picked: it has the stamp, and cannot be pressed.
+        bool Postcard(Contract job,Vector2 corner,float scale,float degrees,string line,List<string> notes,bool picked)
+        {
+            using(new PaperLook.Turned(corner,degrees,scale))
+            {
+                var card=new Rect(corner.x,corner.y,CardWide,CardHigh);
+                bool hot=!picked && card.Contains(Event.current.mousePosition); // Under the pointer.
+                bool pressed=!picked && GUI.Button(card,GUIContent.none,GUIStyle.none);
+                if(Event.current.type!=EventType.Repaint)return pressed;
+                PaperLook.Sheet(card,hot?PaperLook.Note:PaperLook.Card);
+                var view=new Rect(card.x+22,card.y+22,976,610); // The picture on the card.
+                var place=MenuPicture("MenuCard-"+job.Region);
+                if(place)GUI.DrawTexture(view,place);
+                else
+                {
+                    PaperLook.Fill(view,PaperLook.Kraft);
+                    PaperLook.Say(new Rect(view.x+40,view.y+30,view.width-80,130),Region.Of(job.Region).Name,110,PaperLook.White,PaperLook.Type.Slab);
+                }
+                PaperLook.Say(new Rect(card.x+34,card.y+634,picked?790:950,92),line,picked?62:72,PaperLook.Hex(0x27405E),PaperLook.Type.Hand);
+                var fish=new Rect(card.x+470,card.y+455,picked?360:440,picked?180:220);
+                using(new PaperLook.Turned(fish.center,-7))
+                {
+                    var old=GUI.color;GUI.color=new Color(0,0,0,.35f*old.a);PaintFish(new Rect(fish.x+5,fish.y+12,fish.width,fish.height),job.Fish); // Its shadow.
+                    GUI.color=old;PaintFish(fish,job.Fish);
+                }
+                if(picked)Stamp(job,new Rect(card.x+838,card.y+508,146,178));
+                int size=picked?42:62;           // Of the letters on the labels. On a small card they have to be larger.
+                float y=card.y+(picked?330:345); // Top of the next label.
+                foreach(string note in notes)
+                {
+                    float wide=PaperLook.Width(note,size)+36;
+                    var label=new Rect(card.xMax-34-wide,y,wide,size*1.35f);
+                    PaperLook.Fill(label,PaperLook.Crimson);
+                    PaperLook.Say(new Rect(label.x+18,label.y,wide-34,label.height),note,size,Color.white);
+                    y+=size*1.35f+8;
+                }
+                return pressed;
+            }
+        }
+        // The stamp on the picked card: the dock, the ground with its ring, and the course where the boat can go straight.
+        void Stamp(Contract job,Rect at)
+        {
+            using(new PaperLook.Turned(at.center,3))
+            {
+                var paper=MenuPicture("MenuStamp"); // White, with the holes along its edges.
+                if(paper)
+                {
+                    var old=GUI.color;GUI.color=new Color(0,0,0,.4f*old.a);GUI.DrawTexture(new Rect(at.x+2,at.y+4,at.width,at.height),paper); // Its shadow.
+                    GUI.color=old;GUI.DrawTexture(at,paper);
+                }
+                else PaperLook.Fill(at,PaperLook.White);
+                stampChart.Want(job,(int)StampWide,(int)StampHigh,0,0,1);
+                var chart=stampChart.Chart;
+                if(chart==null || !stampChart.Job.Equals(job))return;
+                var print=new Rect(at.x+11,at.y+11,at.width-22,at.height-22); // The printed part.
+                using(new PaperLook.Turned(print.position,0,print.width/StampWide))
+                {
+                    GUI.DrawTexture(new Rect(print.x,print.y,StampWide,StampHigh),stampChart.Picture);
+                    Vector2 On(System.Numerics.Vector3 p){var (x,y)=chart.At(p);return print.position+new Vector2(x,y);}
+                    var dock=On(Harbor.Berth);
+                    if(JobChart.Pick(job) is JobSpot pick)
+                    {
+                        var ground=On(pick.Point);
+                        const float round=48;    // Of the ring.
+                        if(chart.Straight(pick.Point))PaperLook.Dashes(dock,Vector2.MoveTowards(ground,dock,round),PaperLook.Crimson);
+                        PaperLook.Ring(ground,round,PaperLook.Crimson);PaperLook.Ring(ground,round-4,PaperLook.Crimson); // Twice, for a thick line.
+                    }
+                    PaperLook.Fill(new Rect(dock.x-12,dock.y-12,24,24),PaperLook.Ink);
+                }
+            }
+        }
+        static string Sell(int target,int days)=>$"Sell {Money(target)} in {Days(days)}";
 
         // tip: the next step for a new player, or null.
         void JobsPage(Company b,string tip)
         {
-            if(tip!=null)
-            {
-                float high=PaperLook.High(tip,480,27)+28;
-                var slip=new Rect(left+32,pageHigh-26-high,512,high);
-                PaperLook.Sheet(slip,PaperLook.Note);
-                PaperLook.Lines(new Rect(slip.x+16,slip.y+14,480,high-28),tip,27,PaperLook.Ink);
-            }
             if(b.Continue)Offers(b);
-            else if(b.Planning)Planning(b);
+            else if(b.Planning)Planning(b,tip);
             else
             {
                 bool pay=b.Stage==TripStage.Settlement,won=b.Stage==TripStage.Cleared;
+                Picked(b.Contract,Sell(b.Target,b.Contract.Days),Dangers(b.Contract));
                 var slip=new Rect(left+1180,TopBar+22,388,150);
                 PaperLook.Sheet(slip,PaperLook.White);
                 PaperLook.Say(new Rect(slip.x+20,slip.y+16,348,60),pay?"Back in port":won?"Target made":"Company lost",44,pay?PaperLook.Ink:won?PaperLook.Green:PaperLook.Crimson,PaperLook.Type.Slab);
                 PaperLook.Say(new Rect(slip.x+20,slip.y+84,348,44),pay?"The crew is waiting for wages":won?$"Contract {b.Period} is done":$"{Money(b.Owed)} short of {Money(b.Target)}",30,PaperLook.Ink);
+                Tip(tip,slip.yMax+14);
                 if(MainButton(pay?"PAY THE CREW":"SEE THE LAST DAY"))deskTab=Tab.Pay;
             }
         }
-        // One job on a slip of paper. y: its top. notes: lines in red. Gives its bottom edge.
-        float JobSlip(Contract job,float y,bool picked,List<string> notes,out bool pressed)
+        // The large card at the left.
+        void Picked(Contract job,string line,List<string> notes)=>Postcard(job,new Vector2(left+38,118),1,-1.4f,line,notes,true);
+        // The next step for a new player, on yellow paper at the right. tip: null for none. y: its top.
+        void Tip(string tip,float y)
         {
-            var at=new Rect(left+1180,y,388,132+27*notes.Count+(notes.Count>0?6:0));
-            PaperLook.Sheet(at,PaperLook.White);
-            pressed=GUI.Button(at,GUIContent.none,GUIStyle.none);
-            PaperLook.Frame(at,picked?PaperLook.Crimson:PaperLook.Ink,picked?6:2);
-            PaperLook.Say(new Rect(at.x+20,y+12,170,38),MenuWords.Fish(job.Fish),38,PaperLook.Ink);
-            PaperLook.Say(new Rect(at.x+20,y+48,170,28),Region.Of(job.Region).Name,26,PaperLook.Ink);
-            PaintFish(new Rect(at.x+192,y+4,180,90),job.Fish);
-            string money=Money(job.Target);
-            float wide=PaperLook.Width(money,58);
-            PaperLook.Say(new Rect(at.x+20,y+82,46,40),"Sell",28,PaperLook.Ink);
-            PaperLook.Say(new Rect(at.x+66,y+72,wide+4,56),money,58,PaperLook.Ink);
-            PaperLook.Say(new Rect(at.x+76+wide,y+82,290-wide,40),"in "+Days(job.Days),28,PaperLook.Ink);
-            for(int i=0;i<notes.Count;i++)PaperLook.Say(new Rect(at.x+20,y+128+27*i,348,27),notes[i],25,PaperLook.Crimson);
-            return at.yMax;
+            if(tip==null)return;
+            var slip=new Rect(left+1180,y,388,PaperLook.High(tip,356,27)+28);
+            PaperLook.Sheet(slip,PaperLook.Note);
+            PaperLook.Lines(new Rect(slip.x+16,slip.y+14,356,slip.height-28),tip,27,PaperLook.Ink);
         }
         static List<string> Dangers(Contract job)
         {
@@ -144,18 +195,21 @@ namespace Minnow
             var desk=b.Offers();
             offer=Mathf.Clamp(offer,0,desk.Length-1);
             var plans=desk.Select(job=>Contracts.PlanFor(job,b.Period+1,b.Cash,b.Trade.Owns)).ToArray(); // How this company would fish each job.
-            float y=TopBar+18;
+            int small=0,next=offer;             // Small cards laid down so far, and the job picked from here on.
             for(int i=0;i<desk.Length;i++)
             {
                 var notes=Dangers(desk[i]);
                 if(plans[i]==null)notes.Add("No way to fish this yet");
                 else if(!b.Equipped(desk[i]))notes.Add($"Needs {MenuWords.One(plans[i].Buy.Value)}, {Money(Commercial.Cost(plans[i].Buy.Value))}");
                 else if(TwoBoats(b) && BoatFor(b,b.Rail)!=(plans[i].Heron?Boat.BlueHeron:Boat.Northbound))notes.Add("Take the "+(plans[i].Heron?"Blue Heron":"Northbound"));
-                y=JobSlip(desk[i],y,i==offer,notes,out bool pressed)+14;
-                if(pressed)offer=i;
+                string line=Sell(desk[i].Target,desk[i].Days);
+                if(i==offer){Picked(desk[i],line,notes);continue;}
+                if(Postcard(desk[i],small==0?new Vector2(left+1096,92):new Vector2(left+1082,458),SmallCard,small==0?1.8f:-1.6f,line,notes,false))next=i;
+                small++;
             }
-            NextBoat(b,y);
+            NextBoat(b);
             var pick=desk[offer];var plan=plans[offer];
+            if(next!=offer){offer=next;return;} // The button below was still for the job before.
             if(!b.Equipped(pick))
             {
                 if(plan?.Buy==Installation.Northbound && !HasNorthbound)MainButton("NOT IN THIS VERSION",false,"This game was built without the Northbound.");
@@ -167,32 +221,31 @@ namespace Minnow
         bool SailButton(Company b,string text)=>!b.Crewed?MainButton("NEEDS 1 MORE PLAYER",false):
             b.Seat(Me)!=b.Captain?MainButton($"{Loud(b.Members[b.Captain].Name)} DECIDES",false):MainButton(text,true,Stragglers());
         // The contract being worked, before a day at sea.
-        void Planning(Company b)
+        // tip: the next step for a new player, or null.
+        void Planning(Company b,string tip)
         {
             bool replay=b.Stage==TripStage.Replay;
             int goal=b.Target>0?b.Target:b.Crewed?Harbor.Target(b.Seats):0; // Sales needed, or 0 while the crew is too small to know.
             int days=b.Contract.Days-b.Days.Count+(replay?1:0);             // Days still to fish.
-            var notes=Dangers(b.Contract);
+            var notes=new List<string>();       // Warnings about this day. Those about the place are on the card.
             // need: fresh mackerel that would cover what is owed. A full Tin Minnow holds 24.
             int need=(b.Owed+24)/25;
             if(b.Period==1 && b.Target>0 && BoatFor(b,b.Rail)==Boat.TinMinnow && need>days*24)notes.Add($"{(days==1?"A full boat":days+" full boats")} would fall short");
             if(replay)notes.Add("The catch from the cut trip is gone");
-            var at=new Rect(left+1180,TopBar+22,388,246+27*notes.Count);
+            Picked(b.Contract,goal==0?Days(b.Contract.Days):Sell(goal,b.Contract.Days),Dangers(b.Contract));
+            var at=new Rect(left+1180,TopBar+22,388,162+27*notes.Count);
             PaperLook.Sheet(at,PaperLook.White);
             PaperLook.Say(new Rect(at.x+20,at.y+14,348,46),replay?$"Day {b.Last.Day} again":$"Day {b.Days.Count+1} of {b.Contract.Days}",38,PaperLook.Ink,PaperLook.Type.Slab);
-            PaperLook.Say(new Rect(at.x+20,at.y+70,170,38),MenuWords.Fish(b.Contract.Fish),38,PaperLook.Ink);
-            PaperLook.Say(new Rect(at.x+20,at.y+106,170,28),Region.Of(b.Contract.Region).Name,26,PaperLook.Ink);
-            PaintFish(new Rect(at.x+192,at.y+60,180,90),b.Contract.Fish);
-            PaperLook.Bar(new Rect(at.x+20,at.y+150,348,26),goal==0?0:b.Banked/(float)goal);
-            PaperLook.Say(new Rect(at.x+20,at.y+184,348,44),goal==0?"Target set when you sail":b.Owed==0 && b.Target>0?"Target made":$"{Money(goal-b.Banked)} to go in {Days(days)}",34,PaperLook.Ink);
-            for(int i=0;i<notes.Count;i++)PaperLook.Say(new Rect(at.x+20,at.y+230+27*i,348,27),notes[i],25,PaperLook.Crimson);
-            float y=at.yMax+14;
-            if(PaperLook.Button(new Rect(at.x,y,388,48),"WHOLE CHART",28)){reviewing=true;refreshChart=0;}
-            NextBoat(b,y+62);
+            PaperLook.Bar(new Rect(at.x+20,at.y+70,348,26),goal==0?0:b.Banked/(float)goal);
+            PaperLook.Say(new Rect(at.x+20,at.y+104,348,44),goal==0?"Target set when you sail":b.Owed==0 && b.Target>0?"Target made":$"{Money(goal-b.Banked)} to go in {Days(days)}",34,PaperLook.Ink);
+            for(int i=0;i<notes.Count;i++)PaperLook.Say(new Rect(at.x+20,at.y+150+27*i,348,27),notes[i],25,PaperLook.Crimson);
+            if(PaperLook.Button(new Rect(at.x,at.yMax+14,388,48),"WHOLE CHART",28)){reviewing=true;refreshChart=0;}
+            Tip(tip,at.yMax+76);
+            NextBoat(b);
             if(SailButton(b,replay || b.Days.Count>0?$"START DAY {(replay?b.Last.Day:b.Days.Count+1)}":"SET SAIL"))Request(PortAction.Depart);
         }
-        // The captain picks what goes out next when the company owns more than fits at once. y: where the choice goes.
-        void NextBoat(Company b,float y)
+        // The captain picks what goes out next when the company owns more than fits at once. It lies between the large card and the button.
+        void NextBoat(Company b)
         {
             if(b.Trade==null || b.Seat(Me)!=b.Captain)return;
             bool boats=TwoBoats(b),kits=!b.Continue && b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && BoatFor(b,b.Rail)==Boat.TinMinnow;
@@ -201,13 +254,13 @@ namespace Minnow
             for(int i=0;i<2;i++)
             {
                 string name=boats?i==0?"BLUE HERON":"NORTHBOUND":i==0?"RING NET":"LONGLINE";
-                if(PaperLook.Button(new Rect(left+1180+i*197,y,191,52),name,28,i==now?PaperLook.Ink:(Color?)null) && i!=now)
+                if(PaperLook.Button(new Rect(left+780+i*195,pageHigh-62,189,48),name,28,i==now?PaperLook.Ink:(Color?)null) && i!=now)
                     Request(PortAction.Rail,(int)(boats?i==0?RailKit.Drum:RailKit.None:i==0?RailKit.Net:RailKit.Longline));
             }
             string bare=boats && now==1?NoCrab(b):"";
             if(bare=="")return;
-            var note=new Rect(left+1180,y+58,388,34);
-            PaperLook.Fill(note,PaperLook.White);PaperLook.Say(new Rect(note.x+10,note.y,368,34),bare,24,PaperLook.Crimson);
+            var note=new Rect(left+392,pageHigh-55,376,34);
+            PaperLook.Fill(note,PaperLook.White);PaperLook.Say(new Rect(note.x+10,note.y,356,34),bare,24,PaperLook.Crimson);
         }
         // Where the Northbound would find nothing to catch, or empty. b: the company on screen.
         string NoCrab(Company b)

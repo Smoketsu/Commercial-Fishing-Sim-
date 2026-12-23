@@ -15,7 +15,7 @@ namespace Minnow
     }
 
     /// <summary>
-    /// The sea chart behind the jobs. It draws the game's own coast and depths, and marks the grounds the schools are placed on.
+    /// The sea chart of a job, behind the papers of the desk and on the stamp of its postcard. It draws the game's own coast and depths, and marks the grounds the schools are placed on.
     /// No Unity here, so it can be drawn on another thread and tested. SeaTrial.Jobs.cs shows it. Guide: Docs/Menus.md.
     /// </summary>
     public sealed class JobChart

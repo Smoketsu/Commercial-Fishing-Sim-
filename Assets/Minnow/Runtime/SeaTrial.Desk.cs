@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Minnow
 {
-    // The desk between trips. A bar of tabs at the top and one page of paper under it, on the sea chart of the job. PaperLook.cs holds
+    // The desk between trips. A bar of tabs at the top and one page of paper under it, on a table or on the sea chart of the job. PaperLook.cs holds
     // the look and Core/MenuWords.cs the words. This file has the bar, the crew and what the pages share. The others are in
     // SeaTrial.Jobs.cs, SeaTrial.Shop.cs, SeaTrial.Outfit.cs (training) and SeaTrial.Wages.cs. Guide: Docs/Menus.md.
     public sealed partial class SeaTrial
@@ -62,8 +62,7 @@ namespace Minnow
         // Lets go of the pictures only the desk shows.
         void PutAwayDesk()
         {
-            if(chartPicture)Destroy(chartPicture);
-            jobChart=null;chartPicture=null;chartTask=null;chartKey=default;
+            seaChart.Drop();stampChart.Drop();
             foreach(var shot in mugshots.Values)if(shot){shot.Release();Destroy(shot);}
             mugshots.Clear();
         }
@@ -89,7 +88,8 @@ namespace Minnow
             if(b.Stage!=deskStage)FirstTab(b);
             string tip=DeskTip();               // Next step for a new player, or null. Counts the steps, so it runs on every tab.
             bool frozen=latest.DayClock==-2 || company!=null && company.Frozen; // The save failed, and nothing else works until it is retried.
-            if(deskTab!=Tab.Shop || b.Trade==null || frozen)PaintChart(b.Continue?b.Offers()[Mathf.Clamp(offer,0,2)]:b.Contract,!frozen && deskTab==Tab.Trip);
+            if(deskTab==Tab.Trip && !frozen)PaintTable();
+            else if(deskTab!=Tab.Shop || b.Trade==null || frozen)PaintChart(b.Continue?b.Offers()[Mathf.Clamp(offer,0,2)]:b.Contract);
             if(frozen)SaveFailed();
             else switch(deskTab)
             {

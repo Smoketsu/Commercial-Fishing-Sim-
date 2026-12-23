@@ -2,7 +2,7 @@
 
 How the menus look and work, and what each value in their code means. The first screen of the game has its own page, [Main menu](Main-Menu.md).
 
-**Status:** every page has been opened and photographed in the Unity Editor at 1920 by 1080. What those pictures showed is fixed, but the fixes have not been seen in Unity, and no page has been seen in a release build.
+**Status:** every page has been opened and photographed in the Unity Editor at 1920 by 1080. The postcards of the trip tab are newer and have not been seen in Unity, and no page has been seen in a release build.
 
 ## The rule for words
 
@@ -14,7 +14,7 @@ It opens in port. The bar at the top has the tabs, **Walk the quay (Esc)**, the 
 
 | Tab | What it shows |
 | --- | --- |
-| Trip | A sea chart of the job's region with the dock and the ground where that fish really gathers. A dashed line joins them when the boat can go straight there. The slip on the right has the job, the quota and the button to sail. With several offers, each has its own slip |
+| Trip | Each job is a postcard of its place on a wooden table. The picked one is large. Its stamp is the real chart, with the dock and a ring around the ground where that fish gathers. A dashed line joins them when the boat can go straight there. Red labels warn of weather, sharks and missing gear. Click a small card to pick it |
 | Shop | One poster for each item, over the whole screen. The arrows at the sides turn the page. The poster has the fish it brings in with their prices, and the price of the item. **Buy** asks once more before it spends money |
 | Crew | A card with a photo of each player, their wallet and their rank |
 | Training | Skills, boots and coat, paid from your own wallet |
@@ -66,6 +66,10 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 | `ClickGap` in `SeaTrial.Desk.cs` | After a press on the big button, **Buy** or a leave button, how long the next press on one of them is ignored. A double click must never sign, buy or leave | 0.5 s |
 | `finalAt` in `SeaTrial.Desk.cs` | When one of those buttons last took a press | |
 | `leaveAsked` in `SeaTrial.Desk.cs` | When a leave button was pressed once. A second press within 4 s leaves | |
+| `CardWide`, `CardHigh`, `SmallCard` in `SeaTrial.Jobs.cs` | Size of a postcard in page units, and how much smaller the ones that are not picked are | 1020 by 728, 0.46 |
+| `StampWide`, `StampHigh` in `SeaTrial.Jobs.cs` | The page the chart on a stamp is drawn for. The stamp shows it at about a third of that | 360 by 452 |
+| `SlipSide` in `SeaTrial.Jobs.cs` | How much of the chart behind the crew, training and pay tabs is covered at the right, page units | 440 |
+| `seaChart`, `stampChart` in `SeaTrial.Jobs.cs` | The chart behind those tabs, and the one on the stamp. Both are drawn away from the main thread | |
 | `AdWide`, `AdHigh` in `SeaTrial.Shop.cs` | Size of a poster in page units. It is larger than the page, so every screen shape is covered | 2240 by 1136 |
 | `PaintOf` in `SeaTrial.Shop.cs` | Colors and letters of the price boxes on each poster | |
 | Colors in `PaperLook` and `MenuLook` | Each has a comment that says where it is used | |
@@ -75,6 +79,8 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 ## The pictures
 
 The posters are `MenuAd-<item>.jpg` in `Assets/Minnow/Runtime/Resources`, 3360 by 1704. `<item>` is the name in the `Installation` list. An item without one shows its name on plain paper. The fish are `MenuFish-<fish>.png`, named as in `MarketFish`. Prices are never painted into a picture. The game writes them, so they cannot go out of date. With three fish on a poster, the box with their prices is drawn smaller, so it never touches the price of the item.
+
+The postcards are `MenuCard-<place>.jpg`, 1536 by 960, and `<place>` is the name in the `RegionId` list. A place without one shows its name on plain paper. The lower right has to stay calm water, because the fish and the stamp lie on it. OpenAI's gpt-image-2.6-sunburst painted them on 23 December 2026 from pictures of the game's own harbors. `MenuTable.jpg` is the table and `MenuStamp.png` the blank stamp.
 
 The letters are Alfa Slab One, Barlow Condensed, Kalam, Lilita One and Nunito, all under the SIL Open Font License. Each license is beside its font.
 
