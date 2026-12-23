@@ -13,6 +13,10 @@ namespace Minnow
         public float HandYaw, HandPitch;
         public Buttons Keys;
         public byte Panel;
+        // Running total of the time the player's screen took to draw the turns of Yaw and Pitch, milliseconds. Starts over at 65,536.
+        // A total, so a command that is lost or skipped loses no time. Only SortTable uses it.
+        // Fills the two spare bytes at the end, so a command stays 32 bytes.
+        public ushort Drawn;
         public bool Has(Buttons key) => (Keys & key)!=0;
         // Panel: 0 nothing, 1 monitor, 2 pot hook, Plate.First on a bolt, Weed.Hook on the intake hook's angle.
         public bool Valid => (Panel<Plate.First+Plate.Bolts || Panel>=Weed.Hook && Panel<=Weed.Hook+Weed.Steps) && Seq>0 && MathF.Abs(X)<=1 && MathF.Abs(Z)<=1
