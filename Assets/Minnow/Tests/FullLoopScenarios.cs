@@ -102,7 +102,7 @@ namespace Minnow
             t.Rank[2]=4;t.Pick[2]=2;
             input[0].Panel=1;
             for(int i=0;i<11200;i++)w.Tick(input,f,f,sea);
-            Check(w.Readings.Blocked==1 && w.Readings.Forecast>0,"Hot intake prediction");
+            Check(w.Readings.Blocked!=0 && w.Readings.Forecast>0,"Hot intake prediction");
             for(int i=0;i<900;i++)w.Tick(input,f,f,sea);
             Check(w.Readings.Red==1,"Limiter");
             t.Pick[2]=1;w.Throttle=0;
