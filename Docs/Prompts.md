@@ -48,7 +48,7 @@ The way home is one line under the clock: `Head home: 640 m   210°   39 s spare
 
 ## Next steps
 
-One line at the top right names the next step of your job. The prompt in the middle names the keys, so a tip has none. After you have done a step three times, its tip stays away, until **Settings → Tips** is turned off and on again. The words for the rods and the day are in [FirstTrip.cs](../Assets/Minnow/Core/FirstTrip.cs), and those for the net in `HaulGuide.cs`.
+One line at the top right names the next step of your job. The prompt in the middle names the keys, so a tip has none. After you have done a step on three trips, its tip stays away, until **Settings → Tips** is turned off and on again. The words for the rods and the day are in [FirstTrip.cs](../Assets/Minnow/Core/FirstTrip.cs), and those for the net in `HaulGuide.cs`.
 
 | Variable | Meaning |
 | --- | --- |
@@ -56,9 +56,10 @@ One line at the top right names the next step of your job. The prompt in the mid
 | `rod` | Phase of the rod you hold, or null |
 | `hold`, `mine` | The box being filled. You carry it |
 | `ice`, `loose`, `tied` | The chest is open, fish lying on deck, lines on at the pier |
-| `tipMarks` | How often you finished each step, two bits for each |
-| `tipStep`, `tipEpoch` | The step seen last, and the trial it was in |
-| `Lessons` | 3, after which a tip stays away |
+| `TripLessons.Marks` | How often you finished each step, two bits for each |
+| `done` | The steps already counted on this trip, one bit for each |
+| `last`, `epoch`, `company`, `generation`, `boxes` | What it saw last: the step, trial, company, its checkpoint and latched boxes |
+| `Enough` | 3, after which a tip stays away |
 
 ## Writing a prompt
 

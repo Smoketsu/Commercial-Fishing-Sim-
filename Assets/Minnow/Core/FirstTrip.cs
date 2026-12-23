@@ -1,3 +1,5 @@
+using System;
+
 namespace Minnow
 {
     public enum TripStep : byte { Crew, Sign, Find, Catch, Ice, Home, Sell, Pay, Done }
@@ -80,11 +82,47 @@ namespace Minnow
             _=>null
         };
 
-        public const int Lessons=3;       // How often a player does a step before its tip stays away.
-        /// <summary>How often this player has finished a step. marks: two bits for each step, kept on their computer.</summary>
-        public static int Learned(int marks,TripStep step)=>marks>>2*(int)step&3;
-        /// <summary>The marks after the crew went from one step to another. Going back, such as from Catch to Find, finishes nothing.</summary>
-        public static int Mark(int marks,TripStep from,TripStep to)=>
-            to==from || to<from && from!=TripStep.Ice && from!=TripStep.Done || Learned(marks,from)>=Lessons?marks:marks+(1<<2*(int)from);
+    }
+
+    /// <summary>
+    /// Counts how often a player finished each step, so a tip they know stays away. A step counts once a trip at most: the boat drifts in and
+    /// out of a school, and every fish is iced by itself. Ice counts when a box is latched, so the tips for sealing and carrying it are seen.
+    /// </summary>
+    public sealed class TripLessons
+    {
+        public const int Enough=3;        // Times a step is done before its tip stays away.
+        public int Marks;                 // Two bits for each step, kept on the player's computer.
+        int done;                         // One bit for each step already counted on this trip.
+        TripStep? last;                   // The step at the last look, or null before the first.
+        int epoch,generation,boxes;       // Trial, checkpoint of the company and latched boxes at the last look.
+        Guid company;                     // Company at the last look, empty in practice.
+
+        public int Times(TripStep step)=>Marks>>2*(int)step&3;
+        /// <summary>The tip for this step stays away. The closing words of practice go with the box they are about.</summary>
+        public bool Known(TripStep step)=>Times(step==TripStep.Done?TripStep.Ice:step)>=Enough;
+        static bool AtSea(TripStep? step)=>step>=TripStep.Find && step<=TripStep.Sell;
+        void Count(TripStep step)
+        {
+            if((done&1<<(int)step)!=0 || Times(step)>=Enough)return;
+            done|=1<<(int)step;Marks+=1<<2*(int)step;
+        }
+        /// <summary>
+        /// Looks at the crew's step now. trial: goes up when a trip starts or ends, and at a restart or rescue. book: the company, or null in
+        /// practice. latched: boxes on the pads. Returns whether Marks changed.
+        /// </summary>
+        public bool See(TripStep step,int trial,Company book,int latched)
+        {
+            int before=Marks;
+            var id=book?.Trade?.Id??Guid.Empty;
+            int commit=book?.Generation??0;
+            bool same=last!=null && id==company,moved=trial!=epoch;
+            // Leaving the pier and selling each start a new trial with the next checkpoint. Nothing else carries on across one.
+            bool on=same && (!moved || commit==generation+1 && (last==TripStep.Sign && AtSea(step) || last==TripStep.Sell && step==TripStep.Pay));
+            if(on && step>last && last!=TripStep.Ice && (step!=TripStep.Pay || last==TripStep.Sell))Count(last.Value); // A sinking also leads to Pay.
+            if(on && !moved && latched>boxes)Count(TripStep.Ice);
+            if(!on || AtSea(step) && !AtSea(last))done=0; // A new trip.
+            last=step;epoch=trial;company=id;generation=commit;boxes=latched;
+            return Marks!=before;
+        }
     }
 }

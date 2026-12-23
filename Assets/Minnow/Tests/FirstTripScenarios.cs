@@ -81,14 +81,57 @@ namespace Minnow
             string Ice(bool open,int loose,byte count=0)=>FirstTrip.Tip(TripStep.Ice,false,true,null,new CatchHold{Count=count},open,loose,false,false);
             Check(Ice(true,1,4).StartsWith("Add ice") && Ice(true,1,3).StartsWith("Pick up"),"a full box takes no fifth fish");
             Check(Ice(false,0).StartsWith("Open the ice chest") && Ice(true,0).StartsWith("Add ice") && Ice(false,1).StartsWith("Pick up"),"no fish to pick up, so see to the chest");
-            // A step done three times is learned. The others are not, and going back counts for nothing.
-            int marks=0;
-            for(int i=0;i<5;i++)
+        }
+        // A new company's first day with one box of four fish, looked at after every action, counts each step once.
+        static void TipsRetire()
+        {
+            var t=new Trip();
+            var p=new Payday(new Company(),_=>{},123);
+            var away=Dock(200);                                  // Far from the buyer and from any fish.
+            var l=new TripLessons();
+            int trial=1;                                         // Goes up as in the game, when the company departs and when it sells.
+            void See(Frame hull,int left=Harbor.DayTicks)=>l.See(FirstTrip.Step(p.Book,left,t.w.Fishing,hull),trial,p.Book,t.w.Fishing.Hold.Slots);
+            p.Join(Guid.NewGuid(),"Mate 1",1);See(Dock());
+            p.Join(Guid.NewGuid(),"Mate 2",2);See(Dock());
+            Check(p.Depart(1,p.Book.Revision),"depart");trial++;See(away);
+            for(int i=0;i<4;i++)
             {
-                Check(FirstTrip.Learned(marks,TripStep.Catch)==Math.Min(i,FirstTrip.Lessons),"learned so far");
-                foreach(var (from,to) in new[]{(TripStep.Find,TripStep.Find),(TripStep.Catch,TripStep.Find),(TripStep.Catch,TripStep.Ice),(TripStep.Ice,TripStep.Catch)})marks=FirstTrip.Mark(marks,from,to);
+                See(t.hull);t.Hook();See(t.hull);t.Reel(0);
+                Check(t.Ask(0,FishAction.Lift),"lift");See(t.hull);
+                t.Secure(0);See(t.hull);
+                Check(l.Times(TripStep.Catch)==1 && l.Times(TripStep.Ice)==0,"fish "+(i+1));
             }
-            Check(FirstTrip.Learned(marks,TripStep.Ice)==3 && FirstTrip.Learned(marks,TripStep.Find)==0 && FirstTrip.Learned(marks,TripStep.Home)==0,"each step by itself");
+            t.PackBox(0);See(t.hull);Check(l.Times(TripStep.Ice)==0,"box not latched yet");
+            t.w.Crew[0].Board(Deck.Pad(0));Check(t.Ask(0,FishAction.Stow,-1),"latch");See(t.hull);
+            Check(l.Times(TripStep.Ice)==1,"box latched");
+            int before=l.Marks;
+            for(int i=0;i<5;i++){See(away);See(t.hull);}
+            Check(l.Marks==before,"drifting along the edge of a school");
+            See(away,FirstTrip.HomeSeconds*50-1);
+            p.Observe(Dock(9));See(Dock());
+            Check(p.SetLines(1,p.Book.Generation,p.Book.Lines,Dock(),true),"tie up");See(Dock());
+            Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),t.w.Fishing),"sell");trial++;See(Dock());
+            Check(p.Pay(1,p.Book.Revision,new[]{0,0}),"pay");See(Dock());
+            for(var step=TripStep.Crew;step<TripStep.Done;step++)Check(l.Times(step)==1 && !l.Known(step),step+" counted "+l.Times(step));
+
+            // Practice: each new trial is a new trip, and the third box is enough.
+            l=new TripLessons();
+            for(trial=1;trial<=5;trial++)
+            {
+                l.See(TripStep.Find,trial,null,0);l.See(TripStep.Catch,trial,null,0);l.See(TripStep.Ice,trial,null,0);l.See(TripStep.Done,trial,null,1);
+                Check(l.Times(TripStep.Find)==Math.Min(trial,3) && l.Known(TripStep.Ice)==trial>=3 && l.Known(TripStep.Done)==trial>=3 && l.Times(TripStep.Home)==0,"practice "+trial);
+            }
+            // A restart, a sinking or another company finishes nothing.
+            var a=Company.Trial();var b=Company.Trial();
+            int Marks(TripStep from,TripStep to,Company next,int trials,int commits)
+            {
+                l=new TripLessons();a.Generation=b.Generation=5;
+                l.See(from,1,a,0);next.Generation+=commits;l.See(to,1+trials,next,0);
+                return l.Marks;
+            }
+            Check(Marks(TripStep.Sell,TripStep.Pay,a,1,1)!=0 && Marks(TripStep.Sign,TripStep.Catch,a,1,1)!=0,"the two that carry on");
+            Check(Marks(TripStep.Find,TripStep.Catch,a,1,1)==0 && Marks(TripStep.Sell,TripStep.Pay,a,1,0)==0 && Marks(TripStep.Catch,TripStep.Pay,a,1,1)==0 && Marks(TripStep.Catch,TripStep.Pay,a,0,0)==0,"restart and sinking");
+            Check(Marks(TripStep.Sell,TripStep.Pay,b,1,1)==0 && Marks(TripStep.Sign,TripStep.Find,b,0,0)==0,"another company");
         }
     }
 }

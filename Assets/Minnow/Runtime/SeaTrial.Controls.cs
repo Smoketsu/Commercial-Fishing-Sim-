@@ -23,7 +23,7 @@ namespace Minnow
             screenWater=PlayerPrefs.GetFloat("minnow.screenWater",.75f);
             contactVolume=PlayerPrefs.GetFloat("minnow.contacts",1);
             quietCabin=PlayerPrefs.GetInt("minnow.quietCabin",0)!=0;
-            guideOn=PlayerPrefs.GetInt(GuidePref,1)!=0;tipMarks=PlayerPrefs.GetInt(TipPref,0);
+            guideOn=PlayerPrefs.GetInt(GuidePref,1)!=0;lessons.Marks=PlayerPrefs.GetInt(TipPref,0);
         }
         // Keeps the choices of the F1 menu and the main menu's settings on this computer.
         void SaveComfort()

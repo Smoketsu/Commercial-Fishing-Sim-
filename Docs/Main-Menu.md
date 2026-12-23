@@ -37,7 +37,7 @@ The mouse, Esc, F1 to F11 and 1 to 6 cannot be changed. Trials with their own sc
 
 One line at the top right at sea says what to do next: find fish, catch, ice, head home, tie up and sell. A line at the top of the desk does the same for finding a second player, signing the target and paying the crew. They show in Learn to fish and in a company with rods.
 
-Once you have done a step three times, its tip stays away. **Settings → View → Tips** turns them all off. Turn it off and on again to start over, which also brings back the keys at the wheel. While the next step is to head home, the distance and heading to the buyer stay on at the top left however far out the boat is.
+Once you have done a step on three trips, its tip stays away. Icing counts when the box is latched. **Settings → View → Tips** turns them all off. Turn it off and on again to start over, which also brings back the keys at the wheel. While the next step is to head home, the distance and heading to the buyer stay on at the top left however far out the boat is.
 
 ## What each part of the code does
 
@@ -83,7 +83,7 @@ All are in `Runtime/MenuScene.cs` unless another file is named.
 | `meanFreePath` in `MenuAir`, `TrialBuilder.cs` | Haze: metres until two thirds is lost. `_FoamLight` in `MenuScene.cs` uses the same number | 1,800 |
 | `Room`, `Gap`, `Flag` in `Title`, `SeaTrial.MainMenu.cs` | Widest line of the name, distance between lines, height of the ribbon | 470, 0.9, 0.54 |
 | Delay in `Begin`, `SeaTrial.MainMenu.cs` | How long the bell is heard before a trip starts | 0.45 s |
-| `Lessons` in `Core/FirstTrip.cs` | How often a step is done before its tip stays away | 3 |
+| `Enough` in `Core/FirstTrip.cs` | On how many trips a step is done before its tip stays away | 3 |
 | `HomeSeconds` in `Core/FirstTrip.cs` | Time left when the tip says to head home | 300 s |
 
 ## Changing the name

@@ -8,10 +8,8 @@ namespace Minnow
     {
         const string GuidePref="minnow.guide"; // Where the switch is kept on this computer.
         bool guideOn=true;      // The player wants tips.
-        const string TipPref="minnow.tips";    // Where tipMarks is kept on this computer.
-        int tipMarks;           // How often this player finished each step, see FirstTrip.Mark.
-        TripStep? tipStep;      // The step whose tip was up last, or null when none was.
-        int tipEpoch;           // The trial tipStep belongs to.
+        const string TipPref="minnow.tips";    // Where the count of finished steps is kept on this computer.
+        TripLessons lessons=new TripLessons(); // How often this player finished each step.
 
         // Rods on Tin Minnow. Other gear has tips of its own.
         bool Guided=>guideOn && !Deck.Big && Rigged==RailKit.None && IceNow==null;
@@ -22,22 +20,17 @@ namespace Minnow
         {
             if(on==guideOn)return;
             guideOn=on;PlayerPrefs.SetInt(GuidePref,on?1:0);
-            if(on){PlayerPrefs.DeleteKey(WheelPref);PlayerPrefs.DeleteKey(TipPref);tipMarks=0;tipStep=null;} // Every tip and the wheel's keys start again.
+            if(on){PlayerPrefs.DeleteKey(WheelPref);PlayerPrefs.DeleteKey(TipPref);lessons=new TripLessons();} // Every tip and the wheel's keys start again.
             PlayerPrefs.Save();
         }
 
         // The step to give a tip for, or null when the player knows it. Counts the steps they finish.
         TripStep? NextTip()
         {
-            if(!Guided){tipStep=null;return null;}
+            if(!Guided)return null;
             var step=GuideStep;
-            if(tipStep is TripStep last && tipEpoch==latest.Epoch)
-            {
-                int marks=FirstTrip.Mark(tipMarks,last,step);
-                if(marks!=tipMarks){tipMarks=marks;PlayerPrefs.SetInt(TipPref,marks);}
-            }
-            tipStep=step;tipEpoch=latest.Epoch;
-            return FirstTrip.Learned(tipMarks,step)<FirstTrip.Lessons?step:(TripStep?)null;
+            if(lessons.See(step,latest.Epoch,board,latest.Fishing.Hold.Slots))PlayerPrefs.SetInt(TipPref,lessons.Marks);
+            return lessons.Known(step)?(TripStep?)null:step;
         }
         // The next step at sea, one line at the top right. w: screen width in readout units.
         void GuideCard(float w)
