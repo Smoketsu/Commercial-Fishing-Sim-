@@ -53,7 +53,8 @@ for an item that does not exist gets the first item in that slot. The network ve
 
 **Using the screen elsewhere.** `CrewCreator` needs only `closet` (`ShipView.closet` in Sea Trial) and `eye`, the camera. The crew member stands
 at the component's own transform and faces its forward, so it can be a child of a boat. The studio light in `CrewArt.Studio` is only for the
-menu scene, which has none of its own.
+menu scene, which has none of its own. Its shadows reach only 6 m (`maxShadowDistance`), with a map of their own for the first 2.4 m (`cascadeShadowSplit0`), so faces get
+no specks. In Unity, `Minnow/Make the main menu scene` puts that in.
 
 | Call | What it does |
 |---|---|
@@ -94,6 +95,8 @@ A new head part shares textures with the others in its set, so bake that whole s
 
 | Setting | Where | What it does |
 |---|---|---|
+| `eye_uv` | `build.py` | Lays each eyeball out as two discs so no seam crosses the pupil. `grow`: how much sharper the seen disc is painted than other parts, 2.4 times |
+| `tache` | `heads.py` | Moustache of the beard, goatee and handlebar. Its second number in each point is how far in front of the head it lies, close to the upper lip |
 | `scalp(a, up, off)` | `heads.py` | Point on the head to root hair at. `a` degrees round from the front, `up` degrees above the middle, `off` metres off the skin |
 | `hang(B, rng, a, up, l, flick, th)` | `heads.py` | One hanging lock: `B` the hair being built, `rng` its random numbers, `l` length, `flick` how far the end kicks out, `th` thickness |
 | `mid` in `souwester`, `.030` in `goggles` | `heads.py` | Room left under those hats for the fullest hair. Hair that stands further off the head than `shaggy` will poke through |
@@ -126,6 +129,8 @@ checking them pair by pair covers every mix.
 | `tongue` | Millimetres a tongue is inside a beard, at every angle the beard is held |
 | `thatch` | Millimetres of hair outside a hat that should cover it. Locks that curl over the bathing cap's rim make up all of it |
 | `hair` | Millimetres long hair or the souwester's back brim is inside any layer of the clothes |
+| `layer` | Millimetres a sweater, shorts or bib comes through the shirt, vest or bib over it in a crouch. `s` in `weights`, `bodies.py`, makes the belly of both fold together |
+| `teeth` | Millimetres a tooth stands in front of its lips, so below 0 is behind them. `mouth` in `heads.py` places each tooth 17 mm behind the front of the lip it grows from; `upper` is the upper lip's thickness, and `under` puts every tooth in the lower jaw |
 | `beard`, `mouth` | Percent hidden behind the clothes, from in front, either side or above, whichever is worst. The root of a full beard does sink up to 72 mm into a collar, under its own locks |
 
 | Setting | Where | What it does |
