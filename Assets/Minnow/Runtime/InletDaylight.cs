@@ -18,6 +18,7 @@ namespace Minnow
         bool interacts,overridden;
         int skyType;
         float previousExposure;
+        float lastEV,changing;  // Sky EV at the last call, and the game time until which reflections refresh often.
         bool exposureOverride;
 
         public void Show(Ocean ocean,float seconds)
@@ -40,18 +41,21 @@ namespace Minnow
                 {
                     sky=profile.Add<PhysicallyBasedSky>();
                     sky.updateMode.Override(EnvironmentUpdateMode.Realtime);
-                    sky.updatePeriod.Override(8f);
                 }
                 previousExposure=sky.exposure.value;
                 exposureOverride=sky.exposure.overrideState;
                 data.interactsWithSky=true;
             }
             sun.transform.rotation=Quaternion.LookRotation(-InletSun.Direction(seconds).U(),Vector3.up);
-            // Reuse the ocean's gradient in dense fog and squalls. Keep the solar
-            // direction advancing behind cloud cover so clearings stay in phase.
+            // One sky from clear to full rain. Swapping to the gradient sky part way made the whole
+            // sky, the reflections and the shadows' color jump in a single frame.
             float ev=gradient.exposure.value;
-            environment.skyType.Override(ev<9.55f?skyType:(int)SkyType.PhysicallyBased);
-            sky.exposure.Override(ev-10);
+            environment.skyType.Override((int)SkyType.PhysicallyBased);
+            sky.exposure.Override(StormLight.SkyLift(ev,-sun.transform.forward.y));
+            sky.colorSaturation.Override(1-.75f*StormLight.Cover(ev)); // Gray under cloud.
+            // Reflections and ambient light follow every 8 s, which shows as steps while a storm comes or goes.
+            if(ev!=lastEV){lastEV=ev;changing=Time.time+1;}
+            sky.updatePeriod.Override(Time.time<changing?.1f:8f);
         }
 
         public void Restore()
@@ -63,6 +67,7 @@ namespace Minnow
             {
                 sky.exposure.value=previousExposure;
                 sky.exposure.overrideState=exposureOverride;
+                sky.colorSaturation.Override(1);
             }
             if(environment)
             {

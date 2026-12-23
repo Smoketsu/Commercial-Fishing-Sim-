@@ -2,6 +2,30 @@
 
 Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use matching builds on all PCs. The standalone ocean branch uses protocol 15. Preserve the current integrated protocol for net testing. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
+## Water color and storm clearing
+
+Wave heights are unchanged, so boats float and handle as before in steady weather. In presets and drills the swell now takes longer to drop after a storm.
+
+**Water.** HDRP's default scattering returned about 1% of the light and no red, so the sea was close to black anywhere it did not mirror the sky. `Sailing.asset` gets these fields at their defaults without regenerating the scene:
+
+| Field in `OceanSettings` | Default | What it does |
+| --- | --- | --- |
+| `waterColor` | .045, .16, .175 | Color of light coming back out of the water. |
+| `waterGlow` | .30, .75, .80 | How much of it shows everywhere (x), on high water (y) and on steep crests (z). |
+| `foamShare` | .65 | Share of whitecaps drawn in a full storm. Calm and middle seas keep all of theirs. |
+| `glassCut` | .018 | Roughness added to the surface so it mirrors less like glass. |
+| `settleSeconds` | 12 | Seconds for the swell to fall one sea state after the wind drops. Shelter from land still uses `blendSeconds`. |
+| `lightSeconds` | 6 | Seconds for sun, sky, fog and exposure to reach a new weather. |
+
+**Clearing.** Three things jumped. The sky changed type in one frame when a squall was about a quarter over the boat. Reflections and ambient light refreshed every 8 seconds. Weather picked in the F1 tools, or a drill that ended, set the light at once.
+
+- `Ocean.Front(amount, cut)`: `amount` is storm strength 0 to 1, or below 0 for the plain weather. `cut` true shows it at once, for tests and captures. Play passes false, which eases.
+- `Ocean.light`, `gap`, `tint`, `tintGap`, `fade`: the light the weather asks for, how far the screen was from it at the last jump, the same pair for the sun's color, and the share of the gap still showing.
+- `StormLight.Cover(sky)`: how much cloud hides the open sky. `StormLight.SkyLift(sky, sunY)`: EV added to the daylight sky.
+- `InletDaylight.changing`: game time until which reflections refresh ten times a second.
+
+**Check in Unity.** Compare calm, swell and storm at midday and near sunset. Switch Storm to Calm in F1, and sail out of a moving storm: nothing may jump. Look at a storm near sunset, because `SkyLift` was worked out from typical daylight figures and not measured. Compare frame time during a clearing, because the reflections refresh more often then.
+
 ## Current Unity request | Braking wash, close views and six players
 
 Apply the change following `879ca97` to the integrated project with commercial net practice and the latest SeaTrial controls. Keep the integrated protocol, audio, HUD and ship changes. Use the [ninth reply](Integration-Reply-0.9.4-ocean.md) and original GearWake as the baseline. Keep all earlier recordings intact. Return evidence under `Docs/Ocean/Storm-Integration/Unity/GearWake-Braking/` and append the tested revisions, hardware, Unity/HDRP versions, results and any missing runs to the integration reply.

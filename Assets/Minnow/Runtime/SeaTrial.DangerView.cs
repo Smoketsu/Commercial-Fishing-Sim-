@@ -66,7 +66,7 @@ namespace Minnow
             showingDanger=false;
             StopWeather();
             if(ocean.bank)ocean.bank.Hide();
-            ocean.Front(-1);
+            ocean.Front(-1,false);
             Rain(0,0);
             SetGhostVision(false);
             foreach(var seam in view.seams) if(seam.gameObject.activeSelf) seam.gameObject.SetActive(false);
@@ -89,9 +89,9 @@ namespace Minnow
             {
                 float rain=cell.Rain(display.Hull.Origin);
                 severity=.28f*cell.Swell(display.Hull.Origin)+.72f*rain;
-                ocean.Front(severity);
+                ocean.Front(severity,false);
             }
-            else ocean.Front(risk.Alert || risk.Storm || risk.Easing ? severity:-1);
+            else ocean.Front(risk.Alert || risk.Storm || risk.Easing ? severity:-1,false);
             StormSound(risk,severity);
             bool shelter=!exterior && (s.Mode==Mode.Helm || (s.Local && Danger.InCabin(s.Pos)));
             float streaksAmount=risk.Spatial ? cell.Rain(display.Hull.Origin):shelter ? 0:severity;
