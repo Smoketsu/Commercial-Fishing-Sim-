@@ -14,16 +14,15 @@ namespace Minnow
         public readonly bool Extras;         // Soft corner shade, contact shadows, light in the fog and mirrored objects.
         public readonly bool FineWater;      // Splits the sea into smaller triangles near the eye. The waves themselves never change.
         public readonly bool FineShore;      // Full trees, their shadows and small quay details at Gull Inlet.
-        public readonly int Waiting;         // Finished frames that may wait for the card. 1 shows the mouse a frame sooner, but the processor and the card overlap less, so there are fewer frames. Unity's own is 2.
-        GraphicsChoice(float scale,int pixels,int layers,float reach,bool extras,bool water,bool shore,int waiting)
+        GraphicsChoice(float scale,int pixels,int layers,float reach,bool extras,bool water,bool shore)
         {
-            Scale=scale;ShadowPixels=pixels;ShadowLayers=layers;ShadowReach=reach;Extras=extras;FineWater=water;FineShore=shore;Waiting=waiting;
+            Scale=scale;ShadowPixels=pixels;ShadowLayers=layers;ShadowReach=reach;Extras=extras;FineWater=water;FineShore=shore;
         }
         /// <summary>High is the picture the game had before there was a choice.</summary>
         public static GraphicsChoice Of(GraphicsLevel level)=>
-            level==GraphicsLevel.Low ? new GraphicsChoice(60,1024,2,120,false,false,false,1):
-            level==GraphicsLevel.Medium ? new GraphicsChoice(80,1024,4,250,false,true,true,2):
-            new GraphicsChoice(100,2048,0,0,true,true,true,2);
+            level==GraphicsLevel.Low ? new GraphicsChoice(60,1024,2,120,false,false,false):
+            level==GraphicsLevel.Medium ? new GraphicsChoice(80,1024,4,250,false,true,true):
+            new GraphicsChoice(100,2048,0,0,true,true,true);
 
         /// <summary>The level for a computer that has not chosen one.</summary>
         /// <param name="card">Name of the graphics card, as Unity reports it.</param>
