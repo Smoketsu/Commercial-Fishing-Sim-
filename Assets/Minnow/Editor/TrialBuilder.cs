@@ -244,7 +244,9 @@ namespace Minnow.Editor
             foreach (var item in profile.components) EditorUtility.SetDirty(item);
             var light=sea.sun=new GameObject("Sun").AddComponent<Light>();
             light.type=LightType.Directional;
-            if (!light.GetComponent<HDAdditionalLightData>()) light.gameObject.AddComponent<HDAdditionalLightData>();
+            // sunData: HDRP's settings for the sun. Its scripted default of 512 shadow pixels per cascade draws a sawtooth on the door frame.
+            if (!light.TryGetComponent(out HDAdditionalLightData sunData)) sunData=light.gameObject.AddComponent<HDAdditionalLightData>();
+            sunData.SetShadowResolution(2048);                 // Pixels across each of the four cascades.
             light.transform.rotation=Quaternion.Euler(37,-29,0);
             light.shadows=LightShadows.Soft;light.intensity=72000;
             RenderSettings.sun=light;
