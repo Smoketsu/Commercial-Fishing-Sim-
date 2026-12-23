@@ -209,8 +209,8 @@ namespace Minnow
             bool below=!exterior && (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && Deck.InHold(self.Pos));
             if(Deck.Boat!=Boat.BlueHeron)view.Display(show,idlePlant,below,ocean);
             if(!Deck.Big && !show)return;
-            // Landing from a jump changes the height from sea to deck metres, over 1 m on both big boats, and is no ladder.
-            if(self.Afoot && self.Mode==priorMode && Mathf.Abs(self.Pos.Y-priorLevel)>1 && Mathf.Abs(self.Pos.Y-priorLevel)<3)
+            // Landing from a jump changes the height from sea to deck metres, over 1 m on both big boats, and is no ladder. The tallest ladder is 3.41 m.
+            if(self.Afoot && self.Mode==priorMode && Mathf.Abs(self.Pos.Y-priorLevel)>1 && Mathf.Abs(self.Pos.Y-priorLevel)<3.5f)
                 blinkEnd=Time.unscaledTime+.45f;
             priorLevel=self.Pos.Y;priorMode=self.Mode;
             if(!Deck.Big)return;
