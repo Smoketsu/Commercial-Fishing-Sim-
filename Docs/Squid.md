@@ -115,7 +115,7 @@ Screen and network:
 | `MenuFish-Squid.png` | Runtime/Resources | The squid on job slips |
 | `InkOverlay`, `JigMiddle` | SeaTrial.Squid.cs | Draws ink on the screen, and the place sharks circle |
 | `JigNext` | SeaTrial.Payday.cs | The signed contract goes out with the jigging gear, so there is no kit to pick |
-| `SquidView` | SquidView.cs | Draws it all. `Glow` 4,000 lux is one lamp's light, `LeanDegrees` 15° its swing at full lean, `JigGap` .2 m the space between two jigs, `Held` and `Grip` say where the hands close on a line that is out, `Hands` .42 m how far above the socket a held line starts, `Arm` .53 m how far from the holder it can be before it is drawn in to them, `BoxLux` 1,500 lux the always lit lamp over the lamp box, `TurnsPerMetre` 1 how far a reel turns for a metre of line, `Order` the lamps from the middle out. The first is trial |
+| `SquidView` | SquidView.cs | Draws it all. `Glow` 4,000 lux is one lamp's light, `LeanDegrees` 15° its swing at full lean, `JigGap` .2 m the space between two jigs, `Held` and `Grip` say where the hands close on a line that is out, `Hands` .42 m how far above the socket a held line starts, `Arm` .45 m how far from the holder it can be before it is drawn in to them, `BoxLux` 1,500 lux the always lit lamp over the lamp box, `TurnsPerMetre` 1 how far a reel turns for a metre of line, `Order` the lamps from the middle out. The first is trial |
 
 Night:
 
