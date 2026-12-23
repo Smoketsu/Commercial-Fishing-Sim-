@@ -94,7 +94,7 @@ namespace Minnow
         }
 
         // Half width of the boat's hull at deck level, metres. z: deck metres along her.
-        static float Side(float z)
+        public static float Side(float z)
         {
             if(Deck.Big)return (Deck.Boat==Boat.Northbound?NorthboundHull.HalfBeam(z):HeronHull.HalfBeam(z))-.32f; // They add .32 for a swimmer.
             float q=Math.Clamp((z-5.35f)/2.04f,0,1);       // 0 at the shoulder, 1 at the stem.

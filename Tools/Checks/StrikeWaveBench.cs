@@ -57,6 +57,55 @@ static class StrikeWaveBench
         if(Array.Exists(wave.Valid,v=>v))throw new Exception("Foam drawn where the sea is unknown");
         Console.WriteLine("PASS  Storm wave grows smoothly, stands up and stays off all three decks");
     }
+    // Rescue scenes: foam lies on the sea outside a floating hull, and the late return has none where the hidden tug is.
+    public static void Return()
+    {
+        var foam=new ReturnFoam();
+        foreach(var kind in new[]{ReturnKind.Sinking,ReturnKind.Wipe,ReturnKind.Late})
+        foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron,Boat.Northbound})
+        {
+            Deck.Use(boat);
+            var b=boats[(int)boat];
+            int drawn=0; // Rows of foam seen in the whole scene.
+            for(float t=0;t<18;t+=.1f)
+            {
+                var shot=Recovery.Sample(kind,t,1);
+                foam.Step(shot,b[0],b[1],b[2],new Flat());
+                for(int n=0;n<foam.Points.Length;n++)
+                {
+                    int row=n/ReturnFoam.Across,strip=row/ReturnFoam.Rows;
+                    if(!foam.Valid[row])continue;
+                    drawn++;
+                    var p=foam.Points[n];
+                    if(!float.IsFinite(p.At.X+p.At.Y+p.At.Z+p.Foam) || p.Foam<0)throw new Exception("Broken rescue foam");
+                    if(shot.Home && strip>2)throw new Exception("Wake where the hidden tug is");
+                    if(strip>1 || shot.Boat.Y<-.5f)continue; // Only the two strips along her sides, while she floats.
+                    // Each point, and halfway to the next row, against the boat's real side.
+                    foreach(var at in row%ReturnFoam.Rows<ReturnFoam.Rows-1 ? new[]{p.At,(p.At+foam.Points[n+ReturnFoam.Across].At)*.5f}:new[]{p.At})
+                    {
+                        var bow=V.Transform(V.UnitZ,shot.BoatRotation);bow=V.Normalize(new V(bow.X,0,bow.Z));
+                        var d=at-shot.Boat;
+                        float z=d.X*bow.X+d.Z*bow.Z,x=MathF.Abs(d.X*bow.Z-d.Z*bow.X);
+                        if(z<b[1] && z>-b[2] && x<TowLaunch.Side(z)-.02f)
+                            throw new Exception($"{kind}: foam {TowLaunch.Side(z)-x:F2} m inside the {boat} at {z:F1} m");
+                    }
+                }
+            }
+            if(drawn==0)throw new Exception("No foam in the scene: "+kind);
+        }
+        Deck.Use(Boat.TinMinnow);
+        foam.Step(Recovery.Sample(ReturnKind.Wipe,8,1),2.3f,6,5,new Lost());
+        if(Array.Exists(foam.Valid,v=>v))throw new Exception("Rescue foam drawn where the sea is unknown");
+        Console.WriteLine("PASS  Rescue scenes have foam beside each hull and none for a hidden tug");
+    }
+    public static void ExportReturn(string path,ReturnKind kind,float t)
+    {
+        var foam=new ReturnFoam();var shot=Recovery.Sample(kind,t,1);
+        foam.Step(shot,2.3f,6.18f,5.5f,new Flat());
+        using var f=new BinaryWriter(File.Create(path));
+        foreach(float v in new[]{shot.Eye.X,shot.Eye.Y,shot.Eye.Z,shot.Focus.X,shot.Focus.Y,shot.Focus.Z,shot.Boat.X,shot.Boat.Y,shot.Boat.Z,shot.Tug.X,shot.Tug.Z,shot.Sinking?shot.Wash:shot.Wake})f.Write(v);
+        for(int n=0;n<foam.Points.Length;n++){var p=foam.Points[n];foreach(float v in new[]{p.At.X,p.At.Y,p.At.Z,p.Across,p.Along,p.Foam,foam.Valid[n/ReturnFoam.Across]?2f:0})f.Write(v);}
+    }
     // Raw float32 for a picture made outside Unity: patches (x, z, long, lift), then both foam sheets (x, y, z and four values).
     public static void Export(string path,float offset)
     {

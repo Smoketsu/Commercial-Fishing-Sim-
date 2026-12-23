@@ -6,7 +6,7 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // The storm wave and tow own separate pools. This view has no colliders,
+    // The storm wave and the rescue scenes draw their own white water. This view has no colliders,
     // RPCs or references to Watch, Vessel or their authoritative sample stream.
     public sealed class HullContact : MonoBehaviour,ISea
     {
@@ -108,7 +108,8 @@ namespace Minnow
             ActiveDecals=used;
         }
         static readonly int foamLight=Shader.PropertyToID("_FoamLight");
-        void LightFoam()
+        // Match the foam to the sun, sky and fog now. Show does it at sea. Anything drawing Foam without Show must call it.
+        public void LightFoam()
         {
             var sun=ocean.sun;
             bool lit=sun && sun.isActiveAndEnabled;

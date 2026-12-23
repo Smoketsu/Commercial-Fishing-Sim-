@@ -41,6 +41,15 @@ Wave heights are unchanged, so boats float and handle as before in steady weathe
 - Inside `Step`, `strength` fades the ends, `torn` makes parts of the crest break harder, and `Clear` is the distance from the hull, so the wave gives way around the boat and stays off the deck.
 - `StrikeWaveView.shown` eases the wave in and out over a second when it starts or stops close to the boat. `Offset` and `Way` hold where it was while it fades. A moving storm sends one wave: after the hit it rolls on by itself at 9 m/s until it is gone. `HullContact.Lifts` is how many decals the boat's own waves may use.
 
+**Rescue scenes.** Sinking, the tow home and the late return used the same white spheres as foam. `ReturnFoam` now lays strips of the boat's own foam on the water, and `ReturnFoamView` draws them.
+
+- `Strips`, `Rows`, `Across` (6, 12, 5): two arms and one strip astern for the boat and again for the tug, rows along a strip, and points in a row. `Points` are the foam's corners and `Valid` says which rows are drawn.
+- `Step(shot, beam, stem, stern, sea)`: the scene now, the boat's real size at the waterline, and the drawn sea. Sinking draws both sides, and `under` closes the foam over her as she goes down. `Side` is the hull's real half width, from `TowLaunch.Side`, and `Ahead` turns the strips with each hull. A late return draws no wake for the tug, which is hidden.
+- `HullContact.LightFoam()` is public, because these scenes do not run the boat's own wake, which used to be the only thing matching the foam to the light.
+- `ShipView.crest` is down to one hidden sphere. Its paint is still used for swimmers' spray.
+
+**Check the rescue scenes in Unity** with F2, Shift+F2 and Ctrl+F2 on all three boats: foam touches the hull and does not show inside it, and its brightness fits the light.
+
 **Check the storm wave in Unity** with F4 (Drill), from the deck and from outside, on all three boats: no spheres, no foam on the deck, no gap between foam and water, and the wake still draws while it passes.
 
 **Check in Unity.** Compare calm, swell and storm at midday and near sunset. Switch Storm to Calm in F1, and sail out of a moving storm: nothing may jump. Look at a storm near sunset, because `SkyLift` was worked out from typical daylight figures and not measured. Compare frame time during a clearing, because the reflections refresh more often then.
