@@ -60,7 +60,8 @@ namespace Minnow
             float moved=Mathf.Abs(ev-drawnEV); // EV the reflections are behind.
             bool draw=Time.time>=nextDraw && (moved>.02f || moved>0 && Time.time-seenAt>.5f);
             if(draw){drawnEV=ev;nextDraw=Time.time+.1f;}
-            sky.updatePeriod.Override(draw?0:8f);
+            sky.updatePeriod.Override(8f);
+            if(draw && RenderPipelineManager.currentPipeline is HDRenderPipeline pipeline)pipeline.RequestSkyEnvironmentUpdate();
         }
 
         public void Restore()

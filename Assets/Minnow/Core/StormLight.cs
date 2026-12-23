@@ -5,10 +5,12 @@ namespace Minnow
     // of that loss at the lens. Keep direct light, fog and foam coupled.
     public static class StormLight
     {
+        // Stops the camera opens up. intensity: storm strength, 0 to 1. It follows the sun's own fall, so
+        // the light on deck only ever dims as a storm comes and only ever brightens as it leaves.
         public static float Stops(float intensity)
         {
-            float t=Math.Clamp((intensity-.35f)/.65f,0,1);
-            return 2.1f*t*t*(3-2*t);
+            float lux=72000f-60500f*Math.Clamp(intensity,0,1);
+            return 2.1f*MathF.Log(72000f/lux)/MathF.Log(72000f/11500f);
         }
 
         // Lift only deep cloud. The stock gradient is 8.2 EV at full rain.
