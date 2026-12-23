@@ -34,7 +34,7 @@ namespace Minnow
                     Assert.Less(lod.size,.8f,fish);
                 }
                 // The detailed models must take the place of the simple shapes, except the guide table's cutting marks, the basket's wire and the scoop's ice.
-                foreach(string piece in new[]{"well/LandingWell","stop/StopPost","basket/LiftBasket","scoop/IceScoop","board/SortingTable","bin/SortingTable","guide/SortingTable","tote/FishTote","cap/ToteLid","sleeve/OilskinSleeve"})
+                foreach(string piece in new[]{"well/LandingWell","stop/StopPost","basket/LiftBasket","scoop/IceScoop","glove/WorkGlove","knife/FilletKnife","board/SortingTable","bin/SortingTable","guide/SortingTable","tote/FishTote","cap/ToteLid","sleeve/OilskinSleeve"})
                 {
                     var model=test.templates.Find(piece);
                     Assert.IsNotNull(model,piece);

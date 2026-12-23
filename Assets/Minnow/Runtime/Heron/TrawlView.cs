@@ -12,10 +12,11 @@ namespace Minnow.Heron
         const float rise=4;                 // Seconds before the end of a haul when the cod end shows at the stern.
         readonly Transform deck,root;       // The boat model, and the parent of everything here.
         readonly Transform astern;          // Floats on the headline of the towed net. Placed in the world.
-        readonly Transform[] warps=new Transform[2],tools=new Transform[2]; // Towing ropes, and the pushers.
+        readonly Transform[] warps=new Transform[2],tools=new Transform[2]; // Towing ropes, which also lift the cod end, and the pushers.
         readonly Transform bag,tie;         // The cod end, and the rope that ties it. Null in a scene without the model.
         readonly List<Transform> fish=new List<Transform>(); // One model for each slot of the deck, reused by the next bag.
         readonly List<StockKind?> kinds=new List<StockKind?>(); // The fish each of those models shows now. Null before the first.
+        readonly ShrimpView shrimp;         // Scoops of shrimp, and the sorting table while they lie on it.
         readonly bool[] placed=new bool[Minnow.Spill.SpillBed.Capacity]; // The slot held a fish in the last frame.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
         readonly System.Func<string,Transform,Vector3,float,Transform> add; // ShipView.AddGear. Null, or a null answer, leaves that piece out.
@@ -25,6 +26,8 @@ namespace Minnow.Heron
         bool towing,hauled;                 // The net, and the cod end, were drawn in the last frame.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         static readonly Vector3 rest=HeronHull.CodEnd.Centre.U()+Z*HeronHull.Mid-Y*(HeronHull.CodEnd.Size.Y/2); // Middle of the cod end on deck.
+
+        static readonly Vector3[] hoists={new Vector3(-2.95f,3.55f,1.85f),new Vector3(3.15f,4.1f,1.16f)}; // Where the lifting ropes leave the port power block and the starboard post.
 
         // add: copies a detailed model by name, see ShipView.AddGear. deck: parent, the boat model. look: any lit material, for its shader when HDRP/Lit is missing.
         public TrawlView(Transform deck,Material look,System.Func<string,Transform,Vector3,float,Transform> add)
@@ -54,8 +57,9 @@ namespace Minnow.Heron
             for(int i=-4;i<=4;i++)NetRigView.Part(astern,PrimitiveType.Sphere,orange,X*(i*HeronTrawl.HalfMouth/4),Vector3.one*.42f);
             NetRigView.Pipe(astern,rope,-X*HeronTrawl.HalfMouth,X*HeronTrawl.HalfMouth,.025f);
             for(int n=0;n<2;n++)warps[n]=NetRigView.Part(root,PrimitiveType.Cylinder,rope,Vector3.zero,Vector3.one);
+            shrimp=new ShrimpView(root,Paint,add);
         }
-        public void Dispose(){foreach(var m in paints)Object.Destroy(m);} // The boat model destroys the rest.
+        public void Dispose(){shrimp.Dispose();foreach(var m in paints)Object.Destroy(m);} // The boat model destroys the rest.
         static void Stretch(Transform rod,Vector3 a,Vector3 b,float radius) // From a to b in the parent's metres.
         {
             rod.localPosition=(a+b)/2;rod.localRotation=Quaternion.FromToRotation(Y,b-a);
@@ -70,12 +74,12 @@ namespace Minnow.Heron
             return null;
         }
 
-        // w: machines and crew. me: this player's crew slot. yaw: way their camera looks, degrees. sea: height of the drawn sea at a world point.
-        public void Show(HeronWatch w,int me,float yaw,System.Func<Vector3,float> sea)
+        // w: machines and crew. me: this player's crew slot. yaw, pitch: way their camera looks, degrees. sea: height of the drawn sea at a world point.
+        public void Show(HeronWatch w,int me,float yaw,float pitch,System.Func<Vector3,float> sea)
         {
             var t=w.Trawl;
             float near=1-Mathf.Exp(-16*Time.deltaTime); // Share of the way to a new place in this frame.
-            Net(w,t,sea);Bag(w,t,near);Deck(t,near);
+            Net(w,t,sea);Bag(w,t);Deck(t,near);shrimp.Show(w,me,yaw,pitch,near);
             for(int n=0;n<2;n++)
             {
                 var p=t.Pushers[n];var tool=tools[n];
@@ -109,28 +113,36 @@ namespace Minnow.Heron
             if(pull.sqrMagnitude<.01f)pull=Z;
             astern.rotation=Quaternion.LookRotation(pull);
             astern.localScale=new Vector3(Mathf.Clamp(pull.magnitude/HeronTrawl.Warp,.05f,1)*(t.Shut?.5f:1),1,1); // It opens as it goes out.
-            var middle=mouth;middle.y=sea!=null?sea(mouth):0;astern.position=middle;
+            var middle=mouth;middle.y=(sea!=null?sea(mouth):0)-(t.Shrimping?t.Deep:0); // The shrimp net sinks out of sight.
+            astern.position=middle;
             for(int n=0;n<2;n++)
                 Stretch(warps[n],new Vector3(n==0?-.5f:.5f,.85f,.05f),
                     root.InverseTransformPoint(astern.TransformPoint((n==0?-1:1)*HeronTrawl.HalfMouth,0,0)),.018f);
         }
-        void Bag(HeronWatch w,HeronTrawl t,float near)
+        void Bag(HeronWatch w,HeronTrawl t)
         {
             bool coming=t.On && w.NetPhase==3 && w.NetTime<=rise && t.Bag>0,show=coming || t.Landed;
             bag.gameObject.SetActive(show);
             if(!show){hauled=false;return;}
-            var at=rest;
+            var at=rest;var way=Quaternion.identity; // Where it lies, and how it is turned.
             if(coming)
             {
-                // Up from the water, over the transom, and it hangs above the deck until the winch lets go.
-                float u=Mathf.InverseLerp(rise,.1f,w.NetTime);
-                Vector3 a=new Vector3(rest.x,-2.2f,-2.4f),b=new Vector3(rest.x,2.9f,-1.4f),c=rest+Y*1.25f; // Start, bend and end of the path.
+                // Up from the water with the tied end down, over the transom beside the life ring's post, and it hangs above the deck until the winch lets go.
+                float u=Mathf.InverseLerp(rise,.1f,w.NetTime); // Share of the path.
+                Vector3 a=new Vector3(-.5f,-2.2f,-2.85f),b=new Vector3(-.5f,3.8f,-1.85f),c=rest+new Vector3(0,1.6f,-.45f); // Start, bend and end of the path.
+                way=Quaternion.Euler(90,0,0);
                 at=Vector3.Lerp(Vector3.Lerp(a,b,u),Vector3.Lerp(b,c,u),u);
             }
             at+=Y*.01f; // The ship's deck rises up to 9 mm here, which would hide the strands that lie flat.
-            bag.localPosition=hauled?Vector3.Lerp(bag.localPosition,at,near):at;
+            float near=hauled?1-Mathf.Exp((coming?-16:-6)*Time.deltaTime):1; // Share of the way in this frame. Slow enough to see it drop and lie down.
+            bag.localPosition=Vector3.Lerp(bag.localPosition,at,near);bag.localRotation=Quaternion.Slerp(bag.localRotation,way,near);
             float full=Mathf.Lerp(.3f,1,t.Bag/32f);  // Sinks as the fish run out.
             bag.localScale=new Vector3(Mathf.Lerp(.8f,1,full),full,1);
+            if(coming)for(int n=0;n<2;n++)
+            {
+                warps[n].gameObject.SetActive(true);
+                Stretch(warps[n],hoists[n],root.InverseTransformPoint(bag.TransformPoint(0,.35f,-.9f)),.018f); // To the lacing at the bag's aft end.
+            }
             if(tie)tie.gameObject.SetActive(!t.Open);
             hauled=true;
         }
@@ -151,7 +163,8 @@ namespace Minnow.Heron
                 {
                     kinds[f.Slot]=f.Kind;
                     foreach(Transform old in one)Object.Destroy(old.gameObject);
-                    add?.Invoke(herring?"LooseHerring":"LooseMackerel",one,Vector3.zero,0);
+                    if(f.Kind==ShrimpGround.Kind)shrimp.Scoop(one);
+                    else add?.Invoke(herring?"LooseHerring":"LooseMackerel",one,Vector3.zero,0);
                 }
                 float fall=f.Fall*HeronWatch.Dt; // Seconds since it went over the hatch.
                 var at=new Vector3(f.At.X,(herring?.018f:.025f)-4.905f*fall*fall,f.At.Y);

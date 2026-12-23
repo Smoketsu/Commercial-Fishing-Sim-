@@ -16,7 +16,7 @@ The options hang on a bell buoy at sunrise. Seals rest on a rock, a whale's tail
 | Learn to fish | Solo rod practice beside a school that stays put. The first board until you have a company |
 | Practice | Fishing with moving schools, nets, longline, Blue Heron, Ice Strait, Northbound, and **More** for test companies and the other practice decks |
 | Your crew member | Opens the character creation screen on Tin Minnow's deck. Shown when the crew models are in the build |
-| Settings | Keys, view, and sound with the HUD |
+| Settings | Keys, view, and screen with sound |
 | Quit | Closes the game. It says Back on other pages, and Cancel while connecting |
 
 Only companies you run yourself are listed. A damaged save is left out and left alone on disk. Typing its name still shows what is wrong with it.
@@ -27,7 +27,7 @@ The port you host on and the port of a friend you join are kept apart (`port` an
 
 ## Changing keys
 
-Open **Settings → Keys**, or **Change keys** in the F1 menu during a trip. Click a key, then press the new one. If that key already had a job, the two trade places, so no job is ever without a key. On-screen prompts show your own keys, with the letters printed on your keyboard.
+Open **Settings → Keys**, or **Keys → Change keys** in the F1 menu during a trip. Click a key, then press the new one. If that key already had a job, the two trade places, so no job is ever without a key. On-screen prompts show your own keys, with the letters printed on your keyboard.
 
 A key you are already holding is never taken as the new one. Any key held while the keys change must be let go and pressed again. Leaving the page stops the choice.
 
@@ -47,7 +47,7 @@ Once you have done a step on three trips, its tip stays away. Icing counts when 
 | `Runtime/Keys.cs` | Changes each key press to the game's own key before anything reads it |
 | `Core/FirstTrip.cs` | Works out the step, its tip and when a step is learned, from state every player already has. Sends and saves nothing |
 | `Runtime/SeaTrial.FirstTrip.cs` | Draws the tip at sea and the line at the desk, and keeps count of the steps done |
-| `Runtime/SeaTrial.MainMenu.cs` | The boards' words, the pages and the panel |
+| `Runtime/SeaTrial.MainMenu.cs` | The boards' words, the pages and the panel. Its look is in `MenuLook.cs`, see [Menus](Menus.md) |
 | `Core/GameName.cs` | The game's name on every screen |
 | `Runtime/MenuScene.cs` | The buoy, bell, animals, foam, distant boat, sun and camera |
 | `Runtime/MenuBackdrop.shader` | Shows the painted far view in its own colours, without light, fog or exposure |

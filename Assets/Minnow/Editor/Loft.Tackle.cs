@@ -25,7 +25,7 @@ namespace Minnow.Editor
         }
         public static Loft Tackle()=>new Loft(g=>{
             g.RodHardware();
-            g.DeckGloves();
+            g.DeckSleeve();
             g.Mackerel();
             g.FloatAndSpray();
             g.FeedingKit();
@@ -170,34 +170,10 @@ namespace Minnow.Editor
             }
         }
 
-        // Palm pads and separate curled digits. The forearms articulate clear of the reel.
-        void DeckGloves()
+        // Forearm from the wrist at zero toward the elbow along +Z. The detailed glove's cuff fills the first .12 m.
+        void DeckSleeve()
         {
-            Start("Right");
-            Bevel(Gum,.035f,-.007f,-.01f,.057f,.079f,.116f,.021f);
-            for(int j=0;j<4;j++)
-            {
-                float z=.026f-.024f*j;
-                V a=P(.039f,-.021f,z),b=P(.003f,-.036f,z),c=P(-.029f,-.018f,z),d=P(-.029f,.009f,z);
-                Pipe(Gum,a,b,.015f,8,.013f);
-                Pipe(Gum,b,c,.014f,8,.012f);
-                Pipe(Palm,c,d,.012f,8,.010f);
-            }
-            Pipe(Gum,P(.043f,.013f,-.034f),P(.006f,.039f,-.006f),.023f,9,.018f);
-            Pipe(Gum,P(.008f,.039f,-.007f),P(-.024f,.026f,.028f),.018f,9,.014f);
-            Start("Left");
-            Bevel(Gum,-.038f,-.006f,-.004f,.067f,.083f,.088f,.022f);
-            for(int j=0;j<4;j++)
-            {
-                float x=.026f-.021f*j;
-                Pipe(Gum,P(x-.023f,-.017f,-.016f),P(x,-.027f,.018f),.013f,9,.012f);
-                Pipe(Palm,P(x,-.027f,.018f),P(x,.008f,.027f),.012f,9,.011f);
-            }
-            Pipe(Gum,P(-.032f,.017f,-.017f),P(.006f,.026f,-.014f),.02f,9,.016f);
-            Pipe(Gum,P(.006f,.026f,-.014f),P(.014f,.02f,.013f),.016f,9,.014f);
             Start("Sleeve");
-            Pipe(Gum,V.Zero,Z*.093f,.041f,12,.054f);
-            Pipe(Palm,Z*.084f,Z*.099f,.057f,12);
             Pipe(Eva,Z*.098f,Z*.14f,.053f,12,.059f);
             Pipe(Oilskin,Z*.127f,Z*.56f,.069f,12,.096f);
             Pipe(White,Z*.165f,Z*.19f,.074f,12,.076f);

@@ -57,7 +57,7 @@ namespace Minnow
         /// </summary>
         public static string Tip(TripStep step,bool pilot,bool helmed,RodPhase? rod,CatchHold hold,bool ice,int loose,bool tied,bool mine)=>step switch
         {
-            TripStep.Find=>pilot?"Steer for the diving gulls":helmed?"Look out for diving gulls":"Take the wheel and find diving gulls",
+            TripStep.Find=>pilot?"Steer for the diving gulls":helmed?null:"Take the wheel and find diving gulls",
             TripStep.Catch=>pilot?"Stop beside the gulls, noise scares fish":rod switch
             {
                 RodPhase.Waiting=>"Strike when the float goes right under",
@@ -67,8 +67,8 @@ namespace Minnow
                 null=>loose>0?"Pick up the fish before it slides off":"Take a rod on the gulls' side",
                 _=>"Face the gulls and cast"
             },
-            TripStep.Ice=>pilot?"Hold still while they ice the fish":
-                hold.Carrier!=0?mine?$"Latch the box on pad {hold.Slots+1}":"A crewmate is carrying the box":
+            TripStep.Ice=>pilot?null:
+                hold.Carrier!=0?mine?$"Latch the box on pad {hold.Slots+1}":null:
                 hold.Stage==Pack.Closed?"Carry the sealed box to a pad":
                 hold.Stage==Pack.Iced?"Seal the box at the ice chest":
                 rod==RodPhase.Held?"Put the fish in the ice chest":
@@ -76,15 +76,14 @@ namespace Minnow
                 ice?"Add ice to keep the price up":"Open the ice chest and add ice",
             TripStep.Home=>pilot?"Steer home, the way is top left":helmed?null:"Take the wheel and head home",
             TripStep.Sell=>tied || helmed && !pilot?null:"Stop between the four lamps, then tie up",
-            TripStep.Done=>"You know the job. Sail with friends next",
             _=>null
         };
         /// <summary>What to do at the desk, in one or two sentences. captain: this player signs for the company. name: the captain.</summary>
         public static string Advice(TripStep step,bool captain,string name)=>step switch
         {
-            TripStep.Crew=>"A company needs two to sail. Give a friend your join code, or go back and choose Learn to fish on your own.",
-            TripStep.Sign=>captain?"You are the captain. Press the button below to agree to the target and leave the pier.":name+" is the captain and signs for everyone. Pick a job in the locker while you wait.",
-            TripStep.Pay=>captain?"Type a wage for everyone, then review and sign. Money left over stays with the company.":name+" enters everyone's wages and signs.",
+            TripStep.Crew=>"A company needs two to sail. Give a friend your join code.",
+            TripStep.Sign=>captain?"You are the captain. Sign with the orange button when everyone is ready.":name+" is the captain and signs. Look at Training while you wait.",
+            TripStep.Pay=>captain?"Set a wage for everyone, then sign. The company keeps the rest.":name+" sets the wages and signs.",
             _=>null
         };
 
@@ -104,8 +103,8 @@ namespace Minnow
         Guid company;                     // Company at the last look, empty in practice.
 
         public int Times(TripStep step)=>Marks>>2*(int)step&3;
-        /// <summary>The tip for this step stays away. The closing words of practice go with the box they are about.</summary>
-        public bool Known(TripStep step)=>Times(step==TripStep.Done?TripStep.Ice:step)>=Enough;
+        /// <summary>The tip for this step stays away.</summary>
+        public bool Known(TripStep step)=>Times(step)>=Enough;
         static bool AtSea(TripStep? step)=>step>=TripStep.Find && step<=TripStep.Sell;
         void Count(TripStep step)
         {

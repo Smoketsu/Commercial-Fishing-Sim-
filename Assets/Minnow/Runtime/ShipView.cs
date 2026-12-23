@@ -33,7 +33,8 @@ namespace Minnow
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
-            "LandedHalibut","Porbeagle","CodEnd"};
+            "LandedHalibut","Porbeagle","CodEnd",
+            "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -65,8 +66,10 @@ namespace Minnow
         void BuildHeron(Ocean sea)
         {
             if(heron!=null)return;
-            heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull);
+            bool detailed=MissingGear()==null;                   // An older scene lacks some models, so her plain fittings stay.
+            heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull,detailed);
             heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;
+            if(detailed)Minnow.Heron.HeronFit.Place(AddGear,heron.Deck);
             heron.Deck.parent.gameObject.SetActive(false);       // Fit or Display places her first, then shows her.
             KeepLamp();
             if(dryHold)dryHold.transform.SetParent(heron.Deck.parent,false); // Follows her when she is on display.
@@ -112,6 +115,7 @@ namespace Minnow
                     foreach(var seam in seams)if(t.IsChildOf(seam))return true;
                     if(floods && t.IsChildOf(floods.transform))return true; // Belong to whichever boat sails.
                     if(t.IsChildOf(bilgeLevel) || t.IsChildOf(ring) || t.IsChildOf(tote))return true;
+                    if(gear && t.IsChildOf(gear))return true;    // The hidden originals. A copy made while they are hidden here could stay invisible.
                     if(heron!=null && t.IsChildOf(heron.Deck.parent) || crabber!=null && t.IsChildOf(crabber.Root))return true;
                     for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || dryHold && t==dryHold.transform)return true;
                     return false;
@@ -148,8 +152,8 @@ namespace Minnow
                 if(s.Id==me && me!=0){seat=i;s=self;}
                 // Draw crates in the arms that this frame shows. The host copies the true positions back every tick.
                 var h=w.Crew[i];
-                h.Active=s.Id!=0 && s.Mode==Mode.Deck;
-                h.Pos=s.Pos+System.Numerics.Vector3.UnitZ*HeronHull.Mid;h.Yaw=s.Yaw;h.Duck=s.Duck!=0;
+                h.Active=s.Id!=0 && s.Mode==Mode.Deck;h.Engaged=s.Patch!=0 || !CrewRules.Available(s,world.Box.Owner,world.Line.User);
+                h.Pos=s.Pos+System.Numerics.Vector3.UnitZ*HeronHull.Mid;h.Yaw=s.Yaw;h.Pitch=s.Pitch;h.Duck=s.Duck!=0;
             }
             w.Heading=world.Hull.Heading;
             heron.Draw(w,seat,self.Yaw,self.Pitch,outside);

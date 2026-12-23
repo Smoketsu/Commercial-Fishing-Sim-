@@ -90,6 +90,7 @@ namespace Minnow
         {
             if(chart!=null && chartEpoch==latest.Epoch)return;
             chart=new Plotter(view.lettering.bytes);
+            chart.Goal=board!=null && board.Contract.Region==Region.Now.Id?JobChart.Pick(board.Contract):null;
             chart.Compare=reviewing;chartEpoch=latest.Epoch;refreshChart=0;movingNode=-1;following=true;
             if(!screen)screen=new Texture2D(Plotter.W,Plotter.H,TextureFormat.RGBA32,false)
                 {name="Gull Inlet sounder",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};

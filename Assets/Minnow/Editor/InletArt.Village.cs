@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using static System.MathF;
 using V=System.Numerics.Vector3;
 using Q=System.Numerics.Quaternion;
@@ -63,6 +64,7 @@ namespace Minnow.Editor
                         P(.32f,.298f,2.385f));
             }
             homes=Begin("Village houses",Bank); // Every Cottage goes here, apart from what stands around it.
+            rooms.Clear();
             Begin("Net Loft Row • tide houses",Bank);
             // The public walk faces the north approach. Regular post spacing is
             // interrupted at the two stairs and by projecting loading platforms.
@@ -151,6 +153,22 @@ namespace Minnow.Editor
                     B(0xffba67,-5.6f-i*10.2f+s*.98f,3.79f+i%3*.16f,z,.14f,.28f,.35f);
                 }
             }
+            // More lit rooms, on the fronts of the houses that are not on the pier.
+            for(int plain=0;plain<2;plain++)          // 0: for the detailed models. 1: for the simple shapes, whose glass stands farther out.
+            {
+                if(plain==1)Begin("Village rooms • plain",Bank,InletMotion.Lamps,glow:true);
+                for(int home=0;home<rooms.Count;home++)
+                {
+                    var (p,yaw,w,d,h,tall)=rooms[home];
+                    shift=p;angle=yaw;
+                    // outward: distance from the wall. Just clear of the glass, and behind the detailed model's glazing bars.
+                    float outward=plain==1?.2f:.0147f*d+.006f;
+                    for(int k=0;k<4;k++)              // The four front windows, low to high.
+                        if((home*3+k*2)%5<2)
+                            B(0xffb76b,d*.5f+outward,h*(k<2?.24f:.64f),(k%2*2-1)*w*.26f,.008f,1.24f*h/(tall?7.2f:5.5f),1.02f*w/8);
+                }
+            }
+            shift=default;angle=0;
             Begin("Gull Hill • chapel",Bank);
             V church=P(-47,Grade(47,1)+.4f,1);
             Cottage(church,-PI/2,9,12,7.8f,0xe8e3d0);
@@ -168,6 +186,8 @@ namespace Minnow.Editor
         }
         static V Festoon(int i,int j)=>P(-5.6f-i*10.2f+.756f*j,4.19f+i%3*.16f+.023f*j*j,34.8f-(i%3==0?0:.55f));
         int homes;                                // Number of the part that holds the houses.
+        // Every house except those on the pier, which have their own lit rooms. As in Cottage. tall: which of the two models.
+        readonly List<(V P,float Yaw,float W,float D,float H,bool Tall)> rooms=new List<(V,float,float,float,float,bool)>();
         // Colours the houses come in. Siding: the wall colour, as in Tools/Quay/models.py. Id: picks the plain shape's porch,
         // canopy, roof and dormers in Cottage, to match the detailed model.
         static readonly (string Name,int Siding,int Id)[] Homes={("Red",0x97483a,2),("Cedar",0x85796a,1),("Slate",0x5f7078,3),("Pale",0xdcd5bf,0)};
@@ -181,6 +201,7 @@ namespace Minnow.Editor
                 if((Rgb(other.Siding)-Rgb(siding)).LengthSquared()<(Rgb(home.Siding)-Rgb(siding)).LengthSquared())home=other;
             bool tall=h>6.1f;                     // Two models, so that windows are never stretched much.
             int id=home.Id;
+            if(yaw>-1 || p.Z<20)rooms.Add((p,yaw,w,d,h,tall));
             siding=home.Name=="Pale" && !tall?0xb39b6c:home.Siding;
             angle=yaw;
             float baseH=Min(4,p.Y);

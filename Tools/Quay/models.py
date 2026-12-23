@@ -1085,7 +1085,7 @@ def MossBoat():
     wire = steel(None, .3, .4, True, name="wire")
     for s in (-1, 1):
         for a, b in (((0, 6.9, 1), (s * 1.56, 6, 1)), ((s * 1.56, 6, 1), (s * 1.85, 1.3, -3.65)), ((0, 7.28, 1), (1.7 * s, 1.3, -4.83)),
-                     ((0, 7, 1), (s * 1.93, 1.28, .2))):
+                     ((0, 7, 1), (s * 1.7, 3.27, .2))):
             rod(wire, a, b, .011, n=5)
         lamp = steel(0x2b2f31, .4, .6, name="side light")
         box(lamp, s * 1.66, 3.42, 2.58, .16, .26, .3)
@@ -1349,6 +1349,295 @@ def LightStore():
     box(laps("brick", 0x9a5140, .075, .25, 8, .006, 0xb9ab98), -d * .26, h + r, 1, .6, 1.6, .6, 0)
 
 
+# ---------------------------------------------------------------- the Blue Heron's deck. x to starboard, z to the bow, as in her own bundle.
+# HeronFit.cs places these and leaves out the plain shapes they replace. Fish slide .95 to 1.0 m up, so work surfaces stay there.
+
+NAVY, SAFETY = 0x183d59, 0xe0a02c                            # her machinery's blue, and the yellow on edges and guards
+
+
+def stainless():
+    """Brushed, scuffed stainless sheet that has a little tea-coloured staining."""
+    if "stainless" in Paint.made:
+        return Paint.made["stainless"]
+    p = Paint("stainless")
+    brush, cloud, scuff = p.noise(4, 4, 150, detail=3), p.noise(3.2, detail=7), p.noise(60, 9, 60, detail=4)
+    stain = p.noise(9, 9, 1.4, own=False, detail=5).ramp(.54, .74) * (1.1 - p.shade(.08) * .7)
+    colour = p.gain(hue(0xaab2b4), .7 + cloud * .38 + brush * .14)
+    colour = p.mix(colour, hue(0x7d5a3a), stain * .55)
+    colour = p.mix(p.gain(colour, .4), colour, p.shade(.08).ramp(.15, .8))
+    return p.done(colour, .3 + cloud * .16 + scuff * .1 + stain * .2, brush * .3 + scuff * .3, .0006, .85)
+
+
+def foot(x, z, high, s=.05):
+    """Square leg of sheet steel from the deck to high, on a screwed foot."""
+    box(stainless(), x, (high + .07) / 2, z, s, high - .07, s, .005)
+    turned(steel(None, .4, .6, True), (x, 0, z), [(.05, 0), (.05, .012), (.018, .022), (.018, .08)], 12)
+
+
+def stop(x, y, z):
+    """Yellow box with a red stop button on top."""
+    box(steel(SAFETY, .3, .4, name="stop box"), x, y + .035, z, .1, .07, .1, .008)
+    turned(plain(0xc0301f, .35, 20, .0002, .3), (x, y + .07, z), [(.018, 0), (.018, .015), (.034, .018), (.036, .032), (.028, .042), (0, .046)], 16)
+
+
+def HeronLine():
+    """Sorting rollers, gutting machine and ice hopper in a row, 4.4 m long. Origin: deck, .47 m in from the outboard edge, middle station.
+    Crew stand to +x. The fish pass along the lane at x .1 to .5."""
+    tin, rubber, iron = stainless(), plain(0x23292a, .8, 90, .0012, .4), steel(None, .5, .7)
+    navy, zinc = steel(NAVY, .42, .9, name="navy"), steel(None, .35, .5, True)
+    white, dark = plain(0xdcdccf, .5, 14, .0006, .5), plain(0x14191b, .4, 20, .0003, .3)
+    aprons = []                                              # sheets that carry the stations' names
+    for k in (-1.5, 0, 1.5):
+        for x in (-.42, .4):
+            for z in (-.66, .66):
+                foot(x, k + z, .8)
+        for z in (-.66, .66):
+            rod(tin, (-.42, .17, k + z), (.4, .17, k + z), .017, n=8)
+        box(tin, -.02, .2, k, .84, .025, 1.34, .004)         # lower shelf
+        box(tin, -.02, .845, k, .92, .09, 1.44, .006)        # top
+        box(tin, -.462, .99, k, .025, .2, 1.44, .006)        # splashback
+        box(tin, .425, .69, k, .02, .24, 1.3, .006)
+        for z in (-.6, .6):
+            bolt(iron, .435, .78, k + z, .012, "x", .008)
+        box(tin, .56, .75, k, .2, .018, 1.42, .003)          # trough for the belt
+        box(tin, .468, .85, k, .012, .22, 1.42, .003)
+        aprons.append(box(tin, .652, .85, k, .012, .22, 1.42, .003))
+        rod(tin, (.652, .965, k - .71), (.652, .965, k + .71), .013, n=8)
+        box(rubber, .56, .925, k, .165, .022, 1.42, .006)
+        for i in range(12):                                  # cleats across the belt
+            box(rubber, .56, .941, k - .65 + i * .118, .15, .012, .014, .003)
+        for z in (-.5, .5):
+            tube(tin, [(.42, .6, k + z), (.56, .62, k + z), (.56, .74, k + z)], .014, 6)
+    rod(rubber, (.56, .9, -2.215), (.56, .9, -2.225), .05, n=16)
+    # Sorting: rollers, side rails, a spray arm and baskets underneath.
+    k = -1.5
+    for x in (-.4, .4):
+        box(tin, x, .925, k, .014, .09, 1.3, .004)
+    for i in range(13):
+        z = k - .6 + i * .1
+        rod(zinc, (-.385, .93, z), (.385, .93, z), .036, n=14)
+        rod(iron, (-.415, .93, z), (.415, .93, z), .01, n=6)
+    for z in (-.69, .69):
+        tube(zinc, [(-.43, .9, k + z), (-.43, 1.1, k + z), (-.38, 1.14, k + z), (.32, 1.14, k + z), (.37, 1.1, k + z), (.37, .9, k + z)], .016, 8)
+    tube(zinc, [(-.55, .05, k + .02), (-.55, 1.34, k + .02), (-.5, 1.4, k + .02), (-.26, 1.4, k + .02), (-.2, 1.36, k + .02), (-.19, 1.3, k + .02)], .016, 8)
+    turned(steel(0xb08a3c, .3, .3, name="brass"), (-.19, 1.2, k + .02), [(.034, 0), (.03, .03), (.016, .06), (.016, .11)], 14)
+    crate(-.02, .22, k - .02, 90, 0x2b7dac)
+    # Gutting: a rounded hood behind the lane, with a slot for the fish, its motor and hoses under the top.
+    c = [(-.42, .89), (.08, .89), (.08, 1.2), (.03, 1.33), (-.08, 1.41), (-.22, 1.43), (-.42, 1.4)]
+    n = len(c)
+    mesh("hood", [at(x, y, z) for z in (-.5, .5) for x, y in c], [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], navy)
+    for z in (-.505, 0, .505):
+        tube(tin, [(x, y, z) for x, y in c[1:]], .012, 6)
+    box(dark, .082, .99, 0, .012, .13, .84, .003)
+    box(steel(SAFETY, .3, .4, name="stop box"), .09, 1.075, 0, .022, .03, .9, .004)
+    for i in range(19):                                      # rubber strips over the slot
+        box(rubber, .093, .99, -.405 + i * .045, .006, .13, .036, .002, (3 if i % 2 else -2, "z"))
+    box(tin, .083, 1.165, -.24, .012, .1, .3, .004)          # rating plate and window
+    box(glass(), .083, 1.165, .2, .014, .1, .38, .004)
+    for z in (-.32, .32):
+        turned(iron, (-.2, 1.42, z), [(.03, 0), (.03, .02), (.012, .025), (.012, .06)], 10)
+        ring(iron, (-.2, 1.49, z), .06, .009, n=20, m=6)
+        rod(iron, (-.26, 1.49, z), (-.14, 1.49, z), .007, n=6)
+    turned(navy, (-.1, .42, -.38), [(.13, 0), (.14, .02), (.14, .38), (.11, .42), (.06, .43)], 22, "z")          # motor
+    for i in range(9):
+        t = i * math.tau / 9
+        box(navy, -.1 + .145 * math.cos(t), .42 + .145 * math.sin(t), -.17, .02, .014, .3, 0, (math.degrees(t), "z"))
+    box(navy, -.1, .42, .16, .26, .3, .2, .02)
+    box(iron, -.1, .245, -.1, .3, .06, .56, .006)
+    for z in (.12, .2):
+        tube(rubber, [(0, .5, z), (.12, .56, z + .02), (.16, .66, z + .1), (.1, .8, z + .14)], .014, 7)
+    stop(.4, .89, -.62)
+    # Ice: insulated hopper behind the lane with a sliding hatch, ice at its lip, a tray for boxes at the end.
+    k = 1.5
+    c = [(-.42, .89), (.05, .89), (.1, 1.0), (.1, 1.3), (.04, 1.4), (-.42, 1.46)]
+    n = len(c)
+    mesh("hopper", [at(x, y, k + z) for z in (-.52, .52) for x, y in c], [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], white)
+    for z in (-.525, .525):
+        tube(tin, [(x, y, k + z) for x, y in c[1:]] + [(-.42, .9, k + z)], .013, 6)
+    box(white, -.19, 1.465, k, .42, .05, .9, .015, (7, "z"))                    # lid
+    box(tin, .02, 1.46, k, .03, .02, .24, .004)
+    for z in (-.3, .3):
+        box(iron, -.4, 1.47, k + z, .06, .03, .08, .004)
+        box(tin, .108, 1.11, k + z, .02, .32, .03, .004)     # hatch guides
+    box(tin, .108, 1.17, k, .012, .2, .58, .004)
+    tube(iron, [(.112, 1.23, k - .08), (.15, 1.23, k - .07), (.15, 1.23, k + .07), (.112, 1.23, k + .08)], .008, 6)
+    ice, rng = plain(0xdce8ea, .32, 24, .01, .3), random.Random(5)
+    for i in range(16):
+        x, z = rng.uniform(.12, .3), k + rng.uniform(-.27, .27)
+        r = rng.uniform(.025, .05) * (1.3 - x)
+        turned(ice, (x, .888, z), [(r * 1.3, 0), (r, r * .6), (0, r * .9)], 6, "y", False)
+    box(tin, .74, .91, k + .1, .16, .018, .7, .004)
+    for z in (-.23, .43):
+        box(tin, .74, .87, k + z, .16, .06, .012, .003)
+    stop(.4, .89, k - .62)
+    crate(-.02, .22, k, 90, 0x2f82ab)
+    for thing, text, z in zip(aprons, ("SORT", "GUT", "ICE"), (-1.5, 0, 1.03)):  # ICE clear of the tray
+        words(text, 0x1d3d57, [thing], .85, z, .125, worn=.25)
+
+
+def HeronCanopy():
+    """Lean-to roof over the line, 5.5 m long. Origin: deck, the middle post is .89 m to port. Lamps and pipes under it stay hers."""
+    navy, zinc, iron = steel(NAVY, .42, .9, name="navy"), steel(None, .35, .5, True), steel(None, .6, .8)
+    roof = steel(0x8fa0a2, .3, .9, name="roof")
+    for z in (-2.61, 0, 2.61):
+        box(navy, -.89, 1.17, z, .1, 2.34, .1, .012)
+        box(navy, -.89, .012, z, .24, .024, .24, .004)
+        for a in (-1, 1):
+            for b in (-1, 1):
+                bolt(iron, -.89 + a * .085, .022, z + b * .085, .013, "y", .014)
+            box(navy, -.89 + a * .075, .075, z, .05, .11, .012, .003)
+        box(navy, .05, 2.335, z, 1.9, .075, .06, .006)       # rafter
+        for y in (2.295, 2.375):
+            box(navy, .05, y, z, 1.9, .012, .1, .003)
+        rod(navy, (-.85, 1.86, z), (-.3, 2.31, z), .026, n=10)
+        box(navy, -.84, 1.86, z, .02, .16, .09, .004)
+    for x in (-.8, .93):
+        box(zinc, x, 2.4, 0, .05, .04, 5.44, .004)
+    points, n = [], 137                                      # corrugated sheet, ridges running across the boat
+    for i in range(n):
+        z = -2.72 + 5.44 * i / (n - 1)
+        for x, y in ((-.86, 2.455), (1.0, 2.425)):
+            points.append(at(x, y + .014 * math.cos(i * math.pi / 2), z))
+    faces = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n - 1)]
+    mesh("sheet", points, faces, roof, True, (0, 1, 0))
+    mesh("under", [p - at(0, .004, 0) for p in points], faces, roof, True, (0, -1, 0))
+    for z in (-2.61, -1.3, 0, 1.3, 2.61):
+        for x in (-.75, .1, .88):
+            turned(iron, (x, 2.442 - .016 * x, z), [(.018, 0), (.014, .012), (0, .016)], 6)
+    box(navy, 1.0, 2.42, 0, .03, .12, 5.5, .008)             # edge toward the crew
+    for z in (-2.735, 2.735):
+        box(navy, .07, 2.42, z, 1.86, .1, .02, .005)
+    turned(zinc, (-.92, 2.41, 0), [(.045, -2.74), (.045, 2.74)], 10, "z")       # gutter pipe
+    tube(zinc, [(-.92, 2.38, 2.45), (-.96, 2.2, 2.45), (-.96, .3, 2.45), (-1.0, .2, 2.45)], .022, 8)
+    for z in (-2.57, .035, 2.65):                            # bulkhead lamps on the rafters' ends
+        box(iron, .53, 2.27, z, .1, .025, .22, .01)
+        box(plain(0xf2dfae, .2, 5, .0002, .2), .53, 2.25, z, .07, .03, .18, .012)
+    box(navy, -1.12, 1.11, -1.49, .24, .74, .4, .02)         # switch cabinet at the rail
+    box(navy, -.995, 1.11, -1.49, .016, .68, .35, .008)
+    box(iron, -.98, 1.11, -1.62, .02, .09, .025, .004)
+    for y in (.88, 1.34):
+        rod(iron, (-.99, y - .04, -1.31), (-.99, y + .04, -1.31), .012, n=8)
+    box(plain(0xe5b32c, .5, 20, .0003, .3), -.984, 1.32, -1.49, .004, .1, .11, 0)
+    rod(iron, (-1.1, 1.48, -1.49), (-1.1, 2.4, -1.49), .015, n=8)
+
+
+def HeronControls():
+    """The net drum's lever stand. Origin: deck under its middle. Its front is toward +x, the drum is at -x."""
+    navy, tin, iron = steel(NAVY, .42, .9, name="navy"), stainless(), steel(None, .6, .8)
+    rubber = plain(0x1c2122, .8, 60, .0008, .4)
+    box(navy, 0, .54, 0, .28, .98, .82, .016)
+    box(navy, 0, .03, 0, .36, .06, .9, .01)
+    for a in (-1, 1):
+        for z in (-.36, 0, .36):
+            bolt(iron, a * .162, .058, z, .012, "y", .012)
+    door = box(navy, .143, .6, 0, .016, .7, .68, .008)
+    for y in (.36, .84):
+        rod(iron, (.15, y - .04, -.345), (.15, y + .04, -.345), .011, n=8)
+    box(iron, .158, .62, .28, .018, .09, .026, .004)
+    for i in range(5):                                       # louvres
+        box(navy, .154, .33 + i * .035, 0, .012, .01, .36, .002, (30, "z"))
+    box(tin, 0, 1.06, 0, .34, .05, 1.0, .012, (-8, "z"))
+    tops = [plain(0x15191b, .3, 10, .0002, .2), plain(0x15191b, .3, 10, .0002, .2), plain(0xb93020, .3, 10, .0002, .2), plain(0x15191b, .3, 10, .0002, .2)]
+    for i, z in enumerate((-.36, -.2, -.04, .12)):
+        lean = (-.02, .015, -.01, .02)[i]
+        turned(rubber, (.01, 1.082, z), [(.045, 0), (.042, .012), (.034, .02), (.036, .032), (.024, .042), (.014, .055)], 14)
+        rod(tin, (.01, 1.12, z), (.01 + lean, 1.32, z), .008, n=8)
+        turned(tops[i], (.01 + lean, 1.315, z), [(.014, 0), (.026, .014), (.031, .032), (.026, .05), (.012, .06), (0, .062)], 14)
+        box(rubber, .1, 1.077, z, .05, .008, .1, .002, (-8, "z"))
+    turned(steel(None, .3, .4, True), (-.07, 1.09, .3), [(.055, 0), (.055, .05), (.062, .055), (.062, .07), (.05, .072)], 20)       # gauge
+    turned(plain(0xece6d2, .3, 8, .0002, .2), (-.07, 1.16, .3), [(.049, 0), (0, .002)], 20)
+    stop(.05, 1.07, .4)
+    for i, z in enumerate((-.3, -.18, -.06, .06, .18)):      # hoses to the drum's motor
+        tube(rubber, [(-.13, .3 + i * .03, z), (-.22, .28 + i * .03, z), (-.27, .16, z + .02), (-.28, .02, z + .05)], .014, 6)
+    words("NET WINCH", 0xe6dfca, [door], .9, 0, .075, worn=.15)
+
+
+def HeronPackTable():
+    """Two cutting tables and the box bench before the lift, 2.4 m long. Origin: deck under the middle. Crew stand to -x."""
+    tin, iron, zinc = stainless(), steel(None, .55, .7), steel(None, .35, .5, True)
+    board = plain(0xe4e2d6, .55, 30, .0008, .35)
+    grip = plain(0x1f5f8a, .5, 30, .0003, .3)
+    for k in (-.8, 0):
+        for x in (-.33, .33):
+            for z in (-.33, .33):
+                foot(x, k + z, .82)
+            rod(tin, (x, .2, k - .33), (x, .2, k + .33), .016, n=8)
+        for z in (-.33, .33):
+            rod(tin, (-.33, .2, k + z), (.33, .2, k + z), .016, n=8)
+        for i in range(7):                                   # slatted shelf
+            box(tin, -.27 + i * .09, .222, k, .05, .012, .7, .003)
+        box(tin, 0, .855, k, .78, .07, .785, .008)
+        box(tin, .383, .96, k, .02, .18, .785, .005)         # upstand at the rail
+        box(board, -.03, .9, k, .56, .03, .6, .008)
+        crate(-.02, .23, k, 90, 0x2b7dac if k else 0x2f82ab)
+    rod(tin, (.35, 1.02, -1.14), (.35, 1.02, .34), .008, n=6)                  # knife rail
+    for z, long_ in ((-.98, .2), (-.9, .16), (-.2, .22)):
+        box(tin, .345, .95, z, .003, .11, .03, 0)
+        box(grip, .345, 1.045, z, .02, .1, .026, .006)
+    box(tin, -.27, .918, -.52, .035, .003, .2, .001, (20, "y"))                # knife left on the board
+    box(grip, -.215, .922, -.37, .026, .02, .12, .006, (20, "y"))
+    # Bench where a box is iced and pushed to the lift.
+    k = .8
+    for x in (-.35, .35):
+        for z in (-.35, .35):
+            foot(x, k + z, .74)
+    box(steel(NAVY, .42, .9, name="navy"), 0, .42, k, .72, .56, .7, .012)
+    for i in range(6):                                       # vents in the cabinet
+        box(iron, -.363, .5 + i * .03, k - .12, .008, .012, .3, .002)
+    box(iron, -.366, .4, k + .26, .02, .1, .03, .004)
+    box(tin, 0, .755, k, .78, .05, .78, .008)
+    for z in (-.375, .375):
+        box(tin, 0, .8, k + z, .76, .07, .014, .004)
+    for i in range(7):
+        rod(zinc, (-.36, .795, k - .3 + i * .1), (.36, .795, k - .3 + i * .1), .024, n=12)
+
+
+def HeronLiftCase():
+    """Outside of the box lift's casing above the deck: ribbed sides, back and rim. Origin: deck under the shaft's middle. Crew to -x."""
+    navy, iron = steel(NAVY, .42, .9, name="navy"), steel(None, .6, .8)
+    edge = steel(SAFETY, .35, .5, name="stop box")
+    for s in (-1, 1):
+        z = s * .548
+        box(navy, .02, .72, z, .75, 1.44, .012, .003)
+        for x in (-.33, -.1, .13, .37):                      # upright ribs
+            box(navy, x, .72, z + s * .02, .04, 1.4, .03, .004)
+        for y in (.03, .72, 1.38):
+            box(navy, .02, y, z + s * .018, .75, .05, .026, .004)
+        for x in (-.215, .015, .25):
+            for y in (.1, .66, .78, 1.32):
+                turned(iron, (x, y, z + s * .005), [(.012, 0), (.009, s * .008), (0, s * .009)], 6, "z")
+        box(edge, .02, 1.45, z, .77, .03, .05, .006)
+    box(navy, .392, .72, 0, .012, 1.44, 1.1, .003)
+    for z in (-.36, 0, .36):
+        box(navy, .405, .72, z, .024, 1.4, .04, .004)
+    box(edge, .392, 1.45, 0, .05, .03, 1.14, .006)
+
+
+def HeronMark():
+    """Striped marker for the top of a deck post, .22 high. Origin: its underside, on the post's centre."""
+    turned(steel(None, .4, .6, True), (0, -.05, 0), [(.036, 0), (.036, .05), (.05, .055)], 14)
+    for i in range(3):
+        turned(plain((0xdf5a24, 0xe9e5d6, 0xdf5a24)[i], .4, 16, .0004, .3, f"band {i}"), (0, i * .07, 0), [(.055, 0), (.058, .004), (.058, .066), (.055, .07)], 22)
+    turned(steel(None, .4, .6, True), (0, .21, 0), [(.06, 0), (.06, .008), (.03, .02), (0, .022)], 22)
+
+
+def fender(code, tip=0x1b3f5c):
+    """Round inflated fender on a short lanyard, .46 wide. Origin: its underside. code: vinyl colour. tip: colour of the eye."""
+    skin = plain(code, .38, 9, .0012, .45, f"vinyl {code:x}")
+    turned(skin, (0, 0, 0), [(0, 0), (.035, .002), (.1, .02), (.165, .062), (.21, .125), (.229, .2), (.222, .285), (.185, .37), (.125, .435), (.07, .48), (.05, .505)], 26)
+    turned(plain(tip, .5, 20, .0004, .4), (0, .5, 0), [(.052, 0), (.056, .015), (.05, .05), (.044, .085), (.03, .098), (0, .1)], 16)
+    ring(plain(tip, .5, 20, .0004, .4), (0, .6, 0), .028, .013, "x", 14, 6)
+    tube(cord(0xc7ab78, .03), [(0, .61, .024), (.004, .66, .01), (0, .72, 0)], .009, 5)
+
+
+def HeronFenderOrange():
+    fender(0xd9501f)
+
+
+def HeronFenderYellow():
+    fender(0xe2a63c)
+
+
 BUDGET = {                                                   # texture width in the game, triangles allowed
     "QuayDeckA": (2048, 9000), "QuayDeckB": (2048, 9000), "QuayFace": (1024, 3000), "QuayPost": (1024, 3000),
     "QuayTyre": (1024, 9000), "QuayFender": (512, 2000), "QuayBollard": (1024, 5000),
@@ -1363,5 +1652,7 @@ BUDGET = {                                                   # texture width in 
     "QuayGearStand": (1024, 9000), "QuayBoatBoard": (1024, 6000), "QuayLadder": (512, 5000), "QuayGangway": (1024, 3000),
     "QuayPile": (512, 1000),
     "BerthMarkerRed": (1024, 4000), "BerthMarkerGreen": (1024, 4000), "MossBoat": (2048, 16000), "MossSling": (1024, 9000),
+    "HeronLine": (2048, 30000), "HeronCanopy": (2048, 6000), "HeronControls": (1024, 7000), "HeronPackTable": (2048, 14000), "HeronLiftCase": (1024, 4000),
+    "HeronMark": (256, 1000), "HeronFenderOrange": (512, 2500), "HeronFenderYellow": (512, 2500),
     "Lighthouse": (2048, 16000), "LightStore": (1024, 3000),
     **{f"House{size}{coat}": (1024, 6000) for size in ("Low", "Tall") for coat in ("Red", "Cedar", "Slate", "Pale")}}
