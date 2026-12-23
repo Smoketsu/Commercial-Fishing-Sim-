@@ -288,6 +288,9 @@ namespace Minnow
                 }
             }
             bool attached=Line.State==RingMode.Attached;
+            float side=Deck.Pick(2.74f,3.81f,5.05f);      // Metres from her middle at which the ring clears her side.
+            // Hauled along her side, the ring passes between her and the quay, or it would hang on the corner of the quay.
+            bool Beside(){V q=f.Local(Line.Point);return attached && q.Z>Deck.Ladder.Z && MathF.Abs(q.X)<side+.5f;}
             float d=V.Distance(Line.Point,end);
             if (!attached && (d>32 || pull)) Line.State=RingMode.Returning;
             if (Line.State==RingMode.Flying) return;
@@ -296,7 +299,7 @@ namespace Minnow
                 float distance=MathF.Max(5.6f*Motor.Dt,d-30);
                 Line.Point=V.Lerp(Line.Point,end,MathF.Min(1,distance/MathF.Max(.01f,d)));
             }
-            Line.Point=InletShore.Water(Line.Point,BuyerQuay);
+            if (!Beside()) Line.Point=InletShore.Water(Line.Point,BuyerQuay);
             Line.Point.Y=sea.Height(Line.Point)+.09f;
             V delta=Line.Point-end; delta.Y=0;
             if (attached)
@@ -305,15 +308,16 @@ namespace Minnow
                 if (i<0) {Line=default;return;}
                 ref Sailor s=ref Crew[i];
                 if (delta.Length()<1.15f && pull) { BeginClimb(ref s); Line=default; return; }
-                // Route the tether around the nearest side before pulling toward the stern.
+                // Route the tether around the nearest side until it is level with the stern ladder, then pull it in. The limit
+                // must stay ahead of the ladder, or the ring is thrown back out to the side on its way there.
                 V local=f.Local(Line.Point);
-                if (local.Z > Deck.Pick(-5.8f,-9.36f,-17.36f) && pull)
+                if (local.Z > Deck.Ladder.Z+.1f && pull)
                 {
-                    local.X=(local.X<0 ? -1:1)*MathF.Max(MathF.Abs(local.X),Deck.Pick(2.74f,3.81f,5.05f));
+                    local.X=(local.X<0 ? -1:1)*MathF.Max(MathF.Abs(local.X),side);
                     local.Z-=.09f;
                     Line.Point=f.World(local); Line.Point.Y=sea.Height(Line.Point)+.09f;
                 }
-                Line.Point=InletShore.Water(Line.Point,BuyerQuay);
+                if (!Beside()) Line.Point=InletShore.Water(Line.Point,BuyerQuay);
                 s.Pos=InletShore.Swimmer(Motor.OutsideHull(Line.Point-V.UnitY*1.3f,f),f,BuyerQuay);
             }
             else if (Line.State==RingMode.Returning && delta.Length()<1.1f) Line=default;

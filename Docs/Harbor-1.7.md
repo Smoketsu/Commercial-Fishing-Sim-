@@ -21,7 +21,7 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 - Anyone may look. Only the captain can spend company money, with the same review and confirm steps as before. The host still decides every purchase.
 - The catch is still sold from the boat: **M** ties up, holding **H** sells.
 - There is no clock in port. Walking earns and costs nothing.
-- Anyone who falls between the quay and the boat comes up on the quay side, past her bow or stern, whichever is nearer.
+- Anyone who falls between the quay and the boat stays in that gap, squeezed between the two, and can swim or be hauled along it to a ladder.
 - Anyone who falls in can swim to the yellow ladder, or press **R** to be put back on the quay.
 - When the captain departs, everyone still on the quay is brought aboard. The depart button says how many that is.
 - If a save fails, the desk comes back for everyone until the host retries.
@@ -55,6 +55,8 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | `Moored` | `Quayside.cs` | Where each boat's deck origin lies in port. |
 | `Stile`, `StileX`, `StileHalf` | `Quayside.cs` | Steps over the Blue Heron's stern: each tread's edges and height, their middle and half width, in deck metres. |
 | `Foot`, `Head` | `Quayside.cs` | Water and quay ends of the rescue ladder. |
+| `wet`, `clear` | `InletShore.cs` | In `Swimmer`: the swimmer's place moved clear of the land, then clear of the boat as well. When both do not fit, the swimmer goes halfway between them. |
+| `side`, `Beside` | `Watch.cs` | In `StepRing`: how far from the middle of the boat the ring clears her side (2.74, 3.81 or 5.05 m), and whether a hauled ring is that close beside her. There it passes between her and the quay. |
 | `Stops`, `Reach` | `Quayside.cs` | Name and standing place of each stop, and how near is near enough, 1.3 m. |
 | `Props` | `Quayside.cs` | Solid things on the quay, measured from the berth. |
 | `Spot` | `Quayside.cs` | A clear place on the quay for each crew slot. |

@@ -148,15 +148,47 @@ namespace Minnow
                         Check(s.Mode!=Mode.Ashore || !prop.Contains(s.Pos-Harbor.Berth,Deck.Radius,1),"Inside "+prop.Name);
                 }
             }
-            // Fall anywhere between the quay and the boat: into the water on that side, never through her to the sea side.
+            // Between the quay and the boat a swimmer stays where they fell, and swims or is hauled along her side without a jump.
             void Gap()
             {
                 var hull=Docked();
-                for(float z=-20;z<=20;z+=.25f)            // Metres ahead of her middle where they fall.
+                float end=Deck.Pick(5.82f,9.34f,17.34f);  // Metres from her middle to her stern.
+                V At(float z)=>new V(Harbor.Berth.X-11.1f,-1.22f,hull.Origin.Z+z); // z: metres ahead of her middle.
+                V Come(V p)=>InletShore.Swimmer(Motor.OutsideHull(p,hull),hull,true); // Where a swimmer sent to p ends up.
+                V last=Come(At(-20));                     // Where they were one step ago.
+                for(float z=-20;z<=20;z+=.05f)
                 {
-                    V fall=new V(Harbor.Berth.X-11.1f,-.5f,hull.Origin.Z+z);
-                    V wet=InletShore.Swimmer(Motor.OutsideHull(fall,hull),hull,true); // Where they come up.
-                    Check(hull.Local(wet).X<0 && InletShore.Open(wet,true) && V.Distance(wet,Motor.OutsideHull(wet,hull))<.01f,$"{Deck.Boat} {z}: came up at {wet}");
+                    V wet=Come(At(z));
+                    Check(V.Distance(wet,At(z))<.7f && hull.Local(wet).X<0 && V.Distance(wet,Come(wet))<.01f,$"{Deck.Boat} {z}: fell in and came up at {wet}");
+                    Check(V.Distance(wet,last)<.7f,$"{Deck.Boat} {z}: jumped from {last} to {wet}");last=wet;
+                }
+                // From beside her middle they swim out to the rescue ladder on the quay.
+                Sailor s=default;s.Id=1;s.Mode=Mode.Swim;s.Pos=last=Come(At(0));
+                for(int t=0;t<1500 && s.Mode==Mode.Swim;t++)
+                {
+                    V to=Quayside.Foot-s.Pos;             // The way to the ladder.
+                    Quayside.Step(ref s,new Command{Z=1,Yaw=MathF.Atan2(to.X,to.Z)*57.29578f},hull,sea,false);
+                    Check(s.Mode!=Mode.Swim || V.Distance(s.Pos,last)<.7f,$"{Deck.Boat} swam from {last} to {s.Pos}");last=s.Pos;
+                }
+                Check(s.Mode==Mode.Ashore,$"{Deck.Boat}: stuck at {s.Pos}");
+                // A crewmate hauls them on the ring from near her bow, past the middle, to the ladder: on the quay side, then on the open side.
+                float bow=Math.Min(end,10);               // Metres ahead of her middle. The line is 30 m long.
+                foreach(V start in new[]{Come(At(bow)),new V(hull.Origin.X+6,-1.22f,hull.Origin.Z+bow)})
+                {
+                    var watch=new Watch{BuyerQuay=true};
+                    watch.Join(1);watch.Join(2);watch.Crew[0].Board(Deck.Rack-V.UnitY*1.08f);
+                    var keys=new Command[6];keys[0].Keys=Buttons.Reel;keys[0].Seq=1;
+                    watch.Crew[1].Mode=Mode.Towed;watch.Crew[1].Pos=last=start;
+                    watch.Line=new Ring{State=RingMode.Attached,User=2,Point=start+V.UnitY*1.3f};
+                    int t=0;                              // Ticks hauled.
+                    for(;t<600 && watch.Crew[1].Mode==Mode.Towed;t++)
+                    {
+                        watch.Tick(keys,hull,hull,sea);
+                        if(watch.Crew[1].Mode!=Mode.Towed)break;
+                        V now=watch.Crew[1].Pos;
+                        Check(V.Distance(now,last)<.7f && Fishery.Flat(now-watch.Line.Point).Length()<1,$"{Deck.Boat} hauled from {last} to {now}, ring at {watch.Line.Point}");last=now;
+                    }
+                    Check(watch.Crew[1].Mode==Mode.Climbing,$"{Deck.Boat}: hauled from {start} but never reached the ladder");
                 }
             }
             Gap();OnHeron(Gap);OnNorthbound(Gap);
