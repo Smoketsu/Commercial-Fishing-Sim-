@@ -230,7 +230,7 @@ namespace Minnow
             {
                 case JigPhase.Down:
                     l.Since++;
-                    if(arm==Buttons.Reel && l.Depth>.5f){l.Phase=JigPhase.Haul;l.arm=arm;l.Gap=0;l.Depth=MathF.Max(.01f,l.Depth-Pull);break;}
+                    if(arm==Buttons.Reel && (l.Depth>.5f || l.Squid>0)){l.Phase=JigPhase.Haul;Raise(l,arm);break;} // Squid can be hauled in from any depth.
                     if(cmd.Has(Buttons.Ease))l.Depth=MathF.Min(l.Depth+Sink*Motor.Dt,MathF.Min(Deepest,Soundings.Depth(hull.Origin)-1));
                     l.rise=MathF.Max(0,l.rise+up-FlickPace);
                     if(l.rise>=Flick && l.Since>=Stroke && l.Depth>1){l.Since=0;l.rise=0;}
@@ -242,13 +242,9 @@ namespace Minnow
                     if(pulled)
                     {
                         if(l.Gap<Rushed && l.Squid>0)Drop(l); // Torn off.
-                        l.arm=arm;l.Gap=0;l.Depth-=Pull;
-                        if(l.Depth>0)break;
-                        l.Depth=0;l.Since=FallTo+1;
-                        if(l.Squid>0){l.Phase=JigPhase.Rail;l.Timer=RailTicks;}
-                        else l.Phase=JigPhase.Down;
+                        Raise(l,arm);
                     }
-                    else if(l.Gap>LetGo){l.Phase=JigPhase.Down;l.Since=FallTo+1;} // It fishes again, with the squid still on it.
+                    else if(l.Gap>=LetGo){l.Phase=JigPhase.Down;l.Since=FallTo+1;} // It fishes again, with the squid still on it.
                     else if(l.Gap>Slack && (l.Gap-Slack-1)%50==0 && l.Squid>0)Drop(l); // The first at once, then one a second.
                     break;
                 case JigPhase.Rail:
@@ -264,6 +260,15 @@ namespace Minnow
             }
         }
         static void Drop(Line l){l.Squid--;l.Lost++;}
+        // One pull. arm: the button that made it. At the surface, squid come over the rail and an empty line fishes again.
+        static void Raise(Line l,Buttons arm)
+        {
+            l.arm=arm;l.Gap=0;l.Depth-=Pull;
+            if(l.Depth>0)return;
+            l.Depth=0;l.Since=FallTo+1;
+            if(l.Squid>0){l.Phase=JigPhase.Rail;l.Timer=RailTicks;}
+            else l.Phase=JigPhase.Down;
+        }
         // Squid of the school that are not on a line or loose in a basket yet.
         int Free
         {

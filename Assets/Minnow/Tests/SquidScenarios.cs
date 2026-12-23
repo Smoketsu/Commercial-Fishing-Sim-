@@ -197,8 +197,13 @@ namespace Minnow
             // Whoever stops pulling loses one squid, and the line fishes again two seconds after the last pull.
             t=Ready();var idle=t.Rig.Lines[4];t.Keys[1].Keys=Buttons.Reel;t.Run(1);t.Keys[1].Keys=0;
             Check(idle.Phase==JigPhase.Haul && idle.Squid==6,"one pull");
-            t.Run(SquidRig.LetGo);Check(idle.Phase==JigPhase.Haul && idle.Squid==5,"one squid off");
-            t.Run(1);Check(idle.Phase==JigPhase.Down && idle.Squid==5,$"{idle.Phase} with {idle.Squid} after 101 ticks");
+            t.Run(SquidRig.LetGo-1);Check(idle.Phase==JigPhase.Haul && idle.Squid==5,"one squid off");
+            t.Run(1);Check(idle.Phase==JigPhase.Down && idle.Squid==5,$"{idle.Phase} with {idle.Squid} after 100 ticks");
+            // Close under the surface too, one pull lands what is on the line.
+            idle.Depth=.3f;t.Run(1);
+            Check(SquidGuide.Find(t.W.Crew[1],t.Seen,1,0,true,false,out _,out _,out _,out _,out _)=="5 on the line     LMB  Haul in","and the prompt says so");
+            t.Keys[1].Keys=Buttons.Reel;t.Run(1);t.Keys[1].Keys=0;t.Run(SquidRig.RailTicks+1);
+            Check(t.Rig.Loose(4)==5 && idle.Squid==0,$"{t.Rig.Loose(4)} landed from .3 m");
             // Squid at the rail are not thrown away to empty the basket.
             t=Ready();var own=t.Rig.Lines[4];own.Squid=6;t.Rig.Lines[4].Phase=JigPhase.Haul;t.Rig.Lines[4].Depth=.3f;
             Check(Tens(t,4,1),"a ten in the basket");
