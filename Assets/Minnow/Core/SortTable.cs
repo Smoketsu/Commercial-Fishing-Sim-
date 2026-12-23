@@ -227,7 +227,7 @@ namespace Minnow
         // The spot on the table that somebody looks at. feet: deck metres. yaw, pitch: degrees in deck directions, pitch down.
         public static F? Aim(V feet,float yaw,float pitch)=>Aim(feet+V.UnitZ*NorthboundHull.Mid,yaw,pitch,Top);
         // Puts the throwbacks of a new pot on the table, three for every ten keepers. keepers: 0 to 20. mix: any number, spreads them differently.
-        internal void Load(int keepers,int mix)
+        public void Load(int keepers,int mix)
         {
             int count=Math.Min(Most,(keepers*3+9)/10);
             for(int i=0;i<Most;i++)
