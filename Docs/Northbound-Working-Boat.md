@@ -99,7 +99,7 @@ The names a change is most likely to need:
 | `NorthboundView.Chart`, `ShipView.BridgeChart` | The chart screen on her bridge. The model's own picture on it is a fixed drawing, so the game always covers it |
 | `ShowBridgeChart`, `bridgePicture` | Puts the crew's live chart on that screen while you stand on the bridge at sea, and a dark screen otherwise. `show` says which, `picture` is what goes on |
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
-| `NorthboundPracticeProtocol` = 275 | Network version of her practice |
+| `NorthboundPracticeProtocol` = 284 | Network version of her practice |
 
 On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 
