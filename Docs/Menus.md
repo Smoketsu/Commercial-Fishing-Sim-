@@ -59,7 +59,10 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 | `SaleSeconds` in `SeaTrial.Desk.cs` | How long H is held to sell | 0.85 s |
 | `Lettering` in `MenuLook.cs` | The color to give words. A built game shows them darker than the Unity Editor does, and this evens it out. Use it for every new style with its own color | |
 | `Snap` in `MenuLook.cs` | Moves an edge to a whole screen pixel, so no line shows where two pictures meet | |
-| `Bar` in `SeaTrial.TestMenu.cs` | Height of the yellow strip that opens the test tools | 14 |
+| `Whole` in `PaperLook.cs` | Puts all four edges of a box on whole pixels, for every plain box and frame at the desk. Turned boxes stay as they are | |
+| `top` in `PauseMenu` | Top of the page in the menu during a trip. Lower while there are warnings, so they stay readable above it | 40 |
+| `Bar`, `bar` in `SeaTrial.TestMenu.cs` | Height of the yellow strip that opens the test tools, and where it is. At the desk it is at the bottom, so it never covers the tabs | 14 |
+| `desk`, `ready` in `SeaTrial.TestMenu.cs` | Whether the desk is on screen, and whether a click on the strip opens the tools now | |
 | `ClickGap` in `SeaTrial.Desk.cs` | After a press on the big button, **Buy** or a leave button, how long the next press on one of them is ignored. A double click must never sign, buy or leave | 0.5 s |
 | `finalAt` in `SeaTrial.Desk.cs` | When one of those buttons last took a press | |
 | `leaveAsked` in `SeaTrial.Desk.cs` | When a leave button was pressed once. A second press within 4 s leaves | |

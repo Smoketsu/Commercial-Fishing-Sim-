@@ -53,7 +53,7 @@ namespace Minnow
             bool sonar=SonarAtHelm(pilot,summary);
             if(sonar){var s=SonarBox(w,h);layout.Reserve(new Box(s.x,s.y,s.width,s.height));}
             int alive=DangerHud(self,w,h,out int swimmers);
-            string dock=TripHud(self,summary);
+            string dock=menu?null:TripHud(self,summary); // The Esc menu covers this corner.
             if(!menu)SlapHud(w,h);
             if(!menu)VoiceHud(w);
             if(!menu)
@@ -186,7 +186,7 @@ namespace Minnow
                 bool clear=!latest.Fishing.Port.Moving || LegToBuyer(f); // No land between the boat and the buyer.
                 string way=DangerLines.WayHome(inside,Harbor.Speed(f),Harbor.DockLimit(DockSkill),to.Length(),bearing,eta<0?null:seconds-eta,clear,hurry);
                 if(way!=null){Tile(16,y,350,35,way,inside?honey:accent,DeckIcon.Home,19);y+=40;}
-                showBuyer=!menu && !inside && clear && to.Length()<350;
+                showBuyer=!inside && clear && to.Length()<350;
             }
             if(board.Lines==0){Tile(16,112,306,36,"Look for diving gulls or use the chart",seaGlass,DeckIcon.Arrow,17);y=154;}
             if(summary) // Money and counts, only while Tab is held.
