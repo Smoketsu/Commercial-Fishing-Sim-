@@ -1,4 +1,4 @@
-"""Draws Bell Bank's decals: flat pictures that Unity projects onto the pier, the shed and the lighthouse.
+"""Draws Bell Bank's decals: flat pictures laid on the pier, the shed and the lighthouse.
 Run from the repo root: python3 Tools/BellDecals/draw.py [sheet.png]. Writes Assets/Minnow/Art/BellDecals/*.png with their .meta.
 Pass a file name to also get one picture of all of them on gray. Needs Pillow, numpy and the Carlito Bold font (SIL Open Font License).
 BellBuilder.Decals places them, with the sizes in metres given beside each one here."""
@@ -97,8 +97,8 @@ def run(name, seed, colour, length):
     y = np.linspace(0, 1, h)[:, None]
     lines = noise(w, h, 22, seed, 14)                        # long thin lines
     reach = length * (.45 + .75 * noise(w, 1, 9, seed + 1))   # each line stops at its own height
-    cover = step(.42, .95, lines) * (1 - step(reach * .35, reach, y)) * (1 - step(.45, .98, np.abs(x))) * step(0, .02, y)
-    save(name, np.array(colour) + noise(w, h, 30, seed + 2)[..., None] * [30, 20, 12], cover * .85)
+    cover = step(.36, .72, lines) * (1 - step(reach * .35, reach, y)) * (1 - step(.45, .98, np.abs(x))) * step(0, .02, y)
+    save(name, np.array(colour) + noise(w, h, 30, seed + 2)[..., None] * [30, 20, 12], cover * .92)
 
 
 def crack():
@@ -119,7 +119,7 @@ def crack():
     grow(w * 1.0, 30, 0, 35, 7)
     line = np.asarray(big.resize((w, h), Image.LANCZOS)) / 255
     damp = np.asarray(big.filter(ImageFilter.GaussianBlur(17)).resize((w, h))) / 255
-    cover = np.maximum(line * .92, np.minimum(1, damp * 2.2) * .34)
+    cover = np.maximum(line * .92, np.minimum(1, damp * 2.6) * .5)
     save("Crack", np.where(line[..., None] > .3, [44, 41, 38], [112, 98, 80]), cover)
 
 

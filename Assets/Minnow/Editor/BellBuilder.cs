@@ -36,63 +36,74 @@ namespace Minnow.Editor
             for(int i=0;i<3;i++)Put("QuayCrates",-15.7f,top,-8.6f-i,i*3-3);
             Put("QuayScale",-14.2f,top,1.5f);
             Put("QuayRopeCoil",-12.8f,top,11.4f);Put("QuayRopeCoil",-12.9f,top,-10.6f,120);
-            Decals(root);
             // levels hides the whole front at a distance. saved is the finished prefab.
             var levels=root.gameObject.AddComponent<LODGroup>();
             levels.SetLODs(new[]{new LOD(.12f,root.GetComponentsInChildren<Renderer>())}); // Hidden below 12% of the screen's height, some 250 m away.
             levels.RecalculateBounds();
+            Decals(root); // After the LODGroup, so the sign and lighthouse marks stay when the front is hidden.
             var saved=PrefabUtility.SaveAsPrefabAsset(root.gameObject,TrialBuilder.Dir+"/BellPier.prefab");
             Object.DestroyImmediate(root.gameObject);
             if(!saved)throw new InvalidOperationException("Bell Bank pier save failed");
             return saved;
         }
-        // Lettering, painted lines, rust, cracks and dirt, projected onto what BellArt and BellPort draw. Tools/BellDecals/draw.py makes the pictures.
-        // Lettering and surface marks are always decals, never 3D shapes. root: the pier prefab. Positions are metres from Harbor.Berth.
+        // Lettering, painted lines, rust, cracks and dirt: flat see-through pictures a few millimetres in front of what BellArt and BellPort draw.
+        // Lettering and surface marks are always pictures, never 3D shapes. Tools/BellDecals/draw.py makes them.
+        // HDRP's decal projectors also painted the moving cart and cost .6 to .8 ms a frame on an RTX 3060, so these are plain cards.
+        // root: the pier prefab. Positions are metres from Harbor.Berth.
         static void Decals(Transform root)
         {
             const string art="Assets/Minnow/Art/BellDecals/";
-            // name: picture. at: middle of the marked surface. into: direction into it. up: top of the picture. w, h: size.
-            // far: how far off it still shows. shine: 0 is matt, 1 is a mirror, the same for every use of one picture. across, down: how often the picture repeats.
-            void Mark(string name,Vector3 at,Vector3 into,Vector3 up,float w,float h,float far,float shine=.25f,float depth=.2f,float across=1,float down=1)
+            // name: picture. at: its middle. into: direction into the surface. up: top of the picture. w, h: size.
+            // shine: 0 is matt, 1 is a mirror. across, down: how often the picture repeats. All three are shared by every use of one picture.
+            void Mark(string name,Vector3 at,Vector3 into,Vector3 up,float w,float h,float shine=.25f,float across=1,float down=1)
             {
-                string path=TrialBuilder.Dir+"/BellDecal-"+name+".mat";
+                string path=TrialBuilder.Dir+"/BellMark-"+name+".mat";
                 var m=AssetDatabase.LoadAssetAtPath<Material>(path);
-                if(!m){m=new Material(Shader.Find("HDRP/Decal"));AssetDatabase.CreateAsset(m,path);}
+                if(!m){m=new Material(Shader.Find("HDRP/Lit"));AssetDatabase.CreateAsset(m,path);}
                 var picture=AssetDatabase.LoadAssetAtPath<Texture2D>(art+name+".png");
                 if(!picture)throw new InvalidOperationException("Missing "+art+name+".png");
-                m.SetTexture("_BaseColorMap",picture);
-                m.SetFloat("_DecalBlend",1);                               // Full strength. The picture's own alpha says where.
-                m.SetFloat("_AffectNormal",0);                             // Keeps the grain of the boards and concrete below.
-                m.SetFloat("_Metallic",0);m.SetFloat("_Smoothness",shine);
+                m.SetTexture("_BaseColorMap",picture);m.SetTextureScale("_BaseColorMap",new Vector2(across,down));
+                m.SetFloat("_Smoothness",shine);
+                m.SetFloat("_SurfaceType",1);m.SetFloat("_BlendMode",0);   // See-through, with ordinary blending.
+                m.SetFloat("_EnableBlendModePreserveSpecularLighting",0);  // Otherwise the clear parts shine too.
+                m.renderQueue=name=="Slab"?2999:3000;                      // The slab's wear goes under the other marks.
                 UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(m);EditorUtility.SetDirty(m);
-                var go=new GameObject("Decal "+name);
-                go.transform.SetParent(root,false);
-                go.transform.localPosition=at;go.transform.localRotation=Quaternion.LookRotation(into,up);
-                var decal=go.AddComponent<UnityEngine.Rendering.HighDefinition.DecalProjector>();
-                decal.material=m;decal.pivot=Vector3.zero;decal.size=new Vector3(w,h,depth); // depth reaches half in front of the surface, half behind.
-                decal.uvScale=new Vector2(across,down);decal.drawDistance=far;
+                var card=GameObject.CreatePrimitive(PrimitiveType.Quad);   // One flat rectangle, seen from the front only.
+                card.name="Mark "+name;
+                Object.DestroyImmediate(card.GetComponent<Collider>());
+                card.transform.SetParent(root,false);
+                card.transform.localPosition=at;card.transform.localRotation=Quaternion.LookRotation(into,up);
+                card.transform.localScale=new Vector3(w,h,1);
+                var look=card.GetComponent<MeshRenderer>();
+                look.sharedMaterial=m;look.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            // Marks the ground. x, z: middle. yaw: turn of the picture, degrees. y: height of the surface.
-            void Ground(string name,float x,float z,float yaw,float w,float h,float shine=.25f,float across=1,float down=1,float y=.65f)=>
-                Mark(name,new Vector3(x,y,z),Vector3.down,Quaternion.Euler(0,yaw,0)*Vector3.forward,w,h,220,shine,.16f,across,down);
-            // The shed's front stands at x -35, and its sign's board ends at x -34.595.
-            Mark("Sign",new Vector3(-34.6f,4.97f,-9),Vector3.left,Vector3.up,4.3f,1.31f,900,.35f,.1f);
-            Mark("Peel",new Vector3(-34.96f,1.66f,-9.06f),Vector3.left,Vector3.up,12.8f,2,300);
-            Ground("Slab",-26.75f,0,0,20.4f,34,across:4,down:6);
+            // Marks the ground. x, z: middle. yaw: turn of the picture, degrees. y: height of the card. The yard's top is at .65.
+            void Ground(string name,float x,float z,float yaw,float w,float h,float shine=.25f,float across=1,float down=1,float y=.658f)=>
+                Mark(name,new Vector3(x,y,z),Vector3.down,Quaternion.Euler(0,yaw,0)*Vector3.forward,w,h,shine,across,down);
+            // The shed's boards reach x -34.98, and its sign's board ends at x -34.595.
+            Mark("Sign",new Vector3(-34.588f,4.97f,-9),Vector3.left,Vector3.up,4.3f,1.31f,.35f);
+            Mark("Peel",new Vector3(-34.973f,1.66f,-9.06f),Vector3.left,Vector3.up,12.8f,2);
+            Ground("Slab",-26.75f,0,0,20.4f,34,across:4,down:6,y:.654f);
             foreach(float z in new[]{4.55f,7.45f})Ground("Line",-23.1f,z,0,13,.1f);           // Edges of the cart's lane.
             Ground("KeepClear",-20.2f,6,-90,2.3f,.58f);
             Ground("Tracks",-24,6.1f,0,12.5f,1.5f);Ground("Tracks",-26.5f,2.6f,24,10,1.5f);
-            Ground("Oil",-19.6f,11.6f,40,1.7f,1.5f,.55f);Ground("Oil",-28.4f,1.1f,160,1.2f,1.3f,.55f);Ground("Oil",-14.4f,-1.4f,75,1,1,.55f,y:Quayside.Top);
-            Ground("Puddle",-22.6f,-5.2f,10,3.4f,2.3f,.9f);Ground("Puddle",-30,-1.6f,120,2.4f,1.8f,.9f);Ground("Puddle",-18.6f,-13.4f,200,2.2f,1.7f,.9f);
-            // The lighthouse. axis: its middle at the water. Its wall is 2.2 m from there below the gallery and 3.3 m lower down.
-            var axis=new Vector3(-71,0,65);
-            void Tower(string name,float turn,float y,float radius,float w,float h) // turn: degrees round it. y: middle. w, h: size.
+            Ground("Oil",-19.6f,11.6f,40,1.7f,1.5f,.55f);Ground("Oil",-28.4f,1.1f,160,1.2f,1.3f,.55f);Ground("Oil",-14.4f,-1.4f,75,1,1,.55f,y:Quayside.Top+.01f);
+            Ground("Puddle",-22.6f,-5.2f,10,3.4f,2.3f,.6f);Ground("Puddle",-30,-1.6f,120,2.4f,1.8f,.6f);Ground("Puddle",-18.6f,-13.4f,200,2.2f,1.7f,.6f);
+            // The lighthouse stands 71 m west and 65 m north. BellArt.Tower builds it with 32 flat sides, and each mark fits on one side.
+            // side: 0 to 31, clockwise from north, 8 faces the sea. y: middle. low, lowR, top, topR: heights and radii of that part of the wall. h: mark's height.
+            void Tower(string name,int side,float y,float low,float lowR,float top,float topR,float h)
             {
-                var away=Quaternion.Euler(0,turn,0)*Vector3.forward;             // Straight out from the wall.
-                Mark(name,axis+away*radius+Vector3.up*y,-away,Vector3.up,w,h,600,depth:.7f);
+                const float half=Mathf.PI/32;                                  // Half of one side's angle.
+                float slope=(lowR-topR)/(top-low),r=lowR-(y-low)*slope;        // How much the wall leans in, and its radius here.
+                var away=Quaternion.Euler(0,(side+.5f)*11.25f,0)*Vector3.forward; // Straight out from this side.
+                Mark(name,new Vector3(-71,y,65)+away*(r*Mathf.Cos(half)+.012f),-(away+Vector3.up*slope),Vector3.up,2*r*Mathf.Sin(half),h);
             }
-            for(int i=0;i<9;i++)Tower("Rust",i*40+7,24-i%3*.14f,2.2f,.55f+i%2*.2f,1.3f+i%3*.28f);
-            for(int i=0;i<5;i++)Tower("Crack",i*72+24,8.4f+i*37%5*.9f,3.25f,.7f,1.6f);
+            for(int i=0;i<13;i++)
+            {
+                float h=1.5f+i*5%4*.45f;                                       // Length of the streak below the gallery.
+                Tower("Rust",i*5%32,24.66f-h/2,19.1f,2.56f,24.7f,2.15f,h);
+            }
+            for(int i=0;i<5;i++)Tower("Crack",(9+i*6)%32,8.4f+i*2%5*.9f,3.5f,3.6f,14,2.91f,1.7f);
         }
         [MenuItem("Minnow/Practice/Build Bell Bank from Sea Trial")]
         public static void Build()
