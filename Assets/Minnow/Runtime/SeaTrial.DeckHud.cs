@@ -124,6 +124,7 @@ namespace Minnow
                     if(!rescue && !sealing && free && dock==null)
                     {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }
+                if(!wheel && !chartOpen && !summary)TutorialHud(w);
                 if(NetAboard){NetHud(self,w,rescue,summary);HaulHud(w,summary);}
                 LineHud(w,summary);SquidHud(w,summary);
                 if(!summary){if(Deck.Big)ShipHud(w,h);IceHud(w);}

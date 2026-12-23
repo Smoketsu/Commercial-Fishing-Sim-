@@ -100,7 +100,7 @@ namespace Minnow
                 // Start 19 m east of a herring school, heading north, so a turn to port goes round it.
                 // Setting takes about 50 seconds and the school swims about 14 m meanwhile, so aim 30 seconds ahead of it.
                 var school=sim.Grounds.Groups.First(g=>g.Species==StockKind.Herring);
-                DrillPlace(school.Center+school.Velocity*30+System.Numerics.Vector3.UnitX*19,0);
+                PutBoat(school.Center+school.Velocity*30+System.Numerics.Vector3.UnitX*19,0);
                 DrillNote("seed",sim.Grounds.Seed.ToString()); // The fish of this trip. A company draws its own seed.
                 sim.Crew[0].Board(Deck.Pilot);sim.Act(0,ActionKey.Use,vessel.Pose);
                 yield return new WaitForSecondsRealtime(1);
@@ -170,7 +170,7 @@ namespace Minnow
             {
                 if(drillHost)
                 {
-                    DrillPlace(Harbor.Berth,0);yield return new WaitForSecondsRealtime(4);
+                    PutBoat(Harbor.Berth,0);yield return new WaitForSecondsRealtime(4);
                     if(!DrillOrder(PortAction.Tie)){EndDrill("could not tie up");yield break;}
                     yield return new WaitForSecondsRealtime(1);
                     DrillOrder(PortAction.Bell);

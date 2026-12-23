@@ -1,0 +1,203 @@
+using System;
+using System.Linq;
+using Minnow.Heron;
+using Minnow.Pots;
+using V=System.Numerics.Vector3;
+using Chore=Minnow.Heron.Job;
+
+namespace Minnow
+{
+    // Every tutorial in Core/Tutorial.cs, played to the end by one scripted player under the real rules. The longline's is in DeckKitScenarios.
+    public static partial class Scenarios
+    {
+        // Follows a tutorial and holds it to what a player should see: every step once, in order, each lasting at least a tick.
+        sealed class Lesson
+        {
+            readonly Tutorial lesson;
+            readonly Func<Frame> hull;                // The boat now.
+            readonly Func<string> gear;               // What the gear is doing, for a failed check.
+            int at=-1,tick;                           // Step last seen, and ticks since the start.
+            public string Early;                      // The one step this player does before its turn, or null. It is then passed over.
+            public string Log="";                     // Each step seen, with the second it came up.
+            public Lesson(Tutorial lesson,Func<Frame> hull,Func<string> gear=null){this.lesson=lesson;this.hull=hull;this.gear=gear;}
+            public void Step()
+            {
+                lesson.Step(hull());tick++;
+                if(lesson.At==at)return;
+                Check(lesson.At==at+1 || lesson.At==at+2 && lesson.Steps[at+1].Goal==Early,$"{lesson.Kind} went from step {at+1} to {lesson.At+1}: {Log}");
+                at=lesson.At;Log+=$"{tick/50} s {lesson.Now?.Goal??"done"}, ";
+            }
+            // Fails unless this is the step under way.
+            public void On(string goal)=>Check(lesson.Now?.Goal==goal,$"{lesson.Kind}: wanted {goal}, was at {lesson.Now?.Goal}. {gear?.Invoke()} {Log}");
+            public void Done()
+            {
+                Check(lesson.Finished,$"{lesson.Kind} stops at {lesson.Now?.Goal}. {gear?.Invoke()} {Log}");
+                Console.WriteLine("      "+lesson.Kind+": "+Log);
+            }
+        }
+
+        // Short enough to read at a glance, and never a full stop.
+        static void TutorialWords()
+        {
+            int Words(string text)=>text.Split(' ').Length;
+            void Read(Tutorial t)
+            {
+                Check(Words(t.End)<=9,t.Kind+" ends in too many words: "+t.End);
+                foreach(var s in t.Steps)
+                {
+                    Check(Words(s.Goal)<=5,"goal too long: "+s.Goal);
+                    Check(s.Fact==null || Words(s.Fact)<=8,"fact too long: "+s.Fact);
+                }
+            }
+            var w=new Watch();w.FitNet(true,true);w.EnableGrounds(83);
+            Read(Tutorial.Rods(w));Read(Tutorial.Net(w,()=>null));Read(Tutorial.Jig(w,()=>null));
+            OnHeron(()=>{var h=new HeronTrip(1);Read(Tutorial.Ring(h.W));Read(Tutorial.Tow(h.W,false));Read(Tutorial.Tow(h.W,true));});
+            OnNorthbound(()=>Read(Tutorial.Pots(new CrabTrip(1).W)));
+        }
+
+        static void TutorialRods()
+        {
+            var t=new Trip(1);var w=t.w;
+            var l=new Lesson(Tutorial.Rods(w),()=>t.hull);t.Each=l.Step;t.Wait(1);
+            l.On("Take a rod");Check(t.Ask(0,FishAction.Take),"take");t.Wait(1);
+            l.On("Cast at the gulls");Check(t.Ask(0,FishAction.Cast),"cast");t.Wait(1);
+            // Too early, so the lesson goes back to the cast.
+            l.On("Strike when the float dips");t.Wait(w.Fishing.A.Timer);Check(t.Ask(0,FishAction.Strike),"strike");t.Wait(1);
+            l.On("Reel it in");t.Reel(0);t.Wait(1);
+            l.On("Lift it aboard");Check(t.Ask(0,FishAction.Lift),"lift");t.Wait(60);Check(t.Ask(0,FishAction.GrabFish),"grab");
+            l.On("Put it in the chest");w.Crew[0].Board(new V(-.81f,0,-.35f));w.Act(0,ActionKey.OpenIce,t.hull);
+            Check(t.Ask(0,FishAction.Deposit),"deposit");t.Wait(1);
+            l.On("Add ice");Check(t.Ask(0,FishAction.Ice,-1),"ice");t.Wait(1);
+            l.On("Seal the box");Check(t.Ask(0,FishAction.Seal,-1),"seal");t.Wait(1);
+            l.On("Carry it to a pad");Check(t.Ask(0,FishAction.Carry,-1),"carry");t.Wait(1);
+            w.Crew[0].Board(Deck.Pad(0));Check(t.Ask(0,FishAction.Stow,-1),"latch");
+            t.Wait(1);l.Done();
+        }
+
+        // The player only works the net. The boat rings the school and comes back by herself, from any side the grounds put her.
+        static void TutorialNet()
+        {
+            foreach(bool burst in new[]{false,true})
+            {
+                var water=new Watch();water.FitNet(true,true);water.EnableGrounds(83); // Only to learn where the lesson starts.
+                var start=Tutorial.Net(water,()=>null);
+                var b=new PathBoat(start.Start.Value,start.Heading,true){Burst=burst};b.W.IceOpen=true;
+                var l=new Lesson(Tutorial.Net(b.W,()=>b.Kit),()=>b.Hull,()=>$"net {b.Kit.Phase} {b.W.NetRig.Length:F0} m, path {b.W.Path?.Status(b.W.NetRig)} {b.W.PathOver}");
+                b.Keys.Panel=0;b.W.Crew[0].Board(NetDrill.Feet);b.Script=new NetCrew();
+                for(int i=0;i<30000 && !b.Script.Done;i++){b.Step();l.Step();}
+                Check(b.Kit.Herring>=4,"the ring held fish: "+b.Kit.Herring);l.Done();
+            }
+        }
+
+        static void TutorialSquid()
+        {
+            var b=new SquidBoat(1);var l=new Lesson(Tutorial.Jig(b.W,()=>b.Rig),()=>b.Hull);
+            var fish=(Action<SquidBoat>)null;         // The player on a line, once the lamps are set.
+            b.Script=x=>{fish?.Invoke(x);l.Step();};b.Run(1);
+            l.On("Work the lamps");b.Stand(0,SquidRig.BoxFeet);Check(b.Do(0,SquidAct.Lamps),"lamps");b.Run(2);
+            l.On("Light all four lamps");b.Lamps(4);
+            l.On("Let the squid gather");b.Run(2000);
+            l.On("Put two lamps out");b.Lamps(2);Check(b.Do(0,SquidAct.Lamps),"leave the lamps");
+            l.On("Take a line");fish=Jigger(0,3);
+            for(int i=0;i<20000 && b.Rig.Iced==0;i++)b.Run(1);
+            b.Run(2);l.Done();
+        }
+
+        static void TutorialRing()=>OnHeron(()=>
+        {
+            var t=new HeronTrip(1);var lesson=Tutorial.Ring(t.W);
+            t.Hull=Hull(lesson.Start.Value);
+            var l=new Lesson(lesson,()=>t.Hull,()=>$"net {t.Ship.Plant.NetPhase}, aboard {t.Ship.Aboard}");t.Each=l.Step;t.Run(1);
+            t.Stand(1,.3f,1.45f);l.On("Shoot the net");t.Must(1,Chore.Net);t.Run(210);
+            l.On("Haul the net");t.Must(1,Chore.Net);t.Run(310);
+            l.On("Sort a box");t.Stand(1,-1.3f,5.17f);t.Must(1,Chore.Sort);t.Run(2);
+            l.On("Gut it");t.Stand(1,-1.3f,6.67f);t.Must(1,Chore.Cut);t.Run(2);
+            l.On("Pack it in ice");t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);t.Run(2);
+            l.On("Send it down the chute");t.Stand(1,.6f,8.67f);t.Must(1,Chore.Load);t.Run(100);
+            l.On("Climb down to the hold");t.Stand(1,.4f,8.67f,true);t.Run(2);
+            l.On("Take the box");t.Must(1,Chore.Take);t.Run(60);
+            t.Stand(1,-.6f,HeronDeck.BayZ[1],true);
+            l.On("Open a rack");t.Must(1,Chore.Gate,true);t.Run(40);
+            l.On("Stow the box");t.Must(1,Chore.Stow);t.Run(2);
+            l.On("Shut the rack");t.Must(1,Chore.Release,true);
+            for(int i=0;i<100;i++){t.Run(1);t.Ship.Stow(null);} // As the host does every tick.
+            t.Run(1);l.Done();
+        });
+
+        // She tows through the fish by herself, stops for the haul, and the rest is the deck.
+        // from: where the net goes in, world metres, with land in the way of the school. Null for where the tutorial puts her.
+        static void Towed(bool shrimp,V? from=null)=>OnHeron(()=>
+        {
+            var water=new HeronTrip(1);var start=Tutorial.Tow(water.W,shrimp);
+            foreach(bool burst in new[]{false,true})
+            {
+                var b=new PathBoat(from??start.Start.Value,start.Heading){Burst=burst};var t=new HeronTrip(b);t.Inputs[0]=default;
+                var trawl=t.Ship.Trawl;
+                var l=new Lesson(Tutorial.Tow(b.W,shrimp),()=>t.Hull,()=>$"net {t.Ship.Plant.NetPhase} bag {trawl.Bag} above {trawl.Above:F1} snagged {trawl.Snagged} speed {Harbor.Speed(t.Hull):F1} {b.W.PathOver}"){Early="Take a deck pusher"};
+                t.Each=l.Step;
+                t.Stand(1,.3f,1.45f);t.Run(1);
+                t.Must(1,Chore.FitTrawl,true);t.Run(2);if(shrimp){t.Must(1,Chore.FitShrimp,true);t.Run(2);}
+                l.On(shrimp?"Shoot the shrimp net":"Shoot the trawl");t.Must(1,Chore.Net);t.Run(2);
+                string tow=shrimp?"Tow along the bottom":"Tow through the school",haul=shrimp?"Haul the shrimp net":"Haul the trawl";
+                if(from!=null)
+                {
+                    var school=b.W.Grounds.Groups.First(g=>g!=null && g.Species==StockKind.Herring);V pen=school.Center;
+                    t.Run(500);l.On(tow);
+                    Check(b.W.Blocked && b.W.Path==null && b.W.Throttle==0 && school.Center==pen,"she waits, and the fish stay");
+                    b.W.Crew[0].Board(Deck.Pilot);b.W.Act(0,ActionKey.Use,t.Hull);t.Run(2);
+                    Check(b.W.Pilot==1 && !b.W.Blocked && b.W.Path==null,"the player steers");
+                    // First they leave the wheel with land still in the way and the throttle on.
+                    b.W.Throttle=.5f;b.W.Act(0,ActionKey.Use,t.Hull);t.Run(2);
+                    Check(b.W.Pilot==0 && b.W.Blocked && b.W.Throttle==0,"she stops again");
+                    b.W.Act(0,ActionKey.Use,t.Hull);t.Run(2);
+                    b.Hull=new Frame(start.Start.Value+V.UnitY*t.Hull.Origin.Y,t.Hull.Rotation,V.Zero,V.Zero,start.Start.Value); // Out to open water.
+                    b.W.Act(0,ActionKey.Use,b.Hull);t.Run(2);Check(b.W.Pilot==0 && b.W.Path!=null,"and she goes on by herself");
+                    t.Stand(1,.3f,1.45f);
+                }
+                l.On(tow);for(int i=0;i<15000 && trawl.Bag<8;i++)t.Run(1);
+                t.Run(300);l.On(haul);Check(Harbor.Speed(t.Hull)<1,"she waits for the haul");
+                t.Must(1,Chore.Net);t.Stand(1,2.6f,5);t.Run(1000);
+                l.On("Untie the cod end");
+                ClearDeck(t,1,true,out _);
+                if(shrimp){l.On("Clear crabs and fish off");PickClean(t,out _,0);}
+                t.Run(2);l.Done();
+            }
+        });
+        static void TutorialTrawl()=>Towed(false);
+        static void TutorialShrimp()=>Towed(true);
+        // The run through the school is blocked by land from here. She waits for the player to steer clear, and the tutorial still ends.
+        static void TutorialTowByLand()
+        {
+            V at=default;bool found=false;            // The closest such place she floats in.
+            OnHeron(()=>
+            {
+                var w=new HeronTrip(1).W;var plan=Tutorial.Tow(w,false);
+                V pen=plan.Start.Value+Soundings.Unit(plan.Heading)*30; // The school, 30 m ahead of the start.
+                for(int far=60;far<900 && !found;far+=20)for(int a=0;a<360 && !found;a+=15)
+                {
+                    at=pen+Soundings.Unit(a)*far;
+                    found=Autopilot.Clear(at,at,w.Bottom) && !Autopilot.Clear(at,pen-Soundings.Unit(a)*75,w.Bottom);
+                }
+            });
+            Check(found,"no place with land in the way");Towed(false,at);
+        }
+
+        static void TutorialCrab()=>OnNorthbound(()=>
+        {
+            var t=new CrabTrip(1);var ship=t.Ship;var lesson=Tutorial.Pots(t.W);
+            t.Hull=Ship(lesson.Start.Value);
+            var l=new Lesson(lesson,()=>t.Hull,()=>$"rail {ship.Rail} {ship.Pose.Phase} table {ship.Table}");t.Each=l.Step;
+            t.Stand(1,NorthboundHull.Guide);t.Run();
+            l.On("Put a pot out");t.Must(1,CrabJob.Launch);t.Run();
+            l.On("Tip it over the side");t.Work(1,1,"set");t.Run(3000); // A minute, so the pot is full and stays full.
+            l.On("Lift the full pot");Check(ship.BuoyCrab==20,"it is full already, "+ship.BuoyCrab);
+            t.Must(1,CrabJob.Recover);t.Work(1,1,"lift");t.Run();
+            l.On("Throw back the small ones");t.Clean(1);
+            l.On("Pack the crab");t.Must(1,CrabJob.Sort);t.Run();
+            l.On("Lower the basket");t.Stand(1,NorthboundHull.Intake);t.Must(1,CrabJob.Lower);t.Run(60);
+            l.On("Climb down to it");t.Stand(1,NorthboundHull.Receiver);t.Run();
+            l.On("Carry it to a well");t.Must(1,CrabJob.Take);t.Stand(1,NorthboundHull.Well(0));t.Must(1,CrabJob.Seat);t.Run();
+            l.On("Latch it");t.Must(1,CrabJob.Latch);ship.Stow(null);t.Run();l.Done();
+        });
+    }
+}

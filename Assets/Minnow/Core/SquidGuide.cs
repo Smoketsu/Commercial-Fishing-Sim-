@@ -175,7 +175,7 @@ namespace Minnow
                 var l=s.Lines[mine];
                 if(l.Phase==JigPhase.Tangle)return "A shark fouled your line";
                 if(l.Phase==JigPhase.Haul)return "One arm, then the other. Keep it even";
-                if(l.Phase==JigPhase.Down && l.Depth<2)return "Ask the lamp hand how deep";
+                if(l.Phase==JigPhase.Down && l.Depth<2)return s.LampHand==0?$"Let it down to the squid, {s.Deep} m":"Ask the lamp hand how deep";
                 return l.Tens>=SquidRig.BasketHolds?"Basket full. Ice the squid":"Look up sharply, then let it fall";
             }
             if(s.LampHand==0 && s.Lit==0)return "Take the lamps, right of the door";

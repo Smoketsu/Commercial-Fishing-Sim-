@@ -132,14 +132,14 @@ namespace Minnow
         // A Heron with a crew, parked so that her net ring lies over a school.
         sealed class HeronTrip
         {
-            public readonly Watch W=new Watch();
+            public readonly Watch W;
             public Frame Hull;
             public readonly Command[] Inputs=new Command[6];
             readonly int[] clicks=new int[7];
             public HeronShip Ship=>W.Ship;
             public HeronTrip(int crew,int seed=83)
             {
-                W.Reset();
+                W=new Watch();W.Reset();
                 for(ulong id=1;id<=(ulong)crew;id++)W.Join(id);
                 W.EnableGrounds(seed);
                 Park(1);
@@ -149,7 +149,17 @@ namespace Minnow
                 var at=W.Grounds.Groups[school].Center-Fishery.Flat(HeronShip.RingCentre);
                 Hull=Scenarios.Hull(at,speed,roll);
             }
-            public void Run(int ticks){while(ticks-->0)W.Tick(Inputs,Hull,Hull,sea);}
+            public Action Each;                       // Runs after every tick when set.
+            readonly PathBoat under;                  // Sails her when set. Null keeps her where the test puts her.
+            public HeronTrip(PathBoat boat){under=boat;W=boat.W;Hull=boat.Hull;W.Reset();W.EnableGrounds(83);}
+            public void Run(int ticks)
+            {
+                while(ticks-->0)
+                {
+                    if(under!=null){under.Keys=Inputs[0];under.Step();Hull=under.Hull;}else W.Tick(Inputs,Hull,Hull,sea);
+                    Each?.Invoke();
+                }
+            }
             public void Stand(ulong id,float x,float z,bool below=false) // x, z: model metres, like HeronDeck.
             {
                 var p=new V(x,below?HeronHull.Low:0,z-HeronHull.Mid);p.Y=Deck.Floor(p);

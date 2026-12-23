@@ -13,8 +13,8 @@ The options hang on a bell buoy at sunrise. Seals rest on a rock, a whale's tail
 | Continue | Opens your newest company. Shown once you have one |
 | Start a company | Name a new company or pick a saved one, and choose whether friends get a join code |
 | Join a crew | Type a join code or the host's IP address |
-| Learn to fish | Solo rod practice beside a school that stays put. The first board until you have a company |
-| Practice | Fishing with moving schools, nets, longline, Blue Heron, Ice Strait, Northbound, and **More** for test companies and the other practice decks |
+| Learn to fish | The [tutorial](Tutorials.md) for the rods, alone beside a school that stays put. The first board until you have a company |
+| Practice | Fishing with moving schools, nets, longline, Blue Heron, squid, Ice Strait, Northbound, each with a [tutorial](Tutorials.md) for its gear except Ice Strait, and **More** for test companies and the other practice decks |
 | Your crew member | Opens the character creation screen on Tin Minnow's deck. Shown when the crew models are in the build |
 | Settings | Keys, view, and screen with sound |
 | Quit | Closes the game. It says Back on other pages, and Cancel while connecting |
@@ -62,6 +62,7 @@ Once you have done a step on three trips, its tip stays away. Icing counts when 
 | `minnow.keys` | Changed keys, such as `E=F;F=E`: the game's key, then yours. A damaged line gives the standard keys | empty |
 | `minnow.guide` | 1 shows the tips | 1 |
 | `minnow.tips` | How often each step was done, two bits for each, in the order of `TripStep` | 0 |
+| `minnow.tutorials` | Which tutorials are done, one bit for each `TutorialKind` | 0 |
 | `minnow.graphics` | Graphics level: 0 Low, 1 Medium, 2 High. See [Graphics](Graphics.md) | picked from the graphics card |
 | `minnow.blur` | 1 smears the picture while it moves | 0 |
 | `minnow.online` | 1 hosts a company with a join code, when the build has an online service | 1 |

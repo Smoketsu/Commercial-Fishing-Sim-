@@ -10,7 +10,7 @@ namespace Minnow.Longline
     // They use the real crew, stock and line rules. Only the hull is a stand-in for the Unity Rigidbody.
     public static class DeckKitScenarios
     {
-        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,SoundingTrip,NoGround,Trouble,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets};
+        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,SoundingTrip,NoGround,Trouble,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets,Lesson};
         public static Action<string> Log=_=>{}; // Optional sink for measured numbers.
         static void Check(bool ok,string what){if(!ok)throw new Exception("Deck kit: "+what);}
 
@@ -472,6 +472,7 @@ namespace Minnow.Longline
             LineCrew hands=new LineCrew(); // Walks the deck and picks the next action.
             PullWarning pull;          // Whether the line pulls too hard, as on this guest's screen.
             public Guest(Boat boat,ulong id){b=boat;Rejoin(id);}
+            public float Soak{set=>hands.Soak=value;} // Seconds the script leaves the line down.
             public void Rejoin(ulong id){Id=id;Seat=b.W.Find(id)+1;view=new KitPacket();hands=new LineCrew();}
             public void Step()
             {
@@ -529,6 +530,39 @@ namespace Minnow.Longline
                 "Haul up the weight","Stow the weight","Haul the line","Lift the fish aboard","Unhook the fish","Pick up the fish","Coil the line"})
                 Check(guest.Tips.Contains(tip),"never shown: "+tip);
             Log($"Guest trip: {guest.Orders} accepted orders, one rejoin, {b.Kit.Cod} cod, largest packet {Guest.Largest} bytes");
+        }
+        // The tutorial in LineTutorial.cs: one player works the line and nobody steers. Every step comes up once, in order.
+        // The first time the script hooks the marker as soon as it can. The second time it waits until the boat has drifted off and had to come back.
+        static void Lesson(){Lesson(60);Lesson(220);Lesson(60,true);}
+        // soak: seconds the script leaves the line down. giveUp: it gives the first line up while hauling, and has to start over.
+        static void Lesson(float soak,bool giveUp=false)
+        {
+            var plan=LineTutorial.Make(new Watch(),()=>null);
+            var b=new Boat(plan.Start.Value,plan.Heading);b.W.Leave(2);var player=new Guest(b,1){Soak=soak};
+            var lesson=LineTutorial.Make(b.W,()=>b.Kit);
+            int at=-1;string log="";                  // Step last seen, and each step with the second it came up.
+            for(int i=0;i<60000 && !lesson.Finished;i++)
+            {
+                player.Step();b.Step();lesson.Step(b.H.Pose);
+                if(giveUp && b.Kit.Gear.Stage==Stage.Haul)
+                {
+                    giveUp=false;b.Do(1,Act.Inspect);b.Do(1,Act.Abandon);
+                    lesson.Step(b.H.Pose);
+                    Check(lesson.At==0 && lesson.Now.Fact==null && lesson.Now.Pin()==LineRig.Control && Tip(b.Kit.Gear,false)=="Set up a fresh line","a line given up starts the tutorial over, and the card says how");
+                    at=0;log+="given up, ";
+                }
+                if(lesson.At==at)continue;
+                // The last fish is usually on ice before the line is all in, so that step passes at once.
+                Check(lesson.At==at+1 || lesson.At==at+2 && lesson.Steps[at+1].Goal=="Ice the last fish",$"tutorial went from step {at+1} to {lesson.At+1}: {log}");
+                at=lesson.At;log+=$"{i/50} s {lesson.Now?.Goal??"done"}, ";
+            }
+            var s=b.Kit.Gear;
+            Check(lesson.Finished,$"tutorial stuck in {s.Stage}/{s.Phase}/{s.Recovery}, drive {s.Drive}, load {s.Load:F0}, marker {KitGuide.Gap(s,s.B):F1} m, path {b.W.Path?.Status(null)} {b.W.PathOver}: {log}");
+            Check(b.Kit.Cod+b.Kit.Halibut>0,"no fish in the tutorial");
+            b.Step();Check(b.W.Path==null && b.W.Throttle==0,"she is the player's again");
+            foreach(var step in lesson.Steps)
+                Check(step.Goal.Split(' ').Length<=5 && (step.Fact==null || step.Fact.Split(' ').Length<=8),"too long: "+step.Goal);
+            Log("Tutorial: "+log);
         }
     }
 }
