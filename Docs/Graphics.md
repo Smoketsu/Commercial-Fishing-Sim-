@@ -1,6 +1,6 @@
 # Graphics levels
 
-**Settings → View** has **Graphics** (Low, Medium, High) and **Motion blur**. They work in the main menu and during a trip, and count from the next frame. Each player has their own, and the waves are the same for everyone.
+**Settings → View** has **Graphics** (Low, Medium, High) and **Motion blur**. They work in the main menu and during a trip, and count from the next frame. Each player has their own, and the waves, fog and mist are the same for everyone, so nobody sees a swimmer sooner on Low.
 
 **Status:** the rules are tested without Unity. The picture and the speed still need a Unity run.
 
@@ -34,7 +34,7 @@ Until a player picks a level, the game picks one from the graphics card: Low for
 | `extras` | `Runtime/SeaTrial.Graphics.cs` | The parts of the picture `Extras` stands for |
 | `shadowRules` | `Runtime/SeaTrial.Graphics.cs` | Holds the shadow layers and reach. Off on High |
 | `maxQueuedFrames` | `Runtime/SeaTrial.Graphics.cs` | Finished frames that may wait for the card. 1, so the mouse shows sooner |
-| `size` in `EnableWater` | `Editor/TrialBuilder.cs` | Lets the project draw a smaller picture, between 50% and 100%. **Generate Sea Trial again**, or every level draws at full size |
+| `size` in `EnableWater` | `Editor/TrialBuilder.cs` | Lets the project draw a smaller picture, between 50% and 100%. **Generate Sea Trial again**, or a build stops with a message |
 
 ## Tests
 
