@@ -476,7 +476,8 @@ namespace Minnow
                 return;
             }
             ClearReturn();
-            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting;
+            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it.
+            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && Region.Now.Id!=RegionId.IceStrait;
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if(idle)
             {

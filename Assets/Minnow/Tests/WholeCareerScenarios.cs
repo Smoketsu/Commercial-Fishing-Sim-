@@ -11,13 +11,18 @@ namespace Minnow
     {
         static void CareerWhole()
         {
+            var worked=new HashSet<(Boat,RegionId,MarketFish)>(); // Every job any of the companies did.
             foreach(int seats in new[]{2,4,6})
             {
-                var c=new CareerRun(seats);
+                var c=new CareerRun(seats,worked);
                 try{c.Play();}
                 catch(Exception e){throw new Exception($"crew of {seats}, contract {c.P.Book.Period} day {c.P.Book.Days.Count}, ${c.P.Book.Cash}: {e.Message}",e);}
                 finally{c.Dispose();}
             }
+            foreach(var job in new[]{(Boat.TinMinnow,RegionId.GullInlet,MarketFish.Mackerel),(Boat.TinMinnow,RegionId.BellBank,MarketFish.Herring),
+                (Boat.BlueHeron,RegionId.GullInlet,MarketFish.Herring),(Boat.BlueHeron,RegionId.BellBank,MarketFish.Herring),
+                (Boat.BlueHeron,RegionId.IceStrait,MarketFish.Herring),(Boat.Northbound,RegionId.GullInlet,MarketFish.KingCrab)})
+                Check(worked.Contains(job),"never worked "+job+", only "+string.Join(" ",worked));
         }
         sealed class CareerRun : IDisposable
         {
@@ -27,10 +32,12 @@ namespace Minnow
             readonly HashSet<(Boat,RegionId,MarketFish)> fished=new HashSet<(Boat,RegionId,MarketFish)>(); // Jobs the scripted crews have worked.
             int opened;                        // Times the save was opened. Also the seed for the days that follow.
             int cash=200;                      // The test's own count of the company's money.
+            readonly HashSet<(Boat,RegionId,MarketFish)> worked; // The same for every crew size together. Belongs to the caller.
             public Payday P;
             string Save=>Path.Combine(folder,"company");
-            public CareerRun(int seats)
+            public CareerRun(int seats,HashSet<(Boat,RegionId,MarketFish)> worked)
             {
+                this.worked=worked;
                 Directory.CreateDirectory(folder);
                 // Fixed profiles, because the first one decides which offers the company gets.
                 crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,7,new byte[8])).ToArray();
@@ -80,10 +87,7 @@ namespace Minnow
                     crab=P.Book.Continue && P.Book.Contract.Fish==MarketFish.KingCrab;
                     Check(P.Book.Stage!=TripStage.Failed,"company lost");
                 }
-                foreach(var job in new[]{(Boat.TinMinnow,RegionId.GullInlet,MarketFish.Mackerel),(Boat.TinMinnow,RegionId.BellBank,MarketFish.Herring),
-                    (Boat.BlueHeron,RegionId.GullInlet,MarketFish.Herring),(Boat.BlueHeron,RegionId.BellBank,MarketFish.Herring),
-                    (Boat.Northbound,RegionId.GullInlet,MarketFish.KingCrab)})
-                    Check(fished.Contains(job),"never worked "+job);
+                worked.UnionWith(fished);
                 Check(P.Book.Members.All(m=>m.Training.Has(Gear.Boots) && m.Training.Has(Gear.Coat) && m.Training.Rank.Any(r=>r>0)),"nobody was left without gear or a skill");
             }
             void Shop()

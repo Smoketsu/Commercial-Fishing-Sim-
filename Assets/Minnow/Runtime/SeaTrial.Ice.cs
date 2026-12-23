@@ -6,7 +6,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // Freezing trips in the main game. Core/IceStrait owns the ice on the host.
-    // This file starts the Ice Strait practice, carries orders and ice between players, and shows keys and prompts.
+    // This file starts the Ice Strait practice, freezes the trips of contracts that ask for it, carries orders and ice between players, and shows keys and prompts.
     public sealed partial class SeaTrial
     {
         public const ushort IcePracticeProtocol=235;
@@ -20,8 +20,7 @@ namespace Minnow
         float nextIceWork;            // Unscaled time in seconds when a held button may act again.
 
         // Spray freezes to the boat on this trip. Host only.
-        // shortcut: only the practice freezes, add the signed contract's weather when contracts carry one.
-        bool Freezing=>icePractice;
+        bool Freezing=>icePractice || company!=null && company.Book.Contract.Weather==TripWeather.Freezing;
         IceState IceNow=>iceSeen!=null && iceSeen.Sea==latest.Epoch && iceSeen.Attached.Length==BoatIce.Plan.Patches.Length?iceSeen:null;
         public IceState LatestIce=>iceSeen;
 
@@ -121,7 +120,7 @@ namespace Minnow
             if(aim<0 && (h.Has || Deck.Big) && !string.IsNullOrWhiteSpace(fallback))return fallback;
             return IceGuide.Hint(s,h,aim,self.Pos)??fallback;
         }
-        // The bigger boats' readouts share the column and start below these two.
+        // The deck, net and longline readouts share the column and start below these two.
         void IceHud(float w)
         {
             var s=IceNow;
@@ -146,16 +145,15 @@ namespace Minnow
             if(clip)Spot(clip,latest.At(slot).Pos+V.UnitY,.8f,Bus.Gear,null);
         }
         bool HoldingIceTool{get{var s=IceNow;int seat=LineSeat()-1;return s!=null && seat>=0 && s.Hands[seat].Has;}}
-        // Swaps Gull Inlet's coast for this one. Runs before Gull Inlet's scenery is drawn.
-        // shortcut: only the practice swaps, use the region switch for contracts once it is merged.
+        // Shows this coast while the boat is here. Kept once built, because building it again would take seconds.
         void ShowIceCoast()
         {
-            if((iceCoast!=null && iceCoast.Shown)==icePractice)return;
+            bool here=Region.Now.Id==RegionId.IceStrait;
+            if((iceCoast!=null && iceCoast.Shown)==here)return;
             if(iceCoast==null)iceCoast=new IceScenery(iceSurfaces);
-            iceCoast.Show(icePractice);
-            if(!inlet)return;
-            inlet.scenery=!icePractice;
-            foreach(var solid in inlet.GetComponentsInChildren<Collider>(true))solid.enabled=!icePractice;
+            iceCoast.Show(here);
         }
+        // The crew may be on its way here, so have the coast ready.
+        void ExpectIceCoast(){if(iceCoast==null)IceScenery.Prepare();}
     }
 }

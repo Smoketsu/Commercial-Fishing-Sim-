@@ -115,7 +115,7 @@ namespace Minnow
             try
             {
                 Region.Use(RegionId.IceStrait);
-                Check(Region.Now.Code==IceStrait.Id && !Region.Now.Open && Region.Now.From==4,"Region row");
+                Check(Region.Now.Code==IceStrait.Id && Region.Now.Open && Region.Now.From==4,"Region row");
                 Check(!CrabGround.Here,"Gull Inlet's crab grounds");
                 Check(Soundings.Depth(IceStrait.Cove)==IceStrait.Map.Depth(IceStrait.Cove) && Soundings.Leg(IceStrait.Routes[0][0],IceStrait.Routes[0][1]),"Depth and coast");
                 var watch=new Watch();watch.EnableGrounds(83);
@@ -127,6 +127,11 @@ namespace Minnow
             }
             finally{Region.Use(RegionId.GullInlet);}
             Check(new StormFront(0,0).Sea(V.Zero)==0,"Gull Inlet keeps its calm");
+            // Offered from contract four, always with freezing weather, and never for crab.
+            Contract[] Desks(int period)=>Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),period,4,600,x=>x==Installation.Heron))
+                .Where(o=>o.Region==RegionId.IceStrait).ToArray(); // Ice Strait jobs on 60 desks. period: contract to be signed.
+            var jobs=Desks(4);
+            Check(Desks(3).Length==0 && jobs.Length>=30 && jobs.All(o=>o.Weather==TripWeather.Freezing && o.Fish!=MarketFish.KingCrab),"Ice Strait jobs "+jobs.Length);
         }
         // The drawn shore stays on the charted one, so nobody hits ice they cannot see or sails through a hill.
         static void IceStraitShapes()

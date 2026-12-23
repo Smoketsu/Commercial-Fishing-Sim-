@@ -40,7 +40,7 @@ namespace Minnow
                 Fish=new[]{MarketFish.Herring},
                 Weather=new[]{TripWeather.Unsettled,TripWeather.Rough},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,true)}},
-            new Region{Id=RegionId.IceStrait,Code="q4.ice-strait.01",Name="Ice Strait",From=4,
+            new Region{Id=RegionId.IceStrait,Code="q4.ice-strait.01",Name="Ice Strait",From=4,Open=true,Share=80,
                 Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},
                 Weather=new[]{TripWeather.Freezing}},
         };

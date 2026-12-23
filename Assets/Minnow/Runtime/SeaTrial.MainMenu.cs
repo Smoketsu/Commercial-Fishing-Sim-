@@ -384,7 +384,7 @@ namespace Minnow
                 case "NETS":host=HostNetFishing;join=()=>Connect(false,netRig:true,catching:true);break;
                 case "LONGLINE":host=HostLineTrial;join=()=>Connect(false,lineRig:true);break;
                 case "BLUE HERON":host=HostHeronTrial;join=()=>Connect(false,boat:Boat.BlueHeron);break;
-                case "ICE STRAIT":host=()=>HostIceTrial(Boat.TinMinnow);join=JoinIceTrial;break;
+                case "ICE STRAIT":ExpectIceCoast();host=()=>HostIceTrial(Boat.TinMinnow);join=JoinIceTrial;break;
                 case "NORTHBOUND":host=HostNorthboundTrial;join=()=>Connect(false,boat:Boat.Northbound);break;
             }
             if(Press("Start"))Begin(host);

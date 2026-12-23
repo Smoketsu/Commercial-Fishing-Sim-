@@ -71,7 +71,7 @@ namespace Minnow
             var s=Crab;
             if(s==null)return;
             shipColumn=w-ShipWidth-18;
-            float y=ShipTop;
+            float y=ColumnTop;
             if(!net.IsServer && Time.unscaledTime-shipReceived>.45f){ShipRow(ref y,"DECK   Link lost",true);return;}
             int aboard=0;foreach(var p in s.Pots)if(p.State==CrabPotState.Aboard)aboard++;
             if(s.Rail>=0)ShipRow(ref y,"POT   "+CrabGuide.Pot(s),s.TooFast || !s.Power);

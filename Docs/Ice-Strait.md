@@ -1,10 +1,18 @@
 # Ice Strait
 
-A cold sound between two coasts, split by Anvil Island. The wind blows in from the open east at 070°. Spray freezes to the boat here, and the crew knocks it off. For now it is a practice trip of its own. It stays off the contract desk (`Open` is false) until contracts can send a crew here.
+A cold sound between two coasts, split by Anvil Island. The wind blows in from the open east at 070°. Spray freezes to the boat here, and the crew knocks it off. Contracts send crews here from contract four, and it is also a practice trip of its own.
 
-**Status:** passes the portable checks and compiles without Unity. Tin Minnow and the Blue Heron have been played here by the scripted two-window run. The Northbound has not been run in Unity here yet.
+**Status:** passes the portable checks and compiles without Unity. Tin Minnow and the Blue Heron have been played here by the scripted two-window run. The Northbound and the contract trips have not been run in Unity here yet.
 
-**To play:** in the main menu choose **Practice → Ice Strait**, then **Start**, or **Start on the Blue Heron**. Guests type the host's join code or IPv4 address on the same page, then choose **Join a friend's practice**. The seed box sets the day's fish and squall. Nothing is saved.
+**To play:** in the main menu choose **Practice → Ice Strait**, then **Start**, **Start on the Blue Heron** or **Start on the Northbound**. The last one shows only when the scene was generated with her model. Guests type the host's join code or IPv4 address on the same page, then choose **Join a friend's practice**. The seed box sets the day's fish and squall. Nothing is saved.
+
+## Contracts
+
+- The captain can sign for mackerel, herring, cod or halibut here from contract four. Every one of these contracts has `Freezing` weather: squalls as in Gull Inlet, and ice on the boat.
+- `Region.Share` is 80. The nearest herring are about 380 m from the pier, the nearest cod 220 m and the nearest halibut about 1,000 m, and somebody has to clear ice. Worked out from the chart, not measured with players.
+- There are no crab here. A company with two big boats can still bring the Northbound.
+- Gull Inlet's quay is hidden here, because the pier fills the same place. Its red and green berth markers go with it.
+- Working the coast out takes seconds, so it starts on another thread as soon as an Ice Strait contract is on the desk or its practice page is open. The first visit waits only for what is left.
 
 ![Chart of Ice Strait. Pink water takes the full wind and blue water is sheltered.](IceStrait/Chart.png)
 
@@ -129,7 +137,11 @@ On the Northbound ice forms only on the working deck, between her house and her 
 | `IceState.Grams`, `Pull` | | All ice aboard, and its sideways pull in kg·m |
 | `IceState.MostBytes`, `BoatByte`, `BoatShift` | 530, 8, 3 | Largest packet, the byte that names the boat, and the lowest of its two bits there |
 | `IceState.BoatOf(raw)` | | The boat a packet was written on, or none if it is damaged |
-| `ShipTop` | 96, or 170 with ice | Top of a bigger boat's readouts, below the two ice tiles. Screen units |
+| `ColumnTop` | 96, or 170 with ice | Top of the deck, net and longline readouts, below the two ice tiles. Screen units |
+| `Freezing` | | Spray freezes on this trip: the practice, or a contract with that weather. Host only |
+| `IceScenery.Prepare`, `drawing` | | Starts working the coast out on another thread, and that work until the coast is built |
+| `IceScenery.Part` | | One mesh of it: `Surface`, `Points`, `Normals` and `Uv` |
+| `ExpectIceCoast` | | Calls `Prepare` unless the coast is already built |
 | `CrabGround.Here` | | True in Gull Inlet, the only region with crab grounds |
 | `Watch.Ice`, `IceHands`, `IceChanged`, `IceWash`, `IceSpray` | | The host's live copies of the same things |
 | `IcePracticeProtocol` | 235 | Network version of this practice |
@@ -145,7 +157,7 @@ On the Northbound ice forms only on the working deck, between her house and her 
 
 They cover both channels and the cove being wide enough, depth matching the coast, the north channel being shorter and windier, the cove being calm, every school staying afloat and off land for a minute, rods ignoring net and bottom fish, and the region switch. They also cover the drawn coast staying on the charted one.
 
-`BoatIce` checks run on all three boats: every patch can be reached and cleared from the deck, tools, growth and shelter, flooding against one pump, the network packet, and prompts that match what the host allows. `IceStraitSmoke` is the Play Mode test. It hosts each boat, breaks ice and checks that Gull Inlet comes back afterwards.
+`BoatIce` checks run on all three boats: every patch can be reached and cleared from the deck, tools, growth and shelter, flooding against one pump, the network packet, and prompts that match what the host allows. `IceStraitSmoke` is the Play Mode test. It hosts each boat, breaks ice and checks that Gull Inlet comes back afterwards. `NetIceStrait` works Tin Minnow's net on the two nearest herring grounds, and `CareerWhole` takes the Blue Heron here on a contract.
 
 `python Tools/IceTrip/pair.py` starts two windows of a development build, for each boat. `--boat Northbound` runs one boat only. A scripted guest takes a mallet, clears one rail, drops out and comes back. The script then compares the ice both windows see, and saves reports and pictures in `Build/IceTrip`. `--exe`, `--port` and `--output` name the built game, the port (17927 unless changed) and the folder for reports. It presses no keys, so the prompts and the pusher still need a person.
 

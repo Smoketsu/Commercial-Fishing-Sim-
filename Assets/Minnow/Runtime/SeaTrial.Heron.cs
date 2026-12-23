@@ -179,7 +179,7 @@ namespace Minnow
             if(Plant==null)return;
             bool stale=!net.IsServer && Time.unscaledTime-shipReceived>.45f;
             shipColumn=w-ShipWidth-18;
-            float y=ShipTop;
+            float y=ColumnTop;
             void Row(string text,bool alarm)=>ShipRow(ref y,text,alarm);
             string gear=stale?"Link lost":ShipGuide.Net(shipSeen);
             Row("NET   "+gear,stale || shipSeen.Escaped || Plant.NetTime>0 && (!Plant.Power || Mathf.Abs(Plant.Knots)>=3.5f));
@@ -199,7 +199,7 @@ namespace Minnow
             if(loose>0)Row(loose+(loose==1?" loose crate below":" loose crates below"),true);
         }
         const float ShipWidth=316; // Same column as the line kit and voice tiles.
-        float ShipTop=>IceNow!=null?170:96; // Top of the first readout. The two ice tiles come before it.
+        float ColumnTop=>IceNow!=null?170:96; // Top of the first readout of the deck, net or longline. The two ice tiles come before it.
         float shipColumn;          // Left edge of that column on this screen.
         // One readout of the working deck. y: its top, moved on for the next one.
         void ShipRow(ref float y,string text,bool alarm)
