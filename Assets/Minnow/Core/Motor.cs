@@ -3,7 +3,7 @@ using V = System.Numerics.Vector3;
 
 namespace Minnow
 {
-    public enum Mode : byte { Deck, Air, Swim, Climbing, Helm, Towed, Stagger, Down, Held, Ghost, Ashore }
+    public enum Mode : byte { Deck, Air, Swim, Climbing, Helm, Towed, Stagger, Down, Held, Ghost, Ashore, Ski }
     [Flags] public enum Buttons : byte { Sprint=1, Duck=2, Jump=4, Brace=8, Reel=16, Grip=32, Ease=64, Work=128 }
     public struct Command
     {
@@ -45,7 +45,8 @@ namespace Minnow
         public bool Holding => Partner!=0 && Mode!=Mode.Held;
         public bool Local => Mode==Mode.Ghost || Mode==Mode.Deck || Mode==Mode.Helm || Mode==Mode.Climbing || Mode==Mode.Down || Mode==Mode.Held || Mode==Mode.Stagger;
         public bool Afoot => Mode==Mode.Deck || Mode==Mode.Ashore; // Walking, at sea or in port.
-        public V World(Frame frame) => Local ? frame.World(Pos) : Pos;
+        public bool FromBow => Local || Mode==Mode.Ski; // Yaw is measured from the bow, not from north.
+        public V World(Frame frame) => Local ? frame.World(Pos) : Mode==Mode.Ski ? Ski.World(frame,Pos) : Pos;
         public float Height => Mode==Mode.Down ? .68f : Mode==Mode.Held ? 1.22f : Duck==1 ? 1.16f : 1.78f;
         public void KnockDown()
         {
@@ -85,6 +86,7 @@ namespace Minnow
                 return;
             }
             if (s.Mode==Mode.Helm || s.Mode==Mode.Towed || s.Mode==Mode.Held) return;
+            if (s.Mode==Mode.Ski) {Ski.Step(ref s,input,previous,now);return;}
             if (s.Mode==Mode.Down)
             {
                 if (s.Recovery==0 || --s.Recovery==0) s.Board(s.Pos);

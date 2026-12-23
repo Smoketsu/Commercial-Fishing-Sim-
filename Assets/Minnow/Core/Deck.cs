@@ -48,7 +48,7 @@ namespace Minnow
         }
     }
 
-    public enum Fixture { None, Helm, Ballast, Ring, Ladder, Lamp, Ice, Hatch, Chart }
+    public enum Fixture { None, Helm, Ballast, Ring, Ladder, Lamp, Ice, Hatch, Chart, Board }
     public readonly struct Interaction
     {
         public readonly Fixture Kind;
@@ -102,7 +102,8 @@ namespace Minnow
             new Interaction(Fixture.Helm,new V(0,0,2.57f),1.37f),
             new Interaction(Fixture.Ring,new V(1.64f,0,-5.31f),1.52f),
             new Interaction(Fixture.Hatch,new V(0,0,-3.33f),.88f),
-            new Interaction(Fixture.Ice,IceStation.UsePoint,.86f)
+            new Interaction(Fixture.Ice,IceStation.UsePoint,.86f),
+            new Interaction(Fixture.Board,new V(-1.64f,0,-5.31f),1.2f)
         };
         static Block[] Build()
         {

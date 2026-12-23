@@ -56,6 +56,7 @@ namespace Minnow
             {
                 b.Pos=V.Lerp(a.Pos,b.Pos,t);
                 b.Yaw=UnityEngine.Mathf.LerpAngle(a.Yaw,b.Yaw,t);
+                if (b.Mode==Mode.Ski) b.Velocity=V.Lerp(a.Velocity,b.Velocity,t); // Their lean follows it.
             }
             return b;
         }
