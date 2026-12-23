@@ -74,7 +74,10 @@ In a practice session, **Left Ctrl + F2** plays it on the host. The host can pre
 | `Recovery.Home` | true or false | The day ran out, so the shot has no tug and no line |
 | `speed` | 5 m/s | The boat's speed |
 | `Recovery.Cut` | 4.6 s | When the second shot starts. The lens and the words under the picture change then too |
-| `size` | 1, 1.35 or 2.2 | How much further off the camera is for Tin Minnow, the Blue Heron and the Northbound |
+| `size` | 1, 1.35 or 2.2 | How much further off the camera is for Tin Minnow, the Blue Heron and the Northbound, also in the sinking and the tug's tow. A bigger boat sinks deeper by the same share |
+| `afloat` | 0.8, 1.3 or 1.06 m | Height of each boat's deck above flat water. The sinking and the tug's tow use it too |
+| `Recovery.Bow` | m | Where the tow line is fast on this boat's bow. The rescue launch uses the same place |
+| `ahead` | 0, 2.26 or 9.26 m | How much further forward that is than on Tin Minnow, so the tug keeps the same distance |
 | `travel` | m | How far the boat has run |
 | `Wake` | 0.85 | Strength of the foam along her sides, 0 to 1 |
 | `Eye`, `Focus`, `Fade` | m, m, 0 to 1 | Where the camera is, what it looks at, and how black the picture is |
