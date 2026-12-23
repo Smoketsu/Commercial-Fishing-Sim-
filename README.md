@@ -33,7 +33,7 @@ In the all-trials build, press Left Ctrl + Left Shift + M twice to go back to th
 **With a crew.** A company needs at least two players to leave the pier.
 
 1. Enter a callsign and a save slot name. One player chooses **Host company** and the rest choose **Join crew**. Use the same slot and callsign to resume later.
-2. At the pier, choose the captain, pick a training job in the locker and turn on your microphone if you want voice. The captain signs the sales target.
+2. At the pier, choose the captain, pick a training job in the locker and turn on your microphone under **Crew voice** if you want voice. The game remembers that choice. The captain signs the sales target.
 3. You have 21 minutes at sea each day, and three days to reach the first target. Look for diving gulls, or hold **N** at the chart table left of the wheel to scan.
 4. Come back inside the four lamps below 2 knots and press **M** to tie up. Hold **H** until the sale confirms.
 5. The captain enters every wage, including $0, then reviews and signs. Training and gear are available again before the next day.
@@ -108,7 +108,7 @@ E also works the light switch just inside the port side of the cabin, and in pra
 | --- | --- |
 | Hold N | Scan at the chart table, or watch the gauges at the wheel or open stern hatch |
 | Middle mouse | Tap to mark a station or share a chart contact. Hold and drag to give an order |
-| Hold V | Talk on the crew radio, once your microphone is on |
+| Hold V | Talk on the crew radio, once your microphone is on. Without V, crew within 18 m hear you, quieter with distance. See [crew voice](Docs/Voice.md) |
 | M inside the lamps | Tie up below 2 knots, or cast off again. The clock keeps running |
 | Hold H while tied | Sell the catch and end the day. Release early to cancel |
 
