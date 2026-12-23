@@ -216,7 +216,7 @@ namespace Minnow
             Says("Take fish from the well to the ice",HaulPhase.Pocket,free,s=>s.Herring=3);
             Says("Shift + LMB  Haul the last net in",HaulPhase.Pocket,hand,s=>s.Herring=3);
             // Alone. Steered without the wheel in hand means the autopilot steers.
-            const string draw="Alone? Draw a path on the chart (P)";
+            const string draw="Alone? Draw a path at the chart table";
             foreach(var phase in new[]{HaulPhase.Ready,HaulPhase.Setting})
                 foreach(var n in new[]{steer,With(hand,steered:false),With(free,steered:false)})Says(draw,phase,n,null,1);
             Says("LMB  Pay out beside the school",HaulPhase.Ready,hand,null,1);

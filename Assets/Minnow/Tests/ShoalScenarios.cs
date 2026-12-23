@@ -518,9 +518,9 @@ namespace Minnow
             Check(w.Risk.Water.Holes==0,"no damage so far");
             w.Tick(none,At(5),At(5),sea);Check(w.Risk.Water.Holes!=0,"a second strike opens a seam");
             // Words for the crew. A held boat stays held while a swell lifts her.
-            Check(Shoals.Advice(true,false,0,true,false)=="Hard aground · O  Call a tow","held and lifted");
-            Check(Shoals.Advice(true,true,1,false,true)=="Hard aground · Wait for the launch to clear","last launch still near");
-            Check(Shoals.Advice(false,true,1,true,false)=="Aground · Go astern, or O  Call a tow" && Shoals.Advice(false,true,-1,false,false)=="Aground · Go ahead","away from the end that touches");
+            Check(Shoals.Advice(true,false,0,true,false)=="Hard aground    O  Call a tow","held and lifted");
+            Check(Shoals.Advice(true,true,1,false,true)=="Hard aground: wait for the launch","last launch still near");
+            Check(Shoals.Advice(false,true,1,true,false)=="Aground: go backward    O  Call a tow" && Shoals.Advice(false,true,-1,false,false)=="Aground: go forward","away from the end that touches");
             Check(Shoals.Advice(false,false,0,true,false)==null,"afloat");
             Check(Shoals.Touches(At(0),Soundings.Depth,out V bow) && bow.Z>0,"bow on the beach");
             var backed=new Frame(At(0).Origin,Quaternion.CreateFromYawPitchRoll(PI/2,0,0),V.Zero,V.Zero,V.Zero);

@@ -145,7 +145,7 @@ namespace Minnow
             bool fits=s.Mackerel>0 && s.RoomMackerel>0 || s.Herring>0 && s.RoomHerring>0; // Some fish in the well still have a box to go in.
             const string wheel="Someone must take the wheel";
             if(solo && (!alone || !n.Steered || n.Job==NetJob.Skipper) && (s.Phase==HaulPhase.Ready && !fits || s.Phase==HaulPhase.Setting && !n.Ready))
-                return alone?"Alone? Draw a path on the chart (P)":"Needs two: one steers, one hauls";
+                return alone?"Alone? Draw a path at the chart table":"Needs two: one steers, one hauls";
             switch(s.Phase)
             {
                 case HaulPhase.Spare:return $"Spare net ready in {(s.Spare+49)/50} s";

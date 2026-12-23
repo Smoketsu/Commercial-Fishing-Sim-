@@ -160,6 +160,8 @@ namespace Minnow
             if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
             crabber.Show(deck,smooth,world,self,me,sea);
         }
+        // blows: every mark on the Northbound's hull, or null.
+        public void ShowDents(HullBlows blows)=>crabber?.Dents.Show(blows);
         [Range(0,1.5f),Tooltip("Tin Minnow wheel and gauge lighting in low light. Set to zero to compare.")]
         public float helmDimmer=1;
         public float HelmLevel {get;private set;}
