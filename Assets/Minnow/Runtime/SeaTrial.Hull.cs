@@ -39,7 +39,9 @@ namespace Minnow
         {
             if(Time.unscaledTime<bottomQuiet)return;
             PrepareDangerAudio();
-            warning.PlayOneShot(crash,.8f);Caption("Hull struck",2);
+            warning.PlayOneShot(crash,.8f);
+            // Those two tell the crew more, so they stay on screen.
+            if(Time.unscaledTime>=captionEnd || caption!="Depth alarm" && caption!="Keel strikes bottom")Caption("Hull struck",2);
             bottomQuiet=Time.unscaledTime+3;
         }
     }
