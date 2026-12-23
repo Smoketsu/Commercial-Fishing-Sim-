@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Minnow
@@ -45,12 +46,24 @@ namespace Minnow
         readonly GloveHand[] grasp=new GloveHand[2]; // Bends each of them. Made when first needed.
         int epoch;
         // The hands have their own place in the scene, because they also hold things on boats without rods.
+        readonly List<GameObject> stowed=new List<GameObject>(); // What Shoals switched off, for Draw to switch on again.
+        // On a boat without rods: only the feeding schools and their gulls.
+        public void Shoals(Snapshot world,Ocean ocean,Camera eyes)
+        {
+            gameObject.SetActive(true);if(hands)hands.gameObject.SetActive(false);
+            if(stowed.Count==0)
+                foreach(Transform part in transform)
+                    if(part.gameObject.activeSelf && System.Array.IndexOf(schools,part)<0){part.gameObject.SetActive(false);stowed.Add(part.gameObject);}
+            DrawSchools(world.Fishing,ocean,eyes.transform.position);
+        }
         public void Hide(){gameObject.SetActive(false);if(hands)hands.gameObject.SetActive(false);}
 
         public void Draw(Snapshot world,Sailor self,ShipView view,Ocean ocean,Camera eyes,bool winding)
         {
-            if(!gameObject.activeSelf || epoch!=world.Epoch)
+            if(!gameObject.activeSelf || epoch!=world.Epoch || stowed.Count>0)
             {
+                foreach(var part in stowed)part.SetActive(true);
+                stowed.Clear();
                 foreach(var rig in rods) rig.playback=default;
                 gameObject.SetActive(true);
                 epoch=world.Epoch;
