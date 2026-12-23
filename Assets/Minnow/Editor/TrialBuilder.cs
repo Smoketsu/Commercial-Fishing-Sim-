@@ -200,6 +200,7 @@ namespace Minnow.Editor
             var exposure=Component<Exposure>(profile);
             exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(12.6f);
             var fog=Component<Fog>(profile);
+            Component<IndirectLightingController>(profile).indirectDiffuseLightingMultiplier.Override(1); // Not the sea's brighter shade: the menu's colours were matched to its picture without it.
             fog.enabled.Override(true);fog.meanFreePath.Override(1800); // Metres until two thirds is lost in haze.
             Component<Tonemapping>(profile).mode.Override(TonemappingMode.None); // The picture's colours are final.
             foreach(var item in profile.components)EditorUtility.SetDirty(item);
@@ -243,6 +244,8 @@ namespace Minnow.Editor
             exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(12.6f);
             var fog=Component<Fog>(profile);
             fog.enabled.Override(true);fog.meanFreePath.Override(2100);
+            // Strengthens the sky's soft light, which is all that lights the shade. At 1, shaded cliffs and the deck at dusk are nearly black. Sunlight stays the same.
+            Component<IndirectLightingController>(profile).indirectDiffuseLightingMultiplier.Override(3);
             foreach (var item in profile.components) EditorUtility.SetDirty(item);
             var light=sea.sun=new GameObject("Sun").AddComponent<Light>();
             light.type=LightType.Directional;
