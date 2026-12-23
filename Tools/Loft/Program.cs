@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -237,6 +238,44 @@ foreach(int side in new[]{-1,1})
     }
 }
 Console.WriteLine($"PASS  {2*Loft.Ports.Length} open passages and {panels} plating probes");
+
+// Two paints in one plane flicker in Unity. Look at the stern and bow from outside and above,
+// and fail when the surface seen shares its place with another finish facing the same way.
+// skins: every triangle of the hull and floor at either end, with its finish, facing and corners in deck metres.
+var skins=new List<(string Finish,Vector3 Normal,Vector3 A,Vector3 B,Vector3 C)>();
+foreach(string name in new[]{"Welded hull","Working deck"})
+    foreach(var batch in boat.Parts[name].Faces)
+        for(int i=0;i<batch.Value.Count;i+=3)
+        {
+            Vector3 pivot=boat.Parts[name].Pivot,a=batch.Value[i]+pivot,b=batch.Value[i+1]+pivot,c=batch.Value[i+2]+pivot;
+            if(MathF.Min(a.Z,MathF.Min(b.Z,c.Z))<-4.9f || MathF.Max(a.Z,MathF.Max(b.Z,c.Z))>5.3f)
+                skins.Add((batch.Key,Vector3.Normalize(Vector3.Cross(b-a,c-a)),a,b,c));
+        }
+int looks=0;                                        // Rays checked.
+void Look(Vector3 from,Vector3 along)               // from: ray start in deck metres. along: unit direction.
+{
+    // seen: visible-side hits on this ray, with distance in metres.
+    var seen=skins.Where(s=>Vector3.Dot(s.Normal,along)<-.001f && Hits(from,along*20,s.A,s.B,s.C))
+        .Select(s=>(s.Finish,s.Normal,Far:Vector3.Dot(s.A-from,s.Normal)/Vector3.Dot(along,s.Normal))).OrderBy(s=>s.Far).ToList();
+    looks++;
+    if(seen.Count==0) return;
+    var first=seen[0];                              // What the player sees.
+    foreach(var s in seen)
+        if(s.Finish!=first.Finish && s.Far-first.Far<.0005f && Vector3.Dot(s.Normal,first.Normal)>.9999f)
+            throw new Exception($"{first.Finish} and {s.Finish} flicker at {from+along*first.Far}");
+}
+// Steps are 23 to 29 mm, offset so that no ray runs along a seam.
+for(float x=-2.4137f;x<2.42f;x+=.0231f)
+{
+    for(float y=-1.713f;y<1.2f;y+=.0293f)
+    {
+        Look(new Vector3(x,y,-7),Vector3.UnitZ);
+        Look(new Vector3(x,y,9),-Vector3.UnitZ);
+    }
+    for(float z=-5.5713f;z<-4.95f;z+=.0231f) Look(new Vector3(x,3,z),-Vector3.UnitY);
+    for(float z=5.3013f;z<7.5f;z+=.0231f) Look(new Vector3(x,3,z),-Vector3.UnitY);
+}
+Console.WriteLine($"PASS  {looks} looks at stern and bow without flickering surfaces");
 
 for(int preset=0;preset<3;preset++)
 {
