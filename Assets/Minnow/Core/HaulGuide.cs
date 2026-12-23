@@ -135,7 +135,7 @@ namespace Minnow
             bool steers=n.Job==NetJob.Skipper,winch=n.Job==NetJob.Winch; // Which of the two jobs this player has now.
             if(s.Overboard)return "Get the swimmer aboard first";
             if(!s.Powered)return "No power to the winch";
-            if(n.Held>0)return s.Room(n.HeldKind)>0?"Take the fish to the ice chest":"No box for these. Throw them back";
+            if(n.Held>0)return s.Room(n.HeldKind)>0?"Take the fish to the ice chest":"Throw them back at the open ice chest";
             if(n.Crew<2 && s.Phase<=HaulPhase.Setting)return "Needs two: one steers, one hauls";
             if(s.Phase>=HaulPhase.Pursing && s.Phase<=HaulPhase.Gathering && steers)
                 return n.Throttle>.05f?"Put the engine in neutral":"Stay still while the net comes in";
@@ -172,7 +172,7 @@ namespace Minnow
                     if(s.Scoop>0 && s.InWell+s.Scoop<=NetHaul.WellFish)return "Tip the scoop when it is steady";
                     if(s.Scoop==0 && s.RoomMackerel+s.RoomHerring==0)return "No boxes left. Let the last fish go";
                     if(s.Scoop==0 && s.InWell+NetHaul.ScoopFish<=NetHaul.WellFish)return $"Scoop fish at the well, {s.Pocket} left";
-                    return fits?"Take fish from the well to the ice":"No box for these. Throw them back";
+                    return "Take fish from the well to the ice"; // With no box for them, the chest is also where they go over the side.
             }
             // The winch starts only on a fresh press, and its clutch slips while the pull is too high.
             string Pay(string job)=>n.Stuck?"Let go, then hold LMB":"LMB  "+job;

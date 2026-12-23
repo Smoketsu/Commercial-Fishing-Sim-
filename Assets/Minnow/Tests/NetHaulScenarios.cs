@@ -198,8 +198,8 @@ namespace Minnow
             void Full(HaulState s)=>s.RoomMackerel=s.RoomHerring=0;
             Says("Tip the scoop when it is steady",HaulPhase.Pocket,free,s=>{Full(s);s.Pocket=4;s.Scoop=4;});
             Says("No boxes left. Let the last fish go",HaulPhase.Pocket,free,s=>{Full(s);s.Pocket=4;});
-            Says("No box for these. Throw them back",HaulPhase.Pocket,With(free,held:2),s=>s.RoomHerring=0);
-            Says("No box for these. Throw them back",HaulPhase.Pocket,free,s=>{s.RoomHerring=0;s.Herring=8;s.Pocket=4;});
+            Says("Throw them back at the open ice chest",HaulPhase.Pocket,With(free,held:2),s=>s.RoomHerring=0);
+            Says("Take fish from the well to the ice",HaulPhase.Pocket,free,s=>{s.RoomHerring=0;s.Herring=8;s.Pocket=4;});
             Says("Take the winch, left rear corner",HaulPhase.Pocket,free,s=>{s.RoomHerring=0;s.Herring=3;}); // They stay in the well.
             Says("Take fish from the well to the ice",HaulPhase.Pocket,free,s=>s.Herring=3);
             Says("Shift + LMB  Haul the last net in",HaulPhase.Pocket,hand,s=>s.Herring=3);
