@@ -194,7 +194,7 @@ namespace Minnow
             if(!voiceSettings)return;
             var panel=new Rect(left+40,pageHigh-706,560,606); // Voice settings look the same here and in the menu at sea.
             MenuLook.Box(panel,MenuLook.Panel,16);
-            GUILayout.BeginArea(new Rect(panel.x+22,panel.y+16,panel.width-44,panel.height-32));
+            MenuLook.Area(new Rect(panel.x+22,panel.y+16,panel.width-44,panel.height-32));
             VoiceControls();
             GUILayout.EndArea();
         }

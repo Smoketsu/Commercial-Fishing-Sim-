@@ -46,7 +46,10 @@ namespace Minnow
             Assert.That(-sun.transform.forward.y,Is.InRange(.05f,.2f),"a low sun");
             // Weather that changes behind the menu must not show there, and must be there when the menu goes.
             trial.ocean.Set(0,1,1);
-            yield return null;yield return null;
+            // The weather writes its light while it changes, and the menu puts its own back later in each frame, before anything is drawn.
+            // This test looks in between, so it waits until the weather is done.
+            float wait=(trial.ocean.settings?trial.ocean.settings.lightSeconds:6)+.5f; // Seconds.
+            yield return new WaitForSeconds(wait);
             Assert.That(sun.intensity,Is.EqualTo(22000).Within(1),"the menu keeps its own light");
             scene.Hide();
             Assert.That(sun.intensity,Is.EqualTo(30000).Within(1),"the light of a cloudy day");

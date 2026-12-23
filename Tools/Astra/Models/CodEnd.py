@@ -1739,7 +1739,7 @@ def make_material():
     strand_color = mix(strand_color, (0.570, 0.350, 0.230), ramp(0.55, 1.0, yarn_variation))
     strand_color = mix(strand_color, (0.085, 0.170, 0.205), is_blue)
     strand_color = mix(strand_color, (0.088, 0.160, 0.085), is_olive)
-    strand_color = tint(strand_color, 0.92 + 0.52 * slow)
+    strand_color = tint(strand_color, (0.92 + 0.52 * slow) * (0.60 + 0.55 * yarn_seed) * (0.40 + 0.38 * yarn_round + 0.34 * fibre_round))  # dark gaps between the yarns of each rope end
     grime = (1.0 - ramp(0.002, 0.022, pz)) * (0.08 + 0.26 * ramp(0.35, 0.65, dirt))
     orange_color = mix(strand_color, (0.135, 0.120, 0.100), grime)
 
@@ -3843,14 +3843,16 @@ def lay_strand(clump, root_s, root_z, heading, run, half_width, trapped, double)
     guides = [slope] * (len(path) - 3) + [UP] * 3
 
     roll = r.random()
-    kind = 2 if half_width > 0.003 else 6 if roll < 0.06 else 9 if roll < 0.11 else 2
+    kind = 2 if half_width > 0.0100 else 6 if roll < 0.03 else 9 if roll < 0.06 else 2
     variation = clamp(clump["tone"] + r.uniform(-0.22, 0.22))
+    frays = [r.uniform(0.0, 0.70) for _ in range(3)]      # how far short of the end each point stops, 0 to 1
+    sway = [r.uniform(-0.45, 0.45) for _ in range(3)]      # how far each point leans sideways, in rope widths
     rows, along = [], r.uniform(0.0, 3.0)      # a random start keeps light and dark from lining up
 
     for j, p in enumerate(path):
         axis = unit(path[min(j + 1, len(path) - 1)] - path[max(j - 1, 0)])
         guide = unit(guides[j] - axis * guides[j].dot(axis))
-        flat = unit(axis.cross(guide)) * (half_width * (1.0 - 0.42 * j / (len(path) - 1)))
+        flat = unit(axis.cross(guide)) * (half_width * (1.0 - 0.25 * j / (len(path) - 1)))
         if j:
             along += (path[j] - path[j - 1]).length
         rows.append(([p] if j == len(path) - 1 else [p - flat, p + flat], guide, along))
@@ -3859,9 +3861,22 @@ def lay_strand(clump, root_s, root_z, heading, run, half_width, trapped, double)
         ids = [[body.vertex(q - g * 0.0007 if back else q) for q in pts] for pts, g, a in rows]
         for j in range(len(rows) - 1):
             low, high, a0, a1 = ids[j], ids[j + 1], rows[j][2], rows[j + 1][2]
+            if len(high) == 1:                   # the rope's end has come apart into three points of unequal length
+                (left, right), g = rows[j][0], rows[j][1]
+                edge = [left, left.lerp(right, 0.36), left.lerp(right, 0.68), right]
+                edge = [low[0]] + [body.vertex(q - g * 0.0007 if back else q) for q in edge[1:3]] + [low[1]]
+                for k in range(3):
+                    tip = path[-1].lerp(path[-2], frays[k]) + (right - left) * (0.30 * (k - 1) + sway[k])
+                    tip.z = max(0.0007, tip.z)
+                    face = [edge[k], edge[k + 1], body.vertex(tip - g * 0.0007 if back else tip)]
+                    co = [(a0, k / 3.0, variation), (a0, (k + 1) / 3.0, variation), (a1, (k + 0.5) / 3.0, variation)]
+                    if back:
+                        face.reverse(); co.reverse()
+                    body.face(face, kind, co)
+                    body.open_faces += 1
+                continue
             face = [low[0], low[1]] + list(reversed(high))
-            co = [(a0, 0.3, variation), (a0, 0.7, variation)]
-            co += [(a1, 0.7, variation), (a1, 0.3, variation)] if len(high) == 2 else [(a1, 0.5, variation)]
+            co = [(a0, 0.0, variation), (a0, 1.0, variation), (a1, 1.0, variation), (a1, 0.0, variation)]
             if back:
                 face.reverse(); co.reverse()
             body.face(face, kind, co)
@@ -3887,7 +3902,9 @@ def build_chafing_gear():
 
     weights = [c["share"] for c in clumps]
     queue = clumps * 2                           # two each first, so no stretch stays bare
-    while available() >= 7:
+    for _ in range(STRANDS):
+        if available() < 11:
+            break
         clump = queue.pop() if queue else r.choices(clumps, weights=weights)[0]
         root_s = clump["s"] + clamp(r.gauss(0.0, 0.55), -1.3, 1.3) * clump["root"]
         trapped = r.random() < 0.14
@@ -3898,9 +3915,9 @@ def build_chafing_gear():
         run = clump["run"] * r.uniform(0.55, 1.35)
         if r.random() < 0.07:
             run = r.uniform(0.19, 0.29)
-        half_width = r.uniform(0.0014, 0.0023)
+        half_width = r.uniform(0.0070, 0.0100)       # 15 to 20 mm: thinner breaks into specks at 5 m in a 720p window
         if r.random() < 0.30:                    # matted tufts fill in under the single strands
-            half_width = r.uniform(0.0032, 0.0056)
+            half_width = r.uniform(0.0100, 0.0130)
             run *= 0.72
         lay_strand(clump, root_s, root_z, clump["heading"] + r.gauss(0.0, 0.33), run,
                    half_width, trapped, not trapped and r.random() < DOUBLE_SHARE)
@@ -3914,6 +3931,7 @@ def build_chafing_gear():
 
 # The net keeps the triangles it had; only the chafing gear gets more.
 MAX_TRIANGLES = 14000
+STRANDS = 420            # wide enough to see from across the deck, so few are needed
 DOUBLE_SHARE = 0.0       # they lie face up on the deck, so their undersides are never seen
 hank_records = build_chafing_gear()
 

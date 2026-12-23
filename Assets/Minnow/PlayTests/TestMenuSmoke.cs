@@ -245,7 +245,8 @@ namespace Minnow
             yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
             var trial=SeaTrial.Active;
             if(!trial.view.northbound)Assert.Ignore("Generate the walkable Northbound first, then Sea Trial.");
-            Assert.That(trial.shelfScans && trial.shelfSurfaces.Length==WhiteShelfArt.Surfaces.Length+1,Is.True,"generate Sea Trial again");
+            var kit=Resources.Load<CoastSurfaces>(CoastSurfaces.Folder+RegionId.WhiteShelf); // Her textures.
+            Assert.That(kit && kit.scans && kit.materials.Length==WhiteShelfArt.Surfaces.Length+1,Is.True,"generate Sea Trial again");
             string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
             string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
             var open=System.Array.ConvertAll(Region.All,r=>r.Open); // As the game has them.
@@ -269,7 +270,7 @@ namespace Minnow
                 var coast=GameObject.Find("White Shelf");
                 Assert.That(coast,Is.Not.Null,"her coast is there");
                 Assert.That(coast.GetComponentsInChildren<Light>().Length,Is.EqualTo(4),"one light for each mast");
-                var rock=trial.shelfSurfaces[WhiteShelfArt.Surfaces.Length];
+                var rock=kit.materials[WhiteShelfArt.Surfaces.Length];
                 Assert.That(System.Array.Exists(coast.GetComponentsInChildren<MeshRenderer>(),r=>r.sharedMaterial==rock),Is.True,"scanned rock");
                 Assert.That(rock.shader.name,Is.EqualTo("HDRP/LayeredLit"));
                 foreach(string word in new[]{"_LAYER_MASK_VERTEX_COLOR_ADD","_DENSITY_MODE","_LAYER_MAPPING_PLANAR1","_DETAIL_MAP0"})
@@ -324,6 +325,8 @@ namespace Minnow
                 Assert.That(Region.Now.Id,Is.EqualTo(RegionId.TheSounding));
                 var coast=GameObject.Find("The Sounding");
                 Assert.That(coast,Is.Not.Null,"her coast is there");
+                var kit=Resources.Load<CoastSurfaces>(CoastSurfaces.Folder+RegionId.TheSounding); // Her textures.
+                Assert.That(kit && System.Array.Exists(coast.GetComponentsInChildren<MeshRenderer>(true),r=>r.sharedMaterial==kit.materials[0]),Is.True,"painted. If not, generate Sea Trial again");
                 Assert.That(Camera.main.farClipPlane,Is.EqualTo(SoundingView.Sight),"the mountains are in sight");
                 Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the dock");
                 var arm=ChartedWater.P(560,420); // Open water beside the outer rock arm.

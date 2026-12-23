@@ -51,10 +51,10 @@ namespace Minnow
             small=new GUIStyle(GUI.skin.label){font=Load("Nunito-Bold"),wordWrap=true,richText=false,padding=new RectOffset(),margin=new RectOffset(),clipping=TextClipping.Overflow};
             big=new GUIStyle(small){font=Load("LilitaOne"),wordWrap=false};
             grip=new GUIStyle{fixedWidth=24,fixedHeight=24};
-            var label=skin.label;label.font=small.font;label.fontSize=17;label.wordWrap=true;label.richText=true;label.normal.textColor=Cream.gamma;
+            var label=skin.label;label.font=small.font;label.fontSize=17;label.wordWrap=true;label.richText=true;label.normal.textColor=Lettering(Cream);
             var field=skin.textField;field.font=small.font;field.fontSize=19;field.border=new RectOffset();field.padding=new RectOffset(10,10,6,6);
             field.normal.background=field.hover.background=dark;field.focused.background=lit;
-            field.normal.textColor=field.hover.textColor=field.focused.textColor=Cream.gamma;
+            field.normal.textColor=field.hover.textColor=field.focused.textColor=Lettering(Cream);
         }
 
         public static void Fill(Rect at,Color c)
@@ -66,7 +66,8 @@ namespace Minnow
         {
             if(Event.current.type!=EventType.Repaint)return;
             Ready();
-            float r=Mathf.Min(round,Mathf.Min(at.width,at.height)/2),up=top?r:0,down=foot?r:0; // Height of the two rows with corners.
+            at=Rect.MinMaxRect(Snap(at.x),Snap(at.y),Snap(at.xMax),Snap(at.yMax));
+            float r=Mathf.Min(Snap(round),Snap(Mathf.Min(at.width,at.height)/2)),up=top?r:0,down=foot?r:0; // Height of the two rows with corners.
             var old=GUI.color;c.a*=old.a;GUI.color=c;
             void Corner(float x,float y,float u,float v)=>GUI.DrawTextureWithTexCoords(new Rect(x,y,r,r),disc,new Rect(u,v,.5f,.5f));
             if(top)
@@ -82,13 +83,21 @@ namespace Minnow
             }
             GUI.color=old;
         }
+        /// <summary>GUILayout inside a box. It starts on a whole pixel, which Snap counts on.</summary>
+        public static void Area(Rect at){at.x=Snap(at.x);at.y=Snap(at.y);GUILayout.BeginArea(at);}
         static Rect Inset(Rect r,float by)=>new Rect(r.x+by,r.y+by,r.width-2*by,r.height-2*by);
 
-        // The release build shows words darker than their colour, as if it were a linear one. gamma undoes that.
+        /// <summary>
+        /// The colour to give a style so that its words come out in c. A built game takes the colour of words for a linear one and
+        /// shows them darker, which gamma undoes. The Unity Editor shows them as they are.
+        /// </summary>
+        public static Color Lettering(Color c)=>Application.isEditor?c:c.gamma;
+        /// <summary>A place moved to whole screen pixels, so that two pictures side by side leave no gap. Only without rotation.</summary>
+        public static float Snap(float at){float s=GUI.matrix.m00;return Mathf.Round(at*s)/s;}
         static void Write(GUIStyle style,Rect at,string text,int size,Color c,TextAnchor side)
         {
             if(Event.current.type!=EventType.Repaint)return;
-            style.fontSize=size;style.normal.textColor=c.gamma;style.alignment=side;
+            style.fontSize=size;style.normal.textColor=Lettering(c);style.alignment=side;
             GUI.Label(at,text,style);
         }
         /// <summary>Large words on one line. They shrink when there is not enough room.</summary>

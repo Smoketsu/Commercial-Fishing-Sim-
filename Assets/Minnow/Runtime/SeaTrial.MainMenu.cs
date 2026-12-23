@@ -242,8 +242,7 @@ namespace Minnow
         // Words in the menu's own letters.
         void Lettering(Rect at,string text,int size,Color color)
         {
-            // The release build shows text darker than its colour, as if it were a linear one. gamma undoes that.
-            paint.alignment=TextAnchor.MiddleCenter;paint.fontSize=size;paint.normal.textColor=color.gamma;GUI.Label(at,text,paint);
+            paint.alignment=TextAnchor.MiddleCenter;paint.fontSize=size;paint.normal.textColor=MenuLook.Lettering(color);GUI.Label(at,text,paint);
         }
 
         // stop: the bottom board cancels the connection, and the others wait.
@@ -344,7 +343,7 @@ namespace Minnow
         {
             var area=new Rect(width-470,166,440,Mathf.Max(200,height-240));
             MenuLook.Box(area,MenuLook.Panel,16);
-            GUILayout.BeginArea(new Rect(area.x+18,area.y+16,area.width-36,area.height-28));
+            MenuLook.Area(new Rect(area.x+18,area.y+16,area.width-36,area.height-28));
             GUI.enabled=!Busy && pending==null;             // Locks the text too, so it cannot change while a join code is looked up.
             if(menuPage!=Page.Settings)panelScroll=GUILayout.BeginScrollView(panelScroll);
             switch(menuPage)

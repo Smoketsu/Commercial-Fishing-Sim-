@@ -4,7 +4,9 @@ namespace Minnow
 {
     public sealed partial class SeaTrial
     {
-        readonly Oilskins oilskins=new Oilskins();
+        readonly Oilskins oilskins=new Oilskins();              // This player's own arms.
+        readonly Oilskins suitRig=new Oilskins();               // Arms of the rest of the crew, one after another.
+        readonly GloveHand[] ownGloves=new GloveHand[2];        // Detailed gloves on the own arms, left then right. Null when the scene has none.
         readonly Vector3[] sleeveVertices=new Vector3[2048];
         Mesh localArms;
         MeshRenderer armRenderer;
@@ -35,6 +37,15 @@ namespace Minnow
                 paint.SetFloat("_Smoothness",i<3 ? .4f:.61f);
             }
             armRenderer.sharedMaterials=armPaint;
+            for(int side=0;side<2;side++)
+            {
+                var glove=view.AddGear("WorkGlove",child.transform,Vector3.zero);
+                if(!glove)break;
+                foreach(var part in glove.GetComponentsInChildren<Renderer>(true))part.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                ownGloves[side]=new GloveHand(glove,side==1);
+                ownGloves[side].Show(false);
+            }
+            oilskins.Gloved=ownGloves[1]!=null;
             for(int i=0;i<suits.Length;i++)
             {
                 var go=new GameObject("Water recovery sleeves");
@@ -84,7 +95,7 @@ namespace Minnow
                 oilskins.Arm(side,shoulder,elbow,hand);
             }
             oilskins.FinishPair();
-            UploadSleeves(localArms,ref rigBuilt);
+            ShowOwnArms();
         }
 
         void EmptyHands(Sailor s)
@@ -112,7 +123,7 @@ namespace Minnow
             SeaMotion.Pair(oilskins,s.Mode,b.phase,b.weight,b.air,
                 SeaMotion.Compression(Time.time-b.landing,b.impact)*26,b.swim,b.effort,
                 b.surface-eye.y,frame.Local(eye.N()),SeaMotion.PullPhase(s.Progress));
-            UploadSleeves(localArms,ref rigBuilt);
+            ShowOwnArms();
         }
 
         // All visible pairs can share one CPU rig. Mesh.SetVertices copies the
@@ -125,15 +136,33 @@ namespace Minnow
             for(int k=i*2;k<i*2+2;k++) sleeves[k].gameObject.SetActive(!active);
         }
 
-        void UploadSleeves(Mesh target,ref bool built)
+        // Draws this player's own arms as just worked out in oilskins. armRenderer's transform is their frame.
+        void ShowOwnArms()
         {
-            for(int j=0;j<oilskins.Used;j++) sleeveVertices[j]=oilskins.Points[j].U();
-            target.SetVertices(sleeveVertices,0,oilskins.Used);
+            UploadSleeves(oilskins,localArms,ref rigBuilt);
+            if(!oilskins.Gloved)return;
+            for(int side=0;side<2;side++)
+            {
+                var hand=side==0 ? oilskins.Left:oilskins.Right;
+                var turn=Quaternion.LookRotation(hand.Forward.U(),hand.Up.U()); // The glove in the frame of the arms.
+                ownGloves[side].Bend(hand,turn,oilskins.Back[side].U(),oilskins.Blades[side]);
+            }
+        }
+        // The gloves are separate models, so they are shown and hidden after everything that decides about the arms.
+        void ShowOwnGloves()
+        {
+            if(oilskins.Gloved)foreach(var glove in ownGloves)glove.Show(armRenderer.enabled);
+        }
+        // rig: the arms just worked out. target: mesh to fill. built: whether it has its triangles yet.
+        void UploadSleeves(Oilskins rig,Mesh target,ref bool built)
+        {
+            for(int j=0;j<rig.Used;j++) sleeveVertices[j]=rig.Points[j].U();
+            target.SetVertices(sleeveVertices,0,rig.Used);
             if(!built)
             {
                 target.subMeshCount=armPaint.Length;
                 for(int j=0;j<armPaint.Length;j++)
-                    target.SetTriangles(oilskins.Triangles[j],0,oilskins.Count[j],j,false);
+                    target.SetTriangles(rig.Triangles[j],0,rig.Count[j],j,false);
                 built=true;
             }
             target.RecalculateNormals();

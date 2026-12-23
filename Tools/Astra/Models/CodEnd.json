@@ -6,12 +6,12 @@
   ],
   "tris": 14000,
   "stats": {
-    "triangles": 13991,
+    "triangles": 11462,
     "width_m": 1.7,
     "depth_m": 1.9,
     "height_m": 0.9,
     "base_z_m": 0.0,
-    "texture_used": 0.571
+    "texture_used": 0.56
   },
-  "by_hand": "The orange chafing rope was made by hand in the script, as thin loose strands."
+  "by_hand": "The orange chafing rope was made by hand in the script: 420 loose rope ends 14 to 26 mm wide, wide enough to show in the game from across the deck."
 }

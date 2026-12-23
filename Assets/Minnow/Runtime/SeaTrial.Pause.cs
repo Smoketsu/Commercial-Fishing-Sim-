@@ -66,7 +66,7 @@ namespace Minnow
             }
             GUI.matrix=old;
         }
-        static void Column(Rect at,System.Action draw){GUILayout.BeginArea(at);draw();GUILayout.EndArea();}
+        static void Column(Rect at,System.Action draw){MenuLook.Area(at);draw();GUILayout.EndArea();}
         void ClosePause(){menu=false;keyPage=false;Keys.Forget();SaveComfort();Lock();}
 
         // The keys for the boat and the gear this player has now, or the list to change them.

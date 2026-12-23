@@ -209,7 +209,7 @@ namespace Minnow
                 oilskins.Arm(side,shoulder,elbow,palm);
             }
             oilskins.FinishPair();
-            UploadSleeves(localArms,ref rigBuilt);
+            ShowOwnArms();
             var middle=hand.Wrist+hand.Forward*.087f-hand.Up*.045f; // Where the can sits in the palm.
             vices.OwnCan(eye+rotation*middle.U(),rotation*Quaternion.Euler(-65*sip,0,0));
             return true;

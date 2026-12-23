@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Minnow
@@ -7,9 +8,8 @@ namespace Minnow
     {
         public Material[] bellSurfaces; // Textures of Bell Quay, set when the scene is generated. Older scenes get flat colours.
         public Material[] needleSurfaces; // The same for Needle Sound, in the order of NeedleArt.Surfaces.
-        public Material[] shelfSurfaces; // The same for the White Shelf, in the order of WhiteShelfArt.Surfaces, and last the scanned rock's.
-        public TextAsset shelfScans;     // Shapes of the White Shelf's scanned rock. Null in older scenes, which show plain rock there.
-        public Material[] soundingSurfaces; // The same for The Sounding: SoundingArt.Surfaces, then SoundingLand.Surfaces.
+        // The White Shelf's and The Sounding's textures are not here, because the scene would load them at the main menu. See Kit.
+        readonly Dictionary<RegionId,ResourceRequest> kits=new Dictionary<RegionId,ResourceRequest>(); // Those asked for so far, loading or loaded.
         MonoBehaviour coast;            // The coast on show: a BellPractice, a NeedleView, a ShelfView or a SoundingView. Null in Gull Inlet.
         NeedleView needle;             // Needle Sound's coast, once built. Hidden between trips, because building its meshes takes long enough to notice.
         ShelfView shelf;               // The White Shelf's coast, kept the same way.
@@ -24,8 +24,28 @@ namespace Minnow
         {
             if(region==RegionId.IceStrait)ExpectIceCoast();
             else if(region==RegionId.NeedleSound && !needle)NeedleView.Prepare();
-            else if(region==RegionId.WhiteShelf && !shelf)ShelfView.Prepare(shelfScans);
-            else if(region==RegionId.TheSounding && !sounding)SoundingView.Prepare();
+            else if(region==RegionId.WhiteShelf && !shelf)
+            {
+                if(Ask(region).isDone)ShelfView.Prepare(Kit(region)?.scans);
+            }
+            else if(region==RegionId.TheSounding && !sounding)
+            {
+                Ask(region);SoundingView.Prepare(); // The shapes don't need the textures.
+            }
+        }
+        // Starts loading a region's textures in the background, once. When they are there, Expect goes on.
+        ResourceRequest Ask(RegionId region)
+        {
+            if(kits.TryGetValue(region,out var load))return load;
+            kits[region]=load=Resources.LoadAsync<CoastSurfaces>(CoastSurfaces.Folder+region);
+            load.completed+=_=>{if(this)Expect(region);}; // The game may have closed meanwhile.
+            return load;
+        }
+        // A region's textures. Waits for them if nobody asked early enough. Null when the scene was generated before there were any, which gives flat colours.
+        CoastSurfaces Kit(RegionId region)
+        {
+            var kit=Ask(region).asset as CoastSurfaces;
+            return kit?kit:null; // A plain null, so that ?. works.
         }
         // Called every frame. Gull Inlet is part of the scene and hides itself in InletView.
         void ShowRegion()
@@ -41,8 +61,8 @@ namespace Minnow
                 {
                     RegionId.BellBank=>BellPractice.Visit(ocean,eyes,bellSurfaces),
                     RegionId.NeedleSound=>needle?needle:needle=NeedleView.Visit(needleSurfaces),
-                    RegionId.WhiteShelf=>shelf?shelf:shelf=ShelfView.Visit(shelfSurfaces,shelfScans),
-                    RegionId.TheSounding=>sounding?sounding:sounding=SoundingView.Visit(soundingSurfaces),
+                    RegionId.WhiteShelf=>shelf?shelf:shelf=ShelfView.Visit(Kit(RegionId.WhiteShelf)?.materials,Kit(RegionId.WhiteShelf)?.scans),
+                    RegionId.TheSounding=>sounding?sounding:sounding=SoundingView.Visit(Kit(RegionId.TheSounding)?.materials),
                     _=>null
                 };
                 // Seward's mountains stand up to 15 km off, so the camera sees farther there and the air is clearer in good weather.
