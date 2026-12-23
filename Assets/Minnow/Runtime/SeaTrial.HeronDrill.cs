@@ -78,18 +78,22 @@ namespace Minnow
             if(Plant!=null)foreach(var f in Plant.Trawl.Loose)if(f.Fall==0)n++;
             return n;
         }
+        Action drillAim; // Points the camera while a picture is taken, or null.
+        // Runs at the end of LateUpdate, before InletAtmosphere centres its 16 m box of clouds on the camera.
+        // A camera moved after that can be outside the box, and the clouds then end at its edges.
+        partial void AimDrill()=>drillAim?.Invoke();
         // from: where to take it, model metres of the Heron, or null for this player's own view. to: the place in the middle.
         // late: for the last fish. Aim now, but take it as soon as 1 to 5 fish lie on deck. It says when the drill is out of time.
         // Nothing is saved when the fish are gone first, the time is up or the connection is lost.
         IEnumerator DrillPicture(string name,Vector3? from=null,Vector3 to=default,Func<bool> late=null)
         {
-            void Aim() // After the player's camera has moved and before the frame is drawn.
+            void Aim() // After the player's camera has moved.
             {
                 if(from==null || !eyes || !view)return;
                 eyes.transform.position=view.hull.TransformPoint(from.Value-Vector3.forward*HeronHull.Mid);
                 eyes.transform.LookAt(view.hull.TransformPoint(to-Vector3.forward*HeronHull.Mid));
             }
-            Application.onBeforeRender+=Aim;
+            drillAim=Aim;
             try
             {
                 if(late!=null)while(running && !late() && Lying()>5)yield return null;
@@ -99,7 +103,7 @@ namespace Minnow
                 ScreenCapture.CaptureScreenshot(Path.Combine(drillDir,name+".png"));
                 yield return null;
             }
-            finally{Application.onBeforeRender-=Aim;}
+            finally{drillAim=null;}
         }
 
         IEnumerator ShipDrill()
@@ -208,6 +212,8 @@ namespace Minnow
                     shown=step;
                     // Loose fish from above the stern, where nobody stands in the way.
                     if(step is "Fish on deck" or "Last fish")yield return DrillPicture(step,new Vector3(1.5f,3.8f,.2f),new Vector3(0,0,4),step=="Last fish"?Late:null);
+                    // The hanging bag from below, 1 m above the deck and to port of whoever waits to untie it.
+                    else if(step=="Coming aboard")yield return DrillPicture(step,new Vector3(-.6f,1,3.6f),new Vector3(1.45f,1.9f,1.4f));
                     else{yield return new WaitForSecondsRealtime(.7f);yield return DrillPicture(step);}
                 }
                 yield return null;

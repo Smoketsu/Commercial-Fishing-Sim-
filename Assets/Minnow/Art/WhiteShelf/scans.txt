@@ -1,0 +1,15 @@
+Scans of real rock from Poly Haven, all CC0 1.0: free for any use, sharing allowed, no credit needed.
+Coastal Cliff 02 | by Rob Tuytel | CC0 1.0 (https://polyhaven.com/license) | https://polyhaven.com/a/coastal_cliff_02 | 2K glTF, 35.8 MB, 1768655 triangles, 40.9 x 8.7 x 10.1 m
+Coastal Cliff 01 | by Rob Tuytel, Rico Cilliers | CC0 1.0 (https://polyhaven.com/license) | https://polyhaven.com/a/coastal_cliff_01 | 2K glTF, 20.9 MB, 865917 triangles, 92.0 x 11.0 x 10.3 m
+Namaqualand Cliff 02 | by Dario Barresi, Rico Cilliers | CC0 1.0 (https://polyhaven.com/license) | https://polyhaven.com/a/namaqualand_cliff_02 | 2K glTF, 15.5 MB, 363896 triangles, 20.2 x 6.6 x 7.2 m
+Mountainside | by Dario Barresi, Rico Cilliers | CC0 1.0 (https://polyhaven.com/license) | https://polyhaven.com/a/mountainside | 2K glTF, 15.4 MB, 287755 triangles, 10.2 x 5.3 x 10.5 m
+Boulder 01 | by Rico Cilliers | CC0 1.0 (https://polyhaven.com/license) | https://polyhaven.com/a/boulder_01 | 2K glTF, 13.5 MB, 123976 triangles, 1.3 x 1.8 x 1.0 m
+Namaqualand Boulder 02 | by Greg Zaal, Rico Cilliers | CC0 1.0 (https://polyhaven.com/license) | https://polyhaven.com/a/namaqualand_boulder_02 | 2K glTF, 13.0 MB, 183681 triangles, 2.5 x 1.2 x 0.9 m
+Rock Moss Set 02 | by Kless Gyzen | CC0 1.0 (https://polyhaven.com/license) | https://polyhaven.com/a/rock_moss_set_02 | 2K glTF, 3.6 MB, 57647 triangles, 8.3 x 3.4 x 1.4 m
+
+Changed from the originals: fewer triangles, cut open and set upright, recolored to match the White Shelf's own rock, and laid out on one texture sheet.
+
+Scans.bytes: 32-bit floats. The number of shapes, then for each shape: kind (0 cliff, 1 boulder, 2 stone, 3 cliff with half the triangles), points, triangles, x y z of each point (along, outward, up; m), and per triangle three point numbers and six texture coordinates. WhiteShelfScans.cs reads it.
+Wide scans are stored in side-by-side sections (Coastal Cliff 01: 5, Coastal Cliff 02: 2), so that each keeps its natural proportions.
+Scans-Colour.jpg, Scans-Normal.jpg: the sheet, 4096 px.
+Scans-Mask.jpg: green is the shade in cracks, blue the smoothness, red is empty. A JPG has no alpha channel, so ShelfSurfaceBake.cs rebuilds the mask that Unity needs.

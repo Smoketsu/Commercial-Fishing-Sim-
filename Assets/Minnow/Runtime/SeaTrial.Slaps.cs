@@ -118,7 +118,7 @@ namespace Minnow
             }
             if(slapHeard || slapSeen.Phase!=SlapPhase.Slapping || SlapAge<(SlapRound.Slap-SlapRound.After)*Motor.Dt)return;
             slapHeard=true;
-            SlapSound(fishHit[variant++%3],slapSeen.Winner,1,NameOf(slapSeen.Winner)+" slapped "+(slapSeen.Loser==Me ? "you":NameOf(slapSeen.Loser)));
+            SlapSound(variant++%2==0?"Smack0":"Smack1",slapSeen.Winner,1,NameOf(slapSeen.Winner)+" slapped "+(slapSeen.Loser==Me ? "you":NameOf(slapSeen.Loser)));
         }
         // This player's own sleeves while playing. False leaves them to the usual hands.
         bool SlapHands(Sailor s)

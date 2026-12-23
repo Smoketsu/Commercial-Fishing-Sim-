@@ -31,7 +31,7 @@ namespace Minnow
         public ulong Pilot;
         public int Cargo;
         public bool BuyerQuay;
-        public bool Lamp, HatchOpen, IceOpen;
+        public bool Lamp=true, HatchOpen, IceOpen; // Lamp: the deck light. On from the start, because decks are nearly black at dusk without it.
         public float Throttle, Rudder;
         public int Find(ulong id) => Array.FindIndex(Crew,c=>c.Id==id);
         public int Join(ulong id)
@@ -87,7 +87,7 @@ namespace Minnow
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();
-            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; Lamp=IceOpen=false; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
+            Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; IceOpen=false; Lamp=true; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
             ResetShip();
             ResetIce();ResetVices();
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
@@ -298,7 +298,14 @@ namespace Minnow
                 if (Line.Point.Y<=sea.Height(Line.Point))
                 {
                     if (Deck.Supported(f.Local(Line.Point))) {Line=default;return;}
-                    Line.State=RingMode.Floating;
+                    // fell: where it came down. wet: the open water the shore code finds for it. Past 32 m it comes back by itself.
+                    V fell=Line.Point,wet=InletShore.Water(fell,BuyerQuay);
+                    Line.State=V.Distance(fell,end)>32?RingMode.Returning:RingMode.Floating;
+                    // Come down on a pier, shore or island, it would float underneath or come out on the far side, out of the swimmer's reach.
+                    // Draw it toward the ladder to the first open water. With open water within half a metre
+                    // on the ladder's side, Water below moves it enough. On the far side it can hang there, hauled in and put back every tick.
+                    if(!InletShore.Open(fell,BuyerQuay,0) && !(InletShore.Open(wet,BuyerQuay) && V.Distance(fell,wet)<.5f && V.Dot(wet-fell,end-wet)>=0))
+                        for(int i=1;i<=100 && !InletShore.Open(Line.Point,BuyerQuay);i++)Line.Point=V.Lerp(fell,end,i/100f); // At most .32 m a step.
                 }
             }
             bool attached=Line.State==RingMode.Attached;

@@ -26,7 +26,9 @@ namespace Minnow.Editor
             if (!AssetDatabase.IsValidFolder(Dir)) AssetDatabase.CreateFolder("Assets","MinnowGenerated");
             foreach(string cue in new[]{"Block","Exhaust","Air","Water","Spray","Bilge","Shift","Fender","Winch","Patch","Latch","Ice",
                 "Slap0","Slap1","Slap2","Bow0","Bow1","Fish0","Fish1","Fish2",
-                "Rigging","RoofRain","PaneRain","BladeOut","BladeBack"})
+                "Rigging","RoofRain","PaneRain","BladeOut","BladeBack",
+                "Thunder0","Thunder1","WinchRun","Clunk","Groan","Scrape","Splash","Cast","Snap","Shove0","Shove1","Thud","Whoosh",
+                "Dice","Can","Lighter","Smack0","Smack1","AnchorChain"})
             {
                 var clip=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Minnow/Resources/DeckAudio/"+cue+".wav");
                 if(!clip || clip.channels!=1 || clip.frequency!=24000)
@@ -68,6 +70,8 @@ namespace Minnow.Editor
             menu.gameObject.SetActive(false);trial.menuScene=menu;
             trial.bellSurfaces=BellSurfaceBake.Build(); // Bell Quay's textures.
             trial.needleSurfaces=BellSurfaceBake.Needle(); // Needle Sound's textures.
+            CoastKit(RegionId.WhiteShelf,ShelfSurfaceBake.Build(),ShelfSurfaceBake.Scans()); // The White Shelf's textures, and the shapes of its scanned rock.
+            CoastKit(RegionId.TheSounding,BellSurfaceBake.Sounding(),null); // The Sounding's textures.
             trial.iceSurfaces=BellSurfaceBake.Ice(); // Ice Strait's textures.
 
             var prefab=new GameObject("CrewPeer");
@@ -143,6 +147,21 @@ namespace Minnow.Editor
             settings.supportWater=true;
             hd.currentPlatformRenderPipelineSettings=settings;
             EditorUtility.SetDirty(hd);
+        }
+        // Where a region's CoastSurfaces asset lies.
+        internal static string KitPath(RegionId region)=>Dir+"/Resources/"+CoastSurfaces.Folder+region+".asset";
+        // Saves what a region's coast needs beside the scene, for SeaTrial.Kit to load only when the crew may sail there.
+        // materials, scans: see CoastSurfaces.
+        static void CoastKit(RegionId region,Material[] materials,TextAsset scans)
+        {
+            string path=KitPath(region);
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));AssetDatabase.Refresh();
+            var kit=AssetDatabase.LoadAssetAtPath<CoastSurfaces>(path);
+            bool fresh=!kit;
+            if(fresh)kit=ScriptableObject.CreateInstance<CoastSurfaces>();
+            kit.materials=materials;kit.scans=scans;
+            if(fresh)AssetDatabase.CreateAsset(kit,path);
+            else EditorUtility.SetDirty(kit);
         }
         static T Asset<T>(string name) where T:ScriptableObject
         {

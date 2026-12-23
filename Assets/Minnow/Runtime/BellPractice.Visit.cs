@@ -13,6 +13,8 @@ namespace Minnow
             var b=new GameObject("Bell Bank").AddComponent<BellPractice>();
             b.visiting=true;b.ocean=ocean;b.eyes=eyes;b.portSurfaces=surfaces;
             b.Coast();
+            foreach(var at in BellPort.Lanterns) // The practice sets its own light, so only the main game gets these.
+                Floodlight.Hang(b.transform,BellWater.P(at.X,at.Z).U()+Vector3.up*at.Y,BellWater.P(at.X,at.Z).U()+Vector3.up*.65f,Floodlight.DockLux);
             return b;
         }
         // seconds: the host's clock, so every player hears the bells together. boat: the hull. gain: the player's environment volume.
