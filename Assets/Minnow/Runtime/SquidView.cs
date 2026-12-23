@@ -25,6 +25,8 @@ namespace Minnow
         readonly Transform[] boxes=new Transform[SquidRig.MaxBoxes]; // Closed boxes on the deck pads.
         readonly List<Transform> near=new List<Transform>(),far=new List<Transform>(); // Reused squid models: detailed for this player's own, light for all others.
         readonly List<Material> paints=new List<Material>();  // Destroyed with the view.
+        readonly Vector3[] grips=new Vector3[12]; // Where the left and the right hand hold each line, world metres.
+        readonly bool[] held=new bool[6];   // Someone has the line in hand and it is out.
         bool started;                       // The drums have been set to their lines once.
         int usedNear,usedFar;               // Models of each list placed this frame.
         float lean;                         // Lean on screen, eased toward the real one. -1 left, 1 right.
@@ -92,6 +94,10 @@ namespace Minnow
         }
         // Hides the models of a list that this frame did not use.
         static void Rest(List<Transform> pool,int used){for(int i=used;i<pool.Count;i++)pool[i].gameObject.SetActive(false);}
+        /// <summary>Whether somebody holds the line at socket n while it is out.</summary>
+        public bool Held(int n)=>held[n];
+        /// <summary>Where a hand holds the line at socket n, world metres. side: 0 left, 1 right.</summary>
+        public Vector3 Grip(int n,int side)=>grips[2*n+side];
         void Rods(bool visible)
         {
             if(!view || !view.fish)return;
@@ -108,6 +114,8 @@ namespace Minnow
         public void Show(SquidState s,in Snapshot world,ulong me,Transform eye,Ocean ocean)
         {
             Rods(false);usedNear=usedFar=0;
+            // FishView just drew the fish that rods catch, feeding at the surface. They belong to the day.
+            if(view.fish)foreach(var school in view.fish.schools)if(school)school.gameObject.SetActive(false);
             lean=Mathf.MoveTowards(lean,s.Tilt,Time.deltaTime);
             for(int i=0;i<lamps.Length;i++)
             {
@@ -133,14 +141,21 @@ namespace Minnow
                 drums[n].localRotation=Quaternion.Euler(wound[n],0,0)*rest[n];
                 bool wet=l.Depth>.05f || l.Phase==JigPhase.Tangle || l.Phase==JigPhase.Rail; // The line hangs over the side.
                 if(lines[n].gameObject.activeSelf!=wet){lines[n].gameObject.SetActive(wet);jigs[n].gameObject.SetActive(wet);}
+                held[n]=wet && l.Owner!=0;
                 if(wet)
                 {
-                    Vector3 top=socket+new Vector3(.12f*side,.1f,0),foot=hull.TransformPoint(socket+X*(.75f*side)); // Its two ends. The lower one is in world metres.
+                    Vector3 top=socket+new Vector3(.12f*side,held[n]?.42f:.1f,0),foot=hull.TransformPoint(socket+X*(.75f*side)); // Its two ends. The lower one is in world metres.
                     if(l.Phase==JigPhase.Tangle)foot+=hull.forward*(1.2f*Mathf.Sin(Time.time*3+n)); // The shark drags it about.
                     foot.y=ocean.DisplayHeight(foot.N())-(l.Phase==JigPhase.Rail?-.1f:.5f);
                     Vector3 end=hull.InverseTransformPoint(foot),way=end-top;
                     lines[n].localPosition=(top+end)*.5f;lines[n].localRotation=Quaternion.FromToRotation(Y,way);
                     lines[n].localScale=new Vector3(.008f,way.magnitude*.5f,.008f);
+                    if(held[n])
+                    {
+                        float stroke=.1f*Mathf.Cos(wound[n]/(360*TurnsPerMetre*SquidRig.Pull)*Mathf.PI); // One hand goes up as the other goes down, once a pull.
+                        for(int hand=0;hand<2;hand++)grips[2*n+hand]=hull.TransformPoint(top+way.normalized*(.13f+(hand==0?stroke:-stroke)));
+                        if(world.At(l.Owner-1).Id!=me)view.ReachRod(l.Owner-1,grips[2*n],grips[2*n+1]);
+                    }
                     jigs[n].localPosition=end;jigs[n].localRotation=Quaternion.FromToRotation(Y,-way);
                     bool mine=l.Owner!=0 && world.At(l.Owner-1).Id==me; // This player holds the line.
                     if(l.Phase==JigPhase.Rail) // Squid at the surface, one on each jig, pointing down the line.
