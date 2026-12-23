@@ -12,6 +12,7 @@ namespace Minnow.Heron
     public sealed class Hand
     {
         public bool Active,Box,Brace,Duck;
+        public bool Engaged; // Busy with a crewmate, a patch, the tote or the life ring. Set in the main game only.
         public V Pos;
         public float Yaw,Pitch,Stun,Climb;
         public int Ease,Seq,Click;

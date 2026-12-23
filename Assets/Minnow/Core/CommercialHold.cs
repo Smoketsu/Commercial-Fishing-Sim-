@@ -28,14 +28,12 @@ namespace Minnow
             MarketFish.Halibut=>5500, MarketFish.KingCrab=>1250,
             MarketFish.Shrimp=>3750, // A scoop. The same as a herring until prices are balanced.
             _=>throw new InvalidDataException("Unpriced species") };
-        // Ticks out of the water before it loses a fifth, and half after twice as long. Shrimp spoils sooner: three minutes instead of four. Trial.
-        internal int Keeps=>Kind==MarketFish.Shrimp?9000:12000;
         // Crab is sold alive. Its Ice is the tick it went too long without water, and then it is worth half.
         public int Cents(int tick)
         {
             if(Kind==MarketFish.KingCrab)return Ice<0?Fresh:Fresh/2;
             int age=(Ice<0?tick:Ice)-Air;
-            return Fresh*(age>=2*Keeps?50:age>=Keeps?80:100)/100;
+            return Fresh*(age>=24000?50:age>=12000?80:100)/100;
         }
         internal bool Valid(int tick,int slots)
         {
@@ -146,8 +144,8 @@ namespace Minnow
             NextDrop=-1;
             foreach(var p in Items)
             {
-                if(p.Place!=Custody.Tub || p.Ice>=0 || tick-p.Air>=2*p.Keeps)continue;
-                int stamp=p.Air+(tick-p.Air>=p.Keeps?2*p.Keeps:p.Keeps);
+                if(p.Place!=Custody.Tub || p.Ice>=0 || tick-p.Air>=24000)continue;
+                int stamp=p.Air+(tick-p.Air>=12000?24000:12000);
                 if(NextDrop<0 || stamp<NextDrop)NextDrop=stamp;
             }
             return Items.Where(p=>p.Place==Custody.Box || p.Place==Custody.Tub || p.Kind==MarketFish.KingCrab)

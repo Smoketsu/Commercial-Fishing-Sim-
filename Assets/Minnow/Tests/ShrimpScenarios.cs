@@ -94,6 +94,16 @@ namespace Minnow
             Console.WriteLine("      scoops from one tow of each patch: "+string.Join(", ",caught));
             Check(caught.All(n=>n>=6),"a careful skipper catches on every patch");
             Check(t.W.Grounds.Captured==0,"they still belong to the sea");
+            // From the winch to the shrimp, with the mouth where the warp really leaves it: no snag while the slack runs out.
+            var fresh=Shrimping();trawl=fresh.Ship.Trawl;var ground=fresh.W.Grounds.Groups[first].Center;var start=ground-V.UnitZ*60;
+            fresh.Hull=Hull(start);fresh.Stand(1,.3f,1.45f);fresh.Ship.Plant.NetPhase=0;fresh.Run(1);fresh.Must(1,Chore.Net);
+            float going=1.5f;int stuck=0,early=0; // Boat speed, ticks snagged, and ticks before the net is at its depth.
+            while(start.Z<ground.Z+55)
+            {
+                if(trawl.Deep>1)going=Math.Clamp(going+(trawl.Above<1.5f?.1f:trawl.Above>2.5f?-.1f:0)*Motor.Dt,.7f,2);else early++;
+                start.Z+=going*Motor.Dt;fresh.Hull=Hull(start,going);fresh.Run(1);if(trawl.Snagged)stuck++;
+            }
+            Check(stuck==0 && trawl.Bag>=6 && early>500,$"a tow from the drum: {trawl.Bag} scoops, snagged {stuck} ticks, slack for {early}");
             // The ordinary trawl passes over the same shrimp.
             var other=Trawling();TowMud(other,first,null);
             Check(other.Ship.Trawl.Bag==0 && !other.Ship.Trawl.Snagged,"only the shrimp net reaches them");
@@ -113,6 +123,14 @@ namespace Minnow
             Look(new F(-2.9f,5.6f),false,80);Check(!table.Hurt(0),"it stops hurting");
             Put(true);Look(new F(-2.4f,5.02f),false);Look(new F(-2.4f,5.02f),true,130);
             Check(table.Hurt(0) && table.Strays[0].On,"a crab held for too long pinches too");
+            for(int n=0;n<90;n++){Look(table.Strays[0].At-new F(MathF.Sin(table.Strays[0].Yaw),MathF.Cos(table.Strays[0].Yaw))*.08f,true);Check(table.Strays[0].Seat<0,"the button is still down from before");}
+            // Nor does a button held while looking away. Hands on a patch pick up nothing.
+            Put(false);t.Inputs[0]=new Command{Seq=++seq,Keys=Buttons.Reel};t.Run(2);Look(new F(-2.4f,5.1f),true,2);Check(table.Strays[0].Seat<0,"looked away and back");
+            Look(new F(-2.4f,5.1f),false);t.W.Crew[0].Patch=1;Look(new F(-2.4f,5.1f),true,2);Check(table.Strays[0].Seat<0,"busy with a patch");
+            t.W.Crew[0].Patch=0;Look(new F(-2.4f,5.1f),false);
+            // Somebody who leaves the crew lets go.
+            Look(new F(-2.4f,5.1f),true,2);Check(table.Strays[0].Seat==0,"held");table.Leave(0);Check(table.Strays[0].Seat<0 && !table.Hurt(0),"their place is free again");
+            Put(true);
             Look(new F(-2.9f,5.6f),false,80);
             // Letting go gently leaves it on the table. A quick swing sends it over the side, from well inside the rim.
             Put(true);Look(new F(-2.4f,5.02f),false);Look(new F(-2.4f,5.02f),true,3);
@@ -170,10 +188,6 @@ namespace Minnow
             var t=Shrimping();var trawl=t.Ship.Trawl;var hold=new CommercialHold(1,12); // The company's own strict hold.
             int bag=LandShrimp(t,ShrimpGround.All.Length,box=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box));
             Check(hold.Aboard==bag && hold.Items.All(p=>p.Kind==MarketFish.Shrimp && p.Fresh==3750),"the whole bag is sold as shrimp, "+hold.Aboard);
-            // Three minutes until it loses a fifth, six until half. Herring keeps a minute longer for each.
-            CargoItem Item(MarketFish kind,int ice)=>new CargoItem(1,0,1,0,kind,0,600,Custody.Box,0,ice);
-            Check(Item(MarketFish.Shrimp,8999).Cents(20000)==3750 && Item(MarketFish.Shrimp,9000).Cents(20000)==3000 &&
-                Item(MarketFish.Shrimp,18000).Cents(20000)==1875 && Item(MarketFish.Herring,11999).Cents(20000)==3750,"spoils sooner than herring");
             // Only a company with the Blue Heron is asked for it, and only where the grounds are.
             var offers=Enumerable.Range(0,300).SelectMany(n=>Contracts.Offers(new Guid(n,1,2,new byte[8]),4,4,600,x=>x==Installation.Heron)).ToArray();
             Check(offers.Any(o=>o.Fish==MarketFish.Shrimp) && offers.All(o=>o.Fish!=MarketFish.Shrimp || o.Region==RegionId.GullInlet),"offered in Gull Inlet");

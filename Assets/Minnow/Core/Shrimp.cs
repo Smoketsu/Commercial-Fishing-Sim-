@@ -71,7 +71,7 @@ namespace Minnow.Heron
 
         public bool Hurt(int seat)=>nip[seat]>0;
         // Whether h stands at the table with free hands.
-        public static bool At(Hand h)=>h.Active && !h.Lower && !h.Box && h.Stun<=0 && h.Climb<=0 && HeronDeck.Range(h.Pos,-1.77f,5.17f)<=1.15f;
+        public static bool At(Hand h)=>h.Active && !h.Lower && !h.Box && !h.Engaged && h.Stun<=0 && h.Climb<=0 && HeronDeck.Range(h.Pos,-1.77f,5.17f)<=1.15f*1.15f;
         // The spot on the table that somebody looks at, or null when they look past it. feet: model metres. yaw, pitch: degrees, pitch down.
         public static F? Aim(V feet,float yaw,float pitch)
         {
@@ -92,6 +92,12 @@ namespace Minnow.Heron
                     At=new F(-2.35f+(i%2*2-1)*.25f+.1f*MathF.Cos(turn),4.82f+i/2*.5f+.1f*MathF.Sin(turn))};
             }
         }
+        // Somebody else takes this crew slot, so its hand starts afresh and lets go.
+        internal void Leave(int seat)
+        {
+            nip[seat]=0;hand[seat]=null;speed[seat]=F.Zero;pressed[seat]=false;
+            for(int k=0;k<Most;k++)if(Strays[k].On && Strays[k].Seat==seat){Strays[k].Seat=-1;Strays[k].At=Inside(Strays[k].At);}
+        }
         internal void Clear(){Scoops=0;Array.Clear(Strays,0,Most);}
         // One tick of 1/50 s. slope: pull of the roll and pitch along the table, metres a second squared.
         internal void Step(HeronWatch w,F slope)
@@ -109,7 +115,7 @@ namespace Minnow.Heron
                 int mine=Array.FindIndex(Strays,s=>s.On && s.Seat==i);
                 if(mine>=0)Carry(ref Strays[mine],i,down);
                 else if(down && !pressed[i])Grab(i,now.Value);
-                pressed[i]=down;
+                pressed[i]=h.Input.Has(Buttons.Reel);
             }
             if(!Busy)return;
             for(int k=0;k<Most;k++)if(Strays[k].On && Strays[k].Seat<0)Slide(ref Strays[k],k,slope,dt);

@@ -38,10 +38,10 @@ namespace Minnow.Heron
         public const float Reach=16;            // Catches fish down to this depth, metres. The ring net stops at 4. Trial.
         public const float MinPace=.6f;         // Slower than this, in metres a second, the mouth hangs shut. Trial.
         public const float HatchHalf=.62f,HatchAft=3.3f,HatchFore=4.9f; // The barred fish hatch, on the model's own deck plate.
-        public const float Band=4;              // The shrimp net catches this close above the bottom, metres. Trial.
+        public const float Band=6;              // The shrimp net catches this close above the bottom, metres. Trial.
         const float deepest=44,lift=16;         // It hangs at deepest-lift*Pace metres. 20 m of water needs 2.9 knots, 30 m 1.7. Trial.
         const float sink=3;                     // Seconds it takes to follow a new pace. Trial.
-        const int stuckTicks=75;                // Ticks on the bottom before it snags. Trial.
+        const int stuckTicks=150;               // Ticks on the bottom before it snags. Trial.
         public static readonly F Knot=new F(1.45f,2.8f);     // Where to stand to untie the cod end.
         public static readonly F Rack=new F(2.75f,7);       // Where to stand to take a pusher.
         public static readonly V Stern=new V(0,0,-.3f-HeronHull.Mid); // Where the warps leave the boat, deck metres.
@@ -70,6 +70,7 @@ namespace Minnow.Heron
         public bool Shrimping;                         // It is the shrimp net. Only with On.
         public float Deep {get;private set;}           // Depth of the shrimp net, metres.
         public bool Snagged {get;private set;}         // It is stuck in the mud and catches nothing until it lifts off.
+        bool taut;                                     // The boat has pulled the whole warp tight since the net was shot. Until then it hangs near the surface.
         int mud;                                       // Ticks on the bottom without a break.
         public float Above=>MathF.Max(0,Soundings.Depth(Mouth)-Deep); // Metres from the shrimp net to the bottom.
         public readonly ShrimpTable Table=new ShrimpTable();
@@ -153,7 +154,7 @@ namespace Minnow.Heron
         }
 
         // Lets the mouth go at the stern of hull. Public so that a scripted run that moves the boat can move the net with her.
-        public void Shoot(Frame hull){Mouth=Fishery.Flat(hull.World(Stern));Pace=Deep=0;mud=0;Snagged=false;}
+        public void Shoot(Frame hull){Mouth=Fishery.Flat(hull.World(Stern));Pace=Deep=0;mud=0;Snagged=taut=false;}
         // One tick of towing. room: boxes free for everything here, including what is already caught.
         internal void Tow(HeronWatch w,Population grounds,Frame hull,int room)
         {
@@ -161,10 +162,10 @@ namespace Minnow.Heron
             float outside=w.NetPhase==1?1-w.NetTime/ShootSeconds:w.NetPhase==3?w.NetTime/HaulSeconds:1; // Share of the warp in the water.
             V before=Mouth,pull=Fishery.Flat(hull.World(Stern))-Mouth;
             float length=pull.Length(),warp=Warp*outside;
-            if(length>warp)Mouth+=pull*(1-warp/length); // A slack warp leaves the net where it is.
+            if(length>warp){Mouth+=pull*(1-warp/length);taut|=w.NetPhase==2;} // A slack warp leaves the net where it is.
             Pace+=((Mouth-before).Length()/HeronWatch.Dt-Pace)*.04f;
-            if(Shrimping)Sink(w.NetPhase==2);
-            if(w.NetPhase!=2 || Shut || Shrimping && (Snagged || Above>Band) || grounds==null || grounds.Tick%10!=0)return;
+            if(Shrimping)Sink(taut && w.NetPhase==2);
+            if(w.NetPhase!=2 || Shut || Shrimping && (!taut || Snagged || Above>Band) || grounds==null || grounds.Tick%10!=0)return;
             for(int i=1;i<grounds.Groups.Length;i++)
             {
                 var school=grounds.Groups[i];
@@ -198,7 +199,7 @@ namespace Minnow.Heron
             uint dice=unchecked((uint)key*2654435761u)>>28; // 0 to 15.
             return (byte)(dice<5?1:dice<13?2:0);
         }
-        // Depth of the shrimp net for one tick. towing: it is all the way out.
+        // Depth of the shrimp net for one tick. towing: it is all the way out and the warp has been tight.
         void Sink(bool towing)
         {
             float floor=Soundings.Depth(Mouth),want=towing?MathF.Max(0,deepest-lift*Pace):0; // Where this pace would hang it.

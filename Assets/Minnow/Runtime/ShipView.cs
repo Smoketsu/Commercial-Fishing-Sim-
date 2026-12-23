@@ -148,7 +148,7 @@ namespace Minnow
                 if(s.Id==me && me!=0){seat=i;s=self;}
                 // Draw crates in the arms that this frame shows. The host copies the true positions back every tick.
                 var h=w.Crew[i];
-                h.Active=s.Id!=0 && s.Mode==Mode.Deck;
+                h.Active=s.Id!=0 && s.Mode==Mode.Deck;h.Engaged=s.Patch!=0 || !CrewRules.Available(s,world.Box.Owner,world.Line.User);
                 h.Pos=s.Pos+System.Numerics.Vector3.UnitZ*HeronHull.Mid;h.Yaw=s.Yaw;h.Pitch=s.Pitch;h.Duck=s.Duck!=0;
             }
             w.Heading=world.Hull.Heading;

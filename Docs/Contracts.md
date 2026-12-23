@@ -171,8 +171,8 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Longline kit, cod or halibut | 640 | An estimate. The scripted crew landed 15 fish in six sets, so two boxes of cod and four of rod fish |
 | Blue Heron, mackerel | 1,200 | Twelve boxes |
 | Blue Heron, herring | 1,800 | Twelve boxes |
-| Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
 | Northbound, king crab | 1,000 | Four live baskets of 20 at $12.50 |
+| Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
 
 | `TripWeather` | Meaning |
 | --- | --- |

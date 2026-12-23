@@ -16,13 +16,13 @@ A third net on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch. It is towed 
 | Pick the crabs and small fish out of each box and flick them over the port side | Sorting table | Look at one, hold the left mouse button, swing to port and let go |
 | Cut, ice and stow, as with any fish | Benches, chute and hold | E |
 
-- **On the bottom for 1.5 seconds** the net snags. It catches nothing until it lifts off, and digs up to three crabs into the catch. Speed up.
-- **More than 4 m off the bottom** it passes over the shrimp. Slow down.
+- **On the bottom for 3 seconds** the net snags. It catches nothing until it lifts off, and digs up to three crabs into the catch. Speed up.
+- **More than 6 m off the bottom** it passes over the shrimp. Slow down.
 - **A crab** turns its claws toward a hand that comes near. Take it from behind, and throw it within 2.5 seconds. A pinched hand can grab nothing for just over a second.
 - **A small fish** flops and changes place. In a roll above about 7 degrees everything on the table slides.
 - **A box moves on by itself** half a second after the last crab or fish is gone. There is no key for it.
 - **Several people** can pick at the same table. A ring shows where each hand is, red while it hurts.
-- **Shrimp spoils sooner than fish**, so get it iced.
+- **Shrimp keeps as long as fish**: four minutes from landing until it loses a fifth, eight until half. Ice stops that.
 
 Shrimp is counted in scoops. Four scoops fill a box, and a scoop sells for $37.50, the same as a herring until prices are balanced. No other price changed.
 
@@ -53,7 +53,7 @@ The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). Posi
 | `flight`, `rest` | 22, 25 | Ticks a flicked one flies over the table, and ticks before a clean box moves on |
 | `Scoops`, `Busy`, `Count`, `Clean` | | Scoops on the table, whether there are any, strays left, and ready to move on |
 | `Hurt(seat)`, `At(hand)`, `Aim(…)` | | This crew slot was pinched, somebody stands at the table with free hands, and the spot they look at |
-| `Load`, `Clear`, `Step`, `Write`, `Read` | | Put a box on the table, empty it, run one tick, and the packet |
+| `Load`, `Clear`, `Leave`, `Step`, `Write`, `Read` | | Put a box on the table, empty it, let go for a crew slot that changes hands, run one tick, and the packet |
 | `nip`, `hand`, `speed`, `pressed` | one for each crew slot | Ticks the hand still hurts, where it was, how fast it moves, and whether the button was already down |
 | `wait`, `clock` | | Ticks before the clean box moves on, and ticks since the trip began |
 
@@ -61,10 +61,11 @@ The net, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs):
 
 | Name | Value | Meaning |
 | --- | --- | --- |
-| `Band` | 4 | Catches this close above the bottom, metres. Trial |
+| `Band` | 6 | Catches this close above the bottom, metres. Trial |
 | `deepest`, `lift` | 44, 16 | It hangs at 44 − 16 × pace metres, with pace in metres a second. 20 m of water needs 2.9 knots, 30 m needs 1.7. Trial |
 | `sink` | 3 | Seconds it takes to follow a new pace. Trial |
-| `stuckTicks`, `mud` | 75 | Ticks on the bottom before it snags, and ticks so far |
+| `stuckTicks`, `mud` | 150 | Ticks on the bottom before it snags, and ticks so far |
+| `taut` | | The boat has pulled the whole warp tight since the net was shot. Before that the net neither sinks nor snags |
 | `Shrimping`, `Deep`, `Above`, `Snagged`, `Table` | | The shrimp net is fitted, its depth, metres to the bottom, whether it is stuck, and the sorting table |
 | `Catch.Stray`, `Mixed` | 5, 8 and 3 in 16 | What came up with a scoop: a crab, a small fish, or nothing. Trial |
 
@@ -77,7 +78,7 @@ The rest:
 | `shrimpRange` = 5000 | HeronShip.cs | The nearest ground is always shown, metres. Other schools show at 150 |
 | `layout` = 144 | HeronShip.cs | Version of the deck packet |
 | `Population.WithShrimp` | Grounds.cs | Stocks the grounds, on trips of the Blue Heron only |
-| `Keeps` | CommercialHold.cs | Ticks out of the water before a box loses a fifth, and half after twice as long: 9,000 for shrimp, 12,000 for fish. Trial |
+| `Hand.Engaged` | HeronWatch.cs | The player is busy with a crewmate, a patch, the tote or the life ring, so their hand stays off the table |
 | `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,200 a day is an estimate |
 | `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 268 to 276. Everybody needs the same build |
 
@@ -107,9 +108,9 @@ What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpV
 dotnet run -c Release --project Tools/Checks -- only Shrimp
 ```
 
-- `ShrimpTow`: one good tow over each ground, too slow, and too fast.
+- `ShrimpTow`: one good tow over each ground, too slow, too fast, and a tow that starts with a slack warp.
 - `ShrimpSorting`: pinching, grabbing, throwing, letting go, and ten minutes of heavy rolling.
-- `ShrimpTrip`: a whole trip from the net to the hold and its value, how fast shrimp spoils, which contracts ask for it, and damaged packets.
+- `ShrimpTrip`: a whole trip from the net to the hold and its value, which contracts ask for it, and damaged packets.
 - `CareerWhole` also works a shrimp contract.
 
 In `ShrimpTrip` a script that never misses throws out 40 crabs and fish from 12 boxes in about 25 seconds. A person will take several times as long.

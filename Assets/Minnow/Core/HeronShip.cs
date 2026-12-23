@@ -61,7 +61,8 @@ namespace Minnow
         static FishLot Take(List<FishLot> from,int at=0){var lot=from[at];from.RemoveAt(at);return lot;}
 
         // Copies the real crew into the plant, so its reach tests see where everybody stands. hull: places the ones who are in the air.
-        internal void Mirror(Sailor[] crew,Command[] inputs,Frame hull)
+        // tote, ring: ids of whoever carries the tote and holds the life ring.
+        internal void Mirror(Sailor[] crew,Command[] inputs,Frame hull,ulong tote,ulong ring)
         {
             astern=false;
             for(int i=0;i<6;i++)
@@ -70,9 +71,9 @@ namespace Minnow
                 V feet=s.Local?s.Pos:hull.Local(s.Pos);
                 if(!s.Local && feet.Y>-.9f)feet.Y=0; // A jump ends on this spot.
                 astern|=s.Id!=0 && s.Mode!=Mode.Ghost && HeronHull.CodEnd.Contains(feet,Deck.Radius,1.78f);
-                if(seats[i]!=s.Id){Trawl.PutBack(i);Plant.Crew[i]=new Hand();seats[i]=s.Id;}
+                if(seats[i]!=s.Id){Trawl.PutBack(i);Trawl.Table.Leave(i);Plant.Crew[i]=new Hand();seats[i]=s.Id;}
                 var h=Plant.Crew[i];
-                h.Active=s.Id!=0 && s.Mode==Mode.Deck;
+                h.Active=s.Id!=0 && s.Mode==Mode.Deck;h.Engaged=s.Patch!=0 || !CrewRules.Available(s,tote,ring);
                 h.Pos=s.Pos+V.UnitZ*HeronHull.Mid;
                 h.Yaw=s.Yaw;h.Pitch=s.Pitch;h.Brace=s.Braced!=0;h.Duck=s.Duck!=0;
                 if(inputs!=null){h.Input=inputs[i];h.Ease=2;}
@@ -370,7 +371,7 @@ namespace Minnow
             string some=t.Bag+(t.Shrimping?" scoops":" fish"); // What is in the net.
             if(t.Landed)return t.Open?"Cod end open":some+" in the cod end";
             if(t.Shrimping && w.NetPhase==2 && !p.Full)
-                return (t.Snagged?"Snagged   Speed up":$"{t.Above:F0} m off the bottom"+(t.Above>HeronTrawl.Band?"   Too fast":""))+"   "+some;
+                return (t.Snagged?"Snagged   Speed up":t.Shut?"Mouth shut   Tow faster":$"{t.Above:F0} m off the bottom"+(t.Above>HeronTrawl.Band?"   Too fast":""))+"   "+some;
             if(t.On)return w.NetPhase==0?"On the drum":p.Full?some+"   Enough for the hold":
                 (t.Shut?"Mouth shut   Tow faster":"Towing")+"   "+some;
             if(w.NetPhase==2)return $"Set   {p.InRing} fish in the ring";
@@ -405,7 +406,7 @@ namespace Minnow
             bool crate=s.Hands>=HandPose.Crate; // Or a pusher.
             if(s.Mode!=Mode.Deck || s.Partner!=0 || s.Patch!=0 && job!=Chore.Ladder && job!=Chore.Escape && job!=Chore.Power ||
                 !crate && !CrewRules.Available(s,Box.Owner,Line.User))return false;
-            Ship.Mirror(Crew,null,hull);
+            Ship.Mirror(Crew,null,hull,Box.Owner,Line.User);
             if(!Ship.Use(i,click,job,alt,Grounds,hull,Fishing.Hold.Clock))return false;
             var h=Ship.Plant.Crew[i];
             if(job==Chore.Ladder || job==Chore.Escape)
@@ -421,7 +422,7 @@ namespace Minnow
             if(Ship==null)return;
             for(int i=0;i<6;i++) // A crate falls when its carrier is knocked down, grabbed or washed away.
                 if((Ship.Plant.Crew[i].Box || Ship.Trawl.Holds(i)) && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0))DropCrate(Crew[i].Id);
-            Ship.Mirror(Crew,inputs,hull);
+            Ship.Mirror(Crew,inputs,hull,Box.Owner,Line.User);
             Ship.Step(Grounds,hull,Throttle,Risk.Water.Pump!=0,Readings.Red!=0,Fishing.Hold.Clock);
             for(int i=0;i<6;i++)
             {

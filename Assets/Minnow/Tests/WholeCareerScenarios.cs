@@ -37,8 +37,8 @@ namespace Minnow
             {
                 this.worked=worked;
                 Directory.CreateDirectory(folder);
-                // Fixed profiles, because the first one decides which offers the company gets. With 9, every crew size is offered all the jobs Play checks.
-                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,9,new byte[8])).ToArray();
+                // Fixed profiles, because the first one decides which offers the company gets. With 108, every crew size is offered all the jobs Play checks.
+                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,108,new byte[8])).ToArray();
                 Open();
             }
             public void Dispose(){Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);Directory.Delete(folder,true);}
