@@ -249,13 +249,18 @@ namespace Minnow
             var path=new Autopilot(f.Origin,drawn.Skip(Autopilot.Passed(Fishery.Flat(f.Origin),bow,drawn)).ToList()){Fast=fast};
             if(path.Length<Autopilot.Shortest)return "TOO SHORT. DRAW A LONGER PATH";
             for(int n=1;n<path.Count;n++)if(!Autopilot.Clear(path.At(n-1),path.At(n),Bottom))return "THE PATH IS TOO CLOSE TO LAND. DRAW IT AGAIN";
-            Path=path;PathOver=PathEnd.None;Risk.Auto=0;
+            Path=path;PathOver=PathEnd.None;Risk.Auto=0;Blocked=false;
             return null;
         }
         // Host, once a tick, after everything else that moves the wheel. f: the hull.
         void StepPath(Command[] inputs,Frame f)
         {
-            if(Path==null){PathOverFor++;return;}
+            if(Path==null)
+            {
+                PathOverFor++;
+                if(Pilot!=0){Blocked=false;if(PathOver is PathEnd.Land or PathEnd.Stuck)PathOver=PathEnd.None;} // She has a hand at the wheel again.
+                return;
+            }
             int me=Array.FindIndex(Crew,s=>s.Id!=0); // The one player's crew slot.
             if(!Solo){DropPath(PathEnd.Crew);return;}
             if(Danger.Wet(Crew[me].Mode) || Crew[me].Mode==Mode.Ghost){DropPath(PathEnd.Overboard);return;}

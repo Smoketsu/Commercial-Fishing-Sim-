@@ -146,6 +146,10 @@ namespace Minnow
                     Check(b.W.Blocked && b.W.Path==null && b.W.Throttle==0 && school.Center==pen,"she waits, and the fish stay");
                     b.W.Crew[0].Board(Deck.Pilot);b.W.Act(0,ActionKey.Use,t.Hull);t.Run(2);
                     Check(b.W.Pilot==1 && !b.W.Blocked && b.W.Path==null,"the player steers");
+                    // First they leave the wheel with land still in the way and the throttle on.
+                    b.W.Throttle=.5f;b.W.Act(0,ActionKey.Use,t.Hull);t.Run(2);
+                    Check(b.W.Pilot==0 && b.W.Blocked && b.W.Throttle==0,"she stops again");
+                    b.W.Act(0,ActionKey.Use,t.Hull);t.Run(2);
                     b.Hull=new Frame(start.Start.Value+V.UnitY*t.Hull.Origin.Y,t.Hull.Rotation,V.Zero,V.Zero,start.Start.Value); // Out to open water.
                     b.W.Act(0,ActionKey.Use,b.Hull);t.Run(2);Check(b.W.Pilot==0 && b.W.Path!=null,"and she goes on by herself");
                     t.Stand(1,.3f,1.45f);

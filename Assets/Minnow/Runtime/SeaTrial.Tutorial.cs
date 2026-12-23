@@ -15,7 +15,7 @@ namespace Minnow
         float tutorialEnd;                            // When the last card goes away, seconds as in Time.unscaledTime.
         bool Teaching=>tutorial!=null && !tutorial.Finished; // Tips show even when they are off or already known.
         bool TutorialShown=>Teaching || tutorial!=null && Time.unscaledTime<tutorialEnd;
-        string TutorialNote=>tutorial.Finished?tutorial.End:sim.Blocked?"Near land. Steer clear, then leave the wheel":tutorial.Now.Fact; // The line under the step. Null or empty for none.
+        string TutorialNote=>tutorial.Finished?tutorial.End:sim.Blocked?"Stopped. Steer clear, then leave the wheel":tutorial.Now.Fact; // The line under the step. Null or empty for none.
         bool TipHidden=>Teaching && tutorial.Now.Fact!=null; // The step says enough, so the gear's own tip would say it twice. Trouble still shows.
         // Room the card takes at the top of the right column, readout units.
         float TutorialRoom=>!TutorialShown?0:TutorialCard+5+(string.IsNullOrEmpty(TutorialNote)?0:TutorialFact+5);

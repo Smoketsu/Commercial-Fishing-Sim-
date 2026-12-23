@@ -257,7 +257,7 @@ namespace Minnow
     {
         /// <summary>Host. Drops the anchor without the captain's order, for a tutorial. Does nothing while somebody steers. f: the hull now.</summary>
         public void Park(Frame f){if(Pilot==0)DropAnchor(f);}
-        /// <summary>Host. Land stopped Lead or is in its way. She waits until the player has taken the wheel and left it again.</summary>
+        /// <summary>Host. Land or being stuck stopped Lead, or land is in its way. She waits until the player has taken the wheel and left it again.</summary>
         public bool Blocked {get;private set;}
         /// <summary>
         /// Host. The boat steers herself straight to a place, for a tutorial. Unlike TakePath nobody has to stand at the chart.
@@ -266,10 +266,9 @@ namespace Minnow
         /// </summary>
         public void Lead(V to,Frame f,float pace)
         {
-            if(Path!=null)return;
-            if(Pilot!=0){Blocked=false;PathOver=PathEnd.None;return;}
-            Blocked|=PathOver==PathEnd.Land || !Autopilot.Clear(Fishery.Flat(f.Origin),Fishery.Flat(to),Bottom);
-            if(Blocked)return;
+            if(Path!=null || Pilot!=0)return;
+            Blocked|=PathOver is PathEnd.Land or PathEnd.Stuck || !Autopilot.Clear(Fishery.Flat(f.Origin),Fishery.Flat(to),Bottom);
+            if(Blocked){Throttle=Rudder=0;Risk.Auto=0;return;}
             Path=new Autopilot(f.Origin,new[]{to}){Pace=pace};PathOver=PathEnd.None;Risk.Auto=0;
         }
     }
