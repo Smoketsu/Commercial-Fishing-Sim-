@@ -24,6 +24,8 @@ The Northbound's working deck (`Pot…`, `HookBlock`, `SignalLamp`, `CrabBasket`
 
 Ice Strait's winter gear (`Ice…`: nets, boxes, pots, drums, tank, pump, boats, sledge, cart, timber, derrick) stands on the pier and quay where `Assets/Minnow/Editor/IceBuilder.cs` puts it, together with some of Gull Inlet's models. `snow`, `dome` and `ridge` lay the snow on it; `skiff`, `netbay`, `netheap` and `frozenboxes` make the kinds that come in more than one version.
 
+The Northbound's buttons, levers and lamps (`HaulerBrake`, `CraneStand`, `IntakePanel`, `CircBox`, `SortButtons`, `ReturnPipe`, `BreakerSet`, `Helm…`) are built from the same `lever`, `button`, `lamp`, `halt`, `toggle` and `plate` as the Blue Heron's `HeronControls`. `NorthboundFit.cs` holds their places, and the boxes around the plain shapes of the R6 model that they replace. A control faces +X, with its origin where that file puts it. `plate` narrows words that are too long for it.
+
 Letters, bands, stripes and dial marks are always flat paint in the texture, never shapes. Use `words` for letters, `striped` for level bands, and `hazard` and `dialface` as patterns for anything else.
 
 Shapes use Unity's axes: x east toward the water, y up, z north. The comment under each function says where its origin is.

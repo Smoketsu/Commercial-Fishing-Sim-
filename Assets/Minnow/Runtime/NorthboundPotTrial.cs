@@ -57,7 +57,7 @@ namespace Minnow.Pots
             var line = Node(deck,label).gameObject.AddComponent<LineRenderer>();
             line.useWorldSpace = false;
             line.positionCount = 2;
-            line.startWidth = line.endWidth = .035f;
+            line.startWidth = line.endWidth = .022f;
             line.sharedMaterial = mat;
             return line;
         }
@@ -104,7 +104,14 @@ namespace Minnow.Pots
                     if(!external || side%2==0 || Mathf.Abs(j)>=2)
                     Box(face,At(0,.143*j,-1),At(2.07,.04,.04),Mathf.Abs(j)==3 ? amber : steel);
             }
-            catchLoad=Box(pot,At(0,-.28,0),At(1.91,.26,1.91),red);
+            catchLoad=Node(pot,"Catch");
+            for(int j=0;j<14;j++) // Crab on the bottom of a hauled pot, spread evenly from the middle.
+            {
+                var spot=At(.24*System.Math.Sqrt(j)*System.Math.Cos(j*2.4),j%3==0 ? -.33:-.41,.24*System.Math.Sqrt(j)*System.Math.Sin(j*2.4));
+                if(add?.Invoke("KingCrabFar",catchLoad,spot,j*83))continue;
+                Box(catchLoad,At(0,-.28,0),At(1.91,.26,1.91),red); // Pot practice, and scenes without that model.
+                break;
+            }
             bait=Box(pot,At(0,0,0),At(.24,.5,.24),amber);
             for(int j=-6;j<=6 && !art;j++)
             {
@@ -194,8 +201,9 @@ namespace Minnow.Pots
             if (hook) hook.localPosition = top;
             var eye = At(p.EyeS,p.EyeU);
             bool full=p.Phase!=SetPhase.HaulOnly;
-            catchLoad.gameObject.SetActive(!full);
-            bait.gameObject.SetActive(full);
+            bool loaded=!full || p.Phase>=SetPhase.Power; // On its way up with a catch.
+            catchLoad.gameObject.SetActive(loaded);
+            bait.gameObject.SetActive(!loaded);
             mainLine.enabled=!full || p.Feed>=1;
             guideLine.enabled=!full || p.TransferAt>=0 && p.Tick-p.TransferAt>=150;
             mainLine.positionCount=13;
