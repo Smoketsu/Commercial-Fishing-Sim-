@@ -36,8 +36,8 @@ namespace Minnow
                 Assert.That(sky,Is.InRange(.2f,.4f),"Night sky and fog, mist "+mist);
                 Assert.Greater(.1f*.67f*sky,.012f,"Unlit hull");             // Dark paint under the whole sky, which averages 0.67 of the horizon.
                 Assert.Greater(.2f*sky*.7f,.025f,"Water 11 m from the eye"); // Mirrors a fifth of the sky above the horizon.
-                float day=Glow(StormLight.Overcast(9.2f-.8f*mist),StormLight.Stops(mist));
-                Assert.Greater(day,.06f,"Day fog, mist "+mist);
+                float day=Glow(BellAir.SkyEV(mist),BellAir.Stops(mist));
+                Assert.That(day,Is.InRange(.25f,.5f),"Day sky and fog, mist "+mist);
             }
         }
         [Test] public void LoadedWatchKeepsTheApproachOnRetrace()
