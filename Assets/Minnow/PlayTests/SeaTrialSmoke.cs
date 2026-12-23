@@ -178,7 +178,7 @@ namespace Minnow
                     Assert.That(swimmer.body.parent,Is.EqualTo(v.fish.schools[i]));
                     Assert.That(swimmer.fin.parent,Is.EqualTo(swimmer.rear));
                     Assert.That(swimmer.body.GetComponent<MeshFilter>().sharedMesh,
-                        Is.EqualTo(v.fish.rods[0].fish.GetComponent<MeshFilter>().sharedMesh));
+                        Is.EqualTo(v.fish.groups[0].members[0].body.GetComponent<MeshFilter>().sharedMesh));
                 }
             }
             foreach(var rod in v.fish.rods)
