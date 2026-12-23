@@ -7,7 +7,7 @@ sealed class Walkthrough:ISea
     public float Height(V p)=>0;
     static void Main()
     {
-        if(Plotter.TablePrompt(true,false,false,null)!="Hold N  Open chart and sonar" ||
+        if(Plotter.TablePrompt(true,false,false,null)!=Plotter.OpenTable ||
            Plotter.TablePrompt(true,true,true,null)!="" ||
            Plotter.TablePrompt(true,false,true,"Crew 2")!="Chart in use by Crew 2" ||
            Plotter.TablePrompt(false,false,false,null)!="Hold N  Scan ahead" ||

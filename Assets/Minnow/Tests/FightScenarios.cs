@@ -105,6 +105,32 @@ namespace Minnow
             Check(v.Splash.Spray==V.Zero && v.Wake==0 && v.Slack==0,"Stale effects after reset");
         }
 
+        // The company's rods leave a beginner time. Easing a whole second late lands nearly every fish. Never easing still loses many.
+        static void BeginnerFight()
+        {
+            // late: ticks after a run starts, and after it ends, before the player changes buttons. Returns fish landed out of 100.
+            int Landed(int late)
+            {
+                var hull=new Trip().hull;V socket=hull.World(Deck.Socket(0));int landed=0;
+                for(int id=1;id<=100;id++)
+                {
+                    V mouth=Fishery.Flat(socket)-V.UnitX*(8+id%9); // Hooked 8 to 16 m out.
+                    var r=new Rod{Phase=RodPhase.Fighting,Owner=1,Fish=id,Point=mouth,Tension=.26f,Payout=V.Distance(socket,mouth)};
+                    FightState state=default;bool easing=false;int same=0; // same: ticks since the run began or ended.
+                    for(int k=0;k<3000 && r.Phase==RodPhase.Fighting;k++)
+                    {
+                        same=r.Surge==easing?0:same+1;
+                        if(same>late)easing=!easing;
+                        FishFight.Step(ref r,ref state,0,hull,new Command{Yaw=-90,Keys=easing?Buttons.Ease:Buttons.Reel},sea);
+                    }
+                    if(r.Phase==RodPhase.Alongside)landed++;
+                }
+                return landed;
+            }
+            int slow=Landed(50),never=Landed(9999);
+            Check(slow>=90 && never>=20 && never<=70,$"a second late {slow}, never easing {never}");
+        }
+
         sealed class Swell : ISea
         {
             public float Time;

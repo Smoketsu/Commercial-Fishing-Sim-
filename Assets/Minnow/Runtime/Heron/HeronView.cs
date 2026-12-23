@@ -230,6 +230,7 @@ namespace Minnow.Heron
             var obj=parts[id];var p=obj.localPosition;p.y=y;obj.localPosition=p;
         }
         public System.Func<Vector3,float> SeaLevel; // Height of the drawn sea at a world point. Null in the practice scene.
+        public System.Func<string,Transform,Vector3,float,Transform> AddGear; // Copies a detailed model, see ShipView. Null in the practice scene.
         TrawlView trawl;                      // Built when a boat with a trawl is first drawn. The practice scene has none.
         void Gear(HeronWatch w)
         {
@@ -293,7 +294,7 @@ namespace Minnow.Heron
             Power(w.Power);
             Gear(w);Cargo(w);
             if(w.Trawl!=null){
-                trawl??=new TrawlView(deck,paint);
+                trawl??=new TrawlView(deck,paint,AddGear);
                 trawl.Show(w,me,yaw,SeaLevel);
             }
             if(me<0||!w.Crew[me].Active) // Off the deck the loop below never reaches the arms.

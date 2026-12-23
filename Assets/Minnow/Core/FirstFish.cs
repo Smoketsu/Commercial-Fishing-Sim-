@@ -32,8 +32,8 @@ namespace Minnow
             int extra=Forgiving ? -(Bait==0 ? 11:5)*(int)Style:(Bait==0 ? 24:19)*(int)Style;
             return baseWait+rail*4+extra+(Wary ? 38:0);
         }
-        public int BiteTicks=>Forgiving ? (Bait==0 ? 165:120):
-            (Bait==0 ? 124:80)+(Style==Approach.Circle ? 18:Style==Approach.DoubleTap ? 9:0);
+        public int BiteTicks=>Forgiving ? (Bait==0 ? 200:150):
+            (Bait==0 ? 165:120)+(Style==Approach.Circle ? 18:Style==Approach.DoubleTap ? 9:0);
         public float LeaderLength=>Bait==0 ? .39f:.25f;
         public float Slack=>SlackMm*.001f;
         public float Depth=>DepthMm*.001f;

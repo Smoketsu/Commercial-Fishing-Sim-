@@ -10,7 +10,7 @@ namespace Minnow
     // Two scripted players for a company trip, one per game window, over a real connection on this PC.
     // Tools/CrewTrial/pair.py starts both windows and compares what they report. Docs/CrewTests.md explains it.
     // It exists only in development builds, and does nothing unless the game was started with -crewSeat.
-    // Dying, fishing and every order go through the same input and requests as a real player. The one shortcut
+    // Going overboard, fishing and every order go through the same input and requests as a real player. The one shortcut
     // is TestPlace, which moves the boat. It runs in the host's own window, and nothing a guest sends can call it.
     public sealed partial class SeaTrial
     {
@@ -25,8 +25,6 @@ namespace Minnow
         bool testHeld;                  // The guest was holding a fish at the last step it was aboard.
         int testLeftAt,testBackAt;      // When the guest dropped out at sea, and when it was back.
         int testEndAt;                  // When the day ended.
-        int testAllDead;                // Steps at sea with everybody aboard already dead. Should stay 0.
-        int testExposed;                // Steps the guest had spent in the water when last seen. 1750 is fatal.
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void OpenCrewTest()
@@ -60,8 +58,7 @@ namespace Minnow
             if(testAboard && !aboard)testLeftAt=tick;
             if(!testAboard && aboard && testLeftAt!=0)testBackAt=tick;
             testAboard=aboard;
-            if(aboard){testHeld=TestCrew.Holding(guest.Id,sim.Fishing);testExposed=guest.Exposed;}
-            if(sim.Living==0 && aboard)testAllDead++;
+            if(aboard){testHeld=TestCrew.Holding(guest.Id,sim.Fishing);}
             var rod=sim.Fishing.At(TestCrew.Rail); // The rod the guest fishes with.
             if(testFishing && aboard && rod.Owner==guest.Id && !rod.Fishing && !rod.Handling &&
                 Fishery.Outward(guest,TestCrew.Rail) &&
@@ -147,7 +144,7 @@ namespace Minnow
             testCase=TakeOption(args,"-crewCase");
             if(seat!="Host" && seat!="Guest" || string.IsNullOrEmpty(root) || !Directory.Exists(root) ||
                !ushort.TryParse(TakeOption(args,"-crewPort"),out var udp) || udp<1024 ||
-               Array.IndexOf(new[]{"rejoin","absent","last","hold","sale","harbor"},testCase)<0)
+               Array.IndexOf(new[]{"overboard","hold","sale","harbor"},testCase)<0)
             {Debug.LogError("Invalid crew test options");Application.Quit(2);yield break;}
             testDir=Path.Combine(root,seat);
             if(Directory.Exists(testDir)){Debug.LogError("Use a fresh folder for each crew test");Application.Quit(2);yield break;}
@@ -156,7 +153,7 @@ namespace Minnow
             testCrew=new TestCrew();
             QualitySettings.vSyncCount=0;Application.targetFrameRate=60;AudioListener.volume=0;
             yield return null;
-            port=udp.ToString();address="127.0.0.1";
+            port=joinPort=udp.ToString();address="127.0.0.1";
             slotName="test-"+DateTime.Now.ToString("HHmmssfff"); // A new company save for every run.
 
             yield return TestConnect();
@@ -172,7 +169,7 @@ namespace Minnow
             yield return Until(()=>board.Stage==TripStage.Sailing && latest.DayClock>0,"never sailed");
 
             if(testCase=="hold" || testCase=="sale")yield return testHost?TestFishHost():TestFishGuest();
-            else if(testCase!="harbor")yield return testHost?TestWipeHost():TestWipeGuest();
+            else if(testCase!="harbor")yield return TestOverboard();
 
             // Both windows write down what they see at the end. The launcher checks that they match.
             yield return new WaitForSecondsRealtime(2);
@@ -187,7 +184,6 @@ namespace Minnow
             if(testHost)
             {
                 TestNote("left",testLeftAt);TestNote("back",testBackAt);TestNote("ended",testEndAt);
-                TestNote("all-dead",testAllDead);TestNote("exposed",testExposed);
             }
             yield return new WaitForSecondsRealtime(1);
             // Neither window closes before the other has written its figures.
@@ -197,24 +193,15 @@ namespace Minnow
             EndTest("complete");
         }
 
-        // rejoin, absent, last: the host drowns first. Then the guest drops out, or drowns too.
-        IEnumerator TestWipeHost()
+        // overboard: the guest walks off the stern and floats until the game puts it back on deck. Both windows watch it.
+        IEnumerator TestOverboard()
         {
-            testCrew.Job=TestJob.Drown;
-            yield return Until(()=>latest.Get(Me).Mode==Mode.Ghost,"host never died",90);
-            if(testCase!="rejoin"){yield return Until(()=>testEndAt!=0,"day never ended",150);yield break;}
-            yield return Until(()=>testLeftAt!=0,"guest never dropped",30);
-            // Go on well past the minute, so a day that would end late is noticed.
-            yield return Until(()=>testEndAt!=0 || tick>testLeftAt+3500,"clock stopped",120);
-        }
-        IEnumerator TestWipeGuest()
-        {
-            yield return Until(()=>latest.A.Mode==Mode.Ghost,"host never died",120);
-            yield return new WaitForSecondsRealtime(2);
-            if(testCase=="last")testCrew.Job=TestJob.Drown;
-            else yield return TestDrop(testCase=="rejoin"?20:75);
-            if(testCase=="rejoin")yield return new WaitForSecondsRealtime(55);
-            else yield return Until(()=>board.Stage==TripStage.Settlement,"day never ended",90);
+            if(!testHost)testCrew.Job=TestJob.Swim;
+            yield return Until(()=>latest.B.Mode==Mode.Swim,"guest never fell in",90);
+            float from=Time.realtimeSinceStartup; // When this window saw the guest in the water.
+            testCrew.Job=TestJob.Wait;
+            yield return Until(()=>latest.B.Mode==Mode.Deck,"guest never got back",60);
+            TestNote("swam",Mathf.RoundToInt(Time.realtimeSinceStartup-from));
         }
 
         // hold: the guest drops out holding a fish, and the host ices it. sale: the guest ices it, the crew sells

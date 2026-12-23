@@ -123,10 +123,27 @@ for j in range(-5,6):
 part('flow',(0,.026,.026))
 for i in range(3):
  a=2*pi*i/3;box(.052*cos(a),.026+.052*sin(a),.027,.086,.018,.006,blue,i*120)
-part('weed',(0,.026,.03))
+# Three strands of weed, each its own part so it can be pulled out alone. leaf: the generator of their stalks, apart from
+# rng, so the paint of the packs made after this one stays the same.
+leaf=np.random.default_rng(7)
 for i in range(39):
- a=rng.uniform(0,2*pi);l=rng.uniform(.015,.081)
+ a=rng.uniform(0,2*pi);l=rng.uniform(.015,.081);k=i%3
+ part('weed'+str(k),(0,.026,.03))
  box(l*cos(a),.026+l*sin(a),.031+.00022*i,.066,.014,.003,['657124','8e6f22','c39936','425328'][i%4],i*23)
+for k in range(3):
+ # turn: the way this strand lies over the grid. side: how far it lies from the middle. x runs along it.
+ part('weed'+str(k));turn=pi*(k/3+.12);side=(k-1)*.034
+ for n in range(4):
+  phase=leaf.uniform(0,6);c=['657124','425328','8e6f22','657124'][n];last=None
+  for x in np.linspace(-.112,.112,13):
+   y=side+(n-1.5)*.009+.011*sin(40*x+phase);z=.04+.004*n+.009*k+.006*cos(31*x+phase)
+   q=(x*cos(turn)-y*sin(turn),.026+x*sin(turn)+y*cos(turn),z)
+   if last:pipe(last,q,.0052-.0007*n,c,6)
+   last=q
+# The hook turns about the middle of the strainer and points up at rest.
+part('hook',(0,.026,.05))
+pipe((0,.004,.072),(0,.118,.072),.006,metal,10);pipe((0,.118,.072),(0,.128,.05),.006,metal,10);pipe((0,.128,.05),(0,.108,.04),.0055,metal,10)
+pipe((0,.026,.066),(0,.026,.15),.008,metal,10);pipe((-.045,.026,.15),(.045,.026,.15),.012,red,12)
 part('Service');label(0,-.141,.005,.222,.042,'SEA STRAINER')
 for x,title,key in [(-.315,'TEMP','hot'),(.202,'PORT','port'),(.294,'PUMP','pump'),(.386,'STBD','star')]:
  lamp(x,-.148,key,mint if key=='pump' else amber,.014);label(x,-.18,.005,.072,.019,title)
@@ -172,16 +189,25 @@ for x,n,c in zip([-.33,-.11,.11,.33],['HAUL','BRAKE','REARM','STOP'],[green,gold
 lamp(-.4,.254,'braked',amber);lamp(.4,.254,'primed')
 end('Drum')
 begin('Seal')
-box(0,0,0,.336,.225,.03,ink)
-box(0,0,.019,.31,.206,.02,gold)
-for y in [-.068,.068]:
- for x in [-.12,.12]:bolt(x,y,.033,.015)
-label(0,0,.03,.184,.041,'TEMP  SEAL',gold,ink)
-part('clamp',(0,0,.035))
-for x in (-.108,.108):
- box(x,0,.052,.028,.198,.039,metal)
-box(0,0,.075,.282,.043,.02,frame)
-disc(0,0,.095,.032,.024,metal,6);box(0,0,.107,.126,.017,.028,red)
+# The repair plate. Bolts 0 to 3 are top left, top right, bottom left, bottom right, as in Core/Repairs.cs.
+box(0,0,0,.44,.3,.03,ink)
+box(0,0,.019,.41,.275,.02,gold)
+for y in [-.05,.05]:box(0,y,.034,.24,.014,.012,frame)
+label(0,0,.031,.2,.05,'TEMP  SEAL',gold,ink)
+for i in range(4):
+ x=[-.165,.165][i%2];y=[.1,-.1][i//2]
+ part('Seal');disc(x,y,.034,.032,.01,rubber,16)
+ part('bolt'+str(i),(x,y,.036))
+ pipe((x,y,-.01),(x,y,.036),.011,grey,10);disc(x,y,.056,.022,.02,metal,6);box(x,y,.0565,.03,.004,.002,red)
+part('wrench',(0,0,.05))
+disc(0,0,.066,.031,.014,frame,12);box(.105,0,.059,.17,.021,.012,metal);box(.19,0,.059,.03,.03,.016,red)
+# Water that still gets past the edges. It is hidden once every bolt is tight.
+part('jet',(0,0,.01))
+for i in range(22):
+ a=2*pi*i/22+.1*sin(5*i);c=.215*cos(a);d=.145*sin(a)
+ for n in range(4):
+  t=n/4;w=.007*(1-.6*t);q=1+.42*t
+  box(c*q,d*q-.09*t*t,.02+.05*t,.034,w,w,'98c9d7',np.degrees(a))
 end('Seal')
 if os.environ.get('OFFLINE'):
  root=Path(os.environ['OFFLINE'])

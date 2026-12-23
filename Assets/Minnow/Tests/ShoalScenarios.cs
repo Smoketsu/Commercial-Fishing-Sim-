@@ -18,6 +18,7 @@ namespace Minnow
             public Func<V,float> Bottom;                                 // Depth of the water, metres.
             public float Throttle;                                       // -0.55 to 1.
             public V? Anchor;                                            // Held hard aground here, as Vessel.HoldLines does.
+            public bool Brake;                                           // The captain's hard stop, as Vessel.Drive applies it.
             public V Tow,TowAt;                                          // Extra pull in m/s2 and the deck point it acts on.
             public Keelboat(V at,float heading,float metresPerSecond)
             {
@@ -45,6 +46,7 @@ namespace Minnow
                 force+=forward*(Throttle*thrust*wet+Hydro.Drag(surge)*(Deck.Pick(1,HeronHull.DragScale,NorthboundHull.DragScale)))-right*(sway*(1.3f+.4f*Abs(sway)));
                 if(Tow!=V.Zero)At(f.World(TowAt),Tow);
                 if(Anchor!=null){force+=(Anchor.Value-Fishery.Flat(f.Origin))*3-Fishery.Flat(speed)*4;torque-=V.UnitY*spin.Y*28;}
+                if(Brake)force+=Hydro.Brake(speed)*wet;
                 // The shore's collider: a wall at x=0 that the stem runs into.
                 V stem=f.World(V.UnitZ*(Hydro.Sample(9).Z+1.7f));
                 if(Wall && stem.X<0)At(stem,V.UnitX*Math.Clamp(-200*stem.X-20*f.At(stem).X,0,200));
@@ -516,9 +518,9 @@ namespace Minnow
             Check(w.Risk.Water.Holes==0,"no damage so far");
             w.Tick(none,At(5),At(5),sea);Check(w.Risk.Water.Holes!=0,"a second strike opens a seam");
             // Words for the crew. A held boat stays held while a swell lifts her.
-            Check(Shoals.Advice(true,false,0,true,false)=="Hard aground · O  Call a tow","held and lifted");
-            Check(Shoals.Advice(true,true,1,false,true)=="Hard aground · Wait for the launch to clear","last launch still near");
-            Check(Shoals.Advice(false,true,1,true,false)=="Aground · Go astern, or O  Call a tow" && Shoals.Advice(false,true,-1,false,false)=="Aground · Go ahead","away from the end that touches");
+            Check(Shoals.Advice(true,false,0,true,false)=="Hard aground    O  Call a tow","held and lifted");
+            Check(Shoals.Advice(true,true,1,false,true)=="Hard aground: wait for the launch","last launch still near");
+            Check(Shoals.Advice(false,true,1,true,false)=="Aground: go backward    O  Call a tow" && Shoals.Advice(false,true,-1,false,false)=="Aground: go forward","away from the end that touches");
             Check(Shoals.Advice(false,false,0,true,false)==null,"afloat");
             Check(Shoals.Touches(At(0),Soundings.Depth,out V bow) && bow.Z>0,"bow on the beach");
             var backed=new Frame(At(0).Origin,Quaternion.CreateFromYawPitchRoll(PI/2,0,0),V.Zero,V.Zero,V.Zero);

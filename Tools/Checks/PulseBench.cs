@@ -20,7 +20,7 @@ static class PulseBench
         foreach(string condition in new[]{"Flat","Swell","Toward","Away"})
         {
             int mostBlind=0;
-            double straight=0;
+            double straight=0,quickBlind=double.MaxValue; // Median seconds: pumping without aiming, and the fastest blind plan.
             foreach(Plan plan in Enum.GetValues<Plan>())
             {
                 var water=new Water{Waves=condition=="Swell"};
@@ -105,11 +105,12 @@ static class PulseBench
                 int n=times.Count;
                 double median=n==0 ? double.NaN:(times[(n-1)/2]+times[n/2])*.01;
                 double worst=n==0 ? double.NaN:times[^1]*.02;
-                if(plan>=Plan.Short && plan<=Plan.Jitter) mostBlind=Math.Max(mostBlind,n);
+                if(plan>=Plan.Short && plan<=Plan.Jitter) {mostBlind=Math.Max(mostBlind,n);quickBlind=Math.Min(quickBlind,median);}
                 if(plan==Plan.StraightPump) straight=median;
-                if(plan==Plan.TrackPump && !(median<straight && n>mostBlind))
+                // Clicking without looking may land most fish, so that beginners can. Reading the fish must land no fewer, in two thirds of the time.
+                if(plan==Plan.TrackPump && !(median<straight && n>=mostBlind && median*1.5<quickBlind))
                     throw new Exception("No tracking advantage in "+condition);
-                if(plan==Plan.HudOnly && n<=mostBlind)
+                if(plan==Plan.HudOnly && !(n>=mostBlind && median*1.5<quickBlind))
                     throw new Exception("Displayed cues failed to beat blind winding in "+condition);
                 Console.WriteLine(FormattableString.Invariant($"{condition},{plan},{n},{broken},{escaped},{timeout},{median:F2},{worst:F2}"));
             }
