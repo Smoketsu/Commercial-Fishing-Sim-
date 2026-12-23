@@ -1,3 +1,5 @@
+using System;
+
 namespace Minnow
 {
     public enum TripStep : byte { Crew, Sign, Find, Catch, Ice, Home, Sell, Pay, Done }
@@ -43,36 +45,84 @@ namespace Minnow
         }
 
         /// <summary>
-        /// What to do about the step, in one or two sentences. captain: this player signs for the company. helmed: someone has the wheel.
-        /// rod: the phase of the rod this player holds, or null. ice: the chest is open. loose: fish lying on the deck.
-        /// tied: the lines are on at the pier. name: the captain.
+        /// What this player should do now at sea, in 8 words at most, or null when there is nothing to add. The prompt in the middle names the
+        /// keys. pilot: this player has the wheel. helmed: anyone has it. rod: the phase of the rod this player holds, or null.
+        /// ice: the chest is open. loose: fish lying on the deck. tied: the lines are on at the pier. mine: this player carries the box.
         /// </summary>
-        public static string Advice(TripStep step,bool captain,bool helmed,RodPhase? rod,CatchHold hold,bool ice,int loose,bool tied,string name)=>step switch
+        public static string Tip(TripStep step,bool pilot,bool helmed,RodPhase? rod,CatchHold hold,bool ice,int loose,bool tied,bool mine)=>step switch
+        {
+            TripStep.Find=>pilot?"Steer for the diving gulls":helmed?"Look out for diving gulls":"Take the wheel and find diving gulls",
+            TripStep.Catch=>pilot?"Stop beside the gulls, noise scares fish":rod switch
+            {
+                RodPhase.Waiting=>"Strike when the float goes right under",
+                RodPhase.Dip or RodPhase.Alongside=>null,                 // The prompt in the middle already says so.
+                RodPhase.Fighting=>"Ease off when the dial climbs",
+                RodPhase.Held=>"Put the fish in the ice chest",
+                null=>loose>0?"Pick up the fish before it slides off":"Take a rod on the gulls' side",
+                _=>"Face the gulls and cast"
+            },
+            TripStep.Ice=>pilot?"Hold still while they ice the fish":
+                hold.Carrier!=0?mine?$"Latch the box on pad {hold.Slots+1}":"The box is on its way to a pad":
+                hold.Stage==Pack.Closed?"Carry the sealed box to a pad":
+                hold.Stage==Pack.Iced?"Seal the box at the ice chest":
+                rod==RodPhase.Held?"Put the fish in the ice chest":
+                loose>0 && hold.Count<4?"Pick up the fish before it slides off":
+                ice?"Add ice to keep the price up":"Open the ice chest and add ice",
+            TripStep.Home=>pilot?"Steer home, the way is top left":helmed?null:"Take the wheel and head home",
+            TripStep.Sell=>tied?null:"Stop between the four lamps, then tie up",
+            TripStep.Done=>"You know the job. Sail with friends next",
+            _=>null
+        };
+        /// <summary>What to do at the desk, in one or two sentences. captain: this player signs for the company. name: the captain.</summary>
+        public static string Advice(TripStep step,bool captain,string name)=>step switch
         {
             TripStep.Crew=>"A company needs two to sail. Give a friend your join code, or go back and choose Learn to fish on your own.",
             TripStep.Sign=>captain?"You are the captain. Press the button below to agree to the target and leave the pier.":name+" is the captain and signs for everyone. Pick a job in the locker while you wait.",
-            TripStep.Find=>helmed?"Steer for diving gulls. W and S set the engine, A and D steer. Ease off the engine beside the birds, because noise scares fish.":
-                "Take the wheel with E and look for diving gulls. Someone else can hold N at the chart table to scan for fish.",
-            TripStep.Catch=>rod switch
-            {
-                RodPhase.Waiting=>"Watch your float. Click when it goes right under, not when it only twitches.",
-                RodPhase.Dip=>"Click now!",
-                RodPhase.Fighting=>"Hold left mouse to reel. When the dial climbs, ease off with right mouse until the fish tires.",
-                RodPhase.Alongside=>"Click to swing it aboard.",
-                null=>"Stand at a numbered rail facing the gulls and press R to take the rod.",
-                _=>"Face the gulls and click to cast."
-            },
-            TripStep.Ice=>hold.Carrier!=0?"Carry the box to the marked pad and press R to latch it.":
-                hold.Stage==Pack.Closed?"Press R at the chest to lift the sealed box.":
-                hold.Stage==Pack.Iced?"Press R at the chest to seal the box.":
-                rod==RodPhase.Held?"Carry the fish to the green ice chest, open the lid with E and put it in with R.":
-                loose>0 && hold.Count<4?"Press R by the fish, before it slides off the stern. Carry it to the green ice chest, open the lid with E and put it in with R.":
-                ice?"Press R at the open chest to add ice, which stops the price dropping. Four fish fill a box.":
-                "Open the green ice chest with E, then press R there to add ice.",
-            TripStep.Home=>"Steer for the buyer, using the distance and heading at the top left. Being late halves the price.",
-            TripStep.Sell=>tied?"Hold H until the sale goes through. That ends the day.":"Slow down between the four lamps, then press M to tie up.",
             TripStep.Pay=>captain?"Type a wage for everyone, then review and sign. Money left over stays with the company.":name+" enters everyone's wages and signs.",
-            _=>"You know the job. Start or join a company from the main menu when your friends are ready."
+            _=>null
         };
+
+    }
+
+    /// <summary>
+    /// Counts how often a player finished each step, so a tip they know stays away. A step counts once a trip at most: the boat drifts in and
+    /// out of a school, and every fish is iced by itself. Ice counts when a box is latched, so the tips for sealing and carrying it are seen.
+    /// </summary>
+    public sealed class TripLessons
+    {
+        public const int Enough=3;        // Times a step is done before its tip stays away.
+        public int Marks;                 // Two bits for each step, kept on the player's computer.
+        int done;                         // One bit for each step already counted on this trip.
+        TripStep? last;                   // The step at the last look, or null before the first.
+        int epoch,generation,boxes;       // Trial, checkpoint of the company and latched boxes at the last look.
+        Guid company;                     // Company at the last look, empty in practice.
+
+        public int Times(TripStep step)=>Marks>>2*(int)step&3;
+        /// <summary>The tip for this step stays away. The closing words of practice go with the box they are about.</summary>
+        public bool Known(TripStep step)=>Times(step==TripStep.Done?TripStep.Ice:step)>=Enough;
+        static bool AtSea(TripStep? step)=>step>=TripStep.Find && step<=TripStep.Sell;
+        void Count(TripStep step)
+        {
+            if((done&1<<(int)step)!=0 || Times(step)>=Enough)return;
+            done|=1<<(int)step;Marks+=1<<2*(int)step;
+        }
+        /// <summary>
+        /// Looks at the crew's step now. trial: goes up when a trip starts or ends, and at a restart or rescue. book: the company, or null in
+        /// practice. latched: boxes on the pads. Returns whether Marks changed.
+        /// </summary>
+        public bool See(TripStep step,int trial,Company book,int latched)
+        {
+            int before=Marks;
+            var id=book?.Trade?.Id??Guid.Empty;
+            int commit=book?.Generation??0;
+            bool same=last!=null && id==company,moved=trial!=epoch;
+            // Leaving the pier and selling each start a new trial with the next checkpoint. Nothing else carries on across one.
+            bool on=same && (!moved || commit==generation+1 && (last==TripStep.Sign && AtSea(step) || last==TripStep.Sell && step==TripStep.Pay));
+            if(on && step>last && last!=TripStep.Ice && (step!=TripStep.Pay || last==TripStep.Sell))Count(last.Value); // A sinking also leads to Pay.
+            if(on && !moved && latched>boxes)Count(TripStep.Ice);
+            if(!on || AtSea(step) && !AtSea(last))done=0; // A new trip.
+            last=step;epoch=trial;company=id;generation=commit;boxes=latched;
+            return Marks!=before;
+        }
     }
 }

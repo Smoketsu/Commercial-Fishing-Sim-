@@ -1,6 +1,6 @@
 # On-screen prompts
 
-How every prompt and readout looks at sea and on the quay, and how to write a new one. Status: the look, the prompt in the middle, the danger lines and the top left corner are in. The next step for each job on the right is not done yet.
+How every prompt and readout looks at sea and on the quay, and how to write a new one. Status: the look, the prompt in the middle, the danger lines and the top left corner are in. The next step on the right is in for the net and the rods. The other jobs come next.
 
 ## The rules
 
@@ -44,7 +44,22 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 | Sharks, power, engine, close to shore, the launch | As they come |
 | Autopilot, course, anchor | Teal, only when there is room |
 
-The way home is one line under the clock: `Head home: 640 m   210°   39 s spare`. It shows close to the buyer, in the last three minutes, when time is short, while the first-trip guide says to go home, or while Tab is held. In the berth it shows only while you are too fast: `Slow down: 4.2 of 3 kn`.
+The way home is one line under the clock: `Head home: 640 m   210°   39 s spare`. It shows close to the buyer, in the last three minutes, when time is short, while the tip on the right says to go home, or while Tab is held. In the berth it shows only while you are too fast: `Slow down: 4.2 of 3 kn`.
+
+## Next steps
+
+One line at the top right names the next step of your job. The prompt in the middle names the keys, so a tip has none. After you have done a step on three trips, its tip stays away, until **Settings → Tips** is turned off and on again. The words for the rods and the day are in [FirstTrip.cs](../Assets/Minnow/Core/FirstTrip.cs), and those for the net in `HaulGuide.cs`.
+
+| Variable | Meaning |
+| --- | --- |
+| `pilot`, `helmed` in `Tip` | You have the wheel. Anyone has it |
+| `rod` | Phase of the rod you hold, or null |
+| `hold`, `mine` | The box being filled. You carry it |
+| `ice`, `loose`, `tied` | The chest is open, fish lying on deck, lines on at the pier |
+| `TripLessons.Marks` | How often you finished each step, two bits for each |
+| `done` | The steps already counted on this trip, one bit for each |
+| `last`, `epoch`, `company`, `generation`, `boxes` | What it saw last: the step, trial, company, its checkpoint and latched boxes |
+| `Enough` | 3, after which a tip stays away |
 
 ## Writing a prompt
 
@@ -64,7 +79,7 @@ A prompt is plain text, and the screen draws its keys as pictures. `PromptLine` 
 - Words are in Lilita One, the menu's lettering, with a dark outline and no box behind them. **Settings → Text outline** sets how strong the outline is.
 - Icons sit on a round disc. Its colour says how urgent the line is: teal for calm, orange for soon, red for now.
 - Everything is drawn by `Tile`, `Panel`, `PinWorld`, `ActionHint`, `Centred` and `Print` in `SeaTrial.Panels.cs`. A new readout that uses them gets the look by itself.
-- At the wheel, the keys show for 10 seconds, the first three times. Turning the first-trip guide off and on again brings them back.
+- At the wheel, the keys show for 10 seconds, the first three times. Turning **Settings → Tips** off and on again brings them back.
 
 ## Files and variables
 
