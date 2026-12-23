@@ -41,7 +41,8 @@ namespace Minnow.Heron
         public const float Band=6;              // The shrimp net catches this close above the bottom, metres. Trial.
         const float deepest=44,lift=16;         // It hangs at deepest-lift*Pace metres. 20 m of water needs 2.9 knots, 30 m 1.7. Trial.
         const float sink=3;                     // Seconds it takes to follow a new pace. Trial.
-        const int stuckTicks=150;               // Ticks on the bottom before it snags. Trial.
+        const float drag=4;                     // It may hang this much too deep and slide over the mud before it digs in, metres. Trial.
+        const int stuckTicks=150;               // Ticks digging into the bottom before it snags. Trial.
         public static readonly F Knot=new F(1.45f,2.8f);     // Where to stand to untie the cod end.
         public static readonly F Rack=new F(2.75f,7);       // Where to stand to take a pusher.
         public static readonly V Stern=new V(0,0,-.3f-HeronHull.Mid); // Where the warps leave the boat, deck metres.
@@ -71,7 +72,7 @@ namespace Minnow.Heron
         public float Deep {get;private set;}           // Depth of the shrimp net, metres.
         public bool Snagged {get;private set;}         // It is stuck in the mud and catches nothing until it lifts off.
         bool taut;                                     // The boat has pulled the whole warp tight since the net was shot. Until then it hangs near the surface.
-        int mud;                                       // Ticks on the bottom without a break.
+        int mud;                                       // Ticks digging into the bottom without a break.
         public float Above=>MathF.Max(0,Soundings.Depth(Mouth)-Deep); // Metres from the shrimp net to the bottom.
         public readonly ShrimpTable Table=new ShrimpTable();
         public bool Landed {get;private set;}          // The cod end lies on the stern deck with fish in it.
@@ -81,6 +82,7 @@ namespace Minnow.Heron
         public V Mouth {get;private set;}              // Mouth of the towed net in the world, at sea level.
         public float Pace {get;private set;}           // Smoothed speed of the mouth, metres a second. Host only.
         public bool Shut=>Pace<MinPace;
+        public bool Slack=>!taut;                      // The rope is still running out behind the boat.
         public readonly Pusher[] Pushers={new Pusher{Seat=-1},new Pusher{Seat=-1}};
         public readonly List<DeckFish> Loose=new List<DeckFish>(); // Fish on deck or falling. The same on every screen.
 
@@ -204,7 +206,7 @@ namespace Minnow.Heron
         {
             float floor=Soundings.Depth(Mouth),want=towing?MathF.Max(0,deepest-lift*Pace):0; // Where this pace would hang it.
             Deep=MathF.Min(floor,Deep+(want-Deep)*HeronWatch.Dt/sink);
-            mud=towing && want>floor && floor-Deep<.05f?mud+1:0;
+            mud=towing && want>floor+drag && floor-Deep<.05f?mud+1:0;
             if(mud==stuckTicks && !Snagged)
             {
                 Snagged=true;
@@ -351,7 +353,7 @@ namespace Minnow.Heron
         // ---- Packet: 18 bytes, 8 for each loose fish, and the sorting table. ----
         internal void Write(BinaryWriter w)
         {
-            w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)|(Blocked?16:0)|(Shrimping?32:0)|(Snagged?64:0)));w.Write((byte)Bag);
+            w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)|(Blocked?16:0)|(Shrimping?32:0)|(Snagged?64:0)|(taut?128:0)));w.Write((byte)Bag);
             w.Write((byte)MathF.Round(Math.Clamp(Deep*4,0,255)));
             w.Write(Mouth.X);w.Write(Mouth.Z);
             foreach(var p in Pushers){w.Write((sbyte)(p.Down?p.Seat+8:p.Seat));w.Write((short)MathF.Round(p.Yaw*10000));}
@@ -367,8 +369,7 @@ namespace Minnow.Heron
         internal static HeronTrawl Read(BinaryReader r)
         {
             int flags=r.ReadByte();
-            if(flags>127)throw new InvalidDataException();
-            var t=new HeronTrawl{On=(flags&1)!=0,Landed=(flags&2)!=0,Open=(flags&4)!=0,Blocked=(flags&16)!=0,Shrimping=(flags&32)!=0,Snagged=(flags&64)!=0,
+            var t=new HeronTrawl{On=(flags&1)!=0,Landed=(flags&2)!=0,Open=(flags&4)!=0,Blocked=(flags&16)!=0,Shrimping=(flags&32)!=0,Snagged=(flags&64)!=0,taut=(flags&128)!=0,
                 Pace=(flags&8)!=0?0:MinPace,Bag=r.ReadByte(),Deep=r.ReadByte()*.25f};
             t.Mouth=new V(r.ReadSingle(),0,r.ReadSingle());
             for(int n=0;n<2;n++)

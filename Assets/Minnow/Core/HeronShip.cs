@@ -268,7 +268,7 @@ namespace Minnow
     // of about 450 bytes, up to 900 with a full bag of fish on deck. Every packet is complete, so a lost one needs no repair.
     public sealed class ShipPacket
     {
-        const byte layout=144;                        // Raise when the fields below or in HeronTrawl.Write change.
+        const byte layout=145;                        // Raise when the fields below or in HeronTrawl.Write change.
         public HeronWatch Plant {get;private set;}    // Null until the first packet.
         public int Epoch {get;private set;}=-1;       // Trial the packet belongs to, the same number as Snapshot.Epoch.
         public int InRing,Aboard,Booked,SchoolRange,SchoolBearing; // Same meaning as in HeronShip.
@@ -370,8 +370,9 @@ namespace Minnow
             }
             string some=t.Bag+(t.Shrimping?" scoops":" fish"); // What is in the net.
             if(t.Landed)return t.Open?"Cod end open":some+" in the cod end";
+            if(t.On && w.NetPhase==2 && t.Slack)return "Rope running out";
             if(t.Shrimping && w.NetPhase==2 && !p.Full)
-                return (t.Snagged?"Snagged   Speed up":t.Shut?"Mouth shut   Tow faster":$"{t.Above:F0} m off the bottom"+(t.Above>HeronTrawl.Band?"   Too fast":""))+"   "+some;
+                return (t.Snagged?"Snagged   Speed up":t.Shut?"Mouth shut   Tow faster":(t.Above<.5f?"On the bottom":$"{t.Above:F0} m off the bottom")+(t.Above>HeronTrawl.Band?"   Too fast":""))+"   "+some;
             if(t.On)return w.NetPhase==0?"On the drum":p.Full?some+"   Enough for the hold":
                 (t.Shut?"Mouth shut   Tow faster":"Towing")+"   "+some;
             if(w.NetPhase==2)return $"Set   {p.InRing} fish in the ring";
