@@ -151,6 +151,11 @@ namespace Minnow
             }
             w.Heading=world.Hull.Heading;
             heron.Draw(w,seat,self.Yaw,self.Pitch,outside);
+            for(int i=0;i<6;i++) // Everybody's gloves on the grip bar of the pusher they hold.
+            {
+                var tool=heron.Pusher(w,i);
+                if(tool)ReachRod(i,tool.TransformPoint(Minnow.Heron.TrawlView.Grip(-1)),tool.TransformPoint(Minnow.Heron.TrawlView.Grip(1)));
+            }
         }
         // The Northbound's version of ShowHeron. deck: her working deck, or null before the first packet.
         // smooth: deck came in a packet, so ease the pot between two of them.
