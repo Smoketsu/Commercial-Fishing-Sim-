@@ -14,7 +14,9 @@ namespace Minnow
         float movedAt;          // When the strand last moved, to tell a stuck one.
         int nudge;              // After a slip: the way to turn, -1 left or 1 right. 0 before the first slip on a strand.
         string letGo;           // Why the player must release the button before pulling again, or null.
-        int aimedBolt=-1;       // Bolt the player looks at, or -1.
+        int aimedBolt=-1;       // Bolt the player means, or -1. See Plate.Aim.
+        readonly float[] boltNear=new float[Plate.Bolts]; // How close each bolt is to the middle of the view, 1 at most.
+        static bool Turning=>Mouse.current!=null && Mouse.current.leftButton.isPressed || Keyboard.current!=null && Keyboard.current.tKey.isPressed;
         bool kneeling;          // The view is down at the plate, where the bolts are easy to tell apart.
         const float KneelEye=.98f; // Eye height at either game, metres above the deck. Only the view drops, not the body.
         readonly float[] hung=new float[2]; // How far each side's plate has swung into place, 0 to 1.
@@ -86,14 +88,9 @@ namespace Minnow
             // Kneel once the player stops and looks at the plate. The looser second limit keeps it from flickering.
             float toward=Vector3.Dot(eyes.transform.forward,(plates[side-1].position-eyes.transform.position).normalized);
             kneeling=Fishery.Flat(self.Velocity).Length()<1 && toward>(kneeling?.5f:.75f);
-            int best=-1;float score=.9f; // score: cosine of the angle off the middle of the view.
             for(int b=0;b<Plate.Bolts;b++)
-            {
-                var to=BoltHead(side,b)-eyes.transform.position;
-                float value=Vector3.Dot(eyes.transform.forward,to.normalized)+(b==aimedBolt?.002f:0); // The current one wins a close call.
-                if(value>score){score=value;best=b;}
-            }
-            aimedBolt=best;
+                boltNear[b]=Vector3.Dot(eyes.transform.forward,(BoltHead(side,b)-eyes.transform.position).normalized);
+            aimedBolt=Plate.Aim(latest.Panel.Plate(side),aimedBolt,Turning,boltNear);
             return mouse!=null && mouse.leftButton.isPressed;
         }
         // Adds the repair games to this tick's input. cmd: the input so far.
@@ -188,7 +185,11 @@ namespace Minnow
                 return "Hold Q  Lean on the plate";
             }
             if(aimedBolt<0)return "Look at a bolt";
-            if(!Plate.Turns(plate,aimedBolt))return "Snug. Try another bolt";
+            if(!Plate.Turns(plate,aimedBolt))
+            {
+                string state=Plate.Level(plate,aimedBolt)==Plate.Tight?"Tight":"Snug";
+                return Mouse.current!=null && Mouse.current.leftButton.isPressed?"Release LMB  "+state:state+". Try another bolt";
+            }
             fill=self.Repair/(float)Plate.Turn;
             return "Hold LMB  Tighten";
         }
