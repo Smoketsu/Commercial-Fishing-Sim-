@@ -83,7 +83,7 @@ namespace Minnow
         public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
-            Risk=default;Threat=default;away=0;
+            Risk=default;Threat=default;away=0;Slap=default;
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();

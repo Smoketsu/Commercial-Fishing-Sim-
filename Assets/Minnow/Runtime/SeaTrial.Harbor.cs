@@ -88,7 +88,7 @@ namespace Minnow
             if(slot<0)return;
             ref var s=ref sim.Crew[slot];
             if(action==ActionKey.Respawn && s.Mode==Mode.Swim)Quayside.Place(ref s,Quayside.Head);
-            if(action==ActionKey.Use && s.Mode==Mode.Ashore &&
+            if(action==ActionKey.Use && s.Mode==Mode.Ashore && s.Thrown==0 && // Not while flying from a slap.
                 Quayside.Ladder(s.Pos,vessel.Pose,Quayside.OnShow(company.Book),out var to))Quayside.Place(ref s,to);
         }
 
@@ -166,7 +166,7 @@ namespace Minnow
             foreach(var stop in Quayside.Stops)
                 if(stop.kind==near)ActionHint("E  "+stop.name);
             bool show=Quayside.OnShow(board),below=Quayside.Below(self.Pos,display.Hull,show); // Heron on display, and in a hold.
-            if(self.Mode==Mode.Ashore && Quayside.Ladder(self.Pos,display.Hull,show,out _))ActionHint(below?"E  Climb up":"E  Climb down to the hold");
+            if(self.Mode==Mode.Ashore && self.Thrown==0 && Quayside.Ladder(self.Pos,display.Hull,show,out _))ActionHint(below?"E  Climb up":"E  Climb down to the hold");
             if(self.Mode==Mode.Swim)
             {
                 ActionHint("R  Return to the quay");

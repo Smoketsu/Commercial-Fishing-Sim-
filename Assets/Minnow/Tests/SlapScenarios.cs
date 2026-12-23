@@ -68,6 +68,9 @@ namespace Minnow
             Check(off.Slap.Phase==SlapPhase.None,"Walked off");
             off=Playing();off.PickSlap(1,HandSign.Rock);Step(off,SlapRound.Choose);
             Check(off.Slap.Phase==SlapPhase.None && off.Crew[1].Mode==Mode.Deck,"Too slow");
+            // Starting practice again during the count drops the slap.
+            off=Playing();off.PickSlap(1,HandSign.Rock);off.PickSlap(2,HandSign.Paper);Step(off,1);off.Reset();
+            Check(off.Slap.Phase==SlapPhase.None,"Reset");
         }
         // In port the loser flies over the planks, and can walk or swim again afterwards.
         static void SlapInPort()

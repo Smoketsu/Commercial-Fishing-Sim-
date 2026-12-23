@@ -274,7 +274,7 @@ namespace Minnow
 
             for(int i=0;i<6;i++) commands[i]=sim.Crew[i].Id!=0 ? streams[i].Take() : default;
             Frame pose=vessel.Pose;
-            StepSlap(pose);
+            StepSlap(previous); // The crew still stand where the hull was last tick.
             if(returnClock.Active)
             {
                 AdvanceReturn();
