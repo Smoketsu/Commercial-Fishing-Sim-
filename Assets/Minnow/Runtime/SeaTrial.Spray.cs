@@ -149,6 +149,7 @@ namespace Minnow
         void DisposeSpray()
         {
             DisposeArms();
+            strikeWave?.Dispose();strikeWave=null;
             spray?.Dispose();soles?.Dispose();
             if(wetPaint) Destroy(wetPaint);
             if(bead) Destroy(bead);

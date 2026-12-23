@@ -25,6 +25,22 @@ Wave heights are unchanged, so boats float and handle as before in steady weathe
 - `StormLight.Cover(sky)`: how much cloud hides the open sky. `StormLight.SkyLift(sky, sunY)`: EV added to the daylight sky.
 - `InletDaylight.seenEV`, `seenAt`, `drawnEV`, `nextDraw`: the sky EV at the last call, when it last changed, the EV the reflections were last asked to match, and the earliest time to ask again. Reflections refresh after each .02 EV, at most ten times a second, and once more when the sky settles.
 
+**The storm wave.** The big wave that rolls at the boat was a row of 26 stretched white spheres. It is now one crooked breaking crest. `StrikeWave` works out its shape and `StrikeWaveView` draws it with the boat's own foam and water decals. It is only drawn: buoyancy, the hit and its timing are unchanged. [Now and new](Ocean/WaterColor/Storm-wave.jpg), drawn outside Unity.
+
+| In `StrikeWave` | Value | What it does |
+| --- | --- | --- |
+| `Reach` | 24 m | Distance from the boat where the wave first shows and where it is gone. |
+| `Peak` | 1.15 m | Height it lifts the drawn water at full strength. |
+| `Swells`, `Deep` | 9, 9 m | Lifted patches along the crest, and their size across it. |
+| `Rows`, `Foams`, `Lips` | 21, 7, 5 | Foam rows along the crest, points across the white water and points across the falling lip. |
+| `Water`, `White`, `Lip`, `Valid` | | The lifted patches, the two foam sheets, and which rows have a known sea height. |
+
+- `Step(hull, beam, stem, stern, offset, way, size, clock, sea)`: the boat and its size, metres from the boat to the crest, the direction it rolls (1 is +X), its strength, the time and the drawn sea.
+- Inside `Step`, `strength` fades the ends, `torn` makes parts of the crest break harder, and `Clear` is the distance from the hull, so the wave gives way around the boat and stays off the deck.
+- `StrikeWaveView.shown` eases the wave in over a second when the boat leaves shelter close to it. `HullContact.Lifts` is how many decals the boat's own waves may use.
+
+**Check the storm wave in Unity** with F4 (Drill), from the deck and from outside, on all three boats: no spheres, no foam on the deck, no gap between foam and water, and the wake still draws while it passes.
+
 **Check in Unity.** Compare calm, swell and storm at midday and near sunset. Switch Storm to Calm in F1, and sail out of a moving storm: nothing may jump. Look at a storm near sunset, because `SkyLift` was worked out from typical daylight figures and not measured. Compare frame time during a clearing, because the reflections refresh more often then.
 
 ## Current Unity request | Braking wash, close views and six players
