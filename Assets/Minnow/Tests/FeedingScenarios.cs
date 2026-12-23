@@ -69,12 +69,13 @@ namespace Minnow
             f=t.w.Fishing;r=f.A;
             var pose=new BaitMotion(r,0,RodMotion.Age(r,0),f.Hold.Clock*Motor.Dt,f.Centre(0)-r.Point);
             Check(pose.Tap>.9f && pose.Visitor && pose.Float.Y>-.012f,"Tap looked like a dip");
-            Check(t.Ask(0,FishAction.Strike) && t.w.Fishing.A.Phase==RodPhase.Missed &&
-                t.w.Fishing.Hold.Total==0 && t.w.Fishing.Port.Alarm>0 && t.w.Fishing.Starboard.Alarm==0,
-                "Early strike created a fish or spooked both schools");
-            Check(t.Ask(0,FishAction.Cast) && t.w.Fishing.A.Wary,"Miss had no effect on recast");
+            Check(t.Ask(0,FishAction.Strike) && t.w.Fishing.A.Phase==RodPhase.Waiting && t.w.Fishing.A.Timer>r.Timer+20 &&
+                RodMotion.Age(t.w.Fishing.A,0)>=RodMotion.Impact && t.w.Fishing.Hold.Total==0 && t.w.Fishing.Port.Alarm==0,
+                "An early strike only makes the fish wait");
+            for(int j=0;j<30;j++){t.Wait(20);t.Ask(0,FishAction.Strike);} // Clicking all the time never hooks one.
+            Check(t.w.Fishing.A.Phase==RodPhase.Waiting && t.w.Fishing.A.Fish==0,"Clicking without looking caught a fish");
             t.Wait(t.w.Fishing.A.Timer);
-            Check(t.w.Fishing.A.Phase==RodPhase.Dip && t.Ask(0,FishAction.Strike),"No recovery after miss");
+            Check(t.w.Fishing.A.Phase==RodPhase.Dip && t.Ask(0,FishAction.Strike),"No bite after an early strike");
         }
 
         static void SchoolPressure()
@@ -87,13 +88,34 @@ namespace Minnow
             Check(t.Ask(1,FishAction.Lift) && !t.Ask(1,FishAction.Lift),"Double landing");
             t.Secure(0);
             f=t.w.Fishing;
-            Check(f.Port.Count(0)<11 && f.Starboard.Count(1)==11 && f.Port.Loss==70,
+            Check(f.Port.Count(0)<FeedingMotion.Members && f.Starboard.Count(1)==FeedingMotion.Members && f.Port.Loss==70,
                 "Wrong school or double depletion");
             Check(f.SchoolCount==3 && f.FeedingAt(f.Centre(2))==2,"Outer school did not unlock");
             t.Wait(900);
             Check(t.w.Fishing.Port.Loss==0,"School never refilled");
             t.w.Reset();
             Check(t.w.Fishing.SchoolCount==2 && t.w.Fishing.Port.Alarm==0,"Reset retained pressure");
+        }
+
+        // Plenty of fish on every day, and an engine order the prompt calls quiet scares none of them.
+        static void FullSea()
+        {
+            for(int seed=1;seed<=10;seed++)
+            {
+                var pop=Population.WithHerring(seed);int rods=0,herring=0; // Schools of each kind.
+                for(int i=1;i<pop.Groups.Length;i++)
+                {
+                    var s=pop.Groups[i];
+                    Check(s.Stock>=26 && s.Stock<=Population.MaxFish,"small school "+s.Stock);
+                    if(s.Species==StockKind.Herring)herring++;else rods++;
+                }
+                Check(rods==32 && herring==HerringGround.All.Length && herring==9,$"{rods} mackerel and {herring} herring schools");
+                var near=pop.Groups[1];
+                for(int t=0;t<200;t++)pop.Advance(near.Center,Fishery.Quiet,8);
+                Check(near.Alarm==0,"a quiet engine scattered the school");
+                for(int t=0;t<200;t++)pop.Advance(near.Center,1,2);
+                Check(near.Feeding==0,"a loud engine did not");
+            }
         }
 
         static void FeedingCues()

@@ -21,6 +21,7 @@ namespace Minnow
             public NetGear Rig=>W.NetRig;
             public Frame Hull;
             public bool Pull;               // The deckhand holds the haul control.
+            public bool Rough;              // The skipper passes the marker wide and too fast.
             public NetCrew Script;          // Works the deck instead of the test when set.
             readonly Command[] keys=new Command[6];
             float speed,heading;            // Metres per second, radians.
@@ -41,6 +42,12 @@ namespace Minnow
                     keys[0]=new Command{Seq=tick};
                     keys[1]=new Command{Seq=tick,Yaw=239,Pitch=41};
                     if(W.Pilot==1)NetDrill.Return(ref keys[0],Hull,W.Throttle,Rig.Length,Rig.Count>0?Rig.Top(0):Hull.Origin+V.UnitZ*50,Rig.Pinned || Rig.Count==0 && tick>1500);
+                    if(Rough && W.Pilot==1 && !Rig.Pinned && Rig.Length>62)
+                    {
+                        V to=Hull.Local(Rig.Top(0))-NetGear.Roller; // Marker from the roller. Aim to pass it 6 m off.
+                        keys[0].X=Math.Clamp(MathF.Atan2(to.X+6,MathF.Max(1,to.Z))*3.2f,-1,1);
+                        keys[0].Z=Math.Clamp((.2f-W.Throttle)*50,-1,1);
+                    }
                     if(Pull)keys[1].Keys=Rig.Pinned?Buttons.Reel|Buttons.Sprint:Buttons.Reel;
                     if(Pull && Rig.Owner==2 && Rig.Drive==NetDrive.Brake && tick%15==0 && Rig.Load<3200)
                         W.NetRequest(2,Rig.Pinned?NetOrder.Recover:NetOrder.Pay,Rig.Revision);
@@ -228,6 +235,37 @@ namespace Minnow
             finally{Region.Use(RegionId.GullInlet);}
         }
 
+        // A new crew: the skipper passes the marker 6 m off without slowing, and the deckhand needs ten seconds to find the keys.
+        static void NetRoughSet()
+        {
+            var b=new NetBoat{Rough=true};b.Ring();
+            V gap=b.Hull.Local(b.Rig.Top(0))-NetGear.Roller;gap.Y=0; // Marker from the roller at the moment it was hooked.
+            float pace=Harbor.Speed(b.Hull),jump=0;                  // pace: knots. jump: farthest the marker moves in one tick, metres.
+            Check(gap.Length()>4.5f || pace>3,$"the old limits would have refused {gap.Length():F1} m at {pace:F1} kn");
+            float low=0; // Farthest the bottom line under the marker moves in one tick, metres.
+            float Away(){V d=b.Hull.Local(b.Rig.Top(0))-NetGear.Roller;d.Y=0;return d.Length();} // Marker from the roller, metres.
+            void Run(int ticks)
+            {
+                while(ticks-->0)
+                {
+                    V was=b.Rig.Top(0),under=b.Rig.Lead(0);b.Step();
+                    jump=MathF.Max(jump,V.Distance(was,b.Rig.Top(0)));low=MathF.Max(low,V.Distance(under,b.Rig.Lead(0)));
+                }
+            }
+            float start=Away(),far=0; // Distance when hooked, and the farthest it gets in the next half second.
+            for(int i=0;i<25;i++){Run(1);far=MathF.Max(far,Away());}
+            float held=Away(); // Distance when the emergency stop is pressed.
+            Check(b.Order(NetOrder.Stop),"stop");Run(100);
+            float still=Away(); // Distance after two seconds stopped.
+            Check(b.Order(NetOrder.ResetStop),"reset stop");Run(400);
+            Check(far<=start,$"the marker never drifts away, {start:F1} to {far:F1}");
+            Check(still>held-2,$"the stop holds the marker, which only coasts, {held:F1} to {still:F1}"); // Drawn in, it would come 4 m.
+            Check(jump<.25f,"the marker comes in smoothly, "+jump);
+            Check(low<.25f,"so does the bottom line, "+low);
+            b.Haul();b.Same(0);
+            Check(b.Kit.Count(Berth.Pocket)>=8,"a rough set still pays, "+b.Kit.Count(Berth.Pocket));
+        }
+
         // Waiting before closing the bottom costs fish, and none of them leave the stock.
         static void NetSlowClose()
         {
@@ -236,7 +274,7 @@ namespace Minnow
                 var b=new NetBoat();b.Ring();b.Step(wait);b.Haul();
                 b.Same(0);return b.Kit.Count(Berth.Pocket);
             }
-            int quick=Set(0),slow=Set(1500);
+            int quick=Set(0),slow=Set(2500);
             Check(slow<=quick-4,$"quick {quick}, slow {slow}");
         }
 

@@ -12,9 +12,8 @@ namespace Minnow.Editor
             {
                 var school=v.schools[i]=Root(t,"Feeding school "+(i+1),Vector3.zero);
                 var group=v.groups[i]=new FishView.Group();
-                int capacity=i==2 ? FeedingMotion.Members:11;
-                group.members=new FishView.Member[capacity];
-                for(int j=0;j<capacity;j++)
+                group.members=new FishView.Member[FeedingMotion.Members];
+                for(int j=0;j<group.members.Length;j++)
                 {
                     var m=group.members[j]=new FishView.Member();
                     m.body=kit.Fish(school,Vector3.zero,out m.rear,out m.fin);

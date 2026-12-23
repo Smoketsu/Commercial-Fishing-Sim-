@@ -188,7 +188,7 @@ namespace Minnow
             const float knots=1.9438f; // Knots in one metre per second.
             if(n.Pace>NetGear.HookPace)return $"Slow down: {n.Pace*knots:F1} of {NetGear.HookPace*knots:F0} kn";
             if(n.Inside)return "Keep the marker on your left";
-            return n.Range>NetGear.HookNear?$"Closer to the marker: {n.Range:F0} of {NetGear.HookNear:F1} m":"Hold still beside the marker";
+            return n.Range>NetGear.HookNear?$"Closer to the marker: {n.Range:F0} of {NetGear.HookNear:0.#} m":"Hold still beside the marker";
         }
     }
 
@@ -207,7 +207,7 @@ namespace Minnow
         public float Load;       // Pull on the winch, newtons.
         public float Metres;     // Net out, metres.
         public float Range;      // Level distance from the roller to the net marker, metres.
-        public bool Inside;      // The marker is on the boat's side of the roller, where it can't be hooked.
+        public bool Inside;      // The marker lies more than NetGear.HookSide to the right of the roller, where it can't be hooked.
         public float Pace;       // The boat's speed at the roller, metres per second.
         public float Throttle;   // Engine order, from -1 astern to 1 ahead. Its size is what counts.
         public bool Ready;       // The marker can be hooked now.
@@ -219,7 +219,7 @@ namespace Minnow
             V gap=hull.Local(marker)-NetGear.Roller;gap.Y=0; // Marker from the roller, deck metres. Negative X is outboard.
             V pace=hull.At(roller);pace.Y=0;
             // shortcut: the marker's own drift is left out, so the speed shown can be a little off. Send it with the net if players miss hooks.
-            Range=gap.Length();Inside=gap.X>0;Pace=pace.Length();
+            Range=gap.Length();Inside=gap.X>NetGear.HookSide;Pace=pace.Length();
         }
     }
 }
