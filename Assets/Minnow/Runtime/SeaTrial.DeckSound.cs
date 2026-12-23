@@ -132,6 +132,9 @@ namespace Minnow
             DangerSounds(n);
             DepthSounds(n);
             CrewSounds(n);
+            // The chain shakes the whole hull, so everybody aboard hears it just ahead of them.
+            if(n.Anchored!=latest.Anchored && n.Anchored!=AnchorState.Holding)
+                Spot("AnchorChain",Chest(n.Get(Me),n.Hull)+V.UnitZ*4,.6f,Bus.Gear,n.Anchored==AnchorState.Up?"Anchor up":"Anchor chain running");
             ImpactSound(n);
             var water=n.Risk.Water;
             var prev=latest.Risk.Water;

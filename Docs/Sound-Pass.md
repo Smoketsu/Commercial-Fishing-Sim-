@@ -20,6 +20,10 @@ Nobody has judged these by ear yet. The takes were picked from their description
 | Crab pot launched, landed | A latch | `Splash`, `Clunk` |
 | Winches and conveyor motors run | A two second take that faded out and in | `WinchRun`, a seamless loop |
 | Crab tank pump | A generated hum | The existing `Bilge` recording |
+| Dice roll | Six seconds of engine | `Dice` |
+| A beer is opened, a cigarette lit | A latch, a wiper blade | `Can`, `Lighter` |
+| Rock paper scissors slap | A fish hitting the deck | `Smack0`, `Smack1` in turn |
+| Anchor dropped or raised | Silent | `AnchorChain` |
 | Engine on the two big boats | Same as Tin Minnow | Same recording, slower and deeper |
 
 ## Numbers to tune

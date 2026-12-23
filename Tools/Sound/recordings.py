@@ -147,5 +147,12 @@ hit('Shove0',344402,.23,.55,.10,55,5200,.003,.2)
 hit('Shove1',276600,.19,.45,.10,55,5200,.002,.12)
 hit('Thud',346694,.44,.55,.12,42,4200,.004,.18)
 hit('Whoosh',60013,0,.42,.08,60,6500,.03,.16)
-assert len(rows)==77
+# Break time and the anchor.
+hit('Dice',629982,.09,.98,.07,120,9400,.002,.12)
+hit('Can',61392,.19,.68,.075,120,9400,.002,.08)
+hit('Lighter',423777,.09,.16,.05,200,9400,.002,.05)
+hit('Smack0',539163,.13,.32,.11,80,9400,.001,.1)
+hit('Smack1',564230,.44,.42,.11,80,9400,.001,.14)
+hit('AnchorChain',477129,.55,4.2,.11,60,7600,.03,.9)
+assert len(rows)==83
 Path('recordings.json').write_text(json.dumps(dict(sources=references,cues=rows),indent=2,sort_keys=True,ensure_ascii=False)+'\n')

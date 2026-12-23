@@ -82,10 +82,10 @@ namespace Minnow
             {
                 var now=next.At(i);var old=was.At(i);
                 if(now.Id==0 || now.Id!=old.Id)continue;
-                if(now.Can && now.Beer>old.Beer)ViceSound("Latch",now.Id,.5f);
-                if(now.Smoke>old.Smoke)ViceSound("BladeOut",now.Id,.25f);
+                if(now.Can && now.Beer>old.Beer)ViceSound("Can",now.Id,.6f);
+                if(now.Smoke>old.Smoke)ViceSound("Lighter",now.Id,.5f);
             }
-            if(next.Game.Rolled && !(was.Game.Rolled && was.Game.Number==next.Game.Number))ViceSound("Block",next.Game.To,.7f);
+            if(next.Game.Rolled && !(was.Game.Rolled && was.Game.Number==next.Game.Number))ViceSound("Dice",next.Game.To,.7f);
         }
         // clip: a name from Resources/DeckAudio. who: the player it comes from.
         void ViceSound(string clip,ulong who,float gain)

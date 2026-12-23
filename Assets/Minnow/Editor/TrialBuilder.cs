@@ -27,7 +27,8 @@ namespace Minnow.Editor
             foreach(string cue in new[]{"Block","Exhaust","Air","Water","Spray","Bilge","Shift","Fender","Winch","Patch","Latch","Ice",
                 "Slap0","Slap1","Slap2","Bow0","Bow1","Fish0","Fish1","Fish2",
                 "Rigging","RoofRain","PaneRain","BladeOut","BladeBack",
-                "Thunder0","Thunder1","WinchRun","Clunk","Groan","Scrape","Splash","Cast","Snap","Shove0","Shove1","Thud","Whoosh"})
+                "Thunder0","Thunder1","WinchRun","Clunk","Groan","Scrape","Splash","Cast","Snap","Shove0","Shove1","Thud","Whoosh",
+                "Dice","Can","Lighter","Smack0","Smack1","AnchorChain"})
             {
                 var clip=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Minnow/Resources/DeckAudio/"+cue+".wav");
                 if(!clip || clip.channels!=1 || clip.frequency!=24000)

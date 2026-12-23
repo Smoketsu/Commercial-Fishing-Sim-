@@ -24,6 +24,18 @@
       "samples": 24480,
       "sha256": "53663aac0af277f69f2b56c78274c49b2a24e219b101b28de8604b99a2940908"
     },
+    "AnchorChain": {
+      "inputs": [
+        [
+          477129,
+          0.55,
+          4.2
+        ]
+      ],
+      "loop": false,
+      "samples": 100800,
+      "sha256": "6aafca2619d0aba5b2803f8fde6baaf0fb1375bbe56ac538ca4eca5cffff2d58"
+    },
     "Bell": {
       "inputs": [
         [
@@ -133,6 +145,18 @@
       "samples": 44160,
       "sha256": "ab42f5faf410d097685a618fa1aa74b2b50d2a0cc58d96f4fb2b5c9217a4087a"
     },
+    "Can": {
+      "inputs": [
+        [
+          61392,
+          0.19,
+          0.68
+        ]
+      ],
+      "loop": false,
+      "samples": 16320,
+      "sha256": "5ae2cb10b318aa329bdc2796c43ba331cc62ec060d692f9a313e6bd00cc2b998"
+    },
     "Cast": {
       "inputs": [
         [
@@ -161,6 +185,18 @@
       "loop": false,
       "samples": 21600,
       "sha256": "be29213d9ac1e626fc083a9668c6e1c98480a3844ae7b69cad6813ac0ab85633"
+    },
+    "Dice": {
+      "inputs": [
+        [
+          629982,
+          0.09,
+          0.98
+        ]
+      ],
+      "loop": false,
+      "samples": 23520,
+      "sha256": "36239939fafd01b6ad1387092a3161576b241db6aaf8666323c283c2c4a0a3ea"
     },
     "Exhaust": {
       "inputs": [
@@ -655,6 +691,18 @@
       "samples": 100080,
       "sha256": "f12bda1c22b515f163ef829522b636d199930150d496f5438d1701ed0c879951"
     },
+    "Lighter": {
+      "inputs": [
+        [
+          423777,
+          0.09,
+          0.16
+        ]
+      ],
+      "loop": false,
+      "samples": 3840,
+      "sha256": "2fb869593245ecfd640d490eca1b6d885360315121ef908c6bfbbc79a9b1d7f7"
+    },
     "PaneRain": {
       "inputs": [
         [
@@ -810,6 +858,30 @@
       "loop": false,
       "samples": 27840,
       "sha256": "4dfac15a235e893d60150ffd388715144d069eaeed8a11a9505e3fa4de6f15bc"
+    },
+    "Smack0": {
+      "inputs": [
+        [
+          539163,
+          0.13,
+          0.32
+        ]
+      ],
+      "loop": false,
+      "samples": 7680,
+      "sha256": "7389c44a856a0073970ccba44eedbdcff02eb55b6325bd11dc9805a90a54b204"
+    },
+    "Smack1": {
+      "inputs": [
+        [
+          564230,
+          0.44,
+          0.42
+        ]
+      ],
+      "loop": false,
+      "samples": 10080,
+      "sha256": "180786111520fd5a6531052acfe280dc9e2e2ed4fa815e31967985e6c49391aa"
     },
     "Snap": {
       "inputs": [
@@ -1252,6 +1324,15 @@
       "title": "Shower Head 1 Run Stop.wav by clgood",
       "url": "https://freesound.org/people/clgood/sounds/421519/"
     },
+    "423777": {
+      "by": "SomeoneCool15",
+      "file": "https://cdn.freesound.org/previews/423/423777_8326967-hq.mp3",
+      "hash": "c3ee4353e224e5d6cc68e0f4300aca4166406c0e931a9693d1a2dad664626e6e",
+      "id": "423777",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Lighter.mp3",
+      "url": "https://freesound.org/people/SomeoneCool15/sounds/423777/"
+    },
     "426434": {
       "by": "dersinnsspace",
       "file": "https://cdn.freesound.org/previews/426/426434_8224400-hq.mp3",
@@ -1305,6 +1386,15 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "fishingreel_throw.wav",
       "url": "https://freesound.org/people/BranndyBottle/sounds/464697/"
+    },
+    "477129": {
+      "by": "mycompasstv",
+      "file": "https://cdn.freesound.org/previews/477/477129_3902754-hq.mp3",
+      "hash": "6c43934c55e9ee17e5ce83b3e64ec14bddade467e0f66acef7d62912df69a367",
+      "id": "477129",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "anchor raising",
+      "url": "https://freesound.org/people/mycompasstv/sounds/477129/"
     },
     "479417": {
       "by": "Janosch-JR",
@@ -1387,6 +1477,15 @@
       "title": "Water Pump by MYSSYF",
       "url": "https://freesound.org/people/MYSSYF/sounds/533078/"
     },
+    "539163": {
+      "by": "khenshom",
+      "file": "https://cdn.freesound.org/previews/539/539163_6652872-hq.mp3",
+      "hash": "8227bc3fc4079ddb358583d3e58187b87f51526d4bb644c3a4d3af9dc50fa50c",
+      "id": "539163",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Slap hit on the face or shoulder",
+      "url": "https://freesound.org/people/khenshom/sounds/539163/"
+    },
     "541288": {
       "by": "OwlStorm",
       "file": "https://cdn.freesound.org/previews/541/541288_140737-hq.mp3",
@@ -1405,6 +1504,15 @@
       "title": "Push Toggle Switch 1 by cookies%2Bpolicy",
       "url": "https://freesound.org/people/cookies%2Bpolicy/sounds/556630/"
     },
+    "564230": {
+      "by": "njjjjjjjjjjjjjjjjjjjjjjjj",
+      "file": "https://cdn.freesound.org/previews/564/564230_10435241-hq.mp3",
+      "hash": "9f2ef6da0025371d44ec828c6c5b2e2d3aaaa77eb1521da7589d9fe8d8c53a29",
+      "id": "564230",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Huge Slap in the Face",
+      "url": "https://freesound.org/people/njjjjjjjjjjjjjjjjjjjjjjjj/sounds/564230/"
+    },
     "569390": {
       "by": "MarleneAyni",
       "file": "https://cdn.freesound.org/previews/569/569390_929621-hq.mp3",
@@ -1422,6 +1530,24 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "Whoosh",
       "url": "https://freesound.org/people/qubodup/sounds/60013/"
+    },
+    "61392": {
+      "by": "gleepglop",
+      "file": "https://cdn.freesound.org/previews/61/61392_792945-hq.mp3",
+      "hash": "641a4ebd42853a4438879c242f1a4146b737c9ca4b40a4d62ef4fd167230e078",
+      "id": "61392",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "BeerCanOpening.aif",
+      "url": "https://freesound.org/people/gleepglop/sounds/61392/"
+    },
+    "629982": {
+      "by": "Flem0527",
+      "file": "https://cdn.freesound.org/previews/629/629982_12715066-hq.mp3",
+      "hash": "2d6c238ab65ea58b7319a5e8ea6019c23d37e470321de318075b515d1f77f9a1",
+      "id": "629982",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Dice Rolling on Table",
+      "url": "https://freesound.org/people/Flem0527/sounds/629982/"
     },
     "659004": {
       "by": "Tom_Kaszuba",

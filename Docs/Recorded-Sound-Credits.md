@@ -1,6 +1,6 @@
 # Recorded sound effects · Tin Minnow
 
-The 77 edited WAVs use 59 Freesound recordings marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The source links below credit the recordists. No endorsement is implied. The approved gull calls have [separate credits](Gull-Audio-Credits.md).
+The 83 edited WAVs use 65 Freesound recordings marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The source links below credit the recordists. No endorsement is implied. The approved gull calls have [separate credits](Gull-Audio-Credits.md).
 
 The edits use the public Freesound MP3 previews. Converting them to mono 24 kHz PCM16 does not restore the original lossless recordings. Processing includes trimming, equalization, level control, layering, short fades and crossfaded loop joins. The [manifest](../Tools/Sound/recordings.json) identifies input times, original preview URLs, license URLs and SHA-256 hashes of sources and output. Keep these files with the branch.
 
@@ -30,21 +30,26 @@ The edits use the public Freesound MP3 previews. Converting them to mono 24 kHz 
 | [Water_Paddle_med_019.wav](https://freesound.org/people/EpicWizard/sounds/316585/) | EpicWizard | FootPaddle1, HitSea |
 | [Soft Rain on Car Windshield.wav](https://freesound.org/people/eRobb4/sounds/344463/) | eRobb4 | PaneRain |
 | [Water Splash](https://freesound.org/people/felix.blume/sounds/434978/) | felix.blume | FootSplash1 |
+| [Dice Rolling on Table](https://freesound.org/people/Flem0527/sounds/629982/) | Flem0527 | Dice |
 | [Heavy Rain - Metal Roof.wav](https://freesound.org/people/gerainsan/sounds/435513/) | gerainsan | RoofRain |
+| [BeerCanOpening.aif](https://freesound.org/people/gleepglop/sounds/61392/) | gleepglop | Can |
 | [Metallic Groan](https://freesound.org/people/hinchinbrook/sounds/496836/) | hinchinbrook | Groan |
 | [Footsteps on wood floor](https://freesound.org/people/IENBA/sounds/485421/) | IENBA | FootCabin0, FootCabin1 |
 | [body_hit.wav](https://freesound.org/people/insanity54/sounds/276600/) | insanity54 | Shove1 |
 | [Yanmar_Engine_Slow.mp3](https://freesound.org/people/ivolipa/sounds/325301/) | ivolipa | Block |
 | [Electric Motor Struggeling](https://freesound.org/people/Janosch-JR/sounds/479417/) | Janosch-JR | Winch |
 | [Body Wall Impact.wav](https://freesound.org/people/jawbutch/sounds/344402/) | jawbutch | Shove0 |
+| [Slap hit on the face or shoulder](https://freesound.org/people/khenshom/sounds/539163/) | khenshom | Smack0 |
 | [Gale Wind.wav](https://freesound.org/people/LanDub/sounds/181935/) | LanDub | Rigging |
 | [Thunder.ogg](https://freesound.org/people/lennyboy/sounds/244053/) | lennyboy | Thunder1 |
 | [water drops in sink drain.wav](https://freesound.org/people/MarleneAyni/sounds/569390/) | MarleneAyni | FootDrip0, FootDrip1 |
 | [Scoop in Ice Bucket FF286.aif](https://freesound.org/people/martinimeniscus/sounds/199432/) | martinimeniscus | Ice |
 | [Creaking pier](https://freesound.org/people/morosopher/sounds/191497/) | morosopher | Fender, Strain |
 | [SFX Electric ACtuator Under Load 1.mp3](https://freesound.org/people/mpuffenbarger/sounds/683806/) | mpuffenbarger | WinchRun |
+| [anchor raising](https://freesound.org/people/mycompasstv/sounds/477129/) | mycompasstv | AnchorChain |
 | [Water Pump](https://freesound.org/people/MYSSYF/sounds/533078/) | MYSSYF | Bilge |
 | [Latch Clicks 2](https://freesound.org/people/Nightflame/sounds/397595/) | Nightflame | Latch |
+| [Huge Slap in the Face](https://freesound.org/people/njjjjjjjjjjjjjjjjjjjjjjjj/sounds/564230/) | njjjjjjjjjjjjjjjjjjjjjjjj | Smack1 |
 | [Windscreen Wipers in the Rain Loop (1)](https://freesound.org/people/OwlStorm/sounds/541288/) | OwlStorm | BladeBack, BladeOut |
 | [Einarrson Slow Pull_3.wav](https://freesound.org/people/paulprit/sounds/507089/) | paulprit | ReelClick |
 | [Fly Fishing Reel Running_3.wav](https://freesound.org/people/paulprit/sounds/507096/) | paulprit | ReelDrag |
@@ -62,6 +67,7 @@ The edits use the public Freesound MP3 previews. Converting them to mono 24 kHz 
 | [queen-mary-2_NY-3.wav](https://freesound.org/people/skitchscharff/sounds/252866/) | skitchscharff | TugHorn |
 | [whip03.wav](https://freesound.org/people/snowflakes/sounds/72191/) | snowflakes | Snap |
 | [Ship Bell Single Ring](https://freesound.org/people/Sojan/sounds/353233/) | Sojan | Bell |
+| [Lighter.mp3](https://freesound.org/people/SomeoneCool15/sounds/423777/) | SomeoneCool15 | Lighter |
 | [Clunky Metal Noise](https://freesound.org/people/Swedger/sounds/170633/) | Swedger | Clunk |
 | [Wind at Ocean shore.](https://freesound.org/people/Tom_Kaszuba/sounds/659004/) | Tom_Kaszuba | Air |
 | [Heavy Breathing](https://freesound.org/people/Under7dude/sounds/163383/) | Under7dude | FootBreath0, FootBreath1 |
