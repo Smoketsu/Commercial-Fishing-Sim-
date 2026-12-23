@@ -1,5 +1,4 @@
 using UnityEngine;
-using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
@@ -24,7 +23,7 @@ namespace Minnow
             if(!fresh && (sim.Blows.Hits.Count==0 || tick%50!=7))return;
             blowsSent=sim.Blows.Revision;
             if(net.ConnectedClientsIds.Count>1)local.HullRpc(sim.Blows.Write(epoch),fresh); // Before the sound, so that nothing wrong with it can hold this up.
-            if(fresh && sim.Blows.Hits.Count>0)HearBlow(sim.Blows.Last);
+            if(fresh && sim.Blows.Hits.Count>0)HearBlow();
         }
         // fresh: it just happened, so it can be heard.
         public void ReadBlows(byte[] data,bool fresh)
@@ -33,9 +32,15 @@ namespace Minnow
             var next=HullBlows.Read(data,out int age); // age: the trial it belongs to.
             if(next==null || age<latest.Epoch || age<blowsEpoch || age==blowsEpoch && next.Revision<=blowsSeen.Revision)return;
             blowsSeen=next;blowsEpoch=age;
-            if(fresh && next.Hits.Count>0)HearBlow(next.Last);
+            if(fresh && next.Hits.Count>0)HearBlow();
         }
-        // crash: loaded by PrepareDangerAudio. It is a field recording, so the deck sounds do not hold it.
-        void HearBlow(V at)=>Spot(crash,at,1,Bus.Environment,"Hull struck");
+        // Heard all over the ship: the wheel is 24 m from the bow. Running aground can dent her too, so both share one quiet time.
+        void HearBlow()
+        {
+            if(Time.unscaledTime<bottomQuiet)return;
+            PrepareDangerAudio();
+            warning.PlayOneShot(crash,.8f);Caption("Hull struck",2);
+            bottomQuiet=Time.unscaledTime+3;
+        }
     }
 }
