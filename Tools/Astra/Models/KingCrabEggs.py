@@ -5,17 +5,25 @@ from mathutils import Vector, noise
 rng = random.Random(41)
 tau, sin, cos = math.tau, math.sin, math.cos
 
-# Height of KingCrab's belly, seen from below; rows y -40..80, columns x -60..60, every 10 mm.
-BELLY = [[43,40,43,42,40,39,38,39,41,44,42,40,43], [46,42,38,37,35,35,34,34,34,38,38,43,50],
-         [45,40,36,35,35,30,30,32,34,35,37,41,45], [42,37,35,35,32,29,29,30,33,35,35,39,43],
-         [39,35,35,32,29,29,29,29,31,35,36,36,41], [38,36,35,32,29,29,28,29,31,35,36,36,39],
-         [38,36,36,32,29,29,29,29,31,33,36,36,39], [40,37,37,35,32,31,31,31,32,35,36,36,40],
-         [42,38,37,37,33,31,31,31,33,37,37,38,43], [45,41,39,37,37,37,37,38,38,38,40,43,46],
-         [48,46,43,40,39,38,39,39,41,43,45,48,52], [61,53,48,46,45,44,44,45,46,48,51,58,65],
-         [70,69,64,57,54,53,51,52,55,60,71,77,77]]
+# Height of KingCrab's belly, seen from below; rows y -50..90, columns x -70..70, every 10 mm.
+BELLY = [[47.8, 46.5, 49.7, 60, 51.8, 45.5, 44.5, 44.5, 45.6, 48.2, 55.8, 56, 48.2, 45.4, 46.1],
+         [51.2, 43.3, 40.3, 42.9, 41.8, 38.9, 38.2, 38.2, 38.1, 39.5, 43.2, 41.8, 40.0, 43.0, 51.3],
+         [51.4, 45.9, 41.7, 37.7, 37.2, 35.3, 35.1, 35.8, 34.9, 35.6, 37.7, 37.7, 42.8, 50.4, 52.5],
+         [56.4, 44.8, 38.2, 34.8, 33.8, 34.3, 35.0, 31.8, 34.9, 34.1, 33.7, 35.3, 39.7, 44.7, 53.3],
+         [47.1, 40.1, 36.1, 33.5, 32.3, 32.2, 31.5, 30.6, 33.1, 32.4, 32.9, 33.8, 36.6, 41.5, 50.4],
+         [42.9, 36.7, 34.4, 34.2, 34.2, 33.9, 30.7, 30.2, 33.8, 33.2, 34.4, 34.0, 34.7, 38.1, 44.3],
+         [39.9, 34.6, 32.4, 31.6, 31.5, 31.9, 30.3, 30.0, 32.7, 31.8, 31.3, 31.8, 32.7, 35.2, 41.7],
+         [39.7, 35.0, 33.0, 32.2, 32.0, 32.2, 30.2, 30.0, 32.9, 32.4, 31.8, 32.2, 33.2, 35.5, 40.9],
+         [41.3, 36.4, 35.2, 34.5, 34.0, 34.0, 30.4, 30.2, 31.8, 33.7, 34.2, 34.7, 35.3, 37.1, 43.0],
+         [43.3, 37.7, 34.2, 33.1, 32.4, 32.3, 30.8, 30.5, 31.9, 32.3, 32.6, 33.0, 35.0, 39.1, 45.5],
+         [48.0, 41.6, 37.2, 35.5, 34.7, 32.7, 31.4, 31.1, 32.2, 34.8, 34.4, 35.8, 38.3, 43.2, 52.4],
+         [56.0, 48.3, 43.4, 39.9, 37.2, 34.3, 32.3, 31.9, 33.1, 36.9, 37.9, 40.5, 45.5, 51.6, 59.0],
+         [61.1, 60.7, 53.3, 47.3, 44.3, 40.3, 38.3, 37.7, 38.8, 42.4, 45.4, 50.4, 57.9, 65.1, 62.9],
+         [72, 71, 69.2, 64.4, 56.8, 54.2, 52.7, 46.3, 52.2, 55.2, 60.1, 68, 72, 73, 73.4],
+         [78, 77, 76, 75, 73, 72, 72, 71.6, 72, 73, 74, 75, 76, 77, 78]]
 
 def belly(x, y):
-    u, v = min(max((x + 60) / 10, 0), 11.999), min(max((y + 40) / 10, 0), 11.999)
+    u, v = min(max((x + 70) / 10, 0), 13.999), min(max((y + 50) / 10, 0), 13.999)
     i, j = int(u), int(v); a, b = u - i, v - j
     return ((BELLY[j][i] * (1-a) + BELLY[j][i+1] * a) * (1-b) + (BELLY[j+1][i] * (1-a) + BELLY[j+1][i+1] * a) * b)
 
@@ -33,34 +41,34 @@ def fan(centre, ring, flip):
 def wob(x, y, z, s):
     return noise.noise(Vector((x * s, y * s, z * s + 7.3)))
 
-CY = 13.0
+CY = 18.0
 def hinge(a):                            # 1 where the flap joins the body, at the middle of the rear
     d = abs((a - tau / 4 + math.pi) % tau - math.pi)
-    return max(0.0, 1 - (d / 0.62) ** 2) ** 0.9
+    return max(0.0, 1 - (d / 0.92) ** 2) ** 0.75
 def flap_edge(a):
-    x = 50 * cos(a) * (1.0 + (0.06 if cos(a) < 0 else -0.05))       # lopsided: the left plates are larger
-    y = (44 if sin(a) > 0 else 47) * sin(a)
+    x = 51 * cos(a) * (1.0 + (0.06 if cos(a) < 0 else -0.05))       # lopsided: the left plates are larger
+    y = (45 if sin(a) > 0 else 50) * sin(a)
     k = 1 + 0.030 * sin(5 * a + 0.8) + 0.018 * sin(9 * a + 2.1)
-    return x * k - 1.5, CY + y * k + 12 * hinge(a)
+    return x * k - 1.5, CY + y * k + 20 * hinge(a)
 def flap_z(x, y, r, a):
     low = 6.0 + 11.5 * r ** 2.6 + 1.2 * sin(2 * a + 0.6) * r
-    return low + hinge(a) * r ** 4 * (belly(x, y) + 3.2 - low)
+    return low + hinge(a) * r ** 14 * (belly(x, y) + 3.2 - low)
 
 # --- egg mass -----------------------------------------------------------------
-N = 44
+N = 54
 def egg_ring(share, z, sink=False):
     ring = []
     for i in range(N):
         a = tau * i / N
         ex, ey = flap_edge(a)
         rear = max(0.0, sin(a)) * (1 - hinge(a))
-        grow = 5.0 + 7.5 * rear + 5.5 * noise.noise(Vector((cos(a) * 1.9, sin(a) * 1.9, 3.1)))
+        grow = 6.0 + 8.0 * rear + 5.0 * noise.noise(Vector((cos(a) * 1.9, sin(a) * 1.9, 3.1))) + 6.5 * noise.noise(Vector((cos(a) * 4.1, sin(a) * 4.1, 8.4)))
         l = math.hypot(ex, ey - CY)
-        s = share * (1 + grow / l) * (1 - 0.26 * hinge(a))
+        s = share * (1 + grow / l) * (1 - 0.34 * hinge(a))
         x, y = ex * s, CY + (ey - CY) * s
         d = wob(x, y, z, 0.11)
-        x *= 1 + 0.05 * d; y = CY + (y - CY) * (1 + 0.05 * d)
-        zz = belly(x, y) + 3.5 if sink else min(z + 3.0 * wob(x, y, z, 0.16), belly(x, y) + 2)
+        x *= 1 + 0.07 * d; y = CY + (y - CY) * (1 + 0.07 * d)
+        zz = belly(x, y) + 3.5 if sink else min(z + 5.5 * wob(x, y, 0, 0.10) + 3.5 * wob(x, y, z, 0.21), belly(x, y) + 2)
         inside = math.hypot(x, y - CY) / l                      # stay on the inner side of the flap, up to its rim
         w = min(max((1.16 - inside) / 0.14, 0), 1)
         zz += w * max(0, flap_z(x, y, min(inside, 1), a) + 2.6 - zz)
@@ -73,7 +81,7 @@ for a, b in zip(rings, rings[1:]):
     bridge(a, b)
 
 # --- flap: one thin curved shell ------------------------------------------------
-M = 48
+M = 50
 def flap_ring(r, lift, rim):
     ring = []
     for i in range(M):
@@ -107,7 +115,7 @@ def bead(p, r):
     ids = [vert(p + Vector(d) * r, (1, 0, 0)) for d in ((1,0,0), (0,1,0), (-1,0,0), (0,-1,0), (0,0,1), (0,0,-1))]
     for i in range(4):
         faces.append((ids[i], ids[(i+1) % 4], ids[4])); faces.append((ids[(i+1) % 4], ids[i], ids[5]))
-for _ in range(138):
+for _ in range(92):
     while True:
         i = rng.randrange(N); a = tau * i / N
         if hinge(a) < 0.2 and rng.random() < 0.35 + 0.65 * max(0, sin(a)):
@@ -115,7 +123,7 @@ for _ in range(138):
     k = rng.choice((2, 3, 3, 4, 4)); f = rng.random(); g = rng.random()
     q = [Vector(verts[rings[m][n % N]]) for m, n in ((k, i), (k, i+1), (k+1, i+1), (k+1, i))]
     p = (q[0] * (1-f) + q[1] * f) * (1-g) + (q[3] * (1-f) + q[2] * f) * g
-    bead(p, rng.uniform(0.85, 1.45))
+    bead(p, rng.uniform(1.0, 1.6))
 
 mesh = bpy.data.meshes.new("KingCrabEggs")
 mesh.from_pydata([(x / 1000, y / 1000, z / 1000) for x, y, z in verts], [], faces)
@@ -164,30 +172,39 @@ egg, rim, tip = M_('GREATER_THAN', sp.outputs[0], 0.5), sp.outputs[1], sp.output
 broad, middle, fine, pores = cloud(0.032), cloud(0.115), cloud(0.49), cloud(1.4, 2)
 
 # eggs
-vo = new("ShaderNodeTexVoronoi", voronoi_dimensions='3D', feature='F1'); put(vo.inputs["Vector"], mm)
-vo.inputs["Scale"].default_value = 0.62; vo.inputs["Randomness"].default_value = 0.55
-ball = M_('SUBTRACT', 1.0, M_('MULTIPLY', vo.outputs["Distance"], vo.outputs["Distance"]), True)
+vo = new("ShaderNodeTexVoronoi", voronoi_dimensions='3D', feature='F1'); ve = new("ShaderNodeTexVoronoi", voronoi_dimensions='3D', feature='DISTANCE_TO_EDGE')
+for n in (vo, ve):
+    put(n.inputs["Vector"], mm); n.inputs["Scale"].default_value = 0.50; n.inputs["Randomness"].default_value = 0.92
+part = M_('DIVIDE', ve.outputs["Distance"], M_('ADD', M_('ADD', ve.outputs["Distance"], vo.outputs["Distance"]), 0.02))      # 0 at a bead's edge, 1 in its middle
+flat = M_('SUBTRACT', 1.0, part)
+ball = M_('SQRT', M_('SUBTRACT', 1.0, M_('MULTIPLY', flat, flat), True))
 own = new("ShaderNodeSeparateXYZ"); put(own.inputs[0], vo.outputs["Color"])
-eggs = mix((0.022, 0.011, 0.028), (0.054, 0.027, 0.058), own.outputs[0])
-eggs = mix(eggs, (0.060, 0.030, 0.034), M_('MULTIPLY', ramp(middle, [(0.45, 0.0), (0.68, 1.0)]), 0.55))
-eggs = mix((0.0045, 0.003, 0.007), eggs, ramp(ball, [(0.45, 0.0), (0.80, 1.0)]))
+eggs = mix((0.013, 0.007, 0.019), (0.070, 0.034, 0.074), own.outputs[0])
+eggs = mix(eggs, (0.082, 0.040, 0.040), M_('MULTIPLY', ramp(own.outputs[2], [(0.55, 0.0), (0.95, 1.0)]), 0.6))
+eggs = mix((0.004, 0.002, 0.006), eggs, ramp(ball, [(0.30, 0.0), (0.72, 1.0)]))
+eggs = mix(eggs, (0.165, 0.110, 0.170), ramp(ball, [(0.90, 0.0), (1.0, 0.30)]))
 
 # flap: KingCrab's own underside colours, thin plates with soft seams, ochre rim
 shell = ramp(fine, [(0.14, (0.311, 0.184, 0.064)), (0.33, (0.468, 0.316, 0.142)), (0.51, (0.641, 0.485, 0.267)),
                     (0.69, (0.746, 0.624, 0.411)), (0.88, (0.810, 0.718, 0.541))])
-bent = M_('ADD', xyz.outputs[0], 5.0)
-fan_ = M_('SUBTRACT', xyz.outputs[1], 13.0)
-curl = M_('MULTIPLY', M_('MULTIPLY', fan_, fan_), 0.0048)
-lx = M_('ADD', M_('SUBTRACT', M_('ADD', xyz.outputs[0], 21.0), curl), M_('MULTIPLY', M_('SUBTRACT', middle, 0.5), 9.0))
-rx = M_('ADD', M_('ADD', M_('SUBTRACT', xyz.outputs[0], 17.0), curl), M_('MULTIPLY', M_('SUBTRACT', middle, 0.5), 9.0))
-step = M_('ADD', M_('MULTIPLY', M_('LESS_THAN', lx, 0.0), 5.5), M_('MULTIPLY', M_('GREATER_THAN', rx, 0.0), -4.0))
-v = M_('ADD', M_('ADD', xyz.outputs[1], M_('MULTIPLY', M_('MULTIPLY', bent, bent), 0.0085)), M_('MULTIPLY', middle, 9.0))
-v = M_('ADD', v, step)
-across = M_('PINGPONG', M_('ADD', v, 99.5), 7.5)
-left, right = M_('ABSOLUTE', lx), M_('ABSOLUTE', rx)
-near = M_('MINIMUM', across, M_('MINIMUM', left, right))
-seam = ramp(M_('DIVIDE', near, 5.0), [(0.0, 1.0), (0.10, 0.75), (0.32, 0.0)])
-shell = mix(shell, (0.330, 0.190, 0.085), M_('MULTIPLY', seam, 0.45))
+gx, gy = M_('ADD', xyz.outputs[0], 2.0), M_('SUBTRACT', 88.0, xyz.outputs[1])
+reach = M_('SQRT', M_('ADD', M_('MULTIPLY', gx, gx), M_('MULTIPLY', gy, gy)))
+slow = cloud(0.045, 1.0)
+sway = M_('MULTIPLY', M_('SUBTRACT', slow, 0.5), 0.17)
+turn = M_('ADD', M_('ADD', M_('MULTIPLY', M_('ARCTAN2', gx, gy), 0.42), 0.5), M_('ADD', sway, 0.0))
+cuts = [0.14, 0.27, 0.37, 0.455, 0.545, 0.64, 0.75, 0.87]                 # uneven: the left plates are broader
+steps, lines = [(0.0, 0.5)], [(0.0, 0.0)]
+for c in cuts:
+    steps += [(c - 0.012, 1.0), (c + 0.010, 0.25)]; lines += [(c - 0.020, 0.0), (c + 0.004, 1.0), (c + 0.028, 0.0)]
+fan_step, fan_line = ramp(turn, steps + [(1.0, 0.8)]), ramp(turn, lines + [(1.0, 0.0)])
+ring = M_('DIVIDE', M_('ADD', M_('ADD', reach, M_('MULTIPLY', M_('SUBTRACT', slow, 0.5), 26.0)), M_('MULTIPLY', M_('SINE', M_('MULTIPLY', turn, 21.0)), 5.0)), 130.0)
+ring_step = ramp(ring, [(0.0, 0.2), (0.455, 1.0), (0.475, 0.35), (0.70, 1.0), (0.72, 0.45), (1.0, 1.0)])
+ring_line = ramp(ring, [(0.44, 0.0), (0.468, 1.0), (0.485, 0.0), (0.69, 0.0), (0.715, 1.0), (0.73, 0.0)])
+kn = new("ShaderNodeTexVoronoi", voronoi_dimensions='3D', feature='F1'); put(kn.inputs["Vector"], mm); kn.inputs["Scale"].default_value = 0.20
+knob_here = M_('MULTIPLY', ramp(M_('DIVIDE', reach, 60.0), [(0.20, 0.0), (0.32, 1.0), (0.62, 1.0), (0.82, 0.0)]), ramp(M_('DIVIDE', M_('ABSOLUTE', gx), 20.0), [(0.35, 1.0), (0.70, 0.0)]))
+knob = ramp(kn.outputs["Distance"], [(0.0, 1.0), (0.42, 0.85), (0.80, 0.0)])
+seam = M_('MAXIMUM', M_('MULTIPLY', fan_line, M_('SUBTRACT', 1.0, knob_here)), M_('MULTIPLY', ring_line, 0.55))
+shell = mix(shell, (0.330, 0.190, 0.085), M_('MULTIPLY', M_('MULTIPLY', seam, ramp(middle, [(0.35, 0.5), (0.62, 1.0)])), 0.58))
 shell = mix(shell, (0.46, 0.235, 0.145), M_('MULTIPLY', ramp(broad, [(0.42, 0.0), (0.62, 1.0)]), 0.35))
 edge = M_('MULTIPLY', rim, ramp(middle, [(0.25, 0.70), (0.60, 1.0)]))
 shell = mix(shell, (0.330, 0.140, 0.045), M_('MULTIPLY', edge, 1.0, True))
@@ -197,9 +214,9 @@ out = new("ShaderNodeOutputMaterial"); bs = new("ShaderNodeBsdfPrincipled"); T.l
 bs.inputs["Metallic"].default_value = 0
 put(bs.inputs["Base Color"], mix(shell, eggs, egg))
 dull = M_('ADD', 0.36, M_('MULTIPLY', middle, 0.26))
-put(bs.inputs["Roughness"], mix(dull, M_('ADD', 0.30, M_('MULTIPLY', own.outputs[1], 0.16)), egg))
-relief = M_('ADD', M_('MULTIPLY', ramp(M_('DIVIDE', near, 7.5), [(0.0, 0.0), (0.25, 0.75), (1.0, 1.0)]), 0.8),
-            M_('ADD', M_('MULTIPLY', fine, 0.45), M_('MULTIPLY', pores, 0.18)))
+put(bs.inputs["Roughness"], mix(dull, M_('ADD', 0.17, M_('MULTIPLY', own.outputs[1], 0.14)), egg))
+plates = mix(M_('ADD', M_('MULTIPLY', fan_step, 1.5), M_('MULTIPLY', ring_step, 0.8)), M_('MULTIPLY', knob, 2.4), knob_here)
+relief = M_('ADD', plates, M_('ADD', M_('MULTIPLY', fine, 0.35), M_('MULTIPLY', pores, 0.15)))
 bump = new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.75; bump.inputs["Distance"].default_value = 0.0008
-put(bump.inputs["Height"], mix(relief, M_('MULTIPLY', ball, 1.5), egg)); put(bs.inputs["Normal"], bump.outputs[0])
+put(bump.inputs["Height"], mix(relief, M_('MULTIPLY', ball, 1.7), egg)); put(bs.inputs["Normal"], bump.outputs[0])
 bpy.context.view_layer.objects.active = obj; obj.select_set(True)
