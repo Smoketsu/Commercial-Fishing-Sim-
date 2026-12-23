@@ -14,6 +14,7 @@ Unity's HDRP smears a moving picture by default, and the game never turned that 
 | Pixels across each layer of the sun's shadow | 1024 | 1024 | 2048 |
 | Shadow layers and reach | 2, 120 m | 4, 250 m | the project's own |
 | Soft corner shade, contact shadows, light in fog, mirrored objects | off | off | the project's own |
+| Finished frames that may wait for the card | 1 | 2 | 2 |
 | Extra sea triangles near the eye | off | on | on |
 | Full trees and small quay details at Gull Inlet | off | on | on |
 
@@ -33,7 +34,7 @@ Until a player picks a level, the game picks one from the graphics card: Low for
 | `pictureScale` | `Runtime/SeaTrial.Graphics.cs` | Percent of the screen's size drawn now. HDRP reads it every frame |
 | `extras` | `Runtime/SeaTrial.Graphics.cs` | The parts of the picture `Extras` stands for |
 | `shadowRules` | `Runtime/SeaTrial.Graphics.cs` | Holds the shadow layers and reach. Off on High |
-| `maxQueuedFrames` | `Runtime/SeaTrial.Graphics.cs` | Finished frames that may wait for the card. 1, so the mouse shows sooner |
+| `Waiting` | `Core/GraphicsChoice.cs` | Finished frames that may wait for the card. With 1 the mouse shows a frame sooner, which counts when frames are long. It costs frames: 28.4 ms against 24.2 on an RTX 3060 in the Unity editor. So only Low uses 1, the others keep Unity's 2 |
 | `size` in `EnableWater` | `Editor/TrialBuilder.cs` | Lets the project draw a smaller picture, between 50% and 100%. **Generate Sea Trial again**, or a build stops with a message |
 
 ## Tests
