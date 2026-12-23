@@ -14,7 +14,7 @@ namespace Minnow
         public readonly int Stock;   // Keepers on the ground each new day. Trial value.
         internal CrabGround(string name,float x,float z,int stock){Name=name;Point=new V(x,0,z);Stock=stock;}
         public const float Radius=45; // A pot this close to the middle fishes at the full rate, metres.
-        static readonly CrabGround[] Gull={
+        internal static readonly CrabGround[] Gull={
             new CrabGround("South shelf",160,-300,60),
             new CrabGround("East hole",390,60,80),
             new CrabGround("Blue reach",560,250,100)};
@@ -451,6 +451,15 @@ namespace Minnow
             SetPhase.Feeding or SetPhase.Gate=>"Line to the hauler",
             SetPhase.Power or SetPhase.Hauling=>"Coming up",
             _=>s.Pose.Seated?"On the table, not latched":s.Pose.LowerTick>=0?"Coming down on the table":"Swinging to the table"};
+        // Warns of the first basket to lose half its price for want of water, or null when all have it. left: whole seconds until then.
+        public static string Dry(NorthboundShip s,out int left)
+        {
+            int ticks=int.MaxValue; // Least time left of any dry basket.
+            foreach(var b in s.Live)
+                if(b.Place!=BasketPlace.None && b.Clock && b.LostAt==0 && !(b.Latched && s.Flow))ticks=Math.Min(ticks,CrabWater.Limit-b.Debt);
+            left=(ticks-1)/50+1;
+            return ticks==int.MaxValue?null:$"Crab needs water: half price in {left} s";
+        }
         public static string Water(NorthboundShip s)=>!s.Power?"No power":s.Blocked?"Return pipe blocked":"Running";
     }
 

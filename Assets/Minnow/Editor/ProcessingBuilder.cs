@@ -78,6 +78,9 @@ namespace Minnow.Editor
                     Swap(key, "SortingTable", Vector3.down * .9f, 90, 1.02f, demo.templates, key == "guide" ? "FFBB37" : null); // the two cutting marks stay. A hair taller, so the fish touch the board
                 Swap("basket", "LiftBasket", Vector3.down * .017f, 0, 1, demo.templates, "779094"); // the wire it hangs from stays
                 Swap("scoop", "IceScoop", new Vector3(0, -.042f, .031f), 0, 1, demo.templates, "B1DFEA"); // grip at the hand; the ice stays
+                Swap("knife", "FilletKnife", new Vector3(.044f, -.005f, -.02f), 0, 1, demo.templates) // the middle of its grip where the hand holds it
+                    .localRotation = Quaternion.LookRotation(Vector3.right, Vector3.forward); // it lies flat; stand it on its edge with the point toward +X
+                Swap("glove", "WorkGlove", Vector3.zero, 0, 1, demo.templates);         // GloveHand moves it to each grip and bends it
                 Swap("tote", "FishTote", Vector3.down * .017f, 0, 1, demo.templates);      // its floor meets the fish
                 Swap("cap", "ToteLid", Vector3.up * .099f, 0, 1, demo.templates);          // rests on the tote's rim
                 Sleeve(demo.templates);
@@ -102,13 +105,15 @@ namespace Minnow.Editor
         // Puts a detailed Astra model in a template and empties the simple shapes it replaces.
         // key: template name. model: Astra model name. at: where its base goes. yaw: turn, degrees. tall: height stretch.
         // parent: holder of all templates. keep: the colour whose simple shapes stay, or null for none.
-        static void Swap(string key, string model, Vector3 at, float yaw, float tall, Transform parent, string keep = null)
+        static Transform Swap(string key, string model, Vector3 at, float yaw, float tall, Transform parent, string keep = null)
         {
             var template = parent.Find(key);
             foreach (var part in template.GetComponentsInChildren<MeshFilter>(true)) // true: the templates are switched off
                 if (part.name != keep)
                     part.sharedMesh = null;                      // the child itself stays, because the deck borrows its paint
-            AstraModels.Place(model, template, at, yaw).localScale = new Vector3(1, tall, 1);
+            var placed = AstraModels.Place(model, template, at, yaw);
+            placed.localScale = new Vector3(1, tall, 1);
+            return placed;
         }
         // Builds the forearm template: one metre long about its middle, elbow at -Z and wrist at +Z, so the deck can stretch it.
         // parent: holder of all templates.

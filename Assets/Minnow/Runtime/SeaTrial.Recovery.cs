@@ -150,14 +150,18 @@ namespace Minnow
             GUI.DrawTexture(new Rect(0,0,width,height),Texture2D.whiteTexture);
             GUI.color=old;
             string boat=Deck.Pick("Tin Minnow","Blue Heron","Northbound"); // The boat in the picture.
-            string title=shot.Sinking ? $"FLOODING     /     {boat} sinking" :
-                shot.Home ? shot.TowTime<Recovery.Cut ? "DAY OVER     /     Heading home" : "BUYER CLOSED     /     Half price, no credit" :
-                shot.TowTime>=3.6f ? $"PIER 07     /     Towing {boat} home" :
-                c.Kind==ReturnKind.Sinking ? "LATER     /     Refloated and under tow" :
-                "CREW RECOVERED     /     Tow dispatched";
-            GUI.Box(new Rect(width/2-236,height-92,472,28),title);
-            GUI.Label(new Rect(26,height-48,530,28),net.IsHost ? Keys.Say("Space    Skip for crew        Esc    Menu"):"Esc    Menu");
-            if(menu && GUI.Button(new Rect(width/2-90,height/2-18,180,36),"Disconnect")) net.Shutdown();
+            string title=shot.Sinking ? $"{boat} is sinking" :
+                shot.Home ? shot.TowTime<Recovery.Cut ? "Heading home" : "Buyer closed: half price, does not count" :
+                shot.TowTime>=3.6f ? $"Towing {boat} home" :
+                c.Kind==ReturnKind.Sinking ? "Refloated and under tow" :
+                "Crew recovered, tow on its way";
+            ReadyType();
+            if(Event.current.type==EventType.Repaint)
+            {
+                Centred(title,width/2,height-88,28);
+                Actions(PromptLine.Read(net.IsHost?"Space  Skip for everyone    Esc  Menu":"Esc  Menu"),26,height-34,20,paper,true);
+            }
+            if(menu && MenuLook.Board(new Rect(width/2-110,height/2-26,220,52),"LEAVE GAME",MenuLook.Red))net.Shutdown();
         }
     }
 }

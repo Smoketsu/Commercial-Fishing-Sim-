@@ -44,6 +44,12 @@ namespace Minnow.Editor
         {
             var harbor=Paint("Sounding-",SoundingArt.Surfaces,key=>{var m=new SoundingArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
             var land=Paint("Sounding-",SoundingLand.Surfaces,key=>{var m=new SoundingLand.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+            // Up close the mountains' own texture is a blur, 25 m to a pixel, so a fine one repeats over them every 430 m.
+            var far=land[1]; // LandFar.
+            far.SetTexture("_DetailMap",Write("Sounding-LandFar","Grain",SoundingLand.Maps.Grain()));
+            far.SetTextureScale("_DetailMap",new Vector2(60,60));
+            far.SetFloat("_DetailAlbedoScale",1.4f);far.SetFloat("_DetailNormalScale",1);far.SetFloat("_DetailSmoothnessScale",0);
+            HDMaterial.ValidateMaterial(far);EditorUtility.SetDirty(far);AssetDatabase.SaveAssets();
             ArrayUtility.AddRange(ref harbor,land);
             return harbor;
         }

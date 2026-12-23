@@ -216,10 +216,17 @@ namespace Minnow
             Line(x,y-r,x+r,y,color,0,1);Line(x+r,y,x,y+r,color,0,1);
             Line(x,y+r,x-r,y,color,0,1);Line(x-r,y,x,y-r,color,0,1);
         }
+        public JobSpot? Goal;  // The ground the crew's job names. Null in a practice.
         void Route(Frame hull,PlotState state)
         {
             Follow();
             clip=true;V boat=Fishery.Flat(hull.Origin);
+            if(Goal is JobSpot goal)
+            {
+                int x=East(goal.Point),y=North(goal.Point),r=(int)Max(16,45*Zoom),up=Math.Min(112,r+12); // Ring of 45 m, and how far above it the name stands.
+                Arc(x,y,r,Hot,0);Arc(x,y,r+1,Hot,0);
+                Fill(x-62,y-up-11,124,23,Hot);Text(goal.Name,x,y-up,13,Ink,112,true);
+            }
             for(int i=1;i<size;i++)
             {
                 var p=trail[(tail+96-i)%96];var q=trail[(tail+95-i)%96];

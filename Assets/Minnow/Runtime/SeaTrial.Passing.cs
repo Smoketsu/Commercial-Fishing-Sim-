@@ -23,8 +23,10 @@ namespace Minnow
                 SendHands(HandAction.Cancel);
             raised=false;windRail=-1;lowerUntil=0;
         }
+        // Only Tin Minnow has rods, so only she has fish in the air. On the bigger boats the left button works the deck.
         bool CanReceive(Sailor s)
         {
+            if(Deck.Big)return false;
             if(!CrewRules.Available(s,latest.Box.Owner,latest.Line.User) || latest.Fishing.Busy(s.Id) ||
                 s.Patch!=0 || pendingPerson!=0 || activeGesture!=0 || CrewRules.Rescue(Focus(s))) return false;
             for(int n=0;n<6;n++) if(latest.Fishing.At(n).Challenger==s.Id) return false;
