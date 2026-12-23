@@ -199,6 +199,8 @@ namespace Minnow
             if(lens!=current){lens=current;clearEV=lens.fixedExposure.value;}
             lens.fixedExposure.Override(clearEV-(LegacyStormPresentation ? 0:StormLight.Stops(intensity)));
         }
+        // For a scene that sets its own light, such as Bell Bank's practice. stops: how far the lens opens past clear weather.
+        public void OpenLens(float stops){if(lens)lens.fixedExposure.Override(clearEV-stops);}
         public void Front(float amount)
         {
             if(front==amount) return;
