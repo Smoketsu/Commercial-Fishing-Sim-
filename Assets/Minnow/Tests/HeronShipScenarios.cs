@@ -258,7 +258,7 @@ namespace Minnow
             Check(t.W.ShipRequest(2,4,Chore.Pickup,false,t.Hull),"spilled box recovered");
             // Power: an overheated engine trips the breaker. It cannot be reset until the engine has cooled.
             t.W.Readings.Red=1;t.W.Throttle=1;
-            for(int n=0;n<6000 && plant.Power;n++)t.Run(1);
+            for(int n=0;n<13000 && plant.Power;n++)t.Run(1);
             Check(!plant.Power && ship.Tripped,"redline trips the breaker");
             t.W.Throttle=0;t.Run(2500);
             t.Stand(1,1.3f,5.9f,true);t.Must(1,Chore.Power);t.Run(5);

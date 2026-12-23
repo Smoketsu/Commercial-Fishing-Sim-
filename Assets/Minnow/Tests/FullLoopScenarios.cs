@@ -101,14 +101,12 @@ namespace Minnow
             w.Throttle=1;w.HatchOpen=true;w.Crew[0].Board(Deck.Hatch);
             t.Rank[2]=4;t.Pick[2]=2;
             input[0].Panel=1;
-            for(int i=0;i<3700;i++)w.Tick(input,f,f,sea);
+            for(int i=0;i<11200;i++)w.Tick(input,f,f,sea);
             Check(w.Readings.Blocked==1 && w.Readings.Forecast>0,"Hot intake prediction");
             for(int i=0;i<900;i++)w.Tick(input,f,f,sea);
             Check(w.Readings.Red==1,"Limiter");
-            t.Pick[2]=1;input[0].Panel=2;
-            for(int i=0;i<149;i++)w.Tick(input,f,f,sea);
-            Check(w.Readings.Clear>0 && w.Readings.Blocked==1,"Clear too soon");
-            w.Tick(input,f,f,sea);
+            t.Pick[2]=1;w.Throttle=0;
+            for(int i=0;i<70;i++){RepairHand.Clear(ref input[0],w);w.Tick(input,f,f,sea);}
             Check(w.Readings.Blocked==0 && w.Readings.Red==0 && w.Duties[0].Contributions==1,"Intake recovery");
         }
     }

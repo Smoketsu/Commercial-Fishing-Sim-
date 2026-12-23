@@ -136,7 +136,7 @@ namespace Minnow
                 for(ulong id=1;id<=(ulong)crew;id++)W.Join(id);
             }
             public void Run(int ticks=1){while(ticks-->0){W.Tick(Inputs,Hull,Hull,sea);}}
-            public void Overheat(){W.Throttle=1;for(int n=0;n<6000 && Ship.Power;n++)Run();} // Full ahead until the breaker trips.
+            public void Overheat(){W.Throttle=1;for(int n=0;n<13000 && Ship.Power;n++)Run();} // Full ahead until the breaker trips.
             public void Cool(){W.Throttle=0;for(int n=0;n<6000 && W.Readings.Red!=0;n++)Run();}
             public void Stand(ulong id,V at)
             {

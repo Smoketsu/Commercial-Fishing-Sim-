@@ -24,6 +24,7 @@ namespace Minnow
             bool focus=rail>=0 && (rod.Phase==RodPhase.Dip || rod.Phase==RodPhase.Fighting);
             bool pilot=self.Mode==Mode.Helm && latest.Pilot==Me;
             if(wheel)layout.Reserve(new Box(w/2-224,h/2-90,448,180));
+            else if(clearing)layout.Reserve(new Box(w/2-RepairDial.Width/2,h/2-RepairDial.Height+10,RepairDial.Width,RepairDial.Height+90));
             else layout.Reserve(new Box(w/2-25,h/2-25,50,50)); // 0.9.6 charge arc
             if(focus && !menu)
             {
@@ -61,8 +62,8 @@ namespace Minnow
                 if(self.Mode!=Mode.Ghost)hint=FishingPrompt(self,w,h,hint);
                 var risk=latest.Risk;var water=risk.Water;
                 bool service=DeckDisplay.OfferService(self,free,rescue,risk,latest.Hatch!=0);
-                bool sealing=free && !rescue && self.Patch!=0 && water.Open(Danger.Nearby(self.Pos)) && Danger.Nearby(self.Pos)!=0;
-                float progress=-1;
+                string repair=RepairHint(self,out float progress);  // What to do at the intake or the plate, or null.
+                bool sealing=repair!=null;
                 if(self.Mode==Mode.Ghost)
                 {
                     int side=Danger.Nearby(self.Pos);
@@ -71,28 +72,30 @@ namespace Minnow
                 }
                 else if(!focus && !rescue && !self.Holding && (self.Mode==Mode.Deck || pilot))
                 {
-                    if(sealing){hint="Hold Q+T  Seal seam";progress=self.Repair/(float)Danger.Seal;}
+                    if(sealing)hint=repair;
                     else if(service)
                     {
                         hint=Powered?"Pump at starboard board":water.Pump==0?"P  Start pump":"P  Stop pump";
-                        hint+=self.Patch==0 && water.Holes!=0?"     T  Take patch":Deck.Big?"":"     E  Close hatch";
+                        hint+=self.Patch==0 && latest.Panel.Bare(water)?"     T  Take patch":Deck.Big?"":"     E  Close hatch";
                     }
+                    if(!sealing && water.Total==0 && water.Holes==0 && CanClear(self))hint="B  Clear intake";
                     else if(pilot && risk.Enabled!=0 && alive==1)hint=risk.Auto!=0?"P  Release course":"P  Hold heading";
                     if(dock!=null && (saleHeld>0 || !service && !sealing && !fish.Busy(Me)))
                     {hint=dock;if(saleHeld>0)progress=saleHeld/SaleSeconds;}
                 }
                 if(!focus && !wheel)
                 {
-                    if(!pilot && self.Mode!=Mode.Ghost)
+                    if(!pilot && self.Mode!=Mode.Ghost && !clearing)
                     {
                         Solid(w/2-3,h/2-3,6,6,deep);
                         Solid(w/2-2,h/2-2,4,4,paper);
                     }
-                    if(NetAboard && !rescue)hint=NetHint(self,hint);
-                    if(dock==null && !rescue)hint=HaulHint(self,hint);
-                    if(dock==null && !rescue)hint=LineHint(self,hint);
+                    if(NetAboard && !rescue && !sealing)hint=NetHint(self,hint);
+                    if(dock==null && !rescue && !sealing)hint=HaulHint(self,hint);
+                    if(dock==null && !rescue && !sealing)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
+                    if(sealing && !rescue)DrawRepairs(self,w,h);
                     bool drawn=ActionHint(hint,progress);
 #if DEVELOPMENT_BUILD
                     if(groundsCrew!=null && drawn && hint==Plotter.OpenTable)

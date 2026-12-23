@@ -41,16 +41,16 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=101;
+        public const ushort Protocol=128;
 #else
-        public const ushort Protocol=100;
+        public const ushort Protocol=127;
 #endif
-        public const ushort NetPracticeProtocol=102;
-        public const ushort LinePracticeProtocol=103;
-        public const ushort TestProtocol=104; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=105;
-        public const ushort HeronPracticeProtocol=106;
-        public const ushort NorthboundPracticeProtocol=107;
+        public const ushort NetPracticeProtocol=130;
+        public const ushort LinePracticeProtocol=143;
+        public const ushort TestProtocol=129; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=144;
+        public const ushort HeronPracticeProtocol=145;
+        public const ushort NorthboundPracticeProtocol=146;
 
         void Awake()
         {
@@ -64,7 +64,7 @@ namespace Minnow
             }
             Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             Application.runInBackground=true;
-            PrepareDial();PrepareGlyphs();
+            PrepareDial();PrepareRepairs();PrepareGlyphs();
             Time.fixedDeltaTime=Motor.Dt;
             net.NetworkConfig.ProtocolVersion=Protocol;
             net.NetworkConfig.ConnectionApproval=true;
@@ -96,7 +96,7 @@ namespace Minnow
             ResetComms();
             ClearPresence();DisposeSpray();
             if(rainMesh) Destroy(rainMesh);
-            DisposeDial();DisposeGlyphs();
+            DisposeDial();DisposeRepairs();DisposeGlyphs();
             if (net!=null) net.OnClientDisconnectCallback-=Disconnected;
             Unlock();
         }

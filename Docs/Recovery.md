@@ -14,7 +14,7 @@ Use `feature/0.8.1-storm-recovery`, based on [Danger 0.8](https://github.com/Smo
 | Host input | What should happen |
 | --- | --- |
 | F4 | A 25-second warning shows the wave bearing and how to reduce the hit. Watch the sky, visibility, wind, driven rain and foam. Turn toward the wave or slow to 5 knots. Brace with Q. |
-| F5 | Both seams spray in otherwise calm water. Listen on each side, inspect the hatch and switch the pump on with P. Take a patch with T and hold Q + T at the seam. Pumping alone cannot outrun both leaks. |
+| F5 | Both seams spray in otherwise calm water. Listen on each side, inspect the hatch and switch the pump on with P. Take a patch with T, then [bolt it over the seam](Repairs.md). Pumping alone cannot outrun both leaks. |
 | F2 | Skip the drill and begin the 8-second sinking shot, then 10 seconds of tow. |
 | Left Shift + F2 | Preview a full crew wipe. The tug takes the intact boat home. |
 | Left Ctrl + F2 | Preview the 10-second deadline tow and its separate caption. |

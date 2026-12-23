@@ -126,8 +126,9 @@ The chart needs moving schools, so it works in a company or **Moving grounds see
 | Space or E while held | Break free |
 | Right click, left click while carrying | Shove, throw a lifted crew member. The host can turn pranks off |
 | P at the open stern hatch | Start or stop the bilge pump |
-| T at the open stern hatch, then hold Q + T at the leak | Take a patch, then seal the leak |
-| Hold B at the open stern hatch | Clear a blocked cooling intake |
+| T at the open stern hatch, then left click at the leak | Take a patch, then hang its plate |
+| Hold left mouse on a bolt, Q when the sea surges | [Tighten the plate over a leak](Docs/Repairs.md) |
+| B at the open stern hatch, then mouse and hold left mouse | [Turn a hook and pull weed off the cooling intake](Docs/Repairs.md) |
 | F near the cargo tote | Pick it up. Left click throws it |
 | O when aground | Call the rescue launch, which [tows the boat to deep water](Docs/Shallow-Water.md) |
 | T as a ghost | Point out a nearby leak or loose tote |
@@ -231,7 +232,7 @@ Further reading:
 - [Two-PC test procedure](Docs/Testing.md)
 - [Scripted two-player company tests](Docs/CrewTests.md)
 - [Full Loop playtest guide](Docs/FullLoop.md) and [0.9.1 fixes](Docs/Stabilization.md)
-- [Danger mechanics](Docs/Danger.md)
+- [Danger mechanics](Docs/Danger.md) and the [two repair games](Docs/Repairs.md)
 - [Quota results for two to six players](Docs/Payday-Economy.md)
 - [Tin Minnow model and surfaces](Docs/TinMinnow.md)
 - [Recorded sound credits](Docs/Recorded-Sound-Credits.md) and [gull audio credits](Docs/Gull-Audio-Credits.md)
