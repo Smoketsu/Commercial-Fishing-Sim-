@@ -1,4 +1,5 @@
 using UnityEngine;
+using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
@@ -71,10 +72,13 @@ namespace Minnow
             float before=shotTime;
             shotTime=c.PresentationTime(before,Time.unscaledTime-received);
             shot=Recovery.Sample(c.Kind,shotTime,c.Side);
+            // Somebody who joins now has no company report yet, so the boat drawn may be the wrong one.
+            if(latest.BookRevision!=0 && board==null) shot.Fade=1;
             ReturnSound(before);
             view.hull.SetPositionAndRotation(shot.Boat.U(),shot.BoatRotation.U());
-            view.workLight.enabled=shot.Sinking && shotTime<3.85f;
-            bool tow=!shot.Sinking;
+            view.workLight.enabled=shot.Home || shot.Sinking && shotTime<3.85f;
+            bool tow=!shot.Sinking && !shot.Home; // The tug and her line are in the picture.
+            if(shot.Home) view.ShowSkipper(new Frame(shot.Boat,shot.BoatRotation,V.Zero,V.Zero,V.Zero));
             if(tug.gameObject.activeSelf!=tow) tug.gameObject.SetActive(tow);
             if(tow)
             {
@@ -94,7 +98,7 @@ namespace Minnow
             }
             ReturnWash();
             Rain(shot.Sinking ? .9f:0,-1);
-            float lens=shot.Sinking ? 32:shot.TowTime<3.6f ? 28:31;
+            float lens=shot.Sinking ? 32:shot.TowTime<(shot.Home ? Recovery.Cut:3.6f) ? 28:31;
             eyes.fieldOfView=2*Mathf.Rad2Deg*Mathf.Atan(18/(lens*Mathf.Clamp(eyes.aspect,.8f,16f/9)));
             eyes.transform.SetPositionAndRotation(shot.Eye.U(),Quaternion.LookRotation((shot.Focus-shot.Eye).U()));
         }
@@ -114,7 +118,7 @@ namespace Minnow
                     p+=new Vector3(sign*(2.12f+.62f*u),0,(j-12.5f)*.48f);
                 else
                 {
-                    if(j%4<2) p=shot.Tug.U();
+                    if(j%4<2 && !shot.Home) p=shot.Tug.U();
                     p+=new Vector3(sign*(2.24f+1.7f*u),0,3-13*u);
                 }
                 p.y=ocean.DisplayHeight(p.N())+.025f;
@@ -146,9 +150,9 @@ namespace Minnow
             GUI.DrawTexture(new Rect(0,0,width,height),Texture2D.whiteTexture);
             GUI.color=old;
             string title=shot.Sinking ? "FLOODING     /     Tin Minnow sinking" :
+                shot.Home ? shot.TowTime<Recovery.Cut ? "DAY OVER     /     Heading home" : "BUYER CLOSED     /     Half price, no credit" :
                 shot.TowTime>=3.6f ? "PIER 07     /     Towing Tin Minnow home" :
                 c.Kind==ReturnKind.Sinking ? "LATER     /     Refloated and under tow" :
-                c.Kind==ReturnKind.Late ? "DEADLINE PASSED     /     Tow dispatched" :
                 "CREW RECOVERED     /     Tow dispatched";
             GUI.Box(new Rect(width/2-236,height-92,472,28),title);
             GUI.Label(new Rect(26,height-48,530,28),net.IsHost ? "Space    Skip for crew        Esc    Menu":"Esc    Menu");

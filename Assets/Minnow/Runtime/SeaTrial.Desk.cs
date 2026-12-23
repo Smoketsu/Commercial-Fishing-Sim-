@@ -239,7 +239,7 @@ namespace Minnow
             bool wreck=d.Disaster!=Loss.None;
             string result=d.Disaster==Loss.Flood ? "SANK    /    Bilge at 100+ for 10 seconds" :
                 d.Disaster==Loss.Wipe ? "WIPE    /    No living crew aboard or in water" :
-                d.Late ? "LATE TOW    /    Half price, cash only":"ON TIME";
+                d.Late ? "BACK LATE    /    Half price, cash only":"ON TIME";
             GUILayout.Label($"<b>DAY {d.Day}     {result}     /     {d.Ticks/50/60:00}:{d.Ticks/50%60:00} at sea</b>");
             for(int i=0;i<d.Awards.Length;i++)
                 GUILayout.Label($"{b.Label(d.Crew[i])}    +{d.Awards[i]%1000} XP    {Training.Names[d.Awards[i]/1000]}");
@@ -253,7 +253,7 @@ namespace Minnow
                 string batch=tub ? "Loose tub":"Box "+(k+1);
                 int count=tub ? d.LooseCount:d.InBox(k);
                 int cents=tub ? d.LooseCents:d.Boxes[k];
-                string paidOut=wreck ? "Lost   $0" : tub && d.Late ? "Lost at tow   $0" : "Paid   $"+Harbor.Price(cents,d.Late);
+                string paidOut=wreck ? "Lost   $0" : tub && d.Late ? "Spoiled   $0" : "Paid   $"+Harbor.Price(cents,d.Late);
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"{batch}    × {count}",GUILayout.Width(150));
                 GUILayout.Label($"Fresh   ${count*25}",GUILayout.Width(140));

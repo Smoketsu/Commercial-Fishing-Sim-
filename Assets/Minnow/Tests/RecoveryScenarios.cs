@@ -52,9 +52,28 @@ namespace Minnow
                 if(i==400) Check(sag>1.4f && r.Wake==0,"Line already tight");
                 if(i>=650) Check(sag<.33f && r.Wake==1,"Line slack at speed");
                 // A direct tow and a guest joining mid-recovery reach the same pose.
-                var other=Shot.Sample(ReturnKind.Late,(i-400)*Motor.Dt,side);
+                var other=Shot.Sample(ReturnKind.Wipe,(i-400)*Motor.Dt,side);
                 Check(!other.Sinking && V.Distance(other.Tug,r.Tug)<.001f,"Tow mismatch");
             }
+            // Out of time: she runs home on her own engine, always moving, and no camera ends up inside her.
+            try
+            {
+                foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron,Boat.Northbound})
+                {
+                    Deck.Use(boat);
+                    float half=Deck.Pick(7.4f,9.5f,17.4f),beam=Deck.Width/2,last=-1; // Half her length and width, and where she was a tick ago.
+                    for(int i=0;i<500;i++)
+                    {
+                        var r=Shot.Sample(ReturnKind.Late,i*Motor.Dt,1);
+                        Check(r.Home && !r.Sinking && r.Tension==0 && r.Boat.Z>last,"Under her own power");last=r.Boat.Z;
+                        V eye=r.Eye-r.Boat;
+                        Check(MathF.Abs(eye.X)>beam+4 || MathF.Abs(eye.Z)>half+4,"Camera too close");
+                        Check(r.Eye.Y>2 && V.Distance(r.Eye,r.Focus)>8 && r.Fade>=0 && r.Fade<=1 && MathF.Abs(r.BoatRotation.Length()-1)<.001f,"Invalid late shot");
+                    }
+                    Check(Shot.Sample(ReturnKind.Late,9.96f,1).Fade>.99f && !Shot.Sample(ReturnKind.Wipe,1,1).Home,"Late ending");
+                }
+            }
+            finally{Deck.Use(Boat.TinMinnow);}
         }
     }
 }
