@@ -64,6 +64,7 @@ namespace Minnow
             if(!chartOpen||plot.Epoch!=latest.Epoch||plot.Lease==0)return;
             orders.Add(new ChartOrder{Action=action,Index=index,Point=point,
                 Number=action==Plot.Select?plot.At(index).Number:Seen.Focus.Number},plot);
+            if(action==Plot.Lead)movingNode=-1; // It makes a new route. A drag still held is about the old one.
             SendOrders();
             refreshChart=0;
         }
