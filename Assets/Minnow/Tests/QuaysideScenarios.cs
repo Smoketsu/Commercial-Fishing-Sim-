@@ -158,6 +158,18 @@ namespace Minnow
                         Check(s.Mode!=Mode.Ashore || !prop.Contains(s.Pos-Harbor.Berth,Deck.Radius,1),"Inside "+prop.Name);
                 }
             }
+            // Fall anywhere between the quay and the boat: into the water on that side, never through her to the sea side.
+            void Gap()
+            {
+                var hull=Docked();
+                for(float z=-20;z<=20;z+=.25f)            // Metres ahead of her middle where they fall.
+                {
+                    V fall=new V(Harbor.Berth.X-11.1f,-.5f,hull.Origin.Z+z);
+                    V wet=InletShore.Swimmer(Motor.OutsideHull(fall,hull),hull,true); // Where they come up.
+                    Check(hull.Local(wet).X<0 && InletShore.Open(wet,true) && V.Distance(wet,Motor.OutsideHull(wet,hull))<.01f,$"{Deck.Boat} {z}: came up at {wet}");
+                }
+            }
+            Gap();OnHeron(Gap);OnNorthbound(Gap);
             Splash(false);Splash(true);OnHeron(()=>Splash(false));OnNorthbound(()=>{Splash(false);Splash(true);});
             // A standing jump on the quay sounds one landing and no footsteps.
             Sailor jumper=default;jumper.Id=1;Quayside.Place(ref jumper,Quayside.Spot(0));
