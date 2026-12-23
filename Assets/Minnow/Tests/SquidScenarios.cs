@@ -194,6 +194,11 @@ namespace Minnow
                 if(how==0 && inked)hit++;if(how==1 && inked)ducked++;if(how==2 && inked)away++;
             }
             Check(hit>3 && hit<12 && ducked==0 && away==0,$"ink on {hit} of 12 faces");
+            // Whoever stops pulling loses one squid, and the line fishes again two seconds after the last pull.
+            t=Ready();var idle=t.Rig.Lines[4];t.Keys[1].Keys=Buttons.Reel;t.Run(1);t.Keys[1].Keys=0;
+            Check(idle.Phase==JigPhase.Haul && idle.Squid==6,"one pull");
+            t.Run(SquidRig.LetGo);Check(idle.Phase==JigPhase.Haul && idle.Squid==5,"one squid off");
+            t.Run(1);Check(idle.Phase==JigPhase.Down && idle.Squid==5,$"{idle.Phase} with {idle.Squid} after 101 ticks");
             // Squid at the rail are not thrown away to empty the basket.
             t=Ready();var own=t.Rig.Lines[4];own.Squid=6;t.Rig.Lines[4].Phase=JigPhase.Haul;t.Rig.Lines[4].Depth=.3f;
             Check(Tens(t,4,1),"a ten in the basket");
