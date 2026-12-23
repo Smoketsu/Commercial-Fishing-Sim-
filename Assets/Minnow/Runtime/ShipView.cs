@@ -215,6 +215,7 @@ namespace Minnow
         void OnDestroy()
         {
             if(helmSpot)Destroy(helmSpot.gameObject);
+            ClearFloods();
             heron?.Dispose();
             crabber?.Dispose();
             if(figures!=null)foreach(var figure in figures)if(figure)figure.Release(); // Places nobody took were never shown.
@@ -265,7 +266,25 @@ namespace Minnow
             lever.localRotation=Quaternion.Euler(42*state.Throttle,0,0);
             wheel.localRotation=Quaternion.Euler(0,0,-state.Rudder*125);
         }
-        public Light workLight;
+        public Light workLight;                                  // The small glow at the deck light. DeckLight switches it and the floods.
+        public bool NoFloods;                                    // Set by a scene with its own deck lights, such as Bell Bank's practice.
+        GameObject floods;                                       // Deck lamps of the boat in floodsOf. Null until first lit.
+        Boat floodsOf;                                           // Boat they were built for.
+        readonly System.Collections.Generic.List<Object> floodPaint=new System.Collections.Generic.List<Object>(); // Their materials.
+        // Switches the deck light of the boat that sails.
+        public void DeckLight(bool on)
+        {
+            workLight.enabled=on;
+            if(floods && floodsOf!=Deck.Boat){ClearFloods();floods=null;}
+            if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint);floodsOf=Deck.Boat;}
+            if(floods && floods.activeSelf!=on)floods.SetActive(on);
+        }
+        void ClearFloods()
+        {
+            if(floods)Destroy(floods);
+            foreach(var paint in floodPaint)Destroy(paint);
+            floodPaint.Clear();
+        }
         readonly Transform[] shoulders=new Transform[12];
         readonly Transform[] gripCuffs=new Transform[12];
         readonly float[] reach=new float[6];
@@ -409,7 +428,7 @@ namespace Minnow
             hull.SetPositionAndRotation(at,turn);
             if(dryView)dryView.SetActive(false);
             Fittings(default,true);
-            workLight.enabled=false;
+            DeckLight(false);
             if (tote) tote.SetPositionAndRotation(hull.TransformPoint(Tote.Home.U()),hull.rotation);
             foreach (var t in sailors) t.gameObject.SetActive(false);
             load.gameObject.SetActive(false);
@@ -424,7 +443,7 @@ namespace Minnow
             load.gameObject.SetActive(world.Cargo!=0);
             load.localPosition=Deck.Cargo(world.Cargo).U();
             Fittings(world,false);Cable(world.Anchored);
-            workLight.enabled=world.Lamp!=0;
+            DeckLight(world.Lamp!=0);
             for(int i=0;i<sailors.Length;i++)
             {
                 var s=world.At(i); var model=sailors[i];

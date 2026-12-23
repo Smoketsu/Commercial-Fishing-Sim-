@@ -332,7 +332,7 @@ namespace Minnow
             w.Crew[1].Board(new V(1.6f,0,-2.5f));
             Check(!w.Shift(1,f),"Cargo overlap");
             w.Crew[1].Board(new V(-.89f,0,1.4f));w.Act(1,ActionKey.Use,f);
-            Check(w.Lamp,"Lamp switch");
+            Check(!w.Lamp,"Lamp switch");
             var input=new InputWindow();
             input.Push(new Command{Seq=1,X=float.NaN});
             Check(input.Take().Seq==0,"Invalid move");

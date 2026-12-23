@@ -28,7 +28,9 @@ namespace Minnow
             }
             ColorUtility.TryParseHtmlString("#"+NeedleArt.Lamp,out Color warm);
             Material lamp=Plain(warm,2500),bare=Plain(new Color(.2f,.21f,.22f),0); // Reads as a lit window by day and in a storm, and plain rock.
-            foreach(var piece in new NeedleArt().Pieces)
+            var art=new NeedleArt();
+            foreach(var at in art.Lamps)Floodlight.Hang(transform,at.U(),new Vector3(at.X,NeedleArt.Deck,at.Z),Floodlight.DockLux);
+            foreach(var piece in art.Pieces)
             {
                 int at=System.Array.IndexOf(NeedleArt.Surfaces,piece.Surface); // Place in surfaces. -1 for the lamps.
                 var go=new GameObject("Coast "+piece.Surface);go.transform.SetParent(transform,false);

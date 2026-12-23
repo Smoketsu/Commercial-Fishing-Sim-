@@ -183,6 +183,7 @@ namespace Minnow
                 // The scenery stands on the land the rules know, and leaves the sea open.
                 // Every part has a surface, its lists match, and every face looks the way it is lit.
                 var art=new NeedleArt();int faces=0; // faces: triangles in all.
+                Check(art.Lamps.Count>=4 && art.Lamps.All(at=>at.Y>NeedleArt.Deck+1.5f && at.Y<9),"quay lamps hang over the quay");
                 var heights=new[]{.05f,1,1.5f,1.8f}; // Where rock is measured against the walls, metres above the water.
                 foreach(var part in art.Pieces)
                 {
