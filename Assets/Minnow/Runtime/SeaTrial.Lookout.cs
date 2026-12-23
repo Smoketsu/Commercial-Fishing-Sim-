@@ -9,7 +9,7 @@ namespace Minnow
     public struct LookoutImage : INetworkSerializeByMemcpy
     {
         public int Tick,Epoch;          // Host tick when it was sent, and the trial it belongs to.
-        public Sightings State;         // See Lookout in Core.
+        public FlockMarks State;         // See Lookout in Core.
     }
 
     // The bird lookout on this screen: the binoculars, the click, what everybody sees of a found flock, and the messages. Core/Lookout.cs
@@ -26,7 +26,7 @@ namespace Minnow
         LookoutView lookoutView;        // Ladder and binoculars. Built when first needed.
 
         // What the crew knows, or nothing when it belongs to an earlier trip.
-        Sightings BirdsNow=>birdsSeen.Tick!=0 && birdsSeen.Epoch==latest.Epoch?birdsSeen.State:default;
+        FlockMarks BirdsNow=>birdsSeen.Tick!=0 && birdsSeen.Epoch==latest.Epoch?birdsSeen.State:default;
         // Share of the usual mouse speed, so that a flock can be followed in the narrow view.
         float GlassSpeed=>glass?GlassFov/fov*1.6f:1;
 

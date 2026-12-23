@@ -217,7 +217,7 @@ namespace Minnow
             Line(x,y+r,x-r,y,color,0,1);Line(x-r,y,x,y-r,color,0,1);
         }
         public JobSpot? Goal;  // The ground the crew's job names. Null in a practice.
-        public Sightings Birds; // Flocks that the lookouts found.
+        public FlockMarks Birds; // Flocks that the lookouts found.
         public int BirdTick;    // Host tick now, for their age.
         void Route(Frame hull,PlotState state)
         {

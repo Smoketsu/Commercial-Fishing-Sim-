@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // One flock that a lookout put on the chart.
-    public struct Sighting
+    public struct FlockMark
     {
         public short East,North; // Where the birds were diving, whole metres of the chart.
         public int Tick;         // Host tick when it was seen, 0 for an empty place.
@@ -13,11 +13,11 @@ namespace Minnow
         public V Point=>new V(East,0,North);
         public bool Fresh(int now)=>Tick>0 && now-Tick<Lookout.Life; // now: host tick.
     }
-    public struct Sightings
+    public struct FlockMarks
     {
-        public Sighting A,B,C; // The last three. A new one takes the oldest place.
-        public Sighting At(int i)=>i==0?A:i==1?B:C;
-        public void Put(int i,Sighting s){if(i==0)A=s;else if(i==1)B=s;else C=s;}
+        public FlockMark A,B,C; // The last three. A new one takes the oldest place.
+        public FlockMark At(int i)=>i==0?A:i==1?B:C;
+        public void Put(int i,FlockMark s){if(i==0)A=s;else if(i==1)B=s;else C=s;}
     }
 
     // The bird lookout: one or two of the crew sit on the wheelhouse roof with binoculars. Diving birds mean feeding fish, and
@@ -57,7 +57,7 @@ namespace Minnow
 
     public sealed partial class Watch
     {
-        public Sightings Birds;                  // What the lookouts have put on the chart.
+        public FlockMarks Birds;                  // What the lookouts have put on the chart.
         public int BirdChange{get;private set;}  // Goes up when Birds changes, so the host knows when to send it.
         readonly int[] flocks=new int[3];        // School under each place of Birds, so one flock never counts twice.
         readonly byte[] flocksFound=new byte[6]; // Flocks each crew place has found this trip.
@@ -90,7 +90,7 @@ namespace Minnow
             for(int k=0;k<3 && !known;k++)
                 if(flocks[k]==school && Birds.At(k).Fresh(now)){place=k;known=true;}
                 else if(Birds.At(k).Tick<Birds.At(place).Tick)place=k;
-            var s=known?Birds.At(place):new Sighting{Crew=(byte)(i+1),Found=flocksFound[i]=(byte)Math.Min(255,flocksFound[i]+1)};
+            var s=known?Birds.At(place):new FlockMark{Crew=(byte)(i+1),Found=flocksFound[i]=(byte)Math.Min(255,flocksFound[i]+1)};
             s.East=(short)MathF.Round(at.X);s.North=(short)MathF.Round(at.Z);s.Tick=now; // Seen again: only the place and time are new.
             Birds.Put(place,s);flocks[place]=school;BirdChange++;
             return true;

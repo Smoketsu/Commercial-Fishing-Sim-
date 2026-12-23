@@ -48,7 +48,7 @@ A quick count over a grid of open water put gulls in view in 32 to 74 percent of
 | `Progress` | How far up they are, 0 to 1. Only at 1 can they use the binoculars |
 | `Rescue` | Their seat, 0 to port and 1 to starboard |
 
-### `Sighting`, one flock on the chart
+### `FlockMark`, one flock on the chart
 
 | Variable | Meaning |
 | --- | --- |
@@ -57,7 +57,7 @@ A quick count over a grid of open water put gulls in view in 32 to 74 percent of
 | `Crew` | Crew place of who found it, 1 to 6 |
 | `Found` | Flocks that player has found this trip, with this one |
 
-`Sightings` holds the last three as `A`, `B` and `C`. In `Watch`, `Birds` is that state, `BirdChange` goes up when it changes, `flocks` keeps the school under each place and `flocksFound` counts for each crew place.
+`FlockMarks` holds the last three as `A`, `B` and `C`. In `Watch`, `Birds` is that state, `BirdChange` goes up when it changes, `flocks` keeps the school under each place and `flocksFound` counts for each crew place.
 
 ### This screen, in `SeaTrial`
 
