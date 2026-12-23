@@ -6,7 +6,7 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 
 1. **Two actions at most** in the middle of the view. A short note may stand beside them.
 2. **Up to 5 words after a key, up to 8 in a tip.** If it needs more, it is two steps.
-3. **Say what to do,** not only what is wrong.
+3. **Say what to do,** not only what is wrong. Leave out a line that tells the player nothing they need, such as what a crewmate is doing.
 4. **One name for each thing:**
 
 | Use | Instead of |
@@ -61,6 +61,20 @@ One line at the top right names the next step of your job. The prompt in the mid
 | `done` | The steps already counted on this trip, one bit for each |
 | `last`, `epoch`, `company`, `generation`, `boxes` | What it saw last: the step, trial, company, its checkpoint and latched boxes |
 | `Enough` | 3, after which a tip stays away |
+
+The longline's line is in [KitGuide.cs](../Assets/Minnow/Longline/Core/KitGuide.cs). After three finished sets only trouble and the soaking time still show. A line that was given up is not a finished set. Its counts are under Tab.
+
+| Variable | Meaning |
+| --- | --- |
+| `steers`, `known` in `KitGuide.Step` | You have the wheel. You need no more lessons |
+| `full` | No box has room for the fish on the ice chest |
+| `alarm` | Something is wrong, so the line is orange |
+| `KitGuide.Heavy` | 3,500 N of pull on the line, above which the line warns and the number under Tab turns orange |
+| `Set.TubBusy` | Someone has a hook of the next tub in hand, so the line can't run out |
+| `KitGuide.Finished` | True when a set was coiled since the last look |
+| `KitGuide.Enough` | 60 s of soaking before the tip says to fetch the line |
+| `LinePref` | `minnow.linesets`, how many sets you have seen finished, kept on this computer |
+| `lineStage`, `lineCounted` | Stage of the line when last drawn, and the last set counted |
 
 ## Writing a prompt
 
