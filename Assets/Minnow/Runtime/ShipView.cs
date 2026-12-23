@@ -36,7 +36,7 @@ namespace Minnow
             "LandedHalibut","Porbeagle","CodEnd",
             "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","WellLatch","ReturnHandle",
-            "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig"};
+            "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {

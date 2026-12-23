@@ -115,7 +115,7 @@ Screen and network:
 | `MenuFish-Squid.png` | Runtime/Resources | The squid on job slips |
 | `InkOverlay`, `JigMiddle` | SeaTrial.Squid.cs | Draws ink on the screen, and the place sharks circle |
 | `JigNext` | SeaTrial.Payday.cs | The signed contract goes out with the jigging gear, so there is no kit to pick |
-| `SquidView` | SquidView.cs | Draws it all. `Glow` 4,000 lux is one lamp's light, `LeanDegrees` 15° its swing at full lean, `JigGap` .2 m the space between two jigs, `Order` the lamps from the middle out. The first is trial |
+| `SquidView` | SquidView.cs | Draws it all. `Glow` 4,000 lux is one lamp's light, `LeanDegrees` 15° its swing at full lean, `JigGap` .2 m the space between two jigs, `TurnsPerMetre` 1 how far a reel turns for a metre of line, `Order` the lamps from the middle out. The first is trial |
 
 Night:
 
@@ -131,7 +131,7 @@ Night:
 ## Limits
 
 - The dark squall bank on the horizon is left out at night, because it is painted in daylight colors. The alarm and the notice still warn.
-- The line reels are plain shapes until their model is made. The lamps cast no shadow, so the shadow squid gather in is shown in words and by where they swim.
+- The lamps cast no shadow, so the shadow squid gather in is shown in words and by where they swim.
 - The squid a player holds or hauls in are the detailed model `Squid`. All others are the light `SquidFar`, so a full basket stays cheap to draw.
 - A scene generated before the squid models were added must be generated again.
 - The gear is not shown on the boat in port.
