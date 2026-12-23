@@ -81,7 +81,7 @@ namespace Minnow.Heron
             return new F(feet.X+far*MathF.Sin(way),feet.Z+far*MathF.Cos(way));
         }
         // Puts a new box on the table. scoops: 1 to 4. crabs, fish: strays in it. mix: any number, spreads them differently.
-        internal void Load(int scoops,int crabs,int fish,int mix)
+        public void Load(int scoops,int crabs,int fish,int mix)
         {
             if(crabs+fish==0)fish=1; // There is always something.
             Scoops=scoops;wait=rest;
@@ -93,7 +93,7 @@ namespace Minnow.Heron
             }
         }
         // Somebody else takes this crew slot, so its hand starts afresh and lets go.
-        internal void Leave(int seat)
+        public void Leave(int seat)
         {
             nip[seat]=0;hand[seat]=null;speed[seat]=F.Zero;pressed[seat]=false;
             for(int k=0;k<Most;k++)if(Strays[k].On && Strays[k].Seat==seat){Strays[k].Seat=-1;Strays[k].At=Inside(Strays[k].At);}
