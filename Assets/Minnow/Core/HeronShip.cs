@@ -370,7 +370,7 @@ namespace Minnow
             }
             string some=t.Bag+(t.Shrimping?" scoops":" fish"); // What is in the net.
             if(t.Landed)return t.Open?"Cod end open":some+" in the cod end";
-            if(t.On && w.NetPhase==2 && t.Slack)return "Rope running out";
+            if(t.Shrimping && w.NetPhase==2 && t.Slack)return "Rope slack   Tow on";
             if(t.Shrimping && w.NetPhase==2 && !p.Full)
                 return (t.Snagged?"Snagged   Speed up":t.Shut?"Mouth shut   Tow faster":(t.Above<.5f?"On the bottom":$"{t.Above:F0} m off the bottom")+(t.Above>HeronTrawl.Band?"   Too fast":""))+"   "+some;
             if(t.On)return w.NetPhase==0?"On the drum":p.Full?some+"   Enough for the hold":

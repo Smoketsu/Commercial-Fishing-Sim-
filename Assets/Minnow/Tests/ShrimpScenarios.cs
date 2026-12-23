@@ -102,7 +102,7 @@ namespace Minnow
             {
                 if(trawl.Slack && fresh.Ship.Plant.NetPhase==2)
                 {
-                    string line=ShipGuide.Net(Seen(fresh));Check(line=="Rope running out","while the rope is slack: "+line);said=true;
+                    string line=ShipGuide.Net(Seen(fresh));Check(line=="Rope slack   Tow on","while the rope is slack: "+line);said=true;
                 }
                 if(trawl.Deep>1)going=Math.Clamp(going+(trawl.Above<1.5f?.1f:trawl.Above>2.5f?-.1f:0)*Motor.Dt,.7f,2);else early++;
                 start.Z+=going*Motor.Dt;fresh.Hull=Hull(start,going);fresh.Run(1);if(trawl.Snagged)stuck++;

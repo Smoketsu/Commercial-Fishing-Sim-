@@ -63,10 +63,10 @@ The net, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs):
 | --- | --- | --- |
 | `Band` | 6 | Catches this close above the bottom, metres. Trial |
 | `deepest`, `lift` | 44, 16 | It hangs at 44 − 16 × pace metres, with pace in metres a second. 20 m of water needs 2.9 knots, 30 m needs 1.7. Trial |
-| `drag` | 4 | It may hang this much too deep and slide over the mud before it digs in, metres. So in 20 m anything from 2.4 to 3.6 knots catches. Trial |
+| `drag` | 4 | It may hang this much too deep and slide over the mud before it digs in, metres. So in 20 m anything from 2.5 to 3.6 knots catches. Trial |
 | `sink` | 3 | Seconds it takes to follow a new pace. Trial |
 | `stuckTicks`, `mud` | 150 | Ticks digging into the bottom before it snags, and ticks so far |
-| `taut`, `Slack` | | The boat has pulled the whole warp tight since the net was shot. Before that the panel says "Rope running out", and the net neither sinks nor snags. `Slack` is the opposite of `taut` |
+| `taut`, `Slack` | | The boat has pulled the whole warp tight since the net was shot. Before that the panel says "Rope slack   Tow on", and the net neither sinks nor snags. `Slack` is the opposite of `taut` |
 | `Shrimping`, `Deep`, `Above`, `Snagged`, `Table` | | The shrimp net is fitted, its depth, metres to the bottom, whether it is stuck, and the sorting table |
 | `Catch.Stray`, `Mixed` | 5, 8 and 3 in 16 | What came up with a scoop: a crab, a small fish, or nothing. Trial |
 
