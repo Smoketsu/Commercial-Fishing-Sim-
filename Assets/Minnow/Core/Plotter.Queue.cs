@@ -10,18 +10,20 @@ namespace Minnow
         public int Index;   // Marker or sonar slot it is about.
         public int Number;  // Fish it is about, so it can't hit another one that took the slot.
         public V Point;     // Place for a marker, world metres.
-        // It names a marker by its place in the list, so it is wrong once the list moves up.
-        public bool Placed=>Action==Plot.Insert || Action==Plot.Revise || Action==Plot.Drop;
+        // It is about a marker by its place in the list, so it is wrong once the list moves up. Undo means the last one.
+        public bool Placed=>Action==Plot.Insert || Action==Plot.Revise || Action==Plot.Drop || Action==Plot.Remove;
     }
 
     // A player's changes on their way to the host. One is sent at a time, and the next waits until the host's chart has moved on.
     public sealed class PlotQueue
     {
-        public const float Patience=.6f;                       // Seconds to wait for an answer.
+        // Seconds to wait for an answer. Well over a slow round trip, so a late answer isn't taken for the next change's.
+        public const float Patience=2;
         readonly List<ChartOrder> list=new List<ChartOrder>(); // The first may be under way. The rest wait.
         bool sent;                                             // The first is under way.
         int revision,arrived,lease,epoch;                      // The host's chart as last seen here.
         float until;                                           // Time to give up on the answer.
+        public bool Waiting=>list.Count>0;                     // Some changes have no answer yet.
         public void Clear(){list.Clear();sent=false;}
         // host: the host's latest chart, as for the calls below.
         public void Add(ChartOrder order,PlotState host)
@@ -55,13 +57,17 @@ namespace Minnow
             order=list[0];sent=true;revision=host.Revision;until=now+Patience;
             return true;
         }
-        // The chart with the player's changes already on it. Meet fish shows once the host has worked out where.
+        // The chart with the player's changes already on it.
         public PlotState Show(PlotState host)
         {
             if(host.Lease!=lease || host.Epoch!=epoch)return host;
             foreach(var o in list)
                 if(o.Action==Plot.Select)host.Selected=o.Index;
                 else if(o.Action==Plot.Clear){host.Route=default;host.MarkNumber=0;}
+                // The host works out where to meet them. Until then the one new marker shows on the fish, so that a
+                // change made to it, or a clear, is about the new route and not the old one.
+                else if(o.Action==Plot.Lead)host.Route=new Course{A=host.Focus.Fix,Count=1};
+                else if(o.Action==Plot.Mark){host.Mark=host.Focus.Fix;host.MarkTick=host.Focus.Seen;host.MarkNumber=o.Number;}
                 else host.Route.Change(o.Action,o.Index,o.Point);
             return host;
         }

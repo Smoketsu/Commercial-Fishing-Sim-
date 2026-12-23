@@ -165,7 +165,7 @@ namespace Minnow
 #endif
             var k=Keyboard.current;
             if(releaseButtons && !chartOpen)return cmd;
-            if(k!=null && Application.isFocused && !menu && ScreenState==PortView.Sailing && chartWanted && HasChart(latest.Get(Me)))
+            if(k!=null && Application.isFocused && !menu && ScreenState==PortView.Sailing && KeepChart && HasChart(latest.Get(Me)))
             {
                 cmd.Panel=1;if(k.qKey.isPressed)cmd.Keys|=Buttons.Brace;
                 jump=false;return cmd;

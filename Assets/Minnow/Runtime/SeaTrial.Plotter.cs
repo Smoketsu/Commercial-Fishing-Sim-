@@ -23,9 +23,11 @@ namespace Minnow
         float refreshChart;
         V dragPoint;
         bool chartWanted;      // The player has opened the chart and not closed it yet.
+        // Closing keeps the seat until the host has answered every change, so none is lost. PlotQueue.Patience limits the wait.
+        bool KeepChart=>chartWanted || chartOpen && orders.Waiting;
         bool dragged;          // The mouse moved since it was pressed on the chart, so it isn't a click.
         int insertAt;          // Leg being bent, while movingNode is -3. -2: pressed on open water. 0 and up: a marker.
-        int dragCount,dragArrived; // Number of markers, and when one was last reached, as the drag began.
+        int dragCount,dragArrived; // Number of markers, and when the host last saw one reached, as the drag began.
         V grabbed;             // World point under the mouse when it was pressed.
         Vector2 chartPressedAt;// Screen pixel it was pressed at.
         float noticeUntil;     // Time the answer on the chart goes away.
@@ -172,10 +174,12 @@ namespace Minnow
                 else if(leg>=0){movingNode=-3;insertAt=leg;dragged=false;}
                 else {movingNode=-2;dragged=right;}
                 grabbed=chart.World(x,y);chartPressedAt=mouse;grabOffset=marker>=0?route.At(marker)-grabbed:V.Zero;
-                dragCount=route.Count;dragArrived=route.Arrived;
+                dragCount=route.Count;dragArrived=plot.Route.Arrived;
             }
             // Reaching or removing a marker renumbers the rest. Drop the drag, so it can't change the wrong one.
-            if(movingNode!=-2 && (route.Count!=dragCount || route.Arrived!=dragArrived))movingNode=-1;
+            // Ask the host's own chart: a change still waiting here sets Arrived back to 0 and would hide it.
+            bool reached=plot.Route.Arrived!=dragArrived && plot.Route.Arrived!=0;
+            if(movingNode!=-2 && (route.Count!=dragCount || reached))movingNode=-1;
             if(movingNode==-1)return;
             dragged|=(mouse-chartPressedAt).sqrMagnitude>36; // More than 6 pixels. Less is a click.
             if(movingNode==-2)
@@ -217,7 +221,7 @@ namespace Minnow
         }
         bool CheckChart(Keyboard k,Mouse m,Sailor self)
         {
-            HoldChart(chartWanted && Application.isFocused,self);
+            HoldChart(KeepChart && Application.isFocused,self);
             if(!chartOpen)
             {
                 if(releaseButtons && m!=null && (m.leftButton.isPressed||m.rightButton.isPressed))return true;
@@ -225,6 +229,7 @@ namespace Minnow
                 return false;
             }
             SendOrders();
+            if(!chartWanted){movingNode=-1;return true;} // Closing. Only the changes already made still go out.
             if(!OrderInput(m,self))PlotInput(k,m);
             return true;
         }
@@ -311,6 +316,7 @@ namespace Minnow
             var f=latest.Hull;var r=plot.Route;
             courseLine=null;courseWarns=false;
             markShown=plot.MarkNumber>0 && plot.Tick-plot.MarkTick<=6000 && Leg(f.Origin,plot.Mark);
+            bool ahead=r.Count==0 || Leg(f.Origin,r.A); // No land before the next marker.
             if(r.Arrived!=0 && plot.Tick-r.Arrived<120)courseLine="Marker reached";
             else if(r.Count>0)
             {
@@ -318,9 +324,9 @@ namespace Minnow
                 float turn=Danger.Delta(Bearing(offset),f.Heading); // Degrees to turn. Below 0 is left.
                 courseLine=$"Marker 1    {Fishery.Flat(offset).Length():F0} m    "+
                     (Mathf.Abs(turn)<4?"Straight ahead":$"{(turn<0?"Left":"Right")} {Mathf.Abs(turn):F0}°");
-                if(!Leg(f.Origin,r.A)){courseLine+="    Land in the way";courseWarns=true;return;}
-                if(!r.Length(f.Origin,out _,false)){courseLine+="    Land after a later marker";courseWarns=true;return;}
             }
+            if(!ahead){courseLine+="    Land in the way";courseWarns=true;return;}
+            if(!r.Length(f.Origin,out _,false)){courseLine+="    Land after a later marker";courseWarns=true;return;}
             if(latest.DayClock<=0)return;
             if(!r.Length(f.Origin,out float distance,true))
             {courseLine=(courseLine==null?"":courseLine+"    ")+"Land on the way home";courseWarns=true;return;}

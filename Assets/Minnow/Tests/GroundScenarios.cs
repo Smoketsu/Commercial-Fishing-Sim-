@@ -180,9 +180,24 @@ namespace Minnow
             view=host.Display;Settle();Check(view.Route.Count==3 && view.Route.C==b,"sent again");
             Ask(Plot.Clear);Check(queue.Show(view).Route.Count==0,"clear shown at once");
             Ask(Plot.Add,0,a);Settle();Check(view.Route.Count==1 && view.Route.A==a,"clear, then a marker");
+            // Undo a marker just added while the boat reaches two. It must not take the last one of the old route.
+            Ask(Plot.Clear);Ask(Plot.Add,0,a);Ask(Plot.Add,0,b);Ask(Plot.Add,0,c);Settle();
+            Ask(Plot.Add,0,At(300,400));Ask(Plot.Remove);Send();
+            Scan(NavHull(a),1);Scan(NavHull(b),1);Check(!Land() && host.Display.Route.Count==1,"reached two");
+            view=host.Display;Settle();Check(view.Route.A==c,"undo spared the old marker");
+            // Meet fish and mark fish show before the answer, so what follows is about the new route.
+            var seen=view;seen.A=new Echo{Number=7,Fix=b};seen.Selected=0; // A fish on the sonar.
+            Ask(Plot.Lead);Ask(Plot.Add,0,a);var plan=queue.Show(seen);
+            Check(plan.Route.Count==2 && plan.Route.A==b && plan.Route.B==a,"old route gone at once");
+            queue.Clear();queue.Add(new ChartOrder{Action=Plot.Mark,Number=7},seen);plan=queue.Show(seen);
+            Check(plan.MarkNumber==7 && plan.Mark==b,"mark shown at once");queue.Clear();
+            // Closing waits for this: every change answered.
+            Ask(Plot.Clear);Ask(Plot.Add,0,a);Send();Check(Land() && queue.Waiting,"second still waiting");
+            view=host.Display;Send();Check(under && Land() && queue.Waiting,"second under way");
+            view=host.Display;Send();Check(!queue.Waiting && view.Route.Count==1 && view.Route.A==a,"both kept");
             // No answer, and someone else at the chart.
             Ask(Plot.Add,0,b);Send();under=false;now+=PlotQueue.Patience;Send();
-            Check(!under && queue.Show(view).Route.Count==1,"gave up");
+            Check(!under && !queue.Waiting && queue.Show(view).Route.Count==1,"gave up");
             Ask(Plot.Add,0,b);Scan(f,2);view=host.Display;Send();
             Check(!under && queue.Show(view).Route.Count==1,"lost the chart");
         }
