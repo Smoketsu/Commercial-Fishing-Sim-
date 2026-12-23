@@ -477,10 +477,12 @@ def cast(c, seed, base, faded, chips=0.0, more=None, sheen=0.0, carve=0.0):
     colour = p.mix(thin * .45, colour, p.mix(.5, faded, (.42, .40, .35)))
     colour = p.mix(gone, colour, grey)
     # moss sits in the creases and climbs from the ground
-    crease = p.corners(.035).smooth(.80, .36)
-    damp = (crease + (p.z * -1.0 + .20) * 1.4 + p.up.smooth(.2, .9) * .12 + (broad - .5) * .9 + .05).smooth(.18, .72)
-    moss = damp * (mid * .45 + fine * .55).smooth(.44, .56)
-    colour = p.mix(crease * .55, colour, (.040, .036, .025))
+    shut = p.corners(.045)
+    crease = shut.smooth(.86, .44)
+    seam = shut.smooth(.66, .30)
+    damp = (crease * 1.35 + (p.z * -1.0 + .20) * 1.4 + p.up.smooth(.2, .9) * .12 + (broad - .5) * .9 + .10).smooth(.14, .62)
+    moss = damp * (mid * .45 + fine * .55).smooth(.40, .53)
+    colour = p.mix((crease * .62).high(seam * .88), colour, (.034, .030, .020))
     colour = p.mix(moss * .86, colour, p.mix(fine.smooth(.38, .62), (.030, .047, .010), (.125, .160, .032)))
     lichen = p.noise(.022, 3, .7).smooth(.62, .645) * broad.smooth(.46, .56) * fine.smooth(.36, .50)
     colour = p.mix(lichen * .62, colour, p.mix(sand.smooth(.4, .6), (.36, .37, .28), (.52, .50, .38)))
@@ -542,19 +544,38 @@ BY = -.1735
 buckle = limb([(-.030, BY, .248, .0062), (.030, BY, .248, .0062), (.030, BY - .002, .300, .0062), (-.030, BY - .002, .300, .0062), (-.030, BY, .248, .0062)])
 prong = limb([(-.030, BY - .003, .274, .0052), (.026, BY - .006, .274, .0045)])
 
-palm = ball((.076, -.180, .350), (.038, .023, .035), Matrix.Rotation(math.radians(24), 3, "Z"))
-fingers = [limb([(.066, -.190, .350 + h, .0120), (.040, -.203 + abs(h) * .1, .351 + h * .98, .0118), (.016 + abs(h - .004) * .35, -.196, .349 + h * .92, .0098)]) for h in (-.0285, -.0095, .0095, .0280)]
-thumb = limb([(.080, -.188, .376, .0125), (.062, -.200, .396, .0118), (.047, -.198, .405, .0098)])
-wrist = limb([(.120, -.152, .352, .030), (.084, -.176, .350, .028)])
+def on_belly(x, z, h):
+    """Point h above the coat's front at (x, z)."""
+    a, b = -.30, -.05
+    for _ in range(26):
+        m = (a + b) / 2
+        a, b = (a, m) if coat(x, m, z) < 0 else (m, b)
+    step = .004
+    slope = Vector((coat(x + step, a, z) - coat(x - step, a, z), coat(x, a + step, z) - coat(x, a - step, z), coat(x, a, z + step) - coat(x, a, z - step))).normalized()
+    return Vector((x, a, z)) + slope * h, slope
 
 
-def hands(x, y, z):
-    s, lift = abs(x), .006 if x > 0 else -.006
-    z -= lift
-    d = 9.0
-    for f in fingers:
-        d = melt(d, f(s, y, z), .0035)
-    return melt(melt(d, thumb(s, y, z), .006), melt(palm(s, y, z), wrist(s, y, z), .02), .010)
+def hand(s, level, over):
+    """One hand lying flat on the belly, fingers together, pointing past the middle. s: side, over: how far its fingers climb onto the other hand."""
+    at = lambda x, z, h, r: (*on_belly(s * x, level + z, h)[0], r)
+    middle, out = on_belly(s * .070, level, .0085)
+    side = Vector((0, 0, 1)).cross(out).normalized()
+    turn = Matrix((side, out, side.cross(out))).transposed().to_4x4()
+    bits = [ball(middle, (.034, .0165, .0350), turn)]
+    line = []
+    for k, z in enumerate((-.0265, -.0088, .0090, .0262)):
+        far = (-.018, -.031, -.034, -.024)[k]
+        line.append(limb([at(.062, z * .95, .0100, .0125), at(.036, z * 1.02, .0110 + over * .35, .0124), at(.012, z + .002, .0110 + over, .0117),
+                          at((far + .012) * .5, z + .003, .0108 + over, .0112), at(far, z + .003, .0085 + over, .0092)]))
+    thumb = limb([at(.074, .024, .012, .0140), at(.056, .043, .012, .0126), at(.036, .050, .0115, .0108), at(.030, .050, .0110, .0095)])
+    wrist = limb([(s * .120, -.150, .352, .031), (*(middle + Vector((s * .020, .010, 0))), .0225)])
+
+    def f(x, y, z):
+        d = 9.0
+        for finger in line:
+            d = melt(d, finger(x, y, z), .0022)
+        return melt(melt(d, thumb(x, y, z), .005), melt(bits[0](x, y, z), wrist(x, y, z), .018), .008)
+    return f
 
 
 skull, jaw = ball((0, -.006, .612), (.096, .092, .100)), ball((0, -.030, .575), (.080, .074, .055))
@@ -613,9 +634,9 @@ for i in range(11):                                            # hair at the bac
     x, y = math.sin(a) * .096, -math.cos(a) * .094
     e = rnd.uniform(.50, .525)
     locks.append(limb([(x, y, .675, .017), (x * 1.09, y * 1.09, .600, .0185), (x * 1.02 + rnd.uniform(-.01, .01), y * 1.12, e, .0075)]))
-curl = [limb([(.005, -.124, .590, .0120), (.030, -.137, .581, .0165), (.062, -.129, .567, .0145), (.088, -.112, .568, .0085), (.099, -.101, .584, .0040)]),
+curl = [limb([(.005, -.124, .590, .0120), (.030, -.137, .581, .0165), (.062, -.129, .567, .0145), (.088, -.112, .568, .0100), (.100, -.101, .586, .0068)]),
         limb([(.007, -.128, .580, .0105), (.028, -.141, .564, .0125), (.052, -.136, .548, .0095), (.071, -.124, .545, .0045)])]
-brow = limb([(.013, -.110, .670, .0062), (.030, -.112, .6765, .0092), (.050, -.101, .674, .0085), (.069, -.083, .662, .0042)])
+brow = limb([(.013, -.110, .670, .0072), (.030, -.112, .6765, .0096), (.050, -.101, .674, .0090), (.069, -.084, .662, .0062)])
 
 
 def hair(x, y, z):
@@ -625,8 +646,12 @@ def hair(x, y, z):
         if e < d + .01:
             d = melt(d, e, .0028)
     s = abs(x)
-    tash = melt(curl[0](s, y, z), curl[1](s, y, z), .004)
-    return min(melt(d, tash, .003), brow(s, y, z))
+    return d
+
+
+def tash(x, y, z):
+    s = abs(x)
+    return melt(curl[0](s, y, z), curl[1](s, y, z), .005)
 
 
 def base(x, y, z):
@@ -636,15 +661,19 @@ def base(x, y, z):
 
 STONE, LEATHER, CLOTH, WOOL, FLESH, WHITE, RED, GOLD, STRAP = [Coat(n) for n in ("Stone", "Leather", "Cloth", "Wool", "Flesh", "White", "Red", "Gold", "Strap")]
 skin(base, (-.23, -.22, -.012), (.23, .20, .06), .0125, 300, "Base", STONE)
-skin(boots, (-.16, -.22, .015), (.16, .08, .27), .0095, 760, "Boots", LEATHER)
+skin(boots, (-.16, -.22, .015), (.16, .08, .27), .0095, 700, "Boots", LEATHER)
 skin(trousers, (-.17, -.10, .11), (.17, .11, .37), .013, 300, "Trousers", CLOTH)
-skin(coat, (-.25, -.22, .16), (.25, .16, .60), .0100, 1400, "Coat", WOOL)
+skin(coat, (-.25, -.22, .16), (.25, .16, .60), .0100, 1320, "Coat", WOOL)
 skin(belt, (-.21, -.21, .23), (.21, .18, .33), .0090, 420, "Belt", STRAP)
 skin(lambda x, y, z: min(buckle(x, y, z), prong(x, y, z)), (-.045, -.195, .235), (.045, -.155, .315), .0036, 220, "Buckle", GOLD)
-skin(hands, (-.14, -.225, .30), (.14, -.11, .43), .0062, 880, "Hands", FLESH)
-skin(face, (-.13, -.16, .50), (.13, .10, .73), .0070, 860, "Face", FLESH)
-skin(hat, (-.14, -.14, .63), (.14, .14, .96), .0090, 700, "Hat", RED)
-skin(hair, (-.13, -.21, .37), (.13, .13, .71), .0058, 2100, "Hair", WHITE)
+right, left = hand(-1, .345, 0), hand(1, .357, .0175)
+skin(right, (-.16, -.25, .29), (.07, -.10, .43), .0052, 720, "RightHand", FLESH)
+skin(left, (-.07, -.26, .29), (.16, -.10, .44), .0052, 720, "LeftHand", FLESH)
+skin(face, (-.13, -.16, .50), (.13, .10, .73), .0070, 720, "Face", FLESH)
+skin(lambda x, y, z: brow(abs(x), y, z), (-.085, -.13, .645), (.085, -.065, .695), .0040, 420, "Brows", WHITE)
+skin(hat, (-.14, -.14, .63), (.14, .14, .96), .0090, 1140, "Hat", RED)
+skin(hair, (-.13, -.21, .37), (.13, .13, .71), .0058, 1800, "Hair", WHITE)
+skin(tash, (-.12, -.17, .52), (.12, -.08, .61), .0046, 660, "Moustache", WHITE)
 
 
 def features(p, colour, warp, mid, fine):
