@@ -29,6 +29,10 @@ namespace Minnow
         float viceReceived;             // Unscaled time in seconds when it arrived.
         int viceShared;                 // Host only. Watch.ViceChange at the last send.
         bool breakOpen;                 // This player's break menu is on screen.
+        const float Notice=.5f;         // Seconds an offer must have been on screen before I accepts it.
+        int offerShown=-1;              // Number of the last offer to this player that was drawn, or -1.
+        float offerSince;               // Unscaled time in seconds when it was first drawn.
+        ulong menuMate;                 // Who the drawn menu offers to play, or 0.
         ViceView vices;                 // Cans, cigarettes and dice. Built at the first one.
 
         // What this player knows, or nothing when it belongs to an earlier trip.
@@ -39,7 +43,7 @@ namespace Minnow
 
         void RemoveVices()
         {
-            vices?.Dispose();vices=null;viceSeen=default;breakOpen=false;
+            vices?.Dispose();vices=null;viceSeen=default;breakOpen=false;offerShown=-1;menuMate=0;
         }
 
         // Host. id: who asks. target: the other player of a bet. value: the stake in dollars, or the number of the offer
@@ -101,7 +105,11 @@ namespace Minnow
             var game=Vice.Game;
             if(k.iKey.wasPressedThisFrame)
             {
-                if(game.Open && game.To==Me)Ask(ViceAct.Accept,game.From,game.Number);
+                // I also opens the menu, so a press meant for that must never accept an offer that has only just come up.
+                if(game.Open && game.To==Me)
+                {
+                    if(offerShown==game.Number && Time.unscaledTime-offerSince>=Notice)Ask(ViceAct.Accept,game.From,offerShown);
+                }
                 else breakOpen=!breakOpen;
                 return true;
             }
@@ -115,7 +123,7 @@ namespace Minnow
             {
                 var mate=DicePartner(self);             // Who the bet is offered to.
                 int stake=Vices.Stakes[pick-3];
-                if(mate.Id==0 || game.Left>0 || !Affordable(stake,mate.Id))return true;
+                if(mate.Id==0 || mate.Id!=menuMate || game.Left>0 || !Affordable(stake,mate.Id))return true;
                 Ask(ViceAct.Bet,mate.Id,stake);
             }
             breakOpen=false;
@@ -129,6 +137,7 @@ namespace Minnow
             if(game.Open)
             {
                 int left=Mathf.Max(0,Mathf.CeilToInt(game.Left*Motor.Dt-ViceAge)); // Seconds left to answer.
+                if(game.To==Me && offerShown!=game.Number){offerShown=game.Number;offerSince=Time.unscaledTime;}
                 if(game.To==Me)Tile(w/2-230,h*.2f,460,44,$"I  Roll dice with {NameOf(game.From)} {Money(game.Stake)}  ·  {left}s",honey,DeckIcon.Alert);
                 else if(game.From==Me)Tile(w/2-230,h*.2f,460,44,$"Waiting for {NameOf(game.To)} to roll {Money(game.Stake)}  ·  {left}s",seaGlass,DeckIcon.Time);
             }
@@ -139,6 +148,7 @@ namespace Minnow
                 Tile(w/2-230,h*.2f,460,44,$"{NameOf(game.From)} {a}  ·  {NameOf(game.To)} {b}  ·  {NameOf(game.Winner)}{prize}",
                     game.Winner==Me?honey:seaGlass,DeckIcon.None,18);
             }
+            menuMate=0;
             if(!breakOpen || !ViceFree(self))return;
             var mine=Vice.Get(Me);
             float y=h*.3f;                              // Top of the next line.
@@ -151,6 +161,7 @@ namespace Minnow
             var mate=DicePartner(self);
             if(mate.Id==0){Line("Dice   ·   Face a crew mate",paper);return;}
             if(game.Left>0){Line("Dice   ·   A game is on",paper);return;}
+            menuMate=mate.Id;
             for(int i=0;i<Vices.Stakes.Length;i++)
                 if(Affordable(Vices.Stakes[i],mate.Id))Line($"{i+3}  Dice with {NameOf(mate.Id)} {Money(Vices.Stakes[i])}",seaGlass);
         }

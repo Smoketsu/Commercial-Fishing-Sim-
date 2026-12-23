@@ -57,7 +57,10 @@ namespace Minnow
             for(int n=1;n<=3;n++)
             {
                 Check(w.Drink(1) && !w.Drink(1) && w.Habits[0].Beers==n && w.Habits[0].Can,"beer "+n);
-                for(int i=0;i<500;i++)w.StepVices(hull,p);
+                for(int i=0;i<499;i++)w.StepVices(hull,p);
+                int told=w.ViceChange;                  // Before the tick that empties the hand.
+                Check(w.Habits[0].Can,"still holding");w.StepVices(hull,p);
+                Check(!w.Habits[0].Can && w.ViceChange>told,"guests hear that the can is gone");
             }
             float drunk=w.Habits[0].Sway;               // Sway before the cigarette.
             Check(w.Light(1) && w.Habits[0].Sway<drunk,"steadied");

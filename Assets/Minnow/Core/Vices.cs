@@ -137,8 +137,10 @@ namespace Minnow
                 Know(i);
                 ref var h=ref Habits[i];
                 if(h.Id==0)continue;
+                bool can=h.Can;                         // Still held before this tick.
                 h.Cash=bank?.WalletOf(h.Id)??0;
                 if(h.Beers>0 && --h.Beer==0){if(--h.Beers>0)h.Beer=(ushort)(Vices.Mellow-(int)(Vices.CanSeconds/Motor.Dt));ViceChange++;} // The next one, without a new can.
+                if(can && !h.Can)ViceChange++;          // The hand is empty again.
                 if(h.Smoke==0)continue;
                 if(Danger.Wet(Crew[i].Mode))h.Smoke=1;  // The sea puts it out.
                 if(--h.Smoke==0)ViceChange++;

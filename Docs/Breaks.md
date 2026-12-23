@@ -11,8 +11,8 @@ Press **I** on deck or on the quay for the break menu, then a number key. It nee
 ## Money
 
 - Bets use only the two players' own wallets, which are the wages they have been paid. Company money can never be bet.
-- Nobody pays until the other player accepts, both need enough for the stake, and a changed offer needs a new answer.
-- In port a bet is saved at once. At sea it is saved with the day's sale, so replaying a day also undoes its bets.
+- Nobody pays until the other player accepts, both need enough for the stake, and a changed offer needs a new answer. **I** accepts only once the offer has been on screen for half a second.
+- In port a bet is saved at once. At sea it is saved with the day's sale, so replaying a day also undoes its bets. A bet in the last second of a day is paid, but its result is not shown.
 - No betting during payroll. Practice has no money, so its games are for fun. The practice mate always accepts.
 
 The movement slider in the F1 menu turns the view roll down, or off at zero.
