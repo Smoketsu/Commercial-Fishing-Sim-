@@ -93,6 +93,9 @@ namespace Minnow
                 eyes.transform.position=view.hull.TransformPoint(from.Value-Vector3.forward*HeronHull.Mid);
                 eyes.transform.LookAt(view.hull.TransformPoint(to-Vector3.forward*HeronHull.Mid));
             }
+            // This player's own arms belong to a view from their eyes. From anywhere else they hang in the air without a body.
+            void Arms(bool shown){if(armRenderer)foreach(var part in armRenderer.GetComponentsInChildren<Renderer>(true))part.forceRenderingOff=!shown;}
+            Arms(from==null);
             drillAim=Aim;
             try
             {
@@ -103,7 +106,7 @@ namespace Minnow
                 ScreenCapture.CaptureScreenshot(Path.Combine(drillDir,name+".png"));
                 yield return null;
             }
-            finally{drillAim=null;}
+            finally{drillAim=null;Arms(true);}
         }
 
         IEnumerator ShipDrill()
