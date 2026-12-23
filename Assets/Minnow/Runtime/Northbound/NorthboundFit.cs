@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Minnow
 {
-    // The Northbound's detailed buttons, levers and lamps in the main game, and the plain shapes of the R6 model that they replace.
+    // The Northbound's detailed controls and deck gear in the main game, and the plain shapes of the R6 model that they replace.
     // Everything is in model metres: X to starboard, Y up from the main deck, Z forward from the transom.
     static class NorthboundFit
     {
@@ -13,8 +13,21 @@ namespace Minnow
         static readonly (string mesh,Vector3 low,Vector3 high)[] plain=
         {
             ("Control",Vector3.one*-50,Vector3.one*50),                                                         // Hauler's brake stand.
-            ("Hauler - guide and drum",new Vector3(3.82f,1.44f,18.62f),new Vector3(4.21f,2.83f,18.72f)),       // Its rope, as thick as a plank: drum to mast,
-            ("Hauler - guide and drum",new Vector3(4.13f,2.76f,18.65f),new Vector3(4.86f,3.15f,19.49f)),       // and mast to block.
+            ("Crane",Vector3.one*-50,Vector3.one*50),
+            ("Crane - knuckle and ram",Vector3.one*-50,Vector3.one*50),
+            ("Hauling gear",new Vector3(-2.4f,.2f,17.9f),new Vector3(-1.2f,1.8f,19.1f)),                        // Rings and bolts of the crane's post,
+            ("Hauling gear",new Vector3(-1.95f,1.1f,17.8f),new Vector3(-.8f,5.9f,18.9f)),                       // and its hoses.
+            ("Hauling gear",new Vector3(-1.1f,5.3f,17.7f),new Vector3(4,6,20.4f)),
+            ("Block",Vector3.one*-50,Vector3.one*50),                                                           // Hauler's mast and arm,
+            ("Hauler - guide and drum",Vector3.one*-50,Vector3.one*50),                                         // its drum, and collars of both posts,
+            ("Hauling gear",new Vector3(4.6f,2.6f,19.2f),new Vector3(5.4f,3.3f,19.8f)),                         // and the sheave.
+            ("Hauling gear",new Vector3(3.9f,-.1f,21.6f),new Vector3(4.4f,3.9f,22.1f)),                         // Landing boom's post,
+            ("Hauling gear",new Vector3(4,2.4f,19.8f),new Vector3(6.6f,4.9f,22)),                               // boom, ram and hook.
+            ("Rack",Vector3.one*-50,Vector3.one*50),                                                            // Stowed pots,
+            ("Rack - lashings and floats",Vector3.one*-50,Vector3.one*50),                                      // and what holds them.
+            ("Hauling gear",new Vector3(-2.3f,-.05f,11.5f),new Vector3(2.3f,2.1f,16.1f)),                       // Posts and sills round them.
+            ("House - portholes and vents",new Vector3(-1.95f,1.25f,1.1f),new Vector3(-1.13f,2.05f,1.3f)),      // Round windows aft.
+            ("House - portholes and vents",new Vector3(1.21f,1.25f,1.1f),new Vector3(2.03f,2.05f,1.3f)),
             ("Hauling gear",new Vector3(1.29f,.68f,18.1f),new Vector3(1.79f,.88f,18.2f)),                       // Its sign.
             ("Hauling gear",new Vector3(-1.83f,-.01f,16.6f),new Vector3(-.95f,1.5f,16.96f)),                    // Crane's local stop.
             ("Receiving hatch",new Vector3(1.36f,.964f,24.57f),new Vector3(2.54f,2,24.75f)),                    // Intake's back plate.
@@ -73,6 +86,24 @@ namespace Minnow
             Put("HelmThrottle",2.48f,3.905f,9.22f);
             Put("HelmClutch",2.61f,3.905f,9.22f);
             Put("HelmOverhead",0,5.44f,9.2f);
+            Put("ShipCrane",-1.78f,0,18.5f,0);
+            Put("ShipHauler",4.26f,0,18.63f,0);
+            Put("ShipLanding",4.14f,0,21.83f,0);
+            Put("ShipRack",0,0,13.8f,0);
+            Put("ShipPorthole",-1.542f,1.653f,1.23f);
+            Put("ShipPorthole",1.625f,1.653f,1.23f);
+            for(int i=0;i<8;i++) // Eight stowed pots: two high, two across and two along. The upper ones carry their line and floats.
+            {
+                float x=i%2==0?-1.1f:1.1f,z=i/2%2==0?12.7f:14.9f;
+                bool upper=i>3;
+                var pot=add("CrabPot",ship,new Vector3(x,upper?1.045f:.125f,z),i*90);
+                var levels=pot?pot.GetComponentInChildren<LODGroup>(true):null;
+                if(levels) // Full detail only within about 2.5 m, because each has 60,000 triangles.
+                {
+                    var steps=levels.GetLODs();steps[0].screenRelativeTransitionHeight=.7f;levels.SetLODs(steps);
+                }
+                if(upper)add("ShipPotLine",ship,new Vector3(x-.35f,1.96f,z+.4f-i%3*.35f),i*70);
+            }
             foreach(float z in doors)Put("BreakerSet",2.372f,-1.513f,z,180);
         }
     }

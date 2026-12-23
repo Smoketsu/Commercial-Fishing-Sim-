@@ -113,6 +113,8 @@ namespace Minnow
         // not see the deck underneath: they must come within a step of it first.
         static float Footing(V p)
         {
+            // The hauler's mast stands just aft of its drum, see NorthboundFit. In the R6 model, and so in the map, it is inside the drum.
+            if(p.Y>-.5f && p.X>3.95f && p.Z+Mid>17.85f && p.Z+Mid<18.35f)return float.NaN;
             int i=(int)MathF.Floor((p.Z+Mid)/NorthboundMap.Cell),j=(int)MathF.Floor((p.X-NorthboundMap.Side)/NorthboundMap.Cell);
             if(i<0 || i>=NorthboundMap.Long || j<0 || j>=NorthboundMap.Wide)return float.NaN;
             for(int n=0;n<NorthboundMap.Layers;n++) // Highest first.

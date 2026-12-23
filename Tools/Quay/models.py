@@ -2940,6 +2940,427 @@ def HelmOverhead():
     lamp(.03, -.127, 1.546, .038, GREEN, 20)
 
 
+# ---------------------------------------------------------------- the Northbound's deck gear
+# These replace plain shapes of her R6 model, see NorthboundFit. Written with x to starboard, y up and z forward.
+
+def slab(material, outline, push):
+    """Flat plate cut to a shape. outline: Unity points round its edge. push: Unity vector of its thickness."""
+    n, lift = len(outline), at(*push)
+    points = [at(*p) for p in outline]
+    points += [p + lift for p in points]
+    faces = [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    thing = mesh("slab", points, faces, material)
+    edge = thing.modifiers.new("edge", "BEVEL")
+    edge.width, edge.segments, edge.limit_method = min(.004, Vector(push).length * .3), 1, "ANGLE"
+    return thing
+
+
+def beam(material, stations, side=(0, 0, 1), cut=.18):
+    """Box girder with cut corners. stations: (Unity point on its middle line, width along side, height) from one end to the other.
+    side: Unity direction of its width. cut: share of its smaller size cut off each corner."""
+    path, wide = [at(*s[0]) for s in stations], at(*side).normalized()
+    points, faces, k = [], [], len(stations)
+    for i, (_, w, h) in enumerate(stations):
+        way = path[min(i + 1, k - 1)] - path[max(i - 1, 0)]
+        up, c = way.cross(wide).normalized(), cut * min(w, h)
+        for a, b in ((w / 2, h / 2 - c), (w / 2 - c, h / 2), (c - w / 2, h / 2), (-w / 2, h / 2 - c),
+                     (-w / 2, c - h / 2), (c - w / 2, -h / 2), (w / 2 - c, -h / 2), (w / 2, c - h / 2)):
+            points.append(path[i] + wide * a + up * b)
+    for i in range(k - 1):
+        faces += [(i * 8 + j, i * 8 + (j + 1) % 8, i * 8 + 8 + (j + 1) % 8, i * 8 + 8 + j) for j in range(8)]
+    faces += [tuple(range(8)), tuple(range(8 * k - 8, 8 * k))]
+    return mesh("beam", points, faces, material)
+
+
+def mix(a, b, t):
+    """Point between Unity points a and b. t: 0 at a, 1 at b."""
+    return tuple(p + (q - p) * t for p, q in zip(a, b))
+
+
+def ram(paint, a, b, r, share=.55):
+    """Hydraulic cylinder. paint: material of its barrel. a, b: Unity points of the two pins. r: barrel radius. share: how much of the length is barrel."""
+    chrome, iron = plain(0xc9d0d2, .16, 30, .0001, .3, "chrome"), steel(None, .6, .8)
+    long = (Vector(b) - Vector(a)).length
+    rod(paint, mix(a, b, r * .75 / long), mix(a, b, share), r, n=22)
+    rod(iron, mix(a, b, share - .025), mix(a, b, share + .012), r * 1.18, n=22)              # gland nut
+    rod(iron, mix(a, b, r / long), mix(a, b, r * 1.6 / long), r * 1.12, n=22)
+    rod(chrome, mix(a, b, share), mix(a, b, 1 - r * .5 / long), r * .52, n=16)
+    for p in (a, b):                                         # eyes round the pins, which lie along z
+        turned(iron, (p[0], p[1], p[2] - r * .7), [(r * .95, 0), (r * .95, r * 1.4)], 18, "z")
+    for t in (.1, share - .06):                              # hose stubs
+        q = mix(a, b, t)
+        rod(iron, q, (q[0], q[1], q[2] + r * 1.5), r * .22, n=8)
+
+
+def pin(x, y, half, r, z=0):
+    """Hinge pin along z with a keeper plate at each end. half: from its middle to the outside of the plates it holds. r: radius."""
+    iron = steel(None, .6, .8)
+    for s in (-1, 1):
+        turned(iron, (x, y, z + s * half), [(r * 1.5, 0), (r * 1.5, s * .012), (r, s * .014), (r, s * .034), (r * .8, s * .04), (0, s * .04)], 24, "z")
+        box(iron, x, y + r * 1.5, z + s * (half + .012), r * 1.6, r * .6, .012, .003)
+
+
+def rounded(x, y, r, first, last, n=10):
+    """Points along an arc in the plane of x and y. first, last: degrees from +x toward +y."""
+    return [(x + r * math.cos(math.radians(first + (last - first) * i / n)), y + r * math.sin(math.radians(first + (last - first) * i / n))) for i in range(n + 1)]
+
+
+def swing(before, degrees):
+    """Turn everything made since then about the vertical through the origin. before: set of objects to leave. degrees: from +x toward +z."""
+    turn = Matrix.Rotation(math.radians(degrees), 4, "Z")
+    bpy.context.view_layer.update()
+    for thing in bpy.data.objects:
+        if thing not in before:
+            thing.data.transform(turn @ thing.matrix_world)
+            thing.matrix_world = Matrix.Identity(4)
+
+
+def flange(material, y, r, count, size=.02, thick=.03):
+    """Bolted round foot plate. y: its underside. r: radius. count: bolts. size: of a bolt."""
+    iron = steel(None, .6, .8)
+    turned(material, (0, y, 0), [(r, 0), (r, thick - .005), (r - .005, thick)], 44)
+    for i in range(count):
+        t = i * math.tau / count
+        bolt(iron, (r - size * 2.2) * math.cos(t), y + thick, (r - size * 2.2) * math.sin(t), size, "y", size)
+
+
+def gussets(material, y, inner, outer, high, count, first=0.0):
+    """Upright corner plates between a foot plate and a post. inner, outer: radii they span. high: height at the post."""
+    for i in range(count):
+        t = first + i * math.tau / count
+        c, s = math.cos(t), math.sin(t)
+        shape = ((inner, y), (outer, y), (outer, y + .03), (inner + .02, y + high), (inner, y + high))
+        slab(material, [(q * c - .007 * s, h, q * s + .007 * c) for q, h in shape], (.014 * s, 0, -.014 * c))
+
+
+def ShipCrane():
+    """Knuckle-boom crane of the Northbound. Origin: deck under its post. The rope leaves its tip at (5.68, 5.45, 1.6)."""
+    navy, iron = steel(0x26343b, .78, 2.0, name="old slate"), steel(None, .6, .8)
+    amber = steel(HAUL, .81, 2.6, name="old haul")
+    rubber, zinc = plain(0x15191b, .6, 60, .0006, .4, "hose"), steel(None, .35, .5, True)
+    flange(navy, 0, .57, 16, .022, .035)
+    gussets(navy, .035, .44, .55, .3, 8, .2)
+    turned(striped(navy, HAUL, ((.40, .47), (1.42, 1.52))), (0, .03, 0), [(.455, 0), (.455, 1.55)], 48)
+    for y in (.78, 1.18):                                    # welds between the rings of the post
+        turned(navy, (0, y, 0), [(.455, 0), (.461, .004), (.461, .01), (.455, .014)], 48)
+    turned(iron, (0, 1.58, 0), [(.455, 0), (.5, .012), (.5, .05), (.43, .055)], 48)                # slewing ring
+    for i in range(44):                                      # its teeth
+        t = i * math.tau / 44
+        box(iron, .492 * math.cos(t), 1.665, .492 * math.sin(t), .036, .05, .034, 0, (-math.degrees(t), "y"))
+    turned(iron, (0, 1.64, 0), [(.478, 0), (.478, .05), (.44, .052)], 48)
+    turned(amber, (0, 1.69, 0), [(.5, 0), (.5, .045), (.47, .06), (.43, .075), (.41, .3), (.36, .44), (.3, .47), (0, .47)], 48)      # turning head
+    for i in range(20):
+        t = i * math.tau / 20 + .08
+        bolt(iron, .478 * math.cos(t), 1.745, .478 * math.sin(t), .013, "y", .014)
+    # Port side: the valve box and the crane's number.
+    box(navy, -.5, .98, 0, .12, .44, .44, .012)
+    box(navy, -.505, 1.21, 0, .16, .02, .48, .004)
+    sign = box(steel(HAUL, .2, .25, name="crane number"), -.565, .98, 0, .012, .15, .4, .003)
+    words("NB 02", 0x1b2226, [sign], .98, 0, .095, 1.0, worn=.12, both=True)
+    for z in (-.18, .18):
+        for y in (.8, 1.16):
+            turned(iron, (-.56, y, z), [(.012, 0), (.012, -.008), (0, -.01)], 6, "x", False)
+    for i in range(5):                                       # pipes from the deck to the turning joint
+        z = -.09 + .045 * i
+        tube(zinc, bend([(-.52, .0, z), (-.52, .1, z), (-.52, .3, z), (-.52, .5, z), (-.5, .77, z)], 3), .011, 7)
+        tube(rubber, bend([(-.5, 1.2, z), (-.52, 1.34, z), (-.56, 1.6, z * 1.1), (-.5, 1.86, z * 1.2), (-.38, 1.95, z)], 4), .013, 7)
+    for y in (.16, .56):
+        box(iron, -.515, y, 0, .02, .035, .24, .003)
+    was = set(bpy.data.objects)                              # all that turns with the boom, first straight along +x
+    turned(navy, (-.24, 1.72, .5), [(.07, 0), (.07, .03), (.085, .035), (.085, .2), (.05, .215), (.05, .3), (0, .3)], 22)          # slewing motor
+    box(amber, -.2, 1.78, .43, .26, .06, .22, .008)
+    foot_, knee = (.04, 2.46), (.9, 5.9)                     # pins of the lower boom, as (along the boom, up)
+    for s in (-1, 1):                                        # cheeks that hold the lower boom
+        z = s * .2
+        slab(amber, [(x, y, z) for x, y in [(-.33, 2.08), (.62, 1.98), (.62, 2.08), (.32, 2.3)] + rounded(foot_[0], foot_[1], .2, 0, 180) + [(-.33, 2.2)]], (0, 0, s * .035))
+        slab(amber, [(x, 2.1, s * .235) for x in (-.05, .1)] + [(.1, 2.36, s * .235), (-.05, 2.36, s * .235)], (0, 0, s * .03))
+    pin(*foot_, .265, .062)
+    pin(.5, 2.06, .235, .035)
+    low = lambda t: (foot_[0] + (knee[0] - foot_[0]) * t, foot_[1] + (knee[1] - foot_[1]) * t, 0)          # on the lower boom's middle line
+    lean = Vector((knee[0] - foot_[0], knee[1] - foot_[1])).normalized()
+    ahead = lambda t, d: (low(t)[0] + lean.y * d, low(t)[1] - lean.x * d, 0)                               # d metres in front of that line
+    turned(amber, (*foot_, -.165), [(.17, 0), (.17, .33)], 28, "z")
+    beam(amber, [(low(.0), .3, .3), (low(.1), .31, .4), (low(.5), .3, .42), (low(.9), .27, .33), (low(.965), .27, .3)])
+    for s in (-1, 1):                                        # doubling plates on its sides
+        slab(amber, [(*ahead(t, d)[:2], s * .15) for t, d in ((.44, .02), (.44, .17), (.62, .17), (.66, .08), (.66, .02))], (0, 0, s * .012))
+        slab(amber, [(*ahead(t, d)[:2], s * .125) for t, d in ((.84, -.15), (.84, .15), (.955, .2))] + [(*p, s * .125) for p in rounded(knee[0], knee[1], .2, -30, 190)], (0, 0, s * .04))
+    pin(*knee, .17, .062)
+    first, second = ahead(.5, .27), ahead(.66, .25)          # lugs of the two rams on the lower boom
+    for lug, r in ((first, .07), (second, .065)):
+        for s in (-1, 1):
+            root = [(lug[0] - .13, lug[1] - .16), (lug[0] - .05, lug[1] + .14)]
+            slab(amber, [(*p, s * .075) for p in root + rounded(lug[0], lug[1], r, 60, -70, 6)], (0, 0, s * .022))
+        pin(lug[0], lug[1], .1, .03)
+    ram(amber, (.5, 2.06, 0), first, .088, .62)
+    tip = (5.846, 5.45)
+    up = lambda x: knee[1] + (tip[1] - knee[1]) * (x - knee[0]) / (tip[0] - knee[0])                       # height of the upper boom's middle line
+    turned(amber, (*knee, -.12), [(.19, 0), (.19, .24)], 30, "z")
+    beam(amber, [((x, up(x), 0), w, h) for x, w, h in ((.82, .22, .28), (1.3, .25, .36), (2.6, .25, .37), (4.1, .22, .27))])
+    beam(amber, [((x, up(x), 0), .165, .2) for x in (3.9, 5.62)])                                          # part that slides out
+    beam(iron, [((x, up(x), 0), .245, .3) for x in (4.02, 4.13)])                                          # its collar
+    hitch = (2.6, up(2.6) - .24, 0)
+    for s in (-1, 1):
+        slab(amber, [(2.35, up(2.35) - .14, s * .075), (2.86, up(2.86) - .14, s * .075)] + [(*p, s * .075) for p in rounded(hitch[0], hitch[1], .065, 0, -180, 7)], (0, 0, s * .022))
+    pin(hitch[0], hitch[1], .1, .03)
+    ram(amber, second, hitch, .075, .56)
+    for s in (-1, 1):                                        # tip: cheeks and sheave
+        slab(amber, [(5.45, up(5.45) + .1, s * .085), (5.45, up(5.45) - .1, s * .085)] + [(*p, s * .085) for p in rounded(5.752, 5.47, .12, -90, 90, 8)], (0, 0, s * .02))
+    turned(iron, (5.752, 5.47, -.045), [(.165, 0), (.165, .012), (.143, .036), (.143, .054), (.165, .078), (.165, .09)], 32, "z")
+    pin(5.752, 5.47, .105, .035)
+    wire = plain(0x4b5052, .5, 90, .0006, .5, "wire")
+    winch = ahead(.3, -.34)                                  # winch on the boom's back, and its wire over the knee to the tip
+    turned(wire, (winch[0], winch[1], -.12), [(.1, 0), (.1, .24)], 24, "z")
+    for i in range(12):
+        ring(wire, (winch[0], winch[1], -.11 + .02 * i), .1, .0105, "z", 22, 5)
+    for s in (-1, 1):
+        turned(navy, (winch[0], winch[1], s * .125), [(.17, 0), (.17, s * .012), (.05, s * .014)], 28, "z")
+        slab(amber, [(*ahead(t, d)[:2], s * .14) for t, d in ((.25, -.19), (.27, -.42), (.33, -.42), (.36, -.19))], (0, 0, s * .014))
+    turned(navy, (winch[0], winch[1], .15), [(.075, 0), (.075, .13), (.05, .15), (0, .15)], 20, "z")
+    over = [(knee[0] + .235 * math.cos(math.radians(a)), knee[1] + .235 * math.sin(math.radians(a)), 0) for a in (165, 140, 115, 95)]
+    turned(iron, (*knee, -.04), [(.24, 0), (.225, .03), (.225, .05), (.24, .08)], 30, "z")
+    tube(wire, [(winch[0] - .1, winch[1] + .03, 0)] + over + [(5.74, 5.62, 0), (5.82, 5.605, 0), (5.885, 5.53, 0), (5.902, 5.47, 0)], .0105, 6)
+    for i in range(4):                                       # hoses up the boom's port side and over the knee
+        z = -.175 - .03 * (i % 2)
+        d = -.12 + .03 * i
+        tube(rubber, bend([(-.3 + .03 * i, 2.02, z + .03), (-.3 + .03 * i, 2.32, z), (*ahead(.09, d - .04)[:2], z), (*ahead(.3, d)[:2], z), (*ahead(.8, d)[:2], z),
+                           (knee[0] - .2 + .02 * i, knee[1] + .02, z - .03), (knee[0] + .03 * i, knee[1] + .3 - .03 * i, z - .03), (1.35, up(1.35) + .1 - .03 * i, z), (2.4, up(2.4) + .1 - .03 * i, z)], 5), .013, 7)
+        tube(rubber, [(2.4, up(2.4) + .1 - .03 * i, z), (3.6, up(3.6) + .07 - .03 * i, z), (4.06, up(4.06) + .05 - .03 * i, z)], .013, 7)
+    for t in (.2, .42, .7):                                  # clamps on them
+        a = ahead(t, -.075)
+        box(iron, a[0], a[1], -.19, .16, .05, .075, .004, (math.degrees(math.atan2(lean.y, lean.x)) - 90, "z"))
+    for x in (1.7, 2.9, 3.6):
+        box(iron, x, up(x) + .045, -.175, .05, .16, .1, .004)
+    swing(was, math.degrees(math.atan2(1.5, 5.65)))
+
+
+def ShipHauler():
+    """Pot hauler of the Northbound: mast, rope drum and hanging block. Origin: on deck, .45 forward of its mast.
+    The rope leaves the drum at (-.386, 1.604, .04) and goes over the sheave, whose middle is at (.74, 2.94, .7). NorthboundView draws it."""
+    navy, iron, zinc = steel(0x26343b, .78, 2.0, name="old slate"), steel(None, .6, .8), steel(None, .35, .5, True)
+    amber, green = steel(HAUL, .81, 2.6, name="old haul"), steel(0x1f5c4c, .78, 2.2, name="hauler green")
+    line, rubber = cord(0xb98a4a, .05), plain(0x15191b, .6, 60, .0006, .4, "hose")
+    was = set(bpy.data.objects)                              # the mast stands just aft of the drum
+    flange(navy, 0, .17, 8, .013, .025)
+    gussets(navy, .025, .09, .155, .2, 4, .785)
+    turned(striped(navy, HAUL, ((.3, .38),)), (0, .02, 0), [(.097, 0), (.097, 3.3), (.085, 3.325), (0, 3.33)], 32)
+    for y in (1.2, 2.45, 3.04):                              # split clamps
+        turned(amber, (0, y, 0), [(.097, 0), (.128, .004), (.128, .076), (.097, .08)], 32)
+        for s in (-1, 1):
+            box(amber, s * .14, y + .04, 0, .05, .08, .06, .005)
+            bolt(iron, s * .145, y + .04, .03, .012, "z", .012)
+    turned(green, (0, 3.1, 0), [(.12, 0), (.12, .2)], 28)
+    bpy.context.view_layer.update()
+    for thing in bpy.data.objects:
+        if thing not in was:
+            thing.matrix_world = Matrix.Translation(at(0, 0, -.45)) @ thing.matrix_world
+    hub = (-.15, 1.46)                                       # drum's middle, x and y
+    for z, s in ((-.262, -1), (.29, 1)):                     # frames beside the drum
+        slab(navy, [(x, y, z) for x, y in [(-.36, .02), (-.27, .02), (-.2, .4), (-.1, .4), (-.03, .02), (.06, .02), (.06, .1)] + rounded(hub[0], hub[1], .13, 0, 180) + [(-.36, .1)]], (0, 0, s * .022))
+        box(navy, -.15, .02, z + s * .03, .46, .02, .12, .003)
+        turned(navy, (*hub, z), [(.11, 0), (.11, s * .045), (.085, s * .06), (.085, s * .075), (0, s * .08)], 26, "z")
+        for i in range(6):
+            t = i * math.tau / 6
+            turned(iron, (hub[0] + .096 * math.cos(t), hub[1] + .096 * math.sin(t), z + s * .045), [(.011, 0), (.011, s * .009), (0, s * .01)], 6, "z", False)
+        for x in (-.33, .03):
+            bolt(iron, x, .03, z + s * .06, .014, "y", .014)
+    rod(iron, (*hub, -.28), (*hub, .3), .035, n=14)
+    slab(navy, [(*p, -.3) for p in rounded(hub[0] - .02, hub[1], .13, 60, -60, 8) + rounded(-.47, 1.36, .1, -90, -270, 8)], (0, 0, -.06))      # chain case to its motor
+    turned(green, (-.47, 1.36, -.36), [(.085, 0), (.085, -.1), (.068, -.115), (.068, -.2), (0, -.205)], 26, "z")
+    for x in (-.03, .03):
+        tube(rubber, bend([(-.47 + x, 1.29, -.46), (-.47 + x * 1.5, 1.1, -.52), (-.44 + x * 2, .7, -.47), (-.42 + x * 2.2, .3, -.44), (-.42 + x * 2, .0, -.44)], 4), .017, 8)
+    for z, s in ((-.205, -1), (.235, 1)):                    # flanges with pressed ribs and a rolled rim
+        turned(green, (*hub, z), [(.25, 0), (.355, 0), (.372, s * .008), (.372, s * .022), (.355, s * .028), (.34, s * .016), (.14, s * .016), (.12, s * .03), (.05, s * .03)], 44, "z")
+        for i in range(8):
+            t = i * math.tau / 8 + .2
+            c, q = math.cos(t), math.sin(t)
+            rod(green, (hub[0] + .12 * c, hub[1] + .12 * q, z + s * .017), (hub[0] + .335 * c, hub[1] + .335 * q, z + s * .017), .011, n=8)
+    turned(line, (*hub, -.2), [(.25, 0), (.25, .43)], 30, "z")
+    for i in range(15):                                      # turns of rope on the drum
+        ring(line, (*hub, -.186 + .029 * i), .259 if i % 5 else .263, .0162, "z", 34, 6, wobble=.0012)
+    end = (.74, 3.27, .7)                                    # over the sheave
+    way = Vector(end) - Vector((0, 3.27, -.45))
+    side = way.cross(Vector((0, 1, 0)))
+    beam(green, [((0, 3.2, -.45), .13, .16), (mix((0, 3.2, -.45), (end[0], 3.23, end[2]), .6), .11, .13), ((end[0], 3.24, end[2]), .1, .1)], side)
+    beam(green, [((.03, 2.55, -.403), .07, .07), ((.42, 3.16, .203), .06, .06)], side)                      # its strut
+    turned(iron, (end[0], 3.15, end[2]), [(.03, 0), (.045, .01), (.045, .045), (.03, .055)], 16)          # swivel under the arm
+    middle = (.74, 2.94)
+    for s in (-1, 1):                                        # block: cheeks, straps and pin
+        z = .7 + s * .055
+        slab(amber, [(x, y, z) for x, y in rounded(*middle, .2, 215, 325, 10) + rounded(*middle, .2, 325, 390, 5) + [(.8, 3.17), (.68, 3.17)] + rounded(*middle, .2, 150, 215, 5)], (0, 0, s * .016))
+        box(iron, middle[0], 3.0, z + s * .022, .07, .34, .014, .004)
+        turned(iron, (*middle, z + s * .028), [(.055, 0), (.055, s * .02), (.03, s * .026), (0, s * .028)], 18, "z")
+        for t in (.5, 2.64, 4.0, 5.4):
+            turned(iron, (middle[0] + .165 * math.cos(t), middle[1] + .165 * math.sin(t), z + s * .016), [(.013, 0), (.013, s * .01), (0, s * .011)], 6, "z", False)
+    box(iron, middle[0], 3.15, .7, .1, .035, .14, .005)
+    turned(zinc, (*middle, .655), [(.268, 0), (.268, .01), (.238, .036), (.238, .054), (.268, .08), (.268, .09)], 40, "z")        # sheave
+    tube(rubber, bend([(-.06, .0, -.57), (-.06, .3, -.55), (-.06, 1.0, -.545), (-.06, 2.0, -.545), (-.06, 3.0, -.545), (.02, 3.31, -.42), (.3, 3.32, .0), (.52, 3.3, .34)], 4), .012, 7)      # cable of a lamp under the arm
+    turned(navy, (.48, 3.05, .29), [(.05, 0), (.06, .015), (.045, .07), (.02, .085), (.02, .12)], 18)
+    turned(plain(LIT, .15, 8, .0002, .1), (.48, 3.045, .29), [(.0, 0), (.04, .002), (.045, .01)], 18)
+
+
+def ShipLanding():
+    """Landing boom of the Northbound that hangs over the rail. Origin: deck under its post. Its hook hangs at (2.16, 3.25, -1.83)."""
+    navy, iron = steel(0x26343b, .78, 2.0, name="old slate"), steel(None, .6, .8)
+    amber, green = steel(HAUL, .81, 2.6, name="old haul"), steel(0x1f5c4c, .78, 2.2, name="hauler green")
+    wire = plain(0x4b5052, .5, 90, .0006, .5, "wire")
+    flange(green, 0, .27, 12, .018, .03)
+    gussets(green, .03, .14, .25, .26, 6, .3)
+    turned(striped(green, HAUL, ((.78, .86),)), (0, .02, 0), [(.15, 0), (.15, 3.48)], 40)
+    turned(amber, (0, 2.06, 0), [(.15, 0), (.19, .005), (.19, .1), (.15, .105)], 40)
+    turned(iron, (0, 3.48, 0), [(.15, 0), (.19, .008), (.19, .035), (.15, .04)], 40)                      # bearing of the turning head
+    turned(amber, (0, 3.52, 0), [(.185, 0), (.185, .04), (.165, .055), (.165, .2), (.14, .24), (0, .25)], 40)
+    for i in range(10):
+        t = i * math.tau / 10
+        bolt(iron, .172 * math.cos(t), 3.56, .172 * math.sin(t), .009, "y", .01)
+    was = set(bpy.data.objects)                              # all that turns with the boom, first straight along +x
+    head, end = (0, 3.78), (2.83, 4.66)
+    up = lambda x: head[1] + (end[1] - head[1]) * x / end[0]
+    for s in (-1, 1):
+        slab(amber, [(-.13, 3.66, s * .075), (.16, 3.66, s * .075)] + [(*p, s * .075) for p in rounded(.02, up(.02), .1, -10, 190)], (0, 0, s * .022))
+    pin(.02, up(.02), .1, .035)
+    beam(amber, [((-.06, up(-.06), 0), .12, .15), ((1.5, up(1.5), 0), .125, .18), ((2.72, up(2.72), 0), .1, .11)])
+    foot_, lug = (.25, 2.5, 0), (1.55, up(1.55) - .15, 0)
+    turned(amber, (0, 2.4, 0), [(.15, 0), (.18, .005), (.18, .195), (.15, .2)], 40)
+    for s in (-1, 1):
+        slab(amber, [(.15, 2.41, s * .06), (.15, 2.59, s * .06)] + [(*p, s * .06) for p in rounded(foot_[0], foot_[1], .055, 90, -90, 7)], (0, 0, s * .018))
+        slab(amber, [(1.35, up(1.35) - .07, s * .055), (1.75, up(1.75) - .07, s * .055)] + [(*p, s * .055) for p in rounded(lug[0], lug[1], .05, 0, -180, 7)], (0, 0, s * .016))
+        slab(amber, [(2.62, up(2.62) + .05, s * .05), (2.62, up(2.62) - .05, s * .05)] + [(*p, s * .05) for p in rounded(2.765, 4.63, .07, -80, 90, 7)], (0, 0, s * .014))
+    pin(foot_[0], foot_[1], .078, .024)
+    pin(lug[0], lug[1], .071, .022)
+    pin(2.765, 4.63, .064, .02)
+    ram(amber, foot_, lug, .062, .58)
+    turned(iron, (2.765, 4.63, -.03), [(.09, 0), (.09, .008), (.066, .024), (.066, .036), (.09, .052), (.09, .06)], 26, "z")
+    drum_ = (-.27, 1.5)                                      # hand winch on the post, and its wire up to the tip
+    for s in (-1, 1):
+        slab(navy, [(-.14, 1.36, s * .1), (-.14, 1.64, s * .1)] + [(*p, s * .1) for p in rounded(drum_[0], drum_[1], .09, 90, 270)], (0, 0, s * .012))
+        turned(navy, (*drum_, s * .085), [(.1, 0), (.1, s * .008), (.03, s * .009)], 24, "z")
+    turned(wire, (*drum_, -.085), [(.055, 0), (.055, .17)], 20, "z")
+    for i in range(12):
+        ring(wire, (*drum_, -.078 + .0142 * i), .056, .0072, "z", 16, 4)
+    rod(iron, (*drum_, .1), (*drum_, .19), .014, n=10)
+    rod(iron, (*drum_, .185), (drum_[0] - .04, drum_[1] - .24, .185), .011, n=8)
+    rod(plain(0x15191b, .6, 60, .0006, .4, "hose"), (drum_[0] - .04, drum_[1] - .24, .19), (drum_[0] - .04, drum_[1] - .24, .31), .019, n=12)
+    tube(wire, [(drum_[0] - .062, drum_[1], 0), (-.329, 3.84, 0), (-.305, 3.9, 0), (-.245, 3.915, 0), (-.05, up(-.05) + .125, 0), (2.74, 4.705, 0), (2.8, 4.692, 0), (2.832, 4.65, 0), (2.835, 4.6, 0), (2.835, 3.5, 0)], .0075, 6)
+    turned(iron, (-.265, 3.85, -.02), [(.07, 0), (.07, .006), (.054, .014), (.054, .026), (.07, .034), (.07, .04)], 22, "z")   # guide wheel behind the head
+    for s in (-1, 1):
+        slab(amber, [(-.1, 3.68, s * .03), (-.1, 3.8, s * .03)] + [(*p, s * .03) for p in rounded(-.265, 3.85, .035, 90, 270, 6)], (0, 0, s * .01))
+    pin(-.265, 3.85, .04, .012)
+    turned(iron, (2.835, 3.44, 0), [(.012, 0), (.034, .012), (.034, .05), (.014, .07)], 16)                # ball weight and hook
+    ring(iron, (2.835, 3.42, 0), .024, .008, "z", 14, 6)
+    tube(steel(0xb93020, .4, .6, name="hook red"), [(2.835, 3.405, 0), (2.835, 3.34, 0), (2.845, 3.3, 0), (2.893, 3.24, 0), (2.9, 3.19, 0), (2.868, 3.145, 0), (2.815, 3.143, 0), (2.783, 3.18, 0), (2.777, 3.215, 0)], .017, 9)
+    swing(was, -math.degrees(math.atan2(1.83, 2.16)))
+
+
+def ShipRack():
+    """Pallets, posts and lashings that hold the Northbound's eight stacked pots. Origin: deck under its middle.
+    Pots stand at x and z of plus or minus 1.1, their bases .125 and 1.045 up."""
+    oak, zinc, iron = wood("x", paint=0x6d2a20, worn=.6), steel(None, .35, .5, True), steel(None, .6, .8)
+    runner = wood("z", paint=0x6d2a20, worn=.6)
+    teal = plain(0x1f8a76, .8, 220, .0008, .5, "webbing")
+    for x in (-1.1, 1.1):
+        for z in (-1.1, 1.1):
+            for q in (-1.0, 0, 1.0):
+                box(runner, x + q, .047, z, .12, .088, 2.16, .008)
+            for i in range(8):
+                box(oak, x, .108, z - .98 + .28 * i, 2.16, .032, .2, .005)
+            for q in (-.7, .7):                              # battens between the tiers
+                box(runner, x + q, 1.036, z, .08, .02, 2.08, .003)
+    for x in (-2.2, 2.2):
+        for z in (-2.2, 0, 2.2):
+            turned(zinc, (x, 0, z), [(.075, 0), (.075, .012), (.03, .014), (.03, 2.0), (.034, 2.002), (.034, 2.03), (0, 2.035)], 18)
+            for a in (.8, 2.4, 3.9, 5.5):
+                bolt(iron, x + .056 * math.cos(a), .012, z + .056 * math.sin(a), .008, "y", .008)
+        s = 1 if x > 0 else -1
+        for y in (1.03,):                                    # rail between the posts
+            rod(zinc, (x, y, -2.2), (x, y, 2.2), .02, n=12)
+        for z in (-2.2, 0):                                  # crossed straps on the sides
+            for a, b, d in ((.16, 1.9, .034), (1.9, .16, .041)):
+                strap(teal, [(x + s * d, a, z + .05), (x + s * d, b, z + 2.15)], (0, 0, 1))
+            ratchet(x + s * .046, .62, z + .59)
+    for x in (-1.76, -.44, .44, 1.76):                       # straps right over the stack
+        strap(teal, [(x, .05, -2.24), (x, 1.9, -2.2), (x, 1.956, -2.14), (x, 1.956, 0), (x, 1.956, 2.14), (x, 1.9, 2.2), (x, .05, 2.24)], (1, 0, 0))
+        for s in (-1, 1):
+            ring(iron, (x, .045, s * 2.25), .03, .008, "x", 14, 6)
+            box(iron, x, .02, s * 2.25, .08, .012, .09, .003)
+        for s in (-1, 1):                                    # ratchets at a hand's height, fore and aft
+            box(iron, x, 1.12, s * 2.235, .06, .12, .03, .004)
+            rod(iron, (x - .038, 1.14, s * 2.25), (x + .038, 1.14, s * 2.25), .017, n=10)
+            box(zinc, x, 1.21, s * 2.262, .052, .1, .012, .003)
+
+
+def strap(cloth, points, wide):
+    """Flat webbing, 45 mm wide, through Unity points. wide: Unity direction across it, made square to the first piece."""
+    path, across = [Vector(p) for p in points], Vector(wide)
+    out = across.cross(path[1] - path[0]).normalized()       # away from the load, or toward it: it has two faces
+    rows = []
+    for i, p in enumerate(path):
+        way = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        if abs(way.dot(across)) > .1:                        # a slanting strap on a side: across it, in the plane of that side
+            flat = Vector((1, 0, 0))
+            side = way.cross(flat).normalized()
+        else:
+            side, flat = across, across.cross(way).normalized()
+        rows.append([p + side * a + flat * b for a, b in ((-.0225, -.002), (.0225, -.002), (.0225, .002), (-.0225, .002))])
+    n = len(rows)
+    faces = [(i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j) for i in range(n - 1) for j in range(4)]
+    mesh("strap", [at(*q) for r in rows for q in r], faces + [(0, 1, 2, 3), (4 * n - 4, 4 * n - 3, 4 * n - 2, 4 * n - 1)], cloth)
+
+
+def ratchet(x, y, z):
+    """Buckle on a slanting side strap. x, y, z: its middle."""
+    iron = steel(None, .6, .8)
+    box(iron, x, y, z, .026, .11, .06, .004, (45, "x"))
+    rod(iron, (x, y + .03, z - .045), (x, y - .03, z + .045), .015, n=10)
+
+
+def ShipPotLine():
+    """One pot's gear stowed on top of it: the coiled line with its two floats. Origin: the pot's top under the coil's middle. .8 across."""
+    line, rng = cord(0xb98a4a, .05), random.Random(11)
+    for k in range(5):
+        for r in (.3, .262):
+            ring(line, (rng.uniform(-.01, .01), .018 + k * .031, rng.uniform(-.01, .01)), r - .006 * k + rng.uniform(-.008, .008), .0175,
+                 n=30, m=6, squash=1.06, wobble=.005, start=k + r * 9)
+    ring(line, (.01, .018, 0), .2, .0175, n=24, m=6, wobble=.006)
+    ring(line, (0, .018, .01), .14, .0175, n=20, m=6, wobble=.006)
+    for a in (.4, 2.5, 4.6):                                 # short lashings round the coil
+        c, s = math.cos(a), math.sin(a)
+        tube(cord(0x23292a, .02), [(c * r, y, s * r * 1.06) for r, y in ((.33, .0), (.337, .08), (.32, .165), (.27, .172), (.225, .15), (.222, .05), (.24, .0))], .006, 5, True)
+    was = set(bpy.data.objects)
+    buoyant(.125, .2)                                        # both floats lie on the coil
+    lay = Matrix.Rotation(math.radians(86), 4, "X")
+    bpy.context.view_layer.update()
+    for thing in [o for o in bpy.data.objects if o not in was]:
+        twin = thing.copy()
+        twin.data = thing.data.copy()
+        bpy.context.scene.collection.objects.link(twin)
+        for one, spot, turn in ((thing, (-.13, .285, .02), 12), (twin, (.14, .285, -.03), -9)):
+            one.data.transform(Matrix.Translation(at(*spot)) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ lay @ one.matrix_world)
+            one.matrix_world = Matrix.Identity(4)
+    tube(line, bend([(-.13, .29, .25), (-.12, .25, .33), (.0, .18, .34), (.12, .22, .3), (.14, .29, .21)], 4), .009, 6)
+
+
+def ShipPorthole():
+    """Round window in the wall of the Northbound's house, .73 across. Faces +x. Origin: its middle, on the wall."""
+    brass, iron = steel(0x9b6a35, .25, .2, rough=.3, name="old brass"), steel(None, .6, .8)
+    dark = plain(0x15191b, .7, 60, .0006, .4, "seal")
+    turned(brass, (0, 0, 0), [(.365, 0), (.365, .02), (.352, .03), (.322, .032), (.316, .05), (.3, .052), (.296, .02), (.29, .012)], 56, "x")
+    turned(brass, (.045, 0, 0), [(.312, 0), (.312, .03), (.3, .042), (.272, .044), (.262, .03), (.26, .0)], 56, "x")              # opening frame
+    ring(dark, (.055, 0, 0), .262, .01, "x", 48, 6)
+    turned(glass(), (.02, 0, 0), [(.268, 0), (.268, .03), (0, .033)], 48, "x")
+    for i in range(12):
+        t = i * math.tau / 12 + .13
+        turned(iron, (.03, .337 * math.cos(t), .337 * math.sin(t)), [(.013, 0), (.013, .004), (.008, .01), (0, .011)], 10, "x")
+    for s in (-1, 1):                                        # hinge on one side
+        box(brass, .06, s * .07, -.33, .05, .05, .07, .008)
+    rod(iron, (.075, -.12, -.345), (.075, .12, -.345), .012, n=12)
+    for y in (-.13, .13):                                    # two dog bolts with wing nuts on the other
+        box(brass, .055, y, .318, .04, .05, .06, .008)
+        rod(iron, (.04, y, .33), (.115, y, .33), .01, n=10)
+        turned(brass, (.09, y, .33), [(.02, 0), (.02, .012), (.012, .022)], 12, "x")
+        for s in (-1, 1):
+            box(brass, .108, y + s * .026, .33, .02, .034, .009, .004)
+
+
 BUDGET = {                                                   # texture width in the game, triangles allowed
     "QuayDeckA": (2048, 9000), "QuayDeckB": (2048, 9000), "QuayFace": (1024, 3000), "QuayPost": (1024, 3000),
     "QuayTyre": (1024, 9000), "QuayFender": (512, 2000), "QuayBollard": (1024, 5000),
@@ -2963,6 +3384,8 @@ BUDGET = {                                                   # texture width in 
     "CircBox": (1024, 4500), "CraneStand": (1024, 5000), "HaulerBrake": (1024, 5000), "IntakePanel": (1024, 5000), "SortButtons": (512, 2000),
     "BreakerSet": (512, 2000), "ReturnPipe": (256, 1500), "HelmThrottle": (512, 2000), "HelmClutch": (512, 2000), "HelmDash": (2048, 14000),
     "HelmWheel": (1024, 12000), "HelmOverhead": (2048, 24000),
+    "ShipCrane": (2048, 26000), "ShipHauler": (2048, 20000), "ShipLanding": (1024, 12000), "ShipRack": (2048, 16000),
+    "ShipPotLine": (1024, 8000), "ShipPorthole": (512, 5000),
     "Lighthouse": (2048, 16000), "LightStore": (1024, 3000),
     **{f"House{size}{coat}": (1024, 6000) for size in ("Low", "Tall") for coat in ("Red", "Cedar", "Slate", "Pale")},
     "IceNetPost": (512, 3500), "IceNetBayA": (1024, 14000), "IceNetBayB": (1024, 14000), "IceNetHeapA": (1024, 14000), "IceNetHeapB": (1024, 15000),
