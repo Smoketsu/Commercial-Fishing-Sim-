@@ -12,7 +12,8 @@ namespace Minnow
         public Buttons Keys;
         public byte Panel;
         public bool Has(Buttons key) => (Keys & key)!=0;
-        public bool Valid => Panel<=2 && Seq>0 && MathF.Abs(X)<=1 && MathF.Abs(Z)<=1
+        // Panel: 0 nothing, 1 monitor, 2 pot hook, Plate.First on a bolt, Weed.Hook on the intake hook's angle.
+        public bool Valid => (Panel<Plate.First+Plate.Bolts || Panel>=Weed.Hook && Panel<=Weed.Hook+Weed.Steps) && Seq>0 && MathF.Abs(X)<=1 && MathF.Abs(Z)<=1
             && MathF.Abs(Yaw)<=360 && MathF.Abs(Pitch)<=90;
     }
 

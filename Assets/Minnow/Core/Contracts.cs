@@ -98,12 +98,14 @@ namespace Minnow
             var used=new List<(Region place,CatchPlan plan)>(); // Pairs already on the desk.
             while(offers.Count<Offered)
             {
-                // A pair that is not on the desk yet, then a new region, then a new fish, then the shuffle.
+                // A pair that is not on the desk yet, then a new region, then a new fish, then the shuffle. The last offer may be in a
+                // region already on the desk, or with three regions open every desk would hold one job from each.
                 var next=able.Where(x=>offers.Count>0 || x.ready).OrderBy(x=>used.Count(u=>u.place==x.place && u.plan==x.plan))
-                    .ThenBy(x=>used.Count(u=>u.place==x.place)).ThenBy(x=>used.Count(u=>u.plan.Fish==x.plan.Fish)).ThenBy(x=>x.order).First();
+                    .ThenBy(x=>offers.Count<Offered-1?used.Count(u=>u.place==x.place):0).ThenBy(x=>used.Count(u=>u.plan.Fish==x.plan.Fish)).ThenBy(x=>x.order).First();
                 int again=used.Count(u=>u.place==next.place && u.plan.Fish==next.plan.Fish); // The same fish there again gets a different length.
                 int slot=offers.Count,days=Shortest+(int)((Roll((int)next.place.Id,(int)next.plan.Fish,2)%3+again)%3);
-                var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish).ToArray();
+                // Threats this job can meet.
+                var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish && Meets(next.plan,t.Kind)).ToArray();
                 uint threat=Roll(slot,0,3)%(uint)(threats.Length+1); // Zero is a quiet contract.
                 offers.Add(new Contract(next.place.Id,next.plan.Fish,days,Target(period,seats,days,Most(next.place,next.plan,days)),
                     next.place.Weather[Roll(slot,0,4)%(uint)next.place.Weather.Length],threat==0?ThreatKind.None:threats[threat-1].Kind));
@@ -144,10 +146,12 @@ namespace Minnow
                 desk[i]=now.Concat(more).First(n=>Can(n,i>0) && !desk.Where((d,k)=>k!=i).Any(d=>Same(d,n)));
             }
         }
+        // Whether this way of fishing can meet a threat. Sharks follow only Tin Minnow's net, so a job that names them needs that net.
+        static bool Meets(CatchPlan plan,ThreatKind threat)=>threat!=ThreatKind.Sharks || plan.Buy==Installation.Net;
         // How this company would fish an offer: with gear it owns if that can reach the quota, or else one purchase away. Null when neither works.
         // period, cash and owns: as in Offers, but as they are now.
         public static CatchPlan PlanFor(Contract c,int period,int cash,Func<Installation,bool> owns)=>CatchPlan.All
-            .Where(p=>p.Fish==c.Fish && c.Target<=Most(Region.Of(c.Region),p,c.Days) && (p.Ready(owns) || InReach(p,period,cash,owns)))
+            .Where(p=>p.Fish==c.Fish && Meets(p,c.Threat) && c.Target<=Most(Region.Of(c.Region),p,c.Days) && (p.Ready(owns) || InReach(p,period,cash,owns)))
             .OrderBy(p=>p.Ready(owns)?0:1).FirstOrDefault();
         // One purchase away: the shop would sell it, the company can pay, and the plan then works.
         static bool InReach(CatchPlan plan,int period,int cash,Func<Installation,bool> owns)=>

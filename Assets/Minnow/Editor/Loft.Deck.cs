@@ -84,7 +84,7 @@ namespace Minnow.Editor
             // Four plates leave a true inspection well under a walkable grating.
             float z=Deck.Hatch.Z;
             Box(Finishes.Decking,0,-.06f,(5.5f+z+.5f)/2,4.4f,.12f,5-z);
-            Box(Finishes.Decking,0,-.06f,(-5.5f+z-.5f)/2,4.4f,.12f,z+5);
+            Box(Finishes.Decking,0,-.06f,(Sill+z-.5f)/2,4.4f,.12f,z-.5f-Sill);
             foreach(int s in Sides)
             {
                 Box(Finishes.Decking,s*1.36f,-.06f,z,1.68f,.12f,1);

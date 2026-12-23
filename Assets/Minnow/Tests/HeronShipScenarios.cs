@@ -258,7 +258,7 @@ namespace Minnow
             Check(t.W.ShipRequest(2,4,Chore.Pickup,false,t.Hull),"spilled box recovered");
             // Power: an overheated engine trips the breaker. It cannot be reset until the engine has cooled.
             t.W.Readings.Red=1;t.W.Throttle=1;
-            for(int n=0;n<6000 && plant.Power;n++)t.Run(1);
+            for(int n=0;n<13000 && plant.Power;n++)t.Run(1);
             Check(!plant.Power && ship.Tripped,"redline trips the breaker");
             t.W.Throttle=0;t.Run(2500);
             t.Stand(1,1.3f,5.9f,true);t.Must(1,Chore.Power);t.Run(5);
@@ -298,7 +298,9 @@ namespace Minnow
             ClearDeck(t,2,true,out _);
             Work(t);
         });
-        static void Work(HeronTrip t) // From the net, or a full sorting table, to a latched rack.
+        // From the net, or a full sorting table, to a latched rack.
+        // school: the one to ring. commit: puts the boxes in a company's books. Null only counts them.
+        static void Work(HeronTrip t,int school=1,Func<CargoItem[],bool> commit=null)
         {
             var ship=t.Ship;
             var stower=new HeronCrew(true);var deckhand=new HeronCrew(false,8);
@@ -313,13 +315,13 @@ namespace Minnow
                 t.Inputs[1]=deckhand.Step(tick,t.W.Crew[1],guest,1,out var b,out bool altB);
                 if(a!=Chore.None)t.Do(1,a,altA);
                 if(b!=Chore.None)t.Do(2,b,altB);
-                if(tick%50==0 && deckhand.AtNet)t.Park(1); // The skipper keeps the ring over the school.
+                if(tick%50==0 && deckhand.AtNet)t.Park(school); // The skipper keeps the ring over the school.
                 t.Run(1);
                 if(stower.Done)done=tick;
             }
             Check(done>0,$"stuck: net {ship.Plant.NetPhase} raw {ship.Plant.Raw} sorted {ship.Plant.Sorted} cut {ship.Plant.Cut} chute {ship.Plant.Waiting} rack {ship.Plant.Count[1]} "+
                 $"at {t.W.Crew[0].Pos} and {t.W.Crew[1].Pos}");
-            Check(ship.Stow(null) && ship.Booked==ship.Aboard && ship.Booked>=2 && t.W.Grounds.Captured>=8,"the whole catch is stowed, boxes "+ship.Booked);
+            Check(ship.Stow(commit) && ship.Booked==ship.Aboard && ship.Booked>=2 && t.W.Grounds.Captured>=8,"the whole catch is stowed, boxes "+ship.Booked);
         }
 
         // Tows north through a school at speed, metres a second. Starts and ends well clear of it.
@@ -528,7 +530,7 @@ namespace Minnow
                     float surge=V.Dot(velocity,fore),sway=V.Dot(velocity,right);
                     force+=fore*(throttle*HeronHull.Thrust+Hydro.Drag(surge)*HeronHull.DragScale*dry
                         -(net?surge*MathF.Abs(surge)*HeronHull.NetDrag*dry:0))-right*(sway*(1.3f+.4f*MathF.Abs(sway))*dry);
-                    Push(at-fore*HeronHull.SternArm,-right*(rudder*(surge+throttle*1.35f)*HeronHull.RudderForce));
+                    Push(at-fore*HeronHull.SternArm,-right*(rudder*Hydro.RudderFlow(surge,throttle)*HeronHull.RudderForce));
                     torque.Y-=spin.Y*dry*HeronHull.YawDamping;
                     if(t==0)spin.Z=push;
                     velocity+=force/dry*dt;

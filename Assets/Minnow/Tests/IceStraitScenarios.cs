@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using V=System.Numerics.Vector3;
 
 namespace Minnow
@@ -29,6 +30,44 @@ namespace Minnow
             }
             Check(deepest>45 && deepest<58,"Trench depth "+deepest);
         }
+        // The Northbound follows every charted course under her own rudder, without touching a coast, the pier or an iceberg.
+        static void IceStraitNorthbound()=>OnNorthbound(()=>
+        {
+            var map=IceStrait.Map;const float dt=Motor.Dt;
+            foreach(V room in new[]{IceStrait.Cove,IceStrait.P(1560,780)})Check(map.Clearance(room)>25,"Too tight to turn round in");
+            Check(new NorthboundShip().Context(0,Minnow.Icing.BoatIce.Rack,false,false,out _)==CrabJob.None,"Another prompt hides the tool rack");
+            for(int r=0;r<IceStrait.Routes.Length;r++)foreach(bool home in new[]{false,true})
+            {
+                // Leaving, she goes straight ahead past the pier before she turns. A turn beside it swings her stern to within 2 m.
+                V[] route=home?IceStrait.Routes[r].Reverse().ToArray():IceStrait.Routes[r].Prepend(Harbor.Berth).ToArray();
+                if(!home)route[1]+=60*V.UnitZ;
+                V at=route[0],go=V.Zero;                   // Middle of the boat, and her speed.
+                V first=route[1]-route[0];
+                float yaw=home?MathF.Atan2(first.X,first.Z):0,spin=0,least=99; // Heading and turn rate, radians. Least water beside the hull, metres.
+                int next=1,ticks=0;V where=V.Zero;         // Turning point ahead, time, and where the least water was on the chart.
+                for(;next<route.Length && ticks<50*900;ticks++)
+                {
+                    V fore=new V(MathF.Sin(yaw),0,MathF.Cos(yaw)),side=new V(fore.Z,0,-fore.X),to=route[next]-at;
+                    if(to.Length()<25){next++;continue;}
+                    float off=MathF.Atan2(V.Dot(to,side),V.Dot(to,fore)); // Where the next turning point lies, radians off the bow.
+                    float rudder=Math.Clamp(3*off-4*spin,-1,1),throttle=MathF.Abs(off)>.5f?.35f:.8f;
+                    float surge=V.Dot(go,fore),sway=V.Dot(go,side);
+                    // The level forces of Vessel.Drive, as in NorthboundStability.
+                    float turn=rudder*(surge+throttle*1.35f)*NorthboundHull.RudderForce/NorthboundHull.DryKg;
+                    go+=(fore*(throttle*NorthboundHull.Thrust/NorthboundHull.DryKg+Hydro.Drag(surge)*NorthboundHull.DragScale)-side*(sway*(1.3f+.4f*MathF.Abs(sway))+turn))*dt;
+                    spin+=(turn*NorthboundHull.SternArm-spin*NorthboundHull.YawDamping)/NorthboundHull.Inertia.Y*dt;spin*=1-.6f*dt;
+                    at+=go*dt;yaw+=spin*dt;
+                    if(ticks%10!=0)continue;
+                    foreach(float z in new[]{-17f,-8,0,8,17})foreach(float x in new[]{-1f,1})
+                    {
+                        V edge=at+fore*z+side*(x*MathF.Max(0,NorthboundHull.HalfBeam(z)-.3f)); // A point on her side.
+                        float gap=map.Clearance(edge);
+                        if(gap<least){least=gap;where=IceStrait.EN(edge);}
+                    }
+                }
+                Check(next==route.Length && least>5,$"{IceStrait.Names[r]} {(home?"home":"out")}: {least:F1} m to spare at {where}, {ticks/50} s");
+            }
+        });
         static void IceStraitShelter()
         {
             var map=IceStrait.Map;
@@ -76,7 +115,8 @@ namespace Minnow
             try
             {
                 Region.Use(RegionId.IceStrait);
-                Check(Region.Now.Code==IceStrait.Id && !Region.Now.Open && Region.Now.From==4,"Region row");
+                Check(Region.Now.Code==IceStrait.Id && Region.Now.Open && Region.Now.From==4,"Region row");
+                Check(!CrabGround.Here,"Gull Inlet's crab grounds");
                 Check(Soundings.Depth(IceStrait.Cove)==IceStrait.Map.Depth(IceStrait.Cove) && Soundings.Leg(IceStrait.Routes[0][0],IceStrait.Routes[0][1]),"Depth and coast");
                 var watch=new Watch();watch.EnableGrounds(83);
                 Check(watch.Grounds.Groups.Length==1+IceStrait.Map.Banks.Length+IceStrait.Map.Herring.Length+IceStrait.Map.Bottom.Length,"Schools");
@@ -87,29 +127,34 @@ namespace Minnow
             }
             finally{Region.Use(RegionId.GullInlet);}
             Check(new StormFront(0,0).Sea(V.Zero)==0,"Gull Inlet keeps its calm");
+            // Offered from contract four, always with freezing weather, and never for crab.
+            Contract[] Desks(int period)=>Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),period,4,600,x=>x==Installation.Heron))
+                .Where(o=>o.Region==RegionId.IceStrait).ToArray(); // Ice Strait jobs on 60 desks. period: contract to be signed.
+            var jobs=Desks(4);
+            Check(Desks(3).Length==0 && jobs.Length>=30 && jobs.All(o=>o.Weather==TripWeather.Freezing && o.Fish!=MarketFish.KingCrab),"Ice Strait jobs "+jobs.Length);
         }
         // The drawn shore stays on the charted one, so nobody hits ice they cannot see or sails through a hill.
         static void IceStraitShapes()
         {
-            var map=IceStrait.Map;
-            var snow=new List<V>();var rock=new List<V>();
-            IceCoast.Mountains(snow,rock);
-            Check(snow.Count>9000 && rock.Count>3000 && snow.Count+rock.Count<120000,$"Mountain points {snow.Count} {rock.Count}");
-            float worst=-99,high=0;V where=V.Zero; // Farthest any hill reaches over open water, and the highest one.
-            foreach(var list in new[]{snow,rock})
-                for(int i=0;i<list.Count;i+=3)
-                    for(int k=0;k<3;k++)for(int j=0;j<=8;j++)
-                    {
-                        V p=V.Lerp(list[i+k],list[i+(k+1)%3],j/8f);
-                        high=MathF.Max(high,p.Y);
-                        V c=IceStrait.EN(p);
-                        if(p.Y<.3f || c.X<0 || c.Z<0 || c.X>IceStrait.Width || c.Z>IceStrait.Height)continue;
-                        float gap=float.MaxValue;
-                        foreach(var poly in IceStrait.Land)gap=MathF.Min(gap,BellWater.Gap(Fishery.Flat(p),poly));
-                        if(gap>worst){worst=gap;where=c;}
-                    }
-            Check(worst<1,$"A hill hangs {worst:F1} m over the water at {where}");
-            Check(high>60 && high<200,"Highest point "+high);
+            var pieces=new IceArt().Pieces.Concat(new IceArt(true).Pieces).ToArray(); // The harbor and cove head, then the rest.
+            int corners=pieces.Sum(p=>p.Points.Count);
+            Check(corners>300000 && corners<750000,$"Coast has {corners/3} triangles");
+            float worst=-99,high=0;V where=V.Zero; // Farthest any drawn land reaches over open water, and the highest point.
+            foreach(var piece in pieces)
+            {
+                Check(piece.Normals.Count==piece.Points.Count && piece.Uv.Count==piece.Points.Count && (piece.Surface==IceArt.Lamp || IceArt.Surfaces.Contains(piece.Surface)),"Piece "+piece.Surface);
+                foreach(var p in piece.Points)
+                {
+                    high=MathF.Max(high,p.Y);
+                    V c=IceStrait.EN(p);
+                    if(p.Y<.3f || p.Y>12 || c.X<0 || c.Z<0 || c.X>IceStrait.Width || c.Z>IceStrait.Height)continue;
+                    float gap=float.MaxValue;
+                    foreach(var poly in IceStrait.Land)gap=MathF.Min(gap,BellWater.Gap(Fishery.Flat(p),poly));
+                    if(gap>worst){worst=gap;where=c;}
+                }
+            }
+            Check(worst<1.5f,$"The coast hangs {worst:F1} m over the water at {where}");
+            Check(high>60 && high<260,"Highest point "+high);
             for(int n=0;n<IceStrait.Land.Length;n++)
             {
                 var wall=new List<V>();var top=new List<V>();

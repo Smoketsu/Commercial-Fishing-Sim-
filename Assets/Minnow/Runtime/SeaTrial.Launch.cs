@@ -77,10 +77,10 @@ namespace Minnow
             var t=Tow;
             text=t.Stage switch
             {
-                TowStage.Coming=>$"Launch on her way · {Inlet.Range(t.Point,latest.Hull.Origin):F0} m",
+                TowStage.Coming=>$"Launch on her way  {Inlet.Range(t.Point,latest.Hull.Origin):F0} m",
                 TowStage.Backing=>"Launch backing up to you",
                 TowStage.Tying=>"Launch hand making the line fast",
-                TowStage.Towing=>"Under tow · Engine out of gear",
+                TowStage.Towing=>"Under tow, engine off",
                 _=>null
             };
             return text!=null;
@@ -136,7 +136,7 @@ namespace Minnow
             if(!shown){if(mate)mate.gameObject.SetActive(false);return;}
             if(!mate)
             {
-                mate=Instantiate(view.sailors[2],view.sailors[2].parent);mate.name="Launch hand";
+                mate=view.Spare(2,0);mate.name="Launch hand";
                 mateArms=new[]{mate.Find("Left shoulder"),mate.Find("Right shoulder")};
             }
             mate.gameObject.SetActive(true);

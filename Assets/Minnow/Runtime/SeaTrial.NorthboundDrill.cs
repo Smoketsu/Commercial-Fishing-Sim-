@@ -49,7 +49,7 @@ namespace Minnow
             crabDrill=new CrabCrew(drillHost);
             QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;
             yield return null;
-            port=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
+            port=joinPort=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
             float until=Time.realtimeSinceStartup+420; // Whole drill, in seconds.
             bool Late()=>Time.realtimeSinceStartup>until;
             if(drillHost){testSeed="83";HostNorthboundTrial();}
@@ -108,7 +108,7 @@ namespace Minnow
                 if(drillHost && s.Rail<0 && s.BuoyRange>=0 && s.BuoyCrab<NorthboundShip.PerBasket)s.Ripen();
                 bool basket=latest.Get(Me).Hands==HandPose.Crate;
                 // The moments worth a picture. Each is taken once.
-                string step=basket?drillHost?"Live wells":"Basket":s.Rail<0?s.Table>0 && !drillHost?"Sorting table":"":
+                string step=basket?!drillHost?"Basket":(latest.Get(Me).Pos-NorthboundHull.Well(0)).Length()<.5f?"Live wells":"":s.Rail<0?s.Table>0 && !drillHost?"Sorting table":"":
                     s.Pose.Phase is Pots.SetPhase.Released or Pots.SetPhase.Feeding or Pots.SetPhase.Landing?"Pot "+s.Pose.Phase:"";
                 if(step!="" && !File.Exists(Path.Combine(drillDir,step+".png")))
                 {

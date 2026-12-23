@@ -10,7 +10,7 @@
        Marine/, Processing/ and deps/ are pinned to the commits the published results were made with, so their rules
        (for example cutter wear) are older than the game's. Test current rules with Tools/Marine and Tools/Processing. -->
   <ItemGroup>
-    <Compile Include="../../Assets/Minnow/Core/*.cs" Exclude="../../Assets/Minnow/Core/FishFight.cs;../../Assets/Minnow/Core/Grounds.cs;../../Assets/Minnow/Core/Navigation.cs;../../Assets/Minnow/Core/Plotter.cs;../../Assets/Minnow/Core/Bell*.cs;../../Assets/Minnow/Core/Region.Water.cs;../../Assets/Minnow/Core/IceStrait.cs;../../Assets/Minnow/Core/SoundingWater.cs;../../Assets/Minnow/Core/SoundingPlan.cs;../../Assets/Minnow/Core/SoundingArt.cs;../../Assets/Minnow/Core/SoundingLand*.cs"/>
+    <Compile Include="../../Assets/Minnow/Core/*.cs" Exclude="../../Assets/Minnow/Core/FishFight.cs;../../Assets/Minnow/Core/Grounds.cs;../../Assets/Minnow/Core/Navigation.cs;../../Assets/Minnow/Core/Plotter*.cs;../../Assets/Minnow/Core/Bell*.cs;../../Assets/Minnow/Core/Region.Water.cs;../../Assets/Minnow/Core/IceStrait.cs;../../Assets/Minnow/Core/ChartedWater.cs;../../Assets/Minnow/Core/Needle*.cs;../../Assets/Minnow/Core/Sounding*.cs"/>
     <Compile Include="../NetTrial/Trial.cs"/>
   </ItemGroup>
 </Project>

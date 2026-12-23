@@ -123,7 +123,7 @@ namespace Minnow
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
-        // A contract at Bell Bank takes the boat there, and leaving the game puts Gull Inlet back.
+        // A contract at Bell Bank takes the boat and its sharks there, and leaving the game puts Gull Inlet back.
         [UnityTest]
         public IEnumerator SailsToBellBank()
         {
@@ -140,16 +140,26 @@ namespace Minnow
             {
                 Field("slotName").SetValue(trial,slot);
                 trial.HostTestSession();
-                yield return new WaitForSecondsRealtime(2);
                 var company=(Payday)Field("company").GetValue(trial);
+                // The desk depends on the company's random id, and about half of the Bell Bank jobs have sharks. Pick an id that has one
+                // now, before anything is saved or sent, because the id of a saved company can't change.
+                Assert.That(company.Book.Generation==0 && trial.Ledger==null,Is.True,"not saved or sent yet");
+                System.Guid Number(int n)=>new System.Guid(n,7,9,1,2,3,4,5,6,7,8);
+                var id=Number(0); // The company's id.
+                bool Sharks()=>System.Array.Exists(Contracts.Offers(id,2,2,company.Book.Cash,x=>x==Installation.Net || x==Installation.LineKit),
+                    c=>c.Region==RegionId.BellBank && c.Threat==ThreatKind.Sharks);
+                for(int n=1;n<100 && !Sharks();n++)id=Number(n);
+                typeof(Commercial).GetField("Id").SetValue(company.Book.Trade,id);
+                yield return new WaitForSecondsRealtime(2);
                 Assert.That(company.TestGear(Installation.Net,true) && company.TestGear(Installation.LineKit,true) && company.TestDay(2,1),Is.True);
+                int offer=System.Array.FindIndex(company.Book.Offers(),c=>c.Region==RegionId.BellBank && c.Threat==ThreatKind.Sharks);
+                Assert.That(offer,Is.Not.Negative,"the desk worked out above");
                 Field("railChoice").SetValue(trial,RailKit.Longline); // An old pick, which signing must forget.
-                int offer=System.Array.FindIndex(company.Book.Offers(),c=>c.Region==RegionId.BellBank);
-                Assert.That(offer,Is.Not.Negative,"a company with a net is offered Bell Bank");
                 trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer});
                 yield return new WaitForSecondsRealtime(2);
                 Assert.That(Region.Now.Id,Is.EqualTo(RegionId.BellBank));
                 Assert.That(((Watch)Field("sim").GetValue(trial)).Fitted,Is.EqualTo(RailKit.Net),"the kit for herring");
+                Assert.That(((Watch)Field("sim").GetValue(trial)).Threat.Kind,Is.EqualTo(ThreatKind.Sharks),"the sharks the crew signed for");
                 Assert.That(GameObject.Find("Bell Bank"),Is.Not.Null,"her coast is there");
                 Assert.That(trial.inlet.gameObject.activeSelf,Is.False,"Gull Inlet and its shore are gone");
                 Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the quay");
@@ -174,6 +184,53 @@ namespace Minnow
             }
             finally
             {
+                foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            }
+        }
+        // The same for Needle Sound, where the contract also fits the longline to a boat that has both kits.
+        [UnityTest]
+        public IEnumerator SailsToNeedleSound()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
+            string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
+            var bell=Region.Of(RegionId.BellBank); // Closed until the job is signed, so that every desk offers Needle Sound.
+            try
+            {
+                bell.Open=false;
+                Field("slotName").SetValue(trial,slot);
+                trial.HostTestSession();
+                yield return new WaitForSecondsRealtime(2);
+                var company=(Payday)Field("company").GetValue(trial);
+                Assert.That(company.TestGear(Installation.LineKit,true) && company.TestGear(Installation.Net,true) && company.TestDay(3,1),Is.True);
+                int offer=System.Array.FindIndex(company.Book.Offers(),c=>c.Region==RegionId.NeedleSound);
+                Assert.That(offer,Is.Not.Negative,"a company with a longline is offered Needle Sound");
+                trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer});
+                bell.Open=true;
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(Region.Now.Id,Is.EqualTo(RegionId.NeedleSound));
+                var coast=GameObject.Find("Needle Sound");
+                Assert.That(coast,Is.Not.Null,"her coast is there");
+                Assert.That(((Watch)Field("sim").GetValue(trial)).Fitted,Is.EqualTo(RailKit.Longline));
+                Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the quay");
+                var needle=NeedleSound.Map.Stacks[0];
+                trial.vessel.body.rotation=Quaternion.identity;
+                trial.vessel.body.position=(needle.Point-System.Numerics.Vector3.UnitZ*(needle.Radius+16)).U()+Vector3.up*.8f;
+                trial.vessel.body.linearVelocity=new Vector3(0,0,5); // Straight at the first needle, metres a second.
+                yield return new WaitForSecondsRealtime(5);
+                Assert.That(NeedleSound.Map.Clearance(trial.vessel.Pose.Origin),Is.GreaterThan(0),"stopped short of the needle");
+                trial.net.Shutdown();
+                yield return new WaitForSecondsRealtime(1);
+                Assert.That(GameObject.Find("Needle Sound"),Is.Null);
+                Region.Use(RegionId.NeedleSound);
+                yield return null;yield return null;
+                Assert.That(GameObject.Find("Needle Sound"),Is.SameAs(coast),"shown again, not built again");
+            }
+            finally
+            {
+                Region.Use(RegionId.GullInlet);
+                bell.Open=true;
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }

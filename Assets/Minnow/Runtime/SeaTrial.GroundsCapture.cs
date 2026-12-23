@@ -62,7 +62,7 @@ namespace Minnow
             Application.targetFrameRate=60;
             yield return null;
             if(running || net.IsListening || company!=null){EndTake("expected idle practice menu");yield break;}
-            port=udp.ToString();address="127.0.0.1";
+            port=joinPort=udp.ToString();address="127.0.0.1";
             if(captainTake){testSeed=GroundsCrew.Seed.ToString();DynamicTrial();}
             else Connect(false);
             if(!running){EndTake(status);yield break;}

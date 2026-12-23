@@ -13,6 +13,7 @@ namespace Minnow
         public readonly int[][] Triangles=new int[5][];
         public readonly int[] Count=new int[5];
         public int Used {get;private set;}
+        public SeaMotion.Palm Left,Right;                       // The hands last drawn, for the modelled crew to copy.
         bool indexed;
         V across,up;
         int band;
@@ -49,8 +50,9 @@ namespace Minnow
             across=V.Normalize(x);
             up=V.Normalize(V.Cross(forward,across));
         }
-        public void Arm(int side,V shoulder,V elbow,SeaMotion.Palm hand)
+        public void Arm(int side,V shoulder,V elbow,SeaMotion.Palm hand,bool scissors=false)
         {
+            if(side<0)Left=hand;else Right=hand;
             var wrist=hand.Wrist;
             V axis=elbow-wrist;
             float length=axis.Length();
@@ -108,16 +110,17 @@ namespace Minnow
             for(int j=0;j<4;j++)
             {
                 float u=(j-1.5f)*side;
+                float curl=scissors ? j<2 ? 0:1:hand.Curl;      // Scissors: index and middle finger out.
                 float scale=j==3 ? .79f:j==1 ? 1:.92f;
                 var p=wrist+f*(.089f-.004f*Abs(u))+x*(u*.026f);
                 float r=j==3 ? .012f:.014f;
-                V forward=V.Normalize(f+x*(u*.081f*(1-hand.Curl)));
+                V forward=V.Normalize(f+x*(u*(scissors && j<2 ? .22f:.081f)*(1-curl)));
                 Basis(forward,n);
                 Row(p-f*.016f,r*.86f,r,Finish.Rubber,true);
                 Row(p,r,r*1.16f,Finish.Rubber);
                 for(int k=0;k<3;k++)
                 {
-                    float bend=Math.Clamp(hand.Curl+(j-1.5f)*.075f*Sin(PI*hand.Curl),0,1);
+                    float bend=Math.Clamp(curl+(j-1.5f)*.075f*Sin(PI*curl),0,1);
                     float a=.025f+bend*(.49f+.85f*k);
                     V along=forward*Cos(a)-n*Sin(a);
                     Basis(along,n*Cos(a)+forward*Sin(a));

@@ -6,7 +6,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // King crab grounds inside a day's run. Public habitat, like the cod and herring grounds.
-    // shortcut: all three lie in Gull Inlet, give each ground a region before crab opens anywhere else
+    // shortcut: all three lie in Gull Inlet and other regions are poor bottom, give each ground a region before crab opens anywhere else
     public readonly struct CrabGround
     {
         public readonly string Name; // Shown on the pot readout.
@@ -18,6 +18,7 @@ namespace Minnow
             new CrabGround("South shelf",160,-300,60),
             new CrabGround("East hole",390,60,80),
             new CrabGround("Blue reach",560,250,100)};
+        public static bool Here=>Region.Now.Id==RegionId.GullInlet; // The grounds are in the water she sails.
         public static int Nearest(V p) // Index into All. p: world position.
         {
             int best=0;
@@ -267,7 +268,7 @@ namespace Minnow
                 V at=Fishery.Flat(hull.World(NorthboundHull.Launcher));
                 int ground=CrabGround.Nearest(at);
                 Pots[Rail]=new CrabPot{State=CrabPotState.Down,Point=at,Since=clock,
-                    Ground=(byte)(Inlet.Range(at,CrabGround.All[ground].Point)<=CrabGround.Radius?ground+1:0)};
+                    Ground=(byte)(CrabGround.Here && Inlet.Range(at,CrabGround.All[ground].Point)<=CrabGround.Radius?ground+1:0)};
                 Rail=-1;Search(hull,clock);
             }
             else if(Pose.Phase==SetPhase.Secured)
@@ -396,43 +397,59 @@ namespace Minnow
         {
             switch(s.Context(seat,feet,hooks,red,out int arg))
             {
-                case CrabJob.Launch:return "E  Put a pot on the launcher";
+                case CrabJob.Launch:return "E  Put pot on launcher";
                 case CrabJob.Recover:return "E  Lift this pot";
-                case CrabJob.Lead:return s.Pose.Phase==SetPhase.Feeding?"E  Lead the line into the hauler":"E  Shut the table latch";
-                case CrabJob.Sort:return $"E  Sort {s.Table} crab into a basket";
-                case CrabJob.Lower:return "E  Lower the basket to the hold     G  Put down";
+                case CrabJob.Lead:return s.Pose.Phase==SetPhase.Feeding?"E  Lead line into hauler":"E  Shut the table latch";
+                case CrabJob.Sort:return $"E  Sort {s.Table} crab";
+                case CrabJob.Lower:return "E  Lower the basket     G  Put down";
                 case CrabJob.Take:return "E  Take the basket";
-                case CrabJob.Seat:return $"E  Set the basket in well {arg+1}     G  Put down";
+                case CrabJob.Seat:return $"E  Set in well {arg+1}     G  Put down";
                 case CrabJob.Latch:return $"E  Latch well {arg+1}";
                 case CrabJob.Pickup:return "E  Pick up the basket";
                 case CrabJob.Clear:return "E  Clear the return pipe";
                 case CrabJob.Power:return "E  Reset breaker";
                 case CrabJob.Ladder:return arg%2==0?"E  Climb up":"E  Climb down";
             }
-            if(s.Held(seat)>=0)return "Live crab   /   Intake hatch or a free well     G  Put down";
+            if(s.Held(seat)>=0)
+            {
+                // The hatch is on deck and the wells are below. Name the one on this player's level.
+                bool below=Math.Abs(feet.Y-NorthboundHull.Well(0).Y)<Math.Abs(feet.Y-NorthboundHull.Intake.Y);
+                return (below?"Carry to a free well":"Carry to the intake hatch")+"     G  Put down";
+            }
             if(NorthboundShip.AtPots(feet))return s.Rail>=0?Rail(s):s.Table>0?"Clear the sorting table first":hooks && s.Full?"All four baskets are in use":null;
             return null;
         }
         // What the pot at the rail needs next.
         public static string Rail(NorthboundShip s)
         {
-            if(s.TooFast)return "Slow down   /   Under 3 knots";
-            if(!s.Power && s.Pose.Phase!=SetPhase.Set)return "No power   /   Reset the breaker below";
+            if(s.TooFast)return "Slow down to under 3 kn";
+            if(!s.Power && s.Pose.Phase!=SetPhase.Set)return "No power. Reset the breaker below";
             switch(s.Pose.Phase)
             {
-                case SetPhase.Ready:case SetPhase.Tilting:return "Hold LMB + RMB  Tip the pot over the rail";
-                case SetPhase.Rolling:case SetPhase.Released:case SetPhase.Sinking:case SetPhase.Settling:return "Pot going down   /   Stand clear";
-                case SetPhase.Set:case SetPhase.Casting:case SetPhase.Recovering:return "Hold RMB  Throw the hook and pull in the buoy line";
-                case SetPhase.Feeding:return "Lead the line into the hauler from the rail";
+                case SetPhase.Ready:case SetPhase.Tilting:return "Hold LMB + RMB  Tip the pot";
+                case SetPhase.Rolling:case SetPhase.Released:case SetPhase.Sinking:case SetPhase.Settling:return "Stand clear, pot going down";
+                case SetPhase.Set:case SetPhase.Casting:return "Hold RMB  Hook the buoy line";
+                case SetPhase.Recovering:return "Hold RMB  Pull in the buoy line";
+                case SetPhase.Feeding:return "Lead the line into the hauler";
                 case SetPhase.Gate:return "Hauler gate closing";
                 case SetPhase.Power:case SetPhase.Hauling:return "Hold LMB  Haul";
-                default:return s.Pose.Seated?"Shut the table latch from the rail":
+                default:return s.Pose.Seated?"Shut the table latch":
                     s.Pose.LowerTick>=0?"Pot coming down on the table":
                     // The brake takes a new press. LMB still held from the haul does nothing.
-                    s.Winding && s.Pose.BrakeTick<0?"Let go of LMB, then hold it to brake":
-                    "Hold LMB  Brake     RMB  Pull the pot in     Release LMB  Lower";
+                    s.Winding && s.Pose.BrakeTick<0?"Let go first     Hold LMB  Brake":
+                    s.Pose.BrakeTick>=0?"Release LMB  Lower     RMB  Pull in":
+                    "Hold LMB  Brake     RMB  Pull in";
             }
         }
+        // What the pot is doing, short enough for the readout at the top right. Rail tells the two people at the stations what to do.
+        public static string Pot(NorthboundShip s)=>s.TooFast?"Too fast, slow down":!s.Power && s.Pose.Phase!=SetPhase.Set?"No power":s.Pose.Phase switch{
+            SetPhase.Ready or SetPhase.Tilting=>"On the launcher",
+            SetPhase.Rolling or SetPhase.Released or SetPhase.Sinking or SetPhase.Settling=>"Going down",
+            SetPhase.Set=>"Buoy ready to hook",
+            SetPhase.Casting or SetPhase.Recovering=>"Catching the buoy line",
+            SetPhase.Feeding or SetPhase.Gate=>"Line to the hauler",
+            SetPhase.Power or SetPhase.Hauling=>"Coming up",
+            _=>s.Pose.Seated?"On the table, not latched":s.Pose.LowerTick>=0?"Coming down on the table":"Swinging to the table"};
         public static string Water(NorthboundShip s)=>!s.Power?"No power":s.Blocked?"Return pipe blocked":"Running";
     }
 

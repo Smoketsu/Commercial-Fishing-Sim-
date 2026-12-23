@@ -28,7 +28,7 @@ namespace Minnow
         {
             if(Grounds==null)Fishing.Disturb(slot,false);
             else if(claimsByRail[n]!=0)ReleaseFish(n);
-            else if(sourceId[n]>0)Grounds.Groups[sourceId[n]].Alarm=.6f;
+            else if(sourceId[n]>0)Grounds.Groups[sourceId[n]].Alarm=.2f;
         }
         readonly FightState[] fights=new FightState[6];
         public FightState FightAt(int rail)=>fights[rail];
@@ -134,8 +134,10 @@ namespace Minnow
                 case FishAction.Strike:
                     if(r.Phase==RodPhase.Waiting)
                     {
-                        if(RodMotion.Age(r,n)>=RodMotion.Impact) Miss(n,r.Source);
-                        r.Clear(RodPhase.Missed);return true;
+                        // Too early: the fish backs off and takes up to a second longer. The cast stays in the water.
+                        int landed=r.WaitTicks(n)-(int)MathF.Ceiling(RodMotion.Impact/Motor.Dt); // Timer when the float hit the water.
+                        if(r.Timer>landed) return false;
+                        r.Timer=(ushort)Math.Min(landed,r.Timer+50);r.Revision++;return true;
                     }
                     if(r.Phase!=RodPhase.Dip) return false;
                     fights[n]=default;

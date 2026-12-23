@@ -90,7 +90,7 @@ partial class Test
                 Assert(v.Held(mate) == 0);
                 Send(Work.Park, A, mate);
                 w.Crew[0].Board(new V(1.45f, 0, -4.85f));
-                d.Input[0] = new Command { Yaw = 190, Pitch = 12 };
+                d.Input[0] = new Command { Seq = 1, Yaw = 190, Pitch = 12 };
                 Step(1);
                 w.Act(0, ActionKey.Use, Picture.Pose(d.Tick));
                 w.Act(mate, ActionKey.Overboard, Picture.Pose(d.Tick));

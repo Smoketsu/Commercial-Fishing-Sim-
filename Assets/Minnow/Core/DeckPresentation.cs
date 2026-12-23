@@ -29,7 +29,7 @@ namespace Minnow
             return $"{speed:F2} kn";
         }
         public static int Estimate(CatchHold h)=>Harbor.Secured(h)+Harbor.Price(h.CurrentCents,false);
-        public static string Side(Frame hull,V person)=>hull.Local(person).X<0 ? "Port":"Starboard";
+        public static string Side(Frame hull,V person)=>hull.Local(person).X<0 ? "left":"right";
         public static int Arrow(float right,float ahead)=>
             (8+(int)MathF.Round(MathF.Atan2(right,ahead)*4/MathF.PI))%8;
         public static DeckLayout.Box Meter(float width,float height)

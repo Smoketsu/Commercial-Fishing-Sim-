@@ -21,6 +21,7 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 - Anyone may look. Only the captain can spend company money, with the same review and confirm steps as before. The host still decides every purchase.
 - The catch is still sold from the boat: **M** ties up, holding **H** sells.
 - There is no clock in port. Walking earns and costs nothing.
+- Anyone who falls between the quay and the boat stays in that gap, squeezed between the two, and can swim or be hauled along it to a ladder.
 - Anyone who falls in can swim to the yellow ladder, or press **R** to be put back on the quay.
 - When the captain departs, everyone still on the quay is brought aboard. The depart button says how many that is.
 - If a save fails, the desk comes back for everyone until the host retries.
@@ -43,7 +44,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Mode.Ashore` | `Motor.cs` | On foot in port, on the quay or on the moored boat. Added last, so older numbers keep their meaning. |
-| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 90 for ordinary builds, 91 for commercial builds, 92 for test companies. Practice modes have no port and keep theirs. |
+| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 236 for ordinary builds, 237 for commercial builds, 240 for test companies. Practice modes have no port and their own numbers. |
 | `Sailor.Afoot` | `Motor.cs` | Walking, at sea or in port. Used for steps, arms and eye height. |
 | `Stop` | `Quayside.cs` | The places that open part of the desk. |
 | `Top`, `Landing` | `Quayside.cs` | Height of the quay and gangway planks above flat water, 0.702 and 0.75 m. |
@@ -54,6 +55,8 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | `Moored` | `Quayside.cs` | Where each boat's deck origin lies in port. |
 | `Stile`, `StileX`, `StileHalf` | `Quayside.cs` | Steps over the Blue Heron's stern: each tread's edges and height, their middle and half width, in deck metres. |
 | `Foot`, `Head` | `Quayside.cs` | Water and quay ends of the rescue ladder. |
+| `wet`, `clear` | `InletShore.cs` | In `Swimmer`: the swimmer's place moved clear of the land, then clear of the boat as well. When both do not fit, the swimmer goes halfway between them. |
+| `side`, `Beside` | `Watch.cs` | In `StepRing`: how far from the middle of the boat the ring clears her side (2.74, 3.81 or 5.05 m), and whether a hauled ring is that close beside her. There, up to half a metre ahead of her bow (7.65, 10.1 or 17.9 m from her middle), it passes between her and the quay. Within 1 m of the stern ladder and 12 cm inside `side` it is crossing behind her, and stays astern even when she backs. |
 | `Stops`, `Reach` | `Quayside.cs` | Name and standing place of each stop, and how near is near enough, 1.3 m. |
 | `Props` | `Quayside.cs` | Solid things on the quay, measured from the berth. |
 | `Spot` | `Quayside.cs` | A clear place on the quay for each crew slot. |
@@ -67,7 +70,8 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | `Display` | `Quayside.cs` | Where her deck origin lies and which way she points. |
 | `ShowLeft`, `ShowRight`, `ShowAft`, `ShowFore` | `Quayside.cs` | Edges of the platform to her stern, metres from the berth. |
 | `ladders` | `Quayside.cs` | Deck and hold ends of her two inside ladders, in her deck metres. |
-| `Below`, `Ladder` | `Quayside.cs` | Whether a person is in a hold, and the far end of a ladder within reach (1.1 m). |
+| `Below`, `Ladder` | `Quayside.cs` | Whether a person is in a hold, and the far end of a ladder within reach (1.1 m on the Blue Heron). |
+| `reach` | `Quayside.cs` | How close to an end of a Northbound ladder the feet must be, .8 m as at sea. Her ladder ends are `NorthboundHull.Ladders`. |
 | `Around` | `Quayside.cs` | Keeps swimmers out of her hull. |
 | `ShipView.Display` | `ShipView.cs` | Lays her model at the quay, or gives it back to the crew's boat. |
 | `tryKit` | `SeaTrial.Harbor.cs` | Kit this player asked to see. Cleared when the crew returns to port. |

@@ -6,30 +6,30 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // Freezing trips in the main game. Core/IceStrait owns the ice on the host.
-    // This file starts the Ice Strait practice, carries orders and ice between players, and shows keys and prompts.
+    // This file starts the Ice Strait practice, freezes the trips of contracts that ask for it, carries orders and ice between players, and shows keys and prompts.
     public sealed partial class SeaTrial
     {
-        public const ushort IcePracticeProtocol=37;
+        public const ushort IcePracticeProtocol=244;
         bool iceRequest;              // The next connection is the Ice Strait practice. Set only while Connect runs.
         bool icePractice;             // Hosting or joining that practice, without a company.
         IceState iceSeen;             // What this screen knows about the ice. Null on a trip without any.
         BoatIceView iceView;          // Ice and tools on deck. Built the first time ice is seen.
+        public Material[] iceSurfaces; // Textures of Ice Strait, in the order of IceArt.Surfaces, set when the scene is generated. Older scenes get flat colours.
         IceScenery iceCoast;          // Shores, bergs and pier. Built on the first visit.
         AudioClip breakIce,ringMetal; // A mallet on ice and on bare steel.
         float nextIceWork;            // Unscaled time in seconds when a held button may act again.
 
         // Spray freezes to the boat on this trip. Host only.
-        // shortcut: only the practice freezes, add the signed contract's weather when contracts carry one.
-        bool Freezing=>icePractice;
+        bool Freezing=>icePractice || company!=null && company.Book.Contract.Weather==TripWeather.Freezing;
         IceState IceNow=>iceSeen!=null && iceSeen.Sea==latest.Epoch && iceSeen.Attached.Length==BoatIce.Plan.Patches.Length?iceSeen:null;
         public IceState LatestIce=>iceSeen;
 
-        // heron: sail the Blue Heron instead of Tin Minnow.
-        public void HostIceTrial(bool heron)
+        public void HostIceTrial(Boat boat)
         {
+            if(boat==Boat.Northbound && !HasNorthbound){status="Generate the Northbound's model first";return;}
             if(!int.TryParse(testSeed,out practiceSeed)){status="Enter an integer seed";return;}
             dynamicPractice=true;iceRequest=true;
-            Connect(true,boat:heron?Boat.BlueHeron:Boat.TinMinnow);
+            Connect(true,boat:boat);
             iceRequest=false;
         }
         // Guests learn which boat it is from the first ice they receive.
@@ -73,7 +73,11 @@ namespace Minnow
         public void ReadIce(byte[] data)
         {
             if(net.IsServer || data==null)return;
-            if(icePractice && data.Length>IceState.BoatByte)FitBoat((data[IceState.BoatByte]&IceState.BigBit)!=0?Boat.BlueHeron:Boat.TinMinnow);
+            if(icePractice && IceState.BoatOf(data) is Boat boat)
+            {
+                if(boat==Boat.Northbound && !HasNorthbound){status=HostNorthbound;net.Shutdown();return;}
+                FitBoat(boat);
+            }
             var next=IceState.Read(data);
             if(next!=null && (iceSeen==null || next.Tick>iceSeen.Tick && next.Sea>=iceSeen.Sea))iceSeen=next;
         }
@@ -116,14 +120,15 @@ namespace Minnow
             if(aim<0 && (h.Has || Deck.Big) && !string.IsNullOrWhiteSpace(fallback))return fallback;
             return IceGuide.Hint(s,h,aim,self.Pos)??fallback;
         }
+        // The deck, net and longline readouts share the column and start below these two.
         void IceHud(float w)
         {
             var s=IceNow;
             if(s==null || chartOpen || wheel || latest.Fishing.Busy(Me))return;
             const float width=316; // Same column width as the voice and caption tiles.
             string load=IceGuide.Load(s,out bool heavy),sky=IceGuide.Sky(s,out bool wet);
-            Tile(w-width-18,96,width,32,load,heavy?honey:seaGlass,DeckIcon.None,16);
-            Tile(w-width-18,133,width,32,sky,s.Wash!=0?signalRed:wet?honey:seaGlass,DeckIcon.None,16);
+            Tile(w-width-18,96,width,32,load,heavy?honey:seaGlass,DeckIcon.Ice,16);
+            Tile(w-width-18,133,width,32,sky,s.Wash!=0?signalRed:wet?honey:seaGlass,DeckIcon.Ice,16);
         }
         void ShowIce(Sailor self)
         {
@@ -140,16 +145,15 @@ namespace Minnow
             if(clip)Spot(clip,latest.At(slot).Pos+V.UnitY,.8f,Bus.Gear,null);
         }
         bool HoldingIceTool{get{var s=IceNow;int seat=LineSeat()-1;return s!=null && seat>=0 && s.Hands[seat].Has;}}
-        // Swaps Gull Inlet's coast for this one. Runs before Gull Inlet's scenery is drawn.
-        // shortcut: only the practice swaps, use the region switch for contracts once it is merged.
+        // Shows this coast while the boat is here. Kept once built, because building it again would take seconds.
         void ShowIceCoast()
         {
-            if((iceCoast!=null && iceCoast.Shown)==icePractice)return;
-            if(iceCoast==null)iceCoast=new IceScenery();
-            iceCoast.Show(icePractice);
-            if(!inlet)return;
-            inlet.scenery=!icePractice;
-            foreach(var solid in inlet.GetComponentsInChildren<Collider>(true))solid.enabled=!icePractice;
+            bool here=Region.Now.Id==RegionId.IceStrait;
+            if((iceCoast!=null && iceCoast.Shown)==here)return;
+            if(iceCoast==null)iceCoast=new IceScenery(iceSurfaces);
+            iceCoast.Show(here);
         }
+        // The crew may be on its way here, so have the coast ready.
+        void ExpectIceCoast(){if(iceCoast==null)IceScenery.Prepare();}
     }
 }

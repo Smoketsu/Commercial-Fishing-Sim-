@@ -107,6 +107,7 @@ namespace Minnow
             var frame=display.Hull;
             var rotation=s.Local ? frame.Rotation.U():Quaternion.identity;
             if(s.Mode!=Mode.Climbing) rotation*=Quaternion.Euler(0,yaw,0);
+            if(CanHand(s,eye,rotation)) return;
             armRenderer.transform.SetPositionAndRotation(eye,rotation);
             SeaMotion.Pair(oilskins,s.Mode,b.phase,b.weight,b.air,
                 SeaMotion.Compression(Time.time-b.landing,b.impact)*26,b.swim,b.effort,
@@ -119,7 +120,7 @@ namespace Minnow
         void CrewSleeves(int i,bool active)
         {
             var renderer=suitRenderers[i];
-            if(!renderer || renderer.enabled==active) return;
+            if(!renderer || renderer.enabled==active || view.Figure(i)) return; // The modelled crew keep their own sleeves on.
             renderer.enabled=active;
             for(int k=i*2;k<i*2+2;k++) sleeves[k].gameObject.SetActive(!active);
         }

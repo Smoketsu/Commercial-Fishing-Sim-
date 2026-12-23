@@ -57,7 +57,7 @@ namespace Minnow
             netCrew=new NetCrew();
             QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
             yield return null;
-            port=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
+            port=joinPort=udp.ToString();address="127.0.0.1";skipper=drillHost?"DrillHost":"DrillGuest";
             float until=Time.realtimeSinceStartup+900; // Whole drill, in seconds.
             bool Late()=>Time.realtimeSinceStartup>until;
             void Join(){if(drillCompany)Connect(false);else Connect(false,netRig:true,catching:true);}

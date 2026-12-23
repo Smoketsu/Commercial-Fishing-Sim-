@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Unity.Netcode;
 using UnityEngine;
@@ -39,6 +40,8 @@ namespace Minnow
         }
         bool Sailing=>!returnClock.Active && (company==null || (!company.Frozen && company.Book.Stage==TripStage.Sailing));
         PortView ScreenState=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.RecoveryClock.Active,board);
+        // The same, but still the desk while a report and its snapshot arrive apart in port.
+        PortView ShownScreen=>ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
         bool AtPier=>ScreenState==PortView.Desk;
         Training SkillsOf(ulong id)
         {
@@ -48,7 +51,7 @@ namespace Minnow
             return null;
         }
         int DockSkill=>SkillsOf(latest.Pilot)?.Bonus(Talent.SoftDock)??0;
-        int ExposureFor(ulong id)=>Danger.Exposure+(SkillsOf(id)?.Has(Gear.Coat)==true ? 250:0);
+        int ExposureFor(ulong id)=>Danger.Exposure-(SkillsOf(id)?.Has(Gear.Coat)==true ? 250:0);
         public Company Ledger=>board;
 
         void PrepareProfile()
@@ -177,6 +180,8 @@ namespace Minnow
                     sim.FitNet(false);sim.FitLine(false);
                     if(rail==RailKit.Net)sim.FitNet(true,true);else sim.FitLine(rail==RailKit.Longline);
                     sim.EnableGrounds(company.Book.Last.Seed);
+                    // The sharks of a signed contract, on every day of it. Only Tin Minnow's net draws them, so other gear meets none.
+                    if(rail==RailKit.Net)sim.Threat=Threat.Start(company.Book.Contract.Threat,company.Book.Last.Seed);
                     for(int slot=0;slot<6;slot++) sim.Duties[slot]=company.WorkFor(sim.Crew[slot].Id);
                 }
                 else
@@ -202,6 +207,7 @@ namespace Minnow
                     sim.Reset();
                 }
                 ReturnWeather();
+                ocean.Settle();
                 Moor(after==TripStage.Sailing);
                 epoch++;
             }
@@ -289,6 +295,7 @@ namespace Minnow
             if(board!=null && board.Lines!=next.Lines) saleHeld=0;
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
+            if(board.Contract.Region==RegionId.IceStrait || board.Offers().Any(o=>o.Region==RegionId.IceStrait))ExpectIceCoast();
             // Host and guests change boats on the same report, so both see her at the dock as soon as she is bought.
             FitBoat(BoatFor(board,board.Rail));
             Region.Use(Waters(board));

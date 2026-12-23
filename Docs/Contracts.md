@@ -2,7 +2,7 @@
 
 Contract one is always the same. From contract two, the game writes three offers for the crew to choose from. This page is for anyone adding a region, a fish or a threat.
 
-**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet and Bell Bank are open. Freezing weather and sharks are saved with a contract but do nothing in the main game yet.
+**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet, Bell Bank, Needle Sound and [Ice Strait](Ice-Strait.md) are open. Bell Bank herring jobs for Tin Minnow's net can have [sharks](Sharks.md). Ice Strait contracts have freezing weather, which puts ice on the boat.
 
 **Turn it off:** set `Career` to false in [Payday.cs](../Assets/Minnow/Core/Payday.cs). Ordinary companies then stop after contract one, as before. A company already past it still opens and goes on.
 
@@ -11,7 +11,7 @@ Contract one is always the same. From contract two, the game writes three offers
 `Contracts.Offers` uses the company's saved id and the contract number as its seed. Every computer gets the same offers, and they are the same after a reload.
 
 1. List every open region with every catch it holds, and drop those the company has no gear for and cannot buy gear for.
-2. Pick three. The first needs no purchase. The others prefer a new region, then a new fish.
+2. Pick three. The first needs no purchase. The second prefers a new region, and both prefer a new fish.
 3. Give each one 2 to 4 days, weather from the region's list, and at most one threat.
 4. Set the quota from the design's curve: $1,200, $1,600, $2,300, $3,200 and $4,400 for four crew and three days, then 10% more each time. Crew size changes it as before, and so does the number of days.
 5. Lower the quota if it is above seven eighths of what the gear brings on good days in that region. Contract one asks up to 87% of a full Tin Minnow, so no offer asks for a larger share than that. This changes no price.
@@ -49,12 +49,23 @@ In the company game the contract picks the region. The host switches as the trip
 ## Bell Bank
 
 - Herring only, so it is offered to companies that own a net or the Blue Heron, or can buy one.
-- The nearer herring school is about 5 minutes 20 seconds from the quay at 4.6 m/s. That leaves about 9 minutes of the day for fishing, so `Share` is 50. This is worked out from the chart, not measured with players.
+- Three herring schools of 32 lie on the way out: Quay reach, Middle sound and Pair approach, about 50 seconds, 1 minute 40 and 2 minutes from the quay at 4.6 m/s. The two big grounds, West lip and Outer rib, are 5 minutes 40 and 6 minutes 20 out. This is worked out from the chart, not measured with players. `Share` is still 50, from when only the far grounds held feeding herring.
+- In `BellWater.Open`, `Far` is the number of herring grounds the practice already had, and `first` is the number of the first school near the quay. The practice does not get the near schools.
 - Its feeding herring stay within 23 m of their charted grounds. In the separate practice they roam further and swim too fast for Tin Minnow's net. The practice is unchanged.
 - The coast, quay, reef, bells and buoys are the practice's own. The practice's sky, fog and night return are not used.
 - Open **Minnow → 1 Generate and open Sea Trial** again to give the quay its textures. An older scene shows flat colours.
 
+## Needle Sound
+
+- Cod and halibut, so it is offered from contract three to companies that own the longline kit or can buy it. The Blue Heron's net cannot catch either fish, so her crews are not sent here.
+- Three cod grounds and two halibut grounds. The nearest cod are 190 m from the quay, and the nearest halibut 730 m, which is under three minutes at 4.6 m/s. Mackerel for the rods sit beside them. `Share` is 90, worked out from the chart, not measured with players.
+- A scripted crew sets and hauls one line on every ground in `Tools/Longline`.
+- The map is data: [NeedleSound.cs](../Assets/Minnow/Core/NeedleSound.cs) lists coasts, needles and grounds, and [ChartedWater.cs](../Assets/Minnow/Core/ChartedWater.cs) turns any such list into water. A new region can use it instead of writing its own water.
+- [NeedleArt.cs](../Assets/Minnow/Core/NeedleArt.cs) builds the cliffs, needles, lighthouse and works from the same map, so scenery and shore cannot drift apart. Dark columns that lean, curve and break off fill the lower half of the two harbor walls. Heavy rough rock hangs over them, with bays, three sea caves and grass on top. Farther out, columns form a lower band, as on Staffa. Other stretches and the island are steep, bare brown rock, broken into slabs and ledges under a grass cap, as on Heimaey. On the mainland that rock steps back in bays with beaches or low rock at the foot, and three deep gullies cut it from top to bottom. The charted shore stays where it was, and every loose stone lies fully inside it. The needles have ledges, clefts and bird stains, after Stac Lee and Súlnasker, and the birds around them are still scenery. The whole coast is 398,000 triangles; keep it under 400,000. The columns have a fixed share, and loose rocks fill whatever is left, so detail added elsewhere leaves fewer of them. The same file paints its 32 surfaces, which are baked when the scene is generated, so **generate the scene again** or the coast stays plain grey. Astra designed the coast, working from photos of both places.
+
 ## Kit for the contract
+
+The herring grounds of Gull Inlet are stocked on trips with Tin Minnow's net and on every trip of the Blue Heron.
 
 Signing a contract fits the kit its fish needs, when the company owns it: the net for herring, the longline for cod and halibut. The captain can change it at the desk between days, and that pick lasts until the contract ends. A reload forgets the pick, so the desk also offers the change before a day is replayed.
 
@@ -64,7 +75,7 @@ Add a row to `CatchPlan.All` in [Contracts.cs](../Assets/Minnow/Core/Contracts.c
 
 ## Add a threat
 
-Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the design gives it. Leave `Ready` false until it works in the main game.
+Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the design gives it. Leave `Ready` false until it works in the main game. If only some gear can meet it, say so where `Contracts.Offers` picks the threat, as it does for sharks. `PortTransition` in SeaTrial.Payday.cs starts it at departure.
 
 ## Names and values
 
@@ -79,6 +90,18 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Region.Bare`, `BellWater.Bare` | Region.cs, BellWater.cs | Metres to the nearest reef, buoy or map edge, which have no collision shape. The boat's middle stays 6.3 m off them in Tin Minnow and 10 m in the Blue Heron, so no part of the hull reaches them |
 | `BellPractice.Visit`, `Present` | BellPractice.Visit.cs | Builds Bell Bank's coast for the main game, and moves its buoys, bells and quay |
 | `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Quay, set when the scene is generated |
+| `NeedleSound.Map`, `Pier` | NeedleSound.cs | The region's water, and its pier outline |
+| `ChartedWater.Land`, `Stacks` | ChartedWater.cs | Coast outlines, and round rocks with `Radius` at the waterline and `Tall` above it, in metres |
+| `ChartedWater.Bottom`, `Herring`, `Banks` | ChartedWater.cs | Longline, net and rod grounds. The first of each list is the easiest |
+| `ChartedWater.Floor` | ChartedWater.cs | Depth away from the shores, metres |
+| `ChartedWater.Clearance`, `Shore` | ChartedWater.cs | Metres to the nearest coast, rock or chart edge, and the same without the edges |
+| `NeedleArt.Pieces` | NeedleArt.cs | Scenery meshes. Each has a `Surface`, and `Points`, `Normals` and `Uv` with three entries for every triangle |
+| `NeedleArt.Surfaces`, `Maps`, `Lamp` | NeedleArt.cs | Names of the 32 textured surfaces, the maker of one surface's colour, normal and mask maps, and the colour that glows |
+| `NeedleArt.Rim` | NeedleArt.cs | A needle's outline for its wall |
+| `SeaTrial.needleSurfaces` | SeaTrial.Region.cs | The baked materials, in the order of `NeedleArt.Surfaces` |
+| `NeedleView.Visit` | NeedleView.cs | Builds the coast in the game, with walls that stop boats and swimmers |
+| `SeaTrial.needle` | SeaTrial.Region.cs | Needle Sound's coast once it is built. Hidden between trips and shown again, so only the first trip there waits for the meshes |
+| `SeaTrial.coast`, `coastOf` | SeaTrial.Region.cs | The coast on show, and the region it was built for |
 | `Commercial.KitFor` | Commercial.cs | The kit for a contract's fish, or the captain's last pick |
 | `SeaTrial.railChoice`, `NextRail` | SeaTrial.Payday.cs | The captain's pick, and the kit that will be fitted next. Host only |
 | `SeaTrial.KitPick` | SeaTrial.Desk.cs | The captain's button to change the kit |
@@ -92,6 +115,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear or boat to buy first, and whether it needs the Blue Heron |
 | `Contract.Region`, `Fish`, `Days`, `Target`, `Weather`, `Threat` | Contracts.cs | What the crew signs |
 | `Contracts.Desk`, `PlanFor` | Contracts.cs | Offers as the crew sees them after shopping, and the gear this company would use for one |
+| `Company.LockerOpen` | Payday.cs | Crew may train and buy their own gear: before the first trip, between days, and between contracts |
 | `Company.Equipped(offer)` | Payday.cs | The company owns gear that can reach this offer's quota, so it can sign |
 | `Payday.MaxWage` | Payday.cs | 10,000, the most dollars one person can be paid for a day |
 | `Payday.TestStartLimit` | TestCompany.cs | 2,000,000, the most dollars a test company may have begun with, counting money added later |
@@ -124,4 +148,6 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 
 ## Checks
 
-`dotnet run -c Release --project Tools/Checks -- only Contract`, `only Region` and `only Career`. The last one opens four real saves from the version before this, and plays 30 contracts in a row.
+`dotnet run -c Release --project Tools/Checks -- only Contract`, `only Region` and `only Career`. The last one opens four real saves from the version before this, plays 30 contracts in a row, and runs `CareerWhole`.
+
+`CareerWhole` plays one ordinary company with two, four and six crew from its first day until it clears a crab contract. It buys the net, the Blue Heron and the Northbound, works Gull Inlet, Bell Bank and Ice Strait, pays everyone $25 a day, uses the lockers, and reopens the save after every step. On the first day of each job a scripted crew really catches fish of the kind the contract asks for. Tin Minnow's rods use a ready-filled chest instead. The rest of each day is topped up to seven eighths of `CatchPlan.Day`, the most any contract asks. It does not test the longline kit, sailing time, or anything drawn by Unity.
