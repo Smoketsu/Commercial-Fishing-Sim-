@@ -7,8 +7,11 @@ namespace Minnow
     {
         public Material[] bellSurfaces; // Textures of Bell Quay, set when the scene is generated. Older scenes get flat colours.
         public Material[] needleSurfaces; // The same for Needle Sound, in the order of NeedleArt.Surfaces.
-        MonoBehaviour coast;            // The coast on show: a BellPractice or a NeedleView. Null in Gull Inlet.
+        public Material[] soundingSurfaces; // The same for The Sounding: SoundingArt.Surfaces, then SoundingLand.Surfaces.
+        MonoBehaviour coast;            // The coast on show: a BellPractice, a NeedleView or a SoundingView. Null in Gull Inlet.
         NeedleView needle;             // Needle Sound's coast, once built. Hidden between trips, because building its meshes takes long enough to notice.
+        SoundingView sounding;          // The Sounding's coast, kept the same way.
+        float sight;                    // How far the camera sees in every other region, metres. 0 until The Sounding is first shown.
         RegionId coastOf;               // Region that coast was built for. Gull Inlet when there is none.
         // Where the boat is. Between trips every company lies in Gull Inlet, whose quay has the shops. b: the company.
         static RegionId Waters(Company b)=>b.Stage==TripStage.Sailing?b.Contract.Region:RegionId.GullInlet;
@@ -18,14 +21,21 @@ namespace Minnow
             if(coastOf!=Region.Now.Id)
             {
                 if(needle)needle.gameObject.SetActive(Region.Now.Id==RegionId.NeedleSound);
-                if(coast && coast!=needle)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
+                if(sounding)sounding.gameObject.SetActive(Region.Now.Id==RegionId.TheSounding);
+                if(coast && coast!=needle && coast!=sounding)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
                 coastOf=Region.Now.Id;
                 coast=coastOf switch
                 {
                     RegionId.BellBank=>BellPractice.Visit(ocean,eyes,bellSurfaces),
                     RegionId.NeedleSound=>needle?needle:needle=NeedleView.Visit(needleSurfaces),
+                    RegionId.TheSounding=>sounding?sounding:sounding=SoundingView.Visit(soundingSurfaces),
                     _=>null
                 };
+                // Seward's mountains stand up to 15 km off, so the camera sees farther there and the air is clearer in good weather.
+                bool far=coastOf==RegionId.TheSounding;
+                if(far && sight==0)sight=eyes.farClipPlane;
+                if(sight>0)eyes.farClipPlane=far?SoundingView.Sight:sight;
+                ocean.Clear(far?4:1);
             }
             if(coast is BellPractice bell && bell)bell.Present(latest.Tick*Motor.Dt,latest.Hull.Origin,EnvironmentGain);
         }

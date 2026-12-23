@@ -13,6 +13,7 @@ namespace Minnow
                 RegionId.BellBank=>BellWater.Map,
                 RegionId.NeedleSound=>NeedleSound.Map,
                 RegionId.IceStrait=>IceStrait.Map,
+                RegionId.TheSounding=>SoundingMap.Map,
                 _=>null
             };
             if(Water!=null){Coast=Water.Clearance;Bare=Water.Bare;}
