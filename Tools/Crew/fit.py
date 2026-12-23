@@ -112,7 +112,7 @@ def main():
         for pose, face in ((p, f) for p in POSES for f in FACES):
             r, nod = body_pose(b, bones[name], pose, face); loose = {}; h = head_pose(face, nod, b.swing); lifts[face].add(round(max(0, b.swing[0] + 1.1 * nod + FACES[face][0] * .6)))
             for (piece, part), (v, t, w) in tops.items():
-                kind = "beard" if piece in ("beard_beard", "beard_goatee") else "hair" if piece.startswith("hair") or piece == "hat_souwester" else "mouth" if part in ("tongue", "teeth", "lips") else None
+                kind = "beard" if piece.startswith("beard_") else "hair" if piece.startswith("hair") or piece == "hat_souwester" else "mouth" if part in ("tongue", "teeth", "lips") else None
                 if kind: loose[piece, part] = kind, (np.c_[h.skin(v, w) * wide + mid, np.ones(len(v))] @ r.M["head"].T)[:, :3], t
             for outfit in bodies.OUTFITS:
                 cloth = [tree(r.skin(v, w), t) for (f, piece, part), (v, t, w) in parts.items() if f == name and piece == "outfit_" + outfit and part in CLOTH]
