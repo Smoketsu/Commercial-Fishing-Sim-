@@ -69,6 +69,8 @@ wet=contains_xy(union_all([g.buffer(0) for o,g in load('land') if o['cls']=='wet
 roads=[(o,g) for o,g in load('segment') if o['sub']=='road' and g.geom_type=='LineString']
 hard=union_all([g.buffer(5) for o,g in roads if o['cls'] not in('path','footway','track','steps')]);K[contains_xy(hard,E,N)&~sea]=ROAD;K[lakes]=LAKE
 wood=(K==FOREST)&(inl>20);H+=np.where(wood,np.minimum(inl/12,7)+gaussian_filter(rng.normal(size=H.shape),1.2)*7,0) # treetops
+rim=np.minimum(np.minimum(E-NE,NE+NS-E),np.minimum(N-NN,NN+NS-N)) # metres to the edge of the near square
+H-=np.clip((130-rim)/130,0,1)*60*np.clip((H-40)/60,0,1)       # its hills sink under the far mountains there, so no corner sticks out
 np_,nh,nf=tin(H,NE,NN,S,2.6,lambda c:(c[:,2]>-3000))
 # --- far: the bay's mountains
 S2=104;E2,N2=np.meshgrid(np.arange(FE,FE+FS+1,S2),np.arange(FN,FN+FS+1,S2))
