@@ -58,7 +58,7 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Threat.Bait` | yes or no | The net holds fish they can reach |
 | `Threat.Hungry` | yes or no | A thrown fish would draw them off now. Decides the **G** prompt |
 | `Contract.Threat` | none or sharks | What the crew signed for. Set by `Contracts.Offers`, and read at each departure in `Runtime/SeaTrial.Payday.cs` |
-| `Protocol`, `TestProtocol` | 259, 260 with `MINNOW_COMMERCIAL`, 263 for test companies | Network versions. New numbers, because host and guest each work out the offers, and these now name sharks |
+| `Protocol`, `TestProtocol` | 268, 269 with `MINNOW_COMMERCIAL`, 272 for test companies | Network versions. New numbers, because host and guest each work out the offers, and these now name sharks |
 
 ### Adding another threat
 
