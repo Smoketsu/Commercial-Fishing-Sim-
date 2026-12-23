@@ -49,7 +49,8 @@ In the company game the contract picks the region. The host switches as the trip
 ## Bell Bank
 
 - Herring only, so it is offered to companies that own a net or the Blue Heron, or can buy one.
-- The nearer herring school is about 5 minutes 20 seconds from the quay at 4.6 m/s. That leaves about 9 minutes of the day for fishing, so `Share` is 50. This is worked out from the chart, not measured with players.
+- Three herring schools of 32 lie on the way out: Quay reach, Middle sound and Pair approach, about 50 seconds, 1 minute 40 and 2 minutes from the quay at 4.6 m/s. The two big grounds, West lip and Outer rib, are 5 minutes 40 and 6 minutes 20 out. This is worked out from the chart, not measured with players. `Share` is still 50, from when only the far grounds held feeding herring.
+- In `BellWater.Open`, `Far` is the number of herring grounds the practice already had, and `first` is the number of the first school near the quay. The practice does not get the near schools.
 - Its feeding herring stay within 23 m of their charted grounds. In the separate practice they roam further and swim too fast for Tin Minnow's net. The practice is unchanged.
 - The coast, quay, reef, bells and buoys are the practice's own. The practice's sky, fog and night return are not used.
 - Open **Minnow → 1 Generate and open Sea Trial** again to give the quay its textures. An older scene shows flat colours.
