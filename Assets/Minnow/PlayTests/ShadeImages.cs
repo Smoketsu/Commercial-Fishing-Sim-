@@ -17,7 +17,7 @@ namespace Minnow
     public sealed class ShadeImages
     {
         const int W=1920,H=1080;                        // Size of a picture, pixels.
-        static readonly float[] Lifts={1,2,3};          // Multipliers of the soft light. 1 is the game today.
+        static readonly float[] Lifts={1,2,3,6};        // Multipliers of the soft light. 1 is the game today. 6 is only there in case 3 is still too dark.
         IndirectLightingController shade;               // Holds the multiplier in use.
         GameObject holder;                              // Carries the volume that applies it.
         RenderTexture target;                           // What the test's camera draws into, so no screens or labels show.
