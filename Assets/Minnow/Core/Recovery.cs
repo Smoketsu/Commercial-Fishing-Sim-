@@ -61,17 +61,18 @@ namespace Minnow
 
         public static Recovery Sample(ReturnKind kind,float time,int side)
         {
+            // Heights are as on flat water. ShowReturn adds the real waves under each boat, so none hangs over a trough.
             float t=kind==ReturnKind.Sinking ? time-ReturnClock.SinkTicks*Motor.Dt:time;
             var s=new Recovery{TowTime=t,TugRotation=Quaternion.Identity,Home=kind==ReturnKind.Late};
             float afloat=Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float); // Height of her deck above flat water.
+            float laden=Deck.Pick(.25f,0,0);                 // Metres Tin Minnow sits deeper while she is towed or runs home. Empty, her bottom edge is only 11 cm under and shows in every trough.
             float size=Deck.Pick(1,1.35f,2.2f);              // Bigger boats are filmed from further off.
             if(s.Home)
             {
                 const float speed=5;                         // Metres a second.
                 float travel=speed*t;                        // Metres run since the start.
                 s.Wake=.85f;                                 // Strength of the foam along her sides, 0 to 1.
-                // As on flat water. ShowReturn adds the real waves, because the low camera shows any gap under her.
-                s.Boat=new V(.2f*Sin(t*.6f),afloat,travel);
+                s.Boat=new V(.2f*Sin(t*.6f),afloat-laden,travel);
                 s.BoatRotation=Tilt(1,0,1.2f*Sin(t*.7f));
                 // First she passes a low camera off her starboard bow, with the evening sun behind her. Then she draws away from one astern.
                 s.Eye=t<Cut?new V(12*size,2.8f,speed*Cut+3*size):new V(-11*size,5+.5f*(t-Cut),speed*Cut-14*size+2.5f*(t-Cut));
@@ -96,7 +97,7 @@ namespace Minnow
                 float ahead=Bow.Z-7.14f;                     // Metres this boat's bow is ahead of Tin Minnow's. The tug and the first camera move up by it.
                 float travel=x<2 ? .65f*x*x:2.6f*(x-1);
                 s.Tension=pull;s.Wake=Ease(1.3f,4.8f,t);
-                s.Boat=new V(.27f*Sin(t*.71f),afloat-.01f+.12f*Sin(2*t),travel);
+                s.Boat=new V(.27f*Sin(t*.71f),afloat-laden-.01f+.12f*Sin(2*t),travel);
                 s.Tug=new V(2.1f*(1-Ease(0,4,t)),.08f+.13f*Sin(t*2.24f+1),15.5f+ahead+3.1f*pull+travel);
                 s.BoatRotation=Tilt(1.17f*Sin(1.72f*t)+pull,2.3f*Sin(2.38f*t),1.75f*Sin(t*.8f));
                 s.TugRotation=Tilt(1.1f*Sin(t*2)+s.Wake,2*Sin(2.7f*t+.3f),-7*(1-pull));
