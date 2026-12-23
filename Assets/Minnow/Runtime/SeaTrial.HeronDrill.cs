@@ -94,7 +94,12 @@ namespace Minnow
                 eyes.transform.LookAt(view.hull.TransformPoint(to-Vector3.forward*HeronHull.Mid));
             }
             // This player's own arms belong to a view from their eyes. From anywhere else they hang in the air without a body.
-            void Arms(bool shown){if(armRenderer)foreach(var part in armRenderer.GetComponentsInChildren<Renderer>(true))part.forceRenderingOff=!shown;}
+            void Arms(bool shown)
+            {
+                // The empty arms, and the hands on whatever they hold.
+                foreach(var arms in new[]{armRenderer?armRenderer.transform:null,view && view.fish?view.fish.hands:null})
+                    if(arms)foreach(var part in arms.GetComponentsInChildren<Renderer>(true))part.forceRenderingOff=!shown;
+            }
             Arms(from==null);
             drillAim=Aim;
             try
