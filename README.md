@@ -23,7 +23,7 @@ From another practice deck, press Left Ctrl + Left Shift + M twice to go back to
 
 ## Your first trip
 
-A card on screen tells a new crew what to do next. See [main menu, keys and the first trip](Docs/Main-Menu.md). How on-screen prompts look and are worded: [on-screen prompts](Docs/Prompts.md).
+A card on screen tells a new crew what to do next. See [main menu, keys and the first trip](Docs/Main-Menu.md). How on-screen prompts look and are worded: [on-screen prompts](Docs/Prompts.md). The desk, the shop and the F1 menu: [menus](Docs/Menus.md).
 
 **Alone.** Choose **Learn to fish**. You start at the fish and nothing is saved.
 
@@ -149,7 +149,7 @@ F1 and F3 work everywhere. The rest work only in practice, and all but F6, F7 an
 
 | Input | Result |
 | --- | --- |
-| F1 or Esc | Settings, voice, test controls and disconnect. Closing it saves your settings |
+| F1 or Esc | Keys, voice, settings and leaving the game, with the test controls in practice. Closing it saves your settings |
 | F3 | Show frame rate, network delay and physics readouts |
 | 1, 2, 3 | Calm, moderate swell, storm |
 | F2, Left Shift + F2, Left Ctrl + F2 | Preview a sinking, a lost crew or a late tow |
