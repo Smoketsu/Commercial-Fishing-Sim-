@@ -38,11 +38,15 @@ namespace Minnow
         void DepthSounds(Snapshot next)
         {
             var (_,ahead,down,_)=Keel(next);
-            if(down && !onBottom && Time.unscaledTime>=bottomQuiet)
+            if(down && !onBottom)
             {
-                PrepareDangerAudio();
-                warning.PlayOneShot(crash,.8f);Caption("Keel strikes bottom",2);
-                bottomQuiet=Time.unscaledTime+3;
+                if(Time.unscaledTime>=bottomQuiet)
+                {
+                    PrepareDangerAudio();
+                    warning.PlayOneShot(crash,.8f);
+                    bottomQuiet=Time.unscaledTime+3;
+                }
+                Caption("Keel strikes bottom",2); // Also when the dent it made was heard first.
             }
             else if(!down && ahead<Shoals.Shoaling && !shoalWarned)
             {
