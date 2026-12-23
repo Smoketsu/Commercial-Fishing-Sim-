@@ -6,7 +6,15 @@ namespace Minnow
     public struct Instruments
     {
         // Operators and contact are one-based. Zero means unoccupied / no target.
-        public byte Heat,Blocked,Red,Clear,Forecast,Engineer,Navigator,Contact,Confidence,Buoy;
+        // Blocked: 0 when clear, otherwise the number of this clog, which decides where its weed gives. Clear: see Weed.
+        // PortPlate, StarPlate: the plate on each sprung seam, see Plate. They fill two bytes that were padding.
+        public byte Heat,Blocked,Red,Clear,Forecast,Engineer,Navigator,Contact,Confidence,Buoy,PortPlate,StarPlate;
+        public const float Warming=.35f; // Heat gained a second above 90% throttle. She fouls after 200 seconds of it.
+        public const float Choking=.75f; // The same with the intake fouled. 40 seconds from fouled to half speed.
+        public int Plate(int side)=>side==Bilge.Port?PortPlate:StarPlate;
+        public void SetPlate(int side,byte value){if(side==Bilge.Port)PortPlate=value;else StarPlate=value;}
+        // water: the bilge. True while some sprung seam has no plate on it yet, so a patch is of use.
+        public bool Bare(Bilge water)=>water.Open(Bilge.Port) && PortPlate==0 || water.Open(Bilge.Starboard) && StarPlate==0;
         public static readonly V FloatPoint=new V(6,0,-12);
         public static float Depth(int index)=>index==0 ? 9:index==1 ? 12.5f:14;
         public static float Reach(int rank)=>2.5f+.5f*rank;
@@ -25,7 +33,7 @@ namespace Minnow
         public readonly Duty[] Duties=new Duty[6];
         public Instruments Readings;
         float heat;
-        int soundTicks,cleanTicks;
+        int soundTicks;
         ulong sounder,cleaner;
         int Rank(int i,Talent skill)=>i<0 ? 0:Duties[i]?.Skills.Bonus(skill)??0;
         bool Equipped(int i,Gear item)=>i>=0 && Duties[i]?.Skills.Has(item)==true;
@@ -35,10 +43,11 @@ namespace Minnow
         {
             Array.Clear(Duties,0,6);
             markedBy=null;markUntil=0;
-            Readings=default;heat=0;cleanTicks=soundTicks=0;cleaner=sounder=0;
+            Readings=default;heat=0;soundTicks=0;cleaner=sounder=0;ResetRepairs();
         }
         void ReleaseWork(int slot)
         {
+            LeaveRepairs(slot);
             // A replacement can arrive before the next simulation step.
             if(Readings.Navigator==slot+1)
             {
@@ -47,8 +56,8 @@ namespace Minnow
             }
             if(Readings.Engineer==slot+1)
             {
-                Readings.Engineer=Readings.Clear=Readings.Forecast=0;
-                cleaner=0;cleanTicks=0;
+                Readings.Engineer=Readings.Forecast=0;
+                cleaner=0;
             }
         }
         void Assist(Signal signal)
@@ -57,8 +66,8 @@ namespace Minnow
                 if(Crew[k].Id!=0 && Crew[k].Mode==Mode.Ghost && Crew[k].Mark==signal)
                     Duties[k]?.Credit(Contribution.Signal);
         }
-        // Hold N at the chart or service hatch to monitor. B works the intake
-        // or uses the pot hook on the empty practice buoy. Never trust a claimed station.
+        // Hold N at the chart or service hatch to monitor. The intake hook sends its angle, see Weed. B
+        // uses the pot hook on the empty practice buoy. Never trust a claimed station.
         void StepWork(Command[] input,Frame f)
         {
             int nav=-1,eng=-1;
@@ -69,7 +78,7 @@ namespace Minnow
                 var c=input[i];
                 bool free=CrewRules.Available(s,Box.Owner,Line.User) && !Fishing.Busy(s.Id);
                 bool chart=free && c.Panel==1 && Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Chart;
-                bool panel=free && c.Panel!=0 && HatchOpen && Danger.AtLocker(s.Pos);
+                bool panel=free && (c.Panel==1 || c.Panel==2 || c.Panel>=Weed.Hook) && HatchOpen && Danger.AtLocker(s.Pos);
                 if(chart && (nav<0 || sounder==s.Id)) nav=i;
                 if(panel && (eng<0 || cleaner==s.Id)) eng=i;
                 if(free && c.Panel==2 && Readings.Buoy==0 && MathF.Abs(s.Pos.X)>1.3f &&
@@ -95,7 +104,7 @@ namespace Minnow
                 else Duties[i].BreakObservation();
             }
             Scan(nav,f);
-            Engine(eng,eng>=0 && input[eng].Panel==2);
+            Engine(eng,eng>=0 ? input[eng]:default);
         }
         void Scan(int i,Frame f)
         {
@@ -131,23 +140,20 @@ namespace Minnow
             if(hit>=0 && soundTicks<need) soundTicks++;
             Readings.Confidence=(byte)(100*soundTicks/need);
         }
-        void Engine(int i,bool clearing)
+        // i: crew slot at the hatch, or -1. cmd: that player's input.
+        void Engine(int i,Command cmd)
         {
-            ulong id=i<0 ? 0:Crew[i].Id;
-            if(id!=cleaner || !clearing || Readings.Blocked==0) cleanTicks=0;
-            cleaner=id;
+            cleaner=i<0 ? 0:Crew[i].Id;
             Readings.Engineer=(byte)(i+1);
-            int need=250-25*Rank(i,Talent.ClearIntake);
-            if(clearing && Readings.Blocked!=0 && ++cleanTicks>=need)
+            if(PullWeed(i,cmd))
             {
-                cleanTicks=0;Readings.Blocked=0;heat=MathF.Max(0,heat-45);
+                Readings.Blocked=0;heat=0;
                 Duties[i]?.Credit(Contribution.Intake);
             }
-            Readings.Clear=(byte)(cleanTicks*100/need);
-            float rate=Throttle>.9f ? (Readings.Blocked!=0 ? 1.6f:1):
+            float rate=Throttle>.9f ? (Readings.Blocked!=0 ? Instruments.Choking:Instruments.Warming):
                 MathF.Abs(Throttle)<.1f ? -3*(1+.08f*Rank(i,Talent.ColdStart)):-.8f;
             heat=Math.Clamp(heat+rate*Motor.Dt,0,100);
-            if(heat>=70) Readings.Blocked=1;
+            if(heat>=70 && Readings.Blocked==0) Readings.Blocked=(byte)(1+fouls++%255);
             if(heat>=100) Readings.Red=1;
             if(heat<75) Readings.Red=0;
             Readings.Heat=(byte)heat;

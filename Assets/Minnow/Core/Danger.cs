@@ -41,7 +41,7 @@ namespace Minnow
     // decide damage. The stationary F4 drill keeps its exact countdown.
     public struct Danger
     {
-        public const int Warning=1250, Exposure=1750, Seal=150, Cooldown=400, Visible=200;
+        public const int Warning=1250, Exposure=1750, Cooldown=400, Visible=200;
         public Bilge Water;
         public int Until;
         public short Course;
@@ -141,7 +141,7 @@ namespace Minnow
                 case SafetyAction.PumpOn:Risk.Water.Pump=1;return true;
                 case SafetyAction.PumpOff:Risk.Water.Pump=0;return true;
                 case SafetyAction.TakePatch:
-                    if(s.Patch!=0 || Risk.Water.Holes==0) return false;
+                    if(s.Patch!=0 || !Readings.Bare(Risk.Water)) return false;
                     s.Patch=1;return true;
                 default:return false;
             }
@@ -151,8 +151,8 @@ namespace Minnow
         {
             float angle=Danger.Delta(Risk.Bearing,f.Heading);
             bool severe=MathF.Abs(angle)>45 && Harbor.Speed(f)>5;
-            int first=angle<0 ? Bilge.Port:Bilge.Starboard;
-            Risk.Water.Holes|=(byte)(severe ? 3:first);
+            // A crew that turned into it or slowed down keeps a dry hull.
+            if(severe) Risk.Water.Holes=3;
             var impulse=new V(-MathF.Sin(angle*.017453293f),0,-MathF.Cos(angle*.017453293f));
             if(Box.Mode==ToteMode.Deck) Box.Velocity+=impulse*(severe ? 6:3);
             for(int i=0;i<Crew.Length;i++)
@@ -166,19 +166,6 @@ namespace Minnow
                 }
                 else s.KnockDown();
             }
-        }
-
-        void Work(ref Sailor s,Command cmd)
-        {
-            int side=Danger.Nearby(s.Pos);
-            if(s.Patch==0 || side==0 || !Risk.Water.Open(side) || !cmd.Has(Buttons.Work) ||
-                s.Braced==0 || !CrewRules.Available(s,Box.Owner,Line.User) || Fishing.Busy(s.Id))
-            {s.Repair=0;return;}
-            if(++s.Repair<Danger.Seal) return;
-            Duties[Find(s.Id)]?.Credit(Contribution.Repair);
-            Assist(side==Bilge.Port ? Signal.Port:Signal.Starboard);
-            Risk.Water.Holes&=(byte)~side;
-            s.Repair=s.Patch=0;
         }
 
         // Only a fast, approaching deck load can clip ankles. A held item
@@ -217,13 +204,14 @@ namespace Minnow
                     if(s.SignalTicks>0 && --s.SignalTicks<=Danger.Cooldown-Danger.Visible) s.Mark=Signal.None;
                     continue;
                 }
-                Work(ref s,inputs[i]);
+                Work(i,inputs[i]);
                 if(!Danger.Wet(s.Mode)) {s.Exposed=0;continue;}
                 if(s.Mode==Mode.Towed && Risk.Hauling!=0 && Line.User==s.Id) continue;
                 if(++s.Exposed<ExposureLimit(i)) continue;
                 Release(s.Id);
                 s.Board(Deck.Spawn(i));s.Mode=Mode.Ghost;s.Patch=s.Repair=0;
             }
+            StepPlates();
             int live=Living;
             int helm=Pilot==0 ? -1:Find(Pilot);
             if(live!=1 || (helm>=0 && MathF.Abs(inputs[helm].X)>.05f)) Risk.Auto=0;
