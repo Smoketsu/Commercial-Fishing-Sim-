@@ -13,6 +13,14 @@ namespace Minnow
         public static int Slot(DeckIcon icon,int bearing=0)=>
             (int)icon+(icon==DeckIcon.Arrow ? bearing&7 : 0);
 
+        // Does label end in a clock such as 04:30? Only then can its figures be spaced evenly. Other words beside the clock icon print as usual.
+        public static bool EndsInClock(string label)
+        {
+            int n=label.Length; // The clock is the last five characters.
+            bool Figure(int i)=>label[i]>='0' && label[i]<='9';
+            return n>=5 && label[n-3]==':' && Figure(n-5) && Figure(n-4) && Figure(n-2) && Figure(n-1);
+        }
+
         // Draw into a white tintable mask once. Never rotate a scaled IMGUI matrix.
         public static byte[] Raster(int slot)
         {

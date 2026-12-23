@@ -96,7 +96,7 @@ namespace Minnow
                 Print(new Rect(x+7,b.Y,w-10,b.H),key,17,deep);
                 x+=w+12;
             }
-            if(icon==DeckIcon.Time)PrintTime(b,x,label,size);
+            if(icon==DeckIcon.Time && DeckGlyphs.EndsInClock(label))PrintTime(b,x,label,size);
             else Print(new Rect(x,b.Y,b.X+b.W-x-10,b.H),label,size,paper);
             if(fill>=0)Solid(b.X,b.Y+b.H-4,b.W*Mathf.Clamp01(fill),4,accent);
         }

@@ -37,6 +37,9 @@ namespace Minnow
                 int row=(int)((DeckGlyphs.Size/2+y)*n/DeckGlyphs.Size);
                 return mask[(n-1-row)*n+col];
             }
+            Check(DeckGlyphs.EndsInClock("DAY 3    04:30") && DeckGlyphs.EndsInClock("04:30"),"A day clock was not seen as one");
+            foreach(var words in new[]{"Waiting for Nate to roll for $20  ·  12s","","4:30","-1:-5"})
+                Check(!DeckGlyphs.EndsInClock(words),"Words were taken for a clock: "+words);
             for(int slot=1;slot<DeckGlyphs.Count;slot++)
             {
                 var mask=DeckGlyphs.Raster(slot);
