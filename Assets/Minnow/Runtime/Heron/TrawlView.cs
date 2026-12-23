@@ -47,7 +47,7 @@ namespace Minnow.Heron
             }
             // The cod end, the size of HeronHull.CodEnd, tied off at the forward end.
             bag=NetRigView.Group(root,"Cod end",rest);
-            var net=add?.Invoke("CodEnd",bag,Y*.01f,0); // The ship's deck rises up to 9 mm here, which would hide the strands that lie flat.
+            var net=add?.Invoke("CodEnd",bag,Vector3.zero,0);
             if(net)tie=net.Find("Tie");
             // The towed net: a line of floats, and a rope to each end of it.
             astern=NetRigView.Group(root,"Headline",Vector3.zero);
@@ -127,6 +127,7 @@ namespace Minnow.Heron
                 Vector3 a=new Vector3(rest.x,-2.2f,-2.4f),b=new Vector3(rest.x,2.9f,-1.4f),c=rest+Y*1.25f; // Start, bend and end of the path.
                 at=Vector3.Lerp(Vector3.Lerp(a,b,u),Vector3.Lerp(b,c,u),u);
             }
+            at+=Y*.01f; // The ship's deck rises up to 9 mm here, which would hide the strands that lie flat.
             bag.localPosition=hauled?Vector3.Lerp(bag.localPosition,at,near):at;
             float full=Mathf.Lerp(.3f,1,t.Bag/32f);  // Sinks as the fish run out.
             bag.localScale=new Vector3(Mathf.Lerp(.8f,1,full),full,1);
