@@ -27,7 +27,7 @@ namespace Minnow
         public const int Jets=42, Rims=84, Strips=Jets+Rims;
         public const int Rows=5;
         public const int FrothCount=Jets*9;
-        public const int SprayCapacity=22032+6*(Strips*Rows*2+FrothCount*12);
+        public const int SprayCapacity=22032+6*(Strips*Rows*2+FrothCount*12)+6528; // The last part is for ski boards and boiling water.
         const float A=.5257311f,B=.8506508f;
         public static ReadOnlySpan<V> Shell=>shell;
         public static ReadOnlySpan<int> Faces=>faces;
