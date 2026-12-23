@@ -43,6 +43,13 @@ namespace Minnow
             Prepare();var task=drawing;drawing=null;var parts=task.Result;
             float done=Time.realtimeSinceStartup;                // When the shapes were there, seconds.
             root=new GameObject("Ice Strait • world").transform;
+            try{Build(parts,surfaces,pier);}
+            catch{Show(false);Dispose();throw;}                  // Nothing of half a coast stays behind. Unity destroys it only at the end of the frame, so hide it first.
+            if(Debug.isDebugBuild)Debug.Log($"[ICE] waited {done-from:0.00} s for the shapes, built the coast in {Time.realtimeSinceStartup-done:0.00} s");
+        }
+        // parts: the coast's meshes to be. surfaces, pier: as above.
+        void Build(List<CoastView.Shard> parts,Material[] surfaces,GameObject pier)
+        {
             var lit=Shader.Find("HDRP/Lit");
             Material Paint(string name,Color tint,float smooth)
             {
@@ -78,7 +85,6 @@ namespace Minnow
             // Real light under IceArt's three yard lamps. lamp: chart metres east and north, straight under the lantern.
             foreach(var lamp in new[]{new Vector2(211.55f,285.1f),new Vector2(190.3f,314.9f),new Vector2(158.2f,285.08f)})
                 Floodlight.Quay(root,At(lamp.x,lamp.y,5.3f),.65f,10000); // Half of the dark quays' light, because this one lies under snow.
-            if(Debug.isDebugBuild)Debug.Log($"[ICE] waited {done-from:0.00} s for the shapes, built the coast in {Time.realtimeSinceStartup-done:0.00} s");
         }
         // points: three a triangle, in the parent's space. shard: has the rest of the mesh, or null to have Unity work the normals out, which is slow.
         MeshFilter Skin(string name,Transform parent,Vector3[] points,Material paint,CoastView.Shard shard=null)

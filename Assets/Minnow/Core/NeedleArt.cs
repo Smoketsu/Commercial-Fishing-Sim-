@@ -3025,7 +3025,7 @@ namespace Minnow
         }
 
         public readonly List<Piece> Pieces=new List<Piece>(); // Spatial mesh streams.
-        public readonly List<V> Lamps=new List<V>(); // Undersides of the quay's lanterns, where NeedleView puts real light. World m.
+        public readonly List<(V At,V Out)> Lamps=new List<(V At,V Out)>(); // The quay's lanterns, where NeedleView puts real light. At: underside, world m. Out: unit direction away from the wall it hangs on, zero for one on a post.
         readonly Dictionary<(string,int,int),Piece> open=
             new Dictionary<(string,int,int),Piece>(); // Active material and cell buckets.
         readonly List<Front> fronts=new List<Front>(); // Shaft-bearing wall intervals.
@@ -7267,7 +7267,7 @@ namespace Minnow
             Drum(Steel,o,.34f,.09f,.21f,10);
             Drum(Lamp,o-Y*.28f,.178f,.21f,.28f,10);
             Drum(Steel,o-Y*.318f,.185f,.185f,.038f,8);
-            Lamps.Add(o-Y*.35f);
+            Lamps.Add((o-Y*.35f,f));
         }
 
         // o is the floor centre, m. axis is the unit ridge direction.
@@ -7494,7 +7494,7 @@ namespace Minnow
             Beam(Steel,p+Y*4.98f,arm-f*.21f,.062f,.062f);
             Drum(Steel,arm-Y*.23f,.41f,.13f,.23f,12);
             Drum(Lamp,arm-Y*.49f,.29f,.33f,.26f,12);
-            Lamps.Add(arm-Y*.65f);
+            Lamps.Add((arm-Y*.65f,V.Zero));
         }
 
         // p is a buoy foot, m. seed selects its scale.

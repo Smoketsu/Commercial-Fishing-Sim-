@@ -30,7 +30,7 @@ namespace Minnow
         void Build(NeedleArt art,List<Shard> shards,Material[] surfaces)
         {
             Paint(NeedleArt.Lamp);
-            foreach(var at in art.Lamps)Floodlight.Quay(transform,at.U(),NeedleArt.Deck,Floodlight.DockLux);
+            foreach(var lamp in art.Lamps)Floodlight.Quay(transform,lamp.At.U(),NeedleArt.Deck,Floodlight.DockLux,lamp.Out.U()); // At: the lantern. Out: away from its wall.
             foreach(var piece in shards)
                 Part(piece,System.Array.IndexOf(NeedleArt.Surfaces,piece.Surface),surfaces).UploadMeshData(true); // True frees the copy in main memory.
             foreach(var shore in NeedleSound.Map.Land)Wall(shore,shore==NeedleSound.Pier?.55f:2.6f);
