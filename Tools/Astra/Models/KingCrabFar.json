@@ -1,0 +1,7 @@
+{
+  "requests": [],
+  "what": "Very light version of KingCrab with the same pose and colours, for the crabs in full baskets. One mesh, one material.",
+  "made": "by hand with far_king_crab.py from KingCrab, no Astra request",
+  "tris": 1500,
+  "stats": {"triangles": 1498, "width_m": 0.349, "depth_m": 0.277, "height_m": 0.125, "base_z_m": 0.0, "texture_used": 0.54}
+}

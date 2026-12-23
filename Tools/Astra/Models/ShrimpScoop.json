@@ -1,0 +1,13 @@
+{
+  "requests": [],
+  "what": "Fifteen copies of PinkShrimp in one tight heap for looking at up close. One mesh, one material.",
+  "made": "by hand with shrimp_heap.py from PinkShrimp, no Astra request",
+  "tris": 9000,
+  "stats": {
+    "triangles": 9000,
+    "width_m": 0.186,
+    "depth_m": 0.181,
+    "height_m": 0.027,
+    "base_z_m": 0.0
+  }
+}
