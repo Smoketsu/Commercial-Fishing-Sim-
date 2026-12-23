@@ -22,7 +22,7 @@ Ice Strait has none, because ice is not fishing gear. Practice with friends has 
 A lesson never does your work, but it does what would need a second person or a long wait:
 
 - The boat steers herself while the net, the line or the trawl is out. Take the wheel and she is yours until you leave it.
-- The school stays where it is.
+- The school stays where it is. If land blocks the way through it, the fish are put on a clear run.
 - She is anchored for squid and for crab.
 - The first crab pot fills at once. Its card says a real one takes four minutes.
 - No hook catches on the bottom, because clearing one takes somebody at the wheel.
@@ -76,7 +76,7 @@ Run them with `dotnet run -c Release --project Tools/Checks -- only Tutorial` an
 | `Autopilot.Still` | Keep still until told otherwise | false |
 | `Autopilot.Beside` | A buoy to bring to the longline's roller, or null | null |
 | `Autopilot.away` | She sails on to make room, because the buoy is inside her turning circle | |
-| `Watch.Lead(to, f, pace)` | Steers her straight to a place without anyone at the chart | |
+| `Watch.Lead(to, f, pace)` | Steers her straight to a place without anyone at the chart. Does nothing if land is in the way | |
 | `Watch.Park(f)` | Drops the anchor without the captain's order | |
 | `asked`, `tutorial`, `tutorialEnd` in `SeaTrial` | The one the menu is starting, the one under way, and when its last card goes away | |
 | `TutorialRoom` | Height the card takes. The other readouts on the right move down by it | |

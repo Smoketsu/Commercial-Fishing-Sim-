@@ -150,7 +150,7 @@ namespace Minnow
             // No tip for a ghost or hands busy with other work, or while the net's last state is missing, old or from another trip.
             var self=latest.Get(Me);
             bool known=netNow.Tick!=0 && netNow.Epoch==latest.Epoch && !NetStale;
-            if(known && !TipHidden && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (AtNetControl || LineHandsFree(self))))Row(HaulGuide.Step(s,Sight(s)),
+            if(known && (!TipHidden || s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare) && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (AtNetControl || LineHandsFree(self))))Row(HaulGuide.Step(s,Sight(s)),
                 s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass,DeckIcon.Net);
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
             if(summary && s.IcedMackerel+s.IcedHerring>0) // A count, only while Tab is held.

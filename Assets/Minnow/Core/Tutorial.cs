@@ -54,7 +54,7 @@ namespace Minnow
         static Func<V?> Spot(V feet)=>()=>feet+V.UnitY*Hand;
         static Sailor Player(Watch w)=>w.Crew.FirstOrDefault(s=>s.Id!=0); // The one player aboard.
         // Keeps a school where it is, so the lesson doesn't swim away. pen: where that is, world metres.
-        static void Keep(Population.School fish,V pen){fish.Center=pen;fish.Velocity=V.Zero;fish.Alarm=0;}
+        public static void Keep(Population.School fish,V pen){fish.Center=pen;fish.Velocity=V.Zero;fish.Alarm=0;}
         // The boat steers herself, unless the player has the wheel.
         static bool Unled(Watch w)=>w.Path==null && w.Pilot==0;
 
@@ -78,7 +78,7 @@ namespace Minnow
                 new TutorialStep("Add ice",()=>Hold().Stage!=Pack.Filling || Boxed(),chest,fact:""),
                 new TutorialStep("Seal the box",()=>Hold().Stage==Pack.Closed || Boxed(),chest,fact:""),
                 new TutorialStep("Carry it to a pad",Boxed,()=>Hold().Carrier!=0?Deck.Pad(Hold().Slots)+V.UnitY*.3f:IceStation.Opening,"Only latched boxes are safe")},
-                back:at=>at>0 && at<5 && !Landed() && Has(RodPhase.Broken,RodPhase.Missed,RodPhase.EmptyWater,RodPhase.Escaped)?1:at);
+                back:at=>at>0 && at<6 && !Landed() && Has(RodPhase.Broken,RodPhase.Missed,RodPhase.EmptyWater,RodPhase.Escaped)?1:at);
         }
 
         /// <summary>The ring net on Tin Minnow. kit: her net and its fish.</summary>
@@ -176,7 +176,7 @@ namespace Minnow
             V? Bay() // The rack in use, or the nearest one on the port side.
             {
                 int b=Array.FindIndex(P().Count,n=>n>0);
-                if(b<0)b=Math.Max(1,Array.FindIndex(P().Shut,s=>!s));
+                if(b<0){b=Array.FindIndex(P().Shut,s=>!s);if(b<0)b=1;}
                 return new V(HeronDeck.Side(b)*1.1f,HeronHull.Low+Hand,HeronDeck.BayZ[b]-HeronHull.Mid);
             }
         }
@@ -199,8 +199,13 @@ namespace Minnow
                 bool tow=(P().NetPhase==1 || P().NetPhase==2) && T().Bag<Enough;
                 if(tow && Unled(w))               // Through the fish and out the other side. Again if she missed.
                 {
-                    V to=pen-Fishery.Flat(hull.Origin);
-                    w.Lead(pen+(to.Length()>1?V.Normalize(to):Soundings.Unit(course))*Past,hull,Pace);
+                    V from=Fishery.Flat(hull.Origin),to=pen-from,end=pen+(to.Length()>1?V.Normalize(to):Soundings.Unit(course))*Past;
+                    if(!Autopilot.Clear(from,end,w.Bottom)) // Land is in the way, so the fish are put on a clear run from here.
+                    {
+                        V way=Soundings.Unit(Course(w,from,gone+Past));
+                        pen=from+way*gone;end=pen+way*Past;
+                    }
+                    w.Lead(end,hull,Pace);
                 }
                 if(w.Path!=null)w.Path.Still=!tow;    // Stops for the haul.
                 if(w.Path!=null && P().NetPhase==0)w.DropPath(PathEnd.Arrived);
@@ -249,7 +254,7 @@ namespace Minnow
                 new TutorialStep("Climb down to it",()=>Below() || Placed(BasketPlace.Well),Spot(NorthboundHull.Ladders[1])),
                 new TutorialStep("Carry it to a well",()=>Placed(BasketPlace.Well),()=>Placed(BasketPlace.Receiver)?NorthboundHull.Receiver+V.UnitY*Hand:NorthboundHull.Well(0)+V.UnitY*Hand),
                 new TutorialStep("Latch it",()=>S().Booked>0,Spot(NorthboundHull.Well(0)),"A minute without water halves the price")},
-                hull=>{if(!Up())w.Park(hull);if(S().Rail<0 && Wet() && !Up())S().Ripen();},
+                hull=>{if(!Up())w.Park(hull);if(S().Rail<0 && Wet() && !Up() && S().BuoyCrab<NorthboundShip.PerBasket)S().Ripen();},
                 at=>at==6 && !Up() && S().Rail>=0 && S().Pose.Phase<SetPhase.Landing?5:at, // It missed the table and is lifted again.
                 CrabGround.All[0].Point);
         }
@@ -261,10 +266,12 @@ namespace Minnow
         public void Park(Frame f){if(Pilot==0)DropAnchor(f);}
         /// <summary>
         /// Host. The boat steers herself straight to a place, for a tutorial. Unlike TakePath nobody has to stand at the chart.
+        /// Does nothing when land or shallow water is in the way.
         /// to: world metres. f: the hull now. pace: metres a second.
         /// </summary>
         public void Lead(V to,Frame f,float pace)
         {
+            if(!Autopilot.Clear(Fishery.Flat(f.Origin),Fishery.Flat(to),Bottom))return;
             Path=new Autopilot(f.Origin,new[]{to}){Pace=pace};PathOver=PathEnd.None;Risk.Auto=0;
         }
     }

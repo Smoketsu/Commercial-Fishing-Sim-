@@ -125,12 +125,13 @@ namespace Minnow
         });
 
         // She tows through the fish by herself, stops for the haul, and the rest is the deck.
-        static void Towed(bool shrimp)=>OnHeron(()=>
+        // from: where the net goes in, world metres, or null for where the tutorial puts her.
+        static void Towed(bool shrimp,V? from=null)=>OnHeron(()=>
         {
             var water=new HeronTrip(1);var start=Tutorial.Tow(water.W,shrimp);
             foreach(bool burst in new[]{false,true})
             {
-                var b=new PathBoat(start.Start.Value,start.Heading){Burst=burst};var t=new HeronTrip(b);t.Inputs[0]=default;
+                var b=new PathBoat(from??start.Start.Value,start.Heading){Burst=burst};var t=new HeronTrip(b);t.Inputs[0]=default;
                 var trawl=t.Ship.Trawl;
                 var l=new Lesson(Tutorial.Tow(b.W,shrimp),()=>t.Hull,()=>$"net {t.Ship.Plant.NetPhase} bag {trawl.Bag} above {trawl.Above:F1} snagged {trawl.Snagged} speed {Harbor.Speed(t.Hull):F1} {b.W.PathOver}"){Early="Take a deck pusher"};
                 t.Each=l.Step;
@@ -149,6 +150,23 @@ namespace Minnow
         });
         static void TutorialTrawl()=>Towed(false);
         static void TutorialShrimp()=>Towed(true);
+        // The run through the school is blocked by land from here, as it can be on a second pass. The tutorial still ends.
+        static void TutorialTowByLand()
+        {
+            V at=default;bool found=false;            // The closest such place that has a clear run of its own.
+            OnHeron(()=>
+            {
+                var w=new HeronTrip(1).W;var plan=Tutorial.Tow(w,false);
+                V pen=plan.Start.Value+Soundings.Unit(plan.Heading)*30; // The school, 30 m ahead of the start.
+                for(int far=60;far<900 && !found;far+=20)for(int a=0;a<360 && !found;a+=15)
+                {
+                    at=pen+Soundings.Unit(a)*far;
+                    if(!Autopilot.Clear(at,at,w.Bottom) || Autopilot.Clear(at,pen-Soundings.Unit(a)*75,w.Bottom))continue;
+                    for(int c=0;c<360;c+=15)found|=Autopilot.Clear(at,at+Soundings.Unit(c)*105,w.Bottom);
+                }
+            });
+            Check(found,"no place with land in the way");Towed(false,at);
+        }
 
         static void TutorialCrab()=>OnNorthbound(()=>
         {
@@ -157,7 +175,7 @@ namespace Minnow
             var l=new Lesson(lesson,()=>t.Hull,()=>$"rail {ship.Rail} {ship.Pose.Phase} table {ship.Table}");t.Each=l.Step;
             t.Stand(1,NorthboundHull.Guide);t.Run();
             l.On("Put a pot out");t.Must(1,CrabJob.Launch);t.Run();
-            l.On("Tip it over the side");t.Work(1,1,"set");t.Run(20);
+            l.On("Tip it over the side");t.Work(1,1,"set");t.Run(3000); // A minute, so the pot is full and stays full.
             l.On("Lift the full pot");Check(ship.BuoyCrab==20,"it is full already, "+ship.BuoyCrab);
             t.Must(1,CrabJob.Recover);t.Work(1,1,"lift");t.Run();
             l.On("Throw back the small ones");t.Clean(1);

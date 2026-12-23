@@ -533,8 +533,9 @@ namespace Minnow.Longline
         }
         // The tutorial in LineTutorial.cs: one player works the line and nobody steers. Every step comes up once, in order.
         // The first time the script hooks the marker as soon as it can. The second time it waits until the boat has drifted off and had to come back.
-        static void Lesson(){Lesson(60);Lesson(220);}
-        static void Lesson(float soak)
+        static void Lesson(){Lesson(60);Lesson(220);Lesson(60,true);}
+        // soak: seconds the script leaves the line down. giveUp: it gives the first line up while hauling, and has to start over.
+        static void Lesson(float soak,bool giveUp=false)
         {
             var plan=LineTutorial.Make(new Watch(),()=>null);
             var b=new Boat(plan.Start.Value,plan.Heading);b.W.Leave(2);var player=new Guest(b,1){Soak=soak};
@@ -543,6 +544,13 @@ namespace Minnow.Longline
             for(int i=0;i<60000 && !lesson.Finished;i++)
             {
                 player.Step();b.Step();lesson.Step(b.H.Pose);
+                if(giveUp && b.Kit.Gear.Stage==Stage.Haul)
+                {
+                    giveUp=false;b.Do(1,Act.Inspect);b.Do(1,Act.Abandon);
+                    lesson.Step(b.H.Pose);
+                    Check(lesson.At==0 && lesson.Now.Fact==null && Tip(b.Kit.Gear,false)=="Set up a fresh line","a line given up starts the tutorial over, and the card says how");
+                    at=0;log+="given up, ";
+                }
                 if(lesson.At==at)continue;
                 // The last fish is usually on ice before the line is all in, so that step passes at once.
                 Check(lesson.At==at+1 || lesson.At==at+2 && lesson.Steps[at+1].Goal=="Ice the last fish",$"tutorial went from step {at+1} to {lesson.At+1}: {log}");
