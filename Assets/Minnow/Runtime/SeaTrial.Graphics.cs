@@ -22,7 +22,6 @@ namespace Minnow
             var level=kept>=0 && kept<levelNames.Length ? (GraphicsLevel)kept:
                 GraphicsChoice.Suggest(SystemInfo.graphicsDeviceName,SystemInfo.graphicsMemorySize);
             Debug.Log($"Graphics {level} on {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsMemorySize} MB");
-            QualitySettings.maxQueuedFrames=1;                              // Finished frames that may wait for the card. Each one shows the mouse later.
             DynamicResolutionHandler.SetDynamicResScaler(()=>pictureScale,DynamicResScalePolicyType.ReturnsPercentage);
             UseGraphics(level,PlayerPrefs.GetInt(BlurPref,0)!=0);
         }
@@ -31,7 +30,7 @@ namespace Minnow
         {
             graphics=level;blur=smear;
             var choice=GraphicsChoice.Of(level);
-            pictureScale=choice.Scale;
+            pictureScale=choice.Scale;QualitySettings.maxQueuedFrames=choice.Waiting;
             if(eyes.TryGetComponent(out HDAdditionalCameraData view))
             {
                 view.customRenderingSettings=true;
