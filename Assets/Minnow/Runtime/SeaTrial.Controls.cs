@@ -118,7 +118,7 @@ namespace Minnow
             if(!ClearInput(self,k,mouse) && mouse!=null)
             {
                 Vector2 delta=mouse.delta.ReadValue()*sensitivity;
-                yaw=Mathf.Repeat(yaw+delta.x,360);
+                yaw=Mathf.Repeat(yaw+delta.x,360);turned+=Time.unscaledDeltaTime;
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
@@ -173,6 +173,7 @@ namespace Minnow
             if (k.f10Key.wasPressedThisFrame) Practice(false);
             if (k.f11Key.wasPressedThisFrame) Practice(true);
         }
+        double turned; // Running total of the frames that read the mouse, seconds. Commands carry it in milliseconds, starting over at 65,536.
         Command ReadCommand(int seq)
         {
 #if DEVELOPMENT_BUILD
@@ -190,7 +191,7 @@ namespace Minnow
             if(testCrew!=null)return TestInput(seq);
 #endif
             var aim=TableAim(); // Correction for their hand on a sorting table, degrees.
-            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch};
+            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch,Drawn=(ushort)(long)(turned*1000)};
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(netScript){DriveNetTrial(ref cmd);return cmd;}
 #endif
