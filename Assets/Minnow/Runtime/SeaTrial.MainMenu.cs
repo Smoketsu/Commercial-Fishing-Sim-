@@ -30,7 +30,6 @@ namespace Minnow
         readonly List<(string text,Action act)> options=new List<(string,Action)>(); // What the boards say now, top to bottom.
         TrialMenu decks;                                    // The other practice decks. Null when the game was opened without them.
         Vector2 keyScroll,panelScroll;
-        GUISkin menuSkin;                                   // Look of the panel. Made on first use.
         Texture2D ribbon;                                   // Behind the small words of the title. Made on first use.
         GUIStyle paint;                                     // Lettering of the boards and the title.
         readonly List<UnityEngine.Object> dressing=new List<UnityEngine.Object>(); // Made for the skin, destroyed with the game.
@@ -143,18 +142,18 @@ namespace Minnow
                         {string name=row.name;Add(name,()=>Pick(Array.FindIndex(Lessons,l=>l.name==name)));}
                     break;
                 case Page.Settings:
-                    Add("KEYS",()=>Pick(0));Add("VIEW",()=>Pick(1));Add("SOUND AND HUD",()=>Pick(2));break;
+                    Add("KEYS",()=>Pick(0));Add("VIEW",()=>Pick(1));Add("SCREEN AND SOUND",()=>Pick(2));break;
             }
         }
         // The practice boards, and what the panel says about each.
         static readonly (string name,string about)[] Lessons={
-            ("FISHING","Rods and mackerel on Tin Minnow, with schools that move with the seed. Learn to fish on the first page keeps them still."),
-            ("NETS","Set the ring net round a school, close it and haul. One steers, one works the winch. Alone, the autopilot steers."),
-            ("LONGLINE","Bait a tub, run the line out, then haul it and land the fish."),
-            ("BLUE HERON","The second boat: her trawl, the sorting deck and the hold."),
-            ("ICE STRAIT","Freezing spray. Knock the ice off before she leans."),
-            ("NORTHBOUND","The crab boat: set and lift pots, sort crab and keep it alive."),
-            ("MORE","Other practice decks and the tools for testers.")};
+            ("FISHING","Rods for mackerel. The schools move."),
+            ("NETS","Set the net round a school, close it and haul. Alone, the autopilot steers."),
+            ("LONGLINE","Bait the hooks, run the line out, then haul it."),
+            ("BLUE HERON","Trawl, sorting deck and hold."),
+            ("ICE STRAIT","Knock the ice off before she leans."),
+            ("NORTHBOUND","Set and lift crab pots, sort the crab and keep it alive."),
+            ("MORE","")};
 
         void MainMenu(float width,float height)
         {
@@ -162,7 +161,7 @@ namespace Minnow
             menuFrame=Time.frameCount;
             if(creator && creator.Open)return;              // It fills the screen with its own rows.
             DressMenu();
-            var old=GUI.skin;GUI.skin=menuSkin;
+            var old=GUI.skin;GUI.skin=MenuLook.Skin;
             if(Event.current.type==EventType.Layout)Fill();
             Title(width);
             if(menuPage!=Page.Home)SidePanel(width,height);
@@ -170,9 +169,9 @@ namespace Minnow
             Boards(stop);
             if(status!="Ready" && status!="Connected")
             {
-                var bar=new Rect(width-470,height-62,440,48);
-                Solid(bar.x,bar.y,bar.width,bar.height,new Color(deep.r,deep.g,deep.b,.92f));Solid(bar.x,bar.y,4,bar.height,honey);
-                GUI.Label(new Rect(bar.x+16,bar.y+4,bar.width-24,bar.height-6),status);
+                var bar=new Rect(width-470,height-64,440,52);
+                MenuLook.Box(bar,MenuLook.Panel,10);
+                MenuLook.Say(new Rect(bar.x+16,bar.y+4,bar.width-32,bar.height-8),status,MenuLook.Gold,16,TextAnchor.MiddleLeft);
             }
             GUI.skin=old;
         }
@@ -316,16 +315,21 @@ namespace Minnow
             if(moved)chosen=under;
         }
 
-        bool Press(string text,float high=36)
+        bool Press(string text,Color? color=null)
         {
-            if(!GUILayout.Button(text,GUILayout.Height(high)))return false;
+            if(!MenuLook.Board(text,40,color))return false;
             Ding();return true;
         }
-        static string Field(string label,string value,int most){GUILayout.Label(label);return GUILayout.TextField(value,most);}
-        void OnlineChoice(string label)
+        static string Field(string label,string value,int most)
         {
-            if(!Linked){GUILayout.Label("This build has no online service. Friends join with your IP address and port.");port=Field("Port",port,5);return;}
-            bool on=GUILayout.Toggle(wantOnline,label);
+            GUILayout.Label(label);
+            value=GUILayout.TextField(value,most,GUILayout.Height(36));
+            GUILayout.Space(8);return value;
+        }
+        void OnlineChoice()
+        {
+            if(!Linked){port=Field("Port, for friends who join by IP address",port,5);return;}
+            bool on=MenuLook.Switch(wantOnline,"Get a join code for friends");
             if(on!=wantOnline){wantOnline=on;PlayerPrefs.SetInt(OnlinePref,on?1:0);Ding();}
             if(!wantOnline)port=Field("Port, for friends who join by IP address",port,5);
         }
@@ -339,27 +343,26 @@ namespace Minnow
         void SidePanel(float width,float height)
         {
             var area=new Rect(width-470,166,440,Mathf.Max(200,height-240));
-            Solid(area.x,area.y,area.width,area.height,new Color(deep.r,deep.g,deep.b,.9f));Solid(area.x,area.y,area.width,4,honey);
+            MenuLook.Box(area,MenuLook.Panel,16);
             GUILayout.BeginArea(new Rect(area.x+18,area.y+16,area.width-36,area.height-28));
             GUI.enabled=!Busy && pending==null;             // Locks the text too, so it cannot change while a join code is looked up.
             if(menuPage!=Page.Settings)panelScroll=GUILayout.BeginScrollView(panelScroll);
             switch(menuPage)
             {
                 case Page.Company:
-                    GUILayout.Label("<b>Run your own boat.</b> A company needs two players to sail. The captain signs each contract, and everyone is paid from the catch.");
-                    skipper=Field("Your name. Use the same one every time.",skipper,16);
-                    slotName=Field("Company name. A new name starts a new company.",slotName,16);
-                    OnlineChoice("Get a join code for friends");
-                    allowPranks=GUILayout.Toggle(allowPranks,"Allow crew pranks");
+                    GUILayout.Label("Needs two players to sail.");
+                    skipper=Field("Your name, the same every time",skipper,16);
+                    slotName=Field("Company name",slotName,16);
+                    OnlineChoice();
+                    allowPranks=MenuLook.Switch(allowPranks,"Crew pranks");
 #if MINNOW_COMMERCIAL
-                    ledgerOnly=GUILayout.Toggle(ledgerOnly,"Host simulated fittings");
+                    ledgerOnly=MenuLook.Switch(ledgerOnly,"Host simulated fittings");
 #endif
-                    if(saves.Count>0)GUILayout.Label("<b>Your companies</b>");
-                    foreach(var save in saves)if(Press($"{save.Slot}     {save.Captain}     {save.Note}",30))Resume(save);
+                    if(saves.Count>0)MenuLook.Title("Your companies");
+                    foreach(var save in saves)if(Press($"{save.Slot}  ·  {save.Captain}  ·  {save.Note}",save.Slot==slotName?MenuLook.Blue:(Color?)null))Resume(save);
                     break;
                 case Page.Join:
-                    GUILayout.Label("<b>Sail with a friend.</b> Ask the host for their join code. It is on their desk and in their F1 menu.");
-                    skipper=Field("Your name. Use the same one every time.",skipper,16);
+                    skipper=Field("Your name, the same every time",skipper,16);
                     JoinFields();break;
                 case Page.Practice:PracticePanel();break;
                 case Page.Settings:
@@ -375,7 +378,8 @@ namespace Minnow
         void PracticePanel()
         {
             var lesson=Lessons[tab];
-            GUILayout.Label("<b>"+lesson.name+"</b>\n"+lesson.about);
+            MenuLook.Title(lesson.name);
+            if(lesson.about!="")GUILayout.Label(lesson.about);
             if(lesson.name=="MORE"){MorePanel();return;}
             Action host=null,join=null;
             switch(lesson.name)
@@ -387,14 +391,14 @@ namespace Minnow
                 case "ICE STRAIT":ExpectIceCoast();host=()=>HostIceTrial(Boat.TinMinnow);join=JoinIceTrial;break;
                 case "NORTHBOUND":host=HostNorthboundTrial;join=()=>Connect(false,boat:Boat.Northbound);break;
             }
-            if(Press("Start"))Begin(host);
+            if(Press("Start",MenuLook.Orange))Begin(host);
             if(lesson.name=="ICE STRAIT")
             {
                 if(Press("Start on the Blue Heron"))Begin(()=>HostIceTrial(Boat.BlueHeron));
                 if(HasNorthbound && Press("Start on the Northbound"))Begin(()=>HostIceTrial(Boat.Northbound));
             }
             GUILayout.Space(10);
-            OnlineChoice("Get a join code for friends");
+            OnlineChoice();
             if(Press("Start with friends"))Begin(host,true);
             if(lesson.name=="FISHING" && Press("Learn to fish with friends"))Begin(HostTrial,true); // The schools that stay put.
             if(lesson.name=="ICE STRAIT")
@@ -406,18 +410,18 @@ namespace Minnow
             JoinFields();
             if(Press("Join a friend's practice"))Begin(join);
             GUILayout.Space(10);
-            testSeed=Field("Seed. The same number gives the same day.",testSeed,11);
+            testSeed=Field("Seed: the same number gives the same day",testSeed,11);
         }
         void MorePanel()
         {
-            OnlineChoice("Get a join code for friends");
+            OnlineChoice();
             JoinFields();                                   // Both serve every button below.
             GUILayout.Space(10);
             if(Press("Net gear only, without fish"))Begin(HostNetTrial);
             if(Press("Net gear only with friends"))Begin(HostNetTrial,true);
             if(Press("Join a friend's net gear practice"))Begin(()=>Connect(false,false,true));
 #if !MINNOW_NO_TEST_MENU
-            GUILayout.Label("<b>Test company</b>  Add money, fit any gear, pick the day, weather and time, and sail alone. Its saves are separate.");
+            MenuLook.Title("Test company");
             skipper=Field("Your name",skipper,16);slotName=Field("Company name",slotName,16);
             if(Press("Start or resume a test company"))Begin(HostTestSession,true);
             if(Press("Join a friend's test company"))Begin(JoinTestSession);
@@ -426,12 +430,13 @@ namespace Minnow
             if(Press("New test company with the first contract cleared"))Begin(HostTestCompany);
 #endif
             if(!decks || Application.isEditor)return;       // A restart there would open a second editor.
-            GUILayout.Label("<b>Practice decks</b>  The game restarts to open one. Left Ctrl + Left Shift + M, pressed twice, comes back here.");
+            MenuLook.Title("Practice decks");
+            GUILayout.Label("The game restarts to open one. Left Ctrl + Left Shift + M, pressed twice, comes back here.");
             for(int i=0;i<decks.titles.Length;i++)
             {
                 if(decks.titles[i]==TrialMenu.Game)continue;
                 int pick=i;                                 // The loop moves on before the click is acted on.
-                if(Press(decks.titles[i],30))Begin(()=>decks.Restart(pick));
+                if(Press(decks.titles[i]))Begin(()=>decks.Restart(pick));
                 GUILayout.Label(decks.notes[i]);
             }
         }
@@ -457,29 +462,13 @@ namespace Minnow
             GUI.enabled=was;
         }
 
-        // Makes the panel's look from Unity's own skin on first use. Only works inside OnGUI.
+        // Makes the lettering of the boards and the title on first use. Only works inside OnGUI.
         void DressMenu()
         {
-            if(menuSkin)return;
-            Texture2D Fill(Color c)
-            {
-                var t=new Texture2D(1,1){hideFlags=HideFlags.HideAndDontSave};
-                t.SetPixel(0,0,c);t.Apply();dressing.Add(t);return t;
-            }
-            menuSkin=Instantiate(GUI.skin);menuSkin.hideFlags=HideFlags.HideAndDontSave;dressing.Add(menuSkin);
-            var label=menuSkin.label;label.fontSize=15;label.wordWrap=true;label.richText=true;label.normal.textColor=paper;
-            var button=menuSkin.button;button.fontSize=16;button.fontStyle=FontStyle.Bold;button.border=new RectOffset();
-            button.normal.background=Fill(new Color(.07f,.32f,.29f));button.hover.background=button.focused.background=Fill(new Color(.1f,.44f,.39f));
-            button.active.background=Fill(honey);button.active.textColor=deep;
-            button.normal.textColor=button.hover.textColor=button.focused.textColor=paper;
-            var field=menuSkin.textField;field.fontSize=18;field.border=new RectOffset();field.padding=new RectOffset(8,8,5,5);
-            field.normal.background=field.hover.background=Fill(new Color(.02f,.06f,.085f));field.focused.background=Fill(new Color(.05f,.17f,.2f));
-            field.normal.textColor=field.hover.textColor=field.focused.textColor=paper;
-            var toggle=menuSkin.toggle;toggle.fontSize=15;
-            toggle.normal.textColor=toggle.onNormal.textColor=toggle.hover.textColor=toggle.onHover.textColor=paper;
+            if(paint!=null)return;
             var font=Resources.Load<Font>("LilitaOne");
             if(!font)Debug.LogWarning("LilitaOne is missing from Runtime/Resources, so the menu uses the standard font.");
-            paint=new GUIStyle(label){font=font,wordWrap=false,richText=false,padding=new RectOffset(),margin=new RectOffset(),clipping=TextClipping.Overflow};
+            paint=new GUIStyle(GUI.skin.label){font=font,wordWrap=false,richText=false,padding=new RectOffset(),margin=new RectOffset(),clipping=TextClipping.Overflow};
         }
     }
 }

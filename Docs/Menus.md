@@ -1,0 +1,76 @@
+# Menus
+
+How the menus look and work, and what each value in their code means. The first screen of the game has its own page, [Main menu](Main-Menu.md).
+
+**Status:** built and compiled. None of it has been seen in Unity yet.
+
+## The rule for words
+
+A menu shows names, numbers, warnings and buttons. A sentence is there only when it tells the player something they need at that moment. No line explains the line above it.
+
+## The desk
+
+It opens in port. The bar at the top has the tabs, **Walk the quay (Esc)**, the money and the button to leave.
+
+| Tab | What it shows |
+| --- | --- |
+| Trip | A sea chart of the job's region with the dock, the course and the ground where that fish really gathers. The slip on the right has the job, the quota and the button to sail. With several offers, each has its own slip |
+| Shop | One poster for each item, over the whole screen. The arrows at the sides turn the page. The poster has the fish it brings in with their prices, and the price of the item. **Buy** asks once more before it spends money |
+| Crew | A card with a photo of each player, their wallet and their rank |
+| Training | Skills, boots and coat, paid from your own wallet |
+| Pay | The receipt of a day, and an envelope for each player. The captain writes the wages and both sign |
+
+## The menu during a trip
+
+**Esc** or **F1** opens it. The game keeps running behind it.
+
+| Board | What it opens |
+| --- | --- |
+| Resume | Closes the menu |
+| Keys | The keys for the boat and the gear you have now. **Change keys** opens the full list |
+| Voice | Microphone, the level it needs, and the volume of each crewmate |
+| Settings | View, motion, screen and sound |
+| Practice | Drills and test controls. Only without a company |
+| Leave game | Press twice. A host ends the game for everyone |
+
+The host also sees the join code at the bottom left. Closing the menu saves the settings.
+
+## Where the code is
+
+| File | Job |
+| --- | --- |
+| `Core/MenuWords.cs` | Words that depend on the boat, gear or job, and what each item catches. Rules only, so they are tested without Unity |
+| `Core/JobChart.cs` | Paints the chart of a job and picks its ground from the real schools |
+| `Runtime/PaperLook.cs` | The paper look of the desk: colors, letters, sheets, stamps, buttons |
+| `Runtime/MenuLook.cs` | The navy look of the menu at sea, the settings and the small windows: panels, boards, switches, sliders |
+| `Runtime/SeaTrial.Desk.cs` | The bar, the crew tab, and what the tabs share |
+| `Runtime/SeaTrial.Jobs.cs`, `.Shop.cs`, `.Outfit.cs`, `.Wages.cs` | The trip, shop, training and pay tabs |
+| `Runtime/SeaTrial.Mugshots.cs` | Photographs each player's crew member for their card |
+| `Runtime/SeaTrial.Pause.cs` | The menu during a trip |
+| `Runtime/SeaTrial.MainMenu.cs` | The panel beside the buoy and the list to change keys |
+| `Runtime/CrewCreator.cs` | The window to dress your crew member |
+
+## Values you may want to change
+
+| Value | Meaning | Now |
+| --- | --- | --- |
+| `PageWide`, `PageHigh` in `SeaTrial.Desk.cs` | Size all pages are laid out for. The page grows with the screen, and a wider screen shows more around it | 1600 by 900 |
+| `TopBar` in `SeaTrial.Desk.cs` | Height of the bar with the tabs, page units | 66 |
+| `SaleSeconds` in `SeaTrial.Desk.cs` | How long H is held to sell | 0.85 s |
+| `leaveAsked` in `SeaTrial.Desk.cs` | When a leave button was pressed once. A second press within 4 s leaves | |
+| `AdWide`, `AdHigh` in `SeaTrial.Shop.cs` | Size of a poster in page units. It is larger than the page, so every screen shape is covered | 2240 by 1136 |
+| `PaintOf` in `SeaTrial.Shop.cs` | Colors and letters of the price boxes on each poster | |
+| Colors in `PaperLook` and `MenuLook` | Each has a comment that says where it is used | |
+| `columns`, `line`, `title`, `gap` in `KeysPage` | Columns of the key list, height of one key and of a heading, and the space between groups, page units | 3, 34, 46, 18 |
+| `pausePage` in `SeaTrial.Pause.cs` | The open page of the menu during a trip | Keys |
+
+## The pictures
+
+The posters are `MenuAd-<item>.jpg` in `Assets/Minnow/Runtime/Resources`, 3360 by 1704. `<item>` is the name in the `Installation` list. An item without one shows its name on plain paper. The fish are `MenuFish-<fish>.png`, named as in `MarketFish`. Prices are never painted into a picture. The game writes them, so they cannot go out of date.
+
+The letters are Alfa Slab One, Barlow Condensed, Kalam, Lilita One and Nunito, all under the SIL Open Font License. Each license is beside its font.
+
+## Tests
+
+- **Without Unity:** `dotnet run -c Release --project Tools/Checks -- only Menu` checks the key list and what the posters say an item catches. `only Job` checks that the grounds on the chart hold the fish.
+- **In Unity, Play Mode:** `MenuImages` opens every page and saves a picture of each to `Menus` in the program's temporary folder. A person has to look at them.
