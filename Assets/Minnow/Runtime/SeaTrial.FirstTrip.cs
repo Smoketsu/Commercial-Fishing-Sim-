@@ -32,7 +32,7 @@ namespace Minnow
             if(!Guided)return null;
             var step=GuideStep;
             if(lessons.See(step,latest.Epoch,board,latest.Fishing.Hold))PlayerPrefs.SetInt(TipPref,lessons.Marks);
-            step=FirstTrip.Own(step,latest.Pilot==Me,MyRod); // The crew's step is counted, this player's own is shown.
+            if(step==TripStep.Ice)step=FirstTrip.Own(step,latest.Pilot==Me,MyRod); // The crew's step is counted, this player's own is shown.
             return lessons.Known(step)?(TripStep?)null:step;
         }
         // The next step at sea, one line at the top right. w: screen width in readout units.

@@ -128,6 +128,7 @@ namespace Minnow
             if(on && !empty && step>last && last!=TripStep.Ice && (step!=TripStep.Pay || last==TripStep.Sell))Count(last.Value); // A sinking also leads to Pay.
             if(on && !moved && hold.Slots>boxes)Count(TripStep.Ice);
             if(!on || AtSea(step) && !AtSea(last))done=0; // A new trip.
+            if(on && last==TripStep.Sign && step==TripStep.Catch)Count(TripStep.Find); // It starts beside a school.
             last=step;epoch=trial;company=id;generation=commit;boxes=hold.Slots;
             return Marks!=before;
         }
