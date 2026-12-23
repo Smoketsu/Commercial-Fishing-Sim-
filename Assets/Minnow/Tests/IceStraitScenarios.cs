@@ -30,6 +30,44 @@ namespace Minnow
             }
             Check(deepest>45 && deepest<58,"Trench depth "+deepest);
         }
+        // The Northbound follows every charted course under her own rudder, without touching a coast, the pier or an iceberg.
+        static void IceStraitNorthbound()=>OnNorthbound(()=>
+        {
+            var map=IceStrait.Map;const float dt=Motor.Dt;
+            foreach(V room in new[]{IceStrait.Cove,IceStrait.P(1560,780)})Check(map.Clearance(room)>25,"Too tight to turn round in");
+            Check(new NorthboundShip().Context(0,Minnow.Icing.BoatIce.Rack,false,false,out _)==CrabJob.None,"Another prompt hides the tool rack");
+            for(int r=0;r<IceStrait.Routes.Length;r++)foreach(bool home in new[]{false,true})
+            {
+                // Leaving, she goes straight ahead past the pier before she turns. A turn beside it swings her stern to within 2 m.
+                V[] route=home?IceStrait.Routes[r].Reverse().ToArray():IceStrait.Routes[r].Prepend(Harbor.Berth).ToArray();
+                if(!home)route[1]+=60*V.UnitZ;
+                V at=route[0],go=V.Zero;                   // Middle of the boat, and her speed.
+                V first=route[1]-route[0];
+                float yaw=home?MathF.Atan2(first.X,first.Z):0,spin=0,least=99; // Heading and turn rate, radians. Least water beside the hull, metres.
+                int next=1,ticks=0;V where=V.Zero;         // Turning point ahead, time, and where the least water was on the chart.
+                for(;next<route.Length && ticks<50*900;ticks++)
+                {
+                    V fore=new V(MathF.Sin(yaw),0,MathF.Cos(yaw)),side=new V(fore.Z,0,-fore.X),to=route[next]-at;
+                    if(to.Length()<25){next++;continue;}
+                    float off=MathF.Atan2(V.Dot(to,side),V.Dot(to,fore)); // Where the next turning point lies, radians off the bow.
+                    float rudder=Math.Clamp(3*off-4*spin,-1,1),throttle=MathF.Abs(off)>.5f?.35f:.8f;
+                    float surge=V.Dot(go,fore),sway=V.Dot(go,side);
+                    // The level forces of Vessel.Drive, as in NorthboundStability.
+                    float turn=rudder*(surge+throttle*1.35f)*NorthboundHull.RudderForce/NorthboundHull.DryKg;
+                    go+=(fore*(throttle*NorthboundHull.Thrust/NorthboundHull.DryKg+Hydro.Drag(surge)*NorthboundHull.DragScale)-side*(sway*(1.3f+.4f*MathF.Abs(sway))+turn))*dt;
+                    spin+=(turn*NorthboundHull.SternArm-spin*NorthboundHull.YawDamping)/NorthboundHull.Inertia.Y*dt;spin*=1-.6f*dt;
+                    at+=go*dt;yaw+=spin*dt;
+                    if(ticks%10!=0)continue;
+                    foreach(float z in new[]{-17f,-8,0,8,17})foreach(float x in new[]{-1f,1})
+                    {
+                        V edge=at+fore*z+side*(x*MathF.Max(0,NorthboundHull.HalfBeam(z)-.3f)); // A point on her side.
+                        float gap=map.Clearance(edge);
+                        if(gap<least){least=gap;where=IceStrait.EN(edge);}
+                    }
+                }
+                Check(next==route.Length && least>5,$"{IceStrait.Names[r]} {(home?"home":"out")}: {least:F1} m to spare at {where}, {ticks/50} s");
+            }
+        });
         static void IceStraitShelter()
         {
             var map=IceStrait.Map;
@@ -78,6 +116,7 @@ namespace Minnow
             {
                 Region.Use(RegionId.IceStrait);
                 Check(Region.Now.Code==IceStrait.Id && !Region.Now.Open && Region.Now.From==4,"Region row");
+                Check(!CrabGround.Here,"Gull Inlet's crab grounds");
                 Check(Soundings.Depth(IceStrait.Cove)==IceStrait.Map.Depth(IceStrait.Cove) && Soundings.Leg(IceStrait.Routes[0][0],IceStrait.Routes[0][1]),"Depth and coast");
                 var watch=new Watch();watch.EnableGrounds(83);
                 Check(watch.Grounds.Groups.Length==1+IceStrait.Map.Banks.Length+IceStrait.Map.Herring.Length+IceStrait.Map.Bottom.Length,"Schools");
