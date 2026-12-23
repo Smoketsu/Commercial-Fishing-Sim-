@@ -6,7 +6,7 @@ namespace Minnow.Heron
 {
     // Draws the Blue Heron's trawl: the net astern, the cod end, loose fish, the barred hatch and the two pushers.
     // Only draws. HeronTrawl owns the rules. Every place is in model metres, Z from the transom, like the rest of HeronView.
-    // shortcut: the nets are simple shapes and a herring is a tinted mackerel, until CodEnd and LooseHerring are approved
+    // shortcut: the nets are simple shapes, until CodEnd is approved
     sealed class TrawlView
     {
         const float rise=4;                 // Seconds before the end of a haul when the cod end shows at the stern.
@@ -15,11 +15,10 @@ namespace Minnow.Heron
         readonly Transform[] warps=new Transform[2],tools=new Transform[2]; // Towing ropes, and the pushers.
         readonly Transform bag,knot;        // The cod end, and the rope that ties it.
         readonly List<Transform> fish=new List<Transform>(); // One model for each slot of the deck, reused by the next bag.
-        readonly List<bool> small=new List<bool>();          // That model is drawn as a herring.
+        readonly List<StockKind?> kinds=new List<StockKind?>(); // The fish each of those models shows now. Null before the first.
         readonly bool[] placed=new bool[Minnow.Spill.SpillBed.Capacity]; // The slot held a fish in the last frame.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
         readonly System.Func<string,Transform,Vector3,float,Transform> add; // ShipView.AddGear. Null, or a null answer, leaves that piece out.
-        Material mackerel,herring;          // Paint of a loose fish. Null until the first one lies on deck.
         readonly float[] turn=new float[2]; // Way each held pusher faces now, degrees.
         readonly bool[] held=new bool[2];   // It was in somebody's hands in the last frame.
         Vector3 mouth;                      // Smoothed mouth of the net in the world.
@@ -153,24 +152,18 @@ namespace Minnow.Heron
                 while(fish.Count<=f.Slot)
                 {
                     var made=NetRigView.Group(root,"Loose fish "+fish.Count,Vector3.zero);
-                    var model=add?.Invoke("LooseMackerel",made,Vector3.zero,0);
-                    if(model && !mackerel)
-                    {
-                        mackerel=model.GetComponentInChildren<Renderer>().sharedMaterial;
-                        paints.Add(herring=new Material(mackerel){name="Loose herring"});
-                        herring.SetColor("_BaseColor",new Color(.72f,.86f,1));
-                    }
-                    fish.Add(made);small.Add(false);made.gameObject.SetActive(false);
+                    fish.Add(made);kinds.Add(null);made.gameObject.SetActive(false);
                 }
                 var one=fish[f.Slot];
-                bool herringNow=f.Kind==StockKind.Herring;
-                if(small[f.Slot]!=herringNow)
+                bool herring=f.Kind==StockKind.Herring;
+                if(kinds[f.Slot]!=f.Kind)
                 {
-                    small[f.Slot]=herringNow;foreach(var part in one.GetComponentsInChildren<Renderer>(true))part.sharedMaterial=herringNow?herring:mackerel;
-                    one.localScale=Vector3.one*(herringNow?.85f:1);
+                    kinds[f.Slot]=f.Kind;
+                    foreach(Transform old in one)Object.Destroy(old.gameObject);
+                    add?.Invoke(herring?"LooseHerring":"LooseMackerel",one,Vector3.zero,0);
                 }
                 float fall=f.Fall*HeronWatch.Dt; // Seconds since it went over the hatch.
-                var at=new Vector3(f.At.X,.025f-4.905f*fall*fall,f.At.Y);
+                var at=new Vector3(f.At.X,(herring?.018f:.025f)-4.905f*fall*fall,f.At.Y);
                 var way=Quaternion.Euler(130*fall,f.Yaw*Mathf.Rad2Deg,0);
                 // The next bag uses the slots again. A fish that is suddenly elsewhere is another fish.
                 float a=placed[f.Slot] && (one.localPosition-at).sqrMagnitude<1?near:1;
