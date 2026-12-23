@@ -163,6 +163,11 @@ namespace Minnow
             bool heron=BoatFor(b,b.Rail)==Boat.BlueHeron; // The Blue Heron goes out next.
             if(GUILayout.Button($"Next trip:  {(heron?"Blue Heron":"Northbound")}     /     Take the {(heron?"Northbound":"Blue Heron")} instead"))
                 Request(PortAction.Rail,(int)(heron?RailKit.None:RailKit.Drum));
+            NoCrab(b);
+        }
+        // Warns where the Northbound would find nothing to catch. b: the company on screen.
+        void NoCrab(Company b)
+        {
             // Places the next trip can go that hold no crab: every contract on offer, or the one already signed.
             var bare=(b.Continue?b.Offers():new[]{b.Contract}).Select(c=>Region.Of(c.Region))
                 .Where(r=>Array.IndexOf(r.Fish,MarketFish.KingCrab)<0).Select(r=>r.Name).Distinct().ToArray();
@@ -209,6 +214,7 @@ namespace Minnow
                 GUILayout.Label("Heron is the Blue Heron, a bigger boat with a stern net, a packing line and a hold for 12 boxes. "+Sails(b,Installation.Heron,Boat.BlueHeron)+" Tin Minnow's net and line kit do not fit her.");
                 if(HasNorthbound)
                     GUILayout.Label("Northbound is a 34 m crab boat with pots and four live wells. Crab $12.50 each, 20 to a basket. Half price after a minute without water. "+Sails(b,Installation.Northbound,Boat.Northbound));
+                if(HasNorthbound && b.Trade.Offered(b,Installation.Northbound))NoCrab(b); // Without the Heron she sails on the very next trip, even under a contract for other fish.
                 BoatPick(b);
             }
             if(b.CounterReady)GUILayout.Label(b.SimulatedFits?"Other trial orders affect the ledger only. Hull and deck models stay as they are.":
