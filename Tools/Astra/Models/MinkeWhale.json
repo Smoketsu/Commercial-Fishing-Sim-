@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "One common minke whale (Balaenoptera acutorostrata) surfacing, seen from a boat; the back and the back fin above the water matter most. Finish: photorealistic wild animal, wet, with natural colour variation. One continuous sculpted body with no parts that look stuck on. No blood.\nMetres, snout toward -Y, up +Z, centred on X=0 and Y=0 with the body axis at z=0. Exactly 8.5 long from snout to the rear edge of the tail flukes, slim, about 1.45 deep and 1.35 wide at the thickest, a third of the way back.\nAnatomy: narrow, sharply pointed flat head seen from above, one single ridge along the middle of the snout to two blowholes with a low splash guard, long mouth line turning down before the small eye, lower jaw slightly longer and wider; about fifty fine throat grooves ending before the navel, shallow, in the normal map, uneven and not a printed grid; slim pointed side flippers about an eighth of the length; a small hooked back fin about 0.35 high two thirds of the way back; long tail stalk with a sharp ridge above and below; horizontal flukes 2.2 wide with a small notch.\nOne moving part, Move_Flukes: the tail flukes with a short rounded root, origin at the narrow end of the body on the middle line. Its root runs inside the tail stalk and the stalk is closed there, so that it can swing 20 degrees up and down with no gap or step; colour runs on across the joint.\nColour: dark slate grey to blackish brown back, soft pale grey swirls and chevrons behind the head and on the sides, white belly, and a clean bright white band across the middle of each flipper. Old round pale scars, a few long healed scratches, light mottling, uneven. Wet skin with broad soft sheen, not mirror plastic.\nSpend triangles on the back, back fin, head and fluke outlines, smooth with no visible flat facets along the back.\nTexture rules: scratches at least two texture pixels wide with soft ends, never dashes, neat parallel groups, ripple rings or even speckle. Nothing is evenly repeated. No lettering. Use at least half of the texture."
+  ],
+  "tris": 5000,
+  "stats": {
+    "triangles": 4964,
+    "width_m": 2.6,
+    "depth_m": 8.5,
+    "height_m": 1.563,
+    "base_z_m": -0.725,
+    "texture_used": 0.731
+  },
+  "by_hand": "Back colour and wet gloss reworked by hand."
+}
