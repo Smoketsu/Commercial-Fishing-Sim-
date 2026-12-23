@@ -71,7 +71,7 @@ namespace Minnow
             finally{QualitySettings.vSyncCount=sync;trial.net.Shutdown();}
         }
 
-        // Which part of the game takes the time on Low, lying still and under way. Only logs: a slow PC is no failure.
+        // Which part of the game takes the time, for the processor on Low and for the graphics card on Low and High. Only logs: a slow PC is no failure.
         [UnityTest,Timeout(120000)]
         public IEnumerator WhereTheTimeGoes()
         {
@@ -92,9 +92,12 @@ namespace Minnow
                 trial.HostTrial();
                 yield return new WaitForSecondsRealtime(4);
                 Assert.That(trial.net.IsHost,Is.True);
-                trial.UseGraphics(GraphicsLevel.Low,false);
-                foreach(var (name,throttle) in new[]{("lying still",0f),("under way",1f)})
+                Debug.Log("Unity can time the graphics card: "+SystemInfo.supportsGpuRecorder);
+                // card: times each step on the graphics card. Otherwise the wanted timers on the processor.
+                foreach(var (name,level,throttle,card) in new[]{("lying still",GraphicsLevel.Low,0f,false),("on the card, Low",GraphicsLevel.Low,0f,true),
+                    ("on the card, High",GraphicsLevel.High,0f,true),("under way",GraphicsLevel.Low,1f,false)})
                 {
+                    trial.UseGraphics(level,false);
                     watch.Throttle=throttle;
                     yield return new WaitForSecondsRealtime(throttle>0 ? 12:2); // Speed and a full wake take a while.
                     var all=new List<ProfilerRecorderHandle>();  // Listed late, because a timer exists only after its first use.
@@ -103,8 +106,9 @@ namespace Minnow
                     foreach(var handle in all)
                     {
                         var about=ProfilerRecorderHandle.GetDescription(handle);
-                        if(about.UnitType!=ProfilerMarkerDataUnit.TimeNanoseconds || !wanted.IsMatch(about.Name))continue;
-                        var timer=new ProfilerRecorder(handle,1,ProfilerRecorderOptions.Default);
+                        if(about.UnitType!=ProfilerMarkerDataUnit.TimeNanoseconds ||
+                            !(card ? (about.Flags&MarkerFlags.SampleGPU)!=0:wanted.IsMatch(about.Name)))continue;
+                        var timer=new ProfilerRecorder(handle,1,card ? ProfilerRecorderOptions.Default|ProfilerRecorderOptions.GpuRecorder:ProfilerRecorderOptions.Default);
                         timer.Start();timers.Add((about.Name,timer));
                     }
                     try

@@ -2,7 +2,7 @@
 
 **Settings → View** has **Graphics** (Low, Medium, High) and **Motion blur**. They work in the main menu and during a trip, and count from the next frame. Each player has their own, and the waves, fog and mist are the same for everyone, so nobody sees a swimmer sooner on Low.
 
-**Status:** the rules, the picture and the sizes are tested in Unity. On an RTX 3060 in the Unity editor, a brisk turn took 11.6 ms a frame on Low, 12.4 on Medium, 13.1 on High and 13.8 on High with blur. Low draws 36% of High's pixels, so most of the time there is spent on something else. It has not been measured on a computer without a graphics card.
+**Status:** the rules, the picture and the sizes are tested in Unity. On an RTX 3060 in the Unity editor, a brisk turn took 11.6 ms a frame on Low, 12.4 on Medium, 13.1 on High and 13.8 on High with blur. On Low the card itself worked 5.9 ms of that and the main thread 8.0 ms, so on that PC the card is not the limit. A card built into a processor is many times slower, so there it most likely is. It has not been measured on a computer without a graphics card.
 
 Unity's HDRP smears a moving picture by default, and the game never turned that off. At a low frame rate the smear gets long. It is now off unless the player turns it on. Practice scenes with their own camera, such as Blue Heron, have it off without a switch.
 
@@ -39,4 +39,4 @@ Until a player picks a level, the game picks one from the graphics card: Low for
 ## Tests
 
 - **Without Unity:** `dotnet run -c Release --project Tools/Checks -- only Graphics`.
-- **In Unity, Play Mode:** generate Sea Trial, then run `GraphicsSmoke`. It turns the view on a practice trip at each level, logs the frame times and saves a picture of each to `Graphics` in the program's temporary folder. `WhereTheTimeGoes` in the same file logs which parts of the game and of Unity take the time on Low, lying still and under way.
+- **In Unity, Play Mode:** generate Sea Trial, then run `GraphicsSmoke`. It turns the view on a practice trip at each level, logs the frame times and saves a picture of each to `Graphics` in the program's temporary folder. `WhereTheTimeGoes` in the same file logs which steps take the time, for the processor on Low and for the graphics card on Low and High.
