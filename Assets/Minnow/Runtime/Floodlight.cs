@@ -33,12 +33,14 @@ namespace Minnow
         // On the open yard at the water it also shines up to 3 m out from the wall behind it, or most of its light would fall on that wall.
         // yard: 0 for a yard with many lanterns. One with few gets this light, lux, up to 14 m out, in a wide cone, so that no dark is left between them.
         // A low lantern reaches only 2.5 times its height, or the planks close to it would be brighter than at noon.
-        public static void Quay(Transform parent,Vector3 lamp,float floor,float yard=0)
+        // off: level unit direction away from the wall behind it, zero for a lantern on a post. In the lanes between the sheds it aims that way just far
+        // enough to keep its own wall from glaring. A low one aims less far out, or it would light the wall across the lane instead.
+        public static void Quay(Transform parent,Vector3 lamp,float floor,float yard=0,Vector3 off=default)
         {
-            var chart=ChartedWater.EN(lamp.N());                // The lamp's place, chart metres.
-            bool open=chart.X>186;                              // Farther west the lanterns hang in the lane between the sheds.
-            var way=(open?ChartedWater.P(200,300):ChartedWater.P(172.5f,chart.Z)).U()-lamp;way.y=0; // Toward the middle of the yard, which every region has in the same place, or of the lane.
-            var at=lamp+Vector3.ClampMagnitude(way,!open?1.5f:yard>0?Mathf.Min(14,2.5f*(lamp.y-floor)):3); // In the lane just far enough to keep the wall behind it from glaring.
+            var way=ChartedWater.P(200,300).U()-lamp;way.y=0;   // Toward the middle of the yard, which every region has in the same place.
+            float tall=lamp.y-floor;                            // Height over the planks, metres.
+            bool open=ChartedWater.EN(lamp.N()).X>186;          // Farther west the lanterns hang in the lanes.
+            var at=lamp+(open?Vector3.ClampMagnitude(way,yard>0?Mathf.Min(14,2.5f*tall):3):off*(tall<3?.5f:1.5f));
             at.y=floor;
             if(open && yard>0)Hang(parent,lamp,at,yard,120,30);
             else Hang(parent,lamp,at,DockLux);
