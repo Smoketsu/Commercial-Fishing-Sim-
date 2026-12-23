@@ -2,7 +2,7 @@
 
 ![The approved look of the menu, painted in Blender](MainMenu/Scene.jpg)
 
-This is the approved picture, made in Blender. It is not a screenshot. Nothing of the sunrise menu has been seen in Unity yet, so its light and colours may need a small adjustment there.
+This is the approved picture, made in Blender. It is not a screenshot. The menu has been seen in Unity once, in a release build. The fixes after that look have not.
 
 ## The menu
 
@@ -72,6 +72,7 @@ All are in `Runtime/MenuScene.cs` unless another file is named.
 | Range in `Shark` | Seconds between passes | 27 to 57 |
 | `turn`, `up` in `Animals` | When the whale's tail rises and sinks | up from 2 to 16 s, every 34 s |
 | `SunSide`, `SunHigh`, `Span`, `Foot` | Place of the sun, and size of the far view. The same values stand in `backdrop.py`, so change both | 13.85°, 6.2°, 1.05, -0.03 |
+| Colors in `Paint` | Tint of Tin Minnow's hull and wheelhouse in the menu only, multiplied with her own paint. At sea she looks as before | blue (0.2, 0.65, 0.95), cream (1, 0.93, 0.78) |
 | `sun.intensity` in `Sunrise` | Strength of the low sun, lux. It makes the bright path on the water | 22,000 |
 | `fill.intensity` in `MenuAir`, `TrialBuilder.cs` | Strength of the soft light on the boards, lux | 23,000 |
 | `meanFreePath` in `MenuAir`, `TrialBuilder.cs` | Haze: metres until two thirds is lost. `_FoamLight` in `MenuScene.cs` uses the same number | 1,800 |

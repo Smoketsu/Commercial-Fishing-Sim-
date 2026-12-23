@@ -322,10 +322,10 @@ for i, (at, neck, coat) in enumerate(zip(SEAL_AT, NECK, SEALS)):
         for k in range(3):                  # whiskers
             bar(middle + Vector((.2, s * .06, -.05 - .012 * k)), middle + Vector((.26, s * .24, -.03 - .045 * k)), .0035, MUZZLE, face, 6)
 
-# The tail of a whale going down. Its flukes spread along x.
+# The tail of a whale going down. Its flukes spread along x. The back runs far down and ahead, as clear water shows where it ends.
 FLUKE_AT = Vector((26, 0, 0))
-tube([FLUKE_AT + Vector(p) for p in ((0, .6, -1.2), (0, .25, -.3), (0, .05, .6), (0, 0, 1.25), (0, 0, 1.75), (0, 0, 2.1))],
-     [(.7, .8), (.5, .6), (.3, .4), (.22, .24), (.26, .15), (.12, .07)], WHALE, "Fluke")
+tube([FLUKE_AT + Vector(p) for p in ((0, 4.6, -7), (0, 4.4, -6.6), (0, 3.2, -4.6), (0, 1.5, -2.4), (0, .25, -.3), (0, .05, .6), (0, 0, 1.25), (0, 0, 1.75), (0, 0, 2.1))],
+     [(.3, .4), (1.2, 1.4), (1.3, 1.5), (.9, 1.1), (.5, .6), (.3, .4), (.22, .24), (.26, .15), (.12, .07)], WHALE, "Fluke")
 edge = []                                   # rings of eight points from the left tip to the right one
 for u in np.linspace(-1, 1, 33):
     x = abs(u)
