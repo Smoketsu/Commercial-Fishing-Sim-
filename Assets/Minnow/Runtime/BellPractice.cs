@@ -362,11 +362,10 @@ namespace Minnow
             if(breakMesh)Destroy(breakMesh);
             if(feedMesh)Destroy(feedMesh);
             EndWeather();
-            if(coastSkin)Destroy(coastSkin);
-            if(coastCollision)Destroy(coastCollision);
+            foreach(var m in walls)Destroy(m);
             foreach(var m in paints.Values)Destroy(m);
             foreach(var m in GetComponentsInChildren<MeshFilter>(true))
-                if(m.sharedMesh&&(m.sharedMesh.name=="Bell waterfront"||m.sharedMesh.name=="Basalt facets"||m.sharedMesh.name=="Bell shore wall"||m.sharedMesh.name=="Quay or ledge"))Destroy(m.sharedMesh);
+                if(m.sharedMesh&&(m.sharedMesh.name=="Bell waterfront"||m.sharedMesh.name=="Bell coast"))Destroy(m.sharedMesh);
         }
     }
 }

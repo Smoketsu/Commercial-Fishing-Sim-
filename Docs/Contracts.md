@@ -51,8 +51,8 @@ In the company game the contract picks the region. The host switches as the trip
 - Herring only, so it is offered to companies that own a net or the Blue Heron, or can buy one.
 - The nearer herring school is about 5 minutes 20 seconds from the quay at 4.6 m/s. That leaves about 9 minutes of the day for fishing, so `Share` is 50. This is worked out from the chart, not measured with players.
 - Its feeding herring stay within 23 m of their charted grounds. In the separate practice they roam further and swim too fast for Tin Minnow's net. The practice is unchanged.
-- The coast, quay, reef, bells and buoys are the practice's own. The practice's sky, fog and night return are not used.
-- Open **Minnow → 1 Generate and open Sea Trial** again to give the quay its textures. An older scene shows flat colours.
+- `BellArt` draws the land, town, sea stacks, lighthouse and buoys, here and in the practice. `BellPort.Gear` keeps the quay's working surface, crane and yard. Shores and depths still come from `BellWater`, so routes and fishing grounds are unchanged. The lighthouse beam in the night practice still stops at the older hills. The practice's sky, fog and night return are not used.
+- Open **Minnow → 1 Generate and open Sea Trial** again to give the coast and quay their textures. An older scene shows flat colours.
 
 ## Kit for the contract
 
@@ -78,7 +78,12 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Region.Fend`, `Shoal` | Region.cs | Turns the boat away from shores and hazards, and when to warn on screen |
 | `Region.Bare`, `BellWater.Bare` | Region.cs, BellWater.cs | Metres to the nearest reef, buoy or map edge, which have no collision shape. The boat's middle stays 6.3 m off them in Tin Minnow and 10 m in the Blue Heron, so no part of the hull reaches them |
 | `BellPractice.Visit`, `Present` | BellPractice.Visit.cs | Builds Bell Bank's coast for the main game, and moves its buoys, bells and quay |
-| `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Quay, set when the scene is generated |
+| `SeaTrial.bellSurfaces` | SeaTrial.Region.cs | Textures of Bell Bank, set when the scene is generated: `BellFinish.Kinds` first, then `BellArt.Surfaces` |
+| `BellArt.Surfaces`, `Lamp` | BellArt.cs | Names of the coast's textures, and the one that glows |
+| `BellArt.Pieces`, `Lighthouse`, `Buoys` | BellArt.cs | Triangles of the coast, the tower and the two buoys, one piece for each surface. Points in metres, three for each triangle |
+| `BellArt.Maps` | BellArt.cs | Draws one surface's colour, normal and mask pictures, `Size` pixels wide |
+| `BellPort.Gear` | BellPort.cs | The quay's working surface, slip, crane and yard, without the hills and buildings |
+| `BellPractice.Draw`, `walls` | BellScenery.cs | Turns `BellArt` pieces into meshes, and the unseen walls that stop boats at the shores |
 | `Commercial.KitFor` | Commercial.cs | The kit for a contract's fish, or the captain's last pick |
 | `SeaTrial.railChoice`, `NextRail` | SeaTrial.Payday.cs | The captain's pick, and the kit that will be fitted next. Host only |
 | `SeaTrial.KitPick` | SeaTrial.Desk.cs | The captain's button to change the kit |

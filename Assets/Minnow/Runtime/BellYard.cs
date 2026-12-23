@@ -47,7 +47,6 @@ namespace Minnow
         int[] owners;
         Mesh shiftMesh;
         MeshRenderer shiftView;
-        Mesh coastSkin,coastCollision;
         float shiftStart;
         int soundCycle=-1;
         void StartShift(Transform pier)

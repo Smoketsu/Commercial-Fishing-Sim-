@@ -5,7 +5,7 @@ namespace Minnow
     // The coast of the region the company sails in. The host and every guest take the region from the same signed contract.
     public sealed partial class SeaTrial
     {
-        public Material[] bellSurfaces; // Textures of Bell Quay, set when the scene is generated. Older scenes get flat colours.
+        public Material[] bellSurfaces; // Textures of Bell Bank's gear and coast, set when the scene is generated. Older scenes get flat colours.
         BellPractice bellCoast;              // Bell Bank's coast while the company is there, otherwise null.
         // Where the boat is. Between trips every company lies in Gull Inlet, whose quay has the shops. b: the company.
         static RegionId Waters(Company b)=>b.Stage==TripStage.Sailing?b.Contract.Region:RegionId.GullInlet;
