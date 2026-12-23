@@ -344,9 +344,9 @@ namespace Minnow
             // The return pipe blocks once. Water back in time saves the crab, water too late does not.
             t.Run(NorthboundShip.BlockAt(5));
             Check(ship.Blocked && !ship.Flow,"the return pipe blocks");
-            t.Run(CrabWater.Limit-200);Check(ship.Live[0].LostAt==0,"still whole");
+            t.Run(CrabWater.Limit-200);Check(ship.Live[0].LostAt==0 && CrabGuide.Dry(ship,out int left)=="Crab needs water: half price in "+left+" s" && left>0 && left<=5,"still whole, and the crew is warned");
             t.Stand(1,NorthboundHull.Valve);t.Must(1,CrabJob.Clear);t.Run(500);
-            Check(ship.Flow && ship.Live[0].Debt<CrabWater.Limit-600 && !ship.Stow(Commit),"recovers slowly");
+            Check(ship.Flow && ship.Live[0].Debt<CrabWater.Limit-600 && !ship.Stow(Commit) && CrabGuide.Dry(ship,out _)==null,"recovers slowly, with no warning");
             t.Overheat();t.Run(CrabWater.Limit);
             Check(ship.Live[0].LostAt!=0 && ship.Stow(Commit) && !ship.Stow(Commit) &&
                 hold.Batches(t.W.Fishing.Hold.Clock).Single().Cents==12500,"a lost grade halves the price once");
