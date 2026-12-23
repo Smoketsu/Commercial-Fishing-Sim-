@@ -4,12 +4,12 @@
   ],
   "tris": 4000,
   "stats": {
-    "triangles": 3984,
-    "width_m": 0.116,
+    "triangles": 3952,
+    "width_m": 0.111,
     "depth_m": 0.359,
-    "height_m": 0.055,
+    "height_m": 0.054,
     "base_z_m": -0.028,
-    "texture_used": 0.689
+    "texture_used": 0.729
   },
-  "by_hand": "Head, eyes, fins and skin colour reworked by hand."
+  "by_hand": "Head, eyes, fins, body and skin reworked by hand."
 }

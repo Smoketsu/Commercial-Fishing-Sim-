@@ -99,23 +99,23 @@ N = 16
 mantle_specs = [
     # Y, lateral radius, vertical radius, centre Z, lip influence, light
     (-156.5,  1.65,  1.55,  0.08, 0.00, 1.00),
-    (-147.0,  5.30,  5.00,  0.14, 0.00, 1.00),
-    (-133.0,  9.55,  8.95,  0.27, 0.00, 1.00),
-    (-115.0, 14.25, 13.45,  0.43, 0.00, 1.00),
-    ( -94.0, 19.15, 17.90,  0.56, 0.00, 1.00),
-    ( -70.0, 23.60, 22.00,  0.50, 0.00, 1.00),
-    ( -42.0, 26.75, 24.90,  0.16, 0.00, 1.00),
-    ( -13.0, 28.55, 26.30, -0.12, 0.00, 1.00),
-    (  15.0, 29.40, 27.05, -0.30, 0.00, 1.00),
-    (  35.0, 29.85, 27.20, -0.39, 0.00, 1.00),
-    (  46.0, 29.55, 26.75, -0.29, 0.18, 1.00),
-    (  52.0, 29.20, 26.42, -0.13, 0.65, 1.00),
-    (  54.6, 29.31, 26.48, -0.08, 0.96, 1.00),
-    (  55.1, 28.70, 25.87, -0.08, 1.00, 1.00),
-    (  54.7, 27.81, 24.98, -0.08, 0.97, 0.85),
-    (  51.0, 27.60, 24.77, -0.12, 0.60, 0.49),
-    (  45.0, 27.05, 24.25, -0.14, 0.12, 0.25),
-    (  43.8, 25.90, 23.17, -0.10, 0.00, 0.19),
+    (-147.0,  5.00,  4.70,  0.14, 0.00, 1.00),
+    (-133.0,  8.90,  8.30,  0.27, 0.00, 1.00),
+    (-115.0, 13.30, 12.40,  0.43, 0.00, 1.00),
+    ( -94.0, 18.10, 16.80,  0.56, 0.00, 1.00),
+    ( -70.0, 22.70, 21.00,  0.50, 0.00, 1.00),
+    ( -42.0, 26.60, 24.50,  0.16, 0.00, 1.00),
+    ( -13.0, 29.40, 26.80, -0.12, 0.00, 1.00),
+    (  12.0, 30.50, 27.60, -0.30, 0.00, 1.00),
+    (  33.0, 29.80, 26.90, -0.39, 0.00, 1.00),
+    (  46.0, 28.70, 25.90, -0.29, 0.18, 1.00),
+    (  52.0, 28.10, 25.40, -0.13, 0.65, 1.00),
+    (  54.6, 28.10, 25.40, -0.08, 0.96, 1.00),
+    (  55.1, 27.50, 24.80, -0.08, 1.00, 1.00),
+    (  54.7, 26.80, 24.10, -0.08, 0.97, 0.85),
+    (  51.0, 26.60, 23.90, -0.12, 0.60, 0.49),
+    (  45.0, 26.30, 23.50, -0.14, 0.12, 0.25),
+    (  43.8, 25.40, 22.70, -0.10, 0.00, 0.19),
 ]
 
 mantle_rings = []
@@ -129,6 +129,7 @@ for i, (y, rx, rz, z0, collar, light) in enumerate(mantle_specs):
             1.0
             + 0.024 * sin(3.0 * a + y * 0.017)
             + 0.007 * cos(5.0 * a - y * 0.021)
+            + 0.016 * sin(2.0 * a + y * 0.060) + 0.010 * sin(4.0 * a - y * 0.095 + 1.0)
         )
         dorsal_point = 2.55 * max(sa, 0.0) ** 14
         wave = (
@@ -140,12 +141,13 @@ for i, (y, rx, rz, z0, collar, light) in enumerate(mantle_specs):
         py = y + collar * (dorsal_point + wave)
         px = rx * ca * slack
         px += 0.36 * sin(y * 0.037) * min(1.0, rx / 15.0)
-        pz = z0 + rz * sa * slack
+        px *= 1.0 + 0.045 * max(0.15 - sa, 0.0)
+        pz = z0 + rz * slack * (sa if sa > 0 else -0.93 * abs(sa) ** 0.80)
         pz -= 0.34 * max(-sa, 0.0) ** 4 * min(1.0, rz / 20.0)
 
         pigment = (
-            0.007
-            + 0.42 * smooth(-0.70, 0.25, sa)
+            0.105
+            + 0.36 * smooth(-0.70, 0.25, sa)
             + 0.60 * smooth(0.25, 0.99, sa)
         )
         pigment *= 0.91 + 0.09 * smooth(-154.0, -105.0, y)
@@ -269,7 +271,7 @@ for side in (-1, 1):
     eye_specs = [
         # Radius, lateral position, eye weight, light
         (8.60, 23.90, 0.00, 0.96),
-        (6.95, 25.05, 0.00, 1.00),
+        (6.95, 24.70, 0.00, 1.00),
         (6.45, 24.45, 1.00, 0.80),
         (4.45, 24.85, 1.00, 1.00),
     ]
@@ -324,15 +326,20 @@ body_depth = [(s[0], s[2]) for s in mantle_specs[:11]]
 fin_outline = [
     # Root Y, perimeter Y, half-span
     (-158.3, -158.3,  1.30),
-    (-149.2, -147.4, 11.60),
-    (-135.4, -129.5, 29.60),
-    (-122.8, -114.2, 45.40),
-    (-111.4, -104.0, 54.20),
-    (-103.0,  -96.8, 57.70),
-    ( -96.7,  -91.4, 57.20),
-    ( -91.4,  -87.6, 53.20),
-    ( -87.5,  -85.3, 44.80),
-    ( -84.8,  -84.0, 32.40),
+    (-150.0, -148.6, 10.40),
+    (-140.0, -136.8, 21.20),
+    (-130.0, -125.0, 32.40),
+    (-122.0, -116.0, 41.20),
+    (-115.5, -109.2, 47.60),
+    (-110.5, -104.0, 52.00),
+    (-106.0,  -99.4, 54.90),
+    (-102.0,  -95.2, 56.40),
+    ( -98.5,  -91.6, 56.30),
+    ( -95.3,  -88.4, 54.60),
+    ( -92.4,  -85.9, 51.40),
+    ( -89.8,  -84.0, 46.40),
+    ( -87.4,  -82.7, 39.60),
+    ( -85.0,  -82.0, 30.40),
     ( -81.8,  -81.8, 15.55),
 ]
 
@@ -351,21 +358,21 @@ for side in (-1, 1):
         rz = sample_profile(body_depth, root_y)
         root_x = 0.50 * rx
         strength = smooth(-158.3, -128.0, root_y)
-        side_factor = 1.0 if side > 0 else 0.978
+        side_factor = 1.0 if side > 0 else 0.955
 
         for u in fin_across:
             x = lerp(root_x, extent * side_factor, u)
             y = lerp(root_y, outer_y, u)
             y += (0.80 if side > 0 else -0.73) * sin(PI * v) * u * u
             y += 0.44 * sin(v * 5.3 + side) * u * strength
-            x += (0.9 * sin(17.0 * v + side) + 0.6 * sin(29.0 * v)) * u ** 4 * strength
+            x += (0.55 * sin(15.0 * v + side)) * u ** 4 * strength * sin(PI * v)
 
             root_z = 0.615 * rz + 0.10
             arch = (1.85 + 0.52 * side) * sin(PI * u) * strength
 
             if side > 0:
                 droop = (
-                    7.65 * u ** 1.82 * strength
+                    11.6 * u ** 1.82 * strength
                     * (0.54 + 0.46 * sin(PI * v))
                 )
                 curl = (
@@ -374,7 +381,7 @@ for side in (-1, 1):
                 ) * u ** 3.0 * strength
             else:
                 droop = (
-                    5.80 * u ** 1.68 * strength
+                    7.60 * u ** 1.68 * strength
                     * (0.56 + 0.44 * sin(PI * v))
                 )
                 curl = (
@@ -388,9 +395,10 @@ for side in (-1, 1):
             )
             z = root_z + arch - droop + curl - front_fold
             z += 0.28 * sin(PI * v) * u * side
+            z += (1.35 * sin(14.5 * v + 1.9 * side) + 0.60 * sin(24.0 * v - side)) * u ** 2.4 * sin(PI * v) * strength
 
             thickness = (
-                0.34
+                0.20
                 + (3.80 * (1.0 - u) ** 1.65
                    + 0.74 * (1.0 - u)) * strength
             )
@@ -399,8 +407,8 @@ for side in (-1, 1):
             thickness *= 1.0 - 0.52 * smooth(0.77, 1.0, v)
 
             pigment = (
-                0.73 * (1.0 - u) ** 2.45
-                + 0.026 * (1.0 - u)
+                0.86 * (1.0 - u) ** 1.55
+                + 0.035 * (1.0 - u)
             )
             pigment *= 0.58 + 0.42 * strength
             pearl = 0.49 + 0.48 * u
@@ -838,7 +846,7 @@ def append_arm(path, index, club=False):
         p1 = inward_edges[i + 1][1].lerp(inward_edges[i + 1][0], u)
         return p0.lerp(p1, t)
 
-    targets = (0, 1, 2, 3) if club else (0, 1, 2)
+    targets = (0, 1, 2, 3) if club else (0,)
 
     for row_sign in (-1, 1):
         row_x = 0.345 * row_sign
@@ -1197,10 +1205,10 @@ long_clouds = noise(
 )
 
 # Pale green-gold flesh and a cooler pearly lateral reflection colour.
-cream = (0.720, 0.610, 0.450, 1.0)
-cool_cream = (0.560, 0.565, 0.430, 1.0)
+cream = (0.560, 0.468, 0.395, 1.0)
+cool_cream = (0.415, 0.405, 0.365, 1.0)
 gold_cream = (0.690, 0.524, 0.280, 1.0)
-pearl_white = (0.694, 0.726, 0.660, 1.0)
+pearl_white = (0.560, 0.565, 0.515, 1.0)
 
 base = color_mix(
     remap(macro, 0.23, 0.75, 0.10, 0.62),
@@ -1214,6 +1222,14 @@ base = color_mix(
     mul(pearl, add(0.21, mul(macro, 0.37))),
     base, pearl_white, label="Pearly side tissue"
 )
+
+# Organs and muscle showing faintly through the pearly wall, and a silvery green sheen by the collar and eyes.
+base = color_mix(
+    mul(0.50, smooth_mask(add(mul(macro, 0.45), mul(clouds, 0.55)), 0.47, 0.64)),
+    base, (0.255, 0.198, 0.180, 1.0)
+)
+sheen = mul(mul(smooth_mask(y, 12.0, 58.0), inverse(smooth_mask(y, 82.0, 92.0))), smooth_mask(long_clouds, 0.36, 0.60))
+base = color_mix(mul(0.60, mul(sheen, inverse(smooth_mask(density, 0.30, 0.90)))), base, (0.330, 0.445, 0.365, 1.0))
 
 # The pigment field has a broad irregular envelope. Individual pigment
 # cells remain distinct on the sides and coalesce over the dorsal mantle.
@@ -1252,6 +1268,42 @@ base = color_mix(
     base, underpigment,
     label="Broken dark reddish-brown dorsal band"
 )
+
+fin_fibre_coordinates = combine(
+    mul(fin_u, 1.5),
+    mul(fin_v, 40.0),
+    mul(z, 0.035)
+)
+fin_fibres = noise(
+    fin_fibre_coordinates, 1.0, 2.5, 0.53, 0.23,
+    "Fine fibres radiating through the fins"
+)
+
+fin_cloud = noise(
+    vmul(mm, (0.65, 1.0, 0.38)),
+    0.126, 3.1, 0.58, 0.18,
+    "Clouds in translucent fin tissue"
+)
+
+fin_flesh = color_mix(
+    remap(fin_cloud, 0.22, 0.77),
+    (0.300, 0.268, 0.222, 1.0),
+    (0.455, 0.408, 0.338, 1.0)
+)
+fin_flesh = color_mix(
+    mul(0.55, smooth_mask(fin_fibres, 0.42, 0.68)),
+    fin_flesh, (0.560, 0.520, 0.440, 1.0)
+)
+
+fin_edge = smooth_mask(fin_u, 0.49, 1.0)
+fin_flesh = color_mix(
+    mul(fin_edge, 0.72),
+    fin_flesh, (0.190, 0.200, 0.185, 1.0),
+    label="Glassy fin margins"
+)
+
+base = color_mix(mul(fin, smooth_mask(fin_u, 0.02, 0.50)), base, fin_flesh)
+
 
 # Irregular groups of expanded and contracted chromatophores.
 # Several independent three-dimensional seed fields produce soft
@@ -1363,48 +1415,6 @@ for settings in spot_settings:
 # ---------------------------------------------------------------------
 # Thin fin tissue, with diffuse root pigmentation and subtle fibres.
 # ---------------------------------------------------------------------
-
-fin_fibre_coordinates = combine(
-    mul(fin_u, 2.7),
-    mul(fin_v, 24.0),
-    mul(z, 0.035)
-)
-fin_fibres = noise(
-    fin_fibre_coordinates, 1.0, 2.5, 0.53, 0.23,
-    "Fine fibres radiating through the fins"
-)
-
-fin_cloud = noise(
-    vmul(mm, (0.65, 1.0, 0.38)),
-    0.126, 3.1, 0.58, 0.18,
-    "Clouds in translucent fin tissue"
-)
-
-fin_flesh = color_mix(
-    remap(fin_cloud, 0.22, 0.77),
-    (0.384, 0.350, 0.247, 1.0),
-    (0.614, 0.561, 0.407, 1.0)
-)
-fin_flesh = color_mix(
-    mul(0.24, remap(fin_fibres, 0.25, 0.76)),
-    fin_flesh, (0.661, 0.640, 0.515, 1.0)
-)
-
-fin_edge = smooth_mask(fin_u, 0.49, 1.0)
-fin_flesh = color_mix(
-    mul(fin_edge, 0.68),
-    fin_flesh, (0.627, 0.652, 0.559, 1.0),
-    label="Pale thin fin margins"
-)
-
-fin_blend = mul(
-    fin,
-    mul(
-        smooth_mask(fin_u, 0.05, 0.82),
-        sub(0.87, mul(0.55, pigment_union))
-    )
-)
-base = color_mix(fin_blend, base, fin_flesh)
 
 fin_root = mul(
     fin,
@@ -1592,9 +1602,9 @@ iris = color_mix(
     label="Reddish shading beneath the upper rim"
 )
 
-limbus = mul(0.55, smooth_mask(eye_radius, 5.0, 6.5))
+limbus = mul(0.85, smooth_mask(eye_radius, 4.7, 6.3))
 iris = color_mix(
-    limbus, iris, (0.160, 0.085, 0.045, 1.0)
+    limbus, iris, (0.300, 0.215, 0.165, 1.0)
 )
 
 notch_width = add(
@@ -1606,9 +1616,9 @@ notch = mul(
         absolute(eye_z), notch_width, add(notch_width, 0.13)
     ))
 )
-pupil_radius = sub(4.05, mul(0.81, notch))
+pupil_radius = sub(4.45, mul(0.45, notch))
 pupil = inverse(smooth_mask(
-    eye_radius, sub(pupil_radius, 0.22), add(pupil_radius, 0.22)
+    eye_radius, sub(pupil_radius, 0.35), add(pupil_radius, 0.35)
 ))
 iris = color_mix(
     pupil, iris, (0.0015, 0.0022, 0.0029, 1.0),
@@ -1645,13 +1655,13 @@ wet_fine = noise(
 )
 
 wet = add(mul(0.78, wet_patches), mul(0.22, wet_fine))
-rough = remap(wet, 0.28, 0.79, 0.18, 0.460)
+rough = remap(wet, 0.34, 0.68, 0.14, 0.350)
 rough = add(rough, mul(0.015, pigment_union))
 rough = add(rough, mul(0.038, scratches))
 rough = add(rough, mul(0.026, sucker_rim))
 rough = sub(rough, mul(0.013, fin_edge))
 rough = add(mul(rough, inverse(eye)), mul(eye, 0.18))
-rough = minimum(0.50, maximum(0.18, rough))
+rough = minimum(0.36, maximum(0.15, rough))
 
 neck_coordinates = vmul(mm, (0.28, 2.45, 0.42))
 neck_lines = noise(
@@ -1681,10 +1691,11 @@ wrinkles = mul(
 grain = mul(
     sub(fine, 0.5), mul(0.085, inverse(eye))
 )
-skin_height = add(mul(wrinkles, 0.72), grain)
+lumps = mul(add(mul(clouds, 5.0), add(mul(long_clouds, 5.0), mul(wet_fine, 1.1))), inverse(eye))
+skin_height = add(add(mul(wrinkles, 0.72), grain), add(lumps, mul(mul(fin_fibres, fin), 1.6)))
 
 skin_bump = new_node("ShaderNodeBump", "Fine wet skin relief")
-skin_bump.inputs["Strength"].default_value = 0.31
+skin_bump.inputs["Strength"].default_value = 0.60
 skin_bump.inputs["Distance"].default_value = 0.000105
 connect(skin_height, skin_bump.inputs["Height"])
 
