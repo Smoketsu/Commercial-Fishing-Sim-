@@ -36,7 +36,7 @@ The host decides everything. The hard stop travels as the run button (`Buttons.S
 | `cable`, `paid` | Runtime/ShipView.cs | The rope at the bow, and the share of it that is out, 0 to 1 |
 | `Protocol`, `TestProtocol` | Runtime/SeaTrial.cs | 346 ordinary, 347 commercial, 350 test company. All players need the same build |
 
-In this joined version the practice modes have new numbers too, 318 to 325, because friends already have an older build that would otherwise be let in.
+In this joined version the practice modes have new numbers too, 348 to 355, because friends already have an older build that would otherwise be let in.
 
 ## Checks
 
