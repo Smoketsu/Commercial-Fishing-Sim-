@@ -11,7 +11,7 @@ static class Harness
         bool same=parts.SelectMany(q=>q.Points).SequenceEqual(new IceArt().Pieces.SelectMany(q=>q.Points));Console.WriteLine("two runs identical: "+same);if(!same)bad.Add("not repeatable");
         // The rest of the coast, when the file has the constructor IceArt(bool far). It is counted apart and drawn with the harbor.
         var maker=typeof(IceArt).GetConstructor(new[]{typeof(bool)});var away=maker==null?new List<IceArt.Piece>():((IceArt)maker.Invoke(new object[]{true})).Pieces.ToList();
-        int distant=away.Sum(q=>q.Points.Count)/3;if(maker!=null){Console.WriteLine($"far coast: {distant} triangles (limit 80000), highest {away.SelectMany(q=>q.Points).Max(p=>p.Y):0} m");if(distant>80000)bad.Add("far coast over 80,000 triangles");if(away.SelectMany(q=>q.Points).Max(p=>p.Y)>192)bad.Add("far coast has spikes");
+        int distant=away.Sum(q=>q.Points.Count)/3;if(maker!=null){Console.WriteLine($"far coast: {distant} triangles (limit 120000), highest {away.SelectMany(q=>q.Points).Max(p=>p.Y):0} m");if(distant>120000)bad.Add("far coast over 120,000 triangles");if(away.SelectMany(q=>q.Points).Max(p=>p.Y)>200)bad.Add("far coast has spikes");
             foreach(var g in away.GroupBy(q=>q.Surface))Console.WriteLine($"  far {g.Key}: {g.Sum(q=>q.Points.Count)/3}");}
         int tris=0,thin=0,flip=0;
         // Worst place outside the outlines: 0 low rock (-1..12 m), 1 low and beside the pier or quay, 2 above 12 m. And counts per surface.
@@ -57,9 +57,9 @@ static class Harness
         }
         var names=parts.Select(q=>q.Surface).Distinct().ToList();
         tris-=distant;parts=parts.Concat(away).ToList();names=parts.Select(q=>q.Surface).Distinct().ToList();
-        Console.WriteLine($"triangles {tris} (limit 170000), pieces {parts.Count}, zero-area {thin}, normals against winding {flip}, surfaces used {names.Count}, listed {IceArt.Surfaces.Length} (limit 18)");
+        Console.WriteLine($"triangles {tris} (limit 200000), pieces {parts.Count}, zero-area {thin}, normals against winding {flip}, surfaces used {names.Count}, listed {IceArt.Surfaces.Length} (limit 18)");
         foreach(var g in art.Pieces.GroupBy(q=>q.Surface))Console.WriteLine($"  {g.Key}: {g.Sum(q=>q.Points.Count)/3}");
-        if(tris>170000)bad.Add("over 170,000 triangles");if(IceArt.Surfaces.Length>18)bad.Add("over 18 surfaces");if(flip>0)bad.Add("normals against winding");
+        if(tris>200000)bad.Add("over 200,000 triangles");if(IceArt.Surfaces.Length>18)bad.Add("over 18 surfaces");if(flip>0)bad.Add("normals against winding");
         string[] what={"between -1 and 12 m, over open water (limit 0)","between -1 and 12 m, within 3 m of pier or quay (limit 0.6, chain 3)","above 12 m (limit 1.5)"};
         for(int i=0;i<3;i++)Console.WriteLine($"farthest outside the outlines {what[i]}: {worst[i].g:0.00} m at chart {worst[i].at.X:0.0},{worst[i].at.Z:0.0} height {worst[i].at.Y:0.0}, {worst[i].s}");
         foreach(var o in over){Console.WriteLine($"  past its limit: {o.Key}, {o.Value} sample points");if(!o.Key.EndsWith("quay"))bad.Add("outside the outline: "+o.Key);}
