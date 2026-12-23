@@ -181,6 +181,17 @@ namespace Minnow
                     for(int n=0;n<11;n++)Look(new F(-2.1f-pace*Motor.Dt*(n/every*every),5.1f),n<10);
                     Check(table.Strays[0].Seat<0 && table.Strays[0].Air>0==pace>1,$"{pace} m/s at {50/every} frames a second");
                 }
+            // The screen freezes for this many ticks, and then all of the mouse's movement comes at once. The player lets go in the next frame.
+            foreach(int ticks in new[]{5,13,25}) // 0.1, 0.26 and 0.5 seconds.
+                foreach(float pace in new[]{.9f,2.5f}) // Metres a second to port.
+                {
+                    Put(false);Look(new F(-1.95f,5.1f),false,10);table.Strays[0].At=new F(-1.95f,5.1f);Look(new F(-1.95f,5.1f),true,ticks+6);
+                    var jump=LookAt(feet,new F(-1.95f-pace*Motor.Dt*ticks,5.1f),++seq,true);jump.Drawn=(ushort)(ticks*20); // All of it in one command.
+                    if(pace>1 && ticks>13)continue; // That far is past the rim.
+                    t.Inputs[0]=jump;t.Run(1);
+                    jump.Seq=++seq;jump.Drawn=20;jump.Keys=0;t.Inputs[0]=jump;t.Run(1);
+                    Check(table.Strays[0].Seat<0 && table.Strays[0].Air>0==pace>1,$"{pace} m/s after a frame of {ticks} ticks");
+                }
             // The boat rolls 8 degrees each way in 5 seconds and the mouse is still. The hand follows the crosshair, but letting go at any moment throws nothing.
             // Nor does the correction starting while they hold it. wait: ticks from the grab to letting go. late: the correction starts just before that.
             t.Stand(1,-.85f,4.9f);var stand=t.W.Crew[0].Pos+V.UnitZ*HeronHull.Mid;float swing=0; // Where they stand now, and how far the hand moved.

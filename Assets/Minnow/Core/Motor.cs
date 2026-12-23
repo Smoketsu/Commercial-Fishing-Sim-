@@ -13,6 +13,9 @@ namespace Minnow
         public float HandYaw, HandPitch;
         public Buttons Keys;
         public byte Panel;
+        // Milliseconds the player's screen took to draw what Yaw and Pitch turned since the last command. Only SortTable uses it.
+        // Fills the two spare bytes at the end, so a command stays 32 bytes.
+        public ushort Drawn;
         public bool Has(Buttons key) => (Keys & key)!=0;
         // Panel: 0 nothing, 1 monitor, 2 pot hook, Plate.First on a bolt, Weed.Hook on the intake hook's angle.
         public bool Valid => (Panel<Plate.First+Plate.Bolts || Panel>=Weed.Hook && Panel<=Weed.Hook+Weed.Steps) && Seq>0 && MathF.Abs(X)<=1 && MathF.Abs(Z)<=1

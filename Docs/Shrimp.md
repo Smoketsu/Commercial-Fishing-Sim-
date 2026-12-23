@@ -61,6 +61,7 @@ The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). The 
 | `Load`, `Clear`, `Leave`, `Step`, `Write`, `Read` | | Put a box on the table, empty it, let go for a crew slot that changes hands, run one tick, and the packet |
 | `nip`, `hand`, `speed`, `pressed` | one for each crew slot | Ticks the hand still hurts, where it was, how fast it moves, and whether the button was already down |
 | `span`, `trail` | 6 | Ticks over which a hand's speed is measured, and the way each player looked in them. The speed is how far that turn moved the hand, seen from where the feet are now. Over a single tick, a slow computer's jumps look like flicks |
+| `Drawn`, `drawn`, `turned` | 0 | Time the player's screen took to draw the turn of the look: `turned` adds it up in SeaTrial.Controls.cs, seconds, `Drawn` carries it in `Command`, milliseconds, and `drawn` keeps it for `span` ticks, seconds. When it adds up to more than `span`, the hand's speed is measured over that time, so a frame that hangs can't turn a gentle release into a flick |
 | `wait`, `clock` | | Ticks before the clean box moves on, and ticks since the trip began |
 
 The net, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs):
