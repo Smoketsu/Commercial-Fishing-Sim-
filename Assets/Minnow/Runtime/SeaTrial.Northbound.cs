@@ -10,6 +10,8 @@ namespace Minnow
     {
         NorthboundShip crabSeen;             // Guest: the working deck in the newest packet, null before the first.
         int crabEpoch=-1,crabTick=-1;        // Guest: trial and tick of that packet. Older ones are ignored.
+        int heardRail=-1,heardTable;         // Pot at the rail and crab on the table in the last frame.
+        int heardDown;                       // Pots on the bottom in the last frame.
 
         // Her working deck now, or null aboard another boat and before the first packet of this trial.
         NorthboundShip Crab=>Deck.Boat!=Boat.Northbound?null:net.IsServer?sim.Crab:crabEpoch==latest.Epoch?crabSeen:null;
@@ -102,8 +104,18 @@ namespace Minnow
             view.ShowNorthbound(s,!net.IsServer,display,self,Me,below,ocean);
             if(s==null){if(netWinch)netWinch.Stop();return;}
             ShipWinch(s.Winding,NorthboundHull.Brake.U()+Vector3.up);
-            if(s.Revision>heardRevision)Spot("Latch",self.Pos+V.UnitY,.3f);
-            heardRevision=s.Revision;
+            int down=0;foreach(var p in s.Pots)if(p.State==CrabPotState.Down)down++; // Pots on the bottom now.
+            var rail=NorthboundHull.Guide+V.UnitY; // Where pots go over the side and come back.
+            bool joined=heardRevision==0; // Just came aboard, so pots already down are not news.
+            if(s.Revision>heardRevision)
+            {
+                if(joined)Spot("Latch",self.Pos+V.UnitY,.3f);
+                else if(down>heardDown)Spot("Splash",rail,.8f,Bus.Gear,"Pot over the side");
+                else if(s.Table>heardTable)Spot("Clunk",rail,.7f,Bus.Gear,"Pot landed");
+                else if(s.Rail>=0 && heardRail<0)Spot("Clunk",rail,.35f);
+                else Spot("Latch",self.Pos+V.UnitY,.3f);
+            }
+            heardRevision=s.Revision;heardRail=s.Rail;heardTable=s.Table;heardDown=down;
         }
     }
 }

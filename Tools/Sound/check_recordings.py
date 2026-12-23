@@ -9,7 +9,7 @@ expected=manifest['cues']
 sources=manifest['sources']
 deck={p.stem for p in (res/'DeckAudio').glob('*.wav')}
 extra={p.stem for p in (res/'FieldAudio').glob('*.wav')}
-assert len(deck)==25 and len(extra)==39 and deck.isdisjoint(extra)
+assert len(deck)==44 and len(extra)==39 and deck.isdisjoint(extra)
 assert deck|extra==set(expected)
 names=(base/'Runtime/FieldAudio.cs').read_text().split('Names={')[1].split('};')[0]
 assert set(re.findall('"([A-Za-z0-9]+)"',names))==extra

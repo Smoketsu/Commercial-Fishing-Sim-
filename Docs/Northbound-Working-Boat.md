@@ -124,7 +124,8 @@ A hard knock leaves a dent where she was struck: sides, bow, stern or bottom. Th
 | `HullBlows.Largest` | 1 GJ | Top of the energy of one dent |
 | `HullBlows.Revision` | | Rises with every change. Guests ignore older lists |
 | `HullBlows.Last` | | Where the newest hit struck. Nothing reads it yet |
-| `SeaTrial.bottomQuiet` | 3 s | After "Hull struck" or "Keel strikes bottom", neither is heard again for this long. The keel's caption still shows |
+| `SeaTrial.bottomQuiet` | 3 s | After "Hull struck", another dent is not heard for this long |
+| `SeaTrial.scrapeQuiet` | 3 s | After "Keel strikes bottom", the scrape is not heard again for this long. The caption still shows |
 | `Vessel.strikes` | | Time and place of each dent of the last second. A contact within 3 m of one counts as the same hit |
 | `Vessel.before` | | Her pose and speed just before a contact |
 | `NorthboundDents.shown`, `worked` | | Hits that should be on screen, and hits of the newest work. When they differ, the finished work is dropped |

@@ -133,5 +133,26 @@ for name,a,b,d,v in [('InletBreath',.81,.04,.49,.116),('InletBlow',1.49,.17,1.52
     x=cut(360631,7.28,d,50,5200)
     spray=cut(411811,a,.34,190,6500,d*.74)
     save(name,layer(x,spray,b,1.82),v,attack=.034,release=d*.55)
-assert len(rows)==64
+# Sound pass: storms, crew, gear and the big boats. Levels follow the older cues of the same kind.
+hit('Thunder0',399656,.15,11.2,.10,34,5200,.02,3)
+hit('Thunder1',244053,5.9,9.6,.095,34,3600,.35,2.6)
+loop('WinchRun',683806,3,6,.10,60,5200)
+save('Clunk',layer(cut(170633,.03,.9,60,5200),cut(96137,0,.55,45,4200),0,1.2),.085,attack=.001,release=.25)
+hit('Groan',496836,3.7,4.3,.075,55,3400,.12,.7)
+hit('Scrape',166118,1.5,3.1,.12,40,2300,.06,.8)
+hit('Splash',442773,0,2.15,.135,45,9000,.008,.5)
+hit('Cast',464697,.13,1.02,.07,90,9400,.002,.03)
+save('Snap',layer(cut(164472,.12,.45,150,9400),cut(72191,0,.36,70,6000),0,.5),.075,attack=.001,release=.12)
+hit('Shove0',344402,.23,.55,.10,55,5200,.003,.2)
+hit('Shove1',276600,.19,.45,.10,55,5200,.002,.12)
+hit('Thud',346694,.44,.55,.12,42,4200,.004,.18)
+hit('Whoosh',60013,0,.42,.08,60,6500,.03,.16)
+# Break time and the anchor.
+hit('Dice',629982,.09,.98,.07,120,9400,.002,.12)
+hit('Can',61392,.19,.68,.075,120,9400,.002,.08)
+hit('Lighter',423777,.09,.16,.05,200,9400,.002,.05)
+hit('Smack0',539163,.13,.32,.11,80,9400,.001,.1)
+hit('Smack1',564230,.44,.42,.11,80,9400,.001,.14)
+hit('AnchorChain',477129,.55,4.2,.11,60,7600,.03,.9)
+assert len(rows)==83
 Path('recordings.json').write_text(json.dumps(dict(sources=references,cues=rows),indent=2,sort_keys=True,ensure_ascii=False)+'\n')
