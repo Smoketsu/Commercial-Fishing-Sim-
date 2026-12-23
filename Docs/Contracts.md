@@ -127,10 +127,13 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `WhiteShelfArt.Maps.Ripple` | WhiteShelfArt.cs | Height of the wind ripples in every snow surface, as a part of the full field |
 | `ShelfSurfaceBake.Shade` | ShelfSurfaceBake.cs | Tint of all snow, set for the game's midday sun |
 | `ShelfSurfaceBake.SnowWidth` | ShelfSurfaceBake.cs | Width of one repeat of the snow on scanned rock, metres |
+| `CoastView.Raise` | CoastView.cs | Makes a coast (`title`: its name, `build`: fills it in), and removes it again if that fails |
+| `NeedleView.Forget`, `ShelfView.Forget`, `SoundingView.Forget` | NeedleView.cs, ShelfView.cs, SoundingView.cs | Drops scenery that was worked out but never built, when the game scene closes |
 | `NeedleView.Prepare`, `ShelfView.Prepare`, `drawing` | NeedleView.cs, ShelfView.cs | Starts working the scenery out on another thread, and that work until the coast is built |
 | `SeaTrial.Expect` | SeaTrial.Region.cs | Calls `Prepare` for a region on the desk or in the contract, unless its coast is already there |
 | `SeaTrial.shelf` | SeaTrial.Region.cs | The White Shelf's coast once it is built, kept like `needle` |
 | `SeaTrial.coast`, `coastOf` | SeaTrial.Region.cs | The coast on show, and the region it was built for |
+| `SeaTrial.coastRetry` | SeaTrial.Region.cs | When a coast that failed to build may be tried again, 5 s later. 0 otherwise |
 | `Commercial.KitFor` | Commercial.cs | The kit for a contract's fish, or the captain's last pick |
 | `SeaTrial.railChoice`, `NextRail` | SeaTrial.Payday.cs | The captain's pick, and the kit that will be fitted next. Host only |
 | `SeaTrial.KitPick` | SeaTrial.Desk.cs | The captain's button to change the kit |
