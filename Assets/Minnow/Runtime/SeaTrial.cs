@@ -70,6 +70,7 @@ namespace Minnow
             net.NetworkConfig.ConnectionApproval=true;
             net.ConnectionApprovalCallback=Approve;
             net.OnClientDisconnectCallback+=Disconnected;
+            vessel.Struck=HullStruck;
             ocean.Set(0,1,0);
             vessel.ResetAtSea(false);
             CacheLimbs();PrepareContacts();PrepareSpray();LoadComfort();ReadDeckOptions();PrepareDeckSound();PrepareEngineering();PrepareProfile();
@@ -350,6 +351,7 @@ namespace Minnow
             ShareHaul();
             ShareThreat();
             ShareShip();
+            ShareBlows();
             ShareIce();
             ShareTow();
             ShareVices(pose);

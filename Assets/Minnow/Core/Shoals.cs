@@ -91,7 +91,7 @@ namespace Minnow
         // Bottom of the water this trip sails in, metres down at a world point.
         public float Bottom(V p)=>Bed!=null?Bed(p):Mate?.Water?.Depth(p)??Soundings.Depth(p);
 
-        void ResetGround(){Aground=false;Stuck=0;ResetTow();}
+        void ResetGround(){Aground=false;Blows.Clear();Stuck=0;ResetTow();}
         // Host, once a tick. f: the hull. Hitting the bottom at speed opens the seam on the side that struck.
         void StepGround(Frame f)
         {
@@ -101,6 +101,7 @@ namespace Minnow
             bool hit=touch && !Aground && Stuck==0 && speed>Shoals.Hard;
             if(hit && Risk.Enabled!=0 && Risk.End==Loss.None)
                 Risk.Water.Holes|=(byte)(where.X<0?Bilge.Port:Bilge.Starboard);
+            if(hit)StrikeBottom(f,where);
             Aground=touch;
             // The cap lets her count as afloat a second after she floats free, however long she lay there.
             Stuck=touch?speed<.5f?Math.Min(Stuck+1,250):Math.Max(Stuck,1):Math.Max(0,Stuck-5);
