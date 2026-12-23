@@ -63,6 +63,7 @@ namespace Minnow
 
         // Dents every skin with all hits. Each dent finds its plate on the undamaged hull: a bent one is cut too fine to
         // tell plating from trim, and lies deeper than the thing that struck it.
+        // Every skin must be its own object, because several threads change them at once.
         public static List<HullDent> Bend(IEnumerable<HullHit> hits,IReadOnlyCollection<HullSkin> skins)
         {
             var dents=new List<HullDent>();
@@ -175,23 +176,26 @@ namespace Minnow
             const float d=.01f; // Metres between the two places that give a slope.
             // How the space around p is stretched along one axis. step: that axis, d long.
             V Stretch(V p,V step)=>(step*2+Move(dents,p+step)-Move(dents,p-step))/(2*d);
-            Parallel.For(0,s.Points.Count,Cores,i=>
+            V[] points=s.Points.ToArray(),normals=s.Normals.ToArray(); // A list may not be written from several threads. An array may.
+            Parallel.For(0,points.Length,Cores,i=>
             {
-                V p=s.Points[i],move=Move(dents,p),n=s.Normals[i]; // Where the corner was, how far it goes, and the way it faces.
+                V p=points[i],move=Move(dents,p),n=normals[i]; // Where the corner was, how far it goes, and the way it faces.
                 if(move==V.Zero)return;
                 V x=Stretch(p,V.UnitX*d),y=Stretch(p,V.UnitY*d),z=Stretch(p,V.UnitZ*d);
                 n=V.Cross(y,z)*n.X+V.Cross(z,x)*n.Y+V.Cross(x,y)*n.Z; // The face turns with the plating. Hard corners stay hard.
-                if(n.LengthSquared()>1e-8f)s.Normals[i]=V.Normalize(n);
-                s.Points[i]=p+move;
+                if(n.LengthSquared()>1e-8f)normals[i]=V.Normalize(n);
+                points[i]=p+move;
             });
+            s.Points.Clear();s.Points.AddRange(points);s.Normals.Clear();s.Normals.AddRange(normals);
         }
         // How far all dents together move a place on the undamaged hull, deck metres. Each one adds only what is missing in its own
         // direction. So on one side the deepest dent counts, not their sum, and round a corner both do.
         static V Move(IReadOnlyList<HullDent> dents,V p)
         {
             V move=V.Zero;
-            foreach(var dent in dents)
+            for(int k=0;k<dents.Count;k++) // Runs millions of times. foreach would make an object each time.
             {
+                var dent=dents[k];
                 float sink=dent.Sink(p),had=-V.Dot(move,dent.Out); // Metres this dent wants, and what the others already gave in its direction.
                 if(sink>Max(had,0) || had<=0 && sink<had)move-=dent.Out*(sink-had);
             }
