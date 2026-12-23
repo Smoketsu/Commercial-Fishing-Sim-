@@ -55,6 +55,14 @@ namespace Minnow
                     var (x,y)=chart.At(p);
                     Check(x>60 && x<wide-right-60 && y>top+60 && y<high-60,$"off the chart: {fish} at {place.Name}");
                 }
+                // The stamp on the postcard is a small chart of its own. The ring, 48 round, has to fit on it.
+                var stamp=new JobChart(job,360,452,0,0,.25f,false);
+                Check(stamp.Depths.Count==0,"numbers on the stamp");
+                foreach(var p in new[]{Harbor.Berth,JobChart.Pick(job).Value.Point})
+                {
+                    var (x,y)=stamp.At(p);
+                    Check(x>50 && x<310 && y>50 && y<402,$"off the stamp: {fish} at {place.Name}");
+                }
                 // The picture is of this region: land is sand coloured and deep water is paper, at the places the game has them.
                 int Red(V p){var (x,y)=chart.At(p);return chart.Pixels[4*((chart.H-1-(int)(y/2))*chart.W+(int)(x/2))];}
                 Check(chart.Pixels.Length==4*chart.W*chart.H && chart.Depths.Count>30 && Red(JobChart.Pick(job).Value.Point)<0xFF,"picture");

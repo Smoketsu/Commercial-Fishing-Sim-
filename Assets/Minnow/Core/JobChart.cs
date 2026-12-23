@@ -15,7 +15,7 @@ namespace Minnow
     }
 
     /// <summary>
-    /// The sea chart behind the jobs. It draws the game's own coast and depths, and marks the grounds the schools are placed on.
+    /// The sea chart of a job, behind the papers of the desk and on the stamp of its postcard. It draws the game's own coast and depths, and marks the grounds the schools are placed on.
     /// No Unity here, so it can be drawn on another thread and tested. SeaTrial.Jobs.cs shows it. Guide: Docs/Menus.md.
     /// </summary>
     public sealed class JobChart
@@ -71,7 +71,7 @@ namespace Minnow
         public readonly float Wide,High;     // Size of the page the chart fills, page units.
         public readonly int W,H;             // Size of the picture, pixels.
         public readonly byte[] Pixels;       // RGBA, bottom row first, as Unity wants it.
-        public readonly List<Sounding> Depths=new List<Sounding>(); // The numbers, already drawn into Pixels.
+        public readonly List<Sounding> Depths=new List<Sounding>(); // The numbers, already drawn into Pixels. Empty for a chart without them.
         public readonly float Zoom;          // Page units to a metre.
         readonly V middle;                   // World position in the middle of the page.
         readonly Func<V,float> depth;        // Depth of the region at a world position.
@@ -92,9 +92,9 @@ namespace Minnow
 
         /// <summary>
         /// Draws the chart of a job. wide, high: size of the page, page units. top, right: how much of it the menu covers there.
-        /// fine: pixels to a page unit.
+        /// fine: pixels to a page unit. numbers: whether the depths are written on it.
         /// </summary>
-        public JobChart(Contract job,float wide,float high,float top,float right,float fine)
+        public JobChart(Contract job,float wide,float high,float top,float right,float fine,bool numbers=true)
         {
             Wide=wide;High=high;W=(int)(wide*fine);H=(int)(high*fine);Pixels=new byte[W*H*4];
             var water=Region.WaterOf(job.Region);
@@ -107,6 +107,7 @@ namespace Minnow
             Zoom=Math.Min(2,Math.Min((freeW-2*edge)/Math.Max(1,x1-x0),(freeH-2*edge)/Math.Max(1,z1-z0)));
             middle=new V((x0+x1)/2+right/2/Zoom,0,(z0+z1)/2+top/2/Zoom);
             Paint(fine);
+            if(!numbers)return;
             // Numbers on a loose grid, moved a little so they do not stand in rows.
             var dice=new Random(5);
             for(float y=34;y<high;y+=78)for(float x=34;x<wide;x+=92)
