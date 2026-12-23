@@ -56,6 +56,7 @@ The top line on the right is the next step for you, in a few words. The skipper,
 | `Job` | | Skipper, Winch or Deck: what this player is doing. Deck at the wheel too while the autopilot steers |
 | `Held`, `HeldKind` | | Fish in this player's arms, and their kind |
 | `Crew` | | Players aboard, you included. The autopilot works only for one |
+| `Living` | | Those of them who are not ghosts. With one left and a ghost aboard, the tip says that a set needs two |
 | `Steered` | | Someone has the wheel, or the autopilot steers |
 | `Stuck` | | The winch button has been down for half a second. The winch starts only on a fresh press, so holding it does nothing while the winch brakes |
 | `winchPress` | | When this player last pressed the winch button, seconds |

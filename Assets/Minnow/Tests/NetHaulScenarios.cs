@@ -222,6 +222,11 @@ namespace Minnow
             Says("LMB  Pay out beside the school",HaulPhase.Ready,hand,null,1);
             Says("Take the winch, left rear corner",HaulPhase.Ready,free,null,1);
             Says("Ice the fish left in the well",HaulPhase.Ready,With(free,steered:false),s=>s.Herring=3,1);
+            Says("Ice the fish left in the well",HaulPhase.Ready,With(hand,steered:false),s=>s.Herring=3,1); // Still at the winch after the last haul.
+            var ahead=steer;ahead.Throttle=.5f;Says("Put the engine in neutral",HaulPhase.Pursing,ahead,null,1); // Took the wheel back.
+            var widow=With(hand,steered:false);widow.Living=1; // One player left and a ghost: no autopilot and nobody to steer.
+            Says("Needs two: one steers, one hauls",HaulPhase.Ready,widow);Says("Needs two: one steers, one hauls",HaulPhase.Setting,widow);
+            Says("Ice the fish left in the well",HaulPhase.Ready,widow,s=>s.Herring=3);
             Says("Keep holding while the boat circles",HaulPhase.Setting,With(hand,NetDrive.Paying),null,1);
             var hook=steer;hook.Manned=false;hook.Ready=true;Says("Hook the marker at the winch",HaulPhase.Setting,hook,null,1); // Still at the wheel.
             Says("Take the winch, left rear corner",HaulPhase.Pursing,hook,null,1);
