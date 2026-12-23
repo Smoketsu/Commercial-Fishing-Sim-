@@ -42,6 +42,7 @@ namespace Minnow
         // View and comfort choices, shared by the F1 menu and the main menu's settings.
         void ComfortOptions()
         {
+            GraphicsOptions();
             SetGuide(GUILayout.Toggle(guideOn,"Tips"));
             compact=GUILayout.Toggle(compact,"Compact helm instruments");
             showSonar=GUILayout.Toggle(showSonar,"Sonar at the wheel");
