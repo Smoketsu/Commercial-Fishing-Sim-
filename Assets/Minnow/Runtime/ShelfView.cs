@@ -15,9 +15,7 @@ namespace Minnow
         public static ShelfView Visit(Material[] surfaces,TextAsset scans)
         {
             Prepare(scans);var task=drawing;drawing=null;var art=task.Result; // Waits here if nobody asked early enough. After an error nothing stays behind, and the next visit tries again.
-            var view=new GameObject("White Shelf").AddComponent<ShelfView>();
-            view.Build(art,surfaces);
-            return view;
+            return Raise<ShelfView>("White Shelf",view=>view.Build(art,surfaces));
         }
         static Task<WhiteShelfArt> drawing; // The scenery being worked out on another thread. Null until asked for, and again once it is built.
         // Starts working the scenery out, which takes about two seconds, so a crew likely to come here does not wait for it. Safe to call again.
@@ -33,6 +31,8 @@ namespace Minnow
                 return new WhiteShelfArt(shapes);
             });
         }
+        // Drops scenery that was worked out but never built, so that the next game starts afresh.
+        public static void Forget()=>drawing=null;
         void Build(WhiteShelfArt art,Material[] surfaces)
         {
             Paint(WhiteShelfArt.Lamp);

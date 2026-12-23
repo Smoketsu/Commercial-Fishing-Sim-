@@ -28,7 +28,7 @@ namespace Minnow.Editor
             importer.sRGBTexture=channel is "Colour" or "Drift";
             importer.alphaSource=channel is "Colour" or "Normal"?TextureImporterAlphaSource.None:TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency=false;
-            importer.maxTextureSize=Mathf.Max(importer.maxTextureSize,size);
+            if(name.StartsWith("Shelf-"))importer.maxTextureSize=Mathf.Max(importer.maxTextureSize,size); // Only the White Shelf has maps over Unity's usual 2048 pixels.
             importer.wrapMode=TextureWrapMode.Repeat;importer.anisoLevel=4;
             importer.mipmapEnabled=true;importer.SaveAndReimport();
             var tex=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
