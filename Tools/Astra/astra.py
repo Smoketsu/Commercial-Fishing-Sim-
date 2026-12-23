@@ -36,7 +36,10 @@ REPLY_LIMIT = 1800                                # seconds to wait for one Astr
 RULES = """You make game props for a realistic commercial fishing simulator set in cold Atlantic waters
 (Unity 6 HDRP, first person, props are seen from about 1 m).
 Art direction: weathered industrial realism. Working gear with wear, wet steel, salt staining and
-scuffed paint, never toy-like. Put lettering and markings in the material, never as geometry.
+scuffed paint, never toy-like.
+Never model lettering, numbers, logos, labels, signs, stickers or gauge faces, not raised, cut in or as separate
+pieces. Leave a clean, flat place for them, because the game lays flat decals there. Painted stripes and bands
+belong in the material, never in the shape.
 Write one complete Blender 5.3 Python script that builds the requested object.
 
 Hard rules:
