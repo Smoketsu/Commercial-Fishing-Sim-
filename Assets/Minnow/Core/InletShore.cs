@@ -87,25 +87,13 @@ namespace Minnow
         }
         static readonly int[] Signs={-1,1};
 
+        // Keeps a swimmer out of the land and the boat. Where she lies so close to the quay that both cannot hold,
+        // they squeeze through the middle of the gap. Looking for free water instead threw them past an end of her.
+        // p: where they would be, world metres. hull: the boat. quay: the company's quay is there.
         public static V Swimmer(V p,Frame hull,bool quay)
         {
-            V q=Water(p,quay);
-            if(V.DistanceSquared(q,Motor.OutsideHull(q,hull))<.00001f)return q;
-            // Boat pressing into the wall. Find the closest free exit along
-            // the hull instead of oscillating between two obstacle projections.
-            // i: places along her side, from just past her stern to past her bow. d: squared distance to one.
-            V local=hull.Local(q),result=q;
-            float best=float.MaxValue;
-            for(int i=-12;i<=15;i++)
-            foreach(int side in Signs)
-            {
-                V v=Water(hull.World(new V(side*Deck.Pick(2.72f,3.79f,5.03f),local.Y,i*Deck.Pick(.5f,.8f,1.45f))),quay);
-                v.Y=q.Y;
-                // The far side only when the side they are on has no way out. 9999: more than any distance along a hull, square metres.
-                float d=V.DistanceSquared(v,q)+(side*local.X<0?9999:0);
-                if(d<best && V.DistanceSquared(v,Motor.OutsideHull(v,hull))<.00001f){result=v;best=d;}
-            }
-            return result;
+            V wet=Water(p,quay),clear=Motor.OutsideHull(wet,hull); // Clear of the land, then of the boat too.
+            return Open(clear,quay)?clear:(wet+clear)*.5f;
         }
     }
 }
