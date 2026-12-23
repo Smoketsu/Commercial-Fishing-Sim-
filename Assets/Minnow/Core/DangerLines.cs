@@ -1,0 +1,86 @@
+using System;
+
+namespace Minnow
+{
+    /// <summary>What a line at the top of the view is about, worst first. Two lines equally urgent are shown in this order.</summary>
+    public enum DangerKind : byte {Swim,Sinking,Overboard,Squall,Ground,Flood,Sharks,Power,Engine,Shore,Launch,Status}
+    /// <summary>How soon to act. Calm: good to know, teal. Soon: orange. Now: red.</summary>
+    public enum Urgency : byte {Calm,Soon,Now}
+
+    public struct DangerLine
+    {
+        public DangerKind Kind;
+        public Urgency Level;
+        public string Text;       // What to do, 8 words at most. Keys as in PromptLine.
+        public float Fill;        // Bar under the words from 0 to 1, or -1 for none.
+    }
+
+    /// <summary>
+    /// The lines at the top of the view: the worst two of everything that is wrong, and the words for them.
+    /// SeaTrial.Danger.cs adds what it finds and draws what is left. Guide: Docs/Prompts.md.
+    /// </summary>
+    public sealed class DangerLines
+    {
+        public const int Most=2;                              // Lines shown at once.
+        readonly DangerLine[] lines=new DangerLine[Most];     // The worst so far, worst first.
+        public int Count {get;private set;}                   // How many of lines are in use.
+        public DangerLine At(int i)=>lines[i];
+        public void Clear()=>Count=0;
+        /// <summary>Keeps the line if it is among the worst two. A null text adds nothing.</summary>
+        public void Add(DangerKind kind,Urgency level,string text,float fill=-1)
+        {
+            if(string.IsNullOrEmpty(text))return;
+            int at=0;                                         // Place of the new line.
+            while(at<Count && (lines[at].Level>level || lines[at].Level==level && lines[at].Kind<=kind))at++;
+            if(at==Most)return;
+            Count=Math.Min(Most,Count+1);
+            for(int i=Count-1;i>at;i--)lines[i]=lines[i-1];
+            lines[at]=new DangerLine{Kind=kind,Level=level,Text=text,Fill=fill};
+        }
+
+        static string Side(bool left)=>left?"left":"right";
+        // What helps against the water. pumping: the pump runs. waiting: it is switched on but has no power.
+        static string Bail(Bilge b,bool pumping,bool waiting)=>
+            waiting?"free power for the pump":!pumping?"start the pump":b.Holes==3?"patch both sides":
+            b.Holes!=0?$"patch the {Side(b.Open(Bilge.Port))} side":"keep pumping";
+        /// <summary>The line about water in the boat. waiting: the pump is on at the switchboard but gets no power.</summary>
+        public void Flood(Bilge b,bool waiting)
+        {
+            bool pumping=b.Pump!=0;
+            int seconds=Math.Max(0,Bilge.Grace-b.Critical+49)/50; // Until she sinks.
+            if(b.Critical>0)Add(DangerKind.Sinking,Urgency.Now,$"Sinking in {seconds}s: {Bail(b,pumping,waiting)}",1-b.Critical/(float)Bilge.Grace);
+            else if(b.Holes!=0 || b.Alarm)Add(DangerKind.Flood,b.Alarm || b.Holes==3?Urgency.Now:Urgency.Soon,"Flooding: "+Bail(b,pumping,waiting),b.Points/100);
+            else if(b.Total>0)Add(DangerKind.Flood,pumping?Urgency.Calm:Urgency.Soon,pumping?"Pumping out the last water":"Water aboard: "+Bail(b,false,waiting),b.Points/100);
+        }
+        /// <summary>
+        /// The line about a coming squall. helm: the player steers. safe: braced or indoors. knots: speed of the boat.
+        /// turn: degrees from the bow to the wind, negative to the left. The limits are those of Watch.Impact.
+        /// </summary>
+        public void Squall(float seconds,bool helm,bool safe,float knots,float turn,float fill)
+        {
+            bool steady=knots<=5 || Math.Abs(turn)<=45;       // She meets it slowly or bow first, so it does no damage.
+            string act=helm?Math.Abs(turn)<=45?"hold this course":steady?"stay slow":$"turn {Side(turn<0)} or slow down":safe?"hold on":null;
+            bool ready=helm?steady:safe;                      // Nothing more to do.
+            string when=float.IsInfinity(seconds)?"Squall close":$"Squall in {(int)MathF.Ceiling(seconds)}s";
+            Add(DangerKind.Squall,!ready && seconds<=10?Urgency.Now:Urgency.Soon,act!=null?$"{when}: {act}":when+"    Hold Q  Brace",fill);
+        }
+        /// <summary>The line about shallow water. under, ahead: metres below the keel here and the least on this course.</summary>
+        public void Depth(float under,float ahead)
+        {
+            if(ahead>=Shoals.Shallow)return;
+            bool red=ahead<Shoals.Shoaling,rising=ahead<under-.5f; // rising: it gets shallower on this course.
+            Add(DangerKind.Ground,red?Urgency.Now:Urgency.Soon,rising?red?"Shore ahead: turn or stop":"Shallow ahead: slow down":
+                red?"Very shallow: turn to deep water":$"Shallow: {under:F1} m under the keel",Math.Clamp(under/Shoals.Shallow,0,1));
+        }
+        /// <summary>
+        /// The way home in one line, or null when the boat may tie up. metres, bearing: to the buyer. spare: seconds left on arrival,
+        /// negative when late, null while the boat is not closing. clear: no land between. hurry: it is time to go.
+        /// </summary>
+        public static string WayHome(bool inside,float knots,float limit,float metres,int bearing,int? spare,bool clear,bool hurry)
+        {
+            if(inside)return knots<limit?null:$"Slow down: {Math.Max(MathF.Ceiling(knots*10)/10,limit+.1f):F1} of {limit:0.#} kn";
+            string rest=!clear?"   land between":spare is int s?$"   {Math.Abs(s)} s {(s<0?"late":"spare")}":"";
+            return $"{(hurry?"Head home: ":"")}{metres:F0} m   {bearing:000}°{rest}";
+        }
+    }
+}

@@ -25,17 +25,14 @@ namespace Minnow
             bool touch=Shoals.Touches(n.Hull,Soundings.Depth,out V where);
             return keel=(under,ahead,touch,where.Z);
         }
-        // notice: draws one line of the warning strip from text, color and a bar from 0 to 1, or -1 for no bar.
-        void DepthNotice(Action<string,Color,float> notice)
+        // Adds the line about the launch, the bottom or the depth to dangers.
+        void DepthNotice()
         {
-            if(TowNotice(out string tow)){notice(tow,honey,-1);return;}
+            if(TowNotice(out string tow)){dangers.Add(DangerKind.Launch,Urgency.Soon,tow);return;}
             var (under,ahead,touch,end)=Keel(latest);
             string advice=Shoals.Advice(HardAground,touch,end,CanCallTow(latest.Get(Me)),Tow.Stage==TowStage.Leaving);
-            if(advice!=null){notice(advice,signalRed,-1);return;}
-            if(ahead>=Shoals.Shallow)return;
-            bool red=ahead<Shoals.Shoaling;
-            string course=ahead<under-.5f?red?" · Shore ahead, turn or stop":" · Shoaling ahead":"";
-            notice($"Depth · {under:F1} m under keel{course}",red?signalRed:honey,Mathf.Clamp01(under/Shoals.Shallow));
+            if(advice!=null){dangers.Add(DangerKind.Ground,Urgency.Now,advice);return;}
+            dangers.Depth(under,ahead);
         }
         // Once for every new snapshot at sea.
         void DepthSounds(Snapshot next)

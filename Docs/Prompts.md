@@ -1,6 +1,6 @@
 # On-screen prompts
 
-How every prompt and readout looks at sea and on the quay, and how to write a new one. Status: the look, the prompt in the middle and the wheel's keys are in. The corner readouts and danger lines keep their old wording until the next updates.
+How every prompt and readout looks at sea and on the quay, and how to write a new one. Status: the look, the prompt in the middle, the danger lines and the top left corner are in. The next step for each job on the right is not done yet.
 
 ## The rules
 
@@ -18,6 +18,33 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 | Left, right | Port, starboard (the chart and gauges keep these) |
 | kn | Knots |
 | Wheel | Helm |
+
+5. **Never say it twice.** Each place has one job:
+
+| Place | What it is for |
+| --- | --- |
+| Middle | What your keys do now |
+| Top middle | Danger: two lines at most, the worst first |
+| Top left | The clock, the way home when it is time to go, and the net |
+| Top right | The next step of your job |
+| While Tab is held | Money, weights and counts |
+
+## Danger lines
+
+`DangerHud` adds everything that is wrong to `DangerLines`, which keeps the worst two. Red comes before orange, and orange before teal. Two lines equally urgent follow the order of `DangerKind`. A new danger needs one `Add` call, and a place in `DangerKind` if it is a new sort.
+
+| Line | When |
+| --- | --- |
+| Swim to the stern ladder, or Hold on to the line | You are in the water. The seconds are until you are put back on deck |
+| Sinking in 9s, with what to do | 100 points of water aboard |
+| Mate overboard, left: throw the ring | A crewmate is in the water |
+| Squall in 17s: turn left or slow down | At the wheel. On deck it says to hold Q, and turns red for the last 10 seconds |
+| Shore ahead: turn or stop, Shallow ahead: slow down | Less than 1 or 3 m under the keel on this course |
+| Flooding: start the pump, free power for the pump, patch the left side | A leak. The bar is the water, full when she starts to sink |
+| Sharks, power, engine, close to shore, the launch | As they come |
+| Autopilot, course, anchor | Teal, only when there is room |
+
+The way home is one line under the clock: `Head home: 640 m   210°   39 s spare`. It shows close to the buyer, in the last three minutes, when time is short, while the first-trip guide says to go home, or while Tab is held. In the berth it shows only while you are too fast: `Slow down: 4.2 of 3 kn`.
 
 ## Writing a prompt
 
@@ -44,6 +71,7 @@ A prompt is plain text, and the screen draws its keys as pictures. `PromptLine` 
 | File | What it does |
 | --- | --- |
 | [PromptLine.cs](../Assets/Minnow/Core/PromptLine.cs) | Splits a text into actions |
+| [DangerLines.cs](../Assets/Minnow/Core/DangerLines.cs) | Words of the danger lines and the way home, and which two dangers to show |
 | [KeyArt.cs](../Assets/Minnow/Core/KeyArt.cs) | Paints the key and the three mouse pictures when the scene loads |
 | [DeckGlyphs.cs](../Assets/Minnow/Core/DeckGlyphs.cs) | Paints the icons |
 | [SeaTrial.Panels.cs](../Assets/Minnow/Runtime/SeaTrial.Panels.cs) | Draws everything |
@@ -53,6 +81,16 @@ A prompt is plain text, and the screen draws its keys as pictures. `PromptLine` 
 | `PromptPart.Before` | text | `Hold`, `Release` or empty, drawn in front of the keys |
 | `PromptPart.Keys` | list | Keys to draw, by the game's own names. Empty for a note |
 | `PromptPart.Words` | text | What the keys do |
+| `DangerLines.Most` | 2 | Danger lines shown at once |
+| `DangerLine.Kind`, `Level` | `DangerKind`, `Urgency` | What the line is about, and how soon to act: `Calm` teal, `Soon` orange, `Now` red |
+| `DangerLine.Text`, `Fill` | text, 0 to 1 | What to do, and the bar under it. -1 draws no bar |
+| `waiting` in `Flood` | true or false | The pump is switched on but has no power |
+| `helm`, `safe` in `Squall` | true or false | The player steers. The player is braced or indoors |
+| `knots`, `turn` in `Squall` | kn, degrees | Speed of the boat, and the angle from the bow to the wind, negative to the left |
+| `under`, `ahead` in `Depth` | metres | Water under the keel here, and the least on this course |
+| `spare` in `WayHome` | seconds | Left on arrival, negative when late, empty while the boat is not getting closer |
+| `clear`, `hurry` in `WayHome` | true or false | No land in between. It is time to go |
+| `NetImage.MotorLabel`, `Trouble` | text | What the winch does, and what is wrong with the net |
 | `KeyArt.Scale` | 3 | Pixels for one readout unit |
 | `KeyArt.High` | 40 | Height of each picture, readout units |
 | `KeyArt.CapWide`, `MouseWide` | 40, 30 | Width of a key and of a mouse |
@@ -69,6 +107,6 @@ A prompt is plain text, and the screen draws its keys as pictures. `PromptLine` 
 
 ## Tests
 
-`PromptPictures` checks the splitting and the pictures, and `PanelIcons` the icons: `dotnet run -c Release --project Tools/Checks -- only P`.
+`PromptPictures` checks the splitting and the pictures, `PanelIcons` the icons, and `DangerWords` the danger lines and the way home: `dotnet run -c Release --project Tools/Checks -- only P`, or `only DangerWords`.
 
 Still to check in the game: how the words read over bright fog, foam and snow, and the time the nine draws for each text take on a slow computer.

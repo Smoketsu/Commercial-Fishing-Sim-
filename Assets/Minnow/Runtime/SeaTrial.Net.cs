@@ -30,12 +30,17 @@ namespace Minnow
         // Slack occupies the remaining byte before Length. Same 1,000-byte image.
         public byte Relief,InReach,Slack;
         public float Length,Load,Speed;
-        public string MotorLabel(bool stale)
+        // What the winch does and how much net is out. The clutch and the link have their own words, see Trouble.
+        public string MotorLabel=>Drive switch
         {
-            string slip=Relief!=0 ? "   SLIP":"";
-            string link=stale ? "   LINK LOST":"";
-            return $"NET   {(Drive==NetDrive.Recovering?"HAULING":Drive.ToString().ToUpperInvariant())}{slip}{link}";
-        }
+            NetDrive.Paying=>$"Paying out  {Length:F0} m",
+            NetDrive.Recovering=>$"Hauling  {Length:F0} m",
+            NetDrive.Stopped=>$"Winch stopped  {Length:F0} m",
+            NetDrive.Cut=>"Net cut",
+            _=>$"{Length:F0} m out"
+        };
+        // What is wrong with the net and what to do, or null. stale: nothing has come from the host for a while.
+        public string Trouble(bool stale)=>stale?"No signal from the winch":Relief!=0?"Net is slipping: slow the boat":Load>3500?"Net pulls hard: slow the boat":null;
         public Pair At(int i)
         {
             int j=i%8;
@@ -201,26 +206,29 @@ namespace Minnow
                 "E  Reset & take winch    Shift + X  Cut net" : "E  Reset & take winch";
             return "E  Take winch";
         }
-        void NetHud(Sailor self,float w,bool rescue)
+        void NetHud(Sailor self,float w,bool rescue,bool summary)
         {
             if(chartOpen || wheel || netNow.Tick==0 || latest.Epoch!=netNow.Epoch || latest.Fishing.Busy(Me))return;
             bool stale=NetStale;
-            // Show the last reported motor state, clutch and link independently.
-            bool alarm=stale || netNow.Relief!=0 || netNow.Load>3500 || netNow.Drive==NetDrive.Stopped;
             float width=Mathf.Min(362,w-32);
-            Tile(16,16,width,36,netNow.MotorLabel(stale),alarm?honey:seaGlass,DeckIcon.Net,17);
-            string owner=netNow.Owner==0 ? "Unattended" : Tagged(netNow.Owner," on winch",145);
-            Tile(16,58,width,32,$"{owner}    {netNow.Length:F1} m    {netNow.Load*.001f:F1} kN",
-                seaGlass,DeckIcon.None,16);
+            void Row(float y,string text,Color tint,DeckIcon icon=DeckIcon.None){Tile(16,y,width,32,text,tint,icon,17);}
+            if(summary) // The readings, only while Tab is held.
+            {
+                Row(16,(netNow.Owner==0 ? "Winch free" : Tagged(netNow.Owner," on winch",145))+$"    {netNow.Length:F1} m    {netNow.Load*.001f:F1} kN",seaGlass,DeckIcon.Net);
+                return;
+            }
+            Row(16,netNow.MotorLabel,netNow.Drive==NetDrive.Stopped?honey:seaGlass,DeckIcon.Net);
             bool tips=HaulNow!=null; // The tip on the right already says what to do, so this side only shows the winch.
-            string cue=stale || tips ? null : netNow.Slack!=0 ? "Slack piling up" : netNow.InReach!=0 ? "Marker alongside" : null;
-            if(cue!=null)Tile(16,96,width,32,cue,netNow.Slack!=0?honey:seaGlass,DeckIcon.None,16);
+            string trouble=netNow.Trouble(stale);
+            string cue=trouble ?? (tips ? null : netNow.Slack!=0 ? "Net piling up: speed up" : netNow.InReach!=0 ? "Marker alongside" : null);
+            if(cue!=null)Row(53,cue,trouble!=null || netNow.Slack!=0?honey:seaGlass,trouble!=null || netNow.Slack!=0?DeckIcon.Alert:DeckIcon.None);
+            float next=cue==null?53:90; // Top of the line for the keys.
             if(!stale && !tips && !rescue && AtNetControl && activeGesture==0 && !self.Holding)
-                Tile(16,cue==null?96:134,width,32,"LMB  Pay out    Shift + LMB  Haul    X  Stop",seaGlass,DeckIcon.None,16);
+                Row(next,"LMB  Pay out    Shift + LMB  Haul    X  Stop",seaGlass);
             else if(NetGear.Reach(self,false) && netNow.Drive!=NetDrive.Stopped && netNow.Drive!=NetDrive.Cut)
-                Tile(16,cue==null?96:134,width,32,"X  Emergency stop",honey,DeckIcon.None,16);
+                Row(next,"X  Emergency stop",honey);
             else if(!stale && !tips && cue==null && netNow.Owner==0 && netNow.Count==0 && netNow.Drive==NetDrive.Brake)
-                Tile(16,96,width,32,"Winch lever, left rear corner",seaGlass,DeckIcon.None,16);
+                Row(next,"Winch lever: left rear corner",seaGlass);
         }
     }
 }
