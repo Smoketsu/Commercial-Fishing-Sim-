@@ -17,6 +17,7 @@ namespace Minnow
 
         public readonly NorthboundDents Dents; // Bends and scrapes her hull where she was hit.
         public readonly Transform Root;   // Everything of hers. Switched off while another boat sails.
+        public readonly Renderer Chart;   // Chart screen on her bridge. Its own picture is a fixed drawing of another place, so SeaTrial.ShowBridgeChart always covers it.
         readonly Transform model;         // Same axes, but measured forward from the transom like the R6 files.
         readonly GameObject potRig;       // The pot, its lines and the hook. Off while the rail is clear.
         readonly NorthboundPotTrial pot;
@@ -61,7 +62,10 @@ namespace Minnow
             Root=Node(hull,"Northbound",Vector3.zero);
             model=Node(Root,"Model metres",new Vector3(0,0,-NorthboundHull.Mid));
             foreach(Transform part in Object.Instantiate(prefab,model,false).transform)
+            {
                 if(part.name.StartsWith("Crew - ") || Array.IndexOf(still,part.name)>=0)part.gameObject.SetActive(false);
+                if(part.name.StartsWith("Display - chart") && part.TryGetComponent(out Renderer screen))Chart=screen;
+            }
 
             Dents=new NorthboundDents(model);
             table=new NorthboundSetter(model,Paint,false);
