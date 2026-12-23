@@ -68,12 +68,14 @@ namespace Minnow
             }
 
             Dents=new NorthboundDents(model);
-            table=new NorthboundSetter(model,Paint,false);
+            table=new NorthboundSetter(model,Paint,false,gear.AddGear);
             potRig=Node(model,"Pot at the rail",Vector3.zero).gameObject;
             potRig.SetActive(false); // Its Awake must see the fields below.
             pot=potRig.AddComponent<NorthboundPotTrial>();
             pot.external=true;pot.hull=potRig.transform;pot.paint=paint;
             pot.art=gear.AddGear("CrabPot",potRig.transform,Vector3.down*.45f); // Its base is at zero, and the pot turns about its middle.
+            pot.add=gear.AddGear;
+            gear.AddGear("SignalLamp",model,NorthboundPotTrial.Lamp); // Stays when the rail is clear. The pot's rig lights it.
             potRig.SetActive(true);
 
             Material amber=Paint(new Color(1,.48f,.03f)),pale=Paint(new Color(.79f,.86f,.83f)),dark=Paint(new Color(.07f,.09f,.1f)),
@@ -81,10 +83,11 @@ namespace Minnow
             fall=Node(model,"Crane fall",Vector3.zero).gameObject.AddComponent<LineRenderer>();
             fall.useWorldSpace=false;fall.positionCount=2;fall.startWidth=fall.endWidth=.035f;fall.sharedMaterial=dark;
             valve=Node(model,"Return valve",new Vector3(-1.2f,-1.35f,19.7f)); // Beside NorthboundHull.Valve.
-            Part(valve,Vector3.zero,new Vector3(.05f,.06f,.42f),red);
+            if(!gear.AddGear("ReturnHandle",valve,Vector3.zero))Part(valve,Vector3.zero,new Vector3(.05f,.06f,.42f),red);
             for(int i=0;i<buoys.Length;i++)
             {
                 var b=buoys[i]=Node(Root,"Pot buoy "+(i+1),Vector3.zero);
+                if(gear.AddGear("PotBuoy",b,Vector3.zero))continue;
                 Part(b,Vector3.zero,new Vector3(.5f,.7f,.5f),red,PrimitiveType.Sphere);
                 Part(b,Vector3.up*.95f,new Vector3(.05f,1.5f,.05f),dark);
                 Part(b,new Vector3(.2f,1.5f,0),new Vector3(.4f,.28f,.02f),amber); // Flag, so it shows over a swell.
@@ -92,9 +95,11 @@ namespace Minnow
             for(int i=0;i<baskets.Length;i++)
             {
                 var b=baskets[i]=Node(Root,"Crab basket "+(i+1),Vector3.zero);
-                Part(b,Vector3.up*.04f,new Vector3(.62f,.06f,.62f),dark);
+                bool plain=!gear.AddGear("CrabBasket",b,Vector3.zero);
+                if(plain)Part(b,Vector3.up*.04f,new Vector3(.62f,.06f,.62f),dark);
                 foreach(int side in new[]{-1,1})
                 {
+                    if(!plain)break;
                     foreach(int end in new[]{-1,1})Part(b,new Vector3(side*.3f,.17f,end*.3f),new Vector3(.035f,.3f,.035f),pale); // Corner posts.
                     foreach(float height in new[]{.16f,.3f})
                     {
@@ -104,7 +109,7 @@ namespace Minnow
                 }
                 for(int n=0;n<9;n++) // Nine shells stand for the whole basket.
                     Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f,(n/3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere);
-                bars[i]=Part(model,Seat(i)+Vector3.up*.36f,new Vector3(.75f,.05f,.08f),amber);
+                bars[i]=gear.AddGear("WellLatch",model,Seat(i)+Vector3.up*.36f) ?? Part(model,Seat(i)+Vector3.up*.36f,new Vector3(.75f,.05f,.08f),amber);
             }
             for(int i=0;i<loose.Length;i++)
                 loose[i]=Part(model,new Vector3(2.3f+i%5*.36f,.97f,19.7f+i/5*.55f),new Vector3(.26f,.12f,.2f),shell,PrimitiveType.Sphere);

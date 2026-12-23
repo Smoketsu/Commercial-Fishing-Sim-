@@ -12,7 +12,8 @@ namespace Minnow
         readonly ShipView view;
         readonly Transform hull,root,drum,roll,spindle,handle,marker,webRoot;
         readonly Transform[] feeder=new Transform[11];
-        readonly Transform[] floats=new Transform[NetGear.MaxNodes],weights=new Transform[NetGear.MaxNodes];
+        const int Corks=3;                    // Floats on each panel of the net.
+        readonly Transform[] floats=new Transform[NetGear.MaxNodes*Corks],weights=new Transform[NetGear.MaxNodes];
         readonly Material iron,blue,gold,orange,white,rubber,twine,red,green;
         readonly List<Material> paints=new List<Material>();
         readonly Renderer lamp;
@@ -144,10 +145,12 @@ namespace Minnow
             view.AddGear("FlagBuoy",marker,-Y*.32f,180);              // Float at the net's end, flag along +X.
             for(int i=0;i<NetGear.MaxNodes;i++)
             {
-                floats[i]=Part(webRoot,PrimitiveType.Sphere,i%5==0?gold:orange,Vector3.zero,new Vector3(.18f,.18f,.235f));
                 weights[i]=Part(webRoot,PrimitiveType.Sphere,iron,Vector3.zero,new Vector3(.12f,.15f,.12f));
                 weights[i].GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off; // Always under water.
             }
+            for(int k=0;k<floats.Length;k++)
+                floats[k]=view.AddGear(k%5==0?"NetFloatYellow":"NetFloat",webRoot,Vector3.zero) ??
+                    Part(webRoot,PrimitiveType.Sphere,k%5==0?gold:orange,Vector3.zero,new Vector3(.18f,.18f,.235f));
             Rods(false);
         }
         void Rods(bool visible)
@@ -250,19 +253,28 @@ namespace Minnow
             }
             for(int i=0;i<NetGear.MaxNodes;i++)
             {
-                floats[i].gameObject.SetActive(i<count && i>0);
                 weights[i].gameObject.SetActive(i<count);
                 if(i>=count)continue;
                 var p=now.At(i);
                 var prior=i<old.Count ? old.At(i):p;
                 upper[i]=hull.InverseTransformPoint(Vector3.Lerp(prior.Top.U(),p.Top.U(),t));
                 lower[i]=hull.InverseTransformPoint(Vector3.Lerp(prior.Lead.U(),p.Lead.U(),t));
-                floats[i].localPosition=upper[i];weights[i].localPosition=lower[i];
+                weights[i].localPosition=lower[i];
             }
             marker.localPosition=upper[0];
             marker.rotation=Quaternion.identity;
             upper[count]=NetGear.Roller.U()-Z*.215f;
             lower[count]=NetGear.Roller.U()+Z*.215f;
+            for(int k=0;k<floats.Length;k++)
+            {
+                int i=k/Corks;                    // The float's panel.
+                bool on=i<count && k>0;           // The marker stands where the first would be.
+                floats[k].gameObject.SetActive(on);
+                if(!on)continue;
+                Vector3 way=upper[i+1]-upper[i];  // Along the top rope.
+                floats[k].localPosition=upper[i]+way*(k%Corks/(float)Corks);
+                if(way.sqrMagnitude>1e-6f)floats[k].localRotation=Quaternion.LookRotation(way);
+            }
             used=0;
             for(int i=0;i<count;i++)Panel(i);
             if(count!=shown)cloth.Clear();
