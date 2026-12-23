@@ -170,6 +170,7 @@ namespace Minnow
             var to=Harbor.Offset(f);
             bool inside=Harbor.Inside(f);
             bool returning=board.Lines!=0 && (inside || eta>=0 && (to.Length()<=130 || seconds<=180));
+            bool sentHome=Guided && GuideStep==TripStep.Home; // The first trip guide says to steer by these lines, however far out.
             bool urgent=seconds<=120 || raw>=seconds;
             var accent=seconds<=30?signalRed:urgent||seconds<=180?honey:seaGlass;
             Tile(16,16,222,49,$"DAY {board.Last.Day}    {seconds/60:00}:{seconds%60:00}",accent,DeckIcon.Time,23);
@@ -182,14 +183,14 @@ namespace Minnow
                 Tile(16,112,306,36,"Look for diving gulls or use the chart",seaGlass,DeckIcon.Arrow,17);
                 if(!summary)return null;
             }
-            if(returning || summary || seconds<=180 || urgent)
+            if(returning || sentHome || summary || seconds<=180 || urgent)
             {
                 float y=reminder!=null?111:71;
                 if(board.Lines==0)y=154;
                 int bearing=(Mathf.RoundToInt(Mathf.Atan2(to.X,to.Z)*Mathf.Rad2Deg)+360)%360;
                 string limit=$"Below {Harbor.DockLimit(DockSkill):F1} kn";
                 bool direct=!latest.Fishing.Port.Moving || LegToBuyer(f);
-                string route=direct?$"Buyer    {to.Length():F0} m    {bearing:000}°":"Buyer · Plot around land";
+                string route=$"Buyer    {to.Length():F0} m    {bearing:000}°";
                 if(inside)
                 {
                     bool safe=Harbor.Safe(f,DockSkill);
@@ -205,6 +206,7 @@ namespace Minnow
                     Tile(16,y+=40,274,35,time,accent,DeckIcon.None,18);
                     showBuyer=!menu && to.Length()<350;
                 }
+                else if(!inside)Tile(16,y+=40,274,35,"Land between · Plot around it",accent,DeckIcon.None,18);
                 Tile(16,y+=40,294,35,$"Banked ${board.Banked}    Owed ${board.Owed}",paper,DeckIcon.None,18);
                 Tile(16,y+=40,294,35,$"Secured est. ${Harbor.Secured(h)+board.CargoValue(false)} · Sell to count",honey,DeckIcon.Box,17);
                 if(summary || inside || h.Count>0 || latest.Fishing.Pending>0)

@@ -63,7 +63,7 @@ namespace Minnow
         }
         public bool Length(V from,out float metres,bool home)
         {
-            metres=0;
+            metres=0;from=Harbor.Start(from);
             for(int i=0;i<Count+(home?1:0);i++)
             {
                 V end=i==Count?Harbor.Berth:At(i);
