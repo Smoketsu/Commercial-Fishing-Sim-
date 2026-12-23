@@ -25,7 +25,7 @@ namespace Minnow
         {
             if(Event.current.type!=EventType.Repaint)return;
             ReadyType();
-            layout.Begin(w,h);
+            layout.Begin(w,h);junkOffer=false;
             var fish=latest.Fishing;
             int rail=fish.Owned(Me);
             var rod=fish.At(rail);
@@ -111,6 +111,7 @@ namespace Minnow
                     if(dock==null && !rescue && !sealing)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
+                    if(dock==null && !rescue && !sealing)hint=JunkHint(self,hint);
                     if(self.Mode==Mode.Ski)hint=SkiHint(self,w);
                     if(sealing && !rescue)DrawRepairs(self,w,h);
                     bool drawn=ActionHint(hint,progress);
@@ -134,7 +135,7 @@ namespace Minnow
                 if(!focus && !wheel && !chartOpen){Guidance(w,h);ViceHud(self,w,h);}
                 if(!wheel && !chartOpen && !summary)GuideCard(w);
                 // Fixed readouts and the live action claim their space before projected labels.
-                DangerPins(self,swimmers);
+                DangerPins(self,swimmers);JunkHud(w,h);
                 if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,
                     Harbor.Speed(latest.Hull)<Harbor.DockLimit(DockSkill)?"Buyer":$"Buyer, below {Harbor.DockLimit(DockSkill):0.#} kn",honey);
                 if(fish.Hold.Carrier==Me && fish.Hold.Slots<6)
