@@ -23,6 +23,9 @@ walls=[g.buffer(0) for o,g in infra if o['cls']=='breakwater']            # rock
 near=[(o,g) for o,g in infra if o['cls']=='pier' and g.intersects(chart)]
 docks=[g.buffer(0) for o,g in near if g.geom_type=='Polygon' and g.area>120 and o['n']!='Fuel Float']
 docks+=[g.buffer(4.5,cap_style='flat') for o,g in near if o['n']=='Seward Coal Terminal Dock']
+# The game needs these two: the pier crews walk on and the quay beside it, in the same places as in every region.
+# Seward's real dock there is narrower, and there is no quay. Both are widened versions of what stands around them.
+docks+=[box(130,283,213.68,317),box(100,326,187,350)]
 marks=[(g.centroid.x,g.centroid.y,round(math.sqrt(g.area/math.pi)+1.2,1)) for o,g in near if g.geom_type=='Polygon' and g.area<=60 and 460<g.centroid.x<1000]
 side={'X Float','Z Float','G Float','Q Float'}                            # boats lie along these; on the others they lie across
 known=lambda o:(o['n'] or '').endswith('Float') and o['n'] not in('Fuel Float',)
@@ -72,6 +75,19 @@ for k,v in dict(LAND=rows(land),DOCKS=rows(dock),FLOATS=rows(flo),MARKS=',\n    
 open(out,'w').write(body)
 print('shore pieces',len(land),'points',sum(len(r.coords) for r in land),'docks',len(dock),'floats',len(flo),'marks',len(marks),'berth gap',round(clear(225,300),1))
 for n,r in routes.items():print(n,len(r),'turns, tightest',round(min(solid.distance(LineString(r[i:i+2])) for i in range(len(r)-1)),1),'depth',[int(z[round(q[1]/D),round(q[0]/D)]) for q in r])
+# SoundingPlan.cs: where the scenery stands, for SoundingArt. Boats do not need it.
+walks=[(o['n'] or '',g) for o,g in near if g.geom_type=='LineString' and o['n']!='Seward Coal Terminal Dock']
+ramps=[g for o,g in infra if o['cls']=='bridge' and g.geom_type=='LineString' and g.intersects(box(60,30,560,420)) and o['n']!='Z Float']
+houses=[(o['n'] or '',np.array(g.minimum_rotated_rectangle.exterior.coords)[:4],o['h'] or (9 if g.area>1500 else 7 if g.area>500 else 5)) for o,g in load('building') if g.geom_type=='Polygon' and box(-250,-420,W,900).contains(g.centroid)]
+runs=lambda n,g:[(n,a,b) for a,b in zip(list(g.coords),list(g.coords)[1:]) if math.dist(a,b)>1]
+plan=open(__file__.replace('chart.py','SoundingPlan.template')).read()
+def kind(n):return 'Along' if n in side-{'G Float'} else 'None' if n=='G Float' or not known(dict(n=n)) else 'Across'
+esc=lambda n:n.replace('"','')
+plan=plan.replace('@WALKS@',',\n            '.join(f'new Walk("{esc(n)}",{pt(a)},{pt(b)},Tied.{kind(n)})' for m,g in walks for n,a,b in runs(m,g)))
+plan=plan.replace('@RAMPS@',',\n            '.join(f'new Walk("",{pt(a)},{pt(b)},Tied.None)' for g in ramps for n,a,b in runs('',g)))
+plan=plan.replace('@HOUSES@',',\n            '.join(f'new House("{esc(n)}",{f(h)},{",".join(pt(q) for q in p)})' for n,p,h in houses))
+open(out.replace('SoundingWater','SoundingPlan'),'w').write(plan)
+print('walks',len(walks),'ramps',len(ramps),'buildings',len(houses));print([(n,p.mean(0).round().tolist(),h) for n,p,h in houses if n and p.mean(0)[0]<250 and 0<p.mean(0)[1]<500])
 if len(sys.argv)>3:
     import matplotlib;matplotlib.use('Agg');import matplotlib.pyplot as plt
     fig,a=plt.subplots(figsize=(14,10.5));a.contourf(ex,ny,z,levels=[0,3,8,20,50,100,150,250],cmap='Blues')

@@ -15,7 +15,7 @@ The survey uses the old 1927 map datum. Its points were moved 116 m west and 60 
 
 ## The chart
 
-The chart is turned, so that its east is Seward's south and its north is Seward's east. The long fish dock then stands exactly where every region has its first pier, and the boat starts at its end. Height 0 is mean high water.
+The chart is turned, so that its east is Seward's south and its north is Seward's east. The long fish dock then stands exactly where every region has its first pier, and the boat starts at its end. Height 0 is mean high water. Two pieces are wider than in the real harbor, because the game needs them: the pier crews walk on and the quay beside it.
 
 The tide at Seward falls about 3 m. Depths are measured from high water, so take 3 m off for low tide. The wide mud flats at the head of the bay (north of the ship dock on the chart) are under a metre or two at high water. `Depth` knows that, but `Clearance` does not.
 
@@ -38,5 +38,14 @@ All in [SoundingWater.cs](../Assets/Minnow/Core/SoundingWater.cs), which [chart.
 | `Floor`, `Step`, `Columns` | Measured depth in whole metres, 25 m between numbers, and numbers in one row |
 | `Depth` | Metres of water at a point |
 | `Clearance` | Metres to the nearest of all these, or to the chart's edge |
+
+Where the scenery stands is in [SoundingPlan.cs](../Assets/Minnow/Core/SoundingPlan.cs), written by the same script:
+
+| Name | Meaning |
+| --- | --- |
+| `Walk.Name`, `A`, `B`, `Boats` | One straight piece of a float or ramp: real name, its ends, and how boats are tied to it |
+| `Walks`, `Ramps` | All floats, and all bridges from the shore down to them |
+| `House.Name`, `Tall`, `A` to `D` | A building: real name, height to the eaves (mostly a guess) and its four corners |
+| `Houses` | The mapped buildings around the harbor |
 
 Check: `dotnet run -c Release --project Tools/Checks -- only Sounding`.
