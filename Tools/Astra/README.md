@@ -40,10 +40,10 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 
 | Scene | Builder | Models |
 | --- | --- | --- |
-| Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel, PackingHerring, FlagBuoy, FlagBuoyWhite, LandingWell, HaulerStand, HaulerSheave, LineTub, LineWeight, FishBox, LandedHalibut |
+| Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel, PackingHerring, FlagBuoy, FlagBuoyWhite, LandingWell, HaulerStand, HaulerSheave, LineTub, LineWeight, FishBox, LandedHalibut, BrailScoop |
 | Sea Trial, Northbound | The same hidden copies. `NorthboundView` copies it for the pot at the rail | CrabPot |
 | Sea Trial, Blue Heron | The same hidden copies. `TrawlView` copies them for the trawl deck | DeckPusher, FishHatch, LooseMackerel, LooseHerring, CodEnd |
-| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | LandingWell, StopPost, LiftBasket, SortingTable, FishTote, ToteLid, IceScoop, OilskinSleeve, PackingCod, PackingMackerel |
+| Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | LandingWell, StopPost, LiftBasket, SortingTable, FishTote, ToteLid, IceScoop, FilletKnife, OilskinSleeve, PackingCod, PackingMackerel |
 | Longline practice | `LonglineBuilder` | BaitTable, BaitTray, LineControlBox, LineHaulerWheel, NetLever, LineWeight |
 
 The quay in Gull Inlet has its own models, all named Quay..., built by `Tools/Quay` and placed by `InletArt.Quay.cs`. It also uses LineTub.
@@ -58,7 +58,7 @@ LobsterTrap and RoundBuoy are not placed in a scene yet. `loose_fish.py` makes a
 
 | Width of colour and normal maps | Models |
 | --- | --- |
-| 2048 | CrabPot, LobsterTrap, NetWinchFrame, NetBoom, SortingTable, BaitTable, LineControlBox, OilskinSleeve, LandingWell, HaulerStand, LineTub, DeckPusher, FishHatch, CodEnd |
+| 2048 | CrabPot, LobsterTrap, NetWinchFrame, NetBoom, SortingTable, BaitTable, LineControlBox, OilskinSleeve, LandingWell, HaulerStand, LineTub, DeckPusher, FishHatch, CodEnd, BrailScoop |
 | 512 | LooseMackerel, LooseHerring |
 | 1024 | All others |
 
