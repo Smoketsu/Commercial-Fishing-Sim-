@@ -149,7 +149,7 @@ namespace Minnow
                 // Draw crates in the arms that this frame shows. The host copies the true positions back every tick.
                 var h=w.Crew[i];
                 h.Active=s.Id!=0 && s.Mode==Mode.Deck;
-                h.Pos=s.Pos+System.Numerics.Vector3.UnitZ*HeronHull.Mid;h.Yaw=s.Yaw;h.Duck=s.Duck!=0;
+                h.Pos=s.Pos+System.Numerics.Vector3.UnitZ*HeronHull.Mid;h.Yaw=s.Yaw;h.Pitch=s.Pitch;h.Duck=s.Duck!=0;
             }
             w.Heading=world.Hull.Heading;
             heron.Draw(w,seat,self.Yaw,self.Pitch,outside);

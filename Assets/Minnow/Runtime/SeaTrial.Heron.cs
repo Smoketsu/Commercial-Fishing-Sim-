@@ -221,7 +221,7 @@ namespace Minnow
                 blinkEnd=Time.unscaledTime+.45f;
             priorLevel=self.Pos.Y;priorMode=self.Mode;
             if(!Deck.Big)return;
-            self.Yaw=yaw; // The camera turns every frame, the sailor only every tick.
+            self.Yaw=yaw;self.Pitch=pitch; // The camera turns every frame, the sailor only every tick.
             if(Deck.Boat==Boat.Northbound){ShowCrab(self,below);return;}
             var w=Plant;
             view.ShowHeron(w??idlePlant,display,self,Me,below,exterior,ocean);
