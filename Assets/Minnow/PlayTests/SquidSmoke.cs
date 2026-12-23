@@ -31,6 +31,10 @@ namespace Minnow
                 Assert.That(System.Array.Exists(root.GetComponentsInChildren<Transform>(true),t=>t.name==name),Is.True,name);
             foreach(var rod in trial.view.fish.rods)Assert.That(rod.grip.gameObject.activeSelf,Is.False,"rods ashore");
             Assert.That(trial.LatestSquid.Near,Is.True,"starts over squid");
+            Assert.That(trial.view.workLight.enabled,Is.True,"a glow at the cabin");
+            var floods=trial.view.hull.Find("Deck floods");
+            Assert.That(!floods || !floods.gameObject.activeSelf,Is.True,"but no floods");
+            foreach(var school in trial.view.fish.schools)Assert.That(school.gameObject.activeSelf,Is.False,"no daytime fish");
 
             Put(watch,SquidRig.BoxFeet);
             trial.HandleSquid(1,SquidAct.Lamps,-1,trial.Latest.Epoch);

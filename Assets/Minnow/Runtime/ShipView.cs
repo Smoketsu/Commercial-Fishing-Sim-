@@ -296,10 +296,12 @@ namespace Minnow
         GameObject floods;                                       // Deck lamps of the boat in floodsOf. Null until first lit.
         Boat floodsOf;                                           // Boat they were built for.
         readonly System.Collections.Generic.List<Object> floodPaint=new System.Collections.Generic.List<Object>(); // Their materials.
+        public bool DimDeck;                                     // Only the small glow burns, not the floods. Set on squid nights, so the squid lamps are what lights the deck.
         // Switches the deck light of the boat that sails.
         public void DeckLight(bool on)
         {
             workLight.enabled=on;
+            on&=!DimDeck;                                        // From here on, whether the floods burn.
             if(floods && floodsOf!=Deck.Boat){ClearFloods();floods=null;}
             if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint);floodsOf=Deck.Boat;}
             if(floods && floods.activeSelf!=on)floods.SetActive(on);

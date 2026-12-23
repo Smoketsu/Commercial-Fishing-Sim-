@@ -2,7 +2,7 @@
 
 Shade in the game is nearly black at dusk and in storms. These lamps light the places where the crew works. [Floodlight.cs](../Assets/Minnow/Runtime/Floodlight.cs) makes them all. They are only drawn: no rule and no network packet knows them.
 
-- **Boats.** Two deck floods on each of the three boats, hung in lamps that her model already has: on Tin Minnow's mast, under the aft edge of the Blue Heron's roof, and at the front corners of the Northbound's bridge roof. The deck light switch works them, and they are on when a trip starts.
+- **Boats.** Two deck floods on each of the three boats, hung in lamps that her model already has: on Tin Minnow's mast, under the aft edge of the Blue Heron's roof, and at the front corners of the Northbound's bridge roof. The deck light switch works them, and they are on when a trip starts. On a squid night only the small glow burns.
 - **Docks.** One light under each lantern on the quays of Needle Sound and Bell Bank, and under the three yard lamps in Ice Strait. They are always on. `InletBuilder.Lamps` hangs one in each of Gull Inlet's five quay lamps, which shine in the evening and in storms.
 - **Bell Bank's practice** keeps its own night light, so it has none of these.
 
@@ -14,6 +14,7 @@ Shade in the game is nearly black at dusk and in storms. These lamps light the p
 | `Boat(hull, made)` | Floodlight.cs | The two floods of the boat that sails. `hull`: her drawn hull. `made`: gets the glass's material, for the caller to destroy |
 | `ShipView.DeckLight(on)` | ShipView.cs | Switches the floods and the small glow `workLight` together |
 | `floods`, `floodsOf`, `floodPaint` | ShipView.cs | The floods, the boat they were built for, and their materials. Built again when the boat changes |
+| `DimDeck` | ShipView.cs | True on a squid night. The switch then works only the glow, so the squid lamps light the deck |
 | `NoFloods` | ShipView.cs | True in a scene with its own deck lights |
 | `Watch.Lamp` | Watch.cs | The switch. True from the start |
 | `NeedleArt.Lamps`, `BellPort.Lanterns` | Core | Where the quays' lanterns hang. `NeedleArt.Lamps` also has `Out`, the direction away from each one's wall |

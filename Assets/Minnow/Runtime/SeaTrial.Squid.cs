@@ -200,6 +200,26 @@ namespace Minnow
             squidView.Show(s,display,Me,eyes.transform,ocean);
             SquidSounds(s);
         }
+        // Closes this player's hands on their line while it is out. False when they hold none. eye: the camera, in world metres.
+        bool LineHands(Vector3 eye)
+        {
+            int n=SquidNow?.LineOf(LineSeat()-1)??-1;           // Rod socket of the line.
+            if(n<0 || squidView==null || !squidView.Held(n))return false;
+            Vector3 up=view.hull.up,ahead=Vector3.ProjectOnPlane(squidView.Grip(n,0)-eye,up); // The body faces the line, wherever the head looks.
+            if(ahead.sqrMagnitude>.81f)return false;            // Beyond 90 cm the arms would stretch.
+            var body=Quaternion.LookRotation(ahead,up);
+            armRenderer.transform.SetPositionAndRotation(eye,body);
+            oilskins.Begin();
+            for(int side=-1;side<=1;side+=2)                    // Left, right.
+            {
+                V point=(Quaternion.Inverse(body)*(squidView.Grip(n,side<0?0:1)-eye)).N(),back=new V(side,0,0); // The line in the fist, and where the back of the hand faces.
+                var hand=new SeaMotion.Palm(point+back*.047f-V.UnitZ*.087f,V.UnitZ,back,.95f); // The wrist lies this far from what the fist holds, see WinchMotion.Grip.
+                var elbow=SeaMotion.Bend(side,hand.Wrist,0,out var shoulder);
+                oilskins.Arm(side,shoulder,elbow,hand);
+            }
+            oilskins.FinishPair();ShowOwnArms();
+            return true;
+        }
         void SquidSounds(SquidState s)
         {
             bool first=heardSquid!=s.Sea+1;heardSquid=s.Sea+1;  // Nothing that happened before this player arrived is news.
@@ -223,8 +243,9 @@ namespace Minnow
         void ShowNight(PortView place)
         {
             if(local!=null && place==PortView.Waiting)return;   // Between a report and its snapshot. Keep the light as it is.
-            ocean.SetNight(local!=null && (Rigged==RailKit.Squid ||
-                latest.RecoveryClock.Active && !Deck.Big && board!=null && board.Contract.Night));
+            bool night=local!=null && (Rigged==RailKit.Squid ||
+                latest.RecoveryClock.Active && !Deck.Big && board!=null && board.Contract.Night);
+            ocean.SetNight(night);view.DimDeck=night;
         }
     }
 }

@@ -555,7 +555,11 @@ namespace Minnow
                 view.fish.Hide();
                 if(self.Mode==Mode.Deck && !exterior)view.HoldLoad(eyes.transform);
             }
-            else view.fish.Draw(display,self,view,ocean,eyes,winding);
+            else
+            {
+                view.fish.Draw(display,self,view,ocean,eyes,winding);
+                if(Rigged==RailKit.Squid)foreach(var school in view.fish.schools)school.gameObject.SetActive(false); // Fish for the rods feed at the surface by day only.
+            }
             if(PortKit==RailKit.Net)ShowPortNet();
             else if(NetAboard)ShowNet();
             else if(netRigView!=null){netRigView.Dispose();netRigView=null;} // Puts the two aft port rods back.
