@@ -356,6 +356,9 @@ namespace Minnow
             One();Look(2.6f,20.12f,false);t.W.Crew[0].Patch=1;Look(2.6f,20.12f,true,2);Check(back.Strays[0].Seat<0,"busy with a patch");t.W.Crew[0].Patch=0;
             Look(2.6f,20.12f,false);Look(2.6f,20.12f,true,2);Check(back.Strays[0].Seat==0,"held");
             t.Inputs[0]=default;t.W.Leave(1);t.Run();Check(back.Strays[0].Seat<0 && back.Count==1,"a leaver lets go");
+            // One that crosses the rim on the last tick of its flight, 22 after the flick, still goes over.
+            One();back.Strays[0].At=new System.Numerics.Vector2(2.49f,20.2f);back.Strays[0].Speed=new System.Numerics.Vector2(2,0);back.Strays[0].Air=22;
+            t.Run(90);Check(back.Count==0,"over the rim on the last tick");
             // One put down against the far rim crawls back, so that a hand fits behind it.
             One();back.Strays[0].At=new System.Numerics.Vector2(CrabTable.Right-.1f,CrabTable.Aft+.1f);t.Run(50);
             Check(back.Strays[0].At.X<CrabTable.Right-.29f && back.Strays[0].At.Y>CrabTable.Aft+.29f,"room behind a crab, at "+back.Strays[0].At);

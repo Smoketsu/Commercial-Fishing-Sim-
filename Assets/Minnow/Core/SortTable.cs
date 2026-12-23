@@ -156,10 +156,9 @@ namespace Minnow
             if(s.Air>0)
             {
                 if(Past(s.At.X)>0)s.Speed.X=side*MathF.Max(side*s.Speed.X,1.5f); // Clears the gap to the bulwark.
-                else s.Air--;
                 s.At+=s.Speed*dt;
                 if((s.At.X-sea)*side>0)s.On=false;
-                else if(s.Air==0){s.At=Inside(s.At);s.Speed*=.3f;}
+                else if(Past(s.At.X)<=0 && --s.Air==0){s.At=Inside(s.At);s.Speed*=.3f;}
                 return;
             }
             F touch=default;float near=.45f; // The closest hand on the table, and how far a crab notices it.

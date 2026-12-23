@@ -246,6 +246,9 @@ namespace Minnow
             // Holding the button down does not collect what the hand passes over.
             Put(false);Look(new F(-2.9f,5.6f),true,5);Look(new F(-2.4f,5.1f),true,3);
             Check(table.Strays[0].Seat<0,"each grab is a new press");
+            // One that crosses the rim on the last tick of its flight, 22 after the flick, still goes over.
+            t.Inputs[0]=default;Put(true);table.Strays[0].At=new F(-2,5.1f);table.Strays[0].Speed=new F(-2,0);table.Strays[0].Air=22;
+            t.Run(45);Check(table.Count==0,"over the rim on the last tick");
             // A crab let go in a corner crawls out by itself, so there is room behind it. A fish stays.
             t.Inputs[0]=default;
             foreach(float x in new[]{ShrimpTable.Left+.1f,ShrimpTable.Right-.1f})

@@ -63,7 +63,7 @@ namespace Minnow
             if(k.eKey.wasPressedThisFrame && job!=CrabJob.None)local.ShipOrderRpc(latest.Epoch,++shipClick,(byte)job,false);
             // The mouse works the winch at the pot stations, so it must not also start a throw or a shove.
             return crate || job!=CrabJob.None && k.eKey.isPressed || Crab.Rail>=0 && NorthboundShip.AtPots(CrabFeet(self)) ||
-                Crab.Back.Count>0 && CrabTable.At(CrabFeet(self)); // It also sorts the crab.
+                self.Patch==0 && Crab.Back.Count>0 && CrabTable.At(CrabFeet(self)); // It also sorts the crab.
         }
         string CrabHint(Sailor self,string fallback)
         {
@@ -106,7 +106,7 @@ namespace Minnow
             var s=Crab;
             int seat=CrabSeat(self);
             System.Numerics.Vector2? hand=null; // Where this player's hand is over the sorting table, model metres.
-            if(seat>=0 && self.Patch==0 && s.Back.Count>0 && CrabTable.At(CrabFeet(self)))
+            if(seat>=0 && self.Patch==0 && self.Hands<HandPose.Crate && s.Back.Count>0 && CrabTable.At(CrabFeet(self)))
             {
                 var aim=TableAim();hand=CrabTable.Aim(CrabFeet(self),yaw+aim.Yaw,pitch+aim.Pitch);
             }
