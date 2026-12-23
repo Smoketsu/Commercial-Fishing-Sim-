@@ -192,6 +192,8 @@ namespace Minnow
             {
                 Region.Use(RegionId.NeedleSound);
                 Check(Soundings.Depth(Harbor.Berth)>4 && !Region.Shoal(Harbor.Berth) && Region.Shoal(map.Stacks[0].Point+V.UnitX*20),"berth and warning");
+                V beach=map.Stacks[0].Point+V.UnitX*(map.Stacks[0].Radius+4); // Four metres off a needle, where Tin Minnow touches.
+                Check(map.Depth(beach)<Shoals.Draft && map.Depth(beach+V.UnitX*12)>4,"the bottom does not rise to the shore");
                 foreach(var land in map.Land)WalkShore(map.Clearance,land);
                 foreach(var stack in map.Stacks)
                 {
@@ -226,6 +228,11 @@ namespace Minnow
                         {
                             V p=part.Points[i+k];
                             if(!(V.Dot(across,part.Normals[i+k])>0))throw new Exception("face lit from behind "+ChartedWater.EN(p));
+                            foreach(var stack in map.Stacks) // No rock stands outside a needle's wall. Ledges may overhang it a little, above everyone's head.
+                            {
+                                float off=Inlet.Range(p,stack.Point)-stack.Radius; // Metres outside the wall.
+                                if(p.Y>-1.5f && p.Y<4 && off>(p.Y<2.4f?.01f:.7f) && off<3)throw new Exception($"rock {off:0.00} m outside a needle's wall {ChartedWater.EN(p)} height {p.Y:0.0}");
+                            }
                             if(p.Y>.5f && map.Shore(p)>3)throw new Exception("scenery over open water "+ChartedWater.EN(p));
                         }
                     }
