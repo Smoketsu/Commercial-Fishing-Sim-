@@ -87,7 +87,9 @@ namespace Minnow
             float severity=risk.Alert ? Recovery.Ease(Danger.Warning,0,risk.Until):
                 risk.Storm ? 1:risk.Easing ? Recovery.Ease(-2750,-2250,risk.Until):0;
             var cell=risk.Plan(display.Fishing.TripSeed);
-            if(ocean.bank)ocean.bank.Show(cell,risk.Until,display.Hull.Origin);
+            // shortcut: the bank is painted in daylight colors and would glow at night, so it is left out. Tint its shader if night squalls need a warning in the sky.
+            if(ocean.bank && ocean.Night)ocean.bank.Hide();
+            else if(ocean.bank)ocean.bank.Show(cell,risk.Until,display.Hull.Origin);
             if(risk.Spatial)
             {
                 float rain=cell.Rain(display.Hull.Origin);

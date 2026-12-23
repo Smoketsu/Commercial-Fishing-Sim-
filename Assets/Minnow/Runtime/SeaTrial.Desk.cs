@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Minnow
 {
-    // The desk between trips. A bar of tabs at the top and one page of paper under it, on the sea chart of the job. PaperLook.cs holds
+    // The desk between trips. A bar of tabs at the top and one page of paper under it, on a table or on the sea chart of the job. PaperLook.cs holds
     // the look and Core/MenuWords.cs the words. This file has the bar, the crew and what the pages share. The others are in
     // SeaTrial.Jobs.cs, SeaTrial.Shop.cs, SeaTrial.Outfit.cs (training) and SeaTrial.Wages.cs. Guide: Docs/Menus.md.
     public sealed partial class SeaTrial
@@ -62,8 +62,7 @@ namespace Minnow
         // Lets go of the pictures only the desk shows.
         void PutAwayDesk()
         {
-            if(chartPicture)Destroy(chartPicture);
-            jobChart=null;chartPicture=null;chartTask=null;chartKey=default;
+            seaChart.Drop();stampChart.Drop();
             foreach(var shot in mugshots.Values)if(shot){shot.Release();Destroy(shot);}
             mugshots.Clear();
         }
@@ -89,7 +88,8 @@ namespace Minnow
             if(b.Stage!=deskStage)FirstTab(b);
             string tip=DeskTip();               // Next step for a new player, or null. Counts the steps, so it runs on every tab.
             bool frozen=latest.DayClock==-2 || company!=null && company.Frozen; // The save failed, and nothing else works until it is retried.
-            if(deskTab!=Tab.Shop || b.Trade==null || frozen)PaintChart(b.Continue?b.Offers()[Mathf.Clamp(offer,0,2)]:b.Contract,!frozen && deskTab==Tab.Trip);
+            if(deskTab==Tab.Trip && !frozen)PaintTable();
+            else if(deskTab!=Tab.Shop || b.Trade==null || frozen)PaintChart(b.Continue?b.Offers()[Mathf.Clamp(offer,0,2)]:b.Contract);
             if(frozen)SaveFailed();
             else switch(deskTab)
             {
@@ -140,13 +140,15 @@ namespace Minnow
             PaperLook.Say(new Rect(x,0,right-92-x,TopBar),"CODE "+joinCode,30,PaperLook.Sand,PaperLook.Type.Plain,TextAnchor.MiddleRight);
         }
         // The one crimson button, at the bottom right. note: why it cannot be pressed, or something to know first.
-        bool MainButton(string text,bool on=true,string note="")
+        // beside: the note lies at the left of the button instead of above it, where a small postcard can be pressed.
+        bool MainButton(string text,bool on=true,string note="",bool beside=false)
         {
             var at=new Rect(left+1180,pageHigh-106,388,80);
             if(note!="")
             {
-                float high=PaperLook.High(note,at.width-28,24)+14; // Of the slip with the note.
-                var slip=new Rect(at.x,at.y-high-8,at.width,high);
+                float wide=beside?Mathf.Min(PaperLook.Width(note,24)+32,250):at.width; // Width of the slip with the note.
+                float high=PaperLook.High(note,wide-28,24)+14; // Height of it.
+                var slip=beside?new Rect(at.x-8-wide,at.y+2,wide,high):new Rect(at.x,at.y-high-8,wide,high);
                 PaperLook.Sheet(slip,PaperLook.Note);
                 PaperLook.Lines(new Rect(slip.x+14,slip.y,slip.width-28,high),note,24,PaperLook.Ink,TextAnchor.MiddleLeft);
             }
@@ -203,10 +205,13 @@ namespace Minnow
         {
             var who=b.Members[seat];
             var photo=new Rect(card.x+18,card.y+18,314,290);
-            PaperLook.Fill(photo,PaperLook.Hex(0xCFD8DA));
-            for(int i=0;i<6;i++)PaperLook.Fill(new Rect(photo.x,photo.y+20+i*46,photo.width,2),PaperLook.Hex(0x8A97A0));
             var shot=Mugshot(who.Peer,seat);
-            if(shot)GUI.DrawTexture(photo,shot,ScaleMode.ScaleAndCrop);
+            if(shot)PaperLook.Print(photo,shot,PaperLook.Card,ScaleMode.ScaleAndCrop);
+            else // An empty wall with height lines until the picture is taken. Under it, the wall would show as a thin line around it.
+            {
+                PaperLook.Fill(photo,PaperLook.Hex(0xCFD8DA));
+                for(int i=0;i<6;i++)PaperLook.Fill(new Rect(photo.x,photo.y+20+i*46,photo.width,2),PaperLook.Hex(0x8A97A0));
+            }
             float money=PaperLook.Width(Money(who.Wallet),38);
             PaperLook.Say(new Rect(card.x+22,card.y+316,296-money,60),Loud(CrewName(b,seat)),46,PaperLook.Ink,PaperLook.Type.Slab);
             PaperLook.Say(new Rect(card.x+328-money,card.y+316,money+2,60),Money(who.Wallet),38,PaperLook.Green,PaperLook.Type.Plain,TextAnchor.MiddleRight);

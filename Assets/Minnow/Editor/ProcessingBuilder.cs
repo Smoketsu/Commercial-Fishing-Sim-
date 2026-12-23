@@ -83,6 +83,7 @@ namespace Minnow.Editor
                 Swap("glove", "WorkGlove", Vector3.zero, 0, 1, demo.templates);         // GloveHand moves it to each grip and bends it
                 Swap("tote", "FishTote", Vector3.down * .017f, 0, 1, demo.templates);      // its floor meets the fish
                 Swap("cap", "ToteLid", Vector3.up * .099f, 0, 1, demo.templates);          // rests on the tote's rim
+                Swap("loin", "CodLoin", Vector3.down * .0475f, 90, 1, demo.templates);     // its base as low as a fish's, cut end toward +X
                 Sleeve(demo.templates);
                 Fish("silver", "AtlanticMackerel", "PackingMackerel", demo.templates);
                 Fish("cod", "AtlanticCod", "PackingCod", demo.templates);

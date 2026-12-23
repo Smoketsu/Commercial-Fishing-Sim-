@@ -13,6 +13,7 @@ namespace Minnow
         public readonly int Target;          // Quota in dollars, for the crew that signs.
         public readonly TripWeather Weather; // Weather on every day of it.
         public readonly ThreatKind Threat;   // The one threat that may turn up, or None.
+        public bool Night=>Fish==MarketFish.Squid; // Squid come to a light only in the dark, so its days at sea are nights.
         public Contract(RegionId region,MarketFish fish,int days,int target,TripWeather weather,ThreatKind threat)
         {Region=region;Fish=fish;Days=days;Target=target;Weather=weather;Threat=threat;}
         // Contract one, and every contract from before they were generated.
@@ -46,6 +47,8 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.KingCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
             // Eight boxes of four scoops at $37.50. Fewer than herring, because each box is picked clean by hand. An estimate.
             new CatchPlan{Fish=MarketFish.Shrimp,Gear="Blue Heron shrimp net",Day=1200,Buy=Installation.Heron,Heron=true},
+            // Four boxes of four tens at $37.50. The full six are left for a crew that works the lamps well. An estimate.
+            new CatchPlan{Fish=MarketFish.Squid,Gear="Jig lines at night",Day=600},
         };
     }
 
@@ -148,8 +151,8 @@ namespace Minnow
                 desk[i]=now.Concat(more).First(n=>Can(n,i>0) && !desk.Where((d,k)=>k!=i).Any(d=>Same(d,n)));
             }
         }
-        // Whether this way of fishing can meet a threat. Sharks follow only Tin Minnow's net, so a job that names them needs that net.
-        static bool Meets(CatchPlan plan,ThreatKind threat)=>threat!=ThreatKind.Sharks || plan.Buy==Installation.Net;
+        // Whether this way of fishing can meet a threat. Sharks follow Tin Minnow's net and her squid lamps, so a job that names them needs one of the two.
+        static bool Meets(CatchPlan plan,ThreatKind threat)=>threat!=ThreatKind.Sharks || plan.Buy==Installation.Net || plan.Fish==MarketFish.Squid;
         // How this company would fish an offer: with gear it owns if that can reach the quota, or else one purchase away. Null when neither works.
         // period, cash and owns: as in Offers, but as they are now.
         public static CatchPlan PlanFor(Contract c,int period,int cash,Func<Installation,bool> owns)=>CatchPlan.All

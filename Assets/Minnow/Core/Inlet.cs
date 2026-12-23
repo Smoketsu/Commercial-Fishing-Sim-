@@ -50,6 +50,8 @@ namespace Minnow
     {
         public V Point;
         public Q Rotation;
+        // Contact: how near the surface, 0 to 1; only the checks read it. Breath: size of the spout, 0 to 1.
+        // Roll: clock of the tail's beat, radians. Look: turn of the head, radians.
         public float Contact,Breath,Roll,Look;
         public bool Active;
     }
@@ -58,6 +60,10 @@ namespace Minnow
     {
         public static readonly V Light=new V(-36,0,-47), Short=new V(30,0,-55), Tall=new V(45,0,-42),
             Shelf=new V(58,0,-16), Tank=new V(-54,0,-104), Slip=new V(-27.85f,0,-71);
+        public const float SealMiddle=.19f; // Middle of a seal's body above its belly, metres.
+        public const float Bank=.237f;      // Slope of the ground the seals rest on, radians. It rises toward +X.
+        // How an animal lies on that ground. yaw: its heading, radians. slope: 0 level, 1 flat on the bank.
+        public static Q Lie(float yaw,float slope=1)=>Q.CreateFromAxisAngle(V.UnitZ,Bank*slope)*Q.CreateFromYawPitchRoll(yaw,0,0);
         public static float Range(V a,V b)=>Fishery.Flat(a-b).Length();
         public static float Ease(float a,float b,float t)
         {
@@ -110,12 +116,12 @@ namespace Minnow
             float phase=whale ? (t-9)*.29f:(t-3.4f)*1.1f;
             float arc=Cos(phase);
             float entry=Ease(0,3,t)*Ease(34,30,t);
-            float height=whale ? -.95f+1.17f*arc-5*Ease(13,18,t):-.58f+.64f*arc;
+            float height=whale ? -1.15f+1.17f*arc-5*Ease(13,18,t):-.58f+.64f*arc;
             p.Y=height-(whale ? 6:3)*(1-entry*(1-caution));
             float pitch=Sin(phase)*(whale ? .16f:.34f);
             return new SurfacePose{Active=t>0 && t<34 && p.Y>(whale ? -4:-2.4f),Point=p,
                 Rotation=Q.CreateFromYawPitchRoll(Atan2(pass.Direction,.18f*Cos(.18f*t)+away*steer*.45f),pitch,.05f*Sin(t)),
-                Roll=phase,Contact=Ease(whale ? -1:-.24f,0,p.Y),
+                Roll=phase,Contact=Ease(whale ? -.7f:-.24f,0,p.Y),
                 Breath=whale ? Ease(6,6.45f,t)*Ease(9,6.7f,t)*(1-caution):Ease(.94f,1,arc)*entry*(1-caution)};
         }
 
@@ -141,9 +147,9 @@ namespace Minnow
             float rest=cove ? (f.Storm || !f.AtSea ? 1:1-Ease(3,7,t)*Ease(52,47,t)):0;
             watch*=1-threat;
             p.Y=-1.9f+watch*1.82f+rest*2.62f;
-            if(rest>0) p=V.Lerp(p,Shelf+new V(-.29f,1.06f,0),rest);
+            if(rest>0) p=V.Lerp(p,Shelf+new V(-.1f,1.13f,0),rest);
             float yaw=-1.57f+.32f*Sin(t*.2f);
-            return new SurfacePose{Active=true,Point=p,Rotation=Q.CreateFromYawPitchRoll(yaw,-.47f*watch+.32f*Ease(3,5,t)*Ease(8,5,t),0),
+            return new SurfacePose{Active=true,Point=p,Rotation=Lie(yaw,rest)*Q.CreateFromYawPitchRoll(0,-.47f*watch+.32f*Ease(3,5,t)*Ease(8,5,t),0),
                 Look=Math.Clamp(Atan2(f.Hull.X-p.X,f.Hull.Z-p.Z)-yaw,-.92f,.92f)*watch,
                 Roll=t,Contact=Ease(-.46f,-.1f,p.Y)*Ease(.44f,.07f,p.Y)};
         }

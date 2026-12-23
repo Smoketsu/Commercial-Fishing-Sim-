@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Egg clutch and broad belly flap of a female red king crab. Place at the same position and rotation as KingCrab. One mesh, one material.",
+  "tris": 2500,
+  "stats": {
+    "triangles": 2254,
+    "width_m": 0.122,
+    "depth_m": 0.126,
+    "height_m": 0.054,
+    "base_z_m": 0.006,
+    "texture_used": 0.677
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}

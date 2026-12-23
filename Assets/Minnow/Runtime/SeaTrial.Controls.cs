@@ -151,7 +151,7 @@ namespace Minnow
             }
             if(saleHeld>0 && board!=null && board.Tied && !k.hKey.isPressed)cancelledUntil=Time.unscaledTime+1;
             saleHeld=0;
-            if(!clearing && !SealInput(self,mouse) && !NetInput(self,k,mouse) && !HaulInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k) && !IceInput(self,k,mouse))
+            if(!clearing && !SealInput(self,mouse) && !NetInput(self,k,mouse) && !HaulInput(self,k) && !SquidInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k) && !IceInput(self,k,mouse))
             {
                 PassInput(self,k,mouse);
                 if(self.Mode==Mode.Ghost) EndGrip();
@@ -207,6 +207,7 @@ namespace Minnow
                 cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed && !HasChart(latest.Get(Me)) ? 1:0);
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
                 cmd.Z=(k.wKey.isPressed ? 1:0)-(k.sKey.isPressed ? 1:0);
+                if(AtLamps)cmd.X=cmd.Z=0; // These keys work the lamps.
                 if (latest.Pilot==Me ? k.spaceKey.isPressed:k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint; // At the wheel: the hard stop.
                 if (k.leftCtrlKey.isPressed) cmd.Keys|=Buttons.Duck;
                 if (k.tKey.isPressed || handwheel) cmd.Keys|=Buttons.Work;
@@ -302,6 +303,7 @@ namespace Minnow
             if (self.Id==0) return;
             var h=latest.Hull;
             WaterOverlay(width,height);
+            InkOverlay(width,height);
             if(!menu)
             {
                 float scale=DeckDisplay.Scale(Screen.width,Screen.height,hudScale);

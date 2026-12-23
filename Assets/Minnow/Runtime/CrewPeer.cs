@@ -139,6 +139,26 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadHaul(data);
         }
+        // Squid gear. act: what they asked for. place: rod socket it is about, -1 for none. epoch: trial the player sees.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void SquidOrderRpc(SquidAct act,sbyte place,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleSquid(Key,act,place,epoch);
+        }
+        // data: a SquidState, always SquidState.Bytes long. Every packet is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void SquidChangeRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadSquid(data);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void SquidMotionRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadSquid(data);
+        }
         // Rock paper scissors. target: the crewmate asked or answered, or 0 when sign is this player's pick.
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void SlapRpc(ulong target,HandSign sign,RpcParams info=default)

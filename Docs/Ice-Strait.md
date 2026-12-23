@@ -108,7 +108,7 @@ On the Northbound ice forms only on the working deck, between her house and her 
 | [BoatIce.cs](../Assets/Minnow/Core/IceStrait/BoatIce.cs) | Where ice forms on each boat, the rack, reach, and the network packet |
 | [IceWatch.cs](../Assets/Minnow/Core/IceStrait/IceWatch.cs) | Host rules: weather, growth, orders, loads and flooding |
 | [IceGuide.cs](../Assets/Minnow/Core/IceStrait/IceGuide.cs) | Aim and words on screen |
-| [IceArt.cs](../Assets/Minnow/Core/IceStrait/IceArt.cs) | Astra's coast: cliffs, snow, shore ice, pier and harbor, with their textures. `DustRock`, `CoatRock`, `DustShale` and `CoatShale` are the two kinds of rock with light and thick frost; generate the scene again after a surface is added. `HarbourWorks` builds the quay, and `PierHead` the seaward 5 m of the pier, where [IceBuilder.cs](../Assets/Minnow/Editor/IceBuilder.cs) stands Gull Inlet's quay models. [Tools/IceCoast](../Tools/IceCoast/README.md) checks and draws it |
+| [IceArt.cs](../Assets/Minnow/Core/IceStrait/IceArt.cs) | Astra's coast: cliffs, snow, shore ice, pier and harbor, with their textures. `DustRock`, `CoatRock`, `DustShale` and `CoatShale` are the two kinds of rock with light and thick frost; generate the scene again after a surface is added. `HarbourWorks` builds the quay, and `PierHead` the seaward 5 m of the pier. The gear on both (nets, boxes, pots, drums, tanks, boats, timber, derrick) is not in it: [IceBuilder.cs](../Assets/Minnow/Editor/IceBuilder.cs) stands detailed models there, made by [Tools/Quay](../Tools/Quay/README.md). [Tools/IceCoast](../Tools/IceCoast/README.md) checks and draws it |
 | [IceCoast.cs](../Assets/Minnow/Core/IceStrait/IceCoast.cs) | Unseen shore walls that stop hulls, and the icebergs |
 | [SeaTrial.Ice.cs](../Assets/Minnow/Runtime/SeaTrial.Ice.cs) | Starts the practice, sends orders and ice, keys and tiles |
 | [SeaTrial.IceDrill.cs](../Assets/Minnow/Runtime/SeaTrial.IceDrill.cs) | The scripted host and guest. `iceDrill` is on in a window that plays the script |
@@ -144,12 +144,12 @@ On the Northbound ice forms only on the working deck, between her house and her 
 | `ExpectIceCoast` | | Calls `Prepare` unless the coast is already built |
 | `CrabGround.Here` | | True in Gull Inlet, the only region with crab grounds |
 | `Watch.Ice`, `IceHands`, `IceChanged`, `IceWash`, `IceSpray` | | The host's live copies of the same things |
-| `IcePracticeProtocol` | 294 | Network version of this practice |
+| `IcePracticeProtocol` | 304 | Network version of this practice |
 | `iceRequest`, `icePractice` | | The next connection is this practice, and the current one is |
 | `iceSeen`, `iceView`, `iceCoast` | | Newest ice this screen has, and the two things that draw it |
 | `nextIceWork` | | When a held button may act again, seconds |
 | `IceCoast.Shelf` | 2.6 | Height of the shore ice, metres |
-| `SeaTrial.icePier` | | Prefab with those models, made with the scene. A build stops when it or a texture is missing |
+| `SeaTrial.icePier` | | Prefab with the pier's and quay's gear, made with the scene. A build stops when it or a texture is missing |
 | `SeaTrial.iceSurfaces` | | The coast's materials, in the order of `IceArt.Surfaces`. Generate the scene again to make them |
 
 ## Checks

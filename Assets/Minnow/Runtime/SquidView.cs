@@ -1,0 +1,159 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Object=UnityEngine.Object;
+
+namespace Minnow
+{
+    // Local presentation of the jigging gear: lamps over the cabin, lines, baskets, squid and closed boxes.
+    // No colliders, like the rest of the presentation hull.
+    // shortcut: every shape but the box is put together from plain solids, swap in real models when the props thread has made them
+    sealed class SquidView
+    {
+        const float Glow=4000;              // Light of one lamp where it points, lux. The deck floods give 9,000. Trial.
+        const float LeanDegrees=15;         // How far the lamps swing at full lean.
+        static readonly int[] Order={1,2,0,3}; // Lamps in the order they are lit, from the middle out.
+        static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
+
+        readonly ShipView view;             // Holds the fish box and the rods.
+        readonly Transform hull,root;       // Drawn hull, and the parent of everything here.
+        readonly Transform[] lamps=new Transform[SquidRig.Lamps]; // Swing with the lean.
+        readonly GameObject[] beams=new GameObject[SquidRig.Lamps]; // Light and bright glass of each lamp. Off when it is out.
+        readonly Transform[] lines=new Transform[6],baskets=new Transform[6]; // One at each rod socket.
+        readonly Transform[] boxes=new Transform[SquidRig.MaxBoxes]; // Closed boxes on the deck pads.
+        readonly List<Transform> squid=new List<Transform>(); // Reused squid models.
+        readonly List<Material> paints=new List<Material>();  // Destroyed with the view.
+        readonly Material skin,pale;        // A squid's back, and its fins and arms.
+        int used;                           // Squid models placed this frame.
+        float lean;                         // Lean on screen, eased toward the real one. -1 left, 1 right.
+
+        public SquidView(ShipView ship)
+        {
+            view=ship;hull=ship.hull;
+            root=NetRigView.Group(hull,"Squid gear",Vector3.zero);
+            Shader lit=Shader.Find("HDRP/Lit");
+            if(!lit)lit=ship.panel.sharedMaterial.shader;
+            Material Paint(string name,Color tint,float metal=.1f)=>NetRigView.Paint(paints,lit,name,tint,metal);
+            var steel=Paint("Lamp steel",new Color(.42f,.46f,.48f),.7f);
+            var wicker=Paint("Basket",new Color(.72f,.36f,.08f),0);
+            var cord=Paint("Jig line",new Color(.75f,.8f,.78f),0);
+            var glass=Paint("Lamp glass",Color.white,0);
+            glass.SetColor("_EmissiveColor",new Color(1,.95f,.85f)*30000); // Nits.
+            skin=Paint("Squid",new Color(.62f,.3f,.27f),0);pale=Paint("Squid fin",new Color(.78f,.58f,.54f),0);
+
+            // A bar across the aft edge of the cabin roof, with two lamps toward each side.
+            const float high=2.95f,back=.35f; // Height and place of the bar, deck metres.
+            NetRigView.Pipe(root,steel,new Vector3(-1.35f,high,back),new Vector3(1.35f,high,back),.03f);
+            foreach(int side in new[]{-1,1})NetRigView.Pipe(root,steel,new Vector3(1.2f*side,high-.55f,back),new Vector3(1.2f*side,high,back),.025f);
+            for(int i=0;i<lamps.Length;i++)
+            {
+                int side=i<2?-1:1;
+                lamps[i]=NetRigView.Group(root,"Squid lamp "+(i+1),new Vector3(-1.2f+.8f*i,high,back));
+                NetRigView.Part(lamps[i],PrimitiveType.Sphere,steel,Y*-.06f,new Vector3(.26f,.2f,.26f));
+                beams[i]=NetRigView.Group(lamps[i],"Beam",Vector3.zero).gameObject;
+                NetRigView.Part(beams[i].transform,PrimitiveType.Sphere,glass,Y*-.13f,new Vector3(.2f,.2f,.2f));
+                // Down at the water beside the boat, one lamp forward and one aft on each side.
+                Floodlight.Hang(beams[i].transform,Y*-.22f,new Vector3(4.4f*side,-high-.3f,i==0 || i==3?-1.2f:-4.6f),Glow);
+            }
+            // The box the lamp hand stands at.
+            NetRigView.Part(root,PrimitiveType.Cube,steel,SquidRig.Box.U(),new Vector3(.34f,.42f,.14f));
+            for(int i=0;i<SquidRig.Lamps;i++)NetRigView.Part(root,PrimitiveType.Cube,wicker,SquidRig.Box.U()+new Vector3(-.105f+.07f*i,.05f,-.08f),new Vector3(.03f,.08f,.03f));
+            for(int n=0;n<6;n++)
+            {
+                var at=Deck.Socket(n).U();float side=Mathf.Sign(at.x);
+                lines[n]=NetRigView.Part(root,PrimitiveType.Cylinder,cord,at,Vector3.one);
+                baskets[n]=NetRigView.Group(root,"Squid basket "+(n+1),new Vector3(1.86f*side,0,at.z+.5f));
+                NetRigView.Part(baskets[n],PrimitiveType.Cylinder,wicker,Y*.15f,new Vector3(.38f,.15f,.38f));
+                var reel=NetRigView.Part(root,PrimitiveType.Cylinder,steel,at+Y*.06f,new Vector3(.2f,.05f,.2f));
+                reel.localRotation=Quaternion.Euler(0,0,90);
+            }
+            for(int i=0;i<boxes.Length;i++)
+            {
+                boxes[i]=NetRigView.Group(root,"Squid box "+(i+1),Deck.Pad(5-i).U());
+                view.AddGear("FishBox",boxes[i],Vector3.zero);
+            }
+        }
+        // A squid about 35 cm long. The point of its body faces +Z and its arms trail behind.
+        Transform Next()
+        {
+            if(used==squid.Count)
+            {
+                var t=NetRigView.Group(root,"Squid",Vector3.zero);
+                NetRigView.Part(t,PrimitiveType.Sphere,skin,Z*.04f,new Vector3(.065f,.06f,.24f));
+                NetRigView.Part(t,PrimitiveType.Cube,pale,Z*.1f,new Vector3(.085f,.008f,.085f)).localRotation=Quaternion.Euler(0,45,0);
+                NetRigView.Part(t,PrimitiveType.Sphere,pale,Z*-.085f,new Vector3(.05f,.045f,.06f));
+                for(int i=-1;i<=1;i++)NetRigView.Pipe(t,pale,new Vector3(.012f*i,0,-.1f),new Vector3(.025f*i,0,-.2f),.007f);
+                squid.Add(t);
+            }
+            squid[used].gameObject.SetActive(true);
+            return squid[used++];
+        }
+        void Rods(bool visible)
+        {
+            if(!view || !view.fish)return;
+            foreach(var rod in view.fish.rods)if(rod!=null && rod.grip)rod.grip.gameObject.SetActive(visible);
+        }
+        public void Dispose()
+        {
+            Rods(true);
+            if(root)Object.Destroy(root.gameObject);
+            foreach(var m in paints)Object.Destroy(m);
+        }
+
+        // s: gear state. world: blended crew. me: this player's id. eye: their camera. ocean: the drawn sea.
+        public void Show(SquidState s,in Snapshot world,ulong me,Transform eye,Ocean ocean)
+        {
+            Rods(false);used=0;
+            lean=Mathf.MoveTowards(lean,s.Tilt,Time.deltaTime);
+            for(int i=0;i<lamps.Length;i++)
+            {
+                lamps[i].localRotation=Quaternion.Euler(0,0,-lean*LeanDegrees); // Lamps that lean right light the left, so the shadow falls right.
+                bool lit=System.Array.IndexOf(Order,i)<s.Shining;
+                if(beams[i].activeSelf!=lit)beams[i].SetActive(lit);
+            }
+            // The school shows under the surface once it is close.
+            if(s.Near && s.Shining>0 && s.Deep<=7)
+                for(int i=0;i<Mathf.RoundToInt(s.Gather*9);i++)
+                {
+                    float t=Time.time*.35f+i*1.7f;        // Phase of its slow wander.
+                    var at=hull.TransformPoint(new Vector3(s.Side*3.4f+1.1f*Mathf.Sin(t+i),0,-2.6f+2.6f*Mathf.Cos(t*.8f+i*2.1f)));
+                    at.y=ocean.DisplayHeight(at.N())-.25f-.05f*s.Deep-.06f*(i%3);
+                    Next().SetPositionAndRotation(at,Quaternion.Euler(0,40*i+30*Mathf.Sin(t*1.3f),0));
+                }
+            for(int n=0;n<6;n++)
+            {
+                var l=s.Lines[n];var socket=Deck.Socket(n).U();float side=Mathf.Sign(socket.x);
+                bool wet=l.Depth>.05f || l.Phase==JigPhase.Tangle || l.Phase==JigPhase.Rail; // The line hangs over the side.
+                if(lines[n].gameObject.activeSelf!=wet)lines[n].gameObject.SetActive(wet);
+                if(wet)
+                {
+                    Vector3 top=socket+new Vector3(.12f*side,.1f,0),foot=hull.TransformPoint(socket+X*(.75f*side)); // Its two ends. The lower one is in world metres.
+                    if(l.Phase==JigPhase.Tangle)foot+=hull.forward*(1.2f*Mathf.Sin(Time.time*3+n)); // The shark drags it about.
+                    foot.y=ocean.DisplayHeight(foot.N())-(l.Phase==JigPhase.Rail?-.1f:.5f);
+                    Vector3 end=hull.InverseTransformPoint(foot),way=end-top;
+                    lines[n].localPosition=(top+end)*.5f;lines[n].localRotation=Quaternion.FromToRotation(Y,way);
+                    lines[n].localScale=new Vector3(.008f,way.magnitude*.5f,.008f);
+                    if(l.Phase==JigPhase.Rail) // Squid at the surface, one on each jig, pointing down the line.
+                        for(int i=0;i<l.Squid;i++)
+                            Next().SetPositionAndRotation(hull.TransformPoint(end-way*(.12f*i)),hull.rotation*Quaternion.LookRotation(way,Z)*Quaternion.Euler(0,0,60*i));
+                }
+                // A few on top stand for the whole basket.
+                for(int i=0;i<Mathf.Min(6,(l.Basket+3)/4);i++)
+                    Next().SetPositionAndRotation(baskets[n].TransformPoint(new Vector3(.04f*(i%3)-.04f,.31f+.02f*i,.03f*(i%2))),hull.rotation*Quaternion.Euler(0,67*i,0));
+            }
+            for(int seat=0;seat<6;seat++)
+            {
+                var who=world.At(seat);                   // Crew member who may be carrying squid.
+                if(who.Id==0)continue;
+                var facing=hull.rotation*Quaternion.Euler(0,who.Yaw,0);
+                for(int i=0;i<s.Held[seat]*4;i++)
+                {
+                    var stack=new Vector3(.07f*(i%4)-.1f,.03f*(i/2),.03f*(i%2)); // Squid piled across the arms.
+                    if(who.Id==me)Next().SetPositionAndRotation(eye.TransformPoint(new Vector3(0,-.42f,.72f)+stack),eye.rotation*Quaternion.Euler(-18,80+9*i,0));
+                    else Next().SetPositionAndRotation(hull.TransformPoint(who.Pos.U())+facing*(new Vector3(0,1.02f,.42f)+stack),facing*Quaternion.Euler(0,80+9*i,0));
+                }
+            }
+            for(int i=used;i<squid.Count;i++)squid[i].gameObject.SetActive(false);
+            for(int i=0;i<boxes.Length;i++)boxes[i].gameObject.SetActive(i<s.Boxes);
+        }
+    }
+}

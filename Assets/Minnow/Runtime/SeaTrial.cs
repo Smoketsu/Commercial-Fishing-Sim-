@@ -41,20 +41,21 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=287;
+        public const ushort Protocol=297;
 #else
-        public const ushort Protocol=286;
+        public const ushort Protocol=296;
 #endif
-        public const ushort NetPracticeProtocol=288;
-        public const ushort LinePracticeProtocol=289;
-        public const ushort TestProtocol=290; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=291;
-        public const ushort HeronPracticeProtocol=292;
-        public const ushort NorthboundPracticeProtocol=293;
+        public const ushort NetPracticeProtocol=298;
+        public const ushort LinePracticeProtocol=299;
+        public const ushort TestProtocol=300; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=301;
+        public const ushort HeronPracticeProtocol=302;
+        public const ushort NorthboundPracticeProtocol=303;
+        public const ushort SquidPracticeProtocol=305;
 
         void Awake()
         {
-            string missing=view.MissingGear();                   // Models this scene was generated without.
+            string missing=view.MissingGear() ?? (inlet && inlet.Outdated?"separate boots for the quay workers":null); // What this scene was generated without.
             if(missing!=null)
             {
                 outdated=true;enabled=false;                     // Also stops this component's updates and screens.
@@ -93,7 +94,7 @@ namespace Minnow
         {
             if(outdated)return;                                  // Nothing was set up.
             evidence?.Dispose();
-            RemoveVices();RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
+            RemoveVices();RemoveNet();RemoveLine();RemoveSquid();RemoveIce();iceCoast?.Dispose();IceScenery.Forget();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);if(sonarScreen)Destroy(sonarScreen);
             if (Active==this) Active=null;
 
@@ -130,7 +131,7 @@ namespace Minnow
         // boat: the bigger boat to practise with. It brings its own gear.
         // route: the way through Unity Relay, filled in by Dial. Null at first, and always null on a direct connection.
         void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false,bool catching=false,Boat boat=Boat.TinMinnow,
-            RelayServerData? route=null)
+            RelayServerData? route=null,bool squid=false)
         {
             if (net.IsListening || Busy) return;
             pending=null;                                         // A board clicked just before must not start a second trip.
@@ -145,7 +146,7 @@ namespace Minnow
                 Dial(code,found=>
                 {
                     testRequest=test;iceRequest=ice;
-                    try{Connect(host,payday,netRig,lineRig,catching,boat,found);}
+                    try{Connect(host,payday,netRig,lineRig,catching,boat,found,squid);}
                     finally{testRequest=iceRequest=false;}
                 });
                 return;
@@ -154,7 +155,7 @@ namespace Minnow
             // Standalone profiling uses only practice. Do not rewrite player identity or saves.
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
-            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:boat!=Boat.TinMinnow?RailKit.Drum:RailKit.None,catching,boat);
+            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:squid?RailKit.Squid:boat!=Boat.TinMinnow?RailKit.Drum:RailKit.None,catching,boat);
             ClearPresence();
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
@@ -179,7 +180,14 @@ namespace Minnow
             if(testCrew!=null && host)transport.ConnectionData.ServerListenAddress="127.0.0.1";
 #endif
             if(company!=null) Moor(false);
-            else if(host && dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
+            else if(host && dynamicPractice)
+            {
+                Moor(true);sim.EnableGrounds(practiceSeed);
+                if(squidPractice) // Starts on a ground, so the lesson is the lamps and lines and not the way there.
+                {
+                    vessel.body.position=SquidGround.All[0].Point.U()+Vector3.up*vessel.FloatHeight;previous=vessel.Pose;
+                }
+            }
             else {vessel.ResetAtSea(host);previous=vessel.Pose;}
 #if DEVELOPMENT_BUILD
             if(host && netScript)transport.SetConnectionData("127.0.0.1",udp,"127.0.0.1");
@@ -187,7 +195,9 @@ namespace Minnow
             running=host ? net.StartHost() : net.StartClient();
             if(running)RegisterPower();
             else RemoveIce(); // Puts Gull Inlet back behind the start menu.
-            status=running ? "Connecting..." : "Start failed. Check Console.";
+            status=running ? "Connecting..." :
+                host && direct ? $"Could not host on port {udp}. Is the game already open on this PC? Close it or change the port." : // A taken port is the usual cause.
+                "Could not connect. Check your internet connection and try again.";
         }
         void Disconnected(ulong client)
         {
@@ -299,10 +309,10 @@ namespace Minnow
                 }
                 sim.BuyerQuay=company!=null;
                 RunBoard();
-                StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowShip();
+                StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowSquid(company!=null && company.Left<=1);StowShip();
                 FreezeTrip();
                 sim.Tick(commands,previous,pose,ocean);
-                StepLine(pose);StepHaul(pose);
+                StepLine(pose);StepHaul(pose);StepSquid(pose);
                 previous=pose;
                 SetFront();
                 if(company==null && sim.Risk.End!=Loss.None)
@@ -326,7 +336,7 @@ namespace Minnow
                     vessel.Drive(sim,ocean);KeepOffShoals(pose);
                     if(sim.NetRig!=null && sim.NetRig.Count>0)
                         vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
-                    LoadLine(pose);LoadHaul(pose);PullTow(pose);
+                    LoadLine(pose);LoadHaul(pose);LoadSquid(pose);PullTow(pose);
                 }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
@@ -349,6 +359,7 @@ namespace Minnow
             ShareNet();
             ShareLine();
             ShareHaul();
+            ShareSquid();
             ShareThreat();
             ShareShip();
             ShareBlows();
@@ -430,7 +441,7 @@ namespace Minnow
             }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
-                RemoveNet();RemoveLine();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);
+                RemoveNet();RemoveLine();RemoveSquid();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);
                 ocean.Set(0,1,0); // The last trip's storm must not follow the crew into the menu.
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
@@ -454,6 +465,7 @@ namespace Minnow
             if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Net))netRigView.Hide();
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Longline))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
+            if(squidView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0)){squidView.Dispose();squidView=null;} // Puts the rods back.
             if(sharks!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))sharks.Hide();
             if(iceView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))iceView.Hide();
             ShowIceCoast();
@@ -461,13 +473,14 @@ namespace Minnow
             bool buoyed=idle && menuScene && evidence==null && !Scouting; // The buoy and its own view are on screen.
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
             var place=ShownScreen;
+            ShowNight(place);                                           // Before the coast, whose sky follows it.
             if(inlet)inlet.gameObject.SetActive(Region.Now.Id==RegionId.GullInlet); // Also behind the menu, so leaving another region brings it back.
             if(inlet)inlet.enabled=!buoyed;                             // Off, it gives the sun back. Its coast is far out of sight.
             if(inlet && !buoyed)
             {
                 int held=latest.Fishing.Owned(Me);
                 bool bite=held>=0 && latest.Fishing.At(held).Phase==RodPhase.Dip;
-                inlet.ListenerGain=EnvironmentGain;
+                inlet.ListenerGain=EnvironmentGain;inlet.closet=view.closet;
                 inlet.Show(latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
             }
             ShowRegion();
@@ -554,6 +567,7 @@ namespace Minnow
             else if(NetAboard)ShowNet();
             else if(netRigView!=null){netRigView.Dispose();netRigView=null;} // Puts the two aft port rods back.
             ShowHaul();
+            ShowSquid();
             ShowThreat();
             ShowLine();
             ShowIce(self);

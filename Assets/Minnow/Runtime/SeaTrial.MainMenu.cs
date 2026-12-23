@@ -150,6 +150,7 @@ namespace Minnow
             ("FISHING","Rods for mackerel. The schools move."),
             ("NETS","Set the net round a school, close it and haul. Alone, the autopilot steers."),
             ("LONGLINE","Bait the hooks, run the line out, then haul it."),
+            ("SQUID","Night. One works the lamps, the others jig by hand."),
             ("BLUE HERON","Trawl, sorting deck and hold."),
             ("ICE STRAIT","Knock the ice off before she leans."),
             ("NORTHBOUND","Set and lift crab pots, sort the crab and keep it alive."),
@@ -169,7 +170,8 @@ namespace Minnow
             Boards(stop);
             if(status!="Ready" && status!="Connected")
             {
-                var bar=new Rect(width-470,height-64,440,52);
+                float high=Mathf.Max(52,MenuLook.SayHeight(status,408,16)+12); // Of the box, so a longer message fits.
+                var bar=new Rect(width-470,height-12-high,440,high);
                 MenuLook.Box(bar,MenuLook.Panel,10);
                 MenuLook.Say(new Rect(bar.x+16,bar.y+4,bar.width-32,bar.height-8),status,MenuLook.Gold,16,TextAnchor.MiddleLeft);
             }
@@ -387,6 +389,7 @@ namespace Minnow
                 case "FISHING":host=DynamicTrial;join=()=>Connect(false);break;
                 case "NETS":host=HostNetFishing;join=()=>Connect(false,netRig:true,catching:true);break;
                 case "LONGLINE":host=HostLineTrial;join=()=>Connect(false,lineRig:true);break;
+                case "SQUID":host=HostSquidTrial;join=()=>Connect(false,squid:true);break;
                 case "BLUE HERON":host=HostHeronTrial;join=()=>Connect(false,boat:Boat.BlueHeron);break;
                 case "ICE STRAIT":ExpectIceCoast();host=()=>HostIceTrial(Boat.TinMinnow);join=JoinIceTrial;break;
                 case "NORTHBOUND":host=HostNorthboundTrial;join=()=>Connect(false,boat:Boat.Northbound);break;

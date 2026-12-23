@@ -26,12 +26,12 @@ namespace Minnow
                         // How the generator writes the target must not move the ground.
                         Check(JobChart.Pick(new Contract(place.Id,fish,days,0,sky,ThreatKind.None)).Value.Point==spot.Point,"target moved "+tag);
                         if(fish==MarketFish.KingCrab){Check(CrabGround.All.Any(g=>g.Point==spot.Point),"crab ground");continue;}
-                        var kind=fish==MarketFish.Shrimp?ShrimpGround.Kind:fish==MarketFish.Mackerel?StockKind.Mackerel:fish==MarketFish.Herring?StockKind.Herring:fish==MarketFish.Cod?StockKind.Cod:StockKind.Halibut;
+                        var kind=fish==MarketFish.Squid?SquidGround.Kind:fish==MarketFish.Shrimp?ShrimpGround.Kind:fish==MarketFish.Mackerel?StockKind.Mackerel:fish==MarketFish.Herring?StockKind.Herring:fish==MarketFish.Cod?StockKind.Cod:StockKind.Halibut;
                         const int days20=20; // Real days to count over.
                         float near=0;        // Fish of that kind within 60 m of the ground, all days together.
                         for(int seed=0;seed<days20;seed++)
                         {
-                            var sea=place.Id!=RegionId.GullInlet?Region.Water.Open(seed):fish==MarketFish.Herring?Population.WithHerring(seed):fish==MarketFish.Shrimp?new Population(seed).WithShrimp():new Population(seed,true);
+                            var sea=place.Id!=RegionId.GullInlet?Region.Water.Open(seed):fish==MarketFish.Herring?Population.WithHerring(seed):fish==MarketFish.Shrimp?new Population(seed).WithShrimp():fish==MarketFish.Squid?new Population(seed).WithSquid():new Population(seed,true);
                             near+=sea.Groups.Skip(1).Where(s=>s.Species==kind && Inlet.Range(s.Center,spot.Point)<60).Sum(s=>s.Stock);
                         }
                         near/=days20;
@@ -54,6 +54,14 @@ namespace Minnow
                 {
                     var (x,y)=chart.At(p);
                     Check(x>60 && x<wide-right-60 && y>top+60 && y<high-60,$"off the chart: {fish} at {place.Name}");
+                }
+                // The stamp on the postcard is a small chart of its own. The ring, 48 round, has to fit on it.
+                var stamp=new JobChart(job,360,452,0,0,.25f,false);
+                Check(stamp.Depths.Count==0,"numbers on the stamp");
+                foreach(var p in new[]{Harbor.Berth,JobChart.Pick(job).Value.Point})
+                {
+                    var (x,y)=stamp.At(p);
+                    Check(x>50 && x<310 && y>50 && y<402,$"off the stamp: {fish} at {place.Name}");
                 }
                 // The picture is of this region: land is sand coloured and deep water is paper, at the places the game has them.
                 int Red(V p){var (x,y)=chart.At(p);return chart.Pixels[4*((chart.H-1-(int)(y/2))*chart.W+(int)(x/2))];}

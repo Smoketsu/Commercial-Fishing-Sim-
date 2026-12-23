@@ -339,7 +339,7 @@ namespace Minnow
                 }
             }
             // Fine unevenness laid over the mountains, which are too wide for one texture. As HDRP reads it: brightness, bump up, smoothness, bump right.
-            // 128 changes nothing.
+            // 128 changes nothing. It only darkens, because HDRP brightens towards white, which looked like patches of snow in the forest.
             public static byte[] Grain()
             {
                 var made=new byte[Size*Size*4];
@@ -350,7 +350,7 @@ namespace Minnow
                     {
                         int k=4*(j*Size+i);float h=At(i,j);
                         V n=V.Normalize(new V((At(i-1,j)-At(i+1,j))*28,(At(i,j-1)-At(i,j+1))*28,1));
-                        made[k]=B(.5f+(h-.5f)*1.5f);made[k+1]=B(n.Y*.5f+.5f);made[k+2]=128;made[k+3]=B(n.X*.5f+.5f);
+                        made[k]=B(.5f-.5f*h);made[k+1]=B(n.Y*.5f+.5f);made[k+2]=128;made[k+3]=B(n.X*.5f+.5f);
                     }
                 });
                 return made;

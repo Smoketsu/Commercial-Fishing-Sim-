@@ -7,7 +7,8 @@ namespace Minnow
     public enum InletMotion
     {
         Fixed,Flash,Door,Lamps,Buyer,Cable,Stack,Boat,Unload,Flag,Worker,Joint,
-        Back,Fluke,Blow,Seal,Rest,Look,Contact,Bird,Wing,Fry,
+        Back,Fluke,Blow,Seal,Rest,Look,
+        Bird=19,Wing,Fry, // 19 is kept from older scenes; 18 was the animals' waterline rings.
         Gangway // In port only. id is the Boat it serves, or 3 for the Blue Heron on display.
     }
 
@@ -51,6 +52,7 @@ namespace Minnow
                 case InletMotion.Door:
                     p.Scale.Y=f.Storm?1:.09f+.91f*S(-.82f,-1,Cos(.108f*t));
                     p.Position.Y+=3.23f*(1-p.Scale.Y);break;
+                case (InletMotion)18:p.Visible=false;break; // The animals' waterline rings, still there in older scenes.
                 case InletMotion.Lamps:p.Visible=f.Late>.38f || f.Storm;break;
                 case InletMotion.Buyer:p.Visible=f.Buyer && !f.Return;break;
                 case InletMotion.Gangway:p.Visible=f.Buyer && !f.AtSea && !f.Return && (id==3?f.OnShow:(int)Deck.Boat==id);break;
@@ -65,22 +67,13 @@ namespace Minnow
                 case InletMotion.Joint:return joints[id];
                 case InletMotion.Back:
                 case InletMotion.Seal:
-                case InletMotion.Contact:
                 case InletMotion.Blow:
                     int k=kind==InletMotion.Seal?id+3:id;
                     var a=Surface[k];p.Visible=a.Active;p.Position=a.Point;
                     p.Water=k;
-                    if(kind==InletMotion.Contact)
+                    if(kind==InletMotion.Blow)
                     {
-                        p.Visible&=a.Contact>.022f;
-                        p.Position.Y=.024f;
-                        float r=(k==2?5.4f:1)*(.84f+.42f*(1-a.Contact));
-                        p.Scale=new V(r,a.Contact,r);
-                        p.Rotation=Turn(k<3?PI*.5f:0);
-                    }
-                    else if(kind==InletMotion.Blow)
-                    {
-                        p.Visible&=a.Breath>.025f;p.Position.Y=.86f;
+                        p.Visible&=a.Breath>.025f;p.Position+=V.Transform(new V(0,.55f,2.6f),a.Rotation); // The blowhole.
                         p.Scale=new V(a.Breath);
                         p.Rotation=Turn(0,.08f,-.33f*f.Wind);
                     }
@@ -90,7 +83,7 @@ namespace Minnow
                         if(k==3 && a.Point.Y>.5f)p.Water=-1;
                     }
                     break;
-                case InletMotion.Rest:p.Rotation=Turn(-1.38f+id*.22f,-.09f);break;
+                case InletMotion.Rest:p.Rotation=Inlet.Lie(-1.38f+id*.22f);break;
                 case InletMotion.Look:p.Rotation=Turn(id<2?Surface[id+3].Look:.52f*Sin(t*.54f+id),-.18f+.1f*Sin(t+id));break;
                 case InletMotion.Fluke:p.Rotation=Turn(0,.32f*Sin(Surface[id].Roll-.6f));break;
                 case InletMotion.Bird:

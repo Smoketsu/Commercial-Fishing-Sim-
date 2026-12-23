@@ -22,14 +22,14 @@ namespace Minnow
         float cutUntil;               // Unscaled time in seconds until which the cut keys stay armed.
 
         // The kit fitted to Tin Minnow's port rail, as this player knows it.
-        RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice?RailKit.Longline:Fitting(board,board?.Rail??RailKit.None);
+        RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice?RailKit.Longline:squidPractice?RailKit.Squid:Fitting(board,board?.Rail??RailKit.None);
         // choice: the captain's pick, used only when the company owns both kits. Neither kit fits a bigger boat.
         static RailKit Fitting(Company b,RailKit choice)=>b?.Trade!=null && b.Stage==TripStage.Sailing ? b.Trade.Fit(choice) : RailKit.None;
         Set Rope=>Rigged==RailKit.Longline && lineSeen.Sea==latest.Epoch ? lineSeen.Line : null;
         bool LineStale=>!net.IsServer && Time.unscaledTime-lineReceived>.45f;
         const string LinePref="minnow.linesets"; // How many sets this player has seen through, kept on their computer. After three the lessons stay away.
         Stage lineStage=Stage.Closed; // Stage of the line when it was last drawn.
-        PullWarning linePull;         // Keeps the warning of a heavy pull steady.
+        PullWarning linePull;         // Keeps the warning of a heavy pull steady. It sees every new state of the line, also while the chart hides the warning.
         int lineCounted=-1;           // The last set that was counted.
         public KitPacket LatestLine=>lineSeen;
 
@@ -44,23 +44,23 @@ namespace Minnow
             lineKitView?.Dispose();lineKitView=null;
             linePractice=false;kit=null;lineSeen=new KitPacket();
             lineEpoch=lineSequence=sentEpoch=sentRevision=0;lineChanged=false;
-            lineStage=Stage.Closed;lineCounted=-1; // Set numbers start again with the next game.
+            linePull=default;lineStage=Stage.Closed;lineCounted=-1; // Set numbers start again with the next game.
             sim.FitLine(false);
         }
         // catching: a net practice with fish, rather than the plain winch practice.
         // boat: the boat to practise with. Drum means that she is a bigger one with her own gear.
         void ConfigureRig(RailKit rig,bool catching,Boat boat=Boat.TinMinnow)
         {
-            RemoveNet();RemoveLine();RemoveHeron();RemoveIce();
+            RemoveNet();RemoveLine();RemoveSquid();RemoveHeron();RemoveIce();
             practiceBoat=boat;
             FitBoat(BoatFor(company?.Book,railChoice));
             sim.Reset(); // Clears a port test weight left by an earlier session, which would block the kit.
             net.NetworkConfig.ProtocolVersion=rig switch{
-                RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,
+                RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,RailKit.Squid=>SquidPracticeProtocol,
                 RailKit.Drum=>boat==Boat.Northbound?NorthboundPracticeProtocol:HeronPracticeProtocol,_=>testRequest?TestProtocol:Protocol};
             StartIce();
-            netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;
-            sim.FitNet(netPractice,catching);sim.FitLine(linePractice);
+            netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;squidPractice=rig==RailKit.Squid;
+            sim.FitNet(netPractice,catching);sim.FitLine(linePractice);sim.FitSquid(squidPractice);
         }
 
         // Host, before the crew and stock clocks move on. Puts finished boxes in the company's books.
@@ -100,7 +100,7 @@ namespace Minnow
         void ShareLine()
         {
             if(kit==null){if(lineSeen.Line!=null)lineSeen=new KitPacket();return;}
-            lineSeen.Follow(kit,epoch);lineReceived=Time.unscaledTime;
+            lineSeen.Follow(kit,epoch);lineReceived=Time.unscaledTime;linePull.See(lineSeen.Line);
             if(net.ConnectedClientsIds.Count<2)return;
             // Changes go reliably at once. In between, ten full copies a second may be lost safely.
             if(lineChanged || sentEpoch!=kit.Gear.Epoch || sentRevision!=kit.Gear.Revision)
@@ -112,7 +112,8 @@ namespace Minnow
         }
         public void ReadLine(byte[] data)
         {
-            if(!net.IsServer && data!=null && data.Length<=1200 && lineSeen.Read(data))lineReceived=Time.unscaledTime;
+            if(net.IsServer || data==null || data.Length>1200 || !lineSeen.Read(data))return;
+            lineReceived=Time.unscaledTime;linePull.See(lineSeen.Line);
         }
 
         int LineSeat(){for(int i=0;i<6;i++)if(latest.At(i).Id==Me)return i+1;return 0;}
@@ -231,7 +232,7 @@ namespace Minnow
                 lineCounted=s.Epoch;PlayerPrefs.SetInt(LinePref,PlayerPrefs.GetInt(LinePref,0)+1);
             }
             lineStage=s.Stage;
-            bool heavy=linePull.See(s); // The line pulls too hard.
+            bool heavy=linePull.On; // The line pulls too hard.
             if(summary)
             {
                 Row($"{s.Returned}/{s.Hooks.Length} hooks back    {s.Load*.001f:F1} kN",heavy?honey:seaGlass);

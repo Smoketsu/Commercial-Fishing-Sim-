@@ -21,6 +21,7 @@ namespace Minnow
             }
             Check(worked.Contains((Boat.BlueHeron,RegionId.IceStrait,MarketFish.Herring)),"never worked in Ice Strait, only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.BlueHeron,RegionId.GullInlet,MarketFish.Shrimp)),"never went shrimping, only "+string.Join(" ",worked));
+            Check(worked.Contains((Boat.TinMinnow,RegionId.GullInlet,MarketFish.Squid)),"never jigged for squid, only "+string.Join(" ",worked));
         }
         sealed class CareerRun : IDisposable
         {
@@ -37,8 +38,8 @@ namespace Minnow
             {
                 this.worked=worked;
                 Directory.CreateDirectory(folder);
-                // Fixed profiles, because the first one decides which offers the company gets. With 108, every crew size is offered all the jobs Play checks.
-                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,108,new byte[8])).ToArray();
+                // Fixed profiles, because the first one decides which offers the company gets. With 135, every crew size is offered all the jobs Play checks.
+                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,135,new byte[8])).ToArray();
                 Open();
             }
             public void Dispose(){Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);Directory.Delete(folder,true);}
@@ -96,6 +97,7 @@ namespace Minnow
             {
                 foreach(var item in new[]{Installation.Net,Installation.Heron,Installation.Northbound})
                 {
+                    if(item==Installation.Heron && !P.Book.Continue && P.Book.Contract.Fish==MarketFish.Squid)continue; // The jigging gear only fits Tin Minnow, so finish the job first.
                     int price=Commercial.Cost(item);
                     if(P.Book.Trade?.Offered(P.Book,item)!=true || P.Book.Cash<price)continue;
                     Check(P.PurchaseFit(1,P.Book.Revision,P.Book.Generation,item,price,x=>true),"cannot buy "+item);
@@ -117,14 +119,14 @@ namespace Minnow
                 }
                 Reload("after the lockers");
             }
-            // The offer to sign: crab first, then a job nobody has worked yet. Zero when no contract is due.
+            // The offer to sign: crab first, then a job nobody has worked yet, and squid after the others, because only one crew has to jig. Zero when no contract is due.
             int Pick()
             {
                 var desk=P.Book.Offers();
                 if(desk.Length==0)return 0;
                 Check(desk.Length==3 && desk.Any(P.Book.Equipped),"nothing to sign");
                 return Enumerable.Range(0,3).Where(i=>P.Book.Equipped(desk[i])).OrderByDescending(i=>desk[i].Fish==MarketFish.KingCrab)
-                    .ThenBy(i=>fished.Contains((BoatFor(desk[i].Fish),desk[i].Region,desk[i].Fish))).First();
+                    .ThenBy(i=>fished.Contains((BoatFor(desk[i].Fish),desk[i].Region,desk[i].Fish))).ThenBy(i=>desk[i].Fish==MarketFish.Squid).First();
             }
             // One day at sea, sold and paid. sink: lose the boat and the catch instead.
             void Day(bool sink)
@@ -158,7 +160,14 @@ namespace Minnow
                     while(Harbor.DayTicks-P.Left<w.Fishing.Hold.Clock)Check(!P.Tick(w.Fishing),"the day ran out"); // Same clock as the boat.
                     return P.TransferCargo(P.Book.Generation,P.HoldRevision,ref w.Fishing,box);
                 }
-                if(boat==Boat.TinMinnow)
+                if(boat==Boat.TinMinnow && fish==MarketFish.Squid)
+                {
+                    var b=new SquidBoat(4,seed);w=b.W;b.Stand(0,SquidRig.BoxFeet); // One on the lamps, three jigging.
+                    var crew=new[]{LampHand(1),Jigger(1,3),Jigger(2,4),Jigger(3,5)};
+                    b.Script=x=>{foreach(var hand in crew)hand(x);};
+                    b.Until(()=>b.Rig.Iced>=SquidRig.BoxHolds,12000,"squid iced");b.Rig.Stow(Commit,true);
+                }
+                else if(boat==Boat.TinMinnow)
                 {
                     var b=new NetBoat(seed){Script=new NetCrew()};w=b.W;
                     b.Until(()=>b.Script.Done,12000,"net set");b.Kit.Stow(Commit,true);

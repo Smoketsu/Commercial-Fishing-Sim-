@@ -30,9 +30,11 @@ namespace Minnow
         // shortcut: not saved, so after a reload the captain picks again. Save it when the save format next changes.
         RailKit railChoice;
         // Host only. The kit to fit next: the captain's pick, or else the one that catches the signed contract's fish.
-        // With both bigger boats it is the pick of boat, unchanged.
-        RailKit NextRail=>railChoice!=RailKit.None || TwoBoats(company.Book) || company.Book.Trade==null || company.Book.Continue?railChoice:
+        // With both bigger boats it is the pick of boat, unchanged. A squid contract always takes the jigging gear on Tin Minnow.
+        RailKit NextRail=>JigNext(company.Book)?RailKit.Squid:railChoice!=RailKit.None || TwoBoats(company.Book) || company.Book.Trade==null || company.Book.Continue?railChoice:
             company.Book.Trade.KitFor(company.Book.Contract.Fish,RailKit.None);
+        // The signed contract goes out on Tin Minnow with the jigging gear, so there is no kit to choose.
+        static bool JigNext(Company b)=>b.Trade!=null && !b.Continue && b.Contract.Night && b.Trade.Fit(RailKit.Squid)==RailKit.Squid;
         float nextReportRequest;
         public void RequestReport(ulong sender)
         {
@@ -177,11 +179,11 @@ namespace Minnow
                     sim.StartTrip(company.Book.Last.Seed);
                     // Before the grounds open, because each kit also places its own fish. Clear the last trip's kit first.
                     var rail=Fitting(company.Book,NextRail);
-                    sim.FitNet(false);sim.FitLine(false);
-                    if(rail==RailKit.Net)sim.FitNet(true,true);else sim.FitLine(rail==RailKit.Longline);
+                    sim.FitNet(false);sim.FitLine(false);sim.FitSquid(false);
+                    if(rail==RailKit.Net)sim.FitNet(true,true);else if(rail==RailKit.Squid)sim.FitSquid(true);else sim.FitLine(rail==RailKit.Longline);
                     sim.EnableGrounds(company.Book.Last.Seed);
-                    // The sharks of a signed contract, on every day of it. Only Tin Minnow's net draws them, so other gear meets none.
-                    if(rail==RailKit.Net)sim.Threat=Threat.Start(company.Book.Contract.Threat,company.Book.Last.Seed);
+                    // The sharks of a signed contract, on every day of it. Only Tin Minnow's net and squid lamps draw them, so other gear meets none.
+                    if(rail==RailKit.Net || rail==RailKit.Squid)sim.Threat=Threat.Start(company.Book.Contract.Threat,company.Book.Last.Seed);
                     for(int slot=0;slot<6;slot++) sim.Duties[slot]=company.WorkFor(sim.Crew[slot].Id);
                 }
                 else
@@ -248,7 +250,7 @@ namespace Minnow
                         company.PurchaseFit(sender,rev,order.Trip,(Installation)order.Seat,order.A,FitsTrial);
                     break;
                 case PortAction.Rail:
-                    if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain ||
+                    if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain || JigNext(company.Book) ||
                         (TwoBoats(company.Book)?order.Seat!=(int)RailKit.None && order.Seat!=(int)RailKit.Drum:
                             company.Book.Continue || order.Seat!=(int)RailKit.Net && order.Seat!=(int)RailKit.Longline))return;
                     railChoice=(RailKit)order.Seat;break;
@@ -264,8 +266,8 @@ namespace Minnow
                             // Close part-full boxes only when the sale can go ahead, so every iced fish is in it.
                             if(!company.Book.Tied || order.Trip!=company.Book.Generation || order.Lines!=company.Book.Lines ||
                                 !Harbor.Safe(vessel.Pose,sim.DockRank))break;
-                            StowLine(true);StowHaul(true);StowShip();
-                            if(kit!=null && kit.Iced.Count>0 || haul!=null && haul.Count(Berth.Iced)>0)break; // A box was refused. Selling now would lose its fish.
+                            StowLine(true);StowHaul(true);StowSquid(true);StowShip();
+                            if(kit!=null && kit.Iced.Count>0 || haul!=null && haul.Count(Berth.Iced)>0 || squid!=null && squid.Count(Berth.Iced)>0)break; // A box was refused. Selling now would lose its fish.
                             company.Bell(sender,order.Trip,order.Lines,vessel.Pose,sim.Fishing,sim.DockRank);
                         }
                         else if(company.SetLines(sender,order.Trip,order.Lines,vessel.Pose,order.Action==PortAction.Tie,sim.DockRank))
