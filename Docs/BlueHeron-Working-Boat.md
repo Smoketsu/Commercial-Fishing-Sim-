@@ -123,7 +123,7 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 | `HeronHull.CodEnd`, `Bagged` | | Size and place of the bag, and whether it lies there and blocks the way |
 | `HandPose.Pusher` | after `Crate` | Both hands hold a pusher. Walking is at most 1.3 m/s with the blade down and 2.4 with it up |
 
-The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
+The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. The hatch, pushers and loose fish are copies of the detailed models in [Tools/Astra](../Tools/Astra/README.md), so generate Sea Trial again after pulling them. A coloured band on the blade tells the two pushers apart. The nets are still simple shapes, and a herring is a mackerel with a blue tint. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
 
 The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 

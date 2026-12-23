@@ -15,7 +15,7 @@ namespace Minnow
         CrewFigure[] figures;                                    // One per sailor, made at start.
         ulong[] looks;                                           // The look each one is wearing. 0 is that place's usual look.
         public Transform bilgeLevel;
-        public Transform gear;                                   // Hidden holder of the detailed models that the net, line and catch views copy.
+        public Transform gear;                                   // Hidden holder of the detailed models that the net, line, catch and trawl views copy.
         [Header("Blue Heron")]
         public TextAsset heronMesh;                              // The B3 model bundle.
         public Material heronPaint,heronGlass,heronDials;        // Same materials as the Blue Heron practice scene.
@@ -31,7 +31,7 @@ namespace Minnow
         // Every detailed model the holder must have. BoatBuilder fills it from this list.
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","FlagBuoy","FlagBuoyWhite","CrabPot",
-            "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox"};
+            "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -64,7 +64,7 @@ namespace Minnow
         {
             if(heron!=null)return;
             heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull);
-            heron.SeaLevel=p=>sea.DisplayHeight(p.N());
+            heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;
             heron.Deck.parent.gameObject.SetActive(false);       // Fit or Display places her first, then shows her.
             KeepLamp();
             if(dryHold)dryHold.transform.SetParent(heron.Deck.parent,false); // Follows her when she is on display.

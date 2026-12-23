@@ -6,7 +6,7 @@ namespace Minnow.Heron
 {
     // Draws the Blue Heron's trawl: the net astern, the cod end, loose fish, the barred hatch and the two pushers.
     // Only draws. HeronTrawl owns the rules. Every place is in model metres, Z from the transom, like the rest of HeronView.
-    // shortcut: fish, net and pushers are simple shapes, until detailed models are made for them
+    // shortcut: the nets are simple shapes and a herring is a tinted mackerel, until CodEnd and LooseHerring are approved
     sealed class TrawlView
     {
         const float rise=4;                 // Seconds before the end of a haul when the cod end shows at the stern.
@@ -18,8 +18,8 @@ namespace Minnow.Heron
         readonly List<bool> small=new List<bool>();          // That model is drawn as a herring.
         readonly bool[] placed=new bool[Minnow.Spill.SpillBed.Capacity]; // The slot held a fish in the last frame.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
-        readonly Material[] mackerel,herring;                // Back and belly.
-        readonly Mesh body;                 // One fish, lying on its side with the nose forward.
+        readonly System.Func<string,Transform,Vector3,float,Transform> add; // ShipView.AddGear. Null, or a null answer, leaves that piece out.
+        Material mackerel,herring;          // Paint of a loose fish. Null until the first one lies on deck.
         readonly float[] turn=new float[2]; // Way each held pusher faces now, degrees.
         readonly bool[] held=new bool[2];   // It was in somebody's hands in the last frame.
         Vector3 mouth;                      // Smoothed mouth of the net in the world.
@@ -27,39 +27,25 @@ namespace Minnow.Heron
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         static readonly Vector3 rest=HeronHull.CodEnd.Centre.U()+Z*HeronHull.Mid-Y*(HeronHull.CodEnd.Size.Y/2); // Middle of the cod end on deck.
 
-        // deck: parent, the boat model. look: any lit material, for its shader when HDRP/Lit is missing.
-        public TrawlView(Transform deck,Material look)
+        // add: copies a detailed model by name, see ShipView.AddGear. deck: parent, the boat model. look: any lit material, for its shader when HDRP/Lit is missing.
+        public TrawlView(Transform deck,Material look,System.Func<string,Transform,Vector3,float,Transform> add)
         {
-            this.deck=deck;
+            this.deck=deck;this.add=add;
             root=NetRigView.Group(deck,"Trawl",Vector3.zero);
             Shader lit=Shader.Find("HDRP/Lit");
             if(!lit)lit=look.shader;
             Material Paint(string name,Color tint,float metal=.1f)=>NetRigView.Paint(paints,lit,name,tint,metal);
-            Material dark=Paint("Well",new Color(.012f,.02f,.026f),0),steel=Paint("Bars",new Color(.49f,.58f,.61f),.65f),
-                gold=Paint("Edge",new Color(1,.64f,.075f)),blue=Paint("Pusher",new Color(.045f,.26f,.33f)),
-                twine=Paint("Twine",new Color(.045f,.24f,.21f),0),rope=Paint("Rope",new Color(.62f,.5f,.3f),0),
-                orange=Paint("Float",new Color(.95f,.3f,.06f),0),white=Paint("Belly",new Color(.9f,.91f,.88f),.2f);
-            Material green=Paint("Mackerel",new Color(.07f,.27f,.25f),.35f),silver=Paint("Herring",new Color(.42f,.52f,.62f),.55f);
-            mackerel=new[]{green,white};herring=new[]{silver,white};
-            Transform Box(Transform parent,Material m,Vector3 at,Vector3 size)=>NetRigView.Part(parent,PrimitiveType.Cube,m,at,size);
-
-            // The hatch: dark below, bars a boot can stand on, and a painted edge.
-            float half=HeronTrawl.HatchHalf,middle=(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2,length=HeronTrawl.HatchFore-HeronTrawl.HatchAft;
-            Box(root,dark,new Vector3(0,.016f,middle),new Vector3(2*half,.008f,length));
-            for(int i=-3;i<=3;i++)Box(root,steel,new Vector3(i*half/3.5f,.026f,middle),new Vector3(.03f,.024f,length));
-            foreach(int s in new[]{-1,1})
-            {
-                Box(root,gold,new Vector3(s*(half+.03f),.022f,middle),new Vector3(.06f,.02f,length+.12f));
-                Box(root,gold,new Vector3(0,.022f,middle+s*(length/2+.03f)),new Vector3(2*half+.12f,.02f,.06f));
-            }
-            // Pushers. The feet of whoever holds one are at the origin, facing forward.
+            Material silver=Paint("Catch",new Color(.42f,.52f,.62f),.55f),twine=Paint("Twine",new Color(.045f,.24f,.21f),0),rope=Paint("Rope",new Color(.62f,.5f,.3f),0),
+                orange=Paint("Float",new Color(.95f,.3f,.06f),0);
+            var bands=new[]{Paint("Band 1",new Color(1,.64f,.075f)),Paint("Band 2",new Color(.05f,.45f,.75f))};
+            // The ship's own deck plate rises 1.3 cm here. Any lower, it would show between the bars instead of the dark.
+            add?.Invoke("FishHatch",root,new Vector3(0,.011f,(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2),0);
+            // Pushers. The feet of whoever holds one are at the origin, facing forward. A coloured band tells them apart.
             for(int n=0;n<2;n++)
             {
                 var tool=tools[n]=NetRigView.Group(root,"Pusher "+(n+1),Vector3.zero);
-                Box(tool,blue,new Vector3(0,.112f,HeronTrawl.Arm),new Vector3(2*Minnow.Spill.Blade.Half,.224f,.062f));
-                Box(tool,dark,new Vector3(0,.018f,HeronTrawl.Arm),new Vector3(2*Minnow.Spill.Blade.Half,.036f,.066f));
-                NetRigView.Pipe(tool,gold,new Vector3(0,.14f,HeronTrawl.Arm),new Vector3(0,1.19f,.28f),.022f);
-                NetRigView.Pipe(tool,dark,new Vector3(-.27f,1.15f,.3f),new Vector3(.27f,1.15f,.3f),.026f);
+                add?.Invoke("DeckPusher",tool,Vector3.zero,0);
+                NetRigView.Part(tool,PrimitiveType.Cube,bands[n],new Vector3(0,.2f,HeronTrawl.Arm),new Vector3(2*Minnow.Spill.Blade.Half+.004f,.045f,.068f));
             }
             // The cod end: a bulging bag inside netting, tied off at the forward end.
             var size=HeronHull.CodEnd.Size;
@@ -81,32 +67,8 @@ namespace Minnow.Heron
             for(int i=-4;i<=4;i++)NetRigView.Part(astern,PrimitiveType.Sphere,orange,X*(i*HeronTrawl.HalfMouth/4),Vector3.one*.42f);
             NetRigView.Pipe(astern,rope,-X*HeronTrawl.HalfMouth,X*HeronTrawl.HalfMouth,.025f);
             for(int n=0;n<2;n++)warps[n]=NetRigView.Part(root,PrimitiveType.Cylinder,rope,Vector3.zero,Vector3.one);
-            body=Fish();
         }
-        // A tapered body 31 cm long. Submesh 0 is the back, 1 the belly.
-        static Mesh Fish()
-        {
-            float[] z={-.165f,-.115f,-.06f,.016f,.09f,.135f,.15f};    // Rings from the tail to the nose, metres.
-            float[] width={.055f,.012f,.034f,.058f,.045f,.022f,.003f}; // Half the height of the fish at each ring.
-            const int sides=10;                                        // Corners of a ring.
-            var points=new List<Vector3>();
-            var skin=new[]{new List<int>(),new List<int>()};           // Triangles of the back and of the belly.
-            for(int j=0;j<z.Length;j++)
-                for(int i=0;i<sides;i++)
-                {
-                    float a=i*2*Mathf.PI/sides,x=Mathf.Cos(a);
-                    points.Add(new Vector3(x*width[j],Mathf.Sin(a)*(j==0?.004f:width[j]*.68f),z[j]+(j==0?.032f*(1-Mathf.Abs(x)):0)));
-                    if(j==0)continue;
-                    int u=j*sides+i,v=j*sides+(i+1)%sides;             // This corner and the next one.
-                    skin[Mathf.Cos(a+Mathf.PI/sides)<-.2f?1:0].AddRange(new[]{u-sides,v-sides,u,u,v-sides,v});
-                }
-            var mesh=new Mesh{name="Loose fish",subMeshCount=2};
-            mesh.SetVertices(points);
-            for(int n=0;n<2;n++)mesh.SetTriangles(skin[n],n);
-            mesh.RecalculateNormals();mesh.RecalculateBounds();mesh.UploadMeshData(true);
-            return mesh;
-        }
-        public void Dispose(){Object.Destroy(body);foreach(var m in paints)Object.Destroy(m);} // The boat model destroys the rest.
+        public void Dispose(){foreach(var m in paints)Object.Destroy(m);} // The boat model destroys the rest.
         static void Stretch(Transform rod,Vector3 a,Vector3 b,float radius) // From a to b in the parent's metres.
         {
             rod.localPosition=(a+b)/2;rod.localRotation=Quaternion.FromToRotation(Y,b-a);
@@ -191,19 +153,24 @@ namespace Minnow.Heron
                 while(fish.Count<=f.Slot)
                 {
                     var made=NetRigView.Group(root,"Loose fish "+fish.Count,Vector3.zero);
-                    made.gameObject.AddComponent<MeshFilter>().sharedMesh=body;
-                    made.gameObject.AddComponent<MeshRenderer>().sharedMaterials=mackerel;
+                    var model=add?.Invoke("LooseMackerel",made,Vector3.zero,0);
+                    if(model && !mackerel)
+                    {
+                        mackerel=model.GetComponentInChildren<Renderer>().sharedMaterial;
+                        paints.Add(herring=new Material(mackerel){name="Loose herring"});
+                        herring.SetColor("_BaseColor",new Color(.72f,.86f,1));
+                    }
                     fish.Add(made);small.Add(false);made.gameObject.SetActive(false);
                 }
                 var one=fish[f.Slot];
                 bool herringNow=f.Kind==StockKind.Herring;
                 if(small[f.Slot]!=herringNow)
                 {
-                    small[f.Slot]=herringNow;one.GetComponent<MeshRenderer>().sharedMaterials=herringNow?herring:mackerel;
+                    small[f.Slot]=herringNow;foreach(var part in one.GetComponentsInChildren<Renderer>(true))part.sharedMaterial=herringNow?herring:mackerel;
                     one.localScale=Vector3.one*(herringNow?.85f:1);
                 }
                 float fall=f.Fall*HeronWatch.Dt; // Seconds since it went over the hatch.
-                var at=new Vector3(f.At.X,.045f-4.905f*fall*fall,f.At.Y);
+                var at=new Vector3(f.At.X,.025f-4.905f*fall*fall,f.At.Y);
                 var way=Quaternion.Euler(130*fall,f.Yaw*Mathf.Rad2Deg,0);
                 // The next bag uses the slots again. A fish that is suddenly elsewhere is another fish.
                 float a=placed[f.Slot] && (one.localPosition-at).sqrMagnitude<1?near:1;
