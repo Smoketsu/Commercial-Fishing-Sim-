@@ -20,7 +20,8 @@ namespace Minnow
         float priorLevel;                 // Own feet height last frame, metres: above the deck in Mode.Deck, above the sea in the air or in port.
         Mode priorMode;                   // Own mode last frame. priorLevel only compares with the height now while the mode is the same.
         float blinkEnd;                   // Unscaled time in seconds when the ladder blink is over.
-        int heardRevision,heardLost;      // Plant revision and spilled crate count already heard.
+        int heardRevision=-1;             // Working deck revision already heard, on either big boat. -1: nothing yet, so the first frame is silent.
+        int heardLost;                    // Spilled crate count already heard.
         int heardFalling;                 // Fish dropping through the hatch in the last frame.
         bool heardOpen;                   // The cod end was open in the last frame.
         AudioSource netWinch;             // Winch loop of the big boats.
@@ -66,7 +67,7 @@ namespace Minnow
         {
             if(Deck.Boat==boat)return;
             Deck.Use(boat);
-            shipSeen=new ShipPacket();ForgetCrab();smoothing=V.Zero;
+            shipSeen=new ShipPacket();ForgetCrab();smoothing=V.Zero;bottomKnown=false;
             if(!vessel || !view)return; // The scene is closing.
             vessel.Fit(ocean);
             var at=vessel.body.position;at.y=vessel.FloatHeight;vessel.body.position=at;
@@ -222,15 +223,18 @@ namespace Minnow
             if(Deck.Boat==Boat.Northbound){ShowCrab(self,below);return;}
             var w=Plant;
             view.ShowHeron(w??idlePlant,display,self,Me,below,exterior,ocean);
-            if(w==null)return;
+            if(w==null){heardRevision=-1;return;}
+            bool first=heardRevision<0; // Just came aboard, so what lies on deck is not news.
             ShipWinch(w.NetTime>0 && w.Power && Mathf.Abs(w.Knots)<3.5f,new Vector3(-2,1.2f,-7.9f));
             // A guest's plant runs ahead between packets and is then replaced, so only react to a rise.
-            if(w.LostToDeck>heardLost)Spot("Fish1",new V(0,HeronHull.Low,0),.8f,Bus.Gear,"Crate loose in the hold");
+            if(first){}
+            else if(w.LostToDeck>heardLost)Spot("Fish1",new V(0,HeronHull.Low,0),.8f,Bus.Gear,"Crate loose in the hold");
             else if(w.Revision>heardRevision)Spot("Latch",self.Pos+V.UnitY,.3f);
             heardLost=w.LostToDeck;heardRevision=w.Revision;
             int falling=0; // Fish dropping through the hatch now.
             foreach(var f in w.Trawl.Loose)if(f.Fall>0)falling++;
-            if(w.Trawl.Open && !heardOpen)Spot("Fish1",new V(HeronTrawl.Knot.X,.2f,HeronTrawl.Knot.Y-HeronHull.Mid),1,Bus.Gear,"Fish spill out on deck");
+            if(first){}
+            else if(w.Trawl.Open && !heardOpen)Spot("Fish1",new V(HeronTrawl.Knot.X,.2f,HeronTrawl.Knot.Y-HeronHull.Mid),1,Bus.Gear,"Fish spill out on deck");
             else if(falling>heardFalling)Spot("Fish1",new V(0,0,HeronTrawl.HatchAft-HeronHull.Mid),.35f,Bus.Gear);
             heardOpen=w.Trawl.Open;heardFalling=falling;
         }

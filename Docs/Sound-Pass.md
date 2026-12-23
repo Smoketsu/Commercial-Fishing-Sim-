@@ -6,7 +6,7 @@ Nobody has judged these by ear yet. The takes were picked from their description
 
 | When | Before | Now (`Resources/DeckAudio`) |
 | --- | --- | --- |
-| Someone is shoved | Silent | `Shove0`, `Shove1` in turn |
+| Someone is shoved | Silent | `Shove0` or `Shove1`. The same one can play twice in a row |
 | Someone is grabbed | Silent | The existing `HitGloves` |
 | Someone is thrown | Silent | `Whoosh` |
 | Someone falls down | Silent | `Thud` |
@@ -22,7 +22,7 @@ Nobody has judged these by ear yet. The takes were picked from their description
 | Crab tank pump | A generated hum | The existing `Bilge` recording |
 | Dice roll | Six seconds of engine | `Dice` |
 | A beer is opened, a cigarette lit | A latch, a wiper blade | `Can`, `Lighter` |
-| Rock paper scissors slap | A fish hitting the deck | `Smack0`, `Smack1` in turn |
+| Rock paper scissors slap | A fish hitting the deck | `Smack0` or `Smack1`. The same one can play twice in a row |
 | Anchor dropped or raised | Silent | `AnchorChain` |
 | Engine on the two big boats | Same as Tin Minnow | Same recording, slower and deeper |
 
