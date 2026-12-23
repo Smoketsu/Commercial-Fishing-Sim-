@@ -38,7 +38,7 @@ namespace Minnow
                 s=trial.Latest.A;Assert.That(s.Mode,Is.EqualTo(Mode.Trail));
                 root=trial.view.hull.Find("Trailed lures");
                 turn.SetValue(trial,Mathf.Atan2(Trail.Fish(s).X-s.Pos.X,Deck.Ladder.Z-Trail.Far-s.Pos.Z)*Mathf.Rad2Deg);
-                bool flick=s.MissingGrip==Trail.Ready && s.SignalTicks>25 || s.MissingGrip==Trail.Dip;
+                bool flick=s.MissingGrip==Trail.Ready && s.SignalTicks>35 || s.MissingGrip==Trail.Dip;
                 float now=(float)nod.GetValue(trial);
                 nod.SetValue(trial,Mathf.Clamp(now+(flick?-300:40)*Time.deltaTime,-60,12));
                 bit|=s.MissingGrip==Trail.Dip;

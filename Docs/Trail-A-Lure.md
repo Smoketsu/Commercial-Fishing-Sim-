@@ -42,7 +42,8 @@ One or two of the crew trail a lure behind the boat on the way out. It could be 
 | `Shy` | 4 | A yank frightens a fish nearer than this, and it drops back as far, metres |
 | `Window` | 35 | Ticks of 1/50 second to yank once the line dips |
 | `Flick` | 6 | Degrees up, nearly at once, that count as a yank |
-| `Settle` | 15 | Ticks before the next flick counts, so a long one is not two |
+| `Settle` | 15 | Ticks before the next flick counts, so a long one is not two. A dip takes a yank at once |
+| `Turn` | 30 | Ticks with the lure in hand before a cast counts, because the view first swings to the stern |
 | `Fly`, `Show` | 45, 75 | Ticks that a catch flies, and that they hold it up |
 | `Least` | 2 | Boat speed below which nothing follows, m/s |
 
@@ -53,7 +54,7 @@ One or two of the crew trail a lure behind the boat on the way out. It could be 
 | Variable | Meaning while `Mode` is `Trail` |
 | --- | --- |
 | `Rescue` | Their lane, 0 to port and 1 to starboard |
-| `MissingGrip`, `SignalTicks` | The stage, and ticks in it |
+| `MissingGrip`, `SignalTicks` | The stage, and ticks in it, or since another fish took over |
 | `Recovery` | Number of the fish that follows now. It decides how that one weaves and what the hook holds |
 | `Progress` | Metres of line out |
 | `Lift` | Fish caught since they began |

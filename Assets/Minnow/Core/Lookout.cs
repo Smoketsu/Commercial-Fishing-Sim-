@@ -28,7 +28,7 @@ namespace Minnow
         public const int Life=4500;         // Ticks that a flock stays on the chart, 90 s. The fish have moved on by then.
         public const float Climb=1.1f;      // Seconds to get up.
         public const float Ladder=.7f;      // Share of Climb spent on the ladder. The rest is the walk to the seat.
-        public const int Rest=25;           // Ticks after climbing down before they can climb again, so a second press of E does nothing.
+        public const int Rest=25;           // Ticks after climbing down before they can climb again, so a second press of E does nothing. Also from a trailed lure to skiing.
         public const float Aim=1.8f;        // Degrees from the middle of the binoculars that count as looking at a flock.
         public const float Slack=6;          // What the host allows on top, because their view leans and the click arrives late.
         public const string Prompt="E  Climb on the roof";
@@ -67,7 +67,7 @@ namespace Minnow
         public int BirdChange{get;private set;}  // Goes up when Birds changes, so the host knows when to send it.
         readonly int[] flocks=new int[3];        // School under each place of Birds, so one flock never counts twice.
         readonly byte[] flocksFound=new byte[6]; // Flocks each crew place has found this trip.
-        readonly int[] cameDown={-99,-99,-99,-99,-99,-99}; // Fishing.Hold.Clock when each crew place last climbed down.
+        readonly int[] cameDown={-99,-99,-99,-99,-99,-99}; // Fishing.Hold.Clock when each crew place last climbed down, or left a trailed lure.
 
         public void ResetLookout()
         {

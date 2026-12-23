@@ -18,7 +18,7 @@ namespace Minnow
                     var fish=Trail.Fish(s)-s.Pos;
                     c.Yaw=(float)(Math.Atan2(fish.X,Deck.Ladder.Z-Trail.Far-s.Pos.Z)*180/Math.PI); // At the lure's place, 15 m behind the ladder.
                 }
-                bool pull=s.MissingGrip==Trail.Ready && s.SignalTicks>20 || s.MissingGrip==Trail.Dip && s.SignalTicks>=react;
+                bool pull=s.MissingGrip==Trail.Ready && s.SignalTicks>32 || s.MissingGrip==Trail.Dip && s.SignalTicks>=react;
                 c.Pitch=pull?c.Pitch-4:Math.Min(10,c.Pitch+1);
                 Motor.Step(ref s,c,f,f,sea,0);
                 if(s.MissingGrip==Trail.Home && was!=Trail.Home)haul?.Invoke(Trail.Prize(s));
@@ -43,6 +43,8 @@ namespace Minnow
             Troll(ref w.Crew[1],f,300,false,15,h=>all++);Check(all<=4,$"{all} without leading the fish");
             // Gives the seat and the borrowed fields back.
             w.Act(0,ActionKey.Use,f);s=w.Crew[0];
+            w.Act(0,ActionKey.Use,f);Check(w.Crew[0].Mode==Mode.Deck,"a second E does not start skiing");
+            w.Fishing.Hold.Clock+=Lookout.Rest;w.Act(0,ActionKey.Use,f);Check(w.Crew[0].Mode==Mode.Ski,"later it does");w.Crew[0].Board(post);
             Check(s.Mode==Mode.Deck && s.Lift==0 && s.Progress==0 && s.MissingGrip==0 && s.Recovery==0 && s.Velocity==V.Zero,"back on deck");
             w.Crew[2].Board(post);w.Act(2,ActionKey.Trail,f);Check(w.Crew[2].Rescue==0 && w.Crew[2].Mode==Mode.Trail,"next one");
             Check(w.ReleaseSeat(3).Mode==Mode.Deck,"left");
@@ -63,6 +65,17 @@ namespace Minnow
             // A yank with the fish close by scares it.
             s.Velocity.Z=2;for(int t=0;t<3;t++){c.Pitch-=3;Motor.Step(ref s,c,Under(5),Under(5),sea,0);}
             Check(s.Velocity.Z>5 && s.MissingGrip==Trail.Out,"frightened");
+            // A yank right after the dip counts.
+            c.Pitch=20;for(int t=0;t<40;t++)Motor.Step(ref s,c,Under(5),Under(5),sea,0);
+            s.MissingGrip=Trail.Dip;s.SignalTicks=0;for(int t=0;t<4;t++){c.Pitch-=3;Motor.Step(ref s,c,Under(5),Under(5),sea,0);}
+            Check(s.MissingGrip==Trail.Home,"a quick hand");
+            // The view swings to the stern when they start, from any angle and with a slow connection. That is no cast.
+            s.Board(s.Pos);Trail.Begin(ref s,0,Under(5));c.Pitch=80;
+            for(int t=0;t<60;t++){if(t==20)c.Pitch=9;Motor.Step(ref s,c,Under(5),Under(5),sea,0);}
+            Check(s.MissingGrip==Trail.Ready,"no cast by itself");
+            // When a fish gives up, the next one weaves on.
+            s.MissingGrip=Trail.Out;s.Progress=Trail.Far;s.Velocity.Z=Trail.Lost;s.SignalTicks=ushort.MaxValue;
+            Motor.Step(ref s,c,Under(1),Under(1),sea,0);Check(s.SignalTicks==0 && s.Velocity.Z==Trail.Start,"another fish");
         }
     }
 }

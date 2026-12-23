@@ -12,7 +12,7 @@ namespace Minnow
     // agrees. That is also why it needs no messages of its own: it borrows fields of Sailor that only other modes use:
     //   Rescue       their lane, 0 to port and 1 to starboard.
     //   MissingGrip  the stage: Ready, Out, Dip or Home below.
-    //   SignalTicks  ticks in this stage.
+    //   SignalTicks  ticks in this stage, or since another fish took over.
     //   Recovery     number of the fish that follows now. It also decides how that one weaves and what the hook holds.
     //   Progress     metres of line out.
     //   Lift         fish caught since they sat down to it.
@@ -32,6 +32,7 @@ namespace Minnow
         public const int Window=35;         // Ticks to yank once the line dips.
         const float Flick=6;                // Degrees up, nearly at once, that count as a yank.
         const int Settle=15;                // Ticks before the next flick counts, so one long one is not two.
+        const int Turn=30;                  // Ticks with the lure in hand before a cast counts, because the view first swings to the stern.
         public const int Fly=45,Show=75;    // Ticks that the catch flies, and that they hold it up.
         const float Least=2;                // Boat speed below which nothing follows, m/s. About 4 knots.
 
@@ -48,7 +49,7 @@ namespace Minnow
         // Metres that the fish is to starboard of the middle of its lane now.
         public static float Weave(Sailor s)
         {
-            uint r=Roll(s);float t=s.SignalTicks*Motor.Dt; // Seconds since the lure went out.
+            uint r=Roll(s);float t=s.SignalTicks*Motor.Dt; // Seconds that this fish has followed.
             return 1.8f*Sin(.8f*t+(r&255)*.0246f)+.7f*Sin(1.5f*t+(r>>8&255)*.0246f);
         }
         public static Haul Prize(Sailor s)=>(Roll(s)>>16)%100 is var n && n<45?Haul.Fish:n<62?Haul.Bait:n<88?Haul.Boot:Haul.Pants;
@@ -81,7 +82,8 @@ namespace Minnow
         {
             if(s.SignalTicks<ushort.MaxValue)s.SignalTicks++;
             s.Velocity.Y=s.Velocity.Y*.8f+up;
-            bool flick=s.Velocity.Y>Flick && s.SignalTicks>=Settle;
+            if(s.MissingGrip==Ready && s.SignalTicks<Turn)s.Velocity.Y=0;
+            bool flick=s.Velocity.Y>Flick && (s.MissingGrip==Dip || s.SignalTicks>=Settle); // The dip asks for a yank at once.
             if(flick)s.Velocity.Y=0;
             if(s.MissingGrip!=Home)                          // The lure goes to the point astern that they look at.
             {
@@ -111,7 +113,7 @@ namespace Minnow
                     break;
             }
         }
-        static void Next(ref Sailor s){s.Recovery++;s.Velocity.Z=Start;}
+        static void Next(ref Sailor s){s.Recovery++;s.SignalTicks=0;s.Velocity.Z=Start;}
     }
 
     public sealed partial class Watch
