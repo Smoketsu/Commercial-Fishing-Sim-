@@ -179,6 +179,14 @@ namespace Minnow
             for(int n=1;n<8;n++)Look(new F(-2.4f-.05f*n,5.1f),true);
             Look(new F(-2.8f,5.1f),false,24);
             Check(table.Count==0,"flicked over the side");
+            // Drawn at 50, 25 or 10 frames a second, a slow hand puts it down and a quick one throws it. every: ticks for each frame.
+            foreach(int every in new[]{1,2,5})
+                foreach(float pace in new[]{.6f,2.5f}) // Metres a second to port, let go on the way.
+                {
+                    Put(false);Look(new F(-2.1f,5.1f),false,10);table.Strays[0].At=new F(-2.1f,5.1f);Look(new F(-2.1f,5.1f),true,10);
+                    for(int n=0;n<11;n++)Look(new F(-2.1f-pace*Motor.Dt*(n/every*every),5.1f),n<10);
+                    Check(table.Strays[0].Seat<0 && table.Strays[0].Air>0==pace>1,$"{pace} m/s at {50/every} frames a second");
+                }
             // Holding the button down does not collect what the hand passes over.
             Put(false);Look(new F(-2.9f,5.6f),true,5);Look(new F(-2.4f,5.1f),true,3);
             Check(table.Strays[0].Seat<0,"each grab is a new press");

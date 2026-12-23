@@ -58,6 +58,7 @@ The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). Posi
 | `Level(pitch, eye)` | | Corrects the camera's pitch for the SHORT and TALL eye heights of the pause menu, because the host aims every hand from `Eye`. `TableAim` uses it with the player's standing eye height, so crouching doesn't move the hand |
 | `Load`, `Clear`, `Leave`, `Step`, `Write`, `Read` | | Put a box on the table, empty it, let go for a crew slot that changes hands, run one tick, and the packet |
 | `nip`, `hand`, `speed`, `pressed` | one for each crew slot | Ticks the hand still hurts, where it was, how fast it moves, and whether the button was already down |
+| `span`, `trail` | 6 | Ticks over which a hand's speed is measured, and where each hand was in them. Over a single tick, a slow computer's jumps look like flicks |
 | `wait`, `clock` | | Ticks before the clean box moves on, and ticks since the trip began |
 
 The net, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs):
