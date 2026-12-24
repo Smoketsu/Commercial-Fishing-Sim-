@@ -5,17 +5,18 @@ import random
 from mathutils import Vector
 
 # NORTHBOUND | Main-deck bulwarks, guardrails and boarding ladder
-# Ship coordinates in metres. The ship's origin is retained.
-# All geometry is built directly into a single closed-component mesh.
+# Metres, Z up, bow toward -Y. Preserve the vessel's own origin.
+# One stationary mesh with closed, overlapping welded components.
 
-random.seed(341206)
-rng = random.Random(341206)
+SEED = 341206
+random.seed(SEED)
+rng = random.Random(SEED)
 
 PI = math.pi
 TAU = 2.0 * PI
-Z = Vector((0.0, 0.0, 1.0))
 X = Vector((1.0, 0.0, 0.0))
 Y = Vector((0.0, 1.0, 0.0))
+Z = Vector((0.0, 0.0, 1.0))
 
 verts = []
 faces = []
@@ -23,31 +24,32 @@ face_mats = []
 face_detail = []
 face_smooth = []
 rib_phase = []
+local_u = []
+local_v = []
 sharp_edges = set()
 materials = []
 
 
 # ---------------------------------------------------------------------------
-# Painted marine steel
+# Object-space marine coating and corrosion
 # ---------------------------------------------------------------------------
 
 def marine_material(name, paint, patch, kind):
-    material = bpy.data.materials.new(name)
-    material.use_nodes = True
-    material.diffuse_color = (*paint, 1.0)
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    mat.diffuse_color = (*paint, 1.0)
 
-    tree = material.node_tree
+    tree = mat.node_tree
     nodes = tree.nodes
     links = tree.links
     nodes.clear()
-
-    columns = {}
+    rows = {}
 
     def node(type_name, column, label=""):
         n = nodes.new(type_name)
-        row = columns.get(column, 0)
-        n.location = (column * 225, -row * 235)
-        columns[column] = row + 1
+        row = rows.get(column, 0)
+        n.location = (column * 225, -row * 210)
+        rows[column] = row + 1
         if label:
             n.label = label
         return n
@@ -58,8 +60,8 @@ def marine_material(name, paint, patch, kind):
         else:
             links.new(value, socket)
 
-    def math_node(operation, a, b=None, column=4, clamp=False):
-        n = node("ShaderNodeMath", column)
+    def op(operation, a, b=None, c=5, clamp=False):
+        n = node("ShaderNodeMath", c)
         n.operation = operation
         n.use_clamp = clamp
         put(n.inputs[0], a)
@@ -67,58 +69,82 @@ def marine_material(name, paint, patch, kind):
             put(n.inputs[1], b)
         return n.outputs[0]
 
-    def add(a, b, column=5):
-        return math_node("ADD", a, b, column)
+    def add(a, b, c=5):
+        return op("ADD", a, b, c)
 
-    def sub(a, b, column=5):
-        return math_node("SUBTRACT", a, b, column)
+    def sub(a, b, c=5):
+        return op("SUBTRACT", a, b, c)
 
-    def mul(a, b, column=5):
-        return math_node("MULTIPLY", a, b, column)
+    def mul(a, b, c=5):
+        return op("MULTIPLY", a, b, c)
 
-    def absolute(a, column=3):
-        return math_node("ABSOLUTE", a, None, column)
+    def div(a, b, c=5):
+        return op("DIVIDE", a, b, c)
 
-    def invert(a, column=5):
-        return sub(1.0, a, column)
+    def absolute(a, c=4):
+        return op("ABSOLUTE", a, None, c)
 
-    def ramp(a, lo, hi, column=4):
-        n = node("ShaderNodeMapRange", column)
+    def maximum(a, b, c=6):
+        return op("MAXIMUM", a, b, c)
+
+    def minimum(a, b, c=6):
+        return op("MINIMUM", a, b, c)
+
+    def inv(a, c=6):
+        return sub(1.0, a, c)
+
+    def sat(a, c=7):
+        return op("MULTIPLY", a, 1.0, c, True)
+
+    def plus(a, b, c=7):
+        return op("ADD", a, b, c, True)
+
+    def smooth(a, lo, hi, c=6):
+        n = node("ShaderNodeMapRange", c)
         n.data_type = 'FLOAT'
         n.interpolation_type = 'SMOOTHSTEP'
         n.clamp = True
         put(n.inputs["Value"], a)
-        n.inputs["From Min"].default_value = lo
-        n.inputs["From Max"].default_value = hi
+        put(n.inputs["From Min"], lo)
+        put(n.inputs["From Max"], hi)
         n.inputs["To Min"].default_value = 0.0
         n.inputs["To Max"].default_value = 1.0
         return n.outputs[0]
 
-    def mix(fac, a, b, column=9, label=""):
-        n = node("ShaderNodeMixRGB", column, label)
+    def near(a, center, core, extent, c=6):
+        return inv(
+            smooth(absolute(sub(a, center, c - 2), c - 1),
+                   core, extent, c),
+            c + 1
+        )
+
+    def mix(fac, a, b, c=12, label=""):
+        n = node("ShaderNodeMixRGB", c, label)
         n.blend_type = 'MIX'
         n.use_clamp = False
         put(n.inputs[0], fac)
-        if isinstance(a, tuple):
-            a = (*a, 1.0) if len(a) == 3 else a
-        if isinstance(b, tuple):
-            b = (*b, 1.0) if len(b) == 3 else b
+
+        if isinstance(a, tuple) and len(a) == 3:
+            a = (*a, 1.0)
+        if isinstance(b, tuple) and len(b) == 3:
+            b = (*b, 1.0)
+
         put(n.inputs[1], a)
         put(n.inputs[2], b)
         return n.outputs[0]
 
-    def scalar_mix(fac, a, b, column=10):
-        return add(a, mul(fac, sub(b, a, column), column), column + 1)
+    def lerp(fac, a, b, c=12):
+        return add(a, mul(fac, sub(b, a, c), c + 1), c + 2)
 
     def scale_vector(v, scale):
-        n = node("ShaderNodeVectorMath", 1)
+        n = node("ShaderNodeVectorMath", 2)
         n.operation = 'MULTIPLY'
         put(n.inputs[0], v)
         n.inputs[1].default_value = scale
         return n.outputs[0]
 
     def noise(v, scale, detail, roughness, distortion, label):
-        n = node("ShaderNodeTexNoise", 2, label)
+        n = node("ShaderNodeTexNoise", 3, label)
         n.noise_dimensions = '3D'
         put(n.inputs["Vector"], v)
         n.inputs["Scale"].default_value = scale
@@ -127,303 +153,790 @@ def marine_material(name, paint, patch, kind):
         n.inputs["Distortion"].default_value = distortion
         return n.outputs["Fac"]
 
-    coord = node("ShaderNodeTexCoord", 0, "Ship-space coordinates")
-    geometry = node("ShaderNodeNewGeometry", 0)
+    def attribute(attr_name):
+        n = node("ShaderNodeAttribute", 0, attr_name)
+        n.attribute_type = 'GEOMETRY'
+        n.attribute_name = attr_name
+        return n.outputs["Fac"]
 
-    xyz = node("ShaderNodeSeparateXYZ", 1)
-    put(xyz.inputs[0], coord.outputs["Object"])
-    z = xyz.outputs["Z"]
+    def hash_value(index, offset):
+        n = node("ShaderNodeTexWhiteNoise", 5, "Fitting variation")
+        n.noise_dimensions = '1D'
+        put(n.inputs["W"], add(index, offset, 4))
+        return n.outputs["Value"]
 
-    normal_xyz = node("ShaderNodeSeparateXYZ", 1)
-    put(normal_xyz.inputs[0], geometry.outputs["Normal"])
-    nz = normal_xyz.outputs["Z"]
-
+    coord = node("ShaderNodeTexCoord", 0, "Vessel coordinates")
     position = coord.outputs["Object"]
 
-    cloud = noise(position, 0.83, 4.0, 0.65, 0.18, "Old paint batches")
-    field = noise(position, 5.8, 5.0, 0.68, 0.24, "Salt and oxidation")
-    crust = noise(position, 29.0, 4.0, 0.71, 0.28, "Broken enamel")
-    grain = noise(position, 151.0, 2.5, 0.66, 0.12, "Pitted steel")
-    fine = noise(position, 440.0, 2.0, 0.56, 0.05, "Fine surface tooth")
+    sep = node("ShaderNodeSeparateXYZ", 1)
+    put(sep.inputs[0], position)
+    x, y, z = sep.outputs[0], sep.outputs[1], sep.outputs[2]
 
-    runs = noise(
-        scale_vector(position, (38.0, 38.0, 2.1)),
-        1.0, 3.5, 0.65, 0.31, "Rain and rust trails"
+    geometry = node("ShaderNodeNewGeometry", 0)
+    normal_sep = node("ShaderNodeSeparateXYZ", 1)
+    put(normal_sep.inputs[0], geometry.outputs["Normal"])
+    nx, ny, nz = (
+        normal_sep.outputs[0],
+        normal_sep.outputs[1],
+        normal_sep.outputs[2]
     )
 
-    if kind in {'skid', 'tread'}:
-        scratch_scale = (7.0, 136.0, 28.0)
-    elif kind in {'post', 'ladder'}:
-        scratch_scale = (105.0, 105.0, 4.2)
+    top = smooth(nz, 0.18, 0.92, 4)
+    vertical = inv(smooth(absolute(nz), 0.16, 0.82, 5), 6)
+    low = inv(smooth(absolute(z), 0.023, 0.185, 5), 6)
+
+    # Large paint variations remain independent of small corrosion features.
+    cloud = noise(position, 0.49, 3.0, 0.57, 0.16,
+                  "Years of uneven exposure")
+    field = noise(position, 3.8, 4.8, 0.66, 0.21,
+                  "Chalked paint and damp patches")
+    crust = noise(position, 23.0, 4.0, 0.68, 0.23,
+                  "Broken coating boundaries")
+    chip = noise(position, 87.0, 3.0, 0.70, 0.15,
+                 "Primer and flaking edges")
+    grain = noise(position, 310.0, 2.0, 0.62, 0.06,
+                  "Steel grain and surface tooth")
+
+    rain = noise(
+        scale_vector(position, (33.0, 33.0, 2.8)),
+        1.0, 3.0, 0.65, 0.21, "Vertical water tracks"
+    )
+
+    fine_rain = noise(
+        scale_vector(position, (118.0, 118.0, 9.0)),
+        1.0, 2.5, 0.62, 0.18, "Fine iron runoff"
+    )
+
+    if kind == 'tread':
+        scratch_scale = (8.0, 148.0, 38.0)
+    elif kind == 'skid':
+        scratch_scale = (95.0, 14.0, 25.0)
+    elif kind in {'ladder', 'post'}:
+        scratch_scale = (119.0, 119.0, 5.0)
     else:
-        scratch_scale = (4.5, 4.5, 166.0)
+        scratch_scale = (7.0, 7.0, 154.0)
 
     scratches = noise(
         scale_vector(position, scratch_scale),
-        1.0, 3.0, 0.62, 0.13, "Directional abrasion"
+        1.0, 3.0, 0.64, 0.17, "Scoring along the steel"
     )
 
-    top = ramp(nz, 0.26, 0.93)
-    vertical = invert(ramp(absolute(nz), 0.18, 0.88), 5)
-    deck_dirt = invert(ramp(absolute(z), 0.025, 0.205), 5)
+    # Pot and chain handling is concentrated at the open starboard rail.
+    starboard = inv(smooth(x, -4.25, -3.67, 5), 6)
+    gate_a = near(y, -18.60, 0.045, 1.52, 5)
+    gate_b = near(y, -21.40, 0.055, 1.84, 5)
+    gate = mul(starboard, maximum(gate_a, gate_b, 7), 8)
 
-    touchup = ramp(
-        add(cloud, mul(sub(field, 0.5), 0.25)),
-        0.525, 0.574, 6
+    gate_edge = mul(
+        starboard,
+        maximum(
+            near(y, -18.60, 0.015, 0.25, 5),
+            near(y, -21.40, 0.015, 0.31, 5), 7
+        ), 8
     )
-    color = mix(touchup, paint, patch, 7, "Overlapping maintenance coats")
 
-    chalk = ramp(field, 0.46, 0.73, 5)
-    pale_paint = tuple(min(0.85, c * 1.24 + 0.021) for c in paint)
-    color = mix(mul(chalk, 0.36, 6), color, pale_paint, 8, "Chalked paint")
+    # A few broad maintenance patches with feathered brush edges.
+    def roller_patch(axis, a, b, h, half_height, facing):
+        wobble = add(
+            mul(sub(field, 0.5, 4), 0.075, 5),
+            mul(sub(crust, 0.5, 4), 0.018, 5), 6
+        )
+        along = add(axis, wobble, 7)
+        edge0 = smooth(along, a - 0.035, a + 0.029, 8)
+        edge1 = inv(smooth(along, b - 0.030, b + 0.043, 8), 9)
+        edge2 = near(
+            add(z, mul(wobble, 0.53, 7), 8),
+            h, half_height - 0.025, half_height + 0.025, 9
+        )
+        return mul(mul(edge0, edge1, 10), mul(edge2, facing, 10), 11)
+
+    if kind == 'shell':
+        port = smooth(x, 3.78, 4.22, 5)
+        stern = smooth(y, -0.39, -0.08, 5)
+
+        patches = [
+            roller_patch(y, -11.82, -9.72, 0.375, 0.194, port),
+            roller_patch(y, -24.49, -23.17, 0.238, 0.153, port),
+            roller_patch(y, -8.03, -6.19, 0.362, 0.224, starboard),
+            roller_patch(y, -17.38, -16.26, 0.268, 0.174, starboard),
+            roller_patch(x, -2.43, -1.04, 0.346, 0.195, stern)
+        ]
+
+        repair = patches[0]
+        for mask in patches[1:]:
+            repair = maximum(repair, mask, 12)
+    else:
+        repair = mul(
+            smooth(cloud, 0.557, 0.625, 5),
+            smooth(field, 0.39, 0.58, 5), 7
+        )
+
+    faded = tuple(min(0.86, v * 1.19 + 0.013) for v in paint)
+    fresh = tuple(max(0.0, v * 0.84) for v in paint)
+
+    fade = smooth(
+        add(cloud, mul(sub(field, 0.5, 4), 0.29, 5), 6),
+        0.28, 0.75, 7
+    )
+
+    color = mix(fade, fresh, faded, 8, "Marine enamel fading")
+    color = mix(repair, color, patch, 13, "Rolled maintenance paint")
+
+    chalk = mul(
+        smooth(field, 0.43, 0.69, 5),
+        inv(mul(repair, 0.72, 13), 14), 15
+    )
+    chalk_color = tuple(min(0.80, v * 1.26 + 0.029) for v in paint)
+    color = mix(mul(chalk, 0.29, 15), color, chalk_color,
+                16, "Powdered old enamel")
 
     joint = 0.0
-    run_mask = 0.0
+    edge = 0.0
+    runoff = 0.0
+    runoff_core = 0.0
     weld = 0.0
+    hollow = 0.0
+    dent = 0.0
+    contact = 0.0
+    trap = 0.0
+    abrasion = 0.0
 
-    if kind in {'shell', 'rail'}:
-        attr = node("ShaderNodeAttribute", 0, "Actual stanchion spacing")
-        attr.attribute_type = 'GEOMETRY'
-        attr.attribute_name = "rib_phase"
-        phase = attr.outputs["Fac"]
+    # Each physical fitting has its own drainage length and intensity.
+    if kind in {'shell', 'rail', 'post', 'foot'}:
+        phase = attribute("rib_phase")
+        station = op("FLOOR", add(phase, 0.5, 3), None, 4)
+        signed = sub(phase, station, 5)
+        distance = absolute(signed, 6)
 
-        drift = mul(sub(runs, 0.5, 3), 0.066, 4)
-        wandering = add(phase, drift, 4)
-        distance = math_node("PINGPONG", wandering, 0.5, 5)
-        straight_distance = math_node("PINGPONG", phase, 0.5, 4)
+        age = hash_value(station, 18.375)
+        length_seed = hash_value(station, 42.625)
+        width_seed = hash_value(station, 79.125)
+        drift_seed = hash_value(station, 115.875)
 
-        joint = invert(ramp(straight_distance, 0.012, 0.072, 5), 6)
+        age = add(0.19, mul(age, 0.81, 6), 7)
+        joint_band = inv(smooth(distance, 0.013, 0.061, 7), 8)
 
-        if kind == 'shell':
-            trail = invert(ramp(distance, 0.003, 0.068, 6), 7)
-            broken = ramp(runs, 0.405, 0.625, 5)
-            under_cap = invert(ramp(z, 0.555, 0.635, 5), 6)
-            run_mask = mul(
-                mul(trail, broken, 7),
-                mul(under_cap, vertical, 7), 8
-            )
+    if kind == 'shell':
+        # Runoff begins under the rail cap. Its width diminishes with depth.
+        # Stationary coordinates keep the streaks aligned with real fittings.
+        depth = maximum(sub(0.625, z, 5), 0.0, 6)
+        length = add(0.085, mul(length_seed, 0.525, 6), 7)
+        progress = sat(div(depth, length, 8), 9)
+        taper = inv(mul(progress, 0.82, 9), 10)
 
-            panel_dist = math_node("PINGPONG", phase, 1.5, 5)
-            weld = invert(ramp(panel_dist, 0.0010, 0.0045, 6), 7)
-            weld = mul(weld, vertical, 8)
+        initial_width = add(0.012, mul(width_seed, 0.044, 7), 8)
+        width = mul(initial_width, taper, 11)
+
+        lean = mul(sub(drift_seed, 0.5, 6), 0.034, 7)
+        wandering = add(
+            mul(lean, progress, 10),
+            mul(sub(rain, 0.5, 6), 0.023, 7), 11
+        )
+        wandering = add(
+            wandering, mul(sub(fine_rain, 0.5, 6), 0.005, 7), 12
+        )
+
+        track = absolute(sub(signed, wandering, 13), 14)
+        travel = inv(smooth(progress, 0.59, 1.0, 10), 11)
+        source = inv(smooth(z, 0.592, 0.638, 7), 8)
+        drainage = mul(mul(travel, source, 12), vertical, 13)
+
+        washed = inv(
+            smooth(track, mul(width, 0.19, 12),
+                   mul(width, 1.74, 12), 15), 16
+        )
+        thread = inv(
+            smooth(track, mul(width, 0.045, 12),
+                   mul(width, 0.45, 12), 15), 16
+        )
+
+        flow = add(
+            0.31,
+            mul(smooth(rain, 0.29, 0.68, 6), 0.69, 7), 8
+        )
+
+        runoff = mul(
+            mul(washed, drainage, 17),
+            mul(age, flow, 10), 18
+        )
+
+        runoff_core = mul(
+            mul(thread, drainage, 17),
+            mul(age, smooth(fine_rain, 0.36, 0.63, 7), 9), 18
+        )
+
+        # Offset secondary trickles below damaged weld toes.
+        secondary_shift = mul(
+            sub(width_seed, 0.5, 6), 0.069, 7
+        )
+        secondary_d = absolute(
+            sub(sub(signed, secondary_shift, 8),
+                mul(wandering, 0.64, 13), 14), 15
+        )
+        secondary = inv(
+            smooth(secondary_d, 0.0014, 0.0085, 16), 17
+        )
+        secondary = mul(
+            mul(secondary, drainage, 18),
+            mul(
+                smooth(age, 0.52, 0.93, 9),
+                inv(smooth(progress, 0.35, 0.79, 11), 12), 13
+            ), 19
+        )
+        runoff = plus(runoff, mul(secondary, 0.61, 20), 21)
+
+        cap_seam = near(z, 0.602, 0.0035, 0.019, 7)
+        bottom_seam = near(z, 0.023, 0.004, 0.027, 7)
+        cap_source = mul(
+            joint_band, near(z, 0.604, 0.015, 0.087, 7), 9
+        )
+        foot_source = mul(
+            joint_band, inv(smooth(z, 0.038, 0.156, 7), 8), 9
+        )
+
+        joint = maximum(cap_source, foot_source, 10)
+        joint = mul(joint, add(0.48, mul(age, 0.52, 8), 9), 11)
+
+        # Full-height plate butt welds occur at selected frame stations.
+        seam_index = op("PINGPONG", phase, 1.5, 6)
+        irregularity = mul(sub(chip, 0.50, 5), 0.0019, 6)
+        seam_d = absolute(add(seam_index, irregularity, 7), 8)
+
+        vertical_weld = inv(smooth(seam_d, 0.0007, 0.0038, 9), 10)
+        vertical_weld = mul(vertical_weld, vertical, 11)
+
+        ripple = op(
+            "SINE",
+            add(mul(z, 1120.0, 5), mul(grain, 2.4, 5), 6),
+            None, 7
+        )
+        weld = mul(
+            vertical_weld, add(0.80, mul(ripple, 0.18, 8), 9), 12
+        )
+
+        root_weld = maximum(
+            near(z, 0.014, 0.0011, 0.0055, 7),
+            near(z, 0.607, 0.0012, 0.0053, 7), 8
+        )
+        weld = maximum(weld, mul(root_weld, 0.56, 9), 13)
+
+        seam_oxide = inv(smooth(seam_d, 0.0025, 0.014, 9), 10)
+        seam_oxide = mul(
+            seam_oxide, smooth(field, 0.45, 0.64, 7), 11
+        )
+
+        edge = maximum(
+            mul(cap_seam, 0.56, 9),
+            mul(bottom_seam, 0.72, 9), 10
+        )
+        edge = maximum(edge, mul(seam_oxide, 0.67, 12), 13)
+        edge = maximum(edge, mul(gate_edge, 0.79, 9), 14)
+
+        # Shallow oil-canning between the physical frames.
+        wave = op("COSINE", mul(phase, TAU, 5), None, 6)
+        bay = mul(sub(1.0, wave, 7), 0.5, 8)
+        vertical_bow = op(
+            "SINE", mul(sat(div(z, 0.636, 5), 6), PI, 7), None, 8
+        )
+        hollow = mul(
+            mul(bay, vertical_bow, 9),
+            add(0.42, mul(cloud, 0.78, 7), 8), 10
+        )
+        hollow = mul(hollow, vertical, 11)
+
+        impact_height = near(z, 0.429, 0.018, 0.192, 6)
+        impact_noise = smooth(field, 0.35, 0.64, 7)
+        dent = mul(
+            mul(gate, impact_height, 9),
+            mul(impact_noise, vertical, 9), 10
+        )
+
+        rub_height = smooth(z, 0.31, 0.61, 6)
+        abrasion = mul(
+            mul(gate, rub_height, 9),
+            smooth(
+                add(field, mul(sub(scratches, 0.5, 5), 0.42, 6), 7),
+                0.39, 0.61, 8
+            ), 10
+        )
+        contact = maximum(
+            mul(abrasion, 0.91, 11),
+            mul(top, mul(gate, 0.85, 9), 10), 12
+        )
+
+        trap = maximum(
+            mul(low, 0.72, 8),
+            mul(foot_source, 0.96, 10), 11
+        )
+
+    elif kind == 'rail':
+        upper = smooth(z, 0.79, 0.955, 6)
+        underside = inv(smooth(nz, -0.76, 0.13, 6), 7)
+
+        joint = mul(
+            mul(joint_band, age, 9),
+            add(0.32, mul(underside, 0.68, 8), 9), 10
+        )
+
+        weld = mul(
+            near(distance, 0.024, 0.0010, 0.0058, 7),
+            underside, 9
+        )
+        weld = mul(weld, 0.68, 10)
+
+        hand_islands = smooth(
+            add(cloud, mul(sub(field, 0.5, 5), 0.44, 6), 7),
+            0.36, 0.65, 8
+        )
+        crown = smooth(nz, 0.35, 0.94, 6)
+        hand_contact = mul(
+            mul(crown, upper, 7),
+            add(0.24, mul(hand_islands, 0.76, 9), 10), 11
+        )
+
+        wire_contact = mul(
+            gate,
+            smooth(
+                add(
+                    mul(scratches, 0.60, 5),
+                    mul(field, 0.40, 5), 6
+                ), 0.37, 0.62, 7
+            ), 9
+        )
+        wire_contact = mul(
+            wire_contact, add(0.52, mul(top, 0.48, 7), 8), 10
+        )
+
+        contact = maximum(hand_contact, wire_contact, 12)
+        abrasion = maximum(
+            mul(wire_contact, 0.94, 11),
+            mul(gate_edge, 0.76, 10), 12
+        )
+
+        edge = maximum(
+            mul(joint, 0.87, 11),
+            mul(gate_edge, 0.45, 9), 12
+        )
+        trap = mul(underside, mul(joint_band, 0.53, 9), 10)
 
     elif kind == 'post':
-        upper_weld = invert(
-            ramp(absolute(sub(z, 0.962, 3), 4), 0.005, 0.032, 5), 6
+        top_joint = near(z, 0.962, 0.006, 0.034, 6)
+        middle_joint = near(z, 0.640, 0.026, 0.063, 6)
+        socket_joint = near(z, 0.105, 0.008, 0.047, 6)
+
+        joint = maximum(
+            maximum(top_joint, middle_joint, 8), socket_joint, 9
         )
-        mid_weld = invert(
-            ramp(absolute(sub(z, 0.640, 3), 4), 0.030, 0.061, 5), 6
+        joint = mul(joint, add(0.47, mul(age, 0.53, 8), 9), 10)
+
+        weld = maximum(
+            near(z, 0.961, 0.001, 0.005, 7),
+            near(z, 0.108, 0.001, 0.005, 7), 8
         )
-        lower_weld = invert(ramp(z, 0.085, 0.132, 5), 6)
-        joint = math_node(
-            "MAXIMUM", lower_weld,
-            math_node("MAXIMUM", upper_weld, mid_weld, 7), 8
+
+        post_track = smooth(rain, 0.47, 0.67, 6)
+        descending = mul(
+            inv(smooth(z, 0.53, 0.633, 6), 7),
+            smooth(z, 0.16, 0.48, 6), 8
         )
-        run_mask = mul(
-            mul(ramp(runs, 0.52, 0.67, 5), vertical, 6),
-            invert(ramp(z, 0.58, 0.70, 5), 6), 7
+        runoff = mul(
+            mul(post_track, descending, 9),
+            mul(age, 0.70, 8), 10
         )
+
+        grip = mul(
+            smooth(z, 0.72, 0.94, 6),
+            smooth(cloud, 0.39, 0.65, 6), 7
+        )
+        contact = maximum(mul(grip, 0.57, 8), mul(gate, 0.73, 9), 10)
+        edge = maximum(joint, mul(gate_edge, 0.53, 9), 11)
+        trap = mul(low, 0.87, 8)
+        abrasion = mul(gate, smooth(scratches, 0.46, 0.65, 6), 9)
 
     elif kind == 'foot':
-        joint = 0.74
-        run_mask = mul(ramp(runs, 0.48, 0.70), 0.44, 6)
+        u = attribute("local_u")
+        v = attribute("local_v")
+
+        bolt_x = sub(absolute(u, 4), 1.0, 5)
+        bolt_y = div(add(v, 0.054, 4), 0.083, 5)
+        bolt_d = op(
+            "SQRT",
+            add(mul(bolt_x, bolt_x, 6), mul(bolt_y, bolt_y, 6), 7),
+            None, 8
+        )
+        washer_shadow = inv(smooth(bolt_d, 0.22, 0.48, 9), 10)
+        plate_zone = inv(smooth(z, 0.035, 0.066, 6), 7)
+
+        joint = maximum(
+            mul(washer_shadow, plate_zone, 11),
+            near(z, 0.084, 0.006, 0.044, 7), 12
+        )
+        joint = maximum(joint, mul(low, 0.57, 8), 13)
+        joint = mul(joint, add(0.47, mul(age, 0.53, 8), 9), 14)
+
+        edge = maximum(
+            near(z, 0.026, 0.002, 0.012, 6),
+            near(z, 0.105, 0.003, 0.017, 6), 7
+        )
+        edge = mul(edge, 0.77, 8)
+        trap = maximum(
+            mul(low, 0.86, 8),
+            mul(washer_shadow, plate_zone, 11), 12
+        )
+        weld = near(z, 0.105, 0.0008, 0.0042, 7)
+        contact = mul(mul(top, gate, 9), 0.40, 10)
 
     elif kind == 'ladder':
-        rung_phase = math_node(
-            "PINGPONG", add(z, 1.70, 3), 0.14, 4
+        rung_distance = op(
+            "PINGPONG", add(z, 1.70, 4), 0.14, 5
         )
-        joint = invert(ramp(rung_phase, 0.024, 0.054, 5), 6)
-        joint = mul(joint, invert(ramp(z, 0.30, 0.43, 5), 6), 7)
+        joint = mul(
+            inv(smooth(rung_distance, 0.021, 0.057, 6), 7),
+            inv(smooth(z, 0.30, 0.42, 6), 7), 8
+        )
+
+        collar = maximum(
+            near(z, 0.640, 0.035, 0.073, 6),
+            near(z, 1.000, 0.035, 0.075, 6), 7
+        )
+        joint = maximum(joint, collar, 9)
+
+        downward = mul(
+            smooth(rain, 0.48, 0.68, 6),
+            inv(smooth(z, 0.36, 0.98, 6), 7), 8
+        )
+        runoff = mul(downward, 0.43, 9)
+
+        grip = smooth(z, 0.18, 0.83, 6)
+        islands = smooth(
+            add(field, mul(sub(scratches, 0.5, 5), 0.39, 6), 7),
+            0.35, 0.65, 8
+        )
+        contact = mul(
+            add(0.11, mul(grip, 0.79, 7), 8), islands, 9
+        )
+        contact = mul(contact, inv(mul(collar, 0.75, 8), 9), 10)
+
+        edge = mul(joint, 0.77, 10)
+        trap = maximum(mul(low, 0.66, 8), mul(joint, 0.34, 10), 11)
+        abrasion = mul(contact, 0.64, 11)
+
+    elif kind in {'tread', 'skid'}:
+        u = attribute("local_u")
+        v = attribute("local_v")
+        rim = smooth(absolute(u, 4), 0.61, 0.99, 6)
+        upper_face = smooth(v, 0.45, 0.98, 6)
+
+        islands = smooth(
+            add(cloud, mul(sub(field, 0.5, 5), 0.55, 6), 7),
+            0.31, 0.65, 8
+        )
+        friction = smooth(
+            add(scratches, mul(sub(chip, 0.5, 5), 0.27, 6), 7),
+            0.29, 0.64, 8
+        )
+
+        if kind == 'tread':
+            traffic = near(x, 2.0, 0.19, 0.49, 6)
+            end = inv(smooth(absolute(sub(x, 2.0, 4), 5),
+                             0.40, 0.49, 6), 7)
+            joint = inv(end, 8)
+            contact = mul(
+                mul(top, traffic, 8),
+                add(0.48, mul(friction, 0.52, 9), 10), 11
+            )
+            edge = maximum(mul(rim, 0.66, 7), joint, 9)
+            trap = maximum(mul(joint, 0.64, 9), mul(low, 0.26, 7), 10)
+        else:
+            traffic = add(0.21, mul(islands, 0.79, 9), 10)
+            contact = mul(
+                mul(top, traffic, 11),
+                add(0.35, mul(friction, 0.65, 9), 10), 12
+            )
+            joint = mul(inv(upper_face, 7), 0.70, 8)
+            edge = maximum(mul(rim, 0.73, 7), joint, 9)
+            trap = mul(inv(upper_face, 7), 0.76, 8)
+
+        abrasion = mul(contact, 0.86, 13)
+        weld = mul(
+            inv(smooth(v, 0.04, 0.24, 6), 7),
+            vertical, 8
+        )
 
     elif kind == 'iron':
-        joint = 0.48
+        u = attribute("local_u")
+        v = attribute("local_v")
+        edge = smooth(v, 0.57, 0.97, 6)
+        joint = inv(smooth(v, 0.02, 0.44, 6), 7)
+        trap = mul(joint, 0.79, 8)
+        contact = mul(top, smooth(field, 0.38, 0.64, 6), 8)
+        abrasion = mul(contact, 0.58, 9)
 
-    # Broad contact polish is broken into irregular islands and fine scoring.
-    contact_field = ramp(
-        add(cloud, mul(sub(scratches, 0.5), 0.47)), 0.38, 0.64, 6
+    # Paint failure is driven by local seams, edges and mechanical contact.
+    # Quiet plate fields have no independent random rust distribution.
+    breakup = add(
+        add(mul(crust, 0.48, 6), mul(chip, 0.23, 6), 7),
+        add(mul(field, 0.20, 6), mul(grain, 0.09, 6), 7), 8
     )
 
-    if kind == 'rail':
-        contact = add(
-            mul(top, 0.73, 6),
-            mul(ramp(scratches, 0.52, 0.69, 5), 0.28, 6), 7
-        )
-        contact = mul(contact, add(0.39, mul(contact_field, 0.61, 7), 8), 9)
-    elif kind in {'skid', 'tread'}:
-        contact = mul(top, add(0.47, mul(contact_field, 0.53, 6), 7), 8)
-    elif kind == 'ladder':
-        grip = ramp(z, 0.23, 0.84, 5)
-        contact = mul(add(0.22, mul(grip, 0.67, 6), 7), contact_field, 8)
-    elif kind == 'post':
-        contact = mul(
-            ramp(z, 0.45, 0.89, 5),
-            mul(contact_field, 0.62, 6), 7
-        )
-    elif kind == 'shell':
-        contact = mul(
-            add(mul(ramp(z, 0.47, 0.64, 5), 0.36, 6), 0.10, 7),
-            contact_field, 8
-        )
+    corrosion_source = maximum(
+        mul(joint, 0.98, 14), mul(edge, 0.80, 14), 15
+    )
+    corrosion_source = maximum(
+        corrosion_source, mul(trap, 0.63, 14), 16
+    )
+    corrosion_source = maximum(
+        corrosion_source, mul(abrasion, 0.69, 14), 17
+    )
+
+    broken_edge = add(
+        mul(corrosion_source, 0.69, 18),
+        mul(breakup, 0.66, 9), 19
+    )
+
+    primer = mul(
+        smooth(broken_edge, 0.626, 0.731, 20),
+        smooth(corrosion_source, 0.11, 0.34, 18), 21
+    )
+
+    oxide = mul(
+        smooth(broken_edge, 0.710, 0.827, 20),
+        smooth(corrosion_source, 0.22, 0.52, 18), 21
+    )
+
+    oxide = mul(
+        oxide, inv(mul(repair, 0.59, 14), 15), 22
+    )
+
+    if kind in {'foot', 'iron'}:
+        oxide = sat(mul(oxide, 1.17, 23), 24)
+    elif kind in {'rail', 'post'}:
+        oxide = mul(oxide, 0.88, 23)
+
+    # Polishing is only allowed in credible contact regions.
+    polished_pattern = add(
+        mul(contact, 0.70, 16),
+        add(mul(scratches, 0.26, 7), mul(chip, 0.14, 7), 8), 17
+    )
+
+    bare = mul(
+        smooth(polished_pattern, 0.507, 0.762, 18),
+        smooth(contact, 0.15, 0.53, 18), 19
+    )
+
+    if kind == 'shell':
+        bare = mul(bare, 0.78, 20)
     elif kind == 'iron':
-        contact = add(0.18, mul(top, 0.39, 6), 7)
-    else:
-        contact = mul(top, 0.18, 6)
+        bare = maximum(bare, mul(top, 0.25, 9), 20)
 
-    erosion = add(
-        add(mul(crust, 0.43, 4), mul(grain, 0.19, 4), 5),
-        add(mul(field, 0.24, 4), mul(scratches, 0.14, 4), 5), 6
+    primer_color = mix(
+        smooth(crust, 0.31, 0.66, 7),
+        (0.079, 0.032, 0.017),
+        (0.189, 0.073, 0.028),
+        15, "Exposed red oxide primer"
     )
 
-    erosion = add(erosion, mul(joint, 0.060, 8), 9)
-    erosion = add(erosion, mul(contact, 0.136, 9), 10)
-
-    if kind in {'foot', 'shell', 'post'}:
-        erosion = add(erosion, mul(deck_dirt, 0.041, 7), 11)
-    elif kind in {'iron', 'skid', 'tread'}:
-        erosion = add(erosion, 0.050, 11)
-
-    primer = ramp(erosion, 0.565, 0.588, 12)
-    oxide = ramp(erosion, 0.592, 0.620, 12)
-
-    metal_break = add(erosion, mul(contact, 0.103, 10), 12)
-    if kind in {'iron', 'skid', 'tread'}:
-        metal_break = add(metal_break, 0.034, 13)
-    bare = ramp(metal_break, 0.647, 0.684, 14)
-
-    primer_color = (0.176, 0.066, 0.031)
     oxide_color = mix(
-        ramp(crust, 0.37, 0.68, 6),
-        (0.051, 0.020, 0.009),
-        (0.255, 0.079, 0.022),
-        9, "Dark scale and fresh oxide"
+        smooth(
+            add(crust, mul(sub(field, 0.5, 6), 0.31, 7), 8),
+            0.32, 0.69, 9
+        ),
+        (0.037, 0.015, 0.008),
+        (0.222, 0.063, 0.015),
+        15, "Layered iron scale"
     )
 
     steel_color = mix(
-        ramp(scratches, 0.32, 0.70, 6),
-        (0.227, 0.249, 0.257),
-        (0.474, 0.501, 0.511),
-        9, "Bright line-polished steel"
+        smooth(scratches, 0.29, 0.71, 7),
+        (0.183, 0.205, 0.217),
+        (0.465, 0.494, 0.510),
+        15, "Work-polished metal"
     )
 
-    color = mix(mul(primer, 0.84, 12), color, primer_color, 13)
-    color = mix(oxide, color, oxide_color, 14)
+    color = mix(mul(primer, 0.81, 22), color, primer_color,
+                23, "Coating loss")
+    color = mix(oxide, color, oxide_color, 25, "Rooted corrosion")
 
-    runoff = mul(run_mask, add(0.14, mul(field, 0.55, 7), 8), 10)
-    color = mix(runoff, color, (0.163, 0.055, 0.019), 15, "Iron runoff")
-
-    salt = mul(
-        ramp(add(mul(field, 0.59, 4), mul(grain, 0.41, 4), 5),
-             0.574, 0.675, 6),
-        ramp(runs, 0.36, 0.62, 5), 7
+    runoff_tint = mix(
+        smooth(rain, 0.36, 0.65, 7),
+        (0.073, 0.029, 0.012),
+        (0.221, 0.078, 0.021),
+        16, "Dissolved iron stains"
     )
-    salt = mul(salt, 0.24 if kind != 'iron' else 0.13, 8)
-    color = mix(salt, color, (0.535, 0.564, 0.535), 16, "Salt bloom")
+
+    color = mix(
+        mul(runoff, 0.72, 22), color, runoff_tint,
+        26, "Tapered water staining"
+    )
+    color = mix(
+        mul(runoff_core, 0.70, 22),
+        color, (0.094, 0.035, 0.012),
+        27, "Dark drainage cores"
+    )
+
+    salt_field = smooth(
+        add(mul(field, 0.57, 6), mul(chip, 0.43, 6), 7),
+        0.518, 0.677, 8
+    )
+
+    salt_source = maximum(
+        mul(low, 0.66, 9), mul(trap, 0.84, 15), 16
+    )
+    salt_source = maximum(
+        salt_source, mul(runoff, 0.39, 22), 23
+    )
+    salt_source = plus(
+        salt_source, mul(smooth(cloud, 0.47, 0.68, 8), 0.12, 9), 24
+    )
+
+    salt = mul(mul(salt_source, salt_field, 25), 0.26, 26)
 
     dirt = mul(
-        deck_dirt,
-        add(0.13, mul(invert(ramp(field, 0.36, 0.64, 5), 6), 0.37, 7), 8),
-        9
+        trap,
+        add(
+            0.22,
+            mul(inv(smooth(field, 0.31, 0.66, 7), 8), 0.47, 9), 10
+        ), 18
     )
 
-    if kind in {'tread', 'skid', 'iron'}:
-        dirt = mul(dirt, 0.56, 10)
+    color = mix(dirt, color, (0.012, 0.019, 0.018),
+                28, "Wet grime in recesses")
+    color = mix(salt, color, (0.441, 0.473, 0.451),
+                29, "Salt caught at seams")
+    color = mix(bare, color, steel_color,
+                30, "Exposed working surfaces")
 
-    color = mix(dirt, color, (0.018, 0.024, 0.021), 17, "Deck grime")
-    color = mix(bare, color, steel_color, 18, "Chafed metal")
-
-    base_metal = 0.04
+    base_metal = 0.025
     if kind == 'iron':
-        base_metal = 0.49
+        base_metal = 0.68
     elif kind in {'skid', 'tread'}:
-        base_metal = 0.26
+        base_metal = 0.41
 
-    metallic = scalar_mix(bare, base_metal, 0.93, 15)
+    metallic = lerp(oxide, base_metal, 0.023, 24)
+    metallic = lerp(bare, metallic, 0.94, 27)
 
-    wet = invert(ramp(cloud, 0.30, 0.61, 6), 7)
-    roughness = add(0.495, mul(field, 0.205, 7), 8)
-    roughness = sub(roughness, mul(wet, 0.115, 8), 9)
-    roughness = scalar_mix(oxide, roughness, 0.796, 12)
-    roughness = scalar_mix(
+    damp = inv(smooth(cloud, 0.29, 0.62, 7), 8)
+    wet = maximum(mul(damp, 0.65, 9), mul(trap, 0.85, 15), 16)
+
+    roughness = add(0.488, mul(field, 0.153, 8), 9)
+    roughness = sub(roughness, mul(wet, 0.171, 17), 18)
+    roughness = lerp(oxide, roughness, 0.771, 23)
+    roughness = lerp(
         bare, roughness,
-        add(0.205, mul(scratches, 0.158, 8), 9), 15
+        add(0.188, mul(scratches, 0.143, 9), 10), 27
     )
+    roughness = lerp(salt, roughness, 0.732, 30)
 
+    # Heights are in metres. Broad hollows and fine coating damage share
+    # one tangent-space normal output through the Principled BSDF.
     height = add(
-        mul(fine, 0.105, 7),
-        mul(grain, 0.155, 7), 8
+        mul(grain, 0.000105, 9),
+        mul(chip, 0.000092, 9), 10
     )
-    height = add(height, mul(crust, 0.085, 8), 9)
-    height = sub(height, mul(primer, 0.155, 12), 13)
-    height = sub(height, mul(bare, 0.110, 14), 15)
-    height = add(height, mul(weld, 0.42, 10), 16)
+    height = add(height, mul(crust, 0.000087, 11), 12)
+    height = add(height, mul(repair, 0.000105, 14), 15)
+    height = add(height, mul(weld, 0.00185, 16), 17)
+    height = sub(height, mul(hollow, 0.0057, 13), 18)
+    height = sub(height, mul(dent, 0.0085, 13), 19)
 
-    bump = node("ShaderNodeBump", 18, "Coating edges and corrosion pits")
-    bump.inputs["Strength"].default_value = 0.53
-    bump.inputs["Distance"].default_value = 0.0021
+    height = sub(height, mul(primer, 0.00028, 22), 23)
+    height = add(
+        height, mul(mul(oxide, crust, 24), 0.00049, 25), 26
+    )
+    height = sub(height, mul(bare, 0.00019, 22), 27)
+
+    score = mul(
+        smooth(scratches, 0.62, 0.73, 8),
+        maximum(contact, abrasion, 15), 16
+    )
+    height = sub(height, mul(score, 0.00016, 17), 28)
+    height = add(height, mul(salt, 0.00032, 27), 29)
+
+    bump = node("ShaderNodeBump", 31, "Welds, hollows and paint edges")
+    bump.inputs["Strength"].default_value = 0.72
+    bump.inputs["Distance"].default_value = 1.0
     put(bump.inputs["Height"], height)
 
-    bsdf = node("ShaderNodeBsdfPrincipled", 20, name)
+    bsdf = node("ShaderNodeBsdfPrincipled", 33, name)
     put(bsdf.inputs["Base Color"], color)
     put(bsdf.inputs["Metallic"], metallic)
     put(bsdf.inputs["Roughness"], roughness)
     put(bsdf.inputs["Normal"], bump.outputs["Normal"])
 
-    output = node("ShaderNodeOutputMaterial", 22)
+    output = node("ShaderNodeOutputMaterial", 35)
     put(output.inputs["Surface"], bsdf.outputs["BSDF"])
 
-    materials.append(material)
+    materials.append(mat)
     return len(materials) - 1
 
 
 SHELL = marine_material(
-    "Northbound | Blue-black bulwark steel",
-    (0.029, 0.052, 0.068), (0.045, 0.075, 0.089), 'shell'
+    "Northbound | Weathered blue-black bulwarks",
+    (0.030, 0.052, 0.068),
+    (0.049, 0.078, 0.092),
+    'shell'
 )
 
 RAIL = marine_material(
-    "Northbound | Worn ivory rail enamel",
-    (0.472, 0.485, 0.450), (0.548, 0.550, 0.505), 'rail'
+    "Northbound | Chafed ivory handrail enamel",
+    (0.458, 0.472, 0.439),
+    (0.526, 0.535, 0.493),
+    'rail'
 )
 
 POST = marine_material(
     "Northbound | Stanchion enamel",
-    (0.394, 0.420, 0.407), (0.477, 0.485, 0.450), 'post'
+    (0.386, 0.412, 0.392),
+    (0.461, 0.478, 0.444),
+    'post'
 )
 
 FOOT = marine_material(
-    "Northbound | Socket and mounting steel",
-    (0.071, 0.097, 0.110), (0.106, 0.135, 0.143), 'foot'
+    "Northbound | Corroded socket and flange steel",
+    (0.066, 0.088, 0.099),
+    (0.098, 0.124, 0.132),
+    'foot'
 )
 
 IRON = marine_material(
-    "Northbound | Weathered galvanised bolts",
-    (0.161, 0.172, 0.168), (0.209, 0.218, 0.207), 'iron'
+    "Northbound | Galvanised fasteners",
+    (0.154, 0.168, 0.165),
+    (0.198, 0.213, 0.208),
+    'iron'
 )
 
 LADDER = marine_material(
-    "Northbound | Boarding ladder ochre",
-    (0.503, 0.192, 0.046), (0.602, 0.258, 0.066), 'ladder'
+    "Northbound | Sun-faded ochre ladder enamel",
+    (0.468, 0.174, 0.040),
+    (0.555, 0.224, 0.054),
+    'ladder'
 )
 
 TREAD = marine_material(
-    "Northbound | Abraded ladder treads",
-    (0.159, 0.176, 0.177), (0.209, 0.219, 0.211), 'tread'
+    "Northbound | Boot-polished ladder treads",
+    (0.142, 0.161, 0.164),
+    (0.190, 0.203, 0.198),
+    'tread'
 )
 
 SKID = marine_material(
-    "Northbound | Deck skid steel",
-    (0.107, 0.132, 0.143), (0.148, 0.167, 0.171), 'skid'
+    "Northbound | Deck traction steel",
+    (0.103, 0.126, 0.137),
+    (0.139, 0.159, 0.164),
+    'skid'
 )
 
 
 # ---------------------------------------------------------------------------
-# Mesh construction
+# Closed mesh construction
 # ---------------------------------------------------------------------------
 
-def vertex(p, phase=0.0):
+def vertex(p, phase=0.0, u=0.0, v=0.0):
     index = len(verts)
     verts.append(tuple(p))
     rib_phase.append(float(phase))
+    local_u.append(float(u))
+    local_v.append(float(v))
     return index
 
 
@@ -431,7 +944,7 @@ def polygon(indices, material, detail=1.0, smooth=False):
     if len(indices) < 3 or len(set(indices)) != len(indices):
         raise ValueError("Degenerate polygon")
     faces.append(tuple(indices))
-    face_mats.append(material)
+    face_mats.append(int(material))
     face_detail.append(float(detail))
     face_smooth.append(bool(smooth))
 
@@ -441,23 +954,23 @@ def sharp(a, b):
 
 
 def section_center(points):
-    total = Vector((0.0, 0.0, 0.0))
+    result = Vector((0.0, 0.0, 0.0))
     for p in points:
-        total += p
-    return total / len(points)
+        result += p
+    return result / len(points)
 
 
 def loft(sections, material, detail=1.0, smooth=False,
          phases=None, sharp_profile=False, hard_rings=(),
-         cap_detail=0.25, side_materials=None, side_details=None):
-    """Close and orient a family of equally sampled cross sections."""
+         cap_detail=0.25, side_materials=None, side_details=None,
+         local_coords=None, cap_details=None):
     count = len(sections[0])
-    if len(sections) < 2:
-        raise ValueError("A loft needs two or more sections")
 
-    for section in sections:
-        if len(section) != count:
-            raise ValueError("Inconsistent section sampling")
+    if len(sections) < 2 or count < 3:
+        raise ValueError("Invalid loft")
+
+    if any(len(section) != count for section in sections):
+        raise ValueError("Inconsistent loft profile")
 
     if phases is None:
         phases = [0.0] * len(sections)
@@ -474,24 +987,30 @@ def loft(sections, material, detail=1.0, smooth=False,
         )
 
     forward = section_normal.dot(c1 - c0) > 0.0
-
     rings = []
-    for section, phase in zip(sections, phases):
-        rings.append([vertex(p, phase) for p in section])
+
+    for i, section in enumerate(sections):
+        ring = []
+        for j, p in enumerate(section):
+            u, v = (
+                local_coords[i][j]
+                if local_coords is not None else (0.0, 0.0)
+            )
+            ring.append(vertex(p, phases[i], u, v))
+        rings.append(ring)
 
     for i in range(len(rings) - 1):
         a = rings[i]
         b = rings[i + 1]
 
-        if isinstance(material, (tuple, list)):
-            seg_mat = material[i]
-        else:
-            seg_mat = material
-
-        if isinstance(detail, (tuple, list)):
-            seg_detail = detail[i]
-        else:
-            seg_detail = detail
+        seg_mat = (
+            material[i]
+            if isinstance(material, (tuple, list)) else material
+        )
+        seg_detail = (
+            detail[i]
+            if isinstance(detail, (tuple, list)) else detail
+        )
 
         for j in range(count):
             k = (j + 1) % count
@@ -500,29 +1019,44 @@ def loft(sections, material, detail=1.0, smooth=False,
             if not forward:
                 indices = indices[::-1]
 
-            mat = side_materials[j] if side_materials is not None else seg_mat
-            density = side_details[j] if side_details is not None else seg_detail
+            mat = (
+                side_materials[j]
+                if side_materials is not None else seg_mat
+            )
+            density = (
+                side_details[j]
+                if side_details is not None else seg_detail
+            )
             polygon(indices, mat, density, smooth)
 
             if sharp_profile:
                 sharp(a[j], b[j])
 
-    first_mat = material[0] if isinstance(material, (tuple, list)) else material
-    last_mat = material[-1] if isinstance(material, (tuple, list)) else material
+    first_mat = (
+        material[0] if isinstance(material, (tuple, list)) else material
+    )
+    last_mat = (
+        material[-1] if isinstance(material, (tuple, list)) else material
+    )
+
+    first_detail, last_detail = (
+        cap_details if cap_details is not None
+        else (cap_detail, cap_detail)
+    )
 
     polygon(
         rings[0][::-1] if forward else rings[0],
-        first_mat, cap_detail, False
+        first_mat, first_detail, False
     )
     polygon(
         rings[-1] if forward else rings[-1][::-1],
-        last_mat, cap_detail, False
+        last_mat, last_detail, False
     )
 
     for i in set((0, len(rings) - 1, *hard_rings)):
-        r = rings[i]
+        ring = rings[i]
         for j in range(count):
-            sharp(r[j], r[(j + 1) % count])
+            sharp(ring[j], ring[(j + 1) % count])
 
     return rings
 
@@ -537,30 +1071,30 @@ def ellipse(center, a, b, ra, rb, sides, rotation=0.0):
 
 
 def round_loft(records, sides, material, detail=1.0,
-               hard_rings=(), cap_detail=0.25):
+               hard_rings=(), cap_detail=0.25, rotation=0.0):
     sections = []
     phases = []
 
     for center, a, b, ra, rb, phase in records:
-        sections.append(ellipse(center, a, b, ra, rb, sides))
+        sections.append(
+            ellipse(center, a, b, ra, rb, sides, rotation)
+        )
         phases.append(phase)
 
     return loft(
         sections, material, detail, True,
-        phases=phases, hard_rings=hard_rings,
+        phases=phases,
+        hard_rings=hard_rings,
         cap_detail=cap_detail
     )
 
 
 def vertical_turning(x, y, profile, sides, material,
                      detail=1.0, hard_rings=(), cap_detail=0.3):
-    records = []
-    for z, radius in profile:
-        records.append((
-            Vector((x, y, z)), X, Y,
-            radius, radius, 0.0
-        ))
-
+    records = [
+        (Vector((x, y, h)), X, Y, radius, radius, 0.0)
+        for h, radius in profile
+    ]
     return round_loft(
         records, sides, material, detail,
         hard_rings=hard_rings, cap_detail=cap_detail
@@ -569,29 +1103,68 @@ def vertical_turning(x, y, profile, sides, material,
 
 def horizontal_profile(a, b, width_axis, profile, material,
                        detail=1.0, cap_detail=0.5):
+    widest = max(abs(u) for u, h in profile)
+    lowest = min(h for u, h in profile)
+    highest = max(h for u, h in profile)
+
+    mapped = [
+        (u / widest, (h - lowest) / (highest - lowest))
+        for u, h in profile
+    ]
+
+    sections = [
+        [a + width_axis * u + Z * h for u, h in profile],
+        [b + width_axis * u + Z * h for u, h in profile]
+    ]
+
     return loft(
-        [
-            [a + width_axis * u + Z * h for u, h in profile],
-            [b + width_axis * u + Z * h for u, h in profile]
-        ],
-        material, detail, False, cap_detail=cap_detail
+        sections, material, detail, False,
+        cap_detail=cap_detail,
+        local_coords=[mapped, mapped]
     )
 
 
-def hex_head(center, radius=0.0175, height=0.014):
-    angle = rng.uniform(0.0, PI / 3.0)
-    sections = [
-        ellipse(center, X, Y, radius, radius, 6, angle),
-        ellipse(center + Z * height, X, Y, radius, radius, 6, angle)
-    ]
-    loft(sections, IRON, 0.85, False, cap_detail=1.0)
+def hex_head(center, phase, radius=0.0175, height=0.015,
+             chamfer=False):
+    rotation = rng.uniform(0.0, PI / 3.0)
+
+    if chamfer:
+        profile = [
+            (0.0, radius),
+            (height - 0.0028, radius),
+            (height, radius - 0.0026)
+        ]
+    else:
+        profile = [
+            (0.0, radius),
+            (height, radius)
+        ]
+
+    sections = []
+    mapped = []
+
+    for h, r in profile:
+        sections.append(
+            ellipse(center + Z * h, X, Y, r, r, 6, rotation)
+        )
+        mapped.append([
+            (math.cos(rotation + TAU * j / 6.0), h / height)
+            for j in range(6)
+        ])
+
+    loft(
+        sections, IRON, 0.93, False,
+        phases=[phase] * len(sections),
+        local_coords=mapped,
+        cap_details=(0.18, 1.0)
+    )
 
 
 # ---------------------------------------------------------------------------
-# Flanged stanchion feet
+# Bolted mounting feet
 # ---------------------------------------------------------------------------
 
-def mounting_foot(p, out, terminal=None, ladder_foot=False):
+def mounting_foot(p, out, phase, terminal=None, ladder_foot=False):
     tangent = Vector((-out.y, out.x, 0.0))
 
     if terminal is not None:
@@ -599,51 +1172,67 @@ def mounting_foot(p, out, terminal=None, ladder_foot=False):
         center = p - tangent * 0.075
         bolt_positions = (-0.089, 0.003)
     else:
-        center = p
+        center = p.copy()
         bolt_positions = (-0.083, 0.083)
 
     half_length = 0.116
     inner = -0.077
     outer = 0.064
-    clip = 0.018
+    clip = 0.017
 
+    # Clipped inboard corners prevent a sharp boot-catching projection.
     outline = [
         (-half_length + clip, inner),
         ( half_length - clip, inner),
         ( half_length, inner + clip),
-        ( half_length, outer - clip),
-        ( half_length - clip, outer),
-        (-half_length + clip, outer),
-        (-half_length, outer - clip),
+        ( half_length, outer),
+        (-half_length, outer),
         (-half_length, inner + clip)
     ]
 
-    def plate_section(h):
-        return [
+    sections = [
+        [
             center + tangent * along + out * across + Z * h
             for along, across in outline
         ]
+        for h in (-0.0007, 0.026)
+    ]
+
+    bolt_middle = 0.5 * (bolt_positions[0] + bolt_positions[1])
+    bolt_spread = 0.5 * (bolt_positions[1] - bolt_positions[0])
+    mapped = [
+        ((along - bolt_middle) / bolt_spread, across)
+        for along, across in outline
+    ]
 
     loft(
-        [plate_section(-0.0007), plate_section(0.026)],
-        FOOT, 0.76, False, cap_detail=0.85
+        sections, FOOT, 0.82, False,
+        phases=[phase, phase],
+        local_coords=[mapped, mapped],
+        cap_details=(0.15, 1.0)
+    )
+
+    high_contact = (
+        terminal is not None
+        or ladder_foot
+        or (p.x < -4.0 and p.y < -14.50)
     )
 
     for offset in bolt_positions:
         location = (
-            center
-            + tangent * offset
-            - out * 0.054
-            + Z * 0.0245
+            center + tangent * offset
+            - out * 0.0545 + Z * 0.0243
         )
-        hex_head(location, 0.017 if ladder_foot else 0.0175, 0.015)
+        hex_head(
+            location, phase,
+            radius=0.017 if ladder_foot else 0.0175,
+            height=rng.uniform(0.0144, 0.0155),
+            chamfer=high_contact
+        )
 
 
 # ---------------------------------------------------------------------------
-# Master runs
-#
-# Each station stores its plate centre, outward direction, fitting type,
-# accumulated bay coordinate, local lean and small height variations.
+# Master rail stations
 # ---------------------------------------------------------------------------
 
 def make_station(x, y, out, fitting="post", terminal=None):
@@ -663,11 +1252,11 @@ def stern_run(side):
     stations = []
 
     if side < 0:
-        stern_x = [1.474, 0.05, -1.35, -2.75, -3.92]
+        stern_x = [1.481, 0.05, -1.35, -2.75, -3.92]
         side_y = [-0.65 - 1.4 * i for i in range(13)]
         side_y.append(-18.558)
     else:
-        stern_x = [2.526, 3.92]
+        stern_x = [2.519, 3.92]
         side_y = [-0.65]
         side_y.extend([-1.66 - 1.4 * i for i in range(18)])
         side_y.append(-26.820)
@@ -677,20 +1266,26 @@ def stern_run(side):
             make_station(x, 0.0, Y, "ladder" if i == 0 else "post")
         )
 
-    # Six tangent-continuous samples around each rolled stern corner.
-    for i in range(1, 6):
-        angle = (PI * 0.5) * i / 6.0
+    # Continuous elliptical roll between the two tangent straight runs.
+    corner_segments = 10
+
+    for i in range(1, corner_segments):
+        angle = (PI * 0.5) * i / corner_segments
+
         x = side * (3.92 + 0.58 * math.sin(angle))
         y = -0.65 + 0.65 * math.cos(angle)
+
         out = Vector((
             side * 0.65 * math.sin(angle),
             0.58 * math.cos(angle),
             0.0
         )).normalized()
+
         stations.append(make_station(x, y, out, "corner"))
 
     for i, y in enumerate(side_y):
         is_end = i == len(side_y) - 1
+
         stations.append(make_station(
             side * 4.5, y, X * side,
             "return" if is_end else "post",
@@ -716,8 +1311,8 @@ def forward_starboard_run():
     return stations
 
 
-def finish_stations(stations):
-    phase = 0.0
+def finish_stations(stations, phase_start):
+    phase = float(phase_start)
     previous_real = 0
 
     for i, station in enumerate(stations):
@@ -727,6 +1322,7 @@ def finish_stations(stations):
         if i > 0:
             phase += 1.0
             span = i - previous_real
+
             for j in range(previous_real + 1, i):
                 stations[j]["phase"] = (
                     phase - 1.0 + (j - previous_real) / span
@@ -740,7 +1336,16 @@ def finish_stations(stations):
             station["dh"] = rng.uniform(-0.0035, 0.0035)
             station["dm"] = rng.uniform(-0.0016, 0.0016)
 
-    # Interpolate the bend between the two fully supported tangent points.
+            p = station["p"]
+
+            if p.x < -4.0 and -18.5 < p.y < -16.8:
+                station["lean"] -= 0.006
+                station["dh"] -= 0.005
+
+            if p.x < -4.0 and -23.0 < p.y < -21.5:
+                station["lean"] += 0.004
+                station["dh"] -= 0.004
+
     for i, station in enumerate(stations):
         if station["fitting"] != "corner":
             continue
@@ -750,10 +1355,12 @@ def finish_stations(stations):
 
         while stations[left]["fitting"] == "corner":
             left -= 1
+
         while stations[right]["fitting"] == "corner":
             right += 1
 
         t = (i - left) / (right - left)
+
         for key in ("lean", "dh", "dm"):
             station[key] = (
                 stations[left][key] * (1.0 - t)
@@ -767,43 +1374,65 @@ runs = [
     forward_starboard_run()
 ]
 
-for run in runs:
-    finish_stations(run)
+for run, phase_start in zip(runs, (0.0, 32.0, 64.0)):
+    finish_stations(run, phase_start)
 
-# Isolated impacts in long bays. The silhouette remains within the fit envelope.
+
+# Local damage is attached to the physical bays by their Y coordinates.
+# Positive offsets follow the outward normal.
+impact_specs = [
+    [
+        (-2.05, 0.56, -0.010, -0.008),
+        (-10.45, 0.38, 0.009, -0.008),
+        (-17.45, 0.56, -0.015, -0.014)
+    ],
+    [
+        (-3.06, 0.41, -0.010, -0.008),
+        (-10.06, 0.68, 0.010, -0.007),
+        (-18.46, 0.46, -0.013, -0.012),
+        (-24.06, 0.58, -0.009, -0.006)
+    ],
+    [
+        (-21.442, 0.54, -0.014, -0.012)
+    ]
+]
+
+
+def impact_map_for(run, specs):
+    result = {}
+
+    for target_y, t, offset, sag in specs:
+        for i, station in enumerate(run[:-1]):
+            if (
+                abs(station["p"].y - target_y) < 0.003
+                and abs(station["p"].x) > 4.48
+            ):
+                result[i] = (t, offset, sag)
+                break
+
+    return result
+
+
 impact_maps = [
-    {
-        11: (0.56, -0.013, -0.011),
-        17: (0.38,  0.009, -0.008),
-        21: (0.64, -0.012, -0.014)
-    },
-    {
-        9:  (0.41, -0.011, -0.008),
-        14: (0.68,  0.010, -0.007),
-        20: (0.46, -0.014, -0.012),
-        24: (0.58, -0.009, -0.006)
-    },
-    {
-        1: (0.43, -0.012, -0.010)
-    }
+    impact_map_for(run, specs)
+    for run, specs in zip(runs, impact_specs)
 ]
 
 
 # ---------------------------------------------------------------------------
-# Solid rolled bulwark plating
+# Rolled bulwark plating
 # ---------------------------------------------------------------------------
 
 def bulwark(run):
     sections = []
     phases = []
 
-    # Slightly recessed inner plating leaves the welded frames exposed.
     profile = [
         ( 0.049, 0.0000),
         ( 0.049, 0.6130),
         ( 0.032, 0.6360),
-        (-0.024, 0.6360),
-        (-0.024, 0.0000)
+        (-0.026, 0.6360),
+        (-0.026, 0.0000)
     ]
 
     for station in run:
@@ -818,21 +1447,23 @@ def bulwark(run):
             else:
                 p.y = -26.860
 
-        section = [p + out * offset + Z * h for offset, h in profile]
-        sections.append(section)
+        sections.append([
+            p + out * offset + Z * h
+            for offset, h in profile
+        ])
         phases.append(station["phase"])
 
     loft(
         sections, SHELL, 0.65, True,
         phases=phases,
         sharp_profile=True,
-        cap_detail=0.85,
-        side_details=[0.5, 0.85, 0.8, 1.0, 0.15]
+        cap_detail=0.94,
+        side_details=[0.50, 0.88, 0.93, 1.0, 0.15]
     )
 
 
 # ---------------------------------------------------------------------------
-# Longitudinal tubes, impact bends and continuous terminal returns
+# Guard tubes and welded returns
 # ---------------------------------------------------------------------------
 
 TOP_R = 0.042
@@ -854,36 +1485,42 @@ def rail_center(station, upper):
 
 
 def return_records(station):
-    # The handrail bends down into the end stanchion as one continuous tube.
     out = station["out"]
     end_direction = station["terminal"]
     outer_center = rail_center(station, True)
     phase = station["phase"]
 
-    center = outer_center - end_direction * RETURN_R - Z * RETURN_R
+    center = (
+        outer_center - end_direction * RETURN_R - Z * RETURN_R
+    )
+
     records = []
 
     for j in range(6):
         angle = (PI * 0.5) * j / 5.0
+
         radial = (
             Z * math.cos(angle)
             + end_direction * math.sin(angle)
         )
+
         c = center + radial * RETURN_R
-        records.append((c, out, radial, TOP_R, TOP_R, phase))
+
+        records.append(
+            (c, out, radial, TOP_R, TOP_R, phase)
+        )
 
     axis_center = outer_center.copy()
     axis_center.z = 0.0
 
-    # Socket enlargement stays inside the clear gate limits.
     for h, ra, rb in (
         (0.113, TOP_R, TOP_R),
         (0.087, 0.053, TOP_R),
         (0.020, 0.053, TOP_R)
     ):
         records.append((
-            axis_center + Z * h, out, end_direction,
-            ra, rb, phase
+            axis_center + Z * h,
+            out, end_direction, ra, rb, phase
         ))
 
     return records
@@ -892,6 +1529,7 @@ def return_records(station):
 def build_tube(run, impact_map, upper):
     radius = TOP_R if upper else MID_R
     sides = 12 if upper else 10
+
     records = []
     socket_intervals = set()
     hard = set()
@@ -910,10 +1548,12 @@ def build_tube(run, impact_map, upper):
                 records.extend(special)
                 socket_intervals.update((start + 6, start + 7))
                 hard.update((start + 6, start + 7))
+
         else:
             records.append((
                 rail_center(station, upper),
-                station["out"], Z, radius, radius, station["phase"]
+                station["out"], Z,
+                radius, radius, station["phase"]
             ))
 
         if i not in impact_map or i + 1 >= len(run):
@@ -921,10 +1561,14 @@ def build_tube(run, impact_map, upper):
 
         following = run[i + 1]
         t, inward, sag = impact_map[i]
+
         center = rail_center(station, upper).lerp(
             rail_center(following, upper), t
         )
-        out = station["out"].lerp(following["out"], t).normalized()
+
+        out = station["out"].lerp(
+            following["out"], t
+        ).normalized()
 
         if upper:
             center += out * inward + Z * sag
@@ -935,7 +1579,10 @@ def build_tube(run, impact_map, upper):
             station["phase"] * (1.0 - t)
             + following["phase"] * t
         )
-        records.append((center, out, Z, radius, radius, phase))
+
+        records.append(
+            (center, out, Z, radius, radius, phase)
+        )
 
     segment_mats = []
     densities = []
@@ -943,14 +1590,14 @@ def build_tube(run, impact_map, upper):
     for i in range(len(records) - 1):
         if i in socket_intervals:
             segment_mats.append(FOOT)
-            densities.append(0.8)
+            densities.append(0.86)
         else:
             segment_mats.append(RAIL)
-            densities.append(1.0 if upper else 0.92)
+            densities.append(1.0 if upper else 0.94)
 
     round_loft(
         records, sides, segment_mats, densities,
-        hard_rings=tuple(hard), cap_detail=0.4
+        hard_rings=tuple(hard), cap_detail=0.45
     )
 
 
@@ -971,9 +1618,11 @@ def supported_post(station):
     ]
 
     round_loft(
-        records, 10, [FOOT, FOOT, POST],
-        [0.78, 0.88, 1.0],
-        hard_rings=(1, 2), cap_detail=0.2
+        records, 9, [FOOT, FOOT, POST],
+        [0.82, 0.94, 1.0],
+        hard_rings=(1, 2),
+        cap_detail=0.18,
+        rotation=PI / 9.0
     )
 
 
@@ -986,12 +1635,19 @@ for run_index, run in enumerate(runs):
         kind = station["fitting"]
 
         if kind == "post":
-            mounting_foot(station["p"], station["out"])
+            mounting_foot(
+                station["p"],
+                station["out"],
+                station["phase"]
+            )
             supported_post(station)
 
         elif kind == "return":
             mounting_foot(
-                station["p"], station["out"], station["terminal"]
+                station["p"],
+                station["out"],
+                station["phase"],
+                station["terminal"]
             )
 
 
@@ -999,8 +1655,7 @@ for run_index, run in enumerate(runs):
 # Stern boarding ladder
 # ---------------------------------------------------------------------------
 
-for side, x in ((-1, 1.5), (1, 2.5)):
-    # Rolled-over end faces on the continuous ladder side tubes.
+for side, x, phase in ((-1, 1.5, 0.0), (1, 2.5, 32.0)):
     vertical_turning(
         x, 0.0,
         [
@@ -1010,35 +1665,39 @@ for side, x in ((-1, 1.5), (1, 2.5)):
             ( 1.300, 0.045)
         ],
         12, LADDER, 1.0,
-        hard_rings=(1, 2), cap_detail=0.9
+        hard_rings=(1, 2),
+        cap_detail=0.94
     )
 
-    # Landing flange ties the ladder to the ends of the stern plating.
     mounting_foot(
         Vector((x + side * 0.146, 0.0, 0.0)),
-        Y, ladder_foot=True
+        Y, phase, ladder_foot=True
     )
 
-    # Eccentric welded ferrules preserve the clear climbing width.
+    # Eccentric landing ferrules overlap both the stile and the rail.
     for h in (0.640, 1.000):
         records = []
 
         for dz, radius, eccentricity in (
-            (-0.055, 0.054, 0.000),
+            (-0.055, 0.053, 0.000),
             (-0.041, 0.068, 0.013),
             ( 0.041, 0.068, 0.013),
-            ( 0.055, 0.054, 0.000)
+            ( 0.055, 0.053, 0.000)
         ):
-            center = Vector((x + side * eccentricity, 0.0, h + dz))
-            records.append((center, X, Y, radius, radius, 0.0))
+            center = Vector((
+                x + side * eccentricity, 0.0, h + dz
+            ))
+            records.append(
+                (center, X, Y, radius, radius, phase)
+            )
 
         round_loft(
-            records, 12, FOOT, 0.95,
-            hard_rings=(1, 2), cap_detail=0.2
+            records, 10, FOOT, 0.98,
+            hard_rings=(1, 2),
+            cap_detail=0.20
         )
 
 
-# Eight flattened steel rungs, with rolled upper and lower noses.
 rung_profile = [
     (-0.060, -0.019),
     (-0.049, -0.030),
@@ -1056,15 +1715,14 @@ for h in rung_heights:
     horizontal_profile(
         Vector((1.500, 0.0, h)),
         Vector((2.500, 0.0, h)),
-        Y, rung_profile, TREAD, 1.0, 0.4
+        Y, rung_profile, TREAD, 1.0, 0.45
     )
 
 
 # ---------------------------------------------------------------------------
-# Deck runners, transverse traction bars and guide cleats
+# Raised deck runners and remaining fitted traction steel
 # ---------------------------------------------------------------------------
 
-# Long raised skid runners beside the pot-working lane.
 runner_profile = [
     (-0.025, -0.0004),
     ( 0.025, -0.0004),
@@ -1078,10 +1736,10 @@ for x in (4.35, 2.75):
     horizontal_profile(
         Vector((x, -25.890, 0.0)),
         Vector((x, -0.390, 0.0)),
-        X, runner_profile, SKID, 1.0, 0.7
+        X, runner_profile, SKID, 1.0, 0.72
     )
 
-# Shallow welded transverse traction bars.
+
 cross_bar_profile = [
     (-0.010, -0.0002),
     ( 0.010, -0.0002),
@@ -1091,15 +1749,15 @@ cross_bar_profile = [
 
 for i in range(14):
     y = -0.5 - 1.9 * i
+
     horizontal_profile(
         Vector((-4.500, y, 0.0)),
         Vector(( 4.500, y, 0.0)),
-        Y, cross_bar_profile, SKID, 0.95, 0.3
+        Y, cross_bar_profile, SKID, 0.97, 0.30
     )
 
 
-# Paired welded herringbone cleats between the two long skid runners.
-# Shared crest and mitred centre are built as a continuous solid.
+# Continuous mitred traction cleats with sloping upper edges.
 cleat_profile = [
     (-0.051, -0.0006),
     ( 0.051, -0.0006),
@@ -1107,6 +1765,11 @@ cleat_profile = [
     ( 0.040,  0.0300),
     (-0.040,  0.0300),
     (-0.051,  0.0190)
+]
+
+cleat_coordinates = [
+    (u / 0.051, (h + 0.0006) / 0.0306)
+    for u, h in cleat_profile
 ]
 
 for i in range(11):
@@ -1123,10 +1786,13 @@ for i in range(11):
             for u, h in cleat_profile
         ])
 
-    loft(sections, SKID, 1.0, False, cap_detail=0.7)
+    loft(
+        sections, SKID, 1.0, False,
+        cap_detail=0.72,
+        local_coords=[cleat_coordinates] * 3
+    )
 
 
-# Tangential wear bars following the sweep of the working-deck machinery.
 arc_centers = [
     (-4.10, -16.65),
     (-3.71, -16.55),
@@ -1166,12 +1832,12 @@ for x, y in arc_centers:
     horizontal_profile(
         center - tangent * 0.105,
         center + tangent * 0.105,
-        radial, wear_bar_profile, SKID, 1.0, 0.65
+        radial, wear_bar_profile, SKID, 1.0, 0.68
     )
 
 
 # ---------------------------------------------------------------------------
-# Assemble the single stationary asset
+# Assemble and validate the single stationary asset
 # ---------------------------------------------------------------------------
 
 triangle_count = sum(len(f) - 2 for f in faces)
@@ -1181,6 +1847,17 @@ if triangle_count > 12000:
         "NorthboundRails exceeds the triangle budget: "
         + str(triangle_count)
     )
+
+if not (
+    len(verts) == len(rib_phase) == len(local_u) == len(local_v)
+):
+    raise RuntimeError("Inconsistent vertex attribute data")
+
+if not (
+    len(faces) == len(face_mats)
+    == len(face_detail) == len(face_smooth)
+):
+    raise RuntimeError("Inconsistent face attribute data")
 
 mesh = bpy.data.meshes.new("NorthboundRails")
 mesh.from_pydata(verts, [], faces)
@@ -1193,24 +1870,29 @@ for index, poly in enumerate(mesh.polygons):
     poly.material_index = face_mats[index]
     poly.use_smooth = face_smooth[index]
 
-detail_attr = mesh.attributes.new(
-    name="detail", type='FLOAT', domain='FACE'
-)
-detail_attr.data.foreach_set("value", face_detail)
 
-phase_attr = mesh.attributes.new(
-    name="rib_phase", type='FLOAT', domain='POINT'
-)
-phase_attr.data.foreach_set("value", rib_phase)
+def float_attribute(name, domain, values):
+    attr = mesh.attributes.new(
+        name=name,
+        type='FLOAT',
+        domain=domain
+    )
+    attr.data.foreach_set("value", values)
+    return attr
 
-# Closed swept solids have independent topology at welded intersections.
-# Recalculate winding per connected component and preserve the rolled edges.
+
+float_attribute("detail", 'FACE', face_detail)
+float_attribute("rib_phase", 'POINT', rib_phase)
+float_attribute("local_u", 'POINT', local_u)
+float_attribute("local_v", 'POINT', local_v)
+
+# Recalculate each closed component independently while retaining the
+# intended hard edges at tube ends, mounting shoulders and plate folds.
 bm = bmesh.new()
 bm.from_mesh(mesh)
 bm.verts.ensure_lookup_table()
 bm.edges.ensure_lookup_table()
 bm.faces.ensure_lookup_table()
-
 bm.verts.index_update()
 
 for edge in bm.edges:
@@ -1223,7 +1905,11 @@ bm.normal_update()
 
 if any(len(edge.link_faces) != 2 for edge in bm.edges):
     bm.free()
-    raise RuntimeError("An open boundary was found in NorthboundRails")
+    raise RuntimeError("Open component boundary in NorthboundRails")
+
+if any(face.calc_area() < 1.0e-12 for face in bm.faces):
+    bm.free()
+    raise RuntimeError("Degenerate surface in NorthboundRails")
 
 bm.to_mesh(mesh)
 bm.free()
@@ -1233,6 +1919,25 @@ mesh.calc_loop_triangles()
 
 if len(mesh.loop_triangles) > 12000:
     raise RuntimeError("Final triangulated mesh exceeds 12,000 triangles")
+
+detail = mesh.attributes.get("detail")
+
+if (
+    detail is None
+    or detail.domain != 'FACE'
+    or detail.data_type != 'FLOAT'
+):
+    raise RuntimeError("Missing face detail attribute")
+
+# The elevated starboard opening must stay clear throughout its full width.
+for v in mesh.vertices:
+    p = v.co
+    if (
+        p.x < -4.30
+        and p.z > 0.035
+        and -21.39999 < p.y < -18.60001
+    ):
+        raise RuntimeError("Geometry intrudes into the starboard opening")
 
 asset = bpy.data.objects.new("NorthboundRails", mesh)
 bpy.context.scene.collection.objects.link(asset)
@@ -1246,3 +1951,4 @@ asset["ship_coordinates"] = True
 asset["texture_resolution"] = 2048
 asset["starboard_gate_y_min"] = -21.4
 asset["starboard_gate_y_max"] = -18.6
+asset["weathering_seed"] = SEED
