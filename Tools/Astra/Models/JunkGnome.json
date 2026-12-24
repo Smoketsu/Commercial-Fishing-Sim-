@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Painted concrete garden gnome, 0.95 m high with its hat, base at 0. One mesh, one material.",
+  "tris": 9500,
+  "stats": {
+    "triangles": 9438,
+    "width_m": 0.452,
+    "depth_m": 0.395,
+    "height_m": 0.948,
+    "base_z_m": 0.0,
+    "texture_used": 0.603
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}
