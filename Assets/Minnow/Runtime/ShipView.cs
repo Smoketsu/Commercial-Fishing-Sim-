@@ -38,7 +38,7 @@ namespace Minnow
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
             "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump","CatchBucket","TunaRod","Gaff","TailRope","JonahCrab","JonahCrabFar",
             "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
-            "HeronHelm","HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
+            "HeronHull","HeronHullSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm","HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
             "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel",
             "Puffin","PuffinFar","HerringGull","HerringGullFar","Eider","EiderFar","Gannet","GannetFar","BaldEagle","BaldEagleFar","ArcticTern","ArcticTernFar",
@@ -347,6 +347,7 @@ namespace Minnow
         public void DeckLight(bool on)
         {
             workLight.enabled=on;
+            heron?.DeckLamps(on && Deck.Boat==Boat.BlueHeron);
             if(floods && (floodsOf!=Deck.Boat || floodsDim!=DimDeck)){ClearFloods();floods=null;}
             if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint,DimDeck?Floodlight.DimLux:Floodlight.DeckLux);floodsOf=Deck.Boat;floodsDim=DimDeck;}
             if(floods && floods.activeSelf!=on)floods.SetActive(on);

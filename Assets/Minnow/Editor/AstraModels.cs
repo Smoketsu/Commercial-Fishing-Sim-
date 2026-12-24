@@ -19,7 +19,7 @@ namespace Minnow.Editor
 
         // Models whose simple version (Tools/Quay/far_minnow.py) also casts the shadow of the detailed one. The number is the share of the
         // screen's height at which the two change places. Those versions differ by about 4 mm, under a pixel there: the mast at 16 m, the windlass at 9 m, the ring at 6 m.
-        static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"HeronHelm",.35f},{"NorthboundCabins",.35f},{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
+        static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"HeronHelm",.35f},{"HeronHull",.35f},{"HeronWheelhouse",.35f},{"HeronGantry",.35f},{"HeronRails",.35f},{"HeronMast",.35f},{"HeronNetGear",.16f},{"HeronWinchPower",.16f},{"HeronRescue",.16f},{"NorthboundCabins",.35f},{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
 
         void OnPreprocessTexture()
         {
@@ -37,7 +37,7 @@ namespace Minnow.Editor
             bool mask=assetPath.EndsWith("-Mask.png");           // metallic, occlusion, unused, smoothness
             importer.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
             importer.sRGBTexture=!normal && !mask;
-            bool net=assetPath.EndsWith("-Net.png");             // see-through netting of a far version
+            bool net=assetPath.EndsWith("-Net.png")||assetPath.EndsWith("Signs-Colour.png"); // see-through netting of a far version, or lettering
             importer.alphaSource=mask || net?TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
             importer.alphaIsTransparency=net;
             importer.maxTextureSize=4096;                        // Unity's own limit of 2048 would blur the largest models
@@ -87,17 +87,28 @@ namespace Minnow.Editor
                     material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
                     material.SetFloat("_EmissiveExposureWeight",1);
                 }
-                if(File.Exists(stem+"-Glow.png"))                // White where the model is a lamp, see Tools/Astra/cabin_glow.py.
+                if(File.Exists(stem+"-Glow.png"))                // The glass of its lamps in the colour of their light, see Tools/Astra/glow.py.
                 {
                     material.SetTexture("_EmissiveColorMap",Load<Texture2D>(stem+"-Glow.png"));
-                    material.SetColor("_EmissiveColor",new Color(1,.62f,.24f)*3500); // Nits, the warm white of the Northbound's other deck lights.
+                    material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
                     material.SetFloat("_EmissiveExposureWeight",1);
+                }
+                bool signs=name.EndsWith("Signs");               // flat cards of Tools/Astra/signs.py: lettering, whose clear parts show the wall
+                if(signs)
+                {
+                    material.SetFloat("_SurfaceType",1);material.SetFloat("_BlendMode",0); // see-through, with ordinary blending
+                    material.SetFloat("_EnableBlendModePreserveSpecularLighting",0); // otherwise the clear parts shine too
+                    material.SetFloat("_TransparentSortPriority",-48); // drawn before mist and rain, like Bell Bank's marks
                 }
                 HDMaterial.ValidateMaterial(material);
                 EditorUtility.SetDirty(material);
 
                 var copy=(GameObject)PrefabUtility.InstantiatePrefab(model); // temporary scene copy to save from
-                foreach(var part in copy.GetComponentsInChildren<Renderer>())part.sharedMaterial=material;
+                foreach(var part in copy.GetComponentsInChildren<Renderer>())
+                {
+                    part.sharedMaterial=material;
+                    if(signs)part.shadowCastingMode=ShadowCastingMode.Off;
+                }
                 if(Share.TryGetValue(name,out float share))AddSimple(copy,stem,material,share);
                 else if(File.Exists(stem+"-Far.fbx"))AddFar(copy,stem,path,material);
                 PrefabUtility.SaveAsPrefabAsset(copy,Output+"/"+name+".prefab");

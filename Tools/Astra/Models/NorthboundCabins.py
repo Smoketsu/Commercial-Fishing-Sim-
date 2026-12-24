@@ -1132,6 +1132,8 @@ def gathered_curtain(s, cy, width, cz, tie_y, tie_width):
             zz = lower_z * (1.0 - f) + (rod_z + 0.007) * f
             zz += (1.0 - f) ** 3 * (0.010 * sin(t + phase) +
                                      0.005 * sin(4.8 * q + phase))
+            xx -= 0.045 * (1.0 - f)            # the hem hangs clear of mattress and blanket
+            zz -= 0.030 * (1.0 - f) ** 4       # and ends behind the bed rail
             row.append((s * (xx - 0.0045), yy, zz))
             inner.append((s * (xx + 0.0045), yy, zz))
         front.append(row)
