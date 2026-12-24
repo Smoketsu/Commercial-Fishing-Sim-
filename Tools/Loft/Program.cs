@@ -110,15 +110,33 @@ var tray=AtRest(kit.Parts["Tray"]);
 if(MathF.Abs(tray.Min(v=>v.Y)+IceStation.Tray.Y-IceStation.Seat)>.0001f)
     throw new Exception("Unsupported tray");
 var load=tray.Concat(AtRest(kit.Parts["TrayCap"])).Concat(AtRest(kit.Parts["Flakes"])).ToList();
-var specimen=new[]{"Mackerel","Peduncle","Fork"}.SelectMany(k=>AtRest(kit.Parts[k])).ToArray();
-float last=float.MinValue;
-for(int k=0;k<4;k++)
+// The points of a painted fish, 1 long with its nose at the origin and toward +Z, as FishBake reads them.
+static Vector3[] Painted(string species)
 {
-    var fish=specimen.Select(p=>IceStation.Fish(k)+new Vector3(p.Y,-p.X,p.Z)).ToArray();
-    if(fish.Min(p=>p.X)<=last || fish.Min(p=>p.Y)<-.0416f || fish.Max(p=>MathF.Abs(p.X))>=.26f ||
-       fish.Max(p=>MathF.Abs(p.Z))>=.32f) throw new Exception($"Fish {k} clips neighbour or tray");
-    last=fish.Max(p=>p.X);
-    load.AddRange(fish);
+    var root=Path.GetDirectoryName(typeof(Loft).Assembly.Location)!;
+    while(!Directory.Exists(Path.Combine(root,"Assets")))root=Path.GetDirectoryName(root)!;
+    using var r=new BinaryReader(File.OpenRead(Path.Combine(root,"Assets/Minnow/Marine/Art",species+".bytes")));
+    int count=r.ReadInt32();r.ReadInt32();r.ReadBytes(14*12);
+    var points=new Vector3[count];
+    for(int i=0;i<count;i++){float x=r.ReadSingle(),y=r.ReadSingle(),z=r.ReadSingle();points[i]=new Vector3(z,y,-x);r.ReadBytes(24);}
+    return points;
+}
+var specimen=Painted("AtlanticMackerel").Concat(Painted("AtlanticPollock")).ToArray(); // Together, so that both fit.
+// Four fish of any size lie inside the tray. big: length of the largest fish that goes in it, a pollock of 1.5 times the usual .483 m.
+const float usual=.42f,big=.725f;
+float under=AtRest(kit.Parts["TrayCap"]).Where(v=>MathF.Abs(v.X)<.29f).Min(v=>v.Y); // Lower side of the cover.
+foreach(var size in new[]{new[]{usual,usual,usual,usual},new[]{usual/2,usual/2,usual/2,usual/2},new[]{big,usual/2,usual*1.2f,usual},new[]{big,big,big,big}})
+{
+    float last=float.MinValue;
+    for(int k=0;k<4;k++)
+    {
+        var fish=specimen.Select(p=>IceStation.Fish(k,size[0],size[1],size[2],size[3])+new Vector3(p.Y,-p.X,p.Z)*size[k]).ToArray();
+        if(fish.Min(p=>p.Y)<-.0416f || fish.Max(p=>p.Y)>=under || fish.Max(p=>MathF.Abs(p.X))>=.30f || fish.Max(p=>MathF.Abs(p.Z))>=.40f ||
+           fish.Min(p=>p.X)<=last && size[3]<big) // Only a tray full of the very largest is too tight for them to lie clear of each other.
+            throw new Exception($"Fish {k} of {size[k]} m clips neighbour, tray or cover: {fish.Min(p=>p.X)-last} {fish.Min(p=>p.Y)} {fish.Max(p=>p.Y)-under} {fish.Max(p=>MathF.Abs(p.X))} {fish.Max(p=>MathF.Abs(p.Z))}");
+        last=fish.Max(p=>p.X);
+        load.AddRange(fish);
+    }
 }
 if(load.Any(v=>MathF.Abs(v.X)>=IceStation.Width/2 || MathF.Abs(v.Z)>=IceStation.Length/2))
     throw new Exception("Load exceeds opening");

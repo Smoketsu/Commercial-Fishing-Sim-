@@ -281,7 +281,7 @@ namespace Minnow
                 var facing=mine?Quaternion.LookRotation(Vector3.ProjectOnPlane(eye.forward,hull.up),hull.up):hull.rotation*Quaternion.Euler(0,who.Yaw,0);
                 // Others hold it at the waist like a tray of fish. This player's own is a little higher, or it is out of view.
                 loads[seat].SetPositionAndRotation(mine?eye.position+facing*new Vector3(0,-.5f,.75f):hull.TransformPoint(who.Pos.U())+facing*new Vector3(0,who.Height-.73f,.56f),facing);
-                Vector3 left=loads[seat].TransformPoint(new Vector3(-.29f,0,-.1f)),right=loads[seat].TransformPoint(new Vector3(.29f,0,-.1f)); // Hands on its sides.
+                Vector3 left=loads[seat].TransformPoint(new Vector3(-.33f,.06f,-.1f)),right=loads[seat].TransformPoint(new Vector3(.33f,.06f,-.1f)); // Hands on its sides.
                 if(mine){Tray=true;grips[0]=left;grips[1]=right;}
                 else view.ReachRod(seat,left,right);
             }

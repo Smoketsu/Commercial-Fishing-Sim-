@@ -368,7 +368,8 @@ namespace Minnow
                 live.Follow(t.Ship,1);
                 byte[] data=ShipPacket.Write(t.Ship,1);
                 most=Math.Max(most,data.Length);
-                if(tick%4==1)Check(guest.Read(data),"guest reads the deck");
+                if(tick%4==1)Check(guest.Read(data) && guest.Plant.Trawl.Loose.Select(f=>f.Mark).SequenceEqual(t.Ship.Trawl.Loose.Select(f=>f.Mark)) &&
+                    guest.Plant.Trawl.Bench.SequenceEqual(t.Ship.Trawl.Bench) && guest.Plant.Trawl.BenchKind==t.Ship.Trawl.BenchKind,"guest reads the deck, every fish at its size");
                 for(int i=0;i<crew;i++)
                 {
                     t.Inputs[i]=hands[i].Step(tick,t.W.Crew[i],i==0?live:guest,i,out var job,out bool alt);

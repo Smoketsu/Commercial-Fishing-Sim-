@@ -285,11 +285,8 @@ namespace Minnow
                     return self.Gloves!=0 ? "E  Put down gloves":"E  Put on gloves";
                 if(raised && CanReceive(self)) return self.Gloves!=0 ? "Hands up    /    Grip gloves":"Hands up";
                 int loose=fish.ClosestFish(self.Pos,latest.Cargo);
-                if(loose>=0)
-                {
-                    PinWorld(display.Hull.World(fish.At(loose).Point).U()+Vector3.up*.17f,fish.At(loose).Pollock?"Pollock":"Mackerel",seaGlass);
-                    return "R  Pick up fish";
-                }
+                pickFish=loose;
+                if(loose>=0)return "R  Pick up fish";
                 if(CanReceive(self))
                     for(int j=0;j<6;j++) if(fish.At(j).Phase==RodPhase.Thrown) return "Hold LMB   Catch";
                 if(Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.Ice && h.Count==0 && !WorkingRail(self))

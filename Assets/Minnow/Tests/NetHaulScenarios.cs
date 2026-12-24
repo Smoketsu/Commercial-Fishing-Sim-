@@ -344,7 +344,7 @@ namespace Minnow
             var list=(List<NetHaul.Fish>)b.Kit.All; // Add loose fish directly, as playing five sets would take minutes.
             for(int i=0;i<HaulState.MostLoose+20;i++)list.Add(new NetHaul.Fish{Group=one.Group,Sample=100+i,Kind=one.Kind,At=Berth.Deck,Spot=one.Spot});
             int loose=b.Kit.Count(Berth.Deck);
-            Check(HaulState.From(b.Kit,1,0).Write().Length==HaulState.MostBytes,"message stays within its limit");
+            Check(HaulState.From(b.Kit,1,0).Write().Length<=HaulState.MostBytes,"message stays within its limit");
             b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Pick) && b.Kit.Count(Berth.Deck)<loose,"fish past the limit can still be picked up");
         }
 
@@ -371,10 +371,14 @@ namespace Minnow
             var seen=HaulState.Read(HaulState.From(b.Kit,9,4).Write());
             Check(seen.Tick==9 && seen.Sea==4 && seen.OnDeck.Count==spilled && seen.Pocket==b.Kit.Count(Berth.Pocket) &&
                 seen.InWell==b.Kit.Count(Berth.Well),"guest copy");
+            FishMark[] Marks(Berth at)=>b.Kit.All.Where(f=>f.At==at).OrderBy(f=>f.Kind!=MarketFish.Herring).Select(b.Kit.Mark).ToArray();
+            Check(Marks(Berth.Well).Select((m,i)=>m.Bits==seen.Mark(Berth.Well,i).Bits).All(same=>same) &&
+                Marks(Berth.Pocket).Select((m,i)=>m.Bits==seen.Mark(Berth.Pocket,i).Bits).All(same=>same) &&
+                Marks(Berth.Deck).SequenceEqual(seen.OnDeck.Select(f=>f.Mark)),"a guest sees every fish at its size");
             // The largest message still reaches guests whole.
             var most=HaulState.From(b.Kit,9,4);
             while(most.OnDeck.Count<HaulState.MostLoose)most.OnDeck.Add(new HaulState.Loose{Kind=MarketFish.Herring,Spot=WellFeet});
-            Check(most.Write().Length==HaulState.MostBytes && HaulState.Read(most.Write()).OnDeck.Count==HaulState.MostLoose,"largest guest copy");
+            Check(most.Write().Length<=HaulState.MostBytes && HaulState.Read(most.Write()).OnDeck.Count==HaulState.MostLoose,"largest guest copy");
             var look=b.W.Crew[1];look.Yaw=270;look.Pitch=40;
             string words=HaulGuide.Find(look,seen,1,0,true,out var use,out var take,out _);
             Check(words!=null && take==HaulAct.Take && use!=HaulAct.None,"prompt at the well: "+words);

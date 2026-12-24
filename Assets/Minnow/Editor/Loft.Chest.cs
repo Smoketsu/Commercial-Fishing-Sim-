@@ -56,7 +56,7 @@ namespace Minnow.Editor
             Ring(liner,.705f,.411f,.071f);
             Ring(White,IceStation.Rim,.359f,.049f);
             Ring(liner,.694f,IceStation.Width/2,IceStation.Corner);
-            Ring(liner,.505f,.341f,.043f);
+            Ring(liner,.427f,.341f,.043f);
             Cap(liner);
             foreach(int s in Sides)
             {
@@ -100,21 +100,21 @@ namespace Minnow.Editor
             // Keep the centre clear above the ice bed for the removable tray.
             var rng=new System.Random(487);
             float R()=>(float)rng.NextDouble();
-            Ring("A7CBD0",.519f,.336f,.05f);
-            Ring(liner,.545f,.337f,.05f);
+            Ring("A7CBD0",.441f,.336f,.05f);
+            Ring(liner,.467f,.337f,.05f);
             Cap("B9D7DF");
             // Moulded runners carry the tray. Low crushed ice beneath, larger wet
             // fragments in the two end wells. Every fragment roots in the bed.
             foreach(int s in Sides)
-                Bevel(liner,x+.209f*s,IceStation.Seat-.021f,z,.031f,.042f,.668f,.005f);
+                Bevel(liner,x+.209f*s,IceStation.Seat-.021f,z,.031f,.042f,.828f,.005f);
             for(int i=0;i<388;i++)
             {
                 bool well=i>=202;
-                float u=.573f*(R()-.5f),v=well ? (i%2==0 ? 1:-1)*(.416f+.074f*R()):.66f*(R()-.5f);
+                float u=.573f*(R()-.5f),v=well ? (i%2==0 ? 1:-1)*(.455f+.04f*R()):.8f*(R()-.5f);
                 float a=R()*PI, r=.017f+.019f*R();
                 V across=P(Cos(a),0,Sin(a)),along=V.Cross(across,Y);
                 float height=well ? .025f+.067f*R():.012f+.021f*R();
-                V c=P(x+u,.541f+height*.5f,z+v);
+                V c=P(x+u,.463f+height*.5f,z+v);
                 Beam(i%5==0 ? White:i%2==0 ? "A7CBD0":"B9D7DF",c,
                     r*across+.004f*Y,(height*.5f+.002f)*Y-.004f*across,along*.021f);
             }

@@ -281,7 +281,12 @@ namespace Minnow
             if(h.Kind!=Species.Cod && h.Kind!=Species.Halibut)return;
             var body=h.Kind==Species.Cod?cod[i]:halibut[i];
             var hang=hull.rotation*Quaternion.Euler(0,0,90); // Nose up, hanging from the hook.
-            float half=h.Kind==Species.Cod?.36f:.55f;        // Half the fish's length in metres.
+            var mark=h.Mark(s.Tick);                         // Its size and freshness.
+            float size=mark.Scale;
+            float half=(h.Kind==Species.Cod?.36f:.55f)*size; // Half the fish's length in metres.
+            float under=(h.Kind==Species.Cod?.068f:.045f)*size; // From its middle down to its lower side, metres.
+            body.localScale=Vector3.one*size;
+            bool own=false;                                  // It is in this player's hands.
             switch(h.Cargo)
             {
                 case Cargo.None:
@@ -291,23 +296,25 @@ namespace Minnow
                 // A lifted fish lies along the side rail just aft of the hauler, on top of the rod holder there (1.044 m up),
                 // and stays there until someone picks it up. Over the controls, the hauler's lever stuck up through it.
                 case Cargo.Tray:
-                case Cargo.Cradle when s.Stage==Stage.Supported:Lay(body,hull.TransformPoint(new Vector3(-2.25f,h.Kind==Species.Cod?1.12f:1.09f,-2.82f-half)),hull.rotation*Quaternion.Euler(0,90,0));break;
+                case Cargo.Cradle when s.Stage==Stage.Supported:Lay(body,hull.TransformPoint(new Vector3(-2.25f,1.05f+under,-2.82f-half)),hull.rotation*Quaternion.Euler(0,90,0));break;
                 case Cargo.Cradle:Lay(body,line-hull.up*(.2f+half),hang);break;
-                case Cargo.Table:Lay(body,hull.TransformPoint(IceStation.Opening.U()+Y*.1f),hull.rotation*Quaternion.Euler(0,90,0));break;
-                case Cargo.Dropped:Lay(body,hull.TransformPoint(h.Drop.U()+Y*.07f),hull.rotation*Quaternion.Euler(0,37*i,0));break;
+                case Cargo.Table:Lay(body,hull.TransformPoint(IceStation.Opening.U()+Y*(.035f+under)),hull.rotation*Quaternion.Euler(0,90,0));break;
+                case Cargo.Dropped:Lay(body,hull.TransformPoint(h.Drop.U()+Y*(.004f+under)),hull.rotation*Quaternion.Euler(0,37*i,0));break;
                 case Cargo.Hands:
                     if(h.HeldBy<1 || h.HeldBy>6)break;
                     var who=world.At(h.HeldBy-1); // Crew member carrying it.
                     if(who.Id==0)break;
-                    bool mine=who.Id==me;
+                    bool mine=own=who.Id==me;
                     var facing=Facing(who,mine?eye:null);
-                    if(mine)Lay(body,eye.position+facing*new Vector3(0,-.42f,.65f),facing*Quaternion.Euler(-18,0,0));
+                    if(mine)Lay(body,eye.position+facing*new Vector3(0,-.42f-.08f*(size-1),.65f+.2f*Mathf.Max(0,size-1)),facing*Quaternion.Euler(-18,0,0));
                     else Lay(body,hull.TransformPoint(who.Pos.U())+facing*new Vector3(0,1.05f,.46f),facing);
                     // Hands under it, half way between its middle and each end. Its nose points to the right.
-                    float under=h.Kind==Species.Cod?.068f:.045f; // From its middle down to its lower side, metres.
-                    Hold(h.HeldBy-1,mine,true,facing,body.position-body.right*(half*.5f)-body.up*(under+.03f),body.position+body.right*(half*.5f)-body.up*(under+.03f),Y);
+                    float reach=Mathf.Min(half*.5f,.3f); // No wider than the arms go.
+                    Hold(h.HeldBy-1,mine,true,facing,body.position-body.right*reach-body.up*(under+.03f),body.position+body.right*reach-body.up*(under+.03f),Y);
                     break;
             }
+            if(body.gameObject.activeSelf && h.Cargo!=Cargo.None)
+                view.Sights.Add(body.position+body.right*half,body.position-body.right*half,h.Kind==Species.Cod?MarketFish.Cod:MarketFish.Halibut,mark,own);
         }
     }
 }

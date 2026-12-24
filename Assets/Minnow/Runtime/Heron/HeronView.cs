@@ -233,6 +233,7 @@ namespace Minnow.Heron
         }
         public System.Func<Vector3,float> SeaLevel; // Height of the drawn sea at a world point. Null in the practice scene.
         public System.Func<string,Transform,Vector3,float,Transform> AddGear; // Copies a detailed model, see ShipView. Null in the practice scene.
+        public FishSights Fish; // Where the fish it draws are listed. Null in the practice scene.
         TrawlView trawl;                      // Built when a boat with a trawl is first drawn. The practice scene has none.
         void Gear(HeronWatch w)
         {
@@ -260,7 +261,7 @@ namespace Minnow.Heron
             net.localScale=Vector3.one*(w.NetPhase==1?1-w.NetTime/shoot:w.NetPhase==3?w.NetTime/haul:1);
             bool raw=w.Raw>0&&!(w.Trawl!=null&&w.Trawl.Table.Busy); // Fish waits on the sorting table. TrawlView draws shrimp there.
             Set(parts["shoal"],raw?-2.38f:-2.08f,1.008f,raw?5.17f:w.Sorted>0?6.67f:8.17f);
-            Visible("shoal",raw||w.Sorted+w.Cut>0&&!(w.Trawl!=null&&w.Trawl.ShrimpNext)); // TrawlView draws shrimp on the benches too.
+            Visible("shoal",(w.Trawl==null||w.Trawl.Bench.Count==0)&&(raw||w.Sorted+w.Cut>0&&!(w.Trawl!=null&&w.Trawl.ShrimpNext))); // TrawlView draws the real fish and the shrimp of a box.
             bool stop=w.Locked||w.Damage||w.Fault!=0||!w.Power;
             Visible("light0",stop);Visible("light1",!stop&&!w.CanFeed);Visible("light2",w.CanFeed);
             Visible("slot0",w.Waiting>0);Visible("slot1",w.Waiting>1);
@@ -306,7 +307,7 @@ namespace Minnow.Heron
             Power(w.Power);
             Gear(w);Cargo(w);
             if(w.Trawl!=null){
-                trawl??=new TrawlView(deck,paint,AddGear);
+                trawl??=new TrawlView(deck,paint,AddGear,Fish);
                 trawl.Show(w,me,yaw,pitch,SeaLevel);
             }
             if(me<0||!w.Crew[me].Active) // Off the deck the loop below never reaches the arms.

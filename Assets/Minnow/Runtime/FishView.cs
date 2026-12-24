@@ -15,6 +15,7 @@ namespace Minnow
             [System.NonSerialized] public RailPlayback playback;
             [System.NonSerialized] public float dragAngle;
             [System.NonSerialized] public int look; // Which species fish shows now. See Look.
+            [System.NonSerialized] public float size=1; // Drawn size of the fish against the usual one. It grows to its real size after the bite.
             [System.NonSerialized] Renderer[] scales;
             [System.NonSerialized] MaterialPropertyBlock tint;
             [System.NonSerialized] bool brightened;
@@ -45,6 +46,7 @@ namespace Minnow
             public Material paint;
         }
         public Skin[] near,light;               // Mackerel, Atlantic pollock, Alaska pollock and salmon: close by, and the simple ones of a school. Null in an older scene.
+        public const float Mackerel=.42f;      // Length of the mackerel model from nose to tail, metres.
         public const float PollockSize=1.15f;   // A pollock's length against a mackerel's. Makes it 48 cm.
         const float SalmonSize=1.43f;           // The same for a salmon. Makes it 60 cm.
         const int Salmon=3;                     // Its place in near and light.
@@ -67,8 +69,10 @@ namespace Minnow
             var skin=skins[look];
             void Put(MeshFilter part,Mesh mesh){part.sharedMesh=mesh;part.GetComponent<Renderer>().sharedMaterial=skin.paint;}
             Put(Trunk(fish,rear),skin.body);Put(rear.GetComponent<MeshFilter>(),skin.stalk);Put(fork.GetComponent<MeshFilter>(),skin.fin);
-            fish.localScale=Vector3.one*(look==0?1:look==Salmon?SalmonSize:PollockSize);
+            fish.localScale=Vector3.one*Long(look);
         }
+        static float Long(int look)=>look==0?1:look==Salmon?SalmonSize:PollockSize; // Length of a usual fish of this species against a mackerel's.
+        static MarketFish Kind(bool pollock)=>pollock?MarketFish.Pollock:MarketFish.Mackerel;
         public Rig[] rods=new Rig[6];
         public Transform[] schools=new Transform[3];
         public Transform[] lids=new Transform[6],batch=new Transform[4];
@@ -130,13 +134,21 @@ namespace Minnow
             crate.SetPositionAndRotation(hull.TransformPoint(pos),hull.rotation*rot);
             contents.gameObject.SetActive(h.Stage==Pack.Closed);
             ice.gameObject.SetActive(h.Stage==Pack.Iced);
+            // Length of fish k in the tub, metres. An empty place counts as a usual mackerel.
+            float Span(int k)=>Mackerel*(k<h.Count?Long(Look(h.Pollock(k)))*h.Mark(k).Scale:1);
+            float l0=Span(0),l1=Span(1),l2=Span(2),l3=Span(3);
+            bool open=world.Ice!=0 || h.Carrier!=0; // Nobody can read a fish through the lid.
             for(int k=0;k<4;k++)
             {
-                bool lies=k<h.Count && h.Stage!=Pack.Closed;
+                bool lies=k<h.Count && h.Stage!=Pack.Closed,came=!batch[k].gameObject.activeSelf; // came: it was not there in the last frame.
                 batch[k].gameObject.SetActive(lies);
                 if(!lies)continue;
+                var bed=IceStation.Fish(k,l0,l1,l2,l3).U(); // The others make room for a big one.
+                batch[k].localPosition=came?bed:Vector3.Lerp(batch[k].localPosition,bed,1-Mathf.Exp(-8*Time.deltaTime));
                 var rear=batch[k].Find("Peduncle");
                 Wear(near,batch[k],rear,rear.Find("Fork"),ref tubLook[k],Look(h.Pollock(k)));
+                batch[k].localScale=Vector3.one*(Span(k)/Mackerel);
+                if(open)view.Sights.Add(batch[k].position,batch[k].TransformPoint(Vector3.back*Mackerel),Kind(h.Pollock(k)),h.Mark(k));
             }
         }
 
@@ -212,9 +224,12 @@ namespace Minnow
             // A fish on the hook knows what it is. One that only looks at the bait is of the school it came from.
             Wear(near,rig.fish,rig.rear,rig.fork,ref rig.look,Look(catchState.Fish!=0 ? catchState.Pollock:
                 catchState.Source>=0 && Banks.Kind(world.Fishing.Centre(catchState.Source))==StockKind.Pollock));
+            rig.size=catchState.Fish==0 ? 1:Mathf.MoveTowards(rig.size,world.Fishing.Mark(catchState).Scale,Time.deltaTime);
+            float whole=Long(rig.look)*rig.size;                   // Its length against a usual mackerel's.
+            rig.fish.localScale=Vector3.one*whole;
             if(catchState.Handling)
             {
-                DrawCatch(rig,catchState,i,view,world,eye,me,time);
+                DrawCatch(rig,catchState,i,view,world,eye,me,time,whole);
             }
             else if(r.Fish!=0)
             {
@@ -257,8 +272,10 @@ namespace Minnow
             Disturb(rig,water,time,ocean);
         }
 
-        void DrawCatch(Rig rig,Rod r,int rail,ShipView view,Snapshot world,Transform eye,ulong me,float time)
+        // whole: length of the fish against a usual mackerel's.
+        void DrawCatch(Rig rig,Rod r,int rail,ShipView view,Snapshot world,Transform eye,ulong me,float time,float whole)
         {
+            float more=whole-1,big=Mathf.Max(0,more); // How much larger it is than the one these places are made for.
             var pose=new CatchPose(r,rail,time,r.Timer*Motor.Dt);
             var basis=view.hull;
             Vector3 centre=Vector3.zero;
@@ -268,10 +285,10 @@ namespace Minnow
                 if(r.Owner==me)
                 {
                     basis=eye;
-                    centre=new Vector3(0,-.155f,.516f)+CarryOffset(world,r.Owner)+FishGrip.Shift(r).U();
+                    centre=new Vector3(0,-.155f-.04f*more,.516f+.16f*big)+CarryOffset(world,r.Owner)+FishGrip.Shift(r).U();
                     SettleGrip(rail,r,basis,ref centre,ref body);
-                    right.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(.098f,-.019f,0)),eye.rotation*Quaternion.Euler(0,84,0));
-                    left.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(-.083f,-.015f,0)),eye.rotation);
+                    right.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(.098f*(1+more*.5f),-.019f-.04f*more,0)),eye.rotation*Quaternion.Euler(0,84,0));
+                    left.SetPositionAndRotation(eye.TransformPoint(centre+new Vector3(-.083f*(1+more*.5f),-.015f-.04f*more,0)),eye.rotation);
                     // Both palms under the fish, fingers up its far side.
                     Hold(1,right,Quaternion.Euler(0,-84,0)*new Vector3(0,.3f,1),Quaternion.Euler(0,-84,0)*Vector3.right,.05f,.4f,eye);
                     Hold(0,left,new Vector3(0,.3f,1),Vector3.left,.05f,.4f,eye);
@@ -280,9 +297,9 @@ namespace Minnow
                 {
                     if(world.At(j).Id!=r.Owner) continue;
                     basis=view.sailors[j];
-                    centre=new Vector3(0,1.23f,.49f)+CarryOffset(world,r.Owner)+FishGrip.Shift(r).U();
+                    centre=new Vector3(0,1.23f,.49f+.08f*big)+CarryOffset(world,r.Owner)+FishGrip.Shift(r).U();
                     SettleGrip(rail,r,basis,ref centre,ref body);
-                    view.ReachRod(j,basis.TransformPoint(centre-Vector3.right*.084f),basis.TransformPoint(centre+Vector3.right*.098f));
+                    view.ReachRod(j,basis.TransformPoint(centre-new Vector3(.084f*(1+more*.5f),.04f*more,0)),basis.TransformPoint(centre+new Vector3(.098f*(1+more*.5f),-.04f*more,0)));
                     break;
                 }
             }
@@ -290,15 +307,16 @@ namespace Minnow
             {
                 receipts[rail]=new Receipt{Fish=r.Fish,Next=r.Revision+1,Epoch=epoch,
                     Incoming=true,Centre=r.Point.U(),Body=body};
-                rig.fish.SetPositionAndRotation(pose.Mouth.U(),body);
+                rig.fish.SetPositionAndRotation(pose.Mouth.U()+body*Vector3.forward*(.19f*more),body);
             }
             else
             {
-                Vector3 mouth=r.Phase==RodPhase.Held ? centre+body*(.19f*Vector3.forward):pose.Mouth.U();
+                Vector3 mouth=r.Phase==RodPhase.Held ? centre+body*(.19f*whole*Vector3.forward):pose.Mouth.U()+body*Vector3.forward*(.19f*more)+Vector3.up*(.049f*more); // A thicker one lies higher on the deck.
                 rig.fish.SetPositionAndRotation(basis.TransformPoint(mouth),basis.rotation*body);
             }
             rig.rear.localRotation=pose.Rear.U();
             rig.fork.localRotation=pose.Fin.U();
+            view.Sights.Add(rig.fish.position,rig.fish.TransformPoint(Vector3.back*Mackerel),Kind(r.Pollock),world.Fishing.Mark(r),r.Phase==RodPhase.Held && r.Owner==me);
         }
 
         // Closes one of your own hands round at. side: 0 left, 1 right. forward, thumb: see GloveHand.Grasp, but in at's own frame.

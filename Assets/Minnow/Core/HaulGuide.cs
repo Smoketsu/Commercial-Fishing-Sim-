@@ -9,9 +9,10 @@ namespace Minnow
     // Guests are not told how many fish are in the ring until the pocket is alongside.
     public sealed class HaulState
     {
-        public struct Loose{public MarketFish Kind;public V Spot;} // A fish lying on deck.
+        public struct Loose{public MarketFish Kind;public FishMark Mark;public V Spot;} // A fish lying on deck. Mark: its size and freshness.
         public const int MostLoose=60;                 // Loose fish one message can list. Later ones appear as earlier ones are picked up.
-        public const int MostBytes=44+13*MostLoose;    // Largest message: 44 bytes, and 13 for each loose fish. Fits one network packet.
+        public const int MostMarks=NetHaul.MostFish+NetHaul.ScoopFish+NetHaul.WellFish+6*NetHaul.ScoopFish; // Fish in every other place at once.
+        public const int MostBytes=44+MostMarks+14*MostLoose; // Largest message: 44 bytes, 14 for each loose fish and one for each other. Fits one network packet.
         public int Tick;                    // Host tick when this was written. Zero means nothing received.
         public int Sea;                     // Trial epoch this belongs to. Older than the world means ignore it.
         public HaulPhase Phase;
@@ -28,6 +29,15 @@ namespace Minnow
         public readonly byte[] Held=new byte[6];                 // Fish in each crew slot's arms.
         public readonly MarketFish[] HeldKind=new MarketFish[6]; // and their kind.
         public readonly List<Loose> OnDeck=new List<Loose>();
+        readonly List<FishMark> marks=new List<FishMark>(); // Size and freshness of the fish in the pocket, the scoop, the well and each crew slot's arms, in that order. Herring come first in each place.
+        // The mark of fish i in one place. seat: crew slot, for Berth.Held.
+        public FishMark Mark(Berth at,int i,int seat=0)
+        {
+            if(at>Berth.Pocket)i+=Pocket;
+            if(at>Berth.Scoop)i+=Scoop;
+            if(at>Berth.Well){i+=InWell;for(int k=0;k<seat;k++)i+=Held[k];}
+            return i<marks.Count?marks[i]:new FishMark(FishMark.Usual,0);
+        }
         public int Room(MarketFish kind)=>kind==MarketFish.Herring?RoomHerring:RoomBig;
         public int InWell=>Big+Herring;
 
@@ -43,7 +53,15 @@ namespace Minnow
                 Escaped=(byte)(phase>=HaulPhase.Gathering?Math.Min(255,h.Escaped):0),
                 Powered=h.Powered,Overboard=h.Overboard,Spare=(short)h.Spare};
             for(int i=0;i<6;i++){s.Held[i]=(byte)h.Held(i);s.HeldKind[i]=h.HeldKind(i);}
-            foreach(var f in h.All)if(f.At==Berth.Deck && s.OnDeck.Count<MostLoose)s.OnDeck.Add(new Loose{Kind=f.Kind,Spot=f.Spot});
+            foreach(var f in h.All)if(f.At==Berth.Deck && s.OnDeck.Count<MostLoose)s.OnDeck.Add(new Loose{Kind=f.Kind,Mark=h.Mark(f),Spot=f.Spot});
+            void Note(Berth at,int seat=0) // Adds the marks of one place, herring first.
+            {
+                foreach(bool herring in new[]{true,false})
+                    foreach(var f in h.All)if(f.At==at && (at!=Berth.Held || f.Seat==seat) && f.Kind==MarketFish.Herring==herring)s.marks.Add(h.Mark(f));
+            }
+            if(seen)Note(Berth.Pocket);
+            Note(Berth.Scoop);Note(Berth.Well);
+            for(int i=0;i<6;i++)Note(Berth.Held,i);
             return s;
         }
         public byte[] Write()
@@ -53,8 +71,9 @@ namespace Minnow
             w.Write(PocketHerring);w.Write(ScoopHerring);w.Write(Lift);w.Write(Sway);w.Write(Boxes);w.Write(IcedBig);w.Write(IcedHerring);w.Write(RoomBig);w.Write(RoomHerring);
             w.Write(Escaped);w.Write(Powered);w.Write(Overboard);w.Write(Spare);
             for(int i=0;i<6;i++){w.Write(Held[i]);w.Write((byte)HeldKind[i]);}
+            foreach(var m in marks)w.Write(m.Bits); // The counts above say how many.
             w.Write((byte)OnDeck.Count);
-            foreach(var f in OnDeck){w.Write((byte)f.Kind);w.Write(f.Spot.X);w.Write(f.Spot.Y);w.Write(f.Spot.Z);}
+            foreach(var f in OnDeck){w.Write((byte)f.Kind);w.Write(f.Mark.Bits);w.Write(f.Spot.X);w.Write(f.Spot.Y);w.Write(f.Spot.Z);}
             return buffer.ToArray();
         }
         public static HaulState Read(byte[] data)
@@ -65,8 +84,11 @@ namespace Minnow
                 IcedBig=r.ReadByte(),IcedHerring=r.ReadByte(),RoomBig=r.ReadByte(),RoomHerring=r.ReadByte(),
                 Escaped=r.ReadByte(),Powered=r.ReadBoolean(),Overboard=r.ReadBoolean(),Spare=r.ReadInt16()};
             for(int i=0;i<6;i++){s.Held[i]=r.ReadByte();s.HeldKind[i]=(MarketFish)r.ReadByte();}
+            int count=s.Pocket+s.Scoop+s.InWell; // Fish that are not on deck.
+            foreach(int n in s.Held)count+=n;
+            for(;count>0;count--)s.marks.Add(new FishMark(r.ReadByte()));
             for(int n=r.ReadByte();n>0;n--)
-                s.OnDeck.Add(new Loose{Kind=(MarketFish)r.ReadByte(),Spot=new V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle())});
+                s.OnDeck.Add(new Loose{Kind=(MarketFish)r.ReadByte(),Mark=new FishMark(r.ReadByte()),Spot=new V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle())});
             return s;
         }
     }

@@ -15,6 +15,7 @@ namespace Minnow.Heron
         public float Yaw;         // Way the nose points, radians from forward.
         public int Fall;          // Ticks since it went over the hatch, 0 while it lies on deck.
         public StockKind Kind;
+        public FishMark Mark;     // Its size and freshness.
     }
     public struct Pusher
     {
@@ -66,9 +67,12 @@ namespace Minnow.Heron
         readonly int[] nextThrow=new int[6];           // Plant tick at which each crew slot may throw again.
         Bed bed=new Bed();
         int bags,opened;                               // Bags opened so far, and the plant tick of the last untying.
+        int now;                                       // Trip tick of the last step, for the age of the fish on deck.
 
         public bool On;                                // The trawl is on the drum. Otherwise the ring net is.
         public bool ShrimpNext;                        // The next box to gut, or to ice when none is left to gut, holds shrimp. For drawing the benches.
+        public MarketFish BenchKind;                   // The fish of the next box to sort, gut or ice, for drawing the benches. 0 when there is none.
+        public readonly List<FishMark> Bench=new List<FishMark>(); // Its fish: their size and freshness.
         public bool Shrimping;                         // It is the shrimp net. Only with On.
         public float Deep {get;private set;}           // Depth of the shrimp net, metres.
         public bool Snagged {get;private set;}         // It is stuck in the mud and catches nothing until it lifts off.
@@ -243,9 +247,10 @@ namespace Minnow.Heron
             if(!bed.TrySpill(new Tag(bags,deck.Count,Origin.Trawl),at,speed,yaw))throw new InvalidOperationException("No place for a fish on deck");
             deck.Add(fish);
         }
-        // One tick on deck. packed: called with each box that is ready for the sorting table.
-        internal void Step(HeronWatch w,Action<FishLot> packed)
+        // One tick on deck. packed: called with each box that is ready for the sorting table. clock: trip tick.
+        internal void Step(HeronWatch w,Action<FishLot> packed,int clock)
         {
+            now=clock;
             if(Open && (w.Tick-opened)%10==1)
                 for(int lane=0;lane<7 && net.Count>0;lane++) // Side by side, spaced as in the deck practice.
                 {
@@ -291,7 +296,8 @@ namespace Minnow.Heron
             {
                 var f=bed.At(i);
                 if(!deck[i].Gone)
-                    Loose.Add(new DeckFish{Slot=i,At=f.Center,Yaw=MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y),Fall=f.FallTicks,Kind=deck[i].Kind});
+                    Loose.Add(new DeckFish{Slot=i,At=f.Center,Yaw=MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y),Fall=f.FallTicks,Kind=deck[i].Kind,
+                        Mark=new FishMark(FishMark.Roll(deck[i].School,deck[i].Index),FishMark.GradeAt(deck[i].Air,-1,now))});
             }
         }
         // Four fish of one school make a box. The last ones of a school go in a part box.
@@ -351,7 +357,7 @@ namespace Minnow.Heron
             }
         }
 
-        // ---- Packet: 18 bytes, 8 for each loose fish, and the sorting table. ----
+        // ---- Packet: 20 bytes, 9 for each loose fish, 1 for each on the bench, and the sorting table. ----
         internal void Write(BinaryWriter w)
         {
             w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)|(Blocked?16:0)|(Shrimping?32:0)|(Snagged?64:0)|(taut?128:0)));w.Write((byte)Bag);
@@ -363,7 +369,10 @@ namespace Minnow.Heron
             {
                 w.Write((byte)f.Slot);w.Write((short)MathF.Round(f.At.X*1000));w.Write((short)MathF.Round(f.At.Y*1000));
                 w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(f.Fall|(f.Kind==StockKind.Herring?32:f.Kind==ShrimpGround.Kind?64:f.Kind==StockKind.Pollock?96:0))); // A fall ends after 18 ticks.
+                w.Write(f.Mark.Bits);
             }
+            w.Write((byte)BenchKind);w.Write((byte)Bench.Count);
+            foreach(var m in Bench)w.Write(m.Bits);
             Table.Write(w);
         }
         // Throws InvalidDataException or EndOfStreamException when the packet is damaged.
@@ -383,12 +392,14 @@ namespace Minnow.Heron
             for(int n=r.ReadByte();n>0;n--)
             {
                 var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadInt16()*.0001f};
-                int tail=r.ReadByte();
+                int tail=r.ReadByte();f.Mark=new FishMark(r.ReadByte());
                 f.Fall=tail&31;f.Kind=(tail>>5) switch{0=>StockKind.Mackerel,1=>StockKind.Herring,2=>ShrimpGround.Kind,_=>StockKind.Pollock};
                 if(tail>127)throw new InvalidDataException();
                 if(f.Slot>=SpillBed.Capacity || f.Fall>SpillBed.DropTicks)throw new InvalidDataException();
                 t.Loose.Add(f);
             }
+            t.BenchKind=(MarketFish)r.ReadByte();
+            for(int n=r.ReadByte();n>0;n--)t.Bench.Add(new FishMark(r.ReadByte()));
             t.Table.Read(r);
             return t;
         }

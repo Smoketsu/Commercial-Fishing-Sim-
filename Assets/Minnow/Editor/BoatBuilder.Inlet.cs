@@ -72,7 +72,7 @@ namespace Minnow.Editor
             v.contents=kit.Copy("TrayCap",v.crate);
             for(int i=0;i<4;i++)
             {
-                var fish=v.batch[i]=kit.Fish(v.crate,IceStation.Fish(i).U(),false,out _,out _);
+                var fish=v.batch[i]=kit.Fish(v.crate,IceStation.Fish(i,FishView.Mackerel,FishView.Mackerel,FishView.Mackerel,FishView.Mackerel).U(),false,out _,out _);
                 fish.localRotation=Quaternion.Euler(0,0,-90);
             }
             // The four species a fish can be drawn as, in the order of FishView.Look.
