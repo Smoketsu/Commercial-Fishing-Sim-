@@ -348,21 +348,20 @@ def pine(c, seed, grain, dry=1.0):
     warp = p.vec("SCALE", p.vec("SUBTRACT", p.noise(.03, 3, .6, colour=True), (.5, .5, .5)), scale=.016)
     wobble = p.vec("ADD", real, warp)
     broad, mid, fine = p.noise(.20, 2), p.noise(.04, 4, .6), p.noise(.007, 3, .65)
-    fibre, band = p.noise(.0050, 1, .4, along(.012)), p.noise(.013, 3, .6, along(.022))
+    fibre, band = p.noise(.0040, 3, .6, along(.025)), p.noise(.016, 4, .62, along(.05))
     end = p.node("ShaderNodeAttribute")
     end.attribute_name = "end"
     end = Value(p.t, end.outputs["Fac"])
-    checks = (p.noise(.0105, 1, .3, along(.009)) - .5).op("ABSOLUTE").smooth(.036, .026) * p.noise(.06, 2, .5, along(.12)).smooth(.45, .48)      # thin drying cracks along the grain
-    pore = p.noise(.0042, 1, .5, along(.030)).smooth(.64, .67)
-    # sawn pine shows its rings as long nested curves: height lines of a slow, stretched field
-    field = p.noise(.105, 1, .25, along(.13), bend=.25)
-    wave = field * math.tau * 17 + (fibre - .5) * 1.1
-    late = wave.op("SINE").smooth(.30, .62)
-    grey = p.mix((fibre * .60 + band * .30 + mid * .1).smooth(.475, .525), (.190, .163, .127), (.365, .328, .268))
-    brown = p.mix((band * .4 + fibre * .6).smooth(.475, .525), (.180, .098, .042), (.345, .205, .098))
-    colour = p.mix(((broad - .5) * 1.3 + tone).smooth(.25, .75), grey, brown)
-    colour = p.mix(late * .66, colour, (.074, .046, .027))
-    colour = p.mix(pore * .50, colour, (.040, .024, .013))
+    checks = (p.noise(.012, 1, .3, along(.010)) - .5).op("ABSOLUTE").smooth(.024, .008) * p.noise(.07, 2, .5, along(.15)).smooth(.56, .62)      # a few thin drying cracks
+    # sawn pine shows its rings as long nested curves: height lines of a slow, stretched field, soft at both sides
+    field = p.noise(.120, 1, .25, along(.11), bend=.15)
+    late = (field * math.tau * 13 + (band - .5) * 1.6).op("SINE").smooth(-.35, 1.0)
+    grey = p.mix((fibre * .45 + band * .35 + mid * .2).smooth(.34, .66), (.150, .134, .110), (.300, .278, .238))
+    brown = p.mix((band * .5 + fibre * .5).smooth(.34, .66), (.150, .094, .054), (.275, .180, .106))
+    # every board is one hue, silvered where rain and sun reach it
+    colour = p.mix(((tone - .5) * 1.5 + (broad - .5) * .55 + .5).smooth(.20, .80) * .85, grey, brown)
+    colour = p.mix(p.up.smooth(.45, .9) * .55, colour, grey)
+    colour = p.mix(late * .36, colour, (.108, .078, .050))
     knots = p.node("ShaderNodeTexVoronoi")
     put(p.t, knots.inputs["Vector"], p.vec("MULTIPLY", p.here, along(.42)))
     knots.inputs["Scale"].default_value = 1 / .17
@@ -375,12 +374,12 @@ def pine(c, seed, grain, dry=1.0):
         colour = p.mix(ink * .90, colour, (.014, .015, .018))
     line = p.noise(.024, 2, .5, along(.025), bend=.2) - .5
     open_ = p.noise(.09, 2, .5, along(.4))
-    split = line.op("ABSOLUTE").smooth(.0085, .0045) * open_.smooth(.49, .53)
-    lifted = line.smooth(.0080, .0120) * line.smooth(.030, .018) * open_.smooth(.53, .57)      # a splinter standing up beside the crack
-    colour = p.mix(lifted * .60, colour, (.430, .335, .215))
-    colour = p.mix(checks * .90, colour, (.020, .015, .010))
+    split = line.op("ABSOLUTE").smooth(.0085, .0045) * open_.smooth(.545, .60)
+    lifted = line.smooth(.0080, .0120) * line.smooth(.030, .018) * open_.smooth(.57, .62)      # a splinter standing up beside the crack
+    colour = p.mix(lifted * .35, colour, (.430, .335, .215))
+    colour = p.mix(checks * .75, colour, (.030, .022, .015))
     colour = p.mix(split * .94, colour, (.010, .008, .006))
-    colour = p.mix(end * .85, colour, p.mix(late, (.215, .180, .135), (.105, .078, .052)))      # rings show on sawn ends
+    colour = p.mix(end * .85, colour, p.mix(late, (.225, .190, .145), (.140, .108, .075)))      # rings show on sawn ends
     # rust from the nails and brackets, running down
     rust = (p.lines(c.knocks, wobble) * (fibre * .5 + mid * .5).smooth(.34, .56) * 1.4).low(1.0)
     colour = p.mix(rust * .72, colour, p.mix(fine.smooth(.4, .6), (.082, .030, .011), (.195, .078, .029)))
@@ -395,7 +394,7 @@ def pine(c, seed, grain, dry=1.0):
     crust = level.smooth(.56, .48) * level.smooth(.40, .47) * (fibre * .5 + band * .3 + fine * .2).smooth(.50, .56)
     colour = p.mix(crust * .42, colour, (.50, .47, .39))
     rough = .84 - wet * .34 + slime * .06 + (fine - .5) * .16
-    height = late * .0013 + fibre * .0007 + band * .0012 + mid * .0012 - split * .0018 - checks * .0015 + lifted * .0008 - pore * .0007 - knot * .0006 + slime * fine * .0016
+    height = late * .0008 + fibre * .0007 + band * .0012 + mid * .0012 - split * .0018 - checks * .0015 + lifted * .0008 - knot * .0006 + slime * fine * .0016
     weathered(p, Coat("Plain"), colour, p.x * 0.0, rough, height, wobble, .9)
 
 
