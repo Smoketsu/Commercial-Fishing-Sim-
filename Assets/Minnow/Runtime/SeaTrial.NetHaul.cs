@@ -134,7 +134,7 @@ namespace Minnow
             for(int i=0;i<6;i++){var c=latest.At(i);if(c.Id==0)continue;crew++;if(c.Mode!=Mode.Ghost)living++;}
             bool auto=net.IsServer && sim.Path!=null; // The autopilot steers. Only a lone host has one.
             var n=new NetSight{Job=latest.Pilot==Me && !auto?NetJob.Skipper:AtNetControl?NetJob.Winch:NetJob.Deck,Held=seat==0?0:s.Held[seat-1],
-                HeldKind=seat==0?default:s.HeldKind[seat-1],Crew=crew,Living=living,Steered=latest.Pilot!=0 || auto,Stuck=WinchHeld,Manned=netNow.Owner!=0,Drive=netNow.Drive,Load=netNow.Load,Metres=netNow.Length,Throttle=Mathf.Abs(latest.Throttle),
+                HeldKind=seat==0?default:s.HeldKind[seat-1],Crew=crew,Living=living,Steered=latest.Pilot!=0 || auto || Teaching,Stuck=WinchHeld,Manned=netNow.Owner!=0,Drive=netNow.Drive,Load=netNow.Load,Metres=netNow.Length,Throttle=Mathf.Abs(latest.Throttle),
                 Ready=CanHook,Piled=netNow.Slack!=0};
             if(netNow.Count>0)n.Aim(latest.Hull,netNow.At(0).Top);
             return n;
@@ -150,7 +150,7 @@ namespace Minnow
             // No tip for a ghost or hands busy with other work, or while the net's last state is missing, old or from another trip.
             var self=latest.Get(Me);
             bool known=netNow.Tick!=0 && netNow.Epoch==latest.Epoch && !NetStale;
-            if(known && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (AtNetControl || LineHandsFree(self))))Row(HaulGuide.Step(s,Sight(s)),
+            if(known && (!TipHidden || s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare) && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (AtNetControl || LineHandsFree(self))))Row(HaulGuide.Step(s,Sight(s)),
                 s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass,DeckIcon.Net);
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
             if(summary && s.IcedMackerel+s.IcedHerring>0) // A count, only while Tab is held.

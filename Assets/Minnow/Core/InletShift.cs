@@ -8,7 +8,10 @@ namespace Minnow
     public sealed partial class InletMotionSet
     {
         public enum Joint { Chest,Head,Thigh,Calf,Arm,Cuff,Glove,ThighR,CalfR,ArmR,CuffR,GloveR,
-                            Tote,Hawser,Lead,Slack,Spill,Count }
+                            Tote,Hawser,Lead,Slack,Spill,Boots,Count }
+        // True for the parts of the worker's own body, which hide while their crew model shows. The tote and the ropes stay.
+        public static bool Flesh(int slot){var j=(Joint)(slot%(int)Joint.Count);return j<Joint.Tote || j==Joint.Boots;}
+        public const float Hip=.91f;                         // Height of a standing worker's hips above the planks, metres.
         public static int Slot(int who,Joint j,int offset=0)=>who*(int)Joint.Count+(int)j+offset;
         public static V Boot(int s)=>new V(s*.187f,.135f,.024f*s);
         public static V Fairlead=>new V(-.39f,.52f,1.22f);
@@ -33,6 +36,7 @@ namespace Minnow
         void ShiftCrew(in InletFrame f)
         {
             float t=f.Shift;
+            for(int id=0;id<2;id++)JointAt(Slot(id,Joint.Boots),V.Zero,Q.Identity); // The boots never move.
             // Reach, compress, lift, turn, settle on the scale. Open both hands before looking away.
             float u=t%13.4f;
             float focus=S(.42f,1.98f,u)*S(6.82f,5.12f,u)+S(7.56f,8.82f,u)*S(12.91f,11.64f,u);

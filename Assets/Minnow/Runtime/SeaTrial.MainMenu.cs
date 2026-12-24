@@ -123,7 +123,7 @@ namespace Minnow
             switch(menuPage)
             {
                 case Page.Home:
-                    void Learn()=>Add("LEARN TO FISH",()=>Begin(HostTrial));
+                    void Learn()=>Add("LEARN TO FISH",()=>Begin(()=>HostTutorial(TutorialKind.Rods)));
                     if(saves.Count>0)Add("CONTINUE",()=>{Resume(saves[0]);Begin(()=>Connect(true,true),true);});
                     else Learn(); // A first launch starts here.
                     Add("START A COMPANY",()=>Turn(Page.Company));
@@ -150,6 +150,7 @@ namespace Minnow
             ("FISHING","Rods for mackerel. The schools move."),
             ("NETS","Set the net round a school, close it and haul. Alone, the autopilot steers."),
             ("LONGLINE","Bait the hooks, run the line out, then haul it."),
+            ("SQUID","Night. One works the lamps, the others jig by hand."),
             ("BLUE HERON","Trawl, sorting deck and hold."),
             ("ICE STRAIT","Knock the ice off before she leans."),
             ("NORTHBOUND","Set and lift crab pots, sort the crab and keep it alive."),
@@ -388,11 +389,24 @@ namespace Minnow
                 case "FISHING":host=DynamicTrial;join=()=>Connect(false);break;
                 case "NETS":host=HostNetFishing;join=()=>Connect(false,netRig:true,catching:true);break;
                 case "LONGLINE":host=HostLineTrial;join=()=>Connect(false,lineRig:true);break;
+                case "SQUID":host=HostSquidTrial;join=()=>Connect(false,squid:true);break;
                 case "BLUE HERON":host=HostHeronTrial;join=()=>Connect(false,boat:Boat.BlueHeron);break;
                 case "ICE STRAIT":ExpectIceCoast();host=()=>HostIceTrial(Boat.TinMinnow);join=JoinIceTrial;break;
                 case "NORTHBOUND":host=HostNorthboundTrial;join=()=>Connect(false,boat:Boat.Northbound);break;
             }
-            if(Press("Start",MenuLook.Orange))Begin(host);
+            switch(lesson.name)                             // Tutorials first. They are played alone.
+            {
+                case "FISHING":LessonBoard("Tutorial",TutorialKind.Rods);break;
+                case "NETS":LessonBoard("Tutorial",TutorialKind.Net);break;
+                case "LONGLINE":LessonBoard("Tutorial",TutorialKind.Line);break;
+                case "SQUID":LessonBoard("Tutorial",TutorialKind.Squid);break;
+                case "BLUE HERON":
+                    LessonBoard("Ring net tutorial",TutorialKind.Ring);
+                    LessonBoard("Trawl tutorial",TutorialKind.Trawl);
+                    LessonBoard("Shrimp tutorial",TutorialKind.Shrimp);break;
+                case "NORTHBOUND":LessonBoard("Tutorial",TutorialKind.Crab);break;
+            }
+            if(Press("Start",lesson.name=="ICE STRAIT"?MenuLook.Orange:(Color?)null))Begin(host);
             if(lesson.name=="ICE STRAIT")
             {
                 if(Press("Start on the Blue Heron"))Begin(()=>HostIceTrial(Boat.BlueHeron));

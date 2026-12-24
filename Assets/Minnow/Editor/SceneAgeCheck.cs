@@ -23,7 +23,7 @@ namespace Minnow.Editor
                     throw new BuildFailedException("Generate the packing practice again. "+scene.path+" has no WorkGlove.");
             foreach(var trial in scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<SeaTrial>(true)))
             {
-                string missing=trial.view.MissingGear();         // Models this scene was generated without.
+                string missing=trial.view.MissingGear() ?? (trial.inlet && trial.inlet.Outdated?"separate boots for the quay workers":null); // What this scene was generated without.
                 if(missing!=null)
                     throw new BuildFailedException("Generate Sea Trial again. "+scene.path+" has no "+missing+".");
                 // Off in a project last generated before the graphics levels. Low would then draw at full size without a word.

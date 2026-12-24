@@ -63,7 +63,7 @@ namespace Minnow
                 if(coast && coast!=needle && coast!=shelf && coast!=sounding)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
                 coast=Region.Now.Id switch
                 {
-                    RegionId.BellBank=>BellPractice.Visit(ocean,eyes,Kit(RegionId.BellBank)?.materials,Kit(RegionId.BellBank)?.pier),
+                    RegionId.BellBank=>BellPractice.Visit(ocean,eyes,Kit(RegionId.BellBank)?.materials,Kit(RegionId.BellBank)?.pier,view.closet),
                     RegionId.NeedleSound=>needle?needle:needle=NeedleView.Visit(needleSurfaces),
                     RegionId.WhiteShelf=>shelf?shelf:shelf=ShelfView.Visit(Kit(RegionId.WhiteShelf)?.materials,Kit(RegionId.WhiteShelf)?.scans),
                     RegionId.TheSounding=>sounding?sounding:sounding=SoundingView.Visit(Kit(RegionId.TheSounding)?.materials),
@@ -76,7 +76,8 @@ namespace Minnow
                 ocean.Clear(far?4:1);
                 coastOf=Region.Now.Id;coastRetry=0;
             }
-            if(coast is BellPractice bell && bell)bell.Present(latest.Tick*Motor.Dt,latest.Hull.Origin,EnvironmentGain);
+            if(coast is BellPractice bell && bell)bell.Present(latest.Tick*Motor.Dt,latest.Hull.Origin,EnvironmentGain,inlet && inlet.lowDetail);
+            ShowBirds();
         }
         // Host only. Stops the boat at reefs, needles and marks. The shore itself has collision shapes.
         void KeepOffShoals(Frame pose)

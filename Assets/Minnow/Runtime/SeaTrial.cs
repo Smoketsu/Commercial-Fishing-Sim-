@@ -25,6 +25,9 @@ namespace Minnow
         CrewPeer local;
         Frame previous,predictionHull;
         Snapshot latest,older,display;
+        Snapshot shownFrom;       // The update that display started from. The host's is always older.
+        float shownShare;         // How far display is from it to the next one, 0 to 1. Up to 2.5 on a guest whose next one is late, more if the two are only a tick apart.
+        Playback<Snapshot> playback=new Playback<Snapshot>(); // Guest: the host's updates, shown at an even pace.
         Sailor predicted;
         int tick,epoch,sequence;
         float received,correction,peak;
@@ -41,20 +44,21 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=287;
+        public const ushort Protocol=347;
 #else
-        public const ushort Protocol=286;
+        public const ushort Protocol=346;
 #endif
-        public const ushort NetPracticeProtocol=288;
-        public const ushort LinePracticeProtocol=289;
-        public const ushort TestProtocol=290; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=291;
-        public const ushort HeronPracticeProtocol=292;
-        public const ushort NorthboundPracticeProtocol=293;
+        public const ushort NetPracticeProtocol=348;
+        public const ushort LinePracticeProtocol=349;
+        public const ushort TestProtocol=350; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=351;
+        public const ushort HeronPracticeProtocol=352;
+        public const ushort NorthboundPracticeProtocol=353;
+        public const ushort SquidPracticeProtocol=355;
 
         void Awake()
         {
-            string missing=view.MissingGear();                   // Models this scene was generated without.
+            string missing=view.MissingGear() ?? (inlet && inlet.Outdated?"separate boots for the quay workers":null); // What this scene was generated without.
             if(missing!=null)
             {
                 outdated=true;enabled=false;                     // Also stops this component's updates and screens.
@@ -93,7 +97,7 @@ namespace Minnow
         {
             if(outdated)return;                                  // Nothing was set up.
             evidence?.Dispose();
-            RemoveVices();RemoveNet();RemoveLine();RemoveIce();iceCoast?.Dispose();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
+            RemoveVices();RemoveSki();RemoveTrail();RemoveTuning();RemoveLookout();RemoveJunk();RemoveNet();RemoveLine();RemoveSquid();RemoveIce();iceCoast?.Dispose();IceScenery.Forget();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);if(sonarScreen)Destroy(sonarScreen);
             if (Active==this) Active=null;
 
@@ -130,7 +134,7 @@ namespace Minnow
         // boat: the bigger boat to practise with. It brings its own gear.
         // route: the way through Unity Relay, filled in by Dial. Null at first, and always null on a direct connection.
         void Connect(bool host,bool payday=false,bool netRig=false,bool lineRig=false,bool catching=false,Boat boat=Boat.TinMinnow,
-            RelayServerData? route=null)
+            RelayServerData? route=null,bool squid=false)
         {
             if (net.IsListening || Busy) return;
             pending=null;                                         // A board clicked just before must not start a second trip.
@@ -145,7 +149,7 @@ namespace Minnow
                 Dial(code,found=>
                 {
                     testRequest=test;iceRequest=ice;
-                    try{Connect(host,payday,netRig,lineRig,catching,boat,found);}
+                    try{Connect(host,payday,netRig,lineRig,catching,boat,found,squid);}
                     finally{testRequest=iceRequest=false;}
                 });
                 return;
@@ -154,16 +158,16 @@ namespace Minnow
             // Standalone profiling uses only practice. Do not rewrite player identity or saves.
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
-            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:boat!=Boat.TinMinnow?RailKit.Drum:RailKit.None,catching,boat);
+            ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:squid?RailKit.Squid:boat!=Boat.TinMinnow?RailKit.Drum:RailKit.None,catching,boat);
             ClearPresence();
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
             returnClock=default;skipReturn=false;
-            ClearPower();local=null; CancelPass(); latest=older=display=default; predicted=default;
+            ClearPower();local=null; CancelPass(); latest=older=display=default; predicted=default;playback=new Playback<Snapshot>();
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
-            RemoveVices();
+            RemoveVices();RemoveSki();RemoveTrail();RemoveTuning();RemoveLookout();RemoveJunk();
             towSeen=default;towIdle=1000;keelTick=-1;
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
@@ -178,9 +182,10 @@ namespace Minnow
             // A scripted test host accepts players from this PC only.
             if(testCrew!=null && host)transport.ConnectionData.ServerListenAddress="127.0.0.1";
 #endif
+            tutorial=null;
             if(company!=null) Moor(false);
-            else if(host && dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
-            else {vessel.ResetAtSea(host);previous=vessel.Pose;}
+            else if(host)StartPractice(asked);
+            else {vessel.ResetAtSea(false);previous=vessel.Pose;}
 #if DEVELOPMENT_BUILD
             if(host && netScript)transport.SetConnectionData("127.0.0.1",udp,"127.0.0.1");
 #endif
@@ -222,6 +227,7 @@ namespace Minnow
                 int slot=sim.Join(peer.Key);
                 if (slot<0 || !BoardSeat(peer,slot)) {sim.Leave(peer.Key);net.DisconnectClient(peer.OwnerClientId);return;}
                 streams[slot]=new InputWindow();
+                if(peer.IsOwner)StandPlayer();
             }
             crew.Add(peer);
             if (peer.IsOwner) {local=peer; menu=false; Lock();status="Connected";}
@@ -257,8 +263,7 @@ namespace Minnow
             if (!net.IsHost || company!=null || returnClock.Active) return;
             if(sim.Risk.Enabled!=0) ocean.Set(0,1,0);
             ClearPower();sim.Leave(PracticeId); sim.Reset();
-            if(dynamicPractice){Moor(true);sim.EnableGrounds(practiceSeed);}
-            else {vessel.ResetAtSea(true);previous=vessel.Pose;}
+            StartPractice(tutorial?.Kind); // A tutorial starts over.
             ocean.Settle();
             epoch++;
         }
@@ -278,7 +283,7 @@ namespace Minnow
                     nextReportRequest=Time.unscaledTime+1;
                 }
                 local.MoveRpc(packet);
-                if (predicted.Id!=0 && latest.DayClock>=-1 && !latest.RecoveryClock.Active) Predict(cmd);
+                if (predicted.Id!=0 && latest.DayClock>=-1 && !latest.RecoveryClock.Active) {skiFrom=predicted.Pos;Predict(cmd);}
                 PredictShip();
                 return;
             }
@@ -301,10 +306,11 @@ namespace Minnow
                 }
                 sim.BuyerQuay=company!=null;
                 RunBoard();
-                StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowShip();
+                StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowSquid(company!=null && company.Left<=1);StowShip();
                 FreezeTrip();
                 sim.Tick(commands,previous,pose,ocean);
-                StepLine(pose);StepHaul(pose);
+                StepJunk(previous,pose);
+                StepLine(pose);StepHaul(pose);StepSquid(pose);StepTutorial(pose);
                 previous=pose;
                 SetFront();
                 if(company==null && sim.Risk.End!=Loss.None)
@@ -328,7 +334,7 @@ namespace Minnow
                     vessel.Drive(sim,ocean);KeepOffShoals(pose);
                     if(sim.NetRig!=null && sim.NetRig.Count>0)
                         vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
-                    LoadLine(pose);LoadHaul(pose);PullTow(pose);
+                    LoadLine(pose);LoadHaul(pose);LoadSquid(pose);PullTow(pose);
                 }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
@@ -351,11 +357,15 @@ namespace Minnow
             ShareNet();
             ShareLine();
             ShareHaul();
+            ShareSquid();
             ShareThreat();
             ShareShip();
             ShareBlows();
             ShareIce();
             ShareTow();
+            ShareTuning();
+            ShareLookout();
+            ShareJunk();
             ShareVices(pose);
         }
 
@@ -365,6 +375,7 @@ namespace Minnow
             Frame next=predictionHull.Advance(Motor.Dt);
             Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id,Rigged);
             if(predicted.Mode==Mode.Swim) predicted.Pos=InletShore.Swimmer(predicted.Pos,next,latest.DayClock>0);
+            if(predicted.Mode==Mode.Ski) Ski.Shore(ref predicted,next,latest.DayClock>0);
             predictionHull=next;
         }
         public void Accept(Snapshot snap)
@@ -389,6 +400,10 @@ namespace Minnow
                 TracePort("world");
 #endif
             if (net.IsServer) {ObservePresence(snap);return;}
+            // Start afresh after a new trip, a rescue scene, or a boat put down elsewhere: farther than she could sail since the last update.
+            float reach=3+15*(snap.Tick-older.Tick)*Motor.Dt; // Metres.
+            playback.Arrive(snap.Tick,snap,Time.unscaledTimeAsDouble,older.Tick==0 || older.Epoch!=snap.Epoch ||
+                older.RecoveryClock.Active!=snap.RecoveryClock.Active || V.Distance(older.Hull.Origin,snap.Hull.Origin)>reach);
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
             if(snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)
             {
@@ -413,8 +428,9 @@ namespace Minnow
                 V error=old.Pos-predicted.Pos;
                 correction=error.Length(); peak=Mathf.Max(peak,correction);
                 smoothing=correction<.65f ? smoothing+error : V.Zero;
+                skiFrom-=error; // The same step, from the corrected place.
             }
-            else smoothing=V.Zero;
+            else {smoothing=V.Zero;skiFrom=predicted.Pos;}
         }
         void LateUpdate()
         {
@@ -432,7 +448,7 @@ namespace Minnow
             }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
-                RemoveNet();RemoveLine();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);
+                RemoveNet();RemoveLine();RemoveSquid();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);
                 ocean.Set(0,1,0); // The last trip's storm must not follow the crew into the menu.
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
@@ -456,6 +472,7 @@ namespace Minnow
             if(netRigView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Net))netRigView.Hide();
             if(lineKitView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0 && PortKit!=RailKit.Longline))lineKitView.Hide();
             if(haulView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))haulView.Hide();
+            if(squidView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0)){squidView.Dispose();squidView=null;} // Puts the rods back.
             if(sharks!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))sharks.Hide();
             if(iceView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))iceView.Hide();
             ShowIceCoast();
@@ -463,19 +480,20 @@ namespace Minnow
             bool buoyed=idle && menuScene && evidence==null && !Scouting; // The buoy and its own view are on screen.
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
             var place=ShownScreen;
+            ShowNight(place);                                           // Before the coast, whose sky follows it.
             if(inlet)inlet.gameObject.SetActive(Region.Now.Id==RegionId.GullInlet); // Also behind the menu, so leaving another region brings it back.
             if(inlet)inlet.enabled=!buoyed;                             // Off, it gives the sun back. Its coast is far out of sight.
             if(inlet && !buoyed)
             {
                 int held=latest.Fishing.Owned(Me);
                 bool bite=held>=0 && latest.Fishing.At(held).Phase==RodPhase.Dip;
-                inlet.ListenerGain=EnvironmentGain;
+                inlet.ListenerGain=EnvironmentGain;inlet.closet=view.closet;
                 inlet.Show(latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
             }
             ShowRegion();
             if(local!=null && latest.RecoveryClock.Active)
             {
-                fightCamera=default;vices?.Hide();
+                fightCamera=default;vices?.Hide();skiers?.Hide();trails?.Hide();HideTuning();lookoutView?.Hide();junkView?.Hide();
                 ClearGauges();
                 ShowReturn();
                 return;
@@ -488,7 +506,7 @@ namespace Minnow
             {
                 StartPending();
                 ClearPresence();DangerIdle();
-                ClearGauges();vices?.Hide();
+                ClearGauges();vices?.Hide();skiers?.Hide();trails?.Hide();HideTuning();lookoutView?.Hide();junkView?.Hide();
                 view.fish.Hide();
                 fightCamera=default;
                 if(buoyed){menuScene.Show(eyes,ocean,view,chosen);return;}
@@ -501,30 +519,40 @@ namespace Minnow
 #endif
                 return;
             }
-            float interval=Mathf.Max(1,latest.Tick-older.Tick)*Motor.Dt;
-            float alpha=older.Tick==0 || older.Epoch!=latest.Epoch ? 1:Mathf.Clamp01((Time.unscaledTime-received)/interval);
-            display=Snapshot.Blend(older,latest,alpha);
+            Snapshot to; // The update that display leads to.
+            if(net.IsServer || playback.Empty)
+            {
+                shownFrom=older;to=latest;
+                float interval=Mathf.Max(1,to.Tick-shownFrom.Tick)*Motor.Dt;
+                shownShare=shownFrom.Tick==0 || shownFrom.Epoch!=to.Epoch ? 1:Mathf.Clamp01((Time.unscaledTime-received)/interval);
+            }
+            else (shownFrom,to,shownShare)=playback.Show(Time.unscaledTimeAsDouble);
+            float alpha=shownShare;
+            display=Snapshot.Blend(shownFrom,to,alpha);
             bool stalled=!net.IsServer && Time.unscaledTime-received>.32f;
             if(stalled){ocean.ReleaseClock();if(ocean.contact)ocean.contact.Clear();}
-            else if(!net.IsServer)ocean.Follow(Mathf.Lerp(older.OceanTime,latest.OceanTime,alpha),false);
+            else if(!net.IsServer)ocean.Follow(Mathf.LerpUnclamped(shownFrom.OceanTime,to.OceanTime,alpha),false);
             Sailor self=net.IsServer || predicted.Mode==Mode.Held ? display.Get(Me) : predicted;
             if (self.Id==0) {if(ocean.contact)ocean.contact.Clear();strikeWave?.Hide();return;}
             if(ocean.contact && display.DayClock>=0 && !stalled)
             {
-                float clock=(older.Tick+(latest.Tick-older.Tick)*alpha)*Motor.Dt;
-                float gas=Mathf.Lerp(older.Throttle,latest.Throttle,alpha);
+                float clock=(shownFrom.Tick+(to.Tick-shownFrom.Tick)*alpha)*Motor.Dt;
+                float gas=Mathf.Lerp(shownFrom.Throttle,to.Throttle,alpha);
                 // Snapshot.Blend only interpolates position and rotation. Keep point
                 // velocities on this same clock without altering crew prediction.
-                var a=older.Hull;var b=latest.Hull;
+                var a=shownFrom.Hull;var b=to.Hull;
+                float known=Mathf.Min(alpha,1); // While an update is late, keep the last speeds the host sent.
                 var contactFrame=new Frame(display.Hull.Origin,display.Hull.Rotation,
-                    V.Lerp(a.Velocity,b.Velocity,alpha),V.Lerp(a.Angular,b.Angular,alpha),
-                    V.Lerp(a.Centre,b.Centre,alpha));
+                    V.Lerp(a.Velocity,b.Velocity,known),V.Lerp(a.Angular,b.Angular,known),
+                    V.Lerp(a.Centre,b.Centre,known));
                 ocean.contact.Show(contactFrame,display.Epoch,clock,gas,eyes,
                     display.Risk.Alert || display.Risk.Water.Alarm || display.Risk.Storm);
             }
             smoothing*=Mathf.Exp(-Time.deltaTime*18);
             if (smoothing.LengthSquared()>.65f*.65f) smoothing=V.Zero;
+            if(!net.IsServer && self.Mode==Mode.Ski)self.Pos=V.Lerp(skiFrom,self.Pos,Mathf.Clamp01((Time.time-Time.fixedTime)/Motor.Dt)); // Smooth between ticks.
             self.Pos+=smoothing;
+            FloatSkiers(ref self);
             // An airborne guest and the delayed render hull must use the same reference time
             // near takeoff and touchdown. At sea keep the swimmer in world space.
             if (!net.IsServer && self.Mode==Mode.Air)
@@ -532,7 +560,7 @@ namespace Minnow
             BodyFrame();
             RefreshGauges();
             ShowTable(self);
-            CameraPose(self,display.Hull);
+            if(!net.IsServer || latest.Epoch==epoch)CameraPose(self,display.Hull); // Not for the one frame that still shows the old trip: it would turn the new view by the old heading.
             EyeMotion(self);
             Tipsy(self);
             DressCrew();
@@ -548,22 +576,32 @@ namespace Minnow
             ShowShip(self);
             if(self.Mode==Mode.Ghost || Deck.Big) // Only Tin Minnow has rods.
             {
-                view.fish.Hide();
-                if(self.Mode==Mode.Deck)view.HoldLoad(eyes.transform);
+                if(Deck.Big)view.fish.Shoals(display,ocean,eyes);else view.fish.Hide();
+                if(self.Mode==Mode.Deck && !exterior)view.HoldLoad(eyes.transform);
             }
-            else view.fish.Draw(display,self,view,ocean,eyes,winding);
+            else
+            {
+                view.fish.Draw(display,self,view,ocean,eyes,winding);
+                if(Rigged==RailKit.Squid)foreach(var school in view.fish.schools)school.gameObject.SetActive(false); // Fish for the rods feed at the surface by day only.
+            }
             if(PortKit==RailKit.Net)ShowPortNet();
             else if(NetAboard)ShowNet();
             else if(netRigView!=null){netRigView.Dispose();netRigView=null;} // Puts the two aft port rods back.
             ShowHaul();
+            ShowSquid();
             ShowThreat();
             ShowLine();
             ShowIce(self);
             ShowLaunch();
             EngineeringView(stalled);
+            ShowSki(self);
+            ShowTrail(self);
+            ShowTuning();
+            ShowLookout();
+            ShowJunk();
             ShowVices(self);
             if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
-            else if(!SlapHands(self) && !WorkHands(self))EmptyHands(self);
+            else if(!SlapHands(self) && !WorkHands(self) && !SkiHands(self) && !TrailHands(self) && !JunkHands(self))EmptyHands(self);
             ShowOwnGloves();
             AimDrill();
         }

@@ -63,7 +63,7 @@ namespace Minnow
                 while(latest.B.Id==0){if(Late()){EndDrill("guest never joined");yield break;}yield return null;}
                 yield return new WaitForSecondsRealtime(3); // Shader warm-up in the second window.
                 ResetTrial();
-                DrillPlace(CrabGround.All[1].Point,DrillCourse);
+                PutBoat(CrabGround.All[1].Point,DrillCourse);
                 yield return new WaitForSecondsRealtime(4);
                 DrillNote("float",(vessel.body.position.y-ocean.DisplayHeight(vessel.Pose.Origin)).ToString("F2")); // Deck above the sea, 1.06 by design.
                 sim.Crew[0].Board(Deck.Pilot);sim.Act(0,ActionKey.Use,vessel.Pose);
@@ -85,7 +85,7 @@ namespace Minnow
                 }
                 DrillNote("knots",fast.ToString("F1"));DrillNote("roll",roll.ToString("F1"));
                 exterior=false;sim.Throttle=sim.Rudder=0;
-                DrillPlace(CrabGround.All[1].Point,DrillCourse);
+                PutBoat(CrabGround.All[1].Point,DrillCourse);
                 sim.Act(0,ActionKey.Use,vessel.Pose);sim.Crew[0].Board(Deck.Spawn(0)); // Straight down to the working deck.
                 yield return new WaitForSecondsRealtime(1);
             }

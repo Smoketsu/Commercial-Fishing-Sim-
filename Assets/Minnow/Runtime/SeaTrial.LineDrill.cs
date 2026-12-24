@@ -53,14 +53,6 @@ namespace Minnow
             DrillNote("result",result);
             Application.Quit(result=="complete"?0:2);
         }
-        void DrillPlace(System.Numerics.Vector3 at,float heading)
-        {
-            vessel.body.linearVelocity=vessel.body.angularVelocity=Vector3.zero;
-            vessel.body.position=at.U()+Vector3.up*vessel.FloatHeight;
-            vessel.body.rotation=Quaternion.Euler(0,heading,0);
-            sim.Throttle=sim.Rudder=0;
-            Physics.SyncTransforms();previous=vessel.Pose;
-        }
         bool DrillOrder(PortAction action,int seat=0,int a=0)
         {
             int before=company.Book.Revision;
@@ -120,7 +112,7 @@ namespace Minnow
                 }
                 else ResetTrial();
                 // Long ledge holds cod for the company trip. South drift holds halibut for the practice.
-                DrillPlace(BottomGround.All[drillCompany?1:3].Point-Soundings.Unit(DrillCourse)*24,DrillCourse);
+                PutBoat(BottomGround.All[drillCompany?1:3].Point-Soundings.Unit(DrillCourse)*24,DrillCourse);
                 sim.Crew[0].Board(Deck.Pilot);sim.Act(0,ActionKey.Use,vessel.Pose);
                 yield return new WaitForSecondsRealtime(1);
                 if(sim.Pilot!=Me){EndDrill("host could not take the helm");yield break;}
@@ -186,7 +178,7 @@ namespace Minnow
                 if(drillHost)
                 {
                     DrillNote("lines",company.Book.Lines.ToString());
-                    DrillPlace(Harbor.Berth,0);yield return new WaitForSecondsRealtime(4);
+                    PutBoat(Harbor.Berth,0);yield return new WaitForSecondsRealtime(4);
                     if(!DrillOrder(PortAction.Tie)){EndDrill("could not tie up");yield break;}
                     yield return new WaitForSecondsRealtime(1);
                     DrillOrder(PortAction.Bell);

@@ -27,12 +27,14 @@ namespace Minnow
             for(int i=0;i<6;i++) if (At(i).Id==id) return At(i);
             return default;
         }
+        // t: how far from a to b. Above 1, usually up to 2.5, it carries the boat on along her course while the next update is late. The rest waits at b.
         public static Snapshot Blend(Snapshot a,Snapshot b,float t)
         {
             if (a.Tick==0 || a.Epoch!=b.Epoch) return b;
             var h=b.Hull;
             b.Hull=new Frame(V.Lerp(a.Hull.Origin,h.Origin,t),Q.Slerp(a.Hull.Rotation,h.Rotation,t),
                 h.Velocity,h.Angular,h.Centre);
+            t=System.Math.Min(t,1);
             b.A=Mix(a.A,b.A,t); b.B=Mix(a.B,b.B,t); b.C=Mix(a.C,b.C,t);
             b.D=Mix(a.D,b.D,t); b.E=Mix(a.E,b.E,t); b.F=Mix(a.F,b.F,t);
             // Only interpolate within one uninterrupted trajectory.
@@ -56,6 +58,7 @@ namespace Minnow
             {
                 b.Pos=V.Lerp(a.Pos,b.Pos,t);
                 b.Yaw=UnityEngine.Mathf.LerpAngle(a.Yaw,b.Yaw,t);
+                if (b.Mode==Mode.Ski) b.Velocity=V.Lerp(a.Velocity,b.Velocity,t); // Their lean follows it.
             }
             return b;
         }
@@ -138,6 +141,26 @@ namespace Minnow
         {
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadHaul(data);
+        }
+        // Squid gear. act: what they asked for. place: rod socket it is about, -1 for none. epoch: trial the player sees.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void SquidOrderRpc(SquidAct act,sbyte place,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleSquid(Key,act,place,epoch);
+        }
+        // data: a SquidState, always SquidState.Bytes long. Every packet is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void SquidChangeRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadSquid(data);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void SquidMotionRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadSquid(data);
         }
         // Rock paper scissors. target: the crewmate asked or answered, or 0 when sign is this player's pick.
         [Rpc(SendTo.Server,RequireOwnership=true)]
@@ -264,6 +287,41 @@ namespace Minnow
         {
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadVices(image);
+        }
+        // The engine's tuning, at each change of hands, ten times a second while somebody is at it, and else once. Each one is complete.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void TuneRpc(TuneImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadTuning(image);
+        }
+        // A lookout clicked on birds. school: which of the drawn ones. epoch: trial the player sees.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void SpotRpc(byte school,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleSpot(Key,school,epoch);
+        }
+        // Flocks on the chart, at each change and once a second. Each one is complete.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void LookoutRpc(LookoutImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadLookout(image);
+        }
+        // Sea junk. act: throw the hook, pull or pry. number: the piece they mean. epoch: trial the player sees.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void JunkOrderRpc(JunkAct act,int number,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleJunk(Key,act,number,epoch);
+        }
+        // At each change, once a second, and ten times a second while it is on the rope. Each one is complete.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void JunkRpc(JunkImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadJunk(image);
         }
         // The rescue launch, ten times a second while she is out. Each one is complete, so a lost one needs no repair.
         [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]

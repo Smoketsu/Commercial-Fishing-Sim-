@@ -31,7 +31,7 @@ namespace Minnow
             if (shove && (falling || down || actor.ShoveCooldown>0)) return float.MaxValue;
             if (!falling && !down && (!pranks || target.Mode!=Mode.Deck || target.Protected>0 || target.Braced!=0))
                 return float.MaxValue;
-            V point=target.Local ? target.Pos : hull.Local(target.Pos);
+            V point=target.Local ? target.Pos : hull.Local(target.World(hull));
             V flat=point-actor.Pos; flat.Y=0;
             float d=flat.Length();
             float range=falling ? 1.95f : shove ? 1.34f : 1.6f;

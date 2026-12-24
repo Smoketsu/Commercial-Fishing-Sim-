@@ -1571,9 +1571,7 @@ def HeronControls():
     tops = [plain(0x15191b, .3, 10, .0002, .2), plain(0x15191b, .3, 10, .0002, .2), plain(0xb93020, .3, 10, .0002, .2), plain(0x15191b, .3, 10, .0002, .2)]
     for i, z in enumerate((-.36, -.2, -.04, .12)):
         lean = (-.02, .015, -.01, .02)[i]
-        turned(rubber, (.01, 1.082, z), [(.045, 0), (.042, .012), (.034, .02), (.036, .032), (.024, .042), (.014, .055)], 14)
-        rod(tin, (.01, 1.12, z), (.01 + lean, 1.32, z), .008, n=8)
-        turned(tops[i], (.01 + lean, 1.315, z), [(.014, 0), (.026, .014), (.031, .032), (.026, .05), (.012, .06), (0, .062)], 14)
+        lever(.01, 1.082, z, lean, tops[i])
         box(rubber, .1, 1.077, z, .05, .008, .1, .002, (-8, "z"))
     turned(steel(None, .3, .4, True), (-.07, 1.09, .3), [(.055, 0), (.055, .05), (.062, .055), (.062, .07), (.05, .072)], 20)       # gauge
     turned(plain(0xece6d2, .3, 8, .0002, .2), (-.07, 1.16, .3), [(.049, 0), (0, .002)], 20)
@@ -1911,6 +1909,1887 @@ def ReturnHandle():
         turned(plain(0x9c2a1c, .55, 60, .0006, .4), (0, .0, s * .115), [(.017, 0), (.021, s * .006), (.021, s * .086), (.017, s * .094), (0, s * .096)], 12, "z")
 
 
+# ---------------------------------------------------------------- Ice Strait's harbour, in winter
+
+GREY = dict(light=0x9a9084, dark=0x453b33)                  # weathered timber of the pier's gear
+
+
+def snow():
+    """Packed snow, wind-crusted, bluer where it lies in shade."""
+    if "snow" in Paint.made:
+        return Paint.made["snow"]
+    p = Paint("snow")
+    crust = p.noise(7, own=False, detail=8, rough=.62)
+    colour = p.mix(hue(0xc3d0da), hue(0xeff3f5), p.shade(.35).ramp(.25, .9) * .6 + crust * .45)
+    return p.done(colour, .78 - crust.ramp(.55, .8) * .2, crust * .8 + p.noise(90, own=False, detail=3) * .2, .012)
+
+
+def lump(x, z, seed):
+    """Smooth unevenness from -1 to 1 at a point in metres. seed: which pattern."""
+    return (math.sin(x * 3.1 + seed) * math.cos(z * 3.7 - seed * 1.3) + .6 * math.sin(x * 7.3 - z * 5.1 + seed * 2.1)
+            + .35 * math.cos(x * 12.7 + z * 11.3 + seed * .7)) / 1.95
+
+
+def dome(material, x, y, z, rx, rz, high, seed=1, n=22, rows=6, full=.55, rough=.12, sink=.03, ground=None):
+    """Rounded heap on a level surface. rx, rz: half sizes. full: 1 is a cone, less is flatter on top. rough: unevenness.
+    sink: how far its rim reaches below y. ground: function of (x, z) for the height it lies on, instead of a level y."""
+    ground = ground or (lambda *_: y)
+    points, faces = [at(x, ground(x, z) + high * (1 + rough * lump(x, z, seed)), z)], []
+    for j in range(1, rows + 1):
+        q = j / rows                                         # 0 on top, 1 at the rim
+        for i in range(n):
+            t = i * math.tau / n
+            r = q * (1 + rough * .9 * lump(math.cos(t) * 1.4, math.sin(t) * 1.4, seed + 3))
+            px, pz = x + rx * r * math.cos(t), z + rz * r * math.sin(t)
+            h = high * (1 - q ** (1 / full)) ** .62 * (1 + rough * lump(px * 1.7, pz * 1.7, seed)) - (sink if j == rows else 0)
+            points.append(at(px, ground(px, pz) + h, pz))
+    faces += [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]
+    for j in range(rows - 1):
+        a, b = 1 + j * n, 1 + j * n + n
+        faces += [(a + i, a + (i + 1) % n, b + (i + 1) % n, b + i) for i in range(n)]
+    return mesh("dome", points, faces, material, True, (0, 1, 0))
+
+
+def cap(x, y, z, w, d, high, seed=1, turn=0, nx=8, nz=8, over=.02):
+    """Snow lying on a flat top. x, y, z: middle of that top. w, d: its size east and north. turn: degrees. over: how far it hangs out."""
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    points = []
+    for i in range(nx + 1):
+        for j in range(nz + 1):
+            u, v = 2 * i / nx - 1, 2 * j / nz - 1
+            rim = max(abs(u), abs(v))
+            a = u * (w / 2 + over + .012 * lump(v * 2, u, seed)) * (1 - .06 * v * v * (rim > .99))
+            b = v * (d / 2 + over + .012 * lump(u * 2, v, seed + 2)) * (1 - .06 * u * u * (rim > .99))
+            h = -.02 - .012 * lump(a * 5, b * 5, seed) if rim > .99 else high * (1 - max(0, rim) ** 5 * .75) * (1 + .3 * lump(a * 2.2, b * 2.2, seed))
+            points.append(at(x + a * c + b * s, y + h, z - a * s + b * c))
+    m = nz + 1
+    return mesh("cap", points, [(i * m + j, i * m + j + 1, i * m + m + j + 1, i * m + m + j) for i in range(nx) for j in range(nz)], snow(), True, (0, 1, 0))
+
+
+def ridge(points, wide, high, seed=1):
+    """Snow along the top of a rail or pole. points: Unity points on top of it. wide: full width. high: depth."""
+    n, verts = 7, []
+    line = [Vector(q) for q in points]
+    for i, q in enumerate(line):
+        way = line[min(i + 1, len(line) - 1)] - line[max(i - 1, 0)]
+        side = Vector((way.z, 0, -way.x)).normalized()
+        end = {0: .12, 1: .8}.get(min(i, len(line) - 1 - i), 1)    # closes to a blunt tip
+        fat = (1 + .28 * lump(i * .53, seed, seed)) * end
+        for k in range(n):
+            t = math.pi * k / (n - 1)
+            c = q + side * math.cos(t) * wide / 2 * fat
+            verts.append(at(c.x, c.y + math.sin(t) ** .7 * high * fat - (.018 if k in (0, n - 1) else 0), c.z))
+    return mesh("ridge", verts, [(i * n + k, i * n + k + 1, i * n + n + k + 1, i * n + n + k) for i in range(len(line) - 1) for k in range(n - 1)],
+                snow(), True, (0, 1, 0))
+
+
+def shell(material, grid, thick=.02):
+    """Closed cloth or net. grid: rows of Unity points. thick: distance between its two faces."""
+    a, b = len(grid), len(grid[0])
+    front, back = [], []
+    for i in range(a):
+        for j in range(b):
+            q = Vector(grid[i][j])
+            u = Vector(grid[min(i + 1, a - 1)][j]) - Vector(grid[max(i - 1, 0)][j])
+            v = Vector(grid[i][min(j + 1, b - 1)]) - Vector(grid[i][max(j - 1, 0)])
+            out = u.cross(v).normalized() * thick / 2
+            front.append(at(*(q + out)))
+            back.append(at(*(q - out)))
+    f = [(i * b + j, i * b + j + 1, i * b + b + j + 1, i * b + b + j) for i in range(a - 1) for j in range(b - 1)]
+    k = a * b
+    rim = [i * b for i in range(a)] + [(a - 1) * b + j for j in range(1, b)] + [i * b + b - 1 for i in range(a - 2, -1, -1)] + [j for j in range(b - 2, 0, -1)]
+    faces = f + [tuple(k + q for q in face[::-1]) for face in f] + [(rim[i], rim[(i + 1) % len(rim)], k + rim[(i + 1) % len(rim)], k + rim[i]) for i in range(len(rim))]
+    return mesh("shell", front + back, faces, material, True)
+
+
+def bend(points, n=5):
+    """More points along a soft curve through the given Unity points, for rope and hose. n: pieces between two of them."""
+    q = [Vector(p) for p in points]
+    q = [2 * q[0] - q[1]] + q + [2 * q[-1] - q[-2]]
+    out = []
+    for a, b, c, d in zip(q, q[1:], q[2:], q[3:]):
+        for i in range(n):
+            t = i / n
+            out.append(tuple(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
+    return out + [tuple(points[-1])]
+
+
+def corks(points, code, count, r=.055, first=.5):
+    """Net floats strung along a rope through Unity points. code: colours in turn. r: radius."""
+    line = [Vector(q) for q in points]
+    lengths = [0]
+    for a, b in zip(line, line[1:]):
+        lengths.append(lengths[-1] + (b - a).length)
+    for i in range(count):
+        want = (i + first) / count * lengths[-1]
+        k = next(j for j in range(1, len(line)) if lengths[j] >= want - 1e-6)
+        way = (line[k] - line[k - 1]).normalized()
+        c = line[k - 1] + way * (want - lengths[k - 1])
+        m = plain(code[i % len(code)], .65, 60, .0012, .5, f"foam {code[i % len(code)]:x}")
+        h = r * 1.15
+        for a, b, p, q in ((-h, -h * .55, .4, .92), (-h * .55, h * .55, .92, .92), (h * .55, h, .92, .4)):
+            rod(m, tuple(c + way * a), tuple(c + way * b), r * p, r * q, 10, abs(a) == h or b == h)
+
+
+NETS = (0x2c6a5c, 0x6d5136, 0x2f5a78)                       # green, tarred brown and blue twine
+
+
+def IceNetPost():
+    """Post of the net-drying rack. Origin: deck under it. The rail lies on its south side, 3.1 m up."""
+    log = wood("y", light=0x8f8272, dark=0x3f342b)
+    turned(log, (0, 0, 0), [(.115, 0), (.112, .4), (.1, 2), (.092, 3.36), (.05, 3.39)], 14)
+    rod(wood("y", **GREY), (0, .03, .82), (0, 2.1, .07), .058, .05, 10)            # brace on the lee side
+    box(wood("z", **GREY), 0, .05, .42, .16, .1, 1.02, .01)
+    iron = steel(None, .75, .9)
+    ring(iron, (0, 1.98, .0), .112, .014, "y", 16, 5)
+    tube(iron, [(0, 3.0, .11), (0, 3.0, -.2), (0, 3.09, -.225), (0, 3.2, -.2)], .016, 7)            # hook that carries the rail
+    line = cord(0xb9a883, .04)
+    ring(line, (0, 3.1, -.03), .125, .014, "y", 18, 6, wobble=.004, rise=.028, turns=4)
+    ring(line, (0, 1.72, -.03), .125, .012, "y", 18, 6, wobble=.004, rise=.025, turns=3)
+    dome(snow(), 0, 3.37, 0, .135, .13, .13, 4, 14, 4, .5, .2)
+    dome(snow(), 0, -.02, .1, .34, .52, .2, 7, 18, 4, .7, .25)
+
+
+def netbay(nets, seed):
+    """One 2.58 m bay of the rack, hung with nets. Origin: deck under its middle, rail along x at z -.09.
+    nets: (first x, last x, how far down, colour, how full it hangs)."""
+    rng = random.Random(seed)
+    pole, thin = wood("x", light=0x93877a, dark=0x42372d), wood("x", **GREY)
+    rod(pole, (-1.36, 3.1, -.12), (1.36, 3.1, -.12), .06, .052, 12)
+    rod(thin, (-1.33, 1.74, -.12), (1.33, 1.74, -.12), .042, .038, 10)
+    for k, (a, b, down, code, full) in enumerate(nets):
+        twine, rows, cols = netting(code), 15, 34
+        phase, grid, head = rng.uniform(0, 6), [], []
+        for i in range(rows):                                # over the rail from behind, then down the front
+            row = []
+            q = i / (rows - 1) * (down + .5) - .5            # metres of net past the rail
+            for j in range(cols):
+                t = j / (cols - 1)
+                x = a + (b - a) * t
+                gather = (1 - math.exp(-max(0, q) * 2.2))
+                fold = (.075 * math.sin(t * 9.5 + phase) + .05 * math.sin(t * 23 + phase * 2) + .022 * math.sin(t * 47 + phase)) * full * gather
+                pinch = 1 - .1 * math.sin(min(1, max(0, q) / down) * math.pi) - .05 * full * max(0, q) / down
+                x = (a + b) / 2 + (x - (a + b) / 2) * pinch + .02 * math.sin(t * 31 + phase) * gather
+                hem = 1 + .1 * math.sin(t * 6.1 + phase) + .06 * math.sin(t * 14 + phase * 3)
+                if q < 0:                                    # short tail behind the rail
+                    y, z = 3.165 + q * 1.1 * (1 + .25 * math.sin(t * 8 + phase)), -.045 + .02 * math.sin(t * 20)
+                elif i == rows // 5 or q < .07:
+                    y, z = 3.175, -.12 - .06 * (q / .07 if q < .07 else 1)
+                else:
+                    y, z = 3.17 - q * hem, -.195 - .1 * full * gather - fold
+                row.append((x, max(.09, y), z - (max(0, .09 - y) * .6)))
+            grid.append(row)
+        shell(twine, grid, .035)
+        line, hem = cord(0xcbbd98, .04), grid[-1]
+        tube(line, [(p[0], p[1] - .01, p[2] - .012) for p in hem], .014, 6)          # foot rope
+        head = [(p[0], p[1] - .03 - .05 * math.sin(j * .45), p[2] - .07) for j, p in enumerate(grid[5])]
+        tube(line, head, .013, 6)                            # the float line, bunched under the rail
+        corks(head, (0xd9561f, 0xe0a52e) if k % 2 else (0xe0a52e, 0xd8d2bf, 0xd9561f), max(5, int((b - a) * 6)))
+        for j in range(5):                                   # loose ends
+            p = hem[rng.randrange(2, cols - 2)]
+            tube(line, bend([p, (p[0] + rng.uniform(-.05, .05), max(.05, p[1] - .14), p[2] - .02), (p[0] + rng.uniform(-.1, .1), max(.03, p[1] - rng.uniform(.2, .36)), p[2] - .03)], 3), .008, 5)
+        n = max(4, int((b - a) * 8))
+        ridge([(a + .05 + (b - a - .1) * i / n, 3.19, -.12 - .02 * math.sin(i)) for i in range(n + 1)], .19, .1, seed + k)
+    span = [(-1.3, -1.3)] + [(q[0], q[1]) for q in nets] + [(1.3, 1.3)]
+    for (_, a), (b, _) in zip(span, span[1:]):               # snow on the bare rail between them
+        if b - a > .18:
+            ridge([(a + .03 + (b - a - .06) * i / 5, 3.155, -.12) for i in range(6)], .11, .06, seed + 9)
+
+
+def IceNetBayA():
+    """Net rack bay with a full green trawl net and a short brown one."""
+    netbay([(-1.16, .52, 2.55, NETS[0], 1.15), (.62, 1.18, 1.65, NETS[1], .8)], 3)
+
+
+def IceNetBayB():
+    """Net rack bay with a brown net and a blue one."""
+    netbay([(-1.14, -.2, 1.95, NETS[1], 1), (-.08, 1.12, 2.75, NETS[2], 1.2)], 11)
+
+
+def netheap(code, seed, long, wide, high):
+    """Net flaked down on the deck: thick folds laid to and fro, layer on layer. long, wide: half sizes.
+    Gives a function for the height of the heap at a point, near enough for snow or a rope to lie on."""
+    rng, twine = random.Random(seed), netting(code)
+
+    def top(x, z, lift=.05):
+        q = min(1, math.hypot(x / long, z / wide))
+        return high * .9 * (1 - q ** 2.6) ** .5 + lift
+    dome(twine, 0, 0, 0, long * .9, wide * .88, high * .74, seed, 26, 7, .42, .08)
+    for k in range(3):                                       # each layer is smaller than the one under it
+        size, folds, path = 1 - .17 * k, 11 - 2 * k, []
+        for i in range(folds):                               # to and fro across the heap, one fold beside the other
+            x = long * size * (-.92 + 1.84 * i / (folds - 1))
+            for j in range(7):
+                v = (j / 3 - 1) * (1 if i % 2 else -1)
+                z = wide * size * v * math.sqrt(max(.12, 1 - (x / long / size) ** 2 * .82))
+                px = x + rng.uniform(-.03, .03) + .07 * math.sin(v * 2.2 + i)
+                level = top(px, z, 0) * (.34 + .3 * k)
+                path.append((px, max(.1, level) + rng.uniform(-.025, .03), z))
+        path = bend(path, 2)
+        for i in range(0, len(path) - 1, 14):                # one tube for each fold, so no two are quite as thick
+            tube(twine, path[i:i + 15], .125 + rng.uniform(-.018, .025), 8)
+    line = cord(0xcbbd98, .045)
+    for k in range(2):
+        path = bend([(long * (-.75 + 1.5 * i / 11), top(long * (-.75 + 1.5 * i / 11), wide * .5 * math.sin(i * 1.7 + k * 2 + seed), .1), wide * .5 * math.sin(i * 1.7 + k * 2 + seed)) for i in range(12)], 4)
+        tube(line, path, .016, 6)
+        corks(path, ((0xd9561f, 0xe0a52e), (0xe0a52e, 0xd8d2bf))[k], 14, .06)
+    for i in range(3):                                       # ends trailing on the deck
+        t = rng.uniform(0, math.tau)
+        spot = lambda q, turn, y: (long * q * math.cos(t + turn), y, wide * q * math.sin(t + turn))
+        tube(line, bend([spot(.7, 0, top(long * .7 * math.cos(t), wide * .7 * math.sin(t), .12)), spot(.98, .05, .4), spot(1.1, .12, .02), spot(1.22, .3, .018), spot(1.18, .5, .018)]), .016, 6)
+    return top
+
+
+def IceNetHeapA():
+    """Green net flaked down, 3 m long, snow in its hollows. Origin: deck under its middle."""
+    top = netheap(NETS[0], 5, 1.5, .85, 1.0)
+    for x, z, a, b, h, s in ((-.5, .1, .68, .5, .1, 2), (.55, -.08, .5, .46, .09, 6)):
+        dome(snow(), x, 0, z, a, b, h, s, 24, 6, .5, .12, .06, lambda px, pz: top(px, pz, .1))
+
+
+def IceNetHeapB():
+    """Brown net under a lashed tarpaulin. Origin: deck under its middle."""
+    top = netheap(NETS[1], 9, 1.55, .9, 1.05)
+    cloth, grid, n, m = plain(0x3f5a4b, .7, 160, .0015, .45, "tarpaulin"), [], 22, 19
+
+    def over(x, z):
+        """Height of the tarpaulin at a point."""
+        return 1.19 * (1 - min(1, math.hypot(x / 1.62, z / 1.17)) ** 2.6) ** .5 + .08
+    for i in range(n):
+        x = -1.52 + 2.5 * i / (n - 1)
+        half, row = 1.17 * math.sqrt(1 - (x / 1.62) ** 2), []       # half width of the heap here
+        for j in range(m):
+            t = (j - 1) / (m - 3) * 2 - 1                    # -1 to 1 from hem to hem. The first and last points lie flat on the deck
+            z = half * math.sin(max(-1, min(1, t)) * math.pi / 2)
+            if abs(t) > 1:
+                row.append((x, .06, math.copysign(half + .16 + .04 * math.sin(i * 1.3), t)))
+            else:
+                row.append((x, over(x, z) + .022 * math.sin(i * .9 + t * 5) + .014 * math.sin(t * 17 + i * .5), z))
+        grid.append(row)
+    shell(cloth, grid, .012)
+    line = cord(0xd6cba8, .04)
+    for i in (5, 11, 17):
+        tube(line, [(q[0], q[1] + .02, q[2]) for q in grid[i]], .013, 6)
+    for x, z, a, b, h, s in ((-.55, .02, .74, .6, .11, 3), (.5, .08, .4, .45, .09, 5)):
+        dome(snow(), x, 0, z, a, b, h, s, 24, 6, .5, .12, .03, lambda px, pz: over(px, pz) + .02)
+
+
+def frozenboxes(codes, seed):
+    """Fish boxes left out for the winter, one on another. codes: colour of each, lowest first. Origin: deck under the middle."""
+    rng = random.Random(seed)
+    for i, code in enumerate(codes):
+        crate(rng.uniform(-.02, .02), i * .315, rng.uniform(-.02, .02), rng.uniform(-4, 4), code)
+    y = len(codes) * .315 + .045
+    dome(snow(), 0, y - .05, 0, .235, .32, .17, seed, 22, 6, .35, .08, .12)
+    ridge([(-.29, y - .012, -.37 + i * .148) for i in range(6)], .06, .035, seed)
+    ridge([(.29, y - .012, -.37 + i * .148) for i in range(6)], .06, .03, seed + 1)
+    ridge([(-.25 + i * .1, y - .012, -.375) for i in range(6)], .06, .035, seed + 2)
+    ridge([(-.25 + i * .1, y - .012, .375) for i in range(6)], .06, .03, seed + 3)
+
+
+def IceBoxes():
+    """Three boxes high."""
+    frozenboxes((0x2673a0, 0xb8bcb8, 0x2b7dac), 2)
+
+
+def IceBoxesOrange():
+    """Four boxes high, two of them orange."""
+    frozenboxes((0xb8bcb8, 0xc9602a, 0xb8bcb8, 0xc9602a), 5)
+
+
+def IceBoxesLow():
+    """Two boxes high."""
+    frozenboxes((0x2f82ab, 0xb8bcb8), 8)
+
+
+def IcePots():
+    """Four cone-shaped crab pots, one stacked over the next, with snow on the top one. 1.6 m wide. Origin: deck under the middle."""
+    iron, rng = steel(0x3a4244, .6, .9, name="pot frame"), random.Random(4)
+    twines = [plain(c, .85, 200, .0004, .3, f"twine {c:x}") for c in (0x2f7d6c, 0xc9702c)]
+    for k in range(4):
+        y, x, z, turn = .05 + k * .47, rng.uniform(-.03, .03), rng.uniform(-.03, .03), rng.uniform(0, 1)
+        low, high, tall = .79, .47, .74
+
+        def spot(t, h):
+            """Point on the cone. t: angle, h: 0 at the bottom ring, 1 at the top ring."""
+            r = low + (high - low) * h
+            return (x + r * math.cos(t), y + tall * h, z + r * math.sin(t))
+        ring(iron, (x, y, z), low, .017, "y", 30, 7)
+        ring(iron, (x, y + tall * .5, z), (low + high) / 2, .01, "y", 26, 5)
+        ring(iron, (x, y + tall, z), high, .015, "y", 24, 7)
+        for i in range(6):
+            t = turn + i * math.tau / 6
+            rod(iron, spot(t, 0), spot(t, 1), .012, n=7)
+        twine, n, rows = twines[k % 2], 30, 5                # diamonds of twine around the cone
+        for i in range(n):
+            for j in range(rows):
+                a, b = (i + j / 2) * math.tau / n, (i + (j + 1) / 2) * math.tau / n
+                c = (i + (j - 1) / 2) * math.tau / n
+                rod(twine, spot(a, j / rows), spot(b, (j + 1) / rows), .005, n=3, caps=False)
+                rod(twine, spot(a, j / rows), spot(c, (j + 1) / rows), .005, n=3, caps=False)
+        if k == 3:
+            turned(plain(0xd8d2bf, .5, 30), (x, y + tall - .13, z), [(.17, 0), (.2, .15), (.19, .15), (.16, .01)], 22)      # entrance funnel
+            for i in range(10):
+                t = i * math.tau / 10
+                rod(twine, (x + .19 * math.cos(t), y + tall, z + .19 * math.sin(t)), (x + high * math.cos(t), y + tall, z + high * math.sin(t)), .006, n=4)
+            ridge([(x + high * math.cos(i * .33), y + tall + .008, z + high * math.sin(i * .33)) for i in range(14)], .07, .05, 3)
+            dome(snow(), x - .08, y + tall - .03, z + .06, .36, .33, .13, 6, 20, 5, .45, .12)
+            turned(snow(), (x - .08, y + tall - .05, z + .06), [(0, 0), (.33, 0), (.33, .02), (0, .02)], 20)                # its underside, seen through the net
+    line = cord(0xe0a52e, .05)
+    tube(line, bend([(.42, 2.23, .1), (.55, 2.14, .16), (.7, 1.6, .24), (.84, .7, .3), (.94, .05, .36), (.96, .02, .56), (.78, .02, .7)]), .012, 6)
+    dome(snow(), 0, -.02, 0, .74, .72, .3, 9, 22, 5, .5, .25)
+
+
+def drum(code, x, y, z, seed, lying=False):
+    """Steel oil drum, .59 wide and .88 high. x, y, z: middle of its lower end, or of its underside when lying along x."""
+    coat, bare = steel(code, .5, .85, name=f"drum {code:x}"), steel(None, .6, .9)
+    side = [(0, .02), (.275, .02), (.28, 0), (.293, 0), (.293, .018), (.284, .03), (.284, .26), (.297, .285), (.284, .31), (.284, .56), (.297, .585),
+            (.284, .61), (.284, .85), (.293, .862), (.293, .88), (.28, .88), (.275, .858), (0, .858)]                 # both lids lie inside their rims
+    if lying:
+        turned(coat, (x - .44, y + .293, z), side, 28, "x")
+        turned(bare, (x + .41, y + .43, z + .05), [(.034, 0), (.034, .022), (.022, .024), (0, .024)], 10, "x")
+        return
+    turned(coat, (x, y, z), side, 28)
+    turned(bare, (x + .16, y + .855, z + .06), [(.036, 0), (.036, .024), (.022, .026), (0, .026)], 10)
+    turned(bare, (x - .19, y + .855, z - .04), [(.022, 0), (.022, .02), (0, .021)], 10)
+
+
+def IceDrumRed():
+    """Red drum with a cap of snow. Origin: deck under its middle."""
+    drum(0x9c2f24, 0, 0, 0, 1)
+    dome(snow(), -.012, .85, .008, .25, .246, .13, 3, 22, 6, .4, .06)
+
+
+def IceDrumBlue():
+    """Blue drum with a cap of snow."""
+    drum(0x2d5570, 0, 0, 0, 2)
+    dome(snow(), .015, .85, -.012, .236, .248, .1, 8, 22, 6, .42, .07)
+
+
+def IceDrumRack():
+    """Three drums on their sides on a timber rack, with a tap on the first. Origin: deck under its middle. They lie along x."""
+    beam, post = wood("z", **GREY), wood("y", **GREY)
+    for s in (-1, 1):
+        box(beam, s * .27, .4, 0, .1, .12, 2.1)
+        for z in (-.92, 0, .92):
+            box(post, s * .27, .17, z, .1, .36, .1)
+    box(wood("x", **GREY), 0, .22, .92, .7, .09, .05)
+    box(wood("x", **GREY), 0, .22, -.92, .7, .09, .05)
+    for i, code in enumerate((0x9c2f24, 0x2d5570, 0x9c2f24)):
+        z = (i - 1) * .66
+        drum(code, 0, .455, z, i, True)
+        for s in (-1, 1):
+            box(beam, 0 if s < 0 else 0, .49, z + s * .22, .62, .07, .07, .008, (s * 30, "x"))
+        ridge([(-.41 + .082 * k, 1.012, z) for k in range(11)], .27, .1, i + 4)
+    brass = steel(0xb08a3c, .3, .3, name="brass")
+    rod(brass, (.44, .56, -.66), (.56, .56, -.66), .018, n=9)
+    rod(brass, (.54, .585, -.66), (.54, .49, -.66), .014, n=9)
+    rod(brass, (.52, .6, -.69), (.52, .6, -.63), .009, n=7)
+
+
+def IceFuelTank():
+    """Diesel tank on a timber stand, 5 m long along x, 3.6 m high. Origin: deck under its middle. The ladder is on the north side."""
+    coat, iron, zinc = steel(0xb9b4a4, .42, .95, name="tank"), steel(None, .7, .9), steel(None, .5, .7, True)
+    y, r = 2.32, 1.02
+    turned(coat, (-2.49, y, 0), [(0, 0), (.3, .012), (.62, .055), (.87, .15), (.98, .25), (r, .36), (r, 4.62), (.98, 4.73), (.87, 4.83), (.62, 4.925), (.3, 4.968), (0, 4.98)], 44, "x")
+    for x in (-2.13, -.72, .7, 2.12):                        # weld seams
+        ring(coat, (x, y, 0), r + .001, .009, "x", 44, 4)
+    leg, sill, rail = wood("y", **GREY), wood("z", **GREY), wood("x", **GREY)
+    for s in (-1, 1):
+        for x in (-1.75, 1.75):
+            box(leg, x, .66, s * .74, .2, 1.3, .2, .012)
+            bolt(iron, x, 1.22, s * .845, .025, "z", .02 * s)
+        box(sill, s * 1.75, 1.3, 0, .24, .2, 2.05, .012)
+        box(sill, s * 1.75, .08, 0, .24, .14, 1.9, .012)
+        rod(wood("z", **GREY), (s * 1.75, .2, -.7), (s * 1.75, 1.2, .7), .055, n=8)
+        box(rail, 0, .56, s * .74, 3.5, .15, .07)
+        for x in (-1.75, 1.75):                              # chocks shaped to the tank
+            box(sill, x, 1.52, s * .6, .22, .26, .4, .012, (s * 34, "x"))
+    for x in (-1.75, 1.75):                                  # straps
+        ring(iron, (x, y, 0), r + .008, .016, "x", 44, 5)
+    turned(coat, (-1.1, y + r - .03, 0), [(.26, 0), (.26, .17), (.31, .17), (.31, .2), (.29, .22), (0, .225)], 26)      # manhole
+    for i in range(10):
+        t = i * math.tau / 10
+        bolt(iron, -1.1 + .285 * math.cos(t), y + r + .185, .285 * math.sin(t), .012, "y", .02)
+    tube(zinc, [(.15, y + r - .02, 0), (.15, y + r + .42, 0), (.18, y + r + .5, 0), (.27, y + r + .52, 0), (.33, y + r + .46, 0), (.33, y + r + .4, 0)], .03, 9)     # breather
+    turned(iron, (1.45, y + r - .03, .1), [(.07, 0), (.07, .16), (.095, .16), (.095, .22), (0, .225)], 16)               # filler
+    tube(zinc, [(1.9, y - r + .02, 0), (1.9, y - r - .2, 0), (1.95, y - r - .26, 0), (2.32, y - r - .26, 0), (2.4, y - r - .32, 0), (2.4, .35, 0)], .035, 9)        # outlet
+    turned(steel(0xb0301f, .35, .5), (2.15, y - r - .13, 0), [(.1, -.012), (.115, 0), (.1, .012)], 16)                   # valve wheel
+    rod(iron, (2.15, y - r - .26, 0), (2.15, y - r - .1, 0), .014, n=7)
+    turned(iron, (2.15, y - r - .26, 0), [(.06, -.07), (.075, -.05), (.075, .05), (.06, .07)], 12, "x")
+    for s in (-1, 1):                                        # ladder
+        tube(zinc, [(1.05 + s * .21, .08, 1.12), (1.05 + s * .21, 3.7, 1.12), (1.05 + s * .21, 3.86, 1.02), (1.05 + s * .21, 3.86, .72), (1.05 + s * .21, 3.3, .42)], .022, 8)
+        for h in (1.3, 2.6):
+            rod(iron, (1.05 + s * .21, h, 1.12), (1.05 + s * .21, h, .95), .014, n=6)
+    for i in range(11):
+        rod(zinc, (.84, .36 + i * .3, 1.12), (1.26, .36 + i * .3, 1.12), .013, n=7)
+    n, verts = 11, []                                        # snow over the crown
+    for i in range(21):
+        x = -2.33 + 4.66 * i / 20
+        skin = r - .012 - .13 * max(0, (abs(x) - 2.1) / .23) ** 2 - (.02 if i in (0, 20) else 0)       # follows the rounded ends, and dips under them at last
+        for k in range(n):
+            t = (k / (n - 1) - .5) * 1.55 * (1 + .12 * lump(x, 2, 3))
+            thick = 0 if k in (0, n - 1) or i in (0, 20) else .2 * math.cos(t * 1.15) ** .5 * (1 + .25 * lump(x * 1.3, t, 5))
+            verts.append(at(x, y + skin * math.cos(t) + thick, (skin + thick * .3) * math.sin(t)))
+    mesh("snow", verts, [(i * n + k, i * n + k + 1, i * n + n + k + 1, i * n + n + k) for i in range(20) for k in range(n - 1)], snow(), True, (0, 1, 0))
+    turned(coat, (-1.1, y + r + .16, 0), [(.31, 0), (.31, .05), (0, .055)], 26)
+    dome(snow(), -1.1, y + r + .2, 0, .3, .3, .14, 5, 18, 5, .4)
+
+
+def IceFuelPump():
+    """Hand pump for the drums. Origin: deck under it."""
+    red, iron, rubber = steel(0xa5342a, .45, .8), steel(None, .6, .9), plain(0x1d2022, .5, 30, .0004)
+    turned(iron, (0, 0, 0), [(.2, 0), (.2, .03), (.1, .05), (.08, .1)], 18)
+    turned(red, (0, .08, 0), [(.075, 0), (.07, .02), (.07, .8), (.13, .84), (.145, .9), (.145, 1.22), (.12, 1.28), (.05, 1.31), (.05, 1.4), (0, 1.41)], 22)
+    rod(iron, (0, 1.14, -.2), (0, 1.14, .2), .03, n=10)
+    tube(iron, [(0, 1.14, .2), (0, 1.32, .24), (0, 1.58, .24)], .017, 7)
+    rod(wood("z"), (0, 1.58, .2), (0, 1.58, .38), .022, n=9)
+    turned(iron, (.14, 1.13, 0), [(.05, 0), (.05, .04), (.03, .05), (.03, .1)], 12, "x")
+    tube(rubber, bend([(.22, 1.13, 0), (.36, 1.1, 0), (.44, .8, .02), (.42, .35, .06), (.3, .09, .16), (.1, .05, .34), (-.2, .05, .32), (-.34, .05, .1), (-.24, .05, -.18), (.05, .05, -.3), (.34, .06, -.2)]), .022, 8)
+    tube(rubber, [(.1, .9, .1), (.19, .98, .15), (.17, 1.2, .14)], .012, 6)
+    dome(snow(), 0, 1.46, 0, .09, .09, .06, 2, 14, 4, .5)
+    dome(snow(), 0, -.02, 0, .4, .38, .1, 6, 24, 4, .6, .08)
+
+
+def skiff(length, beam, topside, bottom, over, seed):
+    """Lapped wooden boat laid up for the winter, bow to +x. Origin: deck under its middle.
+    over: True upside down on trestles, else upright in a cradle and full of snow. topside, bottom: paint."""
+    rows, n, deep = 7, 27, .74
+    seat = 1.72 if over else .52                             # height of the keel's underside
+    coat, under, trim = wood("x", paint=topside, worn=.34), wood("x", paint=bottom, worn=.42), wood("x", light=0xa08c72, dark=0x4d3d2e)
+
+    def rib(i, s):
+        """Half width and height above the keel at station i. s: 0 at the keel, 1 at the rail."""
+        t = i / (n - 1)
+        full = (1 - max(0, (t - .42) / .58) ** 2.3) * (.8 + .2 * math.sin(min(1, t / .42) * math.pi / 2))
+        a = s * math.pi / 2
+        x = beam / 2 * full * math.sin(a) ** (.72 + .5 * max(0, t - .5))
+        lift = .3 * max(0, (t - .72) / .28) ** 2             # forefoot
+        rail = deep + .26 * max(0, (t - .35) / .65) ** 2 + .05 * (1 - t)
+        return x, lift + (rail - lift) * (1 - math.cos(a)) ** .86
+
+    def turn(x, y, z):
+        """From the upright boat to where it lies."""
+        return (x, seat - y, z) if over else (x, seat + y, z)
+    place = lambda i: -length / 2 + length * i / (n - 1)
+    sheet = [(2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1) for j in range(n - 1)]
+    for side in (-1, 1):
+        for r in range(rows):
+            a, b = r / rows, min(1, (r + 1) / rows + .012)
+            for inner in ((False, True) if not over and r >= rows - 2 else (False,)):
+                pts = []
+                for i in range(n):
+                    for s, o in ((a, .002), (b, .016)):      # each strake stands proud over the one above it
+                        w, h = rib(i, s)
+                        o = o - (.03 if inner else 0)
+                        pts.append(at(*turn(place(i), h, side * max(.012, w + o))))
+                mesh("strake", pts, sheet, coat if r >= rows - 3 else under, True, (0, 0, side * (-1 if inner else 1)))
+            if r < rows - 1:                                 # the lap's narrow edge
+                pts = []
+                for i in range(n):
+                    w, h = rib(i, b)
+                    pts += [at(*turn(place(i), h, side * max(.012, w + .016))), at(*turn(place(i), h, side * max(.01, w - .004)))]
+                mesh("lap", pts, sheet, under, False, (0, -1 if over else 1, 0))
+        rail = [turn(place(i), rib(i, 1)[1] + .01, side * max(.03, rib(i, 1)[0] + .012)) for i in range(n)]
+        tube(trim, rail, .034, 8)
+        tube(coat, [(q[0], q[1] + (.13 if over else -.13), q[2] * .995 + side * .012) for q in rail], .016, 6)          # rubbing strake
+    back = [turn(place(0) + .004, rib(0, s / 10)[1], side * rib(0, s / 10)[0]) for side, order in ((1, range(11)), (-1, range(9, 0, -1))) for s in order]
+    mesh("transom", [at(*q) for q in back], [tuple(range(len(back)))], coat, out=(-1, 0, 0))
+    if not over:
+        mesh("transom", [at(q[0] + .03, q[1], q[2]) for q in back], [tuple(range(len(back)))], coat, out=(1, 0, 0))    # its inside
+    keel = [turn(place(i), rib(i, 0)[1] - .035, 0) for i in range(n)]
+    for a, b in zip(keel[::2], keel[2::2]):
+        rod(trim, a, b, .036, n=6)
+    stem = [turn(length / 2 + .015, rib(n - 1, s / 6)[1], 0) for s in range(7)]
+    tube(trim, stem, .04, 8)
+    iron = steel(None, .75, .9)
+    ring(iron, (stem[4][0] + .06, stem[4][1], 0), .045, .01, "z", 14, 6)
+    tail = turn(-length / 2 - .03, .42, 0)
+    box(iron, tail[0], tail[1], 0, .03, .3, .05, .004)
+    beam_, post = wood("z", **GREY), wood("y", **GREY)
+    for q in (-.27, .25):
+        x = q * length
+        i = int((q + .5) * (n - 1))
+        w = rib(i, 1)[0]
+        if over:                                             # trestles under the rail
+            top = turn(0, rib(i, 1)[1] + .04, 0)[1]
+            box(beam_, x, top - .06, 0, .12, .11, 2 * w + .34)
+            for s in (-1, 1):
+                for k in (-1, 1):
+                    rod(post, (x + k * .24, 0, s * (w - .02)), (x + k * .04, top - .1, s * (w - .14)), .042, n=8)
+                box(wood("x", **GREY), x, top * .42, s * (w - .07), .4, .07, .035)
+        else:                                                # cradle
+            box(beam_, x, .07, 0, .18, .14, 2 * w + .5)
+            box(beam_, x, seat - .16, 0, .16, .16, .7)
+            for s in (-1, 1):
+                box(post, x, .24, s * .28, .14, .24, .1)
+                rod(post, (x, .1, s * (w + .14)), (x, seat + .5, s * (rib(i, .8)[0] + .07)), .055, n=8)
+                rod(wood("z", **GREY), (x, .16, s * (w + .02)), (x, .42, s * .3), .035, n=7)
+    if over:                                                 # snow along the bottom, thickest beside the keel
+        m, verts = 11, []
+        for i in range(1, n - 2):
+            for k in range(m):
+                q = k / (m - 1) * 2 - 1
+                s = abs(q) * (.62 + .1 * lump(i * .4, q, seed))
+                w, h = rib(i, s)
+                thick = 0 if k in (0, m - 1) or i in (1, n - 3) else (.15 - .05 * abs(q)) * (1 + .3 * lump(i * .31, q * 1.4, seed))
+                verts.append(at(*(lambda p: (p[0], p[1] + thick - (.006 if not thick else 0), p[2]))(turn(place(i), h, math.copysign(w, q)))))
+        a = n - 3
+    else:                                                    # snow nearly up to the rail, thwarts showing
+        m, verts = 9, []
+        for i in range(n - 1):
+            for k in range(m):
+                q = k / (m - 1) * 2 - 1
+                w, h = rib(i, .9)
+                verts.append(at(place(i) + .02 * (i == 0), seat + h - .1 + .12 * (1 - q * q) * (1 + .5 * lump(i * .35, q, seed)), q * max(.01, w - .03)))
+        a = n - 1
+        for i in (6, 12, 18):
+            box(wood("z", light=0xb09a7c, dark=0x5a4836), place(i), seat + rib(i, .9)[1] + .03, 0, .24, .035, 2 * rib(i, .9)[0] - .05)
+            ridge([(place(i), seat + rib(i, .9)[1] + .048, (k / 6 - .5) * 2 * (rib(i, .9)[0] - .12)) for k in range(7)], .2, .07, i)
+        for z in (-.22, .2):                                 # oars laid along the thwarts
+            y = seat + rib(12, .9)[1] + .16
+            rod(trim, (-length * .3, y, z), (length * .2, y + .02, z * .8), .024, n=8)
+            box(trim, length * .2 + .3, y + .02, z * .78, .66, .02, .14, .006)
+    mesh("snow", verts, [(i * m + k, i * m + k + 1, i * m + m + k + 1, i * m + m + k) for i in range(a - 1) for k in range(m - 1)], snow(), True, (0, 1, 0))
+
+
+def IceSkiffOver():
+    """White skiff upside down on trestles, 6.2 m."""
+    skiff(6.2, 2.1, 0xe4e0d2, 0x7c2f27, True, 3)
+
+
+def IceSkiffTarred():
+    """Small tarred boat upside down on trestles, 5.1 m."""
+    skiff(5.1, 1.85, 0x2b2a28, 0x1f1d1c, True, 7)
+
+
+def IceSkiffCradle():
+    """Ochre and white boat upright in its cradle, 7.4 m."""
+    skiff(7.4, 2.4, 0xc99a3c, 0x7c2f27, False, 5)
+
+
+def IceSledge():
+    """Cargo sledge, 3 m long, front to +x. Origin: deck under its middle."""
+    runner, slat, post, iron = wood("x", light=0xa28c70, dark=0x4d3d2e), wood("z", light=0xa99579, dark=0x54432f), wood("y", light=0xa28c70, dark=0x4d3d2e), steel(None, .7, .9)
+    for s in (-1, 1):
+        z = s * .5
+        path = [(-1.5, .07, z), (.95, .07, z), (1.2, .1, z), (1.4, .18, z), (1.56, .32, z), (1.64, .5, z)]
+        for a, b in zip(path, path[1:]):
+            way = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+            long = math.hypot(b[0] - a[0], b[1] - a[1])
+            box(runner, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z, long + .03, .1, .07, .008, (way, "z"))
+            box(iron, (a[0] + b[0]) / 2 + .055 * math.sin(math.radians(way)), (a[1] + b[1]) / 2 - .055 * math.cos(math.radians(way)), z, long + .02, .012, .06, .002, (way, "z"))
+        for x in (-1.2, -.4, .4, 1.05):
+            box(post, x, .22, z, .07, .24, .06)
+            ring(cord(0xb9a883, .03), (x, .3, z), .055, .009, "y", 10, 5, rise=.018, turns=3)
+        box(runner, -.07, .355, z, 2.75, .07, .07, .008)
+        rod(runner, (1.3, .36, z), (1.64, .5, z), .03, n=8)
+        rod(post, (-1.3, .36, z), (-1.52, 1.12, z), .03, .026, 9)
+    for i in range(13):
+        box(slat, -1.32 + i * .2, .41, .004 * math.sin(i * 5), .15, .035, 1.18, .006)
+    rod(slat, (-1.52, 1.12, -.6), (-1.52, 1.12, .6), .03, n=10)
+    rod(slat, (1.64, .5, -.56), (1.64, .5, .56), .032, n=10)
+    line = cord(0xb9a883, .04)
+    tube(line, bend([(1.64, .52, -.4), (1.74, .36, -.34), (1.95, .04, -.12), (2.12, .02, .12), (1.98, .02, .34), (1.76, .3, .4), (1.64, .52, .4)]), .013, 6)
+    crate(-.75, .43, .12, 88, 0xb8bcb8)
+    ring(line, (.45, .47, -.1), .26, .02, "y", 24, 7, wobble=.01, rise=.036, turns=4)
+    cap(.2, .43, .1, 1.1, .95, .05, 3, 0, 8, 8, -.05)
+    dome(snow(), -.75, .72, .12, .34, .24, .14, 4, 18, 5, .4)
+    dome(snow(), .62, .42, .2, .5, .34, .12, 7, 18, 5, .5, .25)
+
+
+def IceHandcart():
+    """Two-wheeled quay cart resting on its handles, 2.7 m long, handles to -x. Origin: deck under its axle."""
+    side, slat, post, iron = wood("x", paint=0x3d6170, worn=.5), wood("z", light=0xa99579, dark=0x54432f), wood("y", **GREY), steel(None, .7, .9)
+    y, tilt = .43, -11                                       # axle height, and the bed's lean toward the handles
+    c, s_ = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+
+    def lean(x, h):
+        """Point on the leaning bed. x: along it, h: above the axle."""
+        return x * c - h * s_, y + x * s_ + h * c
+    rod(iron, (0, y, -.72), (0, y, .72), .028, n=10)
+    for s in (-1, 1):
+        z = s * .66
+        ring(wood("y", light=0x9b866a, dark=0x4b3b2e), (0, y, z), .385, .032, "z", 32, 7)
+        ring(iron, (0, y, z), .42, .012, "z", 32, 5)
+        turned(wood("z", light=0x9b866a, dark=0x4b3b2e), (0, y, z), [(.05, -.09), (.075, -.06), (.08, 0), (.075, .06), (.05, .09)], 14, "z")
+        for i in range(10):
+            t = i * math.tau / 10
+            rod(post, (.07 * math.cos(t), y + .07 * math.sin(t), z), (.37 * math.cos(t), y + .37 * math.sin(t), z), .019, .016, 7)
+        a, b = lean(-1.95, .1), lean(.85, .1)
+        rod(wood("x", light=0xa28c70, dark=0x4d3d2e), (*a, s * .42), (*b, s * .42), .036, n=9)
+        q = lean(.0, .3)
+        box(side, q[0], q[1], s * .5, 1.6, .28, .03, .005, (tilt, "z"))
+        for x in (-.72, 0, .72):
+            q = lean(x, .27)
+            box(post, q[0], q[1], s * .53, .06, .4, .035, .005, (tilt, "z"))
+        a, b = lean(-1.2, .1), (lean(-1.25, 0)[0], .0)
+        rod(post, (*a, s * .42), (*b, s * .42), .028, n=8)
+    for i in range(12):
+        q = lean(-.77 + i * .14, .145)
+        box(slat, q[0], q[1], 0, .132, .028, .98, .004, (tilt, "z"))
+    q = lean(.8, .3)
+    box(wood("z", paint=0x3d6170, worn=.5), q[0], q[1], 0, .03, .28, .98, .005, (tilt, "z"))
+    for x, h, a, b, d, k in ((-.1, .16, .6, .4, .24, 2), (.42, .16, .28, .36, .18, 5)):
+        q = lean(x, h)
+        dome(snow(), q[0], q[1], 0, a, b, d, k, 24, 6, .45, .1, .02)
+
+
+def IceTimber():
+    """Stack of 22 logs between stakes, 6 m long along x. Origin: deck under its middle."""
+    rng, bark = random.Random(6), [wood("x", light=a, dark=b, rough=.9) for a, b in ((0x7d6a57, 0x352a22), (0x8d7f6e, 0x3d332a))]
+    ends = wood("y", light=0xd0b083, dark=0x8a6640)
+    for x in (-2, 0, 2):
+        box(wood("z", **GREY), x, .07, 0, .18, .14, 2.7)
+    k = 0
+    for j, count in enumerate((7, 6, 5, 4)):
+        for i in range(count):
+            r, q = rng.uniform(.165, .19), rng.uniform(-.2, .2)
+            z, y, long = (i - (count - 1) / 2) * .372, .14 + .185 + j * .318, rng.uniform(2.85, 3.05)
+            n, points = 12, []
+            for a in range(8):                               # a slightly crooked log
+                t = a / 7
+                for b in range(n):
+                    g = b * math.tau / n
+                    w = r * (1.06 - .14 * t) * (1 + .035 * math.sin(3 * g + k))
+                    points.append(at(q - long + 2 * long * t, y + .012 * math.sin(t * 5 + k) + w * math.sin(g), z + .012 * math.sin(t * 7 + k * 2) + w * math.cos(g)))
+            mesh("log", points, [(a * n + b, a * n + (b + 1) % n, a * n + n + (b + 1) % n, a * n + n + b) for a in range(7) for b in range(n)], bark[k % 2], True)
+            for e, w in ((-1, r * 1.05), (1, r * .915)):
+                disc = [at(q + e * long, y + .012 * math.sin((2.5 + e * 2.5) + k) + w * math.sin(b * math.tau / n), z + .012 * math.sin((3.5 + e * 3.5) + k * 2) + w * math.cos(b * math.tau / n)) for b in range(n)]
+                mesh("end", disc, [tuple(range(n))], ends, out=(e, 0, 0))
+            k += 1
+            if i in (0, count - 1) or j == 3:                # snow on what lies open to the sky
+                ridge([(q - long + .12 + (2 * long - .24) * a / 14, y + r - .02, z) for a in range(15)], .3, .1 + .05 * (j == 3), k)
+    for x in (-2.2, 2.2):
+        for s in (-1, 1):
+            rod(wood("y", **GREY), (x, 0, s * 1.42), (x, 1.75, s * 1.46), .06, .05, 9)
+            dome(snow(), x, 1.74, s * 1.46, .07, .07, .06, 3, 10, 3, .5)
+        tube(steel(None, .6, .9), [(x + .02, 1.45, -1.44), (x + .02, 1.52, -.6), (x + .02, 1.54, 0), (x + .02, 1.52, .6), (x + .02, 1.45, 1.44)], .012, 5)
+
+
+def IceDerrick():
+    """Timber derrick with a hand winch, 7.1 m high, boom to +x. Origin: deck under the mast. The boom reaches 4.4 m."""
+    mast, boom, iron = wood("y", light=0xa9977d, dark=0x4d3f33), wood("x", light=0xb08d5c, dark=0x5d4229), steel(None, .7, .9)
+    wire, coat = steel(None, .3, .4, True, name="wire"), steel(0x3f5558, .5, .8)
+    for s in (-1, 1):
+        box(wood("x", **GREY), 0, .11, s * .5, 1.9, .22, .24, .015)
+        box(wood("z", **GREY), s * .55, .3, 0, .24, .18, 1.5, .015)
+        rod(wood("y", **GREY), (-.62, .34, s * .58), (-.05, 2.7, s * .07), .075, n=10)
+        for x in (-.55, .55):
+            bolt(iron, x, .39, s * .5, .03, "y", .025)
+    turned(mast, (0, .2, 0), [(.19, 0), (.185, 1), (.15, 5.6), (.13, 6.8), (.06, 6.86)], 20)
+    for h, r in ((.45, .2), (1.35, .19), (2.68, .18), (6.35, .15), (6.75, .142)):
+        turned(iron, (0, h, 0), [(r - .02, 0), (r, .004), (r, .07), (r - .02, .074)], 20)
+    foot, tip = Vector((.26, 1.45, 0)), Vector((4.4, 5.45, 0))
+    way = (tip - foot).normalized()
+    rod(boom, tuple(foot + way * .1), tuple(foot + way * 3), .1, .115, 16)
+    rod(boom, tuple(foot + way * 3), tuple(tip), .115, .075, 16)
+    for q, r in ((.16, .112), (.5, .112), (5.4, .092), (5.62, .088)):
+        c = foot + way * q
+        rod(iron, tuple(c), tuple(c + way * .07), r, n=16)
+    box(iron, .22, 1.44, 0, .14, .2, .26, .01)               # gooseneck
+    rod(iron, (.26, 1.3, 0), (.26, 1.6, 0), .03, n=10)
+    for s in (-1, 1):                                        # stays and topping lift
+        rod(wire, (0, 6.72, s * .1), (-.72, .4, s * .62), .011, n=5)
+        rod(wire, (0, 6.72, s * .06), tuple(tip - way * .3 + Vector((0, .08, s * .05))), .01, n=5)
+
+    def block(x, y, z):
+        """Wooden pulley block with its sheave. x, y, z: its middle."""
+        for s in (-1, 1):
+            turned(wood("y", light=0xa9835a, dark=0x5d4229), (x, y, z + s * .045), [(.03, -.012), (.1, -.01), (.105, 0), (.1, .01), (.03, .012)], 18, "z")
+        turned(iron, (x, y, z), [(.09, -.025), (.075, 0), (.09, .025)], 18, "z")
+        rod(iron, (x, y, z - .08), (x, y, z + .08), .016, n=8)
+    head = tip + Vector((.02, -.24, 0))
+    rod(iron, tuple(tip + Vector((.0, -.05, 0))), tuple(head + Vector((0, .1, 0))), .016, n=7)
+    block(*head)
+    low = Vector((head.x + .02, 2.25, 0))
+    for s in (-1, 1):
+        rod(wire, tuple(head + Vector((s * .08, 0, 0))), tuple(low + Vector((s * .07, .08, 0))), .009, n=5)
+    block(*low)
+    tube(iron, [(low.x, 2.16, 0), (low.x, 1.98, 0), (low.x + .06, 1.93, 0), (low.x + .1, 1.85, 0), (low.x + .04, 1.76, 0), (low.x - .05, 1.78, 0), (low.x - .07, 1.85, 0)], .019, 8)
+    axle = Vector((-.42, 1.02, 0))                           # hand winch on the mast's back
+    for s in (-1, 1):
+        box(coat, -.4, .8, s * .33, .5, .86, .035, .01)
+        box(coat, -.4, 1.02, s * .355, .2, .2, .04, .02)
+    rod(steel(None, .5, .8), tuple(axle - Vector((0, 0, .31))), tuple(axle + Vector((0, 0, .31))), .1, n=18)
+    for i in range(9):
+        ring(wire, (axle.x, axle.y, -.24 + i * .05), .112, .014, "z", 20, 5)
+    gear = Vector((-.42, 1.02, .4))
+    turned(iron, tuple(gear), [(.24, -.02), (.25, -.018), (.25, .018), (.24, .02)], 36, "z")
+    turned(iron, (-.42, 1.33, .4), [(.055, -.025), (.065, -.02), (.065, .02), (.055, .025)], 14, "z")
+    rod(iron, (-.42, 1.33, .3), (-.42, 1.33, .52), .018, n=8)
+    tube(iron, [(-.42, 1.33, .52), (-.6, 1.52, .52), (-.6, 1.52, .56)], .017, 7)
+    rod(wood("z"), (-.6, 1.52, .54), (-.6, 1.52, .72), .024, n=9)
+    rod(wire, (-.35, 1.12, 0), (-.16, 6.3, 0), .01, n=5)
+    block(-.05, 6.42, 0)
+    rod(wire, (.02, 6.5, 0), tuple(tip - way * .15 + Vector((0, .12, 0))), .009, n=5)
+    line = cord(0xb9a883, .05)
+    ring(line, (.18, 1.0, .2), .16, .018, "x", 20, 7, 1.5, rise=.03, turns=3)
+    dome(snow(), 0, 7.04, 0, .16, .15, .13, 4, 14, 4, .45)
+    ridge([tuple(foot + way * (.9 + i * .42) + Vector((0, .115, 0))) for i in range(11)], .12, .06, 5)
+    dome(snow(), .2, -.02, 0, 1.05, .95, .52, 6, 30, 7, .5, .12)
+
+
+# ---------------------------------------------------------------- the Northbound's controls. Every front is toward +x, and z runs to the reader's right.
+
+GREEN, LIT = 0x1f9a83, 0xf0e3c4                              # start buttons, and lamps with a white lens
+
+
+def enamel(code):
+    """Glossy plastic or enamel of a knob, button or lens. code: colour."""
+    return plain(code, .3, 10, .0002, .2)
+
+
+def lever(x, y, z, lean, knob, high=.2):
+    """Hand lever in a rubber boot on a panel. x, y, z: foot of the boot. lean: how far its top is toward +x. knob: material. high: length of the rod."""
+    rubber = plain(0x1c2122, .8, 60, .0008, .4)
+    turned(rubber, (x, y, z), [(.045, 0), (.042, .012), (.034, .02), (.036, .032), (.024, .042), (.014, .055)], 14)
+    rod(stainless(), (x, y + .038, z), (x + lean, y + .038 + high, z), .008, n=8)
+    turned(knob, (x + lean, y + .033 + high, z), [(.014, 0), (.026, .014), (.031, .032), (.026, .05), (.012, .06), (0, .062)], 14)
+
+
+def button(x, y, z, r, code, n=16):
+    """Push button in a metal collar. x: the panel's face. r: radius of the coloured cap."""
+    zinc = steel(None, .3, .3, True)
+    turned(plain(0x15191b, .5, 30, .0003, .3), (x, y, z), [(r * 1.55, 0), (r * 1.55, r * .12), (r * 1.45, r * .18)], n, "x")
+    turned(zinc, (x, y, z), [(r * 1.36, 0), (r * 1.36, r * .42), (r * 1.26, r * .5), (r * 1.08, r * .5), (r * 1.08, r * .3)], n, "x")
+    turned(enamel(code), (x, y, z), [(r, 0), (r, r * .62), (r * .92, r * .74), (r * .7, r * .7), (0, r * .64)], n, "x")
+
+
+def lamp(x, y, z, r, code, n=16):
+    """Signal lamp with a domed lens in a metal bezel. x: the panel's face. r: radius of the lens."""
+    zinc = steel(None, .3, .3, True)
+    turned(zinc, (x, y, z), [(r * 1.4, 0), (r * 1.4, r * .2), (r * 1.25, r * .4), (r * 1.04, r * .4), (r * 1.04, r * .25)], n, "x")
+    turned(plain(code, .12, 8, .0002, .1), (x, y, z), [(r, r * .2), (r, r * .5), (r * .86, r * .78), (r * .55, r * .98), (0, r * 1.06)], n, "x")
+
+
+def halt(x, y, z, r, n=18):
+    """Red mushroom stop button on a yellow ring. x: the panel's face. r: radius of the mushroom."""
+    turned(enamel(SAFETY), (x, y, z), [(r * 1.4, 0), (r * 1.4, r * .1), (r * 1.3, r * .16)], n, "x")
+    turned(steel(None, .3, .3, True), (x, y, z), [(r * .62, r * .1), (r * .62, r * .6)], n, "x")
+    turned(enamel(0xb93020), (x, y, z), [(r * .7, r * .55), (r, r * .66), (r, r * .86), (r * .9, r * 1.04), (r * .5, r * 1.16), (0, r * 1.2)], n, "x")
+
+
+def toggle(x, y, z, up, s=1.0):
+    """Bat-handle switch. x: the panel's face. up: 1 for on, -1 for off. s: scale."""
+    zinc = steel(None, .3, .3, True)
+    turned(zinc, (x, y, z), [(.011 * s, 0), (.011 * s, .004 * s), (.0085 * s, .005 * s), (.0075 * s, .012 * s)], 6, "x", False)
+    rod(zinc, (x + .01 * s, y, z), (x + .038 * s, y + up * .018 * s, z), .0032 * s, .0055 * s, 8)
+
+
+def plate(text, back, ink, x, y, z, wide, high, letter):
+    """Screwed name plate with flat painted lettering. back, ink: colours. x: the panel's face. wide, high: size. letter: capital height, less when the words are too long."""
+    data = bpy.data.curves.new(text, "FONT")                 # the same letters as words() paints, only to measure them
+    data.body, data.size, data.space_character, data.offset = text, letter / .7, 1.06, letter * .014
+    curve = bpy.data.objects.new(text, data)
+    bpy.context.scene.collection.objects.link(curve)
+    bpy.context.view_layer.update()
+    fit = min(1, (wide - .085) / curve.dimensions.x)         # share of their natural width that leaves room for the screws
+    bpy.data.objects.remove(curve)
+    stretch = max(fit, .8)                                   # narrow the letters by a fifth at most, then make them smaller
+    letter *= fit / stretch
+    sheet = box(steel(back, .2, .25, name=f"plate {back:x}"), x + .005, y, z, .01, high, wide, .002)
+    for s in (-1, 1):
+        turned(steel(None, .3, .4, True), (x + .01, y, z + s * (wide / 2 - .016)), [(.007, 0), (.006, .002), (0, .003)], 8, "x")
+    words(text, ink, [sheet], y, z, letter, stretch, worn=.12)
+
+
+def cabinet(title, back):
+    """Steel switch box, .81 wide, .66 high and .23 deep, with start, lamp and stop. Origin: its middle. title, back: its name plate's words and colour."""
+    slate, iron, rubber = steel(0x26343b, .4, .8, name="slate"), steel(None, .6, .8), plain(0x1c2122, .8, 60, .0008, .4)
+    box(slate, -.008, 0, 0, .214, .66, .81, .012)
+    box(slate, .1, -.002, 0, .02, .6, .75, .008)             # door
+    box(slate, .012, .336, 0, .27, .014, .85, .004, (4, "z"))                               # drip hood
+    for y in (-.2, .2):
+        rod(iron, (.108, y - .04, -.385), (.108, y + .04, -.385), .01, n=8)
+    box(iron, .116, 0, .345, .014, .1, .026, .004)           # latch
+    for y in (-.27, .27):
+        for z in (-.345, .345):
+            bolt(iron, .108, y, z, .008, "x", .008)
+    for z in (-.2, 0, .2):                                   # cable glands
+        turned(iron, (-.03, -.33, z), [(.024, 0), (.024, -.018), (.016, -.022), (.016, -.034)], 10)
+        tube(rubber, [(-.03, -.35, z), (-.035, -.4, z), (-.075, -.43, z), (-.112, -.44, z)], .011, 6)
+    plate(title, back, 0xe6dfca, .11, .176, 0, .68, .17, .1)
+    button(.11, -.049, -.225, .044, GREEN)
+    lamp(.11, -.049, 0, .044, LIT)
+    halt(.11, -.049, .225, .046)
+    plate("STOP", STOP, 0xe6dfca, .11, -.2, .225, .19, .075, .042)
+
+
+def CircBox():
+    """Switch box of the live wells' pumps. Origin: the box's middle."""
+    cabinet("CIRC / 2 AUX", 0x26343b)
+
+
+def CraneStand():
+    """The deck crane's local stop, on its post. Origin: middle of the box, 1.13 above the deck."""
+    cabinet("LOCAL STOP", STOP)
+    slate, iron = steel(0x26343b, .4, .8, name="slate"), steel(None, .6, .8)
+    box(slate, 0, -.73, 0, .13, .8, .13, .012)
+    box(slate, 0, -.35, 0, .2, .02, .34, .004)
+    box(iron, 0, -1.121, 0, .3, .018, .3, .004)
+    for a in (-.115, .115):
+        for z in (-.115, .115):
+            bolt(iron, a, -1.112, z, .013, "y", .012)
+        box(slate, a * .75, -1.04, 0, .05, .15, .012, .003, (a * 260, "z"))                  # gussets
+
+
+def HaulerBrake():
+    """The pot hauler's brake stand. Origin: deck under its middle. Red lever: brake. Yellow lever: haul speed. The rail's signal lamp stands on its top."""
+    slate, tin, iron = steel(0x26343b, .4, .8, name="slate"), stainless(), steel(None, .6, .8)
+    rubber = plain(0x1c2122, .8, 60, .0008, .4)
+    box(slate, 0, .53, 0, .22, 1.0, .5, .014)
+    box(slate, 0, .03, 0, .3, .06, .58, .01)
+    for a in (-.13, .13):
+        for z in (-.24, .24):
+            bolt(iron, a, .058, z, .012, "y", .012)
+    box(slate, .113, .5, 0, .014, .82, .42, .008)            # door
+    for y in (.2, .8):
+        rod(iron, (.12, y - .04, -.215), (.12, y + .04, -.215), .01, n=8)
+    box(iron, .126, .5, .18, .016, .09, .024, .004)
+    for i in range(5):                                       # louvres
+        box(slate, .122, .2 + i * .035, 0, .012, .01, .26, .002, (30, "z"))
+    box(tin, 0, 1.055, 0, .27, .05, .56, .012)
+    for z, code, lean in ((-.14, 0xb93020, .03), (.14, SAFETY, -.02)):
+        box(rubber, .02, 1.082, z, .15, .006, .1, .003)      # slot plate
+        lever(.02, 1.084, z, lean, enamel(code), .19)
+    turned(steel(None, .3, .4, True), (.118, .93, -.1), [(.05, 0), (.05, .025), (.055, .028), (.055, .036), (.046, .038)], 20, "x")   # pressure gauge
+    turned(enamel(0xece6d2), (.15, .93, -.1), [(.046, 0), (0, .001)], 20, "x")
+    halt(.12, .93, .1, .034)
+    plate("BRAKE", STOP, 0xe6dfca, .12, .745, 0, .4, .17, .1)
+    for i, z in enumerate((-.15, -.05, .05, .15)):           # hoses to the hauler
+        tube(rubber, [(-.1, .3 + i * .03, z), (-.17, .28 + i * .03, z), (-.2, .16, z + .01), (-.21, .015, z + .03)], .013, 6)
+
+
+def IntakePanel():
+    """Back plate of the live crab intake, 1.14 wide and 1.02 high. Origin: its middle. Two lamps, and two rubber stops for the lid."""
+    green, iron, zinc = steel(0x1d4f45, .4, .9, name="intake green"), steel(None, .6, .8), steel(None, .4, .5, True)
+    rubber = plain(0x1c2122, .8, 60, .0008, .4)
+    box(green, .02, 0, 0, .016, 1.0, 1.12, .003)
+    for z in (-.556, .556):                                  # folded edges
+        box(green, -.005, 0, z, .07, 1.02, .03, .006)
+    box(green, -.005, .495, 0, .07, .03, 1.14, .006)
+    box(green, -.02, -.495, 0, .05, .03, 1.1, .004)
+    for y in (-.35, 0, .35):                                 # stiffeners behind it
+        box(green, -.012, y, 0, .05, .04, 1.08, .004)
+    for y in (-.43, -.15, .15, .43):
+        for z in (-.515, .515):
+            bolt(iron, .028, y, z, .011, "x", .01)
+    for z, code in ((-.245, GREEN), (.245, LIT)):
+        box(plain(0x1c2122, .6, 40, .0005, .4), .036, .328, z, .02, .2, .2, .012)                # lamp's housing
+        lamp(.046, .328, z, .058, code, 20)
+        for k in (-1, 1):
+            tube(iron, [(.044, .328 + k * .09, z - .05), (.12, .328 + k * .055, z - .03), (.13, .328 + k * .05, z), (.12, .328 + k * .055, z + .03), (.044, .328 + k * .09, z + .05)], .005, 6)
+        tube(zinc, [(.045, .42, z), (.045, .455, z), (.045, .47, z * .9), (.045, .47, 0)], .011, 8)                # conduit along the top
+    box(zinc, .05, .47, 0, .045, .05, .09, .006)
+    plate("WAIT FOR TANK", HAUL, 0x1d2022, .028, .055, 0, 1.0, .19, .11)
+    for z in (-.38, .38):                                    # lid stops
+        turned(iron, (.028, -.378, z), [(.085, 0), (.085, .012), (.05, .014), (.05, .07)], 18, "x")
+        turned(rubber, (.028, -.378, z), [(.058, .06), (.068, .075), (.068, .13), (.058, .15), (.03, .157), (0, .158)], 18, "x")
+        for t in range(3):
+            bolt(iron, .038, -.378 + .067 * math.cos(t * 2.1), z + .067 * math.sin(t * 2.1), .007, "x", .008)
+
+
+def SortButtons():
+    """Stop and start of the receiving rollers. Origin: middle of its box, .35 wide."""
+    slate, iron = steel(0x26343b, .4, .8, name="slate"), steel(None, .6, .8)
+    box(slate, -.008, 0, 0, .134, .23, .35, .016)
+    box(slate, .062, 0, 0, .012, .19, .31, .005)
+    for y in (-.08, .08):
+        for z in (-.14, .14):
+            bolt(iron, .067, y, z, .006, "x", .006)
+    halt(.068, -.003, .084, .036)
+    button(.068, -.003, -.084, .034, GREEN)
+    turned(iron, (-.01, -.115, 0), [(.022, 0), (.022, -.018), (.015, -.022), (.015, -.04)], 10)
+
+
+def BreakerSet():
+    """Three lamps over a circuit breaker, for one door of the engine room's switchboard. Origin: the door's face, between the outer lamps."""
+    dark, iron = plain(0x1b2022, .55, 40, .0005, .4), steel(None, .6, .8)
+    for z, code in ((-.202, 0x2fae62), (0, HAUL), (.202, 0xb93020)):
+        lamp(0, 0, z, .038, code)
+    box(dark, .045, -.314, 0, .09, .29, .268, .01)           # breaker's case
+    box(dark, .1, -.314, 0, .03, .19, .17, .008)
+    for y in (-.13, .13):
+        for z in (-.11, .11):
+            bolt(iron, .09, -.314 + y, z, .006, "x", .005)
+    box(enamel(SAFETY), .118, -.314, 0, .008, .14, .14, .003)                                  # escutcheon behind the handle
+    turned(enamel(0xb93020), (.12, -.314, 0), [(.052, 0), (.052, .02), (.046, .028), (0, .028)], 20, "x")
+    box(enamel(0xb93020), .162, -.314, 0, .05, .13, .034, .01)                                 # handle, upright: on
+
+
+def ReturnPipe():
+    """Pipe and valve body under the live wells' return lever. Origin: the lever's spindle, .26 above the well's rim."""
+    zinc, iron, brass = steel(None, .4, .5, True), steel(None, .6, .8), steel(0x9a7a3c, .3, .3, name="brass")
+    turned(iron, (0, -.257, 0), [(.075, 0), (.075, .014), (.04, .018), (.04, .03)], 16)
+    for i in range(4):
+        bolt(iron, .058 * math.cos(i * math.tau / 4 + .8), -.243, .058 * math.sin(i * math.tau / 4 + .8), .007, "y", .008)
+    turned(zinc, (0, -.24, 0), [(.03, 0), (.03, .09)], 16)
+    turned(brass, (0, -.155, 0), [(.04, 0), (.04, .02), (.034, .024), (.046, .045), (.046, .065), (.034, .085), (.024, .09), (.024, .108)], 16)
+
+
+def helmlever(code):
+    """One engine lever on the wheelhouse counter, .11 wide. Origin: middle of its housing. code: colour of the grip."""
+    slate, tin, dark = steel(0x26343b, .3, .4, name="slate"), stainless(), plain(0x15191b, .5, 30, .0003, .3)
+    box(slate, 0, -.02, 0, .23, .1, .108, .012)
+    box(slate, -.15, -.02, 0, .09, .06, .07, .004)           # bracket to the counter
+    turned(slate, (0, .025, -.044), [(.076, 0), (.082, .006), (.082, .082), (.076, .088)], 28, "z")
+    ring(dark, (0, .025, 0), .079, .007, "z", 28, 6)         # slot that the lever runs in
+    for s in (-1, 1):
+        turned(tin, (0, .025, s * .044), [(.024, 0), (.022, s * .006), (0, s * .007)], 14, "z")
+    rod(tin, (.02, .08, 0), (.085, .27, 0), .0085, n=10)
+    turned(tin, (.085, .262, 0), [(.013, 0), (.016, .004), (.016, .012)], 12)
+    turned(enamel(code), (.087, .272, 0), [(.018, 0), (.027, .01), (.032, .035), (.032, .055), (.026, .074), (.014, .084), (0, .086)], 18)
+
+
+def HelmThrottle():
+    """Engine speed lever with a red grip. Origin: middle of its housing."""
+    helmlever(0xb93020)
+
+
+def HelmClutch():
+    """Ahead and astern lever with a black grip. Origin: middle of its housing."""
+    helmlever(0x15191b)
+
+
+def HelmDash():
+    """Small controls on the wheelhouse dash, 3.8 wide. Origin: the ship's centre line, 3.9 above deck, on the front of the buttons' panel."""
+    dark, tin, iron = plain(0x15191b, .5, 30, .0003, .3), stainless(), steel(None, .6, .8)
+    for z in (-1.96, -1.586, -.382, .592, 1.583):            # three buttons under each dial
+        box(dark, -.004, .093, z, .012, .05, .2, .003)
+        for k, code in ((-.065, 0xb93020), (0, GREEN), (.065, LIT)):
+            button(.002, .093, z + k, .0145, code, 12)
+    box(iron, -.003, -.083, -1.008, .024, .118, .98, .004)   # row of lit switches
+    for i in range(9):
+        z, code = -1.436 + .107 * i, HAUL if i % 3 == 0 else GREEN
+        box(dark, .014, -.083, z, .02, .1, .088, .005)
+        box(tin, .025, -.066, z, .008, .05, .058, .003)
+        box(plain(code, .15, 8, .0002, .1), .031, -.066, z, .012, .038, .046, .004, (6, "z"))
+        toggle(.024, -.112, z, 1, .8)
+    box(iron, -.003, -.093, 1.069, .024, .1, .56, .004)      # four rotary knobs for the chart
+    for i in range(4):
+        z = .85 + .146 * i
+        turned(tin, (.009, -.093, z), [(.04, 0), (.04, .003), (.036, .005)], 20, "x")
+        turned(dark, (.012, -.093, z), [(.032, 0), (.03, .012), (.024, .016), (.022, .036), (.018, .04), (0, .041)], 18, "x")
+        box(dark, .042, -.093, z, .03, .046, .011, .003, (-35 + 30 * i, "x"))
+    for z in (-.64, 1.506):                                  # keys beside each screen
+        box(dark, .024, .2825, z, .012, .33, .036, .004)
+        for i in range(6):
+            box(plain(GREEN if i == 2 else 0x59646a, .45, 20, .0003, .3), .034, .15 + .053 * i, z, .016, .034, .024, .005)
+
+
+def HelmWheel():
+    """Ship's wheel and its shaft, .56 across. Origin: middle of the wheel. The dash is .4 behind it."""
+    tin, iron, grip = stainless(), steel(None, .6, .8), plain(0x231a16, .7, 90, .001, .4, "wheel grip")
+    ring(grip, (0, 0, 0), .262, .02, "x", 56, 10)
+    for i in range(24):                                      # stitched seams of its cover
+        t = i * math.tau / 24
+        c, s = math.cos(t), math.sin(t)
+        ring_ = [(.0208 * math.cos(q * math.tau / 10), (.262 + .0208 * math.sin(q * math.tau / 10)) * c, (.262 + .0208 * math.sin(q * math.tau / 10)) * s) for q in range(10)]
+        tube(plain(0x3a2c25, .8, 90, .0005, .3), ring_, .0016, 4, True)
+    for i in range(6):
+        t = i * math.tau / 6
+        c, s = math.cos(t), math.sin(t)
+        tube(tin, [(.012, .03 * c, .03 * s), (.012, .09 * c, .09 * s), (.004, .18 * c, .18 * s), (0, .248 * c, .248 * s)], .0085, 8)
+    cap = cord(0xd9cfb4, .012)
+    for i in range(7):                                       # rope whipping that marks the rudder amidships
+        t = (i - 3) * .037
+        points = [(.0225 * math.cos(q * math.tau / 10), (.262 + .0225 * math.sin(q * math.tau / 10)) * math.cos(t), (.262 + .0225 * math.sin(q * math.tau / 10)) * math.sin(t)) for q in range(10)]
+        tube(cap, points, .0052, 5, True)
+    turned(tin, (-.03, 0, 0), [(.05, 0), (.058, .006), (.058, .04), (.05, .05), (.036, .056), (.034, .068), (.026, .074), (0, .076)], 24, "x")
+    for i in range(6):
+        t = i * math.tau / 6 + math.pi / 6
+        bolt(iron, .018, .045 * math.cos(t), .045 * math.sin(t), .005, "x", .006)
+    turned(tin, (-.24, 0, 0), [(.032, 0), (.032, .22)], 18, "x")
+    slate = steel(0x26343b, .3, .4, name="slate")
+    turned(slate, (-.402, 0, 0), [(.15, 0), (.15, .014), (.138, .022), (.085, .034), (.07, .06), (.062, .15), (.055, .19), (.044, .2)], 28, "x")
+    for i in range(6):
+        t = i * math.tau / 6
+        bolt(iron, -.386, .118 * math.cos(t), .118 * math.sin(t), .008, "x", .008)
+    turned(tin, (.0, .124, .215), [(.012, 0), (.012, .05)], 10, "x")                               # spinner knob
+    turned(enamel(0x3a1f14), (.045, .124, .215), [(.014, 0), (.026, .01), (.029, .028), (.024, .046), (.012, .054), (0, .055)], 18, "x")
+
+
+def HelmOverhead():
+    """Switches over the wheelhouse windows, 3.9 wide. Origin: the ship's centre line, 5.44 above deck, on the front of the plain switch plates."""
+    dark, iron, slate = plain(0x15191b, .5, 30, .0003, .3), steel(None, .6, .8), steel(0x26343b, .3, .4, name="slate")
+    codes = (LIT, 0xb93020, GREEN, 0x2a3236)
+    for i in range(32):                                      # single breakers left and right of the main panels
+        z = -1.53 + .121 * i
+        if -1.27 < z < 1.45:
+            continue
+        box(slate, -.018, .03, z, .036, .178, .112, .004)
+        box(plain(codes[i % 4], .15, 8, .0002, .1), .002, .078, z, .008, .03, .056, .003)
+        box(dark, .003, -.008, z, .01, .08, .05, .003)
+        box(dark, .012, -.008, z, .02, .05, .032, .005, (-14 if i % 4 else 14, "z"))
+        for y in (-.045, .105):
+            bolt(iron, 0, y, z, .004, "x", .003)
+    for g in range(7):                                       # seven panels: a lamp, a button and a switch in each column
+        z = -1.086 + .3887 * g
+        box(slate, .002, .009, z, .076, .22, .378, .008)
+        box(dark, .042, .009, z, .008, .196, .354, .003)
+        for y in (-.08, .098):
+            for k in (-.168, .168):
+                bolt(iron, .045, y, z + k, .004, "x", .003)
+        for k, code in enumerate((0xb93020, LIT, 0xb93020, GREEN)):
+            at_ = z - .1065 + .071 * k
+            box(plain(codes[(g + k) % 4], .15, 8, .0002, .1), .048, .076, at_, .008, .022, .044, .003)
+            button(.046, .02, at_, .014, code, 12)
+            toggle(.046, -.05, at_, 1 if (g * 3 + k) % 5 else -1, 1.15)
+    box(slate, .02, -.115, 1.546, .02, .15, .13, .006)       # lamp of the live wells' pumps, hung under the row
+    lamp(.03, -.127, 1.546, .038, GREEN, 20)
+
+
+# ---------------------------------------------------------------- the Northbound's deck gear
+# These replace plain shapes of her R6 model, see NorthboundFit. Written with x to starboard, y up and z forward.
+
+def slab(material, outline, push):
+    """Flat plate cut to a shape. outline: Unity points round its edge. push: Unity vector of its thickness."""
+    n, lift = len(outline), at(*push)
+    points = [at(*p) for p in outline]
+    points += [p + lift for p in points]
+    faces = [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    thing = mesh("slab", points, faces, material)
+    edge = thing.modifiers.new("edge", "BEVEL")
+    edge.width, edge.segments, edge.limit_method = min(.004, Vector(push).length * .3), 1, "ANGLE"
+    return thing
+
+
+def beam(material, stations, side=(0, 0, 1), cut=.18):
+    """Box girder with cut corners. stations: (Unity point on its middle line, width along side, height) from one end to the other.
+    side: Unity direction of its width. cut: share of its smaller size cut off each corner."""
+    path, wide = [at(*s[0]) for s in stations], at(*side).normalized()
+    points, faces, k = [], [], len(stations)
+    for i, (_, w, h) in enumerate(stations):
+        way = path[min(i + 1, k - 1)] - path[max(i - 1, 0)]
+        up, c = way.cross(wide).normalized(), cut * min(w, h)
+        for a, b in ((w / 2, h / 2 - c), (w / 2 - c, h / 2), (c - w / 2, h / 2), (-w / 2, h / 2 - c),
+                     (-w / 2, c - h / 2), (c - w / 2, -h / 2), (w / 2 - c, -h / 2), (w / 2, c - h / 2)):
+            points.append(path[i] + wide * a + up * b)
+    for i in range(k - 1):
+        faces += [(i * 8 + j, i * 8 + (j + 1) % 8, i * 8 + 8 + (j + 1) % 8, i * 8 + 8 + j) for j in range(8)]
+    faces += [tuple(range(8)), tuple(range(8 * k - 8, 8 * k))]
+    return mesh("beam", points, faces, material)
+
+
+def mix(a, b, t):
+    """Point between Unity points a and b. t: 0 at a, 1 at b."""
+    return tuple(p + (q - p) * t for p, q in zip(a, b))
+
+
+def ram(paint, a, b, r, share=.55):
+    """Hydraulic cylinder. paint: material of its barrel. a, b: Unity points of the two pins. r: barrel radius. share: how much of the length is barrel."""
+    chrome, iron = plain(0xc9d0d2, .16, 30, .0001, .3, "chrome"), steel(None, .6, .8)
+    long = (Vector(b) - Vector(a)).length
+    rod(paint, mix(a, b, r * .75 / long), mix(a, b, share), r, n=22)
+    rod(iron, mix(a, b, share - .025), mix(a, b, share + .012), r * 1.18, n=22)              # gland nut
+    rod(iron, mix(a, b, r / long), mix(a, b, r * 1.6 / long), r * 1.12, n=22)
+    rod(chrome, mix(a, b, share), mix(a, b, 1 - r * .5 / long), r * .52, n=16)
+    for p in (a, b):                                         # eyes round the pins, which lie along z
+        turned(iron, (p[0], p[1], p[2] - r * .7), [(r * .95, 0), (r * .95, r * 1.4)], 18, "z")
+    for t in (.1, share - .06):                              # hose stubs
+        q = mix(a, b, t)
+        rod(iron, q, (q[0], q[1], q[2] + r * 1.5), r * .22, n=8)
+
+
+def pin(x, y, half, r, z=0):
+    """Hinge pin along z with a keeper plate at each end. half: from its middle to the outside of the plates it holds. r: radius."""
+    iron = steel(None, .6, .8)
+    for s in (-1, 1):
+        turned(iron, (x, y, z + s * half), [(r * 1.5, 0), (r * 1.5, s * .012), (r, s * .014), (r, s * .034), (r * .8, s * .04), (0, s * .04)], 24, "z")
+        box(iron, x, y + r * 1.5, z + s * (half + .012), r * 1.6, r * .6, .012, .003)
+
+
+def rounded(x, y, r, first, last, n=10):
+    """Points along an arc in the plane of x and y. first, last: degrees from +x toward +y."""
+    return [(x + r * math.cos(math.radians(first + (last - first) * i / n)), y + r * math.sin(math.radians(first + (last - first) * i / n))) for i in range(n + 1)]
+
+
+def swing(before, degrees):
+    """Turn everything made since then about the vertical through the origin. before: set of objects to leave. degrees: from +x toward +z."""
+    turn = Matrix.Rotation(math.radians(degrees), 4, "Z")
+    bpy.context.view_layer.update()
+    for thing in bpy.data.objects:
+        if thing not in before:
+            thing.data.transform(turn @ thing.matrix_world)
+            thing.matrix_world = Matrix.Identity(4)
+
+
+def flange(material, y, r, count, size=.02, thick=.03):
+    """Bolted round foot plate. y: its underside. r: radius. count: bolts. size: of a bolt."""
+    iron = steel(None, .6, .8)
+    turned(material, (0, y, 0), [(r, 0), (r, thick - .005), (r - .005, thick)], 44)
+    for i in range(count):
+        t = i * math.tau / count
+        bolt(iron, (r - size * 2.2) * math.cos(t), y + thick, (r - size * 2.2) * math.sin(t), size, "y", size)
+
+
+def gussets(material, y, inner, outer, high, count, first=0.0):
+    """Upright corner plates between a foot plate and a post. inner, outer: radii they span. high: height at the post."""
+    for i in range(count):
+        t = first + i * math.tau / count
+        c, s = math.cos(t), math.sin(t)
+        shape = ((inner, y), (outer, y), (outer, y + .03), (inner + .02, y + high), (inner, y + high))
+        slab(material, [(q * c - .007 * s, h, q * s + .007 * c) for q, h in shape], (.014 * s, 0, -.014 * c))
+
+
+def ShipCrane():
+    """Knuckle-boom crane of the Northbound. Origin: deck under its post. The rope leaves its tip at (5.70, 5.47, 1.51)."""
+    navy, iron = steel(0x26343b, .78, 2.0, name="old slate"), steel(None, .6, .8)
+    amber = steel(HAUL, .81, 2.6, name="old haul")
+    rubber, zinc = plain(0x15191b, .6, 60, .0006, .4, "hose"), steel(None, .35, .5, True)
+    flange(navy, 0, .57, 16, .022, .035)
+    gussets(navy, .035, .44, .55, .3, 8, .2)
+    turned(striped(navy, HAUL, ((.40, .47), (1.42, 1.52))), (0, .03, 0), [(.455, 0), (.455, 1.55)], 48)
+    for y in (.78, 1.18):                                    # welds between the rings of the post
+        turned(navy, (0, y, 0), [(.455, 0), (.461, .004), (.461, .01), (.455, .014)], 48)
+    turned(iron, (0, 1.58, 0), [(.455, 0), (.5, .012), (.5, .05), (.43, .055)], 48)                # slewing ring
+    for i in range(44):                                      # its teeth
+        t = i * math.tau / 44
+        box(iron, .492 * math.cos(t), 1.665, .492 * math.sin(t), .036, .05, .034, 0, (-math.degrees(t), "y"))
+    turned(iron, (0, 1.64, 0), [(.478, 0), (.478, .05), (.44, .052)], 48)
+    turned(amber, (0, 1.69, 0), [(.5, 0), (.5, .045), (.47, .06), (.43, .075), (.41, .3), (.36, .44), (.3, .47), (0, .47)], 48)      # turning head
+    for i in range(20):
+        t = i * math.tau / 20 + .08
+        bolt(iron, .478 * math.cos(t), 1.745, .478 * math.sin(t), .013, "y", .014)
+    # Port side: the valve box and the crane's number.
+    box(navy, -.5, .98, 0, .12, .44, .44, .012)
+    box(navy, -.505, 1.21, 0, .16, .02, .48, .004)
+    sign = box(steel(HAUL, .2, .25, name="crane number"), -.565, .98, 0, .012, .15, .4, .003)
+    words("NB 02", 0x1b2226, [sign], .98, 0, .095, 1.0, worn=.12, both=True)
+    for z in (-.18, .18):
+        for y in (.8, 1.16):
+            turned(iron, (-.56, y, z), [(.012, 0), (.012, -.008), (0, -.01)], 6, "x", False)
+    for i in range(5):                                       # pipes from the deck to the turning joint
+        z = -.09 + .045 * i
+        tube(zinc, bend([(-.52, .0, z), (-.52, .1, z), (-.52, .3, z), (-.52, .5, z), (-.5, .77, z)], 3), .011, 7)
+        tube(rubber, bend([(-.5, 1.2, z), (-.52, 1.34, z), (-.56, 1.6, z * 1.1), (-.5, 1.86, z * 1.2), (-.38, 1.95, z)], 4), .013, 7)
+    for y in (.16, .56):
+        box(iron, -.515, y, 0, .02, .035, .24, .003)
+    was = set(bpy.data.objects)                              # all that turns with the boom, first straight along +x
+    turned(navy, (-.24, 1.72, .5), [(.07, 0), (.07, .03), (.085, .035), (.085, .2), (.05, .215), (.05, .3), (0, .3)], 22)          # slewing motor
+    box(amber, -.2, 1.78, .43, .26, .06, .22, .008)
+    foot_, knee = (.04, 2.46), (.9, 5.9)                     # pins of the lower boom, as (along the boom, up)
+    for s in (-1, 1):                                        # cheeks that hold the lower boom
+        z = s * .2
+        slab(amber, [(x, y, z) for x, y in [(-.33, 2.08), (.62, 1.98), (.62, 2.08), (.32, 2.3)] + rounded(foot_[0], foot_[1], .2, 0, 180) + [(-.33, 2.2)]], (0, 0, s * .035))
+        slab(amber, [(x, 2.1, s * .235) for x in (-.05, .1)] + [(.1, 2.36, s * .235), (-.05, 2.36, s * .235)], (0, 0, s * .03))
+    pin(*foot_, .265, .062)
+    pin(.5, 2.06, .235, .035)
+    low = lambda t: (foot_[0] + (knee[0] - foot_[0]) * t, foot_[1] + (knee[1] - foot_[1]) * t, 0)          # on the lower boom's middle line
+    lean = Vector((knee[0] - foot_[0], knee[1] - foot_[1])).normalized()
+    ahead = lambda t, d: (low(t)[0] + lean.y * d, low(t)[1] - lean.x * d, 0)                               # d metres in front of that line
+    turned(amber, (*foot_, -.165), [(.17, 0), (.17, .33)], 28, "z")
+    beam(amber, [(low(.0), .3, .3), (low(.1), .31, .4), (low(.5), .3, .42), (low(.9), .27, .33), (low(.965), .27, .3)])
+    for s in (-1, 1):                                        # doubling plates on its sides
+        slab(amber, [(*ahead(t, d)[:2], s * .15) for t, d in ((.44, .02), (.44, .17), (.62, .17), (.66, .08), (.66, .02))], (0, 0, s * .012))
+        slab(amber, [(*ahead(t, d)[:2], s * .125) for t, d in ((.84, -.15), (.84, .15), (.955, .2))] + [(*p, s * .125) for p in rounded(knee[0], knee[1], .2, -30, 190)], (0, 0, s * .04))
+    pin(*knee, .17, .062)
+    first, second = ahead(.5, .27), ahead(.66, .25)          # lugs of the two rams on the lower boom
+    for lug, r in ((first, .07), (second, .065)):
+        for s in (-1, 1):
+            root = [(lug[0] - .13, lug[1] - .16), (lug[0] - .05, lug[1] + .14)]
+            slab(amber, [(*p, s * .075) for p in root + rounded(lug[0], lug[1], r, 60, -70, 6)], (0, 0, s * .022))
+        pin(lug[0], lug[1], .1, .03)
+    ram(amber, (.5, 2.06, 0), first, .088, .62)
+    tip = (5.846, 5.45)
+    up = lambda x: knee[1] + (tip[1] - knee[1]) * (x - knee[0]) / (tip[0] - knee[0])                       # height of the upper boom's middle line
+    turned(amber, (*knee, -.12), [(.19, 0), (.19, .24)], 30, "z")
+    beam(amber, [((x, up(x), 0), w, h) for x, w, h in ((.82, .22, .28), (1.3, .25, .36), (2.6, .25, .37), (4.1, .22, .27))])
+    beam(amber, [((x, up(x), 0), .165, .2) for x in (3.9, 5.62)])                                          # part that slides out
+    beam(iron, [((x, up(x), 0), .245, .3) for x in (4.02, 4.13)])                                          # its collar
+    hitch = (2.6, up(2.6) - .24, 0)
+    for s in (-1, 1):
+        slab(amber, [(2.35, up(2.35) - .14, s * .075), (2.86, up(2.86) - .14, s * .075)] + [(*p, s * .075) for p in rounded(hitch[0], hitch[1], .065, 0, -180, 7)], (0, 0, s * .022))
+    pin(hitch[0], hitch[1], .1, .03)
+    ram(amber, second, hitch, .075, .56)
+    for s in (-1, 1):                                        # tip: cheeks and sheave
+        slab(amber, [(5.45, up(5.45) + .1, s * .085), (5.45, up(5.45) - .1, s * .085)] + [(*p, s * .085) for p in rounded(5.752, 5.47, .12, -90, 90, 8)], (0, 0, s * .02))
+    turned(iron, (5.752, 5.47, -.045), [(.165, 0), (.165, .012), (.143, .036), (.143, .054), (.165, .078), (.165, .09)], 32, "z")
+    pin(5.752, 5.47, .105, .035)
+    wire = plain(0x4b5052, .5, 90, .0006, .5, "wire")
+    winch = ahead(.3, -.34)                                  # winch on the boom's back, and its wire over the knee to the tip
+    turned(wire, (winch[0], winch[1], -.12), [(.1, 0), (.1, .24)], 24, "z")
+    for i in range(12):
+        ring(wire, (winch[0], winch[1], -.11 + .02 * i), .1, .0105, "z", 22, 5)
+    for s in (-1, 1):
+        turned(navy, (winch[0], winch[1], s * .125), [(.17, 0), (.17, s * .012), (.05, s * .014)], 28, "z")
+        slab(amber, [(*ahead(t, d)[:2], s * .14) for t, d in ((.25, -.19), (.27, -.42), (.33, -.42), (.36, -.19))], (0, 0, s * .014))
+    turned(navy, (winch[0], winch[1], .15), [(.075, 0), (.075, .13), (.05, .15), (0, .15)], 20, "z")
+    over = [(knee[0] + .235 * math.cos(math.radians(a)), knee[1] + .235 * math.sin(math.radians(a)), 0) for a in (165, 140, 115, 95)]
+    turned(iron, (*knee, -.04), [(.24, 0), (.225, .03), (.225, .05), (.24, .08)], 30, "z")
+    tube(wire, [(winch[0] - .1, winch[1] + .03, 0)] + over + [(5.74, 5.62, 0), (5.82, 5.605, 0), (5.885, 5.53, 0), (5.902, 5.47, 0)], .0105, 6)
+    for i in range(4):                                       # hoses up the boom's port side and over the knee
+        z = -.175 - .03 * (i % 2)
+        d = -.12 + .03 * i
+        tube(rubber, bend([(-.3 + .03 * i, 2.02, z + .03), (-.3 + .03 * i, 2.32, z), (*ahead(.09, d - .04)[:2], z), (*ahead(.3, d)[:2], z), (*ahead(.8, d)[:2], z),
+                           (knee[0] - .2 + .02 * i, knee[1] + .02, z - .03), (knee[0] + .03 * i, knee[1] + .3 - .03 * i, z - .03), (1.35, up(1.35) + .1 - .03 * i, z), (2.4, up(2.4) + .1 - .03 * i, z)], 5), .013, 7)
+        tube(rubber, [(2.4, up(2.4) + .1 - .03 * i, z), (3.6, up(3.6) + .07 - .03 * i, z), (4.06, up(4.06) + .05 - .03 * i, z)], .013, 7)
+    for t in (.2, .42, .7):                                  # clamps on them
+        a = ahead(t, -.075)
+        box(iron, a[0], a[1], -.19, .16, .05, .075, .004, (math.degrees(math.atan2(lean.y, lean.x)) - 90, "z"))
+    for x in (1.7, 2.9, 3.6):
+        box(iron, x, up(x) + .045, -.175, .05, .16, .1, .004)
+    swing(was, math.degrees(math.atan2(1.5, 5.65)))
+
+
+def ShipHauler():
+    """Pot hauler of the Northbound: mast, rope drum and hanging block. Origin: on deck, .45 forward of its mast.
+    The rope leaves the drum at (-.386, 1.604, .04) and goes over the sheave, whose middle is at (.74, 2.94, .7). NorthboundView draws it."""
+    navy, iron, zinc = steel(0x26343b, .78, 2.0, name="old slate"), steel(None, .6, .8), steel(None, .35, .5, True)
+    amber, green = steel(HAUL, .81, 2.6, name="old haul"), steel(0x1f5c4c, .78, 2.2, name="hauler green")
+    line, rubber = cord(0xb98a4a, .05), plain(0x15191b, .6, 60, .0006, .4, "hose")
+    was = set(bpy.data.objects)                              # the mast stands just aft of the drum
+    flange(navy, 0, .17, 8, .013, .025)
+    gussets(navy, .025, .09, .155, .2, 4, .785)
+    turned(striped(navy, HAUL, ((.3, .38),)), (0, .02, 0), [(.097, 0), (.097, 3.3), (.085, 3.325), (0, 3.33)], 32)
+    for y in (1.2, 2.45, 3.04):                              # split clamps
+        turned(amber, (0, y, 0), [(.097, 0), (.128, .004), (.128, .076), (.097, .08)], 32)
+        for s in (-1, 1):
+            box(amber, s * .14, y + .04, 0, .05, .08, .06, .005)
+            bolt(iron, s * .145, y + .04, .03, .012, "z", .012)
+    turned(green, (0, 3.1, 0), [(.12, 0), (.12, .2)], 28)
+    bpy.context.view_layer.update()
+    for thing in bpy.data.objects:
+        if thing not in was:
+            thing.matrix_world = Matrix.Translation(at(0, 0, -.45)) @ thing.matrix_world
+    hub = (-.15, 1.46)                                       # drum's middle, x and y
+    for z, s in ((-.262, -1), (.29, 1)):                     # frames beside the drum
+        slab(navy, [(x, y, z) for x, y in [(-.36, .02), (-.27, .02), (-.2, .4), (-.1, .4), (-.03, .02), (.06, .02), (.06, .1)] + rounded(hub[0], hub[1], .13, 0, 180) + [(-.36, .1)]], (0, 0, s * .022))
+        box(navy, -.15, .02, z + s * .03, .46, .02, .12, .003)
+        turned(navy, (*hub, z), [(.11, 0), (.11, s * .045), (.085, s * .06), (.085, s * .075), (0, s * .08)], 26, "z")
+        for i in range(6):
+            t = i * math.tau / 6
+            turned(iron, (hub[0] + .096 * math.cos(t), hub[1] + .096 * math.sin(t), z + s * .045), [(.011, 0), (.011, s * .009), (0, s * .01)], 6, "z", False)
+        for x in (-.33, .03):
+            bolt(iron, x, .03, z + s * .06, .014, "y", .014)
+    rod(iron, (*hub, -.28), (*hub, .3), .035, n=14)
+    motor = (.27, 1.52)                                      # its middle, x and y: outboard of the mast, clear of the person at the rail
+    slab(navy, [(*p, -.3) for p in rounded(*hub, .13, 90, 270, 8) + rounded(*motor, .1, -90, 90, 8)], (0, 0, -.045))      # chain case, between drum and mast
+    turned(green, (*motor, -.345), [(.085, 0), (.085, -.1), (.068, -.115), (.068, -.2), (0, -.205)], 26, "z")
+    for x in (-.025, .025):                                  # its hoses, down the aft side of the mast
+        tube(rubber, bend([(motor[0] + x, 1.45, -.5), (motor[0] + x, 1.28, -.55), (.13 + x, 1.08, -.605), (.05 + x, .8, -.605), (.05 + x, .3, -.625), (.05 + x, .0, -.66)], 4), .017, 8)
+    for z, s in ((-.205, -1), (.235, 1)):                    # flanges with pressed ribs and a rolled rim
+        turned(green, (*hub, z), [(.25, 0), (.355, 0), (.372, s * .008), (.372, s * .022), (.355, s * .028), (.34, s * .016), (.14, s * .016), (.12, s * .03), (.05, s * .03)], 44, "z")
+        for i in range(8):
+            t = i * math.tau / 8 + .2
+            c, q = math.cos(t), math.sin(t)
+            rod(green, (hub[0] + .12 * c, hub[1] + .12 * q, z + s * .017), (hub[0] + .335 * c, hub[1] + .335 * q, z + s * .017), .011, n=8)
+    turned(line, (*hub, -.2), [(.25, 0), (.25, .43)], 30, "z")
+    for i in range(15):                                      # turns of rope on the drum
+        ring(line, (*hub, -.186 + .029 * i), .259 if i % 5 else .263, .0162, "z", 34, 6, wobble=.0012)
+    end = (.74, 3.27, .7)                                    # over the sheave
+    way = Vector(end) - Vector((0, 3.27, -.45))
+    side = way.cross(Vector((0, 1, 0)))
+    beam(green, [((0, 3.2, -.45), .13, .16), (mix((0, 3.2, -.45), (end[0], 3.23, end[2]), .6), .11, .13), ((end[0], 3.24, end[2]), .1, .1)], side)
+    beam(green, [((.03, 2.55, -.403), .07, .07), ((.42, 3.16, .203), .06, .06)], side)                      # its strut
+    turned(iron, (end[0], 3.15, end[2]), [(.03, 0), (.045, .01), (.045, .045), (.03, .055)], 16)          # swivel under the arm
+    middle = (.74, 2.94)
+    for s in (-1, 1):                                        # block: cheeks, straps and pin
+        z = .7 + s * .055
+        slab(amber, [(x, y, z) for x, y in rounded(*middle, .2, 215, 325, 10) + rounded(*middle, .2, 325, 390, 5) + [(.8, 3.17), (.68, 3.17)] + rounded(*middle, .2, 150, 215, 5)], (0, 0, s * .016))
+        box(iron, middle[0], 3.0, z + s * .022, .07, .34, .014, .004)
+        turned(iron, (*middle, z + s * .028), [(.055, 0), (.055, s * .02), (.03, s * .026), (0, s * .028)], 18, "z")
+        for t in (.5, 2.64, 4.0, 5.4):
+            turned(iron, (middle[0] + .165 * math.cos(t), middle[1] + .165 * math.sin(t), z + s * .016), [(.013, 0), (.013, s * .01), (0, s * .011)], 6, "z", False)
+    box(iron, middle[0], 3.15, .7, .1, .035, .14, .005)
+    turned(zinc, (*middle, .655), [(.268, 0), (.268, .01), (.238, .036), (.238, .054), (.268, .08), (.268, .09)], 40, "z")        # sheave
+    tube(rubber, bend([(-.06, .0, -.57), (-.06, .3, -.55), (-.06, 1.0, -.545), (-.06, 2.0, -.545), (-.06, 3.0, -.545), (.02, 3.31, -.42), (.3, 3.32, .0), (.52, 3.3, .34)], 4), .012, 7)      # cable of a lamp under the arm
+    turned(navy, (.48, 3.05, .29), [(.05, 0), (.06, .015), (.045, .07), (.02, .085), (.02, .12)], 18)
+    turned(plain(LIT, .15, 8, .0002, .1), (.48, 3.045, .29), [(.0, 0), (.04, .002), (.045, .01)], 18)
+
+
+def ShipLanding():
+    """Landing boom of the Northbound that hangs over the rail. Origin: deck under its post. Its hook hangs at (2.16, 3.25, -1.83)."""
+    navy, iron = steel(0x26343b, .78, 2.0, name="old slate"), steel(None, .6, .8)
+    amber, green = steel(HAUL, .81, 2.6, name="old haul"), steel(0x1f5c4c, .78, 2.2, name="hauler green")
+    wire = plain(0x4b5052, .5, 90, .0006, .5, "wire")
+    flange(green, 0, .27, 12, .018, .03)
+    gussets(green, .03, .14, .25, .26, 6, .3)
+    turned(striped(green, HAUL, ((.78, .86),)), (0, .02, 0), [(.15, 0), (.15, 3.48)], 40)
+    turned(amber, (0, 2.06, 0), [(.15, 0), (.19, .005), (.19, .1), (.15, .105)], 40)
+    turned(iron, (0, 3.48, 0), [(.15, 0), (.19, .008), (.19, .035), (.15, .04)], 40)                      # bearing of the turning head
+    turned(amber, (0, 3.52, 0), [(.185, 0), (.185, .04), (.165, .055), (.165, .2), (.14, .24), (0, .25)], 40)
+    for i in range(10):
+        t = i * math.tau / 10
+        bolt(iron, .172 * math.cos(t), 3.56, .172 * math.sin(t), .009, "y", .01)
+    was = set(bpy.data.objects)                              # all that turns with the boom, first straight along +x
+    head, end = (0, 3.78), (2.83, 4.66)
+    up = lambda x: head[1] + (end[1] - head[1]) * x / end[0]
+    for s in (-1, 1):
+        slab(amber, [(-.13, 3.66, s * .075), (.16, 3.66, s * .075)] + [(*p, s * .075) for p in rounded(.02, up(.02), .1, -10, 190)], (0, 0, s * .022))
+    pin(.02, up(.02), .1, .035)
+    beam(amber, [((-.06, up(-.06), 0), .12, .15), ((1.5, up(1.5), 0), .125, .18), ((2.72, up(2.72), 0), .1, .11)])
+    foot_, lug = (.25, 2.5, 0), (1.55, up(1.55) - .15, 0)
+    turned(amber, (0, 2.4, 0), [(.15, 0), (.18, .005), (.18, .195), (.15, .2)], 40)
+    for s in (-1, 1):
+        slab(amber, [(.15, 2.41, s * .06), (.15, 2.59, s * .06)] + [(*p, s * .06) for p in rounded(foot_[0], foot_[1], .055, 90, -90, 7)], (0, 0, s * .018))
+        slab(amber, [(1.35, up(1.35) - .07, s * .055), (1.75, up(1.75) - .07, s * .055)] + [(*p, s * .055) for p in rounded(lug[0], lug[1], .05, 0, -180, 7)], (0, 0, s * .016))
+        slab(amber, [(2.62, up(2.62) + .05, s * .05), (2.62, up(2.62) - .05, s * .05)] + [(*p, s * .05) for p in rounded(2.765, 4.63, .07, -80, 90, 7)], (0, 0, s * .014))
+    pin(foot_[0], foot_[1], .078, .024)
+    pin(lug[0], lug[1], .071, .022)
+    pin(2.765, 4.63, .064, .02)
+    ram(amber, foot_, lug, .062, .58)
+    turned(iron, (2.765, 4.63, -.03), [(.09, 0), (.09, .008), (.066, .024), (.066, .036), (.09, .052), (.09, .06)], 26, "z")
+    drum_ = (-.27, 1.5)                                      # hand winch on the post, and its wire up to the tip
+    for s in (-1, 1):
+        slab(navy, [(-.14, 1.36, s * .1), (-.14, 1.64, s * .1)] + [(*p, s * .1) for p in rounded(drum_[0], drum_[1], .09, 90, 270)], (0, 0, s * .012))
+        turned(navy, (*drum_, s * .085), [(.1, 0), (.1, s * .008), (.03, s * .009)], 24, "z")
+    turned(wire, (*drum_, -.085), [(.055, 0), (.055, .17)], 20, "z")
+    for i in range(12):
+        ring(wire, (*drum_, -.078 + .0142 * i), .056, .0072, "z", 16, 4)
+    rod(iron, (*drum_, .1), (*drum_, .19), .014, n=10)
+    rod(iron, (*drum_, .185), (drum_[0] - .04, drum_[1] - .24, .185), .011, n=8)
+    rod(plain(0x15191b, .6, 60, .0006, .4, "hose"), (drum_[0] - .04, drum_[1] - .24, .19), (drum_[0] - .04, drum_[1] - .24, .31), .019, n=12)
+    tube(wire, [(drum_[0] - .062, drum_[1], 0), (-.329, 3.84, 0), (-.305, 3.9, 0), (-.245, 3.915, 0), (-.05, up(-.05) + .125, 0), (2.74, 4.705, 0), (2.8, 4.692, 0), (2.832, 4.65, 0), (2.835, 4.6, 0), (2.835, 3.5, 0)], .0075, 6)
+    turned(iron, (-.265, 3.85, -.02), [(.07, 0), (.07, .006), (.054, .014), (.054, .026), (.07, .034), (.07, .04)], 22, "z")   # guide wheel behind the head
+    for s in (-1, 1):
+        slab(amber, [(-.1, 3.68, s * .03), (-.1, 3.8, s * .03)] + [(*p, s * .03) for p in rounded(-.265, 3.85, .035, 90, 270, 6)], (0, 0, s * .01))
+    pin(-.265, 3.85, .04, .012)
+    turned(iron, (2.835, 3.44, 0), [(.012, 0), (.034, .012), (.034, .05), (.014, .07)], 16)                # ball weight and hook
+    ring(iron, (2.835, 3.42, 0), .024, .008, "z", 14, 6)
+    tube(steel(0xb93020, .4, .6, name="hook red"), [(2.835, 3.405, 0), (2.835, 3.34, 0), (2.845, 3.3, 0), (2.893, 3.24, 0), (2.9, 3.19, 0), (2.868, 3.145, 0), (2.815, 3.143, 0), (2.783, 3.18, 0), (2.777, 3.215, 0)], .017, 9)
+    swing(was, -math.degrees(math.atan2(1.83, 2.16)))
+
+
+def ShipRack():
+    """Pallets, posts and lashings that hold the Northbound's eight stacked pots. Origin: deck under its middle.
+    Pots stand at x and z of plus or minus 1.1, their bases .125 and 1.045 up."""
+    oak, zinc, iron = wood("x", paint=0x6d2a20, worn=.6), steel(None, .35, .5, True), steel(None, .6, .8)
+    runner = wood("z", paint=0x6d2a20, worn=.6)
+    teal = plain(0x1f8a76, .8, 220, .0008, .5, "webbing")
+    for x in (-1.1, 1.1):
+        for z in (-1.1, 1.1):
+            for q in (-1.0, 0, 1.0):
+                box(runner, x + q, .047, z, .12, .088, 2.16, .008)
+            for i in range(8):
+                box(oak, x, .108, z - .98 + .28 * i, 2.16, .032, .2, .005)
+            for q in (-.7, .7):                              # battens between the tiers
+                box(runner, x + q, 1.036, z, .08, .02, 2.08, .003)
+    for x in (-2.2, 2.2):
+        for z in (-2.2, 0, 2.2):
+            turned(zinc, (x, 0, z), [(.075, 0), (.075, .012), (.03, .014), (.03, 2.0), (.034, 2.002), (.034, 2.03), (0, 2.035)], 18)
+            for a in (.8, 2.4, 3.9, 5.5):
+                bolt(iron, x + .056 * math.cos(a), .012, z + .056 * math.sin(a), .008, "y", .008)
+        s = 1 if x > 0 else -1
+        for y in (1.03,):                                    # rail between the posts
+            rod(zinc, (x, y, -2.2), (x, y, 2.2), .02, n=12)
+        for z in (-2.2, 0):                                  # crossed straps on the sides
+            for a, b, d in ((.16, 1.9, .034), (1.9, .16, .041)):
+                strap(teal, [(x + s * d, a, z + .05), (x + s * d, b, z + 2.15)], (0, 0, 1))
+            ratchet(x + s * .046, .62, z + .59)
+    for x in (-1.76, -.44, .44, 1.76):                       # straps right over the stack
+        strap(teal, [(x, .05, -2.24), (x, 1.9, -2.2), (x, 1.956, -2.14), (x, 1.956, 0), (x, 1.956, 2.14), (x, 1.9, 2.2), (x, .05, 2.24)], (1, 0, 0))
+        for s in (-1, 1):
+            ring(iron, (x, .045, s * 2.25), .03, .008, "x", 14, 6)
+            box(iron, x, .02, s * 2.25, .08, .012, .09, .003)
+        for s in (-1, 1):                                    # ratchets at a hand's height, fore and aft
+            box(iron, x, 1.12, s * 2.235, .06, .12, .03, .004)
+            rod(iron, (x - .038, 1.14, s * 2.25), (x + .038, 1.14, s * 2.25), .017, n=10)
+            box(zinc, x, 1.21, s * 2.262, .052, .1, .012, .003)
+
+
+def strap(cloth, points, wide):
+    """Flat webbing, 45 mm wide, through Unity points. wide: Unity direction across it, made square to the first piece."""
+    path, across = [Vector(p) for p in points], Vector(wide)
+    out = across.cross(path[1] - path[0]).normalized()       # away from the load, or toward it: it has two faces
+    rows = []
+    for i, p in enumerate(path):
+        way = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        if abs(way.dot(across)) > .1:                        # a slanting strap on a side: across it, in the plane of that side
+            flat = Vector((1, 0, 0))
+            side = way.cross(flat).normalized()
+        else:
+            side, flat = across, across.cross(way).normalized()
+        rows.append([p + side * a + flat * b for a, b in ((-.0225, -.002), (.0225, -.002), (.0225, .002), (-.0225, .002))])
+    n = len(rows)
+    faces = [(i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j) for i in range(n - 1) for j in range(4)]
+    mesh("strap", [at(*q) for r in rows for q in r], faces + [(0, 1, 2, 3), (4 * n - 4, 4 * n - 3, 4 * n - 2, 4 * n - 1)], cloth)
+
+
+def ratchet(x, y, z):
+    """Buckle on a slanting side strap. x, y, z: its middle."""
+    iron = steel(None, .6, .8)
+    box(iron, x, y, z, .026, .11, .06, .004, (45, "x"))
+    rod(iron, (x, y + .03, z - .045), (x, y - .03, z + .045), .015, n=10)
+
+
+def ShipPotLine():
+    """One pot's gear stowed on top of it: the coiled line with its two floats. Origin: the pot's top under the coil's middle. .8 across."""
+    line, rng = cord(0xb98a4a, .05), random.Random(11)
+    for k in range(5):
+        for r in (.3, .262):
+            ring(line, (rng.uniform(-.01, .01), .018 + k * .031, rng.uniform(-.01, .01)), r - .006 * k + rng.uniform(-.008, .008), .0175,
+                 n=30, m=6, squash=1.06, wobble=.005, start=k + r * 9)
+    ring(line, (.01, .018, 0), .2, .0175, n=24, m=6, wobble=.006)
+    ring(line, (0, .018, .01), .14, .0175, n=20, m=6, wobble=.006)
+    for a in (.4, 2.5, 4.6):                                 # short lashings round the coil
+        c, s = math.cos(a), math.sin(a)
+        tube(cord(0x23292a, .02), [(c * r, y, s * r * 1.06) for r, y in ((.33, .0), (.337, .08), (.32, .165), (.27, .172), (.225, .15), (.222, .05), (.24, .0))], .006, 5, True)
+    was = set(bpy.data.objects)
+    buoyant(.125, .2)                                        # both floats lie on the coil
+    lay = Matrix.Rotation(math.radians(86), 4, "X")
+    bpy.context.view_layer.update()
+    for thing in [o for o in bpy.data.objects if o not in was]:
+        twin = thing.copy()
+        twin.data = thing.data.copy()
+        bpy.context.scene.collection.objects.link(twin)
+        for one, spot, turn in ((thing, (-.13, .285, .02), 12), (twin, (.14, .285, -.03), -9)):
+            one.data.transform(Matrix.Translation(at(*spot)) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ lay @ one.matrix_world)
+            one.matrix_world = Matrix.Identity(4)
+    tube(line, bend([(-.13, .29, .25), (-.12, .25, .33), (.0, .18, .34), (.12, .22, .3), (.14, .29, .21)], 4), .009, 6)
+
+
+def ShipPorthole():
+    """Round window in the wall of the Northbound's house, .73 across. Faces +x. Origin: its middle, on the wall."""
+    brass, iron = steel(0x9b6a35, .25, .2, rough=.3, name="old brass"), steel(None, .6, .8)
+    dark = plain(0x15191b, .7, 60, .0006, .4, "seal")
+    turned(brass, (0, 0, 0), [(.365, 0), (.365, .02), (.352, .03), (.322, .032), (.316, .05), (.3, .052), (.296, .02), (.29, .012)], 56, "x")
+    turned(brass, (.045, 0, 0), [(.312, 0), (.312, .03), (.3, .042), (.272, .044), (.262, .03), (.26, .0)], 56, "x")              # opening frame
+    ring(dark, (.055, 0, 0), .262, .01, "x", 48, 6)
+    turned(glass(), (.02, 0, 0), [(.268, 0), (.268, .03), (0, .033)], 48, "x")
+    for i in range(12):
+        t = i * math.tau / 12 + .13
+        turned(iron, (.03, .337 * math.cos(t), .337 * math.sin(t)), [(.013, 0), (.013, .004), (.008, .01), (0, .011)], 10, "x")
+    for s in (-1, 1):                                        # hinge on one side
+        box(brass, .06, s * .07, -.33, .05, .05, .07, .008)
+    rod(iron, (.075, -.12, -.345), (.075, .12, -.345), .012, n=12)
+    for y in (-.13, .13):                                    # two dog bolts with wing nuts on the other
+        box(brass, .055, y, .318, .04, .05, .06, .008)
+        rod(iron, (.04, y, .33), (.115, y, .33), .01, n=10)
+        turned(brass, (.09, y, .33), [(.02, 0), (.02, .012), (.012, .022)], 12, "x")
+        for s in (-1, 1):
+            box(brass, .108, y + s * .026, .33, .02, .034, .009, .004)
+
+
+# ---------------------------------------------------------------- inside the Northbound
+# These replace plain furniture of her R6 model, see NorthboundFit. They keep its outlines, because the crew walks on a map made from it.
+
+def teak(axis):
+    """Oiled cabin wood. axis: "x", "y" or "z", the way its grain runs."""
+    return wood(axis, light=0xa56a3c, dark=0x5e351b, rough=.5)
+
+
+def leather(code, name):
+    """Creased, polished hide of seats. code: colour. name: of the material."""
+    if name in Paint.made:
+        return Paint.made[name]
+    p = Paint(name)
+    grain, cloud, crease = p.noise(260, detail=2), p.noise(5, detail=6), p.noise(14, 14, 14, detail=8)
+    rub = p.edge(.02)                                        # paler where people brush past
+    colour = p.gain(hue(code), .7 + cloud * .5 + rub * .45)
+    colour = p.mix(p.gain(colour, .45), colour, p.shade(.06).ramp(.15, .85))
+    return p.done(colour, .42 + cloud * .2, grain * .25 + crease * .75, .0016)
+
+
+def cushion(cloth, x, y, z, w, h, d, r=.03, turn=None):
+    """Upholstered pad centred on x, y, z. w, h, d: size east, up, north. r: roundness of its edges. turn: as for box()."""
+    pad = box(cloth, x, y, z, w, h, d, r, turn)
+    pad.modifiers["edge"].segments = 3
+    pad.data.polygons.foreach_set("use_smooth", [True] * len(pad.data.polygons))
+    return pad
+
+
+def piping(cloth, x, y, z, h, d, r=.02, thick=.005):
+    """Sewn cord round the front of a pad that faces +x. x: its front. y, z: middle. h, d: size up and north. r: corner radius."""
+    loop = []
+    for a, b, first in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
+        for i in range(4):
+            t = math.radians(first + i * 30)
+            up, side = math.cos(t), math.sin(t)
+            loop.append((x, y + a * (h / 2 - r) + r * up, z + b * (d / 2 - r) + r * side))
+    tube(cloth, loop, thick, 5, True)
+
+
+def pull(x, y, z, wide=.12):
+    """Brass bow handle on a front that faces +x. wide: between its feet."""
+    brass = steel(0x9b6a35, .25, .2, rough=.3, name="old brass")
+    tube(brass, [(x, y, z - wide / 2), (x + .022, y, z - wide / 2 + .004), (x + .028, y, z - wide / 2 + .018), (x + .028, y, z + wide / 2 - .018), (x + .022, y, z + wide / 2 - .004), (x, y, z + wide / 2)], .0055, 7)
+    for s in (-1, 1):
+        turned(brass, (x, y, z + s * wide / 2), [(.012, 0), (.011, .003), (0, .004)], 12, "x")
+
+
+def front(x, y, z, high, wide, handle=None):
+    """Framed cabinet door or drawer that faces +x. x: the carcass behind it. y, z: middle. handle: (up, north) of its handle from the middle, or None."""
+    box(teak("y"), x + .009, y, z, .018, high, wide, .003)
+    if high > .16:
+        box(teak("y"), x + .0105, y, z, .02, high - .1, wide - .1, .008)
+        for s in (-1, 1):                                    # frame round the panel
+            box(teak("y"), x + .013, y, z + s * (wide / 2 - .024), .026, high, .046, .004)
+            box(teak("z"), x + .013, y + s * (high / 2 - .024), z, .026, .046, wide - .094, .004)
+    if handle:
+        pull(x + (.026 if high > .16 else .018), y + handle[0], z + handle[1], .1)
+
+
+def mug(x, y, z, code, turn=0.0):
+    """Enamel mug, half full of coffee. x, y, z: middle of its foot. code: colour. turn: heading of the handle, radians."""
+    coat = plain(code, .25, 12, .0002, .25, f"mug {code:x}")
+    turned(coat, (x, y, z), [(.036, 0), (.042, .004), (.043, .095), (.0445, .1), (.041, .1), (.039, .094), (.038, .065)], 22)
+    turned(plain(0x24140b, .12, 6, .0001, .1, "coffee"), (x, y + .064, z), [(.0385, 0), (0, .001)], 18)
+    c, s = math.cos(turn), math.sin(turn)
+    tube(coat, [(x + c * q, y + h, z + s * q) for q, h in ((.042, .08), (.06, .08), (.071, .066), (.071, .04), (.06, .026), (.041, .024))], .0062, 7)
+
+
+def saucer(x, y, z, r=.112):
+    """Enamel dinner plate with a dark rim. x, y, z: middle of its foot. r: radius."""
+    coat, rim = plain(0xe6e1d2, .25, 12, .0002, .2, "plate enamel"), plain(0x24465c, .3, 12, .0002, .2, "plate rim")
+    turned(coat, (x, y, z), [(r * .55, 0), (r * .6, .002), (r * .97, .014), (r * .97, .0165), (r * .66, .007), (0, .006)], 30)
+    ring(rim, (x, y + .0155, z), r * .975, .0022, n=30, m=5)
+
+
+def ShipDinette():
+    """Mess table with its two benches. Origin: floor under the table's middle. The table's top is 1.02 up."""
+    hide, cord_ = leather(0x1f5a4e, "mess green"), plain(0x173f38, .5, 90, .0004, .4, "mess piping")
+    brass, iron = steel(0x9b6a35, .25, .2, rough=.3, name="old brass"), steel(None, .6, .8)
+    navy = steel(0x26343b, .3, .4, name="slate")
+    for s in (-1, 1):                                        # s: which side of the table, forward or aft
+        z = s * .885
+        box(navy, .03, .045, z, 1.94, .09, .44, .004)        # toe space
+        box(teak("x"), .03, .36, z, 1.97, .56, .47, .005)
+        for i in range(3):                                   # framed panels toward the table
+            x = -.62 + .65 * i
+            box(teak("y"), x, .36, z - s * .238, .52, .42, .012, .006)
+            for a in (-1, 1):
+                box(teak("y"), x + a * .295, .36, z - s * .243, .07, .54, .02, .004)
+            for b in (-1, 1):
+                box(teak("x"), x, .36 + b * .238, z - s * .243, .53, .07, .02, .004)
+        for end in (-.955, 1.015):                           # end boards hold the back
+            box(teak("y"), end, .62, z + s * .235, .03, 1.24, .1, .006)
+            box(teak("y"), end, .4, z - s * .04, .03, .68, .44, .006)
+        box(teak("x"), .03, .93, s * 1.128, 1.97, .62, .024, .004)
+        box(teak("x"), .03, 1.247, s * 1.11, 2.02, .03, .085, .008)
+        for i in range(3):
+            x = -.622 + .652 * i
+            cushion(hide, x, .728, z - s * .012, .645, .115, .5, .035)
+            cushion(hide, x, .995, s * 1.078, .645, .44, .085, .03, (-s * 5, "x"))
+            for b in (.9, 1.09):                             # buttons on the back
+                for a in (-.15, .15):
+                    turned(cord_, (x + a, b, s * (1.031 + (b - .995) * .087)), [(.012, 0), (.01, -s * .004), (0, -s * .006)], 10, "z")
+        for x in (-.94, .985):                               # brass rails to hold on to at sea
+            tube(brass, [(x, 1.262, s * 1.07), (x, 1.31, s * 1.07), (x, 1.325, s * 1.085), (x, 1.325, s * 1.13), (x, 1.31, s * 1.145), (x, 1.0, s * 1.145)], .009, 8)
+    top = teak("x")
+    for i in range(6):                                       # planked top
+        box(top, -.04, .996, -.335 + .134 * i, 1.9, .036, .1335, .002)
+    for s in (-1, 1):                                        # raised edge that stops the plates
+        box(top, -.04, 1.004, s * .411, 1.94, .066, .022, .005)
+        box(teak("z"), -.04 + s * .961, 1.004, 0, .022, .066, .84, .005)
+    for x in (-.69, .59):
+        turned(navy, (x, 0, 0), [(.17, 0), (.17, .012), (.06, .03), (.05, .045), (.042, .06), (.042, .9), (.06, .93), (.13, .95), (.13, .978)], 28)
+        turned(steel(None, .35, .5, True), (x, .3, 0), [(.043, 0), (.052, .006), (.052, .034), (.043, .04)], 24)
+        for i in range(6):
+            t = i * math.tau / 6
+            bolt(iron, x + .14 * math.cos(t), .012, .14 * math.sin(t), .009, "y", .009)
+    for x in (-.68, -.07, .54):
+        for z in (-.2, .2):
+            saucer(x, 1.014, z)
+            steel_ = stainless()                             # fork and knife beside it
+            for a, wide in ((-.135, .02), (.135, .015)):
+                box(steel_, x + a, 1.0165, z - .015 * (1 if z > 0 else -1), .008, .003, .17, .001)
+                box(steel_, x + a, 1.0165, z - .085 * (1 if z > 0 else -1), wide, .003, .055, .001)
+    for x, z, code, turn in ((-.47, -.3, 0x27343d, 2.2), (-.3, .02, 0xb93020, .6), (.27, .3, 0xe6e1d2, 4), (-.86, .3, 0xe6e1d2, 1), (.76, -.31, 0x2f7f92, 5)):
+        mug(x, 1.014, z, code, turn)
+
+
+def ShipGalley():
+    """Galley counter with sink, cooker and hood, 2.5 wide. Faces +x. Origin: floor at the wall behind its middle. The top is 1.02 up."""
+    navy, iron, tin = steel(0x26343b, .3, .4, name="slate"), steel(None, .6, .8), stainless()
+    black = plain(0x15191b, .45, 40, .0004, .3, "cooker enamel")
+    box(navy, .29, .05, 0, .54, .1, 2.44, .004)
+    box(navy, .31, .53, 0, .6, .86, 2.5, .006)
+    # worktop round the sink, whose middle is z -.42, and under the cooker's plates
+    def slab_(z0, z1, x0=.0, x1=.665):
+        box(tin, (x0 + x1) / 2, .989, (z0 + z1) / 2, x1 - x0, .058, z1 - z0, .004)
+    slab_(-1.26, -.72)
+    slab_(-.12, 1.26)
+    slab_(-.7201, -.1199, 0, .13)
+    slab_(-.7201, -.1199, .53, .665)
+    for s in (-1, 1):                                        # sink: four walls and a floor
+        box(tin, .33, .9, -.42 + s * .296, .4, .19, .008, .002)
+        box(tin, .33 + s * .196, .9, -.42, .008, .19, .592, .002)
+    box(tin, .33, .808, -.42, .4, .01, .6, .002)
+    turned(iron, (.33, .813, -.42), [(.03, 0), (.028, .004), (.0, .002)], 16)
+    turned(tin, (.075, 1.018, -.42), [(.032, 0), (.032, .01), (.018, .02), (.016, .06)], 18)                                 # swan-neck tap
+    tube(tin, bend([(.075, 1.06, -.42), (.075, 1.2, -.42), (.09, 1.3, -.42), (.16, 1.345, -.42), (.24, 1.32, -.42), (.27, 1.24, -.42)], 4), .0115, 9)
+    turned(iron, (.27, 1.222, -.42), [(.014, 0), (.014, .022)], 12)
+    for s in (-1, 1):
+        turned(tin, (.075, 1.018, -.42 + s * .1), [(.022, 0), (.02, .03), (.012, .045)], 14)
+        box(tin, .1, 1.067, -.42 + s * .1, .07, .012, .016, .004)
+        turned(plain((0xb93020, 0x2f6f9e)[(s + 1) // 2], .3, 5, .0002, .1), (.075, 1.073, -.42 + s * .1), [(.009, 0), (0, .002)], 10)
+    for z, wide in ((-1.0, .44), (-.55, .44), (-.1, .44)):   # three cupboards, each under a drawer
+        front(.61, .42, z, .56, wide, (.18, .13 if z < -.6 else -.13))
+        front(.61, .81, z, .15, wide, (0, 0))
+    front(.61, .42, 1.05, .56, .36, (.18, -.1))
+    front(.61, .81, 1.05, .15, .36, (0, 0))
+    # Cooker, .68 wide, its middle at z .5
+    box(black, .32, .54, .5, .612, .84, .68, .006)
+    box(tin, .628, .86, .5, .02, .13, .67, .004)
+    for i in range(5):
+        z = .24 + .13 * i
+        turned(iron, (.638, .86, z), [(.027, 0), (.027, .006), (.021, .01), (.019, .03), (0, .031)], 18, "x")
+        box(plain(LIT, .15, 8, .0002, .1), .671, .872, z, .003, .014, .004, 0)
+    box(black, .635, .49, .5, .03, .5, .64, .01)             # oven door with its window and rail
+    box(tin, .648, .49, .5, .01, .52, .66, .006)
+    box(black, .652, .47, .5, .01, .36, .5, .012)
+    box(glass(), .656, .47, .5, .006, .29, .43, .008)
+    tube(tin, [(.65, .705, .22), (.7, .705, .22), (.7, .705, .78), (.65, .705, .78)], .01, 8)
+    for z in (.3, .68):                                      # two burners with cast-iron grates
+        box(black, .33, 1.021, z, .44, .008, .36, .004)
+        turned(iron, (.33, 1.024, z), [(.06, 0), (.058, .012), (.04, .016), (.038, .022), (0, .024)], 24)
+        ring(iron, (.33, 1.046, z), .125, .007, n=28, m=6)
+        for i in range(4):
+            t = i * math.pi / 2 + .785
+            box(iron, .33 + .115 * math.cos(t), 1.044, z + .115 * math.sin(t), .13, .012, .012, .002, (-math.degrees(t), "y"))
+    for a in (.08, .58):                                     # rails that hold the pans at sea
+        tube(tin, [(a, 1.02, .11), (a, 1.085, .11), (a, 1.085, .87), (a, 1.02, .87)], .007, 7)
+    for s in (.11, .87):
+        rod(tin, (.08, 1.085, s), (.58, 1.085, s), .007, n=8)
+    turned(tin, (.33, 1.053, .3), [(.13, 0), (.138, .008), (.14, .15), (.146, .154), (.136, .154), (.134, .13)], 34)              # soup pot with its lid
+    turned(tin, (.33, 1.205, .3), [(.146, 0), (.146, .006), (.12, .02), (.05, .032), (0, .034)], 34)
+    turned(black, (.33, 1.238, .3), [(.01, 0), (.022, .012), (.022, .022), (0, .028)], 16)
+    for s in (-1, 1):
+        tube(black, [(.29, 1.165, .3 + s * .138), (.29, 1.17, .3 + s * .17), (.37, 1.17, .3 + s * .17), (.37, 1.165, .3 + s * .138)], .008, 7)
+    turned(enamel(0x9b2a1c), (.33, 1.053, .68), [(.1, 0), (.112, .01), (.115, .05), (.098, .115), (.06, .145), (.045, .15)], 30)   # kettle
+    turned(enamel(0x9b2a1c), (.33, 1.2, .68), [(.05, 0), (.045, .01), (0, .016)], 24)
+    turned(black, (.33, 1.214, .68), [(.008, 0), (.016, .01), (.012, .022), (0, .026)], 14)
+    rod(enamel(0x9b2a1c), (.4, 1.1, .74), (.49, 1.185, .815), .02, .011, 12)
+    tube(black, bend([(.27, 1.18, .63), (.25, 1.27, .614), (.33, 1.315, .68), (.41, 1.27, .746), (.39, 1.18, .73)], 4), .008, 7)
+    for i in range(5):                                       # stack of plates
+        saucer(.35, 1.019 + .011 * i, 1.05)
+    # Hood over the cooker, y 1.75 to 2.1
+    base, high = [(.03, -.31), (.7, -.31), (.7, 1.18), (.03, 1.18)], [(.03, -.18), (.4, -.18), (.4, 1.05), (.03, 1.05)]
+    points = [at(x, 1.83, z) for x, z in base] + [at(x, 2.1, z) for x, z in high]
+    mesh("hood", points, [(0, 1, 2, 3), (4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], navy)
+    box(navy, .365, 1.79, .435, .69, .09, 1.51, .006)
+    box(tin, .71, 1.79, .435, .012, .05, 1.4, .003)
+    for i in range(4):                                       # filters and a lamp under it
+        box(iron, .4, 1.743, -.13 + .28 * i, .46, .012, .25, .003)
+        for k in range(7):
+            box(tin, .22 + .06 * k, 1.735, -.13 + .28 * i, .02, .008, .23, 0)
+    box(plain(LIT, .15, 8, .0002, .1), .4, 1.737, 1.0, .3, .02, .12, .006)
+    for i in range(3):
+        turned(iron, (.716, 1.79, 1.0 + .05 * i), [(.012, 0), (.011, .012), (0, .014)], 12, "x")
+    cloth = striped(plain(0xe9e4d4, .9, 260, .0008, .35, "dish cloth"), 0x2a7d78, ((.46, .475), (.485, .5), (.53, .545)))          # towel over the oven's rail
+    rows = [(.688, .64), (.695, .712), (.703, .717), (.712, .71), (.715, .6), (.717, .44)]
+    grid = [at(x + .006 * math.sin(k * 1.9) * (1 if j > 2 else -.3), y, .3 + .028 * k) for j, (x, y) in enumerate(rows) for k in range(9)]
+    mesh("towel", grid, [(j * 9 + k, j * 9 + k + 1, j * 9 + 10 + k, j * 9 + 9 + k) for j in range(5) for k in range(8)], cloth, True, (1, 0, 0)).modifiers.new("thick", "SOLIDIFY").thickness = .003
+
+
+def ShipChair():
+    """Captain's chair. Faces +x. Origin: floor under its post. The seat is .68 up."""
+    hide, seam = leather(0x6a3a26, "captain hide"), plain(0x3a1f14, .6, 90, .0004, .4, "captain seam")
+    iron, tin, slate = steel(None, .6, .8), stainless(), steel(0x26343b, .3, .4, name="slate")
+    rubber = plain(0x1c2122, .8, 60, .0008, .4)
+    turned(slate, (0, 0, 0), [(.24, 0), (.24, .014), (.22, .028), (.1, .05), (.075, .07), (.07, .2)], 40)
+    for i in range(8):
+        t = i * math.tau / 8 + .2
+        bolt(iron, .2 * math.cos(t), .024, .2 * math.sin(t), .01, "y", .012)
+    turned(tin, (0, .2, 0), [(.052, 0), (.052, .22)], 24)
+    turned(rubber, (0, .38, 0), [(q, i * .0105) for i, q in enumerate((.075, .1, .08) * 4)], 26)          # bellows over the spring
+    ring(tin, (.03, .26, 0), .255, .0125, n=44, m=9)         # foot ring
+    for t in (0, 2.1, 4.2):
+        rod(tin, (.05 * math.cos(t), .27, .05 * math.sin(t)), (.03 + .25 * math.cos(t), .26, .25 * math.sin(t)), .009, n=8)
+    box(slate, 0, .525, 0, .42, .04, .4, .008)
+    box(slate, 0, .56, 0, .5, .035, .5, .012)
+    lever_ = [(.0, .525, .2), (.02, .52, .3), (.05, .53, .33)]
+    tube(iron, lever_, .007, 7)
+    turned(rubber, (.05, .52, .33), [(.012, 0), (.018, .012), (.012, .03), (0, .034)], 12)
+    cushion(hide, .01, .635, 0, .52, .13, .5, .038)          # seat
+    piping(seam, .27, .635, 0, .1, .47, .025, .0045)
+    for z in (-.09, .09):                                    # its sewn channels
+        tube(seam, [(-.22, .7005, z), (.235, .7005, z)], .003, 5)
+    lean = lambda up, out=0: (-.235 - (up - .7) * .12 + out, up)                                         # the back leans aft as it rises
+    for i in range(5):                                       # padded rolls of the back
+        x, y = lean(.775 + .105 * i, .02)
+        cushion(hide, x, y, 0, .085, .108, .38, .036, (7, "z"))
+    for s in (-1, 1):                                        # wings beside them
+        x, y = lean(.98, .035)
+        cushion(hide, x, y, s * .215, .13, .56, .075, .032, (7, "z"))
+    x, y = lean(1.36, .035)
+    cushion(hide, x, y, 0, .11, .17, .32, .045, (7, "z"))    # headrest
+    for z in (-.09, .09):
+        a, b = lean(1.2), lean(1.32)
+        rod(tin, (*a, z), (*b, z), .008, n=8)
+    x, y = lean(.98, -.045)
+    box(slate, x, y, 0, .02, .56, .42, .012, (7, "z"))       # its shell
+    for s in (-1, 1):
+        rod(tin, (-.02, .57, s * .3), (-.02, .85, s * .3), .014, n=12)
+        rod(tin, (-.02, .575, s * .2), (-.02, .575, s * .31), .012, n=10)
+        box(slate, .0, .855, s * .3, .34, .018, .05, .005)
+        cushion(hide, .0, .885, s * .3, .42, .055, .08, .022)
+
+
+def ShipSettee():
+    """Bridge settee, 1.94 long. Faces +x. Origin: floor under its middle, .3 in front of its back. The seat is .62 up."""
+    hide, seam = leather(0x23465c, "settee blue"), plain(0x16303f, .6, 90, .0004, .4, "settee seam")
+    navy = steel(0x26343b, .3, .4, name="slate")
+    box(navy, .03, .045, 0, .6, .09, 1.88, .004)
+    box(teak("z"), .04, .27, 0, .66, .38, 1.93, .006)
+    for i in range(3):
+        z = -.64 + .64 * i
+        front(.37, .27, z, .34, .6, (.1, 0))                 # lockers under the seats
+        cushion(hide, .055, .54, z, .68, .16, .635, .045)
+        piping(seam, .392, .54, z, .12, .6, .03, .005)
+        cushion(hide, -.215, .85, z, .13, .47, .635, .045, (7, "z"))
+        for a in (-.16, .16):
+            for y in (.76, .93):
+                turned(seam, (-.137 - (y - .85) * .12, y, z + a), [(.013, 0), (.011, .004), (0, .006)], 10, "x")
+    box(teak("z"), -.29, 1.075, 0, .07, .03, 1.95, .008)
+    box(teak("z"), -.31, .75, 0, .025, .64, 1.93, .004)
+    for s in (-1, 1):                                        # end boards
+        slab(teak("x"), [(-.32, .08, s * .966), (.385, .08, s * .966), (.385, .66, s * .966), (.32, .72, s * .966), (-.12, .76, s * .966), (-.2, 1.07, s * .966), (-.32, 1.07, s * .966)], (0, 0, s * .024))
+
+
+def chartpaper():
+    """Paint of a sea chart that lies flat, 1.5 along north and .88 along east: water, depth lines, land, a grid and a pencilled course."""
+    p = Paint("chart paper", plain(0xe8dfc4, .85, 60, .0002, .2, "paper"))
+    slot = p.shader.inputs["Base Color"]
+    colour = Value(p.t, slot.links[0].from_socket)
+    east, north = p.x * -1.0, p.y * -1.0
+    deep = p.noise(1.7, 1.7, .01, detail=5, own=False)       # the sea bed
+    land = deep.op("GREATER_THAN", .60)
+    colour = p.mix(colour, hue(0xa9cbd0), deep.op("GREATER_THAN", .52) * .8)
+    colour = p.mix(colour, hue(0xd9b777), land)
+    line = lambda v, wide: (v - .5).op("ABSOLUTE").op("GREATER_THAN", .5 - wide)
+    colour = p.mix(colour, hue(0x4f7f95), line((deep * 26).op("FRACT"), .045) * (1 - land) * .8)
+    colour = p.mix(colour, hue(0x3d3226), (deep - .60).op("ABSOLUTE").op("LESS_THAN", .003))
+    grid = line((east * (1 / .125)).op("FRACT"), .006).high(line((north * (1 / .125)).op("FRACT"), .006))
+    colour = p.mix(colour, hue(0x6d8088), grid * .55)
+    course = (east + north * .22 - .02 + (north * 5).op("SINE") * .015).op("ABSOLUTE").op("LESS_THAN", .0014)
+    colour = p.mix(colour, hue(0xb0352a), course)
+    r = ((east + .22) * (east + .22) + (north - .42) * (north - .42)).op("SQRT")         # compass rose
+    turn = (north - .42).op("ARCTAN2", east + .22) * (36 / math.tau) + 36.5
+    marks = (turn.op("FRACT") - .5).op("ABSOLUTE").op("LESS_THAN", .06) * r.op("LESS_THAN", .115) * r.op("GREATER_THAN", .1)
+    rose = marks.high((r - .118).op("ABSOLUTE").op("LESS_THAN", .0012)).high((r - .075).op("ABSOLUTE").op("LESS_THAN", .001))
+    colour = p.mix(colour, hue(0x8c2f5c), rose)
+    rim = (east.op("ABSOLUTE") - .41).op("ABSOLUTE").op("LESS_THAN", .002).high((north.op("ABSOLUTE") - .72).op("ABSOLUTE").op("LESS_THAN", .002))
+    put(p.t, slot, p.mix(colour, hue(0x3d3226), rim))
+    return p.m
+
+
+def ShipChartTable():
+    """Chart table of the bridge, 2.5 long. Faces +x, with drawers for flat charts. Origin: floor under its middle. The top is .94 up."""
+    brass, tin, navy = steel(0x9b6a35, .25, .2, rough=.3, name="old brass"), stainless(), steel(0x26343b, .3, .4, name="slate")
+    box(navy, -.03, .045, 0, .98, .09, 2.32, .004)
+    box(teak("z"), 0, .48, 0, 1.02, .8, 2.38, .006)
+    for i in range(5):                                       # shallow drawers for flat charts
+        y = .165 + .148 * i
+        box(teak("z"), .521, y, -.42, .02, .138, 1.44, .005)
+        for z in (-.86, .02):
+            pull(.531, y, z, .1)
+        box(brass, .533, y, -.42, .004, .034, .1, .001)      # label holder
+        box(plain(0xe8dfc4, .85, 60, .0002, .2, "paper"), .5355, y, -.42, .002, .024, .088, 0)
+    for z in (.57, .965):                                    # and two cupboards
+        front(.51, .46, z, .73, .385, (.12, .12 if z < .7 else -.12))
+    for i in range(8):
+        box(teak("z"), -.5 + .1429 * i, .91, 0, .1424, .036, 2.44, .0015)
+    for s in (-1, 1):                                        # raised edge
+        box(teak("z"), s * .586, .917, 0, .028, .076, 2.5, .006)
+        box(teak("x"), 0, .917, s * 1.236, 1.15, .076, .028, .006)
+    box(chartpaper(), 0, .9315, 0, .88, .004, 1.5, 0)
+    clear = plain(0xc9a24a, .3, 20, .0002, .2, "ruler")      # parallel ruler, dividers, pencils, weights
+    for a in (0, .055):
+        box(clear, .12 + a, .9365, .12 - a * .3, .036, .006, .42, .0015, (24, "y"))
+    for z in (-.03, .23):
+        box(brass, .148 + (z - .1) * .42, .9405, z + .015, .075, .003, .012, .0008, (-20, "y"))
+    for s in (-1, 1):
+        rod(brass, (-.08, .943, -.3), (.07, .937, -.3 + s * .03), .0035, .0012, 7)
+    turned(brass, (-.085, .936, -.3), [(.009, 0), (.009, .012), (0, .014)], 14)
+    for x, z, code, a in ((.3, -.2, 0xc98a1c, .5), (.33, -.12, 0x9b2a1c, .2)):
+        rod(plain(code, .35, 20, .0002, .2), (x, .938, z), (x + .15 * math.sin(a), .938, z + .15 * math.cos(a)), .0036, n=6)
+    for x, z in ((-.4, -.7), (.4, -.7), (.4, .7), (-.4, .7)):
+        turned(brass, (x, .934, z), [(.03, 0), (.032, .004), (.032, .016), (.02, .022), (.009, .024), (.009, .034), (.013, .042), (0, .048)], 22)
+    turned(navy, (-.47, .93, .98), [(.055, 0), (.055, .01), (.02, .022), (.012, .03)], 24)                                   # chart lamp on a bent neck
+    tube(tin, bend([(-.47, .95, .98), (-.47, 1.1, .98), (-.44, 1.25, .95), (-.34, 1.33, .88), (-.24, 1.3, .82)], 5), .007, 8)
+    rod(navy, (-.25, 1.31, .826), (-.19, 1.245, .79), .02, .05, 20)
+    rod(plain(LIT, .15, 8, .0002, .1), (-.196, 1.252, .794), (-.187, 1.242, .788), .042, .042, 18)
+
+
+def gaugeface(y, z, r):
+    """Cream dial that faces +x with ticks round three quarters of it and a red end. y, z: middle. r: radius."""
+    p = Paint(f"gauge {y} {z}", plain(0xf0ead7, .3, 8, .0002, .15))
+    slot = p.shader.inputs["Base Color"]
+    up, side = p.z - y, p.y * -1.0 - z
+    far = (up * up + side * side).op("SQRT") * (1 / r)       # 0 in the middle, 1 at the rim
+    angle = side.op("ARCTAN2", up) * (1 / math.tau)                             # turns from straight up, clockwise to the reader
+    turn = angle * 40 + 40.5
+    off = (turn.op("FRACT") - .5).op("ABSOLUTE")
+    long_ = ((turn.op("FLOOR") * .2).op("FRACT")).op("LESS_THAN", .1)
+    scale = angle.op("ABSOLUTE").op("LESS_THAN", .38)
+    ink = off.op("LESS_THAN", .1 + long_ * .07) * far.op("LESS_THAN", .9) * far.op("GREATER_THAN", .8 - long_ * .1) * scale
+    colour = p.mix(Value(p.t, slot.links[0].from_socket), hue(0x1c2224), ink)
+    red = far.op("LESS_THAN", .97) * far.op("GREATER_THAN", .915) * scale * (angle.op("ABSOLUTE")).op("GREATER_THAN", .26) * side.op("GREATER_THAN", 0.0)
+    put(p.t, slot, p.mix(colour, hue(0xb0301f), red))
+    return p.m
+
+
+def ShipEngineEnd():
+    """After end of the Northbound's main engine: flywheel housing, coupling guard and instrument board.
+    Faces +x. Origin: the middle of the crankshaft, on the end face of the block. The board stands .55 out."""
+    coat, dark = steel(0x1f7f6b, .5, .9, name="engine green"), steel(0x26343b, .55, .9, name="old slate")
+    iron, tin, zinc = steel(None, .6, .8), stainless(), steel(None, .35, .5, True)
+    rubber, amber = plain(0x15191b, .6, 60, .0006, .4, "hose"), steel(HAUL, .6, 1.2, name="guard amber")
+    box(coat, .02, .06, 0, .05, 1.2, 1.5, .012)              # end plate of the block
+    turned(coat, (.0, 0, 0), [(.77, 0), (.77, .07), (.735, .085), (.72, .09), (.66, .2), (.655, .225), (.69, .23), (.69, .262), (.62, .268), (.612, .26), (.612, .1), (0, .1)], 64, "x")
+    for i in range(20):
+        t = i * math.tau / 20
+        bolt(iron, .085, .745 * math.cos(t), .745 * math.sin(t), .013, "x", .014)
+        if i % 2:
+            slab(coat, [(.08, .72 * math.cos(t) + a * math.sin(t), .72 * math.sin(t) - a * math.cos(t)) for a in (-.008, .008)] +
+                 [(.23, .665 * math.cos(t) + a * math.sin(t), .665 * math.sin(t) - a * math.cos(t)) for a in (.008, -.008)], (0, .02 * math.cos(t), .02 * math.sin(t)))
+    for i in range(16):
+        t = i * math.tau / 16 + .1
+        bolt(iron, .262, .662 * math.cos(t), .662 * math.sin(t), .01, "x", .011)
+    turned(iron, (.17, 0, 0), [(.6, 0), (.6, .05), (.56, .055), (.55, .03), (.24, .03), (.22, .06), (.12, .07), (.11, .2), (0, .2)], 56, "x")      # flywheel
+    for i in range(40):                                      # white timing marks are paint; these are the teeth of the starter ring
+        t = i * math.tau / 40
+        box(iron, .232, .585 * math.cos(t), .585 * math.sin(t), .02, .03, .022, 0, (math.degrees(t), "x"))
+    for i in range(8):
+        t = i * math.tau / 8
+        turned(dark, (.195, .4 * math.cos(t), .4 * math.sin(t)), [(.075, 0), (.075, .012), (.055, .008), (0, .006)], 20, "x")
+        bolt(iron, .235, .17 * math.cos(t), .17 * math.sin(t), .014, "x", .015)
+    for r in (.62, .5, .38, .26, .14):                       # wire guard in front of it
+        ring(amber, (.31 + .06 * (1 - (r / .62) ** 2), 0, 0), r, .0055, "x", 44, 5)
+    for i in range(12):
+        t = i * math.tau / 12
+        c, s = math.cos(t), math.sin(t)
+        tube(amber, [(.262, .64 * c, .64 * s), (.31, .62 * c, .62 * s), (.331, .5 * c, .5 * s), (.347, .38 * c, .38 * s), (.36, .26 * c, .26 * s), (.367, .14 * c, .14 * s)], .0065, 6)
+    # Instrument board on two arms, y .27 to .73
+    for s in (-1, 1):
+        tube(dark, [(.04, .56, s * .34), (.36, .56, s * .34), (.47, .5, s * .34)], .02, 10)
+        tube(dark, [(.04, .3, s * .34), (.3, .42, s * .34), (.45, .42, s * .34)], .014, 8)
+        for y in (.3, .56):
+            turned(dark, (.04, y, s * .34), [(.045, 0), (.045, .012)], 16, "x")
+    face = .52
+    box(dark, .487, .5, 0, .066, .47, .96, .014)
+    box(dark, .52, .745, 0, .16, .018, .98, .005)            # hood that keeps drips off
+    box(tin, face, .505, 0, .006, .4, .88, .004)
+    for k, z in enumerate((-.29, 0, .29)):
+        y = .575
+        turned(iron, (face, y, z), [(.12, 0), (.12, .022), (.112, .03), (.103, .03), (.102, .008)], 40, "x")
+        turned(gaugeface(y, z, .102), (face + .0095, y, z), [(.103, 0), (0, .001)], 36, "x")
+        t = math.radians((-40, 15, 70)[k])                   # needles, clockwise to the reader
+        rod(steel(0xb0301f, .1, .1, name="needle"), (face + .017, y - .02 * math.cos(t), z - .02 * math.sin(t)), (face + .017, y + .078 * math.cos(t), z + .078 * math.sin(t)), .0042, .0014, 6)
+        turned(iron, (face + .011, y, z), [(.012, 0), (.012, .01), (0, .013)], 14, "x")
+    plate("MAIN ENGINE", 0x1b3a40, 0xe9e5d6, face + .003, .4, 0, .3, .05, .026)
+    button(face + .003, .365, -.33, .024, GREEN)
+    button(face + .003, .365, -.24, .024, 0xb93020)
+    for k, code in enumerate((LIT, 0xc98a1c, 0xb93020)):
+        lamp(face + .003, .365, .2 + .075 * k, .017, code)
+    turned(iron, (face + .003, .365, .42), [(.017, 0), (.017, .006), (.012, .01), (0, .01)], 16, "x")      # key
+    box(tin, face + .026, .365, .42, .03, .03, .005, .002)
+    for i in range(5):                                       # loom from the board to the block
+        z = -.12 + .06 * i
+        tube(rubber, bend([(.455, .6, z), (.38, .62 + .01 * i, z * .9), (.22, .66, z * .8), (.05, .63, z * .8)], 4), .009, 7)
+    # Starter motor low on one side, and a drain hose on the other
+    turned(dark, (.2, -.42, .69), [(.05, 0), (.075, .012), (.075, .2), (.06, .22), (0, .222)], 24, "x")
+    box(coat, .2, -.42, .67, .05, .19, .16, .01)
+    turned(dark, (.24, -.31, .69), [(.036, 0), (.036, .14), (.02, .15), (0, .15)], 16, "x")
+    tube(rubber, bend([(.12, -.5, -.68), (.24, -.56, -.72), (.26, -.7, -.72), (.12, -.82, -.7)], 4), .017, 8)
+    for s in (-1, 1):                                        # mounts
+        box(dark, .13, -.72, s * .6, .26, .07, .24, .008)
+        bolt(iron, .13, -.685, s * .6, .028, "y", .03)
+
+
 BUDGET = {                                                   # texture width in the game, triangles allowed
     "QuayDeckA": (2048, 9000), "QuayDeckB": (2048, 9000), "QuayFace": (1024, 3000), "QuayPost": (1024, 3000),
     "QuayTyre": (1024, 9000), "QuayFender": (512, 2000), "QuayBollard": (1024, 5000),
@@ -1931,5 +3810,16 @@ BUDGET = {                                                   # texture width in 
     "PotTable": (2048, 12000), "PotTableBed": (2048, 7000), "PotStop": (256, 700), "PotRam": (512, 1600),
     "PotMarker": (512, 3000), "PotBuoy": (512, 3500), "HookBlock": (512, 4000), "SignalLamp": (256, 1500),
     "CrabBasket": (512, 5000), "WellLatch": (256, 1000), "ReturnHandle": (256, 1000),
+    "CircBox": (1024, 4500), "CraneStand": (1024, 5000), "HaulerBrake": (1024, 5000), "IntakePanel": (1024, 5000), "SortButtons": (512, 2000),
+    "BreakerSet": (512, 2000), "ReturnPipe": (256, 1500), "HelmThrottle": (512, 2000), "HelmClutch": (512, 2000), "HelmDash": (2048, 14000),
+    "HelmWheel": (1024, 12000), "HelmOverhead": (2048, 24000),
+    "ShipCrane": (2048, 26000), "ShipHauler": (2048, 20000), "ShipLanding": (1024, 12000), "ShipRack": (2048, 16000),
+    "ShipDinette": (2048, 24000), "ShipGalley": (2048, 24000), "ShipChair": (1024, 14000), "ShipSettee": (1024, 9000), "ShipChartTable": (2048, 14000), "ShipEngineEnd": (2048, 24000),
+    "ShipPotLine": (1024, 8000), "ShipPorthole": (512, 5000),
     "Lighthouse": (2048, 16000), "LightStore": (1024, 3000),
-    **{f"House{size}{coat}": (1024, 6000) for size in ("Low", "Tall") for coat in ("Red", "Cedar", "Slate", "Pale")}}
+    **{f"House{size}{coat}": (1024, 6000) for size in ("Low", "Tall") for coat in ("Red", "Cedar", "Slate", "Pale")},
+    "IceNetPost": (512, 3500), "IceNetBayA": (1024, 14000), "IceNetBayB": (1024, 14000), "IceNetHeapA": (1024, 14000), "IceNetHeapB": (1024, 15000),
+    "IceBoxes": (1024, 6000), "IceBoxesOrange": (1024, 7500), "IceBoxesLow": (1024, 5000), "IcePots": (1024, 14000),
+    "IceDrumRed": (512, 2500), "IceDrumBlue": (512, 2500), "IceDrumRack": (1024, 6500), "IceFuelTank": (1024, 12000), "IceFuelPump": (512, 3500),
+    "IceSkiffOver": (1024, 9000), "IceSkiffTarred": (1024, 9000), "IceSkiffCradle": (1024, 10000), "IceSledge": (1024, 9000), "IceHandcart": (1024, 8000),
+    "IceTimber": (1024, 12000), "IceDerrick": (1024, 12000)}

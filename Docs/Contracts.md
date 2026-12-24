@@ -80,6 +80,8 @@ The herring grounds of Gull Inlet are stocked on trips with Tin Minnow's net and
 
 Signing a contract fits the kit its fish needs, when the company owns it: the net for herring, the longline for cod and halibut. The captain can change it at the desk between days, and that pick lasts until the contract ends. A reload forgets the pick, so the desk also offers the change before a day is replayed.
 
+A [squid](Squid.md) contract always goes out at night on Tin Minnow with the jigging gear, so there is no kit to pick (`JigNext`). It is not offered to a company with a bigger boat.
+
 ## Add a catch
 
 Add a row to `CatchPlan.All` in [Contracts.cs](../Assets/Minnow/Core/Contracts.cs), and the fish to each region that holds it. `Day` must be what a normal crew can really bring home, because quotas are set from it.
@@ -131,6 +133,9 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `new WhiteShelfArt(scans)` | WhiteShelfArt.cs | `scans` is Scans.bytes as numbers, or null for plain rock |
 | `CoastSurfaces.materials`, `scans` | CoastSurfaces.cs | The White Shelf's baked materials, in the order of `WhiteShelfArt.Surfaces` with the scanned rock's last, and the scans' shapes. The Sounding and Bell Bank have kits like it, without scans. Bell Bank's holds `BellFinish.Kinds` first, then `BellArt.Surfaces` |
 | `CoastSurfaces.pier`, `BellPractice.pier` | CoastSurfaces.cs, BellYard.cs | Prefab with the detailed front of Bell Bank's pier, made by `BellBuilder.Pier` from Gull Inlet's quay models. It also holds the port's decals: sign lettering, painted lines, rust, cracks and dirt. `Tools/BellDecals/draw.py` makes their pictures. Beyond about 250 m `BellArt`'s simpler front shows instead |
+| `DockHand` | DockHand.cs | A harbor worker drawn with the crew models: `Hire` dresses one, `Close` says when to draw it, and `Take` puts hips, feet and hands where the harbor's motion wants them. Farther than 45 m, or 20 m on Low graphics, the simple shapes stand in. A model on show stays for 2 m more |
+| `BellShift.Body`, `Piece.Who` | BellShift.cs | Where each Bell Bank worker's joints are, and which simple shapes are theirs |
+| `InletView.closet`, `InletView.Outdated`, `InletMotionSet.Flesh` | InletView.cs, InletShift.cs | Crew models for Sol and Mac, whether the scene is too old for them, and which of their simple shapes hide while the models show |
 | `CoastSurfaces.Folder` | CoastSurfaces.cs | Where the kits lie inside a Resources folder, each named after its `RegionId`. They are not part of the scene, because a scene loads all its textures at the main menu |
 | `SeaTrial.Kit`, `Ask`, `kits` | SeaTrial.Region.cs | A region's kit, which waits until it is loaded, the start of loading it in the background, and the kits asked for so far |
 | `TrialBuilder.CoastKit`, `KitPath` | TrialBuilder.cs | Saves a kit when Sea Trial is generated, and where it lies |
@@ -140,8 +145,11 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `WhiteShelfArt.Maps.Ripple` | WhiteShelfArt.cs | Height of the wind ripples in every snow surface, as a part of the full field |
 | `ShelfSurfaceBake.Shade` | ShelfSurfaceBake.cs | Tint of all snow, set for the game's midday sun |
 | `ShelfSurfaceBake.SnowWidth` | ShelfSurfaceBake.cs | Width of one repeat of the snow on scanned rock, metres |
+| `CoastView.Shard` | CoastView.cs | One mesh to be, made on another thread: `Surface`, `Points`, `Normals`, `Uv` and the tangents `Along`. Unity took seconds of the arrival frame to work the tangents out at Needle Sound and Ice Strait |
+| `[NEEDLE]`, `[ICE]` log lines | NeedleView.cs, IceScenery.cs | In development builds and the Editor: seconds that the first arrival waited for the shapes, and then took to build the coast |
+| `NeedleArt.Washed`, `wash`, `washSplits` | NeedleArt.cs | Draws a face with its part below the wet band's top (`wash`, metres at a point) in wet rock. `washSplits` counts the triangles this adds, which the fallen rocks' allowances leave out |
 | `CoastView.Raise` | CoastView.cs | Makes a coast (`title`: its name, `build`: fills it in), and removes it again if that fails |
-| `NeedleView.Forget`, `ShelfView.Forget`, `SoundingView.Forget` | NeedleView.cs, ShelfView.cs, SoundingView.cs | Drops scenery that was worked out but never built, when the game scene closes |
+| `NeedleView.Forget`, `ShelfView.Forget`, `SoundingView.Forget`, `IceScenery.Forget` | NeedleView.cs, ShelfView.cs, SoundingView.cs, IceScenery.cs | Drops scenery that was worked out but never built, when the game scene closes |
 | `NeedleView.Prepare`, `ShelfView.Prepare`, `drawing` | NeedleView.cs, ShelfView.cs | Starts working the scenery out on another thread, and that work until the coast is built |
 | `SeaTrial.Expect` | SeaTrial.Region.cs | Calls `Prepare` for a region on the desk or in the contract, unless its coast is already there |
 | `SeaTrial.shelf` | SeaTrial.Region.cs | The White Shelf's coast once it is built, kept like `needle` |
@@ -184,6 +192,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Blue Heron, herring | 1,800 | Twelve boxes |
 | Northbound, king crab | 1,000 | Four live baskets of 20 at $12.50 |
 | Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
+| Jig lines at night, squid | 600 | A scripted crew of four lands $900 in 14 minutes and never misses, so a real one is given less |
 
 | `TripWeather` | Meaning |
 | --- | --- |

@@ -7,7 +7,7 @@ namespace Minnow
     {
         string address="127.0.0.1",port="7777",joinPort="7777"; // Host to join, the port this player hosts on, and that host's port.
         float orbitHeight=24;
-        bool waiting,voiceSettings,menu,stats=false,jump,exterior,wasLocal=true,atHelm;
+        bool waiting,voiceSettings,menu,stats=false,jump,exterior,wasLocal=true,atHelm,riding; // wasLocal: yaw was measured from the bow in the last frame. riding: they were water skiing in it.
         float pitch,yaw,fov,sensitivity,roll,fps,eyeHeight=1.63f;
         static void Lock() {Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
         static void Unlock() {Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
@@ -74,7 +74,7 @@ namespace Minnow
             if (k==null || local==null || !local.IsSpawned) return;
             if(ScreenState!=PortView.Sailing || menu || latest.RecoveryClock.Active || !Application.isFocused)
                 CancelPass();
-            if(ScreenState!=PortView.Sailing || menu){wheel=clearing=kneeling=false;aimedBolt=-1;} // Nobody keeps the hook or a bolt ashore.
+            if(ScreenState!=PortView.Sailing || menu){wheel=clearing=tuning=kneeling=false;aimedBolt=-1;} // Nobody keeps the hook or a bolt ashore.
             if(latest.RecoveryClock.Active)
             {
                 if(k.spaceKey.wasPressedThisFrame) SkipRecovery();
@@ -115,10 +115,10 @@ namespace Minnow
             if (self.Id==0) return;
             if(CheckChart(k,mouse,self))return;
             if(OrderInput(mouse,self)) {CancelPass();saleHeld=0;return;}
-            if(!ClearInput(self,k,mouse) && mouse!=null)
+            if(!TuneInput(self,k,mouse) && !ClearInput(self,k,mouse) && mouse!=null)
             {
-                Vector2 delta=mouse.delta.ReadValue()*sensitivity;
-                yaw=Mathf.Repeat(yaw+delta.x,360);
+                Vector2 delta=mouse.delta.ReadValue()*sensitivity*GlassSpeed;
+                yaw=Mathf.Repeat(yaw+delta.x,360);turned+=Time.unscaledDeltaTime;
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
@@ -126,6 +126,10 @@ namespace Minnow
             PowerInput(k,self);
             DamageInput(k,self);
             if(returnClock.Active) return;
+            if(SkiInput(self,k,mouse))return;
+            if(TrailInput(self,k))return;
+            if(LookoutInput(self,k,mouse))return;
+            if(JunkInput(k))return;
             if(ViceInput(self,k)) return;
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
             {
@@ -151,7 +155,7 @@ namespace Minnow
             }
             if(saleHeld>0 && board!=null && board.Tied && !k.hKey.isPressed)cancelledUntil=Time.unscaledTime+1;
             saleHeld=0;
-            if(!clearing && !SealInput(self,mouse) && !NetInput(self,k,mouse) && !HaulInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k) && !IceInput(self,k,mouse))
+            if(!clearing && !tuning && !SealInput(self,mouse) && !NetInput(self,k,mouse) && !HaulInput(self,k) && !SquidInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k) && !IceInput(self,k,mouse))
             {
                 PassInput(self,k,mouse);
                 if(self.Mode==Mode.Ghost) EndGrip();
@@ -173,6 +177,7 @@ namespace Minnow
             if (k.f10Key.wasPressedThisFrame) Practice(false);
             if (k.f11Key.wasPressedThisFrame) Practice(true);
         }
+        double turned; // Running total of the frames that read the mouse, seconds. Commands carry it in milliseconds, starting over at 65,536.
         Command ReadCommand(int seq)
         {
 #if DEVELOPMENT_BUILD
@@ -190,7 +195,7 @@ namespace Minnow
             if(testCrew!=null)return TestInput(seq);
 #endif
             var aim=TableAim(); // Correction for their hand on a sorting table, degrees.
-            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch};
+            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch,Drawn=(ushort)(long)(turned*1000)};
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(netScript){DriveNetTrial(ref cmd);return cmd;}
 #endif
@@ -207,37 +212,43 @@ namespace Minnow
                 cmd.Panel=(byte)(k.bKey.isPressed ? 2:k.nKey.isPressed && !HasChart(latest.Get(Me)) ? 1:0);
                 cmd.X=(k.dKey.isPressed ? 1:0)-(k.aKey.isPressed ? 1:0);
                 cmd.Z=(k.wKey.isPressed ? 1:0)-(k.sKey.isPressed ? 1:0);
+                if(AtLamps)cmd.X=cmd.Z=0; // These keys work the lamps.
                 if (latest.Pilot==Me ? k.spaceKey.isPressed:k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint; // At the wheel: the hard stop.
                 if (k.leftCtrlKey.isPressed) cmd.Keys|=Buttons.Duck;
                 if (k.tKey.isPressed || handwheel) cmd.Keys|=Buttons.Work;
                 if (k.qKey.isPressed) cmd.Keys|=Buttons.Brace;
                 if (Mouse.current!=null && Mouse.current.rightButton.isPressed) cmd.Keys|=Buttons.Ease;
                 if (jump) cmd.Keys|=Buttons.Jump;
+                if (grab) cmd.Keys|=Buttons.Reel;
                 if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
-                if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
+                if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && latest.Get(Me).Mode!=Mode.Ski && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
                 RepairCommand(latest.Get(Me),ref cmd);
             }
-            jump=false;
+            jump=grab=false;
             Stumble(ref cmd);
             if(SlapPlanted){cmd.X=cmd.Z=0;cmd.Keys=0;} // As the host does, so a guest does not predict a step.
             return cmd;
         }
         // The horizon of the camera of sailor s aboard hull f. It leans with the boat only as far as the player's own setting.
-        Quaternion Tilt(Sailor s,Frame f)=>s.Local ? Quaternion.Slerp(Quaternion.Euler(0,f.Heading,0),f.Rotation.U(),HullTilt(s)) : Quaternion.identity;
+        Quaternion Tilt(Sailor s,Frame f)=>s.Local ? Quaternion.Slerp(Quaternion.Euler(0,f.Heading,0),f.Rotation.U(),HullTilt(s)) :
+            s.FromBow ? Quaternion.Euler(0,f.Heading,skiTilt) : Quaternion.identity;
         void CameraPose(Sailor s,Frame f)
         {
-            if (s.Local!=wasLocal)
+            if (s.FromBow!=wasLocal)
             {
-                yaw=Mathf.Repeat(yaw+(s.Local ? -f.Heading : f.Heading),360);
-                wasLocal=s.Local;
+                yaw=Mathf.Repeat(yaw+(s.FromBow ? -f.Heading : f.Heading),360);
+                wasLocal=s.FromBow;
             }
             if (s.Mode==Mode.Helm && !atHelm) yaw=pitch=0;
-            atHelm=s.Mode==Mode.Helm;
-            if (!atHelm) exterior=false;
+            if (s.Mode==Mode.Ski && !riding) yaw=pitch=0; // Towards the boat, so A and D are the right way round.
+            if (s.Mode==Mode.Trail && !trailing) {yaw=180;pitch=TrailPitch;} // Over the stern.
+            atHelm=s.Mode==Mode.Helm;riding=s.Mode==Mode.Ski;trailing=s.Mode==Mode.Trail;
+            if (!atHelm && !riding) exterior=false;
             eyes.fieldOfView=fov;
             if (exterior)
             {
                 fightCamera=default;
+                if (s.Mode==Mode.Ski) {ChaseSkier(s,f);return;}
                 Vector3 focus=f.Origin.U()+Vector3.up*1.95f+Quaternion.Euler(0,f.Heading,0)*Vector3.forward*.7f;
                 float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f))*Deck.Pick(1,1.7f,3); // By length.
                 eyes.transform.position=focus+Quaternion.Euler(orbitHeight,f.Heading+yaw,0)*Vector3.back*distance;
@@ -247,10 +258,11 @@ namespace Minnow
             var tilt=Tilt(s,f);
             Vector3 up=s.Local ? f.Rotation.U()*Vector3.up : Vector3.up;
             bool standing=(s.Mode==Mode.Helm || s.Afoot) && s.Duck==0;
-            float target=clearing || kneeling ? KneelEye:standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
+            float target=clearing || tuning || kneeling ? KneelEye:standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
             eyeHeight=Mathf.MoveTowards(eyeHeight,target,Time.deltaTime*4.2f);
             eyes.transform.SetPositionAndRotation(s.World(f).U()+up*eyeHeight,tilt*Quaternion.Euler(pitch,yaw,0));
             FrameFishing(s);
+            GlassView(s);
         }
         int oceanMode;
         static readonly string[] oceanNames={"Tuned","Stock","Water only","Wake only","No displacement"};
@@ -302,6 +314,7 @@ namespace Minnow
             if (self.Id==0) return;
             var h=latest.Hull;
             WaterOverlay(width,height);
+            InkOverlay(width,height);
             if(!menu)
             {
                 float scale=DeckDisplay.Scale(Screen.width,Screen.height,hudScale);

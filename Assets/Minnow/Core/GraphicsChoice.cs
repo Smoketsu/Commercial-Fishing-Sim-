@@ -9,20 +9,21 @@ namespace Minnow
     {
         public readonly float Scale;         // Percent of the screen's width and height the 3D picture is drawn at. Text and menus stay sharp.
         public readonly int ShadowPixels;    // Pixels across each layer of the sun's shadow.
-        public readonly int ShadowLayers;    // How often the scene is drawn again for the sun's shadow. 0 leaves the project's own setting.
-        public readonly float ShadowReach;   // Metres from the eye to the last sun shadow. 0 leaves the project's own setting.
+        public readonly int ShadowLayers;    // How often the scene is drawn again for the sun's shadow.
+        public readonly float ShadowReach;   // Metres from the eye to the last sun shadow. Farther off, the sun shines through everything, which at dusk lights stripes on shaded cliffs.
         public readonly bool Extras;         // Soft corner shade, contact shadows, light in the fog and mirrored objects.
         public readonly bool FineWater;      // Splits the sea into smaller triangles near the eye. The waves themselves never change.
         public readonly bool FineShore;      // Full trees, their shadows and small quay details at Gull Inlet.
-        GraphicsChoice(float scale,int pixels,int layers,float reach,bool extras,bool water,bool shore)
+        public readonly bool Polish;         // Glow around bright lights, and sharpened edges when a smaller picture is enlarged.
+        GraphicsChoice(float scale,int pixels,int layers,float reach,bool extras,bool water,bool shore,bool polish)
         {
-            Scale=scale;ShadowPixels=pixels;ShadowLayers=layers;ShadowReach=reach;Extras=extras;FineWater=water;FineShore=shore;
+            Scale=scale;ShadowPixels=pixels;ShadowLayers=layers;ShadowReach=reach;Extras=extras;FineWater=water;FineShore=shore;Polish=polish;
         }
-        /// <summary>High is the picture the game had before there was a choice.</summary>
+        /// <summary>High is the picture the game had before there was a choice, with longer sun shadows.</summary>
         public static GraphicsChoice Of(GraphicsLevel level)=>
-            level==GraphicsLevel.Low ? new GraphicsChoice(60,1024,2,120,false,false,false):
-            level==GraphicsLevel.Medium ? new GraphicsChoice(80,1024,4,250,false,true,true):
-            new GraphicsChoice(100,2048,0,0,true,true,true);
+            level==GraphicsLevel.Low ? new GraphicsChoice(60,1024,2,120,false,false,false,false):
+            level==GraphicsLevel.Medium ? new GraphicsChoice(80,1024,4,250,false,true,true,true):
+            new GraphicsChoice(100,2048,4,500,true,true,true,true);
 
         /// <summary>The level for a computer that has not chosen one.</summary>
         /// <param name="card">Name of the graphics card, as Unity reports it.</param>

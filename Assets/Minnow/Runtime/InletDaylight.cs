@@ -21,6 +21,7 @@ namespace Minnow
         float seenLight,seenAt;    // Sky brightness in stops at the last call, and the game time it last changed.
         float drawnLight,nextDraw; // Brightness the reflections were last asked to match, and the earliest game time to ask again.
         bool exposureOverride;
+        static readonly Vector3 Moonward=new Vector3(.55f,.72f,-.42f).normalized; // Toward the moon, about 46 degrees up. It stands still all night.
 
         public void Show(Ocean ocean,float seconds)
         {
@@ -51,9 +52,10 @@ namespace Minnow
             // One sky from clear to full rain. Swapping to the gradient sky part way made the whole
             // sky, the reflections and the shadows' color jump in a single frame.
             float ev=gradient.exposure.value;
+            if(ocean.Night)sun.transform.rotation=Quaternion.LookRotation(-Moonward,Vector3.up);
             environment.skyType.Override((int)SkyType.PhysicallyBased);
-            sky.exposure.Override(StormLight.SkyLift(ev,-sun.transform.forward.y));
-            sky.colorSaturation.Override(1-.75f*StormLight.Cover(ev)); // Gray under cloud.
+            sky.exposure.Override(ocean.Night?0:StormLight.SkyLift(ev,-sun.transform.forward.y));
+            sky.colorSaturation.Override(ocean.Night?1:1-.75f*StormLight.Cover(ev)); // Gray under cloud.
             // Reflections and ambient light follow every 8 s, which shows as steps while a storm comes or goes.
             // So refresh once for every visible step in the sky, and once more when it has settled.
             // The sun lights this sky, so count its stops too: two kinds of weather can share a sky EV.
@@ -62,6 +64,8 @@ namespace Minnow
             float moved=Mathf.Abs(light-drawnLight); // Stops the reflections are behind.
             bool draw=Time.time>=nextDraw && (moved>.07f || moved>0 && Time.time-seenAt>.5f);
             if(draw){drawnLight=light;nextDraw=Time.time+.1f;}
+            // Under cloud a low sun would change this every frame, and HDRP computes the sky's tables again for each new exposure.
+            sky.exposure.value=StormLight.Steady(sky.exposure.value);
             sky.updatePeriod.Override(8f);
             if(draw && RenderPipelineManager.currentPipeline is HDRenderPipeline pipeline)pipeline.RequestSkyEnvironmentUpdate();
         }

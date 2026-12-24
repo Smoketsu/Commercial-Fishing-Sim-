@@ -21,7 +21,7 @@ namespace Minnow
         static readonly string[] files={"AlfaSlabOne","BarlowCondensed-SemiBold","Kalam-Bold"}; // Fonts in Runtime/Resources, in the order of Type.
         static GUIStyle[] types;                 // One style for each Type.
         static GUIStyle shade,field;             // The soft shadow under a sheet, and a number that can be typed.
-        static Texture2D soft,ring;              // The shadow's picture, and a circle line.
+        static Texture2D soft,ring,sideways,upward; // The shadow's picture, a circle line, and two that fade in to the right and to the top.
         static readonly GUIContent measure=new GUIContent();
         static void Ready()
         {
@@ -50,6 +50,7 @@ namespace Minnow
                 float left=Mathf.Clamp01(1-Mathf.Sqrt(u*u+v*v)/edge);return left*left;
             });
             ring=Draw(512,(x,y)=>12-Mathf.Abs(Mathf.Sqrt(x*x+y*y)-242)); // A line 24 pixels wide.
+            sideways=Draw(2,(x,y)=>x+.5f);upward=Draw(2,(x,y)=>y+.5f);
             shade=new GUIStyle{border=new RectOffset(edge,edge,edge,edge)};shade.normal.background=soft;
         }
 
@@ -81,7 +82,39 @@ namespace Minnow
         }
 
         /// <summary>A plain box of one color. Its edges sit on whole pixels, so boxes that touch leave no line between them.</summary>
-        public static void Fill(Rect at,Color c)=>MenuLook.Fill(Whole(at),c);
+        public static void Fill(Rect at,Color c)
+        {
+            if(GUI.matrix.m01==0){MenuLook.Fill(Whole(at),c);return;}
+            float dot=Mathf.Min(Dot,at.width,at.height); // Width of the fading edge, half inside the box and half outside.
+            at=new Rect(at.x+dot/2,at.y+dot/2,at.width-dot,at.height-dot);
+            MenuLook.Fill(at,c);Fade(at,dot,c,true);
+        }
+        /// <summary>A picture on a turned sheet. paper: the sheet's colour, which its edges fade into. fit: how the picture fills the box.</summary>
+        public static void Print(Rect at,Texture picture,Color paper,ScaleMode fit=ScaleMode.StretchToFill)
+        {
+            GUI.DrawTexture(at,picture,fit);
+            float dot=Dot;                       // Width of the fading edge, inside the picture.
+            Fade(new Rect(at.x+dot,at.y+dot,at.width-2*dot,at.height-2*dot),dot,paper,false);
+        }
+        // One pixel of the screen, in the units drawn with now.
+        static float Dot=>1/new Vector2(GUI.matrix.m00,GUI.matrix.m10).magnitude;
+        // Four strips around a turned box, so its edges do not show steps. wide: their width. outward: solid at the box, or else at the far side.
+        static void Fade(Rect at,float wide,Color c,bool outward)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            Ready();
+            Rect Part(bool across,bool flip)     // The part of the picture that goes from clear to solid.
+            {
+                float from=flip?.75f:.25f,size=flip?-.5f:.5f;
+                return across?new Rect(from,0,size,1):new Rect(0,from,1,size);
+            }
+            var old=GUI.color;c.a*=old.a;GUI.color=c;
+            GUI.DrawTextureWithTexCoords(new Rect(at.x-wide,at.y,wide,at.height),sideways,Part(true,!outward));
+            GUI.DrawTextureWithTexCoords(new Rect(at.xMax,at.y,wide,at.height),sideways,Part(true,outward));
+            GUI.DrawTextureWithTexCoords(new Rect(at.x,at.y-wide,at.width,wide),upward,Part(false,outward));
+            GUI.DrawTextureWithTexCoords(new Rect(at.x,at.yMax,at.width,wide),upward,Part(false,!outward));
+            GUI.color=old;
+        }
         // The box on whole pixels. A turned one stays as it is, because its edges do not follow the pixels.
         static Rect Whole(Rect r)=>GUI.matrix.m01!=0?r:Rect.MinMaxRect(MenuLook.Snap(r.x),MenuLook.Snap(r.y),MenuLook.Snap(r.xMax),MenuLook.Snap(r.yMax));
         /// <summary>Four lines around a box. thick: their width, inside the box.</summary>
@@ -89,8 +122,9 @@ namespace Minnow
         {
             at=Whole(at);
             if(GUI.matrix.m01==0)thick=Mathf.Max(1/GUI.matrix.m00,MenuLook.Snap(thick)); // The same on all four sides, and never thinner than a pixel.
+            float lap=GUI.matrix.m01==0?0:Dot; // How far the sides of a turned frame reach under its top and foot, so their soft ends leave no faint line.
             Fill(new Rect(at.x,at.y,at.width,thick),c);Fill(new Rect(at.x,at.yMax-thick,at.width,thick),c);
-            Fill(new Rect(at.x,at.y+thick,thick,at.height-2*thick),c);Fill(new Rect(at.xMax-thick,at.y+thick,thick,at.height-2*thick),c);
+            Fill(new Rect(at.x,at.y+thick-lap,thick,at.height-2*thick+2*lap),c);Fill(new Rect(at.xMax-thick,at.y+thick-lap,thick,at.height-2*thick+2*lap),c);
         }
         /// <summary>A sheet of paper with a soft shadow.</summary>
         public static void Sheet(Rect at,Color c)

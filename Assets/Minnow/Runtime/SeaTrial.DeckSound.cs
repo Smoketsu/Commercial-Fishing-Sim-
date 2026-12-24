@@ -78,7 +78,10 @@ namespace Minnow
             caption=text;captionEnd=Time.unscaledTime+seconds;
         }
         void Spot(string clip,V pos,float gain,Bus bus=Bus.Gear,string words=null)
-            =>Spot(library[clip],pos,gain,bus,words);
+        {
+            if(library.TryGetValue(clip,out var sound))Spot(sound,pos,gain,bus,words);
+            else Debug.LogError("No sound file named "+clip); // A sound must never stop the rest of the frame.
+        }
         void Spot(AudioClip clip,V pos,float gain,Bus bus,string words)
         {
             if(words!=null && !menu && (eyes.transform.position-view.hull.TransformPoint(pos.U())).sqrMagnitude<225)
@@ -106,6 +109,7 @@ namespace Minnow
             foreach(var a in details)a.Stop();
             foreach(var a in leaks)a.Stop();
             if(reelAudio)reelAudio.Stop();
+            if(skiWash)skiWash.Stop();
             nextClick=captionEnd=rulesUntil=cancelledUntil=0;caption=null;lastGear=0;
             marks.Clear();
             StopWeather();
@@ -216,7 +220,7 @@ namespace Minnow
             // Start both recorded six-second stems together. Keep their
             // sample clocks together across throttle changes and radio fades.
             // The two big boats have a slower, deeper engine than Tin Minnow.
-            engine.pitch=exhaust.pitch=mix.Pitch*(Deck.Big?BigEngine:1);
+            engine.pitch=exhaust.pitch=mix.Pitch*(Deck.Big?BigEngine:1)*(1+.06f*TuneNow.Share); // A tuned engine runs a little higher.
             engine.volume=power*mix.BlockGain;
             exhaust.volume=power*mix.ExhaustGain(load);
             if(power<=.001f)
@@ -245,7 +249,7 @@ namespace Minnow
                 lastGear=display.Throttle<-.04f?-1:0;
             }
             var f=display.Hull;
-            float room=exterior || !s.Local ? 0:Deck.Big ? (Danger.InCabin(s.Pos)?1:0):Mathf.Clamp01((s.Pos.Z-.73f)*1.65f)*Mathf.Clamp01((1.55f-Mathf.Abs(s.Pos.X))*3);
+            float room=exterior || !s.Local || s.Mode==Mode.Lookout ? 0:Deck.Big ? (Danger.InCabin(s.Pos)?1:0):Mathf.Clamp01((s.Pos.Z-.73f)*1.65f)*Mathf.Clamp01((1.55f-Mathf.Abs(s.Pos.X))*3);
             mix.Step(dt,display.Throttle,display.Panel.Red!=0,room,muffled,Radiocall);
             if(NetAboard)WinchSound();
             float speed=Mathf.Clamp01(Harbor.Speed(f)/15);

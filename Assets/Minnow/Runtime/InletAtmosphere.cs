@@ -24,6 +24,7 @@ namespace Minnow
         void LateUpdate()
         {
             Submitted=false;
+            if(owner.Night)return; // Clouds and mist are painted in daylight colors.
             if(!material || !owner.isActiveAndEnabled || !owner.scenery || !owner.atmosphere)return;
             var camera=owner.Viewer;
             var air=owner.Air;

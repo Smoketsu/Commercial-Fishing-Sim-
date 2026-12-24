@@ -7,6 +7,8 @@ using static System.Console;
 System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
 if(args.Contains("--bottom")){BottomTrace.Run();return;}
 if(args.Contains("--hauler")){HaulerTrace.Run();return;}
+// "only Lesson" runs just the Tin Minnow scenarios whose name starts with Lesson, as in Tools/Checks.
+if(args.Length==2 && args[0]=="only"){DeckKitScenarios.Log=WriteLine;foreach(var test in DeckKitScenarios.All.Where(t=>t.Method.Name.StartsWith(args[1]))){test();WriteLine("PASS "+test.Method.Name);}return;}
 CrewDrillChecks.Run();
 int checks=0;
 void Check(bool ok,string message){checks++;if(!ok)throw new Exception(message);}

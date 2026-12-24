@@ -84,7 +84,7 @@ namespace Minnow
         {
             var bell=Region.Of(RegionId.BellBank);var before=bell.Threats;
             int Sharks()=>Enumerable.Range(0,200).SelectMany(n=>Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.Net))
-                .Count(o=>o.Threat!=ThreatKind.None);
+                .Count(o=>o.Threat!=ThreatKind.None && o.Fish!=MarketFish.Squid); // Squid nights in Gull Inlet have sharks of their own.
             Check(before.Single().Ready,"Bell Bank's sharks are switched on");
             AllOpen(()=>{
                 try
@@ -94,7 +94,7 @@ namespace Minnow
                     bell.Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,true)};
                     var all=Enumerable.Range(0,200).SelectMany(n=>Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.Net)).ToArray();
                     var herring=all.Where(o=>o.Region==RegionId.BellBank && o.Fish==MarketFish.Herring).ToArray();
-                    Check(all.All(o=>o.Threat==ThreatKind.None || o.Region==RegionId.BellBank && o.Fish==MarketFish.Herring) &&
+                    Check(all.All(o=>o.Threat==ThreatKind.None || o.Fish==MarketFish.Squid || o.Region==RegionId.BellBank && o.Fish==MarketFish.Herring) &&
                         herring.Any(o=>o.Threat==ThreatKind.Sharks) && herring.Any(o=>o.Threat==ThreatKind.None),"only where allowed, and not always");
                     var big=Enumerable.Range(0,200).SelectMany(n=>Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.Heron))
                         .Where(o=>o.Region==RegionId.BellBank).ToArray(); // Bell Bank jobs for a company that sails the Blue Heron.
@@ -240,7 +240,7 @@ namespace Minnow
                 // The scenery stands on the land the rules know, and leaves the sea open.
                 // Every part has a surface, its lists match, and every face looks the way it is lit.
                 var art=new NeedleArt();int faces=0; // faces: triangles in all.
-                Check(art.Lamps.Count>=4 && art.Lamps.All(at=>at.Y>NeedleArt.Deck+1.5f && at.Y<9),"quay lamps hang over the quay");
+                Check(art.Lamps.Count>=4 && art.Lamps.All(l=>l.At.Y>NeedleArt.Deck+1.5f && l.At.Y<9),"quay lamps hang over the quay");
                 var heights=new[]{.05f,1,1.5f,1.8f}; // Where rock is measured against the walls, metres above the water.
                 foreach(var part in art.Pieces)
                 {
@@ -261,6 +261,9 @@ namespace Minnow
                                 if(past>.01f)throw new Exception($"rock {past:0.000} m outside a wall {ChartedWater.EN(cut)} height {y}");
                             }
                             if(!(V.Dot(across,part.Normals[i+k])>0))throw new Exception("face lit from behind "+ChartedWater.EN(p));
+                            var en=ChartedWater.EN(p); // Chart metres. The island's hilltop must have no face so steep that it turns black when the sun is behind it.
+                            if(k==0 && part.Surface=="Turf" && en.X>1000 && en.X<1240 && en.Z>480 && en.Z<680 &&
+                                Enumerable.Range(i,3).Min(c=>part.Points[c].Y)>66 && MathF.Abs(across.Y)<.64f*across.Length())throw new Exception("steep grass on the island "+en);
                             foreach(var stack in map.Stacks) // No rock stands outside a needle's wall. Ledges may overhang it a little, above everyone's head.
                             {
                                 float off=Inlet.Range(p,stack.Point)-stack.Radius; // Metres outside the wall.

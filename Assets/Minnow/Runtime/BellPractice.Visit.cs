@@ -13,12 +13,12 @@ namespace Minnow
         public static void Prepare()=>drawing??=Task.Run(()=>new BellArt());
         // Drops scenery that was worked out but never built, so that the next game starts afresh.
         public static void Forget()=>drawing=null;
-        // ocean and eyes: the scene's sea and camera. surfaces: textured materials, or null for flat colours. pier: see the field.
-        public static BellPractice Visit(Ocean ocean,Camera eyes,Material[] surfaces,GameObject pier)
+        // ocean and eyes: the scene's sea and camera. surfaces: textured materials, or null for flat colours. pier: see the field. closet: crew models for the workers.
+        public static BellPractice Visit(Ocean ocean,Camera eyes,Material[] surfaces,GameObject pier,CrewCloset closet)
         {
             Prepare();var task=drawing;drawing=null;var art=task.Result; // Waits here if nobody asked early enough. After an error the next visit tries again.
             var b=new GameObject("Bell Bank").AddComponent<BellPractice>();
-            b.visiting=true;b.ocean=ocean;b.eyes=eyes;b.portSurfaces=surfaces;b.pier=pier;
+            b.visiting=true;b.ocean=ocean;b.eyes=eyes;b.portSurfaces=surfaces;b.pier=pier;b.closet=closet;
             try
             {
                 b.Coast(art);
@@ -28,9 +28,10 @@ namespace Minnow
             }
             catch{b.gameObject.SetActive(false);Destroy(b.gameObject);throw;} // Nothing of half a coast stays behind. Unity destroys it only at the end of the frame, so hide it first.
         }
-        // seconds: the host's clock, so every player hears the bells together. boat: the hull. gain: the player's environment volume.
-        public void Present(float seconds,V boat,float gain)
+        // seconds: the host's clock, so every player hears the bells together. boat: the hull. gain: the player's environment volume. low: Low graphics.
+        public void Present(float seconds,V boat,float gain,bool low)
         {
+            lowDetail=low;
             foreach(var bell in bells)bell.volume=.82f*gain;
             surf.volume=.52f*gain;ice.volume=.28f*gain;
             MoveCoast(seconds,boat);

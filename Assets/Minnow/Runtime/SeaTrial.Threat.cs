@@ -28,12 +28,12 @@ namespace Minnow
         {
             sharks?.Dispose();sharks=null;threatSeen=default;
         }
-        // Practice and test companies only, like Drill. Sharks come as soon as a net is out and no other danger is near.
+        // Practice and test companies only, like Drill. Sharks come as soon as a net or a squid line is out and no other danger is near.
         // Refused while sharks are already about.
         public bool SharkDrill()
         {
             if(returnClock.Active || !net.IsHost || company!=null && !company.Book.Testing || local==null ||
-                sim.NetRig?.Catching!=true || sim.Threat.Stage==ThreatStage.Warning || sim.Threat.Stage==ThreatStage.Attack)return false;
+                sim.NetRig?.Catching!=true && sim.Fitted!=RailKit.Squid || sim.Threat.Stage==ThreatStage.Warning || sim.Threat.Stage==ThreatStage.Attack)return false;
             sim.Threat=Threat.Start(ThreatKind.Sharks,0);sim.Threat.Interest=0;
             return true;
         }
@@ -63,15 +63,17 @@ namespace Minnow
                     PrepareDangerAudio();
                     warning.PlayOneShot(horn,now.Stage==ThreatStage.Warning?1:.57f);
                     Spot("Slap1",latest.Hull.Local(NetMiddle()),.9f,Bus.Environment,null);
-                    Caption(now.Stage==ThreatStage.Warning?"Alarm · Sharks":"Splashing at the net",3);
+                    Caption(now.Stage==ThreatStage.Warning?"Alarm · Sharks":Jigging?"Splashing at the lines":"Splashing at the net",3);
                 }
             }
-            if(!first && now.Losses>was.Losses)
+            if(!first && now.Losses>was.Losses && !Jigging) // A fouled line makes its own sound.
                 Spot("Slap2",latest.Hull.Local(NetMiddle()),1,Bus.Environment,"Shark took a fish");
         }
-        // Middle of the floats, world metres. The roller when no net is out.
+        bool Jigging=>Rigged==RailKit.Squid; // The sharks are after squid, not a net.
+        // Middle of the floats, world metres. The roller when no net is out. On a squid trip, beside a line.
         V NetMiddle()
         {
+            if(Jigging)return JigMiddle(out _);
             if(netNow.Count==0)return latest.Hull.World(NetGear.Roller);
             V middle=V.Zero;
             for(int i=0;i<netNow.Count;i++)middle+=netNow.At(i).Top/netNow.Count;
@@ -86,11 +88,12 @@ namespace Minnow
             int seconds=Mathf.CeilToInt(MenaceLeft*Motor.Dt);
             if(t.Stage==ThreatStage.Warning)
             {
-                if(seconds==0)return "Sharks behind: haul or cut the net";
+                if(seconds==0)return Jigging?"Sharks about: lamps out or lines up":"Sharks behind: haul or cut the net";
                 fill=MenaceLeft/Threat.Warning;
-                return $"Sharks in {seconds}s: get the net aboard";
+                return $"Sharks in {seconds}s: "+(Jigging?"lamps out or lines up":"get the net aboard");
             }
             fill=MenaceLeft/Threat.Longest;
+            if(Jigging)return "Sharks at the lines: put the lamps out"+(t.Losses>0?$"  {t.Losses} fouled":"");
             return "Sharks at the net: "+(t.Hungry?"throw them a fish":"scoop fast")+(t.Losses>0?$"  {t.Losses} lost":"");
         }
         void ShowThreat()
@@ -98,7 +101,9 @@ namespace Minnow
             var t=Menace;
             if(t.Kind!=ThreatKind.Sharks || t.Stage==ThreatStage.Quiet && sharks==null){sharks?.Hide();return;}
             if(sharks==null)sharks=new SharkView(view,ocean);
-            sharks.Show(t,MenaceLeft,NetMiddle().U(),netNow.Count>0,ocean);
+            bool wet=netNow.Count>0;              // Something hangs in the water for them to circle.
+            var middle=Jigging?JigMiddle(out wet):NetMiddle();
+            sharks.Show(t,MenaceLeft,middle.U(),wet,ocean);
         }
     }
 }

@@ -111,11 +111,16 @@ namespace Minnow.Editor
             t.localPosition=position;
             return t;
         }
-        public Transform Fish(Transform parent,Vector3 point,out Transform rear,out Transform fork)
+        // One live mackerel, nose at point and toward +Z. light: the simple one, for schools under water.
+        // rear, fork: tail stalk and tail fin, which the caller turns about Y. Their pivots are at RodMotion.TailJoint and FinJoint.
+        public Transform Fish(Transform parent,Vector3 point,bool light,out Transform rear,out Transform fork)
         {
-            var t=Copy("Mackerel",parent,point);
-            rear=Copy("Peduncle",t,Vector3.back*RodMotion.TailJoint);
-            fork=Copy("Fork",rear,Vector3.back*(RodMotion.FinJoint-RodMotion.TailJoint));
+            var t=AstraModels.Place(light?"LiveMackerelFar":"LiveMackerel",parent,point);
+            // Unity refuses to move a part inside a linked prefab copy, and the tail fin must follow the stalk.
+            PrefabUtility.UnpackPrefabInstance(t.gameObject,PrefabUnpackMode.Completely,InteractionMode.AutomatedAction);
+            rear=t.Find("Peduncle");
+            fork=t.Find("Fork");
+            fork.SetParent(rear,true);
             return t;
         }
         public void Finish()

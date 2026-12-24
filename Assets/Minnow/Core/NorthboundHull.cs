@@ -44,6 +44,7 @@ namespace Minnow
         public static readonly V ToteHome=At(-3.4f,Tote.HalfHeight,13);
         public static readonly V Brake=At(1.53f,0,17.85f);      // Winch controls. The hand on them raises, hauls and lowers a pot.
         public static readonly V Guide=At(3.65f,0,18.1f);        // At the rail beside the pot launcher, with the hook.
+        public static readonly V Clear=At(.05f,0,17.02f);       // Open deck just forward of the pot rack, with the whole rail station in view.
         public static readonly V Launcher=At(6.8f,0,19.9f);     // Where a buoy floats while its pot is worked.
         public static readonly V Sorting=At(1.25f,0,20.2f);     // Inboard side of the sorting table.
         public static readonly V Intake=At(2.07f,0,22.9f);       // Hatch that lowers a basket to the hold.
@@ -58,7 +59,9 @@ namespace Minnow
             new Interaction(Fixture.Chart,At(.9f,Bridge,5.75f),.75f),
             new Interaction(Fixture.Helm,Pilot,1.1f),
             new Interaction(Fixture.Ring,Ring,1),
-            new Interaction(Fixture.Hatch,Service,.88f)
+            new Interaction(Fixture.Hatch,Service,.88f),
+            new Interaction(Fixture.Board,At(.6f,0,.65f),1),
+            new Interaction(Fixture.Roof,At(2.4f,0,.65f),.8f)
         };
         public static readonly Block[] Blocks=Build();
         // name, then port, starboard, aft and forward edges in model metres, then bottom and top.
@@ -84,6 +87,7 @@ namespace Minnow
             Slab("Pot rack",-2.2f,2.2f,11.6f,16,0,2.2f),
             Slab("Crane post",-2.3f,-1.3f,17.9f,19.1f,0,5),
             Slab("Winch controls",1.27f,1.81f,18.19f,18.43f,0,1.23f),
+            Slab("Hauler mast",4.16f,4.36f,18.08f,18.28f,0,3.3f),
             Slab("Davit",4.1f,5.1f,18.5f,19.7f,0,3.3f),
             Slab("Intake hatch",1.75f,3.8f,22,24.8f,0,1.2f),
             Slab("Forecastle aft",-4.4f,4.4f,26.4f,30,0,Fore),
@@ -110,6 +114,8 @@ namespace Minnow
         // not see the deck underneath: they must come within a step of it first.
         static float Footing(V p)
         {
+            // The hauler's mast stands just aft of its drum, see NorthboundFit. In the R6 model, and so in the map, it is inside the drum.
+            if(p.Y>-.5f && p.X>3.95f && p.Z+Mid>17.85f && p.Z+Mid<18.35f)return float.NaN;
             int i=(int)MathF.Floor((p.Z+Mid)/NorthboundMap.Cell),j=(int)MathF.Floor((p.X-NorthboundMap.Side)/NorthboundMap.Cell);
             if(i<0 || i>=NorthboundMap.Long || j<0 || j>=NorthboundMap.Wide)return float.NaN;
             for(int n=0;n<NorthboundMap.Layers;n++) // Highest first.

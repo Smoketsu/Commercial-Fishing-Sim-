@@ -25,7 +25,7 @@ namespace Minnow
         {
             if(Event.current.type!=EventType.Repaint)return;
             ReadyType();
-            layout.Begin(w,h);
+            layout.Begin(w,h);GlassHud(w,h);junkOffer=false;
             var fish=latest.Fishing;
             int rail=fish.Owned(Me);
             var rod=fish.At(rail);
@@ -33,6 +33,7 @@ namespace Minnow
             bool pilot=self.Mode==Mode.Helm && latest.Pilot==Me;
             if(wheel)layout.Reserve(new Box(w/2-224,h/2-90,448,180));
             else if(clearing)layout.Reserve(new Box(w/2-RepairDial.Width/2,h/2-RepairDial.Height+10,RepairDial.Width,RepairDial.Height+90));
+            else if(tuning)layout.Reserve(new Box(w/2-195,h/2-185,390,360));
             else layout.Reserve(new Box(w/2-25,h/2-25,50,50)); // 0.9.6 charge arc
             if(focus && !menu)
             {
@@ -100,16 +101,21 @@ namespace Minnow
                 }
                 if(!focus && !wheel)
                 {
-                    if(!pilot && self.Mode!=Mode.Ghost && !clearing)
+                    if(!pilot && self.Mode!=Mode.Ghost && !clearing && !tuning)
                     {
                         Solid(w/2-3,h/2-3,6,6,deep);
                         Solid(w/2-2,h/2-2,4,4,paper);
                     }
                     if(NetAboard && !rescue && !sealing)hint=NetHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=HaulHint(self,hint);
+                    if(dock==null && !rescue && !sealing)hint=SquidHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
+                    if(dock==null && !rescue && !sealing)hint=TuneHint(self,hint);
+                    if(dock==null && !rescue && !sealing)hint=JunkHint(self,hint);
+                    if(self.Mode==Mode.Ski)hint=SkiHint(self,w);
+                    TuneHud(w,h);hint=LookoutHint(self,hint);hint=TrailHint(self,hint,w);
                     if(sealing && !rescue)DrawRepairs(self,w,h);
                     bool drawn=ActionHint(hint,progress);
                     if(drawn && pilot && wheelSince<0 && hint==Watch.Steering) // Only a lesson that was really shown counts.
@@ -123,15 +129,16 @@ namespace Minnow
                     if(!rescue && !sealing && free && dock==null)
                     {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
                 }
+                if(!wheel && !chartOpen && !summary)TutorialHud(w);
                 if(NetAboard){NetHud(self,w,rescue,summary);HaulHud(w,summary);}
-                LineHud(w,summary);
+                LineHud(w,summary);SquidHud(w,summary);
                 if(!summary){if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
                 if(sonar)DrawSonar(w,h);
                 if(!focus && !wheel && !chartOpen){Guidance(w,h);ViceHud(self,w,h);}
                 if(!wheel && !chartOpen && !summary)GuideCard(w);
                 // Fixed readouts and the live action claim their space before projected labels.
-                DangerPins(self,swimmers);
+                DangerPins(self,swimmers);BirdPins();JunkHud(w,h);
                 if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,
                     Harbor.Speed(latest.Hull)<Harbor.DockLimit(DockSkill)?"Buyer":$"Buyer, below {Harbor.DockLimit(DockSkill):0.#} kn",honey);
                 if(fish.Hold.Carrier==Me && fish.Hold.Slots<6)

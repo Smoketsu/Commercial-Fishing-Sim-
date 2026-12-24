@@ -32,11 +32,13 @@ namespace Minnow
         // Every detailed model the holder must have. BoatBuilder fills it from this list.
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
+            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
-            "LandedHalibut","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
+            "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
             "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove",
-            "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","WellLatch","ReturnHandle"};
+            "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
+            "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -119,7 +121,7 @@ namespace Minnow
                     if(t.IsChildOf(bilgeLevel) || t.IsChildOf(ring) || t.IsChildOf(tote))return true;
                     if(gear && t.IsChildOf(gear))return true;    // The hidden originals. A copy made while they are hidden here could stay invisible.
                     if(heron!=null && t.IsChildOf(heron.Deck.parent) || crabber!=null && t.IsChildOf(crabber.Root))return true;
-                    for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || dryHold && t==dryHold.transform)return true;
+                    for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || t.name=="Water skiing" || t.name=="Trailed lures" || t.name=="Beer, cigarettes and dice" || dryHold && t==dryHold.transform)return true;
                     return false;
                 }
                 small=System.Array.FindAll(hull.GetComponentsInChildren<Renderer>(true),r=>!Shared(r.transform));
@@ -165,9 +167,14 @@ namespace Minnow
                 if(tool)ReachRod(i,tool.TransformPoint(Minnow.Heron.TrawlView.Grip(-1)),tool.TransformPoint(Minnow.Heron.TrawlView.Grip(1)),.1f);
             }
         }
-        // This player's own gloves on the crate or pusher that ShowHeron just drew. eye: camera.
+        // This player's own gloves on the crate, pusher or crab basket that ShowHeron or ShowNorthbound just drew. eye: camera.
         public void HoldLoad(Transform eye)
         {
+            if(Deck.Boat==Boat.Northbound)
+            {
+                if(crabber!=null && crabber.Carrying)fish.HoldLoad(eye,crabber.Palm,crabber.Elbow,false);
+                return;
+            }
             if(Deck.Boat!=Boat.BlueHeron || heron==null || heron.Carried==Minnow.Heron.HeronView.Load.None)return;
             fish.HoldLoad(eye,heron.Hand,heron.Elbow,heron.Carried==Minnow.Heron.HeronView.Load.Pusher);
         }
@@ -289,13 +296,15 @@ namespace Minnow
         public bool NoFloods;                                    // Set by a scene with its own deck lights, such as Bell Bank's practice.
         GameObject floods;                                       // Deck lamps of the boat in floodsOf. Null until first lit.
         Boat floodsOf;                                           // Boat they were built for.
+        bool floodsDim;                                          // Whether they were built to burn low.
         readonly System.Collections.Generic.List<Object> floodPaint=new System.Collections.Generic.List<Object>(); // Their materials.
+        public bool DimDeck;                                     // The floods burn low. Set on squid nights: enough to walk by, and the squid lamps still make the difference.
         // Switches the deck light of the boat that sails.
         public void DeckLight(bool on)
         {
             workLight.enabled=on;
-            if(floods && floodsOf!=Deck.Boat){ClearFloods();floods=null;}
-            if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint);floodsOf=Deck.Boat;}
+            if(floods && (floodsOf!=Deck.Boat || floodsDim!=DimDeck)){ClearFloods();floods=null;}
+            if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint,DimDeck?Floodlight.DimLux:Floodlight.DeckLux);floodsOf=Deck.Boat;floodsDim=DimDeck;}
             if(floods && floods.activeSelf!=on)floods.SetActive(on);
         }
         void ClearFloods()
@@ -349,7 +358,7 @@ namespace Minnow
         {
             var model=sailors[i];
             var frame=world.Hull;
-            var basis=s.Local ? hull.rotation : Quaternion.identity;
+            var basis=s.Local ? hull.rotation : s.FromBow ? Quaternion.Euler(0,frame.Heading,0) : Quaternion.identity;
             Vector3 pos=s.World(frame).U();
             float yaw=s.Yaw, pitch=0, roll=0;
             float height=s.Duck==1 ? 1.16f : Deck.Eye(heightTrial)+.15f;
@@ -384,6 +393,7 @@ namespace Minnow
             {
                 pitch=-17;armAngle=88;
             }
+            else if (s.Mode==Mode.Ski) SkiView.Pose(s,frame,out yaw,out pitch,out roll,out armAngle);
             else if (s.Holding) {armAngle=72;pitch=6;}
             else if (s.ShoveCooldown>19) armAngle=94;
             else if (s.Braced!=0) {pitch=9;armAngle=35;}
@@ -392,6 +402,7 @@ namespace Minnow
             var rotation=upright*Quaternion.Euler(pitch,0,roll);
             var middle=Vector3.up*(height*.5f);
             var offset=(upright*middle-rotation*middle);
+            if (s.Mode==Mode.Ski && !Ski.Down(s)) offset=Vector3.zero; // Turns about the feet, which stay on the board.
             if (s.Mode==Mode.Down || s.Mode==Mode.Held)
                 offset=Vector3.ProjectOnPlane(offset,basis*Vector3.up);
             model.localScale=new Vector3(1,height/1.78f,1);
@@ -466,6 +477,7 @@ namespace Minnow
             for(int i=0;i<sailors.Length;i++)
             {
                 var s=world.At(i); var model=sailors[i];
+                if(s.Id==me && s.Id!=0 && self.Mode==Mode.Ski)s=self; // Their own ride is ahead of the host's word, and so are its board and rope.
                 bool visible=s.Id!=0 && s.Mode!=Mode.Ghost && (s.Id!=me || showSelf);
                 model.gameObject.SetActive(visible);
                 if (!visible) continue;

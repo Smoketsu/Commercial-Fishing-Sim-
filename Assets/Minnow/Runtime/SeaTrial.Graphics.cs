@@ -14,7 +14,7 @@ namespace Minnow
         static float pictureScale=100;   // Percent of the screen's size the 3D picture is drawn at. HDRP asks for it every frame.
         GraphicsLevel graphics;          // The level in use.
         bool blur;                       // Smears the picture while it moves. Off unless the player turns it on.
-        Volume shadowRules;              // Shorter sun shadows for Low and Medium.
+        Volume shadowRules;              // How many layers the sun's shadow has, and how far it reaches.
 
         void PrepareGraphics()
         {
@@ -38,6 +38,10 @@ namespace Minnow
                 view.allowDynamicResolution=choice.Scale<100;               // At full size the upscaler would only cost time.
                 view.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.MotionBlur]=true;
                 view.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.MotionBlur,smear);
+                // The enlarging works on every pixel of the screen, however small the picture before it.
+                view.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.Bloom]=!choice.Polish;
+                view.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.Bloom,choice.Polish);
+                DynamicResolutionHandler.SetUpscaleFilter(eyes,choice.Polish ? DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres:DynamicResUpscaleFilter.CatmullRom);
                 foreach(var field in extras)
                 {
                     view.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field]=!choice.Extras; // Without a mark the project decides, as before.
@@ -54,11 +58,15 @@ namespace Minnow
                 shadowRules.isGlobal=true;shadowRules.priority=300;         // Above the sea's and the menu's own.
                 shadowRules.profile.Add<HDShadowSettings>();                // A copy of its own, gone with the scene.
             }
-            shadowRules.enabled=choice.ShadowLayers>0;
-            if(shadowRules.enabled && shadowRules.profile.TryGet(out HDShadowSettings shadows))
+            if(shadowRules.profile.TryGet(out HDShadowSettings shadows))
             {
                 shadows.cascadeShadowSplitCount.Override(choice.ShadowLayers);
                 shadows.maxShadowDistance.Override(choice.ShadowReach);
+                // Where the first three layers end, as shares of the reach: 8, 25 and 100 m on High, so that its long reach does not blur the shadows near the eye.
+                bool far=choice.ShadowReach>300;                            // Low and Medium keep HDRP's usual shares.
+                shadows.cascadeShadowSplit0.Override(far ? .016f:.05f);
+                shadows.cascadeShadowSplit1.Override(far ? .05f:.15f);
+                shadows.cascadeShadowSplit2.Override(far ? .2f:.3f);
             }
         }
         // Part of the settings, in the main menu and in the F1 menu.

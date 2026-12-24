@@ -50,6 +50,8 @@ namespace Minnow
     {
         public V Point;
         public Q Rotation;
+        // Contact: how near the surface, 0 to 1; only the checks read it. Breath: size of the spout, 0 to 1.
+        // Roll: clock of the tail's beat, radians. Look: turn of the head, radians.
         public float Contact,Breath,Roll,Look;
         public bool Active;
     }
@@ -129,8 +131,8 @@ namespace Minnow
             bool cove=index==0;
             float cycle=cove ? 53:69;
             float t=(f.Time+(Choice(f.Seed,12+index)%31))%cycle;
-            float glide=Ease(4,21,t)-Ease(39,51,t);
-            V p=cove ? Shelf+new V(-1-10*glide,0,2*Sin(.13f*t)):
+            float glide=Ease(5,21,t)-Ease(39,47,t);
+            V p=cove ? Shelf+new V(-2.2f-9*glide,0,2*Sin(.13f*t)):
                 new V(12+8*Cos(t*.09106f),0,-33+2*Sin(.09106f*t));
             // Hold the dive in the wake of a passing hull. Project its last
             // few seconds from shared velocity, so a late observer need not
@@ -142,13 +144,29 @@ namespace Minnow
             float watch=Max(Ease(8,10,t)*Ease(22-5*threat,19-5*threat,t),Ease(31,33,t)*Ease(41,38,t));
             if(!cove) watch=Max(watch,Ease(49,51,t)*Ease(62,59,t));
             if(f.Storm || !f.AtSea) watch=0;
-            float rest=cove ? (f.Storm || !f.AtSea ? 1:1-Ease(3,7,t)*Ease(52,47,t)):0;
+            bool stay=f.Storm || !f.AtSea;                // The cove's seal keeps to its rock.
+            float rest=!cove?0:stay?1:1-Ease(3,7,t)*Ease(49,45,t); // 1 on the rock, 0 in the water.
             watch*=1-threat;
-            p.Y=-1.9f+watch*1.82f+rest*2.62f;
-            if(rest>0) p=V.Lerp(p,Shelf+new V(-.1f,1.13f,0),rest);
-            float yaw=-1.57f+.32f*Sin(t*.2f);
-            return new SurfacePose{Active=true,Point=p,Rotation=Lie(yaw,rest)*Q.CreateFromYawPitchRoll(0,-.47f*watch+.32f*Ease(3,5,t)*Ease(8,5,t),0),
-                Look=Math.Clamp(Atan2(f.Hull.X-p.X,f.Hull.Z-p.Z)-yaw,-.92f,.92f)*watch,
+            p.Y=-1.9f+watch*1.82f;
+            float yaw=-1.57f+.32f*Sin(t*.2f)*(1-rest);    // Heading. On the rock it faces the sea.
+            float dip=0;                                  // How far the body slopes down toward the sea, radians.
+            if(rest>0)
+            {
+                // It slides over the rock's edge and dives, and comes back the same way, so it never passes through the stone.
+                float slid=2.2f-3*rest;                   // How far its middle is past the edge, metres.
+                float free=Ease(1.1f,2.2f,slid);          // 1 where it swims on its own path.
+                dip=Bank+(1.15f-Bank)*Ease(-.15f,.7f,slid);
+                var edge=new V(-.92f,.77f,0);             // From Shelf. The rock's wall is below it.
+                var over=edge+slid*new V(-Cos(dip),-Sin(dip),0)+.2f*new V(-Sin(dip),Cos(dip),0); // Its belly touches the edge.
+                p=V.Lerp(Shelf+over,p,free);
+                dip*=1-free;
+            }
+            // Half a turn under water, so that it climbs out nose first, and the other half once it lies on the rock. Also in a storm, so that one never snaps it round.
+            if(cove)yaw+=PI*(Ease(41,45,t)+Ease(49.3f,52.5f,t));
+            // From straight ahead to the boat, radians, -PI to PI. It loses interest in a boat behind it, so its head never swaps sides.
+            float side=IEEERemainder(Atan2(f.Hull.X-p.X,f.Hull.Z-p.Z)-yaw,2*PI);
+            return new SurfacePose{Active=true,Point=p,Rotation=Lie(yaw,dip/Bank)*Q.CreateFromYawPitchRoll(0,-.47f*watch,0),
+                Look=Math.Clamp(side,-.6f,.6f)*Ease(PI,2.2f,Abs(side))*watch, // Farther than .6 the throat bulges.
                 Roll=t,Contact=Ease(-.46f,-.1f,p.Y)*Ease(.44f,.07f,p.Y)};
         }
     }

@@ -67,7 +67,7 @@ namespace Minnow
             for(int i=0;i<6;i++)
             {
                 var s=crew[i];
-                V feet=s.Local?s.Pos:hull.Local(s.Pos);
+                V feet=s.Local?s.Pos:hull.Local(s.World(hull));
                 if(!s.Local && feet.Y>-.9f)feet.Y=0; // A jump ends on this spot.
                 astern|=s.Id!=0 && s.Mode!=Mode.Ghost && HeronHull.CodEnd.Contains(feet,Deck.Radius,1.78f);
                 if(seats[i]!=s.Id){Trawl.PutBack(i);Trawl.Table.Leave(i);Plant.Crew[i]=new Hand();seats[i]=s.Id;}

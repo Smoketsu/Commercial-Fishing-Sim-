@@ -96,6 +96,9 @@ A new head part shares textures with the others in its set, so bake that whole s
 | Setting | Where | What it does |
 |---|---|---|
 | `eye_uv` | `build.py` | Lays each eyeball out as two discs so no seam crosses the pupil. `grow`: how much sharper the seen disc is painted than other parts, 2.4 times |
+| `root` in `eyes` | `heads.py` | Where an eyebrow lock starts, 15 mm in front of the skin, so it rests on the forehead. Neighbouring locks differ by at most 12 mm in depth, so a brow stays in one piece over an eyelid. `CrewFigure` slides a raised brow back 0.7 mm for each mm it rises, and keeps brows down under the souwester, captain's cap and goggles |
+| `mid` in `walrus` | `heads.py` | 1 over the front teeth, where the locks are up to 30 mm shorter and part to the sides |
+| `gap` in `lids` | `sculpt.py` | The eye opening. Its corners are rounded over 24 mm |
 | `tache` | `heads.py` | Moustache of the beard, goatee and handlebar. Its second number in each point is how far in front of the head it lies, close to the upper lip |
 | `scalp(a, up, off)` | `heads.py` | Point on the head to root hair at. `a` degrees round from the front, `up` degrees above the middle, `off` metres off the skin |
 | `hang(B, rng, a, up, l, flick, th)` | `heads.py` | One hanging lock: `B` the hair being built, `rng` its random numbers, `l` length, `flick` how far the end kicks out, `th` thickness |
@@ -125,12 +128,12 @@ checking them pair by pair covers every mix.
 
 | Kind | What is measured |
 |---|---|
-| `brow` | Millimetres an eyebrow is inside a hat |
+| `brow` | Percent of an eyebrow tucked behind a hat, seen from the front |
 | `tongue` | Millimetres a tongue is inside a beard, at every angle the beard is held |
 | `thatch` | Millimetres of hair outside a hat that should cover it. Locks that curl over the bathing cap's rim make up all of it |
 | `hair` | Millimetres long hair or the souwester's back brim is inside any layer of the clothes |
 | `layer` | Millimetres a sweater, shorts or bib comes through the shirt, vest or bib over it in a crouch. `s` in `weights`, `bodies.py`, makes the belly of both fold together |
-| `teeth` | Millimetres a tooth stands in front of its lips, so below 0 is behind them. `mouth` in `heads.py` places each tooth 17 mm behind the front of the lip it grows from; `upper` is the upper lip's thickness, and `under` puts every tooth in the lower jaw |
+| `teeth` | Millimetres a tooth stands in front of its lips, so below 0 is behind them. `mouth` in `heads.py` places each tooth `back` metres (17 mm unless given) behind the front of the lip it grows from; `upper` is the upper lip's thickness, and `under` puts every tooth in the lower jaw |
 | `beard`, `mouth` | Percent hidden behind the clothes, from in front, either side or above, whichever is worst. The root of a full beard does sink up to 72 mm into a collar, under its own locks |
 
 | Setting | Where | What it does |
@@ -140,11 +143,27 @@ checking them pair by pair covers every mix.
 | Bone `mane` | `heads.py` | Carries long hair and the souwester's back brim. The game lifts it, up to 40 degrees, as the head tips up |
 | `nod`, `asked`, `down` | `CrewFigure.cs` | `nod`: how far the head tips down against the chest, degrees. `asked`: the same with room to spare. `down`: how far the eyes roll down to make up for it. Bodies whose `Beard` is above 0 have little neck. They keep the head level when they look down, tip it back to open the mouth, and stop at 46 degrees back so that long hair stays out of the clothes |
 | `rest.y` in `Arm` | `CrewFigure.cs` | Lowest a hanging wrist goes, .29 metre, so gloves stay above the deck in a crouch |
+| `squat` | `CrewFigure.cs` | How deep a body crouches: hip height against .8 metre, times .7 for bodies whose hips are lower than that. Short legs that go deeper fold their knees above the hips and turn shorts and hems inside out. The back then leans 26 degrees in all; further, and vests and bibs fold into themselves |
+| `pit` in `weights` | `bodies.py` | Way from an arm to the ribs. Cloth on that side of the armpit stays with the chest, so a raised arm doesn't push it out through a life vest |
+| `k` for `shorts`, `johns`, `patches` | `bodies.py` | On the two short bodies shorts and long johns follow the shin, which the boot is on too, so a boot never comes up through them. Nugget's knee patches follow the thigh, up under the belly |
+| `seat` for `shorts` and `johns`, `leg` for coats | `bodies.py` | `seat` is the share that hangs from the hips: about a third in front, over three quarters behind. A coat's `leg` drops to a quarter behind. Otherwise leg holes gape and a coat's corners swing out in a crouch |
+| `playReach`, `Waving` in `Arm` | `CrewFigure.cs` | Where the hand goes. A wave is .64 of the arm's length out and .58 up, and `swing` is .14 of it either way. That stays clear of long hair on the widest head, and within reach |
+| `left`, `d` in `blep` | `heads.py` | Metres from each piece of the tongue to its tip. The last 85 mm narrow to a round end, which has to look round when it points at you |
+| `.15 * np.maximum(y, 0)` in `goggles` | `heads.py` | How much lower the bathing cap reaches behind, so it meets the short hair |
 | `brim` | `CrewFigure.cs` | True under the souwester and the captain's cap, which sit low in front. Eyebrows never rise or tilt there |
 | `leg`, `k`, `left` in `weights` | `bodies.py` | Share of a thigh, of a shin, and of the left leg in cloth below the waist. A coat has its own, so its tail neither splits on a step nor goes through the deck |
 
 The numbers marked CrewFigure in `fit.py` are copies of the ones in the game. Change them in both.
-Boots, coat tails and arms are not in `fit.py`. The `CrewLookImage` test photographs them.
+Legs bend in `fit.py` as they do in the game. Boots, hems and arms are not measured, so after changing them look at pictures of a crouch and a wave from all sides. The `CrewFit` play test takes
+them in the game itself, in an editor with a graphics device. Run `Minnow.Editor.CrewFitScene.Make` first, then each of:
+
+| Test | What it photographs |
+|---|---|
+| `Minnow.CrewFit.EveryPair` | 90 looks in which every item meets every other, 30 shouting, 60 looking down shouting and 12 crouching |
+| `Minnow.CrewFit.Closer` | Crouched legs from four sides, looking down with the mouth closed, and arms waving or held out, for every body and outfit |
+
+Each writes sheets of pictures and `fit.txt` to the folder it logs as "Crew fit captures in". `fit.txt` says who is on each sheet and
+counts where two pieces cut through each other. It can't see an outfit that cuts itself, so look at the pictures too.
 
 ## Known limits
 
