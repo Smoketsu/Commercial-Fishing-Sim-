@@ -304,15 +304,15 @@ SPECIES = {
         "flank_pitch": 18.8,
         "neck_pitch": 12.5,
         "covert_pitch": 20.0,
-        "breast_columns": 29.0,
-        "trunk_columns": 27.0,
+        "breast_columns": 37.0,
+        "trunk_columns": 23.0,
         "neck_columns": 14.0,
         "tail_columns": 10.0,
         "throat_at_cheek": 0.755,
         "throat_at_neck": 0.496,
         "covert_rows": 3.25,
-        "edge_width": 0.120,
-        "bar_width": 0.200,
+        "edge_width": 0.075,
+        "bar_width": 0.130,
         "shaft_width": 0.043,
         "bump_distance": 0.00020,
     },
@@ -1081,7 +1081,10 @@ def feather_tiles(g, course, transverse, warp, broad, seed,
 
     # A slowly distorted feather tract carries short overlapping rows.
     # Row phase, width and curvature vary independently.
-    u = course + 0.16 * (warp - 0.5) + 0.34 * (broad - 0.5)
+    if body_density:      # small feathers on neck and breast, larger ones on the back
+        low = g.minimum(course, 8.0)
+        course = low * 1.40 + (course - low) * 0.88
+    u = course + 0.42 * (warp - 0.5) + 0.95 * (broad - 0.5)
     row = g.floor(u)
     along = g.fract(u)
     phase = g.noise(row * 1.271, seed, 8.41, detail=1.0)
@@ -1089,17 +1092,17 @@ def feather_tiles(g, course, transverse, warp, broad, seed,
 
     if body_density:
         density = g.mixf(
-            g.smooth(-5.0, 1.5, row),
+            g.smooth(-7.0, 2.1, row),
             p["neck_columns"],
             p["breast_columns"] + 2.0 * seated,
         )
         density = g.mixf(
-            g.smooth(4.0, 10.0, row),
+            g.smooth(5.6, 13.0, row),
             density,
             p["trunk_columns"] + 2.0 * seated,
         )
         density = g.mixf(
-            g.smooth(14.0 + 3.0 * seated, 21.0 + 4.0 * seated, row),
+            g.smooth(16.5 + 2.6 * seated, 22.6 + 3.5 * seated, row),
             density,
             p["tail_columns"],
         )
@@ -1130,20 +1133,21 @@ def feather_tiles(g, course, transverse, warp, broad, seed,
         shape = g.noise(row * 1.93, col * 1.17, seed + 5.32, detail=1.0)
 
     rounded = g.sqrt(1.0 - 0.93 * centre * centre)
-    curve = 0.46 + 0.16 * (shape - 0.5)
-    tip = 0.27 + curve * rounded
-    tip += 0.30 * (tone - 0.5) + 0.03 * (warp - 0.5)
+    curve = 0.62 + 0.20 * (shape - 0.5)
+    tip = 0.17 + curve * rounded
+    tip += 0.52 * (tone - 0.5) + 0.03 * (warp - 0.5)
     tip += 0.20 * centre * (shape - 0.5)
     d = tip - along
 
     width = p["edge_width"] + 0.040 * (tone - 0.5)
     bar_width = p["bar_width"] + 0.075 * (shape - 0.5)
-    edge = g.band(d, -0.004, width, 0.055)
-    bar = g.band(d, width - 0.012, width + bar_width, 0.085)
+    edge = g.smooth(-0.010, 0.035, d) * (1.0 - g.smooth(width - 0.030, width + 0.070, d))
+    bar = g.smooth(width - 0.015, width + 0.085, d) * (1.0 - g.smooth(width + 0.13, width + 0.42 + bar_width, d))
 
     # The lateral vanes feather out into their neighbours.
     vane = 1.0 - 0.72 * g.smooth(0.50, 0.98, abs(centre))
-    edge *= vane
+    edge *= vane * (0.22 + 0.78 * g.smooth(0.36, 0.60, shape))      # some tips are worn away
+    bar *= 0.72 + 0.28 * g.smooth(0.34, 0.58, tone)
     bar *= 0.45 + 0.55 * vane
     shadow = g.band(d, -0.165, -0.022, 0.067)
     lip = g.band(d, -0.013, 0.12, 0.064)
@@ -1151,7 +1155,7 @@ def feather_tiles(g, course, transverse, warp, broad, seed,
     # Restrict individual colour changes to the visible portion of the vane.
     visible = g.smooth(-0.055, 0.055, d)
     local_tone = 0.5 + (tone - 0.5) * visible
-    relief = 0.18 * lip - 0.115 * shadow + 0.045 * local_tone
+    relief = 0.012 * lip - 0.006 * shadow + 0.009 * local_tone
 
     return {
         "row": row,
@@ -1168,10 +1172,10 @@ def feather_tiles(g, course, transverse, warp, broad, seed,
 
 def barred_plumage(g, ground, tiles, fibers, strength, edge_strength):
     tone = tiles["tone"]
-    base = g.mix(0.28 * tone, ground, "slate_light")
-    base = g.mix(0.21 * (1.0 - tone), base, "slate_dark")
+    base = g.mix(0.52 * tone, ground, "slate_light")
+    base = g.mix(0.40 * (1.0 - tone), base, "slate_dark")
     base = g.mix(0.065 * fibers, base, "edge_dull")
-    base = g.mix(0.39 * tiles["shadow"] * strength, base, "edge_shadow")
+    base = g.mix(0.04 * tiles["shadow"] * strength, base, "edge_shadow")
     dark = g.mix(0.63 * tone, "bar", "bar_soft")
     bar_mix = tiles["bar"] * strength * (0.86 + 0.13 * tone)
     base = g.mix(bar_mix, base, dark, "Subterminal feather bars")
@@ -1262,10 +1266,10 @@ def feather_material():
     slate = g.mix(0.42 * belly, slate, "belly")
     slate = g.mix(0.11 * tract, slate, "slate")
 
-    strength = 0.93 - 0.25 * belly
+    strength = 0.93 - 0.66 * belly
     strength *= 1.0 - 0.19 * g.smooth(11.6, 15.9, station)
     strength *= 0.91 + 0.14 * warp
-    edge_strength = (0.84 - 0.23 * belly) * (0.85 + 0.2 * tract)
+    edge_strength = (0.80 - 0.58 * belly) * (0.85 + 0.2 * tract)
     scaled = barred_plumage(g, slate, tiles, fibers, strength, edge_strength)
     scaled_height = tiles["height"] + 0.095 * fibers
 
@@ -1423,7 +1427,7 @@ def wing_material():
     height = g.mixf(cover_mask, flight_height, cover_height)
     height -= 0.065 * overlap
     roughness = 0.745 + 0.097 * broad + 0.028 * fibers
-    return g.finish(base, roughness, height, 0.20, 0.00043)
+    return g.finish(base, roughness, height, 0.20, 0.00026)
 
 
 def bill_material():
