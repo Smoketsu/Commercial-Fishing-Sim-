@@ -106,8 +106,8 @@ front_hem_x = [0, 22, 43, 54, 68, 89, 115, 146, 176, 198, 210]
 front_hem_d = [297, 296, 294, 263, 235, 207, 183, 165, 154, 151, 157]
 
 back_x = [0, 33, 65, 97, 130, 162, 193, 218, 230]
-back_hem_x = [0, 22, 43, 78, 117, 155, 183, 205, 210]
-back_hem_d = [301, 301, 299, 279, 253, 225, 198, 174, 157]
+back_hem_x = [0, 22, 43, 61, 86, 116, 150, 185, 210]
+back_hem_d = [301, 301, 298, 268, 237, 210, 187, 168, 157]
 
 front_y = [
     [1.5, 9, 16, 18, 23, 21, 26, 24, 22, 13, 0],
@@ -121,10 +121,10 @@ front_y = [
 back_y = [
     [9, 15, 19, 24, 23, 27, 24, 16, 0],
     [15, 21, 23, 27, 25, 30, 26, 17, 0],
-    [20, 26, 22, 32, 24, 33, 26, 17, 0],
-    [31, 29, 34, 26, 36, 27, 31, 19, 0],
-    [38, 36, 39, 30, 36, 29, 30, 19, 0],
-    [28, 27, 25, 30, 27, 31, 25, 16, 0],
+    [21, 31, 20, 34, 21, 35, 25, 17, 0],
+    [37, 27, 41, 24, 40, 24, 34, 18, 0],
+    [44, 34, 47, 27, 42, 25, 32, 17, 0],
+    [29, 27, 33, 26, 34, 24, 27, 15, 0],
 ]
 
 row_blend = [0.0, 0.012, 0.064, 0.32, 0.655, 1.0]
@@ -205,6 +205,7 @@ def cloth_point(is_front, r, j):
                 * sin(0.058 * original_x - 0.51 * r)
                 * sin(pi * fraction)
             )
+            y += (0.0 if r < 2 else 4.2) * sin(0.031 * original_x + 0.9 * r + 0.8) * sin(pi * fraction)
 
     if is_front:
         y = -y
@@ -263,7 +264,7 @@ for r in range(6):
             "band_drop": drop,
             "leg_edge": near_edge,
             "waist_run": p.x,
-            "fly_edge": 160.0,
+            "fly_edge": abs(p.x - cloth_point(False, r, 0)[0].x),
             "front_panel": 0.0,
         })
     back.append(row)
@@ -852,6 +853,8 @@ fly_zone = s.mul(
     s.ramp(frontness, 0.74, 0.98),
     s.mul(s.ramp(drop, 33.0, 36.5), s.invert(s.ramp(depth, 273.0, 303.0)))
 )
+behind = s.invert(s.ramp(frontness, 0.02, 0.22))
+fly_zone = s.maximum(fly_zone, s.mul(behind, s.ramp(drop, 33.0, 36.5)))
 fly_distance = s.absolute(fly)
 fly_tape = s.mul(fly_zone, s.invert(s.ramp(fly_distance, 4.7, 5.8)))
 fly_core = s.mul(fly_zone, s.invert(s.ramp(fly_distance, 0.3, 3.9)))
@@ -1038,6 +1041,13 @@ fold_height = s.mul(
     s.mul(s.sub(fold_noise, 0.5), s.invert(binding)), 0.54
 )
 fold_height = s.add(fold_height, s.mul(puckers, 1.25))
+fan = s.math('ARCTAN2', s.x, s.add(depth, 55.0))
+fan = s.add(s.mul(fan, 100.0), s.mul(s.sub(large, 0.5), 34.0))
+sag = s.math('POWER', s.wave(fan, 15.5), 2.2)
+sag = s.mul(sag, s.ramp(s.noise(0.021, 2.0, 0.5), 0.36, 0.62))
+sag = s.mul(s.mul(sag, behind), s.mul(s.ramp(drop, 38.0, 95.0), s.invert(binding)))
+fold_height = s.add(fold_height, s.mul(sag, 1.9))
+color = s.mix(s.mul(s.mul(s.invert(s.wave(fan, 15.5)), behind), s.mul(s.ramp(drop, 38.0, 95.0), 0.16)), color, (0.230, 0.232, 0.196, 1.0))
 
 broad_normal = s.bump(fold_height, 0.00135, 0.58)
 

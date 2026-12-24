@@ -6,9 +6,10 @@
   "stats": {
     "triangles": 1492,
     "width_m": 0.46,
-    "depth_m": 0.081,
+    "depth_m": 0.09,
     "height_m": 0.32,
     "base_z_m": -0.32,
-    "texture_used": 0.628
-  }
+    "texture_used": 0.622
+  },
+  "by_hand": "Back redone by script: seat seam, open leg holes with hems, sagging folds."
 }
