@@ -26,6 +26,17 @@ namespace Minnow
             ("Rack",Vector3.one*-50,Vector3.one*50),                                                            // Stowed pots,
             ("Rack - lashings and floats",Vector3.one*-50,Vector3.one*50),                                      // and what holds them.
             ("Hauling gear",new Vector3(-2.3f,-.05f,11.5f),new Vector3(2.3f,2.1f,16.1f)),                       // Posts and sills round them.
+            ("Galley",new Vector3(.7f,-.01f,5.75f),new Vector3(3.3f,1.5f,10)),                                  // Mess: counter, benches and table,
+            ("House outfit",new Vector3(1.4f,1,6.6f),new Vector3(3,1.1f,7.3f)),                                 // plates,
+            ("House outfit",new Vector3(1.6f,1,9.1f),new Vector3(3.2f,2.2f,9.87f)),                             // pans and hood,
+            ("Mess - supper and coffee",new Vector3(1.2f,.9f,5.85f),new Vector3(3.3f,1.3f,8.05f)),              // mugs and hand rails,
+            ("Mess - supper and coffee",new Vector3(2.8f,1,9.4f),new Vector3(3.15f,1.12f,9.7f)),                // more plates,
+            ("Mess - backsplash and rail",new Vector3(1.1f,.29f,9),new Vector3(2.4f,.9f,9.25f)),              // the towel and the tags on the drawers.
+            ("Helm - captain chair",Vector3.one*-50,Vector3.one*50),
+            ("Bridge",new Vector3(-2.56f,3.1f,3.2f),new Vector3(-1.7f,4.3f,5.3f)),                              // Settee.
+            ("Bridge",new Vector3(1.9f,3.1f,3.4f),new Vector3(3.2f,4.13f,5.95f)),                               // Chart table,
+            ("House outfit",new Vector3(1.9f,4.1f,3.6f),new Vector3(3.1f,4.16f,5.6f)),                          // and the lines on its chart.
+            ("Engineering - prior refit",new Vector3(-.85f,-2.68f,7.15f),new Vector3(.85f,-.9f,8)),             // After end of the main engine.
             ("House - portholes and vents",new Vector3(-1.95f,1.25f,1.1f),new Vector3(-1.13f,2.05f,1.3f)),      // Round windows aft.
             ("House - portholes and vents",new Vector3(1.21f,1.25f,1.1f),new Vector3(2.03f,2.05f,1.3f)),
             ("Hauling gear",new Vector3(1.29f,.68f,18.1f),new Vector3(1.79f,.88f,18.2f)),                       // Its sign.
@@ -92,6 +103,12 @@ namespace Minnow
             Put("ShipRack",0,0,13.8f,0);
             Put("ShipPorthole",-1.542f,1.653f,1.23f);
             Put("ShipPorthole",1.625f,1.653f,1.23f);
+            Put("ShipDinette",2.23f,0,6.955f,0);
+            Put("ShipGalley",2,0,9.87f);
+            Put("ShipChair",.105f,3.15f,8.2f,-90);
+            Put("ShipSettee",-2.2f,3.15f,4.25f,0);
+            Put("ShipChartTable",2.55f,3.15f,4.68f,180);
+            Put("ShipEngineEnd",0,-1.791f,7.37f,-90);
             for(int i=0;i<8;i++) // Eight stowed pots: two high, two across and two along. The upper ones carry their line and floats.
             {
                 float x=i%2==0?-1.1f:1.1f,z=i/2%2==0?12.7f:14.9f;

@@ -288,7 +288,8 @@ def weights(b, bones, piece, part, v):
     k = .60 * ease((kz - z) / (long * .9) + .8) * ease(y / .16 + .5) if coat else ease((kz - z) / (long * .7) + .5)          # a coat's back hem follows the shins a little, or it goes through the deck when they crouch
     if name in ("shorts", "johns") and b.wide > .8: k = ease((hz + .02 - z) / (long * .8))          # stubby thighs fold right up in a crouch, so shorts gather down on the boots they hang over
     if name == "patches" and hz < .5: k = 0 * one            # on Nugget they ride up with the thigh, under the fold of the belly
-    if name == "shorts" and b.wide > .8: leg = leg * (1 - .75 * ease((y + .12) / .20))          # behind and at the sides they hang from the hips, or the leg holes gape when the shins tilt
+    if name in ("shorts", "johns") and b.wide > .8:          # seat: share that hangs from the hips instead, a third in front and most of it behind, or the leg holes gape when the shins tilt. Long johns do the same down to the hem, then keep to the boots
+        seat = 1 - .65 * (1 - .65 * ease((y + .12) / .20)); leg = leg * (1 - seat * (1 if name == "shorts" else ease((z - kz + .08) / .08)))
     out = {"chest": c, "spine": s * (1 - c), "hips": (1 - s) * (1 - leg)}
     for t, q in ((".L", left), (".R", 1 - left)): out["thigh" + t] = (1 - s) * leg * q * (1 - k); out["shin" + t] = (1 - s) * leg * q * k
     return out

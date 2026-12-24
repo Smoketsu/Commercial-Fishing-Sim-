@@ -28,6 +28,8 @@ The Northbound's buttons, levers and lamps (`HaulerBrake`, `CraneStand`, `Intake
 
 Her deck gear (`ShipCrane`, `ShipHauler`, `ShipLanding`, `ShipRack`, `ShipPotLine`, `ShipPorthole`) is placed by the same file, with x to starboard and z forward. The porthole faces +X like the controls. `slab`, `beam`, `ram`, `pin` and `flange` make plates, girders, hydraulic cylinders, hinge pins and foot plates, and `swing` turns a finished boom to its heading. Three places are fixed by the game: the crane's tip (`NorthboundView.craneTip`), the hauler's drum and sheave (`NorthboundFit.Lead`), and the tops of the pots that `ShipRack` holds. The stowed pots are copies of `CrabPot`. `NorthboundHull.Footing` keeps the crew out of the hauler's mast.
 
+Her furniture (`ShipDinette`, `ShipGalley`, `ShipChair`, `ShipSettee`, `ShipChartTable`) and the end of her engine (`ShipEngineEnd`) come from that file too. All face +X except the dinette, whose benches lie along x. They keep the outlines of the plain shapes, because `NorthboundMap`, where the crew can walk, was made from those. `cushion`, `piping`, `front`, `pull` and `leather` make upholstery and cupboard fronts, and `gaugeface` and `chartpaper` paint a dial and a sea chart.
+
 Letters, bands, stripes and dial marks are always flat paint in the texture, never shapes. Use `words` for letters, `striped` for level bands, and `hazard` and `dialface` as patterns for anything else.
 
 Shapes use Unity's axes: x east toward the water, y up, z north. The comment under each function says where its origin is.

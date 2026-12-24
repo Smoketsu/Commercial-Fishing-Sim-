@@ -112,7 +112,7 @@ One balance point to decide: four baskets are at most $1,000 a day, and a Blue H
 | [CrabCrew.cs](../Assets/Minnow/Core/CrabCrew.cs) | A scripted worker for the tests, never part of normal play |
 | [SeaTrial.Northbound.cs](../Assets/Minnow/Runtime/SeaTrial.Northbound.cs) | Keys, prompts, readouts and her state between players. SeaTrial.Heron.cs changes boats and calls it |
 | [NorthboundView.cs](../Assets/Minnow/Runtime/Northbound/NorthboundView.cs) | Draws the ship, the pot, buoys, baskets and wells |
-| [NorthboundFit.cs](../Assets/Minnow/Runtime/Northbound/NorthboundFit.cs) | Places the detailed buttons, levers, lamps, crane, hauler, landing boom, stowed pots, round windows and hauler rope, and says which plain shapes of the ship model they replace |
+| [NorthboundFit.cs](../Assets/Minnow/Runtime/Northbound/NorthboundFit.cs) | Places the detailed buttons, levers, lamps, crane, hauler, landing boom, stowed pots, round windows, hauler rope, furniture and engine end, and says which plain shapes of the ship model they replace |
 | [NorthboundShipScenarios.cs](../Assets/Minnow/Tests/NorthboundShipScenarios.cs) | The tests |
 
 The names a change is most likely to need:
