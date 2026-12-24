@@ -70,7 +70,7 @@ The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs).
 | `NorthboundView.back`, `seen`, `ring`, `ringLook`, `free`, `hurt` | | The drawn throwbacks, which of them were drawn last frame, and the ring at your hand with its two colours |
 | `NorthboundView.loose`, `circle` | 1, 0.7 and 0.58 in scale | The drawn keepers, and the shape of the ring. Sizes of a keeper, a female and a small male, all from the `KingCrab` model. The nine crab in a basket are at 0.6 |
 | `KingCrab`, `KingCrabFar`, `KingCrabEggs` | | The detailed crab, the simple one for keepers over about 1.5 m away and for baskets, and a female's broad flap with her eggs. A scene generated before they were added shows none on the table: generate Sea Trial again |
-| `Dress`, `TableCrab` | | Puts the crab of this water aboard. A Jonah crab is drawn as the brown crab of the shrimp table, near and far, until its own models are in |
+| `Dress`, `jonah`, `own` | | Puts the crab of this water aboard. `own`: the scene has `JonahCrab` and `JonahCrabFar`. An older one shows the shrimp table's `TableCrab`. A female carries the king crab's eggs at .55 of their size until `JonahCrabEggs` is made |
 | `levels`, `near`, `far` | 0.2 | Switches a keeper between the two. The number is the share of the screen's height it fills |
 | `who`, `away`, `way` | | Whoever holds a crab, the level direction from them to it, and how it is turned: nose up with the belly toward their eyes |
 | `heardBack`, `heardPinch` | | Throwbacks and pinch of the last frame, for the splash and the slap |

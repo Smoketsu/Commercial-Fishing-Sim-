@@ -26,7 +26,11 @@ namespace Minnow
             Assert.That(root,Is.Not.Null);
             Assert.That(root.GetComponentsInChildren<Collider>(true),Is.Empty);
             Assert.That(trial.view.gear.Find("LooseTuna"),Is.Not.Null,"Generate Sea Trial again");
-            for(int n=0;n<6;n++)Assert.That(trial.view.fish.rods[n].grip.gameObject.activeSelf,Is.EqualTo(TunaRig.IsRod(n)),"rod "+n);
+            Assert.That(trial.view.gear.Find("TunaRod"),Is.Not.Null,"Generate Sea Trial again");
+            foreach(var rod in trial.view.fish.rods)Assert.That(rod.grip.gameObject.activeSelf,Is.False,"the ordinary rods are ashore");
+            var bending=root.GetComponentsInChildren<SkinnedMeshRenderer>(); // The blanks of both tuna rods. None when the model cannot be read.
+            Assert.That(bending.Length,Is.EqualTo(2));
+            foreach(var skin in bending)Assert.That(skin.sharedMesh.boneWeights.Length,Is.EqualTo(skin.sharedMesh.vertexCount));
 
             Put(watch,Deck.Casting(TunaRig.Second));
             trial.HandleTuna(1,TunaAct.Bait,TunaRig.Second,trial.Latest.Epoch);

@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "One stand-up TUNA ROD with its big-game reel. Real, heavily used sea-fishing gear, seen at arm's length: true bevels, real fasteners, wear where hands and metal rub, salt in the corners. Not new, no toy look, nothing floating, no gaps. No hands. Metres; Unity's +Z is Blender -Y, so lengths described as forward run toward -Y; up +Z.\nA short, thick rod, 1.70 long in all, lying along Y with its tip toward -Y and its middle line on x=0, z=0. The object origin (0,0,0) is where the upper hand holds the long foregrip. From butt to tip: a curved-or-straight aluminium GIMBAL butt with a cross-slotted end cap, 0.038 thick where it goes into a rail holder of 40 mm, its end at y=+0.52; a reel seat with two locking rings round y=+0.20; a foam foregrip 0.036 thick from y=+0.13 to y=-0.17, dented and shiny from hands; then a stout, tapering fibreglass blank to the tip at y=-1.18, 0.016 thick at the grip and 0.007 at the tip, with wrapped, varnished bindings, FIVE ROLLER GUIDES on top (+Z) in sturdy frames, each with a small roller, and a roller tip.\nOn TOP of the seat at y=+0.20 stands a gold-anodised two-speed lever-drag reel, about 0.13 wide, 0.12 long and 0.12 high: solid side plates with screws, frame posts, harness lugs, a foot with a clamp and two nuts, a drag lever on the right (-X) side plate in its quadrant, gold rubbed to grey aluminium at the edges, salt-bloomed.\nTwo moving parts, each a separate object with its origin exactly on the reel's axle, at x=0 for the spool and on the outer face of the right side plate (-X) for the crank, both at the same y and z, and turning about X:\n- Move_Spool: the spool full of thick greenish mono line, slightly uneven lay, closed ends, free in the frame at every angle.\n- Move_Crank: crank arm with a big round rubber-covered knob and a two-speed button in its hub.\nThe reel body stays closed behind both. No line between the guides. One material set for all. Absolute limit 6,000 triangles; texture 2048.\nTEXTURE RULES. All markings are texture, never modelled. Scratches and marks at least two texture pixels wide with soft ends, never dashes, dots in rows, neat parallel groups, ripple rings or even speckle; nothing evenly repeated or mirrored. No lettering, logo, blood or table. Use at least 60 percent of the texture."
+  ],
+  "tris": 7000,
+  "stats": {
+    "triangles": 6704,
+    "width_m": 0.199,
+    "depth_m": 1.7,
+    "height_m": 0.185,
+    "base_z_m": -0.03,
+    "texture_used": 0.673
+  },
+  "by_hand": "Reel side plates, line, crank knob and foregrip made rounder by hand."
+}

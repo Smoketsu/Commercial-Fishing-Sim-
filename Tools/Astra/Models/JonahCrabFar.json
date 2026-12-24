@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Very light version of JonahCrab with the same pose and colours, for the crabs in full baskets. One mesh, one material.",
+  "made": "by hand with far_king_crab.py from JonahCrab, no Astra request",
+  "tris": 1500,
+  "stats": {
+    "triangles": 1410,
+    "width_m": 0.243,
+    "depth_m": 0.176,
+    "height_m": 0.054,
+    "base_z_m": 0.0,
+    "texture_used": 0.69
+  }
+}

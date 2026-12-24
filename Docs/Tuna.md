@@ -2,7 +2,7 @@
 
 A day trip in Gull Inlet on Tin Minnow. The crew baits the water, hooks one giant bluefin, follows it with the boat, and brings it aboard together. The gear comes with the boat, so there is nothing to buy.
 
-**Status:** scripts with two players caught, landed and packed a tuna in Unity in version 21. The fixes after that run have not run in Unity, and nobody has played it. The fish and the gear are stand-ins until their models are done. Every number marked trial is a first guess.
+**Status:** scripts with two players caught, landed and packed a tuna in Unity in version 21. The fixes after that run have not run in Unity, and nobody has played it. The rod has its own model. The fish, the harpoon, the gaff and the tail rope are stand-ins until theirs are done. Every number marked trial is a first guess.
 
 ## How to play it
 
@@ -125,7 +125,15 @@ Screen and network:
 | `sentTuna`, `tunaHeard`, `nextRatchet` | SeaTrial.Tuna.cs | The stage last sent, the state at the last sound, and when the reel clicks next |
 | `Way(at)`, `AloneAboard` | SeaTrial.Tuna.cs | The fish's side of the boat in words, and whether nobody else is aboard |
 | `OwnGear` | SeaTrial.Payday.cs | The signed contract is for squid or tuna, whose gear comes with the boat, so there is no kit to pick |
-| `TunaView` | TunaView.cs | Draws it all. `Bend` 9° is the bend of each rod joint at full strain, `Pieces` 16 the bits of bait in a full slick |
+| `TunaView` | TunaView.cs | Draws it all. `Bend` 9° is the bend of each joint of a stand-in rod at full strain, `Pieces` 16 the bits of bait in a full slick |
+| `TunaRodView`, `heavy`, `bent` | TunaRodView.cs, TunaView.cs | The two tuna rods from the `TunaRod` model, and the mesh they share. `heavy` is null in an older scene, where ordinary rods stand in |
+| `Joints` 8, `Fore` .18, `Step` .125, `Bend` 6° | TunaRodView.cs | Where the blank bends: how many places, the first and the distance between them in metres, and the bend of each at full strain. Trial |
+| `Stand` = .47, `Raised` = .25 | TunaRodView.cs, TunaView.cs | How far the grip of a tuna rod, or of a stand-in, is above the lip of the holder, metres |
+| `Rollers`, `thread`, `Knob` | TunaRodView.cs | Where the line runs over the spool and the rollers, the pieces of that line, and the middle of the crank's knob |
+| `Root`, `model`, `spool`, `crank`, `blank` | TunaRodView.cs | The rod, its copy of the model, the two parts that turn, and the joints. `blank` is null when the mesh cannot be read, and the rod stays straight |
+| `Show(holder, way, strain, turn, strung)`, `On(at)` | TunaRodView.cs | Draws the rod and gives its tip. `turn`: angle of the crank. `strung`: a line is out. `On` finds a place on the bent rod |
+| `Left`, `Right`, `Crank`, `Holder` | TunaRodView.cs, TunaView.cs | What each hand holds, which hand winds (the right on a tuna rod, the left on a stand-in), and where the rod stands |
+| `RodFingers(side, crank)`, `RodThumb(side, crank)`, `HoldRod` | ShipView.cs | How fingers and thumb lie on a rod or its crank, and putting both hands of a crewmate there |
 | `Throw` = 10, `Pole` = .95 | TunaView.cs | How fast the harpoon flies in metres a second, and half its length in metres. Trial |
 | `fresh`, `throws`, `hits`, `hit` | TunaView.cs | Nothing shown yet, the counters shown last, and whether the last throw held. A change starts a flight |
 | `flown`, `back`, `Aloft` | TunaView.cs | How far the harpoon has flown and how far a missed one is pulled back, both 0 to 1, and whether it is in the air |
@@ -148,7 +156,7 @@ Screen and network:
 
 ## Limits
 
-- **Generate Sea Trial again**, or the fish is a packed mackerel made larger.
+- **Generate Sea Trial again**, or the fish is a packed mackerel made larger and the rods are ordinary ones.
 - An older build cannot open a save with tuna in it, and cannot join a newer one.
 - There is no tutorial yet. The tips at the top right lead through the trip.
 - No sharks come for a hooked tuna, though real ones do. Every tuna is over the legal length.
@@ -175,6 +183,7 @@ The harpooned fish and the one tied to the rail are checked too, for each eye he
 
 ## Still to see in Unity
 
+- **The tuna rod** bends under the fish, its line follows the rollers, and its reel is wound with the right hand while the left holds the foregrip. The butt stays inside the holder.
 - **The harpoon flies** to the fish in about a third of a second, sticks in it, and the fish is then pulled in. A miss goes into the water and is pulled back.
 - **Cut the gills** and **Let it bleed:** the fish hangs from the rail by its tail, out into the water, and its head and gills are in view.
 - **Hauling:** the rope runs from the tail through both hands of everyone who pulls, also your own, and down to the deck.

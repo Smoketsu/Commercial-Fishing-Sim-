@@ -77,8 +77,10 @@ namespace Minnow
         public static float Cruise(Frame f,bool red,int sea,int load)
         {
             float speed=Fishery.Flat(f.Velocity).Length();
-            return speed>.7f?speed:4.6f*(red?.5f:1)/(1+.12f*sea+.014f*load);
+            return speed>.7f?speed:Planned(red,sea,load);
         }
+        // Metres a second she can count on under engine. red: the breaker has tripped. sea: sea state. load: fish aboard.
+        public static float Planned(bool red,int sea,int load)=>4.6f*(red?.5f:1)/(1+.12f*sea+.014f*load);
         public static bool Meet(V from,V fix,V v,float speed,out V point,out float seconds)
         {
             point=default;seconds=0;

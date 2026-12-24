@@ -224,7 +224,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 
 ### The campaign in Unity
 
-`CampaignSmoke` in the Play Mode tests plays the whole campaign in the real game, about ten minutes. One player starts a test company at contract one with $200 and gets nothing for free. It sails, sells, pays, shops and signs through the same orders as the desk, until every region, every boat and every kind of job has been worked, and then three contracts more. It closes and opens the save after every contract, and once at sea in each region. Only the fishing is skipped: the day's catch is put in the hold. It does not test a second player, or whether the fishing itself is fun or fair. It needs the walkable Northbound and a freshly generated Sea Trial scene. Look for `[CAMPAIGN]` in the log.
+`CampaignSmoke` in the Play Mode tests plays the whole campaign in the real game, about ten minutes. One player starts a test company at contract one with $200 and gets nothing for free. It sails, sells, pays, shops and signs through the same orders as the desk, until every region, every boat and every kind of job has been worked, and then three contracts more. It closes and opens the save after every contract, and once at sea in each region. Only the fishing is skipped: the day's catch is put in the hold. It does not test a second player ([the campaign case](CrewTests.md) does), or whether the fishing itself is fun or fair. It needs the walkable Northbound and a freshly generated Sea Trial scene. Look for `[CAMPAIGN]` in the log.
 
 | Name | File | Meaning |
 | --- | --- | --- |

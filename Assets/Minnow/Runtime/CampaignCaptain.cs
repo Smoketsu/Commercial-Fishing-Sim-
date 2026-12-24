@@ -1,10 +1,11 @@
+#if DEVELOPMENT_BUILD || UNITY_EDITOR || CREW_TEST
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace Minnow
 {
-    // The decisions of the scripted captain in CampaignSmoke: what to buy, what to sign, and what a good day's catch is. No Unity in here.
+    // The decisions of the scripted captain in CampaignSmoke and in the two-window campaign: what to buy, what to sign, and what a good day's catch is. No Unity in here.
     public sealed class CampaignCaptain
     {
         public readonly HashSet<string> Gear=new HashSet<string>();         // Kinds of job done, by CatchPlan.Gear.
@@ -16,8 +17,9 @@ namespace Minnow
         // How the company fishes a contract with the gear it owns. Null when it has to buy something first.
         public static CatchPlan Plan(Company b,Contract c)
         {
-            var plan=Contracts.PlanFor(c,b.Period,b.Cash,b.Trade.Owns); // The best way, which may still need a purchase.
-            return plan!=null && plan.Ready(b.Trade.Owns)?plan:null;
+            bool Owns(Installation item)=>b.Trade?.Owns(item)==true;   // An ordinary company has no shop until contract one is cleared.
+            var plan=Contracts.PlanFor(c,b.Period,b.Cash,Owns);        // The best way, which may still need a purchase.
+            return plan!=null && plan.Ready(Owns)?plan:null;
         }
         public static Boat BoatOf(CatchPlan plan)=>plan.Heron?Boat.BlueHeron:plan.Buy==Installation.Northbound?Boat.Northbound:Boat.TinMinnow;
         public void Cleared(Contract c,CatchPlan plan){Gear.Add(plan.Gear);Places.Add(c.Region);Boats.Add(BoatOf(plan));}
@@ -26,6 +28,7 @@ namespace Minnow
         // finishes every kind of job she can do first.
         public Installation? Buy(Company b)
         {
+            if(b.Trade==null)return null;
             bool small=CatchPlan.All.Where(p=>BoatOf(p)==Boat.TinMinnow).All(p=>Gear.Contains(p.Gear)); // Nothing left to do in Tin Minnow.
             foreach(var item in new[]{Installation.Net,Installation.LineKit,Installation.Heron,Installation.Northbound})
                 if(b.Trade.Offered(b,item) && b.Cash>=Commercial.Cost(item) &&
@@ -40,14 +43,18 @@ namespace Minnow
                 .ThenBy(i=>Places.Contains(desk[i].Region)).ThenBy(i=>Boats.Contains(BoatOf(Plan(b,desk[i])))).First();
         }
         // One day's catch, iced and boxed, or alive in the wells: seven eighths of a good day, the most any contract asks for. One entry for each box or basket.
-        // clock: trip tick now. room: box places aboard.
-        public static List<CargoItem[]> Catch(Contract c,CatchPlan plan,int clock,int room)
+        // clock: trip tick now. room: box places aboard. aboard: what the crew has booked itself today, which counts. Null for nothing.
+        // eighths: how much of a good day to bring, 8 for all of it.
+        public static List<CargoItem[]> Catch(Contract c,CatchPlan plan,int clock,int room,CargoBatch[] aboard=null,int eighths=7)
         {
-            int goal=plan.Day*Region.Of(c.Region).Share/100*7/8*100;                       // Cents to bring home.
+            aboard??=Array.Empty<CargoBatch>();
+            int goal=plan.Day*Region.Of(c.Region).Share/100*eighths/8*100-aboard.Sum(b=>b.Cents); // Cents still to bring home.
             int price=CommercialHold.Price(c.Fish);                                      // Cents for one animal.
             bool crab=CommercialHold.Live(c.Fish);
             int first=crab?CommercialHold.LiveSlot:0,most=crab?CommercialHold.LiveCount:4; // Number of the first place, and animals in each.
             if(crab)room=CommercialHold.LiveSlots;
+            int taken=aboard.Count(b=>CommercialHold.Live(b.Kind)==crab);                 // Places that are full already. They fill from the first.
+            first+=taken;room-=taken;
             var boxes=new List<CargoItem[]>();
             for(int left=(goal+price-1)/price;left>0 && boxes.Count<room;left-=most) // left: animals still to stow.
             {
@@ -59,3 +66,4 @@ namespace Minnow
         }
     }
 }
+#endif
