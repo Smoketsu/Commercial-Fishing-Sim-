@@ -89,7 +89,7 @@ namespace Minnow
             public Vector3 centre;
             public System.Numerics.Vector3 drift;
             public float start,scale;
-            public bool active,fine; // fine: only small drops, because it bursts right in a skier's face.
+            public bool active,fine; // fine: only small drops, because it is a skier's.
         }
         struct Mark
         {
@@ -195,7 +195,7 @@ namespace Minnow
                 bool big=i%2==0;
                 if(age>=SurfaceContact.Lifetime(big)) {f.active=false;continue;}
                 float surface=ocean.DisplayHeight(f.centre.N());
-                if(big)
+                if(big && !f.fine)                      // A skier's burst has no sheets of water: seen from outside they are solid white leaves.
                 {
                     var origin=f.centre;
                     origin.y=surface;
