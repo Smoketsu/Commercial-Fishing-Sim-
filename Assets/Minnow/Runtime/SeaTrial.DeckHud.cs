@@ -159,7 +159,7 @@ namespace Minnow
         {
             int n=pickFish;pickFish=-1;
             if(wheel)return;
-            string words=view.Sights.Read(eyes.transform,out var at,out int grade,out bool aimed); // at: where the words go. grade: see FishMark.
+            string words=view.Sights.Read(eyes.transform,out var at,out int grade,out bool aimed); // at: where they go. grade: picks the colour, see FishMark.
             bool pick=!aimed && n>=0;
             if(pick)
             {

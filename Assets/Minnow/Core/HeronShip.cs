@@ -211,7 +211,7 @@ namespace Minnow
             var front=raw.Count>0?raw[0]:sorted.Count>0?sorted[0]:iced.Count>0?iced[0]:default; // The box HeronView shows on the benches.
             Trawl.BenchKind=(MarketFish)(byte)front.Kind;Trawl.Bench.Clear();
             for(int n=0;n<32;n++)
-                if((front.Fish&(1u<<n))!=0)Trawl.Bench.Add(new FishMark(FishMark.Roll(front.School,n),FishMark.GradeAt(front.Air,front.Ice,clock)));
+                if((front.Fish&(1u<<n))!=0)Trawl.Bench.Add(new FishMark(FishMark.Roll(front.School,n),FishMark.FreshAt(front.Air,front.Ice,clock)));
             HeronHull.Bagged=Trawl.Landed;
             int next=0; // Crates falling from racks this tick took free places in the same order as the racks.
             for(int b=0;b<12;b++)

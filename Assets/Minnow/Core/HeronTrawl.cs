@@ -297,7 +297,7 @@ namespace Minnow.Heron
                 var f=bed.At(i);
                 if(!deck[i].Gone)
                     Loose.Add(new DeckFish{Slot=i,At=f.Center,Yaw=MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y),Fall=f.FallTicks,Kind=deck[i].Kind,
-                        Mark=new FishMark(FishMark.Roll(deck[i].School,deck[i].Index),FishMark.GradeAt(deck[i].Air,-1,now))});
+                        Mark=new FishMark(FishMark.Roll(deck[i].School,deck[i].Index),FishMark.FreshAt(deck[i].Air,-1,now))});
             }
         }
         // Four fish of one school make a box. The last ones of a school go in a part box.
@@ -392,14 +392,14 @@ namespace Minnow.Heron
             for(int n=r.ReadByte();n>0;n--)
             {
                 var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadInt16()*.0001f};
-                int tail=r.ReadByte();f.Mark=new FishMark(r.ReadByte());
+                int tail=r.ReadByte();f.Mark=new FishMark(r.ReadUInt16());
                 f.Fall=tail&31;f.Kind=(tail>>5) switch{0=>StockKind.Mackerel,1=>StockKind.Herring,2=>ShrimpGround.Kind,_=>StockKind.Pollock};
                 if(tail>127)throw new InvalidDataException();
                 if(f.Slot>=SpillBed.Capacity || f.Fall>SpillBed.DropTicks)throw new InvalidDataException();
                 t.Loose.Add(f);
             }
             t.BenchKind=(MarketFish)r.ReadByte();
-            for(int n=r.ReadByte();n>0;n--)t.Bench.Add(new FishMark(r.ReadByte()));
+            for(int n=r.ReadByte();n>0;n--)t.Bench.Add(new FishMark(r.ReadUInt16()));
             t.Table.Read(r);
             return t;
         }

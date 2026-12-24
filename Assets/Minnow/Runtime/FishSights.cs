@@ -26,8 +26,8 @@ namespace Minnow
             else seen.Add(new Sight{Nose=nose,Tail=tail,Kind=kind,Mark=mark});
         }
         /// <summary>
-        /// Words for the fish that the camera eye looks at, or for those in this player's hands when it looks at none. Null without either.
-        /// at: where the words go. grade: how old it is, see FishMark. aimed: it is one they look at.
+        /// Name, length and freshness of the fish that the camera eye looks at, or for those in this player's hands when it looks at none. Null without either.
+        /// at: where the words go. grade: 0 fresh, 1 starting to spoil, 2 spoiled, see FishMark. aimed: it is one they look at.
         /// </summary>
         // shortcut: it does not test what stands between the eye and the fish, so one just behind a box can be read. Cast a ray when that bothers anybody.
         public string Read(Transform eye,out Vector3 at,out int grade,out bool aimed)

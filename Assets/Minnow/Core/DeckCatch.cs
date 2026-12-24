@@ -48,7 +48,7 @@ namespace Minnow
             r.Phase=RodPhase.Swing;
             r.Timer=r.SlackMm=0;
             r.DepthMm=r.CrossPull=0;
-            r.Tension=r.Payout=0;r.SwimYaw=0; // Fresh, see Rod.Grade.
+            r.Tension=r.Payout=0;r.SwimYaw=0; // Fresh, see Rod.Fresh.
             r.Point=Deck.Socket(n)+new V(sign*.66f,.49f,0);
             deckSpeed[n]=new V(-sign*2.28f,2.42f,0);
         }
@@ -80,8 +80,8 @@ namespace Minnow
             return true;
         }
 
-        // Tells every screen the grade that LandFish would record now.
-        void Age(ref Rod r,int n){if(firstAir[n]!=0)r.SwimYaw=(byte)FishMark.GradeOf(Fishing.Hold.Clock-firstAir[n]+1);}
+        // Tells every screen how spoiled the fish is, percent, with the age that LandFish would record now.
+        void Age(ref Rod r,int n){if(firstAir[n]!=0)r.SwimYaw=(byte)(100-FishMark.FreshOf(Fishing.Hold.Clock-firstAir[n]+1));}
         void LandFish(ref Rod r,int n)
         {
             Fishing.Sound(n,FishImpact.Ice);
