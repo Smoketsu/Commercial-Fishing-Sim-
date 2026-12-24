@@ -73,7 +73,7 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 | `sunk` | How far each crew place has sunk, metres. The seventh is this player's own eyes |
 | `skiing`, `skiDown`, `skiAir`, `skiCaught` | What each place was doing in the last frame, to hear and see changes |
 | `skiTrophy`, `skiSelf` | Until when each place holds a fish up, and this player as drawn |
-| `skiSwing` | Which way the own rope pulled in the last frame, degrees from the bow. The view turns as much as it does, so the rope and hands stay in view |
+| `skiSwing` | Which way the own rope pulled in the last frame, degrees from the bow. The view turns as much as it does, so the rope and hands stay in view, but not while they are reeled in |
 | `skiTilt` | Lean of the own view, degrees. The movement slider in the F1 menu turns it down |
 | `skiers`, `skiWash` | The drawn boards and ropes, and the rush of water |
 | `Pieces`, `Low`, `Eye` | Straight pieces in a rope (8), and where the handle is from the eyes of a rider in the water, metres, and from the bar of the detailed handle to its eye (0.28) |
