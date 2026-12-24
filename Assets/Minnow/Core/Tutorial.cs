@@ -176,7 +176,7 @@ namespace Minnow
                     ()=>Deck.Socket(Baited(TunaRig.First)?TunaRig.Second:TunaRig.First),"Anchor first, or the bait trail washes away"),
                 new TutorialStep("Throw bait from the tub",()=>rig().Slick>=TunaRig.Enough || Got(TunaStage.Fight),tub,"A handful every second or two"),
                 new TutorialStep("Keep throwing until one bites",()=>Got(TunaStage.Fight),tub,""),
-                new TutorialStep("Clear the other line",()=>Got(TunaStage.Circle) || !Baited(Other()),()=>Deck.Socket(Other()),"Crossed lines cut each other"),
+                new TutorialStep("Clear the other line",()=>Got(TunaStage.Dart) || !Baited(Other()),()=>Deck.Socket(Other()),"Crossed lines cut each other"),
                 new TutorialStep("Take the rod",()=>Mine() || Got(TunaStage.Side),()=>Deck.Socket(On().Rod),"The boat follows the fish herself here"),
                 new TutorialStep("Wind while it rests",()=>Got(TunaStage.Circle)),
                 new TutorialStep("Wind while the rod lifts",()=>Got(TunaStage.Side),fact:"Any other time wears the line"),
@@ -212,6 +212,7 @@ namespace Minnow
             bool Clear()=>fouled && w.Readings.Blocked==0;
             bool Sealed()=>holed && !w.Risk.Water.Open(port);
             bool Hung()=>w.Readings.Plate(port)!=0 || Sealed(); // The plate is over the leak.
+            bool Patched()=>Player(w).Patch!=0 || Hung(); // The patch has been taken, or used.
             Func<V?> hatch=()=>w.Readings.Engineer!=0?null:Deck.Hatch+V.UnitY*Hand, // Neither marker covers the work once the player is at it.
                 leak=()=>Danger.Nearby(Player(w).Pos)==port?null:Danger.Seam(port)+V.UnitY*.6f;
             void Help(Frame hull)
@@ -221,12 +222,12 @@ namespace Minnow
                 w.Risk.Water.Left=Math.Min(w.Risk.Water.Left,Most); // Without this she would sink in little over a minute.
             }
             return new Tutorial(TutorialKind.Repairs,"Now start the pump at the hatch",new[]{
-                new TutorialStep("Open the stern hatch",()=>w.HatchOpen || Clear(),hatch,"Weed on the intake overheats the engine"),
+                new TutorialStep("Open the stern hatch",()=>w.HatchOpen || Patched(),hatch,"The intake and the patches are there"),
                 new TutorialStep("Pull out three strands",Clear,hatch,"The further it comes, the closer"),
-                new TutorialStep("Take a patch",()=>Player(w).Patch!=0 || Hung(),hatch,"She has sprung a leak to port"),
+                new TutorialStep("Take a patch",Patched,hatch,"She has sprung a leak to port"),
                 new TutorialStep("Hang it over the leak",Hung,leak,""),
                 new TutorialStep("Tighten all four bolts, twice",Sealed,leak,"Lean on it when a surge comes")},
-                Help,at=>at==1 && !w.HatchOpen && !Clear()?0:at==3 && Player(w).Patch==0 && !Hung()?2:at);
+                Help,at=>at>3 || Patched()?at:w.HatchOpen?Math.Min(at,2):0);
         }
         const int Most=1500;                          // Most water the repair lesson lets in on the port side, in the units of Bilge. She is slow from 2500 and goes down from 5000.
 
