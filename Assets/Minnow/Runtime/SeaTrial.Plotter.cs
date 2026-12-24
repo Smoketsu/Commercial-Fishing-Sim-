@@ -336,13 +336,14 @@ namespace Minnow
                 chart.Birds=reviewing?default:BirdsNow;chart.BirdTick=latest.Tick;
                 chart.Solo=!reviewing && CanDraw;chart.Track=chart.Solo?sim.Path:null;
                 var here=Region.Now.Id; // The boat's own region, put back after drawing.
+                UnityEngine.Profiling.Profiler.BeginSample("Draw chart"); // Name in Unity's profiler. Release builds leave it out.
                 try
                 {
                     if(reviewing)Region.Use(board.Contract.Region); // At the pier, borrow the contract's water for its chart.
                     chart.Draw(pose,p,reviewing?1260:latest.DayClock<=0?-1:(latest.DayClock+49)/50,
                         latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total+(board?.LoadCount??0),alert);
                 }
-                finally{Region.Use(here);}
+                finally{Region.Use(here);UnityEngine.Profiling.Profiler.EndSample();}
                 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if(full && inspect && !reviewing && net.IsHost && sim.Grounds!=null)
                     chart.Inspect(sim.Grounds,p,sim.Mate.MarkedId);
