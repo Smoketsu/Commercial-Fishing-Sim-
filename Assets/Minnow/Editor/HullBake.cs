@@ -10,7 +10,7 @@ namespace Minnow.Editor
     {
         // Increment when the procedural artwork changes. Cached PNGs keep subsequent
         // regenerations cheap. Importing as a normal map lets Unity choose platform packing.
-        const string Revision="04";
+        const string Revision="05";
         static string PathFor(string key,string channel)=>TrialBuilder.Dir+"/Wear-"+key+"-"+channel+".png";
         static Texture2D Load(string key,string channel)=>
             AssetDatabase.LoadAssetAtPath<Texture2D>(PathFor(key,channel));
@@ -163,18 +163,26 @@ namespace Minnow.Editor
             return root.transform;
         }
 
+        // Fittings modelled in Tools/Quay/minnow.py. Each is one mesh with one material. Written in boat metres, so they belong at the hull's origin.
+        static readonly string[] fittings={"MinnowMast","MinnowWindlass"};
+
         internal static void Build(ShipView view)
         {
+            foreach(string name in fittings) AstraModels.Place(name,view.hull,Vector3.zero);
+            // The life ring is loose, so it keeps an object of its own. Its model faces east and hangs facing the bow. ring: that object.
+            view.ring=new GameObject("Life ring").transform;
+            view.ring.SetParent(view.transform,false);
+            view.ring.localPosition=Deck.Rack.U();
+            AstraModels.Place("MinnowRing",view.ring,Vector3.zero,-90);
             foreach(string map in new[]{"Plating",Finishes.Decking,Finishes.Paper,Finishes.Tub,"Hardware",Finishes.Fender})
                 Prepare(map);
             var finishes=new Dictionary<string,Material>();
             foreach(var part in new Loft().Parts)
             {
-                bool loose=part.Key=="Life ring" || part.Key=="Cargo tote 01";
+                bool loose=part.Key=="Cargo tote 01";
                 var t=Bake(part.Key,part.Value,loose ? view.transform : view.hull,finishes);
                 switch(part.Key)
                 {
-                    case "Life ring": view.ring=t;break;
                     case "Cargo tote 01": view.tote=t;break;
                     case "Wheel": view.wheel=t;break;
                     case "Throttle": view.lever=t;break;

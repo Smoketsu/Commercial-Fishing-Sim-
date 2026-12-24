@@ -36,6 +36,21 @@ namespace Minnow.Editor
                 }
             }
         }
+        // Dome bolts round a window's frame. centre, u, v, outward: as given to Window.
+        void Bolts(V centre,V u,V v,V outward)
+        {
+            float w=u.Length(),h=v.Length();
+            void Head(float a,float b)
+            {
+                V p=centre+u*(a*(1-.026f/w))+v*(b*(1-.026f/h));
+                Pipe(Steel,p,p+outward*.004f,.0085f,8,.006f);
+            }
+            foreach(int s in Sides) for(int i=-1;i<=1;i++)
+            {
+                Head(i*.62f,s);
+                Head(s,i*.62f);
+            }
+        }
         void House()
         {
             Start("Pilothouse");
@@ -46,31 +61,61 @@ namespace Minnow.Editor
                 Box(Finishes.House,Deck.AftSide*s,.535f,.9f,Deck.AftPanel,1.07f,.12f);
                 Box(Finishes.House,Deck.AftSide*s,2.31f,.9f,Deck.AftPanel,.18f,.12f);
                 Window(P(Deck.AftSide*s,1.645f,.835f),X*(Deck.AftPanel/2),Y*.575f,-Z);
+                Bolts(P(Deck.AftSide*s,1.645f,.835f),X*(Deck.AftPanel/2),Y*.575f,-Z);
                 // Parallel angled mullions and a forward leaning windshield.
                 for(int i=0;i<3;i++)
+                {
                     Window(P(1.42f*s,1.645f,1.596667f+1.173333f*i),Z*.586667f,Y*.575f+Z*.16f,s*X);
+                    Bolts(P(1.42f*s,1.645f,1.596667f+1.173333f*i),Z*.586667f,Y*.575f+Z*.16f,s*X);
+                }
                 // This corner post stays 3 mm inside the 1.42 m skin, clear of the window seal in front of it.
                 Box(Finishes.House,1.36f*s,1.65f,.929f,.114f,1.19f,.155f);
                 Panel(Finishes.House,s*X,P(s*1.42f,1.07f,.86f),P(s*1.42f,2.22f,1.19f),
                     P(s*1.42f,2.22f,.84f),P(s*1.42f,1.07f,.84f));
                 // The door frame stands 2 mm proud of the wall end at DoorHalf, so the two do not flicker.
-                Box(Dark,(Deck.DoorHalf+.0315f)*s,1.19f,.9f,.067f,2.38f,.18f);
+                Bevel(Dark,(Deck.DoorHalf+.0315f)*s,1.19f,.9f,.067f,2.38f,.18f,.010f);
+                // Rubber seal down the edge of the frame, ending under the name board, and hinge bosses.
+                Bevel(Rubber,(Deck.DoorHalf+.006f)*s,1.125f,.803f,.014f,2.17f,.014f,.004f);
+                foreach(float y in new[]{.34f,1.19f,2.04f})
+                {
+                    Pipe(Steel,P((Deck.DoorHalf+.035f)*s,y-.05f,.800f),P((Deck.DoorHalf+.035f)*s,y+.05f,.800f),.014f,12);
+                    foreach(int j in Sides) Pipe(Plate,P((Deck.DoorHalf+.035f)*s,y+j*.056f,.800f),P((Deck.DoorHalf+.035f)*s,y+j*.050f,.800f),.017f,12);
+                }
                 Pipe(Light,P((Deck.DoorHalf+.082f)*s,.64f,.74f),P((Deck.DoorHalf+.082f)*s,1.42f,.74f),.026f);
                 foreach(float y in new[]{.64f,1.42f})
                     Pipe(Plate,P((Deck.DoorHalf+.082f)*s,y,.74f),P((Deck.DoorHalf+.082f)*s,y,.88f),.026f);
                 Pipe(Light,P(1.45f*s,.995f,.9f),P(1.45f*s,.995f,4.36f),.036f);
                 Box(Blue,1.421f*s,.924f,2.64f,.012f,.066f,3.42f);
-                Box(Plate,1.425f*s,.687f,1.53f,.017f,.42f,.84f);
-                for(int j=0;j<7;j++) Box(Dark,1.44f*s,.56f+.045f*j,1.53f,.03f,.021f,.7f);
+                // Engine-room vent: a framed plate with slanted louvres.
+                Bevel(Plate,1.426f*s,.687f,1.53f,.02f,.42f,.84f,.006f);
+                Box(Rubber,1.434f*s,.687f,1.53f,.012f,.33f,.70f);
+                foreach(int e in Sides) Bevel(Plate,1.444f*s,.687f,1.53f+e*.362f,.03f,.36f,.026f,.005f);
+                for(int j=0;j<8;j++)
+                    Beam(Plate,P(1.448f*s,.548f+.040f*j,1.53f),X*(.014f*s)-Y*.013f,X*(.0016f*s)+Y*.0018f,Z*.35f);
+                foreach(int e in Sides) foreach(int k in Sides)
+                    Pipe(Steel,P(1.435f*s,.687f+k*.19f,1.53f+e*.40f),P(1.443f*s,.687f+k*.19f,1.53f+e*.40f),.010f,6);
+                // Drip rail over the side windows, and the angle that covers the aft corner.
+                Pipe(Light,P(1.428f*s,2.262f,.86f),P(1.428f*s,2.262f,4.70f),.014f,10);
+                Bevel(Light,1.412f*s,.55f,.848f,.034f,1.04f,.034f,.008f);
                 // Roof catwalk rail and side lights.
                 for(int j=0;j<=4;j++)
-                    Pipe(Alloy,P(1.39f*s,2.52f,1.01f+j*.84f),P(1.39f*s,2.93f,1.01f+j*.84f),.023f);
+                {
+                    V post=P(1.39f*s,2.60f,1.01f+j*.84f);
+                    Pipe(Alloy,post-.08f*Y,post+.33f*Y,.021f);
+                    Pipe(Plate,post,post+.018f*Y,.042f,16,.034f);
+                    Pipe(Light,post+.29f*Y,post+.312f*Y,.021f,12,.030f);
+                }
                 Pipe(Alloy,P(1.39f*s,2.93f,1.01f),P(1.39f*s,2.93f,4.37f),.027f);
-                Box(Dark,1.45f*s,2.68f,3.51f,.23f,.22f,.46f);
-                Pipe(s<0 ? Red : Teal,P(1.557f*s,2.59f,3.57f),P(1.557f*s,2.764f,3.57f),.083f);
+                // Sidelight: a screened box, its lens between two caps.
+                Bevel(Dark,1.415f*s,2.69f,3.51f,.05f,.22f,.46f,.008f);
+                Bevel(Dark,1.52f*s,2.69f,3.292f,.19f,.22f,.022f,.006f);
+                Bevel(Dark,1.505f*s,2.588f,3.51f,.21f,.018f,.44f,.005f);
+                Pipe(s<0 ? Red : Teal,P(1.515f*s,2.60f,3.52f),P(1.515f*s,2.745f,3.52f),.066f,24);
+                Pipe(Dark,P(1.515f*s,2.745f,3.52f),P(1.515f*s,2.772f,3.52f),.078f,24,.060f);
+                Pipe(Dark,P(1.515f*s,2.597f,3.52f),P(1.515f*s,2.618f,3.52f),.078f,24);
             }
             Pipe(Alloy,P(-1.39f,2.93f,4.37f),P(1.39f,2.93f,4.37f),.027f);
-            Box(Finishes.House,0,.535f,4.32f,2.84f,1.07f,.114f);
+            Box(Finishes.House,0,.535f,4.32f,2.70f,1.07f,.114f);       // Between the side walls, so that no two faces share a plane.
             Box(Finishes.House,0,2.31f,4.64f,2.84f,.18f,.12f);
             Box(Finishes.House,0,2.31f,.9f,1.04f,.18f,.12f);
             for(int i=-1;i<=1;i++)
@@ -83,7 +128,7 @@ namespace Minnow.Editor
             InkFace(Blue,P(0,2.309f,.8015f),X*.755f,Y*.0875f,8,124,1008,110);
             Box(Steel,0,2.366f,2.68f,.94f,.065f,.244f);
             Box(White,0,2.329f,2.68f,.882f,.014f,.194f);
-            Box(Dark,-.81f,1.12f,1,.178f,.25f,.084f);
+            Bevel(Dark,-.81f,1.12f,1,.178f,.25f,.084f,.004f);
             Box(Gold,-.81f,1.14f,1.053f,.103f,.104f,.04f);
             InkFace(Dark,P(-.81f,1.12f,1.042f),-X*.089f,Y*.125f,312,358,112,144);
             Wipers();

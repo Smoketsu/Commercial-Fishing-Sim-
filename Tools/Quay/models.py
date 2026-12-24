@@ -3816,6 +3816,7 @@ BUDGET = {                                                   # texture width in 
     "ShipCrane": (2048, 26000), "ShipHauler": (2048, 20000), "ShipLanding": (1024, 12000), "ShipRack": (2048, 16000),
     "ShipDinette": (2048, 24000), "ShipGalley": (2048, 24000), "ShipChair": (1024, 14000), "ShipSettee": (1024, 9000), "ShipChartTable": (2048, 14000), "ShipEngineEnd": (2048, 24000),
     "ShipPotLine": (1024, 8000), "ShipPorthole": (512, 5000),
+    "MinnowMast": (2048, 30000), "MinnowWindlass": (1024, 14000), "MinnowRing": (512, 4500),
     "Lighthouse": (2048, 16000), "LightStore": (1024, 3000),
     **{f"House{size}{coat}": (1024, 6000) for size in ("Low", "Tall") for coat in ("Red", "Cedar", "Slate", "Pale")},
     "IceNetPost": (512, 3500), "IceNetBayA": (1024, 14000), "IceNetBayB": (1024, 14000), "IceNetHeapA": (1024, 14000), "IceNetHeapB": (1024, 15000),

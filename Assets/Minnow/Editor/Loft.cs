@@ -98,7 +98,6 @@ namespace Minnow.Editor
             Shell();
             House();
             Bridge();
-            Rig();
             WorkDeck();
             LooseGear();
             PersonalEffects();
@@ -172,9 +171,10 @@ namespace Minnow.Editor
             }
         }
 
-        // Radius may differ at the ends, e.g. swaged collars on the mast.
-        void Pipe(string paint,V a,V b,float r,int count=10,float end=-1)
+        // Radius may differ at the ends, e.g. swaged collars. count: sides, 0 for as many as its thickness needs to look round.
+        void Pipe(string paint,V a,V b,float r,int count=0,float end=-1)
         {
+            if(count==0) count=r<.02f ? 8 : r<.032f ? 12 : r<.06f ? 16 : 20;
             V axis=V.Normalize(b-a);
             V u=V.Normalize(V.Cross(axis,Abs(axis.Y)<.95f ? Y : Z)),v=V.Cross(axis,u);
             V Dir(int i)=>u*Cos(2*PI*i/count)+v*Sin(2*PI*i/count);

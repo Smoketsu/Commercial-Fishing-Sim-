@@ -18,8 +18,15 @@ namespace Minnow.Editor
             return key=="30617B" ? "" : "Hardware";
         }
         public static (int,int) Size(string map) => map switch {
-            Livery=>(1024,512), "Plating"=>(4096,1024), Decking=>(1024,2048), Fender=>(1024,512), _=>(1024,1024)
+            Livery=>(1024,512), "Plating"=>(4096,2048), Decking=>(2048,4096), Fender=>(1024,512), _=>(1024,1024)
         };
+
+        // The plating sheet, in metres. The hull's side lies along the top, y -1.1 to 1.0. The wheelhouse lies under it.
+        // Wide, High: size of the sheet. Low: its lowest y. HouseLow: where the wheelhouse's deck level lies.
+        // SideAt: z at the left edge of its side walls. AftAt, FrontAt, RoofAt: middle of those faces. RoofFit: how much the roof is shortened to fit.
+        const float Wide=14.6f,High=4.85f,Low=-3.85f,HouseLow=-3.8f,SideAt=.68f,AftAt=5.7f,FrontAt=8.8f,RoofAt=11.95f,RoofFit=.6f;
+        const float DeckWide=4.8f,DeckLong=13.1f,DeckMid=.95f;         // The deck sheet, metres, and the z of its middle. It reaches the foredeck.
+        static Vector2 Sheet(float u,float y)=>new Vector2(u/Wide,(y-Low)/High);
 
         // Boat-space mapping is baked at rest, including the loose and moving parts.
         public static Vector2 UV(string key,V p,V face)
@@ -35,23 +42,24 @@ namespace Minnow.Editor
             if(key==Shell)
             {
                 // Narrow horizontal returns on the transom need a separate projection.
-                if(n.Y>.999f) return new Vector2((3.7f+p.X)/20,(p.Z+6.8f)/5);
+                if(n.Y>.999f) return Sheet(3.7f+p.X,p.Z+5.7f);
                 float u=p.Z+5.8f;
                 if(p.Z>5) u+=.58f*(2.3f-Abs(p.X)); // develop the curve around the stem
                 if(p.Z< -5.39f && n.Z>n.X) u=3.7f+p.X;
-                return new Vector2(u/20,(p.Y+1.1f)/5);
+                return Sheet(u,p.Y);
             }
             if(key==House)
             {
-                float u=n.Y>n.X && n.Y>n.Z ? p.X+17 : n.Z>n.X ? p.X+17.3f : p.Z+14.55f;
-                float v=n.Y>n.X && n.Y>n.Z ? p.Z*.66f-.18f : p.Y;
-                return new Vector2(u/20,(v+1.1f)/5);
+                // Sides, aft wall, windshield wall and roof each have their own part of the sheet, so none repeats another's stains.
+                if(n.Y>n.X && n.Y>n.Z) return Sheet(RoofAt+p.X,HouseLow+.04f+(p.Z-.5f)*RoofFit);
+                if(n.Z>n.X) return Sheet((p.Z<2 ? AftAt : FrontAt)+p.X,HouseLow+p.Y);
+                return Sheet(p.Z-SideAt,HouseLow+p.Y);
             }
             if(key==Decking || key==Paper)
             {
                 // Fold the chart and tread UVs over the thin edges, avoiding zero-length tangents.
                 float x=p.X+(n.X>.99f ? p.Y : 0),z=p.Z+(n.Z>.99f ? p.Y : 0);
-                if(key==Decking) return new Vector2((x+3)/6,(z+6)/12);
+                if(key==Decking) return new Vector2((x+DeckWide/2)/DeckWide,(z-DeckMid)/DeckLong+.5f);
                 if(n.X>.99f) x=p.X*.8f+.2f*(-.829f)+p.Y-1.065f;
                 if(n.Z>.99f) z=p.Z*.8f+.2f*3.742f+p.Y-1.065f;
                 return new Vector2(Sat((x+1.176f)/.694f),Sat((z-3.421f)/.642f));
@@ -97,104 +105,159 @@ namespace Minnow.Editor
         static float Gap(float p,float pitch)=>Abs(p-pitch*Round(p/pitch));
         static float Sq(float x)=>x*x;
         static readonly V Salt=new V(224,223,211),Oxide=new V(94,61,38),Tar=new V(37,39,35);
+        // One texel of the welded aluminium. u, y: metres on the plating sheet, see Sheet.
+        // It is bare metal: broad cloudy oxide, a fine horizontal grain, thin dirt under every ledge and a few rust runs from steel fixings.
         static Coat Plating(float u,float y)
         {
-            bool cabin=u>15;
-            float x=u-5.8f;
-            float grain=Noise(u*207,y*205)-.5f;
-            float sheet=Field(x*1.45f,y*2.5f)-.5f;
-            float patina=Field(18*x,18*y)-.5f;
-            float brush=Noise(4*x,193*y)-.5f;
-            float drift=(Noise(x*6,y*8)-.5f)*.014f;
-            float streak=Field(x*22+drift,y*1.3f)-.5f;
-            float wear=patina+sheet*.64f+grain*.42f;
-            float shade=sheet*103+patina*81+grain*40+brush*32+streak*92;
-            var a=new Coat((cabin ? new V(173,175,171) : new V(142,149,150))+V.One*shade,
-                .77f+patina*.4f,.58f+wear*.43f,grain*.27f+brush*.19f+patina*.65f+sheet*6);
-            float seam=Gap(x,.9083333f);
+            bool cabin=y<-1.15f,roof=cabin && u>FrontAt+1.52f;
+            bool aft=cabin && !roof && u<AftAt+1.5f && u>AftAt-1.5f,front=cabin && !roof && !aft && u>FrontAt-1.6f;
+            // x: metres along the wall. Along z from amidships on the hull and sides, athwartships on the other faces.
+            float x=!cabin ? u-5.8f : roof ? u-RoofAt : aft ? u-AftAt : front ? u-FrontAt : u+SideAt;
+            if(cabin) y-=HouseLow;
+            float grain=Noise(u*283,y*283)-.5f;
+            float cloud=Field(u*.9f+3,y*1.1f)-.5f;
+            float bloom=Field(u*5.3f,y*6.1f+7)-.5f;
+            float speck=Field(u*41,y*41)-.5f;
+            float brush=Noise(u*7,y*260)-.5f;
+            float wear=bloom*.7f+speck*.5f+cloud*.35f;
+            float shade=cloud*38+bloom*34+speck*24+grain*13+brush*13;
+            var a=new Coat((cabin ? new V(186,189,186) : new V(163,170,172))+new V(shade,shade,shade*.96f),
+                .50f+bloom*.3f+speck*.2f,.52f+cloud*.2f-bloom*.22f+speck*.24f+grain*.1f,brush*.10f+speck*.22f+cloud*3.2f);
+            // Dark pits and long shallow scratches.
+            a.Layer(Ramp(.29f,.38f,speck+bloom*.25f)*.5f,new V(92,95,92),.45f,.3f,-.12f);
+            float scratch=Ramp(.79f,.86f,Field(u*2.1f,y*97)+grain*.05f)*Ramp(-.05f,.25f,bloom);
+            a.Layer(scratch*.55f,new V(205,208,204),.9f,.66f,-.10f);
+
             float sheer=.56f+.39f*Sat((x-1)/6.32f);
             float upper=cabin ? 2.42f : sheer;
             float belt=-.37f+.37f*Sq(Sat((x-1)/6.32f));
+            float drop=roof ? 9 : cabin && y<1.09f ? 1.09f-y : upper-y;     // metres under the ledge that water drips from
             if(!cabin)
             {
-                // Broken stripe, dock abrasion and anti-foul band.
+                Weld(ref a,Gap(x,.9083333f),y,shade,speck,.85f);
+                Weld(ref a,Abs(y-belt-.217f),x,shade,speck,.6f);
+                // Painted stripe with chipped edges, then boot top and anti-fouling.
                 float strip=Abs(y-belt-.059f);
-                float scrape=Field(x*2,y*87)+grain*.21f;
-                float enamel=Ramp(.061f,.055f,strip)*Ramp(-.36f,-.14f,wear-.13f*strip/.06f);
-                a.Layer(enamel,new V(220,78,24)+V.One*(shade*.69f),.085f,.45f,.26f);
-                a.Layer(Ramp(-.7f,-.738f,y+wear*.08f),new V(37,47,47)+V.One*shade*.52f,.2f,.58f);
-                float water=y+.681f+sheet*.253f+patina*.15f+grain*.071f;
-                a.Layer(Ramp(.179f,.012f,Abs(water))*.88f,new V(81,77,51)+V.One*shade,.24f,.67f,.68f);
-                a.Layer(Ramp(.055f,0,Abs(water-.066f))*Ramp(-.18f,.14f,wear),Salt,.13f,.32f,.45f);
+                float chip=Ramp(.17f,.24f,wear+.10f*strip/.06f);
+                float enamel=Ramp(.0605f,.0585f,strip)*(1-chip);
+                a.Layer(enamel,new V(206,76,30)+V.One*(shade*.55f),.03f,.46f,.16f);
+                a.Layer(Ramp(-.7f,-.712f,y+speck*.02f),new V(38,47,49)+V.One*shade*.6f,.05f,.34f,.1f);
+                float water=y+.681f+cloud*.16f+bloom*.10f;
+                a.Layer(Ramp(.17f,.02f,Abs(water)+speck*.05f)*.8f,new V(77,75,50)+V.One*shade*.9f,.06f,.42f,.4f);
+                a.Layer(Ramp(.045f,0,Abs(water-.10f)+speck*.05f)*Ramp(-.1f,.2f,bloom)*.7f,Salt,.05f,.3f,.25f);
                 float fender=Min(Abs(x+4.15f),Abs(x-.71f));
-                float black=Ramp(.32f,.04f,fender+wear*.15f)*Ramp(.61f,.22f,Abs(y+.14f));
-                a.Layer(black*(.65f+brush),Tar,.09f,.46f);
-                float hit=Ramp(.67f,.82f,scrape)*Ramp(.54f,.14f,Abs(y+.19f));
-                a.Layer(hit,new V(188,185,172)+V.One*shade,.76f,.72f,-.53f);
-                // Vertical weld beads and burnish to either side.
-                a.Layer(Ramp(.032f,.006f,seam)*.56f,new V(82,83,80),.61f,.54f);
-                // Overlapping weld ripples follow the actual frame pitch. The narrow
-                // ground shoulders stay brighter than the surrounding sheet.
-                float ripple=.5f+.5f*Cos((y+seam*.55f)*314+1.7f*patina);
-                float bead=Ramp(.012f,.004f,seam+grain*.003f-ripple*.002f);
-                a.Layer(bead,new V(175,175,165)+V.One*(shade*.52f+34*ripple),.76f,.67f,1.55f+ripple*.96f);
-                float weld=Abs(y-belt-.217f);
-                a.Layer(Ramp(.016f,.004f,weld+patina*.012f),new V(154,155,149)+V.One*shade,.74f,.61f,1.14f);
+                float black=Ramp(.36f,.05f,fender+bloom*.2f)*Ramp(.55f,.2f,Abs(y+.14f));
+                a.Layer(black*(.42f+brush*.5f+bloom*.4f),Tar,.09f,.4f);
+                // Dock rash along the bilge: bright, level scores.
+                float rash=Ramp(.63f,.74f,Field(u*1.7f,y*71)+grain*.09f)*Ramp(.42f,.12f,Abs(y+.13f));
+                a.Layer(rash*.8f,new V(190,193,190)+V.One*shade*.4f,.86f,.64f,-.3f);
             }
-            // Mineral veil and narrow runs below the cap, window sill and dissimilar fixings.
-            float drop=cabin && y<1.09f ? 1.09f-y : upper-y;
-            float tracks=Field((x+drift*.48f)*54,y*2.74f);
-            float chalk=wear*.37f+tracks*.64f+streak*.33f+.29f*Ramp(.89f,0,drop);
-            a.Layer(Ramp(.51f,.83f,chalk)*.89f,Salt,.04f,.25f,.39f);
-            float dist=cabin ? Gap(x-.26f,1.17333f) : seam;
-            float run=Abs(dist+drift+.009f*patina);
-            float age=Hash((int)Round(cabin ? (x-.26f)/1.17333f : x/.908333f),17);
-            float depth=Ramp(.33f+age*1.02f,.02f,drop+patina*.38f)*(.25f+.69f*age);
-            float drip=Ramp(.098f,.004f,run+wear*.076f)*depth;
-            a.Layer(drip*(.57f+tracks),Oxide+V.One*shade*.45f,.07f,.26f,.52f);
-            a.Layer(Ramp(.023f,.003f,run)*depth*1.35f,new V(142,78,37)+V.One*shade,.12f,.32f,.33f);
+            else if(roof) Weld(ref a,Gap(x,1.05f),y,shade,speck,.5f);
+            else
+            {
+                Weld(ref a,Abs(y-1.03f),x,shade,speck,.45f);                 // the coaming's top edge
+                if(!aft && !front) Weld(ref a,Gap(x-.42f,1.1733f),y,shade,speck,y<1.09f ? .5f:0);
+            }
+
+            // Thin grey runs of dirt and chalk below the ledge, each with its own length.
+            float lane=u*23+(Noise(u*3,y*5)-.5f)*.7f;
+            int id=(int)Floor(lane);
+            float side=Abs(lane-id-.5f)*2,own=Hash(id,cabin ? 5:3);
+            float length=(.12f+.75f*own*own)*(cabin ? .9f:.75f);
+            float run=Ramp(1,.1f,side)*Ramp(length,length*.15f,drop)*Ramp(.35f,.95f,own)*Ramp(-.25f,.2f,bloom+cloud)*Ramp(-.01f,.015f,drop);
+            a.Layer(run*.5f,own>.55f ? new V(88,87,78) : Salt,.3f,.34f,.05f);
+            a.Layer(Ramp(.11f,0,drop)*Ramp(-.02f,.004f,drop)*(.45f+speck),new V(86,87,80),.3f,.3f);
+
+            // Rust starts at steel fixings: near the hull's frames, and at the window corners on the house. Few of them, no two alike.
+            // pitch: metres between fixings. from: where the first one is. age: 0 new, 1 rusty. reach: length of its run.
+            // Each run is three threads that wander and thin out, so it never looks ruled.
+            float pitch=!cabin ? .9083333f : aft ? .8f : front ? .94667f : 1.17333f;
+            float from=!cabin ? .11f : aft ? .21f : front ? .47334f : 1.01f;
+            int fixing=(int)Round((x-from)/pitch),kind=cabin ? aft ? 43 : front ? 29 : 71 : 17;
+            float age=Hash(fixing,kind),far=x-from-pitch*fixing-(Hash(fixing,kind+1)-.5f)*(cabin ? .05f:.5f);
+            float drip=0;
+            // A broad brown bloom round each rusty fixing, thinning downward.
+            float halo=roof ? 0 : Ramp(.10f,.0f,Abs(far)+bloom*.06f)*Ramp(.5f*age,.0f,drop+speck*.1f)*Ramp(-.01f,.005f,drop)*Ramp(.35f,.9f,age);
+            a.Layer(halo*.45f,new V(132,104,76)+V.One*shade*.6f,.2f,.32f);
+            if(!roof && age>.25f)
+                for(int i=0;i<3;i++)
+                {
+                    float h=Hash(fixing*3+i,kind+2),reach=(.10f+.65f*(age-.25f))*(i==0 ? 1.2f : .3f+.7f*h);
+                    float thread=Abs(far-(i==0 ? 0 : (h-.5f)*.05f)-(Noise(i*9+fixing,drop*7)-.5f)*.02f*Sat(drop*6));
+                    float thin=(i==0 ? .010f:.005f)*(1-.6f*Sat(drop/reach));
+                    drip=Max(drip,Ramp(thin*1.9f,thin*.4f,thread+speck*.006f)*Ramp(reach,reach*.25f,drop+bloom*.16f)*Ramp(-.01f,.005f,drop)*(i==0 ? 1:.65f));
+                }
+            a.Layer(drip*.8f,new V(134,88,54)+V.One*shade*.5f,.12f,.3f,.1f);
+            a.Layer(drip*drip*Ramp(.3f,0,drop)*.6f,new V(98,58,34),.1f,.26f,.1f);
+
             if(!cabin)
             {
                 // Drainage follows the physical mouths rather than an unrelated repeat.
                 float port=10;
                 for(int i=0;i<Loft.Drains;i++) port=Min(port,Abs(x-Loft.Ports[i]));
-                float drops=Ramp(.028f,-.014f,y)*Ramp(-.66f,-.14f,y+wear*.24f);
-                float wet=drops*Ramp(.197f,.132f,port+drift+wear*.047f);
-                a.Layer(wet*.67f,a.c*.61f,.42f,.85f);
-                float tail=Abs(port-.147f+drift);
-                a.Layer(drops*Ramp(.048f,.004f,tail+patina*.04f),Oxide+V.One*shade,.09f,.37f,.25f);
-                a.Layer(drops*Ramp(.011f,.002f,Abs(port-.187f)+drift)*.58f,Salt,.05f,.25f,.28f);
+                float below=Ramp(.02f,-.02f,y)*Ramp(-.68f,-.2f,y+bloom*.2f);
+                float wet=below*Ramp(.19f,.13f,port+bloom*.06f);
+                a.Layer(wet*.5f,a.c*.68f,.5f,.8f);
+                a.Layer(below*Ramp(.022f,.002f,Abs(port-.15f-(Noise(u*5,y*11)-.5f)*.03f)+speck*.02f)*Ramp(-.6f,-.05f,y+bloom*.5f)*.5f,new V(120,80,52)+V.One*shade*.5f,.1f,.35f,.15f);
             }
-            a.Layer(Ramp(.35f,.53f,wear)*.66f,Salt,.25f,.32f,.29f);
-            a.Layer(Ramp(-.33f,-.58f,wear)*.71f,Oxide,.13f,.28f,-.48f);
-            a.ao=1-.39f*Ramp(.095f,.016f,Abs(drop))-.14f*drip;
+            if(roof)
+            {
+                // Rain dries in flat grey patches and gulls leave their mark.
+                a.Layer(Ramp(-.02f,.22f,cloud+bloom*.5f)*.4f,new V(120,124,118),.4f,.28f,.05f);
+                a.Layer(Ramp(.71f,.76f,Field(u*3.1f+50,y*3.4f))*Ramp(-.2f,.1f,speck)*.8f,new V(222,222,210),0,.2f,.3f);
+            }
+            a.ao=1-.42f*Ramp(.075f,.0f,Abs(drop))-.12f*run;
             a.c*=a.ao;
             return a;
         }
+        // A weld bead with its scorched edges. off: metres from its middle. along: metres along it. strong: how much it shows, 0 to 1.
+        static void Weld(ref Coat a,float off,float along,float shade,float speck,float strong)
+        {
+            if(off>.05f || strong<=0) return;
+            a.Layer(Ramp(.045f,.010f,off+speck*.012f)*.42f*strong,new V(104,100,92)+V.One*shade*.5f,.6f,.44f);
+            float ripple=.5f+.5f*Cos((along+off*.6f)*560);               // one scale of the bead every 11 mm
+            float bead=Ramp(.0085f,.0055f,off);
+            a.Layer(bead*strong,new V(158,161,158)+V.One*(shade*.4f+26*ripple-10),.8f,.56f,(1.1f+ripple*.5f)*strong);
+        }
 
+        // One texel of the chequer-plate deck. x, z: metres from amidships.
+        // Raised lozenges, worn bright where people walk, over dark grime. Plates meet in welds.
         static Coat Deck(float x,float z)
         {
-            float grit=Noise(162*x,163*z)-.5f;
-            float fleck=Field(25*x,25*z)-.5f;
-            float patch=Field(2*x,2*z)-.5f;
-            float wear=patch+fleck*.81f+grit*.41f;
-            float lane=Ramp(.93f,.15f,Abs(x)+patch*.75f);
+            float grit=Noise(283*x,281*z)-.5f;
+            float fleck=Field(31*x,31*z)-.5f;
+            float patch=Field(1.7f*x+9,1.7f*z)-.5f;
+            float bloom=Field(6*x,6*z+5)-.5f;
+            float wear=patch*.8f+bloom*.7f+fleck*.4f;
+            // walked: 1 on the paths down the middle and through the door, 0 along the bulwarks.
+            float walked=Sat(Ramp(1.75f,.35f,Abs(x)+patch*.9f)*(.75f+bloom));
             float joint=Min(Gap(z+.24f,1.37f),Gap(x+.58f,1.16f));
             float edge=Min(2.19f-Abs(x),z+5.39f);
             float hatch=Abs(Max(Abs(x)-.52f,Abs(z+3.33f)-.50f));
-            float muck=Ramp(.4f,.06f,Min(edge,hatch)+wear*.23f);
-            float wet=Ramp(.11f,.26f,wear*.4f+patch*.57f+edge*(-.06f)+.12f);
-            float scrape=Ramp(.7f,.83f,Field(67*x+17*z,2*z)+grit*.18f);
-            float value=29*lane+65*grit+96*fleck+141*patch-36*muck-32*wet;
-            var a=new Coat(new V(78,91,89)+V.One*value,.23f,.34f+wet*.52f+.19f*lane+fleck*.5f,grit*1.31f+fleck*.96f);
-            float grip=Max(0,1-Min(Sq(Gap(x+z,.102f)/.014f)+Sq(Gap(x-z,.102f)/.043f),
-                Sq(Gap(x+z+.051f,.102f)/.043f)+Sq(Gap(x-z+.051f,.102f)/.014f)));
-            a.Layer(grip*.78f,new V(153,157,151)+V.One*value*.5f,.72f,.59f,1.65f);
-            a.Layer(scrape*.81f,new V(145,150,144),.68f,.63f,-.61f);
-            a.Layer(Ramp(.051f,.007f,joint+fleck*.045f)*.67f,Oxide,.22f,.42f);
-            a.Layer(Ramp(.012f,.004f,joint),Tar,.08f,.43f,-2);
-            a.Layer(Ramp(-.18f,-.48f,wear)*muck,Oxide,.18f,.51f);
-            a.ao=1-.36f*muck;
+            float muck=Ramp(.26f,.0f,Min(edge,hatch)+wear*.3f);
+            float wet=Ramp(.05f,.16f,patch*.7f+bloom*.35f-walked*.08f);
+            float value=grit*15+fleck*26+bloom*26+patch*30-16*muck;
+            var a=new Coat(new V(86,94,95)+V.One*value,.42f,.34f+fleck*.2f+wet*.2f,grit*.2f+fleck*.25f);
+            // Lozenges 34 by 11 mm, alternately along either diagonal, 1.6 mm high.
+            const float cell=.0305f;
+            int i=(int)Floor(x/cell),j=(int)Floor(z/cell);
+            float px=x-(i+.5f)*cell,pz=z-(j+.5f)*cell;
+            float turn=((i+j)&1)==0 ? .70710678f:-.70710678f;
+            float along=(px+pz*Sign(turn))*.70710678f,across=(pz-px*Sign(turn))*.70710678f;
+            float body=Sq(along/.0168f)+Sq(across/.0058f);
+            float rise=Ramp(1,.45f,body);
+            float polish=rise*Sat(.28f+.72f*walked+fleck*.7f+bloom*.5f);
+            a.h+=rise*1.6f;
+            a.Layer(rise*.35f,new V(122,129,129)+V.One*value*.5f,.6f,.45f);
+            a.Layer(polish*.7f,new V(178,184,183)+V.One*value*.4f,.86f,.63f);
+            a.Layer((1-rise)*Ramp(2.6f,1.05f,body)*(.35f+.2f*muck),new V(48,52,50),.2f,.25f);       // dirt packed round each lozenge
+            a.Layer(muck*Ramp(-.05f,.2f,bloom+fleck*.5f)*.45f,new V(92,76,55)+V.One*value*.5f,.1f,.22f,.2f);
+            a.Layer(Ramp(.055f,.012f,joint+fleck*.03f)*.34f,new V(98,84,68)+V.One*value*.4f,.3f,.35f);
+            Weld(ref a,joint,x+z,value,fleck,.45f);
+            float scrape=Ramp(.75f,.82f,Field(53*x+13*z,2*z)+grit*.08f);
+            a.Layer(scrape*(.25f+rise*.5f),new V(190,194,192),.9f,.66f,-.1f);
+            a.ao=1-.28f*muck-.12f*(1-rise)*Ramp(2.6f,1.05f,body);
+            a.c*=a.ao;
             return a;
         }
         static Coat RubberFloat(float u,float v)
@@ -273,8 +336,8 @@ namespace Minnow.Editor
                     {
                         float u=(i+.5f)/Width;
                         Coat a=key switch {
-                            "Plating"=>Plating(20*u,5*v-1.1f),
-                            Decking=>Deck(6*u-3,12*v-6), Paper=>Chart(u,v),
+                            "Plating"=>Plating(Wide*u,High*v+Low),
+                            Decking=>Deck(DeckWide*(u-.5f),DeckMid+DeckLong*(v-.5f)), Paper=>Chart(u,v),
                             Fender=>RubberFloat(u,v), Tub=>Resin(u,v), _=>Hardware(u,v)
                         };
                         int pixel=i+j*Width;
@@ -283,7 +346,7 @@ namespace Minnow.Editor
                         Write(Mask,pixel,new V(a.metal,a.ao,1)*255,a.smooth*255);
                     }
                 });
-                float span=key=="Plating" ? 20 : key==Decking ? 6 : 1.85f;
+                float span=key=="Plating" ? Wide : key==Decking ? DeckWide : 1.85f;
                 float slope=Width/(2000*span);
                 Parallel.For(0,Height,j=>{
                     for(int i=0;i<Width;i++)
