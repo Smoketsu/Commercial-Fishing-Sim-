@@ -21,9 +21,9 @@ namespace Minnow
         /// <summary>What it catches. The ad shows each one with its price.</summary>
         public static MarketFish[] Catches(Installation item)=>item switch
         {
-            Installation.Net=>new[]{MarketFish.Mackerel,MarketFish.Herring}, // And salmon, once The Sounding opens.
+            Installation.Net=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Salmon},
             Installation.LineKit=>new[]{MarketFish.Cod,MarketFish.Halibut},
-            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp,MarketFish.Pollock},Installation.Northbound=>new[]{MarketFish.JonahCrab,MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
+            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp,MarketFish.Pollock,MarketFish.Salmon},Installation.Northbound=>new[]{MarketFish.JonahCrab,MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
         };
         /// <summary>Why the shop does not sell an item now, or null when it does. b: the company.</summary>
         public static string Closed(Company b,Installation item)
@@ -34,6 +34,7 @@ namespace Minnow
             int cleared=b.Period-(b.Stage==TripStage.Cleared?0:1); // Contracts finished so far.
             if(cleared<Commercial.Opens(item))return $"After contract {Commercial.Opens(item)}";
             if(!Commercial.Allowed(item,cleared,b.Trade.Owns))return item is Installation.Net or Installation.LineKit?"Only fits Tin Minnow":"Needs the Blue Heron";
+            if(b.Trade.Strands(b,item))return "Finish this contract first";
             return "After the next payday";
         }
         public static string Fish(MarketFish fish)=>fish==MarketFish.KingCrab?"King crab":fish==MarketFish.JonahCrab?"Jonah crab":fish.ToString();

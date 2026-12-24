@@ -78,7 +78,7 @@ In `Watch`, `Valves` is that state and `tune` is the same without rounding. For 
 | `settled` | | Time when they walk again |
 | `EngineFace` | | Point the player looks at, metres on the boat. On the Northbound it is inside the front of the engine |
 | `bangFrom`, `bangWay` | | Where the smoke starts and the way it spreads. On the bigger boats a player gets it in the face, 0.8 m ahead and across the view. Everybody else sees it at the engine |
-| `bangPale` | 0.55 or 0 | Brightness of the smoke on the screen, whatever the daylight. Pale for the players on the bigger boats and for everybody on the Northbound, whose engine rooms are dark. 0 is black soot in daylight. The shader calls it `_Pale` |
+| `bangPale` | 0.55 or 0 | Brightness of the smoke on the screen, whatever the daylight. Pale for the players on the bigger boats and for everybody on the Northbound, whose engine rooms are dark. 0 is black soot in daylight, which stays as dark at night (the shader's limit of 0.6). The shader calls it `_Pale` |
 | `wide`, `share` | | Metres the smoke spreads to either side, and how much of the daylight the black soot gets: less on the Blue Heron |
 | `PuffTime`, `Puffs` | 1.6, 7 | Seconds that smoke stays, and soft balls of it, drawn by `Resources/Vices/BackfireSmoke.shader` |
 | `tuneSeen`, `tuneShared` | | Last state received, and last one sent |
@@ -88,7 +88,7 @@ In `Watch`, `Valves` is that state and `tune` is the same without rounding. For 
 | `tappedAt`, `struckAt`, `slipAt`, `bangAt` | | Times of the last press and hit in each lane, of the last bad note and of the last backfire |
 | `tuneGauge`, `tuneRoad`, `tuneRing`, `tuneWheels` | | Pictures of the gauge, the road, a ring and each lane's note |
 | `puffs`, `soot` | | The smoke and its paint |
-| `Protocol` | 398, commercial 399, test company 402, practices 400 to 408 | Everybody needs the same build |
+| `Protocol` | 409, commercial 410, test company 413, practices 411 to 419 | Everybody needs the same build |
 
 In `TuneDial`, `Size` (170) and `Wheel` (96) are the widths of the gauge and a note, `Turn` (80) the degrees from straight up to either end of the gauge, `RoadWide` (400) and `RoadTall` (420) the size of the road, `Line` (360) how far down it the rings are, `Lane` (86) the width of a lane there, `Flat` (0.62) how flat a wheel lies, and `Away` (1.6) how fast things shrink with distance.
 

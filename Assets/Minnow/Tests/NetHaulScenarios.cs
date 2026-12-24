@@ -413,6 +413,50 @@ namespace Minnow
             Check(start>=first && b.Kit.All.Count==0 && b.Rig.Keep==0,"net can come home");
         }
 
+        // Five places taken, three herring in the sixth box and a fourth iced in the day's last tick. The full box is paid once.
+        // In the game an armful is iced by a request, which comes between two ticks, so inside the last one this is a check of the rules only.
+        static void NetLastTick()
+        {
+            // inside: iced after the crew's last tick, instead of just before it. early: part-full boxes are closed as the last tick starts, as they once were.
+            foreach(var (inside,early) in new[]{(false,false),(true,false),(true,true)})
+            {
+                string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N")); // The company's save.
+                try
+                {
+                    var p=new Payday(Company.Test(),b=>PortCodec.Save(file,b),1);p.Join(Guid.NewGuid(),"A",1);
+                    Check(p.TestGear(Installation.Net,true) && p.Depart(1,p.Book.Revision),"sails "+p.Error);
+                    var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();b.Order(NetOrder.Release);
+                    b.W.Fishing.Hold=RodLoad(5).Hold;               // Five boxes of rod fish.
+                    b.W.Fishing.Hold.Clock=Harbor.DayTicks-3000;    // The last minute of the day.
+                    b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Scoop),"scoop");
+                    b.Until(()=>b.Kit.Lift==NetHaul.LiftTicks && MathF.Abs(b.Kit.Sway)>NetHaul.Steady && MathF.Abs(b.Kit.Sway)<=.3f,900,"swinging a little");
+                    Check(b.Kit.Request(2,HaulAct.Tip) && b.Kit.Count(Berth.Deck)==1 && b.Kit.Request(2,HaulAct.Take) && b.Kit.Held(1)==3,"three in hand, one on deck");
+                    b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"three iced");
+                    b.Stand(1,b.Kit.All.First(f=>f.At==Berth.Deck).Spot);Check(b.Kit.Request(2,HaulAct.Pick),"the fourth");
+                    b.Stand(1,ChestFeet);
+                    while(Harbor.DayTicks-p.Left<b.W.Fishing.Hold.Clock)p.Tick(default);
+                    void Stow(bool seal)=>b.Kit.Stow(box=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref b.W.Fishing,box),seal);
+                    bool iced=false,over=false; // iced: the fourth herring got into the box. over: the day has ended.
+                    while(!over)
+                    {
+                        bool last=p.Left==1; // This is tick 63,000.
+                        if(last && !inside)iced=b.Kit.Request(2,HaulAct.Ice);
+                        Stow(early && last);b.Step();
+                        if(last && inside)iced=b.Kit.Request(2,HaulAct.Ice);
+                        over=p.Tick(b.W.Fishing,Loss.None,()=>{Stow(true);return b.W.Fishing;});
+                    }
+                    int box=p.Book.Last.Gross-Harbor.Secured(b.W.Fishing.Hold,true); // Dollars for the sixth box.
+                    string what=$"iced inside the tick {inside}, closed early {early}: ${box}";
+                    Check(p.Book.Last.Ticks==Harbor.DayTicks && p.Book.Last.Late && b.Kit.Boxes==1 && iced==!early,"one sixth box, "+what);
+                    Check(early?box<75:box==75,what); // $150 at the late price.
+                    Check(p.Pay(1,p.Book.Revision,new[]{0}),"paid "+p.Error);
+                    var back=PortCodec.Load(file); // The same company, opened again.
+                    Check((back.Last.Gross,back.Banked,back.Cash)==(p.Book.Last.Gross,p.Book.Banked,p.Book.Cash) && back.Cash==200+back.Last.Gross,"the same after a reload, "+what);
+                }
+                finally {foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
+            }
+        }
+
         // Herring come with the net only. Rods cannot catch them, and mackerel stay as they were.
         static void NetHerringStock()
         {

@@ -1,6 +1,6 @@
 # The Sounding
 
-The last region, for contract six onward. **Status:** only its map exists. It is not in `Region.All`, so no contract can go there, and no code outside its own check uses it. Its look comes first.
+The last region, for contract six onward. **Status:** open. Its contracts are offered from contract six, for as long as a company goes on.
 
 It is **Seward, Alaska**, at true size: one real commercial fishing port, with nothing mixed in from other places. The first version mixed the Bay of Fundy, Newfoundland and Seward, and looked strange. Its three art rounds are in the history of this file's branch.
 
@@ -66,7 +66,7 @@ The harbor itself is [SoundingArt.cs](../Assets/Minnow/Core/SoundingArt.cs), mod
 
 ## In the game
 
-`RegionId.TheSounding` is 5 (4 is kept for the White Shelf). It is closed: set `Open=true` on its row in [Region.cs](../Assets/Minnow/Core/Region.cs) to offer it from contract six. Its fish are herring, cod and halibut, with pollock for the rods. `Share` is 85, a guess until crews have sailed it.
+`RegionId.TheSounding` is 5 (4 is kept for the White Shelf). It is offered from contract six. To close it, remove `Open=true` from its row in [Region.cs](../Assets/Minnow/Core/Region.cs). Its fish are herring, cod, halibut and salmon, with pollock for the rods. `Share` is 85, a guess until crews have sailed it.
 
 [SoundingMap.cs](../Assets/Minnow/Core/SoundingMap.cs) turns the chart into water a boat sails in:
 

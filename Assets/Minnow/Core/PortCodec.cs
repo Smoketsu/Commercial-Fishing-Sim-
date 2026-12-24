@@ -4,6 +4,8 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
+// Lets the edit mode tests build companies and older saves that the shop no longer allows.
+[assembly:System.Runtime.CompilerServices.InternalsVisibleTo("Minnow.Tests")]
 namespace Minnow
 {
     public static partial class PortCodec

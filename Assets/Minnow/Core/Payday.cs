@@ -261,7 +261,10 @@ namespace Minnow
             if(!Live(actor,trip,lines) || !Book.Tied || !Harbor.Safe(pose,rank)) return false;
             return Settle(state,false,Loss.None);
         }
-        public bool Tick(Fishery state,Loss disaster=Loss.None)
+        // One tick at sea. True when the day has just ended. state: the rod fish aboard. disaster: how the trip was lost, or None.
+        // last: called once when time runs out, just before the sale. It books what was finished in this same tick and returns the rod fish again,
+        // because booking changes them.
+        public bool Tick(Fishery state,Loss disaster=Loss.None,Func<Fishery> last=null)
         {
             if(Frozen || Book.Stage!=TripStage.Sailing) return false;
             Left--;
@@ -271,7 +274,9 @@ namespace Minnow
             }
             // Loss on the deadline takes precedence over a half-price tow.
             if(disaster!=Loss.None) return Settle(state,false,disaster);
-            return Left==0 && Settle(state,true,Loss.None);
+            if(Left!=0)return false;
+            if(last!=null)state=last();
+            return Settle(state,true,Loss.None);
         }
         bool Settle(Fishery state,bool late,Loss disaster)
         {

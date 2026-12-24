@@ -34,9 +34,9 @@ The host decides everything. The hard stop travels as the run button (`Buttons.S
 | `Snapshot.Anchored` | Runtime/CrewPeer.cs | The state sent to every player. It fills a spare byte, so the message keeps its size |
 | `Vessel.HoldLines` | Runtime/Vessel.cs | The hold itself, the same spring that holds the boat at the pier |
 | `cable`, `paid` | Runtime/ShipView.cs | The rope at the bow, and the share of it that is out, 0 to 1 |
-| `Protocol`, `TestProtocol` | Runtime/SeaTrial.cs | 398 ordinary, 399 commercial, 402 test company. All players need the same build |
+| `Protocol`, `TestProtocol` | Runtime/SeaTrial.cs | 409 ordinary, 410 commercial, 413 test company. All players need the same build |
 
-In this joined version the practice modes have new numbers too, 400 to 408, because friends already have an older build that would otherwise be let in.
+In this joined version the practice modes have new numbers too, 411 to 419, because friends already have an older build that would otherwise be let in.
 
 ## Checks
 

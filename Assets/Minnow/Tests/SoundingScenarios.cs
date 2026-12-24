@@ -34,7 +34,7 @@ namespace Minnow
         static void SoundingRegion()
         {
             var map=SoundingMap.Map;
-            Check(Region.Of(RegionId.TheSounding).Code==SoundingMap.Id && !Region.Of(RegionId.TheSounding).Open,"closed, and the same name as its chart");
+            Check(Region.Of(RegionId.TheSounding).Code==SoundingMap.Id && Region.Of(RegionId.TheSounding).Open,"open, and the same name as its chart");
             try
             {
                 Region.Use(RegionId.TheSounding);

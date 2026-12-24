@@ -251,10 +251,9 @@ namespace Minnow
                     NetRigView.Part(puffs,PrimitiveType.Quad,soot,Vector3.zero,Vector3.one).GetComponent<Renderer>().SetPropertyBlock(place);
                 }
             }
-            var foam=ocean.contact?ocean.contact.Foam:null;    // The boat's white water, which already has the daylight worked out.
-            if(foam)
+            var day=ocean.contact?ocean.contact.SmokeLight:Vector4.zero; // Colour, and in w the fog.
+            if(day!=Vector4.zero)
             {
-                var day=foam.GetVector("_FoamLight");         // Colour, and in w the fog.
                 float share=Deck.Pick(1,.3f,1);                // Extra dark against the Blue Heron's pale walls.
                 soot.SetVector("_FoamLight",new Vector4(day.x*share,day.y*share,day.z*share,day.w));
             }

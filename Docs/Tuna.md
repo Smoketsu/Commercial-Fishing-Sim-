@@ -88,6 +88,7 @@ Grounds and rules, in [Tuna.cs](../Assets/Minnow/Core/Tuna.cs):
 | `AtRail(at, n)` | 1.8 m out | Whether someone stands close enough to the rail to throw. Crouched or farther in, the rail is in the way and nobody can throw. Gaffing, roping and cutting need the same place |
 | `Held(n)` | 4.6 m out | Where a harpooned or gaffed fish lies. Nearer, the bulwark hides it from short players |
 | `Hang(n, nose)`, `steep` | .8 rad | The middle of a fish tied to the rail by its tail, the way it points, and how steeply it hangs |
+| `Lift(at, aim, reach)`: `gap`, `along` | at most .45 m | How far a pole is raised to pass over the top rail. `gap`: metres out to the rail, `along`: how much of it each metre of pole covers |
 | `Slide(up, tilt)` | sill at z −5.6, 40° | Where the fish is on its way in through the stern gate. `up`: 0 to 1, `tilt`: how far its nose hangs down |
 | `Alone` | 400 | Ticks after which the one with the gaff can also rope the tail |
 | `BleedTicks`, `TowLeast`, `TowMost` | 3000, 1, 6 kn | Ticks to bleed out lying still, and the speeds at which it takes a third |
@@ -114,11 +115,12 @@ Screen and network:
 | `TunaState`, `Bytes` | TunaGuide.cs | The whole state in 68 bytes. Sent at once after a change, and ten times a second in between |
 | `TunaGuide.Find`, `Step` | TunaGuide.cs | The words in the middle of the screen with what E, R and G do, and the tip at the top right |
 | `TunaGuide.Over`, `Warn`, `Soon` = 15000 | TunaGuide.cs | Whether a sale or the end of the day would lose the fish, the warning about it, and how many ticks before the end it comes up |
-| `lose` | SeaTrial.DeckHud.cs | ", lose the tuna" in the sell prompt while a fish is over the side |
+| `TunaGuide.Sale(stage)`, `fish` | TunaGuide.cs, SeaTrial.DeckHud.cs | ", lose the tuna" in the sell prompt while a fish is over the side, and " plus deck tuna" while one lies unpacked on deck. The price shown leaves that one out, and the sale pays for it |
+| `TunaState.Bled` | TunaGuide.cs | How far it has bled, at most .99 until it has bled out, on the host's screen and on a guest's |
 | `OceanBench.Model.Pivot` | Tools/Checks | The anchor holds the model's origin, as in Unity, instead of her centre of mass |
 | `OceanBench.Anchored`: `knock`, `sea`, `load`, `angle`, `peak`, `over` | Tools/Checks | Measures the anchored boat in waves: rogue waves or not, which sea, how she is loaded, where the waves come from, her fastest speed in knots and the ticks above `Calm` |
 | `tuna`, `tunaSeen`, `TunaNow` | SeaTrial.Tuna.cs | The host's gear, the last state received, and that state when it belongs to this trip |
-| `tunaPractice`, `HostTunaTrial`, `TunaPracticeProtocol` = 408 | SeaTrial.Tuna.cs, SeaTrial.cs | The practice, starting it, and its network version |
+| `tunaPractice`, `HostTunaTrial`, `TunaPracticeProtocol` = 419 | SeaTrial.Tuna.cs, SeaTrial.cs | The practice, starting it, and its network version |
 | `TunaOrderRpc`, `TunaChangeRpc`, `TunaMotionRpc` | CrewPeer.cs | An order to the host, a state that must arrive, and one that may be lost |
 | `sentTuna`, `tunaHeard`, `nextRatchet` | SeaTrial.Tuna.cs | The stage last sent, the state at the last sound, and when the reel clicks next |
 | `Way(at)`, `AloneAboard` | SeaTrial.Tuna.cs | The fish's side of the boat in words, and whether nobody else is aboard |
@@ -130,9 +132,11 @@ Screen and network:
 | `start`, `splash`, `aim`, `stuck` | TunaView.cs | Where the flight started, where a miss meets the water, the way it points, and its middle in the fish |
 | `wait`, `sudden`, `ease` | TunaView.cs | The fish stays put until the harpoon lands, it was not on screen before, and the share of the way it moves in this frame |
 | `links`, `HaulRope`, `heave` | TunaView.cs | The straight pieces of the tail rope, drawing it through every hand on it, and whose turn it is: 0 the left hand in front, 1 the right |
-| `Rope`, `RopeWay` | TunaView.cs | Whether this player is on the tail rope, and the way it runs from their hands |
+| `Bar`, `BarWay` | TunaView.cs | Whether this player's hands are round the tail rope, the harpoon or the gaff, and the way it runs from them |
+| `Hand(slot, target)`: `from`, `facing`, `to`, `front` | TunaView.cs | Puts a pole in both hands of a crew slot. Their eyes or chest, the way they face, what the pole points at, and the left hand |
+| `head`, `look` | TunaView.cs | Where the gaff holds, and the way a pole points |
 | `RopeFingers(side, up, way)`, `HoldRope` | ShipView.cs | Which way fingers reach across the rope, and putting both hands of a crewmate round it |
-| `ahead` | SeaTrial.Squid.cs, `LineHands` | Where the body faces. On the rod and the rope it turns with the head, up to 60 degrees |
+| `ahead` | SeaTrial.Squid.cs, `LineHands` | Where the body faces. On the rod, the rope and a pole it turns with the head, up to 90 degrees |
 | `thrown` | SeaTrial.Tuna.cs | The caption that waits until the harpoon lands |
 | `Heap(seed)`, `heaps`, `count` = 120 | TunaView.cs | A load of crushed ice on the fish, from the broken pieces of Ice Strait. `seed`: which of the two shapes. `count`: pieces in it |
 | `IceTray`, `loads`, `Tray`, `grips` | TunaView.cs | The fish tray filled with ice, one for each crew member, whether this player carries one, and where their hands hold it |
@@ -148,6 +152,7 @@ Screen and network:
 - An older build cannot open a save with tuna in it, and cannot join a newer one.
 - There is no tutorial yet. The tips at the top right lead through the trip.
 - No sharks come for a hooked tuna, though real ones do. Every tuna is over the legal length.
+- A tuna hooked in the first four minutes of the day and not bled out loses less than a full grade, because its hook time can't go below 0. Mending that would change the save.
 - A new tuna can bite in the same place at once. The school does not leave after a fight.
 
 ## At anchor in waves
@@ -173,6 +178,7 @@ The harpooned fish and the one tied to the rail are checked too, for each eye he
 - **The harpoon flies** to the fish in about a third of a second, sticks in it, and the fish is then pulled in. A miss goes into the water and is pulled back.
 - **Cut the gills** and **Let it bleed:** the fish hangs from the rail by its tail, out into the water, and its head and gills are in view.
 - **Hauling:** the rope runs from the tail through both hands of everyone who pulls, also your own, and down to the deck.
+- **The harpoon and the gaff** lie in both hands, on your own screen and on the others', and pass over the rail.
 - **The angler's sleeves** stay out of the middle of the screen, also when looking at whoever throws the harpoon.
 
 - **At anchor in waves:** the bait builds up, and the tuna stays beside the boat.

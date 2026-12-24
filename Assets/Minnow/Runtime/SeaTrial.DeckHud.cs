@@ -214,9 +214,9 @@ namespace Minnow
             }
             if(board.Lines==0 || !inside || !Harbor.Safe(f,DockSkill))return null;
             if(!board.Tied)return "M  Tie up";
-            string lose=TunaNow is {} fish && TunaGuide.Over(fish.Stage)?", lose the tuna":null; // The sale goes ahead without it.
-            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{lose}     Let go to stop";
-            return Time.unscaledTime<cancelledUntil?"Sale stopped     Hold H  Try again":$"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{lose??", end day"}     M  Cast off";
+            string fish=TunaNow is {} t?TunaGuide.Sale(t.Stage):null; // What the sale does with a tuna that isn't packed.
+            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{fish}     Let go to stop";
+            return Time.unscaledTime<cancelledUntil?"Sale stopped     Hold H  Try again":$"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{fish??", end day"}     M  Cast off";
         }
     }
 }

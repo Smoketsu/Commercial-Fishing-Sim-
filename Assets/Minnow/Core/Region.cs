@@ -49,12 +49,10 @@ namespace Minnow
             new Region{Id=RegionId.IceStrait,Code="q4.ice-strait.01",Name="Ice Strait",From=4,Open=true,Share=80,
                 Fish=new[]{MarketFish.Pollock,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Freezing}},
-            // Closed until its scenery has been seen in the game.
-            new Region{Id=RegionId.WhiteShelf,Code="q5.white-shelf.01",Name="White Shelf",From=5,Share=80,
+            new Region{Id=RegionId.WhiteShelf,Code="q5.white-shelf.01",Name="White Shelf",From=5,Open=true,Share=80,
                 Fish=new[]{MarketFish.KingCrab},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Rough}},
-            // Closed until it has been tried in the game.
-            new Region{Id=RegionId.TheSounding,Code="q6.the-sounding.02",Name="The Sounding",From=6,Share=85,
+            new Region{Id=RegionId.TheSounding,Code="q6.the-sounding.02",Name="The Sounding",From=6,Open=true,Share=85,
                 Fish=new[]{MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.Salmon},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled,TripWeather.Rough}},
         };

@@ -183,7 +183,10 @@ namespace Minnow
                     {
                         if(world.At(j).Id!=r.Owner) continue;
                         var body=view.sailors[j];
-                        grip.position=body.TransformPoint(new Vector3(.11f,1.22f,.42f));
+                        var figure=view.Figure(j);
+                        float high=figure?Mathf.Clamp(figure.Shoulder-.05f,1.02f,1.22f):1.22f; // Height of the right hand: below the face, and above the rail for the smallest body.
+                        float low=(1.22f-high)/.2f;     // 0 for a tall body to 1 for the smallest, which holds the rod out to its side and nearer, clear of its face and the rail.
+                        grip.position=body.TransformPoint(new Vector3(.11f+.13f*low,high,.42f-.04f*low));
                         view.HoldRod(j,grip,grip.TransformPoint(pose.Left.U()),grip.position);
                         break;
                     }

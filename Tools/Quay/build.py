@@ -28,7 +28,8 @@ def one(folder, name):
     out = folder / name
     out.mkdir(parents=True, exist_ok=True)
     script = out / "script.py"                               # one file, as build.py expects
-    script.write_text(source + f"\n{name}()\n", encoding="utf-8")
+    ring = os.environ.get("RING", "TinMinnow")               # whose name MinnowRing gets
+    script.write_text(source + f"\nRING = {ring!r}\n{name}()\n", encoding="utf-8")
     build.photograph = lambda *a: None                       # the scene pictures show more than single views
     build.main(script, out, name, budget, size)
     subprocess.run([sys.executable, str(ASTRA / "shrink.py"), str(folder), f"{name}={size}"], check=True)

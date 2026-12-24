@@ -188,8 +188,12 @@ namespace Minnow
             if(!bankMap && Region.Water is SoundingMap)
             {
                 int x=East(SalmonRun.Stream),y=North(SalmonRun.Stream),r=(int)(SalmonRun.Closed*Zoom); // Water closed to nets round the salmon stream.
-                Arc(x,y,r,Hot,4);
-                Text("CLOSED TO NETS",Math.Clamp(x,X+70,R-70),Math.Clamp(y,Y+60,B-20),13,Hot,130,true);
+                float dx=x-Math.Clamp(x,X,R),dy=y-Math.Clamp(y,Y,B); // From the nearest point of the visible chart to the stream, pixels.
+                if(dx*dx+dy*dy<=(float)r*r) // The label keeps inside the chart, so without this it would stand over open water.
+                {
+                    Arc(x,y,r,Hot,4);
+                    Text("CLOSED TO NETS",Math.Clamp(x,X+70,R-70),Math.Clamp(y,Y+60,B-20),13,Hot,130,true);
+                }
             }
             V port=Harbor.Berth;
             int bx=East(port),by=North(port);
