@@ -87,7 +87,7 @@ namespace Minnow
                     var haul=Trail.Prize(s);
                     bool pair=haul==Haul.Boot && odd[i]; // The second one of a pair.
                     if(haul==Haul.Boot)odd[i]=!odd[i];
-                    Spot(haul==Haul.Boot?"Boot":haul==Haul.Pants?"Splash":"Fish1",s.Pos+V.UnitY,.7f);
+                    Spot(haul==Haul.Boot?"Thud":haul==Haul.Pants?"Splash":"Fish1",s.Pos+V.UnitY,.7f);
                     string what=pair?"The other boot!":Trail.Name(haul);
                     if(s.Id==Me)Caption(what,1.8f);
                     else if((s.World(display.Hull)-eyes.transform.position.N()).LengthSquared()<225)Caption(NameOf(s.Id)+" · "+what,1.8f);
