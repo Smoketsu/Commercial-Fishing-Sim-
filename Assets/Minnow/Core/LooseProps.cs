@@ -7,25 +7,28 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // Mugs, plates and other small things that slide and fall when the boat lurches.
-    // Every screen works this out for itself from the motion of the boat it draws, so nothing goes over the network and
-    // two players may see the same mug in different places. Nothing in the game may depend on where they lie.
+    // The host works this out from the motion of the boat it draws, and tells the guests, who only show it: see LooseProps.Share.cs.
+    // So everybody sees the same mug in the same place. Nothing in the game may depend on where they lie.
+    // A mug or plate that reaches the floor breaks and is gone. Anything else lies there for a few seconds and is gone too.
     // Places are deck metres: +X starboard, +Y up, +Z forward.
-    public sealed class LooseProps
+    public sealed partial class LooseProps
     {
         const float G=9.81f;                 // Gravity, m/s2.
         const float Longest=.02f;            // Longest step, seconds. A slow frame is cut into several.
         const float Moving=.75f;             // Friction of a thing that slides, as a share of what holds it still.
         const float Tip=.36f;                // Sideways pull, as a share of the weight, that throws a thing over any raised edge. Trial.
         const float Drop=.1f;                // A fall higher than this turns a mug over, metres.
+        const float Lies=4;                  // How long a thing that does not break lies on the floor before it is gone, seconds. Trial.
         const float Clear=1.5f;              // How fast a thing is pushed out of something solid, m/s.
 
         // One kind of thing. Part: its mesh in LooseGear, or its own object on Tin Minnow. Radius, Height: its size, metres.
         // Grip: the slope it holds on to, as sideways pull over weight. Flat: it never lies on its side. Nest: how high the next thing stands on it, metres, or 0.
+        // Breaks: it breaks on the floor.
         public readonly struct Kind
         {
-            public readonly string Part;public readonly float Radius,Height,Grip,Nest;public readonly bool Flat;
-            public Kind(string part,float radius,float height,float grip,bool flat=false,float nest=0)
-            {Part=part;Radius=radius;Height=height;Grip=grip;Flat=flat;Nest=nest;}
+            public readonly string Part;public readonly float Radius,Height,Grip,Nest;public readonly bool Flat,Breaks;
+            public Kind(string part,float radius,float height,float grip,bool flat=false,float nest=0,bool breaks=false)
+            {Part=part;Radius=radius;Height=height;Grip=grip;Flat=flat;Nest=nest;Breaks=breaks;}
         }
         // Something solid, such as a table top or a cupboard. Left to Fore: its edges. Low, Top: its underside and its top.
         // Lip: height of the raised edge round the top.
@@ -39,13 +42,14 @@ namespace Minnow
         // One thing now. Kind: what it is. Home, Turned: its place, the middle of its foot, and heading in radians when all is tidy.
         // At: its middle. Speed: m/s. Way: heading it falls toward. Lean: 0 upright, a quarter turn on its side. Spin: turn about its own axis.
         // Fallen: it goes to its side. Over: it is crossing a raised edge.
+        // Down: seconds since it reached the floor, or 0. Gone: it broke or was cleared away, and is back in its place in port.
         public struct Prop
         {
-            public Kind Kind;public V Home,At,Speed;public float Turned,Way,Lean,Spin;public bool Fallen,Over;
+            public Kind Kind;public V Home,At,Speed;public float Turned,Way,Lean,Spin,Down;public bool Fallen,Over,Gone;
             public Q Turn=>Q.CreateFromYawPitchRoll(Way,Lean,0)*Q.CreateFromAxisAngle(V.UnitY,Spin);
             public V Foot=>At-V.Transform(V.UnitY*(Kind.Height/2),Turn);          // Where its mesh has its origin.
             internal float Reach=>Kind.Flat?Kind.Height/2:Kind.Height/2*Cos(Lean)+Kind.Radius*Sin(Lean); // From its middle down to what it stands on.
-            internal void Tidy(){At=Home+V.UnitY*(Kind.Height/2);Speed=V.Zero;Way=Turned;Lean=Spin=0;Fallen=Over=false;}
+            internal void Tidy(){At=Home+V.UnitY*(Kind.Height/2);Speed=V.Zero;Way=Turned;Lean=Spin=Down=0;Fallen=Over=Gone=false;}
         }
         // A closed room with its things. Walls: its floor and the four walls, as a slab whose top is the floor. Solids: furniture.
         public sealed class Room
@@ -63,13 +67,14 @@ namespace Minnow
                 foreach(var p in Props)least=Min(least,p.Kind.Grip);
                 Tidy();
             }
+            public float Floor=>walls.Top;           // Height of the floor, metres.
             // Whether p is between the walls and above the floor.
             public bool Holds(in Prop p)=>walls.Under(p.At) && p.At.Y-p.Reach>walls.Top-.01f;
             public void Tidy(){for(int i=0;i<Props.Length;i++)Props[i].Tidy();still=true;known=false;}
 
-            // hull: the boat as drawn, with its speeds. dt: seconds since the last frame. landed: told where a thing hits something, and how fast.
+            // hull: the boat as drawn, with its speeds. dt: seconds since the last frame.
             // Returns whether anything moved.
-            public bool Step(Frame hull,float dt,Action<V,float> landed=null)
+            public bool Step(Frame hull,float dt)
             {
                 if(dt<=0)return false;
                 V speed=hull.At(hull.World(new V((walls.Left+walls.Right)/2,walls.Top+1,(walls.Aft+walls.Fore)/2)));
@@ -79,10 +84,10 @@ namespace Minnow
                 V rush=(now-last)/dt;last=now;       // Acceleration of the room.
                 pull+=(rush-pull)*near;
                 float most=pull.Length();if(most>6)pull*=6/most;
-                return Slide(V.Transform(-V.UnitY*G-pull,Q.Conjugate(hull.Rotation)),dt,landed);
+                return Slide(V.Transform(-V.UnitY*G-pull,Q.Conjugate(hull.Rotation)),dt);
             }
             // felt: what the things feel as gravity, m/s2, deck axes. The rest: see Step.
-            public bool Slide(V felt,float dt,Action<V,float> landed=null)
+            public bool Slide(V felt,float dt)
             {
                 float weight=Max(1,-felt.Y),side=Sqrt(felt.X*felt.X+felt.Z*felt.Z); // Pull down on the deck and along it.
                 if(still && side<=least*weight)return false;                        // The usual case. It costs nothing.
@@ -91,7 +96,7 @@ namespace Minnow
                 still=true;
                 for(int n=0;n<steps;n++)
                     for(int i=0;i<Props.Length;i++)
-                        if(Move(ref Props[i],i,felt,weight,dt/steps,landed))still=false;
+                        if(!Props[i].Gone && Move(ref Props[i],i,felt,weight,dt/steps))still=false;
                 return true;
             }
             // Highest thing under p that it can stand on, its foot at height foot. on: the piece of furniture, or -1.
@@ -103,7 +108,7 @@ namespace Minnow
                 for(int k=0;k<Props.Length;k++)
                 {
                     ref var q=ref Props[k];
-                    if(k==self || q.Kind.Nest==0 || !On(p,q))continue;
+                    if(k==self || q.Gone || q.Kind.Nest==0 || !On(p,q))continue;
                     float top=q.At.Y-q.Reach+q.Kind.Nest;
                     if(top>best && top<=foot+.006f){best=top;on=-1;}
                 }
@@ -111,7 +116,7 @@ namespace Minnow
             }
             static bool On(in Prop p,in Prop q)=>Square(p.At.X-q.At.X)+Square(p.At.Z-q.At.Z)<Square(q.Kind.Radius*.6f); // Is p over the middle of q?
             static float Square(float x)=>x*x;
-            bool Move(ref Prop p,int self,V felt,float weight,float dt,Action<V,float> landed)
+            bool Move(ref Prop p,int self,V felt,float weight,float dt)
             {
                 bool turns=Settle(ref p,dt);
                 float foot=p.At.Y-p.Reach,ground=Ground(p,self,foot,out int on);
@@ -127,9 +132,14 @@ namespace Minnow
                 }
                 else
                 {
+                    if(ground<walls.Top+.1f)                                         // The floor, or something flat on it.
+                    {
+                        p.Down+=dt;
+                        if(p.Kind.Breaks || p.Down>Lies){p.At.Y+=ground-foot;p.Gone=true;return true;}
+                    }
                     if(p.Speed.Y<0)
                     {
-                        if(p.Speed.Y<-.7f){landed?.Invoke(p.At,-p.Speed.Y);p.Speed*=new V(.7f,-.25f,.7f);}
+                        if(p.Speed.Y<-.7f)p.Speed*=new V(.7f,-.25f,.7f);
                         else p.Speed.Y=0;
                     }
                     p.At.Y+=ground-foot;
@@ -141,7 +151,7 @@ namespace Minnow
                         if(p.Speed.Length()<.02f && along.Length()<=p.Kind.Grip*weight)
                         {
                             p.Speed=V.Zero;
-                            if(!turns)return false;
+                            if(!turns)return p.Down>0;                               // On the floor its time still runs.
                         }
                         else
                         {
@@ -208,7 +218,7 @@ namespace Minnow
                 for(int k=0;k<Props.Length;k++)
                 {
                     ref var q=ref Props[k];
-                    if(k==self || q.At.Y-q.Reach>=head-.003f || q.At.Y+q.Reach<=foot+.003f || On(p,q) || On(q,p))continue;
+                    if(k==self || q.Gone || q.At.Y-q.Reach>=head-.003f || q.At.Y+q.Reach<=foot+.003f || On(p,q) || On(q,p))continue;
                     var gap=new V(p.At.X-q.At.X,0,p.At.Z-q.At.Z);
                     float far=gap.Length(),deep=r+q.Kind.Radius-far;                 // How far apart, and how far into each other, metres.
                     if(deep<=0 || far<.001f)continue;
@@ -230,11 +240,12 @@ namespace Minnow
         public readonly Room[] Rooms;
         LooseProps(params Room[] rooms)=>Rooms=rooms;
         // Puts everything back in its place, as the crew does in port.
-        public void Tidy(){foreach(var room in Rooms)room.Tidy();}
-        public bool Step(Frame hull,float dt,Action<V,float> landed=null)
+        public void Tidy(){foreach(var room in Rooms)room.Tidy();aims=null;Fresh=Quiet=false;}
+        public bool Step(Frame hull,float dt)
         {
             bool moved=false;
-            foreach(var room in Rooms)moved|=room.Step(hull,dt,landed);
+            foreach(var room in Rooms)moved|=room.Step(hull,dt);
+            Fresh|=moved;
             return moved;
         }
 
@@ -246,8 +257,8 @@ namespace Minnow
         static LooseProps Northbound()
         {
             // Sizes of the models in LooseGear, Tools/Quay/models.py.
-            Kind Mug(string colour)=>new Kind("Mug"+colour,.045f,.1f,.17f);
-            Kind plate=new Kind("Plate",.111f,.018f,.15f,true,.011f),fork=new Kind("Fork",.012f,.003f,.19f,true),knife=new Kind("Knife",.012f,.003f,.18f,true),
+            Kind Mug(string colour)=>new Kind("Mug"+colour,.045f,.1f,.17f,breaks:true);
+            Kind plate=new Kind("Plate",.111f,.018f,.15f,true,.011f,true),fork=new Kind("Fork",.012f,.003f,.19f,true),knife=new Kind("Knife",.012f,.003f,.18f,true),
                 flask=new Kind("Flask",.046f,.29f,.18f),book=new Kind("LooseGear",.12f,.013f,.21f,true,.013f),pencil=new Kind("Pencil",.004f,.0072f,.16f,true);
             const float m=NorthboundHull.Mid,b=NorthboundHull.Bridge;                // Rooms are written in model metres, forward from the transom.
             // Left, right, aft, forward, underside, top, raised edge. Measured from Tools/Quay/models.py and the walking map.
@@ -294,7 +305,7 @@ namespace Minnow
                 new[]{-1.25f,-.5f,4.02f,4.32f,1.06f,1.45f},                           // the chart board,
                 new[]{-.44f,1.27f,3.33f,4.32f,1.06f,1.45f}};                          // and the gauges, throttle and radio.
             return new LooseProps(new Room(-1.3f,1.3f,.96f,4.32f,0,console,new List<Prop>{
-                Put(new Kind("Coffee mug",.053f,.115f,.2f),-.562f,1.082f,3.567f),
+                Put(new Kind("Coffee mug",.053f,.115f,.2f,breaks:true),-.562f,1.082f,3.567f),
                 Put(new Kind("Vacuum flask",.061f,.334f,.24f),-1.18f,1.102f,3.774f)}));
         }
     }

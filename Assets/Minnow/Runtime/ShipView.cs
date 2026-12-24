@@ -209,8 +209,9 @@ namespace Minnow
         }
         readonly LooseView[] loose=new LooseView[3];             // Things that slide and fall, by Deck.Boat. Made on first use. The Blue Heron's place stays empty.
         // Lets the mugs, plates and the like of the boat that sails slide with her. frame: the boat as drawn, with her speeds. dt: seconds since the last frame.
-        // tidy: put them all back instead. landed: told where one hits something, deck metres, and how fast.
-        public void ShowLoose(Frame frame,float dt,bool tidy,System.Action<System.Numerics.Vector3,float> landed)
+        // tidy: put them all back instead. host: this game decides where they go. Otherwise ReadLoose does.
+        // landed: told where one reaches the floor, deck metres, and whether it breaks.
+        public void ShowLoose(Frame frame,float dt,bool tidy,bool host,System.Action<System.Numerics.Vector3,bool> landed)
         {
             int boat=(int)Deck.Boat;
             if(loose[boat]==null)
@@ -220,8 +221,12 @@ namespace Minnow
                 loose[boat]=new LooseView(LooseProps.Aboard(Deck.Boat),Deck.Big?gear.Find("LooseGear"):null,Deck.Big?crabber.Root:hull);
             }
             if(tidy)loose[boat].Tidy();
-            else loose[boat].Step(frame,dt,landed);
+            else loose[boat].Step(frame,dt,host,landed);
         }
+        // Those of the boat that sails, or null.
+        public LooseProps Loose=>loose[(int)Deck.Boat]?.Props;
+        // Guest. data: from LooseProps.Write on the host.
+        public void ReadLoose(byte[] data)=>loose[(int)Deck.Boat]?.Read(data);
         // blows: every mark on the Northbound's hull, or null.
         public void ShowDents(HullBlows blows)=>crabber?.Dents.Show(blows);
         [Range(0,1.5f),Tooltip("Tin Minnow wheel and gauge lighting in low light. Set to zero to compare.")]

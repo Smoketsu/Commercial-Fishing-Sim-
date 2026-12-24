@@ -23,6 +23,7 @@ Nobody has judged these by ear yet. The takes were picked from their description
 | Dice roll | Six seconds of engine | `Dice` |
 | A beer is opened, a cigarette lit | A latch, a wiper blade | `Can`, `Lighter` |
 | Rock paper scissors slap | A fish hitting the deck | `Smack0` or `Smack1`. The same one can play twice in a row |
+| A mug or plate breaks on the floor in a storm | A latch | `Smash` |
 | Anchor dropped or raised | Silent | `AnchorChain` |
 | Engine on the two big boats | Same as Tin Minnow | Same recording, slower and deeper |
 

@@ -369,6 +369,7 @@ namespace Minnow
             ShareTuning();
             ShareLookout();
             ShareJunk();
+            ShareLoose();
             ShareVices(pose);
         }
 
