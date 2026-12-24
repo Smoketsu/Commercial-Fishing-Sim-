@@ -866,17 +866,12 @@ for s in (1, -1):
 
         # Front board guides sit immediately behind the aisle-facing posts.
         for d in (-1, 1):
-            box((s * 1.145, yc + d * 0.308, -1.476),
+            box((s * 1.138, yc + d * 0.317, -1.476),
                 (0.039, 0.018, 1.416), DARK, 0.9)
 
         # Slightly different working arrangements in the twelve pens.
-        # The boards sit on the bearer angles, inside their retaining flanges.
+        # No shelf boards: the game's fish boxes stand on the bearer angles.
         pattern = (index + (0 if s == 1 else 2)) % 4
-        tiers = ((0, 1, 3), (0, 2), (0, 1, 2), (0, 2, 3))[pattern]
-        for k in tiers:
-            z = shelf_levels[k]
-            box((s * 1.660, yc, z + 0.038),
-                (1.041, 0.634, 0.027), WOODX, 0.92, 0.004, 0)
 
         # Paired cross boards are slotted into the end channels.
         # Alternating heights keep the upper shelves accessible.
@@ -1155,16 +1150,6 @@ for s in (1, -1):
             for z in (-1.235, -1.307):
                 bolt((s * 1.041, yc - 0.330, z),
                      (-s, 0, 0), 0.009, 0.0055, DARK, 1.0)
-
-# Short rolled shelf-edge protectors on exposed working tiers.
-for s in (1, -1):
-    for index, yc in enumerate(bay_centres[s]):
-        pattern = (index + (0 if s == 1 else 2)) % 4
-        tiers = ((0, 1, 3), (0, 2), (0, 1, 2), (0, 2, 3))[pattern]
-        for k in tiers:
-            if available(28):
-                box((s * 1.142, yc, shelf_levels[k] + 0.037),
-                    (0.017, 0.625, 0.034), ALLOY, 1.0, 0.003, 1)
 
 # Ladder rung socket reinforcements.
 for cx, cy, rails in ladders:
