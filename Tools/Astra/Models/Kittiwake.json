@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Black-legged kittiwake, adult: 0.40 m long, 0.98 m span. Parts: body in flight, Move_LeftWing, Move_RightWing, Move_Sitting. Reshaped by script from the finished HerringGull, no Astra request.",
+  "tris": 6400,
+  "stats": {
+    "triangles": 6140,
+    "width_m": 0.98,
+    "depth_m": 0.419,
+    "height_m": 0.671,
+    "base_z_m": -0.627,
+    "texture_used": 0.601
+  },
+  "by_hand": "Reshaped and recoloured by script from the finished herring gull."
+}

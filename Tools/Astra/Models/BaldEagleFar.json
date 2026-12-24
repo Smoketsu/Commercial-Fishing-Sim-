@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "The light bald eagle for the distance: body, LeftWing, RightWing, 498 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished BaldEagle, no Astra request.",
+  "made": "The light bald eagle for the distance: body, LeftWing, RightWing, 498 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished BaldEagle, no Astra request.",
+  "tris": 510,
+  "stats": {
+    "triangles": 498,
+    "parts": {
+      "body": 210,
+      "LeftWing": 144,
+      "RightWing": 144
+    }
+  }
+}
