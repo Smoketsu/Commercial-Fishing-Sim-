@@ -121,6 +121,11 @@ def unwrap(body, size):
         width = metres[part].sum() / (math.pi * max(length, 1e-6))      # diameter if the part were a rod
         share[part] = np.clip(width / .02, .35, 1)           # rods of 2 cm and more, and all panels, get full detail
 
+    if "detail" in mesh.attributes:                          # a script may give faces that are hardly seen less, 0 to 1
+        wish = np.empty(len(corners), np.float32)
+        mesh.attributes["detail"].data.foreach_get("value", wish)
+        share *= np.where(wish > 0, np.clip(wish, .1, 1), 1)  # 0: a part that said nothing
+
     area = np.empty(len(corners))                            # texture area of each face
     for f, c in enumerate(corners):
         a, b = flat[c], np.roll(flat[c], 1, 0)
@@ -140,7 +145,7 @@ def unwrap(body, size):
     row = math.ceil(math.sqrt(len(pieces)))                  # pieces per row while they are kept apart for packing
     for i, piece in enumerate(pieces):
         c = np.concatenate([corners[f] for f in piece])
-        flat[c] = (flat[c] - flat[c].min(0)) * share[piece[0]] + (i % row * 2, i // row * 2)
+        flat[c] = (flat[c] - flat[c].min(0)) * np.average(share[piece], weights=metres[piece] + 1e-12) + (i % row * 2, i // row * 2)
     mesh.uv_layers[0].data.foreach_set("uv", flat.ravel())
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.select_all(action="SELECT")
@@ -324,6 +329,7 @@ def main(script, folder, name, budget, size):
     graph = bpy.context.evaluated_depsgraph_get()            # scene with modifiers applied
     parts = []                                               # plain mesh copies in world space
     pivots = {}                                              # moving part's name -> its origin in metres
+    places = {}                                              # parts baked standing apart -> where they belong
     for item in list(scene.objects):
         if item.type not in {"MESH", "CURVE", "SURFACE", "FONT"} or item.hide_render:
             continue
@@ -338,6 +344,8 @@ def main(script, folder, name, budget, size):
         parts.append(bpy.data.objects.new(item.name, mesh))
         if item.name.startswith(MOVING):
             pivots[item.name[len(MOVING):]] = item.matrix_world.translation.copy()
+            if "place" in item:                              # e.g. a second pose that shares the origin
+                places[item.name[len(MOVING):]] = Vector(item["place"])
             mark = mesh.attributes.new(item.name, "BOOLEAN", "FACE")     # survives joining, for detach()
             mark.data.foreach_set("value", [True] * len(mesh.polygons))
     if len(parts) == len(pivots):
@@ -378,10 +386,15 @@ def main(script, folder, name, budget, size):
         detach(body, pivots)
         for part in body.children:
             part.select_set(True)
+            if part.name in places:
+                part.location = places[part.name]
     # These axes bring Blender's front (-Y) into Unity as forward (+Z), at scale 1 with no rotation.
     bpy.ops.export_scene.fbx(filepath=str(folder / f"{name}.fbx"), use_selection=True, object_types={"MESH"},
                              axis_forward="-Z", axis_up="Y", bake_space_transform=True,
                              apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", use_tspace=True)
+    for part in body.children:                               # photographed apart, as it was baked
+        if part.name in places:
+            part.location = pivots[part.name]
     photograph(low, high, folder)
     size_m = high - low                                      # width, depth and height in metres
     (folder / "stats.json").write_text(json.dumps({
