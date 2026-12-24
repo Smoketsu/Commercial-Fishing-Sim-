@@ -53,7 +53,9 @@ namespace Minnow
             Draw();
             Assert.That(gear.fish.gameObject.activeSelf && !gear.trace.gameObject.activeSelf,Is.True);
             var centre=gear.fish.TransformPoint(Vector3.back*.19f);
-            Assert.That(Vector3.Distance(centre,v.hull.TransformPoint(Deck.Casting(0).U())),Is.LessThan(.001f));
+            float whole=gear.fish.localScale.x;                                    // Length of the drawn fish against a usual mackerel's.
+            var lies=Deck.Casting(0).U()+Vector3.up*(.049f*(whole-1));             // Where its middle lies, deck metres. A thicker fish lies higher, see FishView.DrawCatch.
+            Assert.That(Vector3.Distance(centre,v.hull.TransformPoint(lies)),Is.LessThan(.001f),"a loose fish lies on the deck");
             sample.Fishing.A.Phase=RodPhase.Held;
             sample.Fishing.A.Owner=sample.A.Id;
             Draw();
@@ -466,9 +468,9 @@ namespace Minnow
             Assert.That(trial.Ledger.Online,Is.EqualTo(1));
             Assert.That(trial.Ledger.Cash,Is.EqualTo(200));
             Assert.That(System.Numerics.Vector3.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(Boat.TinMinnow)),Is.LessThan(.05f));
-            trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=trial.Ledger.Revision});
+            trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=trial.Ledger.Revision-1}); // An order made before the last change to the books.
             yield return new WaitForSecondsRealtime(.3f);
-            Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier));
+            Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier),"an old order does not take her out");
             Assert.That(trial.harbor.GetComponent<BoxCollider>(),Is.Not.Null);
             Assert.That(trial.view.warps.Length,Is.EqualTo(2));
             Assert.That(trial.view.seams.Length,Is.EqualTo(2));
@@ -479,6 +481,13 @@ namespace Minnow
             Assert.That(trial.practiceBuoy.gameObject.activeInHierarchy,Is.False);
             Assert.That(trial.Latest.Fishing.Hold.Clock,Is.Zero);
             Assert.That(trial.Practice(false),Is.False);
+            // One player alone may sail, with a hired deckhand.
+            Assert.That(trial.Ledger.Alone,Is.True);
+            trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=trial.Ledger.Revision});
+            yield return new WaitForSecondsRealtime(1);
+            Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Sailing),"one player can leave the pier");
+            Assert.That(trial.Ledger.Hired,Is.True,"a deckhand comes along");
+            Assert.That(trial.Latest.DayClock,Is.Positive,"the day has begun");
         }
 
         // Seed a throwaway unsigned flood receipt with the current host profile.
