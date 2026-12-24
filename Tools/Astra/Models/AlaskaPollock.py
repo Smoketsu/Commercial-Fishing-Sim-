@@ -4,200 +4,310 @@ import mathutils
 import math
 import random
 
-# Alaska pollock, Gadus chalcogrammus
-# Dimensions in metres. The projecting lower jaw is the origin.
-# Longitudinal deformation stations are spaced at 12.5 mm.
-# The FACE attribute "detail" supplies relative texel-density weights
-# for the downstream 1024-square atlas packer. UVs are intentionally absent.
+# Alaska pollock (Gadus chalcogrammus)
+# Metres. Nose at (0, 0, 0), longitudinal axis +Y, dorsal side +Z.
+# One closed, joined mesh and one opaque Principled material.
+# No UV generation. Seams and the FACE-domain detail attribute guide
+# subsequent texture packing and baking.
 
 random.seed(731942)
 
+pi = math.pi
 sin = math.sin
 cos = math.cos
-pi = math.pi
 sqrt = math.sqrt
 exp = math.exp
 Vector = mathutils.Vector
 
 BODY = 0
-ORAL = 1
+MOUTH = 1
 TONGUE = 2
-TOOTH = 3
+TEETH = 3
 EYE = 4
-EYELID = 5
-GILL = 6
+RIM = 5
+GILL_DARK = 6
 FIN = 7
 NOSTRIL = 8
-CHEEK = 9
+PLATE = 9
+LIP = 10
+FIN_ROOT = 11
 
 bm = bmesh.new()
 
 detail_layer = bm.faces.layers.float.new("detail")
-tissue_layer = bm.faces.layers.float.new("tissue")
-ray_layer = bm.verts.layers.float.new("ray")
-flank_layer = bm.verts.layers.float.new("flank")
+part_layer = bm.faces.layers.float.new("tissue")
 
-sharp_pairs = []
-components = []
-current_component = None
+height_layer = bm.verts.layers.float.new("flank")
+edge_layer = bm.verts.layers.float.new("edge_tone")
+cheek_layer = bm.verts.layers.float.new("cheek")
+ray_layer = bm.verts.layers.float.new("ray_coordinate")
+growth_layer = bm.verts.layers.float.new("fin_growth")
+root_layer = bm.verts.layers.float.new("root_distance")
+margin_layer = bm.verts.layers.float.new("fin_margin")
+family_layer = bm.verts.layers.float.new("fin_family")
+
+shells = []
+shell = None
+hard_edges = []
+uv_seams = []
+
+# Projected head and trunk facets are retained temporarily to fit the
+# orbital rim, operculum and paired fins closely to the actual skin.
+skin_triangles = []
+collect_skin = True
 
 
-def clamp(x, a=0.0, b=1.0):
-    return max(a, min(b, x))
+def clamp(x, lo=0.0, hi=1.0):
+    return max(lo, min(hi, x))
 
 
-def lerp(a, b, t):
+def mix(a, b, t):
     return a + (b - a) * t
 
 
-def smoothstep(a, b, x):
+def ease(a, b, x):
     t = clamp((x - a) / (b - a))
     return t * t * (3.0 - 2.0 * t)
 
 
-def interpolate(table, x):
+def sample(table, x):
+    if x <= table[0][0]:
+        return table[0][1]
+    for (x0, v0), (x1, v1) in zip(table, table[1:]):
+        if x <= x1:
+            return mix(v0, v1, (x - x0) / (x1 - x0))
+    return table[-1][1]
+
+
+def smooth_sample(table, x):
     if x <= table[0][0]:
         return table[0][1]
     if x >= table[-1][0]:
         return table[-1][1]
+
     for i in range(len(table) - 1):
-        x0, a = table[i]
-        x1, b = table[i + 1]
-        if x <= x1:
-            return lerp(a, b, (x - x0) / (x1 - x0))
+        x0, y0 = table[i]
+        x1, y1 = table[i + 1]
+        if x0 <= x <= x1:
+            xa, ya = table[max(0, i - 1)]
+            xb, yb = table[min(len(table) - 1, i + 2)]
+            m0 = (y1 - ya) / (x1 - xa)
+            m1 = (yb - y0) / (xb - x0)
+            t = (x - x0) / (x1 - x0)
+            t2 = t * t
+            t3 = t2 * t
+            return (
+                (2.0 * t3 - 3.0 * t2 + 1.0) * y0
+                + (t3 - 2.0 * t2 + t) * (x1 - x0) * m0
+                + (-2.0 * t3 + 3.0 * t2) * y1
+                + (t3 - t2) * (x1 - x0) * m1
+            )
     return table[-1][1]
 
 
-def begin_component():
-    global current_component
-    current_component = []
-    components.append(current_component)
+def start_shell():
+    global shell
+    shell = []
+    shells.append(shell)
 
 
-def vert(x, y, z, ray=0.0, flank=None):
+def vertex(x, y, z, ray=0.0, tone=0.0, flank=None,
+           growth=0.0, root=-0.010, margin=0.0,
+           family=0.0, cheek=0.0):
     v = bm.verts.new((x, y, z))
     v[ray_layer] = ray
-    if flank is None:
-        flank = z / max(0.009, body_height(y))
-    v[flank_layer] = flank
+    v[edge_layer] = tone
+    v[height_layer] = (
+        z / max(0.009, height(y)) if flank is None else flank
+    )
+    v[growth_layer] = growth
+    v[root_layer] = root
+    v[margin_layer] = margin
+    v[family_layer] = family
+    v[cheek_layer] = cheek
     return v
 
 
-def face(vs, tissue=BODY, detail=None):
-    clean = []
-    for v in vs:
-        if not clean or clean[-1] != v:
-            clean.append(v)
-    if len(clean) > 1 and clean[0] == clean[-1]:
-        clean.pop()
-    if len(set(clean)) < 3:
+def record_skin_triangle(a, b, c):
+    ax, ay, az = a.co
+    bx, by, bz = b.co
+    cx, cy, cz = c.co
+
+    if min(ax, bx, cx) < -0.0000001:
+        return
+    if min(ay, by, cy) > 0.255:
+        return
+
+    den = (by - cy) * (az - cz) + (cz - bz) * (ay - cy)
+    if abs(den) < 1.0e-13:
+        return
+
+    skin_triangles.append((
+        min(ay, by, cy), max(ay, by, cy),
+        min(az, bz, cz), max(az, bz, cz),
+        ax, ay, az, bx, by, bz, cx, cy, cz, den
+    ))
+
+
+def polygon(vertices, part=BODY, detail=None):
+    vs = []
+    for v in vertices:
+        if not vs or vs[-1] != v:
+            vs.append(v)
+    if len(vs) > 1 and vs[0] == vs[-1]:
+        vs.pop()
+    if len(set(vs)) < 3:
         return None
 
-    f = bm.faces.new(clean)
+    f = bm.faces.new(vs)
     f.smooth = True
-    f[tissue_layer] = float(tissue)
+    f[part_layer] = float(part)
 
     if detail is None:
-        y = sum(v.co.y for v in clean) / len(clean)
-        if tissue == EYE:
-            detail = 3.40
-        elif tissue in (EYELID, NOSTRIL, ORAL, TONGUE, TOOTH):
-            detail = 2.85
-        elif tissue in (GILL, CHEEK):
+        y = sum(v.co.y for v in vs) / len(vs)
+
+        if part == EYE:
+            detail = 3.15
+        elif part in (RIM, LIP, NOSTRIL):
+            detail = 2.60
+        elif part in (MOUTH, TONGUE, TEETH):
+            detail = 1.55
+        elif part == PLATE:
             detail = 2.15
-        elif tissue == FIN:
-            detail = 0.88
+        elif part == GILL_DARK:
+            detail = 0.65
+        elif part in (FIN, FIN_ROOT):
+            detail = 0.96
         else:
-            detail = 1.0 + 1.35 * (1.0 - smoothstep(0.115, 0.175, y))
+            detail = 1.0 + 1.25 * (1.0 - ease(0.115, 0.164, y))
 
     f[detail_layer] = detail
-    current_component.append(f)
+    shell.append(f)
+
+    if collect_skin and part == BODY:
+        for i in range(1, len(vs) - 1):
+            record_skin_triangle(vs[0], vs[i], vs[i + 1])
+
     return f
 
 
-def sharp(a, b):
+def seam(a, b):
     if a != b:
-        sharp_pairs.append((a, b))
+        uv_seams.append((a, b))
 
 
-def bridge(a, b, tissue=BODY, closed=True, detail=None):
+def hard(a, b):
+    if a != b:
+        hard_edges.append((a, b))
+
+
+def path_seam(path, closed=False):
+    for a, b in zip(path, path[1:]):
+        seam(a, b)
+    if closed:
+        seam(path[-1], path[0])
+
+
+def path_hard(path, closed=False):
+    for a, b in zip(path, path[1:]):
+        hard(a, b)
+    if closed:
+        hard(path[-1], path[0])
+
+
+def bridge(a, b, part=BODY, closed=True, detail=None):
     assert len(a) == len(b)
     n = len(a)
     for i in range(n if closed else n - 1):
         j = (i + 1) % n
-        face((a[i], a[j], b[j], b[i]), tissue, detail)
+        polygon((a[i], a[j], b[j], b[i]), part, detail)
 
 
-def fan(ring, center, tissue=BODY, detail=None):
-    for i in range(len(ring)):
-        face((ring[i], ring[(i + 1) % len(ring)], center),
-             tissue, detail)
+def cap(ring, center, part=BODY, detail=None):
+    for i, a in enumerate(ring):
+        polygon((a, ring[(i + 1) % len(ring)], center), part, detail)
 
 
-def ring_sharp(ring):
-    for a, b in zip(ring, ring[1:] + ring[:1]):
-        sharp(a, b)
+def graded_bridge(coarse, fine, indices, part=BODY):
+    # Connect unequal transverse sampling without open edges or T-junctions.
+    assert len(indices) == len(coarse)
+    assert indices[0] == 0
+    assert indices[-1] == len(fine) - 1
+
+    for i in range(len(coarse) - 1):
+        a, b = coarse[i], coarse[i + 1]
+        j0, j1 = indices[i], indices[i + 1]
+        assert j1 > j0
+        k = (j0 + j1 - 1) // 2
+
+        for j in range(j0, k):
+            polygon((a, fine[j], fine[j + 1]), part)
+
+        polygon((a, fine[k], fine[k + 1], b), part)
+
+        for j in range(k + 1, j1):
+            polygon((b, fine[j], fine[j + 1]), part)
 
 
 # --------------------------------------------------------------------------
-# Body proportions and cross-section construction
+# Body dimensions and deformation stations
 # --------------------------------------------------------------------------
 
 WIDTH = [
     (0.0000, 0.0010),
-    (0.0030, 0.0060),
-    (0.0100, 0.0101),
-    (0.0220, 0.0136),
-    (0.0370, 0.0168),
-    (0.0520, 0.0194),
-    (0.0640, 0.0217),
-    (0.0730, 0.0234),
-    (0.0820, 0.0249),
-    (0.0920, 0.0264),
-    (0.1040, 0.0280),
-    (0.1125, 0.0292),
-    (0.1250, 0.0308),
+    (0.0030, 0.0065),
+    (0.0100, 0.0105),
+    (0.0220, 0.0140),
+    (0.0370, 0.0171),
+    (0.0520, 0.0198),
+    (0.0640, 0.0220),
+    (0.0730, 0.0237),
+    (0.0820, 0.0252),
+    (0.0920, 0.0267),
+    (0.1040, 0.0284),
+    (0.1125, 0.0295),
+    (0.1250, 0.0309),
     (0.1375, 0.0322),
-    (0.1500, 0.0332),
+    (0.1500, 0.0333),
     (0.1625, 0.0341),
     (0.1750, 0.0347),
     (0.1875, 0.0350),
     (0.2000, 0.0350),
     (0.2125, 0.0348),
-    (0.2375, 0.0341),
-    (0.2625, 0.0330),
-    (0.2875, 0.0314),
-    (0.3125, 0.0296),
-    (0.3375, 0.0275),
-    (0.3625, 0.0250),
-    (0.3875, 0.0222),
-    (0.4125, 0.0192),
-    (0.4375, 0.0160),
-    (0.4625, 0.0131),
-    (0.4875, 0.0102),
-    (0.5000, 0.0089),
-    (0.5125, 0.0078),
+    (0.2375, 0.0340),
+    (0.2625, 0.0327),
+    (0.2875, 0.0311),
+    (0.3125, 0.0291),
+    (0.3375, 0.0268),
+    (0.3625, 0.0243),
+    (0.3875, 0.0216),
+    (0.4125, 0.0186),
+    (0.4375, 0.0156),
+    (0.4625, 0.0127),
+    (0.4875, 0.0100),
+    (0.5000, 0.0088),
+    (0.5125, 0.0077),
     (0.5250, 0.0068),
-    (0.5375, 0.0057),
-    (0.5500, 0.0028),
-    (0.5625, 0.0001),
-    (0.6000, 0.0001),
+    (0.5375, 0.0059),
+    (0.5500, 0.0040),
+    (0.5625, 0.0025),
+    (0.6000, 0.0002),
 ]
 
 HEIGHT = [
     (0.0000, 0.0030),
-    (0.0060, 0.0100),
-    (0.0140, 0.0150),
-    (0.0240, 0.0200),
-    (0.0380, 0.0260),
-    (0.0520, 0.0310),
-    (0.0640, 0.0350),
-    (0.0730, 0.0376),
-    (0.0820, 0.0400),
-    (0.0920, 0.0425),
-    (0.1040, 0.0450),
-    (0.1125, 0.0468),
-    (0.1250, 0.0490),
+    (0.0060, 0.0110),
+    (0.0140, 0.0166),
+    (0.0240, 0.0218),
+    (0.0380, 0.0271),
+    (0.0520, 0.0317),
+    (0.0640, 0.0355),
+    (0.0730, 0.0380),
+    (0.0820, 0.0404),
+    (0.0920, 0.0428),
+    (0.1040, 0.0452),
+    (0.1125, 0.0469),
+    (0.1250, 0.0491),
     (0.1375, 0.0510),
     (0.1500, 0.0527),
     (0.1625, 0.0540),
@@ -206,784 +316,1246 @@ HEIGHT = [
     (0.2000, 0.0560),
     (0.2125, 0.0560),
     (0.2250, 0.0558),
-    (0.2375, 0.0554),
-    (0.2625, 0.0540),
-    (0.2875, 0.0519),
-    (0.3125, 0.0493),
-    (0.3375, 0.0462),
-    (0.3625, 0.0425),
-    (0.3875, 0.0388),
-    (0.4125, 0.0349),
-    (0.4375, 0.0304),
-    (0.4625, 0.0258),
-    (0.4875, 0.0210),
-    (0.5000, 0.0185),
-    (0.5125, 0.0162),
-    (0.5250, 0.0142),
-    (0.5375, 0.0123),
-    (0.5500, 0.0090),
-    (0.5625, 0.0030),
-    (0.6000, 0.0030),
+    (0.2375, 0.0553),
+    (0.2625, 0.0537),
+    (0.2875, 0.0515),
+    (0.3125, 0.0487),
+    (0.3375, 0.0454),
+    (0.3625, 0.0417),
+    (0.3875, 0.0376),
+    (0.4125, 0.0333),
+    (0.4375, 0.0289),
+    (0.4625, 0.0244),
+    (0.4875, 0.0199),
+    (0.5000, 0.0177),
+    (0.5125, 0.0156),
+    (0.5250, 0.0138),
+    (0.5375, 0.0130),
+    (0.5500, 0.0105),
+    (0.5625, 0.0080),
+    (0.6000, 0.0050),
 ]
 
 
-def body_width(y):
-    return interpolate(WIDTH, y)
+def width(y):
+    return sample(WIDTH, y)
 
 
-def body_height(y):
-    return interpolate(HEIGHT, y)
+def height(y):
+    return sample(HEIGHT, y)
 
 
-def jaw_seam(y):
-    return -0.0140 * (1.0 - smoothstep(0.064, 0.119, y))
+STEP = 0.0125
 
-
-def body_section(y):
-    w = body_width(y)
-    h = body_height(y)
-    seam = jaw_seam(y)
-    sculpt = 1.0 - smoothstep(0.064, 0.125, y)
-    trunk = smoothstep(0.105, 0.165, y)
-    trunk *= 1.0 - smoothstep(0.420, 0.530, y)
-
-    upper = []
-    lower = []
-
-    for i in range(9):
-        a = pi * i / 8.0
-        c = cos(a)
-        s = sin(a)
-        # A modestly compressed back and a fuller ventral shoulder.
-        xu = w * c * (1.0 + 0.155 * sculpt * s - 0.045 * trunk * s)
-        xl = w * c * (1.0 - 0.075 * sculpt * s + 0.048 * trunk * s)
-        zu = seam + (h - seam) * s
-        zl = seam - (h + seam) * s
-        if i == 4:
-            xu = xl = 0.0
-        upper.append((xu, zu))
-        lower.append((xl, zl))
-
-    return upper, lower
-
-
-HEAD_STATIONS = [
+STATIONS = [
     0.0640, 0.0730, 0.0820, 0.0920, 0.1040,
     0.1125, 0.1250, 0.1375, 0.1500
-]
-TRUNK_STATIONS = [0.1500 + 0.0125 * i for i in range(1, 33)]
-BODY_STATIONS = HEAD_STATIONS + TRUNK_STATIONS
-
-
-def section_surface(y, z):
-    upper, lower = body_section(y)
-    profile = list(reversed(lower[:5])) + upper[1:5]
-    for i in range(len(profile) - 1):
-        x0, z0 = profile[i]
-        x1, z1 = profile[i + 1]
-        if z0 <= z <= z1 and z1 > z0:
-            return max(0.0, lerp(x0, x1, (z - z0) / (z1 - z0)))
-    return 0.0
-
-
-def skin_x(y, z):
-    if y < 0.064:
-        return front_skin_x(y, z)
-    for i in range(len(BODY_STATIONS) - 1):
-        a = BODY_STATIONS[i]
-        b = BODY_STATIONS[i + 1]
-        if a <= y <= b:
-            xa = section_surface(a, z)
-            xb = section_surface(b, z)
-            return lerp(xa, xb, (y - a) / (b - a))
-    return section_surface(y, z)
-
-
-# The two anterior lofts join at the mouth corner. Their inner surfaces
-# continue back to a recessed throat, leaving a genuinely open mouth.
+] + [0.1500 + i * STEP for i in range(1, 31)]
 
 UPPER_JAW = [
-    # y, half width, lip z, crown z, inside arch height
-    (0.0058, 0.0032,  0.0081, 0.0108, 0.0009),
-    (0.0085, 0.0072,  0.0072, 0.0130, 0.0020),
-    (0.0140, 0.0106,  0.0058, 0.0160, 0.0030),
-    (0.0240, 0.0139,  0.0024, 0.0208, 0.0045),
-    (0.0380, 0.0170, -0.0030, 0.0262, 0.0060),
-    (0.0520, 0.0194, -0.0090, 0.0310, 0.0078),
+    (0.0052, 0.0036,  0.0069, 0.0104, 0.0008),
+    (0.0082, 0.0078,  0.0064, 0.0135, 0.0018),
+    (0.0140, 0.0110,  0.0051, 0.0166, 0.0032),
+    (0.0240, 0.0143,  0.0020, 0.0218, 0.0048),
+    (0.0380, 0.0174, -0.0031, 0.0271, 0.0062),
+    (0.0520, 0.0198, -0.0089, 0.0317, 0.0079),
 ]
 
 LOWER_JAW = [
-    (0.0007, 0.0031,  0.0007, -0.0017, 0.0008),
-    (0.0030, 0.0063,  0.0009, -0.0045, 0.0015),
-    (0.0100, 0.0100,  0.0001, -0.0088, 0.0025),
-    (0.0220, 0.0137, -0.0024, -0.0145, 0.0038),
-    (0.0370, 0.0169, -0.0065, -0.0217, 0.0052),
-    (0.0520, 0.0194, -0.0110, -0.0286, 0.0065),
+    (0.0007, 0.0035,  0.00065, -0.0019, 0.0007),
+    (0.0030, 0.0067,  0.00095, -0.0049, 0.0015),
+    (0.0100, 0.0105,  0.00030, -0.0094, 0.0025),
+    (0.0220, 0.0140, -0.00230, -0.0153, 0.0038),
+    (0.0370, 0.0172, -0.00630, -0.0227, 0.0052),
+    (0.0520, 0.0198, -0.01090, -0.0296, 0.0067),
 ]
 
 
-def jaw_outer_points(row, upper):
+def jaw_points(row, upper):
     y, w, lip, crown, depth = row
     result = []
-    s_factor = smoothstep(0.010, 0.064, y)
+
     for i in range(9):
-        a = i * pi / 8.0
+        a = pi * i / 8.0
         s = sin(a)
-        x = w * cos(a) * (
-            1.0 + (0.155 if upper else -0.075) * s_factor * s
-        )
-        z = lerp(lip, crown, s)
+        bulge = (0.148 if upper else -0.070) * ease(0.008, 0.064, y)
+        x = w * cos(a) * (1.0 + bulge * s)
+        z = mix(lip, crown, s)
+
+        if i == 4:
+            x = 0.0
+
         result.append((x, z))
+
     return result
 
 
-def front_skin_x(y, z):
-    rows = UPPER_JAW + [(0.064, 0.0217, -0.014, 0.035, 0.009)]
-    values = []
-    for row in rows:
-        pts = jaw_outer_points(row, True)[:5]
-        xx = 0.0
-        if z <= pts[0][1]:
-            xx = pts[0][0]
-        else:
-            for i in range(4):
-                x0, z0 = pts[i]
-                x1, z1 = pts[i + 1]
-                if z0 <= z <= z1:
-                    xx = lerp(x0, x1, (z - z0) / (z1 - z0))
-                    break
-        values.append((row[0], xx))
-    return interpolate(values, y)
+def section_parameters(y):
+    jaw = 1.0 - ease(0.064, 0.120, y)
+    seam_z = -0.0138 * jaw
+    trunk = ease(0.104, 0.175, y) * (
+        1.0 - ease(0.420, 0.525, y)
+    )
+    return jaw, seam_z, trunk
 
+
+def section_x(y, z):
+    h = height(y)
+    w = width(y)
+    jaw, seam_z, trunk = section_parameters(y)
+
+    if z >= seam_z:
+        s = clamp((z - seam_z) / max(0.00001, h - seam_z))
+        return (
+            w * sqrt(max(0.0, 1.0 - s * s))
+            * (1.0 + 0.148 * jaw * s - 0.055 * trunk * s)
+        )
+
+    s = clamp((seam_z - z) / max(0.00001, h + seam_z))
+    return (
+        w * sqrt(max(0.0, 1.0 - s * s))
+        * (1.0 - 0.070 * jaw * s + 0.062 * trunk * s)
+    )
+
+
+def regular_side(y):
+    h = height(y)
+    jaw, seam_z, trunk = section_parameters(y)
+    points = []
+
+    for i in range(5):
+        s = sin((4 - i) * pi / 8.0)
+        z = seam_z + (h - seam_z) * s
+        x = section_x(y, z)
+        points.append((0.0 if i == 0 else x, z, 0.0))
+
+    for i in range(1, 5):
+        s = sin(i * pi / 8.0)
+        z = seam_z - (h + seam_z) * s
+        x = section_x(y, z)
+        points.append((0.0 if i == 4 else x, z, 0.0))
+
+    return points
+
+
+# The cheek is part of the continuous head surface. Its shallow relief
+# returns smoothly into the jaw without an intersecting plate edge.
+
+CHEEK_PROFILE = {
+    0.0640: (-0.0066, -0.0190, 0.00042),
+    0.0730: (-0.0057, -0.0237, 0.00093),
+    0.0820: (-0.0031, -0.0270, 0.00115),
+    0.0920: (-0.0033, -0.0280, 0.00097),
+    0.1040: (-0.0100, -0.0237, 0.00034),
+}
+
+EYE_Y = 0.0675
+EYE_Z = 0.0108
+
+
+def head_side(y):
+    regular = regular_side(y)
+    top, bottom, lift = CHEEK_PROFILE[y]
+    z_upper = regular[2][1]
+    z_lower = regular[7][1]
+
+    mid = 0.5 * (top + bottom)
+
+    if y == 0.0640:
+        mid = -0.0138
+
+    zs = [
+        z_upper,
+        mix(z_upper, top, 0.49),
+        top + 0.0020,
+        top - 0.0010,
+        top - 0.0040,
+        mid,
+        bottom + 0.0040,
+        bottom + 0.0010,
+        bottom - 0.0020,
+        mix(bottom - 0.0020, z_lower, 0.34),
+        mix(bottom - 0.0020, z_lower, 0.69),
+        z_lower,
+    ]
+
+    profile = [
+        0.0, 0.0, 0.022, 0.235, 0.710, 1.0,
+        0.755, 0.270, 0.035, 0.0, 0.0, 0.0
+    ]
+
+    points = [regular[0], regular[1]]
+
+    for z, weight in zip(zs, profile):
+        x = section_x(y, z) + lift * weight
+
+        # A very shallow orbital depression beneath the wet corneal surface.
+        orbital_r = sqrt((y - EYE_Y) ** 2 + (z - EYE_Z) ** 2)
+        socket = 1.0 - ease(0.0070, 0.0175, orbital_r)
+        x -= 0.00062 * socket
+
+        points.append((x, z, weight * lift / 0.00115))
+
+    points.append(regular[8])
+
+    assert len(points) == 15
+    return points
+
+
+def skin(y, z):
+    best = -1.0
+
+    for rec in skin_triangles:
+        ymin, ymax, zmin, zmax = rec[:4]
+
+        if y < ymin - 0.0000002 or y > ymax + 0.0000002:
+            continue
+        if z < zmin - 0.0000002 or z > zmax + 0.0000002:
+            continue
+
+        ax, ay, az, bx, by, bz, cx, cy, cz, den = rec[4:]
+
+        wa = ((by - cy) * (z - cz) + (cz - bz) * (y - cy)) / den
+        wb = ((cy - ay) * (z - cz) + (az - cz) * (y - cy)) / den
+        wc = 1.0 - wa - wb
+
+        if min(wa, wb, wc) >= -0.00015:
+            best = max(best, wa * ax + wb * bx + wc * cx)
+
+    if best >= 0.0:
+        return best
+
+    return section_x(y, z)
+
+
+start_shell()
+
+body_sides = []
+body_rings = []
+
+for y in STATIONS:
+    profile = head_side(y) if y in CHEEK_PROFILE else regular_side(y)
+    positive = [
+        vertex(x, y, z, cheek=weight)
+        for x, z, weight in profile
+    ]
+
+    negative = [positive[0]]
+    for x, z, weight in profile[1:-1]:
+        negative.append(vertex(-x, y, z, cheek=weight))
+    negative.append(positive[-1])
+
+    body_sides.append((positive, negative))
+    body_rings.append(positive + list(reversed(negative[1:-1])))
+
+for i in range(len(body_sides) - 1):
+    for side_index in range(2):
+        a = body_sides[i][side_index]
+        b = body_sides[i + 1][side_index]
+
+        if len(a) == len(b):
+            bridge(a, b, BODY, False)
+        else:
+            graded_bridge(
+                b, a,
+                [0, 1, 2, 3, 4, 7, 11, 13, 14]
+            )
+
+    seam(body_sides[i][0][0], body_sides[i + 1][0][0])
+    seam(body_sides[i][0][-1], body_sides[i + 1][0][-1])
+
+for y, ring in zip(STATIONS, body_rings):
+    if any(abs(y - cut) < 0.000001
+           for cut in (0.1375, 0.2875, 0.4250, 0.5250)):
+        path_seam(ring, True)
+
+
+# --------------------------------------------------------------------------
+# Continuous jaw rims and recessed mouth cavity
+# --------------------------------------------------------------------------
 
 def jaw_ring(row, upper):
     y, w, lip, crown, depth = row
-    sign = 1.0 if upper else -1.0
-    outer = [vert(x, y, z) for x, z in jaw_outer_points(row, upper)]
-    inner = []
+    sgn = 1.0 if upper else -1.0
+    outside = [vertex(x, y, z) for x, z in jaw_points(row, upper)]
+    inside = []
+
     for i in range(7):
         a = pi * i / 6.0
-        x = 0.885 * w * cos(a)
-        z = lip + sign * (0.00045 + depth * sin(a))
-        inner.append(vert(x, y, z))
-    return outer, inner
+        inside.append(vertex(
+            0.880 * w * cos(a), y,
+            lip + sgn * (0.00038 + depth * sin(a))
+        ))
+
+    return outside, inside
 
 
-def join_jaw_sections(a, b):
+def connect_jaws(a, b):
     ao, ai = a
     bo, bi = b
+
     bridge(ao, bo, BODY, False)
-    bridge(ai, bi, ORAL, False)
-    face((ao[0], ai[0], bi[0], bo[0]), EYELID, 2.6)
-    face((ao[-1], ai[-1], bi[-1], bo[-1]), EYELID, 2.6)
-    sharp(ai[0], bi[0])
-    sharp(ai[-1], bi[-1])
+    bridge(ai, bi, MOUTH, False)
+
+    polygon((ao[0], ai[0], bi[0], bo[0]), LIP)
+    polygon((ao[-1], ai[-1], bi[-1], bo[-1]), LIP)
+
+    for i in (0, -1):
+        seam(ai[i], bi[i])
+        hard(ai[i], bi[i])
+
+    seam(ao[4], bo[4])
 
 
-begin_component()
-
-outer_body = []
-body_halves = []
-
-for y in BODY_STATIONS:
-    upper, lower = body_section(y)
-    u = [vert(x, y, z) for x, z in upper]
-    l = [u[0]] + [vert(x, y, z) for x, z in lower[1:-1]] + [u[-1]]
-    body_halves.append((u, l))
-    outer_body.append(u + list(reversed(l[1:-1])))
-
-for a, b in zip(outer_body, outer_body[1:]):
-    bridge(a, b)
-
-tail_body_end = vert(0.0, 0.5625, 0.0)
-fan(outer_body[-1], tail_body_end)
-
-upper_outer, lower_outer = body_halves[0]
-inner_upper = []
-for i in range(7):
-    a = pi * i / 6.0
-    inner_upper.append(vert(0.0191 * cos(a), 0.064,
-                            -0.014 + 0.0095 * sin(a)))
+inner_upper = [
+    vertex(
+        0.0192 * cos(i * pi / 6.0), 0.064,
+        -0.0138 + 0.0098 * sin(i * pi / 6.0)
+    )
+    for i in range(7)
+]
 
 inner_lower = [inner_upper[0]]
 for i in range(1, 6):
     a = pi * i / 6.0
-    inner_lower.append(vert(0.0191 * cos(a), 0.064,
-                            -0.014 - 0.0079 * sin(a)))
+    inner_lower.append(vertex(
+        0.0192 * cos(a), 0.064,
+        -0.0138 - 0.0082 * sin(a)
+    ))
 inner_lower.append(inner_upper[-1])
 
-throat_ring = inner_upper + list(reversed(inner_lower[1:-1]))
-fan(throat_ring, vert(0.0, 0.0680, -0.0125), ORAL)
+throat = inner_upper + list(reversed(inner_lower[1:-1]))
+cap(throat, vertex(0.0, 0.0705, -0.0124), MOUTH)
+path_seam(throat, True)
 
-for upper, rows, end_section in (
-    (True, UPPER_JAW, (upper_outer, inner_upper)),
-    (False, LOWER_JAW, (lower_outer, inner_lower)),
+for upper, rows, inner_end in (
+    (True, UPPER_JAW, inner_upper),
+    (False, LOWER_JAW, inner_lower),
 ):
-    sections = [jaw_ring(row, upper) for row in rows]
-    sections.append(end_section)
-    for a, b in zip(sections, sections[1:]):
-        join_jaw_sections(a, b)
+    parts = [jaw_ring(row, upper) for row in rows]
 
-    outer, inside = sections[0]
-    p = vert(0.0, 0.0050, 0.0090) if upper else vert(0.0, 0.0, 0.0)
-    for i in range(8):
-        face((outer[i], outer[i + 1], p), BODY, 2.8)
-    for i in range(6):
-        face((inside[i], inside[i + 1], p), ORAL)
-    face((outer[0], inside[0], p), EYELID)
-    face((outer[-1], inside[-1], p), EYELID)
+    for a, b in zip(parts, parts[1:]):
+        connect_jaws(a, b)
 
+    outer, inner = parts[-1]
+    bridge(inner, inner_end, MOUTH, False)
 
-# --------------------------------------------------------------------------
-# Tongue and minute inward-facing teeth
-# --------------------------------------------------------------------------
+    for side_index in range(2):
+        head = body_sides[0][side_index]
 
-begin_component()
-tongue_rows = [
-    (0.0130, 0.0037, -0.0036, 0.00125),
-    (0.0220, 0.0071, -0.0052, 0.00190),
-    (0.0350, 0.0090, -0.0091, 0.00225),
-    (0.0480, 0.0095, -0.0140, 0.00260),
-]
-
-tongue_loops = []
-for y, w, z, h in tongue_rows:
-    loop = []
-    for i in range(8):
-        a = 2.0 * pi * i / 8.0
-        loop.append(vert(w * cos(a), y, z + h * sin(a)))
-    tongue_loops.append(loop)
-
-for a, b in zip(tongue_loops, tongue_loops[1:]):
-    bridge(a, b, TONGUE)
-
-fan(tongue_loops[0], vert(0.0, 0.0101, -0.0029), TONGUE)
-fan(tongue_loops[-1], vert(0.0, 0.0550, -0.0165), TONGUE)
-
-for side in (-1.0, 1.0):
-    for y in (0.0135, 0.0195, 0.0268, 0.0342, 0.0420):
-        begin_component()
-        y += random.uniform(-0.00065, 0.00065)
-        width = interpolate([(r[0], r[1]) for r in UPPER_JAW], y)
-        lip = interpolate([(r[0], r[2]) for r in UPPER_JAW], y)
-        arch = interpolate([(r[0], r[4]) for r in UPPER_JAW], y)
-        x = side * width * 0.744
-        z = lip + 0.0004 + arch * 0.53
-        radius = random.uniform(0.00032, 0.00048)
-        base = []
-        for i in range(4):
-            a = 2.0 * pi * i / 4.0
-            base.append(vert(x + radius * cos(a),
-                             y + radius * sin(a), z + 0.00025))
-        root = vert(x, y, z + 0.00065)
-        tip = vert(x - side * 0.00030, y + 0.00042,
-                   z - random.uniform(0.00105, 0.00155))
-        fan(base, root, TOOTH)
-        fan(base, tip, TOOTH)
-
-
-# --------------------------------------------------------------------------
-# Domed eyes with a fleshy socket and a continuous corneal surface
-# --------------------------------------------------------------------------
-
-EYE_Y = 0.0680
-EYE_Z = 0.0121
-
-for side in (-1.0, 1.0):
-    begin_component()
-    rings = []
-
-    # Radius and elevation relative to the actual polygonal head surface.
-    profiles = [
-        (0.01570, -0.00165),
-        (0.01490,  0.00072),
-        (0.01405,  0.00148),
-        (0.01337,  0.00080),
-        (0.01165,  0.00273),
-        (0.00710,  0.00477),
-    ]
-
-    for k, (radius, lift) in enumerate(profiles):
-        ring = []
-        for i in range(20):
-            a = 2.0 * pi * i / 20.0
-            y = EYE_Y + radius * cos(a)
-            z = EYE_Z + radius * sin(a)
-
-            # The upper eyelid has a little extra flesh.
-            adjustment = 0.00028 * max(0.0, sin(a)) if k in (1, 2) else 0.0
-            x = skin_x(y, z) + lift + adjustment
-            ring.append(vert(side * x, y, z))
-        rings.append(ring)
-
-    for i in range(len(rings) - 1):
-        bridge(rings[i], rings[i + 1], EYELID if i < 3 else EYE)
-
-    front = vert(side * (skin_x(EYE_Y, EYE_Z) + 0.00565),
-                 EYE_Y, EYE_Z)
-    back = vert(side * (skin_x(EYE_Y, EYE_Z) - 0.0045),
-                EYE_Y, EYE_Z)
-    fan(rings[-1], front, EYE)
-    fan(rings[0], back, EYELID)
-    ring_sharp(rings[3])
-
-
-# --------------------------------------------------------------------------
-# Operculum, preopercular cheek and nasal openings
-# --------------------------------------------------------------------------
-
-GILL_OUTLINE = [
-    (0.0820,  0.0060),
-    (0.0860,  0.0195),
-    (0.0990,  0.0280),
-    (0.1155,  0.0318),
-    (0.1305,  0.0287),
-    (0.1416,  0.0200),
-    (0.1470,  0.0070),
-    (0.1480, -0.0065),
-    (0.1440, -0.0200),
-    (0.1350, -0.0315),
-    (0.1200, -0.0360),
-    (0.1020, -0.0305),
-    (0.0890, -0.0200),
-    (0.0830, -0.0080),
-]
-
-CHEEK_OUTLINE = [
-    (0.0478, -0.0035),
-    (0.0550, -0.0063),
-    (0.0700, -0.0058),
-    (0.0835,  0.0005),
-    (0.0930, -0.0040),
-    (0.1040, -0.0170),
-    (0.1050, -0.0250),
-    (0.0920, -0.0290),
-    (0.0740, -0.0230),
-    (0.0600, -0.0140),
-]
-
-
-def operculum(side):
-    begin_component()
-    cy, cz = 0.1150, -0.0030
-    rings = []
-
-    for k in range(4):
-        ring = []
-        for y0, z0 in GILL_OUTLINE:
-            rear = smoothstep(0.111, 0.144, y0)
-            lower = smoothstep(0.013, 0.033, -z0)
-            raised = rear * (1.0 - 0.30 * lower)
-            if k == 0:
-                y = y0 - 0.0052 * raised
-                z = lerp(z0, cz, 0.070)
-                lift = -0.00175
-            elif k == 1:
-                y = y0 - 0.00035 * raised
-                z = z0
-                lift = -0.00058 + 0.00270 * raised
-            elif k == 2:
-                y = lerp(y0, cy, 0.036)
-                z = lerp(z0, cz, 0.042)
-                lift = 0.00018 + 0.00292 * raised
-            else:
-                y = lerp(y0, cy, 0.38)
-                z = lerp(z0, cz, 0.38)
-                lift = 0.00105 + 0.00155 * raised
-
-            ring.append(vert(side * (skin_x(y, z) + lift), y, z))
-        rings.append(ring)
-
-    bridge(rings[0], rings[1], GILL)
-    bridge(rings[1], rings[2], CHEEK)
-    bridge(rings[2], rings[3], CHEEK)
-    fan(rings[3], vert(side * (skin_x(cy, cz) + 0.00185), cy, cz), CHEEK)
-    fan(rings[0], vert(side * (skin_x(cy, cz) - 0.0040), cy, cz), GILL)
-    ring_sharp(rings[1])
-
-
-def cheek_plate(side):
-    begin_component()
-    cy, cz = 0.0790, -0.0140
-    rings = []
-
-    for k, (scale, lift) in enumerate((
-        (1.00, -0.00105),
-        (0.94,  0.00082),
-        (0.61,  0.00130),
-    )):
-        ring = []
-        for y0, z0 in CHEEK_OUTLINE:
-            y = lerp(cy, y0, scale)
-            z = lerp(cz, z0, scale)
-            x = skin_x(y, z)
-            ring.append(vert(side * (x + lift), y, z))
-        rings.append(ring)
-
-    bridge(rings[0], rings[1], CHEEK)
-    bridge(rings[1], rings[2], CHEEK)
-    fan(rings[-1], vert(side * (skin_x(cy, cz) + 0.00145), cy, cz), CHEEK)
-    fan(rings[0], vert(side * (skin_x(cy, cz) - 0.0020), cy, cz), CHEEK)
-
-
-def nasal_valve(side):
-    begin_component()
-    cy, cz = 0.0370, 0.0110
-    rings = []
-    for scale, offset in (
-        (1.00, -0.00060),
-        (0.87,  0.00075),
-        (0.57,  0.00057),
-    ):
-        ring = []
-        for i in range(8):
-            a = 2.0 * pi * i / 8.0
-            dy = 0.00320 * scale * cos(a)
-            dz = 0.00173 * scale * sin(a)
-            y = cy + dy
-            z = cz + dz + 0.23 * dy
-            x = skin_x(y, z) + offset
-            ring.append(vert(side * x, y, z))
-        rings.append(ring)
-
-    bridge(rings[0], rings[1], BODY)
-    bridge(rings[1], rings[2], EYELID)
-    fan(rings[2], vert(side * (skin_x(cy, cz) + 0.00009), cy, cz), NOSTRIL)
-    fan(rings[0], vert(side * (skin_x(cy, cz) - 0.0014), cy, cz), BODY)
-
-
-for side in (-1.0, 1.0):
-    operculum(side)
-    cheek_plate(side)
-    nasal_valve(side)
-
-
-# --------------------------------------------------------------------------
-# Median soft fins
-#
-# Every column is a sealed five-point section. Alternating elevations form
-# actual ray ridges, with recessed valleys and a scalloped shared knife edge.
-# The main ray stations register with the body's 12.5 mm deformation grid.
-# --------------------------------------------------------------------------
-
-STEP = 0.0125
-
-
-def fin_envelope(points, t):
-    return interpolate(points, t)
-
-
-def median_fin(start, intervals, subdivisions, sign, envelope, thickness,
-               phase, sweep=2.0):
-    begin_component()
-    n_rays = intervals * subdivisions
-    n_columns = 2 * n_rays + 1
-    columns = []
-
-    ray_heights = []
-    for i in range(n_rays + 1):
-        t = i / n_rays
-        h = fin_envelope(envelope, t)
-        h *= random.uniform(0.962, 1.035)
-        ray_heights.append(h)
-
-    for j in range(n_columns):
-        t = j / (n_columns - 1)
-        y0 = start + STEP * intervals * t
-        ym = y0 + STEP * sweep * 0.5
-        yt = y0 + STEP * sweep
-        is_ray = (j % 2 == 0)
-
-        if is_ray:
-            h = ray_heights[j // 2]
-            ray = random.uniform(0.82, 1.0)
+        if side_index == 0:
+            jaw_arc = list(reversed(outer[:5]))
+            border = 0
         else:
-            h = 0.5 * (ray_heights[j // 2] + ray_heights[j // 2 + 1])
-            h -= min(0.00165, h * random.uniform(0.050, 0.104))
-            ray = random.uniform(0.015, 0.13)
+            jaw_arc = outer[4:]
+            border = -1
 
-        # Slightly variable camber, without bending the fish's centreline.
-        wave = sin(phase + t * pi * 1.65)
-        lean = (0.00125 * wave + 0.00040 * sin(phase + 5.1 * t))
-        lean *= 0.60 + 0.40 * sin(pi * t)
-        edge_factor = 0.58 + 0.42 * sin(pi * t) ** 0.6
-        root_half = thickness * edge_factor * (0.92 + ray * 0.08)
-        mid_half = (0.00036 + 0.00046 * ray) * edge_factor
-        root_z = sign * (body_height(y0) - 0.00315)
-        mid_z = sign * (body_height(ym) + 0.53 * h)
-        tip_z = sign * (body_height(yt) + h)
+        if upper:
+            head_arc = head[:8]
+            mapping = [0, 1, 2, 3, 7]
+        else:
+            head_arc = list(reversed(head[7:]))
+            mapping = [0, 1, 2, 4, 7]
 
-        # Moderate web bowing between the stiffer fin rays.
-        mid_x = lean * 0.37 + (1.0 - ray) * 0.00014 * sin(phase + t * 4.0)
-        tip_x = lean + (1.0 - ray) * 0.00015
+        graded_bridge(jaw_arc, head_arc, mapping)
 
-        col = [
-            vert(-root_half, y0, root_z, 0.36 + 0.24 * ray),
-            vert(-mid_half + mid_x, ym, mid_z, ray),
-            vert(tip_x, yt, tip_z, ray),
-            vert(mid_half + mid_x, ym, mid_z, ray),
-            vert(root_half, y0, root_z, 0.36 + 0.24 * ray),
-        ]
-        columns.append(col)
+        polygon((
+            outer[border], inner[border],
+            inner_end[border], head[7]
+        ), LIP)
 
-    for a, b in zip(columns, columns[1:]):
-        bridge(a, b, FIN)
-        sharp(a[2], b[2])
-        sharp(a[0], b[0])
-        sharp(a[4], b[4])
+        seam(inner[border], inner_end[border])
+        hard(inner[border], inner_end[border])
 
-    for col in (columns[0], columns[-1]):
-        face((col[0], col[1], col[2]), FIN)
-        face((col[0], col[2], col[4]), FIN)
-        face((col[2], col[3], col[4]), FIN)
-        ring_sharp(col)
+    seam(outer[4], body_sides[0][0][0 if upper else -1])
 
+    outside, inside = parts[0]
+    p = (
+        vertex(0.0, 0.0045, 0.0083)
+        if upper else vertex(0.0, 0.0, 0.0)
+    )
 
-# Three distinct dorsal fins. The second has the longest attachment.
-median_fin(
-    0.1500, 4, 3, 1.0,
-    [(0.00, 0.0250), (0.14, 0.0350), (0.30, 0.0330),
-     (0.55, 0.0245), (0.79, 0.0140), (1.00, 0.0045)],
-    0.00265, 0.68
-)
+    for i in range(8):
+        polygon((outside[i], outside[i + 1], p), BODY, 2.15)
 
-median_fin(
-    0.2375, 8, 2, 1.0,
-    [(0.00, 0.0170), (0.12, 0.0253), (0.30, 0.0262),
-     (0.54, 0.0235), (0.78, 0.0170), (1.00, 0.0055)],
-    0.00245, 2.19
-)
+    for i in range(6):
+        polygon((inside[i], inside[i + 1], p), MOUTH)
 
-median_fin(
-    0.3875, 6, 3, 1.0,
-    [(0.00, 0.0130), (0.16, 0.0220), (0.42, 0.0245),
-     (0.67, 0.0223), (0.87, 0.0165), (1.00, 0.0070)],
-    0.00205, 4.15
-)
+    polygon((outside[0], inside[0], p), LIP)
+    polygon((outside[-1], inside[-1], p), LIP)
 
-# The anterior anal fin begins well ahead of the second dorsal fin.
-median_fin(
-    0.2125, 10, 2, -1.0,
-    [(0.00, 0.0132), (0.12, 0.0205), (0.31, 0.0213),
-     (0.58, 0.0178), (0.82, 0.0125), (1.00, 0.0040)],
-    0.00240, 1.41
-)
+    seam(outside[4], p)
+    seam(inside[0], p)
+    seam(inside[-1], p)
 
-median_fin(
-    0.3750, 7, 2, -1.0,
-    [(0.00, 0.0105), (0.19, 0.0180), (0.43, 0.0215),
-     (0.70, 0.0196), (0.88, 0.0148), (1.00, 0.0060)],
-    0.00195, 5.32
-)
+collect_skin = False
 
 
 # --------------------------------------------------------------------------
-# Double-sided tapered ribbon surfaces for paired fins and caudal fin
+# Fin construction helpers
 # --------------------------------------------------------------------------
 
-def ribbon_section(sample_count, coordinate):
-    # Only the two margins are shared. The interior has actual thickness.
-    a = []
-    b = []
-    for j in range(sample_count):
-        t = j / (sample_count - 1)
-        ray = 1.0 if j % 2 == 0 else 0.03
-        p, q = coordinate(t, ray, j)
-        va = vert(*p, ray=ray)
-        vb = va if j == 0 or j == sample_count - 1 else vert(*q, ray=ray)
+def uneven_fractions(count, amount=0.22):
+    # Individual supporting rays have unequal intervals. The intermediate
+    # membrane samples remain inside their neighbouring ray intervals.
+    n = (count - 1) // 2
+
+    weights = [
+        random.uniform(1.0 - amount, 1.0 + amount)
+        for _ in range(n)
+    ]
+    total = sum(weights)
+
+    anchors = [0.0]
+    cumulative = 0.0
+
+    for w in weights:
+        cumulative += w
+        anchors.append(cumulative / total)
+
+    anchors[-1] = 1.0
+    values = []
+
+    for i in range(n):
+        values.append(anchors[i])
+        values.append(mix(
+            anchors[i], anchors[i + 1],
+            random.uniform(0.40, 0.60)
+        ))
+
+    values.append(1.0)
+    return values
+
+
+def ribbon_section(fractions, fn, growth, family):
+    a, b = [], []
+    n = len(fractions)
+
+    for j, t in enumerate(fractions):
+        support = 1.0 if j % 2 == 0 else 0.0
+        p, q, root_distance, margin = fn(t, support, j)
+        ray_coord = 0.5 * j
+
+        va = vertex(
+            *p, ray=ray_coord, growth=growth,
+            root=root_distance, margin=margin, family=family
+        )
+
+        vb = va if j in (0, n - 1) else vertex(
+            *q, ray=ray_coord, growth=growth,
+            root=root_distance, margin=margin, family=family
+        )
+
         a.append(va)
         b.append(vb)
+
     return a, b
 
 
-def join_ribbon(a, b):
-    bridge(a[0], b[0], FIN, False)
-    bridge(a[1], b[1], FIN, False)
-    sharp(a[0][0], b[0][0])
-    sharp(a[0][-1], b[0][-1])
+def join_ribbon(a, b, part=FIN):
+    bridge(a[0], b[0], part, False)
+    bridge(a[1], b[1], part, False)
+
+    for j in (0, -1):
+        seam(a[0][j], b[0][j])
+        hard(a[0][j], b[0][j])
 
 
 def close_ribbon_root(section):
     a, b = section
-    for i in range(len(a) - 1):
-        face((a[i], a[i + 1], b[i + 1], b[i]), FIN)
-    for edge in (a, b):
-        for x, y in zip(edge, edge[1:]):
-            sharp(x, y)
+
+    for j in range(len(a) - 1):
+        polygon(
+            (a[j], a[j + 1], b[j + 1], b[j]),
+            FIN_ROOT, 0.50
+        )
+
+    for side in (a, b):
+        path_seam(side)
+        path_hard(side)
 
 
 def close_ribbon_tip(section, tips):
     n = len(tips)
+
     for strip in section:
         for j in range(n - 1):
-            # Explicit corner diagonals keep the shared leading and trailing
-            # margins manifold even where the two surfaces meet.
             if j == 0:
-                face((strip[j], strip[j + 1], tips[j]), FIN)
-                face((strip[j + 1], tips[j + 1], tips[j]), FIN)
+                polygon((strip[j], strip[j + 1], tips[j]), FIN)
+                polygon((strip[j + 1], tips[j + 1], tips[j]), FIN)
             elif j == n - 2:
-                face((strip[j], strip[j + 1], tips[j + 1]), FIN)
-                face((strip[j], tips[j + 1], tips[j]), FIN)
+                polygon((strip[j], strip[j + 1], tips[j + 1]), FIN)
+                polygon((strip[j], tips[j + 1], tips[j]), FIN)
             else:
-                face((strip[j], strip[j + 1], tips[j + 1], tips[j]), FIN)
+                polygon((
+                    strip[j], strip[j + 1],
+                    tips[j + 1], tips[j]
+                ), FIN)
 
-    for a, b in zip(tips, tips[1:]):
-        sharp(a, b)
-    sharp(section[0][0], tips[0])
-    sharp(section[0][-1], tips[-1])
+    path_hard(tips)
+    path_seam(tips)
 
-
-def pectoral_fin(side):
-    begin_component()
-    sections = []
-
-    # Long, swept lanceolate pectorals, extending beyond the first anal root.
-    rows = [
-        (0.1375, -0.0095, 0.0063, -0.0024, 0.00110),
-        (0.1500, -0.0087, 0.0100,  0.0014, 0.00190),
-        (0.1625, -0.0078, 0.0116,  0.0037, 0.00155),
-        (0.1750, -0.0054, 0.0119,  0.0051, 0.00120),
-        (0.1875, -0.0027, 0.0110,  0.0059, 0.00097),
-        (0.2000,  0.0004, 0.0092,  0.0060, 0.00081),
-        (0.2125,  0.0035, 0.0068,  0.0056, 0.00060),
-        (0.2250,  0.0060, 0.0040,  0.0046, 0.00045),
-    ]
-    phase = random.uniform(0.0, 2.0 * pi)
-
-    for k, (y, cz, half, lift, thick) in enumerate(rows):
-        def section_point(t, ray, j):
-            q = 1.0 - 2.0 * t
-            z = cz + q * half
-            arch = sin(pi * t)
-            fold = 0.00065 * arch * sin(phase + k * 0.46)
-            x = skin_x(y, z) + lift + 0.0012 * arch + fold
-            d = thick * arch ** 0.66 * (0.59 + 0.41 * ray)
-            return ((side * (x + d), y, z), (side * (x - d), y, z))
-
-        sections.append(ribbon_section(9, section_point))
-
-    close_ribbon_root(sections[0])
-    for a, b in zip(sections, sections[1:]):
-        join_ribbon(a, b)
-
-    tips = []
-    for j in range(9):
-        t = j / 8.0
-        ray = 1.0 if j % 2 == 0 else 0.035
-        y = 0.2375 - 0.0100 * t ** 1.28
-        if j % 2:
-            y -= random.uniform(0.00048, 0.00094)
-        z = 0.0092 - t * 0.0050 + 0.00043 * sin(pi * t)
-        x = skin_x(y, z) + 0.0039 + 0.0007 * sin(pi * t)
-        tips.append(vert(side * x, y, z, ray))
-    close_ribbon_tip(sections[-1], tips)
-
-
-def pelvic_fin(side):
-    begin_component()
-    sections = []
-    rows = [
-        (0.1125, 0.0110, -0.0410, 0.0031, 0.00110),
-        (0.1250, 0.0130, -0.0460, 0.0050, 0.00130),
-        (0.1375, 0.0151, -0.0502, 0.0057, 0.00108),
-        (0.1500, 0.0165, -0.0534, 0.0050, 0.00085),
-        (0.1625, 0.0177, -0.0553, 0.0039, 0.00068),
-        (0.1750, 0.0181, -0.0564, 0.0025, 0.00048),
-    ]
-
-    for k, (y, cx, cz, half, thick) in enumerate(rows):
-        def section_point(t, ray, j):
-            q = 1.0 - 2.0 * t
-            arch = sin(pi * t)
-            x = cx + 0.79 * half * q + 0.0005 * arch
-            z = cz + 0.61 * half * q + 0.00052 * arch
-            d = thick * arch ** 0.65 * (0.60 + 0.40 * ray)
-            return (
-                (side * (x + 0.61 * d), y, z - 0.79 * d),
-                (side * (x - 0.61 * d), y, z + 0.79 * d)
-            )
-
-        sections.append(ribbon_section(5, section_point))
-
-    close_ribbon_root(sections[0])
-    for a, b in zip(sections, sections[1:]):
-        join_ribbon(a, b)
-
-    tips = []
-    for j in range(5):
-        t = j / 4.0
-        ray = 1.0 if j % 2 == 0 else 0.03
-        y = 0.1875 - 0.0081 * t
-        if j % 2:
-            y -= 0.00075
-        x = 0.0192 - 0.0025 * t
-        z = -0.0561 - 0.0031 * t
-        tips.append(vert(side * x, y, z, ray))
-    close_ribbon_tip(sections[-1], tips)
-
-
-for side in (-1.0, 1.0):
-    pectoral_fin(side)
-    pelvic_fin(side)
+    for j in (0, -1):
+        hard(section[0][j], tips[j])
+        seam(section[0][j], tips[j])
 
 
 # --------------------------------------------------------------------------
-# Caudal fin. A shallow emargination, with precisely 105 mm overall span.
+# Continuous peduncle and caudal fin
 # --------------------------------------------------------------------------
 
-begin_component()
-
-tail_sections = []
 tail_rows = [
-    # longitudinal station, half span, central half thickness
-    (0.5250, 0.00980, 0.00445),
-    (0.5375, 0.01450, 0.00428),
-    (0.5500, 0.02350, 0.00275),
-    (0.5625, 0.03360, 0.00179),
-    (0.5750, 0.04310, 0.00114),
-    (0.5875, 0.04955, 0.00078),
+    (0.5375, 0.0130, 0.00585, 0.00),
+    (0.5500, 0.0222, 0.00370, 0.40),
+    (0.5625, 0.0330, 0.00205, 0.72),
+    (0.5750, 0.0426, 0.00123, 0.90),
+    (0.5875, 0.0493, 0.00075, 1.00),
 ]
 
-for row_index, (y, half, thick) in enumerate(tail_rows):
-    u = row_index / (len(tail_rows) - 1)
+tail_sections = []
+tail_fractions = uneven_fractions(33, 0.25)
 
-    def tail_point(t, ray, j):
-        q = 1.0 - 2.0 * t
-        edge = sin(pi * t)
-        z = half * q
-        z += 0.00052 * u * sin(2.0 * pi * t) * edge
-        x = u * (0.00065 * sin(3.9 * t + 0.52)
-                 + 0.00024 * sin(8.3 * t)) * edge
-        d = thick * edge ** 0.52 * (1.0 - u * 0.32 * (1.0 - ray))
-        return ((x + d, y, z), (x - d, y, z))
+for k, (y, h, w, flare) in enumerate(tail_rows):
+    def tail_point(t, support, j):
+        q = mix(cos(pi * t), 1.0 - 2.0 * t, flare)
+        arch = max(0.0, sin(pi * t))
 
-    tail_sections.append(ribbon_section(33, tail_point))
+        z = h * q + 0.00045 * flare * sin(2.0 * pi * t) * arch
 
-close_ribbon_root(tail_sections[0])
-for a, b in zip(tail_sections, tail_sections[1:]):
-    join_ribbon(a, b)
+        x = flare * arch * (
+            0.00078 * sin(4.1 * t + 0.5)
+            + 0.00029 * sin(8.5 * t)
+        )
+
+        d = w * arch ** (1.0 - 0.46 * flare)
+        d *= 1.0 - 0.145 * flare * (1.0 - support)
+
+        # Skin extends into the central caudal rays in a shallow rounded
+        # tongue. The material further breaks up this irregular boundary.
+        root = (
+            y - 0.5379
+            - 0.0083 * arch ** 1.65
+            + 0.0010 * sin(6.1 * t + 0.71)
+        )
+
+        margin = min(1.0, min(t, 1.0 - t) * 9.0)
+
+        return (x + d, y, z), (x - d, y, z), root, margin
+
+    tail_sections.append(ribbon_section(
+        tail_fractions, tail_point,
+        (y - 0.5375) / 0.0625, 1.0
+    ))
+
+right, left = body_sides[-1]
+
+for coarse, fine in (
+    (right, tail_sections[0][0]),
+    (left, tail_sections[0][1]),
+):
+    graded_bridge(
+        coarse, fine,
+        [0, 4, 8, 12, 16, 20, 24, 28, 32],
+        BODY
+    )
+
+seam(right[0], tail_sections[0][0][0])
+seam(right[-1], tail_sections[0][0][-1])
+
+for i, (a, b) in enumerate(zip(tail_sections, tail_sections[1:])):
+    join_ribbon(a, b, FIN_ROOT if i == 0 else FIN)
 
 tail_tips = []
-for j in range(33):
-    t = j / 32.0
+
+tail_irregularity = [
+    random.uniform(-0.00040, 0.00040)
+    for _ in range(17)
+]
+
+for j, t in enumerate(tail_fractions):
     q = 1.0 - 2.0 * t
-    ray = 1.0 if j % 2 == 0 else 0.03
-    y = 0.6000 - 0.00525 * (1.0 - q * q)
+    y = 0.6000 - 0.0062 * (1.0 - q * q)
+
     if j not in (0, 32):
-        if j % 2:
-            y -= random.uniform(0.00058, 0.00118)
+        if j % 2 == 0:
+            irregular = tail_irregularity[j // 2]
         else:
-            y -= random.uniform(0.00002, 0.00029)
-    z = 0.0525 * q
-    x = (0.00072 * sin(3.9 * t + 0.52)
-         + 0.00034 * sin(8.3 * t)) * sin(pi * t)
-    tail_tips.append(vert(x, y, z, ray))
+            irregular = 0.5 * (
+                tail_irregularity[j // 2]
+                + tail_irregularity[j // 2 + 1]
+            )
+            irregular -= random.uniform(0.00010, 0.00073)
+
+        y += irregular
+        y += 0.00024 * sin(12.5 * t + 0.8)
+        y = min(y, 0.59985)
+
+    x = sin(pi * t) * (
+        0.00084 * sin(4.1 * t + 0.52)
+        + 0.00039 * sin(8.5 * t)
+    )
+
+    tail_tips.append(vertex(
+        x, y, 0.0525 * q,
+        ray=0.5 * j, growth=1.0,
+        root=0.050, margin=0.0, family=1.0
+    ))
 
 close_ribbon_tip(tail_sections[-1], tail_tips)
 
 
 # --------------------------------------------------------------------------
-# Closed-surface orientation, sharp membrane margins and triangle budget
+# Tongue and tiny wholly internal teeth
+# --------------------------------------------------------------------------
+
+start_shell()
+tongue_rings = []
+
+for y, w, z, h in (
+    (0.0130, 0.0038, -0.0036, 0.0013),
+    (0.0220, 0.0070, -0.0052, 0.0019),
+    (0.0350, 0.0092, -0.0091, 0.0023),
+    (0.0480, 0.0097, -0.0140, 0.0027),
+):
+    tongue_rings.append([
+        vertex(
+            w * cos(i * pi / 4.0),
+            y,
+            z + h * sin(i * pi / 4.0)
+        )
+        for i in range(8)
+    ])
+
+for a, b in zip(tongue_rings, tongue_rings[1:]):
+    bridge(a, b, TONGUE)
+    seam(a[0], b[0])
+    seam(a[4], b[4])
+
+front = vertex(0.0, 0.0100, -0.0028)
+back = vertex(0.0, 0.0555, -0.0167)
+
+cap(tongue_rings[0], front, TONGUE)
+cap(tongue_rings[-1], back, TONGUE)
+
+for i in (0, 4):
+    seam(tongue_rings[0][i], front)
+    seam(tongue_rings[-1][i], back)
+
+for side in (-1.0, 1.0):
+    for y0 in (0.0145, 0.0220, 0.0300, 0.0392):
+        start_shell()
+
+        y = y0 + random.uniform(-0.00065, 0.00065)
+        w = sample([(r[0], r[1]) for r in UPPER_JAW], y)
+        lip = sample([(r[0], r[2]) for r in UPPER_JAW], y)
+        arch = sample([(r[0], r[4]) for r in UPPER_JAW], y)
+
+        x = side * w * 0.724
+        z = lip + 0.00042 + arch * 0.54
+        r = random.uniform(0.00030, 0.00043)
+
+        ring = [
+            vertex(
+                x + r * cos(2.0 * pi * i / 3.0),
+                y + r * sin(2.0 * pi * i / 3.0),
+                z + 0.00018
+            )
+            for i in range(3)
+        ]
+
+        root = vertex(x, y, z + 0.00062)
+        tip = vertex(
+            x - side * 0.00036,
+            y + 0.00034,
+            z - random.uniform(0.00090, 0.00132)
+        )
+
+        cap(ring, root, TEETH)
+        cap(ring, tip, TEETH)
+
+        path_seam(ring, True)
+        seam(ring[0], root)
+        seam(ring[0], tip)
+
+
+# --------------------------------------------------------------------------
+# Low-profile orbital rims and gently convex corneal surfaces
+# --------------------------------------------------------------------------
+
+for side in (-1.0, 1.0):
+    start_shell()
+
+    rings = []
+    cx = skin(EYE_Y, EYE_Z)
+
+    dy = (
+        skin(EYE_Y + 0.006, EYE_Z)
+        - skin(EYE_Y - 0.006, EYE_Z)
+    ) / 0.012
+
+    dz = (
+        skin(EYE_Y, EYE_Z + 0.006)
+        - skin(EYE_Y, EYE_Z - 0.006)
+    ) / 0.012
+
+    profiles = (
+        (0.01565, -0.00105),
+        (0.01495,  0.00013),
+        (0.01420,  0.00038),
+        (0.01372,  0.00019),
+        (0.01110,  0.00073),
+        (0.00705,  0.00122),
+    )
+
+    for k, (radius, lift) in enumerate(profiles):
+        ring = []
+
+        for i in range(22):
+            a = 2.0 * pi * i / 22.0
+
+            yy = radius * cos(a)
+            zz = radius * sin(a)
+
+            if k < 4:
+                zz *= 0.986
+                zz -= 0.00017 * max(0.0, sin(a)) ** 2
+
+            y = EYE_Y + yy
+            z = EYE_Z + zz
+            upper = max(0.0, sin(a))
+
+            surface_x = skin(y, z)
+            tangent_x = cx + dy * yy + dz * zz
+
+            if k <= 3:
+                x = surface_x + lift
+
+                if k in (1, 2):
+                    x += 0.00022 * upper
+            else:
+                cap_x = (
+                    tangent_x + 0.00155
+                    - 0.00245 * (radius / 0.01372) ** 2
+                )
+
+                x = max(
+                    surface_x + 0.00035,
+                    mix(
+                        surface_x + lift,
+                        cap_x,
+                        0.52 if k == 4 else 0.80
+                    )
+                )
+
+            ring.append(vertex(
+                side * x, y, z,
+                tone=upper if k < 4 else 0.0
+            ))
+
+        rings.append(ring)
+
+    for i in range(5):
+        bridge(rings[i], rings[i + 1], RIM if i < 3 else EYE)
+
+    eye_front = vertex(
+        side * (cx + 0.00165), EYE_Y, EYE_Z
+    )
+    eye_back = vertex(
+        side * (cx - 0.0046), EYE_Y, EYE_Z
+    )
+
+    cap(rings[-1], eye_front, EYE)
+    cap(rings[0], eye_back, RIM, 0.45)
+
+    path_seam(rings[0], True)
+    path_seam(rings[3], True)
+
+
+# --------------------------------------------------------------------------
+# Gently lifted operculum with a recessed rear edge
+# --------------------------------------------------------------------------
+
+GILL_OUTLINE = [
+    (0.0810,  0.0055),
+    (0.0860,  0.0190),
+    (0.0980,  0.0280),
+    (0.1155,  0.0325),
+    (0.1310,  0.0285),
+    (0.1420,  0.0190),
+    (0.1480,  0.0060),
+    (0.1490, -0.0060),
+    (0.1450, -0.0200),
+    (0.1360, -0.0320),
+    (0.1200, -0.0367),
+    (0.1020, -0.0312),
+    (0.0890, -0.0205),
+    (0.0820, -0.0085),
+]
+
+
+def make_gill(side):
+    start_shell()
+    cy, cz = 0.1155, -0.0035
+    rings = []
+
+    for k in range(5):
+        ring = []
+
+        for y0, z0 in GILL_OUTLINE:
+            rear = ease(0.110, 0.144, y0)
+            rear *= 1.0 - 0.27 * ease(0.014, 0.034, -z0)
+
+            if k == 0:
+                y = y0 - 0.0062 * rear
+                z = mix(z0, cz, 0.082)
+                lift = -0.00165
+                tone = 1.0
+            elif k == 1:
+                y = y0 - 0.0031 * rear
+                z = mix(z0, cz, 0.025)
+                lift = -0.00050 + 0.00080 * rear
+                tone = 0.97
+            elif k == 2:
+                y, z = y0, z0
+                lift = -0.00050 + 0.00240 * rear
+                tone = 0.65 * rear
+            elif k == 3:
+                y = mix(y0, cy, 0.040)
+                z = mix(z0, cz, 0.047)
+                lift = -0.00006 + 0.00252 * rear
+                tone = 0.18 * rear
+            else:
+                y = mix(y0, cy, 0.385)
+                z = mix(z0, cz, 0.385)
+                lift = 0.00086 + 0.00150 * rear
+                tone = 0.0
+
+            x = min(0.03493, skin(y, z) + lift)
+            ring.append(vertex(side * x, y, z, tone=tone))
+
+        rings.append(ring)
+
+    bridge(rings[0], rings[1], GILL_DARK)
+    bridge(rings[1], rings[2], GILL_DARK)
+    bridge(rings[2], rings[3], PLATE)
+    bridge(rings[3], rings[4], PLATE)
+
+    cap(
+        rings[4],
+        vertex(side * (skin(cy, cz) + 0.00160), cy, cz),
+        PLATE
+    )
+    cap(
+        rings[0],
+        vertex(side * (skin(cy, cz) - 0.0051), cy, cz),
+        GILL_DARK, 0.45
+    )
+
+    path_seam(rings[2], True)
+    path_hard(rings[2], True)
+
+
+def make_nostril(side):
+    start_shell()
+    cy, cz = 0.0375, 0.0107
+    rings = []
+
+    for scale, lift in (
+        (1.00, -0.00065),
+        (0.82,  0.00054),
+        (0.55,  0.00034),
+    ):
+        ring = []
+
+        for i in range(8):
+            a = pi * i / 4.0
+            dy = 0.00310 * scale * cos(a)
+            dz = 0.00155 * scale * sin(a)
+
+            y = cy + dy
+            z = cz + dz + dy * 0.25
+
+            x = skin(y, z) + lift + 0.00014 * max(0.0, -cos(a))
+            ring.append(vertex(side * x, y, z))
+
+        rings.append(ring)
+
+    bridge(rings[0], rings[1], BODY)
+    bridge(rings[1], rings[2], RIM)
+
+    cap(
+        rings[2],
+        vertex(side * (skin(cy, cz) + 0.000025), cy, cz),
+        NOSTRIL
+    )
+    cap(
+        rings[0],
+        vertex(side * (skin(cy, cz) - 0.0017), cy, cz),
+        BODY, 0.40
+    )
+
+    path_seam(rings[0], True)
+
+
+for side in (-1.0, 1.0):
+    make_gill(side)
+    make_nostril(side)
+
+
+# --------------------------------------------------------------------------
+# Three dorsal and two anal fins
+# --------------------------------------------------------------------------
+
+def median_fin(start, intervals, subdivisions, sign, envelope,
+               thickness, phase, family):
+    start_shell()
+    count = intervals * subdivisions
+
+    # Preserve every deformation station, with irregular ray spacing
+    # between the stations.
+    anchors = []
+
+    for interval in range(intervals):
+        for sub_index in range(subdivisions):
+            local = sub_index / subdivisions
+
+            if sub_index:
+                local += random.uniform(-0.17, 0.17) / subdivisions
+
+            anchors.append((interval + local) / intervals)
+
+    anchors.append(1.0)
+
+    fractions = []
+
+    for j in range(count):
+        fractions.append(anchors[j])
+        fractions.append(mix(
+            anchors[j], anchors[j + 1],
+            random.uniform(0.395, 0.605)
+        ))
+
+    fractions.append(1.0)
+
+    raw_variation = [
+        random.uniform(-0.00074, 0.00074)
+        for _ in range(count + 1)
+    ]
+
+    ray_heights = []
+    for j, t in enumerate(anchors):
+        variation = (
+            0.58 * raw_variation[j]
+            + 0.21 * raw_variation[max(0, j - 1)]
+            + 0.21 * raw_variation[min(count, j + 1)]
+        )
+        h = smooth_sample(envelope, t)
+        h += variation
+        h += 0.00031 * sin(8.7 * t + phase)
+        ray_heights.append(max(0.0022, h))
+
+    columns = []
+
+    for j, t in enumerate(fractions):
+        y0 = start + STEP * intervals * t
+        ym = y0 + STEP
+        yt = y0 + 2.0 * STEP
+        is_ray = j % 2 == 0
+
+        if is_ray:
+            h = ray_heights[j // 2]
+            support = random.uniform(0.74, 1.0)
+        else:
+            i = j // 2
+            f = (t - anchors[i]) / (anchors[i + 1] - anchors[i])
+            h = mix(ray_heights[i], ray_heights[i + 1], f)
+
+            dip = random.uniform(0.00009, 0.00069)
+            dip *= 0.55 + 0.45 * sin(pi * t)
+            h -= min(dip, h * 0.090)
+            support = random.uniform(0.03, 0.24)
+
+        wave = sin(phase + t * pi * 1.48)
+
+        lean = (
+            0.00160 * wave
+            + 0.00060 * sin(phase + 5.3 * t)
+        )
+        lean *= 0.65 + 0.35 * sin(pi * t)
+
+        envelope_width = 0.59 + 0.41 * sin(pi * t) ** 0.64
+
+        root_half = (
+            thickness * envelope_width * (0.97 + 0.03 * support)
+        )
+        mid_half = (
+            (0.00043 + 0.00020 * support) * envelope_width
+        )
+
+        root_z = sign * (height(y0) - 0.00310)
+        mid_z = sign * (height(ym) + h * 0.51)
+        tip_z = sign * (height(yt) + h)
+
+        camber = (
+            0.00068 * sin(pi * t + phase)
+            + 0.00008 * (1.0 - support)
+        )
+
+        mid_x = lean * 0.29 + camber
+        tip_x = lean + (1.0 - support) * 0.000075
+
+        coord = 0.5 * j
+        margin = min(1.0, min(t, 1.0 - t) * 12.0)
+
+        columns.append([
+            vertex(
+                -root_half, y0, root_z,
+                ray=coord, growth=0.0,
+                root=-0.00310, margin=margin, family=family
+            ),
+            vertex(
+                mid_x - mid_half, ym, mid_z,
+                ray=coord, growth=0.51,
+                root=h * 0.51, margin=margin, family=family
+            ),
+            vertex(
+                tip_x, yt, tip_z,
+                ray=coord, growth=1.0,
+                root=h, margin=0.0, family=family
+            ),
+            vertex(
+                mid_x + mid_half, ym, mid_z,
+                ray=coord, growth=0.51,
+                root=h * 0.51, margin=margin, family=family
+            ),
+            vertex(
+                root_half, y0, root_z,
+                ray=coord, growth=0.0,
+                root=-0.00310, margin=margin, family=family
+            ),
+        ])
+
+    for a, b in zip(columns, columns[1:]):
+        for k in range(5):
+            m = (k + 1) % 5
+
+            polygon(
+                (a[k], a[m], b[m], b[k]),
+                FIN_ROOT if k == 4 else FIN,
+                0.45 if k == 4 else 0.96
+            )
+
+        for k in (0, 2, 4):
+            seam(a[k], b[k])
+            hard(a[k], b[k])
+
+    for col in (columns[0], columns[-1]):
+        polygon((col[0], col[1], col[4]), FIN)
+        polygon((col[1], col[3], col[4]), FIN)
+        polygon((col[1], col[2], col[3]), FIN)
+
+        path_hard(col, True)
+        path_seam(col, True)
+
+
+median_fin(
+    0.1500, 4, 3, 1.0,
+    [(0.00, 0.0205), (0.12, 0.0310), (0.27, 0.0340),
+     (0.45, 0.0284), (0.67, 0.0190), (0.86, 0.0104),
+     (1.00, 0.0039)],
+    0.00285, 0.74, 2.0
+)
+
+median_fin(
+    0.2375, 8, 2, 1.0,
+    [(0.00, 0.0132), (0.11, 0.0224), (0.27, 0.0252),
+     (0.45, 0.0239), (0.69, 0.0196), (0.87, 0.0120),
+     (1.00, 0.0046)],
+    0.00265, 2.09, 3.0
+)
+
+median_fin(
+    0.3875, 6, 2, 1.0,
+    [(0.00, 0.0108), (0.17, 0.0197), (0.38, 0.0236),
+     (0.59, 0.0227), (0.79, 0.0176), (1.00, 0.0054)],
+    0.00225, 4.32, 4.0
+)
+
+median_fin(
+    0.2125, 10, 2, -1.0,
+    [(0.00, 0.0100), (0.10, 0.0176), (0.25, 0.0207),
+     (0.47, 0.0194), (0.72, 0.0144), (0.90, 0.0085),
+     (1.00, 0.0032)],
+    0.00255, 1.71, 5.0
+)
+
+median_fin(
+    0.3750, 7, 2, -1.0,
+    [(0.00, 0.0085), (0.16, 0.0166), (0.38, 0.0207),
+     (0.60, 0.0192), (0.81, 0.0146), (1.00, 0.0049)],
+    0.00215, 5.08, 6.0
+)
+
+
+# --------------------------------------------------------------------------
+# Swept paired fins with fleshy, colour-continuous attachments
+# --------------------------------------------------------------------------
+
+def pectoral(side):
+    start_shell()
+    sections = []
+    phase = random.uniform(0.0, 2.0 * pi)
+    fractions = uneven_fractions(11, 0.25)
+    family = 7.0 if side > 0.0 else 8.0
+
+    rows = [
+        (0.1375, -0.0098, 0.0067, -0.0034, 0.00135),
+        (0.1500, -0.0091, 0.0103,  0.0002, 0.00210),
+        (0.1625, -0.0084, 0.0117,  0.0025, 0.00175),
+        (0.1750, -0.0067, 0.0120,  0.0038, 0.00130),
+        (0.1875, -0.0042, 0.0111,  0.0044, 0.00102),
+        (0.2000, -0.0012, 0.0096,  0.0046, 0.00084),
+        (0.2125,  0.0018, 0.0071,  0.0044, 0.00064),
+        (0.2250,  0.0045, 0.0040,  0.0041, 0.00043),
+    ]
+
+    for k, (y, cz, half, lift, thickness) in enumerate(rows):
+        def point(t, support, j):
+            q = 1.0 - 2.0 * t
+            arch = max(0.0, sin(pi * t))
+            z = cz + half * q
+
+            x = skin(y, z) + lift
+            x += arch * (
+                0.00128 + 0.00046 * sin(phase + k * 0.39)
+            )
+            x += 0.000095 * arch * (1.0 - support)
+
+            d = thickness * arch ** 0.65 * (
+                0.79 + 0.21 * support
+            )
+
+            root = (
+                y - 0.1495
+                - 0.0028 * arch
+                + 0.0010 * sin(phase + 4.1 * t)
+            )
+
+            return (
+                (side * (x + d), y, z),
+                (side * (x - d), y, z),
+                root,
+                min(1.0, min(t, 1.0 - t) * 7.0)
+            )
+
+        sections.append(ribbon_section(
+            fractions, point, (y - 0.1375) / 0.1025, family
+        ))
+
+    close_ribbon_root(sections[0])
+
+    for k, (a, b) in enumerate(zip(sections, sections[1:])):
+        join_ribbon(a, b, FIN_ROOT if k == 0 else FIN)
+
+    tips = []
+
+    for j, t in enumerate(fractions):
+        y = 0.2400 - 0.0128 * t ** 1.23
+        y += 0.00030 * sin(phase + 7.3 * t)
+
+        if j % 2:
+            y -= random.uniform(0.00012, 0.00055)
+
+        z = 0.0079 - 0.0058 * t + 0.00053 * sin(pi * t)
+        x = skin(y, z) + 0.0037 + 0.00068 * sin(pi * t)
+
+        tips.append(vertex(
+            side * x, y, z,
+            ray=0.5 * j, growth=1.0,
+            root=0.073, margin=0.0, family=family
+        ))
+
+    close_ribbon_tip(sections[-1], tips)
+
+
+def pelvic(side):
+    start_shell()
+    sections = []
+    fractions = uneven_fractions(7, 0.24)
+    family = 9.0 if side > 0.0 else 10.0
+    phase = random.uniform(0.0, 2.0 * pi)
+
+    rows = [
+        (0.1125, 0.0104, -0.0408, 0.0042, 0.00125),
+        (0.1250, 0.0127, -0.0461, 0.0061, 0.00140),
+        (0.1375, 0.0153, -0.0511, 0.0068, 0.00116),
+        (0.1500, 0.0175, -0.0550, 0.0060, 0.00090),
+        (0.1625, 0.0190, -0.0578, 0.0049, 0.00066),
+        (0.1750, 0.0198, -0.0591, 0.0031, 0.00047),
+    ]
+
+    for k, (y, cx, cz, half, thickness) in enumerate(rows):
+        def point(t, support, j):
+            q = 1.0 - 2.0 * t
+            arch = max(0.0, sin(pi * t))
+
+            x = cx + 0.68 * half * q + 0.00072 * arch
+            z = cz + 0.733 * half * q + 0.00032 * arch
+            d = thickness * arch ** 0.63 * (
+                0.78 + 0.22 * support
+            )
+
+            root = (
+                y - 0.1290
+                - 0.0026 * q
+                - 0.0020 * arch
+                + 0.00105 * sin(phase + 5.6 * t)
+            )
+
+            return (
+                (side * (x + 0.733 * d), y, z - 0.68 * d),
+                (side * (x - 0.733 * d), y, z + 0.68 * d),
+                root,
+                min(1.0, min(t, 1.0 - t) * 6.0)
+            )
+
+        sections.append(ribbon_section(
+            fractions, point, (y - 0.1125) / 0.0775, family
+        ))
+
+    close_ribbon_root(sections[0])
+
+    for k, (a, b) in enumerate(zip(sections, sections[1:])):
+        join_ribbon(a, b, FIN_ROOT if k == 0 else FIN)
+
+    tips = []
+
+    for j, t in enumerate(fractions):
+        y = 0.1900 - 0.0110 * t
+        y += 0.00020 * sin(phase + 5.2 * t)
+
+        if j % 2:
+            y -= random.uniform(0.00010, 0.00052)
+
+        x = 0.0215 - 0.0031 * t
+        z = -0.0590 - 0.0040 * t
+
+        tips.append(vertex(
+            side * x, y, z,
+            ray=0.5 * j, growth=1.0,
+            root=0.042, margin=0.0, family=family
+        ))
+
+    close_ribbon_tip(sections[-1], tips)
+
+
+for side in (-1.0, 1.0):
+    pectoral(side)
+    pelvic(side)
+
+
+# --------------------------------------------------------------------------
+# Orientation, topology and triangle-budget validation
 # --------------------------------------------------------------------------
 
 bm.verts.ensure_lookup_table()
@@ -993,60 +1565,83 @@ bm.faces.ensure_lookup_table()
 for e in bm.edges:
     e.smooth = True
 
-for a, b in sharp_pairs:
+for a, b in hard_edges:
     e = bm.edges.get((a, b))
     if e is not None:
         e.smooth = False
 
+for a, b in uv_seams:
+    e = bm.edges.get((a, b))
+    if e is not None:
+        e.seam = True
+
 bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
 bm.normal_update()
 
-# Verify each closed shell independently. This also handles mirrored anatomy.
-for component in components:
-    volume6 = 0.0
-    reference = component[0].verts[0].co.copy()
-    for f in component:
+for faces in shells:
+    reference = faces[0].verts[0].co.copy()
+    signed_volume = 0.0
+
+    for f in faces:
         vs = list(f.verts)
         p = vs[0].co - reference
+
         for i in range(1, len(vs) - 1):
             a = vs[i].co - reference
             b = vs[i + 1].co - reference
-            volume6 += p.dot(a.cross(b))
-    if volume6 < 0.0:
-        bmesh.ops.reverse_faces(bm, faces=component)
+            signed_volume += p.dot(a.cross(b))
+
+    if signed_volume < 0.0:
+        bmesh.ops.reverse_faces(bm, faces=faces)
 
 bm.normal_update()
 
-for e in bm.edges:
-    assert len(e.link_faces) == 2, "Unexpected open or nonmanifold edge"
+assert all(len(e.link_faces) == 2 for e in bm.edges), (
+    "Open mesh boundary"
+)
+assert all(e.is_contiguous for e in bm.edges), (
+    "Inconsistent face winding"
+)
+assert all(len(v.link_faces) > 0 for v in bm.verts), (
+    "Unused vertex"
+)
 
 triangle_count = sum(len(f.verts) - 2 for f in bm.faces)
-assert triangle_count <= 6000, "AlaskaPollock exceeds triangle budget"
+assert triangle_count <= 6000, (
+    "Triangle budget exceeded: " + str(triangle_count)
+)
 
 mesh = bpy.data.meshes.new("AlaskaPollock")
 bm.to_mesh(mesh)
 bm.free()
+
 mesh.update()
+mesh.calc_loop_triangles()
+
+assert len(mesh.loop_triangles) <= 6000
+assert abs(max(v.co.y for v in mesh.vertices) - 0.6000) < 0.000001
+assert abs(min(v.co.y for v in mesh.vertices)) < 0.000001
 
 obj = bpy.data.objects.new("AlaskaPollock", mesh)
 bpy.context.scene.collection.objects.link(obj)
 obj.location = (0.0, 0.0, 0.0)
+
 obj["texture_resolution"] = 1024
 obj["atlas_coverage_target"] = 0.60
-obj["triangle_count"] = triangle_count
+obj["triangle_count"] = len(mesh.loop_triangles)
 obj["longitudinal_station_spacing"] = STEP
-
-mesh.calc_loop_triangles()
-assert len(mesh.loop_triangles) <= 6000
+obj["body_station_count_after_gills"] = 31
+obj["body_depth_metres"] = 0.112
+obj["body_width_metres"] = 0.070
 
 
 # --------------------------------------------------------------------------
-# One opaque, bakeable Principled surface
+# Single opaque wet-skin material
 # --------------------------------------------------------------------------
 
 mat = bpy.data.materials.new("AlaskaPollock_WetSkin")
 mat.use_nodes = True
-mat.diffuse_color = (0.237, 0.267, 0.217, 1.0)
+mat.diffuse_color = (0.205, 0.238, 0.204, 1.0)
 mesh.materials.append(mat)
 
 tree = mat.node_tree
@@ -1054,469 +1649,1264 @@ nodes = tree.nodes
 links = tree.links
 nodes.clear()
 
-node_index = 0
+node_number = 0
 
 
 def node(kind, label=""):
-    global node_index
+    global node_number
+
     n = nodes.new(kind)
     n.label = label
     n.location = (
-        -3100.0 + 235.0 * (node_index // 15),
-        1750.0 - 185.0 * (node_index % 15)
+        -7800 + 230 * (node_number // 22),
+        2800 - 190 * (node_number % 22)
     )
-    node_index += 1
+
+    node_number += 1
     return n
 
 
-def assign(socket, value):
-    if isinstance(value, (int, float)):
-        socket.default_value = value
-    elif isinstance(value, (tuple, list)):
+def connect(socket, value):
+    if isinstance(value, (float, int, tuple, list)):
         socket.default_value = value
     else:
         links.new(value, socket)
 
 
-def math_node(operation, a, b=None, label=""):
-    n = node("ShaderNodeMath", label)
+def calc(operation, a, b=None):
+    n = node("ShaderNodeMath")
     n.operation = operation
-    assign(n.inputs[0], a)
+    connect(n.inputs[0], a)
+
     if b is not None:
-        assign(n.inputs[1], b)
+        connect(n.inputs[1], b)
+
     return n.outputs[0]
 
 
 def add(a, b):
-    return math_node("ADD", a, b)
+    return calc('ADD', a, b)
 
 
 def sub(a, b):
-    return math_node("SUBTRACT", a, b)
+    return calc('SUBTRACT', a, b)
 
 
 def mul(a, b):
-    return math_node("MULTIPLY", a, b)
+    return calc('MULTIPLY', a, b)
 
 
 def div(a, b):
-    return math_node("DIVIDE", a, b)
+    return calc('DIVIDE', a, b)
 
 
 def absolute(a):
-    return math_node("ABSOLUTE", a)
+    return calc('ABSOLUTE', a)
 
 
 def maximum(a, b):
-    return math_node("MAXIMUM", a, b)
+    return calc('MAXIMUM', a, b)
 
 
 def minimum(a, b):
-    return math_node("MINIMUM", a, b)
-
-
-def power(a, b):
-    return math_node("POWER", a, b)
-
-
-def saturate(a):
-    return minimum(1.0, maximum(0.0, a))
+    return calc('MINIMUM', a, b)
 
 
 def inverse(a):
     return sub(1.0, a)
 
 
-def scalar_mix(a, b, factor):
+def saturate(a):
+    return minimum(1.0, maximum(0.0, a))
+
+
+def lerp_value(a, b, factor):
     return add(a, mul(sub(b, a), factor))
 
 
-def smooth(a, lo, hi):
+def smooth(value, low, high):
     n = node("ShaderNodeMapRange")
     n.data_type = 'FLOAT'
     n.interpolation_type = 'SMOOTHERSTEP'
     n.clamp = True
-    assign(n.inputs[0], a)
-    assign(n.inputs[1], lo)
-    assign(n.inputs[2], hi)
-    assign(n.inputs[3], 0.0)
-    assign(n.inputs[4], 1.0)
+
+    connect(n.inputs[0], value)
+    connect(n.inputs[1], low)
+    connect(n.inputs[2], high)
+    connect(n.inputs[3], 0.0)
+    connect(n.inputs[4], 1.0)
+
     return n.outputs[0]
 
 
-def combine(x, y, z, label=""):
-    n = node("ShaderNodeCombineXYZ", label)
-    assign(n.inputs[0], x)
-    assign(n.inputs[1], y)
-    assign(n.inputs[2], z)
+def vector(x, y, z):
+    n = node("ShaderNodeCombineXYZ")
+    connect(n.inputs[0], x)
+    connect(n.inputs[1], y)
+    connect(n.inputs[2], z)
     return n.outputs[0]
 
 
-def vector_math(operation, a, b=None):
+def vector_op(operation, a, b):
     n = node("ShaderNodeVectorMath")
     n.operation = operation
-    assign(n.inputs[0], a)
-    if b is not None:
-        assign(n.inputs[1], b)
-    if operation in {"LENGTH", "DISTANCE", "DOT_PRODUCT"}:
-        return n.outputs["Value"]
+    connect(n.inputs[0], a)
+    connect(n.inputs[1], b)
     return n.outputs["Vector"]
 
 
-def attr(name):
+def attribute(name):
     n = node("ShaderNodeAttribute", name)
     n.attribute_type = 'GEOMETRY'
     n.attribute_name = name
     return n.outputs["Fac"]
 
 
-def mix_color(a, b, factor, label=""):
+def blend(a, b, factor, label=""):
     n = node("ShaderNodeMixRGB", label)
     n.blend_type = 'MIX'
-    assign(n.inputs[0], factor)
-    assign(n.inputs[1], a)
-    assign(n.inputs[2], b)
+    connect(n.inputs[0], factor)
+    connect(n.inputs[1], a)
+    connect(n.inputs[2], b)
     return n.outputs[0]
 
 
-def color_gain(color, gain):
+def gain(color, factor):
     n = node("ShaderNodeMixRGB")
     n.blend_type = 'MULTIPLY'
     n.inputs[0].default_value = 1.0
-    assign(n.inputs[1], color)
-    assign(n.inputs[2], gain)
+    connect(n.inputs[1], color)
+    connect(n.inputs[2], factor)
     return n.outputs[0]
 
 
-def color_ramp(value, points, label=""):
+def ramp(value, stops, label=""):
     n = node("ShaderNodeValToRGB", label)
-    ramp = n.color_ramp
-    ramp.interpolation = 'EASE'
-    stops = sorted(points, key=lambda x: x[0])
-    ramp.elements[0].position = stops[0][0]
-    ramp.elements[0].color = (*stops[0][1], 1.0)
-    ramp.elements[1].position = stops[-1][0]
-    ramp.elements[1].color = (*stops[-1][1], 1.0)
-    for position, rgb in stops[1:-1]:
-        element = ramp.elements.new(position)
-        element.color = (*rgb, 1.0)
-    assign(n.inputs[0], value)
+    cr = n.color_ramp
+    cr.interpolation = 'EASE'
+
+    stops = sorted(stops, key=lambda p: p[0])
+
+    cr.elements[0].position = stops[0][0]
+    cr.elements[0].color = (*stops[0][1], 1.0)
+    cr.elements[1].position = stops[-1][0]
+    cr.elements[1].color = (*stops[-1][1], 1.0)
+
+    for p, color in stops[1:-1]:
+        element = cr.elements.new(p)
+        element.color = (*color, 1.0)
+
+    connect(n.inputs[0], value)
     return n.outputs["Color"]
 
 
-def noise(coordinates, scale=1.0, detail=3.0, roughness=0.57,
-          distortion=0.0, label=""):
+def noise_node(coords, scale=1.0, detail=3.0, roughness=0.56,
+               distortion=0.0, label=""):
     n = node("ShaderNodeTexNoise", label)
     n.noise_dimensions = '3D'
-    assign(n.inputs["Vector"], coordinates)
-    assign(n.inputs["Scale"], scale)
-    assign(n.inputs["Detail"], detail)
-    assign(n.inputs["Roughness"], roughness)
-    if "Distortion" in n.inputs:
-        assign(n.inputs["Distortion"], distortion)
-    return n.outputs["Fac"]
+
+    connect(n.inputs["Vector"], coords)
+    connect(n.inputs["Scale"], scale)
+    connect(n.inputs["Detail"], detail)
+    connect(n.inputs["Roughness"], roughness)
+    connect(n.inputs["Distortion"], distortion)
+
+    return n
 
 
-def zone(number):
+def noise(coords, scale=1.0, detail=3.0, roughness=0.56,
+          distortion=0.0, label=""):
+    return noise_node(
+        coords, scale, detail, roughness, distortion, label
+    ).outputs["Fac"]
+
+
+def edge_cells(coords, randomness=0.90, label=""):
+    n = node("ShaderNodeTexVoronoi", label)
+    n.voronoi_dimensions = '3D'
+    n.feature = 'DISTANCE_TO_EDGE'
+
+    connect(n.inputs["Vector"], coords)
+    connect(n.inputs["Scale"], 1.0)
+
+    if "Randomness" in n.inputs:
+        connect(n.inputs["Randomness"], randomness)
+
+    return n.outputs["Distance"]
+
+
+def region(number):
     n = node("ShaderNodeMath")
     n.operation = 'COMPARE'
-    assign(n.inputs[0], tissue)
+
+    connect(n.inputs[0], tissue)
     n.inputs[1].default_value = float(number)
     n.inputs[2].default_value = 0.10
+
     return n.outputs[0]
 
 
-tex = node("ShaderNodeTexCoord", "Rest-space coordinates")
-coord = tex.outputs["Object"]
-separate = node("ShaderNodeSeparateXYZ")
-assign(separate.inputs[0], coord)
-X, Y, Z = separate.outputs[0], separate.outputs[1], separate.outputs[2]
+coords = node(
+    "ShaderNodeTexCoord", "Rest-space position in metres"
+).outputs["Object"]
 
-tissue = attr("tissue")
-flank = attr("flank")
-ray = attr("ray")
+xyz = node("ShaderNodeSeparateXYZ")
+connect(xyz.inputs[0], coords)
 
-mask_body = zone(BODY)
-mask_oral = zone(ORAL)
-mask_tongue = zone(TONGUE)
-mask_tooth = zone(TOOTH)
-mask_eye = zone(EYE)
-mask_lid = zone(EYELID)
-mask_gill = zone(GILL)
-mask_fin = zone(FIN)
-mask_nose = zone(NOSTRIL)
-mask_cheek = zone(CHEEK)
+X, Y, Z = xyz.outputs[0], xyz.outputs[1], xyz.outputs[2]
 
-skin_mask = maximum(mask_body, mask_cheek)
+tissue = attribute("tissue")
+flank = attribute("flank")
+edge_tone = attribute("edge_tone")
+cheek = attribute("cheek")
 
-# Different sampling positions on the two flanks prevent mirrored markings.
-large_coord = combine(mul(X, 26.0), mul(Y, 18.0), mul(Z, 33.0))
-large = noise(large_coord, 1.0, 3.8, 0.62, 0.37, "Broad organic variation")
+ray_coordinate = attribute("ray_coordinate")
+fin_growth = attribute("fin_growth")
+root_distance = attribute("root_distance")
+fin_margin = attribute("fin_margin")
+fin_family = attribute("fin_family")
 
-medium_coord = combine(mul(X, 59.0), mul(Y, 45.0), mul(Z, 83.0))
-medium = noise(medium_coord, 1.0, 3.3, 0.57, 0.44, "Skin pigment variation")
+body_mask = region(BODY)
+mouth_mask = region(MOUTH)
+tongue_mask = region(TONGUE)
+teeth_mask = region(TEETH)
+eye_mask = region(EYE)
+rim_mask = region(RIM)
+gill_mask = region(GILL_DARK)
+fin_mask = region(FIN)
+nose_mask = region(NOSTRIL)
+plate_mask = region(PLATE)
+lip_mask = region(LIP)
+root_mask = region(FIN_ROOT)
 
-micro = noise(coord, 292.0, 2.5, 0.58, 0.14, "Fine wet-skin grain")
+skin_mask = maximum(body_mask, plate_mask)
+all_fins = maximum(fin_mask, root_mask)
 
-# Silver flanks, a warm ivory underside and a dark brown-green dorsal field.
-tonal_height = add(flank, mul(sub(large, 0.5), 0.20))
-tonal_height = add(tonal_height, mul(sub(medium, 0.5), 0.073))
-gradient = saturate(add(0.5, mul(tonal_height, 0.5)))
 
-base_skin = color_ramp(gradient, [
-    (0.000, (0.710, 0.737, 0.700)),
-    (0.130, (0.630, 0.680, 0.653)),
-    (0.280, (0.471, 0.535, 0.509)),
-    (0.420, (0.324, 0.393, 0.374)),
-    (0.515, (0.229, 0.291, 0.254)),
-    (0.620, (0.135, 0.174, 0.111)),
-    (0.760, (0.079, 0.105, 0.057)),
-    (0.895, (0.046, 0.064, 0.033)),
-    (1.000, (0.029, 0.040, 0.022)),
-], "Natural countershading")
+# --------------------------------------------------------------------------
+# Independent three-dimensional pigment fields
+# --------------------------------------------------------------------------
 
-olive_shift = mix_color(
-    (0.063, 0.070, 0.033, 1.0),
-    (0.052, 0.093, 0.053, 1.0),
-    smooth(large, 0.26, 0.75)
-)
-base_skin = mix_color(
-    base_skin, olive_shift,
-    mul(smooth(flank, 0.34, 0.92), 0.31)
+broad = noise(
+    vector(mul(X, 31.0), mul(Y, 13.5), mul(Z, 27.0)),
+    1.0, 3.4, 0.60, 0.46, "Broad pigment fields"
 )
 
-# Two strong, disrupted pigment tracks and a weaker third saddle track.
-# Their noise domains, widths and longitudinal breakups are independent.
-def blotch_track(center, wander, width, frequency, xoffset, yoffset,
-                  threshold, asymmetry):
-    path_coord = combine(
-        add(mul(X, 34.0), xoffset),
-        add(mul(Y, frequency * 0.52), yoffset),
-        add(mul(Z, 12.0), asymmetry)
-    )
-    drift = noise(path_coord, 1.0, 2.5, 0.63, 0.43)
-    path = add(center, mul(sub(drift, 0.5), wander))
-    path = add(path, mul(sub(medium, 0.5), 0.16))
+middle = noise(
+    vector(mul(X, 65.0), mul(Y, 42.0), mul(Z, 72.0)),
+    1.0, 3.0, 0.59, 0.38, "Uneven skin pigment"
+)
 
-    distance = absolute(sub(flank, path))
-    breadth = add(width, mul(sub(large, 0.5), 0.090))
-    band = inverse(smooth(distance, mul(breadth, 0.24), breadth))
+fine = noise(
+    coords, 252.0, 2.1, 0.55, 0.18,
+    "Fine changes beneath the wet surface"
+)
 
-    blotch_coord = combine(
-        add(mul(X, 75.0), xoffset * 2.13),
-        add(mul(Y, frequency), yoffset * 1.31),
-        add(mul(Z, 94.0), asymmetry * 2.12)
+pigment_height = add(flank, mul(sub(broad, 0.5), 0.235))
+pigment_height = add(
+    pigment_height, mul(sub(middle, 0.5), 0.090)
+)
+
+height_factor = saturate(add(0.5, mul(pigment_height, 0.5)))
+
+skin_color = ramp(height_factor, [
+    (0.000, (0.627, 0.660, 0.630)),
+    (0.125, (0.582, 0.634, 0.611)),
+    (0.260, (0.469, 0.549, 0.548)),
+    (0.385, (0.350, 0.428, 0.431)),
+    (0.480, (0.243, 0.315, 0.301)),
+    (0.565, (0.145, 0.193, 0.151)),
+    (0.665, (0.094, 0.124, 0.074)),
+    (0.800, (0.058, 0.075, 0.039)),
+    (0.920, (0.032, 0.041, 0.022)),
+    (1.000, (0.021, 0.028, 0.015)),
+], "Silver-white belly, silver sides and olive back")
+
+warm_olive = blend(
+    (0.095, 0.079, 0.038, 1.0),
+    (0.040, 0.081, 0.048, 1.0),
+    smooth(broad, 0.24, 0.77)
+)
+
+skin_color = blend(
+    skin_color, warm_olive,
+    mul(smooth(flank, 0.20, 0.83), 0.30)
+)
+
+
+def pigment_track(center, wander, width_value, frequency,
+                  offset_x, offset_y, offset_z, threshold):
+    drift = noise(
+        vector(
+            add(mul(X, 47.0), offset_x),
+            add(mul(Y, frequency * 0.42), offset_y),
+            add(mul(Z, 15.0), offset_z)
+        ),
+        1.0, 2.4, 0.58, 0.57
     )
-    pattern = noise(blotch_coord, 1.0, 2.9, 0.56, 0.58)
-    breakup = smooth(pattern, threshold - 0.086, threshold + 0.073)
+
+    axis = add(center, mul(sub(drift, 0.5), wander))
+    axis = add(axis, mul(sub(middle, 0.5), 0.17))
+
+    distance = absolute(sub(flank, axis))
+    irregular_width = add(
+        width_value, mul(sub(broad, 0.5), 0.13)
+    )
+
+    band = inverse(smooth(
+        distance, mul(irregular_width, 0.19), irregular_width
+    ))
+
+    patch = noise(
+        vector(
+            add(mul(X, 86.0), offset_x * 1.79),
+            add(mul(Y, frequency), offset_y * 1.63),
+            add(mul(Z, 78.0), offset_z * 2.11)
+        ),
+        1.0, 2.25, 0.58, 0.51
+    )
+
+    breakup = smooth(
+        patch, threshold - 0.080, threshold + 0.070
+    )
+
     return mul(band, breakup)
 
 
-track_a = blotch_track(0.180, 0.65, 0.225, 36.5, 3.21, 1.93, 0.485, 0.61)
-track_b = blotch_track(0.484, 0.54, 0.240, 29.0, 8.79, 6.12, 0.470, 3.17)
-track_c = blotch_track(0.762, 0.51, 0.218, 41.5, 5.11, 9.28, 0.542, 7.31)
-
-tracks = maximum(track_a, maximum(track_b, mul(track_c, 0.82)))
-mark_extent = mul(smooth(Y, 0.086, 0.158), inverse(smooth(Y, 0.500, 0.550)))
-tracks = mul(tracks, mark_extent)
-
-dark_pigment = mix_color(
-    (0.024, 0.023, 0.013, 1.0),
-    (0.072, 0.067, 0.035, 1.0),
-    smooth(medium, 0.21, 0.77)
+row_a = pigment_track(
+    0.135, 0.62, 0.240, 31.0, 3.2, 1.9, 0.7, 0.456
 )
-skin = mix_color(base_skin, dark_pigment, mul(tracks, 0.79),
-                 "Broken olive-brown pollock markings")
-
-mottle = smooth(medium, 0.40, 0.72)
-mottle_weight = mul(mottle, mul(smooth(flank, -0.15, 0.56), 0.19))
-skin = mix_color(skin, (0.045, 0.052, 0.027, 1.0), mottle_weight)
-
-# The lateral line arches above the pectoral attachment and straightens aft.
-arch_arg = div(sub(Y, 0.189), 0.071)
-arch_curve = math_node("EXPONENT", mul(-1.0, mul(arch_arg, arch_arg)))
-line_z = add(0.0015, mul(0.0153, arch_curve))
-line_z = add(line_z, mul(sub(large, 0.5), 0.0012))
-line_distance = absolute(sub(Z, line_z))
-line = inverse(smooth(line_distance, 0.00036, 0.00130))
-line = mul(line, smooth(Y, 0.121, 0.154))
-line = mul(line, inverse(smooth(Y, 0.495, 0.540)))
-line = mul(line, add(0.61, mul(medium, 0.29)))
-
-skin = mix_color(skin, (0.474, 0.531, 0.448, 1.0),
-                 mul(line, 0.75), "Pale arched lateral line")
-
-skin = color_gain(skin, add(0.893, mul(large, 0.20)))
-
-# The operculum catches more silver than its surrounding skin.
-cheek_tone = mix_color(
-    (0.277, 0.326, 0.287, 1.0),
-    (0.489, 0.531, 0.464, 1.0),
-    smooth(medium, 0.24, 0.78)
+row_b = pigment_track(
+    0.455, 0.59, 0.265, 24.5, 8.7, 6.1, 3.2, 0.445
 )
-cheek_tone = mix_color(cheek_tone, skin, smooth(flank, -0.32, 0.63))
-skin = mix_color(skin, cheek_tone, mul(mask_cheek, 0.43))
-
-# Fin rays are driven by the actual ridge geometry. The pigment is slightly
-# irregular along the rays, with darker webbing between them.
-fin_noise = noise(
-    combine(mul(X, 125.0), mul(Y, 89.0), mul(Z, 74.0)),
-    1.0, 2.7, 0.62, 0.23, "Fin membrane variation"
+row_c = pigment_track(
+    0.746, 0.48, 0.224, 34.0, 5.1, 9.3, 7.3, 0.503
 )
-ray_light = smooth(ray, 0.36, 0.95)
-ray_light = mul(ray_light, add(0.61, mul(fin_noise, 0.37)))
 
-web_color = mix_color(
-    (0.018, 0.024, 0.021, 1.0),
-    (0.062, 0.075, 0.060, 1.0),
-    smooth(fin_noise, 0.27, 0.75)
-)
-fin_color = mix_color(web_color, (0.146, 0.162, 0.131, 1.0),
-                      mul(ray_light, 0.73), "Lighter supporting fin rays")
+patches = maximum(row_a, maximum(row_b, mul(row_c, 0.86)))
 
-# Eye pigmentation is entirely material-based. The corneal bulge is real.
-eye_dy = sub(Y, EYE_Y)
-eye_dz = sub(Z, EYE_Z)
-eye_radius = math_node(
-    "SQRT",
-    add(mul(eye_dy, eye_dy), mul(eye_dz, eye_dz))
+patch_extent = mul(
+    smooth(Y, 0.081, 0.148),
+    inverse(smooth(Y, 0.508, 0.558))
 )
+
+patches = mul(patches, patch_extent)
+
+brown = blend(
+    (0.013, 0.013, 0.006, 1.0),
+    (0.054, 0.043, 0.018, 1.0),
+    smooth(middle, 0.24, 0.74)
+)
+
+skin_color = blend(
+    skin_color, brown,
+    mul(patches, 0.85),
+    "Broken lengthwise pollock blotches"
+)
+
+mottling = mul(
+    smooth(middle, 0.42, 0.68),
+    mul(smooth(flank, -0.12, 0.57), 0.24)
+)
+
+skin_color = blend(
+    skin_color,
+    (0.032, 0.041, 0.019, 1.0),
+    mottling
+)
+
+
+# --------------------------------------------------------------------------
+# Soft, broken pigment network on the upper flank
+# --------------------------------------------------------------------------
+
+net_coords = vector(
+    mul(X, 103.0),
+    mul(Y, 91.0),
+    mul(Z, 124.0)
+)
+
+net_warp = noise_node(
+    net_coords, 0.39, 2.6, 0.61, 0.47,
+    "Distorted pigment network"
+)
+
+net_coords = vector_op(
+    'ADD', net_coords,
+    vector_op(
+        'MULTIPLY',
+        net_warp.outputs["Color"],
+        (1.18, 1.36, 1.13)
+    )
+)
+
+net_distance = edge_cells(
+    net_coords, 0.97, "Irregular subcutaneous pigment"
+)
+
+net_break = noise(
+    vector(
+        add(mul(X, 108.0), 1.8),
+        add(mul(Y, 75.0), 4.7),
+        add(mul(Z, 128.0), 7.9)
+    ),
+    1.0, 2.7, 0.61, 0.46,
+    "Broken dark and pale flecks"
+)
+
+net_mask = mul(
+    smooth(flank, -0.52, 0.17),
+    mul(
+        smooth(Y, 0.048, 0.147),
+        inverse(smooth(Y, 0.501, 0.560))
+    )
+)
+
+soft_network = inverse(smooth(net_distance, 0.035, 0.255))
+
+dark_flecks = mul(
+    mul(soft_network, smooth(net_break, 0.41, 0.665)),
+    net_mask
+)
+
+light_flecks = mul(
+    mul(
+        smooth(net_distance, 0.065, 0.300),
+        inverse(smooth(net_break, 0.335, 0.555))
+    ),
+    net_mask
+)
+
+skin_color = gain(
+    skin_color,
+    sub(1.0, mul(dark_flecks, 0.235))
+)
+
+skin_color = blend(
+    skin_color,
+    (0.276, 0.308, 0.245, 1.0),
+    mul(light_flecks, 0.126),
+    "Soft silver and olive flecks"
+)
+
+
+# --------------------------------------------------------------------------
+# Silver-white belly with subdued natural staining and folds
+# --------------------------------------------------------------------------
+
+belly = inverse(smooth(flank, -0.95, -0.36))
+
+belly_cloud = noise(
+    vector(
+        add(mul(X, 61.0), 5.31),
+        add(mul(Y, 25.0), 3.61),
+        add(mul(Z, 58.0), 1.73)
+    ),
+    1.0, 3.2, 0.61, 0.65,
+    "Soft abdominal colour variation"
+)
+
+belly_grey = noise(
+    vector(
+        add(mul(X, 87.0), 8.21),
+        add(mul(Y, 39.0), 1.16),
+        add(mul(Z, 62.0), 6.42)
+    ),
+    1.0, 2.7, 0.59, 0.52,
+    "Uneven grey abdominal stains"
+)
+
+pink_mask = mul(
+    belly,
+    mul(
+        smooth(belly_cloud, 0.485, 0.705),
+        inverse(smooth(belly_grey, 0.44, 0.70))
+    )
+)
+
+grey_mask = mul(
+    belly,
+    smooth(belly_grey, 0.515, 0.735)
+)
+
+skin_color = blend(
+    skin_color,
+    (0.585, 0.466, 0.443, 1.0),
+    mul(pink_mask, 0.245),
+    "Faint pink-grey belly tissue"
+)
+
+skin_color = blend(
+    skin_color,
+    (0.311, 0.376, 0.390, 1.0),
+    mul(grey_mask, 0.213),
+    "Diffuse abdominal staining"
+)
+
+crease_warp = noise(
+    vector(mul(X, 48.0), mul(Y, 38.0), mul(Z, 71.0)),
+    1.0, 2.8, 0.56, 0.55,
+    "Abdominal fold direction"
+)
+
+crease_coords = vector(
+    add(mul(X, 49.0), mul(crease_warp, 2.00)),
+    add(mul(Y, 122.0), mul(crease_warp, 1.40)),
+    add(mul(Z, 61.0), mul(belly_cloud, 1.10))
+)
+
+crease_field = noise(
+    crease_coords, 1.0, 2.0, 0.54, 0.66,
+    "Interrupted abdominal creases"
+)
+
+crease = inverse(smooth(
+    absolute(sub(crease_field, 0.458)), 0.020, 0.089
+))
+
+crease = mul(
+    crease,
+    mul(
+        belly,
+        mul(
+            smooth(belly_cloud, 0.37, 0.62),
+            inverse(smooth(Y, 0.292, 0.445))
+        )
+    )
+)
+
+skin_color = gain(
+    skin_color,
+    sub(1.0, mul(crease, 0.073))
+)
+
+
+# --------------------------------------------------------------------------
+# Lateral line and soft cheek integration
+# --------------------------------------------------------------------------
+
+arch_parameter = div(sub(Y, 0.187), 0.073)
+
+arch = calc(
+    'EXPONENT',
+    mul(-1.0, mul(arch_parameter, arch_parameter))
+)
+
+line_center = add(0.0012, mul(0.0158, arch))
+line_center = add(
+    line_center, mul(sub(broad, 0.5), 0.0011)
+)
+
+line_distance = absolute(sub(Z, line_center))
+
+line = inverse(smooth(line_distance, 0.00034, 0.00130))
+line = mul(line, smooth(Y, 0.122, 0.155))
+line = mul(line, inverse(smooth(Y, 0.520, 0.559)))
+line = mul(line, add(0.66, mul(middle, 0.26)))
+
+skin_color = blend(
+    skin_color,
+    (0.433, 0.505, 0.436, 1.0),
+    mul(mul(line, smooth(middle, 0.30, 0.62)), 0.36),
+    "Curved lateral line"
+)
+
+skin_color = gain(
+    skin_color,
+    add(0.867, mul(broad, 0.258))
+)
+
+cheek_color = blend(
+    (0.237, 0.298, 0.279, 1.0),
+    (0.421, 0.504, 0.470, 1.0),
+    smooth(middle, 0.27, 0.75)
+)
+
+cheek_color = blend(
+    cheek_color,
+    skin_color,
+    smooth(flank, -0.35, 0.58)
+)
+
+skin_color = blend(
+    skin_color,
+    cheek_color,
+    mul(smooth(cheek, 0.01, 0.92), 0.245),
+    "Continuous shallow cheek plate"
+)
+
+opercular_tint = mul(
+    plate_mask,
+    mul(smooth(Y, 0.085, 0.123), 0.32)
+)
+
+skin_color = blend(
+    skin_color,
+    cheek_color,
+    opercular_tint,
+    "Cool opercular reflection"
+)
+
+skin_color = gain(
+    skin_color,
+    sub(1.0, mul(mul(edge_tone, plate_mask), 0.26))
+)
+
+
+# --------------------------------------------------------------------------
+# Fin pigmentation and organic root transition
+# --------------------------------------------------------------------------
+
+fin_variation = noise(
+    vector(
+        mul(X, 121.0),
+        mul(Y, 67.0),
+        mul(Z, 82.0)
+    ),
+    1.0, 2.8, 0.57, 0.32,
+    "Grey-brown membrane pigmentation"
+)
+
+fin_cloud = noise(
+    vector(
+        add(mul(X, 67.0), 4.2),
+        add(mul(Y, 38.0), 6.6),
+        add(mul(Z, 51.0), 1.8)
+    ),
+    1.0, 3.1, 0.62, 0.61,
+    "Uneven membrane thickness"
+)
+
+root_breakup = noise(
+    vector(
+        add(mul(X, 170.0), 7.45),
+        add(mul(Y, 97.0), 2.13),
+        add(mul(Z, 141.0), 4.64)
+    ),
+    1.0, 2.7, 0.60, 0.51,
+    "Ragged skin-to-fin transition"
+)
+
+tail_family = inverse(smooth(
+    absolute(sub(fin_family, 1.0)), 0.05, 0.40
+))
+
+paired_family = smooth(fin_family, 6.15, 6.85)
+
+root_width = add(
+    0.0103,
+    add(mul(tail_family, 0.0020), mul(paired_family, 0.0074))
+)
+
+root_jitter = add(
+    mul(sub(root_breakup, 0.5), 0.0102),
+    mul(sub(fin_cloud, 0.5), 0.0058)
+)
+
+root_progress = add(
+    root_distance,
+    mul(
+        root_jitter,
+        smooth(root_distance, -0.0015, 0.0058)
+    )
+)
+
+fin_blend = smooth(
+    root_progress, 0.00030, root_width
+)
+
+fin_blend = mul(fin_blend, all_fins)
+
+# Preserve the actual skin colour, roughness, metallic response and scale
+# relief at the attachment. Both fin tissue regions use this same field.
+fleshy_skin = mul(all_fins, inverse(fin_blend))
+
+ray_noise = noise(
+    vector(
+        mul(ray_coordinate, 0.61),
+        mul(fin_growth, 1.37),
+        mul(fin_family, 2.83)
+    ),
+    1.0, 2.1, 0.59, 0.30,
+    "Variable supporting ray calibre"
+)
+
+ray_bend = mul(
+    sub(ray_noise, 0.5),
+    add(0.11, mul(fin_growth, 0.26))
+)
+
+ray_axis = add(ray_coordinate, ray_bend)
+
+ray_axis = add(
+    ray_axis,
+    mul(
+        mul(sub(fin_variation, 0.5), 0.15),
+        fin_growth
+    )
+)
+
+ray_half_width = add(
+    0.058,
+    mul(ray_noise, 0.114)
+)
+
+ray_distance = absolute(sub(
+    calc('FRACT', add(ray_axis, 0.5)), 0.5
+))
+
+principal_ray = inverse(smooth(
+    ray_distance,
+    mul(ray_half_width, 0.16),
+    add(ray_half_width, 0.085)
+))
+
+# Fine secondary branches separate progressively near each free edge.
+fork_start = add(0.46, mul(ray_noise, 0.26))
+
+fork_weight = smooth(
+    fin_growth, fork_start, 0.985
+)
+
+fork_spread = mul(
+    fork_weight,
+    add(0.135, mul(fin_cloud, 0.205))
+)
+
+fork_axis = sub(ray_axis, fork_spread)
+
+fork_distance = absolute(sub(
+    calc('FRACT', add(fork_axis, 0.5)), 0.5
+))
+
+fork_ray = inverse(smooth(
+    fork_distance,
+    mul(ray_half_width, 0.08),
+    mul(ray_half_width, 0.92)
+))
+
+fork_ray = mul(
+    fork_ray,
+    mul(fork_weight, add(0.32, mul(ray_noise, 0.47)))
+)
+
+ray_strength = maximum(
+    mul(principal_ray, inverse(mul(fork_weight, 0.21))),
+    fork_ray
+)
+
+ray_strength = mul(
+    ray_strength,
+    add(0.46, mul(fin_variation, 0.49))
+)
+
+web = blend(
+    (0.026, 0.028, 0.023, 1.0),
+    (0.071, 0.075, 0.061, 1.0),
+    smooth(fin_cloud, 0.22, 0.77),
+    "Smoky translucent-looking membrane"
+)
+
+web = blend(
+    web,
+    (0.078, 0.073, 0.057, 1.0),
+    mul(smooth(fin_variation, 0.39, 0.70), 0.29)
+)
+
+web = gain(
+    web,
+    add(0.865, mul(fin_variation, 0.244))
+)
+
+fin_color = blend(
+    web,
+    (0.109, 0.113, 0.091, 1.0),
+    mul(ray_strength, 0.334),
+    "Fine low-contrast forked rays"
+)
+
+margin_distance = minimum(
+    fin_margin,
+    mul(inverse(fin_growth), 5.6)
+)
+
+margin_width = add(
+    0.16,
+    mul(fin_variation, 0.41)
+)
+
+dark_margin = inverse(smooth(
+    margin_distance, 0.025, margin_width
+))
+
+dark_margin = mul(
+    dark_margin,
+    mul(
+        smooth(fin_growth, 0.11, 0.57),
+        add(0.28, mul(fin_cloud, 0.55))
+    )
+)
+
+fin_color = blend(
+    fin_color,
+    (0.013, 0.015, 0.012, 1.0),
+    mul(dark_margin, 0.55),
+    "Uneven darker fin margins"
+)
+
+fin_color = gain(
+    fin_color,
+    add(0.94, mul(fin_cloud, 0.12))
+)
+
+
+# --------------------------------------------------------------------------
+# Large, dark pear-shaped pupil and restrained silver-brass iris
+# --------------------------------------------------------------------------
+
+eye_y = sub(Y, EYE_Y)
+eye_z = sub(Z, EYE_Z)
+
+eye_radius = calc(
+    'SQRT',
+    add(mul(eye_y, eye_y), mul(eye_z, eye_z))
+)
+
+safe_radius = maximum(eye_radius, 0.00009)
 eye_r = div(eye_radius, 0.0140)
 
-iris_coord = combine(
-    mul(div(eye_dy, maximum(eye_radius, 0.0001)), 9.7),
-    mul(div(eye_dz, maximum(eye_radius, 0.0001)), 9.7),
-    mul(X, 29.0)
-)
-iris_grain = noise(iris_coord, 1.0, 2.2, 0.54, 0.22, "Radial iris fibres")
+eye_direction_y = div(eye_y, safe_radius)
+eye_direction_z = div(eye_z, safe_radius)
 
-iris = color_ramp(eye_r, [
-    (0.000, (0.0010, 0.0016, 0.0016)),
-    (0.414, (0.0017, 0.0024, 0.0023)),
-    (0.452, (0.0080, 0.0120, 0.0100)),
-    (0.482, (0.3800, 0.4270, 0.3660)),
-    (0.532, (0.6900, 0.7390, 0.6530)),
-    (0.700, (0.5770, 0.6390, 0.5760)),
-    (0.817, (0.3340, 0.3860, 0.3280)),
-    (0.908, (0.0740, 0.0900, 0.0670)),
-    (0.975, (0.0150, 0.0230, 0.0180)),
-    (1.000, (0.0100, 0.0150, 0.0110)),
-], "Black pupil and silver iris")
-
-iris_band = mul(smooth(eye_r, 0.452, 0.510),
-                inverse(smooth(eye_r, 0.80, 0.96)))
-iris = color_gain(iris, add(1.0, mul(mul(sub(iris_grain, 0.5), 0.58),
-                                      iris_band)))
-
-lid_color = mix_color(
-    (0.096, 0.105, 0.066, 1.0),
-    (0.222, 0.247, 0.180, 1.0),
-    smooth(large, 0.28, 0.74)
-)
-lip_region = inverse(smooth(Y, 0.050, 0.066))
-lid_color = mix_color(lid_color, (0.227, 0.177, 0.147, 1.0), lip_region)
-
-oral_color = mix_color(
-    (0.047, 0.024, 0.026, 1.0),
-    (0.113, 0.068, 0.068, 1.0),
-    smooth(medium, 0.23, 0.76)
-)
-tongue_color = mix_color(
-    (0.122, 0.074, 0.071, 1.0),
-    (0.202, 0.129, 0.115, 1.0),
-    smooth(medium, 0.25, 0.77)
+toward_snout = smooth(
+    mul(eye_direction_y, -1.0), 0.025, 0.995
 )
 
-final_color = skin
-for mask, color, label in (
-    (mask_oral, oral_color, "Recessed oral cavity"),
-    (mask_tongue, tongue_color, "Small tongue"),
-    (mask_tooth, (0.524, 0.472, 0.343, 1.0), "Internal teeth"),
-    (mask_lid, lid_color, "Socket and lips"),
-    (mask_gill, (0.029, 0.019, 0.017, 1.0), "Opercular shadow"),
-    (mask_nose, (0.012, 0.017, 0.011, 1.0), "Nasal recess"),
-    (mask_fin, fin_color, "Dark soft fins"),
-    (mask_eye, iris, "Cornea and iris"),
+# The anterior end extends slightly towards the snout and narrows gently.
+pupil_y = div(
+    add(eye_y, 0.00018),
+    add(0.00843, mul(toward_snout, 0.00062))
+)
+
+pupil_z = div(
+    add(eye_z, 0.00012),
+    sub(0.00862, mul(toward_snout, 0.00080))
+)
+
+pupil_distance = calc(
+    'SQRT',
+    add(mul(pupil_y, pupil_y), mul(pupil_z, pupil_z))
+)
+
+pupil = inverse(smooth(pupil_distance, 0.973, 1.045))
+
+iris_coords = vector(
+    mul(eye_direction_y, 8.6),
+    mul(eye_direction_z, 8.6),
+    add(mul(X, 37.0), mul(eye_r, 1.85))
+)
+
+iris_fibres = noise(
+    iris_coords, 1.0, 2.5, 0.58, 0.42,
+    "Subtle radial iris fibres"
+)
+
+iris_clouds = noise(
+    vector(
+        add(mul(X, 128.0), 4.71),
+        mul(eye_y, 265.0),
+        mul(eye_z, 265.0)
+    ),
+    1.0, 2.7, 0.62, 0.47,
+    "Mottled silver-brass iris"
+)
+
+iris = ramp(eye_r, [
+    (0.000, (0.013, 0.015, 0.012)),
+    (0.560, (0.021, 0.024, 0.021)),
+    (0.615, (0.048, 0.050, 0.039)),
+    (0.665, (0.105, 0.108, 0.091)),
+    (0.735, (0.163, 0.170, 0.148)),
+    (0.810, (0.116, 0.125, 0.111)),
+    (0.875, (0.066, 0.073, 0.062)),
+    (0.935, (0.022, 0.026, 0.022)),
+    (1.000, (0.007, 0.009, 0.008)),
+], "Dark silver-grey iris and outer limbus")
+
+brass_mask = mul(
+    smooth(iris_clouds, 0.405, 0.675),
+    inverse(smooth(eye_r, 0.805, 0.954))
+)
+
+iris = blend(
+    iris,
+    (0.145, 0.117, 0.066, 1.0),
+    mul(brass_mask, 0.285),
+    "Faint brassy cast"
+)
+
+iris = gain(
+    iris,
+    add(
+        0.72,
+        add(mul(iris_fibres, 0.32), mul(iris_clouds, 0.23))
+    )
+)
+
+iris_shadow = mul(
+    smooth(eye_z, -0.0023, 0.0133), 0.57
+)
+
+iris = gain(iris, inverse(iris_shadow))
+
+pupil_color = blend(
+    (0.00038, 0.00054, 0.00063, 1.0),
+    (0.00110, 0.00146, 0.00151, 1.0),
+    smooth(pupil_distance, 0.27, 1.00)
+)
+
+eye_color = blend(
+    iris, pupil_color, pupil,
+    "Deep enlarged anteriorly tapered pupil"
+)
+
+iris_band = mul(
+    inverse(pupil),
+    inverse(smooth(eye_r, 0.88, 0.99))
+)
+
+rim_color = blend(
+    (0.020, 0.024, 0.017, 1.0),
+    (0.067, 0.077, 0.053, 1.0),
+    smooth(broad, 0.22, 0.71),
+    "Thin dark orbital skin"
+)
+
+rim_color = gain(
+    rim_color,
+    sub(1.0, mul(edge_tone, 0.31))
+)
+
+
+# --------------------------------------------------------------------------
+# Mouth, lips and gill recess
+# --------------------------------------------------------------------------
+
+lip_color = blend(
+    (0.108, 0.083, 0.065, 1.0),
+    (0.239, 0.198, 0.155, 1.0),
+    smooth(middle, 0.22, 0.76)
+)
+
+lip_color = blend(
+    lip_color, skin_color,
+    mul(smooth(Y, 0.031, 0.064), 0.47)
+)
+
+mouth_color = blend(
+    (0.034, 0.019, 0.022, 1.0),
+    (0.108, 0.069, 0.071, 1.0),
+    smooth(middle, 0.27, 0.74)
+)
+
+mouth_color = gain(
+    mouth_color,
+    sub(1.0, mul(smooth(Y, 0.011, 0.068), 0.48))
+)
+
+tongue_color = blend(
+    (0.104, 0.068, 0.065, 1.0),
+    (0.195, 0.133, 0.123, 1.0),
+    smooth(middle, 0.26, 0.72)
+)
+
+color = blend(
+    skin_color, fin_color, fin_blend,
+    "Skin carried into fleshy fin roots"
+)
+
+for mask, target, label in (
+    (mouth_mask, mouth_color, "Dark pink-grey mouth"),
+    (tongue_mask, tongue_color, "Small tongue"),
+    (teeth_mask, (0.431, 0.388, 0.299, 1.0), "Internal teeth"),
+    (lip_mask, lip_color, "Lip tissue"),
+    (rim_mask, rim_color, "Soft orbital rim"),
+    (gill_mask, (0.018, 0.013, 0.012, 1.0), "Gill recess"),
+    (nose_mask, (0.008, 0.011, 0.008, 1.0), "Nasal recess"),
+    (eye_mask, eye_color, "Wet corneal surface"),
 ):
-    final_color = mix_color(final_color, color, mask, label)
+    color = blend(color, target, mask, label)
 
-# Low metallicity preserves a recognisably silver flank in subdued lighting.
-silver = mul(smooth(flank, -0.93, -0.35),
-             inverse(smooth(flank, 0.06, 0.61)))
-metallic = mul(mul(silver, 0.115), skin_mask)
-metallic = add(metallic, mul(mask_cheek, 0.025))
-metallic = add(metallic, mul(mul(mask_eye, iris_band), 0.065))
 
-# Uneven water film and slime. No coat, transmission or displacement inputs.
-slime_coord = combine(mul(X, 106.0), mul(Y, 47.0), mul(Z, 94.0))
-slime = noise(slime_coord, 1.0, 3.7, 0.59, 0.37, "Broken slime film")
-wet = smooth(slime, 0.25, 0.76)
+# --------------------------------------------------------------------------
+# Restrained silver reflectivity
+# --------------------------------------------------------------------------
 
-roughness = add(0.104, mul(wet, 0.124))
-roughness = add(roughness, mul(sub(micro, 0.5), 0.031))
-roughness = scalar_mix(roughness, add(0.166, mul(fin_noise, 0.115)), mask_fin)
-roughness = scalar_mix(roughness, 0.196, mask_lid)
-roughness = scalar_mix(roughness, 0.158, mask_oral)
-roughness = scalar_mix(roughness, 0.138, mask_tongue)
-roughness = scalar_mix(roughness, 0.225, mask_tooth)
-roughness = scalar_mix(roughness, 0.265, mask_gill)
-roughness = scalar_mix(roughness, 0.245, mask_nose)
-roughness = scalar_mix(roughness, add(0.042, mul(iris_grain, 0.014)), mask_eye)
+silver = mul(
+    smooth(flank, -0.97, -0.34),
+    inverse(smooth(flank, 0.065, 0.57))
+)
 
-# Fine, irregular scale relief exists exclusively in the normal channel.
-# The low-frequency removal mask creates soft rubbed patches.
-scale_coord = combine(mul(X, 365.0), mul(Y, 422.0), mul(Z, 568.0))
-scale_warp = node("ShaderNodeTexNoise", "Natural scale distortion")
-scale_warp.noise_dimensions = '3D'
-assign(scale_warp.inputs["Vector"], scale_coord)
-assign(scale_warp.inputs["Scale"], 0.17)
-assign(scale_warp.inputs["Detail"], 2.0)
-assign(scale_warp.inputs["Roughness"], 0.59)
-warp_vector = vector_math("MULTIPLY", scale_warp.outputs["Color"],
-                          (0.42, 0.35, 0.41))
-scale_coord = vector_math("ADD", scale_coord, warp_vector)
+skin_response = maximum(skin_mask, fleshy_skin)
 
-voronoi = node("ShaderNodeTexVoronoi", "Subtle scale boundaries")
-voronoi.voronoi_dimensions = '3D'
-voronoi.feature = 'DISTANCE_TO_EDGE'
-assign(voronoi.inputs["Vector"], scale_coord)
-assign(voronoi.inputs["Scale"], 1.0)
-if "Randomness" in voronoi.inputs:
-    assign(voronoi.inputs["Randomness"], 0.82)
+metallic = mul(mul(silver, 0.114), skin_response)
+metallic = add(metallic, mul(plate_mask, 0.018))
+metallic = add(
+    metallic,
+    mul(mul(eye_mask, iris_band), 0.029)
+)
 
-scale_edge = smooth(voronoi.outputs["Distance"], 0.015, 0.151)
-rub_coord = combine(mul(X, 83.0), mul(Y, 42.0), mul(Z, 71.0))
-rub_noise = noise(rub_coord, 1.0, 2.8, 0.62, 0.64, "Small rubbed patches")
-scales_present = smooth(rub_noise, 0.285, 0.455)
-scales_present = mul(scales_present, smooth(Y, 0.118, 0.180))
-scales_present = mul(scales_present, inverse(smooth(Y, 0.510, 0.556)))
-scales_present = mul(scales_present, mask_body)
 
-scale_relief = mul(mul(scale_edge, scales_present), 0.40)
-slime_relief = mul(slime, 0.25)
-grain_relief = mul(micro, 0.12)
-surface_relief = add(scale_relief, add(slime_relief, grain_relief))
+# --------------------------------------------------------------------------
+# Wet streaks, interrupted highlights and dull rubbed patches
+# --------------------------------------------------------------------------
 
-# Suppress scale and film relief on the cornea and inside the mouth.
-relief_mask = maximum(skin_mask, maximum(mask_lid, mask_fin))
-surface_relief = mul(surface_relief, relief_mask)
+slime = noise(
+    vector(mul(X, 97.0), mul(Y, 37.0), mul(Z, 85.0)),
+    1.0, 3.7, 0.62, 0.56,
+    "Uneven wet slime film"
+)
 
-bump = node("ShaderNodeBump", "Microscopic wet-skin relief")
-assign(bump.inputs["Strength"], 0.38)
-assign(bump.inputs["Distance"], 0.000105)
-assign(bump.inputs["Height"], surface_relief)
+water = noise(
+    vector(mul(X, 186.0), mul(Y, 93.0), mul(Z, 162.0)),
+    1.0, 2.3, 0.57, 0.42,
+    "Fine water film"
+)
 
-principled = node("ShaderNodeBsdfPrincipled", "Alaska pollock")
-principled.location = (2250, 300)
-assign(principled.inputs["Base Color"], final_color)
-assign(principled.inputs["Metallic"], metallic)
-assign(principled.inputs["Roughness"], roughness)
-assign(principled.inputs["Normal"], bump.outputs["Normal"])
+streak_warp = noise(
+    vector(
+        add(mul(X, 48.0), 1.72),
+        mul(Y, 21.0),
+        add(mul(Z, 54.0), 6.82)
+    ),
+    1.0, 3.1, 0.61, 0.54,
+    "Wet streak meander"
+)
 
-output = node("ShaderNodeOutputMaterial", "Opaque baked surface")
-output.location = (2590, 300)
-links.new(principled.outputs["BSDF"], output.inputs["Surface"])
+streak_coords = vector(
+    add(mul(X, 151.0), mul(streak_warp, 1.7)),
+    add(mul(Y, 21.0), mul(broad, 0.92)),
+    add(mul(Z, 169.0), mul(streak_warp, 2.60))
+)
 
-# The finished asset is one mesh, one material and no moving objects.
+streak_noise = noise(
+    streak_coords, 1.0, 2.8, 0.57, 0.59,
+    "Irregular longitudinal wet streaks"
+)
+
+streaks = mul(
+    smooth(streak_noise, 0.475, 0.665),
+    smooth(slime, 0.245, 0.58)
+)
+
+rub = noise(
+    vector(
+        add(mul(X, 71.0), 4.95),
+        add(mul(Y, 39.0), 1.21),
+        add(mul(Z, 79.0), 6.37)
+    ),
+    1.0, 2.6, 0.62, 0.61,
+    "Irregular rubbed areas"
+)
+
+dull_cloud = noise(
+    vector(
+        add(mul(X, 64.0), 2.23),
+        add(mul(Y, 32.0), 8.13),
+        add(mul(Z, 73.0), 4.57)
+    ),
+    1.0, 3.5, 0.61, 0.67,
+    "Duller patches of disturbed slime"
+)
+
+dull = mul(
+    smooth(dull_cloud, 0.485, 0.692),
+    inverse(smooth(rub, 0.265, 0.565))
+)
+
+wetness = smooth(slime, 0.25, 0.71)
+
+roughness = add(0.094, mul(wetness, 0.128))
+roughness = add(
+    roughness, mul(sub(water, 0.5), 0.075)
+)
+
+roughness = sub(roughness, mul(streaks, 0.093))
+roughness = add(roughness, mul(dull, 0.136))
+roughness = add(roughness, mul(crease, 0.026))
+
+roughness = minimum(0.365, maximum(0.052, roughness))
+
+fin_roughness = add(
+    0.161,
+    add(
+        mul(fin_variation, 0.110),
+        mul(sub(fin_cloud, 0.5), 0.068)
+    )
+)
+
+fin_roughness = sub(
+    fin_roughness,
+    mul(ray_strength, 0.027)
+)
+
+roughness = lerp_value(
+    roughness, fin_roughness, fin_blend
+)
+
+roughness = lerp_value(roughness, 0.148, rim_mask)
+roughness = lerp_value(roughness, 0.124, lip_mask)
+roughness = lerp_value(roughness, 0.151, mouth_mask)
+roughness = lerp_value(roughness, 0.121, tongue_mask)
+roughness = lerp_value(roughness, 0.209, teeth_mask)
+roughness = lerp_value(roughness, 0.265, gill_mask)
+roughness = lerp_value(roughness, 0.233, nose_mask)
+
+roughness = lerp_value(
+    roughness,
+    add(0.037, mul(iris_clouds, 0.010)),
+    eye_mask
+)
+
+
+# --------------------------------------------------------------------------
+# Fine scale relief confined to the normal channel
+# --------------------------------------------------------------------------
+
+scale_coords = vector(
+    mul(X, 291.0),
+    mul(Y, 348.0),
+    mul(Z, 417.0)
+)
+
+distort = noise_node(
+    scale_coords, 0.19, 2.1, 0.59, 0.32,
+    "Nonuniform scale distortion"
+)
+
+warp = vector_op(
+    'MULTIPLY',
+    distort.outputs["Color"],
+    (0.82, 0.69, 0.76)
+)
+
+scale_coords = vector_op('ADD', scale_coords, warp)
+
+scale_distance = edge_cells(
+    scale_coords, 0.80,
+    "Fine small body scales"
+)
+
+scale_centers = smooth(scale_distance, 0.014, 0.205)
+
+scale_lip = mul(
+    smooth(scale_distance, 0.012, 0.066),
+    inverse(smooth(scale_distance, 0.066, 0.162))
+)
+
+scale_shape = add(
+    mul(scale_centers, 0.69),
+    mul(scale_lip, 0.31)
+)
+
+scale_presence = smooth(rub, 0.285, 0.458)
+
+scale_presence = mul(
+    scale_presence,
+    add(0.57, mul(water, 0.69))
+)
+
+# Small scales continue across the flanks, back, belly and peduncle.
+# The smooth snout, eye and gill plate carry much less relief.
+scale_extent = add(
+    0.115,
+    mul(smooth(Y, 0.051, 0.151), 0.885)
+)
+
+scale_extent = mul(
+    scale_extent,
+    inverse(smooth(Y, 0.539, 0.578))
+)
+
+ordinary_scales = mul(
+    maximum(body_mask, fleshy_skin),
+    scale_extent
+)
+
+plate_scales = mul(plate_mask, 0.18)
+
+scale_mask = mul(
+    maximum(ordinary_scales, plate_scales),
+    scale_presence
+)
+
+scale_mask = mul(
+    scale_mask,
+    sub(1.0, mul(belly, 0.24))
+)
+
+scale_relief = mul(
+    mul(scale_shape, scale_mask), 0.72
+)
+
+wet_relief = add(
+    mul(slime, 0.225),
+    mul(water, 0.165)
+)
+
+wet_relief = add(wet_relief, mul(fine, 0.075))
+wet_relief = add(wet_relief, mul(streaks, 0.087))
+
+relief_mask = maximum(
+    skin_mask,
+    maximum(all_fins, rim_mask)
+)
+
+relief = add(
+    scale_relief,
+    mul(wet_relief, relief_mask)
+)
+
+relief = sub(
+    relief,
+    mul(mul(crease, skin_response), 0.185)
+)
+
+relief = add(
+    relief,
+    mul(mul(ray_strength, fin_blend), 0.083)
+)
+
+bump = node(
+    "ShaderNodeBump",
+    "Faint uneven scales, wet film and soft folds"
+)
+
+connect(bump.inputs["Strength"], 0.54)
+connect(bump.inputs["Distance"], 0.000148)
+connect(bump.inputs["Height"], relief)
+
+
+# --------------------------------------------------------------------------
+# The only surface shader
+# --------------------------------------------------------------------------
+
+shader = node(
+    "ShaderNodeBsdfPrincipled",
+    "Alaska pollock — wet organic surface"
+)
+
+shader.location = (3300, 300)
+
+connect(shader.inputs["Base Color"], color)
+connect(shader.inputs["Metallic"], metallic)
+connect(shader.inputs["Roughness"], roughness)
+connect(shader.inputs["Normal"], bump.outputs["Normal"])
+
+output = node("ShaderNodeOutputMaterial", "Opaque surface")
+output.location = (3650, 300)
+
+links.new(shader.outputs["BSDF"], output.inputs["Surface"])
+
 bpy.context.view_layer.objects.active = obj
 obj.select_set(True)
