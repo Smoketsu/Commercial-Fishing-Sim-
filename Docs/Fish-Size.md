@@ -22,6 +22,23 @@ Every caught fish has its own size, from half to one and a half times the usual 
 
 The ice chest's tray is larger to hold four of the largest pollock under its cover: 0.64 by 0.84 m and 17 cm deep, before 0.56 by 0.68 m and 9 cm. The ice under it lies 8 cm lower, so the lid still shuts. Fish in it move up for a big neighbour. Four fish still make a box.
 
+## Colours
+
+| Fish | Where | What it looks like | Source |
+| --- | --- | --- | --- |
+| Cod | Gull Inlet, Needle Sound | Olive, as painted, or red. About a third are red, and more of the small ones | Red cod stay near kelp, rock and ledges and grow slower than olive ones ([Gulf of Maine study](https://afs.confex.com/afs/2015/webprogram/Paper21177.html)). Shallow Newfoundland and Labrador cod are brown to red too ([thesis](https://research.library.mun.ca/1201/1/Gosse_KarenR.pdf)). **The share is a guess**, because the studies read give none |
+| Cod | Ice Strait, The Sounding | Darker and greyer. These are Pacific cod | [FDA list](https://corpora.tika.apache.org/base/docs/govdocs1/003/003489.html), [Wikipedia](https://en.wikipedia.org/wiki/Cod) |
+| Halibut | Everywhere | Dark to pale brown | The upper side takes the colour of the sea bottom ([Alaska Department of Fish and Game](https://www.adfg.alaska.gov/static/education/wns/pacific_halibut.pdf)) |
+
+A fish's colour follows from its size number and the region, so nothing more is sent or saved. It changes neither the pay nor the words.
+
+**Males and females look alike here, because they do in life:**
+- Halibut can be told apart only by the vent or by cutting them open ([IPHC](https://www.iphc.int/uploads/pdf/tr/IPHC-1993-TR029.pdf)). Females grow larger, but no size proves the sex.
+- A study of 918 mackerel found females only slightly larger, and by a summary of its later pages no other outward difference ([Garstang](https://plymsea.ac.uk/id/eprint/199/1/On_the_variation,_races_and_migrations_of_the_mackerel_(Scomber_scomber).pdf)). American ones are spotted more often than European ones, but with two or three small spots a fish, so that is left out.
+- Salmon grow the hooked jaw, hump and red skin close to spawning. At sea they are silver ([US Fish and Wildlife Service](https://fws.gov/sites/default/files/documents/2024-05/sockeye-salmon-fact-sheet.pdf)).
+- We found no source for a visible difference in cod, pollock or herring.
+- Female Jonah and king crab already carry eggs.
+
 ## How everybody sees the same
 
 The size of a fish comes from which fish it is: its school and its place there, or for a rod the trip and the fish's number. Nothing is rolled and nothing new is saved, so old saves load as before. Freshness comes from the host.
@@ -45,6 +62,12 @@ The size of a fish comes from which fish it is: its school and its place there, 
 | `Roll` | FishMark.cs | | Size number of one fish. Two dice of 0 to 31 added up |
 | `Percent` | FishMark.cs | 100, 80, 50 | Share of the price each grade pays. The hold and the buyer use it too |
 | `Length` | FishMark.cs | table above | Usual length, centimetres. 0 for a kind that is not scaled |
+| `Tint` | FishMark.cs | below | What the painted colours are multiplied by, linear red, green and blue |
+| `draw` | FishMark.cs | 0 to 61 | Mixed size number that picks the colour |
+| `red` | FishMark.cs | 28, 12 | A cod is red when `draw` is below this: under the usual size, and from it up |
+| Red, Pacific | FishMark.cs | 1 0.7 0.55, 0.58 0.62 0.78 | Tints of a red cod and of a Pacific cod |
+| Halibut | FishMark.cs | 0.6 to 1.35 | Brightness of a halibut |
+| `skin`, `looks` | LineKitView.cs | | The colour being set, and the drawn parts of each fish on the longline |
 | `StampBits` | FirstFish.cs | 25 | Bits of a stamp in the tray that hold the tick. The size is above them |
 | `Freeze`, `Settled` | FirstFish.cs | | Ices the tray. The stamps then hold the grade, which can't change any more |
 | `MostMarks` | HaulGuide.cs | 48 | Most fish the net can have anywhere but on deck |
@@ -61,6 +84,6 @@ The size of a fish comes from which fish it is: its school and its place there, 
 
 ## Checks
 
-`FishSizes`, `FishFreshness`, `FishTub` and `FishLook` in Tests/FishMarkScenarios.cs, and `NetHands` for the guest's copy. `Tools/Loft` lays four of the painted mackerel and pollock in the tray, in four mixes of sizes up to the largest, and closes the lid over them.
+`FishSizes`, `FishFreshness`, `FishTub`, `FishColours` and `FishLook` in Tests/FishMarkScenarios.cs, and `NetHands` for the guest's copy. `Tools/Loft` lays four of the painted mackerel and pollock in the tray, in four mixes of sizes up to the largest, and closes the lid over them.
 
 **Generate Sea Trial again**, because the tray and the ice chest are new.

@@ -19,6 +19,7 @@ namespace Minnow
         readonly Transform floatA,floatB,weightA,weightB; // Marker buoys and end weights.
         readonly Transform[] hooks=new Transform[Hooks],baits=new Transform[Hooks]; // One per hook.
         readonly Transform[] cod=new Transform[Hooks],halibut=new Transform[Hooks]; // One of each per hook, shown when caught.
+        readonly Renderer[][] looks=new Renderer[2*Hooks][]; // Drawn parts of each cod, then of each halibut.
         readonly Transform[] boxes=new Transform[DeckKit.MaxBoxes]; // Closed boxes on the deck pads.
         readonly LineRenderer[] ropes=new LineRenderer[2*Hooks+6];  // Pool of drawn rope lengths.
         readonly Vector3[] seen=new Vector3[Hooks]; // Smoothed world position of each hook in the sea.
@@ -27,6 +28,8 @@ namespace Minnow
         readonly Material iron,gold,rope,meat,red,green;
         readonly Renderer lamp;             // Green running, gold braked, red stopped or in trouble.
         readonly AudioSource motor,cue;     // Hauler motor loop, and single clunks and splashes.
+        readonly MaterialPropertyBlock skin=new MaterialPropertyBlock(); // Colour of the fish being drawn.
+        static readonly int BaseColour=Shader.PropertyToID("_BaseColor");
         int used;                           // Rope lengths drawn this frame.
         int shownEpoch,shownEvent;          // Set and event number last drawn. A new set snaps into place.
         float turn;                         // Smoothed wheel travel in metres.
@@ -82,6 +85,7 @@ namespace Minnow
                 baits[i]=NetRigView.Part(hook,PrimitiveType.Sphere,meat,X*.03f+Y*.005f,new Vector3(.075f,.05f,.05f));
                 cod[i]=Fish("LineCod",.136f);
                 halibut[i]=Fish("LandedHalibut",.09f);
+                looks[i]=cod[i].GetComponentsInChildren<Renderer>(true);looks[Hooks+i]=halibut[i].GetComponentsInChildren<Renderer>(true);
             }
             for(int i=0;i<boxes.Length;i++)
             {
@@ -286,6 +290,8 @@ namespace Minnow
             float half=(h.Kind==Species.Cod?.36f:.55f)*size; // Half the fish's length in metres.
             float under=(h.Kind==Species.Cod?.068f:.045f)*size; // From its middle down to its lower side, metres.
             body.localScale=Vector3.one*size;
+            skin.SetVector(BaseColour,mark.Tint(h.Kind==Species.Cod?MarketFish.Cod:MarketFish.Halibut,Region.Now.Id).U()); // Red, olive or grey, see FishMark.
+            foreach(var part in looks[h.Kind==Species.Cod?i:Hooks+i])part.SetPropertyBlock(skin);
             bool own=false;                                  // It is in this player's hands.
             switch(h.Cargo)
             {

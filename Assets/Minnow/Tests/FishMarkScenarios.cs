@@ -45,6 +45,17 @@ namespace Minnow
             hold.Latch();hold.Land();
             Check(hold.StoredCents==5750 && hold.Mark(0).Size==FishMark.Usual && hold.Mark(0).Grade==0,"the next box starts clean");
         }
+        // Red and olive cod in the Atlantic, more red ones among the small, and one grey kind in Alaska.
+        static void FishColours()
+        {
+            var fish=Enumerable.Range(0,20000).Select(i=>new FishMark(FishMark.Roll(i/32,i%32),0)).ToArray(); // Fish of many schools.
+            bool Red(FishMark m)=>m.Tint(MarketFish.Cod,RegionId.GullInlet)!=V.One;
+            double Share(bool small)=>fish.Where(m=>m.Size<FishMark.Usual==small).Average(m=>Red(m)?1.0:0);
+            Check(fish.Average(m=>Red(m)?1.0:0) is >.25 and <.4 && Share(true)>Share(false)+.1,$"red cod: {Share(true):F2} of the small, {Share(false):F2} of the large");
+            Check(fish.Select(m=>m.Tint(MarketFish.Cod,RegionId.IceStrait)).Distinct().Count()==1 && fish.All(m=>m.Tint(MarketFish.Mackerel,RegionId.GullInlet)==V.One),"one kind in Alaska, and mackerel as painted");
+            var shades=fish.Select(m=>m.Tint(MarketFish.Halibut,RegionId.GullInlet).X).ToArray(); // Brightness of each halibut.
+            Check(shades.Min()>=.6f && shades.Max()<=1.35f && shades.Distinct().Count()>40,"halibut from dark to pale");
+        }
         // Looking at a fish finds it, and nothing out of reach or behind.
         static void FishLook()
         {

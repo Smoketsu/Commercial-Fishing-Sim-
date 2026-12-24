@@ -44,6 +44,19 @@ namespace Minnow
         // Weight in grams of a fish of this size. usual: weight at the usual length. A fish twice as long is eight times as heavy.
         public static int Grams(int usual,int size){float s=ScaleOf(size);return (int)MathF.Round(usual*s*s*s);}
 
+        /// <summary>What a fish's painted colours are multiplied by, linear red, green and blue. (1,1,1) leaves them as they are.</summary>
+        // region: the water it came from. Sources: Docs/Fish-Size.md, "Colours".
+        // shortcut: the colour follows from the size number, so two fish of the very same size look alike. Send a byte of its own if a kind needs more colours.
+        public V Tint(MarketFish kind,RegionId region)
+        {
+            int draw=Size*17%Steps;                                   // Mixed number of this size, 0 to Steps-1. Neighbouring sizes get far apart ones.
+            if(kind==MarketFish.Halibut)return V.One*(.6f+.75f*draw/Steps); // Dark to pale brown, like the bottom it lay on.
+            if(kind!=MarketFish.Cod)return V.One;
+            if(region is RegionId.IceStrait or RegionId.TheSounding)return new V(.58f,.62f,.78f); // Pacific cod: darker and greyer.
+            bool red=draw<(Size<Usual?28:12);                         // Red cod grow slower, so more of the small ones are red.
+            return red?new V(1,.7f,.55f):V.One;                  // The model is painted as an olive one.
+        }
+
         /// <summary>The words over a fish: size, kind, length and what its freshness pays.</summary>
         public string Label(MarketFish kind)
         {
