@@ -1,0 +1,15 @@
+{
+  "requests": [],
+  "what": "The red die with cream spots, for the second player. Same shape as DieBone.",
+  "made": "by script from DieBone, colours swapped, no Astra request",
+  "tris": 400,
+  "stats": {
+    "triangles": 396,
+    "width_m": 0.09,
+    "depth_m": 0.09,
+    "height_m": 0.09,
+    "base_z_m": -0.045,
+    "texture_used": 0.648
+  },
+  "by_hand": "Red with cream spots, colours swapped by script from DieBone."
+}
