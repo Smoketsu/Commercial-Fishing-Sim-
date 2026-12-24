@@ -872,13 +872,9 @@ STATIONS = [
     (0.05, 18.49, 1.70)
 ]
 
-BITTS = [
-    (3.31, 2.50, 0.77),
-    (3.31, 5.40, 0.77),
-    (3.31, 8.50, 0.77),
-    (3.31, 11.12, 0.78),
-    (3.04, 15.29, 1.14)
-]
+# The paired mooring bitts are part of HeronHull, on the seats in its rail.
+# Middle of the stem roller: y and z.
+ROLLER_Y, ROLLER_Z = -18.560, 1.505
 
 ROLLERS = [
     (2.71, 16.35, 1.24, 1.31),
@@ -1092,11 +1088,17 @@ def railwork(q):
                            (0.050, 0.102), (0.036, 0.117)],
                           -0.006, 0.006, GREEN, 0.92, 0.64)
 
-    # Centreline stem roller with a reduced waist for the chain.
-    cylinder((-0.119, -18.451, 1.377),
-             (0.119, -18.451, 1.377),
-             0.026, 10, IRON, 0.83)
-    lathe((0.0, -18.451, 1.377), X,
+    # Centreline stem roller with a reduced waist for the chain, carried ahead
+    # of the bow by two cheek plates so that the chain hangs clear of it.
+    for side in (-1, 1):
+        prism((0.0, 0.0, 0.0), Y, Z,
+              [(-18.400, 1.424), (-18.548, 1.424), (-18.612, 1.478),
+               (-18.612, 1.530), (-18.588, 1.556), (-18.535, 1.556),
+               (-18.420, 1.470)],
+              side * 0.066 - 0.007, side * 0.066 + 0.007, GREEN, 1.0, 0.55, 0.3)
+    cylinder((-0.088, ROLLER_Y, ROLLER_Z), (0.088, ROLLER_Y, ROLLER_Z),
+             0.020, 10, IRON, 0.83)
+    lathe((0.0, ROLLER_Y, ROLLER_Z), X,
           [(-0.048, 0.050, 0.52, 0.42, 0.08),
            (-0.035, 0.050, 0.66, 0.35, 0.39),
            (-0.026, 0.040, 0.44, 0.22, 0.71),
@@ -1199,55 +1201,13 @@ def chain_gates(q):
 
 
 # --------------------------------------------------------------------
-# Mooring bitts and fixed fairlead rollers
+# Fixed fairlead rollers
 # --------------------------------------------------------------------
 
 def bitts_and_rollers(q):
     n = q['bitt']
 
     for side in (-1, 1):
-        for k, (x, y, z) in enumerate(BITTS):
-            c = V((side * x, -y, z))
-            plate(c, X, Y, 0.220, 0.560, 0.050,
-                  GREEN, 1.0, 0.026, 0.0045,
-                  (0.083, 0.238, 0.012), (0.160, 0.083), 0.63)
-
-            for sx in (-1, 1):
-                for sy in (-1, 1):
-                    p = c + X * (sx * 0.083) + Y * (sy * 0.238)
-                    bolt(p + Z * 0.025, Z, 0.012, 0.011,
-                         GALV, 1.0, q['bitt_bolts'])
-
-            for end in (-1, 1):
-                dy = end * 0.160
-                if k == 3 and end == -1:
-                    dy += 0.021
-                if k == 4 and end == -1:
-                    dy += 0.008
-                p = c + Y * dy
-
-                profile = [
-                    (0.018, 0.083, 0.40, 0.97, 0.0),
-                    (0.035, 0.083, 0.69, 0.86, 0.02),
-                    (0.049, 0.069, 0.34, 0.63, 0.21),
-                    (0.199, 0.069, 0.10, 0.21, 0.53),
-                    (0.222, 0.085, 0.38, 0.23, 0.61),
-                    (0.232, 0.090, 0.54, 0.20, 0.59),
-                    (0.250, 0.090, 0.49, 0.17, 0.45),
-                    (0.260, 0.079, 0.40, 0.14, 0.15)
-                ]
-
-                if not q['bitt_lip']:
-                    profile.pop(4)
-                    materials = [GREEN, GREEN, IRON, IRON, GALV, IRON]
-                    hard = (1, 2, 3, 4, 5)
-                else:
-                    materials = [GREEN, GREEN, IRON, IRON, GALV, GALV, IRON]
-                    hard = (1, 2, 3, 5, 6)
-
-                lathe(p, Z, profile, n, materials, 1.0,
-                      hard=hard, capmat=(GREEN, IRON), welded=0.91)
-
         for x, y, z, head in ROLLERS:
             p = V((side * x, -y, z))
             h = head - z
@@ -1383,17 +1343,17 @@ def windlass(q):
 
     # The cable bends smoothly over the stem roller, wraps the gypsy
     # and returns into the spurling-pipe mouth.
-    path = [V((0.0, -18.548, 0.550)),
-            V((0.0, -18.548, 1.368))]
+    path = [V((0.0, ROLLER_Y - 0.095, 0.550)),
+            V((0.0, ROLLER_Y - 0.095, ROLLER_Z))]
 
     for j in range(1, 11):
         angle = PI * 0.5 * j / 10
-        path.append(V((0.0, -18.453 - 0.095 * math.cos(angle),
-                       1.368 + 0.095 * math.sin(angle))))
+        path.append(V((0.0, ROLLER_Y - 0.095 * math.cos(angle),
+                       ROLLER_Z + 0.095 * math.sin(angle))))
 
     path.extend([
-        V((0.0, -18.160, 1.468)),
-        V((0.0, -17.825, 1.473)),
+        V((0.0, -18.160, 1.560)),
+        V((0.0, -17.825, 1.530)),
         V((0.0, -17.410, 1.620))
     ])
 
@@ -1413,10 +1373,10 @@ def windlass(q):
         along = unit(sample(d + 0.035) - sample(d - 0.035))
         across = X if j % 2 == 0 else unit(along.cross(X))
 
-        if d < 0.71:
+        if d < 0.90:
             width = 0.103
-        elif d < 1.14:
-            width = 0.074
+        elif d < 1.45:
+            width = 0.070
         else:
             width = 0.082
 

@@ -33,7 +33,7 @@ SIGNS = [
     aft("sign", ["CAUTION", "HEARING PROTECTION", "REQUIRED WHEN", "ENGINE IS RUNNING"], 1.03, -.99, .40, .31, tone=YELLOW),
     aft("paper", ["ENGINE HOURS", "oil 11,240", "filters 11,240", "impeller 10,900", "belts 11,015", "zincs - next haulout"], 1.03, -1.44, .21, .27, tone=INK),
     # Engine room, forward wall
-    fore("stencil", ["FISH HOLD", "KEEP SHUT WHEN COOLING"], 0, -1.02, .72, .24, tone=SOOT, head=1),
+    fore("plate", ["FISH HOLD"], 1.04, -.66, .46, .11, tone=GREEN),
     fore("sign", ["CAUTION", "HOLD MAY LACK OXYGEN", "VENTILATE AND TEST AIR", "BEFORE ENTERING"], 1.04, -1.0, .42, .31, tone=YELLOW),
     fore("plate", ["EMERGENCY STOP", "FOR ENGINE AND FUEL", "IS IN THE WHEELHOUSE"], -1.03, -.98, .40, .25, tone=RED, head=.42),
     # Engine room, port side: pump, day tank
@@ -48,8 +48,8 @@ SIGNS = [
     star("plate", ["ESCAPE", "UP THE LADDER"], -3.86, -.86, .32, .20, tone=GREEN, head=.58),
     star("paper", ["CREW!", "Oily rags go in", "the steel can.", "Wipe up spills", "before you leave."], -2.68, -1.08, .22, .23, tone=INK),
     # Fish hold, aft and forward ends
-    aft("plate", ["ENGINE ROOM"], 0, -.42, .50, .09, y=-6.9, tone=GREEN),
-    aft("sign", ["CAUTION", "HOLD MAY LACK OXYGEN", "VENTILATE AND TEST AIR", "BEFORE ENTERING"], 0, -1.10, .46, .34, y=-6.9, tone=YELLOW),
+    aft("plate", ["ENGINE ROOM"], 0, -.435, .50, .085, y=-6.9, tone=GREEN),
+    aft("sign", ["CAUTION", "HOLD MAY LACK OXYGEN", "VENTILATE AND TEST AIR", "BEFORE ENTERING"], .78, -1.10, .30, .24, y=-6.9, tone=YELLOW),
     aft("paper", ["HOLD TEMP", "Mon  33", "Tue  33", "Wed  34", "Thu  33"], -.865, -.92, .17, .21, y=-6.9, tone=INK),
     fore("sign", ["CAUTION", "FANS START", "WITHOUT WARNING"], -1.03, -1.22, .38, .28, y=-13.9, tone=YELLOW, head=.38),
     fore("plate", ["KEEP FISH ON ICE", "Hold at 32 to 34 degrees F", "Shut the hatch behind you"], 1.28, -1.20, .44, .26, y=-13.9, tone=BLUE, head=.44),

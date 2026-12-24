@@ -699,8 +699,13 @@ for s in (-1, 1):
 for y in (-14.897, -1.963):
     box((0.0, y, -1.263), (4.735, 0.082, 2.149), LINER, 0.5, 0.014, 0)
 
-box((0.0, -6.40, -1.260), (4.70, 0.100, 2.15),
-    LINER, 0.5, 0.010, 0)
+# The doorway between the rooms, x -.56 to .56, floor to z -.33, stays open.
+DOOR_X, DOOR_TOP = 0.56, -0.33
+for s in (-1, 1):
+    box((s * (DOOR_X + 2.35) / 2, -6.40, -1.260), (2.35 - DOOR_X, 0.100, 2.15),
+        LINER, 0.5, 0.010, 0)
+box((0.0, -6.40, (DOOR_TOP - 0.185) / 2), (2 * DOOR_X, 0.100, -0.185 - DOOR_TOP),
+    LINER, 0.5)
 
 # Low-profile termination bars and buried ends of the bulkhead liners.
 bulkhead_faces = [
@@ -710,10 +715,17 @@ for y, direction in bulkhead_faces:
     for x in (-2.297, 2.297):
         box((x, y + direction * 0.007, -1.271),
             (0.060, 0.019, 2.108), FRAME, 0.5)
-    for z in (-2.288, -0.242):
-        box((0.0, y + direction * 0.006, z),
+    door = -7 < y < -6
+    box((0.0, y + direction * 0.006, -0.242),
+        (4.582, 0.018, 0.062), FRAME, 0.5)
+    if door:
+        for s in (-1, 1):
+            box((s * (DOOR_X + 2.291) / 2, y + direction * 0.006, -2.288),
+                (2.291 - DOOR_X, 0.018, 0.062), FRAME, 0.5)
+    else:
+        box((0.0, y + direction * 0.006, -2.288),
             (4.582, 0.018, 0.062), FRAME, 0.5)
-    for x in (-1.555, -0.518, 0.518, 1.555):
+    for x in (-1.555, 1.555) if door else (-1.555, -0.518, 0.518, 1.555):
         box((x, y + direction * 0.0035, -1.266),
             (0.027, 0.011, 1.992), WHITE, 0.5)
 
@@ -812,31 +824,6 @@ for y in beam_stations:
             box((x, (a + b) * 0.5, -0.271),
                 (0.102, max(0.025, b - a - 0.060), 0.011),
                 STEEL, 0.3)
-
-# Long, rounded insulated side trunks, interrupted at the forward ladder.
-for s in (-1, 1):
-    runs = [(-14.54, -6.52)]
-    if s == 1:
-        runs = [(-14.54, -13.895), (-12.905, -6.52)]
-
-    for a, b in runs:
-        poly = []
-        for i in range(24):
-            angle = TAU * i / 24
-            z = -0.610 + 0.380 * math.cos(angle)
-            x = s * (1.65 + 0.555 * math.sin(angle))
-            poly.append((z, x))
-        prism(poly, 1, a, b, WHITE, 0.3, WHITE, smooth_sides=True)
-
-    for y in (-7.02, -8.04, -9.07, -10.09, -11.12, -12.14, -13.16):
-        if s == 1 and -13.895 < y < -12.905:
-            continue
-        cylinder((s * 2.15, y, -0.458),
-                 (s * 2.15, y, -0.319),
-                 0.059, ALLOY, 0.3, 8)
-        box((s * 2.208, y, -0.351),
-            (0.214, 0.042, 0.037), FRAME, 0.3)
-
 
 # ---------------------------------------------------------------------------
 # Pen racks, sliding board slots and shelves
@@ -1199,6 +1186,8 @@ for s in (-1, 1):
 # Fasteners in the liner termination bars.
 for y, d in bulkhead_faces:
     for x in (-2.297, 2.297, -1.555, -0.518, 0.518, 1.555):
+        if -7 < y < -6 and abs(x) < DOOR_X:
+            continue
         for z in (-2.154, -1.450, -0.742, -0.351):
             if available(20):
                 dy = 0.017 if abs(x) > 2.0 else 0.010
@@ -1382,6 +1371,7 @@ bpy.context.view_layer.update()
 EYES = [
     ((-2.2, -14.6, -1.7), (2.2, -6.8, -0.5), 1),    # hold
     ((-2, -6.3, -1.7), (2, -2.2, -0.5), 1),    # engine room, whose walls are part of this model
+    ((-0.5, -6.8, -2.2), (0.5, -6.0, -0.5), 1),    # in the doorway between them
     ((-1.9, -9.1, -0.15), (-1.25, -8.25, 1.9), 1),    # over the chute's opening
     ((-1.9, -9.1, -1.9), (-1.25, -8.25, -0.3), 1),    # under it
 ]
