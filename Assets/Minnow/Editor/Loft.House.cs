@@ -175,25 +175,62 @@ namespace Minnow.Editor
             {
                 Bevel(Plate,i*.8f,.56f,3.327f,.765f,.79f,.025f,0.009f);
                 Box(Rubber,i*.8f,.813f,3.304f,.231f,.048f,.04f);
+                // A raised frame pressed into each door, and a finger latch. The middle door has slots that let warm air out.
+                foreach(int e in Sides)
+                {
+                    Bevel(Steel,i*.8f+e*.318f,.50f,3.311f,.012f,.44f,.012f,.004f);
+                    Bevel(Steel,i*.8f,.50f+e*.226f,3.311f,.648f,.012f,.012f,.004f);
+                }
+                Pipe(Light,P(i*.8f,.752f,3.316f),P(i*.8f,.752f,3.304f),.016f,16);
+                Box(Dark,i*.8f,.752f,3.3035f,.004f,.02f,.002f);
+                if(i==0) for(int j=0;j<6;j++) Bevel(Rubber,0,.36f+j*.034f,3.311f,.36f,.013f,.008f,.003f);
             }
             // Paper chart, depth contours and a plotting rule.
             Box(Finishes.Paper,-.829f,1.065f,3.742f,.694f,.01f,.642f);
             Pipe(Stripe,P(-1.04f,1.08f,3.45f),P(-.6f,1.08f,3.88f),.01f);
             Bevel(Steel,.68f,1.118f,3.55f,.228f,.144f,.404f,0.016f);
             Box(Rubber,.68f,1.194f,3.55f,.056f,.017f,.362f);
+            // Guide rails beside the throttle's slot, and the ends of its spindle.
+            foreach(int e in Sides)
+            {
+                Bevel(Plate,.68f+e*.031f,1.196f,3.55f,.007f,.016f,.366f,.002f);
+                Pipe(Light,P(.68f+e*.112f,1.155f,3.55f),P(.68f+e*.119f,1.155f,3.55f),.021f,18);
+                Pipe(Dark,P(.68f+e*.119f,1.155f,3.55f),P(.68f+e*.123f,1.155f,3.55f),.010f,6);
+            }
             Bevel(Blue,.99f,1.14f,3.84f,.34f,.164f,.39f,0.017f);
             for(int i=0;i<4;i++) Box(i==0 ? Red : Gold,.882f+.07f*i,1.224f,3.74f,.041f,.023f,.086f);
             InkFace(Blue,P(.99f,1.222f,3.84f),X*.153f,Z*.178f,440,358,128,144);
-            Pipe(Steel,P(0,.887f,3.4f),P(0,.947f,3.18f),.07f);
+            // Steering shaft: a rubber boot in three steps where it leaves the console.
+            V shaft=P(0,.887f,3.4f),lean=(P(0,.947f,3.18f)-shaft)/.228f; // lean: unit direction toward the wheel.
+            Pipe(Steel,shaft,shaft+.228f*lean,.048f);
+            for(int i=0;i<3;i++) Pipe(Rubber,shaft+(.088f+i*.020f)*lean,shaft+(.108f+i*.020f)*lean,.092f-i*.011f,24,.084f-i*.011f);
+            Pipe(Plate,shaft+.148f*lean,shaft+.160f*lean,.060f,24);
             Start("Helm glass",P(0,1.25f,3.342f));
             Rect("Helm",current.Pivot,.4032f*X,.1728f*Y,-Z);
             V t=P(.68f,1.17f,3.55f);
             Start("Throttle",t);
-            Pipe(Alloy,t,t+.22f*Y,.021f);
-            Pipe(Stripe,t+.22f*Y-.086f*X,t+.22f*Y+.086f*X,.044f,30);
+            Pipe(Alloy,t,t+.186f*Y,.024f,16,.016f);
+            Pipe(Plate,t+.166f*Y,t+.186f*Y,.021f,16,.025f);
+            // Ribbed grip with a tapered cap at each end, and the button that frees the lever from neutral.
+            Pipe(Stripe,t+.22f*Y-.070f*X,t+.22f*Y+.070f*X,.040f,28);
+            foreach(int e in Sides) Pipe(Dark,t+.22f*Y+.070f*e*X,t+.22f*Y+.086f*e*X,.043f,28,.034f);
+            for(int j=-3;j<=3;j++) Pipe(Stripe,t+.22f*Y+(j*.017f-.004f)*X,t+.22f*Y+(j*.017f+.004f)*X,.0435f,28);
+            Pipe(Gold,t+.22f*Y-.086f*X,t+.22f*Y-.092f*X,.015f,16);
             V wheel=P(0,.947f,3.18f);
             Start("Wheel",wheel);
-            Hoop(Rubber,wheel,X,Y,.189f,.021f,72);
+            // The grip with its stitched seams. Nothing is outside .210 m, because the gauges must show over the wheel.
+            Hoop(Rubber,wheel,X,Y,.189f,.0198f,72);
+            for(int j=0;j<20;j++)
+            {
+                V arm=P(Sin((j+.5f)*PI/10),Cos((j+.5f)*PI/10),0),run=P(arm.Y,-arm.X,0); // arm: out from the hub. run: along the rim.
+                Pipe(Dark,wheel+.189f*arm-.0018f*run,wheel+.189f*arm+.0018f*run,.0208f,14);
+            }
+            // White whipping on the spoke that stands upright when the rudder is amidships.
+            for(int j=-3;j<=3;j++)
+            {
+                V arm=P(Sin(j*.034f),Cos(j*.034f),0),run=P(arm.Y,-arm.X,0);
+                Pipe(Light,wheel+.189f*arm-.0027f*run,wheel+.189f*arm+.0027f*run,.0208f,14);
+            }
             Pipe(Plate,wheel-.04f*Z,wheel+.05f*Z,.066f,40);
             Pipe(Dark,wheel-.041f*Z,wheel-.047f*Z,.051f,40);
             Hoop(Light,wheel-.048f*Z,X,Y,.041f,.002f,36);
@@ -203,7 +240,13 @@ namespace Minnow.Editor
                 V pin=wheel+.058f*P(Sin(j*PI/3),Cos(j*PI/3),0);
                 Pipe(Light,pin-.038f*Z,pin-.046f*Z,.0045f,6);
             }
-            for(int j=0;j<6;j++) Pipe(Alloy,wheel,wheel+.189f*P(Sin(j*PI/3),Cos(j*PI/3),0),.013f,8);
+            for(int j=0;j<6;j++)
+            {
+                V arm=P(Sin(j*PI/3),Cos(j*PI/3),0);
+                Pipe(Alloy,wheel+.05f*arm,wheel+.175f*arm,.0155f,14,.0105f);
+                Pipe(Plate,wheel+.160f*arm,wheel+.174f*arm,.0135f,14);
+                Pipe(Plate,wheel+.062f*arm,wheel+.072f*arm,.019f,14);
+            }
             V knob=wheel+P(.13364f,-.13364f,0);
             Pipe(Steel,knob-Z*.048f,knob+Z*.025f,.019f,16);
             Pipe(Gold,knob-Z*.078f,knob-Z*.046f,.026f,20,.034f);

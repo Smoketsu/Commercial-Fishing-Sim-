@@ -62,8 +62,8 @@ namespace Minnow.Editor
                         Pipe(Dark,p+.011f*Y+j*.119f*Z,p+.022f*Y+j*.119f*Z,.014f,6);
                 }
             }
-            // A hung coil at the port quarter keeps the boarding opening free.
-            V hook=P(-1.57f,.963f,-5.346f);
+            // A hung coil between the ladder and the port corner. It is .5 m clear of the spot at x -1.64 where a crew member skis or trails a lure.
+            V hook=P(-.86f,.963f,-5.346f);
             Pipe(Steel,hook-.125f*Z,hook+.114f*Z,.026f);
             for(int j=0;j<6;j++)
                 Hoop("BD955A",hook+P(.016f*Sin(j),-.291f,j*.021f),X,Y*1.27f,.231f+.007f*j,.018f,24);
