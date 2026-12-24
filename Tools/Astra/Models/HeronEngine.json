@@ -6,13 +6,13 @@
   "tris": 30000,
   "size": 2048,
   "stats": {
-    "triangles": 51992,
+    "triangles": 51988,
     "width_m": 4.503,
     "depth_m": 11.904,
-    "height_m": 2.125,
-    "base_z_m": -2.33,
-    "texture_used": 0.75
+    "height_m": 2.141,
+    "base_z_m": -2.336,
+    "texture_used": 0.743
   },
   "status": "Built, checked and approved.",
-  "by_hand": "More sides for all round parts, above all the turbocharger, by script edits."
+  "by_hand": "More sides for all round parts, above all the turbocharger, by script edits. Sea pump on a plinth, its intake pipe down to the floor and the pipe hangers up to the ceiling, by script edits."
 }

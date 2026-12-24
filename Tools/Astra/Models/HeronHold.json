@@ -5,13 +5,13 @@
   "tris": 30000,
   "size": 2048,
   "stats": {
-    "triangles": 29372,
+    "triangles": 29158,
     "width_m": 4.86,
     "depth_m": 13.02,
     "height_m": 2.262,
     "base_z_m": -2.415,
-    "texture_used": 0.734
+    "texture_used": 0.703
   },
   "status": "Built, checked and approved.",
-  "by_hand": "An opening under the deck chute, and hidden plating left out, by script edits. Doorway to the engine room opened and the side trunks removed, by script edits."
+  "by_hand": "An opening under the deck chute, and hidden plating left out, by script edits. Doorway to the engine room opened and the side trunks removed, by script edits. No shelf boards: the game's fish boxes stand on the bearer angles."
 }
