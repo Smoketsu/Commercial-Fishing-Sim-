@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "A heavy steel deck ice scraper that a seaman pushes along the deck. The origin is on the deck at the pusher's feet, the tool lies in front, toward -Y. POLE: straight round tube from (0,-0.300,1.100) down to (0,-0.950,0.140), radius exactly 0.021 (hands hold it, keep it), with a T or D grip at its top end, no wider than 0.160, and worn rubber sleeve where the second hand holds. BLADE centred at (0,-0.950,0.110): 0.950 wide (X), 0.220 high (Z, down to z 0), 0.050 deep including its curve: a slightly concave steel plate about 0.006 thick with a bent stiffened top edge and a separate bolted wear edge at the bottom, ground bright and nicked. Two flat or tube BRACES from about a third up the pole to the blade left and right with real gusset, weld beads and bolts. MATERIAL: old yellow paint over steel, worn off at the lower edge and where it scrapes, scratches, rust runs, dried salt. One object.\nGENERAL. Metres, Z up. The positions given here override the general rules about resting on z=0 and facing -Y: keep every pivot, centre and size exactly, because hands, tools and animations already use them. Finish: photorealistic real working equipment used at sea for years, like a product photograph of a worn tool, seen in first person at arm's length: real bevels and rounded edges (no razor-sharp boxes), real fasteners, real joints between parts, wear exactly where hands and metal rub, salt in corners, grime in recesses, uneven and never repeated or symmetric. Not new, not a toy, not low-poly looking. Round parts at least 20 sided where they are larger than 2 cm. No hands or people. Wear, scratches, rust, stains and dirt are in the material, never geometry. Lettering, numbers, scales and labels: do not make any, leave the clean flat places named above; they are added to the texture afterwards. All parts touch or overlap what carries them, nothing floats, no holes in surfaces, no two faces in the same plane that flicker. Every named moving part is ONE object with exactly the given name and its object origin exactly on the given pivot. To share the texture well, you may set a FLOAT attribute named \"detail\" on the FACE domain (1.0 most important, 0.3 hidden or plain). Use at least half of the texture.\nAbsolute limit 1,200 triangles in total."
+  ],
+  "tris": 1200,
+  "stats": {
+    "triangles": 1200,
+    "width_m": 0.95,
+    "depth_m": 0.698,
+    "height_m": 1.123,
+    "base_z_m": 0.0,
+    "texture_used": 0.615
+  }
+}
