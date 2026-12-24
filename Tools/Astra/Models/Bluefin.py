@@ -340,6 +340,7 @@ def reset_geometry():
         collection.clear()
 
     seams.clear()
+    eye_faces.clear()
     sharp.clear()
 
 
@@ -542,7 +543,7 @@ EYE_TOP = 14
 
 EYE_Y = 0.2275
 EYE_Z = 0.0360
-EYE_RADIUS = 0.0246
+EYE_RADIUS = 0.0290
 
 
 def head_sample(side, y, row):
@@ -660,6 +661,19 @@ def head_sample(side, y, row):
     return p, n, occlusion, jaw
 
 
+eye_faces = set()
+
+
+def clone(index):
+    for data in (
+        verts, pigments, surface_data, ray_data, lens_data,
+        anatomy_data, web_data, keel_data, normal_data
+    ):
+        data.append(data[index])
+
+    return len(verts) - 1
+
+
 def make_orbit(side, grid):
     boundary = []
 
@@ -706,10 +720,10 @@ def make_orbit(side, grid):
     # Its optical curvature is independent of the iris pigment.
 
     eye_rows = [
-        (1.285, -0.00010, 0.000, 0.208),
-        (1.128, -0.00054, 0.030, 0.181),
-        (1.026, -0.00112, 0.120, 0.120),
-        (0.949, -0.00082, 0.810, 0.048),
+        (1.200, -0.00008, 0.000, 0.208),
+        (1.105, -0.00034, 0.030, 0.181),
+        (1.026, -0.00080, 0.140, 0.120),
+        (0.949, -0.00060, 0.850, 0.048),
         (0.761,  0.00013, 1.000, 0.031),
         (0.425,  0.00104, 1.000, 0.029)
     ]
@@ -741,7 +755,7 @@ def make_orbit(side, grid):
                     lift + variation * (0.35 + 0.26 * row)
                 )
             else:
-                dome_height = 0.00131 - 0.00345 * r * r
+                dome_height = 0.00330 - 0.00560 * r * r
                 cap = plane + center_n * dome_height
                 sunk = skin_point + natural * lift
 
@@ -754,7 +768,7 @@ def make_orbit(side, grid):
 
             dome = (
                 center_n +
-                tangent * 0.2805
+                tangent * 0.46
             ).normalized()
 
             if row == 0:
@@ -772,17 +786,25 @@ def make_orbit(side, grid):
                 normal=normal
             ))
 
-        connect(previous, loop, 3.85 if row >= 2 else 3.13)
+        connect(previous, loop, 3.85 if row > 2 else 3.13)
         previous = loop
 
+        if row == 2:
+            # From here inward the eye is a piece of its own, so that
+            # it can have a sharper share of the texture. The join lies
+            # in the groove and both sides carry the same normals.
+            previous = [clone(index) for index in loop]
+            eye_start = len(faces)
+
     center = vertex(
-        centre + center_n * 0.00131,
+        centre + center_n * 0.00330,
         SKIN, 1.0, rough=0.028,
         lens=(0.0, 0.0, 1.0),
         normal=center_n
     )
 
     fan(center, previous, 4.0)
+    eye_faces.update(range(eye_start, len(faces)))
 
 
 def cubic(a, b, c, d, t):
@@ -1982,7 +2004,11 @@ vector_attribute("FormNormal", normal_data)
 detail_attribute = mesh.attributes.new(
     name="detail", type='FLOAT', domain='FACE'
 )
-detail_attribute.data.foreach_set("value", details)
+# The eyes get about twice the sharpness of everything else.
+detail_attribute.data.foreach_set("value", [
+    1.0 if i in eye_faces else 0.45 * min(d, 1.0)
+    for i, d in enumerate(details)
+])
 
 bm = bmesh.new()
 bm.from_mesh(mesh)
@@ -1990,6 +2016,7 @@ bm.verts.ensure_lookup_table()
 bm.edges.ensure_lookup_table()
 bm.faces.ensure_lookup_table()
 bm.verts.index_update()
+bm.faces.index_update()
 
 for edge in bm.edges:
     key = tuple(sorted((edge.verts[0].index, edge.verts[1].index)))
@@ -2023,6 +2050,10 @@ while remaining:
 
         for k in range(1, len(p) - 1):
             volume += p[0].dot(p[k].cross(p[k + 1]))
+
+    if len(component) < 130 and all(f.index in eye_faces for f in component):
+        # An open cap has no volume to go by: it must look outward.
+        volume = sum(f.normal.x * f.calc_center_median().x for f in component)
 
     if volume < 0.0:
         bmesh.ops.reverse_faces(bm, faces=component)
@@ -3532,42 +3563,61 @@ pupil_radius = add(
     pupil_radius, mul(sub(iris_mottle, 0.5), 0.019)
 )
 
-iris_fraction = transition(pupil_radius, 0.545, 0.625)
+# The pupil takes just over half the width of the eye.
+iris_fraction = transition(pupil_radius, 0.590, 0.640)
+
+# Broad uneven clouds of darker pigment, different on each eye.
+iris_cloud = noise(
+    iris_position, 1.55, 2.90, 0.60, 0.55,
+    "Broad cloudy iris pigment", 5
+)
 
 iris_upper_shadow = transition(
-    add(eye_v, mul(sub(iris_mottle, 0.5), 0.17)),
-    -0.52, 0.68
+    add(eye_v, mul(sub(iris_cloud, 0.5), 2.60)),
+    -0.62, 0.40
 )
 
 iris_silver = mix(
-    (0.135, 0.140, 0.118),
-    (0.045, 0.052, 0.050),
+    (0.185, 0.182, 0.158),
+    (0.034, 0.050, 0.066),
     iris_upper_shadow, 8,
-    label="Dull silver iris shaded beneath the upper lid"
+    label="Silver to pale gold iris, blue-grey towards the top"
 )
 
-iris_tone = add(
-    0.925,
+iris_tone = maximum(add(
+    0.98,
     add(
-        mul(sub(iris_fibres, 0.5), 0.39),
-        mul(sub(iris_mottle, 0.5), 0.78)
+        mul(sub(iris_fibres, 0.5), 0.80),
+        add(mul(sub(iris_mottle, 0.5), 3.10), mul(sub(iris_cloud, 0.5), 2.60))
     )
-)
+), 0.22)
 
 iris_silver = mix(
     iris_silver, gray(iris_tone),
     1.0, 9, 'MULTIPLY',
-    "Subdued irregular silver iris fibres"
-)
-
-iris_outer_fade = transition(
-    add(radius, mul(sub(iris_mottle, 0.5), 0.043)),
-    0.795, 1.036
+    "Cloudy silver with fine radial streaks"
 )
 
 iris_silver = mix(
-    iris_silver, (0.0100, 0.0180, 0.0240),
-    iris_outer_fade, 9,
+    iris_silver, (0.400, 0.350, 0.225),
+    mul(
+        mul(
+            transition(pupil_radius, 0.628, 0.655),
+            sub(1.0, transition(pupil_radius, 0.660, 0.735))
+        ),
+        sub(0.74, mul(iris_upper_shadow, 0.44))
+    ), 9,
+    label="Brighter inner margin of the iris"
+)
+
+iris_outer_fade = transition(
+    add(radius, mul(sub(iris_mottle, 0.5), 0.22)),
+    0.66, 0.99
+)
+
+iris_silver = mix(
+    iris_silver, (0.026, 0.040, 0.050),
+    mul(iris_outer_fade, 0.86), 9,
     label="Gradual iris darkening beneath the skin"
 )
 
@@ -3599,7 +3649,7 @@ orbital_fold = mul(
 
 surface_color = mix(
     surface_color, (0.019, 0.032, 0.039),
-    mul(orbital_fold, 0.39), 11,
+    mul(orbital_fold, 0.16), 11,
     label="Soft dark orbital skin fold"
 )
 
