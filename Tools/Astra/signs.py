@@ -86,6 +86,36 @@ def draw(name, signs, out):
                 tall = (H - m * 2.8) * (big if i == 0 else (1 - big) / (len(lines) - 1))
                 line(d, t, (m * 2.4, y + tall * .08, W - m * 2.4, y + tall * .92), WHITE, left=s.get("left", False) and i > 0, group=lines[1:] if i else ())
                 y += tall
+        elif kind == "label":                                 # small engraved strip, one line, no screws
+            d.rounded_rectangle((0, 0, W - 1, H - 1), m * 1.2, fill=s["tone"])
+            line(d, lines[0], (W * .07, H * .14, W * .93, H * .86), WHITE)
+        elif kind == "dial":                                  # round panel meter: text = [unit, small line], scale = (first, last, step, small steps)
+            first, last, step, small = s["scale"]
+            c, a = W / 2, W / 2                               # middle and radius
+            d.ellipse((0, 0, W - 1, H - 1), fill=(238, 236, 226))
+
+            def spot(v, far):
+                """The point at the value v, far: share of the radius. The scale runs clockwise over 240 degrees, open at the bottom."""
+                t = math.radians(210 - 240 * (v - first) / (last - first))
+                return c + math.cos(t) * a * far, c - math.sin(t) * a * far
+
+            for lo, hi, tone in s.get("bands", ()):           # coloured ranges along the scale
+                d.line([spot(lo + (hi - lo) * i / 60, .80) for i in range(61)], fill=tone, width=int(a * .07), joint="curve")
+            d.line([spot(first + (last - first) * i / 120, .84) for i in range(121)], fill=INK, width=max(2, int(a * .014)))
+            n = round((last - first) / step * small)
+            for i in range(n + 1):
+                v, big = first + i * step / small, i % small == 0
+                d.line((*spot(v, .84), *spot(v, .70 if big else .77)), fill=INK, width=max(2, int(a * (.030 if big else .014))))
+                if big:
+                    d.text(spot(v, .54), f"{v:g}", font=font(a * .23), fill=INK, anchor="mm")
+            d.text((c, c + a * .36), lines[0], font=font(a * .30), fill=INK, anchor="mm")
+            d.text((c, c + a * .64), lines[1], font=font(a * .15), fill=INK, anchor="mm")
+            q, z = spot(s["value"], .78), spot(s["value"], -.20)
+            u = ((q[1] - z[1]) / a * .035, -(q[0] - z[0]) / a * .035)      # half the needle's width at its thick end
+            d.polygon([(z[0] + u[0] * a, z[1] + u[1] * a), (z[0] - u[0] * a, z[1] - u[1] * a), q], fill=(20, 20, 22))
+            d.ellipse((c - a * .11, c - a * .11, c + a * .11, c + a * .11), fill=(34, 34, 36))
+            d.ellipse((c - a * .035, c - a * .035, c + a * .035, c + a * .035), fill=(120, 118, 110))
+            shine = .8
         elif kind == "letters":                               # painted by hand, without bridges
             line(d, lines[0], (W * .01, H * .02, W * .99, H * .98), s["tone"] + (255,))
             shine = .4
@@ -143,7 +173,7 @@ def draw(name, signs, out):
         rgb, alpha = a[..., :3].copy(), a[..., 3] / 255
         big, mid, fine = cloud(w, h, 90, rng), cloud(w, h, 16, rng), cloud(w, h, 2.2, rng)
         old = s.get("wear", .5)
-        rgb[alpha < .1] = WHITE if kind == "sign" else s["tone"]                          # no dark rim round the corners
+        rgb[alpha < .1] = WHITE if kind in ("sign", "dial") else s["tone"]                          # no dark rim round the corners
         if kind in ("letters", "stencil", "chalk"):                   # thin and patchy paint
             rgb[:] = s["tone"]
             rgb *= (.9 + .25 * mid)[..., None]
@@ -156,7 +186,10 @@ def draw(name, signs, out):
             rim = np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy)) / PX      # metres to the rim
             dirt = np.clip(.42 * old * (mid * .7 + big * .6 - .25) + .35 * old * np.exp(-rim / .006) * (.4 + mid) + .12 * old * (yy / h) ** 3, 0, .75)
             rgb += (np.array([92, 78, 58.]) - rgb) * dirt[..., None]
-            for _ in range(int(26 * old * s["w"] * s["h"] / .1)):                              # small scratches down to the plastic or metal
+            if kind == "dial":                                # the ring's shadow on the face
+                far = np.hypot(xx - w / 2, yy - h / 2) / (w / 2)
+                rgb *= (1 - .45 * np.clip((far - .86) / .14, 0, 1) ** 1.5)[..., None]
+            for _ in range(0 if kind == "dial" else int(26 * old * s["w"] * s["h"] / .1)):                              # small scratches down to the plastic or metal
                 x, y, t, n = rng.uniform(0, w), rng.uniform(0, h), rng.uniform(0, math.pi), rng.uniform(5, 45)
                 for q in np.arange(0, n, .5):
                     i, j = int(y + math.sin(t) * q), int(x + math.cos(t) * q)
@@ -170,7 +203,8 @@ def draw(name, signs, out):
                     rgb += (np.array([112, 58, 26.]) - rgb) * np.clip(run * 1.1 * old + .6 * np.exp(-((r - .0045 * PX) / 1.4) ** 2), 0, .85)[..., None]
                     rgb = np.where((r < .0042 * PX)[..., None], np.array([150, 148, 138.]) * (1.1 - .35 * (yy - y + 4) / 8)[..., None], rgb)
             bite = (fine * .5 + mid * .8) > 1.0 - .05 * old                                    # nibbled rim
-            alpha = np.where((rim < .0035) & bite, 0, alpha)
+            if kind not in ("dial", "label"):
+                alpha = np.where((rim < .0035) & bite, 0, alpha)
         return np.dstack([np.clip(rgb, 0, 255), np.clip(alpha, 0, 1) * 255]).astype("uint8"), shine
 
     sheet = np.zeros((SHEET, SHEET, 4), "uint8")
@@ -245,7 +279,11 @@ def place(name, signs, out, models, rooms):
                 points.append(hit[0] + (hit[1] if hit[1].dot(way) < 0 else -hit[1]) * s.get("lift", .002))
         # Looks at nine more spots, so that a bolt or a frame under the card is noticed.
         more = [tree.ray_cast(eye + right * a * s["w"] + up * b * s["h"], way, 4)[3] or 9 for a in (-.45, -.25, 0, .25, .45) for b in (-.45, 0, .45)]
-        if not bend:
+        if s["kind"] == "dial":                                             # round face inside a ring: only the middle counts, the clear corners lie behind the ring
+            deep = tree.ray_cast(eye, way, 9)[3]
+            for q in range(4):
+                points[base + q] = eye + way * (deep - s.get("lift", .002)) + (points[base + q] - eye) - way * (points[base + q] - eye).dot(way)
+        elif not bend:
             near, far = min(depth + more), max(depth + more)
             print(f"{s['text'][0]:26s} depth {near:.3f} to {far:.3f}", "" if far - near < .004 else "  <-- NOT FLAT")
             if far - near >= .0005:                                         # flat card in front of the highest spot

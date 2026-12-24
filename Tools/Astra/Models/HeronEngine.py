@@ -1534,7 +1534,7 @@ def build_sea_chest():
     global detail_default, oil_default
     detail_default, oil_default = 0.96, 0.25
 
-    pipe([(1.960, -3.648, -2.265),
+    pipe([(1.960, -3.648, -2.336),
           (1.960, -3.648, -0.407),
           (1.960, -3.528, -0.339),
           (1.960, -2.258, -0.339)],
@@ -1546,7 +1546,7 @@ def build_sea_chest():
          0.078, GREEN2, 0.10, 17, 0.91,
          0.22, 0.49, steps=3, floor=9)
 
-    for z in (-2.192, -1.678, -1.472, -1.106, -0.626):
+    for z in (-2.313, -2.192, -1.678, -1.472, -1.106, -0.626):
         flange((1.960, -3.648, z), Z, 0.096,
                0.036, STEEL, 18, 0.94, oil=0.39, floor=9)
     for y in (-3.36, -2.944):
@@ -1589,6 +1589,9 @@ def build_sea_chest():
     box((1.96, -2.675, -2.149), (0.419, 0.529, 0.028),
         DECK, 0.009, dt=0.85, joint=0.88,
         oil=0.54, touch=0.43, weld=0.69)
+    # Grouted plinth from the floor (z -2.33) up to the pump's base plate.
+    box((1.96, -2.675, -2.248), (0.375, 0.485, 0.176),
+        GREY, 0.014, dt=0.85, joint=0.88, oil=0.60, weld=0.30)
     for s in SIDES:
         box((1.96 + s * 0.129, -2.635, -2.072),
             (0.051, 0.353, 0.072), BLUE, 0.008,
@@ -1718,8 +1721,11 @@ def build_overhead():
                  (s * 0.823, y, -0.394),
                  0.034, 0.024, IRON, 0.35, 0.64, 0.15, up=Y)
             beam((s * 0.814, y, -0.398),
-                 (s * 0.814, y, -0.271),
+                 (s * 0.814, y, -0.200),
                  0.030, 0.024, STEEL, 0.29, 0.61, 0.13, up=Y)
+            # Foot welded to the deckhead (z -.197).
+            box((s * 0.814, y, -0.201), (0.090, 0.070, 0.012),
+                STEEL, 0.0, dt=0.29, joint=0.61, weld=0.6)
 
     # Mount the previously isolated overhead housings to cross-carriers.
     for y in (-2.51, -4.07, -5.96):
