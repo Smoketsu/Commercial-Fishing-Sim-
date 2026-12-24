@@ -205,7 +205,7 @@ namespace Minnow
         // The forest higher up, one plain three-sided cone for each tree. Every tree stands on a triangle of the near ground.
         void Canopy()
         {
-            const float room=200;                       // Ground for each tree, square metres.
+            const float room=130;                       // Ground for each tree, square metres.
             int[] q=Shorts(NearPoint),f=Corners(NearFace);byte[] kind=Bytes(NearKind);Piece piece=null;int count=0; // count: trees so far.
             V Spot(int i)=>At(NearE+q[3*i]*.1f,NearN+q[3*i+1]*.1f,Up(q[3*i+2]));
             for(int t=0;t<f.Length;t+=3)

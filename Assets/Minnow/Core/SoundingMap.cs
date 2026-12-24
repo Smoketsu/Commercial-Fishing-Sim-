@@ -28,7 +28,7 @@ namespace Minnow
             Net("Middle water",P(1200,660),30),
             Net("Mud line",P(900,860),30),
             Net("South run",P(1700,650),30)};
-        // Mackerel shelter beside every longline ground, so nobody waits with idle rods while a line soaks.
+        // Pollock shelter beside every longline ground, so nobody waits with idle rods while a line soaks.
         public override Bank[] Banks {get;}={
             Rod("Harbor mouth",Habitat.Channel,P(880,480)),Rod("Town shore",Habitat.Cove,P(1150,440)),
             Rod("Flats edge",Habitat.Headland,P(920,740)),Rod("Mid bay",Habitat.Channel,P(1350,700)),

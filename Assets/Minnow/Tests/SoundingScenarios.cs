@@ -81,7 +81,7 @@ namespace Minnow
             }
             foreach(var p in new SoundingArt().Pieces)Part(p.Surface,SoundingArt.Surfaces.Append(SoundingArt.Lamp).ToArray(),p.Points,p.Normals,p.Uv.Count);
             foreach(var p in new SoundingLand().Pieces)Part(p.Surface,SoundingLand.Surfaces.Append(SoundingArt.Lamp).ToArray(),p.Points,p.Normals,p.Uv.Count);
-            Check(faces>250000 && faces<=430000,"scenery of "+faces+" triangles");
+            Check(faces>250000 && faces<=460000,"scenery of "+faces+" triangles");
             Check(SoundingArt.Surfaces.Concat(SoundingLand.Surfaces).Distinct().Count()==SoundingArt.Surfaces.Length+SoundingLand.Surfaces.Length,"two surfaces share a name");
         }
     }

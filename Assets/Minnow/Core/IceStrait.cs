@@ -70,12 +70,12 @@ namespace Minnow
             Net("Anvil race",P(1380,850),30),
             Net("Cape race",P(1720,500),30),
             Net("East mouth",P(1700,980),32)};
-        // The mackerel keep out of the wind, so rods have fish to work beside every calm stretch.
+        // The pollock keep out of the wind, so rods have fish to work beside every calm stretch.
         public Bank[] Banks {get;}={
             Rod("Pier head",Habitat.Cove,P(262,390)),Rod("Anvil lee",Habitat.Cove,P(540,430)),
             Rod("South channel",Habitat.Channel,P(740,280)),Rod("Stillwater",Habitat.Cove,P(985,190)),
             Rod("Cape lee",Habitat.Headland,P(1240,360)),Rod("West bay",Habitat.Cove,P(300,830))};
-        const int Mackerel=24; // Fish in each mackerel school on a new day.
+        const int RodFish=24; // Fish in each rod school on a new day.
 
         // Only the map's edges. The shores and bergs have collision shapes.
         public float Bare(V p)
@@ -149,16 +149,17 @@ namespace Minnow
         public Population Open(int seed)
         {
             var dice=new Random(seed^0x49434531);
-            int mackerel=Banks.Length,herring=Herring.Length; // Schools of each kind.
-            var groups=new Population.School[1+mackerel+herring+Bottom.Length];
+            var rod=Region.RodOf(this); // Pollock.
+            int rods=Banks.Length,herring=Herring.Length; // Schools of each kind.
+            var groups=new Population.School[1+rods+herring+Bottom.Length];
             groups[0]=new Population.School();groups[0].Start(1,0);groups[0].alive=0; // No chance bites away from a school.
             for(int i=1;i<groups.Length;i++)
             {
-                int m=i-1,h=m-mackerel,b=h-herring; // Place in each list. The first one inside its list is the ground.
+                int m=i-1,h=m-rods,b=h-herring; // Place in each list. The first one inside its list is the ground.
                 var s=groups[i]=new Population.School{Id=i,phase=(float)dice.NextDouble()*6.28f,cruise=.006f+.004f*(float)dice.NextDouble()};
-                if(m<mackerel)
+                if(m<rods)
                 {
-                    s.Home=m;s.den=Banks[m].Point;s.range=16;s.Radius=7;s.CoreDepth=8;s.Start(Mackerel,m==0?Mackerel:Mackerel*2/3);
+                    s.Home=m;s.den=Banks[m].Point;s.range=16;s.Radius=7;s.CoreDepth=8;s.Species=rod;s.Start(RodFish,m==0?RodFish:RodFish*2/3);
                 }
                 else if(h<herring)
                 {

@@ -164,7 +164,8 @@ namespace Minnow.Heron
                     kinds[f.Slot]=f.Kind;
                     foreach(Transform old in one)Object.Destroy(old.gameObject);
                     if(f.Kind==ShrimpGround.Kind)shrimp.Scoop(one);
-                    else add?.Invoke(herring?"LooseHerring":"LooseMackerel",one,Vector3.zero,0);
+                    else if(f.Kind!=StockKind.Pollock || !add?.Invoke(Region.Now.Rod==MarketFish.Pollock?"LooseAlaskaPollock":"LoosePollock",one,Vector3.zero,0))
+                        add?.Invoke(herring?"LooseHerring":"LooseMackerel",one,Vector3.zero,0); // Also a pollock, in a scene from before it had a model.
                 }
                 float fall=f.Fall*HeronWatch.Dt; // Seconds since it went over the hatch.
                 var at=new Vector3(f.At.X,(herring?.018f:.025f)-4.905f*fall*fall,f.At.Y);

@@ -11,7 +11,7 @@ namespace Minnow
         ColdStart, ClearIntake, EarlyWarning, LightTouch, QuickStrike, BuoyHook
     }
     [Flags] public enum Gear : byte { Boots=1, Coat=2 }
-    [Flags] public enum Contribution : byte { Fish=1, Mark=2, Repair=4, Signal=8, Intake=16, Box=32 }
+    [Flags] public enum Contribution : byte { Fish=1, Mark=2, Repair=4, Signal=8, Intake=16, Box=32, Release=64 } // Release: let a protected fish go alive.
 
     public sealed class Training
     {

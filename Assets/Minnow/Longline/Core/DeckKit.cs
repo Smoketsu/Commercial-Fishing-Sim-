@@ -44,7 +44,7 @@ namespace Minnow.Longline
             Gear=new Set(epoch,unchecked(seed+epoch*7919),HookCount,
                 stock:new GroundsBridge(watch,Identify,()=>++operation),fit:Fitting.TinMinnow)
             {
-                PhysicalRack=true,PhysicalDeployment=true,Bottom=Soundings.Depth,
+                Protected=Protected,PhysicalRack=true,PhysicalDeployment=true,Bottom=Soundings.Depth,
                 Deadline=int.MaxValue,Tick=day.Tick // The trip clock ends the day, not the set.
             };
             Array.Clear(seats,0,seats.Length);
@@ -52,6 +52,8 @@ namespace Minnow.Longline
         // The two enums number their species differently. Always go by name.
         static Species Identify(StockKind kind)=>kind switch {
             StockKind.Cod=>Species.Cod,StockKind.Halibut=>Species.Halibut,_=>Species.None};
+        /// <summary>The fish that must be let go alive in the region the game is in, or None.</summary>
+        public static Species Protected=>Identify((StockKind)(byte)Region.Now.Protected); // MarketFish and StockKind number fish alike.
         static MarketFish Market(Species kind)=>kind switch {
             Species.Cod=>MarketFish.Cod,Species.Halibut=>MarketFish.Halibut,
             _=>throw new ArgumentOutOfRangeException(nameof(kind))};
@@ -124,7 +126,9 @@ namespace Minnow.Longline
             // It is dead, so it does not return to the stock.
             var scrap=act==Act.Drop && Full && watch.IceOpen && Fishery.AtIce(hand.Pos,watch.Cargo) &&
                 Gear.Carry(seat)==null && !hand.Portion && hand.Target==0?Gear.At(Cargo.Table):null;
+            bool free=act==Act.Support && Gear.Stage==Stage.Rail && Gear.Freeing(Gear.Current); // This order lets a protected fish go.
             if(!Gear.Send(seat,epoch,revision,lease,seq,act,slot))return false;
+            if(free)watch.Duties[crew]?.Credit(Contribution.Release);
             if(scrap!=null)scrap.Cargo=Cargo.Lost;
             hand.Gesture=act;hand.GestureTick=Gear.Tick;hand.GestureSlot=slot;
             if(fish!=null)Pack(fish);

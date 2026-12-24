@@ -26,6 +26,7 @@ namespace Minnow
         public int Source { get=>((signals>>3)&3)-1; set=>signals=(byte)((signals&~24)|((value+1)<<3)); }
         public bool Forgiving { get=>(signals&32)!=0; set=>signals=(byte)(value ? signals|32:signals&~32); }
         public bool Wary { get=>(signals&64)!=0; set=>signals=(byte)(value ? signals|64:signals&~64); }
+        public bool Pollock { get=>(signals&128)!=0; set=>signals=(byte)(value ? signals|128:signals&~128); } // The fish on this hook. Otherwise a mackerel.
         public int WaitTicks(int rail)
         {
             int baseWait=Bait==0 ? 150:95;
@@ -61,6 +62,7 @@ namespace Minnow
     public struct CatchHold
     {
         public ulong Carrier;
+        // Packed: three bits for the fish in each latched box, 18 in all, and then one bit for each fish in the tub that is a pollock.
         public int Revision,Clock,Packed,StoredCents,FrozenCents,FirstLanding;
         int a,b,c,d;
         public int Escaped;
@@ -69,7 +71,9 @@ namespace Minnow
         public int BatchCents(int i)=>i>=0 && i<Slots ? (int)((batches>>(8*i))&255)*50:0;
         public byte Count,Slots;
         public Pack Stage;
+        public const int BoxBits=(1<<18)-1; // The part of Packed that counts boxed fish.
         public int InSlot(int i)=>(Packed>>(3*i))&7;
+        public bool Pollock(int i)=>(Packed>>(18+i)&1)!=0; // Fish i in the tub, 0 to 3, is a pollock.
         public int Total
         {
             get {int n=Count;for(int i=0;i<Slots;i++) n+=InSlot(i);return n;}
@@ -95,24 +99,25 @@ namespace Minnow
         }
         public int CurrentCents=>Stage!=Pack.Filling ? FrozenCents :
             (Count>0?Price(a):0)+(Count>1?Price(b):0)+(Count>2?Price(c):0)+(Count>3?Price(d):0);
-        internal void Land() => RecordLanding(Clock);
+        public void Land() => RecordLanding(Clock,false);
         // Capture an already exposed net fish. Rod landings still stamp the current clock.
-        internal void Land(int exposure)
+        public void Land(int exposure,bool pollock=false)
         {
             if(!Room || exposure<0 || exposure>Clock) throw new ArgumentOutOfRangeException(nameof(exposure));
-            RecordLanding(exposure);
+            RecordLanding(exposure,pollock);
         }
-        void RecordLanding(int exposure)
+        void RecordLanding(int exposure,bool pollock)
         {
+            if(pollock) Packed|=1<<(18+Count);
             if(FirstLanding==0) FirstLanding=Math.Max(1,Clock);
             switch(Count) {case 0:a=exposure;break;case 1:b=exposure;break;case 2:c=exposure;break;case 3:d=exposure;break;}
             Count++; Revision++;
         }
-        internal void Latch()
+        public void Latch()
         {
             batches|=(ulong)(FrozenCents/50)<<(8*Slots);
             StoredCents+=FrozenCents;
-            Packed|=Count<<(3*Slots);
+            Packed=Packed&BoxBits|Count<<(3*Slots);
             Slots++;Count=0;FrozenCents=0;Stage=Pack.Filling;Carrier=0;Revision++;
         }
     }

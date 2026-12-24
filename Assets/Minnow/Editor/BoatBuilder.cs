@@ -118,6 +118,8 @@ namespace Minnow.Editor
             v.gear.gameObject.SetActive(false);
             foreach(string name in ShipView.GearNames)
                 AstraModels.Place(name,v.gear,Vector3.zero);
+            FishBake.Still("LoosePollock","AtlanticPollock",v.gear);        // For the trawl. Not in GearNames, because they are not Astra models.
+            FishBake.Still("LooseAlaskaPollock","Pollock",v.gear);
             v.Idle();
             return v;
         }

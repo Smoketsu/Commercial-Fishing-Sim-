@@ -80,7 +80,7 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 
 ## The pictures
 
-The posters are `MenuAd-<item>.jpg` in `Assets/Minnow/Runtime/Resources`, 3360 by 1704. `<item>` is the name in the `Installation` list. An item without one shows its name on plain paper. The fish are `MenuFish-<fish>.png`, named as in `MarketFish`. Prices are never painted into a picture. The game writes them, so they cannot go out of date. With three fish on a poster, the box with their prices is drawn smaller, so it never touches the price of the item.
+The posters are `MenuAd-<item>.jpg` in `Assets/Minnow/Runtime/Resources`, 3360 by 1704. `<item>` is the name in the `Installation` list. An item without one shows its name on plain paper. The fish are `MenuFish-<fish>.png`, named as in `MarketFish`, 400 by 200. The pollock is its painted model from `Marine/Art` seen from the side, and the Jonah crab is a drawing. Prices are never painted into a picture. The game writes them, so they cannot go out of date. With three fish on a poster, the box with their prices is drawn smaller, so it never touches the price of the item.
 
 The postcards are `MenuCard-<place>.jpg`, 1536 by 960, and `<place>` is the name in the `RegionId` list. A place without one shows its name on plain paper. The lower right has to stay calm water, because the fish and the stamp lie on it. OpenAI's gpt-image-2.6-sunburst painted them on 23 December 2026 from pictures of the game's own harbors. `MenuTable.jpg` is the table and `MenuStamp.png` the blank stamp.
 

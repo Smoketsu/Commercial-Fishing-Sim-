@@ -246,7 +246,8 @@ namespace Minnow
             if(s.Stage==Stage.Rack || s.Stage==Stage.Setting && s.Released==0)
             {
                 // Cod and halibut lie deeper than the boat's sounder reads, so the kit names the charted grounds.
-                Ground(StockKind.Cod);Ground(StockKind.Halibut);
+                Ground(StockKind.Cod);
+                if(DeckKit.Protected!=Species.Halibut)Ground(StockKind.Halibut);
             }
             void Ground(StockKind kind)
             {

@@ -50,6 +50,7 @@ namespace Minnow.Longline
         public readonly int Epoch, Seed;
         public readonly IStock Stock;
         public readonly bool Known;
+        public Species Protected;    // Fish that must be let go alive here, or None. Not sent: every screen knows the region.
         public int Tick, Revision=1, Loose, Spent, Released, Next, Direction, Driver, Pilot, Owner, Event, Crossed, Returned, Lost,
                    WetLoss, Overboard, Stopped, Fouls, SnagTicks, Misses, Steadier, MarkedBy;
         public float Left, Feed, Load, Peak, Material, Eased, Slack, Side, Track, WheelTravel;
@@ -59,6 +60,7 @@ namespace Minnow.Longline
         public Call Call;
         public V A,B,Reaction,Lead,Pin;
         public Frame Hull;
+        public bool Freeing(Hook h)=>h!=null&&h.Reserved&&Protected!=Species.None&&h.Kind==Protected; // h carries a fish that has to be let go.
         public Hook Current=>Next>=0&&Next<Released?Hooks[Next]:null;
         public V Slot(int i)=>Fit.Slot(i,Hooks.Length);
         public int RequiredUnits=>Drive<Drive.Slow?0:Priority&&Stage==Stage.Haul&&Drive==Drive.Run?3:2;
@@ -265,6 +267,12 @@ namespace Minnow.Longline
             if(act==Act.Support&&Stage==Stage.Rail&&Current.Reserved)
             {
                 var h=Current;
+                if(Freeing(h))
+                {
+                    // Unhooked in the water at the rail, never lifted. It goes back to its school, and the hook is left to take aboard.
+                    if(!Stock.Close(h.Sample,false))return false;
+                    h.Reserved=false;Steadier=0;Revision++;Signal(Call.Splash);return true;
+                }
                 if(h.Kind==Species.Halibut&&Steadier==0){Steadier=id;Signal(Call.Secure);return true;}
                 if(!Stock.Close(h.Sample,true))return false;
                 h.Reserved=false;h.Cargo=Cargo.Cradle;Stage=Stage.Supported;Steadier=0;Revision++;return true;

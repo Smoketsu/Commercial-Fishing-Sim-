@@ -22,12 +22,12 @@ namespace Minnow
         public const float Width=2000,Height=1500; // Size of the chart, metres. Its edges are closed.
         public abstract V[][] Land {get;}          // Coast polygons, clockwise or not.
         public abstract Stack[] Stacks {get;}      // Rocks away from the coast.
-        public abstract Bank[] Banks {get;}        // Mackerel for rods.
+        public abstract Bank[] Banks {get;}        // Fish for rods, of the kind in Region.Rod.
         public abstract BottomGround[] Bottom {get;}
         public abstract HerringGround[] Herring {get;}
         protected abstract float Floor(V chart);   // Depth away from the shores, metres. chart: chart metres.
         readonly (V Low,V High)[] boxes;           // The corners of the box round each polygon of Land.
-        internal const int Mackerel=24;                     // Fish in each mackerel school on a new day.
+        internal const int RodFish=24;                      // Fish in each rod school on a new day.
 
         protected ChartedWater()
         {
@@ -84,10 +84,11 @@ namespace Minnow
             for(int i=1;i<=n;i++)if(Depth(V.Lerp(a,b,(float)i/n))<=depth*i/n)return false;
             return true;
         }
-        // The day's fish. seed: the trip's. Rods catch the mackerel only, nets the herring too, and the longline the bottom fish.
+        // The day's fish. seed: the trip's. Rods catch the rod schools only, nets the herring too, and the longline the bottom fish.
         public Population Open(int seed)
         {
             var dice=new Random(seed^0x4e53);
+            var rod=Region.RodOf(this); // Mackerel or pollock.
             var groups=new Population.School[1+Banks.Length+Herring.Length+Bottom.Length];
             groups[0]=new Population.School();groups[0].Start(1,0);groups[0].alive=0; // No chance bites away from a school.
             for(int i=1;i<groups.Length;i++)
@@ -96,7 +97,7 @@ namespace Minnow
                 var s=groups[i]=new Population.School{Id=i,phase=(float)dice.NextDouble()*6.28f,cruise=.006f+.004f*(float)dice.NextDouble()};
                 if(h<0)
                 {
-                    s.Home=m;s.den=Banks[m].Point;s.range=16;s.Radius=7;s.CoreDepth=8;s.Start(Mackerel,m==0?Mackerel:Mackerel*2/3);
+                    s.Home=m;s.den=Banks[m].Point;s.range=16;s.Radius=7;s.CoreDepth=8;s.Species=rod;s.Start(RodFish,m==0?RodFish:RodFish*2/3);
                 }
                 else if(b<0)
                 {

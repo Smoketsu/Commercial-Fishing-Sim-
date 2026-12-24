@@ -282,7 +282,7 @@ namespace Minnow
             bool Commit(CargoItem[] crab)=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,crab);
             Check(ship.Stow(Commit) && !ship.Stow(Commit) && hold.Aboard==20 && hold.Used==0,"booked once, without using a box place");
             var lot=hold.Batches(t.W.Fishing.Hold.Clock).Single();
-            Check(lot.Cents==25000 && lot.Count==20 && lot.Grams==100000 && lot.Slot==22,"a full basket is worth $250");
+            Check(lot.Cents==25000 && lot.Count==20 && lot.Grams==20*600 && lot.Kind==MarketFish.JonahCrab && lot.Slot==22,"a full basket is worth $250");
             // The poor pot.
             t.Hull=Ship(home+new V(0,0,-60));t.Run(20);
             t.Stand(1,NorthboundHull.Brake);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift the poor pot after a miss",700);
@@ -593,7 +593,7 @@ namespace Minnow
                     PortCodec.ReadReport(PortCodec.Report(p.Book)).Trade.Owns(Installation.Northbound),"she survives a reload, and guests see her");
                 Check(p.Depart(1,p.Book.Revision),"first trip aboard her "+p.Error);
                 var f=default(Fishery);
-                CargoItem[] Basket(int id,int well,int lost)=>Enumerable.Range(0,20).Select(n=>new CargoItem(id,n,id,n,MarketFish.KingCrab,0,
+                CargoItem[] Basket(int id,int well,int lost)=>Enumerable.Range(0,20).Select(n=>new CargoItem(id,n,id,n,MarketFish.JonahCrab,0,
                     NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,lost)).ToArray();
                 bool Land(CargoItem[] c)=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref f,c);
                 Check(!Land(Basket(101,4,-1)) && Land(Basket(101,3,-1)) && !Land(Basket(102,3,-1)) && Land(Basket(102,0,-1)) && Land(Basket(102,0,0)),
@@ -628,16 +628,16 @@ namespace Minnow
                 Check(!p.Book.Testing && Buy() && p.Book.Cash==paid-price && !Buy(),"bought once in the normal shop");
                 p=Open(file); // Everything after this comes from the save.
                 Check(p.Book.Trade.Owns(Installation.Northbound) && p.Book.Trade.Capacity==20,"hers after a reload");
-                int offer=Array.FindIndex(p.Book.Offers(),c=>c.Fish==MarketFish.KingCrab && p.Book.Equipped(c));
+                int offer=Array.FindIndex(p.Book.Offers(),c=>c.Fish==MarketFish.JonahCrab && p.Book.Equipped(c));
                 Check(offer>=0,"a crab contract to sign");
                 int period=p.Book.Period+1,cash=p.Book.Cash,days=0;
                 do
                 {
-                    Check(p.Depart(1,p.Book.Revision,offer) && p.Book.Contract.Fish==MarketFish.KingCrab,"sails for crab");
+                    Check(p.Depart(1,p.Book.Revision,offer) && p.Book.Contract.Fish==MarketFish.JonahCrab,"sails for crab");
                     var hold=default(Fishery); // The live catch of this day.
                     for(int well=0;well<4;well++)
                         Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref hold,Enumerable.Range(0,20).Select(n=>new CargoItem(101+well,n,101+well,n,
-                            MarketFish.KingCrab,0,NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,-1)).ToArray()),"basket "+well);
+                            MarketFish.JonahCrab,0,NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,-1)).ToArray()),"basket "+well);
                     ReturnToBuyer(p);
                     Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),hold) && p.Pay(1,p.Book.Revision,new[]{0,0}),"day sold and paid");
                     days++;
