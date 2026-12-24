@@ -243,6 +243,9 @@ def bake(body, size):
                     value = source.default_value
                     glow.inputs["Color"].default_value = tuple(value) if socket == "Base Color" else (value,) * 3 + (1,)
                 tree.links.new(glow.outputs[0], output.inputs["Surface"])
+            elif name == "AO":                               # shade depends on the shape alone: a plain material is many times faster
+                glow = tree.nodes.new("ShaderNodeBsdfDiffuse")
+                tree.links.new(glow.outputs[0], output.inputs["Surface"])
             undo.append((tree, shader, output, target, glow))
         # One sample per pixel keeps paint edges crisp. More made a full 4096 texture take over 15 minutes.
         scene.cycles.samples = 64 if name == "AO" else 1
