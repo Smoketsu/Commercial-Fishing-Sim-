@@ -11,7 +11,7 @@ namespace Minnow
         // Host, every tick at sea, just before the crew moves. pose: the hull now.
         void StepHand(Frame pose)
         {
-            // Another player who connects takes its place for as long as they are here.
+            // A day that began alone admits nobody else, see Payday.Admits. If someone were here anyway, the deckhand makes room.
             if(company==null || !company.Book.Hired || net.ConnectedClientsIds.Count!=1){DismissHand();return;}
             int slot=sim.Find(PracticeId);        // Its crew slot, or -1 when it is not aboard.
             if(slot<0)

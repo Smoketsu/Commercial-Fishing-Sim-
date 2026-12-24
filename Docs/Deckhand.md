@@ -27,7 +27,7 @@ Leaks and a fouled intake come before any other work, also while the deckhand st
 
 The quota is the one for a crew of two. The deckhand costs nothing and is not in the company's books, so wages, training and prices are unchanged.
 
-**With friends nothing changes.** Two or more players who leave the pier together never get a deckhand. If someone connects during a day that began alone, the deckhand makes room at once.
+**With friends nothing changes.** Two or more players who leave the pier together never get a deckhand. A friend cannot join in the middle of a day that began alone. They can join once you are back at the pier, and the deckhand stays ashore on the next day you sail together. Everybody needs version 25 or later, because an older game cannot read a company with a day sailed alone.
 
 ## What a day alone brings in
 
@@ -104,7 +104,7 @@ The longline earns less than its quota with two players as well. The rods make u
 
 ## Limits
 
-- An older version of the game cannot open a save in which a day was sailed alone.
+- An older version of the game cannot open a save in which a day was sailed alone, or join that company.
 - Nobody, player or deckhand, can walk to the Northbound's port seam, because her engine stair closes that passage. The pump holds that one leak. The deckhand keeps it running and mends the other seam.
 - The deckhand does not knock ice off the boat, free a net from a rock, throw the life ring or drive off sharks.
 - They do not talk or shout.

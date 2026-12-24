@@ -160,7 +160,7 @@ namespace Minnow
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
             ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:squid?RailKit.Squid:tunaRods?RailKit.Tuna:boat!=Boat.TinMinnow?RailKit.Drum:RailKit.None,catching,boat);
-            ClearPresence();
+            ClearPresence();hand=null; // The deckhand of an earlier game stays behind there.
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
             returnClock=default;skipReturn=false;
