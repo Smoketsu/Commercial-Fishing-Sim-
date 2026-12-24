@@ -87,6 +87,7 @@ namespace Minnow
             Slab("Pot rack",-2.2f,2.2f,11.6f,16,0,2.2f),
             Slab("Crane post",-2.3f,-1.3f,17.9f,19.1f,0,5),
             Slab("Winch controls",1.27f,1.81f,18.19f,18.43f,0,1.23f),
+            Slab("Hauler mast",4.16f,4.36f,18.08f,18.28f,0,3.3f),
             Slab("Davit",4.1f,5.1f,18.5f,19.7f,0,3.3f),
             Slab("Intake hatch",1.75f,3.8f,22,24.8f,0,1.2f),
             Slab("Forecastle aft",-4.4f,4.4f,26.4f,30,0,Fore),

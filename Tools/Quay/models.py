@@ -3034,7 +3034,7 @@ def gussets(material, y, inner, outer, high, count, first=0.0):
 
 
 def ShipCrane():
-    """Knuckle-boom crane of the Northbound. Origin: deck under its post. The rope leaves its tip at (5.68, 5.45, 1.6)."""
+    """Knuckle-boom crane of the Northbound. Origin: deck under its post. The rope leaves its tip at (5.70, 5.47, 1.51)."""
     navy, iron = steel(0x26343b, .78, 2.0, name="old slate"), steel(None, .6, .8)
     amber = steel(HAUL, .81, 2.6, name="old haul")
     rubber, zinc = plain(0x15191b, .6, 60, .0006, .4, "hose"), steel(None, .35, .5, True)
@@ -3164,10 +3164,11 @@ def ShipHauler():
         for x in (-.33, .03):
             bolt(iron, x, .03, z + s * .06, .014, "y", .014)
     rod(iron, (*hub, -.28), (*hub, .3), .035, n=14)
-    slab(navy, [(*p, -.3) for p in rounded(hub[0] - .02, hub[1], .13, 60, -60, 8) + rounded(-.47, 1.36, .1, -90, -270, 8)], (0, 0, -.06))      # chain case to its motor
-    turned(green, (-.47, 1.36, -.36), [(.085, 0), (.085, -.1), (.068, -.115), (.068, -.2), (0, -.205)], 26, "z")
-    for x in (-.03, .03):
-        tube(rubber, bend([(-.47 + x, 1.29, -.46), (-.47 + x * 1.5, 1.1, -.52), (-.44 + x * 2, .7, -.47), (-.42 + x * 2.2, .3, -.44), (-.42 + x * 2, .0, -.44)], 4), .017, 8)
+    motor = (.27, 1.52)                                      # its middle, x and y: outboard of the mast, clear of the person at the rail
+    slab(navy, [(*p, -.3) for p in rounded(*hub, .13, 90, 270, 8) + rounded(*motor, .1, -90, 90, 8)], (0, 0, -.045))      # chain case, between drum and mast
+    turned(green, (*motor, -.345), [(.085, 0), (.085, -.1), (.068, -.115), (.068, -.2), (0, -.205)], 26, "z")
+    for x in (-.025, .025):                                  # its hoses, down the aft side of the mast
+        tube(rubber, bend([(motor[0] + x, 1.45, -.5), (motor[0] + x, 1.28, -.55), (.13 + x, 1.08, -.605), (.05 + x, .8, -.605), (.05 + x, .3, -.625), (.05 + x, .0, -.66)], 4), .017, 8)
     for z, s in ((-.205, -1), (.235, 1)):                    # flanges with pressed ribs and a rolled rim
         turned(green, (*hub, z), [(.25, 0), (.355, 0), (.372, s * .008), (.372, s * .022), (.355, s * .028), (.34, s * .016), (.14, s * .016), (.12, s * .03), (.05, s * .03)], 44, "z")
         for i in range(8):
