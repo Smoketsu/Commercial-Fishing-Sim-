@@ -117,7 +117,8 @@ namespace Minnow
             if(s.Harpooner==slot+1)
             {
                 use=TunaAct.Harpoon;
-                return stage!=TunaStage.Side?"E  Hang up the harpoon":s.Flying?"Pulling the harpoon back":"LMB  Throw     E  Hang it up";
+                return stage!=TunaStage.Side?"E  Hang up the harpoon":s.Flying?"Pulling the harpoon back":
+                    !TunaRig.AtRail(at,s.Socket) || self.Duck!=0?"Stand at the rail beside it     E  Hang it up":"LMB  Throw     E  Hang it up";
             }
             if(s.Gaffer==slot+1)
             {

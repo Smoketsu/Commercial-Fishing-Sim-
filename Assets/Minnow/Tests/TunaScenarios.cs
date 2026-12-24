@@ -36,7 +36,7 @@ namespace Minnow
                 {
                     Tick++;Script?.Invoke(this);
                     for(int i=0;i<6;i++)Keys[i].Seq=Tick;
-                    At+=Go*Motor.Dt;W.Tick(Keys,Hull,Hull,sea);Rig.Step(Hull,Keys);
+                    At+=Go*Motor.Dt;W.Tick(Keys,Hull,Hull,sea);Rig.Step(Hull,Keys,sea);
                 }
             }
             public void Until(Func<bool> done,int limit,string what){for(int i=0;i<limit && !done();i++)Run(1);Check(done(),what);}
@@ -67,7 +67,7 @@ namespace Minnow
                 for(int i=0;i<crew;i++)if(b.Walk[i]>0)b.Walk[i]--;
                 bool Free(int i)=>b.Walk[i]==0;
                 b.Go=V.Zero;
-                V rail=TunaRig.Held(s.Socket);rail=new V(MathF.Sign(rail.X)*1.6f,0,rail.Z); // Beside the fish.
+                V rail=TunaRig.Held(s.Socket);rail=new V(MathF.Sign(rail.X)*1.88f,0,rail.Z); // Beside the fish.
                 switch(s.Stage)
                 {
                     case TunaStage.None:
@@ -100,7 +100,7 @@ namespace Minnow
                         if(crew==1 && s.Winds(0)){b.Rig.Request(1,TunaAct.Rod,s.Socket);return;}
                         if(s.Harpooner!=hand+1){if(Free(hand))b.Do(hand,TunaAct.Harpoon,TunaRig.RackFeet);return;}
                         if(Fishery.Flat(b.W.Crew[hand].Pos-rail).Length()>.2f){b.Stand(hand,rail);b.Walk[hand]=100;return;}
-                        V d=TunaRig.Shoulder(s.At)-(rail+V.UnitY*1.57f);d=V.Normalize(d);
+                        V d=TunaRig.Shoulder(s.At)-(rail+V.UnitY*SortTable.Eye);d=V.Normalize(d);
                         b.Keys[hand].Yaw=MathF.Atan2(d.X,d.Z)*57.29578f;b.Keys[hand].Pitch=MathF.Asin(-d.Y)*57.29578f;
                         if(Free(hand) && !s.Flying)b.Press(hand,Buttons.Reel);
                         return;
@@ -185,16 +185,27 @@ namespace Minnow
         {
             TunaBoat Up(int crew){var b=new TunaBoat(crew);b.Hook();var f=b.Rig.Hooked;f.Stage=TunaStage.Side;f.Timer=TunaRig.SideTicks;b.Run(1);return b;}
             var a=Up(2);a.Stand(0,TunaRig.RackFeet);Check(a.Rig.Request(1,TunaAct.Harpoon,-1),"take it");
-            float side=a.Rig.Hooked.Rod==TunaRig.First?-1:1;V rail=new V(side*1.6f,0,TunaRig.Held(a.Rig.Hooked.Rod).Z);
+            float side=a.Rig.Hooked.Rod==TunaRig.First?-1:1;V rail=new V(side*1.88f,0,TunaRig.Held(a.Rig.Hooked.Rod).Z);
             a.Stand(0,rail);a.Keys[0].Yaw=side*90;a.Keys[0].Pitch=5;a.Keys[0].Keys=Buttons.Reel;a.Run(1);
             Check(a.Rig.Throws==1 && a.Rig.Hits==0 && a.Rig.Flight>0,"over its back");
-            // A guest sees the fish late. A throw at what they saw half a second ago counts, wherever it swims. One at two seconds ago does not.
-            foreach(int n in new[]{TunaRig.First,TunaRig.Second})for(int tick=0;tick<900;tick++)
+            // A guest sees the fish late. A throw at what they saw half a second ago counts, wherever it swims and however she leans. One at two seconds ago does not.
+            foreach(int n in new[]{TunaRig.First,TunaRig.Second})foreach(float lean in new[]{-.15f,0,.15f})for(int tick=0;tick<900;tick+=7)
             {
-                V eye=new V((n==TunaRig.First?-1:1)*1.6f,1.57f,-3);
-                V Look(int ago)=>V.Normalize(TunaRig.Shoulder(TunaRig.Alongside(n,tick-ago))-eye);
-                Check(TunaRig.Miss(n,tick,eye,Look(0))<.01f && TunaRig.Miss(n,tick,eye,Look(25))<.01f,"a throw at the fish on screen");
-                if(MathF.Cos((tick-50)*.014f)>.9f)Check(TunaRig.Miss(n,tick,eye,Look(100))>TunaRig.Aim,"long gone");
+                var hull=new Frame(new V(0,.8f,0),System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitZ,lean),V.Zero,V.Zero,V.Zero); // Leans by lean radians.
+                V At(int ago)=>TunaRig.Alongside(n,tick-ago,hull,sea);
+                V eye=new V((n==TunaRig.First?-1:1)*1.88f,SortTable.Eye,-3);
+                V Look(int ago)=>V.Normalize(TunaRig.Shoulder(At(ago))-eye);
+                var places=Enumerable.Range(0,TunaRig.Behind+1).Select(At).ToArray();
+                Check(TunaRig.Miss(places,eye,Look(0))<.01f && TunaRig.Miss(places,eye,Look(25))<.01f,"a throw at the fish on screen");
+                if(MathF.Cos((tick-50)*.014f)>.9f)Check(TunaRig.Miss(places,eye,Look(100))>TunaRig.Aim,"long gone");
+                Check(MathF.Abs(hull.World(At(0)).Y+TunaRig.Under)<.01f,"at the surface");
+            }
+            // Away from the rail or crouched, a throw does nothing.
+            foreach(bool low in new[]{false,true})
+            {
+                var d=Up(1);d.Stand(0,TunaRig.RackFeet);Check(d.Rig.Request(1,TunaAct.Harpoon,-1),"take it");
+                d.Stand(0,new V(rail.X*(low?1:.7f),0,rail.Z));if(low)d.W.Crew[0].Duck=1;
+                d.Keys[0].Keys=Buttons.Reel|(low?Buttons.Duck:0);d.Run(1);Check(d.Rig.Throws==0 && d.Rig.Flight==0,"no throw into the bulwark");
             }
             // On the way in it stays above the sill.
             for(int i=0;i<=20;i++)

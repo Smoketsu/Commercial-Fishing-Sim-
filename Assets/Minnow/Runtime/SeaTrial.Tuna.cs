@@ -51,7 +51,7 @@ namespace Minnow
         {
             if(sim.Fitted!=RailKit.Tuna || sim.Grounds==null){tuna=null;return;}
             if(tuna==null || !tuna.For(sim.Grounds))tuna=new TunaRig(sim); // A new trip has new tuna.
-            tuna.Step(pose,commands);
+            tuna.Step(pose,commands,ocean);
         }
         // Host, after the hull forces. A running tuna pulls the boat along.
         void LoadTuna(Frame pose)

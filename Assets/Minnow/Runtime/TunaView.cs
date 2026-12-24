@@ -127,6 +127,7 @@ namespace Minnow
         {
             Rods(false);Held=Tray=false;
             float Sea(Vector3 at)=>ocean.DisplayHeight(at.N()); // Height of the water at a world place.
+            Vector3 Afloat(Vector3 at){var w=hull.TransformPoint(at);w.y=Sea(w)-TunaRig.Under;return hull.InverseTransformPoint(w);} // Just below the drawn surface, as the host has it. at: hull metres.
             float side=s.Corner==0?-1:1;                        // Side of the boat the fish is on.
             bool alongside=s.Stage>TunaStage.Circle;
             // The fish. Far off it is too deep to see.
@@ -138,6 +139,7 @@ namespace Minnow
                 TunaStage.Circle=>new Vector3(side*1.6f+3.2f*Mathf.Cos(Time.time*1.05f),-1-s.Deep,-5+3.2f*Mathf.Sin(Time.time*1.05f)),
                 TunaStage.Roped when s.Pulls>0=>slide,
                 TunaStage.Deck=>TunaRig.Bed.U()+Y*.25f,
+                TunaStage.Side=>Afloat(s.At.U()),
                 _=>s.At.U()
             };
             place=shown==TunaStage.Fight || shown==TunaStage.None?to:Vector3.Lerp(place,to,1-Mathf.Exp(-8*Time.deltaTime));
@@ -194,7 +196,7 @@ namespace Minnow
             Vector3 hand;                                             // Whoever holds the harpoon or the gaff.
             On(harpoon,s.Stage!=TunaStage.Dart && s.Stage!=TunaStage.Gaffed);
             if(s.Harpooner==0)Lay(harpoon,hull.TransformPoint(TunaRig.Rack.U()+Y*.95f),hull.TransformPoint(TunaRig.Rack.U()-Y*.95f));
-            else if(s.Flying){var w=hull.TransformPoint(new Vector3(side*3.3f,0,-3));w.y=Sea(w);Lay(harpoon,w-hull.forward,w+hull.forward);}
+            else if(s.Flying){var w=hull.TransformPoint(new Vector3(side*(TunaRig.Abeam-.3f),0,-3));w.y=Sea(w);Lay(harpoon,w-hull.forward,w+hull.forward);}
             else if(Hand(world,s.Harpooner-1,me,eye,out hand,out var aim))Lay(harpoon,hand-aim*.7f,hand+aim*1.2f);
             On(gaff,s.Gaffer!=0);
             if(s.Gaffer!=0 && Hand(world,s.Gaffer-1,me,eye,out hand,out _))Lay(gaff,hand,fish.TransformPoint(new Vector3(0,0,.95f)));

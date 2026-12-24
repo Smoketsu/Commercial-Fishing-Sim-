@@ -16,7 +16,7 @@ A day trip in Gull Inlet on Tin Minnow. The crew baits the water, hooks one gian
 | Ease the drag in a hard run and tighten it again after | Angler | RMB |
 | Follow the fish, and keep the line from leading under the boat | Wheel | |
 | Under the boat it swims in circles. Wind only while the rod lifts | Angler | LMB |
-| Take the harpoon, right of the cabin door, and throw it at the tuna, just behind the fin | Anyone | E, LMB |
+| Take the harpoon, right of the cabin door, stand at the rail beside the tuna and throw, just behind the fin | Anyone | E, LMB |
 | One gaffs the head, another ropes the tail | Two | E, E |
 | Cut the gills and tow it slowly until it has bled | Anyone, wheel | E |
 | Haul it in at the stern, one arm and then the other. Everyone can pull | All | E, LMB and RMB in turn |
@@ -83,7 +83,9 @@ Grounds and rules, in [Tuna.cs](../Assets/Minnow/Core/Tuna.cs):
 | `CrossTicks` | 500 | Ticks to bring the other line in. Trial |
 | `TurnTicks`, `TurnGap` | 300, 9 | Ticks of one circle under the boat, and between two turns of the handle |
 | `SideTicks`, `Aim`, `RetrieveTicks` | 1300, .45 m, 125 | How long it stays alongside, how near its shoulder the harpoon must pass, and ticks to get a missed one back |
-| `Behind`, `Miss(n, tick, eye, look)` | 30 ticks | How long after a fish was somewhere a throw at that place still counts, because a guest sees it late, and the metres by which a throw misses. `n`: rod socket, `tick`: the clock, `eye` and `look`: from where and which way it is thrown. Trial |
+| `Behind`, `trail`, `Miss(places, eye, look)` | 30 ticks | How long after a fish was somewhere a throw at that place still counts, because a guest sees it late, those places, and the metres by which a throw misses them. `eye` and `look`: from where and which way it is thrown. Trial |
+| `Abeam`, `Under` | 5 m, .2 m | How far from the middle of the boat a tuna alongside swims, and how deep its middle is there. At 3.1 m the bulwark hid it |
+| `AtRail(at, n)` | 1.8 m out | Whether someone stands close enough to the rail to throw. Crouched or farther in, the rail is in the way and nobody can throw |
 | `Slide(up, tilt)` | sill at z −5.6, 40° | Where the fish is on its way in through the stern gate. `up`: 0 to 1, `tilt`: how far its nose hangs down |
 | `Alone` | 400 | Ticks after which the one with the gaff can also rope the tail |
 | `BleedTicks`, `TowLeast`, `TowMost` | 3000, 1, 6 kn | Ticks to bleed out lying still, and the speeds at which it takes a third |
@@ -122,6 +124,8 @@ Screen and network:
 | `TunaView` | TunaView.cs | Draws it all. `Bend` 9° is the bend of each rod joint at full strain, `Pieces` 16 the bits of bait in a full slick |
 | `Heap(seed)`, `heaps`, `count` = 120 | TunaView.cs | A load of crushed ice on the fish, from the broken pieces of Ice Strait. `seed`: which of the two shapes. `count`: pieces in it |
 | `IceTray`, `loads`, `Tray`, `grips` | TunaView.cs | The fish tray filled with ice, one for each crew member, whether this player carries one, and where their hands hold it |
+| `TableAim`: `tuna`, `throws` | SeaTrial.Heron.cs | Turns the crosshair of whoever holds the harpoon into deck directions, for a boat that leans more than the camera and for short and tall players |
+| `Afloat(at)` | TunaView.cs | Puts the fish alongside at the drawn surface of the water |
 | `tray` | SeaTrial.Squid.cs, `LineHands` | This player's hands are on their tray of ice |
 | `LooseTuna` | BoatBuilder.cs | The stand-in fish: a painted mackerel, 6 times as long |
 | `MenuFish-Tuna.png` | Runtime/Resources | The picture on job slips, from the same mackerel |
@@ -146,10 +150,15 @@ Screen and network:
 
 She was above 1.5 knots for at most .01% of the time, so the rules use her speed as it is. This is a model of the boat, not Unity's water.
 
+## In view from the rail
+
+`Tools/Loft` looks from every place where a throw is allowed, with the three eye heights and the boat leaning up to 7° to either side, past the triangles of the real boat. The shoulder of the tuna is in view in 99.5% of the looks, and 96% of its body. What is left are the thin posts of the rail. The rods, the bait tub and the crew are not in this check.
+
 ## Still to see in Unity
 
 - **At anchor in waves:** the bait builds up, and the tuna stays beside the boat.
 - A guest with a slow connection throws the harpoon at the fish on their screen, and it holds. In version 21 two of three such throws missed.
+- The tuna alongside from the harpooner's eyes, for host and guest, in calm and in waves.
 - The tray of ice in the hands, on this screen and on a crewmate, and the crushed ice on the fish.
 - The fish on its way in, between the red ladder posts.
 - Two players swap on the rod, and the whole crew pulls on the tail rope.
