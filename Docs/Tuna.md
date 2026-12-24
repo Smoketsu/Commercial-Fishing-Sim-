@@ -115,7 +115,8 @@ Screen and network:
 | `TunaState`, `Bytes` | TunaGuide.cs | The whole state in 68 bytes. Sent at once after a change, and ten times a second in between |
 | `TunaGuide.Find`, `Step` | TunaGuide.cs | The words in the middle of the screen with what E, R and G do, and the tip at the top right |
 | `TunaGuide.Over`, `Warn`, `Soon` = 15000 | TunaGuide.cs | Whether a sale or the end of the day would lose the fish, the warning about it, and how many ticks before the end it comes up |
-| `lose` | SeaTrial.DeckHud.cs | ", lose the tuna" in the sell prompt while a fish is over the side |
+| `TunaGuide.Sale(stage)`, `fish` | TunaGuide.cs, SeaTrial.DeckHud.cs | ", lose the tuna" in the sell prompt while a fish is over the side, and " plus deck tuna" while one lies unpacked on deck. The price shown leaves that one out, and the sale pays for it |
+| `TunaState.Bled` | TunaGuide.cs | How far it has bled, at most .99 until it has bled out, on the host's screen and on a guest's |
 | `OceanBench.Model.Pivot` | Tools/Checks | The anchor holds the model's origin, as in Unity, instead of her centre of mass |
 | `OceanBench.Anchored`: `knock`, `sea`, `load`, `angle`, `peak`, `over` | Tools/Checks | Measures the anchored boat in waves: rogue waves or not, which sea, how she is loaded, where the waves come from, her fastest speed in knots and the ticks above `Calm` |
 | `tuna`, `tunaSeen`, `TunaNow` | SeaTrial.Tuna.cs | The host's gear, the last state received, and that state when it belongs to this trip |
@@ -151,6 +152,7 @@ Screen and network:
 - An older build cannot open a save with tuna in it, and cannot join a newer one.
 - There is no tutorial yet. The tips at the top right lead through the trip.
 - No sharks come for a hooked tuna, though real ones do. Every tuna is over the legal length.
+- A tuna hooked in the first four minutes of the day and not bled out loses less than a full grade, because its hook time can't go below 0. Mending that would change the save.
 - A new tuna can bite in the same place at once. The school does not leave after a fight.
 
 ## At anchor in waves

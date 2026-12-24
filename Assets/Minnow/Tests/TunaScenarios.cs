@@ -225,6 +225,14 @@ namespace Minnow
             // Under way the gills wash out three times as fast. Not bled, it is a grade down.
             Check(c.Rig.Request(1,TunaAct.Bleed,-1),"cut");c.Run(100);float still=c.Rig.Hooked.Bled;c.Go=new V(0,0,1.5f);c.Run(100);
             Check(MathF.Abs((c.Rig.Hooked.Bled-still)/still-3)<.2f,"towed");
+            // The screens of the host and a guest say it has bled out only when it has.
+            float bled=c.Rig.Hooked.Bled;
+            foreach(float share in new[]{.996f,.99999f,1f})
+            {
+                c.Rig.Hooked.Bled=share;var host=TunaState.From(c.Rig,c.W,c.Hull,1,1);var guest=TunaState.Read(host.Write());
+                Check(host.Bled<1==share<1 && guest.Bled<1==share<1 && MathF.Abs(host.Bled-guest.Bled)<.001f,$"bled {share}: host {host.Bled}, guest {guest.Bled}");
+            }
+            c.Rig.Hooked.Bled=bled;
             c.Go=V.Zero;c.W.Fishing.Hold.Clock+=TunaRig.Grade;int air=c.Rig.Hooked.Air;c.Rig.Hooked.Pulls=c.Rig.Hooked.Need-1;
             c.Stand(0,TunaRig.Gate);Check(c.Rig.Request(1,TunaAct.Haul,-1),"rope");c.Run(1);c.Keys[0].Keys=0;c.Run(1);c.Keys[0].Keys=Buttons.Reel;c.Run(1);
             Check(c.Rig.Hooked.Stage==TunaStage.Deck && c.Rig.Hooked.Air==Math.Max(0,air-TunaRig.Grade),"aboard with blood in it");
@@ -310,6 +318,8 @@ namespace Minnow
             {
                 bool lost=stage!=TunaStage.None && stage!=TunaStage.Deck; // A sale or the end of the day would lose this fish.
                 string sale=TunaGuide.Warn(stage,true,60000),end=TunaGuide.Warn(stage,false,TunaGuide.Soon);
+                string price=TunaGuide.Sale(stage);  // Words behind the price.
+                Check(price!=null==(stage!=TunaStage.None) && ("Sell $480"+price).Split(' ').Length<=5 && price?.Contains("lose")==(stage==TunaStage.None?null:lost),"the sale says what happens to it: "+stage);
                 Check(sale!=null==lost && end!=null==lost && (!lost || sale!=end),"warned before it is lost: "+stage);
                 Check(TunaGuide.Warn(stage,false,TunaGuide.Soon+1)==null && TunaGuide.Warn(stage,false,0)==null,"no warning early or in practice: "+stage);
                 if(lost)Check(sale.Split(' ').Length<=8 && end.Split(' ').Length<=8,"short warnings");

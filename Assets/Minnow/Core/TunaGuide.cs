@@ -24,7 +24,7 @@ namespace Minnow
         public byte Corner;                    // Rod it hangs on: 0 port, 1 starboard.
         public V At;                           // World place, metres. Hull place once it is alongside.
         public float Deep,Out;                 // Its depth, and line out, metres.
-        public float Strength,Strain,Wear,Bled; // Shares, as in TunaRig.Fish. Strain goes up to 2.5.
+        public float Strength,Strain,Wear,Bled; // Shares, as in TunaRig.Fish. Strain goes up to 2.5. Bled stops at .99 until it has bled out, or rounding would say so early.
         public bool Light,Running,Lifting,Loose,Crossed,Cut; // Drag eased, on a run, swinging up, loose line, line under the hull, gills cut.
         public ushort Pulls,Need;              // Pulls it has come up, and pulls that bring it aboard.
         public byte Guts,Packs;                // Strokes made and loads of ice packed.
@@ -45,7 +45,7 @@ namespace Minnow
             var f=r.Hooked;
             if(f==null)return s;
             s.Stage=f.Stage;s.Corner=(byte)(f.Rod==TunaRig.First?0:1);s.At=f.At;s.Deep=f.Deep;s.Out=f.Out;
-            s.Strength=f.Strength;s.Strain=f.Strain;s.Wear=f.Wear;s.Bled=f.Bled;s.Light=f.Light;s.Running=f.Run>0;s.Lifting=f.Lifting;s.Cut=f.Cut;
+            s.Strength=f.Strength;s.Strain=f.Strain;s.Wear=f.Wear;s.Bled=f.Bled<1?MathF.Min(f.Bled,.99f):1;s.Light=f.Light;s.Running=f.Run>0;s.Lifting=f.Lifting;s.Cut=f.Cut;
             if(f.Stage==TunaStage.Fight)
             {
                 V to=hull.Local(f.At);        // The fish as seen from the deck.
@@ -173,6 +173,8 @@ namespace Minnow
         public const int Soon=15000;          // Ticks before the day ends when the warning comes up, five minutes. Trial.
         /// <summary>A fish that is on the line or beside the boat is lost with a sale or at the end of the day. One on deck is sold as it is.</summary>
         public static bool Over(TunaStage stage)=>stage>TunaStage.None && stage<TunaStage.Deck;
+        /// <summary>What a sale does with a fish that isn't packed, for behind the price in the prompt, or null. The price leaves out the one on deck.</summary>
+        public static string Sale(TunaStage stage)=>Over(stage)?", lose the tuna":stage==TunaStage.Deck?" plus deck tuna":null;
         /// <summary>The warning before such a fish is lost, or null. tied: the boat is at the buyer. clock: ticks left in the day, 0 or less without one.</summary>
         public static string Warn(TunaStage stage,bool tied,int clock)=>
             !Over(stage)?null:tied?"Get the tuna aboard before you sell":clock>0 && clock<=Soon?"Get the tuna aboard before the day ends":null;

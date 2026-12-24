@@ -445,7 +445,7 @@ namespace Minnow
             for(int i=0;i<6;i++)if((Haulers&1<<i)!=0)watch.Duties[i]?.Credit(Contribution.Fish);
             day.Close(f.Lot,true);
             f.Stage=TunaStage.Deck;f.At=Bed;Haulers=0;cut=0;
-            if(f.Bled<1)f.Air=Math.Max(0,f.Air-Grade);    // Blood left in the meat costs a grade.
+            if(f.Bled<1)f.Air=Math.Max(0,f.Air-Grade);    // Blood left in the meat costs a grade. shortcut: hooked in the day's first 4 minutes it loses less, as Air can't go below 0; needs a field of its own in the save.
             var r=At(f.Rod);r.Owner=0;r.Use=RodUse.Ready;
         }
         // Packed and covered. It goes into the books at the next Stow.
