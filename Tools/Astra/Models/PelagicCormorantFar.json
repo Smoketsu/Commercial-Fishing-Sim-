@@ -1,0 +1,15 @@
+{
+  "requests": [],
+  "what": "The light pelagic cormorant for the distance: body, LeftWing, RightWing and Sitting, 492 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished PelagicCormorant, no Astra request.",
+  "made": "The light pelagic cormorant for the distance: body, LeftWing, RightWing and Sitting, 492 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished PelagicCormorant, no Astra request.",
+  "tris": 510,
+  "stats": {
+    "triangles": 492,
+    "parts": {
+      "body": 156,
+      "LeftWing": 70,
+      "RightWing": 70,
+      "Sitting": 196
+    }
+  }
+}

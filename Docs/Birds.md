@@ -2,7 +2,7 @@
 
 Every fishing region has the birds of the real place it stands for, at their real size, in the season its scenery shows. There are 28 kinds.
 
-**Status:** all 28 kinds have run in Unity, the last of them in playtest version 17. The kinds listed in `ShipView.GearNames` have detailed models, 17 so far. Those after the gannet in that list have not run in the game yet. The two cormorants, long-tailed duck, black scoter, common murre and Kittlitz's murrelet have no light copy yet, so farther than 25 m they are drawn in code. After pulling a new model, run **Minnow → Import Astra models** and generate Sea Trial again. The other kinds are simple shapes drawn in code, and get models one at a time.
+**Status:** all 28 kinds have run in Unity, the last of them in playtest version 17. The kinds listed in `ShipView.GearNames` have detailed models, 17 so far. Those after the gannet in that list have not run in the game yet. After pulling a new model, run **Minnow → Import Astra models** and generate Sea Trial again. The other kinds are simple shapes drawn in code, and get models one at a time.
 
 ![All 28 kinds as drawn in code, in flight and on the water](Birds.jpg)
 
