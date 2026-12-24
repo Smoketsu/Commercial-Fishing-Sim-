@@ -36,7 +36,7 @@ namespace Minnow
             TutorialWords,TutorialRods,TutorialNet,TutorialSquid,TutorialRing,TutorialTrawl,TutorialDrawnPath,TutorialShrimp,TutorialTowByLand,TutorialCrab,
             LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow,
             HudBounds,PanelIcons,ServicePriority,BuyerApproach,CargoForecast,SwimmerArrows,TakeAudience,VoiceEnvelope,DeckLifecycle,WiperSweep,DieselAndHull,SquallAudio,ResidentGulls,
-            BirdsShared,BirdsClear,BirdsMakeWay,BirdsRare,BirdsFeeding,BirdShapes,LooseThings};
+            BirdsShared,BirdsClear,BirdsMakeWay,BirdsRare,BirdsPerched,BirdsFeeding,BirdShapes,LooseThings};
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
         static void Check(bool ok,string message) {if (!ok) throw new Exception(message);}

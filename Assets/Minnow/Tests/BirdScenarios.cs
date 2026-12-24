@@ -50,8 +50,9 @@ namespace Minnow
                             Check(MathF.Abs(bird.Heading.Length()-1)<.001f,"heading");
                             V flat=Fishery.Flat(bird.Point);
                             if(bird.Afloat){Check(V.Distance(flat,boat)>25,$"{place}: a {bird.Kind} sits under the hull");continue;}
+                            if(bird.Perched){Check(V.Distance(flat,Harbor.Berth)>25,$"{place}: a {bird.Kind} sits in the crew's way");continue;}
                             bool harbor=(bird.Id>>28&1)==1 && !bird.Rare;  // One of the harbor's gulls, which may cross docks and low shore.
-                            Check(harbor?bird.Point.Y>=BirdLife.High+4 && V.Distance(flat,Harbor.Berth)<320:life.Depth(flat)>0,$"{place}: a {bird.Kind} flies through land at {flat}");
+                            Check(harbor?bird.Point.Y>=BirdLife.High && V.Distance(flat,Harbor.Berth)<180:life.Depth(flat)>0,$"{place}: a {bird.Kind} flies through land at {flat}");
                             var way=BirdType.Of(bird.Kind).Way;
                             if(way==BirdWay.Soar && !roll.Colony.Contains(bird.Kind))Check(bird.Point.Y>=BirdLife.High,$"{place}: a {bird.Kind} circles as low as over fish");
                             if(way!=BirdWay.Soar && V.Distance(flat,boat)<12)Check(bird.Point.Y>12,$"{place}: a {bird.Kind} flies into the boat");
@@ -79,8 +80,52 @@ namespace Minnow
                 var life=new BirdLife(place,seed);
                 var flocks=BirdsNear(life,Harbor.Berth,1300,5,Harbor.Berth).Where(b=>b.Rare).Select(b=>b.Id>>5).Distinct().Count();
                 Check(flocks==BirdLife.Rarities,$"{place}, seed {seed}: {flocks} rarities");
-                int gulls=BirdsNear(life,Harbor.Berth,400,5,Harbor.Berth).Where(b=>!b.Rare && (b.Id>>28&1)==1).Select(b=>b.Id>>5).Distinct().Count();
+                int gulls=BirdsNear(life,Harbor.Berth,400,5,Harbor.Berth).Where(b=>!b.Rare && !b.Afloat && !b.Perched && (b.Id>>28&1)==1).Select(b=>b.Id>>5).Distinct().Count();
                 Check(gulls==BirdRoll.Of(place).Harbor.Length,$"{place}, seed {seed}: {gulls} flocks at the harbor");
+            }
+        }
+        // Seward's gulls sit on top of piles and roofs that are really there, and float where nothing is built.
+        static void BirdsPerched()
+        {
+            var roll=BirdRoll.Of(RegionId.TheSounding);
+            var tops=new float[roll.Perches.Length,9];                         // Highest surface at each perch and at eight points round it, metres above the berth.
+            for(int i=0;i<roll.Perches.Length;i++)for(int k=0;k<9;k++)tops[i,k]=-99;
+            void Look(List<V> points)                                          // points: three for each triangle, world metres.
+            {
+                for(int t=0;t<points.Count;t+=3)
+                {
+                    V a=points[t]-Harbor.Berth,b=points[t+1]-Harbor.Berth,c=points[t+2]-Harbor.Berth;
+                    float x0=MathF.Min(a.X,MathF.Min(b.X,c.X)),x1=MathF.Max(a.X,MathF.Max(b.X,c.X)),z0=MathF.Min(a.Z,MathF.Min(b.Z,c.Z)),z1=MathF.Max(a.Z,MathF.Max(b.Z,c.Z));
+                    foreach(var raft in roll.Rafts)
+                        Check(MathF.Max(a.Y,MathF.Max(b.Y,c.Y))<-1 || x0>raft.X+7 || x1<raft.X-7 || z0>raft.Z+7 || z1<raft.Z-7,"something is built where gulls float at "+raft);
+                    float area=(b.X-a.X)*(c.Z-a.Z)-(c.X-a.X)*(b.Z-a.Z);        // Twice the triangle's, seen from above.
+                    if(MathF.Abs(area)<1e-7f)continue;
+                    for(int i=0;i<roll.Perches.Length;i++)
+                    {
+                        V p=roll.Perches[i];
+                        if(p.X<x0-.3f || p.X>x1+.3f || p.Z<z0-.3f || p.Z>z1+.3f)continue;
+                        for(int k=0;k<9;k++)
+                        {
+                            float x=p.X+(k==8?0:.3f*MathF.Sin(k*MathF.PI/4)),z=p.Z+(k==8?0:.3f*MathF.Cos(k*MathF.PI/4));
+                            float v=((x-a.X)*(c.Z-a.Z)-(c.X-a.X)*(z-a.Z))/area,w=((b.X-a.X)*(z-a.Z)-(x-a.X)*(b.Z-a.Z))/area; // The point's shares of b and c.
+                            if(v>=0 && w>=0 && v+w<=1)tops[i,k]=MathF.Max(tops[i,k],a.Y+v*(b.Y-a.Y)+w*(c.Y-a.Y));
+                        }
+                    }
+                }
+            }
+            foreach(var part in new SoundingArt().Pieces)Look(part.Points);
+            foreach(var part in new SoundingLand().Pieces)Look(part.Points);
+            for(int i=0;i<roll.Perches.Length;i++)
+            {
+                Check(MathF.Abs(tops[i,8]-roll.Perches[i].Y)<.05f,$"perch {i} is at {roll.Perches[i].Y}, the scenery at {tops[i,8]}");
+                for(int k=0;k<8;k++)Check(tops[i,k]<roll.Perches[i].Y+.05f,$"perch {i} is inside something");
+            }
+            for(int seed=0;seed<40;seed++)
+            {
+                var near=BirdsNear(new BirdLife(RegionId.TheSounding,seed),Harbor.Berth,130,5,Harbor.Berth).Where(b=>(b.Id>>28&1)==1 && !b.Rare).ToList();
+                int perched=near.Count(b=>b.Perched),afloat=near.Count(b=>b.Afloat); // How many sit, on something or on the water.
+                Check(perched>=5 && afloat>=2*roll.Rafts.Length,$"seed {seed}: {perched} perched and {afloat} afloat");
+                Check(near.Select(b=>b.Id).Distinct().Count()==near.Count,"two birds share a number");
             }
         }
         // A feeding flock stays over its school, and some of it is always diving or about to.
