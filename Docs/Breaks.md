@@ -34,6 +34,6 @@ The host decides everything in [Vices.cs](../Assets/Minnow/Core/Vices.cs) and se
 | `Watch.ViceChange` | Rises when guests must hear something at once |
 | `Payday.Wager` | The only place that moves bet money |
 
-`ViceView` draws the detailed models `BeerCan`, `Cigarette`, `DieBone` and `DieRed`, or plain shapes of the same size in a scene generated before them. It gives the cigarette's `Ember` part its glowing material. The smoke is one soft thread per smoker, drawn by [CigaretteSmoke.shader](../Assets/Minnow/Resources/Vices/CigaretteSmoke.shader). Its `_FoamLight` is the daylight on the boat's white water, so it darkens at night, and `_Place` is the crew place, which gives each smoker different curls.
+`ViceView` draws the detailed models `BeerCan`, `Cigarette`, `DieBone` and `DieRed`, or plain shapes of the same size in a scene generated before them. The cigarette's `Ember` part glows through [CigaretteEmber.shader](../Assets/Minnow/Resources/Vices/CigaretteEmber.shader), whose `_Coal` is the model's colour sheet. `CrewFigure.Drink` puts a crew mate's can in the glove, half as large again so that it shows. The smoke is one soft thread per smoker, drawn by [CigaretteSmoke.shader](../Assets/Minnow/Resources/Vices/CigaretteSmoke.shader). Its `_FoamLight` is the daylight on the boat's white water, so it darkens at night, and `_Place` is the crew place, which gives each smoker different curls.
 
 Company games use protocol 346, commercial builds 347 and test companies 350.
