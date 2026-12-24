@@ -330,7 +330,7 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadLookout(image);
         }
-        // Mugs, plates and other loose things, up to ten times a second while they slide. data: from LooseProps.Write, at most 343 bytes. Each one is complete.
+        // Mugs, plates and other loose things, up to ten times a second while they slide. data: from LooseProps.Write, at most 353 bytes. Each one is complete.
         [Rpc(SendTo.NotServer,RequireOwnership=true)]
         public void LooseRpc(byte[] data,RpcParams info=default)
         {
