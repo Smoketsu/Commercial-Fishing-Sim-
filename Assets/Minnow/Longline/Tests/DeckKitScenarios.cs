@@ -10,7 +10,7 @@ namespace Minnow.Longline
     // They use the real crew, stock and line rules. Only the hull is a stand-in for the Unity Rigidbody.
     public static class DeckKitScenarios
     {
-        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,SoundingTrip,NoGround,Trouble,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets,Lesson};
+        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,HalibutGoBack,SoundingTrip,NoGround,Trouble,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets,Lesson};
         public static Action<string> Log=_=>{}; // Optional sink for measured numbers.
         static void Check(bool ok,string what){if(!ok)throw new Exception("Deck kit: "+what);}
 
@@ -240,6 +240,46 @@ namespace Minnow.Longline
             try{Region.Use(RegionId.NeedleSound);WholeTrip();}
             finally{Region.Use(RegionId.GullInlet);}
         }
+        // Halibut are protected at Needle Sound. The crew lets one go at the rail in one press, and it lives.
+        static void HalibutGoBack()
+        {
+            Check(new Boat(BottomGround.All[0].Point,0).Kit.Gear.Protected==Species.None,"nothing is protected in Gull Inlet");
+            try
+            {
+                Region.Use(RegionId.NeedleSound);
+                for(int seed=1;;seed++)
+                {
+                    Check(seed<60,"no halibut took a hook in sixty lines");
+                    var b=new Boat(BottomGround.All[3].Point,0,seed);var s=b.Kit.Gear; // Island trench, which has cod and a few halibut.
+                    b.Bait(2);b.SetLine(2,0);b.Step(3500);
+                    int i=Array.FindLastIndex(s.Hooks,x=>x.Reserved && !x.Snag && x.Kind==Species.Halibut);
+                    if(i<0)continue;
+                    // Straight to the moment it hangs at the rail. NeedleTrip hauls whole lines.
+                    s.Recovery=RecoveryPhase.Idle;s.Next=i;s.Drive=Drive.Brake;s.Driver=0;s.Stage=Stage.Rail;
+                    var h=s.Current;h.P=s.Hull.World(LineRig.Guide);h.Air=s.Tick;
+                    var school=b.W.Grounds.Groups[h.Sample.Group];
+                    int stock=school.Stock,free=school.Available;
+                    b.Stand(2,Boat.Rail);b.Step();
+                    int crew=b.W.Find(2);var duty=b.W.Duties[crew]=new Duty(new Training()); // As a company gives each of the crew.
+                    var guest=new KitPacket();Check(guest.Read(KitPacket.Write(b.Kit,1)),"packet");
+                    foreach(var seen in new[]{s,guest.Line}) // The host's screen, and a guest's.
+                    {
+                        Check(KitGuide.Next(seen,2,KitSpot.Hauler,0,false,false)==Act.Support && KitGuide.Hint(seen,2,KitSpot.Hauler,0,false,false,true,false)=="E  Let halibut go","the prompt");
+                        foreach(bool known in new[]{true,false})
+                            Check(KitGuide.Step(seen,false,true,false,false,known,out bool alarm)=="Halibut are protected here, let it go" && !alarm,"the reason, also for an old hand");
+                    }
+                    b.Do(2,Act.Support);
+                    Check(!h.Reserved && h.Cargo==Cargo.None && s.Stage==Stage.Rail && school.Stock==stock && school.Available==free+1 && b.W.Grounds.Captured==0,"alive in its school again, never aboard");
+                    Check(duty.Contributions==1 && b.Kit.Halibut==0,"counts as good work, not as a catch");
+                    Check(KitGuide.Hint(s,2,KitSpot.Hauler,0,false,false,true,false)=="E  Take hook aboard","then the hook");
+                    b.Do(2,Act.Unhook);
+                    Check(h.Place==Place.Returned && Claimed(b.W)==Array.FindAll(s.Hooks,x=>x.Reserved).Length,"the hook is back");
+                    break;
+                }
+                Check(KitGuide.Step(new Boat(BottomGround.All[0].Point,0).Kit.Gear,true,true,false,false,false,out _)=="Steer to a cod ground","sent after halibut");
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+        }
         // The same in The Sounding, whose halibut lie deeper than anywhere else.
         static void SoundingTrip()
         {
@@ -284,7 +324,7 @@ namespace Minnow.Longline
                     else if(s.Driver==0)b.Try(2,Act.Run);
                     b.Step();continue;
                 }
-                if(s.Current.Reserved){b.Do(2,Act.Support);if(s.Stage==Stage.Rail)b.Do(2,Act.Support);}
+                if(s.Current.Reserved){b.Do(2,Act.Support);if(s.Current.Reserved && s.Stage==Stage.Rail)b.Do(2,Act.Support);} // A protected halibut is gone after the first.
                 var h=s.Current;b.Do(2,Act.Unhook);
                 if(h.Cargo!=Cargo.Tray)continue;
                 b.Do(2,Act.LiftTray);b.Stand(2,Boat.Chest);b.Step(20);

@@ -15,13 +15,13 @@ namespace Minnow
         static void HoldLimits()
         {
             foreach(int capacity in new[]{6,12,20})
-            foreach(var kind in new[]{MarketFish.Herring,MarketFish.Mackerel,MarketFish.Cod,MarketFish.Halibut})
+            foreach(var kind in new[]{MarketFish.Herring,MarketFish.Mackerel,MarketFish.Pollock,MarketFish.Cod,MarketFish.Halibut})
             {
                 var h=new CommercialHold(3,capacity);
                 var rows=LoadBoxes(capacity,kind);
                 Check(!h.Transfer(3,0,0,1,rows) && !h.Transfer(2,0,0,0,rows) && h.Count==0,"atomic capacity");
                 Check(h.Transfer(3,0,0,0,rows) && !h.Transfer(3,1,0,0,rows),"sealed replay");
-                int expected=kind==MarketFish.Herring?15000:kind==MarketFish.Mackerel?10000:kind==MarketFish.Cod?16000:22000;
+                int expected=kind==MarketFish.Herring?15000:kind is MarketFish.Mackerel or MarketFish.Pollock?10000:kind==MarketFish.Cod?16000:22000;
                 Check(h.LoadGrams==2000*capacity && h.Batches(63000).All(b=>b.Cents==expected) &&
                     h.Batches(0).Length==capacity,"high value capacity");
             }
@@ -29,7 +29,7 @@ namespace Minnow
             var a=new CargoItem(1,0,2,3,MarketFish.Herring,0,130,Custody.Wet);
             Check(test.Transfer(9,0,0,0,a) && test.LoadGrams==0,"gear");
             Check(!test.Transfer(9,1,1,0,new CargoItem(2,0,2,3,MarketFish.Herring,0,130,Custody.Wet)) &&
-                !test.Transfer(9,1,1,0,new CargoItem(2,0,2,4,MarketFish.Pollock,0,130,Custody.Wet)) &&
+                !test.Transfer(9,1,1,0,new CargoItem(2,0,2,4,(MarketFish)200,0,130,Custody.Wet)) &&
                 !test.Transfer(9,1,1,0,new CargoItem(1,0,2,3,MarketFish.Herring,1,130,Custody.Well)) &&
                 !test.Transfer(9,1,1,0,new CargoItem(2,0,3,0,MarketFish.Halibut,0,130,Custody.Table)),"identity and support");
             Check(test.Transfer(9,1,1,0,a.Move(Custody.Well)) && test.Transfer(9,2,2,0,a.Move(Custody.Tub)) &&

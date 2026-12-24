@@ -12,7 +12,7 @@ Wave heights are unchanged, so boats float and handle as before in steady weathe
 | --- | --- | --- |
 | `waterColor` | .045, .16, .175 | Color of light coming back out of the water. |
 | `waterGlow` | .30, .75, .80 | How much of it shows everywhere (x), on high water (y) and on steep crests (z). |
-| `foamShare` | .65 | Share of whitecaps drawn in a full storm. Calm and middle seas keep all of theirs. |
+| `foamShare` | .65 | Share of whitecaps drawn in a full storm. Calm and middle seas keep all of theirs by day. At night `Whitecaps` takes away as much as a calm sea has, because under lamps it looked like pale animals. |
 | `glassCut` | .018 | Roughness added to the surface so it mirrors less like glass. |
 | `settleSeconds` | 12 | Seconds for the swell to fall one sea state after the wind drops. Shelter from land still uses `blendSeconds`. |
 | `lightSeconds` | 6 | Seconds for sun, sky, fog and exposure to reach a new weather. |
@@ -23,6 +23,7 @@ Wave heights are unchanged, so boats float and handle as before in steady weathe
 - `Ocean.light`, `gap`, `tint`, `tintGap`, `fade`: the light the weather asks for, how far the screen was from it at the last jump, the same pair for the sun's color, and the share of the gap still showing.
 - `Ocean.Settle()`: shows the sea that is asked for at once. The host calls it when a practice reset, a recovery scene or a trip starts and when a recovery scene ends. Guests call it on the matching new epoch or end, so no storm swell is left over and all boats ride the same water.
 - `StormLight.Cover(sky)`: how much cloud hides the open sky. `StormLight.SkyLift(sky, sunY)`: EV added to the daylight sky.
+- `StormLight.Steady(value)`: rounds the sky's EV to steps of .02, because HDRP computes the sky's tables again for each new exposure. Under cloud with a low sun, `SkyLift` changed every frame for the first and last 287 seconds of a day. On an RTX 3060, frames at the quay then took 25 ms instead of 17. That this is the cause has yet to be tested in Unity.
 - `StormLight.Middle`: the middle weather's sun as a storm strength (.69). The camera now opens up about one stop for it. Before, it got none, so the middle weather looked darker than the storm.
 - `InletView.skySeconds`: the time of day the sun, sky and air show. A recovery scene holds it, and the sky and reflections keep following the weather. Before, they stood still in those scenes until the 8 second refresh, so the water changed color in one frame.
 - `Low` in `InletAir.shader` and `BellAir.shader`: the lowest clouds, as the sine of the angle above the horizon (.04, or 2.3 degrees). The band under it repeated one row of clouds, which drew thin vertical streaks.

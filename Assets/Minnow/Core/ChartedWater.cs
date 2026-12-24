@@ -22,12 +22,12 @@ namespace Minnow
         public const float Width=2000,Height=1500; // Size of the chart, metres. Its edges are closed.
         public abstract V[][] Land {get;}          // Coast polygons, clockwise or not.
         public abstract Stack[] Stacks {get;}      // Rocks away from the coast.
-        public abstract Bank[] Banks {get;}        // Mackerel for rods.
+        public abstract Bank[] Banks {get;}        // Fish for rods, of the kind in Region.Rod.
         public abstract BottomGround[] Bottom {get;}
         public abstract HerringGround[] Herring {get;}
         protected abstract float Floor(V chart);   // Depth away from the shores, metres. chart: chart metres.
         readonly (V Low,V High)[] boxes;           // The corners of the box round each polygon of Land.
-        internal const int Mackerel=24;                     // Fish in each mackerel school on a new day.
+        internal const int RodFish=24;                      // Fish in each rod school on a new day.
 
         protected ChartedWater()
         {
@@ -50,10 +50,14 @@ namespace Minnow
             p=Fishery.Flat(p);
             float g=float.MaxValue;
             foreach(var s in Stacks)g=Min(g,V.Distance(p,s.Point)-s.Radius);
+            var land=Land;
             for(int i=0;i<boxes.Length;i++)
             {
-                float far=V.Distance(p,V.Clamp(p,boxes[i].Low,boxes[i].High)); // Metres to the box, 0 inside. No coast in it is nearer.
-                if(far==0 || far<g)g=Min(g,BellWater.Gap(p,Land[i]));
+                var (low,high)=boxes[i];                                     // Its corners.
+                float x=p.X<low.X?low.X-p.X:p.X>high.X?p.X-high.X:0;         // Metres to the box, east or west. 0 beside it.
+                float z=p.Z<low.Z?low.Z-p.Z:p.Z>high.Z?p.Z-high.Z:0;         // The same, north or south.
+                float far=x*x+z*z;                                           // Metres to the box, squared. 0 inside. No coast in it is nearer.
+                if(far==0 || g>0 && far<g*g)g=Min(g,BellWater.Gap(p,land[i]));
             }
             return g;
         }
@@ -84,10 +88,11 @@ namespace Minnow
             for(int i=1;i<=n;i++)if(Depth(V.Lerp(a,b,(float)i/n))<=depth*i/n)return false;
             return true;
         }
-        // The day's fish. seed: the trip's. Rods catch the mackerel only, nets the herring too, and the longline the bottom fish.
+        // The day's fish. seed: the trip's. Rods catch the rod schools only, nets the herring too, and the longline the bottom fish.
         public Population Open(int seed)
         {
             var dice=new Random(seed^0x4e53);
+            var rod=Region.RodOf(this); // Mackerel or pollock.
             var groups=new Population.School[1+Banks.Length+Herring.Length+Bottom.Length];
             groups[0]=new Population.School();groups[0].Start(1,0);groups[0].alive=0; // No chance bites away from a school.
             for(int i=1;i<groups.Length;i++)
@@ -96,7 +101,7 @@ namespace Minnow
                 var s=groups[i]=new Population.School{Id=i,phase=(float)dice.NextDouble()*6.28f,cruise=.006f+.004f*(float)dice.NextDouble()};
                 if(h<0)
                 {
-                    s.Home=m;s.den=Banks[m].Point;s.range=16;s.Radius=7;s.CoreDepth=8;s.Start(Mackerel,m==0?Mackerel:Mackerel*2/3);
+                    s.Home=m;s.den=Banks[m].Point;s.range=16;s.Radius=7;s.CoreDepth=8;s.Species=rod;s.Start(RodFish,m==0?RodFish:RodFish*2/3);
                 }
                 else if(b<0)
                 {
@@ -111,7 +116,7 @@ namespace Minnow
                 }
                 s.Center=Position(s,0);
             }
-            return new Population(seed,this,groups);
+            return new Population(seed,this,this is SoundingMap?groups.Concat(SalmonRun.Open(groups.Length,dice)).ToArray():groups);
         }
         // Each school circles its ground. tick: the trip clock.
         static V Position(Population.School s,int tick)
@@ -126,7 +131,7 @@ namespace Minnow
             {
                 var s=sea.Groups[i];
                 s.clock=sea.Tick;
-                V next=Position(s,sea.Tick);
+                V next=s.Species==SalmonRun.Kind?SalmonRun.Move(s,sea.Tick):Position(s,sea.Tick);
                 s.Velocity=(next-s.Center)/Motor.Dt;s.Center=next;
                 bool loud=(Abs(throttle)>.55f || speed>5) && Inlet.Range(next,boat)<32;
                 s.Alarm=Math.Clamp(s.Alarm+(loud?.018f:-.0025f),0,1);

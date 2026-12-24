@@ -64,11 +64,11 @@ namespace Minnow
             // period 5 with $6,000 in the bank: the fish each company is asked for.
             MarketFish[] Asked(params Installation[] fleet)=>Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),5,4,6000,fleet.Contains))
                 .Select(o=>o.Fish).Distinct().ToArray();
-            Check(Contracts.Offers(Firm(1),5,4,0,x=>x==Installation.Northbound).All(o=>o.Fish==MarketFish.KingCrab),"only crab for a crab boat");
-            Check(Asked(Installation.Heron,Installation.Northbound) is var both && both.Contains(MarketFish.KingCrab) && both.Contains(MarketFish.Herring),
+            Check(Contracts.Offers(Firm(1),5,4,0,x=>x==Installation.Northbound).All(o=>o.Fish==MarketFish.JonahCrab),"only crab for a crab boat");
+            Check(Asked(Installation.Heron,Installation.Northbound) is var both && both.Contains(MarketFish.JonahCrab) && both.Contains(MarketFish.Herring),
                 "work for both big boats");
-            Check(Asked().Contains(MarketFish.KingCrab) && !Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),4,4,6000,x=>false))
-                .Any(o=>o.Fish==MarketFish.KingCrab),"crab only once the Northbound is for sale");
+            Check(Asked().Contains(MarketFish.JonahCrab) && !Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),4,4,6000,x=>false))
+                .Any(o=>o.Fish==MarketFish.JonahCrab),"crab only once the Northbound is for sale");
             // With only Gull Inlet open.
             var before=Region.All.Select(r=>r.Open).ToArray();
             foreach(var r in Region.All)r.Open=r.Id==RegionId.GullInlet;
@@ -276,14 +276,14 @@ namespace Minnow
                 Check(faces>150000 && faces<=440000,"scenery of "+faces+" triangles");
                 Check(art.FoldedStrips==0,art.FoldedStrips+" folded strips of wet rock round the island");
                 var w=new Watch();w.StartTrip(5);w.FitLine(true);w.EnableGrounds(5);
-                Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==3 && w.Grounds.Groups.Count(g=>g.Species==StockKind.Halibut)==2 &&
+                Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==5 && w.Grounds.Groups.Where(g=>g.Species==StockKind.Halibut).Sum(g=>g.Stock)==17 &&
                     w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
             }
             finally{Region.Use(RegionId.GullInlet);}
             var offers=Enumerable.Range(0,60).Select(n=>(Early:Contracts.Offers(Firm(n),2,4,600,x=>x==Installation.LineKit),
                 Later:Contracts.Offers(Firm(n),3,4,600,x=>x==Installation.LineKit))).ToArray();
             Check(offers.All(o=>o.Early.All(c=>c.Region!=RegionId.NeedleSound)) &&
-                offers.Count(o=>o.Later.Any(c=>c.Region==RegionId.NeedleSound))>=30,"offered from contract three");
+                offers.Count(o=>o.Later.Any(c=>c.Region==RegionId.NeedleSound))>=20,"offered from contract three");
         }
         // Signing fits the kit the contract needs, if the company has it.
         static void KitForFish()

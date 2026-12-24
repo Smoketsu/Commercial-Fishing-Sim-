@@ -75,7 +75,7 @@ One or two of the crew trail a lure behind the boat on the way out. It could be 
 | `odd` | | The last boot of each crew place still waits for the other one |
 | `LanesTaken` | | Players who trail a lure now |
 | `FlamingoHome` | | The crew has the flamingo, pranks are on, and nobody trails it |
-| `Protocol` | 346, commercial 347, test company 350, practices 348 to 355 | Everybody needs the same build |
+| `Protocol` | 387, commercial 388, test company 391, practices 389 to 397 | Everybody needs the same build |
 
 In `TrailView`, `Joints`, `Pieces` and `Tails` count the straight parts of a rod, those of a line, and the most tails in a bucket. `Length` is the rod's, in metres, and `Heel` how much of it is behind the lower hand. `Set.Whole` is true when the rod is the detailed model.
 

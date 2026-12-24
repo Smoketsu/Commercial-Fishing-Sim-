@@ -9,6 +9,7 @@ partial class Bench
     static void Shift(string file=null)
     {
         var parts=new BellShift.Piece[BellShift.Limit];
+        var crew=new BellShift.Body[BellShift.Workers]; // Where the workers' joints are.
         int count=BellShift.Sample(0,parts);
         var reference=parts.Take(count).ToArray();
         var writer=file==null?null:new BinaryWriter(File.Create(file+".bin"));
@@ -18,7 +19,8 @@ partial class Bench
             for(int j=0;j<=1200;j++)
             {
                 float t=j/50f;
-                Check(BellShift.Sample(t,parts)==count,"rig changed");
+                Check(BellShift.Sample(t,parts,crew)==count,"rig changed");
+                Check(MathF.Min(crew[2].LeftHand.X,crew[2].RightHand.X)>199.72f,"sorter's hands in the bins"); // The bins end at 199.6, and a glove is .12 longer.
                 Check(BellShift.Cart(t)>=198&&BellShift.Cart(t)<=208,"trolley bounds");
                 Check(BellShift.Lift(t)>=0&&BellShift.Lift(t)<=2.11f,"hoist bounds");
                 for(int i=0;i<count;i++)

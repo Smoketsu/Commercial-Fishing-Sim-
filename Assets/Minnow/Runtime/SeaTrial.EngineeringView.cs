@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using V=System.Numerics.Vector3;
 
@@ -9,6 +10,7 @@ namespace Minnow
         readonly Transform[] plates=new Transform[2];
         readonly LineRenderer[] rivulets=new LineRenderer[2];
         int priorHoles,closedSeams;
+        float wrenchLift=.02f; // How far the wrench lies outside a bolt's place, metres. The detailed one has a real ring around the head.
         // Where the repair plate sits on the hull wall, deck metres. side: 1 port, 2 starboard.
         static Vector3 SeamPlate(int side)
         {
@@ -50,6 +52,14 @@ namespace Minnow
                     if(patchTemplate==null)
                     {
                         patchTemplate=new EngineeringKit(view.hull,"Seal",Vector3.zero,Quaternion.identity);
+                        if(view.HasGear("RepairPlate") && view.HasGear("RepairWrench"))
+                        {
+                            var plateModel=view.AddGear("RepairPlate",patchTemplate.Root,Vector3.zero);
+                            foreach(var bolt in boltNames)patchTemplate.Swap(bolt,plateModel.Find(bolt));
+                            patchTemplate.Swap("Seal",plateModel);
+                            patchTemplate.Swap("wrench",view.AddGear("RepairWrench",patchTemplate.Root,Vector3.zero));
+                            wrenchLift=-.008f;
+                        }
                         patchTemplate.Root.gameObject.SetActive(false);
                     }
                     plates[i]=Instantiate(patchTemplate.Root,view.hull,false);
@@ -80,12 +90,24 @@ namespace Minnow
             buzzClip=Load("BoardBuzz");coastClip=Load("Coast");relayClip=Load("Contactor");flushClip=Load("Flush");
             choked=Emitter("Intake strain",view.hull,Deck.Hatch);
             choked.clip=Load("Choked");choked.loop=true;
-            service=new EngineeringKit(view.hull,"Service",Deck.Hatch.U()+new Vector3(0,.02f,-.207f),Quaternion.Euler(90,0,0));
+            service=new EngineeringKit(view.hull,"Service",Vector3.zero,Quaternion.identity);PlaceStrainer();
             service.Root.gameObject.SetActive(false);
+        }
+        // The sea strainer stands in the hose from the seacock to the engine. The gauges are at the helm on all three boats.
+        // Tin Minnow: under a flap in the after starboard corner of the grate, beside the engine. Blue Heron: on the floor in front
+        // of the diesel. Northbound: on the floor at the engine's after end, where nobody can walk.
+        void PlaceStrainer()
+        {
+            service.Root.SetLocalPositionAndRotation(
+                Deck.Hatch.U()+Deck.Pick(new Vector3(.41f,-.085f,-.386f),new Vector3(.36f,.42f,-.316f),new Vector3(-.91f,.42f,-.926f)),
+                Quaternion.Euler(90,0,0));
+            foreach(var part in new[]{"under","gate","valve0"})service.Show(part,!Deck.Big);
+            foreach(var part in new[]{"floor","valve1"})service.Show(part,Deck.Big);
         }
         void DisposeEngineering()
         {
             patchTemplate?.Dispose();service?.Dispose();foreach(var kit in fixtures)kit?.Dispose();
+            foreach(var paint in standPaint)Destroy(paint);
         }
         void EngineeringView(bool stalled)
         {
@@ -93,15 +115,12 @@ namespace Minnow
             if(display.Risk.Enabled!=0)SeamWork(b);else if(priorHoles!=0 || closedSeams!=0)ResetSeams();
             float rough=p.Blocked!=0?.42f:.24f*Mathf.InverseLerp(53,70,p.Heat);
             Mix(choked,stalled?0:rough*Level(Bus.Machinery)*mix.RadioGain*(1-.67f*mix.Under),.86f+.2f*display.Throttle);
-            bool open=display.Hatch!=0 && view.hatch.localPosition.z-Deck.Hatch.Z>.51f;
+            bool open=display.Hatch!=0 && view.hatch.localPosition.z-Deck.Hatch.Z>.31f; // The cover has slid clear of the strainer.
             if(service.Root.gameObject.activeSelf!=open)service.Root.gameObject.SetActive(open);
+            if(!open)helping=0; // Or a hatch that shut on the work shows that crewmate at the strainer when it opens again.
             if(open)
             {
-                service.Dial("HEAT",p.Heat*.01f);service.Dial("WATER",b.Points*.01f);
-                StrainerView(p);service.Show("flow",p.Blocked==0);
-                service["flow"].localRotation=Quaternion.Euler(0,0,display.Tick*6);
-                service.Show("hot",p.Blocked!=0);service.Show("port",b.Open(1));
-                service.Show("star",b.Open(2));service.Show("pump",b.Pump!=0);
+                StrainerView(p);
             }
             if(!Powered)return;
             if(fixtures[0]==null)
@@ -113,6 +132,7 @@ namespace Minnow
                     fixtures[i]=new EngineeringKit(view.hull,i==0?"Board":i==1?"Drum":"Line",at,
                         Quaternion.Euler(0,i==0?90:-90,0));
                 }
+                if(view.HasGear("PowerBoard"))BoardModel(fixtures[0]);
             }
             foreach(var kit in fixtures)if(!kit.Root.gameObject.activeSelf)kit.Root.gameObject.SetActive(true);
             var boardKit=fixtures[0];var drum=fixtures[1];var lineKit=fixtures[2];
@@ -127,7 +147,7 @@ namespace Minnow
                 boardKit.Show(runKeys[i],power.Units(c)>0);boardKit.Show(tripKeys[i],(power.Trips&c)!=0);
                 var lever=boardKit[leverKeys[i]];
                 float y=(power.Trips&c)!=0?-.186f:power.Units(c)>0?-.154f:-.218f;
-                lever.localPosition=Vector3.MoveTowards(lever.localPosition,new Vector3(lever.localPosition.x,y,.043f),Time.deltaTime*.65f);
+                lever.localPosition=Vector3.MoveTowards(lever.localPosition,new Vector3(lever.localPosition.x,y,-.043f),Time.deltaTime*.65f);
             }
             drum.Show("braked",bench.Brake);drum.Show("primed",bench.Ready);
             drum["spool"].localRotation=Quaternion.Euler(-bench.Turns*3,0,0);
@@ -135,6 +155,34 @@ namespace Minnow
             lineKit.Show("cutlive",power.Units(Circuit.Cutter)>0);lineKit.Show("stopped",bench.Held);
             lineKit["knife"].localPosition=new Vector3(0,.08f+.058f*Mathf.Sin(bench.Cut*.125664f),-.178f);
             lineKit["tray"].localPosition=new Vector3(-.37f+.74f*bench.Cut/400,.07f,-.1f);
+        }
+        readonly List<Material> standPaint=new List<Material>(); // Paint of the breaker panel's posts and cables.
+        // Draws the breaker panel with the detailed model. kit: the plain one. Only its lit lamps stay, moved out to the new front.
+        void BoardModel(EngineeringKit kit)
+        {
+            var model=view.AddGear("PowerBoard",kit.Root,Vector3.zero);
+            var needles=new[]{"DEMAND","BUS LOAD","BILGE"};                      // In the order of needle0 to needle2.
+            for(int i=0;i<3;i++)kit.Swap(needles[i],model.Find("needle"+i));
+            for(int i=0;i<5;i++)
+            {
+                kit.Swap(leverKeys[i],model.Find(leverKeys[i]));kit.Swap(tripKeys[i],model.Find(tripKeys[i]));
+                kit[runKeys[i]].localPosition+=Vector3.back*.026f;
+            }
+            foreach(var lamp in new[]{"ready","priority","request","buzz"})kit[lamp].localPosition+=Vector3.back*.023f;
+            kit.Swap("rim",null);kit.Swap("glass",null);kit.Swap("Board",model);
+            // The posts it hangs on and the cables below it were part of the plain panel.
+            var lit=Shader.Find("HDRP/Lit");
+            var steel=NetRigView.Paint(standPaint,lit,"Panel posts",new Color(.42f,.45f,.46f),.6f);
+            var cable=NetRigView.Paint(standPaint,lit,"Panel cables",new Color(.05f,.055f,.06f),0);
+            foreach(int side in new[]{-1,1})
+            {
+                NetRigView.Pipe(kit.Root,steel,new Vector3(side*.5f,-.96f,.09f),new Vector3(side*.5f,.4f,.09f),.033f);
+                for(int i=0;i<3;i++)
+                {
+                    float x=side*(.09f+.078f*i);                                 // Metres from the panel's middle.
+                    NetRigView.Pipe(kit.Root,cable,new Vector3(x,-.99f,.04f),new Vector3(x,-.52f,.04f),.021f);
+                }
+            }
         }
         bool WorkHands(Sailor s)
         {
@@ -153,13 +201,14 @@ namespace Minnow
             {
                 end=lean?view.hull.TransformPoint(SeamPlate(side)):plates[side-1].Find("wrench").TransformPoint(.17f,0,-.02f);
             }
-            else if(clean)end=service["hook"].TransformPoint(0,0,-.1f);
+            else if(clean)end=service["hook"].TransformPoint(0,0,-.17f); // Its handle.
             else end=fixtures[strokeStation].Root.TransformPoint(ButtonPoint(strokeStation,lastPress));
             var eye=eyes.transform.position;
             if(Vector3.Dot(eyes.transform.forward,(end-eye).normalized)<.38f)return false;
             var rotation=display.Hull.Rotation.U()*Quaternion.Euler(0,yaw,0);
             armRenderer.enabled=true;armRenderer.transform.SetPositionAndRotation(eye,rotation);
-            EngineeringMotion.Reach(oilskins,(Quaternion.Inverse(rotation)*(end-eye)).N(),u,seal,clean,lean,(hook/Weed.Steps-.5f)*2);
+            EngineeringMotion.Reach(oilskins,(Quaternion.Inverse(rotation)*(end-eye)).N(),u,seal,clean,lean,(hook/Weed.Steps-.5f)*2,
+                clean && LeftHanded(view.hull.InverseTransformPoint(eye)));
             ShowOwnArms();return true;
         }
     }

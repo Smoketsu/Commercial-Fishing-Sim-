@@ -44,6 +44,7 @@ namespace Minnow
         public static readonly V ToteHome=At(-3.4f,Tote.HalfHeight,13);
         public static readonly V Brake=At(1.53f,0,17.85f);      // Winch controls. The hand on them raises, hauls and lowers a pot.
         public static readonly V Guide=At(3.65f,0,18.1f);        // At the rail beside the pot launcher, with the hook.
+        public static readonly V Clear=At(.05f,0,17.02f);       // Open deck just forward of the pot rack, with the whole rail station in view.
         public static readonly V Launcher=At(6.8f,0,19.9f);     // Where a buoy floats while its pot is worked.
         public static readonly V Sorting=At(1.25f,0,20.2f);     // Inboard side of the sorting table.
         public static readonly V Intake=At(2.07f,0,22.9f);       // Hatch that lowers a basket to the hold.
@@ -81,11 +82,14 @@ namespace Minnow
             Slab("House aft starboard",.6f,3.5f,1.2f,1.35f,0,6),
             Slab("House front port",-2.75f,-.5f,10.1f,10.35f,0,6),
             Slab("House front starboard",.5f,3.5f,10.1f,10.35f,0,6),
+            Slab("Bridge aft wall",-.6f,.6f,1.2f,1.35f,2.8f,6),    // Above the doors.
+            Slab("Bridge front wall",-.5f,.5f,10.1f,10.35f,2.8f,6),
             Slab("House roof",-2.75f,3.5f,1.2f,10.35f,6,9),
             Slab("Bridge deck",-1.05f,3.5f,1.2f,10.35f,2.8f,3.1f),
             Slab("Pot rack",-2.2f,2.2f,11.6f,16,0,2.2f),
             Slab("Crane post",-2.3f,-1.3f,17.9f,19.1f,0,5),
             Slab("Winch controls",1.27f,1.81f,18.19f,18.43f,0,1.23f),
+            Slab("Hauler mast",4.16f,4.36f,18.08f,18.28f,0,3.3f),
             Slab("Davit",4.1f,5.1f,18.5f,19.7f,0,3.3f),
             Slab("Intake hatch",1.75f,3.8f,22,24.8f,0,1.2f),
             Slab("Forecastle aft",-4.4f,4.4f,26.4f,30,0,Fore),
@@ -112,6 +116,16 @@ namespace Minnow
         // not see the deck underneath: they must come within a step of it first.
         static float Footing(V p)
         {
+            // The hauler's mast stands just aft of its drum, see NorthboundFit. In the R6 model, and so in the map, it is inside the drum.
+            if(p.Y>-.5f && p.X>3.95f && p.Z+Mid>17.85f && p.Z+Mid<18.35f)return float.NaN;
+            // The starter and the wire guard of ShipEngineEnd reach farther aft than the engine in the R6 model.
+            if(p.Y<-2 && MathF.Abs(p.X)<1 && p.Z+Mid>7.3f && p.Z+Mid<8.03f)return float.NaN;
+            // EngineBoard on the engine room's forward bulkhead, z 9.69, less .3 for a body.
+            if(p.Y<-2 && p.X>.8f && p.X<2.3f && p.Z+Mid>9.4f && p.Z+Mid<10.1f)return float.NaN;
+            // BilgePump in the engine room's after port corner, less .3 for a body.
+            if(p.Y<-2 && p.X<-1.9f && p.Z+Mid<2.05f)return float.NaN;
+            // The wing console along the bridge's starboard wall, BridgeConsole, less .3 for a body. The map does not have it.
+            if(p.Y>2.8f && p.X>2.42f && p.Z+Mid>6.4f && p.Z+Mid<9.7f)return float.NaN;
             int i=(int)MathF.Floor((p.Z+Mid)/NorthboundMap.Cell),j=(int)MathF.Floor((p.X-NorthboundMap.Side)/NorthboundMap.Cell);
             if(i<0 || i>=NorthboundMap.Long || j<0 || j>=NorthboundMap.Wide)return float.NaN;
             for(int n=0;n<NorthboundMap.Layers;n++) // Highest first.
@@ -142,6 +156,14 @@ namespace Minnow
         public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
         public static bool InHold(V p)=>p.Y<-.2f && MathF.Abs(p.X)<3.6f && p.Z>1-Mid && p.Z<31-Mid;
         public static bool Indoors(V p)=>InHold(p) || House(p) || Bow(p) && p.Y<1.9f;
+        // Is an eye at p inside a closed room above the main deck: the house, her bridge or the forecastle?
+        // Each limit lies between the room's inner face and SeaWalls, so that the eye is always inside those walls.
+        public static bool Room(V p)=>
+            p.X>-2.7f && p.X<3.45f && p.Z>1.3f-Mid && p.Z<10.05f-Mid && p.Y>-.2f && p.Y<5.9f ||
+            p.Z>26.5f-Mid && p.Y>-.2f && p.Y<2.3f && Supported(p);
+        // Walls just outside those rooms, model metres: port, starboard, aft, forward, bottom and top of each.
+        // They pass outside every wall, window and porthole, and the bottom is just under the main deck.
+        public static readonly float[,] SeaWalls={{-2.95f,3.7f,.95f,10.4f,-.05f,6.2f},{-4.95f,4.95f,26,34.2f,-.05f,2.5f}};
         // Can a person not stand or fly with their feet at p?
         public static bool Stops(V p)
         {

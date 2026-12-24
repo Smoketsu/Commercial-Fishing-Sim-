@@ -31,9 +31,9 @@ namespace Minnow
                 Assert.That(System.Array.Exists(root.GetComponentsInChildren<Transform>(true),t=>t.name==name),Is.True,name);
             foreach(var rod in trial.view.fish.rods)Assert.That(rod.grip.gameObject.activeSelf,Is.False,"rods ashore");
             Assert.That(trial.LatestSquid.Near,Is.True,"starts over squid");
-            Assert.That(trial.view.workLight.enabled,Is.True,"a glow at the cabin");
+            Assert.That(trial.view.workLight.enabled,Is.True,"deck light on");
             var floods=trial.view.hull.Find("Deck floods");
-            Assert.That(!floods || !floods.gameObject.activeSelf,Is.True,"but no floods");
+            Assert.That(floods && floods.gameObject.activeSelf,Is.True,"floods burn low");
             foreach(var school in trial.view.fish.schools)Assert.That(school.gameObject.activeSelf,Is.False,"no daytime fish");
 
             Put(watch,SquidRig.BoxFeet);
@@ -41,7 +41,7 @@ namespace Minnow
             trial.HandleSquid(1,SquidAct.LampUp,-1,trial.Latest.Epoch);
             yield return new WaitForSecondsRealtime(.3f);
             Assert.That(trial.LatestSquid.Shining,Is.EqualTo(1));
-            Assert.That(root.GetComponentsInChildren<Light>().Length,Is.EqualTo(1),"one lamp shines");
+            Assert.That(root.GetComponentsInChildren<Light>().Length,Is.EqualTo(2),"one lamp shines, and the one over the box");
 
             trial.HandleSquid(1,SquidAct.Lamps,-1,trial.Latest.Epoch);
             Put(watch,Deck.Casting(3));

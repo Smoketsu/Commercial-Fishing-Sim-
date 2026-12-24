@@ -12,13 +12,13 @@ Unity's HDRP smears a moving picture by default, and the game never turned that 
 | --- | --- | --- | --- |
 | 3D picture, share of the screen's width and height. Text stays sharp | 60% | 80% | 100% |
 | Pixels across each layer of the sun's shadow | 1024 | 1024 | 2048 |
-| Shadow layers and reach | 2, 120 m | 4, 250 m | the project's own |
+| Shadow layers and reach | 2, 120 m | 4, 250 m | 4, 500 m |
 | Soft corner shade, contact shadows, light in fog, mirrored objects | off | off | the project's own |
 | Glow around bright lights, and sharpened edges when the picture is enlarged | off | on | on |
 | Extra sea triangles near the eye | off | on | on |
 | Full trees and small quay details at Gull Inlet | off | on | on |
 
-High is the picture the game had before, without the blur.
+High is the picture the game had before, without the blur and with longer sun shadows. They used to end 150 m from the eye, the project's own setting, which is nearer than on Medium. Beyond that the low sun shone through the hills at dusk and drew thin bright stripes on Needle Sound's shaded rock columns. `cascadeShadowSplit0` to `2` put the ends of the first three layers at 8, 25 and 100 m on High (before: 7.5, 22.5 and 45 m), so that near shadows stay about as sharp. The longer reach has not been seen or timed in Unity yet. Medium and Low still end sooner, to save the graphics card, so there such stripes can show beyond 250 and 120 m.
 
 Low enlarges its picture with a plain filter (Catmull-Rom), which looks a little softer than the sharpening one (FSR 1) on Medium. Lamps keep their light on Low and lose only the glow around them. What the two save on a computer without a graphics card has not been measured.
 
@@ -51,7 +51,7 @@ About 2.5 ms of "Deferred Lighting" is the same on both levels and belongs to no
 | `UseGraphics(level, smear)` | `Runtime/SeaTrial.Graphics.cs` | Applies a level, and the blur if `smear` is true |
 | `pictureScale` | `Runtime/SeaTrial.Graphics.cs` | Percent of the screen's size drawn now. HDRP reads it every frame |
 | `extras` | `Runtime/SeaTrial.Graphics.cs` | The parts of the picture `Extras` stands for |
-| `shadowRules` | `Runtime/SeaTrial.Graphics.cs` | Holds the shadow layers and reach. Off on High |
+| `shadowRules` | `Runtime/SeaTrial.Graphics.cs` | Holds the shadow layers and reach |
 | `maxQueuedFrames` | `Runtime/SeaTrial.Graphics.cs` | Finished frames that may wait for the card. 1, so the mouse shows sooner. On an RTX 3060 it costs nothing against Unity's own 2: 0.3 ms more or less on every boat |
 | `size` in `EnableWater` | `Editor/TrialBuilder.cs` | Lets the project draw a smaller picture, between 50% and 100%. **Generate Sea Trial again**, or a build stops with a message |
 

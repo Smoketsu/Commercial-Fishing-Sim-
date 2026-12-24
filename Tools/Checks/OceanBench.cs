@@ -29,6 +29,7 @@ static partial class OceanBench
     {
         public readonly Waves Sea=new Waves();
         public SeaEncounter Encounter;
+        public bool Pivot;                    // The lines hold the model's origin, as in Unity, so rolling moves her. Otherwise her centre of mass.
         readonly V centre;
         readonly float mass;
         readonly bool hold,slow;
@@ -108,11 +109,40 @@ static partial class OceanBench
             V acceleration=fw*(thrust/mass+Hydro.Drag(surge))
                 -right*(steer/mass+sway*(1.3f+.4f*Abs(sway)))+V.UnitY*(force/mass-9.81f);
             if(Encounter!=null)acceleration+=fw*Encounter.Surge;
-            if(tied) acceleration-=Fishery.Flat(position-centre)*3+Fishery.Flat(velocity)*4;
+            if(tied) acceleration-=Fishery.Flat(Pivot?f.Origin:position-centre)*3+Fishery.Flat(velocity)*4;
             velocity+=dt*acceleration;
             position+=dt*velocity;
             Sea.Time+=dt;
             Require(heel<60 && Abs(position.Y)<3,"Hull diverged");
+        }
+    }
+
+    // The Tin Minnow at anchor, as Vessel.HoldLines keeps her. Tuna bait washes away above TunaRig.Calm knots, so waves alone must stay below it.
+    // sea: 0 and 1 are the two measured seas, 2 and up the made-up swell. angle: degrees the waves come from.
+    // peak: fastest she moved in one sea, knots. over: ticks above the limit in all of them. knock: a rogue wave hits her every 20 seconds.
+    public static void Anchored()
+    {
+        foreach(bool knock in new[]{false,true})
+        for(int sea=0;sea<5;sea++)
+        {
+            float peak=0;int over=0,ticks=0;
+            foreach(int load in new[]{0,1,3,2})
+            for(int angle=0;angle<360;angle+=45)
+            {
+                var m=new Model(load){Encounter=new SeaEncounter(),Pivot=true};
+                if(sea<2)m.Sea.Record=new RecordSea(sea,160+angle,angle).At;
+                else {m.Sea.Amplitude=new[]{.82f,1.6f,2}[sea-2];m.Sea.Course=angle/deg;}
+                for(int n=-500;n<6000;n++)
+                {
+                    if(knock && n>=0 && n%1000==0)m.Strike();
+                    m.Step(0,0,0,0,true);
+                    if(n<0)continue;
+                    float k=Harbor.Speed(m.Pose);
+                    peak=Max(peak,k);ticks++;if(k>TunaRig.Calm)over++;
+                }
+            }
+            Console.WriteLine($"Anchored sea {sea} {(knock?"rogue waves":"waves only ")} peak {peak:F2} kn, over the bait limit {100f*over/ticks:F2}%");
+            Require(knock?over<ticks*.05f:peak<TunaRig.Calm,"Waves wash the tuna bait away at anchor");
         }
     }
 
@@ -168,6 +198,7 @@ static partial class OceanBench
     {
         var folder=Environment.GetEnvironmentVariable("MINNOW_OCEAN");
         TextWriter Output(string file)=>folder==null?TextWriter.Null:new StreamWriter(Path.Combine(folder,file+".csv"));
+        Anchored();
         WakeTrials();
         using(var encounters=Output("encounters"))Encounters(encounters);
         Maneuvers();

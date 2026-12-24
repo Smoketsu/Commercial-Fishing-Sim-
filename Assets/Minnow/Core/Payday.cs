@@ -284,7 +284,7 @@ namespace Minnow
             for(int i=0;i<h.Slots;i++) d.Boxes[i]=h.BatchCents(i);
             d.LooseCount=h.Count;
             d.LooseCents=h.CurrentCents;
-            d.Escaped=h.Escaped;d.Packed=h.Packed;d.Uncollected=state.Pending;
+            d.Escaped=h.Escaped;d.Packed=h.Packed&CatchHold.BoxBits;d.Uncollected=state.Pending;
             RecordCargo(d);
             SettleTraining(next);
             next.Stage=TripStage.Settlement;

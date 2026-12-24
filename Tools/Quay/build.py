@@ -7,6 +7,7 @@ full-size-folder: where the full-size bakes go, outside git. Name: models to bui
 Writes Assets/Minnow/Art/Astra/<Name>/ (mesh and game textures). Needs bpy, numpy and pillow, as Tools/Astra/README.md says.
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -17,9 +18,10 @@ sys.path.insert(0, str(ASTRA))
 
 
 def one(folder, name):
-    """Build one model in this process. folder: full-size folder. name: function in models.py."""
+    """Build one model in this process. folder: full-size folder. name: function in models.py or minnow.py."""
     import build                                             # Tools/Astra/build.py
-    source = "\n".join((HERE / f).read_text(encoding="utf-8") for f in ("kit.py", "models.py"))
+    os.chdir(HERE)                                           # picture() reads the folder screens
+    source = "\n".join((HERE / f).read_text(encoding="utf-8") for f in ("dials.py", "kit.py", "minnow.py", "models.py"))
     rules = {}                                               # models.py's table of sizes, read without Blender
     exec(source[source.index("BUDGET = {"):], rules)
     size, budget = rules["BUDGET"][name]

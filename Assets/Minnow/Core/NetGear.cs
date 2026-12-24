@@ -292,7 +292,7 @@ namespace Minnow
         // catching: a net that can land fish, rather than the plain winch practice.
         public bool FitNet(bool fitted,bool catching=false)
         {
-            if(fitted && (lineFitted || squidFitted))return false;
+            if(fitted && (lineFitted || squidFitted || tunaFitted))return false;
             NetRig=fitted ? new NetGear{Catching=catching}:null;return true;
         }
         bool FreeForNet(Sailor s)=>CrewRules.Available(s,Box.Owner,Line.User) && !Fishing.Busy(s.Id) &&

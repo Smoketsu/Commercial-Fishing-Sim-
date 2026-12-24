@@ -44,6 +44,7 @@ namespace Minnow
         {
             if (s.Id==0 || s.Partner!=0 || s.Mode!=Minnow.Mode.Deck || ring.User==s.Id || Mode!=ToteMode.Deck || Owner!=0) return false;
             V delta=Point-s.Pos;
+            if (MathF.Abs(delta.Y)>2.1f) return false; // On another floor.
             delta.Y=0;
             if (delta.LengthSquared()>1.6f*1.6f) return false;
             // A loose tote underfoot can always be picked up. Otherwise face it.
@@ -52,7 +53,7 @@ namespace Minnow
             for(int i=1;i<12;i++)
             {
                 V p=V.Lerp(s.Pos+V.UnitY*.72f,Point,i/12f);
-                if (Deck.Blocked(p-V.UnitY*.04f,.08f,cargo,.04f)) return false;
+                if (Deck.Blocked(p-V.UnitY*.04f,.08f,cargo,.04f) && !Room(p,cargo)) return false;
             }
             return true;
         }
@@ -87,8 +88,23 @@ namespace Minnow
             Mode=ToteMode.Flight; Owner=0; Revision++;
         }
 
+        // p: middle of the tote, deck metres. cargo: side of the shifted weight.
+        // Below the deck of a big boat there are no blocks for the sides and machines, so there only the deck map counts.
         static bool Solid(V p,int cargo) =>
-            Deck.Blocked(p-V.UnitY*HalfHeight,HalfHeight*2,cargo,Radius);
+            (Deck.Big && p.Y<-.1f && Deck.Supported(p) || Deck.InHold(p) || Deck.Blocked(p-V.UnitY*HalfHeight,HalfHeight*2,cargo,Radius)) && !Room(p,cargo);
+
+        // Is p in the space of a person who could stand there? A tote is wider than a person and the blocks are coarser than
+        // the deck map, so without this a tote let go close to a fitting is inside a block on every side and hangs in the air.
+        static bool Room(V p,int cargo)
+        {
+            float height=Deck.Big ? 1.78f : 1.16f; // Standing. On the Tin Minnow people also duck under things.
+            for(float down=0;down<height;down+=.6f) // Looking from lower down finds the deck under a flight of stairs.
+            {
+                var feet=new V(p.X,Deck.Floor(p-V.UnitY*down),p.Z);
+                if (p.Y>feet.Y && (p.Y<feet.Y+height || Deck.InHold(p)) && Deck.Supported(feet) && !Deck.Blocked(feet,height,cargo)) return true;
+            }
+            return false;
+        }
 
         public bool Obstructs(int slot, Frame f)
         {
@@ -146,7 +162,8 @@ namespace Minnow
                 if (Solid(z,cargo)) {rel.Z*=-.28f;step.Z=0;contact=true;} else p=z;
                 V y=p+step.Y*V.UnitY;
                 float rest=Deck.Floor(p)+HalfHeight; // Height of the tote's middle when it stands here.
-                if (step.Y<0 && y.Y<=rest && (p.Y>=rest || rest>HalfHeight && p.Y>rest-.7f) && Deck.Supported(p))
+                // It also lands from a little below: over an open stairwell it lies on the deck plate, 3 cm low, and it can slide against a step.
+                if (step.Y<0 && y.Y<=rest && (p.Y>=rest-(Deck.Big?.05f:0) || rest!=HalfHeight && p.Y>rest-.7f) && Deck.Supported(p))
                 {
                     Point=new V(p.X,rest,p.Z);
                     Velocity=new V(rel.X,0,rel.Z)*.52f;
@@ -159,7 +176,7 @@ namespace Minnow
                     // a small sideways kick to avoid hovering indefinitely on a flat top.
                     if (step.Y<0 && rel.X*rel.X+rel.Z*rel.Z<.64f)
                     {
-                        rel.X=p.X<0 ? .85f : -.85f;
+                        rel.X=p.X<0==Deck.Supported(p) ? .85f : -.85f; // Toward the middle, or off a ledge outside the rail.
                         rel.Z=p.Z>0 ? -.7f : .7f;
                     }
                     rel.Y*=-.2f; step.Y=0; contact=true;
@@ -168,7 +185,7 @@ namespace Minnow
             }
             Point=hull.World(p);
             if (contact) Velocity=hull.At(Point)+hull.Direction(rel);
-            if ((!Deck.Supported(p) || p.Y<-.1f) && Point.Y<=sea.Height(Point)+.085f)
+            if ((!Deck.Supported(p) || !Deck.Big && p.Y<-.1f) && !Deck.InHold(p) && Point.Y<=sea.Height(Point)+.085f)
             {
                 Mode=ToteMode.Floating; Revision++;
                 Velocity.Y=0; Velocity*=.34f;

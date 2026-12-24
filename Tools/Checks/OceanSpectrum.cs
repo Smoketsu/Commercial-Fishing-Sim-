@@ -54,6 +54,17 @@ static class OceanSpectrum
             if((!(sunY<.5f) && Shown(72000,10,0,sunY)<=Shown(30000,9.4f,Minnow.StormLight.Middle,sunY)) ||
                 !(Shown(30000,9.4f,Minnow.StormLight.Middle,sunY)>Shown(11500,8.2f,1,sunY)))
                 throw new Exception("The middle weather is out of order at sun height "+sunY);
+        // Under the middle weather the sun's climb must not change the sky every frame.
+        float cloud=Minnow.StormLight.Overcast(9.4f),was=float.NaN; // The sky's EV, and its setting one frame earlier.
+        int changes=0;                                             // Frames of a whole day that change it.
+        for(int frame=0;frame<Minnow.InletSun.Span*60;frame++)
+        {
+            float lift=Minnow.StormLight.SkyLift(cloud,Minnow.InletSun.Direction(frame/60f).Y),now=Minnow.StormLight.Steady(lift);
+            if(Abs(now-lift)>.0101f)throw new Exception("A sky step is large enough to see");
+            if(now!=was)changes++;
+            was=now;
+        }
+        if(changes>100)throw new Exception($"The overcast sky changes {changes} times a day");
         Console.WriteLine("PASS  1001 storm light steps, clear baseline, full rain and sky transition");
         var stock=new[]{Rms(13,.8,.34,.2448),Rms(32,.8,.68,.4896),Rms(57,.8,1,.72)};
         var tuned=new[]{Rms(54,.51,.10,.17),Rms(54,.51,.35,.44),Rms(54,.51,1,.98)};

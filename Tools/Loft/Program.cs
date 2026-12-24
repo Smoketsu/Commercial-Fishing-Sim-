@@ -43,7 +43,8 @@ Console.WriteLine($"{total} triangles / {boat.Parts.Count} meshes / {batches} su
 // A triangle must fit entirely in one reserved box. Testing vertices in
 // isolation would miss a long bar spanning both sides of the doorway.
 var stowage=new[]{"Deck stowage","Port glove","Starboard glove","Outer cuff peg","Inner cuff peg","Spare shackles","Whipped spare line"};
-foreach(string name in stowage.Append("Bridge keepsakes"))
+var bridge=new[]{"Bridge keepsakes","Coffee mug","Coffee","Vacuum flask"}; // On the console. The last three are loose.
+foreach(string name in stowage.Concat(bridge))
 {
     var group=boat.Parts[name];
     if(name=="Bridge keepsakes" || name=="Deck stowage")
@@ -61,7 +62,7 @@ foreach(string name in stowage.Append("Bridge keepsakes"))
             for(int i=k;i<k+3;i++)
             {
                 var p=points[i]+group.Pivot;
-                bool fits=name=="Bridge keepsakes" ?
+                bool fits=Array.IndexOf(bridge,name)>=0 ?
                     p.X>=-1.26f && p.X<=-.46f && p.Y>=1.05f && p.Y<=1.45f && p.Z>=3.4f && p.Z<=4.29f :
                     side*p.X>=.7f && side*p.X<=1.39f && p.Y>=.15f && p.Y<=1.10f && p.Z>=.6f && p.Z<=.86f;
                 if(!fits) throw new Exception($"Fitting outside {name} bounds at {p}");
@@ -77,7 +78,7 @@ var wheel=boat.Parts["Wheel"];
 float radius=wheel.Faces.Values.SelectMany(v=>v).Max(v=>new Vector2(v.X,v.Y).Length());
 static Vector3[] AtRest(Loft.Group group) =>
     group.Faces.Values.SelectMany(points=>points).Select(v=>v+group.Pivot).ToArray();
-float chartEdge=AtRest(boat.Parts["Bridge keepsakes"]).Max(v=>v.X);
+float chartEdge=bridge.SelectMany(k=>AtRest(boat.Parts[k])).Max(v=>v.X);
 float wheelGap=wheel.Pivot.X-radius-chartEdge;
 float leverGap=AtRest(boat.Parts["Throttle"]).Min(v=>v.X)-chartEdge;
 float lidGap=stowage.SelectMany(k=>AtRest(boat.Parts[k])).Min(v=>v.Z)-AtRest(boat.Parts["Ice lid"]).Max(v=>v.Z);
@@ -308,6 +309,22 @@ for(int preset=0;preset<3;preset++)
     Console.WriteLine($"PASS  Three horizon rays from {eye.Y} m clear windshield and bow");
 }
 
+// Shadows: everything fixed is one shape, and every part of the boat is still in it.
+{
+    var still=boat.Shadow(Loft.Fixed,default);                 // corners of the shared shadow shape
+    foreach(string name in Loft.Fixed)
+    {
+        var one=boat.Shadow(new[]{name},default);
+        var drawn=AtRest(boat.Parts[name]);
+        Vector3 Low(IEnumerable<Vector3> v)=>v.Aggregate(Vector3.Min);
+        Vector3 High(IEnumerable<Vector3> v)=>v.Aggregate(Vector3.Max);
+        // The keepsakes end in the mug's flat rubber pad, too thin to cast a shadow. The mug itself is a loose part.
+        if(name!="Bridge keepsakes" && ((Low(one)-Low(drawn)).Length()>.05f || (High(one)-High(drawn)).Length()>.05f))throw new Exception($"Shadow of {name} is smaller than the part");
+    }
+    int before=Loft.Fixed.Sum(n=>boat.Parts[n].Faces.Values.Sum(v=>v.Count))/3,draws=Loft.Fixed.Sum(n=>boat.Parts[n].Faces.Count);
+    Console.WriteLine($"PASS  Shared shadow of the fixed parts: {draws} draws and {before} triangles become 1 and {still.Count/3}");
+}
+
 if(args.Length==1)
 {
     // A repeatable neutral, pure cross-drift observation for the preview.
@@ -350,3 +367,42 @@ if(args.Length==1)
         Console.WriteLine($"Baked {key} {m.Width} x {m.Height}");
     }
 }
+
+// Whoever throws the harpoon must see the tuna over the rail: from every place where TunaRig.AtRail allows a throw, with every
+// eye height, wherever the fish swims and with the boat leaning. A ray to its shoulder and to points along its body must miss every triangle of the rail.
+{
+    var rail=new List<Vector3>();         // Corners of the boat's triangles near the starboard rail. Port is the mirror image.
+    foreach(var part in boat.Parts.Values)foreach(var faces in part.Faces.Values)for(int i=0;i<faces.Count;i+=3)
+    {
+        var corners=new[]{faces[i]+part.Pivot,faces[i+1]+part.Pivot,faces[i+2]+part.Pivot};
+        if(corners.Max(p=>p.X)>1.7f && corners.Max(p=>p.Y)>.2f && corners.Min(p=>p.Z)<1)rail.AddRange(corners);
+    }
+    bool Hidden(Vector3 eye,Vector3 to)   // Whether a triangle is in the way.
+    {
+        Vector3 d=to-eye;
+        for(int i=0;i<rail.Count;i+=3)
+        {
+            Vector3 a=rail[i],e=rail[i+1]-a,g=rail[i+2]-a,p=Vector3.Cross(d,g),s=eye-a,q=Vector3.Cross(s,e); // The usual ray and triangle test.
+            float det=Vector3.Dot(e,p);if(MathF.Abs(det)<1e-12f)continue;
+            float u=Vector3.Dot(s,p)/det,v=Vector3.Dot(d,q)/det,t=Vector3.Dot(g,q)/det;
+            if(u>=0 && v>=0 && u+v<=1 && t>0 && t<1)return true;
+        }
+        return false;
+    }
+    var still=new Flat();int tries=0,aims=0;double body=0; // Calm water, looks taken, shoulders seen, and the sum of the shares of the body seen.
+    foreach(int preset in new[]{0,1,2})foreach(float lean in new[]{-.12f,0,.12f}) // Radians.
+    for(float x=1.8f;x<1.93f;x+=.05f)for(float z=-5.05f;z<-1.3f;z+=.25f)for(int tick=0;tick<449;tick+=56)
+    {
+        var feet=new Vector3(x,0,z);
+        if(!TunaRig.AtRail(feet,TunaRig.Second) || Deck.Blocked(feet,1.78f,0))continue;
+        var leaning=new Frame(new Vector3(0,.8f,0),Quaternion.CreateFromAxisAngle(Vector3.UnitZ,lean),default,default,default);
+        Vector3 eye=feet+Vector3.UnitY*Deck.Eye(preset),fish=TunaRig.Alongside(TunaRig.Second,tick,leaning,still);
+        tries++;if(!Hidden(eye,TunaRig.Shoulder(fish)))aims++;
+        int seen=0;for(int k=-4;k<=4;k++)if(!Hidden(eye,fish+new Vector3(0,.1f,k*.25f)))seen++;
+        body+=seen/9.0;
+    }
+    float shoulder=aims/(float)tries,share=(float)(body/tries);
+    Console.WriteLine($"Tuna from the rail: shoulder seen in {shoulder:P1} of {tries} looks, body {share:P1}");
+    if(tries<500 || shoulder<.95f || share<.95f)throw new Exception("The rail hides the tuna from the harpooner");
+}
+sealed class Flat:ISea{public float Height(Vector3 world)=>0;} // Calm water.

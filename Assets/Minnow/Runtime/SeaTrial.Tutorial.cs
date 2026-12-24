@@ -57,7 +57,19 @@ namespace Minnow
                 _=>Tutorial.Tow(sim,kind==TutorialKind.Shrimp)
             };
             if(tutorial?.Start!=null)PutBoat(tutorial.Start.Value,tutorial.Heading);
+            else if(tunaPractice)PutBoat(TunaGround.All[0].Point,vessel.Pose.Heading);
             else if(squidPractice)PutBoat(SquidGround.All[0].Point,vessel.Pose.Heading); // On a ground, so the lesson is the lamps and lines and not the way there.
+            StandPlayer();
+        }
+        // Host. Puts the player where the tutorial wants them, facing its first marker. Does nothing before they have joined.
+        void StandPlayer()
+        {
+            int me=sim.Find(Me);                      // Their crew slot, or -1.
+            if(me<0 || tutorial?.Stand==null || !(tutorial.Now?.Pin?.Invoke() is V pin))return; // pin: the first marker.
+            V feet=tutorial.Stand.Value;              // Deck metres, as is pin.
+            sim.Crew[me].Board(feet);
+            sim.Crew[me].Yaw=yaw=Soundings.Bearing(pin-feet);
+            pitch=5;wasLocal=true;                    // Slightly down. The way they look now counts from the bow, not from north.
         }
         // at: world metres. heading: degrees.
         void PutBoat(V at,float heading)

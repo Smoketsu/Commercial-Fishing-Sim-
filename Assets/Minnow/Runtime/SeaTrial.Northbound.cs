@@ -100,7 +100,7 @@ namespace Minnow
             if(open>0 && board!=null && board.Tied)ShipRow(ref y,$"{open} not latched   Will not sell",true);
             if(!s.Power)ShipRow(ref y,"Breaker tripped   Engine room",true);
         }
-        // below: the camera is under her main deck.
+        // below: the camera is under her main deck or in one of her closed rooms.
         void ShowCrab(Sailor self,bool below)
         {
             var s=Crab;

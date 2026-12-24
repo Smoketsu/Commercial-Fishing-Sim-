@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using V=System.Numerics.Vector3;
@@ -153,9 +154,14 @@ namespace Minnow
             if(known && (!TipHidden || s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare) && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (AtNetControl || LineHandsFree(self))))Row(HaulGuide.Step(s,Sight(s)),
                 s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass,DeckIcon.Net);
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
-            if(summary && s.IcedMackerel+s.IcedHerring>0) // A count, only while Tab is held.
-                Row($"Iced  {s.IcedMackerel} mackerel  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
-            if(s.Phase==HaulPhase.Ready && HerringGround.All.Length>0)
+            if(summary && s.IcedBig+s.IcedHerring>0) // A count, only while Tab is held.
+                Row($"Iced  {s.IcedBig} {MenuWords.Fish(NetHaul.Large).ToLowerInvariant()}  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
+            if(s.Phase==HaulPhase.Ready && board?.Contract.Fish==MarketFish.Salmon && Region.Water is SoundingMap)
+            {
+                var at=latest.Hull.Origin;var spot=SalmonRun.Spots.OrderBy(p=>Inlet.Range(at,p.Point)).First(); // Closest charted place on the salmon's way.
+                Row($"Salmon   {spot.Name}   {Inlet.Range(at,spot.Point):F0} m   {Soundings.Bearing(spot.Point-at):000}°",seaGlass,DeckIcon.Fish);
+            }
+            else if(s.Phase==HaulPhase.Ready && HerringGround.All.Length>0)
             {
                 var at=latest.Hull.Origin;var g=HerringGround.All[HerringGround.Nearest(at)]; // Closest charted herring ground.
                 float range=Inlet.Range(at,g.Point);
@@ -176,7 +182,7 @@ namespace Minnow
         }
         void HaulSounds(HaulState s)
         {
-            int iced=s.IcedMackerel+s.IcedHerring; // Fish iced so far this trip.
+            int iced=s.IcedBig+s.IcedHerring; // Fish iced so far this trip.
             if(s.Phase!=heardPhase)
             {
                 if(s.Phase==HaulPhase.Pursing)Spot("Latch",NetGear.Roller,.8f,Bus.Gear,"Marker hooked");

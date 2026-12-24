@@ -27,14 +27,16 @@ namespace Minnow
         public string Name;          // Shown to players.
         public int From;             // First contract that may go here.
         public bool Open;            // False until the crew can really sail there. A closed region is never offered.
-        public MarketFish[] Fish;    // Fish its water holds.
+        public MarketFish[] Fish;    // Fish its water holds. True to the real place it is modelled on, see Docs/Fish-Places.md.
+        public MarketFish Rod=MarketFish.Mackerel; // Fish of its rod schools. Gull Inlet has pollock too, see Banks.Kind.
+        public MarketFish Protected; // Fish that must go back alive when they take a hook here. None is 0.
         public TripWeather[] Weather;// Weather a contract here can have. One is picked, each as likely as the next.
         public int Share=100;        // Percent of a day's catch in Gull Inlet that is left after the longer run out and home.
         public ThreatRule[] Threats=Array.Empty<ThreatRule>();
 
         public static readonly Region[] All={
             new Region{Id=RegionId.GullInlet,Code="q1.gull-inlet.01",Name="Gull Inlet",From=1,Open=true,
-                Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.KingCrab,MarketFish.Shrimp,MarketFish.Squid},
+                Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.JonahCrab,MarketFish.Shrimp,MarketFish.Squid,MarketFish.Pollock,MarketFish.Tuna},
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Squid,true)}},
             new Region{Id=RegionId.BellBank,Code="q2.bell-bank.01",Name="Bell Bank",From=2,Open=true,Share=50,
@@ -42,18 +44,18 @@ namespace Minnow
                 Weather=new[]{TripWeather.Unsettled,TripWeather.Rough},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,true)}},
             new Region{Id=RegionId.NeedleSound,Code="q3.needle-sound.01",Name="Needle Sound",From=3,Open=true,Share=90,
-                Fish=new[]{MarketFish.Cod,MarketFish.Halibut},
+                Fish=new[]{MarketFish.Cod},Protected=MarketFish.Halibut, // Iceland closed the halibut fishery in 2012. Live ones must be let go.
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled,TripWeather.Rough}},
             new Region{Id=RegionId.IceStrait,Code="q4.ice-strait.01",Name="Ice Strait",From=4,Open=true,Share=80,
-                Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},
+                Fish=new[]{MarketFish.Pollock,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Freezing}},
             // Closed until its scenery has been seen in the game.
             new Region{Id=RegionId.WhiteShelf,Code="q5.white-shelf.01",Name="White Shelf",From=5,Share=80,
-                Fish=new[]{MarketFish.KingCrab},
+                Fish=new[]{MarketFish.KingCrab},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Rough}},
             // Closed until it has been tried in the game.
             new Region{Id=RegionId.TheSounding,Code="q6.the-sounding.02",Name="The Sounding",From=6,Share=85,
-                Fish=new[]{MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},
+                Fish=new[]{MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.Salmon},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled,TripWeather.Rough}},
         };
         public static Region Of(RegionId id)=>Array.Find(All,r=>r.Id==id);

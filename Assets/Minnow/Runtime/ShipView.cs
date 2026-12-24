@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 namespace Minnow
@@ -24,7 +25,7 @@ namespace Minnow
         [Header("Northbound")]
         public GameObject northbound;                            // Ship prefab from NorthboundWalkBuilder. Null when her model was never generated.
         NorthboundView crabber;                                  // Built the first time she sails. Kept until the scene ends.
-        public Renderer BridgeChart=>crabber?.Chart;             // Chart screen on the Northbound's bridge. Null before she is built.
+        public List<Renderer> BridgeCharts=>crabber?.Charts;     // Chart screens on the Northbound's bridge. Null before she is built.
         Renderer[] small;                                        // Tin Minnow's own parts, hidden while a bigger boat sails.
         Light[] smallLamps;                                      // Tin Minnow's cabin light.
         Vector3 lampPlace;                                       // Where Tin Minnow's deck light hangs.
@@ -32,12 +33,17 @@ namespace Minnow
         // Every detailed model the holder must have. BoatBuilder fills it from this list.
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
-            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead",
+            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow","BridgeGauges","EngineBoard","BilgeLines","LooseGear",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
+            "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
+            "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump",
             "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
             "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
-            "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel"};
+            "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel",
+            "Puffin","PuffinFar","HerringGull","HerringGullFar","Eider","EiderFar","Gannet","GannetFar","BaldEagle","BaldEagleFar","ArcticTern","ArcticTernFar",
+            "TuftedPuffin","TuftedPuffinFar","HornedPuffin","HornedPuffinFar","GlaucousWingedGull","GlaucousWingedGullFar","Kittiwake","KittiwakeFar","BlackBackedGull","BlackBackedGullFar","DoubleCrestedCormorant","PelagicCormorant",
+            "LongTailedDuck","BlackScoter","Murre","KittlitzsMurrelet","DoubleCrestedCormorantFar","PelagicCormorantFar","LongTailedDuckFar","BlackScoterFar","MurreFar","KittlitzsMurreletFar"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -126,7 +132,7 @@ namespace Minnow
                     return false;
                 }
                 small=System.Array.FindAll(hull.GetComponentsInChildren<Renderer>(true),r=>!Shared(r.transform));
-                smallLamps=System.Array.FindAll(hull.GetComponentsInChildren<Light>(true),l=>l!=workLight && !Shared(l.transform));
+                smallLamps=System.Array.FindAll(hull.GetComponentsInChildren<Light>(true),l=>l!=workLight && l!=helmSpot && !Shared(l.transform));
             }
             // Some of these are switched on and off by other scripts, so hide them without touching "enabled".
             if(small!=null)foreach(var part in small)if(part)part.forceRenderingOff=big;
@@ -185,7 +191,23 @@ namespace Minnow
         {
             if(crabber==null)return;
             if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
+            crabber.Openings.SetActive(below); // That sheet hides the sea in the whole view. These bring it back in her doors and windows.
             crabber.Show(deck,smooth,world,self,me,sea,seat,hand);
+        }
+        readonly LooseView[] loose=new LooseView[3];             // Things that slide and fall, by Deck.Boat. Made on first use. The Blue Heron's place stays empty.
+        // Lets the mugs, plates and the like of the boat that sails slide with her. frame: the boat as drawn, with her speeds. dt: seconds since the last frame.
+        // tidy: put them all back instead. landed: told where one hits something, deck metres, and how fast.
+        public void ShowLoose(Frame frame,float dt,bool tidy,System.Action<System.Numerics.Vector3,float> landed)
+        {
+            int boat=(int)Deck.Boat;
+            if(loose[boat]==null)
+            {
+                bool there=Deck.Boat==Boat.Northbound ? crabber!=null && HasGear("LooseGear"):Deck.Boat==Boat.TinMinnow && hull.Find("Coffee mug"); // An older scene lacks them.
+                if(!there)return;
+                loose[boat]=new LooseView(LooseProps.Aboard(Deck.Boat),Deck.Big?gear.Find("LooseGear"):null,Deck.Big?crabber.Root:hull);
+            }
+            if(tidy)loose[boat].Tidy();
+            else loose[boat].Step(frame,dt,landed);
         }
         // blows: every mark on the Northbound's hull, or null.
         public void ShowDents(HullBlows blows)=>crabber?.Dents.Show(blows);
@@ -297,15 +319,15 @@ namespace Minnow
         public bool NoFloods;                                    // Set by a scene with its own deck lights, such as Bell Bank's practice.
         GameObject floods;                                       // Deck lamps of the boat in floodsOf. Null until first lit.
         Boat floodsOf;                                           // Boat they were built for.
+        bool floodsDim;                                          // Whether they were built to burn low.
         readonly System.Collections.Generic.List<Object> floodPaint=new System.Collections.Generic.List<Object>(); // Their materials.
-        public bool DimDeck;                                     // Only the small glow burns, not the floods. Set on squid nights, so the squid lamps are what lights the deck.
+        public bool DimDeck;                                     // The floods burn low. Set on squid nights: enough to walk by, and the squid lamps still make the difference.
         // Switches the deck light of the boat that sails.
         public void DeckLight(bool on)
         {
             workLight.enabled=on;
-            on&=!DimDeck;                                        // From here on, whether the floods burn.
-            if(floods && floodsOf!=Deck.Boat){ClearFloods();floods=null;}
-            if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint);floodsOf=Deck.Boat;}
+            if(floods && (floodsOf!=Deck.Boat || floodsDim!=DimDeck)){ClearFloods();floods=null;}
+            if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint,DimDeck?Floodlight.DimLux:Floodlight.DeckLux);floodsOf=Deck.Boat;floodsDim=DimDeck;}
             if(floods && floods.activeSelf!=on)floods.SetActive(on);
         }
         void ClearFloods()
@@ -441,6 +463,18 @@ namespace Minnow
         {
             Reach(index,0,left,least);Reach(index,1,right,least);
         }
+        // Which way the fingers reach across a rod's crank knob (left) and round its grip (right), in the rod's own frame.
+        public static readonly Vector3[] RodFingers={new Vector3(0,-.35f,1),new Vector3(-.35f,-.85f,.35f)};
+        // Both hands on a rod: the left on its crank knob, the right round its grip with the thumb toward the tip.
+        // index: crew slot. rod: the rod's grip. knob, seat: middle of each hand, world metres.
+        public void HoldRod(int index,Transform rod,Vector3 knob,Vector3 seat)
+        {
+            ReachRod(index,knob,seat);                           // Aims the box crew's sleeves.
+            var figure=Figure(index);
+            if(!figure)return;
+            figure.Grasp(0,knob,rod.TransformDirection(RodFingers[0]),rod.right);
+            figure.Grasp(1,seat,rod.TransformDirection(RodFingers[1]),rod.forward);
+        }
         // One arm. side: 0 left, 1 right. point: what the glove holds, world metres. least: shortest the arm is drawn, as a share of its .56 m.
         public void Reach(int index,int side,Vector3 point,float least=.55f)
         {
@@ -456,6 +490,7 @@ namespace Minnow
         {
             LightHelm(null);
             crabber?.Clear();
+            foreach(var set in loose)set?.Tidy(); // Never makes them: the scene is also built with this, and they would be saved in it.
             Display(false,null,false,null);
             hull.SetPositionAndRotation(at,turn);
             if(dryView)dryView.SetActive(false);

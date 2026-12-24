@@ -35,7 +35,7 @@ namespace Minnow
         public override BottomGround[] Bottom {get;}={};
         public override HerringGround[] Herring {get;}={};
         static Bank Rod(string name,Habitat zone,V p)=>new Bank(name,zone,p.X,p.Z,30);
-        // Mackerel for a crew that waits while pots soak: one school at the quay and one beside each crab ground.
+        // Pollock for a crew that waits while pots soak: one school at the quay and one beside each crab ground.
         public override Bank[] Banks {get;}={
             Rod("Pier head",Habitat.Cove,P(270,400)),Rod("Spit lee",Habitat.Channel,P(820,560)),
             Rod("Priest bank",Habitat.Headland,P(1110,1110)),Rod("Outer shelf",Habitat.Offshore,P(1530,960))};

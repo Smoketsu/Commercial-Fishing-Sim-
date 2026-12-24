@@ -249,7 +249,7 @@ namespace Minnow
         void NextBoat(Company b)
         {
             if(b.Trade==null || b.Seat(Me)!=b.Captain)return;
-            bool boats=TwoBoats(b),kits=!b.Continue && !JigNext(b) && b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && BoatFor(b,b.Rail)==Boat.TinMinnow;
+            bool boats=TwoBoats(b),kits=!b.Continue && !OwnGear(b) && b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && BoatFor(b,b.Rail)==Boat.TinMinnow;
             if(!boats && !kits)return;
             int now=boats?BoatFor(b,b.Rail)==Boat.BlueHeron?0:1:b.Trade.Fit(b.Rail)==RailKit.Net?0:1; // What goes out as things stand.
             for(int i=0;i<2;i++)
@@ -268,7 +268,7 @@ namespace Minnow
         {
             // Places the next trip can go that hold no crab: every contract on offer, or the one already signed.
             var bare=(b.Continue?b.Offers():new[]{b.Contract}).Select(c=>Region.Of(c.Region))
-                .Where(r=>System.Array.IndexOf(r.Fish,MarketFish.KingCrab)<0).Select(r=>r.Name).Distinct().ToArray();
+                .Where(r=>!System.Array.Exists(r.Fish,CommercialHold.Live)).Select(r=>r.Name).Distinct().ToArray();
             return bare.Length>0?$"No crab in {string.Join(" or ",bare)}":"";
         }
     }

@@ -111,11 +111,36 @@ namespace Minnow.Editor
             t.localPosition=position;
             return t;
         }
-        public Transform Fish(Transform parent,Vector3 point,out Transform rear,out Transform fork)
+        // One live mackerel, nose at point and toward +Z. light: the simple one, for schools under water.
+        // rear, fork: tail stalk and tail fin, which the caller turns about Y. Their pivots are at RodMotion.TailJoint and FinJoint.
+        public Transform Fish(Transform parent,Vector3 point,bool light,out Transform rear,out Transform fork)
         {
-            var t=Copy("Mackerel",parent,point);
-            rear=Copy("Peduncle",t,Vector3.back*RodMotion.TailJoint);
-            fork=Copy("Fork",rear,Vector3.back*(RodMotion.FinJoint-RodMotion.TailJoint));
+            var t=Unlinked(light?"LiveMackerelFar":"LiveMackerel",parent,point); // The tail fin must follow the stalk.
+            rear=t.Find("Peduncle");
+            fork=t.Find("Fork");
+            fork.SetParent(rear,true);
+            return t;
+        }
+        // Fills in one rod and reel under parent. Its origin is where the right hand holds it, and it points toward +Z.
+        // rig: gets the seat, the rotor, the crank and the ten lengths of the rod. All pivots are those of RodMotion.
+        public void Rod(Transform parent,FishView.Rig rig)
+        {
+            var joint=rig.grip=Unlinked("RodReel",parent,Vector3.zero); // What the next length of the rod turns with.
+            rig.spool=rig.grip.Find("Rotor");
+            rig.crank=rig.grip.Find("Crank");
+            for(int k=0;k<rig.blank.Length;k++)
+            {
+                var next=rig.blank[k]=rig.grip.Find("Blank"+k);
+                next.SetParent(joint,true);
+                joint=next;
+            }
+        }
+        // A detailed model as plain objects, because Unity refuses to move a part inside a linked prefab copy.
+        // name: model. at: its origin, in the parent's metres.
+        static Transform Unlinked(string name,Transform parent,Vector3 at)
+        {
+            var t=AstraModels.Place(name,parent,at);
+            PrefabUtility.UnpackPrefabInstance(t.gameObject,PrefabUnpackMode.Completely,InteractionMode.AutomatedAction);
             return t;
         }
         public void Finish()

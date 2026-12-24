@@ -73,7 +73,7 @@ These are the easiest versions to change later. None of them is approved yet.
 | Choice | Now |
 | --- | --- |
 | Fishing gear | The ring net and the trawl. The six rod holders are not used on this boat |
-| Trawl | Comes with the boat at no cost, because the design has no price for one. It catches mackerel and herring only. The [shrimp net](Shrimp.md) comes with the boat too |
+| Trawl | Comes with the boat at no cost, because the design has no price for one. It catches mackerel, pollock and herring only. The [shrimp net](Shrimp.md) comes with the boat too |
 | Hold | 12 crates of 4 fish, the size the ledger already had for her |
 | Buying her | She becomes the only boat the company sails. Tin Minnow's net and longline kit do not fit her |
 | What she may sell | Net fish, without buying the separate Net |
@@ -132,7 +132,7 @@ The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 | Name | Value | Meaning |
 | --- | --- | --- |
 | `MaxBoxes`, `PerBox` | 12, 4 | Crates aboard, fish per crate |
-| `NetHaul.MackerelGrams`, `HerringGrams` | 380, 135 | Typical weight of one fish in grams, on both boats. `NetHaul.Weigh` varies it by up to 30 percent |
+| `NetHaul.MackerelGrams`, `HerringGrams`, `PollockGrams` | 380, 135, 1,100 | Typical weight of one fish in grams, on both boats. `NetHaul.Weigh` varies it by up to 30 percent |
 | `RingRadius`, `RingDepth` | 6, 4 | Size of the net ring, metres |
 | `RingCentre` | 10 m to port, 7 m aft | Middle of the ring beside the boat |
 | `SounderRange` | 150 | How far away a school is shown, metres |
@@ -151,7 +151,7 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 352 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 346, commercial builds 347 and test companies 350 |
+| `HeronPracticeProtocol` = 393 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 387, commercial builds 388 and test companies 391 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
 | `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. Its first byte is `layout` = 147, raised for the sorting table. Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |

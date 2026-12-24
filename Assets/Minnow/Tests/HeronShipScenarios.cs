@@ -127,6 +127,17 @@ namespace Minnow
                 for(int t=0;t<1500 && tote.Mode==ToteMode.Flight;t++)tote.Step(still,still,sea,0);
                 Check(tote.Mode!=ToteMode.Flight,"tote keeps bouncing from "+p+" at "+still.Local(tote.Point));
             }
+            // Thrown up from the hold it stays aboard, and does not slip out between the hold's ceiling and the deck.
+            // Heeled over, the gap between those two lies below the sea on one side.
+            var heeled=new Frame(still.Origin,Quaternion.CreateFromAxisAngle(V.UnitZ,20*MathF.PI/180),V.Zero,V.Zero,still.Origin);
+            foreach(var hull in new[]{still,heeled})for(int n=0;n<1200;n++)
+            {
+                var p=new V(Roll(-2.6f,2.6f),HeronHull.Low,Roll(-6.9f,5.6f));
+                if(Deck.Blocked(p,1.78f,0))continue;
+                var tote=new Tote{Mode=ToteMode.Flight,Revision=1,Point=hull.World(p+V.UnitY*1.05f),Velocity=hull.Direction(new V(Roll(-5,5),Roll(2,6),Roll(-5,5)))};
+                for(int t=0;t<1500 && tote.Mode==ToteMode.Flight;t++)tote.Step(hull,hull,sea,0);
+                Check(tote.Mode==ToteMode.Deck,"tote from the hold "+p+" ends "+tote.Mode+" at "+hull.Local(tote.Point));
+            }
         });
 
         // A Heron with a crew, parked so that her net ring lies over a school.
@@ -168,11 +179,11 @@ namespace Minnow
             }
             public bool Do(ulong id,Chore job,bool alt=false)=>W.ShipRequest(id,++clicks[id],job,alt,Hull);
             public void Must(ulong id,Chore job,bool alt=false)=>Check(Do(id,job,alt),"player "+id+" cannot "+job+", offered "+Ship.Plant.Context(W.Find(id),alt));
-            public int Haul() // Player 1 shoots and hauls. Returns boxes of raw fish on the sorting table.
+            public int Haul(int school=1) // Player 1 shoots and hauls round that school. Returns boxes of raw fish on the sorting table.
             {
                 int before=Ship.Plant.Raw;
-                Stand(1,.3f,1.45f);Park(1);
-                Must(1,Chore.Net);Run(210);Park(1);
+                Stand(1,.3f,1.45f);Park(school);
+                Must(1,Chore.Net);Run(210);Park(school);
                 Must(1,Chore.Net);Run(310);
                 return Ship.Plant.Raw-before;
             }

@@ -82,7 +82,7 @@ namespace Minnow
         // In the face of whoever plays on a bigger boat, across their view, so it shows on both sides of the notes. Else at the engine.
         void PlaceSmoke()
         {
-            bool face=tuning && Deck.Big;var eye=eyes.transform;
+            bool face=(tuning || Time.unscaledTime<settled) && Deck.Big;var eye=eyes.transform;
             bangFrom=face?view.hull.InverseTransformPoint(eye.position+eye.forward*.8f):
                 EngineFace+Deck.Pick(Vector3.zero,Vector3.zero,new Vector3(.25f,-.05f,.85f)); // The Northbound's starts in front of the engine, whose middle they look at.
             bangWay=face?view.hull.InverseTransformDirection(eye.right):Vector3.right;

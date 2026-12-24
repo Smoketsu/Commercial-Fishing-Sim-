@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 namespace Minnow.Editor
@@ -14,6 +16,10 @@ namespace Minnow.Editor
         const string Source="Assets/Minnow/Art/Astra/";          // one folder per model, written by astra.py
         const string Backdrop="Assets/Minnow/Art/Menu/Backdrop.png"; // the main menu's far view, painted by Tools/Menu/backdrop.py
         const string Output=TrialBuilder.Dir+"/Astra";           // generated materials and prefabs, not in git
+
+        // Models whose simple version (Tools/Quay/far_minnow.py) also casts the shadow of the detailed one. The number is the share of the
+        // screen's height at which the two change places. Those versions differ by about 4 mm, under a pixel there: the mast at 16 m, the windlass at 9 m, the ring at 6 m.
+        static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
 
         void OnPreprocessTexture()
         {
@@ -75,12 +81,19 @@ namespace Minnow.Editor
                 material.SetFloat("_MetallicRemapMin",0);material.SetFloat("_MetallicRemapMax",1);
                 material.SetFloat("_SmoothnessRemapMin",0);material.SetFloat("_SmoothnessRemapMax",1);
                 if(name=="CodEnd")material.SetFloat("_DoubleSidedEnable",1); // Its loose strands are single sheets, also seen from below.
+                if(name=="BridgeGlow")                           // Lit screens and lamps of the Northbound's bridge, as bright as her other displays.
+                {
+                    material.SetTexture("_EmissiveColorMap",Load<Texture2D>(stem+"-Colour.png"));
+                    material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
+                    material.SetFloat("_EmissiveExposureWeight",1);
+                }
                 HDMaterial.ValidateMaterial(material);
                 EditorUtility.SetDirty(material);
 
                 var copy=(GameObject)PrefabUtility.InstantiatePrefab(model); // temporary scene copy to save from
                 foreach(var part in copy.GetComponentsInChildren<Renderer>())part.sharedMaterial=material;
-                if(File.Exists(stem+"-Far.fbx"))AddFar(copy,stem,path,material);
+                if(Share.TryGetValue(name,out float share))AddSimple(copy,stem,material,share);
+                else if(File.Exists(stem+"-Far.fbx"))AddFar(copy,stem,path,material);
                 PrefabUtility.SaveAsPrefabAsset(copy,Output+"/"+name+".prefab");
                 Object.DestroyImmediate(copy);
                 made++;
@@ -102,6 +115,29 @@ namespace Minnow.Editor
             copy.localPosition=at;
             copy.localRotation=Quaternion.Euler(0,yaw,0);
             return copy;
+        }
+
+        /// <summary>
+        /// Adds a simple version for the distance, which near by only casts the shadow. copy: model being built. stem: start of its file names.
+        /// material: its material, which both share. share: size on the screen at which they change places, see Share.
+        /// </summary>
+        static void AddSimple(GameObject copy,string stem,Material material,float share)
+        {
+            var near=new List<Renderer>(copy.GetComponentsInChildren<Renderer>()); // the detailed model, and the shadow it uses
+            foreach(var part in near)part.shadowCastingMode=ShadowCastingMode.Off;
+            Renderer Add(string name)                            // one more copy of the simple shape
+            {
+                var simple=(GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(stem+"-Far.fbx"));
+                simple.name=name;
+                simple.transform.SetParent(copy.transform,false);
+                var look=simple.GetComponentInChildren<Renderer>();
+                look.sharedMaterial=material;
+                return look;
+            }
+            var shadow=Add("Shadow");shadow.shadowCastingMode=ShadowCastingMode.ShadowsOnly;near.Add(shadow);
+            var levels=copy.AddComponent<LODGroup>();
+            levels.SetLODs(new[]{new LOD(share,near.ToArray()),new LOD(0,new[]{Add("Far")})}); // 0: never hidden
+            levels.RecalculateBounds();
         }
 
         /// <summary>

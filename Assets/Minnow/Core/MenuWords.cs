@@ -21,8 +21,9 @@ namespace Minnow
         /// <summary>What it catches. The ad shows each one with its price.</summary>
         public static MarketFish[] Catches(Installation item)=>item switch
         {
-            Installation.Net=>new[]{MarketFish.Mackerel,MarketFish.Herring},Installation.LineKit=>new[]{MarketFish.Cod,MarketFish.Halibut},
-            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp},Installation.Northbound=>new[]{MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
+            Installation.Net=>new[]{MarketFish.Mackerel,MarketFish.Herring}, // And salmon, once The Sounding opens.
+            Installation.LineKit=>new[]{MarketFish.Cod,MarketFish.Halibut},
+            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp,MarketFish.Pollock},Installation.Northbound=>new[]{MarketFish.JonahCrab,MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
         };
         /// <summary>Why the shop does not sell an item now, or null when it does. b: the company.</summary>
         public static string Closed(Company b,Installation item)
@@ -35,7 +36,12 @@ namespace Minnow
             if(!Commercial.Allowed(item,cleared,b.Trade.Owns))return item is Installation.Net or Installation.LineKit?"Only fits Tin Minnow":"Needs the Blue Heron";
             return "After the next payday";
         }
-        public static string Fish(MarketFish fish)=>fish==MarketFish.KingCrab?"King crab":fish.ToString();
+        public static string Fish(MarketFish fish)=>fish==MarketFish.KingCrab?"King crab":fish==MarketFish.JonahCrab?"Jonah crab":fish.ToString();
+        /// <summary>
+        /// What a box of rod fish is called on the pay sheet. The books count the fish in a box and not their kinds, and Gull Inlet
+        /// has two. place: where the day was fished.
+        /// </summary>
+        public static string RodFish(RegionId place)=>place==RegionId.GullInlet?"fish":Fish(Region.Of(place).Rod).ToLowerInvariant();
         public static string Weather(TripWeather sky)=>sky switch
         {
             TripWeather.Fair=>"Fair weather",TripWeather.Rough=>"A strong squall every day",TripWeather.Freezing=>"Freezing spray",_=>"Changing weather"
@@ -58,6 +64,7 @@ namespace Minnow
             else if(rig==RailKit.Longline)groups.Add(("Longline",new[]{"Hold LMB  Bait at a tub","E  Next step","LMB  Run the line","Shift + LMB  Run it slowly","RMB  Brake","R  Let line out",
                 "X  Emergency stop","Shift + X  Unlock cutting","Z  Cut the hook","Shift + Z  Cut the line","Ctrl + Z  Give up the line"}));
             else if(rig==RailKit.Squid)groups.Add(("Squid",new[]{"E  Take line or lamps","RMB  Let line out","LMB + RMB  Haul in turn","R  Take squid","G  Put down","X  Cut line, lamps out","W + S  Lamps on or off","A + D  Lean the lamps"}));
+            else if(rig==RailKit.Tuna)groups.Add(("Tuna",new[]{"E  Use what you stand at","LMB  Wind or throw","RMB  Ease or tighten the drag","LMB + RMB  Pull in turn","R  Rope the tail","G  Tip the ice out"}));
             if(boat==Boat.TinMinnow && rig==RailKit.None)groups.Add(("Rod",new[]{"R  Take rod, fish or box","LMB  Cast, strike and wind","RMB  Ease the line","X  Cut the line","B  Change bait"}));
             groups.Add(("Trouble",new[]{"P  Bilge pump","T  Take a patch","LMB  Tighten bolts","B  Clear the intake"}));
             if(ice)groups.Add(("Ice",new[]{"E  Take the mallet","R  Take the pusher","Hold LMB  Swing or push","G  Put it down"}));

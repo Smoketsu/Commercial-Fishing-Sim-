@@ -60,6 +60,14 @@ namespace Minnow
             s.Fish=BuildFish(s.Root);s.Prize=BuildFish(s.Root);
             return s;
         }
+        // Shows a fish that BuildFish made, as the one that lives here. on: whether it is seen at all.
+        static void Show(Transform fish,bool on)
+        {
+            fish.gameObject.SetActive(on);
+            if(!on || fish.childCount!=2)return;            // The plain one has more parts.
+            bool pollock=Region.Now.Rod==MarketFish.Pollock;
+            fish.GetChild(0).gameObject.SetActive(!pollock);fish.GetChild(1).gameObject.SetActive(pollock);
+        }
         // Swims along +Z. Half a metre long, so it reads from the boat.
         Transform BuildFish(Transform parent)
         {
@@ -67,6 +75,8 @@ namespace Minnow
             if(ship.HasGear("LiveMackerel"))                // Its nose is at its origin, and it is 0.42 m long.
             {
                 ship.AddGear("LiveMackerel",f,Vector3.forward*.2f).localScale*=1.2f;
+                if(ship.HasGear("LooseAlaskaPollock"))      // The second child, for the waters without mackerel. It lies on its side, so stand it up.
+                    ship.AddGear("LooseAlaskaPollock",f,Vector3.zero).localRotation=Quaternion.Euler(0,0,-90);
                 return f;
             }
             NetRigView.Part(f,PrimitiveType.Sphere,back,Vector3.up*.02f,new Vector3(.12f,.17f,.5f));
@@ -154,7 +164,7 @@ namespace Minnow
                 set.Rope[k].localScale=new Vector3(.035f,.035f,(to-from).magnitude+.01f);
                 from=to;
             }
-            set.Prize.gameObject.SetActive(prize);
+            Show(set.Prize,prize);
             if(prize)
             {
                 var hand=eye?eye.position+facing*new Vector3(.24f,.01f,.58f):ship.sailors[i].TransformPoint(.42f,1.95f,.12f);
@@ -166,7 +176,7 @@ namespace Minnow
         public void Fish(int i,bool leaping,Vector3 sea,float high,Sailor s,Frame hull)
         {
             var set=sets[i];
-            set.Fish.gameObject.SetActive(leaping);
+            Show(set.Fish,leaping);
             if(leaping)
             {
                 float t=(s.SignalTicks%Ski.Gap)*Motor.Dt-Ski.Leap; // Seconds from the top of the leap.

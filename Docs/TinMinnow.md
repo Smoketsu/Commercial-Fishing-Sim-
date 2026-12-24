@@ -37,9 +37,9 @@ The first run bakes five sets of three PNGs under `Assets/MinnowGenerated`. Subs
 
 | Set | Pixel dimensions | Purpose |
 | --- | --- | --- |
-| Plating | 4096 × 1024 | Longitudinal welds, chalk deposits, streaks at scuppers and seams, stained anti-foul edge, scraped stripe and fender contact |
+| Plating | 4096 × 2048 | Hull in the lower half and wheelhouse in the upper half: brushed aluminium, welds, rust runs under bolts and seams, stained anti-foul edge, scraped stripe and fender contact |
 | Buoy | 1024 × 512 | Wrapped fender surface, sun fading, moulding line, wet lower section and dock abrasion |
-| Tread | 1024 × 2048 | Anti-slip pattern, plate joints, edge grime, polished traffic lane and varying wetness |
+| Tread | 2048 × 4096 | Raised chequer plate for the working deck, wheelhouse floor and foredeck, plate joints, edge grime, polished traffic lane and varying wetness |
 | Hardware | 1024 × 1024 | Fine scoring and roughness over metal, painted surfaces and rubber |
 | Chart | 1024 × 1024 | Fictional chart with depth bands, grid, compass rose and soundings texture |
 
@@ -57,6 +57,18 @@ Run the generator once after pulling the exterior changes. Cache revision 02 reb
 2. Run **Minnow → 3  Profile three seas (solo host)**. It cycles calm/clear, swell/overcast and storm/fog. It skips 90 frames after each change, measures 300 frames and restores the previous sea state, wave multiplier and weather. A guest joining or a manual preset change cancels the capture. Vessel motion continues during the test.
 3. The Console prints results and the path to a timestamped CSV in `Application.persistentDataPath/MinnowProfiles`. Repeat from the helm looking through the glass. Compare median, p95 and p99 frame intervals in milliseconds at matching quality, resolution and hardware. Check for missing water queries and fallback rates of 5% or higher.
 4. The measurements include Editor overhead. Confirm any regression in a Windows development player with the Unity Profiler. Inspect CPU and GPU tracks separately and use the Frame Debugger for water, transparent glass and shadow passes. The submesh count alone cannot predict frame time.
+
+## Detailed fittings
+
+The mast with everything on the roof, the anchor windlass with its chain and bow roller, and the life ring are models built by `Tools/Quay/minnow.py`. See `Tools/Quay/README.md`. After changing one, build it, then run **Minnow → 1 Generate and open Sea Trial** again. `HullBake.fittings` lists the two fixed ones. The life ring is a child of the `Life ring` object, which `ShipView` moves when it is thrown.
+
+`Grime` in `Loft.Finishes.cs` sets how dirty the hull and wheelhouse walls look, 0 clean to 1 neglected. `Sheet` holds the layout of the plating texture, so the hull and each wall of the wheelhouse have their own part of it. `DeckWide`, `DeckLong` and `DeckMid` are the width, length and middle in metres of the deck that the tread texture covers. Increment `HullBake.Revision` after changing any of them.
+
+## Drawing her cheaply
+
+- **Shadows:** `Loft.Shadow.cs` joins the parts in `Loft.Fixed`, which never move against the hull, into one simple shape that only casts the shadow. It leaves out lettering and pieces too small to show in a shadow. `HullBake.Shade` makes it, and gives each moving part with several finishes one of its own. Add a new part to `Loft.Fixed` only if it never moves or hides.
+- **Distance:** `AstraModels.Share` lists the models with a simple copy (`-Far.fbx`) and the share of the screen's height below which the copy is drawn. The copy also casts the shadow at every distance. Build the copies with `Tools/Quay/far_minnow.py`.
+- **Textures:** the mask maps, which hold metal and shine, are imported at no more than 2048 pixels. Colour and bump maps keep their full size.
 
 ## Crew fittings
 

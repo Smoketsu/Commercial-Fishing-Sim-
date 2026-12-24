@@ -161,7 +161,7 @@ namespace Minnow
                 yield return null;
             }
             yield return new WaitForSecondsRealtime(1);
-            DrillNote("mackerel",haulSeen.IcedMackerel.ToString());DrillNote("herring",haulSeen.IcedHerring.ToString());
+            DrillNote("mackerel",haulSeen.IcedBig.ToString());DrillNote("herring",haulSeen.IcedHerring.ToString());
             if(hunted){DrillNote("sharks",Menace.Stage.ToString());DrillNote("lost",Menace.Losses.ToString());}
             if(drillHost)DrillNote("ring",ring.ToString());
             if(drillHost)DrillNote("captured",sim.Grounds.Captured.ToString());

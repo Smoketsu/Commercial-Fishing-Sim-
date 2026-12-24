@@ -202,7 +202,7 @@ namespace Minnow
             if (action==ActionKey.Duck)
             {
                 // A skier swaps the board for the rubber duck, or back. The crew has only one.
-                if (s.Mode==Mode.Ski && !Ski.Down(s) && s.Rescue==0 && (s.Duck!=0 || DuckFree)) {s.Duck^=1;s.Velocity.Y=Ski.Hop;}
+                if (s.Mode==Mode.Ski && !Ski.Down(s) && s.Rescue==0 && (s.Duck!=0 || DuckFree)) {s.Duck^=1;if(s.Pos.Y<=0)s.Velocity.Y=Ski.Hop;}
                 return;
             }
             if (action==ActionKey.Flamingo)

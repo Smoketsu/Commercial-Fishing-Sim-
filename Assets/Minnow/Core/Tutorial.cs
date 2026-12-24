@@ -31,13 +31,14 @@ namespace Minnow
         public readonly string End;                   // Shown when it is finished, in eight words at most.
         public V? Start {get;private set;}            // Where the boat starts, world metres. Null leaves her where practice puts her.
         public float Heading {get;private set;}       // Which way she points there, degrees.
+        public V? Stand {get;private set;}            // Where the player begins, deck metres, facing the first marker. Null for their usual place.
         public int At {get;private set;}              // The step under way. Steps.Length once finished.
         public bool Finished=>At>=Steps.Length;
         public TutorialStep Now=>Finished?null:Steps[At];
         readonly Action<Frame> help;                  // What the tutorial does for the player each tick, given the hull. May be null.
         readonly Func<int,int> back;                  // Given the step under way, the step to be on. Only ever sends the player back. May be null.
-        public Tutorial(TutorialKind kind,string end,TutorialStep[] steps,Action<Frame> help=null,Func<int,int> back=null,V? start=null,float heading=0)
-        {Kind=kind;End=end;Steps=steps;this.help=help;this.back=back;Start=start;Heading=heading;}
+        public Tutorial(TutorialKind kind,string end,TutorialStep[] steps,Action<Frame> help=null,Func<int,int> back=null,V? start=null,float heading=0,V? stand=null)
+        {Kind=kind;End=end;Steps=steps;this.help=help;this.back=back;Start=start;Heading=heading;Stand=stand;}
 
         /// <summary>Host, once a tick after the gear has moved. hull: the boat now.</summary>
         public void Step(Frame hull)
@@ -67,7 +68,8 @@ namespace Minnow
             bool Landed()=>Fresh() || Has(RodPhase.Loose,RodPhase.Held); // A fish is aboard.
             var chest=(Func<V?>)(()=>IceStation.Opening);
             return new Tutorial(TutorialKind.Rods,"Four fish fill a box",new[]{
-                new TutorialStep("Take a rod",()=>w.Fishing.Owned(Player(w).Id)>=0 || Landed(),fact:""),
+                new TutorialStep("Take a rod",()=>w.Fishing.Owned(Player(w).Id)>=0 || Landed(),
+                    ()=>Enumerable.Range(0,6).Select(Deck.Socket).OrderBy(at=>V.DistanceSquared(at,Player(w).Pos)).First(),""), // Any of the six will do, so the nearest.
                 new TutorialStep("Cast at the gulls",()=>Mine().Fishing || Landed(),fact:""),
                 new TutorialStep("Strike when the float dips",()=>Has(RodPhase.Fighting,RodPhase.Alongside,RodPhase.Swing) || Landed(),fact:"Too early and the fish backs off"),
                 new TutorialStep("Reel it in",()=>Has(RodPhase.Alongside,RodPhase.Swing) || Landed()),
@@ -85,7 +87,7 @@ namespace Minnow
             var fish=Herring(w);V pen=Fishery.Flat(fish.Center),side=new V(-18,0,12); // side: where the school lies from the boat, deck metres.
             HaulPhase Phase()=>kit()?.Phase??HaulPhase.Ready;
             bool From(HaulPhase p)=>Phase()>=p && Phase()!=HaulPhase.Spare;
-            int Iced()=>kit()==null?0:kit().Herring+kit().Mackerel;
+            int Iced()=>kit()==null?0:kit().Herring+kit().Big;
             int Aboard()=>kit()==null?0:kit().Count(Berth.Well)+kit().Count(Berth.Held)+kit().Count(Berth.Deck);
             void Help(Frame hull)
             {
@@ -252,7 +254,7 @@ namespace Minnow
                     "A minute without water halves the price")},
                 hull=>{if(!Up())w.Park(hull);if(S().Rail<0 && Wet() && !Up() && S().BuoyCrab<NorthboundShip.PerBasket)S().Ripen();},
                 at=>at==6 && !Up() && S().Rail>=0 && S().Pose.Phase<SetPhase.Landing?5:at, // It missed the table and is lifted again.
-                CrabGround.All[0].Point);
+                CrabGround.All[0].Point,stand:NorthboundHull.Clear);
         }
     }
 
