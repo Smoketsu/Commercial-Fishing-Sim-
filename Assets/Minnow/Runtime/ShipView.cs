@@ -44,6 +44,8 @@ namespace Minnow
             var missing=System.Array.FindAll(GearNames,name=>!gear || !gear.Find(name));
             return missing.Length==0?null:string.Join(", ",missing);
         }
+        // Whether this scene has a detailed model. Views with simple shapes of their own ask first.
+        internal bool HasGear(string name)=>gear && gear.Find(name);
         // Copies a detailed model from the holder. name: model name. parent: what it moves with.
         // at: where its base goes. yaw: turn about the vertical, degrees.
         internal Transform AddGear(string name,Transform parent,Vector3 at,float yaw=0)
