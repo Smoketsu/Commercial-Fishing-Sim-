@@ -32,7 +32,7 @@ A card on screen tells a new crew what to do next. See [main menu, keys and the 
 3. Turn inboard and press **R** near the flopping fish before it slides to the stern.
 4. At the port ice chest, press **E** to open the lid and **R** to put the fish in. Use **R** again to ice, seal, carry and latch the box at the highlighted pad.
 
-**With a crew.** A company needs at least two players to leave the pier.
+**With a crew, or alone with a hired deckhand.** One player can leave the pier. The game then sends a computer deckhand along, who works the gear while you steer. Press **V** to make them work or stand by. See the [deckhand guide](Docs/Deckhand.md).
 
 1. One player chooses **Start a company**, enters a name and a company name, and gives friends the join code. The rest choose **Join a crew**. Later, **Continue** opens the newest company. Always use the same name.
 2. At the pier, choose the captain, pick a training job in the locker and turn on your microphone under **Crew voice** if you want voice. The game remembers that choice. The captain signs the sales target.
@@ -124,6 +124,7 @@ E also works the light switch just inside the port side of the cabin, and in pra
 | Hold N | Watch the gauges at the wheel or open stern hatch |
 | At the wheel | The sonar shows bottom right. Turn it off under F1, **Sonar at the wheel** |
 | Middle mouse | Tap to mark a station or share a chart contact. Hold and drag to give an order |
+| V, sailing alone | Tell the hired deckhand to work or to stand by. See the [deckhand guide](Docs/Deckhand.md) |
 | Hold V | Talk on the crew radio, once your microphone is on. Without V, crew within 18 m hear you, quieter with distance. See [crew voice](Docs/Voice.md) |
 | M inside the lamps | Tie up below 2 knots, or cast off again. The clock keeps running |
 | Hold H while tied | Sell the catch and end the day. Release early to cancel |

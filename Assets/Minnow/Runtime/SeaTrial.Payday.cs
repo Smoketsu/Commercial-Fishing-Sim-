@@ -172,7 +172,7 @@ namespace Minnow
             var after=company.Book.Stage;
             if(before!=after && (after==TripStage.Sailing || after==TripStage.Settlement))
             {
-                reserved.Clear();
+                reserved.Clear();DismissHand();
                 if(after==TripStage.Sailing)
                 {
                     FitBoat(BoatFor(company.Book,railChoice));

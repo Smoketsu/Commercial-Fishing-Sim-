@@ -8,7 +8,7 @@ Use `feature/0.9-full-loop` based on [the 0.8.1 merge](https://github.com/Smoket
 
 1. Preserve local Unity edits and back up the Payday folder under the game's persistent data path. Follow [Windows setup](../README.md#first-launch-on-windows) in a separate Unity 6.0 LTS HDRP project. The installer refuses to overwrite an existing source directory. Use a new slot for live tests. The reader accepts CFY2 and CFY3. The first successful write creates CFY4, which older builds cannot open.
 2. Regenerate **Minnow → 1 Generate and open Sea Trial** to wire the new practice buoy and network prefab. Run Edit Mode and Play Mode, including the company, storm and recovery smoke tests. Build Windows via **Minnow → 2** and use that same protocol **15** build on all PCs. No paid services or new package dependencies.
-3. Start with two players. Choose **Host company** and **Join crew**. Use a different callsign on each client. Reuse that same callsign and local profile to rejoin. The host can appoint a guest captain. Each player opens their own locker, chooses a job tab and presses **Train** for that job. Selecting the tab alone just inspects the job. Depart with two or more players.
+3. Start with two players. One alone can sail too, with a [hired deckhand](Deckhand.md). Choose **Host company** and **Join crew**. Use a different callsign on each client. Reuse that same callsign and local profile to rejoin. The host can appoint a guest captain. Each player opens their own locker, chooses a job tab and presses **Train** for that job. Selecting the tab alone just inspects the job. Depart with two or more players.
 4. Enable voice individually at the pier or through **F1 → Crew voice**. Use headsets. Transmission starts only at sea with the game focused and menus closed. Check proximity and V before sailing far. Cues and orders work with every mic turned off.
 5. Sail north toward the birds, catch and stow fish, then return inside the berth markers. Press **M** below the helm operator's docking limit and hold **H** to sell. Sign every wage, including zeroes. Check the receipt and open the locker before the next departure. The closing day resolves after payroll.
 6. Repeat with four and six players. Time a real 60–90 minute session per crew size. Include one session with a guest captain and one with a crew member reconnecting during the tow.
@@ -23,7 +23,7 @@ Use `feature/0.9-full-loop` based on [the 0.8.1 merge](https://github.com/Smoket
 | N held | Moving helm or open engine hatch | Monitor a working station. The first eligible operator retains the station while holding the control. |
 | E then B | Stern service hatch | [Pull the weed off a fouled intake](Repairs.md). E opens the hatch. Throttling back also cools the engine. Watch for a half-speed redline. |
 | B | At either rail | Hook the orange test buoy near the inlet at world X 6, Z −12. Its baseline reach is 2.5 m. This empty buoy exercises hook reach once per trip without generating a catch. |
-| V held | With mic enabled | Crew radio replaces proximity audio. |
+| V held | With mic enabled | Crew radio replaces proximity audio. Sailing alone, a tap orders the [hired deckhand](Deckhand.md). |
 | F1 | At sea | Enable or disable capture, mute individual speakers or set playback volume. F3 toggles diagnostics. |
 | F2, F4, F5 | Host practice | [Preview recovery or exercise the storm](Recovery.md#run-the-sequence). Practice cannot award company XP or spend cash. |
 

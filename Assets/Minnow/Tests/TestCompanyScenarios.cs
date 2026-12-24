@@ -58,7 +58,7 @@ namespace Minnow
                 real.Join(Guid.NewGuid(),"Skipper",1);
                 var fishing=default(Fishery);
                 Check(!real.TestMoney(1,1) && !real.TestGear(Installation.Net,true) && !real.TestCrew() && !real.TestDay(1,2) &&
-                    !real.TestTime(50,ref fishing) && !real.Depart(1,real.Book.Revision) && real.Book.Cash==200 && !real.Book.Crewed,"real company untouched");
+                    !real.TestTime(50,ref fishing) && real.Book.Cash==200 && real.Book.Alone,"real company untouched");
             }
         }
         static void TestCompanyDays()
