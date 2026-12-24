@@ -97,6 +97,6 @@ The size of a fish comes from which fish it is: its school and its place there, 
 
 ## Checks
 
-`FishSizes`, `FishFreshness`, `FishTub`, `FishColours`, `FishAirborne` and `FishLook` in Tests/FishMarkScenarios.cs, and `NetHands` for the guest's copy. `Tools/Loft` lays four of the painted mackerel and both pollock in the tray, in five mixes of sizes up to the largest, and closes the lid over them.
+`FishSizes`, `FishFreshness`, `FishTub`, `FishColours`, `FishAirborne` and `FishLook` in Tests/FishMarkScenarios.cs, and `NetHands` for the guest's copy. `Tools/Loft` lays four of the painted mackerel, with the reach of a pollock, in the tray, in five mixes of sizes up to the largest, and closes the lid over them.
 
 **Generate Sea Trial again**, because the tray and the ice chest are new.
