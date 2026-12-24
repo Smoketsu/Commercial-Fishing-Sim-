@@ -23,6 +23,7 @@ namespace Minnow
         float strainerOpen;     // How far the strainer's flap and lid are open, 0 to 1.
         float strainerFill=1;   // How far the water stands in its basket, 0 to 1.
         int foulSeen;           // Instruments.Blocked in the last frame, to notice a new clog.
+        float weedMovedAt=-9;   // Time.time when weed was last part way out, so a slipped hook doesn't shut the lid for the rest of the crew.
         readonly float[] strandOut=new float[Weed.Strands]; // How far each strand is on its way from the basket to the grate, 0 to 1.
         Texture2D hookArc;      // The half circle the hook turns through.
         readonly Texture2D[] boltRings=new Texture2D[Plate.Tight+1]; // A bolt's ring at each tightness.
@@ -151,8 +152,9 @@ namespace Minnow
             // off, each strand comes out and lands beside it. Then the valve opens, water fills the basket and it all closes again.
             float dt=Time.deltaTime;
             bool blocked=p.Blocked!=0;
-            if(p.Blocked!=foulSeen){if(blocked)System.Array.Clear(strandOut,0,Weed.Strands);foulSeen=p.Blocked;}
-            bool open=clearing || blocked && p.Clear!=0 || !blocked && strainerOpen>0 && strainerFill<1;
+            if(p.Blocked!=foulSeen){if(blocked){System.Array.Clear(strandOut,0,Weed.Strands);weedMovedAt=-9;}foulSeen=p.Blocked;}
+            if(p.Clear!=0)weedMovedAt=Time.time;
+            bool open=clearing || blocked && Time.time-weedMovedAt<3 || !blocked && strainerOpen>0 && strainerFill<1;
             strainerFill=Mathf.MoveTowards(strainerFill,blocked?0:1,dt*.8f);
             strainerOpen=Mathf.MoveTowards(strainerOpen,open?1:0,dt*1.25f);
             var turned=Quaternion.Euler(-90*Mathf.Clamp01(strainerOpen*4)*(1-Mathf.Clamp01(strainerFill*4)),0,0); // The valve's lever: across the pipe is shut.
