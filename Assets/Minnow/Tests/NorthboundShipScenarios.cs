@@ -57,6 +57,16 @@ namespace Minnow
             Reach("the foredeck",new V(0,NorthboundHull.Fore,13),.4f);Reach("the engine room",NorthboundHull.Service,.4f);
             foreach(var f in new[]{Fixture.Helm,Fixture.Chart,Fixture.Lamp,Fixture.Ring,Fixture.Hatch})
                 Check(floor.Any(p=>Deck.Nearby(p,Mode.Deck,0)==f),"no way to the "+f);
+            // The sea is hidden from an eye in her closed rooms only, and that eye is always inside the walls that show it again in doors and windows.
+            foreach(var p in floor)
+            {
+                if(NorthboundHull.InHold(p))continue; // There it is hidden by the feet.
+                var eye=p+V.UnitY*1.62f;bool room=NorthboundHull.Room(eye);
+                Check(!room || NorthboundHull.Indoors(p),"sea hidden on deck at "+p);
+                Check(room || !NorthboundHull.Indoors(p+V.UnitZ*.4f) || !NorthboundHull.Indoors(p-V.UnitZ*.4f),"sea shown in a room at "+p); // A doorway is neither.
+                float z=eye.Z+NorthboundHull.Mid;var w=NorthboundHull.SeaWalls;int box=z<20?0:1; // House or forecastle.
+                Check(!room || eye.X>w[box,0]+.2f && eye.X<w[box,1]-.2f && z>w[box,2]+.2f && z<w[box,3]-.2f && eye.Y>w[box,4] && eye.Y<w[box,5],"eye outside the sea walls at "+p);
+            }
             Check(floor.Any(p=>(Danger.Nearby(p)&1)!=0) && floor.Any(p=>(Danger.Nearby(p)&2)!=0),"both seams can be reached");
             void Stands(string what,V p)=>Check(!Deck.Blocked(p,1.78f,0) && MathF.Abs(Deck.Floor(p)-p.Y)<.01f,"nobody can stand at "+what);
             for(int i=0;i<6;i++)Stands("spawn "+i,Deck.Spawn(i));
