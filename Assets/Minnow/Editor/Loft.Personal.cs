@@ -6,7 +6,8 @@ namespace Minnow.Editor
 {
     internal sealed partial class Loft
     {
-        // All pieces are secured to the boat. No simulated cargo, colliders or grab prompts.
+        // No colliders or grab prompts. The mug and the flask are groups of their own, because LooseProps lets them slide and
+        // fall in a storm. All other pieces are secured to the boat.
         void PersonalEffects()
         {
             Start("Bridge keepsakes");
@@ -54,6 +55,7 @@ namespace Minnow.Editor
             void Band(string metal,float a,float b,float r,float end=-1)
                 =>Pipe(metal,f+a*Y,f+b*Y,r,32,end);
             Band(Dark,0,.042f,.069f);
+            Start("Vacuum flask",f+.042f*Y);
             Band("386458",.042f,.272f,.058f);
             Band("386458",.272f,.294f,.058f,.043f);
             Band(Alloy,.294f,.31f,.044f);
@@ -69,14 +71,17 @@ namespace Minnow.Editor
 
         void Coffee()
         {
+            current=Parts["Bridge keepsakes"]; // The mug's pad and ring stay on the console.
             V basePoint=P(-.562f,1.07f,3.567f);
             Pipe(Rubber,basePoint,basePoint+.012f*Y,.07f,32);
             V cup=basePoint+.012f*Y;
             foreach(int s in Sides)
                 Pipe(Steel,cup+s*.06f*X,cup+s*.06f*X+.021f*Y,.005f);
             Hoop(Alloy,cup+.021f*Y,X,Z,.06f,.004f);
-            Pipe(White,cup,cup+.094f*Y,.05f,40,.053f);
+            Start("Coffee",cup); // Hidden once the mug has fallen over.
             Pipe("391F13",cup+.094f*Y,cup+.095f*Y,.051f,40);
+            Start("Coffee mug",cup);
+            Pipe(White,cup,cup+.094f*Y,.05f,40,.053f);
             // Thin open lip above the coffee, with a rolled enamel edge.
             V Rim(int k)=>P(Sin(k*PI/20),0,-Cos(k*PI/20));
             for(int k=0;k<40;k++)
