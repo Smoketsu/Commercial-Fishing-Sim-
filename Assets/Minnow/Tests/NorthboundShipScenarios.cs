@@ -68,6 +68,10 @@ namespace Minnow
                 Check(!room || eye.X>w[box,0]+.2f && eye.X<w[box,1]-.2f && z>w[box,2]+.2f && z<w[box,3]-.2f && eye.Y>w[box,4] && eye.Y<w[box,5],"eye outside the sea walls at "+p);
             }
             Check(floor.Any(p=>(Danger.Nearby(p)&1)!=0) && floor.Any(p=>(Danger.Nearby(p)&2)!=0),"both seams can be reached");
+            // Whoever steps off the side of the engine stair gets out of the port passage again on foot.
+            var lost=new Sailor{Id=1,Mode=Mode.Deck,Pos=NorthboundHull.PortSeam};var still=Ship(V.Zero);
+            for(int t=0;t<400 && lost.Pos.Y<-.1f;t++)Motor.Step(ref lost,new Command{X=lost.Pos.Z<-9?Math.Clamp((-1.68f-lost.Pos.X)*9,-1,1):0,Z=lost.Pos.Y>-2.8f?-1:1},still,still,sea,0);
+            Check(lost.Mode==Mode.Deck && MathF.Abs(lost.Pos.Y)<.1f,"trapped in the port passage at "+lost.Pos);
             void Stands(string what,V p)=>Check(!Deck.Blocked(p,1.78f,0) && MathF.Abs(Deck.Floor(p)-p.Y)<.01f,"nobody can stand at "+what);
             for(int i=0;i<6;i++)Stands("spawn "+i,Deck.Spawn(i));
             Stands("the helm",Deck.Pilot);Stands("the landing",Deck.Landing);

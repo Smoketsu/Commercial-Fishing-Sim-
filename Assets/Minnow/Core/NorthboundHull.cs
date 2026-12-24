@@ -18,6 +18,7 @@ namespace Minnow
         public const float Bridge=3.15f;             // Bridge deck.
         public const float Rail=1.1f;                // Jump higher than this above a weather deck to go over the side.
         const float step=.35f;                       // Tallest ledge the feet follow in one tick.
+        const float mount=.52f;                      // The same for whoever stands below the engine stair, see Reach.
         const float headroom=.75f;                   // How far the feet can leave an indoor deck before the head hits the next.
         // How she floats and drives. Vessel.Drive and the stability check use the same numbers.
         public const float DryKg=380000;             // Empty weight. Trial value: hull volume at her marked waterline, less fuel and stores.
@@ -112,6 +113,9 @@ namespace Minnow
             }
             return data;
         }
+        // Tallest ledge the feet follow at p. The engine stair closes the port passage at its foot, and its lowest tread is .48 up from there.
+        // Without this, someone who ran off the side of the stair could never leave that passage.
+        static float Reach(V p)=>p.Y<Low+.05f && p.X>-2 && p.X<-1.2f && p.Z+Mid>8.4f && p.Z+Mid<8.56f?mount:step;
         // The deck at or below the feet, or NaN where nobody can stand. Someone falling past the edge of a hatch does
         // not see the deck underneath: they must come within a step of it first.
         static float Footing(V p)
@@ -140,7 +144,7 @@ namespace Minnow
                     h=r[b,1]+(r[b,3]-r[b,1])*Math.Clamp((p.Z+Mid-r[b,0])/(r[b,2]-r[b,0]),0,1);
                     if(Storey(p)<=r[b,3])least=Low; // An open stairwell, unless it belongs to a storey below.
                 }
-                if(h<=p.Y+step)return h>=least?h:float.NaN;
+                if(h<=p.Y+Reach(p))return h>=least?h:float.NaN;
             }
             return float.NaN;
         }
@@ -171,7 +175,7 @@ namespace Minnow
             if(inside || p.Y<deck+Rail && Supported(p))
             {
                 float h=Footing(p);
-                return float.IsNaN(h) || p.Y<h-step || inside && p.Y>h+headroom;
+                return float.IsNaN(h) || p.Y<h-Reach(p) || inside && p.Y>h+headroom;
             }
             foreach(var block in Blocks)if(block.Contains(p,.25f,1.78f))return true;
             return false;

@@ -10,7 +10,7 @@ namespace Minnow.Longline
     // They use the real crew, stock and line rules. Only the hull is a stand-in for the Unity Rigidbody.
     public static class DeckKitScenarios
     {
-        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,HalibutGoBack,SoundingTrip,NoGround,Trouble,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets,Lesson};
+        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,HalibutGoBack,SoundingTrip,NoGround,Trouble,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets,Lesson,HiredHand};
         public static Action<string> Log=_=>{}; // Optional sink for measured numbers.
         static void Check(bool ok,string what){if(!ok)throw new Exception("Deck kit: "+what);}
 
@@ -607,6 +607,30 @@ namespace Minnow.Longline
             foreach(var step in lesson.Steps)
                 Check(step.Goal.Split(' ').Length<=5 && (step.Fact==null || step.Fact.Split(' ').Length<=8),"too long: "+step.Goal);
             Log("Tutorial: "+log);
+        }
+
+        // The hired deckhand sets, hauls and ices one line while the captain steers, and holds nothing of it when told to stop.
+        static void HiredHand()
+        {
+            var b=new Boat(BottomGround.All[0].Point-Soundings.Unit(40)*24,40);b.W.Leave(2);
+            int slot=b.W.Join(Deckhand.Id);b.Helm(1);
+            var hand=new Deckhand(b.W,slot){Line=new LineHand(b.Kit)};var helm=new LineCrew();int tick=0;
+            Check(hand.Next=="Work the longline","rods first");
+            void Go()
+            {
+                b.Keys[0].Seq=++tick;b.Keys[slot]=hand.Step(tick,b.H.Pose);
+                (b.W.Throttle,b.W.Rudder)=helm.Helm(b.H.Pose,b.Kit.Gear,40);b.Step();
+            }
+            hand.Order();
+            for(int i=0;i<30000 && b.Kit.Gear.Stage!=Stage.Haul;i++)Go();
+            Check(b.Kit.Gear.Stage==Stage.Haul,"line set, soaked and picked up, now "+b.Kit.Gear.Stage+" "+hand.Doing);
+            for(int i=0;i<500 && b.Kit.Gear.Driver!=slot+1;i++)Go();
+            hand.Order();for(int i=0;i<200;i++)Go();
+            Check(hand.Doing=="Standing by" && b.Kit.Gear.Driver==0 && b.Kit.Gear.Carry(slot+1)==null,"stops in the middle of a haul: "+hand.Doing);
+            hand.Order();hand.Order();                // Rods, then the line again.
+            for(int i=0;i<40000 && hand.Next!="Work the longline";i++)Go();
+            Log($"hired deckhand: one line in {tick/3000f:F1} min, {b.Kit.Cod} cod, {b.Kit.Halibut} halibut");
+            Check(b.Kit.Gear.Epoch==2 && b.Kit.Gear.Stage==Stage.Rack,"a fresh line lies in the tubs, "+b.Kit.Gear.Stage);
         }
     }
 }

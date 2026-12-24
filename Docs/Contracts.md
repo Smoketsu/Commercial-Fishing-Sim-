@@ -18,6 +18,8 @@ Contract one is always the same. From contract two, the game writes three offers
 
 Every sale counts toward the quota, whichever fish the buyer asked for.
 
+A player who sails alone with the [hired deckhand](Deckhand.md) gets the same offers and quotas as a crew of two.
+
 The desk keeps the offers made when the last contract was cleared, so buying gear does not reshuffle them. An offer the company can no longer fish, for example after spending the money it needed, gives way to a new one. The new one then stays too, with its days, weather and quota, while the crew goes on shopping.
 
 Some offers need gear the company does not own yet. The captain buys it first and signs then. The host refuses the signature until the gear is there.

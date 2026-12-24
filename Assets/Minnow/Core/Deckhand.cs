@@ -18,6 +18,7 @@ namespace Minnow
         readonly int slot;                        // Its crew slot, 0 to 5.
         readonly Footpath path;                   // Finds the way round the deck.
         public bool Working=true;                 // The player wants it to work the gear. It sees to leaks and weed either way.
+        bool onLine;                              // It works the longline. Otherwise it fishes with a rod while that kit is aboard.
         public string Doing {get;private set;}="";// What it is doing now, in a few words for the screen.
         int wait;                                 // Ticks until its next press.
         int click;                                // Counts its presses on the bigger boats, which ignore a number they have seen.
@@ -28,6 +29,16 @@ namespace Minnow
         // w: the boat. slot: the crew slot that Watch.Join gave it.
         public Deckhand(Watch w,int slot){this.w=w;this.slot=slot;path=new Footpath(w);}
         Sailor Self=>w.Crew[slot];
+
+        // The player's one order. It switches between work and standing by. With the longline aboard there is one more step: rods, then the line.
+        public void Order()
+        {
+            if(Line!=null && Working && !onLine)onLine=true;
+            else if(Working)Working=onLine=false;
+            else Working=true;
+        }
+        // What that order would do now, in a few words for the screen.
+        public string Next=>Line!=null && Working && !onLine?"Work the longline":Working?"Stand by":Net!=null?"Work the net":"Back to work";
 
         // One tick of input for its crew slot. Call before Watch.Tick. seq: input number. hull: the boat now.
         public Command Step(int seq,Frame hull)
@@ -60,7 +71,7 @@ namespace Minnow
         {
             var self=Self;
             if(MathF.Abs(self.Pos.Y-at.Y)<.6f && Footpath.Range(self.Pos,at)<=near)return true;
-            if(path.Step(ref cmd,self,at) is V foot)Climb(ref cmd,foot);
+            if(path.Step(ref cmd,self,at,near) is V foot)Climb(ref cmd,foot);
             return false;
         }
         // Uses the inside ladder it stands at. foot: its standing place there.
@@ -98,13 +109,16 @@ namespace Minnow
         {
             var water=w.Risk.Water;ref var self=ref w.Crew[slot];
             bool danger=w.Risk.Enabled!=0 && w.Risk.End==Loss.None;
-            if(water.Holes==0 && self.Patch!=0)self.Patch=0;            // Somebody else shut the last seam. The spare patch goes back.
+            // Seams it can mend. The Northbound's engine stair shuts off her port seam, so there it only keeps the pump running, which holds one leak.
+            // shortcut: it never mends that seam, let it once people can walk there
+            int open=water.Holes & (Deck.Boat==Boat.Northbound?Bilge.Starboard:3);
+            if(open==0 && self.Patch!=0)self.Patch=0;                   // Somebody else shut the last seam. The spare patch goes back.
             if(water.Total==0 && water.Pump==0)pumping=false;
-            bool leak=danger && water.Holes!=0,wet=danger && water.Total>0 && water.Pump==0,dry=pumping && water.Pump!=0 && water.Total==0 && water.Holes==0;
+            bool leak=danger && open!=0,wet=danger && water.Total>0 && water.Pump==0,dry=pumping && water.Pump!=0 && water.Total==0 && water.Holes==0;
             if(!leak && !wet && !dry && w.Readings.Blocked==0)return false;
             Doing=leak?"Mending the hull":wet || dry?"At the bilge pump":"Clearing the engine intake";
             if(!FreeHands(ref cmd))return true;
-            bool bare=w.Readings.Bare(water) && self.Patch==0;          // A seam still wants a patch, and it has none.
+            bool bare=self.Patch==0 && ((open&Bilge.Port)!=0 && w.Readings.Plate(Bilge.Port)==0 || (open&Bilge.Starboard)!=0 && w.Readings.Plate(Bilge.Starboard)==0); // A seam still wants a patch, and it has none.
             if(!leak || water.Pump==0 || bare)
             {
                 if(!Go(ref cmd,Deck.Hatch,.4f))return true;
@@ -125,8 +139,8 @@ namespace Minnow
                 }
                 return true;
             }
-            int side=water.Open(Bilge.Port)?Bilge.Port:Bilge.Starboard; // The seam it works at: one without a plate while it carries a patch.
-            if(water.Holes==3 && (self.Patch!=0?w.Readings.Plate(side)!=0:w.Readings.Plate(side)==0))side=3-side;
+            int side=(open&Bilge.Port)!=0?Bilge.Port:Bilge.Starboard; // The seam it works at: one without a plate while it carries a patch.
+            if(open==3 && (self.Patch!=0?w.Readings.Plate(side)!=0:w.Readings.Plate(side)==0))side=3-side;
             if(!Go(ref cmd,Danger.Seam(side),.5f))return true;
             Look(ref cmd,Danger.Seam(side)+V.UnitX*(side==Bilge.Port?-.5f:.5f)+V.UnitY*.5f);
             int plate=w.Readings.Plate(side);
@@ -164,13 +178,14 @@ namespace Minnow
         internal static float Range(V a,V b)=>MathF.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Z-b.Z)*(a.Z-b.Z));
 
         // Turns cmd into a step towards at. Returns the ladder to use when the way goes on up or down it, else null. self: the walker now.
-        internal V? Step(ref Command cmd,Sailor self,V at)
+        // near: how close to it will do, metres.
+        internal V? Step(ref Command cmd,Sailor self,V at,float near)
         {
             var now=(Deck.Boat,w.Fitted,w.Cargo,Deck.Boat==Boat.BlueHeron && HeronHull.Bagged);
             if(now!=deck){deck=now;floor.Clear();goal=new V(99);}
             if(rest>0)rest--;
             bool lost=route.Count==0 || Range(self.Pos,route[0])>.6f && MathF.Abs(self.Pos.Y-route[0].Y)<1; // Off the route.
-            if(Range(goal,at)>.08f || MathF.Abs(goal.Y-at.Y)>.6f || lost && rest==0){goal=at;route=Find(self.Pos,at);rest=route.Count==0?50:10;}
+            if(Range(goal,at)>.08f || MathF.Abs(goal.Y-at.Y)>.6f || lost && rest==0){goal=at;route=Find(self.Pos,at,near);rest=route.Count==0?50:10;}
             while(route.Count>1 && Range(self.Pos,route[0])<.16f && MathF.Abs(self.Pos.Y-route[0].Y)<1)route.RemoveAt(0);
             if(route.Count==0)return null;        // No way there now.
             V to=route[0]-self.Pos;
@@ -192,12 +207,20 @@ namespace Minnow
             if(Deck.Supported(p))
             {
                 float f=Deck.Floor(p);
-                if(MathF.Abs(f-y)<.4f){p.Y=f;if(!Deck.Blocked(p,1.78f,w.Cargo) && !Rigging.Blocked(w.Fitted,p,1.78f))h=f;}
+                if(MathF.Abs(f-y)<.4f)
+                {
+                    p.Y=h=f;
+                    for(int k=0;k<4;k++)          // A little room all round, because it never walks exactly from point to point.
+                    {
+                        var q=p+new V(k%2==0?.04f:-.04f,0,k<2?.04f:-.04f);
+                        if(Deck.Blocked(q,1.78f,w.Cargo) || Rigging.Blocked(w.Fitted,q,1.78f))h=float.NaN;
+                    }
+                }
             }
             return floor[key]=h;
         }
-        // Shortest way from one place to another. Empty when there is none.
-        List<V> Find(V from,V to)
+        // Shortest way from one place to within near metres of another, which may be inside something solid. Empty when there is none.
+        List<V> Find(V from,V to,float near)
         {
             (int x,int z,int y) Key(V p)=>((int)MathF.Round(p.X/Cell),(int)MathF.Round(p.Z/Cell),(int)MathF.Round(p.Y));
             var start=Key(from);var end=Key(to);
@@ -208,6 +231,7 @@ namespace Minnow
             while(open.Count>0 && !found)
             {
                 var c=open.Dequeue();var here=came[c].at;
+                if(Range(here,to)<=near*.8f && MathF.Abs(here.Y-to.Y)<.6f){end=c;break;}
                 void Reach((int,int,int) next,V p)
                 {
                     if(came.ContainsKey(next))return;
@@ -224,7 +248,7 @@ namespace Minnow
                     if(MathF.Abs(here.Y-rungs[i].Y)<.5f && Range(here,rungs[i])<.15f)Reach(Key(rungs[i^1]),rungs[i^1]);
             }
             var way=new List<V>();
-            if(!found)return way;
+            if(!found && !came.ContainsKey(end))return way;
             for(var c=end;c!=start;c=came[c].last)way.Add(came[c].at);
             way.Reverse();if(way.Count==0)way.Add(to);
             return way;

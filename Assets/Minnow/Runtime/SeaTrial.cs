@@ -309,6 +309,7 @@ namespace Minnow
                 RunBoard();
                 StowLine(false);StowHaul(false);StowSquid(false);StowTuna(false);StowShip(); // Full boxes only. StowLast closes part-full ones once the day is over.
                 FreezeTrip();
+                StepHand(pose);
                 sim.Tick(commands,previous,pose,ocean);
                 StepJunk(previous,pose);
                 StepLine(pose);StepHaul(pose);StepSquid(pose);StepTuna(pose);StepTutorial(pose);

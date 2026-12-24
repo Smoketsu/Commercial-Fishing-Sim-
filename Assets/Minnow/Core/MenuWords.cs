@@ -70,7 +70,7 @@ namespace Minnow
             groups.Add(("Trouble",new[]{"P  Bilge pump","T  Take a patch","LMB  Tighten bolts","B  Clear the intake"}));
             if(ice)groups.Add(("Ice",new[]{"E  Take the mallet","R  Take the pusher","Hold LMB  Swing or push","G  Put it down"}));
             if(power)groups.Add(("Power board",new[]{"U  Use","Y  Select","J  Release","K  Stop"}));
-            groups.Add(("Crew",new[]{"V  Radio","MMB  Point, hold for orders","E  Pull up a crewmate","I  Take a break","L  Rock paper scissors","Tab  Money and catch"}));
+            groups.Add(("Crew",new[]{"V  Radio, or deckhand","MMB  Point, hold for orders","E  Pull up a crewmate","I  Take a break","L  Rock paper scissors","Tab  Money and catch"}));
             return groups;
         }
     }

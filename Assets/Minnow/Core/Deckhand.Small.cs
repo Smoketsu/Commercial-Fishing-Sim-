@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // Tin Minnow's gear: rods, the net, squid and tuna. The longline lives in its own assembly, so SeaTrial.Deckhand.cs works that one through Line.
+    // Tin Minnow's gear: rods, the net, squid and tuna. The longline lives in its own assembly, so it works that one through Line, see LineHand.
     public sealed partial class Deckhand
     {
         public NetHaul Net;                       // The net's catch while the net is fitted, else null.
@@ -16,12 +16,10 @@ namespace Minnow
         // The longline as the deckhand uses it.
         public interface ILine
         {
-            // Works the line for a tick. False when there is nothing to do at it now. seq: input number. slot: its crew slot. hull: the boat.
+            // Works the line for a tick. False once the set is hauled, iced and stowed. seq: input number. slot: its crew slot. hull: the boat.
             bool Step(int seq,int slot,Watch w,Frame hull,ref Command cmd);
             // Lets go of the hauler and puts down any fish. True once it holds nothing of the line's.
             bool Free(int slot,Watch w);
-            // The line has been set and hauled and every fish is iced, or it was never started.
-            bool Idle {get;}
         }
 
         void Small(ref Command cmd)
@@ -29,7 +27,14 @@ namespace Minnow
             if(Net!=null)NetSet(ref cmd);
             else if(Squid!=null)Jig(ref cmd);
             else if(Tuna!=null)BigFish(ref cmd);
-            else Rods(ref cmd);
+            else if(Line!=null && onLine)LongLine(ref cmd);
+            else if(Line==null || Line.Free(slot,w))Rods(ref cmd);
+        }
+        // One set of the longline while the player steers. Then it takes up a rod again.
+        void LongLine(ref Command cmd)
+        {
+            if(w.Fishing.Owned(Id)>=0 || w.Fishing.Hold.Carrier==Id){FreeHands(ref cmd);return;} // The rod first.
+            Doing="Working the longline";onLine=Line.Step(seq,slot,w,hull,ref cmd);
         }
         // Lets go of the gear of this file. True once it holds none of it.
         bool FreeGear(ref Command cmd)
@@ -68,7 +73,7 @@ namespace Minnow
             if(box.Carrier==Id)
             {
                 Doing="Stowing a box";
-                if(Go(ref cmd,Aside(Deck.Pad(box.Slots)),.4f) && Ready())w.FishRequest(Id,FishAction.Stow,-1,box.Revision,hull);
+                if(Go(ref cmd,Aside(Deck.Pad(box.Slots))) && Ready())w.FishRequest(Id,FishAction.Stow,-1,box.Revision,hull);
                 return;
             }
             int loose=fish.ClosestFish(Self.Pos,w.Cargo);  // A fish flapping on the deck.
@@ -93,7 +98,7 @@ namespace Minnow
             if(Go(ref cmd,Deck.Casting(best)) && Ready())w.FishRequest(Id,FishAction.Take,best,fish.At(best).Revision,hull);
         }
         // Stands beside a pad rather than on a box that may lie there. pad: deck metres.
-        static V Aside(V pad)=>new V(0,0,pad.Z);
+        static V Aside(V pad)=>new V(MathF.Sign(pad.X)*.3f,0,pad.Z);
         // At the ice chest with the lid open. Walks there and opens it first.
         bool AtChest(ref Command cmd)
         {
@@ -251,7 +256,7 @@ namespace Minnow
         void BigFish(ref Command cmd)
         {
             var s=TunaState.From(Tuna,w,hull,seq,0);int me=slot+1; // me: its crew slot as the state counts them.
-            V rail=TunaRig.Held(s.Socket);rail=new V(MathF.Sign(rail.X)*1.88f,0,rail.Z); // Beside the fish.
+            V rail=TunaRig.Held(s.Socket);rail=new V(MathF.Sign(rail.X)*1.88f,0,rail.Z); // Beside the fish. A throw counts from 1.8 m out, so it walks up to .06 m of this.
             bool rod=s.Winds(slot),was=pressed;pressed=false;
             void Ask(TunaAct act,int n=0){if(Ready())Tuna.Request(Id,act,n);}
             bool Press(ref Command c,Buttons b){if(was)return false;c.Keys=b;pressed=true;return true;}
@@ -292,15 +297,15 @@ namespace Minnow
                     if(s.Harpooner!=0 && s.Harpooner!=me){Doing="You have the harpoon";return;}
                     if(rod){Ask(TunaAct.Rod,s.Socket);return;}
                     if(s.Harpooner==0){if(Go(ref cmd,TunaRig.RackFeet,.4f))Ask(TunaAct.Harpoon);return;}
-                    if(!Go(ref cmd,rail))return;
+                    if(!Go(ref cmd,rail,.06f))return;
                     V d=V.Normalize(TunaRig.Shoulder(s.At)-(Self.Pos+V.UnitY*SortTable.Eye));
                     cmd.Yaw=MathF.Atan2(d.X,d.Z)*57.29578f;cmd.Pitch=MathF.Asin(-d.Y)*57.29578f;
                     if(!s.Flying && Ready())Press(ref cmd,Buttons.Reel);
                     return;
-                case TunaStage.Dart:Doing="Gaffing a tuna";if(Go(ref cmd,rail)){Look(ref cmd,s.At);Ask(TunaAct.Gaff);}return;
-                case TunaStage.Gaffed:Doing="Roping a tuna";if(Go(ref cmd,rail)){Look(ref cmd,s.At);Ask(TunaAct.Rope);}return;
+                case TunaStage.Dart:Doing="Gaffing a tuna";if(Go(ref cmd,rail,.06f)){Look(ref cmd,s.At);Ask(TunaAct.Gaff);}return;
+                case TunaStage.Gaffed:Doing="Roping a tuna";if(Go(ref cmd,rail,.06f)){Look(ref cmd,s.At);Ask(TunaAct.Rope);}return;
                 case TunaStage.Roped:
-                    if(!s.Cut){Doing="Bleeding a tuna";if(Go(ref cmd,rail)){Look(ref cmd,s.At);Ask(TunaAct.Bleed);}return;}
+                    if(!s.Cut){Doing="Bleeding a tuna";if(Go(ref cmd,rail,.06f)){Look(ref cmd,s.At);Ask(TunaAct.Bleed);}return;}
                     if(s.Bled<1){Doing="Letting it bleed";Go(ref cmd,TunaRig.Gate);return;}
                     Doing="Hauling a tuna aboard";
                     if(!Go(ref cmd,TunaRig.Gate,.3f))return;

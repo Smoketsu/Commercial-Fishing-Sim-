@@ -61,6 +61,7 @@ namespace Minnow
                 if(k.f5Key.wasPressedThisFrame) Drill(true);
             }
             if(k.oKey.wasPressedThisFrame) CallTow();
+            if(k.vKey.wasPressedThisFrame) hand?.Order();
             var risk=latest.Risk;
             if(net.IsServer && sim.Path!=null && s.Mode==Mode.Helm && k.pKey.wasPressedThisFrame)
             {
