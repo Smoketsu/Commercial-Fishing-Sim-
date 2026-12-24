@@ -18,7 +18,7 @@ namespace Minnow
         public ushort Timer,SlackMm;
         public short DepthMm; // Negative when the mouth breaks the surface.
         public sbyte CrossPull;
-        public byte SwimYaw;
+        public byte SwimYaw; // Heading in the water. Once the fish is out of it, its grade instead, see Grade.
         // One byte shared by the presentation flags and the committed bite plan.
         byte signals;
         public byte Winding { get=>(byte)(signals&1); set=>signals=(byte)((signals&~1)|(value&1)); }
@@ -40,6 +40,7 @@ namespace Minnow
         public float Depth=>DepthMm*.001f;
         public float Pull=>CrossPull/127f;
         public float Heading=>SwimYaw*(360f/256);
+        public int Grade=>Handling?Math.Min((int)SwimYaw,2):0; // How far its freshness has dropped, see FishMark.
         public byte Tug, Bait;
         public RodPhase Phase;
         public bool Surge=>Phase==RodPhase.Fighting && new FishMove(this).Running;
@@ -64,7 +65,7 @@ namespace Minnow
         public ulong Carrier;
         // Packed: three bits for the fish in each latched box, 18 in all, and then one bit for each fish in the tub that is a pollock.
         public int Revision,Clock,Packed,StoredCents,FrozenCents,FirstLanding;
-        int a,b,c,d;
+        int a,b,c,d; // One fish in the tub each: the tick it left the water, and its size number from bit StampBits up. See Age and Mark.
         public int Escaped;
         // Six exact amounts in half-dollar units (the smallest grade step).
         ulong batches;
@@ -81,8 +82,19 @@ namespace Minnow
         public byte ReservedSlots;
         public bool Full=>Slots+ReservedSlots>=6;
         public bool Room=>!Full && Count<4 && Stage==Pack.Filling;
-        const int GradeTicks=12000;
-        int Price(int stamp)=>Clock-stamp>=2*GradeTicks ? 1250 : Clock-stamp>=GradeTicks ? 2000 : 2500;
+        const int GradeTicks=FishMark.GradeTicks;
+        const int StampBits=25;        // A stamp below this many bits leaves six for the size. That is a week of ticks.
+        // Ices the tub. From then on the stamps hold the grade instead of the tick, because it can't change any more.
+        public void Freeze()
+        {
+            FrozenCents=CurrentCents;
+            a=Settled(0);b=Settled(1);c=Settled(2);d=Settled(3);Stage=Pack.Iced;
+        }
+        int Settled(int i)=>i>=Count ? 0:Of(i)>>StampBits<<StampBits|FishMark.GradeOf(Age(i));
+        int Of(int i)=>i==0 ? a:i==1 ? b:i==2 ? c:d;
+        int Age(int i)=>Clock-(Of(i)&((1<<StampBits)-1));
+        public FishMark Mark(int i)=>new FishMark(Of(i)>>StampBits,Stage==Pack.Filling ? FishMark.GradeOf(Age(i)):Of(i)&3); // Size and freshness of fish i in the tub, 0 to 3.
+        int Price(int i)=>i>=Count ? 0:25*FishMark.Percent(FishMark.GradeOf(Age(i)));
         public int NextGradeTicks
         {
             get
@@ -91,23 +103,24 @@ namespace Minnow
                 int earliest=int.MaxValue;
                 for(int i=0;i<Count;i++)
                 {
-                    int age=Clock-(i==0 ? a:i==1 ? b:i==2 ? c:d);
+                    int age=Age(i);
                     if(age<2*GradeTicks) earliest=Math.Min(earliest,(age<GradeTicks ? GradeTicks:2*GradeTicks)-age);
                 }
                 return earliest==int.MaxValue ? -1:earliest;
             }
         }
         public int CurrentCents=>Stage!=Pack.Filling ? FrozenCents :
-            (Count>0?Price(a):0)+(Count>1?Price(b):0)+(Count>2?Price(c):0)+(Count>3?Price(d):0);
-        public void Land() => RecordLanding(Clock,false);
-        // Capture an already exposed net fish. Rod landings still stamp the current clock.
-        public void Land(int exposure,bool pollock=false)
+            Price(0)+Price(1)+Price(2)+Price(3);
+        public void Land() => RecordLanding(Clock,false,FishMark.Usual);
+        // Capture an already exposed net fish. Rod landings still stamp the current clock. size: its size number, see FishMark.
+        public void Land(int exposure,bool pollock=false,int size=FishMark.Usual)
         {
             if(!Room || exposure<0 || exposure>Clock) throw new ArgumentOutOfRangeException(nameof(exposure));
-            RecordLanding(exposure,pollock);
+            RecordLanding(exposure,pollock,size);
         }
-        void RecordLanding(int exposure,bool pollock)
+        void RecordLanding(int exposure,bool pollock,int size)
         {
+            exposure|=size<<StampBits;
             if(pollock) Packed|=1<<(18+Count);
             if(FirstLanding==0) FirstLanding=Math.Max(1,Clock);
             switch(Count) {case 0:a=exposure;break;case 1:b=exposure;break;case 2:c=exposure;break;case 3:d=exposure;break;}
@@ -130,6 +143,8 @@ namespace Minnow
         public Shoal Port,Starboard,Outer;
         public int TripSeed;
         public ulong Impacts;
+        // Size and freshness of the fish on rod or in hands r. Everybody works out the same size from the trip and the fish's number.
+        public FishMark Mark(Rod r)=>new FishMark(r.Fish==0 ? FishMark.Usual:FishMark.Roll(TripSeed,r.Fish),r.Grade);
         public Rod At(int n)=>n switch {0=>A,1=>B,2=>C,3=>D,4=>E,5=>F,_=>default};
         public int Owned(ulong id)
         {

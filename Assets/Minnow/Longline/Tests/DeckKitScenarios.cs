@@ -472,6 +472,7 @@ namespace Minnow.Longline
             // The crew must be able to clear that fish, or it blocks the chest and the next line.
             var s=b.Kit.Gear;var halibut=s.Hooks[0];var seen=new KitPacket();
             Check(seen.Read(KitPacket.Write(b.Kit,1)) && seen.Full,"guests are told there is no room");
+            Check(seen.Line.Hooks[0].Mark(0).Bits==halibut.Mark(s.Tick).Bits && seen.Line.Hooks[0].Told!=Hook.Unknown,"guests see the fish at its size");
             Check(KitGuide.Next(seen.Line,2,KitSpot.Chest,0,true,seen.Full)==Act.Drop &&
                 KitGuide.Hint(seen.Line,2,KitSpot.Chest,0,true,seen.Full,true,false).StartsWith("No room"),"prompt says no room");
             seen.Line.Stage=Stage.Done;Check(Tip(seen.Line,false,seen.Full)=="Clear the fish on the chest","tip says to clear the chest");

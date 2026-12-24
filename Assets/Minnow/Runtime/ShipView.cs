@@ -51,6 +51,7 @@ namespace Minnow
             var missing=System.Array.FindAll(GearNames,name=>!gear || !gear.Find(name));
             return missing.Length==0?null:string.Join(", ",missing);
         }
+        public readonly FishSights Sights=new FishSights(); // Fish the views have drawn in this frame.
         // Whether this scene has a detailed model. Views with simple shapes of their own ask first.
         internal bool HasGear(string name)=>gear && gear.Find(name);
         // Copies a detailed model from the holder. name: model name. parent: what it moves with.
@@ -80,7 +81,7 @@ namespace Minnow
             if(heron!=null)return;
             bool detailed=MissingGear()==null;                   // An older scene lacks some models, so her plain fittings stay.
             heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull,detailed);
-            heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;
+            heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;heron.Fish=Sights;
             if(detailed)Minnow.Heron.HeronFit.Place(AddGear,heron.Deck);
             heron.Deck.parent.gameObject.SetActive(false);       // Fit or Display places her first, then shows her.
             KeepLamp();

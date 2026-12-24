@@ -16,6 +16,9 @@ namespace Minnow.Heron
         readonly Transform bag,tie;         // The cod end, and the rope that ties it. Null in a scene without the model.
         readonly List<Transform> fish=new List<Transform>(); // One model for each slot of the deck, reused by the next bag.
         readonly List<StockKind?> kinds=new List<StockKind?>(); // The fish each of those models shows now. Null before the first.
+        readonly Transform[] bench=new Transform[HeronShip.PerBox]; // The fish of the next box, on the table or a bench.
+        MarketFish benchKind;               // The kind those models show now. 0 before the first.
+        readonly FishSights sights;
         readonly ShrimpView shrimp;         // Scoops of shrimp, and the sorting table while they lie on it.
         readonly bool[] placed=new bool[Minnow.Spill.SpillBed.Capacity]; // The slot held a fish in the last frame.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
@@ -29,10 +32,10 @@ namespace Minnow.Heron
 
         static readonly Vector3[] hoists={new Vector3(-2.95f,3.55f,1.85f),new Vector3(3.15f,4.1f,1.16f)}; // Where the lifting ropes leave the port power block and the starboard post.
 
-        // add: copies a detailed model by name, see ShipView.AddGear. deck: parent, the boat model. look: any lit material, for its shader when HDRP/Lit is missing.
-        public TrawlView(Transform deck,Material look,System.Func<string,Transform,Vector3,float,Transform> add)
+        // sights: where drawn fish are listed for the label over them, or null. add: copies a detailed model by name, see ShipView.AddGear. deck: parent, the boat model. look: any lit material, for its shader when HDRP/Lit is missing.
+        public TrawlView(Transform deck,Material look,System.Func<string,Transform,Vector3,float,Transform> add,FishSights sights=null)
         {
-            this.deck=deck;this.add=add;
+            this.deck=deck;this.add=add;this.sights=sights;
             root=NetRigView.Group(deck,"Trawl",Vector3.zero);
             Shader lit=Shader.Find("HDRP/Lit");
             if(!lit)lit=look.shader;
@@ -79,7 +82,7 @@ namespace Minnow.Heron
         {
             var t=w.Trawl;
             float near=1-Mathf.Exp(-16*Time.deltaTime); // Share of the way to a new place in this frame.
-            Net(w,t,sea);Bag(w,t);Deck(t,near);shrimp.Show(w,me,near);
+            Net(w,t,sea);Bag(w,t);Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);
             for(int n=0;n<2;n++)
             {
                 var p=t.Pushers[n];var tool=tools[n];
@@ -146,6 +149,43 @@ namespace Minnow.Heron
             if(tie)tie.gameObject.SetActive(!t.Open);
             hauled=true;
         }
+        // Fills one with the model of a dead fish on its side, its middle at the origin and its nose toward +Z. Whatever was in it goes.
+        void Shape(Transform one,StockKind kind)
+        {
+            foreach(Transform old in one)Object.Destroy(old.gameObject);
+            if(kind==ShrimpGround.Kind)shrimp.Scoop(one);
+            else if(kind!=StockKind.Pollock || !add?.Invoke(Region.Now.Rod==MarketFish.Pollock?"LooseAlaskaPollock":"LoosePollock",one,Vector3.zero,0))
+                add?.Invoke(kind==StockKind.Herring?"LooseHerring":"LooseMackerel",one,Vector3.zero,0); // Also a pollock, in a scene from before it had a model.
+        }
+        static float Long(StockKind kind)=>kind==StockKind.Pollock?.48f:kind==StockKind.Herring?.26f:.31f; // Length of those models, metres.
+        static float Thick(StockKind kind)=>kind==StockKind.Pollock?.036f:kind==StockKind.Herring?.018f:.025f; // Height of their middle above what they lie on, metres.
+        // Lists a fish that has just been placed, so that looking at it shows its size and freshness.
+        void Note(Transform one,StockKind kind,FishMark mark)
+        {
+            if(kind!=ShrimpGround.Kind)sights?.Add(one.TransformPoint(Z*(Long(kind)/2)),one.TransformPoint(-Z*(Long(kind)/2)),(MarketFish)(byte)kind,mark);
+        }
+        // The four fish of the next box, where HeronView would put its heap: on the sorting table, then the gutting bench, then the icing bench.
+        void Bench(HeronWatch w,HeronTrawl t)
+        {
+            var kind=(StockKind)(byte)t.BenchKind;
+            bool fresh=t.Bench.Count>0 && benchKind!=t.BenchKind && kind!=ShrimpGround.Kind; // Another kind than the last box.
+            if(fresh)benchKind=t.BenchKind;
+            for(int i=0;i<bench.Length;i++)
+            {
+                if(!bench[i]){bench[i]=NetRigView.Group(root,"Bench fish "+i,Vector3.zero);bench[i].gameObject.SetActive(false);}
+                var one=bench[i];
+                if(fresh)Shape(one,kind);
+                bool show=i<t.Bench.Count && kind!=ShrimpGround.Kind;
+                one.gameObject.SetActive(show);
+                if(!show)continue;
+                float size=t.Bench[i].Scale,up=Thick(kind)*size; // up: from the plate to its middle, metres.
+                // Side by side on the wide table. On the narrow edge of a bench two lie on two.
+                one.localPosition=w.Raw>0?new Vector3(-2.6f+.15f*i,.95f+up,5.1f+.03f*(i%2)):
+                    new Vector3(-2.15f+.14f*(i%2),.92f+up+(i<2?0:Thick(kind)*(t.Bench[i-2].Scale+.3f)),(w.Sorted>0?6.67f:8.17f)+(i<2?-.12f:.12f));
+                one.localRotation=Quaternion.Euler(0,i%2*8-4,0);one.localScale=Vector3.one*size;
+                Note(one,kind,t.Bench[i]);
+            }
+        }
         void Deck(HeronTrawl t,float near)
         {
             for(int i=0;i<fish.Count;i++)fish[i].gameObject.SetActive(false);
@@ -158,21 +198,18 @@ namespace Minnow.Heron
                     fish.Add(made);kinds.Add(null);made.gameObject.SetActive(false);
                 }
                 var one=fish[f.Slot];
-                bool herring=f.Kind==StockKind.Herring;
                 if(kinds[f.Slot]!=f.Kind)
                 {
-                    kinds[f.Slot]=f.Kind;
-                    foreach(Transform old in one)Object.Destroy(old.gameObject);
-                    if(f.Kind==ShrimpGround.Kind)shrimp.Scoop(one);
-                    else if(f.Kind!=StockKind.Pollock || !add?.Invoke(Region.Now.Rod==MarketFish.Pollock?"LooseAlaskaPollock":"LoosePollock",one,Vector3.zero,0))
-                        add?.Invoke(herring?"LooseHerring":"LooseMackerel",one,Vector3.zero,0); // Also a pollock, in a scene from before it had a model.
+                    kinds[f.Slot]=f.Kind;Shape(one,f.Kind);
                 }
                 float fall=f.Fall*HeronWatch.Dt; // Seconds since it went over the hatch.
-                var at=new Vector3(f.At.X,(herring?.018f:.025f)-4.905f*fall*fall,f.At.Y);
+                float size=f.Kind==ShrimpGround.Kind?1:f.Mark.Scale; // A scoop of shrimp is always the same.
+                var at=new Vector3(f.At.X,(f.Kind==StockKind.Herring?.018f:.025f)*size-4.905f*fall*fall,f.At.Y);
                 var way=Quaternion.Euler(130*fall,f.Yaw*Mathf.Rad2Deg,0);
                 // The next bag uses the slots again. A fish that is suddenly elsewhere is another fish.
                 float a=placed[f.Slot] && (one.localPosition-at).sqrMagnitude<1?near:1;
-                one.localPosition=Vector3.Lerp(one.localPosition,at,a);one.localRotation=Quaternion.Slerp(one.localRotation,way,a);
+                one.localPosition=Vector3.Lerp(one.localPosition,at,a);one.localRotation=Quaternion.Slerp(one.localRotation,way,a);one.localScale=Vector3.one*size;
+                if(f.Fall==0)Note(one,f.Kind,f.Mark);
                 one.gameObject.SetActive(true);seen.Add(f.Slot);
             }
             for(int i=0;i<placed.Length;i++)placed[i]=seen.Contains(i);

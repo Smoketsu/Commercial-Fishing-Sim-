@@ -577,6 +577,7 @@ namespace Minnow
             EyeMotion(self);
             Tipsy(self);
             DressCrew();
+            view.Sights.Clear();
             view.Show(display,Me,exterior,self);
             ShowLoose(contactFrame,stalled);
             ShowSlap();

@@ -169,7 +169,7 @@ namespace Minnow
             if(!IceOpen || !Fishery.AtIce(s.Pos,Cargo)) return false;
             if(action==FishAction.Ice && Fishing.Pending==0 && h.Stage==Pack.Filling)
             {
-                h.FrozenCents=h.CurrentCents;h.Stage=Pack.Iced;
+                h.Freeze();
             }
             else if(action==FishAction.Seal && h.Stage==Pack.Iced) h.Stage=Pack.Closed;
             else if(action==FishAction.Carry && h.Stage==Pack.Closed) h.Carrier=s.Id;

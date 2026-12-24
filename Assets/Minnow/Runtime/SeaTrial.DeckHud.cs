@@ -143,6 +143,7 @@ namespace Minnow
                     Harbor.Speed(latest.Hull)<Harbor.DockLimit(DockSkill)?"Buyer":$"Buyer, below {Harbor.DockLimit(DockSkill):0.#} kn",honey);
                 if(fish.Hold.Carrier==Me && fish.Hold.Slots<6)
                     PinWorld(display.Hull.World(Deck.Pad(fish.Hold.Slots)).U(),"Pad "+(fish.Hold.Slots+1),seaGlass);
+                FishTip();
                 OrderHud(w,h);if(!summary)HandHud(w,h,sonar);
                 if(captions && Time.unscaledTime<captionEnd)
                     Tile(w-334,h-64,316,40,caption,seaGlass,DeckIcon.Speaker,18);
@@ -151,6 +152,22 @@ namespace Minnow
                         (latest.Pranks==0?"Rescues only":"Crew pranks on")+"   ·   F1  Controls",seaGlass,DeckIcon.Check,17);
                 if(!wheel)CrewNames();
             }
+        }
+        int pickFish=-1;                    // Rod whose fish on deck R would pick up now, -1 for none. FishingPrompt sets it.
+        // Size and freshness over the fish this player looks at, or else the one R would pick up, or else those in their hands.
+        void FishTip()
+        {
+            int n=pickFish;pickFish=-1;
+            if(wheel)return;
+            string words=view.Sights.Read(eyes.transform,out var at,out int grade,out bool aimed); // at: where the words go. grade: see FishMark.
+            bool pick=!aimed && n>=0;
+            if(pick)
+            {
+                var r=latest.Fishing.At(n);var mark=latest.Fishing.Mark(r);
+                words=mark.Label(r.Pollock?MarketFish.Pollock:MarketFish.Mackerel);grade=mark.Grade;
+                at=display.Hull.World(r.Point).U()+Vector3.up*.17f;
+            }
+            if(words!=null)PinWorld(at,words,grade==0?seaGlass:grade==1?honey:signalRed,pick);
         }
         void CrewNames()
         {
