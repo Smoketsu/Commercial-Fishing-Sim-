@@ -261,6 +261,14 @@ namespace Minnow
                 byte[] data=TunaState.From(b.Rig,b.W,b.Hull,5,6).Write();var back=TunaState.Read(data);
                 Check(data.Length==TunaState.Bytes && back.Write().SequenceEqual(data) && back.Tick==5 && back.Sea==6,"a packet survives the trip");
             }
+            foreach(TunaStage stage in Enum.GetValues(typeof(TunaStage)))
+            {
+                bool lost=stage!=TunaStage.None && stage!=TunaStage.Deck; // A sale or the end of the day would lose this fish.
+                string sale=TunaGuide.Warn(stage,true,60000),end=TunaGuide.Warn(stage,false,TunaGuide.Soon);
+                Check(sale!=null==lost && end!=null==lost && (!lost || sale!=end),"warned before it is lost: "+stage);
+                Check(TunaGuide.Warn(stage,false,TunaGuide.Soon+1)==null && TunaGuide.Warn(stage,false,0)==null,"no warning early or in practice: "+stage);
+                if(lost)Check(sale.Split(' ').Length<=8 && end.Split(' ').Length<=8,"short warnings");
+            }
             Check(said.Count>35,said.Count+" different lines");
             Check(TunaState.Read(null)==null && TunaState.Read(new byte[50])==null,"a cut packet is refused");
         }

@@ -108,7 +108,7 @@ namespace Minnow
                     }
                     if(NetAboard && !rescue && !sealing)hint=NetHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=HaulHint(self,hint);
-                    if(dock==null && !rescue && !sealing)hint=TunaHint(self,SquidHint(self,hint));
+                    if((dock==null || saleHeld==0 && TunaNow?.Stage>TunaStage.None) && !rescue && !sealing)hint=TunaHint(self,SquidHint(self,hint));
                     if(dock==null && !rescue && !sealing)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
@@ -214,8 +214,9 @@ namespace Minnow
             }
             if(board.Lines==0 || !inside || !Harbor.Safe(f,DockSkill))return null;
             if(!board.Tied)return "M  Tie up";
-            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}     Let go to stop";
-            return Time.unscaledTime<cancelledUntil?"Sale stopped     Hold H  Try again":$"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}, end day     M  Cast off";
+            string lose=TunaNow is {} fish && TunaGuide.Over(fish.Stage)?", lose the tuna":null; // The sale goes ahead without it.
+            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{lose}     Let go to stop";
+            return Time.unscaledTime<cancelledUntil?"Sale stopped     Hold H  Try again":$"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{lose??", end day"}     M  Cast off";
         }
     }
 }

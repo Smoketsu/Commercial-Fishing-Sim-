@@ -167,6 +167,13 @@ namespace Minnow
             return null;
         }
 
+        public const int Soon=15000;          // Ticks before the day ends when the warning comes up, five minutes. Trial.
+        /// <summary>A fish that is on the line or beside the boat is lost with a sale or at the end of the day. One on deck is sold as it is.</summary>
+        public static bool Over(TunaStage stage)=>stage>TunaStage.None && stage<TunaStage.Deck;
+        /// <summary>The warning before such a fish is lost, or null. tied: the boat is at the buyer. clock: ticks left in the day, 0 or less without one.</summary>
+        public static string Warn(TunaStage stage,bool tied,int clock)=>
+            !Over(stage)?null:tied?"Get the tuna aboard before you sell":clock>0 && clock<=Soon?"Get the tuna aboard before the day ends":null;
+
         /// <summary>
         /// The one thing this player should do next, in up to eight words. slot: this player's crew slot, -1 for none. speed: the boat's, in knots.
         /// pilot: this player has the wheel. held: the anchor holds the boat.

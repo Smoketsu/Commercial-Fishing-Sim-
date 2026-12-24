@@ -132,6 +132,7 @@ namespace Minnow
             bool alarm=s.Stage==TunaStage.Fight && (s.Crossed || s.Loose || s.Strain>1); // The line is wearing now.
             if((self.Mode==Mode.Helm || self.Mode==Mode.Deck) && (!TipHidden || alarm))
                 Row(TunaGuide.Step(s,seat-1,latest.Pilot==Me,Harbor.Speed(latest.Hull),latest.Anchored==AnchorState.Holding),alarm?honey:seaGlass,DeckIcon.Fish);
+            if(TunaGuide.Warn(s.Stage,board!=null && board.Tied,latest.DayClock) is {} warning)Row(warning,honey,DeckIcon.Fish); // Also with tips off.
             if(summary){Row($"Packed  {s.Landed} of {TunaRig.Limit} tuna",seaGlass,DeckIcon.Ice);return;}
             switch(s.Stage)
             {

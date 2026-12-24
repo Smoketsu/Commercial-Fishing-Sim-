@@ -27,6 +27,7 @@ A day trip in Gull Inlet on Tin Minnow. The crew baits the water, hooks one gian
 - **Arms tire.** Spent arms bring in half. Let go and have someone else take the rod. It stands in a holder, so the fish stays on.
 - **A fast fish is worth more.** Four minutes from bite to ice costs a fifth of the price and eight minutes half, as with every fish. One that did not bleed out counts as four minutes older.
 - **Three a day** is the most a boat may keep.
+- **Get it aboard first.** A tuna still on the line or beside the boat is lost when you sell or the day ends. A warning comes up at the dock and in the last five minutes, and the sell prompt says so.
 - **Alone,** one person does it all: the rod waits in its holder while you steer or fetch the harpoon.
 
 One tuna sells for $600, a day's work, until prices are balanced. In practice: **Practice → TUNA**. It starts on a ground.
@@ -106,6 +107,10 @@ Screen and network:
 | --- | --- | --- |
 | `TunaState`, `Bytes` | TunaGuide.cs | The whole state in 68 bytes. Sent at once after a change, and ten times a second in between |
 | `TunaGuide.Find`, `Step` | TunaGuide.cs | The words in the middle of the screen with what E, R and G do, and the tip at the top right |
+| `TunaGuide.Over`, `Warn`, `Soon` = 15000 | TunaGuide.cs | Whether a sale or the end of the day would lose the fish, the warning about it, and how many ticks before the end it comes up |
+| `lose` | SeaTrial.DeckHud.cs | ", lose the tuna" in the sell prompt while a fish is over the side |
+| `OceanBench.Model.Pivot` | Tools/Checks | The anchor holds the model's origin, as in Unity, instead of her centre of mass |
+| `OceanBench.Anchored`: `knock`, `sea`, `load`, `angle`, `peak`, `over` | Tools/Checks | Measures the anchored boat in waves: rogue waves or not, which sea, how she is loaded, where the waves come from, her fastest speed in knots and the ticks above `Calm` |
 | `tuna`, `tunaSeen`, `TunaNow` | SeaTrial.Tuna.cs | The host's gear, the last state received, and that state when it belongs to this trip |
 | `tunaPractice`, `HostTunaTrial`, `TunaPracticeProtocol` = 376 | SeaTrial.Tuna.cs, SeaTrial.cs | The practice, starting it, and its network version |
 | `TunaOrderRpc`, `TunaChangeRpc`, `TunaMotionRpc` | CrewPeer.cs | An order to the host, a state that must arrive, and one that may be lost |
@@ -123,3 +128,23 @@ Screen and network:
 - There is no tutorial yet. The tips at the top right lead through the trip.
 - No sharks come for a hooked tuna, though real ones do. Every tuna is over the legal length.
 - A new tuna can bite in the same place at once. The school does not leave after a fight.
+
+## At anchor in waves
+
+`dotnet Tools/Checks/bin/Release/net8.0/Checks.dll anchored` puts the anchored boat in five seas with four loads and waves from eight sides. The bait washes away above 1.5 knots.
+
+| Sea | Fastest, waves only | With a rogue wave every 20 seconds |
+| --- | --- | --- |
+| Swell of 2 m | .08 kn | 1.42 kn |
+| Steep sea of 1.8 m | .26 kn | 1.55 kn |
+| Made-up swell, three sizes | .22, .46 and .57 kn | 1.50, 1.61 and 1.66 kn |
+
+She was above 1.5 knots for at most .01% of the time, so the rules use her speed as it is. This is a model of the boat, not Unity's water.
+
+## Still to see in Unity
+
+- **At anchor in waves:** the bait builds up, and the tuna stays beside the boat.
+- A guest with a slow connection throws the harpoon. The fish moves up to 1 m/s and the aim allows .45 m.
+- Two players swap on the rod, and the whole crew pulls on the tail rope.
+- The price in the report at the end of the day.
+- At the dock with a tuna tied alongside: the warning, the sell prompt, and hauling it aboard there.
