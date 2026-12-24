@@ -110,4 +110,4 @@ The longline earns less than its quota with two players as well. The rods make u
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks only Solo` runs the days above, `SoloRepairs` and `SoloContract`. `dotnet run -c Release --project Tools/Longline only HiredHand` runs the longline.
+`dotnet run -c Release --project Tools/Checks only Solo` runs the days above, `SoloBreaker`, `SoloRepairs` and `SoloContract`. `dotnet run -c Release --project Tools/Longline only HiredHand` runs the longline.

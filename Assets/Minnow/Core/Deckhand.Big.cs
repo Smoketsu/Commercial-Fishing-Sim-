@@ -190,6 +190,7 @@ namespace Minnow
                 for(int n=0;n<NorthboundShip.Baskets;n++)if(s.InWell(n)<0){Do(ref cmd,NorthboundHull.Well(n),CrabJob.Seat);return;}
                 return;
             }
+            if(!s.Power && w.Readings.Red==0){Doing="Resetting the breaker";Do(ref cmd,NorthboundHull.Service,CrabJob.Power);return;} // Before the pot, because the rail and the breaker are two places.
             if(s.Rail>=0)
             {
                 Doing="Working a pot";
@@ -197,10 +198,8 @@ namespace Minnow
                 Look(ref cmd,NorthboundHull.Launcher);
                 if(s.Context(slot,Self.Pos,false,false,out _)==CrabJob.Lead && Ready())w.CrabRequest(Id,++click,CrabJob.Lead,hull);
                 cmd.Keys=CrabCrew.Hold(s.Pose,true)|CrabCrew.Hold(s.Pose,false); // Alone at the rail it works both controls.
-                if(!s.Power && w.Readings.Red==0)Do(ref cmd,NorthboundHull.Service,CrabJob.Power);
                 return;
             }
-            if(!s.Power && w.Readings.Red==0){Doing="Resetting the breaker";Do(ref cmd,NorthboundHull.Service,CrabJob.Power);return;}
             if(s.Blocked){Doing="Clearing the return pipe";Do(ref cmd,NorthboundHull.Valve,CrabJob.Clear);return;}
             for(int n=0;n<NorthboundShip.Baskets;n++)
             {
