@@ -300,20 +300,22 @@ namespace Minnow
             }
             if(!chartOpen)RefreshPlot(false);
         }
-        MaterialPropertyBlock bridgePicture; // Puts the live chart on the Northbound's bridge screen.
-        // The live chart on the Northbound's bridge, for whoever stands there at sea. A dark screen for everybody else.
+        MaterialPropertyBlock bridgePicture; // Puts the live chart on the Northbound's bridge screens.
+        // The live chart on the Northbound's bridge, for whoever stands there at sea. Everybody else sees the standby picture of
+        // BridgeGlow behind the glass, or a dark screen in an older scene.
         void ShowBridgeChart(Sailor self)
         {
-            var glass=view.BridgeChart;
-            if(!glass)return;
+            var screens=view.BridgeCharts;
+            if(screens==null)return;
             bool show=latest.Fishing.Port.Moving && !latest.RecoveryClock.Active && latest.DayClock>=0 &&
                 self.Local && self.Pos.Y>NorthboundHull.Bridge-.5f && !exterior;
-            if(show)InitChart();
-            Texture picture=show?screen:Texture2D.blackTexture; // Set every frame, because every trip makes a new screen.
+            foreach(var glass in screens)glass.enabled=show;
+            if(!show)return;
+            InitChart();
             bridgePicture??=new MaterialPropertyBlock();
-            bridgePicture.SetTexture("_BaseColorMap",picture);bridgePicture.SetTexture("_EmissiveColorMap",picture);
-            glass.SetPropertyBlock(bridgePicture);
-            if(show && !chartOpen)RefreshPlot(false);
+            bridgePicture.SetTexture("_BaseColorMap",screen);bridgePicture.SetTexture("_EmissiveColorMap",screen); // Every frame, because every trip makes a new screen.
+            foreach(var glass in screens)glass.SetPropertyBlock(bridgePicture);
+            if(!chartOpen)RefreshPlot(false);
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         bool inspect;

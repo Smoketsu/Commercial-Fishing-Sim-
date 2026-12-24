@@ -75,6 +75,12 @@ namespace Minnow.Editor
                 material.SetFloat("_MetallicRemapMin",0);material.SetFloat("_MetallicRemapMax",1);
                 material.SetFloat("_SmoothnessRemapMin",0);material.SetFloat("_SmoothnessRemapMax",1);
                 if(name=="CodEnd")material.SetFloat("_DoubleSidedEnable",1); // Its loose strands are single sheets, also seen from below.
+                if(name=="BridgeGlow")                           // Lit screens and lamps of the Northbound's bridge, as bright as her other displays.
+                {
+                    material.SetTexture("_EmissiveColorMap",Load<Texture2D>(stem+"-Colour.png"));
+                    material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
+                    material.SetFloat("_EmissiveExposureWeight",1);
+                }
                 HDMaterial.ValidateMaterial(material);
                 EditorUtility.SetDirty(material);
 
