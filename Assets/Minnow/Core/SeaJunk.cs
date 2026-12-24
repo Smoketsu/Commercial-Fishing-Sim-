@@ -8,7 +8,7 @@ namespace Minnow
     public enum JunkKind : byte { Crate, Barrel, Suitcase, Bathtub }
     // The first five stay on the wheelhouse roof. The last three are gone once everybody has had a look.
     public enum JunkPrize : byte { Duck, Gnome, Disco, Flamingo, Trophy, Seal, Glove, Smaller }
-    public enum JunkAct : byte { Throw, Tug, Pry, Take, Toss } // The last two are for the gnome, see Gnome.cs.
+    public enum JunkAct : byte { Throw, Tug, Pry, Take, Toss, Party, Dance } // Take and Toss are for the gnome, see Gnome.cs, and the last two for the disco ball, see Party.cs.
 
     // One piece of sea junk, and what the crew has kept so far. The host owns it. Guide: Docs/Sea-Junk.md.
     public struct Junk
@@ -77,6 +77,13 @@ namespace Minnow
             float up=Math.Clamp(-s.Pitch,-80,80)*MathF.PI/180;
             return hull.Direction(Motor.Wish(new Command{Yaw=s.Yaw,Z=1})*MathF.Cos(up)+V.UnitY*MathF.Sin(up));
         }
+        public const float Aim=.95f;                 // Facing above this is looking at a find on the roof: within 18 degrees.
+        // How straight someone on open deck looks at prize number i on the roof: 1 is right at it. -1 from indoors, or from farther than far metres.
+        public static float Facing(int i,Sailor s,Frame hull,float far)
+        {
+            V to=hull.World(Shelf(i)+V.UnitY*.45f)-hull.World(s.Pos+V.UnitY*1.6f);float d=to.Length();
+            return Deck.Indoors(s.Pos) || d>=far?-1:V.Dot(to/d,Look(s,hull));
+        }
         // What this person can do about it now. free: on their feet with empty hands.
         public static bool Offer(Junk j,Sailor s,Frame hull,bool free,out JunkAct act)
         {
@@ -114,7 +121,7 @@ namespace Minnow
         // kept: the prizes already on this company's roof. seed: today's luck.
         public void StartJunk(byte kept,int seed)
         {
-            Junk=new Junk{Kept=kept,Number=Junk.Number};junkLuck=new Random(seed);junkWait=SeaJunk.First;JunkChange++;Gnome=default;
+            Junk=new Junk{Kept=kept,Number=Junk.Number};junkLuck=new Random(seed);junkWait=SeaJunk.First;JunkChange++;Gnome=default;Party=default;
         }
         void ClearJunk(int wait)
         {
@@ -125,6 +132,13 @@ namespace Minnow
         {
             if(Junk.Phase!=JunkPhase.None)return false;
             junkWait=1;return true;
+        }
+        // For tests: every find that stays is on the roof. False when they all are.
+        public bool FillRoof()
+        {
+            const byte all=(1<<SeaJunk.Keepers)-1;
+            if(Junk.Kept==all)return false;
+            Junk.Kept=all;JunkChange++;return true;
         }
         bool JunkFree(int i)=>i>=0 && CrewRules.Available(Crew[i],Box.Owner,Line.User) && !Fishing.Busy(Crew[i].Id);
 
@@ -186,7 +200,7 @@ namespace Minnow
         // Host, once per tick at sea after the crew have moved. was, now: the hull before and after this tick.
         public void StepJunk(Frame was,Frame now,ISea sea)
         {
-            junkTick++;StepGnome(was,now,sea);
+            junkTick++;StepGnome(was,now,sea);if(Party.On!=0)Party.Since++;
             float speed=Fishery.Flat(now.Velocity).Length();
             switch(Junk.Phase)
             {

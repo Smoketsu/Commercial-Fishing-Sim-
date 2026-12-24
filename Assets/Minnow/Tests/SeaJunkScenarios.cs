@@ -76,6 +76,39 @@ namespace Minnow
             Check(w.Gnome.Body.Mode!=ToteMode.Held && w.Gnome.Body.Owner==0,"lets go");
             Grab();w.Leave(1);w.Join(1);Drift(w,ref f,5,3);Check(w.Gnome.Body.Owner==0,"left the game");
         });
+        // The disco ball: switched from the deck, the same beat for everybody, and moves in time.
+        static void DiscoParty()=>OnBoats(()=>
+        {
+            var w=new Watch();w.Join(1);w.Join(2);
+            var f=OpenSea;
+            // Somewhere on open deck to look up at a find from.
+            void Look(int prize)
+            {
+                V top=SeaJunk.Shelf(prize)+V.UnitY*.45f;
+                for(float z=Deck.Length/2;z>-Deck.Length/2;z-=.25f)
+                {
+                    V q=new V(top.X,0,z);if(z>top.Z-1 || !Deck.Supported(q) || Deck.Indoors(q) || Deck.Blocked(q,1.78f,0))continue;
+                    w.Crew[0].Board(q);V d=top-q;
+                    w.Crew[0].Yaw=MathF.Atan2(d.X,d.Z)*57.29578f;w.Crew[0].Pitch=-MathF.Atan2(d.Y-1.6f,Fishery.Flat(d).Length())*57.29578f;return;
+                }
+            }
+            w.StartJunk(1<<GnomeToss.Roof,1);Look(Disco.Roof);
+            Check(!w.SwitchParty(1,f),"no ball yet");
+            w.StartJunk(1<<GnomeToss.Roof|1<<Disco.Roof,1);
+            Check(!GnomeToss.Offer(w.Gnome,w.Junk,w.Crew[0],f,true) && w.SwitchParty(1,f) && w.Party.On==1,"music on "+Deck.Boat);
+            Check(!w.SwitchParty(1,f),"the switch does not chatter");
+            Look(GnomeToss.Roof);Check(GnomeToss.Offer(w.Gnome,w.Junk,w.Crew[0],f,true),"the gnome is still within reach");
+            Drift(w,ref f,5,50);Check(w.Party.Since==50,"in time "+w.Party.Since);
+            Check(w.Dance(2,(int)DanceMove.Flip) && w.Party.Move(1)==DanceMove.Flip && w.Party.Move(0)==DanceMove.Miss,"a flip");
+            byte step=w.Party.Step(1);
+            Check(!w.Dance(2,1) && !w.Dance(2,9) && !w.Dance(7,1),"not twice at once, and no strangers");
+            Drift(w,ref f,5,Disco.Again);Check(w.Dance(2,(int)DanceMove.Flip) && w.Party.Step(1)!=step,"the same move again is news");
+            for(int n=0;n<40;n++){Drift(w,ref f,5,Disco.Again);w.Dance(1,n%5);w.Dance(2,2);Check(w.Party.Move(0)==(DanceMove)(n%5) && w.Party.Move(1)==DanceMove.Point,"places keep apart");}
+            w.Crew[1].KnockDown();Drift(w,ref f,5,Disco.Again);Check(!w.Dance(2,1),"not flat on their back");
+            Look(Disco.Roof);Check(w.SwitchParty(1,f) && w.Party.On==0 && !w.Dance(1,1),"music off");
+            Check(Disco.OnBeat(0) && Disco.OnBeat(3.6f) && Disco.OnBeat(15.95f) && !Disco.OnBeat(.25f) && !Disco.OnBeat(7.75f),"the beat");
+            Check(Disco.Next(1)==DanceMove.Clap && Disco.Next(7)==DanceMove.Flip && Disco.Next(8)==DanceMove.Clap,"the routine");
+        });
         static void JunkAboard()=>OnBoats(()=>
         {
             var w=new Watch();w.Join(1);w.Join(2);

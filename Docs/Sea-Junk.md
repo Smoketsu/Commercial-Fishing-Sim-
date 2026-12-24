@@ -24,11 +24,20 @@ Once it is on the roof, look up at it from the open deck and press **E** to take
 - Overboard, or forgotten on deck for 50 seconds, it stands on the roof again. Nobody knows how.
 - It never moves while you look at it. But whenever you look back, it is looking at you.
 
+### The disco ball
+
+Look up at it from the open deck and press **E**: music, and spots of coloured light all over the boat. Everybody aboard hears and sees the same. **E** again stops it.
+
+- Everybody with empty hands moves to the music by themselves.
+- **Left click on the beat** adds a move, and the ball flares up. Keep the beat and the moves get bolder: two claps, two points to the sky, two twirls and a backflip, then from the start.
+- Click out of time and you trip.
+- Two mates who hit the same beat light up the whole deck.
+
 ### Good to know
 
 - Nothing in it is worth money or takes up cargo space.
 - No junk comes to a boat that is slow or lying still, or during a tutorial. The next piece comes after about 70 seconds of sailing.
-- To see one at once: **Sea junk ahead** in the [test menu](Test-Menu.md).
+- To see one at once: **Sea junk ahead** in the [test menu](Test-Menu.md). **All the finds on the roof** puts the duck, gnome, disco ball, flamingo and trophy there.
 
 ## How it works
 
@@ -38,6 +47,9 @@ The host decides everything and sends the piece at each change, once a second, a
 | --- | --- |
 | [SeaJunk.cs](../Assets/Minnow/Core/SeaJunk.cs) | Rules: drifting, spotting, the hook, the rope and the contents |
 | [Gnome.cs](../Assets/Minnow/Core/Gnome.cs) | Rules of the gnome. It flies and slides as the fish crate does: its body is a `Tote` |
+| [Party.cs](../Assets/Minnow/Core/Party.cs) | Rules of the disco ball: the switch, the beat and the moves. A player's own computer judges the beat, since only it knows when they heard it, and the host passes the move on |
+| [SeaTrial.Party.cs](../Assets/Minnow/Runtime/SeaTrial.Party.cs) | Music, the click and everybody's dancing |
+| [PartyView.cs](../Assets/Minnow/Runtime/PartyView.cs) | The spots of light: one lamp that shines through a picture of coloured dots |
 | [SeaTrial.Junk.cs](../Assets/Minnow/Runtime/SeaTrial.Junk.cs) | Key, messages, words, sounds and the player's own hands |
 | [JunkView.cs](../Assets/Minnow/Runtime/JunkView.cs) | Draws the piece, hook, rope, contents and roof. A detailed model takes the place of the simple shapes when `ShipView.GearNames` and the scene have it: `Junk` with the name of the kind or the find, such as `JunkGnome`. The hook is `GrapnelHook` and the seal is `HarbourSeal`. A container has a child `Lid` |
 
@@ -96,6 +108,24 @@ The host decides everything and sends the piece at each change, once a second, a
 | `HandPose.Gnome` | | A crew member's hands are full of gnome |
 | `JunkAct.Take`, `JunkAct.Toss` | | What a guest asks the host for |
 
+### The party, in `Party` and `Disco`
+
+| Variable | Value | Meaning |
+| --- | --- | --- |
+| `On`, `User` | | 1 while the music plays, and who switched it last |
+| `Since` | | Ticks since the music began, so everybody hears the same beat |
+| `Moves` | | One byte for each crew place: the last `DanceMove` in the low 3 bits, and a count above that |
+| `Roof` | 2 | Its place on the roof, and its bit in `Kept` |
+| `High` | 6.5 | Metres from the eyes to the ball to switch it |
+| `Beat` | 0.5 | Seconds from beat to beat. The recording has exactly 120 a minute and starts on one |
+| `Early`, `Late` | 0.11, 0.16 | Seconds before and after a beat that still count |
+| `Pause` | 2.7 | Seconds without a move after which the row starts over |
+| `Again`, `Switch` | 10, 25 | Least ticks between two moves of one person, and between two uses of the switch |
+| `Routine` | | The moves in order: Clap, Clap, Point, Point, Twirl, Twirl, Flip |
+| `Watch.partySwitch`, `Watch.danced` | | Host: tick of the last use of the switch, and of each crew place's last move |
+| `SeaJunk.Aim`, `SeaJunk.Facing` | 0.95 | How straight somebody must look at a find on the roof (within 18 degrees), and how straight they do |
+| `JunkAct.Party`, `JunkAct.Dance` | | What a guest asks the host for |
+
 ### Host only, in `Watch`
 
 | Variable | Meaning |
@@ -117,6 +147,14 @@ The host decides everything and sends the piece at each change, once a second, a
 | `junkOffer`, `junkAct`, `junkPull` | E belongs to the junk now, what it would do, and when this player last pulled |
 | `GnomeNow`, `gnomeSince` | The gnome as this player knows it, and when that arrived. Every screen flies it on from there |
 | `gnome`, `stare` | Its model off the roof, and which way it looks, degrees from the bow. That only changes while this player looks away |
+| `music`, `MusicTime` | The music as this screen plays it, and seconds into it |
+| `danceOffer`, `danceRow` | A click is a dance move now, and beats in a row that this player has hit |
+| `danceMove`, `danceAt`, `danceSide` | Each crew place's last move, when it began, and which arm leads |
+| `flash` | 0 to 1: how much the last moves still light up the ball |
+| `Twirl`, `spin` | How fast the ball turns, degrees a second, and how far it has turned |
+| `PartyView.Size`, `Dots` | Pixels across the picture of dots (512), and dots in it (90) |
+| `PartyView.Cone`, `Reach` | Degrees across the light (150), and metres at which it ends (26) |
+| `PartyView.Day`, `Dark` | Light of a dot 4 m away: times the daylight (1.1), and what it adds to that, lux (7000) |
 | `Pieces`, `Swing`, `Grown` | Straight pieces in the rope (8), seconds from the water to the deck (0.7), and times its size that the flag is drawn from 70 m away (1.6) |
 | `near`, `from`, `under` | Where the piece is drawn, where its swing aboard began, and how far it is pulled under |
 | `flight`, `speed` | The hook as each screen flies it, and its speed |
@@ -124,4 +162,4 @@ The host decides everything and sends the piece at each change, once a second, a
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks -- only Junk` plays one piece on each boat, then 200 pieces to see that every find turns up. `only Gnome` throws the gnome about on each boat. `JunkSmoke` hooks and opens one in the real scene in Unity.
+`dotnet run -c Release --project Tools/Checks -- only Junk` plays one piece on each boat, then 200 pieces to see that every find turns up. `only Gnome` throws the gnome about on each boat, and `only Disco` dances. `JunkSmoke` hooks and opens one in the real scene in Unity, then starts the party and throws the gnome.

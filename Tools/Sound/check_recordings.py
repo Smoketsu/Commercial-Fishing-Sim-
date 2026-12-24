@@ -9,7 +9,7 @@ expected=manifest['cues']
 sources=manifest['sources']
 deck={p.stem for p in (res/'DeckAudio').glob('*.wav')}
 extra={p.stem for p in (res/'FieldAudio').glob('*.wav')}
-assert len(deck)==46 and len(extra)==39 and deck.isdisjoint(extra)
+assert len(deck)==47 and len(extra)==39 and deck.isdisjoint(extra)
 assert deck|extra==set(expected)
 names=(base/'Runtime/FieldAudio.cs').read_text().split('Names={')[1].split('};')[0]
 assert set(re.findall('"([A-Za-z0-9]+)"',names))==extra
@@ -34,6 +34,7 @@ for name,v in expected.items():
     else:assert x[0]==0 and x[-1]==0,name
 assert expected['Block']['samples']==expected['Exhaust']['samples']==144000
 assert expected['ReelDrag']['samples']<.35*24000
+assert expected['Disco']['samples']==16*24000 # Dancers are judged against its beat.
 assert expected['BladeOut']['samples']==expected['BladeBack']['samples']<.74*24000
 assert not any('AudioClip.Create(' in p.read_text() for p in (base/'Runtime').glob('*.cs') if p.name!='SeaTrial.Voice.cs')
 print('PASS',len(expected),'clips,',len(sources),'sources,',sum(v['loop'] for v in expected.values()),'loop joins')

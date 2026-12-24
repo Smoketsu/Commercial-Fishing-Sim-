@@ -30,10 +30,10 @@ namespace Minnow
         public static bool Offer(Gnome g,Junk j,Sailor s,Frame hull,bool free)
         {
             if((j.Kept>>Roof&1)==0 || !free || s.Mode!=Mode.Deck || j.Phase==JunkPhase.Opened && j.Prize==JunkPrize.Gnome)return false;
-            if(g.Out==0)                             // On the roof: look up at it from the open deck.
+            if(g.Out==0)                             // On the roof: look up at it from the open deck. The disco ball stands beside it.
             {
-                V to=hull.World(SeaJunk.Shelf(Roof)+V.UnitY*.45f)-hull.World(s.Pos+V.UnitY*1.6f);float d=to.Length();
-                return !Deck.Indoors(s.Pos) && d<High && V.Dot(to/d,SeaJunk.Look(s,hull))>.95f; // Within 18 degrees.
+                float aim=SeaJunk.Facing(Roof,s,hull,High);
+                return aim>SeaJunk.Aim && !(Disco.Offer(j,s,hull,free) && SeaJunk.Facing(Disco.Roof,s,hull,High)>aim);
             }
             if(g.Body.Mode==ToteMode.Flight)return g.Safe!=s.Id && V.Distance(hull.Local(g.Body.Point),s.Pos+V.UnitY)<Coming;
             return g.Body.Mode==ToteMode.Deck && V.Distance(g.Body.Point,s.Pos)<Near;

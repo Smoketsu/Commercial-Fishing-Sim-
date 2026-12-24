@@ -25,7 +25,7 @@ namespace Minnow
         {
             if(Event.current.type!=EventType.Repaint)return;
             ReadyType();
-            layout.Begin(w,h);GlassHud(w,h);junkOffer=false;
+            layout.Begin(w,h);GlassHud(w,h);junkOffer=danceOffer=false;
             var fish=latest.Fishing;
             int rail=fish.Owned(Me);
             var rod=fish.At(rail);
