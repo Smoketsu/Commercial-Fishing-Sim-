@@ -66,7 +66,7 @@ The harbor itself is [SoundingArt.cs](../Assets/Minnow/Core/SoundingArt.cs), mod
 
 ## In the game
 
-`RegionId.TheSounding` is 5 (4 is kept for the White Shelf). It is closed: set `Open=true` on its row in [Region.cs](../Assets/Minnow/Core/Region.cs) to offer it from contract six. Its fish are herring, cod and halibut. `Share` is 85, a guess until crews have sailed it.
+`RegionId.TheSounding` is 5 (4 is kept for the White Shelf). It is closed: set `Open=true` on its row in [Region.cs](../Assets/Minnow/Core/Region.cs) to offer it from contract six. Its fish are herring, cod and halibut, with pollock for the rods. `Share` is 85, a guess until crews have sailed it.
 
 [SoundingMap.cs](../Assets/Minnow/Core/SoundingMap.cs) turns the chart into water a boat sails in:
 

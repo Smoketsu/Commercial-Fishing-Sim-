@@ -131,84 +131,35 @@ namespace Minnow.Editor
         // key: template name ProcessingDeck looks up. species: file name in Marine/Art. detail: Astra model name. parent: holder of all templates.
         static void Fish(string key, string species, string detail, Transform parent)
         {
-            const string art = "Assets/Minnow/Marine/Art/";
             var model = new GameObject(key).transform;           // template root, copied for every fish on deck
             model.SetParent(parent, false);
-            string paint = Dir + "/" + species + ".mat";         // saved material holding the painted skin
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(paint);
-            if (!mat)
-            {
-                mat = new Material(Shader.Find("HDRP/Lit"));
-                AssetDatabase.CreateAsset(mat, paint);
-            }
-            var skin = AssetDatabase.LoadAssetAtPath<Texture2D>(art + species + ".png");
-            if (!skin)
-                throw new InvalidOperationException("Missing fish skin " + species);
-            mat.SetTexture("_BaseColorMap", skin);
-            mat.SetFloat("_Smoothness", .6f);                    // wet skin
-            mat.SetFloat("_DoubleSidedEnable", 1);               // fins are single sheets seen from both sides
-            HDMaterial.ValidateMaterial(mat);
-            EditorUtility.SetDirty(mat);
             // Lying on its side with its nose toward +X and its back toward +Z. The base is as low as the simple fish's belly.
             var near = AstraModels.Place(detail, model, new Vector3(-.02f, -.0475f, 0), 90);
             var far = new GameObject("Far");
             far.transform.SetParent(model, false);
-            far.AddComponent<MeshFilter>().sharedMesh = FishMesh(art + species + "Shoal.bytes", Dir + "/" + key + "-far.asset");
+            far.AddComponent<MeshFilter>().sharedMesh = FishMesh(species + "Shoal", Dir + "/" + key + "-far.asset");
             var simple = far.AddComponent<MeshRenderer>();
-            simple.sharedMaterial = mat;
+            simple.sharedMaterial = FishBake.Skin(species);
             var lod = model.gameObject.AddComponent<LODGroup>();
             // Numbers are the share of screen height a fish fills: detailed above .04, about seven metres away, and never hidden.
             lod.SetLODs(new[] { new LOD(.04f, near.GetComponentsInChildren<Renderer>(true)), new LOD(0, new Renderer[] { simple }) });
             lod.RecalculateBounds();
         }
-        // Reads one fish file into a still mesh. source: file to read. path: where the finished mesh is saved.
+        // Reads one fish file into a still mesh. source: its name in Marine/Art. path: where the finished mesh is saved.
         static Mesh FishMesh(string source, string path)
         {
             const float length = .48f, nose = .22f, drop = .0115f, flat = .036f, side = .0065f; // metres: fish length, nose position ahead of the tray centre, how far a flat fish sits below an upright one, half its body width, and the sideways shift that centres its fins in the tray
-            var raw = AssetDatabase.LoadAssetAtPath<TextAsset>(source);
-            if (!raw)
-                throw new InvalidOperationException("Missing fish " + source);
-            using var r = new System.IO.BinaryReader(new System.IO.MemoryStream(raw.bytes));
-            Vector3 Point() => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-            int count = r.ReadInt32(), faces = r.ReadInt32();    // number of points and triangles
-            for (int i = 0; i < 14; i++)
-                Point();                                         // skeleton joints, unused on a still fish
-            var points = new Vector3[count];
-            var normals = new Vector3[count];
-            var uv = new Vector2[count];                         // position of each point on the painted skin
-            for (int i = 0; i < count; i++)
+            FishBake.Read(source, out var points, out var normals, out var uv, out var triangles);
+            for (int i = 0; i < points.Length; i++)
             {
-                // The file has the nose at x = 0 and tail at x = 1. Turn it so the nose faces +X, as the sorting table expects,
-                // and lay it on its side with its back toward +Z, as a dead fish lies. Fins underneath fold flat against the tray.
-                var p = Point();
+                // Turn it so the nose faces +X, as the sorting table expects, and lay it on its side with its back toward +Z,
+                // as a dead fish lies. Fins underneath fold flat against the tray.
+                var p = points[i];
                 points[i] = new Vector3(nose - p.x * length, Mathf.Max(p.z * length, -flat) - drop, p.y * length - side);
-                var n = Point();
+                var n = normals[i];
                 normals[i] = new Vector3(-n.x, n.z, n.y);
-                uv[i] = new Vector2(r.ReadSingle(), r.ReadSingle());
-                r.ReadSingle();                                  // joint number, unused on a still fish
             }
-            var triangles = new int[faces * 3];
-            for (int i = 0; i < faces; i++)
-            {
-                for (int j = 0; j < 3; j++)
-                    triangles[i * 3 + j] = r.ReadInt32();
-                r.ReadInt32();                                   // surface type, unused because one material covers the fish
-            }
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (!mesh)
-            {
-                mesh = new Mesh();
-                AssetDatabase.CreateAsset(mesh, path);
-            }
-            mesh.Clear();
-            mesh.vertices = points;
-            mesh.normals = normals;
-            mesh.uv = uv;
-            mesh.triangles = triangles;
-            mesh.RecalculateTangents();
-            mesh.RecalculateBounds();
-            EditorUtility.SetDirty(mesh);
-            return mesh;
+            return FishBake.Save(path, points, normals, uv, triangles);
         }
         static void Bake(string key, Transform parent)
         {

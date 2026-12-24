@@ -65,7 +65,10 @@ namespace Minnow
         public const int PotCount=4;          // Pots aboard at the start of a day. Trial value.
         public const int Baskets=4;           // Live wells, from the design.
         public const int PerBasket=20;        // Crab in a full basket, from the design's $250 example.
-        public const int CrabGrams=5000;      // One crab, from the design's 100 kg basket.
+        // The crab of the water she sails. Gull Inlet has Jonah crab, as the coast of Maine does. King crab live off Alaska.
+        public static MarketFish Kind=>Region.Now.Id==RegionId.GullInlet?MarketFish.JonahCrab:MarketFish.KingCrab;
+        // One crab. King crab: from the design's 100 kg basket. Jonah crab: a male big enough to keep weighs 1 to 2 pounds.
+        public static int CrabGrams=>Kind==MarketFish.JonahCrab?600:5000;
         public const int SoakTicks=4*60*50;   // A pot on a crab ground is full after four minutes. Trial value.
         public const int PoorBottom=5;        // Away from the grounds a pot fills this many times slower. Trial value.
         public const float BuoyReach=12;      // The hook reaches a buoy this close to the launcher, metres.
@@ -316,7 +319,7 @@ namespace Minnow
                 // Basket numbers count from 1, so they can match the lot or school number of a fish. Nothing fills her
                 // boxes yet. Whoever adds that must keep the two kinds of number apart.
                 for(int n=0;n<b.Count;n++) // Crab has no school, so its basket number stands in for one.
-                    crab[n]=new CargoItem(b.Id,n,b.Id,n,MarketFish.KingCrab,b.Air,CrabGrams,Custody.Well,
+                    crab[n]=new CargoItem(b.Id,n,b.Id,n,Kind,b.Air,CrabGrams,Custody.Well,
                         CommercialHold.LiveSlot+b.Where,b.LostAt==0?-1:b.LostAt);
                 if(commit!=null && !commit(crab))continue;
                 b.Booked=true;b.Marked=b.LostAt!=0;Revision++;changed=true;

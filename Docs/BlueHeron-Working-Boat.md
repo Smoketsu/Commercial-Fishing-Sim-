@@ -73,7 +73,7 @@ These are the easiest versions to change later. None of them is approved yet.
 | Choice | Now |
 | --- | --- |
 | Fishing gear | The ring net and the trawl. The six rod holders are not used on this boat |
-| Trawl | Comes with the boat at no cost, because the design has no price for one. It catches mackerel and herring only. The [shrimp net](Shrimp.md) comes with the boat too |
+| Trawl | Comes with the boat at no cost, because the design has no price for one. It catches mackerel, pollock and herring only. The [shrimp net](Shrimp.md) comes with the boat too |
 | Hold | 12 crates of 4 fish, the size the ledger already had for her |
 | Buying her | She becomes the only boat the company sails. Tin Minnow's net and longline kit do not fit her |
 | What she may sell | Net fish, without buying the separate Net |
@@ -132,7 +132,7 @@ The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 | Name | Value | Meaning |
 | --- | --- | --- |
 | `MaxBoxes`, `PerBox` | 12, 4 | Crates aboard, fish per crate |
-| `NetHaul.MackerelGrams`, `HerringGrams` | 380, 135 | Typical weight of one fish in grams, on both boats. `NetHaul.Weigh` varies it by up to 30 percent |
+| `NetHaul.MackerelGrams`, `HerringGrams`, `PollockGrams` | 380, 135, 1,100 | Typical weight of one fish in grams, on both boats. `NetHaul.Weigh` varies it by up to 30 percent |
 | `RingRadius`, `RingDepth` | 6, 4 | Size of the net ring, metres |
 | `RingCentre` | 10 m to port, 7 m aft | Middle of the ring beside the boat |
 | `SounderRange` | 150 | How far away a school is shown, metres |

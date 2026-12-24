@@ -19,6 +19,7 @@ namespace Minnow
         }
         // Written in Grounds.cs. Tools/Operations builds with an older Grounds.cs, where this call drops out.
         partial void StockBottom(int seed);
+        partial void PollockFight(ref Rod r,int n,Frame hull,Command cmd,ISea sea,int lightTouch,ref bool done);
         void ReleaseFish(int n)
         {
             if(claimsByRail[n]!=0)Grounds.Close(claimsByRail[n],false);
@@ -142,6 +143,7 @@ namespace Minnow
                     if(r.Phase!=RodPhase.Dip) return false;
                     fights[n]=default;
                     r.Fish=++serial; r.Phase=RodPhase.Fighting;
+                    r.Pollock=Grounds!=null && sourceId[n]>0 && Grounds.Groups[sourceId[n]].Species==StockKind.Pollock;
                     r.DepthMm=(short)MathF.Round((r.LeaderLength+.145f)*1000);
                     r.Point.Y-=r.Depth;
                     r.Payout=V.Distance(hull.World(Deck.Socket(n)),r.Point);
@@ -243,7 +245,9 @@ namespace Minnow
                 else if(r.Phase==RodPhase.Fighting)
                 {
                     var cmd=i<0 ? default:inputs[i];
-                    FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,Rank(i,Talent.LightTouch));
+                    int touch=Rank(i,Talent.LightTouch);bool done=false; // done: PollockFight took this tick.
+                    PollockFight(ref r,n,hull,cmd,sea,touch,ref done);
+                    if(!done)FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,touch);
                     if(!r.Fishing)ReleaseFish(n);
                     if(r.Phase!=RodPhase.Alongside) continue;
                 }

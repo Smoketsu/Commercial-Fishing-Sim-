@@ -91,12 +91,13 @@ namespace Minnow
         }
         // Typical weights in grams, from FishBase's length-weight curves: 36 cm mackerel and 26 cm herring, as long as the models.
         public const int MackerelGrams=380,HerringGrams=135;
+        public const int PollockGrams=1100; // A fish of about half a metre. Pollock grow heavier, but this is what a day's school holds.
         // Weight in grams, varied by the fish's place in the school. kind: its species. group: its school. index: its place there.
         public static int Weigh(MarketFish kind,int group,int index)
         {
             uint n=unchecked((uint)(group*19349663^index*83492791)); // n: scrambled identity of this fish.
             n^=n>>16;n*=0x7feb352d;n^=n>>15;
-            return (int)((kind==MarketFish.Herring?HerringGrams:MackerelGrams)*(.7f+.6f*(n&65535)/65535f));
+            return (int)((kind==MarketFish.Herring?HerringGrams:kind==MarketFish.Pollock?PollockGrams:MackerelGrams)*(.7f+.6f*(n&65535)/65535f));
         }
         // Repeatable 0 to 1 value for one fish in one set, so the host never rolls dice twice.
         float Chance(int group,int sample,int salt)
@@ -151,7 +152,7 @@ namespace Minnow
             closed=Motor.Dt;Escaped=0;ring.Clear();
             for(int g=1;g<day.Groups.Length;g++)
             {
-                if(day.Groups[g].Species!=StockKind.Mackerel && day.Groups[g].Species!=StockKind.Herring)continue; // Other kinds stay on the bottom.
+                if(day.Groups[g].Species!=StockKind.Mackerel && day.Groups[g].Species!=StockKind.Herring)continue; // Other kinds stay on the bottom, and pollock dive out under the net.
                 int n=day.Query(g,day.Tick,scan,out var school); // n: free fish in this school.
                 for(int i=0;i<n;i++)
                 {
