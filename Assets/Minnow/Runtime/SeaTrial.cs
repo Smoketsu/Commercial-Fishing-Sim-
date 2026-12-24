@@ -493,7 +493,9 @@ namespace Minnow
                 inlet.ListenerGain=EnvironmentGain;inlet.closet=view.closet;
                 inlet.Show(latest,board,local!=null,place,ocean,eyes,Time.unscaledTime-received,Radiocall || bite);
             }
+            UnityEngine.Profiling.Profiler.BeginSample("Coast and birds"); // Name in Unity's profiler. Release builds leave it out.
             ShowRegion();
+            UnityEngine.Profiling.Profiler.EndSample();
             if(local!=null && latest.RecoveryClock.Active)
             {
                 fightCamera=default;vices?.Hide();skiers?.Hide();trails?.Hide();HideTuning();lookoutView?.Hide();junkView?.Hide();
