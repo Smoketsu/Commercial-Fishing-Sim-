@@ -319,7 +319,7 @@ namespace Minnow
                     ReturnDrill(ReturnKind.Sinking);
                     pose=vessel.Pose;
                 }
-                else if(company!=null && company.Tick(sim.Fishing,sim.Risk.End))
+                else if(company!=null && company.Tick(sim.Fishing,sim.Risk.End,stowLast??=StowLast))
                 {
                     PortTransition(TripStage.Sailing);
                     pose=vessel.Pose;

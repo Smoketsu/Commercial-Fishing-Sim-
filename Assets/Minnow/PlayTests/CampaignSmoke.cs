@@ -167,6 +167,7 @@ namespace Minnow
                     for(int day=1;day<=c.Days;day++)
                     {
                         yield return Sail(offer,plan);
+                        if(!signing && day==1)c=Company.Book.Contract; // Contract one gets its target when she first leaves the pier.
                         Assert.That(Company.Book.Contract,Is.EqualTo(c),"the signed offer");
                         if(day==2 && !captain.Places.Contains(c.Region)) // The game closes at sea, once in every region. The day starts again.
                         {

@@ -34,6 +34,7 @@ namespace Minnow
             int cleared=b.Period-(b.Stage==TripStage.Cleared?0:1); // Contracts finished so far.
             if(cleared<Commercial.Opens(item))return $"After contract {Commercial.Opens(item)}";
             if(!Commercial.Allowed(item,cleared,b.Trade.Owns))return item is Installation.Net or Installation.LineKit?"Only fits Tin Minnow":"Needs the Blue Heron";
+            if(b.Trade.Strands(b,item))return "Finish this contract first";
             return "After the next payday";
         }
         public static string Fish(MarketFish fish)=>fish==MarketFish.KingCrab?"King crab":fish==MarketFish.JonahCrab?"Jonah crab":fish.ToString();
