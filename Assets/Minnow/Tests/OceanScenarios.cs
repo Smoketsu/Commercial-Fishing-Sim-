@@ -324,6 +324,14 @@ namespace Minnow
             for(int i=0;i<50;i++)fx.Step(Ship(i*.12f,6),sea,i*.02f,2,.7f,0);
             Check(!Array.Exists(fx.ValidRib,v=>v) && fx.Drops==0,"Disabled contact");
         }
+        // White water under Ocean's clear noon and its clear night, as bright as the camera shows it.
+        static void NightFoam()
+        {
+            const float lens=9.19f;                         // How many times more light the camera lets in at night, 3.2 stops.
+            V day=SailingWater.FoamRadiance(72000,.8f,V.One,10),night=SailingWater.FoamRadiance(500,.72f,V.One,10,500/72000f)*lens;
+            Check(day==SailingWater.FoamRadiance(72000,.8f,V.One,10,1),"the day has all of its skylight");
+            Check(night.Y>.02f*day.Y && night.Y<.1f*day.Y,"dim at night, but not gone: "+night.Y/day.Y);
+        }
         static void WetShoulder()
         {
             ContactGeometry();
