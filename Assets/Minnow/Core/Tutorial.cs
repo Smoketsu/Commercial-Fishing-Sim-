@@ -226,7 +226,7 @@ namespace Minnow
                 new TutorialStep("Take a patch",()=>Player(w).Patch!=0 || Hung(),hatch,"She has sprung a leak to port"),
                 new TutorialStep("Hang it over the leak",Hung,leak,""),
                 new TutorialStep("Tighten all four bolts, twice",Sealed,leak,"Lean on it when a surge comes")},
-                Help,at=>at==3 && Player(w).Patch==0 && !Hung()?2:at);
+                Help,at=>at==1 && !w.HatchOpen && !Clear()?0:at==3 && Player(w).Patch==0 && !Hung()?2:at);
         }
         const int Most=1500;                          // Most water the repair lesson lets in on the port side, in the units of Bilge. She is slow from 2500 and goes down from 5000.
 

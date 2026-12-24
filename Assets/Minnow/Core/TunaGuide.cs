@@ -195,7 +195,7 @@ namespace Minnow
                     if(held)return "Tell the captain to raise the anchor";
                     if(winds)
                     {
-                        if(s.Arms[slot]>=95)return "Arms spent. Swap with a crewmate";
+                        if(s.Arms[slot]>=95)return "Arms spent. Rest, or swap";
                         if(s.Loose)return "Loose line. Wind fast";
                         if(s.Running)return s.Strain>1?"Ease the drag before the line parts":"Let it run. Do not wind";
                         return s.Light?"It rests. Tighten the drag":"It rests. Wind";

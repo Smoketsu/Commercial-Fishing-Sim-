@@ -29,7 +29,7 @@ A lesson never does your work, but it does what would need a second person or a 
 - She is anchored for squid, for crab, and while you bait the water for tuna. She raises the anchor herself when one bites.
 - She follows the hooked tuna, and tows it slowly while it bleeds. The tuna takes the bait half tired, so it wears out sooner than a real one. It stays alongside until you have harpooned it.
 - The first crab pot fills at once. Its card says a real one takes four minutes.
-- For the ice tools she lies anchored at the pier with 24 kg of ice on her starboard rail and 24 kg on the wheelhouse roof. No more forms there, so what you clear stays clear.
+- For the ice tools she lies anchored at the pier with 24 kg of ice on her starboard rail and 24 kg on the wheelhouse roof. No more forms there. If you sail off into freezing spray, new ice doesn't count: pushing the loose ice overboard still ends the lesson.
 - For the repairs the intake is clogged from the start, and the port side springs a leak once it is clear. The water stops rising before it can slow her or sink her.
 - No hook catches on the bottom, because clearing one takes somebody at the wheel.
 
