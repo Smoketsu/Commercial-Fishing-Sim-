@@ -36,14 +36,15 @@ namespace Minnow
             "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow","BridgeGauges","EngineBoard","BilgeLines","LooseGear",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
-            "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump",
+            "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump","CatchBucket",
             "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
             "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
             "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel",
             "Puffin","PuffinFar","HerringGull","HerringGullFar","Eider","EiderFar","Gannet","GannetFar","BaldEagle","BaldEagleFar","ArcticTern","ArcticTernFar",
             "TuftedPuffin","TuftedPuffinFar","HornedPuffin","HornedPuffinFar","GlaucousWingedGull","GlaucousWingedGullFar","Kittiwake","KittiwakeFar","BlackBackedGull","BlackBackedGullFar","DoubleCrestedCormorant","PelagicCormorant",
-            "LongTailedDuck","BlackScoter","Murre","KittlitzsMurrelet","DoubleCrestedCormorantFar","PelagicCormorantFar","LongTailedDuckFar","BlackScoterFar","MurreFar","KittlitzsMurreletFar"};
+            "LongTailedDuck","BlackScoter","Murre","KittlitzsMurrelet","DoubleCrestedCormorantFar","PelagicCormorantFar","LongTailedDuckFar","BlackScoterFar","MurreFar","KittlitzsMurreletFar","EmperorGoose","EmperorGooseFar",
+            "Fulmar","FulmarFar","ManxShearwater","ManxShearwaterFar"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -103,6 +104,17 @@ namespace Minnow
             if(dryView && (on || !Deck.Big) && dryView.activeSelf!=(on && below))dryView.SetActive(on && below);
             if(on)heron.Draw(idle,-1,0,0,false);
         }
+        // Paints the name of the boat that sails on the one life ring that all of them share. Its own texture says Tin Minnow.
+        void NameRing()
+        {
+            MaterialPropertyBlock paint=null; // The other boat's colour texture. Null leaves the ring's own.
+            if(Deck.Big)
+            {
+                paint=new MaterialPropertyBlock();
+                paint.SetTexture("_BaseColorMap",Resources.Load<Texture2D>("LifeRing/"+Deck.Boat));
+            }
+            foreach(var part in ring.GetComponentsInChildren<Renderer>(true))part.SetPropertyBlock(paint);
+        }
         // Draws the boat that Deck says is sailing. sea: the drawn water, for the net ring.
         public void Fit(Ocean sea)
         {
@@ -141,6 +153,7 @@ namespace Minnow
             crabber?.Root.gameObject.SetActive(Deck.Boat==Boat.Northbound);
             if(dryHold)dryHold.SetActive(Deck.Boat==Boat.BlueHeron); // The Northbound's prefab brings its own sheet.
             if(dryView && !big)dryView.SetActive(false);
+            NameRing();
             for(int i=0;i<2;i++)seams[i].localPosition=Danger.Seam(i+1).U();
             bilgeLevel.localScale=Deck.Pick(new Vector3(.99f,.018f,.94f),new Vector3(4,.018f,12.2f),new Vector3(4.4f,.018f,8.4f));
             if(lampRange!=0)
@@ -478,12 +491,16 @@ namespace Minnow
         // Which way the fingers of a hand on a rope reach across it: down and a little inward. side: 0 left, 1 right. up: the boat's. way: along the rope, away from the body.
         public static Vector3 RopeFingers(int side,Vector3 up,Vector3 way)=>Vector3.ProjectOnPlane(-.9f*up+Vector3.Cross(up,way).normalized*(side==0?.35f:-.35f),way).normalized;
         // Both hands round a rope, thumbs along it. index: crew slot. left, right: middle of each hand, world metres. way: along the rope, away from them.
-        public void HoldRope(int index,Vector3 left,Vector3 right,Vector3 way)
+        public void HoldRope(int index,Vector3 left,Vector3 right,Vector3 way)=>
+            Hold(index,left,right,RopeFingers(0,hull.up,way),RopeFingers(1,hull.up,way),way,way);
+        // Both hands round something. index: crew slot. left, right: middle of each hand, world metres.
+        // leftFingers, rightFingers: the way the fingers reach. leftThumb, rightThumb: the way the thumbs point. All in the world.
+        public void Hold(int index,Vector3 left,Vector3 right,Vector3 leftFingers,Vector3 rightFingers,Vector3 leftThumb,Vector3 rightThumb)
         {
             ReachRod(index,left,right);                          // Aims the box crew's sleeves.
             var figure=Figure(index);
             if(!figure)return;
-            for(int side=0;side<2;side++)figure.Grasp(side,side==0?left:right,RopeFingers(side,hull.up,way),way);
+            figure.Grasp(0,left,leftFingers,leftThumb);figure.Grasp(1,right,rightFingers,rightThumb);
         }
         // One arm. side: 0 left, 1 right. point: what the glove holds, world metres. least: shortest the arm is drawn, as a share of its .56 m.
         public void Reach(int index,int side,Vector3 point,float least=.55f)

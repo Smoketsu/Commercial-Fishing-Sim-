@@ -50,6 +50,7 @@ Wave heights are unchanged, so boats float and handle as before in steady weathe
 - `Strips`, `Rows`, `Across` (6, 12, 5): two arms and one strip astern for the boat and again for the tug, rows along a strip, and points in a row. `Points` are the foam's corners and `Valid` says which rows are drawn.
 - `Step(shot, beam, stem, stern, sea)`: the scene now, the boat's real size at the waterline, and the drawn sea. Sinking draws both sides, and `under` closes the foam over her as she goes down. `Side` is the hull's real half width, from `TowLaunch.Side`, and `Ahead` turns the strips with each hull. A late return draws no wake for the tug, which is hidden.
 - `HullContact.LightFoam()` is public, because these scenes do not run the boat's own wake, which used to be the only thing matching the foam to the light.
+- `Ocean.Skylight` is the share of the day's skylight that is left: 1 by day, and 500/72,000 on a night trip, the moon's light against the sun's. `LightFoam` gives it to `FoamRadiance` as `night`, so the wake is dim at night. `HullContact.SmokeLight` is the same light without that share, for the cigarettes and the engine's backfire.
 - `ShipView.crest` is down to one hidden sphere. Its paint is still used for swimmers' spray.
 
 **Check the rescue scenes in Unity** with F2, Shift+F2 and Ctrl+F2 on all three boats: foam touches the hull and does not show inside it, and its brightness fits the light.

@@ -140,8 +140,8 @@ namespace Minnow
                 if(!active) {leaks[i].Stop();continue;}
                 Mix(leaks[i],Level(Bus.Machinery)*(.76f+.24f*Mathf.Clamp01(water.Points/100))*(1-.67f*mix.Under),i==0 ? 1:.89f);
                 float wet=Mathf.Clamp01((i==0 ? water.Left:water.Right)/2200f);
-                seam.GetChild(0).localScale=new Vector3(.66f+.42f*wet,.009f,.48f+.68f*wet);
-                seam.GetChild(0).localPosition=new Vector3(0,.014f,SeamPlate(i+1).z-seam.localPosition.z); // The puddle lies under the leak.
+                seam.GetChild(0).localScale=new Vector3(1.1f+.5f*wet,.0005f,.65f+.9f*wet); // The puddle fills about two thirds of its picture.
+                seam.GetChild(0).localPosition=new Vector3(0,.0183f,SeamPlate(i+1).z-seam.localPosition.z); // The puddle lies under the leak.
                 for(int j=1;j<seam.childCount;j++)seam.GetChild(j).gameObject.SetActive(false); // Capsules that were the water in older scenes.
                 LeakSpray(i+1,clock);
             }

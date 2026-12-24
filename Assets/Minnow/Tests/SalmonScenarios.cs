@@ -54,6 +54,22 @@ namespace Minnow
                 Check(gone.Count(t=>t>0) is >=3 and <=5,"waves gone in a day: "+string.Join(" ",gone));
                 for(int i=1;i<gone.Length;i++)Check(gone[i]==0 || gone[i]>gone[i-1],"waves out of order");
             }
+            // The chart names the closed water only while it is in view.
+            var cover=new byte[48*60*44];Array.Fill(cover,(byte)255); // Letters as solid blocks, so that any label shows.
+            int Red(V middle) // Orange pixels on a chart with this middle.
+            {
+                var chart=new Plotter(cover){Center=middle,Zoom=1};chart.Draw(new Frame(middle,default,default,default,default),new PlotState(),600,false,0,0);
+                int n=0;
+                for(int y=84;y<550;y++)for(int x=22;x<730;x++)
+                {
+                    int i=4*((Plotter.H-1-y)*Plotter.W+x);
+                    if(chart.Pixels[i]>200 && chart.Pixels[i+1] is >80 and <150 && chart.Pixels[i+2]<120)n++;
+                }
+                return n;
+            }
+            V beyond=SalmonRun.Stream-V.UnitX*(SalmonRun.Closed+400); // The circle ends about 45 m outside the chart's edge.
+            int near=Red(SalmonRun.Stream-V.UnitX*400),far=Red(beyond); // Seen, and not.
+            Check(near>0 && far==0,$"closed water on the chart: {near} orange pixels in view, {far} out of view");
             // Rods do not take them.
             var day=map.Open(3);
             Check(day.Patch(day.Groups.First(s=>s.Species==SalmonRun.Kind).Center)<0,"salmon on a rod");

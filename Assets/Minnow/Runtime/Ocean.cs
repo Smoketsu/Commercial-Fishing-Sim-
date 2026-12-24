@@ -274,6 +274,7 @@ namespace Minnow
         const float NightStorm=.35f;                   // Share of the moonlight that full rain takes away. Trial.
         static readonly Color MoonTint=new Color(.62f,.74f,1);
         public bool Night {get;private set;}           // The sun stands in for the moon.
+        public float Skylight=>Night?MoonLux/72000:1;  // Share of the day's light that comes from the sky. The sky is lit by the moon then.
         public float DayLux {get;private set;}=72000;  // What the sun would give now by day. Tells how stormy it is, also at night.
         public void SetNight(bool on)
         {

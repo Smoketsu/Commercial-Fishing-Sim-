@@ -8,7 +8,7 @@ namespace Minnow
     {
         EngineeringKit service,patchTemplate;
         readonly Transform[] plates=new Transform[2];
-        readonly LineRenderer[] rivulets=new LineRenderer[2];
+        readonly MeshRenderer[] rivulets=new MeshRenderer[2]; // Wet trails from the leaks to the hatch on Tin Minnow, port and starboard.
         int priorHoles,closedSeams;
         float wrenchLift=.02f; // How far the wrench lies outside a bolt's place, metres. The detailed one has a real ring around the head.
         // Where the repair plate sits and the water comes from, deck metres. side: 1 port, 2 starboard.
@@ -34,21 +34,26 @@ namespace Minnow
                 if(water.Open(bit) && !rivulets[i] && !Deck.Big)
                 {
                     var go=new GameObject("Bilge runnel");go.transform.SetParent(view.hull,false);
-                    var line=rivulets[i]=go.AddComponent<LineRenderer>();line.useWorldSpace=false;
-                    line.sharedMaterial=view.seams[i].GetChild(0).GetComponent<Renderer>().sharedMaterial;
-                    line.positionCount=5;line.numCornerVertices=3;
-                    for(int j=0;j<5;j++)
+                    var trail=rivulets[i]=go.AddComponent<MeshRenderer>();
+                    trail.sharedMaterial=view.seams[i].GetChild(0).GetComponent<Renderer>().sharedMaterial; // The puddle's.
+                    trail.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                    const int Rows=17;                       // Pairs of corners along the trail.
+                    var points=new Vector3[2*Rows];          // Hull metres, lying on the deck.
+                    var picture=new Vector2[2*Rows];         // Places in the puddle picture, stretched along the trail so that its ragged edge makes the sides.
+                    var faces=new List<int>();
+                    for(int j=0;j<2*Rows;j++)
                     {
-                        float k=j*.25f;
-                        line.SetPosition(j,new Vector3(sign*(1.63f-1.14f*k+.052f*Mathf.Sin(11*k)),.018f,Mathf.Lerp(SeamPlate(bit).z,-3.32f,k)));
+                        float k=j/2/(Rows-1f),wide=Mathf.Lerp(.085f,.045f,k); // k: 0 at the leak to 1 at the hatch. wide: half the picture's width.
+                        points[j]=new Vector3(sign*(1.63f-1.14f*k+.052f*Mathf.Sin(11*k)),.018f,Mathf.Lerp(SeamPlate(bit).z,-3.32f,k)+(j%2==0?-wide:wide));
+                        picture[j]=new Vector2(.18f+.54f*k,j%2);
+                        if(j<2 || j%2==0)continue;
+                        int a=j-3,b=j-2,c=j-1;               // The other corners of this piece. The trail runs the other way on starboard.
+                        faces.AddRange(i==0?new[]{a,b,c,c,b,j}:new[]{a,c,b,c,j,b});
                     }
+                    var mesh=new Mesh{name="Bilge runnel",vertices=points,uv=picture,triangles=faces.ToArray()};
+                    mesh.RecalculateNormals();go.AddComponent<MeshFilter>().sharedMesh=mesh;
                 }
-                if(rivulets[i])
-                {
-                    rivulets[i].enabled=water.Open(bit);
-                    rivulets[i].startWidth=.069f+.011f*Mathf.Sin(display.Tick*.14f);
-                    rivulets[i].endWidth=.022f;
-                }
+                if(rivulets[i])rivulets[i].enabled=water.Open(bit);
                 bool done=(closedSeams&bit)!=0;         // Sealed earlier on this trip.
                 int plate=display.Panel.Plate(bit);     // Its bolts, see Plate.
                 if((done || plate!=0) && !plates[i])
@@ -113,6 +118,7 @@ namespace Minnow
         {
             patchTemplate?.Dispose();service?.Dispose();foreach(var kit in fixtures)kit?.Dispose();
             foreach(var paint in standPaint)Destroy(paint);
+            foreach(var trail in rivulets)if(trail)Destroy(trail.GetComponent<MeshFilter>().sharedMesh); // Unity keeps a mesh made in code until told.
         }
         void EngineeringView(bool stalled)
         {

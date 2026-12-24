@@ -2,7 +2,7 @@
 
 Contract one is always the same. From contract two, the game writes three offers for the crew to choose from. This page is for anyone adding a region, a fish or a threat.
 
-**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. Gull Inlet, Bell Bank, Needle Sound and [Ice Strait](Ice-Strait.md) are open. [The Sounding](Sounding.md) is built but closed. Bell Bank herring jobs for Tin Minnow's net can have [sharks](Sharks.md). Ice Strait contracts have freezing weather, which puts ice on the boat.
+**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. All six regions are open: Gull Inlet from contract one, then Bell Bank, Needle Sound, [Ice Strait](Ice-Strait.md), the White Shelf and [The Sounding](Sounding.md), one more with each contract up to six. The White Shelf is offered only to a company that owns the Northbound or can buy her. The campaign has no end. Bell Bank herring jobs for Tin Minnow's net can have [sharks](Sharks.md). Ice Strait contracts have freezing weather, which puts ice on the boat.
 
 **Turn it off:** set `Career` to false in [Payday.cs](../Assets/Minnow/Core/Payday.cs). Ordinary companies then stop after contract one, as before. A company already past it still opens and goes on.
 
@@ -21,6 +21,8 @@ Every sale counts toward the quota, whichever fish the buyer asked for.
 The desk keeps the offers made when the last contract was cleared, so buying gear does not reshuffle them. An offer the company can no longer fish, for example after spending the money it needed, gives way to a new one. The new one then stays too, with its days, weather and quota, while the crew goes on shopping.
 
 Some offers need gear the company does not own yet. The captain buys it first and signs then. The host refuses the signature until the gear is there.
+
+Between the days of a signed contract, the shop does not sell a boat that would leave the company without gear for it. For example, both big boats leave Tin Minnow's tuna rods ashore, so they wait until a tuna job is done. The shop then says "Finish this contract first".
 
 A company keeps its gear, money, crew and training from one contract to the next. Missing a quota still ends it.
 
@@ -65,7 +67,7 @@ In the company game the contract picks the region. The host switches as the trip
 
 ## White Shelf
 
-- Closed (`Open` is false) until its scenery has been seen in the game, so no desk offers it yet.
+- Open. Its pier stands where Gull Inlet's quay does, 5 cm lower, so `showHarbor` in [SeaTrial.cs](../Assets/Minnow/Runtime/SeaTrial.cs) hides that quay here, as in Ice Strait and The Sounding.
 - King crab only, from contract five, for companies that own the Northbound. Every trip has the rough weather. A steady swell outside the harbor is not built.
 - The map is data in [WhiteShelf.cs](../Assets/Minnow/Core/WhiteShelf.cs), on top of [ChartedWater.cs](../Assets/Minnow/Core/ChartedWater.cs). The three crab grounds are about 700, 1,210 and 1,490 m from the quay in a straight line. `Share` is 80, estimated from those distances, not measured with players.
 - A circle of 250 m around `WhiteShelf.Lantern` stays empty for a drifting light that comes later.
@@ -168,6 +170,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear or boat to buy first, and whether it needs the Blue Heron |
 | `Contract.Region`, `Fish`, `Days`, `Target`, `Weather`, `Threat` | Contracts.cs | What the crew signs |
 | `Contracts.Desk`, `PlanFor` | Contracts.cs | Offers as the crew sees them after shopping, and the gear this company would use for one |
+| `Commercial.Strands(b, item)` | Commercial.cs | Buying `item` now would leave company `b` without gear for the fish of its signed contract, while money is still owed on its quota. `Offered`, which the host and the shop both ask, is then false |
 | `Company.LockerOpen` | Payday.cs | Crew may train and buy their own gear: before the first trip, between days, and between contracts |
 | `Company.Equipped(offer)` | Payday.cs | The company owns gear that can reach this offer's quota, so it can sign |
 | `Payday.MaxWage` | Payday.cs | 10,000, the most dollars one person can be paid for a day |
@@ -208,4 +211,28 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 
 `dotnet run -c Release --project Tools/Checks -- only Contract`, `only Region` and `only Career`. The last one opens four real saves from the version before this, plays 30 contracts in a row, and runs `CareerWhole`.
 
-`CareerWhole` plays one ordinary company with two, four and six crew from its first day until it clears a crab contract. It buys the net, the Blue Heron and the Northbound, works Gull Inlet, Bell Bank and Ice Strait, pays everyone $25 a day, uses the lockers, and reopens the save after every step. On the first day of each job a scripted crew really catches fish of the kind the contract asks for. Tin Minnow's rods use a ready-filled chest instead. The rest of each day is topped up to seven eighths of `CatchPlan.Day`, the most any contract asks. It does not test the longline kit, sailing time, or anything drawn by Unity.
+`CareerWhole` plays one ordinary company with two, four and six crew from its first day until it has cleared a contract in both the White Shelf and The Sounding. It buys the net, the Blue Heron and the Northbound, and the crew of four also the longline kit. Together the three crews work all six regions. Each company pays everyone $25 a day, uses the lockers, and reopens the save after every step. On the first day of each job a scripted crew really catches fish of the kind the contract asks for. Tin Minnow's rods and longline use a ready-filled chest instead. The rest of each day is topped up to seven eighths of `CatchPlan.Day`, the most any contract asks. It does not test sailing time, or anything drawn by Unity.
+
+| Name in `CareerRun` | Meaning |
+| --- | --- |
+| `cleared` | Regions where this company has finished a contract |
+| `line` | True while the crew of four still has to work Needle Sound with the longline, so it buys no boat the kit does not fit |
+| `152` in `crew` | Part of every scripted player's profile, which decides the offers. If the offers change and a job is never worked, try other numbers |
+| `least` in `HeronShipScenarios.Work` | Fish the Blue Heron's net must take from the school. 8 in her own checks, 6 in a career, where the school of the day may be a loose one |
+
+### The campaign in Unity
+
+`CampaignSmoke` in the Play Mode tests plays the whole campaign in the real game, about ten minutes. One player starts a test company at contract one with $200 and gets nothing for free. It sails, sells, pays, shops and signs through the same orders as the desk, until every region, every boat and every kind of job has been worked, and then three contracts more. It closes and opens the save after every contract, and once at sea in each region. Only the fishing is skipped: the day's catch is put in the hold. It does not test a second player, or whether the fishing itself is fun or fair. It needs the walkable Northbound and a freshly generated Sea Trial scene. Look for `[CAMPAIGN]` in the log.
+
+| Name | File | Meaning |
+| --- | --- | --- |
+| `Wage`, `Most`, `Beyond` | CampaignSmoke.cs | Dollars paid a day (25), contracts before the test gives up (20), and contracts after everything has been worked (3) |
+| `Outside` | CampaignSmoke.cs | From the berth to open water, 100 m east, clear of the shore in every region |
+| `38` in the company's id | CampaignSmoke.cs | Decides the offers. With it everything is worked in ten contracts and the test ends after thirteen |
+| `took` | CampaignSmoke.cs | How long the game stood still when the boat left, seconds. In the log as `departure` |
+| `Gear`, `Places`, `Boats` | CampaignCaptain.cs | Kinds of job, regions and boats finished so far |
+| `Everything` | CampaignCaptain.cs | All of them are done |
+| `Plan`, `BoatOf` | CampaignCaptain.cs | How the company fishes a job with the gear it owns, and in which boat |
+| `Buy`, `Sign` | CampaignCaptain.cs | The next thing to buy, and which offer to take: new gear first, then a new region, then a new boat |
+| `small` in `Buy` | CampaignCaptain.cs | Tin Minnow has done every kind of job she can, so a bigger boat may be bought |
+| `Catch` | CampaignCaptain.cs | The day's boxes or baskets: seven eighths of a good day. `goal` and `price` are cents, `left` the animals still to stow |

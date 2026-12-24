@@ -44,18 +44,18 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=399;
+        public const ushort Protocol=410;
 #else
-        public const ushort Protocol=398;
+        public const ushort Protocol=409;
 #endif
-        public const ushort NetPracticeProtocol=400;
-        public const ushort LinePracticeProtocol=401;
-        public const ushort TestProtocol=402; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=403;
-        public const ushort HeronPracticeProtocol=404;
-        public const ushort NorthboundPracticeProtocol=405;
-        public const ushort SquidPracticeProtocol=407;
-        public const ushort TunaPracticeProtocol=408;
+        public const ushort NetPracticeProtocol=411;
+        public const ushort LinePracticeProtocol=412;
+        public const ushort TestProtocol=413; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=414;
+        public const ushort HeronPracticeProtocol=415;
+        public const ushort NorthboundPracticeProtocol=416;
+        public const ushort SquidPracticeProtocol=418;
+        public const ushort TunaPracticeProtocol=419;
 
         void Awake()
         {
@@ -307,7 +307,7 @@ namespace Minnow
                 }
                 sim.BuyerQuay=company!=null;
                 RunBoard();
-                StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowSquid(company!=null && company.Left<=1);StowTuna(company!=null && company.Left<=1);StowShip();
+                StowLine(false);StowHaul(false);StowSquid(false);StowTuna(false);StowShip(); // Full boxes only. StowLast closes part-full ones once the day is over.
                 FreezeTrip();
                 sim.Tick(commands,previous,pose,ocean);
                 StepJunk(previous,pose);
@@ -319,7 +319,7 @@ namespace Minnow
                     ReturnDrill(ReturnKind.Sinking);
                     pose=vessel.Pose;
                 }
-                else if(company!=null && company.Tick(sim.Fishing,sim.Risk.End))
+                else if(company!=null && company.Tick(sim.Fishing,sim.Risk.End,stowLast??=StowLast))
                 {
                     PortTransition(TripStage.Sailing);
                     pose=vessel.Pose;
@@ -504,8 +504,8 @@ namespace Minnow
                 return;
             }
             ClearReturn();
-            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it. The Sounding has its own fish dock there.
-            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && Region.Now.Id!=RegionId.IceStrait && Region.Now.Id!=RegionId.TheSounding;
+            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it. So does the White Shelf's, five centimetres lower. The Sounding has its own fish dock there.
+            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && !(Region.Now.Id is RegionId.IceStrait or RegionId.WhiteShelf or RegionId.TheSounding);
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if(idle)
             {

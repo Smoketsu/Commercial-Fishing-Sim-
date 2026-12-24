@@ -71,7 +71,7 @@ def compare(case, host, guest):
     return errors
 
 
-def play(exe, root, case, port):
+def play(exe, root, case, port, guest_port):
     """Run one case in two windows. Returns what is wrong with it."""
     root.mkdir(parents=True)
     players = []
@@ -80,7 +80,7 @@ def play(exe, root, case, port):
             players.append(subprocess.Popen(
                 [str(exe), "-screen-fullscreen", "0", "-screen-width", "960", "-screen-height", "540",
                  "-logFile", str(root / f"{seat}.log"), "-crewSeat", seat, "-crewTake", str(root),
-                 "-crewPort", str(port), "-crewCase", case], cwd=exe.parent))
+                 "-crewPort", str(port if seat == "Host" else guest_port), "-crewCase", case], cwd=exe.parent))
             deadline = time.monotonic() + 120
             while seat == "Host" and not (root / "Host" / "ready").exists():
                 if players[0].poll() is not None or time.monotonic() > deadline:
@@ -105,6 +105,7 @@ def main():
     parser.add_argument("cases", nargs="*", metavar="case", help="any of: " + ", ".join(CASES) + ". Default all")
     parser.add_argument("--exe", type=Path, default=Path("Build/SeaTrial/Minnow.exe"), help="built game")
     parser.add_argument("--port", type=int, default=17893, help="free UDP port on this PC")
+    parser.add_argument("--guest-port", type=int, help="port the guest joins, when a delay program such as Tools/lag.py sits between the two. Default the same as --port")
     parser.add_argument("--output", type=Path, default=Path("Build/CrewTrial"), help="folder for reports and pictures")
     args = parser.parse_args()
     if set(args.cases) - set(CASES):
@@ -116,7 +117,7 @@ def main():
     print(root, flush=True)
     failed = 0
     for case in args.cases or CASES:
-        errors = play(exe, root / case, case, args.port)
+        errors = play(exe, root / case, case, args.port, args.guest_port or args.port)
         failed += bool(errors)
         print("FAIL" if errors else "PASS", f"{case}: {CASES[case]}", flush=True)
         for error in errors:

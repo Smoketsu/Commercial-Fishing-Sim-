@@ -267,6 +267,25 @@ namespace Minnow
             if(s.Phase>=EndPhase.FloatA && !(s.Cut && !s.FromB))Mark(s.A,"First");
             if(s.Phase==EndPhase.Complete && !(s.Cut && s.FromB))Mark(s.B,"Second");
         }
+        // Lays this player's hands on the marker or the fish of the longline that they carry. False when they carry none. eye: the camera, in world metres.
+        bool KitHands(Vector3 eye)
+        {
+            if(lineKitView==null || !lineKitView.Held)return false;
+            var body=Quaternion.LookRotation(Vector3.Cross(eyes.transform.right,view.hull.up),view.hull.up); // The arms face the way the player looks, level with the deck.
+            armRenderer.transform.SetPositionAndRotation(eye,body);
+            System.Numerics.Vector3 Own(Vector3 world)=>(Quaternion.Inverse(body)*world).N(); // A world direction in the frame of the arms.
+            oilskins.Begin();
+            for(int h=0;h<2;h++)                                // Left, right.
+            {
+                int side=h==0?-1:1;
+                var hand=SeaMotion.Palm.Round(side,Own(lineKitView.Grips[h]-eye),Own(lineKitView.Fingers[h]),Own(lineKitView.Thumbs[h]));
+                if(lineKitView.Flat)hand=new SeaMotion.Palm(hand.Wrist,hand.Forward,hand.Up,.3f); // Open under a fish. .3: how far the fingers curl.
+                var elbow=SeaMotion.Bend(side,hand.Wrist,0,out var shoulder);
+                oilskins.Arm(side,shoulder,elbow,hand);
+            }
+            oilskins.FinishPair();ShowOwnArms();
+            return true;
+        }
         void ShowLine()
         {
             if(PortKit==RailKit.Longline){ShowPortLine();return;}
@@ -274,13 +293,6 @@ namespace Minnow
             if(s==null || latest.DayClock<0 || latest.RecoveryClock.Active){lineKitView?.Hide();return;}
             if(lineKitView==null)lineKitView=new LineKitView(view);
             lineKitView.Show(lineSeen,display,Me,eyes.transform,Level(Bus.Gear));
-            if(s.Handler!=0 && display.At(s.Handler-1).Id!=Me)
-            {
-                // Crewmate's hands on the marker's pole. Your own would fill the view.
-                // grip: its world position. pole: along the pole.
-                Vector3 grip=view.hull.TransformPoint(s.GripPoint(s.Handler).U()),pole=view.hull.up*.12f;
-                view.ReachRod(s.Handler-1,grip+pole,grip+pole*3);
-            }
             if(s.Driver==0)return;
             var hand=display.At(s.Driver-1); // Whoever is running the hauler.
             if(hand.Id==0 || hand.Mode!=Mode.Deck)return;

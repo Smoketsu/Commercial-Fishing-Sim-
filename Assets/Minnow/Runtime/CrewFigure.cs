@@ -21,6 +21,8 @@ namespace Minnow
         readonly Dictionary<string,Material> paints=new Dictionary<string,Material>(); // This figure's own copies by texture set, so each can be tinted and wetted.
         readonly Dictionary<string,Color> tints=new Dictionary<string,Color>();        // Colour each of those is when dry.
         readonly Transform[] boots=new Transform[2],shoulders=new Transform[2]; // Boxes to follow, left then right.
+        /// <summary>How high this body's shoulders are when it stands, in the box crew member's metres.</summary>
+        public float Shoulder {get;private set;}
         float size;                                              // Drawn size against the model file.
 
         const float BoxEye=1.536f;                               // Eye height of the box crew, metres.
@@ -72,8 +74,8 @@ namespace Minnow
         Quaternion crownTilt;                                    // How it leans there.
         Vector3 crownAt;                                         // The top of the head or the hat, in the head bone's own frame.
         // How high each hat reaches above the middle of the head where something can stand on it, metres. Measured on Heads.fbx.
-        // The bobble of the beanie and the head of the duck sink into it a little. Without a hat it is .21.
-        static readonly (string hat,float top)[] Tops={("hat_beanie",.39f),("hat_captain",.3f),("hat_duck",.42f),("hat_goggles",.27f),("hat_mackerel",.33f),("hat_souwester",.34f)};
+        // The bobble of the beanie sinks into it a little. Without a hat it is .21.
+        static readonly (string hat,float top)[] Tops={("hat_beanie",.39f),("hat_captain",.3f),("hat_duck",.44f),("hat_goggles",.27f),("hat_mackerel",.33f),("hat_souwester",.34f)};
         bool frozen;                                             // Freezing spray has caked on.
         float squat=1;                                           // How deep this body crouches: its hip height against .8 metre, and less for short legs, which would fold their knees above the hips.
 
@@ -161,6 +163,7 @@ namespace Minnow
             squat=Local(hips).y/.8f*(Local(hips).y<.8f ? .7f:1);
             // Halfway to the box crew's eye height: near enough to talk to, and still a short one and a tall one.
             size=Mathf.Sqrt(BoxEye/Local(eyes[0]).y);
+            Shoulder=Local(arms[0].Upper).y*size;
             blinkAt=Time.time+2+sailor.GetSiblingIndex()*.7f;    // The crew do not blink together.
         }
         /// <summary>Takes the figure away. Destroying it is not enough: Unity never calls OnDestroy on one that was never shown.</summary>

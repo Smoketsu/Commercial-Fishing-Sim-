@@ -106,12 +106,17 @@ namespace Minnow
             else Mackerel(shark,3.4f);
 
             s.Bucket=NetRigView.Group(s.Root,"Bucket",Vector3.zero);
-            NetRigView.Part(s.Bucket,PrimitiveType.Cylinder,zinc,new Vector3(0,.16f,0),new Vector3(.32f,.16f,.32f));
+            if(Detailed("CatchBucket",s.Bucket))
+            {
+                var grip=s.Bucket.Find("CatchBucket/Handle");  // It stands up on the model. Here it has fallen over the rim, clear of the tails.
+                if(grip)grip.localRotation=Quaternion.Euler(105,0,0)*grip.localRotation;
+            }
+            else NetRigView.Part(s.Bucket,PrimitiveType.Cylinder,zinc,new Vector3(0,.16f,0),new Vector3(.32f,.16f,.32f));
             for(int k=0;k<Tails;k++)
             {
                 var t=s.Tail[k]=NetRigView.Group(s.Bucket,"Tail",new Vector3(Mathf.Sin(k*2.5f),0,Mathf.Cos(k*2.5f))*.08f+Vector3.up*.3f);
-                t.localRotation=Quaternion.Euler(12*Mathf.Cos(k*2.5f),k*70,-12*Mathf.Sin(k*2.5f));
-                NetRigView.Part(t,PrimitiveType.Sphere,back,new Vector3(0,.04f,0),new Vector3(.05f,.26f,.08f));
+                t.localRotation=Quaternion.Euler(12*Mathf.Cos(k*2.5f),0,-12*Mathf.Sin(k*2.5f))*Quaternion.Euler(0,k*70,0); // Leans out over the rim, and each is turned its own way.
+                NetRigView.Part(t,PrimitiveType.Sphere,back,new Vector3(0,-.055f,0),new Vector3(.06f,.45f,.09f)); // The whole fish, because the detailed bucket is hollow.
                 foreach(int q in new[]{-1,1})NetRigView.Part(t,PrimitiveType.Cube,back,new Vector3(0,.19f,q*.04f),new Vector3(.015f,.13f,.045f)).localRotation=Quaternion.Euler(q*32,0,0);
             }
             return s;

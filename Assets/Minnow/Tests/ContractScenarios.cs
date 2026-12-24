@@ -64,7 +64,7 @@ namespace Minnow
             // period 5 with $6,000 in the bank: the fish each company is asked for.
             MarketFish[] Asked(params Installation[] fleet)=>Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),5,4,6000,fleet.Contains))
                 .Select(o=>o.Fish).Distinct().ToArray();
-            Check(Contracts.Offers(Firm(1),5,4,0,x=>x==Installation.Northbound).All(o=>o.Fish==MarketFish.JonahCrab),"only crab for a crab boat");
+            Check(Contracts.Offers(Firm(1),5,4,0,x=>x==Installation.Northbound).All(o=>CommercialHold.Live(o.Fish)),"only crab for a crab boat");
             Check(Asked(Installation.Heron,Installation.Northbound) is var both && both.Contains(MarketFish.JonahCrab) && both.Contains(MarketFish.Herring),
                 "work for both big boats");
             Check(Asked().Contains(MarketFish.JonahCrab) && !Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),4,4,6000,x=>false))
@@ -120,6 +120,67 @@ namespace Minnow
                     Power(TripWeather.Fair)==0 && Power(TripWeather.Rough)>=.95f,"weather of a day");
             }
         }
+        // An ordinary company after day one of its fifth contract, when the shop sells every boat. fish: what that contract asks for. kit: gear bought before it, or null. file: its save.
+        static Payday MidContract(string file,MarketFish fish,Installation? kit=null)
+        {
+            for(int n=0;n<500;n++) // The desk depends on the company's random id, so start companies until one is offered the job.
+            {
+                System.IO.File.Delete(file);
+                var p=new Payday(new Company(),b=>PortCodec.Save(file,b),77);
+                p.Join(Guid.NewGuid(),"A",1);p.Join(Guid.NewGuid(),"B",2);
+                while(p.Book.Period<4 || !p.Book.Continue)Work(p,p.Book.Continue?Array.FindIndex(p.Book.Offers(),p.Book.Equipped):0);
+                if(kit is Installation k)Check(p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,k,Commercial.Cost(k),x=>true),"buys "+k);
+                int job=Array.FindIndex(p.Book.Offers(),c=>c.Fish==fish && p.Book.Equipped(c));
+                if(job<0)continue;
+                Work(p,job);
+                Check(p.Book.Stage==TripStage.Paid && p.Book.Contract.Fish==fish && p.Book.Period==5,"between the days of the job");
+                return p;
+            }
+            throw new Exception("no company was offered "+fish);
+        }
+        // Between the days of a contract the shop sells no boat that would leave the crew unable to finish it.
+        static void ContractPurchase()
+        {
+            const string later="Finish this contract first"; // What the shop says then.
+            bool Buy(Payday p,Installation x)=>p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,x,Commercial.Cost(x),y=>true);
+            string dir=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N")),file=System.IO.Path.Combine(dir,"company");
+            System.IO.Directory.CreateDirectory(dir);
+            try
+            {
+                foreach(var fish in new[]{MarketFish.Tuna,MarketFish.Squid,MarketFish.Cod})
+                {
+                    var p=MidContract(file,fish,fish==MarketFish.Cod?Installation.LineKit:(Installation?)null);
+                    foreach(var boat in new[]{Installation.Heron,Installation.Northbound})
+                        Check(!p.Book.Trade.Offered(p.Book,boat) && MenuWords.Closed(p.Book,boat)==later && !Buy(p,boat),fish+" job refuses "+boat);
+                    Check(MenuWords.Closed(p.Book,Installation.Net)==null && MenuWords.Closed(p.Book,Installation.Rack)=="Needs the Blue Heron","other reasons stay");
+                    var before=System.IO.File.ReadAllBytes(file); // The save as it is now.
+                    // A company that bought her there before this rule still opens.
+                    var old=PortCodec.Copy(p.Book);
+                    old.Trade.purchases.Add(new Purchase(old.Trade.Archived+old.Days.Count,old.Captain,++old.Generation,Installation.Heron,Commercial.Cost(Installation.Heron)));
+                    PortCodec.Save(file,old);
+                    Check(PortCodec.Load(file) is var back && back.Trade.Owns(Installation.Heron) && back.Cash==p.Book.Cash-1800,"an older save opens");
+                    System.IO.File.WriteAllBytes(file,before);
+                    while(!p.Book.Continue)Work(p);
+                    foreach(var boat in new[]{Installation.Heron,Installation.Northbound})Check(p.Book.Trade.Offered(p.Book,boat),boat+" is for sale again");
+                }
+                var m=MidContract(file,MarketFish.Mackerel);
+                Check(MenuWords.Closed(m.Book,Installation.Northbound)==later && !Buy(m,Installation.Northbound),"no pots for a mackerel job");
+                Check(Buy(m,Installation.Net) && Buy(m,Installation.Heron) && m.Book.Trade.Offered(m.Book,Installation.Northbound),"a net, then the Blue Heron, and then a second boat");
+            }
+            finally{System.IO.Directory.Delete(dir,true);}
+            // Made-up companies between two days. target: the quota, dollars. banked: what they have sold so far. fleet: what they own.
+            Company Signed(MarketFish fish,int target,int banked,ThreatKind threat,params Installation[] fleet)
+            {
+                var b=new Company{Trade=new Commercial(),Stage=TripStage.Paid,Target=target,signed=new Contract(RegionId.BellBank,fish,2,target,TripWeather.Fair,threat)};
+                b.Days.Add(new Receipt{Day=1,Boxes=new[]{banked*100}});
+                foreach(var x in fleet)b.Trade.purchases.Add(new Purchase(0,0,0,x,0));
+                return b;
+            }
+            bool Strands(Company b)=>b.Trade.Strands(b,Installation.Heron);
+            Check(Strands(Signed(MarketFish.Tuna,90000,600,ThreatKind.None)) && Strands(Signed(MarketFish.Tuna,1050,1049,ThreatKind.None)),"an old contract with a high quota counts too");
+            Check(!Strands(Signed(MarketFish.Tuna,1050,1050,ThreatKind.None)),"a crew that has its quota buys what it likes");
+            Check(!Strands(Signed(MarketFish.Herring,500,0,ThreatKind.Sharks,Installation.Net)),"the Blue Heron nets the herring of a shark job");
+        }
         // Walks a swimmer into every stretch of a coast. clearance: metres to the nearest shore of the region in use. They must stay wet and never jump.
         static void WalkShore(Func<V,float> clearance,V[] land)
         {
@@ -158,7 +219,7 @@ namespace Minnow
             try
             {
                 Region.Use(RegionId.WhiteShelf);
-                Check(Region.Now.Code==WhiteShelf.Id && !Region.Now.Open && Region.Now.From==5 && (byte)RegionId.WhiteShelf==4,"region row");
+                Check(Region.Now.Code==WhiteShelf.Id && Region.Now.Open && Region.Now.From==5 && (byte)RegionId.WhiteShelf==4,"region row");
                 Check(Soundings.Depth(Harbor.Berth)>4 && !Region.Shoal(Harbor.Berth) && map.Clearance(Harbor.Berth)>10,"berth");
                 foreach(var land in map.Land)WalkShore(map.Clearance,land);
                 foreach(var stack in map.Stacks)SailAt(map.Clearance,map.Bare,stack.Point-Soundings.Unit(0)*(stack.Radius+90),stack.Point);

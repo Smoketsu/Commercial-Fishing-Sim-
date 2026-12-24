@@ -121,10 +121,10 @@ namespace Minnow
 
         // now: what the host sent. age: seconds since it arrived. thrown: seconds since the dice were thrown.
         // world, self: what this screen draws. outside: this player sees their own figure. eye: the camera.
-        // foam: the boat's white water, which already has the daylight worked out. May be null.
-        public void Show(ViceImage now,float age,float thrown,Snapshot world,Sailor self,bool outside,Transform eye,Material foam)
+        // day: HullContact.SmokeLight, the light on the smoke and the fog. Zero when there is none yet.
+        public void Show(ViceImage now,float age,float thrown,Snapshot world,Sailor self,bool outside,Transform eye,Vector4 day)
         {
-            if(foam){var day=foam.GetVector(Daylight);smoke.SetVector(Daylight,day);coal.SetVector(Daylight,day);} // day: its light and fog.
+            if(day!=Vector4.zero){smoke.SetVector(Daylight,day);coal.SetVector(Daylight,day);}
             root.gameObject.SetActive(true);
             for(int i=0;i<6;i++)
             {
