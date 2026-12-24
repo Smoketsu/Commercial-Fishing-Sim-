@@ -33,7 +33,7 @@ namespace Minnow
         // Every detailed model the holder must have. BoatBuilder fills it from this list.
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
-            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow","LooseGear",
+            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow","BridgeGauges","EngineBoard","LooseGear",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
             "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",

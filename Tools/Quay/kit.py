@@ -459,12 +459,12 @@ def words(text, code, things, y, z, high, wide=1.0, worn=.3, both=False):
         thing.data.materials[0] = copies[base]
 
 
-def picture(file, corner, right, up, part=(0, 0, 1, 1), rough=.18, thick=0, back=None):
+def picture(file, corner, right, up, part=(0, 0, 1, 1), rough=.18, thick=0, back=None, disc=0):
     """A flat sheet that shows a picture of Tools/Quay/screens: a lit screen, a page or a photo.
 
     file: its name. corner: Unity point of its lower left corner, as the reader sees it. right, up: Unity vectors along its two edges, metres.
     part: left, bottom, right and top of the piece shown, as shares of the whole picture. rough: 0 for polished glass, 1 for paper.
-    thick: thickness of a sheet that has a body, metres. back: material of that body.
+    thick: thickness of a sheet that has a body, metres. back: material of that body. disc: corners of a round sheet inside the four edges, 0 for a square one.
     """
     name = f"picture {file} {rough}"
     if name not in Paint.made:
@@ -481,9 +481,11 @@ def picture(file, corner, right, up, part=(0, 0, 1, 1), rough=.18, thick=0, back
     if thick:
         points = [c - out * d + r * a + u * b for d in (.0004, thick) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
         mesh("sheet", [at(*q) for q in points], [(0, 1, 2, 3), (4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], back)
-    thing = mesh(file, [at(*q) for q in (c, c + r, c + r + u, c + u)], [(0, 1, 2, 3)], Paint.made[name], False, tuple(out))
+    shares = [(.5 + .5 * math.cos(i * math.tau / disc), .5 + .5 * math.sin(i * math.tau / disc)) for i in range(disc)] or [(0, 0), (1, 0), (1, 1), (0, 1)]  # corners, along right and up
+    corners = [c + r * a + u * b for a, b in shares]
+    thing = mesh(file, [at(*q) for q in corners], [tuple(range(len(corners)))], Paint.made[name], False, tuple(out))
     x0, y0, x1, y1 = part
-    places = {tuple(round(q, 5) for q in at(*p)): s for p, s in ((c, (x0, y0)), (c + r, (x1, y0)), (c + r + u, (x1, y1)), (c + u, (x0, y1)))}
+    places = {tuple(round(q, 5) for q in at(*p)): (x0 + (x1 - x0) * a, y0 + (y1 - y0) * b) for p, (a, b) in zip(corners, shares)}
     flat = [q for v in thing.data.vertices for q in (*places[tuple(round(q, 5) for q in v.co)], 0)]
     thing.data.attributes.new("run", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", flat)
     return thing

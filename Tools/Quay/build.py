@@ -21,7 +21,7 @@ def one(folder, name):
     """Build one model in this process. folder: full-size folder. name: function in models.py or minnow.py."""
     import build                                             # Tools/Astra/build.py
     os.chdir(HERE)                                           # picture() reads the folder screens
-    source = "\n".join((HERE / f).read_text(encoding="utf-8") for f in ("kit.py", "minnow.py", "models.py"))
+    source = "\n".join((HERE / f).read_text(encoding="utf-8") for f in ("dials.py", "kit.py", "minnow.py", "models.py"))
     rules = {}                                               # models.py's table of sizes, read without Blender
     exec(source[source.index("BUDGET = {"):], rules)
     size, budget = rules["BUDGET"][name]

@@ -2855,7 +2855,7 @@ def HelmClutch():
 def HelmDash():
     """Small controls on the wheelhouse dash, 3.8 wide. Origin: the ship's centre line, 3.9 above deck, on the front of the buttons' panel."""
     dark, tin, iron = plain(0x15191b, .5, 30, .0003, .3), stainless(), steel(None, .6, .8)
-    for z in (-1.96, -1.586, -.382, .592, 1.583):            # three buttons under each dial
+    for z in (-1.72, -.375):                                 # three buttons under each gauge plate
         box(dark, -.004, .093, z, .012, .05, .2, .003)
         for k, code in ((-.065, 0xb93020), (0, GREEN), (.065, LIT)):
             button(.002, .093, z + k, .0145, code, 12)
@@ -3704,29 +3704,75 @@ def ShipChartTable():
     rod(plain(LIT, .15, 8, .0002, .1), (-.196, 1.252, .794), (-.187, 1.242, .788), .042, .042, 18)
 
 
-def gaugeface(y, z, r):
-    """Cream dial that faces +x with ticks round three quarters of it and a red end. y, z: middle. r: radius."""
-    p = Paint(f"gauge {y} {z}", plain(0xf0ead7, .3, 8, .0002, .15))
-    slot = p.shader.inputs["Base Color"]
-    up, side = p.z - y, p.y * -1.0 - z
-    far = (up * up + side * side).op("SQRT") * (1 / r)       # 0 in the middle, 1 at the rim
-    angle = side.op("ARCTAN2", up) * (1 / math.tau)                             # turns from straight up, clockwise to the reader
-    turn = angle * 40 + 40.5
-    off = (turn.op("FRACT") - .5).op("ABSOLUTE")
-    long_ = ((turn.op("FLOOR") * .2).op("FRACT")).op("LESS_THAN", .1)
-    scale = angle.op("ABSOLUTE").op("LESS_THAN", .38)
-    ink = off.op("LESS_THAN", .1 + long_ * .07) * far.op("LESS_THAN", .9) * far.op("GREATER_THAN", .8 - long_ * .1) * scale
-    colour = p.mix(Value(p.t, slot.links[0].from_socket), hue(0x1c2224), ink)
-    red = far.op("LESS_THAN", .97) * far.op("GREATER_THAN", .915) * scale * (angle.op("ABSOLUTE")).op("GREATER_THAN", .26) * side.op("GREATER_THAN", 0.0)
-    put(p.t, slot, p.mix(colour, hue(0xb0301f), red))
-    return p.m
+def gauge(name, x, y, z, r=.1):
+    """Round panel gauge that faces +x: a face set back behind a rolled rim, and a thin needle. x: the panel. y, z: middle. r: outer radius. name: in GAUGES of dials.py."""
+    rim, black = steel(0x2a2e30, .28, .35, name="gauge rim"), plain(0x0c0e0f, .7, 40, .0002, .2, "gauge black")
+    turned(rim, (x, y, z), [(r, 0), (r, .013), (r * .985, .0175), (r * .95, .019), (r * .92, .0165), (r * .9, .004)], 48, "x")
+    q = r * .905
+    picture("gauges.png", (x + .006, y - q, z - q), (0, 0, 2 * q), (0, 2 * q, 0), gauge_part(name), .16, disc=48)
+    t = math.radians(turn(name, GAUGES[name][6]))
+    def along(d, side=0):                                    # point d from the middle along the needle, side to the right of it
+        return (x + .0105, y + d * math.cos(t) - side * math.sin(t), z + d * math.sin(t) + side * math.cos(t))
+    pale, tip = plain(0xe6dfcb, .4, 20, .0001, .1, "needle"), plain(0xd4481f, .4, 20, .0001, .1, "needle tip")
+    slab(pale, [along(-.24 * r, -.026 * r), along(-.24 * r, .026 * r), along(.5 * r, .016 * r), along(.5 * r, -.016 * r)], (.0012, 0, 0))
+    slab(tip, [along(.5 * r, -.016 * r), along(.5 * r, .016 * r), along(.76 * r, .005 * r), along(.76 * r, -.005 * r)], (.0012, 0, 0))
+    turned(black, (x + .006, y, z), [(.1 * r, 0), (.1 * r, .0065), (.07 * r, .008), (0, .008)], 20, "x")
+
+
+def BridgeGauges():
+    """The gauges and the starting panel of the wheelhouse dash, on three plates screwed to its front. Origin: as HelmDash.
+
+    The engine's own three stand together ahead of the engine lever, tanks and batteries left of the wheel, and the starting panel right of it."""
+    slate, iron, tin = steel(0x3b464a, .45, .5, name="gauge plate"), steel(None, .6, .8), stainless()
+    face, y = .004, .234                                     # face: front of the plates. y: their middle
+    for z, wide in ((-1.72, .66), (-.375, .42), (.61, .25)): # z: middle, starboard of the centre line. wide: width
+        box(slate, face - .015, y, z, .03, .206, wide, .004)
+        for s in (-1, 1):
+            for h in (-.088, .088):
+                turned(iron, (face, y + h, z + s * (wide / 2 - .014)), [(.006, 0), (.005, .003), (0, .004)], 8, "x")
+    for name, z in (("oil", -1.925), ("coolant", -1.72), ("air", -1.515), ("fuel", -.475), ("volts", -.275)):
+        gauge(name, face, y, z, .092)
+    plate("ENGINE", 0x1b3a40, 0xe9e5d6, face, y + .062, .61, .15, .034, .018)
+    turned(tin, (face, y, .54), [(.021, 0), (.021, .005), (.016, .01), (0, .01)], 20, "x")                                                     # key switch, with its key
+    box(tin, face + .024, y, .54, .03, .026, .004, .0015)
+    button(face, y, .61, .017, GREEN)
+    button(face, y, .67, .017, 0xb93020)
+    for k, code in enumerate((LIT, 0xc98a1c, 0xb93020)):
+        lamp(face, y - .057, .55 + .06 * k, .0095, code)
+
+
+def EngineBoard():
+    """The main engine's instrument board, for the bulkhead that faces the engine's after end.
+    Faces +x. Origin: the middle of the board, on the front of the two frames that it hangs across, .96 apart."""
+    dark, tin, iron = steel(0x26343b, .55, .9, name="old slate"), stainless(), steel(None, .6, .8)
+    rubber = plain(0x15191b, .6, 60, .0006, .4, "hose")
+    for y in (-.15, .15):                                    # rails from frame to frame
+        box(dark, .012, y, 0, .024, .05, 1.03, .003)
+        for s in (-1, 1):
+            bolt(iron, .024, y, s * .48, .01, "x", .011)
+    box(dark, .084, 0, 0, .12, .47, .88, .01)                # cabinet
+    box(tin, .146, 0, 0, .006, .43, .84, .004)               # its door
+    for y in (-.13, .13):                                    # hinges
+        turned(iron, (.147, y - .035, -.425), [(.008, 0), (.008, .07), (0, .07)], 12, "y")
+    face = .149                                              # front of the door
+    for name, z in (("oil", -.265), ("coolant", 0), ("gear", .265)):
+        gauge(name, face, .06, z, .112)
+    plate("MAIN ENGINE", 0x1b3a40, 0xe9e5d6, face, -.115, 0, .3, .05, .026)
+    button(face, -.13, -.31, .024, GREEN)
+    button(face, -.13, -.22, .024, 0xb93020)
+    for k, code in enumerate((LIT, 0xc98a1c, 0xb93020)):
+        lamp(face, -.13, .2 + .07 * k, .017, code)
+    for z in (-.3, -.2, .3):                                 # cable glands, and conduits up to the pipes under the deck
+        turned(iron, (.085, .235, z), [(.022, 0), (.022, .02), (.016, .024), (.016, .04)], 12, "y")
+        tube(rubber if z > 0 else iron, [(.085, .26, z), (.085, 1.1, z)], .011, 10)
+    box(iron, .06, .6, -.25, .012, .03, .17, .002)           # their clip
 
 
 def ShipEngineEnd():
-    """After end of the Northbound's main engine: flywheel housing, coupling guard and instrument board.
-    Faces +x. Origin: the middle of the crankshaft, on the end face of the block. The board stands .55 out."""
+    """After end of the Northbound's main engine: flywheel housing, and coupling guard.
+    Faces +x. Origin: the middle of the crankshaft, on the end face of the block."""
     coat, dark = steel(0x1f7f6b, .5, .9, name="engine green"), steel(0x26343b, .55, .9, name="old slate")
-    iron, tin, zinc = steel(None, .6, .8), stainless(), steel(None, .35, .5, True)
+    iron = steel(None, .6, .8)
     rubber, amber = plain(0x15191b, .6, 60, .0006, .4, "hose"), steel(HAUL, .6, 1.2, name="guard amber")
     box(coat, .02, -.075, 0, .05, 1.47, 1.63, .012)          # end plate, over the whole open end of the block
     turned(coat, (.0, 0, 0), [(.77, 0), (.77, .07), (.735, .085), (.72, .09), (.66, .2), (.655, .225), (.69, .23), (.69, .262), (.62, .268), (.612, .26), (.612, .1), (0, .1)], 64, "x")
@@ -3753,33 +3799,6 @@ def ShipEngineEnd():
         t = i * math.tau / 12
         c, s = math.cos(t), math.sin(t)
         tube(amber, [(.262, .64 * c, .64 * s), (.31, .62 * c, .62 * s), (.331, .5 * c, .5 * s), (.347, .38 * c, .38 * s), (.36, .26 * c, .26 * s), (.367, .14 * c, .14 * s)], .0065, 6)
-    # Instrument board on two arms, y .27 to .73
-    for s in (-1, 1):
-        tube(dark, [(.04, .56, s * .34), (.36, .56, s * .34), (.47, .5, s * .34)], .02, 10)
-        tube(dark, [(.04, .3, s * .34), (.3, .42, s * .34), (.45, .42, s * .34)], .014, 8)
-        for y in (.3, .56):
-            turned(dark, (.04, y, s * .34), [(.045, 0), (.045, .012)], 16, "x")
-    face = .52
-    box(dark, .487, .5, 0, .066, .47, .96, .014)
-    box(dark, .52, .745, 0, .16, .018, .98, .005)            # hood that keeps drips off
-    box(tin, face, .505, 0, .006, .4, .88, .004)
-    for k, z in enumerate((-.29, 0, .29)):
-        y = .575
-        turned(iron, (face, y, z), [(.12, 0), (.12, .022), (.112, .03), (.103, .03), (.102, .008)], 40, "x")
-        turned(gaugeface(y, z, .102), (face + .0095, y, z), [(.103, 0), (0, .001)], 36, "x")
-        t = math.radians((-40, 15, 70)[k])                   # needles, clockwise to the reader
-        rod(steel(0xb0301f, .1, .1, name="needle"), (face + .017, y - .02 * math.cos(t), z - .02 * math.sin(t)), (face + .017, y + .078 * math.cos(t), z + .078 * math.sin(t)), .0042, .0014, 6)
-        turned(iron, (face + .011, y, z), [(.012, 0), (.012, .01), (0, .013)], 14, "x")
-    plate("MAIN ENGINE", 0x1b3a40, 0xe9e5d6, face + .003, .4, 0, .3, .05, .026)
-    button(face + .003, .365, -.33, .024, GREEN)
-    button(face + .003, .365, -.24, .024, 0xb93020)
-    for k, code in enumerate((LIT, 0xc98a1c, 0xb93020)):
-        lamp(face + .003, .365, .2 + .075 * k, .017, code)
-    turned(iron, (face + .003, .365, .42), [(.017, 0), (.017, .006), (.012, .01), (0, .01)], 16, "x")      # key
-    box(tin, face + .026, .365, .42, .03, .03, .005, .002)
-    for i in range(5):                                       # loom from the board to the block
-        z = -.12 + .06 * i
-        tube(rubber, bend([(.455, .6, z), (.38, .62 + .01 * i, z * .9), (.22, .66, z * .8), (.05, .63, z * .8)], 4), .009, 7)
     # Starter motor low on one side, and a drain hose on the other
     turned(dark, (.2, -.42, .69), [(.05, 0), (.075, .012), (.075, .2), (.06, .22), (0, .222)], 24, "x")
     box(coat, .2, -.42, .67, .05, .19, .16, .01)
@@ -4205,7 +4224,7 @@ BUDGET = {                                                   # texture width in 
     "HelmWheel": (1024, 12000), "HelmOverhead": (2048, 24000),
     "ShipCrane": (2048, 26000), "ShipHauler": (2048, 20000), "ShipLanding": (1024, 12000), "ShipRack": (2048, 16000),
     "ShipDinette": (2048, 24000), "ShipGalley": (2048, 24000), "ShipChair": (1024, 14000), "ShipSettee": (1024, 9000), "ShipChartTable": (2048, 14000), "ShipEngineEnd": (2048, 24000),
-    "BridgeLining": (2048, 16000), "BridgeFloor": (2048, 2000), "BridgeConsole": (2048, 24000), "BridgeOutfit": (2048, 24000), "BridgeGlow": (2048, 1200),
+    "BridgeLining": (2048, 16000), "BridgeFloor": (2048, 2000), "BridgeConsole": (2048, 24000), "BridgeOutfit": (2048, 24000), "BridgeGlow": (2048, 1200), "BridgeGauges": (2048, 9000), "EngineBoard": (2048, 9000),
     "LooseGear": (1024, 5000), "ShipPotLine": (1024, 8000), "ShipPorthole": (512, 5000),
     "MinnowMast": (2048, 30000), "MinnowWindlass": (1024, 14000), "MinnowRing": (512, 4500),
     "Lighthouse": (2048, 16000), "LightStore": (1024, 3000),
