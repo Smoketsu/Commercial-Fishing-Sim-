@@ -607,7 +607,7 @@ namespace Minnow
             ShowLookout();
             ShowJunk();
             ShowVices(self);
-            if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
+            if(HoldingIceTool && self.Mode==Mode.Deck)IceHands();
             else if(!SlapHands(self) && !WorkHands(self) && !SkiHands(self) && !TrailHands(self) && !JunkHands(self))EmptyHands(self);
             ShowOwnGloves();
             AimDrill();

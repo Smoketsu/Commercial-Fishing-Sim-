@@ -209,17 +209,14 @@ namespace Minnow
                 bolt.localPosition=BoltSpot(b)+Vector3.back*(.015f*(Plate.Tight-turn));
                 bolt.localRotation=Quaternion.Euler(0,0,-170*turn);
                 if(mine)root.Find("wrench").SetLocalPositionAndRotation(BoltSpot(b)+Vector3.back*(wrenchLift+.015f*(Plate.Tight-turn)),
-                    Quaternion.Euler(0,0,60-120*(turn-level)));
+                    Quaternion.Euler(0,0,60-120*(turn-level))*Quaternion.Euler(0,12,0)); // Its handle stands 12 degrees off the plate, to leave room for fingers.
             }
             var self=latest.Get(Me);
             root.Find("wrench").gameObject.SetActive(!done && self.Repair>0 && aimedBolt>=0 && SealSide(self)==side);
             bool surge=Plate.Surging(latest.Risk.Until);
             float shake=done?0:(surge?1.6f:.35f)*(1-sum/8)*Mathf.Sin(Time.time*47);
             root.localRotation=Quaternion.Euler(0,sign*90,0)*Quaternion.Euler(pitchOff*1.1f+shake,-yawOff*1.1f,0);
-            root.localPosition=SeamPlate(side)+Vector3.down*(.39f*(1-hung[i]))+Vector3.left*(sign*.004f*(8-sum));
-            var jet=root.Find("jet");
-            jet.gameObject.SetActive(!done && hung[i]>=1);
-            jet.localScale=Vector3.one*((surge?1.12f:.98f)-.012f*sum+.03f*Mathf.Sin(Time.time*39));
+            root.localPosition=SeamPlate(side)+Vector3.down*(.2f*(1-hung[i]))+Vector3.left*(sign*.004f*(8-sum));
         }
         static readonly string[] boltNames={"bolt0","bolt1","bolt2","bolt3"};
         // p: the engine panel to show.
