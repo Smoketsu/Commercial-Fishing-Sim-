@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Egg clutch and broad belly flap of a female Jonah crab. Place at the same position and rotation as JonahCrab. One mesh, one material.",
+  "tris": 2500,
+  "stats": {
+    "triangles": 2188,
+    "width_m": 0.065,
+    "depth_m": 0.071,
+    "height_m": 0.022,
+    "base_z_m": 0.002,
+    "texture_used": 0.656
+  },
+  "by_hand": "Made by hand from KingCrabEggs; Astra was not asked."
+}
