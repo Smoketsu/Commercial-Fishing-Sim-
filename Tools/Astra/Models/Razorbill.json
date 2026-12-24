@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Reshaped and recoloured by script from Murre, no new Astra request.",
+  "tris": 6600,
+  "stats": {
+    "triangles": 6492,
+    "width_m": 0.656,
+    "depth_m": 0.402,
+    "height_m": 0.557,
+    "base_z_m": -0.503,
+    "texture_used": 0.626
+  },
+  "by_hand": "Reshaped and recoloured by script from the common murre."
+}
