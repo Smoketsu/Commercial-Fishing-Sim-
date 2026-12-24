@@ -107,14 +107,14 @@ Screen and network:
 | `SquidGuide.Find`, `Step` | SquidGuide.cs | The words in the middle of the screen with what E, R, G and X do, and the tip at the top right |
 | `squid`, `squidSeen`, `SquidNow` | SeaTrial.Squid.cs | The host's gear, the last state received, and that state when it belongs to this trip |
 | `squidPractice`, `HostSquidTrial` | SeaTrial.Squid.cs | The practice without a company, and starting it |
-| `SquidPracticeProtocol` = 375 | SeaTrial.cs | Network version of the practice |
+| `SquidPracticeProtocol` = 385 | SeaTrial.cs | Network version of the practice |
 | `SquidOrderRpc`, `SquidChangeRpc`, `SquidMotionRpc` | CrewPeer.cs | An order to the host, a state that must arrive, and one that may be lost |
 | `AtLamps` | SeaTrial.Squid.cs | This player has the lamps, so W, S, A and D do not walk |
 | `SquidSmoke` | PlayTests | Hosts the practice in the real scene: night, lamps, a line, and the rods and daylight back afterwards. Not run yet |
 | `sentJig`, `caughtHeard`, `lostHeard`, `heardLit`, `heardSquidIced`, `heardTangles`, `heardSquid` | SeaTrial.Squid.cs | What was last sent or last made a sound, and the trip it belongs to |
 | `MenuFish-Squid.png` | Runtime/Resources | The squid on job slips |
 | `InkOverlay`, `JigMiddle` | SeaTrial.Squid.cs | Draws ink on the screen, and the place sharks circle |
-| `JigNext` | SeaTrial.Payday.cs | The signed contract goes out with the jigging gear, so there is no kit to pick |
+| `OwnGear` | SeaTrial.Payday.cs | The signed contract goes out with the squid or tuna gear, so there is no kit to pick |
 | `SquidView` | SquidView.cs | Draws it all. `Glow` 4,000 lux is one lamp's light, `LeanDegrees` 15° its swing at full lean, `JigGap` .2 m the space between two jigs, `Held` and `Grip` say where the hands close on a line that is out, `Hands` .42 m how far above the socket a held line starts, `Arm` .45 m how far from the holder it can be before it is drawn in to them, `BoxLux` 1,500 lux the always lit lamp over the lamp box, `TurnsPerMetre` 1 how far a reel turns for a metre of line, `Order` the lamps from the middle out. The first is trial |
 
 Night:

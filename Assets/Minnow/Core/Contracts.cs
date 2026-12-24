@@ -49,6 +49,8 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.Shrimp,Gear="Blue Heron shrimp net",Day=1200,Buy=Installation.Heron,Heron=true},
             // Four boxes of four tens at $37.50. The full six are left for a crew that works the lamps well. An estimate.
             new CatchPlan{Fish=MarketFish.Squid,Gear="Jig lines at night",Day=600},
+            // One fish. The limit of three is left for a very good crew. An estimate.
+            new CatchPlan{Fish=MarketFish.Tuna,Gear="Tuna rods and harpoon",Day=600},
             // The same boxes as mackerel at the same price. An estimate, because a pollock takes longer to bring in.
             new CatchPlan{Fish=MarketFish.Pollock,Gear="Rods",Day=600},
             new CatchPlan{Fish=MarketFish.Pollock,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},

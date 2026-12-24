@@ -200,20 +200,22 @@ namespace Minnow
             squidView.Show(s,display,Me,eyes.transform,ocean);
             SquidSounds(s);
         }
-        // Closes this player's hands on their line while it is out. False when they hold none. eye: the camera, in world metres.
+        // Closes this player's hands on their squid line while it is out, or on the tuna rod they wind. False when they hold neither. eye: the camera, in world metres.
         bool LineHands(Vector3 eye)
         {
             int n=SquidNow?.LineOf(LineSeat()-1)??-1;           // Rod socket of the line.
-            if(n<0 || squidView==null || !squidView.Held(n))return false;
-            Vector3 up=view.hull.up,ahead=Vector3.ProjectOnPlane(squidView.Grip(n,0)-eye,up); // The body faces the line, wherever the head looks.
+            bool rod=tunaView!=null && tunaView.Held && TunaNow?.Winds(LineSeat()-1)==true;
+            if(!rod && (n<0 || squidView==null || !squidView.Held(n)))return false;
+            Vector3 left=rod?tunaView.Grip(0):squidView.Grip(n,0),right=rod?tunaView.Grip(1):squidView.Grip(n,1); // What each hand holds, world metres.
+            Vector3 up=view.hull.up,ahead=Vector3.ProjectOnPlane(left-eye,up); // The body faces the line, wherever the head looks.
             var body=Quaternion.LookRotation(ahead,up);
             armRenderer.transform.SetPositionAndRotation(eye,body);
-            var along=(Quaternion.Inverse(body)*(squidView.Grip(n,1)-squidView.Grip(n,0))).normalized; // The way the line runs through the fists.
+            var along=(Quaternion.Inverse(body)*(right-left)).normalized; // The way the line runs through the fists.
             var knuckles=Vector3.ProjectOnPlane(Vector3.forward,along).N(); // Square to it, so they close around it.
             oilskins.Begin();
             for(int side=-1;side<=1;side+=2)                    // Left, right.
             {
-                V point=(Quaternion.Inverse(body)*(squidView.Grip(n,side<0?0:1)-eye)).N(),back=new V(side,0,0); // The line in the fist, and where the back of the hand faces.
+                V point=(Quaternion.Inverse(body)*((side<0?left:right)-eye)).N(),back=new V(side,0,0); // The line in the fist, and where the back of the hand faces.
                 var hand=new SeaMotion.Palm(point+back*.047f-V.Normalize(knuckles)*.087f,knuckles,back,.95f); // The wrist lies this far from what the fist holds, see WinchMotion.Grip.
                 var elbow=SeaMotion.Bend(side,hand.Wrist,0,out var shoulder);
                 oilskins.Arm(side,shoulder,elbow,hand);

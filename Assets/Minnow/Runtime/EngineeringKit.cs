@@ -56,6 +56,14 @@ namespace Minnow
         {
             var g=parts[key].gameObject;if(g.activeSelf!=show)g.SetActive(show);
         }
+        // Puts a detailed model in the place of a part, which takes the part's name. with: the model, or null to leave the part out.
+        // It stays where it stands now, and further calls for that name move it.
+        public void Swap(string key,Transform with)
+        {
+            Object.DestroyImmediate(parts[key].gameObject);parts.Remove(key); // At once, because copies of Root find parts by name.
+            if(!with)return;
+            with.SetParent(Root,true);with.name=key;parts.Add(key,with);
+        }
         public void Dial(string key,float value)=>parts[key].localRotation=Quaternion.Euler(0,0,120-240*Mathf.Clamp01(value));
         public void Dispose()
         {

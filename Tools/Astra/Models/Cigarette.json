@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "One lit cigarette between a fisherman's lips. It lies along Y: the filter's end at y 0, the lit end at y -0.092, radius 0.0055, 10 to 12 sides. The first 0.025 is the cork-tan filter, slightly squashed and damp, with a fibrous end; then white paper with a faint seam, slightly wrinkled and bent by a hair, damp grey spots; before the lit end a narrow brown scorched ring, then rough grey ASH with a jagged border. MOVING PART: Move_Ember, pivot (0,-0.090,0): the small irregular burning tip from y -0.086 to y -0.092 as its own closed cap, dark orange-red with black and grey flakes, slightly inside the ash.\nGENERAL. Metres, Z up. The positions given here override the general rules about resting on z=0 and facing -Y: keep every pivot, centre and size exactly, because hands, tools and animations already use them. Finish: photorealistic real working equipment used at sea for years, like a product photograph of a worn tool, seen in first person at arm's length: real bevels and rounded edges (no razor-sharp boxes), real fasteners, real joints between parts, wear exactly where hands and metal rub, salt in corners, grime in recesses, uneven and never repeated or symmetric. Not new, not a toy, not low-poly looking. Round parts at least 20 sided where they are larger than 2 cm. No hands or people. Wear, scratches, rust, stains and dirt are in the material, never geometry. Lettering, numbers, scales and labels: do not make any, leave the clean flat places named above; they are added to the texture afterwards. All parts touch or overlap what carries them, nothing floats, no holes in surfaces, no two faces in the same plane that flicker. Every named moving part is ONE object with exactly the given name and its object origin exactly on the given pivot. To share the texture well, you may set a FLOAT attribute named \"detail\" on the FACE domain (1.0 most important, 0.3 hidden or plain). Use at least half of the texture.\nAbsolute limit 250 triangles in total."
+  ],
+  "tris": 250,
+  "stats": {
+    "triangles": 248,
+    "width_m": 0.011,
+    "depth_m": 0.092,
+    "height_m": 0.011,
+    "base_z_m": -0.006,
+    "texture_used": 0.366
+  },
+  "by_hand": "Tiny lettering painted flat into the colour texture by hand with decal.py; the brand is invented."
+}

@@ -3768,6 +3768,25 @@ def EngineBoard():
     box(iron, .06, .6, -.25, .012, .03, .17, .002)           # their clip
 
 
+def BilgeLines():
+    """Suction hose and discharge pipe of BilgePump in the Northbound's engine room. Origin and turn: as that pump, whose ports they start in.
+    x: toward the after bulkhead is negative. z: toward the hull is positive."""
+    rubber, zinc, iron = plain(0x15191b, .6, 60, .0006, .4, "hose"), steel(None, .35, .5, True), steel(None, .6, .8)
+    tube(rubber, bend([(0, .132, .2), (0, .132, .27), (0, .06, .29), (0, .0, .29)], 6), .034, 16)
+    turned(iron, (0, 0, .29), [(.07, 0), (.07, .01), (.045, .012), (.045, .03), (.037, .03)], 20, "y")                                       # its flange on the floor
+    for k in range(4):
+        bolt(iron, .056 * math.cos(k * math.tau / 4 + .8), .01, .29 + .056 * math.sin(k * math.tau / 4 + .8), .006, "y", .007)
+    x, z = -.077, .086                                       # the pipe over the discharge port
+    tube(rubber, [(x, .29, z), (x, .4, z)], .034, 16)
+    turned(zinc, (x, .38, z), [(.037, 0), (.037, .014), (.034, .014)], 20, "y")
+    tube(zinc, [(x, .39, z), (x, 2.72, z)], .028, 16)
+    turned(iron, (x, .56, z), [(.028, 0), (.046, .004), (.046, .016), (.036, .02), (.05, .05), (.05, .09), (.036, .12), (.046, .124), (.046, .136), (.028, .14)], 20, "y")   # check valve
+    box(iron, x, .63, z + .055, .03, .03, .02, .004)
+    for y in (1.0, 2.0):                                     # brackets to the bulkhead
+        turned(iron, (x, y, z), [(.033, 0), (.033, .03), (.028, .03)], 16, "y")
+        box(iron, x - .125, y + .015, z, .2, .03, .008, .002)
+
+
 def ShipEngineEnd():
     """After end of the Northbound's main engine: flywheel housing, and coupling guard.
     Faces +x. Origin: the middle of the crankshaft, on the end face of the block."""
@@ -3842,7 +3861,7 @@ def BridgeLining():
     """Inside finish of the bridge: white walls over wood panelling, and a ceiling of dark sheets between thin battens.
 
     It covers the hull steel, the window posts and the beams. The windows stay open. Inside it is 5.86 wide, 8.53 long and 2.4 high."""
-    white, slate, tin = paintwork(), plain(0x59646a, .36, 160, .0002, .2, "ceiling sheet"), stainless()
+    white, slate, tin = paintwork(), plain(0x59646a, .85, 160, .0002, .2, "ceiling sheet"), stainless()
     port, star, aft, bow = -2.53, 3.285, 1.395, 9.905         # faces of the four walls, ship metres
     posts = (1.42, 2.75, 4.2, 5.65, 7.1, 8.55, 9.88)         # window posts along each side
     for x, s in ((port, 1), (star, -1)):                     # s: which way the wall faces
@@ -4224,7 +4243,7 @@ BUDGET = {                                                   # texture width in 
     "HelmWheel": (1024, 12000), "HelmOverhead": (2048, 24000),
     "ShipCrane": (2048, 26000), "ShipHauler": (2048, 20000), "ShipLanding": (1024, 12000), "ShipRack": (2048, 16000),
     "ShipDinette": (2048, 24000), "ShipGalley": (2048, 24000), "ShipChair": (1024, 14000), "ShipSettee": (1024, 9000), "ShipChartTable": (2048, 14000), "ShipEngineEnd": (2048, 24000),
-    "BridgeLining": (2048, 16000), "BridgeFloor": (2048, 2000), "BridgeConsole": (2048, 24000), "BridgeOutfit": (2048, 24000), "BridgeGlow": (2048, 1200), "BridgeGauges": (2048, 9000), "EngineBoard": (2048, 9000),
+    "BridgeLining": (2048, 16000), "BridgeFloor": (2048, 2000), "BridgeConsole": (2048, 24000), "BridgeOutfit": (2048, 24000), "BridgeGlow": (2048, 1200), "BridgeGauges": (2048, 9000), "EngineBoard": (2048, 9000), "BilgeLines": (512, 3000),
     "LooseGear": (1024, 5000), "ShipPotLine": (1024, 8000), "ShipPorthole": (512, 5000),
     "MinnowMast": (2048, 30000), "MinnowWindlass": (1024, 14000), "MinnowRing": (512, 4500),
     "Lighthouse": (2048, 16000), "LightStore": (1024, 3000),

@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Great black-backed gull, adult: 0.71 m long, 1.58 m span. Parts: body in flight, Move_LeftWing, Move_RightWing, Move_Sitting. Reshaped by script from the finished HerringGull, no Astra request.",
+  "tris": 6400,
+  "stats": {
+    "triangles": 6140,
+    "width_m": 1.58,
+    "depth_m": 0.718,
+    "height_m": 0.732,
+    "base_z_m": -0.651,
+    "texture_used": 0.642
+  },
+  "by_hand": "Reshaped and recoloured by script from the finished herring gull."
+}

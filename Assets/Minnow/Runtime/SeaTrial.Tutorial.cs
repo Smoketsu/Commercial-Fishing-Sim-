@@ -57,6 +57,7 @@ namespace Minnow
                 _=>Tutorial.Tow(sim,kind==TutorialKind.Shrimp)
             };
             if(tutorial?.Start!=null)PutBoat(tutorial.Start.Value,tutorial.Heading);
+            else if(tunaPractice)PutBoat(TunaGround.All[0].Point,vessel.Pose.Heading);
             else if(squidPractice)PutBoat(SquidGround.All[0].Point,vessel.Pose.Heading); // On a ground, so the lesson is the lamps and lines and not the way there.
             StandPlayer();
         }

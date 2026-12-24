@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Glaucous-winged gull, adult: 0.62 m long, 1.38 m span. Parts: body in flight, Move_LeftWing, Move_RightWing, Move_Sitting. Reshaped by script from the finished HerringGull, no Astra request.",
+  "tris": 6400,
+  "stats": {
+    "triangles": 6140,
+    "width_m": 1.38,
+    "depth_m": 0.63,
+    "height_m": 0.713,
+    "base_z_m": -0.643,
+    "texture_used": 0.644
+  },
+  "by_hand": "Reshaped and recoloured by script from the finished herring gull."
+}

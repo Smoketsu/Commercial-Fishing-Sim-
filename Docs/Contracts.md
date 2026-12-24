@@ -80,7 +80,7 @@ The herring grounds of Gull Inlet are stocked on trips with Tin Minnow's net and
 
 Signing a contract fits the kit its fish needs, when the company owns it: the net for herring, the longline for cod and halibut. The captain can change it at the desk between days, and that pick lasts until the contract ends. A reload forgets the pick, so the desk also offers the change before a day is replayed.
 
-A [squid](Squid.md) contract always goes out at night on Tin Minnow with the jigging gear, so there is no kit to pick (`JigNext`). It is not offered to a company with a bigger boat.
+A [squid](Squid.md) contract always goes out at night on Tin Minnow with the jigging gear, and a [tuna](Tuna.md) contract by day with the heavy rods, so there is no kit to pick (`OwnGear`). Neither is offered to a company with a bigger boat.
 
 ## Add a catch
 
@@ -194,6 +194,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Blue Heron, herring | 1,800 | Twelve boxes |
 | Northbound, king crab or Jonah crab | 1,000 | Four live baskets of 20 at $12.50 |
 | Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
+| Tuna rods and harpoon, tuna | 600 | One fish. A scripted crew of four lands $720 a day in 14 minutes |
 | Jig lines at night, squid | 600 | A scripted crew of four lands $900 in 14 minutes and never misses, so a real one is given less |
 
 | `TripWeather` | Meaning |

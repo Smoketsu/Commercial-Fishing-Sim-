@@ -194,9 +194,13 @@ namespace Minnow
                 }
                 Assert.That(rod.grip.GetComponent<MeshFilter>().sharedMesh,
                     Is.EqualTo(v.fish.rods[0].grip.GetComponent<MeshFilter>().sharedMesh));
-                var gear=rod.grip.GetComponent<MeshRenderer>().sharedMaterial;
+                var gear=rod.bob.GetComponent<MeshRenderer>().sharedMaterial; // The float still wears the shared colours.
                 Assert.That(gear.GetTexture("_BaseColorMap").width,Is.EqualTo(256));
                 Assert.That(gear.GetTexture("_MaskMap").width,Is.EqualTo(256));
+                Assert.That(Vector3.Distance(rod.crank.localPosition,RodMotion.Axle.U()),Is.LessThan(.001f));
+                Assert.That(Vector3.Distance(rod.spool.localPosition,RodMotion.Drum.U()),Is.LessThan(.001f));
+                for(int k=0;k<rod.blank.Length;k++)
+                    Assert.That(Vector3.Distance(rod.blank[k].localPosition,Vector3.forward*(k==0?RodMotion.Fore:RodMotion.Section)),Is.LessThan(.001f),"rod length "+k);
                 Assert.That(rod.crank.parent,Is.EqualTo(rod.grip));
                 Assert.That(rod.spool.parent,Is.EqualTo(rod.grip));
                 Assert.That(rod.rear.parent,Is.EqualTo(rod.fish));

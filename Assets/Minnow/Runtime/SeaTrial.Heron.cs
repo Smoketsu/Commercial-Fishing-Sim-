@@ -220,7 +220,8 @@ namespace Minnow
         {
             view.ShowDents(Deck.Boat==Boat.Northbound?Blows:null); // Another boat lets go of them.
             bool port=latest.DayClock<0,show=port && Quayside.OnShow(board); // In port, and the Heron is on display.
-            bool below=!exterior && (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && Deck.InHold(self.Pos));
+            bool below=!exterior && (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && (Deck.InHold(self.Pos) ||
+                Deck.Boat==Boat.Northbound && NorthboundHull.Room(display.Hull.Local(eyes.transform.position.N())))); // A storm wave over her deck must not show in her rooms.
             if(Deck.Boat!=Boat.BlueHeron)view.Display(show,idlePlant,below,ocean);
             if(!Deck.Big && !show)return;
             // Landing from a jump changes the height from sea to deck metres, over 1 m on both big boats, and is no ladder. The tallest ladder is 3.41 m.

@@ -16,8 +16,9 @@ namespace Minnow
         public readonly V Heading;      // Where the bill points, one metre long.
         public readonly float Bank;     // Lean to its right, radians.
         public readonly float Wing;     // Wings above level, radians. Negative on the downstroke.
-        public Sighting(int id,BirdKind kind,bool rare,bool afloat,V point,V heading,float bank,float wing)
-        {Id=id;Kind=kind;Rare=rare;Afloat=afloat;Point=point;Heading=heading;Bank=bank;Wing=wing;}
+        public readonly bool Perched;   // Sits on a pile or a roof, wings folded.
+        public Sighting(int id,BirdKind kind,bool rare,bool afloat,V point,V heading,float bank,float wing,bool perched=false)
+        {Perched=perched;Id=id;Kind=kind;Rare=rare;Afloat=afloat;Point=point;Heading=heading;Bank=bank;Wing=wing;}
     }
 
     // All birds of one trip. Places follow only from the region, the trip's seed and the trip's time, so nothing is sent between players.
@@ -51,7 +52,8 @@ namespace Minnow
         readonly IPracticeWater water;     // The region's chart. Null in Gull Inlet.
         readonly BirdRoll roll;            // The region's birds.
         readonly Dictionary<(int,int),Flock[]> cells=new Dictionary<(int,int),Flock[]>(); // Squares worked out so far.
-        readonly List<Flock> rare=new List<Flock>(); // The trip's rarities, then its harbor flocks.
+        readonly List<Flock> rare=new List<Flock>(); // The trip's rarities, then its harbor flocks, in the air and afloat.
+        readonly List<Sighting> perched=new List<Sighting>(); // Birds that sit on piles and roofs all trip.
 
         public BirdLife(RegionId region,int seed)
         {
@@ -66,14 +68,27 @@ namespace Minnow
             foreach(var kind in roll.Harbor)
                 for(int i=0;i<60;i++)
                 {
-                    float a=dice.Next(0,2*PI),d=dice.Next(40,260);        // Bearing and distance from the berth.
+                    float a=dice.Next(0,2*PI),d=dice.Next(40,130);        // Bearing and distance from the berth.
                     var spot=Harbor.Berth+new V(d*Sin(a),0,d*Cos(a));
                     if(Depth(spot)<3)continue;                            // Over the water, but the circle may cross docks and low shore.
                     var type=BirdType.Of(kind);float r=dice.Next(20,38);
-                    rare.Add(new Flock{Id=RareId|rare.Count<<5,Type=type,Count=14,Middle=Fishery.Flat(spot),Radius=r,Height=dice.Next(High+4,34),
+                    rare.Add(new Flock{Id=RareId|rare.Count<<5,Type=type,Count=14,Middle=Fishery.Flat(spot),Radius=r,Height=dice.Next(High,High+2),
                         Turn=(dice.Below(2)*2-1)*type.Speed/r,Phase=dice.Next(0,2*PI)});
                     break;
                 }
+            foreach(var spot in roll.Rafts)
+            {
+                var type=BirdType.Of(roll.Harbor[dice.Below(roll.Harbor.Length)]);
+                rare.Add(new Flock{Id=RareId|rare.Count<<5,Type=type,Count=2+dice.Below(5),Afloat=true,Middle=Fishery.Flat(Harbor.Berth+spot),Radius=5,Phase=dice.Next(0,2*PI)});
+            }
+            float wind=dice.Next(0,2*PI);                                 // Sitting gulls all face about this way, radians.
+            for(int i=0;i<roll.Perches.Length;i++)
+            {
+                var type=BirdType.Of(roll.Harbor[dice.Below(roll.Harbor.Length)]);float h=wind+dice.Next(-.5f,.5f); // h: where it looks, radians.
+                if(dice.Below(100)>=60)continue;                          // Nobody sits here this trip.
+                perched.Add(new Sighting((RareId|rare.Count<<5)+i,type.Kind,false,false,Harbor.Berth+roll.Perches[i]+V.UnitY*(.13f*type.Length), // The belly rests on the pile.
+                    new V(Sin(h),0,Cos(h)),0,0,true));
+            }
         }
         public bool Matches(RegionId region,int seed)=>this.region==region && this.seed==seed;
 
@@ -86,6 +101,7 @@ namespace Minnow
             for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++)
                 foreach(var flock in At(x,z))Add(flock,p,range,time,boat,found);
             foreach(var flock in rare)Add(flock,p,range,time,boat,found);
+            foreach(var bird in perched)if(V.Distance(p,Fishery.Flat(bird.Point))<=range)found.Add(bird);
         }
         // Adds the birds that dive over one school. number: stays with the school, 0 to 65535. school: its middle.
         public void Feed(int number,V school,float time,List<Sighting> found)

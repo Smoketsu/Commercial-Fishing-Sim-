@@ -29,6 +29,7 @@ namespace Minnow
         public int Capacity=>Owns(Installation.Northbound)?20:Owns(Installation.Heron)?12:6; // Boxes. Live wells come on top.
         // The kit that catches a contract's fish, when the company owns it. Otherwise choice, the captain's last pick.
         public RailKit KitFor(MarketFish fish,RailKit choice)=>
+            fish==MarketFish.Tuna?RailKit.Tuna: // Comes with Tin Minnow too.
             fish==MarketFish.Squid?RailKit.Squid: // Comes with Tin Minnow. The trip is at night, when nothing else aboard works.
             (fish==MarketFish.Herring || fish==MarketFish.Salmon) && Owns(Installation.Net)?RailKit.Net:
             (fish==MarketFish.Cod || fish==MarketFish.Halibut) && Owns(Installation.LineKit)?RailKit.Longline:choice;
@@ -37,7 +38,7 @@ namespace Minnow
         public RailKit Fit(RailKit choice)
         {
             if(Owns(Installation.Heron) || Owns(Installation.Northbound))return RailKit.None; // Neither kit fits a bigger boat.
-            if(choice==RailKit.Squid)return choice;
+            if(choice is RailKit.Squid or RailKit.Tuna)return choice;
             bool net=Owns(Installation.Net),line=Owns(Installation.LineKit);
             if(net && line)
                 return choice is RailKit.Net or RailKit.Longline?choice:purchases.Last(p=>p.Item==Installation.Net || p.Item==Installation.LineKit).Item==
@@ -76,9 +77,9 @@ namespace Minnow
         // The Blue Heron comes with her own stern net.
         // Only the Blue Heron tows a net along the bottom for shrimp.
         // Only the Northbound carries pots and live wells.
-        // Jig lines for squid come with Tin Minnow.
+        // Jig lines for squid and heavy rods for tuna come with Tin Minnow.
         public static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
-            kind==MarketFish.Squid ||
+            kind==MarketFish.Squid || kind==MarketFish.Tuna ||
             (CommercialHold.Live(kind) ? owns(Installation.Northbound) :
             kind==MarketFish.Shrimp ? owns(Installation.Heron) :
             kind==MarketFish.Cod || kind==MarketFish.Halibut ?

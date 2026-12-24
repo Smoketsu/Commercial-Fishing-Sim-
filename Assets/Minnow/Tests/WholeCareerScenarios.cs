@@ -24,6 +24,7 @@ namespace Minnow
                 Check(worked.Contains(job),"never worked "+job+", only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.BlueHeron,RegionId.IceStrait,MarketFish.Herring)),"never worked in Ice Strait, only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.BlueHeron,RegionId.GullInlet,MarketFish.Shrimp)),"never went shrimping, only "+string.Join(" ",worked));
+            Check(worked.Contains((Boat.TinMinnow,RegionId.GullInlet,MarketFish.Tuna)),"never fished for tuna, only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.TinMinnow,RegionId.GullInlet,MarketFish.Squid)),"never jigged for squid, only "+string.Join(" ",worked));
         }
         sealed class CareerRun : IDisposable
@@ -41,8 +42,8 @@ namespace Minnow
             {
                 this.worked=worked;
                 Directory.CreateDirectory(folder);
-                // Fixed profiles, because the first one decides which offers the company gets. With 140, the three crews together are offered all the jobs CareerWhole checks.
-                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,140,new byte[8])).ToArray();
+                // Fixed profiles, because the first one decides which offers the company gets. With 151, the three crews together are offered all the jobs CareerWhole checks.
+                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,151,new byte[8])).ToArray();
                 Open();
             }
             public void Dispose(){Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);Directory.Delete(folder,true);}
@@ -98,7 +99,7 @@ namespace Minnow
             {
                 foreach(var item in new[]{Installation.Net,Installation.Heron,Installation.Northbound})
                 {
-                    if(item==Installation.Heron && !P.Book.Continue && P.Book.Contract.Fish==MarketFish.Squid)continue; // The jigging gear only fits Tin Minnow, so finish the job first.
+                    if(item==Installation.Heron && !P.Book.Continue && P.Book.Contract.Fish is MarketFish.Squid or MarketFish.Tuna)continue; // Their gear only fits Tin Minnow, so finish the job first.
                     int price=Commercial.Cost(item);
                     if(P.Book.Trade?.Offered(P.Book,item)!=true || P.Book.Cash<price)continue;
                     Check(P.PurchaseFit(1,P.Book.Revision,P.Book.Generation,item,price,x=>true),"cannot buy "+item);
@@ -167,6 +168,11 @@ namespace Minnow
                     var crew=new[]{LampHand(1),Jigger(1,3),Jigger(2,4),Jigger(3,5)};
                     b.Script=x=>{foreach(var hand in crew)hand(x);};
                     b.Until(()=>b.Rig.Iced>=SquidRig.BoxHolds,12000,"squid iced");b.Rig.Stow(Commit,true);
+                }
+                else if(boat==Boat.TinMinnow && fish==MarketFish.Tuna)
+                {
+                    var b=new TunaBoat(4,seed){Script=TunaCrew()};w=b.W;
+                    b.Until(()=>b.Rig.Landed>0,40000,"tuna packed");b.Rig.Stow(Commit,true);
                 }
                 else if(boat==Boat.TinMinnow)
                 {

@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "An electric bilge pump on a base plate in a trawler's engine room. About 0.420 long (Y), 0.240 wide (X), 0.300 high, the origin in the middle of the underside of the base plate, resting on z=0; the electric motor's shaft lies along Y.\nA rusty folded steel base plate with four bolts; a finned round cast motor housing with fan cover and foot at the +Y half; a terminal box on top with a cable gland and a short piece of cable that ends in the base; a bearing bracket with a short visible shaft coupling; at the -Y end a cast-iron snail-shaped VOLUTE with bolted cover ring, an inlet stub in the middle of its -Y face and an outlet stub pointing up at one side, both with a short piece of ribbed or wire-reinforced rubber hose pushed on and held by stainless worm-drive hose clamps with their little screws; drain plug.\nMATERIAL: thick old blue-grey machinery paint, chipped on the fins and flange edges, rust at bolts and base, oil and grease stains, tide mark of dried bilge water low down. A small empty flat data plate on the motor. One object, no moving parts.\nGENERAL. Metres, Z up. The positions given here override the general rules about resting on z=0 and facing -Y: keep every pivot, centre and size exactly, because hands, tools and animations already use them. Finish: photorealistic real working equipment used at sea for years, like a product photograph of a worn tool, seen in first person at arm's length: real bevels and rounded edges (no razor-sharp boxes), real fasteners, real joints between parts, wear exactly where hands and metal rub, salt in corners, grime in recesses, uneven and never repeated or symmetric. Not new, not a toy, not low-poly looking. Round parts at least 20 sided where they are larger than 2 cm. No hands or people. Wear, scratches, rust, stains and dirt are in the material, never geometry. Lettering, numbers, scales and labels: do not make any, leave the clean flat places named above; they are added to the texture afterwards. All parts touch or overlap what carries them, nothing floats, no holes in surfaces, no two faces in the same plane that flicker. Every named moving part is ONE object with exactly the given name and its object origin exactly on the given pivot. To share the texture well, you may set a FLOAT attribute named \"detail\" on the FACE domain (1.0 most important, 0.3 hidden or plain). Use at least half of the texture.\nAbsolute limit 3,000 triangles in total."
+  ],
+  "tris": 3000,
+  "stats": {
+    "triangles": 3000,
+    "width_m": 0.24,
+    "depth_m": 0.42,
+    "height_m": 0.3,
+    "base_z_m": 0.0,
+    "texture_used": 0.68
+  }
+}

@@ -126,6 +126,8 @@ namespace Minnow
             Put("ShipSettee",-2.2f,3.15f,4.25f,0);
             Put("ShipChartTable",2.55f,3.15f,4.68f,180);
             Put("ShipEngineEnd",0,-1.791f,7.37f,-90);
+            Put("BilgePump",-2.42f,-2.85f,1.65f,-90); // In the after port corner, with its hose and pipe.
+            Put("BilgeLines",-2.42f,-2.85f,1.65f,-90);
             Put("EngineBoard",1.54f,-1.3f,9.84f);
             for(int i=0;i<8;i++) // Eight stowed pots: two high, two across and two along. The upper ones carry their line and floats.
             {

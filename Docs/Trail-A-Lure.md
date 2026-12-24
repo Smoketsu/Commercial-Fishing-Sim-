@@ -71,7 +71,7 @@ One or two of the crew trail a lure behind the boat on the way out. It could be 
 | `trailStage`, `trailHeld` | | What each crew place did in the last frame, so a sound plays once |
 | `odd` | | The last boot of each crew place still waits for the other one |
 | `LanesTaken` | | Players who trail a lure now |
-| `Protocol` | 366, commercial 367, test company 370, practices 368 to 375 | Everybody needs the same build |
+| `Protocol` | 376, commercial 377, test company 380, practices 378 to 386 | Everybody needs the same build |
 
 In `TrailView`, `Joints`, `Pieces` and `Tails` count the straight parts of a rod, those of a line, and the most tails in a bucket. `Length` is the rod's, in metres.
 

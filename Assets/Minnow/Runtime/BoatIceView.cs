@@ -109,6 +109,7 @@ namespace Minnow
         // Origin at the bottom of the handle, which points up.
         Transform Mallet(Transform parent)
         {
+            if(view.HasGear("IceMallet"))return view.AddGear("IceMallet",parent,Vector3.zero);
             var t=NetRigView.Group(parent,"Ice mallet",Vector3.zero);
             NetRigView.Pipe(t,wood,Vector3.zero,new Vector3(0,.8f,0),.021f);
             Bit(t,PrimitiveType.Cube,rubber,new Vector3(0,.83f,0),new Vector3(.13f,.13f,.29f));
@@ -117,6 +118,7 @@ namespace Minnow
         // Origin at the feet of the person pushing, blade ahead.
         Transform Pusher(Transform parent)
         {
+            if(view.HasGear("IcePusher"))return view.AddGear("IcePusher",parent,Vector3.zero);
             var t=NetRigView.Group(parent,"Ice pusher",Vector3.zero);
             NetRigView.Pipe(t,steel,new Vector3(0,1.1f,.3f),new Vector3(0,.14f,.95f),.021f);
             Bit(t,PrimitiveType.Cube,yellow,new Vector3(0,.11f,.95f),new Vector3(.95f,.22f,.05f));
@@ -129,6 +131,16 @@ namespace Minnow
             var rack=NetRigView.Group(root,"Ice tools",Deck.Pick(new Vector3(1.04f,0,.8f),new Vector3(2.03f,0,-.55f),new Vector3(-1.1f,0,-6.65f))); // On the wall.
             rack.localRotation=Quaternion.Euler(0,Deck.Pick(180,90,0),0); // Forward points away from the wall.
             Bit(rack,PrimitiveType.Cube,steel,new Vector3(0,1.12f,.03f),new Vector3(.72f,.07f,.05f));
+            if(view.HasGear("IceMallet") && view.HasGear("IcePusher"))
+            {
+                for(int i=0;i<2;i++)
+                {
+                    Mallet(rack).localPosition=new Vector3(-.3f+.16f*i,.4f,.09f);
+                    // Upright, with the blade on the deck and the pole against the wall: 34 degrees back from how it is pushed.
+                    Pusher(rack).SetLocalPositionAndRotation(new Vector3(.07f*i,.55f,-.755f+.07f*i),Quaternion.Euler(34.1f,0,0));
+                }
+                return;
+            }
             for(int i=0;i<2;i++)
             {
                 var m=Mallet(rack);m.localPosition=new Vector3(-.27f+.2f*i,.34f,.07f);

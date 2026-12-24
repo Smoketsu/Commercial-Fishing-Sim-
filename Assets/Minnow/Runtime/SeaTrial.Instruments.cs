@@ -26,6 +26,7 @@ namespace Minnow
 
         MaterialPropertyBlock dayPanel,litPanel;
         float panelLevel;
+        const float StormGlow=5; // How many times brighter the dials glow in a storm by day than at night, against the bright windows. Trial.
         void PanelLight(float level)
         {
             if(panelLevel==level || !view.panel)return;
@@ -66,7 +67,7 @@ namespace Minnow
                 view.panel.GetPropertyBlock(litPanel);
                 panelLevel=0;
             }
-            PanelLight(view.HelmLevel);
+            PanelLight(view.HelmLevel*(ocean.Night?1:StormGlow));
             var before=readings;
             // Blend keeps latest velocity and discrete fields. Use the same unblended
             // berth boundary as the M prompt when the visual pose lags near the lamps.
