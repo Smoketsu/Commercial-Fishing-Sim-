@@ -190,9 +190,7 @@ namespace Minnow
                     Deck.Use(boat);
                     var b=new HandBoat();b.Hand.Working=false;var w=b.W;
                     w.Risk.Enabled=1;w.Risk.Until=-4900;w.Risk.Water=new Bilge{Left=900,Right=900,Holes=3};
-                    b.Until(()=>w.Risk.Water.Holes==(boat==Boat.Northbound?Bilge.Port:0) && w.Risk.Water.Total==0,12000,boat+" stays afloat");
-                    // Nobody can walk to the Northbound's port seam. The pump holds that leak, and the player can still sail home.
-                    if(boat==Boat.Northbound){b.Run(6000);Check(w.Risk.Water.Total==0 && w.Risk.Water.Pump!=0 && w.Risk.End==Loss.None && w.Crew[1].Patch==0,"the pump holds one leak");w.Risk.Water.Holes=0;}
+                    b.Until(()=>w.Risk.Water.Holes==0 && w.Risk.Water.Total==0,12000,boat+" stays afloat");
                     int took=b.Tick;b.Run(200);
                     Check(w.Risk.Water.Pump==0 && w.Crew[1].Patch==0 && b.Hand.Doing=="Standing by",boat+": pump off and patch back");
                     w.PracticeIntake();w.Throttle=1;b.Until(()=>w.Readings.Blocked!=0,2000,"fouled");w.Throttle=0;int fouled=b.Tick;

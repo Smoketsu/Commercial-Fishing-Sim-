@@ -41,7 +41,8 @@ namespace Minnow
         public static readonly V Sill=At(-2,.15f,-.37f);
         public static readonly V Ring=At(-3.3f,0,1.3f);         // Feet of someone taking the life ring.
         public static readonly V Service=At(1.65f,Low,8.5f);    // Engine room: intake, bilge pump, patches, breaker.
-        public static readonly V PortSeam=At(-1.5f,Low,5),StarboardSeam=At(1.8f,Low,5); // Hull seams either side of the diesel.
+        public static readonly V StarboardSeam=At(1.8f,Low,5); // Hull seam beside the diesel, where a person stands to mend it.
+        public static readonly V PortSeam=At(-2.6f,Low,9.25f);  // The other one, forward of the engine stair. The stair shuts off the port side of the diesel.
         public static readonly V ToteHome=At(-3.4f,Tote.HalfHeight,13);
         public static readonly V Brake=At(1.53f,0,17.85f);      // Winch controls. The hand on them raises, hauls and lowers a pot.
         public static readonly V Guide=At(3.65f,0,18.1f);        // At the rail beside the pot launcher, with the hook.

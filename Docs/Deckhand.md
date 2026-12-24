@@ -105,7 +105,6 @@ The longline earns less than its quota with two players as well. The rods make u
 ## Limits
 
 - An older version of the game cannot open a save in which a day was sailed alone, or join that company.
-- Nobody, player or deckhand, can walk to the Northbound's port seam, because her engine stair closes that passage. The pump holds that one leak. The deckhand keeps it running and mends the other seam.
 - The deckhand does not knock ice off the boat, free a net from a rock, throw the life ring or drive off sharks.
 - They do not talk or shout.
 

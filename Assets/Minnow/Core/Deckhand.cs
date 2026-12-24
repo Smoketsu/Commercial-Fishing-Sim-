@@ -109,9 +109,7 @@ namespace Minnow
         {
             var water=w.Risk.Water;ref var self=ref w.Crew[slot];
             bool danger=w.Risk.Enabled!=0 && w.Risk.End==Loss.None;
-            // Seams it can mend. The Northbound's engine stair shuts off her port seam, so there it only keeps the pump running, which holds one leak.
-            // shortcut: it never mends that seam, let it once people can walk there
-            int open=water.Holes & (Deck.Boat==Boat.Northbound?Bilge.Starboard:3);
+            int open=water.Holes;                                       // Seams that leak, Bilge.Port and Bilge.Starboard.
             if(open==0 && self.Patch!=0)self.Patch=0;                   // Somebody else shut the last seam. The spare patch goes back.
             if(water.Total==0 && water.Pump==0)pumping=false;
             bool leak=danger && open!=0,wet=danger && water.Total>0 && water.Pump==0,dry=pumping && water.Pump!=0 && water.Total==0 && water.Holes==0;
