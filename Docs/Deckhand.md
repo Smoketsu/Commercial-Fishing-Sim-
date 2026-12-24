@@ -18,7 +18,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | Ring net | Press V, sail the ring and come back to the marker | Works the winch, brails, and ices every fish. Stands by after each set |
 | Longline | Press V, steer for setting and pick up the marker | Baits, sets, hauls, unhooks and ices one line. Fishes with a rod until then and afterwards |
 | Squid | Anchor on the ground. Take the lamps, which pays best | Jigs and ices. Works the lamps too when you do not |
-| Tuna | Stop on the ground | Baits, chums, and does every job of the fight that you leave open |
+| Tuna | Stop on the ground. Once one is on, follow it, and tow it at 1 to 6 knots while it bleeds | Baits, chums, and does every job of the fight that you leave open |
 | Blue Heron, ring net | Hold her with the school in the ring | Shoots and hauls the net, cuts, packs, and latches the boxes in the racks |
 | Blue Heron, shrimp | Tow across the mud, then stop | Fits the shrimp net, shoots, hauls, clears the deck, sorts and stows |
 | Northbound | Stop on crab ground, move 15 m between pots, come back to the buoys | Sets and lifts the pots, sorts, and carries the baskets to the wells |
@@ -27,7 +27,7 @@ Leaks and a fouled intake come before any other work, also while the deckhand st
 
 The quota is the one for a crew of two. The deckhand costs nothing and is not in the company's books, so wages, training and prices are unchanged.
 
-**With friends nothing changes.** Two or more players who leave the pier together never get a deckhand. A friend cannot join in the middle of a day that began alone. They can join once you are back at the pier, and the deckhand stays ashore on the next day you sail together. Everybody needs version 25 or later, because an older game cannot read a company with a day sailed alone.
+**With friends nothing changes.** Two or more players who leave the pier together never get a deckhand. A friend cannot join in the middle of a day that began alone. The menu tells them why. They can join once you are back at the pier, and the deckhand stays ashore on the next day you sail together. Everybody needs version 25 or later, because an older game cannot read a company with a day sailed alone.
 
 ## What a day alone brings in
 
@@ -39,7 +39,8 @@ Scripted: the boat is held beside the fish, and the player does nothing but stee
 | Ring net, one set | 12 herring, half of six boxes | 1.7 min | $787, two sets |
 | Longline, one line | 4 cod | 5.4 min | See below |
 | Squid | $525 | 18 min | $525 |
-| Tuna | 1 tuna, $600 or more | 6.2 min | $525 |
+| Tuna, boat lying still | 1 tuna, $480 | 5.5 min | $525, so land two |
+| Tuna, boat following it | 1 tuna, $600 | 4.5 min | $525 |
 | Blue Heron, ring net | 11 of 12 boxes | 2.5 min | $1,050 for mackerel, which is 11 boxes |
 | Blue Heron, shrimp | 9 boxes, $1,350 | 6 min | $1,050 |
 | Northbound | 80 crab, $1,000 | 8.4 min | $875 |
@@ -98,7 +99,7 @@ The longline earns less than its quota with two players as well. The rods make u
 
 `Runtime/SeaTrial.Deckhand.cs`: `hand` is the deckhand of this trip, on the host only, or null.
 
-`Core/Payday.cs`: `Crewed` is one player or more, `Alone` is exactly one outside a test company, and `Hired` is a day at sea that one player began.
+`Core/Payday.cs`: `Refusal` is what a guest reads when the host turns them away, `Full` is that text for a full crew, and `NoAnswer` is what they read when no reason arrived. `Crewed` is one player or more, `Alone` is exactly one outside a test company, and `Hired` is a day at sea that one player began.
 
 `Core/NorthboundHull.cs`: `mount`, 0.52 m, is the tallest ledge that feet follow below the engine stair, and `Reach` says where it holds. Someone who stepped off the engine stair while running used to be shut in the port passage for good.
 

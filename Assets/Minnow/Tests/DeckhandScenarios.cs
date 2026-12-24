@@ -97,6 +97,31 @@ namespace Minnow
             Console.WriteLine($"      {rig.Boxes} tuna iced in {b.Tick/3000f:F1} min");
             Check(rig.Boxes>=1,"no tuna iced: "+b.Log.Tail);
         }
+        // The same with a captain who follows the fish and tows it slowly to bleed: it is on ice before it loses a grade.
+        static void SoloTunaChase()
+        {
+            var b=new HandBoat(83,w=>Check(w.FitTuna(true),"gear fits"));
+            var rig=new TunaRig(b.W);b.Hand.Tuna=rig;b.After=()=>rig.Step(b.Hull,b.Keys,sea);
+            b.Hull=HandBoat.Still(b.W.Grounds.Groups.First(g=>g.Species==TunaGround.Kind).Center+new V(8,0,0));
+            b.Until(()=>rig.Hooked!=null,12000,"a bite");
+            int bite=b.Tick;float heading=0;         // bite: tick it took the hook. heading: of the boat, degrees.
+            while(rig.Hooked!=null && b.Tick-bite<18000)
+            {
+                var f=rig.Hooked;V go=V.Zero;        // go: way of the boat, metres a second.
+                V to=Fishery.Flat(f.At-b.Hull.Origin);
+                if(f.Stage==TunaStage.Fight)
+                {
+                    float want=MathF.Atan2(to.X,to.Z)*57.29578f+(f.Rod==TunaRig.First?40:-40); // Keeps the fish off the rod's side of the bow.
+                    heading+=Math.Clamp(((want-heading)%360+540)%360-180,-.3f,.3f);
+                }
+                var turn=System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitY,heading*.017453293f);
+                if(f.Stage==TunaStage.Fight && to.Length()>18)go=V.Transform(V.UnitZ*3.6f,turn);
+                if(f.Stage==TunaStage.Roped && f.Cut && f.Bled<1)go=V.Transform(V.UnitZ*1.5f,turn);
+                V at=b.Hull.Origin+go*Motor.Dt;b.Hull=new Frame(at,turn,go,V.Zero,at);b.Run();
+            }
+            Console.WriteLine($"      on ice {(b.Tick-bite)/50} s after the bite");
+            Check(rig.Hooked==null && rig.Lost==0 && b.Tick-bite<TunaRig.Grade,"iced in time: "+b.Log.Tail);
+        }
         // Net: the captain sails the ring, the deckhand works the winch and ices every fish. It then stands by.
         static void SoloNet()
         {

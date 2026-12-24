@@ -142,6 +142,8 @@ namespace Minnow
             var r=new Payday(b,_=>{},998);
             Check(r.Join(host,"Captain",1)==0 && r.Choose(1,b.Revision,true,0) &&
                 r.Book.Alone && r.Book.Crewed,"Solo replay");
+            var solo=new Payday(PortCodec.Copy(r.Book),_=>{},998); // The same company, sailed by one player.
+            Check(solo.Depart(1,solo.Book.Revision) && solo.Book.Hired && !solo.Admits(guest) && solo.Refusal.Contains("alone"),"a friend hears why the host cannot take them");
             Check(r.Join(Guid.NewGuid(),"Relief",3)==2 && r.Depart(1,b.Revision),"Replacement crew");
             Check(r.Book.Last.Day==2 && r.Book.Last.Seed==seed && r.Book.Last.Opening==165 &&
                 r.Book.Target==840 && !r.Admits(guest) && r.Book.Last.Crew[1]==2,"Same contract");

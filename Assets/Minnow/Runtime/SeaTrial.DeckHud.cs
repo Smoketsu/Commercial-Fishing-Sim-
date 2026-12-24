@@ -144,7 +144,7 @@ namespace Minnow
                 if(fish.Hold.Carrier==Me && fish.Hold.Slots<6)
                     PinWorld(display.Hull.World(Deck.Pad(fish.Hold.Slots)).U(),"Pad "+(fish.Hold.Slots+1),seaGlass);
                 FishTip();
-                OrderHud(w,h);if(!summary)HandHud(w,h);
+                OrderHud(w,h);if(!summary)HandHud(w,h,sonar);
                 if(captions && Time.unscaledTime<captionEnd)
                     Tile(w-334,h-64,316,40,caption,seaGlass,DeckIcon.Speaker,18);
                 else if(self.Protected>0 || Time.unscaledTime<rulesUntil)
