@@ -563,10 +563,22 @@ box((.280, .280, .085), (0, 0, .0425), "Low", STONE, bevel=.004, steps=2, cut=lo
 top = [chip((.112, -.112, .176), (.045, .045, .04), (.7, .5, .6)), chip((-.108, .02, .180), (.025, .06, .025), (.1, .75, .1))]
 box((.212, .212, .090), (0, 0, .1295), "High", STONE, bevel=.004, steps=2, cut=top)
 
-DENTS = [(Vector((-.080, -.105, .475)), .036, .026), (Vector((.045, -.120, .415)), .026, .015), (Vector((.10, .08, .50)), .04, .022), (Vector((.075, -.120, .550)), .030, .018), (Vector((-.05, .13, .44)), .05, .014), (Vector((-.02, -.105, .592)), .034, .020)]
+DENTS = [(Vector((-.062, -.116, .478)), .040, .024), (Vector((.050, -.112, .420)), .027, .015), (Vector((.10, .08, .50)), .04, .022), (Vector((.075, -.120, .550)), .030, .018), (Vector((-.05, .13, .44)), .05, .014), (Vector((.035, -.100, .594)), .036, .018)]
 
 
-def lathe(rows, name, coat, count=40, first=True, last=True, angle=50):
+rnd2 = random.Random(8)
+SLANT = [Vector((.022, -.004, .016)), Vector((-.004, 0, .018)), Vector((0, .02, .01)), Vector((-.016, 0, -.010)), Vector((.02, 0, .01)), Vector((.020, .004, -.006))]
+
+
+def knocked(q, i):
+    """Distance to a dent: a short slanting crease, not a round hole."""
+    at, along = DENTS[i][0], SLANT[i]
+    off = q - at
+    t = max(-1, min(1, off.dot(along) / along.length_squared))
+    return (off - along * t).length
+
+
+def lathe(rows, name, coat, count=48, first=True, last=True, angle=50):
     """Turned metal, knocked about: rows of (radius, height)."""
     rings = []
     for r, z in rows:
@@ -574,16 +586,16 @@ def lathe(rows, name, coat, count=40, first=True, last=True, angle=50):
         for i in range(count):
             a = math.tau * i / count
             q = Vector((r * math.cos(a), r * math.sin(a), z))
-            for at, wide, deep in DENTS:
-                q -= Vector((q.x, q.y, 0)) / max(r, .02) * deep * math.exp(-((q - at).length / wide) ** 2) * min(1, r / .06)
+            for k, (at, wide, deep) in enumerate(DENTS):
+                q -= Vector((q.x, q.y, 0)) / max(r, .02) * deep * math.exp(-(knocked(q, k) / (wide * .72)) ** 2.4) * min(1, r / .06)
             ring.append(q)
         rings.append(ring)
     return loft(rings, name, coat, first, last, angle)
 
 
-cup = [(.082, .1745), (.084, .182), (.074, .189), (.050, .198), (.030, .214), (.021, .236), (.020, .252), (.034, .260), (.037, .268), (.033, .277), (.021, .285), (.026, .300), (.052, .318), (.086, .345), (.112, .385), (.121, .410), (.127, .435), (.131, .460), (.133, .485), (.134, .508), (.134, .530), (.139, .552), (.146, .561), (.146, .567), (.139, .571)]
+cup = [(.082, .1745), (.084, .182), (.074, .189), (.050, .198), (.030, .214), (.021, .236), (.020, .252), (.034, .260), (.037, .268), (.033, .277), (.021, .285), (.026, .300), (.052, .318), (.086, .345), (.101, .364), (.112, .385), (.117, .398), (.121, .410), (.1245, .423), (.127, .435), (.1293, .448), (.131, .460), (.1322, .473), (.133, .485), (.1337, .497), (.134, .508), (.134, .530), (.139, .552), (.146, .561), (.146, .567), (.139, .571)]
 lathe(cup, "Cup", GOLD)
-lathe([(.143, .5705), (.146, .575), (.143, .581), (.118, .592), (.082, .608), (.050, .624), (.030, .634), (.026, .642), (.036, .648), (.036, .655), (.022, .660)], "Lid", GOLD, 36)
+lathe([(.143, .5705), (.146, .575), (.143, .581), (.118, .592), (.082, .608), (.050, .624), (.030, .634), (.026, .642), (.036, .648), (.036, .655), (.022, .660)], "Lid", GOLD, 48)
 
 # two great handles, one bent
 for s in (-1, 1):
@@ -591,13 +603,13 @@ for s in (-1, 1):
     path = [(.112, .392), (.142, .380), (.180, .378), (.221, .394), (.252, .425), (.271, .466), (.277, .510), (.266, .550), (.240, .578), (.207, .588), (.178, .578), (.160, .556), (.150, .535), (.132, .528)]
     pts = [(s * (x + (.008 if s > 0 and 4 < i < 9 else 0)), .010 * math.sin(i * .5) * (s > 0), z + sag * math.sin(math.pi * i / 13)) for i, (x, z) in enumerate(path)]
     radii = [.0125, .0125, .0130, .0135, .0145, .0150, .0150, .0145, .0135, .0125, .0115, .0105, .0095, .0095]
-    pts = [q[:3] for q in bent([(*q, r) for q, r in zip(pts, radii)], 2)]
-    radii = [q[3] for q in bent([(0, 0, 0, r) for r in radii], 2)]
+    pts = [q[:3] for q in bent([(*q, r) for q, r in zip(pts, radii)], 4)]
+    radii = [q[3] for q in bent([(0, 0, 0, r) for r in radii], 4)]
     rings = []
     for i, q in enumerate(pts):
         way = (Vector(pts[min(i + 1, len(pts) - 1)]) - Vector(pts[max(i - 1, 0)])).normalized()
         out = way.cross(Vector((0, 1, 0))).normalized()
-        rings.append([Vector(q) + (out * math.cos(math.tau * k / 8) * .8 + Vector((0, 1, 0)) * math.sin(math.tau * k / 8) * 1.15) * radii[i] for k in range(8)])
+        rings.append([Vector(q) + (out * math.cos(math.tau * k / 9) * .8 + Vector((0, 1, 0)) * math.sin(math.tau * k / 9) * 1.15) * radii[i] for k in range(9)])
     loft(rings, "Handle", GOLD, angle=70)
 
 # a small fat cod leaping out of a wave
@@ -642,6 +654,11 @@ def gilt(c, seed, shine=(.730, .455, .130), deep=(.300, .165, .050), engraved=Fa
     colour = p.mix(worn * .8, colour, (.42, .39, .34))
     green = ((1.0 - open_) * .8 + (mid - .5) * .9 + (fine - .5) * .5).smooth(.36, .50)
     colour = p.mix(green * .75, colour, p.mix(fine.smooth(.4, .6), (.060, .150, .105), (.180, .320, .230)))
+    if not engraved:                                          # each dent: a rubbed bright crease round a dark hollow
+        inside = p.lines([(at - Vector((at.x, at.y, 0)) * .08 - s, at - Vector((at.x, at.y, 0)) * .08 + s, wide * 1.25, 1.0) for (at, wide, deep), s in zip(DENTS, SLANT)], wobble) + (broad - .5) * .5 + (mid - .5) * .4
+        colour = p.mix(inside.smooth(.30, 1.0) * .60, colour, (.075, .036, .013))
+        rim = (inside - .24).op("ABSOLUTE").smooth(.17, .02) * broad.smooth(.46, .60) * inside.smooth(.05, .15)
+        colour = p.mix(rim * .40, colour, (.80, .60, .28))
     pit = p.noise(.0055, 2, .5).smooth(.68, .72) * broad.smooth(.42, .56)
     colour = p.mix(pit * .75, colour, (.045, .030, .018))
     scratch = p.noise(.0035, 2, .55, (1, 1, .06)).high(p.noise(.0035, 2, .55, (.08, .08, 1))).smooth(.64, .72)
