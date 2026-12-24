@@ -16,7 +16,7 @@ namespace Minnow
         static readonly string[] shared={"Hauling gear","Hauler - guide and drum"};
         static readonly Bounds under=new Bounds(new Vector3(3.05f,.55f,20.015f),new Vector3(2.3f,.92f,2.27f)); // Room they fill, model metres.
         readonly List<Mesh> cut=new List<Mesh>(); // Copies of those parts without them.
-        static readonly Vector3 craneTip=new Vector3(3.9f,5.45f,20.1f); // End of the crane, model metres.
+        static readonly Vector3 craneTip=new Vector3(3.92f,5.47f,20.01f); // End of the crane, model metres.
         const float follow=.08f;          // Seconds between two packets. A guest's pot moves smoothly over this time.
 
         public readonly NorthboundDents Dents; // Bends and scrapes her hull where she was hit.

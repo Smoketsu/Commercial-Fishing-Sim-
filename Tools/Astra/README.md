@@ -42,7 +42,7 @@ Give real dimensions in the request. Then in Unity choose **Minnow → Import As
 | --- | --- | --- |
 | Sea Trial, net and longline kits | `BoatBuilder` keeps one hidden copy of each in `ShipView.gear`. `NetRigView`, `NetCatchView` and `LineKitView` copy them when that kit is aboard | NetWinchFrame, NetDrum, NetRoller, NetControlStand, NetLever, NetBoom, PackingCod, PackingMackerel, PackingHerring, FlagBuoy, FlagBuoyWhite, LandingWell, HaulerStand, HaulerSheave, LineTub, LineWeight, FishBox, LandedHalibut, LineCod, BrailScoop |
 | Player's own hands | `GloveHand` puts the glove round what a hand holds and bends it. `FishView.Hold` uses it for the rod, fish and hauler, and for a crate or pusher on the Blue Heron, `SeaTrial.ShowOwnArms` for empty hands | WorkGlove |
-| Sea Trial, Northbound | The same hidden copies. `NorthboundView` copies it for the pot at the rail | CrabPot |
+| Sea Trial, Northbound | The same hidden copies. `NorthboundView` copies it for the pot at the rail, and `NorthboundFit` for the eight stowed ones | CrabPot |
 | Sea Trial, Blue Heron | The same hidden copies. `TrawlView` copies them for the trawl deck | DeckPusher, FishHatch, LooseMackerel, LooseHerring, CodEnd |
 | Fish-packing practice | `ProcessingBuilder.Swap` and `Fish` | LandingWell, StopPost, LiftBasket, SortingTable, FishTote, ToteLid, IceScoop, FilletKnife, WorkGlove, OilskinSleeve, PackingCod, PackingMackerel, CodLoin |
 | Longline practice | `LonglineBuilder` | BaitTable, BaitTray, LineControlBox, LineHaulerWheel, NetLever, LineWeight |
