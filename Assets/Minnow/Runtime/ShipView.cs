@@ -128,7 +128,7 @@ namespace Minnow
                     return false;
                 }
                 small=System.Array.FindAll(hull.GetComponentsInChildren<Renderer>(true),r=>!Shared(r.transform));
-                smallLamps=System.Array.FindAll(hull.GetComponentsInChildren<Light>(true),l=>l!=workLight && !Shared(l.transform));
+                smallLamps=System.Array.FindAll(hull.GetComponentsInChildren<Light>(true),l=>l!=workLight && l!=helmSpot && !Shared(l.transform));
             }
             // Some of these are switched on and off by other scripts, so hide them without touching "enabled".
             if(small!=null)foreach(var part in small)if(part)part.forceRenderingOff=big;
