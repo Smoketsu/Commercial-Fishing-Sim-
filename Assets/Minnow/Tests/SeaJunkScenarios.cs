@@ -82,6 +82,7 @@ namespace Minnow
                 float room=V.Distance(q,w.Junk.Point);V b=w.Junk.Point;
                 Check(w.Junk.Phase==JunkPhase.Aboard && room>SeaJunk.Room-.01f,"lands clear of "+q+" at "+b);
                 Check(Fishery.Flat(b-w.Box.Point).Length()>SeaJunk.Room-.01f,$"in the fish crate {b} from {q}, crate {w.Box.Point}");
+                Check(Fishery.Flat(b-new V(side*-.4f,0,0)-w.Box.Point).Length()>SeaJunk.Room-.01f,$"the lid opens on the fish crate {b} from {q}, crate {w.Box.Point}");
                 Check(V.Distance(b,w.Junk.Rail)<4.5f && Deck.Supported(b) && !Deck.Blocked(b,1.6f,0) && !Deck.Indoors(b),$"lands on open deck {b} from {q}, rail {w.Junk.Rail}, {Deck.Supported(b)} {!Deck.Blocked(b,1.6f,0)} {!Deck.Indoors(b)}");
             }
             Check(w.Junk.Prize==default,"nobody knows what is in it");
