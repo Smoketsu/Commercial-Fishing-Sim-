@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Mirror ball 0.60 across on a short black stand, 0.72 m high, ball centred on the upright axis. One mesh.",
+  "tris": 6000,
+  "stats": {
+    "triangles": 3940,
+    "width_m": 0.6,
+    "depth_m": 0.6,
+    "height_m": 0.718,
+    "base_z_m": 0.0,
+    "texture_used": 0.692
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}

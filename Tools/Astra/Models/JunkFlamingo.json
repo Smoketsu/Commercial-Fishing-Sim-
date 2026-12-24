@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Old plastic lawn flamingo on two wire legs, 0.95 m high, base at 0. One mesh.",
+  "tris": 6000,
+  "stats": {
+    "triangles": 5630,
+    "width_m": 0.259,
+    "depth_m": 0.549,
+    "height_m": 0.947,
+    "base_z_m": 0.0,
+    "texture_used": 0.582
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}
