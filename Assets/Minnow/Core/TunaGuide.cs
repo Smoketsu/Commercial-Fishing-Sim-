@@ -139,6 +139,7 @@ namespace Minnow
                 if(iceOpen && Fishery.AtIce(at,cargo)){use=TunaAct.TakeIce;return "E  Take ice";}
                 return null;                  // A shut chest has its own words.
             }
+            if(beside && stage>TunaStage.Side && !TunaRig.AtRail(at,s.Socket) && !(stage==TunaStage.Roped && s.Cut))return "Step up to the rail"; // From there the fish is in view.
             if(beside)switch(stage)
             {
                 case TunaStage.Dart:use=TunaAct.Gaff;return "E  Gaff the head";

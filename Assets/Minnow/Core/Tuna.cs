@@ -178,7 +178,7 @@ namespace Minnow
             V p=hull.World(new V(Side(n)*Abeam,0,-3+1.6f*MathF.Sin(tick*.014f)));
             p.Y=sea.Height(p)-Under;return hull.Local(p);
         }
-        /// <summary>Close enough to the rail to throw over it at a fish on this side. n: socket of its rod.</summary>
+        /// <summary>Close enough to the rail to throw over it at a fish on this side, or to gaff, rope and cut it. n: socket of its rod.</summary>
         public static bool AtRail(V at,int n)=>at.X*Side(n)>=1.8f && MathF.Abs(at.Z-Held(n).Z)<1.9f;
         public const int Behind=30;           // How far back a throw may count, ticks: the delay both ways, the wait for the next message and the eased drawing. Trial.
         /// <summary>Metres by which a throw misses the shoulder, at the closest of the places the fish had. A guest throws at what they see, which is late.
@@ -201,8 +201,16 @@ namespace Minnow
             float a=tilt*.017453293f,past=1.3f-1.9f*up; // Tilt in radians, and metres its middle is still behind the sill.
             return new V(0,.28f,-5.6f)-new V(0,MathF.Sin(a),MathF.Cos(a))*past;
         }
-        /// <summary>Where a held fish lies, hull metres.</summary>
-        public static V Held(int n)=>new V(Side(n)*2.85f,-.95f,-3.2f);
+        /// <summary>Where a harpooned or gaffed fish lies, hull metres. The screen floats it at the surface. Nearer, the bulwark hides it.</summary>
+        public static V Held(int n)=>new V(Side(n)*4.6f,-1,-3.2f);
+        /// <summary>Middle of a fish tied by its tail to the rail, hull metres. It hangs out into the water, back up, where whoever cuts its gills can see it.
+        /// n: socket of its rod. nose: the way it points, length 1.</summary>
+        public static V Hang(int n,out V nose)
+        {
+            const float steep=.8f;            // Down from level, radians.
+            nose=new V(Side(n)*MathF.Cos(steep),-MathF.Sin(steep),0);
+            return new V(Side(n)*2.55f,.8f,-3.2f)+nose*1.2f; // From its tail, just outside the top rail.
+        }
         /// <summary>The harpoon belongs here, behind the fin on its side. fish: its middle, hull metres.</summary>
         public static V Shoulder(V fish)=>fish+new V(0,.15f,.35f);
         /// <summary>Whether the line leads across or under the hull. n: socket. to: the fish, hull metres.</summary>
@@ -215,7 +223,7 @@ namespace Minnow
         public static bool AtRack(V at)=>Near(at,RackFeet,1.1f);
         public static bool AtGate(V at)=>Near(at,Gate,1.3f);
         public static bool AtBed(V at)=>Near(at,Bed,1.7f);
-        /// <summary>At the rail beside a held fish. n: socket of its rod.</summary>
+        /// <summary>Near the rail beside a held fish. Whoever holds the gaff may not go farther. Orders at the fish need AtRail, where it is in view. n: socket of its rod.</summary>
         public static bool AtFish(V at,int n)=>at.X*Side(n)>.9f && MathF.Abs(at.Z-Held(n).Z)<1.9f;
 
         /// <summary>Call once after every Watch.Tick. hull: the boat now. inputs: the same commands that tick used, by crew slot. sea: the water.</summary>
@@ -446,7 +454,7 @@ namespace Minnow
             if(id==0 || slot<0 || !watch.FreeForLine(slot))return false;
             V at=watch.Crew[slot].Pos;var f=Hooked;
             bool busy=ice[slot] || Harpooner==id || Gaffer==id || (Haulers&1<<slot)!=0 || rods[0].Owner==id || rods[1].Owner==id; // Something in hand.
-            bool side=f!=null && AtFish(at,f.Rod);        // At the rail beside the fish.
+            bool side=f!=null && AtRail(at,f.Rod);        // At the rail beside the fish.
             switch(act)
             {
                 case TunaAct.Chunk:
@@ -472,7 +480,7 @@ namespace Minnow
                     if(busy || !side || f.Stage!=TunaStage.Dart)return false;
                     Gaffer=id;f.Stage=TunaStage.Gaffed;f.Timer=0;return true;
                 case TunaAct.Rope:
-                    if(!side || f.Stage!=TunaStage.Gaffed || busy && !(Gaffer==id && f.Timer>=(watch.Crew.Count(s=>s.Id!=0)<2?0:Alone)))return false;
+                    if(!side && Gaffer!=id || f?.Stage!=TunaStage.Gaffed || busy && !(Gaffer==id && f.Timer>=(watch.Crew.Count(s=>s.Id!=0)<2?0:Alone)))return false;
                     f.Stage=TunaStage.Roped;Gaffer=0;return true;
                 case TunaAct.Bleed:
                     if(busy || !side || f.Stage!=TunaStage.Roped || f.Cut)return false;
