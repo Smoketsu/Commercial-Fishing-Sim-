@@ -330,6 +330,13 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadLookout(image);
         }
+        // Mugs, plates and other loose things, up to ten times a second while they slide. data: from LooseProps.Write, at most 343 bytes. Each one is complete.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void LooseRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadLoose(data);
+        }
         // Sea junk. act: throw the hook, pull or pry. number: the piece they mean. epoch: trial the player sees.
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void JunkOrderRpc(JunkAct act,int number,int epoch,RpcParams info=default)

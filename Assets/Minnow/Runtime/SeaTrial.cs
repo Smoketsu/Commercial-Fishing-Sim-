@@ -169,7 +169,7 @@ namespace Minnow
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
             RemoveVices();RemoveSki();RemoveTrail();RemoveTuning();RemoveLookout();RemoveJunk();
-            towSeen=default;towIdle=1000;keelTick=-1;
+            towSeen=default;towIdle=1000;keelTick=-1;looseTrip=-1; // Trips count from 0 again, so mugs that broke before go back to their places.
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
             string bind="0.0.0.0";
@@ -369,6 +369,7 @@ namespace Minnow
             ShareTuning();
             ShareLookout();
             ShareJunk();
+            ShareLoose();
             ShareVices(pose);
         }
 

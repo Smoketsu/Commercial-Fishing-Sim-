@@ -160,5 +160,7 @@ loop('Rev',451456,20.2,3,.15,45,5200)
 hit('Squeak',403507,.335,.4,.14,300,9200,.004,.06)
 # The disco ball's music: eight bars at exactly 120 beats a minute, so a beat falls on every half second of the loop.
 loop('Disco',595384,32,16,.13,40,9400,.05)
-assert len(rows)==86
+# A mug or plate breaks on the floor.
+hit('Smash',565642,0,1.05,.12,120,9400,.001,.2)
+assert len(rows)==87
 Path('recordings.json').write_text(json.dumps(dict(sources=references,cues=rows),indent=2,sort_keys=True,ensure_ascii=False)+'\n')
