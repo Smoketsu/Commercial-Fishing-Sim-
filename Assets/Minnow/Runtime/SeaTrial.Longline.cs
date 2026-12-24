@@ -241,8 +241,8 @@ namespace Minnow
             }
             bool alarm=stale; // Something is wrong.
             string step=stale?"No signal from the hauler":lineSeen.Overboard?null: // The danger line already names the swimmer.
-                KitGuide.Step(s,latest.Pilot==Me,lineSeen.Powered,lineSeen.Full,heavy,!guideOn || PlayerPrefs.GetInt(LinePref,0)>=TripLessons.Enough,out alarm);
-            if(step!=null)Row(step,alarm?honey:seaGlass,alarm?DeckIcon.Alert:DeckIcon.Fish);
+                KitGuide.Step(s,latest.Pilot==Me,lineSeen.Powered,lineSeen.Full,heavy,!Teaching && (!guideOn || PlayerPrefs.GetInt(LinePref,0)>=TripLessons.Enough),out alarm);
+            if(step!=null && (alarm || !TipHidden))Row(step,alarm?honey:seaGlass,alarm?DeckIcon.Alert:DeckIcon.Fish);
             if(s.Stage==Stage.Rack || s.Stage==Stage.Setting && s.Released==0)
             {
                 // Cod and halibut lie deeper than the boat's sounder reads, so the kit names the charted grounds.

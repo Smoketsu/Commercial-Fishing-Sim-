@@ -29,7 +29,7 @@ In port she lies at the quay with her stern at the gangway. The crew boards thro
 | Lead the line into the hauler | Rail | E |
 | Haul. Then brake, pull the pot over the table, and let go to lower it | Winch, with RMB at the rail | LMB |
 | Shut the table latch | Rail | E |
-| Throw back small crab, and females, which carry pink eggs | Sorting table | Look at one from behind, hold LMB, swing to starboard and let go |
+| Throw back small crab, and females, which carry dark eggs under the tail. In your hand a crab shows its belly | Sorting table | Look at one from behind, hold LMB, swing to starboard and let go |
 | Pack the big males into a basket | Sorting table | E |
 | Lower it through the intake hatch, and take it below | Hatch forward of the table, then the sorting room | E |
 | Set the basket in a live well and latch it. Only latched baskets are sold | Live wells | E, then E |
@@ -68,7 +68,10 @@ The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs).
 | `NorthboundShip.Bytes` | 6 more for each throwback | Length of the deck packet, at most 357 bytes |
 | `CrabCrew.beat`, `holding`, `Clean` | | The scripted worker's ticks on one crab, whether that crab is in its hand, and its way of clearing the table |
 | `NorthboundView.back`, `seen`, `ring`, `ringLook`, `free`, `hurt` | | The drawn throwbacks, which of them were drawn last frame, and the ring at your hand with its two colours |
-| `NorthboundView.loose`, `crab`, `circle` | 1.3, 0.9 and 0.75 in scale | The drawn keepers, and the shapes they share. Sizes of a keeper, a female and a small male |
+| `NorthboundView.loose`, `circle` | 1, 0.7 and 0.58 in scale | The drawn keepers, and the shape of the ring. Sizes of a keeper, a female and a small male, all from the `KingCrab` model. The nine crab in a basket are at 0.6 |
+| `KingCrab`, `KingCrabFar`, `KingCrabEggs` | | The detailed crab, the simple one for keepers over about 1.5 m away and for baskets, and a female's broad flap with her eggs. A scene generated before they were added shows none on the table: generate Sea Trial again |
+| `levels`, `near`, `far` | 0.2 | Switches a keeper between the two. The number is the share of the screen's height it fills |
+| `who`, `away`, `way` | | Whoever holds a crab, the level direction from them to it, and how it is turned: nose up with the belly toward their eyes |
 | `heardBack`, `heardPinch` | | Throwbacks and pinch of the last frame, for the splash and the slap |
 
 ## Values
@@ -109,6 +112,7 @@ One balance point to decide: four baskets are at most $1,000 a day, and a Blue H
 | [CrabCrew.cs](../Assets/Minnow/Core/CrabCrew.cs) | A scripted worker for the tests, never part of normal play |
 | [SeaTrial.Northbound.cs](../Assets/Minnow/Runtime/SeaTrial.Northbound.cs) | Keys, prompts, readouts and her state between players. SeaTrial.Heron.cs changes boats and calls it |
 | [NorthboundView.cs](../Assets/Minnow/Runtime/Northbound/NorthboundView.cs) | Draws the ship, the pot, buoys, baskets and wells |
+| [NorthboundFit.cs](../Assets/Minnow/Runtime/Northbound/NorthboundFit.cs) | Places the detailed buttons, levers, lamps and hauler rope, and says which plain shapes of the ship model they replace |
 | [NorthboundShipScenarios.cs](../Assets/Minnow/Tests/NorthboundShipScenarios.cs) | The tests |
 
 The names a change is most likely to need:
@@ -126,7 +130,7 @@ The names a change is most likely to need:
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
 | `NorthboundPracticeProtocol` = 303 | Network version of her practice |
 
-On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The table, its bed, the rams, hauling block, buoys, crab baskets and signal lamps are detailed models from `Tools/Quay`, and the pot practice keeps plain shapes. The guide's lamp stands on a post beside the table. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
+On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The table, its bed, the rams, hauling block, buoys, crab baskets and signal lamps are detailed models from `Tools/Quay`, and the pot practice keeps plain shapes. The guide's lamp stands on a post beside the table. A player who carries a basket sees their gloves on its sides, through `FishView.HoldLoad` like the Blue Heron's crates. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 
 `Deck.Boat` says which boat sails. `Deck.Pick(tin, heron, northbound)` gives the value for that boat. `Deck.Big` is true on both bigger boats.
 

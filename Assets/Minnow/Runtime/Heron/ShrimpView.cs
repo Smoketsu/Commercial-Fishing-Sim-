@@ -126,7 +126,7 @@ namespace Minnow.Heron
             }
         }
 
-        // Builds a mesh out of round tubes: the hand's ring, and the king crab on the Northbound's table. Every size is in metres.
+        // Builds a mesh out of round tubes: the ring that shows a hand. Every size is in metres.
         internal sealed class Shape
         {
             // The ring that shows where a hand is.
@@ -160,27 +160,6 @@ namespace Minnow.Heron
                         int a=first+i*sides+j,b=first+i*sides+(j+1)%sides,c=a+sides,d=b+sides;
                         corners.AddRange(new[]{a,b,c,b,d,c});
                     }
-            }
-            static Vector3[] Line(Vector3 a,Vector3 b)=>new[]{a,b};
-            // One crab with its claws toward +Z. legs: pairs of walking legs, 4, or 3 on a king crab.
-            public void Crab(int legs=4)
-            {
-                var back=new Vector3[9];
-                for(int i=0;i<back.Length;i++)back[i]=new Vector3((i-4)*.021f,.03f,-.012f*Mathf.Abs(i-4)*.5f);
-                Tube(back,u=>.012f+.05f*Mathf.Sqrt(Mathf.Max(0,1-(2*u-1)*(2*u-1))),10,.42f); // Shell, wider than long.
-                for(int s=-1;s<=1;s+=2)
-                {
-                    var elbow=new Vector3(.125f*s,.04f,.05f);var wrist=new Vector3(.075f*s,.045f,.105f);
-                    Tube(new[]{new Vector3(.06f*s,.03f,.025f),elbow,wrist},_=>.012f,6);
-                    Tube(new[]{wrist,new Vector3(.062f*s,.045f,.135f),new Vector3(.05f*s,.045f,.175f)},u=>.008f+.018f*Mathf.Sin(Mathf.PI*Mathf.Min(1,u*.8f+.15f)),7,.7f); // Fixed half of the claw.
-                    Tube(new[]{new Vector3(.055f*s,.047f,.13f),new Vector3(.03f*s,.047f,.15f),new Vector3(.036f*s,.047f,.178f)},u=>.008f*(1-.7f*u),5);                   // Moving half.
-                    for(int i=0;i<legs;i++)
-                    {
-                        float z=.015f-.028f*i;
-                        Tube(new[]{new Vector3(.06f*s,.028f,z),new Vector3((.13f+.008f*(i%2))*s,.055f,z-.015f*i),new Vector3(.175f*s,.002f,z-.03f*i)},u=>.0075f*(1-.75f*u),5);
-                    }
-                    Tube(Line(new Vector3(.018f*s,.045f,.04f),new Vector3(.02f*s,.062f,.052f)),_=>.004f,5); // Eyes.
-                }
             }
             public Mesh Finish(string name)
             {

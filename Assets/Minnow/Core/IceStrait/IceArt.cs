@@ -34,14 +34,13 @@ namespace Minnow
         const string Tarred = "TarredBoards";    // Black tarred boarding.
         const string White = "WhiteBoards";      // White painted boarding.
         const string Stone = "Masonry";          // Rough stone footings.
-        const string Net = "NetHeap";            // Heaped netting and rope.
 
         public static readonly string[] Surfaces =
         {
             Rock, Shale, Wet, Snow, Ice, Wood, Pile,
             Yellow, Red, Steel, Rust, Roof, Cloth,
             DustRock, CoatRock, DustShale, CoatShale,
-            Trodden, Planks, Tarred, White, Stone, Net
+            Trodden, Planks, Tarred, White, Stone
         }; // Material keys in texture generation order.
 
         static readonly V X = V.UnitX; // East unit vector.
@@ -207,8 +206,7 @@ namespace Minnow
                 case Planks:
                 case Tarred:
                 case White:
-                case Stone:
-                case Net: return WorksScale(s);
+                case Stone: return WorksScale(s);
                 default: return 1.8f;
             }
         }
@@ -6117,20 +6115,6 @@ namespace Minnow
                   Y*(quay ? .154f:.144f),f*(quay ? .115f:.133f));
         }
 
-        // p is the bollard foot, m.
-        void Bollard(V p)
-        {
-            Box(Steel,p+Y*.052f,.67f,.104f,.55f);
-            Drum(Rust,p+Y*.096f,.178f,.151f,.397f,10);
-            Drum(Steel,p+Y*.486f,.215f,.236f,.094f,10);
-            for (int i = 0; i < 4; i++) // Base fastener.
-            {
-                float x = (i&1)==0 ? -.237f:.237f; // m.
-                float z = (i&2)==0 ? -.18f:.18f; // m.
-                Drum(Rust,p+X*x+Z*z+Y*.098f,.034f,.034f,.039f,5);
-            }
-        }
-
         // p is the post foot, m. arm is the inward direction.
         void YardLight(V p, V arm)
         {
@@ -6178,465 +6162,33 @@ namespace Minnow
             DockFringe(a+Y*Deck,b+Y*Deck,-Z,1.8f,7,537);
             DockFringe(d+Y*Deck,c+Y*Deck,Z,2.1f,6,557);
             DockFringe(b+Y*Deck,c+Y*Deck,X,1.88f,8,577);
-            for (int i = 0; i < 3; i++) // Original bollard.
-                Bollard(WharfPoint(212.56f,287.6f+i*12.4f,Deck));
         }
 
-        // p is a box base, m. u,v are plan axes. w,d,h are dimensions, m.
-        // s is rim finish. cap selects exposed boxes. seed selects snow.
-        void FishBox(V p, V u, V v, float w, float d, float h,
-                     string s, bool cap, int seed)
-        {
-            V o = p+Y*(h*.5f); // Box centre, m.
-            Solid(Planks,o,u*(w*.48f),Y*(h*.47f),v*(d*.48f));
-            Solid(Pile,p+Y*.042f,u*(w*.505f),Y*.039f,v*(d*.505f));
-            V rim = p+Y*(h-.073f); // Upper batten centre, m.
-            V a = u*(w*.506f), b = v*(d*.506f), c = Y*.068f; // Batten half-axes, m.
-            string band = s==Wood ? White:s; // Weathered band finish.
-            for (int i = 0; i < 2; i++) // Opposite sides.
-            {
-                float sign = 2*i-1; // Face sign.
-                V q = rim+b*sign, t = rim+a*sign; // Face centres, m.
-                Sheet(band,q-a-c,q+a-c,q+a+c,q-a+c,v*sign,
-                      .1f,.1f+w/Scale(band),.112f,.173f);
-                Sheet(band,t-b-c,t+b-c,t+b+c,t-b+c,u*sign,
-                      .2f,.2f+d/Scale(band),.112f,.173f);
-                Solid(Pile,o+u*(sign*w*.425f)-v*(d*.485f),
-                      u*.035f,Y*(h*.46f),v*.027f);
-            }
-            Panel(Planks,rim+c,a,b,Y);
-            Panel(Planks,rim-c,a,b,-Y);
-            if (cap)
-                Cushion(p+Y*(h-.004f),u,v,w*.546f,d*.557f,
-                        .147f+.105f*H(seed,6),seed,Snow,10);
-        }
-
-        // p is stack base, m. levels is box count. seed selects offsets.
-        // w,d are dimensions, m.
-        void BoxStack(V p, int levels, int seed, float w = 1.13f, float d = .79f)
-        {
-            const float h = .56f; // Box height, m.
-            for (int i = 0; i < levels; i++) // Stack level.
-            {
-                float t = .13f*R(seed,i+1); // Rad.
-                V u = X*Cos(t)+Z*Sin(t), v = Z*Cos(t)-X*Sin(t); // Box axes.
-                V q = p+Y*(i*(h-.009f))+u*(.046f*R(seed,i+7)); // m.
-                string s = (seed+i)%4==0 ? Red:(seed+i)%3==0 ? Yellow:Wood; // Finish.
-                FishBox(q,u,v,w,d,h,s,i==levels-1,seed+i*31);
-            }
-        }
-
-        // p is float centre, m. r is radius, m. s is finish.
-        void FloatBall(V p, float r, string s)
-        {
-            const int count = 6; // Circumference samples.
-            V[] lo = new V[count], hi = new V[count]; // Shoulder rings, m.
-            for (int i = 0; i < count; i++) // Float station.
-            {
-                V arm = (X*Cos(Turn*i/count)+Z*Sin(Turn*i/count))*(r*.91f); // m.
-                lo[i] = p+arm-Y*(r*.39f);
-                hi[i] = p+arm+Y*(r*.39f);
-            }
-            for (int i = 0; i < count; i++) // Float face.
-            {
-                int j = (i+1)%count; // Next station.
-                V f = Flat(lo[i]+lo[j]-2*p); // Outside direction.
-                Q(s,lo[i],lo[j],hi[j],hi[i],f);
-                Tri(s,p+Y*r,hi[i],hi[j],Y);
-                Tri(s,p-Y*r,lo[j],lo[i],-Y);
-            }
-        }
-
-        // p is coil centre, m. radius is outer radius, m. seed selects lay.
-        void RopeCoil(V p, float radius, int seed)
-        {
-            for (int i = 0; i < 4; i++) // Rope turn.
-            {
-                float r = radius-.067f*(i%2); // Turn radius, m.
-                V o = p+Y*(.046f+.063f*(i/2))+X*(.018f*R(seed,i)); // m.
-                Loop(Wood,o,X,Z,r,r*.81f,.037f,11,3);
-            }
-            Cable(p+X*radius+Y*.09f,p+X*(radius+.82f)+Z*.42f+Y*.067f,
-                  .025f,.027f,4,Wood);
-        }
-
-        // a,b are rail endpoints, m. depth is hanging length, m.
-        // seed selects folds. brown selects a hemp net.
-        void HungNet(V a, V b, float depth, int seed, bool brown)
-        {
-            const int count = 10; // Fold intervals.
-            V u = Unit(b-a,X); // Rail axis.
-            V f = Unit(V.Cross(Y,u),-Z); // Facing axis.
-            V[,] g = new V[count+1,6]; // Closed drape, m.
-            float phase = Turn*H(seed,1); // Fold phase, rad.
-            string s = brown ? Wood:Net; // Finish.
-            for (int i = 0; i <= count; i++) // Rail station.
-            {
-                float t = (float)i/count; // Rail fraction.
-                float fold = .136f*Sin(13.7f*t+phase)+.077f*Sin(24*t+phase*.61f); // m.
-                float sag = .17f*Sin(PI*t)+.039f*Sin(8*t+phase); // m.
-                V top = V.Lerp(a,b,t)-Y*sag; // Rail contact, m.
-                float drop = depth*(.79f+.14f*Sin(PI*t)+.105f*Sin(5.2f*t+phase)); // m.
-                float toeY = Max(Deck+.084f,top.Y-drop); // Lower edge, m.
-                V toe = Flat(top)+Y*toeY+f*(.38f+.19f*Sin(5*t+phase)); // m.
-                g[i,0] = top-f*.15f+Y*.068f;
-                g[i,1] = top+f*.135f+Y*.071f;
-                g[i,2] = V.Lerp(top,toe,.49f)+f*(.24f+fold);
-                g[i,3] = toe+f*(.139f+fold*.54f);
-                g[i,4] = toe+f*(.034f+fold*.54f)+Y*.041f;
-                g[i,5] = V.Lerp(top,toe,.49f)+f*(.096f+fold);
-            }
-            for (int i = 0; i < count; i++) // Fold interval.
-            for (int j = 0; j < 6; j++) // Drape face.
-            {
-                int k = (j+1)%6; // Next section vertex.
-                V outwards = j==0 ? Y:j==3 ? -Y:j<3 ? f:-f; // Outside.
-                V n0 = Unit(outwards+u*(.28f*Cos(13.7f*i/count+phase)),outwards); // Normal.
-                V n1 = Unit(outwards+u*(.28f*Cos(13.7f*(i+1)/count+phase)),outwards); // Normal.
-                float x0 = i*.244f/Scale(s), x1 = (i+1)*.244f/Scale(s); // Repeats.
-                Sheet(s,g[i,j],g[i+1,j],g[i+1,k],g[i,k],outwards,
-                      x0,x1,0,V.Distance(g[i,j],g[i,k])/Scale(s),n0,n1);
-            }
-            for (int k = 0; k < 2; k++) // End closure.
-            {
-                int i = k*count; // Station.
-                V outwards = u*(2*k-1); // End direction.
-                WharfQuad(s,g[i,0],g[i,1],g[i,2],g[i,5],outwards);
-                WharfQuad(s,g[i,5],g[i,2],g[i,3],g[i,4],outwards);
-            }
-        }
-
-        // p is west rack foot, m. height is rail elevation above deck, m.
-        // seed selects net bundles.
-        void NetRack(V p, float height, int seed)
-        {
-            for (int i = 0; i < 5; i++) // Rack bent.
-            {
-                V foot = p+X*(2.58f*i); // m.
-                V top = foot+Y*(height+.31f+.08f*R(i,seed))-Z*.09f; // m.
-                Beam(Pile,foot-Y*.017f,top,.201f,.201f);
-                Beam(Wood,foot+Z*.73f,top-Y*1.12f,.113f,.137f);
-                Cushion(top,X,Z,.15f,.15f,.115f,seed+5+i,Snow,7);
-                if (i==4) continue;
-                V a = foot+Y*height-Z*.085f; // Rail end, m.
-                V b = a+X*2.58f; // Rail end, m.
-                Rod(Wood,a-X*.12f,b+X*.12f,.098f);
-                Rod(Pile,a-Y*1.36f,b-Y*1.36f,.062f,5);
-                if ((seed+i)%4==0)
-                {
-                    Cushion((a+b)*.5f-Y*.49f,X,Z,1.12f,.49f,.66f,seed+21+i,Net);
-                    Cushion((a+b)*.5f+Y*.103f,X,Z,.93f,.39f,.21f,seed+28+i);
-                    HungNet(a+X*.39f,b-X*.58f,1.57f,seed+i*9,true);
-                }
-                else
-                {
-                    float depth = 1.91f+1.18f*H(seed,i+31); // Hanging length, m.
-                    HungNet(a+X*.071f,b-X*.082f,depth,seed+i*9,(seed+i)%5==1);
-                    Cushion((a+b)*.5f+Y*.094f,X,Z,1.34f,.2f,.15f,seed+39+i);
-                }
-                for (int j = 0; j < 3; j++) // Cork line.
-                {
-                    V q = V.Lerp(a,b,(j+.53f)/3)-Z*.22f-Y*.2f; // m.
-                    FloatBall(q,.143f,(j+i)%3==0 ? Red:Yellow);
-                }
-            }
-        }
-
-        // p is bundle centre, m. a,b,h are plan radii and top height, m.
-        // seed selects folds in the half-cover.
-        void NetCover(V p, float a, float b, float h, int seed)
-        {
-            const int nx = 6, nz = 5; // Cover samples per axis.
-            V[,] top = new V[nx,nz], bottom = new V[nx,nz]; // Folded fabric, m.
-            for (int i = 0; i < nx; i++) // Longitudinal fold.
-            for (int j = 0; j < nz; j++) // Crosswise station.
-            {
-                float x = Mix(-.97f,.31f,i/(nx-1f)); // Length fraction.
-                float z = Mix(-.94f,.94f,j/(nz-1f)); // Width fraction.
-                float edge = Max(Abs(x),Abs(z)); // Distance across cover.
-                float fold = .065f*Sin(i*2.74f+j*.61f+seed); // m.
-                float y = h*(1.045f-.47f*edge*edge)+fold; // Cover elevation, m.
-                V q = p+X*(x*a)+Z*(z*b)+Y*y; // m.
-                top[i,j] = q;
-                bottom[i,j] = q-Y*.027f;
-            }
-            SnowSheet(top,bottom,Y,-1,-1,Tarred);
-            for (int i = 0; i < 2; i++) // Tie-down rope.
-            {
-                int k = i==0 ? 1:4; // Cover station.
-                V last = p+X*((i==0 ? -.72f:.07f)*a)-Z*(b+.09f)+Y*.08f; // m.
-                for (int j = 0; j < nz; j++) // Rope interval.
-                {
-                    V q = top[k,j]+Y*.029f; // m.
-                    LightRod(Wood,last,q,.027f);
-                    last = q;
-                }
-                LightRod(Wood,last,Flat(last)+Z*.137f+Y*(p.Y+.071f),.027f);
-            }
-        }
-
-        // Parallel drying racks and seven individually shaped bundles.
+        // Drifts behind the net racks. IceBuilder stands the racks and the nets here.
         void NetYard()
         {
-            NetRack(WharfPoint(193.12f,284.81f,Deck),2.91f,4310);
-            NetRack(WharfPoint(190.83f,288.63f,Deck),3.27f,4341);
-            float[] east = { 192.08f,195.01f,198.74f,202.02f,193.34f,196.3f,199.43f }; // m.
-            float[] north = { 286.58f,286.71f,286.46f,286.74f,290.26f,290.71f,290.39f }; // m.
-            float[] heights = { .71f,1.31f,.92f,1.46f,1.14f,.69f,1.03f }; // m.
-            float[] radii = { 1.58f,1.72f,1.39f,1.64f,1.84f,1.56f,1.77f }; // m.
-            for (int i = 0; i < 7; i++) // Net bundle.
-            {
-                V q = WharfPoint(east[i],north[i],Deck); // Centre, m.
-                float h = heights[i], a = radii[i]; // Height and radius, m.
-                float b = i==0 || i==5 ? .72f:.89f+.15f*H(i,4369); // Width radius, m.
-                float angle = .23f*R(i,4370); // Rad.
-                V u = X*Cos(angle)+Z*Sin(angle), v = Z*Cos(angle)-X*Sin(angle); // Axes.
-                bool tarp = i==1 || i==6; // Covered bundle.
-                Cushion(q+Y*.036f,u,v,a,b,h*.82f,4374+i,Net,11);
-                Cushion(q+Y*(h*.34f)+u*(.38f*R(i,4376))+v*(.17f*R(i,4377)),
-                        u,v,a*(.59f+.2f*H(i,4380)),b*.8f,h*.68f,4381+i,Net,10);
-                if (tarp) NetCover(q,a,b,h,4390+i);
-                V cap = q+Y*(h*.905f)-u*(a*(tarp ? .34f:.13f))+v*.083f; // m.
-                Cushion(cap,u,v,a*(tarp ? .49f:.67f),b*.73f,
-                        .126f+.137f*H(i,4387),4388+i,Snow,10);
-                if (i%2==0) Lee(q,a,b,.39f,4400+i*3);
-            }
-            for (int i = 0; i < 3; i++) // Float bunch.
-            {
-                V q = WharfPoint(i==0 ? 193.13f:i==1 ? 201.94f:198.19f,
-                                  i==0 ? 287.44f:i==1 ? 287.66f:291.27f,Deck); // m.
-                for (int j = 0; j < 4; j++) // Float.
-                {
-                    V arm = X*((j%3-1)*.293f)+Z*(.086f*R(i,j+8)); // m.
-                    FloatBall(q+arm+Y*(j==3 ? .415f:.174f),
-                              .158f+.019f*H(i,j+14),(i+j)%3==0 ? Yellow:Red);
-                }
-                Cable(q-X*.42f+Y*.22f,q+X*.51f+Y*.26f,.12f,.021f,4,Wood);
-            }
-            RopeCoil(WharfPoint(204.61f,287.89f,Deck+.026f),.66f,4410);
-            RopeCoil(WharfPoint(204.73f,286.53f,Deck+.034f),.46f,4411);
-            BoxStack(WharfPoint(190.34f,285.52f,Deck),3,4420);
-            BoxStack(WharfPoint(189.17f,285.6f,Deck),2,4423);
+            for (int i = 0; i < 3; i++) // Heap of net.
+                Lee(WharfPoint(192.4f+3.7f*i,286.6f,Deck),1.45f,.8f,.39f,4400+i*3);
             Lee(WharfPoint(195.6f,288.8f,Deck),4.31f,.73f,.63f,4430);
+            Lee(WharfPoint(192.9f,290.9f,Deck),1.84f,.9f,.39f,4412); // West net heap of the north row.
+            Lee(WharfPoint(200.5f,290.9f,Deck),1.77f,.9f,.39f,4418); // East net heap of the north row.
         }
 
-        // p is pot base, m. t is basket rotation, rad. cap selects the top basket.
-        // seed selects its accumulation.
-        void CrabPot(V p, float t, bool cap, int seed)
-        {
-            const float h = .79f; // Basket height, m.
-            const float r = .81f; // Lower radius, m.
-            const float top = .611f; // Upper radius, m.
-            const int count = 8; // Frame bays.
-            V[] a = new V[count], b = new V[count]; // Hoop vertices, m.
-            for (int i = 0; i < count; i++) // Hoop station.
-            {
-                float angle = t+Turn*i/count; // Rad.
-                V f = X*Cos(angle)+Z*Sin(angle); // Radius direction.
-                a[i] = p+f*r+Y*.051f;
-                b[i] = p+f*top+Y*(h-.039f);
-            }
-            Loop(Steel,p+Y*.051f,X,Z,r,r,.044f,8,3);
-            Loop(Steel,p+Y*(h-.039f),X,Z,top,top,.041f,8,3);
-            for (int i = 0; i < count; i++) // Open basket bay.
-            {
-                int k = (i+1)%count; // Next bay.
-                LightRod(Pile,a[i],b[i],.034f);
-                LightRod(Net,a[i],b[k],.023f);
-                if ((i&1)==0) LightRod(Net,a[k],b[i],.021f);
-            }
-            Loop(Net,p+Y*.381f,X,Z,.716f,.716f,.028f,8,3);
-            if (cap)
-            {
-                Loop(Wood,p+Y*(h-.012f),X,Z,.231f,.231f,.035f,8,3);
-                for (int i = 0; i < 4; i++) // Top spokes.
-                {
-                    V f = Unit(Flat(b[2*i]-p),X); // Radius direction.
-                    LightRod(Net,b[2*i],p+f*.228f+Y*(h-.012f),.028f);
-                }
-                Cushion(p+Y*(h-.013f)-X*.042f,X,Z,.695f,.684f,.247f,seed);
-            }
-        }
-
-        // Five stacks in three staggered ranks, sixteen open crab pots.
+        // Drifts behind the crab pots and fish boxes, which IceBuilder stands here.
         void PotYard()
         {
             float[] east = { 193.14f,195.02f,194.09f,196.01f,195.14f }; // Chart m.
             float[] north = { 315.47f,315.4f,313.78f,313.64f,312.03f }; // Chart m.
             for (int i = 0; i < east.Length; i++) // Pot stack.
-            {
-                V p = WharfPoint(east[i],north[i],Deck); // Base, m.
-                int levels = i==1 ? 4:3; // Basket count.
-                for (int k = 0; k < levels; k++) // Basket level.
-                {
-                    V q = p+Y*(k*.776f)+X*(k*.036f*R(i,4510+k))
-                          +Z*(k*.029f*R(i,4519+k)); // m.
-                    CrabPot(q,.22f*i+.17f*k,k==levels-1,4520+7*i+k);
-                }
-                Lee(p,.82f,.72f,.41f+.17f*H(i,4521),4530+i*3);
-            }
-            for (int i = 0; i < 5; i++) // First fish-box rank.
-            {
-                V p = WharfPoint(197.37f+1.27f*i,315.21f-.13f*(i%2),Deck); // m.
-                BoxStack(p,2+(i%3==1 ? 1:0),4550+i*5);
-            }
-            for (int i = 0; i < 4; i++) // Second fish-box rank.
-                BoxStack(WharfPoint(197.67f+i*1.31f,314.16f,Deck),
-                         i%2==0 ? 3:2,4590+i*7);
-            BoxStack(WharfPoint(201.82f,313.11f,Deck),2,4582);
-            RopeCoil(WharfPoint(198.42f,312.71f,Deck+.036f),.55f,4584);
+                Lee(WharfPoint(east[i],north[i],Deck),.82f,.72f,.41f+.17f*H(i,4521),4530+i*3);
             Lee(WharfPoint(200.1f,315.1f,Deck),2.86f,.75f,.51f,4598);
         }
 
-        // p is barrel base, m. seed selects finish. lying selects horizontal storage.
-        void OilBarrel(V p, int seed, bool lying = false)
-        {
-            string s = seed%3==0 ? Steel:Red; // Finish.
-            V axis = lying ? X:Y; // Barrel axis.
-            V o = lying ? p-X*.47f+Y*.339f:p; // First end, m.
-            Rod(s,o,o+axis*.94f,.322f,8);
-            for (int i = 0; i < 3; i++) // Rolled hoop.
-            {
-                float d = .067f+.407f*i; // Axial offset, m.
-                Rod(Steel,o+axis*d,o+axis*(d+.041f),.338f,8);
-            }
-            if (lying)
-                Cushion(p+Y*.618f,X,Z,.503f,.261f,.155f,seed,Snow,8);
-            else
-            {
-                Drum(Steel,p+Y*.925f+X*.16f,.055f,.052f,.056f,5);
-                Cushion(p+Y*.928f,X,Z,.36f,.35f,.115f+.08f*H(seed,1),seed,Snow,8);
-            }
-        }
-
-        // o is the tank axis centre, m. seed selects its iron UV offset.
-        void TankShell(V o, int seed)
-        {
-            const int sides = 16; // Smooth circumference samples.
-            float[] x = { -2.49f,-2.435f,-2.318f,-2.175f,2.175f,2.318f,2.435f,2.49f }; // m.
-            float[] radius = { .23f,.64f,.924f,1.02f,1.02f,.924f,.64f,.23f }; // m.
-            float[] axial = { -.984f,-.86f,-.49f,0,0,.49f,.86f,.984f }; // Axial normals.
-            V[,] g = new V[8,sides], normals = new V[8,sides]; // Rings, m, and normals.
-            for (int i = 0; i < 8; i++) // Axial station.
-            for (int j = 0; j < sides; j++) // Circumference station.
-            {
-                float angle = Turn*j/sides; // Rad.
-                V f = Y*Cos(angle)+Z*Sin(angle); // Radial direction.
-                g[i,j] = o+X*x[i]+f*radius[i];
-                normals[i,j] = Unit(X*axial[i]+f*Sqrt(Max(0,1-axial[i]*axial[i])),f);
-            }
-            float offset = H(seed,22); // Iron texture phase, repeats.
-            for (int i = 0; i < 7; i++) // Axial interval.
-            for (int j = 0; j < sides; j++) // Circumference interval.
-            {
-                int k = (j+1)%sides; // Next station.
-                V a = g[i,j], b = g[i,k], c = g[i+1,k], d = g[i+1,j]; // m.
-                V na = normals[i,j], nb = normals[i,k]; // Near normals.
-                V nc = normals[i+1,k], nd = normals[i+1,j]; // Far normals.
-                V f = na+nb+nc+nd; // Desired outside.
-                float u0 = offset+j*5.5f/sides, u1 = offset+(j+1)*5.5f/sides; // Repeats.
-                float v0 = x[i]*.92f, v1 = x[i+1]*.92f; // Repeats.
-                if (i!=3) // Dished ends are mapped flat, so the finish has no star.
-                {
-                    V end = X*(i<3 ? -1:1); // End direction.
-                    UV ua = Project(a,end,Steel), uc = Project(c,end,Steel); // Repeats.
-                    T(Steel,a,b,c,f,ua,Project(b,end,Steel),uc,na,nb,nc);
-                    T(Steel,a,c,d,f,ua,uc,Project(d,end,Steel),na,nc,nd);
-                    continue;
-                }
-                T(Steel,a,b,c,f,new UV(u0,v0),new UV(u1,v0),new UV(u1,v1),na,nb,nc);
-                T(Steel,a,c,d,f,new UV(u0,v0),new UV(u1,v1),new UV(u0,v1),na,nc,nd);
-            }
-            for (int end = 0; end < 2; end++) // Dished head.
-            {
-                int ring = end*7; // End ring index.
-                V f = X*(2*end-1); // Outward direction.
-                V centre = o+f*2.501f; // End centre, m.
-                for (int j = 0; j < sides; j++) // Head sector.
-                {
-                    int k = (j+1)%sides; // Next station.
-                    V a = g[ring,j], b = g[ring,k]; // m.
-                    T(Steel,centre,a,b,f,Project(centre,f,Steel),Project(a,f,Steel),
-                      Project(b,f,Steel),f,normals[ring,j],normals[ring,k]);
-                }
-            }
-        }
-
-        // p is the tank stand centre on deck, m. seed selects the deposit.
-        void FuelTank(V p, int seed)
-        {
-            for (int i = 0; i < 2; i++) // Stand bent.
-            {
-                V foot = p+X*((2*i-1)*1.53f); // m.
-                for (int j = 0; j < 2; j++) // Stand leg.
-                {
-                    V q = foot+Z*((2*j-1)*.78f); // m.
-                    Box(Pile,q+Y*.68f,.24f,1.39f,.24f);
-                }
-                Beam(Wood,foot-Z*1.05f+Y*1.29f,foot+Z*1.05f+Y*1.29f,.24f,.26f);
-                Beam(Pile,foot-Z*.76f+Y*.16f,foot+Z*.76f+Y*1.27f,.14f,.15f);
-            }
-            for (int i = 0; i < 2; i++) // Longitudinal rails.
-            {
-                V q = p+Z*((2*i-1)*.55f)+Y*1.42f; // m.
-                Beam(Wood,q-X*2.22f,q+X*2.22f,.23f,.21f);
-            }
-            V centre = p+Y*2.34f; // Tank axis, m.
-            TankShell(centre,seed);
-            for (int i = 0; i < 3; i++) // Tank strap.
-            {
-                float x = (i-1)*1.73f; // Offset, m.
-                Rod(Pile,centre+X*(x-.052f),centre+X*(x+.052f),1.044f,16);
-            }
-            V filler = centre-X*1.32f+Y*.94f; // Filler base, m.
-            Drum(Steel,filler,.24f,.22f,.41f,10);
-            Drum(Steel,filler+Y*.385f,.28f,.269f,.091f,10);
-            Beam(Steel,filler-X*.129f+Y*.51f,filler+X*.129f+Y*.51f,.061f,.058f);
-            Cushion(centre+Y*.909f-X*.16f,X,Z,2.37f,.76f,.41f,seed,Snow,12);
-            V ladder = p+X*1.27f+Z*1.064f; // Ladder centre, m.
-            for (int i = 0; i < 2; i++) // Ladder rail.
-            {
-                V q = ladder+X*((2*i-1)*.254f); // m.
-                Rod(Steel,q+Y*.17f,q+Y*3.62f,.036f,5);
-                Rod(Steel,q+Y*3.62f,q-Z*.76f+Y*3.62f,.036f,5);
-                Rod(Steel,q-Z*.76f+Y*3.62f,q-Z*.76f+Y*3.29f,.036f,5);
-            }
-            for (int i = 0; i < 9; i++) // Ladder rung.
-            {
-                V q = ladder+Y*(.34f+.33f*i); // m.
-                LightRod(Steel,q-X*.258f,q+X*.258f,.034f);
-            }
-            Lee(p,2.39f,1.17f,.76f,seed+1);
-        }
-
-        // Twin tanks, pump, twelve drums and the watchman's stove hut.
+        // Watchman's stove hut, and the drifts behind the tanks and drums that IceBuilder stands here.
         void FuelYard()
         {
-            V p = WharfPoint(167.6f,285.74f,Deck); // First stand, m.
-            FuelTank(p,4641);
-            FuelTank(WharfPoint(167.07f,288.49f,Deck),4645);
-            for (int i = 0; i < 9; i++) // Standing drums.
-            {
-                float e = 170.92f+(i%5)*.735f; // Chart m.
-                float n = 284.41f+(i/5)*.793f+.032f*R(i,4650); // Chart m.
-                OilBarrel(WharfPoint(e,n,Deck),4651+i);
-            }
-            for (int i = 0; i < 3; i++) // Horizontal barrels.
-            {
-                V q = WharfPoint(172.43f+i*1.12f,286.63f,Deck); // m.
-                OilBarrel(q,4664+i,true);
-                for (int k = 0; k < 2; k++) // Timber chock.
-                    Box(Pile,q+Z*((2*k-1)*.296f)+Y*.079f,.76f,.164f,.123f);
-            }
-            V pump = WharfPoint(170.62f,286.36f,Deck); // Pump foot, m.
-            Drum(Steel,pump,.21f,.15f,.38f,8);
-            Drum(Red,pump+Y*.34f,.12f,.137f,1.28f,8);
-            V axle = pump+Y*1.58f; // Handle pivot, m.
-            Rod(Steel,axle-Z*.23f,axle+Z*.23f,.117f);
-            Beam(Steel,axle-X*.19f,axle+X*.61f+Y*.32f,.063f,.075f);
-            Rod(Wood,axle+X*.56f+Y*.31f,axle+X*.9f+Y*.45f,.061f);
-            Rod(Steel,p+X*2.18f+Y*1.9f,pump+Y*1.08f,.068f);
-            Cable(pump+Y*1.24f+Z*.08f,pump+X*.82f+Y*.59f,.62f,.042f,7);
+            Lee(WharfPoint(167.6f,285.74f,Deck),2.39f,1.17f,.76f,4642);
+            Lee(WharfPoint(167.07f,288.7f,Deck),2.39f,1.17f,.76f,4646);
             Lee(WharfPoint(172,285,Deck),1.54f,.85f,.47f,4684);
             V hut = WharfPoint(157.34f,286.37f,Deck); // Watch hut, m.
             Box(Stone,hut+Y*.13f,3.08f,.31f,2.48f);
@@ -6648,248 +6200,16 @@ namespace Minnow
             Lee(hut,1.5f,1.2f,.57f,4690);
         }
 
-        // p is boat centre on deck, m. length,beam are dimensions, m.
-        // angle is heading offset, rad. inverted selects the upturned skiff.
-        // seed selects hull finish and snow.
-        void ShoreBoat(V p, float length, float beam, float angle, bool inverted, int seed)
-        {
-            const int count = 11; // Hull intervals.
-            const int last = 9; // Keel section index.
-            V u = X*Cos(angle)+Z*Sin(angle), v = Z*Cos(angle)-X*Sin(angle); // Boat axes.
-            V[,,] g = new V[count+1,2,last+1]; // Lapped half-sections, m.
-            V[,] snow = new V[count+1,5], underside = new V[count+1,5]; // Cover grids, m.
-            float baseY = inverted ? 1.03f:.68f; // Hull seat, m.
-            string hull = seed==4761 ? Tarred:White; // Main hull finish.
-            float[] widths = { 1,.967f,.928f,.854f,.81f,.677f,.635f,.411f,.371f,0 }; // Beam fractions.
-            float[] depths = { 0,.179f,.179f,.411f,.411f,.643f,.643f,.853f,.853f,1 }; // Depth fractions.
-            for (int i = 0; i <= count; i++) // Hull station.
-            {
-                float t = (float)i/count; // Stern-to-bow fraction.
-                float x = length*(t-.5f); // Axial offset, m.
-                float w = beam*.5f*(.69f+.31f*Sin(PI*t))*
-                          (1-.91f*Ease(.65f,1,t)); // Half-beam, m.
-                float sheer = .13f*(1-t)+.38f*t*t*t; // Gunwale rise, m.
-                float h = .91f-.27f*Ease(.75f,1,t); // Hull depth, m.
-                V o = p+u*x+Y*baseY; // Station origin, m.
-                V gun = o+Y*(inverted ? -.23f*sheer:h+sheer); // Rail centre, m.
-                V keel = o+Y*(inverted ? h+.18f*sheer:.16f*sheer); // Keel, m.
-                for (int side = 0; side < 2; side++) // Hull side.
-                for (int j = 0; j <= last; j++) // Strake boundary.
-                {
-                    float sign = 2*side-1; // Transverse sign.
-                    g[i,side,j] = V.Lerp(gun,keel,depths[j])+v*(sign*w*widths[j]);
-                }
-                float thick = .22f+.052f*Field(t*3.9f,seed); // Crown depth, m.
-                float end = .041f*Sin(PI*t); // Accumulation, m.
-                for (int j = 0; j < 5; j++) // Snow cross-section.
-                {
-                    float q = (j-2)*.5f; // Transverse fraction.
-                    float arch = 1-q*q; // Crown fraction.
-                    float width = inverted ? w*.84f:w+.061f; // Radius, m.
-                    V root = (inverted ? keel:gun)+v*(q*width); // m.
-                    float lip = inverted ? -.31f*q*q:-.058f*q*q; // Edge sag, m.
-                    float crown = .094f+thick*arch+end+.027f*q; // Depth, m.
-                    underside[i,j] = root+Y*(lip-.042f);
-                    snow[i,j] = root+Y*(lip+crown);
-                }
-            }
-            for (int i = 0; i < count; i++) // Hull interval.
-            {
-                for (int side = 0; side < 2; side++) // Planked side.
-                {
-                    V lateral = v*(2*side-1); // Side direction.
-                    for (int j = 0; j < last; j++) // Plank or lap face.
-                    {
-                        bool lap = (j&1)!=0; // Exposed plank underside.
-                        V f = lap ? Y*(inverted ? 1:-1):
-                              lateral+Y*((inverted ? 1:-1)*(.13f+.092f*j)); // Outside.
-                        V a = g[i,side,j], b = g[i+1,side,j]; // First boundary, m.
-                        V c = g[i+1,side,j+1], d = g[i,side,j+1]; // Next boundary, m.
-                        string finish = lap ? Pile:j==0 && !inverted ? Red:hull; // Strake key.
-                        float s0 = length*i/(count*Scale(finish)); // Longitudinal repeats.
-                        float s1 = length*(i+1)/(count*Scale(finish)); // Repeats.
-                        if (finish==Red)
-                            Sheet(finish,a,b,c,d,f,s0,s1,.105f,.166f);
-                        else
-                        {
-                            float phase = .17f+j*.112f; // Board grain phase, repeats.
-                            T(finish,a,b,c,f,new UV(phase,s0),new UV(phase,s1),
-                              new UV(phase+.042f,s1));
-                            T(finish,a,c,d,f,new UV(phase,s0),new UV(phase+.042f,s1),
-                              new UV(phase+.042f,s0));
-                        }
-                    }
-                    Beam(Wood,g[i,side,0],g[i+1,side,0],.084f,.093f);
-                }
-                Q(Tarred,g[i,0,0],g[i+1,0,0],g[i+1,1,0],g[i,1,0],
-                  Y*(inverted ? -1:1));
-                Beam(Pile,g[i,0,last],g[i+1,0,last],.113f,.129f);
-            }
-            SnowSheet(snow,underside,Y);
-            for (int side = 0; side < 2; side++) // Stem and transom.
-            {
-                int i = side*count; // End station.
-                V f = u*(2*side-1); // End direction.
-                for (int j = 0; j < last; j+=2) // End planking.
-                {
-                    int k = j+1; // Lower boundary.
-                    if (k==last)
-                        Tri(hull,g[i,0,j],g[i,1,j],g[i,0,k],f);
-                    else
-                        WharfQuad(hull,g[i,0,j],g[i,1,j],g[i,1,k],g[i,0,k],f);
-                }
-                V gun = (g[i,0,0]+g[i,1,0])*.5f; // Centre of rail, m.
-                Beam(Pile,gun+f*.034f,g[i,0,last]+f*.027f,.113f,.116f);
-            }
-            for (int i = 0; i < 2; i++) // Trestle or cradle.
-            {
-                V foot = p+u*((2*i-1)*length*.245f); // m.
-                float w = beam*.48f; // Cradle half-width, m.
-                Beam(Pile,foot-v*(w+.11f)+Y*.13f,foot+v*(w+.11f)+Y*.13f,.21f,.19f);
-                if (inverted)
-                {
-                    Beam(Wood,foot-v*(w+.04f)+Y*.974f,
-                         foot+v*(w+.04f)+Y*.974f,.18f,.17f);
-                    for (int k = 0; k < 2; k++) // Splayed leg.
-                        Beam(Pile,foot+v*((2*k-1)*w)+Y*.08f,
-                             foot+v*((2*k-1)*w*.65f)+Y*.97f,.145f,.15f);
-                }
-                else
-                {
-                    for (int k = 0; k < 2; k++) // Cradle arm.
-                        Beam(Wood,foot+v*((2*k-1)*w)+Y*.1f,
-                             foot+v*((2*k-1)*w*.72f)+Y*1.25f,.19f,.19f);
-                    Beam(Pile,foot-v*.44f+Y*.61f,foot+v*.44f+Y*.61f,.24f,.21f);
-                }
-                Cushion(foot+Y*.19f,u,v,.42f,w+.13f,.21f,seed+41+i);
-            }
-            Lee(p,length*.43f,beam*.41f,.59f,seed+61);
-        }
-
-        // Three wintering hulls and repair stores.
-        void BoatYard()
-        {
-            ShoreBoat(WharfPoint(166.9f,314.65f,Deck),6.18f,2.17f,.071f,true,4701);
-            ShoreBoat(WharfPoint(175.2f,314.55f,Deck),7.52f,2.42f,-.083f,false,4741);
-            ShoreBoat(WharfPoint(160.47f,314.49f,Deck),5.11f,1.89f,-.097f,true,4761);
-            BoxStack(WharfPoint(180.42f,315.12f,Deck),2,4781);
-            RopeCoil(WharfPoint(179.53f,313.37f,Deck+.029f),.49f,4782);
-        }
-
-        // p is the sledge centre on its runners, m.
-        void CargoSledge(V p)
-        {
-            for (int i = 0; i < 2; i++) // Runner.
-            {
-                V q = p+Z*((2*i-1)*.54f); // Runner centre, m.
-                Beam(Wood,q-X*1.45f+Y*.14f,q+X*1.28f+Y*.14f,.138f,.24f);
-                Beam(Wood,q+X*1.24f+Y*.14f,q+X*1.61f+Y*.43f,.137f,.21f);
-                Beam(Pile,q-X*1.38f+Y*.022f,q+X*1.28f+Y*.022f,.123f,.041f);
-                Beam(Wood,q-X*1.22f+Y*.29f,q-X*1.44f+Y*1.62f,.113f,.106f);
-            }
-            for (int i = 0; i < 12; i++) // Bed plank.
-                Box(Wood,p+X*(-1.26f+.22f*i)+Y*.322f,.209f,.097f,1.32f);
-            Beam(Wood,p-X*1.42f-Z*.62f+Y*1.47f,p-X*1.42f+Z*.62f+Y*1.47f,.126f,.16f);
-            for (int i = 0; i < 2; i++) // Lashing.
-            {
-                float sign = 2*i-1; // Side sign.
-                Beam(Wood,p-X*1.24f+Z*(sign*.54f)+Y*.41f,
-                     p-X*1.4f-Z*(sign*.54f)+Y*1.38f,.024f,.024f);
-            }
-            Cushion(p+Y*.361f-X*.12f,X,Z,1.32f,.67f,.17f,4811);
-            Lee(p,1.32f,.62f,.33f,4812);
-        }
-
-        // p is the cart axle projection, m.
-        void Handcart(V p)
-        {
-            V axle = p+Y*.46f; // Wheel axis, m.
-            Rod(Steel,axle-Z*.85f,axle+Z*.85f,.071f);
-            for (int i = 0; i < 2; i++) // Wheel and handle.
-            {
-                float sign = 2*i-1; // Side sign.
-                V o = axle+Z*(sign*.74f); // Hub, m.
-                Loop(Pile,o,X,Y,.426f,.426f,.058f,12,4);
-                for (int j = 0; j < 4; j++) // Spoke pair.
-                {
-                    float t = PI*j/4; // Rad.
-                    V arm = (X*Cos(t)+Y*Sin(t))*.413f; // Half-spoke, m.
-                    Beam(Wood,o-arm,o+arm,.042f,.046f);
-                }
-                Rod(Steel,o-Z*.094f,o+Z*.094f,.106f);
-                Beam(Wood,p+Z*(sign*.48f)+X*.69f+Y*.67f,
-                     p+Z*(sign*.48f)-X*2.31f+Y*.19f,.087f,.092f);
-                Box(Wood,p+Z*(sign*.56f)+Y*.95f,1.65f,.43f,.087f);
-            }
-            Box(Wood,p+Y*.693f,1.73f,.119f,1.2f);
-            Box(Wood,p+X*.796f+Y*.93f,.114f,.47f,1.14f);
-            Cushion(p+Y*1.017f,X,Z,.86f,.64f,.29f,4820);
-            Lee(p,.98f,.78f,.41f,4822);
-        }
-
-        // Four courses of six-metre logs and adjacent transport gear.
+        // Drifts behind the boats, the timber, the sledge, the cart and the derrick, which IceBuilder stands here.
         void TimberYard()
         {
-            V p = WharfPoint(142.54f,285.54f,Deck); // Stack centre, m.
-            for (int j = 0; j < 4; j++) // Log course.
-            for (int i = 0; i < 7-j%2; i++) // Log station.
-            {
-                float length = 6+.29f*R(j,4830+i); // m.
-                float radius = .184f+.012f*R(i,4835+j); // m.
-                V q = p+X*(.117f*R(i,4840+j))+Z*((i-3+.5f*(j%2))*.367f)
-                      +Y*(.195f+j*.328f); // m.
-                Cylinder((i+j)%3==0 ? Pile:Wood,q-X*(length*.5f),
-                         q+X*(length*.5f),radius,radius*.946f,7,false);
-            }
-            for (int i = 0; i < 2; i++) // Retaining stake.
-            for (int j = 0; j < 2; j++) // Opposite side.
-            {
-                V q = p+X*((2*i-1)*2.49f)+Z*((2*j-1)*1.31f); // m.
-                Beam(Pile,q,q+Y*1.59f,.145f,.156f);
-            }
-            Cushion(p+Y*1.295f,X,Z,3.09f,1.29f,.39f,4851,Snow,12);
-            Lee(p,2.91f,1.18f,.66f,4856);
-            CargoSledge(WharfPoint(148.07f,285.21f,Deck));
-            Handcart(WharfPoint(152.44f,285.64f,Deck));
-            BoxStack(WharfPoint(146.5f,286.81f,Deck),2,4870);
-            BoxStack(WharfPoint(147.87f,287.13f,Deck),3,4873);
-        }
-
-        // p is the derrick heel, world m.
-        void PierDerrick(V p)
-        {
-            V axis = Unit(X*.93f+Z*.37f,X); // Jib bearing.
-            V top = p+Y*7.06f; // Mast crown, m.
-            V heel = p+Y*1.52f; // Pivot, m.
-            V end = p+axis*4.36f+Y*5.43f; // Head sheave, m.
-            Box(Pile,p+Y*.132f,1.69f,.265f,1.49f);
-            Cylinder(Pile,p+Y*.19f,top,.229f,.147f,8,false);
-            for (int i = 0; i < 2; i++) // Mast knee.
-            {
-                V q = p-X*.56f+Z*((2*i-1)*.61f)+Y*.22f; // m.
-                Beam(Wood,q,p+Y*2.87f,.156f,.17f);
-                Rod(Steel,p+Y*(.49f+i*5.98f),p+Y*(.61f+i*5.98f),.232f,8);
-            }
-            Beam(Wood,heel,end,.236f,.27f);
-            Beam(Pile,heel+Y*.19f,end+Y*.19f,.108f,.129f);
-            Rod(Steel,top-Y*.17f,end+Y*.13f,.036f,5);
-            Rod(Steel,top-Y*.12f,p-X*.68f-Z*.58f+Y*.19f,.032f,5);
-            Rod(Steel,top-Y*.17f,p-X*.64f+Z*.57f+Y*.19f,.032f,5);
-            V cross = Unit(V.Cross(Y,axis),Z); // Sheave axle direction.
-            Rod(Steel,end-cross*.119f,end+cross*.119f,.287f,10);
-            V hook = end+axis*.21f-Y*3.33f; // Hook centre, m.
-            Rod(Steel,end+axis*.21f,hook,.025f,5);
-            Loop(Steel,hook-Y*.131f,axis,Y,.112f,.168f,.031f,9,4);
-            V drum = p+X*.451f+Y*1.036f; // Hand winch, m.
-            Rod(Rust,drum-Z*.392f,drum+Z*.392f,.238f,9);
-            for (int i = 0; i < 2; i++) // Drum cheek.
-            {
-                V q = drum+Z*((2*i-1)*.33f); // m.
-                Rod(Steel,q-Z*.04f,q+Z*.04f,.315f,9);
-            }
-            Rod(Steel,drum+Y*.203f,top-X*.099f,.027f,5);
-            Cushion(top+Y*.014f,X,Z,.219f,.208f,.127f,4890,Snow,8);
-            Lee(p,.78f,.74f,.47f,4891);
+            Lee(WharfPoint(166.9f,314.65f,Deck),2.66f,.89f,.59f,4762);
+            Lee(WharfPoint(175.2f,314.55f,Deck),3.23f,.99f,.59f,4802);
+            Lee(WharfPoint(160.47f,314.49f,Deck),2.2f,.77f,.59f,4822);
+            Lee(WharfPoint(142.54f,285.54f,Deck),2.91f,1.18f,.66f,4856);
+            Lee(WharfPoint(148.07f,285.21f,Deck),1.32f,.62f,.33f,4812);
+            Lee(WharfPoint(152.44f,285.64f,Deck),.98f,.78f,.41f,4823);
+            Lee(WharfPoint(188.14f,313.02f,Deck),.78f,.74f,.47f,4891);
         }
 
         // Original pier, working groups and independent fitting bay.
@@ -6915,9 +6235,7 @@ namespace Minnow
             NetYard();
             PotYard();
             FuelYard();
-            BoatYard();
             TimberYard();
-            PierDerrick(WharfPoint(188.14f,313.02f,Deck));
             PierHead();
             YardLight(WharfPoint(211.55f,284.16f,Deck),Z);
         }
@@ -7306,9 +6624,6 @@ namespace Minnow
                     Beam(White,top-Y*.63f,top+X*(i==3 ? -.56f:.56f),.108f,.117f);
                     Beam(Wood,top,high+X*x,.142f,.184f);
                 }
-                for (int i = 0; i < 4; i++) // Stored boxes.
-                    BoxStack(o+X*(-2.35f+1.44f*i)+Z*.26f,2+(i%2),seed+i*4);
-                BoxStack(o-X*1.46f-Z*1.19f,2,seed+27);
             }
             else
             {
@@ -7358,8 +6673,6 @@ namespace Minnow
                 Rod((i+j)%3==0 ? Pile:Wood,p-X*.43f,p+X*.43f,.112f,5);
             }
             Cushion(wood+Y*.786f,X,Z,.496f,.56f,.24f,5382);
-            OilBarrel(WharfPoint(185.89f,340.91f,Quay),5383);
-            OilBarrel(WharfPoint(186.17f,341.69f,Quay),5384);
             Cushion(WharfPoint(184.1f,346.69f,Quay+.046f),X,Z,1.74f,.93f,.81f,5385);
             Chimney(o+X*2.77f-Z*.53f+Y*4.67f,1.59f);
         }
@@ -7389,10 +6702,6 @@ namespace Minnow
                 Rod((i+j)%3==0 ? Pile:Wood,p-Z*length,p+Z*length,r,5);
             }
             Cushion(wall-Z*.86f+Y*1.527f,X,Z,1.46f,.61f,.19f,5409);
-            OilBarrel(WharfPoint(182.11f,339.87f,Quay),5410);
-            OilBarrel(WharfPoint(182.86f,339.76f,Quay),5411);
-            BoxStack(WharfPoint(176.29f,334.72f,Quay),3,5412);
-            BoxStack(WharfPoint(177.56f,334.84f,Quay),2,5413);
             Lee(WharfPoint(176.88f,334.82f,Quay),1.13f,.62f,.52f,5414);
             V foot = WharfPoint(163.29f,347.68f,Quay); // Packing-house ladder foot, m.
             V top = WharfPoint(162.53f,347.68f,Quay+5.81f); // Ladder head, m.
@@ -7667,9 +6976,6 @@ namespace Minnow
             Winch(WharfPoint(182.2f,330.43f,Quay));
             Windsock(WharfPoint(171.7f,345.8f,Quay));
             Backshore();
-            BoxStack(WharfPoint(165.04f,332.51f,Quay),2,5350);
-            BoxStack(WharfPoint(166.32f,332.44f,Quay),3,5351);
-            RopeCoil(WharfPoint(150.77f,329.1f,Quay+.041f),.58f,5352);
             Cushion(WharfPoint(135.1f,342.4f,Quay+.033f),X,Z,3.6f,1.93f,.89f,5353);
         }
 
@@ -7683,7 +6989,6 @@ namespace Minnow
                 case Tarred: return 3.42f;
                 case White: return 3.42f;
                 case Stone: return 3.86f;
-                case Net: return 1.46f;
                 default: return 3.4f;
             }
         }
@@ -8759,32 +8064,6 @@ namespace Minnow
                     gloss = .16f+.088f*run-.073f*mortar;
                     return;
                 }
-
-                if (surface==Net)
-                {
-                    float a = 22*u+20*v+.16f*warp+.071f*body; // Twine phase, cycles.
-                    float b = 22*u-20*v+.17f*warp-.082f*chip; // Opposite phase, cycles.
-                    float first = 1-Ease(.023f,.093f,Seam(a)); // First twine.
-                    float second = 1-Ease(.023f,.093f,Seam(b)); // Second twine.
-                    float knot = first*second; // Knot density.
-                    float thread = Max(first,second); // Cord fraction.
-                    float twist = .5f+.5f*Sin(Turn*(103*u+79*v+.14f*warp)); // Fibre twist.
-                    float depth = .48f*body+.31f*broad+.21f*chip; // Fold shading.
-                    float hemp = Ease(.53f,.81f,.44f*broad+.28f*run+.28f*body); // Old fibres.
-                    V dark = RGB(25,43,47); // Wet net sRGB.
-                    V green = RGB(62,94,96); // Faded twine sRGB.
-                    V rope = RGB(111,121,105); // Abraded knots sRGB.
-                    V brown = RGB(104,86,64); // Hemp sRGB.
-                    colour = V.Lerp(dark,green,.28f+.58f*depth);
-                    colour = V.Lerp(colour,brown,.38f*hemp);
-                    colour = V.Lerp(colour,rope,.46f*thread+.27f*knot);
-                    colour *= .81f+.16f*fine+.084f*twist+.093f*grain;
-                    h = .0049f*thread+.0027f*knot+.00086f*twist
-                      + .0026f*(chip-.5f)+.00091f*(grain-.5f);
-                    ao = .69f+.22f*thread+.069f*body;
-                    gloss = .17f+.096f*run+.039f*thread;
-                    return;
-                }
             }
 
 // ==== END TEXTURES
@@ -8870,7 +8149,6 @@ namespace Minnow
                     case Tarred:
                     case White:
                     case Stone:
-                    case Net:
                         kind = 9;
                         break;
                 }

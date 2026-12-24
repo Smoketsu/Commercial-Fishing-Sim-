@@ -15,7 +15,16 @@ namespace Minnow
             public string Paint;
             public V Center,Right,Up,Forward;
             public bool Round;
+            public int Who; // 0 is gear. 1 to 3 is a part of that worker, which hides while their crew model shows.
         }
+        // Where one worker's joints are, for the crew models. Facing: unit, level. Left and right are the worker's own. LeftHolds, RightHolds: that hand goes to its point, and otherwise hangs.
+        public struct Body
+        {
+            public V Facing,Waist,Chest,LeftFoot,RightFoot,LeftHand,RightHand;
+            public bool LeftHolds,RightHolds;
+        }
+        public const int Workers=3;
+        public const float Hip=.87f; // Height of a standing worker's waist, metres.
         const string Rubber="191E22",Jacket="FC702B",Shell="F9CC52",Stripe="E4E3CE",Bib="264050",
                      Glove="235979",Steel="536979";
         static readonly V X=V.UnitX,Y=V.UnitY,Z=V.UnitZ;
@@ -25,13 +34,14 @@ namespace Minnow
         }
         public static float Cart(float t)=>198+10*(Ease((t-2)/9)-Ease((t-13)/9));
         public static float Lift(float t)=>2.1f*(Ease((t-3)/5)-Ease((t-14)/5));
-        public static int Sample(float seconds,Piece[] dst)
+        // Fills dst with every part at this moment, and crew, if given, with the workers. Returns the number of parts.
+        public static int Sample(float seconds,Piece[] dst,Body[] crew=null)
         {
             float t=seconds%Period;
-            int count=0;
+            int count=0,who=0; // Parts so far, and whose parts are being added.
             void Add(string paint,V p,V a,V b,V c,bool round=false)
             {
-                dst[count++]=new Piece{Paint=paint,Center=p,Right=a,Up=b,Forward=c,Round=round};
+                dst[count++]=new Piece{Paint=paint,Center=p,Right=a,Up=b,Forward=c,Round=round,Who=who};
             }
             void Box(string paint,V p,float x,float h,float z)=>Add(paint,p,x*X,h*Y,z*Z);
             void Rod(string paint,V p,V q,float diameter)
@@ -43,7 +53,9 @@ namespace Minnow
             {
                 V side=V.Cross(facing,Y);
                 float lift=.034f*Abs(step);
-                V waist=ground+Y*(.87f+lift),chest=waist+Y*.49f+facing*lean;
+                V waist=ground+Y*(Hip+lift),chest=waist+Y*.49f+facing*lean;
+                who=role+1;
+                var body=new Body{Facing=facing,Waist=waist,Chest=chest,LeftHolds=true,RightHolds=role!=1}; // The signaller waves with the left hand.
                 Rod(Bib,waist-Y*.12f,chest,.45f);
                 Rod(role==1?Shell:Jacket,waist,chest+Y*.09f,.49f);
                 Rod(Stripe,waist+Y*.09f+facing*lean*.2f,waist+Y*.145f+facing*lean*.3f,.505f);
@@ -74,11 +86,14 @@ namespace Minnow
                     if(role==0)hand=ground+facing*.53f+side*(s*.235f)+Y*1.04f;
                     if(role==1&&s>0)hand=shoulder+facing*.35f+Y*(.13f+.24f*Sin(t*2.3f));
                     if(role==2)hand=shoulder+facing*.32f-Y*(.25f+.095f*Cos(2*t+s));
+                    if(s>0){body.LeftFoot=foot;body.LeftHand=hand;}else{body.RightFoot=foot;body.RightHand=hand;} // side points left.
                     V elbow=V.Lerp(shoulder,hand,.5f)-Y*.123f-facing*.105f;
                     Rod(role==1?Shell:Jacket,shoulder,elbow,.169f);
                     Rod(Bib,elbow,hand,.144f);Rod(Stripe,elbow,V.Lerp(elbow,hand,.19f),.154f);
                     Rod(Glove,hand-Y*.068f,hand+Y*.072f,.145f);
                 }
+                if(crew!=null)crew[role]=body;
+                who=0;
             }
             float x=Cart(t),sweep=(x-198)*2*PI/1.25f;
             V cart=new V(x,.65f,306);

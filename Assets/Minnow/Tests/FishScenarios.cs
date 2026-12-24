@@ -22,8 +22,9 @@ namespace Minnow
             }
             public void Wait(int ticks)
             {
-                for(int t=0;t<ticks;t++) w.Tick(keys,hull,hull,sea);
+                for(int t=0;t<ticks;t++){w.Tick(keys,hull,hull,sea);Each?.Invoke();}
             }
+            public Action Each; // Runs after every tick when set.
             public bool Ask(int i,FishAction action,int n=0)=>w.FishRequest(w.Crew[i].Id,action,n,
                 n==-1 ? w.Fishing.Hold.Revision:w.Fishing.At(n).Revision,hull);
             public void Hook()

@@ -52,7 +52,7 @@ namespace Minnow
             var best=sim.Grounds.Groups[1];
             foreach(var g in sim.Grounds.Groups)if(g.Feeding>best.Feeding)best=g;
             var arm=Quaternion.Euler(0,DrillCourse,0)*HeronShip.RingCentre.U(); // Boat to ring, in the world.
-            DrillPlace(best.Center-new Vector3(arm.x,0,arm.z).N(),DrillCourse);
+            PutBoat(best.Center-new Vector3(arm.x,0,arm.z).N(),DrillCourse);
         }
         // Puts the boat behind the fullest school, so that the net passes through it. Half ahead from there.
         void DrillTow()
@@ -60,7 +60,7 @@ namespace Minnow
             var best=sim.Grounds.Groups[1];
             foreach(var g in sim.Grounds.Groups)
                 if((g.Species==StockKind.Mackerel || g.Species==StockKind.Herring) && g.Available>best.Available)best=g;
-            DrillPlace(best.Center+best.Velocity*40-Soundings.Unit(DrillCourse)*35,DrillCourse); // It swims on for about 40 seconds.
+            PutBoat(best.Center+best.Velocity*40-Soundings.Unit(DrillCourse)*35,DrillCourse); // It swims on for about 40 seconds.
             var hull=vessel.Pose; // The net trails at full length already. Otherwise the jump would drag it through the sea.
             sim.Ship.Trawl.Shoot(new Frame(hull.Origin-Soundings.Unit(DrillCourse)*HeronTrawl.Warp,hull.Rotation,hull.Velocity,hull.Angular,hull.Centre));
             sim.Throttle=.5f;

@@ -238,20 +238,43 @@ def wood_material(name, axis, tone, warmth=1.0):
         tree, growth,
         [
             (0.18, (0.018, 0.030, 0.013)),
-            (0.34, (0.037, 0.060, 0.026)),
-            (0.50, (0.061, 0.094, 0.039)),
-            (0.67, (0.105, 0.138, 0.057)),
+            (0.34, (0.042, 0.054, 0.024)),
+            (0.50, (0.074, 0.086, 0.036)),
+            (0.67, (0.120, 0.126, 0.055)),
             (0.84, (0.157, 0.170, 0.081)),
         ],
         -830, -410
     )
 
     algae_amount = mathop(
-        tree, 'MULTIPLY', depth, 0.83, -90, -90
+        tree, 'MULTIPLY', mathop(tree, 'MULTIPLY', depth, 0.86, -90, -90),
+        mathop(tree, 'ADD', mathop(tree, 'MULTIPLY', mathop(tree, 'MULTIPLY', grain, growth, -90, -200), 2.1, -90, -230), 0.18, -90, -260, True),
+        -90, -170
     )
     final_color = mix(
         tree, algae_amount, timber, algae_color, 200, 390
     )
+    # By hand: thin green-brown growth that runs down from the nailed joints and sits in the grooves, low on the trap.
+    drip = noise(tree, scale_coords(tree, coords, (105.0, 105.0, 5.5), -1370, -900), 1.0, 3.2, 0.60, -1160, -900, 0.35)
+    drip = mathop(tree, 'MULTIPLY', mathop(tree, 'SUBTRACT', drip, 0.485, -900, -900), 8.5, -720, -900, True)
+    joint = None
+    for by in BOW_Y:
+        away = mathop(tree, 'ABSOLUTE', mathop(tree, 'SUBTRACT', separate.outputs["Y"], by * 0.985, -1160, -1100), 0.0, -980, -1100)
+        near = mathop(tree, 'SUBTRACT', 1.0, mathop(tree, 'MULTIPLY', away, 17.0, -800, -1100), -620, -1100, True)
+        joint = near if joint is None else mathop(tree, 'MAXIMUM', joint, near, -440, -1100)
+    joint = mathop(tree, 'ADD', mathop(tree, 'MULTIPLY', joint, 0.80, -260, -1100), 0.24, -80, -1100, True)
+    low = mathop(tree, 'SUBTRACT', mathop(tree, 'ADD', 0.215, mathop(tree, 'MULTIPLY', tide, 0.13, -900, -1300), -720, -1300),
+                 separate.outputs["Z"], -540, -1300)
+    low = mathop(tree, 'MULTIPLY', low, 7.0, -360, -1300, True)
+    stain = mathop(tree, 'MULTIPLY', mathop(tree, 'MULTIPLY', drip, joint, -80, -900), low, 100, -900)
+    corner = node(tree, "ShaderNodeAmbientOcclusion", -1160, -1500)
+    corner.samples = 32
+    corner.inputs["Distance"].default_value = 0.016
+    groove = mathop(tree, 'MULTIPLY', mathop(tree, 'SUBTRACT', 0.80, corner.outputs["AO"], -900, -1500), 1.9, -720, -1500, True)
+    groove = mathop(tree, 'MULTIPLY', mathop(tree, 'MULTIPLY', groove, low, -540, -1500), growth, -360, -1500)
+    stain = mathop(tree, 'MAXIMUM', stain, mathop(tree, 'MULTIPLY', groove, 1.5, -180, -1500, True), 200, -1000)
+    slime = ramp(tree, growth, [(0.22, (0.018, 0.020, 0.008)), (0.48, (0.045, 0.052, 0.017)), (0.78, (0.100, 0.098, 0.036))], 60, -700)
+    final_color = mix(tree, mathop(tree, 'MULTIPLY', stain, 0.93, 300, -900), final_color, slime, 420, 390)
     link(tree, final_color, shader.inputs["Base Color"])
 
     roughness = mathop(
@@ -344,6 +367,8 @@ def bronze_material():
 
     return idx
 
+
+BOW_Y = [-0.429, -0.279, 0.279, 0.429]
 
 wood_long = [
     wood_material("Oak | salt-grey longitudinal laths", 'LONG', 1.00),
@@ -1439,6 +1464,167 @@ assert len(mesh.loop_triangles) <= 12000, (
     "Final triangulated mesh exceeds 12,000 triangles"
 )
 assert len(mesh.uv_layers) == 0
+
+# -------------------------------------------------------------------------
+# By hand: a few barnacle clusters and three limp strands of weed, low down
+# -------------------------------------------------------------------------
+
+random.seed(4417)
+from mathutils.bvhtree import BVHTree
+
+tree_ = BVHTree.FromPolygons([v.co for v in mesh.vertices], [tuple(p.vertices) for p in mesh.polygons])
+wide, long_, tall = 0.275, 0.450, 0.400
+
+
+def growth_material(name, stops, scale, roughness, relief):
+    idx, tree, shader = material(name, stops[1][1], roughness)
+    coords = node(tree, "ShaderNodeTexCoord", -900, 100).outputs["Object"]
+    spots = noise(tree, coords, scale, 3.4, 0.66, -650, 200)
+    link(tree, ramp(tree, spots, stops, -380, 200), shader.inputs["Base Color"])
+    bump(tree, shader, noise(tree, coords, scale * 5.0, 2.5, 0.6, -650, -100), 0.35, relief, 300, -100)
+    mesh.materials.append(materials[idx])
+    return idx
+
+
+shell_mat = growth_material("Barnacle | ribbed chalky plates",
+    [(0.25, (0.150, 0.132, 0.098)), (0.50, (0.300, 0.275, 0.220)), (0.78, (0.440, 0.415, 0.350))], 260.0, 0.66, 0.0006)
+rib_mat = growth_material("Barnacle | shaded seams",
+    [(0.25, (0.095, 0.085, 0.060)), (0.50, (0.190, 0.170, 0.128)), (0.78, (0.285, 0.262, 0.208))], 260.0, 0.70, 0.0006)
+lid_mat = growth_material("Barnacle | closed lid plates",
+    [(0.25, (0.050, 0.046, 0.038)), (0.50, (0.105, 0.098, 0.082)), (0.78, (0.170, 0.160, 0.135))], 300.0, 0.50, 0.0003)
+weed_mat = growth_material("Weed | limp brown wrack",
+    [(0.25, (0.030, 0.024, 0.008)), (0.50, (0.074, 0.056, 0.016)), (0.78, (0.135, 0.100, 0.030))], 70.0, 0.34, 0.0005)
+
+grown, grown_faces, grown_mats, grown_smooth = [], [], [], []
+placed = []
+
+
+def add_growth(points, polygons, mats, smooth):
+    k = len(mesh.vertices) + len(grown)
+    grown.extend(points)
+    grown_faces.extend(tuple(k + i for i in p) for p in polygons)
+    grown_mats.extend(mats)
+    grown_smooth.extend([smooth] * len(polygons))
+
+
+def barnacle(p, n, r):
+    u = n.orthogonal().normalized()
+    v = n.cross(u)
+    turn, sides, h = random.uniform(0, TAU), 6 if r < 0.0072 else 8, r * random.uniform(0.52, 0.80)
+    tilt = u * random.uniform(-0.18, 0.18) * r + v * random.uniform(-0.18, 0.18) * r
+    foot, rim = [], []
+    for j in range(sides):
+        a = turn + TAU * j / sides
+        d = u * cos(a) + v * sin(a)
+        wave = random.uniform(0.86, 1.14) * (1.07 if j % 2 else 0.95)
+        foot.append(p + d * r * wave - n * 0.0010)
+        squash = 0.60 if abs(sin(a - turn)) < 0.5 else 0.44        # the opening is longer one way
+        rim.append(p + tilt + d * r * squash + n * h * random.uniform(0.86, 1.10))
+    middle = p + tilt + n * h * 0.62
+    points = foot + rim + [middle]
+    if any(abs(q.x) > wide or abs(q.y) > long_ or q.z < 0 for q in points):
+        return False
+    polygons, mats = [], []
+    for j in range(sides):
+        k = (j + 1) % sides
+        polygons += [(j, k, sides + k, sides + j), (sides + j, sides + k, 2 * sides)]
+        mats += [shell_mat if j % 2 else rib_mat, lid_mat]
+    add_growth(points, polygons, mats, False)
+    placed.append((p, r))
+    return True
+
+
+def cluster(origin, direction, count, spread_y, spread_z):
+    direction = V(direction)
+    side = direction.cross(Z).normalized()
+    done = 0
+    for _ in range(400):
+        if done == count:
+            break
+        far = random.gauss(0, 1), random.gauss(0, 1)
+        start = V(origin) + side * far[0] * spread_y + Z * far[1] * spread_z - direction * 0.12
+        hit, normal, _, reach = tree_.ray_cast(start, direction, 0.20)
+        if hit is None:
+            continue
+        normal = -normal if normal.dot(direction) > 0 else normal
+        if normal.dot(-direction) < 0.75:
+            continue
+        r = random.choice((0.0034, 0.0042, 0.0050, 0.0058, 0.0070, 0.0084)) * random.uniform(0.9, 1.1)
+        if any((hit - q).length < 0.74 * (r + o) for q, o in placed):
+            continue
+        done += barnacle(hit, normal, r)
+    print("cluster", origin, done)
+
+
+cluster((wide, -0.318, 0.052), (-1, 0, 0), 15, 0.016, 0.009)
+cluster((wide, 0.236, 0.040), (-1, 0, 0), 9, 0.010, 0.008)
+cluster((-wide, -0.075, 0.050), (1, 0, 0), 10, 0.012, 0.009)
+cluster((-wide, 0.352, 0.044), (1, 0, 0), 7, 0.009, 0.008)
+cluster((-0.168, -long_, 0.016), (0, 1, 0), 7, 0.014, 0.006)
+cluster((0.120, long_, 0.045), (0, -1, 0), 8, 0.013, 0.010)
+
+
+def strand(path, half):
+    # A flat, slightly folded blade: three points around, pointed end, closed.
+    points, polygons = [], []
+    for i, (p, n) in enumerate(path):
+        along = (path[min(i + 1, len(path) - 1)][0] - path[max(i - 1, 0)][0]).normalized()
+        across = along.cross(n).normalized()
+        t = i / (len(path) - 1)
+        w = half * (0.45 + 1.1 * sin(PI * min(1, t * 1.25 + 0.12)) ** 0.7 * random.uniform(0.8, 1.15)) * (1 - 0.75 * max(0, t - 0.7) / 0.3)
+        points += [p + across * w + n * random.uniform(0.0, 0.0016), p - across * w + n * random.uniform(0.0, 0.0016), p + n * 0.0022]
+    for i in range(len(path) - 1):
+        for j in range(3):
+            k = (j + 1) % 3
+            polygons.append((3 * i + j, 3 * i + k, 3 * i + 3 + k, 3 * i + 3 + j))
+    polygons += [(2, 1, 0), tuple(len(points) - 3 + j for j in range(3))]
+    points = [V((max(-wide, min(wide, q.x)), max(-long_, min(long_, q.y)), max(0.0005, q.z))) for q in points]
+    add_growth(points, polygons, [weed_mat] * len(polygons), True)
+
+
+def weed(origin, direction, drop, sway, steps, half):
+    # Hangs from origin, lying on whatever is behind it.
+    direction = V(direction)
+    side = direction.cross(Z).normalized()
+    path, depth = [], None
+    phase = random.uniform(0, TAU)
+    for i in range(steps + 1):
+        t = i / steps
+        q = V(origin) - Z * drop * t + side * (sway * t * t + 0.0045 * sin(phase + 5.0 * t)) - direction * 0.10
+        hit, _, _, reach = tree_.ray_cast(q, direction, 0.16)
+        if hit is not None and (depth is None or reach < depth + 0.006):
+            depth = reach
+        path.append((q, depth))
+    first = next(d for _, d in path if d is not None)        # the top may hang in a gap: no wood behind it
+    strand([(q + direction * ((d or first) - 0.0016), -direction) for q, d in path], half)
+
+
+for origin, direction in (((wide, 0.082, 0.128), (-1, 0, 0)), ((-wide, -0.262, 0.122), (1, 0, 0)), ((wide, 0.352, 0.126), (-1, 0, 0))):
+    room = (origin[2] - 0.006) * (0.74 if origin[1] > 0.3 else 1.0)
+    side = V(direction).cross(Z).normalized()
+    weed(origin, direction, room * 0.96, 0.022, 9, 0.0036)
+    weed(V(origin) + side * 0.003, direction, room * 0.70, -0.030, 7, 0.0030)
+    weed(V(origin) - side * 0.002, direction, room * 0.50, 0.004, 5, 0.0026)
+
+old = len(mesh.vertices), len(mesh.polygons)
+whole = bpy.data.meshes.new("LobsterTrap")
+whole.from_pydata([v.co for v in mesh.vertices] + grown, [], [tuple(p.vertices) for p in mesh.polygons] + grown_faces)
+for m in mesh.materials:
+    whole.materials.append(m)
+for p, m, f in zip(whole.polygons, [p.material_index for p in mesh.polygons] + grown_mats,
+                   [p.use_smooth for p in mesh.polygons] + grown_smooth):
+    p.material_index, p.use_smooth = m, f
+extra = bmesh.new()
+extra.from_mesh(whole)
+extra.faces.ensure_lookup_table()
+bmesh.ops.recalc_face_normals(extra, faces=extra.faces[old[1]:])
+extra.to_mesh(whole)
+extra.free()
+before = len(mesh.loop_triangles)
+mesh = whole
+mesh.calc_loop_triangles()
+print("Growth adds", len(mesh.loop_triangles) - before, "triangles")
+assert len(mesh.loop_triangles) - before <= 1500
 
 obj = bpy.data.objects.new("LobsterTrap", mesh)
 bpy.context.scene.collection.objects.link(obj)

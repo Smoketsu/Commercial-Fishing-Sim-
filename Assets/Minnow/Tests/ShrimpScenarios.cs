@@ -41,11 +41,11 @@ namespace Minnow
             return new Command{Seq=seq,Yaw=MathF.Atan2(d.X,d.Y)*57.29578f,
                 Pitch=MathF.Atan2(ShrimpTable.Eye-ShrimpTable.Top-ShrimpTable.Over,d.Length())*57.29578f,Keys=down?Buttons.Reel:0};
         }
-        // One person clears the table with mouse and button alone. Returns seconds for every box on it.
-        static float PickClean(HeronTrip t,out int thrown)
+        // One person, seat who, clears the table with mouse and button alone. Returns seconds for every box on it.
+        static float PickClean(HeronTrip t,out int thrown,int who=1)
         {
-            t.Stand(2,-1.4f,5.17f);
-            var table=t.Ship.Trawl.Table;var feet=t.W.Crew[1].Pos+V.UnitZ*HeronHull.Mid;
+            t.Stand((ulong)who+1,-1.4f,5.17f);
+            var table=t.Ship.Trawl.Table;var feet=t.W.Crew[who].Pos+V.UnitZ*HeronHull.Mid;
             thrown=0;int ticks=0,seq=0,step=0,left=table.Count;var from=F.Zero;
             for(;t.Ship.Plant.Raw>0;ticks++)
             {
@@ -55,18 +55,18 @@ namespace Minnow
                 if(k>=0)
                 {
                     var s=table.Strays[k];
-                    if(s.Seat==1){from.X-=2.5f*Motor.Dt;cmd=LookAt(feet,from,seq,++step<10);} // A quick swing to port, then let go.
+                    if(s.Seat==who){from.X-=2.5f*Motor.Dt;cmd=LookAt(feet,from,seq,++step<10);} // A quick swing to port, then let go.
                     else
                     {
                         from=s.At-new F(MathF.Sin(s.Yaw),MathF.Cos(s.Yaw))*.08f;step=0; // From behind.
                         cmd=LookAt(feet,from,seq,ticks%20==0);
                     }
                 }
-                t.Inputs[1]=cmd;t.Run(1);
+                t.Inputs[who]=cmd;t.Run(1);
                 if(table.Count<left)thrown+=left-table.Count;
                 left=table.Count;
             }
-            t.Inputs[1]=default;
+            t.Inputs[who]=default;
             return ticks*Motor.Dt;
         }
 

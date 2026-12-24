@@ -1,0 +1,7 @@
+{
+  "requests": [],
+  "what": "Very light version of Squid with the same pose, origin and colours, for full baskets and the school under water. One mesh, one material.",
+  "made": "by hand with far_king_crab.py from Squid, no Astra request",
+  "tris": 400,
+  "stats": {"triangles": 396, "width_m": 0.112, "depth_m": 0.358, "height_m": 0.054, "base_z_m": -0.027, "texture_used": 0.65}
+}

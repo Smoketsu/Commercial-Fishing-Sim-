@@ -15,6 +15,12 @@ namespace Minnow.Editor
             int hat=sol?0xbc4321:0xe4a326,skin=sol?0xd19468:0xa46544,hair=sol?0x613926:0x302525;
             int root=Begin(sol?"Sol • weigh-in":"Mac • line tender",p,InletMotion.Worker,id,dock,100);
             void Piece(Joint j,int offset=0)=>Begin(j.ToString(),default,InletMotion.Joint,Slot(id,j,offset),root);
+            if(!sol)
+            {
+                Pole(iron,Fairlead-Y*.51f,Fairlead,.072f);
+                Pole(iron,Fairlead-X*.2f,Fairlead+X*.2f,.048f);
+            }
+            Piece(Joint.Boots);
             for(int s=-1;s<=1;s+=2)
             {
                 V ankle=Boot(s);
@@ -22,11 +28,6 @@ namespace Minnow.Editor
                 Ball(iron,ankle+P(0,-.056f,.078f),P(.096f,.085f,.175f),10);
                 Pole(iron,ankle-Y*.052f,ankle+Y*.144f,.088f,10,.103f);
                 Pole(0x131e23,ankle+Y*.12f,ankle+Y*.15f,.106f,10);
-            }
-            if(!sol)
-            {
-                Pole(iron,Fairlead-Y*.51f,Fairlead,.072f);
-                Pole(iron,Fairlead-X*.2f,Fairlead+X*.2f,.048f);
             }
             Piece(Joint.Chest);
             Ball(bib,Y*.021f,P(.26f,.178f,.186f),12);
