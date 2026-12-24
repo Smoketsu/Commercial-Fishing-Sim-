@@ -88,7 +88,7 @@ The rest:
 | `Population.WithShrimp` | Grounds.cs | Stocks the grounds, on trips of the Blue Heron only |
 | `Hand.Engaged` | HeronWatch.cs | The player is busy with a crewmate, a patch, the tote or the life ring, so their hand stays off the table |
 | `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,200 a day is an estimate |
-| `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 387 to 397. Everybody needs the same build |
+| `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 398 to 408. Everybody needs the same build |
 
 What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpView.cs), called from `TrawlView`:
 
