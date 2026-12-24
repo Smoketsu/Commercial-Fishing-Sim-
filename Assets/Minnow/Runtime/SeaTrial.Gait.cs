@@ -88,6 +88,7 @@ namespace Minnow
                 Vector3 step=climb ? model.InverseTransformPoint(
                     display.Hull.World(SeaMotion.BoardingBoot(sign,phase)).U())-rest:
                     swim ? new Vector3(0,.23f+.1f*stride,-.28f):Quaternion.Inverse(facing)*delta.U();
+                if(Ski.OnDuck(s) && !Ski.Down(s))step=new Vector3(sign*.38f,.1f,.25f); // Either side of the duck.
                 boots[k].localPosition=rest+step;
                 boots[k].localRotation=climb ? Quaternion.Inverse(model.rotation)*basis:Quaternion.identity;
                 var hip=new Vector3(rest.x,.725f,0);

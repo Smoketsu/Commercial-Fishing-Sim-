@@ -12,13 +12,15 @@ namespace Minnow
         const float Deck0=.03f;         // Height of the board's top above the water, metres. The board is 7 cm thick, so it sits in the water.
         const int SkiDrops=44;          // Drops in the air at once behind one board.
         const int BoilDrops=40;         // Drops in the air at once where water boils up.
+        const float DuckEye=1.25f;      // Eyes of a rider on the rubber duck above their feet, metres. They look over its head.
         const float Trophy=1.5f;        // Seconds a grabbed fish is held up.
         bool grab;                      // This player clicked to grab a fish. Goes out with the next command.
         V skiFrom;                      // Guest only. Where the own rider was one tick before predicted.Pos.
         readonly float[] sunk=new float[7];    // How far each crew place has sunk, metres, eased. 6 is this player's own eyes.
-        readonly bool[] skiing=new bool[6],skiDown=new bool[6],skiAir=new bool[6]; // What each place was doing in the last frame.
+        readonly bool[] skiing=new bool[6],skiDown=new bool[6],skiAir=new bool[6],skiDuck=new bool[6]; // What each place was doing in the last frame.
         readonly byte[] skiCaught=new byte[6]; // Fish each place had grabbed in the last frame.
         readonly float[] skiTrophy=new float[6]; // Time.time until which each place holds a fish up.
+        readonly float[] skiRise=new float[6];   // Upward speed of each place in the last frame, m/s. Tells a bounce of the duck.
         Sailor skiSelf;                 // This player as drawn, already on the waves.
         SkiView skiers;                 // Boards, ropes and fish. Built at the first ride.
         float skiTilt;                  // Lean of the own view in a carve, degrees. The movement slider in the F1 menu turns it down.
@@ -48,12 +50,23 @@ namespace Minnow
             if(k.cKey.wasPressedThisFrame)exterior=!exterior;
             if(k.eKey.wasPressedThisFrame)local.UseRpc(ActionKey.Use);
             if(mouse!=null && mouse.leftButton.wasPressedThisFrame)grab=true;
+            if(k.leftCtrlKey.wasPressedThisFrame && (self.Duck!=0 || DuckHome))local.UseRpc(ActionKey.Duck);
             return true;
+        }
+        // The crew has the giant rubber duck, and nobody rides it.
+        bool DuckHome
+        {
+            get
+            {
+                for(int i=0;i<6;i++)if(Ski.OnDuck(latest.At(i)))return false;
+                return (JunkNow.Kept>>(int)JunkPrize.Duck&1)!=0;
+            }
         }
         string SkiHint(Sailor self,float w)
         {
             if(self.Lift>0)Tile(w/2-60,71,120,40,self.Lift.ToString(),honey,DeckIcon.Fish,23);
-            return !Ski.Down(self) && Ski.Fish(self,latest.Hull,out var at,out _) && V.Distance(at,self.Pos+V.UnitY)<Ski.Reach ? "LMB  Grab the fish":Ski.Prompt(self,latest.Hull);
+            return !Ski.Down(self) && Ski.Fish(self,latest.Hull,out var at,out _) && V.Distance(at,self.Pos+V.UnitY)<Ski.Reach ? "LMB  Grab the fish":
+                !Ski.Down(self) && self.Rescue==0 && self.SignalTicks<900 && DuckHome ? "Ctrl  Ride the duck     Space  Jump":Ski.Prompt(self,latest.Hull);
         }
 
         // Skiers are kept level with the water. Before drawing, this puts them on the waves of this screen. self: this player as drawn.
@@ -98,7 +111,7 @@ namespace Minnow
                 var s=display.At(i);bool me=s.Id==Me && s.Id!=0;
                 if(me)s=self;
                 bool rides=s.Id!=0 && s.Mode==Mode.Ski;
-                skiers.Rider(i,rides,s,display.Hull,me && !exterior?eyes.transform:null,Time.time<skiTrophy[i],rides && !Ski.Down(s) && s.Velocity.Y==0?Slope(s):0);
+                skiers.Rider(i,rides,s,display.Hull,me && !exterior?eyes.transform:null,Time.time<skiTrophy[i],rides && !Ski.Down(s) && s.Duck==0 && s.Velocity.Y==0?Slope(s):0);
                 if(!rides)continue;
                 bool leaping=Ski.Fish(s,display.Hull,out var at,out _);
                 var spot=Ski.World(display.Hull,at);    // On the water under the fish.
@@ -127,10 +140,15 @@ namespace Minnow
                     Caption("Splash · "+NameOf(s.Id));
                 }
                 if(skiAir[i] && !air && !down){Burst(i,p,.45f,true,s);Sound(i,FootCue.Splash,p,.3f,1.2f);}
+                if(Ski.OnDuck(s) && !down && skiRise[i]<-.5f && s.Velocity.Y>.5f || (s.Duck!=0)!=skiDuck[i]) // It bounced, or they got on or off.
+                {
+                    Burst(i,p,.6f,true,s);Spot("Squeak",display.Hull.Local(feet),.8f);
+                }
                 if(s.Lift>skiCaught[i]){skiTrophy[i]=Time.time+Trophy;Spot("Fish0",display.Hull.Local(feet),.7f);}
             }
             if(down || rides && !skiing[i])skiTrophy[i]=0; // A fall takes both hands.
             skiing[i]=rides;skiDown[i]=down;skiAir[i]=air;skiCaught[i]=rides?s.Lift:(byte)0;
+            skiRise[i]=rides?s.Velocity.Y:0;skiDuck[i]=Ski.OnDuck(s);
         }
 
         // Fine drops thrown up and out by both edges of every board, most of them on the outside of a carve. Runs while the spray mesh is filled.
@@ -206,7 +224,7 @@ namespace Minnow
             for(int side=-1;side<=1;side+=2)
             {
                 bool up=side>0 && Time.time<skiTrophy[Mathf.Max(0,ownSlot)],down=Ski.Down(s); // The right hand holds the fish up. In the water both hang on.
-                float high=down?SkiView.Low.y+.01f:-.36f;    // The handle below the eyes, metres.
+                float high=down?SkiView.Low.y+.01f:s.Duck!=0?-.19f:-.36f; // The handle below the eyes, metres.
                 var hand=new SeaMotion.Palm(up?new V(.24f,-.12f,.5f):new V(side*.13f,high,.4f),up?new V(-.1f,1,.25f):new V(0,-.05f,1),
                     up?new V(1,0,0):V.UnitY,1);
                 oilskins.Arm(side,SkiShoulder(side,hand.Wrist,out var elbow),elbow,hand);

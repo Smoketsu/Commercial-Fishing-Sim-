@@ -156,5 +156,7 @@ hit('Smack1',564230,.44,.42,.11,80,9400,.001,.14)
 hit('AnchorChain',477129,.55,4.2,.11,60,7600,.03,.9)
 # Tuning the engine: a fishing boat's diesel, revved.
 loop('Rev',451456,20.2,3,.15,45,5200)
-assert len(rows)==84
+# The rubber duck of the sea junk, squeezed by whoever rides it.
+hit('Squeak',403507,.335,.4,.14,300,9200,.004,.06)
+assert len(rows)==85
 Path('recordings.json').write_text(json.dumps(dict(sources=references,cues=rows),indent=2,sort_keys=True,ensure_ascii=False)+'\n')

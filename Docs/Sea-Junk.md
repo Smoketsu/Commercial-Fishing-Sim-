@@ -13,7 +13,7 @@ On the way out, old crates, barrels, suitcases and bathtubs float by. The crew h
 
 Beside a rod, both keys show: **E** for the junk and **R** for the rod.
 
-What may be inside: a giant rubber duck, a garden gnome, a disco ball, a plastic flamingo or a trophy. Those stay on the wheelhouse roof, every day, for this company. Or a seal, a boxing glove on a spring, or a smaller box.
+What may be inside: a giant rubber duck, a garden gnome, a disco ball, a plastic flamingo or a trophy. Those stay on the wheelhouse roof, every day, for this company. The duck can be [ridden behind the boat](Water-Skiing.md#the-rubber-duck). Or a seal, a boxing glove on a spring, or a smaller box.
 
 - Nothing in it is worth money or takes up cargo space.
 - No junk comes to a boat that is slow or lying still, or during a tutorial. The next piece comes after about 70 seconds of sailing.

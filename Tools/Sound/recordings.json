@@ -936,6 +936,18 @@
       "samples": 177840,
       "sha256": "83d9d2c45c2e112566f36c07dbc53c2261b1f3b26edc72c0c13dec280b4d8bda"
     },
+    "Squeak": {
+      "inputs": [
+        [
+          403507,
+          0.335,
+          0.4
+        ]
+      ],
+      "loop": false,
+      "samples": 9600,
+      "sha256": "e702d10af42904b418db1b2fe246055cb247c151516d5c015528c2e00794b137"
+    },
     "Strain": {
       "inputs": [
         [
@@ -1299,6 +1311,15 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "sfx_thunder blast.wav",
       "url": "https://freesound.org/people/bajko/sounds/399656/"
+    },
+    "403507": {
+      "by": "LamaMakesMusic",
+      "file": "https://cdn.freesound.org/previews/403/403507_3012788-hq.mp3",
+      "hash": "df3e6ee4b23a857b981d35b9296934ec04b2cae85bf2c485d69d4205eb246620",
+      "id": "403507",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Rubber-Duck_Squeezes.wav",
+      "url": "https://freesound.org/people/LamaMakesMusic/sounds/403507/"
     },
     "406073": {
       "by": "Anthousai",

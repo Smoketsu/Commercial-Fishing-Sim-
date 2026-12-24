@@ -4,7 +4,7 @@ using V = System.Numerics.Vector3;
 namespace Minnow
 {
     public enum RingMode : byte { Rack, Held, Flying, Floating, Attached, Returning }
-    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch, DropAnchor, RaiseAnchor, Trail }
+    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch, DropAnchor, RaiseAnchor, Trail, Duck }
     public struct Ring
     {
         public RingMode State;
@@ -152,6 +152,7 @@ namespace Minnow
             return ActionKey.Use;
         }
 
+        bool DuckFree=>(Junk.Kept>>(int)JunkPrize.Duck&1)!=0 && !Array.Exists(Crew,Ski.OnDuck); // It stands on the roof.
         static bool Reach(Sailor s,Ring r) => V.Distance(s.Pos+V.UnitY*1.2f,r.Point)<2.2f;
         public void Act(int i, ActionKey action, Frame f)
         {
@@ -196,6 +197,12 @@ namespace Minnow
                 Line.Point=f.World(s.Pos+V.UnitY*1.48f);
                 Line.Speed=f.At(Line.Point)+f.Direction(aim*12*MathF.Cos(pitch)+V.UnitY*(3+12*MathF.Sin(pitch)));
                 Line.State=RingMode.Flying; Line.User=0; thrower=s.Id;
+                return;
+            }
+            if (action==ActionKey.Duck)
+            {
+                // A skier swaps the board for the rubber duck, or back. The crew has only one.
+                if (s.Mode==Mode.Ski && !Ski.Down(s) && s.Rescue==0 && (s.Duck!=0 || DuckFree)) {s.Duck^=1;s.Velocity.Y=Ski.Hop;}
                 return;
             }
             if (action==ActionKey.Trail)
