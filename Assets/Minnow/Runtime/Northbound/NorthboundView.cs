@@ -235,7 +235,7 @@ namespace Minnow
             frame.localScale=new Vector3(.74f/.642f,.47f/.408f,1);
             Charts.Add(glass);
         }
-        // Leaves out the triangles of one part that lie wholly in "under", and with detailed those that NorthboundFit replaces.
+        // Leaves out the triangles of one part that lie wholly in "under". With detailed, also those that NorthboundFit replaces, and moves what it moves.
         void LeaveOut(Transform part,bool detailed)
         {
             var filter=part.GetComponent<MeshFilter>();
@@ -243,6 +243,7 @@ namespace Minnow
             var mesh=Object.Instantiate(filter.sharedMesh);cut.Add(mesh);
             bool rollers=Array.IndexOf(shared,part.name)>=0; // This part holds pieces of the old table.
             var at=Array.ConvertAll(mesh.vertices,v=>model.InverseTransformPoint(part.TransformPoint(v))); // Its points, model metres.
+            if(detailed)mesh.vertices=Array.ConvertAll(at,p=>part.InverseTransformPoint(model.TransformPoint(p+NorthboundFit.Shift(part.name,p))));
             for(int k=0;k<mesh.subMeshCount;k++)
             {
                 var corners=mesh.GetTriangles(k);
