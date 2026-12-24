@@ -1,0 +1,53 @@
+# Making the game run faster
+
+What costs time, what was done about it, and how to measure it. The graphics levels are in [Graphics.md](Graphics.md).
+
+## Where the processor's time goes
+
+Per frame on the home PC (RTX 3060), in the Unity editor, Low, measured on December 23, 2026 with `GraphicsSmoke.WhereTheTimeGoes`:
+
+| | Lying still | Under way |
+| --- | --- | --- |
+| Whole frame | 12.0 ms | 18.8 ms |
+| Main thread | 8.0 ms | 11.1 ms |
+| The game's drawing scripts (`LateBehaviourUpdate`) | 1.5 ms | 3.6 ms |
+| Heights of the sea asked for | 21 | 194 |
+
+The game's own rules are not the cost. Outside Unity, one step of the rules takes about .02 ms with six players, one frame of the wake about .05 ms and the birds of a region about .01 ms, without the sea itself. What remains under way is the search for the sea's height, for the wake, the spray and the hull.
+
+## The faster search
+
+HDRP finds a height with `ProjectPointOnWaterSurface`, which runs as ordinary C#. It also has the same search as a Burst job, `WaterSimulationSearchJob`, which Unity turns into much faster machine code. `WaterSearch` runs that job for one place at a time, so nothing that asks for a height had to change. Exactness and number of steps are the same, so the waves, the boat's ride and the wake stay as they were, apart from rounding.
+
+Measured on the home PC on December 24, 2026 with `SpeedSmoke`. Under way is the Tin Minnow, the average of four passes with each search in turn. Both searches were asked for about as many heights: 233 and 235 a frame in the editor, 219 and 219 in the build.
+
+| | Editor, old | Editor, new | Windows build, old | Windows build, new |
+| --- | --- | --- | --- | --- |
+| One search | 10.7 to 14.4 µs | 2.9 to 3.2 µs | 12.8 to 17.0 µs | 2.0 to 2.3 µs |
+| Whole frame under way | 21.1 ms | 19.3 ms | 11.0 ms | 8.9 ms |
+| Slowest 5% of frames begin at | 23.0 ms | 21.3 ms | 12.1 ms | 9.9 ms |
+| `LateBehaviourUpdate` | 3.7 ms | 2.5 ms | 3.8 ms | 2.2 ms |
+
+None of 1,500 heights in calm, swell or storm was more than 1 cm apart, and no search failed. The build was a development test build and its window size was not confirmed, so compare old with new only. The main thread sets the frame time there: about 8.9 ms, against 3.8 ms for the graphics card.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `WaterSearch.Find(water,query,out hit)` | `Runtime/WaterSearch.cs` | One search. `water`: the sea. `query`: place and exactness. `hit`: the answer |
+| `Slow` | same | Use HDRP's ordinary search |
+| `target`, `start` | same | The place asked for, and where the search begins, world metres |
+| `found`, `normal` | same | The point on the water, and its slope |
+| `candidate`, `direction` | same | The undisturbed point it came from, and the way of the last step |
+| `error`, `steps` | same | How far off the answer is in metres, and the steps taken |
+| `sea` | in `Find` | The waves of this moment, as HDRP last read them back from the graphics card |
+| `searcher` | `Runtime/Ocean.cs` | The one `WaterSearch` in use |
+| `SlowSearch` | `Runtime/Ocean.cs` | Switches to the old search, for comparing |
+
+The job does not report a failed search. It leaves the found point at exactly zero then, so `Find` asks HDRP's ordinary search, which does report it.
+
+## Tests
+
+In Unity, Play Mode, with a visible Game view and nothing else running. Generate Sea Trial first.
+
+- `SpeedSmoke.QuickSearchFindsTheSameSea` compares 1,500 heights in calm, swell and storm, and logs the time of each search.
+- `SpeedSmoke.SpeedUnderWay` logs frame times under way with the old and the new search in turn. About a minute.
+- `SpeedSmoke.WhatIsDrawn` lists the shapes with the most triangles and parts on each boat, and the memory that pictures take. Run it by name.
