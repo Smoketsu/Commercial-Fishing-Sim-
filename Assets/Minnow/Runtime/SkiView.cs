@@ -16,6 +16,7 @@ namespace Minnow
         {
             public Transform Root,Board,Handle,Fish,Prize;  // Everything, the cover, the rope's handle, the leaping fish and a grabbed one.
             public readonly Transform[] Rope=new Transform[Pieces];
+            public float Slope;                             // Tilt of the board along the wave as drawn, degrees.
         }
         readonly ShipView ship;
         readonly Transform root;                            // Parent of it all.
@@ -96,9 +97,10 @@ namespace Minnow
             set.Root.gameObject.SetActive(true);
             bool down=Ski.Down(s);
             var feet=s.World(hull).U();var facing=Facing(s,hull);
+            set.Slope=Mathf.MoveTowards(set.Slope,slope,90*Time.deltaTime); // Eased, so the board does not snap as a jump begins or ends.
             if(down)                                        // The cover bobs upside down beside them.
                 set.Board.SetPositionAndRotation(feet+facing*new Vector3(1,1.02f,-.3f),facing*Quaternion.Euler(12*Mathf.Sin(Time.time*5),25,180+15*Mathf.Sin(Time.time*3.7f)));
-            else set.Board.SetPositionAndRotation(feet,facing*Quaternion.Euler(-7-2.5f*s.Velocity.Y-slope,0,Lean(s,hull)));
+            else set.Board.SetPositionAndRotation(feet,facing*Quaternion.Euler(-7-2.5f*s.Velocity.Y-set.Slope,0,Lean(s,hull)));
 
             Vector3 grip;                                   // Middle of the handle.
             if(eye)grip=eye.position+facing*(down?Low:new Vector3(0,-.37f,.52f));
