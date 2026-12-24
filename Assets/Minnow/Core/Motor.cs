@@ -18,7 +18,7 @@ namespace Minnow
         // Fills the two spare bytes at the end, so a command stays 32 bytes.
         public ushort Drawn;
         public bool Has(Buttons key) => (Keys & key)!=0;
-        // Panel: 0 nothing, 1 monitor, 2 pot hook, Plate.First on a bolt, Weed.Hook on the intake hook's angle, Tuning.Panel at the engine's valves.
+        // Panel: 0 nothing, 1 monitor, 2 pot hook, Plate.First on a bolt, Weed.Hook on the intake hook's angle, Tuning.Panel tuning the engine.
         public bool Valid => (Panel<Plate.First+Plate.Bolts || Panel>=Weed.Hook && Panel<=Weed.Hook+Weed.Steps || Panel==Tuning.Panel) && Seq>0 && MathF.Abs(X)<=1 && MathF.Abs(Z)<=1
             && MathF.Abs(Yaw)<=360 && MathF.Abs(Pitch)<=90 && MathF.Abs(HandYaw)<=360 && MathF.Abs(Pitch+HandPitch)<=90;
     }

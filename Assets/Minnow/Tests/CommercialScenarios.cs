@@ -29,7 +29,7 @@ namespace Minnow
             var a=new CargoItem(1,0,2,3,MarketFish.Herring,0,130,Custody.Wet);
             Check(test.Transfer(9,0,0,0,a) && test.LoadGrams==0,"gear");
             Check(!test.Transfer(9,1,1,0,new CargoItem(2,0,2,3,MarketFish.Herring,0,130,Custody.Wet)) &&
-                !test.Transfer(9,1,1,0,new CargoItem(2,0,2,4,(MarketFish)10,0,130,Custody.Wet)) &&
+                !test.Transfer(9,1,1,0,new CargoItem(2,0,2,4,(MarketFish)200,0,130,Custody.Wet)) &&
                 !test.Transfer(9,1,1,0,new CargoItem(1,0,2,3,MarketFish.Herring,1,130,Custody.Well)) &&
                 !test.Transfer(9,1,1,0,new CargoItem(2,0,3,0,MarketFish.Halibut,0,130,Custody.Table)),"identity and support");
             Check(test.Transfer(9,1,1,0,a.Move(Custody.Well)) && test.Transfer(9,2,2,0,a.Move(Custody.Tub)) &&

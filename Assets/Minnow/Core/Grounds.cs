@@ -91,6 +91,7 @@ namespace Minnow
         // The bank it keeps to is the one it is closest to, counted in widths of that bank.
         public static StockKind Kind(V p)
         {
+            if(Region.Water is SoundingMap && SalmonRun.On(p))return SalmonRun.Kind;
             if(Region.Now.Rod!=MarketFish.Mackerel || Region.Water!=null)return (StockKind)(byte)Region.Now.Rod;
             int best=0;float near=float.MaxValue; // The bank so far, and how many of its widths away p is.
             for(int i=0;i<Gull.Length;i++)
@@ -187,6 +188,8 @@ namespace Minnow
             // Cod, halibut and shrimp lie on the bottom, below any rod, so rods and gulls ignore them.
             public bool Bottom=>Species==StockKind.Cod || Species==StockKind.Halibut || Species==ShrimpGround.Kind;
             internal bool netOnly; // Gulls and the chart show this school, but rods cannot catch from it.
+            internal float left,clocked; // Salmon: metres to the closed water, and seconds into the current swim and rest. See SalmonRun.
+            internal int penned=-9; // Last tick that a closing net was round it.
             internal uint alive,held;
             public uint Free=>alive&~held;
             public int Available=>Count(Free);

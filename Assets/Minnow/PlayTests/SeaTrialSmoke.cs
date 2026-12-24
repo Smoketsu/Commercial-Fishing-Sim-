@@ -267,6 +267,8 @@ namespace Minnow
                 if(crewAtlas) Assert.That(image,Is.EqualTo(crewAtlas),group);
                 crewAtlas=image;
             }
+            foreach(string prop in new[]{"Coffee mug","Coffee","Vacuum flask"})
+                Assert.That(v.hull.Find(prop),Is.Not.Null,"Regenerate Sea Trial for the loose "+prop+".");
             Assert.That(Vector3.Distance(v.hatch.localPosition,Deck.Hatch.U()),Is.LessThan(.001f));
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");

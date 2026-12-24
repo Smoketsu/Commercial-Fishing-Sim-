@@ -29,7 +29,7 @@ namespace Minnow
                         var w=new Watch();w.StartTrip(seed);w.EnableGrounds(seed);
                         for(int tick=0;tick<9000;tick++) // Three minutes, so the schools leave the middle of their banks.
                         {
-                            if(tick%900==0)foreach(var s in w.Grounds.Groups.Skip(1).Where(s=>!s.Bottom && s.Species!=StockKind.Herring))
+                            if(tick%900==0)foreach(var s in w.Grounds.Groups.Skip(1).Where(s=>!s.Bottom && s.Species!=StockKind.Herring && s.Species!=SalmonRun.Kind))
                             {
                                 Check(s.Species==(north?StockKind.Pollock:s.Species) && (s.Species==StockKind.Mackerel || s.Species==StockKind.Pollock),$"{s.Species} on the rods in {place.Name}");
                                 Check(Banks.Kind(s.Center)==s.Species,$"guests see the wrong fish at {s.Center} in {place.Name}");

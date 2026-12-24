@@ -52,6 +52,7 @@ namespace Minnow
             ("Live wells",new Vector3(-1.95f,-1.68f,19.63f),new Vector3(-1.12f,-1,19.96f)),                     // Pumps' switch box.
             ("Sorting",new Vector3(.96f,-2.01f,22.31f),new Vector3(1.18f,-1.74f,22.69f)),                       // Receiving rollers' box.
             ("Helm - binnacle",new Vector3(-2.06f,3.97f,9.41f),new Vector3(1.69f,4.017f,9.485f)),               // Buttons under the dials.
+            ("Helm - binnacle",new Vector3(-2.07f,4.03f,9.405f),new Vector3(1.69f,4.245f,9.472f)),              // The five dials.
             ("Helm - steering wheel",new Vector3(-1.49f,3.755f,9.35f),new Vector3(-.53f,3.87f,9.45f)),          // Row of switches.
             ("Helm - steering wheel",new Vector3(.8f,3.76f,9.37f),new Vector3(1.34f,3.86f,9.51f)),              // Knobs for the chart.
             ("Helm - steering wheel",new Vector3(-.2f,3.72f,8.98f),new Vector3(.42f,4.33f,9.48f)),              // Wheel and its shaft.
@@ -120,10 +121,12 @@ namespace Minnow
             Put("BridgeConsole",0,3.15f,9.45f);
             Put("BridgeOutfit",0,3.15f,9.45f);
             Put("BridgeGlow",0,3.15f,9.45f);
+            Put("BridgeGauges",0,3.9f,9.45f);
             Put("ShipChair",.105f,3.15f,8.2f,-90);
             Put("ShipSettee",-2.2f,3.15f,4.25f,0);
             Put("ShipChartTable",2.55f,3.15f,4.68f,180);
             Put("ShipEngineEnd",0,-1.791f,7.37f,-90);
+            Put("EngineBoard",1.54f,-1.3f,9.84f);
             for(int i=0;i<8;i++) // Eight stowed pots: two high, two across and two along. The upper ones carry their line and floats.
             {
                 float x=i%2==0?-1.1f:1.1f,z=i/2%2==0?12.7f:14.9f;

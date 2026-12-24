@@ -33,7 +33,7 @@ namespace Minnow
         // Every detailed model the holder must have. BoatBuilder fills it from this list.
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
-            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow",
+            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow","BridgeGauges","EngineBoard","LooseGear",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
             "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
@@ -189,6 +189,21 @@ namespace Minnow
             if(crabber==null)return;
             if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
             crabber.Show(deck,smooth,world,self,me,sea,seat,hand);
+        }
+        readonly LooseView[] loose=new LooseView[3];             // Things that slide and fall, by Deck.Boat. Made on first use. The Blue Heron's place stays empty.
+        // Lets the mugs, plates and the like of the boat that sails slide with her. frame: the boat as drawn, with her speeds. dt: seconds since the last frame.
+        // tidy: put them all back instead. landed: told where one hits something, deck metres, and how fast.
+        public void ShowLoose(Frame frame,float dt,bool tidy,System.Action<System.Numerics.Vector3,float> landed)
+        {
+            int boat=(int)Deck.Boat;
+            if(loose[boat]==null)
+            {
+                bool there=Deck.Boat==Boat.Northbound ? crabber!=null && HasGear("LooseGear"):Deck.Boat==Boat.TinMinnow && hull.Find("Coffee mug"); // An older scene lacks them.
+                if(!there)return;
+                loose[boat]=new LooseView(LooseProps.Aboard(Deck.Boat),Deck.Big?gear.Find("LooseGear"):null,Deck.Big?crabber.Root:hull);
+            }
+            if(tidy)loose[boat].Tidy();
+            else loose[boat].Step(frame,dt,landed);
         }
         // blows: every mark on the Northbound's hull, or null.
         public void ShowDents(HullBlows blows)=>crabber?.Dents.Show(blows);
@@ -458,6 +473,7 @@ namespace Minnow
         {
             LightHelm(null);
             crabber?.Clear();
+            foreach(var set in loose)set?.Tidy(); // Never makes them: the scene is also built with this, and they would be saved in it.
             Display(false,null,false,null);
             hull.SetPositionAndRotation(at,turn);
             if(dryView)dryView.SetActive(false);

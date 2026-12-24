@@ -30,7 +30,7 @@ namespace Minnow
         // The kit that catches a contract's fish, when the company owns it. Otherwise choice, the captain's last pick.
         public RailKit KitFor(MarketFish fish,RailKit choice)=>
             fish==MarketFish.Squid?RailKit.Squid: // Comes with Tin Minnow. The trip is at night, when nothing else aboard works.
-            fish==MarketFish.Herring && Owns(Installation.Net)?RailKit.Net:
+            (fish==MarketFish.Herring || fish==MarketFish.Salmon) && Owns(Installation.Net)?RailKit.Net:
             (fish==MarketFish.Cod || fish==MarketFish.Halibut) && Owns(Installation.LineKit)?RailKit.Longline:choice;
         // The kit on Tin Minnow's port rail, where only one fits. choice: the captain's pick, used when the company owns both.
         // Without a pick the newest purchase is fitted.

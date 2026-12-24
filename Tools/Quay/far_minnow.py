@@ -1,0 +1,64 @@
+"""Make the simple versions of the Tin Minnow's fittings, from the finished detailed ones. Free: Astra is not asked.
+
+    python Tools/Quay/far_minnow.py      (needs `pip install bpy`)
+
+The game draws <Name>-Far.fbx from farther away, and near by it uses the same shape for the shadow. It keeps the detailed
+model's textures, so it looks the same. AstraModels.Share says at which size on the screen the two change places.
+"""
+from pathlib import Path
+
+import bpy                    # first: bmesh only exists once bpy is loaded
+import bmesh
+import numpy as np
+
+ART = Path(__file__).resolve().parents[2] / "Assets/Minnow/Art/Astra"        # where Unity reads the models
+# Name: (length in metres under which a loose piece is left out, most triangles that stay)
+FAR = {"MinnowMast": (.06, 7000), "MinnowWindlass": (.045, 3500), "MinnowRing": (.02, 1400)}
+
+
+def simplify(name, small, budget):
+    """Write one far model. small, budget: see FAR."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=str(ART / name / f"{name}.fbx"))
+    thing = next(o for o in bpy.data.objects if o.type == "MESH")
+    thing.data.transform(thing.matrix_world)                                 # into metres, z up
+    thing.matrix_world.identity()
+    shape = bmesh.new()
+    shape.from_mesh(thing.data)
+    seen, thin = set(), []                                                   # faces already visited, faces to delete
+    for start in shape.faces:
+        if start in seen:
+            continue
+        part, edge = [start], 0                                              # one loose piece, and how far it has been explored
+        seen.add(start)
+        while edge < len(part):
+            for corner in part[edge].verts:
+                for face in corner.link_faces:
+                    if face not in seen:
+                        seen.add(face)
+                        part.append(face)
+            edge += 1
+        spots = np.array([v.co[:] for f in part for v in f.verts])
+        if np.linalg.norm(np.ptp(spots, axis=0)) < small:
+            thin += part
+    bmesh.ops.delete(shape, geom=thin, context="FACES")
+    shape.to_mesh(thing.data)
+    thing.data.calc_loop_triangles()
+    left = len(thing.data.loop_triangles)
+    bpy.context.view_layer.objects.active = thing
+    thing.select_set(True)
+    if left > budget:
+        simple = thing.modifiers.new("Simple", "DECIMATE")
+        simple.ratio = budget / left
+        bpy.ops.object.modifier_apply(modifier="Simple")
+    thing.data.calc_loop_triangles()
+    thing.name = thing.data.name = name + "-Far"
+    bpy.ops.export_scene.fbx(filepath=str(ART / name / f"{name}-Far.fbx"), use_selection=True, object_types={"MESH"},
+                             axis_forward="-Z", axis_up="Y", bake_space_transform=True,
+                             apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", use_tspace=False)
+    print("FAR", name, "small gone:", left, "written:", len(thing.data.loop_triangles))
+
+
+if __name__ == "__main__":
+    for name, (small, budget) in FAR.items():
+        simplify(name, small, budget)

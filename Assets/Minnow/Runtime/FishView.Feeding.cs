@@ -24,6 +24,16 @@ namespace Minnow
         public Group[] groups=new Group[3];
         float schoolTime;
 
+        // Salmon jump clear of the water now and then, which is how a crew spots them. j: one of the leaders. point: its nose, from the middle of the
+        // school, metres. Moves it along the jump, and returns how far its nose tips up or down.
+        Quaternion Leap(int j,ref Vector3 point)
+        {
+            const float every=6,air=1.1f;                       // Seconds from one jump of a fish to its next, and in the air.
+            float u=Mathf.Repeat(schoolTime+j*2.3f,every)/air;  // Share of the jump that is done.
+            if(u>=1)return Quaternion.identity;
+            point.y=-.25f+4*.95f*u*(1-u);                       // Up to 70 cm above the water.
+            return Quaternion.AngleAxis(Mathf.Lerp(-45,45,u),Vector3.right);
+        }
         void DrawSchools(Fishery state,Ocean ocean,Vector3 observer)
         {
             float t=state.Hold.Clock*Motor.Dt;
@@ -39,7 +49,8 @@ namespace Minnow
                 Vector3 sea=centre.U()+Vector3.up*ocean.DisplayHeight(centre);
                 root.position=sea;
                 float distance=(observer-sea).sqrMagnitude;
-                int look=Look(Banks.Kind(centre)==StockKind.Pollock); // What this school is.
+                var kind=Banks.Kind(centre);
+                int look=kind==SalmonRun.Kind?Salmon:Look(kind==StockKind.Pollock); // What this school is.
                 int visible=distance>65*65 ? 0 : distance>36*36 ? FeedingMotion.Leaders:shoal.Count(i);
                 for(int j=0;j<group.members.Length;j++)
                 {
@@ -56,8 +67,10 @@ namespace Minnow
                         float offset=ocean.DisplayHeight(centre+fish.Mouth)-sea.y;
                         point.y+=offset*Mathf.Clamp01((point.y+.75f)/.45f);
                     }
+                    var way=fish.Body.U();
+                    if(look==Salmon && j<FeedingMotion.Leaders)way=way*Leap(j,ref point);
                     member.body.localPosition=point;
-                    member.body.localRotation=fish.Body.U();
+                    member.body.localRotation=way;
                     member.rear.localRotation=fish.Rear.U();
                     member.fin.localRotation=fish.Fin.U();
                 }
