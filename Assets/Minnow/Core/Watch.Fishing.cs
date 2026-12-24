@@ -194,7 +194,7 @@ namespace Minnow
             for(int n=0;n<6;n++)
             {
                 ref Rod r=ref Rail(n);
-                if(r.Phase==RodPhase.Thrown) {Fly(ref r,n,old,hull,sea);continue;}
+                if(r.Phase==RodPhase.Thrown) {Age(ref r,n);Fly(ref r,n,old,hull,sea);continue;}
                 if(r.Handling) {StepCatch(ref r,n,hull);continue;}
                 if(r.Owner==0 && !r.Fishing) continue;
                 int i=r.Owner==0 ? -1 : Find(r.Owner);

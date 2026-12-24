@@ -204,7 +204,7 @@ namespace Minnow.Heron
                 }
                 float fall=f.Fall*HeronWatch.Dt; // Seconds since it went over the hatch.
                 float size=f.Kind==ShrimpGround.Kind?1:f.Mark.Scale; // A scoop of shrimp is always the same.
-                var at=new Vector3(f.At.X,(f.Kind==StockKind.Herring?.018f:.025f)*size-4.905f*fall*fall,f.At.Y);
+                var at=new Vector3(f.At.X,Thick(f.Kind)*size-4.905f*fall*fall,f.At.Y);
                 var way=Quaternion.Euler(130*fall,f.Yaw*Mathf.Rad2Deg,0);
                 // The next bag uses the slots again. A fish that is suddenly elsewhere is another fish.
                 float a=placed[f.Slot] && (one.localPosition-at).sqrMagnitude<1?near:1;
