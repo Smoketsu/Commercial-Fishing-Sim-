@@ -112,7 +112,7 @@ namespace Minnow
                         }
                     });
                     Check(deaf==0,$"{boat}: a guest hears things land late, {deaf} times");
-                    Check(early==0 && most<=343,$"{boat}: {early} went early, longest packet {most}");
+                    Check(early==0 && most<=353,$"{boat}: {early} went early, longest packet {most}");
                     var last=host.Write(7);                                        // The one that repeats once a second.
                     foreach(var guest in new[]{near,late})
                     {

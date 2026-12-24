@@ -37,6 +37,7 @@ namespace Minnow
             ("House outfit",new Vector3(1.6f,1,9.1f),new Vector3(3.2f,2.2f,9.87f)),                             // pans and hood,
             ("Mess - supper and coffee",new Vector3(1.2f,.9f,5.85f),new Vector3(3.3f,1.3f,8.05f)),              // mugs and hand rails,
             ("Mess - supper and coffee",new Vector3(2.8f,1,9.4f),new Vector3(3.15f,1.12f,9.7f)),                // more plates,
+            ("Outfit - plastic_thermos",Vector3.one*-50,Vector3.one*50),                                        // the flask on the table, which is loose now, see LooseProps,
             ("Mess - backsplash and rail",new Vector3(1.1f,.29f,9),new Vector3(2.4f,.9f,9.25f)),              // the towel and the tags on the drawers.
             ("Bunks",Vector3.one*-50,Vector3.one*50),                                                           // Crew cabins: bunks, partitions, pipes and ceiling lamps,
             ("Berth joinery",Vector3.one*-50,Vector3.one*50),                                                   // panels, lockers and switches,
