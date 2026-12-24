@@ -64,6 +64,8 @@ namespace Minnow
         Vector3 taken;                                           // What one hand holds in a crouch, in the world.
         int taker;                                               // That hand, 0 left or 1 right.
         float taking;                                            // How far that hand has gone there, 0 to 1, for one frame. 0 otherwise.
+        readonly bool[] holding=new bool[2];                     // Hands closed round a bar this frame, left then right.
+        readonly Vector3[] bar=new Vector3[2],wrap=new Vector3[2],thumbway=new Vector3[2]; // Middle of what each of them holds, then the ways its fingers and its thumb point. All in the world.
         bool frozen;                                             // Freezing spray has caked on.
         float squat=1;                                           // How deep this body crouches: its hip height against .8 metre, and less for short legs, which would fold their knees above the hips.
 
@@ -219,6 +221,9 @@ namespace Minnow
         // One hand goes down to something low, such as the hook in the strainer. point: its handle, in the world.
         // amount: how far the hand has gone there, 0 to 1. side: 0 left, 1 right. Lasts one frame.
         public void Take(Vector3 point,float amount,int side){taken=point;taking=amount;taker=side;}
+        // Closes a hand round a bar, such as a rod or a crank's knob, so that the bar runs through the fist. side: 0 left, 1 right.
+        // point: the middle of the grip. fingers: the way they reach across the bar. thumb: along the bar, on the thumb's side. All in the world. Lasts one frame.
+        public void Grasp(int side,Vector3 point,Vector3 fingers,Vector3 thumb){holding[side]=true;bar[side]=point;wrap[side]=fingers;thumbway[side]=thumb;}
         // amount: 0 dry, 1 just out of the water.
         public void Wet(float amount)=>wet=amount;
         // Icicles and a cold look for freezing spray.
@@ -254,7 +259,7 @@ namespace Minnow
             for(int side=0;side<2;side++){Leg(side);Arm(side);}
             Expression();
             Soak();
-            stroke=false;playSign=HandSign.None;taking=0;
+            stroke=false;playSign=HandSign.None;taking=0;holding[0]=holding[1]=false;
         }
 
         // axis: in the model's own frame, x right and z forward. angle: degrees.
@@ -319,6 +324,16 @@ namespace Minnow
                 face=Vector3.back;
                 Reach(limb,hold-way*.09f,new Vector3(.7f*sign,-.3f,-.5f),0,Stretch); // .09: wrist to the middle of the palm.
                 curl=grip[side]=taking;
+            }
+            else if(holding[side])
+            {
+                var pole=transform.InverseTransformDirection(thumbway[side]).normalized; // Along the bar.
+                way=Vector3.ProjectOnPlane(transform.InverseTransformDirection(wrap[side]),pole).normalized;
+                face=Vector3.Cross(way,pole)*sign;
+                limb.Upper.position+=transform.TransformVector(new Vector3(sign*.02f,0,.05f)); // The shoulder rolls forward, as below.
+                // From the wrist to the middle of the closed fist: .115 along the hand and .062 out of the palm, metres. Measured on the glove.
+                Reach(limb,transform.InverseTransformPoint(bar[side])-way*.115f-face*.062f,new Vector3(sign*.75f,-.45f,-.6f),0,Stretch);
+                curl=grip[side]=1;
             }
             else if(Waving && side==1)
             {

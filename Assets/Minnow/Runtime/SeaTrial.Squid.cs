@@ -217,6 +217,13 @@ namespace Minnow
             for(int side=-1;side<=1;side+=2)                    // Left, right.
             {
                 V point=(Quaternion.Inverse(body)*((side<0?left:right)-eye)).N(),back=new V(side,0,0); // The line in the fist, and where the back of the hand faces.
+                if(rod)                                         // One hand is on the crank's knob and the other round the rod.
+                {
+                    var held=Quaternion.Inverse(body)*tunaView.Rod; // The rod, in the frame of the arms.
+                    var thumb=held*(side<0?Vector3.right:Vector3.forward); // Along what this hand holds.
+                    var fingers=Vector3.ProjectOnPlane(held*ShipView.RodFingers[side<0?0:1],thumb).normalized; // Across it.
+                    knuckles=fingers.N();back=(Vector3.Cross(fingers,thumb)*-side).N();
+                }
                 var hand=new SeaMotion.Palm(point+back*.047f-V.Normalize(knuckles)*.087f,knuckles,back,.95f); // The wrist lies this far from what the fist holds, see WinchMotion.Grip.
                 var elbow=SeaMotion.Bend(side,hand.Wrist,0,out var shoulder);
                 oilskins.Arm(side,shoulder,elbow,hand);

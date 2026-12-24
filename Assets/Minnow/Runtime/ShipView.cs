@@ -463,6 +463,18 @@ namespace Minnow
         {
             Reach(index,0,left,least);Reach(index,1,right,least);
         }
+        // Which way the fingers reach across a rod's crank knob (left) and round its grip (right), in the rod's own frame.
+        public static readonly Vector3[] RodFingers={new Vector3(0,-.35f,1),new Vector3(-.35f,-.85f,.35f)};
+        // Both hands on a rod: the left on its crank knob, the right round its grip with the thumb toward the tip.
+        // index: crew slot. rod: the rod's grip. knob, seat: middle of each hand, world metres.
+        public void HoldRod(int index,Transform rod,Vector3 knob,Vector3 seat)
+        {
+            ReachRod(index,knob,seat);                           // Aims the box crew's sleeves.
+            var figure=Figure(index);
+            if(!figure)return;
+            figure.Grasp(0,knob,rod.TransformDirection(RodFingers[0]),rod.right);
+            figure.Grasp(1,seat,rod.TransformDirection(RodFingers[1]),rod.forward);
+        }
         // One arm. side: 0 left, 1 right. point: what the glove holds, world metres. least: shortest the arm is drawn, as a share of its .56 m.
         public void Reach(int index,int side,Vector3 point,float least=.55f)
         {
