@@ -87,10 +87,10 @@ namespace Minnow.Editor
                     material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
                     material.SetFloat("_EmissiveExposureWeight",1);
                 }
-                if(File.Exists(stem+"-Glow.png"))                // White where the model is a lamp, see Tools/Astra/cabin_glow.py.
+                if(File.Exists(stem+"-Glow.png"))                // The glass of its lamps in the colour of their light, see Tools/Astra/glow.py.
                 {
                     material.SetTexture("_EmissiveColorMap",Load<Texture2D>(stem+"-Glow.png"));
-                    material.SetColor("_EmissiveColor",new Color(1,.62f,.24f)*3500); // Nits, the warm white of the Northbound's other deck lights.
+                    material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
                     material.SetFloat("_EmissiveExposureWeight",1);
                 }
                 bool signs=name.EndsWith("Signs");               // flat cards of Tools/Astra/signs.py: lettering, whose clear parts show the wall

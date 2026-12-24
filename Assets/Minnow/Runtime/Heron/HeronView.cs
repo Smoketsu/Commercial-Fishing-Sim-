@@ -69,6 +69,7 @@ namespace Minnow.Heron
                 obj.transform.localPosition=offset;
                 obj.AddComponent<MeshFilter>().sharedMesh=mesh;
                 obj.AddComponent<MeshRenderer>().sharedMaterial=paint;
+                if(detailed && HeronFit.Gone(name))obj.SetActive(false);
                 parts.Add(name,obj.transform);
             }
             HeronSuit.Reserve(colors);palette.SetPixels32(colors);palette.Apply(false,true);
@@ -161,6 +162,18 @@ namespace Minnow.Heron
             }
             foreach(var fill in bridge)fill.intensity=on?8400:720;
             foreach(var lamp in work)lamp.intensity=on?14500:640;
+        }
+        bool? decklit;                        // Whether the glass of the deck lamps glows. Null before the first call.
+        // Lights the glass of the detailed deck lamps, or darkens it while the deck light is off. The mast's lanterns always glow.
+        public void DeckLamps(bool on)
+        {
+            if(decklit==on)return;
+            decklit=on;
+            var dark=new MaterialPropertyBlock();dark.SetColor("_EmissiveColor",Color.black);
+            foreach(string id in new[]{"HeronWheelhouse","HeronGantry"}){
+                var model=deck.Find(id);      // Null in an older scene.
+                if(model)foreach(var part in model.GetComponentsInChildren<Renderer>(true))part.SetPropertyBlock(on?null:dark);
+            }
         }
         readonly bool fitted;                 // Drawn on the main game's hull.
         readonly bool detailed;               // HeronFit will put detailed fittings aboard, so leave out the plain ones.

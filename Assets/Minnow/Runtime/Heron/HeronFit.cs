@@ -6,21 +6,21 @@ namespace Minnow.Heron
     // Everything is in model metres: X to starboard, Y up from the deck, Z forward from the transom.
     static class HeronFit
     {
+        // Bundle parts that a detailed model replaces as a whole. HeronView hides them.
+        static readonly string[] gone=
+        {
+            "01_Hull","Guardrails","02_Rescue","04_Mast","Rigging","Handling_rig","06_Net_gear","Winch_HPU", // The last two with the levers that HeronControls has.
+            "13_Bridge_base","03_Bridge_roof","Bridge_joinery","14_Steps",                           // Wheelhouse. Its glass stays.
+        };
+        public static bool Gone(string name)=>System.Array.IndexOf(gone,name)>=0;
         // Bundle part, then the two corners of a box. Triangles of that part wholly inside it are left out.
         static readonly (string part,Vector3 low,Vector3 high)[] plain=
         {
             ("08_Processing",Vector3.one*-50,Vector3.one*50),                                        // Fish line, cutting tables, box bench.
             ("07_Port_canopy",Vector3.one*-50,Vector3.one*50),
-            ("06_Net_gear",new Vector3(-1.83f,-.01f,3.14f),new Vector3(-1.05f,1.01f,3.97f)),         // Landing box.
-            ("06_Net_gear",new Vector3(-.67f,-.02f,.63f),new Vector3(-.31f,1.42f,1.67f)),            // Net winch's lever stand.
-            ("Winch_HPU",new Vector3(-.78f,.84f,1.48f),new Vector3(-.33f,1.26f,1.61f)),              // Its other levers.
-            ("Winch_HPU",new Vector3(-.86f,.58f,1.7f),new Vector3(-.18f,.78f,1.78f)),                // Its sign.
-            ("06_Net_gear",new Vector3(-.9f,1.82f,4.26f),new Vector3(-.74f,2.07f,4.38f)),            // Top of the marker post by the line.
-            ("02_Rescue",new Vector3(1.63f,2.15f,.02f),new Vector3(1.79f,2.35f,.12f)),               // Top of the life ring's post.
             ("Deck_outfit",new Vector3(-3.03f,.033f,4.42f),new Vector3(-1.7f,1.45f,8.95f)),          // The line's rails, signs and spray pipes.
             ("Deck_outfit",new Vector3(-3.15f,.1f,4.42f),new Vector3(-2.7f,.5f,8.95f)),              // Boxes under the line.
             ("shaft",new Vector3(-2.1f,.88f,7.82f),new Vector3(-1.57f,.94f,8.52f)),                  // The line's tray.
-            ("Winch_HPU",new Vector3(3.1f,.79f,3.5f),new Vector3(3.48f,1.33f,4.96f)),                // Fenders stowed on the rail.
         };
         // Bundle parts that HeronHelm replaces, and the flat boxes of what stays of them: the lit screens and dials, and the painted signs.
         // The model has blank faces 5 mm behind these.
@@ -51,14 +51,6 @@ namespace Minnow.Heron
                 for(int i=0;i<triangles.Length;i+=3)
                     if(stay[i+1]==triangles[i+1])triangles[i+1]=triangles[i+2]=triangles[i];
             }
-            if(name!="Guardrails")return;
-            for(int side=-1;side<=1;side+=2)
-            {
-                foreach(float z in coils)
-                    Fold(vertices,offset,triangles,new Vector3(side*Rail-.21f,.79f,z-.21f),new Vector3(side*Rail+.21f,.95f,z+.21f));
-                foreach(float z in fenders)
-                    Fold(vertices,offset,triangles,new Vector3(side*Side-.24f,-.16f,z-.24f),new Vector3(side*Side+.24f,.6f,z+.24f));
-            }
         }
         // low, high: corners of the box. A folded triangle has one point three times, so nothing of it is drawn.
         static void Fold(Vector3[] vertices,Vector3 offset,int[] triangles,Vector3 low,Vector3 high)
@@ -80,7 +72,8 @@ namespace Minnow.Heron
                 var copy=add(name,deck,new Vector3(x,y,z),yaw);
                 if(copy&&size!=1)copy.localScale*=size;
             }
-            Put("HeronHelm",0,0,0);                              // Modelled in the ship's own axes.
+            foreach(string name in new[]{"HeronHull","HeronHullSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm"})
+                Put(name,0,0,0);                                 // Modelled in the ship's own axes.
             Put("HeronLine",-2.4f,0,6.67f);
             Put("HeronCanopy",-2.1f,0,7.32f);
             Put("HeronControls",-.49f,0,1.15f);
