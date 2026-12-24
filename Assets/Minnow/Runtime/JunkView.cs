@@ -11,7 +11,7 @@ namespace Minnow
     {
         const int Pieces=8;                                  // Straight pieces of the rope.
         const float Swing=.7f;                               // Seconds from the water to the deck.
-        const float Dip=.7f;                                 // Metres that a dive takes it under.
+        const float Grown=1.6f;                              // Times its size that the flag is drawn from 70 m away, so that somebody can spot it.
         readonly ShipView ship;
         readonly Transform root,flag,hook,prizes;            // Parent of it all, the pole on floating junk, the hook, and parent of the contents.
         readonly Transform[] kinds=new Transform[4],lids=new Transform[4]; // One for each JunkKind, and its lid.
@@ -63,7 +63,7 @@ namespace Minnow
             Box(lids[3],wood,0,.03f,.4f,1.4f,.06f,.85f);     // Somebody boarded it up.
 
             flag=NetRigView.Group(root,"Pole",Vector3.zero);
-            NetRigView.Pipe(flag,dark,new Vector3(.3f,.3f,0),new Vector3(.3f,2.3f,0),.02f);Box(flag,red,.58f,2.1f,0,.55f,.36f,.02f);
+            NetRigView.Pipe(flag,dark,new Vector3(0,.3f,0),new Vector3(0,2.9f,0),.025f);Box(flag,red,.52f,2.5f,0,1,.7f,.02f);
             hook=NetRigView.Group(root,"Hook",Vector3.zero);
             NetRigView.Pipe(hook,steel,Vector3.zero,Vector3.up*.3f,.02f);
             for(int k=0;k<4;k++)NetRigView.Pipe(hook,steel,Vector3.zero,Quaternion.Euler(0,90*k,0)*new Vector3(.16f,.12f,0),.018f);
@@ -147,8 +147,8 @@ namespace Minnow
         }
 
         public void Hide(){if(root.gameObject.activeSelf)root.gameObject.SetActive(false);number=-1;}
-        // j: the junk as this player knows it. age: seconds in this phase. show: the boat and crew as drawn.
-        public void Show(Junk j,float age,Snapshot show,Ocean ocean)
+        // j: the junk as this player knows it. age: seconds in this phase. show: the boat and crew as drawn. eye: the camera, world metres.
+        public void Show(Junk j,float age,Snapshot show,Ocean ocean,Vector3 eye)
         {
             root.gameObject.SetActive(true);
             var hull=show.Hull;
@@ -165,7 +165,7 @@ namespace Minnow
 
             // The piece: on the waves of this screen, or swinging aboard, or standing on deck.
             Quaternion turn;
-            under=Mathf.MoveTowards(under,j.Diving!=0?Dip:0,Time.deltaTime*2.5f);
+            under=Mathf.MoveTowards(under,j.Diving!=0?SeaJunk.Dip:0,Time.deltaTime*4);
             if(deck)
             {
                 float t=j.Phase==JunkPhase.Aboard?Mathf.Clamp01(age/Swing):1;
@@ -173,7 +173,7 @@ namespace Minnow
                 if(t>=1)near=from=told;
                 float shake=j.Phase==JunkPhase.Aboard && j.Hits>0?2+j.Hits:0; // Degrees it rocks once somebody has been at the lid.
                 At=hull.World(new V(near.x,near.y,near.z)).U();
-                turn=hull.Rotation.U()*Quaternion.Euler(0,20,shake*Mathf.Sin(Time.time*13));
+                turn=hull.Rotation.U()*Quaternion.Euler(0,j.Rail.X<0?75:-75,shake*Mathf.Sin(Time.time*13)); // The hinge is at the rail, so the crew sees in.
             }
             else
             {
@@ -190,10 +190,13 @@ namespace Minnow
                 if(!on)continue;
                 kinds[i].SetPositionAndRotation(At,turn);kinds[i].localScale=Vector3.one*size;
                 float open=j.Phase==JunkPhase.Opened?Mathf.Min(1,age*5):0; // How far the lid is thrown back.
-                lids[i].localRotation=Quaternion.Euler(-115*open-(j.Phase==JunkPhase.Aboard?j.Hits*1.5f:0),0,0);
+                lids[i].localRotation=Quaternion.Euler(-205*open-(j.Phase==JunkPhase.Aboard?j.Hits*1.5f:0),0,0);
             }
             flag.gameObject.SetActive(there && !deck);
-            flag.SetPositionAndRotation(At,turn);
+            var away=At-eye;away.y=0;                        // The cloth keeps its broad side to whoever looks, and flaps.
+            var lean=Quaternion.Euler(6*Mathf.Sin(Time.time*1.3f),0,8*Mathf.Sin(Time.time*1.7f+1));
+            flag.SetPositionAndRotation(At,lean*Quaternion.Euler(0,(away.sqrMagnitude>.01f?Quaternion.LookRotation(away).eulerAngles.y:0)+22*Mathf.Sin(Time.time*5),0));
+            flag.localScale=Vector3.one*Mathf.Lerp(1,Grown,(away.magnitude-20)/50);
 
             Contents(j,age,hull,turn);
             Rope(j,show,hull);
@@ -236,13 +239,14 @@ namespace Minnow
                 start=s.Id!=0?s.World(hull).U()+Vector3.up*1.1f:flight;end=flight;
             }
             else{start=hull.World(j.Rail+V.UnitY*1.05f).U();end=At+Vector3.up*.6f;}
+            float shiver=j.Diving!=0?.03f*Mathf.Sin(Time.time*70):0; // Metres the tight rope shakes in the middle.
             hook.SetPositionAndRotation(end,Quaternion.Euler(thrown?Time.time*500:20,0,0));
             float sag=thrown?.5f:j.Diving!=0?.02f:.35f;      // Metres it hangs in the middle. A dive pulls it tight, which tells the crew to wait.
             var a=start;
             for(int k=0;k<Pieces;k++)
             {
                 float u=(k+1f)/Pieces;                       // Share of the way to the hook.
-                var b=Vector3.Lerp(start,end,u)+Vector3.down*(4*u*(1-u)*sag);
+                var b=Vector3.Lerp(start,end,u)+Vector3.down*(4*u*(1-u)*(sag+shiver));
                 rope[k].SetPositionAndRotation((a+b)*.5f,a==b?Quaternion.identity:Quaternion.LookRotation(b-a));
                 rope[k].localScale=new Vector3(.03f,.03f,(b-a).magnitude+.01f);
                 a=b;
