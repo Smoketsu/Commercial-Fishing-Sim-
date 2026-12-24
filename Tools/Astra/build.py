@@ -158,6 +158,61 @@ def unwrap(body, size):
                      for c in corners) / 2)
 
 
+def apart(body, gap=.0015):
+    """Lift one of two pieces that share a surface. Left alone, that surface bakes black and flickers in the game.
+
+    body: the joined model. gap: how far the smaller piece is lifted, metres. Returns the number of lifted flat sides.
+    """
+    import numpy as np
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    mesh, lifted = body.data, 0
+    spot = [tuple(round(c * 1e5) for c in v.co) for v in mesh.vertices]      # place of each point, so that split edges still join
+    owners = {}                                              # edge as two places: the faces along it
+    for face in mesh.polygons:
+        ring = [spot[i] for i in face.vertices]
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            owners.setdefault((min(a, b), max(a, b)), []).append(face.index)
+    piece = list(range(len(mesh.polygons)))                  # face: a face that stands for its whole loose piece
+
+    def root(i):
+        while piece[i] != i:
+            piece[i] = i = piece[piece[i]]
+        return i
+    for faces in owners.values():
+        for other in faces[1:]:
+            piece[root(other)] = root(faces[0])
+    piece = [root(i) for i in range(len(piece))]
+    area, members = {}, {}                                   # per loose piece: its surface, and its points
+    for face in mesh.polygons:
+        area[piece[face.index]] = area.get(piece[face.index], 0) + face.area
+        members.setdefault(piece[face.index], set()).update(face.vertices)
+    pick = np.random.default_rng(1)                          # same places every time
+    for _ in range(3):                                       # three pieces on one surface need more than one round
+        tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [f.vertices[:] for f in mesh.polygons])
+        lift = {}                                            # (piece, direction, height of the plane): which way
+        for face in mesh.polygons:
+            corners, up, mine = [mesh.vertices[i].co for i in face.vertices], face.normal.copy(), piece[face.index]
+            for share in pick.dirichlet([1] * len(corners), min(60, 3 + int(face.area / .0004))):  # one place per 4 cm2
+                at = sum((c * float(s) for c, s in zip(corners, share)), Vector())
+                theirs = [piece[g] for _, n, g, _ in tree.find_nearest_range(at, .0005) if piece[g] != mine and n.dot(up) > .99]
+                # Only the smaller piece moves, and only where the surface can be seen.
+                if any((area[mine], mine) < (area[g], g) for g in theirs) and not tree.ray_cast(at + up * .0008, up, .03)[0]:
+                    lift[mine, tuple(round(c, 2) for c in up), round(at.dot(up), 3)] = up
+                    break
+        if not lift:
+            break
+        moved = set()                                        # (point, direction) already lifted in this round
+        for (mine, way, height), up in lift.items():
+            for i in members[mine]:
+                if (i, way) not in moved and abs(mesh.vertices[i].co.dot(up) - height) < .0011:
+                    moved.add((i, way))
+                    mesh.vertices[i].co += up * gap
+        lifted += len(lift)
+        mesh.update()
+    return lifted
+
+
 def bake(body, size):
     """Bake the materials of body to pixel arrays of shape (size, size, 4), keyed by map name."""
     import bpy
@@ -190,7 +245,7 @@ def bake(body, size):
                 tree.links.new(glow.outputs[0], output.inputs["Surface"])
             undo.append((tree, shader, output, target, glow))
         # One sample per pixel keeps paint edges crisp. More made a full 4096 texture take over 15 minutes.
-        scene.cycles.samples = 8 if name == "AO" else 1
+        scene.cycles.samples = 64 if name == "AO" else 1
         bpy.ops.object.bake(type="EMIT" if socket else name.upper(), margin=8)
         pixels = np.empty(side * side * 4, dtype=np.float32)
         image.pixels.foreach_get(pixels)
@@ -372,6 +427,7 @@ def main(script, folder, name, budget, size):
     if not all(map(math.isfinite, (*low, *high))) or (high - low).length < .001:
         raise ValueError("the geometry has no usable size")
 
+    print("Pieces lifted off a shared surface:", apart(body))
     used = unwrap(body, size)
 
     scene.render.engine, scene.cycles.device = "CYCLES", "CPU"
