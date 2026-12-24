@@ -34,6 +34,7 @@ namespace Minnow
                     case TutorialKind.Net:HostNetFishing();break;
                     case TutorialKind.Line:HostLineTrial();break;
                     case TutorialKind.Squid:HostSquidTrial();break;
+                    case TutorialKind.Tuna:HostTunaTrial();break;
                     case TutorialKind.Crab:HostNorthboundTrial();break;
                     default:HostHeronTrial();break;
                 }
@@ -52,6 +53,7 @@ namespace Minnow
                 TutorialKind.Net=>Tutorial.Net(sim,()=>haul),
                 TutorialKind.Line=>LineTutorial.Make(sim,()=>kit),
                 TutorialKind.Squid=>Tutorial.Jig(sim,()=>squid),
+                TutorialKind.Tuna=>Tutorial.Tuna(sim,()=>tuna),
                 TutorialKind.Ring=>Tutorial.Ring(sim),
                 TutorialKind.Crab=>Tutorial.Pots(sim),
                 _=>Tutorial.Tow(sim,kind==TutorialKind.Shrimp)

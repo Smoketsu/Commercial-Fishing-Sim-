@@ -402,6 +402,7 @@ namespace Minnow
                 case "NETS":LessonBoard("Tutorial",TutorialKind.Net);break;
                 case "LONGLINE":LessonBoard("Tutorial",TutorialKind.Line);break;
                 case "SQUID":LessonBoard("Tutorial",TutorialKind.Squid);break;
+                case "TUNA":LessonBoard("Tutorial",TutorialKind.Tuna);break;
                 case "BLUE HERON":
                     LessonBoard("Ring net tutorial",TutorialKind.Ring);
                     LessonBoard("Trawl tutorial",TutorialKind.Trawl);

@@ -2,7 +2,7 @@
 
 One for each kind of fishing gear, on the **Practice** page of the menu. You play alone. A card at the top right names one step, a marker shows where to do it, and the prompt in the middle names the key. Do it and the bell rings for the next step. When you finish, the menu says so on that board. **F8** starts the lesson over.
 
-Status: a scripted player finishes all eight in the engine-free checks. Nobody has played them in Unity yet.
+Status: a scripted player finishes every one in the engine-free checks. In Unity, only the first cards of the first eight have been looked at.
 
 | Board | Tutorial | Ends when |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ Status: a scripted player finishes all eight in the engine-free checks. Nobody h
 | Nets | Ring net on Tin Minnow | Fish are on ice |
 | Longline | Bait, set, soak, haul | The line is coiled |
 | Squid | Lamps and jigging, alone | Ten squid are on ice |
+| Tuna | Bait, rod, harpoon, gaff and tail rope, alone | A tuna is packed in ice |
 | Blue Heron | Ring net | A box is latched in the hold |
 | Blue Heron | Trawl | The deck is clear |
 | Blue Heron | Shrimp | The first box is picked clean |
@@ -23,9 +24,12 @@ A lesson never does your work, but it does what would need a second person or a 
 
 - The boat steers herself while the net, the line or the trawl is out. Take the wheel and she is yours until you leave it. If land is in her way or she is stuck, she stops and waits, and the card asks you to steer clear.
 - The school stays where it is.
-- She is anchored for squid and for crab.
+- She is anchored for squid, for crab, and while you bait the water for tuna. She raises the anchor herself when one bites.
+- She follows the hooked tuna, and tows it slowly while it bleeds. The tuna takes the bait half tired, so it wears out sooner than a real one. It stays alongside until you have harpooned it.
 - The first crab pot fills at once. Its card says a real one takes four minutes.
 - No hook catches on the bottom, because clearing one takes somebody at the wheel.
+
+The net lessons also say the rule for salmon: no nets within 500 yards of streams.
 
 Everything else follows the normal rules. If you lose the fish, cut the net or miss the school, the card goes back to the step you need.
 
@@ -43,10 +47,10 @@ At most five words for the step and eight for the line under it. The checks fail
 
 | File | Job |
 | --- | --- |
-| `Core/Tutorial.cs` | The runner and seven lessons. No Unity in it |
+| `Core/Tutorial.cs` | The runner and the lessons. No Unity in it |
 | `Longline/Core/LineTutorial.cs` | The longline's lesson |
 | `Runtime/SeaTrial.Tutorial.cs` | Starts one, runs it on the host, draws the card and the marker, remembers which are done |
-| `Core/Autopilot.cs` | Steers the boat. Tutorials use its `Pace`, `Still` and `Beside` |
+| `Core/Autopilot.cs` | Steers the boat. Tutorials use its `Pace`, `Still`, `Beside`, `Chase` and `Side` |
 | `Tests/TutorialScenarios.cs`, `Lesson` in `DeckKitScenarios.cs` | Play each one to the end |
 
 Run them with `dotnet run -c Release --project Tools/Checks -- only Tutorial` and `dotnet run -c Release --project Tools/Longline -- only Lesson`.
@@ -72,12 +76,19 @@ Run them with `dotnet run -c Release --project Tools/Checks -- only Tutorial` an
 | `Past` | How far she tows on past the fish | 75 m |
 | `Enough` | Fish or scoops that end the tow | 8 |
 | `gone` | How far short of the fish a tow begins | 30 m, shrimp 50 m |
+| `Follow` | Speed after a hooked tuna | 3.6 m/s, 7 kn |
+| `Tired` | Strength the tutorial's tuna takes the bait with. 1 is fresh | 0.6 |
+| `Drain` | Open water she wants ahead when she tows it to bleed | 150 m |
+| `Salmon` | The line about streams in both net lessons | |
 | `Ground`, `Course` in `LineTutorial.cs` | Where the line is set, and which way. The course keeps the marker by the rail in that current | Long ledge, 120° |
 | `Pace`, `Soak` there | Speed while the hooks go out, and time on the bottom | 1.5 m/s, 60 s |
 | `Near`, `Close` there | The marker is further than `Near`, so she goes back for it until it is within `Close` | 4.3 m, 3.2 m |
 | `Autopilot.Pace` | Speed on a path that is not a fast one | 2.3 m/s |
 | `Autopilot.Still` | Keep still until told otherwise | false |
 | `Autopilot.Beside` | A buoy to bring to the longline's roller, or null | null |
+| `Autopilot.Chase` | A hooked fish to follow, or null | null |
+| `Autopilot.Side` | Degrees off the bow to keep that fish, below 0 to port, so its line stays clear of the hull | 40 on the side of its rod |
+| `Autopilot.Apart` | She comes this close to it | 18 m |
 | `Autopilot.away` | She sails on to make room, because the buoy is inside her turning circle | |
 | `Watch.Lead(to, f, pace)` | Steers her straight to a place without anyone at the chart | |
 | `Watch.Blocked` | Land or being stuck stopped her, or land is in her way. True until the player takes the wheel | false |

@@ -161,7 +161,7 @@ Screen and network:
 
 - **Generate Sea Trial again**, or the fish is a packed mackerel made larger, the rods are ordinary ones and the gaff is a pipe.
 - An older build cannot open a save with tuna in it, and cannot join a newer one.
-- There is no tutorial yet. The tips at the top right lead through the trip.
+- The tutorial on the Tuna page teaches the whole catch alone. See Tutorials.md. In a normal trip the tips at the top right lead through it.
 - No sharks come for a hooked tuna, though real ones do. Every tuna is over the legal length.
 - A tuna hooked in the first four minutes of the day and not bled out loses less than a full grade, because its hook time can't go below 0. Mending that would change the save.
 - A new tuna can bite in the same place at once. The school does not leave after a fight.
