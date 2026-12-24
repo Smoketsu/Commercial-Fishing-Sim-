@@ -78,7 +78,7 @@ In `Watch`, `Valves` is that state and `tune` is the same without rounding. For 
 | `settled` | | Time when they walk again |
 | `EngineFace` | | Point the player looks at, metres on the boat. On the Northbound it is inside the front of the engine |
 | `bangFrom`, `bangWay` | | Where the smoke starts and the way it spreads. On the bigger boats a player gets it in the face, 0.8 m ahead and across the view. Everybody else sees it at the engine |
-| `bangPale` | 0.55 or 0 | Brightness of the smoke on the screen, whatever the daylight. Pale for the players on the bigger boats and for everybody on the Northbound, whose engine rooms are dark. 0 is black soot in daylight. The shader calls it `_Pale` |
+| `bangPale` | 0.55 or 0 | Brightness of the smoke on the screen, whatever the daylight. Pale for the players on the bigger boats and for everybody on the Northbound, whose engine rooms are dark. 0 is black soot in daylight, which stays as dark at night (the shader's limit of 0.6). The shader calls it `_Pale` |
 | `wide`, `share` | | Metres the smoke spreads to either side, and how much of the daylight the black soot gets: less on the Blue Heron |
 | `PuffTime`, `Puffs` | 1.6, 7 | Seconds that smoke stays, and soft balls of it, drawn by `Resources/Vices/BackfireSmoke.shader` |
 | `tuneSeen`, `tuneShared` | | Last state received, and last one sent |
