@@ -1,0 +1,13 @@
+{
+  "requests": [],
+  "what": "Very light version of AlaskaPollock for full baskets and schools. Same name rules, origin and pose. One material, every fin has two sides.",
+  "made": "by hand with far_king_crab.py from AlaskaPollock, no Astra request",
+  "tris": 560,
+  "stats": {
+    "triangles": 488,
+    "width_m": 0.084,
+    "depth_m": 0.598,
+    "height_m": 0.145,
+    "base_z_m": -0.0684
+  }
+}
