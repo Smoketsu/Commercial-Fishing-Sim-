@@ -1,6 +1,6 @@
 # Tutorials
 
-One for each kind of fishing gear, on the **Practice** page of the menu. You play alone. A card at the top right names one step, a marker shows where to do it, and the prompt in the middle names the key. Do it and the bell rings for the next step. When you finish, the menu says so on that board. **F8** starts the lesson over.
+One for each kind of gear, on the **Practice** page of the menu. You play alone. A card at the top right names one step, a marker shows where to do it, and the prompt in the middle names the key. Do it and the bell rings for the next step. When you finish, the menu says so on that board. **F8** starts the lesson over.
 
 Status: a scripted player finishes every one in the engine-free checks. In Unity, only the first cards of the first eight have been looked at.
 
@@ -14,9 +14,10 @@ Status: a scripted player finishes every one in the engine-free checks. In Unity
 | Blue Heron | Ring net | A box is latched in the hold |
 | Blue Heron | Trawl | The deck is clear |
 | Blue Heron | Shrimp | The first box is picked clean |
+| Ice Strait | Mallet and pusher, on Tin Minnow | The rail, roof and deck are clear of ice |
 | Northbound | Crab pots | A basket is latched in a well |
 
-Ice Strait has none, because ice is not fishing gear. Practice with friends has no steps either.
+Practice with friends has no steps.
 
 ## What is done for you
 
@@ -27,6 +28,7 @@ A lesson never does your work, but it does what would need a second person or a 
 - She is anchored for squid, for crab, and while you bait the water for tuna. She raises the anchor herself when one bites.
 - She follows the hooked tuna, and tows it slowly while it bleeds. The tuna takes the bait half tired, so it wears out sooner than a real one. It stays alongside until you have harpooned it.
 - The first crab pot fills at once. Its card says a real one takes four minutes.
+- For the ice tools she lies anchored at the pier with 24 kg of ice on her starboard rail and 24 kg on the wheelhouse roof. No more forms there, so what you clear stays clear.
 - No hook catches on the bottom, because clearing one takes somebody at the wheel.
 
 The net lessons also say the rule for salmon: no nets within 500 yards of streams.
@@ -49,6 +51,7 @@ At most five words for the step and eight for the line under it. The checks fail
 | --- | --- |
 | `Core/Tutorial.cs` | The runner and the lessons. No Unity in it |
 | `Longline/Core/LineTutorial.cs` | The longline's lesson |
+| `Core/IceStrait/IceTutorial.cs` | The lesson for the mallet and the pusher |
 | `Runtime/SeaTrial.Tutorial.cs` | Starts one, runs it on the host, draws the card and the marker, remembers which are done |
 | `Core/Autopilot.cs` | Steers the boat. Tutorials use its `Pace`, `Still`, `Beside`, `Chase` and `Side` |
 | `Tests/TutorialScenarios.cs`, `Lesson` in `DeckKitScenarios.cs` | Play each one to the end |
@@ -80,6 +83,9 @@ Run them with `dotnet run -c Release --project Tools/Checks -- only Tutorial` an
 | `Tired` | Strength the tutorial's tuna takes the bait with. 1 is fresh | 0.6 |
 | `Drain` | Open water she wants ahead when she tows it to bleed | 150 m |
 | `Salmon` | The line about streams in both net lessons | |
+| `Load` in `IceTutorial.cs` | Ice put on each of the two places | 24 kg, six strikes |
+| `rail`, `roof` there | The two places, by their number in `BoatIce.Plan` | `SR2`, `RF1` |
+| `iced` there | The ice has been put aboard | |
 | `Ground`, `Course` in `LineTutorial.cs` | Where the line is set, and which way. The course keeps the marker by the rail in that current | Long ledge, 120° |
 | `Pace`, `Soak` there | Speed while the hooks go out, and time on the bottom | 1.5 m/s, 60 s |
 | `Near`, `Close` there | The marker is further than `Near`, so she goes back for it until it is within `Close` | 4.3 m, 3.2 m |

@@ -6,8 +6,8 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    /// <summary>One lesson for each kind of fishing gear.</summary>
-    public enum TutorialKind : byte { Rods, Net, Line, Squid, Ring, Trawl, Shrimp, Crab, Tuna }
+    /// <summary>One lesson for each kind of gear. Finished ones are saved by number, so add new ones at the end.</summary>
+    public enum TutorialKind : byte { Rods, Net, Line, Squid, Ring, Trawl, Shrimp, Crab, Tuna, Ice }
 
     /// <summary>One thing the player does in a tutorial.</summary>
     public sealed class TutorialStep

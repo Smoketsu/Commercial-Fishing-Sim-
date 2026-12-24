@@ -407,9 +407,10 @@ namespace Minnow
                     LessonBoard("Ring net tutorial",TutorialKind.Ring);
                     LessonBoard("Trawl tutorial",TutorialKind.Trawl);
                     LessonBoard("Shrimp tutorial",TutorialKind.Shrimp);break;
+                case "ICE STRAIT":LessonBoard("Tutorial",TutorialKind.Ice);break;
                 case "NORTHBOUND":LessonBoard("Tutorial",TutorialKind.Crab);break;
             }
-            if(Press("Start",lesson.name=="ICE STRAIT"?MenuLook.Orange:(Color?)null))Begin(host);
+            if(Press("Start"))Begin(host);
             if(lesson.name=="ICE STRAIT")
             {
                 if(Press("Start on the Blue Heron"))Begin(()=>HostIceTrial(Boat.BlueHeron));
