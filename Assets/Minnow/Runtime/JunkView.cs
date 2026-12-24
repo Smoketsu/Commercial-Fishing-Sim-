@@ -9,6 +9,7 @@ namespace Minnow
     // Simple shapes built in code stand in for every detailed model that the scene lacks.
     sealed class JunkView
     {
+        static readonly float[] Lids={235,255,200,225};      // How far the lid of each kind opens, degrees. Its far end then rests on the deck.
         const int Pieces=8;                                  // Straight pieces of the rope.
         const float Swing=.7f;                               // Seconds from the water to the deck.
         const float Grown=1.6f;                              // Times its size that the flag is drawn from 70 m away, so that somebody can spot it.
@@ -219,7 +220,8 @@ namespace Minnow
                 if(!on)continue;
                 kinds[i].SetPositionAndRotation(At,turn);kinds[i].localScale=Vector3.one*size;
                 float open=j.Phase==JunkPhase.Opened?Mathf.Min(1,age*5):0; // How far the lid is thrown back.
-                lids[i].localRotation=Quaternion.Euler(-205*open-(j.Phase==JunkPhase.Aboard?j.Hits*1.5f:0),0,0);
+                lids[i].localRotation=Quaternion.Euler(-Lids[i]*open-(j.Phase==JunkPhase.Aboard?j.Hits*1.5f:0),0,0);
+                if(i==(int)JunkKind.Barrel)lids[i].localPosition=new Vector3(0,.9f-.22f*open,-.35f-.01f*open); // Too short to reach the deck from the rim, so it slides down and leans on the barrel.
             }
             flag.gameObject.SetActive(there && !deck);
             var away=At-eye;away.y=0;                        // The cloth keeps its broad side to whoever looks, and flaps.
