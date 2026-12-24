@@ -66,6 +66,8 @@ namespace Minnow
         float taking;                                            // How far that hand has gone there, 0 to 1, for one frame. 0 otherwise.
         readonly bool[] holding=new bool[2];                     // Hands closed round a bar this frame, left then right.
         readonly Vector3[] bar=new Vector3[2],wrap=new Vector3[2],thumbway=new Vector3[2]; // Middle of what each of them holds, then the ways its fingers and its thumb point. All in the world.
+        bool drinking;                                           // The right hand holds a can, for one frame.
+        Vector3 canWrist,canWay,canPalm;                         // Where that wrist is, along its fingers, and out of its palm, all in the world.
         bool frozen;                                             // Freezing spray has caked on.
         float squat=1;                                           // How deep this body crouches: its hip height against .8 metre, and less for short legs, which would fold their knees above the hips.
 
@@ -224,6 +226,23 @@ namespace Minnow
         // Closes a hand round a bar, such as a rod or a crank's knob, so that the bar runs through the fist. side: 0 left, 1 right.
         // point: the middle of the grip. fingers: the way they reach across the bar. thumb: along the bar, on the thumb's side. All in the world. Lasts one frame.
         public void Grasp(int side,Vector3 point,Vector3 fingers,Vector3 thumb){holding[side]=true;bar[side]=point;wrap[side]=fingers;thumbway[side]=thumb;}
+        public bool Busy=>playSign!=HandSign.None || taking>0 && taker==1 || holding[1]; // The right hand has something else to do this frame.
+        // The right hand holds can, low on its side so that the label shows, and drinks from it.
+        // sip: 0 between sips, 1 with its lid at the mouth. Lasts one frame.
+        public void Drink(Transform can,float sip)
+        {
+            const float Big=1.5f;                                // Drawn this much larger than life, because these gloves are too.
+            var turn=transform.rotation*Quaternion.Euler(-65*sip,0,0); // Tips the lid toward the face.
+            Vector3 up=turn*Vector3.up,mouth=(lips[0].position+lips[1].position)*.5f; // up: from the can's middle to its lid.
+            var drunk=mouth-up*(.075f*Big)+transform.rotation*new Vector3(0,-.01f,.035f); // Middle of the can with its lid at the lips.
+            float chin=transform.parent.InverseTransformPoint(mouth).y-.21f; // Height between sips on a short body, so that it isn't beside the face.
+            var rest=transform.parent.TransformPoint(.21f,Mathf.Min(1.12f,chin),.36f); // Where it is between sips.
+            can.localScale=Vector3.one*Big;
+            can.SetPositionAndRotation(Vector3.Lerp(rest,drunk,sip),turn);
+            drinking=true;
+            canWay=turn*new Vector3(-.25f,0,1).normalized;canPalm=turn*new Vector3(-1,0,-.25f).normalized;
+            canWrist=can.position-up*.075f-canWay*.09f-canPalm*.075f; // Below its middle, behind it and to its right, metres.
+        }
         // amount: 0 dry, 1 just out of the water.
         public void Wet(float amount)=>wet=amount;
         // Icicles and a cold look for freezing spray.
@@ -259,7 +278,7 @@ namespace Minnow
             for(int side=0;side<2;side++){Leg(side);Arm(side);}
             Expression();
             Soak();
-            stroke=false;playSign=HandSign.None;taking=0;holding[0]=holding[1]=false;
+            stroke=drinking=false;playSign=HandSign.None;taking=0;holding[0]=holding[1]=false;
         }
 
         // axis: in the model's own frame, x right and z forward. angle: degrees.
@@ -302,7 +321,14 @@ namespace Minnow
             var box=shoulders[side];
             Vector3 way,face;                                    // Along the fingers and out of the palm, in the model's own frame.
             float curl;
-            if(stroke)
+            if(drinking && side==1)
+            {
+                limb.Upper.position+=transform.TransformVector(new Vector3(.02f,0,.05f)); // The shoulder rolls forward, as below.
+                Reach(limb,transform.InverseTransformPoint(canWrist),new Vector3(.75f,-.45f,-.6f),0,Stretch);
+                way=transform.InverseTransformDirection(canWay);face=transform.InverseTransformDirection(canPalm);
+                curl=grip[side]=.6f;                             // Fingers round the can, not a fist.
+            }
+            else if(stroke)
             {
                 var hand=strokes[side];
                 var wrist=transform.InverseTransformPoint(strokeEye+strokeBasis*hand.Wrist.U());
