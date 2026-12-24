@@ -26,7 +26,7 @@ One or two of the crew trail a lure behind the boat on the way out. It could be 
 | --- | --- |
 | [Trail.cs](../Assets/Minnow/Core/Trail.cs) | Rules: lanes, fish, bites, yanks and prizes |
 | [SeaTrial.Trail.cs](../Assets/Minnow/Runtime/SeaTrial.Trail.cs) | Keys, prompts, sounds, words and the player's own hands |
-| [TrailView.cs](../Assets/Minnow/Runtime/TrailView.cs) | Draws rod, line, lure, fish, catch and bucket. A detailed model takes the place of the simple shapes when `ShipView.GearNames` and the scene have it: `TrollingRod` with its children `Joint1` to `Joint4`, `TrollingLure`, `SeaBoot`, `Underpants`, `JunkFlamingo` and `Porbeagle` |
+| [TrailView.cs](../Assets/Minnow/Runtime/TrailView.cs) | Draws rod, line, lure, fish, catch and bucket. A detailed model takes the place of the simple shapes when `ShipView.GearNames` and the scene have it: `TrollingRod` with its children `Joint1` to `Joint4`, `TrollingLure`, `SeaBoot`, `Underpants`, `JunkFlamingo`, `Porbeagle`, and `CatchBucket` with its child `Handle` |
 | [Watch.cs](../Assets/Minnow/Core/Watch.cs) | `ActionKey.Trail` starts, `ActionKey.Flamingo` swaps the lure for the flamingo or back, and `ActionKey.Use` leaves. `FlamingoFree`: it stands on the roof, and pranks are on |
 
 ### Rules, in `Trail`
