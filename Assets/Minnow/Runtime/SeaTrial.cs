@@ -534,17 +534,17 @@ namespace Minnow
             else if(!net.IsServer)ocean.Follow(Mathf.LerpUnclamped(shownFrom.OceanTime,to.OceanTime,alpha),false);
             Sailor self=net.IsServer || predicted.Mode==Mode.Held ? display.Get(Me) : predicted;
             if (self.Id==0) {if(ocean.contact)ocean.contact.Clear();strikeWave?.Hide();return;}
+            // Snapshot.Blend only interpolates position and rotation. Keep point
+            // velocities on this same clock without altering crew prediction.
+            var a=shownFrom.Hull;var b=to.Hull;
+            float known=Mathf.Min(alpha,1); // While an update is late, keep the last speeds the host sent.
+            var contactFrame=new Frame(display.Hull.Origin,display.Hull.Rotation,
+                V.Lerp(a.Velocity,b.Velocity,known),V.Lerp(a.Angular,b.Angular,known),
+                V.Lerp(a.Centre,b.Centre,known));
             if(ocean.contact && display.DayClock>=0 && !stalled)
             {
                 float clock=(shownFrom.Tick+(to.Tick-shownFrom.Tick)*alpha)*Motor.Dt;
                 float gas=Mathf.Lerp(shownFrom.Throttle,to.Throttle,alpha);
-                // Snapshot.Blend only interpolates position and rotation. Keep point
-                // velocities on this same clock without altering crew prediction.
-                var a=shownFrom.Hull;var b=to.Hull;
-                float known=Mathf.Min(alpha,1); // While an update is late, keep the last speeds the host sent.
-                var contactFrame=new Frame(display.Hull.Origin,display.Hull.Rotation,
-                    V.Lerp(a.Velocity,b.Velocity,known),V.Lerp(a.Angular,b.Angular,known),
-                    V.Lerp(a.Centre,b.Centre,known));
                 ocean.contact.Show(contactFrame,display.Epoch,clock,gas,eyes,
                     display.Risk.Alert || display.Risk.Water.Alarm || display.Risk.Storm);
             }
@@ -565,6 +565,7 @@ namespace Minnow
             Tipsy(self);
             DressCrew();
             view.Show(display,Me,exterior,self);
+            ShowLoose(contactFrame,stalled);
             ShowSlap();
             ShowPresence();
             view.Mooring(latest.DayClock<0 || board!=null && board.Tied,latest.DayClock<0);

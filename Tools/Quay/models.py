@@ -3422,10 +3422,9 @@ def front(x, y, z, high, wide, handle=None):
 
 
 def mug(x, y, z, code, turn=0.0):
-    """Enamel mug, half full of coffee. x, y, z: middle of its foot. code: colour. turn: heading of the handle, radians."""
+    """Empty enamel mug. x, y, z: middle of its foot. code: colour. turn: heading of the handle, radians."""
     coat = plain(code, .25, 12, .0002, .25, f"mug {code:x}")
-    turned(coat, (x, y, z), [(.036, 0), (.042, .004), (.043, .095), (.0445, .1), (.041, .1), (.039, .094), (.038, .065)], 22)
-    turned(plain(0x24140b, .12, 6, .0001, .1, "coffee"), (x, y + .064, z), [(.0385, 0), (0, .001)], 18)
+    turned(coat, (x, y, z), [(0, 0), (.036, 0), (.042, .004), (.043, .095), (.0445, .1), (.041, .1), (.039, .094), (.037, .008), (0, .006)], 22)
     c, s = math.cos(turn), math.sin(turn)
     tube(coat, [(x + c * q, y + h, z + s * q) for q, h in ((.042, .08), (.06, .08), (.071, .066), (.071, .04), (.06, .026), (.041, .024))], .0062, 7)
 
@@ -3438,7 +3437,7 @@ def saucer(x, y, z, r=.112):
 
 
 def ShipDinette():
-    """Mess table with its two benches. Origin: floor under the table's middle. The table's top is 1.02 up."""
+    """Mess table with its two benches. What is laid on it is loose, see LooseGear. Origin: floor under the table's middle. The table's top is 1.02 up."""
     hide, cord_ = leather(0x1f5a4e, "mess green"), plain(0x173f38, .5, 90, .0004, .4, "mess piping")
     brass, iron = steel(0x9b6a35, .25, .2, rough=.3, name="old brass"), steel(None, .6, .8)
     navy = steel(0x26343b, .3, .4, name="slate")
@@ -3479,15 +3478,6 @@ def ShipDinette():
         for i in range(6):
             t = i * math.tau / 6
             bolt(iron, x + .14 * math.cos(t), .012, .14 * math.sin(t), .009, "y", .009)
-    for x in (-.68, -.07, .54):
-        for z in (-.2, .2):
-            saucer(x, 1.014, z)
-            steel_ = stainless()                             # fork and knife beside it
-            for a, wide in ((-.135, .02), (.135, .015)):
-                box(steel_, x + a, 1.0165, z - .015 * (1 if z > 0 else -1), .008, .003, .17, .001)
-                box(steel_, x + a, 1.0165, z - .085 * (1 if z > 0 else -1), wide, .003, .055, .001)
-    for x, z, code, turn in ((-.47, -.3, 0x27343d, 2.2), (-.3, .02, 0xb93020, .6), (.27, .3, 0xe6e1d2, 4), (-.86, .3, 0xe6e1d2, 1), (.76, -.31, 0x2f7f92, 5)):
-        mug(x, 1.014, z, code, turn)
 
 
 def ShipGalley():
@@ -3553,8 +3543,6 @@ def ShipGalley():
     turned(black, (.33, 1.214, .68), [(.008, 0), (.016, .01), (.012, .022), (0, .026)], 14)
     rod(enamel(0x9b2a1c), (.4, 1.1, .74), (.49, 1.185, .815), .02, .011, 12)
     tube(black, bend([(.27, 1.18, .63), (.25, 1.27, .614), (.33, 1.315, .68), (.41, 1.27, .746), (.39, 1.18, .73)], 4), .008, 7)
-    for i in range(5):                                       # stack of plates
-        saucer(.35, 1.019 + .011 * i, 1.05)
     # Hood over the cooker, y 1.75 to 2.1
     base, high = [(.03, -.31), (.7, -.31), (.7, 1.18), (.03, 1.18)], [(.03, -.18), (.4, -.18), (.4, 1.05), (.03, 1.05)]
     points = [at(x, 1.83, z) for x, z in base] + [at(x, 2.1, z) for x, z in high]
@@ -4080,7 +4068,7 @@ def BridgeConsole():
 
 
 def BridgeOutfit():
-    """Loose gear and hung gear of the bridge: cases of the overhead screens with their arms and wiring, radio handsets, a telephone, papers, mugs,
+    """Loose gear and hung gear of the bridge: cases of the overhead screens with their arms and wiring, radio handsets, a telephone, papers,
     a hand radio charger, an extinguisher and a clock."""
     black, tin, white = plain(0x14181a, .42, 60, .0002, .25, "screen case"), stainless(), plain(0xe9e6dc, .4, 30, .0002, .3, "phone")
     wire = plain(0x101314, .6, 40, .0002, .3, "wire")
@@ -4120,17 +4108,11 @@ def BridgeOutfit():
         plaque(plain(0x8f938c, .5, 30, .0002, .3), (2.329 - .014 * (i % 3), 1.47 - .016 * (i // 3), 3.232), r, u, .01, .01, 0, .003)
     coil = bend([(2.37, 1.31, 3.23), (2.37, 1.12, 3.2), (2.34, 1.05, 3.21), (2.32, 1.16, 3.24), (2.32, 1.3, 3.25)], 22)
     tube(white, [(p[0] + .008 * math.cos(i * 2.1), p[1], p[2] + .008 * math.sin(i * 2.1)) for i, p in enumerate(coil)], .003, 5)
-    # Papers and mugs
+    # Papers that are stuck on. The logbook, mugs and flask are loose, see LooseGear
     card = plain(0xe8e4d6, .85, 60, .0002, .2, "paper")
-    picture("papers.png", (.75, .8325, 2.75), (.2, 0, .02), (-.027, 0, .27), (0, 0, .25, 1), .85, .012, card)          # logbook, open on the wing
     picture("papers.png", (.16, 1.35, 3.388), (.13, 0, 0), (0, .175, 0), (.25, 0, .4998, 1), .85)                                                                           # tide table, taped to the window
     picture("papers.png", (.0215, .955, .36), (0, .003, .075), (0, .1, -.003), (.5, 0, .7498, 1), .85)                                                                       # note stuck on the dash
     picture("papers.png", (-.02, 1.218, .5), (.0, 0, .1), (-.03, .13, 0), (.75, 0, 1, 1), .5, .002, card)                                                                    # snapshot that leans on the dash
-    rod(plain(0xc98a1c, .35, 20, .0002, .2), (.74, .839, 2.86), (.84, .839, 2.97), .0036, n=6)
-    mug(.34, .82, 2.86, 0x2f6f7a, 2.2)
-    mug(2.55, .82, 2.9, 0xa33a26, .6)
-    turned(plain(0x2d5a46, .35, 30, .0002, .25, "flask"), (.24, .82, 2.98), [(.044, 0), (.046, .01), (.046, .2), (.036, .225), (.036, .23)], 24)
-    turned(tin, (.24, 1.05, 2.98), [(.038, 0), (.038, .05), (.03, .058), (0, .06)], 24)
     box(black, .5, .85, 2.93, .17, .06, .1, .01)             # charger with two hand radios
     for i, x in enumerate((.46, .54)):
         box(plain(0x20272a, .5, 60, .0004, .3), x, .93, 2.93, .056, .13, .038, .008)
@@ -4154,6 +4136,48 @@ def BridgeOutfit():
             box(black, *q, .004, .012 if i % 3 else .018, .001, 0, (math.degrees(t), "z"))
         for t, far in ((2.4, .036), (4.0, .054)):
             rod(black, (x, 2.3, 3.25), (x + far * math.sin(t), 2.3 + far * math.cos(t), 3.25), .0022, n=5)
+
+
+def loose(name, x, make, *things):
+    """One part of LooseGear, which the game moves by itself. name: its name there. x: where it is baked, apart from the others, metres.
+    make, things: function that builds it on the middle of its foot, and what that function needs after x, y, z."""
+    old = set(bpy.data.objects)
+    make(x, 0, 0, *things)
+    pieces = [o for o in bpy.data.objects if o not in old]
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in pieces:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = pieces[0]
+    bpy.ops.object.convert(target="MESH")                    # bevels become real edges
+    bpy.ops.object.join()
+    whole = bpy.context.view_layer.objects.active
+    foot = Matrix.Translation(at(x, 0, 0))
+    whole.data.transform(foot.inverted() @ whole.matrix_world)
+    whole.matrix_world = foot                                # its origin is the middle of its foot
+    whole.name = "Move_" + name
+
+
+def LooseGear():
+    """Small things that slide and fall in a storm, side by side. LooseProps.cs has their sizes and places, LooseView.cs draws them.
+    The logbook is the model itself, and everything else is a part of it with its origin under its middle. Handles point to +x, tips and tops of pages to +z."""
+    card, tin = plain(0xe8e4d6, .85, 60, .0002, .2, "paper"), stainless()
+    picture("papers.png", (-.1, .0125, -.135), (.2, 0, 0), (0, 0, .27), (0, 0, .25, 1), .85, .012, card)
+
+    def flask(x, y, z):
+        turned(plain(0x2d5a46, .35, 30, .0002, .25, "flask"), (x, y, z), [(0, 0), (.044, 0), (.046, .01), (.046, .2), (.036, .225), (.036, .23)], 24)
+        turned(tin, (x, y + .23, z), [(.038, 0), (.038, .05), (.03, .058), (0, .06)], 24)
+
+    def cutlery(x, y, z, wide):                              # wide: of the fork's tines or the knife's blade
+        box(tin, x, y + .0015, z, .008, .003, .17, .001)
+        box(tin, x, y + .0015, z + .07, wide, .003, .055, .001)
+    for i, (name, code) in enumerate((("MugRed", 0xb93020), ("MugCream", 0xe6e1d2), ("MugTeal", 0x2f7f92), ("MugSlate", 0x27343d))):
+        loose(name, .3 + .2 * i, mug, code)
+    loose("Coffee", 1.1, lambda x, y, z: turned(plain(0x24140b, .12, 6, .0001, .1, "coffee"), (x, y + .064, z), [(.0385, 0), (0, .001)], 18))
+    loose("Plate", 1.4, saucer)
+    loose("Flask", 1.7, flask)
+    loose("Fork", 1.9, cutlery, .02)
+    loose("Knife", 2.0, cutlery, .015)
+    loose("Pencil", 2.1, lambda x, y, z: rod(plain(0xc98a1c, .35, 20, .0002, .2), (x, y + .0036, z - .074), (x, y + .0036, z + .074), .0036, n=6))
 
 
 BUDGET = {                                                   # texture width in the game, triangles allowed
@@ -4182,7 +4206,7 @@ BUDGET = {                                                   # texture width in 
     "ShipCrane": (2048, 26000), "ShipHauler": (2048, 20000), "ShipLanding": (1024, 12000), "ShipRack": (2048, 16000),
     "ShipDinette": (2048, 24000), "ShipGalley": (2048, 24000), "ShipChair": (1024, 14000), "ShipSettee": (1024, 9000), "ShipChartTable": (2048, 14000), "ShipEngineEnd": (2048, 24000),
     "BridgeLining": (2048, 16000), "BridgeFloor": (2048, 2000), "BridgeConsole": (2048, 24000), "BridgeOutfit": (2048, 24000), "BridgeGlow": (2048, 1200),
-    "ShipPotLine": (1024, 8000), "ShipPorthole": (512, 5000),
+    "LooseGear": (1024, 5000), "ShipPotLine": (1024, 8000), "ShipPorthole": (512, 5000),
     "MinnowMast": (2048, 30000), "MinnowWindlass": (1024, 14000), "MinnowRing": (512, 4500),
     "Lighthouse": (2048, 16000), "LightStore": (1024, 3000),
     **{f"House{size}{coat}": (1024, 6000) for size in ("Low", "Tall") for coat in ("Red", "Cedar", "Slate", "Pale")},
