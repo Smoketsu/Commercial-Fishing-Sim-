@@ -35,12 +35,13 @@ A quick count over a grid of open water put gulls in view in 32 to 74 percent of
 | Variable | Value | Meaning |
 | --- | --- | --- |
 | `Life` | 4500 | Ticks of 1/50 second that a flock stays on the chart |
-| `Climb`, `Ladder` | 1.1, 0.7 | Seconds to get up, and the share of them spent on the ladder |
+| `Climb`, `Ladder` | 1.1 (Northbound 1.6), 0.7 | Seconds to get up, and the share of them spent on the ladder |
 | `Rest` | 25 | Ticks after climbing down before someone can climb again, so a second press of E does nothing |
 | `Aim`, `Slack` | 1.8, 6 | Degrees from the middle of the view that count as looking at a flock, and what the host allows on top because a click arrives late |
 | `Width` | worked out | `Aim`, or more for a flock so close that its gulls circle wider than that |
 | `Top` | 2.61, 3.63, 5.93 | Height of the roof of Tin Minnow, the Blue Heron and the Northbound, metres above the deck. |
-| `Foot`, `Edge`, `Seat` | per boat | Where the ladder stands, where it meets the roof, and the two seats, deck metres |
+| `Foot`, `Edge`, `Seat` | per boat | Where the ladder stands, where it meets the roof, and the two seats, deck metres. The Northbound's seats are at the sides of her roof, where the mast and its boards cover about a quarter of the view ahead instead of nearly all of it |
+| `bend` | (-0.4, 5.93, -14.75) | The turn on the way to the Northbound's port seat, between her searchlight and her funnel |
 | `Prompt` | text | What the ladder offers |
 
 ### A lookout's borrowed `Sailor` fields
@@ -73,7 +74,7 @@ A quick count over a grid of open water put gulls in view in 32 to 74 percent of
 | `birdsSeen`, `birdsShared`, `birdsEpoch` | | Last state received, last change sent, and the trip it is for |
 | `glass`, `glassMask` | | Whether the binoculars are up, and the dark round them |
 | `chart.Birds`, `chart.BirdTick` | | The flocks and the time now, for the chart |
-| `Protocol` | 346, commercial 347, test company 350, practices 348 to 355 | Everybody needs the same build |
+| `Protocol` | 398, commercial 399, test company 402, practices 400 to 408 | Everybody needs the same build |
 
 ## Later
 

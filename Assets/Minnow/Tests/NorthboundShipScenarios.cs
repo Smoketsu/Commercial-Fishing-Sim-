@@ -57,6 +57,16 @@ namespace Minnow
             Reach("the foredeck",new V(0,NorthboundHull.Fore,13),.4f);Reach("the engine room",NorthboundHull.Service,.4f);
             foreach(var f in new[]{Fixture.Helm,Fixture.Chart,Fixture.Lamp,Fixture.Ring,Fixture.Hatch})
                 Check(floor.Any(p=>Deck.Nearby(p,Mode.Deck,0)==f),"no way to the "+f);
+            // The sea is hidden from an eye in her closed rooms only, and that eye is always inside the walls that show it again in doors and windows.
+            foreach(var p in floor)
+            {
+                if(NorthboundHull.InHold(p))continue; // There it is hidden by the feet.
+                var eye=p+V.UnitY*1.62f;bool room=NorthboundHull.Room(eye);
+                Check(!room || NorthboundHull.Indoors(p),"sea hidden on deck at "+p);
+                Check(room || !NorthboundHull.Indoors(p+V.UnitZ*.4f) || !NorthboundHull.Indoors(p-V.UnitZ*.4f),"sea shown in a room at "+p); // A doorway is neither.
+                float z=eye.Z+NorthboundHull.Mid;var w=NorthboundHull.SeaWalls;int box=z<20?0:1; // House or forecastle.
+                Check(!room || eye.X>w[box,0]+.2f && eye.X<w[box,1]-.2f && z>w[box,2]+.2f && z<w[box,3]-.2f && eye.Y>w[box,4] && eye.Y<w[box,5],"eye outside the sea walls at "+p);
+            }
             Check(floor.Any(p=>(Danger.Nearby(p)&1)!=0) && floor.Any(p=>(Danger.Nearby(p)&2)!=0),"both seams can be reached");
             void Stands(string what,V p)=>Check(!Deck.Blocked(p,1.78f,0) && MathF.Abs(Deck.Floor(p)-p.Y)<.01f,"nobody can stand at "+what);
             for(int i=0;i<6;i++)Stands("spawn "+i,Deck.Spawn(i));
@@ -76,6 +86,9 @@ namespace Minnow
             }
             Climb(new V(-1.66f,0,9.3f-17),new V(-1.66f,NorthboundHull.Bridge,5.8f-17));
             Climb(new V(-1.66f,NorthboundHull.Bridge,5.8f-17),new V(-1.66f,0,9.3f-17));
+            // The wing console on the bridge is solid, and the way past it to the wheel and the chart table is open.
+            Check(NorthboundHull.Stops(new V(2.9f,NorthboundHull.Bridge,8-17)),"Wing console is solid");
+            for(float z=6;z<9;z+=.1f)Check(!NorthboundHull.Stops(new V(1.7f,NorthboundHull.Bridge,z-17)),$"Clear beside the wing console at {z:F1}");
             Climb(new V(-1.68f,0,6.1f-17),new V(-1.68f,NorthboundHull.Low,9.2f-17));
             Climb(new V(-1.6f,NorthboundHull.Low,30-17),new V(-1.6f,0,26.7f-17));
         });
@@ -279,7 +292,7 @@ namespace Minnow
             bool Commit(CargoItem[] crab)=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,crab);
             Check(ship.Stow(Commit) && !ship.Stow(Commit) && hold.Aboard==20 && hold.Used==0,"booked once, without using a box place");
             var lot=hold.Batches(t.W.Fishing.Hold.Clock).Single();
-            Check(lot.Cents==25000 && lot.Count==20 && lot.Grams==100000 && lot.Slot==22,"a full basket is worth $250");
+            Check(lot.Cents==25000 && lot.Count==20 && lot.Grams==20*600 && lot.Kind==MarketFish.JonahCrab && lot.Slot==22,"a full basket is worth $250");
             // The poor pot.
             t.Hull=Ship(home+new V(0,0,-60));t.Run(20);
             t.Stand(1,NorthboundHull.Brake);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift the poor pot after a miss",700);
@@ -590,7 +603,7 @@ namespace Minnow
                     PortCodec.ReadReport(PortCodec.Report(p.Book)).Trade.Owns(Installation.Northbound),"she survives a reload, and guests see her");
                 Check(p.Depart(1,p.Book.Revision),"first trip aboard her "+p.Error);
                 var f=default(Fishery);
-                CargoItem[] Basket(int id,int well,int lost)=>Enumerable.Range(0,20).Select(n=>new CargoItem(id,n,id,n,MarketFish.KingCrab,0,
+                CargoItem[] Basket(int id,int well,int lost)=>Enumerable.Range(0,20).Select(n=>new CargoItem(id,n,id,n,MarketFish.JonahCrab,0,
                     NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,lost)).ToArray();
                 bool Land(CargoItem[] c)=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref f,c);
                 Check(!Land(Basket(101,4,-1)) && Land(Basket(101,3,-1)) && !Land(Basket(102,3,-1)) && Land(Basket(102,0,-1)) && Land(Basket(102,0,0)),
@@ -625,16 +638,16 @@ namespace Minnow
                 Check(!p.Book.Testing && Buy() && p.Book.Cash==paid-price && !Buy(),"bought once in the normal shop");
                 p=Open(file); // Everything after this comes from the save.
                 Check(p.Book.Trade.Owns(Installation.Northbound) && p.Book.Trade.Capacity==20,"hers after a reload");
-                int offer=Array.FindIndex(p.Book.Offers(),c=>c.Fish==MarketFish.KingCrab && p.Book.Equipped(c));
+                int offer=Array.FindIndex(p.Book.Offers(),c=>c.Fish==MarketFish.JonahCrab && p.Book.Equipped(c));
                 Check(offer>=0,"a crab contract to sign");
                 int period=p.Book.Period+1,cash=p.Book.Cash,days=0;
                 do
                 {
-                    Check(p.Depart(1,p.Book.Revision,offer) && p.Book.Contract.Fish==MarketFish.KingCrab,"sails for crab");
+                    Check(p.Depart(1,p.Book.Revision,offer) && p.Book.Contract.Fish==MarketFish.JonahCrab,"sails for crab");
                     var hold=default(Fishery); // The live catch of this day.
                     for(int well=0;well<4;well++)
                         Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref hold,Enumerable.Range(0,20).Select(n=>new CargoItem(101+well,n,101+well,n,
-                            MarketFish.KingCrab,0,NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,-1)).ToArray()),"basket "+well);
+                            MarketFish.JonahCrab,0,NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,-1)).ToArray()),"basket "+well);
                     ReturnToBuyer(p);
                     Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),hold) && p.Pay(1,p.Book.Revision,new[]{0,0}),"day sold and paid");
                     days++;

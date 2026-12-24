@@ -57,8 +57,8 @@ In the company game the contract picks the region. The host switches as the trip
 
 ## Needle Sound
 
-- Cod and halibut, so it is offered from contract three to companies that own the longline kit or can buy it. The Blue Heron's net cannot catch either fish, so her crews are not sent here.
-- Three cod grounds and two halibut grounds. The nearest cod are 190 m from the quay, and the nearest halibut 730 m, which is under three minutes at 4.6 m/s. Mackerel for the rods sit beside them. `Share` is 90, worked out from the chart, not measured with players.
+- Cod only, so it is offered from contract three to companies that own the longline kit or can buy it. The Blue Heron's net cannot catch them, so her crews are not sent here.
+- Five cod grounds. The nearest is 190 m from the quay. Three of them also have a few halibut, which are protected here and go back alive, see [Fish places](Fish-Places.md). Mackerel for the rods sit beside them. `Share` is 90, worked out from the chart, not measured with players.
 - A scripted crew sets and hauls one line on every ground in `Tools/Longline`.
 - The map is data: [NeedleSound.cs](../Assets/Minnow/Core/NeedleSound.cs) lists coasts, needles and grounds, and [ChartedWater.cs](../Assets/Minnow/Core/ChartedWater.cs) turns any such list into water. A new region can use it instead of writing its own water.
 - [NeedleArt.cs](../Assets/Minnow/Core/NeedleArt.cs) builds the cliffs, needles, lighthouse and works from the same map, so scenery and shore cannot drift apart. Dark columns that lean, curve and break off fill the lower half of the two harbor walls. Heavy rough rock hangs over them, with bays, three sea caves and grass on top. Farther out, columns form a lower band, as on Staffa. Other stretches and the island are steep, bare brown rock, broken into slabs and ledges under a grass cap, as on Heimaey. On the mainland that rock steps back in bays with beaches or low rock at the foot, and three deep gullies cut it from top to bottom. The charted shore stays where it was, and every loose stone lies fully inside it. The needles have ledges, clefts and bird stains, after Stac Lee and Súlnasker, and the birds around them are still scenery. The whole coast is 398,000 triangles; keep it under 400,000. The columns have a fixed share, and loose rocks fill whatever is left, so detail added elsewhere leaves fewer of them. The same file paints its 32 surfaces, which are baked when the scene is generated, so **generate the scene again** or the coast stays plain grey. Astra designed the coast, working from photos of both places.
@@ -80,7 +80,7 @@ The herring grounds of Gull Inlet are stocked on trips with Tin Minnow's net and
 
 Signing a contract fits the kit its fish needs, when the company owns it: the net for herring, the longline for cod and halibut. The captain can change it at the desk between days, and that pick lasts until the contract ends. A reload forgets the pick, so the desk also offers the change before a day is replayed.
 
-A [squid](Squid.md) contract always goes out at night on Tin Minnow with the jigging gear, so there is no kit to pick (`JigNext`). It is not offered to a company with a bigger boat.
+A [squid](Squid.md) contract always goes out at night on Tin Minnow with the jigging gear, and a [tuna](Tuna.md) contract by day with the heavy rods, so there is no kit to pick (`OwnGear`). Neither is offered to a company with a bigger boat.
 
 ## Add a catch
 
@@ -186,12 +186,15 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `CatchPlan` | Dollars a day | From |
 | --- | --- | --- |
 | Rods, mackerel | 600 | Six boxes of four at $25 |
+| Rods, pollock | 600 | The same boxes and price as mackerel. An estimate, because a pollock takes longer |
 | Net, herring | 900 | Two full sets of 12 at $37.50 |
 | Longline kit, cod or halibut | 640 | An estimate. The scripted crew landed 15 fish in six sets, so two boxes of cod and four of rod fish |
 | Blue Heron, mackerel | 1,200 | Twelve boxes |
+| Blue Heron, pollock | 1,200 | Twelve boxes |
 | Blue Heron, herring | 1,800 | Twelve boxes |
-| Northbound, king crab | 1,000 | Four live baskets of 20 at $12.50 |
+| Northbound, king crab or Jonah crab | 1,000 | Four live baskets of 20 at $12.50 |
 | Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
+| Tuna rods and harpoon, tuna | 600 | One fish. A scripted crew of four lands $720 a day in 14 minutes |
 | Jig lines at night, squid | 600 | A scripted crew of four lands $900 in 14 minutes and never misses, so a real one is given less |
 
 | `TripWeather` | Meaning |

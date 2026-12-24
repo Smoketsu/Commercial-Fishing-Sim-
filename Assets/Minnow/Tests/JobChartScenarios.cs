@@ -25,17 +25,17 @@ namespace Minnow
                         Check(Soundings.Depth(spot.Point)>9,$"{spot.Name} is too shallow for {tag}");
                         // How the generator writes the target must not move the ground.
                         Check(JobChart.Pick(new Contract(place.Id,fish,days,0,sky,ThreatKind.None)).Value.Point==spot.Point,"target moved "+tag);
-                        if(fish==MarketFish.KingCrab){Check(CrabGround.All.Any(g=>g.Point==spot.Point),"crab ground");continue;}
-                        var kind=fish==MarketFish.Squid?SquidGround.Kind:fish==MarketFish.Shrimp?ShrimpGround.Kind:fish==MarketFish.Mackerel?StockKind.Mackerel:fish==MarketFish.Herring?StockKind.Herring:fish==MarketFish.Cod?StockKind.Cod:StockKind.Halibut;
+                        if(CommercialHold.Live(fish)){Check(CrabGround.All.Any(g=>g.Point==spot.Point),"crab ground");continue;}
+                        var kind=fish==MarketFish.Tuna?TunaGround.Kind:fish==MarketFish.Salmon?SalmonRun.Kind:fish==MarketFish.Squid?SquidGround.Kind:fish==MarketFish.Shrimp?ShrimpGround.Kind:fish==MarketFish.Mackerel?StockKind.Mackerel:fish==MarketFish.Pollock?StockKind.Pollock:fish==MarketFish.Herring?StockKind.Herring:fish==MarketFish.Cod?StockKind.Cod:StockKind.Halibut;
                         const int days20=20; // Real days to count over.
                         float near=0;        // Fish of that kind within 60 m of the ground, all days together.
                         for(int seed=0;seed<days20;seed++)
                         {
-                            var sea=place.Id!=RegionId.GullInlet?Region.Water.Open(seed):fish==MarketFish.Herring?Population.WithHerring(seed):fish==MarketFish.Shrimp?new Population(seed).WithShrimp():fish==MarketFish.Squid?new Population(seed).WithSquid():new Population(seed,true);
+                            var sea=place.Id!=RegionId.GullInlet?Region.Water.Open(seed):fish==MarketFish.Herring?Population.WithHerring(seed):fish==MarketFish.Shrimp?new Population(seed).WithShrimp():fish==MarketFish.Squid?new Population(seed).WithSquid():fish==MarketFish.Tuna?new Population(seed).WithTuna():new Population(seed,true);
                             near+=sea.Groups.Skip(1).Where(s=>s.Species==kind && Inlet.Range(s.Center,spot.Point)<60).Sum(s=>s.Stock);
                         }
                         near/=days20;
-                        Check(near>=.7f*spot.Fish && near>=12,$"{spot.Name} promises {spot.Fish:F0} but holds {near:F0} for {tag}");
+                        Check(near>=.7f*spot.Fish && near>=(fish==MarketFish.Tuna?TunaRig.Limit:12),$"{spot.Name} promises {spot.Fish:F0} but holds {near:F0} for {tag}");
                     }
                     Check(used.Count>1 || JobChart.Spots(new Contract(place.Id,fish,2,0,TripWeather.Fair,ThreatKind.None)).Length<3,"every job goes to "+used.First());
                 }
@@ -83,7 +83,7 @@ namespace Minnow
                 }
                 // The course is drawn only where the boat can really go straight: the first job yes, through the needles no.
                 if(place.Id==RegionId.GullInlet && fish==MarketFish.Mackerel)Check(chart.Straight(JobChart.Pick(Contract.Classic(0)).Value.Point),"no course to the first job");
-                if(place.Id==RegionId.NeedleSound && fish==MarketFish.Halibut)Check(!chart.Straight(JobChart.Spots(job).First(s=>s.Name=="Island trench").Point),"a course over a rock");
+                if(place.Id==RegionId.NeedleSound && fish==MarketFish.Cod)Check(!chart.Straight(JobChart.Spots(job).First(s=>s.Name=="Island trench").Point),"a course over a rock");
                 Check(Math.Abs(Red(Harbor.Berth-V.UnitX*45)-0xE8)<12,"no land behind the dock in "+place.Name);
             }
         }

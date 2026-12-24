@@ -358,14 +358,15 @@ namespace Minnow.Editor
                     }
                 });
                 float span=key=="Plating" ? Wide : key==Decking ? DeckWide : 1.85f;
-                float slope=Width/(2000*span);
+                float tall=key=="Plating" ? High : DeckLong;             // Metres from the sheet's bottom to its top.
+                float slope=Width/(2000*span),rise=key=="Plating" || key==Decking ? Height/(2000*tall) : slope; // Relief in mm to steepness, across and up.
                 Parallel.For(0,Height,j=>{
                     for(int i=0;i<Width;i++)
                     {
                         int k=i+j*Width;
                         float dx=relief[Math.Max(k-1,j*Width)]-relief[Math.Min(k+1,(j+1)*Width-1)];
-                        float dy=relief[Math.Max(k-Width,0)]-relief[Math.Min(k+Width,count-1)];
-                        Write(Normal,k,(V.Normalize(new V(dx*slope,dy*slope,1))+V.One)*127.5f,255);
+                        float dy=relief[i+Math.Max(j-1,0)*Width]-relief[i+Math.Min(j+1,Height-1)*Width];
+                        Write(Normal,k,(V.Normalize(new V(dx*slope,dy*rise,1))+V.One)*127.5f,255);
                     }
                 });
             }

@@ -9,6 +9,12 @@ namespace Minnow
     {
         public static readonly Vector3 Valve=new Vector3(-1.2f,-1.35f,19.5f); // Spindle of the return lever, on the live well's rim. NorthboundHull.Valve is where the crew stands for it.
 
+        // Middle of the live chart on the monitor over the windows, model metres, 3 mm in front of BridgeGlow's standby picture there.
+        // Tools/Quay/models.py has the same place as SCREENS["overhead chart"]: turned 8 degrees to starboard and leaning 9 down.
+        static readonly Vector3 overheadOut=new Vector3(.1375f,-.1564f,-.9781f); // From the glass toward the captain.
+        public static readonly Vector3 OverheadChart=new Vector3(-1.12f,5.12f,9.15f)+overheadOut*.003f;
+        public static readonly Quaternion OverheadTurn=Quaternion.LookRotation(-overheadOut);
+
         // Mesh of the model, then the two corners of a box. Triangles of that mesh wholly inside it are left out.
         static readonly (string mesh,Vector3 low,Vector3 high)[] plain=
         {
@@ -46,6 +52,7 @@ namespace Minnow
             ("Live wells",new Vector3(-1.95f,-1.68f,19.63f),new Vector3(-1.12f,-1,19.96f)),                     // Pumps' switch box.
             ("Sorting",new Vector3(.96f,-2.01f,22.31f),new Vector3(1.18f,-1.74f,22.69f)),                       // Receiving rollers' box.
             ("Helm - binnacle",new Vector3(-2.06f,3.97f,9.41f),new Vector3(1.69f,4.017f,9.485f)),               // Buttons under the dials.
+            ("Helm - binnacle",new Vector3(-2.07f,4.03f,9.405f),new Vector3(1.69f,4.245f,9.472f)),              // The five dials.
             ("Helm - steering wheel",new Vector3(-1.49f,3.755f,9.35f),new Vector3(-.53f,3.87f,9.45f)),          // Row of switches.
             ("Helm - steering wheel",new Vector3(.8f,3.76f,9.37f),new Vector3(1.34f,3.86f,9.51f)),              // Knobs for the chart.
             ("Helm - steering wheel",new Vector3(-.2f,3.72f,8.98f),new Vector3(.42f,4.33f,9.48f)),              // Wheel and its shaft.
@@ -56,6 +63,10 @@ namespace Minnow
             ("Bridge",new Vector3(-1.6f,5.37f,9.15f),new Vector3(2.29f,5.57f,9.25f)),                           // Switches over the windows.
             ("Helm - overhead console",Vector3.one*-50,Vector3.one*50),
             ("Bridge outfit",new Vector3(1.49f,5.25f,9.13f),new Vector3(1.6f,5.37f,9.17f)),                     // Lamp of the live wells' pumps.
+            ("Bridge",new Vector3(-2.4f,3.15f,9.45f),new Vector3(3.1f,3.95f,9.499f)),                           // Ribs on the front under the dash.
+            ("Bridge",new Vector3(-2.5f,5.35f,3.8f),new Vector3(-2.15f,5.65f,9.6f)),                            // Lamps on the ceiling.
+            ("Bridge",new Vector3(2.8f,5.35f,3.8f),new Vector3(3.15f,5.65f,9.6f)),
+            ("Bridge outfit",new Vector3(-2.35f,4.5f,9),new Vector3(-1.6f,5.65f,9.65f)),                        // Radios to port, with their microphone.
         };
         // The rope drawn instead: off the drum, straight to the sheave of the block, and over its top.
         public static readonly Vector3[] Lead={new Vector3(3.874f,1.604f,18.67f),new Vector3(4.785f,3.065f,19.33f),
@@ -105,10 +116,19 @@ namespace Minnow
             Put("ShipPorthole",1.625f,1.653f,1.23f);
             Put("ShipDinette",2.23f,0,6.955f,0);
             Put("ShipGalley",2,0,9.87f);
+            Put("BridgeLining",0,3.15f,0,0);
+            Put("BridgeFloor",0,3.15f,0,0);
+            Put("BridgeConsole",0,3.15f,9.45f);
+            Put("BridgeOutfit",0,3.15f,9.45f);
+            Put("BridgeGlow",0,3.15f,9.45f);
+            Put("BridgeGauges",0,3.9f,9.45f);
             Put("ShipChair",.105f,3.15f,8.2f,-90);
             Put("ShipSettee",-2.2f,3.15f,4.25f,0);
             Put("ShipChartTable",2.55f,3.15f,4.68f,180);
             Put("ShipEngineEnd",0,-1.791f,7.37f,-90);
+            Put("BilgePump",-2.42f,-2.85f,1.65f,-90); // In the after port corner, with its hose and pipe.
+            Put("BilgeLines",-2.42f,-2.85f,1.65f,-90);
+            Put("EngineBoard",1.54f,-1.3f,9.84f);
             for(int i=0;i<8;i++) // Eight stowed pots: two high, two across and two along. The upper ones carry their line and floats.
             {
                 float x=i%2==0?-1.1f:1.1f,z=i/2%2==0?12.7f:14.9f;

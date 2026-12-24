@@ -27,7 +27,7 @@ namespace Minnow.Editor
             foreach(string cue in new[]{"Block","Exhaust","Air","Water","Spray","Bilge","Shift","Fender","Winch","Patch","Latch","Ice",
                 "Slap0","Slap1","Slap2","Bow0","Bow1","Fish0","Fish1","Fish2",
                 "Rigging","RoofRain","PaneRain","BladeOut","BladeBack",
-                "Thunder0","Thunder1","WinchRun","Clunk","Groan","Scrape","Splash","Cast","Snap","Shove0","Shove1","Thud","Whoosh",
+                "Thunder0","Thunder1","WinchRun","Clunk","Groan","Scrape","Splash","Cast","Snap","Shove0","Shove1","Thud","Whoosh","Rev",
                 "Dice","Can","Lighter","Smack0","Smack1","AnchorChain"})
             {
                 var clip=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Minnow/Resources/DeckAudio/"+cue+".wav");
@@ -170,6 +170,22 @@ namespace Minnow.Editor
             if(fresh)AssetDatabase.CreateAsset(kit,path);
             else EditorUtility.SetDirty(kit);
         }
+        // A saved black picture for materials whose real one comes at runtime. Unity forgets its own Texture2D.blackTexture when it saves a
+        // material, and later switches the glow map off, so the whole surface glows white.
+        internal static Texture2D Black()
+        {
+            const string path=Dir+"/Black.asset";
+            var picture=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if(picture)return picture;
+            picture=new Texture2D(4,4,TextureFormat.RGBA32,false);
+            picture.SetPixels32(Enumerable.Repeat(new Color32(0,0,0,255),16).ToArray());
+            picture.Apply(false,false);                           // Stay readable, or the saved asset is empty.
+            AssetDatabase.CreateAsset(picture,path);
+            return picture;
+        }
+        // Whether a material keeps its glow map: a saved picture, and the shader reads it.
+        internal static bool Glows(Material dial)=>dial && dial.GetTexture("_EmissiveColorMap") is Texture map && map && AssetDatabase.Contains(map) &&
+            dial.IsKeywordEnabled("_EMISSIVE_COLOR_MAP");
         static T Asset<T>(string name) where T:ScriptableObject
         {
             string path=Dir+"/"+name+".asset";

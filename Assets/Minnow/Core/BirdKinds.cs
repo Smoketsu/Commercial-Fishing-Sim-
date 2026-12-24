@@ -1,5 +1,6 @@
 using System;
 using static Minnow.BirdKind;
+using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
@@ -83,7 +84,20 @@ namespace Minnow
         public int Tries=2;                // Flocks each square of sea has room for, at most 4, or 2 where there are colonies. Squares near land lose some.
         public BirdKind[] Harbor=none;     // Kinds that circle near the berth all trip, one big flock for each entry.
         BirdRoll(BirdKind rare,BirdKind[] feeders,BirdKind[] colony,params BirdKind[] common){Rare=rare;Feeders=feeders;Colony=colony;Common=common;}
+        public V[] Perches=nowhere;        // Places near the berth where one of the harbor's kinds can sit, metres east, up and north of it. Some are taken each trip.
+        public V[] Rafts=nowhere;          // Open water where a few of them float, measured the same way.
+        static readonly V[] nowhere=Array.Empty<V>();
         static readonly BirdKind[] none=Array.Empty<BirdKind>();
+        // Seward's places. BirdsPerched checks them against the scenery of SoundingArt.
+        static readonly V[] sewardPerches={
+            // Tops of tarred piles that hold the floats.
+            new V(-.47f,4.16f,47.88f),new V(25.49f,4.41f,-47.31f),new V(30.28f,4.24f,51.51f),new V(-34,4.42f,50.43f),new V(-30.48f,4.22f,63.37f),new V(44.95f,4.69f,-56.43f),
+            new V(-51.11f,4.12f,52.01f),new V(25.53f,4.69f,-74.74f),new V(-63.61f,4.3f,51.81f),new V(72.16f,4.65f,-43.26f),new V(-47.92f,4.8f,81.41f),new V(44.99f,4.27f,-83.85f),
+            // Along the ridges of three roofs on the shore.
+            new V(38.24f,9.09f,51.88f),new V(39.63f,9.09f,51.97f),new V(40.72f,9.09f,52.04f),new V(43.66f,9.09f,52.23f),new V(44.75f,9.09f,52.3f),new V(45.84f,9.09f,52.37f),
+            new V(49.09f,9.09f,52.58f),new V(51.26f,9.09f,52.72f),new V(-84.44f,7.26f,53.41f),new V(-83.23f,7.26f,53.43f),new V(-80.66f,7.26f,53.46f),new V(-79.21f,7.26f,53.48f),
+            new V(-28.85f,8.91f,98.64f),new V(-27.8f,8.91f,98.73f),new V(-26.54f,8.91f,98.83f)};
+        static readonly V[] sewardRafts={new V(-4,0,-52),new V(-40,0,-40),new V(48,0,-28)}; // Off the way out, and too far away for a berthed boat to scare.
         // In the order of RegionId.
         static readonly BirdRoll[] all={
             // Gull Inlet: Penobscot Bay, Maine, in summer.
@@ -105,7 +119,8 @@ namespace Minnow
             new BirdRoll(KittlitzsMurrelet,new[]{Kittiwake,GlaucousWingedGull},none,
                 GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,Kittiwake,Kittiwake,Kittiwake,
                 MarbledMurrelet,MarbledMurrelet,MarbledMurrelet,PigeonGuillemot,PigeonGuillemot,
-                Murre,TuftedPuffin,HornedPuffin,PelagicCormorant,ArcticTern,BaldEagle){Tries=4,Harbor=new[]{GlaucousWingedGull,Kittiwake,GlaucousWingedGull}}, // The bay is narrow, so many flocks find no room.
+                Murre,TuftedPuffin,HornedPuffin,PelagicCormorant,ArcticTern,BaldEagle){Tries=4,Harbor=new[]{GlaucousWingedGull,Kittiwake,GlaucousWingedGull}, // The bay is narrow, so many flocks find no room.
+                Perches=sewardPerches,Rafts=sewardRafts},
         };
         public static BirdRoll Of(RegionId region)=>all[(int)region];
     }

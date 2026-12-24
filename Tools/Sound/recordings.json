@@ -198,6 +198,18 @@
       "samples": 23520,
       "sha256": "36239939fafd01b6ad1387092a3161576b241db6aaf8666323c283c2c4a0a3ea"
     },
+    "Disco": {
+      "inputs": [
+        [
+          595384,
+          32,
+          16.05
+        ]
+      ],
+      "loop": true,
+      "samples": 384000,
+      "sha256": "da08458ff3d0fbd6bc1c62d9b0d40669f9b3e301ff1d8841d9dc77cf6b39ee3c"
+    },
     "Exhaust": {
       "inputs": [
         [
@@ -751,6 +763,18 @@
       "samples": 8160,
       "sha256": "3f2a7f78aaf4b29e08d1e637e013b372846e74bcbd7cd62fc85a015432356931"
     },
+    "Rev": {
+      "inputs": [
+        [
+          451456,
+          20.2,
+          3.4699999999999998
+        ]
+      ],
+      "loop": true,
+      "samples": 72000,
+      "sha256": "8c185375c163724d8ef8ad34b28dc794bf7a2718ca5a7f75cb28ac05daf1b576"
+    },
     "Rigging": {
       "inputs": [
         [
@@ -923,6 +947,18 @@
       "loop": true,
       "samples": 177840,
       "sha256": "83d9d2c45c2e112566f36c07dbc53c2261b1f3b26edc72c0c13dec280b4d8bda"
+    },
+    "Squeak": {
+      "inputs": [
+        [
+          403507,
+          0.335,
+          0.4
+        ]
+      ],
+      "loop": false,
+      "samples": 9600,
+      "sha256": "e702d10af42904b418db1b2fe246055cb247c151516d5c015528c2e00794b137"
     },
     "Strain": {
       "inputs": [
@@ -1288,6 +1324,15 @@
       "title": "sfx_thunder blast.wav",
       "url": "https://freesound.org/people/bajko/sounds/399656/"
     },
+    "403507": {
+      "by": "LamaMakesMusic",
+      "file": "https://cdn.freesound.org/previews/403/403507_3012788-hq.mp3",
+      "hash": "df3e6ee4b23a857b981d35b9296934ec04b2cae85bf2c485d69d4205eb246620",
+      "id": "403507",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Rubber-Duck_Squeezes.wav",
+      "url": "https://freesound.org/people/LamaMakesMusic/sounds/403507/"
+    },
     "406073": {
       "by": "Anthousai",
       "file": "https://cdn.freesound.org/previews/406/406073_5923045-hq.mp3",
@@ -1377,6 +1422,15 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "Big Water Splash",
       "url": "https://freesound.org/people/qubodup/sounds/442773/"
+    },
+    "451456": {
+      "by": "kyles",
+      "file": "https://cdn.freesound.org/previews/451/451456_612689-hq.mp3",
+      "hash": "985e9a0fe4649c53593690a8f0dfcbf31dc6a139833c01a208ab71c7e01d6e60",
+      "id": "451456",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "motorboat loud throaty diesel Indian fishing boat idle and accelerate to medium speed with revs India.flac",
+      "url": "https://freesound.org/people/kyles/sounds/451456/"
     },
     "464697": {
       "by": "BranndyBottle",
@@ -1521,6 +1575,15 @@
       "license": "https://creativecommons.org/publicdomain/zero/1.0/",
       "title": "water drops in sink drain.wav by MarleneAyni",
       "url": "https://freesound.org/people/MarleneAyni/sounds/569390/"
+    },
+    "595384": {
+      "by": "szegvari",
+      "file": "https://cdn.freesound.org/previews/595/595384_2282212-hq.mp3",
+      "hash": "d4e751220f783703e916d221e1a4939d8b8a089edb77266f31679c8d4da3f99a",
+      "id": "595384",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Diisco 70's - Cinematic Disco Retro Music.wav",
+      "url": "https://freesound.org/people/szegvari/sounds/595384/"
     },
     "60013": {
       "by": "qubodup",

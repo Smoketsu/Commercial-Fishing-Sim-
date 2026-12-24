@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using static System.MathF;
 using V=System.Numerics.Vector3;
 
@@ -15,7 +16,7 @@ namespace Minnow
         Region drawn;                // Region the floor was drawn for.
         int[] floor=new int[Wide*High],spare=new int[Wide*High]; // Colours, row by row from the top. spare: for moving them.
         readonly float[] deep=new float[(Wide+1)*(High+1)];      // Depths being drawn, with one extra row and column.
-        float[] above=new float[Wide/Cell+4],below=new float[Wide/Cell+4]; // Depths along the edges of a row of cells.
+        readonly float[] corner=new float[(Wide/Cell+4)*(High/Cell+4)]; // Depths at the corners of the cells, row by row from the top.
         static readonly float[] angles=Angles(); // Degrees off the bow for each sonar pixel, by row ahead then column out.
         static float[] Angles()
         {
@@ -74,15 +75,19 @@ namespace Minnow
             int wide=w+1,high=h+1;
             int c0=(u-Wrap(u,Cell))/Cell,r0=(v-Wrap(v,Cell))/Cell;
             int cells=(u+wide-1-Wrap(u+wide-1,Cell))/Cell-c0+1,rows=(v+high-1-Wrap(v+high-1,Cell))/Cell-r0+1;
-            for(int i=0;i<=cells;i++)below[i]=Sound((c0+i)*Cell,r0*Cell);
-            for(int r=0;r<rows;r++)
+            int across=cells+1; // Corners in a row.
+            // Every core takes rows. A whole new chart of a harbor full of docks held the game up for over a second otherwise.
+            Parallel.For(0,rows+1,r=>
             {
-                (above,below)=(below,above);
-                for(int i=0;i<=cells;i++)below[i]=Sound((c0+i)*Cell,(r0+r+1)*Cell);
+                for(int i=0;i<across;i++)corner[r*across+i]=Sound((c0+i)*Cell,(r0+r)*Cell);
+            });
+            Parallel.For(0,rows,r=>
+            {
                 int y0=(r0+r)*Cell;
                 for(int c=0;c<cells;c++)
                 {
-                    float a=above[c],b=above[c+1],d=below[c],e=below[c+1]; // The cell's corners.
+                    int n=r*across+c; // The cell's first corner.
+                    float a=corner[n],b=corner[n+1],d=corner[n+across],e=corner[n+across+1]; // All four.
                     int x0=(c0+c)*Cell;
                     bool wet=a>0 || b>0 || d>0 || e>0,shore=wet && !(a>0 && b>0 && d>0 && e>0);
                     for(int y=Math.Max(y0,v);y<Math.Min(y0+Cell,v+high);y++)for(int x=Math.Max(x0,u);x<Math.Min(x0+Cell,u+wide);x++)
@@ -91,7 +96,7 @@ namespace Minnow
                         deep[(y-v)*wide+x-u]=!wet?0:shore?Sound(x,y):(a+(b-a)*s)*(1-t)+(d+(e-d)*s)*t;
                     }
                 }
-            }
+            });
             for(int j=1;j<high;j++)for(int i=1;i<wide;i++)
             {
                 float z=deep[j*wide+i],west=deep[j*wide+i-1],north=deep[(j-1)*wide+i];

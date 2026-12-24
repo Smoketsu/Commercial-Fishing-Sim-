@@ -64,7 +64,8 @@ Shader "Minnow/Cigarette smoke"
                 curl+=.4*Noise(float2(4*across+3*curl+9,13*flow)); // Fine strands, bent by the broad ones.
                 float thick=exp(-2.5*across*across)*smoothstep(.25+.2*up,.8,curl+.35*(1-up)); // Whole at the lit end, torn into wisps above.
                 float fade=smoothstep(0,.04,up)*pow(saturate(1-up),1.3)*smoothstep(0,.12,min(i.uv.x,1-i.uv.x)); // Nothing left at any edge of the quad.
-                return float4(i.light.rgb,.6*thick*fade*i.light.a);
+                float3 warm=float3(.5,.08,.01)*exp(-25*up); // The coal lights the first few centimetres. It shows at night.
+                return float4(i.light.rgb+warm,.6*thick*fade*i.light.a);
             }
             ENDHLSL
         }

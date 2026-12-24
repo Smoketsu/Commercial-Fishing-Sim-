@@ -4,13 +4,13 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    public enum Haul : byte { Fish, Bait, Boot, Pants } // What comes in on the line.
+    public enum Haul : byte { Fish, Bait, Boot, Pants, Shark } // What comes in on the line.
 
     // Trailing a lure behind the boat. The lure swims where the player looks, a fish weaves behind it, and it closes in only
     // while the lure is in front of its nose. When it takes the lure the line dips, and a flick of the mouse yanks it aboard.
     // Step uses nothing but the player, their input and the hull, so a guest works out their own fishing at once and the host
     // agrees. That is also why it needs no messages of its own: it borrows fields of Sailor that only other modes use:
-    //   Rescue       their lane, 0 to port and 1 to starboard.
+    //   Rescue       bit 0: their lane, 0 to port and 1 to starboard. bit 1: the plastic flamingo is on the line.
     //   MissingGrip  the stage: Ready, Out, Dip or Home below.
     //   SignalTicks  ticks in this stage, or since another fish took over.
     //   Recovery     number of the fish that follows now. It also decides how that one weaves and what the hook holds.
@@ -36,11 +36,14 @@ namespace Minnow
         public const int Fly=45,Show=75;    // Ticks that the catch flies, and that they hold it up.
         const float Least=2;                // Boat speed below which nothing follows, m/s. About 4 knots.
 
+        public static int LaneOf(Sailor s)=>s.Rescue&1;
+        // The plastic flamingo from the sea junk is their lure. Sharks love it.
+        public static bool Pink(Sailor s)=>s.Mode==Mode.Trail && (s.Rescue&2)!=0;
         public static bool Moving(Frame f)=>V.Dot(f.Velocity,f.Direction(V.UnitZ))>=Least;
         // Lure and fish, in deck metres. Y is 0: whoever draws them puts them on the water.
         public static V Lure(Sailor s)=>new V(Middle(s)+s.Velocity.X,0,Deck.Ladder.Z-s.Progress);
         public static V Fish(Sailor s)=>new V(Middle(s)+(s.MissingGrip==Dip?s.Velocity.X:Weave(s)),0,Deck.Ladder.Z-s.Progress-s.Velocity.Z);
-        static float Middle(Sailor s)=>Deck.Ladder.X+(s.Rescue==0?-Lane:Lane);
+        static float Middle(Sailor s)=>Deck.Ladder.X+(LaneOf(s)==0?-Lane:Lane);
         static uint Roll(Sailor s)
         {
             uint r=unchecked((s.Recovery+1u)*2654435761u^(uint)s.Id*1597334677u);
@@ -52,15 +55,15 @@ namespace Minnow
             uint r=Roll(s);float t=s.SignalTicks*Motor.Dt; // Seconds that this fish has followed.
             return 1.8f*Sin(.8f*t+(r&255)*.0246f)+.7f*Sin(1.5f*t+(r>>8&255)*.0246f);
         }
-        public static Haul Prize(Sailor s)=>(Roll(s)>>16)%100 is var n && n<45?Haul.Fish:n<62?Haul.Bait:n<88?Haul.Boot:Haul.Pants;
+        public static Haul Prize(Sailor s)=>(Roll(s)>>16)%100 is var n && Pink(s)?n<75?Haul.Shark:n<88?Haul.Boot:Haul.Pants:n<45?Haul.Fish:n<62?Haul.Bait:n<88?Haul.Boot:Haul.Pants;
         public static bool Holding(Sailor s)=>s.Mode==Mode.Trail && s.MissingGrip==Home && s.SignalTicks>=Fly; // The catch is in their hand.
-        public static string Name(Haul h)=>h switch{Haul.Fish=>"Supper!",Haul.Bait=>"That's bait",Haul.Boot=>"A boot",_=>"Somebody's underpants!"};
+        public static string Name(Haul h)=>h switch{Haul.Fish=>"Supper!",Haul.Bait=>"That's bait",Haul.Boot=>"A boot",Haul.Shark=>"A SHARK!",_=>"Somebody's underpants!"};
 
         public static string Prompt(Sailor s,Frame f)=>s.MissingGrip switch
         {
             Ready=>Moving(f)?"Flick the mouse up to cast     E  Leave":"The boat is too slow     E  Leave",
-            Out=>Moving(f)?"Lead the fish with the lure     E  Leave":"The boat is too slow     E  Leave",
-            Dip=>"Yank! Flick the mouse up",
+            Out=>Moving(f)?(Pink(s)?"Lead the shark with the flamingo     E  Leave":"Lead the fish with the lure     E  Leave"):"The boat is too slow     E  Leave",
+            Dip=>Pink(s)?"YANK! Flick the mouse up":"Yank! Flick the mouse up",
             _=>""
         };
 
@@ -104,7 +107,8 @@ namespace Minnow
                     else if(s.Velocity.Z<=.3f){s.Velocity.Z=.3f;Stage(ref s,Dip);}
                     break;
                 case Dip:
-                    if(flick){if(Prize(s)==Haul.Fish && s.Lift<byte.MaxValue)s.Lift++;Stage(ref s,Home);}
+                    if(flick){if(Prize(s) is Haul.Fish or Haul.Shark && s.Lift<byte.MaxValue)s.Lift++;Stage(ref s,Home);}
+                    else if(s.SignalTicks>=Window && Prize(s)==Haul.Shark)PullIn(ref s,f);
                     else if(s.SignalTicks>=Window){Stage(ref s,Out);Next(ref s);} // It spat the lure out.
                     break;
                 default:
@@ -112,6 +116,13 @@ namespace Minnow
                     if(s.SignalTicks>=Fly+Show){Stage(ref s,Ready);Next(ref s);}
                     break;
             }
+        }
+        // The shark wins. They fly over the stern after it, and swim.
+        static void PullIn(ref Sailor s,Frame f)
+        {
+            V from=f.World(new V(Middle(s)*.5f,s.Pos.Y+1,Deck.Ladder.Z-1.5f)); // Just clear of the stern.
+            Off(ref s);
+            s.Revision++;s.Mode=Mode.Air;s.Thrown=1;s.Pos=from;s.Velocity=f.At(from)+f.Direction(new V(0,3.5f,-6));
         }
         static void Next(ref Sailor s){s.Recovery++;s.SignalTicks=0;s.Velocity.Z=Start;}
     }
@@ -122,8 +133,9 @@ namespace Minnow
         int FreeLane()
         {
             for(int lane=0;lane<2;lane++)
-                if(!Array.Exists(Crew,c=>c.Id!=0 && c.Mode==Mode.Trail && c.Rescue==lane))return lane;
+                if(!Array.Exists(Crew,c=>c.Id!=0 && c.Mode==Mode.Trail && Trail.LaneOf(c)==lane))return lane;
             return -1;
         }
+        bool FlamingoFree=>Pranks && (Junk.Kept>>(int)JunkPrize.Flamingo&1)!=0 && !Array.Exists(Crew,Trail.Pink); // It stands on the roof. It can pull somebody in, so it stays there while pranks are off.
     }
 }

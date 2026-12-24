@@ -23,6 +23,7 @@ if(args.Length>0 && args[0]=="pass-stress"){InteractionBench.Stress();return;}
 if(args.Length==2 && args[0]=="capture"){InteractionBench.Capture(args[1]);return;}
 if(args.Length>0 && args[0]=="passes"){InteractionBench.Run();return;}
 if(args.Length==1 && args[0]=="sounds"){SoundCheck.Run();return;}
+if(args.Length==1 && args[0]=="anchored"){OceanBench.Anchored();return;}
 // "only Heron" runs just the scenarios whose name starts with Heron.
 string only=args.Length>=2 && args[0]=="only" ? args[1] : "";
 // Every case runs here. "only Launch --sample" runs the few that Unity's Edit Mode does.

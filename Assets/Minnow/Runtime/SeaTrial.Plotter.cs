@@ -300,20 +300,22 @@ namespace Minnow
             }
             if(!chartOpen)RefreshPlot(false);
         }
-        MaterialPropertyBlock bridgePicture; // Puts the live chart on the Northbound's bridge screen.
-        // The live chart on the Northbound's bridge, for whoever stands there at sea. A dark screen for everybody else.
+        MaterialPropertyBlock bridgePicture; // Puts the live chart on the Northbound's bridge screens.
+        // The live chart on the Northbound's bridge, for whoever stands there at sea. Everybody else sees the standby picture of
+        // BridgeGlow behind the glass, or a dark screen in an older scene.
         void ShowBridgeChart(Sailor self)
         {
-            var glass=view.BridgeChart;
-            if(!glass)return;
+            var screens=view.BridgeCharts;
+            if(screens==null)return;
             bool show=latest.Fishing.Port.Moving && !latest.RecoveryClock.Active && latest.DayClock>=0 &&
                 self.Local && self.Pos.Y>NorthboundHull.Bridge-.5f && !exterior;
-            if(show)InitChart();
-            Texture picture=show?screen:Texture2D.blackTexture; // Set every frame, because every trip makes a new screen.
+            foreach(var glass in screens)glass.enabled=show;
+            if(!show)return;
+            InitChart();
             bridgePicture??=new MaterialPropertyBlock();
-            bridgePicture.SetTexture("_BaseColorMap",picture);bridgePicture.SetTexture("_EmissiveColorMap",picture);
-            glass.SetPropertyBlock(bridgePicture);
-            if(show && !chartOpen)RefreshPlot(false);
+            bridgePicture.SetTexture("_BaseColorMap",screen);bridgePicture.SetTexture("_EmissiveColorMap",screen); // Every frame, because every trip makes a new screen.
+            foreach(var glass in screens)glass.SetPropertyBlock(bridgePicture);
+            if(!chartOpen)RefreshPlot(false);
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         bool inspect;
@@ -336,13 +338,14 @@ namespace Minnow
                 chart.Birds=reviewing?default:BirdsNow;chart.BirdTick=latest.Tick;
                 chart.Solo=!reviewing && CanDraw;chart.Track=chart.Solo?sim.Path:null;
                 var here=Region.Now.Id; // The boat's own region, put back after drawing.
+                UnityEngine.Profiling.Profiler.BeginSample("Draw chart"); // Name in Unity's profiler. Release builds leave it out.
                 try
                 {
                     if(reviewing)Region.Use(board.Contract.Region); // At the pier, borrow the contract's water for its chart.
                     chart.Draw(pose,p,reviewing?1260:latest.DayClock<=0?-1:(latest.DayClock+49)/50,
                         latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total+(board?.LoadCount??0),alert);
                 }
-                finally{Region.Use(here);}
+                finally{Region.Use(here);UnityEngine.Profiling.Profiler.EndSample();}
                 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if(full && inspect && !reviewing && net.IsHost && sim.Grounds!=null)
                     chart.Inspect(sim.Grounds,p,sim.Mate.MarkedId);

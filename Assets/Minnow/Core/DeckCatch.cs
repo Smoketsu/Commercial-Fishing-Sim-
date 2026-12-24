@@ -41,7 +41,7 @@ namespace Minnow
         readonly ushort[] looseAge=new ushort[6];
         void Swing(ref Rod r,int n)
         {
-            looseAge[n]=0;
+            looseAge[n]=0;Claim(r.Owner,CatchKind.Rod); // It may be the day's best.
             firstAir[n]=Fishing.Hold.Clock+1; // zero means no swing (direct rehearsal injection)
             int sign=n<3 ? -1:1;
             r.Give(0);
@@ -91,7 +91,7 @@ namespace Minnow
                 if(Grounds.Close(claimsByRail[n],true)!=1)return;
                 claimsByRail[n]=0;
             }
-            Fishing.Hold.Land(firstAir[n]==0 ? Fishing.Hold.Clock : firstAir[n]-1);
+            Fishing.Hold.Land(firstAir[n]==0 ? Fishing.Hold.Clock : firstAir[n]-1,r.Pollock);
             firstAir[n]=0;
             if(markedBy!=null && Fishing.Hold.Clock<=markUntil && source==markedSchool)
                 markedBy.Credit(Contribution.Mark);

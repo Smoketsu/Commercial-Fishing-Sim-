@@ -70,7 +70,7 @@ namespace Minnow
                 bool tub=k==d.Boxes.Length;     // The last line is the fish not in a box.
                 if(tub && d.LooseCount==0)continue;
                 int count=tub?d.LooseCount:d.InBox(k),cents=tub?d.LooseCents:d.Boxes[k];
-                Row($"{(tub?"Loose":"Box "+(k+1))}, {count} mackerel",wreck?"Lost":tub && d.Late?"Spoiled":Money(Harbor.Price(cents,d.Late)));
+                Row($"{(tub?"Loose":"Box "+(k+1))}, {count} {MenuWords.RodFish(b.Contract.Region)}",wreck?"Lost":tub && d.Late?"Spoiled":Money(Harbor.Price(cents,d.Late)));
             }
             foreach(var bin in d.Cargo)
             {

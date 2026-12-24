@@ -19,12 +19,16 @@ namespace Minnow
         readonly Transform[] finds=new Transform[8];         // One for each JunkPrize, shown as it comes out.
         readonly Transform[] roof=new Transform[SeaJunk.Keepers]; // The same finds up on the roof.
         readonly Transform[] rope=new Transform[Pieces];
+        readonly Transform gnome,cup;                        // The gnome and the trophy when they are off the roof.
+        float stare=180;                                      // Which way it looks while it stands about, degrees from the bow.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
         readonly Shader lit;
         int number=-1;                                       // The piece that the next fields belong to.
         JunkPhase phase;                                     // Its phase in the last frame.
         Vector3 near,from;                                   // Where it is drawn and where its swing aboard began, deck metres.
         Vector3 flight,speed;                                // The flying hook and its speed, world axes.
+        public float Twirl=40;                               // How fast the disco ball turns, degrees a second,
+        float spin;                                          // and how far it has turned.
         float under;                                         // Metres it is pulled under now, eased.
         public Vector3 At {get;private set;}                 // Where it is drawn, world metres.
 
@@ -93,6 +97,7 @@ namespace Minnow
             for(int k=0;k<Pieces;k++)rope[k]=NetRigView.Part(root,PrimitiveType.Cube,line,Vector3.zero,Vector3.one);
             prizes=NetRigView.Group(root,"Contents",Vector3.zero);
             for(int i=0;i<8;i++)finds[i]=Find((JunkPrize)i,prizes);
+            gnome=Find(JunkPrize.Gnome,root);cup=Find(JunkPrize.Trophy,root);
             for(int i=0;i<roof.Length;i++)
             {
                 roof[i]=Find((JunkPrize)i,root);
@@ -170,7 +175,8 @@ namespace Minnow
                     var boxing=Tint("Boxing glove",.8f,.05f,.05f);
                     Ball(g,boxing,0,1,0,.42f,.44f,.4f);Ball(g,boxing,.2f,.92f,.08f,.18f,.26f,.18f);NetRigView.Pipe(g,white,new Vector3(0,.76f,0),new Vector3(0,.86f,0),.13f);
                     break;
-                case JunkPrize.Smaller:                      // A smaller crate, drawn as the next piece once it is out.
+                case JunkPrize.Smaller:                      // A smaller crate, drawn as the next piece once it is out. Half the size of the detailed one.
+                    if(ship.HasGear("JunkCrate")){ship.AddGear("JunkCrate",g,Vector3.zero).localScale*=.5f;break;}
                     Box(g,Tint("Small crate",.45f,.27f,.12f),0,.22f,0,.45f,.44f,.45f);break;
             }
             return g;
@@ -182,8 +188,10 @@ namespace Minnow
         {
             root.gameObject.SetActive(true);
             var hull=show.Hull;
-            for(int i=0;i<roof.Length;i++)roof[i].gameObject.SetActive((j.Kept>>i&1)!=0 && !(j.Phase==JunkPhase.Opened && (int)j.Prize==i));
-            roof[(int)JunkPrize.Disco].localRotation=Quaternion.Euler(0,Time.time*40,0);
+            bool ridden=false,trailed=false;                 // Somebody has the duck, or the flamingo, out behind the boat.
+            for(int i=0;i<6;i++){ridden|=Ski.OnDuck(show.At(i));trailed|=Trail.Pink(show.At(i));}
+            for(int i=0;i<roof.Length;i++)roof[i].gameObject.SetActive((j.Kept>>i&1)!=0 && !(j.Phase==JunkPhase.Opened && (int)j.Prize==i) && !(ridden && i==(int)JunkPrize.Duck) && !(trailed && i==(int)JunkPrize.Flamingo));
+            roof[(int)JunkPrize.Disco].localRotation=Quaternion.Euler(0,spin=Mathf.Repeat(spin+Time.deltaTime*Twirl,360),0);
 
             bool floats=j.Phase==JunkPhase.Adrift || j.Phase==JunkPhase.Thrown,deck=j.Phase==JunkPhase.Aboard || j.Phase==JunkPhase.Opened;
             var told=floats?hull.Local(j.Point).U():j.Point.U(); // Where the host says it is, deck metres.
@@ -231,6 +239,71 @@ namespace Minnow
 
             Contents(j,age,hull,turn);
             Rope(j,show,hull);
+        }
+        // The trophy on the head of whoever has the day's best catch. champion: them, or 0. show: the boat and crew as drawn.
+        // me: this player when seen from inside, else 0. After the dancers, so it goes along with every move.
+        public void ShowCup(ulong champion,Snapshot show,ulong me)
+        {
+            int at=-1;                                       // Their crew place.
+            for(int i=0;i<6;i++)if(champion!=0 && show.At(i).Id==champion)at=i;
+            if(at>=0)roof[Cup.Roof].gameObject.SetActive(false);
+            bool worn=at>=0 && champion!=me && ship.sailors[at].gameObject.activeInHierarchy;
+            cup.gameObject.SetActive(worn);
+            if(!worn)return;
+            var body=ship.sailors[at];
+            float sway=Mathf.Min(1,show.At(at).Velocity.Length()/3); // It wobbles the more the faster they go.
+            var tilt=Quaternion.Euler(3*sway*Mathf.Sin(Time.time*9),0,(2+5*sway)*Mathf.Sin(Time.time*5));
+            cup.SetPositionAndRotation(body.TransformPoint(0,1.82f,0),body.rotation*tilt);
+            cup.localScale=Vector3.one*.6f;
+            ship.Figure(at)?.Crown(cup,tilt);                // The modelled crew are of three heights, and wear hats.
+        }
+        // The gnome off the roof. g, age: its last known state, and seconds since that arrived. then: the hull at that time.
+        // show: the boat and crew as drawn. eye: the camera. me: this player when seen from inside, else 0.
+        public void ShowGnome(Gnome g,float age,Frame then,Snapshot show,Ocean ocean,Transform eye,ulong me)
+        {
+            const float middle=.45f;                         // Height of its middle, metres.
+            if(g.Out!=0)roof[GnomeToss.Roof].gameObject.SetActive(false);
+            var watched=g.Out!=0?gnome:roof[GnomeToss.Roof]; // The one that stands somewhere.
+            var hull=show.Hull;var b=g.Body;
+            gnome.gameObject.SetActive(g.Out!=0);
+            if(g.Out!=0 && b.Mode==ToteMode.Held)
+            {
+                for(int i=0;i<6;i++)
+                {
+                    if(show.At(i).Id!=b.Owner)continue;
+                    if(b.Owner==me)                          // Like a baby across the arms, so it leaves the view clear. It looks up at them.
+                    {
+                        var ahead=Quaternion.Euler(0,eye.eulerAngles.y,0);var along=new Vector3(-.86f,.4f,0); // along: from its boots to its hat.
+                        gnome.SetPositionAndRotation(eye.position+ahead*new Vector3(.3f,-.6f,.52f),ahead*Quaternion.LookRotation(Vector3.ProjectOnPlane(new Vector3(0,.5f,-1),along),along));
+                    }
+                    else
+                    {
+                        var body=ship.sailors[i];
+                        gnome.SetPositionAndRotation(body.TransformPoint(0,.72f,.42f),body.rotation);
+                        for(int side=0;side<2;side++)ship.Reach(i,side,body.TransformPoint(side*.44f-.22f,1.1f,.4f));
+                    }
+                }
+                return;                                      // It looks where they look.
+            }
+            if(g.Out!=0 && b.Mode==ToteMode.Flight)
+            {
+                // Thrown on from the last message, against the deck, so the boat's own way does not matter. It turns head over heels.
+                var speed=Quaternion.Inverse(then.Rotation.U())*(b.Velocity-then.At(b.Point)).U();
+                var p=then.Local(b.Point).U()+speed*age+Vector3.down*(4.905f*age*age);
+                p.y=Mathf.Max(p.y,middle*.5f);
+                var spin=hull.Rotation.U()*Quaternion.LookRotation(new Vector3(speed.x,0,speed.z+.001f))*Quaternion.Euler(Time.time*600,0,0);
+                gnome.SetPositionAndRotation(hull.World(new V(p.x,p.y,p.z)).U()-spin*Vector3.up*middle,spin);
+                return;
+            }
+            // Standing on deck, on the roof or in the sea. It never moves while you look, but whenever you look back, it is looking at you.
+            var to=watched.position+Vector3.up*middle-eye.position;
+            if(Vector3.Dot(to.normalized,eye.forward)<.3f)
+            {
+                var way=Quaternion.Inverse(hull.Rotation.U())*-to;stare=Mathf.Atan2(way.x,way.z)*Mathf.Rad2Deg;
+            }
+            if(g.Out==0){watched.localRotation=Quaternion.Euler(0,stare,0);return;}
+            if(b.Mode==ToteMode.Deck){gnome.localPosition=(b.Point-V.UnitY*Tote.HalfHeight).U();gnome.localRotation=Quaternion.Euler(0,stare,0);return;}
+            gnome.SetPositionAndRotation(new Vector3(b.Point.X,ocean.DisplayHeight(b.Point)-.5f-.004f*g.Idle,b.Point.Z),Quaternion.Euler(8*Mathf.Sin(Time.time*2),hull.Heading+stare,0)); // Only the hat, going down.
         }
         void Contents(Junk j,float age,Frame hull,Quaternion turn)
         {

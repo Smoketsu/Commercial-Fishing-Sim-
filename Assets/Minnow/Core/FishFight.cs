@@ -44,7 +44,7 @@ namespace Minnow
         // rod points straight at the fish, falling to none as the aim goes off. Pumping makes up the rest.
         // MisaimLoad: line load added each second by reeling with the rod pointed fully the wrong way.
         const float CrankShare=.2f,MisaimLoad=.9f;
-        // Company: share of a load that reaches the line in the company game, where species is 0. Below 1 leaves a beginner time to ease.
+        // Company: share of a load that reaches the line in the company game. Below 1 leaves a beginner time to ease.
         // LooseLimit: ticks on a loose line before the fish slips the hook, in the company game.
         const float Company=.6f;const int LooseLimit=250;
         static V Flat(V v)=>Fishery.Flat(v);
@@ -55,9 +55,11 @@ namespace Minnow
         public static float Height(float pitch)=>Clamp(1-pitch/16);
 
         // demanding: the reel alone barely moves a tight line, so the player has to pump and aim.
-        // Off by default. The main game leaves it off and the species practice turns it on for every fish but mackerel.
-        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1,bool atlantic=false,bool demanding=false)
+        // Off by default. The main game turns it on for pollock, and the species practice for every fish but mackerel.
+        // species: 0 is the main game's mackerel. company: the line forgives as much as it does with that mackerel. The main game sets it for pollock.
+        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1,bool atlantic=false,bool demanding=false,bool company=false)
         {
+            company|=species==0;
             V socket=hull.World(Deck.Socket(rail));
             V outside=Unit(Flat(hull.Direction(rail<3 ? -V.UnitX:V.UnitX)),V.UnitX);
             V away=Unit(Flat(rod.Point-socket),outside);
@@ -137,7 +139,7 @@ namespace Minnow
             if(demanding && wind) effort+=MisaimLoad*opposition;
             float stress=excess<-.02f ? -.91f:effort+force*.123f+
                 opposition*(move.Running ? .37f:.17f)*strength;
-            if(species==0 && stress>0) stress*=Company;
+            if(company && stress>0) stress*=Company;
             rod.Tension=Max(.025f,rod.Tension+stress*Dt+gain*.105f);
             if(rod.Tension>=1+.05f*lightTouch) {rod.Clear(RodPhase.Broken);return;}
             float work=excess<-.02f ? -.035f:move.Running ? .16f:wind ? .055f*tracked:0;
@@ -167,7 +169,7 @@ namespace Minnow
             rod.SlackMm=(ushort)Round(Max(0,rod.Payout-V.Distance(socket,next))*1000);
             if(rod.Slack>.55f) state.LooseTicks++;
             else if(rod.Slack<.22f) state.LooseTicks=0;
-            if(state.LooseTicks>=(species==0?LooseLimit:125)) {rod.Clear(RodPhase.Escaped);return;}
+            if(state.LooseTicks>=(company?LooseLimit:125)) {rod.Clear(RodPhase.Escaped);return;}
             float pull=rod.Owner==0 ? 0:error*1.45f;
             rod.CrossPull=(sbyte)Round(127*Math.Clamp(pull,-1,1));
             rod.Point=next;

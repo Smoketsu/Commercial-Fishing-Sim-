@@ -53,12 +53,8 @@ namespace Minnow.Editor
             v.seams=new Transform[2];
             for(int i=0;i<2;i++)
             {
-                float sign=i==0 ? -1:1;
                 var seam=v.seams[i]=Root(h,"Weeping seam",Danger.Seam(i+1).U());
                 Box(seam,"Wet deck","335D65",0,.014f,0,.64f,.009f,.51f);
-                for(int j=0;j<22;j++)
-                    Part(seam,"Spray","BCECED",new Vector3(sign*(.39f-j*.08f),.17f,.035f*(j%3-1)),
-                        new Vector3(j%3==0 ? .145f:.073f,.027f,.024f),PrimitiveType.Sphere);
                 seam.gameObject.SetActive(false);
             }
             v.bilgeLevel=Box(h,"Bilge level","287B87",0,-.57f,Deck.Hatch.Z,.99f,.018f,.94f);
@@ -118,6 +114,10 @@ namespace Minnow.Editor
             v.gear.gameObject.SetActive(false);
             foreach(string name in ShipView.GearNames)
                 AstraModels.Place(name,v.gear,Vector3.zero);
+            FishBake.Still("LoosePollock","AtlanticPollock",v.gear);        // For the trawl. Not in GearNames, because they are not Astra models.
+            FishBake.Still("LooseAlaskaPollock","Pollock",v.gear);
+            FishBake.Still("LooseTuna","Mackerel",v.gear,6);               // For the tuna gear, about 2.4 m. A mackerel is its nearest relative here.
+            FishBake.Still("LooseSalmon","Herring",v.gear,1.25f);           // For the ring net. The same stand-in as the swimming salmon.
             v.Idle();
             return v;
         }

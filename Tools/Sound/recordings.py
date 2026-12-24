@@ -154,5 +154,11 @@ hit('Lighter',423777,.09,.16,.05,200,9400,.002,.05)
 hit('Smack0',539163,.13,.32,.11,80,9400,.001,.1)
 hit('Smack1',564230,.44,.42,.11,80,9400,.001,.14)
 hit('AnchorChain',477129,.55,4.2,.11,60,7600,.03,.9)
-assert len(rows)==83
+# Tuning the engine: a fishing boat's diesel, revved.
+loop('Rev',451456,20.2,3,.15,45,5200)
+# The rubber duck of the sea junk, squeezed by whoever rides it.
+hit('Squeak',403507,.335,.4,.14,300,9200,.004,.06)
+# The disco ball's music: eight bars at exactly 120 beats a minute, so a beat falls on every half second of the loop.
+loop('Disco',595384,32,16,.13,40,9400,.05)
+assert len(rows)==86
 Path('recordings.json').write_text(json.dumps(dict(sources=references,cues=rows),indent=2,sort_keys=True,ensure_ascii=False)+'\n')

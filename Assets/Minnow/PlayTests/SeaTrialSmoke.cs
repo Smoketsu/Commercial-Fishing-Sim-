@@ -194,9 +194,13 @@ namespace Minnow
                 }
                 Assert.That(rod.grip.GetComponent<MeshFilter>().sharedMesh,
                     Is.EqualTo(v.fish.rods[0].grip.GetComponent<MeshFilter>().sharedMesh));
-                var gear=rod.grip.GetComponent<MeshRenderer>().sharedMaterial;
+                var gear=rod.bob.GetComponent<MeshRenderer>().sharedMaterial; // The float still wears the shared colours.
                 Assert.That(gear.GetTexture("_BaseColorMap").width,Is.EqualTo(256));
                 Assert.That(gear.GetTexture("_MaskMap").width,Is.EqualTo(256));
+                Assert.That(Vector3.Distance(rod.crank.localPosition,RodMotion.Axle.U()),Is.LessThan(.001f));
+                Assert.That(Vector3.Distance(rod.spool.localPosition,RodMotion.Drum.U()),Is.LessThan(.001f));
+                for(int k=0;k<rod.blank.Length;k++)
+                    Assert.That(Vector3.Distance(rod.blank[k].localPosition,Vector3.forward*(k==0?RodMotion.Fore:RodMotion.Section)),Is.LessThan(.001f),"rod length "+k);
                 Assert.That(rod.crank.parent,Is.EqualTo(rod.grip));
                 Assert.That(rod.spool.parent,Is.EqualTo(rod.grip));
                 Assert.That(rod.rear.parent,Is.EqualTo(rod.fish));
@@ -267,6 +271,8 @@ namespace Minnow
                 if(crewAtlas) Assert.That(image,Is.EqualTo(crewAtlas),group);
                 crewAtlas=image;
             }
+            foreach(string prop in new[]{"Coffee mug","Coffee","Vacuum flask"})
+                Assert.That(v.hull.Find(prop),Is.Not.Null,"Regenerate Sea Trial for the loose "+prop+".");
             Assert.That(Vector3.Distance(v.hatch.localPosition,Deck.Hatch.U()),Is.LessThan(.001f));
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
@@ -572,8 +578,8 @@ namespace Minnow
                 Place(Harbor.Berth+System.Numerics.Vector3.UnitX*100);
                 yield return new WaitForSecondsRealtime(.5f);
                 var watch=(Watch)typeof(SeaTrial).GetField("sim",hidden).GetValue(trial);
-                object hold=watch.Fishing.Hold; // Boxed copy, because landing and latching are private to the game rules.
-                void Call(string name)=>typeof(CatchHold).GetMethod(name,hidden,null,System.Type.EmptyTypes,null).Invoke(hold,null);
+                object hold=watch.Fishing.Hold; // Boxed, so that Call changes this copy. Landing and latching are public since the pollock came.
+                void Call(string name)=>typeof(CatchHold).GetMethod(name,hidden|System.Reflection.BindingFlags.Public,null,System.Type.EmptyTypes,null).Invoke(hold,null);
                 for(int i=0;i<4;i++)Call("Land");
                 var full=(CatchHold)hold;full.FrozenCents=full.CurrentCents;hold=full; // Ice locks the price in.
                 Call("Latch");watch.Fishing.Hold=(CatchHold)hold;

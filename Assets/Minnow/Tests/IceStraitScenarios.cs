@@ -103,9 +103,9 @@ namespace Minnow
                     }
                 sea.Advance(Harbor.Berth,0,0);again.Advance(Harbor.Berth,0,0);
             }
-            // Rods find the mackerel by the pier, and never the herring or the bottom fish.
+            // Rods find the pollock by the pier, and never the herring or the bottom fish.
             int first=sea.Patch(sea.Groups[1].Center);
-            Check(first==1 && sea.Groups[1].Species==StockKind.Mackerel,"Pier head mackerel");
+            Check(first==1 && sea.Groups[1].Species==StockKind.Pollock,"Pier head pollock");
             for(int i=map.Banks.Length+1;i<sea.Groups.Length;i++)Check(sea.Patch(sea.Groups[i].Center)<0,"Rod on net or bottom fish");
             foreach(var g in map.Bottom)Check(map.Depth(g.Point)>=12,"Too shallow for "+g.Name);
         }
@@ -131,7 +131,7 @@ namespace Minnow
             Contract[] Desks(int period)=>Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),period,4,600,x=>x==Installation.Heron))
                 .Where(o=>o.Region==RegionId.IceStrait).ToArray(); // Ice Strait jobs on 60 desks. period: contract to be signed.
             var jobs=Desks(4);
-            Check(Desks(3).Length==0 && jobs.Length>=30 && jobs.All(o=>o.Weather==TripWeather.Freezing && o.Fish!=MarketFish.KingCrab),"Ice Strait jobs "+jobs.Length);
+            Check(Desks(3).Length==0 && jobs.Length>=30 && jobs.All(o=>o.Weather==TripWeather.Freezing && !CommercialHold.Live(o.Fish) && o.Fish!=MarketFish.Mackerel),"Ice Strait jobs "+jobs.Length);
         }
         // The drawn shore stays on the charted one, so nobody hits ice they cannot see or sails through a hill.
         static void IceStraitShapes()

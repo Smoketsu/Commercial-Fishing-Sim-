@@ -7,7 +7,7 @@ namespace Minnow
         sealed class Trip
         {
             public readonly Watch w=new Watch();
-            public readonly Frame hull=new Frame(new V(0,.8f,0),System.Numerics.Quaternion.Identity,V.Zero,V.Zero,V.Zero);
+            public Frame hull=new Frame(new V(0,.8f,0),System.Numerics.Quaternion.Identity,V.Zero,V.Zero,V.Zero);
             public readonly Command[] keys=new Command[6];
             public Trip(int crew=2)
             {

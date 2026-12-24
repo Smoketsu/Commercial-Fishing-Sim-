@@ -154,6 +154,7 @@ namespace Minnow
                     "Fit the net to Tin Minnow first, or wait until these sharks leave");
 
                 if(GUILayout.Button("Sea junk ahead"))Say(trial.JunkDrill(),"A piece of sea junk appears ahead once she sails above 5 knots","Finish the one that is here first");
+                if(GUILayout.Button("All the finds on the roof"))Say(trial.RoofDrill(),"The duck, gnome, disco ball, flamingo and trophy are on the wheelhouse roof","They are all there already");
 
                 GUILayout.Space(8);GUILayout.Label("<b>Fish</b>");
                 // The chest and its pads are Tin Minnow's. The Heron keeps her catch in crates in the hold.
@@ -165,7 +166,7 @@ namespace Minnow
                 {
                     // Iced longline or net fish still need a pad of their own, or the sale would be refused.
                     bool loose=trial.kit!=null && trial.kit.Iced.Count>0 || trial.haul!=null && trial.haul.Count(Berth.Iced)>0;
-                    Say(!loose && sim.TestFill(),"Every free pad has a sealed box of mackerel",
+                    Say(!loose && sim.TestFill(),"Every free pad has a sealed box of fish",
                         loose?"Finish the open box of iced fish first":"Already full, or someone is holding a fish or a box");
                 }
             }

@@ -179,11 +179,11 @@ namespace Minnow
             }
             public bool Do(ulong id,Chore job,bool alt=false)=>W.ShipRequest(id,++clicks[id],job,alt,Hull);
             public void Must(ulong id,Chore job,bool alt=false)=>Check(Do(id,job,alt),"player "+id+" cannot "+job+", offered "+Ship.Plant.Context(W.Find(id),alt));
-            public int Haul() // Player 1 shoots and hauls. Returns boxes of raw fish on the sorting table.
+            public int Haul(int school=1) // Player 1 shoots and hauls round that school. Returns boxes of raw fish on the sorting table.
             {
                 int before=Ship.Plant.Raw;
-                Stand(1,.3f,1.45f);Park(1);
-                Must(1,Chore.Net);Run(210);Park(1);
+                Stand(1,.3f,1.45f);Park(school);
+                Must(1,Chore.Net);Run(210);Park(school);
                 Must(1,Chore.Net);Run(310);
                 return Ship.Plant.Raw-before;
             }

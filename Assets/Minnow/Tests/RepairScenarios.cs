@@ -64,6 +64,42 @@ namespace Minnow
             Check(ticks<60 && w.Readings.Clear==0 && w.Readings.Heat==0,"Another player finishes the job");
         }
 
+        // The drawn water stays between the wall and the floor, and tightening the plate shuts it off.
+        static void LeakSprays()
+        {
+            const float floor=.37f;                          // Tin Minnow's: from the middle of the leak down to the deck, metres.
+            int Count(bool plate,float force)                // Drops seen over two seconds.
+            {
+                int seen=0;
+                for(float time=0;time<2;time+=.05f)          // Seconds.
+                    for(int n=0;n<LeakWater.Drops;n++)
+                    {
+                        if(!LeakWater.Drop(n,time,plate,force,floor,out var at,out var way,out float radius))continue;
+                        seen++;
+                        Check(at.X>=0 && at.X<2.5f && at.Y>=-floor && at.Y<1 && Math.Abs(at.Z)<1.5f && radius>.001f && radius<.006f && way.Length()<8,"Drop astray at "+at);
+                    }
+                return seen;
+            }
+            int open=Count(false,1),loose=Count(true,1),tight=Count(true,.2f); // Drops without a plate, with a loose one and with an almost tight one.
+            Check(open>loose && loose>2*tight && tight>0 && Count(true,0)==0,"Bolts do not choke the leak: "+open+" "+loose+" "+tight);
+            for(int k=0;k<LeakWater.Streams;k++)
+                for(int j=1;j<LeakWater.Links;j++)
+                    Check((LeakWater.Stream(k,j,3,floor,out float girth)-LeakWater.Stream(k,j-1,3,floor,out _)).Length()<.12f && girth>0,"Stream in pieces");
+        }
+        // Both ways of holding a bar keep it in the palm, with the back of the hand on the other side.
+        static void RepairGrip()
+        {
+            V bar=new V(.1f,-.4f,.5f),along=new V(1,.4f,0);  // Middle of the held bar and its direction.
+            foreach(int side in new[]{-1,1})
+            {
+                var hand=SeaMotion.Palm.Round(side,bar,new V(0,-.6f,.8f),along*-side);
+                var reach=bar-hand.Wrist;                    // From the wrist to the bar.
+                Check(Math.Abs(V.Dot(hand.Forward,V.Normalize(along)))<.001f && V.Dot(reach,hand.Forward)>.08f && V.Dot(reach,hand.Up)<-.04f && hand.Up.Y>0,"Hand misses the bar on side "+side);
+            }
+            var suit=new Oilskins{Gloved=true};
+            EngineeringMotion.Wrench(suit,bar,along,new V(-.15f,-.45f,.6f),V.UnitZ);
+            Check(suit.Right.Curl>.9f && suit.Left.Curl<.3f && (suit.Right.Wrist-bar).Length()<.11f,"Fist off the wrench");
+        }
         static void PlateBolts()
         {
             // Against the rail the view is nearly straight down, so the lower two bolts, already snug, are nearer its middle.

@@ -110,6 +110,7 @@ namespace Minnow
             foreach(var a in leaks)a.Stop();
             if(reelAudio)reelAudio.Stop();
             if(skiWash)skiWash.Stop();
+            EndParty();
             nextClick=captionEnd=rulesUntil=cancelledUntil=0;caption=null;lastGear=0;
             marks.Clear();
             StopWeather();

@@ -11,9 +11,10 @@ namespace Minnow
         const float Far=380,FarLow=200;    // How far birds are drawn, metres. FarLow on low graphics.
         const float Ripple=120;            // Within this distance birds follow the drawn waves, metres.
         const float Fine=25,FineLow=12;    // Nearer birds get the full model, metres. Farther ones get its light copy. FineLow on low graphics.
-        // Kinds with a detailed model, and its name in ShipView.GearNames. The light copy has "Far" after the name. The model itself is the
-        // flying body, facing +Z. Its children: LeftWing and RightWing, which turn about Z at the shoulder, and Sitting, the whole bird afloat.
-        static readonly Dictionary<BirdKind,string> Models=new Dictionary<BirdKind,string>{{BirdKind.Puffin,"Puffin"},{BirdKind.HerringGull,"HerringGull"},{BirdKind.Eider,"Eider"}};
+        // Kinds with a detailed model: those that ShipView.GearNames lists by their BirdKind name. The light copy has "Far" after the name. The
+        // model itself is the flying body, facing +Z. Its children: LeftWing and RightWing, which turn about Z at the shoulder, and Sitting,
+        // the whole bird sitting, left out for kinds that never float. Null until the first frame.
+        HashSet<BirdKind> models;
         public ShipView Ship;              // Holds the detailed models. Without them every bird is drawn in code.
         // Schools with birds diving over them, for the lookout game: a number that stays with the school, and its middle. Leave out
         // the nearest schools, which FishView gives gulls of their own.
@@ -26,13 +27,13 @@ namespace Minnow
         sealed class Puppet
         {
             public Transform Body,Left,Right; // Left and Right: the wings.
-            public (BirdKind Kind,bool Fine,bool Afloat) Look; // What it shows. Fine: the full model. Never changes.
+            public (BirdKind Kind,bool Fine,bool Sits) Look; // What it shows. Fine: the full model. Sits: wings folded. Never changes.
             public bool Model;             // A detailed model, not drawn in code.
             public int Frame;              // The last frame it was needed.
         }
         // A bird keeps its puppet while it is in sight, so nothing is switched or moved about when another one comes or goes.
         readonly Dictionary<int,Puppet> shown=new Dictionary<int,Puppet>(); // By Sighting.Id.
-        readonly Dictionary<(BirdKind Kind,bool Fine,bool Afloat),Stack<Puppet>> spare=new Dictionary<(BirdKind Kind,bool Fine,bool Afloat),Stack<Puppet>>(); // Hidden ones, for reuse.
+        readonly Dictionary<(BirdKind Kind,bool Fine,bool Sits),Stack<Puppet>> spare=new Dictionary<(BirdKind Kind,bool Fine,bool Sits),Stack<Puppet>>(); // Hidden ones, for reuse.
         readonly List<int> gone=new List<int>(); // Birds that went out of sight this frame.
         readonly Dictionary<BirdKind,(Mesh Body,Mesh Sitting,Mesh Wing,Vector3 Shoulder)> shapes=new Dictionary<BirdKind,(Mesh Body,Mesh Sitting,Mesh Wing,Vector3 Shoulder)>();
         readonly List<Object> made=new List<Object>(); // Freed with this view.
@@ -41,6 +42,11 @@ namespace Minnow
         // life: the trip's birds. time: trip time, seconds. eye: the camera. boat: middle of the boat.
         public void Show(BirdLife life,float time,Vector3 eye,V boat,Ocean ocean,bool low)
         {
+            if(models==null)
+            {
+                models=new HashSet<BirdKind>();
+                foreach(var type in BirdType.All)if(Ship && Ship.HasGear(type.Kind.ToString()))models.Add(type.Kind);
+            }
             seen.Clear();
             life.Near(eye.N(),low?FarLow:Far,time,boat,seen);
             foreach(var school in Schools)life.Feed(school.Number,school.Point,time,seen);
@@ -48,23 +54,25 @@ namespace Minnow
             foreach(var bird in seen)
             {
                 if(bird.Afloat && bird.Point.Y<-1)continue;                       // Under water.
+                bool sits=bird.Afloat || bird.Perched;                            // Shown with folded wings.
                 Vector3 at=bird.Point.U();
                 bool near=(at-eye).sqrMagnitude<Ripple*Ripple;                    // Close enough to notice the waves.
-                if(near && at.y<12)
+                if(near && at.y<12 && !bird.Perched)
                 {
                     float sea=ocean.DisplayHeight(bird.Point);                    // Height of the drawn water there, metres.
                     at.y=bird.Afloat?sea+at.y:Mathf.Max(at.y,sea+.8f);
                 }
-                var look=(bird.Kind,Models.ContainsKey(bird.Kind) && (at-eye).sqrMagnitude<fine*fine,bird.Afloat);
+                var look=(bird.Kind,models.Contains(bird.Kind) && (at-eye).sqrMagnitude<fine*fine,sits);
                 if(!shown.TryGetValue(bird.Id,out var puppet) || puppet.Look!=look)
                 {
                     if(puppet!=null)Rest(puppet);
                     shown[bird.Id]=puppet=Take(look);
                 }
                 puppet.Frame=Time.frameCount;
-                if(bird.Afloat && puppet.Model)at.y-=.05f*BirdType.Of(bird.Kind).Length; // BirdLife lifts the shape drawn in code this much. A model's waterline is at 0.
+                // BirdLife lifts a sitting bird to suit the shape drawn in code. A model floats with its waterline at 0, and its belly is .07 of its length below that.
+                if(sits && puppet.Model)at.y-=(bird.Perched?.06f:.05f)*BirdType.Of(bird.Kind).Length;
                 puppet.Body.SetPositionAndRotation(at,Quaternion.LookRotation(bird.Heading.U())*Quaternion.Euler(0,0,-bird.Bank*Mathf.Rad2Deg));
-                if(bird.Afloat)continue;                                          // Its wings are folded into the body.
+                if(sits)continue;                                          // Its wings are folded into the body.
                 float lift=bird.Wing*Mathf.Rad2Deg;
                 puppet.Right.localRotation=Quaternion.Euler(0,0,lift);
                 puppet.Left.localRotation=Quaternion.Euler(0,0,-lift);
@@ -80,28 +88,29 @@ namespace Minnow
             free.Push(puppet);
         }
         // A free puppet with this look.
-        Puppet Take((BirdKind Kind,bool Fine,bool Afloat) look)
+        Puppet Take((BirdKind Kind,bool Fine,bool Sits) look)
         {
             if(spare.TryGetValue(look,out var free) && free.Count>0)
             {
                 var old=free.Pop();old.Body.gameObject.SetActive(true);
                 return old;
             }
-            string name=Models.TryGetValue(look.Kind,out var model)?look.Fine?model:model+"Far":null;
-            if(name!=null && Ship && Ship.gear && Ship.gear.Find(name))
+            string name=look.Fine?look.Kind.ToString():look.Kind+"Far";
+            if(models.Contains(look.Kind) && Ship.HasGear(name))
             {
                 var bird=Ship.AddGear(name,transform,Vector3.zero);
                 foreach(var part in bird.GetComponentsInChildren<Renderer>(true))part.shadowCastingMode=ShadowCastingMode.Off;
                 var ready=new Puppet{Look=look,Model=true,Body=bird,Left=bird.Find("LeftWing"),Right=bird.Find("RightWing")};
-                bird.GetComponent<Renderer>().enabled=!look.Afloat;               // The model itself is the flying body.
-                ready.Left.gameObject.SetActive(!look.Afloat);ready.Right.gameObject.SetActive(!look.Afloat);
-                bird.Find("Sitting").gameObject.SetActive(look.Afloat);
+                bird.GetComponent<Renderer>().enabled=!look.Sits;               // The model itself is the flying body.
+                ready.Left.gameObject.SetActive(!look.Sits);ready.Right.gameObject.SetActive(!look.Sits);
+                var sitting=bird.Find("Sitting");
+                if(sitting)sitting.gameObject.SetActive(look.Sits);
                 return ready;
             }
             var shape=Shape(look.Kind);
-            var body=Part(BirdType.Of(look.Kind).Name,look.Afloat?shape.Sitting:shape.Body,transform);
+            var body=Part(BirdType.Of(look.Kind).Name,look.Sits?shape.Sitting:shape.Body,transform);
             var puppet=new Puppet{Look=look,Body=body};
-            if(look.Afloat)return puppet;                                         // Its wings are folded into the body.
+            if(look.Sits)return puppet;                                         // Its wings are folded into the body.
             puppet.Right=Part("Right wing",shape.Wing,body);puppet.Left=Part("Left wing",shape.Wing,body);
             puppet.Right.localPosition=shape.Shoulder;
             puppet.Left.localPosition=Vector3.Scale(shape.Shoulder,new Vector3(-1,1,1));
