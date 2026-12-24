@@ -50,7 +50,8 @@ namespace Minnow
                             Check(MathF.Abs(bird.Heading.Length()-1)<.001f,"heading");
                             V flat=Fishery.Flat(bird.Point);
                             if(bird.Afloat){Check(V.Distance(flat,boat)>25,$"{place}: a {bird.Kind} sits under the hull");continue;}
-                            Check(life.Depth(flat)>0,$"{place}: a {bird.Kind} flies through land at {flat}");
+                            bool harbor=(bird.Id>>28&1)==1 && !bird.Rare;  // One of the harbor's gulls, which may cross docks and low shore.
+                            Check(harbor?bird.Point.Y>=BirdLife.High+4 && V.Distance(flat,Harbor.Berth)<320:life.Depth(flat)>0,$"{place}: a {bird.Kind} flies through land at {flat}");
                             var way=BirdType.Of(bird.Kind).Way;
                             if(way==BirdWay.Soar && !roll.Colony.Contains(bird.Kind))Check(bird.Point.Y>=BirdLife.High,$"{place}: a {bird.Kind} circles as low as over fish");
                             if(way!=BirdWay.Soar && V.Distance(flat,boat)<12)Check(bird.Point.Y>12,$"{place}: a {bird.Kind} flies into the boat");
@@ -78,6 +79,8 @@ namespace Minnow
                 var life=new BirdLife(place,seed);
                 var flocks=BirdsNear(life,Harbor.Berth,1300,5,Harbor.Berth).Where(b=>b.Rare).Select(b=>b.Id>>5).Distinct().Count();
                 Check(flocks==BirdLife.Rarities,$"{place}, seed {seed}: {flocks} rarities");
+                int gulls=BirdsNear(life,Harbor.Berth,400,5,Harbor.Berth).Where(b=>!b.Rare && (b.Id>>28&1)==1).Select(b=>b.Id>>5).Distinct().Count();
+                Check(gulls==BirdRoll.Of(place).Harbor.Length,$"{place}, seed {seed}: {gulls} flocks at the harbor");
             }
         }
         // A feeding flock stays over its school, and some of it is always diving or about to.

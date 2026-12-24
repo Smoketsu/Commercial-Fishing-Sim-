@@ -16,7 +16,7 @@ namespace Minnow
     {
         const float ValveTurn=.033f;    // How far a valve goes for one degree that the view would have turned.
         const float PuffTime=1.6f;      // Seconds that the smoke of a backfire stays.
-        const int Puffs=7;              // Balls of smoke.
+        const int Puffs=7;              // Soft balls of smoke.
         TuneImage tuneSeen;             // Last state this screen received.
         Tuning tuneShared;              // Host only. The state at the last send.
         bool tuning;                    // This player has hands on the valves.
@@ -157,18 +157,33 @@ namespace Minnow
             if(age>=1){if(puffs)puffs.gameObject.SetActive(false);return;}
             if(!puffs)
             {
-                var lit=Shader.Find("HDRP/Lit");
-                soot=new Material(lit?lit:view.panel.sharedMaterial.shader){name="Soot"};
-                soot.SetColor("_BaseColor",new Color(.05f,.05f,.05f));soot.SetFloat("_Smoothness",0);
+                soot=new Material(Resources.Load<Shader>("Vices/BackfireSmoke")){name="Soot"};
                 puffs=NetRigView.Group(view.hull,"Backfire",Vector3.zero);
-                for(int i=0;i<Puffs;i++)NetRigView.Part(puffs,PrimitiveType.Sphere,soot,Vector3.zero,Vector3.one);
+                var place=new MaterialPropertyBlock();         // Gives every ball its own curls.
+                for(int i=0;i<Puffs;i++)
+                {
+                    place.SetFloat("_Place",i);
+                    NetRigView.Part(puffs,PrimitiveType.Quad,soot,Vector3.zero,Vector3.one).GetComponent<Renderer>().SetPropertyBlock(place);
+                }
             }
+            var foam=ocean.contact?ocean.contact.Foam:null;    // The boat's white water, which already has the daylight worked out.
+            if(foam)
+            {
+                var day=foam.GetVector("_FoamLight");         // Colour, and in w the fog.
+                float share=Deck.Big?.3f:1;                    // The bigger boats' engine rooms get little of it.
+                soot.SetVector("_FoamLight",new Vector4(day.x*share,day.y*share,day.z*share,day.w));
+            }
+            soot.SetFloat("_Age",age);
+            var from=Deck.Hatch.U()+Deck.Pick(new Vector3(0,.1f,0),new Vector3(0,1,-.2f),new Vector3(.75f,1.2f,0)); // At the engine's panel: in the deck, or upright in front of the eyes.
+            float climb=Deck.Pick(1.1f,.6f,.5f);              // Metres it rises. The bigger boats have a deck above it.
             puffs.gameObject.SetActive(true);
             for(int i=0;i<Puffs;i++)
             {
                 float a=i*2.4f,out_=.1f+.5f*age;               // Way it drifts, and metres from the middle.
-                puffs.GetChild(i).localPosition=Deck.Hatch.U()+new Vector3(Mathf.Sin(a)*out_,.3f+(1.1f+.12f*i)*age,Mathf.Cos(a)*out_);
-                puffs.GetChild(i).localScale=Vector3.one*(.55f*Mathf.Sin(Mathf.PI*Mathf.Sqrt(age))*(.7f+.06f*i));
+                var ball=puffs.GetChild(i);
+                ball.localPosition=from+new Vector3(Mathf.Sin(a)*out_,climb*(1+.1f*i)*Mathf.Sqrt(age),Mathf.Cos(a)*out_*(Deck.Big?.4f:1)); // It bursts out and then slows.
+                ball.rotation=eyes.transform.rotation;
+                ball.localScale=Vector3.one*((.3f+.65f*Mathf.Sqrt(age))*(.8f+.06f*i));
             }
         }
         void HideTuning(){if(puffs)puffs.gameObject.SetActive(false);}

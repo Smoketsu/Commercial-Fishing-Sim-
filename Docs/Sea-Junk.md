@@ -27,7 +27,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | --- | --- |
 | [SeaJunk.cs](../Assets/Minnow/Core/SeaJunk.cs) | Rules: drifting, spotting, the hook, the rope and the contents |
 | [SeaTrial.Junk.cs](../Assets/Minnow/Runtime/SeaTrial.Junk.cs) | Key, messages, words, sounds and the player's own hands |
-| [JunkView.cs](../Assets/Minnow/Runtime/JunkView.cs) | Draws the piece, hook, rope, contents and roof. A detailed model takes the place of the simple shapes when `ShipView.GearNames` and the scene have it: `Junk` with the name of the kind or the find, such as `JunkGnome`. The hook is `GrapnelHook`. A container has a child `Lid` |
+| [JunkView.cs](../Assets/Minnow/Runtime/JunkView.cs) | Draws the piece, hook, rope, contents and roof. A detailed model takes the place of the simple shapes when `ShipView.GearNames` and the scene have it: `Junk` with the name of the kind or the find, such as `JunkGnome`. The hook is `GrapnelHook` and the seal is `HarbourSeal`. A container has a child `Lid` |
 
 ### Rules, in `SeaJunk`
 
@@ -40,7 +40,8 @@ The host decides everything and sends the piece at each change, once a second, a
 | `Throw`, `Catch` | 20, 1.7 | Metres at which the hook is offered, and from the junk that still hook it |
 | `Gone` | 60 | Metres behind the boat at which it is left behind |
 | `Reach`, `Beside` | 3.2, 1.8 | Metres from the rope at the rail to pull, and from the piece to pry |
-| `Room`, `Dip` | 1.1, 1.4 | Metres it keeps from everybody's feet and from the fish crate when it lands, and that a dive takes it under |
+| `Room`, `Dip` | 1.1, 1.4 | Metres it keeps from everybody's feet and from the fish crate when it lands (0.4 more on the side where the lid opens), and that a dive takes it under |
+| `JunkView.Lids` | 235, 255, 200, 225 | Degrees the lid of the crate, barrel, suitcase and bathtub opens, so that its far end rests on the deck |
 | `Pull`, `Slip` | 0.9, 2.2 | Metres won by a pull, and lost by one during a dive |
 | `Fast`, `Longest` | 4, 30 | Boat speed above which the rope runs out, m/s, and metres of rope |
 | `Breath`, `Grace` | 9, 20 | Ticks between two pulls of one person, and of a dive that still forgive a pull |
