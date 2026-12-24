@@ -109,7 +109,7 @@ namespace Minnow
         }
         static readonly int foamLight=Shader.PropertyToID("_FoamLight");
         // The light on smoke, and in w the fog, as on white water by day. At night the skylight stays as bright as by day,
-        // or the thin smoke of a cigarette could not be seen. LightFoam sets it, and it is zero before.
+        // or thin smoke could not be seen. That is too bright in the dark, so whoever draws the smoke takes some away. LightFoam sets it, and it is zero before.
         public Vector4 SmokeLight {get;private set;}
         // Match the foam to the sun, sky and fog now. Show does it at sea. Anything drawing Foam without Show must call it.
         public void LightFoam()
