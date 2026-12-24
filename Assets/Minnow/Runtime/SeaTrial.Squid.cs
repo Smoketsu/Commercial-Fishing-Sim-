@@ -208,7 +208,7 @@ namespace Minnow
             bool tray=tunaView!=null && tunaView.Tray;
             if(!rod && !tray && (n<0 || squidView==null || !squidView.Held(n)))return false;
             Vector3 left=rod || tray?tunaView.Grip(0):squidView.Grip(n,0),right=rod || tray?tunaView.Grip(1):squidView.Grip(n,1); // What each hand holds, world metres.
-            Vector3 up=view.hull.up,ahead=Vector3.ProjectOnPlane(tray?left+right-2*eye:left-eye,up); // The body faces the line, wherever the head looks.
+            Vector3 up=view.hull.up,ahead=Vector3.ProjectOnPlane(tray?left+right-2*eye:rod?right-tunaView.Rod*Vector3.forward*.16f-eye:left-eye,up); // The body faces the line, wherever the head looks. On the rod it faces the holder, because the crank goes round. .16: the .25 m the rod is raised, less the .09 the right hand sits below its grip.
             var body=Quaternion.LookRotation(ahead,up);
             armRenderer.transform.SetPositionAndRotation(eye,body);
             var along=(Quaternion.Inverse(body)*(right-left)).normalized; // The way the line runs through the fists.
