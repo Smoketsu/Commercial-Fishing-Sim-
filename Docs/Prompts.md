@@ -41,6 +41,7 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 | Squall in 17s: turn left or slow down | At the wheel. On deck it says to hold Q, and turns red for the last 10 seconds |
 | Shore ahead: turn or stop, Shallow ahead: slow down | Less than 1 or 3 m under the keel on this course |
 | Flooding: start the pump, patch both sides, free power for the pump, patch the left side | A leak. The bar is the water, full when she starts to sink. A red leak comes before a crewmate in the water |
+| Weed in the intake: open the hatch, clear it at the hatch, 2 strands left | Weed blocks the cooling water. The words follow the work: hatch shut, hatch open, somebody has the hook (`open`, `busy` and `left` in `DangerLines.Intake`) |
 | Sharks, power, engine, close to shore, the launch | As they come |
 | Autopilot, course, anchor | Teal, only when there is room |
 

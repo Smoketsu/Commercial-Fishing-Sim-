@@ -8,9 +8,9 @@ Clearing the intake and sealing a leak used to be a held button. Each is now a s
 
 ## Clear the intake
 
-1. Open the stern hatch with **E** and press **B**. You take the hook and look down at the strainer.
+1. Open the stern hatch with **E** and press **B**. You take the hook, and the view moves in over the strainer from the side where you stand. Your body stays where it is.
 2. Turn the hook with the mouse and hold **left mouse** to pull.
-3. Watch the bar. Three strands hold the strainer shut, and each gives at its own angle. The further one comes, the closer the hook is.
+3. Watch the bar above the half circle. Three strands hold the strainer shut, and each gives at its own angle. The further one comes, the closer the hook is.
 4. Pull a stuck strand for a second and the hook slips off. Only that strand's pull is lost, and an arrow shows which way to turn.
 5. Let go after each strand or slip, then pull again.
 
@@ -61,6 +61,20 @@ The host decides everything in [Core/Repairs.cs](../Assets/Minnow/Core/Repairs.c
 | `Patience` | 50 | Ticks a stuck strand holds before the hook slips |
 | `Rise`, `Sag` | 4, 6 | Pull gained or lost a tick |
 | `Hook` | 16 | `Command.Panel` value for the hook at step 0 |
+
+**The view at the intake** (`LeanIn` in `Runtime/SeaTrial.Repairs.cs`, drawing only)
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `leaned` | 0 to 1 | How far the view has moved in over the strainer. It takes .4 seconds |
+| `side` | up to .3 m | How far the eyes stay back from the basket, towards the player. On the two bigger boats never aft of it, where the engine is |
+| Height | .55 m | How far the eyes are above the basket |
+| Field of view | 55 or less | Degrees while the view is in, so the basket fills the half circle |
+| `strainerLamp` | 12,800 cd on a clear day | A lamp above the basket while the view is in. It dims as the camera opens for storms and night, so it looks the same |
+
+Only one arm is drawn, in from the side. It is the left one to port of the strainer on the bigger boats, where the right would go into the engine (`intake` in `Core/EngineeringMotion.cs`), so nothing covers the weed.
+
+Everybody else sees that crewmate crouched beside the strainer with a hand on the hook (`ShowHelper`, and `Take` in `Runtime/CrewFigure.cs`). It starts with the first pull, as the lid opens. `Instruments.Engineer` says who it is, so nothing new is sent. They are drawn .45 m from the strainer, also when they stand farther off. The hook's angle isn't sent, so there it points straight ahead.
 
 **`Plate`, the leak**
 

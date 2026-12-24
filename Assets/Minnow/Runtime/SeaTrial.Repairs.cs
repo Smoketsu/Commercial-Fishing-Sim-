@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 using Box=Minnow.DeckLayout.Box;
 
 namespace Minnow
@@ -18,8 +20,17 @@ namespace Minnow
         readonly float[] boltNear=new float[Plate.Bolts]; // How close each bolt is to the middle of the view, 1 at most.
         static bool Turning=>Mouse.current!=null && Mouse.current.leftButton.isPressed || Keyboard.current!=null && Keyboard.current.tKey.isPressed;
         bool kneeling;          // The view is down at the plate, where the bolts are easy to tell apart.
-        const float KneelEye=.98f; // Eye height at either game, metres above the deck. Only the view drops, not the body.
+        const float KneelEye=.98f; // Eye height at the plate and at the engine, metres above the deck. Only the view drops, not the body.
+        float leaned;           // How far the view has moved in over the strainer, 0 to 1.
+        int helper;             // Crew slot of the player last seen with the hook.
+        float helping;          // How far that crewmate has crouched at the strainer, 0 to 1.
+        Light strainerLamp;     // Lights the basket while the view is in. Below deck it is too dark to see the weed.
         readonly float[] hung=new float[2]; // How far each side's plate has swung into place, 0 to 1.
+        float strainerOpen;     // How far the strainer's flap and lid are open, 0 to 1.
+        float strainerFill=1;   // How far the water stands in its basket, 0 to 1.
+        int foulSeen;           // Instruments.Blocked in the last frame, to notice a new clog.
+        float weedMovedAt=-9;   // Time.time when weed was last part way out, so a slipped hook doesn't shut the lid for the rest of the crew.
+        readonly float[] strandOut=new float[Weed.Strands]; // How far each strand is on its way from the basket to the grate, 0 to 1.
         Texture2D hookArc;      // The half circle the hook turns through.
         readonly Texture2D[] boltRings=new Texture2D[Plate.Tight+1]; // A bolt's ring at each tightness.
 
@@ -49,6 +60,76 @@ namespace Minnow
             return side!=0 && latest.Risk.Water.Open(side) && (s.Patch!=0 || latest.Panel.Plate(side)!=0) && RepairFree(s)?side:0;
         }
 
+        // Moves the view in over the open strainer, from the side where the player stands. The body stays where it is.
+        // s: this player. f: the boat as drawn.
+        void LeanIn(Sailor s,Frame f)
+        {
+            leaned=Mathf.MoveTowards(leaned,clearing?1:0,Time.deltaTime*2.5f);
+            if(leaned==0){if(strainerLamp)strainerLamp.enabled=false;return;}
+            LightStrainer();
+            var basket=service.Root.localPosition+Vector3.forward*.026f; // Middle of its mouth, in the boat's own metres.
+            var side=StrainerSide(f.Local(s.World(f)).U()-basket);
+            float ease=Mathf.SmoothStep(0,1,leaned);
+            eyes.transform.position=Vector3.Lerp(eyes.transform.position,
+                view.hull.TransformPoint(basket+Vector3.ClampMagnitude(side,.3f)+Vector3.up*.55f),ease);
+            eyes.fieldOfView=Mathf.Lerp(fov,Mathf.Min(fov,55),ease);
+        }
+        // The way from the strainer to whoever works it, on the level. way: from the basket to where they stand, in the boat's own metres.
+        static Vector3 StrainerSide(Vector3 way)
+        {
+            way.y=0;
+            if(Deck.Big)way.z=Mathf.Max(way.z,.6f*Mathf.Abs(way.x)); // The engine is aft of the strainer. Stay clear of it.
+            return way;
+        }
+        // Whether to work the hook with the left arm. On the bigger boats the engine is on the right of whoever stands to port of the
+        // strainer, and the right sleeve would go into it. at: where they are, in the boat's own metres.
+        bool LeftHanded(Vector3 at)=>Deck.Big && at.x<service.Root.localPosition.x;
+        // Shows a crewmate at the strainer, crouched with a hand on the hook. Drawing only: they are drawn next to it even when they
+        // stand farther off. After ShipView has posed everybody. p: the engine panel to show. True while their hand is on the hook.
+        bool ShowHelper(Instruments p)
+        {
+            bool at=p.Blocked!=0 && p.Engineer!=0 && strainerOpen>0; // Somebody is at it now.
+            if(at)helper=p.Engineer-1;
+            helping=Mathf.MoveTowards(helping,at?1:0,Time.deltaTime*2.5f);
+            var s=display.At(helper);
+            if(helping==0 || s.Id==0 || s.Id==Me || s.Mode!=Mode.Deck)return false;
+            var model=view.sailors[helper];
+            var basket=service.Root.localPosition+Vector3.forward*.026f; // Middle of its mouth, in the boat's own metres.
+            var feet=view.hull.InverseTransformPoint(model.position);
+            var side=StrainerSide(feet-basket).normalized;
+            if(side==Vector3.zero)side=Vector3.forward;                  // They stand right over it.
+            var spot=basket+side*.45f;spot.y=feet.y;
+            float ease=Mathf.SmoothStep(0,1,helping);
+            model.SetPositionAndRotation(view.hull.TransformPoint(Vector3.Lerp(feet,spot,ease)),
+                Quaternion.Slerp(model.rotation,view.hull.rotation*Quaternion.LookRotation(-side),ease));
+            if(at)model.localScale=new Vector3(1,1.16f/1.78f,1);         // As for a duck. The modelled crew bend their knees instead.
+            float lift=Weed.Pull(p.Clear)/(float)Weed.Full;
+            service["hook"].localPosition=new Vector3(0,.026f,.02f-.08f*lift);
+            service["hook"].localRotation=Quaternion.Euler(0,0,-Mathf.Atan2(-side.x,-side.z)*Mathf.Rad2Deg); // Nobody sends its angle.
+            var handle=service["hook"].TransformPoint(0,0,-.17f);
+            var figure=view.Figure(helper);
+            int hand=LeftHanded(feet)?0:1;
+            if(figure)figure.Take(handle,ease,hand);else view.Reach(helper,hand,handle);
+            return at && helping==1;
+        }
+        // Shines down on the basket from 1.05 metres above it, clear of the hand. It goes out with the strainer when the hatch closes.
+        void LightStrainer()
+        {
+            if(!strainerLamp)
+            {
+                strainerLamp=new GameObject("Strainer lamp").AddComponent<Light>();
+                strainerLamp.transform.SetParent(service.Root,false);
+                strainerLamp.transform.localPosition=new Vector3(0,.026f,-1.05f); // The strainer lies on its back, so -z is up.
+                strainerLamp.type=LightType.Spot;
+                if(!strainerLamp.GetComponent<HDAdditionalLightData>())strainerLamp.gameObject.AddComponent<HDAdditionalLightData>();
+                strainerLamp.lightUnit=LightUnit.Candela;
+                strainerLamp.shadows=LightShadows.None;
+                strainerLamp.range=2;strainerLamp.spotAngle=70;strainerLamp.innerSpotAngle=30;
+                strainerLamp.color=new Color(1,.93f,.82f);
+            }
+            strainerLamp.intensity=12800*leaned*DayExposure;             // Candela. Trial.
+            strainerLamp.enabled=true;
+        }
         // True while the hook has the mouse, so the view stays on the strainer.
         bool ClearInput(Sailor self,Keyboard k,Mouse mouse)
         {
@@ -96,7 +177,7 @@ namespace Minnow
             if(clearing)
             {
                 cmd.Panel=(byte)(Weed.Hook+Mathf.RoundToInt(hook));
-                cmd.X=cmd.Z=0;cmd.Keys=pull?Buttons.Work:0;
+                cmd.X=cmd.Z=0;cmd.Keys=pull && strainerOpen==1?Buttons.Work:0; // Nothing to pull until the lid is off.
                 return;
             }
             if(tuning){Tuning.Pack(ref cmd,valves[0],valves[1]);return;}
@@ -143,23 +224,49 @@ namespace Minnow
         // p: the engine panel to show.
         void StrainerView(Instruments p)
         {
+            // The whole job, so the player sees what they are doing: the valve on the hull shuts, the flap turns over, the lid comes
+            // off, each strand comes out and lands beside it. Then the valve opens, water fills the basket and it all closes again.
+            float dt=Time.deltaTime;
+            bool blocked=p.Blocked!=0;
+            if(p.Blocked!=foulSeen){if(blocked){System.Array.Clear(strandOut,0,Weed.Strands);weedMovedAt=-9;}foulSeen=p.Blocked;}
+            if(p.Clear!=0)weedMovedAt=Time.time;
+            bool open=clearing || blocked && Time.time-weedMovedAt<3 || !blocked && strainerOpen>0 && strainerFill<1;
+            strainerFill=Mathf.MoveTowards(strainerFill,blocked?0:1,dt*.8f);
+            strainerOpen=Mathf.MoveTowards(strainerOpen,open?1:0,dt*1.25f);
+            var turned=Quaternion.Euler(-90*Mathf.Clamp01(strainerOpen*4)*(1-Mathf.Clamp01(strainerFill*4)),0,0); // The valve's lever: across the pipe is shut.
+            service["valve0"].localRotation=service["valve1"].localRotation=turned;
+            service["gate"].localRotation=Quaternion.Euler(0,-180*Mathf.SmoothStep(0,1,strainerOpen*2.5f-.4f),0);
+            float off=Mathf.SmoothStep(0,1,strainerOpen*2-1); // How far the lid is on its way to the grate, or to the floor on the bigger boats.
+            service["lid"].localPosition=Vector3.Lerp(new Vector3(0,.026f,0),Deck.Big?new Vector3(-.22f,.1f,.393f):new Vector3(-.36f,.026f,-.087f),off)
+                +Vector3.back*(.12f*Mathf.Sin(Mathf.PI*off));
+            service.Show("water",strainerOpen>0);
+            service["water"].localPosition=new Vector3(0,.026f,Mathf.Lerp(.17f,.045f,strainerFill));
+            service["water"].localRotation=Quaternion.Euler(0,0,Time.time*200*strainerFill);
+            int out_=blocked?Weed.Strand(p.Clear):Weed.Strands;                        // Strands already pulled out.
             for(int n=0;n<Weed.Strands;n++)
             {
-                int out_=Weed.Strand(p.Clear);                             // Strands already pulled out.
-                float pull=n==out_?Weed.Pull(p.Clear)/(float)Weed.Full:0; // How far this one has come.
-                service.Show(strandNames[n],p.Blocked!=0 && n>=out_);
+                bool loose=n<out_;                                                     // This one is out of the basket.
+                float pull=n==out_?Weed.Pull(p.Clear)/(float)Weed.Full:0;              // How far this one has come.
+                strandOut[n]=loose?Mathf.MoveTowards(strandOut[n],1,dt*2):0;
+                if(loose)pull=1-strandOut[n];
+                service.Show(strandNames[n],loose?strainerOpen>0:blocked);
                 var strand=service[strandNames[n]];
-                strand.localPosition=new Vector3(0,.026f,-.03f-.11f*pull);
+                var lifted=new Vector3(0,.026f,.04f-.11f*(loose?1:pull));
+                strand.localPosition=Vector3.Lerp(lifted,Deck.Big?new Vector3(.02f-.125f*n,.22f+.015f*n,.408f):strandSpots[n],strandOut[n])
+                    +Vector3.back*(.1f*Mathf.Sin(Mathf.PI*strandOut[n]));
                 strand.localScale=new Vector3(1-.25f*pull,1-.25f*pull,1+2*pull);
             }
-            service.Show("hook",clearing);
+            bool shared=ShowHelper(p);                                                 // A crewmate has the hook.
+            service.Show("hook",(clearing || shared) && strainerOpen==1);
             if(!clearing)return;
-            // The hook's middle points up on the screen. The Tin Minnow's strainer lies flat, so there that is where the player faces.
-            float up=Deck.Big?0:yaw;
+            // The hook's middle points up on the screen. The strainer lies flat, so that is where the player faces.
+            float up=yaw;
             float lift=Weed.Pull(p.Clear)/(float)Weed.Full;
-            service["hook"].localPosition=new Vector3(0,.026f,-.05f-.08f*lift);
+            service["hook"].localPosition=new Vector3(0,.026f,.02f-.08f*lift);
             service["hook"].localRotation=Quaternion.Euler(0,0,-up-(hook-Weed.Steps/2)*3);
         }
+        // Where each strand lands on the Tin Minnow's grate, metres in the strainer's own axes.
+        static readonly Vector3[] strandSpots={new Vector3(-.22f,.21f,-.072f),new Vector3(-.36f,.23f,-.072f),new Vector3(-.29f,.36f,-.072f)};
         static readonly string[] strandNames={"weed0","weed1","weed2"};
 
         // The prompt for either game, or null when this player is at neither. fill: how full the prompt's bar is, or -1.
@@ -168,6 +275,7 @@ namespace Minnow
             fill=-1;
             if(clearing)
             {
+                if(strainerOpen<1)return "Opening the strainer";
                 if(letGo!=null)return "Release LMB  "+letGo;
                 return Time.unscaledTime-movedAt>.25f && Weed.Pull(latest.Panel.Clear)>0?"Stuck. Turn the hook":"Hold LMB  Pull     Mouse  Turn hook";
             }
@@ -213,11 +321,12 @@ namespace Minnow
             if(nudge!=0)
                 GUI.DrawTextureWithTexCoords(new Rect(x+nudge*(RepairDial.Radius+44)-FightDial.ArrowWidth/2,y-FightDial.ArrowHeight-10,
                     FightDial.ArrowWidth,FightDial.ArrowHeight),brightArrow,nudge<0?new Rect(1,0,-1,1):new Rect(0,0,1,1));
-            Solid(x-90,y+62,180,14,deep);Solid(x-88,y+64,176*pull,10,tint);
+            float top=y-RepairDial.Height-10;                   // The bar and the strands are above the half circle, clear of the basket.
+            Solid(x-90,top,180,14,deep);Solid(x-88,top+2,176*pull,10,tint);
             for(int n=0;n<Weed.Strands;n++)
             {
-                Solid(x-46+n*32,y+84,28,14,deep);
-                Solid(x-44+n*32,y+86,24,10,n<Weed.Strand(p.Clear)?seaGlass:new Color(1,1,1,.25f));
+                Solid(x-46+n*32,top-22,28,14,deep);
+                Solid(x-44+n*32,top-20,24,10,n<Weed.Strand(p.Clear)?seaGlass:new Color(1,1,1,.25f));
             }
         }
         // side: 1 port, 2 starboard.

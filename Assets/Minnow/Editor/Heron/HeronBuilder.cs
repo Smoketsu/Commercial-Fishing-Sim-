@@ -52,7 +52,7 @@ namespace Minnow.Editor
                 dials=new Material(paint);
                 AssetDatabase.CreateAsset(dials,dialPath);
             }else dials.CopyPropertiesFromMaterial(paint);
-            dials.SetTexture("_EmissiveColorMap",Texture2D.whiteTexture);
+            dials.SetTexture("_EmissiveColorMap",TrialBuilder.Black());
             dials.SetColor("_EmissiveColor",Color.white*3500f);
             dials.SetFloat("_EmissiveExposureWeight",1f);
             HDMaterial.ValidateMaterial(dials);
