@@ -1997,9 +1997,9 @@ rope_color = mix_color(
 
 groove_dirt = sat(
     add(
-        mul(groove, 0.64, 9),
+        mul(groove, 0.32, 9),
         add(
-            mul(groove_core, 0.21, 9),
+            mul(groove_core, 0.10, 9),
             mul(
                 smooth_range(
                     soil_field, 0.41, 0.68,
@@ -2128,9 +2128,22 @@ rope_color = mix_color(
     "Darkened soaked fibres", 20
 )
 
+# Fine yarns lying along each strand, a little uneven.
+yarn_lines = power(
+    add(0.5, mul(cosine(add(mul(phase, 21.0, 4), mul(sub(strand_noise, 0.5, 7), 2.6, 8), 9), 10), 0.5, 11), 12),
+    2.0, 13
+)
+
+rope_color = mix_color(
+    mul(yarn_lines, mul(crown, 0.30, 14), 15),
+    rope_color,
+    (0.045, 0.050, 0.046, 1.0),
+    "Yarn lines along the strands", 20
+)
+
 # Each strand falls away into shade beside the groove, so the lay reads round.
 rope_color = mix_color(
-    mul(power(sub(1.0, rounded_wave, 9), 1.3, 10), 0.72, 11),
+    mul(power(sub(1.0, rounded_wave, 9), 1.3, 10), 0.36, 11),
     rope_color,
     (0.012, 0.013, 0.012, 1.0),
     "Shade between the strands", 21
