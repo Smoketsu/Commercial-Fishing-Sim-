@@ -131,7 +131,7 @@ namespace Minnow
                 var bolt=root.Find(boltNames[b]);
                 bolt.localPosition=BoltSpot(b)+Vector3.back*(.015f*(Plate.Tight-turn));
                 bolt.localRotation=Quaternion.Euler(0,0,-170*turn);
-                if(mine)root.Find("wrench").SetLocalPositionAndRotation(BoltSpot(b)+Vector3.back*(.02f+.015f*(Plate.Tight-turn)),
+                if(mine)root.Find("wrench").SetLocalPositionAndRotation(BoltSpot(b)+Vector3.back*(wrenchLift+.015f*(Plate.Tight-turn)),
                     Quaternion.Euler(0,0,60-120*(turn-level)));
             }
             var self=latest.Get(Me);
