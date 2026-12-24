@@ -121,6 +121,11 @@ def unwrap(body, size):
         width = metres[part].sum() / (math.pi * max(length, 1e-6))      # diameter if the part were a rod
         share[part] = np.clip(width / .02, .35, 1)           # rods of 2 cm and more, and all panels, get full detail
 
+    if "detail" in mesh.attributes:                          # a script may give faces that are hardly seen less, 0 to 1
+        wish = np.empty(len(corners), np.float32)
+        mesh.attributes["detail"].data.foreach_get("value", wish)
+        share *= np.where(wish > 0, np.clip(wish, .1, 1), 1)  # 0: a part that said nothing
+
     area = np.empty(len(corners))                            # texture area of each face
     for f, c in enumerate(corners):
         a, b = flat[c], np.roll(flat[c], 1, 0)
@@ -140,7 +145,7 @@ def unwrap(body, size):
     row = math.ceil(math.sqrt(len(pieces)))                  # pieces per row while they are kept apart for packing
     for i, piece in enumerate(pieces):
         c = np.concatenate([corners[f] for f in piece])
-        flat[c] = (flat[c] - flat[c].min(0)) * share[piece[0]] + (i % row * 2, i // row * 2)
+        flat[c] = (flat[c] - flat[c].min(0)) * np.average(share[piece], weights=metres[piece] + 1e-12) + (i % row * 2, i // row * 2)
     mesh.uv_layers[0].data.foreach_set("uv", flat.ravel())
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.select_all(action="SELECT")

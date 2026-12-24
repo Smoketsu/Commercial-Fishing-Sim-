@@ -348,15 +348,21 @@ def pine(c, seed, grain, dry=1.0):
     warp = p.vec("SCALE", p.vec("SUBTRACT", p.noise(.03, 3, .6, colour=True), (.5, .5, .5)), scale=.016)
     wobble = p.vec("ADD", real, warp)
     broad, mid, fine = p.noise(.20, 2), p.noise(.04, 4, .6), p.noise(.007, 3, .65)
-    fibre, band = p.noise(.0032, 3, .6, along(.022)), p.noise(.014, 4, .62, along(.045))
-    wander = p.noise(.14, 2, .5, along(.3))
-    a, b = [place[i] for i in range(3) if i != grain]
-    ring = ((a + b * .8 - centre + (wander - .5) * .11) * (math.tau / .017) + band * 3.0).op("SINE") * .5 + .5
-    late = ring.smooth(.45, .95)
-    grey = p.mix((fibre * .45 + band * .35 + mid * .2).smooth(.38, .62), (.105, .088, .066), (.325, .290, .235))
-    brown = p.mix((band * .5 + fibre * .5).smooth(.38, .62), (.120, .062, .026), (.300, .172, .078))
+    fibre, band = p.noise(.0050, 1, .4, along(.012)), p.noise(.013, 3, .6, along(.022))
+    end = p.node("ShaderNodeAttribute")
+    end.attribute_name = "end"
+    end = Value(p.t, end.outputs["Fac"])
+    checks = (p.noise(.0105, 1, .3, along(.009)) - .5).op("ABSOLUTE").smooth(.036, .026) * p.noise(.06, 2, .5, along(.12)).smooth(.45, .48)      # thin drying cracks along the grain
+    pore = p.noise(.0042, 1, .5, along(.030)).smooth(.64, .67)
+    # sawn pine shows its rings as long nested curves: height lines of a slow, stretched field
+    field = p.noise(.105, 1, .25, along(.13), bend=.25)
+    wave = field * math.tau * 17 + (fibre - .5) * 1.1
+    late = wave.op("SINE").smooth(.30, .62)
+    grey = p.mix((fibre * .60 + band * .30 + mid * .1).smooth(.475, .525), (.190, .163, .127), (.365, .328, .268))
+    brown = p.mix((band * .4 + fibre * .6).smooth(.475, .525), (.180, .098, .042), (.345, .205, .098))
     colour = p.mix(((broad - .5) * 1.3 + tone).smooth(.25, .75), grey, brown)
-    colour = p.mix(late * .55, colour, (.092, .050, .024))
+    colour = p.mix(late * .66, colour, (.074, .046, .027))
+    colour = p.mix(pore * .50, colour, (.040, .024, .013))
     knots = p.node("ShaderNodeTexVoronoi")
     put(p.t, knots.inputs["Vector"], p.vec("MULTIPLY", p.here, along(.42)))
     knots.inputs["Scale"].default_value = 1 / .17
@@ -366,13 +372,19 @@ def pine(c, seed, grain, dry=1.0):
     if c.marks:
         ink = p.lines(c.marks, p.vec("ADD", real, p.vec("SCALE", warp, scale=.12))).smooth(.30, .42) * p.y.smooth(-.420, -.424)
         ink = ink * (fine * .4 + mid * .35 + fibre * .25).smooth(.40, .50)
-        colour = p.mix(ink * .80, colour, (.020, .021, .024))
-    split = (p.noise(.024, 2, .5, along(.025), bend=.2) - .5).op("ABSOLUTE").smooth(.010, .003) * p.noise(.09, 2, .5, along(.4)).smooth(.54, .61)
-    colour = p.mix(split * .85, colour, (.014, .010, .007))
+        colour = p.mix(ink * .90, colour, (.014, .015, .018))
+    line = p.noise(.024, 2, .5, along(.025), bend=.2) - .5
+    open_ = p.noise(.09, 2, .5, along(.4))
+    split = line.op("ABSOLUTE").smooth(.0085, .0045) * open_.smooth(.49, .53)
+    lifted = line.smooth(.0080, .0120) * line.smooth(.030, .018) * open_.smooth(.53, .57)      # a splinter standing up beside the crack
+    colour = p.mix(lifted * .60, colour, (.430, .335, .215))
+    colour = p.mix(checks * .90, colour, (.020, .015, .010))
+    colour = p.mix(split * .94, colour, (.010, .008, .006))
+    colour = p.mix(end * .85, colour, p.mix(late, (.215, .180, .135), (.105, .078, .052)))      # rings show on sawn ends
     # rust from the nails and brackets, running down
     rust = (p.lines(c.knocks, wobble) * (fibre * .5 + mid * .5).smooth(.34, .56) * 1.4).low(1.0)
     colour = p.mix(rust * .72, colour, p.mix(fine.smooth(.4, .6), (.082, .030, .011), (.195, .078, .029)))
-    worn = p.lines(c.edges, wobble) * (mid * .6 + fine * .4).smooth(.40, .56)
+    worn = p.lines(c.edges, wobble) * (band * .5 + fibre * .5).smooth(.40, .52)
     colour = p.mix((worn * 2.6).low(1.0) * .5, colour, (.40, .325, .225))
     # floated for months: soaked and green below the water line
     level = p.z + (mid - .5) * .16 + (broad - .5) * .28 + (band - .5) * .08
@@ -380,10 +392,10 @@ def pine(c, seed, grain, dry=1.0):
     colour = p.mix(wet * .62, colour, (.036, .027, .017))
     slime = level.smooth(.42, .10) * (mid * .5 + fine * .3 + broad * .2).smooth(.42, .56)
     colour = p.mix(slime * .74, colour, p.mix(fine.smooth(.38, .62), (.020, .034, .009), (.072, .096, .024)))
-    crust = level.smooth(.56, .48) * level.smooth(.40, .47) * fine.smooth(.50, .60)
+    crust = level.smooth(.56, .48) * level.smooth(.40, .47) * (fibre * .5 + band * .3 + fine * .2).smooth(.50, .56)
     colour = p.mix(crust * .42, colour, (.50, .47, .39))
     rough = .84 - wet * .34 + slime * .06 + (fine - .5) * .16
-    height = late * .0009 + fibre * .0010 + band * .0012 + mid * .0012 - split * .0026 - knot * .0006 + slime * fine * .0016
+    height = late * .0013 + fibre * .0007 + band * .0012 + mid * .0012 - split * .0018 - checks * .0015 + lifted * .0008 - pore * .0007 - knot * .0006 + slime * fine * .0016
     weathered(p, Coat("Plain"), colour, p.x * 0.0, rough, height, wobble, .9)
 
 
@@ -433,6 +445,7 @@ def shell(c, seed):
     rib, mid = p.noise(.004, 2, .5, (1, 1, .25)), p.noise(.014, 3, .6)
     colour = p.mix((rib * .6 + mid * .4).smooth(.40, .60), (.105, .098, .076), (.330, .315, .262))
     colour = p.mix(mid.smooth(.48, .62) * .6, colour, (.070, .078, .036))
+    colour = p.mix(p.lines([(a, a, k * 1.25, 1.0) for a, k in HOLES], p.here).smooth(.1, .5), colour, (.012, .011, .008))
     weathered(p, Coat("Plain"), colour, p.x * 0.0, .80, rib * .0016, p.here, .4)
 
 
@@ -443,7 +456,7 @@ IRON, SHELL, ROPE = Coat("Iron"), Coat("Shell"), Coat("Rope")
 WOOD = [Coat("AlongX"), Coat("AlongY"), Coat("AlongZ")]
 
 
-def board(size, at, grain, name, tone=None, bevel=.004, skew=.004, bite=None):
+def board(size, at, grain, name, tone=None, bevel=.004, skew=.004, bite=None, tools=()):
     """One plank, slightly out of true. bite: (end, size) leaves a broken corner."""
     c = WOOD[grain]
     face = [i for i in range(3) if i != grain]
@@ -464,10 +477,12 @@ def board(size, at, grain, name, tone=None, bevel=.004, skew=.004, bite=None):
             outline = [(v, u) for u, v in outline][::-1]
         body = prism(outline, -size[thin] / 2, size[thin] / 2, axis, name, c, at=Matrix.Translation(at) @ turn, bevel=bevel * .5, steps=1, wear=.4)
     else:
-        body = box(size, at, name, c, turn, bevel=bevel * rnd.uniform(.7, 1.2), steps=1)
+        body = box(size, at, name, c, turn, bevel=bevel * rnd.uniform(.7, 1.2), steps=1, cut=tools)
     mesh = body.data
     row = (rnd.uniform(0, 1), rnd.uniform(-.05, .05), rnd.uniform(.12, .85) if tone is None else tone)
-    mesh.attributes.new("seat", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", row * len(mesh.vertices))
+    mesh.attributes.new("end", "FLOAT", "FACE").data.foreach_set("value", [float(abs(q.normal[grain]) > .8) for q in mesh.polygons])
+    for m in [mesh] + [o.data for o in tools]:                  # the cutters too, or the pattern smears towards a cut
+        m.attributes.new("seat", "FLOAT_VECTOR", "FACE").data.foreach_set("vector", row * len(m.polygons))
     if rnd.random() < .55 and not bite:                       # a few edges are rubbed pale
         s = [v / 2 for v in size]
         k = rnd.choice((-1, 1))
@@ -575,7 +590,8 @@ for s in (-1, 1):
     sweep(rows, f"Handle{s}", ROPE)
 
 # barnacles, in clumps where it sat in the water
-clumps = [(-.31, -.428, .125, 8), (.39, -.45, .07, 5), (.428, .27, .11, 7), (-.45, -.38, .075, 5), (.12, -.448, .050, 4)]
+HOLES = []
+clumps = [(-.31, -.428, .125, 7), (.39, -.45, .07, 4), (.428, .27, .11, 6), (-.45, -.38, .075, 4), (.12, -.448, .050, 4)]
 for x, y, z, count in clumps:
     axis = 1 if abs(y) >= .428 else 0
     face = abs(y) if axis else abs(x)
@@ -588,26 +604,69 @@ for x, y, z, count in clumps:
         way = (way + Vector((rnd.uniform(-.2, .2), rnd.uniform(-.2, .2), rnd.uniform(-.2, .2)))).normalized()
         u = way.orthogonal().normalized()
         v = way.cross(u)
-        pts = [at + (u * math.cos(math.tau * i / 7) + v * math.sin(math.tau * i / 7)) * r * f * rnd.uniform(.88, 1.12) + way * r * h
-               for f, h in ((1, -.15), (.50, .85), (.30, .45)) for i in range(7)]
-        faces = [(k * 7 + i, k * 7 + (i + 1) % 7, k * 7 + 7 + (i + 1) % 7, k * 7 + 7 + i) for k in (0, 1) for i in range(7)] + [tuple(range(14, 21))]
-        build(pts, faces, "Barnacle", SHELL, angle=45)
+        odd = [rnd.uniform(.93, 1.07) for _ in range(9)]
+        pts = [at + (u * math.cos(math.tau * i / 9) + v * math.sin(math.tau * i / 9)) * r * f * odd[i] + way * r * h
+               for f, h in ((1, -.15), (.76, .46), (.42, .74), (.26, .34)) for i in range(9)]
+        faces = [(k * 9 + i, k * 9 + (i + 1) % 9, k * 9 + 9 + (i + 1) % 9, k * 9 + 9 + i) for k in range(3) for i in range(9)] + [tuple(range(27, 36))]
+        build(pts, faces, "Barnacle", SHELL, angle=100)
+        HOLES.append((at + way * r * .34, r * .30))
 
-# hinge plates below the lid
-for x in (-.27, .27):
-    box((.060, .0025, .075), (x, .4505, .752), "Plate", IRON)
-    for z in (.735, .770):
-        nail((x + rnd.uniform(-.015, .015), .4517, z), (0, 1, 0), None, .0052)
-        WOOD[0].knocks.append(((x, .45, z), (x, .45, z - .07), .03, .8))
-    tube([(x - .032, .4575, .7985), (x + .032, .4575, .7985)], .0062, "Pin", IRON, sides=7)
+# strap hinges at the back: this half stays on the crate
+HINGES = (-.235, .235)
+for x in HINGES:
+    board([.080, .020, .170], [x, .438, .620], 2, f"Block{x}", bevel=0)
+    prism([(x - .028, .792), (x + .028, .792), (x + .019, .585), (x, .562), (x - .019, .585)], .4485, .4520, "Y", "Strap", IRON)
+    for z in (.745, .668, .595):
+        nail((x + rnd.uniform(-.006, .006), .4520, z), (0, 1, 0), None, .0062)
+    WOOD[0].knocks.append(((x, .45, .715), (x, .45, .650), .040, .8))
+    WOOD[2].knocks.append(((x, .45, .600), (x, .45, .530), .036, .9))
+    for a, b, r in ((-.028, -.0105, .0078), (.0105, .028, .0078), (-.0325, .0325, .0036)):      # knuckles and the pin through them
+        tube([(x + a, .4590, .8000), (x + b, .4590, .8000)], r, "Knuckle", IRON, sides=8 if r > .005 else 6)
 
+def spare(objects, lid=False):
+    """Give wood that is hardly seen a smaller share of the texture."""
+    for o in objects:
+        if o.type != "MESH" or o.hide_render:
+            continue
+        wish = []
+        for q in o.data.polygons:
+            c, n = q.center, q.normal
+            seen = c + n * .03
+            if lid:
+                k = .32 if n.z < -.6 else 1.0
+            elif max(abs(seen.x), abs(seen.y)) < .409 or max(abs(c.x), abs(c.y)) < .4085 and abs(n.z) < .5 and c.z > .02:
+                k = .30                                        # inside
+            elif n.z < -.6 or (abs(n.z) < .5 and c.z > .02 and max(abs(c.x), abs(c.y)) < .43 and abs(c.x * n.x + c.y * n.y) < .30):
+                k = .14                                        # underside and board ends behind the battens
+            else:
+                k = 1.0
+            wish.append(k)
+        o.data.attributes.new("detail", "FLOAT", "FACE").data.foreach_set("value", wish)
+
+
+spare(bpy.context.scene.objects)
 # ---------------------------------------------------------------- the lid, a part of its own
 before = set(bpy.context.scene.objects)
 y = -.490
+
+
+def notch():
+    """Tools that let the hinges into the back edge."""
+    return [box((.066, .080, .120), (x, .4935, .820), "Tool", WOOD[0], soft=False) for x in HINGES]
+
+
+for x in HINGES:                                               # and this half turns with the lid
+    prism([(x - .027, .4585), (x + .027, .4585), (x + .018, .235), (x, .212), (x - .018, .235)], .8485, .8525, "Z", "LidStrap", IRON)
+    box((.054, .0036, .049), (x, .4567, .8240), "LidStrap", IRON)
+    tube([(x - .0098, .4590, .8000), (x + .0098, .4590, .8000)], .0081, "LidKnuckle", IRON, sides=8)
+    for q in (.405, .325, .250):
+        nail((x + rnd.uniform(-.005, .005), q, .8525), (0, 0, 1), None, .0062)
+    WOOD[0].knocks.append(((x, .40, .85), (x, .28, .85), .045, .7))
+
 for k, w in enumerate((.201, .186, .205, .191, .197)):
     gap = rnd.uniform(.004, .008) if k < 4 else 0
     board([.980 - (0, .006, .002, .009, .003)[k], w - gap, .024], [(0, .002, -.001, .003, 0)[k], y + (w - gap) / 2, .838], 0, f"Lid{k}", skew=.0015,
-          bite=(1, .040) if k == 0 else None)
+          bite=(1, .040) if k == 0 else None, tools=notch() if k == 4 else ())
     y += w
 for s in (-1, 1):
     board([.092, .940, .030], [s * .330, 0, .865], 1, f"LidBatten{s}", skew=.003)
@@ -615,8 +674,9 @@ for s in (-1, 1):
         for d in (-.022, .024):
             nail((s * .330 + d + rnd.uniform(-.008, .008), -.392 + .196 * k + rnd.uniform(-.03, .03), .880), (0, 0, 1), 1)
     board([.045, .960, .026], [s * .462, 0, .813], 1, f"RimSide{s}", skew=0, bevel=0)
-    board([.876, .045, .026], [0, s * .458, .813], 0, f"RimEnd{s}", skew=0, bevel=0)
-top = [o for o in bpy.context.scene.objects if o not in before]
+    board([.876, .045, .026], [0, s * .458, .813], 0, f"RimEnd{s}", skew=0, bevel=0, tools=notch() if s > 0 else ())
+top = [o for o in bpy.context.scene.objects if o not in before and not o.hide_render]
+spare(top, True)
 bpy.ops.object.select_all(action="DESELECT")
 for o in top:
     o.select_set(True)
