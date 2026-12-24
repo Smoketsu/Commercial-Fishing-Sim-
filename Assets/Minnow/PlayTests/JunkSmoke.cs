@@ -42,6 +42,8 @@ namespace Minnow
             }
             Assert.That(watch.Junk.Phase,Is.EqualTo(JunkPhase.Aboard),"pulled aboard");
             s=watch.Crew[0];s.Board(watch.Junk.Point);watch.Crew[0]=s;
+            // Always the seal. A find of the roof cannot be used there while it still lies opened, and the glove knocks them down.
+            typeof(Watch).GetField("inside",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(watch,JunkPrize.Seal);
             end=Time.realtimeSinceStartup+15;
             while(watch.Junk.Phase==JunkPhase.Aboard && Time.realtimeSinceStartup<end)
             {

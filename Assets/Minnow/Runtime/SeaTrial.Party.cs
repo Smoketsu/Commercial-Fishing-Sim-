@@ -62,7 +62,7 @@ namespace Minnow
         // hint: the prompt so far. A click dances wherever no other work wants it.
         string PartyHint(Sailor self,string hint,bool free)
         {
-            if(!Disco.CanDance(PartyNow,self,free) || MyPlace==0 || hint.Contains("LMB") || Deck.Nearby(self.Pos,self.Mode,latest.Cargo)!=Fixture.None)return hint;
+            if(!Disco.CanDance(PartyNow,self,free) || MyPlace==0 || hint.Contains("LMB"))return hint;
             danceOffer=true;
             return string.IsNullOrEmpty(hint)?"LMB  Dance to the beat":hint+"     LMB  Dance";
         }

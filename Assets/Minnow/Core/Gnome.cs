@@ -38,6 +38,9 @@ namespace Minnow
             if(g.Body.Mode==ToteMode.Flight)return g.Safe!=s.Id && V.Distance(hull.Local(g.Body.Point),s.Pos+V.UnitY)<Coming;
             return g.Body.Mode==ToteMode.Deck && V.Distance(g.Body.Point,s.Pos)<Near;
         }
+        // Whether E is for the gnome even beside a job that wants it too: they look right at it, or down at it on the deck.
+        public static bool Meant(Gnome g,Sailor s,Frame hull)=>
+            g.Out==0?SeaJunk.Facing(Roof,s,hull,High)>SeaJunk.Sure:V.Dot(V.Normalize(hull.World(g.Body.Point)-hull.World(s.Pos+V.UnitY*1.6f)),SeaJunk.Look(s,hull))>SeaJunk.Aim;
         public static string Prompt(Gnome g)=>g.Out==0?"E  Take the gnome":g.Body.Mode==ToteMode.Flight?"E  Catch":"E  Pick up the gnome";
         public const string Holding="LMB  Throw the gnome     G  Put down";
     }
