@@ -297,6 +297,15 @@ namespace Minnow
                 string words=TunaGuide.Find(near,new TunaState{Stage=TunaStage.Dart,Corner=1},0,0,false,true,out var use,out _,out _,out _);
                 Check(x<1.8f?words=="Step up to the rail" && use==TunaAct.None:use==TunaAct.Gaff,$"{x} m out: {words}");
             }
+            // A pole held at the rail passes over it, whoever holds it.
+            foreach(float side in new[]{-1f,1f})foreach(int preset in new[]{0,1,2})foreach(float x in new[]{1.8f,1.88f})
+            {
+                V hand=new V(side*x,Deck.Eye(preset)-.2f,-3),to=new V(side*4.6f,-1,-2.25f); // The right hand below the eye, and the head of the fish.
+                hand.Y+=TunaRig.Lift(hand,V.Normalize(to-hand),5);V aim=V.Normalize(to-hand);
+                float over=hand.Y+aim.Y*(2.25f-x)/MathF.Abs(aim.X); // Its height above the rail, hull metres.
+                Check(over>1.04f,$"eyes {Deck.Eye(preset)}, {x} m out: the pole is at {over:F2} m over the rail");
+                Check(TunaRig.Lift(hand,new V(-side,0,0),1.2f)==0,"a pole that points inboard stays");
+            }
             foreach(TunaStage stage in Enum.GetValues(typeof(TunaStage)))
             {
                 bool lost=stage!=TunaStage.None && stage!=TunaStage.Deck; // A sale or the end of the day would lose this fish.

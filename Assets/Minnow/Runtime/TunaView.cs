@@ -25,7 +25,7 @@ namespace Minnow
         readonly Transform[] bits=new Transform[Pieces],lumps=new Transform[TunaRig.Packs],loads=new Transform[6]; // Bait in the water, ice on the fish on deck, and ice in each crew slot's arms.
         readonly List<Mesh> heaps=new List<Mesh>(); // Two shapes of a load of crushed ice. Destroyed with the view.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
-        readonly Vector3[] grips=new Vector3[2]; // Left and right hand of whoever winds, or of this player on their ice tray or the tail rope, world metres.
+        readonly Vector3[] grips=new Vector3[2]; // Left and right hand of whoever winds, or of this player on their ice tray, the tail rope or a pole, world metres.
         const float Raised=.25f;            // How far the heavy rods stand up out of their holders, metres. The reel clears the rail and the butt stays in the tube.
         readonly float[] crank=new float[2]; // Angle each rod's crank is drawn at, degrees. Eased, because turns are counted in whole quarters.
         Vector3 place;                      // Where the fish is on screen, hull metres. Eased, because guests hear of it ten times a second.
@@ -41,9 +41,9 @@ namespace Minnow
         float heave;                        // Whose turn it is on the rope, 0 the left hand forward, 1 the right. Eased.
         /// <summary>The harpoon is in the air.</summary>
         public bool Aloft=>flown<1;
-        public bool Rope {get;private set;} // This player is on the tail rope.
-        /// <summary>Way the tail rope runs from this player's hands to the fish, in the world.</summary>
-        public Vector3 RopeWay {get;private set;}
+        public bool Bar {get;private set;}  // This player's hands are round the tail rope, the harpoon or the gaff.
+        /// <summary>Way the rope or the pole runs from this player's hands, in the world.</summary>
+        public Vector3 BarWay {get;private set;}
         public bool Held {get;private set;} // Somebody winds the rod.
         public bool Tray {get;private set;} // This player carries a tray of ice.
         /// <summary>Way the rod that is wound points, in the world. Its tip is toward +Z.</summary>
@@ -145,7 +145,7 @@ namespace Minnow
         // s: gear state. world: blended crew. me: this player's id. eye: their camera. ocean: the drawn sea.
         public void Show(TunaState s,in Snapshot world,ulong me,Transform eye,Ocean ocean)
         {
-            Rods(false);Held=Tray=Rope=false;
+            Rods(false);Held=Tray=Bar=false;
             float Sea(Vector3 at)=>ocean.DisplayHeight(at.N()); // Height of the water at a world place.
             Vector3 Afloat(Vector3 at){var w=hull.TransformPoint(at);w.y=Sea(w)-TunaRig.Under;return hull.InverseTransformPoint(w);} // Just below the drawn surface, as the host has it. at: hull metres.
             float side=s.Corner==0?-1:1;                        // Side of the boat the fish is on.
@@ -232,7 +232,7 @@ namespace Minnow
             }
             // The harpoon hangs by the door, lies in a hand, flies, sticks in the fish until it is gaffed, or is pulled back in on its rope.
             Vector3 tip=TunaRig.Shoulder(place.N()).U();              // Where it holds, hull metres.
-            Vector3 hand;                                             // Whoever holds the harpoon or the gaff.
+            Vector3 hand,look;                                        // Right hand of whoever holds the harpoon or the gaff, and the way the pole points.
             Vector3 stuck=tip-aim*Y*(Pole-.1f);                       // Middle of the harpoon in the fish, .1 m deep.
             if(Aloft)
             {
@@ -248,9 +248,10 @@ namespace Minnow
                 Lay(harpoon,w-hull.right*side*Pole,w+hull.right*side*Pole);
             }
             else if(s.Harpooner==0)Lay(harpoon,hull.TransformPoint(TunaRig.Rack.U()+Y*.95f),hull.TransformPoint(TunaRig.Rack.U()-Y*.95f));
-            else if(Hand(world,s.Harpooner-1,me,eye,out hand,out var look))Lay(harpoon,hand-look*.7f,hand+look*1.2f);
+            else if(Hand(world,s.Harpooner-1,me,eye,null,out hand,out look))Lay(harpoon,hand-look*.7f,hand+look*1.2f);
             On(gaff,s.Gaffer!=0);
-            if(s.Gaffer!=0 && Hand(world,s.Gaffer-1,me,eye,out hand,out _))Lay(gaff,hand,fish.TransformPoint(new Vector3(0,0,.95f)));
+            var head=fish.TransformPoint(new Vector3(0,0,.95f));      // Where the gaff holds.
+            if(s.Gaffer!=0 && Hand(world,s.Gaffer-1,me,eye,head,out hand,out look))Lay(gaff,hand-look*.4f,head);
             // The harpoon's line, from the rail to its butt, or to the fish once the pole is off.
             bool darted=s.Stage is TunaStage.Dart or TunaStage.Gaffed;
             var cleat=hull.TransformPoint(new Vector3(side*2.2f,1,-3.6f)); // Where both ropes are made fast.
@@ -299,22 +300,29 @@ namespace Minnow
                     Vector3 a=chest+way*(.55f-.25f*heave)-across,b=chest+way*(.3f+.25f*heave)+across; // Left and right hand. They take turns in front.
                     bool lead=heave<.5f;                        // The left hand is in front.
                     Link(last,lead?a:b);Link(a,b);last=lead?b:a;
-                    if(mine){Rope=true;RopeWay=way;grips[0]=a;grips[1]=b;}
+                    if(mine){Bar=true;BarWay=way;grips[0]=a;grips[1]=b;}
                     else view.HoldRope(next,a,b,way);
                     if(left==0){var end=hull.InverseTransformPoint(last-way*.5f);end.y=.03f;Link(last,hull.TransformPoint(end));}
                 }
             }
             for(int i=used;i<links.Length;i++)On(links[i],false);
         }
-        // Where a crew slot holds a pole, and the way it points. World metres. False when nobody is there.
-        bool Hand(in Snapshot world,int slot,ulong me,Transform eye,out Vector3 at,out Vector3 aim)
+        // Puts a pole in both hands of a crew slot. at: middle of the right hand. aim: the way it points, length 1. World metres. False when nobody is there.
+        // target: what the point must be at, world metres, or null for whatever they look at.
+        bool Hand(in Snapshot world,int slot,ulong me,Transform eye,Vector3? target,out Vector3 at,out Vector3 aim)
         {
             var who=world.At(slot);at=aim=default;
             if(who.Id==0)return false;
-            if(who.Id==me){at=eye.TransformPoint(new Vector3(.3f,-.22f,.45f));aim=eye.forward;return true;}
-            var facing=hull.rotation*Quaternion.Euler(who.Pitch,who.Yaw,0);
-            at=hull.TransformPoint(who.Pos.U()+Y*1.3f)+facing*new Vector3(.3f,0,.3f);aim=facing*Z;
-            view.ReachRod(slot,at+aim*.3f,at);
+            bool mine=who.Id==me;
+            var from=mine?eye.position:hull.TransformPoint(who.Pos.U()+Y*1.3f); // Their eyes, or a crewmate's chest.
+            var facing=target.HasValue?Quaternion.LookRotation(target.Value-from,hull.up):mine?eye.rotation:hull.rotation*Quaternion.Euler(who.Pitch,who.Yaw,0);
+            var to=target??from+facing*Z*5;                     // Where the pole points. 5 m is about how far off the fish is.
+            at=from+facing*(mine?new Vector3(.27f,-.2f,.3f):new Vector3(.3f,0,.3f));aim=(to-at).normalized;
+            at+=hull.up*TunaRig.Lift(hull.InverseTransformPoint(at).N(),hull.InverseTransformDirection(aim).N(),target.HasValue?5:1.2f);
+            aim=(to-at).normalized;
+            var front=at+aim*.32f;                              // The left hand.
+            if(mine){Bar=true;BarWay=aim;grips[0]=front;grips[1]=at;}
+            else view.HoldRope(slot,front,at,aim);
             return true;
         }
         // Puts a pole between two world points and keeps its width.
