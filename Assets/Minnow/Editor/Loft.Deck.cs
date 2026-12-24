@@ -119,8 +119,10 @@ namespace Minnow.Editor
                 Pipe(Gold,motor-.179f*X+side*.39f*Z,motor-.179f*X+side*.243f*Z,.016f);
                 Pipe(Gold,motor-.179f*X+side*.243f*Z,motor-.115f*X+side*.036f*Z,.016f);
             }
-            for(int j=-5;j<=5;j++) Box(Steel,j*.09f,-.04f,z,.018f,.03f,1);
-            for(int j=-2;j<=2;j++) Box(Plate,0,-.046f,z+j*.197f,1.04f,.02f,.014f);
+            // The after starboard corner is left open for the flap over the sea strainer, "gate" in Tools/Engineering/models.py.
+            // j: which bar. cut: how much shorter it is there, metres.
+            for(int j=-5;j<=5;j++) {float cut=j>2 ? .288f:0;Box(Steel,j*.09f,-.04f,z+cut/2,.018f,.03f,1-cut);}
+            for(int j=-2;j<=2;j++) {float cut=j==-2 ? .325f:0;Box(Plate,-cut/2,-.046f,z+j*.197f,1.04f-cut,.02f,.014f);}
             Start("Service hatch",Deck.Hatch);
             Box(Finishes.Decking,0,-.008f,z,1.02f,.02f,.984f);
             Box(Dark,0,.004f,z-.336f,.29f,.008f,.092f);

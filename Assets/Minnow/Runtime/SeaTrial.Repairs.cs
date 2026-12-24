@@ -20,6 +20,7 @@ namespace Minnow
         bool kneeling;          // The view is down at the plate, where the bolts are easy to tell apart.
         const float KneelEye=.98f; // Eye height at either game, metres above the deck. Only the view drops, not the body.
         readonly float[] hung=new float[2]; // How far each side's plate has swung into place, 0 to 1.
+        float strainerOpen;     // How far the strainer's flap and lid are open, 0 to 1.
         Texture2D hookArc;      // The half circle the hook turns through.
         readonly Texture2D[] boltRings=new Texture2D[Plate.Tight+1]; // A bolt's ring at each tightness.
 
@@ -149,15 +150,22 @@ namespace Minnow
                 float pull=n==out_?Weed.Pull(p.Clear)/(float)Weed.Full:0; // How far this one has come.
                 service.Show(strandNames[n],p.Blocked!=0 && n>=out_);
                 var strand=service[strandNames[n]];
-                strand.localPosition=new Vector3(0,.026f,-.03f-.11f*pull);
+                strand.localPosition=new Vector3(0,.026f,.04f-.11f*pull);
                 strand.localScale=new Vector3(1-.25f*pull,1-.25f*pull,1+2*pull);
             }
-            service.Show("hook",clearing);
+            // Open while someone clears it, and until the last strand is out. The flap over it goes first, then the lid.
+            bool open=clearing || p.Blocked!=0 && p.Clear!=0;
+            strainerOpen=Mathf.MoveTowards(strainerOpen,open?1:0,Time.deltaTime*2.5f);
+            service["gate"].localRotation=Quaternion.Euler(0,-180*Mathf.Clamp01(strainerOpen*2),0);
+            float off=Mathf.SmoothStep(0,1,strainerOpen*2-1); // How far the lid is on its way to the grate, or to the floor on the bigger boats.
+            service["lid"].localPosition=Vector3.Lerp(new Vector3(0,.026f,0),Deck.Big?new Vector3(-.22f,.1f,.393f):new Vector3(-.36f,.026f,-.087f),off)
+                +Vector3.back*(.12f*Mathf.Sin(Mathf.PI*off));
+            service.Show("hook",clearing && strainerOpen==1);
             if(!clearing)return;
             // The hook's middle points up on the screen. The strainer lies flat, so that is where the player faces.
             float up=yaw;
             float lift=Weed.Pull(p.Clear)/(float)Weed.Full;
-            service["hook"].localPosition=new Vector3(0,.026f,-.05f-.08f*lift);
+            service["hook"].localPosition=new Vector3(0,.026f,.02f-.08f*lift);
             service["hook"].localRotation=Quaternion.Euler(0,0,-up-(hook-Weed.Steps/2)*3);
         }
         static readonly string[] strandNames={"weed0","weed1","weed2"};

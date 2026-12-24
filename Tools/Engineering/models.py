@@ -176,45 +176,111 @@ for x in (-.606,.606):
   pipe((x,y-.062,.012),(x,y+.062,.012),.017,metal)
   pipe((x,y-.02,.012),(x,y+.02,.012),.02,frame)
 end('Board')
+def perforated(tint=None):
+ """Paint the strainer's basket, 512 pixels: rows of round holes in steel. tint: (red, green, blue, share) of the glass in front, or None."""
+ # n: working width. im, d: picture and brush. g: row and column of a hole. a: the picture as numbers.
+ n=1024;im=Image.new('RGB',(n,n),(142,148,146));d=ImageDraw.Draw(im)
+ for i in range(17):
+  for j in range(33):
+   x=(j+.5*(i%2))*n/32;y=(i+.5)*n/17;d.ellipse((x-10,y-19,x+10,y+19),fill=(22,27,27))
+ a=np.asarray(im.resize((512,512),Image.Resampling.LANCZOS)).astype(float)
+ if tint:
+  a=a*(1-tint[3])+np.array(tint[:3])*tint[3]
+  for u,w in ((90,16),(345,9)):a+=70*np.exp(-((np.arange(512)-u)/w)**2)[None,:,None] # Two streaks of light down the glass.
+ return Image.fromarray(np.uint8(a.clip(0,255)))
+def sleeve(r,low,high,uv,turns,out=1,n=40):
+ """A tube wall about the strainer's axis with a picture round it. r: (radius at low, at high). turns: copies of the picture. out: 1 seen from outside, -1 from inside."""
+ for i in range(n):
+  a,b=2*pi*i/n,2*pi*(i+1)/n;u=(i*turns/n)%1;v=u+turns/n # Angles of this strip, and its place across the picture.
+  q=[(a,low,r[0],u,0),(b,low,r[0],v,0),(b,high,r[1],v,1),(a,high,r[1],u,1)]
+  for k in ((0,1,2,0,2,3) if out>0 else (0,2,1,0,3,2)):
+   t,z,R,U,W=q[k];point=np.array([R*cos(t),.026+R*sin(t),z])-centers[group]
+   mesh[group].append((*point,out*cos(t),out*sin(t),0,*(uv[0]+(uv[2]-uv[0])*np.array([U,W]))))
+def hose(points,r,c,n=14):
+ """A smooth hose through points, with a steel clamp near each end. r: radius. c: colour."""
+ q=np.array([2*np.array(points[0])-points[1],*points,2*np.array(points[-1])-points[-2]],dtype=float);line=[]
+ for i in range(1,len(q)-2):                             # Catmull-Rom curve, eight steps between points.
+  for t in np.arange(8)/8:line.append(.5*(2*q[i]+(q[i+1]-q[i-1])*t+(2*q[i-1]-5*q[i]+4*q[i+1]-q[i+2])*t*t+(3*q[i]-q[i-1]-3*q[i+1]+q[i+2])*t**3))
+ line=np.array(line+[q[-2]]);way=np.gradient(line,axis=0);way/=np.linalg.norm(way,axis=1)[:,None]
+ side=np.cross(way[0],[.31,.17,.93]);at=tile(c).mean(axis=0);rings=[] # side: a direction across the hose, carried along it.
+ for p,w in zip(line,way):
+  side=side-w*np.dot(side,w);side/=np.linalg.norm(side);up=np.cross(w,side)
+  rings.append([(p+r*m,m) for m in (cos(2*pi*k/n)*side+sin(2*pi*k/n)*up for k in range(n+1))])
+ for A,B in zip(rings,rings[1:]):
+  for k in range(n):
+   for p,m in (A[k],A[k+1],B[k+1],A[k],B[k+1],B[k]):mesh[group].append((*(p-centers[group]),*m,*at))
+ for i in (1,-2):pipe(line[i]-way[i]*.006,line[i]+way[i]*.006,r*1.12,metal,n)
+def seacock(x,y,z):
+ """The valve on the hull that lets sea water in. x, y, z: middle of its foot on the floor. The hose joins it .11 m up."""
+ pipe((x,y,z-.01),(x,y,z+.012),.046,bronze,20);pipe((x,y,z+.012),(x,y,z+.075),.028,bronze,16);pipe((x,y,z+.075),(x,y,z+.11),.017,bronze,12)
+ pipe((x,y,z+.044),(x+.036,y,z+.044),.010,metal,8);box(x+.040,y,z+.062,.010,.018,.06,red) # Spindle, and the lever in line with the pipe: open.
 begin('Service')
-# The raw water strainer that weed blocks, .026 m above the origin. It has no board and no gauges: HEAT and WATER are at the helm.
-# Its pipe runs .42 m back, down onto the intake pipe in the Tin Minnow's well and to the engine room floor on the bigger boats.
-bronze,edge,inside=(tile(c).mean(axis=0) for c in ('6f5a34','a58a55','14191a')) # Atlas points of the casting, its worn edge and the pot.
-lathe(0,.026,[(.108,-.145),(.108,-.022),(.112,-.020),(.140,-.020),(.140,-.004),(.137,.000),(.122,.000),(.120,.012),(.116,.016),(.108,.016),(.105,.012),(.105,.002)],
- [bronze,bronze,bronze,bronze,bronze,edge,bronze,edge,edge,edge,inside,inside])
-disc(0,.026,.006,.106,.006,ink,40)
-pipe((0,.026,-.146),(0,.026,-.140),.108,'6f5a34',40)    # Bottom of the pot.
-pipe((0,.026,-.42),(0,.026,-.145),.040,'3f5a66',20)     # Pipe to the engine.
-pipe((0,.026,-.175),(0,.026,-.145),.056,'6f5a34',8)     # Its union nut.
-for i in range(8):                                       # Studs of the flange.
- a=2*pi*(i+.5)/8;disc(.130*cos(a),.026+.130*sin(a),.007,.0065,.007,metal,6)
-for j in range(-5,6):                                    # Grid the weed catches on.
- d=(.104**2-(j*.018)**2)**.5
- box(j*.018,.026,.012,.005,2*d,.003,grey);box(0,.026+j*.018,.012,2*d,.005,.003,grey)
-part('flow',(0,.026,.016))
-for i in range(3):
- a=2*pi*i/3;box(.052*cos(a),.026+.052*sin(a),.018,.086,.014,.006,blue,i*120)
-# Three strands of weed, each its own part so it can be pulled out alone. leaf: the generator of their stalks, apart from
-# rng, so the paint of the packs made after this one stays the same.
+# The raw water strainer, after the bronze and glass ones on real workboats: a bronze head with the hoses in it, a glass bowl with
+# a steel basket inside, and a lid that opens to clear the weed. Axis at x 0, y .026. z is up, 0 at the top of the closed lid.
+# It has no gauges: HEAT and WATER are at the helm.
+bronze='7d6438'
+cast,edge,dark_=(tile(c).mean(axis=0) for c in (bronze,'a88d58','14191a')) # Atlas points of the casting, its worn edges and shadow.
+through,steel=picture(perforated((38,74,60,.45))),picture(perforated())    # The basket seen through the glass, and bare.
+lathe(0,.026,[(.060,-.075),(.066,-.072),(.079,-.062),(.081,-.056),(.081,-.030),(.079,-.026),(.070,-.026),(.067,-.028),(.066,-.036)],
+ [cast,cast,cast,cast,cast,edge,edge,dark_,dark_],40)     # Head.
+lathe(0,.026,[(.066,-.036),(.060,-.036)],[steel.mean(axis=0)]*2,40) # Rim of the basket.
+sleeve((.052,.060),-.19,-.036,steel,2,-1)                # Basket from inside.
+disc(0,.026,-.189,.053,.002,'3a4342',32)                # Its bottom.
+lathe(0,.026,[(.030,-.240),(.062,-.238),(.067,-.232),(.067,-.206),(.064,-.202),(.055,-.202)],[cast,cast,cast,edge,edge,cast],40) # Foot of the bowl.
+pipe((0,.026,-.262),(0,.026,-.236),.012,bronze,6)        # Drain plug.
+centers['glass']=np.zeros(3);group='glass';sleeve((.060,.060),-.206,-.070,through,2) # Bowl.
+# The lid lifts off and lies beside the strainer while someone clears it.
+part('lid',(0,.026,0))
+lathe(0,.026,[(.074,-.026),(.081,-.024),(.081,-.012),(.077,-.007),(.060,-.004),(.030,0),(0,0)],[dark_,cast,edge,cast,cast,cast,cast],40)
+disc(0,.026,-.0245,.074,.001,ink,32)                     # Its rubber seal, seen when it stands open.
+for a in (0,180):                                   # Two wing nuts hold it down.
+ X,Y=.066*cos(radians(a)),.026+.066*sin(radians(a))
+ pipe((X,Y,-.008),(X,Y,.012),.008,metal,8);box(X,Y,.012,.040,.006,.012,metal,a+90)
+label(0,.026,.0008,.075,.018,'SEA STRAINER',bronze,'e6d6a8')
+# Tin Minnow: from a seacock on the bottom of the well, aft of the strainer, and across the after end of the engine into its side.
+part('under')
+pipe((0,-.040,-.047),(0,-.062,-.047),.024,bronze,12);seacock(0,-.069,-.515)
+hose([(0,-.055,-.047),(0,-.067,-.060),(0,-.069,-.110),(0,-.069,-.260),(0,-.069,-.420)],.018,rubber)
+pipe((-.066,.026,-.047),(-.092,.026,-.047),.024,bronze,12)
+hose([(-.085,.026,-.047),(-.150,-.010,-.050),(-.290,-.054,-.065),(-.390,-.059,-.115),(-.470,-.054,-.190),(-.490,-.020,-.213),(-.490,.012,-.215)],.018,rubber)
+box(.084,.026,-.047,.022,.05,.03,frame)                  # Bracket to the side of the well.
+# Blue Heron and Northbound: on a post on the floor, .42 m under the lid. In from a seacock to starboard, out into the engine's bed.
+part('floor')
+pipe((0,.026,-.42),(0,.026,-.238),.022,frame,16);box(0,.026,-.414,.13,.13,.012,frame)
+for i in (-1,1):
+ for j in (-1,1):pipe((i*.048,.026+j*.048,-.408),(i*.048,.026+j*.048,-.400),.008,metal,6)
+pipe((.066,.026,-.047),(.096,.026,-.047),.024,bronze,12);seacock(.165,.026,-.42)
+hose([(.088,.026,-.047),(.135,.026,-.052),(.163,.026,-.090),(.165,.026,-.180),(.165,.026,-.320)],.018,rubber)
+pipe((0,-.040,-.047),(0,-.062,-.047),.024,bronze,12)
+hose([(0,-.055,-.047),(0,-.082,-.060),(0,-.092,-.110),(0,-.094,-.180),(0,-.104,-.225),(0,-.135,-.235)],.018,rubber)
+pipe((0,-.126,-.235),(0,-.114,-.235),.036,bronze,16)     # Where it enters the engine's bed.
+# Tin Minnow: the piece of deck grating over the strainer. It turns over to starboard and lies on the deck. The gap is in Loft.Deck.cs.
+part('gate',(.093,0,.08));bar='5b6a72'
+for y in (-.093,.169):box(-.061,y,.045,.300,.010,.030,bar)
+for x in (-.211,-.140,-.050,.040,.088):box(x,.038,.0455,.012,.262,.027,bar)
+box(-.061,.038,.039,.300,.012,.018,bar)
+pipe((-.175,.020,.0605),(-.175,.056,.0605),.004,red,8)   # Finger pull.
+# Three strands of weed in the mouth of the basket, each its own part so it can be pulled out alone. leaf: the generator of their
+# stalks, apart from rng, so the paint of the packs made after this one stays the same.
 leaf=np.random.default_rng(7)
 for i in range(39):
- a=rng.uniform(0,2*pi);l=rng.uniform(.015,.081);k=i%3
- part('weed'+str(k),(0,.026,.03))
- box(l*cos(a),.026+l*sin(a),.031+.00022*i,.066,.014,.003,['657124','8e6f22','c39936','425328'][i%4],i*23)
+ a=leaf.uniform(0,2*pi);l=leaf.uniform(.006,.040);k=i%3
+ part('weed'+str(k),(0,.026,-.04))
+ box(l*cos(a),.026+l*sin(a),-.046+.0004*i,.038,.010,.003,['657124','8e6f22','c39936','425328'][i%4],i*23)
 for k in range(3):
- # turn: the way this strand lies over the grid. side: how far it lies from the middle. x runs along it.
- part('weed'+str(k));turn=pi*(k/3+.12);side=(k-1)*.034
+ # turn: the way this strand lies over the basket. side: how far it lies from the middle. x runs along it.
+ part('weed'+str(k),(0,.026,-.04));turn=pi*(k/3+.12);side=(k-1)*.018
  for n in range(4):
   phase=leaf.uniform(0,6);c=['657124','425328','8e6f22','657124'][n];last=None
-  for x in np.linspace(-.112,.112,13):
-   y=side+(n-1.5)*.009+.011*sin(40*x+phase);z=.04+.004*n+.009*k+.006*cos(31*x+phase)
+  for x in np.linspace(-.050,.050,11):
+   y=side+(n-1.5)*.008+.008*sin(70*x+phase);z=-.047+.0025*n+.005*k+.004*cos(55*x+phase)
    q=(x*cos(turn)-y*sin(turn),.026+x*sin(turn)+y*cos(turn),z)
-   if last:pipe(last,q,.0052-.0007*n,c,6)
+   if last:pipe(last,q,.0042-.0005*n,c,6)
    last=q
 # The hook turns about the middle of the strainer and points up at rest.
-part('hook',(0,.026,.05))
-pipe((0,.004,.072),(0,.118,.072),.006,metal,10);pipe((0,.118,.072),(0,.128,.05),.006,metal,10);pipe((0,.128,.05),(0,.108,.04),.0055,metal,10)
-pipe((0,.026,.066),(0,.026,.15),.008,metal,10);pipe((-.045,.026,.15),(.045,.026,.15),.012,red,12)
+part('hook',(0,.026,-.02))
+pipe((0,.026,-.02),(0,.070,-.02),.0045,metal,10);pipe((0,.070,-.02),(0,.074,-.036),.0045,metal,10)
+pipe((0,.026,-.024),(0,.026,.15),.006,metal,10);pipe((-.045,.026,.15),(.045,.026,.15),.011,red,12)
 end('Service')
 begin('Line');case(1.31,.89,grey)
 label(-.12,.359,.004,.852,.087,'02   /   CUTTING LINE')
