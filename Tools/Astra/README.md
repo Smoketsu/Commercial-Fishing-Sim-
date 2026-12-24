@@ -75,6 +75,7 @@ The mask map is 1024 wide at most. The large pieces and the sleeve, which is alw
 - To use the API: add `--via api` and set `OPENAI_API_KEY`. The project's cloud environment already supplies the key. Requests are billed to that OpenAI account.
 - The token count is printed at the end either way.
 - `python Tools/Astra/far_crab_pot.py` makes the crab pot's simple far version, with flat see-through netting that doesn't shimmer. **Import Astra models** uses any `<Name>-Far.fbx` and `<Name>-Net.png` it finds.
+- Two pieces that share a surface bake black and flicker in the game. `build.py` lifts the smaller one by 1.5 mm and prints how many sides it lifted (`apart`).
 - `python Tools/Quay/far_minnow.py HeronHelm` makes a boat fitting's simple version, `<Name>-Far.fbx`, for shadows and distance: about 4,000 triangles, within 10 mm of the detailed one, same textures. Its size limits are in the script's `FAR`, and the changeover in `AstraModels.Share`. No Astra request.
 - `python Tools/Astra/far_bird.py <folder of the bird> <folder of the light copy> [step]` makes a bird's light copy for the distance: about 500 triangles, one 256 texture, same part names and pivots. `step` is the fineness of the skin in bird lengths; leave it out, or give `.0018` when a thin tail breaks off, as for LongTailedDuck. No Astra request.
 - `python Tools/Astra/test_astra.py` checks the build, textures, FBX direction and isolation without contacting OpenAI.
