@@ -754,13 +754,13 @@ def make_cut_glass():
     )
 
     base = s.mix(
-        bundles.smooth(0.27, 0.70),
-        (0.140, 0.112, 0.066),
-        (0.419, 0.365, 0.245)
+        weather.smooth(0.20, 0.80),
+        (0.215, 0.180, 0.118),
+        (0.345, 0.300, 0.208)
     )
 
     base = s.mix(
-        glass.smooth(0.37, 0.68, 0.0, 0.42),
+        glass.smooth(0.37, 0.68, 0.0, 0.10),
         base,
         (0.638, 0.588, 0.435)
     )
@@ -768,7 +768,7 @@ def make_cut_glass():
     radius = s.op('SQRT', s.x * s.x + s.z * s.z)
 
     edge = radius.smooth(0.0114, 0.0148)
-    worn = edge * weather.smooth(0.31, 0.69, 0.14, 0.77)
+    worn = edge * weather.smooth(0.31, 0.69, 0.20, 0.45)
 
     base = s.mix(worn, base, (0.581, 0.546, 0.424))
 
@@ -777,10 +777,10 @@ def make_cut_glass():
         s.x * s.x + (s.z - SHANK_Z) * (s.z - SHANK_Z)
     )
 
-    bedding = shank_distance.smooth(0.0051, 0.0086, 1.0, 0.0)
+    bedding = shank_distance.smooth(0.0046, 0.0082, 1.0, 0.0)
 
     base = s.mix(
-        bedding * 0.89,
+        bedding * 0.80,
         base,
         (0.029, 0.023, 0.014)
     )
@@ -788,7 +788,7 @@ def make_cut_glass():
     rough = weather.smooth(0.25, 0.72, 0.40, 0.60)
     rough = rough + worn * 0.16 - bedding * 0.07
 
-    height = bundles * 0.39 + glass * 0.28 + weather * 0.17
+    height = bundles * 0.12 + glass * 0.14 + weather * 0.10
     height = height - worn * 0.24
 
     return s.finish(
@@ -1430,7 +1430,7 @@ def make_binding(tucked=False):
     pin_right = s.distance((0.0140, PIN_Y, PIN_Z))
     pin_dist = pin_left.minimum(pin_right)
 
-    seat = pin_dist.smooth(0.003, 0.0087, 1.0, 0.0)
+    seat = pin_dist.smooth(0.0001, 0.0002, 0.0, 0.0)
 
     old_tar = (
         seat *
@@ -2998,7 +2998,7 @@ def pin_ring(side, radius, lift, radial_weight):
         y = PIN_Y + radius * c
         z = PIN_Z + radius * sn * 0.84
 
-        x = side * (binding_surface_x(y, z) + lift)
+        x = side * (binding_surface_x(y, z) + lift - 0.0060)   # under the twine: proud of it, the ends read as stuck-on beans
 
         outward = binding_outward(side, y, z)
         radial = Vector((0.0, c, sn))
@@ -3065,7 +3065,7 @@ for side, ring, normals in (
     (-1.0, pin_outer_left, pin_outer_left_n),
     (1.0, pin_outer_right, pin_outer_right_n)
 ):
-    x = side * (binding_surface_x(PIN_Y, PIN_Z) + 0.00140)
+    x = side * (binding_surface_x(PIN_Y, PIN_Z) + 0.00140 - 0.0060)
 
     centre = vertex((x, PIN_Y, PIN_Z))
     centre_normal = binding_outward(side, PIN_Y, PIN_Z)
