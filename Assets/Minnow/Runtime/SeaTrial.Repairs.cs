@@ -21,6 +21,10 @@ namespace Minnow
         const float KneelEye=.98f; // Eye height at either game, metres above the deck. Only the view drops, not the body.
         readonly float[] hung=new float[2]; // How far each side's plate has swung into place, 0 to 1.
         float strainerOpen;     // How far the strainer's flap and lid are open, 0 to 1.
+        float strainerFill=1;   // How far the water stands in its basket, 0 to 1.
+        int foulSeen;           // Instruments.Blocked in the last frame, to notice a new clog.
+        float weedMovedAt=-9;   // Time.time when weed was last part way out, so a slipped hook doesn't shut the lid for the rest of the crew.
+        readonly float[] strandOut=new float[Weed.Strands]; // How far each strand is on its way from the basket to the grate, 0 to 1.
         Texture2D hookArc;      // The half circle the hook turns through.
         readonly Texture2D[] boltRings=new Texture2D[Plate.Tight+1]; // A bolt's ring at each tightness.
 
@@ -97,7 +101,7 @@ namespace Minnow
             if(clearing)
             {
                 cmd.Panel=(byte)(Weed.Hook+Mathf.RoundToInt(hook));
-                cmd.X=cmd.Z=0;cmd.Keys=pull?Buttons.Work:0;
+                cmd.X=cmd.Z=0;cmd.Keys=pull && strainerOpen==1?Buttons.Work:0; // Nothing to pull until the lid is off.
                 return;
             }
             if(tuning){Tuning.Pack(ref cmd,hands);return;}
@@ -144,22 +148,38 @@ namespace Minnow
         // p: the engine panel to show.
         void StrainerView(Instruments p)
         {
-            for(int n=0;n<Weed.Strands;n++)
-            {
-                int out_=Weed.Strand(p.Clear);                             // Strands already pulled out.
-                float pull=n==out_?Weed.Pull(p.Clear)/(float)Weed.Full:0; // How far this one has come.
-                service.Show(strandNames[n],p.Blocked!=0 && n>=out_);
-                var strand=service[strandNames[n]];
-                strand.localPosition=new Vector3(0,.026f,.04f-.11f*pull);
-                strand.localScale=new Vector3(1-.25f*pull,1-.25f*pull,1+2*pull);
-            }
-            // Open while someone clears it, and until the last strand is out. The flap over it goes first, then the lid.
-            bool open=clearing || p.Blocked!=0 && p.Clear!=0;
-            strainerOpen=Mathf.MoveTowards(strainerOpen,open?1:0,Time.deltaTime*2.5f);
-            service["gate"].localRotation=Quaternion.Euler(0,-180*Mathf.Clamp01(strainerOpen*2),0);
+            // The whole job, so the player sees what they are doing: the valve on the hull shuts, the flap turns over, the lid comes
+            // off, each strand comes out and lands beside it. Then the valve opens, water fills the basket and it all closes again.
+            float dt=Time.deltaTime;
+            bool blocked=p.Blocked!=0;
+            if(p.Blocked!=foulSeen){if(blocked){System.Array.Clear(strandOut,0,Weed.Strands);weedMovedAt=-9;}foulSeen=p.Blocked;}
+            if(p.Clear!=0)weedMovedAt=Time.time;
+            bool open=clearing || blocked && Time.time-weedMovedAt<3 || !blocked && strainerOpen>0 && strainerFill<1;
+            strainerFill=Mathf.MoveTowards(strainerFill,blocked?0:1,dt*.8f);
+            strainerOpen=Mathf.MoveTowards(strainerOpen,open?1:0,dt*1.25f);
+            var turned=Quaternion.Euler(-90*Mathf.Clamp01(strainerOpen*4)*(1-Mathf.Clamp01(strainerFill*4)),0,0); // The valve's lever: across the pipe is shut.
+            service["valve0"].localRotation=service["valve1"].localRotation=turned;
+            service["gate"].localRotation=Quaternion.Euler(0,-180*Mathf.SmoothStep(0,1,strainerOpen*2.5f-.4f),0);
             float off=Mathf.SmoothStep(0,1,strainerOpen*2-1); // How far the lid is on its way to the grate, or to the floor on the bigger boats.
             service["lid"].localPosition=Vector3.Lerp(new Vector3(0,.026f,0),Deck.Big?new Vector3(-.22f,.1f,.393f):new Vector3(-.36f,.026f,-.087f),off)
                 +Vector3.back*(.12f*Mathf.Sin(Mathf.PI*off));
+            service.Show("water",strainerOpen>0);
+            service["water"].localPosition=new Vector3(0,.026f,Mathf.Lerp(.17f,.045f,strainerFill));
+            service["water"].localRotation=Quaternion.Euler(0,0,Time.time*200*strainerFill);
+            int out_=blocked?Weed.Strand(p.Clear):Weed.Strands;                        // Strands already pulled out.
+            for(int n=0;n<Weed.Strands;n++)
+            {
+                bool loose=n<out_;                                                     // This one is out of the basket.
+                float pull=n==out_?Weed.Pull(p.Clear)/(float)Weed.Full:0;              // How far this one has come.
+                strandOut[n]=loose?Mathf.MoveTowards(strandOut[n],1,dt*2):0;
+                if(loose)pull=1-strandOut[n];
+                service.Show(strandNames[n],loose?strainerOpen>0:blocked);
+                var strand=service[strandNames[n]];
+                var lifted=new Vector3(0,.026f,.04f-.11f*(loose?1:pull));
+                strand.localPosition=Vector3.Lerp(lifted,Deck.Big?new Vector3(.02f-.125f*n,.22f+.015f*n,.408f):strandSpots[n],strandOut[n])
+                    +Vector3.back*(.1f*Mathf.Sin(Mathf.PI*strandOut[n]));
+                strand.localScale=new Vector3(1-.25f*pull,1-.25f*pull,1+2*pull);
+            }
             service.Show("hook",clearing && strainerOpen==1);
             if(!clearing)return;
             // The hook's middle points up on the screen. The strainer lies flat, so that is where the player faces.
@@ -168,6 +188,8 @@ namespace Minnow
             service["hook"].localPosition=new Vector3(0,.026f,.02f-.08f*lift);
             service["hook"].localRotation=Quaternion.Euler(0,0,-up-(hook-Weed.Steps/2)*3);
         }
+        // Where each strand lands on the Tin Minnow's grate, metres in the strainer's own axes.
+        static readonly Vector3[] strandSpots={new Vector3(-.22f,.21f,-.072f),new Vector3(-.36f,.23f,-.072f),new Vector3(-.29f,.36f,-.072f)};
         static readonly string[] strandNames={"weed0","weed1","weed2"};
 
         // The prompt for either game, or null when this player is at neither. fill: how full the prompt's bar is, or -1.
@@ -176,6 +198,7 @@ namespace Minnow
             fill=-1;
             if(clearing)
             {
+                if(strainerOpen<1)return "Opening the strainer";
                 if(letGo!=null)return "Release LMB  "+letGo;
                 return Time.unscaledTime-movedAt>.25f && Weed.Pull(latest.Panel.Clear)>0?"Stuck. Turn the hook":"Hold LMB  Pull     Mouse  Turn hook";
             }
