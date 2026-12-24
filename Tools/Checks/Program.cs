@@ -2,6 +2,7 @@ using System;
 using Minnow;
 if(args.Length==2 && args[0]=="engineering-capture"){EngineeringCapture.Export(args[1]);return;}
 if(args.Length==1 && args[0]=="engineering"){EngineeringBench.Run();return;}
+if(args.Length==1 && args[0]=="playback"){PlaybackBench.Run();return;}
 if(args.Length==1 && args[0]=="ground-profile"){GroundBench.Profile();GroundBench.Endurance();return;}
 if(args.Length==1 && args[0]=="ground-link"){GroundLink.Run();return;}
 if(args.Length==2 && args[0]=="chart"){GroundCapture.Render(args[1]);return;}
@@ -32,6 +33,7 @@ foreach (var scenario in Array.FindAll(Scenarios.All,s=>s.Method.Name.StartsWith
 }
 if(only!="") return;
 NetworkModel.Run();
+PlaybackBench.Run();
 ProbeBench.Run();
 MovementBench.Run();
 ToteBench.Run();

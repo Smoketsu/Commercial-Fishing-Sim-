@@ -27,12 +27,14 @@ namespace Minnow
             for(int i=0;i<6;i++) if (At(i).Id==id) return At(i);
             return default;
         }
+        // t: how far from a to b. Above 1, usually up to 2.5, it carries the boat on along her course while the next update is late. The rest waits at b.
         public static Snapshot Blend(Snapshot a,Snapshot b,float t)
         {
             if (a.Tick==0 || a.Epoch!=b.Epoch) return b;
             var h=b.Hull;
             b.Hull=new Frame(V.Lerp(a.Hull.Origin,h.Origin,t),Q.Slerp(a.Hull.Rotation,h.Rotation,t),
                 h.Velocity,h.Angular,h.Centre);
+            t=System.Math.Min(t,1);
             b.A=Mix(a.A,b.A,t); b.B=Mix(a.B,b.B,t); b.C=Mix(a.C,b.C,t);
             b.D=Mix(a.D,b.D,t); b.E=Mix(a.E,b.E,t); b.F=Mix(a.F,b.F,t);
             // Only interpolate within one uninterrupted trajectory.
