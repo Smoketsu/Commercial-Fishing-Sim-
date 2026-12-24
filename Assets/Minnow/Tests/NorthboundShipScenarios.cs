@@ -76,6 +76,9 @@ namespace Minnow
             }
             Climb(new V(-1.66f,0,9.3f-17),new V(-1.66f,NorthboundHull.Bridge,5.8f-17));
             Climb(new V(-1.66f,NorthboundHull.Bridge,5.8f-17),new V(-1.66f,0,9.3f-17));
+            // The wing console on the bridge is solid, and the way past it to the wheel and the chart table is open.
+            Check(NorthboundHull.Stops(new V(2.9f,NorthboundHull.Bridge,8-17)),"Wing console is solid");
+            for(float z=6;z<9;z+=.1f)Check(!NorthboundHull.Stops(new V(1.7f,NorthboundHull.Bridge,z-17)),$"Clear beside the wing console at {z:F1}");
             Climb(new V(-1.68f,0,6.1f-17),new V(-1.68f,NorthboundHull.Low,9.2f-17));
             Climb(new V(-1.6f,NorthboundHull.Low,30-17),new V(-1.6f,0,26.7f-17));
         });
