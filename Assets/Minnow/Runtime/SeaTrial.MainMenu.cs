@@ -147,7 +147,7 @@ namespace Minnow
         }
         // The practice boards, and what the panel says about each.
         static readonly (string name,string about)[] Lessons={
-            ("FISHING","Rods for mackerel. The schools move."),
+            ("FISHING","Rods for mackerel and pollock. The schools move."),
             ("NETS","Set the net round a school, close it and haul. Alone, the autopilot steers."),
             ("LONGLINE","Bait the hooks, run the line out, then haul it."),
             ("SQUID","Night. One works the lamps, the others jig by hand."),

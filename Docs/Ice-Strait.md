@@ -8,7 +8,7 @@ A cold sound between two coasts, split by Anvil Island. The wind blows in from t
 
 ## Contracts
 
-- The captain can sign for mackerel, herring, cod or halibut here from contract four. Every one of these contracts has `Freezing` weather: squalls as in Gull Inlet, and ice on the boat.
+- The captain can sign for pollock, herring, cod or halibut here from contract four. Every one of these contracts has `Freezing` weather: squalls as in Gull Inlet, and ice on the boat.
 - `Region.Share` is 80. The nearest herring are about 380 m from the pier, the nearest cod 220 m and the nearest halibut about 1,000 m, and somebody has to clear ice. Worked out from the chart, not measured with players.
 - There are no crab here. A company with two big boats can still bring the Northbound.
 - Gull Inlet's quay is hidden here, because the pier fills the same place. Its red and green berth markers go with it.
@@ -31,7 +31,7 @@ Stillwater Cove, off the south channel, is nearly calm. A crew can clear ice the
 
 She fits both channels and the cove. In the portable check she steers every course out and home with her own rudder and keeps at least 17 m of water beside her hull, except at the pier. **Leave the pier straight ahead.** Turning beside it swings her stern to within 2 m.
 
-Her pots, winch and live wells work as in her own practice. The strait has no crab ground, so a pot fills at the slow rate of poor bottom. The desk says so (`NoCrab`) beside the choice of boat and beside the Northbound while she is for sale, for every region whose `Fish` leaves out king crab, and still lets the crew buy or take her.
+Her pots, winch and live wells work as in her own practice. The strait has no crab ground, so a pot fills at the slow rate of poor bottom. The desk says so (`NoCrab`) beside the choice of boat and beside the Northbound while she is for sale, for every region whose `Fish` leaves out crab, and still lets the crew buy or take her.
 
 ## Fish
 
@@ -39,7 +39,7 @@ Existing species at their existing prices. Every ground is stocked fresh each da
 
 | Fish | Gear | Where |
 | --- | --- | --- |
-| Mackerel | Rods | Six schools, most of them near sheltered water |
+| Pollock | Rods | Six schools, most of them near sheltered water |
 | Herring | Nets | Five grounds, all in the wind |
 | Cod, halibut | Longline | Three and two grounds. Halibut lie in the trench and the East hole |
 
@@ -60,7 +60,7 @@ All in [IceStrait.cs](../Assets/Minnow/Core/IceStrait.cs). Distances are metres.
 | `Names`, `Routes` | The two channels and the way into the cove, as turning points |
 | `Cove` | Middle of Stillwater Cove |
 | `Banks`, `Herring`, `Bottom` | Rod, net and longline grounds, in the same form as Gull Inlet's |
-| `Mackerel` | Fish in each mackerel school on a new day, 24 |
+| `RodFish` | Fish in each pollock school on a new day, 24 |
 | `Shallow` | Least depth away from the shores, 20 |
 | `Clearance(p)` | Distance to the nearest coast, iceberg or chart edge. Negative inside one |
 | `Depth(p)` | Depth. A trench runs along the north channel and widens in the east, to about 55 |
@@ -144,7 +144,7 @@ On the Northbound ice forms only on the working deck, between her house and her 
 | `ExpectIceCoast` | | Calls `Prepare` unless the coast is already built |
 | `CrabGround.Here` | | True in Gull Inlet, the only region with crab grounds |
 | `Watch.Ice`, `IceHands`, `IceChanged`, `IceWash`, `IceSpray` | | The host's live copies of the same things |
-| `IcePracticeProtocol` | 354 | Network version of this practice |
+| `IcePracticeProtocol` | 364 | Network version of this practice |
 | `iceRequest`, `icePractice` | | The next connection is this practice, and the current one is |
 | `iceSeen`, `iceView`, `iceCoast` | | Newest ice this screen has, and the two things that draw it |
 | `nextIceWork` | | When a held button may act again, seconds |

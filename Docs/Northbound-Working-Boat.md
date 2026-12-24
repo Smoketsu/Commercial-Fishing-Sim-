@@ -1,6 +1,6 @@
 # Northbound as a working crab boat
 
-The 34 m Northbound sails in the main game. She sets and lifts crab pots, keeps king crab alive in four live wells, and sells it.
+The 34 m Northbound sails in the main game. She sets and lifts crab pots, keeps the crab alive in four live wells, and sells it. In Gull Inlet they are Jonah crab, and in the White Shelf king crab, see [Fish places](Fish-Places.md).
 
 **Status:** merged with the combined update (PR 39). Its Edit Mode tests, her Play Mode test, the Windows builds and the scripted two-window trip passed. Nobody has played her with a keyboard yet, and her frame rate has not been measured.
 
@@ -70,6 +70,7 @@ The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs).
 | `NorthboundView.back`, `seen`, `ring`, `ringLook`, `free`, `hurt` | | The drawn throwbacks, which of them were drawn last frame, and the ring at your hand with its two colours |
 | `NorthboundView.loose`, `circle` | 1, 0.7 and 0.58 in scale | The drawn keepers, and the shape of the ring. Sizes of a keeper, a female and a small male, all from the `KingCrab` model. The nine crab in a basket are at 0.6 |
 | `KingCrab`, `KingCrabFar`, `KingCrabEggs` | | The detailed crab, the simple one for keepers over about 1.5 m away and for baskets, and a female's broad flap with her eggs. A scene generated before they were added shows none on the table: generate Sea Trial again |
+| `Dress`, `TableCrab` | | Puts the crab of this water aboard. A Jonah crab is drawn as the brown crab of the shrimp table, near and far, until its own models are in |
 | `levels`, `near`, `far` | 0.2 | Switches a keeper between the two. The number is the share of the screen's height it fills |
 | `who`, `away`, `way` | | Whoever holds a crab, the level direction from them to it, and how it is turned: nose up with the belly toward their eyes |
 | `heardBack`, `heardPinch` | | Throwbacks and pinch of the last frame, for the splash and the slap |
@@ -82,7 +83,7 @@ The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs).
 
 | Name | Value | Meaning |
 | --- | --- | --- |
-| `MarketFish.KingCrab` price | $12.50 | One crab. It makes the design's $250 basket |
+| `MarketFish.KingCrab`, `JonahCrab` price | $12.50 | One crab. It makes the design's $250 basket |
 | `NorthboundShip.PotCount` | 4 | Pots aboard |
 | `NorthboundShip.SoakTicks` | 4 minutes | Time to fill a pot on a crab ground |
 | `NorthboundShip.PoorBottom` | 5 | How many times slower a pot fills anywhere else |
@@ -97,7 +98,7 @@ The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs).
 
 Not built: nothing aboard fills her 20 boxes yet, bait is free and always ready, and ice does not form on her. The live tank practice counts Reserve Air as a backup, and she does not have it yet. Two power units are kept free for heating against ice.
 
-She needs four cleared contracts, which a company reaches by signing [generated contracts](Contracts.md). `NorthboundCareer` plays an ordinary company from its first day to buying her and clearing a crab contract. The contract generator asks a company with her for king crab, and counts on $1,000 a day.
+She needs four cleared contracts, which a company reaches by signing [generated contracts](Contracts.md). `NorthboundCareer` plays an ordinary company from its first day to buying her and clearing a crab contract. The contract generator asks a company with her for crab, and counts on $1,000 a day.
 
 One balance point to decide: four baskets are at most $1,000 a day, and a Blue Heron with twelve boxes of herring brings $1,800 for a boat that costs a third as much.
 
@@ -128,7 +129,7 @@ The names a change is most likely to need:
 | `NorthboundView.Chart`, `ShipView.BridgeChart` | The chart screen on her bridge. The model's own picture on it is a fixed drawing, so the game always covers it |
 | `ShowBridgeChart`, `bridgePicture` | Puts the crew's live chart on that screen while you stand on the bridge at sea, and a dark screen otherwise. `show` says which, `picture` is what goes on |
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
-| `NorthboundPracticeProtocol` = 353 | Network version of her practice |
+| `NorthboundPracticeProtocol` = 363 | Network version of her practice |
 
 On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The table, its bed, the rams, hauling block, buoys, crab baskets and signal lamps are detailed models from `Tools/Quay`, and the pot practice keeps plain shapes. The guide's lamp stands on a post beside the table. A player who carries a basket sees their gloves on its sides, through `FishView.HoldLoad` like the Blue Heron's crates. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 

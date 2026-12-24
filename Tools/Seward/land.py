@@ -82,7 +82,8 @@ box=(E2>-2300)&(E2<13000)&(N2>-1500)&(N2<8400);sea2=np.where(box,contains_xy(oce
 H2=np.where(sea2,-30,np.maximum(H2,2));K2,_=kinds(H2,S2,sea2)
 rim=np.minimum(np.minimum(E2-FE,FE+FS-E2),np.minimum(N2-FN,FN+FS-N2)) # metres to the edge of the map, where the land sinks out of sight
 H2=np.where(sea2,H2,np.where(rim<4000,-30+(H2+30)*np.clip(rim/4000,0,1)**.7,H2))
-inside=(E2>NE+90)&(E2<NE+NS-90)&(N2>NN+90)&(N2<NN+NS-90);H2[inside]=np.minimum(H2[inside]-60,-20)  # hides under the near square
+inside=(E2>NE+90)&(E2<NE+NS-90)&(N2>NN+90)&(N2<NN+NS-90);deep=(E2>NE+260)&(E2<NE+NS-260)&(N2>NN+260)&(N2<NN+NS-260)
+H2=np.where(deep,np.minimum(H2-60,-20),np.where(inside,H2-15,H2)) # hides under the near square; just inside its edge only a little, or a dark cliff shows behind the near hills
 fp,fh,ff=tin(H2,FE,FN,S2,11,lambda c:c[:,2]>-29.9)
 # --- shore line, with rock or beach, clockwise pieces
 line=[]

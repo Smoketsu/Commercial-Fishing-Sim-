@@ -173,7 +173,7 @@ namespace Minnow.Heron
             {
                 var school=grounds.Groups[i];
                 if((Shrimping?school.Species!=ShrimpGround.Kind:
-                    school.Species!=StockKind.Mackerel && school.Species!=StockKind.Herring) ||
+                    school.Species!=StockKind.Mackerel && school.Species!=StockKind.Herring && school.Species!=StockKind.Pollock) ||
                     Inlet.Range(school.Center,Mouth)>HalfMouth+school.Spread)continue;
                 uint inside=0; // Fish in the mouth now, one bit each.
                 for(int n=0;n<school.Capacity;n++)
@@ -362,7 +362,7 @@ namespace Minnow.Heron
             foreach(var f in Loose)
             {
                 w.Write((byte)f.Slot);w.Write((short)MathF.Round(f.At.X*1000));w.Write((short)MathF.Round(f.At.Y*1000));
-                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(f.Fall|(f.Kind==StockKind.Herring?32:f.Kind==ShrimpGround.Kind?64:0))); // A fall ends after 18 ticks.
+                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(f.Fall|(f.Kind==StockKind.Herring?32:f.Kind==ShrimpGround.Kind?64:f.Kind==StockKind.Pollock?96:0))); // A fall ends after 18 ticks.
             }
             Table.Write(w);
         }
@@ -384,8 +384,8 @@ namespace Minnow.Heron
             {
                 var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadInt16()*.0001f};
                 int tail=r.ReadByte();
-                f.Fall=tail&31;f.Kind=tail>>5==0?StockKind.Mackerel:tail>>5==1?StockKind.Herring:ShrimpGround.Kind;
-                if(tail>95)throw new InvalidDataException();
+                f.Fall=tail&31;f.Kind=(tail>>5) switch{0=>StockKind.Mackerel,1=>StockKind.Herring,2=>ShrimpGround.Kind,_=>StockKind.Pollock};
+                if(tail>127)throw new InvalidDataException();
                 if(f.Slot>=SpillBed.Capacity || f.Fall>SpillBed.DropTicks)throw new InvalidDataException();
                 t.Loose.Add(f);
             }

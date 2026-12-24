@@ -3575,10 +3575,10 @@ def ShipGalley():
 
 
 def ShipChair():
-    """Captain's chair. Faces +x. Origin: floor under its post. The seat is .68 up."""
-    hide, seam = leather(0x6a3a26, "captain hide"), plain(0x3a1f14, .6, 90, .0004, .4, "captain seam")
+    """Captain's chair with a control pad on its starboard arm. Faces +x, and starboard is -z. Origin: floor under its post. The seat is .68 up."""
+    hide, seam = leather(0x1d1f21, "captain hide"), plain(0x0d0e0f, .6, 90, .0004, .4, "captain seam")
     iron, tin, slate = steel(None, .6, .8), stainless(), steel(0x26343b, .3, .4, name="slate")
-    rubber = plain(0x1c2122, .8, 60, .0008, .4)
+    rubber, shell = plain(0x1c2122, .8, 60, .0008, .4), plain(0x111415, .4, 60, .0002, .25, "chair shell")
     turned(slate, (0, 0, 0), [(.24, 0), (.24, .014), (.22, .028), (.1, .05), (.075, .07), (.07, .2)], 40)
     for i in range(8):
         t = i * math.tau / 8 + .2
@@ -3589,33 +3589,45 @@ def ShipChair():
     for t in (0, 2.1, 4.2):
         rod(tin, (.05 * math.cos(t), .27, .05 * math.sin(t)), (.03 + .25 * math.cos(t), .26, .25 * math.sin(t)), .009, n=8)
     box(slate, 0, .525, 0, .42, .04, .4, .008)
-    box(slate, 0, .56, 0, .5, .035, .5, .012)
-    lever_ = [(.0, .525, .2), (.02, .52, .3), (.05, .53, .33)]
-    tube(iron, lever_, .007, 7)
+    box(shell, 0, .56, 0, .52, .04, .52, .014)
+    tube(iron, [(.0, .525, .2), (.02, .52, .3), (.05, .53, .33)], .007, 7)
     turned(rubber, (.05, .52, .33), [(.012, 0), (.018, .012), (.012, .03), (0, .034)], 12)
-    cushion(hide, .01, .635, 0, .52, .13, .5, .038)          # seat
-    piping(seam, .27, .635, 0, .1, .47, .025, .0045)
-    for z in (-.09, .09):                                    # its sewn channels
-        tube(seam, [(-.22, .7005, z), (.235, .7005, z)], .003, 5)
-    lean = lambda up, out=0: (-.235 - (up - .7) * .12 + out, up)                                         # the back leans aft as it rises
-    for i in range(5):                                       # padded rolls of the back
-        x, y = lean(.775 + .105 * i, .02)
-        cushion(hide, x, y, 0, .085, .108, .38, .036, (7, "z"))
-    for s in (-1, 1):                                        # wings beside them
-        x, y = lean(.98, .035)
-        cushion(hide, x, y, s * .215, .13, .56, .075, .032, (7, "z"))
-    x, y = lean(1.36, .035)
-    cushion(hide, x, y, 0, .11, .17, .32, .045, (7, "z"))    # headrest
-    for z in (-.09, .09):
-        a, b = lean(1.2), lean(1.32)
-        rod(tin, (*a, z), (*b, z), .008, n=8)
-    x, y = lean(.98, -.045)
-    box(slate, x, y, 0, .02, .56, .42, .012, (7, "z"))       # its shell
+    cushion(hide, .02, .635, 0, .52, .13, .36, .04)          # seat, with a raised pad along each side
     for s in (-1, 1):
-        rod(tin, (-.02, .57, s * .3), (-.02, .85, s * .3), .014, n=12)
-        rod(tin, (-.02, .575, s * .2), (-.02, .575, s * .31), .012, n=10)
-        box(slate, .0, .855, s * .3, .34, .018, .05, .005)
-        cushion(hide, .0, .885, s * .3, .42, .055, .08, .022)
+        cushion(hide, .02, .652, s * .215, .53, .15, .11, .045)
+        tube(seam, [(-.22, .7, s * .163), (.24, .7, s * .163)], .0035, 5)
+    lean = lambda up, out=0: (-.235 - (up - .7) * .12 + out, up)                                         # the back leans aft as it rises
+    for i in range(4):                                       # padded rolls of the back
+        x, y = lean(.79 + .135 * i, .02)
+        cushion(hide, x, y, 0, .09, .138, .36, .042, (7, "z"))
+    for s in (-1, 1):                                        # wings beside them, and the long pads over the shoulders
+        x, y = lean(.98, .04)
+        cushion(hide, x, y, s * .222, .14, .56, .1, .04, (7, "z"))
+        x, y = lean(1.255, .03)
+        cushion(hide, x, y, s * .15, .13, .1, .25, .04, (7, "z"))
+    x, y = lean(1.4, .04)
+    cushion(hide, x, y, 0, .13, .21, .34, .055, (7, "z"))    # headrest
+    tube(seam, [(x + .066, y - .06, -.12), (x + .068, y - .06, .12)], .003, 5)
+    for z in (-.09, .09):
+        a, b = lean(1.2), lean(1.35)
+        rod(tin, (*a, z), (*b, z), .009, n=8)
+    x, y = lean(.99, -.045)
+    cushion(shell, x, y, 0, .035, .6, .46, .016, (7, "z"))   # its shell
+    for i in range(3):                                       # upholstery seams across the back of the shell
+        a, b = lean(.82 + .17 * i, -.0655)
+        tube(seam, [(a, b, -.2), (a, b, .2)], .003, 5)
+    for s in (-1, 1):
+        rod(tin, (-.02, .57, s * .33), (-.02, .85, s * .33), .014, n=12)
+        rod(tin, (-.02, .575, s * .2), (-.02, .575, s * .34), .012, n=10)
+        box(slate, .0, .855, s * .33, .36, .018, .06, .005)
+        cushion(hide, -.03, .888, s * .33, .36, .06, .1, .026)
+    box(shell, .2, .885, -.33, .15, .06, .13, .014)          # control pad: steering tiller, course buttons and a stop
+    turned(rubber, (.19, .915, -.345), [(.024, 0), (.022, .008), (.012, .014), (.012, .026)], 16)
+    rod(tin, (.19, .93, -.345), (.196, .975, -.345), .005, n=8)
+    turned(shell, (.196, .968, -.345), [(.008, 0), (.014, .006), (.015, .034), (.01, .042), (0, .044)], 16)
+    for i, code in enumerate((GREEN, 0x59646a, 0xb93020)):
+        turned(enamel(code), (.155 + .034 * i, .915, -.288), [(.01, 0), (.01, .004), (0, .006)], 14)
+    tube(rubber, bend([(.14, .87, -.33), (.06, .8, -.35), (-.04, .7, -.345), (-.03, .56, -.27), (-.04, .45, -.1)], 5), .005, 6)          # its cable
 
 
 def ShipSettee():
@@ -3790,6 +3802,360 @@ def ShipEngineEnd():
         bolt(iron, .13, -.685, s * .6, .028, "y", .03)
 
 
+# ---------------------------------------------------------------- the Northbound's bridge
+# Laid out after real wheelhouses of Alaskan pot boats. BridgeLining and BridgeFloor are written in the ship's own axes, x to starboard and z forward,
+# with the origin on the bridge deck below the centre line at the transom. The other three face aft: x is metres aft of the dash (ship z 9.45),
+# z is starboard and y is up from the bridge deck, so that a reader at the wheel looks at their front.
+
+def cherry(axis):
+    """Varnished cherry plywood and trim, without open cracks. axis: "x", "y" or "z", the way its grain runs."""
+    name = "cherry " + axis
+    if name in Paint.made:
+        return Paint.made[name]
+    p = Paint(name)
+    grain = lambda run, cross, detail: p.noise(*[run if axis == a else cross for a in "xzy"], detail=detail)
+    fibre, figure = grain(1.1, 70, 4), grain(.5, 9, 3)       # fine lines, and the broad waves between them
+    colour = p.mix(hue(0x71361d), hue(0xb0653a), (fibre * .5 + figure * .6 - .05).ramp(.25, .8))
+    colour = p.gain(colour, .88 + p.piece * .22 + p.edge(.005) * .35)
+    colour = p.mix(p.gain(colour, .45), colour, p.shade(.1).ramp(.2, .85))
+    return p.done(colour, .3 + fibre * .1 + p.noise(6, detail=6) * .1, fibre, .0004)
+
+
+def paintwork():
+    """White enamel of the lined walls, a little yellowed and scuffed."""
+    return plain(0xe3dfd2, .42, 30, .0003, .3, "wall enamel")
+
+
+def laminate():
+    """Black, hard-wearing counter top."""
+    return plain(0x24282a, .38, 220, .0002, .25, "black laminate")
+
+
+def BridgeLining():
+    """Inside finish of the bridge: white walls over wood panelling, and a ceiling of dark sheets between thin battens.
+
+    It covers the hull steel, the window posts and the beams. The windows stay open. Inside it is 5.86 wide, 8.53 long and 2.4 high."""
+    white, slate, tin = paintwork(), plain(0x59646a, .36, 160, .0002, .2, "ceiling sheet"), stainless()
+    port, star, aft, bow = -2.53, 3.285, 1.395, 9.905         # faces of the four walls, ship metres
+    posts = (1.42, 2.75, 4.2, 5.65, 7.1, 8.55, 9.88)         # window posts along each side
+    for x, s in ((port, 1), (star, -1)):                     # s: which way the wall faces
+        for a, b in zip(posts, posts[1:]):                   # sheets below the windows
+            box(cherry("y"), x - s * .006, .47, (a + b) / 2, .012, .74, b - a - .012, .002)
+            box(cherry("y"), x + s * .003, .47, b, .012, .74, .05, .003)
+        box(cherry("z"), x + s * .016, .855, (aft + bow) / 2, .06, .032, bow - aft, .006)                      # rail under the glass
+        box(plain(0x1c2122, .8, 60, .0008, .4), x + s * .002, .05, (aft + bow) / 2, .02, .1, bow - aft, .003)  # rubber skirting
+        box(white, x - s * .006, 2.31, (aft + bow) / 2, .012, .2, bow - aft, .002)
+        box(cherry("z"), x + s * .004, 2.2, (aft + bow) / 2, .03, .03, bow - aft, .004)
+        for z in posts[1:-1]:
+            box(white, x - s * .004, 1.53, z, .016, 1.32, .2, .003)
+            for k in (-.1, .1):
+                box(cherry("y"), x + s * .004, 1.53, z + k, .022, 1.32, .018, .004)
+            for y in (.95, 1.53, 2.1):
+                turned(tin, (x + s * .004, y, z), [(.007, 0), (.005, s * .002), (0, s * .003)], 8, "x")
+    for z, s in ((aft, 1), (bow, -1)):                       # the ends
+        box(white, .375, 2.31, z - s * .006, 5.85, .2, .012, .002)
+        for x in (-2.5, -1.1, -.25, 1.22, 2.62, 3.24):
+            box(white, x, 1.42, z - s * .004, .13, 1.62, .016, .003)
+            for k in (-.065, .065):
+                box(cherry("y"), x + k, 1.42, z + s * .004, .016, 1.62, .022, .004)
+    for i in range(5):                                       # panelling under the after windows
+        box(cherry("y"), -2.545 + 1.169 * (i + .5), .34, aft - .004, 1.157, .56, .016, .002)
+    box(cherry("x"), .375, .64, aft + .014, 5.85, .032, .06, .006)
+    columns, rows = 5, 8                                     # ceiling sheets across and along
+    wide, long_ = (star - port) / columns, (bow - aft) / rows
+    for i in range(columns):
+        for j in range(rows):
+            box(slate, port + wide * (i + .5), 2.413, aft + long_ * (j + .5), wide - .004, .014, long_ - .004, .002)
+            for a in (-.36, .36):                            # screws
+                turned(tin, (port + wide * (i + .5) + a * wide * 1.25, 2.407, aft + long_ * (j + .5) + a * long_ * .3), [(.007, 0), (.005, -.002), (0, -.003)], 6)
+    for i in range(1, columns):
+        box(cherry("z"), port + wide * i, 2.4, aft + long_ * rows / 2, .042, .016, bow - aft, .004)
+    for j in range(1, rows):
+        box(cherry("x"), (port + star) / 2, 2.401, aft + long_ * j, star - port, .016, .042, .004)
+    for x in (-.86, 1.62):                                   # rails to hold in a sea
+        tube(tin, [(x, 2.4, 2.2), (x, 2.33, 2.24), (x, 2.325, 2.4), (x, 2.325, 7.8), (x, 2.33, 7.96), (x, 2.4, 8)], .015, 10)
+        for z in (4.1, 6.1):
+            rod(tin, (x, 2.325, z), (x, 2.4, z), .011, n=10)
+        for z in (2.2, 4.1, 6.1, 8):
+            turned(tin, (x, 2.404, z), [(.034, 0), (.032, -.006), (.014, -.009)], 14)
+    for x, z in LIGHTS:
+        turned(tin, (x, 2.408, z), [(.095, 0), (.095, -.012), (.086, -.018), (.074, -.018), (.072, -.004)], 28)
+
+
+LIGHTS = [(x, z) for x in (-1.96, .38, 2.7) for z in (2.98, 5.12, 7.24)]     # ceiling lamps of the bridge: metres to starboard, and forward of the transom
+
+
+def matting():
+    """Black-grey rubber with raised studs, worn smooth and paler where people walk."""
+    p = Paint("bridge matting")
+    step = 1 / .032                                          # studs per metre
+    a, b = ((p.x * step).op("FRACT") - .5), ((p.y * step).op("FRACT") - .5)
+    stud = (a * a + b * b).op("SQRT").ramp(.4, .3)           # 1 on a stud, 0 between them
+    cloud, fine = p.noise(1.4, own=False, detail=6), p.noise(40, own=False, detail=4)
+    trod = p.noise(.7, own=False, detail=3).ramp(.42, .66)
+    colour = p.gain(hue(0x4a5153), .62 + stud * .3 + cloud * .3)
+    colour = p.mix(colour, p.gain(hue(0x7c7b70), .8 + fine * .3), trod * stud * .4)
+    colour = p.mix(p.gain(colour, .4), colour, p.shade(.15).ramp(.2, .85))
+    return p.done(colour, .74 - trod * stud * .2, stud * .8 + fine * .1, .0016)
+
+
+def BridgeFloor():
+    """Rubber matting over the bridge deck, round the stairwell, and a thick mat to stand on at the wheel."""
+    rubber, trim, black = matting(), stainless(), plain(0x16191a, .85, 90, .0012, .5, "standing mat")
+    for x0, x1, z0, z1 in ((-1.02, 3.3, 1.4, 5.4), (-1.02, 3.3, 5.4, 9.44), (-2.54, -1.02, 1.4, 6.2), (-2.54, -1.02, 8.76, 9.44)):
+        box(rubber, (x0 + x1) / 2, .004, (z0 + z1) / 2, x1 - x0, .008, z1 - z0, 0)
+    for x0, x1, z0, z1 in ((-1.045, -1.005, 6.18, 8.78), (-2.3, -1.02, 6.18, 6.22), (-2.3, -1.02, 8.74, 8.78)):        # metal edge at the stairs
+        box(trim, (x0 + x1) / 2, .006, (z0 + z1) / 2, x1 - x0, .013, z1 - z0, .003)
+    box(trim, 1.14, .0085, 5.4, 4.32, .004, .04, .001)       # and over the seam
+    box(black, .55, .014, 8.98, 1.5, .02, .66, .008)
+    for i in range(24):
+        box(black, -.14 + .06 * i, .026, 8.98, .034, .008, .58, .003)
+
+
+def plaque(material, c, r, u, w, h, near, far):
+    """Flat box in any direction. c: Unity point in the middle of its front. r, u: unit vectors to the reader's right and up.
+    w, h: size along them. near, far: how far its two faces stand out from c toward the reader, metres."""
+    c, r, u = Vector(c), Vector(r), Vector(u)
+    out = u.cross(r).normalized()
+    slab(material, [tuple(c + r * (a * w / 2) + u * (b * h / 2) + out * near) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], tuple(out * (far - near)))
+
+
+def facing(turn, tilt):
+    """Unit vectors to the right and up of a screen that looks aft. turn: degrees toward starboard. tilt: degrees that it leans to look down."""
+    a, b = math.radians(turn), math.radians(tilt)
+    r = Vector((-math.sin(a), 0, math.cos(a)))
+    out = Vector((math.cos(a) * math.cos(b), -math.sin(b), math.sin(a) * math.cos(b)))
+    return r, r.cross(out).normalized()
+
+
+# Screens of the bridge: picture, middle of the glass, its two directions, width and height in metres, and the piece of the picture. The names say where each hangs.
+SCREENS = {
+    "overhead cameras": ("cameras.png", (.34, 1.97, -2.0), facing(16, 9), .78, .44, (0, 0, 1, 1)),
+    "overhead chart": ("moored.png", (.3, 1.97, -1.12), facing(8, 9), .74, .47, (0, 0, 1, 1)),
+    "dash chart": ("moored.png", (.028, 1.048, 1.146), facing(0, 0), .642, .408, (0, 0, 1, 1)),
+    "overhead sounder": ("sounder.png", (.33, 1.97, 2.4), facing(-18, 9), .78, .44, (0, 0, 1, 1)),
+    "dash forecast": ("weather.png", (-.05, 1.43, -1.8), facing(14, -10), .4, .26, (0, 0, 1, 1)),
+    "pod engine": ("engine.png", (-.034, 1.0, 2.1), facing(0, -13), .4, .25, (0, 0, 1, 1)),
+    "pod autopilot": ("small.png", (-.036, 1.03, 2.545), facing(0, -13), .17, .055, (0, .752, 1, 1)),
+    "pod alarms": ("small.png", (-.034, 1.0, 2.93), facing(0, -13), .38, .178, (0, 0, 1, .375)),
+    "wing tally": ("tally.png", (1.4, 1.0, 3.028), ((1, 0, 0), (0, .949, .316)), .5, .3125, (0, 0, 1, 1)),
+    "wing rail camera": ("cameras.png", (1.98, 1.0, 3.028), ((1, 0, 0), (0, .949, .316)), .5, .3125, (0, .337, .664, 1)),
+    "wing radio one": ("small.png", (.66, 1.085, 3.043), ((1, 0, 0), (0, .949, .316)), .15, .035, (0, .5625, 1, .75)),
+    "wing radio two": ("small.png", (.66, .93, 2.9915), ((1, 0, 0), (0, .949, .316)), .15, .035, (0, .375, 1, .5625)),
+}
+
+
+def BridgeGlow():
+    """Everything on the bridge that is lit: the glass of its screens and the lenses of the ceiling lamps. The game makes this model glow."""
+    for file, c, (r, u), w, h, part in SCREENS.values():
+        r, u = Vector(r), Vector(u)
+        picture(file, tuple(Vector(c) - r * (w / 2) - u * (h / 2)), tuple(r * w), tuple(u * h), part)
+    lens = plain(0xfff0d2, .2, 6, .0001, 0, "lamp lens")
+    for x, z in LIGHTS:                                      # from the ship's axes to this model's
+        turned(lens, (9.45 - z, 2.4, x), [(.073, 0), (.06, -.004), (0, -.006)], 24)
+
+
+def casing(name, rim=.014, deep=.045, back=None):
+    """Case of one screen: a frame round the glass and a body behind it. name: key of SCREENS. rim: width of the frame. deep: thickness of the body."""
+    _, c, (r, u), w, h, _ = SCREENS[name]
+    shell = back or plain(0x14181a, .42, 60, .0002, .25, "screen case")
+    r, u = Vector(r), Vector(u)
+    plaque(shell, c, r, u, w + 2 * rim, h + 2 * rim, -deep, -.0015)
+    for s in (-1, 1):
+        plaque(shell, Vector(c) + r * (s * (w + rim) / 2), r, u, rim, h + 2 * rim, -.002, .005)
+        plaque(shell, Vector(c) + u * (s * (h + rim) / 2), r, u, w, rim, -.002, .005)
+
+
+def rockers(c, r, u, count, step=.036):
+    """Row of black rocker switches in a plate, with a lit dot on some. c: Unity point in its middle. r, u: unit vectors to the reader's right and up. count: how many."""
+    black, face = plain(0x111415, .35, 40, .0002, .2, "rocker"), plain(0x202628, .5, 60, .0002, .3, "rocker plate")
+    c, r, u = Vector(c), Vector(r), Vector(u)
+    plaque(face, c, r, u, count * step + .03, .09, 0, .006)
+    for i in range(count):
+        spot = c + r * ((i - (count - 1) / 2) * step)
+        plaque(black, spot, r, (u + u.cross(r).normalized() * (.12 if i % 3 else -.12)).normalized(), step - .008, .05, .004, .013)
+        plaque(enamel(GREEN if i % 3 else 0x4a2018), spot + u * .017, r, u, .008, .004, .012, .0175)
+
+
+def handset(c, r, u, code=0x16191a, cable=None):
+    """Radio microphone on a clip. c: Unity point of the wall behind it. r, u: unit vectors to the reader's right and up. code: colour. cable: Unity points for its coiled cord."""
+    shell, dark = plain(code, .5, 60, .0004, .3), plain(0x2b3133, .6, 60, .0004, .4)
+    c, r, u = Vector(c), Vector(r), Vector(u)
+    out = u.cross(r).normalized()
+    plaque(dark, c + u * .02, r, u, .03, .05, 0, .02)         # clip
+    plaque(shell, c, r, u, .062, .1, .016, .046)
+    plaque(shell, c + u * .035, r, u, .072, .036, .014, .05)
+    for i in range(5):                                       # slots of its loudspeaker
+        plaque(dark, c - u * (.03 - .011 * i), r, u, .04, .004, .045, .0475)
+    plaque(enamel(0xb93020), c + r * .037 - u * .002, r, u, .008, .04, .022, .04)
+    if cable:
+        path, turns = bend([tuple(c + out * .03 - u * .05)] + cable, 24), []
+        for i, (a, b) in enumerate(zip(path, path[1:])):     # the coil winds round this path
+            way = (Vector(b) - Vector(a)).normalized()
+            side = way.cross(Vector((.3, .2, 1))).normalized()
+            for k in range(4):
+                t = (i + k / 4) * 5.4
+                turns.append(tuple(Vector(a).lerp(Vector(b), k / 4) + (side * math.cos(t) + way.cross(side) * math.sin(t)) * .006))
+        tube(plain(0x15191b, .6, 60, .0004, .3), turns, .0024, 4)
+
+
+def BridgeConsole():
+    """Fixed joinery of the bridge: the front under the dash, the instrument box on the starboard counter, and the wing console along the starboard wall.
+
+    The wing is .56 deep and 2.7 long, and its counter is as high as the dash's, .82."""
+    dark, black, tin, iron = laminate(), plain(0x15191b, .5, 30, .0003, .3), stainless(), steel(None, .6, .8)
+    slate = plain(0x2b3336, .45, 160, .0003, .25, "instrument plate")
+    box(black, -.05, .05, .13, .02, .1, 5.1, 0)              # toe space
+    for i in range(6):                                       # front under the dash
+        z = -2.0 + .87 * i
+        low = i in (1, 2)                                    # the row of switches and its sign are over these two
+        box(cherry("y"), -.014, .3 if low else .41, z, .022, .4 if low else .62, .856, .003)
+        if i != 2:
+            for s in (-1, 1):
+                turned(tin, (-.003, .44 if low else .62, z + s * .05), [(.013, 0), (.012, .004), (.008, .014), (.013, .02), (0, .024)], 14, "x")
+            box(black, -.0025, .3 if low else .41, z, .002, .4 if low else .62, .005, 0)
+    box(cherry("z"), .003, .77, .14, .03, .05, 5.16, .005)   # rail under the counter's edge
+    box(slate, -.001, .25, .105, .012, .2, .6, .003)         # heater outlet at the captain's feet
+    for i in range(9):
+        box(black, .009, .17 + .02 * i, .105, .012, .008, .55, .002, (25, "z"))
+    tube(tin, [(-.01, .16, -.42), (.12, .16, -.42), (.14, .16, -.38), (.14, .16, .59), (.12, .16, .63), (-.01, .16, .63)], .016, 10)           # foot rail
+    # Instrument box, 1.36 wide, on the counter behind the engine levers
+    slab(cherry("z"), [(-.005, .82, 1.8), (-.09, 1.175, 1.8), (-.41, 1.175, 1.8), (-.41, .82, 1.8)], (0, 0, 1.42))
+    r, u = facing(0, -13)
+    plaque(slate, (-.043, 1.0, 2.51), r, u, 1.32, .33, 0, .004)
+    for z in (1.87, 2.51, 3.15):
+        for y in (.86, 1.14):
+            turned(iron, (-.003 - (y - .82) * .24, y, z), [(.006, 0), (.005, .003), (0, .004)], 8, "x")
+    casing("pod engine", .016, .02)
+    casing("pod alarms", .01, .02)
+    casing("pod autopilot", .014, .02)
+    turned(black, (-.022, .915, 2.49), [(.034, 0), (.033, .02), (.029, .026), (0, .027)], 26, "x")                                             # its course knob
+    box(enamel(HAUL), .006, .938, 2.49, .003, .018, .004, 0)
+    for i, code in enumerate((GREEN, 0x59646a, 0xb93020)):
+        button(-.02, .915, 2.565 + .03 * i - .005, .0095, code, 12)
+    # Wing console. face: its front. wall: its back. long_: its length, metres
+    face, wall, long_ = 2.74, 3.27, 2.75
+    box(black, 1.4, .05, 3.03, 2.6, .1, .48, 0)
+    box(cherry("y"), 1.395, .44, 3.02, long_ - .06, .68, .53, .004)
+    box(cherry("y"), long_ - .008, .44, 3.01, .02, .7, .55, .004)
+    for i in range(4):                                       # doors toward the captain
+        x = .42 + .62 * i
+        box(cherry("y"), x, .45, face + .008, .6, .62, .02, .004)
+        box(black, x, .45, face + .0035, .5, .52, .012, .002)
+        box(cherry("y"), x, .45, face + .001, .49, .51, .012, .004)
+        turned(tin, (x + .25, .62, face - .004), [(.013, 0), (.012, -.004), (.008, -.014), (.013, -.02), (0, -.024)], 14, "z")
+    box(dark, 1.4, .803, 3.0, long_ - .02, .034, .57, .003)
+    box(cherry("x"), 1.41, .806, face - .028, long_ - .01, .05, .028, .008)
+    box(cherry("z"), long_ + .008, .806, 3.0, .028, .05, .6, .008)
+    slope = [(2.978, .82), (3.1, 1.187), (wall, 1.187), (wall, .82)]                                                                             # section of the raised back
+    slab(cherry("x"), [(.36, y, z) for z, y in slope], (long_ - .4, 0, 0))
+    r, u = (1, 0, 0), (0, .949, .316)
+    plaque(slate, (1.5, 1.0, 3.0375), r, u, 2.2, .34, 0, .003)
+    casing("wing tally", .016, .02)
+    casing("wing rail camera", .016, .02)
+    for y, z, name in ((1.085, 3.066, "wing radio one"), (.93, 3.0145, "wing radio two")):
+        plaque(black, (.66, y, z), r, u, .44, .125, 0, .02)   # radio sets
+        _, c, (a, b), w, h, _ = SCREENS[name]
+        for i in range(4):
+            plaque(plain(0x59646a, .45, 20, .0003, .3), (.735 - .05 * i, y - .034, z - .0125), r, u, .034, .012, .018, .025)
+        for x, k in ((.83, .026), (.49, .019)):
+            turned(black, (x, y - .004, z - .02), [(k, 0), (k * .94, -.018), (k * .8, -.022), (0, -.023)], 18, "z")
+    for y, z in ((1.095, 3.0695), (.99, 3.0345), (.885, 2.9995)):
+        rockers((2.45, y, z), r, u, 7)
+    # On the counter: keyboard, mouse, and the box of the crane's second control
+    box(black, 1.98, .83, 2.87, .43, .018, .14, .004, (-4, "x"))
+    for i in range(5):
+        for k in range(14):
+            if i != 4 or k < 3 or k > 9:
+                box(plain(0x30383b, .5, 40, .0002, .3, "keys"), 1.78 + .0308 * k, .843 - (i - 2) * .0017, 2.82 + .0245 * i, .026, .008, .02, .002)
+    box(plain(0x30383b, .5, 40, .0002, .3, "keys"), 1.98, .8395, 2.918, .18, .008, .02, .002)
+    box(plain(0x27465a, .9, 200, .0004, .3, "mouse pad"), 1.6, .823, 2.86, .22, .005, .18, .002)
+    cushion(black, 1.6, .84, 2.86, .062, .032, .1, .013)
+    box(slate, 1.12, .85, 2.86, .2, .06, .16, .008)
+    turned(plain(0x1c2122, .8, 60, .0008, .4), (1.12, .88, 2.86), [(.045, 0), (.042, .012), (.034, .02), (.036, .03), (.022, .042), (.012, .055)], 18)
+    rod(tin, (1.12, .92, 2.86), (1.12, .99, 2.86), .008, n=10)
+    turned(black, (1.12, .985, 2.86), [(.012, 0), (.02, .008), (.022, .05), (.019, .07), (.012, .078), (0, .08)], 18)
+    for s in (-1, 1):
+        turned(enamel(0xb93020 if s < 0 else GREEN), (1.12 + s * .075, .88, 2.82), [(.013, 0), (.013, .007), (0, .009)], 14)
+
+
+def BridgeOutfit():
+    """Loose gear and hung gear of the bridge: cases of the overhead screens with their arms and wiring, radio handsets, a telephone, papers, mugs,
+    a hand radio charger, an extinguisher and a clock."""
+    black, tin, white = plain(0x14181a, .42, 60, .0002, .25, "screen case"), stainless(), plain(0xe9e6dc, .4, 30, .0002, .3, "phone")
+    wire = plain(0x101314, .6, 40, .0002, .3, "wire")
+    for name in ("overhead cameras", "overhead chart", "overhead sounder"):
+        casing(name, .014, .04)
+        _, c, (r, u), w, h, _ = SCREENS[name]
+        c, r, u = Vector(c), Vector(r), Vector(u)
+        out = u.cross(r).normalized()
+        plaque(black, c, r, u, .46, .26, -.066, -.038)        # its deeper back
+        hub = c - out * .085
+        plaque(tin, c, r, u, .12, .12, -.078, -.066)
+        rod(tin, tuple(hub), (hub.x, 2.4, hub.z), .017, n=14)
+        turned(tin, (hub.x, 2.404, hub.z), [(.062, 0), (.06, -.006), (.022, -.01)], 20)
+        rod(tin, tuple(c - out * .07), tuple(hub), .024, n=14)
+        for s in (-1, 1):                                    # power and picture cables, taped to the arm
+            a = c - out * .06 + r * (s * .1) - u * .1
+            tube(wire, bend([tuple(a), tuple(a - out * .05 - u * .035), (hub.x - .02, hub.y - .03, hub.z + s * .03), (hub.x - .012, 2.2, hub.z + s * .018), (hub.x - .014, 2.402, hub.z + s * .024)], 7), .0045, 6)
+        for y in (2.1, 2.24):
+            turned(wire, (hub.x, y, hub.z), [(.026, 0), (.026, .014)], 12)
+        turned(enamel(GREEN), tuple(c + r * (w / 2 - .02) - u * (h / 2 + .007) + out * .0045), [(.0025, 0), (0, .001)], 8, "x")
+    casing("dash forecast", .02, .05)
+    _, c, (r, u), w, h, _ = SCREENS["dash forecast"]
+    for s in (-1, 1):                                        # its cradle on top of the dash
+        plaque(black, Vector(c) + Vector(r) * (s * (w / 2 + .034)), r, u, .01, .12, -.05, .0)
+    box(black, -.09, 1.222, -1.79, .11, .022, .47, .006, (14, "y"))
+    r, u = (1, 0, 0), (0, 1, 0)                             # gear on the starboard wall and posts, which face port
+    for x, tail in ((.86, .12), (.94, -.1)):                 # two handsets by the window, forward
+        handset((x, 1.86, 3.27), r, u, 0x16191a, [(x + tail, 1.62, 3.22), (x + tail * .7, 1.44, 3.2), (x + tail * .2, 1.7, 3.262), (.9, 2.18, 3.28)])
+    plaque(black, (.9, 2.31, 3.28), r, u, .3, .09, 0, .06)   # loudspeaker over them
+    for i in range(6):
+        plaque(wire, (.9, 2.283 + .011 * i, 3.22), r, u, .22, .004, 0, .002)
+    plaque(white, (2.35, 1.42, 3.272), r, u, .1, .25, 0, .04) # telephone on the next post
+    plaque(white, (2.37, 1.42, 3.232), r, u, .045, .2, .012, .03)
+    for y in (1.335, 1.505):
+        plaque(white, (2.37, y, 3.232), r, u, .052, .04, 0, .036)
+    for i in range(12):
+        plaque(plain(0x8f938c, .5, 30, .0002, .3), (2.329 - .014 * (i % 3), 1.47 - .016 * (i // 3), 3.232), r, u, .01, .01, 0, .003)
+    coil = bend([(2.37, 1.31, 3.23), (2.37, 1.12, 3.2), (2.34, 1.05, 3.21), (2.32, 1.16, 3.24), (2.32, 1.3, 3.25)], 22)
+    tube(white, [(p[0] + .008 * math.cos(i * 2.1), p[1], p[2] + .008 * math.sin(i * 2.1)) for i, p in enumerate(coil)], .003, 5)
+    # Papers and mugs
+    card = plain(0xe8e4d6, .85, 60, .0002, .2, "paper")
+    picture("papers.png", (.75, .8325, 2.75), (.2, 0, .02), (-.027, 0, .27), (0, 0, .25, 1), .85, .012, card)          # logbook, open on the wing
+    picture("papers.png", (.16, 1.35, 3.388), (.13, 0, 0), (0, .175, 0), (.25, 0, .4998, 1), .85)                                                                           # tide table, taped to the window
+    picture("papers.png", (.0215, .955, .36), (0, .003, .075), (0, .1, -.003), (.5, 0, .7498, 1), .85)                                                                       # note stuck on the dash
+    picture("papers.png", (-.02, 1.218, .5), (.0, 0, .1), (-.03, .13, 0), (.75, 0, 1, 1), .5, .002, card)                                                                    # snapshot that leans on the dash
+    rod(plain(0xc98a1c, .35, 20, .0002, .2), (.74, .839, 2.86), (.84, .839, 2.97), .0036, n=6)
+    mug(.34, .82, 2.86, 0x2f6f7a, 2.2)
+    mug(2.55, .82, 2.9, 0xa33a26, .6)
+    turned(plain(0x2d5a46, .35, 30, .0002, .25, "flask"), (.24, .82, 2.98), [(.044, 0), (.046, .01), (.046, .2), (.036, .225), (.036, .23)], 24)
+    turned(tin, (.24, 1.05, 2.98), [(.038, 0), (.038, .05), (.03, .058), (0, .06)], 24)
+    box(black, .5, .85, 2.93, .17, .06, .1, .01)             # charger with two hand radios
+    for i, x in enumerate((.46, .54)):
+        box(plain(0x20272a, .5, 60, .0004, .3), x, .93, 2.93, .056, .13, .038, .008)
+        rod(black, (x - .017, .99, 2.93), (x - .017, 1.12, 2.93), .006, .004, 8)
+        turned(black, (x + .015, .994, 2.93), [(.008, 0), (.008, .014), (0, .015)], 10)
+        box(enamel(HAUL if i else GREEN), x, .955, 2.91, .03, .018, .003, .001)
+    # On the after wall, seen from forward: extinguisher. Over the side windows: a brass clock
+    red = enamel(0xb3261b)
+    turned(red, (7.98, .3, -.68), [(.05, 0), (.064, .01), (.066, .03), (.066, .34), (.05, .38), (.024, .4), (.022, .42)], 24)
+    box(black, 7.98, .74, -.68, .05, .04, .05, .006)
+    box(black, 7.95, .785, -.68, .12, .014, .024, .004, (12, "z"))
+    tube(black, bend([(7.955, .73, -.67), (7.9, .74, -.62), (7.89, .6, -.59), (7.905, .46, -.6)], 5), .008, 8)
+    box(tin, 8.0, .56, -.68, .1, .024, .142, .003)
+    brass = steel(0x9b6a35, .25, .2, rough=.3, name="old brass")
+    for x in (3.1, 3.34):
+        turned(brass, (x, 2.3, 3.275), [(.085, 0), (.088, -.012), (.082, -.03), (.074, -.032), (.07, -.024)], 32, "z")
+        turned(plain(0xf0ead7, .3, 8, .0002, .1, "dial"), (x, 2.3, 3.253), [(.071, 0), (0, -.0005)], 32, "z")
+        for i in range(12):
+            t = i * math.tau / 12
+            q = (x + .06 * math.sin(t), 2.3 + .06 * math.cos(t), 3.252)
+            box(black, *q, .004, .012 if i % 3 else .018, .001, 0, (math.degrees(t), "z"))
+        for t, far in ((2.4, .036), (4.0, .054)):
+            rod(black, (x, 2.3, 3.25), (x + far * math.sin(t), 2.3 + far * math.cos(t), 3.25), .0022, n=5)
+
+
 BUDGET = {                                                   # texture width in the game, triangles allowed
     "QuayDeckA": (2048, 9000), "QuayDeckB": (2048, 9000), "QuayFace": (1024, 3000), "QuayPost": (1024, 3000),
     "QuayTyre": (1024, 9000), "QuayFender": (512, 2000), "QuayBollard": (1024, 5000),
@@ -3815,6 +4181,7 @@ BUDGET = {                                                   # texture width in 
     "HelmWheel": (1024, 12000), "HelmOverhead": (2048, 24000),
     "ShipCrane": (2048, 26000), "ShipHauler": (2048, 20000), "ShipLanding": (1024, 12000), "ShipRack": (2048, 16000),
     "ShipDinette": (2048, 24000), "ShipGalley": (2048, 24000), "ShipChair": (1024, 14000), "ShipSettee": (1024, 9000), "ShipChartTable": (2048, 14000), "ShipEngineEnd": (2048, 24000),
+    "BridgeLining": (2048, 16000), "BridgeFloor": (2048, 2000), "BridgeConsole": (2048, 24000), "BridgeOutfit": (2048, 24000), "BridgeGlow": (2048, 1200),
     "ShipPotLine": (1024, 8000), "ShipPorthole": (512, 5000),
     "MinnowMast": (2048, 30000), "MinnowWindlass": (1024, 14000), "MinnowRing": (512, 4500),
     "Lighthouse": (2048, 16000), "LightStore": (1024, 3000),

@@ -16,6 +16,12 @@ namespace Minnow
             RegionId.TheSounding=>SoundingMap.Map,
             _=>null
         };
+        // Fish of the rod schools in a water. water: one that WaterOf gives. A practice water no region uses has mackerel.
+        internal static StockKind RodOf(IPracticeWater water)
+        {
+            foreach(var r in All)if(WaterOf(r.Id)==water)return (StockKind)(byte)r.Rod; // Both enums number these fish alike.
+            return StockKind.Mackerel;
+        }
         static partial void Fill()
         {
             Water=WaterOf(Now.Id);

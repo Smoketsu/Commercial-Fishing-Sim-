@@ -14,6 +14,7 @@ namespace Minnow
             public LineRenderer trace,leader;
             [System.NonSerialized] public RailPlayback playback;
             [System.NonSerialized] public float dragAngle;
+            [System.NonSerialized] public int look; // Which species fish shows now. See Look.
             [System.NonSerialized] Renderer[] scales;
             [System.NonSerialized] MaterialPropertyBlock tint;
             [System.NonSerialized] bool brightened;
@@ -24,7 +25,7 @@ namespace Minnow
                 if(amount<=1 && !brightened) return;
                 if(scales==null)
                 {
-                    scales=new[]{fish.GetComponent<Renderer>(),rear.GetComponent<Renderer>(),fork.GetComponent<Renderer>()};
+                    scales=new[]{Trunk(fish,rear).GetComponent<Renderer>(),rear.GetComponent<Renderer>(),fork.GetComponent<Renderer>()};
                     tint=new MaterialPropertyBlock();
                 }
                 brightened=amount>1;
@@ -35,6 +36,36 @@ namespace Minnow
                     if(part) part.SetPropertyBlock(brightened ? tint:null);
             }
             public Transform[] blank=new Transform[RodMotion.Sections];
+        }
+        // The three meshes and the material that make a live fish one species.
+        [System.Serializable]
+        public class Skin
+        {
+            public Mesh body,stalk,fin;
+            public Material paint;
+        }
+        public Skin[] near,light;               // Mackerel, Atlantic pollock and Alaska pollock: close by, and the simple ones of a school. Null in an older scene.
+        public const float PollockSize=1.15f;   // A pollock's length against a mackerel's. Makes it 48 cm.
+        readonly int[] tubLook=new int[4];      // Which species each fish in the tub shows now.
+        // Place in near and light. The Alaskan regions have their own pollock.
+        static int Look(bool pollock)=>!pollock?0:Region.Now.Rod==MarketFish.Pollock?2:1;
+        // The mesh of the front half of a fish. The model has it on the fish itself or beside its tail stalk, rear.
+        public static MeshFilter Trunk(Transform fish,Transform rear)
+        {
+            var own=fish.GetComponent<MeshFilter>();
+            for(int i=0;i<fish.childCount && !own;i++)
+                if(fish.GetChild(i)!=rear)own=fish.GetChild(i).GetComponent<MeshFilter>();
+            return own;
+        }
+        // Turns a fish into another species. skins: near or light. now: the species it shows, kept by the caller.
+        static void Wear(Skin[] skins,Transform fish,Transform rear,Transform fork,ref int now,int look)
+        {
+            if(now==look || skins==null || skins.Length<=look)return;
+            now=look;
+            var skin=skins[look];
+            void Put(MeshFilter part,Mesh mesh){part.sharedMesh=mesh;part.GetComponent<Renderer>().sharedMaterial=skin.paint;}
+            Put(Trunk(fish,rear),skin.body);Put(rear.GetComponent<MeshFilter>(),skin.stalk);Put(fork.GetComponent<MeshFilter>(),skin.fin);
+            fish.localScale=Vector3.one*(look==0?1:PollockSize);
         }
         public Rig[] rods=new Rig[6];
         public Transform[] schools=new Transform[3];
@@ -97,7 +128,14 @@ namespace Minnow
             crate.SetPositionAndRotation(hull.TransformPoint(pos),hull.rotation*rot);
             contents.gameObject.SetActive(h.Stage==Pack.Closed);
             ice.gameObject.SetActive(h.Stage==Pack.Iced);
-            for(int k=0;k<4;k++) batch[k].gameObject.SetActive(k<h.Count && h.Stage!=Pack.Closed);
+            for(int k=0;k<4;k++)
+            {
+                bool lies=k<h.Count && h.Stage!=Pack.Closed;
+                batch[k].gameObject.SetActive(lies);
+                if(!lies)continue;
+                var rear=batch[k].Find("Peduncle");
+                Wear(near,batch[k],rear,rear.Find("Fork"),ref tubLook[k],Look(h.Pollock(k)));
+            }
         }
 
         void DrawRod(int i,Snapshot world,Sailor self,ShipView view,Camera eyes,bool winding,Ocean ocean)
@@ -166,6 +204,9 @@ namespace Minnow
             var last=rig.blank.Length-1;
             var tip=rig.blank[last].TransformPoint(RodMotion.Eye(last).U());
             Vector3 point=water;
+            // A fish on the hook knows what it is. One that only looks at the bait is of the school it came from.
+            Wear(near,rig.fish,rig.rear,rig.fork,ref rig.look,Look(catchState.Fish!=0 ? catchState.Pollock:
+                catchState.Source>=0 && Banks.Kind(world.Fishing.Centre(catchState.Source))==StockKind.Pollock));
             if(catchState.Handling)
             {
                 DrawCatch(rig,catchState,i,view,world,eye,me,time);

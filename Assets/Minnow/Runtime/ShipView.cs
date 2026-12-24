@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 namespace Minnow
@@ -24,7 +25,7 @@ namespace Minnow
         [Header("Northbound")]
         public GameObject northbound;                            // Ship prefab from NorthboundWalkBuilder. Null when her model was never generated.
         NorthboundView crabber;                                  // Built the first time she sails. Kept until the scene ends.
-        public Renderer BridgeChart=>crabber?.Chart;             // Chart screen on the Northbound's bridge. Null before she is built.
+        public List<Renderer> BridgeCharts=>crabber?.Charts;     // Chart screens on the Northbound's bridge. Null before she is built.
         Renderer[] small;                                        // Tin Minnow's own parts, hidden while a bigger boat sails.
         Light[] smallLamps;                                      // Tin Minnow's cabin light.
         Vector3 lampPlace;                                       // Where Tin Minnow's deck light hangs.
@@ -32,14 +33,14 @@ namespace Minnow
         // Every detailed model the holder must have. BoatBuilder fills it from this list.
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
-            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd",
+            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
             "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
             "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
             "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel",
-            "Puffin","PuffinFar","HerringGull","HerringGullFar","Eider","EiderFar"};
+            "Puffin","PuffinFar","HerringGull","HerringGullFar","Eider","EiderFar","Gannet","GannetFar"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -128,7 +129,7 @@ namespace Minnow
                     return false;
                 }
                 small=System.Array.FindAll(hull.GetComponentsInChildren<Renderer>(true),r=>!Shared(r.transform));
-                smallLamps=System.Array.FindAll(hull.GetComponentsInChildren<Light>(true),l=>l!=workLight && !Shared(l.transform));
+                smallLamps=System.Array.FindAll(hull.GetComponentsInChildren<Light>(true),l=>l!=workLight && l!=helmSpot && !Shared(l.transform));
             }
             // Some of these are switched on and off by other scripts, so hide them without touching "enabled".
             if(small!=null)foreach(var part in small)if(part)part.forceRenderingOff=big;

@@ -31,8 +31,12 @@ namespace Minnow
             Deep("Pier hole",StockKind.Cod,P(360,430),24),
             Deep("Needle foot",StockKind.Cod,P(520,720),28),
             Deep("South wall",StockKind.Cod,P(800,340),28),
-            Deep("Island trench",StockKind.Halibut,P(860,660),16),
-            Deep("Outer needles",StockKind.Halibut,P(1420,600),18)};
+            Deep("Island trench",StockKind.Cod,P(860,660),26),
+            Deep("Outer needles",StockKind.Cod,P(1420,600),28),
+            // A few halibut among the cod. They are protected here, so nobody fishes for them, but they do take a hook.
+            Deep("Needle foot",StockKind.Halibut,P(520,720),5),
+            Deep("Island trench",StockKind.Halibut,P(860,660),6),
+            Deep("Outer needles",StockKind.Halibut,P(1420,600),6)};
         public override HerringGround[] Herring {get;}={};
         // Mackerel shelter beside every longline ground, so nobody waits with idle rods while a line soaks.
         public override Bank[] Banks {get;}={

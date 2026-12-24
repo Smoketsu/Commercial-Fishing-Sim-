@@ -8,6 +8,7 @@ namespace Minnow
         public class Member
         {
             public Transform body,rear,fin;
+            [System.NonSerialized] public int look; // Which species it shows now.
         }
         [System.Serializable]
         public class Leader
@@ -38,12 +39,14 @@ namespace Minnow
                 Vector3 sea=centre.U()+Vector3.up*ocean.DisplayHeight(centre);
                 root.position=sea;
                 float distance=(observer-sea).sqrMagnitude;
+                int look=Look(Banks.Kind(centre)==StockKind.Pollock); // What this school is.
                 int visible=distance>65*65 ? 0 : distance>36*36 ? FeedingMotion.Leaders:shoal.Count(i);
                 for(int j=0;j<group.members.Length;j++)
                 {
                     var member=group.members[j];
                     member.body.gameObject.SetActive(j<visible);
                     if(j>=visible) continue;
+                    Wear(light,member.body,member.rear,member.fin,ref member.look,look);
                     var fish=FeedingMotion.Member(schoolTime,i,j,shoal);
                     Vector3 point=fish.Mouth.U();
                     // Most fish stay submerged. Only the three leaders need a local

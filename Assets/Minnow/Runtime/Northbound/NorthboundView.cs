@@ -21,7 +21,7 @@ namespace Minnow
 
         public readonly NorthboundDents Dents; // Bends and scrapes her hull where she was hit.
         public readonly Transform Root;   // Everything of hers. Switched off while another boat sails.
-        public readonly Renderer Chart;   // Chart screen on her bridge. Its own picture is a fixed drawing of another place, so SeaTrial.ShowBridgeChart always covers it.
+        public readonly List<Renderer> Charts=new List<Renderer>(); // Glass of her chart screens: on the dash, and over the windows with the detailed bridge. Their own picture is a fixed drawing of another place, so SeaTrial.ShowBridgeChart covers it or hides the glass.
         readonly Transform model;         // Same axes, but measured forward from the transom like the R6 files.
         readonly GameObject potRig;       // The pot, its lines and the hook. Off while the rail is clear.
         readonly NorthboundPotTrial pot;
@@ -34,6 +34,10 @@ namespace Minnow
         readonly Transform[] bars=new Transform[NorthboundShip.Baskets]; // Latch across each live well.
         readonly Transform[] loose=new Transform[10]; // Keepers on the sorting table. Each stands for two.
         readonly Transform[] back=new Transform[CrabTable.Most];  // Crab that must go back. The females carry eggs.
+        readonly List<GameObject> crab=new List<GameObject>(); // Every crab on the table and in the baskets, for Dress to replace.
+        MarketFish? dressed;              // Which crab those are. Null before the first.
+        readonly ShipView gear;           // Copies the detailed models.
+        readonly Material shell;          // Colour of a plain crab, in a scene without the models.
         readonly bool[] seen=new bool[CrabTable.Most];            // That one was drawn in the last frame.
         readonly Transform ring;          // Where this player's hand is over the table.
         readonly Renderer ringLook;
@@ -77,7 +81,7 @@ namespace Minnow
         // prefab: the ship saved by NorthboundWalkBuilder. paint: a plain HDRP/Lit material. hull: the moving boat. gear: copies the detailed pot.
         public NorthboundView(GameObject prefab,Material paint,Transform hull,ShipView gear)
         {
-            source=paint;
+            source=paint;this.gear=gear;
             Root=Node(hull,"Northbound",Vector3.zero);
             model=Node(Root,"Model metres",new Vector3(0,0,-NorthboundHull.Mid));
             bool detailed=gear.MissingGear()==null; // An older scene lacks some models, so her plain controls stay.
@@ -85,12 +89,13 @@ namespace Minnow
             {
                 if(part.name.StartsWith("Crew - ") || Array.IndexOf(still,part.name)>=0)part.gameObject.SetActive(false);
                 if(Array.IndexOf(shared,part.name)>=0 || detailed && NorthboundFit.Touches(part.name))LeaveOut(part,detailed);
-                if(part.name.StartsWith("Display - chart") && part.TryGetComponent(out Renderer screen))Chart=screen;
+                if(part.name.StartsWith("Display - chart") && part.TryGetComponent(out Renderer screen))Charts.Add(screen);
             }
 
             if(detailed)
             {
                 NorthboundFit.Place(gear.AddGear,model);
+                if(Charts.Count>0)OverheadChart(Charts[0]);
                 var lead=Node(model,"Hauler rope",Vector3.zero).gameObject.AddComponent<LineRenderer>(); // From the drum over the sheave.
                 lead.useWorldSpace=false;lead.startWidth=lead.endWidth=.022f;lead.numCornerVertices=2;lead.sharedMaterial=Paint(new Color(.42f,.27f,.14f));
                 lead.positionCount=NorthboundFit.Lead.Length;lead.SetPositions(NorthboundFit.Lead);
@@ -107,7 +112,8 @@ namespace Minnow
             potRig.SetActive(true);
 
             Material amber=Paint(new Color(1,.48f,.03f)),pale=Paint(new Color(.79f,.86f,.83f)),dark=Paint(new Color(.07f,.09f,.1f)),
-                red=Paint(new Color(.84f,.12f,.04f)),shell=Paint(new Color(.62f,.14f,.07f));
+                red=Paint(new Color(.84f,.12f,.04f));
+            shell=Paint(new Color(.62f,.14f,.07f));
             fall=Node(model,"Crane fall",Vector3.zero).gameObject.AddComponent<LineRenderer>();
             fall.useWorldSpace=false;fall.positionCount=2;fall.startWidth=fall.endWidth=.022f;fall.sharedMaterial=dark;
             for(int side=0;side<2;side++){palms[side]=Node(Root,"Palm",Vector3.zero);elbows[side]=Node(Root,"Elbow",Vector3.zero);}
@@ -136,12 +142,6 @@ namespace Minnow
                         Part(b,new Vector3(0,height,side*.3f),new Vector3(.62f,.04f,.03f),pale);
                     }
                 }
-                for(int n=0;n<9;n++) // Nine crab stand for the whole basket.
-                {
-                    var lying=gear.AddGear("KingCrabFar",b,new Vector3((n%3-1)*.18f,.08f+n%2*.06f,(n/3-1)*.18f),n*97);
-                    if(lying)lying.localScale*=.6f; // So that they fit.
-                    else Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f,(n/3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere);
-                }
                 bars[i]=gear.AddGear("WellLatch",model,Seat(i)+Vector3.up*.36f) ?? Part(model,Seat(i)+Vector3.up*.36f,new Vector3(.75f,.05f,.08f),amber);
             }
             circle=Minnow.Heron.ShrimpView.Shape.Ring();
@@ -149,23 +149,67 @@ namespace Minnow
             {
                 loose[i]=Node(model,"Keeper",new Vector3(2.3f+i%5*.36f,.91f,19.85f+i/5*.6f)); // A big male at full size, against .58 and .7 below.
                 loose[i].localRotation=Quaternion.Euler(0,i*97,0);
-                var near=gear.AddGear("KingCrab",loose[i],Vector3.zero);var far=gear.AddGear("KingCrabFar",loose[i],Vector3.zero);
-                if(!near || !far)continue; // The scene is older than the models.
-                var levels=loose[i].gameObject.AddComponent<LODGroup>();
-                // Share of the screen's height that it fills. The simple one takes over about 1.5 m away, and is never hidden.
-                levels.SetLODs(new[]{new LOD(.2f,near.GetComponentsInChildren<Renderer>()),new LOD(0,far.GetComponentsInChildren<Renderer>())});
-                levels.RecalculateBounds();
             }
             for(int k=0;k<back.Length;k++)
             {
                 back[k]=Node(model,CrabTable.Female(k)?"Female crab":"Small crab",Vector3.zero);
                 back[k].localScale=Vector3.one*(CrabTable.Female(k)?.7f:.58f);
-                gear.AddGear("KingCrab",back[k],Vector3.zero); // Always the detailed one, because a hand turns its belly up.
-                if(CrabTable.Female(k))gear.AddGear("KingCrabEggs",back[k],Vector3.zero); // Her broad flap and the eggs under it.
             }
             free=Paint(new Color(1,.8f,.2f));hurt=Paint(new Color(.9f,.1f,.05f));
             ring=Solid("Hand",circle,free,Vector3.zero);ringLook=ring.GetComponent<Renderer>();
             Clear();
+        }
+        // Puts the crab of this water on the table and in the baskets and the pot. Again when she sails in the other's water.
+        // shortcut: a Jonah crab is the brown crab from the shrimp table, also far away and with the king crab's eggs, until its own models are in
+        void Dress()
+        {
+            if(dressed==NorthboundShip.Kind)return;
+            dressed=NorthboundShip.Kind;
+            foreach(var old in crab)Object.Destroy(old);
+            crab.Clear();
+            string near=dressed==MarketFish.JonahCrab?"TableCrab":"KingCrab",far=dressed==MarketFish.JonahCrab?"TableCrab":"KingCrabFar"; // The detailed model and the simple one.
+            // One more of them. Null in a scene that is older than the models.
+            Transform Add(string name,Transform parent,Vector3 at,float yaw)
+            {
+                var one=gear.AddGear(name,parent,at,yaw);
+                if(one)crab.Add(one.gameObject);
+                return one;
+            }
+            foreach(var b in baskets)
+                for(int n=0;n<9;n++) // Nine crab stand for the whole basket.
+                {
+                    var lying=Add(far,b,new Vector3((n%3-1)*.18f,.08f+n%2*.06f,(n/3-1)*.18f),n*97);
+                    if(lying)lying.localScale*=.6f; // So that they fit.
+                    else crab.Add(Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f,(n/3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere).gameObject);
+                }
+            foreach(var keeper in loose)
+            {
+                var close=Add(near,keeper,Vector3.zero,0);
+                if(near==far || !close)continue;
+                var simple=Add(far,keeper,Vector3.zero,0);
+                if(!simple)continue;
+                var levels=close.gameObject.AddComponent<LODGroup>();
+                // Share of the screen's height that it fills. The simple one takes over about 1.5 m away, and is never hidden.
+                levels.SetLODs(new[]{new LOD(.2f,close.GetComponentsInChildren<Renderer>()),new LOD(0,simple.GetComponentsInChildren<Renderer>())});
+                levels.RecalculateBounds();
+            }
+            for(int k=0;k<back.Length;k++)
+            {
+                Add(near,back[k],Vector3.zero,0); // Always the detailed one, because a hand turns its belly up.
+                if(CrabTable.Female(k))Add("KingCrabEggs",back[k],Vector3.zero,0); // Her broad flap and the eggs under it.
+            }
+            pot.Fill(far);
+        }
+        // A second glass with the live chart, on the monitor over the windows. BridgeGlow has its standby picture just behind it.
+        // dash: the chart glass on the dash, .642 by .408 metres, facing straight aft.
+        void OverheadChart(Renderer dash)
+        {
+            var frame=Node(model,"Overhead chart",new Vector3(1.146f,4.198f,9.42f)); // Middle of the glass on the dash.
+            var glass=Object.Instantiate(dash,dash.transform.parent);
+            glass.transform.SetParent(frame,true);
+            frame.localPosition=NorthboundFit.OverheadChart;frame.localRotation=NorthboundFit.OverheadTurn;
+            frame.localScale=new Vector3(.74f/.642f,.47f/.408f,1);
+            Charts.Add(glass);
         }
         // Leaves out the triangles of one part that lie wholly in "under", and with detailed those that NorthboundFit replaces.
         void LeaveOut(Transform part,bool detailed)
@@ -207,6 +251,7 @@ namespace Minnow
         public void Show(NorthboundShip s,bool smooth,Snapshot world,Sailor self,ulong me,Ocean sea,int seat,System.Numerics.Vector2? hand)
         {
             if(s==null){Clear();return;}
+            Dress();
             Pot(s,smooth);
             for(int i=0;i<buoys.Length;i++)
             {

@@ -9,7 +9,7 @@ A crew of two or three can bait, set and haul an eight-hook line from Tin Minnow
 3. Choose **Minnow → 2 Build Windows test player**. Copy the same build to every PC.
 4. A company can buy the kit once it has cleared its first contract. No special build is needed.
 
-Host and guests must use the same build. The kit practice uses network version 349. Normal play uses 346 and the commercial test build 347. The net practice uses 348.
+Host and guests must use the same build. The kit practice uses network version 359. Normal play uses 356 and the commercial test build 357. The net practice uses 358.
 
 ## Practice trip
 
@@ -22,7 +22,7 @@ Host and guests must use the same build. The kit practice uses network version 3
 7. Wait at least a minute. Longer soaks catch more, up to a point.
 8. Bring a marker within about 4.5 m of the port rail at under 3 kn. Look straight at it and press **E**.
 9. Press **E** to pull it in, tie it off and thread the hauler. Press **LMB** to haul. Press **E** to stow the weight, then **LMB** to haul again.
-10. At each fish the hauler stops. **E** lifts it and **E** unhooks it. A halibut needs one more **E** to steady it. **E** picks it up.
+10. At each fish the hauler stops. **E** lifts it and **E** unhooks it. A halibut needs one more **E** to steady it. **E** picks it up. In Needle Sound halibut are protected: **E** lets one go at the rail, and it counts as good work. See [Fish places](../Fish-Places.md).
 11. Carry it to the ice chest. **E** opens the chest, lays the fish down and ices it. **R** cuts a cod for bait instead. If no box has room, the prompt says so, and **G** throws the fish back.
 12. If the line snags, hold a course along the rope. **R** lets line out, **RMB** brakes, **E** tests the snag.
 13. After the last hook press **E** to finish, then **E** again to rack a fresh line.

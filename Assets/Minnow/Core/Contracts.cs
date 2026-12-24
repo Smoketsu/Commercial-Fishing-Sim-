@@ -49,6 +49,11 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.Shrimp,Gear="Blue Heron shrimp net",Day=1200,Buy=Installation.Heron,Heron=true},
             // Four boxes of four tens at $37.50. The full six are left for a crew that works the lamps well. An estimate.
             new CatchPlan{Fish=MarketFish.Squid,Gear="Jig lines at night",Day=600},
+            // The same boxes as mackerel at the same price. An estimate, because a pollock takes longer to bring in.
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Rods",Day=600},
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},
+            // The same baskets as king crab.
+            new CatchPlan{Fish=MarketFish.JonahCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
         };
     }
 

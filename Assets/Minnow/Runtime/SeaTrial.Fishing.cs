@@ -287,7 +287,7 @@ namespace Minnow
                 int loose=fish.ClosestFish(self.Pos,latest.Cargo);
                 if(loose>=0)
                 {
-                    PinWorld(display.Hull.World(fish.At(loose).Point).U()+Vector3.up*.17f,"Mackerel",seaGlass);
+                    PinWorld(display.Hull.World(fish.At(loose).Point).U()+Vector3.up*.17f,fish.At(loose).Pollock?"Pollock":"Mackerel",seaGlass);
                     return "R  Pick up fish";
                 }
                 if(CanReceive(self))

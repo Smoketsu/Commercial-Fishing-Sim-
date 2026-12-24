@@ -41,7 +41,7 @@ namespace Minnow.Longline
             bool powered=r.ReadBoolean(),overboard=r.ReadBoolean(),full=r.ReadBoolean();
             if(!view.Read(r.ReadBytes(data.Length)))return false;
             Sea=sea;Boxes=boxes;Loose=loose;Cod=cod;Halibut=halibut;Powered=powered;Overboard=overboard;Full=full;
-            Line=view.State;return true;
+            Line=view.State;Line.Protected=DeckKit.Protected;return true;
         }
     }
 }
