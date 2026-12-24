@@ -185,7 +185,7 @@ namespace Minnow
             }
             Point=hull.World(p);
             if (contact) Velocity=hull.At(Point)+hull.Direction(rel);
-            if ((!Deck.Supported(p) || p.Y<-.1f) && !Deck.InHold(p) && Point.Y<=sea.Height(Point)+.085f)
+            if ((!Deck.Supported(p) || !Deck.Big && p.Y<-.1f) && !Deck.InHold(p) && Point.Y<=sea.Height(Point)+.085f)
             {
                 Mode=ToteMode.Floating; Revision++;
                 Velocity.Y=0; Velocity*=.34f;
