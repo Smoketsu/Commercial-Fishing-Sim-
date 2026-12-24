@@ -56,6 +56,17 @@ namespace Minnow
             var shades=fish.Select(m=>m.Tint(MarketFish.Halibut,RegionId.GullInlet).X).ToArray(); // Brightness of each halibut.
             Check(shades.Min()>=.6f && shades.Max()<=1.35f && shades.Distinct().Count()>40,"halibut from dark to pale");
         }
+        // A thrown fish goes on ageing, so its percentage agrees with the pay when it lands in the ice.
+        static void FishAirborne()
+        {
+            var t=new Trip();var w=t.w;
+            t.Hook();t.Reel(0);
+            Check(t.Ask(0,FishAction.Lift),"lift");t.Wait(55);
+            Check(t.Ask(0,FishAction.GrabFish),"grab");t.Wait(1);
+            Check(w.Fishing.A.Fresh>=99,"fresh from the sea");
+            Toss(t);w.Fishing.Hold.Clock+=FishMark.GradeTicks;t.Wait(1); // Four minutes pass in the air.
+            Check(w.Fishing.A.Phase==RodPhase.Thrown && w.Fishing.A.Fresh is >48 and <=50,$"in the air: {w.Fishing.A.Phase} {w.Fishing.A.Fresh}%");
+        }
         // Looking at a fish finds it, and nothing out of reach or behind.
         static void FishLook()
         {
