@@ -13,7 +13,7 @@ namespace Minnow
         const float Fine=25,FineLow=12;    // Nearer birds get the full model, metres. Farther ones get its light copy. FineLow on low graphics.
         // Kinds with a detailed model, and its name in ShipView.GearNames. The light copy has "Far" after the name. The model itself is the
         // flying body, facing +Z. Its children: LeftWing and RightWing, which turn about Z at the shoulder, and Sitting, the whole bird afloat.
-        static readonly Dictionary<BirdKind,string> Models=new Dictionary<BirdKind,string>{{BirdKind.Puffin,"Puffin"}};
+        static readonly Dictionary<BirdKind,string> Models=new Dictionary<BirdKind,string>{{BirdKind.Puffin,"Puffin"},{BirdKind.HerringGull,"HerringGull"}};
         public ShipView Ship;              // Holds the detailed models. Without them every bird is drawn in code.
         // Schools with birds diving over them, for the lookout game: a number that stays with the school, and its middle. Leave out
         // the nearest schools, which FishView gives gulls of their own.
@@ -56,6 +56,7 @@ namespace Minnow
                     at.y=bird.Afloat?sea+at.y:Mathf.Max(at.y,sea+.8f);
                 }
                 var puppet=Take(bird.Kind,Models.ContainsKey(bird.Kind) && (at-eye).sqrMagnitude<fine*fine);
+                if(bird.Afloat && puppet.Sitting)at.y-=.05f*BirdType.Of(bird.Kind).Length; // BirdLife lifts the shape drawn in code this much. A model's waterline is at 0.
                 puppet.Body.SetPositionAndRotation(at,Quaternion.LookRotation(bird.Heading.U())*Quaternion.Euler(0,0,-bird.Bank*Mathf.Rad2Deg));
                 if(puppet.Left.gameObject.activeSelf==bird.Afloat)                // It was last used for the other pose. Folded wings are part of the body.
                 {
