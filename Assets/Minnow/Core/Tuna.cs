@@ -213,6 +213,14 @@ namespace Minnow
         }
         /// <summary>The harpoon belongs here, behind the fin on its side. fish: its middle, hull metres.</summary>
         public static V Shoulder(V fish)=>fish+new V(0,.15f,.35f);
+        /// <summary>Metres to raise a pole so that it passes over the top rail and not through it, at most .45. 0 when it does not reach the rail.
+        /// at: a point on the pole, hull metres. aim: the way it points, length 1. reach: metres of pole beyond at.</summary>
+        public static float Lift(V at,V aim,float reach)
+        {
+            float gap=2.25f-MathF.Abs(at.X),along=aim.X*MathF.Sign(at.X); // Metres from there out to the rail, and how much of that each metre of pole covers.
+            if(gap<0 || along*reach<gap)return 0;
+            return Math.Clamp(1.08f-(at.Y+aim.Y*gap/along),0,.45f); // The rail's top is at 1.02 m.
+        }
         /// <summary>Whether the line leads across or under the hull. n: socket. to: the fish, hull metres.</summary>
         public static bool Crossed(int n,V to)
         {
