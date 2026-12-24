@@ -130,7 +130,7 @@ namespace Minnow
             var engine=latest.Panel;
             if(engine.Red!=0 || engine.Forecast>0)
                 dangers.Add(DangerKind.Engine,Urgency.Soon,engine.Red!=0?"Engine too hot: throttle down to cool it":$"Engine too hot in {engine.Forecast}s: throttle down");
-            else if(engine.Blocked!=0)dangers.Add(DangerKind.Engine,Urgency.Soon,"Weed in the intake: open the hatch");
+            else if(engine.Blocked!=0)dangers.Intake(latest.Hatch!=0,clearing || engine.Engineer!=0,Weed.Strands-Weed.Strand(engine.Clear));
             if(Region.Shoal(latest.Hull.Origin))dangers.Add(DangerKind.Shore,Urgency.Soon,"Close to shore: turn away");
             if(r.End!=Loss.None)dangers.Add(DangerKind.Status,Urgency.Soon,"Drill ended"+(net.IsHost?"    F8  Start over":""));
             if(net.IsServer && sim.Path!=null)dangers.Add(DangerKind.Status,Urgency.Calm,sim.Path.Status(sim.NetRig));

@@ -67,6 +67,12 @@ namespace Minnow
             string when=float.IsInfinity(seconds)?"Squall close":$"Squall in {(int)MathF.Ceiling(seconds)}s";
             Add(DangerKind.Squall,!ready && seconds<=10?Urgency.Now:Urgency.Soon,act!=null?$"{when}: {act}":when+"    Hold Q  Brace",fill);
         }
+        /// <summary>
+        /// The line about weed in the intake: the next thing to do. open: the hatch is open. busy: somebody has the hook,
+        /// you or a crewmate. left: strands still in the strainer.
+        /// </summary>
+        public void Intake(bool open,bool busy,int left)=>Add(DangerKind.Engine,Urgency.Soon,"Weed in the intake: "+
+            (!open?"open the hatch":!busy?"clear it at the hatch":left==1?"one strand left":left+" strands left"));
         /// <summary>The line about shallow water. under, ahead: metres below the keel here and the least on this course.</summary>
         public void Depth(float under,float ahead)
         {
