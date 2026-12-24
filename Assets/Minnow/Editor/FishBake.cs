@@ -10,8 +10,7 @@ namespace Minnow.Editor
     /// <summary>
     /// Makes still and swimming fish from the painted species in Marine/Art. A file there has the nose at x = 0 and the tail at x = 1,
     /// its back toward +y and its sides along z.
-    /// The Atlantic pollock and the bluefin are the Astra models Pollock and Bluefin, brought into the same place and size, so that everything else treats it the same.
-    /// shortcut: the Alaska pollock is painted, until AlaskaPollock is among the Astra models. A salmon is a painted Pacific herring made larger, until Sockeye is
+    /// Both pollock, the sockeye and the bluefin are Astra models, brought into the same place and size, so that everything else treats it the same.
     /// </summary>
     static class FishBake
     {
@@ -22,7 +21,8 @@ namespace Minnow.Editor
 
         // Files that an Astra model takes the place of, and its name and length in metres. The nose is at the origin and toward +Z. Those meshes must stay readable.
         static readonly Dictionary<string,(string Name,float Long)> Astra=new Dictionary<string,(string,float)>
-            {{"AtlanticPollock",("Pollock",.6f)},{"AtlanticPollockShoal",("PollockFar",.6f)},{"Bluefin",("Bluefin",1.9f)},{"BluefinShoal",("BluefinFar",1.9f)}};
+            {{"AtlanticPollock",("Pollock",.6f)},{"AtlanticPollockShoal",("PollockFar",.6f)},{"AlaskaPollock",("AlaskaPollock",.6f)},{"AlaskaPollockShoal",("AlaskaPollockFar",.6f)},
+            {"Sockeye",("Sockeye",.6f)},{"SockeyeShoal",("SockeyeFar",.6f)},{"Bluefin",("Bluefin",1.9f)},{"BluefinShoal",("BluefinFar",1.9f)}};
 
         // The points of one file as they are in it.
         // points, normals, uv: place, direction and position on the painted skin of each point. triangles: three of them for each face.

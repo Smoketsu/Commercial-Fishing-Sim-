@@ -1,0 +1,13 @@
+{
+  "requests": [],
+  "what": "Very light version of Sockeye for full baskets and schools. Same name rules, origin and pose. One material, every fin has two sides.",
+  "made": "by hand with far_king_crab.py from Sockeye, no Astra request",
+  "tris": 560,
+  "stats": {
+    "triangles": 448,
+    "width_m": 0.097,
+    "depth_m": 0.597,
+    "height_m": 0.195,
+    "base_z_m": -0.0805
+  }
+}

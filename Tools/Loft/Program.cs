@@ -121,8 +121,8 @@ static Vector3[] Painted(string species)
     for(int i=0;i<count;i++){float x=r.ReadSingle(),y=r.ReadSingle(),z=r.ReadSingle();points[i]=new Vector3(z,y,-x);r.ReadBytes(24);}
     return points;
 }
-// Together, so that all fit. The two points are the corners round the Atlantic pollock's Astra model, 1 long: measure them again when Pollock.fbx changes.
-var specimen=Painted("AtlanticMackerel").Concat(Painted("Pollock")).Append(new Vector3(.0922f,.1712f,-1)).Append(new Vector3(-.0909f,-.1489f,0)).ToArray();
+// Together, so that all fit. The two points are the corners round the Atlantic pollock's Astra model, 1 long: measure them again when Pollock.fbx changes. The Alaska pollock is slimmer.
+var specimen=Painted("AtlanticMackerel").Append(new Vector3(.0922f,.1712f,-1)).Append(new Vector3(-.0909f,-.1489f,0)).ToArray();
 // Four fish of any size lie inside the tray. big: length of the largest fish that goes in it, a pollock of 1.5 times the usual .483 m.
 const float usual=.42f,big=.725f;
 float under=AtRest(kit.Parts["TrayCap"]).Where(v=>MathF.Abs(v.X)<.29f).Min(v=>v.Y); // Lower side of the cover.
