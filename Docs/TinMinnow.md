@@ -62,7 +62,7 @@ Run the generator once after pulling the exterior changes. Cache revision 02 reb
 
 The mast with everything on the roof, the anchor windlass with its chain and bow roller, and the life ring are models built by `Tools/Quay/minnow.py`. See `Tools/Quay/README.md`. After changing one, build it, then run **Minnow → 1 Generate and open Sea Trial** again. `HullBake.fittings` lists the two fixed ones. The life ring is a child of the `Life ring` object, which `ShipView` moves when it is thrown.
 
-`Sheet` in `Loft.Finishes.cs` holds the layout of the plating texture, so the hull and each wall of the wheelhouse have their own part of it. `DeckWide`, `DeckLong` and `DeckMid` are the width, length and middle in metres of the deck that the tread texture covers. Increment `HullBake.Revision` after changing any of them.
+`Grime` in `Loft.Finishes.cs` sets how dirty the hull and wheelhouse walls look, 0 clean to 1 neglected. `Sheet` holds the layout of the plating texture, so the hull and each wall of the wheelhouse have their own part of it. `DeckWide`, `DeckLong` and `DeckMid` are the width, length and middle in metres of the deck that the tread texture covers. Increment `HullBake.Revision` after changing any of them.
 
 ## Crew fittings
 

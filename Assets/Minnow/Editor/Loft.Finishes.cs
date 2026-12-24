@@ -83,6 +83,7 @@ namespace Minnow.Editor
                 metal+=(m-metal)*a; smooth+=(s-smooth)*a; h+=relief*a;
             }
         }
+        const float Grime=.6f;                                        // See Plating.
         static float Sat(float a)=>Max(0,Min(1,a));
         static float Ramp(float a,float b,float x) {float t=Sat((x-a)/(b-a));return t*t*(3-2*t);}
         static float Hash(int x,int y)
@@ -159,13 +160,23 @@ namespace Minnow.Editor
                 if(!aft && !front) Weld(ref a,Gap(x-.42f,1.1733f),y,shade,speck,y<1.09f ? .5f:0);
             }
 
+            if(!roof)
+            {
+                // Grime: how dirty the walls look as a whole, 0 clean to 1 neglected. The layers below scale with it.
+                // smear: soft upright streaks, a hand wide. fine: thinner ones inside them. fall: fades them out down the wall.
+                float smear=Field(u*4.6f,y*.55f+11)-.5f,fine=Field(u*19,y*1.3f+23)-.5f;
+                float fall=Ramp(cabin ? 1.25f:1.5f,.05f,drop);
+                a.Layer(Ramp(-.07f,.17f,smear+fine*.55f+bloom*.25f)*fall*.80f*Grime,new V(84,82,72)+V.One*shade*.5f,.25f,.30f,.05f);
+                a.Layer(Ramp(.06f,.22f,fine-smear*.6f+speck*.35f)*fall*.75f*Grime,Salt,.06f,.24f,.12f);
+                a.Layer(Ramp(.02f,.26f,smear*.7f+cloud+bloom*.4f)*.30f*Grime,new V(112,84,62)+V.One*shade*.5f,.2f,.28f);
+            }
             // Thin grey runs of dirt and chalk below the ledge, each with its own length.
             float lane=u*23+(Noise(u*3,y*5)-.5f)*.7f;
             int id=(int)Floor(lane);
             float side=Abs(lane-id-.5f)*2,own=Hash(id,cabin ? 5:3);
             float length=(.12f+.75f*own*own)*(cabin ? .9f:.75f);
-            float run=Ramp(1,.1f,side)*Ramp(length,length*.15f,drop)*Ramp(.35f,.95f,own)*Ramp(-.25f,.2f,bloom+cloud)*Ramp(-.01f,.015f,drop);
-            a.Layer(run*.5f,own>.55f ? new V(88,87,78) : Salt,.3f,.34f,.05f);
+            float run=Ramp(1,.1f,side)*Ramp(length,length*.15f,drop)*Ramp(.18f,.85f,own)*Ramp(-.3f,.12f,bloom+cloud)*Ramp(-.01f,.015f,drop);
+            a.Layer(run*.62f,own>.55f ? new V(88,87,78) : Salt,.3f,.34f,.05f);
             a.Layer(Ramp(.11f,0,drop)*Ramp(-.02f,.004f,drop)*(.45f+speck),new V(86,87,80),.3f,.3f);
 
             // Rust starts at steel fixings: near the hull's frames, and at the window corners on the house. Few of them, no two alike.
@@ -178,11 +189,11 @@ namespace Minnow.Editor
             float drip=0;
             // A broad brown bloom round each rusty fixing, thinning downward.
             float halo=roof ? 0 : Ramp(.10f,.0f,Abs(far)+bloom*.06f)*Ramp(.5f*age,.0f,drop+speck*.1f)*Ramp(-.01f,.005f,drop)*Ramp(.35f,.9f,age);
-            a.Layer(halo*.45f,new V(132,104,76)+V.One*shade*.6f,.2f,.32f);
-            if(!roof && age>.25f)
+            a.Layer(halo*.6f,new V(132,104,76)+V.One*shade*.6f,.2f,.32f);
+            if(!roof && age>.15f)
                 for(int i=0;i<3;i++)
                 {
-                    float h=Hash(fixing*3+i,kind+2),reach=(.10f+.65f*(age-.25f))*(i==0 ? 1.2f : .3f+.7f*h);
+                    float h=Hash(fixing*3+i,kind+2),reach=(.10f+.80f*(age-.15f))*(i==0 ? 1.2f : .3f+.7f*h);
                     float thread=Abs(far-(i==0 ? 0 : (h-.5f)*.05f)-(Noise(i*9+fixing,drop*7)-.5f)*.02f*Sat(drop*6));
                     float thin=(i==0 ? .010f:.005f)*(1-.6f*Sat(drop/reach));
                     drip=Max(drip,Ramp(thin*1.9f,thin*.4f,thread+speck*.006f)*Ramp(reach,reach*.25f,drop+bloom*.16f)*Ramp(-.01f,.005f,drop)*(i==0 ? 1:.65f));
@@ -236,7 +247,7 @@ namespace Minnow.Editor
             float hatch=Abs(Max(Abs(x)-.52f,Abs(z+3.33f)-.50f));
             float muck=Ramp(.26f,.0f,Min(edge,hatch)+wear*.3f);
             float wet=Ramp(.05f,.16f,patch*.7f+bloom*.35f-walked*.08f);
-            float value=grit*15+fleck*26+bloom*26+patch*30-16*muck;
+            float value=grit*15+fleck*26+bloom*30+patch*38-20*muck;
             var a=new Coat(new V(86,94,95)+V.One*value,.42f,.34f+fleck*.2f+wet*.2f,grit*.2f+fleck*.25f);
             // Lozenges 34 by 11 mm, alternately along either diagonal, 1.6 mm high.
             const float cell=.0305f;
