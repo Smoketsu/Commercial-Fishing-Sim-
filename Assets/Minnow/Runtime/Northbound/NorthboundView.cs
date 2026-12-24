@@ -182,14 +182,13 @@ namespace Minnow
             Clear();
         }
         // Puts the crab of this water on the table and in the baskets and the pot. Again when she sails in the other's water.
-        // shortcut: a female Jonah crab carries the king crab's eggs, made smaller, until JonahCrabEggs is made
         void Dress()
         {
             if(dressed==NorthboundShip.Kind)return;
             dressed=NorthboundShip.Kind;
             foreach(var old in crab)Object.Destroy(old);
             crab.Clear();
-            bool jonah=dressed==MarketFish.JonahCrab,own=jonah && gear.HasGear("JonahCrab") && gear.HasGear("JonahCrabFar"); // Its own models are in this scene. An older one shows the shrimp table's brown crab.
+            bool jonah=dressed==MarketFish.JonahCrab,own=jonah && gear.HasGear("JonahCrab") && gear.HasGear("JonahCrabFar") && gear.HasGear("JonahCrabEggs"); // Its own models are in this scene. An older one shows the shrimp table's brown crab.
             string near=!jonah?"KingCrab":own?"JonahCrab":"TableCrab",far=!jonah?"KingCrabFar":own?"JonahCrabFar":"TableCrab"; // The detailed model and the simple one.
             // One more of them. Null in a scene that is older than the models.
             Transform Add(string name,Transform parent,Vector3 at,float yaw)
@@ -219,8 +218,7 @@ namespace Minnow
             for(int k=0;k<back.Length;k++)
             {
                 Add(near,back[k],Vector3.zero,0); // Always the detailed one, because a hand turns its belly up.
-                var eggs=CrabTable.Female(k)?Add("KingCrabEggs",back[k],Vector3.zero,0):null; // Her broad flap and the eggs under it.
-                if(eggs && own)eggs.localScale*=.55f;            // As wide as a Jonah crab's belly.
+                if(CrabTable.Female(k))Add(own?"JonahCrabEggs":"KingCrabEggs",back[k],Vector3.zero,0); // Her broad flap and the eggs under it.
             }
             pot.Fill(far);
         }
