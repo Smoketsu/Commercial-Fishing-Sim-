@@ -56,6 +56,7 @@ namespace Minnow
             {
                 b.Pos=V.Lerp(a.Pos,b.Pos,t);
                 b.Yaw=UnityEngine.Mathf.LerpAngle(a.Yaw,b.Yaw,t);
+                if (b.Mode==Mode.Ski) b.Velocity=V.Lerp(a.Velocity,b.Velocity,t); // Their lean follows it.
             }
             return b;
         }
@@ -284,6 +285,20 @@ namespace Minnow
         {
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadVices(image);
+        }
+        // Sea junk. act: throw the hook, pull or pry. number: the piece they mean. epoch: trial the player sees.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void JunkOrderRpc(JunkAct act,int number,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleJunk(Key,act,number,epoch);
+        }
+        // At each change, once a second, and ten times a second while it is on the rope. Each one is complete.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void JunkRpc(JunkImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadJunk(image);
         }
         // The rescue launch, ten times a second while she is out. Each one is complete, so a lost one needs no repair.
         [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]

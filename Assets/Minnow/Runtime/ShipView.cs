@@ -120,7 +120,7 @@ namespace Minnow
                     if(t.IsChildOf(bilgeLevel) || t.IsChildOf(ring) || t.IsChildOf(tote))return true;
                     if(gear && t.IsChildOf(gear))return true;    // The hidden originals. A copy made while they are hidden here could stay invisible.
                     if(heron!=null && t.IsChildOf(heron.Deck.parent) || crabber!=null && t.IsChildOf(crabber.Root))return true;
-                    for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || dryHold && t==dryHold.transform)return true;
+                    for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || t.name=="Water skiing" || t.name=="Beer, cigarettes and dice" || dryHold && t==dryHold.transform)return true;
                     return false;
                 }
                 small=System.Array.FindAll(hull.GetComponentsInChildren<Renderer>(true),r=>!Shared(r.transform));
@@ -295,15 +295,15 @@ namespace Minnow
         public bool NoFloods;                                    // Set by a scene with its own deck lights, such as Bell Bank's practice.
         GameObject floods;                                       // Deck lamps of the boat in floodsOf. Null until first lit.
         Boat floodsOf;                                           // Boat they were built for.
+        bool floodsDim;                                          // Whether they were built to burn low.
         readonly System.Collections.Generic.List<Object> floodPaint=new System.Collections.Generic.List<Object>(); // Their materials.
-        public bool DimDeck;                                     // Only the small glow burns, not the floods. Set on squid nights, so the squid lamps are what lights the deck.
+        public bool DimDeck;                                     // The floods burn low. Set on squid nights: enough to walk by, and the squid lamps still make the difference.
         // Switches the deck light of the boat that sails.
         public void DeckLight(bool on)
         {
             workLight.enabled=on;
-            on&=!DimDeck;                                        // From here on, whether the floods burn.
-            if(floods && floodsOf!=Deck.Boat){ClearFloods();floods=null;}
-            if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint);floodsOf=Deck.Boat;}
+            if(floods && (floodsOf!=Deck.Boat || floodsDim!=DimDeck)){ClearFloods();floods=null;}
+            if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint,DimDeck?Floodlight.DimLux:Floodlight.DeckLux);floodsOf=Deck.Boat;floodsDim=DimDeck;}
             if(floods && floods.activeSelf!=on)floods.SetActive(on);
         }
         void ClearFloods()
@@ -357,7 +357,7 @@ namespace Minnow
         {
             var model=sailors[i];
             var frame=world.Hull;
-            var basis=s.Local ? hull.rotation : Quaternion.identity;
+            var basis=s.Local ? hull.rotation : s.FromBow ? Quaternion.Euler(0,frame.Heading,0) : Quaternion.identity;
             Vector3 pos=s.World(frame).U();
             float yaw=s.Yaw, pitch=0, roll=0;
             float height=s.Duck==1 ? 1.16f : Deck.Eye(heightTrial)+.15f;
@@ -392,6 +392,7 @@ namespace Minnow
             {
                 pitch=-17;armAngle=88;
             }
+            else if (s.Mode==Mode.Ski) SkiView.Pose(s,frame,out yaw,out pitch,out roll,out armAngle);
             else if (s.Holding) {armAngle=72;pitch=6;}
             else if (s.ShoveCooldown>19) armAngle=94;
             else if (s.Braced!=0) {pitch=9;armAngle=35;}
@@ -400,6 +401,7 @@ namespace Minnow
             var rotation=upright*Quaternion.Euler(pitch,0,roll);
             var middle=Vector3.up*(height*.5f);
             var offset=(upright*middle-rotation*middle);
+            if (s.Mode==Mode.Ski && !Ski.Down(s)) offset=Vector3.zero; // Turns about the feet, which stay on the board.
             if (s.Mode==Mode.Down || s.Mode==Mode.Held)
                 offset=Vector3.ProjectOnPlane(offset,basis*Vector3.up);
             model.localScale=new Vector3(1,height/1.78f,1);

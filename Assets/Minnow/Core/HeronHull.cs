@@ -43,7 +43,8 @@ namespace Minnow
             new Interaction(Fixture.Chart,new V(.931f,1.08f,5.81f),1.06f),
             new Interaction(Fixture.Helm,new V(-.835f,1.08f,5.81f),1.15f),
             new Interaction(Fixture.Ring,new V(1.9f,0,-8.6f),1.3f),
-            new Interaction(Fixture.Hatch,Service,.88f)
+            new Interaction(Fixture.Hatch,Service,.88f),
+            new Interaction(Fixture.Board,new V(2.8f,0,-6.6f),.75f)
         };
         public static readonly Block[] Blocks=Build();
         // The full cod end of the trawl, lying on the stern deck until it is empty. Solid while Bagged is true.

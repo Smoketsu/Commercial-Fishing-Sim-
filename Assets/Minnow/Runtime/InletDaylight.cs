@@ -64,6 +64,8 @@ namespace Minnow
             float moved=Mathf.Abs(light-drawnLight); // Stops the reflections are behind.
             bool draw=Time.time>=nextDraw && (moved>.07f || moved>0 && Time.time-seenAt>.5f);
             if(draw){drawnLight=light;nextDraw=Time.time+.1f;}
+            // Under cloud a low sun would change this every frame, and HDRP computes the sky's tables again for each new exposure.
+            sky.exposure.value=StormLight.Steady(sky.exposure.value);
             sky.updatePeriod.Override(8f);
             if(draw && RenderPipelineManager.currentPipeline is HDRenderPipeline pipeline)pipeline.RequestSkyEnvironmentUpdate();
         }

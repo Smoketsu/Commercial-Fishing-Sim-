@@ -44,6 +44,7 @@ namespace Minnow
         public static readonly V ToteHome=At(-3.4f,Tote.HalfHeight,13);
         public static readonly V Brake=At(1.53f,0,17.85f);      // Winch controls. The hand on them raises, hauls and lowers a pot.
         public static readonly V Guide=At(3.65f,0,18.1f);        // At the rail beside the pot launcher, with the hook.
+        public static readonly V Clear=At(.05f,0,17.02f);       // Open deck just forward of the pot rack, with the whole rail station in view.
         public static readonly V Launcher=At(6.8f,0,19.9f);     // Where a buoy floats while its pot is worked.
         public static readonly V Sorting=At(1.25f,0,20.2f);     // Inboard side of the sorting table.
         public static readonly V Intake=At(2.07f,0,22.9f);       // Hatch that lowers a basket to the hold.
@@ -58,7 +59,8 @@ namespace Minnow
             new Interaction(Fixture.Chart,At(.9f,Bridge,5.75f),.75f),
             new Interaction(Fixture.Helm,Pilot,1.1f),
             new Interaction(Fixture.Ring,Ring,1),
-            new Interaction(Fixture.Hatch,Service,.88f)
+            new Interaction(Fixture.Hatch,Service,.88f),
+            new Interaction(Fixture.Board,At(.6f,0,.65f),1)
         };
         public static readonly Block[] Blocks=Build();
         // name, then port, starboard, aft and forward edges in model metres, then bottom and top.
