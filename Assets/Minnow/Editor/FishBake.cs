@@ -10,7 +10,7 @@ namespace Minnow.Editor
     /// <summary>
     /// Makes still and swimming fish from the painted species in Marine/Art. A file there has the nose at x = 0 and the tail at x = 1,
     /// its back toward +y and its sides along z.
-    /// The Atlantic pollock is the Astra model Pollock, brought into the same place and size, so that everything else treats it the same.
+    /// The Atlantic pollock and the bluefin are the Astra models Pollock and Bluefin, brought into the same place and size, so that everything else treats it the same.
     /// shortcut: the Alaska pollock is painted, until AlaskaPollock is among the Astra models. A salmon is a painted Pacific herring made larger, until Sockeye is
     /// </summary>
     static class FishBake
@@ -20,18 +20,18 @@ namespace Minnow.Editor
         const float Length=.42f;                        // Metres of a swimming one, the same as LiveMackerel, so its tail bends in the same places. FishView.PollockSize makes it bigger.
         const float Lying=.48f,Flat=.036f;              // Metres: length of a dead one, and how far its fins underneath reach before the deck folds them.
 
-        // Files that an Astra model takes the place of, and its name. Those meshes must stay readable.
-        static readonly Dictionary<string,string> Astra=new Dictionary<string,string>{{"AtlanticPollock","Pollock"},{"AtlanticPollockShoal","PollockFar"}};
-        const float Whole=.6f;                          // Length of those models, metres. The nose is at the origin and toward +Z.
+        // Files that an Astra model takes the place of, and its name and length in metres. The nose is at the origin and toward +Z. Those meshes must stay readable.
+        static readonly Dictionary<string,(string Name,float Long)> Astra=new Dictionary<string,(string,float)>
+            {{"AtlanticPollock",("Pollock",.6f)},{"AtlanticPollockShoal",("PollockFar",.6f)},{"Bluefin",("Bluefin",1.9f)},{"BluefinShoal",("BluefinFar",1.9f)}};
 
         // The points of one file as they are in it.
         // points, normals, uv: place, direction and position on the painted skin of each point. triangles: three of them for each face.
         internal static void Read(string file,out Vector3[] points,out Vector3[] normals,out Vector2[] uv,out int[] triangles)
         {
-            if(Astra.TryGetValue(file,out string model))
+            if(Astra.TryGetValue(file,out var model))
             {
-                var mesh=AstraModels.Prefab(model).GetComponentInChildren<MeshFilter>().sharedMesh;
-                points=Array.ConvertAll(mesh.vertices,p=>new Vector3(-p.z,p.y,p.x)/Whole);
+                var mesh=AstraModels.Prefab(model.Name).GetComponentInChildren<MeshFilter>().sharedMesh;
+                points=Array.ConvertAll(mesh.vertices,p=>new Vector3(-p.z,p.y,p.x)/model.Long);
                 normals=Array.ConvertAll(mesh.normals,n=>new Vector3(-n.z,n.y,n.x));
                 uv=mesh.uv;triangles=mesh.triangles;
                 return;
@@ -76,7 +76,7 @@ namespace Minnow.Editor
         // The skin of a species as a saved material. light: for its simple shape, which has the same skin when it is painted.
         internal static Material Skin(string species,bool light=false)
         {
-            if(Astra.TryGetValue(species+(light?"Shoal":""),out string model))return AstraModels.Prefab(model).GetComponentInChildren<Renderer>().sharedMaterial;
+            if(Astra.TryGetValue(species+(light?"Shoal":""),out var model))return AstraModels.Prefab(model.Name).GetComponentInChildren<Renderer>().sharedMaterial;
             string path=Dir+"/"+species+".mat";
             var paint=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(!paint)
@@ -139,7 +139,8 @@ namespace Minnow.Editor
         }
 
         // A dead one on its side, its middle at the origin and its nose toward +Z. name: what ShipView.AddGear finds it by. size: against the usual length.
-        public static void Still(string name,string species,Transform parent,float size=1)
+        // folded: the deck presses its lower fins flat. Not for one that also hangs and swims.
+        public static void Still(string name,string species,Transform parent,float size=1,bool folded=true)
         {
             var root=new GameObject(name).transform;
             root.SetParent(parent,false);
@@ -150,7 +151,7 @@ namespace Minnow.Editor
                 Read(file,out var points,out var normals,out var uv,out var triangles);
                 for(int i=0;i<points.Length;i++)
                 {
-                    points[i]=new Vector3(-points[i].y,Mathf.Max(points[i].z,-Flat/Lying),.5f-points[i].x)*Lying;
+                    points[i]=new Vector3(-points[i].y,folded?Mathf.Max(points[i].z,-Flat/Lying):points[i].z,.5f-points[i].x)*Lying;
                     normals[i]=new Vector3(-normals[i].y,normals[i].z,-normals[i].x);
                 }
                 var part=new GameObject(file);
