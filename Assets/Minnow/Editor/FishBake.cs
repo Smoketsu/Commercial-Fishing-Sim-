@@ -10,7 +10,8 @@ namespace Minnow.Editor
     /// <summary>
     /// Makes still and swimming fish from the painted species in Marine/Art. A file there has the nose at x = 0 and the tail at x = 1,
     /// its back toward +y and its sides along z.
-    /// shortcut: the pollock are these, until AtlanticPollock and AlaskaPollock are among the Astra models. A salmon is a painted Pacific herring made larger, until Sockeye is
+    /// The Atlantic pollock is the Astra model Pollock, brought into the same place and size, so that everything else treats it the same.
+    /// shortcut: the Alaska pollock is painted, until AlaskaPollock is among the Astra models. A salmon is a painted Pacific herring made larger, until Sockeye is
     /// </summary>
     static class FishBake
     {
@@ -19,10 +20,22 @@ namespace Minnow.Editor
         const float Length=.42f;                        // Metres of a swimming one, the same as LiveMackerel, so its tail bends in the same places. FishView.PollockSize makes it bigger.
         const float Lying=.48f,Flat=.036f;              // Metres: length of a dead one, and how far its fins underneath reach before the deck folds them.
 
+        // Files that an Astra model takes the place of, and its name. Those meshes must stay readable.
+        static readonly Dictionary<string,string> Astra=new Dictionary<string,string>{{"AtlanticPollock","Pollock"},{"AtlanticPollockShoal","PollockFar"}};
+        const float Whole=.6f;                          // Length of those models, metres. The nose is at the origin and toward +Z.
+
         // The points of one file as they are in it.
         // points, normals, uv: place, direction and position on the painted skin of each point. triangles: three of them for each face.
         internal static void Read(string file,out Vector3[] points,out Vector3[] normals,out Vector2[] uv,out int[] triangles)
         {
+            if(Astra.TryGetValue(file,out string model))
+            {
+                var mesh=AstraModels.Prefab(model).GetComponentInChildren<MeshFilter>().sharedMesh;
+                points=Array.ConvertAll(mesh.vertices,p=>new Vector3(-p.z,p.y,p.x)/Whole);
+                normals=Array.ConvertAll(mesh.normals,n=>new Vector3(-n.z,n.y,n.x));
+                uv=mesh.uv;triangles=mesh.triangles;
+                return;
+            }
             var raw=AssetDatabase.LoadAssetAtPath<TextAsset>(Art+file+".bytes");
             if(!raw)throw new InvalidOperationException("Missing fish "+file);
             using var r=new BinaryReader(new MemoryStream(raw.bytes));
@@ -60,9 +73,10 @@ namespace Minnow.Editor
             return mesh;
         }
 
-        // The painted skin of a species as a saved material.
-        internal static Material Skin(string species)
+        // The skin of a species as a saved material. light: for its simple shape, which has the same skin when it is painted.
+        internal static Material Skin(string species,bool light=false)
         {
+            if(Astra.TryGetValue(species+(light?"Shoal":""),out string model))return AstraModels.Prefab(model).GetComponentInChildren<Renderer>().sharedMaterial;
             string path=Dir+"/"+species+".mat";
             var paint=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(!paint)
@@ -121,7 +135,7 @@ namespace Minnow.Editor
                     used.ConvertAll(i=>uv[i]).ToArray(),kept.ToArray());
             }
             return new FishView.Skin{body=Cut("body",FishView.Trunk(fish,rear).transform,-1,RodMotion.TailJoint),
-                stalk=Cut("stalk",rear,RodMotion.TailJoint,RodMotion.FinJoint),fin=Cut("fin",fork,RodMotion.FinJoint,1),paint=Skin(species)};
+                stalk=Cut("stalk",rear,RodMotion.TailJoint,RodMotion.FinJoint),fin=Cut("fin",fork,RodMotion.FinJoint,1),paint=Skin(species,light)};
         }
 
         // A dead one on its side, its middle at the origin and its nose toward +Z. name: what ShipView.AddGear finds it by. size: against the usual length.
@@ -130,9 +144,9 @@ namespace Minnow.Editor
             var root=new GameObject(name).transform;
             root.SetParent(parent,false);
             root.localScale=Vector3.one*size;
-            var paint=Skin(species);
-            Renderer Shape(string file)
+            Renderer Shape(bool light)                  // light: the simple one.
             {
+                string file=species+(light?"Shoal":"");
                 Read(file,out var points,out var normals,out var uv,out var triangles);
                 for(int i=0;i<points.Length;i++)
                 {
@@ -143,12 +157,12 @@ namespace Minnow.Editor
                 part.transform.SetParent(root,false);
                 part.AddComponent<MeshFilter>().sharedMesh=Save(Dir+"/"+file+"-still.asset",points,normals,uv,triangles);
                 var look=part.AddComponent<MeshRenderer>();
-                look.sharedMaterial=paint;
+                look.sharedMaterial=Skin(species,light);
                 return look;
             }
             var levels=root.gameObject.AddComponent<LODGroup>();
             // Share of the screen's height. The simple one takes over about 1.4 m away, because a bag spills up to 96 fish, and is never hidden.
-            levels.SetLODs(new[]{new LOD(.3f,new[]{Shape(species)}),new LOD(0,new[]{Shape(species+"Shoal")})});
+            levels.SetLODs(new[]{new LOD(.3f,new[]{Shape(false)}),new LOD(0,new[]{Shape(true)})});
             levels.RecalculateBounds();
         }
     }

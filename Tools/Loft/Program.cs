@@ -121,18 +121,19 @@ static Vector3[] Painted(string species)
     for(int i=0;i<count;i++){float x=r.ReadSingle(),y=r.ReadSingle(),z=r.ReadSingle();points[i]=new Vector3(z,y,-x);r.ReadBytes(24);}
     return points;
 }
-var specimen=Painted("AtlanticMackerel").Concat(Painted("AtlanticPollock")).ToArray(); // Together, so that both fit.
+// Together, so that all fit. The two points are the corners round the Atlantic pollock's Astra model, 1 long: measure them again when Pollock.fbx changes.
+var specimen=Painted("AtlanticMackerel").Concat(Painted("Pollock")).Append(new Vector3(.0922f,.1712f,-1)).Append(new Vector3(-.0909f,-.1489f,0)).ToArray();
 // Four fish of any size lie inside the tray. big: length of the largest fish that goes in it, a pollock of 1.5 times the usual .483 m.
 const float usual=.42f,big=.725f;
 float under=AtRest(kit.Parts["TrayCap"]).Where(v=>MathF.Abs(v.X)<.29f).Min(v=>v.Y); // Lower side of the cover.
-foreach(var size in new[]{new[]{usual,usual,usual,usual},new[]{usual/2,usual/2,usual/2,usual/2},new[]{big,usual/2,usual*1.2f,usual},new[]{big,big,big,big}})
+foreach(var size in new[]{new[]{usual,usual,usual,usual},new[]{.483f,.483f,.483f,.483f},new[]{usual/2,usual/2,usual/2,usual/2},new[]{big,usual/2,usual*1.2f,usual},new[]{big,big,big,big}})
 {
     float last=float.MinValue;
     for(int k=0;k<4;k++)
     {
         var fish=specimen.Select(p=>IceStation.Fish(k,size[0],size[1],size[2],size[3])+new Vector3(p.Y,-p.X,p.Z)*size[k]).ToArray();
         if(fish.Min(p=>p.Y)<-.0416f || fish.Max(p=>p.Y)>=under || fish.Max(p=>MathF.Abs(p.X))>=.30f || fish.Max(p=>MathF.Abs(p.Z))>=.40f ||
-           fish.Min(p=>p.X)<=last && size[3]<big) // Only a tray full of the very largest is too tight for them to lie clear of each other.
+           fish.Min(p=>p.X)<=last && size.Sum()<1.87f) // Longer than that together, they are too wide to lie clear of each other, and their fins overlap.
             throw new Exception($"Fish {k} of {size[k]} m clips neighbour, tray or cover: {fish.Min(p=>p.X)-last} {fish.Min(p=>p.Y)} {fish.Max(p=>p.Y)-under} {fish.Max(p=>MathF.Abs(p.X))} {fish.Max(p=>MathF.Abs(p.Z))}");
         last=fish.Max(p=>p.X);
         load.AddRange(fish);

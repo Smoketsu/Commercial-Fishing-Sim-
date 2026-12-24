@@ -85,7 +85,7 @@ The size of a fish comes from which fish it is: its school and its place there, 
 | `BenchKind`, `Bench` | HeronTrawl.cs | | Kind and marks of the next box to sort, gut or ice |
 | `Seat` | IceStation.cs | 0.5035 | Height of the runners the tray stands on, metres. It was 0.5815 |
 | `Inside`, `deep`, `floor` | IceStation.cs | 0.60, 0.80, -0.0415 | Clear width and length of the tray, and the top of its bottom from its origin, metres |
-| `wide`, `thick` | IceStation.cs | 0.29, 0.1165 | Width of a fish on its side and half its thickness, as shares of its length |
+| `wide`, `thick` | IceStation.cs | 0.325, 0.1165 | Width of a fish on its side and half its thickness, as shares of its length |
 | `Reach` | FishSights.cs | 3 | Farthest a fish can be read, metres |
 | `Near`, `Thick` | FishSights.cs | 0.05, 0.14 | How far beside a fish the look may pass: metres, and a share of its length more |
 | `Mackerel` | FishView.cs | 0.42 | Length of the swimming mackerel model with its tail, metres |
@@ -94,6 +94,6 @@ The size of a fish comes from which fish it is: its school and its place there, 
 
 ## Checks
 
-`FishSizes`, `FishFreshness`, `FishTub`, `FishColours`, `FishAirborne` and `FishLook` in Tests/FishMarkScenarios.cs, and `NetHands` for the guest's copy. `Tools/Loft` lays four of the painted mackerel and pollock in the tray, in four mixes of sizes up to the largest, and closes the lid over them.
+`FishSizes`, `FishFreshness`, `FishTub`, `FishColours`, `FishAirborne` and `FishLook` in Tests/FishMarkScenarios.cs, and `NetHands` for the guest's copy. `Tools/Loft` lays four of the painted mackerel and both pollock in the tray, in four mixes of sizes up to the largest, and closes the lid over them.
 
 **Generate Sea Trial again**, because the tray and the ice chest are new.
