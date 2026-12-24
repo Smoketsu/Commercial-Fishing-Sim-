@@ -1,10 +1,11 @@
-"""Make the simple versions of the Tin Minnow's fittings, from the finished detailed ones. Free: Astra is not asked.
+"""Make the simple versions of the boats' fittings, from the finished detailed ones. Free: Astra is not asked.
 
-    python Tools/Quay/far_minnow.py      (needs `pip install bpy`)
+    python Tools/Quay/far_minnow.py [name ...]      (all without names; needs `pip install bpy`)
 
 The game draws <Name>-Far.fbx from farther away, and near by it uses the same shape for the shadow. It keeps the detailed
 model's textures, so it looks the same. AstraModels.Share says at which size on the screen the two change places.
 """
+import sys
 from pathlib import Path
 
 import bpy                    # first: bmesh only exists once bpy is loaded
@@ -13,7 +14,7 @@ import numpy as np
 
 ART = Path(__file__).resolve().parents[2] / "Assets/Minnow/Art/Astra"        # where Unity reads the models
 # Name: (length in metres under which a loose piece is left out, most triangles that stay)
-FAR = {"MinnowMast": (.06, 7000), "MinnowWindlass": (.045, 3500), "MinnowRing": (.02, 1400)}
+FAR = {"HeronHelm": (.03, 4000), "MinnowMast": (.06, 7000), "MinnowWindlass": (.045, 3500), "MinnowRing": (.02, 1400)}
 
 
 def simplify(name, small, budget):
@@ -60,5 +61,5 @@ def simplify(name, small, budget):
 
 
 if __name__ == "__main__":
-    for name, (small, budget) in FAR.items():
+    for name, (small, budget) in ((n, FAR[n]) for n in sys.argv[1:] or FAR):
         simplify(name, small, budget)
