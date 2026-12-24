@@ -5,14 +5,15 @@ import random
 from mathutils import Vector
 
 random.seed(341906)
+
 PI = math.pi
 TAU = 2.0 * PI
 
-# All longitudinal measurements are distances forward of the transom.
-# The vessel's original construction datum is retained.
-verts = []
-faces = []
-face_data = []
+# NorthboundHull
+# Ship construction coordinates, metres.
+# s is distance forward from the transom, y = -s.
+# Main deck 0.00, forecastle 2.38, design waterline -1.06.
+# The original vessel datum is deliberately retained.
 
 SHELL = 0
 DECK = 1
@@ -27,31 +28,55 @@ PATCH = 6
 WALK = 7
 BRACKET = 8
 KEEL = 9
+COLLAR = 10
+KEEPER = 11
+FLAP = 12
+FASTENER = 13
+
+verts = []
+faces = []
+face_data = []
+vertex_data = []
 
 
-def vertex(p):
+def vertex(p, edge=0.0, dirt=0.0):
     verts.append(tuple(p))
+    vertex_data.append((float(edge), float(dirt)))
     return len(verts) - 1
 
 
 def face(indices, mat=SHELL, detail=0.5, finish=PAINT, smooth=True):
     ids = list(indices)
     if len(ids) < 3 or len(set(ids)) != len(ids):
-        return
+        raise RuntimeError("Invalid hull face")
     faces.append(ids)
     face_data.append((mat, float(detail), float(finish), bool(smooth)))
 
 
 def bridge(a, b, mat=SHELL, detail=0.5, finish=PAINT, smooth=True):
-    n = len(a)
-    for i in range(n):
-        j = (i + 1) % n
+    if len(a) != len(b):
+        raise RuntimeError("Section mismatch")
+    for i in range(len(a)):
+        j = (i + 1) % len(a)
         face((a[i], a[j], b[j], b[i]), mat, detail, finish, smooth)
 
 
 def loft(rings, mat=SHELL, detail=0.5, finish=PAINT,
-         closed=False, smooth=True):
-    ids = [[vertex(p) for p in ring] for ring in rings]
+         closed=False, smooth=True, section_wear=None, ring_wear=None):
+    ids = []
+    for i, ring in enumerate(rings):
+        row = []
+        for j, p in enumerate(ring):
+            e, d = 0.0, 0.0
+            if section_wear is not None:
+                e, d = section_wear[j]
+            if ring_wear is not None:
+                re, rd = ring_wear[i]
+                e = max(e, re)
+                d = max(d, rd)
+            row.append(vertex(p, e, d))
+        ids.append(row)
+
     for a, b in zip(ids, ids[1:]):
         bridge(a, b, mat, detail, finish, smooth)
     if closed:
@@ -66,8 +91,8 @@ def tri_count():
     return sum(len(f) - 2 for f in faces)
 
 
-def clamp(x, a=0.0, b=1.0):
-    return max(a, min(b, x))
+def clamp(x, lo=0.0, hi=1.0):
+    return max(lo, min(hi, x))
 
 
 def smoothstep(a, b, x):
@@ -80,7 +105,8 @@ def interp(table, x):
         return table[0][1]
     for (x0, y0), (x1, y1) in zip(table, table[1:]):
         if x <= x1:
-            return y0 + (y1 - y0) * ((x - x0) / (x1 - x0))
+            t = (x - x0) / (x1 - x0)
+            return y0 + (y1 - y0) * t
     return table[-1][1]
 
 
@@ -88,10 +114,10 @@ def roundrect(w, h, r, steps=1):
     result = []
     r = min(r, w * 0.49, h * 0.49)
     for cx, cy, start in (
-        (w / 2 - r, -h / 2 + r, -PI / 2),
-        (w / 2 - r, h / 2 - r, 0.0),
-        (-w / 2 + r, h / 2 - r, PI / 2),
-        (-w / 2 + r, -h / 2 + r, PI),
+        (w * 0.5 - r, -h * 0.5 + r, -PI * 0.5),
+        (w * 0.5 - r, h * 0.5 - r, 0.0),
+        (-w * 0.5 + r, h * 0.5 - r, PI * 0.5),
+        (-w * 0.5 + r, -h * 0.5 + r, PI),
     ):
         for j in range(steps + 1):
             a = start + PI * 0.5 * j / steps
@@ -101,14 +127,15 @@ def roundrect(w, h, r, steps=1):
 
 def basis(axis):
     axis = Vector(axis).normalized()
-    ref = Vector((0, 0, 1)) if abs(axis.z) < 0.90 else Vector((0, 1, 0))
+    ref = Vector((0, 0, 1)) if abs(axis.z) < 0.9 else Vector((0, 1, 0))
     u = axis.cross(ref).normalized()
     v = axis.cross(u).normalized()
     return axis, u, v
 
 
 def turned(center, axis, profile, sides=12, mat=SHELL,
-           detail=0.5, finish=STEEL, hollow=False, phase=0.0):
+           detail=0.5, finish=STEEL, hollow=False, phase=0.0,
+           wear=None):
     c = Vector(center)
     axis, u, v = basis(axis)
     directions = [
@@ -120,7 +147,8 @@ def turned(center, axis, profile, sides=12, mat=SHELL,
         [c + axis * d + direction * r for direction in directions]
         for d, r in profile
     ]
-    return loft(rings, mat, detail, finish, hollow, True)
+    return loft(rings, mat, detail, finish, hollow, True,
+                ring_wear=wear)
 
 
 def cylinder(a, b, r, sides=10, mat=SHELL,
@@ -129,26 +157,33 @@ def cylinder(a, b, r, sides=10, mat=SHELL,
     b = Vector(b)
     d = b - a
     length = d.length
-    if length < 0.0001:
-        return
+    if length < 0.00001:
+        raise RuntimeError("Zero-length fitting")
     bevel = min(bevel, r * 0.45, length * 0.22)
     if bevel > 0:
         profile = [
-            (0, r - bevel),
+            (0.0, r - bevel),
             (bevel, r),
             (length - bevel, r),
             (length, r - bevel),
         ]
+        wear = [(0.40, 0.65), (0.80, 0.18),
+                (0.90, 0.04), (0.74, 0.04)]
     else:
-        profile = [(0, r), (length, r)]
-    return turned(a, d, profile, sides, mat, detail, finish)
+        profile = [(0.0, r), (length, r)]
+        wear = [(0.29, 0.28), (0.54, 0.08)]
+    return turned(a, d, profile, sides, mat, detail, finish,
+                  wear=wear)
 
 
 def section_prism(points, direction, mat=SHELL,
-                  detail=0.5, finish=PAINT):
+                  detail=0.5, finish=PAINT, wear=None):
     delta = Vector(direction)
-    loft([points, [Vector(p) + delta for p in points]],
-         mat, detail, finish, False, False)
+    return loft(
+        [points, [Vector(p) + delta for p in points]],
+        mat, detail, finish, False, False,
+        section_wear=wear
+    )
 
 
 def box(center, size, mat=SHELL, detail=0.5, finish=PAINT):
@@ -160,17 +195,29 @@ def box(center, size, mat=SHELL, detail=0.5, finish=PAINT):
         (x + a, y + b, z - c),
         (x - a, y + b, z - c),
     ]
-    section_prism(points, (0, 0, 2 * c), mat, detail, finish)
+    return section_prism(points, (0, 0, 2 * c), mat, detail, finish)
 
 
 def plate_x(x0, x1, y, z, width, height, radius,
             mat=SHELL, detail=0.5, finish=PATCH, steps=1):
     outline = roundrect(width, height, radius, steps)
-    loft([[(x, y + u, z + v) for u, v in outline]
-          for x in (x0, x1)], mat, detail, finish, False, False)
+    rings = [[(x, y + u, z + v) for u, v in outline]
+             for x in (x0, x1)]
+    return loft(rings, mat, detail, finish, False, False,
+                ring_wear=[(0.06, 0.82), (0.52, 0.18)])
 
 
-# Fair waterlines through the supplied half-breadths.
+def bolt(center, axis, radius, length, detail=0.85, mat=SHELL):
+    phase = random.uniform(0.0, PI / 3.0)
+    return turned(
+        center, axis,
+        [(-0.007, radius), (length, radius)],
+        6, mat, detail, FASTENER, False, phase,
+        [(0.26, 0.85), (0.87, 0.05)]
+    )
+
+
+# Fair waterlines taken from the existing hull mould.
 breadths = [
     (0.04, 3.970), (0.16, 4.050), (0.38, 4.168),
     (0.70, 4.297), (1.00, 4.390), (1.30, 4.453),
@@ -184,7 +231,7 @@ breadths = [
     (32.00, 2.853), (32.25, 2.630), (32.54, 2.350),
     (32.75, 2.088), (33.00, 1.759), (33.25, 1.390),
     (33.54, 0.910), (33.75, 0.510), (33.96, 0.078),
-    (34.00, 0.0),
+    (34.00, 0.000),
 ]
 
 
@@ -203,26 +250,31 @@ def side_normal(s, sign):
 
 def edgepoint(sign, s, offset, z):
     n = side_normal(s, sign)
-    if s > 33.90 and offset < -0.12:
-        return Vector((sign * (breadth(s) + offset * 0.24),
-                       -s - offset * 1.04, z))
+    if offset < 0.0 and s > 33.50:
+        # Mitred returns at the stem keep the inner flanges separate.
+        blend = smoothstep(33.50, 33.96, s)
+        dx = min(abs(n.x), 0.61 * breadth(s) / max(-offset, 0.001))
+        x = breadth(s) + offset * (
+            abs(n.x) * (1.0 - blend) + dx * blend
+        )
+        y = -s + offset * (n.y * (1.0 - blend) - 1.04 * blend)
+        return Vector((sign * x, y, z))
     return Vector((sign * breadth(s), -s, z)) + n * offset
 
 
-# Lower shell. Each end closes across the moulded section, including
-# the sloping inner skin and the return under the deck-edge flat.
 stations = [
     0.04, 0.16, 0.38, 0.70, 1.00, 1.30, 1.65, 2.04
 ]
 stations += [round(2.45 + 1.15 * i, 4) for i in range(21)]
 stations += [
-    25.99, 26.50, 27.04, 27.75, 28.25, 29.04, 29.50,
-    30.00, 30.50, 31.04, 31.50, 32.00, 32.25, 32.54,
+    25.99, 26.50, 27.04, 27.75, 28.25, 28.75,
+    29.04, 29.50, 30.00, 30.25, 30.50, 30.75,
+    31.04, 31.50, 31.75, 32.00, 32.25, 32.54,
     32.75, 33.00, 33.25, 33.54, 33.75, 33.96,
 ]
 stations = sorted(set(stations))
 
-# Half beam, height, stem setback, underwater fairing at the forefoot.
+# Half beam, elevation, stem setback and forefoot pinch.
 outer_profile = [
     (0.000, -3.820, 1.220, 1.000),
     (0.360, -3.817, 1.205, 0.790),
@@ -246,9 +298,7 @@ inner_profile = [
     (4.425, -1.575, 0.075, 0.987),
     (4.348, -2.742, 0.540, 0.882),
     (4.212, -2.968, 0.630, 0.852),
-    (3.970, -3.154, 0.710, 0.800),
     (3.550, -3.326, 0.820, 0.750),
-    (2.970, -3.456, 0.930, 0.714),
     (1.962, -3.606, 1.050, 0.718),
     (0.000, -3.718, 1.180, 1.000),
 ]
@@ -261,23 +311,31 @@ def hull_section(s, sign):
     result = []
     stern = 1.0 - smoothstep(0.04, 2.04, s)
     fore = smoothstep(30.70, 32.54, s)
-    rake = clamp((s - 32.25) / (33.96 - 32.25))
+    rake = clamp((s - 32.25) / 1.71)
     w = breadth(s)
+
     for k, (beam, z, setback, pinch) in enumerate(profile):
         inner = k >= n_outer
-        frac = beam / 4.50
-        x = w * frac
+        x = w * beam / 4.50
+
         if s < 2.04:
-            x += stern * max(0.0, (beam - 3.65) / 0.86) * (
-                -0.136 * smoothstep(2.15, 2.80, -z)
+            x -= (
+                stern * max(0.0, (beam - 3.65) / 0.86) *
+                0.136 * smoothstep(2.15, 2.80, -z)
             )
+
         x *= 1.0 + (pinch - 1.0) * fore
         zz = z + 0.33 * stern * smoothstep(2.24, 3.82, -z)
         ss = s - setback * rake
 
+        # Very shallow permanent set in the broad side plating.
+        # Finer frame hollows are carried by the material normal.
         if 1.65 < s < 25.99 and k in (8, 9, 10, 11):
-            frame_phase = (s - 1.30) * PI / 1.15
-            x -= 0.0045 * math.sin(frame_phase * 0.5) ** 2
+            phase = (s - 1.30) * PI / 2.30
+            amplitude = 0.0036 + 0.0014 * math.sin(
+                s * 1.731 + sign * 2.946 + z * 0.91
+            )
+            x -= amplitude * math.sin(phase) ** 2
 
         if inner:
             ii = k - n_outer
@@ -285,28 +343,45 @@ def hull_section(s, sign):
             ss += aft_return * (1.0 - smoothstep(0.04, 0.70, s))
             stem_return = 0.210 if ii < 2 else 0.115
             ss -= stem_return * smoothstep(32.54, 33.96, s)
+
             if s > 30.5:
-                x = max(0.0, x - 0.024 * smoothstep(30.5, 33.96, s))
+                x = max(0.012, x - 0.024 * smoothstep(30.5, 33.96, s))
+
             if ii < 2:
-                x = max(0.025, w - 0.216 * abs(side_normal(s, sign).x))
-                if s > 33.9:
-                    x = 0.026
-            if beam == 0:
-                x = 0.0
+                x = max(0.029, w - 0.216 * abs(side_normal(s, sign).x))
+
         if beam == 0:
             x = 0.0
+
         result.append((sign * x, -ss, zz))
     return result
+
+
+def hull_wear(k):
+    if k == 12:
+        return 0.65, 0.28
+    if k == 13:
+        return 0.88, 0.22
+    if k == 14:
+        return 0.44, 0.72
+    if k == 15:
+        return 0.04, 1.00
+    if k in (16, 17):
+        return 0.02, 0.42
+    if k > 17:
+        return 0.00, 0.72
+    return 0.00, 0.00
 
 
 hull_rows = []
 for s in stations:
     positive = hull_section(s, 1)
     negative = hull_section(s, -1)
-    right = [vertex(p) for p in positive]
+    right = [vertex(p, *hull_wear(i)) for i, p in enumerate(positive)]
     left = [right[0]]
-    left += [vertex(p) for p in negative[1:-1]]
-    left += [right[-1]]
+    left.extend(vertex(negative[i], *hull_wear(i))
+                for i in range(1, len(profile) - 1))
+    left.append(right[-1])
     hull_rows.append((right, left))
 
 for i in range(len(hull_rows) - 1):
@@ -317,36 +392,37 @@ for i in range(len(hull_rows) - 1):
             if k < 7:
                 settings = (SHELL, 0.18, PAINT, True)
             elif k < 10:
-                settings = (SHELL, 0.30, PAINT, True)
+                settings = (SHELL, 0.29, PAINT, True)
             elif k < 12:
-                settings = (SHELL, 0.53, PAINT, True)
+                settings = (SHELL, 0.55, PAINT, True)
             elif k == 12:
                 settings = (DECK, 1.0, WALK, False)
             elif k <= 14:
-                settings = (DECK, 0.90, PAINT, False)
+                settings = (DECK, 0.92, PAINT, False)
             else:
-                settings = (DECK, 0.20, RECESS, True)
+                settings = (DECK, 0.21, RECESS, True)
             face((a[k], a[k + 1], b[k + 1], b[k]), *settings)
 
+# Close both shell ends with the same section topology as the side plating.
 for end in (0, -1):
     pos, neg = hull_rows[end]
     for k in range(len(profile) - 1):
-        q = [pos[k], pos[k + 1], neg[k + 1], neg[k]]
-        q = list(dict.fromkeys(q))
+        q = list(dict.fromkeys(
+            [pos[k], pos[k + 1], neg[k + 1], neg[k]]
+        ))
         if k == 12:
             settings = (DECK, 1.0, WALK, False)
         elif k > 12:
-            settings = (DECK, 0.24, RECESS, False)
+            settings = (DECK, 0.28, RECESS, False)
         else:
-            settings = (SHELL, 0.46 if k >= 9 else 0.22, PAINT, False)
+            settings = (SHELL, 0.51 if k >= 9 else 0.22, PAINT, False)
         face(q, *settings)
 
 
-# Keel shoe and the deep welded stern skeg.
+# Keel shoe, stern skeg and sacrificial bottom shoe.
 def longitudinal_plate(outline, half_width, finish=KEEL):
     p = [(-half_width, -s, z) for s, z in outline]
-    section_prism(p, (half_width * 2, 0, 0),
-                  SHELL, 0.18, finish)
+    section_prism(p, (half_width * 2, 0, 0), SHELL, 0.18, finish)
 
 
 longitudinal_plate([
@@ -368,99 +444,146 @@ longitudinal_plate([
     (2.25, -4.216), (0.88, -4.187),
 ], 0.122)
 
-# Rolled stem bar following the forefoot.
+# Worn rolled stem bar, seated into the forward closing plate.
 stem_path = [
-    (32.60, -3.810), (32.83, -3.700), (33.15, -3.385),
-    (33.40, -2.790), (33.55, -2.180), (33.89, -1.590),
-    (33.90, -1.060), (33.95, -0.400), (33.96, 0.015),
-    (33.96, 2.380),
+    (32.69, -3.810), (32.84, -3.700), (33.125, -3.385),
+    (33.398, -2.790), (33.545, -2.180), (33.884, -1.590),
+    (33.899, -1.060), (33.944, -0.400), (33.958, 0.015),
+    (33.958, 2.380),
 ]
 stem_rings = []
+
 for i, (s, z) in enumerate(stem_path):
     before = stem_path[max(0, i - 1)]
     after = stem_path[min(len(stem_path) - 1, i + 1)]
-    tangent = Vector((0, -(after[0] - before[0]), after[1] - before[1])).normalized()
+    tangent = Vector((0, -(after[0] - before[0]),
+                      after[1] - before[1])).normalized()
     normal = Vector((0, -tangent.z, tangent.y))
     c = Vector((0, -s, z))
     stem_rings.append([
-        c + Vector((0.090 * math.cos(TAU * k / 8), 0, 0)) +
-        normal * (0.038 * math.sin(TAU * k / 8))
-        for k in range(8)
+        c + Vector((0.090 * math.cos(TAU * k / 10), 0, 0)) +
+        normal * (0.042 * math.sin(TAU * k / 10))
+        for k in range(10)
     ])
-loft(stem_rings, SHELL, 0.35, RUB)
+
+loft(stem_rings, SHELL, 0.38, RUB,
+     section_wear=[
+         (max(0.0, math.sin(TAU * k / 10)), 0.08)
+         for k in range(10)
+     ])
 
 
-# Continuous half-round guard sections.
+# Continuous rolled fender bars. The aft bars turn on a mitre into
+# the transom and the stem bars share a single swept return.
 def guard_profile(depth, height):
     return [
-        (-0.031, -height * 0.41),
-        (depth * 0.22, -height * 0.50),
-        (depth * 0.70, -height * 0.42),
-        (depth * 0.94, -height * 0.25),
+        (-0.030, -height * 0.39),
+        (depth * 0.24, -height * 0.50),
+        (depth * 0.74, -height * 0.40),
+        (depth * 0.95, -height * 0.22),
         (depth, 0.0),
-        (depth * 0.94, height * 0.25),
-        (depth * 0.70, height * 0.42),
-        (depth * 0.22, height * 0.50),
-        (-0.031, height * 0.41),
+        (depth * 0.95, height * 0.22),
+        (depth * 0.74, height * 0.40),
+        (depth * 0.24, height * 0.50),
+        (-0.030, height * 0.39),
     ]
 
 
 def edge_sweep(samples, profile2, zfunc, mat=SHELL, detail=0.6,
-               finish=RUB, base_offset=0.0):
-    path = [(1, s) for s in samples] + [(-1, s) for s in reversed(samples)]
+               finish=RUB, base_offset=0.0, transom=False,
+               underwater=False):
+    path = [(1, s) for s in samples]
+    path += [(-1, s) for s in reversed(samples)]
     rings = []
+
+    max_d = max(p[0] for p in profile2)
+    max_z = max(abs(p[1]) for p in profile2)
+
+    wear = []
+    for o, dz in profile2:
+        edge = clamp((o + 0.008) / (max_d + 0.008))
+        edge = max(edge, 0.78 * clamp(dz / max_z))
+        dirt = clamp((-o + 0.017) / 0.050) * (
+            0.55 + 0.45 * clamp(-dz / max_z)
+        )
+        wear.append((edge, dirt))
+
     for sign, s in path:
-        ring = [
-            edgepoint(sign, s, base_offset + o, zfunc(s) + dz)
-            for o, dz in profile2
-        ]
-        rings.append(ring)
-    loft(rings, mat, detail, finish)
+        row = []
+        for o, dz in profile2:
+            offset = base_offset + o
+            z = zfunc(s) + dz
+
+            if transom and s == samples[0]:
+                p = Vector((
+                    sign * (breadth(s) + 0.545 * offset),
+                    -s + offset,
+                    z
+                ))
+            else:
+                p = edgepoint(sign, s, offset, z)
+
+            if underwater:
+                # Follow the actual raked underwater skin at the forefoot.
+                q = clamp((s - 32.25) / 1.71)
+                setback = interp([
+                    (-1.65, 0.075), (-1.60, 0.075),
+                    (-1.06, 0.060), (-0.4, 0.015), (0.0, 0.0)
+                ], z)
+                p.y += q * setback
+                p.x -= sign * breadth(s) * 0.008 * smoothstep(
+                    30.70, 32.54, s
+                )
+            row.append(p)
+        rings.append(row)
+
+    return loft(rings, mat, detail, finish, transom, True,
+                section_wear=wear)
 
 
 guard_stations = [
     0.04, 0.16, 0.38, 0.70, 1.00, 1.30, 1.65, 2.04,
-    8.20, 15.10, 21.90, 24.30, 25.99, 26.50, 27.04,
-    27.75, 28.25, 29.04, 29.50, 30.00, 30.50, 31.04,
+    15.10, 24.30, 25.99, 26.50, 27.04, 27.75, 28.25,
+    29.04, 29.50, 30.00, 30.50, 30.75, 31.04,
     31.50, 32.00, 32.54, 33.00, 33.25, 33.54, 33.75, 33.96,
 ]
 
 edge_sweep(guard_stations, guard_profile(0.086, 0.160),
-           lambda s: -0.030, SHELL, 0.94, RUB)
+           lambda s: -0.030, SHELL, 0.98, RUB,
+           transom=True)
 
 edge_sweep(guard_stations, guard_profile(0.067, 0.120),
-           lambda s: -1.370, SHELL, 0.40, RUB, -0.004)
+           lambda s: -1.370, SHELL, 0.42, RUB, -0.004,
+           transom=True, underwater=True)
 
 small_guard = [
-    (-0.018, -0.023), (0.016, -0.030), (0.035, -0.018),
+    (-0.022, -0.022), (0.016, -0.030), (0.035, -0.018),
     (0.039, 0.0), (0.035, 0.018), (0.016, 0.030),
-    (-0.018, 0.023),
+    (-0.022, 0.022),
 ]
+
 edge_sweep(guard_stations, small_guard,
-           lambda s: -1.560, SHELL, 0.30, RUB, 0.004)
-
-for z, d, h in ((-0.03, 0.086, 0.16), (-1.37, 0.067, 0.12)):
-    p = guard_profile(d, h)
-    loft([[(x, -0.04 + o, z + dz) for o, dz in p]
-          for x in (-3.993, 3.993)], SHELL, 0.60, RUB)
+           lambda s: -1.560, SHELL, 0.30, RUB, 0.004,
+           underwater=True)
 
 
-# Forecastle side plating with through-bored hawse pipes.
+# Forecastle shell with six genuine through-bored hawse pipes.
 hawse_centers = [27.39, 28.25, 29.15]
 hawse_ranges = [(c - 0.331, c + 0.331) for c in hawse_centers]
+
 fore_samples = [
     26.50, 26.80, 27.90, 28.64, 29.70, 30.00, 30.25,
     30.50, 30.75, 31.04, 31.50, 31.75, 32.00, 32.25,
     32.54, 32.75, 33.00, 33.25, 33.54, 33.75, 33.96,
 ]
 for a, b in hawse_ranges:
-    fore_samples += [a, b]
+    fore_samples.extend((a, b))
+
 fore_samples = sorted(set(
     s for s in fore_samples
     if not any(a + 0.0001 < s < b - 0.0001 for a, b in hawse_ranges)
 ))
 
-# Outer plate, deck-edge flat, underside return and inner plating.
 wall_section = [
     (0.007, -0.035),
     (0.007, 1.205),
@@ -474,13 +597,21 @@ wall_section = [
     (-0.054, -0.035),
 ]
 
-wall_paths = [(1, s) for s in fore_samples] + [
-    (-1, s) for s in reversed(fore_samples)
+wall_wear = [
+    (0.10, 0.91), (0.00, 0.02), (0.00, 0.03),
+    (0.56, 0.18), (0.92, 0.16), (0.40, 0.74),
+    (0.04, 0.94), (0.01, 0.07), (0.01, 0.08),
+    (0.08, 0.98)
 ]
+
+wall_paths = [(1, s) for s in fore_samples]
+wall_paths += [(-1, s) for s in reversed(fore_samples)]
+
 wall_rings = []
 for sign, s in wall_paths:
     wall_rings.append([
-        vertex(edgepoint(sign, s, d, z)) for d, z in wall_section
+        vertex(edgepoint(sign, s, d, z), *wall_wear[j])
+        for j, (d, z) in enumerate(wall_section)
     ])
 
 
@@ -494,6 +625,7 @@ def rectangle_to_circle(corners, circle, mat, detail, finish):
     n = len(circle)
     quarter = n // 4
     half = quarter // 2
+
     for i in range(4):
         a = corners[i]
         b = corners[(i + 1) % 4]
@@ -525,48 +657,54 @@ def make_hawse(sign, sa, sb, ra, rb):
             edgepoint(sign, sb, d, z), t
         )
 
-    # The rolled collar, barrel and inboard lip share the plate boundary.
+    # Radius, distance from adjacent skin, inboard flag,
+    # exposed edge and accumulated dirt.
     profiles = [
-        (0.264, 0.000, False),
-        (0.255, 0.030, False),
-        (0.245, 0.065, False),
-        (0.225, 0.088, False),
-        (0.197, 0.092, False),
-        (0.179, 0.078, False),
-        (0.165, 0.045, False),
-        (0.163, -0.023, True),
-        (0.178, -0.045, True),
-        (0.209, -0.046, True),
-        (0.226, -0.027, True),
-        (0.236, 0.000, True),
+        (0.264, 0.000, False, 0.14, 1.00),
+        (0.254, 0.034, False, 0.39, 0.56),
+        (0.240, 0.073, False, 0.57, 0.18),
+        (0.214, 0.091, False, 0.91, 0.08),
+        (0.183, 0.081, False, 1.00, 0.05),
+        (0.164, 0.042, False, 0.92, 0.23),
+        (0.163, -0.021, True, 0.56, 0.70),
+        (0.183, -0.046, True, 0.96, 0.13),
+        (0.215, -0.039, True, 0.66, 0.26),
+        (0.236, 0.000, True, 0.12, 0.97),
     ]
+
     rings = []
-    for radius, off, inside in profiles:
+    for radius, off, inside, edge, dirt in profiles:
         ring = []
         for j in range(n):
-            a = -0.75 * PI + TAU * j / n
-            u = c + radius * math.cos(a)
-            z = 1.54 + radius * math.sin(a)
-            ring.append(vertex(skin_point(u, z, inside) + normal * off))
+            angle = -0.75 * PI + TAU * j / n
+            u = c + radius * math.cos(angle)
+            z = 1.54 + radius * math.sin(angle)
+            p = skin_point(u, z, inside) + normal * off
+            bottom = max(0.0, -math.sin(angle))
+            ring.append(vertex(
+                p,
+                edge * (0.58 + 0.42 * bottom),
+                clamp(dirt + 0.17 * bottom)
+            ))
         rings.append(ring)
 
-    rectangle_to_circle(outer_corners, rings[0], SHELL, 0.67, PAINT)
-    rectangle_to_circle(inner_corners, rings[-1], DECK, 0.82, PAINT)
-    for j in range(len(rings) - 1):
-        if j in (5, 6, 7):
-            bridge(rings[j], rings[j + 1], SHELL, 0.75, RECESS)
-        elif j >= 8:
-            bridge(rings[j], rings[j + 1], DECK, 0.93, RUB)
-        else:
-            bridge(rings[j], rings[j + 1], SHELL, 0.83, RUB)
+    rectangle_to_circle(outer_corners, rings[0], SHELL, 0.77, PAINT)
+    rectangle_to_circle(inner_corners, rings[-1], DECK, 0.91, PAINT)
 
+    for j in range(len(rings) - 1):
+        if j in (4, 5):
+            bridge(rings[j], rings[j + 1], SHELL, 0.87, RECESS)
+        elif j >= 6:
+            bridge(rings[j], rings[j + 1], DECK, 1.0, COLLAR)
+        else:
+            bridge(rings[j], rings[j + 1], SHELL, 0.90, COLLAR)
+
+    # Retaining studs are seated in the raised shoulder of each casting.
     for j in range(4):
-        a = PI * 0.25 + j * PI * 0.5
-        p = skin_point(c + 0.231 * math.cos(a),
-                       1.54 + 0.231 * math.sin(a))
-        turned(p, normal, [(0.056, 0.017), (0.080, 0.017),
-                           (0.084, 0.014)],
-               6, SHELL, 0.80, STEEL, False, PI / 6)
+        angle = PI * 0.25 + j * PI * 0.5
+        p = skin_point(c + 0.231 * math.cos(angle),
+                       1.54 + 0.231 * math.sin(angle))
+        bolt(p + normal * 0.074, normal, 0.0175, 0.016, 0.91)
 
 
 for i in range(len(wall_rings) - 1):
@@ -574,33 +712,39 @@ for i in range(len(wall_rings) - 1):
     sign, sa = wall_paths[i]
     sign_b, sb = wall_paths[i + 1]
     hole = sign == sign_b and is_hawse_interval(sa, sb)
+
     for j in range(len(wall_section)):
         k = (j + 1) % len(wall_section)
         if hole and j in (1, 7):
             continue
         if j <= 2:
-            prop = (SHELL, 0.62, PAINT, True)
+            settings = (SHELL, 0.66, PAINT, True)
         elif j == 3:
-            prop = (DECK, 1.0, WALK, False)
+            settings = (DECK, 1.0, WALK, False)
         elif j in (4, 5):
-            prop = (DECK, 0.90, PAINT, False)
+            settings = (DECK, 0.94, PAINT, False)
+        elif j == 9:
+            settings = (DECK, 0.45, RECESS, False)
         else:
-            prop = (DECK, 0.72, PAINT, True)
-        face((a[j], a[k], b[k], b[j]), *prop)
+            settings = (DECK, 0.86, PAINT, True)
+        face((a[j], a[k], b[k], b[j]), *settings)
+
     if hole:
         make_hawse(sign, sa, sb, a, b)
 
-face(wall_rings[0][::-1], DECK, 0.88, PAINT, False)
-face(wall_rings[-1], DECK, 0.88, PAINT, False)
+face(wall_rings[0][::-1], DECK, 1.0, PAINT, False)
+face(wall_rings[-1], DECK, 1.0, PAINT, False)
 
+
+# Existing forecastle sheer and rail coordinates.
 fore_rail_samples = [
-    26.50, 27.25, 28.00, 28.75, 29.50, 30.25, 30.75,
-    31.00, 31.50, 31.75, 32.00, 32.50, 32.75, 33.00,
-    33.25, 33.54, 33.75, 33.96,
+    26.50, 27.25, 28.00, 28.75, 29.50, 30.00,
+    30.25, 30.50, 30.75, 31.00, 31.50, 31.75,
+    32.00, 32.50, 32.75, 33.00, 33.25, 33.54, 33.75, 33.96,
 ]
 
 edge_sweep(fore_rail_samples, guard_profile(0.075, 0.140),
-           lambda s: 2.320, SHELL, 0.90, RUB)
+           lambda s: 2.320, SHELL, 0.95, RUB)
 
 sheer_table = [
     (26.50, 2.980), (27.25, 2.980), (28.00, 3.000),
@@ -622,24 +766,26 @@ def high_rail(s):
     return rail_center(s) + 0.300
 
 
-# The solid lower bulwark follows the rising sheer.
-coaming_rings = []
-for sign, s in [(1, t) for t in fore_rail_samples] + [
-        (-1, t) for t in reversed(fore_rail_samples)]:
+# Solid lower bulwark, with a genuine inboard face and top return.
+coaming_ids = []
+coaming_path = [(1, t) for t in fore_rail_samples]
+coaming_path += [(-1, t) for t in reversed(fore_rail_samples)]
+
+for sign, s in coaming_path:
     z = low_rail(s)
-    coaming_rings.append([
-        edgepoint(sign, s, 0.006, 2.355),
-        edgepoint(sign, s, 0.006, z + 0.012),
-        edgepoint(sign, s, -0.034, z + 0.012),
-        edgepoint(sign, s, -0.034, 2.355),
+    coaming_ids.append([
+        vertex(edgepoint(sign, s, 0.006, 2.355), 0.08, 0.92),
+        vertex(edgepoint(sign, s, 0.006, z + 0.012), 0.31, 0.32),
+        vertex(edgepoint(sign, s, -0.034, z + 0.012), 0.45, 0.25),
+        vertex(edgepoint(sign, s, -0.034, 2.355), 0.11, 1.00),
     ])
 
-coaming_ids = [[vertex(p) for p in row] for row in coaming_rings]
 for a, b in zip(coaming_ids, coaming_ids[1:]):
     for j in range(4):
         k = (j + 1) % 4
         face((a[j], a[k], b[k], b[j]),
-             SHELL if j == 0 else DECK, 0.96, PAINT, j in (0, 2))
+             SHELL if j == 0 else DECK, 1.0, PAINT, j in (0, 2))
+
 face(coaming_ids[0], DECK, 1.0, PAINT, False)
 face(coaming_ids[-1], DECK, 1.0, PAINT, False)
 
@@ -650,40 +796,43 @@ lower_rail_profile = [
 ]
 
 upper_rail_profile = [
-    (-0.074, -0.031), (-0.060, -0.057), (-0.033, -0.073),
-    (0.026, -0.075), (0.056, -0.060), (0.073, -0.033),
-    (0.078, 0.000), (0.071, 0.033), (0.051, 0.061),
-    (0.023, 0.076), (-0.027, 0.076), (-0.055, 0.060),
-    (-0.072, 0.033), (-0.078, 0.000),
+    (-0.078 * math.cos(TAU * i / 14),
+     -0.076 * math.sin(TAU * i / 14))
+    for i in range(14)
 ]
 
 edge_sweep(fore_rail_samples, lower_rail_profile,
            low_rail, SHELL, 1.0, RUB)
+
 edge_sweep(fore_rail_samples, upper_rail_profile,
            high_rail, SHELL, 1.0, CAP)
 
-# Short vertical rail standards and welded triangular inboard knees.
-standard_stations = [26.50, 27.25, 28.00, 28.75, 29.50,
-                     30.25, 31.00, 31.75, 32.50, 33.25]
+standard_stations = [
+    26.50, 27.25, 28.00, 28.75, 29.50,
+    30.25, 31.00, 31.75, 32.50, 33.25
+]
 
 for sign in (-1, 1):
     for s in standard_stations:
         middle = rail_center(s)
         p = edgepoint(sign, s, -0.003, middle)
-        turned(p, (0, 0, 1), [
-            (-0.355, 0.026), (-0.282, 0.026),
-            (0.261, 0.024), (0.353, 0.024),
-        ], 8, SHELL, 1.0, CAP)
+
+        cylinder(p + Vector((0, 0, -0.353)),
+                 p + Vector((0, 0, 0.343)),
+                 0.025, 10, SHELL, 1.0, CAP)
 
         turned(p, (0, 0, 1), [
-            (-0.290, 0.041), (-0.261, 0.041),
-            (-0.250, 0.031),
-        ], 8, SHELL, 1.0, RUB)
+            (-0.290, 0.040),
+            (-0.265, 0.040),
+            (-0.250, 0.030),
+        ], 8, SHELL, 1.0, COLLAR,
+            wear=[(0.10, 0.90), (0.71, 0.31), (0.50, 0.20)])
 
         n = side_normal(s, sign)
         along = Vector((-n.y, n.x, 0))
         base = edgepoint(sign, s, -0.022, 2.372)
         h = low_rail(s) - 2.379
+
         knee = [
             base - along * 0.015,
             base - n * 0.172 - along * 0.015,
@@ -691,7 +840,11 @@ for sign in (-1, 1):
             base - n * 0.042 - along * 0.015 + Vector((0, 0, h * 0.89)),
             base - along * 0.015 + Vector((0, 0, h + 0.012)),
         ]
-        section_prism(knee, along * 0.030, DECK, 1.0, BRACKET)
+        section_prism(
+            knee, along * 0.030, DECK, 1.0, BRACKET,
+            [(0.05, 1.0), (0.28, 0.95), (0.79, 0.35),
+             (0.64, 0.17), (0.21, 0.78)]
+        )
 
         foot = [
             base + along * 0.058 - n * 0.006,
@@ -699,26 +852,34 @@ for sign in (-1, 1):
             base - along * 0.058 - n * 0.185,
             base + along * 0.058 - n * 0.185,
         ]
-        section_prism(foot, (0, 0, 0.023), DECK, 1.0, PATCH)
+        section_prism(
+            foot, (0, 0, 0.023), DECK, 1.0, PATCH,
+            [(0.08, 0.93), (0.08, 0.93),
+             (0.70, 0.41), (0.70, 0.41)]
+        )
 
-# Centreline standard at the stem.
 cylinder((0, -33.977, 3.218), (0, -33.977, 3.923),
          0.026, 10, SHELL, 1.0, CAP)
 
 
-# Heavy transom corner rubbing posts.
+# Transom rubbing posts, welded to their landing plates.
 for x in (-3.21, 3.33):
     turned((x, 0.04, -0.73), (0, 0, 1), [
         (-0.775, 0.094), (-0.752, 0.120),
         (-0.704, 0.125), (0.710, 0.125),
         (0.754, 0.121), (0.775, 0.099),
-    ], 12, SHELL, 0.65, RUB)
+    ], 14, SHELL, 0.72, RUB,
+        wear=[
+            (0.32, 0.39), (0.65, 0.21), (0.72, 0.12),
+            (0.79, 0.08), (0.91, 0.06), (0.73, 0.10)
+        ])
+
     for z in (-1.283, -0.143):
-        box((x, -0.013, z), (0.258, 0.084, 0.128),
-            SHELL, 0.61, PATCH)
+        box((x, -0.021, z), (0.258, 0.095, 0.128),
+            SHELL, 0.66, PATCH)
 
 
-# Freeing-port castings. The waist between these units remains open.
+# Existing freeing-port positions and open working-side clearances.
 port_locations = {
     1: [3.45, 7.86, 12.57, 17.03, 22.30, 25.06],
     -1: [3.45, 7.86, 12.57, 17.03, 25.06],
@@ -728,63 +889,84 @@ port_locations = {
 def freeing_port(sign, s):
     y = -s
     z = 0.36
+
     outer = roundrect(0.800, 0.290, 0.041, 1)
+    rolled = roundrect(0.786, 0.276, 0.036, 1)
     inner = roundrect(0.620, 0.199, 0.036, 1)
 
-    def contour(x, shape):
-        return [vertex((sign * x, y + u, z + v)) for u, v in shape]
+    def contour(x, shape, edge, dirt):
+        return [
+            vertex((sign * x, y + u, z + v), edge,
+                   clamp(dirt + 0.28 * max(0.0, -v / 0.145)))
+            for u, v in shape
+        ]
 
-    a = contour(4.491, outer)
-    b = contour(4.567, outer)
-    c = contour(4.573, inner)
-    d = contour(4.491, inner)
+    a = contour(4.491, outer, 0.15, 0.66)
+    b = contour(4.559, outer, 0.78, 0.16)
+    c = contour(4.568, rolled, 0.94, 0.08)
+    d = contour(4.573, inner, 0.76, 0.52)
+    e = contour(4.491, inner, 0.18, 0.83)
+
     bridge(a, b, SHELL, 1.0, RUB, False)
-    bridge(b, c, SHELL, 1.0, PATCH, False)
-    bridge(c, d, SHELL, 0.97, RECESS, False)
-    bridge(d, a, DECK, 1.0, PAINT, False)
+    bridge(b, c, SHELL, 1.0, COLLAR, True)
+    bridge(c, d, SHELL, 1.0, PATCH, False)
+    bridge(d, e, SHELL, 1.0, RECESS, False)
+    bridge(e, a, DECK, 1.0, PAINT, False)
 
-    # Hinged flap with a small, irregular outward set.
-    angle = random.uniform(0.056, 0.124)
+    # Closed steel flap with a small independent resting angle.
+    angle = random.uniform(0.054, 0.116)
     flap_shape = roundrect(0.592, 0.183, 0.023, 1)
     flap_rings = []
+
     for dx in (-0.010, 0.010):
         flap_rings.append([
             (sign * (4.569 + dx + (0.090 - v) * math.sin(angle)),
              y + u, z + 0.001 + v * math.cos(angle))
             for u, v in flap_shape
         ])
-    loft(flap_rings, SHELL, 1.0, PATCH, False, False)
 
-    # Bottom rolled stiffener.
+    loft(flap_rings, SHELL, 1.0, FLAP, False, False,
+         section_wear=[
+             (0.58 if v > 0 else 0.80, 0.22 if v > 0 else 0.71)
+             for u, v in flap_shape
+         ])
+
     cylinder((sign * 4.587, y - 0.287, 0.261),
              (sign * 4.587, y + 0.287, 0.261),
-             0.034, 8, SHELL, 1.0, RUB)
+             0.034, 9, SHELL, 1.0, RUB)
 
     for side in (-1, 1):
         yy = y + side * 0.218
+
+        # Hinge knuckles and ears overlap the flap and frame.
         cylinder((sign * 4.580, yy - 0.049, 0.457),
                  (sign * 4.580, yy + 0.049, 0.457),
-                 0.025, 8, SHELL, 1.0, STEEL)
+                 0.025, 8, SHELL, 1.0, KEEPER)
 
         box((sign * 4.567, yy, 0.422),
-            (0.035, 0.052, 0.086), SHELL, 1.0, RUB)
+            (0.035, 0.052, 0.086), SHELL, 1.0, BRACKET)
 
-        # Narrow welded end cheeks support the frame over the deck edge.
         yy = y + side * 0.352
+
         cheek = [
-            (sign * 4.545, yy - 0.016, 0.018),
-            (sign * 4.403, yy - 0.016, 0.018),
+            (sign * 4.545, yy - 0.016, 0.012),
+            (sign * 4.403, yy - 0.016, 0.012),
             (sign * 4.403, yy - 0.016, 0.062),
             (sign * 4.496, yy - 0.016, 0.260),
             (sign * 4.545, yy - 0.016, 0.270),
         ]
-        section_prism(cheek, (0, 0.032, 0), DECK, 1.0, BRACKET)
-        box((sign * 4.471, yy, 0.013),
-            (0.166, 0.091, 0.026), DECK, 1.0, PATCH)
 
-        turned((sign * 4.565, y + side * 0.353, 0.365),
-               (sign, 0, 0), [(0.0, 0.017), (0.015, 0.017)],
-               6, SHELL, 1.0, STEEL)
+        section_prism(
+            cheek, (0, 0.032, 0), DECK, 1.0, BRACKET,
+            [(0.12, 0.96), (0.38, 0.92), (0.74, 0.41),
+             (0.63, 0.19), (0.22, 0.73)]
+        )
+
+        box((sign * 4.471, yy, 0.012),
+            (0.166, 0.091, 0.028), DECK, 1.0, PATCH)
+
+        bolt((sign * 4.564, y + side * 0.353, 0.365),
+             (sign, 0, 0), 0.017, 0.016, 1.0)
 
 
 for sign, locations in port_locations.items():
@@ -792,8 +974,7 @@ for sign, locations in port_locations.items():
         freeing_port(sign, location)
 
 
-# Paired steel tire-hanger posts, welded deck pads and captive tire
-# fenders at the original working-side positions.
+# Paired hanger posts and their captive fender hardware.
 fender_positions = [
     (2.16, -0.63, 0.190, 0.980),
     (10.52, -0.74, 0.140, 1.080),
@@ -801,48 +982,95 @@ fender_positions = [
     (23.65, -0.71, 0.150, 1.050),
 ]
 
+
+def hanger_strap(sign, yy, tire_z, bottom):
+    # The bent keeper sits against the post, crosses the tyre shoulder,
+    # and terminates at the captive cross pin.
+    z_pin = tire_z + 0.345
+    z_top = max(bottom + 0.145, tire_z + 0.559)
+    x_top = 4.675
+    x_pin = 4.776
+
+    path = [
+        (x_top - 0.010, z_top + 0.030),
+        (x_top + 0.008, z_top - 0.024),
+        (4.735, tire_z + 0.474),
+        (x_pin, z_pin + 0.036),
+        (x_pin - 0.004, z_pin - 0.035),
+    ]
+
+    rings = []
+    for i, (x, z) in enumerate(path):
+        prev = path[max(0, i - 1)]
+        nxt = path[min(len(path) - 1, i + 1)]
+        tangent = Vector((sign * (nxt[0] - prev[0]), 0,
+                          nxt[1] - prev[1])).normalized()
+        across = Vector((0, 1, 0))
+        normal = tangent.cross(across).normalized()
+        c = Vector((sign * x, yy, z))
+        rings.append([
+            c - across * 0.032 - normal * 0.013,
+            c + across * 0.032 - normal * 0.013,
+            c + across * 0.032 + normal * 0.013,
+            c - across * 0.032 + normal * 0.013,
+        ])
+
+    loft(rings, SHELL, 0.89, KEEPER, False, False,
+         section_wear=[
+             (0.48, 0.38), (0.57, 0.34),
+             (0.91, 0.10), (0.80, 0.13)
+         ])
+
+    cylinder((sign * 4.555, yy, z_pin),
+             (sign * 4.796, yy, z_pin),
+             0.038, 8, SHELL, 0.83, KEEPER)
+
+    bolt((sign * 4.793, yy, z_pin), (sign, 0, 0),
+         0.052, 0.021, 0.92)
+
+
 for sign in (-1, 1):
     for s, tire_z, post_z, post_h in fender_positions:
         for offset in (-0.30, 0.30):
             yy = -(s + offset)
             x = sign * 4.566
-            z0, z1 = post_z - post_h * 0.5, post_z + post_h * 0.5
+            z0 = post_z - post_h * 0.5
+            z1 = post_z + post_h * 0.5
 
             turned((x, yy, 0), (0, 0, 1), [
-                (z0, 0.112), (z0 + 0.025, 0.133),
-                (z0 + 0.070, 0.136), (z1 - 0.068, 0.136),
-                (z1 - 0.037, 0.148), (z1 - 0.014, 0.143),
+                (z0, 0.112),
+                (z0 + 0.031, 0.134),
+                (z1 - 0.067, 0.136),
+                (z1 - 0.037, 0.148),
+                (z1 - 0.014, 0.143),
                 (z1, 0.119),
-            ], 12, SHELL, 0.96, RUB)
+            ], 14, SHELL, 1.0, RUB,
+                wear=[
+                    (0.22, 0.89), (0.55, 0.45),
+                    (0.53, 0.09), (0.93, 0.05),
+                    (1.00, 0.04), (0.74, 0.11)
+                ])
 
-            # The inboard heel is tied into the sheer strake.
-            plate_x(sign * 4.474, sign * 4.508,
+            plate_x(sign * 4.469, sign * 4.509,
                     yy, -0.215, 0.355, 0.540, 0.044,
-                    SHELL, 0.72, PATCH)
+                    SHELL, 0.84, PATCH)
 
             turned((x, yy, 0), (0, 0, 1), [
-                (-0.029, 0.147), (0.009, 0.151),
+                (-0.028, 0.147),
+                (0.009, 0.151),
                 (0.034, 0.143),
-            ], 10, SHELL, 1.0, PATCH)
+            ], 10, SHELL, 1.0, COLLAR,
+                wear=[(0.10, 1.00), (0.71, 0.37), (0.73, 0.18)])
 
-            # Closed keeper at the lower end of each hanger.
-            keeper_z = tire_z + 0.345
-            cylinder((sign * 4.554, yy, keeper_z),
-                     (sign * 4.748, yy, keeper_z),
-                     0.044, 8, SHELL, 0.67, STEEL)
+            hanger_strap(sign, yy, tire_z, z0)
 
-            turned((sign * 4.737, yy, keeper_z), (sign, 0, 0),
-                   [(0.0, 0.059), (0.019, 0.059),
-                    (0.026, 0.049)],
-                   8, SHELL, 0.72, RUB)
-
-        # Lower chafe doubler below each pair, inset behind the tire.
-        plate_x(sign * 4.476, sign * 4.516,
+        # Rounded lower doubler, closely fitted behind the tyre.
+        plate_x(sign * 4.461, sign * 4.517,
                 -s, tire_z, 1.144, 0.858, 0.150,
-                SHELL, 0.50, PATCH, 2)
+                SHELL, 0.58, PATCH, 2)
 
 
-# Unbroken bilge reinforcement, ending in tapered fish-tail plates.
+# Tapered bilge reinforcement along both lower chines.
 for sign in (-1, 1):
     samples = [
         (2.20, 0.012), (2.80, 0.071), (5.20, 0.095),
@@ -850,6 +1078,7 @@ for sign in (-1, 1):
         (25.60, 0.012),
     ]
     rings = []
+
     for s, extent in samples:
         centre = Vector((sign * 4.287, -s, -3.025))
         n = Vector((sign * 0.72, 0, -0.694)).normalized()
@@ -861,81 +1090,123 @@ for sign in (-1, 1):
             centre + n * extent + cross * 0.023,
             centre - n * 0.030 + cross * 0.028,
         ])
-    loft(rings, SHELL, 0.23, KEEL)
+
+    loft(rings, SHELL, 0.23, KEEL,
+         section_wear=[
+             (0.04, 0.92), (0.56, 0.34), (0.90, 0.15),
+             (0.56, 0.27), (0.04, 0.90)
+         ])
 
 
-# Allocate the remaining silhouette budget to the rounded fenders.
-# The open centre and both tyre beads are fully modelled.
-tire_profile = [
-    (-0.145, 0.365),
-    (-0.150, 0.392),
-    (-0.147, 0.430),
-    (-0.124, 0.476),
-    (-0.093, 0.503),
-    (-0.064, 0.514),
-    (0.058, 0.515),
-    (0.091, 0.505),
-    (0.126, 0.478),
-    (0.145, 0.448),
-    (0.150, 0.406),
-    (0.147, 0.373),
-    (0.135, 0.355),
-    (0.110, 0.349),
-    (-0.111, 0.349),
-    (-0.135, 0.354),
+# Reserve the remaining silhouette budget for smooth, fully modelled
+# tyre fenders. Each carcass has a real open central bore.
+tire_profiles = [
+    [
+        (-0.146, 0.358), (-0.150, 0.395),
+        (-0.144, 0.439), (-0.114, 0.484),
+        (-0.069, 0.512), (0.062, 0.515),
+        (0.107, 0.492), (0.137, 0.457),
+        (0.150, 0.410), (0.147, 0.374),
+        (0.130, 0.354), (0.104, 0.349),
+        (-0.110, 0.349),
+    ],
+    [
+        (-0.145, 0.358), (-0.150, 0.415),
+        (-0.120, 0.478), (-0.068, 0.513),
+        (0.065, 0.515), (0.117, 0.483),
+        (0.146, 0.439), (0.150, 0.390),
+        (0.135, 0.356), (0.107, 0.349),
+        (-0.111, 0.349),
+    ],
+    [
+        (-0.145, 0.359), (-0.147, 0.436),
+        (-0.084, 0.506), (0.067, 0.515),
+        (0.128, 0.472), (0.150, 0.407),
+        (0.140, 0.360), (0.110, 0.349),
+        (-0.110, 0.349),
+    ],
 ]
 
-remaining = 29920 - tri_count()
-tire_steps = min(52, remaining // (2 * len(tire_profile) * 8))
-if tire_steps < 18:
-    tire_profile = [tire_profile[i] for i in
-                    (0, 2, 3, 5, 6, 8, 10, 12, 13, 14, 15)]
-    tire_steps = remaining // (2 * len(tire_profile) * 8)
+remaining = 29980 - tri_count()
+tire_profile = tire_profiles[-1]
 
-if tire_steps < 12:
-    raise RuntimeError("Insufficient hull triangle budget")
+for candidate in tire_profiles:
+    if remaining // (16 * len(candidate)) >= 25:
+        tire_profile = candidate
+        break
 
+tire_steps = min(56, remaining // (16 * len(tire_profile)))
+
+if tire_steps < 16:
+    raise RuntimeError("Insufficient fender silhouette budget")
+
+# Distribute extra sectors between the individual carcasses.
+extra_sectors = max(
+    0, (remaining - 16 * tire_steps * len(tire_profile)) //
+    (2 * len(tire_profile))
+)
+
+fender_index = 0
 for sign in (-1, 1):
     for s, z, post_z, post_h in fender_positions:
-        # Small independent variations in compression and orientation.
-        lean = random.uniform(-0.025, 0.025)
-        yaw = random.uniform(-0.016, 0.016)
+        lean = random.uniform(-0.022, 0.022)
+        yaw = random.uniform(-0.014, 0.014)
         axis = Vector((sign, yaw, lean)).normalized()
         c = Vector((sign * 4.654, -s, z))
         ax, u, v = basis(axis)
-        start = random.uniform(0, PI)
-        tire_rings = []
+        start = random.uniform(0.0, TAU)
+
+        count = tire_steps + (1 if fender_index < extra_sectors else 0)
+        fender_index += 1
+
+        rings = []
         for d, radius in tire_profile:
             ring = []
-            for j in range(tire_steps):
-                angle = start + TAU * j / tire_steps
+            for j in range(count):
+                angle = start + TAU * j / count
                 radial = u * math.cos(angle) + v * math.sin(angle)
-                flatten = 1.0 - 0.009 * max(0, -radial.z) ** 5
-                ring.append(c + ax * d + radial * (radius * flatten))
-            tire_rings.append(ring)
-        loft(tire_rings, SHELL, 0.78, RUBBER, True, True)
+                flatten = 1.0 - 0.010 * max(0.0, -radial.z) ** 5
+                compression = 0.006 * max(0.0, radial.z) ** 6
+                wobble = 0.0018 * math.sin(3.0 * angle + start)
+                ring.append(
+                    c + ax * d +
+                    radial * (radius * flatten - compression + wobble)
+                )
+            rings.append(ring)
+
+        loft(rings, SHELL, 0.87, RUBBER, True, True,
+             ring_wear=[
+                 (clamp((r - 0.35) / 0.16),
+                  clamp((0.405 - r) / 0.059))
+                 for d, r in tire_profile
+             ])
 
 
-# Shading helpers. Both materials use the same vessel-space construction
-# datum, so waterline and accumulated dirt continue across all fittings.
+# Material construction.
+# All weathering is evaluated in the vessel's object-space coordinates.
+# The two materials share the same construction levels and fitting data.
+
 def create_material(name, deck=False):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     mat.diffuse_color = (
-        (0.16, 0.185, 0.19, 1.0) if deck
-        else (0.022, 0.032, 0.038, 1.0)
+        (0.126, 0.148, 0.153, 1.0) if deck
+        else (0.022, 0.035, 0.043, 1.0)
     )
 
     tree = mat.node_tree
     nodes = tree.nodes
     links = tree.links
     nodes.clear()
-    layout = {}
+
+    columns = {}
+    depths = {}
 
     def node(kind, label=""):
         n = nodes.new(kind)
         if label:
             n.label = label
+        depths[n.as_pointer()] = 0
         return n
 
     def assign(inp, value):
@@ -945,6 +1216,12 @@ def create_material(name, deck=False):
             inp.default_value = value
         else:
             links.new(value, inp)
+            target = inp.node.as_pointer()
+            source = value.node.as_pointer()
+            depths[target] = max(
+                depths.get(target, 0),
+                depths.get(source, 0) + 1
+            )
 
     def calc(op, a, b=None, label=""):
         n = node("ShaderNodeMath", label)
@@ -963,6 +1240,9 @@ def create_material(name, deck=False):
     def mul(a, b):
         return calc('MULTIPLY', a, b)
 
+    def div(a, b):
+        return calc('DIVIDE', a, b)
+
     def absolute(a):
         return calc('ABSOLUTE', a)
 
@@ -972,13 +1252,25 @@ def create_material(name, deck=False):
     def maximum(a, b):
         return calc('MAXIMUM', a, b)
 
+    def min_many(*values):
+        result = values[0]
+        for value in values[1:]:
+            result = minimum(result, value)
+        return result
+
+    def max_many(*values):
+        result = values[0]
+        for value in values[1:]:
+            result = maximum(result, value)
+        return result
+
     def sat(a):
         return minimum(1.0, maximum(0.0, a))
 
     def inv(a):
         return sub(1.0, a)
 
-    def math_mix(t, a, b):
+    def blend(t, a, b):
         return add(a, mul(t, sub(b, a)))
 
     def remap(a, lo, hi, label=""):
@@ -1041,433 +1333,727 @@ def create_material(name, deck=False):
         n.inputs['Distortion'].default_value = distortion
         return n.outputs['Fac']
 
-    def finish_mask(value):
-        return calc('COMPARE', finish_socket, value)
+    def attribute(attr_name, label):
+        n = node("ShaderNodeAttribute", label)
+        n.attribute_name = attr_name
+        return n.outputs['Fac']
 
     def rgba(r, g, b):
         return (r, g, b, 1.0)
 
-    tex = node("ShaderNodeTexCoord", "Vessel space in metres")
+    def distance2(a, b):
+        return calc('SQRT', add(mul(a, a), mul(b, b)))
+
+    def periodic_distance(v, spacing):
+        f = calc('FRACT', mul(v, 1.0 / spacing))
+        return mul(minimum(f, inv(f)), spacing)
+
+    def nearest(coord, positions):
+        return min_many(*[absolute(sub(coord, value))
+                          for value in positions])
+
+    tex = node("ShaderNodeTexCoord", "Vessel coordinates in metres")
     obj = tex.outputs['Object']
+
     separate = node("ShaderNodeSeparateXYZ")
     assign(separate.inputs[0], obj)
     x, y, z = separate.outputs[0], separate.outputs[1], separate.outputs[2]
     s = mul(y, -1.0)
     ax = absolute(x)
 
-    attributes = node("ShaderNodeAttribute", "Fabrication finish")
-    attributes.attribute_name = "finish"
-    finish_socket = attributes.outputs['Fac']
+    finish_socket = attribute("finish", "Fabrication finish")
+    edge = attribute("edge_wear", "Exposed rolled edges")
+    dirt = attribute("dirt_trap", "Weld toes and sheltered corners")
 
     def typed(value):
         return inv(remap(absolute(sub(finish_socket, value)), 0.04, 0.36))
 
+    plain = typed(PAINT)
     rub = typed(RUB)
     cap = typed(CAP)
-    metal_part = typed(STEEL)
+    steel = typed(STEEL)
     rubber = typed(RUBBER)
     recess = typed(RECESS)
     patch = typed(PATCH)
-    walking = typed(WALK)
+    walk = typed(WALK)
     bracket = typed(BRACKET)
     keel = typed(KEEL)
-    exposed = maximum(rub, cap)
-    painted_plate = maximum(typed(PAINT), patch)
+    collar = typed(COLLAR)
+    keeper = typed(KEEPER)
+    flap = typed(FLAP)
+    fastener = typed(FASTENER)
+
+    fittings = max_many(rub, cap, bracket, collar, keeper, flap, fastener)
+    hard_metal = max_many(steel, keeper, fastener)
+    plate = max_many(plain, patch, walk)
+    nonrubber = inv(rubber)
 
     geometry = node("ShaderNodeNewGeometry")
-    separate_n = node("ShaderNodeSeparateXYZ")
-    assign(separate_n.inputs[0], geometry.outputs['Normal'])
-    nx = absolute(separate_n.outputs[0])
-    nz = separate_n.outputs[2]
-    upper = remap(nz, 0.20, 0.92)
+    sep_normal = node("ShaderNodeSeparateXYZ")
+    assign(sep_normal.inputs[0], geometry.outputs['Normal'])
+    nx = absolute(sep_normal.outputs[0])
+    ny = absolute(sep_normal.outputs[1])
+    nz = sep_normal.outputs[2]
+    upper = remap(nz, 0.28, 0.92)
+    vertical = inv(remap(absolute(nz), 0.43, 0.90))
+    side = remap(nx, 0.22, 0.86)
+    starboard = inv(remap(x, -0.50, 0.50))
 
-    # Distinct, non-symmetric scales of repair, chalk, pitting and salt.
-    macro = noise(obj, 0.34, 5.2, 0.68, 0.23, "Old paint and repair fields")
-    cloud = noise(vector_offset(obj, (3.83, -16.2, 7.14)),
-                  1.57, 5.0, 0.69, 0.34, "Uneven chalking")
-    decay = noise(vector_offset(obj, (-7.2, 2.63, 0.52)),
-                  6.8, 4.5, 0.72, 0.22, "Breakup of corrosion")
-    grain = noise(obj, 38.0, 3.4, 0.72, 0.11, "Paint and scale")
-    fine = noise(vector_offset(obj, (0.31, -0.13, 0.84)),
-                 126.0, 2.4, 0.63, 0.08, "Fine grit")
-    runoff = noise(vector_scale(obj, (5.3, 5.3, 0.34)),
-                   2.25, 4.8, 0.65, 0.23, "Gravity streaks")
-    thin_runs = noise(vector_scale(obj, (21.0, 21.0, 0.75)),
-                      1.60, 3.3, 0.67, 0.13, "Rust rivulets")
-    scuff_noise = noise(vector_scale(obj, (7.5, 0.68, 31.0)),
-                        2.1, 4.0, 0.69, 0.10, "Pot chafe")
-    boot_noise = noise(vector_scale(obj, (1.7, 1.1, 8.0)),
-                       3.5, 4.4, 0.72, 0.15, "Marine growth")
-
-    # Staggered plate butts and the slight dish between transverse frames.
-    def periodic_distance(v, spacing):
-        f = calc('FRACT', mul(v, 1.0 / spacing))
-        return mul(minimum(f, inv(f)), spacing)
-
-    shifted_z = add(z, mul(sub(grain, 0.5), 0.0038))
-    horizontal = minimum(
-        minimum(absolute(add(shifted_z, 2.780)),
-                absolute(add(shifted_z, 1.575))),
-        minimum(absolute(add(shifted_z, 0.174)),
-                absolute(sub(shifted_z, 1.018))),
+    # Independent spatial scales keep the large plates quiet.
+    macro = noise(
+        vector_offset(obj, (1.762, 8.341, -2.921)),
+        0.235, 4.0, 0.64, 0.21, "Long-term paint fading"
     )
-    seam_offset = mul(
-        calc('MODULO', calc('FLOOR', mul(add(z, 4.40), 0.80)), 2.0),
-        2.30
+    chalk = noise(
+        vector_offset(obj, (-4.103, 2.741, 8.3)),
+        0.83, 4.2, 0.65, 0.28, "Chalked enamel"
     )
-    along_plate = add(add(s, 1.00), seam_offset)
-    butt_distance = periodic_distance(
-        add(along_plate, mul(sub(grain, 0.5), 0.003)), 4.60
+    cloud = noise(
+        vector_offset(obj, (3.83, -16.2, 7.14)),
+        2.16, 4.5, 0.67, 0.22, "Local paint history"
     )
-    seam_distance = minimum(horizontal, butt_distance)
-    weld = inv(remap(seam_distance, 0.0020, 0.0094, "Weld crown"))
-    weld_halo = inv(remap(seam_distance, 0.009, 0.043))
-    plate_gate = mul(painted_plate, inv(upper))
-    weld = mul(weld, plate_gate)
-    weld_halo = mul(weld_halo, plate_gate)
+    decay = noise(
+        vector_offset(obj, (-7.2, 2.63, 0.52)),
+        8.3, 4.0, 0.71, 0.17, "Scale breakup at corrosion sources"
+    )
+    grain = noise(obj, 36.0, 3.2, 0.69, 0.12, "Rolled paint")
+    fine = noise(
+        vector_offset(obj, (0.31, -0.13, 0.84)),
+        121.0, 2.3, 0.63, 0.08, "Fine surface grain"
+    )
 
-    frames = calc('COSINE', mul(sub(s, 1.30), TAU / 0.575))
-    dish = mul(add(0.5, mul(frames, 0.5)),
-               mul(remap(ax, 2.60, 4.25), plate_gate))
+    runoff = noise(
+        vector_scale(obj, (4.5, 4.5, 0.26)),
+        2.3, 3.7, 0.67, 0.18, "Gravity-aligned wash"
+    )
+    thin_runs = noise(
+        vector_scale(obj, (17.0, 17.0, 0.53)),
+        1.65, 3.1, 0.66, 0.15, "Individual rust rivulets"
+    )
+    run_length = noise(
+        vector_scale(obj, (1.3, 1.3, 0.065)),
+        1.25, 3.6, 0.67, 0.21, "Unequal runoff lengths"
+    )
+    scuff_noise = noise(
+        vector_scale(obj, (6.4, 0.53, 27.0)),
+        2.4, 3.8, 0.69, 0.12, "Longitudinal pot and wire scratches"
+    )
+    boot_noise = noise(
+        vector_scale(obj, (1.4, 1.1, 7.2)),
+        3.1, 4.0, 0.70, 0.19, "Marine slime"
+    )
 
-    # Clear areas for separately applied port/starboard and stern names.
-    bow_name = mul(window(s, 29.64, 32.93, 0.15),
+    # Clear decal landings on both bows and the centre of the stern.
+    bow_name = mul(window(s, 29.64, 32.93, 0.14),
                    window(z, 0.425, 1.985, 0.10))
     stern_name = mul(
-        mul(inv(remap(s, 0.08, 0.22)), inv(remap(ax, 2.45, 2.86))),
+        mul(inv(remap(s, 0.08, 0.22)),
+            inv(remap(ax, 2.45, 2.86))),
         window(z, -0.835, -0.105, 0.060)
     )
-    decal_area = mul(maximum(bow_name, stern_name), typed(PAINT))
-    weather_gate = sub(1.0, mul(decal_area, 0.95))
-    weld = mul(weld, inv(decal_area))
-    weld_halo = mul(weld_halo, inv(decal_area))
-    dish = mul(dish, inv(decal_area))
+    decal = mul(maximum(bow_name, stern_name), plain)
+    weather = sub(1.0, mul(decal, 0.985))
 
+    # Staggered plate courses. Transom welds use transverse coordinates.
+    transom = mul(inv(remap(s, 0.10, 0.36)), remap(ny, 0.42, 0.90))
+    along = blend(transom, s, add(x, 5.31))
+    uneven_z = add(z, mul(sub(grain, 0.5), 0.0038))
+
+    horizontal = min_many(
+        absolute(add(uneven_z, 2.780)),
+        absolute(add(uneven_z, 1.575)),
+        absolute(add(uneven_z, 0.174)),
+        absolute(sub(uneven_z, 1.018)),
+        absolute(sub(uneven_z, 2.305))
+    )
+
+    course = calc('FLOOR', mul(add(z, 4.40), 0.80))
+    seam_offset = mul(calc('MODULO', course, 2.0), 2.30)
+    along_plate = add(add(along, 1.00), seam_offset)
+
+    butt = periodic_distance(
+        add(along_plate, mul(sub(grain, 0.5), 0.003)), 4.60
+    )
+    vertical_plate = mul(plain, vertical)
+    seam_distance = minimum(horizontal, butt)
+
+    shell_weld = mul(
+        inv(remap(seam_distance, 0.0016, 0.0085, "Raised weld crown")),
+        vertical_plate
+    )
+    shell_halo = mul(
+        inv(remap(seam_distance, 0.008, 0.039)),
+        vertical_plate
+    )
+    shell_toe = mul(
+        band(seam_distance, 0.011, 0.0012, 0.0075),
+        vertical_plate
+    )
+
+    deck_butt = periodic_distance(add(along, 0.53), 2.30)
+    edge_weld = mul(inv(remap(deck_butt, 0.0015, 0.008)), walk)
+    edge_halo = mul(inv(remap(deck_butt, 0.007, 0.035)), walk)
+
+    weld = mul(maximum(shell_weld, edge_weld), inv(decal))
+    weld_halo = mul(maximum(shell_halo, edge_halo), inv(decal))
+    toe = mul(shell_toe, inv(decal))
+
+    # Small concave bays between frames, with varying deflection.
+    frame_dist = periodic_distance(sub(along, 1.30), 0.575)
+    frame_shape = remap(frame_dist, 0.015, 0.286)
+    frame_depth = add(0.00135, mul(cloud, 0.00335))
+    dish = mul(mul(frame_shape, frame_depth),
+               mul(vertical_plate, inv(decal)))
+
+    plate_id = add(
+        calc('FLOOR', mul(along_plate, 1.0 / 4.60)),
+        mul(course, 13.37)
+    )
+    plate_tone = add(0.974, mul(0.026,
+                               calc('SINE', mul(plate_id, 18.47))))
+
+    # Enamel and touch-up paint.
     if deck:
         base = color_mix(
-            macro,
-            rgba(0.108, 0.132, 0.139),
-            rgba(0.220, 0.239, 0.237),
-            "Weathered grey marine enamel"
+            macro, rgba(0.095, 0.121, 0.128),
+            rgba(0.181, 0.205, 0.206), "Grey working-deck enamel"
         )
-        walking_base = color_mix(
-            cloud, rgba(0.070, 0.088, 0.092),
-            rgba(0.152, 0.171, 0.169)
+        base = color_mix(
+            walk, base,
+            color_mix(chalk, rgba(0.079, 0.101, 0.107),
+                      rgba(0.146, 0.167, 0.165))
         )
-        base = color_mix(walking, base, walking_base)
-        base = color_mix(bracket, base,
-                         rgba(0.115, 0.142, 0.147))
-        base = color_mix(recess, base,
-                         rgba(0.035, 0.049, 0.054))
-        base = color_mix(patch, base,
-                         rgba(0.135, 0.153, 0.151))
-        base = color_mix(rub, base,
-                         rgba(0.065, 0.086, 0.092))
+        base = color_mix(bracket, base, rgba(0.096, 0.119, 0.123))
+        base = color_mix(recess, base, rgba(0.029, 0.042, 0.047))
+        base = color_mix(patch, base, rgba(0.116, 0.137, 0.138))
+        base = color_mix(collar, base, rgba(0.066, 0.086, 0.092))
     else:
         base = color_mix(
-            macro, rgba(0.009, 0.016, 0.022),
-            rgba(0.031, 0.050, 0.060),
-            "Blue-black working hull"
+            macro, rgba(0.011, 0.021, 0.029),
+            rgba(0.032, 0.051, 0.063), "Faded blue-black hull enamel"
         )
-        base = color_mix(mul(patch, 0.77), base,
-                         rgba(0.025, 0.039, 0.043))
-        base = color_mix(exposed, base,
-                         rgba(0.016, 0.025, 0.030))
-        base = color_mix(keel, base,
-                         rgba(0.055, 0.032, 0.025))
+        base = color_mix(mul(patch, 0.78), base,
+                         rgba(0.023, 0.036, 0.044))
+        base = color_mix(maximum(rub, cap), base,
+                         rgba(0.017, 0.028, 0.035))
+        base = color_mix(collar, base, rgba(0.022, 0.034, 0.039))
+        base = color_mix(keeper, base, rgba(0.026, 0.033, 0.035))
+        base = color_mix(flap, base, rgba(0.028, 0.043, 0.049))
+        base = color_mix(recess, base, rgba(0.009, 0.014, 0.016))
+        base = color_mix(keel, base, rgba(0.064, 0.030, 0.020))
 
-    # Both horizontal paint transitions live entirely in the material.
-    level = add(z, add(mul(sub(cloud, 0.5), 0.011),
-                       mul(sub(grain, 0.5), 0.005)))
-    anti = inv(remap(level, -1.356, -1.338, "Antifouling boundary"))
+    # Paint bands are continuous across the entire outer hull.
+    level = add(
+        z, add(mul(sub(chalk, 0.5), 0.012),
+               mul(sub(grain, 0.5), 0.005))
+    )
+    anti = inv(remap(level, -1.356, -1.338))
     boot = window(level, -1.347, -0.817, 0.008)
-    submerged = inv(remap(level, -1.27, -0.925))
-    water_wear = band(level, -1.060, 0.106, 0.205)
+    submerged = inv(remap(level, -1.26, -0.94))
 
     antifoul_color = color_mix(
-        cloud, rgba(0.102, 0.018, 0.012),
-        rgba(0.255, 0.052, 0.028),
-        "Oxide red antifouling"
+        chalk, rgba(0.102, 0.020, 0.014),
+        rgba(0.221, 0.048, 0.029), "Worn oxide-red antifouling"
     )
     boot_color = color_mix(
-        macro, rgba(0.006, 0.013, 0.015),
-        rgba(0.019, 0.030, 0.029),
-        "Tar-black boot top"
+        macro, rgba(0.005, 0.012, 0.015),
+        rgba(0.018, 0.029, 0.030), "Dark boot top"
     )
+
     if not deck:
         base = color_mix(anti, base, antifoul_color)
         base = color_mix(boot, base, boot_color)
 
-    # Plate-to-plate variation from individual steel shell courses.
-    plate_id = add(calc('FLOOR', mul(along_plate, 1.0 / 4.60)),
-                   mul(calc('FLOOR', mul(add(z, 4.40), 0.80)), 13.37))
-    plate_tone = add(0.945, mul(0.055,
-                               calc('SINE', mul(plate_id, 18.47))))
-    base = color_multiply(base, plate_tone, mul(plate_gate, 0.72))
-
-    paint_variation = add(0.83, mul(cloud, 0.30))
-    base = color_multiply(base, paint_variation, weather_gate)
-    touch_up = mul(remap(macro, 0.602, 0.657),
-                   remap(cloud, 0.43, 0.56))
-    touch_up = mul(touch_up, mul(painted_plate, weather_gate))
-    base = color_multiply(base, rgba(0.72, 0.79, 0.81),
-                          mul(touch_up, 0.62))
-
-    # Irregular rain and rust trails descending from real fittings.
-    def nearest(values):
-        distance = absolute(sub(s, values[0]))
-        for value in values[1:]:
-            distance = minimum(distance, absolute(sub(s, value)))
-        return distance
-
-    drain_distance = nearest([3.45, 7.86, 12.57, 17.03, 25.06])
-    extra_drain = add(absolute(sub(s, 22.30)),
-                      mul(inv(remap(x, 0.0, 1.0)), 20.0))
-    drain_distance = minimum(drain_distance, extra_drain)
-    hanger_distance = nearest([
-        1.86, 2.46, 10.22, 10.82, 15.15, 15.75, 23.35, 23.95
-    ])
-    hawse_distance = nearest(hawse_centers)
-
-    distortion = mul(sub(runoff, 0.5), 0.13)
-    hanger_width = add(0.042, mul(inv(remap(z, -1.29, 0.15)), 0.115))
-    drips = inv(remap(add(hanger_distance, distortion),
-                      0.010, hanger_width))
-    drips = mul(drips, window(z, -1.25, 0.105, 0.24))
-
-    drain_drips = mul(
-        inv(remap(add(drain_distance, distortion), 0.036, 0.255)),
-        window(z, -1.0, 0.295, 0.19)
+    base = color_multiply(base, plate_tone, mul(plate, weather))
+    base = color_multiply(
+        base, add(0.918, mul(chalk, 0.164)), weather
     )
-    hawse_drips = mul(
-        inv(remap(add(hawse_distance, distortion), 0.045, 0.217)),
-        window(z, -0.079, 1.40, 0.21)
+
+    # A small number of asymmetric roller repairs with softened edges.
+    roller_field = noise(
+        vector_scale(obj, (2.0, 1.4, 4.8)),
+        2.2, 3.6, 0.65, 0.23, "Soft roller edges"
     )
-    rail_drips = mul(
-        inv(remap(periodic_distance(add(s, 0.50), 0.75), 0.012, 0.087)),
-        mul(remap(s, 26.35, 26.68), window(z, 1.87, 3.34, 0.25))
+
+    def repair_patch(cs, cz, half_s, half_z, which_side):
+        du = div(absolute(sub(s, cs)), half_s)
+        dv = div(absolute(sub(z, cz)), half_z)
+        shape = maximum(du, dv)
+        broken = add(shape, mul(sub(roller_field, 0.5), 0.30))
+        side_mask = starboard if which_side < 0 else inv(starboard)
+        return mul(inv(remap(broken, 0.81, 1.09)),
+                   mul(side_mask, vertical_plate))
+
+    repair = max_many(
+        repair_patch(5.16, -0.43, 0.79, 0.225, -1),
+        repair_patch(18.62, -0.51, 1.27, 0.283, -1),
+        repair_patch(21.02, -0.34, 0.64, 0.184, 1),
+        repair_patch(8.91, -0.48, 0.91, 0.290, 1),
+        repair_patch(27.61, 0.60, 0.58, 0.320, 1)
     )
-    leaks = maximum(maximum(drips, drain_drips),
-                    maximum(hawse_drips, rail_drips))
-    leaks = mul(leaks, add(0.23, mul(thin_runs, 0.98)))
-    streaks = mul(leaks, remap(runoff, 0.32, 0.658))
-    streaks = mul(streaks, weather_gate)
+    repair = mul(repair, weather)
 
-    # Chafe is stronger to starboard and concentrated at working height.
-    work_side = add(0.48, mul(inv(remap(x, -1.0, 1.0)), 0.52))
-    work_zone = mul(window(s, 1.05, 26.27, 0.67),
-                    window(z, -1.02, 0.25, 0.17))
-    chafe = mul(mul(work_side, work_zone), remap(nx, 0.48, 0.94))
-    chafe = mul(chafe, remap(scuff_noise, 0.523, 0.710))
-    chafe = mul(chafe, remap(cloud, 0.322, 0.596))
-
-    # Wear on the high side of guards, hand rails and walked edges.
-    polish = mul(cap, add(0.35, mul(upper, 0.65)))
-    polish = maximum(polish, mul(rub, mul(upper, 0.76)))
-    polish = maximum(polish, mul(walking, 0.84))
-    polish = mul(polish, remap(cloud, 0.284, 0.635))
-
-    near_weld = mul(weld_halo, remap(decay, 0.38, 0.68))
-    atmospheric = mul(remap(cloud, 0.54, 0.720),
-                      remap(decay, 0.485, 0.668))
-    edge_rust = mul(maximum(maximum(exposed, bracket), patch),
-                    remap(decay, 0.454, 0.691))
-    rust_seed = maximum(
-        maximum(mul(atmospheric, 0.69), mul(near_weld, 0.76)),
-        maximum(mul(edge_rust, 0.77), mul(streaks, 0.9))
+    repair_color = (
+        rgba(0.103, 0.127, 0.129) if deck
+        else rgba(0.014, 0.026, 0.033)
     )
-    rust_seed = maximum(rust_seed, mul(chafe, 0.68))
-    rust_seed = mul(rust_seed, weather_gate)
-    rust_seed = mul(rust_seed, sub(1.0, mul(anti, 0.63)))
+    base = color_mix(mul(repair, 0.67), base, repair_color,
+                     "Isolated repainted panels")
 
-    rust = remap(add(mul(rust_seed, 0.81),
-                     mul(grain, 0.38)), 0.484, 0.739, "Exposed scale")
-    rust = mul(rust, inv(rubber))
-    rust_light = color_mix(
-        decay, rgba(0.109, 0.029, 0.009),
-        rgba(0.353, 0.109, 0.028)
+    # Gravity-constrained rust sources.
+    # Each run starts at a real fitting, narrows towards its lower end
+    # and terminates at an independently varying distance.
+    drift = add(
+        mul(sub(runoff, 0.5), 0.038),
+        mul(sub(thin_runs, 0.5), 0.013)
+    )
+    warped_s = add(s, drift)
+    warped_x = add(x, mul(sub(runoff, 0.5), 0.041))
+
+    def falling_run(distance, top, length, width, label):
+        drop = sub(top, z)
+        varied_length = mul(length, add(0.37, mul(run_length, 1.25)))
+        progress = sat(div(drop, varied_length))
+        taper = add(0.125, mul(0.875, inv(progress)))
+        radius = mul(width, mul(taper, add(0.65, mul(runoff, 0.70))))
+        core = inv(remap(distance, mul(radius, 0.07), radius, label))
+        wash = inv(remap(distance, mul(radius, 0.34), mul(radius, 2.35)))
+        start = remap(drop, -0.012, 0.029)
+        end = inv(remap(progress, 0.66, 1.0))
+        path = mul(start, end)
+        broken_core = mul(core, add(0.26, mul(thin_runs, 0.91)))
+        return mul(path, maximum(broken_core, mul(wash, 0.26)))
+
+    drains = nearest(warped_s, [3.45, 7.86, 12.57, 17.03, 25.06])
+    extra_drain = add(absolute(sub(warped_s, 22.30)),
+                      mul(starboard, 10.0))
+    drains = minimum(drains, extra_drain)
+
+    # Dark discharge beneath freeing-port lower corners.
+    drain_corners = absolute(sub(drains, 0.298))
+    drain_stain = maximum(
+        falling_run(drain_corners, 0.258, 1.14, 0.076,
+                    "Scupper corner runs"),
+        mul(falling_run(drains, 0.237, 0.97, 0.204,
+                        "Dirty scupper wash"), 0.48)
+    )
+
+    hanger_centers = [
+        1.86, 2.46, 10.22, 10.82,
+        15.15, 15.75, 23.35, 23.95
+    ]
+    hanger_dist = nearest(warped_s, hanger_centers)
+    hanger_run = falling_run(
+        hanger_dist, 0.046, 1.16, 0.067, "Tyre keeper and post runoff"
+    )
+
+    hawse_dist = nearest(warped_s, hawse_centers)
+    hawse_run = maximum(
+        falling_run(hawse_dist, 1.337, 1.59, 0.081,
+                    "Anchor chain rust run"),
+        mul(falling_run(absolute(sub(hawse_dist, 0.157)),
+                        1.382, 0.93, 0.042,
+                        "Hawse shoulder runoff"), 0.76)
+    )
+
+    rail_dist = nearest(warped_s, standard_stations)
+    rail_run = falling_run(
+        rail_dist, 2.381, 0.77, 0.039, "Forecastle stay runoff"
+    )
+
+    stern_dist = nearest(warped_x, [-3.21, 3.33])
+    stern_run = mul(
+        falling_run(stern_dist, -0.106, 1.32, 0.074,
+                    "Transom post runoff"), transom
+    )
+
+    # The tyre scrapes track the individual hanging heights.
+    tyre_ring_distance = None
+    tyre_contact = None
+    keeper_run = None
+    tyre_bead_distance = None
+
+    for cs, cz, post_z, post_h in fender_positions:
+        du = sub(s, cs)
+        dv = sub(z, cz)
+        r = distance2(du, dv)
+        ring_dist = absolute(sub(r, 0.482))
+        contact = inv(remap(r, 0.429, 0.716))
+        bead_dist = minimum(absolute(sub(r, 0.366)),
+                            absolute(sub(r, 0.461)))
+
+        current_keeper = falling_run(
+            absolute(sub(absolute(sub(warped_s, cs)), 0.30)),
+            cz + 0.344, 0.70, 0.045, "Captive tyre hardware"
+        )
+        if tyre_ring_distance is None:
+            tyre_ring_distance = ring_dist
+            tyre_contact = contact
+            keeper_run = current_keeper
+            tyre_bead_distance = bead_dist
+        else:
+            tyre_ring_distance = minimum(tyre_ring_distance, ring_dist)
+            tyre_contact = maximum(tyre_contact, contact)
+            keeper_run = maximum(keeper_run, current_keeper)
+            tyre_bead_distance = minimum(tyre_bead_distance, bead_dist)
+
+    fitting_run = max_many(
+        drain_stain,
+        hanger_run,
+        hawse_run,
+        mul(rail_run, 0.69),
+        keeper_run
+    )
+
+    fitting_run = mul(fitting_run, mul(side, vertical))
+    fitting_run = maximum(fitting_run, stern_run)
+    fitting_run = mul(fitting_run, mul(weather, nonrubber))
+    fitting_run = mul(fitting_run, sub(1.0, mul(repair, 0.82)))
+
+    # General weld runoff is confined to the lower side of the seam.
+    # Broad intact fields between seams receive no random rust mask.
+    seam_below = max_many(
+        window(z, -0.529, -0.177, 0.029),
+        window(z, 0.707, 1.016, 0.028),
+        window(z, 1.938, 2.304, 0.029),
+        window(z, -1.945, -1.578, 0.030)
+    )
+
+    vertical_butt = mul(
+        inv(remap(butt, 0.003, 0.039)),
+        mul(vertical_plate, remap(runoff, 0.50, 0.70))
+    )
+    seam_stain = mul(
+        mul(seam_below, vertical_plate),
+        mul(remap(thin_runs, 0.569, 0.710),
+            remap(chalk, 0.525, 0.675))
+    )
+    seam_stain = mul(maximum(seam_stain, vertical_butt), weather)
+
+    # Wear from crab pots, wire, nets and the swinging tyres.
+    work_zone = mul(
+        window(s, 1.06, 26.27, 0.62),
+        window(z, -1.045, 0.192, 0.15)
+    )
+    working_side = add(0.39, mul(starboard, 0.61))
+    pot_chafe = mul(mul(work_zone, working_side), side)
+    pot_chafe = mul(
+        pot_chafe,
+        mul(remap(scuff_noise, 0.576, 0.732),
+            remap(cloud, 0.419, 0.646))
+    )
+
+    tyre_contact = mul(tyre_contact, mul(side, nonrubber))
+    ring_scour = mul(
+        inv(remap(tyre_ring_distance, 0.027, 0.181)),
+        tyre_contact
+    )
+    ring_scour = mul(
+        ring_scour,
+        maximum(remap(decay, 0.393, 0.654),
+                mul(remap(scuff_noise, 0.475, 0.694), 0.81))
+    )
+
+    chafe = mul(maximum(pot_chafe, ring_scour), weather)
+    chafe = mul(chafe, nonrubber)
+
+    # Corrosion is seeded only at physical sources.
+    edge_source = mul(
+        mul(edge, max_many(fittings, patch, bracket)),
+        remap(cloud, 0.423, 0.659)
+    )
+    foot_source = mul(
+        dirt, mul(max_many(bracket, collar, fastener, keeper, patch),
+                  remap(decay, 0.407, 0.682))
+    )
+    joint_source = mul(
+        maximum(mul(weld_halo, 0.74), toe),
+        mul(remap(chalk, 0.467, 0.657),
+            remap(decay, 0.390, 0.681))
+    )
+    bolt_source = mul(fastener, remap(cloud, 0.330, 0.692))
+    chafe_source = mul(chafe, remap(grain, 0.416, 0.664))
+
+    source = max_many(
+        mul(edge_source, 0.83),
+        mul(foot_source, 0.93),
+        mul(joint_source, 0.92),
+        mul(bolt_source, 0.77),
+        mul(chafe_source, 0.72),
+        mul(fitting_run, 0.89),
+        mul(seam_stain, 0.61)
+    )
+
+    source = mul(source, weather)
+    source = mul(source, nonrubber)
+    source = mul(source, sub(1.0, mul(anti, 0.67)))
+    source = mul(source, sub(1.0, mul(repair, 0.86)))
+
+    corrosion_breakup = add(mul(decay, 0.65), mul(grain, 0.35))
+    oxidation = mul(
+        source, remap(corrosion_breakup, 0.292, 0.632)
+    )
+    rust = remap(oxidation, 0.181, 0.656, "Broken iron oxide at joints")
+    primer = mul(
+        remap(source, 0.126, 0.436),
+        inv(mul(rust, 0.93))
+    )
+
+    rust_body = color_mix(
+        decay, rgba(0.049, 0.013, 0.005),
+        rgba(0.218, 0.060, 0.015)
     )
     rust_color = color_mix(
-        grain, rgba(0.049, 0.014, 0.006), rust_light
+        mul(grain, 0.73), rust_body,
+        rgba(0.321, 0.095, 0.027)
     )
 
-    base = color_mix(mul(streaks, 0.47), base,
-                     rgba(0.151, 0.044, 0.011),
-                     "Rust bleed below fixtures")
-    primer = mul(remap(add(rust_seed, mul(fine, 0.29)),
-                       0.510, 0.695), inv(rust))
-    primer = mul(primer, weather_gate)
-    base = color_mix(mul(primer, 0.62), base,
-                     rgba(0.184, 0.068, 0.027))
-    base = color_mix(rust, base, rust_color)
+    stain = maximum(mul(fitting_run, 0.81), mul(seam_stain, 0.40))
+    stain_color = color_mix(
+        runoff, rgba(0.054, 0.022, 0.010),
+        rgba(0.198, 0.060, 0.017)
+    )
 
-    scratch = mul(chafe, remap(scuff_noise, 0.592, 0.713))
-    bare = maximum(mul(scratch, 0.88),
-                   mul(polish, remap(grain, 0.431, 0.685)))
-    bare = maximum(bare, mul(metal_part, 0.90))
-    bare = mul(bare, inv(mul(rust, 0.86)))
-    bare = mul(bare, weather_gate)
+    base = color_mix(stain, base, stain_color,
+                     "Downward iron-bearing runoff")
+    base = color_mix(mul(primer, 0.55), base,
+                     rgba(0.139, 0.049, 0.020), "Exposed old primer")
+    base = color_mix(rust, base, rust_color, "Local oxidised steel")
+
+    # Bright metal is restricted to genuine contact surfaces.
+    hand_contact = mul(cap, mul(edge, add(0.23, mul(upper, 0.77))))
+    guard_contact = mul(rub, mul(edge, mul(upper, 0.73)))
+    chain_contact = mul(
+        collar, mul(edge, remap(absolute(sub(z, 1.54)), 0.070, 0.180))
+    )
+    boot_contact = mul(walk, mul(upper, remap(cloud, 0.415, 0.641)))
+    keeper_contact = mul(hard_metal, mul(edge, 0.61))
+
+    contact = max_many(
+        hand_contact, guard_contact, chain_contact,
+        mul(boot_contact, 0.56), keeper_contact, chafe
+    )
+    contact = mul(contact, mul(weather, nonrubber))
+    bare = mul(contact, remap(grain, 0.441, 0.657))
+    bare = mul(bare, inv(mul(rust, 0.94)))
 
     steel_color = color_mix(
-        grain, rgba(0.120, 0.135, 0.137),
-        rgba(0.345, 0.363, 0.351)
+        grain, rgba(0.115, 0.128, 0.131),
+        rgba(0.348, 0.366, 0.357)
     )
-    base = color_mix(bare, base, steel_color, "Scoured steel")
+    base = color_mix(bare, base, steel_color, "Polished working steel")
 
-    # Salt dries above the boot top and in rivulets on dark plating.
-    salt_zone = maximum(
-        mul(band(z, -0.705, 0.04, 0.56), 0.93),
-        mul(remap(z, -0.74, 0.60), 0.31)
+    # Corners retain oily dirt and condensed brine.
+    sheltered = mul(
+        dirt, add(0.31, mul(cloud, 0.69))
     )
-    salt_pattern = mul(remap(add(mul(runoff, 0.46),
-                                 mul(grain, 0.54)), 0.523, 0.684),
-                       remap(cloud, 0.353, 0.642))
-    salt = mul(mul(salt_zone, salt_pattern), weather_gate)
-    salt = mul(salt, inv(rubber))
-    base = color_mix(mul(salt, 0.36), base,
-                     rgba(0.422, 0.438, 0.394), "Dried brine")
-
-    weed = mul(water_wear, remap(boot_noise, 0.410, 0.632))
-    weed = mul(weed, remap(decay, 0.31, 0.636))
-    weed = mul(weed, inv(rubber))
-    weed_color = color_mix(
-        fine, rgba(0.019, 0.031, 0.010),
-        rgba(0.095, 0.109, 0.035)
+    near_deck = maximum(
+        band(z, 0.012, 0.023, 0.13),
+        band(z, 2.387, 0.022, 0.12)
     )
-    if not deck:
-        base = color_mix(mul(weed, 0.89), base, weed_color,
-                         "Intertidal slime and weed")
+    mud = maximum(
+        mul(sheltered, 0.83),
+        mul(mul(near_deck, vertical), remap(cloud, 0.38, 0.69))
+    )
+    mud = mul(mud, mul(weather, nonrubber))
 
     if deck:
-        filth = mul(remap(cloud, 0.417, 0.651),
-                    remap(runoff, 0.329, 0.636))
-        filth = maximum(mul(filth, 0.70), mul(recess, 0.68))
-        filth = maximum(filth, mul(bracket, mul(decay, 0.61)))
-        base = color_mix(mul(filth, 0.64), base,
-                         rgba(0.030, 0.034, 0.024),
-                         "Deck oil, mud and fish residue")
-        base = color_mix(mul(walking, mul(scuff_noise, 0.24)),
-                         base, rgba(0.228, 0.235, 0.223))
+        mud = maximum(mud, mul(recess, 0.62))
+        grease = mul(
+            mul(walk, remap(chalk, 0.467, 0.652)),
+            remap(runoff, 0.408, 0.666)
+        )
+        mud = maximum(mud, mul(grease, 0.72))
 
-    # Black rubber with oxidised sidewalls and directional tread wear.
-    tire_grain = noise(vector_scale(obj, (13.0, 3.7, 3.7)),
-                       4.6, 3.3, 0.69, 0.10, "Vulcanised rubber")
-    tire_color = color_mix(
-        tire_grain, rgba(0.0042, 0.0051, 0.0055),
-        rgba(0.023, 0.027, 0.026)
+    base = color_mix(
+        mul(mud, 0.62), base,
+        rgba(0.014, 0.019, 0.016), "Oil, mud and grime in corners"
     )
-    tire_sidewall = remap(nx, 0.52, 0.98)
+
+    salt_zone = max_many(
+        mul(band(z, -0.741, 0.041, 0.40), 0.94),
+        mul(sheltered, 0.72),
+        mul(near_deck, 0.43),
+        mul(weld_halo, 0.31)
+    )
+    salt_pattern = mul(
+        remap(add(mul(runoff, 0.52), mul(grain, 0.48)),
+              0.534, 0.690),
+        remap(chalk, 0.354, 0.626)
+    )
+    salt = mul(salt_zone, salt_pattern)
+    salt = mul(salt, mul(weather, nonrubber))
+    salt = mul(salt, inv(mul(anti, 0.90)))
+
+    base = color_mix(
+        mul(salt, 0.31), base,
+        rgba(0.386, 0.405, 0.368), "Dried brine in sheltered seams"
+    )
+
+    # Separate irregular wet meniscus, accumulated scum and weed.
+    scum_level = add(
+        level, add(mul(sub(macro, 0.5), 0.129),
+                   mul(sub(boot_noise, 0.5), 0.042))
+    )
+    meniscus = band(scum_level, -1.060, 0.012, 0.045)
+    intertidal = band(scum_level, -1.08, 0.096, 0.205)
+    weed = mul(
+        intertidal,
+        mul(remap(boot_noise, 0.384, 0.623),
+            remap(decay, 0.342, 0.630))
+    )
+    weed = mul(weed, nonrubber)
+
+    scum = mul(
+        maximum(mul(meniscus, 0.85), mul(intertidal, 0.42)),
+        remap(cloud, 0.31, 0.635)
+    )
+    scum = mul(scum, nonrubber)
+
+    if not deck:
+        weed_color = color_mix(
+            boot_noise, rgba(0.013, 0.024, 0.009),
+            rgba(0.079, 0.096, 0.027)
+        )
+        base = color_mix(mul(scum, 0.72), base,
+                         rgba(0.052, 0.057, 0.028),
+                         "Irregular waterline scum")
+        base = color_mix(mul(weed, 0.88), base, weed_color,
+                         "Thin intertidal growth")
+
+    # Vulcanised tyre carcasses. Sidewall beads and fine cracking are
+    # represented in relief, keeping the geometric budget on curvature.
+    tire_grain = noise(
+        vector_scale(obj, (10.2, 4.1, 4.1)),
+        4.1, 3.6, 0.70, 0.13, "Weathered rubber"
+    )
+    tire_sidewall = remap(nx, 0.50, 0.97)
+    bead = mul(inv(remap(tyre_bead_distance, 0.0024, 0.0081)),
+               tire_sidewall)
+    tire_cracks = mul(
+        remap(tire_grain, 0.626, 0.749),
+        remap(cloud, 0.428, 0.643)
+    )
+
     tire_color = color_mix(
-        mul(tire_sidewall, mul(cloud, 0.49)), tire_color,
-        rgba(0.037, 0.039, 0.035)
+        tire_grain, rgba(0.0038, 0.0046, 0.0049),
+        rgba(0.019, 0.022, 0.021)
     )
     tire_color = color_mix(
-        mul(remap(grain, 0.610, 0.757), 0.30),
-        tire_color, rgba(0.097, 0.098, 0.084)
+        mul(tire_sidewall, mul(chalk, 0.44)),
+        tire_color, rgba(0.035, 0.037, 0.033)
     )
+    tire_color = color_mix(mul(tire_cracks, 0.40), tire_color,
+                           rgba(0.003, 0.0035, 0.0035))
+    tire_color = color_mix(mul(bead, 0.18), tire_color,
+                           rgba(0.041, 0.045, 0.041))
     base = color_mix(rubber, base, tire_color)
 
-    # A controlled variation in wetness retains readable dark forms.
-    wet = maximum(mul(submerged, 0.86),
-                  mul(remap(cloud, 0.31, 0.664), 0.55))
-    wet = maximum(wet, mul(runoff, 0.35))
-    rough = add(0.425, mul(grain, 0.212))
-    rough = sub(rough, mul(wet, 0.242))
-    rough = add(rough, mul(rust, 0.293))
-    rough = add(rough, mul(salt, 0.150))
-    rough = sub(rough, mul(bare, 0.185))
-    rough = add(rough, mul(walking, 0.060))
-    rough = math_mix(rubber, rough,
-                     add(0.478, mul(tire_grain, 0.248)))
-    rough = maximum(0.155, minimum(0.925, rough))
+    # Wet enamel remains dielectric. Only actual exposed steel receives
+    # a high metallic value.
+    wet = max_many(
+        mul(submerged, 0.88),
+        mul(remap(chalk, 0.353, 0.641), 0.40),
+        mul(runoff, 0.27),
+        mul(mud, 0.52),
+        mul(fitting_run, 0.48),
+        mul(scum, 0.65)
+    )
 
-    metallic = add(0.035, mul(bare, 0.850))
-    metallic = mul(metallic, inv(mul(rust, 0.94)))
-    metallic = mul(metallic, inv(rubber))
+    rough = add(0.429, mul(grain, 0.155))
+    rough = sub(rough, mul(wet, 0.221))
+    rough = add(rough, mul(rust, 0.285))
+    rough = add(rough, mul(salt, 0.173))
+    rough = add(rough, mul(walk, 0.078))
+    rough = sub(rough, mul(bare, 0.193))
+    rough = sub(rough, mul(repair, 0.037))
+    rough = blend(rubber, rough, add(0.478, mul(tire_grain, 0.232)))
+    rough = maximum(0.158, minimum(0.925, rough))
+
+    metallic = mul(bare, 0.92)
+    metallic = mul(metallic, inv(mul(rust, 0.98)))
+    metallic = mul(metallic, nonrubber)
     metallic = sat(metallic)
 
-    # Metric-scale surface relief, baked through the BSDF normal input.
-    height = mul(weld, 0.0046)
+    # All fine fabrication detail is confined to the baked normal.
+    # Weld crowns, weld toes and frame hollows are measured in metres.
+    weld_ripple = add(0.82, mul(grain, 0.36))
+    height = mul(mul(weld, 0.0048), weld_ripple)
     height = add(height, mul(weld_halo, 0.00065))
-    height = add(height, mul(dish, 0.0028))
-    height = add(height, mul(sub(grain, 0.5), 0.00122))
-    height = add(height, mul(sub(fine, 0.5), 0.00057))
-    height = add(height, mul(rust, mul(decay, 0.00275)))
-    height = add(height, mul(salt, 0.00075))
-    height = add(height, mul(weed, 0.00172))
-    height = sub(height, mul(scratch, 0.00096))
-    height = add(height, mul(walking, mul(fine, 0.00115)))
-    height = math_mix(rubber, height,
-                      mul(sub(tire_grain, 0.5), 0.0022))
+    height = sub(height, mul(toe, 0.00062))
+    height = sub(height, dish)
+    height = add(height, mul(sub(grain, 0.5), 0.00073))
+    height = add(height, mul(sub(fine, 0.5), 0.00038))
+    height = add(height, mul(rust, mul(decay, 0.00265)))
+    height = add(height, mul(salt, 0.00058))
+    height = add(height, mul(weed, 0.00132))
+    height = sub(height, mul(chafe, 0.00092))
+    height = add(height, mul(walk, mul(fine, 0.00096)))
+    height = mul(height, sub(1.0, mul(decal, 0.91)))
 
-    bump = node("ShaderNodeBump", "Baked welds, rolled paint and scale")
-    bump.inputs['Strength'].default_value = 0.74
+    tire_height = add(
+        mul(sub(tire_grain, 0.5), 0.00165),
+        mul(bead, 0.00185)
+    )
+    tire_height = sub(tire_height, mul(tire_cracks, 0.00116))
+    height = blend(rubber, height, tire_height)
+
+    bump = node("ShaderNodeBump", "Plate dish, welds and coating relief")
+    bump.inputs['Strength'].default_value = 0.79
     bump.inputs['Distance'].default_value = 1.0
     assign(bump.inputs['Height'], height)
 
-    bsdf = node("ShaderNodeBsdfPrincipled", "Marine steel and enamel")
+    bsdf = node("ShaderNodeBsdfPrincipled", "Marine enamel and worn steel")
     assign(bsdf.inputs['Base Color'], base)
     assign(bsdf.inputs['Metallic'], metallic)
     assign(bsdf.inputs['Roughness'], rough)
     assign(bsdf.inputs['Normal'], bump.outputs['Normal'])
 
     output = node("ShaderNodeOutputMaterial")
-    links.new(bsdf.outputs['BSDF'], output.inputs['Surface'])
+    assign(output.inputs['Surface'], bsdf.outputs['BSDF'])
 
-    # Arrange the dependency graph without an editor or UI context.
-    depth_cache = {}
-
-    def graph_depth(n):
-        key = n.as_pointer()
-        if key in depth_cache:
-            return depth_cache[key]
-        depth_cache[key] = 0
-        depth = 0
-        for socket in n.inputs:
-            for link in socket.links:
-                depth = max(depth, graph_depth(link.from_node) + 1)
-        depth_cache[key] = depth
-        return depth
-
-    max_depth = graph_depth(output)
+    # Arrange the dependency graph without a window or editor context.
+    max_depth = max(depths.values())
     for n in nodes:
-        column = graph_depth(n)
-        row = layout.get(column, 0)
-        n.location = ((column - max_depth) * 225, -row * 205)
-        layout[column] = row + 1
+        column = depths.get(n.as_pointer(), 0)
+        row = columns.get(column, 0)
+        n.location = ((column - max_depth) * 225, -row * 215)
+        columns[column] = row + 1
 
     return mat
 
 
-shell_material = create_material("Shell", False)
-deck_material = create_material("Deck", True)
-
-
-# Orient each closed fabrication independently. This also handles mirrored
-# parts and the through-bores without relying on viewport normal operators.
+# Every individual fabrication is a closed manifold. Establish consistent
+# winding by edge adjacency and choose outward orientation by signed volume.
 def orient_closed_components():
     edge_use = {}
+
     for fi, polygon in enumerate(faces):
         for a, b in zip(polygon, polygon[1:] + polygon[:1]):
             key = (min(a, b), max(a, b))
             edge_use.setdefault(key, []).append((fi, a == key[0]))
 
     adjacency = [[] for _ in faces]
+
     for key, uses in edge_use.items():
         if len(uses) != 2:
-            raise RuntimeError("Non-manifold fabrication edge: " + str(key))
+            raise RuntimeError("Non-manifold fabrication edge " + str(key))
         (a, da), (b, db) = uses
         parity = da == db
         adjacency[a].append((b, parity))
         adjacency[b].append((a, parity))
 
     state = [None] * len(faces)
+    positions = [Vector(p) for p in verts]
+
     for start in range(len(faces)):
         if state[start] is not None:
             continue
+
         stack = [start]
         state[start] = False
         component = []
+
         while stack:
             current = stack.pop()
             component.append(current)
@@ -1477,18 +2063,23 @@ def orient_closed_components():
                     state[other] = desired
                     stack.append(other)
                 elif state[other] != desired:
-                    raise RuntimeError("Inconsistent shell winding")
+                    raise RuntimeError("Inconsistent fabrication winding")
 
-        origin = Vector(verts[faces[component[0]][0]])
+        origin = positions[faces[component[0]][0]]
         volume6 = 0.0
+
         for fi in component:
             polygon = faces[fi]
-            a = Vector(verts[polygon[0]]) - origin
-            sign = -1.0 if state[fi] else 1.0
+            a = positions[polygon[0]] - origin
+            winding = -1.0 if state[fi] else 1.0
+
             for k in range(1, len(polygon) - 1):
-                b = Vector(verts[polygon[k]]) - origin
-                c = Vector(verts[polygon[k + 1]]) - origin
-                volume6 += sign * a.dot(b.cross(c))
+                b = positions[polygon[k]] - origin
+                c = positions[polygon[k + 1]] - origin
+                volume6 += winding * a.dot(b.cross(c))
+
+        if abs(volume6) < 1.0e-12:
+            raise RuntimeError("Zero-volume fabrication")
 
         reverse_component = volume6 < 0.0
         for fi in component:
@@ -1501,21 +2092,34 @@ orient_closed_components()
 if tri_count() > 30000:
     raise RuntimeError("NorthboundHull exceeds the triangle limit")
 
+shell_material = create_material("Shell", False)
+deck_material = create_material("Deck", True)
+
+# One still mesh, one shared texture allocation and two material slots.
 mesh = bpy.data.meshes.new("NorthboundHull")
 mesh.materials.append(shell_material)
 mesh.materials.append(deck_material)
 
 bm = bmesh.new()
-bm_verts = [bm.verts.new(p) for p in verts]
-bm.verts.ensure_lookup_table()
 
 detail_layer = bm.faces.layers.float.new("detail")
 finish_layer = bm.faces.layers.float.new("finish")
+edge_layer = bm.verts.layers.float.new("edge_wear")
+dirt_layer = bm.verts.layers.float.new("dirt_trap")
+
+bm_verts = []
+for p, (edge_value, dirt_value) in zip(verts, vertex_data):
+    v = bm.verts.new(p)
+    v[edge_layer] = edge_value
+    v[dirt_layer] = dirt_value
+    bm_verts.append(v)
+
+bm.verts.ensure_lookup_table()
 
 for ids, settings in zip(faces, face_data):
-    mat, detail, finish, smooth = settings
+    mat_index, detail, finish, smooth = settings
     f = bm.faces.new([bm_verts[i] for i in ids])
-    f.material_index = mat
+    f.material_index = mat_index
     f[detail_layer] = detail
     f[finish_layer] = finish
     f.smooth = smooth
@@ -1524,30 +2128,48 @@ bm.normal_update()
 
 for e in bm.edges:
     if not e.is_manifold:
-        e.smooth = False
-        continue
+        raise RuntimeError("Open edge in finished hull")
+
     f0, f1 = e.link_faces
+    finish0 = int(round(f0[finish_layer]))
+    finish1 = int(round(f1[finish_layer]))
+
     if not f0.smooth or not f1.smooth:
         e.smooth = False
     elif f0.material_index != f1.material_index:
         e.smooth = False
     else:
-        threshold = math.radians(51.0)
-        if (int(round(f0[finish_layer])) == RUBBER and
-                int(round(f1[finish_layer])) == RUBBER):
-            threshold = math.radians(67.0)
+        threshold = math.radians(49.0)
+
+        if finish0 == RUBBER and finish1 == RUBBER:
+            threshold = math.radians(72.0)
+        elif finish0 == COLLAR and finish1 == COLLAR:
+            threshold = math.radians(60.0)
+        elif finish0 == CAP and finish1 == CAP:
+            threshold = math.radians(58.0)
+        elif finish0 == FASTENER or finish1 == FASTENER:
+            threshold = math.radians(35.0)
+
         e.smooth = e.calc_face_angle(0.0) < threshold
 
 bm.to_mesh(mesh)
 bm.free()
+
 mesh.update()
 mesh.calc_loop_triangles()
 
 if len(mesh.loop_triangles) > 30000:
     raise RuntimeError("Final triangulated hull exceeds 30000 triangles")
 
+detail_attribute = mesh.attributes.get("detail")
+if (detail_attribute is None or
+        detail_attribute.domain != 'FACE' or
+        detail_attribute.data_type != 'FLOAT'):
+    raise RuntimeError("Missing face-domain detail attribute")
+
 hull = bpy.data.objects.new("NorthboundHull", mesh)
 bpy.context.scene.collection.objects.link(hull)
+
 hull.location = (0.0, 0.0, 0.0)
 hull.rotation_euler = (0.0, 0.0, 0.0)
 hull.scale = (1.0, 1.0, 1.0)
