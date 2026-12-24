@@ -33,6 +33,7 @@ namespace Minnow
             bool pilot=self.Mode==Mode.Helm && latest.Pilot==Me;
             if(wheel)layout.Reserve(new Box(w/2-224,h/2-90,448,180));
             else if(clearing)layout.Reserve(new Box(w/2-RepairDial.Width/2,h/2-RepairDial.Height+10,RepairDial.Width,RepairDial.Height+90));
+            else if(tuning)layout.Reserve(new Box(w/2-210,h/2-200,590,440));
             else layout.Reserve(new Box(w/2-25,h/2-25,50,50)); // 0.9.6 charge arc
             if(focus && !menu)
             {
@@ -100,7 +101,7 @@ namespace Minnow
                 }
                 if(!focus && !wheel)
                 {
-                    if(!pilot && self.Mode!=Mode.Ghost && !clearing)
+                    if(!pilot && self.Mode!=Mode.Ghost && !clearing && !tuning)
                     {
                         Solid(w/2-3,h/2-3,6,6,deep);
                         Solid(w/2-2,h/2-2,4,4,paper);
@@ -111,9 +112,10 @@ namespace Minnow
                     if(dock==null && !rescue && !sealing)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
+                    if(dock==null && !rescue && !sealing)hint=TuneHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=JunkHint(self,hint);
                     if(self.Mode==Mode.Ski)hint=SkiHint(self,w);
-                    hint=LookoutHint(self,hint);
+                    TuneHud(w,h);hint=LookoutHint(self,hint);
                     if(sealing && !rescue)DrawRepairs(self,w,h);
                     bool drawn=ActionHint(hint,progress);
                     if(drawn && pilot && wheelSince<0 && hint==Watch.Steering) // Only a lesson that was really shown counts.

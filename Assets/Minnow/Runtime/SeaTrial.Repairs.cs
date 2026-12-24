@@ -62,11 +62,7 @@ namespace Minnow
                 k.wKey.isPressed || k.aKey.isPressed || k.sKey.isPressed || k.dKey.isPressed;
             if(mouse==null || leave || !CanClear(self)){clearing=false;return leave;}
             hook=Mathf.Clamp(hook+mouse.delta.ReadValue().x*sensitivity*.5f,0,Weed.Steps);
-            // Ease the view onto the strainer.
-            var to=Quaternion.Inverse(view.hull.rotation)*(service.Root.TransformPoint(0,.026f,0)-eyes.transform.position);
-            float flat=new Vector2(to.x,to.z).magnitude,ease=1-Mathf.Exp(-9*Time.deltaTime);
-            if(flat>.15f)yaw=Mathf.Repeat(Mathf.LerpAngle(yaw,Mathf.Atan2(to.x,to.z)*Mathf.Rad2Deg,ease),360);
-            pitch=Mathf.Lerp(pitch,Mathf.Clamp(Mathf.Atan2(-to.y,flat)*Mathf.Rad2Deg,-83,83),ease);
+            FaceService(service.Root.TransformPoint(0,.026f,0)); // Onto the strainer.
             int now=latest.Panel.Clear,strand=Weed.Strand(now); // now: progress. strand: strands already out.
             bool pulling=mouse.leftButton.isPressed;
             if(now>seenClear)movedAt=Time.unscaledTime;
@@ -103,6 +99,8 @@ namespace Minnow
                 cmd.X=cmd.Z=0;cmd.Keys=pull?Buttons.Work:0;
                 return;
             }
+            if(tuning){Tuning.Pack(ref cmd,hands);return;}
+            if(Time.unscaledTime<settled){cmd.X=0;cmd.Z=Mathf.Max(0,cmd.Z);} // W still walks: it is not one of the game's keys.
             if(SealSide(self)==0)return;
             cmd.Panel=(byte)(aimedBolt<0?0:Plate.First+aimedBolt);
             cmd.Keys&=~Buttons.Reel;

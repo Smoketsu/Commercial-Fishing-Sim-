@@ -50,7 +50,7 @@ The host decides everything. Guests send only "ask" or their pick. The host send
 | `slapHeard` | yes or no | The slap of this round has sounded |
 | `playSign`, `playReach`, `playWay`, `playPalm` | one frame | What `CrewFigure.Play` was given |
 | `Sailor.Thrown` | 1 | In port: flying from a slap, so the player cannot steer until they land |
-| `Protocol` | 326, commercial 327, test company 330 | Network versions. Everybody needs the same build |
+| `Protocol` | 336, commercial 337, test company 340 | Network versions. Everybody needs the same build |
 
 ## Tests
 

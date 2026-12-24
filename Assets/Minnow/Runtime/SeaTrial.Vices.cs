@@ -40,7 +40,7 @@ namespace Minnow
         float ViceAge=>Time.unscaledTime-viceReceived;                       // Seconds since it arrived.
         float DiceAge=>(Vices.Show-Vice.Game.Left)*Motor.Dt+ViceAge;         // Seconds since the dice were thrown.
         // Can this player use the break menu? Not at a repair, nor while a round of rock paper scissors needs the number keys.
-        bool ViceFree(Sailor s)=>!clearing && SealSide(s)==0 && !(slapSeen.Has(s.Id) && slapSeen.Phase!=SlapPhase.Asked) && Vices.Free(s,latest.Box.Owner,latest.Line.User,latest.Fishing.Busy(s.Id));
+        bool ViceFree(Sailor s)=>!clearing && !tuning && SealSide(s)==0 && !(slapSeen.Has(s.Id) && slapSeen.Phase!=SlapPhase.Asked) && Vices.Free(s,latest.Box.Owner,latest.Line.User,latest.Fishing.Busy(s.Id));
 
         void RemoveVices()
         {
