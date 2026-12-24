@@ -307,7 +307,7 @@ namespace Minnow
                 }
                 sim.BuyerQuay=company!=null;
                 RunBoard();
-                StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowSquid(company!=null && company.Left<=1);StowTuna(company!=null && company.Left<=1);StowShip();
+                StowLine(false);StowHaul(false);StowSquid(false);StowTuna(false);StowShip(); // Full boxes only. StowLast closes part-full ones once the day is over.
                 FreezeTrip();
                 sim.Tick(commands,previous,pose,ocean);
                 StepJunk(previous,pose);
