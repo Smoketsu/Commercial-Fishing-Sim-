@@ -1,0 +1,15 @@
+{
+  "requests": [],
+  "what": "The light long-tailed duck for the distance: body, LeftWing, RightWing and Sitting, 496 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished LongTailedDuck, no Astra request. Run with .0018 as the third value, so the thin tail stays.",
+  "made": "The light long-tailed duck for the distance: body, LeftWing, RightWing and Sitting, 496 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished LongTailedDuck, no Astra request. Run with .0018 as the third value, so the thin tail stays.",
+  "tris": 510,
+  "stats": {
+    "triangles": 496,
+    "parts": {
+      "body": 158,
+      "LeftWing": 70,
+      "RightWing": 70,
+      "Sitting": 198
+    }
+  }
+}

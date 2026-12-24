@@ -61,7 +61,7 @@ LobsterTrap, RoundBuoy, ShrimpScoop and RodReel are not placed in a scene yet, n
 | --- | --- |
 | 2048 | BaitTable, BrailScoop, CodEnd, CrabPot, DeckPusher, FishHatch, HarbourSeal, HatchCover, HaulerStand, HelmDash, HelmOverhead, HeronCanopy, HeronLine, HeronPackTable, JunkCrate, KingCrab, LandingWell, Lighthouse, LineCod, LineControlBox, LineTub, LiveMackerel, MenuBuoy, MinkeWhale, MossBoat, NetBoom, NetWinchFrame, OilskinSleeve, PotTable, PotTableBed, PowerBoard, QuayCrane, QuayDeckA, QuayDeckB, QuayGableCold, QuayGableNorth, QuayGableSouth, QuayNameBoard, QuayWallNorth, QuayWallSouth, RodReel, ShipChartTable, ShipCrane, ShipDinette, ShipEngineEnd, ShipGalley, ShipHauler, ShipRack, SortingTable |
 | 512 | BreakerSet, CrabBasket, DieBone, DieRed, GrapnelHook, HelmClutch, HelmThrottle, HeronFenderOrange, HeronFenderYellow, HookBlock, IceDrumBlue, IceDrumRed, IceFuelPump, IceNetPost, IntakeHook, LiveMackerelFar, LooseHerring, LooseMackerel, LooseShrimp, PotBuoy, PotMarker, PotRam, QuayFender, QuayHook, QuayHose, QuayLadder, QuayLamp, QuayPile, RepairWrench, ShipPorthole, SortButtons, SquidFar, SquidJig |
-| 256 | ArcticTernFar, BaldEagleFar, BlackBackedGullFar, Cigarette, EiderFar, GannetFar, GlaucousWingedGullFar, HeronMark, HerringGullFar, HornedPuffinFar, KittiwakeFar, NetFloat, NetFloatYellow, PotStop, PuffinFar, ReturnHandle, ReturnPipe, SignalLamp, TuftedPuffinFar, WellLatch |
+| 256 | ArcticTernFar, BaldEagleFar, BlackBackedGullFar, BlackScoterFar, Cigarette, DoubleCrestedCormorantFar, EiderFar, GannetFar, GlaucousWingedGullFar, HeronMark, HerringGullFar, HornedPuffinFar, KittiwakeFar, KittlitzsMurreletFar, LongTailedDuckFar, MurreFar, NetFloat, NetFloatYellow, PelagicCormorantFar, PotStop, PuffinFar, ReturnHandle, ReturnPipe, SignalLamp, TuftedPuffinFar, WellLatch |
 | 1024 | All others |
 
 The mask map is 1024 wide at most. The large pieces and the sleeve, which is always close to the player's eyes, looked blurred at 1024 from normal playing distance. The others did not.
@@ -75,6 +75,7 @@ The mask map is 1024 wide at most. The large pieces and the sleeve, which is alw
 - To use the API: add `--via api` and set `OPENAI_API_KEY`. The project's cloud environment already supplies the key. Requests are billed to that OpenAI account.
 - The token count is printed at the end either way.
 - `python Tools/Astra/far_crab_pot.py` makes the crab pot's simple far version, with flat see-through netting that doesn't shimmer. **Import Astra models** uses any `<Name>-Far.fbx` and `<Name>-Net.png` it finds.
+- `python Tools/Astra/far_bird.py <folder of the bird> <folder of the light copy> [step]` makes a bird's light copy for the distance: about 500 triangles, one 256 texture, same part names and pivots. `step` is the fineness of the skin in bird lengths; leave it out, or give `.0018` when a thin tail breaks off, as for LongTailedDuck. No Astra request.
 - `python Tools/Astra/test_astra.py` checks the build, textures, FBX direction and isolation without contacting OpenAI.
 
 ## Limits
