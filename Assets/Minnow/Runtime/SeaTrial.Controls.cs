@@ -243,8 +243,8 @@ namespace Minnow
             if (s.Mode==Mode.Ski)
             {
                 float swing=SkiView.Facing(s,f).eulerAngles.y-f.Heading; // From the bow to the way their rope pulls, degrees.
-                if (!riding) {yaw=pitch=0;skiSwing=swing;} // Towards the boat, so A and D are the right way round.
-                yaw=Mathf.Repeat(yaw+Mathf.DeltaAngle(skiSwing,swing),360); // The view turns with the rider, so the rope and hands stay in it.
+                if (!riding) {yaw=Mathf.Repeat(swing,360);pitch=0;skiSwing=swing;} // Towards the boat, so A and D are the right way round.
+                if (s.Rescue==0) yaw=Mathf.Repeat(yaw+Mathf.DeltaAngle(skiSwing,swing),360); // The view turns with the rider, so the rope and hands stay in it. Not while they are reeled in: close to the boat a small step is a big turn.
                 skiSwing=swing;
             }
             if (s.Mode==Mode.Trail && !trailing) {yaw=180;pitch=TrailPitch;} // Over the stern.
