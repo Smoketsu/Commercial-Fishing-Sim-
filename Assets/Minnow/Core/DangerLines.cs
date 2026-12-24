@@ -69,10 +69,10 @@ namespace Minnow
         }
         /// <summary>
         /// The line about weed in the intake: the next thing to do. open: the hatch is open. busy: somebody has the hook,
-        /// you or a crewmate. left: strands still in the strainer.
+        /// you or a crewmate. left: strands still in the strainer. The bigger boats have no hatch.
         /// </summary>
         public void Intake(bool open,bool busy,int left)=>Add(DangerKind.Engine,Urgency.Soon,"Weed in the intake: "+
-            (!open?"open the hatch":!busy?"clear it at the hatch":left==1?"one strand left":left+" strands left"));
+            (!open?"open the hatch":!busy?Deck.Big?"clear it in the engine room":"clear it at the hatch":left==1?"one strand left":left+" strands left"));
         /// <summary>The line about shallow water. under, ahead: metres below the keel here and the least on this course.</summary>
         public void Depth(float under,float ahead)
         {
