@@ -264,9 +264,10 @@ namespace Minnow
             var tilt=Tilt(s,f);
             Vector3 up=s.Local ? f.Rotation.U()*Vector3.up : Vector3.up;
             bool standing=(s.Mode==Mode.Helm || s.Afoot) && s.Duck==0;
-            float target=clearing || tuning || kneeling ? KneelEye:standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
+            float target=tuning || kneeling ? KneelEye:standing ? Deck.Eye(view.heightTrial) : s.Height-.15f;
             eyeHeight=Mathf.MoveTowards(eyeHeight,target,Time.deltaTime*4.2f);
             eyes.transform.SetPositionAndRotation(s.World(f).U()+up*eyeHeight,tilt*Quaternion.Euler(pitch,yaw,0));
+            LeanIn(s,f);
             FrameFishing(s);
             GlassView(s);
         }
