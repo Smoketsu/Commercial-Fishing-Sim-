@@ -43,8 +43,8 @@ SPECIES = {
         "horn_lower": (175, 167, 126),
         "hook": (215, 190, 108),
         "hook_light": (229, 207, 140),
-        "tube": (119, 138, 146),
-        "tube_light": (154, 168, 164),
+        "tube": (156, 161, 131),
+        "tube_light": (188, 184, 141),
         "nostril": (42, 47, 46),
         "plate_seam": (77, 77, 61),
         "gape": (62, 57, 46),
@@ -172,13 +172,13 @@ SPECIES = {
         (-191.0,10.35, 35.3, 23.8, 17.3),
     ],
     "tube_profile": [
-        (-218.1, 3.70, 33.5, 28.1),
-        (-216.6, 4.70, 35.8, 27.8),
-        (-212.0, 5.15, 37.1, 28.0),
-        (-202.0, 5.65, 38.2, 29.0),
-        (-193.0, 5.90, 38.4, 30.0),
+        (-210.8, 3.30, 32.5, 27.5),
+        (-209.4, 4.30, 33.4, 27.2),
+        (-205.5, 4.75, 34.7, 27.8),
+        (-199.5, 5.20, 36.2, 28.8),
+        (-192.0, 5.60, 37.3, 30.0),
     ],
-    "nostril": (2.05, -217.80, 31.80, 1.45, 1.58),
+    "nostril": (1.65, -210.50, 31.75, 1.05, 0.80),
     "bill_seams": (-222.0, -204.0, 0.60),
 
     "foot_sections": [
@@ -861,17 +861,17 @@ def feather_material(resting=False):
     pigment_noise = g.mad(fine, 0.165, -0.0825)
 
     surround = g.invert(
-        g.ramp(g.add(forward, pigment_noise), 0.10, 1.24)
+        g.ramp(g.add(forward, pigment_noise), -0.05, 1.75)
     )
     orbit = g.invert(
-        g.ramp(g.add(orbital, pigment_noise), 0.12, 1.12)
+        g.ramp(g.add(orbital, pigment_noise), 0.02, 1.45)
     )
     side = g.ramp(g.absolute(x), 15.0, 23.0)
     surround = g.mul(surround, side)
     orbit = g.mul(orbit, side)
 
-    base = g.mix(g.mul(surround, 0.83), base, "smudge_outer")
-    base = g.mix(g.mul(orbit, 0.88), base, "smudge")
+    base = g.mix(g.mul(surround, 0.76), base, "smudge_outer")
+    base = g.mix(g.mul(orbit, 0.84), base, "smudge")
 
     height = g.mul(height, g.sub(1.0, g.mul(head, 0.63)))
     height = g.add(height, g.mad(strand, 0.29, -0.145))
@@ -1046,7 +1046,7 @@ def bill_material(tube=False):
         base = g.mix(g.ramp(broad, 0.12, 0.88), "tube", "tube_light")
 
         groove = g.invert(g.ramp(ax, 0.10, 1.12))
-        groove = g.mul(groove, g.ramp(z, 31.4, 35.5))
+        groove = g.mul(groove, g.ramp(z, 32.4, 34.6))
         base = g.mix(g.mul(groove, 0.42), base, "plate_seam")
 
         nx, ny, nz, rx, rz = S["nostril"]
