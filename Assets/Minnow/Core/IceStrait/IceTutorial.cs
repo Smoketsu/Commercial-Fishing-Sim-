@@ -18,7 +18,8 @@ namespace Minnow.Icing
             bool iced = false;                   // the ice has been put aboard
             bool Has(Tool tool) => w.IceHands.Any(h => h.Has && h.Tool == tool);
             bool Clean(int i) => iced && w.Ice.Attached[i] < IceField.Skin;
-            bool Swept() => Clean(roof) && w.Ice.Cracked[roof] == 0 && w.Ice.LooseGrams() == 0;
+            // Ice that froze on since doesn't count, or a pusher could never finish out in the spray.
+            bool Swept() => w.Ice.Cracked[roof] == 0 && w.Ice.LooseGrams() == 0;
             Func<V?> At(int i) => () => new V((float)BoatIce.Plan.Patches[i].S, (float)BoatIce.Plan.Patches[i].U, (float)BoatIce.Plan.Patches[i].F);
             Func<V?> rack = () => BoatIce.Rack + V.UnitY * Hand;
             void Help(Frame hull)

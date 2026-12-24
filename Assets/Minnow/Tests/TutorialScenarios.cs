@@ -252,8 +252,9 @@ namespace Minnow
             // Without the tool a step needs, the lesson asks for it again.
             var again=Icing.IceTutorial.Make(IcyTrip(out _));again.Step(hull);Check(again.At==0,"no mallet yet");
             l.On("Push the ice overboard");V heap=lesson.Now.Pin().Value;
+            w.Ice.Place(Array.FindIndex(Icing.BoatIce.Plan.Patches,p=>p.Id=="RF1"),5000); // Spray that froze on since. The pusher still ends the lesson.
             w.Crew[0].Board(new V(heap.X-1.05f,0,heap.Z));w.Crew[0].Yaw=90;Do(Icing.IceAct.Lower);Run(250,1);
-            Check(w.Ice.Aboard==0 && w.Ice.Imbalance==0,"all of it went over the side, "+w.Ice.Aboard);l.Done();
+            Check(w.Ice.LooseGrams()==0 && w.Ice.Aboard==5000 && w.Ice.Imbalance==0,"the loose ice went over the side, "+w.Ice.Aboard);l.Done();
         }
 
         // One player plays both repair games. First they dawdle, and the boat stays afloat.
@@ -264,7 +265,9 @@ namespace Minnow
             void Run(int ticks=1){for(int t=0;t<ticks;t++){cmd.Seq++;input[0]=cmd;w.Tick(input,hull,hull,sea);l.Step();}}
             Run(3);l.On("Open the stern hatch");Check(w.Readings.Blocked!=0,"the intake is fouled");
             w.Crew[0].Board(Deck.Hatch);w.Act(0,ActionKey.OpenHatch,hull);Run();
-            l.On("Pull out three strands");for(int t=0;t<500 && w.Readings.Blocked!=0;t++){RepairHand.Clear(ref cmd,w);Run();}
+            l.On("Pull out three strands");
+            var shut=Tutorial.Repairs(w);shut.Step(hull);Check(shut.At==1,"the hatch is open");w.HatchOpen=false;shut.Step(hull);Check(shut.At==0,"a hatch shut again brings its step back");w.HatchOpen=true;
+            for(int t=0;t<500 && w.Readings.Blocked!=0;t++){RepairHand.Clear(ref cmd,w);Run();}
             cmd.Panel=0;cmd.Keys=0;Run(10000);
             l.On("Take a patch");Check(w.Risk.End==Loss.None && !w.Risk.Water.Slow && w.Risk.Water.Holes==Bilge.Port,"three minutes later she floats, "+w.Risk.Water.Total);
             Check(w.Safety(1,SafetyAction.TakePatch,w.Crew[0].Revision,hull),"take a patch");Run();
