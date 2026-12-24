@@ -44,7 +44,8 @@ namespace Minnow
             "Puffin","PuffinFar","HerringGull","HerringGullFar","Eider","EiderFar","Gannet","GannetFar","BaldEagle","BaldEagleFar","ArcticTern","ArcticTernFar",
             "TuftedPuffin","TuftedPuffinFar","HornedPuffin","HornedPuffinFar","GlaucousWingedGull","GlaucousWingedGullFar","Kittiwake","KittiwakeFar","BlackBackedGull","BlackBackedGullFar","DoubleCrestedCormorant","PelagicCormorant",
             "LongTailedDuck","BlackScoter","Murre","KittlitzsMurrelet","DoubleCrestedCormorantFar","PelagicCormorantFar","LongTailedDuckFar","BlackScoterFar","MurreFar","KittlitzsMurreletFar","EmperorGoose","EmperorGooseFar",
-            "Fulmar","FulmarFar","ManxShearwater","ManxShearwaterFar","Harlequin","HarlequinFar","Razorbill","RazorbillFar","BlackGuillemot","BlackGuillemotFar"};
+            "Fulmar","FulmarFar","ManxShearwater","ManxShearwaterFar","Harlequin","HarlequinFar","Razorbill","RazorbillFar","BlackGuillemot","BlackGuillemotFar","GreatSkua","GreatSkuaFar",
+            "CrestedAuklet","CrestedAukletFar"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
