@@ -73,7 +73,7 @@ namespace Minnow
         }
 
         // Which part of the game takes the time, for the processor on Low and for the graphics card on Low and High. Only logs: a slow PC is no failure.
-        [UnityTest,Timeout(120000)]
+        [UnityTest,Timeout(240000)]
         public IEnumerator WhereTheTimeGoes()
         {
             if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)

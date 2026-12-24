@@ -87,9 +87,10 @@ namespace Minnow
         // size is the long half-width, m. crest is the desired highest elevation, m.
         // support is the underlying deposit elevation, m. seed selects block variation.
         // mat is the mineral key. wet selects a partly submerged block.
+        // wash gives the wet band's top at a point, m, or null for a block without a band.
         // Result indicates successful placement within the charted shore.
         bool TuffBlock(V p,V t,V f,float size,float crest,float support,
-                       int seed,string mat,bool wet)
+                       int seed,string mat,bool wet,System.Func<V,float> wash=null)
         {
             float yaw=.62f*R(seed,4100); // Plan rotation, radians.
             float tilt=(5+34*H(seed,4101))*PI/180; // Resting inclination, radians.
@@ -158,7 +159,7 @@ namespace Minnow
             void Face(V l,V r,V u)
             {
                 V outward=(l+r+u)/3-inside; // Visible face direction.
-                Tri(mat,l,r,u,outward);
+                Washed(mat,l,r,u,outward,wash);
             }
 
             for(int i=0;i<5;i++) // i is a fractured side.
@@ -244,10 +245,30 @@ namespace Minnow
                    V.Dot(cross,outward)>-.00001f && cross.Y>=-.00001f;
         }
 
+        int washSplits; // Triangles added by Washed, which the talus allowances leave out.
+
+        // s is a material key. a,b,c are corners, m. f faces out.
+        // wash gives the wet band's top at a point, m, or null for one material throughout.
+        // Draws a face with its part below the band's top in wet rock, cutting it where it crosses.
+        void Washed(string s,V a,V b,V c,V f,System.Func<V,float> wash)
+        {
+            if(wash==null){Tri(s,a,b,c,f);return;}
+            float x=a.Y-wash(a),y=b.Y-wash(b),z=c.Y-wash(c); // Corner heights above the band, m.
+            bool up=x>0,vp=y>0,wp=z>0; // Dry corner flags.
+            if(up==vp && vp==wp){Tri(up?s:Tide,a,b,c,f);return;}
+            if(vp!=up && vp!=wp){(a,b,c)=(b,c,a);(x,y,z)=(y,z,x);up=vp;} // Bring the corner that is alone on its side to a.
+            else if(wp!=up && wp!=vp){(a,b,c)=(c,a,b);(x,y,z)=(z,x,y);up=wp;}
+            V l=V.Lerp(a,b,x/(x-y)),r=V.Lerp(a,c,x/(x-z)); // Where the band's top crosses the two sides from a, m.
+            int before=triangles; // Triangle count before this face.
+            Tri(up?s:Tide,a,l,r,f);
+            Q(up?Tide:s,l,b,c,r,f);
+            washSplits+=triangles-before-1; // Empty triangles are left out, as where a corner lies on the band's top.
+        }
+
         // edge is the deposit origin, m. t,f are shore tangent and seaward units.
         // half is the deposit half-width, m. run is the available inland distance, m.
-        // grade is the resting gradient, m/m. Result is the packed talus cost, triangles.
-        int TuffCore(V edge,V t,V f,float half,float run,float grade)
+        // grade is the resting gradient, m/m. wash gives the wet band's top at a point, m.
+        void TuffCore(V edge,V t,V f,float half,float run,float grade,System.Func<V,float> wash)
         {
             float front=.075f; // Buried seaward margin, m.
             float bottom=-.24f; // Buried deposit base elevation, m.
@@ -261,17 +282,23 @@ namespace Minnow
             V r=edge+t*crown-f*run+Y*height; // Right supporting ridge, m.
             if(Outside(a)>.015f || Outside(b)>.015f ||
                Outside(c)>.015f || Outside(d)>.015f ||
-               Outside(l)>.015f || Outside(r)>.015f)return 0;
-            int before=triangles; // Triangle count before packed talus.
-            Tri(Ravine,a,b,r,Y);
-            Tri(Brown,a,r,l,Y);
-            Tri(Ravine,a,l,d,Y);
-            Tri(Brown,b,c,r,Y);
+               Outside(l)>.015f || Outside(r)>.015f)return;
+            const int strips=6; // Front strips, so that the band's edge can wander.
+            for(int i=0;i<strips;i++) // i is a front strip.
+            {
+                float u=i/(float)strips,v=(i+1f)/strips; // Strip sides, fractions.
+                V p=V.Lerp(a,b,u),q=V.Lerp(a,b,v); // Strip toes, m.
+                V x=V.Lerp(l,r,u),y=V.Lerp(l,r,v); // Strip ridges, m.
+                Washed(Ravine,p,q,y,Y,wash);
+                Washed(Brown,p,y,x,Y,wash);
+            }
+            washSplits+=2*strips-2;
+            Washed(Ravine,a,l,d,Y,wash);
+            Washed(Brown,b,c,r,Y,wash);
             Tri(Ravine,d,l,r,-f);
             Tri(Ravine,d,r,c,-f);
             Tri(Ravine,a,c,b,-Y);
             Tri(Ravine,a,d,c,-Y);
-            return triangles-before;
         }
         int shoreDetailCost; // Additional wet edging and exposed island talus, triangles.
         float[] fallCentres; // Selected island rockfall centre chainages, m.
@@ -616,8 +643,13 @@ namespace Minnow
                 int previous=31+(int)(10*H(seed,3822)); // Previous site block count.
                 int oldCost=8*previous; // Previous site triangle allowance.
                 int reserved=30*16+8-oldCost; // Additional site allowance, triangles.
-                int before=triangles; // Triangle count before this deposit.
-                TuffCore(edge,t,f,half,run,grade);
+                int before=triangles-washSplits; // Triangle count before this deposit.
+                float wash(V p) // p is a point on the deposit, m. Result is the wet band's top there, m.
+                {
+                    float s=V.Dot(p-edge,t); // Distance along the shore from the deposit's middle, m.
+                    return TuffWetHeight(edge+t*s,q+s,a.Loop);
+                }
+                TuffCore(edge,t,f,half,run,grade,wash);
 
                 for(int j=0;j<30;j++) // j is a supported deposit block.
                 {
@@ -657,13 +689,13 @@ namespace Minnow
                         crest=Min(peak,surface+.19f+.19f*H(id,4210));
                     }
                     V p=edge+t*x-f*d; // Horizontal seating point, m.
-                    string mat=wet?(local==1 || local==3?Tide:Ravine):
+                    string mat=wet?Ravine:
                                H(id,4211)>.87f?Ochre:H(id,4212)>.69f?Rust:
                                H(id,4213)>.24f?Brown:Ravine; // Weathered block mineral.
-                    TuffBlock(p,t,f,size,crest,support,id,mat,wet);
+                    TuffBlock(p,t,f,size,crest,support,id,mat,wet,wash);
                 }
 
-                int actual=triangles-before; // Completed deposit triangle count.
+                int actual=triangles-washSplits-before; // Completed deposit triangle count.
                 int retained=MinI(actual,oldCost); // Previously allocated deposit triangles.
                 shoreDetailCost+=retained;
                 talusCost+=actual-retained;
@@ -1420,6 +1452,14 @@ namespace Minnow
             float spread=1.51f+2.31f*H(seed,3604); // Deposit half-width, m.
             float run=Min(4.7f,Max(1.15f,reach*.82f)); // Available upslope run, m.
 
+            // p is a point on a fragment, m. Result is the wet band's top there, m.
+            float Wash(V p)
+            {
+                float s=V.Dot(p-a.Edge,tangent); // Distance along the shore from the interval's start, m.
+                return TuffWetHeight(a.Edge+tangent*s,a.Along+s,a.Loop);
+            }
+            System.Func<V,float> wash=a.Island?Wash:(System.Func<V,float>)null; // Only the island has the band.
+
             for(int k=0;k<count && talusCost+16<=ceiling;k++) // k is a fallen fragment.
             {
                 int id=seed+k*113; // Individual block variation identifier.
@@ -1444,12 +1484,12 @@ namespace Minnow
                 float support=wet?-.21f:Max(.02f,ground.Y-.12f*size); // Seat elevation, m.
                 float crest=wet?.73f*size:
                             Max(support+.43f*size,Min(support+.87f*size,slope+.47f*size)); // Block top, m.
-                string mat=wet?(k==0?Ravine:Tide):
+                string mat=wet?(k==0 || a.Island?Ravine:Tide):
                            scar>.61f && H(id,3612)>.68f?Ochre:
                            H(id,3613)>.76f?Rust:H(id,3614)>.31f?Brown:Ravine; // Mineral key.
-                int before=triangles; // Triangle count before this block.
-                TuffBlock(p,tangent,sea,size,crest,support,id,mat,wet);
-                talusCost+=triangles-before;
+                int before=triangles-washSplits; // Triangle count before this block.
+                TuffBlock(p,tangent,sea,size,crest,support,id,mat,wet,wash);
+                talusCost+=triangles-washSplits-before;
             }
         }
 
@@ -2985,7 +3025,7 @@ namespace Minnow
         }
 
         public readonly List<Piece> Pieces=new List<Piece>(); // Spatial mesh streams.
-        public readonly List<V> Lamps=new List<V>(); // Undersides of the quay's lanterns, where NeedleView puts real light. World m.
+        public readonly List<(V At,V Out)> Lamps=new List<(V At,V Out)>(); // The quay's lanterns, where NeedleView puts real light. At: underside, world m. Out: unit direction away from the wall it hangs on, zero for one on a post.
         readonly Dictionary<(string,int,int),Piece> open=
             new Dictionary<(string,int,int),Piece>(); // Active material and cell buckets.
         readonly List<Front> fronts=new List<Front>(); // Shaft-bearing wall intervals.
@@ -5491,6 +5531,42 @@ namespace Minnow
                 }
             }
 
+            // Rows 1 and 3 are the ones drawn on the island. A steep face there turns its back on the sun and shows as a black patch,
+            // so the rows come down until no face there is steep, neither uphill nor along the ring.
+            if(island)
+            {
+                for(int j=1;j<4;j+=2) // j is a drawn row.
+                for(int pass=0;pass<3;pass++) // pass is a round of lowering. Three settle it.
+                {
+                    for(int i=0;i<count;i++) // i is an inland anchor.
+                    {
+                        V p=grid[i,j].Point,below=grid[i,j/2].Point; // The point and the drawn one below it, m.
+                        V left=grid[i==0?count-2:i-1,j].Point,right=grid[i==count-1?1:i+1,j].Point; // Neighbours along the ring, m.
+                        p.Y=Min(p.Y,Min(below.Y+.7f*Flat(p-below).Length(),
+                                  Min(left.Y+.25f*Flat(p-left).Length(),right.Y+.25f*Flat(p-right).Length())));
+                        grid[i,j].Point=p;
+                    }
+                    // The ring's last anchor is its first again, so both keep one height, or the hilltop would crack open there.
+                    grid[0,j].Point.Y=grid[count-1,j].Point.Y=Min(grid[0,j].Point.Y,grid[count-1,j].Point.Y);
+                }
+                float top=0; // Summit height that leaves a rounded top over the lowered row, m.
+                for(int i=0;i<count;i++) // i is an inland anchor.
+                {
+                    V p=grid[i,3].Point; // Upper drawn point, m.
+                    top+=(p.Y+.42f*Flat(Summit-p).Length())/count;
+                }
+                for(int i=0;i<count;i++)grid[i,rows].Point.Y=Min(top,grid[i,rows].Point.Y); // i is an inland anchor.
+                for(int i=0;i<count;i++) // i is an inland anchor.
+                for(int j=2;j<rows;j++) // j is a row between drawn ones, put on the straight line between them.
+                {
+                    if(j==3)continue;
+                    V low=grid[i,j<3?1:3].Point,high=grid[i,j<3?3:rows].Point; // Drawn points below and above, m.
+                    V p=grid[i,j].Point; // Row position, m.
+                    p.Y=Mix(low.Y,high.Y,Sat(Flat(p-low).Length()/Max(.01f,Flat(high-low).Length())));
+                    grid[i,j].Point=p;
+                }
+            }
+
             for(int i=0;i<count;i++) // i is a shading anchor.
             for(int j=0;j<=rows;j++) // j is an inland shading row.
             {
@@ -7191,7 +7267,7 @@ namespace Minnow
             Drum(Steel,o,.34f,.09f,.21f,10);
             Drum(Lamp,o-Y*.28f,.178f,.21f,.28f,10);
             Drum(Steel,o-Y*.318f,.185f,.185f,.038f,8);
-            Lamps.Add(o-Y*.35f);
+            Lamps.Add((o-Y*.35f,f));
         }
 
         // o is the floor centre, m. axis is the unit ridge direction.
@@ -7418,7 +7494,7 @@ namespace Minnow
             Beam(Steel,p+Y*4.98f,arm-f*.21f,.062f,.062f);
             Drum(Steel,arm-Y*.23f,.41f,.13f,.23f,12);
             Drum(Lamp,arm-Y*.49f,.29f,.33f,.26f,12);
-            Lamps.Add(arm-Y*.65f);
+            Lamps.Add((arm-Y*.65f,V.Zero));
         }
 
         // p is a buoy foot, m. seed selects its scale.

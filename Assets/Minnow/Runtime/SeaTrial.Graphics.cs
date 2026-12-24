@@ -38,6 +38,10 @@ namespace Minnow
                 view.allowDynamicResolution=choice.Scale<100;               // At full size the upscaler would only cost time.
                 view.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.MotionBlur]=true;
                 view.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.MotionBlur,smear);
+                // The enlarging works on every pixel of the screen, however small the picture before it.
+                view.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.Bloom]=!choice.Polish;
+                view.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.Bloom,choice.Polish);
+                DynamicResolutionHandler.SetUpscaleFilter(eyes,choice.Polish ? DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres:DynamicResUpscaleFilter.CatmullRom);
                 foreach(var field in extras)
                 {
                     view.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field]=!choice.Extras; // Without a mark the project decides, as before.

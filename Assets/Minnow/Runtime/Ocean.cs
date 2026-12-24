@@ -267,12 +267,26 @@ namespace Minnow
             clear=times;
             if(sun && sky && Weather>=0)ShowLight(); // Below 0, no weather has been set yet.
         }
+        const float MoonLux=500;                       // Moonlight. The clear noon sun gives 72,000. Trial.
+        const float NightStops=3.2f;                   // How far the camera opens past its clear daylight setting at night. Trial.
+        const float NightStorm=.35f;                   // Share of the moonlight that full rain takes away. Trial.
+        static readonly Color MoonTint=new Color(.62f,.74f,1);
+        public bool Night {get;private set;}           // The sun stands in for the moon.
+        public float DayLux {get;private set;}=72000;  // What the sun would give now by day. Tells how stormy it is, also at night.
+        public void SetNight(bool on)
+        {
+            if(Night==on)return;
+            Night=on;
+            if(sun && sky && Weather>=0)ShowLight();   // Below 0, no weather has been set yet.
+        }
         void ShowLight()
         {
             var now=Shown;
-            sun.intensity=Mathf.Exp(now.x);
-            sun.color=ShownTint;
-            Illuminate(now.y,now.z);
+            DayLux=Mathf.Exp(now.x);
+            float storm=Mathf.InverseLerp(72000,11500,DayLux); // 0 clear to 1 full rain.
+            sun.intensity=Night?MoonLux*(1-NightStorm*storm):DayLux;
+            sun.color=Night?MoonTint:ShownTint;
+            Illuminate(now.y,Night?NightStops:now.z);
             if(sky.profile.TryGet<Fog>(out var fog))
             {
                 // The clear air of a region counts fully in good weather and not at all in a storm. The two numbers are Front's fog, metres.

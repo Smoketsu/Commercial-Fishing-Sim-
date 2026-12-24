@@ -9,6 +9,34 @@ namespace Minnow
     // What the coasts drawn from a scenery class share: their meshes, plain materials, and walls that stop hulls and swimmers.
     public abstract class CoastView : MonoBehaviour
     {
+        // One mesh to be, with all the slow work done. Making one touches no Unity objects, so another thread can do it.
+        internal sealed class Shard
+        {
+            public readonly string Surface;     // Name of its surface in the scenery class, or of the lamps.
+            public readonly Vector3[] Points;   // Three for each triangle, world metres.
+            public readonly Vector3[] Normals;  // Shading directions, one for each point.
+            public readonly Vector2[] Uv;       // Texture places, one for each point.
+            public readonly Vector4[] Along;    // Tangents, one for each point: which way the texture runs, and 1 or -1 for its other axis.
+            // points, normals, uv: the same from a scenery class.
+            public Shard(string surface,List<V> points,List<V> normals,List<UV> uv)
+            {
+                Surface=surface;Points=World(points);Normals=World(normals);Uv=new Vector2[uv.Count];Along=new Vector4[uv.Count];
+                for(int i=0;i<uv.Count;i++)Uv[i]=new Vector2(uv[i].X,uv[i].Y);
+                for(int i=0;i<uv.Count;i+=3)
+                {
+                    V a=points[i+1]-points[i],b=points[i+2]-points[i];UV p=uv[i+1]-uv[i],q=uv[i+2]-uv[i]; // Two sides, in metres and on the texture.
+                    float turned=p.X*q.Y-q.X*p.Y<0?-1:1;                      // -1 where the texture is mirrored.
+                    V right=(a*q.Y-b*p.Y)*turned,over=(b*p.X-a*q.X)*turned;   // Ways that the texture's two axes run.
+                    for(int k=i;k<i+3;k++)
+                    {
+                        V n=normals[k],t=right-n*V.Dot(n,right);              // Laid flat on the surface.
+                        if(!(t.LengthSquared()>1e-12f))t=V.Cross(n,System.MathF.Abs(n.Y)<.9f?V.UnitY:V.UnitX); // No texture direction here, so any will do.
+                        t=V.Normalize(t);
+                        Along[k]=new Vector4(t.X,t.Y,t.Z,V.Dot(V.Cross(n,t),over)<0?-1:1);
+                    }
+                }
+            }
+        }
         readonly List<Object> made=new List<Object>(); // Meshes and materials made here, freed with the coast.
         protected Transform under;                     // Parent of the scenery and walls. Null for the coast itself.
         Material lamp,bare;                            // For lamps, and for a surface whose texture is missing.
@@ -41,6 +69,8 @@ namespace Minnow
             for(int i=0;i<map.Length;i++)map[i]=new Vector2(uv[i].X,uv[i].Y);
             return Part(surface,at,surfaces,World(points),World(normals),map,null);
         }
+        // The same from a piece whose slow work is done.
+        internal Mesh Part(Shard piece,int at,Material[] surfaces)=>Part(piece.Surface,at,surfaces,piece.Points,piece.Normals,piece.Uv,piece.Along);
         // The same from Unity's own lists. along: each corner's tangent, or null to have Unity work them out, which is slow.
         protected Mesh Part(string surface,int at,Material[] surfaces,Vector3[] points,Vector3[] normals,Vector2[] uv,Vector4[] along)
         {
