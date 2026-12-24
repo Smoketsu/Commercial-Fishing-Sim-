@@ -290,6 +290,13 @@ namespace Minnow
                 byte[] data=TunaState.From(b.Rig,b.W,b.Hull,5,6).Write();var back=TunaState.Read(data);
                 Check(data.Length==TunaState.Bytes && back.Write().SequenceEqual(data) && back.Tick==5 && back.Sea==6,"a packet survives the trip");
             }
+            // The orders at the fish come only where it is in view.
+            foreach(float x in new[]{1.5f,1.88f})               // Metres from the middle of the boat: too far in, and at the rail.
+            {
+                var near=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,0,TunaRig.Held(TunaRig.Second).Z)};
+                string words=TunaGuide.Find(near,new TunaState{Stage=TunaStage.Dart,Corner=1},0,0,false,true,out var use,out _,out _,out _);
+                Check(x<1.8f?words=="Step up to the rail" && use==TunaAct.None:use==TunaAct.Gaff,$"{x} m out: {words}");
+            }
             foreach(TunaStage stage in Enum.GetValues(typeof(TunaStage)))
             {
                 bool lost=stage!=TunaStage.None && stage!=TunaStage.Deck; // A sale or the end of the day would lose this fish.
