@@ -51,7 +51,7 @@ namespace Minnow
         readonly IPracticeWater water;     // The region's chart. Null in Gull Inlet.
         readonly BirdRoll roll;            // The region's birds.
         readonly Dictionary<(int,int),Flock[]> cells=new Dictionary<(int,int),Flock[]>(); // Squares worked out so far.
-        readonly List<Flock> rare=new List<Flock>(); // The trip's rarities.
+        readonly List<Flock> rare=new List<Flock>(); // The trip's rarities, then its harbor flocks.
 
         public BirdLife(RegionId region,int seed)
         {
@@ -63,6 +63,17 @@ namespace Minnow
                 var flock=Settle(ref dice,BirdType.Of(roll.Rare),Harbor.Berth+new V(r*Sin(a),0,r*Cos(a)),RareId|rare.Count<<5);
                 if(flock!=null){flock.Rare=true;rare.Add(flock);}
             }
+            foreach(var kind in roll.Harbor)
+                for(int i=0;i<60;i++)
+                {
+                    float a=dice.Next(0,2*PI),d=dice.Next(40,260);        // Bearing and distance from the berth.
+                    var spot=Harbor.Berth+new V(d*Sin(a),0,d*Cos(a));
+                    if(Depth(spot)<3)continue;                            // Over the water, but the circle may cross docks and low shore.
+                    var type=BirdType.Of(kind);float r=dice.Next(20,38);
+                    rare.Add(new Flock{Id=RareId|rare.Count<<5,Type=type,Count=14,Middle=Fishery.Flat(spot),Radius=r,Height=dice.Next(High+4,34),
+                        Turn=(dice.Below(2)*2-1)*type.Speed/r,Phase=dice.Next(0,2*PI)});
+                    break;
+                }
         }
         public bool Matches(RegionId region,int seed)=>this.region==region && this.seed==seed;
 
