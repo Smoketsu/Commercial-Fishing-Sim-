@@ -153,14 +153,14 @@ foreach(var species in new[]{"Pollock","PollockShoal","Herring","HerringShoal","
     foreach(var (front,rear,joint,bend) in new[]{(Part(-1,stalk),Part(stalk,2),stalk,.91f),(Part(-1,fin),Part(fin,2),fin,1.16f)}) // bend: the largest, radians.
     {
         int seen=0;float proud=0;                                                 // Lines looked along, and how far the joint stands out.
-        for(float y=-.05f;y<.055f;y+=.01f)
+        for(float y=-.14f;y<.205f;y+=.01f)                                        // Belly fins to back fin.
         for(float angle=-1;angle<=1;angle+=.05f)
         foreach(int side in new[]{-1,1})
         {
             var from=new Vector3(0,y,-joint);var way=new Vector3(side*MathF.Cos(angle),0,MathF.Sin(angle));
             float whole=Out((points,triangles),from,way,0,joint);
-            if(whole<0)continue;                                                  // The fish is less tall than this here.
-            proud=MathF.Max(proud,MathF.Max(Out(front,from,way,0,joint),Out(rear,from,way,0,joint))-whole);
+            proud=MathF.Max(proud,MathF.Max(Out(front,from,way,0,joint),Out(rear,from,way,0,joint))-MathF.Max(whole,0));
+            if(whole<0)continue;                                                  // No fish at this height.
             // Only at heights that both ends of the joint have, or the end of a fin would look like a gap.
             if(Enumerable.Range(-20,41).Any(k=>Out((points,triangles),from,new Vector3(side*MathF.Cos(k*.05f),0,MathF.Sin(k*.05f)),0,joint)<0))continue;
             foreach(float turn in new[]{-bend,-bend/2,bend/2,bend})

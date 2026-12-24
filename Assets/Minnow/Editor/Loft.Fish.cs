@@ -14,6 +14,7 @@ namespace Minnow.Editor
 
         // The part between two distances behind the nose. Its front end, unless that is the nose itself, goes on forward inside the part before it,
         // round the joint's upright axis, so a bend slides that skin out and opens no gap.
+        // A fin of a pair, which is a piece of its own on one side of the fish, is never cut: it is whole on the part that has its middle.
         // points, normals, uv: place, direction and skin position of each point of the fish. triangles: three of them for each face.
         // from, to: the two distances, in the unit of points. steps: rows of faces round the joint, fewer for a simple shape.
         public static (V[] Points,V[] Normals,UV[] Uv,int[] Triangles) Part(V[] points,V[] normals,UV[] uv,int[] triangles,float from,float to,int steps)
@@ -46,8 +47,16 @@ namespace Minnow.Editor
                 }
                 return left;
             }
+            var extent=Pieces(points,triangles);
             for(int i=0;i<triangles.Length;i+=3)
             {
+                var piece=extent[triangles[i]];
+                if(piece.Left>0 || piece.Right<0)
+                {
+                    float middle=(piece.Near+piece.Far)/2;               // How far behind the nose.
+                    if(middle>=from && middle<to)for(int j=0;j<3;j++)faces.Add(triangles[i+j]);
+                    continue;
+                }
                 var face=Clip(Clip(new List<int>{triangles[i],triangles[i+1],triangles[i+2]},to,false),from,true);
                 if(face.Count<3 || face.TrueForAll(k=>at[k].Z==-from))continue;
                 for(int j=2;j<face.Count;j++){faces.Add(face[0]);faces.Add(face[j-1]);faces.Add(face[j]);}
@@ -81,6 +90,27 @@ namespace Minnow.Editor
                 faces[i]=k;
             }
             return (used.ConvertAll(k=>at[k]).ToArray(),used.ConvertAll(k=>facing[k]).ToArray(),used.ConvertAll(k=>skin[k]).ToArray(),faces.ToArray());
+        }
+
+        // How far the piece that each point belongs to reaches. Left, Right: its least and most X. Near, Far: distances behind the nose.
+        // Faces that share a place are one piece, because the skin's seams have two points in one place.
+        static (float Left,float Right,float Near,float Far)[] Pieces(V[] points,int[] triangles)
+        {
+            var first=new Dictionary<V,int>();                           // Place to the first point there.
+            var next=new int[points.Length];                             // Each point's way to the one that stands for its piece, which leads to itself.
+            for(int i=0;i<points.Length;i++)if(!first.TryGetValue(points[i],out next[i]))first[points[i]]=next[i]=i;
+            int Root(int k){while(next[k]!=k)k=next[k]=next[next[k]];return k;}
+            for(int i=0;i<triangles.Length;i++)next[Root(triangles[i])]=Root(triangles[i-i%3]);
+            var reach=new Dictionary<int,(float Left,float Right,float Near,float Far)>(); // By the point that stands for the piece.
+            for(int i=0;i<points.Length;i++)
+            {
+                var p=points[i];
+                if(!reach.TryGetValue(Root(i),out var r))r=(p.X,p.X,-p.Z,-p.Z);
+                reach[Root(i)]=(Min(r.Left,p.X),Max(r.Right,p.X),Min(r.Near,-p.Z),Max(r.Far,-p.Z));
+            }
+            var each=new (float Left,float Right,float Near,float Far)[points.Length];
+            for(int i=0;i<each.Length;i++)each[i]=reach[Root(i)];
+            return each;
         }
     }
 }
