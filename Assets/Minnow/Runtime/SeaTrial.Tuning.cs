@@ -35,6 +35,7 @@ namespace Minnow
         Vector3 bangFrom,bangWay;       // Where its smoke starts, in the boat's own metres, and the way it spreads.
         Texture2D tuneGauge,tuneRoad,tuneRing; // See TuneDial. Baked at the first use.
         readonly Texture2D[] tuneWheels=new Texture2D[EngineBeat.Lanes]; // The notes of each lane.
+        float bangPale;                 // Its brightness on the screen, 0 to 1. 0 is black soot, as light as the day makes it.
         Transform puffs;                // Parent of the smoke. Built at the first backfire.
         Material soot;
 
@@ -86,6 +87,7 @@ namespace Minnow
             bangFrom=face?view.hull.InverseTransformPoint(eye.position+eye.forward*.8f):
                 EngineFace+Deck.Pick(Vector3.zero,Vector3.zero,new Vector3(.25f,-.05f,.85f)); // The Northbound's starts in front of the engine, whose middle they look at.
             bangWay=face?view.hull.InverseTransformDirection(eye.right):Vector3.right;
+            bangPale=face || Deck.Pick(false,false,true)?.55f:0; // Pale where it is seen against a dark engine room, black against white water or the Blue Heron's pale walls.
         }
 
         // Whether this player could tune the engine now.
@@ -228,7 +230,7 @@ namespace Minnow
             GUI.matrix=old;
         }
 
-        // Every frame at sea, after the crew are posed: hands on the engine, and black smoke after a backfire.
+        // Every frame at sea, after the crew are posed: hands on the engine, and smoke after a backfire.
         void ShowTuning()
         {
             var e=TuneNow;
@@ -253,10 +255,10 @@ namespace Minnow
             if(foam)
             {
                 var day=foam.GetVector("_FoamLight");         // Colour, and in w the fog.
-                float share=Deck.Pick(1,.3f,2);                // Dark against the Blue Heron's pale walls, and pale against the Northbound's dark ceiling.
+                float share=Deck.Pick(1,.3f,1);                // Extra dark against the Blue Heron's pale walls.
                 soot.SetVector("_FoamLight",new Vector4(day.x*share,day.y*share,day.z*share,day.w));
             }
-            soot.SetFloat("_Age",age);
+            soot.SetFloat("_Age",age);soot.SetFloat("_Pale",bangPale);
             float climb=Deck.Pick(1.1f,.6f,.4f);              // Metres it rises. The bigger boats have a deck above it.
             float wide=Deck.Big?1.3f*Mathf.Sqrt(age):.1f+.5f*age; // Metres it spreads to either side.
             puffs.gameObject.SetActive(true);
