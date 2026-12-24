@@ -11,9 +11,10 @@ namespace Minnow
         const float Far=380,FarLow=200;    // How far birds are drawn, metres. FarLow on low graphics.
         const float Ripple=120;            // Within this distance birds follow the drawn waves, metres.
         const float Fine=25,FineLow=12;    // Nearer birds get the full model, metres. Farther ones get its light copy. FineLow on low graphics.
-        // Kinds with a detailed model, and its name in ShipView.GearNames. The light copy has "Far" after the name. The model itself is the
-        // flying body, facing +Z. Its children: LeftWing and RightWing, which turn about Z at the shoulder, and Sitting, the whole bird afloat.
-        static readonly Dictionary<BirdKind,string> Models=new Dictionary<BirdKind,string>{{BirdKind.Puffin,"Puffin"},{BirdKind.HerringGull,"HerringGull"},{BirdKind.Eider,"Eider"}};
+        // Kinds with a detailed model: those that ShipView.GearNames lists by their BirdKind name. The light copy has "Far" after the name. The
+        // model itself is the flying body, facing +Z. Its children: LeftWing and RightWing, which turn about Z at the shoulder, and Sitting,
+        // the whole bird afloat, left out for kinds that never float. Null until the first frame.
+        HashSet<BirdKind> models;
         public ShipView Ship;              // Holds the detailed models. Without them every bird is drawn in code.
         // Schools with birds diving over them, for the lookout game: a number that stays with the school, and its middle. Leave out
         // the nearest schools, which FishView gives gulls of their own.
@@ -41,6 +42,11 @@ namespace Minnow
         // life: the trip's birds. time: trip time, seconds. eye: the camera. boat: middle of the boat.
         public void Show(BirdLife life,float time,Vector3 eye,V boat,Ocean ocean,bool low)
         {
+            if(models==null)
+            {
+                models=new HashSet<BirdKind>();
+                foreach(var type in BirdType.All)if(Ship && Ship.HasGear(type.Kind.ToString()))models.Add(type.Kind);
+            }
             seen.Clear();
             life.Near(eye.N(),low?FarLow:Far,time,boat,seen);
             foreach(var school in Schools)life.Feed(school.Number,school.Point,time,seen);
@@ -55,7 +61,7 @@ namespace Minnow
                     float sea=ocean.DisplayHeight(bird.Point);                    // Height of the drawn water there, metres.
                     at.y=bird.Afloat?sea+at.y:Mathf.Max(at.y,sea+.8f);
                 }
-                var look=(bird.Kind,Models.ContainsKey(bird.Kind) && (at-eye).sqrMagnitude<fine*fine,bird.Afloat);
+                var look=(bird.Kind,models.Contains(bird.Kind) && (at-eye).sqrMagnitude<fine*fine,bird.Afloat);
                 if(!shown.TryGetValue(bird.Id,out var puppet) || puppet.Look!=look)
                 {
                     if(puppet!=null)Rest(puppet);
@@ -87,15 +93,16 @@ namespace Minnow
                 var old=free.Pop();old.Body.gameObject.SetActive(true);
                 return old;
             }
-            string name=Models.TryGetValue(look.Kind,out var model)?look.Fine?model:model+"Far":null;
-            if(name!=null && Ship && Ship.gear && Ship.gear.Find(name))
+            string name=look.Fine?look.Kind.ToString():look.Kind+"Far";
+            if(models.Contains(look.Kind) && Ship.HasGear(name))
             {
                 var bird=Ship.AddGear(name,transform,Vector3.zero);
                 foreach(var part in bird.GetComponentsInChildren<Renderer>(true))part.shadowCastingMode=ShadowCastingMode.Off;
                 var ready=new Puppet{Look=look,Model=true,Body=bird,Left=bird.Find("LeftWing"),Right=bird.Find("RightWing")};
                 bird.GetComponent<Renderer>().enabled=!look.Afloat;               // The model itself is the flying body.
                 ready.Left.gameObject.SetActive(!look.Afloat);ready.Right.gameObject.SetActive(!look.Afloat);
-                bird.Find("Sitting").gameObject.SetActive(look.Afloat);
+                var sitting=bird.Find("Sitting");
+                if(sitting)sitting.gameObject.SetActive(look.Afloat);
                 return ready;
             }
             var shape=Shape(look.Kind);
