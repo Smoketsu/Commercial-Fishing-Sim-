@@ -120,6 +120,7 @@ namespace Minnow.Editor
                 AstraModels.Place(name,v.gear,Vector3.zero);
             FishBake.Still("LoosePollock","AtlanticPollock",v.gear);        // For the trawl. Not in GearNames, because they are not Astra models.
             FishBake.Still("LooseAlaskaPollock","Pollock",v.gear);
+            FishBake.Still("LooseTuna","Mackerel",v.gear,6);               // For the tuna gear, about 2.4 m. A mackerel is its nearest relative here.
             FishBake.Still("LooseSalmon","Herring",v.gear,1.25f);           // For the ring net. The same stand-in as the swimming salmon.
             v.Idle();
             return v;

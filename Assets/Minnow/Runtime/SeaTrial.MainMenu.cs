@@ -151,6 +151,7 @@ namespace Minnow
             ("NETS","Set the net round a school, close it and haul. Alone, the autopilot steers."),
             ("LONGLINE","Bait the hooks, run the line out, then haul it."),
             ("SQUID","Night. One works the lamps, the others jig by hand."),
+            ("TUNA","Bait the water, hook one giant and bring it in together."),
             ("BLUE HERON","Trawl, sorting deck and hold."),
             ("ICE STRAIT","Knock the ice off before she leans."),
             ("NORTHBOUND","Set and lift crab pots, sort the crab and keep it alive."),
@@ -390,6 +391,7 @@ namespace Minnow
                 case "NETS":host=HostNetFishing;join=()=>Connect(false,netRig:true,catching:true);break;
                 case "LONGLINE":host=HostLineTrial;join=()=>Connect(false,lineRig:true);break;
                 case "SQUID":host=HostSquidTrial;join=()=>Connect(false,squid:true);break;
+                case "TUNA":host=HostTunaTrial;join=()=>Connect(false,tunaRods:true);break;
                 case "BLUE HERON":host=HostHeronTrial;join=()=>Connect(false,boat:Boat.BlueHeron);break;
                 case "ICE STRAIT":ExpectIceCoast();host=()=>HostIceTrial(Boat.TinMinnow);join=JoinIceTrial;break;
                 case "NORTHBOUND":host=HostNorthboundTrial;join=()=>Connect(false,boat:Boat.Northbound);break;

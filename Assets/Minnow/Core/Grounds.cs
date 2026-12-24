@@ -293,6 +293,8 @@ namespace Minnow
         public Population WithShrimp()=>Patches(ShrimpGround.Kind,Array.ConvertAll(ShrimpGround.All,g=>(g.Point,g.Stock)),0x5348524d,ShrimpGround.Width,ShrimpGround.Radius,100);
         // The same for the squid grounds. By day and without a light they keep to 15 m.
         public Population WithSquid()=>Patches(SquidGround.Kind,Array.ConvertAll(SquidGround.All,g=>(g.Point,g.Stock)),0x53515549,SquidGround.Width,SquidGround.Radius,15);
+        // The same for the tuna grounds.
+        public Population WithTuna()=>Patches(TunaGround.Kind,Array.ConvertAll(TunaGround.All,g=>(g.Point,g.Stock)),0x54554e41,TunaGround.Width,TunaGround.Radius,20);
         // species: what lives there. places: middle and stock of each ground. salt: keeps its random numbers apart. width, radius: how far a school
         // may wander and its size, metres. core: its depth, metres, never below the bottom.
         Population Patches(StockKind species,(V Point,int Stock)[] places,int salt,float width,float radius,float core)
@@ -496,13 +498,14 @@ namespace Minnow
             done=true;
             FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,lightTouch,StockKind.Pollock,atlantic:Region.Now.Rod==MarketFish.Mackerel,demanding:true,company:true);
         }
-        // Adds the cod and halibut grounds for the longline kit, the squid for the jigging gear, or the herring for a net that can catch. seed is the trip seed, so the
+        // Adds the cod and halibut grounds for the longline kit, the squid for the jigging gear, the tuna for their rods, or the herring for a net that can catch. seed is the trip seed, so the
         // mackerel stay the same as without the kit.
         partial void StockBottom(int seed)
         {
             if(Region.Water!=null)Grounds=Region.Water.Open(seed);
             else if(Fitted==RailKit.Longline)Grounds=new Population(seed,true);
             else if(Fitted==RailKit.Squid)Grounds=new Population(seed).WithSquid();
+            else if(Fitted==RailKit.Tuna)Grounds=new Population(seed).WithTuna();
             else if(Deck.Boat==Boat.BlueHeron)Grounds=Population.WithHerring(seed).WithShrimp();
             else if(NetRig?.Catching==true)Grounds=Population.WithHerring(seed);
         }

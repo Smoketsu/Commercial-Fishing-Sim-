@@ -22,6 +22,7 @@ namespace Minnow
 
             WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetTips,NetBellBank,NetIceStrait,NetSlowClose,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetHerringStock,NetPurchase,
             ThreatPacing,ThreatWaitsForSquall,ThreatAndSquall,SharksAtTheNet,SharksEvaded,SharksScriptedSet,
+            TunaGrounds,TunaSlick,TunaLost,TunaSide,TunaDay,TunaWords,TunaContract,
             SquidGrounds,SquidLamps,SquidJigging,SquidIcing,SquidNight,SquidSharks,SquidWords,SquidContract,
             PathFollow,PathToTheSide,PathStartsBehind,PathShortNet,PathRules,PathNearLand,PathNetAlone,
             VoiceDevices,VoiceContinuity,

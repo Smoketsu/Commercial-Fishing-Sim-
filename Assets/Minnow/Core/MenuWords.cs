@@ -64,6 +64,7 @@ namespace Minnow
             else if(rig==RailKit.Longline)groups.Add(("Longline",new[]{"Hold LMB  Bait at a tub","E  Next step","LMB  Run the line","Shift + LMB  Run it slowly","RMB  Brake","R  Let line out",
                 "X  Emergency stop","Shift + X  Unlock cutting","Z  Cut the hook","Shift + Z  Cut the line","Ctrl + Z  Give up the line"}));
             else if(rig==RailKit.Squid)groups.Add(("Squid",new[]{"E  Take line or lamps","RMB  Let line out","LMB + RMB  Haul in turn","R  Take squid","G  Put down","X  Cut line, lamps out","W + S  Lamps on or off","A + D  Lean the lamps"}));
+            else if(rig==RailKit.Tuna)groups.Add(("Tuna",new[]{"E  Use what you stand at","LMB  Wind or throw","RMB  Ease or tighten the drag","LMB + RMB  Pull in turn","R  Rope the tail","G  Tip the ice out"}));
             if(boat==Boat.TinMinnow && rig==RailKit.None)groups.Add(("Rod",new[]{"R  Take rod, fish or box","LMB  Cast, strike and wind","RMB  Ease the line","X  Cut the line","B  Change bait"}));
             groups.Add(("Trouble",new[]{"P  Bilge pump","T  Take a patch","LMB  Tighten bolts","B  Clear the intake"}));
             if(ice)groups.Add(("Ice",new[]{"E  Take the mallet","R  Take the pusher","Hold LMB  Swing or push","G  Put it down"}));

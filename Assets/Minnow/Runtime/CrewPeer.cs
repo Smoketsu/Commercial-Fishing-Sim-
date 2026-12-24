@@ -162,6 +162,26 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadSquid(data);
         }
+        // Tuna gear. act: what they asked for. place: socket of the rod it is about, -1 for none. epoch: trial the player sees.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void TunaOrderRpc(TunaAct act,sbyte place,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleTuna(Key,act,place,epoch);
+        }
+        // data: a TunaState, always TunaState.Bytes long. Every packet is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void TunaChangeRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadTuna(data);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void TunaMotionRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadTuna(data);
+        }
         // Rock paper scissors. target: the crewmate asked or answered, or 0 when sign is this player's pick.
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void SlapRpc(ulong target,HandSign sign,RpcParams info=default)
