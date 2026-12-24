@@ -138,7 +138,8 @@ namespace Minnow
                 if(body.Mode==Mode.Swim){Check(p.Y>-1 && p.Y<3,"nobody swims in the hold, from "+p);continue;}
                 Check(!Deck.Blocked(body.Pos,1.78f,0) && Deck.Supported(body.Pos) && MathF.Abs(body.Pos.Y-Deck.Floor(body.Pos))<.01f,
                     "lands standing room "+p+" "+body.Pos);
-                Check(p.Y>=-1 || body.Pos.Y<.01f,"nobody flies up through the deck from "+p+" to "+body.Pos);
+                Check(p.Y>=-1 || body.Pos.Y<.11f, // Up an open stair to the main deck at most. The sill of the forecastle door, beside the bow stair, is .1 high.
+                    "nobody flies up through the deck from "+p+" to "+body.Pos);
             }
             for(int n=0;n<2000;n++)
             {
@@ -185,7 +186,7 @@ namespace Minnow
                 LetGo(floor,NorthboundHull.Intake,yaw,act,"the basket hatch");
                 LetGo(floor,new V(1.6f,0,23-NorthboundHull.Mid),yaw,act,"outside the basket hatch");
                 LetGo(floor,new V(3.925f,0,17.9f-NorthboundHull.Mid),yaw,act,"the hauler mast");
-                Check(LetGo(floor,floor.First(p=>p.Y==0 && p.Z>27-NorthboundHull.Mid),yaw,act,"the forecastle").Mode==ToteMode.Deck,"tote goes through the forecastle's side");
+                Check(LetGo(floor,floor.First(p=>MathF.Abs(p.Y)<.01f && p.Z>27-NorthboundHull.Mid),yaw,act,"the forecastle").Mode==ToteMode.Deck,"tote goes through the forecastle's side");
             }
         });
 
