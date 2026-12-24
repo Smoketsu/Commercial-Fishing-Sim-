@@ -33,7 +33,7 @@ namespace Minnow
             bool pilot=self.Mode==Mode.Helm && latest.Pilot==Me;
             if(wheel)layout.Reserve(new Box(w/2-224,h/2-90,448,180));
             else if(clearing)layout.Reserve(new Box(w/2-RepairDial.Width/2,h/2-RepairDial.Height+10,RepairDial.Width,RepairDial.Height+90));
-            else if(tuning)layout.Reserve(new Box(w/2-195,h/2-185,390,360));
+            else if(tuning)layout.Reserve(new Box(w/2-210,h/2-200,590,440));
             else layout.Reserve(new Box(w/2-25,h/2-25,50,50)); // 0.9.6 charge arc
             if(focus && !menu)
             {

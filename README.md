@@ -93,7 +93,7 @@ These are the standard keys for the Tin Minnow. Change them under **Settings →
 | X at the wheel | Drop the [anchor](Docs/Anchor.md), or raise it. It stops the boat and holds her in place, also with nobody at the wheel |
 | C at the wheel | Toggle the outside view. The mouse orbits |
 | E at the stern above 6 knots | [Water ski](Docs/Water-Skiing.md) behind the boat. A/D carve, Space jumps, left click grabs a leaping fish, C looks from outside, E reels you in |
-| B at the open engine | [Tune the engine](Docs/Tune-The-Engine.md). Turn two valves with the mouse to keep the needles green, for a little more speed |
+| B at the open engine | [Tune the engine](Docs/Tune-The-Engine.md). Hit A, S, D and F in time with the notes, for a little more speed |
 | B at the water ski | [Trail a lure](Docs/Trail-A-Lure.md). Flick the mouse up to cast, lead the fish with the lure, and yank when the line dips |
 | E near something floating | [Sea junk](Docs/Sea-Junk.md). Throw the hook, pull it in at the rail, then pry it open |
 | E at the wheelhouse ladder | [Bird lookout](Docs/Bird-Lookout.md) on the roof. Right click for binoculars, left click marks diving birds on the chart, E climbs down |

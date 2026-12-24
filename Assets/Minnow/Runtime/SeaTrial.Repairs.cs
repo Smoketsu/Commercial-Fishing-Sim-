@@ -62,7 +62,7 @@ namespace Minnow
                 k.wKey.isPressed || k.aKey.isPressed || k.sKey.isPressed || k.dKey.isPressed;
             if(mouse==null || leave || !CanClear(self)){clearing=false;return leave;}
             hook=Mathf.Clamp(hook+mouse.delta.ReadValue().x*sensitivity*.5f,0,Weed.Steps);
-            FaceService(); // Onto the strainer.
+            FaceService(service.Root.TransformPoint(0,.026f,0)); // Onto the strainer.
             int now=latest.Panel.Clear,strand=Weed.Strand(now); // now: progress. strand: strands already out.
             bool pulling=mouse.leftButton.isPressed;
             if(now>seenClear)movedAt=Time.unscaledTime;
@@ -99,7 +99,7 @@ namespace Minnow
                 cmd.X=cmd.Z=0;cmd.Keys=pull?Buttons.Work:0;
                 return;
             }
-            if(tuning){Tuning.Pack(ref cmd,valves[0],valves[1]);return;}
+            if(tuning){Tuning.Pack(ref cmd,hands);return;}
             if(SealSide(self)==0)return;
             cmd.Panel=(byte)(aimedBolt<0?0:Plate.First+aimedBolt);
             cmd.Keys&=~Buttons.Reel;
