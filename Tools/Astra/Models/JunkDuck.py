@@ -458,7 +458,15 @@ EYE = Vector((.121, -.281, .728))
 
 up, down = [ball(c, r, Matrix.Rotation(math.radians(t), 3, "X")) for c, r, t in BILL]
 torso, breast, rump = ball((0, .035, .245), (.282, .350, .262)), ball((0, -.130, .262), (.248, .225, .245)), ball((0, .215, .300), (.215, .185, .170))
-tail = limb([(0, .19, .33, .135), (0, .285, .405, .092), (0, .345, .480, .060), (0, .376, .555, .036), (0, .386, .610, .023), (0, .382, .645, .0150)])
+fin = limb([(0, -.060, -.012, .046), (0, .050, -.006, .045), (0, .120, .004, .036), (0, .165, .014, .026), (0, .192, .024, .016)])
+
+
+def tail(x, y, z):
+    """Broad flat tail swept up from the rump: a round limb, widened sideways."""
+    y, z = y - .262, z - .412
+    return fin(x * .40, (y + z) * .7071, (z - y) * .7071)
+
+
 head, crown = ball((0, -.115, .668), (.208, .212, .202)), ball((0, -.125, .600), (.196, .205, .150))
 neck = limb([(0, -.085, .40, .175), (0, -.105, .58, .165)])
 lean = Matrix.Rotation(math.radians(-17), 3, "X")
@@ -469,10 +477,10 @@ hollow = limb([(.088, -.362, .600, .002), (.050, -.386, .601, .013), (0, -.408, 
 def duck(x, y, z):
     s = abs(x)
     d = melt(melt(torso(x, y, z), breast(x, y, z), .12), rump(x, y, z), .10)
-    d = melt(d, tail(x * .62, y, z), .065)
+    d = melt(d, tail(x, y, z), .070)
     d = melt(d, neck(x, y, z), .09)
     d = melt(d, melt(head(x, y, z), crown(x, y, z), .06), .055)
-    d = melt(d, melt(wing(s, y, z), tip(s, y, z), .05), .016)
+    d = melt(d, melt(wing(s, y, z), tip(s, y, z), .05), .026)
     lips = melt(up(x, y, z), down(x, y, z), .010)
     d = melt(d, lips, .022)
     d = -melt(-d, hollow(x, y, z), .010)
@@ -538,13 +546,14 @@ for bend in (((.000, .243), (.075, .240), (.140, .262), (.190, .300), (.222, .34
         grooves.append(((0, *a), (0, *b), .0125, (.30, .75, 1.0, .85)[k]))
 cut = p.lines(grooves, flat) * side.smooth(.215, .262)
 grooves = []
-for (a, b), (e, f) in (((.0, .47), (.0, .625)), ((.050, .455), (.024, .590)), ((.098, .435), (.056, .540))):      # tail feathers, seen from front and back
+for (a, b), (e, f) in (((.0, .420), (.0, .553)), ((.046, .415), (.024, .545)), ((.088, .405), (.050, .522))):      # tail feathers, seen from front and back
     grooves.append(((a, 0, b), (e, 0, f), .0085, 1.0))
-cut = cut.high(p.lines(grooves, p.vec("MULTIPLY", mirror, (1, 0, 1))) * p.y.smooth(.27, .31))
+fade = (p.z + (side * -.15)).smooth(.405, .455) * (p.z + side * .45).smooth(.560, .515)
+cut = cut.high(p.lines(grooves, p.vec("MULTIPLY", mirror, (1, 0, 1))) * p.y.smooth(.30, .335) * fade)
 seam = side.smooth(.0030, .0012)
 trace = side.smooth(.010, .002)
 scuffs = [((0, -.13, .868), (0, .02, .845), .05, .22), ((.19, -.17, .74), (.2, -.12, .70), .05, .2), ((-.2, -.1, .70), (-.2, -.02, .66), .06, .24),
-          ((0, .37, .65), (0, .38, .66), .03, .26), ((.30, .05, .36), (.29, .2, .39), .035, .16), ((-.30, .0, .34), (-.29, .16, .38), .035, .16),
+          ((0, .40, .55), (0, .41, .56), .03, .22), ((.30, .05, .36), (.29, .2, .39), .035, .16), ((-.30, .0, .34), (-.29, .16, .38), .035, .16),
           ((.08, -.43, .64), (-.08, -.43, .64), .022, .34), ((.05, -.395, .56), (-.05, -.395, .56), .02, .26), ((0, -.35, .27), (.1, -.33, .22), .07, .2), ((-.24, -.2, .2), (-.2, -.28, .16), .06, .22)]
 hurt = (mid - .5) * .55 + (fine - .5) * .55 + (broad - .5) * .3 + p.lines(scuffs, wobble)
 scuff = hurt.smooth(.13, .25)
