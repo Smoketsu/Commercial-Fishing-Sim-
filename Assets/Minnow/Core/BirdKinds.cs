@@ -81,6 +81,7 @@ namespace Minnow
         public readonly BirdKind[] Feeders;// Dives over schools of fish here.
         public readonly BirdKind Rare;     // Real, but few people see it here.
         public int Tries=2;                // Flocks each square of sea has room for, at most 4, or 2 where there are colonies. Squares near land lose some.
+        public BirdKind[] Harbor=none;     // Kinds that circle near the berth all trip, one big flock for each entry.
         BirdRoll(BirdKind rare,BirdKind[] feeders,BirdKind[] colony,params BirdKind[] common){Rare=rare;Feeders=feeders;Colony=colony;Common=common;}
         static readonly BirdKind[] none=Array.Empty<BirdKind>();
         // In the order of RegionId.
@@ -102,8 +103,9 @@ namespace Minnow
                 BlackScoter,BlackScoter,PelagicCormorant,PigeonGuillemot,EmperorGoose,Harlequin,GlaucousWingedGull,Murre,Fulmar,BaldEagle),
             // The Sounding: Seward, Alaska, in summer.
             new BirdRoll(KittlitzsMurrelet,new[]{Kittiwake,GlaucousWingedGull},none,
-                MarbledMurrelet,MarbledMurrelet,MarbledMurrelet,PigeonGuillemot,PigeonGuillemot,GlaucousWingedGull,GlaucousWingedGull,Kittiwake,Kittiwake,
-                Murre,TuftedPuffin,HornedPuffin,PelagicCormorant,ArcticTern,BaldEagle){Tries=4}, // The bay is narrow, so many flocks find no room.
+                GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,Kittiwake,Kittiwake,Kittiwake,
+                MarbledMurrelet,MarbledMurrelet,MarbledMurrelet,PigeonGuillemot,PigeonGuillemot,
+                Murre,TuftedPuffin,HornedPuffin,PelagicCormorant,ArcticTern,BaldEagle){Tries=4,Harbor=new[]{GlaucousWingedGull,Kittiwake,GlaucousWingedGull}}, // The bay is narrow, so many flocks find no room.
         };
         public static BirdRoll Of(RegionId region)=>all[(int)region];
     }

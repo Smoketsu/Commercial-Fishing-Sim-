@@ -1,3 +1,4 @@
+using static System.MathF;
 using V=System.Numerics.Vector3;
 namespace Minnow.Editor
 {
@@ -5,14 +6,6 @@ namespace Minnow.Editor
     {
         void LooseGear()
         {
-            V rack=Deck.Rack;
-            Start("Life ring",rack);
-            V Arc(int i)=>rack+.345f*(X*System.MathF.Cos(i*System.MathF.PI/16)+Y*System.MathF.Sin(i*System.MathF.PI/16));
-            for(int i=0;i<32;i++)
-                Pipe(i%8<2 ? White : Stripe,Arc(i),Arc(i+1),.068f,12);
-            Hoop(White,rack,X,Y,.439f,.011f,32);
-            for(int i=1;i<32;i+=8) Pipe(White,Arc(i),rack+(Arc(i)-rack)*1.28f,.015f);
-
             V c=Tote.Home;
             Start("Cargo tote 01",c);
             void Mold(string paint,float x,float y,float z,float w,float h,float d)
@@ -42,41 +35,6 @@ namespace Minnow.Editor
             for(int j=-2;j<=2;j++) Box(Teal,c.X+.083f*j,c.Y-.145f,c.Z,.024f,.011f,.439f);
         }
 
-        void Rig()
-        {
-            Start("Mast and running gear");
-            Pipe(Plate,P(0,2.58f,1.17f),P(0,5.62f,.82f),.095f,12,.057f);
-            Pipe(Alloy,P(-1.24f,4.39f,.953f),P(1.24f,4.39f,.953f),.046f);
-            foreach(int s in Sides)
-            {
-                Pipe(Alloy,P(1.18f*s,2.57f,1.26f),P(.08f*s,4.82f,.91f),.051f);
-                Pipe(Rubber,P(1.4f*s,2.62f,4.35f),P(0,5.3f,.86f),.011f,6);
-                Bevel(Dark,1.03f*s,4.55f,.955f,.42f,.288f,.194f,0.03f);
-                Box(White,1.03f*s,4.55f,.85f,.348f,.214f,.018f);
-                Pipe(Steel,P(.72f*s,4.39f,.95f),P(.72f*s,5.91f+s*.25f,.95f),.015f,6,.007f);
-                Pipe(White,P(.72f*s,4.39f,.95f),P(.72f*s,4.86f,.95f),.038f);
-                Pipe(Dark,P(1.21f*s,2.55f,1.05f),P(1.21f*s,3.42f,1.05f),.094f);
-                Pipe(Steel,P(1.21f*s,3.42f,1.05f),P(1.21f*s,3.54f,.74f),.094f);
-                Box(Blue,1.09f*s,2.372f,.61f,.416f,.189f,.19f);
-                Box(Gold,1.09f*s,2.365f,.508f,.332f,.124f,.025f);
-            }
-            Pipe(Dark,P(0,5.45f,.84f),P(0,5.6f,.84f),.114f);
-            Pipe(Gold,P(0,5.6f,.84f),P(0,5.8f,.84f),.09f);
-            Pipe(Plate,P(0,2.6f,3.4f),P(0,3.37f,3.4f),.087f);
-            Pipe(White,P(0,3.27f,3.4f),P(0,3.47f,3.4f),.318f,16);
-            Bevel(Light,0,3.56f,3.4f,1.62f,.146f,.202f,0.029f);
-            Box(Blue,0,3.525f,3.51f,1.26f,.024f,.025f);
-            // A fixed stowed lifting spar. Its tackle terminates above crew headroom.
-            V tip=P(0,4.43f,-2.14f);
-            MastDetails(tip);
-            Pipe(Alloy,P(0,2.76f,1.14f),tip,.069f);
-            Pipe(Rubber,P(0,5.27f,.85f),tip,.016f,6);
-            Pipe(Rubber,P(0,5.11f,.87f),tip-.12f*Y,.014f,6);
-            Pipe(Gold,tip-.091f*X,tip+.091f*X,.158f,12);
-            Pipe(Rubber,tip,tip-Y*.59f,.015f,6);
-            Hoop(Gold,tip-Y*.659f,Z,Y,.081f,.018f,12);
-        }
-
         void WorkDeck()
         {
             Start("Working deck");
@@ -101,13 +59,26 @@ namespace Minnow.Editor
                     }
                     InkFace(null,pad+Y*.002f+Z*.146f,X*.064f,Z*.061f,8+112*n,250,96,92);
                     V p=Deck.Socket(n);
-                    Bevel(Gold,p.X,.963f,p.Z,.145f,.102f,.32f,0.013f);
-                    Pipe(Steel,p-Y*.315f,p+Y*.032f,.063f);
-                    Pipe(Rubber,p+Y*.031f,p+Y*.036f,.049f);
-                    Pipe(Dark,p-Y*.31f,p-Y*.263f,.071f,12);
-                    Pipe(Steel,p-.18f*Y,p-.18f*Y+s*.115f*X,.021f,8);
-                    Pipe(Alloy,p+.033f*Y,p+.04f*Y,.04f,16);
-                    Pipe(Rubber,p+.04f*Y,p+.042f*Y,.035f,16);
+                    // Rod holder: a tube with a rolled lip, held to the rail by a yellow casting with two split collars.
+                    Pipe(Alloy,p-Y*.300f,p+Y*.020f,.052f,24);
+                    Pipe(Alloy,p+Y*.014f,p+Y*.032f,.052f,24,.066f);
+                    Pipe(Light,p+Y*.032f,p+Y*.037f,.066f,24,.060f);
+                    Pipe(Rubber,p+Y*.036f,p+Y*.0385f,.049f,24);
+                    Pipe(Dark,p-Y*.316f,p-Y*.262f,.058f,20);
+                    Bevel(Gold,p.X-s*.004f,.958f,p.Z,.128f,.066f,.176f,.016f);
+                    Bevel(Gold,p.X-s*.062f,.958f,p.Z,.02f,.05f,.10f,.008f);
+                    foreach(int j in Sides)
+                    {
+                        V rail=P(s*2.25f,.98f,p.Z+j*.116f);             // Collar round the top rail.
+                        Pipe(Gold,rail-.022f*Z,rail+.022f*Z,.050f,20);
+                        Bevel(Gold,s*2.205f,.957f,p.Z+j*.105f,.085f,.044f,.056f,.010f);
+                        Pipe(Steel,rail+.030f*Y,rail+.056f*Y,.0105f,6);
+                        V nut=P(p.X-s*.068f,.958f,p.Z+j*.066f);
+                        Pipe(Steel,nut,nut-.014f*s*X,.011f,6);
+                    }
+                    // Brace from the tube to the bulwark.
+                    Pipe(Plate,p-.20f*Y-.012f*Y,p-.20f*Y+.012f*Y,.060f,20);
+                    Bevel(Plate,s*2.178f,.80f,p.Z,.07f,.018f,.05f,.004f);
                     Box(Blue,p.X,.416f,p.Z,.05f,.284f,.298f);
                     InkFace(Blue,P(s*2.115f,.416f,p.Z),-Z*s*.149f,Y*.142f,8+112*n,250,96,92);
                 }
@@ -118,10 +89,8 @@ namespace Minnow.Editor
                 Box(Gold,0,.005f,z+s*.521f,1.03f,.01f,.04f);
             }
             Box(Rubber,0,-.62f,z,1.04f,.04f,1);
-            Box(Teal,-.173f,-.357f,z,.448f,.32f,.77f);
-            for(int i=0;i<4;i++)
-                Box(Light,-.18f,-.153f,z-.291f+i*.194f,.365f,.088f,.145f);
-            Pipe(Stripe,P(.285f,-.43f,z),P(.285f,-.148f,z),.125f,12);
+            Machinery(z);
+            Pipe(Stripe,P(.285f,-.43f,z),P(.285f,-.148f,z),.125f,28);
             Pipe(Blue,P(.285f,-.276f,z-.48f),P(.285f,-.276f,z+.48f),.059f);
             // A manifold joins the cylinder heads. Flexible suction hose and
             // flanged unions lead to the wet end under the starboard grate.
@@ -131,10 +100,15 @@ namespace Minnow.Editor
                 float port=z-.291f+i*.194f;
                 Pipe(Steel,P(-.405f,-.218f,port),P(-.283f,-.15f,port),.024f);
                 Pipe(Dark,P(-.064f,-.136f,port),P(-.064f,-.096f,port),.025f,8);
-                for(int j=-1;j<=1;j++) Box(Plate,-.226f,-.107f,port+.032f*j,.18f,.007f,.011f);
             }
             V motor=P(.285f,-.148f,z);
-            Pipe(Blue,motor-.026f*Y,motor+.015f*Y,.132f,18);
+            Pipe(Blue,motor-.026f*Y,motor+.015f*Y,.132f,28);
+            for(int i=0;i<8;i++) // Bolts round the pump motor's flange, and the cooling ribs below it.
+            {
+                V arm=P(Cos((i+.5f)*PI/4),0,Sin((i+.5f)*PI/4));
+                Pipe(Steel,motor+.112f*arm+.012f*Y,motor+.112f*arm+.022f*Y,.009f,6);
+                Pipe(Stripe,motor+.125f*arm-.25f*Y,motor+.125f*arm-.05f*Y,.009f,6);
+            }
             Pipe(Alloy,motor+.015f*Y,motor+.026f*Y,.075f,12);
             Pipe(Rubber,motor+.026f*Y,motor+.039f*Y,.044f,10);
             foreach(int side in Sides)
@@ -148,7 +122,7 @@ namespace Minnow.Editor
             for(int j=-5;j<=5;j++) Box(Steel,j*.09f,-.04f,z,.018f,.03f,1);
             for(int j=-2;j<=2;j++) Box(Plate,0,-.046f,z+j*.197f,1.04f,.02f,.014f);
             Start("Service hatch",Deck.Hatch);
-            Box(Plate,0,-.008f,z,1.02f,.02f,.984f);
+            Box(Finishes.Decking,0,-.008f,z,1.02f,.02f,.984f);
             Box(Dark,0,.004f,z-.336f,.29f,.008f,.092f);
             Box(Light,0,.012f,z-.336f,.215f,.015f,.027f);
             for(int i=-3;i<=3;i++) Box(Alloy,i*.115f,.005f,z+.066f,.022f,.009f,.592f);
@@ -162,6 +136,73 @@ namespace Minnow.Editor
                     Box(k%2==0 ? Gold:Dark,.46f*s,.006f,z-.34f+k*.159f,.062f,.011f,.11f);
             }
             InsulatedChest();
+        }
+
+        // The engine to port in the service well: block, sump, rocker covers, injector pipes, belt and filters.
+        // z: middle of the well. It stays inside x -.41 to .05, y -.60 to -.093 and .47 m fore and aft of z, clear of the grating and the pump.
+        void Machinery(float z)
+        {
+            const float mid=-.173f;                                   // the engine's middle line
+            Bevel(Teal,mid,-.335f,z,.400f,.230f,.740f,.018f);         // block
+            Bevel(Teal,mid,-.225f,z,.436f,.045f,.770f,.010f);         // cylinder head
+            Bevel(Dark,mid,-.248f,z,.446f,.006f,.776f,.002f);         // gasket
+            Bevel(Dark,mid,-.505f,z,.330f,.120f,.700f,.020f);         // sump
+            foreach(int s in Sides) foreach(int e in Sides)           // rubber feet on the bearers
+            {
+                Bevel(Plate,mid+s*.205f,-.47f,z+e*.27f,.07f,.02f,.10f,.004f);
+                Pipe(Rubber,P(mid+s*.215f,-.52f,z+e*.27f),P(mid+s*.215f,-.48f,z+e*.27f),.030f,16);
+                Bevel(Plate,mid+s*.215f,-.56f,z+e*.27f,.08f,.08f,.12f,.006f);
+            }
+            for(int i=0;i<4;i++)
+            {
+                float port=z-.291f+i*.194f;                           // middle of one cylinder
+                Bevel(Light,-.18f,-.163f,port,.350f,.078f,.150f,.016f);
+                for(int j=-1;j<=1;j++) Bevel(Light,-.226f,-.1225f,port+.034f*j,.17f,.010f,.012f,.003f);
+                foreach(int s in Sides)                               // bolts that hold each cover, on their own ears
+                {
+                    Pipe(Light,P(-.18f+s*.165f,-.205f,port-.088f),P(-.18f+s*.165f,-.182f,port-.088f),.013f,12);
+                    Pipe(Steel,P(-.18f+s*.165f,-.182f,port-.088f),P(-.18f+s*.165f,-.172f,port-.088f),.009f,6);
+                }
+                Bevel(Teal,.033f,-.335f,port,.02f,.11f,.12f,.006f);   // side cover
+                // Injector, and its bent steel pipe from the fuel rail.
+                Pipe(Plate,P(-.064f,-.130f,port),P(-.064f,-.112f,port),.013f,6);
+                V a=P(.036f,-.205f,port-.03f),b=P(.022f,-.135f,port-.012f),c=P(-.030f,-.108f,port),d=P(-.064f,-.116f,port);
+                Pipe(Alloy,a,b,.0048f,6);Pipe(Alloy,b,c,.0048f,6);Pipe(Alloy,c,d,.0048f,6);
+            }
+            Pipe(Alloy,P(.036f,-.212f,z-.36f),P(.036f,-.212f,z+.36f),.012f,12);   // fuel rail
+            // Front of the engine: three pulleys and the belt round them. Each run lies along a line that touches both pulleys.
+            float front=z+.385f;
+            V crank=P(mid,-.44f,front),water=P(mid,-.27f,front),alt=P(mid+.262f,-.30f,front);
+            foreach(var (hub,size) in new[]{(crank,.070f),(water,.048f),(alt,.034f)})
+            {
+                Pipe(Steel,hub,hub+.045f*Z,size*.35f,14);
+                Pipe(Plate,hub+.020f*Z,hub+.026f*Z,size+.006f,28);
+                Pipe(Rubber,hub+.026f*Z,hub+.038f*Z,size+.004f,28);
+                Pipe(Plate,hub+.038f*Z,hub+.044f*Z,size+.006f,28);
+            }
+            void Belt(V a,float ra,V b,float rb,float side)           // a, b: pulley middles. ra, rb: belt radii there. side: which of the two tangents.
+            {
+                V run=V.Normalize(b-a),off=P(-run.Y,run.X,0)*side;
+                float turn=(ra-rb)/(b-a).Length();                    // sine of the tangent's lean toward the smaller pulley
+                V touch=off*System.MathF.Sqrt(1-turn*turn)+run*turn,from=a+touch*ra,to=b+touch*rb,along=V.Normalize(to-from);
+                Beam(Rubber,(from+to)/2+.032f*Z,(to-from)/2,V.Cross(Z,along)*.003f,Z*.006f);
+            }
+            Belt(crank,.071f,water,.049f,1);Belt(water,.049f,alt,.035f,1);Belt(alt,.035f,crank,.071f,1);
+            Pipe(Alloy,alt-.09f*Z,alt+.012f*Z,.048f,20);              // alternator
+            for(int j=0;j<4;j++) Pipe(Dark,alt+(-.075f+j*.02f)*Z,alt+(-.067f+j*.02f)*Z,.0495f,20);
+            // Oil and fuel filters low on the inboard side, seen past the pump.
+            for(int j=0;j<2;j++)
+            {
+                V can=P(.066f,-.42f,z-.27f+j*.12f);
+                Pipe(j==0 ? Gold : Light,can-.055f*Y,can+.045f*Y,.036f,20);
+                Pipe(Dark,can+.045f*Y,can+.060f*Y,.040f,20);
+                Pipe(Teal,can+.052f*Y,P(.02f,can.Y+.052f,can.Z),.018f,12);
+            }
+            // Filler cap, dipstick and the wiring along the head.
+            Pipe(Gold,P(-.28f,-.124f,z+.291f),P(-.28f,-.104f,z+.291f),.024f,16);
+            Pipe(Gold,P(.034f,-.25f,z+.10f),P(.050f,-.14f,z+.10f),.0045f,6);
+            for(int j=0;j<8;j++)
+                Pipe(Rubber,P(-.385f,-.262f+.006f*(j%2),z-.36f+j*.09f),P(-.385f,-.262f+.006f*((j+1)%2),z-.27f+j*.09f),.0085f,8);
         }
     }
 }

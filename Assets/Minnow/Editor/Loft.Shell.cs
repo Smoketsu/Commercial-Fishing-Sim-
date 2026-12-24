@@ -51,7 +51,7 @@ namespace Minnow.Editor
                         if(j>=8)
                         {
                             V Mid(V p)=>P(0,p.Y,p.Z);
-                            Panel(Plate,Y,prev[7],rib[7],Mid(rib[7]),Mid(prev[7]));
+                            Panel(Finishes.Decking,Y,prev[7],rib[7],Mid(rib[7]),Mid(prev[7]));
                         }
                     }
                     if(j==stations.Length-1)
@@ -90,7 +90,14 @@ namespace Minnow.Editor
                             Pipe(Steel,P(s*2.302f,y,z),P(s*2.319f,y,z),.014f,6);
                     }
                     float cap=.56f+.39f*Clamp01((z-1)/6.32f);
-                    Pipe(Plate,P(s*2.25f,cap,z),P(s*2.25f,cap+.037f,z),.049f,10,.038f);
+                    Pipe(Plate,P(s*2.25f,cap,z),P(s*2.25f,cap+.037f,z),.049f,16,.038f);
+                    // Weld under the top rail, and the four bolts of the foot.
+                    Pipe(Light,P(s*2.25f,.928f,z),P(s*2.25f,.952f,z),.029f,12,.040f);
+                    for(int k=0;k<4;k++)
+                    {
+                        V bolt=P(s*2.25f,cap+.004f,z)+.044f*P(Cos(k*PI/2+PI/4),0,Sin(k*PI/2+PI/4));
+                        Pipe(Steel,bolt,bolt+.018f*Y,.0075f,6);
+                    }
                 }
                 Fabrication(s);
                 // Toe plates, tensioned stays and a chock at each end.
@@ -105,15 +112,28 @@ namespace Minnow.Editor
                 Pipe(Light,P(s*1.12f,.65f,5.45f),P(s*1.12f,.98f,5.45f),.03f);
                 Box(Plate,s*1.15f,.42f,5.45f,2.3f,.84f,.09f);
                 InkFace(null,P(s*2.303f,.183f,3.716f),s*Z*1.26f,Y*.131f,8,8,1008,100);
-                // Stand-off bracket for the life ring above the starboard rail.
+                // Bracket for the life ring: two posts clamped to the inside of the stern rail, each with an arm and a cradle.
+                // The ring rests on two tilted rubber pads per cradle, with a gap between them for its grab line.
+                // e: -1 for the port post, 1 for starboard. x: the post. toRing: from the cradle to the ring's middle. along: at a right angle to that.
+                // seat: where the ring's skin touches the inner edge of the pads, .412 m from its middle. side: fore or aft pad.
                 if(s>0)
-                    foreach(float x in new[]{1.45f,1.83f})
+                    foreach(int e in Sides)
                     {
-                        Bevel(Dark,x,.752f,-5.302f,.092f,.056f,.161f,.016f);
-                        Pipe(Stripe,P(x,.72f,-5.22f),P(x,.84f,-5.22f),.019f);
-                        Pipe(Plate,P(x,1.23f,-5.436f),P(x,1.23f,-5.398f),.039f);
-                        Pipe(Steel,P(x,.53f,-5.435f),P(x,1.34f,-5.435f),.022f);
-                        Pipe(Steel,P(x,.723f,-5.435f),P(x,.723f,-5.22f),.022f);
+                        float x=Deck.Rack.X+.19f*e;
+                        V toRing=V.Normalize(P(-.19f*e,.3554f,0)),along=P(toRing.Y,-toRing.X,0),seat=Deck.Rack-.412f*toRing;
+                        Pipe(Steel,P(x,.56f,-5.397f),P(x,1.30f,-5.397f),.018f,12);
+                        Pipe(Rubber,P(x,1.30f,-5.397f),P(x,1.312f,-5.397f),.020f,12);
+                        Bevel(Plate,x,.98f,-5.392f,.062f,.05f,.046f,.008f);
+                        Pipe(Steel,P(x,.63f,-5.397f),P(x,.63f,-5.23f),.015f,12);
+                        foreach(int side in Sides)
+                        {
+                            V pad=seat+Z*(.036f*side);
+                            Beam(Rubber,pad-.007f*toRing,along*.032f,toRing*.007f,Z*.013f);
+                            Beam(Dark,pad-.020f*toRing,along*.036f,toRing*.006f,Z*.015f);
+                            Beam(Plate,(pad-.026f*toRing+P(x,.63f,pad.Z))/2,X*.012f,Y*((pad.Y-.026f*toRing.Y-.63f)/2),Z*.005f);
+                        }
+                        Pipe(Stripe,P(x+.030f*e,.63f,-5.23f),P(x+.030f*e,.78f,-5.23f),.010f,10);
+                        Pipe(Steel,P(x,.63f,-5.23f),P(x+.030f*e,.63f,-5.23f),.012f,10);
                     }
                 for(int i=0;i<2;i++) Fender(s,i==0 ? -4.15f : .71f);
                 // Boarding ladder, with handrails returning over the sill.
@@ -136,18 +156,8 @@ namespace Minnow.Editor
             }
             // Gap is flush. The ladder has no hidden wall above deck level.
             // The sill fills z -5.5 to Sill and y -.68 to 0. The deck and the lower transom meet it edge to edge.
-            Box(Finishes.Shell,0,-.34f,(-5.5f+Sill)/2,4.6f,.68f,Sill+5.5f);
-
-            // Bow roller, chain guide and windlass.
-            Box(Steel,0,1.01f,6.76f,.34f,.135f,1.54f);
-            Pipe(Alloy,P(-.42f,1.16f,6.22f),P(.42f,1.16f,6.22f),.17f,16);
-            foreach(int s in Sides)
-            {
-                Pipe(Dark,P(.14f*s,1.16f,6.22f),P(.29f*s,1.16f,6.22f),.204f,16);
-                Box(Alloy,s*.14f,1.1f,7.27f,.04f,.18f,.53f);
-                Pipe(Steel,P(.07f*s,1.07f,7.41f),P(.41f*s,.67f,7.37f),.06f,8,.105f);
-            }
-            Windlass();
+            Box(Finishes.Shell,0,-.34f,(-5.5f+Sill)/2,4.598f,.68f,Sill+5.5f); // 1 mm inside the hull's sides.
+            Foredeck();
         }
         // Forward face of the stern sill plate and aft end of the deck, in metres along the boat.
         const float Sill=-5.42f;

@@ -9,6 +9,7 @@ namespace Minnow
     // Simple shapes built in code stand in for every detailed model that the scene lacks.
     sealed class JunkView
     {
+        static readonly float[] Lids={235,255,200,225};      // How far the lid of each kind opens, degrees. Its far end then rests on the deck.
         const int Pieces=8;                                  // Straight pieces of the rope.
         const float Swing=.7f;                               // Seconds from the water to the deck.
         const float Grown=1.6f;                              // Times its size that the flag is drawn from 70 m away, so that somebody can spot it.
@@ -116,6 +117,11 @@ namespace Minnow
         {
             var g=NetRigView.Group(parent,prize.ToString(),Vector3.zero);
             string model="Junk"+prize;                       // The detailed model, such as JunkGnome. It stands the same way.
+            if(prize==JunkPrize.Seal && ship.HasGear("HarbourSeal")) // The seal of the inlet, 1.5 m long. A young one fits in a box.
+            {
+                ship.AddGear("HarbourSeal",g,Vector3.zero).localScale*=.7f;
+                return g;
+            }
             if(ship.HasGear(model)){ship.AddGear(model,g,Vector3.zero);return g;}
             Material black=Tint("Black",.03f,.03f,.03f),white=Tint("White",.92f,.92f,.88f);
             void Eyes(float x,float y,float z,float size){foreach(int k in new[]{-1,1}){Ball(g,white,k*x,y,z,size,size,size);Ball(g,black,k*x,y,z+size*.35f,size*.5f,size*.5f,size*.5f);}}
@@ -214,7 +220,8 @@ namespace Minnow
                 if(!on)continue;
                 kinds[i].SetPositionAndRotation(At,turn);kinds[i].localScale=Vector3.one*size;
                 float open=j.Phase==JunkPhase.Opened?Mathf.Min(1,age*5):0; // How far the lid is thrown back.
-                lids[i].localRotation=Quaternion.Euler(-205*open-(j.Phase==JunkPhase.Aboard?j.Hits*1.5f:0),0,0);
+                lids[i].localRotation=Quaternion.Euler(-Lids[i]*open-(j.Phase==JunkPhase.Aboard?j.Hits*1.5f:0),0,0);
+                if(i==(int)JunkKind.Barrel)lids[i].localPosition=new Vector3(0,.9f-.22f*open,-.35f-.01f*open); // Too short to reach the deck from the rim, so it slides down and leans on the barrel.
             }
             flag.gameObject.SetActive(there && !deck);
             var away=At-eye;away.y=0;                        // The cloth keeps its broad side to whoever looks, and flaps.
