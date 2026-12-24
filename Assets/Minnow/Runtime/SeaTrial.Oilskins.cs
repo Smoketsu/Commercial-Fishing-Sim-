@@ -112,7 +112,7 @@ namespace Minnow
             winchReach=operating ? Mathf.MoveTowards(winchReach,1,Time.deltaTime*4.5f):0;
             if(!armRenderer.enabled) return;
             if(operating){WinchHands(eyes.transform.position);return;}
-            if(LineHands(eyes.transform.position))return;
+            if(KitHands(eyes.transform.position) || LineHands(eyes.transform.position))return;
 
             var b=bodies[ownSlot];
             var eye=eyes.transform.position;

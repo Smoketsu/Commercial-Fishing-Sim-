@@ -491,12 +491,16 @@ namespace Minnow
         // Which way the fingers of a hand on a rope reach across it: down and a little inward. side: 0 left, 1 right. up: the boat's. way: along the rope, away from the body.
         public static Vector3 RopeFingers(int side,Vector3 up,Vector3 way)=>Vector3.ProjectOnPlane(-.9f*up+Vector3.Cross(up,way).normalized*(side==0?.35f:-.35f),way).normalized;
         // Both hands round a rope, thumbs along it. index: crew slot. left, right: middle of each hand, world metres. way: along the rope, away from them.
-        public void HoldRope(int index,Vector3 left,Vector3 right,Vector3 way)
+        public void HoldRope(int index,Vector3 left,Vector3 right,Vector3 way)=>
+            Hold(index,left,right,RopeFingers(0,hull.up,way),RopeFingers(1,hull.up,way),way,way);
+        // Both hands round something. index: crew slot. left, right: middle of each hand, world metres.
+        // leftFingers, rightFingers: the way the fingers reach. leftThumb, rightThumb: the way the thumbs point. All in the world.
+        public void Hold(int index,Vector3 left,Vector3 right,Vector3 leftFingers,Vector3 rightFingers,Vector3 leftThumb,Vector3 rightThumb)
         {
             ReachRod(index,left,right);                          // Aims the box crew's sleeves.
             var figure=Figure(index);
             if(!figure)return;
-            for(int side=0;side<2;side++)figure.Grasp(side,side==0?left:right,RopeFingers(side,hull.up,way),way);
+            figure.Grasp(0,left,leftFingers,leftThumb);figure.Grasp(1,right,rightFingers,rightThumb);
         }
         // One arm. side: 0 left, 1 right. point: what the glove holds, world metres. least: shortest the arm is drawn, as a share of its .56 m.
         public void Reach(int index,int side,Vector3 point,float least=.55f)
