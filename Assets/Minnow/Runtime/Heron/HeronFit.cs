@@ -22,6 +22,16 @@ namespace Minnow.Heron
             ("shaft",new Vector3(-2.1f,.88f,7.82f),new Vector3(-1.57f,.94f,8.52f)),                  // The line's tray.
             ("Winch_HPU",new Vector3(3.1f,.79f,3.5f),new Vector3(3.48f,1.33f,4.96f)),                // Fenders stowed on the rail.
         };
+        // Bundle parts that HeronHelm replaces, and the flat boxes of what stays of them: the lit screens and dials, and the painted signs.
+        // The model has blank faces 5 mm behind these.
+        static readonly (string part,Vector3 low,Vector3 high)[] faces=
+        {
+            ("05_Helm",new Vector3(-1.5f,2.04f,14.941f),new Vector3(-.2f,2.27f,14.956f)),            // Five dials and their needles.
+            ("Navigation",new Vector3(.28f,2.02f,14.914f),new Vector3(1.54f,2.4f,14.916f)),          // Sounder and radar.
+            ("Navigation",new Vector3(-1.4f,3.05f,14.984f),new Vector3(-.2f,3.14f,14.986f)),         // Radio displays.
+            ("Navigation",new Vector3(-1.3f,1.7f,14.949f),new Vector3(-.24f,1.88f,14.951f)),         // Three breaker panels.
+            ("Navigation",new Vector3(.4f,1.53f,14.935f),new Vector3(1.28f,1.84f,14.937f)),          // Grille under the chart bench.
+        };
         static readonly float[] coils={3.72f,7.82f};           // Z of the rope coils on each rail.
         static readonly float[] fenders={1.1f,6.01f,11.58f};   // Z of the fenders along each side. The first is orange.
         const float Rail=3.17f,Side=3.59f;                     // X of the coils and of the hanging fenders.
@@ -32,6 +42,15 @@ namespace Minnow.Heron
         {
             foreach(var (part,low,high) in plain)
                 if(part==name)Fold(vertices,offset,triangles,low,high);
+            if(name=="05_Helm" || name=="Navigation")
+            {
+                var stay=new int[triangles.Length];              // The faces only: a copy with them folded shows which they are.
+                System.Array.Copy(triangles,stay,stay.Length);
+                foreach(var (part,low,high) in faces)
+                    if(part==name)Fold(vertices,offset,stay,low,high);
+                for(int i=0;i<triangles.Length;i+=3)
+                    if(stay[i+1]==triangles[i+1])triangles[i+1]=triangles[i+2]=triangles[i];
+            }
             if(name!="Guardrails")return;
             for(int side=-1;side<=1;side+=2)
             {
@@ -61,6 +80,7 @@ namespace Minnow.Heron
                 var copy=add(name,deck,new Vector3(x,y,z),yaw);
                 if(copy&&size!=1)copy.localScale*=size;
             }
+            Put("HeronHelm",0,0,0);                              // Modelled in the ship's own axes.
             Put("HeronLine",-2.4f,0,6.67f);
             Put("HeronCanopy",-2.1f,0,7.32f);
             Put("HeronControls",-.49f,0,1.15f);
