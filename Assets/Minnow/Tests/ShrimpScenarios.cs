@@ -125,8 +125,9 @@ namespace Minnow
             // A box with a crab in the middle of the table. Its claws point forward.
             var t=new HeronTrip(2);var table=t.Ship.Trawl.Table;
             t.Stand(1,-1.4f,5.17f);var feet=t.W.Crew[0].Pos+V.UnitZ*HeronHull.Mid;int seq=0;
+            ushort drawn=65400; // Running total the player sends, milliseconds. Starts over during the test.
             void Put(bool crab){table.Load(4,crab?1:0,crab?0:1,0);table.Strays[0].At=new F(-2.4f,5.1f);table.Strays[0].Yaw=0;}
-            void Look(F at,bool down,int ticks=1){while(ticks-->0){t.Inputs[0]=LookAt(feet,at,++seq,down);t.Run(1);}}
+            void Look(F at,bool down,int ticks=1){while(ticks-->0){var cmd=LookAt(feet,at,++seq,down);cmd.Drawn=drawn;t.Inputs[0]=cmd;t.Run(1);}}
             Put(true);t.Run(1);
             Check(t.Ship.Plant.Context(0)==Chore.None && ShipGuide.Hint(Seen(t),0).Contains("flick"),"no key sorts it");
             Look(new F(-2.4f,5.16f),false);Look(new F(-2.4f,5.16f),true);
@@ -181,6 +182,30 @@ namespace Minnow
                     for(int n=0;n<11;n++)Look(new F(-2.1f-pace*Motor.Dt*(n/every*every),5.1f),n<10);
                     Check(table.Strays[0].Seat<0 && table.Strays[0].Air>0==pace>1,$"{pace} m/s at {50/every} frames a second");
                 }
+            // The screen freezes for this many ticks, and then all of the mouse's movement comes at once. The player lets go in the next frame.
+            foreach(int ticks in new[]{5,13,25}) // 0.1, 0.26 and 0.5 seconds.
+                foreach(float pace in new[]{.9f,2.5f}) // Metres a second to port.
+                {
+                    Put(false);Look(new F(-1.95f,5.1f),false,10);table.Strays[0].At=new F(-1.95f,5.1f);Look(new F(-1.95f,5.1f),true,ticks+6);
+                    var jump=LookAt(feet,new F(-1.95f-pace*Motor.Dt*ticks,5.1f),++seq,true);jump.Drawn=drawn+=(ushort)(ticks*20); // All of it in one command.
+                    if(pace>1 && ticks>13)continue; // That far is past the rim.
+                    t.Inputs[0]=jump;t.Run(1);
+                    jump.Seq=++seq;jump.Drawn=drawn+=20;jump.Keys=0;t.Inputs[0]=jump;t.Run(1);
+                    Check(table.Strays[0].Seat<0 && table.Strays[0].Air>0==pace>1,$"{pace} m/s after a frame of {ticks} ticks");
+                }
+            // The host freezes instead, or packets are lost, and it skips most of a guest's commands. Then the guest lets go, still moving.
+            foreach(float pace in new[]{.9f,2.5f}) // Metres a second to port.
+            {
+                var mail=new InputWindow();int sent=0; // The guest's commands at the host, and how many there are.
+                void Send(float x,bool down){var cmd=LookAt(feet,new F(x,5.1f),++sent,down);cmd.Drawn=drawn+=20;mail.Push(cmd);}
+                void Tick(){var cmd=mail.Take();cmd.Seq=++seq;t.Inputs[0]=cmd;t.Run(1);}
+                Put(false);table.Strays[0].At=new F(-1.95f,5.1f);
+                for(int n=0;n<20;n++){Send(-1.95f,n>9);Tick();}
+                Check(table.Strays[0].Seat==0,"the guest holds it");
+                for(int n=1;n<=18;n++)Send(-1.95f-pace*Motor.Dt*n,n<14); // Let go at the first command that isn't skipped.
+                for(int n=0;n<6;n++)Tick();
+                Check(table.Strays[0].Seat<0 && table.Strays[0].Air>0==pace>1,$"{pace} m/s after the host froze");
+            }
             // The boat rolls 8 degrees each way in 5 seconds and the mouse is still. The hand follows the crosshair, but letting go at any moment throws nothing.
             // Nor does the correction starting while they hold it. wait: ticks from the grab to letting go. late: the correction starts just before that.
             t.Stand(1,-.85f,4.9f);var stand=t.W.Crew[0].Pos+V.UnitZ*HeronHull.Mid;float swing=0; // Where they stand now, and how far the hand moved.

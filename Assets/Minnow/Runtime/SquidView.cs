@@ -6,12 +6,13 @@ namespace Minnow
 {
     // Local presentation of the jigging gear: lamps over the cabin, lines, baskets, squid and closed boxes.
     // No colliders, like the rest of the presentation hull.
-    // shortcut: the line reels are plain cylinders, swap in the JigReel model when it is finished
     sealed class SquidView
     {
         const float Glow=4000;              // Light of one lamp where it points, lux. The deck floods give 9,000. Trial.
         const float LeanDegrees=15;         // How far the lamps swing at full lean.
+        const float Hands=.42f;             // Where a held line starts, metres above the rod socket.
         const float JigGap=.2f;             // Between two jigs on a line, metres.
+        const float TurnsPerMetre=1;        // How fast a reel turns with its line. A real one turns faster, which would only blur. Trial.
         static readonly int[] Order={1,2,0,3}; // Lamps in the order they are lit, from the middle out.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
 
@@ -19,10 +20,15 @@ namespace Minnow
         readonly Transform hull,root;       // Drawn hull, and the parent of everything here.
         readonly Transform[] lamps=new Transform[SquidRig.Lamps]; // Swing with the lean.
         readonly GameObject[] beams=new GameObject[SquidRig.Lamps]; // Light and bright glass of each lamp. Off when it is out.
-        readonly Transform[] lines=new Transform[6],baskets=new Transform[6],jigs=new Transform[6]; // One at each rod socket. jigs holds the string of jigs on the line's end.
+        readonly Transform[] lines=new Transform[6],baskets=new Transform[6],jigs=new Transform[6],drums=new Transform[6],leads=new Transform[6]; // One at each rod socket. leads: the line from the reel up to the hands. jigs: the string on the line's end. drums: the turning part of the reels.
+        readonly Quaternion[] rest=new Quaternion[6]; // How each drum stands in its reel before it turns.
+        readonly float[] wound=new float[6]; // Turn of each drum on screen, degrees. Eased toward the length of its line.
         readonly Transform[] boxes=new Transform[SquidRig.MaxBoxes]; // Closed boxes on the deck pads.
         readonly List<Transform> near=new List<Transform>(),far=new List<Transform>(); // Reused squid models: detailed for this player's own, light for all others.
         readonly List<Material> paints=new List<Material>();  // Destroyed with the view.
+        readonly Vector3[] grips=new Vector3[12]; // Where the left and the right hand hold each line, world metres.
+        readonly bool[] held=new bool[6];   // Someone has the line in hand and it is out.
+        bool started;                       // The drums have been set to their lines once.
         int usedNear,usedFar;               // Models of each list placed this frame.
         float lean;                         // Lean on screen, eased toward the real one. -1 left, 1 right.
 
@@ -62,10 +68,12 @@ namespace Minnow
                 lines[n]=NetRigView.Part(root,PrimitiveType.Cylinder,cord,at,Vector3.one);
                 baskets[n]=NetRigView.Group(root,"Squid basket "+(n+1),new Vector3(1.86f*side,0,at.z+.5f));
                 view.AddGear("SquidBasket",baskets[n],Vector3.zero);
+                leads[n]=NetRigView.Pipe(root,cord,at+new Vector3(.12f*side,.1f,0),at+new Vector3(.12f*side,Hands,0),.004f);
                 jigs[n]=NetRigView.Group(root,"Squid jigs "+(n+1),at);
                 for(int i=0;i<SquidRig.MostOnLine;i++)view.AddGear("SquidJig",jigs[n],Y*(JigGap*i)); // The lowest is at the line's end.
-                var reel=NetRigView.Part(root,PrimitiveType.Cylinder,steel,at+Y*.06f,new Vector3(.2f,.05f,.2f));
-                reel.localRotation=Quaternion.Euler(0,0,90);
+                var reel=view.AddGear("JigReel",root,at,90*side); // Its guide wheel points outboard.
+                drums[n]=System.Array.Find(reel.GetComponentsInChildren<Transform>(),t=>t.name=="Drum");
+                rest[n]=drums[n].localRotation;
             }
             for(int i=0;i<boxes.Length;i++)
             {
@@ -88,6 +96,10 @@ namespace Minnow
         }
         // Hides the models of a list that this frame did not use.
         static void Rest(List<Transform> pool,int used){for(int i=used;i<pool.Count;i++)pool[i].gameObject.SetActive(false);}
+        /// <summary>Whether somebody holds the line at socket n while it is out.</summary>
+        public bool Held(int n)=>held[n];
+        /// <summary>Where a hand holds the line at socket n, world metres. side: 0 left, 1 right.</summary>
+        public Vector3 Grip(int n,int side)=>grips[2*n+side];
         void Rods(bool visible)
         {
             if(!view || !view.fish)return;
@@ -123,16 +135,28 @@ namespace Minnow
             for(int n=0;n<6;n++)
             {
                 var l=s.Lines[n];var socket=Deck.Socket(n).U();float side=Mathf.Sign(socket.x);
+                // The line runs off the bottom of the drum, so hauling in turns it forward about its own X.
+                float turn=-360*TurnsPerMetre*l.Depth; // Where the drum belongs. A line that was cut or let go puts it there at once.
+                wound[n]=!started || l.Phase is JigPhase.Free or JigPhase.Rerig?turn:Mathf.MoveTowards(wound[n],turn,3240*Time.deltaTime);
+                drums[n].localRotation=Quaternion.Euler(wound[n],0,0)*rest[n];
                 bool wet=l.Depth>.05f || l.Phase==JigPhase.Tangle || l.Phase==JigPhase.Rail; // The line hangs over the side.
                 if(lines[n].gameObject.activeSelf!=wet){lines[n].gameObject.SetActive(wet);jigs[n].gameObject.SetActive(wet);}
+                held[n]=wet && l.Owner!=0;
+                if(leads[n].gameObject.activeSelf!=held[n])leads[n].gameObject.SetActive(held[n]);
                 if(wet)
                 {
-                    Vector3 top=socket+new Vector3(.12f*side,.1f,0),foot=hull.TransformPoint(socket+X*(.75f*side)); // Its two ends. The lower one is in world metres.
+                    Vector3 top=socket+new Vector3(.12f*side,held[n]?Hands:.1f,0),foot=hull.TransformPoint(socket+X*(.75f*side)); // Its two ends. The lower one is in world metres.
                     if(l.Phase==JigPhase.Tangle)foot+=hull.forward*(1.2f*Mathf.Sin(Time.time*3+n)); // The shark drags it about.
                     foot.y=ocean.DisplayHeight(foot.N())-(l.Phase==JigPhase.Rail?-.1f:.5f);
                     Vector3 end=hull.InverseTransformPoint(foot),way=end-top;
                     lines[n].localPosition=(top+end)*.5f;lines[n].localRotation=Quaternion.FromToRotation(Y,way);
                     lines[n].localScale=new Vector3(.008f,way.magnitude*.5f,.008f);
+                    if(held[n])
+                    {
+                        float stroke=.075f+.03f*Mathf.Cos(wound[n]/(360*TurnsPerMetre*SquidRig.Pull)*Mathf.PI); // Half the space between the fists. They move apart and together once a pull, and never meet.
+                        for(int hand=0;hand<2;hand++)grips[2*n+hand]=hull.TransformPoint(top+way.normalized*(.13f+(hand==0?stroke:-stroke)));
+                        if(world.At(l.Owner-1).Id!=me)view.ReachRod(l.Owner-1,grips[2*n],grips[2*n+1]);
+                    }
                     jigs[n].localPosition=end;jigs[n].localRotation=Quaternion.FromToRotation(Y,-way);
                     bool mine=l.Owner!=0 && world.At(l.Owner-1).Id==me; // This player holds the line.
                     if(l.Phase==JigPhase.Rail) // Squid at the surface, one on each jig, pointing down the line.
@@ -147,6 +171,7 @@ namespace Minnow
                     t.localScale=Vector3.one*.6f; // Stiff 36 cm squid would stick out through the sides.
                 }
             }
+            started=true;
             for(int seat=0;seat<6;seat++)
             {
                 var who=world.At(seat);                   // Crew member who may be carrying squid.

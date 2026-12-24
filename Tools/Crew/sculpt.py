@@ -23,7 +23,7 @@ def lids(L, c, r, up, down, thick, tilt=0.0, k=.008):
     f, lo, hi = shell
     def g(x, y, z):
         Z = z - c[2] - tilt * (x - c[0])
-        gap = np.maximum(np.maximum(Z - up * r, down * r - Z), (y - c[1]) - r * .1)         # <0 inside the opening
+        a, b = np.maximum(Z - up * r, down * r - Z), (y - c[1]) - r * .1; gap = np.maximum(a, b) + np.maximum(.024 - np.abs(a - b), 0) ** 2 / .096         # <0 inside the opening, which is rounded where the lids meet
         inner = r + .0060 - np.sqrt((x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2)
         return np.maximum(np.maximum(f(x, y, z), -gap), inner)
     L.add((g, lo, hi), k)
