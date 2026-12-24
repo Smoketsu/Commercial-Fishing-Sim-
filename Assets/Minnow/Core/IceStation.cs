@@ -11,7 +11,7 @@ namespace Minnow
         public static readonly V Tray=new V(X,Seat+.0605f,Z);
         public const float Inside=.60f;         // Clear width of the tray, metres. The fish lie side by side across it.
         const float floor=-.0415f,deep=.80f;    // Top of the tray's bottom above its own origin, and its clear length, metres.
-        const float wide=.29f,thick=.1165f;     // Width of a fish on its side, and half its thickness, as shares of its length. Measured on the models.
+        const float wide=.325f,thick=.1165f;     // Width of a fish on its side, and half its thickness, as shares of its length. Measured on the models.
         public static readonly V Inboard=Opening+V.UnitX*(Width/2);
         public static readonly V Fore=Opening+V.UnitZ*(Length/2);
         public static readonly V Aft=Opening-V.UnitZ*(Length/2);
@@ -27,7 +27,7 @@ namespace Minnow
             float spare=Inside-wide*(a+b+c+d);             // Width left over. Below 0 the fish overlap.
             float x=wide*(before+mine/2)-Inside/2+(spare>0?spare*(i+.5f)/4:spare*i/3);
             float stagger=System.MathF.Min(.015f,System.MathF.Max(0,(deep-mine)/2-.01f))*(i%2*2-1); // Every other fish lies a little further forward.
-            x-=.015f*mine;                                 // The back fin reaches further out than the belly.
+            x-=.011f*mine;                                 // The back fin reaches further out than the belly.
             return new V(x,floor+thick*mine,mine/2+stagger);
         }
     }
