@@ -25,10 +25,14 @@ namespace Minnow
         readonly List<Mesh> heaps=new List<Mesh>(); // Two shapes of a load of crushed ice. Destroyed with the view.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
         readonly Vector3[] grips=new Vector3[2]; // Left and right hand of whoever winds, or of this player on their ice tray, world metres.
+        const float Raised=.25f;            // How far the heavy rods stand up out of their holders, metres. The reel clears the rail and the butt stays in the tube.
+        readonly float[] crank=new float[2]; // Angle each rod's crank is drawn at, degrees. Eased, because turns are counted in whole quarters.
         Vector3 place;                      // Where the fish is on screen, hull metres. Eased, because guests hear of it ten times a second.
         TunaStage shown;                    // Stage drawn last.
         public bool Held {get;private set;} // Somebody winds the rod.
         public bool Tray {get;private set;} // This player carries a tray of ice.
+        /// <summary>Way the rod that is wound points, in the world. Its tip is toward +Z.</summary>
+        public Quaternion Rod {get;private set;}
         /// <summary>Where a hand of the angler or the ice carrier is, world metres. side: 0 left, 1 right.</summary>
         public Vector3 Grip(int side)=>grips[side];
 
@@ -171,15 +175,19 @@ namespace Minnow
                 var way=Vector3.ProjectOnPlane(end-socket,hull.up);
                 if(way.sqrMagnitude<.5f)way=hull.right*outer;
                 float strain=on?Mathf.Clamp(s.Strain,0,1.6f):.1f;
-                rig.grip.SetPositionAndRotation(socket,Quaternion.LookRotation(way,hull.up)*Quaternion.Euler(-50+6*(s.Stage==TunaStage.Circle && s.Lifting?-1:0),0,0));
+                var lean=Quaternion.LookRotation(way,hull.up)*Quaternion.Euler(-50+6*(s.Stage==TunaStage.Circle && s.Lifting?-1:0),0,0); // Way the rod points.
+                rig.grip.SetPositionAndRotation(socket+lean*Z*Raised,lean);
                 for(int j=0;j<rig.blank.Length;j++)rig.blank[j].localRotation=Quaternion.Euler(Bend*strain,0,0);
-                if(on)rig.crank.localRotation=Quaternion.Euler(s.Turns*90,0,0);
+                crank[k]=Mathf.LerpAngle(crank[k],s.Turns*90,1-Mathf.Exp(-12*Time.deltaTime));
+                if(on)rig.crank.localRotation=Quaternion.Euler(crank[k],0,0);
                 int last=rig.blank.Length-1;
                 Stretch(lines[k],rig.blank[last].TransformPoint(RodMotion.Eye(last).U()),end,.008f);
                 balloons[k].position=far;
                 if(!on || s.Owner[k]==0)continue;
-                Held=true;grips[0]=rig.grip.TransformPoint(new Vector3(0,.02f,.3f));grips[1]=rig.grip.TransformPoint(new Vector3(0,.02f,-.02f));
-                if(world.At(s.Owner[k]-1).Id!=me)view.ReachRod(s.Owner[k]-1,grips[0],grips[1]);
+                bool mine=world.At(s.Owner[k]-1).Id==me;            // This player winds it.
+                Vector3 knob=rig.crank.TransformPoint(RodMotion.Handle.U()),seat=rig.grip.TransformPoint(new Vector3(0,0,-.09f)); // Left hand on the crank, right hand between the reel and the holder.
+                if(mine){Held=true;Rod=lean;grips[0]=knob;grips[1]=seat;}
+                else view.HoldRod(s.Owner[k]-1,rig.grip,knob,seat);
             }
             // Bait drifts from the tub along the side and astern.
             for(int i=0;i<bits.Length;i++)
