@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Giant old rubber duck, 0.62 wide, 0.85 deep, 0.87 high, base at 0. One mesh, one material.",
+  "tris": 5950,
+  "stats": {
+    "triangles": 5850,
+    "width_m": 0.623,
+    "depth_m": 0.845,
+    "height_m": 0.87,
+    "base_z_m": 0.0,
+    "texture_used": 0.643
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}
