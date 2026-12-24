@@ -93,11 +93,22 @@ namespace Minnow.Editor
                     material.SetColor("_EmissiveColor",new Color(1,.62f,.24f)*3500); // Nits, the warm white of the Northbound's other deck lights.
                     material.SetFloat("_EmissiveExposureWeight",1);
                 }
+                bool signs=name.EndsWith("Signs");               // flat cards of Tools/Astra/signs.py: lettering, whose clear parts show the wall
+                if(signs)
+                {
+                    material.SetFloat("_SurfaceType",1);material.SetFloat("_BlendMode",0); // see-through, with ordinary blending
+                    material.SetFloat("_EnableBlendModePreserveSpecularLighting",0); // otherwise the clear parts shine too
+                    material.SetFloat("_TransparentSortPriority",-48); // drawn before mist and rain, like Bell Bank's marks
+                }
                 HDMaterial.ValidateMaterial(material);
                 EditorUtility.SetDirty(material);
 
                 var copy=(GameObject)PrefabUtility.InstantiatePrefab(model); // temporary scene copy to save from
-                foreach(var part in copy.GetComponentsInChildren<Renderer>())part.sharedMaterial=material;
+                foreach(var part in copy.GetComponentsInChildren<Renderer>())
+                {
+                    part.sharedMaterial=material;
+                    if(signs)part.shadowCastingMode=ShadowCastingMode.Off;
+                }
                 if(Share.TryGetValue(name,out float share))AddSimple(copy,stem,material,share);
                 else if(File.Exists(stem+"-Far.fbx"))AddFar(copy,stem,path,material);
                 PrefabUtility.SaveAsPrefabAsset(copy,Output+"/"+name+".prefab");

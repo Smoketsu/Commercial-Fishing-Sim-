@@ -79,13 +79,14 @@ The mask map is 1024 wide at most. The large pieces and the sleeve, which is alw
 - Two pieces that share a surface bake black and flicker in the game. `build.py` lifts the smaller one by 1.5 mm and prints how many sides it lifted (`apart`).
 - `python Tools/Quay/far_minnow.py HeronHelm` makes a boat fitting's simple version, `<Name>-Far.fbx`, for shadows and distance: about 4,000 triangles, within 10 mm of the detailed one, same textures. Its size limits are in the script's `FAR`, and the changeover in `AstraModels.Share`. No Astra request.
 - `python Tools/Astra/far_bird.py <folder of the bird> <folder of the light copy> [step]` makes a bird's light copy for the distance: about 500 triangles, one 256 texture, same part names and pivots. `step` is the fineness of the skin in bird lengths; leave it out, or give `.0018` when a thin tail breaks off, as for LongTailedDuck. No Astra request.
+- `python Tools/Astra/signs.py draw <Name> <rooms.py> <out>`, then the same with `place` and the folder of the finished models, makes warning signs, labels and names as flat cards that lie on the walls. `heron_signs.py` and `heron_hull_signs.py` list the Blue Heron's. A model whose name ends in `Signs` gets a see-through material without a shadow. No Astra request.
 - `python Tools/Astra/test_astra.py` checks the build, textures, FBX direction and isolation without contacting OpenAI.
 
 ## Limits
 
 - `WorkGlove` has bones. After it is built again, run `python Tools/Astra/rig_glove.py Assets/Minnow/Art/Astra/WorkGlove/WorkGlove.fbx`, which adds them and checks that no joint gets too thin.
 - A model is one mesh, plus any moving parts the request asks for. Say which part moves and where it turns, for example "the tail is a moving part that swings at its root". It arrives as a child object named after the part, with its origin on the hinge and the same texture. Models that existed before this need a new request or `--change` to get one.
-- No transparency, animation or colliders. Only the crab pot has a far version.
+- No transparency, except on models named `...Signs`. No animation or colliders. Only the crab pot has a far version.
 
 ## Safety
 
