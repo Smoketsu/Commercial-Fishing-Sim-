@@ -223,10 +223,10 @@ namespace Minnow
         public Autopilot Path {get;private set;}       // The path being followed, or null. Host only.
         public PathEnd PathOver {get;private set;}     // Why the last one ended.
         public int PathOverFor {get;private set;}      // Ticks since then.
-        // Exactly one person in the crew. One in the water still counts, so nobody aboard is left watching an autopilot.
+        // Exactly one person in the crew, not counting the hired deckhand. One in the water still counts, so nobody aboard is left watching an autopilot.
         public bool Solo
         {
-            get{int n=0;foreach(var s in Crew)if(s.Id!=0)n++;return n==1;}
+            get{int n=0;foreach(var s in Crew)if(s.Player)n++;return n==1;}
         }
         // Ends the path. The throttle and the wheel go to zero unless the player took the helm.
         public void DropPath(PathEnd why)
@@ -261,7 +261,7 @@ namespace Minnow
                 if(Pilot!=0){Blocked=false;if(PathOver is PathEnd.Land or PathEnd.Stuck)PathOver=PathEnd.None;} // She has a hand at the wheel again.
                 return;
             }
-            int me=Array.FindIndex(Crew,s=>s.Id!=0); // The one player's crew slot.
+            int me=Array.FindIndex(Crew,s=>s.Player); // The one player's crew slot.
             if(!Solo){DropPath(PathEnd.Crew);return;}
             if(Danger.Wet(Crew[me].Mode) || Crew[me].Mode==Mode.Ghost){DropPath(PathEnd.Overboard);return;}
             if(Risk.End!=Loss.None || Tug.Stage==TowStage.Tying || Tug.Stage==TowStage.Towing){DropPath(PathEnd.Stopped);return;}

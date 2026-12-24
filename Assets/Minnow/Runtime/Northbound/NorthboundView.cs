@@ -182,14 +182,15 @@ namespace Minnow
             Clear();
         }
         // Puts the crab of this water on the table and in the baskets and the pot. Again when she sails in the other's water.
-        // shortcut: a Jonah crab is the brown crab from the shrimp table, also far away and with the king crab's eggs, until its own models are in
+        // shortcut: a female Jonah crab carries the king crab's eggs, made smaller, until JonahCrabEggs is made
         void Dress()
         {
             if(dressed==NorthboundShip.Kind)return;
             dressed=NorthboundShip.Kind;
             foreach(var old in crab)Object.Destroy(old);
             crab.Clear();
-            string near=dressed==MarketFish.JonahCrab?"TableCrab":"KingCrab",far=dressed==MarketFish.JonahCrab?"TableCrab":"KingCrabFar"; // The detailed model and the simple one.
+            bool jonah=dressed==MarketFish.JonahCrab,own=jonah && gear.HasGear("JonahCrab") && gear.HasGear("JonahCrabFar"); // Its own models are in this scene. An older one shows the shrimp table's brown crab.
+            string near=!jonah?"KingCrab":own?"JonahCrab":"TableCrab",far=!jonah?"KingCrabFar":own?"JonahCrabFar":"TableCrab"; // The detailed model and the simple one.
             // One more of them. Null in a scene that is older than the models.
             Transform Add(string name,Transform parent,Vector3 at,float yaw)
             {
@@ -201,7 +202,7 @@ namespace Minnow
                 for(int n=0;n<9;n++) // Nine crab stand for the whole basket.
                 {
                     var lying=Add(far,b,new Vector3((n%3-1)*.18f,.08f+n%2*.06f,(n/3-1)*.18f),n*97);
-                    if(lying)lying.localScale*=.6f; // So that they fit.
+                    if(lying)lying.localScale*=own?1:.6f; // So that they fit. Jonah crab are small enough.
                     else crab.Add(Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f,(n/3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere).gameObject);
                 }
             foreach(var keeper in loose)
@@ -218,7 +219,8 @@ namespace Minnow
             for(int k=0;k<back.Length;k++)
             {
                 Add(near,back[k],Vector3.zero,0); // Always the detailed one, because a hand turns its belly up.
-                if(CrabTable.Female(k))Add("KingCrabEggs",back[k],Vector3.zero,0); // Her broad flap and the eggs under it.
+                var eggs=CrabTable.Female(k)?Add("KingCrabEggs",back[k],Vector3.zero,0):null; // Her broad flap and the eggs under it.
+                if(eggs && own)eggs.localScale*=.55f;            // As wide as a Jonah crab's belly.
             }
             pot.Fill(far);
         }

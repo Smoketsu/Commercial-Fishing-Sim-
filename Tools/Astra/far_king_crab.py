@@ -1,6 +1,7 @@
-"""Make the light king crab, squid or live mackerel for full baskets from the finished detailed one. Free: Astra is not asked.
+"""Make the light king crab, Jonah crab, squid or live mackerel for full baskets from the finished detailed one. Free: Astra is not asked.
 
     python Tools/Astra/far_king_crab.py KingCrab-folder KingCrabFar-folder      (needs `pip install bpy`)
+    python Tools/Astra/far_king_crab.py JonahCrab-folder JonahCrabFar-folder
     python Tools/Astra/far_king_crab.py Squid-folder SquidFar-folder
     python Tools/Astra/far_king_crab.py LiveMackerel-folder LiveMackerelFar-folder
 
@@ -21,13 +22,16 @@ from build import MOVING, detach, finish, photograph, save, unwrap
 SOURCE, OUT = (Path(a).resolve() for a in sys.argv[1:3])
 NAME = OUT.name
 SQUID = NAME == "SquidFar"
+JONAH = NAME == "JonahCrabFar"                            # smooth: no thorns, and its belly stays
 MACKEREL = NAME == "LiveMackerelFar"                  # built from a few rings instead, because its tail must bend
 SIZE, BUDGET = (512, 400) if SQUID or MACKEREL else (1024, 1500)
 # Triangles a piece may keep, by its triangles in the detailed crab: (at least this many, keep). Smaller pieces go,
 SHARE = ((2000, 300), (600, 112), (500, 92), (90, 20), (84, 14), (70, 12), (50, 10), (40, 0), (31, 8))
 if SQUID:
     SHARE = ((600, 204), (210, 16), (150, 16), (110, 22))
-LOW, WIDE = (-1, 0) if SQUID else (.047, .050)        # and so do the belly plates: pieces lower and wider than this, in metres
+if JONAH:
+    SHARE = ((2000, 330), (400, 112), (180, 40), (170, 36), (130, 30), (120, 22), (100, 22), (90, 14), (79, 14), (77, 0), (76, 20))
+LOW, WIDE = (-1, 0) if SQUID or JONAH else (.047, .050)        # and so do the belly plates: pieces lower and wider than this, in metres
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=str(SOURCE / f"{SOURCE.name}.fbx"))
@@ -155,7 +159,7 @@ for piece in pieces:
     if not keep or (p[:, 2].max() < LOW and np.ptp(p[:, 0]) > WIDE):
         continue
     place = {v: v.co.copy() for v in piece}
-    if len(faces) > 500 and not SQUID:                                     # shell, legs and arms: note each thorn, then press it flat
+    if len(faces) > 500 and not SQUID and not JONAH:                                     # shell, legs and arms: note each thorn, then press it flat
         for v in piece:
             near = {e.other_vert(v) for e in v.link_edges}
             foot = {e.other_vert(n) for n in near for e in n.link_edges} - near - {v}

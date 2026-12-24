@@ -165,8 +165,8 @@ namespace Minnow
                 right.SetPositionAndRotation(grip.position,grip.rotation);
                 left.SetPositionAndRotation(grip.TransformPoint(pose.Left.U()),grip.rotation);
                 // Fingers round the rod from above, thumb toward its tip. The other hand is on the crank's knob, which lies along X.
-                Hold(1,right,ShipView.RodFingers[1],Vector3.forward,.03f,1,eye);
-                Hold(0,left,ShipView.RodFingers[0],Vector3.right,.03f,.9f,eye);
+                Hold(1,right,ShipView.RodFingers(1,false),Vector3.forward,.03f,1,eye);
+                Hold(0,left,ShipView.RodFingers(0,true),Vector3.right,.03f,.9f,eye);
             }
             else
             {
@@ -187,7 +187,7 @@ namespace Minnow
                         float high=figure?Mathf.Clamp(figure.Shoulder-.05f,1.02f,1.22f):1.22f; // Height of the right hand: below the face, and above the rail for the smallest body.
                         float low=(1.22f-high)/.2f;     // 0 for a tall body to 1 for the smallest, which holds the rod out to its side and nearer, clear of its face and the rail.
                         grip.position=body.TransformPoint(new Vector3(.11f+.13f*low,high,.42f-.04f*low));
-                        view.HoldRod(j,grip,grip.TransformPoint(pose.Left.U()),grip.position);
+                        view.HoldRod(j,grip.rotation,grip.TransformPoint(pose.Left.U()),grip.position);
                         break;
                     }
                 }

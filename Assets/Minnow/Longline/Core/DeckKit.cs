@@ -138,14 +138,15 @@ namespace Minnow.Longline
         // shortcut: fresh bait and lost hooks are replaced free of charge, until gear upkeep has a price.
         public bool CanRestow=>(Gear.Stage==Stage.Done || Gear.Stage==Stage.Closed) && !KitGuide.OnDeck(Gear);
         int Open(MarketFish kind){int n=0;foreach(var f in iced)if(f.Kind==kind)n++;return n;}
-        // Pads promised to longline boxes: closed ones plus one for each species with loose iced fish.
-        int Reserved=>Boxes+(Open(MarketFish.Cod)>0?1:0)+(Open(MarketFish.Halibut)>0?1:0);
+        // Pads promised to longline boxes: closed ones and enough for all loose iced fish of each species,
+        // which can be more than one box when several people ice between two ticks.
+        int Reserved=>Boxes+(Open(MarketFish.Cod)+BoxFish-1)/BoxFish+(Open(MarketFish.Halibut)+BoxFish-1)/BoxFish;
         public bool Room(Species kind)
         {
             if(kind==Species.None)return false;
             var hold=watch.Fishing.Hold;
             int rods=hold.Slots+(hold.Count+watch.Fishing.Pending>0?1:0); // Pads used or promised to rod fish.
-            return Open(Market(kind))>0 || Reserved+rods<MaxBoxes;
+            return Open(Market(kind))%BoxFish>0 || Reserved+rods<MaxBoxes; // An open box has room, or a pad is free.
         }
         // The fish lying on the chest cannot be iced, because no box or pad is left for its kind.
         public bool Full{get{var fish=Gear.At(Cargo.Table);return fish!=null && !Room(fish.Kind);}}

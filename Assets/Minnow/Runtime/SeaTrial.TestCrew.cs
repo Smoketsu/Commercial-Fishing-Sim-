@@ -15,7 +15,9 @@ namespace Minnow
     public sealed partial class SeaTrial
     {
         TestCrew testCrew;              // This window's script. Null in normal play.
-        bool testHost;                  // This window is the host. The other one is the guest.
+        bool testHost;                  // This window is the host. The others are guests.
+        string testSeat;                // Host, Guest, or Guest2 to Guest5 for the extra players of a larger crew.
+        int testSize=2;                 // Players in the crew, 2 to 6. Only the campaign case takes more than two.
         string testCase,testDir;        // Which case to play, and the folder for this window's report.
         float testNextOrder;            // Earliest time to press a pier button again.
 
@@ -37,6 +39,11 @@ namespace Minnow
         Command TestInput(int seq)
         {
             if(testHost)TestWatch();
+            if(testHelm!=null && testHost)
+            {
+                testHelm.Step(vessel.Pose,sim.Bottom,ref sim.Throttle,ref sim.Rudder);
+                return new Command{Seq=seq,Yaw=yaw=0,Pitch=pitch=5}; // Look ahead.
+            }
             var self=latest.Get(Me); // This player, as last received.
             if(testCase=="harbor" && latest.DayClock<0)return TestStroll(seq);
             if(self.Id==0 || latest.DayClock<=0)return new Command{Seq=seq,Yaw=yaw,Pitch=pitch};
@@ -75,6 +82,8 @@ namespace Minnow
             Physics.SyncTransforms();previous=vessel.Pose;
         }
 
+        // The seats of every guest in this crew, which are also the names of their report folders.
+        string[] TestGuests=>Enumerable.Range(1,testSize-1).Select(n=>n==1?"Guest":"Guest"+n).ToArray();
         void TestNote(string name,object value)
         {
             Debug.Log($"[CrewTest] {name}={value}");
@@ -83,10 +92,6 @@ namespace Minnow
         void EndTest(string result)
         {
             TestNote("result",result);
-            // The save was made for this run only. Keep it with the report, not among the player's companies.
-            if(testHost && Directory.Exists(Application.persistentDataPath))
-                foreach(string file in Directory.GetFiles(Application.persistentDataPath,"company-"+slotName+".bin*",SearchOption.AllDirectories))
-                    File.Move(file,Path.Combine(testDir,Path.GetFileName(file)));
             Application.Quit(result=="complete"?0:2);
         }
         // Waits for something. If it takes too long the test ends there. what: words for the report.
@@ -116,7 +121,7 @@ namespace Minnow
         {
             // Connecting stores the callsign as the one to offer next time. Put the player's own back.
             string own=PlayerPrefs.GetString("minnow.name",""); // The callsign before the test, empty if none.
-            skipper=testHost?"TestHost":"TestGuest";
+            skipper="Test"+testSeat; // Each one is a person of its own in the books.
 #if !MINNOW_NO_TEST_MENU
             if(testCase=="harbor")TestConnect(testHost); // A test company, so the host can be given a boat.
             else
@@ -140,36 +145,39 @@ namespace Minnow
         IEnumerator RunCrewTest()
         {
             string[] args=Environment.GetCommandLineArgs();
-            string seat=TakeOption(args,"-crewSeat"),root=TakeOption(args,"-crewTake"); // root: folder of this run.
+            testSeat=TakeOption(args,"-crewSeat");string root=TakeOption(args,"-crewTake"); // root: folder of this run.
             testCase=TakeOption(args,"-crewCase");
-            if(seat!="Host" && seat!="Guest" || string.IsNullOrEmpty(root) || !Directory.Exists(root) ||
+            string size=TakeOption(args,"-crewSize");
+            if(size!=null && !int.TryParse(size,out testSize) || testSize<2 || testSize>6 || testSize>2 && testCase!="campaign" ||
+               testSeat!="Host" && Array.IndexOf(TestGuests,testSeat)<0 || string.IsNullOrEmpty(root) || !Directory.Exists(root) ||
                !ushort.TryParse(TakeOption(args,"-crewPort"),out var udp) || udp<1024 ||
-               Array.IndexOf(new[]{"overboard","hold","sale","harbor"},testCase)<0)
+               Array.IndexOf(new[]{"overboard","hold","sale","harbor","campaign"},testCase)<0)
             {Debug.LogError("Invalid crew test options");Application.Quit(2);yield break;}
-            testDir=Path.Combine(root,seat);
+            testDir=Path.Combine(root,testSeat);
             if(Directory.Exists(testDir)){Debug.LogError("Use a fresh folder for each crew test");Application.Quit(2);yield break;}
             Directory.CreateDirectory(testDir);
-            testHost=seat=="Host";
+            testHost=testSeat=="Host";
             testCrew=new TestCrew();
             QualitySettings.vSyncCount=0;Application.targetFrameRate=60;AudioListener.volume=0;
             yield return null;
             port=joinPort=udp.ToString();address="127.0.0.1";
-            slotName="test-"+DateTime.Now.ToString("HHmmssfff"); // A new company save for every run.
+            slotName="test-"+DateTime.Now.ToString("HHmmssfff"); // A new company for every run. PreparePort keeps its save in testDir.
 
             yield return TestConnect();
             TestNote("protocol",net.NetworkConfig.ProtocolVersion);
-            if(testHost)File.WriteAllText(Path.Combine(testDir,"ready"),port);
-            if(testCase=="harbor")yield return TestHarbor();
+            File.WriteAllText(Path.Combine(testDir,"ready"),port);
+            if(testCase=="campaign")yield return testHost?CampaignHost():CampaignGuest();
+            else if(testCase=="harbor")yield return TestHarbor();
             else if(testHost)
             {
                 yield return Until(()=>sim.Crew[1].Id!=0,"guest never joined",150);
                 yield return new WaitForSecondsRealtime(3); // Let the second window finish loading.
                 yield return TestOrder(PortAction.Depart,()=>company.Book.Stage==TripStage.Sailing);
             }
-            yield return Until(()=>board.Stage==TripStage.Sailing && latest.DayClock>0,"never sailed");
+            if(testCase!="campaign")yield return Until(()=>board.Stage==TripStage.Sailing && latest.DayClock>0,"never sailed");
 
             if(testCase=="hold" || testCase=="sale")yield return testHost?TestFishHost():TestFishGuest();
-            else if(testCase!="harbor")yield return TestOverboard();
+            else if(testCase=="overboard")yield return TestOverboard();
 
             // Both windows write down what they see at the end. The launcher checks that they match.
             yield return new WaitForSecondsRealtime(2);
@@ -186,10 +194,9 @@ namespace Minnow
                 TestNote("left",testLeftAt);TestNote("back",testBackAt);TestNote("ended",testEndAt);
             }
             yield return new WaitForSecondsRealtime(1);
-            // Neither window closes before the other has written its figures.
-            string peer=Path.Combine(root,testHost?"Guest":"Host","done"); // The other window's finished mark.
+            // The host closes last and no guest closes before it has written its figures.
             File.WriteAllText(Path.Combine(testDir,"done"),"");
-            yield return Until(()=>File.Exists(peer),"the other window never finished",60);
+            yield return Until(()=>(testHost?TestGuests:new[]{"Host"}).All(other=>File.Exists(Path.Combine(root,other,"done"))),"another window never finished",60);
             EndTest("complete");
         }
 

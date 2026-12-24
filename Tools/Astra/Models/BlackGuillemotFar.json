@@ -1,0 +1,15 @@
+{
+  "requests": [],
+  "what": "The light black guillemot for the distance: body, LeftWing, RightWing and Sitting, 500 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished BlackGuillemot, no Astra request.",
+  "made": "The light black guillemot for the distance: body, LeftWing, RightWing and Sitting, 500 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished BlackGuillemot, no Astra request.",
+  "tris": 510,
+  "stats": {
+    "triangles": 500,
+    "parts": {
+      "body": 160,
+      "LeftWing": 70,
+      "RightWing": 70,
+      "Sitting": 200
+    }
+  }
+}

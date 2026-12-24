@@ -9,15 +9,18 @@ namespace Minnow
     // two-window drill both use it. It is never part of normal play.
     public sealed class CrabCrew
     {
-        const int well=0;                 // Live well that takes the basket. Port side, aft.
+        readonly int well;                // Live well that takes the basket. 0 is the port side, aft.
+        readonly int pots;                // Pots to put out before the first is lifted. The skipper moves her more than BuoyReach after each.
         readonly bool winch;              // True works the winch, then waits below. False works the rail, the table and the hatch.
         readonly DeckWalk walk=new DeckWalk();
         int beat;                         // Ticks spent on the crab it now reaches for, or holds.
         bool holding;                     // That crab was in its hand in the last tick.
         int wait;                         // Ticks until the next press, so that the answer can arrive first.
-        bool set;                         // A pot has gone over the side.
+        bool set;                         // All of them have gone over the side.
         bool lifted;                      // It has been lifted again.
-        public CrabCrew(bool winch){this.winch=winch;}
+        public CrabCrew(bool winch,int well=0,int pots=1){this.winch=winch;this.well=well;this.pots=pots;}
+        // The basket of this pot is in its well. Another worker with the next well goes on from here.
+        public static bool Stowed(NorthboundShip s,int well)=>s.InWell(well)>=0 && s.Live[s.InWell(well)].Latched;
 
         // One tick of input. seq: input number. self: this player as the screen sees them. s: the working deck.
         // seat: crew slot, 0 to 5. hooks: a buoy is in reach. red: the engine is overheated.
@@ -28,9 +31,9 @@ namespace Minnow
             var still=new Command{Seq=seq,Yaw=self.Yaw};
             if(s==null || self.Mode!=Mode.Deck)return still;
             if(wait>0)wait--;
-            set|=Array.Exists(s.Pots,p=>p.State==CrabPotState.Down);
+            set|=Array.FindAll(s.Pots,p=>p.State==CrabPotState.Down).Length>=pots;
             // Crab on the table or in a basket also proves it. A pot can go down and come up between two packets.
-            lifted|=set && s.Rail>=0 && s.Pose.Phase>=SetPhase.Casting || s.Table>0 || Array.Exists(s.Live,b=>b.Place!=BasketPlace.None);
+            lifted|=set && s.Rail>=0 && s.Pose.Phase>=SetPhase.Casting || s.Table>0 || Array.Exists(s.Live,b=>b.Place!=BasketPlace.None && !b.Latched);
             var want=Plan(s,self,seat,out V at);
             if(DeckWalk.Range(self.Pos,at)>.15f)return walk.Step(seq,self,at,winch?null:NorthboundHull.Brake);
             if(at==NorthboundHull.Sorting && s.Back.Count>0)return Clean(still,self,s.Back,seat);
@@ -60,6 +63,7 @@ namespace Minnow
             bool below=self.Pos.Y<-1,landed=lifted && s.Rail<0;
             if(winch)
             {
+                if(!landed && below){at=NorthboundHull.Ladders[0];return CrabJob.Ladder;} // Back up for the next pot.
                 if(!landed){at=NorthboundHull.Brake;return s.Rail>=0?CrabJob.None:set?s.BuoyCrab>=NorthboundShip.PerBasket?CrabJob.Recover:CrabJob.None:CrabJob.Launch;}
                 if(!below){at=NorthboundHull.Ladders[1];return CrabJob.Ladder;}
                 bool seated=s.InWell(well)>=0;

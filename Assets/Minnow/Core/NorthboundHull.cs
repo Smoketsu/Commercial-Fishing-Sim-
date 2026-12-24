@@ -18,6 +18,7 @@ namespace Minnow
         public const float Bridge=3.15f;             // Bridge deck.
         public const float Rail=1.1f;                // Jump higher than this above a weather deck to go over the side.
         const float step=.35f;                       // Tallest ledge the feet follow in one tick.
+        const float mount=.52f;                      // The same for whoever stands below the engine stair, see Reach.
         const float headroom=.75f;                   // How far the feet can leave an indoor deck before the head hits the next.
         // How she floats and drives. Vessel.Drive and the stability check use the same numbers.
         public const float DryKg=380000;             // Empty weight. Trial value: hull volume at her marked waterline, less fuel and stores.
@@ -40,7 +41,8 @@ namespace Minnow
         public static readonly V Sill=At(-2,.15f,-.37f);
         public static readonly V Ring=At(-3.3f,0,1.3f);         // Feet of someone taking the life ring.
         public static readonly V Service=At(1.65f,Low,8.5f);    // Engine room: intake, bilge pump, patches, breaker.
-        public static readonly V PortSeam=At(-1.5f,Low,5),StarboardSeam=At(1.8f,Low,5); // Hull seams either side of the diesel.
+        public static readonly V StarboardSeam=At(1.8f,Low,5); // Hull seam beside the diesel, where a person stands to mend it.
+        public static readonly V PortSeam=At(-2.6f,Low,9.25f);  // The other one, forward of the engine stair. The stair shuts off the port side of the diesel.
         public static readonly V ToteHome=At(-3.4f,Tote.HalfHeight,13);
         public static readonly V Brake=At(1.53f,0,17.85f);      // Winch controls. The hand on them raises, hauls and lowers a pot.
         public static readonly V Guide=At(3.65f,0,18.1f);        // At the rail beside the pot launcher, with the hook.
@@ -112,6 +114,9 @@ namespace Minnow
             }
             return data;
         }
+        // Tallest ledge the feet follow at p. The engine stair closes the port passage at its foot, and its lowest tread is .48 up from there.
+        // Without this, someone who ran off the side of the stair could never leave that passage.
+        static float Reach(V p)=>p.Y<Low+.05f && p.X>-2 && p.X<-1.2f && p.Z+Mid>8.4f && p.Z+Mid<8.56f?mount:step;
         // The deck at or below the feet, or NaN where nobody can stand. Someone falling past the edge of a hatch does
         // not see the deck underneath: they must come within a step of it first.
         static float Footing(V p)
@@ -140,7 +145,7 @@ namespace Minnow
                     h=r[b,1]+(r[b,3]-r[b,1])*Math.Clamp((p.Z+Mid-r[b,0])/(r[b,2]-r[b,0]),0,1);
                     if(Storey(p)<=r[b,3])least=Low; // An open stairwell, unless it belongs to a storey below.
                 }
-                if(h<=p.Y+step)return h>=least?h:float.NaN;
+                if(h<=p.Y+Reach(p))return h>=least?h:float.NaN;
             }
             return float.NaN;
         }
@@ -171,7 +176,7 @@ namespace Minnow
             if(inside || p.Y<deck+Rail && Supported(p))
             {
                 float h=Footing(p);
-                return float.IsNaN(h) || p.Y<h-step || inside && p.Y>h+headroom;
+                return float.IsNaN(h) || p.Y<h-Reach(p) || inside && p.Y>h+headroom;
             }
             foreach(var block in Blocks)if(block.Contains(p,.25f,1.78f))return true;
             return false;

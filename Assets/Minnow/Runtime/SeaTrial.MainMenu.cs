@@ -353,7 +353,7 @@ namespace Minnow
             switch(menuPage)
             {
                 case Page.Company:
-                    GUILayout.Label("Needs two players to sail.");
+                    GUILayout.Label("Sail with friends, or alone with a hired deckhand.");
                     skipper=Field("Your name, the same every time",skipper,16);
                     slotName=Field("Company name",slotName,16);
                     OnlineChoice();

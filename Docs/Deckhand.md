@@ -1,0 +1,113 @@
+# Sailing alone with a hired deckhand
+
+One player can play the ordinary campaign alone. When only one player is connected and the captain leaves the pier, a computer deckhand comes along for that day. You steer and find the fish. The deckhand works the gear.
+
+**Status:** the rules pass the portable checks outside Unity, and the code compiles against Unity's own modules. It has not run in Unity and nobody has played it.
+
+## How to play it
+
+1. Start or continue a company, and sign and leave the pier as usual. Nobody has to join.
+2. Bring the boat to the fish and stop. The panel at the bottom right says what the deckhand is doing.
+3. Press **V** to give them the one order there is: work, or stand by. The panel says what V does next.
+4. Fish yourself as well if you like. The deckhand takes another rod, line or station and leaves yours alone.
+5. Sail home, tie up and sell. The deckhand never steers and never sells.
+
+| Gear | What you do | What the deckhand does |
+| --- | --- | --- |
+| Rods | Stop beside a feeding school | Casts, fights, ices, and packs and stows each box of four |
+| Ring net | Press V, sail the ring and come back to the marker | Works the winch, brails, and ices every fish. Stands by after each set |
+| Longline | Press V, steer for setting and pick up the marker | Baits, sets, hauls, unhooks and ices one line. Fishes with a rod until then and afterwards |
+| Squid | Anchor on the ground. Take the lamps, which pays best | Jigs and ices. Works the lamps too when you do not |
+| Tuna | Stop on the ground | Baits, chums, and does every job of the fight that you leave open |
+| Blue Heron, ring net | Hold her with the school in the ring | Shoots and hauls the net, cuts, packs, and latches the boxes in the racks |
+| Blue Heron, shrimp | Tow across the mud, then stop | Fits the shrimp net, shoots, hauls, clears the deck, sorts and stows |
+| Northbound | Stop on crab ground, move 15 m between pots, come back to the buoys | Sets and lifts the pots, sorts, and carries the baskets to the wells |
+
+Leaks and a fouled intake come before any other work, also while the deckhand stands by. They hold on when a squall is about to strike.
+
+The quota is the one for a crew of two. The deckhand costs nothing and is not in the company's books, so wages, training and prices are unchanged.
+
+**With friends nothing changes.** Two or more players who leave the pier together never get a deckhand. A friend cannot join in the middle of a day that began alone. They can join once you are back at the pier, and the deckhand stays ashore on the next day you sail together. Everybody needs version 25 or later, because an older game cannot read a company with a day sailed alone.
+
+## What a day alone brings in
+
+Scripted: the boat is held beside the fish, and the player does nothing but steer, or hold the lamps for squid. "Most asked" is the most a contract in Gull Inlet asks for one day.
+
+| Gear | Landed | In | Most asked |
+| --- | --- | --- | --- |
+| Rods | $600, 24 fish | 9.6 min | $525 |
+| Ring net, one set | 12 herring, half of six boxes | 1.7 min | $787, two sets |
+| Longline, one line | 4 cod | 5.4 min | See below |
+| Squid | $525 | 18 min | $525 |
+| Tuna | 1 tuna, $600 or more | 6.2 min | $525 |
+| Blue Heron, ring net | 11 of 12 boxes | 2.5 min | $1,050 for mackerel, which is 11 boxes |
+| Blue Heron, shrimp | 9 boxes, $1,350 | 6 min | $1,050 |
+| Northbound | 80 crab, $1,000 | 8.4 min | $875 |
+
+The longline earns less than its quota with two players as well. The rods make up for it on the same day.
+
+`SoloContract` plays all of contract one: the game's own autopilot sails a boat with real hull forces out and home for three days, and the game is closed at sea once. It sold $1,650 against a quota of $840.
+
+## Names and values
+
+`Core/Deckhand.cs`, every boat:
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `Deckhand.Id` | largest number there is | Its crew id. The mate of practice has the same one, so a real player who joins takes its place |
+| `Pause` | 25 ticks, 0.5 s | Time between two presses of a key |
+| `Chest` | (-0.81, 0, -0.35) m | Where it stands to use Tin Minnow's ice chest |
+| `Working` | true | The player wants it to work the gear |
+| `onLine` | false | It works the longline and not a rod |
+| `Doing` | text | What it is doing, for the panel |
+| `Next` | text | What the order would do now, for the panel |
+| `wait` | 0 to 25 ticks, more at the lamps and the tub | Time until its next press |
+| `click` | counter | Number of its last press on the bigger boats, which ignore one they have seen |
+| `pumping` | false | It started the bilge pump, so it stops it again |
+| `bolt` | 0 to 3 | Bolt of the plate it turns |
+| `seq`, `hull` | per tick | Input number and pose of the boat |
+| `Footpath.Cell` | 0.1 m | Grid on which it looks for its way |
+| `Footpath.floor` | per grid point | Deck height, or NaN where nobody can stand. Learned on the way |
+| `Footpath.deck` | boat, rail gear, ballast, full net | The grid is learned again when one of these changes |
+| `Footpath.route`, `goal` | deck metres | Points still ahead, and where they lead |
+| `Footpath.rest` | 10 or 50 ticks | Wait before it looks for a way again |
+
+`Core/Deckhand.Small.cs`, Tin Minnow:
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `Net`, `Squid`, `Tuna`, `Line` | null when not fitted | The gear of this trip |
+| `netCrew` | one per set | The script that works the net |
+| `gathered` | true above 0.9, false below 0.3 | Enough squid are under the boat to go from four lamps to two |
+| `pull`, `leftArm` | 20 ticks | Pace of hauling a jig line, and the arm that pulled last |
+| `lastPull`, `pressed` | per tick | Buttons of the tuna work, where every press counts |
+
+`Core/Deckhand.Big.cs`, Blue Heron and Northbound:
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `enough` | 4 fish | Fish in the ring that are worth a haul |
+| `patience` | 1,500 ticks, 30 s | Longest wait with the ring net in the water |
+| `Target` | the contract's fish | Tells it to fit the shrimp net |
+| `inWater` | ticks | Time the net has been in the water |
+| `jammed` | false | It locked the chute to free a jam, so it unlocks it again |
+| `beat`, `holding` | ticks, false | Time spent on one stray on the sorting table, and whether it is in the hand |
+| `apart` | 15 m | Distance between two pots |
+
+`Longline/Core/LineHand.cs`: `Kit` is the kit of this trip, `crew` the script for one line, and `epoch` the number of the line it began, or 0.
+
+`Runtime/SeaTrial.Deckhand.cs`: `hand` is the deckhand of this trip, on the host only, or null.
+
+`Core/Payday.cs`: `Crewed` is one player or more, `Alone` is exactly one outside a test company, and `Hired` is a day at sea that one player began.
+
+`Core/NorthboundHull.cs`: `mount`, 0.52 m, is the tallest ledge that feet follow below the engine stair, and `Reach` says where it holds. Someone who stepped off the engine stair while running used to be shut in the port passage for good.
+
+## Limits
+
+- An older version of the game cannot open a save in which a day was sailed alone, or join that company.
+- The deckhand does not knock ice off the boat, free a net from a rock, throw the life ring or drive off sharks.
+- They do not talk or shout.
+
+## Tests
+
+`dotnet run -c Release --project Tools/Checks only Solo` runs the days above, `SoloBreaker`, `SoloRepairs` and `SoloContract`. `dotnet run -c Release --project Tools/Longline only HiredHand` runs the longline.

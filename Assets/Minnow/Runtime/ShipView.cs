@@ -36,15 +36,15 @@ namespace Minnow
             "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow","BridgeGauges","EngineBoard","BilgeLines","LooseGear",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
-            "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump","CatchBucket",
+            "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump","CatchBucket","TunaRod","JonahCrab","JonahCrabFar",
             "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
-            "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
+            "HeronHelm","HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
             "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel",
             "Puffin","PuffinFar","HerringGull","HerringGullFar","Eider","EiderFar","Gannet","GannetFar","BaldEagle","BaldEagleFar","ArcticTern","ArcticTernFar",
             "TuftedPuffin","TuftedPuffinFar","HornedPuffin","HornedPuffinFar","GlaucousWingedGull","GlaucousWingedGullFar","Kittiwake","KittiwakeFar","BlackBackedGull","BlackBackedGullFar","DoubleCrestedCormorant","PelagicCormorant",
             "LongTailedDuck","BlackScoter","Murre","KittlitzsMurrelet","DoubleCrestedCormorantFar","PelagicCormorantFar","LongTailedDuckFar","BlackScoterFar","MurreFar","KittlitzsMurreletFar","EmperorGoose","EmperorGooseFar",
-            "Fulmar","FulmarFar","ManxShearwater","ManxShearwaterFar"};
+            "Fulmar","FulmarFar","ManxShearwater","ManxShearwaterFar","Harlequin","HarlequinFar","Razorbill","RazorbillFar","BlackGuillemot","BlackGuillemotFar"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -477,17 +477,14 @@ namespace Minnow
             Reach(index,0,left,least);Reach(index,1,right,least);
         }
         // Which way the fingers reach across a rod's crank knob (left) and round its grip (right), in the rod's own frame.
-        public static readonly Vector3[] RodFingers={new Vector3(0,-.35f,1),new Vector3(-.35f,-.85f,.35f)};
-        // Both hands on a rod: the left on its crank knob, the right round its grip with the thumb toward the tip.
-        // index: crew slot. rod: the rod's grip. knob, seat: middle of each hand, world metres.
-        public void HoldRod(int index,Transform rod,Vector3 knob,Vector3 seat)
-        {
-            ReachRod(index,knob,seat);                           // Aims the box crew's sleeves.
-            var figure=Figure(index);
-            if(!figure)return;
-            figure.Grasp(0,knob,rod.TransformDirection(RodFingers[0]),rod.right);
-            figure.Grasp(1,seat,rod.TransformDirection(RodFingers[1]),rod.forward);
-        }
+        // side: 0 left, 1 right. crank: it is on the crank's knob, not round the rod.
+        public static Vector3 RodFingers(int side,bool crank)=>crank?new Vector3(0,-.35f,1):new Vector3(side==0?.35f:-.35f,-.85f,.35f);
+        // Which way its thumb points: toward the rod from the knob, and toward the tip from the grip.
+        public static Vector3 RodThumb(int side,bool crank)=>!crank?Vector3.forward:side==0?Vector3.right:Vector3.left;
+        // Both hands on a rod: one on its crank knob, the other round its grip with the thumb toward the tip.
+        // index: crew slot. rod: the way it points. left, right: middle of each hand, world metres. crank: the hand on the knob, 0 left, 1 right.
+        public void HoldRod(int index,Quaternion rod,Vector3 left,Vector3 right,int crank=0)=>
+            Hold(index,left,right,rod*RodFingers(0,crank==0),rod*RodFingers(1,crank==1),rod*RodThumb(0,crank==0),rod*RodThumb(1,crank==1));
         // Which way the fingers of a hand on a rope reach across it: down and a little inward. side: 0 left, 1 right. up: the boat's. way: along the rope, away from the body.
         public static Vector3 RopeFingers(int side,Vector3 up,Vector3 way)=>Vector3.ProjectOnPlane(-.9f*up+Vector3.Cross(up,way).normalized*(side==0?.35f:-.35f),way).normalized;
         // Both hands round a rope, thumbs along it. index: crew slot. left, right: middle of each hand, world metres. way: along the rope, away from them.

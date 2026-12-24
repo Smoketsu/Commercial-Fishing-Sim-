@@ -31,7 +31,7 @@ The host writes `Application.persistentDataPath/Payday/company-<slot>.bin`. `Cor
 
 | Last successful write | Resume behavior |
 | --- | --- |
-| Departure | Replay just that day with the same target, seed, opening balances and prior receipts. Two or more current players must be connected. A replacement may join at the replay pier. The new manifest alone determines that day’s wages. Earlier wallets stay with the original profiles. Mid-trip cargo and vessel position are intentionally rolled back. |
+| Departure | Replay just that day with the same target, seed, opening balances and prior receipts. One connected player is enough, and sails with a [hired deckhand](Deckhand.md). A replacement may join at the replay pier. The new manifest alone determines that day’s wages. Earlier wallets stay with the original profiles. Mid-trip cargo and vessel position are intentionally rolled back. |
 | Sale or tow | Restore the spent day and unsigned wages. Do not sail or sell again before paying. |
 | Signed pay | Restore balances and signed amounts. Start the next day or view the final result. |
 

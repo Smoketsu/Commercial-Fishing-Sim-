@@ -81,7 +81,7 @@ namespace Minnow
             var next=TunaState.Read(data);
             if(next!=null && next.Tick>tunaSeen.Tick && next.Sea>=tunaSeen.Sea)tunaSeen=next;
         }
-        bool AloneAboard(){int n=0;for(int i=0;i<6;i++)if(latest.At(i).Id!=0)n++;return n<2;}
+        bool AloneAboard(){int n=0;for(int i=0;i<6;i++)if(latest.At(i).Player)n++;return n<2;}
 
         // True when the gear used this frame's keys. The mouse buttons are not read here: they travel in every Command, and the
         // host counts turns of the handle, throws and pulls.

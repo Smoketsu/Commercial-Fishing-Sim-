@@ -79,11 +79,29 @@ sealed class CrewTrial : ISea
         Need(w.Fishing.Pending==0 && w.Grounds.Captured==1 && w.Fishing.Hold.Escaped==0,"fish count");
         return ticks;
     }
+    // Both catch until the first box is stowed. Then they stop, and both must end with free hands and nothing on deck, or the host cannot steer home.
+    static void Stop(int seed,int lag)
+    {
+        var t=new CrewTrial(seed,lag);var w=t.w;
+        w.Crew[0].Board(Deck.Spawn(0));
+        for(int i=0;i<2;i++)t.bots[i]=new TestCrew(4-i){Job=TestJob.Work}; // As in the campaign case: the host has rod 4, the guest rod 3.
+        t.Until(()=>{
+            if(!w.Fishing.At(3).Fishing && !w.Fishing.At(4).Fishing && TestCrew.Beside(w.Grounds,StockKind.Mackerel) is V at && Inlet.Range(t.hull.Origin,at)>2)t.hull=At(at);
+            return w.Fishing.Hold.Slots>0;
+        },30000,"no box, seed "+seed);
+        foreach(var bot in t.bots)bot.Job=TestJob.Stow;
+        t.Until(()=>!w.Fishing.Busy(1) && !w.Fishing.Busy(2) && w.Fishing.Pending==0,3000,"hands not free, seed "+seed);
+        w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,t.hull);
+        Need(w.Pilot==1,"no wheel, seed "+seed);
+        Need(w.TestFill(),"the hold cannot be filled, seed "+seed);
+    }
     static void Main()
     {
         foreach(int lag in new[]{0,4,10})
         {
             Overboard(lag);
+            for(int seed=1;seed<=60;seed++)Stop(seed*7919,lag);
+            Console.WriteLine($"PASS  lag {lag}: 60 crews stop fishing with a box stowed, and the host takes the wheel");
             foreach(bool leave in new[]{false,true})
             {
                 int worst=Enumerable.Range(1,60).Max(seed=>Fish(seed*7919,lag,leave));

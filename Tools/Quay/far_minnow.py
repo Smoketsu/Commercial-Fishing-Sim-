@@ -1,10 +1,11 @@
-"""Make the simple versions of the Tin Minnow's fittings, from the finished detailed ones. Free: Astra is not asked.
+"""Make the simple versions of the boats' fittings, from the finished detailed ones. Free: Astra is not asked.
 
-    python Tools/Quay/far_minnow.py      (needs `pip install bpy`)
+    python Tools/Quay/far_minnow.py [name ...]      (all without names; needs `pip install bpy`)
 
 The game draws <Name>-Far.fbx from farther away, and near by it uses the same shape for the shadow. It keeps the detailed
 model's textures, so it looks the same. AstraModels.Share says at which size on the screen the two change places.
 """
+import sys
 from pathlib import Path
 
 import bpy                    # first: bmesh only exists once bpy is loaded
@@ -13,7 +14,11 @@ import numpy as np
 
 ART = Path(__file__).resolve().parents[2] / "Assets/Minnow/Art/Astra"        # where Unity reads the models
 # Name: (length in metres under which a loose piece is left out, most triangles that stay)
-FAR = {"MinnowMast": (.06, 7000), "MinnowWindlass": (.045, 3500), "MinnowRing": (.02, 1400)}
+FAR = {"HeronHelm": (.03, 4000), "MinnowMast": (.06, 7000), "MinnowWindlass": (.045, 3500), "MinnowRing": (.02, 1400)}
+# Name: middle, half width and half height in metres of the flat faces (looking along +y) that the game's own screens lie 5 mm in front of.
+# Their points stay where they are: a simplified frame would bulge through the screens.
+FLAT = {"HeronHelm": [((x, -14.915, 2.21), .285, .185) for x in (-1.25, -.57)] + [((-.84, -14.94, 1.69), .435, .15)]
+        + [((x, -14.95, 1.79), .155, .08) for x in (.41, .78, 1.13)] + [((x, -14.98, 3.09), .11, .04) for x in (.34, .78, 1.22)]}
 
 
 def simplify(name, small, budget):
@@ -50,6 +55,11 @@ def simplify(name, small, budget):
     if left > budget:
         simple = thing.modifiers.new("Simple", "DECIMATE")
         simple.ratio = budget / left
+        if name in FLAT:
+            free = thing.vertex_groups.new(name="Free")                      # points that may be merged
+            free.add([v.index for v in thing.data.vertices if not any(
+                abs(v.co.x - m[0]) < wide + .03 and abs(v.co.y - m[1]) < .03 and abs(v.co.z - m[2]) < high + .03 for m, wide, high in FLAT[name])], 1, "REPLACE")
+            simple.vertex_group = "Free"
         bpy.ops.object.modifier_apply(modifier="Simple")
     thing.data.calc_loop_triangles()
     thing.name = thing.data.name = name + "-Far"
@@ -60,5 +70,5 @@ def simplify(name, small, budget):
 
 
 if __name__ == "__main__":
-    for name, (small, budget) in FAR.items():
+    for name, (small, budget) in ((n, FAR[n]) for n in sys.argv[1:] or FAR):
         simplify(name, small, budget)
