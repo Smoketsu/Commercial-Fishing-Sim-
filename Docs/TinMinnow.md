@@ -64,6 +64,12 @@ The mast with everything on the roof, the anchor windlass with its chain and bow
 
 `Grime` in `Loft.Finishes.cs` sets how dirty the hull and wheelhouse walls look, 0 clean to 1 neglected. `Sheet` holds the layout of the plating texture, so the hull and each wall of the wheelhouse have their own part of it. `DeckWide`, `DeckLong` and `DeckMid` are the width, length and middle in metres of the deck that the tread texture covers. Increment `HullBake.Revision` after changing any of them.
 
+## Drawing her cheaply
+
+- **Shadows:** `Loft.Shadow.cs` joins the parts in `Loft.Fixed`, which never move against the hull, into one simple shape that only casts the shadow. It leaves out lettering and pieces too small to show in a shadow. `HullBake.Shade` makes it, and gives each moving part with several finishes one of its own. Add a new part to `Loft.Fixed` only if it never moves or hides.
+- **Distance:** `AstraModels.Share` lists the models with a simple copy (`-Far.fbx`) and the share of the screen's height below which the copy is drawn. The copy also casts the shadow at every distance. Build the copies with `Tools/Quay/far_minnow.py`.
+- **Textures:** the mask maps, which hold metal and shine, are imported at no more than 2048 pixels. Colour and bump maps keep their full size.
+
 ## Crew fittings
 
 Regenerate Sea Trial to see the new details. The port chart table carries a clipped service reminder, a lighthouse postcard, a vacuum flask and a coffee mug. Look beside the aft door for gloves, shackles, a chipped tool cabinet and bound spare line. These are fixed set dressing. The note and labels do not offer gameplay tasks. Protocol 6, physical mass, colliders, station positions and control pivots are unchanged.

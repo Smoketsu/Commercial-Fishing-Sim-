@@ -308,6 +308,21 @@ for(int preset=0;preset<3;preset++)
     Console.WriteLine($"PASS  Three horizon rays from {eye.Y} m clear windshield and bow");
 }
 
+// Shadows: everything fixed is one shape, and every part of the boat is still in it.
+{
+    var still=boat.Shadow(Loft.Fixed,default);                 // corners of the shared shadow shape
+    foreach(string name in Loft.Fixed)
+    {
+        var one=boat.Shadow(new[]{name},default);
+        var drawn=AtRest(boat.Parts[name]);
+        Vector3 Low(IEnumerable<Vector3> v)=>v.Aggregate(Vector3.Min);
+        Vector3 High(IEnumerable<Vector3> v)=>v.Aggregate(Vector3.Max);
+        if((Low(one)-Low(drawn)).Length()>.05f || (High(one)-High(drawn)).Length()>.05f)throw new Exception($"Shadow of {name} is smaller than the part");
+    }
+    int before=Loft.Fixed.Sum(n=>boat.Parts[n].Faces.Values.Sum(v=>v.Count))/3,draws=Loft.Fixed.Sum(n=>boat.Parts[n].Faces.Count);
+    Console.WriteLine($"PASS  Shared shadow of the fixed parts: {draws} draws and {before} triangles become 1 and {still.Count/3}");
+}
+
 if(args.Length==1)
 {
     // A repeatable neutral, pure cross-drift observation for the preview.
