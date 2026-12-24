@@ -92,14 +92,15 @@ namespace Minnow
             // points: three for each triangle. colors: one for each point.
             Mesh Build(List<V> points,List<BirdShape.Paint> colors)
             {
-                var at=new Vector3[points.Count];var uv=new Vector2[at.Length];var ids=new int[at.Length];
+                var at=new Vector3[points.Count];var up=new Vector3[at.Length];var soft=BirdShape.Soft(points); // up: shading directions.
+                var uv=new Vector2[at.Length];var ids=new int[at.Length];
                 for(int i=0;i<at.Length;i++)
                 {
-                    at[i]=points[i].U();ids[i]=i;
+                    at[i]=points[i].U();up[i]=soft[i].U();ids[i]=i;
                     uv[i]=new Vector2(((int)colors[i]+.5f)/BirdShape.Paints,((int)kind+.5f)/BirdType.All.Length);
                 }
-                var mesh=new Mesh{name=BirdType.Of(kind).Name,vertices=at,uv=uv,triangles=ids};
-                mesh.RecalculateNormals();made.Add(mesh);
+                var mesh=new Mesh{name=BirdType.Of(kind).Name,vertices=at,normals=up,uv=uv,triangles=ids};
+                made.Add(mesh);
                 return mesh;
             }
             return shapes[kind]=(Build(shape.Body,shape.BodyPaint),Build(sitting.Body,sitting.BodyPaint),Build(shape.Wing,shape.WingPaint),shape.Shoulder.U());
@@ -112,7 +113,9 @@ namespace Minnow
                 for(int i=0;i<BirdShape.Paints;i++)
                 {
                     int c=type.Colors[i];
-                    picture.SetPixel(i,(int)type.Kind,new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255));
+                    // Real white feathers reflect about six tenths of the light. Pure white would lose its shape in the sun, and dark colors stay as they are.
+                    byte Feather(int v){v&=255;return (byte)(v*(1-.17f*v*v/65025f));}
+                    picture.SetPixel(i,(int)type.Kind,new Color32(Feather(c>>16),Feather(c>>8),Feather(c),255));
                 }
             picture.Apply(false,true);
             paint=new Material(Shader.Find("HDRP/Lit"));
