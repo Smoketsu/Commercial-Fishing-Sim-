@@ -22,6 +22,7 @@ namespace Minnow
         Sailor skiSelf;                 // This player as drawn, already on the waves.
         SkiView skiers;                 // Boards, ropes and fish. Built at the first ride.
         float skiTilt;                  // Lean of the own view in a carve, degrees. The movement slider in the F1 menu turns it down.
+        float skiSwing;                 // Which way the own rope pulled in the last frame, degrees from the bow.
         AudioSource skiWash;            // Rush of water under this player's own board.
 
         void RemoveSki()
