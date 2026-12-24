@@ -61,7 +61,7 @@ LobsterTrap, RoundBuoy and ShrimpScoop are not placed in a scene yet. Squid, Squ
 | --- | --- |
 | 2048 | BaitTable, BrailScoop, CodEnd, CrabPot, DeckPusher, FishHatch, HarbourSeal, HatchCover, HaulerStand, HelmDash, HelmOverhead, HeronCanopy, HeronLine, HeronPackTable, JunkCrate, KingCrab, LandingWell, Lighthouse, LineCod, LineControlBox, LineTub, LiveMackerel, MenuBuoy, MinkeWhale, MinnowMast, MossBoat, NetBoom, NetWinchFrame, OilskinSleeve, PotTable, PotTableBed, QuayCrane, QuayDeckA, QuayDeckB, QuayGableCold, QuayGableNorth, QuayGableSouth, QuayNameBoard, QuayWallNorth, QuayWallSouth, ShipChartTable, ShipCrane, ShipDinette, ShipEngineEnd, ShipGalley, ShipHauler, ShipRack, SortingTable |
 | 512 | BreakerSet, CrabBasket, GrapnelHook, HelmClutch, HelmThrottle, HeronFenderOrange, HeronFenderYellow, HookBlock, IceDrumBlue, IceDrumRed, IceFuelPump, IceNetPost, LiveMackerelFar, LooseHerring, LooseMackerel, LooseShrimp, MinnowRing, PotBuoy, PotMarker, PotRam, QuayFender, QuayHook, QuayHose, QuayLadder, QuayLamp, QuayPile, ShipPorthole, SortButtons, SquidFar, SquidJig |
-| 256 | EiderFar, GannetFar, HeronMark, HerringGullFar, NetFloat, NetFloatYellow, PotStop, PuffinFar, ReturnHandle, ReturnPipe, SignalLamp, WellLatch |
+| 256 | ArcticTernFar, BaldEagleFar, BlackBackedGullFar, EiderFar, GannetFar, GlaucousWingedGullFar, HeronMark, HerringGullFar, HornedPuffinFar, KittiwakeFar, NetFloat, NetFloatYellow, PotStop, PuffinFar, ReturnHandle, ReturnPipe, SignalLamp, TuftedPuffinFar, WellLatch |
 | 1024 | All others |
 
 The mask map is 1024 wide at most. The large pieces and the sleeve, which is always close to the player's eyes, looked blurred at 1024 from normal playing distance. The others did not.
