@@ -2,9 +2,9 @@
 
 Every fishing region has the birds of the real place it stands for, at their real size, in the season its scenery shows. There are 28 kinds.
 
-**Status:** the first 26 kinds ran in Unity in playtest version 15. The rounder bodies, thicker wings, softer whites and extra birds at The Sounding came after that run, and have only passed the portable checks and compiled outside the editor. The shapes are simple and drawn in code. Detailed models can replace them later.
+**Status:** the first 26 kinds ran in Unity in playtest version 15. The rounder bodies, thicker wings, softer whites and extra birds at The Sounding came after that run, and have only passed the portable checks and compiled outside the editor. The Atlantic puffin has a detailed model, which has not run in the game yet: after pulling it, run **Minnow → Import Astra models** and generate Sea Trial again. The other kinds are simple shapes drawn in code, and get models one at a time.
 
-![All 28 kinds, in flight and on the water](Birds.jpg)
+![All 28 kinds as drawn in code, in flight and on the water](Birds.jpg)
 
 ## Who lives where
 
@@ -55,6 +55,9 @@ Nothing is sent over the network. Every bird follows from the region, the trip's
 | `BirdLife.Cell`, `High`, `Rarities`, `Shy` | BirdLife.cs | Width of the squares flocks are dealt out in, lowest height of circling birds, rare flocks in a trip, and how close a boat may come |
 | `BirdShape(type, sitting)` | BirdShape.cs | Triangles and colors of one kind, in flight or on the water |
 | `BirdShape.Soft(points)` | BirdShape.cs | One shading direction for each corner in `points`, so that a body looks round and sharp edges stay sharp |
+| `BirdView.Models` | BirdView.cs | Kinds with a detailed model, and its name in `Assets/Minnow/Art/Astra`. The light copy has `Far` after the name, and both must be in `ShipView.GearNames`. The model is the flying body, with the children `LeftWing`, `RightWing` and `Sitting` |
+| `BirdView.Fine`, `FineLow` | BirdView.cs | Birds nearer than this get the full model, the rest its light copy: 25 m, or 12 m on low graphics |
+| `BirdView.Ship` | BirdView.cs | The boat's view, which holds the models. If a scene lacks them, every bird is drawn in code |
 | `BirdView.Schools` | BirdView.cs | Schools to draw feeding birds over. Empty until another feature fills it |
 | `BirdView.Seen` | BirdView.cs | The birds drawn in the last frame |
 | `birdLife`, `birdView`, `birdTime` | SeaTrial.Birds.cs | This trip's birds, what draws them, and their clock in seconds |

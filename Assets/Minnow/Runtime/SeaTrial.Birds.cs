@@ -15,7 +15,7 @@ namespace Minnow
             if(local==null || latest.Tick==0 || latest.RecoveryClock.Active || ShownScreen==PortView.Waiting){if(birdView)birdView.gameObject.SetActive(false);return;}
             int seed=latest.Fishing.TripSeed;                                    // 0 between trips.
             if(birdLife==null || !birdLife.Matches(Region.Now.Id,seed))birdLife=new BirdLife(Region.Now.Id,seed);
-            if(!birdView)birdView=new GameObject("Birds").AddComponent<BirdView>();
+            if(!birdView){birdView=new GameObject("Birds").AddComponent<BirdView>();birdView.Ship=view;}
             birdView.gameObject.SetActive(true);
             float t=latest.Tick*Motor.Dt;                                        // Time of the newest snapshot, seconds.
             birdTime=Mathf.Clamp(birdTime+Time.deltaTime,t,t+2*Motor.Dt);
