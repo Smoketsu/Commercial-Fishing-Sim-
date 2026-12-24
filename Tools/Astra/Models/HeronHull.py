@@ -2247,8 +2247,17 @@ bm.edges.ensure_lookup_table()
 bm.faces.ensure_lookup_table()
 
 # Every shell return, cast fitting, collar and reinforcement is closed. Only the
-# hold's opening in the deck is left open on purpose, edges with one face.
-bad_edges = [e for e in bm.edges if len(e.link_faces) not in (1, 2)]
+# rim of the hold's neck is left open on purpose, edges with one face.
+def on_rim(edge):
+    """Whether an edge lies on the lower rim of the neck under the deck's opening."""
+    return all(abs(v.co.z + 0.164) < 0.001
+               and HOLD_X0 - 0.01 < v.co.x < HOLD_X1 + 0.01
+               and HOLD_S0 - 0.01 < -v.co.y < HOLD_S1 + 0.01
+               for v in edge.verts)
+
+
+bad_edges = [e for e in bm.edges if len(e.link_faces) != 2
+             and not (len(e.link_faces) == 1 and on_rim(e))]
 if bad_edges:
     count = len(bad_edges)
     bm.free()
