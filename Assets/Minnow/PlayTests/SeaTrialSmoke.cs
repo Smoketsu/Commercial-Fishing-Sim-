@@ -222,10 +222,13 @@ namespace Minnow
                 v.panel.transform})
             {
                 Assert.That(fitting,Is.Not.Null,"Regenerate Sea Trial for 0.5.");
-                Mesh mesh=fitting.GetComponent<MeshFilter>().sharedMesh;
+                // The life ring's mesh is on a child, because a detailed model is placed inside it.
+                Mesh mesh=fitting.GetComponentInChildren<MeshFilter>().sharedMesh;
                 Assert.That(mesh.vertexCount,Is.GreaterThan(0));
-                Assert.That(fitting.GetComponent<MeshRenderer>().sharedMaterials.Length,Is.EqualTo(mesh.subMeshCount));
+                Assert.That(fitting.GetComponentInChildren<MeshRenderer>().sharedMaterials.Length,Is.EqualTo(mesh.subMeshCount));
             }
+            foreach(string model in new[]{"MinnowMast","MinnowWindlass"})
+                Assert.That(v.hull.Find(model),Is.Not.Null,"Regenerate Sea Trial for "+model+".");
             foreach(string group in new[]{"Welded hull","Working deck","Pilothouse","Bridge fittings"})
             {
                 Transform part=v.hull.Find(group);

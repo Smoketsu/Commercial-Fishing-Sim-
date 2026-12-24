@@ -5,56 +5,37 @@ namespace Minnow.Editor
     internal sealed partial class Loft
     {
         // Fixed details are part of the existing mesh groups. No new rigid bodies or stations.
-        void Windlass()
+        // The raised foredeck round the windlass, which is a model of its own: MinnowWindlass in Tools/Quay/minnow.py.
+        void Foredeck()
         {
+            const float top=.95f;                                       // the deck's height at the windlass, metres
             foreach(int s in Sides)
             {
-                Pipe(Steel,P(.32f*s,1.16f,6.22f),P(.348f*s,1.16f,6.22f),.195f,28);
-                Pipe(Dark,P(.41f*s,1.16f,6.22f),P(.435f*s,1.16f,6.22f),.099f,28);
-                Bevel(Steel,.31f*s,1.058f,6.22f,.074f,.33f,.38f,.03f);
-                foreach(float z in new[]{5.94f,6.5f})
-                    Pipe(Dark,P(.26f*s,.933f,z),P(.26f*s,1.03f,z),.032f,6);
+                // Mushroom vents, with the spindle that screws them shut.
+                V v=P(1.02f*s,.90f,5.98f);
+                Pipe(Plate,v-.03f*Y,v+.025f*Y,.105f,24);
+                Pipe(Light,v+.02f*Y,v+.095f*Y,.062f,20);
+                Pipe(Light,v+.075f*Y,v+.10f*Y,.088f,24,.112f);
+                Pipe(Light,v+.10f*Y,v+.128f*Y,.112f,24,.055f);
+                Pipe(Steel,v+.125f*Y,v+.15f*Y,.014f,8);
+                for(int k=0;k<6;k++)
+                {
+                    V bolt=v+.09f*P(Cos(k*PI/3),0,Sin(k*PI/3));
+                    Pipe(Steel,bolt+.02f*Y,bolt+.036f*Y,.009f,6);
+                }
+                // Bow cleat and the fairlead it serves.
+                V c=P(.82f*s,top-.012f,6.52f);
+                Bevel(Plate,c.X,c.Y+.006f,c.Z,.13f,.03f,.34f,.008f);
+                foreach(int e in Sides)
+                {
+                    Pipe(Steel,c+.055f*e*Z+.015f*Y,c+.055f*e*Z+.075f*Y,.030f,14,.022f);
+                    Pipe(Alloy,c+.05f*e*Z+.078f*Y,c+.165f*e*Z+.092f*Y,.026f,14,.015f);
+                    foreach(int k in Sides) Pipe(Steel,c+.13f*e*Z+.04f*k*X+.018f*Y,c+.13f*e*Z+.04f*k*X+.03f*Y,.010f,6);
+                }
+                Pipe(Alloy,c-.055f*Z+.078f*Y,c+.055f*Z+.078f*Y,.026f,14);
             }
-            for(int i=0;i<14;i++)
-            {
-                V p=P(0,1.351f-.0166f*i,6.24f+.088f*i);
-                Hoop(i%3==0 ? "80604B" : Steel,p,Z-.18f*Y,i%2==0 ? X*.62f : Y*.62f,.061f,.012f,12);
-            }
-            Pipe(Plate,P(-.18f,1.139f,7.43f),P(.18f,1.139f,7.43f),.051f,18);
-        }
-        void MastDetails(V tip)
-        {
-            foreach(int s in Sides)
-            {
-                V lamp=P(1.03f*s,4.55f,.835f);
-                for(int i=-2;i<=2;i++)
-                    Pipe(Steel,lamp+P(i*.068f,-.12f,0),lamp+P(i*.068f,.12f,0),.007f,6);
-                for(int j=0;j<7;j++)
-                    Box(Plate,1.03f*s-.153f+.051f*j,4.55f,1.062f,.012f,.233f,.039f);
-                Pipe(Plate,P(.96f*s,4.38f,.976f),P(.06f*s,3.87f,1.024f),.026f);
-                Pipe(Steel,tip+.084f*s*X,tip+.102f*s*X,.119f,24);
-                Pipe(Alloy,tip+.102f*s*X,tip+.128f*s*X,.045f,6);
-                Pipe(Plate,P(.14f*s,2.61f,1.32f),P(.14f*s,4.33f,1.028f),.017f,8);
-                Pipe(Plate,P(.36f*s,2.61f,2.95f),P(0,3.18f,3.4f),.035f);
-                Pipe(Plate,P(.73f*s,2.61f,2.37f),P(.73f*s,2.84f,2.37f),.024f);
-                Pipe(Plate,P(.73f*s,2.84f,2.34f),P(.73f*s,2.84f,2.9f),.046f,20,.112f);
-                Pipe(Dark,P(.73f*s,2.84f,2.899f),P(.73f*s,2.84f,2.91f),.092f,20);
-            }
-            for(int i=0;i<6;i++)
-            {
-                V p=P(0,2.8f+i*.256f,1.284f-i*.043f);
-                Pipe(Alloy,p-.148f*X,p+.148f*X,.016f);
-            }
-            // Slack electrical leads to the flood bar.
-            for(int i=0;i<16;i++)
-            {
-                V Wire(int j)=>P((j-8)*.126f,4.37f-.19f*Abs(Sin(j*PI/8)),.925f);
-                Pipe(Rubber,Wire(i),Wire(i+1),.012f,6);
-            }
-            Pipe(Dark,tip-.49f*Y,tip-.592f*Y,.048f);
-            Pipe(Alloy,tip-.522f*Y,tip-.571f*Y,.054f,6);
-            Pipe(Plate,P(0,5.77f,.84f),P(0,5.82f,.84f),.105f,18);
-            Pipe(Rubber,P(0,3.39f,3.4f),P(0,3.419f,3.4f),.321f,24);
+            // Bed under the bow roller, down to the deck.
+            Box(Steel,0,.945f,6.99f,.26f,.09f,1.0f);
         }
 
         void DeckDetails()
@@ -81,8 +62,8 @@ namespace Minnow.Editor
                         Pipe(Dark,p+.011f*Y+j*.119f*Z,p+.022f*Y+j*.119f*Z,.014f,6);
                 }
             }
-            // A hung coil at the port quarter keeps the boarding opening free.
-            V hook=P(-1.57f,.963f,-5.346f);
+            // A hung coil between the ladder and the port corner. It is .5 m clear of the spot at x -1.64 where a crew member skis or trails a lure.
+            V hook=P(-.86f,.963f,-5.346f);
             Pipe(Steel,hook-.125f*Z,hook+.114f*Z,.026f);
             for(int j=0;j<6;j++)
                 Hoop("BD955A",hook+P(.016f*Sin(j),-.291f,j*.021f),X,Y*1.27f,.231f+.007f*j,.018f,24);

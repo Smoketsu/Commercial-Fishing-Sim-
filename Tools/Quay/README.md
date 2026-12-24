@@ -1,6 +1,6 @@
 # The Gull Inlet quay's models
 
-`models.py` has one function for each model on the quay, and `kit.py` has the shapes and surfaces they share. They are written by hand, with no Astra request, and use the same baking, file layout and import settings as `Tools/Astra`.
+`models.py` has one function for each model on the quay, `minnow.py` has the Tin Minnow's fittings, and `kit.py` has the shapes and surfaces they share. They are written by hand, with no Astra request, and use the same baking, file layout and import settings as `Tools/Astra`.
 
 ```
 python Tools/Quay/build.py D:/quay-full QuayPost        # one model, about 1 to 4 minutes
@@ -29,6 +29,8 @@ The Northbound's buttons, levers and lamps (`HaulerBrake`, `CraneStand`, `Intake
 Her deck gear (`ShipCrane`, `ShipHauler`, `ShipLanding`, `ShipRack`, `ShipPotLine`, `ShipPorthole`) is placed by the same file, with x to starboard and z forward. The porthole faces +X like the controls. `slab`, `beam`, `ram`, `pin` and `flange` make plates, girders, hydraulic cylinders, hinge pins and foot plates, and `swing` turns a finished boom to its heading. Three places are fixed by the game: the crane's tip (`NorthboundView.craneTip`), the hauler's drum and sheave (`NorthboundFit.Lead`), and the tops of the pots that `ShipRack` holds. The stowed pots are copies of `CrabPot`. `NorthboundHull.Footing` keeps the crew out of the hauler's mast.
 
 Her furniture (`ShipDinette`, `ShipGalley`, `ShipChair`, `ShipSettee`, `ShipChartTable`) and the end of her engine (`ShipEngineEnd`) come from that file too. All face +X except the dinette, whose benches lie along x. They keep the outlines of the plain shapes, because `NorthboundMap`, where the crew can walk, was made from those. `cushion`, `piping`, `front`, `pull` and `leather` make upholstery and cupboard fronts, and `gaugeface` and `chartpaper` paint a dial and a sea chart.
+
+The Tin Minnow's fittings (`MinnowMast`, `MinnowWindlass`, `MinnowRing`) are in `minnow.py`, which `build.py` joins with the other two files. `HullBake.cs` places them. The mast and windlass are written in the boat's own metres, x to starboard, y up from the deck and z forward from amidships, so they belong at her origin and their numbers compare directly with `Loft*.cs`. The life ring's origin is its middle, because it is thrown. Three places are fixed by the game: the deck lamps' glass (`Floodlight.cs`), the end of the spar, and the top of the windlass at 1.365 m, which keeps it out of the helmsman's view. The rest of her is drawn by `Loft*.cs`.
 
 Letters, bands, stripes and dial marks are always flat paint in the texture, never shapes. Use `words` for letters, `striped` for level bands, and `hazard` and `dialface` as patterns for anything else.
 
