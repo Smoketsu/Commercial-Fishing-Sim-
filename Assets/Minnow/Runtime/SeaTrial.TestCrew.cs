@@ -92,10 +92,6 @@ namespace Minnow
         void EndTest(string result)
         {
             TestNote("result",result);
-            // The save was made for this run only. Keep it with the report, not among the player's companies.
-            if(testHost && Directory.Exists(Application.persistentDataPath))
-                foreach(string file in Directory.GetFiles(Application.persistentDataPath,"company-"+slotName+".bin*",SearchOption.AllDirectories))
-                    File.Move(file,Path.Combine(testDir,Path.GetFileName(file)));
             Application.Quit(result=="complete"?0:2);
         }
         // Waits for something. If it takes too long the test ends there. what: words for the report.
@@ -165,7 +161,7 @@ namespace Minnow
             QualitySettings.vSyncCount=0;Application.targetFrameRate=60;AudioListener.volume=0;
             yield return null;
             port=joinPort=udp.ToString();address="127.0.0.1";
-            slotName="test-"+DateTime.Now.ToString("HHmmssfff"); // A new company save for every run.
+            slotName="test-"+DateTime.Now.ToString("HHmmssfff"); // A new company for every run. PreparePort keeps its save in testDir.
 
             yield return TestConnect();
             TestNote("protocol",net.NetworkConfig.ProtocolVersion);

@@ -13,6 +13,7 @@ namespace Minnow
         public float Gain, Throttle, Rudder, OceanTime, Support;
         public byte Lamp,Pranks,Hatch,Ice,Sea,Weather;
         public AnchorState Anchored; // Fills a spare byte, so the snapshot keeps its size.
+        public byte BookGeneration;  // Lowest 8 bits of the number of the company's trip. Fills the last spare byte before Risk.
         public Danger Risk;
         public ReturnClock RecoveryClock;
         public Frame Hull;
