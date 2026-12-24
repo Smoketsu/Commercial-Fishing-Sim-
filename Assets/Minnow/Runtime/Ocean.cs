@@ -28,6 +28,7 @@ namespace Minnow
         // Finds them the slow way, for comparing the two.
         public bool SlowSearch {get=>searcher.Slow;set=>searcher.Slow=value;}
         void OnDisable()=>searcher.Dispose();
+        void OnDestroy()=>searcher.Dispose(); // A search while switched off makes the memory again.
         public int DisplayUnavailable {get;private set;}
         public int DisplayRejected=>DisplayMisses-DisplayUnavailable;
         public int Spikes {get;private set;}
