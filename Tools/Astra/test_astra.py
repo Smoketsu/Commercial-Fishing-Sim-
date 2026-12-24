@@ -67,6 +67,17 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.mesh.primitive_torus_add(major_segments=4, minor_segments=8, major_radius=1.4, minor_radius=.016)
 assert build.unwrap(bpy.context.object, 1024) > .1
 
+# A small plate let into a block, flush with its top: the plate must come up, the block must stay.
+bpy.ops.wm.read_factory_settings(use_empty=True)
+for size in (1, .2):
+    bpy.ops.mesh.primitive_cube_add(size=size, location=(0, 0, -size / 2))
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.join()
+flush = bpy.context.object
+assert build.apart(flush) == 1 and build.apart(flush) == 0
+flush.data.transform(flush.matrix_world)
+assert np.allclose(sorted({round(v.co.z, 4) for v in flush.data.vertices}), (-1, -.2, 0, .0015), atol=1e-4)
+
 with tempfile.TemporaryDirectory() as temp:
     folder = Path(temp).resolve()                             # throwaway output
     options = argparse.Namespace(tris=24, size=256, codex=astra.find_codex())  # two boxes of 12 triangles
