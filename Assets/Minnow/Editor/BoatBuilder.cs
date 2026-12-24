@@ -24,6 +24,23 @@ namespace Minnow.Editor
             }
             return colors[hex]=mat;
         }
+        // Water lying on the deck: the quay's puddle picture, dark and shiny, with the deck showing through. Set up as BellBuilder's marks.
+        static Material Wet()
+        {
+            string path=TrialBuilder.Dir+"/Wet-deck.mat";       // Kept between builds, so that its guid stays the same.
+            var mat=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(!mat){mat=new Material(Shader.Find("HDRP/Lit"));AssetDatabase.CreateAsset(mat,path);}
+            var picture=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Minnow/Art/BellDecals/Puddle.png"); // Its alpha is the puddle's shape.
+            if(!picture)throw new System.InvalidOperationException("Missing Puddle.png");
+            mat.SetTexture("_BaseColorMap",picture);
+            mat.SetColor("_BaseColor",new Color(.5f,.62f,.66f)); // Times the picture's dark grey.
+            mat.SetFloat("_Smoothness",.94f);
+            mat.SetFloat("_SurfaceType",1);mat.SetFloat("_BlendMode",0); // See-through, with ordinary blending.
+            mat.SetFloat("_EnableBlendModePreserveSpecularLighting",0);  // Otherwise the clear parts shine too.
+            mat.SetFloat("_TransparentSortPriority",-48);                // Drawn before mist and rain.
+            UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(mat);EditorUtility.SetDirty(mat);
+            return mat;
+        }
         static Transform Root(Transform parent,string name,Vector3 p)
         {
             var t=new GameObject(name).transform;
@@ -54,7 +71,8 @@ namespace Minnow.Editor
             for(int i=0;i<2;i++)
             {
                 var seam=v.seams[i]=Root(h,"Weeping seam",Danger.Seam(i+1).U());
-                Box(seam,"Wet deck","335D65",0,.014f,0,.64f,.009f,.51f);
+                var pool=Box(seam,"Wet deck","335D65",0,.0183f,0,1.1f,.0005f,.65f).GetComponent<Renderer>(); // Only its top shows the picture. RenderDanger sizes it.
+                pool.sharedMaterial=Wet();pool.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 seam.gameObject.SetActive(false);
             }
             v.bilgeLevel=Box(h,"Bilge level","287B87",0,-.57f,Deck.Hatch.Z,.99f,.018f,.94f);
