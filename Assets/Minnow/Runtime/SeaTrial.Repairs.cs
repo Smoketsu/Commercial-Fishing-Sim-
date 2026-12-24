@@ -22,6 +22,8 @@ namespace Minnow
         bool kneeling;          // The view is down at the plate, where the bolts are easy to tell apart.
         const float KneelEye=.98f; // Eye height at the plate and at the engine, metres above the deck. Only the view drops, not the body.
         float leaned;           // How far the view has moved in over the strainer, 0 to 1.
+        int helper;             // Crew slot of the player last seen with the hook.
+        float helping;          // How far that crewmate has crouched at the strainer, 0 to 1.
         Light strainerLamp;     // Lights the basket while the view is in. Below deck it is too dark to see the weed.
         readonly float[] hung=new float[2]; // How far each side's plate has swung into place, 0 to 1.
         float strainerOpen;     // How far the strainer's flap and lid are open, 0 to 1.
@@ -66,12 +68,45 @@ namespace Minnow
             if(leaned==0){if(strainerLamp)strainerLamp.enabled=false;return;}
             LightStrainer();
             var basket=service.Root.localPosition+Vector3.forward*.026f; // Middle of its mouth, in the boat's own metres.
-            var side=f.Local(s.World(f)).U()-basket;side.y=0;            // The way to the player, on the level.
-            if(Deck.Big)side.z=Mathf.Max(side.z,.3f*Mathf.Abs(side.x));  // The engine is aft of the strainer. Stay clear of it.
+            var side=StrainerSide(f.Local(s.World(f)).U()-basket);
             float ease=Mathf.SmoothStep(0,1,leaned);
             eyes.transform.position=Vector3.Lerp(eyes.transform.position,
                 view.hull.TransformPoint(basket+Vector3.ClampMagnitude(side,.3f)+Vector3.up*.55f),ease);
             eyes.fieldOfView=Mathf.Lerp(fov,Mathf.Min(fov,55),ease);
+        }
+        // The way from the strainer to whoever works it, on the level. way: from the basket to where they stand, in the boat's own metres.
+        static Vector3 StrainerSide(Vector3 way)
+        {
+            way.y=0;
+            if(Deck.Big)way.z=Mathf.Max(way.z,.6f*Mathf.Abs(way.x)); // The engine is aft of the strainer. Stay clear of it.
+            return way;
+        }
+        // Shows a crewmate at the strainer, crouched with a hand on the hook. Drawing only: they are drawn next to it even when they
+        // stand farther off. After ShipView has posed everybody. p: the engine panel to show. True while their hand is on the hook.
+        bool ShowHelper(Instruments p)
+        {
+            bool at=p.Blocked!=0 && p.Engineer!=0 && strainerOpen>0; // Somebody is at it now.
+            if(at)helper=p.Engineer-1;
+            helping=Mathf.MoveTowards(helping,at?1:0,Time.deltaTime*2.5f);
+            var s=display.At(helper);
+            if(helping==0 || s.Id==0 || s.Id==Me || s.Mode!=Mode.Deck)return false;
+            var model=view.sailors[helper];
+            var basket=service.Root.localPosition+Vector3.forward*.026f; // Middle of its mouth, in the boat's own metres.
+            var feet=view.hull.InverseTransformPoint(model.position);
+            var side=StrainerSide(feet-basket).normalized;
+            if(side==Vector3.zero)side=Vector3.forward;                  // They stand right over it.
+            var spot=basket+side*.45f;spot.y=feet.y;
+            float ease=Mathf.SmoothStep(0,1,helping);
+            model.SetPositionAndRotation(view.hull.TransformPoint(Vector3.Lerp(feet,spot,ease)),
+                Quaternion.Slerp(model.rotation,view.hull.rotation*Quaternion.LookRotation(-side),ease));
+            if(at)model.localScale=new Vector3(1,1.16f/1.78f,1);         // As for a duck. The modelled crew bend their knees instead.
+            float lift=Weed.Pull(p.Clear)/(float)Weed.Full;
+            service["hook"].localPosition=new Vector3(0,.026f,.02f-.08f*lift);
+            service["hook"].localRotation=Quaternion.Euler(0,0,-Mathf.Atan2(-side.x,-side.z)*Mathf.Rad2Deg); // Nobody sends its angle.
+            var handle=service["hook"].TransformPoint(0,0,-.17f);
+            var figure=view.Figure(helper);
+            if(figure)figure.Take(handle,ease);else view.Reach(helper,1,handle);
+            return at && helping==1;
         }
         // Shines down on the basket from 1.05 metres above it, clear of the hand. It goes out with the strainer when the hatch closes.
         void LightStrainer()
@@ -219,7 +254,8 @@ namespace Minnow
                     +Vector3.back*(.1f*Mathf.Sin(Mathf.PI*strandOut[n]));
                 strand.localScale=new Vector3(1-.25f*pull,1-.25f*pull,1+2*pull);
             }
-            service.Show("hook",clearing && strainerOpen==1);
+            bool shared=ShowHelper(p);                                                 // A crewmate has the hook.
+            service.Show("hook",(clearing || shared) && strainerOpen==1);
             if(!clearing)return;
             // The hook's middle points up on the screen. The strainer lies flat, so that is where the player faces.
             float up=yaw;

@@ -61,6 +61,8 @@ namespace Minnow
         public bool Waving;                                      // The right arm waves hello instead of following its box.
         HandSign playSign;                                       // Shape of the right hand in rock paper scissors, for one frame. None otherwise.
         Vector3 playReach,playWay,playPalm;                      // Where that hand is from the shoulder in arm lengths, along its fingers, and out of its palm.
+        Vector3 taken;                                           // What the right hand holds in a crouch, in the world.
+        float taking;                                            // How far that hand has gone there, 0 to 1, for one frame. 0 otherwise.
         bool frozen;                                             // Freezing spray has caked on.
         float squat=1;                                           // How deep this body crouches: its hip height against .8 metre, and less for short legs, which would fold their knees above the hips.
 
@@ -213,6 +215,9 @@ namespace Minnow
             playSign=shape;playReach=reach;playWay=way;playPalm=palm;
             if(grin)mood=Mood.Grin;
         }
+        // The right hand goes down to something low, such as the hook in the strainer. point: its handle, in the world.
+        // amount: how far the hand has gone there, 0 to 1. Lasts one frame.
+        public void Take(Vector3 point,float amount){taken=point;taking=amount;}
         // amount: 0 dry, 1 just out of the water.
         public void Wet(float amount)=>wet=amount;
         // Icicles and a cold look for freezing spray.
@@ -233,12 +238,14 @@ namespace Minnow
 
             hips.position+=transform.TransformVector(new Vector3(0,(-.40f*crouch-.012f)*squat,-.05f*crouch));
             float breath=Mathf.Sin(Time.time*1.7f+blinkAt);
-            Turn(spine,Vector3.right,16*crouch);             // Any further and the clothes fold into themselves.
-            Turn(chest,Vector3.right,10*crouch+.6f*breath);
+            // Extra bend of the back for a grip near the deck, degrees. None from half a metre up.
+            float stoop=25*taking*Mathf.InverseLerp(.5f,.15f,Vector3.Dot(taken-transform.position,transform.up));
+            Turn(spine,Vector3.right,16*crouch+.5f*stoop);   // Any further and the clothes fold into themselves.
+            Turn(chest,Vector3.right,10*crouch+.5f*stoop+.6f*breath);
             // Less down than up, and a little forward with it, or the chin goes into the collar. A body with little neck keeps its
             // head level, and throws it back to open its mouth, but not so far that long hair goes into the back. The eyes do the rest.
             face=Face.Mix(face,Faces[(int)mood],1-Mathf.Exp(-Time.deltaTime*11));
-            float asked=Mathf.Clamp(pitch,-40,45)*(pitch>0 ? .5f:.7f)-22*crouch; // Tip of the head with room to spare, degrees.
+            float asked=Mathf.Clamp(pitch,-40,45)*(pitch>0 ? .5f:.7f)-22*crouch-.5f*stoop; // Tip of the head with room to spare, degrees.
             nod=shape.Beard>0 ? Mathf.Clamp(asked,-46,-.9f*face.Jaw-8*crouch):asked;
             down=Mathf.Clamp(Mathf.Clamp(pitch,0,45)*.35f+(asked-nod)*.6f,0,28);
             Turn(head,Vector3.right,nod);
@@ -246,7 +253,7 @@ namespace Minnow
             for(int side=0;side<2;side++){Leg(side);Arm(side);}
             Expression();
             Soak();
-            stroke=false;playSign=HandSign.None;
+            stroke=false;playSign=HandSign.None;taking=0;
         }
 
         // axis: in the model's own frame, x right and z forward. angle: degrees.
@@ -303,6 +310,14 @@ namespace Minnow
                 Reach(limb,Local(limb.Upper)+playReach*(limb.UpperLength+limb.LowerLength),new Vector3(.8f,-.5f,-.3f));
                 way=playWay;face=playPalm;
                 curl=grip[side]=playSign==HandSign.Paper ? 0:1;
+            }
+            else if(taking>0 && side==1)
+            {
+                var hold=Vector3.Lerp(Local(limb.End),transform.InverseTransformPoint(taken),taking);
+                way=((hold-Local(limb.Upper)).normalized+.8f*Vector3.down).normalized; // The fingers point down more than the arm does.
+                face=Vector3.back;
+                Reach(limb,hold-way*.09f,new Vector3(.7f,-.3f,-.5f),0,Stretch); // .09: wrist to the middle of the palm.
+                curl=grip[side]=taking;
             }
             else if(Waving && side==1)
             {
