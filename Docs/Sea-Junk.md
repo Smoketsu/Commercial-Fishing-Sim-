@@ -15,6 +15,17 @@ Beside a rod, both keys show: **E** for the junk and **R** for the rod.
 
 What may be inside: a giant rubber duck, a garden gnome, a disco ball, a plastic flamingo or a trophy. Those stay on the wheelhouse roof, every day, for this company. The duck can be [ridden behind the boat](Water-Skiing.md#the-rubber-duck). Or a seal, a boxing glove on a spring, or a smaller box.
 
+### The garden gnome
+
+Once it is on the roof, look up at it from the open deck and press **E** to take it. **Left click** throws it where you look, **G** puts it down.
+
+- It knocks a crewmate flat, unless they brace, sit at the wheel, or the host has turned pranks off. Then it is only a bump on the head.
+- See it coming? Face it and press **E** to catch it, then throw it back.
+- Overboard, or forgotten on deck for 50 seconds, it stands on the roof again. Nobody knows how.
+- It never moves while you look at it. But whenever you look back, it is looking at you.
+
+### Good to know
+
 - Nothing in it is worth money or takes up cargo space.
 - No junk comes to a boat that is slow or lying still, or during a tutorial. The next piece comes after about 70 seconds of sailing.
 - To see one at once: **Sea junk ahead** in the [test menu](Test-Menu.md).
@@ -26,6 +37,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | File | What it does |
 | --- | --- |
 | [SeaJunk.cs](../Assets/Minnow/Core/SeaJunk.cs) | Rules: drifting, spotting, the hook, the rope and the contents |
+| [Gnome.cs](../Assets/Minnow/Core/Gnome.cs) | Rules of the gnome. It flies and slides as the fish crate does: its body is a `Tote` |
 | [SeaTrial.Junk.cs](../Assets/Minnow/Runtime/SeaTrial.Junk.cs) | Key, messages, words, sounds and the player's own hands |
 | [JunkView.cs](../Assets/Minnow/Runtime/JunkView.cs) | Draws the piece, hook, rope, contents and roof. A detailed model takes the place of the simple shapes when `ShipView.GearNames` and the scene have it: `Junk` with the name of the kind or the find, such as `JunkGnome`. The hook is `GrapnelHook` and the seal is `HarbourSeal`. A container has a child `Lid` |
 
@@ -66,6 +78,24 @@ The host decides everything and sends the piece at each change, once a second, a
 | `Hits`, `Pullers` | Blows on the lid, and the crew places that just pulled, one bit each |
 | `Kept` | What stands on the roof, one bit for each `JunkPrize` |
 
+### The gnome, in `Gnome` and `GnomeToss`
+
+| Variable | Value | Meaning |
+| --- | --- | --- |
+| `Out` | | 1 when it is off the roof |
+| `Body` | | Where it is, who holds it and how it moves, see [Tote.cs](../Assets/Minnow/Core/Tote.cs) |
+| `Safe`, `Clear` | , 30 | Who it cannot hit just after it left them, and for how many ticks |
+| `Struck`, `Hits` | | Who it hit last, and a number that rises with every hit |
+| `Idle`, `Swim`, `Alone` | , 100, 2500 | Ticks it has been lying about, and after how many in the water and on deck it goes home |
+| `Roof` | 1 | Its place on the roof, and its bit in `Kept` |
+| `High`, `Near`, `Coming` | 6.5, 1.5, 7 | Metres from which it can be taken off the roof, picked up from the deck, and caught |
+| `Force`, `Loft` | 9.5, 9 | Speed of a throw, m/s, and degrees it goes above where they look |
+| `Wide`, `Hurts` | 0.48, 2.5 | Metres from the middle of a person that still hit, and the slowest hit, m/s |
+| `Grasp` | 30 | Ticks that pressing the key early still catches it |
+| `Watch.grasped`, `Watch.gnomeFlight` | | Host: tick at which each crew place last reached out, and ticks since it left somebody |
+| `HandPose.Gnome` | | A crew member's hands are full of gnome |
+| `JunkAct.Take`, `JunkAct.Toss` | | What a guest asks the host for |
+
 ### Host only, in `Watch`
 
 | Variable | Meaning |
@@ -85,6 +115,8 @@ The host decides everything and sends the piece at each change, once a second, a
 | `junkSeen`, `junkSince` | The last state received, and when its phase changed |
 | `junkShared`, `junkEpoch`, `junkSaved` | Host: the last change sent, the trip it started for, and the roof as last saved |
 | `junkOffer`, `junkAct`, `junkPull` | E belongs to the junk now, what it would do, and when this player last pulled |
+| `GnomeNow`, `gnomeSince` | The gnome as this player knows it, and when that arrived. Every screen flies it on from there |
+| `gnome`, `stare` | Its model off the roof, and which way it looks, degrees from the bow. That only changes while this player looks away |
 | `Pieces`, `Swing`, `Grown` | Straight pieces in the rope (8), seconds from the water to the deck (0.7), and times its size that the flag is drawn from 70 m away (1.6) |
 | `near`, `from`, `under` | Where the piece is drawn, where its swing aboard began, and how far it is pulled under |
 | `flight`, `speed` | The hook as each screen flies it, and its speed |
@@ -92,4 +124,4 @@ The host decides everything and sends the piece at each change, once a second, a
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks -- only Junk` plays one piece on each boat, then 200 pieces to see that every find turns up. `JunkSmoke` hooks and opens one in the real scene in Unity.
+`dotnet run -c Release --project Tools/Checks -- only Junk` plays one piece on each boat, then 200 pieces to see that every find turns up. `only Gnome` throws the gnome about on each boat. `JunkSmoke` hooks and opens one in the real scene in Unity.

@@ -53,7 +53,7 @@ namespace Minnow
             NetRig?.Leave(id);
             FreeGear(id);
             Unlink(id);
-            DropCrate(id);DropBasket(id);
+            DropCrate(id);DropBasket(id);PutGnome(Find(id),lastHull,V.Zero);
             if (Pilot==id)
             {
                 Pilot=0;
@@ -86,7 +86,7 @@ namespace Minnow
         public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
-            Risk=default;Threat=default;Slap=default;RaiseAnchor();Path=null;PathOver=PathEnd.None;Blocked=false;
+            Gnome=default;Risk=default;Threat=default;Slap=default;RaiseAnchor();Path=null;PathOver=PathEnd.None;Blocked=false;
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();
@@ -179,7 +179,7 @@ namespace Minnow
             int rail=Fishing.Owned(s.Id);
             if ((action==ActionKey.OpenIce || action==ActionKey.CloseIce) && rail>=0 && Fishing.At(rail).Phase==RodPhase.Held &&
                 s.Mode==Mode.Deck && Fishery.AtIce(s.Pos,Cargo)) {IceOpen=action==ActionKey.OpenIce;return;}
-            if (action==ActionKey.Drop && s.Hands>=HandPose.Crate) {DropCrate(s.Id);DropBasket(i);return;}
+            if (action==ActionKey.Drop && s.Hands>=HandPose.Crate) {DropCrate(s.Id);DropBasket(i);PutGnome(i,f,V.Zero);return;}
             if (Fishing.Busy(s.Id) || s.Partner!=0 || Box.Owner==s.Id || s.Hands>=HandPose.Crate) return;
             if (action==ActionKey.Drop)
             {

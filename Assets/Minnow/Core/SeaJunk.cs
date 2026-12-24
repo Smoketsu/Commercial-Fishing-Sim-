@@ -8,7 +8,7 @@ namespace Minnow
     public enum JunkKind : byte { Crate, Barrel, Suitcase, Bathtub }
     // The first five stay on the wheelhouse roof. The last three are gone once everybody has had a look.
     public enum JunkPrize : byte { Duck, Gnome, Disco, Flamingo, Trophy, Seal, Glove, Smaller }
-    public enum JunkAct : byte { Throw, Tug, Pry }
+    public enum JunkAct : byte { Throw, Tug, Pry, Take, Toss } // The last two are for the gnome, see Gnome.cs.
 
     // One piece of sea junk, and what the crew has kept so far. The host owns it. Guide: Docs/Sea-Junk.md.
     public struct Junk
@@ -114,7 +114,7 @@ namespace Minnow
         // kept: the prizes already on this company's roof. seed: today's luck.
         public void StartJunk(byte kept,int seed)
         {
-            Junk=new Junk{Kept=kept,Number=Junk.Number};junkLuck=new Random(seed);junkWait=SeaJunk.First;JunkChange++;
+            Junk=new Junk{Kept=kept,Number=Junk.Number};junkLuck=new Random(seed);junkWait=SeaJunk.First;JunkChange++;Gnome=default;
         }
         void ClearJunk(int wait)
         {
@@ -186,7 +186,7 @@ namespace Minnow
         // Host, once per tick at sea after the crew have moved. was, now: the hull before and after this tick.
         public void StepJunk(Frame was,Frame now,ISea sea)
         {
-            junkTick++;
+            junkTick++;StepGnome(was,now,sea);
             float speed=Fishery.Flat(now.Velocity).Length();
             switch(Junk.Phase)
             {

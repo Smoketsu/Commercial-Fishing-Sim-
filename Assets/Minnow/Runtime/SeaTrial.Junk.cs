@@ -10,6 +10,7 @@ namespace Minnow
     {
         public int Tick,Epoch;          // Host tick when it was sent, and the trial it belongs to.
         public Junk State;              // See Junk in Core.
+        public Gnome Gnome;             // The garden gnome when it is off the roof.
     }
 
     // Sea junk on this screen: the key, words, sounds and the player's own hands. Core/SeaJunk.cs holds the rules, JunkView draws.
@@ -19,6 +20,7 @@ namespace Minnow
         const float JunkCheer=5;        // Seconds that the words about the contents stay.
         const float Heave=.35f;         // Seconds that one pull takes the arms.
         JunkImage junkSeen;             // Last state this screen received.
+        float gnomeSince;               // Unscaled time in seconds when the last state arrived, to fly the gnome on between two of them.
         float junkSince;                // Unscaled time in seconds when its phase last changed.
         int junkShared,junkEpoch=-1;    // Host only. Watch.JunkChange at the last send, and the trial that StartJunk was called for.
         byte junkSaved;                 // Host only. The roof as it was last saved.
@@ -29,6 +31,7 @@ namespace Minnow
 
         // What this player knows, or nothing when it belongs to an earlier trip.
         Junk JunkNow=>junkSeen.Tick!=0 && junkSeen.Epoch==latest.Epoch?junkSeen.State:default;
+        Gnome GnomeNow=>junkSeen.Tick!=0 && junkSeen.Epoch==latest.Epoch?junkSeen.Gnome:default;
         float JunkAge=>Time.unscaledTime-junkSince;
 
         void RemoveJunk()
@@ -40,6 +43,7 @@ namespace Minnow
         public void HandleJunk(ulong id,JunkAct act,int number,int seen)
         {
             if(!net.IsServer || seen!=epoch || !Sailing)return;
+            if(act>=JunkAct.Take){sim.ActGnome(id,act,vessel.Pose);return;}
             sim.ActJunk(id,act,number,vessel.Pose);
             SaveRoof(); // At once, or a sale in the same tick would lose the find.
         }
@@ -67,10 +71,10 @@ namespace Minnow
         void ShareJunk()
         {
             if(!Sailing || tutorial!=null)return;
-            bool moving=sim.Junk.Phase==JunkPhase.Hooked && tick%5==0;
+            bool moving=sim.Junk.Phase==JunkPhase.Hooked && tick%5==0 || sim.Gnome.Out!=0 && sim.Gnome.Body.Mode!=ToteMode.Held && tick%3==0 && sim.Gnome.Body.Velocity!=V.Zero;
             if(junkShared==sim.JunkChange && junkSeen.Epoch==epoch && !moving && tick%50!=8)return; // Once a second is enough in between.
             junkShared=sim.JunkChange;
-            var next=new JunkImage{Tick=tick,Epoch=epoch,State=sim.Junk};
+            var next=new JunkImage{Tick=tick,Epoch=epoch,State=sim.Junk,Gnome=sim.Gnome};
             ReadJunk(next);
             if(net.ConnectedClientsIds.Count>1)local.JunkRpc(next);
         }
@@ -78,10 +82,11 @@ namespace Minnow
         {
             if(next.Tick<=junkSeen.Tick || next.Epoch<latest.Epoch)return;
             bool first=junkSeen.Tick==0 || junkSeen.Epoch!=next.Epoch; // Joined, or a new trip: what is going on is not news.
-            var was=junkSeen.State;var now=next.State;
-            junkSeen=next;
+            var was=junkSeen.State;var now=next.State;var old=junkSeen.Gnome;
+            junkSeen=next;gnomeSince=Time.unscaledTime;
             if(was.Phase!=now.Phase || was.Number!=now.Number)junkSince=Time.unscaledTime;
             if(first || !presenceActive)return;
+            GnomeNews(old,next.Gnome);
             string name=SeaJunk.Name(now.Kind).ToLowerInvariant();
             V at=now.Phase<=JunkPhase.Thrown?latest.Hull.Local(now.Point):now.Point; // Where it is, deck metres.
             if(was.Spotter==0 && now.Spotter!=0 && now.Phase==JunkPhase.Adrift)
@@ -109,19 +114,48 @@ namespace Minnow
             if(now.Phase==JunkPhase.Aboard && now.Hits>was.Hits)Spot("Shove0",at,.8f);
         }
 
-        // Every frame while this player can act. True when E went to the junk.
+        // What everybody hears of the gnome. was, now: before and after the last message.
+        void GnomeNews(Gnome was,Gnome now)
+        {
+            V at=now.Out==0?SeaJunk.Shelf(GnomeToss.Roof):now.Body.OnHull?now.Body.Point:latest.Hull.Local(now.Body.Point); // Deck metres.
+            if(now.Hits!=was.Hits){Spot("Smack1",at,1);Spot("Thud",at,.6f,Bus.Gear,NameOf(now.Struck)+" got gnomed");}
+            else if(now.Out==0 && was.Out!=0)Spot("Latch",at,.8f,Bus.Gear,"The gnome is back on the roof");
+            else if(now.Body.Revision==was.Body.Revision)return;
+            else if(now.Body.Mode==ToteMode.Held)Spot("Shove0",at,.4f);
+            else if(now.Body.Mode==ToteMode.Flight)Spot("Whoosh",at,.6f);
+            else if(now.Body.Mode==ToteMode.Deck)Spot("Thud",at,.8f);
+            else Spot("Splash",at,.7f);
+        }
+
+        // Every frame while this player can act. True when E went to the junk, or a click to the gnome.
         bool JunkInput(Keyboard k)
         {
+            if(latest.Get(Me).Hands==HandPose.Gnome)
+            {
+                var mouse=Mouse.current;
+                if(mouse!=null && mouse.leftButton.wasPressedThisFrame)local.JunkOrderRpc(JunkAct.Toss,0,latest.Epoch);
+                else if(k.gKey.wasPressedThisFrame)local.UseRpc(ActionKey.Drop);
+                else return false;
+                return true;
+            }
             if(!junkOffer || !k.eKey.wasPressedThisFrame)return false;
             local.JunkOrderRpc(junkAct,JunkNow.Number,latest.Epoch);
-            if(junkAct!=JunkAct.Throw)junkPull=Time.unscaledTime;
+            if(junkAct==JunkAct.Tug || junkAct==JunkAct.Pry)junkPull=Time.unscaledTime;
             return true;
         }
         // hint: the prompt so far. Junk shares the line with a rod, and gives way to a job that uses E.
         string JunkHint(Sailor self,string hint)
         {
             var j=JunkNow;
-            if(AtNetControl || tuning || !SeaJunk.Offer(j,self,latest.Hull,DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User),out var act))return hint;
+            if(self.Hands==HandPose.Gnome)return GnomeToss.Holding;
+            if(AtNetControl || tuning)return hint;
+            bool free=DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User); // On their feet with empty hands.
+            if(GnomeToss.Offer(GnomeNow,j,self,latest.Hull,free))
+            {
+                string words=GnomeToss.Prompt(GnomeNow),line=GnomeNow.Body.Mode==ToteMode.Flight?words:SeaJunk.Join(words,hint); // Catching comes before any other work.
+                if(line!=null){junkOffer=true;junkAct=JunkAct.Take;return line;}
+            }
+            if(!SeaJunk.Offer(j,self,latest.Hull,free,out var act))return hint;
             string both=SeaJunk.Join(SeaJunk.Prompt(j,act,latest.Hull),hint);
             if(both==null)return hint;
             junkOffer=true;junkAct=act;
@@ -147,6 +181,7 @@ namespace Minnow
             if(j.Phase==JunkPhase.None && j.Kept==0){junkView?.Hide();return;}
             junkView??=new JunkView(view);
             junkView.Show(j,JunkAge,display,ocean,eyes.transform.position);
+            junkView.ShowGnome(GnomeNow,Time.unscaledTime-gnomeSince,latest.Hull,display,ocean,eyes.transform,exterior?0:Me);
             for(int i=0;i<6;i++)
                 if(j.Phase==JunkPhase.Hooked && (j.Pullers>>i&1)!=0 && display.At(i).Mode==Mode.Deck && (display.At(i).Id!=Me || exterior))
                     for(int side=0;side<2;side++)view.Reach(i,side,view.sailors[i].TransformPoint(side*.16f-.08f,1.05f,.5f-side*.16f));
@@ -163,6 +198,7 @@ namespace Minnow
         bool JunkHands(Sailor s)
         {
             var j=JunkNow;
+            if(s.Hands==HandPose.Gnome && s.Mode==Mode.Deck && presenceActive && !exterior)return GnomeHands();
             float t=(Time.unscaledTime-junkPull)/Heave;      // 0 to 1 through the pull or the blow.
             if(t>3 || s.Mode!=Mode.Deck || !presenceActive || exterior || j.Phase!=JunkPhase.Hooked && j.Phase!=JunkPhase.Aboard)return false;
             float back=t<1?Mathf.Sin(Mathf.PI*t):0;          // 1 with the arms drawn in.
@@ -174,6 +210,22 @@ namespace Minnow
                 var hand=j.Phase==JunkPhase.Hooked?
                     new SeaMotion.Palm(new V(side*.05f,-.3f,(side<0?.5f:.36f)-.2f*back),new V(-side*.5f,0,1),V.UnitY,1): // One hand behind the other.
                     new SeaMotion.Palm(new V(side*.09f,-.26f-.2f*back,.42f),new V(0,-.3f,1),V.UnitY,1);                 // Both push the bar down.
+                var elbow=SeaMotion.Bend(side,hand.Wrist,0,out var shoulder);
+                oilskins.Arm(side,shoulder,elbow,hand);
+            }
+            oilskins.FinishPair();
+            ShowOwnArms();
+            return true;
+        }
+        // Both gloves round the gnome's belly.
+        bool GnomeHands()
+        {
+            armRenderer.enabled=true;
+            armRenderer.transform.SetPositionAndRotation(eyes.transform.position,display.Hull.Rotation.U()*Quaternion.Euler(0,yaw,0));
+            oilskins.Begin();
+            for(int side=-1;side<=1;side+=2)
+            {
+                var hand=new SeaMotion.Palm(new V(side*.23f,-.52f,.44f),new V(-side*.35f,.1f,1),new V(side,.2f,0),.6f);
                 var elbow=SeaMotion.Bend(side,hand.Wrist,0,out var shoulder);
                 oilskins.Arm(side,shoulder,elbow,hand);
             }

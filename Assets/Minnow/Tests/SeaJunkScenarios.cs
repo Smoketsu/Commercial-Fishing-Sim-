@@ -13,6 +13,69 @@ namespace Minnow
         {
             for(int t=0;t<ticks;t++){var was=f;f=Cruise(f,speed);w.StepJunk(was,f,sea);}
         }
+        // The garden gnome: off the roof, thrown, caught, dropped, lost at sea, and always back.
+        static void GnomeThrown()=>OnBoats(()=>
+        {
+            var w=new Watch();w.Join(1);w.Join(2);
+            var f=OpenSea;
+            void Face(int i,V at){V d=at-w.Crew[i].Pos;w.Crew[i].Yaw=MathF.Atan2(d.X,d.Z)*57.29578f;w.Crew[i].Pitch=-MathF.Atan2(d.Y-1.6f,Fishery.Flat(d).Length())*57.29578f;}
+            // Two places on open deck, 3 to 4 m apart with nothing between them. The first can also see the roof.
+            V top=SeaJunk.Shelf(GnomeToss.Roof)+V.UnitY*.45f;V a=default,b=default;bool found=false;
+            bool Stand(V q)=>Deck.Supported(q) && !Deck.Indoors(q) && !Deck.Blocked(q,1.78f,0,.5f) && MathF.Abs(Deck.Floor(q))<.01f && Deck.Nearby(q,Mode.Deck,0)==Fixture.None;
+            for(float x=-Deck.Width/2+.5f;x<Deck.Width/2 && !found;x+=.3f)for(float z=-Deck.Length/2+.5f;z<Deck.Length/2 && !found;z+=.3f)
+            {
+                a=new V(x,0,z);if(!Stand(a) || V.Distance(a+V.UnitY*1.6f,top)>=GnomeToss.High)continue;
+                for(int k=0;k<24 && !found;k++)
+                {
+                    float turn=k*MathF.PI/12;b=a+new V(MathF.Sin(turn),0,MathF.Cos(turn))*3.4f;
+                    found=Stand(b);
+                    for(int q=1;q<12;q++)found&=!Deck.Blocked(V.Lerp(a,b,q/12f)+V.UnitY*.5f,1.6f,0,.35f);
+                }
+            }
+            Check(found,"room to throw on "+Deck.Boat);
+            w.Crew[0].Board(a);w.Crew[1].Board(b);
+            Face(0,top);
+            Check(!w.ActGnome(1,JunkAct.Take,f),"no gnome yet");
+            w.StartJunk(1<<GnomeToss.Roof,1);
+            w.Crew[0].Yaw+=90;Check(!w.ActGnome(1,JunkAct.Take,f),"not without looking at it");w.Crew[0].Yaw-=90;
+            void Grab(){w.StartJunk(1<<GnomeToss.Roof,1);w.Crew[0].Hands=HandPose.Idle;w.Crew[0].Board(a);w.Crew[1].Board(b);w.Crew[1].Protected=0;Face(0,top);
+                Check(w.ActGnome(1,JunkAct.Take,f) && w.Gnome.Body.Owner==1 && w.Crew[0].Hands==HandPose.Gnome,"off the roof of "+Deck.Boat);}
+            Grab();
+            Check(!w.ActGnome(2,JunkAct.Take,f) && !w.ActGnome(2,JunkAct.Toss,f),"it is in somebody's hands");
+            Drift(w,ref f,5,20);Check(w.Gnome.Body.Mode==ToteMode.Held,"carried");
+            // Thrown at a mate who looks away.
+            bool Throw(float yaw)
+            {
+                w.Crew[1].Yaw=yaw;Face(0,b+V.UnitY*1.1f);
+                return w.ActGnome(1,JunkAct.Toss,f);
+            }
+            V d=b-a;float away=MathF.Atan2(d.X,d.Z)*57.29578f;
+            Check(Throw(away) && w.Crew[0].Hands==HandPose.Idle,"thrown");
+            Drift(w,ref f,5,60);
+            Check(w.Gnome.Hits==1 && w.Gnome.Struck==2 && w.Crew[1].Mode==Mode.Down,$"down goes the mate on {Deck.Boat}: {w.Crew[1].Mode} at {b}, thrown from {a}, gnome {w.Gnome.Body.Mode} {w.Gnome.Body.Point}");
+            Drift(w,ref f,5,100);Check(w.Gnome.Body.Mode!=ToteMode.Flight && w.Gnome.Hits==1,"it hits once");
+            // Facing it and pressing the key in time, they catch it. Pressing too early, or with their back to it, they do not.
+            Grab();Throw(away+180);Drift(w,ref f,5,3);
+            Check(w.ActGnome(2,JunkAct.Take,f),"reaches out");Drift(w,ref f,5,60);
+            Check(w.Gnome.Body.Owner==2 && w.Crew[1].Mode==Mode.Deck,"caught");
+            w.Act(1,ActionKey.Drop,f);Drift(w,ref f,5,60);
+            Check(w.Gnome.Body.Mode==ToteMode.Deck && w.Crew[1].Hands==HandPose.Idle,"put down");
+            Check(w.ActGnome(2,JunkAct.Take,f)==V.Distance(w.Gnome.Body.Point,b)<GnomeToss.Near,"and up again");
+            Grab();Throw(away);Drift(w,ref f,5,3);w.ActGnome(2,JunkAct.Take,f);Drift(w,ref f,5,60);
+            Check(w.Crew[1].Mode==Mode.Down,"not with their back to it");
+            // With pranks off, or braced, it is only a bump.
+            Grab();w.SetPranks(false);Throw(away);Drift(w,ref f,5,60);w.SetPranks(true);
+            Check(w.Gnome.Struck==2 && w.Crew[1].Mode==Mode.Deck,"no pranks, no fall");
+            // Overboard, it is back on the roof soon. Whoever holds it and falls lets go.
+            Grab();w.Gnome.Body.Release(f,V.Zero);w.Crew[0].Hands=HandPose.Idle;
+            w.Gnome.Body.Point=f.World(new V(Deck.Width/2+3,2,0));
+            Drift(w,ref f,5,60);Check(w.Gnome.Body.Mode==ToteMode.Floating,"in the sea "+w.Gnome.Body.Mode);
+            Drift(w,ref f,5,150);
+            Check(w.Gnome.Out==0 && (w.Junk.Kept>>GnomeToss.Roof&1)==1,"home again "+w.Gnome.Body.Mode);
+            Grab();w.Crew[0].KnockDown();Drift(w,ref f,5,2);
+            Check(w.Gnome.Body.Mode!=ToteMode.Held && w.Gnome.Body.Owner==0,"lets go");
+            Grab();w.Leave(1);w.Join(1);Drift(w,ref f,5,3);Check(w.Gnome.Body.Owner==0,"left the game");
+        });
         static void JunkAboard()=>OnBoats(()=>
         {
             var w=new Watch();w.Join(1);w.Join(2);
