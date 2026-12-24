@@ -7,6 +7,8 @@ namespace Minnow
     {
         string address="127.0.0.1",port="7777",joinPort="7777"; // Host to join, the port this player hosts on, and that host's port.
         float orbitHeight=24;
+        const float WaitNotice=.5f; // Seconds of waiting for the host before the screen says so.
+        float waitFrom=-1;          // When this wait began, in Time.unscaledTime. -1 while not waiting.
         bool waiting,voiceSettings,menu,stats=false,jump,exterior,wasLocal=true,atHelm,riding; // wasLocal: yaw was measured from the bow in the last frame. riding: they were water skiing in it.
         float pitch,yaw,fov,sensitivity,roll,fps,eyeHeight=1.63f;
         static void Lock() {Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
@@ -299,8 +301,11 @@ namespace Minnow
             float width=Screen.width/GUI.matrix.m00, height=Screen.height/GUI.matrix.m11;
             if(local==null){MainMenu(width,height);return;}
             if(latest.RecoveryClock.Active) {RecoveryHud(width,height);return;}
-            if(ScreenState==PortView.Waiting)
+            if(ScreenState!=PortView.Waiting)waitFrom=-1;
+            else
             {
+                if(waitFrom<0)waitFrom=Time.unscaledTime;
+                if(Time.unscaledTime-waitFrom<WaitNotice)return; // A new day takes a guest a frame or two.
                 MenuLook.Box(new Rect(width/2-190,height/2-70,380,140),MenuLook.Panel);
                 MenuLook.Head(new Rect(width/2-170,height/2-58,340,50),"Joining the crew...",28,MenuLook.Cream,TextAnchor.MiddleCenter);
                 if(MenuLook.Board(new Rect(width/2-90,height/2+6,180,46),"LEAVE",MenuLook.Red))net.Shutdown();

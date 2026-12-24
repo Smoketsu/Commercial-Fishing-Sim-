@@ -11,7 +11,7 @@ namespace Minnow
     // both use it. It is never part of normal play.
     public sealed class HeronCrew
     {
-        const int bay=1;                  // Rack that takes every box. Port side, second from aft.
+        readonly int bay;                 // Rack that takes every box. 1 is the port side, second from aft. A rack takes eight.
         readonly bool stower;             // True works the hold. False works the net, the benches and the chute.
         readonly int catchFish;           // Shoot and haul only with this many fish in the ring.
         readonly DeckWalk walk=new DeckWalk();
@@ -24,7 +24,7 @@ namespace Minnow
         public bool Watching {get;private set;}
         // Stower: every box is racked and the gate is shut.
         public bool Done {get;private set;}
-        public HeronCrew(bool stower,int catchFish=4){this.stower=stower;this.catchFish=catchFish;}
+        public HeronCrew(bool stower,int catchFish=4,int bay=1){this.stower=stower;this.catchFish=catchFish;this.bay=bay;}
 
         // One tick of input. seq: input number. self: this player as the screen sees them. seat: crew slot, 0 to 5.
         // job and alt: the press to send now, or Job.None. alt is true for R and false for E.
