@@ -3912,7 +3912,7 @@ def BridgeFloor():
         box(black, -.14 + .06 * i, .026, 8.98, .034, .008, .58, .003)
 
 
-def board(material, c, r, u, w, h, near, far):
+def plaque(material, c, r, u, w, h, near, far):
     """Flat box in any direction. c: Unity point in the middle of its front. r, u: unit vectors to the reader's right and up.
     w, h: size along them. near, far: how far its two faces stand out from c toward the reader, metres."""
     c, r, u = Vector(c), Vector(r), Vector(u)
@@ -3960,21 +3960,21 @@ def casing(name, rim=.014, deep=.045, back=None):
     _, c, (r, u), w, h, _ = SCREENS[name]
     shell = back or plain(0x14181a, .42, 60, .0002, .25, "screen case")
     r, u = Vector(r), Vector(u)
-    board(shell, c, r, u, w + 2 * rim, h + 2 * rim, -deep, -.0015)
+    plaque(shell, c, r, u, w + 2 * rim, h + 2 * rim, -deep, -.0015)
     for s in (-1, 1):
-        board(shell, Vector(c) + r * (s * (w + rim) / 2), r, u, rim, h + 2 * rim, -.002, .005)
-        board(shell, Vector(c) + u * (s * (h + rim) / 2), r, u, w, rim, -.002, .005)
+        plaque(shell, Vector(c) + r * (s * (w + rim) / 2), r, u, rim, h + 2 * rim, -.002, .005)
+        plaque(shell, Vector(c) + u * (s * (h + rim) / 2), r, u, w, rim, -.002, .005)
 
 
 def rockers(c, r, u, count, step=.036):
     """Row of black rocker switches in a plate, with a lit dot on some. c: Unity point in its middle. r, u: unit vectors to the reader's right and up. count: how many."""
     black, face = plain(0x111415, .35, 40, .0002, .2, "rocker"), plain(0x202628, .5, 60, .0002, .3, "rocker plate")
     c, r, u = Vector(c), Vector(r), Vector(u)
-    board(face, c, r, u, count * step + .03, .09, 0, .006)
+    plaque(face, c, r, u, count * step + .03, .09, 0, .006)
     for i in range(count):
         spot = c + r * ((i - (count - 1) / 2) * step)
-        board(black, spot, r, (u + u.cross(r).normalized() * (.12 if i % 3 else -.12)).normalized(), step - .008, .05, .004, .013)
-        board(enamel(GREEN if i % 3 else 0x4a2018), spot + u * .017, r, u, .008, .004, .012, .0175)
+        plaque(black, spot, r, (u + u.cross(r).normalized() * (.12 if i % 3 else -.12)).normalized(), step - .008, .05, .004, .013)
+        plaque(enamel(GREEN if i % 3 else 0x4a2018), spot + u * .017, r, u, .008, .004, .012, .0175)
 
 
 def handset(c, r, u, code=0x16191a, cable=None):
@@ -3982,12 +3982,12 @@ def handset(c, r, u, code=0x16191a, cable=None):
     shell, dark = plain(code, .5, 60, .0004, .3), plain(0x2b3133, .6, 60, .0004, .4)
     c, r, u = Vector(c), Vector(r), Vector(u)
     out = u.cross(r).normalized()
-    board(dark, c + u * .02, r, u, .03, .05, 0, .02)         # clip
-    board(shell, c, r, u, .062, .1, .016, .046)
-    board(shell, c + u * .035, r, u, .072, .036, .014, .05)
+    plaque(dark, c + u * .02, r, u, .03, .05, 0, .02)         # clip
+    plaque(shell, c, r, u, .062, .1, .016, .046)
+    plaque(shell, c + u * .035, r, u, .072, .036, .014, .05)
     for i in range(5):                                       # slots of its loudspeaker
-        board(dark, c - u * (.03 - .011 * i), r, u, .04, .004, .045, .0475)
-    board(enamel(0xb93020), c + r * .037 - u * .002, r, u, .008, .04, .022, .04)
+        plaque(dark, c - u * (.03 - .011 * i), r, u, .04, .004, .045, .0475)
+    plaque(enamel(0xb93020), c + r * .037 - u * .002, r, u, .008, .04, .022, .04)
     if cable:
         path, turns = bend([tuple(c + out * .03 - u * .05)] + cable, 24), []
         for i, (a, b) in enumerate(zip(path, path[1:])):     # the coil winds round this path
@@ -4022,7 +4022,7 @@ def BridgeConsole():
     # Instrument box, 1.36 wide, on the counter behind the engine levers
     slab(cherry("z"), [(-.005, .82, 1.8), (-.09, 1.175, 1.8), (-.41, 1.175, 1.8), (-.41, .82, 1.8)], (0, 0, 1.42))
     r, u = facing(0, -13)
-    board(slate, (-.043, 1.0, 2.51), r, u, 1.32, .33, 0, .004)
+    plaque(slate, (-.043, 1.0, 2.51), r, u, 1.32, .33, 0, .004)
     for z in (1.87, 2.51, 3.15):
         for y in (.86, 1.14):
             turned(iron, (-.003 - (y - .82) * .24, y, z), [(.006, 0), (.005, .003), (0, .004)], 8, "x")
@@ -4050,14 +4050,14 @@ def BridgeConsole():
     slope = [(2.978, .82), (3.1, 1.187), (wall, 1.187), (wall, .82)]                                                                             # section of the raised back
     slab(cherry("x"), [(.36, y, z) for z, y in slope], (long_ - .4, 0, 0))
     r, u = (1, 0, 0), (0, .949, .316)
-    board(slate, (1.5, 1.0, 3.0375), r, u, 2.2, .34, 0, .003)
+    plaque(slate, (1.5, 1.0, 3.0375), r, u, 2.2, .34, 0, .003)
     casing("wing tally", .016, .02)
     casing("wing rail camera", .016, .02)
     for y, z, name in ((1.085, 3.066, "wing radio one"), (.93, 3.0145, "wing radio two")):
-        board(black, (.66, y, z), r, u, .44, .125, 0, .02)   # radio sets
+        plaque(black, (.66, y, z), r, u, .44, .125, 0, .02)   # radio sets
         _, c, (a, b), w, h, _ = SCREENS[name]
         for i in range(4):
-            board(plain(0x59646a, .45, 20, .0003, .3), (.735 - .05 * i, y - .034, z - .0125), r, u, .034, .012, .018, .025)
+            plaque(plain(0x59646a, .45, 20, .0003, .3), (.735 - .05 * i, y - .034, z - .0125), r, u, .034, .012, .018, .025)
         for x, k in ((.83, .026), (.49, .019)):
             turned(black, (x, y - .004, z - .02), [(k, 0), (k * .94, -.018), (k * .8, -.022), (0, -.023)], 18, "z")
     for y, z in ((1.095, 3.0695), (.99, 3.0345), (.885, 2.9995)):
@@ -4089,9 +4089,9 @@ def BridgeOutfit():
         _, c, (r, u), w, h, _ = SCREENS[name]
         c, r, u = Vector(c), Vector(r), Vector(u)
         out = u.cross(r).normalized()
-        board(black, c, r, u, .46, .26, -.066, -.038)        # its deeper back
+        plaque(black, c, r, u, .46, .26, -.066, -.038)        # its deeper back
         hub = c - out * .085
-        board(tin, c, r, u, .12, .12, -.078, -.066)
+        plaque(tin, c, r, u, .12, .12, -.078, -.066)
         rod(tin, tuple(hub), (hub.x, 2.4, hub.z), .017, n=14)
         turned(tin, (hub.x, 2.404, hub.z), [(.062, 0), (.06, -.006), (.022, -.01)], 20)
         rod(tin, tuple(c - out * .07), tuple(hub), .024, n=14)
@@ -4104,20 +4104,20 @@ def BridgeOutfit():
     casing("dash forecast", .02, .05)
     _, c, (r, u), w, h, _ = SCREENS["dash forecast"]
     for s in (-1, 1):                                        # its cradle on top of the dash
-        board(black, Vector(c) + Vector(r) * (s * (w / 2 + .034)), r, u, .01, .12, -.05, .0)
+        plaque(black, Vector(c) + Vector(r) * (s * (w / 2 + .034)), r, u, .01, .12, -.05, .0)
     box(black, -.09, 1.222, -1.79, .11, .022, .47, .006, (14, "y"))
     r, u = (1, 0, 0), (0, 1, 0)                             # gear on the starboard wall and posts, which face port
     for x, tail in ((.86, .12), (.94, -.1)):                 # two handsets by the window, forward
         handset((x, 1.86, 3.27), r, u, 0x16191a, [(x + tail, 1.62, 3.22), (x + tail * .7, 1.44, 3.2), (x + tail * .2, 1.7, 3.262), (.9, 2.18, 3.28)])
-    board(black, (.9, 2.31, 3.28), r, u, .3, .09, 0, .06)   # loudspeaker over them
+    plaque(black, (.9, 2.31, 3.28), r, u, .3, .09, 0, .06)   # loudspeaker over them
     for i in range(6):
-        board(wire, (.9, 2.283 + .011 * i, 3.22), r, u, .22, .004, 0, .002)
-    board(white, (2.35, 1.42, 3.272), r, u, .1, .25, 0, .04) # telephone on the next post
-    board(white, (2.37, 1.42, 3.232), r, u, .045, .2, .012, .03)
+        plaque(wire, (.9, 2.283 + .011 * i, 3.22), r, u, .22, .004, 0, .002)
+    plaque(white, (2.35, 1.42, 3.272), r, u, .1, .25, 0, .04) # telephone on the next post
+    plaque(white, (2.37, 1.42, 3.232), r, u, .045, .2, .012, .03)
     for y in (1.335, 1.505):
-        board(white, (2.37, y, 3.232), r, u, .052, .04, 0, .036)
+        plaque(white, (2.37, y, 3.232), r, u, .052, .04, 0, .036)
     for i in range(12):
-        board(plain(0x8f938c, .5, 30, .0002, .3), (2.329 - .014 * (i % 3), 1.47 - .016 * (i // 3), 3.232), r, u, .01, .01, 0, .003)
+        plaque(plain(0x8f938c, .5, 30, .0002, .3), (2.329 - .014 * (i % 3), 1.47 - .016 * (i // 3), 3.232), r, u, .01, .01, 0, .003)
     coil = bend([(2.37, 1.31, 3.23), (2.37, 1.12, 3.2), (2.34, 1.05, 3.21), (2.32, 1.16, 3.24), (2.32, 1.3, 3.25)], 22)
     tube(white, [(p[0] + .008 * math.cos(i * 2.1), p[1], p[2] + .008 * math.sin(i * 2.1)) for i, p in enumerate(coil)], .003, 5)
     # Papers and mugs
