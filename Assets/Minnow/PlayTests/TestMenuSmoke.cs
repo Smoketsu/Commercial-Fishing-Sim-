@@ -546,7 +546,10 @@ namespace Minnow
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(Deck.Boat,Is.EqualTo(Boat.Northbound),"the newest boat lies at the dock");
                 Assert.That(System.Numerics.Vector3.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(Boat.Northbound)),Is.LessThan(.05f),"in her own place at the quay");
-                Assert.That(GameObject.Find("Gangway • Northbound"),Is.Not.Null,"her gangway is out"); // Find skips hidden objects.
+                // Loading her model can take longer than the wait above, and the quay is only drawn after the test has looked. Give it time to catch up.
+                float asked=Time.realtimeSinceStartup;     // Seconds since the game started, when the wait for the gangway began.
+                while(!GameObject.Find("Gangway • Northbound") && Time.realtimeSinceStartup<asked+15)yield return null; // Find skips hidden objects.
+                Assert.That(GameObject.Find("Gangway • Northbound"),Is.Not.Null,"her gangway is out");
                 trial.PortRequest(1,Order(PortAction.Rail,(int)RailKit.Drum));
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(Deck.Boat,Is.EqualTo(Boat.BlueHeron),"the captain can take the Blue Heron instead");

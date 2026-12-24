@@ -52,8 +52,20 @@ namespace Minnow
             body.linearVelocity=body.angularVelocity=Vector3.zero;
             yield return new WaitForSeconds(.5f);
             Assert.That(trial.Strand(),Is.True,"Beach ahead");
+            var set=body.position;   // Where the button put her down, world metres.
+            int down=0,looks=0;      // Physics steps with her keel on the bottom, and all steps looked at.
             yield return new WaitForSeconds(5);
-            Assert.That(trial.HardAground && Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _),Is.True,"Hard aground");
+            // A swell lifts her bow off the sand for a moment now and then, so one look is not enough. Look for ten seconds.
+            for(float t=0;t<10;t+=Time.fixedDeltaTime)
+            {
+                yield return new WaitForFixedUpdate();
+                looks++;if(Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _))down++;
+                Assert.That(trial.HardAground,Is.True,"Hard aground");
+                Assert.That(Vector2.Distance(new Vector2(body.position.x,body.position.z),new Vector2(set.x,set.z)),Is.LessThan(1),"Stays where she was put");
+            }
+            float under=Soundings.Depth(trial.vessel.Pose.World(Hydro.Sample(9))); // Depth under her bow, metres.
+            Debug.Log($"Aground at {body.position}, {under:F2} m of water under the bow, keel on the bottom in {down} of {looks} steps");
+            Assert.That(down,Is.GreaterThan(looks/2),"Lies on the bottom");
             Assert.That(body.linearVelocity.magnitude,Is.LessThan(.6f),"Lies still");
             Assert.That(Vector3.Dot(body.rotation*Vector3.up,Vector3.up),Is.GreaterThan(.85f),"Upright");
         }
