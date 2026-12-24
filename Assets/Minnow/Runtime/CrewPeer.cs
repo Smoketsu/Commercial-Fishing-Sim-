@@ -27,7 +27,7 @@ namespace Minnow
             for(int i=0;i<6;i++) if (At(i).Id==id) return At(i);
             return default;
         }
-        // t: how far from a to b. A little over 1 carries the boat on along her course while the next update is late. The rest waits at b.
+        // t: how far from a to b. Above 1, usually up to 2.5, it carries the boat on along her course while the next update is late. The rest waits at b.
         public static Snapshot Blend(Snapshot a,Snapshot b,float t)
         {
             if (a.Tick==0 || a.Epoch!=b.Epoch) return b;

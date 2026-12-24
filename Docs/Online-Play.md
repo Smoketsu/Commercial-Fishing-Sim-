@@ -34,7 +34,7 @@ Version 2.1.2 is the newest one that accepts the game's Unity Transport 2.5.2. F
 
 ## How a guest sees the boat move
 
-The host sends where everything is 25 times a second. A guest's screen plays those updates on a clock of its own, a little behind the host. Before, it timed them by the frame on which they arrived, so the boat stopped and caught up. The clock learns how late updates tend to be and shifts by at most a fifth of its speed. If one is late or lost, the boat carries on along her course for up to 60 ms, and people and loose things wait. After a new trip, a rescue scene or a boat put down elsewhere, it starts afresh. The host's own screen is unchanged.
+The host sends where everything is 25 times a second. A guest's screen plays those updates on a clock of its own, a little behind the host. Before, it timed them by the frame on which they arrived, so the boat stopped and caught up. The clock learns how late updates tend to be and shifts by at most a fifth of its speed. When the host's game freezes, its clock loses that time for good, and two late updates in a row make the guest's clock follow at once. If one is late or lost, the boat carries on along her course for up to 60 ms, and people and loose things wait. After a new trip, a rescue scene or a boat put down elsewhere, it starts afresh. The host's own screen is unchanged.
 
 `dotnet run -c Release --project Tools/Checks -- playback` compares the old and the new motion on seven simulated connections. It has not been tried in Unity yet.
 
@@ -46,9 +46,10 @@ The host sends where everything is 25 times a second. A guest's screen plays tho
 | `Learn` = .002, `Early` = .1 | `Core/Playback.cs` | Seconds the delay shifts for a late update, and the share of updates that may be later than it allows for |
 | `Ahead` = 3 | `Core/Playback.cs` | Ticks of 20 ms the boat may carry on without an update |
 | `Lost` = .25 | `Core/Playback.cs` | Seconds the clock may be off before it jumps instead of drifting back |
+| `seen`, `late` | `Core/Playback.cs` | Newest update at the last frame, and by how many seconds the last one was later than the delay allows for |
 | `drawn`, `Tick` | `Core/Playback.cs` | Time of the last frame, and the host time on screen in ticks |
 | `playback` | `SeaTrial.cs` | The guest's `Playback` of snapshots. Unused by the host |
-| `shownFrom`, `shownShare` | `SeaTrial.cs` | The update the picture starts from, and how far it is to the next. A little over 1 when that one is late |
+| `shownFrom`, `shownShare` | `SeaTrial.cs` | The update the picture starts from, and how far it is to the next. Up to 2.5 when that one is late |
 | `reach` | `SeaTrial.Accept` | Metres the boat could have sailed since the last update. A longer jump is not smoothed |
 
 ## Names in the code

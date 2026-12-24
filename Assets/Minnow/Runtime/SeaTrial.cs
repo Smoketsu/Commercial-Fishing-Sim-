@@ -26,7 +26,7 @@ namespace Minnow
         Frame previous,predictionHull;
         Snapshot latest,older,display;
         Snapshot shownFrom;       // The update that display started from. The host's is always older.
-        float shownShare;         // How far display is from it to the next one, 0 to 1, or a little more on a guest whose next one is late.
+        float shownShare;         // How far display is from it to the next one, 0 to 1. Up to 2.5 on a guest whose next one is late, more if the two are only a tick apart.
         Playback<Snapshot> playback=new Playback<Snapshot>(); // Guest: the host's updates, shown at an even pace.
         Sailor predicted;
         int tick,epoch,sequence;
@@ -541,9 +541,10 @@ namespace Minnow
                 // Snapshot.Blend only interpolates position and rotation. Keep point
                 // velocities on this same clock without altering crew prediction.
                 var a=shownFrom.Hull;var b=to.Hull;
+                float known=Mathf.Min(alpha,1); // While an update is late, keep the last speeds the host sent.
                 var contactFrame=new Frame(display.Hull.Origin,display.Hull.Rotation,
-                    V.Lerp(a.Velocity,b.Velocity,alpha),V.Lerp(a.Angular,b.Angular,alpha),
-                    V.Lerp(a.Centre,b.Centre,alpha));
+                    V.Lerp(a.Velocity,b.Velocity,known),V.Lerp(a.Angular,b.Angular,known),
+                    V.Lerp(a.Centre,b.Centre,known));
                 ocean.contact.Show(contactFrame,display.Epoch,clock,gas,eyes,
                     display.Risk.Alert || display.Risk.Water.Alarm || display.Risk.Storm);
             }

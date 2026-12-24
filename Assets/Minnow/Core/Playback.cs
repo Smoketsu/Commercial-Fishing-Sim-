@@ -16,6 +16,8 @@ namespace Minnow
         readonly List<(int Tick,T Value)> kept=new List<(int Tick,T Value)>(); // Oldest first.
         double wait;                        // This PC's time minus the host time to show. Holds the delay and the two clocks' difference.
         double drawn;                       // Time of the last frame.
+        int seen;                           // Newest update at the last frame, its tick.
+        double late;                        // How late the last update was, as in Hear.
 
         public bool Empty=>kept.Count==0;
         public double Tick {get;private set;} // Host time on screen, in ticks.
@@ -23,38 +25,48 @@ namespace Minnow
         // cut: nothing before this update belongs with it, such as another trip. The picture then waits a moment at this update.
         public void Arrive(int tick,T value,double now,bool cut)
         {
-            if(kept.Count>0 && !cut)
+            if(cut || Empty)
             {
-                var last=kept[kept.Count-1];
-                if(tick<=last.Tick)return;  // Late or doubled. The picture has already bridged it.
-                // The update before had to last until the frame before this one. The delay settles where nearly all of them do.
-                // While nothing was drawn for a while, as in a rescue scene, there is nothing to learn.
-                if(now-drawn<.2)wait+=drawn-last.Tick*(double)Motor.Dt>wait?Learn*(1-Early):-Learn*Early;
-            }
-            if(cut || kept.Count==0)
-            {
-                kept.Clear();
                 double first=now-tick*(double)Motor.Dt+.045;             // One update's time and a little more, until arrivals tell.
-                if(Math.Abs(first-wait)>Lost)wait=first;                 // Another host. Otherwise keep what was learned.
-                Tick=(now-wait)/Motor.Dt;drawn=now;
+                if(Empty || Math.Abs(first-wait)>Lost)wait=first;        // Otherwise keep what was learned.
+                kept.Clear();
+                Tick=(now-wait)/Motor.Dt;drawn=now;seen=tick;late=0;
             }
+            else if(tick<=kept[kept.Count-1].Tick)return;                // Late or doubled. The picture has already bridged it.
             if(kept.Count==Kept)kept.RemoveAt(0);
             kept.Add((tick,value));
         }
 
-        // Once a frame, after at least one Arrive. share: how far from From to To, a little over 1 when an update is late.
+        // Once a frame, after at least one Arrive.
+        // share: how far from From to To. Above 1 while an update is late, up to 2.5 after a normal one, or 4 after one a tick apart.
         public (T From,T To,float Share) Show(double now)
         {
-            double step=now-drawn,behind=now-wait-(Tick*Motor.Dt+step);   // Seconds since the last frame, and how far the clock then lags.
-            drawn=now;
-            Tick=Math.Abs(behind)>Lost?(now-wait)/Motor.Dt:Tick+step/Motor.Dt*(1+Math.Clamp(2*behind,-.2,.2));
+            double step=now-drawn;                                       // Seconds since the last frame.
             int end=kept.Count-1;
-            Tick=Math.Min(Tick,kept[end].Tick+Ahead);
+            if(kept[end].Tick!=seen)
+            {
+                // While nothing was drawn for a while, as in a rescue scene, there is nothing to learn.
+                if(step<.2)Hear(drawn-seen*(double)Motor.Dt-wait);
+                seen=kept[end].Tick;
+            }
+            drawn=now;
+            double behind=now-wait-(Tick*Motor.Dt+step);                 // How far the clock would lag after this frame, seconds.
+            double next=Math.Abs(behind)>Lost?(now-wait)/Motor.Dt:Tick+(step+Math.Min(step,.5)*Math.Clamp(2*behind,-.2,.2))/Motor.Dt;
+            Tick=Math.Min(Math.Max(Tick,next),kept[end].Tick+Ahead);     // Never back.
             while(end>1 && kept[1].Tick<=Tick){kept.RemoveAt(0);end--;}
             var a=kept[0];
             if(end==0 || Tick<=a.Tick)return (a.Value,a.Value,1);
             var b=kept[1];
             return (a.Value,b.Value,(float)((Tick-a.Tick)/(b.Tick-a.Tick)));
+        }
+
+        // now: seconds by which an update came later than the delay allows for. The delay settles where nearly all come in time.
+        void Hear(double now)
+        {
+            // One update far off is a hiccup on the way. Two in a row mean that the host stood still and its clock lost that time,
+            // or that the way got shorter. Then take over at once what Ahead can't cover.
+            wait+=(now>0?Learn*(1-Early):-Learn*Early)+Math.Max(0,Math.Min(now,late)-Ahead*Motor.Dt)+Math.Min(0,Math.Max(now,late)+.1);
+            late=now;
         }
     }
 }
