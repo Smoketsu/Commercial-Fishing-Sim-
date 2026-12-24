@@ -12,6 +12,7 @@ namespace Minnow
         public Junk State;              // See Junk in Core.
         public Gnome Gnome;             // The garden gnome when it is off the roof.
         public Party Party;             // The disco ball when it is on.
+        public Cup Cup;                 // The day's best catch, and who wears the trophy for it.
     }
 
     // Sea junk on this screen: the key, words, sounds and the player's own hands. Core/SeaJunk.cs holds the rules, JunkView draws.
@@ -77,7 +78,7 @@ namespace Minnow
             bool moving=sim.Junk.Phase==JunkPhase.Hooked && tick%5==0 || sim.Gnome.Out!=0 && sim.Gnome.Body.Mode!=ToteMode.Held && tick%3==0 && sim.Gnome.Body.Velocity!=V.Zero;
             if(junkShared==sim.JunkChange && junkSeen.Epoch==epoch && !moving && tick%50!=8)return; // Once a second is enough in between.
             junkShared=sim.JunkChange;
-            var next=new JunkImage{Tick=tick,Epoch=epoch,State=sim.Junk,Gnome=sim.Gnome,Party=sim.Party};
+            var next=new JunkImage{Tick=tick,Epoch=epoch,State=sim.Junk,Gnome=sim.Gnome,Party=sim.Party,Cup=sim.Cup};
             ReadJunk(next);
             if(net.ConnectedClientsIds.Count>1)local.JunkRpc(next);
         }
@@ -89,7 +90,7 @@ namespace Minnow
             junkSeen=next;gnomeSince=Time.unscaledTime;
             if(was.Phase!=now.Phase || was.Number!=now.Number)junkSince=Time.unscaledTime;
             if(first || !presenceActive)return;
-            GnomeNews(old.Gnome,next.Gnome);PartyNews(old.Party,next.Party);
+            GnomeNews(old.Gnome,next.Gnome);PartyNews(old.Party,next.Party);CupNews(old.Cup,next);
             string name=SeaJunk.Name(now.Kind).ToLowerInvariant();
             V at=now.Phase<=JunkPhase.Thrown?latest.Hull.Local(now.Point):now.Point; // Where it is, deck metres.
             if(was.Spotter==0 && now.Spotter!=0 && now.Phase==JunkPhase.Adrift)
@@ -117,6 +118,16 @@ namespace Minnow
             if(now.Phase==JunkPhase.Aboard && now.Hits>was.Hits)Spot("Shove0",at,.8f);
         }
 
+        // Who wears the trophy, or 0 while it is on the roof or not found yet.
+        ulong Champion=>(JunkNow.Kept>>Cup.Roof&1)!=0?junkSeen.Cup.User:0;
+        // It changes hands. was: before the last message, next.
+        void CupNews(Cup was,JunkImage next)
+        {
+            var now=next.Cup;
+            if((next.State.Kept>>Cup.Roof&1)==0 || now.User==0 || now.User==was.User)return;
+            for(int i=0;i<6;i++)if(latest.At(i).Id==now.User && latest.At(i).Local)Spot("Latch",latest.At(i).Pos+V.UnitY*1.8f,.8f);
+            Caption((now.User==Me?"You take":NameOf(now.User)+" takes")+" the trophy with a "+now.Words,4);
+        }
         // What everybody hears of the gnome. was, now: before and after the last message.
         void GnomeNews(Gnome was,Gnome now)
         {
@@ -191,6 +202,7 @@ namespace Minnow
             junkView.Show(j,JunkAge,display,ocean,eyes.transform.position);
             junkView.ShowGnome(GnomeNow,Time.unscaledTime-gnomeSince,latest.Hull,display,ocean,eyes.transform,exterior?0:Me);
             ShowParty();
+            junkView.ShowCup(Champion,display,exterior?0:Me);
             for(int i=0;i<6;i++)
                 if(j.Phase==JunkPhase.Hooked && (j.Pullers>>i&1)!=0 && display.At(i).Mode==Mode.Deck && (display.At(i).Id!=Me || exterior))
                     for(int side=0;side<2;side++)view.Reach(i,side,view.sailors[i].TransformPoint(side*.16f-.08f,1.05f,.5f-side*.16f));

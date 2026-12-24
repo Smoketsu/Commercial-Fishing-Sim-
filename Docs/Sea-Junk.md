@@ -33,6 +33,14 @@ Look up at it from the open deck and press **E**: music, and spots of coloured l
 - Click out of time and you trip.
 - Two mates who hit the same beat light up the whole deck.
 
+### The trophy
+
+Whoever has the day's heaviest catch **wears it on their head**, until somebody beats that. Everybody hears who took it and with how many kilos.
+
+- Fish count from the rods, grabbed from the water ski, or off a trailed lure. With the flamingo it may be a shark, and then it takes a bigger shark.
+- It is only for show. The weight changes nothing about the pay.
+- Next day it is back on the roof.
+
 ### Good to know
 
 - Nothing in it is worth money or takes up cargo space.
@@ -50,6 +58,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | [Party.cs](../Assets/Minnow/Core/Party.cs) | Rules of the disco ball: the switch, the beat and the moves. A player's own computer judges the beat, since only it knows when they heard it, and the host passes the move on |
 | [SeaTrial.Party.cs](../Assets/Minnow/Runtime/SeaTrial.Party.cs) | Music, the click and everybody's dancing |
 | [PartyView.cs](../Assets/Minnow/Runtime/PartyView.cs) | The spots of light: one lamp that shines through a picture of coloured dots |
+| [Cup.cs](../Assets/Minnow/Core/Cup.cs) | Rules of the trophy: what a catch weighs, and who wears it |
 | [SeaTrial.Junk.cs](../Assets/Minnow/Runtime/SeaTrial.Junk.cs) | Key, messages, words, sounds and the player's own hands |
 | [JunkView.cs](../Assets/Minnow/Runtime/JunkView.cs) | Draws the piece, hook, rope, contents and roof. A detailed model takes the place of the simple shapes when `ShipView.GearNames` and the scene have it: `Junk` with the name of the kind or the find, such as `JunkGnome`. The hook is `GrapnelHook` and the seal is `HarbourSeal`. A container has a child `Lid` |
 
@@ -126,6 +135,17 @@ The host decides everything and sends the piece at each change, once a second, a
 | `SeaJunk.Aim`, `SeaJunk.Facing` | 0.95 | How straight somebody must look at a find on the roof (within 18 degrees), and how straight they do |
 | `JunkAct.Party`, `JunkAct.Dance` | | What a guest asks the host for |
 
+### The trophy, in `Cup`
+
+| Variable | Value | Meaning |
+| --- | --- | --- |
+| `User` | | Who wears it, or 0 while it stands on the roof |
+| `Best`, `Kind` | | The day's heaviest catch, in units of 0.1 kg, and how it was caught |
+| `Roof` | 4 | Its place on the roof, and its bit in `Kept` |
+| `Range` | | Least and most weight, kg: rod 0.6 to 7, grabbed 0.8 to 8.5, lure 0.5 to 6, shark 32 to 115. Heavy ones are rare |
+| `CatchKind` | | Rod, Grab, Lure or Shark |
+| `Watch.cupLift`, `Watch.cupHeld` | | Host: fish of each crew place in the last tick, and whether they held up something from the lure then |
+
 ### Host only, in `Watch`
 
 | Variable | Meaning |
@@ -155,6 +175,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | `PartyView.Size`, `Dots` | Pixels across the picture of dots (512), and dots in it (90) |
 | `PartyView.Cone`, `Reach` | Degrees across the light (150), and metres at which it ends (26) |
 | `PartyView.Day`, `Dark` | Light of a dot 4 m away: times the daylight (1.1), and what it adds to that, lux (7000) |
+| `Champion`, `cup` | Who wears the trophy as this player knows it, and its model off the roof |
 | `Pieces`, `Swing`, `Grown` | Straight pieces in the rope (8), seconds from the water to the deck (0.7), and times its size that the flag is drawn from 70 m away (1.6) |
 | `near`, `from`, `under` | Where the piece is drawn, where its swing aboard began, and how far it is pulled under |
 | `flight`, `speed` | The hook as each screen flies it, and its speed |
@@ -162,4 +183,4 @@ The host decides everything and sends the piece at each change, once a second, a
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks -- only Junk` plays one piece on each boat, then 200 pieces to see that every find turns up. `only Gnome` throws the gnome about on each boat, and `only Disco` dances. `JunkSmoke` hooks and opens one in the real scene in Unity, then starts the party and throws the gnome.
+`dotnet run -c Release --project Tools/Checks -- only Junk` plays one piece on each boat, then 200 pieces to see that every find turns up. `only Gnome` throws the gnome about on each boat, `only Disco` dances, and `only Trophy` weighs catches. `JunkSmoke` hooks and opens one in the real scene in Unity, then starts the party and throws the gnome.

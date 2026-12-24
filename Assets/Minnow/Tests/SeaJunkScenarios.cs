@@ -109,6 +109,37 @@ namespace Minnow
             Check(Disco.OnBeat(0) && Disco.OnBeat(3.6f) && Disco.OnBeat(15.95f) && !Disco.OnBeat(.25f) && !Disco.OnBeat(7.75f),"the beat");
             Check(Disco.Next(1)==DanceMove.Clap && Disco.Next(7)==DanceMove.Flip && Disco.Next(8)==DanceMove.Clap,"the routine");
         });
+        // The trophy goes to the heaviest catch of the day, from a rod, the ski, the lure or the flamingo.
+        static void TrophyWon()
+        {
+            var w=new Watch();for(ulong id=1;id<4;id++)w.Join(id);
+            var f=Under(5);w.StartJunk(31,7);
+            Check(w.Cup.User==0 && !w.Claim(9,CatchKind.Rod),"nobody yet, and no strangers");
+            // Whoever lands the heavier one has it. A lighter one changes nothing.
+            ushort best=0;ulong who=0;int changes=0;
+            for(int n=0;n<60;n++)
+            {
+                ulong id=(ulong)(n%3+1);bool won=w.Claim(id,(CatchKind)(n%3));
+                Check(won==(w.Cup.Best>best),"only a heavier one wins");
+                if(won){Check(w.Cup.User==id,"goes to who caught it");best=w.Cup.Best;who=id;changes++;}
+                else Check(w.Cup.User==who && w.Cup.Best==best,"stays");
+            }
+            Check(changes>1 && best<=85,$"{changes} changes, {w.Cup.Words}");
+            Check(w.Claim(2,CatchKind.Shark) && w.Cup.Best>=320 && !w.Claim(1,CatchKind.Rod),"a shark beats every fish");
+            for(double luck=0;luck<=1;luck+=.05)foreach(CatchKind k in Enum.GetValues(typeof(CatchKind)))Check(Cup.Weigh(k,luck) is >=5 and <=1150,"weight");
+            // It comes off the lure and the ski by itself, once for each catch.
+            w.StartJunk(31,7);
+            var post=Array.Find(Deck.Stations,x=>x.Kind==Fixture.Board).Point;
+            w.Crew[0].Board(post);w.Act(0,ActionKey.Trail,f);
+            while(Trail.Prize(w.Crew[0])!=Haul.Fish)w.Crew[0].Recovery++;
+            w.Crew[0].MissingGrip=Trail.Home;w.Crew[0].SignalTicks=Trail.Fly;
+            Drift(w,ref f,5);Check(w.Cup.User==1 && w.Cup.Kind==CatchKind.Lure,"off the lure "+w.Cup.User);
+            best=w.Cup.Best;Drift(w,ref f,5,60);Check(w.Cup.Best==best,"weighed once");
+            w.Crew[1].Mode=Mode.Ski;for(int n=0;n<40;n++){w.Crew[1].Lift++;Drift(w,ref f,5);}
+            Check(w.Cup.User==2 && w.Cup.Kind==CatchKind.Grab,"off the ski");
+            w.Leave(2);Drift(w,ref f,5);Check(w.Cup.User==0 && w.Cup.Best>0,"back on the roof when they leave");
+            w.StartJunk(31,8);Check(w.Cup.Best==0,"a new day");
+        }
         static void JunkAboard()=>OnBoats(()=>
         {
             var w=new Watch();w.Join(1);w.Join(2);

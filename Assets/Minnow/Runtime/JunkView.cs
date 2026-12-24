@@ -19,7 +19,7 @@ namespace Minnow
         readonly Transform[] finds=new Transform[8];         // One for each JunkPrize, shown as it comes out.
         readonly Transform[] roof=new Transform[SeaJunk.Keepers]; // The same finds up on the roof.
         readonly Transform[] rope=new Transform[Pieces];
-        readonly Transform gnome;                            // The gnome when it is off the roof.
+        readonly Transform gnome,cup;                        // The gnome and the trophy when they are off the roof.
         float stare=180;                                      // Which way it looks while it stands about, degrees from the bow.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
         readonly Shader lit;
@@ -97,7 +97,7 @@ namespace Minnow
             for(int k=0;k<Pieces;k++)rope[k]=NetRigView.Part(root,PrimitiveType.Cube,line,Vector3.zero,Vector3.one);
             prizes=NetRigView.Group(root,"Contents",Vector3.zero);
             for(int i=0;i<8;i++)finds[i]=Find((JunkPrize)i,prizes);
-            gnome=Find(JunkPrize.Gnome,root);
+            gnome=Find(JunkPrize.Gnome,root);cup=Find(JunkPrize.Trophy,root);
             for(int i=0;i<roof.Length;i++)
             {
                 roof[i]=Find((JunkPrize)i,root);
@@ -239,6 +239,21 @@ namespace Minnow
 
             Contents(j,age,hull,turn);
             Rope(j,show,hull);
+        }
+        // The trophy on the head of whoever has the day's best catch. champion: them, or 0. show: the boat and crew as drawn.
+        // me: this player when seen from inside, else 0. After the dancers, so it goes along with every move.
+        public void ShowCup(ulong champion,Snapshot show,ulong me)
+        {
+            int at=-1;                                       // Their crew place.
+            for(int i=0;i<6;i++)if(champion!=0 && show.At(i).Id==champion)at=i;
+            if(at>=0)roof[Cup.Roof].gameObject.SetActive(false);
+            bool worn=at>=0 && champion!=me && ship.sailors[at].gameObject.activeInHierarchy;
+            cup.gameObject.SetActive(worn);
+            if(!worn)return;
+            var body=ship.sailors[at];
+            float sway=Mathf.Min(1,show.At(at).Velocity.Length()/3); // It wobbles the more the faster they go.
+            cup.SetPositionAndRotation(body.TransformPoint(0,1.82f,0),body.rotation*Quaternion.Euler(3*sway*Mathf.Sin(Time.time*9),0,(2+5*sway)*Mathf.Sin(Time.time*5)));
+            cup.localScale=Vector3.one*.6f;
         }
         // The gnome off the roof. g, age: its last known state, and seconds since that arrived. then: the hull at that time.
         // show: the boat and crew as drawn. eye: the camera. me: this player when seen from inside, else 0.

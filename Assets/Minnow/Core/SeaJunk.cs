@@ -121,7 +121,7 @@ namespace Minnow
         // kept: the prizes already on this company's roof. seed: today's luck.
         public void StartJunk(byte kept,int seed)
         {
-            Junk=new Junk{Kept=kept,Number=Junk.Number};junkLuck=new Random(seed);junkWait=SeaJunk.First;JunkChange++;Gnome=default;Party=default;
+            Junk=new Junk{Kept=kept,Number=Junk.Number};junkLuck=new Random(seed);junkWait=SeaJunk.First;JunkChange++;Gnome=default;Party=default;Cup=default;
         }
         void ClearJunk(int wait)
         {
@@ -200,7 +200,7 @@ namespace Minnow
         // Host, once per tick at sea after the crew have moved. was, now: the hull before and after this tick.
         public void StepJunk(Frame was,Frame now,ISea sea)
         {
-            junkTick++;StepGnome(was,now,sea);if(Party.On!=0)Party.Since++;
+            junkTick++;StepGnome(was,now,sea);StepCup();if(Party.On!=0)Party.Since++;
             float speed=Fishery.Flat(now.Velocity).Length();
             switch(Junk.Phase)
             {
