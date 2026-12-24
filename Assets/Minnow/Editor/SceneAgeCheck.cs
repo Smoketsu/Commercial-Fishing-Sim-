@@ -26,6 +26,8 @@ namespace Minnow.Editor
                 string missing=trial.view.MissingGear() ?? (trial.inlet && trial.inlet.Outdated?"separate boots for the quay workers":null); // What this scene was generated without.
                 if(missing!=null)
                     throw new BuildFailedException("Generate Sea Trial again. "+scene.path+" has no "+missing+".");
+                if(!TrialBuilder.Glows(trial.view.panel?trial.view.panel.sharedMaterial:null) || !TrialBuilder.Glows(trial.view.heronDials))
+                    throw new BuildFailedException("Generate Sea Trial again. The dials of the Tin Minnow or the Blue Heron would be blank white.");
                 // Off in a project last generated before the graphics levels. Low would then draw at full size without a word.
                 if(!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset hd) || !hd.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enabled)
                     throw new BuildFailedException("Generate Sea Trial again. The project can't draw a smaller picture for Low and Medium graphics.");

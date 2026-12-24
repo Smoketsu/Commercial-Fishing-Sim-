@@ -66,8 +66,8 @@ namespace Minnow.Editor
             if(key=="Hardware" || key=="") ColorUtility.TryParseHtmlString("#"+hex,out colour);
             if(hex=="Helm")
             {
-                material.SetTexture("_BaseColorMap",Texture2D.blackTexture);
-                material.SetTexture("_EmissiveColorMap",Texture2D.blackTexture);
+                material.SetTexture("_BaseColorMap",TrialBuilder.Black());
+                material.SetTexture("_EmissiveColorMap",TrialBuilder.Black());
                 material.SetColor("_EmissiveColor",Color.white*2f);
                 material.SetFloat("_Smoothness",.15f);
                 colour=Color.white;

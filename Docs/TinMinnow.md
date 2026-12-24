@@ -66,6 +66,7 @@ The mast with everything on the roof, the anchor windlass with its chain and bow
 
 ## Drawing her cheaply
 
+- **Dials:** the game paints them while it runs, so the saved material only holds a stand-in. `TrialBuilder.Black` makes that picture, `MinnowGenerated/Black.asset`, for the Tin Minnow and the Blue Heron. Never use `Texture2D.blackTexture` or `whiteTexture` in a saved material: Unity saves them as none, later switches the glow map off, and the whole panel glows white. `TrialBuilder.Glows` checks a material (`dial`) for a saved picture (`map`) and the shader switch `_EMISSIVE_COLOR_MAP`. `SceneAgeCheck` stops a build without them and asks for Sea Trial to be generated again.
 - **Shadows:** `Loft.Shadow.cs` joins the parts in `Loft.Fixed`, which never move against the hull, into one simple shape that only casts the shadow. It leaves out lettering and pieces too small to show in a shadow. `HullBake.Shade` makes it, and gives each moving part with several finishes one of its own. Add a new part to `Loft.Fixed` only if it never moves or hides.
 - **Distance:** `AstraModels.Share` lists the models with a simple copy (`-Far.fbx`) and the share of the screen's height below which the copy is drawn. The copy also casts the shadow at every distance. Build the copies with `Tools/Quay/far_minnow.py`.
 - **Textures:** the mask maps, which hold metal and shine, are imported at no more than 2048 pixels. Colour and bump maps keep their full size.
