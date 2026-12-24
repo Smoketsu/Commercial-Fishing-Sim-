@@ -170,7 +170,8 @@ namespace Minnow
                     var boxing=Tint("Boxing glove",.8f,.05f,.05f);
                     Ball(g,boxing,0,1,0,.42f,.44f,.4f);Ball(g,boxing,.2f,.92f,.08f,.18f,.26f,.18f);NetRigView.Pipe(g,white,new Vector3(0,.76f,0),new Vector3(0,.86f,0),.13f);
                     break;
-                case JunkPrize.Smaller:                      // A smaller crate, drawn as the next piece once it is out.
+                case JunkPrize.Smaller:                      // A smaller crate, drawn as the next piece once it is out. Half the size of the detailed one.
+                    if(ship.HasGear("JunkCrate")){ship.AddGear("JunkCrate",g,Vector3.zero).localScale*=.5f;break;}
                     Box(g,Tint("Small crate",.45f,.27f,.12f),0,.22f,0,.45f,.44f,.45f);break;
             }
             return g;
