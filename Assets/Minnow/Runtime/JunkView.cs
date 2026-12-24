@@ -6,7 +6,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // Draws sea junk: the piece itself, the hook and rope, what comes out, and the finds on the wheelhouse roof. Presentation only.
-    // shortcut: simple shapes built in code. Swap in detailed models when some are made.
+    // Simple shapes built in code stand in for every detailed model that the scene lacks.
     sealed class JunkView
     {
         const int Pieces=8;                                  // Straight pieces of the rope.
@@ -44,29 +44,51 @@ namespace Minnow
                 lids[(int)kind]=NetRigView.Group(g,"Lid",new Vector3(0,hinge,back));
                 return g;
             }
+            // The detailed model of a kind in place of the shapes below, when the scene has it. Its lid hangs on our hinge.
+            bool Detailed(JunkKind kind)
+            {
+                string name="Junk"+kind;                     // Such as JunkCrate.
+                if(!ship.HasGear(name))return false;
+                var lid=ship.AddGear(name,kinds[(int)kind],Vector3.zero).Find("Lid");
+                if(lid)lid.SetParent(lids[(int)kind],true);
+                return true;
+            }
             var t=Kind(JunkKind.Crate,.8f,-.45f);
-            Box(t,wood,0,.4f,0,.9f,.8f,.9f);
-            foreach(float y in new[]{.1f,.7f})Box(t,dark,0,y,0,.95f,.12f,.95f);
-            Box(lids[0],dark,0,.04f,.45f,.98f,.08f,.98f);
+            if(!Detailed(JunkKind.Crate))
+            {
+                Box(t,wood,0,.4f,0,.9f,.8f,.9f);
+                foreach(float y in new[]{.1f,.7f})Box(t,dark,0,y,0,.95f,.12f,.95f);
+                Box(lids[0],dark,0,.04f,.45f,.98f,.08f,.98f);
+            }
             t=Kind(JunkKind.Barrel,.9f,-.35f);
-            NetRigView.Part(t,PrimitiveType.Cylinder,wood,new Vector3(0,.45f,0),new Vector3(.74f,.45f,.74f));
-            foreach(float y in new[]{.15f,.45f,.75f})NetRigView.Part(t,PrimitiveType.Cylinder,iron,new Vector3(0,y,0),new Vector3(.78f,.035f,.78f));
-            NetRigView.Part(lids[1],PrimitiveType.Cylinder,dark,new Vector3(0,.03f,.35f),new Vector3(.7f,.03f,.7f));
+            if(!Detailed(JunkKind.Barrel))
+            {
+                NetRigView.Part(t,PrimitiveType.Cylinder,wood,new Vector3(0,.45f,0),new Vector3(.74f,.45f,.74f));
+                foreach(float y in new[]{.15f,.45f,.75f})NetRigView.Part(t,PrimitiveType.Cylinder,iron,new Vector3(0,y,0),new Vector3(.78f,.035f,.78f));
+                NetRigView.Part(lids[1],PrimitiveType.Cylinder,dark,new Vector3(0,.03f,.35f),new Vector3(.7f,.03f,.7f));
+            }
             t=Kind(JunkKind.Suitcase,.4f,-.35f);
-            Box(t,leather,0,.2f,0,1.05f,.4f,.7f);
-            Box(lids[2],leather,0,.09f,.35f,1.05f,.18f,.7f);Box(lids[2],dark,0,.1f,.73f,.3f,.05f,.05f);
-            foreach(float x in new[]{-.3f,.3f})Box(lids[2],line,x,.09f,.35f,.07f,.2f,.73f);
+            if(!Detailed(JunkKind.Suitcase))
+            {
+                Box(t,leather,0,.2f,0,1.05f,.4f,.7f);
+                Box(lids[2],leather,0,.09f,.35f,1.05f,.18f,.7f);Box(lids[2],dark,0,.1f,.73f,.3f,.05f,.05f);
+                foreach(float x in new[]{-.3f,.3f})Box(lids[2],line,x,.09f,.35f,.07f,.2f,.73f);
+            }
             t=Kind(JunkKind.Bathtub,.62f,-.4f);
-            Box(t,enamel,0,.16f,0,1.3f,.1f,.7f);
-            foreach(int k in new[]{-1,1}){Box(t,enamel,k*.66f,.38f,0,.08f,.5f,.8f);Box(t,enamel,0,.38f,k*.36f,1.35f,.5f,.08f);
-                foreach(int q in new[]{-1,1})Ball(t,steel,k*.5f,.07f,q*.26f,.14f,.14f,.14f);}
-            Box(lids[3],wood,0,.03f,.4f,1.4f,.06f,.85f);     // Somebody boarded it up.
+            if(!Detailed(JunkKind.Bathtub))
+            {
+                Box(t,enamel,0,.16f,0,1.3f,.1f,.7f);
+                foreach(int k in new[]{-1,1}){Box(t,enamel,k*.66f,.38f,0,.08f,.5f,.8f);Box(t,enamel,0,.38f,k*.36f,1.35f,.5f,.08f);
+                    foreach(int q in new[]{-1,1})Ball(t,steel,k*.5f,.07f,q*.26f,.14f,.14f,.14f);}
+                Box(lids[3],wood,0,.03f,.4f,1.4f,.06f,.85f);     // Somebody boarded it up.
+            }
 
             flag=NetRigView.Group(root,"Pole",Vector3.zero);
             NetRigView.Pipe(flag,dark,new Vector3(0,.3f,0),new Vector3(0,2.9f,0),.025f);Box(flag,red,.52f,2.5f,0,1,.7f,.02f);
             hook=NetRigView.Group(root,"Hook",Vector3.zero);
-            NetRigView.Pipe(hook,steel,Vector3.zero,Vector3.up*.3f,.02f);
-            for(int k=0;k<4;k++)NetRigView.Pipe(hook,steel,Vector3.zero,Quaternion.Euler(0,90*k,0)*new Vector3(.16f,.12f,0),.018f);
+            if(ship.HasGear("GrapnelHook"))ship.AddGear("GrapnelHook",hook,Vector3.zero);
+            else NetRigView.Pipe(hook,steel,Vector3.zero,Vector3.up*.3f,.02f);
+            if(!ship.HasGear("GrapnelHook"))for(int k=0;k<4;k++)NetRigView.Pipe(hook,steel,Vector3.zero,Quaternion.Euler(0,90*k,0)*new Vector3(.16f,.12f,0),.018f);
             for(int k=0;k<Pieces;k++)rope[k]=NetRigView.Part(root,PrimitiveType.Cube,line,Vector3.zero,Vector3.one);
             prizes=NetRigView.Group(root,"Contents",Vector3.zero);
             for(int i=0;i<8;i++)finds[i]=Find((JunkPrize)i,prizes);
@@ -93,6 +115,8 @@ namespace Minnow
         Transform Find(JunkPrize prize,Transform parent)
         {
             var g=NetRigView.Group(parent,prize.ToString(),Vector3.zero);
+            string model="Junk"+prize;                       // The detailed model, such as JunkGnome. It stands the same way.
+            if(ship.HasGear(model)){ship.AddGear(model,g,Vector3.zero);return g;}
             Material black=Tint("Black",.03f,.03f,.03f),white=Tint("White",.92f,.92f,.88f);
             void Eyes(float x,float y,float z,float size){foreach(int k in new[]{-1,1}){Ball(g,white,k*x,y,z,size,size,size);Ball(g,black,k*x,y,z+size*.35f,size*.5f,size*.5f,size*.5f);}}
             switch(prize)
@@ -241,6 +265,7 @@ namespace Minnow
             else{start=hull.World(j.Rail+V.UnitY*1.05f).U();end=At+Vector3.up*.6f;}
             float shiver=j.Diving!=0?.03f*Mathf.Sin(Time.time*70):0; // Metres the tight rope shakes in the middle.
             hook.SetPositionAndRotation(end,Quaternion.Euler(thrown?Time.time*500:20,0,0));
+            end+=hook.up*.3f;                                // The rope is tied to the eye at the top of the hook.
             float sag=thrown?.5f:j.Diving!=0?.02f:.35f;      // Metres it hangs in the middle. A dive pulls it tight, which tells the crew to wait.
             var a=start;
             for(int k=0;k<Pieces;k++)

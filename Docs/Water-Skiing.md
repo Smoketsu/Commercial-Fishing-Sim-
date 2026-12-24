@@ -66,7 +66,7 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 
 | Variable | Meaning |
 | --- | --- |
-| `Dunked`, `Deck0` | Metres a fallen rider lies lower (1.05), and the board's top above the water (0.1) |
+| `Dunked`, `Deck0` | Metres a fallen rider lies lower (0.98), and the top of the board above the water (0.03). The board also tilts with the wave under it, see `Slope` |
 | `SkiDrops`, `BoilDrops`, `Trophy` | Drops in the air behind one board (44) and where water boils up over a fish (40), and seconds that a fish is held up (1.5) |
 | `grab` | The player clicked. Goes out with the next command |
 | `skiFrom` | Guest only: where the own rider was one tick ago, to draw between ticks |
@@ -75,8 +75,10 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 | `skiTrophy`, `skiSelf` | Until when each place holds a fish up, and this player as drawn |
 | `skiTilt` | Lean of the own view, degrees. The movement slider in the F1 menu turns it down |
 | `skiers`, `skiWash` | The drawn boards and ropes, and the rush of water |
-| `Pieces`, `Low` | Straight pieces in a rope (8), and where the handle is from the eyes of a rider in the water, metres |
+| `Pieces`, `Low`, `Eye` | Straight pieces in a rope (8), and where the handle is from the eyes of a rider in the water, metres, and from the bar of the detailed handle to its eye (0.28) |
 | `Protocol` | 346, commercial 347, test company 350, practices 348 to 355. Everybody needs the same build |
+
+`HatchCover`, `TowHandle` and `LiveMackerel` are drawn when they are in `ShipView.GearNames` and the scene was generated with them. Without them `SkiView` draws simple shapes.
 
 ## Tests
 

@@ -82,6 +82,8 @@ namespace Minnow
             Slab("House aft starboard",.6f,3.5f,1.2f,1.35f,0,6),
             Slab("House front port",-2.75f,-.5f,10.1f,10.35f,0,6),
             Slab("House front starboard",.5f,3.5f,10.1f,10.35f,0,6),
+            Slab("Bridge aft wall",-.6f,.6f,1.2f,1.35f,2.8f,6),    // Above the doors.
+            Slab("Bridge front wall",-.5f,.5f,10.1f,10.35f,2.8f,6),
             Slab("House roof",-2.75f,3.5f,1.2f,10.35f,6,9),
             Slab("Bridge deck",-1.05f,3.5f,1.2f,10.35f,2.8f,3.1f),
             Slab("Pot rack",-2.2f,2.2f,11.6f,16,0,2.2f),
@@ -116,6 +118,8 @@ namespace Minnow
         {
             // The hauler's mast stands just aft of its drum, see NorthboundFit. In the R6 model, and so in the map, it is inside the drum.
             if(p.Y>-.5f && p.X>3.95f && p.Z+Mid>17.85f && p.Z+Mid<18.35f)return float.NaN;
+            // The starter and the wire guard of ShipEngineEnd reach farther aft than the engine in the R6 model.
+            if(p.Y<-2 && MathF.Abs(p.X)<1 && p.Z+Mid>7.3f && p.Z+Mid<8.03f)return float.NaN;
             int i=(int)MathF.Floor((p.Z+Mid)/NorthboundMap.Cell),j=(int)MathF.Floor((p.X-NorthboundMap.Side)/NorthboundMap.Cell);
             if(i<0 || i>=NorthboundMap.Long || j<0 || j>=NorthboundMap.Wide)return float.NaN;
             for(int n=0;n<NorthboundMap.Layers;n++) // Highest first.

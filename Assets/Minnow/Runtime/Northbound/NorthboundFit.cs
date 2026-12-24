@@ -26,7 +26,7 @@ namespace Minnow
             ("Rack",Vector3.one*-50,Vector3.one*50),                                                            // Stowed pots,
             ("Rack - lashings and floats",Vector3.one*-50,Vector3.one*50),                                      // and what holds them.
             ("Hauling gear",new Vector3(-2.3f,-.05f,11.5f),new Vector3(2.3f,2.1f,16.1f)),                       // Posts and sills round them.
-            ("Galley",new Vector3(.7f,-.01f,5.75f),new Vector3(3.3f,1.5f,10)),                                  // Mess: counter, benches and table,
+            ("Galley",new Vector3(.7f,-.01f,5.75f),new Vector3(3.3f,1.4f,10)),                                  // Mess: counter, benches and table,
             ("House outfit",new Vector3(1.4f,1,6.6f),new Vector3(3,1.1f,7.3f)),                                 // plates,
             ("House outfit",new Vector3(1.6f,1,9.1f),new Vector3(3.2f,2.2f,9.87f)),                             // pans and hood,
             ("Mess - supper and coffee",new Vector3(1.2f,.9f,5.85f),new Vector3(3.3f,1.3f,8.05f)),              // mugs and hand rails,

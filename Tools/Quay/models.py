@@ -3728,7 +3728,7 @@ def ShipEngineEnd():
     coat, dark = steel(0x1f7f6b, .5, .9, name="engine green"), steel(0x26343b, .55, .9, name="old slate")
     iron, tin, zinc = steel(None, .6, .8), stainless(), steel(None, .35, .5, True)
     rubber, amber = plain(0x15191b, .6, 60, .0006, .4, "hose"), steel(HAUL, .6, 1.2, name="guard amber")
-    box(coat, .02, .06, 0, .05, 1.2, 1.5, .012)              # end plate of the block
+    box(coat, .02, -.075, 0, .05, 1.47, 1.63, .012)          # end plate, over the whole open end of the block
     turned(coat, (.0, 0, 0), [(.77, 0), (.77, .07), (.735, .085), (.72, .09), (.66, .2), (.655, .225), (.69, .23), (.69, .262), (.62, .268), (.612, .26), (.612, .1), (0, .1)], 64, "x")
     for i in range(20):
         t = i * math.tau / 20

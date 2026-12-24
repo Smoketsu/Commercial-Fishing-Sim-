@@ -8,7 +8,8 @@ namespace Minnow
     {
         HerringGull, BlackBackedGull, GlaucousWingedGull, Kittiwake, ArcticTern, GreatSkua, Fulmar, Gannet, ManxShearwater,
         Puffin, TuftedPuffin, HornedPuffin, Murre, Razorbill, BlackGuillemot, CrestedAuklet, KittlitzsMurrelet,
-        DoubleCrestedCormorant, PelagicCormorant, Eider, StellersEider, BlackScoter, LongTailedDuck, Harlequin, EmperorGoose, BaldEagle
+        DoubleCrestedCormorant, PelagicCormorant, Eider, StellersEider, BlackScoter, LongTailedDuck, Harlequin, EmperorGoose, BaldEagle,
+        MarbledMurrelet, PigeonGuillemot
     }
     // How a bird gets about. Soar: circles high up. Skim: long glides low over the waves. Line: fast, straight and low, in a string.
     public enum BirdWay : byte { Soar, Skim, Line }
@@ -67,6 +68,8 @@ namespace Minnow
             new BirdType(Harlequin,"Harlequin duck",.42f,.66f,6.8f,17,BirdWay.Line,80,true,2,8,.09f,.06f,.04f,0x3e5468,0x7c4230,0x35495c,0xeeeee8,0x3a4a5a,0x23292f,0x4b4540,0x8b98a3),
             new BirdType(EmperorGoose,"Emperor goose",.68f,1.19f,4.2f,17,BirdWay.Line,75,false,4,10,.17f,.06f,.045f,0x76828b,0x7d8890,0xf0f0ec,0xf0f0ec,0x76828b,0x33373b,0x858f96,0xd99aa0),
             new BirdType(BaldEagle,"Bald eagle",.85f,2.05f,2.3f,11,BirdWay.Soar,0,false,1,1,.10f,.08f,.06f,0x38291e,0x38291e,0xf2f1ea,0xf2f1ea,0x3b2b20,0x261b14,0x35271d,0xe8bb35),
+            new BirdType(MarbledMurrelet,"Marbled murrelet",.25f,.41f,8.5f,20,BirdWay.Line,80,true,2,6,.05f,.07f,.03f,0x4a3b2f,0x8a7764,0x43362b,0x5a4a3c,0x40332a,0x2e251f,0x5d5045,0x1f1c1a),
+            new BirdType(PigeonGuillemot,"Pigeon guillemot",.33f,.58f,7.5f,15,BirdWay.Line,70,true,1,5,.07f,.10f,.03f,0x141517,0x161719,0x141517,0x141517,0xe9e9e5,0x141517,0x4a4c4f,0x17181a),
         };
     }
 
@@ -77,6 +80,7 @@ namespace Minnow
         public readonly BirdKind[] Colony; // Breeds on the sea stacks here, and flies round them. Empty where there are none, or in winter.
         public readonly BirdKind[] Feeders;// Dives over schools of fish here.
         public readonly BirdKind Rare;     // Real, but few people see it here.
+        public int Tries=2;                // Flocks each square of sea has room for, at most 4, or 2 where there are colonies. Squares near land lose some.
         BirdRoll(BirdKind rare,BirdKind[] feeders,BirdKind[] colony,params BirdKind[] common){Rare=rare;Feeders=feeders;Colony=colony;Common=common;}
         static readonly BirdKind[] none=Array.Empty<BirdKind>();
         // In the order of RegionId.
@@ -95,10 +99,11 @@ namespace Minnow
                 BlackScoter,LongTailedDuck,Murre,GlaucousWingedGull,GlaucousWingedGull,Harlequin,EmperorGoose,PelagicCormorant,CrestedAuklet,BaldEagle),
             // The White Shelf: Unalaska, Alaska, in winter.
             new BirdRoll(StellersEider,new[]{GlaucousWingedGull,Fulmar},none,
-                BlackScoter,BlackScoter,PelagicCormorant,EmperorGoose,Harlequin,GlaucousWingedGull,Murre,Fulmar,BaldEagle),
+                BlackScoter,BlackScoter,PelagicCormorant,PigeonGuillemot,EmperorGoose,Harlequin,GlaucousWingedGull,Murre,Fulmar,BaldEagle),
             // The Sounding: Seward, Alaska, in summer.
             new BirdRoll(KittlitzsMurrelet,new[]{Kittiwake,GlaucousWingedGull},none,
-                Kittiwake,Kittiwake,GlaucousWingedGull,Murre,TuftedPuffin,HornedPuffin,PelagicCormorant,ArcticTern,BaldEagle),
+                MarbledMurrelet,MarbledMurrelet,MarbledMurrelet,PigeonGuillemot,PigeonGuillemot,GlaucousWingedGull,GlaucousWingedGull,Kittiwake,Kittiwake,
+                Murre,TuftedPuffin,HornedPuffin,PelagicCormorant,ArcticTern,BaldEagle){Tries=4}, // The bay is narrow, so many flocks find no room.
         };
         public static BirdRoll Of(RegionId region)=>all[(int)region];
     }
