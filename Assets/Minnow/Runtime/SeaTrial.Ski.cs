@@ -8,8 +8,8 @@ namespace Minnow
     // Everything here is worked out from the riders in the snapshot, or from the guest's own prediction for themselves.
     public sealed partial class SeaTrial
     {
-        const float Dunked=1.05f;       // Metres a fallen rider lies lower than a standing one.
-        const float Deck0=.1f;          // Height of the board's top above the water, metres.
+        const float Dunked=.98f;        // Metres a fallen rider lies lower than a standing one.
+        const float Deck0=.03f;         // Height of the board's top above the water, metres. The board is 7 cm thick, so it sits in the water.
         const int SkiDrops=44;          // Drops in the air at once behind one board.
         const int BoilDrops=40;         // Drops in the air at once where water boils up.
         const float Trophy=1.5f;        // Seconds a grabbed fish is held up.
@@ -97,12 +97,19 @@ namespace Minnow
                 var s=display.At(i);bool me=s.Id==Me && s.Id!=0;
                 if(me)s=self;
                 bool rides=s.Id!=0 && s.Mode==Mode.Ski;
-                skiers.Rider(i,rides,s,display.Hull,me && !exterior?eyes.transform:null,Time.time<skiTrophy[i]);
+                skiers.Rider(i,rides,s,display.Hull,me && !exterior?eyes.transform:null,Time.time<skiTrophy[i],rides && !Ski.Down(s) && s.Velocity.Y==0?Slope(s):0);
                 if(!rides)continue;
                 bool leaping=Ski.Fish(s,display.Hull,out var at,out _);
                 var spot=Ski.World(display.Hull,at);    // On the water under the fish.
                 skiers.Fish(i,leaping,new Vector3(spot.X,ocean.DisplayHeight(spot),spot.Z),at.Y,s,display.Hull);
             }
+        }
+        // Rise of the drawn water along a rider's board, degrees. The board lies along the wave, so its nose does not hang over a trough.
+        float Slope(Sailor s)
+        {
+            const float half=.6f;                       // From the middle of the board to its nose, metres.
+            var way=(SkiView.Facing(s,display.Hull)*Vector3.forward*half).N();var p=s.World(display.Hull);
+            return Mathf.Clamp(Mathf.Atan2(ocean.DisplayHeight(p+way)-ocean.DisplayHeight(p-way),2*half)*Mathf.Rad2Deg,-20,20);
         }
         // Splashes and sounds of the rider in place i, from what changed since the last frame.
         void SkiEvents(int i,Sailor s)
@@ -178,7 +185,7 @@ namespace Minnow
         void FlyingDrop(Vector3 p,Vector3 v,float r)
         {
             float far=(p-eyes.transform.position).magnitude;
-            r=Mathf.Min(far*.006f,r)*Mathf.Clamp01((far-.3f)*3); // Never a big blot near the eyes.
+            r=Mathf.Min(far*.0035f,r)*Mathf.Clamp01((far-.3f)*3); // Never a big blot near the eyes.
             if(r<.0004f)return;
             var along=v.normalized;
             var across=Vector3.Cross(along,Mathf.Abs(along.y)>.9f?Vector3.right:Vector3.up).normalized;

@@ -9,6 +9,7 @@ namespace Minnow
     // shortcut: simple shapes built in code. Swap in detailed models when some are made.
     sealed class SkiView
     {
+        const float Eye=.28f;                               // From the bar of the detailed handle to its eye, metres.
         const int Pieces=8;                                 // Straight pieces of each rope.
         public static readonly Vector3 Low=new Vector3(0,-.2f,.52f); // The handle from the eyes of a rider in the water, metres.
         sealed class Set                                    // What one crew place needs.
@@ -37,10 +38,12 @@ namespace Minnow
         {
             var s=new Set{Root=NetRigView.Group(root,"Skier "+(i+1),Vector3.zero)};
             s.Board=NetRigView.Group(s.Root,"Hatch cover",Vector3.zero);
-            for(int k=-1;k<=1;k++)NetRigView.Part(s.Board,PrimitiveType.Cube,wood,new Vector3(k*.25f,-.04f,0),new Vector3(.235f,.06f,1.25f));
-            foreach(float z in new[]{-.42f,.42f})NetRigView.Part(s.Board,PrimitiveType.Cube,iron,new Vector3(0,-.005f,z),new Vector3(.76f,.025f,.08f));
+            if(ship.HasGear("HatchCover"))ship.AddGear("HatchCover",s.Board,Vector3.zero);
+            else for(int k=-1;k<=1;k++)NetRigView.Part(s.Board,PrimitiveType.Cube,wood,new Vector3(k*.25f,-.04f,0),new Vector3(.235f,.06f,1.25f));
+            if(!ship.HasGear("HatchCover"))foreach(float z in new[]{-.42f,.42f})NetRigView.Part(s.Board,PrimitiveType.Cube,iron,new Vector3(0,-.005f,z),new Vector3(.76f,.025f,.08f));
             s.Handle=NetRigView.Group(s.Root,"Handle",Vector3.zero);
-            NetRigView.Part(s.Handle,PrimitiveType.Cylinder,wood,Vector3.zero,new Vector3(.035f,.2f,.035f)).localRotation=Quaternion.Euler(0,0,90);
+            if(ship.HasGear("TowHandle"))ship.AddGear("TowHandle",s.Handle,Vector3.zero);
+            else NetRigView.Part(s.Handle,PrimitiveType.Cylinder,wood,Vector3.zero,new Vector3(.035f,.2f,.035f)).localRotation=Quaternion.Euler(0,0,90);
             for(int k=0;k<Pieces;k++)s.Rope[k]=NetRigView.Part(s.Root,PrimitiveType.Cube,line,Vector3.zero,Vector3.one);
             s.Fish=BuildFish(s.Root);s.Prize=BuildFish(s.Root);
             return s;
@@ -49,6 +52,11 @@ namespace Minnow
         Transform BuildFish(Transform parent)
         {
             var f=NetRigView.Group(parent,"Leaping fish",Vector3.zero);
+            if(ship.HasGear("LiveMackerel"))                // Its nose is at its origin, and it is 0.42 m long.
+            {
+                ship.AddGear("LiveMackerel",f,Vector3.forward*.2f).localScale*=1.2f;
+                return f;
+            }
             NetRigView.Part(f,PrimitiveType.Sphere,back,Vector3.up*.02f,new Vector3(.12f,.17f,.5f));
             NetRigView.Part(f,PrimitiveType.Sphere,belly,Vector3.down*.02f,new Vector3(.115f,.15f,.46f));
             foreach(int k in new[]{-1,1})
@@ -79,8 +87,8 @@ namespace Minnow
 
         public void Hide(){if(root.gameObject.activeSelf)root.gameObject.SetActive(false);}
         // i: crew place. s: the rider as drawn, already on this screen's waves. eye: the camera when it is this player's own
-        // ride seen from inside, else null. prize: they hold up a fish.
-        public void Rider(int i,bool rides,Sailor s,Frame hull,Transform eye,bool prize)
+        // ride seen from inside, else null. prize: they hold up a fish. slope: rise of the water toward the nose of the board, degrees.
+        public void Rider(int i,bool rides,Sailor s,Frame hull,Transform eye,bool prize,float slope)
         {
             if(!rides){if(sets[i]!=null)sets[i].Root.gameObject.SetActive(false);return;}
             root.gameObject.SetActive(true);
@@ -90,21 +98,23 @@ namespace Minnow
             var feet=s.World(hull).U();var facing=Facing(s,hull);
             if(down)                                        // The cover bobs upside down beside them.
                 set.Board.SetPositionAndRotation(feet+facing*new Vector3(1,1.02f,-.3f),facing*Quaternion.Euler(12*Mathf.Sin(Time.time*5),25,180+15*Mathf.Sin(Time.time*3.7f)));
-            else set.Board.SetPositionAndRotation(feet,facing*Quaternion.Euler(-7-2.5f*s.Velocity.Y,0,Lean(s,hull)));
+            else set.Board.SetPositionAndRotation(feet,facing*Quaternion.Euler(-7-2.5f*s.Velocity.Y-slope,0,Lean(s,hull)));
 
             Vector3 grip;                                   // Middle of the handle.
             if(eye)grip=eye.position+facing*(down?Low:new Vector3(0,-.37f,.52f));
             else
             {
                 var body=ship.sailors[i];
-                grip=down?feet+facing*new Vector3(0,1.1f,1.3f):body.TransformPoint(0,1.12f,.52f);
+                grip=down?body.TransformPoint(0,1.28f,0)+facing*new Vector3(0,.05f,.5f):body.TransformPoint(0,1.12f,.52f); // Lying, an arm's length ahead of the shoulders.
                 var across=facing*Vector3.right*.13f;
                 ship.Reach(i,0,grip-across);
                 ship.Reach(i,1,prize?body.TransformPoint(.42f,1.75f,.1f):grip+across);
             }
-            set.Handle.SetPositionAndRotation(grip,facing);
             // The rope sags while it is slack.
             var post=hull.World(Ski.Cleat).U();
+            var pull=Quaternion.LookRotation(post-grip);    // The handle points along the rope.
+            set.Handle.SetPositionAndRotation(grip,pull);
+            if(ship.HasGear("TowHandle"))grip+=pull*Vector3.forward*Eye; // The rope is tied to the eye in front of the bar.
             float sag=Mathf.Clamp((s.Progress+.6f-(post-grip).magnitude)*.45f,.05f,1); // Metres it hangs in the middle.
             var from=grip;
             for(int k=0;k<Pieces;k++)

@@ -9,7 +9,7 @@ On the way out, old crates, barrels, suitcases and bathtubs float by. The crew h
 3. Look a little above it and press **E** to throw the hook. A miss costs nothing: throw again.
 4. At the rail, press **E** to pull. When it dives, only the flag stays above boiling white water and the rope goes tight: **wait**. The third pull during a dive lets it off the hook. More hands pull faster.
 5. Above 8 knots the rope runs out, and at 30 m the piece is lost.
-6. It lands on open deck, clear of everybody's feet. Press **E** a few times to pry it open.
+6. It lands on open deck, clear of everybody's feet and of the fish crate. Press **E** a few times to pry it open.
 
 Beside a rod, both keys show: **E** for the junk and **R** for the rod.
 
@@ -27,7 +27,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | --- | --- |
 | [SeaJunk.cs](../Assets/Minnow/Core/SeaJunk.cs) | Rules: drifting, spotting, the hook, the rope and the contents |
 | [SeaTrial.Junk.cs](../Assets/Minnow/Runtime/SeaTrial.Junk.cs) | Key, messages, words, sounds and the player's own hands |
-| [JunkView.cs](../Assets/Minnow/Runtime/JunkView.cs) | Draws the piece, hook, rope, contents and roof from simple shapes |
+| [JunkView.cs](../Assets/Minnow/Runtime/JunkView.cs) | Draws the piece, hook, rope, contents and roof. A detailed model takes the place of the simple shapes when `ShipView.GearNames` and the scene have it: `Junk` with the name of the kind or the find, such as `JunkGnome`. A container has a child `Lid` |
 
 ### Rules, in `SeaJunk`
 
@@ -40,7 +40,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | `Throw`, `Catch` | 20, 1.7 | Metres at which the hook is offered, and from the junk that still hook it |
 | `Gone` | 60 | Metres behind the boat at which it is left behind |
 | `Reach`, `Beside` | 3.2, 1.8 | Metres from the rope at the rail to pull, and from the piece to pry |
-| `Room`, `Dip` | 1.1, 1.4 | Metres it keeps from everybody's feet when it lands, and that a dive takes it under |
+| `Room`, `Dip` | 1.1, 1.4 | Metres it keeps from everybody's feet and from the fish crate when it lands, and that a dive takes it under |
 | `Pull`, `Slip` | 0.9, 2.2 | Metres won by a pull, and lost by one during a dive |
 | `Fast`, `Longest` | 4, 30 | Boat speed above which the rope runs out, m/s, and metres of rope |
 | `Breath`, `Grace` | 9, 20 | Ticks between two pulls of one person, and of a dive that still forgive a pull |
