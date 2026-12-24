@@ -224,8 +224,8 @@ namespace Minnow
             for(int side=-1;side<=1;side+=2)
             {
                 bool up=side>0 && Time.time<skiTrophy[Mathf.Max(0,ownSlot)],down=Ski.Down(s); // The right hand holds the fish up. In the water both hang on.
-                float high=down?SkiView.Low.y+.01f:s.Duck!=0?-.19f:-.36f; // The handle below the eyes, metres.
-                var hand=new SeaMotion.Palm(up?new V(.24f,-.12f,.5f):new V(side*.13f,high,.4f),up?new V(-.1f,1,.25f):new V(0,-.05f,1),
+                float high=down?SkiView.Low.y+.01f:s.Duck!=0?-.23f:-.36f; // The handle below the eyes, metres.
+                var hand=new SeaMotion.Palm(up?new V(.24f,-.12f,.5f):new V(side*.13f,high,s.Duck!=0 && !down?.48f:.4f),up?new V(-.1f,1,.25f):new V(0,-.05f,1),
                     up?new V(1,0,0):V.UnitY,1);
                 oilskins.Arm(side,SkiShoulder(side,hand.Wrist,out var elbow),elbow,hand);
             }
