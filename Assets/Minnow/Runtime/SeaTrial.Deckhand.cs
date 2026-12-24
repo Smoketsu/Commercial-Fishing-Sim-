@@ -37,12 +37,13 @@ namespace Minnow
             if(hand==null)return;
             hand=null;sim.Leave(PracticeId);
         }
-        // What the deckhand is doing and the key that gives it the other order, at the bottom right. w, h: screen size in readout units.
-        void HandHud(float w,float h)
+        // What the deckhand is doing and the key that gives it the other order, at the bottom right. w, h: screen size in readout units. sonar: the sonar panel is up, so both tiles go above it.
+        void HandHud(float w,float h,bool sonar)
         {
             if(hand==null)return;
-            if(hand.Doing.Length>0)Tile(w-334,h-140,316,32,"Deckhand: "+hand.Doing,seaGlass,DeckIcon.None,16);
-            Tile(w-334,h-103,316,32,"V  Deckhand: "+hand.Next,honey,DeckIcon.None,16);
+            float y=sonar?SonarBox(w,h).y-40:h-103; // Top of the lower tile.
+            if(hand.Doing.Length>0)Tile(w-334,y-37,316,32,"Deckhand: "+hand.Doing,seaGlass,DeckIcon.None,16);
+            Tile(w-334,y,316,32,"V  Deckhand: "+hand.Next,honey,DeckIcon.None,16);
         }
     }
 }
