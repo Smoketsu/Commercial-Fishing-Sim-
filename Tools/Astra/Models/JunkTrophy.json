@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Tarnished gilt cup with two handles and a fish on top, black marble base, 0.80 m high, base at 0. One mesh.",
+  "tris": 6000,
+  "stats": {
+    "triangles": 5922,
+    "width_m": 0.586,
+    "depth_m": 0.291,
+    "height_m": 0.802,
+    "base_z_m": 0.0,
+    "texture_used": 0.711
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}
