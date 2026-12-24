@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using V=System.Numerics.Vector3;
 
@@ -106,6 +107,7 @@ namespace Minnow
         void DisposeEngineering()
         {
             patchTemplate?.Dispose();service?.Dispose();foreach(var kit in fixtures)kit?.Dispose();
+            foreach(var paint in standPaint)Destroy(paint);
         }
         void EngineeringView(bool stalled)
         {
@@ -153,6 +155,7 @@ namespace Minnow
             lineKit["knife"].localPosition=new Vector3(0,.08f+.058f*Mathf.Sin(bench.Cut*.125664f),-.178f);
             lineKit["tray"].localPosition=new Vector3(-.37f+.74f*bench.Cut/400,.07f,-.1f);
         }
+        readonly List<Material> standPaint=new List<Material>(); // Paint of the breaker panel's posts and cables.
         // Draws the breaker panel with the detailed model. kit: the plain one. Only its lit lamps stay, moved out to the new front.
         void BoardModel(EngineeringKit kit)
         {
@@ -166,6 +169,19 @@ namespace Minnow
             }
             foreach(var lamp in new[]{"ready","priority","request","buzz"})kit[lamp].localPosition+=Vector3.back*.023f;
             kit.Swap("rim",null);kit.Swap("glass",null);kit.Swap("Board",model);
+            // The posts it hangs on and the cables below it were part of the plain panel.
+            var lit=Shader.Find("HDRP/Lit");
+            var steel=NetRigView.Paint(standPaint,lit,"Panel posts",new Color(.42f,.45f,.46f),.6f);
+            var cable=NetRigView.Paint(standPaint,lit,"Panel cables",new Color(.05f,.055f,.06f),0);
+            foreach(int side in new[]{-1,1})
+            {
+                NetRigView.Pipe(kit.Root,steel,new Vector3(side*.5f,-.96f,.09f),new Vector3(side*.5f,.4f,.09f),.033f);
+                for(int i=0;i<3;i++)
+                {
+                    float x=side*(.09f+.078f*i);                                 // Metres from the panel's middle.
+                    NetRigView.Pipe(kit.Root,cable,new Vector3(x,-.99f,.04f),new Vector3(x,-.52f,.04f),.021f);
+                }
+            }
         }
         bool WorkHands(Sailor s)
         {
