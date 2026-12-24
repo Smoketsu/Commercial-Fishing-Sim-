@@ -38,6 +38,17 @@ namespace Minnow
             ("Mess - supper and coffee",new Vector3(1.2f,.9f,5.85f),new Vector3(3.3f,1.3f,8.05f)),              // mugs and hand rails,
             ("Mess - supper and coffee",new Vector3(2.8f,1,9.4f),new Vector3(3.15f,1.12f,9.7f)),                // more plates,
             ("Mess - backsplash and rail",new Vector3(1.1f,.29f,9),new Vector3(2.4f,.9f,9.25f)),              // the towel and the tags on the drawers.
+            ("Bunks",Vector3.one*-50,Vector3.one*50),                                                           // Crew cabins: bunks, partitions, pipes and ceiling lamps,
+            ("Berth joinery",Vector3.one*-50,Vector3.one*50),                                                   // panels, lockers and switches,
+            ("Quarters - runner and brass",Vector3.one*-50,Vector3.one*50),                                     // the matting and handles,
+            ("Berth 01 - linen and privacy",Vector3.one*-50,Vector3.one*50),                                    // and the bedding of the six bunks.
+            ("Berth 02 - linen and privacy",Vector3.one*-50,Vector3.one*50),
+            ("Berth 03 - linen and privacy",Vector3.one*-50,Vector3.one*50),
+            ("Berth 04 - linen and privacy",Vector3.one*-50,Vector3.one*50),
+            ("Berth 05 - linen and privacy",Vector3.one*-50,Vector3.one*50),
+            ("Berth 06 - linen and privacy",Vector3.one*-50,Vector3.one*50),
+            ("Mess - backsplash and rail",new Vector3(-1.9f,.9f,2),new Vector3(-1.8f,2.1f,4.5f)),               // Fronts of the switches over the bunks.
+            ("Mess - backsplash and rail",new Vector3(1.8f,.9f,2),new Vector3(1.9f,2.1f,2.45f)),
             ("Helm - captain chair",Vector3.one*-50,Vector3.one*50),
             ("Bridge",new Vector3(-2.56f,3.1f,3.2f),new Vector3(-1.7f,4.3f,5.3f)),                              // Settee.
             ("Bridge",new Vector3(1.9f,3.1f,3.4f),new Vector3(3.2f,4.13f,5.95f)),                               // Chart table,
@@ -68,6 +79,19 @@ namespace Minnow
             ("Bridge",new Vector3(2.8f,5.35f,3.8f),new Vector3(3.15f,5.65f,9.6f)),
             ("Bridge outfit",new Vector3(-2.35f,4.5f,9),new Vector3(-1.6f,5.65f,9.65f)),                        // Radios to port, with their microphone.
         };
+        // Mesh of the model, two corners of a box, and how far its points in that box move to lie on NorthboundCabins.
+        static readonly (string mesh,Vector3 low,Vector3 high,Vector3 by)[] moved=
+        {
+            ("House outfit",new Vector3(.96f,.7f,3.7f),new Vector3(1,1.85f,5.1f),new Vector3(.0155f,0,0)),      // Name tags on the lockers.
+            ("Mess - backsplash and rail",new Vector3(.9f,1.66f,5.69f),new Vector3(1.38f,2.14f,5.8f),new Vector3(-.1f,0,-.0145f)), // Clock in the mess, also clear of the new door.
+            ("House outfit",new Vector3(-.47f,2.21f,5.78f),new Vector3(.47f,2.47f,5.82f),new Vector3(0,0,-.044f)), // Sign over the cabins' doorway.
+        };
+        // How far point p of this mesh moves. Model metres.
+        public static Vector3 Shift(string mesh,Vector3 p)
+        {
+            foreach(var m in moved)if(m.mesh==mesh&&In(p,m.low,m.high))return m.by;
+            return Vector3.zero;
+        }
         // The rope drawn instead: off the drum, straight to the sheave of the block, and over its top.
         public static readonly Vector3[] Lead={new Vector3(3.874f,1.604f,18.67f),new Vector3(4.785f,3.065f,19.33f),
             new Vector3(4.875f,3.157f,19.33f),new Vector3(5,3.19f,19.33f),new Vector3(5.125f,3.157f,19.33f),new Vector3(5.217f,3.065f,19.33f)};
@@ -116,6 +140,7 @@ namespace Minnow
             Put("ShipPorthole",1.625f,1.653f,1.23f);
             Put("ShipDinette",2.23f,0,6.955f,0);
             Put("ShipGalley",2,0,9.87f);
+            Put("NorthboundCabins",0,0,0,0);                     // Modelled in the ship's own axes.
             Put("BridgeLining",0,3.15f,0,0);
             Put("BridgeFloor",0,3.15f,0,0);
             Put("BridgeConsole",0,3.15f,9.45f);
