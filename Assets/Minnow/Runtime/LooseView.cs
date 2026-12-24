@@ -73,7 +73,14 @@ namespace Minnow
             props.Tidy();Draw(null);tidy=true;
         }
         // Guest. data: from LooseProps.Write.
-        public void Read(byte[] data){if(props.Read(data))tidy=false;}
+        public void Read(byte[] data)
+        {
+            if(!props.Read(data))return;
+            if(props.Quiet)Draw(null);                             // At once, because the next update may come before the next frame, and is news.
+            tidy=false;
+        }
+        // Frees the meshes of the shards. The view is not used after this.
+        public void Dispose(){foreach(var parts in broken.Values)foreach(var part in parts)UnityEngine.Object.Destroy(part);}
         // hull: the boat as drawn, with her speeds. dt: seconds since the last frame. host, landed: see ShipView.ShowLoose.
         public void Step(Frame hull,float dt,bool host,Action<V,bool> landed)
         {
@@ -161,7 +168,7 @@ namespace Minnow
                     ref var p=ref props.Rooms[r].Props[i];
                     shapes[r][i].SetLocalPositionAndRotation(p.Foot.U(),p.Turn.U());
                     bool there=p.Down>0 || p.Gone;
-                    if(there && !down[r][i] && landed!=null && !props.Quiet)
+                    if(there && !down[r][i] && landed!=null)
                     {
                         if(p.Gone && p.Kind.Breaks)Break(shapes[r][i],props.Rooms[r].Floor);
                         landed(p.At,p.Kind.Breaks);

@@ -78,6 +78,7 @@ namespace Minnow
                     else continue;
                     left[r][i]=Quiet?0:Beat;
                     if(Quiet)Rooms[r].Props[i]=a;
+                    else Rooms[r].Props[i].Down=a.Down;                   // At once: with steady updates a glide never ends before the next one starts.
                 }
             drawn=false;
             return true;
