@@ -113,6 +113,15 @@ namespace Minnow
                 Up=V.Normalize(up-Forward*V.Dot(up,Forward));
                 Curl=curl;
             }
+            // A hand closed round a bar, so that the bar runs through the fist. side: -1 left, 1 right. held: middle of the grip.
+            // fingers: the way they reach across the bar. thumb: along the bar, on the thumb's side. The wrist lies as in WinchMotion.Grip.
+            public static Palm Round(int side,V held,V fingers,V thumb)
+            {
+                thumb=V.Normalize(thumb);
+                fingers=V.Normalize(fingers-thumb*V.Dot(fingers,thumb));
+                var back=V.Cross(fingers,thumb)*-side;           // Out of the back of the hand.
+                return new Palm(held+back*.047f-fingers*.087f,fingers,back,.95f);
+            }
             public static Palm Blend(Palm a,Palm b,float t)
                 =>new Palm(V.Lerp(a.Wrist,b.Wrist,t),V.Lerp(a.Forward,b.Forward,t),
                     V.Lerp(a.Up,b.Up,t),a.Curl+(b.Curl-a.Curl)*t);

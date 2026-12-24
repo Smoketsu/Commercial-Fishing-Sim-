@@ -140,6 +140,25 @@ namespace Minnow
             if(iceView==null)iceView=new BoatIceView(view,eyes.transform);
             iceView.Show(s,display,Me,self,yaw,exterior,HearStrike);
         }
+        // Closes this player's own hands round the mallet or the pusher that iceView just placed.
+        void IceHands()
+        {
+            armRenderer.enabled=presenceActive && iceView!=null && iceView.Holding;
+            if(!armRenderer.enabled)return;
+            var eye=eyes.transform;                              // The camera.
+            var body=iceView.HoldingMallet?eye.rotation:display.Hull.Rotation.U()*Quaternion.Euler(0,yaw,0); // The frame the arms move with.
+            armRenderer.transform.SetPositionAndRotation(eye.position,body);
+            V Way(Vector3 v)=>(Quaternion.Inverse(body)*v).N();  // A world direction in that frame.
+            oilskins.Begin();
+            for(int side=0;side<2;side++)                        // Left, right.
+            {
+                iceView.OwnGrip(side,out var held,out var fingers,out var thumb);
+                var hand=SeaMotion.Palm.Round(2*side-1,Way(held-eye.position),Way(fingers),Way(thumb));
+                var elbow=SeaMotion.Bend(2*side-1,hand.Wrist,0,out var shoulder);
+                oilskins.Arm(2*side-1,shoulder,elbow,hand);
+            }
+            oilskins.FinishPair();ShowOwnArms();
+        }
         void HearStrike(int slot,Reply said)
         {
             if(!breakIce){breakIce=FieldAudio.Load("HitIce");ringMetal=FieldAudio.Load("HitMetal");}
