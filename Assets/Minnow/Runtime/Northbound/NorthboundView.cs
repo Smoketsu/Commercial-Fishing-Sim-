@@ -21,7 +21,7 @@ namespace Minnow
 
         public readonly NorthboundDents Dents; // Bends and scrapes her hull where she was hit.
         public readonly Transform Root;   // Everything of hers. Switched off while another boat sails.
-        public readonly Renderer Chart;   // Chart screen on her bridge. Its own picture is a fixed drawing of another place, so SeaTrial.ShowBridgeChart always covers it.
+        public readonly List<Renderer> Charts=new List<Renderer>(); // Glass of her chart screens: on the dash, and over the windows with the detailed bridge. Their own picture is a fixed drawing of another place, so SeaTrial.ShowBridgeChart covers it or hides the glass.
         readonly Transform model;         // Same axes, but measured forward from the transom like the R6 files.
         readonly GameObject potRig;       // The pot, its lines and the hook. Off while the rail is clear.
         readonly NorthboundPotTrial pot;
@@ -85,12 +85,13 @@ namespace Minnow
             {
                 if(part.name.StartsWith("Crew - ") || Array.IndexOf(still,part.name)>=0)part.gameObject.SetActive(false);
                 if(Array.IndexOf(shared,part.name)>=0 || detailed && NorthboundFit.Touches(part.name))LeaveOut(part,detailed);
-                if(part.name.StartsWith("Display - chart") && part.TryGetComponent(out Renderer screen))Chart=screen;
+                if(part.name.StartsWith("Display - chart") && part.TryGetComponent(out Renderer screen))Charts.Add(screen);
             }
 
             if(detailed)
             {
                 NorthboundFit.Place(gear.AddGear,model);
+                if(Charts.Count>0)OverheadChart(Charts[0]);
                 var lead=Node(model,"Hauler rope",Vector3.zero).gameObject.AddComponent<LineRenderer>(); // From the drum over the sheave.
                 lead.useWorldSpace=false;lead.startWidth=lead.endWidth=.022f;lead.numCornerVertices=2;lead.sharedMaterial=Paint(new Color(.42f,.27f,.14f));
                 lead.positionCount=NorthboundFit.Lead.Length;lead.SetPositions(NorthboundFit.Lead);
@@ -166,6 +167,17 @@ namespace Minnow
             free=Paint(new Color(1,.8f,.2f));hurt=Paint(new Color(.9f,.1f,.05f));
             ring=Solid("Hand",circle,free,Vector3.zero);ringLook=ring.GetComponent<Renderer>();
             Clear();
+        }
+        // A second glass with the live chart, on the monitor over the windows. BridgeGlow has its standby picture just behind it.
+        // dash: the chart glass on the dash, .642 by .408 metres, facing straight aft.
+        void OverheadChart(Renderer dash)
+        {
+            var frame=Node(model,"Overhead chart",new Vector3(1.146f,4.198f,9.42f)); // Middle of the glass on the dash.
+            var glass=Object.Instantiate(dash,dash.transform.parent);
+            glass.transform.SetParent(frame,true);
+            frame.localPosition=NorthboundFit.OverheadChart;frame.localRotation=NorthboundFit.OverheadTurn;
+            frame.localScale=new Vector3(.74f/.642f,.47f/.408f,1);
+            Charts.Add(glass);
         }
         // Leaves out the triangles of one part that lie wholly in "under", and with detailed those that NorthboundFit replaces.
         void LeaveOut(Transform part,bool detailed)

@@ -9,6 +9,12 @@ namespace Minnow
     {
         public static readonly Vector3 Valve=new Vector3(-1.2f,-1.35f,19.5f); // Spindle of the return lever, on the live well's rim. NorthboundHull.Valve is where the crew stands for it.
 
+        // Middle of the live chart on the monitor over the windows, model metres, 3 mm in front of BridgeGlow's standby picture there.
+        // Tools/Quay/models.py has the same place as SCREENS["overhead chart"]: turned 8 degrees to starboard and leaning 9 down.
+        static readonly Vector3 overheadOut=new Vector3(.1375f,-.1564f,-.9781f); // From the glass toward the captain.
+        public static readonly Vector3 OverheadChart=new Vector3(-1.12f,5.12f,9.15f)+overheadOut*.003f;
+        public static readonly Quaternion OverheadTurn=Quaternion.LookRotation(-overheadOut);
+
         // Mesh of the model, then the two corners of a box. Triangles of that mesh wholly inside it are left out.
         static readonly (string mesh,Vector3 low,Vector3 high)[] plain=
         {
@@ -56,6 +62,10 @@ namespace Minnow
             ("Bridge",new Vector3(-1.6f,5.37f,9.15f),new Vector3(2.29f,5.57f,9.25f)),                           // Switches over the windows.
             ("Helm - overhead console",Vector3.one*-50,Vector3.one*50),
             ("Bridge outfit",new Vector3(1.49f,5.25f,9.13f),new Vector3(1.6f,5.37f,9.17f)),                     // Lamp of the live wells' pumps.
+            ("Bridge",new Vector3(-2.4f,3.15f,9.45f),new Vector3(3.1f,3.95f,9.499f)),                           // Ribs on the front under the dash.
+            ("Bridge",new Vector3(-2.5f,5.35f,3.8f),new Vector3(-2.15f,5.65f,9.6f)),                            // Lamps on the ceiling.
+            ("Bridge",new Vector3(2.8f,5.35f,3.8f),new Vector3(3.15f,5.65f,9.6f)),
+            ("Bridge outfit",new Vector3(-2.35f,4.5f,9),new Vector3(-1.6f,5.65f,9.65f)),                        // Radios to port, with their microphone.
         };
         // The rope drawn instead: off the drum, straight to the sheave of the block, and over its top.
         public static readonly Vector3[] Lead={new Vector3(3.874f,1.604f,18.67f),new Vector3(4.785f,3.065f,19.33f),
@@ -105,6 +115,11 @@ namespace Minnow
             Put("ShipPorthole",1.625f,1.653f,1.23f);
             Put("ShipDinette",2.23f,0,6.955f,0);
             Put("ShipGalley",2,0,9.87f);
+            Put("BridgeLining",0,3.15f,0,0);
+            Put("BridgeFloor",0,3.15f,0,0);
+            Put("BridgeConsole",0,3.15f,9.45f);
+            Put("BridgeOutfit",0,3.15f,9.45f);
+            Put("BridgeGlow",0,3.15f,9.45f);
             Put("ShipChair",.105f,3.15f,8.2f,-90);
             Put("ShipSettee",-2.2f,3.15f,4.25f,0);
             Put("ShipChartTable",2.55f,3.15f,4.68f,180);
