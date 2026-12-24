@@ -240,11 +240,6 @@ namespace Minnow
                 wasLocal=s.FromBow;
             }
             if (s.Mode==Mode.Helm && !atHelm) yaw=pitch=0;
-<<<<<<< HEAD
-            if (s.Mode==Mode.Ski && !riding) yaw=pitch=0; // Towards the boat, so A and D are the right way round.
-            if (s.Mode==Mode.Trail && !trailing) {yaw=180;pitch=TrailPitch;} // Over the stern.
-            atHelm=s.Mode==Mode.Helm;riding=s.Mode==Mode.Ski;trailing=s.Mode==Mode.Trail;
-=======
             if (s.Mode==Mode.Ski)
             {
                 float swing=SkiView.Facing(s,f).eulerAngles.y-f.Heading; // From the bow to the way their rope pulls, degrees.
@@ -252,8 +247,8 @@ namespace Minnow
                 yaw=Mathf.Repeat(yaw+Mathf.DeltaAngle(skiSwing,swing),360); // The view turns with the rider, so the rope and hands stay in it.
                 skiSwing=swing;
             }
-            atHelm=s.Mode==Mode.Helm;riding=s.Mode==Mode.Ski;
->>>>>>> claude/tune-the-engine
+            if (s.Mode==Mode.Trail && !trailing) {yaw=180;pitch=TrailPitch;} // Over the stern.
+            atHelm=s.Mode==Mode.Helm;riding=s.Mode==Mode.Ski;trailing=s.Mode==Mode.Trail;
             if (!atHelm && !riding) exterior=false;
             eyes.fieldOfView=fov;
             if (exterior)
