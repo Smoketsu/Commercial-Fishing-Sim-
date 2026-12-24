@@ -1,0 +1,15 @@
+{
+  "requests": [],
+  "what": "The light double-crested cormorant for the distance: body, LeftWing, RightWing and Sitting, 496 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished DoubleCrestedCormorant, no Astra request.",
+  "made": "The light double-crested cormorant for the distance: body, LeftWing, RightWing and Sitting, 496 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished DoubleCrestedCormorant, no Astra request.",
+  "tris": 510,
+  "stats": {
+    "triangles": 496,
+    "parts": {
+      "body": 156,
+      "LeftWing": 70,
+      "RightWing": 70,
+      "Sitting": 200
+    }
+  }
+}
