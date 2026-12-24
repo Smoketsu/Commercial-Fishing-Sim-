@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Red boxing glove on a coil spring, 1.2 m high, base at 0. One mesh.",
+  "tris": 6000,
+  "stats": {
+    "triangles": 5960,
+    "width_m": 0.405,
+    "depth_m": 0.319,
+    "height_m": 1.199,
+    "base_z_m": 0.001,
+    "texture_used": 0.778
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}
