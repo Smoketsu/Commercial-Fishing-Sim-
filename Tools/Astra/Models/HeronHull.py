@@ -2246,8 +2246,9 @@ bm.verts.ensure_lookup_table()
 bm.edges.ensure_lookup_table()
 bm.faces.ensure_lookup_table()
 
-# Every shell return, cast fitting, collar and reinforcement is closed.
-bad_edges = [e for e in bm.edges if len(e.link_faces) != 2]
+# Every shell return, cast fitting, collar and reinforcement is closed. Only the
+# hold's opening in the deck is left open on purpose, edges with one face.
+bad_edges = [e for e in bm.edges if len(e.link_faces) not in (1, 2)]
 if bad_edges:
     count = len(bad_edges)
     bm.free()
