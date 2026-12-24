@@ -144,7 +144,7 @@ namespace Minnow
                 case TunaStage.Dart:use=TunaAct.Gaff;return "E  Gaff the head";
                 case TunaStage.Gaffed:use=TunaAct.Rope;return "E  Rope the tail";
                 case TunaStage.Roped when !s.Cut:use=TunaAct.Bleed;return "E  Cut the gills";
-                case TunaStage.Roped when s.Pulls==0:return s.Bled<1?"Let it bleed":"Haul it at the stern"; // Not the ballast behind you.
+                case TunaStage.Roped when s.Pulls==0 && !TunaRig.AtGate(at):return s.Bled<1?"Let it bleed":"Haul it at the stern"; // Not the ballast behind you.
             }
             if(stage==TunaStage.Roped && TunaRig.AtGate(at)){use=TunaAct.Haul;return s.Bled<1?"E  Haul before it has bled":"E  Haul it aboard";}
             if(stage is TunaStage.Circle or TunaStage.Side && TunaRig.AtRack(at) && s.Harpooner==0){use=TunaAct.Harpoon;return "E  Take the harpoon";}
