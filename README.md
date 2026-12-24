@@ -92,6 +92,7 @@ These are the standard keys for the Tin Minnow. Change them under **Settings →
 | C at the wheel | Toggle the outside view. The mouse orbits |
 | E at the stern above 6 knots | [Water ski](Docs/Water-Skiing.md) behind the boat. A/D carve, Space jumps, left click grabs a leaping fish, C looks from outside, E reels you in |
 | E near something floating | [Sea junk](Docs/Sea-Junk.md). Throw the hook, pull it in at the rail, then pry it open |
+| E at the wheelhouse ladder | [Bird lookout](Docs/Bird-Lookout.md) on the roof. Right click for binoculars, left click marks diving birds on the chart, E climbs down |
 | P at the wheel as last survivor | Hold or release the heading |
 
 E also works the light switch just inside the port side of the cabin, and in practice it changes the test load near the center of the aft deck.
