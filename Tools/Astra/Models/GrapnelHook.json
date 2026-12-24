@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Four-pronged galvanised grapnel, 0.3 m, shank upright, origin at the bottom centre.",
+  "tris": 2500,
+  "stats": {
+    "triangles": 1536,
+    "width_m": 0.16,
+    "depth_m": 0.163,
+    "height_m": 0.299,
+    "base_z_m": 0.001,
+    "texture_used": 0.56
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}
