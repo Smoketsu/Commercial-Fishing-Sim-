@@ -117,6 +117,7 @@ namespace Minnow
             Mix(choked,stalled?0:rough*Level(Bus.Machinery)*mix.RadioGain*(1-.67f*mix.Under),.86f+.2f*display.Throttle);
             bool open=display.Hatch!=0 && view.hatch.localPosition.z-Deck.Hatch.Z>.31f; // The cover has slid clear of the strainer.
             if(service.Root.gameObject.activeSelf!=open)service.Root.gameObject.SetActive(open);
+            if(!open)helping=0; // Or a hatch that shut on the work shows that crewmate at the strainer when it opens again.
             if(open)
             {
                 StrainerView(p);
@@ -206,7 +207,8 @@ namespace Minnow
             if(Vector3.Dot(eyes.transform.forward,(end-eye).normalized)<.38f)return false;
             var rotation=display.Hull.Rotation.U()*Quaternion.Euler(0,yaw,0);
             armRenderer.enabled=true;armRenderer.transform.SetPositionAndRotation(eye,rotation);
-            EngineeringMotion.Reach(oilskins,(Quaternion.Inverse(rotation)*(end-eye)).N(),u,seal,clean,lean,(hook/Weed.Steps-.5f)*2);
+            EngineeringMotion.Reach(oilskins,(Quaternion.Inverse(rotation)*(end-eye)).N(),u,seal,clean,lean,(hook/Weed.Steps-.5f)*2,
+                clean && LeftHanded(view.hull.InverseTransformPoint(eye)));
             ShowOwnArms();return true;
         }
     }

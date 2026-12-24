@@ -51,7 +51,7 @@ namespace Minnow
         {
             if(sim.Fitted!=RailKit.Tuna || sim.Grounds==null){tuna=null;return;}
             if(tuna==null || !tuna.For(sim.Grounds))tuna=new TunaRig(sim); // A new trip has new tuna.
-            tuna.Step(pose,commands);
+            tuna.Step(pose,commands,ocean);
         }
         // Host, after the hull forces. A running tuna pulls the boat along.
         void LoadTuna(Frame pose)
@@ -106,7 +106,7 @@ namespace Minnow
             if(busy && raised)CancelPass();                       // Raised hands would keep the left button from the host.
             if(Send(k.eKey.wasPressedThisFrame,use) || Send(k.rKey.wasPressedThisFrame,take) || Send(k.gKey.wasPressedThisFrame,drop))return true;
             // E and R never reach the ballast, chest lid or rods behind the prompt.
-            return busy || use!=TunaAct.None && k.eKey.wasPressedThisFrame || k.rKey.wasPressedThisFrame;
+            return busy || (use!=TunaAct.None || s.Stage==TunaStage.Roped) && k.eKey.wasPressedThisFrame || k.rKey.wasPressedThisFrame;
         }
         string TunaHint(Sailor self,string fallback)
         {

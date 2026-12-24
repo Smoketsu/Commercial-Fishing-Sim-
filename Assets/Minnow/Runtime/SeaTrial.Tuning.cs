@@ -17,7 +17,7 @@ namespace Minnow
     {
         const float Ahead=80;           // Ticks before its time that a note appears at the far end of the road.
         const int GiveUp=8;             // Bad notes in a row after which the player lets go.
-        const float Settle=1;           // Seconds after the game ends by itself in which A, S and D do not walk: they may still be hitting notes.
+        const float Settle=1;           // Seconds without a tap, after the game ends by itself, until A, S and D walk again: they may still be hitting notes.
         const float PuffTime=1.6f;      // Seconds that the smoke of a backfire stays.
         const int Puffs=7;              // Soft balls of smoke.
         TuneImage tuneSeen;             // Last state this screen received.
@@ -32,6 +32,7 @@ namespace Minnow
         readonly float[] tappedAt={-9,-9,-9,-9},struckAt={-9,-9,-9,-9}; // Unscaled time in seconds of the last press and hit in each lane.
         float slipAt=-9;                // The same of the last bad note.
         float bangAt=-9;                // Unscaled time in seconds of the last backfire.
+        Vector3 bangFrom,bangWay;       // Where its smoke starts, in the boat's own metres, and the way it spreads.
         Texture2D tuneGauge,tuneRoad,tuneRing; // See TuneDial. Baked at the first use.
         readonly Texture2D[] tuneWheels=new Texture2D[EngineBeat.Lanes]; // The notes of each lane.
         Transform puffs;                // Parent of the smoke. Built at the first backfire.
@@ -73,9 +74,18 @@ namespace Minnow
             bool first=tuneSeen.Tick==0 || tuneSeen.Epoch!=next.Epoch; // Joined, or a new trip: what happened before is not news.
             var was=tuneSeen.State;tuneSeen=next;
             if(first || !presenceActive)return;
-            if(next.State.Bangs!=was.Bangs){bangAt=Time.unscaledTime;Spot("Thud",Deck.Hatch,1,Bus.Machinery,"Backfire!");}
+            if(next.State.Bangs!=was.Bangs){bangAt=Time.unscaledTime;PlaceSmoke();Spot("Thud",Deck.Hatch,1,Bus.Machinery,"Backfire!");}
             if(!tuning && next.State.Tune>was.Tune)Rev();            // Somebody else hit a note.
             if(next.State.Tune==Tuning.Full && was.Tune<Tuning.Full && next.State.First!=0)Caption("Engine tuned, full speed");
+        }
+
+        // In the face of whoever plays on a bigger boat, across their view, so it shows on both sides of the notes. Else at the engine.
+        void PlaceSmoke()
+        {
+            bool face=(tuning || Time.unscaledTime<settled) && Deck.Big;var eye=eyes.transform;
+            bangFrom=face?view.hull.InverseTransformPoint(eye.position+eye.forward*.8f):
+                EngineFace+Deck.Pick(Vector3.zero,Vector3.zero,new Vector3(.25f,-.05f,.85f)); // The Northbound's starts in front of the engine, whose middle they look at.
+            bangWay=face?view.hull.InverseTransformDirection(eye.right):Vector3.right;
         }
 
         // Whether this player could tune the engine now.
@@ -91,6 +101,7 @@ namespace Minnow
             if(clearing){tuning=false;return false;}
             if(!tuning)
             {
+                if(Time.unscaledTime<settled && (k.aKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame || k.dKey.wasPressedThisFrame || k.fKey.wasPressedThisFrame))settled=Time.unscaledTime+Settle;
                 if(!k.bKey.wasPressedThisFrame || !CanTune(self))return false;
                 tuning=true;tuneClock=latest.Fishing.Hold.Clock;hands.Begin(tuneClock);heard=BeatNow;
                 return true;
@@ -242,20 +253,20 @@ namespace Minnow
             if(foam)
             {
                 var day=foam.GetVector("_FoamLight");         // Colour, and in w the fog.
-                float share=Deck.Big?.3f:1;                    // The bigger boats' engine rooms get little of it.
+                float share=Deck.Pick(1,.3f,2);                // Dark against the Blue Heron's pale walls, and pale against the Northbound's dark ceiling.
                 soot.SetVector("_FoamLight",new Vector4(day.x*share,day.y*share,day.z*share,day.w));
             }
             soot.SetFloat("_Age",age);
-            var from=EngineFace+Deck.Pick(Vector3.zero,Vector3.zero,new Vector3(.4f,.3f,.7f)); // Outside the Northbound's engine, whose middle they look at.
-            float climb=Deck.Pick(1.1f,.6f,.5f);              // Metres it rises. The bigger boats have a deck above it.
+            float climb=Deck.Pick(1.1f,.6f,.4f);              // Metres it rises. The bigger boats have a deck above it.
+            float wide=Deck.Big?1.3f*Mathf.Sqrt(age):.1f+.5f*age; // Metres it spreads to either side.
             puffs.gameObject.SetActive(true);
             for(int i=0;i<Puffs;i++)
             {
-                float a=i*2.4f,out_=.1f+.5f*age;               // Way it drifts, and metres from the middle.
+                float a=i*2.4f,out_=.1f+.5f*age;               // Way it drifts, and metres forward and aft.
                 var ball=puffs.GetChild(i);
-                ball.localPosition=from+new Vector3(Mathf.Sin(a)*out_,climb*(1+.1f*i)*Mathf.Sqrt(age),Mathf.Cos(a)*out_*(Deck.Big?.4f:1)); // It bursts out and then slows.
+                ball.localPosition=bangFrom+bangWay*(Mathf.Sin(a)*wide)+new Vector3(0,climb*(1+.1f*i)*Mathf.Sqrt(age),Mathf.Cos(a)*out_*(Deck.Big?.4f:1)); // It bursts out and then slows.
                 ball.rotation=eyes.transform.rotation;
-                ball.localScale=Vector3.one*((.3f+.65f*Mathf.Sqrt(age))*(.8f+.06f*i));
+                ball.localScale=Vector3.one*((.3f+.65f*Mathf.Sqrt(age))*(.8f+.06f*i)*(Deck.Big?1.3f:1));
             }
         }
         void HideTuning(){if(puffs)puffs.gameObject.SetActive(false);if(revs)revs.Stop();revving=0;}

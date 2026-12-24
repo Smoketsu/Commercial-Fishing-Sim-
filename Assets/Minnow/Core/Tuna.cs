@@ -135,6 +135,7 @@ namespace Minnow
         int thrown=ChunkGap;                  // Ticks since the last bait went over.
         int wound,cut,idle;                   // Ticks since the last turn of the handle, stroke of the knife and pull on the tail rope.
         Frame hullNow;                        // The boat at the last Step.
+        readonly V[] trail=new V[Behind+1];   // Where the fish alongside was in the last ticks, hull metres.
         float jolt;                           // Extra strain from winding against a run.
         public float[] Arms {get;}=new float[6]; // How tired each crew slot's arms are, 0 to 1.
         public Rod At(int n)=>rods[n==First?0:1];
@@ -170,8 +171,36 @@ namespace Minnow
         static V Flat(V p){p.Y=0;return p;}
         static float Side(int n)=>n<3?-1:1;   // -1 port, 1 starboard.
         static bool Near(V a,V b,float reach)=>Flat(a-b).Length()<=reach;
-        /// <summary>Where it swims alongside, hull metres. n: socket of its rod. tick: any steady clock.</summary>
-        public static V Alongside(int n,int tick)=>new V(Side(n)*3.1f,-1.05f,-3+1.6f*MathF.Sin(tick*.014f));
+        public const float Abeam=5,Under=.2f; // Metres from the middle of the boat to a fish alongside, and its middle below the surface there. Nearer, the bulwark hides it.
+        /// <summary>Where it swims alongside, hull metres. It keeps to the surface, however the boat leans. n: socket of its rod. tick: any steady clock.</summary>
+        public static V Alongside(int n,int tick,Frame hull,ISea sea)
+        {
+            V p=hull.World(new V(Side(n)*Abeam,0,-3+1.6f*MathF.Sin(tick*.014f)));
+            p.Y=sea.Height(p)-Under;return hull.Local(p);
+        }
+        /// <summary>Close enough to the rail to throw over it at a fish on this side. n: socket of its rod.</summary>
+        public static bool AtRail(V at,int n)=>at.X*Side(n)>=1.8f && MathF.Abs(at.Z-Held(n).Z)<1.9f;
+        public const int Behind=30;           // How far back a throw may count, ticks: the delay both ways, the wait for the next message and the eased drawing. Trial.
+        /// <summary>Metres by which a throw misses the shoulder, at the closest of the places the fish had. A guest throws at what they see, which is late.
+        /// places: its middle in the last Behind ticks, hull metres. eye: where it is thrown from, hull metres. look: its direction, length 1.</summary>
+        public static float Miss(V[] places,V eye,V look)
+        {
+            float best=float.MaxValue;
+            foreach(var p in places)
+            {
+                V d=Shoulder(p)-eye;float along=V.Dot(look,d); // Metres to where it passes closest.
+                if(along>0 && along<7)best=MathF.Min(best,(d-look*along).Length());
+            }
+            return best;
+        }
+        /// <summary>Middle of a fish that comes in tail first, back up, over the stern sill between the ladder's posts. Hull metres.
+        /// up: 0 its tail is at the sill, 1 it is aboard. tilt: degrees its nose hangs down.</summary>
+        public static V Slide(float up,out float tilt)
+        {
+            tilt=40*(1-up);
+            float a=tilt*.017453293f,past=1.3f-1.9f*up; // Tilt in radians, and metres its middle is still behind the sill.
+            return new V(0,.28f,-5.6f)-new V(0,MathF.Sin(a),MathF.Cos(a))*past;
+        }
         /// <summary>Where a held fish lies, hull metres.</summary>
         public static V Held(int n)=>new V(Side(n)*2.85f,-.95f,-3.2f);
         /// <summary>The harpoon belongs here, behind the fin on its side. fish: its middle, hull metres.</summary>
@@ -189,8 +218,8 @@ namespace Minnow
         /// <summary>At the rail beside a held fish. n: socket of its rod.</summary>
         public static bool AtFish(V at,int n)=>at.X*Side(n)>.9f && MathF.Abs(at.Z-Held(n).Z)<1.9f;
 
-        /// <summary>Call once after every Watch.Tick. hull: the boat now. inputs: the same commands that tick used, by crew slot.</summary>
-        public void Step(Frame hull,Command[] inputs)
+        /// <summary>Call once after every Watch.Tick. hull: the boat now. inputs: the same commands that tick used, by crew slot. sea: the water.</summary>
+        public void Step(Frame hull,Command[] inputs,ISea sea)
         {
             hullNow=hull;thrown=Math.Min(thrown+1,ChunkGap);wound++;cut++;idle++;
             if(Flight>0)Flight--;
@@ -207,7 +236,7 @@ namespace Minnow
             int slot=watch.Find(Harpooner);
             if(Harpooner!=0 && (slot<0 || !watch.FreeForLine(slot)))Harpooner=0;
             StepSlick(hull);
-            if(Hooked!=null)StepFish(hull);
+            if(Hooked!=null)StepFish(hull,sea);
             for(int i=0;i<6;i++)
             {
                 var c=inputs[i];
@@ -271,7 +300,7 @@ namespace Minnow
             }
             return way;
         }
-        void StepFish(Frame hull)
+        void StepFish(Frame hull,ISea sea)
         {
             var f=Hooked;f.Since++;
             float knots=Harbor.Speed(hull);
@@ -284,10 +313,10 @@ namespace Minnow
                     f.At=Flat(hull.World(Deck.Socket(f.Rod)));f.Out=f.Deep;
                     f.Strain=(f.Lifting?.45f:.75f)+jolt;
                     if(knots>4){f.Stage=TunaStage.Fight;f.Strength=MathF.Max(f.Strength,Weak+.05f);f.At+=Flat(hull.Direction(new V(Side(f.Rod)*3,0,-12)));f.Out=20;f.Rest=0;f.Run=0;} // Driven off.
-                    else if(f.Deep<=1){f.Stage=TunaStage.Side;f.Timer=SideTicks;f.Strain=.3f;f.At=Alongside(f.Rod,day.Tick);}
+                    else if(f.Deep<=1){f.Stage=TunaStage.Side;f.Timer=SideTicks;f.Strain=.3f;f.At=Alongside(f.Rod,day.Tick,hull,sea);Array.Fill(trail,f.At);}
                     break;
                 case TunaStage.Side:
-                    f.At=Alongside(f.Rod,day.Tick);
+                    f.At=trail[day.Tick%trail.Length]=Alongside(f.Rod,day.Tick,hull,sea);
                     if(--f.Timer<=0 || knots>4){f.Stage=TunaStage.Circle;f.Deep=7;f.Turn=.5f;} // It dives again.
                     break;
                 case TunaStage.Dart:f.At=Held(f.Rod);break;
@@ -380,15 +409,14 @@ namespace Minnow
             f.Strength=MathF.Max(.05f,f.Strength-.0015f*grip);
             f.Out=Reach(f,hullNow);
         }
-        // c: where they look. The harpoon flies straight from the shoulder of whoever throws it.
+        // c: where they look. HandYaw and HandPitch turn it into deck directions, see SeaTrial.TableAim. The harpoon flies straight from the eyes of whoever throws it.
         void Throw(Fish f,Sailor s,Command c)
         {
-            if(Flight>0 || f.Stage!=TunaStage.Side)return;
+            if(Flight>0 || f.Stage!=TunaStage.Side || s.Duck!=0 || !AtRail(s.Pos,f.Rod))return;
             Throws++;
-            float yaw=c.Yaw*.017453293f,pitch=c.Pitch*.017453293f;
-            V look=new V(MathF.Sin(yaw)*MathF.Cos(pitch),-MathF.Sin(pitch),MathF.Cos(yaw)*MathF.Cos(pitch)),d=Shoulder(f.At)-(s.Pos+V.UnitY*(s.Duck==0?1.57f:1.03f));
-            float along=V.Dot(look,d);                    // Metres to where it passes closest.
-            if(along>0 && along<6 && (d-look*along).Length()<=Aim)
+            float yaw=(c.Yaw+c.HandYaw)*.017453293f,pitch=(c.Pitch+c.HandPitch)*.017453293f;
+            V look=new V(MathF.Sin(yaw)*MathF.Cos(pitch),-MathF.Sin(pitch),MathF.Cos(yaw)*MathF.Cos(pitch));
+            if(Miss(trail,s.Pos+V.UnitY*SortTable.Eye,look)<=Aim)
             {
                 Hits++;f.Stage=TunaStage.Dart;f.At=Held(f.Rod);f.Strain=0;Harpooner=0;At(f.Rod).Owner=0;
                 Credit(s.Id,Contribution.Fish);

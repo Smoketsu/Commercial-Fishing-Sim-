@@ -36,4 +36,4 @@ The host decides everything in [Vices.cs](../Assets/Minnow/Core/Vices.cs) and se
 
 `ViceView` draws the detailed models `BeerCan`, `Cigarette`, `DieBone` and `DieRed`, or plain shapes of the same size in a scene generated before them. It gives the cigarette's `Ember` part its glowing material. The smoke is one soft thread per smoker, drawn by [CigaretteSmoke.shader](../Assets/Minnow/Resources/Vices/CigaretteSmoke.shader). Its `_FoamLight` is the daylight on the boat's white water, so it darkens at night, and `_Place` is the crew place, which gives each smoker different curls.
 
-Company games use protocol 376, commercial builds 377 and test companies 380.
+Company games use protocol 387, commercial builds 388 and test companies 391.

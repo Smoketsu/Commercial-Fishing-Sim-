@@ -165,8 +165,8 @@ namespace Minnow
                 right.SetPositionAndRotation(grip.position,grip.rotation);
                 left.SetPositionAndRotation(grip.TransformPoint(pose.Left.U()),grip.rotation);
                 // Fingers round the rod from above, thumb toward its tip. The other hand is on the crank's knob, which lies along X.
-                Hold(1,right,new Vector3(-.35f,-.85f,.35f),Vector3.forward,.03f,1,eye);
-                Hold(0,left,new Vector3(0,-.35f,1),Vector3.right,.03f,.9f,eye);
+                Hold(1,right,ShipView.RodFingers[1],Vector3.forward,.03f,1,eye);
+                Hold(0,left,ShipView.RodFingers[0],Vector3.right,.03f,.9f,eye);
             }
             else
             {
@@ -184,7 +184,7 @@ namespace Minnow
                         if(world.At(j).Id!=r.Owner) continue;
                         var body=view.sailors[j];
                         grip.position=body.TransformPoint(new Vector3(.11f,1.22f,.42f));
-                        view.ReachRod(j,grip.TransformPoint(pose.Left.U()),grip.position);
+                        view.HoldRod(j,grip,grip.TransformPoint(pose.Left.U()),grip.position);
                         break;
                     }
                 }

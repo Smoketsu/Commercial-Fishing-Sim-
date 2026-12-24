@@ -13,11 +13,39 @@ On the way out, old crates, barrels, suitcases and bathtubs float by. The crew h
 
 Beside a rod, both keys show: **E** for the junk and **R** for the rod.
 
-What may be inside: a giant rubber duck, a garden gnome, a disco ball, a plastic flamingo or a trophy. Those stay on the wheelhouse roof, every day, for this company. Or a seal, a boxing glove on a spring, or a smaller box.
+What may be inside: a giant rubber duck, a garden gnome, a disco ball, a plastic flamingo or a trophy. Those stay on the wheelhouse roof, every day, for this company. The duck can be [ridden behind the boat](Water-Skiing.md#the-rubber-duck), and the flamingo can be [trailed as a lure](Trail-A-Lure.md). Or a seal, a boxing glove on a spring, or a smaller box.
+
+### The garden gnome
+
+Once it is on the roof, look up at it from the open deck and press **E** to take it. **Left click** throws it where you look, **G** puts it down.
+
+- It knocks a crewmate flat, unless they brace, sit at the wheel, or the host has turned pranks off. Then it is only a bump on the head.
+- See it coming? Face it and press **E** to catch it, then throw it back.
+- Overboard, or forgotten on deck for 50 seconds, it stands on the roof again. Nobody knows how.
+- It never moves while you look at it. But whenever you look back, it is looking at you.
+
+### The disco ball
+
+Look up at it from the open deck and press **E**: music, and spots of coloured light all over the boat. Everybody aboard hears and sees the same. **E** again stops it.
+
+- Everybody with empty hands moves to the music by themselves.
+- **Left click on the beat** adds a move, and the ball flares up. Keep the beat and the moves get bolder: two claps, two points to the sky, two twirls and a backflip, then from the start.
+- Click out of time and you trip.
+- Two mates who hit the same beat light up the whole deck.
+
+### The trophy
+
+Whoever has the day's heaviest catch **wears it on their head**, until somebody beats that. Everybody hears who took it and with how many kilos.
+
+- Fish count from the rods, grabbed from the water ski, or off a trailed lure. With the flamingo it may be a shark, and then it takes a bigger shark.
+- It is only for show. The weight changes nothing about the pay.
+- Next day it is back on the roof.
+
+### Good to know
 
 - Nothing in it is worth money or takes up cargo space.
 - No junk comes to a boat that is slow or lying still, or during a tutorial. The next piece comes after about 70 seconds of sailing.
-- To see one at once: **Sea junk ahead** in the [test menu](Test-Menu.md).
+- To see one at once: **Sea junk ahead** in the [test menu](Test-Menu.md). **All the finds on the roof** puts the duck, gnome, disco ball, flamingo and trophy there.
 
 ## How it works
 
@@ -26,6 +54,11 @@ The host decides everything and sends the piece at each change, once a second, a
 | File | What it does |
 | --- | --- |
 | [SeaJunk.cs](../Assets/Minnow/Core/SeaJunk.cs) | Rules: drifting, spotting, the hook, the rope and the contents |
+| [Gnome.cs](../Assets/Minnow/Core/Gnome.cs) | Rules of the gnome. It flies and slides as the fish crate does: its body is a `Tote` |
+| [Party.cs](../Assets/Minnow/Core/Party.cs) | Rules of the disco ball: the switch, the beat and the moves. A player's own computer judges the beat, since only it knows when they heard it, and the host passes the move on |
+| [SeaTrial.Party.cs](../Assets/Minnow/Runtime/SeaTrial.Party.cs) | Music, the click and everybody's dancing |
+| [PartyView.cs](../Assets/Minnow/Runtime/PartyView.cs) | The spots of light: one lamp that shines through a picture of coloured dots |
+| [Cup.cs](../Assets/Minnow/Core/Cup.cs) | Rules of the trophy: what a catch weighs, and who wears it |
 | [SeaTrial.Junk.cs](../Assets/Minnow/Runtime/SeaTrial.Junk.cs) | Key, messages, words, sounds and the player's own hands |
 | [JunkView.cs](../Assets/Minnow/Runtime/JunkView.cs) | Draws the piece, hook, rope, contents and roof. A detailed model takes the place of the simple shapes when `ShipView.GearNames` and the scene have it: `Junk` with the name of the kind or the find, such as `JunkGnome`. The hook is `GrapnelHook` and the seal is `HarbourSeal`. A container has a child `Lid` |
 
@@ -66,6 +99,53 @@ The host decides everything and sends the piece at each change, once a second, a
 | `Hits`, `Pullers` | Blows on the lid, and the crew places that just pulled, one bit each |
 | `Kept` | What stands on the roof, one bit for each `JunkPrize` |
 
+### The gnome, in `Gnome` and `GnomeToss`
+
+| Variable | Value | Meaning |
+| --- | --- | --- |
+| `Out` | | 1 when it is off the roof |
+| `Body` | | Where it is, who holds it and how it moves, see [Tote.cs](../Assets/Minnow/Core/Tote.cs) |
+| `Safe`, `Clear` | , 30 | Who it cannot hit just after it left them, and for how many ticks |
+| `Struck`, `Hits` | | Who it hit last, and a number that rises with every hit |
+| `Idle`, `Swim`, `Alone` | , 100, 2500 | Ticks it has been lying about, and after how many in the water and on deck it goes home |
+| `Roof` | 1 | Its place on the roof, and its bit in `Kept` |
+| `High`, `Near`, `Coming` | 6.5, 1.5, 7 | Metres from which it can be taken off the roof, picked up from the deck, and caught |
+| `Force`, `Loft` | 9.5, 9 | Speed of a throw, m/s, and degrees it goes above where they look |
+| `Wide`, `Hurts` | 0.48, 2.5 | Metres from the middle of a person that still hit, and the slowest hit, m/s |
+| `Grasp` | 30 | Ticks that pressing the key early still catches it |
+| `Watch.grasped`, `Watch.gnomeFlight` | | Host: tick at which each crew place last reached out, and ticks since it left somebody |
+| `HandPose.Gnome` | | A crew member's hands are full of gnome |
+| `JunkAct.Take`, `JunkAct.Toss` | | What a guest asks the host for |
+
+### The party, in `Party` and `Disco`
+
+| Variable | Value | Meaning |
+| --- | --- | --- |
+| `On`, `User` | | 1 while the music plays, and who switched it last |
+| `Since` | | Ticks since the music began, so everybody hears the same beat |
+| `Moves` | | One byte for each crew place: the last `DanceMove` in the low 3 bits, and a count above that |
+| `Roof` | 2 | Its place on the roof, and its bit in `Kept` |
+| `High` | 6.5 | Metres from the eyes to the ball to switch it |
+| `Beat` | 0.5 | Seconds from beat to beat. The recording has exactly 120 a minute and starts on one |
+| `Early`, `Late` | 0.11, 0.16 | Seconds before and after a beat that still count |
+| `Pause` | 2.7 | Seconds without a move after which the row starts over |
+| `Again`, `Switch` | 10, 25 | Least ticks between two moves of one person, and between two uses of the switch |
+| `Routine` | | The moves in order: Clap, Clap, Point, Point, Twirl, Twirl, Flip |
+| `Watch.partySwitch`, `Watch.danced` | | Host: tick of the last use of the switch, and of each crew place's last move |
+| `SeaJunk.Aim`, `SeaJunk.Facing` | 0.95 | How straight somebody must look at a find on the roof (within 18 degrees), and how straight they do |
+| `JunkAct.Party`, `JunkAct.Dance` | | What a guest asks the host for |
+
+### The trophy, in `Cup`
+
+| Variable | Value | Meaning |
+| --- | --- | --- |
+| `User` | | Who wears it, or 0 while it stands on the roof |
+| `Best`, `Kind` | | The day's heaviest catch, in units of 0.1 kg, and how it was caught |
+| `Roof` | 4 | Its place on the roof, and its bit in `Kept` |
+| `Range` | | Least and most weight, kg: rod 0.6 to 7, grabbed 0.8 to 8.5, lure 0.5 to 6, shark 32 to 115. Heavy ones are rare |
+| `CatchKind` | | Rod, Grab, Lure or Shark |
+| `Watch.cupLift`, `Watch.cupHeld` | | Host: fish of each crew place in the last tick, and whether they held up something from the lure then |
+
 ### Host only, in `Watch`
 
 | Variable | Meaning |
@@ -85,11 +165,22 @@ The host decides everything and sends the piece at each change, once a second, a
 | `junkSeen`, `junkSince` | The last state received, and when its phase changed |
 | `junkShared`, `junkEpoch`, `junkSaved` | Host: the last change sent, the trip it started for, and the roof as last saved |
 | `junkOffer`, `junkAct`, `junkPull` | E belongs to the junk now, what it would do, and when this player last pulled |
+| `GnomeNow`, `gnomeSince` | The gnome as this player knows it, and when that arrived. Every screen flies it on from there |
+| `gnome`, `stare` | Its model off the roof, and which way it looks, degrees from the bow. That only changes while this player looks away |
+| `music`, `MusicTime` | The music as this screen plays it, and seconds into it |
+| `danceOffer`, `danceRow` | A click is a dance move now, and beats in a row that this player has hit |
+| `danceMove`, `danceAt`, `danceSide` | Each crew place's last move, when it began, and which arm leads |
+| `flash` | 0 to 1: how much the last moves still light up the ball |
+| `Twirl`, `spin` | How fast the ball turns, degrees a second, and how far it has turned |
+| `PartyView.Size`, `Dots` | Pixels across the picture of dots (512), and dots in it (160) |
+| `PartyView.Cone`, `Reach` | Degrees across the light (150), and metres at which it ends (26) |
+| `PartyView.Day`, `Dark` | Light of a dot 4 m away: times the daylight (1.1), and what it adds to that, lux (7000) |
+| `Champion`, `cup` | Who wears the trophy as this player knows it, and its model off the roof |
 | `Pieces`, `Swing`, `Grown` | Straight pieces in the rope (8), seconds from the water to the deck (0.7), and times its size that the flag is drawn from 70 m away (1.6) |
 | `near`, `from`, `under` | Where the piece is drawn, where its swing aboard began, and how far it is pulled under |
 | `flight`, `speed` | The hook as each screen flies it, and its speed |
-| `Protocol` | 376, commercial 377, test company 380, practices 378 to 386. Everybody needs the same build |
+| `Protocol` | 387, commercial 388, test company 391, practices 389 to 397. Everybody needs the same build |
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks -- only Junk` plays one piece on each boat, then 200 pieces to see that every find turns up. `JunkSmoke` hooks and opens one in the real scene in Unity.
+`dotnet run -c Release --project Tools/Checks -- only Junk` plays one piece on each boat, then 200 pieces to see that every find turns up. `only Gnome` throws the gnome about on each boat, `only Disco` dances, and `only Trophy` weighs catches. `JunkSmoke` hooks and opens one in the real scene in Unity, then starts the party and throws the gnome.

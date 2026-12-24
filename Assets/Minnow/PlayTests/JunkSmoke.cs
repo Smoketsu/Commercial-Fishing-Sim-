@@ -51,6 +51,35 @@ namespace Minnow
             Assert.That(watch.Junk.Phase,Is.EqualTo(JunkPhase.Opened),"opened");
             yield return new WaitForSecondsRealtime(.5f);
             Assert.That(root.Find("Contents/"+watch.Junk.Prize).gameObject.activeSelf,Is.True,"the find shows");
+
+            // The toys on the roof, in front of the real camera and lights: the party, a dance move, and the gnome.
+            Assert.That(trial.RoofDrill(),Is.True);
+            void LookAt(int prize)                                   // Stands on open deck and looks up at that find.
+            {
+                V top=SeaJunk.Shelf(prize)+V.UnitY*.45f,feet=new V(top.X,0,top.Z-2.5f),d=top-feet;
+                var me=watch.Crew[0];me.Board(feet);
+                me.Yaw=Mathf.Atan2(d.X,d.Z)*Mathf.Rad2Deg;me.Pitch=-Mathf.Atan2(d.Y-1.6f,new Vector2(d.X,d.Z).magnitude)*Mathf.Rad2Deg;
+                watch.Crew[0]=me;
+            }
+            ulong id=watch.Crew[0].Id;
+            LookAt(Disco.Roof);
+            trial.HandleJunk(id,JunkAct.Party,0,trial.Latest.Epoch);Assert.That(watch.Party.On,Is.EqualTo(1),"the party starts");
+            Assert.That(watch.Dance(id,(int)DanceMove.Flip),Is.True,"a flip");
+            yield return new WaitForSecondsRealtime(1);
+            var lamp=trial.view.hull.Find("Disco lights");
+            Assert.That(lamp && lamp.gameObject.activeSelf,Is.True,"the lights are on");
+            Assert.That(trial.view.hull.Find("Disco").GetComponent<AudioSource>().isPlaying,Is.True,"and so is the music");
+            LookAt(Disco.Roof);
+            trial.HandleJunk(id,JunkAct.Party,0,trial.Latest.Epoch);Assert.That(watch.Party.On,Is.EqualTo(0),"the party stops");
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.That(lamp.gameObject.activeSelf,Is.False,"the lights are off");
+            LookAt(GnomeToss.Roof);
+            trial.HandleJunk(id,JunkAct.Take,0,trial.Latest.Epoch);
+            yield return new WaitForSecondsRealtime(.5f);
+            Assert.That(watch.Gnome.Body.Mode,Is.EqualTo(ToteMode.Held),"the gnome comes down");
+            trial.HandleJunk(id,JunkAct.Toss,0,trial.Latest.Epoch);
+            yield return new WaitForSecondsRealtime(.2f);
+            Assert.That(watch.Gnome.Body.Mode,Is.Not.EqualTo(ToteMode.Held),"and flies");
         }
         [UnityTearDown]
         public IEnumerator Stop()

@@ -384,7 +384,7 @@ namespace Minnow
             var basis=s.Local ? hull.rotation : s.FromBow ? Quaternion.Euler(0,frame.Heading,0) : Quaternion.identity;
             Vector3 pos=s.World(frame).U();
             float yaw=s.Yaw, pitch=0, roll=0;
-            float height=s.Duck==1 ? 1.16f : Deck.Eye(heightTrial)+.15f;
+            float height=s.Duck==1 && !(s.Mode==Mode.Ski && Ski.Down(s)) ? 1.16f : Deck.Eye(heightTrial)+.15f;
             float lift=s.Lift/(float)CrewRules.LiftTicks;
             float armAngle=0;
             if (s.Mode==Mode.Down)
@@ -426,6 +426,7 @@ namespace Minnow
             var middle=Vector3.up*(height*.5f);
             var offset=(upright*middle-rotation*middle);
             if (s.Mode==Mode.Ski && !Ski.Down(s)) offset=Vector3.zero; // Turns about the feet, which stay on the board.
+            if (Ski.OnDuck(s) && !Ski.Down(s)) offset=rotation*Vector3.up*SkiView.Seat; // Sits on its back.
             if (s.Mode==Mode.Down || s.Mode==Mode.Held)
                 offset=Vector3.ProjectOnPlane(offset,basis*Vector3.up);
             model.localScale=new Vector3(1,height/1.78f,1);
@@ -461,6 +462,18 @@ namespace Minnow
         public void ReachRod(int index,Vector3 left,Vector3 right,float least=.55f)
         {
             Reach(index,0,left,least);Reach(index,1,right,least);
+        }
+        // Which way the fingers reach across a rod's crank knob (left) and round its grip (right), in the rod's own frame.
+        public static readonly Vector3[] RodFingers={new Vector3(0,-.35f,1),new Vector3(-.35f,-.85f,.35f)};
+        // Both hands on a rod: the left on its crank knob, the right round its grip with the thumb toward the tip.
+        // index: crew slot. rod: the rod's grip. knob, seat: middle of each hand, world metres.
+        public void HoldRod(int index,Transform rod,Vector3 knob,Vector3 seat)
+        {
+            ReachRod(index,knob,seat);                           // Aims the box crew's sleeves.
+            var figure=Figure(index);
+            if(!figure)return;
+            figure.Grasp(0,knob,rod.TransformDirection(RodFingers[0]),rod.right);
+            figure.Grasp(1,seat,rod.TransformDirection(RodFingers[1]),rod.forward);
         }
         // One arm. side: 0 left, 1 right. point: what the glove holds, world metres. least: shortest the arm is drawn, as a share of its .56 m.
         public void Reach(int index,int side,Vector3 point,float least=.55f)

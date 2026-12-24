@@ -47,7 +47,7 @@ namespace Minnow
         public bool Afoot => Mode==Mode.Deck || Mode==Mode.Ashore; // Walking, at sea or in port.
         public bool FromBow => Local || Mode==Mode.Ski; // Yaw is measured from the bow, not from north.
         public V World(Frame frame) => Local ? frame.World(Pos) : Mode==Mode.Ski ? Ski.World(frame,Pos) : Pos;
-        public float Height => Mode==Mode.Down ? .68f : Mode==Mode.Held ? 1.22f : Duck==1 ? 1.16f : 1.78f;
+        public float Height => Mode==Mode.Down ? .68f : Mode==Mode.Held ? 1.22f : Duck==1 && !(Mode==Mode.Ski && Ski.Down(this)) ? 1.16f : 1.78f;
         public void KnockDown()
         {
             if(Mode==Mode.Trail)Trail.Off(ref this);

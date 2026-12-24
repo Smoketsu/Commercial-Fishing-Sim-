@@ -27,6 +27,7 @@ namespace Minnow
 
             var s=watch.Crew[0];                                     // The host's own place.
             s.Board(System.Array.Find(Deck.Stations,x=>x.Kind==Fixture.Board).Point);watch.Crew[0]=s;
+            Assert.That(trial.RoofDrill(),Is.True);                  // The flamingo, for the shark.
             trial.Use(1,ActionKey.Trail);
             // Turning and lifting the view is the mouse's work. Here it follows the fish, and flicks up to cast and to yank.
             Transform root=null;                                     // What TrailView draws.
@@ -35,6 +36,7 @@ namespace Minnow
                 end=Time.realtimeSinceStartup+30;
                 while(trial.Latest.A.MissingGrip!=Trail.Ready && Time.realtimeSinceStartup<end){watch.Throttle=1;yield return null;}
                 s=watch.Crew[0];
+                if(Trail.Pink(s)!=(haul==Haul.Shark)){trial.Use(1,ActionKey.Flamingo);s=watch.Crew[0];}
                 while(Trail.Prize(s)!=haul)s.Recovery++;              // Which fish comes decides what it is.
                 watch.Crew[0]=s;
                 bool bit=false,hung=false;                           // A fish took the lure, and the catch was drawn.

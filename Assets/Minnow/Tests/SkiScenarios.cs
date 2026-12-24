@@ -82,6 +82,54 @@ namespace Minnow
             Check(s.Mode==Mode.Ski && w.ReleaseSeat(2).Mode==Mode.Deck,"left");
         });
 
+        // The rubber duck off the roof: one for the whole crew, and a bounce that good timing makes higher.
+        static void SkiDuck()
+        {
+            var w=new Watch();w.Join(1);w.Join(2);w.Join(3);var f=OpenSea;
+            Ski.Start(ref w.Crew[1],f);Ski.Start(ref w.Crew[2],f);
+            void Run(int i,int ticks,float x=0,Buttons press=0)
+            {
+                for(int k=0;k<ticks;k++)
+                {
+                    var next=Towing(f,6,0);
+                    Motor.Step(ref w.Crew[i],new Command{Seq=1,X=x,Keys=press},f,next,sea,0);f=next;
+                }
+            }
+            Run(1,450);
+            w.Act(1,ActionKey.Duck,f);Check(w.Crew[1].Duck==0,"no duck before the crew finds one");
+            w.StartJunk(1<<(int)JunkPrize.Duck,1);
+            w.Act(1,ActionKey.Duck,f);w.Act(2,ActionKey.Duck,f);
+            Check(Ski.OnDuck(w.Crew[1]) && !Ski.OnDuck(w.Crew[2]),"one rider has it");
+            w.Act(0,ActionKey.Duck,f);Check(w.Crew[0].Duck==0,"not on deck");
+            // press: how many ticks before each landing Space goes down, or -1 for never, or 0 for hammering it. Returns the highest bounce, metres.
+            float Bounces(int press)
+            {
+                w.Crew[1].Velocity.Y=Ski.Hop;w.Crew[1].Pos.Y=0;w.Crew[1].ShoveCooldown=0;
+                float top=0;
+                for(int t=0;t<600;t++)
+                {
+                    var s=w.Crew[1];
+                    float down=s.Velocity.Y+MathF.Sqrt(s.Velocity.Y*s.Velocity.Y+2*9.81f*s.Pos.Y);down/=9.81f*Motor.Dt; // Ticks until it lands.
+                    bool now=press==0?t%3==0:press>0 && s.Pos.Y>0 && s.Velocity.Y<0 && down<press;
+                    if(press>=0 && s.Pos.Y==0 && s.Velocity.Y==0)now=false; // It lies still: this is about bounces, not jumps.
+                    Run(1,1,0,now?Buttons.Jump:0);top=MathF.Max(top,w.Crew[1].Pos.Y);
+                }
+                return top;
+            }
+            float lazy=Bounces(-1),good=Bounces(8),mash=Bounces(0);
+            Check(lazy<.4f && w.Crew[1].Mode==Mode.Ski,"left alone it settles "+lazy);
+            Check(good>3.5f && good<4.4f,"well timed it goes up and up "+good);
+            Check(mash<good*.8f,$"hammering the key is worse: {mash} against {good}");
+            // It forgives a crooked landing that throws a rider off the board, but not from the very top.
+            void Drop(float speed){w.Crew[1].Recovery=0;w.Crew[1].Pos.Y=.05f;w.Crew[1].Velocity.Y=-speed;Run(1,3,1);}
+            Drop(5);Check(!Ski.Down(w.Crew[1]),"a crooked landing");
+            Drop(8.5f);Check(Ski.Down(w.Crew[1]) && w.Crew[1].Height>1.7f,"off it from the top");
+            w.Crew[1].Recovery=0;
+            w.Act(1,ActionKey.Duck,f);Check(w.Crew[1].Duck==0,"back to the board");
+            w.Act(2,ActionKey.Duck,f);Check(Ski.OnDuck(w.Crew[2]),"the next one takes it");
+            w.Crew[2].Board(Deck.Landing);Check(w.Crew[2].Duck==0 && !Array.Exists(w.Crew,Ski.OnDuck),"home, and the duck is back on the roof");
+        }
+
         static void SkiFish()
         {
             // Put on the deck or the quay in the middle of a ride, a rider hands back every borrowed field.

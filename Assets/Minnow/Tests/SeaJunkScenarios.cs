@@ -13,6 +13,133 @@ namespace Minnow
         {
             for(int t=0;t<ticks;t++){var was=f;f=Cruise(f,speed);w.StepJunk(was,f,sea);}
         }
+        // The garden gnome: off the roof, thrown, caught, dropped, lost at sea, and always back.
+        static void GnomeThrown()=>OnBoats(()=>
+        {
+            var w=new Watch();w.Join(1);w.Join(2);
+            var f=OpenSea;
+            void Face(int i,V at){V d=at-w.Crew[i].Pos;w.Crew[i].Yaw=MathF.Atan2(d.X,d.Z)*57.29578f;w.Crew[i].Pitch=-MathF.Atan2(d.Y-1.6f,Fishery.Flat(d).Length())*57.29578f;}
+            // Two places on open deck, 3 to 4 m apart with nothing between them. The first can also see the roof.
+            V top=SeaJunk.Shelf(GnomeToss.Roof)+V.UnitY*.45f;V a=default,b=default;bool found=false;
+            bool Stand(V q)=>Deck.Supported(q) && !Deck.Indoors(q) && !Deck.Blocked(q,1.78f,0,.5f) && MathF.Abs(Deck.Floor(q))<.01f && Deck.Nearby(q,Mode.Deck,0)==Fixture.None;
+            for(float x=-Deck.Width/2+.5f;x<Deck.Width/2 && !found;x+=.3f)for(float z=-Deck.Length/2+.5f;z<Deck.Length/2 && !found;z+=.3f)
+            {
+                a=new V(x,0,z);if(!Stand(a) || V.Distance(a+V.UnitY*1.6f,top)>=GnomeToss.High)continue;
+                for(int k=0;k<24 && !found;k++)
+                {
+                    float turn=k*MathF.PI/12;b=a+new V(MathF.Sin(turn),0,MathF.Cos(turn))*3.4f;
+                    found=Stand(b);
+                    for(int q=1;q<12;q++)found&=!Deck.Blocked(V.Lerp(a,b,q/12f)+V.UnitY*.5f,1.6f,0,.35f);
+                }
+            }
+            Check(found,"room to throw on "+Deck.Boat);
+            w.Crew[0].Board(a);w.Crew[1].Board(b);
+            Face(0,top);
+            Check(!w.ActGnome(1,JunkAct.Take,f),"no gnome yet");
+            w.StartJunk(1<<GnomeToss.Roof,1);
+            w.Crew[0].Yaw+=90;Check(!w.ActGnome(1,JunkAct.Take,f),"not without looking at it");w.Crew[0].Yaw-=90;
+            void Grab(){w.StartJunk(1<<GnomeToss.Roof,1);w.Crew[0].Hands=HandPose.Idle;w.Crew[0].Board(a);w.Crew[1].Board(b);w.Crew[1].Protected=0;Face(0,top);
+                Check(w.ActGnome(1,JunkAct.Take,f) && w.Gnome.Body.Owner==1 && w.Crew[0].Hands==HandPose.Gnome,"off the roof of "+Deck.Boat);}
+            Grab();
+            Check(!w.ActGnome(2,JunkAct.Take,f) && !w.ActGnome(2,JunkAct.Toss,f),"it is in somebody's hands");
+            Drift(w,ref f,5,20);Check(w.Gnome.Body.Mode==ToteMode.Held,"carried");
+            // Thrown at a mate who looks away.
+            bool Throw(float yaw)
+            {
+                w.Crew[1].Yaw=yaw;Face(0,b+V.UnitY*1.1f);
+                return w.ActGnome(1,JunkAct.Toss,f);
+            }
+            V d=b-a;float away=MathF.Atan2(d.X,d.Z)*57.29578f;
+            Check(Throw(away) && w.Crew[0].Hands==HandPose.Idle,"thrown");
+            Drift(w,ref f,5,60);
+            Check(w.Gnome.Hits==1 && w.Gnome.Struck==2 && w.Crew[1].Mode==Mode.Down,$"down goes the mate on {Deck.Boat}: {w.Crew[1].Mode} at {b}, thrown from {a}, gnome {w.Gnome.Body.Mode} {w.Gnome.Body.Point}");
+            Drift(w,ref f,5,100);Check(w.Gnome.Body.Mode!=ToteMode.Flight && w.Gnome.Hits==1,"it hits once");
+            // Facing it and pressing the key in time, they catch it. Pressing too early, or with their back to it, they do not.
+            Grab();Throw(away+180);Drift(w,ref f,5,3);
+            Check(w.ActGnome(2,JunkAct.Take,f),"reaches out");Drift(w,ref f,5,60);
+            Check(w.Gnome.Body.Owner==2 && w.Crew[1].Mode==Mode.Deck,"caught");
+            w.Act(1,ActionKey.Drop,f);Drift(w,ref f,5,60);
+            Check(w.Gnome.Body.Mode==ToteMode.Deck && w.Crew[1].Hands==HandPose.Idle,"put down");
+            Check(w.ActGnome(2,JunkAct.Take,f)==V.Distance(w.Gnome.Body.Point,b)<GnomeToss.Near,"and up again");
+            Grab();Throw(away);Drift(w,ref f,5,3);w.ActGnome(2,JunkAct.Take,f);Drift(w,ref f,5,60);
+            Check(w.Crew[1].Mode==Mode.Down,"not with their back to it");
+            // With pranks off, or braced, it is only a bump.
+            Grab();w.SetPranks(false);Throw(away);Drift(w,ref f,5,60);w.SetPranks(true);
+            Check(w.Gnome.Struck==2 && w.Crew[1].Mode==Mode.Deck,"no pranks, no fall");
+            // Overboard, it is back on the roof soon. Whoever holds it and falls lets go.
+            Grab();w.Gnome.Body.Release(f,V.Zero);w.Crew[0].Hands=HandPose.Idle;
+            w.Gnome.Body.Point=f.World(new V(Deck.Width/2+3,2,0));
+            Drift(w,ref f,5,60);Check(w.Gnome.Body.Mode==ToteMode.Floating,"in the sea "+w.Gnome.Body.Mode);
+            Drift(w,ref f,5,150);
+            Check(w.Gnome.Out==0 && (w.Junk.Kept>>GnomeToss.Roof&1)==1,"home again "+w.Gnome.Body.Mode);
+            Grab();w.Crew[0].KnockDown();Drift(w,ref f,5,2);
+            Check(w.Gnome.Body.Mode!=ToteMode.Held && w.Gnome.Body.Owner==0,"lets go");
+            Grab();w.Leave(1);w.Join(1);Drift(w,ref f,5,3);Check(w.Gnome.Body.Owner==0,"left the game");
+        });
+        // The disco ball: switched from the deck, the same beat for everybody, and moves in time.
+        static void DiscoParty()=>OnBoats(()=>
+        {
+            var w=new Watch();w.Join(1);w.Join(2);
+            var f=OpenSea;
+            // Somewhere on open deck to look up at a find from.
+            void Look(int prize)
+            {
+                V top=SeaJunk.Shelf(prize)+V.UnitY*.45f;
+                for(float z=Deck.Length/2;z>-Deck.Length/2;z-=.25f)
+                {
+                    V q=new V(top.X,0,z);if(z>top.Z-1 || !Deck.Supported(q) || Deck.Indoors(q) || Deck.Blocked(q,1.78f,0))continue;
+                    w.Crew[0].Board(q);V d=top-q;
+                    w.Crew[0].Yaw=MathF.Atan2(d.X,d.Z)*57.29578f;w.Crew[0].Pitch=-MathF.Atan2(d.Y-1.6f,Fishery.Flat(d).Length())*57.29578f;return;
+                }
+            }
+            w.StartJunk(1<<GnomeToss.Roof,1);Look(Disco.Roof);
+            Check(!w.SwitchParty(1,f),"no ball yet");
+            w.StartJunk(1<<GnomeToss.Roof|1<<Disco.Roof,1);
+            Check(!GnomeToss.Offer(w.Gnome,w.Junk,w.Crew[0],f,true) && w.SwitchParty(1,f) && w.Party.On==1,"music on "+Deck.Boat);
+            Check(!w.SwitchParty(1,f),"the switch does not chatter");
+            Look(GnomeToss.Roof);Check(GnomeToss.Offer(w.Gnome,w.Junk,w.Crew[0],f,true),"the gnome is still within reach");
+            Drift(w,ref f,5,50);Check(w.Party.Since==50,"in time "+w.Party.Since);
+            Check(w.Dance(2,(int)DanceMove.Flip) && w.Party.Move(1)==DanceMove.Flip && w.Party.Move(0)==DanceMove.Miss,"a flip");
+            byte step=w.Party.Step(1);
+            Check(!w.Dance(2,1) && !w.Dance(2,9) && !w.Dance(7,1),"not twice at once, and no strangers");
+            Drift(w,ref f,5,Disco.Again);Check(w.Dance(2,(int)DanceMove.Flip) && w.Party.Step(1)!=step,"the same move again is news");
+            for(int n=0;n<40;n++){Drift(w,ref f,5,Disco.Again);w.Dance(1,n%5);w.Dance(2,2);Check(w.Party.Move(0)==(DanceMove)(n%5) && w.Party.Move(1)==DanceMove.Point,"places keep apart");}
+            w.Crew[1].KnockDown();Drift(w,ref f,5,Disco.Again);Check(!w.Dance(2,1),"not flat on their back");
+            Look(Disco.Roof);Check(w.SwitchParty(1,f) && w.Party.On==0 && !w.Dance(1,1),"music off");
+            Check(Disco.OnBeat(0) && Disco.OnBeat(3.6f) && Disco.OnBeat(15.95f) && !Disco.OnBeat(.25f) && !Disco.OnBeat(7.75f),"the beat");
+            Check(Disco.Next(1)==DanceMove.Clap && Disco.Next(7)==DanceMove.Flip && Disco.Next(8)==DanceMove.Clap,"the routine");
+        });
+        // The trophy goes to the heaviest catch of the day, from a rod, the ski, the lure or the flamingo.
+        static void TrophyWon()
+        {
+            var w=new Watch();for(ulong id=1;id<4;id++)w.Join(id);
+            var f=Under(5);w.StartJunk(31,7);
+            Check(w.Cup.User==0 && !w.Claim(9,CatchKind.Rod),"nobody yet, and no strangers");
+            // Whoever lands the heavier one has it. A lighter one changes nothing.
+            ushort best=0;ulong who=0;int changes=0;
+            for(int n=0;n<60;n++)
+            {
+                ulong id=(ulong)(n%3+1);bool won=w.Claim(id,(CatchKind)(n%3));
+                Check(won==(w.Cup.Best>best),"only a heavier one wins");
+                if(won){Check(w.Cup.User==id,"goes to who caught it");best=w.Cup.Best;who=id;changes++;}
+                else Check(w.Cup.User==who && w.Cup.Best==best,"stays");
+            }
+            Check(changes>1 && best<=85,$"{changes} changes, {w.Cup.Words}");
+            Check(w.Claim(2,CatchKind.Shark) && w.Cup.Best>=320 && !w.Claim(1,CatchKind.Rod),"a shark beats every fish");
+            for(double luck=0;luck<=1;luck+=.05)foreach(CatchKind k in Enum.GetValues(typeof(CatchKind)))Check(Cup.Weigh(k,luck) is >=5 and <=1150,"weight");
+            // It comes off the lure and the ski by itself, once for each catch.
+            w.StartJunk(31,7);
+            var post=Array.Find(Deck.Stations,x=>x.Kind==Fixture.Board).Point;
+            w.Crew[0].Board(post);w.Act(0,ActionKey.Trail,f);
+            while(Trail.Prize(w.Crew[0])!=Haul.Fish)w.Crew[0].Recovery++;
+            w.Crew[0].MissingGrip=Trail.Home;w.Crew[0].SignalTicks=Trail.Fly;
+            Drift(w,ref f,5);Check(w.Cup.User==1 && w.Cup.Kind==CatchKind.Lure,"off the lure "+w.Cup.User);
+            best=w.Cup.Best;Drift(w,ref f,5,60);Check(w.Cup.Best==best,"weighed once");
+            w.Crew[1].Mode=Mode.Ski;for(int n=0;n<40;n++){w.Crew[1].Lift++;Drift(w,ref f,5);}
+            Check(w.Cup.User==2 && w.Cup.Kind==CatchKind.Grab,"off the ski");
+            w.Leave(2);Drift(w,ref f,5);Check(w.Cup.User==0 && w.Cup.Best>0,"back on the roof when they leave");
+            w.StartJunk(31,8);Check(w.Cup.Best==0,"a new day");
+        }
         static void JunkAboard()=>OnBoats(()=>
         {
             var w=new Watch();w.Join(1);w.Join(2);

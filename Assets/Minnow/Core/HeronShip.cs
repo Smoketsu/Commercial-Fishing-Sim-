@@ -405,7 +405,7 @@ namespace Minnow
             if(Ship==null || i<0 || id==0)return false;
             ref var s=ref Crew[i];
             bool crate=s.Hands>=HandPose.Crate; // Or a pusher.
-            if(s.Mode!=Mode.Deck || s.Partner!=0 || s.Patch!=0 && job!=Chore.Ladder && job!=Chore.Escape && job!=Chore.Power ||
+            if(s.Hands==HandPose.Gnome || s.Mode!=Mode.Deck || s.Partner!=0 || s.Patch!=0 && job!=Chore.Ladder && job!=Chore.Escape && job!=Chore.Power ||
                 !crate && !CrewRules.Available(s,Box.Owner,Line.User))return false;
             Ship.Mirror(Crew,null,hull,Box.Owner,Line.User);
             if(!Ship.Use(i,click,job,alt,Grounds,hull,Fishing.Hold.Clock))return false;
