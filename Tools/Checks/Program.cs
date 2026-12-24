@@ -2,6 +2,7 @@ using System;
 using Minnow;
 if(args.Length==2 && args[0]=="engineering-capture"){EngineeringCapture.Export(args[1]);return;}
 if(args.Length==1 && args[0]=="engineering"){EngineeringBench.Run();return;}
+if(args.Length==1 && args[0]=="playback"){PlaybackBench.Run();return;}
 if(args.Length==1 && args[0]=="ground-profile"){GroundBench.Profile();GroundBench.Endurance();return;}
 if(args.Length==1 && args[0]=="ground-link"){GroundLink.Run();return;}
 if(args.Length==2 && args[0]=="chart"){GroundCapture.Render(args[1]);return;}
@@ -21,6 +22,7 @@ if(args.Length==2 && args[0]=="slip-capture"){InteractionBench.SlipCapture(args[
 if(args.Length>0 && args[0]=="pass-stress"){InteractionBench.Stress();return;}
 if(args.Length==2 && args[0]=="capture"){InteractionBench.Capture(args[1]);return;}
 if(args.Length>0 && args[0]=="passes"){InteractionBench.Run();return;}
+if(args.Length==1 && args[0]=="sounds"){SoundCheck.Run();return;}
 // "only Heron" runs just the scenarios whose name starts with Heron.
 string only=args.Length>=2 && args[0]=="only" ? args[1] : "";
 // Every case runs here. "only Launch --sample" runs the few that Unity's Edit Mode does.
@@ -31,7 +33,9 @@ foreach (var scenario in Array.FindAll(Scenarios.All,s=>s.Method.Name.StartsWith
     Console.WriteLine("PASS  " + scenario.Method.Name);
 }
 if(only!="") return;
+SoundCheck.Run();
 NetworkModel.Run();
+PlaybackBench.Run();
 ProbeBench.Run();
 MovementBench.Run();
 ToteBench.Run();

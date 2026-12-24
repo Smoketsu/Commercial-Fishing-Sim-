@@ -78,7 +78,10 @@ namespace Minnow
             caption=text;captionEnd=Time.unscaledTime+seconds;
         }
         void Spot(string clip,V pos,float gain,Bus bus=Bus.Gear,string words=null)
-            =>Spot(library[clip],pos,gain,bus,words);
+        {
+            if(library.TryGetValue(clip,out var sound))Spot(sound,pos,gain,bus,words);
+            else Debug.LogError("No sound file named "+clip); // A sound must never stop the rest of the frame.
+        }
         void Spot(AudioClip clip,V pos,float gain,Bus bus,string words)
         {
             if(words!=null && !menu && (eyes.transform.position-view.hull.TransformPoint(pos.U())).sqrMagnitude<225)

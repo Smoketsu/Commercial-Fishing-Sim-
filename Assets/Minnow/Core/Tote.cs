@@ -146,7 +146,8 @@ namespace Minnow
                 if (Solid(z,cargo)) {rel.Z*=-.28f;step.Z=0;contact=true;} else p=z;
                 V y=p+step.Y*V.UnitY;
                 float rest=Deck.Floor(p)+HalfHeight; // Height of the tote's middle when it stands here.
-                if (step.Y<0 && y.Y<=rest && (p.Y>=rest || rest>HalfHeight && p.Y>rest-.7f) && Deck.Supported(p))
+                // Over an open stairwell it lies on the deck plate, 3 cm low. Sliding off there onto the deck must lift it, or it hovers.
+                if (step.Y<0 && y.Y<=rest && (p.Y>=rest-(Deck.Big?.05f:0) || rest>HalfHeight && p.Y>rest-.7f) && Deck.Supported(p))
                 {
                     Point=new V(p.X,rest,p.Z);
                     Velocity=new V(rel.X,0,rel.Z)*.52f;

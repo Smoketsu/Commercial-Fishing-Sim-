@@ -38,14 +38,11 @@ namespace Minnow
             // Match the hull's interpolation window. Never mix a prior swim,
             // disconnected slot or previous voyage into this ladder animation.
             float progress=s.Progress;
-            if(climb && older.Epoch==display.Epoch && display.Tick>older.Tick)
+            if(climb && shownFrom.Epoch==display.Epoch && display.Tick>shownFrom.Tick)
             {
-                var prior=older.At(i);
+                var prior=shownFrom.At(i);
                 if(prior.Id==s.Id && prior.Mode==Mode.Climbing && prior.Progress<=progress)
-                {
-                    float interval=(display.Tick-older.Tick)*Motor.Dt;
-                    progress=Mathf.Lerp(prior.Progress,progress,(Time.unscaledTime-received)/interval);
-                }
+                    progress=Mathf.Lerp(prior.Progress,progress,shownShare);
             }
             float phase=SeaMotion.PullPhase(progress);
             float angle=Mathf.PI*(swim ? b.swim:b.phase);

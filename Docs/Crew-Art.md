@@ -145,8 +145,9 @@ checking them pair by pair covers every mix.
 | `rest.y` in `Arm` | `CrewFigure.cs` | Lowest a hanging wrist goes, .29 metre, so gloves stay above the deck in a crouch |
 | `squat` | `CrewFigure.cs` | How deep a body crouches: hip height against .8 metre, times .7 for bodies whose hips are lower than that. Short legs that go deeper fold their knees above the hips and turn shorts and hems inside out. The back then leans 26 degrees in all; further, and vests and bibs fold into themselves |
 | `pit` in `weights` | `bodies.py` | Way from an arm to the ribs. Cloth on that side of the armpit stays with the chest, so a raised arm doesn't push it out through a life vest |
-| `k` for `shorts`, `johns` | `bodies.py` | On the two short bodies these follow the shin, which the boot is on too, so a boot never comes up through them |
-| `playReach`, `Waving` in `Arm` | `CrewFigure.cs` | Where the hand goes. A wave is .60 of the arm's length out and .62 up, clear of long hair on the widest head |
+| `k` for `shorts`, `johns`, `patches` | `bodies.py` | On the two short bodies shorts and long johns follow the shin, which the boot is on too, so a boot never comes up through them. Nugget's knee patches follow the thigh, up under the belly |
+| `seat` for `shorts` and `johns`, `leg` for coats | `bodies.py` | `seat` is the share that hangs from the hips: about a third in front, over three quarters behind. A coat's `leg` drops to a quarter behind. Otherwise leg holes gape and a coat's corners swing out in a crouch |
+| `playReach`, `Waving` in `Arm` | `CrewFigure.cs` | Where the hand goes. A wave is .64 of the arm's length out and .58 up, and `swing` is .14 of it either way. That stays clear of long hair on the widest head, and within reach |
 | `left`, `d` in `blep` | `heads.py` | Metres from each piece of the tongue to its tip. The last 85 mm narrow to a round end, which has to look round when it points at you |
 | `.15 * np.maximum(y, 0)` in `goggles` | `heads.py` | How much lower the bathing cap reaches behind, so it meets the short hair |
 | `brim` | `CrewFigure.cs` | True under the souwester and the captain's cap, which sit low in front. Eyebrows never rise or tilt there |
