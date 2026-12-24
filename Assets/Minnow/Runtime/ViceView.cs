@@ -132,14 +132,14 @@ namespace Minnow
                 bool me=s.Id==self.Id && s.Id!=0;           // This player.
                 if(me)own=i;
                 bool firstPerson=me && !outside,known=s.Id!=0 && s.Id==h.Id && s.Mode!=Mode.Ghost;
-                bool drinks=known && h.Can && Vices.Free(s,world.Box.Owner,world.Line.User,world.Fishing.Busy(s.Id));
+                var figure=ship.Figure(i);                  // Null for the plain box crew.
+                bool drinks=known && h.Can && Vices.Free(s,world.Box.Owner,world.Line.User,world.Fishing.Busy(s.Id)) && !(figure && figure.Busy);
                 if(drinks && !cans[i])cans[i]=BuildCan();
                 if(cans[i])cans[i].gameObject.SetActive(drinks && !firstPerson); // OwnCan shows this player's own.
                 if(drinks && !firstPerson)
                 {
                     float sip=Sip(h.Held+age);
                     var body=ship.sailors[i];
-                    var figure=ship.Figure(i);
                     if(figure)figure.Drink(cans[i],sip);
                     else
                     {

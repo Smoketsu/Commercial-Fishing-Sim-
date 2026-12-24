@@ -215,6 +215,7 @@ namespace Minnow
             playSign=shape;playReach=reach;playWay=way;playPalm=palm;
             if(grin)mood=Mood.Grin;
         }
+        public bool Busy=>playSign!=HandSign.None;               // The right hand has something else to do this frame.
         // The right hand holds can, low on its side so that the label shows, and drinks from it.
         // sip: 0 between sips, 1 with its lid at the mouth. Lasts one frame.
         public void Drink(Transform can,float sip)
