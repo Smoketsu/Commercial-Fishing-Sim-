@@ -167,7 +167,7 @@ SPECIES = {
         "full": -43.0,
         "end_start": 117.0,
         "end": 168.0,
-        "swelling": 4.7,
+        "swelling": 1.8,
         "centre": 15.0,
         "spread": 19.5,
         "stripe_start": -23.0,
@@ -265,8 +265,8 @@ SPECIES = {
         "body_width": 11.3,
         "covert_length": 30.5,
         "covert_width": 13.4,
-        "body_bump": 0.00031,
-        "wing_bump": 0.00036,
+        "body_bump": 0.00046,
+        "wing_bump": 0.00048,
         "secondary_white": 3.8,
     },
 }
@@ -320,10 +320,12 @@ class BirdMesh:
         self.materials = []
         self.detail = []
         self.smooth_faces = []
+        self.raw = []
 
     def vertex(self, p, flow=(0.0, 0.0, 0.0),
                region=(0.0, 0.0, 0.0), anatomy=None, face_space=None):
         index = len(self.vertices)
+        self.raw.append((p, flow, region, anatomy, face_space))
         self.vertices.append(tuple(c * 0.001 for c in p))
         self.flow.append(tuple(flow))
         self.region.append(tuple(region))
@@ -615,6 +617,52 @@ def close_tail(builder, ring):
             builder.face((a, b, c, d), "Body")
 
 
+# Row of the sitting profile, upper edge (degrees from the back), lower edge (degrees above the white), lift.
+FOLDED_WING = [
+    (12.6, 44, 22.0, 1.0), (13.4, 34, 12.0, 2.4), (14.6, 27, 5.0, 3.6), (16.4, 22, 2.2, 4.3), (18.6, 19, 1.6, 4.6),
+    (21.0, 17, 1.6, 4.6), (23.0, 16, 1.6, 4.5), (25.0, 15, 1.8, 4.3), (26.8, 14, 3.0, 4.0), (28.4, 13, 7.0, 3.6),
+    (30.0, 12, 15.0, 3.2), (31.4, 11, 26.0, 2.9), (32.8, 10, 42.0, 2.6), (33.5, 9, 56.0, 2.2),
+]
+
+
+def folded_wing(builder, rings, sections, first, side):
+    """A closed shell that hugs the back, so that the folded wing has a real edge and tip."""
+    def on_ring(k, angle):
+        ring, boundary = rings[k], sections[k][5]
+        n = len(ring)
+        half = [builder.raw[ring[(side * j) % n]] for j in range(n // 2 + 1)]
+        angles = [v[1][2] / 0.82 + boundary for v in half]
+        j = max(i for i in range(len(half) - 1) if i == 0 or angles[i] <= angle)
+        f = clamp((angle - angles[j]) / max(1e-6, angles[j + 1] - angles[j]))
+        return [tuple(lerp(p, q, f) for p, q in zip(u, v)) for u, v in zip(half[j], half[j + 1])]
+
+    def skin(t, angle):
+        k = min(int(t), len(rings) - 2)
+        a, b = on_ring(k, angle), on_ring(k + 1, angle)
+        return [tuple(lerp(p, q, t - k) for p, q in zip(u, v)) for u, v in zip(a, b)]
+
+    shell = []
+    for row, high, above, lift in FOLDED_WING:
+        t = first + row
+        low = lerp(sections[int(t)][5], sections[int(t) + 1][5], t - int(t)) - above
+        ring = []
+        for along, height in ((0.0, -.35), (.05, .62), (.24, 1.0), (.50, 1.06), (.76, 1.0), (.95, .72),
+                              (1.0, -.10), (.62, -.55), (.28, -.55)):
+            angle = lerp(high, low, along)
+            p, flow, region, anatomy, face_space = skin(t, angle)
+            V = mathutils.Vector
+            normal = (V(skin(t, angle + 4)[0]) - V(skin(t, angle - 4)[0])).cross(V(skin(t + .4, angle)[0]) - V(p)).normalized()
+            if normal.x * side < 0:
+                normal = -normal
+            q = V(p) + normal * lift * height
+            ring.append(builder.vertex(tuple(q), flow, (0.0, 0.0, 1.0), (abs(q.x), q.y, q.z), face_space))
+        shell.append(ring)
+    for a, b in zip(shell, shell[1:]):
+        builder.bridge(a, b, "Body")
+    builder.face(shell[0], "Body")
+    builder.face(shell[-1], "Body")
+
+
 def make_body_surface(builder, seated):
     sections = body_sections(seated)
     n = SPECIES["sitting_segments" if seated else "flight_segments"]
@@ -839,6 +887,9 @@ def make_body_surface(builder, seated):
         builder.bridge(rings[i], rings[i + 1], "Body", face_detail)
 
     close_tail(builder, rings[-1])
+    if seated:
+        for side in (1, -1):
+            folded_wing(builder, rings, sections, head_count, side)
 
 
 def body():
@@ -1362,10 +1413,10 @@ def body_feather_material():
     )
     mantle = g.mix(0.28, mantle, colour("mantle"))
     mantle = g.mix(
-        lip * 0.24, mantle, colour("feather_edge")
+        lip * 0.44, mantle, colour("feather_edge")
     )
     mantle = g.mix(
-        shadow * 0.36, mantle, colour("dark")
+        shadow * 0.52, mantle, colour("dark")
     )
 
     face_grain = g.noise(
@@ -1446,10 +1497,10 @@ def body_feather_material():
         ft, colour("feather_low"), colour("feather_mid")
     )
     fold_colour = g.mix(
-        fl * 0.25, fold_colour, colour("feather_edge")
+        fl * 0.46, fold_colour, colour("feather_edge")
     )
     fold_colour = g.mix(
-        fs * 0.33, fold_colour, colour("dark")
+        fs * 0.52, fold_colour, colour("dark")
     )
 
     primary_amount = g.step(34.0, 121.0, y)
@@ -1466,12 +1517,12 @@ def body_feather_material():
         ff, colour("feather_low"), colour("chocolate")
     )
     folded_primary = g.mix(
-        folded_shade * 0.38,
+        folded_shade * 0.58,
         folded_primary,
         colour("dark"),
     )
     folded_primary = g.mix(
-        folded_shaft * 0.21,
+        folded_shaft * 0.34,
         folded_primary,
         colour("shaft"),
     )
@@ -1618,10 +1669,10 @@ def wing_feather_material():
     )
     covert = g.mix(0.23, covert, colour("chocolate"))
     covert = g.mix(
-        lip * 0.27, covert, colour("feather_edge")
+        lip * 0.44, covert, colour("feather_edge")
     )
     covert = g.mix(
-        shadow * 0.36, covert, colour("dark")
+        shadow * 0.50, covert, colour("dark")
     )
 
     fan_drift = g.noise(
@@ -1930,7 +1981,7 @@ def build_murre():
 
         assert closed, "Open surface in " + obj.name
 
-    assert triangle_count <= 6000, (
+    assert triangle_count <= 6600, (
         "Triangle budget exceeded: " + str(triangle_count)
     )
 
