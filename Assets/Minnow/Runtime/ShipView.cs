@@ -103,6 +103,17 @@ namespace Minnow
             if(dryView && (on || !Deck.Big) && dryView.activeSelf!=(on && below))dryView.SetActive(on && below);
             if(on)heron.Draw(idle,-1,0,0,false);
         }
+        // Paints the name of the boat that sails on the one life ring that all of them share. Its own texture says Tin Minnow.
+        void NameRing()
+        {
+            MaterialPropertyBlock paint=null; // The other boat's colour texture. Null leaves the ring's own.
+            if(Deck.Big)
+            {
+                paint=new MaterialPropertyBlock();
+                paint.SetTexture("_BaseColorMap",Resources.Load<Texture2D>("LifeRing/"+Deck.Boat));
+            }
+            foreach(var part in ring.GetComponentsInChildren<Renderer>(true))part.SetPropertyBlock(paint);
+        }
         // Draws the boat that Deck says is sailing. sea: the drawn water, for the net ring.
         public void Fit(Ocean sea)
         {
@@ -141,6 +152,7 @@ namespace Minnow
             crabber?.Root.gameObject.SetActive(Deck.Boat==Boat.Northbound);
             if(dryHold)dryHold.SetActive(Deck.Boat==Boat.BlueHeron); // The Northbound's prefab brings its own sheet.
             if(dryView && !big)dryView.SetActive(false);
+            NameRing();
             for(int i=0;i<2;i++)seams[i].localPosition=Danger.Seam(i+1).U();
             bilgeLevel.localScale=Deck.Pick(new Vector3(.99f,.018f,.94f),new Vector3(4,.018f,12.2f),new Vector3(4.4f,.018f,8.4f));
             if(lampRange!=0)
