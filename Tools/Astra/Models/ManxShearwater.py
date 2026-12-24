@@ -22,12 +22,12 @@ SPECIES = {
         "white_shadow": (199, 201, 198),
         "remiges": (33, 31, 30),
         "shaft": (67, 61, 55),
-        "bill": (39, 40, 41),
-        "bill_light": (63, 64, 61),
+        "bill": (34, 34, 35),
+        "bill_light": (55, 55, 54),
         "bill_seam": (20, 20, 21),
         "nostril": (15, 15, 16),
-        "eye": (17, 14, 12),
-        "iris": (42, 32, 24),
+        "eye": (7, 6, 6),
+        "iris": (22, 16, 12),
         "foot": (139, 112, 106),
         "foot_light": (170, 139, 129),
         "foot_dark": (78, 68, 66),
@@ -89,25 +89,25 @@ SPECIES = {
 
     # Bill stations are (Y, half width, top, bottom, gape height).
     "bill": [
-        (-132.0, 4.75, 10.0, 0.35, 4.05),
-        (-135.5, 4.65,  9.9, 0.10, 3.97),
-        (-139.0, 4.10,  9.25, 0.05, 3.85),
-        (-143.0, 3.65,  8.6, 0.15, 3.75),
-        (-148.0, 3.25,  8.05, 0.25, 3.65),
-        (-153.0, 2.95,  7.75, 0.20, 3.55),
-        (-158.0, 2.72,  7.72, 0.10, 3.40),
-        (-162.0, 2.53,  7.6, -0.10, 3.1),
-        (-165.0, 2.20,  7.0, -0.75, 2.4),
-        (-167.5, 1.67,  5.6, -1.65, 1.1),
-        (-169.1, 0.90,  3.4, -2.25, -0.3),
+        (-132.0, 4.30, 9.6, 0.70, 4.05),
+        (-135.5, 4.15, 9.4, 0.75, 3.97),
+        (-139.0, 3.60, 8.9, 0.90, 3.85),
+        (-143.0, 2.95, 7.7, 1.25, 3.75),
+        (-148.0, 2.45, 6.9, 1.50, 3.65),
+        (-153.0, 2.20, 6.6, 1.60, 3.55),
+        (-158.0, 2.10, 6.65, 1.50, 3.40),
+        (-162.0, 2.00, 6.75, 1.10, 3.1),
+        (-165.0, 1.75, 6.3, 0.20, 2.4),
+        (-167.5, 1.30, 4.9, -1.10, 1.1),
+        (-169.1, 0.70, 2.9, -1.95, -0.3),
     ],
     "bill_end": (-170.0, -2.65),
     "bill_segments": 10,
     "tubes": [
-        (-136.6, 1.43, 9.10, 1.00, 0.76),
-        (-139.2, 1.40, 9.15, 1.08, 1.02),
-        (-142.1, 1.35, 8.96, 0.91, 0.86),
-        (-142.55, 1.32, 8.88, 0.55, 0.50),
+        (-136.6, 1.35, 8.62, 0.90, 0.62),
+        (-139.2, 1.30, 8.30, 0.95, 0.72),
+        (-142.1, 1.20, 7.52, 0.80, 0.62),
+        (-142.55, 1.18, 7.40, 0.48, 0.36),
     ],
     "tube_segments": 6,
 
@@ -1442,7 +1442,7 @@ def bill_material():
     colour = g.mix_colour(g.mul(seam, 0.78), colour, g.colour("bill_seam"))
     colour = g.mix_colour(g.smooth(0.38, 0.93, nostril),
                           colour, g.colour("nostril"))
-    roughness = g.add(0.355, g.mul(grain, 0.12))
+    roughness = g.add(0.60, g.mul(grain, 0.14))
     return g.finish(colour, roughness, grain, 0.000055, 0.12)
 
 
@@ -1453,7 +1453,12 @@ def eye_material():
                  g.invert(g.smooth(0.81, 0.99, radius)))
     colour = g.mix_colour(g.mul(iris, 0.60),
                           g.colour("eye"), g.colour("iris"))
-    return g.finish(colour, 0.165)
+    # a small wet shine high in front; forward is minus along
+    along, up, _ = g.attribute("feather_flow")
+    dx, dz = g.div(g.add(along, 0.26), 0.21), g.div(g.sub(up, 0.36), 0.17)
+    shine = g.invert(g.smooth(0.45, 1.15, g.add(g.mul(dx, dx), g.mul(dz, dz))))
+    colour = g.mix_colour(g.mul(shine, 0.80), colour, g.colour("white"))
+    return g.finish(colour, 0.09)
 
 
 def foot_material():
