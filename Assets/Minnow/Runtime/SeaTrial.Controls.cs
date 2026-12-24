@@ -7,7 +7,7 @@ namespace Minnow
     {
         string address="127.0.0.1",port="7777",joinPort="7777"; // Host to join, the port this player hosts on, and that host's port.
         float orbitHeight=24;
-        bool waiting,voiceSettings,menu,stats=false,jump,exterior,wasLocal=true,atHelm;
+        bool waiting,voiceSettings,menu,stats=false,jump,exterior,wasLocal=true,atHelm,riding; // wasLocal: yaw was measured from the bow in the last frame. riding: they were water skiing in it.
         float pitch,yaw,fov,sensitivity,roll,fps,eyeHeight=1.63f;
         static void Lock() {Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
         static void Unlock() {Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
@@ -126,6 +126,7 @@ namespace Minnow
             PowerInput(k,self);
             DamageInput(k,self);
             if(returnClock.Active) return;
+            if(SkiInput(self,k,mouse))return;
             if(ViceInput(self,k)) return;
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
             {
@@ -215,31 +216,41 @@ namespace Minnow
                 if (k.qKey.isPressed) cmd.Keys|=Buttons.Brace;
                 if (Mouse.current!=null && Mouse.current.rightButton.isPressed) cmd.Keys|=Buttons.Ease;
                 if (jump) cmd.Keys|=Buttons.Jump;
+                if (grab) cmd.Keys|=Buttons.Reel;
                 if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
-                if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
+                if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && latest.Get(Me).Mode!=Mode.Ski && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
                 RepairCommand(latest.Get(Me),ref cmd);
             }
-            jump=false;
+            jump=grab=false;
             Stumble(ref cmd);
             if(SlapPlanted){cmd.X=cmd.Z=0;cmd.Keys=0;} // As the host does, so a guest does not predict a step.
             return cmd;
         }
         // The horizon of the camera of sailor s aboard hull f. It leans with the boat only as far as the player's own setting.
-        Quaternion Tilt(Sailor s,Frame f)=>s.Local ? Quaternion.Slerp(Quaternion.Euler(0,f.Heading,0),f.Rotation.U(),HullTilt(s)) : Quaternion.identity;
+        Quaternion Tilt(Sailor s,Frame f)=>s.Local ? Quaternion.Slerp(Quaternion.Euler(0,f.Heading,0),f.Rotation.U(),HullTilt(s)) :
+            s.FromBow ? Quaternion.Euler(0,f.Heading,skiTilt) : Quaternion.identity;
         void CameraPose(Sailor s,Frame f)
         {
-            if (s.Local!=wasLocal)
+            if (s.FromBow!=wasLocal)
             {
-                yaw=Mathf.Repeat(yaw+(s.Local ? -f.Heading : f.Heading),360);
-                wasLocal=s.Local;
+                yaw=Mathf.Repeat(yaw+(s.FromBow ? -f.Heading : f.Heading),360);
+                wasLocal=s.FromBow;
             }
             if (s.Mode==Mode.Helm && !atHelm) yaw=pitch=0;
-            atHelm=s.Mode==Mode.Helm;
-            if (!atHelm) exterior=false;
+            if (s.Mode==Mode.Ski)
+            {
+                float swing=SkiView.Facing(s,f).eulerAngles.y-f.Heading; // From the bow to the way their rope pulls, degrees.
+                if (!riding) {yaw=Mathf.Repeat(swing,360);pitch=0;skiSwing=swing;} // Towards the boat, so A and D are the right way round.
+                if (s.Rescue==0) yaw=Mathf.Repeat(yaw+Mathf.DeltaAngle(skiSwing,swing),360); // The view turns with the rider, so the rope and hands stay in it. Not while they are reeled in: close to the boat a small step is a big turn.
+                skiSwing=swing;
+            }
+            atHelm=s.Mode==Mode.Helm;riding=s.Mode==Mode.Ski;
+            if (!atHelm && !riding) exterior=false;
             eyes.fieldOfView=fov;
             if (exterior)
             {
                 fightCamera=default;
+                if (s.Mode==Mode.Ski) {ChaseSkier(s,f);return;}
                 Vector3 focus=f.Origin.U()+Vector3.up*1.95f+Quaternion.Euler(0,f.Heading,0)*Vector3.forward*.7f;
                 float distance=Mathf.Max(14.8f,8.5f/Mathf.Sin(Mathf.Deg2Rad*fov*.5f))*Deck.Pick(1,1.7f,3); // By length.
                 eyes.transform.position=focus+Quaternion.Euler(orbitHeight,f.Heading+yaw,0)*Vector3.back*distance;

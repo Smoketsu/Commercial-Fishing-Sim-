@@ -41,17 +41,17 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=297;
+        public const ushort Protocol=307;
 #else
-        public const ushort Protocol=296;
+        public const ushort Protocol=306;
 #endif
-        public const ushort NetPracticeProtocol=298;
-        public const ushort LinePracticeProtocol=299;
-        public const ushort TestProtocol=300; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=301;
-        public const ushort HeronPracticeProtocol=302;
-        public const ushort NorthboundPracticeProtocol=303;
-        public const ushort SquidPracticeProtocol=305;
+        public const ushort NetPracticeProtocol=308;
+        public const ushort LinePracticeProtocol=309;
+        public const ushort TestProtocol=310; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=311;
+        public const ushort HeronPracticeProtocol=312;
+        public const ushort NorthboundPracticeProtocol=313;
+        public const ushort SquidPracticeProtocol=315;
 
         void Awake()
         {
@@ -94,7 +94,7 @@ namespace Minnow
         {
             if(outdated)return;                                  // Nothing was set up.
             evidence?.Dispose();
-            RemoveVices();RemoveNet();RemoveLine();RemoveSquid();RemoveIce();iceCoast?.Dispose();IceScenery.Forget();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
+            RemoveVices();RemoveSki();RemoveNet();RemoveLine();RemoveSquid();RemoveIce();iceCoast?.Dispose();IceScenery.Forget();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);if(sonarScreen)Destroy(sonarScreen);
             if (Active==this) Active=null;
 
@@ -164,7 +164,7 @@ namespace Minnow
             activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
-            RemoveVices();
+            RemoveVices();RemoveSki();
             towSeen=default;towIdle=1000;keelTick=-1;
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
@@ -279,7 +279,7 @@ namespace Minnow
                     nextReportRequest=Time.unscaledTime+1;
                 }
                 local.MoveRpc(packet);
-                if (predicted.Id!=0 && latest.DayClock>=-1 && !latest.RecoveryClock.Active) Predict(cmd);
+                if (predicted.Id!=0 && latest.DayClock>=-1 && !latest.RecoveryClock.Active) {skiFrom=predicted.Pos;Predict(cmd);}
                 PredictShip();
                 return;
             }
@@ -367,6 +367,7 @@ namespace Minnow
             Frame next=predictionHull.Advance(Motor.Dt);
             Motor.Step(ref predicted,cmd,predictionHull,next,ocean,latest.Cargo,latest.Box.Owner==predicted.Id || latest.Fishing.Hold.Carrier==predicted.Id,Rigged);
             if(predicted.Mode==Mode.Swim) predicted.Pos=InletShore.Swimmer(predicted.Pos,next,latest.DayClock>0);
+            if(predicted.Mode==Mode.Ski) Ski.Shore(ref predicted,next,latest.DayClock>0);
             predictionHull=next;
         }
         public void Accept(Snapshot snap)
@@ -415,8 +416,9 @@ namespace Minnow
                 V error=old.Pos-predicted.Pos;
                 correction=error.Length(); peak=Mathf.Max(peak,correction);
                 smoothing=correction<.65f ? smoothing+error : V.Zero;
+                skiFrom-=error; // The same step, from the corrected place.
             }
-            else smoothing=V.Zero;
+            else {smoothing=V.Zero;skiFrom=predicted.Pos;}
         }
         void LateUpdate()
         {
@@ -479,7 +481,7 @@ namespace Minnow
             ShowRegion();
             if(local!=null && latest.RecoveryClock.Active)
             {
-                fightCamera=default;vices?.Hide();
+                fightCamera=default;vices?.Hide();skiers?.Hide();
                 ClearGauges();
                 ShowReturn();
                 return;
@@ -492,7 +494,7 @@ namespace Minnow
             {
                 StartPending();
                 ClearPresence();DangerIdle();
-                ClearGauges();vices?.Hide();
+                ClearGauges();vices?.Hide();skiers?.Hide();
                 view.fish.Hide();
                 fightCamera=default;
                 if(buoyed){menuScene.Show(eyes,ocean,view,chosen);return;}
@@ -528,7 +530,9 @@ namespace Minnow
             }
             smoothing*=Mathf.Exp(-Time.deltaTime*18);
             if (smoothing.LengthSquared()>.65f*.65f) smoothing=V.Zero;
+            if(!net.IsServer && self.Mode==Mode.Ski)self.Pos=V.Lerp(skiFrom,self.Pos,Mathf.Clamp01((Time.time-Time.fixedTime)/Motor.Dt)); // Smooth between ticks.
             self.Pos+=smoothing;
+            FloatSkiers(ref self);
             // An airborne guest and the delayed render hull must use the same reference time
             // near takeoff and touchdown. At sea keep the swimmer in world space.
             if (!net.IsServer && self.Mode==Mode.Air)
@@ -570,9 +574,10 @@ namespace Minnow
             ShowIce(self);
             ShowLaunch();
             EngineeringView(stalled);
+            ShowSki(self);
             ShowVices(self);
             if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
-            else if(!SlapHands(self) && !WorkHands(self))EmptyHands(self);
+            else if(!SlapHands(self) && !WorkHands(self) && !SkiHands(self))EmptyHands(self);
             ShowOwnGloves();
             AimDrill();
         }

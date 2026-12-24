@@ -44,6 +44,8 @@ namespace Minnow
             var missing=System.Array.FindAll(GearNames,name=>!gear || !gear.Find(name));
             return missing.Length==0?null:string.Join(", ",missing);
         }
+        // Whether this scene has a detailed model. Views with simple shapes of their own ask first.
+        internal bool HasGear(string name)=>gear && gear.Find(name);
         // Copies a detailed model from the holder. name: model name. parent: what it moves with.
         // at: where its base goes. yaw: turn about the vertical, degrees.
         internal Transform AddGear(string name,Transform parent,Vector3 at,float yaw=0)
@@ -120,7 +122,7 @@ namespace Minnow
                     if(t.IsChildOf(bilgeLevel) || t.IsChildOf(ring) || t.IsChildOf(tote))return true;
                     if(gear && t.IsChildOf(gear))return true;    // The hidden originals. A copy made while they are hidden here could stay invisible.
                     if(heron!=null && t.IsChildOf(heron.Deck.parent) || crabber!=null && t.IsChildOf(crabber.Root))return true;
-                    for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || dryHold && t==dryHold.transform)return true;
+                    for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || t.name=="Water skiing" || t.name=="Beer, cigarettes and dice" || dryHold && t==dryHold.transform)return true;
                     return false;
                 }
                 small=System.Array.FindAll(hull.GetComponentsInChildren<Renderer>(true),r=>!Shared(r.transform));
@@ -357,7 +359,7 @@ namespace Minnow
         {
             var model=sailors[i];
             var frame=world.Hull;
-            var basis=s.Local ? hull.rotation : Quaternion.identity;
+            var basis=s.Local ? hull.rotation : s.FromBow ? Quaternion.Euler(0,frame.Heading,0) : Quaternion.identity;
             Vector3 pos=s.World(frame).U();
             float yaw=s.Yaw, pitch=0, roll=0;
             float height=s.Duck==1 ? 1.16f : Deck.Eye(heightTrial)+.15f;
@@ -392,6 +394,7 @@ namespace Minnow
             {
                 pitch=-17;armAngle=88;
             }
+            else if (s.Mode==Mode.Ski) SkiView.Pose(s,frame,out yaw,out pitch,out roll,out armAngle);
             else if (s.Holding) {armAngle=72;pitch=6;}
             else if (s.ShoveCooldown>19) armAngle=94;
             else if (s.Braced!=0) {pitch=9;armAngle=35;}
@@ -400,6 +403,7 @@ namespace Minnow
             var rotation=upright*Quaternion.Euler(pitch,0,roll);
             var middle=Vector3.up*(height*.5f);
             var offset=(upright*middle-rotation*middle);
+            if (s.Mode==Mode.Ski && !Ski.Down(s)) offset=Vector3.zero; // Turns about the feet, which stay on the board.
             if (s.Mode==Mode.Down || s.Mode==Mode.Held)
                 offset=Vector3.ProjectOnPlane(offset,basis*Vector3.up);
             model.localScale=new Vector3(1,height/1.78f,1);
@@ -474,6 +478,7 @@ namespace Minnow
             for(int i=0;i<sailors.Length;i++)
             {
                 var s=world.At(i); var model=sailors[i];
+                if(s.Id==me && s.Id!=0 && self.Mode==Mode.Ski)s=self; // Their own ride is ahead of the host's word, and so are its board and rope.
                 bool visible=s.Id!=0 && s.Mode!=Mode.Ghost && (s.Id!=me || showSelf);
                 model.gameObject.SetActive(visible);
                 if (!visible) continue;
