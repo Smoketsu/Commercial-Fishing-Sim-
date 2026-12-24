@@ -19,7 +19,16 @@ The game's own rules are not the cost. Outside Unity, one step of the rules take
 
 HDRP finds a height with `ProjectPointOnWaterSurface`, which runs as ordinary C#. It also has the same search as a Burst job, `WaterSimulationSearchJob`, which Unity turns into much faster machine code. `WaterSearch` runs that job for one place at a time, so nothing that asks for a height had to change. Exactness and number of steps are the same, so the waves, the boat's ride and the wake stay as they were, apart from rounding.
 
-How much it saves has not been measured in Unity yet.
+Measured on the home PC on December 24, 2026 with `SpeedSmoke`. Under way is the Tin Minnow, the average of four passes with each search in turn. Both searches were asked for about as many heights: 233 and 235 a frame in the editor, 219 and 219 in the build.
+
+| | Editor, old | Editor, new | Windows build, old | Windows build, new |
+| --- | --- | --- | --- | --- |
+| One search | 10.7 to 14.4 µs | 2.9 to 3.2 µs | 12.8 to 17.0 µs | 2.0 to 2.3 µs |
+| Whole frame under way | 21.1 ms | 19.3 ms | 11.0 ms | 8.9 ms |
+| Slowest 5% of frames begin at | 23.0 ms | 21.3 ms | 12.1 ms | 9.9 ms |
+| `LateBehaviourUpdate` | 3.7 ms | 2.5 ms | 3.8 ms | 2.2 ms |
+
+None of 1,500 heights in calm, swell or storm was more than 1 cm apart, and no search failed. The build was a development test build and its window size was not confirmed, so compare old with new only. The main thread sets the frame time there: about 8.9 ms, against 3.8 ms for the graphics card.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
