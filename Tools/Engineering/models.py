@@ -13,7 +13,8 @@ font=ImageFont.truetype(os.environ.get('BARLOW','/usr/share/fonts/truetype/artif
 ink='142327'; frame='33494a'; green='317775'; grey='96a5a1'; white='f2e9cb'; dark='0e181b'; metal='c0c7bf'; gold='e8aa42'; red='c33928'; blue='518aaa'; rubber='202829'; mint='60f8b5'; alert='ff5435'; amber='ffca50'
 def rgb(c):return np.array(list(bytes.fromhex(c)))
 def begin(name):
- global atlas,tiles,mesh,group,centers
+ global atlas,tiles,mesh,group,centers,pictures
+ pictures=0 # Dial faces painted so far in this pack. They fill the bottom quarter of the atlas.
  atlas=Image.new('RGB',(2048,2048));tiles={};mesh=defaultdict(list);centers={};part(name)
 def part(name,p=(0,0,0)):
  global group
@@ -21,7 +22,7 @@ def part(name,p=(0,0,0)):
 def tile(c,word='',fg=white):
  k=c,word,fg
  if k not in tiles:
-  idx=len(tiles);assert idx<128
+  idx=len(tiles);assert idx<96 # The rows below hold the dial faces.
   x=idx%8*256;y=idx//8*128
   noise=rng.normal(size=(128,256)); wear=gaussian_filter(noise,2.5)*8+noise*.51
   col=rgb(c)*(1+noise[:,:,None]*.048+gaussian_filter(noise,6)[:,:,None]*.8)
@@ -67,16 +68,78 @@ def case(w,h,c):
    x=s*(.09+j*.078)
    pipe((x,-h/2-.45,-.1),(x,-h/2,-.1),.021,rubber)
    for k in range(3):pipe((x,-h/2-.025*(k+1),-.1),(x,-h/2-.025*k,-.1),.03,[ink,metal,gold][k],8)
-def gauge(x,y,r,cap,scale):
- base=group
- for i,(size,color) in enumerate([(1,dark),(.95,metal),(.89,ink),(.82,white)]):disc(x,y,.012+.006*i,r*size,.008,color,48)
- for j in range(31):
-  a=120-j*8; ang=radians(a);l=r*(.14 if j%5==0 else .075)
-  box(x-r*.70*sin(ang),y+r*.70*cos(ang),.033,r*.021,l,.002,red if j>=24 else ink,a)
- label(x,y-r*.32,.035,r*1.01,.223*r,cap,white,ink)
- for j,s in enumerate(scale):
-  a=radians(120-240*j/(len(scale)-1));label(x-r*.51*sin(a),y+r*.51*cos(a),.035,.083*r*len(s)+.048*r,r*.155,s,white,ink)
- part(cap,(x,y,.04));box(x,y+r*.27,.041,r*.039,r*1.01,.004,red);disc(x,y,.049,r*.089,.009,ink,12);part(base)
+def picture(img):
+ """Put a 512 pixel picture in the bottom row of the atlas. Returns its corners in the order face() uses."""
+ global pictures
+ x=pictures*512;pictures+=1
+ assert x<2048
+ atlas.paste(img,(x,1536))
+ return np.array([(x+2,2046),(x+510,2046),(x+510,1538),(x+2,1538)])/2048
+def dialface(cap,unit,scale,green,red_from):
+ """Paint one instrument face, 512 pixels wide, drawn four times larger and shrunk.
+ cap: its name. unit: the small word above the name. scale: numbers on the main marks, left to right.
+ green: start and end of the good range, or None. red_from: start of the bad range, or None. Both from 0 to 1."""
+ # n: working width. m: middle. im, d: picture and brush. age: this face's own scatter, so the packs' paint keeps its order.
+ n=2048;m=n/2;im=Image.new('RGB',(n,n),(17,18,18));d=ImageDraw.Draw(im);age=np.random.default_rng(len(cap)*31+len(scale))
+ pale=(221,216,196)                                    # Aged white of the print.
+ write=lambda size:ImageFont.truetype(font.path,size)   # The lettering at a height in working pixels.
+ def spot(t,r):a=radians(210-240*t);return m+r*m*cos(a),m-r*m*sin(a) # Place at t along the scale, r of the radius out.
+ for part_of,colour in ((green,(62,122,70)),((red_from,1) if red_from is not None else None,(176,48,32))):
+  if part_of:d.arc((m*.10,m*.10,n-m*.10,n-m*.10),150+240*part_of[0],150+240*part_of[1],colour,int(m*.045))
+ steps=(len(scale)-1)*(10 if len(scale)<6 else 5 if len(scale)<7 else 4)      # Small marks on the whole scale.
+ for j in range(steps+1):
+  main=j%(steps//(len(scale)-1))==0;half=not main and j%5==0
+  d.line([spot(j/steps,.845),spot(j/steps,.70 if main else .76 if half else .79)],pale,int(m*(.030 if main else .012)))
+ for j,word in enumerate(scale):d.text(spot(j/(len(scale)-1),.545),word,pale,write(int(m*.215)),anchor='mm')
+ d.text((m,m*1.36),unit,pale,write(int(m*.13)),anchor='mm')
+ d.text((m,m*1.60),cap,pale,write(int(m*.20)),anchor='mm')
+ im=np.asarray(im.resize((512,512),Image.Resampling.LANCZOS)).astype(float)
+ # far: distance from the middle, 1 at the rim. dust: how much lies there, mostly at the lower edge where the damp dries.
+ y,x=np.mgrid[-1:1:512j,-1:1:512j];far=np.hypot(x,y)
+ cloud=gaussian_filter(age.normal(size=(512,512)),9)*16
+ dust=np.clip((far-.80)*2.1+(y*.10)+cloud*.10,0,.42)*(far>.55)+np.clip(cloud*.025,0,.05)
+ im=im*(1-dust[:,:,None])+np.array([112,101,80])*dust[:,:,None]
+ im*=np.clip((1.0-far)*9,.12,1)[:,:,None]               # The rim's shade on the face.
+ return Image.fromarray(np.uint8(im.clip(0,255)))
+def lathe(x,y,profile,uv,n=56):
+ """Turn a profile about an axis along z, with smooth shading. profile: (radius,z) from the outside in. uv: one atlas point per ring."""
+ q=np.array(profile,dtype=float);slope=np.gradient(q,axis=0)
+ for i in range(n):
+  a,b=2*pi*i/n,2*pi*(i+1)/n
+  for j in range(len(q)-1):
+   def at(k,t):
+    nr,nz=-slope[k][1],slope[k][0];l=-np.hypot(nr,nz) # Outward normal of the profile, for rings listed from outside in.
+    return (*(np.array([x+q[k][0]*cos(t),y+q[k][0]*sin(t),q[k][1]])-centers[group]),nr/l*cos(t),nr/l*sin(t),nz/l,*uv[k])
+   for k,t in ((j,a),(j,b),(j+1,b),(j,a),(j+1,b),(j+1,a)):mesh[group].append(at(k,t))
+def gauge(x,y,r,cap,scale,unit='',green=None,red_from=None):
+ """A round instrument like those on small workboats. x, y: its middle on the panel. r: radius of the rim, m.
+ The face lies .008 m behind the rim, which has a dark ring inside. The needle is the part named cap and turns in Unity.
+ All faces of a pack go in the part "glass" and all rims in "rim", which EngineeringKit gives their own shine."""
+ base=group;deep=.010                                   # deep: height of the face above the panel, m.
+ middle=lambda c:tile(c).mean(axis=0)                   # One plain point of a colour, away from its worn edges.
+ dull,bright,black=middle('5d605b'),middle('a9aca4'),middle('0b0c0c')
+ disc(x,y,.004,r*1.07,.006,rubber,40)                    # Gasket on the panel.
+ if 'rim' not in centers:centers['rim']=centers['glass']=np.zeros(3)
+ part_name=lambda name:globals().__setitem__('group',name)
+ part_name('rim')
+ lathe(x,y,[(r,.002),(r,deep+.003),(r*.985,deep+.0065),(r*.96,deep+.008),(r*.93,deep+.0075),(r*.915,deep+.006)],[dull,dull,bright,bright,bright,dull])
+ part_name(base)
+ lathe(x,y,[(r*.915,deep+.006),(r*.905,deep+.003),(r*.89,deep)],[black]*3)
+ part_name('glass')
+ uv=picture(dialface(cap,unit or cap,scale,green,red_from));w=r*.90;n=48
+ for i in range(n):                                     # The face: a round of the square picture.
+  for q in ((0,0),(cos(2*pi*i/n),sin(2*pi*i/n)),(cos(2*pi*(i+1)/n),sin(2*pi*(i+1)/n))):
+   mesh['glass'].append((x+q[0]*w,y+q[1]*w,deep,0,0,1,*(uv[0]+(uv[2]-uv[0])*(np.array(q)+1)/2)))
+ # The needle points up at rest. Its pale blade narrows to an orange-red tip, with a short tail and a black cap.
+ part(cap,(x,y,deep+.003));z=deep+.003
+ pale,tip=middle('ddd6c0'),middle('d9481f')
+ def blade(rings,at):                                   # rings: (half width, distance out). at: atlas point of its colour.
+  for (a,u),(b,v) in zip(rings,rings[1:]):
+   q=[(x-a,y+u,z),(x+a,y+u,z),(x+b,y+v,z),(x-b,y+v,z)]
+   for i in (0,1,2,0,2,3):mesh[group].append((*(np.array(q[i])-centers[group]),0,0,1,*at))
+ blade([(r*.034,-r*.20),(r*.030,0),(r*.017,r*.52)],pale);blade([(r*.017,r*.52),(r*.004,r*.75)],tip)
+ lathe(x,y,[(r*.085,z-.002),(r*.085,z+.002),(r*.06,z+.0035),(0,z+.004)],[black]*4,20)
+ part(base)
 def lamp(x,y,name,col=mint,r=.023):
  b=group;disc(x,y,.013,r*1.32,.014,ink);disc(x,y,.02,r,.009,rubber)
  part(name,(x,y,.021));disc(x,y,.027,r,.007,col,16);disc(x-.25*r,y+.27*r,.028,.29*r,.002,white,10);part(b)
@@ -85,6 +148,8 @@ def control(x,y,text,col=gold,r=.033):
  disc(x,y,.06,r,.032,col);disc(x,y,.062,r*.85,.003,col)
  label(x,y-.071,.004,min(.177,.023*len(text)+.024),.036,text)
 def end(file):
+ # PACKS: names to write, such as Board,Service. Empty writes all. The others keep their committed scuffs.
+ if os.environ.get('PACKS') and file not in os.environ['PACKS'].split(','):return
  with (root/(file+'.bytes')).open('wb') as f:
   mem=io.BytesIO();atlas.save(mem,'PNG');raw=mem.getvalue()
   f.write(struct.pack('<ii',len(raw),len(mesh)));f.write(raw)
@@ -93,7 +158,7 @@ def end(file):
  print(file,len(mesh),sum(map(len,mesh.values()))//3)
 begin('Board');case(1.32,1.08,green)
 box(0,.455,.005,1.19,.105,.014,ink);label(-.182,.457,.015,.755,.073,'BLUE HERON   /   AUXILIARY');label(.419,.457,.015,.308,.069,'MSB  06',gold,ink)
-gauge(-.394,.193,.191,'DEMAND','02468');gauge(0,.193,.191,'BUS LOAD','0123456');gauge(.394,.193,.191,'BILGE',['0','25','50','75','100'])
+gauge(-.394,.193,.150,'DEMAND','02468','UNITS');gauge(0,.193,.150,'BUS LOAD','0123456','UNITS',red_from=5/6);gauge(.394,.193,.150,'BILGE',['0','25','50','75','100'],'%',red_from=.75)
 for i,(title,n) in enumerate(zip(['WINCH','SORT','CUT','ICE','PUMP'],[2,1,2,1,2])):
  x=(i-2)*.23
  box(x,-.16,.014,.213,.236,.028,frame);label(x,-.079,.031,.184,.045,title+'  '+str(n))
@@ -115,7 +180,8 @@ begin('Service')
 box(0,0,-.021,.95,.402,.026,dark);box(0,0,-.007,.93,.39,.014,frame)
 for x in [-.445,.445]:
  for y in [-.171,.171]:bolt(x,y,0)
-gauge(-.286,.005,.153,'HEAT',['0','25','50','75','100']);gauge(.288,.005,.153,'WATER',['0','25','50','75','100'])
+# Both numbers run from 0 to 100 in the game. Heat makes the engine labour from 53 up (EngineeringView in the game).
+gauge(-.300,.050,.098,'HEAT',['0','25','50','75','100'],'%',(.10,.53),.70);gauge(.300,.050,.098,'WATER',['0','25','50','75','100'],'%',None,.75)
 disc(0,.026,.013,.133,.014,metal,32);disc(0,.026,.016,.119,.008,gold,32);disc(0,.026,.02,.11,.006,ink,32)
 for j in range(-5,6):
  d=(.104**2-(j*.018)**2)**.5
@@ -145,8 +211,8 @@ part('hook',(0,.026,.05))
 pipe((0,.004,.072),(0,.118,.072),.006,metal,10);pipe((0,.118,.072),(0,.128,.05),.006,metal,10);pipe((0,.128,.05),(0,.108,.04),.0055,metal,10)
 pipe((0,.026,.066),(0,.026,.15),.008,metal,10);pipe((-.045,.026,.15),(.045,.026,.15),.012,red,12)
 part('Service');label(0,-.141,.005,.222,.042,'SEA STRAINER')
-for x,title,key in [(-.315,'TEMP','hot'),(.202,'PORT','port'),(.294,'PUMP','pump'),(.386,'STBD','star')]:
- lamp(x,-.148,key,mint if key=='pump' else amber,.014);label(x,-.18,.005,.072,.019,title)
+for x,title,key in [(-.300,'TEMP','hot'),(.208,'PORT','port'),(.300,'PUMP','pump'),(.392,'STBD','star')]:
+ lamp(x,-.105,key,mint if key=='pump' else amber,.014);label(x,-.148,.005,.072,.024,title)
 end('Service')
 begin('Line');case(1.31,.89,grey)
 label(-.12,.359,.004,.852,.087,'02   /   CUTTING LINE')
