@@ -255,6 +255,16 @@ def seen(body, eyes, tree=None):
     return result
 
 
+def bounds(body):
+    """The lowest and the highest corner of body, in metres."""
+    import numpy as np
+    from mathutils import Vector
+    points = np.empty(len(body.data.vertices) * 3, dtype=np.float32)
+    body.data.vertices.foreach_get("co", points)
+    points = points.reshape(-1, 3)
+    return Vector(points.min(0).tolist()), Vector(points.max(0).tolist())
+
+
 def drop_hidden(body, eyes):
     """Delete the faces nobody can see, and give the ones that are hardly seen less of the texture. eyes: see seen().
 
@@ -495,10 +505,7 @@ def main(script, folder, name, budget, size):
     tris = len(body.data.loop_triangles)
     if tris > budget:
         raise ValueError(f"{tris} triangles is over the budget of {budget}")
-    points = np.empty(len(body.data.vertices) * 3, dtype=np.float32)
-    body.data.vertices.foreach_get("co", points)
-    points = points.reshape(-1, 3)
-    low, high = Vector(points.min(0).tolist()), Vector(points.max(0).tolist())  # bounds in metres
+    low, high = bounds(body)
     if not all(map(math.isfinite, (*low, *high))) or (high - low).length < .001:
         raise ValueError("the geometry has no usable size")
 
@@ -507,6 +514,7 @@ def main(script, folder, name, budget, size):
         print("Hidden surface taken away: %.0f m2" % drop_hidden(body, told["EYES"]))
         body.data.calc_loop_triangles()
         tris = len(body.data.loop_triangles)
+        low, high = bounds(body)
     used = unwrap(body, size)
 
     scene.render.engine, scene.cycles.device = "CYCLES", "CPU"
