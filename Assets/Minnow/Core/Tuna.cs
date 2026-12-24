@@ -172,6 +172,27 @@ namespace Minnow
         static bool Near(V a,V b,float reach)=>Flat(a-b).Length()<=reach;
         /// <summary>Where it swims alongside, hull metres. n: socket of its rod. tick: any steady clock.</summary>
         public static V Alongside(int n,int tick)=>new V(Side(n)*3.1f,-1.05f,-3+1.6f*MathF.Sin(tick*.014f));
+        public const int Behind=30;           // How far back a throw may count, ticks: the delay both ways, the wait for the next message and the eased drawing. Trial.
+        /// <summary>Metres by which a throw misses the shoulder, at the closest of the places it had in the last Behind ticks. A guest throws at what they see, which is late.
+        /// n: socket of its rod. tick: the clock now. eye: where it is thrown from, hull metres. look: its direction, length 1.</summary>
+        public static float Miss(int n,int tick,V eye,V look)
+        {
+            float best=float.MaxValue;
+            for(int t=tick-Behind;t<=tick;t++)
+            {
+                V d=Shoulder(Alongside(n,t))-eye;float along=V.Dot(look,d); // Metres to where it passes closest.
+                if(along>0 && along<6)best=MathF.Min(best,(d-look*along).Length());
+            }
+            return best;
+        }
+        /// <summary>Middle of a fish that comes in tail first, back up, over the stern sill between the ladder's posts. Hull metres.
+        /// up: 0 its tail is at the sill, 1 it is aboard. tilt: degrees its nose hangs down.</summary>
+        public static V Slide(float up,out float tilt)
+        {
+            tilt=40*(1-up);
+            float a=tilt*.017453293f,past=1.3f-1.9f*up; // Tilt in radians, and metres its middle is still behind the sill.
+            return new V(0,.28f,-5.6f)-new V(0,MathF.Sin(a),MathF.Cos(a))*past;
+        }
         /// <summary>Where a held fish lies, hull metres.</summary>
         public static V Held(int n)=>new V(Side(n)*2.85f,-.95f,-3.2f);
         /// <summary>The harpoon belongs here, behind the fin on its side. fish: its middle, hull metres.</summary>
@@ -386,9 +407,8 @@ namespace Minnow
             if(Flight>0 || f.Stage!=TunaStage.Side)return;
             Throws++;
             float yaw=c.Yaw*.017453293f,pitch=c.Pitch*.017453293f;
-            V look=new V(MathF.Sin(yaw)*MathF.Cos(pitch),-MathF.Sin(pitch),MathF.Cos(yaw)*MathF.Cos(pitch)),d=Shoulder(f.At)-(s.Pos+V.UnitY*(s.Duck==0?1.57f:1.03f));
-            float along=V.Dot(look,d);                    // Metres to where it passes closest.
-            if(along>0 && along<6 && (d-look*along).Length()<=Aim)
+            V look=new V(MathF.Sin(yaw)*MathF.Cos(pitch),-MathF.Sin(pitch),MathF.Cos(yaw)*MathF.Cos(pitch));
+            if(Miss(f.Rod,day.Tick,s.Pos+V.UnitY*(s.Duck==0?1.57f:1.03f),look)<=Aim)
             {
                 Hits++;f.Stage=TunaStage.Dart;f.At=Held(f.Rod);f.Strain=0;Harpooner=0;At(f.Rod).Owner=0;
                 Credit(s.Id,Contribution.Fish);

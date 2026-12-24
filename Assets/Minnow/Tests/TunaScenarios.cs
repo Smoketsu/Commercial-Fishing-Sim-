@@ -188,6 +188,24 @@ namespace Minnow
             float side=a.Rig.Hooked.Rod==TunaRig.First?-1:1;V rail=new V(side*1.6f,0,TunaRig.Held(a.Rig.Hooked.Rod).Z);
             a.Stand(0,rail);a.Keys[0].Yaw=side*90;a.Keys[0].Pitch=5;a.Keys[0].Keys=Buttons.Reel;a.Run(1);
             Check(a.Rig.Throws==1 && a.Rig.Hits==0 && a.Rig.Flight>0,"over its back");
+            // A guest sees the fish late. A throw at what they saw half a second ago counts, wherever it swims. One at two seconds ago does not.
+            foreach(int n in new[]{TunaRig.First,TunaRig.Second})for(int tick=0;tick<900;tick++)
+            {
+                V eye=new V((n==TunaRig.First?-1:1)*1.6f,1.57f,-3);
+                V Look(int ago)=>V.Normalize(TunaRig.Shoulder(TunaRig.Alongside(n,tick-ago))-eye);
+                Check(TunaRig.Miss(n,tick,eye,Look(0))<.01f && TunaRig.Miss(n,tick,eye,Look(25))<.01f,"a throw at the fish on screen");
+                if(MathF.Cos((tick-50)*.014f)>.9f)Check(TunaRig.Miss(n,tick,eye,Look(100))>TunaRig.Aim,"long gone");
+            }
+            // On the way in it stays above the sill.
+            for(int i=0;i<=20;i++)
+            {
+                V middle=TunaRig.Slide(i*.05f,out float tilt);
+                for(float t=-1.2f;t<=1.2f;t+=.05f)           // Along the fish, metres toward its nose.
+                {
+                    V p=middle-new V(0,MathF.Sin(tilt*.017453293f),MathF.Cos(tilt*.017453293f))*t;
+                    Check(p.X==0 && (p.Z<-5.8f || p.Y>.1f),"clear of the posts and the sill");
+                }
+            }
             Check(!a.Rig.Request(2,TunaAct.Gaff,-1),"no gaff before the harpoon");
             a.Script=TunaCrew();a.Until(()=>a.Rig.Hits==1,TunaRig.SideTicks,"a hit");a.Script=null;
             a.Stand(0,rail);Check(a.Rig.Request(1,TunaAct.Gaff,-1) && !a.Rig.Request(1,TunaAct.Rope,-1),"the one with the gaff has no free hand");

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Minnow.Icing;
 using UnityEngine;
 using Object=UnityEngine.Object;
 
@@ -21,12 +22,14 @@ namespace Minnow
         readonly Transform[] lines=new Transform[2],balloons=new Transform[2]; // One of each for the port and the starboard rod.
         readonly Transform harpoon,gaff,rope; // rope: harpoon line first, tail rope later.
         readonly Transform[] bits=new Transform[Pieces],lumps=new Transform[TunaRig.Packs],loads=new Transform[6]; // Bait in the water, ice on the fish on deck, and ice in each crew slot's arms.
+        readonly List<Mesh> heaps=new List<Mesh>(); // Two shapes of a load of crushed ice. Destroyed with the view.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
-        readonly Vector3[] grips=new Vector3[2]; // Left and right hand of whoever winds, world metres.
+        readonly Vector3[] grips=new Vector3[2]; // Left and right hand of whoever winds, or of this player on their ice tray, world metres.
         Vector3 place;                      // Where the fish is on screen, hull metres. Eased, because guests hear of it ten times a second.
         TunaStage shown;                    // Stage drawn last.
         public bool Held {get;private set;} // Somebody winds the rod.
-        /// <summary>Where a hand of the angler is, world metres. side: 0 left, 1 right.</summary>
+        public bool Tray {get;private set;} // This player carries a tray of ice.
+        /// <summary>Where a hand of the angler or the ice carrier is, world metres. side: 0 left, 1 right.</summary>
         public Vector3 Grip(int side)=>grips[side];
 
         public TunaView(ShipView ship)
@@ -38,14 +41,15 @@ namespace Minnow
             Material Paint(string name,Color tint,float metal=.1f)=>NetRigView.Paint(paints,lit,name,tint,metal);
             Material cord=Paint("Tuna line",new Color(.8f,.85f,.8f),0),twine=Paint("Tail rope",new Color(.82f,.68f,.3f),0),
                 steel=Paint("Harpoon",new Color(.55f,.6f,.62f),.7f),rubber=Paint("Balloon",new Color(.95f,.25f,.08f),0),
-                bait=Paint("Cut herring",new Color(.7f,.62f,.6f),0),white=Paint("Ice",new Color(.86f,.93f,.97f),0);
+                bait=Paint("Cut herring",new Color(.7f,.62f,.6f),0),ice=Paint("Broken ice",new Color(.76f,.85f,.9f),0);
+            for(int i=0;i<2;i++)heaps.Add(Heap(i));
             view.AddGear("LineTub",root,TunaRig.Tub.U());
             fish=Body("Tuna");
             for(int i=0;i<packed.Length;i++)
             {
                 packed[i]=NetRigView.Group(root,"Packed tuna "+(i+1),Beds[i]);
                 var body=Body("Tuna");body.SetParent(packed[i],false);body.localRotation=Quaternion.Euler(0,0,90); // On its side.
-                for(int k=0;k<4;k++)NetRigView.Part(packed[i],PrimitiveType.Sphere,white,new Vector3(.05f*(k%2),.2f,-.75f+.5f*k),new Vector3(.62f,.3f,.6f));
+                for(int k=0;k<4;k++)BoatIceView.Shape(packed[i],heaps[k%2],ice).localPosition=new Vector3(.05f*(k%2),.2f,-.75f+.5f*k);
             }
             for(int k=0;k<2;k++)
             {
@@ -55,8 +59,38 @@ namespace Minnow
             harpoon=NetRigView.Pipe(root,steel,-Z,Z,.016f);gaff=NetRigView.Pipe(root,steel,-Z,Z,.014f);
             rope=NetRigView.Part(root,PrimitiveType.Cylinder,twine,Vector3.zero,Vector3.one);
             for(int i=0;i<bits.Length;i++)bits[i]=NetRigView.Part(root,PrimitiveType.Cube,bait,Vector3.zero,new Vector3(.07f,.03f,.05f));
-            for(int i=0;i<lumps.Length;i++)lumps[i]=NetRigView.Part(root,PrimitiveType.Sphere,white,TunaRig.Bed.U()+new Vector3(0,.25f,-.75f+.5f*i),new Vector3(.62f,.3f,.6f));
-            for(int i=0;i<6;i++)loads[i]=NetRigView.Part(root,PrimitiveType.Cube,white,Vector3.zero,new Vector3(.38f,.2f,.3f));
+            for(int i=0;i<lumps.Length;i++){lumps[i]=BoatIceView.Shape(root,heaps[i%2],ice);lumps[i].localPosition=TunaRig.Bed.U()+new Vector3(0,.25f,-.75f+.5f*i);}
+            for(int i=0;i<6;i++)loads[i]=IceTray();
+        }
+        // A copy of the fish tray with its ice, without its lid and its fish.
+        Transform IceTray()
+        {
+            var from=view.fish.crate;                           // The tray of the rod fishing.
+            var t=Object.Instantiate(from.gameObject,root).transform;t.name="Tray of ice";
+            t.GetChild(view.fish.ice.GetSiblingIndex()).gameObject.SetActive(true);
+            t.GetChild(view.fish.contents.GetSiblingIndex()).gameObject.SetActive(false);
+            foreach(var x in view.fish.batch)t.GetChild(x.GetSiblingIndex()).gameObject.SetActive(false);
+            return t;
+        }
+        // One load of crushed ice over the back of a fish: broken pieces in an arch across it. seed: which of the shapes.
+        static Mesh Heap(int seed)
+        {
+            const int count=120;                                // Pieces.
+            var dice=new System.Random(300+seed);
+            float R()=>(float)dice.NextDouble();
+            var points=new List<Vector3>();
+            for(int i=0;i<count;i++)
+            {
+                float round=(-20+220*R())*Mathf.Deg2Rad,far=.9f+.25f*R(),size=.06f+.07f*R(); // Place on the arch, how far out, and metres across.
+                var at=new Vector3(.29f*far*Mathf.Cos(round),.18f*far*Mathf.Sin(round),.6f*(R()-.5f));
+                var turn=Quaternion.Euler(360*R(),360*R(),360*R());
+                foreach(var p in IceCrust.Shard(i%5))points.Add(at+turn*p.U()*size);
+            }
+            var ids=new int[points.Count];
+            for(int i=0;i<ids.Length;i++)ids[i]=i;
+            var mesh=new Mesh{name="Crushed ice"};
+            mesh.SetVertices(points);mesh.triangles=ids;mesh.RecalculateNormals();mesh.RecalculateBounds();
+            return mesh;
         }
         // One tuna in a group of its own. LooseTuna lies on its side with its back toward -X, PackingMackerel with its back toward +X.
         Transform Body(string name)
@@ -79,6 +113,7 @@ namespace Minnow
             Rods(true);
             if(root)Object.Destroy(root.gameObject);
             foreach(var m in paints)Object.Destroy(m);
+            foreach(var m in heaps)Object.Destroy(m);
         }
         static void On(Transform t,bool on){if(t.gameObject.activeSelf!=on)t.gameObject.SetActive(on);}
         // Lays a cylinder between two world points. thick: its width, metres.
@@ -90,17 +125,18 @@ namespace Minnow
         // s: gear state. world: blended crew. me: this player's id. eye: their camera. ocean: the drawn sea.
         public void Show(TunaState s,in Snapshot world,ulong me,Transform eye,Ocean ocean)
         {
-            Rods(false);Held=false;
+            Rods(false);Held=Tray=false;
             float Sea(Vector3 at)=>ocean.DisplayHeight(at.N()); // Height of the water at a world place.
             float side=s.Corner==0?-1:1;                        // Side of the boat the fish is on.
             bool alongside=s.Stage>TunaStage.Circle;
             // The fish. Far off it is too deep to see.
             On(fish,s.Stage>=TunaStage.Circle);
             float up=s.Need==0?0:s.Pulls/(float)s.Need;         // How far it has been hauled in.
+            var slide=TunaRig.Slide(up,out float tilt).U();     // Its middle on the way in, and how far its nose hangs down.
             Vector3 to=s.Stage switch
             {
                 TunaStage.Circle=>new Vector3(side*1.6f+3.2f*Mathf.Cos(Time.time*1.05f),-1-s.Deep,-5+3.2f*Mathf.Sin(Time.time*1.05f)),
-                TunaStage.Roped when s.Pulls>0=>Vector3.Lerp(new Vector3(0,-1,-7.6f),new Vector3(0,.25f,-5),up),
+                TunaStage.Roped when s.Pulls>0=>slide,
                 TunaStage.Deck=>TunaRig.Bed.U()+Y*.25f,
                 _=>s.At.U()
             };
@@ -110,7 +146,7 @@ namespace Minnow
             {
                 TunaStage.Circle=>Quaternion.Euler(0,-Time.time*1.05f*Mathf.Rad2Deg,0),
                 TunaStage.Dart or TunaStage.Gaffed=>Quaternion.Euler(0,0,-side*50), // Rolled on its side at the rail.
-                TunaStage.Roped when s.Pulls>0=>Quaternion.Euler(-20*(1-up),180,90),  // Tail first through the gate.
+                TunaStage.Roped when s.Pulls>0=>Quaternion.Euler(tilt,180,0), // Tail first and back up, so it fits between the posts.
                 TunaStage.Deck=>Quaternion.Euler(0,0,90),
                 TunaStage.Roped=>Quaternion.Euler(0,180,0),
                 _=>Quaternion.Euler(0,5*Mathf.Sin(Time.time*5),0)
@@ -173,8 +209,13 @@ namespace Minnow
             {
                 bool full=s.HasIce(seat) && world.At(seat).Id!=0;On(loads[seat],full);
                 if(!full)continue;
-                if(world.At(seat).Id==me)loads[seat].SetPositionAndRotation(eye.TransformPoint(new Vector3(0,-.45f,.7f)),eye.rotation);
-                else loads[seat].SetPositionAndRotation(hull.TransformPoint(world.At(seat).Pos.U())+hull.rotation*Quaternion.Euler(0,world.At(seat).Yaw,0)*new Vector3(0,1.02f,.42f),hull.rotation*Quaternion.Euler(0,world.At(seat).Yaw,0));
+                var who=world.At(seat);bool mine=who.Id==me;
+                var facing=mine?Quaternion.LookRotation(Vector3.ProjectOnPlane(eye.forward,hull.up),hull.up):hull.rotation*Quaternion.Euler(0,who.Yaw,0);
+                // Others hold it at the waist like a tray of fish. This player's own is a little higher, or it is out of view.
+                loads[seat].SetPositionAndRotation(mine?eye.position+facing*new Vector3(0,-.5f,.75f):hull.TransformPoint(who.Pos.U())+facing*new Vector3(0,who.Height-.73f,.56f),facing);
+                Vector3 left=loads[seat].TransformPoint(new Vector3(-.29f,0,-.1f)),right=loads[seat].TransformPoint(new Vector3(.29f,0,-.1f)); // Hands on its sides.
+                if(mine){Tray=true;grips[0]=left;grips[1]=right;}
+                else view.ReachRod(seat,left,right);
             }
         }
         // Where a crew slot holds a pole, and the way it points. World metres. False when nobody is there.

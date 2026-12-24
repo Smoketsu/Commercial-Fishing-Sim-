@@ -2,7 +2,7 @@
 
 A day trip in Gull Inlet on Tin Minnow. The crew baits the water, hooks one giant bluefin, follows it with the boat, and brings it aboard together. The gear comes with the boat, so there is nothing to buy.
 
-**Status:** the rules pass the portable checks outside Unity, and the drawing code compiles against Unity's own modules. It has not run in Unity and nobody has played it. The fish and the gear are stand-ins until their models are done. Every number marked trial is a first guess.
+**Status:** scripts with two players caught, landed and packed a tuna in Unity in version 21. The fixes after that run have not run in Unity, and nobody has played it. The fish and the gear are stand-ins until their models are done. Every number marked trial is a first guess.
 
 ## How to play it
 
@@ -83,6 +83,8 @@ Grounds and rules, in [Tuna.cs](../Assets/Minnow/Core/Tuna.cs):
 | `CrossTicks` | 500 | Ticks to bring the other line in. Trial |
 | `TurnTicks`, `TurnGap` | 300, 9 | Ticks of one circle under the boat, and between two turns of the handle |
 | `SideTicks`, `Aim`, `RetrieveTicks` | 1300, .45 m, 125 | How long it stays alongside, how near its shoulder the harpoon must pass, and ticks to get a missed one back |
+| `Behind`, `Miss(n, tick, eye, look)` | 30 ticks | How long after a fish was somewhere a throw at that place still counts, because a guest sees it late, and the metres by which a throw misses. `n`: rod socket, `tick`: the clock, `eye` and `look`: from where and which way it is thrown. Trial |
+| `Slide(up, tilt)` | sill at z −5.6, 40° | Where the fish is on its way in through the stern gate. `up`: 0 to 1, `tilt`: how far its nose hangs down |
 | `Alone` | 400 | Ticks after which the one with the gaff can also rope the tail |
 | `BleedTicks`, `TowLeast`, `TowMost` | 3000, 1, 6 kn | Ticks to bleed out lying still, and the speeds at which it takes a third |
 | `HaulKnots`, `KilosAPull` | 3 kn, 6 | Fastest boat it can be hauled aboard, and kilograms for each pull |
@@ -118,6 +120,9 @@ Screen and network:
 | `Way(at)`, `AloneAboard` | SeaTrial.Tuna.cs | The fish's side of the boat in words, and whether nobody else is aboard |
 | `OwnGear` | SeaTrial.Payday.cs | The signed contract is for squid or tuna, whose gear comes with the boat, so there is no kit to pick |
 | `TunaView` | TunaView.cs | Draws it all. `Bend` 9° is the bend of each rod joint at full strain, `Pieces` 16 the bits of bait in a full slick |
+| `Heap(seed)`, `heaps`, `count` = 120 | TunaView.cs | A load of crushed ice on the fish, from the broken pieces of Ice Strait. `seed`: which of the two shapes. `count`: pieces in it |
+| `IceTray`, `loads`, `Tray`, `grips` | TunaView.cs | The fish tray filled with ice, one for each crew member, whether this player carries one, and where their hands hold it |
+| `tray` | SeaTrial.Squid.cs, `LineHands` | This player's hands are on their tray of ice |
 | `LooseTuna` | BoatBuilder.cs | The stand-in fish: a painted mackerel, 6 times as long |
 | `MenuFish-Tuna.png` | Runtime/Resources | The picture on job slips, from the same mackerel |
 
@@ -144,7 +149,9 @@ She was above 1.5 knots for at most .01% of the time, so the rules use her speed
 ## Still to see in Unity
 
 - **At anchor in waves:** the bait builds up, and the tuna stays beside the boat.
-- A guest with a slow connection throws the harpoon. The fish moves up to 1 m/s and the aim allows .45 m.
+- A guest with a slow connection throws the harpoon at the fish on their screen, and it holds. In version 21 two of three such throws missed.
+- The tray of ice in the hands, on this screen and on a crewmate, and the crushed ice on the fish.
+- The fish on its way in, between the red ladder posts.
 - Two players swap on the rod, and the whole crew pulls on the tail rope.
 - The price in the report at the end of the day.
 - At the dock with a tuna tied alongside: the warning, the sell prompt, and hauling it aboard there.

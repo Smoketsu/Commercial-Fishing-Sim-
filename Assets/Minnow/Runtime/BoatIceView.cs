@@ -90,7 +90,7 @@ namespace Minnow
             t.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;return t;
         }
         Mesh Keep(string name){var m=new Mesh{name=name};meshes.Add(m);return m;}
-        static Transform Shape(Transform parent,Mesh mesh,params Material[] paint)
+        internal static Transform Shape(Transform parent,Mesh mesh,params Material[] paint)
         {
             var t=NetRigView.Group(parent,mesh.name,Vector3.zero);
             t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
