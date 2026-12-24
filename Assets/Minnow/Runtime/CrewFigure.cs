@@ -61,7 +61,8 @@ namespace Minnow
         public bool Waving;                                      // The right arm waves hello instead of following its box.
         HandSign playSign;                                       // Shape of the right hand in rock paper scissors, for one frame. None otherwise.
         Vector3 playReach,playWay,playPalm;                      // Where that hand is from the shoulder in arm lengths, along its fingers, and out of its palm.
-        Vector3 taken;                                           // What the right hand holds in a crouch, in the world.
+        Vector3 taken;                                           // What one hand holds in a crouch, in the world.
+        int taker;                                               // That hand, 0 left or 1 right.
         float taking;                                            // How far that hand has gone there, 0 to 1, for one frame. 0 otherwise.
         bool frozen;                                             // Freezing spray has caked on.
         float squat=1;                                           // How deep this body crouches: its hip height against .8 metre, and less for short legs, which would fold their knees above the hips.
@@ -215,9 +216,9 @@ namespace Minnow
             playSign=shape;playReach=reach;playWay=way;playPalm=palm;
             if(grin)mood=Mood.Grin;
         }
-        // The right hand goes down to something low, such as the hook in the strainer. point: its handle, in the world.
-        // amount: how far the hand has gone there, 0 to 1. Lasts one frame.
-        public void Take(Vector3 point,float amount){taken=point;taking=amount;}
+        // One hand goes down to something low, such as the hook in the strainer. point: its handle, in the world.
+        // amount: how far the hand has gone there, 0 to 1. side: 0 left, 1 right. Lasts one frame.
+        public void Take(Vector3 point,float amount,int side){taken=point;taking=amount;taker=side;}
         // amount: 0 dry, 1 just out of the water.
         public void Wet(float amount)=>wet=amount;
         // Icicles and a cold look for freezing spray.
@@ -311,12 +312,12 @@ namespace Minnow
                 way=playWay;face=playPalm;
                 curl=grip[side]=playSign==HandSign.Paper ? 0:1;
             }
-            else if(taking>0 && side==1)
+            else if(taking>0 && side==taker)
             {
                 var hold=Vector3.Lerp(Local(limb.End),transform.InverseTransformPoint(taken),taking);
                 way=((hold-Local(limb.Upper)).normalized+.8f*Vector3.down).normalized; // The fingers point down more than the arm does.
                 face=Vector3.back;
-                Reach(limb,hold-way*.09f,new Vector3(.7f,-.3f,-.5f),0,Stretch); // .09: wrist to the middle of the palm.
+                Reach(limb,hold-way*.09f,new Vector3(.7f*sign,-.3f,-.5f),0,Stretch); // .09: wrist to the middle of the palm.
                 curl=grip[side]=taking;
             }
             else if(Waving && side==1)
