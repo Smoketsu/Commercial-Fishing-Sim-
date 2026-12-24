@@ -121,7 +121,7 @@ namespace Minnow
             // The starter and the wire guard of ShipEngineEnd reach farther aft than the engine in the R6 model.
             if(p.Y<-2 && MathF.Abs(p.X)<1 && p.Z+Mid>7.3f && p.Z+Mid<8.03f)return float.NaN;
             // EngineBoard on the engine room's forward bulkhead, z 9.69, less .3 for a body.
-            if(p.Y<-2 && p.X>.8f && p.X<2.3f && p.Z+Mid>9.4f)return float.NaN;
+            if(p.Y<-2 && p.X>.8f && p.X<2.3f && p.Z+Mid>9.4f && p.Z+Mid<10.1f)return float.NaN;
             // The wing console along the bridge's starboard wall, BridgeConsole, less .3 for a body. The map does not have it.
             if(p.Y>2.8f && p.X>2.42f && p.Z+Mid>6.4f && p.Z+Mid<9.7f)return float.NaN;
             int i=(int)MathF.Floor((p.Z+Mid)/NorthboundMap.Cell),j=(int)MathF.Floor((p.X-NorthboundMap.Side)/NorthboundMap.Cell);
