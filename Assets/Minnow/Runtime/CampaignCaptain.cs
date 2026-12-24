@@ -44,10 +44,11 @@ namespace Minnow
         }
         // One day's catch, iced and boxed, or alive in the wells: seven eighths of a good day, the most any contract asks for. One entry for each box or basket.
         // clock: trip tick now. room: box places aboard. aboard: what the crew has booked itself today, which counts. Null for nothing.
-        public static List<CargoItem[]> Catch(Contract c,CatchPlan plan,int clock,int room,CargoBatch[] aboard=null)
+        // eighths: how much of a good day to bring, 8 for all of it.
+        public static List<CargoItem[]> Catch(Contract c,CatchPlan plan,int clock,int room,CargoBatch[] aboard=null,int eighths=7)
         {
             aboard??=Array.Empty<CargoBatch>();
-            int goal=plan.Day*Region.Of(c.Region).Share/100*7/8*100-aboard.Sum(b=>b.Cents); // Cents still to bring home.
+            int goal=plan.Day*Region.Of(c.Region).Share/100*eighths/8*100-aboard.Sum(b=>b.Cents); // Cents still to bring home.
             int price=CommercialHold.Price(c.Fish);                                      // Cents for one animal.
             bool crab=CommercialHold.Live(c.Fish);
             int first=crab?CommercialHold.LiveSlot:0,most=crab?CommercialHold.LiveCount:4; // Number of the first place, and animals in each.

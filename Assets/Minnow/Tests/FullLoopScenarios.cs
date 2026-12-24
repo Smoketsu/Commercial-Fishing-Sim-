@@ -134,6 +134,8 @@ namespace Minnow
             Check(p.Depart(1,p.Book.Revision),"Depart");
             var old=Report();
             Check(View(old,100)==PortView.Sailing && View(null,100)==PortView.Waiting,"Initial board");
+            Check(PortSync.Resolve(true,100,old.Revision+1,false,old)==PortView.Sailing && PortSync.Resolve(true,100,old.Revision-1,false,old)==PortView.Sailing,"a box booked at sea keeps the guest at work");
+            Check(PortSync.Resolve(true,-1,old.Revision+1,false,old)==PortView.Waiting,"but not in port");
             int rev=old.Revision;
             Check(p.Tick(default,Loss.Flood),"Loss");
             var current=Report();
