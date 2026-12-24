@@ -307,6 +307,13 @@ namespace Minnow
                 byte[] data=TunaState.From(b.Rig,b.W,b.Hull,5,6).Write();var back=TunaState.Read(data);
                 Check(data.Length==TunaState.Bytes && back.Write().SequenceEqual(data) && back.Tick==5 && back.Sea==6,"a packet survives the trip");
             }
+            // The other line wears the hooked one until the harpoon holds, so the tip asks to clear it that long.
+            foreach(var stage in new[]{TunaStage.Fight,TunaStage.Circle,TunaStage.Side,TunaStage.Dart})
+            {
+                var s=new TunaState{Stage=stage,Corner=0};s.Use[1]=RodUse.Soak;
+                string tip=TunaGuide.Step(s,0,false,0,false);
+                Check(tip=="Clear the other line"==stage<TunaStage.Dart,stage+": "+tip);
+            }
             // The orders at the fish come only where it is in view.
             foreach(float x in new[]{1.5f,1.88f})               // Metres from the middle of the boat: too far in, and at the rail.
             {
