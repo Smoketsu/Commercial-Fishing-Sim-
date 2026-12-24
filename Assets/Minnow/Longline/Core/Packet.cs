@@ -41,7 +41,7 @@ namespace Minnow.Longline
                 bool show=h.Place!=Place.Sea||s.Current==h&&(s.Stage==Stage.Rail||s.Stage==Stage.Supported||
                     mode!=Drill.Read&&s.Stage==Stage.Haul&&h.P.Y> -1);
                 B((int)h.Place);B(h.Claim);B(h.Step);B(h.HeldBy);B((int)h.Cargo);B(show?(int)h.Kind:0);
-                B(show&&h.Kind!=Species.None?h.Mark(s.Tick).Bits:Hook.Unknown);
+                w.Write(show&&h.Kind!=Species.None?h.Mark(s.Tick).Bits:Hook.Unknown);
                 w.Write(show&&h.Reserved);w.Write((show||s.PhysicalDeployment&&s.Stage<=Stage.Soak&&h.Soak==0)&&h.Bait);w.Write(show&&h.Stripped);
                 Vec(h.Cargo==Cargo.Dropped?h.Drop:h.P);w.Write(h.Soak);
             }
@@ -85,7 +85,7 @@ namespace Minnow.Longline
                 foreach(var h in s.Hooks)
                 {
                     h.Place=(Place)B();h.Claim=B();h.Step=B();h.HeldBy=B();h.Cargo=(Cargo)B();
-                    h.Sample.Kind=(Species)B();h.Told=r.ReadByte();h.Reserved=Flag();h.Bait=Flag();h.Stripped=Flag();h.P=Vec();h.Drop=h.P;h.Soak=I();
+                    h.Sample.Kind=(Species)B();h.Told=r.ReadUInt16();h.Reserved=Flag();h.Bait=Flag();h.Stripped=Flag();h.P=Vec();h.Drop=h.P;h.Soak=I();
                 }
                 return true;
             }

@@ -94,7 +94,7 @@ namespace Minnow
             day=watch.Grounds??throw new InvalidOperationException("Start the trip first");
         }
         /// <summary>Size and freshness of a caught fish, for the screens. Fish still in the water are fresh.</summary>
-        public FishMark Mark(Fish f)=>new FishMark(FishMark.Roll(f.Group,f.Sample),FishMark.GradeAt(f.Air,f.Ice,watch.Fishing.Hold.Clock));
+        public FishMark Mark(Fish f)=>new FishMark(FishMark.Roll(f.Group,f.Sample),FishMark.FreshAt(f.Air,f.Ice,watch.Fishing.Hold.Clock));
         // Typical weights in grams, from FishBase's length-weight curves: 36 cm mackerel and 26 cm herring, as long as the models.
         public const int MackerelGrams=380,HerringGrams=135;
         public const int PollockGrams=1100; // A fish of about half a metre. Pollock grow heavier, but this is what a day's school holds.

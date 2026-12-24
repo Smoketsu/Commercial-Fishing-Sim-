@@ -18,7 +18,7 @@ namespace Minnow
         public ushort Timer,SlackMm;
         public short DepthMm; // Negative when the mouth breaks the surface.
         public sbyte CrossPull;
-        public byte SwimYaw; // Heading in the water. Once the fish is out of it, its grade instead, see Grade.
+        public byte SwimYaw; // Heading in the water. Once the fish is out of it, how spoiled it is instead, see Fresh.
         // One byte shared by the presentation flags and the committed bite plan.
         byte signals;
         public byte Winding { get=>(byte)(signals&1); set=>signals=(byte)((signals&~1)|(value&1)); }
@@ -40,7 +40,7 @@ namespace Minnow
         public float Depth=>DepthMm*.001f;
         public float Pull=>CrossPull/127f;
         public float Heading=>SwimYaw*(360f/256);
-        public int Grade=>Handling?Math.Min((int)SwimYaw,2):0; // How far its freshness has dropped, see FishMark.
+        public int Fresh=>Handling?Math.Max(100-SwimYaw,0):100; // Its freshness in percent, see FishMark.
         public byte Tug, Bait;
         public RodPhase Phase;
         public bool Surge=>Phase==RodPhase.Fighting && new FishMove(this).Running;
@@ -84,16 +84,16 @@ namespace Minnow
         public bool Room=>!Full && Count<4 && Stage==Pack.Filling;
         const int GradeTicks=FishMark.GradeTicks;
         const int StampBits=25;        // A stamp below this many bits leaves six for the size. That is a week of ticks.
-        // Ices the tub. From then on the stamps hold the grade instead of the tick, because it can't change any more.
+        // Ices the tub. From then on the stamps hold the freshness instead of the tick, because it can't change any more.
         public void Freeze()
         {
             FrozenCents=CurrentCents;
             a=Settled(0);b=Settled(1);c=Settled(2);d=Settled(3);Stage=Pack.Iced;
         }
-        int Settled(int i)=>i>=Count ? 0:Of(i)>>StampBits<<StampBits|FishMark.GradeOf(Age(i));
+        int Settled(int i)=>i>=Count ? 0:Of(i)>>StampBits<<StampBits|FishMark.FreshOf(Age(i));
         int Of(int i)=>i==0 ? a:i==1 ? b:i==2 ? c:d;
         int Age(int i)=>Clock-(Of(i)&((1<<StampBits)-1));
-        public FishMark Mark(int i)=>new FishMark(Of(i)>>StampBits,Stage==Pack.Filling ? FishMark.GradeOf(Age(i)):Of(i)&3); // Size and freshness of fish i in the tub, 0 to 3.
+        public FishMark Mark(int i)=>new FishMark(Of(i)>>StampBits,Stage==Pack.Filling ? FishMark.FreshOf(Age(i)):Of(i)&127); // Size and freshness of fish i in the tub, 0 to 3.
         int Price(int i)=>i>=Count ? 0:25*FishMark.Percent(FishMark.GradeOf(Age(i)));
         public int NextGradeTicks
         {
@@ -144,7 +144,7 @@ namespace Minnow
         public int TripSeed;
         public ulong Impacts;
         // Size and freshness of the fish on rod or in hands r. Everybody works out the same size from the trip and the fish's number.
-        public FishMark Mark(Rod r)=>new FishMark(r.Fish==0 ? FishMark.Usual:FishMark.Roll(TripSeed,r.Fish),r.Grade);
+        public FishMark Mark(Rod r)=>new FishMark(r.Fish==0 ? FishMark.Usual:FishMark.Roll(TripSeed,r.Fish),r.Fresh);
         public Rod At(int n)=>n switch {0=>A,1=>B,2=>C,3=>D,4=>E,5=>F,_=>default};
         public int Owned(ulong id)
         {

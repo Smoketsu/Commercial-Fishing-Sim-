@@ -12,7 +12,7 @@ namespace Minnow
         public struct Loose{public MarketFish Kind;public FishMark Mark;public V Spot;} // A fish lying on deck. Mark: its size and freshness.
         public const int MostLoose=60;                 // Loose fish one message can list. Later ones appear as earlier ones are picked up.
         public const int MostMarks=NetHaul.MostFish+NetHaul.ScoopFish+NetHaul.WellFish+6*NetHaul.ScoopFish; // Fish in every other place at once.
-        public const int MostBytes=44+MostMarks+14*MostLoose; // Largest message: 44 bytes, 14 for each loose fish and one for each other. Fits one network packet.
+        public const int MostBytes=44+2*MostMarks+15*MostLoose; // Largest message: 44 bytes, 15 for each loose fish and two for each other. Fits one network packet.
         public int Tick;                    // Host tick when this was written. Zero means nothing received.
         public int Sea;                     // Trial epoch this belongs to. Older than the world means ignore it.
         public HaulPhase Phase;
@@ -36,7 +36,7 @@ namespace Minnow
             if(at>Berth.Pocket)i+=Pocket;
             if(at>Berth.Scoop)i+=Scoop;
             if(at>Berth.Well){i+=InWell;for(int k=0;k<seat;k++)i+=Held[k];}
-            return i<marks.Count?marks[i]:new FishMark(FishMark.Usual,0);
+            return i<marks.Count?marks[i]:new FishMark(FishMark.Usual,100);
         }
         public int Room(MarketFish kind)=>kind==MarketFish.Herring?RoomHerring:RoomBig;
         public int InWell=>Big+Herring;
@@ -86,9 +86,9 @@ namespace Minnow
             for(int i=0;i<6;i++){s.Held[i]=r.ReadByte();s.HeldKind[i]=(MarketFish)r.ReadByte();}
             int count=s.Pocket+s.Scoop+s.InWell; // Fish that are not on deck.
             foreach(int n in s.Held)count+=n;
-            for(;count>0;count--)s.marks.Add(new FishMark(r.ReadByte()));
+            for(;count>0;count--)s.marks.Add(new FishMark(r.ReadUInt16()));
             for(int n=r.ReadByte();n>0;n--)
-                s.OnDeck.Add(new Loose{Kind=(MarketFish)r.ReadByte(),Mark=new FishMark(r.ReadByte()),Spot=new V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle())});
+                s.OnDeck.Add(new Loose{Kind=(MarketFish)r.ReadByte(),Mark=new FishMark(r.ReadUInt16()),Spot=new V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle())});
             return s;
         }
     }

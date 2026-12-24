@@ -5,7 +5,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     /// <summary>
-    /// What a screen shows of one caught fish: how large it is and how fresh, in one byte. The host sends that byte, so everybody sees the same.
+    /// What a screen shows of one caught fish: how large it is and how fresh, in two bytes. The host sends them, so everybody sees the same.
     /// Guide: Docs/Fish-Size.md.
     /// </summary>
     public readonly struct FishMark
@@ -13,12 +13,15 @@ namespace Minnow
         public const float Least=.5f,Most=1.5f;       // Smallest and largest fish, against the usual length of its kind. Nate's limits.
         public const int Steps=62,Usual=Steps/2;      // Number of the largest size, and of a fish of the usual length. Number 0 is the smallest.
         public const int GradeTicks=12000;            // Four minutes out of the water without ice cost one grade.
-        public readonly byte Bits;                    // Size number in the low 6 bits, grade in the high 2.
-        public FishMark(byte bits){Bits=bits;}
-        // size: 0 to Steps. grade: 0 fresh, 1 and 2 older.
-        public FishMark(int size,int grade){Bits=(byte)(Math.Clamp(size,0,Steps)|grade<<6);}
-        public int Size=>Math.Min(Bits&63,Steps);
-        public int Grade=>Math.Min(Bits>>6,2);
+        public readonly ushort Bits;                  // Size number in the low byte, freshness in the high one.
+        public FishMark(ushort bits){Bits=bits;}
+        // size: 0 to Steps. fresh: freshness, 100 to 0 percent.
+        public FishMark(int size,int fresh){Bits=(ushort)(Math.Clamp(size,0,Steps)|Math.Clamp(fresh,0,100)<<8);}
+        public int Size=>Math.Min(Bits&255,Steps);
+        /// <summary>Freshness in percent. Above 50 it is fresh, from 50 down it starts to spoil.</summary>
+        public int Fresh=>Math.Min(Bits>>8,100);
+        /// <summary>The grade the buyer pays by at this freshness: 0 above 50%, 1 from 50% down, 2 at 0%.</summary>
+        public int Grade=>Fresh>50?0:Fresh>0?1:2;
         /// <summary>Length against the usual one, Least to Most.</summary>
         public float Scale=>ScaleOf(Size);
         public static float ScaleOf(int size)=>Least+(Most-Least)*size/Steps;
@@ -35,6 +38,10 @@ namespace Minnow
         public static int GradeOf(int age)=>age>=2*GradeTicks?2:age>=GradeTicks?1:0;
         /// <summary>Share of the full price that a grade pays, percent.</summary>
         public static int Percent(int grade)=>grade==0?100:grade==1?80:50;
+        // Freshness after so many ticks out of the water and not on ice, percent. It reaches 50 and 0 exactly when the grade, and so the pay, drops.
+        public static int FreshOf(int age)=>Math.Clamp(100-age/(GradeTicks/50),0,100);
+        // The same between two ticks, see GradeAt.
+        public static int FreshAt(int air,int ice,int now)=>air<0?100:FreshOf((ice<0?now:ice)-air);
         // air, ice: tick it left the water and tick it was iced. Below 0 when that has not happened yet. now: tick.
         public static int GradeAt(int air,int ice,int now)=>air<0?0:GradeOf((ice<0?now:ice)-air);
 
@@ -57,23 +64,17 @@ namespace Minnow
             return red?new V(1,.7f,.55f):V.One;                  // The model is painted as an olive one.
         }
 
-        /// <summary>The words over a fish: size, kind, length and what its freshness pays.</summary>
-        public string Label(MarketFish kind)
-        {
-            string name=MenuWords.Fish(kind),size=Scale<.8f?"Small ":Scale>1.2f?"Large ":"";
-            if(size!="")name=size+name.ToLowerInvariant();
-            return name+(Length(kind)==0?"":$" · {MathF.Round(Length(kind)*Scale):F0} cm")+" · "+Condition(Grade);
-        }
-        // The same for an armful of one kind: how many, from the shortest to the longest, and the worst freshness.
+        /// <summary>What stands over a fish: its length and its freshness.</summary>
+        public string Label(MarketFish kind)=>$"{MathF.Round(Length(kind)*Scale):F0} cm · {Fresh}%";
+        // The same for an armful of one kind: from the shortest to the longest, and the lowest freshness.
         public static string Label(MarketFish kind,IReadOnlyList<FishMark> marks)
         {
             if(marks.Count==1)return marks[0].Label(kind);
-            int least=Steps,most=0,grade=0; // Smallest and largest size number, and the worst grade.
-            foreach(var m in marks){least=Math.Min(least,m.Size);most=Math.Max(most,m.Size);grade=Math.Max(grade,m.Grade);}
+            int least=Steps,most=0,fresh=100; // Smallest and largest size number, and the lowest freshness.
+            foreach(var m in marks){least=Math.Min(least,m.Size);most=Math.Max(most,m.Size);fresh=Math.Min(fresh,m.Fresh);}
             float cm=Length(kind);
-            return $"{marks.Count} {MenuWords.Fish(kind).ToLowerInvariant()} · {MathF.Round(cm*ScaleOf(least)):F0} to {MathF.Round(cm*ScaleOf(most)):F0} cm · {Condition(grade)}";
+            return $"{MathF.Round(cm*ScaleOf(least)):F0}-{MathF.Round(cm*ScaleOf(most)):F0} cm · {fresh}%";
         }
-        public static string Condition(int grade)=>grade==0?"Fresh":(grade==1?"Fading":"Stale")+$", pays {Percent(grade)}%";
 
         // How far the look passes a fish, metres, or a number below 0 when the fish is out of reach or behind.
         // eye, look: the camera and the way it points, length 1. nose, tail: ends of the fish. reach: farthest it can be read, metres.
