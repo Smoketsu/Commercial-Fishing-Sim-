@@ -2,7 +2,8 @@
 
     python Tools/Astra/far_bird.py Puffin-folder PuffinFar-folder      (needs `pip install bpy`)
 
-Works for every bird with the parts LeftWing, RightWing and Sitting. Each part is closed into one skin,
+Works for every bird with the parts LeftWing and RightWing, with or without Sitting. Loose feathers
+at the wing's end (an eagle's fingers) stay apart. Each part is closed into one skin,
 simplified by itself, and the detailed bird's look is baked onto one small texture. Names and pivots stay.
 """
 import sys
@@ -21,9 +22,41 @@ SOURCE, OUT = (Path(a).resolve() for a in sys.argv[1:3])
 NAME, SIZE = OUT.name, 256
 KEEP = {"": 160, "Sitting": 200}                           # triangles for these parts; each wing gets 70
 STATIONS = (0, .10, .24, .38, .52, .65, .77, .87, .95)     # cuts along the wing, from its root
+FINGERED = (0, .15, .40, .66, .88, .985)                   # the same for a wing with loose feathers at its end
 
 
 def light_wing(data):
+    """The wing as one closed skin; feathers that stand apart at its end get one each."""
+    work = bmesh.new()
+    work.from_mesh(data)
+    bmesh.ops.remove_doubles(work, verts=work.verts, dist=1e-6)
+    far, left, fingers, arm = max(abs(v.co.x) for v in work.verts), set(work.verts), [], []
+    while left:
+        shell, todo = set(), [left.pop()]
+        while todo:
+            v = todo.pop()
+            shell.add(v)
+            near = [e.other_vert(v) for e in v.link_edges]
+            todo += [w for w in near if w in left]
+            left.difference_update(near)
+        (fingers if min(abs(v.co.x) for v in shell) > .6 * far else arm).append(shell)
+    if not fingers:
+        return light_skin(data, STATIONS)
+    whole = bpy.data.meshes.new("Wing")
+    joined_up = bmesh.new()
+    for shells, cuts in [(arm, FINGERED)] + [([f], (0, .74)) for f in fingers]:
+        piece, mesh = bmesh.new(), bpy.data.meshes.new("Piece")
+        new = {v: piece.verts.new(v.co) for shell in shells for v in shell}
+        for f in work.faces:
+            if f.verts[0] in new:
+                piece.faces.new([new[v] for v in f.verts])
+        piece.to_mesh(mesh)
+        joined_up.from_mesh(light_skin(mesh, cuts))
+    joined_up.to_mesh(whole)
+    return whole
+
+
+def light_skin(data, stations):
     """Closed wing with four corners per cut and a pointed tip, measured on the detailed one, so it cannot have holes."""
     tree = BVHTree.FromPolygons([v.co for v in data.vertices], [tuple(p.vertices) for p in data.polygons])
     xs = [v.co.x for v in data.vertices]
@@ -36,7 +69,7 @@ def light_wing(data):
         return None if None in hits else (hits[0].z, hits[1].z)
 
     points, faces = [], []
-    for t in STATIONS:
+    for t in stations:
         edges = []
         for near in (-.02, -.01, 0, .01, .02):              # average over a feather's width
             x = side * (root + (tip - root) * min(max(t + near, .012), .985))
@@ -45,14 +78,15 @@ def light_wing(data):
         lead, trail = np.mean(edges, 0)
         x = side * (root + (tip - root) * max(t, .012))
         thick = lead + (trail - lead) * .32
-        top, bottom = faces_at(x, thick)
+        inside = [y for y in np.linspace(back, front, 240) if faces_at(x, y)]      # near the end the average may miss the skin
+        top, bottom = faces_at(x, min(inside, key=lambda y: abs(y - thick)))
         for y in (lead, trail):
             points.append((x, y, float(np.mean(faces_at(x, y + (thick - y) * .06) or (top, bottom)))))
         points.insert(-1, (x, thick, top))
         points.append((x, thick, bottom))
     end = max((v.co for v in data.vertices), key=lambda c: abs(c.x))
     points.append(tuple(end))
-    for k in range(len(STATIONS) - 1):
+    for k in range(len(stations) - 1):
         for c in range(4):
             a, b = k * 4 + c, k * 4 + (c + 1) % 4
             faces.append((a, b, b + 4, a + 4))
@@ -87,6 +121,8 @@ long = max(root.dimensions)                                # the bird's length i
 aside = {"Sitting": Vector((0, 0, -1.2 * long)), "LeftWing": Vector((long, 0, 0)), "RightWing": Vector((-long, 0, 0))}      # parts stand apart while their look is read
 places = {o: o.matrix_world.copy() for o in meshes}
 pivots, lows = {}, []
+if not any(o.name == "Sitting" for o in meshes):
+    KEEP[""] = 210                                          # no second bird to pay for
 for o in meshes:
     part = "" if o == root else o.name
     place = places[o]
@@ -107,7 +143,7 @@ for o in meshes:
     low = bpy.data.objects.new("Low", o.data.copy())
     scene.collection.objects.link(low)
     skin = low.modifiers.new("Skin", "REMESH")             # one closed skin instead of many pieces
-    skin.mode, skin.voxel_size = "VOXEL", long * .004
+    skin.mode, skin.voxel_size = "VOXEL", long * (.004 if any(q.name == "Sitting" for q in places) else .0022)    # fine enough for a thin tail
     less = low.modifiers.new("Less", "DECIMATE")
     bpy.context.view_layer.update()
     less.show_viewport = False
@@ -210,5 +246,7 @@ bpy.ops.export_scene.fbx(filepath=str(OUT / f"{NAME}.fbx"), use_selection=True, 
                          apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", use_tspace=True)
 print("Far:", tris, "triangles", {o.name: sum(len(q.vertices) - 2 for q in o.data.polygons) for o in [bird, *bird.children]},
       "texture", round(used, 2))
-next(o for o in bird.children if o.name == "Sitting").location += aside["Sitting"]
+for o in bird.children:
+    if o.name == "Sitting":
+        o.location += aside["Sitting"]
 photograph(Vector((-long, -long / 2, -1.3 * long)), Vector((long, long / 2, .3 * long)), OUT)
