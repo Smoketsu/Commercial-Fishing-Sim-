@@ -33,6 +33,7 @@ namespace Minnow
             foreach(var place in birdPlaces)
             {
                 var roll=BirdRoll.Of(place);
+                Check(roll.Tries>0 && roll.Tries<=(roll.Colony.Length>0?2:4),$"{place}: {roll.Tries} flocks a square would share numbers");
                 int most=0,none=0,looks=0;                         // Most birds in one look, looks without any, and looks.
                 foreach(int seed in new[]{1,77})
                 {
@@ -120,6 +121,10 @@ namespace Minnow
                     if(n>0)up+=n;else down-=n;
                 }
                 Check(MathF.Abs(up-down)<1e-4f,$"{type.Name}: wing {up} up and {down} down");
+                var root=shape.Wing.Where(p=>p.X<.0001f).ToList();                 // The wing's end at the body.
+                Check(root.Max(p=>p.Y)-root.Min(p=>p.Y)>.04f*type.Length,$"{type.Name}: wing as thin as paper from the front");
+                var soft=BirdShape.Soft(shape.Body);                               // Shading directions of the body's corners.
+                Check(soft.Length==shape.Body.Count && soft.All(n=>MathF.Abs(n.Length()-1)<.001f),$"{type.Name}: shading");
                 Check(new BirdShape(type,true).Body.Max(p=>p.Y)>shape.Body.Max(p=>p.Y)*1.2f,$"{type.Name}: holds its head up on the water");
                 Check(shape.Body.Count==shape.BodyPaint.Count && shape.Wing.Count==shape.WingPaint.Count,$"{type.Name}: colors");
             }

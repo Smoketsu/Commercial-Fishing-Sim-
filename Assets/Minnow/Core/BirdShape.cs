@@ -22,23 +22,25 @@ namespace Minnow
             float tail=-.5f*l,neck=.5f*l-type.Bill*l-type.Neck*l-.13f*l;                // Tail end, and where the neck begins.
             float head=.5f*l-type.Bill*l-.065f*l,level=fat*.42f;                        // Middle of the head: along Z, and its height.
             float thin=type.Neck>.15f?.36f:.62f;                                        // Neck's width as a part of the body's. Less where it is long.
+            float skull=Min(.58f,Max(.42f,.58f-(type.Neck-.1f)*2.2f));                  // The same for the head: long-necked birds have small ones.
             if(sitting){head=neck+.1f*l;level=fat*1.35f+type.Neck*l*.9f;}
             // Rings from tail to head: place along Z, half width, half height, height of the middle, and how far the ring leans back, radians.
             var rings=new[]{
                 (tail,fat*.55f,fat*.07f,fat*.1f,0f),(tail+.17f*l,fat*.5f,fat*.35f,0f,0f),(tail+.36f*l,fat*.95f,fat*.9f,-fat*.05f,0f),
                 (Lerp(tail+.36f*l,neck,.6f),fat,fat,0f,0f),(neck,fat*.72f,fat*.72f,fat*.15f,sitting?.5f:0),
                 sitting?(neck+.055f*l,fat*thin,fat*thin,Lerp(fat*.6f,level,.55f),1.1f):(head-.055f*l,fat*thin,fat*thin,fat*.35f,0f),
-                (head,fat*.58f,fat*.6f,level,sitting?.35f:0),(head+.05f*l,fat*.44f,fat*.46f,level-fat*.04f,0f),(head+.068f*l,fat*.1f,fat*.1f,level-fat*.09f,0f)};
-            const int sides=8;                                                          // Corners of each ring.
+                (head,fat*skull,fat*skull*1.04f,level,sitting?.35f:0),(head+.035f*l,fat*skull*.86f,fat*skull*.88f,level-fat*.02f,0f),
+                (head+.055f*l,fat*skull*.55f,fat*skull*.55f,level-fat*.06f,0f),(head+.068f*l,fat*skull*.12f,fat*skull*.12f,level-fat*.09f,0f)};
+            const int sides=12;                                                         // Corners of each ring.
             V Ring(int i,int k)
             {
-                var (z,w,h,y,lean)=rings[i];float a=2*PI*(k+.5f)/sides;
+                var (z,w,h,y,lean)=rings[i];float a=2*PI*(k%sides+.5f)/sides;
                 return new V(w*Sin(a),y+h*Cos(a)*Cos(lean),z-h*Cos(a)*Sin(lean));
             }
             for(int i=0;i+1<rings.Length;i++)for(int k=0;k<sides;k++)
             {
-                bool top=k<2 || k>4;                                                    // Side k faces 45*(k+1) degrees from straight up. These five are the back.
-                bool crown=k==0 || k>5;                                                 // The three on top of the head.
+                float side=Abs(((k+1)*360f/sides+180)%360-180);                          // Where this side faces, degrees from straight up.
+                bool top=side<=91,crown=side<=61;                                       // The back, and the cap of the head. The face is below the cap.
                 var paint=i>=5?(crown?Paint.Head:Paint.Face):i==4?(top?Paint.Head:Paint.Belly):top?Paint.Back:Paint.Belly;
                 Quad(Body,BodyPaint,paint,Ring(i,k),Ring(i+1,k),Ring(i+1,k+1),Ring(i,k+1));
             }
@@ -48,16 +50,38 @@ namespace Minnow
             foreach(var (p,q) in new[]{(up,right),(right,low),(low,left),(left,up)})Tri(Body,BodyPaint,Paint.Bill,q,p,tip);
 
             Shoulder=new V(fat*.7f,fat*.45f,.08f*l);
-            float half=type.Span/2-Shoulder.X;                                          // One wing's length.
-            float root=Min(.3f*l,half*.5f),mid=root*.8f;                                // Its width at the body, and at the wrist.
-            V a0=new V(0,0,root*.5f),a1=new V(0,0,-root*.5f),b0=new V(half*.45f,half*.05f,root*.5f+half*.08f),b1=new V(half*.45f,half*.05f,b0.Z-mid);
-            V c0=new V(half*.78f,half*.03f,b0.Z-half*.1f),c1=new V(half*.74f,half*.03f,b1.Z-half*.02f),end=new V(half,0,b1.Z-half*.08f);
-            Sheet(Paint.Wing,a0,b0,b1,a1);Sheet(Paint.Wing,b0,c0,c1,b1);
-            Tri(Wing,WingPaint,Paint.Tip,c0,end,c1);Tri(Wing,WingPaint,Paint.Tip,c1,end,c0);
+            float half=type.Span/2-Shoulder.X,root=Min(.34f*l,half*.55f);               // One wing's length, and its width at the body.
+            // Cuts across the wing from shoulder to tip: place along X, front edge along Z, width, height, thickness.
+            var cuts=new[]{(0f,root*.5f,root,0f,root*.17f),(half*.45f,root*.5f+half*.08f,root*.82f,half*.05f,root*.1f),
+                (half*.76f,root*.5f-half*.02f,root*.56f,half*.03f,root*.05f),(half,-half*.02f-root*.3f,.002f,0f,0f)};
+            V Edge(int i,int k)                                                         // k: 0 front, 1 highest line, 2 back, 3 lowest line.
+            {
+                var (x,z,wide,y,thick)=cuts[i];
+                return new V(x,y+(k==1?thick*.65f:k==3?-thick*.35f:0),k==0?z:k==2?z-wide:z-wide*.35f);
+            }
+            for(int i=0;i+1<cuts.Length;i++)for(int k=0;k<4;k++)
+                Quad(Wing,WingPaint,i==2?Paint.Tip:k<2?Paint.Wing:Paint.Under,Edge(i,k),Edge(i+1,k),Edge(i+1,(k+1)%4),Edge(i,(k+1)%4));
+        }
+        // Shading directions, one for each corner, that round off everything but sharp edges.
+        public static V[] Soft(List<V> points)
+        {
+            var faces=new Dictionary<V,List<V>>();                                      // Sides that meet in each place, as their directions times their areas.
+            V Side(int i){i-=i%3;return V.Cross(points[i+1]-points[i],points[i+2]-points[i]);}
+            for(int i=0;i<points.Count;i++)
+            {
+                if(!faces.TryGetValue(points[i],out var list))faces[points[i]]=list=new List<V>();
+                list.Add(Side(i));
+            }
+            var soft=new V[points.Count];
+            for(int i=0;i<soft.Length;i++)
+            {
+                V own=Side(i),sum=V.Zero;                                               // own is in the list too.
+                foreach(var side in faces[points[i]])if(V.Dot(side,own)>.3f*side.Length()*own.Length())sum+=side;
+                soft[i]=sum.LengthSquared()>0?V.Normalize(sum):V.UnitY;
+            }
+            return soft;
         }
         static float Lerp(float a,float b,float t)=>a+(b-a)*t;
-        // Both faces of a flat part of the wing: its own color above, the lighter one below.
-        void Sheet(Paint top,V a,V b,V c,V d){Quad(Wing,WingPaint,top,a,b,c,d);Quad(Wing,WingPaint,Paint.Under,d,c,b,a);}
         static void Quad(List<V> to,List<Paint> paints,Paint paint,V a,V b,V c,V d){Tri(to,paints,paint,a,b,c);Tri(to,paints,paint,a,c,d);}
         static void Tri(List<V> to,List<Paint> paints,Paint paint,V a,V b,V c)
         {

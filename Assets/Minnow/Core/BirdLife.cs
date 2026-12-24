@@ -148,7 +148,7 @@ namespace Minnow
             var list=new List<Flock>();                                   // The square's flocks.
             var dice=new Dice(seed,x,z);
             int first=((x&0x3ff)<<10|z&0x3ff)<<7;                         // Number of the square's first bird.
-            for(int i=0;i<2;i++)                                          // Two tries, so about one flock in open water.
+            for(int i=0;i<roll.Tries;i++)
             {
                 var type=BirdType.Of(roll.Common[dice.Below(roll.Common.Length)]);
                 var spot=new V((x+dice.Next(0,1))*Cell,0,(z+dice.Next(0,1))*Cell);
