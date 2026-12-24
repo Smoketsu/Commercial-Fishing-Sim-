@@ -33,15 +33,7 @@ namespace Minnow.Editor
             for(int i=0;i<6;i++)
             {
                 var r=v.rods[i]=new FishView.Rig();
-                r.grip=kit.Copy("Seat",t);
-                r.spool=kit.Copy("Rotor",r.grip,RodMotion.Drum.U());
-                r.crank=kit.Copy("Crank",r.grip,RodMotion.Axle.U());
-                var parent=r.grip;
-                for(int k=0;k<r.blank.Length;k++)
-                {
-                    float z=k==0 ? RodMotion.Fore:RodMotion.Section;
-                    parent=r.blank[k]=kit.Copy("Blank"+k,parent,Vector3.forward*z);
-                }
+                kit.Rod(t,r);
                 r.trace=Root(t,"Fishing line",Vector3.zero).gameObject.AddComponent<LineRenderer>();
                 r.trace.sharedMaterial=Paint("D5EAAF");
                 r.trace.useWorldSpace=true;
