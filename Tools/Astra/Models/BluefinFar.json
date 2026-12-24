@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Very light version of Bluefin for full baskets and schools. Same name rules, origin and pose. One material, every fin has two sides.",
+  "made": "by hand with far_king_crab.py from Bluefin, no Astra request",
+  "tris": 560,
+  "stats": {
+    "triangles": 536,
+    "width_m": 0.422,
+    "depth_m": 1.862,
+    "height_m": 0.707,
+    "base_z_m": -0.3284,
+    "texture_used": 0.57
+  }
+}
