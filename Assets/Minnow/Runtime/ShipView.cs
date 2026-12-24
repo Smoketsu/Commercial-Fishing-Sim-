@@ -507,6 +507,13 @@ namespace Minnow
             if(!figure)return;
             figure.Grasp(0,left,leftFingers,leftThumb);figure.Grasp(1,right,rightFingers,rightThumb);
         }
+        // The left hand alone round something. The parameters are those of the one above.
+        public void Hold(int index,Vector3 left,Vector3 fingers,Vector3 thumb)
+        {
+            Reach(index,0,left);
+            var figure=Figure(index);
+            if(figure)figure.Grasp(0,left,fingers,thumb);
+        }
         // One arm. side: 0 left, 1 right. point: what the glove holds, world metres. least: shortest the arm is drawn, as a share of its .56 m.
         public void Reach(int index,int side,Vector3 point,float least=.55f)
         {
