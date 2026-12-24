@@ -306,10 +306,10 @@ namespace Minnow
             }
             else if(Waving && side==1)
             {
-                float swing=Mathf.Sin(Time.time*7)*.12f;         // Metres the hand travels either way.
                 var shoulder=Local(limb.Upper);
                 float length=limb.UpperLength+limb.LowerLength;  // Of the whole arm, metres.
-                Reach(limb,shoulder+new Vector3(.60f*length+swing,.62f*length,.18f*length),new Vector3(1,-.6f,0)); // Wide of the head, clear of long hair.
+                float swing=Mathf.Sin(Time.time*7)*.14f*length;  // Metres the hand travels either way. Short arms swing less, or they reach the hair.
+                Reach(limb,shoulder+new Vector3(.64f*length+swing,.58f*length,.18f*length),new Vector3(1,-.6f,0)); // Wide of the head, clear of long hair.
                 way=new Vector3(swing*2,1,0).normalized;face=Vector3.forward;
                 curl=grip[side]=0;                               // Open hand, palm to whoever is watching.
             }
