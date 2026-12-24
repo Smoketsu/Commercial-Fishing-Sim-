@@ -116,6 +116,11 @@ namespace Minnow
         {
             var g=NetRigView.Group(parent,prize.ToString(),Vector3.zero);
             string model="Junk"+prize;                       // The detailed model, such as JunkGnome. It stands the same way.
+            if(prize==JunkPrize.Seal && ship.HasGear("HarbourSeal")) // The seal of the inlet, 1.5 m long. A young one fits in a box.
+            {
+                ship.AddGear("HarbourSeal",g,Vector3.zero).localScale*=.7f;
+                return g;
+            }
             if(ship.HasGear(model)){ship.AddGear(model,g,Vector3.zero);return g;}
             Material black=Tint("Black",.03f,.03f,.03f),white=Tint("White",.92f,.92f,.88f);
             void Eyes(float x,float y,float z,float size){foreach(int k in new[]{-1,1}){Ball(g,white,k*x,y,z,size,size,size);Ball(g,black,k*x,y,z+size*.35f,size*.5f,size*.5f,size*.5f);}}
