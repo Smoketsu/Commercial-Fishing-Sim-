@@ -6,7 +6,7 @@
   "tris": 30000,
   "size": 2048,
   "stats": {
-    "triangles": 29942,
+    "triangles": 29594,
     "width_m": 6.943,
     "depth_m": 18.651,
     "height_m": 4.12,
@@ -14,5 +14,5 @@
     "texture_used": 0.577
   },
   "status": "Built, checked and approved.",
-  "by_hand": "One scupper moved .22 m forward by a script edit, clear of the hold opening."
+  "by_hand": "One scupper moved .22 m forward by a script edit, clear of the hold opening. The closed well under the deck opening was taken out, because the hold is its own model."
 }

@@ -9,7 +9,7 @@ namespace Minnow.Heron
         // Bundle parts that a detailed model replaces as a whole. HeronView hides them.
         static readonly string[] gone=
         {
-            "01_Hull","Guardrails","02_Rescue","04_Mast","Rigging","Handling_rig","06_Net_gear","Winch_HPU", // The last two with the levers that HeronControls has.
+            "Guardrails","02_Rescue","04_Mast","Rigging","Handling_rig","06_Net_gear","Winch_HPU", // The last two with the levers that HeronControls has.
             "13_Bridge_base","03_Bridge_roof","Bridge_joinery","14_Steps",                           // Wheelhouse. Its glass stays.
         };
         public static bool Gone(string name)=>System.Array.IndexOf(gone,name)>=0;
@@ -22,10 +22,11 @@ namespace Minnow.Heron
             ("Deck_outfit",new Vector3(-3.15f,.1f,4.42f),new Vector3(-2.7f,.5f,8.95f)),              // Boxes under the line.
             ("shaft",new Vector3(-2.1f,.88f,7.82f),new Vector3(-1.57f,.94f,8.52f)),                  // The line's tray.
         };
-        // Bundle parts that HeronHelm replaces, and the flat boxes of what stays of them: the lit screens and dials, and the painted signs.
-        // The model has blank faces 5 mm behind these.
+        // Bundle parts that a detailed model replaces, and the flat boxes of what stays of them. HeronHelm has blank faces 5 mm behind
+        // the lit screens, dials and painted signs. HeronHull has no underside to its deck.
         static readonly (string part,Vector3 low,Vector3 high)[] faces=
         {
+            ("01_Hull",new Vector3(-4,-.19f,-1),new Vector3(4,-.17f,19)),                            // Ceiling of the engine room and the hold.
             ("05_Helm",new Vector3(-1.5f,2.04f,14.941f),new Vector3(-.2f,2.27f,14.956f)),            // Five dials and their needles.
             ("Navigation",new Vector3(.28f,2.02f,14.914f),new Vector3(1.54f,2.4f,14.916f)),          // Sounder and radar.
             ("Navigation",new Vector3(-1.4f,3.05f,14.984f),new Vector3(-.2f,3.14f,14.986f)),         // Radio displays.
@@ -37,12 +38,12 @@ namespace Minnow.Heron
         const float Rail=3.17f,Side=3.59f;                     // X of the coils and of the hanging fenders.
 
         // Folds up the triangles of one bundle part that a detailed model replaces.
-        // name: the part. vertices, offset: its points and where it sits. triangles: three vertex numbers each, changed here.
+        // name: the part. vertices, offset: its points, changed for the hull, and where it sits. triangles: three vertex numbers each, changed here.
         public static void Leave(string name,Vector3[] vertices,Vector3 offset,int[] triangles)
         {
             foreach(var (part,low,high) in plain)
                 if(part==name)Fold(vertices,offset,triangles,low,high);
-            if(name=="05_Helm" || name=="Navigation")
+            if(System.Array.Exists(faces,f=>f.part==name))
             {
                 var stay=new int[triangles.Length];              // The faces only: a copy with them folded shows which they are.
                 System.Array.Copy(triangles,stay,stay.Length);
@@ -51,6 +52,12 @@ namespace Minnow.Heron
                 for(int i=0;i<triangles.Length;i+=3)
                     if(stay[i+1]==triangles[i+1])triangles[i+1]=triangles[i+2]=triangles[i];
             }
+            if(name=="01_Hull") // The ceiling was as wide as the old hull. Draw its edges in, or they would show outside the new one.
+                for(int i=0;i<vertices.Length;i++)
+                {
+                    var p=vertices[i]+offset;
+                    vertices[i]=new Vector3(Mathf.Clamp(p.x,-2.5f,2.5f),p.y,Mathf.Max(p.z,.05f))-offset;
+                }
         }
         // low, high: corners of the box. A folded triangle has one point three times, so nothing of it is drawn.
         static void Fold(Vector3[] vertices,Vector3 offset,int[] triangles,Vector3 low,Vector3 high)
