@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Reshaped and recoloured by script from DoubleCrestedCormorant, no new Astra request.",
+  "tris": 6600,
+  "stats": {
+    "triangles": 6464,
+    "width_m": 1.02,
+    "depth_m": 0.68,
+    "height_m": 0.851,
+    "base_z_m": -0.791,
+    "texture_used": 0.561
+  },
+  "by_hand": "Reshaped and recoloured by script from the double-crested cormorant."
+}

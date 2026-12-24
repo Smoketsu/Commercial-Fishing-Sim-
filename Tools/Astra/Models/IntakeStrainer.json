@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "A round sea-water intake strainer (sea chest grating) on a ship's hull, clogged with weed. It lies in the XZ plane with its middle at the origin and faces +Y (the player looks at its +Y side).\nBODY: a cast bronze flange ring, outer radius 0.133, inner opening radius 0.110, about 0.018 thick with rounded edges and eight countersunk or hex bolts; in the opening a grid of crossed bronze bars about 0.007 wide, real openings between them, slightly recessed, with a dark shallow closed bowl behind it so that nobody sees through. Green-brown verdigris, bare golden metal on rubbed edges, a few barnacle scars and slime.\nMOVING PARTS: Move_weed0, Move_weed1, Move_weed2, all with the pivot (0,+0.004,0): three separate tangles of real wet kelp and eelgrass lying across the grid, between y +0.010 and y +0.040. Each about 0.220 long, 0.035 to 0.055 wide, along a line at 22, 82 and 142 degrees, measured in the XZ plane from the -X direction toward +Z, and offset sideways by -0.034, 0 and +0.034. Each tangle is one object of 7 to 12 long flat, twisted, overlapping strands and a ruffled kelp blade or two, curling, of uneven length, strips with real thickness 0.0015, some hanging over the flange. Olive-brown, yellow-brown and dark green, wet but not plastic (roughness 0.3 to 0.5), with ribs and torn edges in the texture.\nTriangles: body 1,400, each weed about 700.\nGENERAL. Metres, Z up. The positions given here override the general rules about resting on z=0 and facing -Y: keep every pivot, centre and size exactly, because hands, tools and animations already use them. Finish: photorealistic real working equipment used at sea for years, like a product photograph of a worn tool, seen in first person at arm's length: real bevels and rounded edges (no razor-sharp boxes), real fasteners, real joints between parts, wear exactly where hands and metal rub, salt in corners, grime in recesses, uneven and never repeated or symmetric. Not new, not a toy, not low-poly looking. Round parts at least 20 sided where they are larger than 2 cm. No hands or people. Wear, scratches, rust, stains and dirt are in the material, never geometry. Lettering, numbers, scales and labels: do not make any, leave the clean flat places named above; they are added to the texture afterwards. All parts touch or overlap what carries them, nothing floats, no holes in surfaces, no two faces in the same plane that flicker. Every named moving part is ONE object with exactly the given name and its object origin exactly on the given pivot. To share the texture well, you may set a FLOAT attribute named \"detail\" on the FACE domain (1.0 most important, 0.3 hidden or plain). Use at least half of the texture.\nAbsolute limit 3,500 triangles in total."
+  ],
+  "tris": 3500,
+  "stats": {
+    "triangles": 3484,
+    "width_m": 0.281,
+    "depth_m": 0.05,
+    "height_m": 0.272,
+    "base_z_m": -0.139,
+    "texture_used": 0.462
+  }
+}
