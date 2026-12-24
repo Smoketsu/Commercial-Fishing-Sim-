@@ -106,7 +106,7 @@ namespace Minnow
             if(busy && raised)CancelPass();                       // Raised hands would keep the left button from the host.
             if(Send(k.eKey.wasPressedThisFrame,use) || Send(k.rKey.wasPressedThisFrame,take) || Send(k.gKey.wasPressedThisFrame,drop))return true;
             // E and R never reach the ballast, chest lid or rods behind the prompt.
-            return busy || (use!=TunaAct.None || s.Stage==TunaStage.Roped) && k.eKey.wasPressedThisFrame || k.rKey.wasPressedThisFrame;
+            return busy || (use!=TunaAct.None || s.Stage>TunaStage.Side) && k.eKey.wasPressedThisFrame || k.rKey.wasPressedThisFrame;
         }
         string TunaHint(Sailor self,string fallback)
         {
@@ -166,6 +166,7 @@ namespace Minnow
             tunaView.Show(s,display,Me,eyes.transform,ocean);
             TunaSounds(s);
         }
+        string thrown;                       // Caption for the harpoon in the air, or null.
         void TunaSounds(TunaState s)
         {
             var was=tunaHeard;tunaHeard=s;
@@ -181,7 +182,8 @@ namespace Minnow
             if(s.Lost!=was.Lost)Spot("Slap2",Deck.Socket(was.Socket),1,Bus.Gear,"The line parted");
             if(s.Chunks!=was.Chunks)Spot("Splash",TunaRig.Tub,.3f);
             if(s.Turns!=was.Turns)Spot("Latch",rod,.25f);
-            if(s.Throws!=was.Throws)Spot("Splash",beside,.8f,Bus.Gear,s.Hits==was.Hits?"Missed":"The harpoon holds");
+            if(s.Throws!=was.Throws)thrown=s.Hits==was.Hits?"Missed":"The harpoon holds";
+            if(thrown!=null && !tunaView.Aloft){Spot("Splash",beside,.8f,Bus.Gear,thrown);thrown=null;} // Heard when it lands.
             if(s.Stage==TunaStage.Circle && was.Stage==TunaStage.Side)Spot("Splash",beside,.8f,Bus.Gear,"It dives");
             if(s.Guts!=was.Guts)Spot("Slap1",TunaRig.Bed,.4f);
             if(s.Packs!=was.Packs || s.Landed!=was.Landed)Spot("Ice",TunaRig.Bed,.7f);

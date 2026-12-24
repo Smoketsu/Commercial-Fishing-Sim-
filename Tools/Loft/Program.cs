@@ -389,6 +389,7 @@ if(args.Length==1)
         }
         return false;
     }
+    int steady=0;var afloat=new int[3];var hanging=new int[3]; // Looks at a fish that lies still, and for each eye height how many points of the harpooned and of the tied one are seen.
     var still=new Flat();int tries=0,aims=0;double body=0; // Calm water, looks taken, shoulders seen, and the sum of the shares of the body seen.
     foreach(int preset in new[]{0,1,2})foreach(float lean in new[]{-.12f,0,.12f}) // Radians.
     for(float x=1.8f;x<1.93f;x+=.05f)for(float z=-5.05f;z<-1.3f;z+=.25f)for(int tick=0;tick<449;tick+=56)
@@ -400,9 +401,20 @@ if(args.Length==1)
         tries++;if(!Hidden(eye,TunaRig.Shoulder(fish)))aims++;
         int seen=0;for(int k=-4;k<=4;k++)if(!Hidden(eye,fish+new Vector3(0,.1f,k*.25f)))seen++;
         body+=seen/9.0;
+        if(tick>0)continue;                // The harpooned fish and the tied one lie still.
+        Vector3 held=TunaRig.Held(TunaRig.Second),tied=TunaRig.Hang(TunaRig.Second,out var nose);
+        held.Y+=(-TunaRig.Under-leaning.World(held).Y)/leaning.Direction(Vector3.UnitY).Y; // Afloat, as on the screen.
+        steady++;
+        for(int k=-4;k<=4;k++)
+        {
+            if(!Hidden(eye,held+new Vector3(0,.1f,k*.25f)))afloat[preset]++;
+            if(!Hidden(eye,tied+nose*(k*.25f)+Vector3.UnitY*.08f))hanging[preset]++;
+        }
     }
     float shoulder=aims/(float)tries,share=(float)(body/tries);
     Console.WriteLine($"Tuna from the rail: shoulder seen in {shoulder:P1} of {tries} looks, body {share:P1}");
+    for(int i=0;i<3;i++)Console.WriteLine($"Eyes at {Deck.Eye(i):F2} m: harpooned fish {afloat[i]/(steady*3.0):P0}, tied fish {hanging[i]/(steady*3.0):P0}"); // 9 points in a third of the looks.
+    if(afloat.Concat(hanging).Min()<steady*3*.85f)throw new Exception("The rail hides the harpooned or the tied tuna");
     if(tries<500 || shoulder<.95f || share<.95f)throw new Exception("The rail hides the tuna from the harpooner");
 }
 sealed class Flat:ISea{public float Height(Vector3 world)=>0;} // Calm water.

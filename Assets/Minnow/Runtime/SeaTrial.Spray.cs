@@ -68,6 +68,28 @@ namespace Minnow
                     faces.Add(n+5);faces.Add(a);faces.Add(b);
                 }
             }
+            // A round, closed stream through points. girth: half its thickness at each, in the same units.
+            public void Tube(Vector3[] points,float[] girth)
+            {
+                const int Sides=7;                      // Corners of each ring.
+                int n=vertices.Count,last=points.Length-1; // First new vertex, last point.
+                for(int i=0;i<=last;i++)
+                {
+                    var along=(points[Mathf.Min(i+1,last)]-points[Mathf.Max(i-1,0)]).normalized;
+                    var x=Vector3.Cross(along,Vector3.forward).normalized*girth[i]; // x and y span the ring.
+                    var y=Vector3.Cross(along,x);
+                    for(int j=0;j<Sides;j++)
+                    {
+                        float a=j*2*Mathf.PI/Sides;     // Angle round the stream, radians.
+                        vertices.Add(points[i]+x*Mathf.Cos(a)+y*Mathf.Sin(a));
+                        if(i==0)continue;
+                        int here=n+i*Sides+j,next=n+i*Sides+(j+1)%Sides; // Neighbors on this ring. The ring before is Sides lower.
+                        faces.Add(here-Sides);faces.Add(next-Sides);faces.Add(here);
+                        faces.Add(next-Sides);faces.Add(next);faces.Add(here);
+                    }
+                }
+                count++;
+            }
             public int Flush()
             {
                 if(!renderer) return 0;
@@ -151,7 +173,7 @@ namespace Minnow
             DisposeArms();
             strikeWave?.Dispose();strikeWave=null;
             returnFoam?.Dispose();returnFoam=null;
-            spray?.Dispose();soles?.Dispose();
+            spray?.Dispose();soles?.Dispose();leakSpray?.Dispose();leakSpray=null;
             if(wetPaint) Destroy(wetPaint);
             if(bead) Destroy(bead);
             foreach(var frame in film) if(frame) Destroy(frame);

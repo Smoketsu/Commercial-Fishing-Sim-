@@ -11,14 +11,18 @@ namespace Minnow
         readonly LineRenderer[] rivulets=new LineRenderer[2];
         int priorHoles,closedSeams;
         float wrenchLift=.02f; // How far the wrench lies outside a bolt's place, metres. The detailed one has a real ring around the head.
-        // Where the repair plate sits on the hull wall, deck metres. side: 1 port, 2 starboard.
+        // Where the repair plate sits and the water comes from, deck metres. side: 1 port, 2 starboard.
+        // Each place is measured on the boat's model: flat for the whole plate, .024 m behind its middle, and clear of signs, handles and ribs.
         static Vector3 SeamPlate(int side)
         {
             float sign=side==1?-1:1;
-            if(!Deck.Big)return new Vector3(sign*2.105f,.54f,-1.67f);
-            var p=Danger.Seam(side).U();
-            if(Deck.Boat==Boat.Northbound)return new Vector3(side==1?-2.18f:2.33f,p.y+.62f,p.z); // Against the plating outboard.
-            return new Vector3(side==1?-1.71f:2.18f,p.y+.62f,p.z); // Port on the tank face.
+            if(!Deck.Big)return new Vector3(sign*2.17f,.37f,-2.08f); // On the bulwark, in the bay aft of the first rod's number.
+            float low=Danger.Seam(side).Y;                           // The floor below deck.
+            if(Deck.Boat==Boat.Northbound)return side==1?
+                new Vector3(-2.154f,low+.473f,-11.28f):              // The generator's casing, snug between its base and its ribs.
+                new Vector3(2.306f,low+.45f,-11.7f);                 // The switchboard, over its lower vent.
+            return side==1?new Vector3(-1.876f,low+.72f,-4.4f):      // The face of the red locker.
+                new Vector3(2.326f,low+.62f,-4.44f);                 // The hull, forward of a rib.
         }
         void SeamWork(Bilge water)
         {
@@ -36,7 +40,7 @@ namespace Minnow
                     for(int j=0;j<5;j++)
                     {
                         float k=j*.25f;
-                        line.SetPosition(j,new Vector3(sign*(1.63f-1.14f*k+.052f*Mathf.Sin(11*k)),.018f,-1.67f-1.65f*k));
+                        line.SetPosition(j,new Vector3(sign*(1.63f-1.14f*k+.052f*Mathf.Sin(11*k)),.018f,Mathf.Lerp(SeamPlate(bit).z,-3.32f,k)));
                     }
                 }
                 if(rivulets[i])
@@ -52,6 +56,7 @@ namespace Minnow
                     if(patchTemplate==null)
                     {
                         patchTemplate=new EngineeringKit(view.hull,"Seal",Vector3.zero,Quaternion.identity);
+                        patchTemplate.Swap("jet",null);         // LeakSpray draws the water.
                         if(view.HasGear("RepairPlate") && view.HasGear("RepairWrench"))
                         {
                             var plateModel=view.AddGear("RepairPlate",patchTemplate.Root,Vector3.zero);
@@ -196,18 +201,22 @@ namespace Minnow
             // u: how far the reach has gone. Working hands are always all the way there.
             float u=seal||clean?1:(Time.unscaledTime-stroke)*1.7f;
             if(!seal&&!clean&&(!Powered || u>1 || fixtures[strokeStation]==null))return false;
+            var wrench=seal && !lean?plates[side-1].Find("wrench"):null; // Its ring is on the bolt and its handle points along its own X.
             Vector3 end;
-            if(seal)
-            {
-                end=lean?view.hull.TransformPoint(SeamPlate(side)):plates[side-1].Find("wrench").TransformPoint(.17f,0,-.02f);
-            }
+            if(seal)end=lean?view.hull.TransformPoint(SeamPlate(side)):wrench.TransformPoint(.15f,0,-.015f);
             else if(clean)end=service["hook"].TransformPoint(0,0,-.17f); // Its handle.
             else end=fixtures[strokeStation].Root.TransformPoint(ButtonPoint(strokeStation,lastPress));
             var eye=eyes.transform.position;
             if(Vector3.Dot(eyes.transform.forward,(end-eye).normalized)<.38f)return false;
             var rotation=display.Hull.Rotation.U()*Quaternion.Euler(0,yaw,0);
             armRenderer.enabled=true;armRenderer.transform.SetPositionAndRotation(eye,rotation);
-            EngineeringMotion.Reach(oilskins,(Quaternion.Inverse(rotation)*(end-eye)).N(),u,seal,clean,lean,(hook/Weed.Steps-.5f)*2,
+            if(wrench)
+            {
+                var plate=plates[side-1];               // The plate this player works on.
+                V Way(Vector3 v)=>(Quaternion.Inverse(rotation)*v).N(); // A world direction in the frame of the arms.
+                EngineeringMotion.Wrench(oilskins,Way(end-eye),Way(wrench.right),Way(plate.TransformPoint(-.224f,0,-.03f)-eye),Way(plate.forward));
+            }
+            else EngineeringMotion.Reach(oilskins,(Quaternion.Inverse(rotation)*(end-eye)).N(),u,seal,clean,lean,(hook/Weed.Steps-.5f)*2,
                 clean && LeftHanded(view.hull.InverseTransformPoint(eye)));
             ShowOwnArms();return true;
         }

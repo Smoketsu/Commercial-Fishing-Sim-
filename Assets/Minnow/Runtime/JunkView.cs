@@ -252,8 +252,10 @@ namespace Minnow
             if(!worn)return;
             var body=ship.sailors[at];
             float sway=Mathf.Min(1,show.At(at).Velocity.Length()/3); // It wobbles the more the faster they go.
-            cup.SetPositionAndRotation(body.TransformPoint(0,1.82f,0),body.rotation*Quaternion.Euler(3*sway*Mathf.Sin(Time.time*9),0,(2+5*sway)*Mathf.Sin(Time.time*5)));
+            var tilt=Quaternion.Euler(3*sway*Mathf.Sin(Time.time*9),0,(2+5*sway)*Mathf.Sin(Time.time*5));
+            cup.SetPositionAndRotation(body.TransformPoint(0,1.82f,0),body.rotation*tilt);
             cup.localScale=Vector3.one*.6f;
+            ship.Figure(at)?.Crown(cup,tilt);                // The modelled crew are of three heights, and wear hats.
         }
         // The gnome off the roof. g, age: its last known state, and seconds since that arrived. then: the hull at that time.
         // show: the boat and crew as drawn. eye: the camera. me: this player when seen from inside, else 0.
@@ -269,7 +271,11 @@ namespace Minnow
                 for(int i=0;i<6;i++)
                 {
                     if(show.At(i).Id!=b.Owner)continue;
-                    if(b.Owner==me)gnome.SetPositionAndRotation(eye.position+Quaternion.Euler(0,eye.eulerAngles.y,0)*new Vector3(0,-1.12f,.6f),Quaternion.Euler(0,eye.eulerAngles.y,0));
+                    if(b.Owner==me)                          // Like a baby across the arms, so it leaves the view clear. It looks up at them.
+                    {
+                        var ahead=Quaternion.Euler(0,eye.eulerAngles.y,0);var along=new Vector3(-.86f,.4f,0); // along: from its boots to its hat.
+                        gnome.SetPositionAndRotation(eye.position+ahead*new Vector3(.3f,-.6f,.52f),ahead*Quaternion.LookRotation(Vector3.ProjectOnPlane(new Vector3(0,.5f,-1),along),along));
+                    }
                     else
                     {
                         var body=ship.sailors[i];

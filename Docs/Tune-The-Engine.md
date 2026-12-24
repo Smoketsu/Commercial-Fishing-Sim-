@@ -7,7 +7,7 @@ On the way out, one or two of the crew play the engine like a guitar game: hit t
 1. Go to the engine: the stern hatch of Tin Minnow, opened with **E**, or the engine room of the bigger boats. Press **B  Tune for more speed**.
 2. Small valve wheels come down four lanes. Press **A**, **S**, **D** or **F** when a wheel reaches the ring of its lane.
 3. Every note you hit revs the engine for a moment and makes her run better. 32 good notes in all give a perfect tune.
-4. A missed wheel or a wrong button clunks and costs a little. Four in a row make the engine backfire, with a bang and black smoke, and cost a fifth of a perfect tune.
+4. A missed wheel or a wrong button clunks and costs a little. Four in a row make the engine backfire, with a bang and a cloud of smoke, and cost a fifth of a perfect tune.
 5. **B** leaves. So do **E**, **G**, **W** and Space, and eight misses in a row. When the game ends by itself, A, S and D do not walk until you have not tapped them for a second.
 
 - A second player can join. Both play the same notes, and all their hits count.
@@ -78,7 +78,8 @@ In `Watch`, `Valves` is that state and `tune` is the same without rounding. For 
 | `settled` | | Time when they walk again |
 | `EngineFace` | | Point the player looks at, metres on the boat. On the Northbound it is inside the front of the engine |
 | `bangFrom`, `bangWay` | | Where the smoke starts and the way it spreads. On the bigger boats a player gets it in the face, 0.8 m ahead and across the view. Everybody else sees it at the engine |
-| `wide`, `share` | | Metres the smoke spreads to either side, and how much light it gets: dark on the Blue Heron, pale on the Northbound |
+| `bangPale` | 0.55 or 0 | Brightness of the smoke on the screen, whatever the daylight. Pale for the players on the bigger boats and for everybody on the Northbound, whose engine rooms are dark. 0 is black soot in daylight. The shader calls it `_Pale` |
+| `wide`, `share` | | Metres the smoke spreads to either side, and how much of the daylight the black soot gets: less on the Blue Heron |
 | `PuffTime`, `Puffs` | 1.6, 7 | Seconds that smoke stays, and soft balls of it, drawn by `Resources/Vices/BackfireSmoke.shader` |
 | `tuneSeen`, `tuneShared` | | Last state received, and last one sent |
 | `tuning`, `hands` | | Whether this player is at it, and what they have hit and missed |
@@ -87,7 +88,7 @@ In `Watch`, `Valves` is that state and `tune` is the same without rounding. For 
 | `tappedAt`, `struckAt`, `slipAt`, `bangAt` | | Times of the last press and hit in each lane, of the last bad note and of the last backfire |
 | `tuneGauge`, `tuneRoad`, `tuneRing`, `tuneWheels` | | Pictures of the gauge, the road, a ring and each lane's note |
 | `puffs`, `soot` | | The smoke and its paint |
-| `Protocol` | 387, commercial 388, test company 391, practices 389 to 397 | Everybody needs the same build |
+| `Protocol` | 398, commercial 399, test company 402, practices 400 to 408 | Everybody needs the same build |
 
 In `TuneDial`, `Size` (170) and `Wheel` (96) are the widths of the gauge and a note, `Turn` (80) the degrees from straight up to either end of the gauge, `RoadWide` (400) and `RoadTall` (420) the size of the road, `Line` (360) how far down it the rings are, `Lane` (86) the width of a lane there, `Flat` (0.62) how flat a wheel lies, and `Away` (1.6) how fast things shrink with distance.
 

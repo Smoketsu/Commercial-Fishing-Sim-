@@ -1,4 +1,4 @@
-// One soft ball of dark smoke on a quad that ShowTuning turns to the camera. Several of them make the puff of a backfire.
+// One soft ball of smoke on a quad that ShowTuning turns to the camera. Several of them make the puff of a backfire.
 // It is in Resources so that a build always includes it: only code refers to it.
 Shader "Minnow/Backfire smoke"
 {
@@ -7,6 +7,7 @@ Shader "Minnow/Backfire smoke"
         [HideInInspector] _FoamLight("Radiance and fog extinction", Vector) = (2500,2200,1800,0) // The daylight on white water, copied from HullContact.
         [HideInInspector] _Place("Ball", Float) = 0 // Which ball this is, so that no two have the same curls.
         [HideInInspector] _Age("Age", Float) = 0    // 0 when it bangs, 1 when the smoke is gone.
+        [HideInInspector] _Pale("Pale", Float) = 0  // Brightness on the screen, whatever the daylight: an engine room has its own lamps. 0 is soot in daylight.
     }
     SubShader
     {
@@ -24,7 +25,7 @@ Shader "Minnow/Backfire smoke"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             float4 _FoamLight;
-            float _Place,_Age;
+            float _Place,_Age,_Pale;
             struct In { float3 pos:POSITION; float2 uv:TEXCOORD0; }; // uv = across the quad and up it.
             struct Out { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 light:TEXCOORD1; }; // light = colour, and how much fog and nearness leave of it.
             Out Vert(In v)
@@ -59,8 +60,9 @@ Shader "Minnow/Backfire smoke"
                 float curl=.55*Noise(q)+.3*Noise(q*2.3+4)+.15*Noise(q*5+8); // Lumps, billows and fine wisps.
                 float r=length(p);                          // 1 at the edge of the ball.
                 float thick=smoothstep(.25+.35*_Age,.8,curl+.75*(1-r)-.15)*smoothstep(1,.25,r); // Torn into wisps from the edge inward, and nothing at the quad's edge.
-                float shade=(.05+.09*_Age)*(.55+.6*curl+.35*p.y); // Share of the daylight: soot, thinner and greyer with age, lighter on top.
-                return float4(i.light.rgb*max(shade,.01),.95*thick*(1-_Age)*i.light.a);
+                float shade=max(.55+.6*curl+.35*p.y,.1);    // Lighter on top and in the billows.
+                float3 soot=i.light.rgb*(.05+.09*_Age);     // A small share of the daylight, thinner and greyer with age.
+                return float4((_Pale>0?_Pale*float3(1,.96,.9):soot)*shade,.95*thick*(1-_Age)*i.light.a);
             }
             ENDHLSL
         }
