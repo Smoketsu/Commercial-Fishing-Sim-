@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "A big old combination spanner used to tighten hull patch bolts. It lies flat in the XZ plane. The origin is the middle of its RING END, which sits on a bolt head; the handle runs along -X to x -0.205. Everything lies between y 0 and y +0.030.\nRing end: a closed 12-point ring, inner opening for a hex head 0.044 across corners (a real through hole), outer radius about 0.034, 0.020 thick; neck about 0.030 wide; forged shank of flat I-like section with softly rounded edges about 0.022 wide and 0.010 thick, gently raised out of the ring's plane toward +Y as real offset spanners are; its last third covered with a red dipped rubber grip, scuffed, cut and dirty, with a small hanging hole at the end.\nMATERIAL: worn chrome-vanadium steel, chrome dulled and flaked to grey steel on the ring and edges, rust freckles. One object, no moving parts.\nGENERAL. Metres, Z up. The positions given here override the general rules about resting on z=0 and facing -Y: keep every pivot, centre and size exactly, because hands, tools and animations already use them. Finish: photorealistic real working equipment used at sea for years, like a product photograph of a worn tool, seen in first person at arm's length: real bevels and rounded edges (no razor-sharp boxes), real fasteners, real joints between parts, wear exactly where hands and metal rub, salt in corners, grime in recesses, uneven and never repeated or symmetric. Not new, not a toy, not low-poly looking. Round parts at least 20 sided where they are larger than 2 cm. No hands or people. Wear, scratches, rust, stains and dirt are in the material, never geometry. Lettering, numbers, scales and labels: do not make any, leave the clean flat places named above; they are added to the texture afterwards. All parts touch or overlap what carries them, nothing floats, no holes in surfaces, no two faces in the same plane that flicker. Every named moving part is ONE object with exactly the given name and its object origin exactly on the given pivot. To share the texture well, you may set a FLOAT attribute named \"detail\" on the FACE domain (1.0 most important, 0.3 hidden or plain). Use at least half of the texture.\nAbsolute limit 900 triangles in total."
+  ],
+  "tris": 900,
+  "stats": {
+    "triangles": 896,
+    "width_m": 0.239,
+    "depth_m": 0.03,
+    "height_m": 0.068,
+    "base_z_m": -0.034,
+    "texture_used": 0.654
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "requests": [
+    "A big skirted marlin trolling lure, 0.420 long (Y, nose toward -Y), 0.220 wide and 0.200 high at the spread skirt, its middle at the origin. Seen in the hand and also from 15 m, so bold shapes. HEAD: a heavy cylindrical cast resin head with a slanted, slightly cupped face, about 0.075 across and 0.140 long, glossy, pearl-white and red with a mother-of-pearl shimmer inside painted in the colour, two big domed doll-like EYES with black pupils and silver rims set into its sides, line hole through its face with a brass tube. SKIRT: two layers of about 24 long, flat, pointed octopus-like rubber strands, red outside and white inside, starting under a bound collar behind the head and flaring backward in natural waves, different lengths, closed thin shapes; a few glitter flecks in the texture. A large double stainless HOOK shows at the back between the strands, with eye and short crimped wire leader. Tooth scratches on the head. One object.\nGENERAL. Metres, Z up. The positions given here override the general rules about resting on z=0 and facing -Y: keep every pivot, centre and size exactly, because hands, tools and animations already use them. Finish: photorealistic real working equipment used at sea for years, like a product photograph of a worn tool, seen in first person at arm's length: real bevels and rounded edges (no razor-sharp boxes), real fasteners, real joints between parts, wear exactly where hands and metal rub, salt in corners, grime in recesses, uneven and never repeated or symmetric. Not new, not a toy, not low-poly looking. Round parts at least 20 sided where they are larger than 2 cm. No hands or people. Wear, scratches, rust, stains and dirt are in the material, never geometry. Lettering, numbers, scales and labels: do not make any, leave the clean flat places named above; they are added to the texture afterwards. All parts touch or overlap what carries them, nothing floats, no holes in surfaces, no two faces in the same plane that flicker. Every named moving part is ONE object with exactly the given name and its object origin exactly on the given pivot. To share the texture well, you may set a FLOAT attribute named \"detail\" on the FACE domain (1.0 most important, 0.3 hidden or plain). Use at least half of the texture.\nAbsolute limit 1,500 triangles in total."
+  ],
+  "tris": 2100,
+  "stats": {
+    "triangles": 2076,
+    "width_m": 0.22,
+    "depth_m": 0.42,
+    "height_m": 0.2,
+    "base_z_m": -0.1,
+    "texture_used": 0.619
+  },
+  "by_hand": "Skirt ribbons curved by script"
+}
