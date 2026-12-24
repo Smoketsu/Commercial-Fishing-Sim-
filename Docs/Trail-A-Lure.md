@@ -78,4 +78,5 @@ In `TrailView`, `Joints`, `Pieces` and `Tails` count the straight parts of a rod
 ## Checks
 
 - `dotnet Tools/Checks/bin/Release/net8.0/Checks.dll only Trail`: `TrailLure` fishes for ten minutes on each boat with a good hand, a slow one and one that ignores the fish. `TrailSlow` checks slow boats, the flick and a frightened fish.
-- `TrailSmoke` in Play Mode casts, waits for a bite, yanks and leaves.
+- `TrailSmoke` in Play Mode casts, waits for a bite and yanks, once for everything that can come in, and leaves.
+- `Checks.dll sounds` checks that every sound the game's code names has a file. The full run does so too.
