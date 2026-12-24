@@ -64,10 +64,17 @@ def light_wing(data):
     work.from_mesh(mesh)
     bmesh.ops.recalc_face_normals(work, faces=work.faces)
     bmesh.ops.triangulate(work, faces=work.faces)
-    # Top and bottom are shaded apart, or rays at the thin edges slant and read the wrong side.
+    work.to_mesh(mesh)
+    shade_apart(mesh)
+    return mesh
+
+
+def shade_apart(mesh):
+    """Top and bottom of thin edges are shaded apart, or rays there slant and read the wrong side."""
+    work = bmesh.new()
+    work.from_mesh(mesh)
     bmesh.ops.split_edges(work, edges=[e for e in work.edges if e.calc_face_angle(0) > 1.2])
     work.to_mesh(mesh)
-    return mesh
 
 
 
@@ -108,6 +115,7 @@ for o in meshes:
     less.show_viewport, less.ratio = True, KEEP[part] / full
     mesh = bpy.data.meshes.new_from_object(low.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bpy.data.objects.remove(low)
+    shade_apart(mesh)
     mesh.materials.clear()
     if part:
         mesh.attributes.new(MOVING + part, "BOOLEAN", "FACE").data.foreach_set("value", [True] * len(mesh.polygons))
