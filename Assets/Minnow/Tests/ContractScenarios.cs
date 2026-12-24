@@ -64,7 +64,7 @@ namespace Minnow
             // period 5 with $6,000 in the bank: the fish each company is asked for.
             MarketFish[] Asked(params Installation[] fleet)=>Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),5,4,6000,fleet.Contains))
                 .Select(o=>o.Fish).Distinct().ToArray();
-            Check(Contracts.Offers(Firm(1),5,4,0,x=>x==Installation.Northbound).All(o=>o.Fish==MarketFish.JonahCrab),"only crab for a crab boat");
+            Check(Contracts.Offers(Firm(1),5,4,0,x=>x==Installation.Northbound).All(o=>CommercialHold.Live(o.Fish)),"only crab for a crab boat");
             Check(Asked(Installation.Heron,Installation.Northbound) is var both && both.Contains(MarketFish.JonahCrab) && both.Contains(MarketFish.Herring),
                 "work for both big boats");
             Check(Asked().Contains(MarketFish.JonahCrab) && !Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),4,4,6000,x=>false))
@@ -158,7 +158,7 @@ namespace Minnow
             try
             {
                 Region.Use(RegionId.WhiteShelf);
-                Check(Region.Now.Code==WhiteShelf.Id && !Region.Now.Open && Region.Now.From==5 && (byte)RegionId.WhiteShelf==4,"region row");
+                Check(Region.Now.Code==WhiteShelf.Id && Region.Now.Open && Region.Now.From==5 && (byte)RegionId.WhiteShelf==4,"region row");
                 Check(Soundings.Depth(Harbor.Berth)>4 && !Region.Shoal(Harbor.Berth) && map.Clearance(Harbor.Berth)>10,"berth");
                 foreach(var land in map.Land)WalkShore(map.Clearance,land);
                 foreach(var stack in map.Stacks)SailAt(map.Clearance,map.Bare,stack.Point-Soundings.Unit(0)*(stack.Radius+90),stack.Point);

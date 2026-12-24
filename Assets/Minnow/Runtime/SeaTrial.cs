@@ -504,8 +504,8 @@ namespace Minnow
                 return;
             }
             ClearReturn();
-            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it. The Sounding has its own fish dock there.
-            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && Region.Now.Id!=RegionId.IceStrait && Region.Now.Id!=RegionId.TheSounding;
+            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it. So does the White Shelf's, five centimetres lower. The Sounding has its own fish dock there.
+            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && !(Region.Now.Id is RegionId.IceStrait or RegionId.WhiteShelf or RegionId.TheSounding);
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if(idle)
             {
