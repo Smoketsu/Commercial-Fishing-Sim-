@@ -10,7 +10,7 @@ namespace Minnow.Editor
     {
         // Increment when the procedural artwork changes. Cached PNGs keep subsequent
         // regenerations cheap. Importing as a normal map lets Unity choose platform packing.
-        const string Revision="06";
+        const string Revision="07";
         static string PathFor(string key,string channel)=>TrialBuilder.Dir+"/Wear-"+key+"-"+channel+".png";
         static Texture2D Load(string key,string channel)=>
             AssetDatabase.LoadAssetAtPath<Texture2D>(PathFor(key,channel));

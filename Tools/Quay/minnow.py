@@ -306,7 +306,7 @@ def MinnowWindlass():
 def MinnowRing():
     """The Tin Minnow's life ring, .83 across, facing +x with its name on both sides. Origin: its middle.
 
-    HullBake turns it to face the stern, so that its ring lies in x and y like the plain one's.
+    HullBake turns it to face the bow, so that its ring lies in x and y like the plain one's.
     """
     r, thick = .345, .068                                                                     # middle radius, and half the thickness
     orange = plain(0xd8481c, .5, 13, .0009, .45, "ring orange")
