@@ -13,6 +13,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
+from dials import GAUGES, turn
+
 HERE = Path(__file__).resolve().parent                       # this folder
 FONTS = HERE.parents[1] / "Assets/Minnow/Runtime/Resources"  # the game's own lettering
 INK, DIM, AMBER, GREEN, RED, NIGHT = "#dff3ee", "#7fa3a6", "#ffb84a", "#4fdc86", "#ff5a48", "#07131a"        # colours on every screen
@@ -230,13 +232,48 @@ def papers(rng):
     image.filter(ImageFilter.SMOOTH).save(HERE / "screens/papers.png")
 
 
-(HERE / "screens").mkdir(exist_ok=True)
-if len(sys.argv) > 1:
-    cameras(Path(sys.argv[1]))
-sounder(random.Random(3))
-moored()
-engine()
-tally(random.Random(11))
-weather()
-small()
-papers(random.Random(7))
+def gauges():
+    """Faces of the round gauges, three to a row, 512 pixels each: matt black, faded white marks, thin green and red arcs."""
+    big = 1024                                               # drawn at twice the size, then made smaller
+    image = Image.new("RGB", (1536, 1024))
+    white, faint = "#d8d3c2", "#a5a294"
+    for i, (name, (word, unit, low, high, step, small_, _, green, red)) in enumerate(GAUGES.items()):
+        face, pen = sheet(big, big, "#101314")
+        middle = big / 2
+
+        def spot(value, r):                                  # pixel at a value, r: share of the radius
+            a = math.radians(turn(name, value))
+            return middle + r * middle * math.sin(a), middle - r * middle * math.cos(a)
+        for ends, colour in ((green, "#3f8a5a"), (red, "#b03a2a")):
+            if ends:
+                pen.arc((big * .055, big * .055, big * .945, big * .945), turn(name, ends[0]) - 90, turn(name, ends[1]) - 90, colour, 22)
+        steps = round((high - low) / step)
+        for k in range(steps * small_ + 1):
+            value, main = low + k * step / small_, k % small_ == 0
+            pen.line((*spot(value, .83), *spot(value, .67 if main else .75)), white if main else faint, 11 if main else 6)
+            if main:
+                label = ("E", "1/2", "F")[k // small_] if name == "fuel" else f"{value:g}"
+                pen.text(spot(value, .52), label, white, font(104 if len(label) < 3 else 90), anchor="mm")
+        pen.text((middle, big * .765), word, white, font(76), anchor="mm")
+        pen.text((middle, big * .84), unit, faint, font(62), anchor="mm")
+        small_face = face.resize((512, 512), Image.LANCZOS)
+        dust = Image.new("L", (512, 512), 0)                 # dust that gathers along the rim, more at the bottom
+        ImageDraw.Draw(dust).ellipse((0, 0, 511, 511), outline=70, width=26)
+        ImageDraw.Draw(dust).arc((6, 6, 505, 505), 25, 155, 110, 30)
+        small_face.paste("#6d6350", (0, 0), dust.filter(ImageFilter.GaussianBlur(13)))
+        image.paste(small_face, (i % 3 * 512, i // 3 * 512))
+    image.save(HERE / "screens/gauges.png")
+
+
+if __name__ == "__main__":
+    (HERE / "screens").mkdir(exist_ok=True)
+    if len(sys.argv) > 1:
+        cameras(Path(sys.argv[1]))
+    sounder(random.Random(3))
+    moored()
+    engine()
+    tally(random.Random(11))
+    weather()
+    small()
+    papers(random.Random(7))
+    gauges()
