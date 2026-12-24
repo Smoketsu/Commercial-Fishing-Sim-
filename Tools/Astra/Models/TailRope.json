@@ -1,0 +1,16 @@
+{
+  "requests": [
+    "One TAIL ROPE for securing a big fish: a noose of 12 mm three-strand rope. Real, heavily used sea-fishing gear, seen at arm's length: true bevels, real fasteners, wear where hands and metal rub, salt in the corners. Not new, no toy look, nothing floating, no gaps. No hands. Metres; Unity's +Z is Blender -Y, so lengths described as forward run toward -Y; up +Z.\nThe object origin (0,0,0) is the sliding spliced EYE: a small loop spliced round a worn thimble, through which the rope runs. From it an open loop, about 0.40 across, lies toward -Y, slightly sagging and uneven, not a perfect circle, lying roughly flat in the XY plane within 0.03 of z=0. The free end leaves the eye toward +Y and lies in a loose coil of about two uneven turns, 1 m of rope in all, crossing itself with the strands resting on, never through, each other; end whipped with twine and slightly frayed. The strands' twist is in the normal map and colour, running correctly along the rope; rope faded blue-grey, dirty, fish-slimed, fuzzy, stiff with salt. Round section of at least 6 sides, smooth curves. One mesh. Absolute limit 900 triangles; texture 512.\nTEXTURE RULES. All markings are texture, never modelled. Scratches and marks at least two texture pixels wide with soft ends, never dashes, dots in rows, neat parallel groups, ripple rings or even speckle; nothing evenly repeated or mirrored. No lettering, logo, blood or table. Use at least 60 percent of the texture.",
+    "The new limits are 2,600 triangles and a 1024 texture. Size, axes, origin and layout are right: keep them. The attached picture shows the current model. Correct:\n1. The rope bends in visible corners. Use at least 8 sides and enough rings that no corner shows: a ring at most every 12 degrees of bend, closer in the tight turns at the eye and in the coil. Follow a smooth spline through your present path points.\n2. The strands look painted on and too coarse: the three-strand lay must read as real rope: strand ridges in the normal map with dark lines between them, about one ridge every 11 mm along the rope, fine yarn lines slanting the other way on every strand, continuous along the whole rope without breaks at texture seams.\n3. The eye: the thimble is a six-cornered nut. Make it a proper worn galvanised teardrop thimble with a grooved lip, 16 segments, the rope lying in its groove, and a short tapering splice with tucked strands where the rope closes behind it.\n4. Colour: too clean and blue. Faded grey-blue, brown-grey dirt in the grooves, fish slime and salt stiffness, fuzz lighter along the ridges, one stretch chafed pale."
+  ],
+  "tris": 4600,
+  "stats": {
+    "triangles": 4586,
+    "width_m": 0.41,
+    "depth_m": 0.61,
+    "height_m": 0.044,
+    "base_z_m": 0.0,
+    "texture_used": 0.437
+  },
+  "by_hand": "Astra rounds, then finished by hand: melted end, closed thimble, evenly curved coil, round strands with yarn lines, duller fibre and zinc"
+}
