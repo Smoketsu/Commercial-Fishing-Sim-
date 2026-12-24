@@ -43,7 +43,8 @@ Console.WriteLine($"{total} triangles / {boat.Parts.Count} meshes / {batches} su
 // A triangle must fit entirely in one reserved box. Testing vertices in
 // isolation would miss a long bar spanning both sides of the doorway.
 var stowage=new[]{"Deck stowage","Port glove","Starboard glove","Outer cuff peg","Inner cuff peg","Spare shackles","Whipped spare line"};
-foreach(string name in stowage.Append("Bridge keepsakes"))
+var bridge=new[]{"Bridge keepsakes","Coffee mug","Coffee","Vacuum flask"}; // On the console. The last three are loose.
+foreach(string name in stowage.Concat(bridge))
 {
     var group=boat.Parts[name];
     if(name=="Bridge keepsakes" || name=="Deck stowage")
@@ -61,7 +62,7 @@ foreach(string name in stowage.Append("Bridge keepsakes"))
             for(int i=k;i<k+3;i++)
             {
                 var p=points[i]+group.Pivot;
-                bool fits=name=="Bridge keepsakes" ?
+                bool fits=Array.IndexOf(bridge,name)>=0 ?
                     p.X>=-1.26f && p.X<=-.46f && p.Y>=1.05f && p.Y<=1.45f && p.Z>=3.4f && p.Z<=4.29f :
                     side*p.X>=.7f && side*p.X<=1.39f && p.Y>=.15f && p.Y<=1.10f && p.Z>=.6f && p.Z<=.86f;
                 if(!fits) throw new Exception($"Fitting outside {name} bounds at {p}");
@@ -77,7 +78,7 @@ var wheel=boat.Parts["Wheel"];
 float radius=wheel.Faces.Values.SelectMany(v=>v).Max(v=>new Vector2(v.X,v.Y).Length());
 static Vector3[] AtRest(Loft.Group group) =>
     group.Faces.Values.SelectMany(points=>points).Select(v=>v+group.Pivot).ToArray();
-float chartEdge=AtRest(boat.Parts["Bridge keepsakes"]).Max(v=>v.X);
+float chartEdge=bridge.SelectMany(k=>AtRest(boat.Parts[k])).Max(v=>v.X);
 float wheelGap=wheel.Pivot.X-radius-chartEdge;
 float leverGap=AtRest(boat.Parts["Throttle"]).Min(v=>v.X)-chartEdge;
 float lidGap=stowage.SelectMany(k=>AtRest(boat.Parts[k])).Min(v=>v.Z)-AtRest(boat.Parts["Ice lid"]).Max(v=>v.Z);
@@ -306,6 +307,22 @@ for(int preset=0;preset<3;preset++)
         if(!glass) throw new Exception("Missing glass");
     }
     Console.WriteLine($"PASS  Three horizon rays from {eye.Y} m clear windshield and bow");
+}
+
+// Shadows: everything fixed is one shape, and every part of the boat is still in it.
+{
+    var still=boat.Shadow(Loft.Fixed,default);                 // corners of the shared shadow shape
+    foreach(string name in Loft.Fixed)
+    {
+        var one=boat.Shadow(new[]{name},default);
+        var drawn=AtRest(boat.Parts[name]);
+        Vector3 Low(IEnumerable<Vector3> v)=>v.Aggregate(Vector3.Min);
+        Vector3 High(IEnumerable<Vector3> v)=>v.Aggregate(Vector3.Max);
+        // The keepsakes end in the mug's flat rubber pad, too thin to cast a shadow. The mug itself is a loose part.
+        if(name!="Bridge keepsakes" && ((Low(one)-Low(drawn)).Length()>.05f || (High(one)-High(drawn)).Length()>.05f))throw new Exception($"Shadow of {name} is smaller than the part");
+    }
+    int before=Loft.Fixed.Sum(n=>boat.Parts[n].Faces.Values.Sum(v=>v.Count))/3,draws=Loft.Fixed.Sum(n=>boat.Parts[n].Faces.Count);
+    Console.WriteLine($"PASS  Shared shadow of the fixed parts: {draws} draws and {before} triangles become 1 and {still.Count/3}");
 }
 
 if(args.Length==1)

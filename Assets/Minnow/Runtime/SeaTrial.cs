@@ -44,18 +44,18 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=357;
+        public const ushort Protocol=367;
 #else
-        public const ushort Protocol=356;
+        public const ushort Protocol=366;
 #endif
-        public const ushort NetPracticeProtocol=358;
-        public const ushort LinePracticeProtocol=359;
-        public const ushort TestProtocol=360; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=361;
-        public const ushort HeronPracticeProtocol=362;
-        public const ushort NorthboundPracticeProtocol=363;
-        public const ushort SquidPracticeProtocol=365;
-        public const ushort TunaPracticeProtocol=366;
+        public const ushort NetPracticeProtocol=368;
+        public const ushort LinePracticeProtocol=369;
+        public const ushort TestProtocol=370; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=371;
+        public const ushort HeronPracticeProtocol=372;
+        public const ushort NorthboundPracticeProtocol=373;
+        public const ushort SquidPracticeProtocol=375;
+        public const ushort TunaPracticeProtocol=376;
 
         void Awake()
         {
@@ -537,17 +537,17 @@ namespace Minnow
             else if(!net.IsServer)ocean.Follow(Mathf.LerpUnclamped(shownFrom.OceanTime,to.OceanTime,alpha),false);
             Sailor self=net.IsServer || predicted.Mode==Mode.Held ? display.Get(Me) : predicted;
             if (self.Id==0) {if(ocean.contact)ocean.contact.Clear();strikeWave?.Hide();return;}
+            // Snapshot.Blend only interpolates position and rotation. Keep point
+            // velocities on this same clock without altering crew prediction.
+            var a=shownFrom.Hull;var b=to.Hull;
+            float known=Mathf.Min(alpha,1); // While an update is late, keep the last speeds the host sent.
+            var contactFrame=new Frame(display.Hull.Origin,display.Hull.Rotation,
+                V.Lerp(a.Velocity,b.Velocity,known),V.Lerp(a.Angular,b.Angular,known),
+                V.Lerp(a.Centre,b.Centre,known));
             if(ocean.contact && display.DayClock>=0 && !stalled)
             {
                 float clock=(shownFrom.Tick+(to.Tick-shownFrom.Tick)*alpha)*Motor.Dt;
                 float gas=Mathf.Lerp(shownFrom.Throttle,to.Throttle,alpha);
-                // Snapshot.Blend only interpolates position and rotation. Keep point
-                // velocities on this same clock without altering crew prediction.
-                var a=shownFrom.Hull;var b=to.Hull;
-                float known=Mathf.Min(alpha,1); // While an update is late, keep the last speeds the host sent.
-                var contactFrame=new Frame(display.Hull.Origin,display.Hull.Rotation,
-                    V.Lerp(a.Velocity,b.Velocity,known),V.Lerp(a.Angular,b.Angular,known),
-                    V.Lerp(a.Centre,b.Centre,known));
                 ocean.contact.Show(contactFrame,display.Epoch,clock,gas,eyes,
                     display.Risk.Alert || display.Risk.Water.Alarm || display.Risk.Storm);
             }
@@ -568,6 +568,7 @@ namespace Minnow
             Tipsy(self);
             DressCrew();
             view.Show(display,Me,exterior,self);
+            ShowLoose(contactFrame,stalled);
             ShowSlap();
             ShowPresence();
             view.Mooring(latest.DayClock<0 || board!=null && board.Tied,latest.DayClock<0);

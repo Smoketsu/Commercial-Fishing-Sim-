@@ -107,7 +107,7 @@ Screen and network:
 | `TunaState`, `Bytes` | TunaGuide.cs | The whole state in 68 bytes. Sent at once after a change, and ten times a second in between |
 | `TunaGuide.Find`, `Step` | TunaGuide.cs | The words in the middle of the screen with what E, R and G do, and the tip at the top right |
 | `tuna`, `tunaSeen`, `TunaNow` | SeaTrial.Tuna.cs | The host's gear, the last state received, and that state when it belongs to this trip |
-| `tunaPractice`, `HostTunaTrial`, `TunaPracticeProtocol` = 366 | SeaTrial.Tuna.cs, SeaTrial.cs | The practice, starting it, and its network version |
+| `tunaPractice`, `HostTunaTrial`, `TunaPracticeProtocol` = 376 | SeaTrial.Tuna.cs, SeaTrial.cs | The practice, starting it, and its network version |
 | `TunaOrderRpc`, `TunaChangeRpc`, `TunaMotionRpc` | CrewPeer.cs | An order to the host, a state that must arrive, and one that may be lost |
 | `sentTuna`, `tunaHeard`, `nextRatchet` | SeaTrial.Tuna.cs | The stage last sent, the state at the last sound, and when the reel clicks next |
 | `Way(at)`, `AloneAboard` | SeaTrial.Tuna.cs | The fish's side of the boat in words, and whether nobody else is aboard |

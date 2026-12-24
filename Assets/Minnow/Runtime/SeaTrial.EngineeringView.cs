@@ -80,8 +80,18 @@ namespace Minnow
             buzzClip=Load("BoardBuzz");coastClip=Load("Coast");relayClip=Load("Contactor");flushClip=Load("Flush");
             choked=Emitter("Intake strain",view.hull,Deck.Hatch);
             choked.clip=Load("Choked");choked.loop=true;
-            service=new EngineeringKit(view.hull,"Service",Deck.Hatch.U()+new Vector3(0,.02f,-.207f),Quaternion.Euler(90,0,0));
+            service=new EngineeringKit(view.hull,"Service",Vector3.zero,Quaternion.identity);PlaceStrainer();
             service.Root.gameObject.SetActive(false);
+        }
+        // The sea strainer stands in the hose from the seacock to the engine. The gauges are at the helm on all three boats.
+        // Tin Minnow: under a flap in the after starboard corner of the grate, beside the engine. Blue Heron: on the floor in front
+        // of the diesel. Northbound: on the floor at the engine's after end, where nobody can walk.
+        void PlaceStrainer()
+        {
+            service.Root.SetLocalPositionAndRotation(
+                Deck.Hatch.U()+Deck.Pick(new Vector3(.41f,-.085f,-.386f),new Vector3(.36f,.42f,-.316f),new Vector3(-.91f,.42f,-.926f)),
+                Quaternion.Euler(90,0,0));
+            service.Show("under",!Deck.Big);service.Show("gate",!Deck.Big);service.Show("floor",Deck.Big);
         }
         void DisposeEngineering()
         {
@@ -93,15 +103,11 @@ namespace Minnow
             if(display.Risk.Enabled!=0)SeamWork(b);else if(priorHoles!=0 || closedSeams!=0)ResetSeams();
             float rough=p.Blocked!=0?.42f:.24f*Mathf.InverseLerp(53,70,p.Heat);
             Mix(choked,stalled?0:rough*Level(Bus.Machinery)*mix.RadioGain*(1-.67f*mix.Under),.86f+.2f*display.Throttle);
-            bool open=display.Hatch!=0 && view.hatch.localPosition.z-Deck.Hatch.Z>.51f;
+            bool open=display.Hatch!=0 && view.hatch.localPosition.z-Deck.Hatch.Z>.31f; // The cover has slid clear of the strainer.
             if(service.Root.gameObject.activeSelf!=open)service.Root.gameObject.SetActive(open);
             if(open)
             {
-                service.Dial("HEAT",p.Heat*.01f);service.Dial("WATER",b.Points*.01f);
-                StrainerView(p);service.Show("flow",p.Blocked==0);
-                service["flow"].localRotation=Quaternion.Euler(0,0,display.Tick*6);
-                service.Show("hot",p.Blocked!=0);service.Show("port",b.Open(1));
-                service.Show("star",b.Open(2));service.Show("pump",b.Pump!=0);
+                StrainerView(p);
             }
             if(!Powered)return;
             if(fixtures[0]==null)
@@ -153,7 +159,7 @@ namespace Minnow
             {
                 end=lean?view.hull.TransformPoint(SeamPlate(side)):plates[side-1].Find("wrench").TransformPoint(.17f,0,-.02f);
             }
-            else if(clean)end=service["hook"].TransformPoint(0,0,-.1f);
+            else if(clean)end=service["hook"].TransformPoint(0,0,-.17f); // Its handle.
             else end=fixtures[strokeStation].Root.TransformPoint(ButtonPoint(strokeStation,lastPress));
             var eye=eyes.transform.position;
             if(Vector3.Dot(eyes.transform.forward,(end-eye).normalized)<.38f)return false;

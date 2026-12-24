@@ -88,13 +88,7 @@ namespace Minnow
             var at=vessel.body.position;at.y=vessel.FloatHeight;vessel.body.position=at;
             if(AtQuay)Remoor(); // Bought or loaded in port.
             view.Fit(ocean);
-            if(service!=null)
-            {
-                // Tin Minnow's panel lies under the hatch. The Heron's stands on the front of the diesel.
-                // The Northbound's hangs on the starboard side of her engine room.
-                service.Root.localPosition=Deck.Hatch.U()+Deck.Pick(new Vector3(0,.02f,-.207f),new Vector3(0,1.02f,-.38f),new Vector3(.95f,1.35f,0));
-                service.Root.localRotation=Deck.Pick(Quaternion.Euler(90,0,0),Quaternion.Euler(0,180,0),Quaternion.Euler(0,90,0));
-            }
+            if(service!=null)PlaceStrainer();
             engine.transform.localPosition=Deck.Pick((Deck.Hatch-V.UnitY*.4f).U(),new Vector3(0,HeronHull.Low+.7f,-4.8f),new Vector3(0,NorthboundHull.Low+.9f,-11.5f));
             pump.transform.localPosition=choked.transform.localPosition=Deck.Hatch.U();
             exhaust.transform.localPosition=Deck.Pick(new Vector3(.2f,.09f,-5.15f),new Vector3(.2f,.2f,-9),new Vector3(.4f,6.5f,-15));

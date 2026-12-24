@@ -29,3 +29,5 @@ for name in sys.argv[1:]:
         if not (ART / name / (name + end)).exists():
             sys.exit(f"{name}{end} is missing")
         copy(ART / PATTERN / (PATTERN + end), ART / name / (name + end))
+    if (ART / name / (name + "-Far.fbx")).exists():                          # simple version for the distance
+        copy(ART / PATTERN / (PATTERN + ".fbx"), ART / name / (name + "-Far.fbx"))
