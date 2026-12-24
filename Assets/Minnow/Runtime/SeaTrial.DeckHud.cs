@@ -177,12 +177,13 @@ namespace Minnow
             }
             var f=latest.Hull;
             int seconds=(latest.DayClock+49)/50;
-            int eta=DeckDisplay.Eta(f,out float raw);
+            int eta=DeckDisplay.Eta(f); // Below 0 while she is not closing on the berth.
+            float home=DeckDisplay.Home(f,Course.Planned(latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total+board.LoadCount)); // Seconds the way home takes under engine.
             var to=Harbor.Offset(f);
             bool inside=Harbor.Inside(f);
             bool returning=board.Lines!=0 && (inside || eta>=0 && (to.Length()<=130 || seconds<=180));
             bool sentHome=Guided && GuideStep==TripStep.Home; // The first trip guide says to steer by these lines, however far out.
-            bool urgent=seconds<=120 || raw>=seconds;
+            bool urgent=seconds<=120 || home>=seconds;
             var accent=seconds<=30?signalRed:urgent||seconds<=180?honey:seaGlass;
             Tile(16,16,222,49,$"DAY {board.Last.Day}    {seconds/60:00}:{seconds%60:00}",accent,DeckIcon.Time,23);
             float y=71; // Top of the next line in this corner.
@@ -191,7 +192,7 @@ namespace Minnow
             {
                 int bearing=(Mathf.RoundToInt(Mathf.Atan2(to.X,to.Z)*Mathf.Rad2Deg)+360)%360;
                 bool clear=!latest.Fishing.Port.Moving || LegToBuyer(f); // No land between the boat and the buyer.
-                string way=DangerLines.WayHome(inside,Harbor.Speed(f),Harbor.DockLimit(DockSkill),to.Length(),bearing,eta<0?null:seconds-eta,clear,hurry);
+                string way=DangerLines.WayHome(inside,Harbor.Speed(f),Harbor.DockLimit(DockSkill),to.Length(),bearing,eta<0?null:seconds-Mathf.CeilToInt(home),clear,hurry);
                 if(way!=null){Tile(16,y,350,35,way,inside?honey:accent,DeckIcon.Home,19);y+=40;}
                 showBuyer=!inside && clear && to.Length()<350;
             }

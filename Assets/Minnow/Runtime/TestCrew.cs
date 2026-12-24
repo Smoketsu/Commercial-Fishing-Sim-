@@ -69,7 +69,11 @@ namespace Minnow
                 if(Fishery.CanGrab(self.Pos,loose,cargo))Ask(seq,FishAction.GrabFish,n,loose);
                 return cmd;
             }
-            if(Job==TestJob.Stow)return cmd;
+            if(Job==TestJob.Stow)
+            {
+                if(mine>=0)Ask(seq,FishAction.Rack,mine,rod); // Hands free, or this player cannot take the wheel.
+                return cmd;
+            }
             var box=fish.Hold;                                  // The box of fish at the ice chest.
             if(Job==TestJob.Work && mine<0 && (box.Carrier==self.Id || rail==Rail && box.Carrier==0 && (box.Count>=4 || box.Stage!=Pack.Filling)))
             {

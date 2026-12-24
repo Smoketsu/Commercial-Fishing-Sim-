@@ -106,12 +106,21 @@ namespace Minnow
         // The host takes the wheel, or leaves it.
         IEnumerator CampaignWheel(bool take)
         {
-            if((sim.Pilot==Me)!=take)
-            {
-                if(take)sim.Crew[0].Board(Deck.Pilot);
+            float next=0; // Earliest time to try again.
+            return Until(()=>{
+                if((sim.Pilot==Me)==take)return true;
+                if(Time.realtimeSinceStartup<next)return false;
+                next=Time.realtimeSinceStartup+.5f;
+                if(take)
+                {
+                    int rod=sim.Fishing.Owned(Me); // Full hands cannot take the wheel. -1 for none.
+                    if(rod>=0)sim.FishRequest(Me,FishAction.Rack,rod,sim.Fishing.At(rod).Revision,vessel.Pose);
+                    if(sim.Crew[0].Hands>=HandPose.Crate)sim.Act(0,ActionKey.Drop,vessel.Pose);
+                    sim.Crew[0].Board(Deck.Pilot);
+                }
                 sim.Act(0,ActionKey.Use,vessel.Pose);
-            }
-            return Until(()=>(sim.Pilot==Me)==take,"wheel",5);
+                return (sim.Pilot==Me)==take;
+            },$"wheel, {(take?"take":"leave")}: hands {sim.Crew[0].Hands}, rod {sim.Fishing.Owned(Me)}, {sim.Crew[0].Mode}, pilot {sim.Pilot}",10);
         }
         // Steers to a place, as a player would. If that fails the run goes on from there, and the report says so. name: for the report.
         IEnumerator CampaignSail(V to,string name)
@@ -136,7 +145,7 @@ namespace Minnow
             {
                 // As in NetHaulDrill: 19 m east of a school, so a turn to port goes round it.
                 var school=sim.Grounds.Groups.Where(g=>g.Species==kind).OrderBy(g=>Inlet.Range(g.Center,spot)).First();
-                PutBoat(school.Center+school.Velocity*30+V.UnitX*19,0);
+                PutBoat(Fishery.Flat(school.Center+school.Velocity*30)+V.UnitX*19,0);
                 bool set=false; // The ring has been closed.
                 done=()=>{var s=HaulNow;set|=s?.Phase>=HaulPhase.Pursing;return set && s?.Phase==HaulPhase.Ready && s.InWell+s.OnDeck.Count+s.Held.Sum(n=>n)==0;};
             }
@@ -173,7 +182,11 @@ namespace Minnow
                     if(TestCrew.Beside(sim.Grounds,kind) is V at && Inlet.Range(vessel.Pose.Origin,at)>2){next=Time.unscaledTime+1;PutBoat(at,0);}
                 }
                 else if(shipDrill!=null && Plant!=null && shipSeen.InRing<DrillCatch && Plant.NetPhase is 0 or 2 && Plant.NetTime<=0 && Plant.Made==0)
-                {next=Time.unscaledTime+3;DrillSchool();}
+                {
+                    next=Time.unscaledTime+3;
+                    var school=sim.Grounds.Groups.Where(g=>g.Species==kind).OrderByDescending(g=>g.Feeding).First(); // The net ring goes over its middle.
+                    PutBoat(Fishery.Flat(school.Center)-Fishery.Flat(V.Transform(HeronShip.RingCentre,System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitY,DrillCourse*Mathf.Deg2Rad))),DrillCourse);
+                }
                 return false;
             },"nothing caught with "+gear,900);
             TestNote("fished-"+Region.Now.Id+"-"+gear.Replace(' ','-'),$"{(Sailing?"booked":"LOST")} in {Time.realtimeSinceStartup-from:F0} s");
@@ -184,8 +197,9 @@ namespace Minnow
         // Fills the hold up to a good day's catch. True when that worked.
         bool CampaignFill(CatchPlan plan)
         {
+            StowLast(); // Books what the crew iced, part-full boxes too. Otherwise it would find its place taken when the catch is sold.
             if(plan.Gear=="Rods")return sim.TestFill();
-            return CampaignCaptain.Catch(company.Book.Contract,plan,sim.Fishing.Hold.Clock,company.Book.Trade.Capacity,company.Inventory())
+            return CampaignCaptain.Catch(company.Book.Contract,plan,sim.Fishing.Hold.Clock,company.Book.Trade?.Capacity??6,company.Inventory(),8)
                 .All(box=>CommitLanding(company.Book.Generation,LandingRevision,box));
         }
 

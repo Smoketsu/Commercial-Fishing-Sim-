@@ -6,7 +6,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // Finds the scripted captain's way between the pier and a ground, round the land and the shallows, as a player would draw it on the chart.
-    // SeaTrial.Campaign.cs sails it in the game. Tools/CampaignTrial sails it without Unity. Never used in normal play.
+    // SeaTrial.TestCampaign.cs sails it in the game. Tools/CampaignTrial sails it without Unity. Never used in normal play.
     internal static class CampaignCourse
     {
         const float Cell=12;      // Spacing of the search grid, metres.
