@@ -266,9 +266,10 @@ namespace Minnow
                 if(!Deck.Supported(q) || Deck.Indoors(q))continue;
                 q.Y=Deck.Floor(q);
                 if(MathF.Abs(q.Y-Junk.Rail.Y)>.5f || Deck.Blocked(q,.9f,Cargo,.25f) || Deck.Blocked(q,1.6f,Cargo) || Rigging.Blocked(Fitted,q,1.6f))continue;
-                float bad=V.Distance(q,Junk.Rail)+(Deck.Nearby(q,Mode.Deck,Cargo)==Fixture.None?0:1)+(Deck.Blocked(q,.9f,Cargo,.45f)?1:0); // Other jobs use E as well, and it is wide.
+                float bad=V.Distance(q,Junk.Rail)+(Deck.Nearby(q,Mode.Deck,Cargo)==Fixture.None?0:1)+(Deck.Blocked(q,.9f,Cargo,.45f)?1:0)+MathF.Max(0,.9f-x)*2; // Other jobs use E as well, it is wide, and its lid opens toward the rail.
                 foreach(var s in Crew)if(s.Id!=0)bad+=MathF.Max(0,SeaJunk.Room-V.Distance(s.Pos,q))*10000;
-                if(Box.Mode==ToteMode.Deck)bad+=MathF.Max(0,SeaJunk.Room-Fishery.Flat(Box.Point-q).Length())*1000; // The fish crate. People come first.
+                if(Box.Mode==ToteMode.Deck)          // The fish crate. People come first. The open lid lies toward the rail, so there it needs more room.
+                    foreach(float lid in new[]{0,.4f})bad+=MathF.Max(0,SeaJunk.Room-Fishery.Flat(Box.Point-q+new V(inward*lid,0,0)).Length())*1000;
                 if(bad<least){least=bad;best=q;}
             }
             return best;
