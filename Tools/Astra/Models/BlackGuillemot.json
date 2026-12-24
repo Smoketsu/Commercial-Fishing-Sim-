@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Reshaped and recoloured by script from Murre, no new Astra request.",
+  "tris": 6600,
+  "stats": {
+    "triangles": 6492,
+    "width_m": 0.541,
+    "depth_m": 0.333,
+    "height_m": 0.538,
+    "base_z_m": -0.494,
+    "texture_used": 0.598
+  },
+  "by_hand": "Made from the murre by script: new bill, head, colours and wing patch. Wing patch made irregular by a script edit."
+}
