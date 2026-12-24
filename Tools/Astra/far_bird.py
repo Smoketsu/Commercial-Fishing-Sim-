@@ -103,6 +103,25 @@ def light_skin(data, stations):
     return mesh
 
 
+def drop_crumbs(mesh):
+    """A thin tail can break up at its end; loose bits under 2 % of the skin go."""
+    work = bmesh.new()
+    work.from_mesh(mesh)
+    whole, left, crumbs = sum(f.calc_area() for f in work.faces), set(work.faces), []
+    while left:
+        shell, todo = set(), [left.pop()]
+        while todo:
+            f = todo.pop()
+            shell.add(f)
+            near = {g for v in f.verts for g in v.link_faces} & left
+            todo += near
+            left -= near
+        if sum(f.calc_area() for f in shell) < .02 * whole:
+            crumbs += shell
+    bmesh.ops.delete(work, geom=crumbs, context="FACES")
+    work.to_mesh(mesh)
+
+
 def shade_apart(mesh):
     """Top and bottom of thin edges are shaded apart, or rays there slant and read the wrong side."""
     work = bmesh.new()
@@ -151,6 +170,7 @@ for o in meshes:
     less.show_viewport, less.ratio = True, KEEP[part] / full
     mesh = bpy.data.meshes.new_from_object(low.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bpy.data.objects.remove(low)
+    drop_crumbs(mesh)
     shade_apart(mesh)
     mesh.materials.clear()
     if part:
