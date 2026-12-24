@@ -29,9 +29,10 @@ namespace Minnow
             var water=Region.WaterOf(job.Region); // Null in Gull Inlet.
             IEnumerable<JobSpot> found=job.Fish switch
             {
-                MarketFish.Mackerel=>(water?.Banks??Banks.Gull).Select((b,i)=>new JobSpot(b.Name,b.Point,Mackerel(water,b,i))),
+                MarketFish.Mackerel or MarketFish.Pollock=>(water?.Banks??Banks.Gull).Select((b,i)=>new JobSpot(b.Name,b.Point,RodFish(water,b,i)))
+                    .Where((s,i)=>water!=null || Banks.PollockBank(i)==(job.Fish==MarketFish.Pollock)),
                 MarketFish.Herring=>(water?.Herring??HerringGround.Gull).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
-                MarketFish.KingCrab=>(water==null?CrabGround.Gull:water is WhiteShelf?WhiteShelf.Crab:Array.Empty<CrabGround>()).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
+                MarketFish.KingCrab or MarketFish.JonahCrab=>(water==null?CrabGround.Gull:water is WhiteShelf?WhiteShelf.Crab:Array.Empty<CrabGround>()).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
                 MarketFish.Shrimp=>(water==null?ShrimpGround.All:Array.Empty<ShrimpGround>()).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
                 MarketFish.Squid=>(water==null?SquidGround.All:Array.Empty<SquidGround>()).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
                 _=>(water?.Bottom??BottomGround.Gull).Where(g=>g.Species==(job.Fish==MarketFish.Halibut?StockKind.Halibut:StockKind.Cod))
@@ -39,10 +40,10 @@ namespace Minnow
             };
             return found.OrderBy(s=>Inlet.Range(s.Point,Harbor.Berth)).ToArray();
         }
-        // Mackerel to expect near a bank. water: its region, null in Gull Inlet. index: place of the bank in its list.
-        static float Mackerel(IPracticeWater water,Bank b,int index)
+        // Rod fish to expect near a bank. water: its region, null in Gull Inlet. index: place of the bank in its list.
+        static float RodFish(IPracticeWater water,Bank b,int index)
         {
-            if(water!=null)return ChartedWater.Mackerel; // One school keeps to each bank.
+            if(water!=null)return ChartedWater.RodFish; // One school keeps to each bank.
             int schools=(Population.PerDay-1-index)/Banks.Gull.Length+1; // Schools are dealt to the banks in turn.
             return 30*schools*Math.Min(1,3600/(b.Width*b.Width));         // About 30 fish each, anywhere in the bank.
         }

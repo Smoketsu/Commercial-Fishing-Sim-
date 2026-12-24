@@ -91,7 +91,16 @@ namespace Minnow
             var c=new Contract((RegionId)r.ReadByte(),(MarketFish)r.ReadByte(),r.ReadByte(),r.ReadInt32(),(TripWeather)r.ReadByte(),(ThreatKind)r.ReadByte());
             Check(Region.Of(c.Region)!=null && Enum.IsDefined(typeof(MarketFish),c.Fish) && c.Days>=Contracts.Shortest && c.Days<=Contracts.Longest &&
                 Enum.IsDefined(typeof(TripWeather),c.Weather) && Enum.IsDefined(typeof(ThreatKind),c.Threat));
-            return c;
+            return Moved(c);
+        }
+        // Jobs signed before every fish was put where it really lives. The job stays, and its buyer now asks for the fish that took
+        // the old one's place there. Quota, days and weather do not change, and neither do the fish already sold.
+        static Contract Moved(Contract c)
+        {
+            var fish=c.Fish==MarketFish.Mackerel && Region.Of(c.Region).Rod==MarketFish.Pollock?MarketFish.Pollock:
+                c.Fish==MarketFish.KingCrab && c.Region==RegionId.GullInlet?MarketFish.JonahCrab:
+                c.Fish==MarketFish.Halibut && Region.Of(c.Region).Protected==MarketFish.Halibut?MarketFish.Cod:c.Fish;
+            return new Contract(c.Region,fish,c.Days,c.Target,c.Weather,c.Threat);
         }
         // contracts: the file has them. Older files only have quotas, all for three days in Gull Inlet.
         static void ReadTrade(BinaryReader r,Company b,Format format,bool contracts)
@@ -110,7 +119,7 @@ namespace Minnow
                 b.LoadGrams=r.ReadInt32();b.LoadCount=r.ReadInt32();b.CargoRevision=r.ReadInt32();
                 b.Freight=ReadBatches(r);
                 Check(b.LoadGrams>=0 && b.LoadGrams<=256000000 && b.LoadCount>=0 && b.LoadCount<=512 &&
-                    b.CargoRevision>=0 && b.Freight.Count(x=>x.Kind!=MarketFish.KingCrab)<=t.Capacity && b.Freight.Sum(x=>x.Count)<=b.LoadCount &&
+                    b.CargoRevision>=0 && b.Freight.Count(x=>!CommercialHold.Live(x.Kind))<=t.Capacity && b.Freight.Sum(x=>x.Count)<=b.LoadCount &&
                     b.Freight.Sum(x=>x.Grams)<=b.LoadGrams &&
                     (b.Stage==TripStage.Sailing || b.LoadGrams==0 && b.LoadCount==0 && b.CargoRevision==0));
             }
@@ -133,12 +142,13 @@ namespace Minnow
             {
                 var x=bins[i]=new CargoBatch{Slot=r.ReadByte()-1,Kind=(MarketFish)r.ReadByte(),Count=r.ReadByte(),
                     Fresh=r.ReadInt32(),Cents=r.ReadInt32(),Grams=r.ReadInt32()};
-                bool crab=x.Kind==MarketFish.KingCrab;
+                bool crab=CommercialHold.Live(x.Kind);
                 Check(crab?x.Slot>=well && x.Slot<CommercialHold.LiveSlot+CommercialHold.LiveSlots:x.Loose?i==0:x.Slot==slot++);
                 if(crab)well=x.Slot+1;
                 Check(x.Count>=1 && x.Count<=(crab?CommercialHold.LiveCount:4) && x.Grams>0 && x.Grams<=500000*x.Count);
                 int unit=x.Kind switch {MarketFish.Mackerel=>2500,MarketFish.Herring=>3750,MarketFish.Cod=>4000,
-                    MarketFish.Halibut=>5500,MarketFish.KingCrab=>1250,MarketFish.Shrimp=>3750,MarketFish.Squid=>3750,_=>0};
+                    MarketFish.Halibut=>5500,MarketFish.KingCrab=>1250,MarketFish.Shrimp=>3750,MarketFish.Squid=>3750,
+                    MarketFish.Pollock=>2500,MarketFish.JonahCrab=>1250,_=>0};
                 int extra=x.Fresh-unit*x.Count;
                 Check(unit>0 && extra>=0 && extra<=(x.Kind==MarketFish.Cod?1000*x.Count:0) && extra%1000==0 &&
                     x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh);
@@ -204,7 +214,7 @@ namespace Minnow
                     (unpaid?d.Signer==-1:d.Crew.Contains(d.Signer)) && (!d.Late || d.Ticks==Harbor.DayTicks));
                 Check(!active || d.Deposited==0 && d.Items.Length==0 && d.Awards.Length==0 && d.Ticks==0 &&
                     d.Disaster==Loss.None && !d.Late);
-                Check(d.Boxes.Length+d.Cargo.Count(x=>x.Kind!=MarketFish.KingCrab)+(d.LooseCount>0?1:0)<=
+                Check(d.Boxes.Length+d.Cargo.Count(x=>!CommercialHold.Live(x.Kind))+(d.LooseCount>0?1:0)<=
                     (owned.Contains(Installation.Northbound)?20:owned.Contains(Installation.Heron)?12:6));
                 Check(d.Packed>=0 && d.Packed>>(3*d.Boxes.Length)==0);
                 for(int k=0;k<d.Boxes.Length;k++)Check(ValidRod(d.InBox(k),d.Boxes[k]) && d.InBox(k)>0);

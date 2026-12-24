@@ -268,7 +268,7 @@ namespace Minnow
         {
             // Places the next trip can go that hold no crab: every contract on offer, or the one already signed.
             var bare=(b.Continue?b.Offers():new[]{b.Contract}).Select(c=>Region.Of(c.Region))
-                .Where(r=>System.Array.IndexOf(r.Fish,MarketFish.KingCrab)<0).Select(r=>r.Name).Distinct().ToArray();
+                .Where(r=>!System.Array.Exists(r.Fish,CommercialHold.Live)).Select(r=>r.Name).Distinct().ToArray();
             return bare.Length>0?$"No crab in {string.Join(" or ",bare)}":"";
         }
     }

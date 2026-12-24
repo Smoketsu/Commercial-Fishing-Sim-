@@ -79,7 +79,7 @@ namespace Minnow
         // Jig lines for squid come with Tin Minnow.
         public static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
             kind==MarketFish.Squid ||
-            (kind==MarketFish.KingCrab ? owns(Installation.Northbound) :
+            (CommercialHold.Live(kind) ? owns(Installation.Northbound) :
             kind==MarketFish.Shrimp ? owns(Installation.Heron) :
             kind==MarketFish.Cod || kind==MarketFish.Halibut ?
                 owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net) || owns(Installation.Heron));

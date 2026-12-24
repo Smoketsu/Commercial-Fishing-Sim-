@@ -22,7 +22,7 @@ namespace Minnow
         public static MarketFish[] Catches(Installation item)=>item switch
         {
             Installation.Net=>new[]{MarketFish.Mackerel,MarketFish.Herring},Installation.LineKit=>new[]{MarketFish.Cod,MarketFish.Halibut},
-            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp},Installation.Northbound=>new[]{MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
+            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp,MarketFish.Pollock},Installation.Northbound=>new[]{MarketFish.JonahCrab,MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
         };
         /// <summary>Why the shop does not sell an item now, or null when it does. b: the company.</summary>
         public static string Closed(Company b,Installation item)
@@ -35,7 +35,12 @@ namespace Minnow
             if(!Commercial.Allowed(item,cleared,b.Trade.Owns))return item is Installation.Net or Installation.LineKit?"Only fits Tin Minnow":"Needs the Blue Heron";
             return "After the next payday";
         }
-        public static string Fish(MarketFish fish)=>fish==MarketFish.KingCrab?"King crab":fish.ToString();
+        public static string Fish(MarketFish fish)=>fish==MarketFish.KingCrab?"King crab":fish==MarketFish.JonahCrab?"Jonah crab":fish.ToString();
+        /// <summary>
+        /// What a box of rod fish is called on the pay sheet. The books count the fish in a box and not their kinds, and Gull Inlet
+        /// has two. place: where the day was fished.
+        /// </summary>
+        public static string RodFish(RegionId place)=>place==RegionId.GullInlet?"fish":Fish(Region.Of(place).Rod).ToLowerInvariant();
         public static string Weather(TripWeather sky)=>sky switch
         {
             TripWeather.Fair=>"Fair weather",TripWeather.Rough=>"A strong squall every day",TripWeather.Freezing=>"Freezing spray",_=>"Changing weather"

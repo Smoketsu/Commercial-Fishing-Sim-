@@ -61,6 +61,18 @@ namespace Minnow.Pots
             line.sharedMaterial = mat;
             return line;
         }
+        // Lays crab on the bottom of the pot, for when it comes up full. name: their detailed model.
+        public void Fill(string name)
+        {
+            foreach(Transform old in catchLoad)Destroy(old.gameObject);
+            for(int j=0;j<14;j++) // Spread evenly from the middle.
+            {
+                var spot=At(.24*System.Math.Sqrt(j)*System.Math.Cos(j*2.4),j%3==0 ? -.33:-.41,.24*System.Math.Sqrt(j)*System.Math.Sin(j*2.4));
+                if(add?.Invoke(name,catchLoad,spot,j*83))continue;
+                Box(catchLoad,At(0,-.28,0),At(1.91,.26,1.91),red); // Pot practice, and scenes without that model.
+                break;
+            }
+        }
         void Awake()
         {
             steel = Paint(new Color(.085f,.16f,.2f));
@@ -105,13 +117,7 @@ namespace Minnow.Pots
                     Box(face,At(0,.143*j,-1),At(2.07,.04,.04),Mathf.Abs(j)==3 ? amber : steel);
             }
             catchLoad=Node(pot,"Catch");
-            for(int j=0;j<14;j++) // Crab on the bottom of a hauled pot, spread evenly from the middle.
-            {
-                var spot=At(.24*System.Math.Sqrt(j)*System.Math.Cos(j*2.4),j%3==0 ? -.33:-.41,.24*System.Math.Sqrt(j)*System.Math.Sin(j*2.4));
-                if(add?.Invoke("KingCrabFar",catchLoad,spot,j*83))continue;
-                Box(catchLoad,At(0,-.28,0),At(1.91,.26,1.91),red); // Pot practice, and scenes without that model.
-                break;
-            }
+            Fill("KingCrabFar");
             bait=Box(pot,At(0,0,0),At(.24,.5,.24),amber);
             for(int j=-6;j<=6 && !art;j++)
             {

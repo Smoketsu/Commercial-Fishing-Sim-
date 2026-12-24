@@ -84,6 +84,22 @@ namespace Minnow
             new Bank("North race",Habitat.Channel,70,811,205),
             new Bank("Cape edge",Habitat.Headland,-82,-853,116),
             new Bank("Far shelf",Habitat.Offshore,1120,55,244)};
+        // Banks of Gull Inlet that hold pollock instead of mackerel: Long ledge, South drift and Cape edge. They lie away from the
+        // harbor, so a new crew meets mackerel first. i: index into Gull.
+        internal static bool PollockBank(int i)=>i==4 || i==6 || i==10;
+        // Which fish a rod school at p is, in the region the game is in. Guests get no species with a school, so they ask here.
+        // The bank it keeps to is the one it is closest to, counted in widths of that bank.
+        public static StockKind Kind(V p)
+        {
+            if(Region.Now.Rod!=MarketFish.Mackerel || Region.Water!=null)return (StockKind)(byte)Region.Now.Rod;
+            int best=0;float near=float.MaxValue; // The bank so far, and how many of its widths away p is.
+            for(int i=0;i<Gull.Length;i++)
+            {
+                float d=Inlet.Range(p,Gull[i].Point)/Gull[i].Width;
+                if(d<near){near=d;best=i;}
+            }
+            return PollockBank(best)?StockKind.Pollock:StockKind.Mackerel;
+        }
     }
     // Charted longline grounds inside a day's run. Public habitat, like the banks above.
     public readonly struct BottomGround
@@ -154,7 +170,7 @@ namespace Minnow
     public sealed class Population
     {
         public const int MaxFish=32;
-        internal const int PerDay=32;           // Mackerel schools in Gull Inlet each day.
+        internal const int PerDay=32;           // Mackerel and pollock schools in Gull Inlet each day.
         public sealed class School
         {
             public int Id,Capacity,Home,Feeders;
@@ -319,7 +335,7 @@ namespace Minnow
                     if(apart){p=q;break;}
                 }
                 bool far=bank.Zone==Habitat.Offshore;
-                var s=Groups[i]=new School{Id=i,Home=home,den=bank.Point,range=bank.Width,Center=p,habitat=habitat,Species=habitat.Species,Radius=habitat.Radius,
+                var s=Groups[i]=new School{Id=i,Home=home,den=bank.Point,range=bank.Width,Center=p,habitat=habitat,Species=Banks.PollockBank(home)?StockKind.Pollock:habitat.Species,Radius=habitat.Radius,
                     course=Roll()*360,phase=Roll()*6.28f,cruise=habitat.Speed+Roll()*.36f,
                     CoreDepth=i%4==0?14:8+Roll()*3};
                 int size=Math.Min(MaxFish,(far?30:26)+(int)(Roll()*7));
@@ -469,6 +485,14 @@ namespace Minnow
     }
     public sealed partial class Watch
     {
+        // One tick of a pollock's fight. A pollock runs down instead of across, and the reel alone hardly moves it: the rod has to be
+        // pumped. done: set, so that StepFishing leaves out the mackerel's fight. The rest: see FishFight.Step.
+        partial void PollockFight(ref Rod r,int n,Frame hull,Command cmd,ISea sea,int lightTouch,ref bool done)
+        {
+            if(!r.Pollock)return;
+            done=true;
+            FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,lightTouch,StockKind.Pollock,atlantic:Region.Now.Rod==MarketFish.Mackerel,demanding:true,company:true);
+        }
         // Adds the cod and halibut grounds for the longline kit, the squid for the jigging gear, or the herring for a net that can catch. seed is the trip seed, so the
         // mackerel stay the same as without the kit.
         partial void StockBottom(int seed)

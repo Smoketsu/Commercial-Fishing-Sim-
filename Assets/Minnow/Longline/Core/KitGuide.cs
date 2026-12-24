@@ -157,7 +157,7 @@ namespace Minnow.Longline
                 case Act.Ease:return "Snagged     R  Let line out";
                 case Act.Test:return "Brake set     E  Test snag     Line up with the rope";
                 case Act.Brake:return "RMB  Brake";
-                case Act.Support:return s.Current.Kind==Species.Halibut && s.Steadier==0?"E  Steady halibut":"E  Lift fish aboard";
+                case Act.Support:return s.Freeing(s.Current)?$"E  Let {Name(s.Protected)} go":s.Current.Kind==Species.Halibut && s.Steadier==0?"E  Steady halibut":"E  Lift fish aboard";
                 case Act.Unhook:return s.Stage==Stage.Supported?"E  Unhook fish":"E  Take hook aboard";
                 case Act.LiftTray:return "E  Pick up fish";
                 case Act.Stow:return "E  Coil and finish the set";
@@ -167,6 +167,7 @@ namespace Minnow.Longline
             if(s.Stage==Stage.Soak)return s.Settled?"Line soaking     Bring a marker to the left rail":"Line sinking";
             return s.Phase==EndPhase.LeadDown?"Weight sinking":s.Stage==Stage.Setting?"Marker going out":"Wait for the line";
         }
+        static string Name(Species fish)=>fish.ToString().ToLowerInvariant();
         const float Enough=60;            // Seconds of soaking after which the tip says to go and fetch the line.
         // A set was finished between two looks at the line. before, now: its stage then and now. A line given up ends in Closed and doesn't count.
         public static bool Finished(Stage before,Stage now)=>before<Stage.Done && now==Stage.Done;
@@ -190,13 +191,15 @@ namespace Minnow.Longline
             alarm=false;
             int all=s.Hooks.Length;
             if(s.Stage==Stage.Soak && !s.Cut && s.Settled && s.SoakTime<Enough)return $"Let it soak  {s.SoakTime:F0} of {Enough:F0} s";
+            // The rule of this water, so a crew that knows the gear reads it too.
+            if(s.Stage==Stage.Rail && s.Freeing(s.Current))return steers?"Hold still":$"{s.Protected} are protected here, let it go";
             if(known)return null;
             switch(s.Stage)
             {
                 case Stage.Rack:
                     if(s.Phase==EndPhase.HeldA)return steers?null:"Throw the first marker"; // In hand. The line is still on its rack.
                     if(BottomGround.All.Length==0)return null;
-                    return steers?"Steer to a cod or halibut ground":s.Baited<all?$"Bait the hooks  {s.Baited}/{all}":"Pick up the first marker";
+                    return steers?(s.Protected==Species.Halibut?"Steer to a cod ground":"Steer to a cod or halibut ground"):s.Baited<all?$"Bait the hooks  {s.Baited}/{all}":"Pick up the first marker";
                 case Stage.Setting:
                     if(s.Phase==EndPhase.FloatA)return steers?null:"Drop the first weight";
                     if(s.Phase==EndPhase.Paying)

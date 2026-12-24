@@ -83,6 +83,10 @@ namespace Minnow.Editor
                 var fish=v.batch[i]=kit.Fish(v.crate,IceStation.Fish(i).U(),false,out _,out _);
                 fish.localRotation=Quaternion.Euler(0,0,-90);
             }
+            // The three species a fish can be drawn as, in the order of FishView.Look.
+            var rod=v.rods[0];var one=v.groups[0].members[0]; // A close fish and a school fish, at rest.
+            v.near=new[]{FishBake.Worn(rod.fish,rod.rear,rod.fork),FishBake.Live("AtlanticPollock",false,rod.fish,rod.rear,rod.fork),FishBake.Live("Pollock",false,rod.fish,rod.rear,rod.fork)};
+            v.light=new[]{FishBake.Worn(one.body,one.rear,one.fin),FishBake.Live("AtlanticPollock",true,one.body,one.rear,one.fin),FishBake.Live("Pollock",true,one.body,one.rear,one.fin)};
             kit.Finish();
             v.Hide();
             return v;

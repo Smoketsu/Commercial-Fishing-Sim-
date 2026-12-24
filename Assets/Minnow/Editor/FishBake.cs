@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace Minnow.Editor
+{
+    /// <summary>
+    /// Makes still and swimming fish from the painted species in Marine/Art. A file there has the nose at x = 0 and the tail at x = 1,
+    /// its back toward +y and its sides along z.
+    /// shortcut: the pollock are these, until AtlanticPollock and AlaskaPollock are among the Astra models
+    /// </summary>
+    static class FishBake
+    {
+        const string Art="Assets/Minnow/Marine/Art/";
+        const string Dir=TrialBuilder.Dir;              // Generated meshes and materials, not in git.
+        const float Length=.42f;                        // Metres of a swimming one, the same as LiveMackerel, so its tail bends in the same places. FishView.PollockSize makes it bigger.
+        const float Lying=.48f,Flat=.036f;              // Metres: length of a dead one, and how far its fins underneath reach before the deck folds them.
+
+        // The points of one file as they are in it.
+        // points, normals, uv: place, direction and position on the painted skin of each point. triangles: three of them for each face.
+        internal static void Read(string file,out Vector3[] points,out Vector3[] normals,out Vector2[] uv,out int[] triangles)
+        {
+            var raw=AssetDatabase.LoadAssetAtPath<TextAsset>(Art+file+".bytes");
+            if(!raw)throw new InvalidOperationException("Missing fish "+file);
+            using var r=new BinaryReader(new MemoryStream(raw.bytes));
+            Vector3 Point()=>new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+            int count=r.ReadInt32(),faces=r.ReadInt32(); // Number of points and triangles.
+            for(int i=0;i<14;i++)Point();               // Skeleton joints, unused here.
+            points=new Vector3[count];normals=new Vector3[count];uv=new Vector2[count];
+            for(int i=0;i<count;i++)
+            {
+                points[i]=Point();normals[i]=Point();uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());
+                r.ReadSingle();                         // Joint number, unused here.
+            }
+            triangles=new int[faces*3];
+            for(int i=0;i<faces;i++)
+            {
+                for(int j=0;j<3;j++)triangles[i*3+j]=r.ReadInt32();
+                r.ReadInt32();                          // Surface type, unused because one material covers the fish.
+            }
+        }
+
+        // Saves a mesh under its name, over the one of an earlier build.
+        internal static Mesh Save(string path,Vector3[] points,Vector3[] normals,Vector2[] uv,int[] triangles)
+        {
+            var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if(!mesh)
+            {
+                mesh=new Mesh();
+                AssetDatabase.CreateAsset(mesh,path);
+            }
+            mesh.Clear();
+            mesh.vertices=points;mesh.normals=normals;mesh.uv=uv;mesh.triangles=triangles;
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        // The painted skin of a species as a saved material.
+        internal static Material Skin(string species)
+        {
+            string path=Dir+"/"+species+".mat";
+            var paint=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(!paint)
+            {
+                paint=new Material(Shader.Find("HDRP/Lit"));
+                AssetDatabase.CreateAsset(paint,path);
+            }
+            var skin=AssetDatabase.LoadAssetAtPath<Texture2D>(Art+species+".png");
+            if(!skin)throw new InvalidOperationException("Missing fish skin "+species);
+            paint.SetTexture("_BaseColorMap",skin);
+            paint.SetFloat("_Smoothness",.6f);          // Wet skin.
+            paint.SetFloat("_DoubleSidedEnable",1);     // Fins are single sheets seen from both sides.
+            HDMaterial.ValidateMaterial(paint);
+            EditorUtility.SetDirty(paint);
+            return paint;
+        }
+
+        // What a fish wears now, so that it can change back. fish, rear, fork: from TackleBake.Fish.
+        public static FishView.Skin Worn(Transform fish,Transform rear,Transform fork)
+        {
+            var body=FishView.Trunk(fish,rear);
+            return new FishView.Skin{body=body.sharedMesh,stalk=rear.GetComponent<MeshFilter>().sharedMesh,
+                fin=fork.GetComponent<MeshFilter>().sharedMesh,paint=body.GetComponent<Renderer>().sharedMaterial};
+        }
+        // A species cut into the three parts of a live mackerel, to be worn by one. light: the simple shape, for schools under water.
+        // fish, rear, fork: a mackerel at rest, whose joints the cuts follow.
+        public static FishView.Skin Live(string species,bool light,Transform fish,Transform rear,Transform fork)
+        {
+            Read(species+(light?"Shoal":""),out var points,out var normals,out var uv,out var triangles);
+            for(int i=0;i<points.Length;i++)            // Nose at the origin and toward +Z, as LiveMackerel.
+            {
+                points[i]=new Vector3(points[i].z,points[i].y,-points[i].x)*Length;
+                normals[i]=new Vector3(normals[i].z,normals[i].y,-normals[i].x);
+            }
+            // The part of the fish from one distance behind its nose to another, metres. part: what wears it, whose own axes it gets.
+            Mesh Cut(string name,Transform part,float from,float to)
+            {
+                var kept=new List<int>();               // A face across a cut belongs to both sides, so a bent tail shows no slit.
+                for(int i=0;i<triangles.Length;i+=3)
+                {
+                    float a=-points[triangles[i]].z,b=-points[triangles[i+1]].z,c=-points[triangles[i+2]].z;
+                    if(Mathf.Max(a,Mathf.Max(b,c))<=from || Mathf.Min(a,Mathf.Min(b,c))>=to)continue;
+                    for(int j=0;j<3;j++)kept.Add(triangles[i+j]);
+                }
+                // Only the points in use, so that the bounds fit the part.
+                var place=new Dictionary<int,int>();    // Old point number to new.
+                var used=new List<int>();
+                for(int i=0;i<kept.Count;i++)
+                {
+                    if(!place.TryGetValue(kept[i],out int at)){at=used.Count;place[kept[i]]=at;used.Add(kept[i]);}
+                    kept[i]=at;
+                }
+                return Save(Dir+"/"+species+(light?"-light-":"-live-")+name+".asset",
+                    used.ConvertAll(i=>part.InverseTransformPoint(fish.TransformPoint(points[i]))).ToArray(),
+                    used.ConvertAll(i=>part.InverseTransformDirection(fish.TransformDirection(normals[i]))).ToArray(),
+                    used.ConvertAll(i=>uv[i]).ToArray(),kept.ToArray());
+            }
+            return new FishView.Skin{body=Cut("body",FishView.Trunk(fish,rear).transform,-1,RodMotion.TailJoint),
+                stalk=Cut("stalk",rear,RodMotion.TailJoint,RodMotion.FinJoint),fin=Cut("fin",fork,RodMotion.FinJoint,1),paint=Skin(species)};
+        }
+
+        // A dead one on its side, its middle at the origin and its nose toward +Z. name: what ShipView.AddGear finds it by.
+        public static void Still(string name,string species,Transform parent)
+        {
+            var root=new GameObject(name).transform;
+            root.SetParent(parent,false);
+            var paint=Skin(species);
+            Renderer Shape(string file)
+            {
+                Read(file,out var points,out var normals,out var uv,out var triangles);
+                for(int i=0;i<points.Length;i++)
+                {
+                    points[i]=new Vector3(-points[i].y,Mathf.Max(points[i].z,-Flat/Lying),.5f-points[i].x)*Lying;
+                    normals[i]=new Vector3(-normals[i].y,normals[i].z,-normals[i].x);
+                }
+                var part=new GameObject(file);
+                part.transform.SetParent(root,false);
+                part.AddComponent<MeshFilter>().sharedMesh=Save(Dir+"/"+file+"-still.asset",points,normals,uv,triangles);
+                var look=part.AddComponent<MeshRenderer>();
+                look.sharedMaterial=paint;
+                return look;
+            }
+            var levels=root.gameObject.AddComponent<LODGroup>();
+            // Share of the screen's height. The simple one takes over about 1.4 m away, because a bag spills up to 96 fish, and is never hidden.
+            levels.SetLODs(new[]{new LOD(.3f,new[]{Shape(species)}),new LOD(0,new[]{Shape(species+"Shoal")})});
+            levels.RecalculateBounds();
+        }
+    }
+}
