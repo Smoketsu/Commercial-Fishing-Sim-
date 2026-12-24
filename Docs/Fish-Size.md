@@ -1,6 +1,6 @@
 # Fish size and freshness
 
-Every caught fish has its own size, from half to one and a half times the usual length of its kind. Look at a fish to read it: **45 cm · 76%**. The percentage is its freshness.
+Every caught fish has its own size, from half to one and a half times the usual length of its kind. Look at a fish to read it: **Mackerel · 45 cm · 76%**. The percentage is its freshness.
 
 ## In the game
 
@@ -24,7 +24,7 @@ Every caught fish has its own size, from half to one and a half times the usual 
 | 0%: spoiled | Red | 50% | 8 minutes |
 
 - Weight grows with the cube of the length, so a boat with big halibut sits a little deeper.
-- The numbers show over the fish at the crosshair, up to 3 m away. When the crosshair is on none, they show the fish that **R** would pick up, and then the ones in your own hands. An armful shows the shortest, the longest and the lowest freshness: **28-41 cm · 60%**.
+- The numbers show over the fish at the crosshair, up to 3 m away. When the crosshair is on none, they show the fish that **R** would pick up, and then the ones in your own hands. An armful shows how many, the shortest, the longest and the lowest freshness: **3 mackerel · 28-41 cm · 60%**.
 - A fish in the water has no numbers, so nobody can choose it by size before it is landed. In the closed ice chest it has none either.
 - Not scaled: crab, because a legal crab has a set least width, and scoops of shrimp and bundles of squid, which are many animals. A giant tuna already weighs 150 to 330 kg, and its model keeps one length.
 

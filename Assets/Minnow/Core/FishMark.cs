@@ -64,16 +64,16 @@ namespace Minnow
             return red?new V(1,.7f,.55f):V.One;                  // The model is painted as an olive one.
         }
 
-        /// <summary>What stands over a fish: its length and its freshness.</summary>
-        public string Label(MarketFish kind)=>$"{MathF.Round(Length(kind)*Scale):F0} cm · {Fresh}%";
-        // The same for an armful of one kind: from the shortest to the longest, and the lowest freshness.
+        /// <summary>What stands over a fish: its name, its length and its freshness.</summary>
+        public string Label(MarketFish kind)=>$"{MenuWords.Fish(kind)} · {MathF.Round(Length(kind)*Scale):F0} cm · {Fresh}%";
+        // The same for an armful of one kind: how many, from the shortest to the longest, and the lowest freshness.
         public static string Label(MarketFish kind,IReadOnlyList<FishMark> marks)
         {
             if(marks.Count==1)return marks[0].Label(kind);
             int least=Steps,most=0,fresh=100; // Smallest and largest size number, and the lowest freshness.
             foreach(var m in marks){least=Math.Min(least,m.Size);most=Math.Max(most,m.Size);fresh=Math.Min(fresh,m.Fresh);}
             float cm=Length(kind);
-            return $"{MathF.Round(cm*ScaleOf(least)):F0}-{MathF.Round(cm*ScaleOf(most)):F0} cm · {fresh}%";
+            return $"{marks.Count} {MenuWords.Fish(kind).ToLowerInvariant()} · {MathF.Round(cm*ScaleOf(least)):F0}-{MathF.Round(cm*ScaleOf(most)):F0} cm · {fresh}%";
         }
 
         // How far the look passes a fish, metres, or a number below 0 when the fish is out of reach or behind.

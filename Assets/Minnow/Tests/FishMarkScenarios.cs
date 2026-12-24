@@ -31,8 +31,8 @@ namespace Minnow
                 Check(new FishMark(0,FishMark.FreshAt(100,-1,100+age)).Grade==grade && FishMark.FreshOf(age)>50==age<12000,$"{FishMark.FreshOf(age)}% at {age}");
             }
             Check(FishMark.FreshAt(-1,-1,50000)==100 && FishMark.FreshAt(100,200,50000)==100 && FishMark.FreshOf(6000)==75 && FishMark.FreshOf(24000)==0,"in the water or on ice it stays fresh");
-            Check(new FishMark(FishMark.Usual,100).Label(MarketFish.Mackerel)=="36 cm · 100%" && new FishMark(FishMark.Steps,43).Label(MarketFish.Cod)=="108 cm · 43%","over a fish");
-            Check(FishMark.Label(MarketFish.Herring,new[]{new FishMark(0,90),new FishMark(FishMark.Steps,43)})=="13-39 cm · 43%","over an armful");
+            Check(new FishMark(FishMark.Usual,100).Label(MarketFish.Mackerel)=="Mackerel · 36 cm · 100%" && new FishMark(FishMark.Steps,43).Label(MarketFish.Cod)=="Cod · 108 cm · 43%","over a fish");
+            Check(FishMark.Label(MarketFish.Herring,new[]{new FishMark(0,90),new FishMark(FishMark.Steps,43)})=="2 herring · 13-39 cm · 43%","over an armful");
         }
         // Each fish in the tub keeps its size, and icing stops its freshness and its price.
         static void FishTub()
