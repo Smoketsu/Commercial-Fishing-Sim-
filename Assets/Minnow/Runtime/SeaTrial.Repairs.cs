@@ -18,7 +18,8 @@ namespace Minnow
         readonly float[] boltNear=new float[Plate.Bolts]; // How close each bolt is to the middle of the view, 1 at most.
         static bool Turning=>Mouse.current!=null && Mouse.current.leftButton.isPressed || Keyboard.current!=null && Keyboard.current.tKey.isPressed;
         bool kneeling;          // The view is down at the plate, where the bolts are easy to tell apart.
-        const float KneelEye=.98f; // Eye height at either game, metres above the deck. Only the view drops, not the body.
+        const float KneelEye=.98f; // Eye height at the plate and at the engine, metres above the deck. Only the view drops, not the body.
+        float leaned;           // How far the view has moved in over the strainer, 0 to 1.
         readonly float[] hung=new float[2]; // How far each side's plate has swung into place, 0 to 1.
         float strainerOpen;     // How far the strainer's flap and lid are open, 0 to 1.
         float strainerFill=1;   // How far the water stands in its basket, 0 to 1.
@@ -54,6 +55,20 @@ namespace Minnow
             return side!=0 && latest.Risk.Water.Open(side) && (s.Patch!=0 || latest.Panel.Plate(side)!=0) && RepairFree(s)?side:0;
         }
 
+        // Moves the view in over the open strainer, from the side where the player stands. The body stays where it is.
+        // s: this player. f: the boat as drawn.
+        void LeanIn(Sailor s,Frame f)
+        {
+            leaned=Mathf.MoveTowards(leaned,clearing?1:0,Time.deltaTime*2.5f);
+            if(leaned==0)return;
+            var basket=service.Root.localPosition+Vector3.forward*.026f; // Middle of its mouth, in the boat's own metres.
+            var side=f.Local(s.World(f)).U()-basket;side.y=0;            // The way to the player, on the level.
+            if(Deck.Big)side.z=Mathf.Max(side.z,.3f*Mathf.Abs(side.x));  // The engine is aft of the strainer. Stay clear of it.
+            float ease=Mathf.SmoothStep(0,1,leaned);
+            eyes.transform.position=Vector3.Lerp(eyes.transform.position,
+                view.hull.TransformPoint(basket+Vector3.ClampMagnitude(side,.3f)+Vector3.up*.55f),ease);
+            eyes.fieldOfView=Mathf.Lerp(fov,Mathf.Min(fov,55),ease);
+        }
         // True while the hook has the mouse, so the view stays on the strainer.
         bool ClearInput(Sailor self,Keyboard k,Mouse mouse)
         {
@@ -244,11 +259,12 @@ namespace Minnow
             if(nudge!=0)
                 GUI.DrawTextureWithTexCoords(new Rect(x+nudge*(RepairDial.Radius+44)-FightDial.ArrowWidth/2,y-FightDial.ArrowHeight-10,
                     FightDial.ArrowWidth,FightDial.ArrowHeight),brightArrow,nudge<0?new Rect(1,0,-1,1):new Rect(0,0,1,1));
-            Solid(x-90,y+62,180,14,deep);Solid(x-88,y+64,176*pull,10,tint);
+            float top=y-RepairDial.Height-10;                   // The bar and the strands are above the half circle, clear of the basket.
+            Solid(x-90,top,180,14,deep);Solid(x-88,top+2,176*pull,10,tint);
             for(int n=0;n<Weed.Strands;n++)
             {
-                Solid(x-46+n*32,y+84,28,14,deep);
-                Solid(x-44+n*32,y+86,24,10,n<Weed.Strand(p.Clear)?seaGlass:new Color(1,1,1,.25f));
+                Solid(x-46+n*32,top-22,28,14,deep);
+                Solid(x-44+n*32,top-20,24,10,n<Weed.Strand(p.Clear)?seaGlass:new Color(1,1,1,.25f));
             }
         }
         // side: 1 port, 2 starboard.
