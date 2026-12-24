@@ -86,8 +86,9 @@ namespace Minnow
             flag=NetRigView.Group(root,"Pole",Vector3.zero);
             NetRigView.Pipe(flag,dark,new Vector3(0,.3f,0),new Vector3(0,2.9f,0),.025f);Box(flag,red,.52f,2.5f,0,1,.7f,.02f);
             hook=NetRigView.Group(root,"Hook",Vector3.zero);
-            NetRigView.Pipe(hook,steel,Vector3.zero,Vector3.up*.3f,.02f);
-            for(int k=0;k<4;k++)NetRigView.Pipe(hook,steel,Vector3.zero,Quaternion.Euler(0,90*k,0)*new Vector3(.16f,.12f,0),.018f);
+            if(ship.HasGear("GrapnelHook"))ship.AddGear("GrapnelHook",hook,Vector3.zero);
+            else NetRigView.Pipe(hook,steel,Vector3.zero,Vector3.up*.3f,.02f);
+            if(!ship.HasGear("GrapnelHook"))for(int k=0;k<4;k++)NetRigView.Pipe(hook,steel,Vector3.zero,Quaternion.Euler(0,90*k,0)*new Vector3(.16f,.12f,0),.018f);
             for(int k=0;k<Pieces;k++)rope[k]=NetRigView.Part(root,PrimitiveType.Cube,line,Vector3.zero,Vector3.one);
             prizes=NetRigView.Group(root,"Contents",Vector3.zero);
             for(int i=0;i<8;i++)finds[i]=Find((JunkPrize)i,prizes);
@@ -264,6 +265,7 @@ namespace Minnow
             else{start=hull.World(j.Rail+V.UnitY*1.05f).U();end=At+Vector3.up*.6f;}
             float shiver=j.Diving!=0?.03f*Mathf.Sin(Time.time*70):0; // Metres the tight rope shakes in the middle.
             hook.SetPositionAndRotation(end,Quaternion.Euler(thrown?Time.time*500:20,0,0));
+            end+=hook.up*.3f;                                // The rope is tied to the eye at the top of the hook.
             float sag=thrown?.5f:j.Diving!=0?.02f:.35f;      // Metres it hangs in the middle. A dive pulls it tight, which tells the crew to wait.
             var a=start;
             for(int k=0;k<Pieces;k++)
