@@ -160,6 +160,7 @@ namespace Minnow
             ("BLUE HERON","Trawl, sorting deck and hold."),
             ("ICE STRAIT","Knock the ice off before she leans."),
             ("NORTHBOUND","Set and lift crab pots, sort the crab and keep it alive."),
+            ("REPAIRS","Clear weed off the engine's intake, then seal a leak."),
             ("MORE","")};
 
         void MainMenu(float width,float height)
@@ -390,6 +391,7 @@ namespace Minnow
             MenuLook.Title(lesson.name);
             if(lesson.about!="")GUILayout.Label(lesson.about);
             if(lesson.name=="MORE"){MorePanel();return;}
+            if(lesson.name=="REPAIRS"){LessonBoard("Tutorial",TutorialKind.Repairs);return;} // Every practice trip can break down, so it has no trip of its own.
             Action host=null,join=null;
             switch(lesson.name)
             {

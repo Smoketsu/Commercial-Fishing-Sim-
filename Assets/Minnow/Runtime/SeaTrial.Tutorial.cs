@@ -30,7 +30,7 @@ namespace Minnow
             {
                 switch(kind)
                 {
-                    case TutorialKind.Rods:HostTrial();break;
+                    case TutorialKind.Rods:case TutorialKind.Repairs:HostTrial();break;
                     case TutorialKind.Net:HostNetFishing();break;
                     case TutorialKind.Line:HostLineTrial();break;
                     case TutorialKind.Squid:HostSquidTrial();break;
@@ -51,6 +51,7 @@ namespace Minnow
             {
                 null=>null,
                 TutorialKind.Rods=>Tutorial.Rods(sim),
+                TutorialKind.Repairs=>Tutorial.Repairs(sim),
                 TutorialKind.Net=>Tutorial.Net(sim,()=>haul),
                 TutorialKind.Line=>LineTutorial.Make(sim,()=>kit),
                 TutorialKind.Squid=>Tutorial.Jig(sim,()=>squid),

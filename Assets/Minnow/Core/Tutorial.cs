@@ -7,7 +7,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     /// <summary>One lesson for each kind of gear. Finished ones are saved by number, so add new ones at the end.</summary>
-    public enum TutorialKind : byte { Rods, Net, Line, Squid, Ring, Trawl, Shrimp, Crab, Tuna, Ice }
+    public enum TutorialKind : byte { Rods, Net, Line, Squid, Ring, Trawl, Shrimp, Crab, Tuna, Ice, Repairs }
 
     /// <summary>One thing the player does in a tutorial.</summary>
     public sealed class TutorialStep
@@ -203,6 +203,32 @@ namespace Minnow
         const float Follow=3.6f;                      // Speed after a hooked tuna, metres a second. 7 knots.
         const float Tired=.6f;                        // Strength the first tuna takes the bait with, 0 to 1.
         const float Drain=150;                        // Metres of open water ahead when she tows it to bleed.
+
+        /// <summary>The two repair games on Tin Minnow: weed on the engine's intake, then a leak on the port side.</summary>
+        public static Tutorial Repairs(Watch w)
+        {
+            const int port=Bilge.Port;                // The side that leaks.
+            bool fouled=false,holed=false;            // The lesson has clogged the intake, and has opened the leak.
+            bool Clear()=>fouled && w.Readings.Blocked==0;
+            bool Sealed()=>holed && !w.Risk.Water.Open(port);
+            bool Hung()=>w.Readings.Plate(port)!=0 || Sealed(); // The plate is over the leak.
+            Func<V?> hatch=()=>w.Readings.Engineer!=0?null:Deck.Hatch+V.UnitY*Hand, // Neither marker covers the work once the player is at it.
+                leak=()=>Danger.Nearby(Player(w).Pos)==port?null:Danger.Seam(port)+V.UnitY*.6f;
+            void Help(Frame hull)
+            {
+                if(!fouled){fouled=true;w.Risk=new Danger{Enabled=1,Until=-5000};w.Foul();} // Until: no storm today, but surges as always.
+                if(Clear() && !holed){holed=true;w.Risk.Water.Holes|=port;}
+                w.Risk.Water.Left=Math.Min(w.Risk.Water.Left,Most); // Without this she would sink in little over a minute.
+            }
+            return new Tutorial(TutorialKind.Repairs,"Now start the pump at the hatch",new[]{
+                new TutorialStep("Open the stern hatch",()=>w.HatchOpen || Clear(),hatch,"Weed on the intake overheats the engine"),
+                new TutorialStep("Pull out three strands",Clear,hatch,"The further it comes, the closer"),
+                new TutorialStep("Take a patch",()=>Player(w).Patch!=0 || Hung(),hatch,"She has sprung a leak to port"),
+                new TutorialStep("Hang it over the leak",Hung,leak,""),
+                new TutorialStep("Tighten all four bolts, twice",Sealed,leak,"Lean on it when a surge comes")},
+                Help,at=>at==3 && Player(w).Patch==0 && !Hung()?2:at);
+        }
+        const int Most=1500;                          // Most water the repair lesson lets in on the port side, in the units of Bilge. She is slow from 2500 and goes down from 5000.
 
         // ---- Blue Heron ----
         // A place on her deck, or in her hold when low. x, z: model metres, as in HeronDeck.

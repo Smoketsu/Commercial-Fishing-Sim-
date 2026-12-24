@@ -1,6 +1,6 @@
 # Tutorials
 
-One for each kind of gear, on the **Practice** page of the menu. Ice Strait and the Northbound are behind **More** there. You play alone. A card at the top right names one step, a marker shows where to do it, and the prompt in the middle names the key. Do it and the bell rings for the next step. When you finish, the menu says so on that board. **F8** starts the lesson over.
+One for each kind of gear, on the **Practice** page of the menu. Ice Strait, the Northbound and Repairs are behind **More** there. You play alone. A card at the top right names one step, a marker shows where to do it, and the prompt in the middle names the key. Do it and the bell rings for the next step. When you finish, the menu says so on that board. **F8** starts the lesson over.
 
 Status: a scripted player finishes every one in the engine-free checks. In Unity, only the first cards of the first eight have been looked at.
 
@@ -16,6 +16,7 @@ Status: a scripted player finishes every one in the engine-free checks. In Unity
 | Blue Heron | Shrimp | The first box is picked clean |
 | Ice Strait | Mallet and pusher, on Tin Minnow | The rail, roof and deck are clear of ice |
 | Northbound | Crab pots | A basket is latched in a well |
+| Repairs | Weed on the engine's intake, then a leak, on Tin Minnow | The plate over the leak is tight |
 
 Practice with friends has no steps.
 
@@ -29,6 +30,7 @@ A lesson never does your work, but it does what would need a second person or a 
 - She follows the hooked tuna, and tows it slowly while it bleeds. The tuna takes the bait half tired, so it wears out sooner than a real one. It stays alongside until you have harpooned it.
 - The first crab pot fills at once. Its card says a real one takes four minutes.
 - For the ice tools she lies anchored at the pier with 24 kg of ice on her starboard rail and 24 kg on the wheelhouse roof. No more forms there, so what you clear stays clear.
+- For the repairs the intake is clogged from the start, and the port side springs a leak once it is clear. The water stops rising before it can slow her or sink her.
 - No hook catches on the bottom, because clearing one takes somebody at the wheel.
 
 The net lessons also say the rule for salmon: no nets within 500 yards of streams.
@@ -86,6 +88,9 @@ Run them with `dotnet run -c Release --project Tools/Checks -- only Tutorial` an
 | `Load` in `IceTutorial.cs` | Ice put on each of the two places | 24 kg, six strikes |
 | `rail`, `roof` there | The two places, by their number in `BoatIce.Plan` | `SR2`, `RF1` |
 | `iced` there | The ice has been put aboard | |
+| `Most` | Most water the repair lesson lets in, in the units of `Bilge`: 50 is one point | 1500 |
+| `fouled`, `holed` in `Repairs` | The lesson has clogged the intake, and has opened the leak | |
+| `Watch.Foul` | Clogs the intake at once, without a run at full throttle | |
 | `Ground`, `Course` in `LineTutorial.cs` | Where the line is set, and which way. The course keeps the marker by the rail in that current | Long ledge, 120° |
 | `Pace`, `Soak` there | Speed while the hooks go out, and time on the bottom | 1.5 m/s, 60 s |
 | `Near`, `Close` there | The marker is further than `Near`, so she goes back for it until it is within `Close` | 4.3 m, 3.2 m |
