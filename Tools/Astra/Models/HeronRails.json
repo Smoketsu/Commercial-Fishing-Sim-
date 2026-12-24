@@ -6,13 +6,13 @@
   "tris": 30000,
   "size": 2048,
   "stats": {
-    "triangles": 29944,
+    "triangles": 29948,
     "width_m": 7.209,
-    "depth_m": 17.523,
+    "depth_m": 17.63,
     "height_m": 1.993,
     "base_z_m": 0.085,
-    "texture_used": 0.562
+    "texture_used": 0.53
   },
   "status": "Built, checked and approved.",
-  "by_hand": ""
+  "by_hand": "Doubled mooring posts removed and the stem roller and chain moved ahead of the bow, by script edits."
 }

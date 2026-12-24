@@ -11,6 +11,7 @@ namespace Minnow.Heron
         {
             "Guardrails","02_Rescue","04_Mast","Rigging","Handling_rig","06_Net_gear","Winch_HPU", // The last two with the levers that HeronControls has.
             "13_Bridge_base","03_Bridge_roof","Bridge_joinery","14_Steps",                           // Wheelhouse. Its glass stays.
+            "09_Lower_shell","15_Overhead","liner","10_Engine","Diesel_services","11_Hold",          // Engine room and fish hold. The chute in it stays.
         };
         public static bool Gone(string name)=>System.Array.IndexOf(gone,name)>=0;
         // Bundle part, then the two corners of a box. Triangles of that part wholly inside it are left out.
@@ -21,12 +22,14 @@ namespace Minnow.Heron
             ("Deck_outfit",new Vector3(-3.03f,.033f,4.42f),new Vector3(-1.7f,1.45f,8.95f)),          // The line's rails, signs and spray pipes.
             ("Deck_outfit",new Vector3(-3.15f,.1f,4.42f),new Vector3(-2.7f,.5f,8.95f)),              // Boxes under the line.
             ("shaft",new Vector3(-2.1f,.88f,7.82f),new Vector3(-1.57f,.94f,8.52f)),                  // The line's tray.
+            ("safeties",new Vector3(-2.2f,-2.4f,7),new Vector3(2.2f,-2.3f,12)),                      // Drains in the hold's floor.
+            ("Safety",new Vector3(-1.4f,-2.4f,6.7f),new Vector3(-1,-1.6f,7.1f)),                     // The hold's extinguisher.
         };
         // Bundle parts that a detailed model replaces, and the flat boxes of what stays of them. HeronHelm has blank faces 5 mm behind
         // the lit screens, dials and painted signs. HeronHull has no underside to its deck.
         static readonly (string part,Vector3 low,Vector3 high)[] faces=
         {
-            ("01_Hull",new Vector3(-4,-.19f,-1),new Vector3(4,-.17f,19)),                            // Ceiling of the engine room and the hold.
+            ("01_Hull",new Vector3(-4,-.19f,-1),new Vector3(4,-.17f,19)),                            // Closes HeronHold's ceiling at the two hatches.
             ("05_Helm",new Vector3(-1.5f,2.04f,14.941f),new Vector3(-.2f,2.27f,14.956f)),            // Five dials and their needles.
             ("Navigation",new Vector3(.28f,2.02f,14.914f),new Vector3(1.54f,2.4f,14.916f)),          // Sounder and radar.
             ("Navigation",new Vector3(-1.4f,3.05f,14.984f),new Vector3(-.2f,3.14f,14.986f)),         // Radio displays.
@@ -35,7 +38,7 @@ namespace Minnow.Heron
         };
         static readonly float[] coils={3.72f,7.82f};           // Z of the rope coils on each rail.
         static readonly float[] fenders={1.1f,6.01f,11.58f};   // Z of the fenders along each side. The first is orange.
-        const float Rail=3.17f,Side=3.59f;                     // X of the coils and of the hanging fenders.
+        const float Rail=3.35f,Top=.94f,Side=3.59f;            // X and height of the top of HeronHull's side rail. X of the hanging fenders.
 
         // Folds up the triangles of one bundle part that a detailed model replaces.
         // name: the part. vertices, offset: its points, changed for the hull, and where it sits. triangles: three vertex numbers each, changed here.
@@ -79,7 +82,7 @@ namespace Minnow.Heron
                 var copy=add(name,deck,new Vector3(x,y,z),yaw);
                 if(copy&&size!=1)copy.localScale*=size;
             }
-            foreach(string name in new[]{"HeronHull","HeronHullSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm"})
+            foreach(string name in new[]{"HeronHull","HeronHullSigns","HeronHold","HeronEngine","HeronSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm"})
                 Put(name,0,0,0);                                 // Modelled in the ship's own axes.
             Put("HeronLine",-2.4f,0,6.67f);
             Put("HeronCanopy",-2.1f,0,7.32f);
@@ -93,10 +96,10 @@ namespace Minnow.Heron
             Put("PackingCod",1.54f,.915f,6.84f,180);
             for(int side=-1;side<=1;side+=2)
             {
-                foreach(float z in coils)Put("QuayRopeCoil",side*Rail,.8f,z,40*side,.3f);
+                foreach(float z in coils)Put("QuayRopeCoil",side*Rail,Top,z,40*side,.3f);
                 foreach(float z in fenders)Put(z<2?"HeronFenderOrange":"HeronFenderYellow",side*Side,-.15f,z);
             }
-            for(int i=0;i<3;i++)Put("HeronFenderOrange",3.29f,.8f,3.69f+.535f*i,0,.74f);
+            for(int i=0;i<3;i++)Put("HeronFenderOrange",Rail,Top,4.15f+.4f*i,0,.74f);
         }
     }
 }

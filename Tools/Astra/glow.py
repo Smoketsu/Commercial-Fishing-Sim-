@@ -38,6 +38,10 @@ LAMPS = {
     # three on the mast, the top light, and the side lights
     "HeronMast": [lantern(0, -13.332, z - .102, .226, .091, tint) for z, tint in ((4.38, RED), (4.8, WHITE), (5.22, RED))]
     + [lantern(0, -13.15, 6.965, .25, .1, WHITE), lantern(-1.45, -14, 3.591, .233, .143, GREEN), lantern(1.45, -14, 3.591, .233, .143, RED)],
+    # the two long lamps under the deck, which HeronView turns red when the power fails
+    "HeronHold": [pane(0, y, -.284, 1.253, .081, .081, WHITE) for y in (-7.17, -10.83)],
+    # the lamps under the deck of the engine room, which it turns red too
+    "HeronEngine": [pane(0, y, -.335, .503, .132, .03, WHITE) for y in (-2.51, -4.07, -5.96)],
     # the deck lamps aft, where Floodlight.Boat hangs its light. The lamps that face forward stay dark: nothing shines from them in the game.
     "HeronWheelhouse": [pane(x, -12.327, 3.083, .234, .014, .064, WHITE) for x in (.45, -1.72)],
     "HeronGantry": [pane(x, -.58, 3.55, .068, .014, .068, WHITE) for x in (-3.41, -3.33, -3.24, -3.16, -3.08)],
