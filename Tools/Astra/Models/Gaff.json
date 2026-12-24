@@ -1,0 +1,9 @@
+{
+  "requests": [
+    "One long boat GAFF. Real, heavily used sea-fishing gear, seen at arm's length: true bevels, real fasteners, wear where hands and metal rub, salt in the corners. Not new, no toy look, nothing floating, no gaps. No hands. Metres; Unity's +Z is Blender -Y, so lengths described as forward run toward -Y; up +Z.\n2.40 long, straight, along Y, the hook at the -Y end. The object origin (0,0,0) is where the after hand holds it, 0.25 from the butt end, on the handle's middle line; the butt is at y=+0.25 and the hook's bend at y=-2.15. Handle 0.030 thick, weathered fibreglass or ash, scuffed; two grips wound with black cloth tape, 0.28 long at the origin and 0.30 long centred at y=-0.80, with frayed edges in the texture; rubber end cap. At the far end a stainless steel hook, 0.009 thick wire, its shank lashed and epoxied into the pole, bending round so the point looks back (+Y) and the bend hangs DOWN (-Z), 0.085 wide between shank and point, sharp tapered point, polished near the tip, tea-stained at the lashing. One mesh. Absolute limit 700 triangles; texture 512.\nTEXTURE RULES. All markings are texture, never modelled. Scratches and marks at least two texture pixels wide with soft ends, never dashes, dots in rows, neat parallel groups, ripple rings or even speckle; nothing evenly repeated or mirrored. No lettering, logo, blood or table. Use at least 60 percent of the texture.\n"
+  ],
+  "tris": 700,
+  "size": 512,
+  "stats": null,
+  "status": "Script as returned, not built or checked yet."
+}
