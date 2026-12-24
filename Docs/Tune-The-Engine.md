@@ -8,7 +8,7 @@ On the way out, one or two of the crew play the engine like a guitar game: hit t
 2. Small valve wheels come down four lanes. Press **A**, **S**, **D** or **F** when a wheel reaches the ring of its lane.
 3. Every note you hit revs the engine for a moment and makes her run better. 32 good notes in all give a perfect tune.
 4. A missed wheel or a wrong button clunks and costs a little. Four in a row make the engine backfire, with a bang and black smoke, and cost a fifth of a perfect tune.
-5. **B** leaves. So do **E**, **G**, **W** and Space, and eight misses in a row. When the game ends by itself, A, S and D do not walk for a second.
+5. **B** leaves. So do **E**, **G**, **W** and Space, and eight misses in a row. When the game ends by itself, A, S and D do not walk until you have not tapped them for a second.
 
 - A second player can join. Both play the same notes, and all their hits count.
 - A soft thump and a line on the road mark each beat. Everybody near the engine hears the revs.
@@ -74,9 +74,11 @@ In `Watch`, `Valves` is that state and `tune` is the same without rounding. For 
 | --- | --- | --- |
 | `Ahead` | 80 | Ticks before its time that a note appears at the far end of the road |
 | `GiveUp` | 8 | Bad notes in a row after which the player lets go |
-| `Settle` | 1 | Seconds after the game ends by itself in which A, S and D do not walk |
+| `Settle` | 1 | Seconds without a tap, after the game ends by itself, until A, S and D walk again |
 | `settled` | | Time when they walk again |
-| `EngineFace` | | Point the player looks at, metres on the boat. On the Northbound it is inside the front of the engine, and the smoke starts just outside it |
+| `EngineFace` | | Point the player looks at, metres on the boat. On the Northbound it is inside the front of the engine |
+| `bangFrom`, `bangWay` | | Where the smoke starts and the way it spreads. On the bigger boats a player gets it in the face, 0.8 m ahead and across the view. Everybody else sees it at the engine |
+| `wide`, `share` | | Metres the smoke spreads to either side, and how much light it gets: dark on the Blue Heron, pale on the Northbound |
 | `PuffTime`, `Puffs` | 1.6, 7 | Seconds that smoke stays, and soft balls of it, drawn by `Resources/Vices/BackfireSmoke.shader` |
 | `tuneSeen`, `tuneShared` | | Last state received, and last one sent |
 | `tuning`, `hands` | | Whether this player is at it, and what they have hit and missed |
