@@ -33,6 +33,7 @@ namespace Minnow
         int offerShown=-1;              // Number of the last offer to this player that was drawn, or -1.
         float offerSince;               // Unscaled time in seconds when it was first drawn.
         ulong menuMate;                 // Who the drawn menu offers to play, or 0.
+        const float NightSmoke=.15f,LampSmoke=.5f; // Share of its light that the cigarettes' smoke keeps at night, and at night under the lit squid lamps.
         ViceView vices;                 // Cans, cigarettes and dice. Built at the first one.
 
         // What this player knows, or nothing when it belongs to an earlier trip.
@@ -189,7 +190,9 @@ namespace Minnow
             for(int i=0;i<6;i++)any|=now.At(i).Can || now.At(i).Smoke>0;
             if(!any){vices?.Hide();return;}
             vices??=new ViceView(view);
-            vices.Show(now,ViceAge,DiceAge,display,self,exterior,eyes.transform,ocean.contact?ocean.contact.SmokeLight:Vector4.zero);
+            var day=ocean.contact?ocean.contact.SmokeLight:Vector4.zero; // The light on the smoke, and in w the fog, which stays.
+            float share=!ocean.Night?1:SquidNow?.Shining>0?LampSmoke:NightSmoke; // Against a dark deck it would look white.
+            vices.Show(now,ViceAge,DiceAge,display,self,exterior,eyes.transform,new Vector4(day.x*share,day.y*share,day.z*share,day.w));
         }
         // This player's own hand round a can. eye, rotation: the frame that the empty hands use. False when they hold none.
         bool CanHand(Sailor s,Vector3 eye,Quaternion rotation)
