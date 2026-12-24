@@ -111,28 +111,16 @@ namespace Minnow.Editor
                 points[i]=new Vector3(points[i].z,points[i].y,-points[i].x)*Length;
                 normals[i]=new Vector3(normals[i].z,normals[i].y,-normals[i].x);
             }
+            var places=Array.ConvertAll(points,p=>p.N());var directions=Array.ConvertAll(normals,n=>n.N());
+            var spots=Array.ConvertAll(uv,p=>new System.Numerics.Vector2(p.x,p.y)); // The same three for FishCut.
             // The part of the fish from one distance behind its nose to another, metres. part: what wears it, whose own axes it gets.
             Mesh Cut(string name,Transform part,float from,float to)
             {
-                var kept=new List<int>();               // A face across a cut belongs to both sides, so a bent tail shows no slit.
-                for(int i=0;i<triangles.Length;i+=3)
-                {
-                    float a=-points[triangles[i]].z,b=-points[triangles[i+1]].z,c=-points[triangles[i+2]].z;
-                    if(Mathf.Max(a,Mathf.Max(b,c))<=from || Mathf.Min(a,Mathf.Min(b,c))>=to)continue;
-                    for(int j=0;j<3;j++)kept.Add(triangles[i+j]);
-                }
-                // Only the points in use, so that the bounds fit the part.
-                var place=new Dictionary<int,int>();    // Old point number to new.
-                var used=new List<int>();
-                for(int i=0;i<kept.Count;i++)
-                {
-                    if(!place.TryGetValue(kept[i],out int at)){at=used.Count;place[kept[i]]=at;used.Add(kept[i]);}
-                    kept[i]=at;
-                }
+                var cut=FishCut.Part(places,directions,spots,triangles,from,to,light?2:4);
                 return Save(Dir+"/"+species+(light?"-light-":"-live-")+name+".asset",
-                    used.ConvertAll(i=>part.InverseTransformPoint(fish.TransformPoint(points[i]))).ToArray(),
-                    used.ConvertAll(i=>part.InverseTransformDirection(fish.TransformDirection(normals[i]))).ToArray(),
-                    used.ConvertAll(i=>uv[i]).ToArray(),kept.ToArray());
+                    Array.ConvertAll(cut.Points,p=>part.InverseTransformPoint(fish.TransformPoint(p.U()))),
+                    Array.ConvertAll(cut.Normals,n=>part.InverseTransformDirection(fish.TransformDirection(n.U()))),
+                    Array.ConvertAll(cut.Uv,p=>new Vector2(p.X,p.Y)),cut.Triangles);
             }
             return new FishView.Skin{body=Cut("body",FishView.Trunk(fish,rear).transform,-1,RodMotion.TailJoint),
                 stalk=Cut("stalk",rear,RodMotion.TailJoint,RodMotion.FinJoint),fin=Cut("fin",fork,RodMotion.FinJoint,1),paint=Skin(species,light)};

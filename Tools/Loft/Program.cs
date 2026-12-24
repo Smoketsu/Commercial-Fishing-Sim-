@@ -111,15 +111,69 @@ if(MathF.Abs(tray.Min(v=>v.Y)+IceStation.Tray.Y-IceStation.Seat)>.0001f)
     throw new Exception("Unsupported tray");
 var load=tray.Concat(AtRest(kit.Parts["TrayCap"])).Concat(AtRest(kit.Parts["Flakes"])).ToList();
 // The points of a painted fish, 1 long with its nose at the origin and toward +Z, as FishBake reads them.
-static Vector3[] Painted(string species)
+static Vector3[] Painted(string species)=>Whole(species).Points;
+// The same with its triangles, three point numbers for each.
+static (Vector3[] Points,int[] Triangles) Whole(string species)
 {
     var root=Path.GetDirectoryName(typeof(Loft).Assembly.Location)!;
     while(!Directory.Exists(Path.Combine(root,"Assets")))root=Path.GetDirectoryName(root)!;
     using var r=new BinaryReader(File.OpenRead(Path.Combine(root,"Assets/Minnow/Marine/Art",species+".bytes")));
-    int count=r.ReadInt32();r.ReadInt32();r.ReadBytes(14*12);
+    int count=r.ReadInt32(),faces=r.ReadInt32();r.ReadBytes(14*12);
     var points=new Vector3[count];
     for(int i=0;i<count;i++){float x=r.ReadSingle(),y=r.ReadSingle(),z=r.ReadSingle();points[i]=new Vector3(z,y,-x);r.ReadBytes(24);}
-    return points;
+    var triangles=new int[faces*3];
+    for(int i=0;i<faces;i++){for(int j=0;j<3;j++)triangles[i*3+j]=r.ReadInt32();r.ReadInt32();}
+    return (points,triangles);
+}
+// A bent tail shows no gap, and the rounded joint inside stays under the skin of a straight one. Lengths are shares of a fish's length.
+foreach(var species in new[]{"Pollock","PollockShoal","Herring","HerringShoal","AtlanticMackerel"})
+{
+    var (points,triangles)=Whole(species);
+    const float stalk=RodMotion.TailJoint/.42f,fin=RodMotion.FinJoint/.42f; // The joints, on the usual length in metres.
+    (Vector3[] Points,int[] Triangles) Part(float from,float to){var p=FishCut.Part(points,points,new Vector2[points.Length],triangles,from,to,4);return (p.Points,p.Triangles);}
+    // How far out the skin lies from a point, or -1 where there is none. from, way: the point and the direction to look in. turn: what the shape turned round the joint.
+    static float Out((Vector3[] Points,int[] Triangles) shape,Vector3 from,Vector3 way,float turn,float joint)
+    {
+        var back=Quaternion.CreateFromAxisAngle(Vector3.UnitY,-turn);var pivot=new Vector3(0,0,-joint);
+        from=Vector3.Transform(from-pivot,back)+pivot;way=Vector3.Transform(way,back);
+        float far=-1;
+        for(int i=0;i<shape.Triangles.Length;i+=3)
+        {
+            Vector3 a=shape.Points[shape.Triangles[i]],e=shape.Points[shape.Triangles[i+1]]-a,f=shape.Points[shape.Triangles[i+2]]-a;
+            var n=Vector3.Cross(e,f);float d=Vector3.Dot(n,way);
+            if(d==0)continue;
+            float t=Vector3.Dot(n,a-from)/d;
+            if(t<=far)continue;
+            var q=from+way*t-a;                                                    // Where the line meets the face's plane, then its shares of the two edges.
+            float u=Vector3.Dot(Vector3.Cross(q,f),n)/n.LengthSquared(),v=Vector3.Dot(Vector3.Cross(e,q),n)/n.LengthSquared();
+            if(u>=-1e-4f && v>=-1e-4f && u+v<=1.0001f)far=t;
+        }
+        return far;
+    }
+    foreach(var (front,rear,joint,bend) in new[]{(Part(-1,stalk),Part(stalk,2),stalk,.91f),(Part(-1,fin),Part(fin,2),fin,1.16f)}) // bend: the largest, radians.
+    {
+        int seen=0;float proud=0;                                                 // Lines looked along, and how far the joint stands out.
+        for(float y=-.14f;y<.205f;y+=.01f)                                        // Belly fins to back fin.
+        for(float angle=-1;angle<=1;angle+=.05f)
+        foreach(int side in new[]{-1,1})
+        {
+            var from=new Vector3(0,y,-joint);var way=new Vector3(side*MathF.Cos(angle),0,MathF.Sin(angle));
+            float whole=Out((points,triangles),from,way,0,joint);
+            proud=MathF.Max(proud,MathF.Max(Out(front,from,way,0,joint),Out(rear,from,way,0,joint))-MathF.Max(whole,0));
+            if(whole<0)continue;                                                  // No fish at this height.
+            // Only at heights that both ends of the joint have, or the end of a fin would look like a gap.
+            if(Enumerable.Range(-20,41).Any(k=>Out((points,triangles),from,new Vector3(side*MathF.Cos(k*.05f),0,MathF.Sin(k*.05f)),0,joint)<0))continue;
+            foreach(float turn in new[]{-bend,-bend/2,bend/2,bend})
+            {
+                var behind=Vector3.Transform(way,Quaternion.CreateFromAxisAngle(Vector3.UnitY,-turn)); // The same direction, as the rear part sees it.
+                if(behind.Z<0 && behind.X*side<.5f)continue;                       // Straight back through the tail, and out between its fins.
+                seen++;
+                if(Out(front,from,way,0,joint)<0 && Out(rear,from,way,turn,joint)<0)throw new Exception($"{species} opens at its tail: joint {joint:F2}, bend {turn:F2}, height {y:F2}, angle {angle:F2}");
+            }
+        }
+        if(seen<100 || proud>.002f)throw new Exception($"{species} joint {joint:F2}: {seen} lines, stands out {proud:F4}");
+        Console.WriteLine($"PASS  {species} tail joint {joint:F2} closed along {seen} lines, stands out {proud*420:F2} mm");
+    }
 }
 // Together, so that all fit. The two points are the corners round the Atlantic pollock's Astra model, 1 long: measure them again when Pollock.fbx changes. The Alaska pollock is slimmer.
 var specimen=Painted("AtlanticMackerel").Append(new Vector3(.0922f,.1712f,-1)).Append(new Vector3(-.0909f,-.1489f,0)).ToArray();
