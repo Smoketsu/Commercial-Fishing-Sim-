@@ -19,7 +19,7 @@ namespace Minnow.Editor
 
         // Models whose simple version (Tools/Quay/far_minnow.py) also casts the shadow of the detailed one. The number is the share of the
         // screen's height at which the two change places. Those versions differ by about 4 mm, under a pixel there: the mast at 16 m, the windlass at 9 m, the ring at 6 m.
-        static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"HeronHelm",.35f},{"HeronHull",.35f},{"HeronHold",.35f},{"HeronEngine",.35f},{"HeronWheelhouse",.35f},{"HeronGantry",.35f},{"HeronRails",.35f},{"HeronMast",.35f},{"HeronNetGear",.16f},{"HeronWinchPower",.16f},{"HeronRescue",.16f},{"NorthboundCabins",.35f},{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
+        static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"HeronHelm",.35f},{"HeronHull",.35f},{"HeronHold",.35f},{"HeronEngine",.35f},{"HeronWheelhouse",.35f},{"HeronGantry",.35f},{"HeronRails",.35f},{"HeronMast",.35f},{"HeronNetGear",.16f},{"HeronWinchPower",.16f},{"HeronRescue",.16f},{"NorthboundCabins",.35f},{"NorthboundHull",.35f},{"NorthboundHouse",.35f},{"NorthboundForedeck",.35f},{"NorthboundDeck",.35f},{"NorthboundRails",.35f},{"NorthboundMast",.35f},{"NorthboundEngine",.35f},{"NorthboundStairs",.35f},{"NorthboundWells",.35f},{"NorthboundColdHold",.35f},{"NorthboundFloors",.35f},{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
 
         void OnPreprocessTexture()
         {
@@ -47,6 +47,7 @@ namespace Minnow.Editor
         {
             if(!assetPath.StartsWith(Source))return;
             var importer=(ModelImporter)assetImporter;           // settings of the FBX being imported
+            if(System.Array.Exists(NorthboundDents.Detailed,n=>assetPath.StartsWith(Source+n+"/")))importer.isReadable=true; // plating that ice bends in the game
             importer.materialImportMode=ModelImporterMaterialImportMode.None;
             bool bones=assetPath.EndsWith("/WorkGlove.fbx");     // the only model with a skeleton; GloveHand bends it
             importer.animationType=bones?ModelImporterAnimationType.Generic:ModelImporterAnimationType.None;
