@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Small enamel clawfoot tub, hollow, 1.35 x 0.62 x 0.80 m, base at 0. Move_Lid is a cover of rough boards.",
+  "tris": 7000,
+  "stats": {
+    "triangles": 6360,
+    "width_m": 1.4,
+    "depth_m": 0.854,
+    "height_m": 0.683,
+    "base_z_m": 0.0,
+    "texture_used": 0.687
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}

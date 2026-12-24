@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Old leather suitcase lying flat, hollow, 1.05 x 0.58 x 0.70 m, base at 0. Move_Lid is the top half, hinged at the back.",
+  "tris": 6000,
+  "stats": {
+    "triangles": 5650,
+    "width_m": 1.053,
+    "depth_m": 0.7,
+    "height_m": 0.582,
+    "base_z_m": 0.0,
+    "texture_used": 0.758
+  },
+  "by_hand": "Made by script from photos looked at, no Astra request."
+}
