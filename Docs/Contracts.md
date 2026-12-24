@@ -22,6 +22,8 @@ The desk keeps the offers made when the last contract was cleared, so buying gea
 
 Some offers need gear the company does not own yet. The captain buys it first and signs then. The host refuses the signature until the gear is there.
 
+Between the days of a signed contract, the shop does not sell a boat that would leave the company without gear for it. For example, both big boats leave Tin Minnow's tuna rods ashore, so they wait until a tuna job is done. The shop then says "Finish this contract first".
+
 A company keeps its gear, money, crew and training from one contract to the next. Missing a quota still ends it.
 
 ## Saves
@@ -168,6 +170,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear or boat to buy first, and whether it needs the Blue Heron |
 | `Contract.Region`, `Fish`, `Days`, `Target`, `Weather`, `Threat` | Contracts.cs | What the crew signs |
 | `Contracts.Desk`, `PlanFor` | Contracts.cs | Offers as the crew sees them after shopping, and the gear this company would use for one |
+| `Commercial.Strands(b, item)` | Commercial.cs | Buying `item` now would leave company `b` without gear for the fish of its signed contract, while money is still owed on its quota. `Offered`, which the host and the shop both ask, is then false |
 | `Company.LockerOpen` | Payday.cs | Crew may train and buy their own gear: before the first trip, between days, and between contracts |
 | `Company.Equipped(offer)` | Payday.cs | The company owns gear that can reach this offer's quota, so it can sign |
 | `Payday.MaxWage` | Payday.cs | 10,000, the most dollars one person can be paid for a day |
