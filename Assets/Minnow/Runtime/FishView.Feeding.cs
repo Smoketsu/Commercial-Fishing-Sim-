@@ -68,7 +68,7 @@ namespace Minnow
                         point.y+=offset*Mathf.Clamp01((point.y+.75f)/.45f);
                     }
                     var way=fish.Body.U();
-                    if(look==Salmon && j<FeedingMotion.Leaders)way=Leap(j,ref point)*way;
+                    if(look==Salmon && j<FeedingMotion.Leaders)way=way*Leap(j,ref point);
                     member.body.localPosition=point;
                     member.body.localRotation=way;
                     member.rear.localRotation=fish.Rear.U();
