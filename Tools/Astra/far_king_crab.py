@@ -139,22 +139,39 @@ def light_mackerel(mesh, sides=10):
 
 def light_fish(mesh, detailed, rings=17, sides=8):
     """Fill mesh with a light copy of a whole fish lying nose first along +Y: body rings and flat two-sided fins, all measured."""
-    skin = BVHTree.FromBMesh(detailed)
     p = np.array([v.co for v in detailed.verts])
     length = p[:, 1].max()
-    points, faces = [], []
+    points, faces, loose, left = [], [], [], set(detailed.verts)
+    while left:                                              # the body, each fin and each eye are loose pieces
+        todo = [left.pop()]
+        piece = set(todo)
+        while todo:
+            more = {e.other_vert(v) for v in [todo.pop()] for e in v.link_edges} - piece
+            piece |= more
+            todo += more
+        left -= piece
+        loose.append(piece)
+    trunk = max(loose, key=lambda c: np.prod(np.ptp([v.co for v in c], 0)))
+    tail = [c for c in loose if c is not trunk and max(v.co.y for v in c) > .97 * length and np.ptp([v.co.z for v in c]) > .1 * length]
+    if tail:                                                 # a tail made as its own piece still belongs to the body
+        loose = [c for c in loose if c is not trunk and c not in tail]
+        trunk = trunk.union(*tail)
+        loose.append(trunk)
+    number = {v: i for i, v in enumerate(trunk)}             # the body alone: fin roots buried in it do not count
+    bare = BVHTree.FromPolygons([v.co for v in trunk], [[number[v] for v in f.verts] for f in detailed.faces if f.verts[0] in number])
+    print("Far: loose pieces", sorted((len(c) for c in loose), reverse=True))
 
     def point(x, y, z):
         points.append((x, y, z))
         return len(points) - 1
 
     def reach(y, a):                                         # from the middle line out to the skin, the first thing met
-        hit = skin.ray_cast(Vector((0, y, 0)), Vector((np.sin(a), 0, np.cos(a))))[0]
+        hit = bare.ray_cast(Vector((0, y, 0)), Vector((np.sin(a), 0, np.cos(a))))[0]
         return float(np.hypot(hit.x, hit.z)) if hit else 0.0
 
     def thick(q):                                            # half the thickness of the tail here: more at its fleshy root
-        hit = skin.ray_cast(Vector((1, q[1], q[2])), Vector((-1, 0, 0)))[0] if q[1] >= stem and abs(q[0]) < 1e-9 else None
-        return min(hit.x, length * .02) if hit else 0
+        hit = bare.ray_cast(Vector((1, q[1], q[2])), Vector((-1, 0, 0)))[0] if q[1] >= stem - .02 * length and abs(q[0]) < 1e-9 else None
+        return min(hit.x, length * .02) * float(np.clip((fork - q[1]) / (fork - stem), 0, 1)) if hit else 0      # closed at the fork
 
     def sheet(columns):                                       # columns of (lower, upper) corners, seen from both sides
         for (a, b), (c, d) in zip(columns, columns[1:]):
@@ -162,11 +179,17 @@ def light_fish(mesh, detailed, rings=17, sides=8):
             out = np.cross(flat[2] - flat[0], flat[3] - flat[1])
             out *= length * .0003 / max(np.linalg.norm(out), 1e-12)          # a hair apart, for a one-sided material
             for sign, order in ((1, flat), (-1, flat[::-1])):
-                faces.append([point(*(q + out * sign * max(1, thick(q) / (length * .0003)))) for q in order])
+                k = [point(*(q + out * sign * max(1, thick(q) / (length * .0003)))) for q in order]
+                # Both sides are cut along the same diagonal, or they would cross.
+                faces.extend([[k[0], k[1], k[2]], [k[0], k[2], k[3]]] if sign > 0 else [[k[0], k[1], k[3]], [k[1], k[2], k[3]]])
+
+    def tall(y):                                             # height of the outline here, seen from the side
+        z = [z for z in np.linspace(-.12, .12, 241) * length if bare.ray_cast(Vector((1, y, z)), Vector((-1, 0, 0)))[0]]
+        return max(z) - min(z) if z else length
 
     # Body: rings closer together at the head and the tail root.
-    fork = next(y for y in np.linspace(.97, .7, 200) * length if skin.ray_cast(Vector((1, y, 0)), Vector((-1, 0, 0)))[0])
-    stem = min(np.linspace(.72 * length, fork - .02 * length, 60), key=lambda y: reach(y, 0) + reach(y, np.pi))      # thinnest place
+    fork = next(y for y in np.linspace(.97, .7, 200) * length if bare.ray_cast(Vector((1, y, 0)), Vector((-1, 0, 0)))[0])
+    stem = min(np.linspace(.72 * length, fork - .02 * length, 60), key=tall)      # thinnest place
     at = [length * .012 + (stem - length * .012) * t for t in np.linspace(0, 1, rings) ** 1.15]
     angles = [2 * np.pi * i / sides for i in range(sides)]
     body = []
@@ -183,22 +206,22 @@ def light_fish(mesh, detailed, rings=17, sides=8):
         for a, b in zip(body, body[1:]):
             faces.append([a[i], a[j], b[j], b[i]])
 
-    # Fins in the middle plane: what sticks out above and below the body, read from the side.
+    # The tail: what sticks out above and below behind the thinnest place, read from the side.
     def filled(y, z):
-        return skin.ray_cast(Vector((1, y, z)), Vector((-1, 0, 0)))[0] is not None
+        return bare.ray_cast(Vector((1, y, z)), Vector((-1, 0, 0)))[0] is not None
 
     def edge(y, up):                                         # (inner, outer) height of the fin at this place, or nothing
         far = max(abs(p[:, 2].max()), abs(p[:, 2].min()))
         heights = [z for z in np.linspace(0, far * 1.01, 160) if filled(y, z * up)]
         if not heights:
             return None
-        inner = reach(y, 0 if up > 0 else np.pi) if y < stem else 0
+        inner = reach(y, 0 if up > 0 else np.pi) if y < stem - .02 * length else 0
         step = far * 1.01 / 159
         breaks = [b for a, b in zip(heights, heights[1:]) if b - a > step * 1.5]      # a swept-back tip hangs free of the back
-        inner = max(inner, heights[0] if y >= stem else 0, breaks[-1] if breaks else 0)
+        inner = max(inner, heights[0], breaks[-1] if breaks else 0)
         return (inner * .96, heights[-1]) if heights[-1] - inner > length * .006 else None
 
-    ys = np.linspace(.12, .9995, 90) * length
+    ys = np.linspace(stem - .012 * length, .9995 * length, 50)
     for up in (1, -1):
         run = []
         for y in [*ys, None]:
@@ -223,20 +246,33 @@ def light_fish(mesh, detailed, rings=17, sides=8):
                 sheet([((0, run[k][0], run[k][1][0] * up), (0, run[k][0], run[k][1][1] * up)) for k in sorted(keep)])
             run = []
 
-    # Side and belly fins: what stands off the body beside the middle plane, as four corners each.
-    def off_body(q):
-        return np.hypot(q[0], q[2]) - reach(q[1], np.arctan2(q[0], q[2]))
-    near = p[(p[:, 1] > .2 * length) & (p[:, 1] < .7 * length) & (np.abs(p[:, 0]) > .008 * length)]
-    stand = near[[off_body(q) > .006 * length for q in near]]
-    for side in (1, -1):
-        mine = stand[stand[:, 0] * side > 0]
-        for low_fin in (False, True):
-            fin = mine[(mine[:, 2] < -.045 * length) == low_fin]
-            if len(fin) < 6:
-                continue
-            tip, top = fin[fin[:, 1].argmax()], fin[fin[:, 2].argmax()]
-            root, under = fin[fin[:, 1].argmin()], fin[fin[:, 2].argmin()]
-            sheet([(root * [.92, 1, 1], root * [.92, 1, 1] + [0, 0, .001]), (under, top), (tip, tip + [0, 0, .001])])
+    # Every other fin is its own piece: keep its shape, with far fewer triangles. A finlet becomes one flat blade.
+    for piece in loose:
+        q = np.array([v.co for v in piece])
+        off = np.hypot(q[:, 0], q[:, 2]) - [reach(y, np.arctan2(x, z)) for x, y, z in q]
+        if piece is trunk or off.max() < .005 * length:      # an eye lies in the skin: the picture shows it
+            continue
+        if len(q) < 60:
+            behind = q[:, 1] > q[:, 1].mean()
+            ring = [q[k] for k in (q[:, 1].argmin(), off.argmax(), q[:, 1].argmax(), np.where(behind, off, 9).argmin())]
+            wide = np.array([length * .0006, 0, 0])
+            one, two = ([point(*(a + wide * s)) for a in ring] for s in (1, -1))
+            if np.cross(ring[1] - ring[0], ring[2] - ring[0])[0] < 0:        # the first side looks to +X
+                one, two = two, one
+            faces += [one[:3], [one[0], *one[2:]], two[2::-1], [two[3], two[2], two[0]]]
+            continue
+        place = {v: k for k, v in enumerate(piece)}
+        data = bpy.data.meshes.new("Fin")
+        data.from_pydata([v.co for v in piece], [], [[place[v] for v in face.verts] for face in detailed.faces if face.verts[0] in place])
+        fin = bpy.data.objects.new("Fin", data)
+        bpy.context.scene.collection.objects.link(fin)
+        less = fin.modifiers.new("Less", "DECIMATE")
+        less.ratio = 20 / len(data.polygons)
+        small = fin.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        small.calc_loop_triangles()
+        corner = [point(*v.co) for v in small.vertices]
+        faces += [[corner[k] for k in t.vertices] for t in small.loop_triangles]
+        bpy.data.objects.remove(fin)
     mesh.from_pydata([tuple(map(float, q)) for q in points], [], faces)
     return {}
 
@@ -359,7 +395,7 @@ mesh.materials.append(blank)
 target = blank.node_tree.nodes.new("ShaderNodeTexImage")
 blank.node_tree.nodes.active = target
 longest = max(high.dimensions)
-REACH = (longest * .009, longest * .022) if FISH else (.0035, .009) if SQUID or MACKEREL else (.005, .014)
+REACH = (longest * .013, longest * .027) if FISH else (.0035, .009) if SQUID or MACKEREL else (.005, .014)
 scene.render.engine, scene.cycles.device, scene.cycles.samples = "CYCLES", "CPU", 4
 high.select_set(True)
 maps = {}

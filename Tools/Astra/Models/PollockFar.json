@@ -4,11 +4,11 @@
   "made": "by hand with far_king_crab.py from Pollock, no Astra request",
   "tris": 560,
   "stats": {
-    "triangles": 424,
-    "width_m": 0.104,
-    "depth_m": 0.594,
-    "height_m": 0.19,
-    "base_z_m": -0.088,
-    "texture_used": 0.41
+    "triangles": 508,
+    "width_m": 0.11,
+    "depth_m": 0.595,
+    "height_m": 0.179,
+    "base_z_m": -0.0857,
+    "texture_used": 0.4
   }
 }
