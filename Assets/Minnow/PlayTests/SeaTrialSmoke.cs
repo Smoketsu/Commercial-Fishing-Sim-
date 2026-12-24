@@ -574,8 +574,8 @@ namespace Minnow
                 Place(Harbor.Berth+System.Numerics.Vector3.UnitX*100);
                 yield return new WaitForSecondsRealtime(.5f);
                 var watch=(Watch)typeof(SeaTrial).GetField("sim",hidden).GetValue(trial);
-                object hold=watch.Fishing.Hold; // Boxed copy, because landing and latching are private to the game rules.
-                void Call(string name)=>typeof(CatchHold).GetMethod(name,hidden,null,System.Type.EmptyTypes,null).Invoke(hold,null);
+                object hold=watch.Fishing.Hold; // Boxed, so that Call changes this copy. Landing and latching are public since the pollock came.
+                void Call(string name)=>typeof(CatchHold).GetMethod(name,hidden|System.Reflection.BindingFlags.Public,null,System.Type.EmptyTypes,null).Invoke(hold,null);
                 for(int i=0;i<4;i++)Call("Land");
                 var full=(CatchHold)hold;full.FrozenCents=full.CurrentCents;hold=full; // Ice locks the price in.
                 Call("Latch");watch.Fishing.Hold=(CatchHold)hold;
