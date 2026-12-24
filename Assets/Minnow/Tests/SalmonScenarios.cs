@@ -1,0 +1,100 @@
+using System;
+using System.Linq;
+using V=System.Numerics.Vector3;
+
+namespace Minnow
+{
+    // Sockeye salmon in The Sounding. Guide: Docs/Fish-Places.md.
+    public static partial class Scenarios
+    {
+        static readonly V Away=new V(9000,0,9000); // A boat too far off to scare any school.
+        // Runs a test in The Sounding and always goes back to the region before.
+        static void InSounding(Action test)
+        {
+            var before=Region.Now.Id;
+            try{Region.Use(RegionId.TheSounding);test();}finally{Region.Use(before);}
+        }
+        // Lets time pass until a school of salmon has just stopped swimming.
+        static void NextRest(Population day,Population.School school)
+        {
+            for(bool swam=false;;)
+            {
+                day.Advance(Away,0,0);
+                bool swims=school.Velocity.Length()>.5f;
+                if(swam && !swims)return;
+                swam=swims;
+            }
+        }
+        // A day of salmon: waves over deep water, away from every other school, that are gone one after the other at the closed water.
+        static void SalmonDay()=>InSounding(()=>
+        {
+            var map=SoundingMap.Map;
+            Check((byte)SalmonRun.Kind==(byte)MarketFish.Salmon && map.Depth(SalmonRun.Stream)<9,"the stream runs out over the mud");
+            for(int seed=0;seed<12;seed++)
+            {
+                var w=new Watch();w.StartTrip(seed);w.EnableGrounds(seed);
+                var all=w.Grounds.Groups.Skip(1).ToArray();var salmon=all.Where(s=>s.Species==SalmonRun.Kind).ToArray();
+                Check(salmon.Length==SalmonRun.Waves,"waves");
+                var gone=new int[salmon.Length]; // Tick each school reached the closed water, 0 while it has not.
+                for(int tick=1;tick<=Harbor.DayTicks;tick++)
+                {
+                    w.Grounds.Advance(Away,0,0);
+                    for(int i=0;i<salmon.Length;i++)if(gone[i]==0 && salmon[i].Available==0)gone[i]=tick;
+                    if(tick%500!=0)continue;
+                    foreach(var s in salmon.Where(s=>s.Available>0))
+                    {
+                        Check(Inlet.Range(s.Center,SalmonRun.Stream)>SalmonRun.Closed-1,"fish to catch in closed water");
+                        Check(map.Depth(s.Center)>20 && map.Clearance(s.Center)>20,$"no room for a net at {ChartedWater.EN(s.Center)}");
+                    }
+                    foreach(var s in all.Where(s=>!s.Bottom && s.Available>0))
+                        Check((Banks.Kind(s.Center)==SalmonRun.Kind)==(s.Species==SalmonRun.Kind),$"guests see the wrong fish at {ChartedWater.EN(s.Center)}");
+                }
+                // The first is lost to a crew that comes late, and some are left at the end of the day.
+                Check(gone[0]>6*3000 && gone[0]<13*3000,"the first wave is gone after "+gone[0]/3000f+" minutes");
+                Check(gone.Count(t=>t>0) is >=3 and <=5,"waves gone in a day: "+string.Join(" ",gone));
+                for(int i=1;i<gone.Length;i++)Check(gone[i]==0 || gone[i]>gone[i-1],"waves out of order");
+            }
+            // Rods do not take them.
+            var day=map.Open(3);
+            Check(day.Patch(day.Groups.First(s=>s.Species==SalmonRun.Kind).Center)<0,"salmon on a rod");
+        });
+        // Tin Minnow's ring net round a school that rests: from the ring to sold boxes, and the school waits while the net shuts.
+        static void SalmonNet()=>InSounding(()=>
+        {
+            var b=new NetBoat(kind:SalmonRun.Kind);b.W.IceOpen=true;
+            var school=b.W.Grounds.Groups.First(g=>g.Species==SalmonRun.Kind);
+            b.Ring();b.Step();
+            var at=school.Center;int ringed=b.Kit.InRing;
+            Check(ringed>=8,"salmon in the ring "+ringed);
+            b.Pull=true;b.Until(()=>b.Kit.Phase==HaulPhase.Gathering,6000,"bottom shut");
+            Check(V.Distance(at,school.Center)<1.2f,"the school swam through the net");
+            b.Until(()=>b.Kit.Phase==HaulPhase.Pocket,6000,"pocket alongside");b.Pull=false;b.Step();
+            Check(b.Order(NetOrder.Release),"let go of the winch");
+            int caught=b.Kit.Count(Berth.Pocket);
+            Check(caught>=6 && b.Kit.All.All(f=>f.Kind==MarketFish.Salmon),"salmon in the pocket "+caught);
+            var seen=HaulState.Read(HaulState.From(b.Kit,1,0).Write()); // What a guest gets.
+            Check(seen.Pocket==caught && seen.PocketHerring==0,"a guest sees the wrong fish");
+            var books=new CommercialHold(1,6);
+            for(int guard=0;b.Kit.All.Count>0 && guard<40;guard++)
+            {
+                if(b.Kit.Count(Berth.Pocket)>0 && b.Kit.Count(Berth.Well)<=4)b.ScoopOne();
+                b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Take),"an armful");b.Step();
+                b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"ice");
+                b.Kit.Stow(box=>books.Transfer(1,books.Revision,b.W.Fishing.Hold.Clock,0,box),b.Kit.Count(Berth.Pocket)+b.Kit.Count(Berth.Well)+b.Kit.Count(Berth.Scoop)==0);
+            }
+            Check(b.Kit.Big==caught && b.Kit.Herring==0 && books.Aboard==caught && books.Items.All(f=>f.Kind==MarketFish.Salmon && f.Grams>1800 && f.Grams<3600),"every salmon boxed");
+            Check(books.Batches(b.W.Fishing.Hold.Clock).Sum(x=>x.Cents)==caught*CommercialHold.Price(MarketFish.Salmon),"price");
+            at=school.Center;for(int k=0;k<10000;k++)b.W.Grounds.Advance(Away,0,0);
+            Check(V.Distance(at,school.Center)>50,"the rest of the school goes on");
+        });
+        // The Blue Heron's ring net takes them.
+        static void SalmonHeron()=>InSounding(()=>OnHeron(()=>
+        {
+            var t=new HeronTrip(1);
+            var school=t.W.Grounds.Groups.First(g=>g.Species==SalmonRun.Kind);
+            NextRest(t.W.Grounds,school);
+            Check(t.Haul(school.Id)>=2 && t.W.Grounds.Captured>=8 && school.Capacity-school.Stock==t.W.Grounds.Captured,"salmon in her ring net "+t.W.Grounds.Captured);
+            Check(!CatchPlan.All.Any(p=>p.Fish==MarketFish.Salmon && p.Ready(x=>x==Installation.LineKit)),"salmon without a net");
+        }));
+    }
+}

@@ -14,7 +14,7 @@ namespace Minnow
 
     // Host side of the net kit on Tin Minnow. NetGear moves the net and the winch. Watch holds the crew and rescue rules.
     // This class decides which fish are caught and carries each one to a sold box.
-    public sealed class NetHaul
+    public sealed partial class NetHaul
     {
         public const int MostFish=12;     // Fish the pocket can hold. The stock ledger allows no more in one claim.
         public const int ScoopFish=4;     // Fish in one scoop, one armful or one full box.
@@ -64,7 +64,11 @@ namespace Minnow
         public float Sway=>sway;
         public int Spare {get;private set;} // Ticks until the spare net is ready.
         public int Boxes {get;private set;} // Closed net boxes on the pads.
-        public int Mackerel {get;private set;} // Mackerel iced this trip.
+        // The larger fish of the waters the game is in. The net has that kind and herring to tell apart.
+        public static MarketFish Large=>Array.IndexOf(Region.Now.Fish,MarketFish.Salmon)>=0?MarketFish.Salmon:MarketFish.Mackerel;
+        // Keeps a school where it is while the net shuts round it. In SoundingSalmon.cs, because only salmon travel.
+        static partial void Pen(Population day,int group);
+        public int Big {get;private set;}      // Mackerel or salmon iced this trip, see Large.
         public int Herring {get;private set;}  // Herring iced this trip.
         public int Escaped {get;private set;}  // Fish that dived out of the last ring.
         public int InRing=>ring.Count;
@@ -92,12 +96,13 @@ namespace Minnow
         // Typical weights in grams, from FishBase's length-weight curves: 36 cm mackerel and 26 cm herring, as long as the models.
         public const int MackerelGrams=380,HerringGrams=135;
         public const int PollockGrams=1100; // A fish of about half a metre. Pollock grow heavier, but this is what a day's school holds.
+        public const int SalmonGrams=2700; // A usual sockeye.
         // Weight in grams, varied by the fish's place in the school. kind: its species. group: its school. index: its place there.
         public static int Weigh(MarketFish kind,int group,int index)
         {
             uint n=unchecked((uint)(group*19349663^index*83492791)); // n: scrambled identity of this fish.
             n^=n>>16;n*=0x7feb352d;n^=n>>15;
-            return (int)((kind==MarketFish.Herring?HerringGrams:kind==MarketFish.Pollock?PollockGrams:MackerelGrams)*(.7f+.6f*(n&65535)/65535f));
+            return (int)((kind==MarketFish.Herring?HerringGrams:kind==MarketFish.Pollock?PollockGrams:kind==MarketFish.Salmon?SalmonGrams:MackerelGrams)*(.7f+.6f*(n&65535)/65535f));
         }
         // Repeatable 0 to 1 value for one fish in one set, so the host never rolls dice twice.
         float Chance(int group,int sample,int salt)
@@ -152,13 +157,14 @@ namespace Minnow
             closed=Motor.Dt;Escaped=0;ring.Clear();
             for(int g=1;g<day.Groups.Length;g++)
             {
-                if(day.Groups[g].Species!=StockKind.Mackerel && day.Groups[g].Species!=StockKind.Herring)continue; // Other kinds stay on the bottom, and pollock dive out under the net.
-                int n=day.Query(g,day.Tick,scan,out var school); // n: free fish in this school.
+                var kind=(MarketFish)(byte)day.Groups[g].Species; // Both enums number these fish alike.
+                if(kind!=MarketFish.Mackerel && kind!=MarketFish.Herring && kind!=MarketFish.Salmon)continue; // Other kinds stay on the bottom, and pollock dive out under the net.
+                int n=day.Query(g,day.Tick,scan,out _); // n: free fish in this school.
                 for(int i=0;i<n;i++)
                 {
                     var f=scan[i];
                     if(!Inside(f.Point) || f.Depth>=DepthNear(f.Point))continue;
-                    ring.Add(new Swimmer{Group=g,Sample=f.Index,Kind=school.Species==StockKind.Herring?MarketFish.Herring:MarketFish.Mackerel,
+                    ring.Add(new Swimmer{Group=g,Sample=f.Index,Kind=kind,
                         Depth=f.Depth,Dive=Grace+30*Chance(g,f.Index,0),Luck=Chance(g,f.Index,7)});
                 }
             }
@@ -192,6 +198,7 @@ namespace Minnow
             for(int i=ring.Count-1;i>=0;i--)
             {
                 var f=ring[i];
+                Pen(day,f.Group);
                 if(closed<Grace || closed+noise*4<f.Dive)continue;
                 f.Depth+=Motor.Dt*(.45f+.5f*noise);
                 if(f.Depth<NetGear.Drop){ring[i]=f;continue;}
@@ -295,7 +302,7 @@ namespace Minnow
                     foreach(var f in fish.Where(f=>f.At==Berth.Held && f.Seat==slot).Take(room))
                     {
                         f.At=Berth.Iced;f.Ice=clock;
-                        if(f.Kind==MarketFish.Herring)Herring++;else Mackerel++;
+                        if(f.Kind==MarketFish.Herring)Herring++;else Big++;
                     }
                     watch.Duties[slot]?.Credit(Contribution.Box);
                     Reserve();return true;
@@ -331,7 +338,7 @@ namespace Minnow
 
         // shortcut: DeckKit keeps its own copy of these box rules for cod and halibut. Merge the two once the longline kit is on main.
         // Pads promised to net boxes: closed ones plus one for each species with loose iced fish.
-        int Reserved=>Boxes+(Count(Berth.Iced,MarketFish.Mackerel)>0?1:0)+(Count(Berth.Iced,MarketFish.Herring)>0?1:0);
+        int Reserved=>Boxes+(Count(Berth.Iced,Large)>0?1:0)+(Count(Berth.Iced,MarketFish.Herring)>0?1:0);
         // How many more fish of this kind the boxes can take.
         public int Room(MarketFish kind)
         {
@@ -340,7 +347,7 @@ namespace Minnow
             int part=Count(Berth.Iced,kind)%ScoopFish;                      // Fish in this kind's open box.
             return (part>0?ScoopFish-part:0)+ScoopFish*Math.Max(0,MaxBoxes-Reserved-rods);
         }
-        public bool Full=>Room(MarketFish.Mackerel)==0 && Room(MarketFish.Herring)==0;
+        public bool Full=>Room(Large)==0 && Room(MarketFish.Herring)==0;
         void Reserve()
         {
             ref var hold=ref watch.Fishing.Hold;
@@ -352,7 +359,7 @@ namespace Minnow
         // Without a company it is null and boxes are only counted.
         public void Stow(Func<CargoItem[],bool> commit,bool sealAll)
         {
-            foreach(var kind in new[]{MarketFish.Mackerel,MarketFish.Herring})
+            foreach(var kind in new[]{Large,MarketFish.Herring})
                 while(Count(Berth.Iced,kind)>=ScoopFish || sealAll && Count(Berth.Iced,kind)>0)
                 {
                     var box=fish.Where(f=>f.At==Berth.Iced && f.Kind==kind).Take(ScoopFish).ToArray();

@@ -26,10 +26,11 @@ namespace Minnow
             readonly Command[] keys=new Command[6];
             float speed,heading;            // Metres per second, radians.
             int tick;
-            public NetBoat(int seed=83,int group=0) // group: school to ring, or 0 for the first herring.
+            public NetBoat(int seed=83,int group=0,StockKind kind=StockKind.Herring) // group: school to ring, or 0 for the first one of its kind.
             {
                 W.Join(1);W.Join(2);Check(W.FitNet(true,true),"net fits");W.EnableGrounds(seed);
-                var school=W.Grounds.Groups.First(g=>g.Species==StockKind.Herring && (group==0 || g.Id==group));
+                var school=W.Grounds.Groups.First(g=>g.Species==kind && (group==0 || g.Id==group));
+                if(kind==SalmonRun.Kind)NextRest(W.Grounds,school); // They swim too fast to set round, so the crew waits.
                 Hull=new Frame(school.Center+new V(19,.8f,0),Quaternion.Identity,V.Zero,V.Zero,school.Center);
                 Kit=new NetHaul(W);
                 W.Crew[0].Board(Deck.Pilot);W.Act(0,ActionKey.Use,Hull);Stand(1,NetDrill.Feet);
@@ -131,7 +132,7 @@ namespace Minnow
                 b.Same(boxed);
             }
             Check(b.Kit.All.Count==0 && boxed==caught && books.Aboard==caught && b.W.Fishing.Hold.ReservedSlots==b.Kit.Boxes,"every fish boxed "+boxed);
-            Check(b.Kit.Herring+b.Kit.Mackerel==caught && b.Kit.Boxes>=2,"counts");
+            Check(b.Kit.Herring+b.Kit.Big==caught && b.Kit.Boxes>=2,"counts");
             b.Step();b.Stand(1,NetDrill.Feet);Check(b.Order(NetOrder.Claim),"back to the winch");
             b.Pull=true;b.Until(()=>b.Rig.Count==0,2000,"net home");b.Pull=false;b.Step();
             Check(b.Kit.Phase==HaulPhase.Ready && !b.Rig.Pinned && b.Rig.Purse==0 && b.Order(NetOrder.Pay),"ready for another set");
@@ -142,7 +143,7 @@ namespace Minnow
         {
             var b=new NetBoat();b.Script=new NetCrew();
             b.Until(()=>b.Script.Done,12000,"whole set worked from prompts");
-            Check(b.Kit.Herring+b.Kit.Mackerel>=6 && b.Kit.Herring+b.Kit.Mackerel==b.W.Grounds.Captured && b.Kit.Phase==HaulPhase.Ready,
+            Check(b.Kit.Herring+b.Kit.Big>=6 && b.Kit.Herring+b.Kit.Big==b.W.Grounds.Captured && b.Kit.Phase==HaulPhase.Ready,
                 "every caught fish iced "+b.W.Grounds.Captured);
         }
 
@@ -186,7 +187,7 @@ namespace Minnow
             // Moments off the normal path, one tip each.
             void Says(string tip,HaulPhase phase,NetSight n,Action<HaulState> set=null,int crew=2)
             {
-                var s=new HaulState{Phase=phase,Powered=true,RoomMackerel=4,RoomHerring=4};set?.Invoke(s);
+                var s=new HaulState{Phase=phase,Powered=true,RoomBig=4,RoomHerring=4};set?.Invoke(s);
                 n.Crew=crew;string got=HaulGuide.Step(s,n);
                 Check(got==tip && got.Length<=39,$"wanted '{tip}', got '{got}'");
             }
@@ -207,7 +208,7 @@ namespace Minnow
             Says("Let go, then Shift + LMB",HaulPhase.Pursing,With(hand,stuck:true));
             Says("Keep holding, net coming in",HaulPhase.Setting,With(hand,NetDrive.Recovering,true));
             Says("Keep holding, net coming in",HaulPhase.Pocket,With(hand,NetDrive.Recovering,true));
-            void Full(HaulState s)=>s.RoomMackerel=s.RoomHerring=0;
+            void Full(HaulState s)=>s.RoomBig=s.RoomHerring=0;
             Says("Tip the scoop when it is steady",HaulPhase.Pocket,free,s=>{Full(s);s.Pocket=4;s.Scoop=4;});
             Says("No boxes left. Let the last fish go",HaulPhase.Pocket,free,s=>{Full(s);s.Pocket=4;});
             Says("Throw them back at the open ice chest",HaulPhase.Pocket,With(free,held:2),s=>s.RoomHerring=0);

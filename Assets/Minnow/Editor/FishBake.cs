@@ -10,7 +10,7 @@ namespace Minnow.Editor
     /// <summary>
     /// Makes still and swimming fish from the painted species in Marine/Art. A file there has the nose at x = 0 and the tail at x = 1,
     /// its back toward +y and its sides along z.
-    /// shortcut: the pollock are these, until AtlanticPollock and AlaskaPollock are among the Astra models
+    /// shortcut: the pollock are these, until AtlanticPollock and AlaskaPollock are among the Astra models. A salmon is a painted Pacific herring made larger, until Sockeye is
     /// </summary>
     static class FishBake
     {
@@ -124,11 +124,12 @@ namespace Minnow.Editor
                 stalk=Cut("stalk",rear,RodMotion.TailJoint,RodMotion.FinJoint),fin=Cut("fin",fork,RodMotion.FinJoint,1),paint=Skin(species)};
         }
 
-        // A dead one on its side, its middle at the origin and its nose toward +Z. name: what ShipView.AddGear finds it by.
-        public static void Still(string name,string species,Transform parent)
+        // A dead one on its side, its middle at the origin and its nose toward +Z. name: what ShipView.AddGear finds it by. size: against the usual length.
+        public static void Still(string name,string species,Transform parent,float size=1)
         {
             var root=new GameObject(name).transform;
             root.SetParent(parent,false);
+            root.localScale=Vector3.one*size;
             var paint=Skin(species);
             Renderer Shape(string file)
             {

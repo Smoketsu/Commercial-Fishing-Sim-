@@ -112,7 +112,7 @@ namespace Minnow
                 }
                 s.Center=Position(s,0);
             }
-            return new Population(seed,this,groups);
+            return new Population(seed,this,this is SoundingMap?groups.Concat(SalmonRun.Open(groups.Length,dice)).ToArray():groups);
         }
         // Each school circles its ground. tick: the trip clock.
         static V Position(Population.School s,int tick)
@@ -127,7 +127,7 @@ namespace Minnow
             {
                 var s=sea.Groups[i];
                 s.clock=sea.Tick;
-                V next=Position(s,sea.Tick);
+                V next=s.Species==SalmonRun.Kind?SalmonRun.Move(s,sea.Tick):Position(s,sea.Tick);
                 s.Velocity=(next-s.Center)/Motor.Dt;s.Center=next;
                 bool loud=(Abs(throttle)>.55f || speed>5) && Inlet.Range(next,boat)<32;
                 s.Alarm=Math.Clamp(s.Alarm+(loud?.018f:-.0025f),0,1);
