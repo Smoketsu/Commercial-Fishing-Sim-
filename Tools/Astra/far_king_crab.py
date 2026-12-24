@@ -153,6 +153,7 @@ def light_fish(mesh, detailed, rings=17, sides=8):
         loose.append(piece)
     trunk = max(loose, key=lambda c: np.prod(np.ptp([v.co for v in c], 0)))
     tail = [c for c in loose if c is not trunk and max(v.co.y for v in c) > .97 * length and np.ptp([v.co.z for v in c]) > .1 * length]
+    tail += [c for c in loose if c is not trunk and c not in tail and np.ptp([v.co for v in c], 0).max() < .05 * length and min(abs(v.co.x) for v in c) > .01 * length]   # an eye of its own closes the hole in the head
     if tail:                                                 # a tail made as its own piece still belongs to the body
         loose = [c for c in loose if c is not trunk and c not in tail]
         trunk = trunk.union(*tail)
@@ -270,7 +271,8 @@ def light_fish(mesh, detailed, rings=17, sides=8):
         less.ratio = 20 / len(data.polygons)
         small = fin.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
         small.calc_loop_triangles()
-        corner = [point(*v.co) for v in small.vertices]
+        near = [np.hypot(v.co.x, v.co.z) - reach(v.co.y, np.arctan2(v.co.x, v.co.z)) < .006 * length and q[:, 2].mean() < -.05 * length and v.co.y < q[:, 1].min() + .3 * np.ptp(q[:, 1]) for v in small.vertices]
+        corner = [point(v.co.x * (.88 if low else 1), v.co.y, v.co.z * (.88 if low else 1)) for v, low in zip(small.vertices, near)]   # a root sits in the body, whose sides are flatter now
         faces += [[corner[k] for k in t.vertices] for t in small.loop_triangles]
         bpy.data.objects.remove(fin)
     mesh.from_pydata([tuple(map(float, q)) for q in points], [], faces)
