@@ -14,7 +14,7 @@ The options hang on a bell buoy at sunrise. Seals rest on a rock, a whale's tail
 | Start a company | Name a new company or pick a saved one, and choose whether friends get a join code |
 | Join a crew | Type a join code or the host's IP address |
 | Learn to fish | The [tutorial](Tutorials.md) for the rods, alone beside a school that stays put. The first board until you have a company |
-| Practice | Fishing with moving schools, nets, longline, Blue Heron, squid, [tuna](Tuna.md), Ice Strait, Northbound, each with a [tutorial](Tutorials.md) for its gear, and **More** for test companies and the other practice decks |
+| Practice | Fishing with moving schools, nets, longline, squid, [tuna](Tuna.md) and Blue Heron. **More** hangs the rest: Ice Strait and the Northbound, with test companies and the other practice decks in the panel. Back returns to the first boards. Each has a [tutorial](Tutorials.md) for its gear |
 | Your crew member | Opens the character creation screen on Tin Minnow's deck. Shown when the crew models are in the build |
 | Settings | Keys, view, and screen with sound |
 | Quit | Closes the game. It says Back on other pages, and Cancel while connecting |
@@ -74,6 +74,7 @@ All are in `Runtime/MenuScene.cs` unless another file is named.
 | Value | Meaning | Now |
 | --- | --- | --- |
 | `Eye`, `Pitch`, `Lens` | Place, tilt and height of view of the camera | (0, 2.3, 6000) m, along +Z, -5.4°, 31° |
+| `Front` in `SeaTrial.MainMenu.cs` | Practice boards on the first half. The buoy holds seven, and one of them is More | 6 |
 | `Tilts` | How crooked each board hangs, degrees | up to 4 |
 | `passAt`, `Crossing` | When the next shark comes, and how long it takes to cross | first after 12 s, then every 40 to 70 s; 13 s |
 | Range in `Shark` | Seconds between passes | 27 to 57 |

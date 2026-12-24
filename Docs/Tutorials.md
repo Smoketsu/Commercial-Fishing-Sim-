@@ -1,6 +1,6 @@
 # Tutorials
 
-One for each kind of gear, on the **Practice** page of the menu. You play alone. A card at the top right names one step, a marker shows where to do it, and the prompt in the middle names the key. Do it and the bell rings for the next step. When you finish, the menu says so on that board. **F8** starts the lesson over.
+One for each kind of gear, on the **Practice** page of the menu. Ice Strait and the Northbound are behind **More** there. You play alone. A card at the top right names one step, a marker shows where to do it, and the prompt in the middle names the key. Do it and the bell rings for the next step. When you finish, the menu says so on that board. **F8** starts the lesson over.
 
 Status: a scripted player finishes every one in the engine-free checks. In Unity, only the first cards of the first eight have been looked at.
 

@@ -94,6 +94,7 @@ namespace Minnow
         // Opens another part of the same page. to: which one. The name is checked, as only some parts show its box.
         void Pick(int to)
         {
+            if(menuPage==Page.Practice && to<Front!=tab<Front)chosen=-1; // Other boards hang there now.
             tab=to;Keys.Forget();panelScroll=keyScroll=default;
             if(Payday.ValidName(skipper))return;
             skipper=PlayerPrefs.GetString(Application.isEditor?"minnow.editor":"minnow.name",""); // The last name that worked.
@@ -138,14 +139,18 @@ namespace Minnow
                 case Page.Join:
                     Add("JOIN",()=>Begin(()=>Connect(false)));break;
                 case Page.Practice:
-                    foreach(var row in Lessons)if(row.name!="NORTHBOUND" || HasNorthbound)
-                        {string name=row.name;Add(name,()=>Pick(Array.FindIndex(Lessons,l=>l.name==name)));}
+                    for(int i=0;i<Lessons.Length;i++)
+                    {
+                        int to=i;string name=Lessons[i].name; // More hangs on both halves. It brings the second one.
+                        if((i<Front==tab<Front || name=="MORE") && (name!="NORTHBOUND" || HasNorthbound))Add(name,()=>Pick(to));
+                    }
                     break;
                 case Page.Settings:
                     Add("KEYS",()=>Pick(0));Add("VIEW",()=>Pick(1));Add("SCREEN AND SOUND",()=>Pick(2));break;
             }
         }
-        // The practice boards, and what the panel says about each.
+        const int Front=6;                                  // Practice boards on the first half. With More that is all the buoy holds, see MenuScene.Quit.
+        // The practice boards, and what the panel says about each. The ones from Front on hang on the second half.
         static readonly (string name,string about)[] Lessons={
             ("FISHING","Rods for mackerel and pollock. The schools move."),
             ("NETS","Set the net round a school, close it and haul. Alone, the autopilot steers."),
@@ -254,7 +259,8 @@ namespace Minnow
             var e=Event.current;
             bool idle=!Busy && pending==null;               // The boards may be used.
             string last=stop?"CANCEL":menuPage==Page.Home?"QUIT":"BACK";
-            Action leave=stop?(Action)CancelStart:menuPage==Page.Home?(Action)(()=>Begin(Application.Quit)):()=>Turn(Page.Home);
+            Action leave=stop?(Action)CancelStart:menuPage==Page.Home?(Action)(()=>Begin(Application.Quit)):
+                menuPage==Page.Practice && tab>=Front?()=>Pick(0):()=>Turn(Page.Home);
             void Press(int board)
             {
                 bool bottom=board==MenuScene.Quit;
