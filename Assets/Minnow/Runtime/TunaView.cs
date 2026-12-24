@@ -289,7 +289,7 @@ namespace Minnow
             }
             else if(hook)                                             // It stands beside the harpoon, with its hook up.
             {
-                gaff.localPosition=new Vector3(1.2f,.27f,.74f);gaff.localRotation=Quaternion.LookRotation(Y,-X);hook.localPosition=Vector3.zero;
+                gaff.localPosition=new Vector3(1.32f,.27f,.74f);gaff.localRotation=Quaternion.LookRotation(Y,-X);hook.localPosition=Z*-.06f; // Clear of the spare line on the wall, and a little shorter to stay under the roof.
             }
             for(int k=0;k<2;k++)if(nooses[k])On(nooses[k],s.Stage!=TunaStage.Roped || s.Corner!=k); // The one on this side is on the fish.
             // The harpoon's line, from the rail to its butt, or to the fish once the pole is off.
