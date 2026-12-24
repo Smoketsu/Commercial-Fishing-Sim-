@@ -91,7 +91,8 @@ namespace Minnow
             service.Root.SetLocalPositionAndRotation(
                 Deck.Hatch.U()+Deck.Pick(new Vector3(.41f,-.085f,-.386f),new Vector3(.36f,.42f,-.316f),new Vector3(-.91f,.42f,-.926f)),
                 Quaternion.Euler(90,0,0));
-            service.Show("under",!Deck.Big);service.Show("gate",!Deck.Big);service.Show("floor",Deck.Big);
+            foreach(var part in new[]{"under","gate","valve0"})service.Show(part,!Deck.Big);
+            foreach(var part in new[]{"floor","valve1"})service.Show(part,Deck.Big);
         }
         void DisposeEngineering()
         {

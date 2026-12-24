@@ -213,7 +213,10 @@ def hose(points,r,c,n=14):
 def seacock(x,y,z):
  """The valve on the hull that lets sea water in. x, y, z: middle of its foot on the floor. The hose joins it .11 m up."""
  pipe((x,y,z-.01),(x,y,z+.012),.046,bronze,20);pipe((x,y,z+.012),(x,y,z+.075),.028,bronze,16);pipe((x,y,z+.075),(x,y,z+.11),.017,bronze,12)
- pipe((x,y,z+.044),(x+.036,y,z+.044),.010,metal,8);box(x+.040,y,z+.062,.010,.018,.06,red) # Spindle, and the lever in line with the pipe: open.
+ pipe((x,y,z+.044),(x+.036,y,z+.044),.010,metal,8)    # Spindle of the lever.
+def lever(name,x,y,z):
+ """The seacock's lever as its own part, turning on its spindle. In line with the pipe is open. x, y, z: as in seacock."""
+ part(name,(x+.040,y,z+.044));box(x+.040,y,z+.062,.010,.018,.06,red)
 begin('Service')
 # The raw water strainer, after the bronze and glass ones on real workboats: a bronze head with the hoses in it, a glass bowl with
 # a steel basket inside, and a lid that opens to clear the weed. Axis at x 0, y .026. z is up, 0 at the top of the closed lid.
@@ -254,6 +257,11 @@ hose([(.088,.026,-.047),(.135,.026,-.052),(.163,.026,-.090),(.165,.026,-.180),(.
 pipe((0,-.040,-.047),(0,-.062,-.047),.024,bronze,12)
 hose([(0,-.055,-.047),(0,-.082,-.060),(0,-.092,-.110),(0,-.094,-.180),(0,-.104,-.225),(0,-.135,-.235)],.018,rubber)
 pipe((0,-.126,-.235),(0,-.114,-.235),.036,bronze,16)     # Where it enters the engine's bed.
+lever('valve0',0,-.069,-.515);lever('valve1',.165,.026,-.42)
+# Water in the basket. It rises when the valve opens again, and swirls. leaf: the scatter of its foam.
+part('water',(0,.026,0));disc(0,.026,0,.052,.002,'4a9db0',28);leaf=np.random.default_rng(3)
+for i in range(26):
+ a=leaf.uniform(0,2*pi);l=.045*leaf.uniform(.1,1)**.5;disc(l*cos(a),.026+l*sin(a),.0012,leaf.uniform(.002,.006),.001,'cfe3df',7)
 # Tin Minnow: the piece of deck grating over the strainer. It turns over to starboard and lies on the deck. The gap is in Loft.Deck.cs.
 part('gate',(.093,0,.08));bar='5b6a72'
 for y in (-.093,.169):box(-.061,y,.045,.300,.010,.030,bar)
