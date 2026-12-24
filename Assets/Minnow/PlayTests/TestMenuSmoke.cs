@@ -247,7 +247,7 @@ namespace Minnow
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
-        // The same for the White Shelf, which only the Northbound sails to. The region is still closed, so the test opens it for a moment.
+        // The same for the White Shelf, which only the Northbound sails to. The other regions are closed for one signature, so that every desk offers it.
         [UnityTest]
         public IEnumerator SailsToWhiteShelf()
         {
@@ -349,7 +349,7 @@ namespace Minnow
             Debug.Log(text);
 #endif
         }
-        // The Sounding is closed in the game, so the test opens it for one signature.
+        // The same for The Sounding. The other regions are closed for one signature, so that every desk offers it.
         [UnityTest]
         public IEnumerator SailsToTheSounding()
         {

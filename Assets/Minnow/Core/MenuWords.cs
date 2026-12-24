@@ -21,9 +21,9 @@ namespace Minnow
         /// <summary>What it catches. The ad shows each one with its price.</summary>
         public static MarketFish[] Catches(Installation item)=>item switch
         {
-            Installation.Net=>new[]{MarketFish.Mackerel,MarketFish.Herring}, // And salmon, once The Sounding opens.
+            Installation.Net=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Salmon},
             Installation.LineKit=>new[]{MarketFish.Cod,MarketFish.Halibut},
-            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp,MarketFish.Pollock},Installation.Northbound=>new[]{MarketFish.JonahCrab,MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
+            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp,MarketFish.Pollock,MarketFish.Salmon},Installation.Northbound=>new[]{MarketFish.JonahCrab,MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
         };
         /// <summary>Why the shop does not sell an item now, or null when it does. b: the company.</summary>
         public static string Closed(Company b,Installation item)

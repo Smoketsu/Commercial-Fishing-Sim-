@@ -321,7 +321,8 @@ namespace Minnow
         });
         // From the net, or a full sorting table, to a latched rack.
         // school: the one to ring. commit: puts the boxes in a company's books. Null only counts them.
-        static void Work(HeronTrip t,int school=1,Func<CargoItem[],bool> commit=null)
+        // least: fish the net must take from the school.
+        static void Work(HeronTrip t,int school=1,Func<CargoItem[],bool> commit=null,int least=8)
         {
             var ship=t.Ship;
             var stower=new HeronCrew(true);var deckhand=new HeronCrew(false,8);
@@ -342,7 +343,7 @@ namespace Minnow
             }
             Check(done>0,$"stuck: net {ship.Plant.NetPhase} raw {ship.Plant.Raw} sorted {ship.Plant.Sorted} cut {ship.Plant.Cut} chute {ship.Plant.Waiting} rack {ship.Plant.Count[1]} "+
                 $"at {t.W.Crew[0].Pos} and {t.W.Crew[1].Pos}");
-            Check(ship.Stow(commit) && ship.Booked==ship.Aboard && ship.Booked>=2 && t.W.Grounds.Captured>=8,"the whole catch is stowed, boxes "+ship.Booked);
+            Check(ship.Stow(commit) && ship.Booked==ship.Aboard && ship.Booked>=2 && t.W.Grounds.Captured>=least,"the whole catch is stowed, boxes "+ship.Booked+" of "+ship.Aboard+", caught "+t.W.Grounds.Captured);
         }
 
         // Tows north through a school at speed, metres a second. Starts and ends well clear of it.

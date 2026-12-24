@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Minnow
+{
+    // The decisions of the scripted captain in CampaignSmoke: what to buy, what to sign, and what a good day's catch is. No Unity in here.
+    public sealed class CampaignCaptain
+    {
+        public readonly HashSet<string> Gear=new HashSet<string>();         // Kinds of job done, by CatchPlan.Gear.
+        public readonly HashSet<RegionId> Places=new HashSet<RegionId>();   // Regions with a cleared contract.
+        public readonly HashSet<Boat> Boats=new HashSet<Boat>();            // Boats that have finished a job.
+        // Every region, boat and kind of job the game has. The ring net and the trawl of the Blue Heron are different gear in CatchPlan.
+        public bool Everything=>Places.Count==Region.All.Count(r=>r.Open) && Boats.Count==3 && Gear.Count==CatchPlan.All.Select(p=>p.Gear).Distinct().Count();
+
+        // How the company fishes a contract with the gear it owns. Null when it has to buy something first.
+        public static CatchPlan Plan(Company b,Contract c)
+        {
+            var plan=Contracts.PlanFor(c,b.Period,b.Cash,b.Trade.Owns); // The best way, which may still need a purchase.
+            return plan!=null && plan.Ready(b.Trade.Owns)?plan:null;
+        }
+        public static Boat BoatOf(CatchPlan plan)=>plan.Heron?Boat.BlueHeron:plan.Buy==Installation.Northbound?Boat.Northbound:Boat.TinMinnow;
+        public void Cleared(Contract c,CatchPlan plan){Gear.Add(plan.Gear);Places.Add(c.Region);Boats.Add(BoatOf(plan));}
+
+        // The next thing to buy at the counter, or null. Tin Minnow's own gear stays ashore once a bigger boat is bought, so the captain
+        // finishes every kind of job she can do first.
+        public Installation? Buy(Company b)
+        {
+            bool small=CatchPlan.All.Where(p=>BoatOf(p)==Boat.TinMinnow).All(p=>Gear.Contains(p.Gear)); // Nothing left to do in Tin Minnow.
+            foreach(var item in new[]{Installation.Net,Installation.LineKit,Installation.Heron,Installation.Northbound})
+                if(b.Trade.Offered(b,item) && b.Cash>=Commercial.Cost(item) &&
+                    (small || item==Installation.Net || item==Installation.LineKit) && (item!=Installation.Northbound || b.Trade.Owns(Installation.Heron)))return item;
+            return null;
+        }
+        // The offer to sign: new gear first, then a new region, then a new boat.
+        public int Sign(Company b)
+        {
+            var desk=b.Offers();
+            return Enumerable.Range(0,desk.Length).Where(i=>Plan(b,desk[i])!=null).OrderBy(i=>Gear.Contains(Plan(b,desk[i]).Gear))
+                .ThenBy(i=>Places.Contains(desk[i].Region)).ThenBy(i=>Boats.Contains(BoatOf(Plan(b,desk[i])))).First();
+        }
+        // One day's catch, iced and boxed, or alive in the wells: seven eighths of a good day, the most any contract asks for. One entry for each box or basket.
+        // clock: trip tick now. room: box places aboard.
+        public static List<CargoItem[]> Catch(Contract c,CatchPlan plan,int clock,int room)
+        {
+            int goal=plan.Day*Region.Of(c.Region).Share/100*7/8*100;                       // Cents to bring home.
+            int price=CommercialHold.Price(c.Fish);                                      // Cents for one animal.
+            bool crab=CommercialHold.Live(c.Fish);
+            int first=crab?CommercialHold.LiveSlot:0,most=crab?CommercialHold.LiveCount:4; // Number of the first place, and animals in each.
+            if(crab)room=CommercialHold.LiveSlots;
+            var boxes=new List<CargoItem[]>();
+            for(int left=(goal+price-1)/price;left>0 && boxes.Count<room;left-=most) // left: animals still to stow.
+            {
+                int slot=first+boxes.Count;
+                boxes.Add(Enumerable.Range(0,Math.Min(most,left)).Select(n=>new CargoItem(1000+slot,n,1000+slot,n,c.Fish,clock,600,
+                    crab?Custody.Well:Custody.Box,slot,crab?-1:clock,supported:c.Fish==MarketFish.Halibut)).ToArray()); // 600: grams each. Halibut are landed in the cradle.
+            }
+            return boxes;
+        }
+    }
+}
