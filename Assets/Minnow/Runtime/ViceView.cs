@@ -5,7 +5,7 @@ using Object=UnityEngine.Object;
 namespace Minnow
 {
     // Draws beer cans, lit cigarettes and the dice. Presentation only: the host has decided everything before this sees it.
-    // shortcut: simple shapes built in code. Swap in detailed models when some are made.
+    // Uses the detailed models when the scene has them, and plain shapes of the same size when it was generated before them.
     sealed class ViceView
     {
         const float Die=.09f;                               // Edge of one die, metres. Large, so everyone round the deck can read it.
@@ -49,9 +49,12 @@ namespace Minnow
             }
             for(int i=0;i<4;i++)dice[i]=BuildDie(i<2?bone:red);
         }
+        // The detailed model called name, put on t. Null when the scene lacks it.
+        Transform Detailed(string name,Transform t)=>ship.HasGear(name)?ship.AddGear(name,t,Vector3.zero):null;
         Transform BuildCan()
         {
             var c=NetRigView.Group(root,"Soggy Gull lager",Vector3.zero);
+            if(Detailed("BeerCan",c))return c;
             // Unity's cylinder is 2 m tall and 1 m wide.
             NetRigView.Part(c,PrimitiveType.Cylinder,can,Vector3.zero,new Vector3(.066f,.058f,.066f));
             NetRigView.Part(c,PrimitiveType.Cylinder,band,Vector3.zero,new Vector3(.0675f,.022f,.0675f));
@@ -62,6 +65,13 @@ namespace Minnow
         Transform BuildCigarette()
         {
             var c=NetRigView.Group(root,"Damp Squib cigarette",Vector3.zero);
+            var model=Detailed("Cigarette",c);
+            if(model)
+            {
+                var tip=model.Find("Ember");                // The lit end, a part of its own so that it can glow.
+                if(tip)tip.GetComponent<Renderer>().sharedMaterial=ember;
+                return c;
+            }
             NetRigView.Part(c,PrimitiveType.Cylinder,paper,Vector3.forward*.045f,new Vector3(.011f,.045f,.011f)).localRotation=Quaternion.Euler(90,0,0);
             NetRigView.Part(c,PrimitiveType.Sphere,ember,Vector3.forward*.092f,Vector3.one*.013f);
             return c;
@@ -69,6 +79,7 @@ namespace Minnow
         Transform BuildDie(Material body)
         {
             var d=NetRigView.Group(root,"Die",Vector3.zero);
+            if(Detailed(body==red?"DieRed":"DieBone",d))return d; // Their spots are on the same sides as Faces.
             NetRigView.Part(d,PrimitiveType.Cube,body,Vector3.zero,Vector3.one*Die);
             var spots=body==red?band:pip;                   // Pale spots on red.
             for(int n=1;n<=6;n++)
