@@ -8,7 +8,7 @@ namespace Minnow
     // One lamp at the ball shines through a round picture of coloured dots and turns, as light does off a mirror ball.
     sealed class PartyView
     {
-        const int Size=512,Dots=90;                          // Pixels across the picture, and dots in it.
+        const int Size=512,Dots=160;                         // Pixels across the picture, and dots in it.
         const float Cone=150;                                // Degrees across the lamp's light.
         const float Day=1.1f,Dark=7000;                      // Light of a dot 4 m away: times the daylight, and what it adds to that, lux.
         const float Reach=26;                                // Metres from the ball at which the light ends.
@@ -25,7 +25,7 @@ namespace Minnow
             {
                 // Evenly spread from the middle outward, up to the edge of the cone.
                 float far=Mathf.Sqrt((k+.5f)/Dots)*.45f*Size,way=k*2.39996f; // Pixels from the middle, and which way.
-                float x=Size/2f+Mathf.Cos(way)*far,y=Size/2f+Mathf.Sin(way)*far,r=6+3*(k%3); // Its middle and radius, pixels.
+                float x=Size/2f+Mathf.Cos(way)*far,y=Size/2f+Mathf.Sin(way)*far,r=4+2*(k%3); // Its middle and radius, pixels.
                 Color tint=Tints[k%Tints.Length];
                 for(int py=Mathf.FloorToInt(y-r);py<=y+r;py++)for(int px=Mathf.FloorToInt(x-r);px<=x+r;px++)
                 {

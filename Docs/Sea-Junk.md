@@ -172,7 +172,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | `danceMove`, `danceAt`, `danceSide` | Each crew place's last move, when it began, and which arm leads |
 | `flash` | 0 to 1: how much the last moves still light up the ball |
 | `Twirl`, `spin` | How fast the ball turns, degrees a second, and how far it has turned |
-| `PartyView.Size`, `Dots` | Pixels across the picture of dots (512), and dots in it (90) |
+| `PartyView.Size`, `Dots` | Pixels across the picture of dots (512), and dots in it (160) |
 | `PartyView.Cone`, `Reach` | Degrees across the light (150), and metres at which it ends (26) |
 | `PartyView.Day`, `Dark` | Light of a dot 4 m away: times the daylight (1.1), and what it adds to that, lux (7000) |
 | `Champion`, `cup` | Who wears the trophy as this player knows it, and its model off the roof |

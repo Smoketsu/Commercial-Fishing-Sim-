@@ -117,7 +117,7 @@ namespace Minnow
                 switch(danceMove[i])
                 {
                     case DanceMove.Clap:
-                        left=new Vector3(-.04f-.3f*ease,1.32f,.42f);right=new Vector3(.04f+.3f*ease,1.32f,.42f);break;
+                        left=new Vector3(-.04f-.3f*ease,1.2f,.42f);right=new Vector3(.04f+.3f*ease,1.2f,.42f);break;
                     case DanceMove.Point:                    // One finger to the sky, one fist on the hip.
                         Turn(0,0,-9*lead*there,0);
                         var up=new Vector3(lead*.5f,1.95f,.2f);var hip=new Vector3(-lead*.34f,.95f,.1f);
