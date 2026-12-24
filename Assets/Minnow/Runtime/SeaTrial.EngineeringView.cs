@@ -106,7 +106,7 @@ namespace Minnow
             Mix(choked,stalled?0:rough*Level(Bus.Machinery)*mix.RadioGain*(1-.67f*mix.Under),.86f+.2f*display.Throttle);
             bool open=display.Hatch!=0 && view.hatch.localPosition.z-Deck.Hatch.Z>.31f; // The cover has slid clear of the strainer.
             if(service.Root.gameObject.activeSelf!=open)service.Root.gameObject.SetActive(open);
-            if(!open)helping=0; // Nobody is at the strainer once the hatch has shut.
+            if(!open)helping=0; // Or a hatch that shut on the work shows that crewmate at the strainer when it opens again.
             if(open)
             {
                 StrainerView(p);
