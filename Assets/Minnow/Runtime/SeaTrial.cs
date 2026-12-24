@@ -114,7 +114,7 @@ namespace Minnow
             res.Approved=net.ConnectedClientsIds.Count<6 && ApproveSeat(req.ClientNetworkId,req.Payload);
             res.CreatePlayerObject=res.Approved;
             res.Pending=false;
-            if (!res.Approved) res.Reason="Crew full, duplicate profile or trip underway. Rejoin with the original callsign.";
+            if (!res.Approved) res.Reason=company!=null?company.Refusal:Payday.Full;
         }
         public Snapshot Latest => latest;
         public void HostTrial() {if(Busy)return;dynamicPractice=false;Connect(true);}
@@ -201,7 +201,12 @@ namespace Minnow
         {
             if (net.IsServer) ExitSeat(client);
             if (status!=NoNorthbound && status!=HostNorthbound && (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId))
-                status=string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected" : net.DisconnectReason;
+            {
+                // The host's reason can get lost on the way, and this can run twice. Without one, the last clear message stays.
+                if(!string.IsNullOrEmpty(net.DisconnectReason))status=net.DisconnectReason;
+                else if(status=="Connecting...")status=Payday.NoAnswer;
+                else if(status=="Connected")status="Disconnected";
+            }
         }
         readonly List<CrewPeer> crew=new List<CrewPeer>();       // Everyone aboard, on every computer.
         // Dresses each crew place as the player in it chose. Alone, that is whoever is at this computer.
@@ -456,7 +461,8 @@ namespace Minnow
                 ocean.Set(0,1,0); // The last trip's storm must not follow the crew into the menu.
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
-                if (status=="Connected" || status=="Connecting...") status="Disconnected";
+                if (status=="Connecting...") status=Payday.NoAnswer;
+                else if (status=="Connected") status="Disconnected";
             }
             if(local!=null && local.IsSpawned) VoiceFrame();
             if(underway && (local==null || latest.Get(Me).Id==0 || latest.DayClock<0 || latest.RecoveryClock.Active))StopDeckSound();
