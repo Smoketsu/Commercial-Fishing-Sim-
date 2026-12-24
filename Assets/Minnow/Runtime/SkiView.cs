@@ -86,18 +86,24 @@ namespace Minnow
             roll=24*Mathf.Sin(Time.time*4.3f);
         }
 
-        public void Hide(){if(root.gameObject.activeSelf)root.gameObject.SetActive(false);}
+        public void Hide()
+        {
+            if(!root.gameObject.activeSelf)return;
+            root.gameObject.SetActive(false);
+            foreach(var s in sets)s?.Root.gameObject.SetActive(false);
+        }
         // i: crew place. s: the rider as drawn, already on this screen's waves. eye: the camera when it is this player's own
         // ride seen from inside, else null. prize: they hold up a fish. slope: rise of the water toward the nose of the board, degrees.
         public void Rider(int i,bool rides,Sailor s,Frame hull,Transform eye,bool prize,float slope)
         {
             if(!rides){if(sets[i]!=null)sets[i].Root.gameObject.SetActive(false);return;}
+            bool fresh=sets[i]==null || !sets[i].Root.gameObject.activeSelf; // A new ride starts at its own tilt.
             root.gameObject.SetActive(true);
             var set=sets[i]??=Build(i);
             set.Root.gameObject.SetActive(true);
             bool down=Ski.Down(s);
             var feet=s.World(hull).U();var facing=Facing(s,hull);
-            set.Slope=Mathf.MoveTowards(set.Slope,slope,90*Time.deltaTime); // Eased, so the board does not snap as a jump begins or ends.
+            set.Slope=Mathf.MoveTowards(fresh?slope:set.Slope,slope,90*Time.deltaTime); // Eased, so the board does not snap as a jump begins or ends.
             if(down)                                        // The cover bobs upside down beside them.
                 set.Board.SetPositionAndRotation(feet+facing*new Vector3(1,1.02f,-.3f),facing*Quaternion.Euler(12*Mathf.Sin(Time.time*5),25,180+15*Mathf.Sin(Time.time*3.7f)));
             else set.Board.SetPositionAndRotation(feet,facing*Quaternion.Euler(-7-2.5f*s.Velocity.Y-set.Slope,0,Lean(s,hull)));
