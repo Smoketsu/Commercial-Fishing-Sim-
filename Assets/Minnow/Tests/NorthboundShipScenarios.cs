@@ -148,6 +148,10 @@ namespace Minnow
         static void NorthboundTote()=>OnNorthbound(()=>
         {
             var floor=NorthboundFloor();
+            // On the bridge, seen from the lower deck right under it.
+            var above=floor.First(p=>p.Y>3 && floor.Any(q=>q.Y<-2.8f && V.Distance(q,new V(p.X,q.Y,p.Z))<.3f));
+            var under=new Sailor{Id=1,Mode=Mode.Deck,Pos=floor.First(q=>q.Y<-2.8f && V.Distance(q,new V(above.X,q.Y,above.Z))<.3f)};
+            Check(!new Tote{Revision=1,Point=above+V.UnitY*Tote.HalfHeight}.CanTake(under,0,default),"takes a tote through the floors");
             for(float yaw=0;yaw<360;yaw+=22.5f)foreach(var act in new[]{ToteAction.Drop,ToteAction.Throw})
             {
                 LetGo(floor,NorthboundHull.Intake,yaw,act,"the basket hatch");

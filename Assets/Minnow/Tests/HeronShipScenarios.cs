@@ -127,6 +127,15 @@ namespace Minnow
                 for(int t=0;t<1500 && tote.Mode==ToteMode.Flight;t++)tote.Step(still,still,sea,0);
                 Check(tote.Mode!=ToteMode.Flight,"tote keeps bouncing from "+p+" at "+still.Local(tote.Point));
             }
+            // Thrown up from the hold it stays aboard, and does not slip out between the hold's ceiling and the deck.
+            for(int n=0;n<1200;n++)
+            {
+                var p=new V(Roll(-2.6f,2.6f),HeronHull.Low,Roll(-6.9f,5.6f));
+                if(Deck.Blocked(p,1.78f,0))continue;
+                var tote=new Tote{Mode=ToteMode.Flight,Revision=1,Point=still.World(p+V.UnitY*1.05f),Velocity=new V(Roll(-5,5),Roll(2,6),Roll(-5,5))};
+                for(int t=0;t<1500 && tote.Mode==ToteMode.Flight;t++)tote.Step(still,still,sea,0);
+                Check(tote.Mode==ToteMode.Deck,"tote from the hold "+p+" ends "+tote.Mode+" at "+still.Local(tote.Point));
+            }
         });
 
         // A Heron with a crew, parked so that her net ring lies over a school.
