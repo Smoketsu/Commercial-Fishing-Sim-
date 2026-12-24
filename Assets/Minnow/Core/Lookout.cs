@@ -26,7 +26,7 @@ namespace Minnow
     public static class Lookout
     {
         public const int Life=4500;         // Ticks that a flock stays on the chart, 90 s. The fish have moved on by then.
-        public const float Climb=1.1f;      // Seconds to get up.
+        public static float Climb=>Deck.Pick(1.1f,1.1f,1.6f); // Seconds to get up. The Northbound's roof is higher and wider.
         public const float Ladder=.7f;      // Share of Climb spent on the ladder. The rest is the walk to the seat.
         public const int Rest=25;           // Ticks after climbing down before they can climb again, so a second press of E does nothing.
         public const float Aim=1.8f;        // Degrees from the middle of the binoculars that count as looking at a flock.
@@ -37,7 +37,9 @@ namespace Minnow
         // Where the ladder stands on deck, and where it meets the edge of the roof.
         public static V Foot=>Array.Find(Deck.Stations,x=>x.Kind==Fixture.Roof).Point;
         public static V Edge=>Deck.Pick(new V(1.45f,Top,2),new V(-1.4f,Top,3.4f),new V(2.4f,Top,-15.7f)); // Tin Minnow is climbed at her starboard side.
-        public static V Seat(int n)=>new V((n==0?-.8f:.8f)+Deck.Pick(0,0,.4f),Top,Deck.Pick(1.8f,4.35f,-14.75f)); // The Northbound's house is not in the middle.
+        // n: 0 to port, 1 to starboard. The Northbound's are at the sides, because her mast and its boards stand across the middle.
+        public static V Seat(int n)=>Deck.Pick(new V(n==0?-.8f:.8f,Top,1.8f),new V(n==0?-.8f:.8f,Top,4.35f),n==0?new V(-2.2f,Top,-12.8f):new V(2.6f,Top,-14.75f));
+        static readonly V bend=new V(-.4f,5.93f,-14.75f); // On the way to the Northbound's port seat: between her searchlight and her funnel.
 
         public static void Start(ref Sailor s,int seat)
         {
@@ -51,6 +53,11 @@ namespace Minnow
             if(s.Progress<Ladder){s.Pos=V.Lerp(Foot,Edge,s.Progress/Ladder);return;}
             float w=(s.Progress-Ladder)/(1-Ladder);         // Share of the walk, 0 to 1.
             V from=Edge,to=Seat(s.Rescue);
+            if(s.Rescue==0 && Deck.Boat==Boat.Northbound) // Two halves: to the bend, then straight to the seat.
+            {
+                if(w>=.5f){s.Pos=V.Lerp(bend,to,w*2-1);return;}
+                to=bend;w*=2;
+            }
             s.Pos=new V(from.X+(to.X-from.X)*w*w,Top,from.Z+(to.Z-from.Z)*w*(2-w)); // Forward first, then across: past the finds from the sea.
         }
         public static bool Up(Sailor s)=>s.Mode==Mode.Lookout && s.Progress>=1; // In the seat.

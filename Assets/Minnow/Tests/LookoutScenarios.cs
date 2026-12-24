@@ -16,7 +16,7 @@ namespace Minnow
                 Check(!Deck.Blocked(Lookout.Foot,1.78f,0) && Deck.Supported(Lookout.Foot) && Deck.Nearby(Lookout.Foot,Mode.Deck,0)==Fixture.Roof,"ladder "+Deck.Boat);
                 w.Act(i,ActionKey.Use,f);
             }
-            void Wait(){for(int t=0;t<80;t++)for(int i=0;i<3;i++)Motor.Step(ref w.Crew[i],default,f,f,sea,0);}
+            void Wait(){for(int t=0;t<90;t++)for(int i=0;i<3;i++)Motor.Step(ref w.Crew[i],default,f,f,sea,0);}
             Climb(0);Check(w.Crew[0].Mode==Mode.Lookout,"up");
             w.Act(0,ActionKey.Use,f);Check(w.Crew[0].Mode==Mode.Lookout,"a double press does not send them down");
             Climb(1);Climb(2);
@@ -36,7 +36,9 @@ namespace Minnow
                 var s=new Sailor();Lookout.Start(ref s,seat);
                 while(!Lookout.Up(s))
                 {
+                    var was=s.Pos;bool walk=s.Progress>Lookout.Ladder; // Where they were, and past the ladder.
                     Lookout.Step(ref s);
+                    Check(!walk || V.Distance(was,s.Pos)<.6f,$"no jump on the roof, {Deck.Boat} seat {seat}");
                     for(int k=0;k<SeaJunk.Keepers;k++)Check(V.Distance(s.Pos,SeaJunk.Shelf(k))>.42f,$"find {k} in the way, {Deck.Boat} seat {seat}");
                 }
             }
