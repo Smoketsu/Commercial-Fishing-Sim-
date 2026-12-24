@@ -74,8 +74,8 @@ namespace Minnow
         Quaternion crownTilt;                                    // How it leans there.
         Vector3 crownAt;                                         // The top of the head or the hat, in the head bone's own frame.
         // How high each hat reaches above the middle of the head where something can stand on it, metres. Measured on Heads.fbx.
-        // The bobble of the beanie and the head of the duck sink into it a little. Without a hat it is .21.
-        static readonly (string hat,float top)[] Tops={("hat_beanie",.39f),("hat_captain",.3f),("hat_duck",.42f),("hat_goggles",.27f),("hat_mackerel",.33f),("hat_souwester",.34f)};
+        // The bobble of the beanie sinks into it a little. Without a hat it is .21.
+        static readonly (string hat,float top)[] Tops={("hat_beanie",.39f),("hat_captain",.3f),("hat_duck",.44f),("hat_goggles",.27f),("hat_mackerel",.33f),("hat_souwester",.34f)};
         bool frozen;                                             // Freezing spray has caked on.
         float squat=1;                                           // How deep this body crouches: its hip height against .8 metre, and less for short legs, which would fold their knees above the hips.
 

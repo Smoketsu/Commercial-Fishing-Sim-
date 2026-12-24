@@ -35,7 +35,8 @@ Shader "Minnow/Backfire smoke"
                 float away=length(GetAbsolutePositionWS(world)-_WorldSpaceCameraPos.xyz); // Metres from the eye.
                 o.pos=TransformWorldToHClip(world);
                 o.uv=v.uv;
-                o.light=float4(_FoamLight.rgb*GetCurrentExposureMultiplier(),exp(-_FoamLight.w*away)*smoothstep(.15,.6,away));
+                o.light=float4(min(_FoamLight.rgb*GetCurrentExposureMultiplier(),.6), // Never lighter than on a clear day: at night the camera opens wide, and soot must stay dark.
+                    exp(-_FoamLight.w*away)*smoothstep(.15,.6,away));
                 return o;
             }
             // Random value from 0 to 1 for a grid point p.
