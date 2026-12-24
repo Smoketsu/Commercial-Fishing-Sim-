@@ -25,7 +25,7 @@ namespace Minnow
             while(open.Count>0)
             {
                 var (x,z)=open.Dequeue();V p=At(x,z);
-                if(!Deck.Supported(p) || Deck.Blocked(p,1.78f,0) || Deck.Floor(p)!=0)continue;
+                if(!Deck.Supported(p) || Deck.Blocked(p,1.78f,0) || MathF.Abs(Deck.Floor(p))>.01f)continue; // Main deck only. Unity rounds its height to 0.00000006.
                 spots.Add(p);
                 foreach(var (dx,dz) in new[]{(1,0),(-1,0),(0,1),(0,-1)})if(seen.Add((x+dx,z+dz)))open.Enqueue((x+dx,z+dz));
             }
