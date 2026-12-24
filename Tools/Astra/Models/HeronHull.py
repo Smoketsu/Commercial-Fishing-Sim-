@@ -1479,19 +1479,7 @@ def hold_cavity(top_ring, fractions):
                    HOLD_S0 - 0.009, HOLD_S1 + 0.009, -0.164, 0.16)
     bridge(collar, neck, DECK, 14, 0.86, False)
 
-    # The underside opens into the full-sized hold, well below the deck.
-    overhead = loop_at(-2.895, 2.895, 5.82, 11.78, -0.164, 0.08)
-    bridge(neck, overhead, DECK, 14, 0.32, False)
-
-    wall_bottom = loop_at(-2.835, 2.835, 5.88, 11.72, -1.925, 0.10)
-    bridge(overhead, wall_bottom, DECK, 14, 0.30, False)
-
-    chine = loop_at(-2.638, 2.638, 6.045, 11.555, -2.204, 0.12)
-    bridge(wall_bottom, chine, DECK, 14, 0.25, False)
-
-    bottom = loop_at(-2.380, 2.380, 6.20, 11.40, -2.295, 0.13)
-    bridge(chine, bottom, DECK, 14, 0.25, False)
-    face(bottom, DECK, 14, 0.25, False)
+    # The neck ends open: the hold itself is its own model, HeronHold.
 
 
 def make_deck(keys):
@@ -1606,28 +1594,6 @@ def make_hold_rim():
             DECK, 16, 0.65, 0.30)
 
 
-def make_hold_frames():
-    # Structural members visible through the uncovered hold.
-    for s in (6.37, 7.46, 9.87, 10.97):
-        for side in (-1, 1):
-            box((side * 2.839, -s, -1.048),
-                (0.116, 0.076, 1.793),
-                DECK, 16, 0.28, 0.21)
-            box((side * 2.775, -s, -1.045),
-                (0.033, 0.142, 1.783),
-                DECK, 16, 0.28, 0.28)
-
-    for s in (7.845, 9.505):
-        box((0.0, -s, -0.211), (5.792, 0.080, 0.110),
-            DECK, 16, 0.37, 0.24)
-        box((0.0, -s, -0.266), (5.782, 0.127, 0.024),
-            DECK, 16, 0.37, 0.28)
-
-    for x in (-1.72, -0.56, 0.56, 1.72):
-        box((x, -8.80, -2.276), (0.104, 5.19, 0.055),
-            DECK, 16, 0.25, 0.26)
-
-
 def make_hull(keys, pipe_samples):
     for key in keys:
         top = key["h"] - 0.049
@@ -1657,7 +1623,6 @@ def make_hull(keys, pipe_samples):
 
     make_deck(keys)
     make_hold_rim()
-    make_hold_frames()
 
 
 # ---------------------------------------------------------------------------
