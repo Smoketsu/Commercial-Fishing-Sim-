@@ -112,7 +112,7 @@ Screen and network:
 | `OceanBench.Model.Pivot` | Tools/Checks | The anchor holds the model's origin, as in Unity, instead of her centre of mass |
 | `OceanBench.Anchored`: `knock`, `sea`, `load`, `angle`, `peak`, `over` | Tools/Checks | Measures the anchored boat in waves: rogue waves or not, which sea, how she is loaded, where the waves come from, her fastest speed in knots and the ticks above `Calm` |
 | `tuna`, `tunaSeen`, `TunaNow` | SeaTrial.Tuna.cs | The host's gear, the last state received, and that state when it belongs to this trip |
-| `tunaPractice`, `HostTunaTrial`, `TunaPracticeProtocol` = 376 | SeaTrial.Tuna.cs, SeaTrial.cs | The practice, starting it, and its network version |
+| `tunaPractice`, `HostTunaTrial`, `TunaPracticeProtocol` = 386 | SeaTrial.Tuna.cs, SeaTrial.cs | The practice, starting it, and its network version |
 | `TunaOrderRpc`, `TunaChangeRpc`, `TunaMotionRpc` | CrewPeer.cs | An order to the host, a state that must arrive, and one that may be lost |
 | `sentTuna`, `tunaHeard`, `nextRatchet` | SeaTrial.Tuna.cs | The stage last sent, the state at the last sound, and when the reel clicks next |
 | `Way(at)`, `AloneAboard` | SeaTrial.Tuna.cs | The fish's side of the boat in words, and whether nobody else is aboard |
