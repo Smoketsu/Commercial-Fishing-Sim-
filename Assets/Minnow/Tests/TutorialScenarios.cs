@@ -53,7 +53,7 @@ namespace Minnow
             Read(Tutorial.Rods(w));Read(Tutorial.Net(w,()=>null));Read(Tutorial.Jig(w,()=>null));
             var tuna=new Watch();tuna.FitTuna(true);tuna.EnableGrounds(83);Read(Tutorial.Tuna(tuna,()=>null));
             OnHeron(()=>{var h=new HeronTrip(1);Read(Tutorial.Ring(h.W));Read(Tutorial.Tow(h.W,false));Read(Tutorial.Tow(h.W,true));});
-            OnNorthbound(()=>Read(Tutorial.Pots(new CrabTrip(1).W)));
+            OnNorthbound(()=>Read(Tutorial.Pots(new CrabTrip(1).W)));Read(Icing.IceTutorial.Make(IcyTrip(out _)));Read(Tutorial.Repairs(w));
         }
 
         static void TutorialRods()
@@ -227,6 +227,50 @@ namespace Minnow
                 Console.WriteLine($"      Tuna: worn {wear:F2}, lost {b.Rig.Lost}: {log}");
                 b.Run(1);Check(b.W.Path==null,"she is the player's again");
             }
+        }
+
+        // Alone at the pier. The player walks the loose ice over the side.
+        static void TutorialIce()
+        {
+            var w=IcyTrip(out _);var hull=NavHull(Harbor.Berth);var input=new Command[6];int seq=0; // hull: she lies at the berth. seq: number of the last input.
+            var lesson=Icing.IceTutorial.Make(w);
+            var l=new Lesson(lesson,()=>hull,()=>$"aboard {w.Ice.Aboard} g");
+            void Run(int ticks=1,float ahead=0){for(int t=0;t<ticks;t++){input[0]=new Command{Seq=++seq,Z=ahead,Yaw=w.Crew[0].Yaw};w.Tick(input,hull,hull,sea);l.Step();}}
+            void Do(Icing.IceAct act,int patch=0)=>Check(w.WorkIce(1,act,patch,w.Ice.Revision[patch])<=Icing.Reply.Broke,act+" "+w.IceHands[0].Said);
+            void Break(string id)
+            {
+                int i=Array.FindIndex(Icing.BoatIce.Plan.Patches,p=>p.Id==id);var p=Icing.BoatIce.Plan.Patches[i];
+                w.Crew[0].Board(Footing().First(v=>Icing.BoatIce.InReach(v,YawTo(v,p.S,p.F),i)));w.Crew[0].Yaw=YawTo(w.Crew[0].Pos,p.S,p.F);
+                for(int n=0;n<9 && w.Ice.Attached[i]>0;n++){Do(Icing.IceAct.Strike,i);Run(Icing.IceTrial.Swing);}
+                Run(100);
+            }
+            Run();l.On("Take the mallet");w.Crew[0].Board(Icing.BoatIce.Rack);Do(Icing.IceAct.TakeMallet);Run();
+            l.On("Break the rail ice");
+            Break("SR2");l.On("Break the roof ice");Check(w.Ice.LooseGrams()==0,"rail ice stayed aboard");
+            Break("RF1");l.On("Swap it for the pusher");Check(w.Ice.LooseGrams()>0,"roof ice on deck");
+            w.Crew[0].Board(Icing.BoatIce.Rack);Do(Icing.IceAct.PutAway);Do(Icing.IceAct.TakePusher);Run();
+            // Without the tool a step needs, the lesson asks for it again.
+            var again=Icing.IceTutorial.Make(IcyTrip(out _));again.Step(hull);Check(again.At==0,"no mallet yet");
+            l.On("Push the ice overboard");V heap=lesson.Now.Pin().Value;
+            w.Crew[0].Board(new V(heap.X-1.05f,0,heap.Z));w.Crew[0].Yaw=90;Do(Icing.IceAct.Lower);Run(250,1);
+            Check(w.Ice.Aboard==0 && w.Ice.Imbalance==0,"all of it went over the side, "+w.Ice.Aboard);l.Done();
+        }
+
+        // One player plays both repair games. First they dawdle, and the boat stays afloat.
+        static void TutorialRepairs()
+        {
+            var w=new Watch();w.Join(1);var hull=Hull(V.Zero);var input=new Command[6];var cmd=new Command(); // cmd: the player's input.
+            var l=new Lesson(Tutorial.Repairs(w),()=>hull,()=>$"clear {w.Readings.Clear}, plate {w.Readings.PortPlate}, water {w.Risk.Water.Total}");
+            void Run(int ticks=1){for(int t=0;t<ticks;t++){cmd.Seq++;input[0]=cmd;w.Tick(input,hull,hull,sea);l.Step();}}
+            Run(3);l.On("Open the stern hatch");Check(w.Readings.Blocked!=0,"the intake is fouled");
+            w.Crew[0].Board(Deck.Hatch);w.Act(0,ActionKey.OpenHatch,hull);Run();
+            l.On("Pull out three strands");for(int t=0;t<500 && w.Readings.Blocked!=0;t++){RepairHand.Clear(ref cmd,w);Run();}
+            cmd.Panel=0;cmd.Keys=0;Run(10000);
+            l.On("Take a patch");Check(w.Risk.End==Loss.None && !w.Risk.Water.Slow && w.Risk.Water.Holes==Bilge.Port,"three minutes later she floats, "+w.Risk.Water.Total);
+            Check(w.Safety(1,SafetyAction.TakePatch,w.Crew[0].Revision,hull),"take a patch");Run();
+            l.On("Hang it over the leak");w.Crew[0].Board(Danger.Seam(Bilge.Port));cmd.Keys=Buttons.Work;cmd.Panel=Plate.First;Run(2);
+            l.On("Tighten all four bolts, twice");for(int t=0;t<2000 && w.Risk.Water.Holes!=0;t++){RepairHand.Seal(ref cmd,w,0);Run();}
+            Run();l.Done();
         }
 
         static void TutorialCrab()=>OnNorthbound(()=>

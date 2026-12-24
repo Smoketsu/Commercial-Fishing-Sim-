@@ -5,7 +5,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // Starts a tutorial from the practice menu, runs it on the host and draws its card and marker. What each one teaches is in
-    // Core/Tutorial.cs and Longline/Core/LineTutorial.cs. Guide: Docs/Tutorials.md.
+    // Core/Tutorial.cs, Longline/Core/LineTutorial.cs and Core/IceStrait/IceTutorial.cs. Guide: Docs/Tutorials.md.
     public sealed partial class SeaTrial
     {
         const string TutorialPref="minnow.tutorials"; // Where the finished ones are kept on this computer, one bit for each TutorialKind.
@@ -30,12 +30,13 @@ namespace Minnow
             {
                 switch(kind)
                 {
-                    case TutorialKind.Rods:HostTrial();break;
+                    case TutorialKind.Rods:case TutorialKind.Repairs:HostTrial();break;
                     case TutorialKind.Net:HostNetFishing();break;
                     case TutorialKind.Line:HostLineTrial();break;
                     case TutorialKind.Squid:HostSquidTrial();break;
                     case TutorialKind.Tuna:HostTunaTrial();break;
                     case TutorialKind.Crab:HostNorthboundTrial();break;
+                    case TutorialKind.Ice:HostIceTrial(Boat.TinMinnow);break;
                     default:HostHeronTrial();break;
                 }
             }
@@ -50,12 +51,14 @@ namespace Minnow
             {
                 null=>null,
                 TutorialKind.Rods=>Tutorial.Rods(sim),
+                TutorialKind.Repairs=>Tutorial.Repairs(sim),
                 TutorialKind.Net=>Tutorial.Net(sim,()=>haul),
                 TutorialKind.Line=>LineTutorial.Make(sim,()=>kit),
                 TutorialKind.Squid=>Tutorial.Jig(sim,()=>squid),
                 TutorialKind.Tuna=>Tutorial.Tuna(sim,()=>tuna),
                 TutorialKind.Ring=>Tutorial.Ring(sim),
                 TutorialKind.Crab=>Tutorial.Pots(sim),
+                TutorialKind.Ice=>Icing.IceTutorial.Make(sim),
                 _=>Tutorial.Tow(sim,kind==TutorialKind.Shrimp)
             };
             if(tutorial?.Start!=null)PutBoat(tutorial.Start.Value,tutorial.Heading);
