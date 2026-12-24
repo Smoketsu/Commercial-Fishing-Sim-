@@ -33,7 +33,7 @@ namespace Minnow
             BoatIceDeck,BoatIceDavit,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,
             NorthboundWalk,NorthboundOverboard,NorthboundTote,NorthboundCrab,NorthboundPrompts,NorthboundSorting,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,HullDents,HullStrikes,
-            TutorialWords,TutorialRods,TutorialNet,TutorialSquid,TutorialRing,TutorialTrawl,TutorialDrawnPath,TutorialShrimp,TutorialTowByLand,TutorialCrab,
+            TutorialWords,TutorialRods,TutorialNet,TutorialSquid,TutorialRing,TutorialTrawl,TutorialDrawnPath,TutorialShrimp,TutorialTowByLand,TutorialCrab,TutorialTuna,
             LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow,
             HudBounds,PanelIcons,ServicePriority,BuyerApproach,CargoForecast,SwimmerArrows,TakeAudience,VoiceEnvelope,DeckLifecycle,WiperSweep,DieselAndHull,SquallAudio,ResidentGulls,
             BirdsShared,BirdsClear,BirdsMakeWay,BirdsRare,BirdsPerched,BirdsFeeding,BirdShapes,LooseThings};

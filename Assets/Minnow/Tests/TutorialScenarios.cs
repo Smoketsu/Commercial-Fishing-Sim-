@@ -51,6 +51,7 @@ namespace Minnow
             }
             var w=new Watch();w.FitNet(true,true);w.EnableGrounds(83);
             Read(Tutorial.Rods(w));Read(Tutorial.Net(w,()=>null));Read(Tutorial.Jig(w,()=>null));
+            var tuna=new Watch();tuna.FitTuna(true);tuna.EnableGrounds(83);Read(Tutorial.Tuna(tuna,()=>null));
             OnHeron(()=>{var h=new HeronTrip(1);Read(Tutorial.Ring(h.W));Read(Tutorial.Tow(h.W,false));Read(Tutorial.Tow(h.W,true));});
             OnNorthbound(()=>Read(Tutorial.Pots(new CrabTrip(1).W)));
         }
@@ -192,6 +193,40 @@ namespace Minnow
                 }
             });
             Check(found,"no place with land in the way");Towed(false,at);
+        }
+
+        // She follows the tuna, holds still and tows it by herself. The player does the rest alone.
+        static void TutorialTuna()
+        {
+            var w=new Watch();w.FitTuna(true);w.EnableGrounds(83);var start=Tutorial.Tuna(w,()=>null); // Only to learn where the lesson starts.
+            // slips: the line parts once in the fight, and later the player drops the harpoon.
+            foreach(bool slips in new[]{false,true})
+            {
+                var b=new TunaBoat(new PathBoat(start.Start.Value,start.Heading){Burst=slips});
+                bool parted=!slips,dropped=!slips;       // Each has happened, or will not.
+                var lesson=Tutorial.Tuna(b.W,()=>b.Rig);int seen=-1,ticks=0;string log="";float wear=0; // seen: step last seen. wear: most the line wore.
+                var crew=TunaCrew(false);b.Script=crew;
+                while(ticks<40000 && !lesson.Finished)
+                {
+                    b.Run(1);lesson.Step(b.Hull);ticks++;wear=MathF.Max(wear,b.Rig.Hooked?.Wear??0);
+                    if(!parted && lesson.At==5 && b.Rig.Hooked.Out>40)
+                    {
+                        parted=true;b.Rig.Hooked.Wear=1;b.Run(1);lesson.Step(b.Hull);
+                        Check(b.Rig.Hooked==null && lesson.At==0 && b.W.Path==null,"a parted line starts over with the baits, and she stops");
+                    }
+                    if(!dropped && lesson.At==8)
+                    {
+                        dropped=true;Check(b.Rig.Request(1,TunaAct.Harpoon,-1),"hang it up");lesson.Step(b.Hull);
+                        Check(lesson.Now.Goal=="Take the harpoon","back to the harpoon");
+                    }
+                    if(lesson.At!=seen){seen=lesson.At;log+=$"{ticks/50} s {lesson.Now?.Goal??"done"}, ";}
+                }
+                var f=b.Rig.Hooked;
+                Check(parted && dropped,"both slips happened");
+                Check(lesson.Finished,$"stuck at {lesson.Now?.Goal}: {f?.Stage} out {f?.Out:F0} strength {f?.Strength:F2} wear {f?.Wear:F2}, path {b.W.Path?.Status(null)} {b.W.PathOver}, lost {b.Rig.Lost}. {log}");
+                Console.WriteLine($"      Tuna: worn {wear:F2}, lost {b.Rig.Lost}: {log}");
+                b.Run(1);Check(b.W.Path==null,"she is the player's again");
+            }
         }
 
         static void TutorialCrab()=>OnNorthbound(()=>
