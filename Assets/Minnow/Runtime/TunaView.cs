@@ -173,7 +173,7 @@ namespace Minnow
                 _=>s.At.U()
             };
             float ease=1-Mathf.Exp(-8*Time.deltaTime);
-            bool sudden=shown==TunaStage.Fight || shown==TunaStage.None; // It was not on screen yet.
+            bool sudden=shown==TunaStage.Fight || shown==TunaStage.None || s.Stage==TunaStage.Side && shown!=TunaStage.Side; // It was not on screen yet, or it just came up beside the boat, where a throw already counts.
             if(sudden)place=to;
             else if(!wait)place=Vector3.MoveTowards(place,Vector3.Lerp(place,to,ease),(s.Stage==TunaStage.Dart?2:6)*Time.deltaTime); // A harpooned one is pulled in at 2 m/s.
             shown=s.Stage;
