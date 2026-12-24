@@ -49,7 +49,7 @@ namespace Minnow
         public const int Grace=20;                   // Ticks of a dive that still forgive a pull, so a slow connection is fair.
         public const int Lid=6;                      // Blows that open it.
         public const float Beside=1.8f;              // Metres to pry it open.
-        public const float Room=1.1f;                // Metres it keeps from everybody's feet when it lands on deck.
+        public const float Room=1.1f;                // Metres it keeps from everybody's feet, and from the fish crate, when it lands on deck.
         public const float Dip=1.4f;                 // Metres a dive takes it under. Only the flag stays above the water.
         public const ushort Show=1500,Dry=6000;      // Ticks the contents stay out, and that a shut one waits on deck.
         public const int Keepers=5;                  // Prizes that stay.
@@ -268,6 +268,7 @@ namespace Minnow
                 if(MathF.Abs(q.Y-Junk.Rail.Y)>.5f || Deck.Blocked(q,.9f,Cargo,.25f) || Deck.Blocked(q,1.6f,Cargo) || Rigging.Blocked(Fitted,q,1.6f))continue;
                 float bad=V.Distance(q,Junk.Rail)+(Deck.Nearby(q,Mode.Deck,Cargo)==Fixture.None?0:1)+(Deck.Blocked(q,.9f,Cargo,.45f)?1:0); // Other jobs use E as well, and it is wide.
                 foreach(var s in Crew)if(s.Id!=0)bad+=MathF.Max(0,SeaJunk.Room-V.Distance(s.Pos,q))*100;
+                if(Box.Mode==ToteMode.Deck)bad+=MathF.Max(0,SeaJunk.Room-Fishery.Flat(Box.Point-q).Length())*50; // The fish crate. People come first.
                 if(bad<least){least=bad;best=q;}
             }
             return best;
