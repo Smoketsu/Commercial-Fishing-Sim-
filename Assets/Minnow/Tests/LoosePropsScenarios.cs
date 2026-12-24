@@ -89,7 +89,7 @@ namespace Minnow
                 {
                     var near=LooseProps.Aboard(boat);var late=LooseProps.Aboard(boat);
                     var way=new System.Collections.Generic.Queue<(int at,byte[] data)>(); // Packets on their way to the first, and the step at which they arrive.
-                    int sent=0,most=0,early=0;                                     // Packets sent, the longest in bytes, and things a guest saw go before the host.
+                    int sent=0,most=0,early=0,deaf=0;                              // Packets sent, the longest in bytes, things a guest saw go before the host, and landings heard too late.
                     var host=Sail(boat,1.6f,90,120,dt,(set,t)=>
                     {
                         if(set.Fresh?t%5==1:t%50==31)
@@ -105,8 +105,13 @@ namespace Minnow
                         while(way.Count>0 && way.Peek().at<=t)Check(near.Read(way.Dequeue().data),"a packet is refused");
                         near.Glide(dt);late.Glide(dt);
                         for(int r=0;r<set.Rooms.Length;r++)for(int i=0;i<set.Rooms[r].Props.Length;i++)
-                            if(near.Rooms[r].Props[i].Gone && !set.Rooms[r].Props[i].Gone)early++;
+                        {
+                            var a=set.Rooms[r].Props[i];var b=near.Rooms[r].Props[i];
+                            if(b.Gone && !a.Gone)early++;
+                            if(a.Down>.5f && !a.Gone && b.Down==0)deaf++;            // The news needs .2 s, and .1 s until the next packet.
+                        }
                     });
+                    Check(deaf==0,$"{boat}: a guest hears things land late, {deaf} times");
                     Check(early==0 && most<=343,$"{boat}: {early} went early, longest packet {most}");
                     var last=host.Write(7);                                        // The one that repeats once a second.
                     foreach(var guest in new[]{near,late})

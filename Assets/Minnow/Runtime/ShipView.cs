@@ -286,6 +286,7 @@ namespace Minnow
             ClearFloods();
             heron?.Dispose();
             crabber?.Dispose();
+            foreach(var set in loose)set?.Dispose();
             if(figures!=null)foreach(var figure in figures)if(figure)figure.Release(); // Places nobody took were never shown.
         }
 
