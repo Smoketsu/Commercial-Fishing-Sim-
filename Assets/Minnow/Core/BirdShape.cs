@@ -75,7 +75,7 @@ namespace Minnow
             var soft=new V[points.Count];
             for(int i=0;i<soft.Length;i++)
             {
-                V own=Side(i),sum=own;
+                V own=Side(i),sum=V.Zero;                                               // own is in the list too.
                 foreach(var side in faces[points[i]])if(V.Dot(side,own)>.3f*side.Length()*own.Length())sum+=side;
                 soft[i]=sum.LengthSquared()>0?V.Normalize(sum):V.UnitY;
             }

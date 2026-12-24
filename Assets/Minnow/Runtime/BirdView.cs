@@ -56,6 +56,7 @@ namespace Minnow
                     at.y=bird.Afloat?sea+at.y:Mathf.Max(at.y,sea+.8f);
                 }
                 var puppet=Take(bird.Kind,Models.ContainsKey(bird.Kind) && (at-eye).sqrMagnitude<fine*fine);
+                if(bird.Afloat && puppet.Sitting)at.y-=.05f*BirdType.Of(bird.Kind).Length; // BirdLife lifts the shape drawn in code this much. A model's waterline is at 0.
                 puppet.Body.SetPositionAndRotation(at,Quaternion.LookRotation(bird.Heading.U())*Quaternion.Euler(0,0,-bird.Bank*Mathf.Rad2Deg));
                 if(puppet.Left.gameObject.activeSelf==bird.Afloat)                // It was last used for the other pose. Folded wings are part of the body.
                 {
