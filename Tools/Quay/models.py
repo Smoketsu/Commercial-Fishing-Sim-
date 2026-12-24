@@ -3861,7 +3861,7 @@ def BridgeLining():
     """Inside finish of the bridge: white walls over wood panelling, and a ceiling of dark sheets between thin battens.
 
     It covers the hull steel, the window posts and the beams. The windows stay open. Inside it is 5.86 wide, 8.53 long and 2.4 high."""
-    white, slate, tin = paintwork(), plain(0x59646a, .36, 160, .0002, .2, "ceiling sheet"), stainless()
+    white, slate, tin = paintwork(), plain(0x59646a, .85, 160, .0002, .2, "ceiling sheet"), stainless()
     port, star, aft, bow = -2.53, 3.285, 1.395, 9.905         # faces of the four walls, ship metres
     posts = (1.42, 2.75, 4.2, 5.65, 7.1, 8.55, 9.88)         # window posts along each side
     for x, s in ((port, 1), (star, -1)):                     # s: which way the wall faces
