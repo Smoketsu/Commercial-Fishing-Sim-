@@ -81,6 +81,9 @@ namespace Minnow
             if(Deck.Big)way.z=Mathf.Max(way.z,.6f*Mathf.Abs(way.x)); // The engine is aft of the strainer. Stay clear of it.
             return way;
         }
+        // Whether to work the hook with the left arm. On the bigger boats the engine is on the right of whoever stands to port of the
+        // strainer, and the right sleeve would go into it. at: where they are, in the boat's own metres.
+        bool LeftHanded(Vector3 at)=>Deck.Big && at.x<service.Root.localPosition.x;
         // Shows a crewmate at the strainer, crouched with a hand on the hook. Drawing only: they are drawn next to it even when they
         // stand farther off. After ShipView has posed everybody. p: the engine panel to show. True while their hand is on the hook.
         bool ShowHelper(Instruments p)
@@ -105,7 +108,8 @@ namespace Minnow
             service["hook"].localRotation=Quaternion.Euler(0,0,-Mathf.Atan2(-side.x,-side.z)*Mathf.Rad2Deg); // Nobody sends its angle.
             var handle=service["hook"].TransformPoint(0,0,-.17f);
             var figure=view.Figure(helper);
-            if(figure)figure.Take(handle,ease);else view.Reach(helper,1,handle);
+            int hand=LeftHanded(feet)?0:1;
+            if(figure)figure.Take(handle,ease,hand);else view.Reach(helper,hand,handle);
             return at && helping==1;
         }
         // Shines down on the basket from 1.05 metres above it, clear of the hand. It goes out with the strainer when the hatch closes.
@@ -123,8 +127,7 @@ namespace Minnow
                 strainerLamp.range=2;strainerLamp.spotAngle=70;strainerLamp.innerSpotAngle=30;
                 strainerLamp.color=new Color(1,.93f,.82f);
             }
-            float ev=ocean.CameraEV;                                     // The camera's exposure: 12.6 on a clear day, less in a storm or at night.
-            strainerLamp.intensity=12800*leaned*(float.IsNaN(ev)?1:Mathf.Pow(2,ev-12.6f)); // Candela. Looks the same in any weather. Trial.
+            strainerLamp.intensity=12800*leaned*DayExposure;             // Candela. Trial.
             strainerLamp.enabled=true;
         }
         // True while the hook has the mouse, so the view stays on the strainer.

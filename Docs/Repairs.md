@@ -72,7 +72,7 @@ The host decides everything in [Core/Repairs.cs](../Assets/Minnow/Core/Repairs.c
 | Field of view | 55 or less | Degrees while the view is in, so the basket fills the half circle |
 | `strainerLamp` | 12,800 cd on a clear day | A lamp above the basket while the view is in. It dims as the camera opens for storms and night, so it looks the same |
 
-Only the right arm is drawn, in from the side (`intake` in `Core/EngineeringMotion.cs`), so nothing covers the weed.
+Only one arm is drawn, in from the side. It is the left one to port of the strainer on the bigger boats, where the right would go into the engine (`intake` in `Core/EngineeringMotion.cs`), so nothing covers the weed.
 
 Everybody else sees that crewmate crouched beside the strainer with a hand on the hook (`ShowHelper`, and `Take` in `Runtime/CrewFigure.cs`). It starts with the first pull, as the lid opens. `Instruments.Engineer` says who it is, so nothing new is sent. They are drawn .45 m from the strainer, also when they stand farther off. The hook's angle isn't sent, so there it points straight ahead.
 
