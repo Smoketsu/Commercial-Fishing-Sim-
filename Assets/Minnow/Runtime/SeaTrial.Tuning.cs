@@ -17,11 +17,13 @@ namespace Minnow
     {
         const float Ahead=80;           // Ticks before its time that a note appears at the far end of the road.
         const int GiveUp=8;             // Bad notes in a row after which the player lets go.
+        const float Settle=1;           // Seconds after the game ends by itself in which A, S and D do not walk: they may still be hitting notes.
         const float PuffTime=1.6f;      // Seconds that the smoke of a backfire stays.
         const int Puffs=7;              // Soft balls of smoke.
         TuneImage tuneSeen;             // Last state this screen received.
         Tuning tuneShared;              // Host only. The state at the last send.
         bool tuning;                    // This player is at it.
+        float settled=-9;               // Unscaled time in seconds when those keys walk again.
         TuneHands hands;                // What this player has hit and missed.
         float tuneClock;                // Place in the notes: Fishing.Hold.Clock in ticks, but smooth.
         int heard;                      // Last beat that was heard here.
@@ -94,7 +96,8 @@ namespace Minnow
                 return true;
             }
             bool leave=k.bKey.wasPressedThisFrame || k.eKey.wasPressedThisFrame || k.gKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame;
-            if(leave || hands.Row>=GiveUp || !CanTune(self)){tuning=false;return leave;}
+            if(leave){tuning=false;return true;}
+            if(hands.Row>=GiveUp || !CanTune(self)){tuning=false;settled=Time.unscaledTime+Settle;return false;}
             bool slip=hands.Pass(tuneClock)>0;
             for(int lane=0;lane<EngineBeat.Lanes;lane++)
             {
@@ -129,8 +132,8 @@ namespace Minnow
             revs.pitch=(Deck.Big?BigEngine:1)*(.75f+.35f*revving);
             if(!revs.isPlaying)revs.Play();
         }
-        // Middle of the engine's face, in the boat's own metres: in the deck, or upright in front of the eyes.
-        static Vector3 EngineFace=>Deck.Hatch.U()+Deck.Pick(new Vector3(0,.1f,0),new Vector3(0,1,-.2f),new Vector3(.75f,1.2f,0));
+        // Where the player looks, in the boat's own metres: into the open hatch, or at the front of the engine. The Northbound's stands aft and to port of them.
+        static Vector3 EngineFace=>Deck.Hatch.U()+Deck.Pick(new Vector3(0,.1f,0),new Vector3(0,1,-.2f),new Vector3(-1.05f,1.25f,-1.3f));
         // Eases the view onto a point of the open engine. world: that point in the scene.
         void FaceService(Vector3 world)
         {
@@ -243,7 +246,7 @@ namespace Minnow
                 soot.SetVector("_FoamLight",new Vector4(day.x*share,day.y*share,day.z*share,day.w));
             }
             soot.SetFloat("_Age",age);
-            var from=EngineFace;
+            var from=EngineFace+Deck.Pick(Vector3.zero,Vector3.zero,new Vector3(.4f,.3f,.7f)); // Outside the Northbound's engine, whose middle they look at.
             float climb=Deck.Pick(1.1f,.6f,.5f);              // Metres it rises. The bigger boats have a deck above it.
             puffs.gameObject.SetActive(true);
             for(int i=0;i<Puffs;i++)

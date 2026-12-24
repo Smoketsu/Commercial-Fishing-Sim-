@@ -100,6 +100,7 @@ namespace Minnow
                 return;
             }
             if(tuning){Tuning.Pack(ref cmd,hands);return;}
+            if(Time.unscaledTime<settled){cmd.X=0;cmd.Z=Mathf.Max(0,cmd.Z);} // W still walks: it is not one of the game's keys.
             if(SealSide(self)==0)return;
             cmd.Panel=(byte)(aimedBolt<0?0:Plate.First+aimedBolt);
             cmd.Keys&=~Buttons.Reel;
