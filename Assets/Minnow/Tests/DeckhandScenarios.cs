@@ -180,6 +180,19 @@ namespace Minnow
             Check(dollars>=875,$"crab ${dollars}: "+b.Log.Tail);
         });
 
+        // The breaker trips while a pot hangs at the rail. The deckhand goes below, resets it and brings the pot aboard.
+        static void SoloBreaker()=>OnNorthbound(()=>
+        {
+            var b=new HandBoat();var ship=b.W.Crab;var ground=CrabGround.All[1].Point;
+            b.Hull=HandBoat.Still(ground);b.Until(()=>ship.Pots.Any(p=>p.State==CrabPotState.Down),6000,"a pot goes down");
+            b.Hull=HandBoat.Still(ship.Pots.First(p=>p.State==CrabPotState.Down).Point-Fishery.Flat(NorthboundHull.Launcher));
+            b.Until(()=>ship.Rail>=0 && ship.Pose.Phase==Minnow.Pots.SetPhase.Hauling,15000,"the pot is coming up");
+            ship.Step(b.W.Crew,b.Keys,b.Hull,false,true,b.W.Fishing.Hold.Clock,83); // One tick with the engine overheated.
+            Check(!ship.Power && ship.Rail>=0,"the breaker trips with the pot at the rail");
+            b.Until(()=>ship.Power,3000,"the deckhand resets the breaker");
+            b.Until(()=>ship.Rail<0 && ship.Table>0,6000,"and lifts the pot");
+        });
+
         // Both seams open and the intake fouled, with nobody but the deckhand to see to them. It does so on every boat, and even while it stands by.
         static void SoloRepairs()
         {
