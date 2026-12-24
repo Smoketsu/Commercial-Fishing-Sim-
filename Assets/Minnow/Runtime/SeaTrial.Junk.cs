@@ -167,11 +167,16 @@ namespace Minnow
             bool free=DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User); // On their feet with empty hands.
             if(GnomeToss.Offer(GnomeNow,j,self,latest.Hull,free))
             {
-                string words=GnomeToss.Prompt(GnomeNow),line=GnomeNow.Body.Mode==ToteMode.Flight?words:SeaJunk.Join(words,hint); // Catching comes before any other work.
+                string words=GnomeToss.Prompt(GnomeNow),line=SeaJunk.Join(words,hint) ?? (GnomeToss.Meant(GnomeNow,self,latest.Hull)?words:null);
+                if(GnomeNow.Body.Mode==ToteMode.Flight)line=words; // Catching comes before any other work.
                 if(line!=null){junkOffer=true;junkAct=JunkAct.Take;return line;}
             }
-            if(Disco.Offer(j,self,latest.Hull,free) && SeaJunk.Join(PartyNow.On==0?"E  Start the party":"E  Stop the party",hint) is string party)
-            {junkOffer=true;junkAct=JunkAct.Party;return party;}
+            if(Disco.Offer(j,self,latest.Hull,free))
+            {
+                string words=PartyNow.On==0?"E  Start the party":"E  Stop the party";
+                string line=SeaJunk.Join(words,hint) ?? (SeaJunk.Facing(Disco.Roof,self,latest.Hull,Disco.High)>SeaJunk.Sure?words:null);
+                if(line!=null){junkOffer=true;junkAct=JunkAct.Party;return line;}
+            }
             hint=PartyHint(self,hint,free);
             if(!SeaJunk.Offer(j,self,latest.Hull,free,out var act))return hint;
             string both=SeaJunk.Join(SeaJunk.Prompt(j,act,latest.Hull),hint);
@@ -239,7 +244,7 @@ namespace Minnow
             ShowOwnArms();
             return true;
         }
-        // Both gloves round the gnome's belly.
+        // It lies across this player's arms: the left glove behind its head, the right one round its boots. See JunkView.ShowGnome.
         bool GnomeHands()
         {
             armRenderer.enabled=true;
@@ -247,7 +252,8 @@ namespace Minnow
             oilskins.Begin();
             for(int side=-1;side<=1;side+=2)
             {
-                var hand=new SeaMotion.Palm(new V(side*.23f,-.52f,.44f),new V(-side*.35f,.1f,1),new V(side,.2f,0),.6f);
+                var hand=side<0?new SeaMotion.Palm(new V(-.44f,-.36f,.4f),new V(.75f,-.12f,.5f),new V(-.2f,-.95f,.1f),.45f):
+                    new SeaMotion.Palm(new V(.36f,-.47f,.36f),new V(-.55f,.05f,.8f),new V(.5f,.8f,.3f),.55f);
                 var elbow=SeaMotion.Bend(side,hand.Wrist,0,out var shoulder);
                 oilskins.Arm(side,shoulder,elbow,hand);
             }

@@ -78,6 +78,7 @@ namespace Minnow
             return hull.Direction(Motor.Wish(new Command{Yaw=s.Yaw,Z=1})*MathF.Cos(up)+V.UnitY*MathF.Sin(up));
         }
         public const float Aim=.95f;                 // Facing above this is looking at a find on the roof: within 18 degrees.
+        public const float Sure=.985f;               // Facing above this, within 10 degrees, is looking right at it. Then E is for the find, whatever job they stand at.
         // How straight someone on open deck looks at prize number i on the roof: 1 is right at it. -1 from indoors, or from farther than far metres.
         public static float Facing(int i,Sailor s,Frame hull,float far)
         {

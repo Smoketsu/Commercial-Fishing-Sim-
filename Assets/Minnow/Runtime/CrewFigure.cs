@@ -66,6 +66,12 @@ namespace Minnow
         float taking;                                            // How far that hand has gone there, 0 to 1, for one frame. 0 otherwise.
         readonly bool[] holding=new bool[2];                     // Hands closed round a bar this frame, left then right.
         readonly Vector3[] bar=new Vector3[2],wrap=new Vector3[2],thumbway=new Vector3[2]; // Middle of what each of them holds, then the ways its fingers and its thumb point. All in the world.
+        Transform crown;                                         // What stands on the head for one frame, or null.
+        Quaternion crownTilt;                                    // How it leans there.
+        Vector3 crownAt;                                         // The top of the head or the hat, in the head bone's own frame.
+        // How high each hat reaches above the middle of the head where something can stand on it, metres. Measured on Heads.fbx.
+        // The bobble of the beanie and the head of the duck sink into it a little. Without a hat it is .21.
+        static readonly (string hat,float top)[] Tops={("hat_beanie",.39f),("hat_captain",.3f),("hat_duck",.42f),("hat_goggles",.27f),("hat_mackerel",.33f),("hat_souwester",.34f)};
         bool frozen;                                             // Freezing spray has caked on.
         float squat=1;                                           // How deep this body crouches: its hip height against .8 metre, and less for short legs, which would fold their knees above the hips.
 
@@ -135,6 +141,9 @@ namespace Minnow
             for(int i=0;i<bones.Length;i++){places[i]=bones[i].localPosition;turns[i]=bones[i].localRotation;}
             hips=Bone("hips");spine=Bone("spine");chest=Bone("chest");head=Bone("head");jaw=Bone("jaw");whiskers=Bone("whiskers");mane=Bone("mane");
             headTurn=Quaternion.Inverse(transform.rotation)*head.rotation;
+            float top=.21f;                                      // Of this one, metres above the middle of the head.
+            foreach(var t in Tops)if(clothes.Wears(worn,t.hat))top=t.top;
+            crownAt=head.InverseTransformPoint(transform.TransformPoint(body.Face+Vector3.Scale(body.Stretch,new Vector3(0,top,0))));
             for(int s=0;s<2;s++)
             {
                 arms[s]=Make("arm","forearm","hand",s);legs[s]=Make("thigh","shin","foot",s);
@@ -212,6 +221,8 @@ namespace Minnow
             prop.localScale=new Vector3(1/size.x,1/size.y,1/size.z);
             prop.SetPositionAndRotation(lips[1].position,head.rotation*Quaternion.Inverse(headTurn));
         }
+        // Stands prop, such as the trophy, on the head or the hat. It goes along with every nod. tilt: how it leans there. Lasts one frame.
+        public void Crown(Transform prop,Quaternion tilt){crown=prop;crownTilt=tilt;}
         // The right arm plays rock paper scissors, or slaps. The arguments are those of SlapMotion.Arm. Lasts one frame.
         public void Play(HandSign shape,Vector3 reach,Vector3 way,Vector3 palm,bool grin)
         {
@@ -256,6 +267,8 @@ namespace Minnow
             down=Mathf.Clamp(Mathf.Clamp(pitch,0,45)*.35f+(asked-nod)*.6f,0,28);
             Turn(head,Vector3.right,nod);
             head.position+=transform.TransformVector(Vector3.forward*(.001f*Mathf.Max(0,nod)));
+            if(crown)crown.SetPositionAndRotation(head.TransformPoint(crownAt),head.rotation*Quaternion.Inverse(headTurn)*crownTilt);
+            crown=null;
             for(int side=0;side<2;side++){Leg(side);Arm(side);}
             Expression();
             Soak();
