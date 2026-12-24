@@ -260,7 +260,7 @@ namespace Minnow
         string FishingPrompt(Sailor self,float width,float height,string fallback)
         {
             PassCue(width,height);
-            if(Deck.Big)return fallback; // Only Tin Minnow has rods, so nobody swings a fish aboard to catch.
+            if(Deck.Big || HoldingIceTool)return fallback; // Only Tin Minnow has rods, so nobody swings a fish aboard to catch. Nor do hands on a mallet or a pusher.
             var fish=latest.Fishing;
             var h=fish.Hold;
             int n=fish.Owned(Me);

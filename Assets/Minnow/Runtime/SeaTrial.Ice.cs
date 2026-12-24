@@ -119,8 +119,8 @@ namespace Minnow
             var h=s.Hands[seat];
             // Whatever else E does here still shows, unless there is ice to hit. Beside Tin Minnow's rack nothing else uses E.
             int aim=h.Has?IceGuide.Aim(s,self.Pos,yaw,pitch,eyeHeight):-1;
-            if(aim<0 && (h.Has || Deck.Big) && !string.IsNullOrWhiteSpace(fallback))return fallback;
-            return IceGuide.Hint(s,h,aim,self.Pos)??fallback;
+            if(!h.Has && Deck.Big && !string.IsNullOrWhiteSpace(fallback))return fallback;
+            return IceGuide.Hint(s,h,aim,self.Pos,h.Has && aim<0?fallback:null)??fallback;
         }
         // The deck, net and longline readouts share the column and start below these two.
         void IceHud(float w)
