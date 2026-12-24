@@ -54,7 +54,7 @@ In `Watch`, `Valves` is that state, `tune` is the same without rounding, `hot` c
 | Variable | Value | Meaning |
 | --- | --- | --- |
 | `ValveTurn` | 0.033 | How far a valve goes for one degree that the view would have turned |
-| `PuffTime`, `Puffs` | 1.6, 7 | Seconds that smoke stays, and balls of it |
+| `PuffTime`, `Puffs` | 1.6, 7 | Seconds that smoke stays, and soft balls of it, drawn by `Resources/Vices/BackfireSmoke.shader` |
 | `tuneSeen`, `tuneShared` | | Last state received, and last one sent |
 | `tuning`, `valves` | | Whether this player has the valves, and where they have them |
 | `tuneClock`, `bangAt` | | The clock between two updates, and the time of the last backfire |
