@@ -70,6 +70,7 @@ The host decides everything in [Core/Repairs.cs](../Assets/Minnow/Core/Repairs.c
 | `side` | up to .3 m | How far the eyes stay back from the basket, towards the player. On the two bigger boats never aft of it, where the engine is |
 | Height | .55 m | How far the eyes are above the basket |
 | Field of view | 55 or less | Degrees while the view is in, so the basket fills the half circle |
+| `strainerLamp` | 12,800 cd on a clear day | A lamp above the basket while the view is in. It dims as the camera opens for storms and night, so it looks the same |
 
 Only the right arm is drawn, in from the side (`intake` in `Core/EngineeringMotion.cs`), so nothing covers the weed.
 

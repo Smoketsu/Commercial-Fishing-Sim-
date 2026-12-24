@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 using Box=Minnow.DeckLayout.Box;
 
 namespace Minnow
@@ -20,6 +22,7 @@ namespace Minnow
         bool kneeling;          // The view is down at the plate, where the bolts are easy to tell apart.
         const float KneelEye=.98f; // Eye height at the plate and at the engine, metres above the deck. Only the view drops, not the body.
         float leaned;           // How far the view has moved in over the strainer, 0 to 1.
+        Light strainerLamp;     // Lights the basket while the view is in. Below deck it is too dark to see the weed.
         readonly float[] hung=new float[2]; // How far each side's plate has swung into place, 0 to 1.
         float strainerOpen;     // How far the strainer's flap and lid are open, 0 to 1.
         float strainerFill=1;   // How far the water stands in its basket, 0 to 1.
@@ -60,7 +63,8 @@ namespace Minnow
         void LeanIn(Sailor s,Frame f)
         {
             leaned=Mathf.MoveTowards(leaned,clearing?1:0,Time.deltaTime*2.5f);
-            if(leaned==0)return;
+            if(leaned==0){if(strainerLamp)strainerLamp.enabled=false;return;}
+            LightStrainer();
             var basket=service.Root.localPosition+Vector3.forward*.026f; // Middle of its mouth, in the boat's own metres.
             var side=f.Local(s.World(f)).U()-basket;side.y=0;            // The way to the player, on the level.
             if(Deck.Big)side.z=Mathf.Max(side.z,.3f*Mathf.Abs(side.x));  // The engine is aft of the strainer. Stay clear of it.
@@ -68,6 +72,25 @@ namespace Minnow
             eyes.transform.position=Vector3.Lerp(eyes.transform.position,
                 view.hull.TransformPoint(basket+Vector3.ClampMagnitude(side,.3f)+Vector3.up*.55f),ease);
             eyes.fieldOfView=Mathf.Lerp(fov,Mathf.Min(fov,55),ease);
+        }
+        // Shines down on the basket from 1.05 metres above it, clear of the hand. It goes out with the strainer when the hatch closes.
+        void LightStrainer()
+        {
+            if(!strainerLamp)
+            {
+                strainerLamp=new GameObject("Strainer lamp").AddComponent<Light>();
+                strainerLamp.transform.SetParent(service.Root,false);
+                strainerLamp.transform.localPosition=new Vector3(0,.026f,-1.05f); // The strainer lies on its back, so -z is up.
+                strainerLamp.type=LightType.Spot;
+                if(!strainerLamp.GetComponent<HDAdditionalLightData>())strainerLamp.gameObject.AddComponent<HDAdditionalLightData>();
+                strainerLamp.lightUnit=LightUnit.Candela;
+                strainerLamp.shadows=LightShadows.None;
+                strainerLamp.range=2;strainerLamp.spotAngle=70;strainerLamp.innerSpotAngle=30;
+                strainerLamp.color=new Color(1,.93f,.82f);
+            }
+            float ev=ocean.CameraEV;                                     // The camera's exposure: 12.6 on a clear day, less in a storm or at night.
+            strainerLamp.intensity=12800*leaned*(float.IsNaN(ev)?1:Mathf.Pow(2,ev-12.6f)); // Candela. Looks the same in any weather. Trial.
+            strainerLamp.enabled=true;
         }
         // True while the hook has the mouse, so the view stays on the strainer.
         bool ClearInput(Sailor self,Keyboard k,Mouse mouse)
