@@ -17,7 +17,7 @@ TAU = math.tau
 MM = 0.001
 R = 6.0
 SIDES = 8
-MAX_TRIANGLES = 2600
+MAX_TRIANGLES = 4600
 UP = Vector((0.0, 0.0, 1.0))
 
 vertices = []
@@ -235,30 +235,30 @@ class PlanSpline:
 noose_xy = [
     (-72.0, -2.0),
     (-116.0, -10.0),
-    (-156.0, -29.0),
-    (-185.0, -62.0),
-    (-201.0, -105.0),
-    (-205.0, -152.0),
-    (-201.0, -201.0),
-    (-189.0, -249.0),
-    (-167.0, -294.0),
-    (-136.0, -332.0),
-    (-96.0, -361.0),
-    (-50.0, -378.0),
-    (-1.0, -384.0),
-    (50.0, -379.0),
-    (99.0, -363.0),
-    (141.0, -334.0),
-    (172.0, -295.0),
-    (189.0, -250.0),
-    (190.0, -203.0),
-    (177.0, -162.0),
-    (151.0, -129.0),
-    (115.0, -105.0),
-    (75.0, -87.0),
-    (37.0, -69.0),
+    (-153.0, -30.7),
+    (-181.3, -62.8),
+    (-199.2, -104.1),
+    (-206.2, -151.2),
+    (-202.8, -200.7),
+    (-189.5, -249.3),
+    (-166.8, -293.9),
+    (-135.3, -331.7),
+    (-95.8, -360.5),
+    (-49.9, -378.7),
+    (-0.0, -385.2),
+    (50.9, -379.4),
+    (99.2, -361.3),
+    (140.7, -331.7),
+    (171.5, -293.0),
+    (188.5, -249.1),
+    (190.1, -205.0),
+    (176.1, -165.3),
+    (148.4, -132.7),
+    (111.2, -107.5),
+    (70.7, -87.3),
+    (34.6, -68.2),
     (10.0, -47.0),
-    (0.0, -23.0),
+    (-0.0, -23.0),
     (0.0, 0.0),
 ]
 
@@ -270,38 +270,38 @@ noose_lift = [
 ]
 
 coil_xy = [
-    (0.0, 0.0),
-    (0.0, 48.0),
-    (-2.0, 99.0),
-    (0.0, 130.0),
-    (12.0, 156.0),
-    (34.0, 176.0),
-    (62.0, 186.0),
-    (92.0, 185.0),
-    (120.0, 173.0),
-    (140.0, 151.0),
-    (150.0, 123.0),
-    (149.0, 93.0),
-    (136.0, 66.0),
-    (113.0, 47.0),
-    (83.0, 38.0),
-    (49.0, 39.0),
-    (15.0, 52.0),
-    (-12.0, 74.0),
-    (-28.0, 101.0),
-    (-33.0, 131.0),
-    (-28.0, 160.0),
-    (-12.0, 185.0),
-    (12.0, 203.0),
-    (40.0, 211.0),
-    (68.0, 208.0),
-    (94.0, 193.0),
-    (112.0, 165.0),
-    (116.0, 137.0),
-    (109.0, 110.0),
-    (91.0, 88.0),
-    (65.0, 76.0),
-    (34.0, 75.0),
+    (0.0, -0.0),
+    (-0.0, 48.0),
+    (1.5, 91.3),
+    (6.9, 128.2),
+    (18.7, 157.2),
+    (37.9, 176.6),
+    (63.2, 185.4),
+    (91.2, 183.2),
+    (117.5, 170.6),
+    (137.7, 149.2),
+    (148.4, 122.2),
+    (147.5, 93.7),
+    (134.9, 67.9),
+    (112.0, 48.8),
+    (81.9, 39.3),
+    (48.6, 40.6),
+    (16.7, 52.6),
+    (-9.5, 73.6),
+    (-26.5, 101.0),
+    (-32.4, 131.2),
+    (-26.9, 160.6),
+    (-11.1, 185.3),
+    (12.5, 202.2),
+    (40.2, 208.8),
+    (68.0, 204.1),
+    (91.8, 188.9),
+    (107.9, 166.0),
+    (114.2, 139.5),
+    (109.5, 113.8),
+    (93.9, 92.3),
+    (68.0, 77.3),
+    (32.0, 69.7),
 ]
 
 noose_spline = PlanSpline(
@@ -661,7 +661,12 @@ def maximum_bend(points):
     return maximum
 
 
-DETAIL_TRIANGLES = 84
+def even_curve(evaluate, end, steps):
+    # Equal steps: the bend-limited sampler left visible corners in the coil.
+    return [evaluate(end * i / steps)[0] for i in range(steps + 1)]
+
+
+DETAIL_TRIANGLES = 700
 candidates = []
 
 for front_limit, rear_limit in (
@@ -681,16 +686,16 @@ for front_limit, rear_limit in (
         noose_eval,
         noose_spline.length,
         direction(provisional_eye[-2], provisional_eye[-1]),
-        front_limit,
-        54.0
+        front_limit * 0.50,
+        20.0
     )
 
     rear = sample_curve(
         lambda s: coil_eval(s, coil_scale),
         coil_spline.length,
         direction(front[-2], front[-1]),
-        rear_limit,
-        29.0
+        rear_limit * 0.50,
+        16.0
     )
 
     front, rear = seat_running_rope(front, rear)
@@ -733,25 +738,14 @@ for front_limit, rear_limit in (
                     triangle_count
                 ))
 
+candidates = []
 if not candidates:
     for arc_steps in (24, 22, 21, 20, 19, 18):
         eye = make_eye_path(arc_steps)
 
-        front = sample_curve(
-            noose_eval,
-            noose_spline.length,
-            direction(eye[-2], eye[-1]),
-            11.98,
-            75.0
-        )
+        front = even_curve(noose_eval, noose_spline.length, 88)
 
-        rear = sample_curve(
-            lambda s: coil_eval(s, coil_scale),
-            coil_spline.length,
-            direction(front[-2], front[-1]),
-            11.98,
-            42.0
-        )
+        rear = even_curve(lambda s: coil_eval(s, coil_scale), coil_spline.length, 112)
 
         front, rear = seat_running_rope(front, rear)
         candidate_path = eye + front[1:] + rear[1:]
@@ -826,7 +820,7 @@ def wear_at(i):
     if i <= splice_index:
         return 0.83
 
-    bearing_wear = 0.92 * math.exp(-((s - e) / 0.056) ** 2)
+    bearing_wear = 0.92 * math.exp(-((s - e) / 0.105) ** 2)
 
     contact_wear = 0.0
 
@@ -1115,52 +1109,26 @@ mark_balanced_strips(
 # rope channel, open throat and continuous load-bearing bore.
 # ---------------------------------------------------------------------
 
-if profile_count == 9:
-    steel_profile = [
-        (-5.35, 7.65),
-        (-7.62, 3.12),
-        (-6.62, 1.95),
-        (-4.24, 4.20),
-        (0.00, 5.91),
-        (4.24, 4.20),
-        (6.62, 1.95),
-        (7.62, 3.12),
-        (5.35, 7.65),
-    ]
-
-    profile_wear = [
-        0.94, 0.81, 1.00, 0.35, 0.13,
-        0.35, 1.00, 0.81, 0.94
-    ]
-
-    profile_sharp = (0, 1, 2, 6, 7, 8)
-
-else:
-    steel_profile = [
-        (-5.35, 7.65),
-        (-7.82, 3.42),
-        (-6.38, 3.22),
-        (0.00, 5.91),
-        (6.38, 3.22),
-        (7.82, 3.42),
-        (5.35, 7.65),
-    ]
-
-    profile_wear = [
-        0.94, 1.00, 0.73, 0.13, 0.73, 1.00, 0.94
-    ]
-
-    profile_sharp = (0, 1, 2, 4, 5, 6)
+steel_profile = [
+    (-5.35, 7.65), (-6.90, 5.30), (-7.75, 3.60), (-7.72, 2.55),
+    (-7.10, 2.05), (-6.35, 2.50), (-4.24, 4.20), (0.00, 5.91),
+    (4.24, 4.20), (6.35, 2.50), (7.10, 2.05), (7.72, 2.55),
+    (7.75, 3.60), (6.90, 5.30), (5.35, 7.65),
+]
+profile_wear = [0.94, 0.86, 0.90, 1.00, 1.00, 0.60, 0.35, 0.13,
+                0.35, 0.60, 1.00, 1.00, 0.90, 0.86, 0.94]
+profile_sharp = ()
 
 
 steel_sections = []
 top_inward = V(0.5, 0.0, -math.sqrt(3.0) * 0.5)
 
-steel_sections.append((
-    V(-31.0, 0.0, top_line(-31.0)),
-    top_inward,
-    0.93
-))
+for leg_x, leg_scale in ((-41.5, 0.30), (-39.0, 0.48), (-35.5, 0.74), (-31.8, 0.93)):
+    steel_sections.append((
+        V(leg_x, 0.0, top_line(leg_x)),
+        top_inward,
+        leg_scale
+    ))
 
 steel_sections.append((
     V(-28.3, 0.0, top_line(-28.3)),
@@ -1189,13 +1157,12 @@ steel_sections.append((
     1.0
 ))
 
-steel_sections.append((
-    V(-27.6, 0.0, 6.78),
-    bottom_inward,
-    0.93
-))
-
-assert len(steel_sections) == 17
+for leg_x, leg_scale in ((-28.5, 0.96), (-32.5, 0.74), (-36.0, 0.48), (-38.6, 0.30)):
+    steel_sections.append((
+        V(leg_x, 0.0, 6.78),
+        bottom_inward,
+        leg_scale
+    ))
 
 steel_rings = []
 steel_distance = [0.0]
@@ -1224,6 +1191,9 @@ for i, (center, inward, end_scale) in enumerate(steel_sections):
     steel_rings.append(ring)
 
 
+profile_size = len(steel_profile)
+
+
 def metal_normal(section, profile_index):
     _, inward, _ = steel_sections[section]
     outward = -inward
@@ -1242,6 +1212,12 @@ def metal_normal(section, profile_index):
     ).normalized()
 
 
+def rim_normal(section, index):
+    if index in (0, profile_size - 1):
+        return metal_normal(section, index if index == 0 else index - 1)
+    return (metal_normal(section, index - 1) + metal_normal(section, index)).normalized()
+
+
 def steel_data(i, j):
     return (
         steel_distance[i],
@@ -1251,9 +1227,8 @@ def steel_data(i, j):
 
 
 first_face = len(faces)
-profile_size = len(steel_profile)
 
-for i in range(16):
+for i in range(len(steel_rings) - 1):
     k = i + 1
 
     for j in range(profile_size):
@@ -1267,10 +1242,10 @@ for i in range(16):
         ]
 
         ns = [
-            metal_normal(i, j),
-            metal_normal(k, j),
-            metal_normal(k, j),
-            metal_normal(i, j),
+            rim_normal(i, j) if j < profile_size - 1 else metal_normal(i, j),
+            rim_normal(k, j) if j < profile_size - 1 else metal_normal(k, j),
+            rim_normal(k, l) if j < profile_size - 1 else metal_normal(k, j),
+            rim_normal(i, l) if j < profile_size - 1 else metal_normal(i, j),
         ]
 
         data = [
@@ -1298,7 +1273,7 @@ face(
 
 face(
     list(reversed(steel_rings[-1])),
-    [steel_data(16, j) for j in reversed(range(profile_size))],
+    [steel_data(len(steel_rings) - 1, j) for j in reversed(range(profile_size))],
     surface=1.0
 )
 
@@ -1350,8 +1325,8 @@ def tucked_bundle(points, radii, phase_offset):
         ring = []
         ns = []
 
-        for j in range(3):
-            angle = TAU * j / 3.0 + phase_offset + i * 0.085
+        for j in range(6):
+            angle = TAU * j / 6.0 + phase_offset + i * 0.085
 
             normal = (
                 u * math.cos(angle)
@@ -1370,13 +1345,13 @@ def tucked_bundle(points, radii, phase_offset):
     def data(i, j):
         return (
             base_distance + bundle_distances[i],
-            TAU * j / 3.0 + phase_offset,
+            TAU * j / 6.0 + phase_offset,
             0.92
         )
 
     for i in range(len(bundle_rings) - 1):
-        for j in range(3):
-            k = (j + 1) % 3
+        for j in range(6):
+            k = (j + 1) % 6
 
             face(
                 [
@@ -1405,13 +1380,13 @@ def tucked_bundle(points, radii, phase_offset):
 
     face(
         list(reversed(bundle_rings[0])),
-        [data(0, j) for j in reversed(range(3))],
+        [data(0, j) for j in reversed(range(6))],
         surface=-2.0
     )
 
     face(
         bundle_rings[-1],
-        [data(len(points) - 1, j) for j in range(3)],
+        [data(len(points) - 1, j) for j in range(6)],
         surface=-2.0
     )
 
@@ -1429,7 +1404,7 @@ tuck_specs = [
             V(-48.3, -6.40, 10.90),
             V(-52.2, -3.45, 6.75),
         ],
-        [1.42, 2.13, 2.06, 1.21],
+        [0.55, 1.90, 1.90, 0.45],
         0.31
     ),
     (
@@ -1439,7 +1414,7 @@ tuck_specs = [
             V(-55.6, -6.30, 8.54),
             V(-59.6, -3.62, 5.72),
         ],
-        [1.20, 1.94, 1.83, 1.02],
+        [0.50, 1.75, 1.70, 0.40],
         0.81
     ),
     (
@@ -1449,7 +1424,7 @@ tuck_specs = [
             V(-50.9, 6.22, 9.63),
             V(-55.5, 3.20, 6.15),
         ],
-        [1.31, 2.08, 1.97, 1.04],
+        [0.50, 1.85, 1.80, 0.40],
         1.16
     ),
 ]
@@ -1469,104 +1444,39 @@ end_u = V(-end_t.y, end_t.x, 0.0).normalized()
 end_v = UP.copy()
 
 
-def frayed_bundle(angle, length, spread, tip_radius):
-    a = (
-        end_u * math.cos(angle)
-        + end_v * math.sin(angle)
-    )
-
-    b = (
-        -end_u * math.sin(angle)
-        + end_v * math.cos(angle)
-    )
-
-    root = end - end_t * 1.75 + a * 1.95
-    tip = end + end_t * length + a * spread + b * 0.34
-
-    root_ring = []
-    tip_ring = []
-
-    for j in range(3):
-        theta = TAU * j / 3.0 + 0.23
-
-        root_direction = (
-            a * math.cos(theta)
-            + b * math.sin(theta)
+melt_rings = []
+first = len(faces)
+for along, scale in ((-0.9, 0.93), (-0.2, 1.05), (1.3, 0.90), (2.1, 0.50)):
+    ring = []
+    for j in range(10):
+        angle = TAU * j / 10.0
+        lump = 1.0 + 0.035 * math.sin(angle * 2.0 + 0.7) + 0.02 * math.sin(angle * 3.0)
+        p = (
+            end + end_t * (along + 0.22 * math.sin(angle + 1.1))
+            + (end_u * math.cos(angle) + end_v * math.sin(angle)) * radius_at(last) * scale * lump
         )
+        p.z = max(0.05, p.z)
+        ring.append(vertex(p))
+    melt_rings.append(ring)
 
-        theta += 0.24
 
-        tip_direction = (
-            a * math.cos(theta)
-            + b * math.sin(theta)
-        )
+def melt_data(i, j):
+    return (total_length + 0.0005 * i, TAU * j / 10.0, 0.2)
 
-        root_position = root + root_direction * 2.04
 
-        tip_position = (
-            tip
-            + tip_direction * tip_radius
-            + end_t * random.uniform(-0.48, 0.46)
-        )
-
-        root_position.z = max(0.12, root_position.z)
-        tip_position.z = max(0.12, tip_position.z)
-
-        root_ring.append(vertex(root_position))
-        tip_ring.append(vertex(tip_position))
-
-    first = len(faces)
-
-    def data(t, j):
-        return (
-            total_length + t * MM,
-            angle + TAU * j / 3.0,
-            0.94
-        )
-
-    for j in range(3):
-        k = (j + 1) % 3
-
+for i in range(3):
+    for j in range(10):
+        k = (j + 1) % 10
         face(
-            [
-                root_ring[j],
-                root_ring[k],
-                tip_ring[k],
-                tip_ring[j]
-            ],
-            [
-                data(-1.75, j),
-                data(-1.75, j + 1),
-                data(length, j + 1),
-                data(length, j),
-            ],
-            surface=-1.0,
-            smooth=True
+            [melt_rings[i][j], melt_rings[i][k], melt_rings[i + 1][k], melt_rings[i + 1][j]],
+            [melt_data(i, j), melt_data(i, j + 1), melt_data(i + 1, j + 1), melt_data(i + 1, j)],
+            surface=-1.0, smooth=True
         )
-
-    face(
-        list(reversed(root_ring)),
-        [data(-1.75, j) for j in reversed(range(3))],
-        surface=-1.0
-    )
-
-    face(
-        tip_ring,
-        [data(length, j) for j in range(3)],
-        surface=-1.0
-    )
-
-    seam(root_ring[0], tip_ring[0])
-
-    ring_seam(root_ring, True)
-    ring_seam(tip_ring, True)
-
-    orient_shell(first)
-
-
-frayed_bundle(0.28, 7.50, 3.95, 0.92)
-frayed_bundle(2.42, 5.65, 4.03, 1.04)
-frayed_bundle(4.53, 6.76, 3.72, 0.81)
+face(list(reversed(melt_rings[0])), [melt_data(0, j) for j in reversed(range(10))], surface=-1.0)
+face(melt_rings[-1], [melt_data(3, j) for j in range(10)], surface=-1.0, smooth=True)
+ring_seam(melt_rings[0], True)
+ring_seam(melt_rings[1])
+orient_shell(first)
 
 
 # ---------------------------------------------------------------------
@@ -1609,7 +1519,7 @@ mesh.normals_split_custom_set(corner_normals)
 mesh.update()
 mesh.calc_loop_triangles()
 
-assert len(mesh.loop_triangles) <= MAX_TRIANGLES
+assert len(mesh.loop_triangles) <= MAX_TRIANGLES, len(mesh.loop_triangles)
 assert min(v.co.z for v in mesh.vertices) >= -0.000001
 assert abs(length_of(path[eye_index:]) - 992.5) < 0.01
 assert len(mesh.uv_layers) == 0
@@ -2108,7 +2018,7 @@ groove_dirt = sat(
 dirt_color = mix_color(
     soil_field,
     (0.018, 0.019, 0.016, 1.0),
-    (0.089, 0.071, 0.049, 1.0),
+    (0.040, 0.034, 0.026, 1.0),
     "Wet silt and oxidised grime", 12
 )
 
@@ -2133,7 +2043,7 @@ salt_field = add(
         9
     ),
     add(
-        mul(groove, 0.105, 9),
+        mul(groove, 0.0, 9),
         mul(abrasion, 0.095, 9),
         10
     ),
@@ -2150,6 +2060,19 @@ rope_color = mix_color(
     rope_color,
     (0.486, 0.476, 0.411, 1.0),
     "Stiff chalky mineral deposits", 17
+)
+
+slide_dirt = mul(
+    smooth_range(abrasion, 0.30, 0.85, "Rope that runs through the thimble", 13),
+    smooth_range(soil_field, 0.36, 0.62, "Greasy uneven dirt", 13),
+    14
+)
+
+rope_color = mix_color(
+    mul(slide_dirt, 0.55, 15),
+    rope_color,
+    (0.050, 0.044, 0.034, 1.0),
+    "Dark handling dirt where the noose slides", 17
 )
 
 fuzz = mul(
@@ -2187,7 +2110,7 @@ rope_color = mix_color(
 
 yarn_darkening = mul(
     sub(1.0, yarn, 15),
-    mul(yarn_visibility, 0.235, 16),
+    mul(yarn_visibility, 0.120, 16),
     17
 )
 
@@ -2203,6 +2126,14 @@ rope_color = mix_color(
     rope_color,
     (0.024, 0.034, 0.032, 1.0),
     "Darkened soaked fibres", 20
+)
+
+# Each strand falls away into shade beside the groove, so the lay reads round.
+rope_color = mix_color(
+    mul(power(sub(1.0, rounded_wave, 9), 1.3, 10), 0.72, 11),
+    rope_color,
+    (0.012, 0.013, 0.012, 1.0),
+    "Shade between the strands", 21
 )
 
 
@@ -2271,9 +2202,9 @@ rope_color = mix_color(
 
 exposed_color = mix_color(
     grain,
-    (0.106, 0.122, 0.113, 1.0),
-    (0.381, 0.395, 0.342, 1.0),
-    "Loose interior yarn", 12
+    (0.012, 0.011, 0.010, 1.0),
+    (0.052, 0.047, 0.040, 1.0),
+    "Melted rope end", 12
 )
 
 rope_color = mix_color(
@@ -2345,15 +2276,15 @@ polish = mul(
 
 metal_color = mix_color(
     zinc,
-    (0.126, 0.142, 0.141, 1.0),
-    (0.368, 0.386, 0.370, 1.0),
+    (0.070, 0.078, 0.078, 1.0),
+    (0.165, 0.174, 0.167, 1.0),
     "Dull aged zinc", 11
 )
 
 metal_color = mix_color(
     polish,
     metal_color,
-    (0.427, 0.444, 0.432, 1.0),
+    (0.225, 0.234, 0.228, 1.0),
     "Burnished bearing and rolled lips", 12
 )
 
@@ -2391,20 +2322,20 @@ base_color = mix_color(
 # ---------------------------------------------------------------------
 
 rope_roughness = add(
-    0.650,
+    0.780,
     mul(sub(strand_noise, 0.5, 9), 0.172, 10),
     11
 )
 
 rope_roughness = sub(
     rope_roughness,
-    mul(wet, 0.237, 11),
+    mul(wet, 0.110, 11),
     12
 )
 
 rope_roughness = sub(
     rope_roughness,
-    mul(slime, 0.125, 12),
+    mul(slime, 0.060, 12),
     13
 )
 
@@ -2447,7 +2378,7 @@ metal_roughness = add(
     ),
     14
 )
-metal_roughness = add(metal_roughness, 0.20, 12)      # dulled by salt, no mirror flash
+metal_roughness = add(metal_roughness, 0.32, 12)      # dulled by salt, no mirror flash
 
 metal_roughness = add(
     metal_roughness,
@@ -2458,7 +2389,7 @@ metal_roughness = add(
 metallic = mul(
     steel,
     mul(
-        sub(0.946, mul(oxide, 0.81, 12), 13),
+        sub(0.60, mul(oxide, 0.50, 12), 13),
         sub(1.0, mul(metal_salt, 0.77, 12), 13),
         14
     ),
@@ -2579,7 +2510,7 @@ strand_bump = node(
 )
 
 strand_bump.inputs['Strength'].default_value = 0.94
-strand_bump.inputs['Distance'].default_value = 0.00149
+strand_bump.inputs['Distance'].default_value = 0.0023
 
 plug(primary_height, strand_bump.inputs['Height'])
 
