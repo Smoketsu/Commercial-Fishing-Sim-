@@ -346,7 +346,7 @@ namespace Minnow
             if(AtQuay)pose=vessel.Pose; // Buying the Blue Heron just moved the hull and the crew together.
             var c=sim.Crew;
             var snap=new Snapshot{Tick=++tick,Risk=sim.Risk,RecoveryClock=returnClock,Epoch=epoch,Hull=pose,Sea=(byte)ocean.SeaState,
-                BookRevision=company?.Book.Revision??0,Panel=sim.Readings,
+                BookRevision=company?.Book.Revision??0,BookGeneration=(byte)(company?.Book.Generation??0),Panel=sim.Readings,
                 DayClock=company==null ? 0:company.Frozen ? -2:Sailing ? company.Left:-1,
                 Gain=ocean.Gain,Weather=(byte)ocean.Weather,OceanTime=ocean.water.simulationTime,
                 Anchored=sim.Anchored,Pilot=sim.Pilot,Pranks=(byte)(sim.Pranks ? 1:0),Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
