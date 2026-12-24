@@ -89,7 +89,7 @@ namespace Minnow
             public Vector3 centre;
             public System.Numerics.Vector3 drift;
             public float start,scale;
-            public bool active;
+            public bool active,fine; // fine: only small drops, because it bursts right in a skier's face.
         }
         struct Mark
         {
@@ -173,7 +173,7 @@ namespace Minnow
         {
             float elapsed=entry ? SurfaceContact.EntryAge(p.y-swimmer.Pos.Y,intensity):0;
             foam[2*i+(entry ? 0:1)]=new Foam{centre=p,drift=SurfaceContact.Drift(swimmer,entry,tracks[i].SwimPhase),
-                start=Time.time-elapsed,scale=intensity,active=true};
+                start=Time.time-elapsed,scale=intensity,active=true,fine=swimmer.Mode==Mode.Ski};
         }
         void Print(int i,Sailor s,int side)
         {
@@ -226,7 +226,7 @@ namespace Minnow
                     // through the eye as a swimmer carries forward momentum.
                     float distance=(p-eyes.transform.position).magnitude;
                     float fade=Mathf.Clamp01((distance-.115f)*4.4f);
-                    float r=Mathf.Min(distance*.013f,bead.Radius)*fade;
+                    float r=Mathf.Min(distance*(f.fine?.0035f:.013f),bead.Radius)*fade;
                     if(r<.0002f) continue;
                     var axis=bead.Long.U().normalized;
                     var x=Vector3.Cross(Vector3.up,axis).normalized;
