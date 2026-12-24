@@ -10,14 +10,14 @@ namespace Minnow
         ulong pendingPerson;
         float pressedAt;
 
-        // Local-only stand-in. Real guest registration removes it before assigning a slot.
-        public const ulong PracticeId=ulong.MaxValue;
+        // The stand-in mate of practice, and the hired deckhand of a player who sails alone. Real guest registration removes it before assigning a slot.
+        public const ulong PracticeId=Deckhand.Id;
         string NameOf(ulong key)
         {
             int i=board?.Seat(key)??-1;
             if(i>=0)return board.Members[i].Name;
             if(key==Me)return "You";
-            if(key==PracticeId)return "Mate";
+            if(key==PracticeId)return board==null?"Mate":"Deckhand";
             for(int slot=0;slot<6;slot++)if(key!=0 && latest.At(slot).Id==key)return "Crew "+(slot+1);
             return "Crew";
         }

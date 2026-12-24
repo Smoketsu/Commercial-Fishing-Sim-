@@ -1,0 +1,241 @@
+using System;
+using Minnow.Pots;
+using V=System.Numerics.Vector3;
+using F=System.Numerics.Vector2;
+using Chore=Minnow.Heron.Job; // Minnow.Job is a crew role. This one is a station on the Heron.
+using Minnow.Heron;
+
+namespace Minnow
+{
+    // The two bigger boats. The player brings her to the fish and holds her still, and the deckhand does the rest.
+    public sealed partial class Deckhand
+    {
+        const int enough=4;                       // Fish in the ring worth a haul: one box.
+        const int patience=1500;                  // Ticks the ring net waits in the water for more fish, 30 seconds.
+        public MarketFish Target;                 // What the contract asks for, so that it can fit the shrimp net.
+        int inWater;                              // Ticks the net has lain in the water.
+        bool jammed;                              // It locked the chute to free a jam, so it unlocks it again.
+
+        // ---- The Blue Heron ----
+        // x, z: model metres, as in HeronDeck. low: in the hold.
+        static V Spot(float x,float z,bool low=false)=>new V(x,low?HeronHull.Low:HeronDeck.Height(x,z,false),z-HeronHull.Mid);
+        // Walks to a station and presses its key. alt: R instead of E.
+        void Do(ref Command cmd,V at,Chore job,bool alt=false){if(Go(ref cmd,at) && Ready())w.ShipRequest(Id,++click,job,alt,hull);}
+        void Heron(ref Command cmd)
+        {
+            var ship=w.Ship;var p=ship.Plant;var t=ship.Trawl;
+            bool low=Self.Pos.Y<-1,box=Self.Hands==HandPose.Crate; // low: in the hold. box: a crate in its arms.
+            inWater=p.NetPhase==2?inWater+1:0;
+            if(Self.Hands==HandPose.Pusher){w.Act(slot,ActionKey.Drop,hull);return;}
+            var chute=Spot(.4f,8.67f,true);       // Below, where the crates come down.
+            int bay=Rack(p);                      // The rack it fills now, or -1 when all are full.
+            if(!p.Power && w.Readings.Red==0 && !(box && !low)) // No crate goes down the ladder in anybody's arms.
+            {
+                Doing="Resetting the breaker";
+                if(box)w.Act(slot,ActionKey.Drop,hull);else Do(ref cmd,Spot(1.36f,5.4f,true),Chore.Power);
+                return;
+            }
+            if(p.Fault!=0 || jammed)
+            {
+                Doing="Freeing the chute";
+                if(box && low){Shelve(ref cmd,p,bay);return;}
+                if(box){Do(ref cmd,Spot(-1.3f,8.17f),Chore.Return);return;}
+                if(p.Fault!=0 && !p.Locked){jammed=true;Do(ref cmd,Spot(.6f,8.67f),Chore.Lock);return;}
+                if(p.Fault!=0)
+                {
+                    if(!Go(ref cmd,chute))return;
+                    var job=p.Context(slot);
+                    if(job==Chore.Wind)cmd.Keys=Buttons.Work;else Do(ref cmd,chute,job);
+                    return;
+                }
+                if(p.Locked)Do(ref cmd,Spot(.6f,8.67f),Chore.Unlock);else jammed=false;
+                return;
+            }
+            if(low)
+            {
+                Doing="Stowing boxes";
+                if(box){Shelve(ref cmd,p,bay);return;}
+                int crate=Array.FindIndex(p.Loose,c=>c.On); // A crate on the hold floor.
+                if(crate>=0 && bay>=0)
+                {
+                    var at=Spot(p.Loose[crate].X,p.Loose[crate].Z,true);
+                    if(Go(ref cmd,at,1) && Ready())w.ShipRequest(Id,++click,Chore.Pickup,false,hull);
+                    return;
+                }
+                if(p.Waiting>0 && bay>=0){if(Go(ref cmd,chute) && p.Drop<=0)Do(ref cmd,chute,Chore.Take);return;}
+                if(Shutting(ref cmd,p))return;
+            }
+            else
+            {
+                // Down when two crates wait, when no more are coming, or when it left a rack open.
+                bool more=p.Raw+p.Sorted+p.Cut>0;
+                if(!box && (p.Waiting==2 || !more && p.Waiting>0 || !more && Array.Exists(p.Loose,c=>c.On)) && bay>=0){Doing="Stowing boxes";Go(ref cmd,chute);return;}
+                if(!box && !more && p.Waiting==0 && Shutting(ref cmd,p))return;
+            }
+            Doing="Working the catch";
+            if(box){if(Go(ref cmd,Spot(.6f,8.67f)) && p.CanFeed && Ready())w.ShipRequest(Id,++click,Chore.Load,false,hull);return;}
+            if(p.NetPhase==2 && Haul(ship)){Winch(ref cmd,ship);return;}
+            if(p.NetPhase==3 && t.On){Doing="Clear of the cod end";Go(ref cmd,Spot(2.6f,3.2f));return;}
+            if(t.Landed && !t.Open){Doing="Untying the cod end";Do(ref cmd,Spot(Minnow.Heron.HeronTrawl.Knot.X,Minnow.Heron.HeronTrawl.Knot.Y),Chore.Untie);return;}
+            if(t.Landed || t.Loose.Exists(f=>f.Fall==0)){Toss(ref cmd,t);return;}
+            if(t.Table.Busy)
+            {
+                Doing="Sorting shrimp";
+                if(Go(ref cmd,Spot(-1.4f,5.17f)))Pick(ref cmd,t.Table,HeronHull.Mid,ShrimpTable.Top,ShrimpTable.Left-.15f);
+                return;
+            }
+            if(p.Raw>0){Do(ref cmd,Spot(-1.3f,5.17f),Chore.Sort);return;}
+            if(p.Sorted>0){Do(ref cmd,Spot(-1.3f,6.67f),Chore.Cut);return;}
+            if(p.Cut>0){Do(ref cmd,Spot(-1.3f,8.17f),Chore.Pack);return;}
+            Winch(ref cmd,ship);
+        }
+        // The rack to fill: the shorter of two, one on each side, so that she stays level. The others when those are full.
+        static int Rack(Minnow.Heron.HeronWatch p)
+        {
+            int best=-1;
+            for(int k=0;k<12;k++)
+            {
+                int b=k/2+(k%2==0?0:6);           // 0, 6, 1, 7 and so on.
+                if(p.Count[b]>=6)continue;
+                if(!p.Shut[b])return b;           // One it has open already.
+                if(best<0 || k<2 && p.Count[b]<p.Count[best])best=b;
+            }
+            return best;
+        }
+        static V Bay(int b)=>Spot(b<6?-.45f:.45f,HeronDeck.BayZ[b],true);
+        void Shelve(ref Command cmd,Minnow.Heron.HeronWatch p,int bay)
+        {
+            Doing="Stowing boxes";
+            if(bay<0 || !Go(ref cmd,Bay(bay)))return;
+            if(p.Shut[bay]){Do(ref cmd,Bay(bay),Chore.Gate,true);return;}
+            if(p.Gate[bay]>=.97f)Do(ref cmd,Bay(bay),Chore.Stow);
+        }
+        // Shuts a rack that stands open, because only what lies behind a shut gate is booked. False when all are shut.
+        bool Shutting(ref Command cmd,Minnow.Heron.HeronWatch p)
+        {
+            int b=Array.FindIndex(p.Shut,x=>!x);
+            if(b<0)return false;
+            Doing="Shutting a rack";Do(ref cmd,Bay(b),Chore.Release,true);
+            return true;
+        }
+        // The net in the water should come in now.
+        bool Haul(HeronShip ship)
+        {
+            var p=ship.Plant;var t=ship.Trawl;float knots=MathF.Abs(p.Knots);
+            // The trawl comes in once the skipper stops, or when it holds all that there is room for.
+            if(t.On)return t.Bag>0 && (knots<1 || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())) && knots<3;
+            return knots<3 && (inWater>150 && ship.InRing>=enough || inWater>patience);
+        }
+        void Winch(ref Command cmd,HeronShip ship)
+        {
+            var p=ship.Plant;var t=ship.Trawl;var at=Spot(.3f,1.45f); // Beside the winch controls.
+            if(p.NetPhase==2){Doing=Haul(ship)?"Hauling the net":t.On?"Tow the net, then stop":"Waiting for fish in the ring";if(Haul(ship))Do(ref cmd,at,Chore.Net);return;}
+            if(p.NetPhase!=0){Doing="At the net";return;}
+            if(ship.Full){Doing="The hold is full";return;}
+            if(Target==MarketFish.Shrimp && !t.Shrimping && ShrimpGround.Here){Doing="Fitting the shrimp net";Do(ref cmd,at,t.On?Chore.FitShrimp:Chore.FitTrawl,true);return;}
+            bool there=t.On?ship.SchoolRange>0 && ship.SchoolRange<80:ship.InRing>=enough; // Fish are where the net can take them.
+            Doing=there?"Shooting the net":"Waiting for a school";
+            if(MathF.Abs(p.Knots)<3 && there)Do(ref cmd,at,Chore.Net);
+        }
+        // Throws loose fish into the hatch by hand.
+        void Toss(ref Command cmd,Minnow.Heron.HeronTrawl t)
+        {
+            Doing="Clearing the deck";
+            var here=Self.Pos+V.UnitZ*HeronHull.Mid;
+            if(t.Nearest(here)>=0){if(wait==0 && w.ShipRequest(Id,++click,Chore.Toss,true,hull))wait=76;return;}
+            V best=Self.Pos;float near=99;        // The closest place from which one can be reached.
+            foreach(var f in t.Loose)
+            {
+                if(f.Fall!=0)continue;
+                for(int k=0;k<8;k++)
+                {
+                    var at=Spot(f.At.X+.55f*MathF.Cos(k*.785f),f.At.Y+.55f*MathF.Sin(k*.785f));
+                    float d=Footpath.Range(Self.Pos,at);
+                    if(d<near && Deck.Supported(at) && !Deck.Blocked(at,1.78f,0)){near=d;best=at;}
+                }
+            }
+            if(near<99)Go(ref cmd,best);
+        }
+
+        // Clears a sorting table with the hand: takes one stray after the other from behind and carries it past the rim.
+        // mid: from deck metres forward to the table's own. top: height of the table. over: across the boat, just past the rim they go over.
+        int beat;                                 // Ticks spent on the stray it reaches for, or holds.
+        bool holding;                             // That stray was in its hand in the last tick.
+        void Pick(ref Command cmd,SortTable table,float mid,float top,float over)
+        {
+            int k=Array.FindIndex(table.Strays,c=>c.On && c.Seat==slot);
+            if(k>=0!=holding){holding=!holding;beat=0;}
+            beat++;
+            if(k<0)k=Array.FindIndex(table.Strays,c=>c.On && c.Seat<0 && c.Air==0);
+            if(k<0)return;
+            var s=table.Strays[k];
+            var to=(holding?new F(over,s.At.Y):s.At-SortTable.Way(s.Yaw)*.08f)-new F(Self.Pos.X,Self.Pos.Z+mid); // Where the hand goes.
+            cmd.Yaw=MathF.Atan2(to.X,to.Y)*57.29578f;
+            cmd.Pitch=MathF.Atan2(SortTable.Eye-top-SortTable.Over,to.Length())*57.29578f;
+            if(holding?beat<15:beat%40>=20)cmd.Keys=Buttons.Reel; // Every grab is a new press.
+        }
+
+        // ---- The Northbound ----
+        const float apart=15;                     // Metres between two pots.
+        void Do(ref Command cmd,V at,CrabJob job){if(Go(ref cmd,at) && Ready())w.CrabRequest(Id,++click,job,hull);}
+        void Northbound(ref Command cmd)
+        {
+            var s=w.Crab;bool low=Self.Pos.Y<-1;  // low: below deck.
+            int held=s.Held(slot);
+            int At(BasketPlace place)=>Array.FindIndex(s.Live,b=>b.Place==place);
+            if(held>=0)
+            {
+                Doing="Carrying a basket";
+                if(!low){if(At(BasketPlace.Receiver)<0)Do(ref cmd,NorthboundHull.Intake,CrabJob.Lower);else w.Act(slot,ActionKey.Drop,hull);return;}
+                for(int n=0;n<NorthboundShip.Baskets;n++)if(s.InWell(n)<0){Do(ref cmd,NorthboundHull.Well(n),CrabJob.Seat);return;}
+                return;
+            }
+            if(s.Rail>=0)
+            {
+                Doing="Working a pot";
+                if(!Go(ref cmd,NorthboundHull.Guide))return;
+                Look(ref cmd,NorthboundHull.Launcher);
+                if(s.Context(slot,Self.Pos,false,false,out _)==CrabJob.Lead && Ready())w.CrabRequest(Id,++click,CrabJob.Lead,hull);
+                cmd.Keys=CrabCrew.Hold(s.Pose,true)|CrabCrew.Hold(s.Pose,false); // Alone at the rail it works both controls.
+                if(!s.Power && w.Readings.Red==0)Do(ref cmd,NorthboundHull.Service,CrabJob.Power);
+                return;
+            }
+            if(!s.Power && w.Readings.Red==0){Doing="Resetting the breaker";Do(ref cmd,NorthboundHull.Service,CrabJob.Power);return;}
+            if(s.Blocked){Doing="Clearing the return pipe";Do(ref cmd,NorthboundHull.Valve,CrabJob.Clear);return;}
+            for(int n=0;n<NorthboundShip.Baskets;n++)
+            {
+                int b=s.InWell(n);
+                if(b>=0 && !s.Live[b].Latched){Doing="Latching a well";Do(ref cmd,NorthboundHull.Well(n),CrabJob.Latch);return;}
+            }
+            if(At(BasketPlace.Receiver)>=0){Doing="Taking a basket below";Do(ref cmd,NorthboundHull.Receiver,CrabJob.Take);return;}
+            int dropped=At(BasketPlace.Deck);
+            if(dropped>=0){Doing="Picking up a basket";if(Go(ref cmd,s.Live[dropped].Point,.6f) && Ready())w.CrabRequest(Id,++click,CrabJob.Pickup,hull);return;}
+            if(s.Table>0 && !s.Full)
+            {
+                Doing="Sorting crab";
+                if(!Go(ref cmd,NorthboundHull.Sorting))return;
+                if(s.Back.Count>0)Pick(ref cmd,s.Back,NorthboundHull.Mid,CrabTable.Top,CrabTable.Right+.15f);
+                else Do(ref cmd,NorthboundHull.Sorting,CrabJob.Sort);
+                return;
+            }
+            if(s.Full){Doing="All four baskets are in use";return;}
+            bool slow=Fishery.Flat(hull.Velocity).Length()<NorthboundShip.WorkSpeed;
+            int down=0,used=0,stowed=0;           // Pots in the water, baskets in use, and pots aboard.
+            foreach(var q in s.Pots)if(q.State==CrabPotState.Down)down++;else if(q.State==CrabPotState.Aboard)stowed++;
+            foreach(var b in s.Live)if(b.Place!=BasketPlace.None)used++;
+            if(s.Hooks(hull))
+            {
+                Doing=s.BuoyCrab>=NorthboundShip.PerBasket?"Lifting a pot":"Pot still filling";
+                if(s.BuoyCrab>=NorthboundShip.PerBasket && slow)Do(ref cmd,NorthboundHull.Guide,CrabJob.Recover);
+                else Go(ref cmd,NorthboundHull.Guide);
+                return;
+            }
+            V rail=hull.World(NorthboundHull.Launcher);
+            bool ground=CrabGround.Here && Inlet.Range(rail,CrabGround.All[CrabGround.Nearest(rail)].Point)<=CrabGround.Radius-1;
+            if(stowed==0 || down+used>=NorthboundShip.Baskets){Doing="Pots are down";Go(ref cmd,NorthboundHull.Guide);return;}
+            Doing=ground?"Ready with the next pot":"Waiting for crab ground";
+            if(ground && slow && (s.BuoyRange<0 || s.BuoyRange>=apart))Do(ref cmd,NorthboundHull.Guide,CrabJob.Launch);
+        }
+        // How close another pot may be comes from the readout, which names the fullest pot. shortcut: with two pots down the other one may lie nearer, give NorthboundShip a nearest pot when that matters
+    }
+}

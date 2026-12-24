@@ -42,6 +42,7 @@ namespace Minnow
         public byte Patch,Repair;
         public Signal Mark;
         public ushort Exposed,SignalTicks;
+        public bool Player => Id!=0 && Id!=Deckhand.Id; // A real person: not an empty slot and not the hired deckhand.
         public bool Holding => Partner!=0 && Mode!=Mode.Held;
         public bool Local => Mode==Mode.Ghost || Mode==Mode.Deck || Mode==Mode.Helm || Mode==Mode.Climbing || Mode==Mode.Down || Mode==Mode.Held || Mode==Mode.Stagger || Mode==Mode.Lookout || Mode==Mode.Trail;
         public bool Afoot => Mode==Mode.Deck || Mode==Mode.Ashore; // Walking, at sea or in port.

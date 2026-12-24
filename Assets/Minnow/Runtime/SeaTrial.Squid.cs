@@ -151,7 +151,7 @@ namespace Minnow
                 return;
             }
             int aboard=0;                     // Players on the boat. Alone, there is nobody to call the depth out.
-            for(int i=0;i<6;i++)if(latest.At(i).Id!=0)aboard++;
+            for(int i=0;i<6;i++)if(latest.At(i).Player)aboard++;
             int mine=s.LineOf(seat-1);
             if(s.LampHand==seat || aboard==1)
             {

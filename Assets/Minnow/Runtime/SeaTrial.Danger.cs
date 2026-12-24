@@ -103,7 +103,7 @@ namespace Minnow
             {
                 var s=latest.At(i);
                 if(s.Id==0)continue;
-                if(s.Mode!=Mode.Ghost)living++;
+                if(s.Player && s.Mode!=Mode.Ghost)living++;
                 if(s.Id!=Me && Danger.Wet(s.Mode))
                 {
                     if(first.Id==0 || ExposureFor(s.Id)-s.Exposed<ExposureFor(first.Id)-first.Exposed)first=s;
