@@ -177,18 +177,23 @@ for x in (-.606,.606):
   pipe((x,y-.02,.012),(x,y+.02,.012),.02,frame)
 end('Board')
 begin('Service')
-box(0,0,-.021,.95,.402,.026,dark);box(0,0,-.007,.93,.39,.014,frame)
-for x in [-.445,.445]:
- for y in [-.171,.171]:bolt(x,y,0)
-# Both numbers run from 0 to 100 in the game. Heat makes the engine labour from 53 up (EngineeringView in the game).
-gauge(-.300,.050,.098,'HEAT',['0','25','50','75','100'],'%',(.10,.53),.70);gauge(.300,.050,.098,'WATER',['0','25','50','75','100'],'%',None,.75)
-disc(0,.026,.013,.133,.014,metal,32);disc(0,.026,.016,.119,.008,gold,32);disc(0,.026,.02,.11,.006,ink,32)
-for j in range(-5,6):
+# The raw water strainer that weed blocks, .026 m above the origin. It has no board and no gauges: HEAT and WATER are at the helm.
+# Its pipe runs .42 m back, down onto the intake pipe in the Tin Minnow's well and to the engine room floor on the bigger boats.
+bronze,edge,inside=(tile(c).mean(axis=0) for c in ('6f5a34','a58a55','14191a')) # Atlas points of the casting, its worn edge and the pot.
+lathe(0,.026,[(.108,-.145),(.108,-.022),(.112,-.020),(.140,-.020),(.140,-.004),(.137,.000),(.122,.000),(.120,.012),(.116,.016),(.108,.016),(.105,.012),(.105,.002)],
+ [bronze,bronze,bronze,bronze,bronze,edge,bronze,edge,edge,edge,inside,inside])
+disc(0,.026,.006,.106,.006,ink,40)
+pipe((0,.026,-.146),(0,.026,-.140),.108,'6f5a34',40)    # Bottom of the pot.
+pipe((0,.026,-.42),(0,.026,-.145),.040,'3f5a66',20)     # Pipe to the engine.
+pipe((0,.026,-.175),(0,.026,-.145),.056,'6f5a34',8)     # Its union nut.
+for i in range(8):                                       # Studs of the flange.
+ a=2*pi*(i+.5)/8;disc(.130*cos(a),.026+.130*sin(a),.007,.0065,.007,metal,6)
+for j in range(-5,6):                                    # Grid the weed catches on.
  d=(.104**2-(j*.018)**2)**.5
- box(j*.018,.026,.022,.005,2*d,.003,grey);box(0,.026+j*.018,.022,2*d,.005,.003,grey)
-part('flow',(0,.026,.026))
+ box(j*.018,.026,.012,.005,2*d,.003,grey);box(0,.026+j*.018,.012,2*d,.005,.003,grey)
+part('flow',(0,.026,.016))
 for i in range(3):
- a=2*pi*i/3;box(.052*cos(a),.026+.052*sin(a),.027,.086,.018,.006,blue,i*120)
+ a=2*pi*i/3;box(.052*cos(a),.026+.052*sin(a),.018,.086,.014,.006,blue,i*120)
 # Three strands of weed, each its own part so it can be pulled out alone. leaf: the generator of their stalks, apart from
 # rng, so the paint of the packs made after this one stays the same.
 leaf=np.random.default_rng(7)
@@ -210,9 +215,6 @@ for k in range(3):
 part('hook',(0,.026,.05))
 pipe((0,.004,.072),(0,.118,.072),.006,metal,10);pipe((0,.118,.072),(0,.128,.05),.006,metal,10);pipe((0,.128,.05),(0,.108,.04),.0055,metal,10)
 pipe((0,.026,.066),(0,.026,.15),.008,metal,10);pipe((-.045,.026,.15),(.045,.026,.15),.012,red,12)
-part('Service');label(0,-.141,.005,.222,.042,'SEA STRAINER')
-for x,title,key in [(-.300,'TEMP','hot'),(.208,'PORT','port'),(.300,'PUMP','pump'),(.392,'STBD','star')]:
- lamp(x,-.105,key,mint if key=='pump' else amber,.014);label(x,-.148,.005,.072,.024,title)
 end('Service')
 begin('Line');case(1.31,.89,grey)
 label(-.12,.359,.004,.852,.087,'02   /   CUTTING LINE')

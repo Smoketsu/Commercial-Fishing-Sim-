@@ -154,8 +154,8 @@ namespace Minnow
             }
             service.Show("hook",clearing);
             if(!clearing)return;
-            // The hook's middle points up on the screen. The Tin Minnow's strainer lies flat, so there that is where the player faces.
-            float up=Deck.Big?0:yaw;
+            // The hook's middle points up on the screen. The strainer lies flat, so that is where the player faces.
+            float up=yaw;
             float lift=Weed.Pull(p.Clear)/(float)Weed.Full;
             service["hook"].localPosition=new Vector3(0,.026f,-.05f-.08f*lift);
             service["hook"].localRotation=Quaternion.Euler(0,0,-up-(hook-Weed.Steps/2)*3);
