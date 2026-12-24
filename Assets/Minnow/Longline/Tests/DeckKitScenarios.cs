@@ -496,6 +496,13 @@ namespace Minnow.Longline
             b.Kit.Stow(Commit,false);Check(b.Kit.Boxes==1 && hold.Count==4,"one full box");
             b.Kit.Stow(Commit,true);b.Kit.Stow(Commit,true);
             Check(b.Kit.Boxes==3 && hold.Count==6 && b.Kit.Iced.Count==0 && hold.Used==3,"part boxes close once");
+            // Five pads hold rod boxes. Cod iced by several people between two ticks fill the last box and no more, so all of it can be sold.
+            var last=new Boat(BottomGround.All[2].Point,0);last.Stand(2,Boat.Chest);last.W.IceOpen=true;last.Step();last.W.Fishing.Hold.Slots=5;
+            var books=new CommercialHold(1,6);
+            for(int i=0;i<4;i++){Table(last,Species.Cod,i,17);last.Do(2,Act.Ice);}
+            Table(last,Species.Cod,4,17);Check(!last.Try(2,Act.Ice),"a fifth cod has no box");
+            last.Kit.Stow(box=>books.Transfer(1,books.Revision,last.W.Grounds.Tick,5,box),true);
+            Check(last.Kit.Iced.Count==0 && books.Count==4,"the last box can be sold");
             int cents=0;foreach(var x in hold.Batches(b.W.Grounds.Tick))cents+=x.Cents;
             Check(cents==5*4000+5500,"cod and halibut keep their own prices");
         }

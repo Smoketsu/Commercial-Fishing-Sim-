@@ -413,6 +413,22 @@ namespace Minnow
             Check(start>=first && b.Kit.All.Count==0 && b.Rig.Keep==0,"net can come home");
         }
 
+        // Four pads hold rod boxes. Fish iced by several people between two ticks still never take more than the other two, or the buyer would refuse the catch.
+        static void NetIceRush()
+        {
+            var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();b.Order(NetOrder.Release);b.W.Fishing.Hold.Slots=4;
+            var hold=new CommercialHold(1,6);bool full=false; // full: the chest refused an armful, or took only a part.
+            for(int n=0;n<6 && !full;n++) // Armfuls. Nothing is boxed in between.
+            {
+                b.ScoopOne();b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Take),"take");
+                b.Stand(1,ChestFeet);b.Kit.Request(2,HaulAct.Ice);full=b.Kit.Held(1)>0;
+                Check(b.Kit.Count(Berth.Iced)<=2*NetHaul.ScoopFish,b.Kit.Count(Berth.Iced)+" fish iced for two boxes");
+            }
+            Check(full && b.Kit.Count(Berth.Iced)>NetHaul.ScoopFish,"ices "+b.Kit.Count(Berth.Iced)+" fish, then no more");
+            b.Kit.Stow(box=>hold.Transfer(1,hold.Revision,b.W.Fishing.Hold.Clock,4,box),true);
+            Check(b.Kit.Count(Berth.Iced)==0 && hold.Used<=2,"all of it can be sold");
+        }
+
         // Five places taken, three herring in the sixth box and a fourth iced in the day's last tick. The full box is paid once.
         // In the game an armful is iced by a request, which comes between two ticks, so inside the last one this is a check of the rules only.
         static void NetLastTick()
