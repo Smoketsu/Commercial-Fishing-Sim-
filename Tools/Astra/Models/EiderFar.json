@@ -1,0 +1,15 @@
+{
+  "requests": [],
+  "what": "The light eider drake for the distance: body, LeftWing, RightWing and Sitting, 500 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished Eider, no Astra request.",
+  "made": "The light eider drake for the distance: body, LeftWing, RightWing and Sitting, 500 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished Eider, no Astra request.",
+  "tris": 510,
+  "stats": {
+    "triangles": 500,
+    "parts": {
+      "body": 160,
+      "LeftWing": 70,
+      "RightWing": 70,
+      "Sitting": 200
+    }
+  }
+}
