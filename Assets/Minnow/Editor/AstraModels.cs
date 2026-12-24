@@ -19,7 +19,7 @@ namespace Minnow.Editor
 
         // Models whose simple version (Tools/Quay/far_minnow.py) also casts the shadow of the detailed one. The number is the share of the
         // screen's height at which the two change places. Those versions differ by about 4 mm, under a pixel there: the mast at 16 m, the windlass at 9 m, the ring at 6 m.
-        static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
+        static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"HeronHelm",.35f},{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
 
         void OnPreprocessTexture()
         {
