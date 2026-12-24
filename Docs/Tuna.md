@@ -2,7 +2,7 @@
 
 A day trip in Gull Inlet on Tin Minnow. The crew baits the water, hooks one giant bluefin, follows it with the boat, and brings it aboard together. The gear comes with the boat, so there is nothing to buy.
 
-**Status:** scripts with two players caught, landed and packed a tuna in Unity in version 21. The fixes after that run have not run in Unity, and nobody has played it. The rod, the gaff and the tail rope have their own models. The fish and the harpoon are stand-ins until theirs are done. Every number marked trial is a first guess.
+**Status:** scripts with two players caught, landed and packed a tuna in Unity in version 21. The fixes after that run have not run in Unity, and nobody has played it. The fish, the rod, the gaff and the tail rope have their own models. The harpoon is a stand-in. Every number marked trial is a first guess.
 
 ## How to play it
 
@@ -149,13 +149,13 @@ Screen and network:
 | `RopeFingers(side, up, way)`, `HoldRope` | ShipView.cs | Which way fingers reach across the rope, and putting both hands of a crewmate round it |
 | `ahead` | SeaTrial.Squid.cs, `LineHands` | Where the body faces. On the rod, the rope and a pole it turns with the head, up to 90 degrees |
 | `thrown` | SeaTrial.Tuna.cs | The caption that waits until the harpoon lands |
-| `Heap(seed)`, `heaps`, `count` = 120 | TunaView.cs | A load of crushed ice on the fish, from the broken pieces of Ice Strait. `seed`: which of the two shapes. `count`: pieces in it |
+| `Heap(seed)`, `heaps`, `count` = 160 | TunaView.cs | A load of crushed ice on the fish, from the broken pieces of Ice Strait. `seed`: which of the two shapes. `count`: pieces in it, 160 |
 | `IceTray`, `loads`, `Tray`, `grips` | TunaView.cs | The fish tray filled with ice, one for each crew member, whether this player carries one, and where their hands hold it |
 | `TableAim`: `tuna`, `throws` | SeaTrial.Heron.cs | Turns the crosshair of whoever holds the harpoon into deck directions, for a boat that leans more than the camera and for short and tall players |
 | `Afloat(at)` | TunaView.cs | Puts the fish alongside at the drawn surface of the water |
 | `tray` | SeaTrial.Squid.cs, `LineHands` | This player's hands are on their tray of ice |
-| `LooseTuna` | BoatBuilder.cs | The stand-in fish: a painted mackerel, 6 times as long |
-| `MenuFish-Tuna.png` | Runtime/Resources | The picture on job slips, from the same mackerel |
+| `LooseTuna` | BoatBuilder.cs | The fish: the models `Bluefin` and `BluefinFar`, 2.4 m long, laid on their side by `FishBake.Still` |
+| `MenuFish-Tuna.png` | Runtime/Resources | The picture on job slips, from a painted mackerel |
 
 ## Limits
 
@@ -187,6 +187,7 @@ The harpooned fish and the one tied to the rail are checked too, for each eye he
 ## Still to see in Unity
 
 - **The tuna rod** bends under the fish, its line follows the rollers, and its reel is wound with the right hand while the left holds the foregrip. The butt stays inside the holder.
+- **The bluefin** lies on the deck and not in it, also packed, with the ice over its upper side. The tail rope holds it just before the tail fin.
 - **The gaff** stands beside the harpoon at the cabin's back wall, its hook up. In use its hook holds the head from above, and the pole is as long as the reach.
 - **The tail rope** lies ready inside the rail on both sides. The one on the fish's side is gone while the fish is tied.
 - **The harpoon flies** to the fish in about a third of a second, sticks in it, and the fish is then pulled in. A miss goes into the water and is pulled back.

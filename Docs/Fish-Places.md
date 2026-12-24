@@ -62,7 +62,7 @@ An older build cannot open a save that has pollock, Jonah crab, salmon or tuna i
 
 ## Drawing
 
-The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and distance (`FishBake.Astra`; `Whole` .6 is their length in metres). The Alaska pollock is still the painted species in `Assets/Minnow/Marine/Art`. `FishBake` cuts each into the three parts of a live mackerel when the scene is generated, so the same movements bend its tail. **Generate Sea Trial again**, or pollock look like mackerel. Jonah crab are their own model, `JonahCrab`, with `JonahCrabFar` for baskets and distance, in a newly generated scene. A female carries the king crab's eggs, made smaller. Still ordered: `AlaskaPollock` with a `Far` one, and `JonahCrabEggs`.
+The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and distance (`FishBake.Astra` holds the name and the length in metres of each such model). The Alaska pollock is still the painted species in `Assets/Minnow/Marine/Art`. `FishBake` cuts each into the three parts of a live mackerel when the scene is generated, so the same movements bend its tail. **Generate Sea Trial again**, or pollock look like mackerel. Jonah crab are their own model, `JonahCrab`, with `JonahCrabFar` for baskets and distance, in a newly generated scene. A female carries the king crab's eggs, made smaller. Still ordered: `AlaskaPollock` with a `Far` one, and `JonahCrabEggs`.
 
 ## Names and values
 
