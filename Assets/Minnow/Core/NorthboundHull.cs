@@ -82,6 +82,8 @@ namespace Minnow
             Slab("House aft starboard",.6f,3.5f,1.2f,1.35f,0,6),
             Slab("House front port",-2.75f,-.5f,10.1f,10.35f,0,6),
             Slab("House front starboard",.5f,3.5f,10.1f,10.35f,0,6),
+            Slab("Bridge aft wall",-.6f,.6f,1.2f,1.35f,2.8f,6),    // Above the doors.
+            Slab("Bridge front wall",-.5f,.5f,10.1f,10.35f,2.8f,6),
             Slab("House roof",-2.75f,3.5f,1.2f,10.35f,6,9),
             Slab("Bridge deck",-1.05f,3.5f,1.2f,10.35f,2.8f,3.1f),
             Slab("Pot rack",-2.2f,2.2f,11.6f,16,0,2.2f),

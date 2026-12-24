@@ -122,6 +122,41 @@ namespace Minnow
             }
         });
 
+        // Lets a tote go from a crew member's hands and follows it until it rests. at: their feet. yaw: where they face, degrees.
+        // act: drop or throw. Fails when it never rests, or rests where nobody at all can pick it up.
+        static Tote LetGo(List<V> floor,V at,float yaw,ToteAction act,string what)
+        {
+            var still=Ship(V.Zero);
+            var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=at,Yaw=yaw};
+            var tote=new Tote{Mode=ToteMode.Held,Owner=1,Revision=1,Point=Tote.Hand(s,0)};
+            Check(tote.Request(act,1,s,still,0,default),"lets go of the tote");
+            for(int t=0;t<1500 && tote.Mode==ToteMode.Flight;t++)tote.Step(still,still,sea,0);
+            string where=what+" "+at+" yaw "+yaw+" "+act+", now "+(tote.Mode==ToteMode.Deck?tote.Point:still.Local(tote.Point));
+            Check(tote.Mode!=ToteMode.Flight,"tote hangs in the air from "+where);
+            for(int t=0;t<300 && tote.Mode==ToteMode.Deck;t++)tote.Step(still,still,sea,0);
+            if(tote.Mode==ToteMode.Deck)Check(floor.Any(p=>
+            {
+                var d=tote.Point-p; // From the picker's feet to the tote.
+                if(d.Y<0 || d.Y>2.1f || d.X*d.X+d.Z*d.Z>1.6f*1.6f)return false;
+                s.Pos=p;s.Yaw=MathF.Atan2(d.X,d.Z)*180/MathF.PI;
+                return tote.CanTake(s,0,default);
+            }),"nobody can pick up the tote from "+where);
+            return tote;
+        }
+
+        // A tote let go right beside a fitting used to start inside its block and hang there for good.
+        static void NorthboundTote()=>OnNorthbound(()=>
+        {
+            var floor=NorthboundFloor();
+            for(float yaw=0;yaw<360;yaw+=22.5f)foreach(var act in new[]{ToteAction.Drop,ToteAction.Throw})
+            {
+                LetGo(floor,NorthboundHull.Intake,yaw,act,"the basket hatch");
+                LetGo(floor,new V(1.6f,0,23-NorthboundHull.Mid),yaw,act,"outside the basket hatch");
+                LetGo(floor,new V(3.925f,0,17.9f-NorthboundHull.Mid),yaw,act,"the hauler mast");
+                Check(LetGo(floor,floor.First(p=>p.Y==0 && p.Z>27-NorthboundHull.Mid),yaw,act,"the forecastle").Mode==ToteMode.Deck,"tote goes through the forecastle's side");
+            }
+        });
+
         // The Northbound with a crew. Station posts are reached by standing there, as the walk test proves is possible.
         sealed class CrabTrip
         {
