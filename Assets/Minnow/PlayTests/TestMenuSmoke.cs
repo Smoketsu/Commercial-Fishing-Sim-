@@ -305,6 +305,50 @@ namespace Minnow
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
+        // Starts Unity's profiler, or stops it and logs what the slowest recorded frame spent its time on. Editor only.
+        static void Record(bool on)
+        {
+#if UNITY_EDITOR
+            if(on)UnityEditorInternal.ProfilerDriver.ClearAllFrames();
+            UnityEditorInternal.ProfilerDriver.profileEditor=false;UnityEditorInternal.ProfilerDriver.enabled=on;
+            if(on)return;
+            const float least=30; // Shorter work is left out, milliseconds.
+            const int time=UnityEditor.Profiling.HierarchyFrameDataView.columnTotalTime;
+            // thread: 0 is the main one. Null when that frame or thread was not recorded.
+            UnityEditor.Profiling.HierarchyFrameDataView View(int frame,int thread)
+            {
+                var view=UnityEditorInternal.ProfilerDriver.GetHierarchyFrameDataView(frame,thread,
+                    UnityEditor.Profiling.HierarchyFrameDataView.ViewModes.MergeSamplesWithTheSameName,time,false);
+                if(view!=null && view.valid)return view;
+                view?.Dispose();return null;
+            }
+            int slow=-1;float worst=0; // The slowest frame and its length, milliseconds.
+            for(int i=UnityEditorInternal.ProfilerDriver.firstFrameIndex;i>=0 && i<=UnityEditorInternal.ProfilerDriver.lastFrameIndex;i++)
+                using(var view=View(i,0))if(view!=null && view.frameTimeMs>worst){worst=view.frameTimeMs;slow=i;}
+            var text=new System.Text.StringBuilder($"[SOUNDING] slowest frame {worst:0} ms");
+            for(int thread=0;slow>=0;thread++)
+                using(var view=View(slow,thread))
+                {
+                    if(view==null)break;
+                    if(view.threadName!="Main Thread" && view.threadName!="Render Thread")continue; // Workers mostly wait.
+                    text.Append("\n[SOUNDING] "+view.threadName);
+                    // item: one entry of the profiler's tree. depth: how far to indent it.
+                    void Walk(int item,int depth)
+                    {
+                        var inside=new List<int>();view.GetItemChildren(item,inside);
+                        foreach(int part in inside)
+                        {
+                            float ms=view.GetItemColumnDataAsSingle(part,time);
+                            if(ms<least)continue;
+                            text.Append($"\n[SOUNDING] {new string(' ',2*depth)}{ms:0} ms {view.GetItemName(part)}");
+                            Walk(part,depth+1);
+                        }
+                    }
+                    Walk(view.GetRootItemID(),1);
+                }
+            Debug.Log(text);
+#endif
+        }
         // The Sounding is closed in the game, so the test opens it for one signature.
         [UnityTest]
         public IEnumerator SailsToTheSounding()
@@ -329,12 +373,14 @@ namespace Minnow
                 while(!SoundingView.Ready && Time.realtimeSinceStartup-before<30)yield return null; // The coast is built out of sight meanwhile.
                 Assert.That(SoundingView.Ready,Is.True,"the coast is built before anybody sails");
                 Debug.Log($"[SOUNDING] ready after {Time.realtimeSinceStartup-before:0.00} s");
-                yield return new WaitForSecondsRealtime(1);
+                Record(true);yield return new WaitForSecondsRealtime(1);
                 before=Time.realtimeSinceStartup;
                 trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=company.Book.Revision,Seat=offer});
                 float ordered=Time.realtimeSinceStartup;yield return null; // When the order was carried out, and after the next frame, seconds.
                 float first=Time.realtimeSinceStartup;yield return null;
                 Debug.Log($"[SOUNDING] departure took {Time.realtimeSinceStartup-before:0.00} s: order {ordered-before:0.00}, first frame {first-ordered:0.00}, second {Time.realtimeSinceStartup-first:0.00}");
+                for(int i=0;i<5;i++)yield return null; // The profiler hands a frame over a little later.
+                Record(false);
                 yield return new WaitForSecondsRealtime(2);
                 Assert.That(Region.Now.Id,Is.EqualTo(RegionId.TheSounding));
                 var coast=GameObject.Find("The Sounding");

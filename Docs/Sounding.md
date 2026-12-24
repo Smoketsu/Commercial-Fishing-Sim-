@@ -49,7 +49,7 @@ Where the scenery stands is in [SoundingPlan.cs](../Assets/Minnow/Core/SoundingP
 | `House.Name`, `Tall`, `A` to `D` | A building: real name, height to the eaves (mostly a guess) and its four corners |
 | `Houses` | The mapped buildings around the harbor |
 
-The land around the water is [SoundingLand.cs](../Assets/Minnow/Core/SoundingLand.cs): 188,400 triangles and 7 surfaces. `Canopy` covers the forested slopes with about one spruce to every 200 m² (`room`). About half the walls of the homes have one lit window (`lit`), and so do about a third of the windows in the harbor buildings. [land.py](../Tools/Seward/land.py) writes its tables, `SoundingLand.Data.cs`, from the USGS survey and open elevation tiles. The tiles hold false towers on the bay and in the valley, which the script removes. The home places are mapped where the map has them and guessed along the real streets elsewhere. Home colors, home heights and single trees are guesses. The kind of ground follows height and steepness.
+The land around the water is [SoundingLand.cs](../Assets/Minnow/Core/SoundingLand.cs): 216,424 triangles and 7 surfaces. `Canopy` covers the forested slopes with about one spruce to every 130 m² (`room`). About half the walls of the homes have one lit window (`lit`), and so do about a third of the windows in the harbor buildings. [land.py](../Tools/Seward/land.py) writes its tables, `SoundingLand.Data.cs`, from the USGS survey and open elevation tiles. The tiles hold false towers on the bay and in the valley, which the script removes. The home places are mapped where the map has them and guessed along the real streets elsewhere. Home colors, home heights and single trees are guesses. The kind of ground follows height and steepness.
 
 | Name | Meaning |
 | --- | --- |
