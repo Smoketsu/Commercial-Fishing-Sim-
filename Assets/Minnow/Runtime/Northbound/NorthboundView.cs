@@ -22,6 +22,7 @@ namespace Minnow
         public readonly NorthboundDents Dents; // Bends and scrapes her hull where she was hit.
         public readonly Transform Root;   // Everything of hers. Switched off while another boat sails.
         public readonly List<Renderer> Charts=new List<Renderer>(); // Glass of her chart screens: on the dash, and over the windows with the detailed bridge. Their own picture is a fixed drawing of another place, so SeaTrial.ShowBridgeChart covers it or hides the glass.
+        public readonly GameObject Openings; // Unseen walls around her rooms that let the sea show through doors and windows. On only while the view's exclusion sheet is.
         readonly Transform model;         // Same axes, but measured forward from the transom like the R6 files.
         readonly GameObject potRig;       // The pot, its lines and the hook. Off while the rail is clear.
         readonly NorthboundPotTrial pot;
@@ -43,6 +44,7 @@ namespace Minnow
         readonly Renderer ringLook;
         readonly Material free,hurt;      // Colours of that ring.
         readonly Mesh circle;             // Shape of the ring.
+        readonly Mesh around;             // Shape of Openings.
         readonly List<Material> paints=new List<Material>();
         readonly Material source;         // Plain painted metal that every colour here is copied from.
         CrabHaulHost.Pose from,to,shown;  // Pot pose at the last packet, in the newest packet, and on screen.
@@ -74,6 +76,22 @@ namespace Minnow
             t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=paint;
             return t;
         }
+        // Four upright walls around each box, without floor or roof, so that a look down a stairwell stays dry.
+        // boxes: least and most x, least and most z, least and most y of each, model metres.
+        static Mesh Around(float[,] boxes)
+        {
+            var points=new List<Vector3>();var corners=new List<int>(); // Corners of the walls, and four of them to each wall.
+            for(int b=0;b<boxes.GetLength(0);b++)
+            {
+                int first=points.Count; // First point of this box. Even points are at the bottom.
+                for(int i=0;i<4;i++) // Once around it.
+                    for(int top=4;top<6;top++)points.Add(new Vector3(boxes[b,i==1 || i==2?1:0],boxes[b,top],boxes[b,i<2?2:3]));
+                for(int i=0;i<8;i+=2)corners.AddRange(new[]{first+i,first+i+1,first+(i+3)%8,first+(i+2)%8});
+            }
+            var mesh=new Mesh{name="Around her rooms"};
+            mesh.SetVertices(points);mesh.SetIndices(corners,MeshTopology.Quads,0);
+            return mesh;
+        }
         // Bottom of a basket in live well i, model metres. The well comes from Stations.json. The model's water is at -1.73,
         // so the crab are under it and the basket's rim shows.
         static Vector3 Seat(int i)=>new Vector3(i<2?-2.14f:2.14f,-2,i%2==0?16.91f:18.83f);
@@ -100,6 +118,10 @@ namespace Minnow
                 lead.useWorldSpace=false;lead.startWidth=lead.endWidth=.022f;lead.numCornerVertices=2;lead.sharedMaterial=Paint(new Color(.42f,.27f,.14f));
                 lead.positionCount=NorthboundFit.Lead.Length;lead.SetPositions(NorthboundFit.Lead);
             }
+            var clear=new Material(Resources.Load<Shader>("Northbound/SeaThroughOpenings")){name="Sea through openings"};paints.Add(clear);
+            Openings=Solid("Sea through openings",around=Around(NorthboundHull.SeaWalls),clear,Vector3.zero).gameObject;
+            Openings.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            Openings.SetActive(false);
             Dents=new NorthboundDents(model);
             table=new NorthboundSetter(model,Paint,false,gear.AddGear);
             potRig=Node(model,"Pot at the rail",Vector3.zero).gameObject;
@@ -369,7 +391,7 @@ namespace Minnow
             if(Root)Object.Destroy(Root.gameObject);
             foreach(var m in paints)Object.Destroy(m);
             foreach(var m in cut)Object.Destroy(m);
-            Object.Destroy(circle);
+            Object.Destroy(circle);Object.Destroy(around);
         }
     }
 }

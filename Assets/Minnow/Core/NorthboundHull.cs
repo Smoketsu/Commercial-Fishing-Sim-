@@ -156,6 +156,14 @@ namespace Minnow
         public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
         public static bool InHold(V p)=>p.Y<-.2f && MathF.Abs(p.X)<3.6f && p.Z>1-Mid && p.Z<31-Mid;
         public static bool Indoors(V p)=>InHold(p) || House(p) || Bow(p) && p.Y<1.9f;
+        // Is an eye at p inside a closed room above the main deck: the house, her bridge or the forecastle?
+        // Each limit lies between the room's inner face and SeaWalls, so that the eye is always inside those walls.
+        public static bool Room(V p)=>
+            p.X>-2.7f && p.X<3.45f && p.Z>1.3f-Mid && p.Z<10.05f-Mid && p.Y>-.2f && p.Y<5.9f ||
+            p.Z>26.5f-Mid && p.Y>-.2f && p.Y<2.3f && Supported(p);
+        // Walls just outside those rooms, model metres: port, starboard, aft, forward, bottom and top of each.
+        // They pass outside every wall, window and porthole, and the bottom is just under the main deck.
+        public static readonly float[,] SeaWalls={{-2.95f,3.7f,.95f,10.4f,-.05f,6.2f},{-4.95f,4.95f,26,34.2f,-.05f,2.5f}};
         // Can a person not stand or fly with their feet at p?
         public static bool Stops(V p)
         {
