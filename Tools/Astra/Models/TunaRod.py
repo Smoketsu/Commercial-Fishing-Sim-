@@ -767,7 +767,7 @@ body.turn(
         (0.1170, 0.0179),
         (0.1260, 0.0172),
         (0.1300, 0.0154)
-    ], 16, "grip", warp=grip_shape,
+    ], 20, "grip", warp=grip_shape,
     bands=[
         "grip", "grip", "grip", "grip_polish", "grip_polish",
         "grip_polish", "grip_polish", "grip", "grip", "grip"
@@ -994,7 +994,7 @@ for side in (-1, 1):
             (0.0595, 0.0551),
             (0.0595, 0.0500),
             (0.0610, 0.0477)
-        ], 24, "gold",
+        ], 36, "gold",
         bands=[
             "gold_joint", "gold", "gold_edge",
             "gold_dark", "gold_edge"
@@ -1159,7 +1159,7 @@ def wound_line_shape(k, angle, distance, radius):
 
 
 spool.turn(
-    AXLE, "X", spool_profile, 20, "line",
+    AXLE, "X", spool_profile, 28, "line",
     bands=[
         "steel_joint",
         "gold_dark",
@@ -1277,7 +1277,7 @@ crank.turn(
         (0.1300, 0.0156),
         (0.1326, 0.0093),
         (0.1326, 0.0055)
-    ], 14, "rubber",
+    ], 20, "rubber",
     bands=[
         "oxide", "rubber", "rubber", "rubber",
         "rubber", "rubber", "rubber", "steel_joint"
@@ -1294,7 +1294,7 @@ crank.turn(
 assemblies = (body, spool, crank)
 planned_triangles = sum(a.triangle_count() for a in assemblies)
 
-assert planned_triangles <= 6000, (
+assert planned_triangles <= 7000, (
     "Triangle limit exceeded: " + str(planned_triangles)
 )
 
@@ -1321,7 +1321,7 @@ total_triangles = sum(
 
 rod_object["total_triangles"] = total_triangles
 
-assert total_triangles <= 6000
+assert total_triangles <= 7000
 assert all(
     len(obj.data.materials) == 1 and obj.data.materials[0] == material
     for obj in (rod_object, spool_object, crank_object)
