@@ -5,7 +5,9 @@ import random
 from mathutils import Vector
 
 # HeronGantry
-# Ship coordinates, metres. The deck datum and the original ship origin are retained.
+# Fixed ship coordinates in metres.
+# Port folding net crane and independent starboard exhaust stack.
+# Both assemblies belong to one static mesh and one bake material.
 
 SEED = 184603
 random.seed(SEED)
@@ -18,7 +20,7 @@ PI = math.pi
 TAU = 2.0 * PI
 LIMIT = 30000
 
-# Linear base colour, metallic, roughness, painted-surface wear response.
+# Linear colour, metallic, roughness, susceptibility to paint loss.
 BUFF = ((0.330, 0.188, 0.084), 0.035, 0.505, 1.00)
 BUFF_L = ((0.380, 0.228, 0.111), 0.030, 0.510, 0.93)
 BUFF_D = ((0.258, 0.139, 0.061), 0.045, 0.535, 1.10)
@@ -29,6 +31,10 @@ BRIGHT = ((0.389, 0.424, 0.435), 0.94, 0.205, 0.00)
 CHROME = ((0.497, 0.530, 0.543), 0.975, 0.135, 0.00)
 WIRE = ((0.238, 0.256, 0.249), 0.91, 0.280, 0.00)
 GALV = ((0.226, 0.242, 0.237), 0.77, 0.370, 0.00)
+SHIELD = ((0.265, 0.259, 0.222), 0.69, 0.445, 0.00)
+LAGGING = ((0.155, 0.150, 0.127), 0.31, 0.635, 0.00)
+HOT_STEEL = ((0.123, 0.116, 0.098), 0.73, 0.480, 0.00)
+SOOT = ((0.014, 0.013, 0.011), 0.06, 0.820, 0.00)
 RUBBER = ((0.012, 0.016, 0.017), 0.015, 0.575, 0.00)
 HOSE = ((0.018, 0.022, 0.021), 0.025, 0.485, 0.00)
 GASKET = ((0.009, 0.011, 0.012), 0.010, 0.645, 0.00)
@@ -36,62 +42,67 @@ BRONZE = ((0.235, 0.136, 0.047), 0.73, 0.365, 0.00)
 GLASS = ((0.180, 0.214, 0.205), 0.125, 0.315, 0.00)
 LAMP = ((0.112, 0.126, 0.119), 0.550, 0.435, 0.00)
 
+
 # ---------------------------------------------------------------------------
-# One bakeable surface. All spatial texture fields use the ship's coordinates.
-# The mesh carries fabrication data in addition to the requested detail field.
+# A single Principled surface, driven by object-space procedural weathering.
 # ---------------------------------------------------------------------------
 
 def make_material():
     mat = bpy.data.materials.new("HeronGantry_AtlanticService")
     mat.use_nodes = True
     mat.diffuse_color = (*BUFF[0], 1.0)
+
     nt = mat.node_tree
     nt.nodes.clear()
     nodes = nt.nodes
     links = nt.links
 
-    def node(kind, name, x, y):
+    lanes = {}
+
+    def node(kind, name, column=0):
         n = nodes.new(kind)
         n.name = name
         n.label = name
-        n.location = (x, y)
+        row = lanes.get(column, 0)
+        lanes[column] = row + 1
+        n.location = (-3250 + 225 * column, 1200 - 225 * row)
         return n
 
     def plug(socket, value):
-        if isinstance(value, (float, int)):
+        if isinstance(value, (int, float)):
             socket.default_value = float(value)
-        elif isinstance(value, (tuple, list)):
+        elif isinstance(value, (list, tuple)):
             socket.default_value = value
         else:
             links.new(value, socket)
 
-    def calc(op, a, b, x, y, name=None, clamp=False):
-        n = node("ShaderNodeMath", name or op, x, y)
+    def calc(op, a, b=0.0, col=4, label=None, clamp=False):
+        n = node("ShaderNodeMath", label or op, col)
         n.operation = op
         plug(n.inputs[0], a)
         plug(n.inputs[1], b)
         n.use_clamp = clamp
         return n.outputs[0]
 
-    def add(a, b, x, y):
-        return calc("ADD", a, b, x, y)
+    def add(a, b, col=5):
+        return calc('ADD', a, b, col)
 
-    def sub(a, b, x, y):
-        return calc("SUBTRACT", a, b, x, y)
+    def sub(a, b, col=5):
+        return calc('SUBTRACT', a, b, col)
 
-    def mul(a, b, x, y):
-        return calc("MULTIPLY", a, b, x, y)
+    def mul(a, b, col=5):
+        return calc('MULTIPLY', a, b, col)
 
-    def minimum(a, b, x, y):
-        return calc("MINIMUM", a, b, x, y)
+    def mn(a, b, col=5):
+        return calc('MINIMUM', a, b, col)
 
-    def maximum(a, b, x, y):
-        return calc("MAXIMUM", a, b, x, y)
+    def mx(a, b, col=5):
+        return calc('MAXIMUM', a, b, col)
 
-    def remap(a, lo, hi, x, y, name):
-        n = node("ShaderNodeMapRange", name, x, y)
-        n.clamp = True
+    def remap(a, lo, hi, label, col=5):
+        n = node("ShaderNodeMapRange", label, col)
         n.interpolation_type = 'SMOOTHERSTEP'
+        n.clamp = True
         plug(n.inputs["Value"], a)
         n.inputs["From Min"].default_value = lo
         n.inputs["From Max"].default_value = hi
@@ -99,178 +110,237 @@ def make_material():
         n.inputs["To Max"].default_value = 1.0
         return n.outputs["Result"]
 
-    def mix(f, a, b, x, y, name):
-        n = node("ShaderNodeMixRGB", name, x, y)
-        n.blend_type = 'MIX'
+    def mix(f, a, b, label, col=8, blend='MIX'):
+        n = node("ShaderNodeMixRGB", label, col)
+        n.blend_type = blend
         plug(n.inputs[0], f)
         plug(n.inputs[1], a)
         plug(n.inputs[2], b)
         return n.outputs[0]
 
-    def tint(a, b, x, y, name):
-        n = node("ShaderNodeMixRGB", name, x, y)
-        n.blend_type = 'MULTIPLY'
-        n.inputs[0].default_value = 1.0
-        plug(n.inputs[1], a)
-        plug(n.inputs[2], b)
-        return n.outputs[0]
+    def tint(a, b, label, col=8):
+        return mix(1.0, a, b, label, col, 'MULTIPLY')
 
-    def attr(name, x, y):
-        n = node("ShaderNodeAttribute", name, x, y)
+    def attr(name):
+        n = node("ShaderNodeAttribute", name, 0)
         n.attribute_type = 'GEOMETRY'
         n.attribute_name = name
         return n
 
-    def split(a, x, y, name):
-        n = node("ShaderNodeSeparateXYZ", name, x, y)
+    def split(a, label, col=1):
+        n = node("ShaderNodeSeparateXYZ", label, col)
         plug(n.inputs[0], a)
         return n.outputs[0], n.outputs[1], n.outputs[2]
 
-    def scale_vector(a, xyz, x, y):
-        n = node("ShaderNodeVectorMath", "Directional grain", x, y)
+    def stretch(a, xyz, label):
+        n = node("ShaderNodeVectorMath", label, 1)
         n.operation = 'MULTIPLY'
         plug(n.inputs[0], a)
         n.inputs[1].default_value = xyz
         return n.outputs[0]
 
-    def noise(a, scale, detail, rough, distortion, x, y, name):
-        n = node("ShaderNodeTexNoise", name, x, y)
+    def noise(co, scale, detail, rough, distortion, name, col=2):
+        n = node("ShaderNodeTexNoise", name, col)
         n.noise_dimensions = '3D'
-        plug(n.inputs["Vector"], a)
+        plug(n.inputs["Vector"], co)
         n.inputs["Scale"].default_value = scale
         n.inputs["Detail"].default_value = detail
         n.inputs["Roughness"].default_value = rough
         n.inputs["Distortion"].default_value = distortion
         return n.outputs["Fac"]
 
-    tex = node("ShaderNodeTexCoord", "Ship coordinates", -2600, 720)
+    tex = node("ShaderNodeTexCoord", "Ship coordinates", 0)
     co = tex.outputs["Object"]
-    px, py, pz = split(co, -2360, 1070, "Deck datum")
-    coat = attr("coat", -2400, 1520)
-    specification = attr("finish", -2400, 1340)
+    px, py, pz = split(co, "Ship datum")
+
+    coat = attr("coat")
+    finish = attr("finish")
+    edges = attr("margins")
+    service = attr("service")
+
     metallic, roughness, paint = split(
-        specification.outputs["Vector"], -2160, 1360, "Surface specification"
+        finish.outputs["Vector"], "Fabrication finish"
     )
-    edges = attr("margins", -2420, -650)
-    e0, e1, e2 = split(edges.outputs["Vector"], -2190, -630, "Plate margins")
+    e0, e1, e2 = split(edges.outputs["Vector"], "Metric edge distances")
     e3 = edges.outputs["Alpha"]
-    near_edge = minimum(
-        minimum(e0, e1, -1970, -570),
-        minimum(e2, e3, -1970, -750),
-        -1760, -650
+    oil_weight, soot_weight, polish_weight = split(
+        service.outputs["Vector"], "Local service exposure"
     )
 
-    broad = noise(co, 1.36, 4.3, 0.65, 0.24, -2160, 850, "Repainted areas")
-    mottled = noise(co, 8.7, 5.0, 0.68, 0.21, -2160, 600, "Oxidation")
-    pitting = noise(co, 47.0, 4.0, 0.72, 0.12, -2160, 350, "Pitting")
-    grain = noise(co, 276.0, 2.3, 0.65, 0.06, -2160, 100, "Paint tooth")
-    vertical_co = scale_vector(co, (9.8, 9.8, 0.72), -2410, -120)
-    streak = noise(vertical_co, 3.1, 4.0, 0.63, 0.24,
-                   -2160, -150, "Rain and oxide runs")
-    scratch_co = scale_vector(co, (0.32, 3.7, 12.0), -2410, -370)
-    scratches = noise(scratch_co, 24.0, 2.4, 0.62, 0.09,
-                      -2160, -390, "Fine abrasion")
+    near_edge = mn(mn(e0, e1, 2), mn(e2, e3, 2), 3)
 
-    deck_dirt = sub(1.0, remap(pz, 0.07, 1.14, -1950, 1090,
-                                "Splash zone"), -1740, 1090)
-    patch = remap(broad, 0.39, 0.67, -1870, 890, "Chalked repairs")
-    patina = mix(patch, (0.83, 0.84, 0.82, 1),
-                 (1.12, 1.10, 1.055, 1), -1640, 875, "Old paint variation")
-    base = tint(coat.outputs["Color"], patina, -1380, 1040, "Uneven coats")
-    variation = mix(mottled, (0.81, 0.83, 0.81, 1),
-                    (1.15, 1.14, 1.12, 1), -1620, 665, "Surface bloom")
-    base = tint(base, variation, -1160, 1030, "Service finish")
+    broad = noise(co, 1.36, 4.3, 0.65, 0.24, "Old repairs")
+    mottled = noise(co, 8.7, 5.0, 0.68, 0.21, "Oxidation islands")
+    pitting = noise(co, 47.0, 4.0, 0.72, 0.12, "Pitted coating")
+    grain = noise(co, 276.0, 2.3, 0.65, 0.06, "Paint tooth")
+    fine = noise(co, 117.0, 3.1, 0.68, 0.12, "Salt crystals")
 
-    edge_width = add(
-        0.0026, mul(pitting, 0.014, -1730, -370), -1500, -350
+    rain_co = stretch(co, (9.8, 9.8, 0.72), "Vertical runoff")
+    streak = noise(rain_co, 3.1, 4.0, 0.63, 0.24, "Rain and oxide runs")
+    scratch_co = stretch(co, (0.32, 3.7, 12.0), "Dragged abrasion")
+    scratches = noise(scratch_co, 24.0, 2.4, 0.62, 0.09, "Fine scratches")
+
+    deck_dirt = sub(
+        1.0, remap(pz, 0.07, 1.14, "Deck splash zone", 3), 4
     )
-    edge_ratio = calc("DIVIDE", near_edge, edge_width, -1270, -490)
-    edge_mask = sub(1.0, remap(edge_ratio, 0.12, 1.22, -1050, -490,
-                               "Worn arrises"), -830, -490)
-    edge_mask = mul(edge_mask, paint, -610, -490)
-    chip_field = add(mul(mottled, 0.55, -1510, 410),
-                     mul(pitting, 0.45, -1510, 265), -1270, 375)
-    chip_islands = remap(chip_field, 0.675, 0.805, -1040, 350,
-                         "Isolated paint loss")
-    edge_chips = mul(edge_mask, remap(pitting, 0.285, 0.605, -820, -270,
-                                      "Broken edges"), -380, -330)
-    loss = maximum(mul(chip_islands, paint, -600, 300),
-                   edge_chips, -150, 160)
-
-    rust_field = add(mul(mottled, 0.54, -1440, 65),
-                     mul(streak, 0.46, -1440, -105), -1200, 10)
-    rust_field = add(rust_field, mul(deck_dirt, 0.105, -1460, 1280),
-                     -925, 40)
-    oxide = remap(rust_field, 0.505, 0.735, -670, 30, "Steel oxidation")
-    oxide_col = mix(pitting, (0.055, 0.017, 0.006, 1),
-                    (0.257, 0.078, 0.020, 1), -420, 10, "Oxide depth")
-    raw_steel = mix(grain, (0.133, 0.145, 0.147, 1),
-                    (0.385, 0.406, 0.405, 1), -420, -150, "Chafed steel")
-    exposed = mix(oxide, raw_steel, oxide_col, -160, -70, "Exposed substrate")
-    undercoat_mask = mul(
-        paint, remap(chip_field, 0.627, 0.711, -790, 515,
-                     "Primer showing"), -565, 505
+    patch = remap(broad, 0.39, 0.67, "Chalked repairs", 3)
+    patina = mix(
+        patch, (0.83, 0.84, 0.82, 1),
+        (1.12, 1.10, 1.055, 1), "Uneven paint coats", 4
     )
-    base = mix(undercoat_mask, base, (0.185, 0.067, 0.034, 1),
-               -325, 930, "Red oxide primer")
-    base = mix(loss, base, exposed, 40, 915, "Edge and impact wear")
+    base = tint(coat.outputs["Color"], patina, "Original finish", 5)
+    variation = mix(
+        mottled, (0.81, 0.83, 0.81, 1),
+        (1.15, 1.14, 1.12, 1), "Marine bloom", 4
+    )
+    base = tint(base, variation, "Weathered finish", 6)
 
-    run_mask = remap(streak, 0.60, 0.755, -1150, -860, "Rust streaks")
-    run_mask = mul(run_mask, remap(mottled, 0.425, 0.655, -1150, -1030,
-                                   "Run origins"), -900, -860)
-    run_mask = mul(run_mask, mul(paint, 0.39, -870, -1130), -600, -875)
-    base = mix(run_mask, base, (0.118, 0.037, 0.012, 1),
-               290, 900, "Washed-down rust")
-    salt_field = add(mul(broad, 0.41, -940, 750),
-                     mul(pitting, 0.59, -930, 620), -700, 735)
-    salt = remap(salt_field, 0.585, 0.745, -445, 725, "Salt residue")
-    salt = mul(salt, add(0.045, mul(paint, 0.16, -230, 620),
-                         -10, 635), 210, 650)
-    base = mix(salt, base, (0.535, 0.514, 0.414, 1),
-               540, 900, "Salt bloom")
-    dirt = mul(deck_dirt, remap(broad, 0.235, 0.70, 80, 1270,
-                                "Boot and bilge dirt"), 320, 1300)
-    dirt = mul(dirt, 0.49, 550, 1260)
-    base = mix(dirt, base, (0.026, 0.027, 0.018, 1),
-               790, 900, "Deck grime")
+    edge_width = add(0.0028, mul(pitting, 0.015, 3), 4)
+    edge_ratio = calc('DIVIDE', near_edge, edge_width, 5)
+    edge_mask = sub(
+        1.0, remap(edge_ratio, 0.12, 1.22, "Worn arrises", 6), 7
+    )
+    edge_mask = mul(edge_mask, paint, 8)
 
-    exposed_metal = mul(sub(1.0, oxide, 70, -130), 0.92, 310, -125)
-    met = add(mul(metallic, sub(1.0, loss, 90, 100), 340, 135),
-              mul(exposed_metal, loss, 535, -90), 770, 90)
-    met = mul(met, sub(1.0, salt, 555, 160), 990, 110)
+    chip_field = add(
+        mul(mottled, 0.55, 3), mul(pitting, 0.45, 3), 4
+    )
+    islands = remap(chip_field, 0.662, 0.790, "Impact chips", 5)
+    edge_chips = mul(
+        edge_mask, remap(pitting, 0.285, 0.605, "Broken edges", 5), 9
+    )
+    loss = mn(mx(mul(islands, paint, 6), edge_chips, 10), 1.0, 11)
 
-    rough_delta = mul(sub(mottled, 0.5, 15, 420), 0.245, 245, 445)
-    rough = add(roughness, rough_delta, 480, 450)
-    rough = add(rough, mul(oxide, mul(loss, 0.17, 280, 270),
-                           500, 285), 730, 440)
-    wet = remap(broad, 0.22, 0.49, 260, -350, "Dry versus wet film")
-    wet = mul(sub(1.0, wet, 495, -320), 0.09, 740, -315)
-    rough = sub(rough, wet, 990, 440)
-    rough = maximum(rough, 0.105, 1220, 430)
+    rust_field = add(
+        mul(mottled, 0.54, 3), mul(streak, 0.46, 3), 4
+    )
+    rust_field = add(rust_field, mul(deck_dirt, 0.105, 5), 6)
+    oxide = remap(rust_field, 0.505, 0.735, "Steel oxidation", 7)
 
-    fine_relief = add(mul(grain, 0.47, -200, -670),
-                      mul(pitting, 0.33, -200, -820), 50, -695)
-    scratch_mask = remap(scratches, 0.665, 0.80, -430, -1080,
-                         "Dragged scratches")
-    fine_relief = sub(fine_relief, mul(scratch_mask, 0.19, 40, -985),
-                      290, -700)
-    fine_relief = sub(fine_relief, mul(loss, 0.49, 285, -865),
-                      530, -700)
-    weld_dist = sub(near_edge, 0.0048, 35, -1260)
-    weld_dist = calc("ABSOLUTE", weld_dist, 0.0, 265, -1260)
-    weld = sub(1.0, remap(weld_dist, 0.0003, 0.0034, 505, -1240,
-                          "Fine weld toes"), 750, -1230)
-    weld = mul(weld, mul(paint, 0.18, 490, -1060), 975, -1110)
-    fine_relief = add(fine_relief, weld, 1000, -700)
-    bump = node("ShaderNodeBump", "Coating and steel microrelief", 1260, -520)
+    oxide_col = mix(
+        pitting, (0.055, 0.017, 0.006, 1),
+        (0.257, 0.078, 0.020, 1), "Deep and fresh oxide", 7
+    )
+    raw_steel = mix(
+        grain, (0.133, 0.145, 0.147, 1),
+        (0.385, 0.406, 0.405, 1), "Chafed steel", 7
+    )
+    exposed = mix(oxide, raw_steel, oxide_col, "Exposed substrate", 8)
+
+    primer = mul(
+        paint, remap(chip_field, 0.620, 0.706, "Exposed primer", 5), 6
+    )
+    base = mix(
+        primer, base, (0.185, 0.067, 0.034, 1),
+        "Red oxide undercoat", 9
+    )
+    base = mix(loss, base, exposed, "Paint loss", 12)
+
+    runoff = remap(streak, 0.595, 0.755, "Rust streaks", 5)
+    runoff = mul(
+        runoff, remap(mottled, 0.425, 0.655, "Run origins", 5), 6
+    )
+    runoff = mul(runoff, mul(paint, 0.40, 6), 7)
+    base = mix(
+        runoff, base, (0.118, 0.037, 0.012, 1),
+        "Washed-down rust", 13
+    )
+
+    salt_field = add(mul(broad, 0.41, 4), mul(fine, 0.59, 4), 5)
+    salt = remap(salt_field, 0.585, 0.745, "Salt residue", 6)
+    salt = mul(salt, add(0.035, mul(paint, 0.17, 7), 8), 9)
+    base = mix(
+        salt, base, (0.535, 0.514, 0.414, 1), "Salt bloom", 14
+    )
+
+    dirt = mul(
+        deck_dirt, remap(broad, 0.235, 0.70, "Boot and bilge dirt", 5), 6
+    )
+    dirt = mul(dirt, 0.49, 7)
+    base = mix(
+        dirt, base, (0.026, 0.027, 0.018, 1), "Deck grime", 15
+    )
+
+    oily = mul(
+        oil_weight, remap(mottled, 0.29, 0.70, "Hydraulic oil deposits", 5), 6
+    )
+    oily = mul(oily, 0.56, 7)
+    base = mix(
+        oily, base, (0.029, 0.024, 0.015, 1),
+        "Grease at bearings and glands", 16
+    )
+
+    polished = mul(
+        polish_weight,
+        remap(scratches, 0.31, 0.75, "Repeated wire contact", 5), 6
+    )
+    polished = mul(polished, 0.31, 7)
+    base = mix(
+        polished, base, (0.480, 0.503, 0.493, 1),
+        "Contact polish", 17
+    )
+
+    stack_side = sub(
+        1.0, remap(px, -2.90, -2.60, "Exhaust side", 3), 4
+    )
+    soot_height = remap(
+        add(pz, mul(sub(streak, 0.5, 3), 0.39, 4), 5),
+        4.16, 4.89, "Exhaust staining", 6
+    )
+    plume = mul(mul(stack_side, soot_height, 7), 0.61, 8)
+    carbon = mx(plume, soot_weight, 9)
+    carbon = mn(
+        mul(carbon, add(0.70, mul(pitting, 0.53, 8), 9), 10), 1.0, 11
+    )
+    base = mix(
+        carbon, base, (0.012, 0.012, 0.010, 1),
+        "Exhaust carbon", 18
+    )
+
+    exposed_metal = mul(sub(1.0, oxide, 8), 0.92, 9)
+    metal = add(
+        mul(metallic, sub(1.0, loss, 12), 13),
+        mul(exposed_metal, loss, 13), 14
+    )
+    metal = mul(metal, sub(1.0, salt, 10), 15)
+    metal = mul(metal, sub(1.0, mul(carbon, 0.88, 12), 13), 16)
+    metal = mul(metal, sub(1.0, mul(oily, 0.31, 10), 11), 17)
+
+    rough = add(
+        roughness, mul(sub(mottled, 0.5, 3), 0.245, 4), 5
+    )
+    rough = add(rough, mul(oxide, mul(loss, 0.17, 12), 13), 14)
+    wet = remap(broad, 0.22, 0.49, "Wet surface film", 5)
+    wet = mul(sub(1.0, wet, 6), 0.095, 7)
+    rough = sub(rough, wet, 15)
+    rough = sub(rough, mul(oily, 0.19, 9), 16)
+    rough = sub(rough, mul(polished, 0.15, 9), 17)
+    rough = add(rough, mul(carbon, 0.30, 12), 18)
+    rough = mn(mx(rough, 0.100, 19), 0.945, 20)
+
+    relief = add(mul(grain, 0.47, 4), mul(pitting, 0.33, 4), 5)
+    scratch_mask = remap(scratches, 0.665, 0.80, "Scuff relief", 5)
+    relief = sub(relief, mul(scratch_mask, 0.19, 6), 7)
+    relief = sub(relief, mul(loss, 0.49, 12), 13)
+    weld_dist = calc(
+        'ABSOLUTE', sub(near_edge, 0.0048, 4), 0.0, 5
+    )
+    weld = sub(
+        1.0, remap(weld_dist, 0.0003, 0.0034, "Fine weld toes", 6), 7
+    )
+    weld = mul(weld, mul(paint, 0.18, 7), 8)
+    relief = add(relief, weld, 14)
+    relief = add(relief, mul(carbon, mul(fine, 0.18, 8), 13), 15)
+
+    bump = node("ShaderNodeBump", "Coating and steel microrelief", 19)
     bump.inputs["Strength"].default_value = 0.36
     bump.inputs["Distance"].default_value = 0.0016
-    links.new(fine_relief, bump.inputs["Height"])
+    links.new(relief, bump.inputs["Height"])
 
-    bsdf = node("ShaderNodeBsdfPrincipled", "Marine finish", 1570, 790)
-    output = node("ShaderNodeOutputMaterial", "Surface", 1930, 790)
+    bsdf = node("ShaderNodeBsdfPrincipled", "Atlantic marine finish", 22)
+    output = node("ShaderNodeOutputMaterial", "Surface", 24)
     links.new(base, bsdf.inputs["Base Color"])
-    links.new(met, bsdf.inputs["Metallic"])
+    links.new(metal, bsdf.inputs["Metallic"])
     links.new(rough, bsdf.inputs["Roughness"])
     links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     links.new(bsdf.outputs["BSDF"], output.inputs["Surface"])
@@ -278,1188 +348,1825 @@ def make_material():
 
 
 # ---------------------------------------------------------------------------
-# Closed, independently fabricated solids, assembled directly into one mesh.
-# Every loop is wound around its positive extrusion axis.
+# Mesh construction. Each fabricated solid is closed independently.
 # ---------------------------------------------------------------------------
 
 verts = []
 faces = []
 fdata = []
-triangles = 0
 extras = []
+triangles = 0
 quality = 1.0
+
+NORMAL_SERVICE = (0.0, 0.0, 0.0)
+GREASY = (0.76, 0.0, 0.0)
+OILED = (0.40, 0.0, 0.0)
+POLISHED = (0.08, 0.0, 1.0)
+CARBON = (0.0, 0.92, 0.0)
+HEAT = (0.0, 0.225, 0.0)
+
 
 def point(p):
     verts.append(tuple(p))
     return len(verts) - 1
 
+
 def points(ps):
     return [point(p) for p in ps]
 
-def face(ids, finish, smooth=False, margin=0, detail=None):
+
+def face(ids, finish, smooth=False, margin=0,
+         detail=None, service=NORMAL_SERVICE):
     global triangles
     ids = tuple(ids)
     faces.append(ids)
-    fdata.append((finish, smooth, margin, detail))
+    fdata.append((finish, smooth, margin, detail, service))
     triangles += len(ids) - 2
+
 
 def frame(axis, preferred=None):
     d = V(axis).normalized()
     if preferred is None:
         preferred = X if abs(d.x) < 0.86 else Y
-    u = V(preferred) - d * d.dot(V(preferred))
-    if u.length_squared < 1.0e-10:
+    ref = V(preferred)
+    u = ref - d * d.dot(ref)
+    if u.length_squared < 1.0e-12:
         ref = Z if abs(d.z) < 0.90 else Y
         u = ref - d * d.dot(ref)
     u.normalize()
     return u, d.cross(u).normalized(), d
 
+
 def segments(n):
-    if n <= 8:
+    if n <= 6:
         return n
-    return max(8, int(round(n * quality / 2.0)) * 2)
+    minimum = 6 if n <= 10 else 8
+    if n >= 24:
+        minimum = 12
+    return max(minimum, int(round(n * quality / 2.0)) * 2)
 
-def bridge(a, b, finish, smooth=False, margin=0, detail=None, reverse=False):
-    count = len(a)
-    for i in range(count):
-        j = (i + 1) % count
+
+def bridge(a, b, finish, smooth=False, margin=0, detail=None,
+           reverse=False, service=NORMAL_SERVICE):
+    for i in range(len(a)):
+        j = (i + 1) % len(a)
         ids = (a[i], a[j], b[j], b[i])
-        face(ids[::-1] if reverse else ids, finish, smooth, margin, detail)
+        face(ids[::-1] if reverse else ids,
+             finish, smooth, margin, detail, service)
 
-def endcap(ring, finish, reverse=False, detail=None):
-    face(ring[::-1] if reverse else ring, finish, False, 0, detail)
 
-def circle(c, u, v, r, n, phase=0.0):
+def endcap(ring, finish, reverse=False, detail=None,
+           service=NORMAL_SERVICE):
+    face(ring[::-1] if reverse else ring,
+         finish, False, 0, detail, service)
+
+
+def circle(c, u, v, radius, n, phase=0.0):
     return points([
-        c + r * (u * math.cos(phase + TAU * i / n)
-                 + v * math.sin(phase + TAU * i / n))
-        for i in range(n)
+        c + radius * (
+            u * math.cos(phase + TAU * i / n) +
+            v * math.sin(phase + TAU * i / n)
+        ) for i in range(n)
     ])
 
+
 def turn(c, axis, profile, finish, n=16, bands=None,
-         preferred=None, phase=0.0, detail=None, fixed=False):
+         preferred=None, phase=0.0, detail=None, fixed=False,
+         service=NORMAL_SERVICE, band_service=None):
     c = V(c)
     u, v, d = frame(axis, preferred)
     n = n if fixed else segments(n)
-    rings = [circle(c + d * t, u, v, r, n, phase) for t, r in profile]
-    endcap(rings[0], finish, True, detail)
+    rings = [
+        circle(c + d * t, u, v, r, n, phase)
+        for t, r in profile
+    ]
+    endcap(rings[0], finish, True, detail, service)
     for i in range(len(rings) - 1):
         t0, r0 = profile[i]
         t1, r1 = profile[i + 1]
         material = bands.get(i, finish) if bands else finish
-        axial = abs(t1 - t0) > abs(r1 - r0) * 0.48
-        bridge(rings[i], rings[i + 1], material,
-               axial and n > 8, 2 if axial else 0, detail)
-    endcap(rings[-1], finish, False, detail)
+        exposure = band_service.get(i, service) if band_service else service
+        radial = abs(t1-t0) > abs(r1-r0) * 0.35
+        bridge(
+            rings[i], rings[i+1], material,
+            radial and n > 6, 2 if radial else 0,
+            detail, False, exposure
+        )
+    endcap(rings[-1], finish, False, detail, service)
 
-def rod(a, b, radius, finish, n=12, detail=None):
+
+def rod(a, b, radius, finish, n=12, detail=None,
+        service=NORMAL_SERVICE):
     a, b = V(a), V(b)
-    d = b - a
-    if d.length < 1.0e-6:
+    d = b-a
+    if d.length < 1.0e-7:
         return
-    turn(a, d, [(0.0, radius), (d.length, radius)],
-         finish, n, detail=detail)
+    turn(
+        a, d, [(0.0, radius), (d.length, radius)],
+        finish, n, detail=detail, service=service
+    )
 
-def drum(c, axis, radius, length, finish, n=16, bevel=0.0,
-         detail=None):
-    half = length * 0.5
+
+def drum(c, axis, radius, length, finish, n=16,
+         bevel=0.0, detail=None, service=NORMAL_SERVICE):
+    h = length * 0.5
     b = min(bevel, radius * 0.35, length * 0.32)
     if b > 0.0001:
-        profile = [(-half, radius - b), (-half + b, radius),
-                   (half - b, radius), (half, radius - b)]
+        profile = [
+            (-h, radius-b), (-h+b, radius),
+            (h-b, radius), (h, radius-b)
+        ]
     else:
-        profile = [(-half, radius), (half, radius)]
-    turn(c, axis, profile, finish, n, detail=detail)
+        profile = [(-h, radius), (h, radius)]
+    turn(
+        c, axis, profile, finish, n,
+        detail=detail, service=service
+    )
 
-def annulus(c, axis, inner, outer, length, finish, n=16, detail=None):
+
+def annulus(c, axis, inner, outer, length, finish, n=16,
+            detail=None, inside=None, service=NORMAL_SERVICE):
     c = V(c)
     u, v, d = frame(axis)
     n = segments(n)
     h = d * (length * 0.5)
-    a = circle(c - h, u, v, outer, n)
-    b = circle(c + h, u, v, outer, n)
-    ai = circle(c - h, u, v, inner, n)
-    bi = circle(c + h, u, v, inner, n)
-    bridge(a, b, finish, True, 2, detail)
-    bridge(ai, bi, finish, True, 0, detail, True)
-    bridge(ai, a, finish, False, 0, detail)
-    bridge(b, bi, finish, False, 0, detail)
+    a = circle(c-h, u, v, outer, n)
+    b = circle(c+h, u, v, outer, n)
+    ai = circle(c-h, u, v, inner, n)
+    bi = circle(c+h, u, v, inner, n)
+    bridge(a, b, finish, True, 2, detail, False, service)
+    bridge(ai, bi, inside or finish, True, 0, detail, True, service)
+    bridge(ai, a, finish, False, 0, detail, False, service)
+    bridge(b, bi, finish, False, 0, detail, False, service)
+
 
 def rect(w, h, cut=0.0):
-    a, b = 0.5 * w, 0.5 * h
-    cut = min(cut, a * 0.76, b * 0.76)
+    a, b = 0.5*w, 0.5*h
+    cut = min(cut, a*0.76, b*0.76)
     if cut <= 0.00001:
         return [(-a, -b), (a, -b), (a, b), (-a, b)]
     return [
-        (-a + cut, -b), (a - cut, -b),
-        (a, -b + cut), (a, b - cut),
-        (a - cut, b), (-a + cut, b),
-        (-a, b - cut), (-a, -b + cut)
+        (-a+cut, -b), (a-cut, -b),
+        (a, -b+cut), (a, b-cut),
+        (a-cut, b), (-a+cut, b),
+        (-a, b-cut), (-a, -b+cut)
     ]
 
-def outline(c, u, v, coords):
-    return points([V(c) + u * a + v * b for a, b in coords])
 
-def plate(c, u, v, coords, thickness, finish, detail=None):
+def outline(c, u, v, coords):
+    return points([V(c) + u*a + v*b for a, b in coords])
+
+
+def plate(c, u, v, coords, thickness, finish, detail=None,
+          service=NORMAL_SERVICE):
     c = V(c)
     u = V(u).normalized()
     v = V(v).normalized()
     axis = u.cross(v).normalized()
-    area = sum(coords[i][0] * coords[(i + 1) % len(coords)][1]
-               - coords[(i + 1) % len(coords)][0] * coords[i][1]
-               for i in range(len(coords)))
+    area = sum(
+        coords[i][0] * coords[(i+1) % len(coords)][1]
+        - coords[(i+1) % len(coords)][0] * coords[i][1]
+        for i in range(len(coords))
+    )
     if area < 0.0:
         coords = list(reversed(coords))
-    a = outline(c - axis * (thickness * 0.5), u, v, coords)
-    b = outline(c + axis * (thickness * 0.5), u, v, coords)
-    endcap(a, finish, True, detail)
-    endcap(b, finish, False, detail)
-    bridge(a, b, finish, False, 1, detail)
+    a = outline(c-axis*(thickness*0.5), u, v, coords)
+    b = outline(c+axis*(thickness*0.5), u, v, coords)
+    endcap(a, finish, True, detail, service)
+    endcap(b, finish, False, detail, service)
+    bridge(a, b, finish, False, 1, detail, False, service)
 
-def beam(a, b, width, height, finish, cut=0.0,
-         preferred=None, end_size=None, detail=None):
+
+def beam(a, b, width, height, finish, cut=0.0, preferred=None,
+         end_size=None, detail=None, service=NORMAL_SERVICE):
     a, b = V(a), V(b)
-    u, v, d = frame(b - a, preferred)
+    if (b-a).length_squared < 1.0e-12:
+        return
+    u, v, d = frame(b-a, preferred)
     w2, h2 = end_size if end_size else (width, height)
-    ca = rect(width, height, cut)
-    cb = rect(w2, h2, cut)
-    ra = outline(a, u, v, ca)
-    rb = outline(b, u, v, cb)
-    endcap(ra, finish, True, detail)
-    endcap(rb, finish, False, detail)
-    bridge(ra, rb, finish, False, 1, detail)
+    ra = outline(a, u, v, rect(width, height, cut))
+    rb = outline(b, u, v, rect(w2, h2, cut))
+    endcap(ra, finish, True, detail, service)
+    endcap(rb, finish, False, detail, service)
+    bridge(ra, rb, finish, False, 1, detail, False, service)
 
-def box(c, size, finish, cut=0.0, detail=None):
+
+def box(c, size, finish, cut=0.0, detail=None,
+        service=NORMAL_SERVICE):
     c = V(c)
     sx, sy, sz = size
-    beam(c - Z * (sz * 0.5), c + Z * (sz * 0.5),
-         sx, sy, finish, cut, X, detail=detail)
+    beam(
+        c-Z*(sz*0.5), c+Z*(sz*0.5),
+        sx, sy, finish, cut, X,
+        detail=detail, service=service
+    )
 
-def pipe(path, radius, finish, n=8, detail=None):
+
+def path_frames(path):
     ps = []
     for p in path:
         p = V(p)
-        if not ps or (p - ps[-1]).length > 0.00001:
+        if not ps or (p-ps[-1]).length > 0.00001:
             ps.append(p)
     if len(ps) < 2:
-        return
+        return [], []
+
     tangents = []
     for i in range(len(ps)):
         if i == 0:
-            d = ps[1] - ps[0]
-        elif i == len(ps) - 1:
-            d = ps[-1] - ps[-2]
+            d = ps[1]-ps[0]
+        elif i == len(ps)-1:
+            d = ps[-1]-ps[-2]
         else:
-            d = (ps[i] - ps[i - 1]).normalized() + \
-                (ps[i + 1] - ps[i]).normalized()
+            d = ((ps[i]-ps[i-1]).normalized() +
+                 (ps[i+1]-ps[i]).normalized())
         tangents.append(d.normalized())
-    n = segments(n)
+
     u, v, d = frame(tangents[0])
-    rings = []
-    for i, p in enumerate(ps):
+    frames = []
+    for i, tangent in enumerate(tangents):
         if i:
-            q = tangents[i - 1].rotation_difference(tangents[i])
+            q = tangents[i-1].rotation_difference(tangent)
             u = q @ u
-            u = (u - tangents[i] * u.dot(tangents[i])).normalized()
-            v = tangents[i].cross(u).normalized()
-        rings.append(circle(p, u, v, radius, n))
-    endcap(rings[0], finish, True, detail)
+            u = (u-tangent*u.dot(tangent)).normalized()
+            v = tangent.cross(u).normalized()
+        frames.append((u.copy(), v.copy(), tangent.copy()))
+    return ps, frames
+
+
+def pipe(path, radius, finish, n=8, detail=None,
+         service=NORMAL_SERVICE):
+    ps, frames = path_frames(path)
+    if not ps:
+        return
+    n = segments(n)
+    rings = [
+        circle(p, f[0], f[1], radius, n)
+        for p, f in zip(ps, frames)
+    ]
+    endcap(rings[0], finish, True, detail, service)
     for a, b in zip(rings[:-1], rings[1:]):
-        bridge(a, b, finish, True, 0, detail)
-    endcap(rings[-1], finish, False, detail)
+        bridge(a, b, finish, True, 0, detail, False, service)
+    endcap(rings[-1], finish, False, detail, service)
+
+
+def hollow_pipe(path, outer, inner, finish, lining, n=24,
+                detail=None, service=NORMAL_SERVICE):
+    ps, frames = path_frames(path)
+    if not ps:
+        return
+    n = segments(n)
+    ro = [
+        circle(p, f[0], f[1], outer, n)
+        for p, f in zip(ps, frames)
+    ]
+    ri = [
+        circle(p, f[0], f[1], inner, n)
+        for p, f in zip(ps, frames)
+    ]
+    for i in range(len(ps)-1):
+        bridge(ro[i], ro[i+1], finish, True, 0, detail, False, service)
+        bridge(ri[i], ri[i+1], lining, True, 0, 0.18, True, CARBON)
+    bridge(ri[0], ro[0], finish, False, 0, detail, False, service)
+    bridge(ro[-1], ri[-1], HOT_STEEL, False, 0, detail, False, CARBON)
+
 
 def spline(control, steps=3):
     ps = [V(p) for p in control]
     result = []
-    for i in range(len(ps) - 1):
-        a = ps[max(i - 1, 0)]
-        b, c = ps[i], ps[i + 1]
-        d = ps[min(i + 2, len(ps) - 1)]
+    for i in range(len(ps)-1):
+        a = ps[max(i-1, 0)]
+        b, c = ps[i], ps[i+1]
+        d = ps[min(i+2, len(ps)-1)]
         for j in range(steps):
             t = j / steps
-            t2, t3 = t * t, t * t * t
+            t2, t3 = t*t, t*t*t
             result.append(0.5 * (
-                2.0 * b + (-a + c) * t
-                + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2
-                + (-a + 3.0 * b - 3.0 * c + d) * t3
+                2.0*b + (-a+c)*t
+                + (2.0*a-5.0*b+4.0*c-d)*t2
+                + (-a+3.0*b-3.0*c+d)*t3
             ))
     result.append(ps[-1])
     return result
 
+
 def eye(c, axis, up, radius, bore, reach, thickness,
-        finish, n=12, detail=None):
+        finish, n=16, detail=None, service=NORMAL_SERVICE):
     c = V(c)
     d = V(axis).normalized()
-    v = (V(up) - d * d.dot(V(up))).normalized()
+    v = (V(up)-d*d.dot(V(up))).normalized()
     u = v.cross(d).normalized()
-    half = max(5, segments(n) // 2)
+
+    half = max(6, segments(n)//2)
     outer = []
-    for i in range(half + 1):
-        a = PI + PI * i / half
-        outer.append((radius * math.cos(a), radius * math.sin(a)))
-    outer.extend([(radius * 0.94, reach),
-                  (-radius * 0.94, reach)])
+    for i in range(half+1):
+        a = PI + PI*i/half
+        outer.append((radius*math.cos(a), radius*math.sin(a)))
+
+    outer.extend([
+        (radius*0.96, reach*0.55),
+        (radius*0.87, reach),
+        (0.0, reach),
+        (-radius*0.87, reach),
+        (-radius*0.96, reach*0.55)
+    ])
+
     inner = []
     for x, y in outer:
-        r = math.sqrt(x*x + y*y)
-        inner.append((bore * x / r, bore * y / r))
-    h = d * (0.5 * thickness)
-    a = outline(c - h, u, v, outer)
-    b = outline(c + h, u, v, outer)
-    ai = outline(c - h, u, v, inner)
-    bi = outline(c + h, u, v, inner)
-    bridge(a, b, finish, False, 1, detail)
-    bridge(ai, bi, STEEL, True, 0, detail, True)
-    bridge(ai, a, finish, False, 0, detail)
-    bridge(b, bi, finish, False, 0, detail)
+        r = math.sqrt(x*x+y*y)
+        inner.append((bore*x/r, bore*y/r))
+
+    h = d*(thickness*0.5)
+    a = outline(c-h, u, v, outer)
+    b = outline(c+h, u, v, outer)
+    ai = outline(c-h, u, v, inner)
+    bi = outline(c+h, u, v, inner)
+
+    bridge(a, b, finish, False, 1, detail, False, service)
+    bridge(ai, bi, BRIGHT, True, 0, detail, True, POLISHED)
+    bridge(ai, a, finish, False, 0, detail, False, service)
+    bridge(b, bi, finish, False, 0, detail, False, service)
+
 
 def bolt(c, direction, radius=0.023, length=0.022,
          finish=STEEL, washer=False, detail=None):
     c = V(c)
     d = V(direction).normalized()
     if washer:
-        drum(c + d * 0.003, d, radius * 1.24, 0.008,
+        drum(c+d*0.003, d, radius*1.23, 0.008,
              DSTEEL, 10, detail=detail)
-        c += d * 0.006
-    turn(c - d * 0.0015, d,
-         [(0, radius), (length * 0.76, radius),
-          (length, radius * 0.80)],
-         finish, 6, phase=random.uniform(0, PI / 3.0),
-         detail=detail, fixed=True)
+        c += d*0.006
+    turn(
+        c-d*0.0015, d,
+        [(0.0, radius), (length*0.76, radius),
+         (length, radius*0.80)],
+        finish, 6, phase=random.uniform(0.0, PI/3.0),
+        detail=detail, fixed=True
+    )
 
-def ferrule(p, direction, radius, length, finish=GALV, detail=None):
+
+def ferrule(p, direction, radius, length, finish=GALV,
+            detail=None, service=OILED):
     d = V(direction).normalized()
-    turn(V(p), d, [
-        (-0.004, radius * 0.86),
-        (0.005, radius),
-        (length * 0.81, radius),
-        (length, radius * 0.83)
-    ], finish, 10, bands={2: STEEL}, detail=detail)
+    turn(
+        V(p), d,
+        [(-0.004, radius*0.83),
+         (0.005, radius),
+         (length*0.83, radius),
+         (length, radius*0.83)],
+        finish, 10, bands={2: STEEL},
+        detail=detail, service=service
+    )
+
 
 def defer(priority, fun, *args, **kwargs):
     extras.append((priority, len(extras), fun, args, kwargs))
 
-def at_y(a, b, y):
-    return V(a).lerp(V(b), (y - a[1]) / (b[1] - a[1]))
 
 def radial(c, radius, angle):
-    return V(c) + radius * (X * math.cos(angle) + Y * math.sin(angle))
+    return V(c) + radius*(X*math.cos(angle)+Y*math.sin(angle))
 
-# Major pin centres retained from the original assembly.
+
+def at_y(a, b, y):
+    return V(a).lerp(V(b), (y-a[1])/(b[1]-a[1]))
+
+
+def arc_shell(c, z0, z1, inner, outer, angle0, angle1,
+              finish, n=36, detail=1.0):
+    c = V(c)
+    count = max(8, segments(n))
+    angles = [
+        angle0+(angle1-angle0)*i/count for i in range(count+1)
+    ]
+
+    def row(radius, z):
+        return points([
+            c+V((radius*math.cos(a), radius*math.sin(a), z))
+            for a in angles
+        ])
+
+    a = row(outer, z0)
+    b = row(outer, z1)
+    ai = row(inner, z0)
+    bi = row(inner, z1)
+
+    for i in range(count):
+        j = i+1
+        face((a[i], a[j], b[j], b[i]), finish, True, 2, detail)
+        face((ai[i], bi[i], bi[j], ai[j]), DSTEEL, True, 0, 0.18)
+        face((ai[i], ai[j], a[j], a[i]), finish, False, 0, detail)
+        face((b[i], b[j], bi[j], bi[i]), finish, False, 0, detail)
+
+    face((ai[0], a[0], b[0], bi[0]), finish, False, 1, detail)
+    face((a[-1], ai[-1], bi[-1], b[-1]), finish, False, 1, detail)
+
+
+# ---------------------------------------------------------------------------
+# Original ship-space centres and measured fabrication stations.
+# ---------------------------------------------------------------------------
+
 A = V((2.88, -9.63, 3.48))
 B = V((3.00, -5.10, 5.95))
 C = V((3.17, -1.85, 5.21))
 D = V((3.17, -1.85, 3.97))
-P = V((-3.24, -1.16, 3.97))
-K = V((-2.73, -1.85, 3.97))
-T = V((-2.73, -5.10, 5.95))
 
-def make_foundations():
-    # Cylindrical forward kingpost. The ladder is recessed into its outboard face.
-    center = V((2.88, -9.63, 0.0))
-    turn(center, Z, [
-        (0.000, 0.439), (0.009, 0.447),
-        (0.049, 0.447), (0.061, 0.435),
-        (0.066, 0.400), (0.164, 0.400),
-        (0.199, 0.419), (0.245, 0.419)
-    ], BUFF_D, 28, bands={0: DSTEEL, 3: BUFF_O}, detail=1.0)
+PEDESTAL = V((2.88, -9.63, 0.0))
+STACK = V((-3.24, -1.16, 0.0))
 
+INNER_STATIONS = [
+    ((2.90, -8.87, 3.89), (0.40, 0.29, 0.43)),
+    ((2.93, -7.69, 4.54), (0.40, 0.29, 0.43)),
+    ((2.97, -6.33, 5.28), (0.40, 0.29, 0.43)),
+    ((2.99, -5.47, 5.75), (0.40, 0.29, 0.43))
+]
+
+OUTER_STATIONS = [
+    ((3.03, -4.56, 5.83), (0.40, 0.17, 0.45)),
+    ((3.07, -3.71, 5.63), (0.40, 0.17, 0.45)),
+    ((3.12, -2.74, 5.41), (0.40, 0.17, 0.45)),
+    ((3.16, -2.12, 5.27), (0.40, 0.17, 0.45))
+]
+
+RUNG_LEVELS = (0.64, 0.98, 1.32, 1.66, 2.00)
+STACK_CLAMPS = (1.25, 1.98, 3.32)
+
+HEEL_RAM = (
+    V((2.88, -9.52, 2.86)),
+    V((2.91, -8.41, 3.76))
+)
+KNUCKLE_RAM = (
+    V((3.01, -4.97, 6.22)),
+    V((3.08, -3.60, 5.90))
+)
+
+
+# ---------------------------------------------------------------------------
+# Port crane foundation, slew bearing and recessed climbing steps.
+# ---------------------------------------------------------------------------
+
+def make_pedestal():
+    turn(
+        PEDESTAL, Z,
+        [(0.005, 0.428), (0.013, 0.445),
+         (0.048, 0.445), (0.059, 0.439),
+         (0.064, 0.400), (0.155, 0.400),
+         (0.181, 0.416), (0.222, 0.420)],
+        BUFF_D, 36,
+        bands={0: DSTEEL, 1: BUFF_O, 3: BUFF_O},
+        detail=1.0
+    )
+
+    # Rolled pedestal shell. The shallow recess keeps the step treads
+    # inside the original person-contact envelope.
     section = []
-    n = segments(28)
-    theta = math.radians(23.0)
-    for i in range(n + 1):
-        a = theta + (TAU - 2.0 * theta) * i / n
-        section.append((0.421 * math.cos(a), 0.431 * math.sin(a)))
+    n = segments(36)
+    theta = math.radians(22.0)
+    for i in range(n+1):
+        a = theta+(TAU-2.0*theta)*i/n
+        section.append((0.422*math.cos(a), 0.431*math.sin(a)))
     section.extend([
-        (0.286, -0.168), (0.265, -0.148),
-        (0.265, 0.148), (0.286, 0.168)
+        (0.353, -0.157), (0.335, -0.142),
+        (0.335, 0.142), (0.353, 0.157)
     ])
-    r0 = outline(center + Z * 0.218, X, Y, section)
-    r1 = outline(center + Z * 3.223, X, Y, section)
-    endcap(r0, BUFF_D, True, 0.2)
-    endcap(r1, BUFF_D, False, 0.2)
-    for i in range(len(section)):
-        j = (i + 1) % len(section)
-        exposed = i < n
-        face((r0[i], r0[j], r1[j], r1[i]),
-             BUFF if exposed else BUFF_O,
-             exposed, 2 if exposed else 1, 1.0)
 
-    turn(center, Z, [
-        (3.190, 0.415), (3.219, 0.431), (3.286, 0.431),
-        (3.308, 0.404), (3.500, 0.382), (3.690, 0.323),
-        (3.775, 0.276), (3.802, 0.258)
-    ], BUFF, 28, bands={1: BUFF_D}, detail=0.5)
+    r0 = outline(PEDESTAL+Z*0.203, X, Y, section)
+    r1 = outline(PEDESTAL+Z*3.168, X, Y, section)
+    endcap(r0, BUFF_D, True, 0.15)
+    endcap(r1, BUFF_D, False, 0.15)
+
+    for i in range(len(section)):
+        j = (i+1) % len(section)
+        rolled = i < n
+        face(
+            (r0[i], r0[j], r1[j], r1[i]),
+            BUFF if rolled else BUFF_O,
+            rolled, 2 if rolled else 1, 1.0
+        )
+
+    # Machined slew ring and the heavy cast transition to the boom heel.
+    turn(
+        PEDESTAL, Z,
+        [(3.131, 0.418), (3.152, 0.435),
+         (3.204, 0.435), (3.214, 0.421),
+         (3.223, 0.415), (3.243, 0.415),
+         (3.254, 0.430), (3.303, 0.430),
+         (3.324, 0.412), (3.445, 0.393),
+         (3.604, 0.365), (3.741, 0.324),
+         (3.796, 0.284), (3.810, 0.265)],
+        BUFF, 36,
+        bands={
+            1: BUFF_D, 2: STEEL, 3: GASKET, 4: DSTEEL,
+            5: STEEL, 6: BUFF_O, 7: BUFF_D
+        },
+        detail=0.5,
+        band_service={2: GREASY, 3: GREASY, 4: GREASY, 5: OILED}
+    )
 
     for i in range(12):
-        a = (i + 0.5) * TAU / 12
-        c = radial(center, 0.423, a) + Z * 0.060
-        bolt(c, Z, 0.020, 0.019, STEEL, False, 1.0)
+        a = TAU*(i+0.5)/12
+        c = radial(PEDESTAL, 0.421, a)+Z*0.058
+        bolt(c, Z, 0.0185, 0.019, STEEL, False, 1.0)
 
+    for i in range(12):
+        a = TAU*i/12
+        u = X*math.cos(a)+Y*math.sin(a)
+        if u.x > 0.90:
+            continue
+        plate(
+            PEDESTAL, u, Z,
+            [(0.394, 0.056), (0.439, 0.056),
+             (0.437, 0.078), (0.418, 0.174),
+             (0.395, 0.192)],
+            0.019, BUFF_O, 1.0
+        )
+
+    # Five original climbing stations. Each tread has two welded sockets.
     for s in (-1, 1):
-        y = -9.63 + s * 0.159
-        beam((3.145, y, 0.225), (3.145, y, 3.205),
-             0.032, 0.028, BUFF_D, 0.004, X, detail=1.0)
-        for z in (0.31, 1.32, 2.34, 3.01):
-            beam((3.15, y, z), (3.278, y, z),
-                 0.034, 0.051, BUFF_D, 0.005, Y, detail=1.0)
+        y = -9.63+s*0.150
+        beam(
+            (3.221, y, 0.481), (3.221, y, 2.157),
+            0.026, 0.027, BUFF_D, 0.004, X, detail=1.0
+        )
+        for z in (0.505, 1.323, 2.125):
+            defer(
+                1, bolt, (3.235, y, z), X,
+                0.013, 0.012, GALV, False, 1.0
+            )
 
-    for i in range(9):
-        z = 0.30 + 0.34 * i
+    for z in RUNG_LEVELS:
         rung = [
-            (3.148, -9.780, z), (3.226, -9.780, z),
-            (3.265, -9.755, z), (3.282, -9.723, z),
-            (3.282, -9.537, z), (3.265, -9.505, z),
-            (3.226, -9.480, z), (3.148, -9.480, z)
+            (3.213, -9.773, z),
+            (3.257, -9.773, z),
+            (3.280, -9.760, z),
+            (3.294, -9.735, z),
+            (3.294, -9.525, z),
+            (3.280, -9.500, z),
+            (3.257, -9.487, z),
+            (3.213, -9.487, z)
         ]
-        pipe(rung, 0.0175, BRIGHT if i < 7 else STEEL, 8, 1.0)
+        pipe(rung, 0.0165, BRIGHT, 10, 1.0, POLISHED)
         for s in (-1, 1):
-            y = -9.63 + s * 0.15
-            defer(2, drum, (3.17, y, z), X, 0.033, 0.043,
-                  BUFF_O, 10, 0.003, 1.0)
+            y = -9.63+s*0.143
+            drum(
+                (3.226, y, z), X, 0.034, 0.042,
+                BUFF_O, 12, 0.0035, 1.0
+            )
 
-    # The original aft support is a much lighter tubular column.
-    post = V((-3.24, -1.16, 0.0))
-    turn(post, Z, [
-        (0.009, 0.191), (0.014, 0.199), (0.055, 0.199),
-        (0.066, 0.185), (0.086, 0.153), (0.212, 0.153),
-        (0.252, 0.172), (3.890, 0.172),
-        (4.093, 0.173), (4.177, 0.163), (4.201, 0.145)
-    ], BUFF, 24, bands={0: DSTEEL, 2: BUFF_D, 5: BUFF_O})
+    # Service cover on the inboard quadrant of the cylindrical foundation.
+    u = V((-0.885, -0.465, 0)).normalized()
+    v = Z.cross(u).normalized()
+    c = PEDESTAL+u*0.419+Z*1.020
+    plate(c, v, Z, rect(0.216, 0.296, 0.025),
+          0.015, BUFF_D, 1.0)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            p = c+u*0.008+v*(sx*0.079)+Z*(sz*0.117)
+            defer(1, bolt, p, u, 0.013, 0.011, GALV, False, 1.0)
 
-    for i in range(8):
-        a = (i + 0.5) * TAU / 8
-        bolt(radial(post, 0.177, a) + Z * 0.061,
-             Z, 0.0175, 0.016, GALV, False, 1.0)
-    for z in (1.25, 1.98, 3.32):
-        drum(post + Z*z, Z, 0.183, 0.061, BUFF_D,
-             20, 0.004, 1.0 if z < 2.2 else 0.5)
-
-    # Long welded backing flat on the post.
-    box((-3.15, -1.16, 1.94), (0.24, 0.050, 2.58),
-        BUFF_L, 0.008, 1.0)
-    for z in (0.73, 1.25, 1.98, 2.62, 3.17):
-        defer(1, bolt, (-3.031, -1.16, z), X,
-              0.015, 0.013, STEEL, False, 1.0)
-    for s in (-1, 1):
-        plate((-3.24, -1.16 + s * 0.14, 0.067), X, Z,
-              [(-0.069, 0), (0.069, 0), (0.045, 0.116),
-               (0.025, 0.185), (-0.025, 0.185)],
-              0.022, BUFF_D, 1.0)
-
-    # Service manifold at the aft face of the post.
-    beam((-3.24, -1.18, 3.71), (-3.24, -0.55, 3.71),
-         0.078, 0.079, BUFF_O, 0.009, X)
-    box((-3.24, -0.67, 3.55), (0.46, 0.13, 0.18),
-        BUFF_D, 0.014)
-    for x in (-3.41, -3.33, -3.24, -3.16, -3.08):
-        drum((x, -0.602, 3.55), Y, 0.048, 0.033,
-             DSTEEL, 12, 0.004)
-        drum((x, -0.581, 3.55), Y, 0.037, 0.014,
-             GALV, 8, 0.002)
-        defer(3, bolt, (x, -0.574, 3.55), Y,
-              0.020, 0.013, STEEL, False, 0.5)
-    for x in (-3.415, -3.065):
-        plate((x, -0.67, 3.55), Y, Z,
-              [(-0.067, 0.05), (0.041, 0.05),
-               (0.045, 0.171), (-0.033, 0.186)],
-              0.021, BUFF)
-
-    # Post head and the upper clevis.
-    for s in (-1, 1):
-        plate((-3.24 + s * 0.105, -1.08, 4.55), Y, Z,
-              [(-0.201, -0.382), (0.117, -0.382),
-               (0.195, -0.205), (0.191, 0.267),
-               (0.119, 0.359), (-0.107, 0.359),
-               (-0.191, 0.251)], 0.041, BUFF)
-    beam((-3.24, -1.15, 4.09), (-3.24, -1.08, 4.70),
-         0.179, 0.263, BUFF_D, 0.013, X)
-    drum((-3.24, -1.08, 4.69), X, 0.091, 0.29,
-         STEEL, 16, 0.008)
-    for s in (-1, 1):
-        drum((-3.24 + s*0.151, -1.08, 4.69), X,
-             0.070, 0.027, BUFF_O, 12, 0.004)
+    for i in range(14):
+        a = TAU*(i+0.5)/14
+        u = X*math.cos(a)+Y*math.sin(a)
+        p = PEDESTAL+u*0.431+Z*3.277
+        defer(3, bolt, p, u, 0.014, 0.011, STEEL, False, 0.5)
 
 
-def girder(a, b, width, h0, h1, stations, finish=BUFF):
-    a, b = V(a), V(b)
-    u, v, d = frame(b - a, X)
-    # Keep the height vector directed toward the sky.
-    if v.z < 0:
+# ---------------------------------------------------------------------------
+# Folded box booms and their original three trunnions.
+# ---------------------------------------------------------------------------
+
+def boom_frame(a, b):
+    u, v, d = frame(V(b)-V(a), X)
+    if v.z < 0.0:
         v = -v
+    if u.x < 0.0:
         u = -u
-    beam(a, b, width - 0.105, h0 - 0.062, finish, 0.014,
-         u, (width - 0.105, h1 - 0.062))
-    for s in (-1, 1):
-        p0 = a + v * (s * (h0 * 0.5 - 0.018))
-        p1 = b + v * (s * (h1 * 0.5 - 0.018))
-        beam(p0, p1, width, 0.042,
-             BUFF_L if s > 0 else BUFF_D, 0.006, u)
-    for y in stations:
-        p = at_y(a, b, y)
-        t = (p - a).length / (b - a).length
-        h = h0 + (h1 - h0) * t
-        for s in (-1, 1):
-            pos = p + u * (s * (width * 0.5 - 0.031))
-            beam(pos - v * (h * 0.5 - 0.033),
-                 pos + v * (h * 0.5 - 0.033),
-                 0.067, 0.039, BUFF_O, 0.005, u)
-            defer(5, bolt, pos + u * (s * 0.033), u * s,
-                  0.014, 0.012, STEEL, False, 0.25)
-
-def main_bearings():
-    # Large machined trunnions are integral to the welded booms.
-    for p, radius, width, cap_radius in (
-        (A, 0.257, 0.552, 0.116),
-        (B, 0.252, 0.548, 0.118),
-        (C, 0.213, 0.501, 0.091),
-    ):
-        drum(p, X, radius, width, BUFF_D, 24, 0.013)
-        drum(p, X, radius * 0.76, width + 0.046,
-             BUFF, 20, 0.007)
-        for s in (-1, 1):
-            c = p + X * s * (width * 0.5 + 0.030)
-            drum(c, X, cap_radius * 1.19, 0.032,
-                 DSTEEL, 16, 0.003)
-            drum(c + X * s * 0.020, X, cap_radius, 0.034,
-                 STEEL, 16, 0.005)
-            for j in range(4):
-                a = j * PI * 0.5 + PI * 0.25
-                loc = c + X * s * 0.037 + \
-                    (Y * math.cos(a) + Z * math.sin(a)) * cap_radius * 0.68
-                defer(2, bolt, loc, X*s, 0.0135, 0.013,
-                      GALV, False, 0.27)
-
-    drum(D, X, 0.277, 0.685, BUFF_D, 28, 0.013)
-    for s in (-1, 1):
-        c = D + X * (s * 0.300)
-        drum(c, X, 0.344, 0.185, BUFF, 28, 0.012)
-        drum(c + X * (s * 0.092), X, 0.321, 0.048,
-             BUFF_O, 24, 0.005)
-        drum(c + X * (s * 0.124), X, 0.216, 0.032,
-             DSTEEL, 20, 0.005)
-        drum(c + X * (s * 0.151), X, 0.141, 0.058,
-             STEEL, 20, 0.009)
-        drum(c + X * (s * 0.181), X, 0.115, 0.042,
-             BUFF_D, 16, 0.005)
-        for j in range(8):
-            a = TAU * j / 8
-            offset = (Y * math.cos(a) + Z * math.sin(a)) * 0.283
-            bolt(D + X * (s * 0.416) + offset, X*s,
-                 0.022, 0.020, STEEL, False, 0.3)
-
-def make_structure():
-    girder(A, B, 0.454, 0.347, 0.430,
-           (-8.87, -7.69, -6.33, -5.47))
-    girder(B, C, 0.465, 0.372, 0.344,
-           (-4.56, -3.71, -2.74, -2.12), BUFF_L)
-
-    # Across-deck header and the reverse-raked leg form the hauling portal.
-    beam(T, B, 0.365, 0.406, BUFF, 0.024, Y)
-    for s in (-1, 1):
-        beam(T + Z * (s * 0.194), B + Z * (s * 0.194),
-             0.425, 0.039, BUFF_L if s > 0 else BUFF_D,
-             0.006, Y)
-    for x in (-2.53, -1.86, -1.42, -0.46, 0.49, 1.42, 1.86, 2.75):
-        for s in (-1, 1):
-            beam((x, -5.10 + s*0.192, 5.765),
-                 (x, -5.10 + s*0.192, 6.135),
-                 0.037, 0.043, BUFF_O, 0.005, X)
-
-    # The aft cross member takes its load through the existing post and pivot.
-    beam(K, D, 0.288, 0.334, BUFF, 0.020, Y)
-    beam(P, K, 0.292, 0.329, BUFF_D, 0.018, Z)
-    for s in (-1, 1):
-        beam(K + Z*s*0.159, D + Z*s*0.159,
-             0.332, 0.035, BUFF_L if s > 0 else BUFF_D,
-             0.005, Y)
-    for x in (-2.44, -1.82, -1.46, 0.0, 1.46, 1.82, 2.72):
-        for s in (-1, 1):
-            beam((x, -1.85 + s*0.148, 3.823),
-                 (x, -1.85 + s*0.148, 4.117),
-                 0.035, 0.044, BUFF_O, 0.004, X)
-
-    # Raked tubular and fabricated members leave the deck entirely clear.
-    head = V((-3.24, -1.08, 4.69))
-    beam(head, T, 0.300, 0.345, BUFF, 0.021, X,
-         end_size=(0.346, 0.392))
-    rod(K, T, 0.116, BUFF_D, 18)
-    rod(K + X*0.135, T + X*0.135, 0.060, BUFF, 12)
-    for t in (0.24, 0.54, 0.81):
-        a = head.lerp(T, t)
-        b = K.lerp(T, t)
-        beam(a, b, 0.124, 0.105, BUFF_O, 0.010, X)
-        defer(2, drum, b, T-K, 0.133, 0.063, BUFF_O,
-              14, 0.005, 0.25)
-
-    # Knee braces under the header, and thick triangular web plates.
-    for s in (-1, 1):
-        apex = T if s < 0 else B
-        foot = K if s < 0 else D
-        top = apex - X * (s * 1.020) - Z * 0.107
-        heel = foot.lerp(apex, 0.54)
-        beam(heel, top, 0.178, 0.197, BUFF_D, 0.014, Y)
-        for side in (-1, 1):
-            plate(apex + Y * (side * 0.151), X * (-s), Z,
-                  [(-0.086, -0.120), (0.820, -0.120),
-                   (0.660, -0.231), (0.205, -0.397),
-                   (0.040, -0.436), (-0.086, -0.302)],
-                  0.028, BUFF_O)
-        drum(apex, X, 0.213, 0.375, BUFF, 18, 0.008)
-
-    # The long boom heel has two large welded cheek doublers.
-    for s in (-1, 1):
-        plate(A + X*(s*0.193), Y, Z,
-              [(-0.209, -0.165), (0.041, -0.274),
-               (0.797, 0.156), (1.105, 0.411),
-               (1.013, 0.535), (0.171, 0.216),
-               (-0.196, 0.148)], 0.036, BUFF_D)
-        plate(B + X*(s*0.197), Y, Z,
-              [(-0.650, -0.426), (-0.541, -0.467),
-               (0.055, -0.254), (0.602, -0.318),
-               (0.637, -0.151), (0.107, 0.128),
-               (-0.119, 0.156)], 0.035, BUFF_O)
-
-    main_bearings()
+    return u, v, d
 
 
-def hydraulic(a, b, radius, rod_radius, fraction, axis=X, compact=False):
+def girder(a, b, width, h0, h1, stations, finish):
     a, b = V(a), V(b)
-    length = (b - a).length
-    d = (b - a).normalized()
-    h = length * fraction
-    n = 16 if compact else 20
-    cap = radius * 0.54
-    turn(a, d, [
-        (radius * 0.25, radius * 0.77),
-        (radius * 0.64, radius * 0.99),
-        (radius * 0.90, radius),
-        (h - cap, radius),
-        (h - cap*0.80, radius * 1.075),
-        (h - cap*0.18, radius * 1.075),
-        (h, radius * 0.94)
-    ], BUFF_D, n, bands={2: BUFF, 4: STEEL, 5: DSTEEL})
-    drum(a + d*(h + radius*0.024), d, radius*0.84,
-         radius*0.17, GASKET, n)
-    rod(a + d*(h - radius*0.10), b - d*radius*0.18,
-        rod_radius, CHROME, n)
-    for p, sign in ((a, -1), (b, 1)):
-        drum(p, axis, radius*1.08, radius*2.42,
-             BUFF_O, n, 0.006)
-        drum(p, axis, radius*0.56, radius*2.63,
-             STEEL, 14, 0.004)
-        for side in (-1, 1):
-            defer(3, drum, p + V(axis).normalized()*side*radius*1.34,
-                  axis, radius*0.39, 0.017, GALV, 12, 0.002, 0.35)
-    for t in (radius*1.13, h - radius*0.86):
-        p = a + d*t
-        side = V(axis).normalized()
-        rod(p + side*radius*0.82, p + side*radius*1.37,
-            radius*0.205, DSTEEL, 8)
-        defer(2, bolt, p + side*radius*1.33, side,
-              radius*0.229, radius*0.25, GALV, False, 0.35)
+    u, v, d = boom_frame(a, b)
+    length = (b-a).length
+
+    # Closed box with face plates beneath the projecting flange lips.
+    beam(
+        a, b, width-0.090, h0-0.055, finish,
+        0.016, u, (width-0.090, h1-0.055)
+    )
+
+    for s in (-1, 1):
+        p0 = a+v*(s*(h0*0.5-0.016))
+        p1 = b+v*(s*(h1*0.5-0.016))
+        beam(
+            p0, p1, width, 0.038,
+            BUFF_L if s > 0 else BUFF_D,
+            0.006, u
+        )
+
+    for position, size in stations:
+        p = at_y(a, b, position[1])
+        t = (p-a).length/length
+        height = h0+(h1-h0)*t
+        for s in (-1, 1):
+            c = p+u*(s*(width*0.5-0.024))
+            beam(
+                c-v*(height*0.5-0.026),
+                c+v*(height*0.5-0.026),
+                0.059, 0.043, BUFF_O, 0.005, u
+            )
+
+            for sign in (-1, 1):
+                pos = c+u*(s*0.029)+v*(sign*(height*0.5-0.071))
+                defer(
+                    5, bolt, pos, u*s,
+                    0.013, 0.011, STEEL, False, 0.28
+                )
+
+    # Flange end closures and load-spreading doublers.
+    for t in (0.064, 0.937):
+        p = a.lerp(b, t)
+        h = h0+(h1-h0)*t
+        for s in (-1, 1):
+            pos = p+u*s*(width*0.5-0.042)
+            plate(
+                pos, d, v,
+                [(-0.135, -h*0.36),
+                 (0.135, -h*0.36),
+                 (0.168, -h*0.20),
+                 (0.168, h*0.20),
+                 (0.135, h*0.36),
+                 (-0.135, h*0.36),
+                 (-0.168, h*0.20),
+                 (-0.168, -h*0.20)],
+                0.018, BUFF_D
+            )
+
+
+def crane_bearing(p, radius, width, cap_radius, detail):
+    half = width*0.5
+    turn(
+        p, X,
+        [(-half-0.010, radius*0.83),
+         (-half, radius*0.94),
+         (-half+0.017, radius),
+         (half-0.017, radius),
+         (half, radius*0.94),
+         (half+0.010, radius*0.83)],
+        BUFF_D, 28, detail=detail
+    )
+
+    for s in (-1, 1):
+        direction = X*s
+        c = p+direction*(half+0.004)
+        turn(
+            c, direction,
+            [(-0.005, cap_radius*1.38),
+             (0.009, cap_radius*1.38),
+             (0.014, cap_radius*1.20),
+             (0.020, cap_radius*1.20),
+             (0.024, cap_radius),
+             (0.046, cap_radius),
+             (0.052, cap_radius*0.94)],
+            STEEL, 20,
+            bands={
+                0: BUFF_O, 1: BUFF_O, 2: DSTEEL,
+                3: DSTEEL, 4: STEEL, 5: GALV
+            },
+            detail=detail, service=OILED
+        )
+        for j in range(4):
+            a = j*PI/2+PI/4
+            loc = c+direction*0.052+(
+                Y*math.cos(a)+Z*math.sin(a)
+            )*cap_radius*0.66
+            bolt(loc, direction, 0.013, 0.012,
+                 GALV, False, detail)
+
+        defer(
+            2, drum, c+direction*0.054, direction,
+            cap_radius*0.30, 0.016, BRONZE,
+            12, 0.002, detail, OILED
+        )
+
+
+def make_boom_structure():
+    girder(A, B, 0.452, 0.354, 0.400, INNER_STATIONS, BUFF)
+    girder(B, C, 0.470, 0.350, 0.340, OUTER_STATIONS, BUFF_L)
+
+    # Inner boom heel doublers.
+    for s in (-1, 1):
+        plate(
+            A+X*(s*0.189), Y, Z,
+            [(-0.209, -0.165), (0.041, -0.260),
+             (0.797, 0.156), (1.105, 0.411),
+             (1.013, 0.535), (0.171, 0.216),
+             (-0.196, 0.148)],
+            0.038, BUFF_D
+        )
+
+        # Twin plates bridge the folding joint without a transverse frame.
+        plate(
+            B+X*(s*0.196), Y, Z,
+            [(-0.650, -0.426), (-0.541, -0.455),
+             (0.055, -0.242), (0.602, -0.307),
+             (0.637, -0.151), (0.107, 0.128),
+             (-0.119, 0.156)],
+            0.035, BUFF_O
+        )
+
+        plate(
+            C+X*(s*0.194), Y, Z,
+            [(-0.431, -0.092), (-0.416, 0.193),
+             (-0.070, 0.200), (0.116, 0.145),
+             (0.175, 0.034), (0.152, -0.115),
+             (0.074, -0.184), (-0.090, -0.175)],
+            0.035, BUFF_D
+        )
+
+    # Heel pin, folding pin and outer head pin.
+    for p, radius, width, cap, detail in (
+        (A, 0.257, 0.548, 0.116, 0.50),
+        (B, 0.252, 0.542, 0.118, 0.28),
+        (C, 0.213, 0.492, 0.091, 0.32)
+    ):
+        crane_bearing(p, radius, width, cap, detail)
+
+
+# ---------------------------------------------------------------------------
+# Double-acting hydraulic actuators with glands, pivots and oil connections.
+# ---------------------------------------------------------------------------
+
+def hydraulic(a, b, radius, rod_radius, fraction, compact=False):
+    a, b = V(a), V(b)
+    d = (b-a).normalized()
+    length = (b-a).length
+    h = length*fraction
+    n = 20 if compact else 24
+    collar = radius*0.52
+
+    turn(
+        a, d,
+        [(radius*0.22, radius*0.73),
+         (radius*0.59, radius*0.96),
+         (radius*0.78, radius),
+         (h-collar, radius),
+         (h-collar*0.82, radius*1.065),
+         (h-collar*0.22, radius*1.065),
+         (h, radius*0.94)],
+        BUFF_D, n,
+        bands={2: BUFF, 3: BUFF_O, 4: STEEL, 5: DSTEEL},
+        band_service={4: OILED, 5: GREASY}
+    )
+
+    drum(
+        a+d*(h+radius*0.022), d, radius*0.84,
+        radius*0.15, GASKET, n, service=GREASY
+    )
+    rod(
+        a+d*(h-radius*0.10), b-d*radius*0.21,
+        rod_radius, CHROME, n, service=POLISHED
+    )
+
+    for p in (a, b):
+        turn(
+            p, X,
+            [(-1.31*radius, 0.51*radius),
+             (-1.21*radius, 0.58*radius),
+             (-1.17*radius, 1.02*radius),
+             (-1.08*radius, 1.075*radius),
+             (1.08*radius, 1.075*radius),
+             (1.17*radius, 1.02*radius),
+             (1.21*radius, 0.58*radius),
+             (1.31*radius, 0.51*radius)],
+            BUFF_O, 18,
+            bands={0: STEEL, 1: DSTEEL, 5: DSTEEL, 6: STEEL},
+            service=OILED
+        )
+        for s in (-1, 1):
+            defer(
+                2, bolt, p+X*s*radius*1.31, X*s,
+                radius*0.285, 0.017, GALV, False, 0.40
+            )
+
+    ports = []
+    for t in (radius*1.23, h-radius*0.98):
+        p = a+d*t
+        q = p+X*radius*1.30
+        rod(p+X*radius*0.78, q, radius*0.21,
+            DSTEEL, 10, service=GREASY)
+        drum(
+            q, X, radius*0.25, radius*0.26,
+            GALV, 10, 0.003, service=OILED
+        )
+        ports.append(q)
+    return ports
+
 
 def make_hydraulics():
-    # Twin side links around the main vertical actuator.
+    heel_a, heel_b = HEEL_RAM
+    upper_a, upper_b = KNUCKLE_RAM
+
+    heel_ports = hydraulic(heel_a, heel_b, 0.119, 0.059, 0.617)
+    upper_ports = hydraulic(upper_a, upper_b, 0.100, 0.045, 0.626, True)
+
+    # Heel cylinder clevises.
     for s in (-1, 1):
-        plate(D + X * (s * 0.222), Y, Z,
-              [(-0.222, -0.041), (0.219, -0.041),
-               (0.184, 0.316), (0.100, 0.626),
-               (0.079, 0.812), (-0.066, 0.812),
-               (-0.111, 0.659), (-0.198, 0.302)],
-              0.067, BUFF)
-        lower = D + X * (s * 0.338)
-        upper = C + X * (s * 0.225)
-        pipe([lower, lower + Z*0.19 + X*(-s*0.026),
-              D + Z*0.56 + X*(s*0.266),
-              D + Z*0.91 + X*(s*0.246), upper],
-             0.039, BUFF_L, 10)
-        drum(D + X*(s*0.286) + Z*0.645, X,
-             0.053, 0.102, STEEL, 12, 0.005)
-    hydraulic(D + Z*0.14, C, 0.122, 0.050, 0.535)
-    drum((3.17, -1.85, 4.68), Z, 0.148, 0.069,
-         DSTEEL, 20, 0.005)
-    for j in range(8):
-        a = TAU*j/8
-        p = V((3.17 + 0.112*math.cos(a),
-               -1.85 + 0.112*math.sin(a), 4.714))
-        bolt(p, Z, 0.0155, 0.014, GALV, False, 0.3)
+        plate(
+            heel_a+X*(s*0.147), Y, Z,
+            [(-0.122, -0.167), (0.244, -0.167),
+             (0.356, 0.122), (0.227, 0.241),
+             (-0.164, 0.284)],
+            0.036, BUFF_D
+        )
 
-    heel_a = V((2.88, -9.52, 2.86))
-    heel_b = V((2.91, -8.41, 3.76))
-    hydraulic(heel_a, heel_b, 0.119, 0.059, 0.62)
-    for s in (-1, 1):
-        plate(heel_a + X*(s*0.148), Y, Z,
-              [(-0.122, -0.168), (0.245, -0.168),
-               (0.362, 0.122), (0.227, 0.241),
-               (-0.164, 0.284)], 0.036, BUFF_D)
-        plate(heel_b + X*(s*0.151), Y, Z,
-              [(-0.153, -0.046), (-0.094, -0.131),
-               (0.113, -0.102), (0.302, 0.249),
-               (0.119, 0.340), (-0.120, 0.111)],
-              0.033, BUFF_O)
+        plate(
+            heel_b+X*(s*0.145), Y, Z,
+            [(-0.153, -0.046), (-0.094, -0.131),
+             (0.113, -0.102), (0.302, 0.249),
+             (0.119, 0.340), (-0.120, 0.111)],
+            0.033, BUFF_O
+        )
 
-    upper_a = V((3.01, -4.97, 6.22))
-    upper_b = V((3.08, -3.60, 5.90))
-    hydraulic(upper_a, upper_b, 0.100, 0.045, 0.63, X, True)
-    for p in (upper_a, upper_b):
-        for s in (-1, 1):
-            plate(p + X*(s*0.127), Y, Z,
-                  [(-0.162, -0.218), (0.165, -0.218),
-                   (0.103, 0.037), (0.05, 0.095),
-                   (-0.065, 0.095), (-0.110, 0.029)],
-                  0.032, BUFF_D)
+        for p in (upper_a, upper_b):
+            plate(
+                p+X*(s*0.122), Y, Z,
+                [(-0.162, -0.234), (0.165, -0.234),
+                 (0.103, 0.037), (0.050, 0.095),
+                 (-0.065, 0.095), (-0.110, 0.029)],
+                0.032, BUFF_D
+            )
 
-    # Hydraulic return and pressure lines loop clear of the clevis pins.
-    for j in range(2):
-        x = 3.305 + 0.054*j
-        path = [
-            (3.303, -1.86 - 0.065*j, 4.53),
-            (x + 0.037, -1.94 - 0.065*j, 4.49),
-            (x + 0.062, -2.115 - 0.065*j, 4.53),
-            (x + 0.048, -2.183 - 0.065*j, 4.73),
-            (x + 0.015, -2.152 - 0.065*j, 4.985),
-            (x, -2.10 - 0.060*j, 5.175),
-            (3.28 + 0.035*j, -2.24, 5.30)
-        ]
-        ps = spline(path, 3)
-        pipe(ps, 0.0195, HOSE, 8)
-        ferrule(ps[0], ps[1] - ps[0], 0.030, 0.063)
-        ferrule(ps[-1], ps[-2] - ps[-1], 0.030, 0.067)
-        beam((3.255, -2.235, 5.30), ps[-1], 0.049, 0.054,
-             DSTEEL, 0.005, Y)
+    # Short hydraulic loops between the heel ports and the pedestal.
+    for j, port in enumerate(heel_ports):
+        if j == 0:
+            controls = [
+                port,
+                port+V((0.046, 0.010, -0.016)),
+                (3.119, -9.346, 2.961),
+                (3.174, -9.239, 3.004),
+                (3.173, -9.177, 3.121),
+                (3.135, -9.251, 3.205),
+                (3.085, -9.323, 3.222)
+            ]
+        else:
+            controls = [
+                port,
+                port+V((0.056, 0.022, 0.006)),
+                (3.149, -8.841, 3.363),
+                (3.183, -8.938, 3.265),
+                (3.190, -9.080, 3.174),
+                (3.150, -9.222, 3.157),
+                (3.093, -9.331, 3.175)
+            ]
 
-    for j in range(2):
-        p = [
-            (3.008, -9.44, 2.98 + j*0.056),
-            (3.110 + j*0.039, -9.39, 2.951),
-            (3.170 + j*0.043, -9.18, 2.995),
-            (3.192 + j*0.034, -8.99, 3.159),
-            (3.164 + j*0.035, -8.835, 3.391),
-            (3.111 + j*0.031, -8.676, 3.61),
-            (3.047, -8.589 + 0.044*j, 3.685)
-        ]
-        ps = spline(p, 3)
-        pipe(ps, 0.018, HOSE, 8)
-        ferrule(ps[0], ps[1]-ps[0], 0.028, 0.060)
-        ferrule(ps[-1], ps[-2]-ps[-1], 0.028, 0.054)
+        ps = spline(controls, 2)
+        pipe(ps, 0.0175, HOSE, 8, 0.5)
+        ferrule(ps[0], ps[1]-ps[0], 0.027, 0.046)
+        ferrule(ps[-1], ps[-2]-ps[-1], 0.029, 0.060)
 
-    for j in range(2):
-        x = 3.124 + j*0.041
-        ps = spline([
-            (3.106, -4.85 + j*0.065, 6.183),
-            (x+0.067, -4.89, 6.249),
-            (x+0.093, -4.727, 6.300),
-            (x+0.076, -4.497, 6.271),
-            (x+0.048, -4.231, 6.145),
-            (x+0.021, -4.053, 6.050),
-            (3.161, -3.957 + j*0.070, 6.000)
-        ], 2)
-        pipe(ps, 0.014, HOSE, 8)
-        ferrule(ps[0], ps[1]-ps[0], 0.023, 0.048)
-        ferrule(ps[-1], ps[-2]-ps[-1], 0.023, 0.048)
+    # Folding-cylinder hoses return to the upper boom manifold.
+    for j, port in enumerate(upper_ports):
+        if j == 0:
+            controls = [
+                port,
+                port+V((0.042, 0.005, 0.023)),
+                (3.201, -4.814, 6.284),
+                (3.222, -4.676, 6.254),
+                (3.223, -4.527, 6.159),
+                (3.203, -4.493, 6.031),
+                (3.169, -4.511, 5.960)
+            ]
+        else:
+            controls = [
+                port,
+                port+V((0.052, 0.012, 0.018)),
+                (3.231, -4.154, 6.101),
+                (3.251, -4.231, 6.106),
+                (3.247, -4.367, 6.051),
+                (3.220, -4.412, 5.966),
+                (3.170, -4.439, 5.942)
+            ]
+
+        ps = spline(controls, 2)
+        pipe(ps, 0.0145, HOSE, 8, 0.28)
+        ferrule(ps[0], ps[1]-ps[0], 0.023, 0.046)
+        ferrule(ps[-1], ps[-2]-ps[-1], 0.023, 0.050)
+
+    box(
+        (3.177, -4.473, 5.920), (0.114, 0.183, 0.112),
+        BUFF_D, 0.013, 0.28
+    )
 
 
-def make_long_lines():
-    # The original descending runs are flexible lines, not a solid tapered slab.
-    # Intermediate stations preserve the characteristic loaded catenary.
+# ---------------------------------------------------------------------------
+# Flexible hoses, wire leads and original forward service connections.
+# ---------------------------------------------------------------------------
+
+def make_boom_lines():
+    # The three sagging runs follow the measured underside of the inner arm.
     stations = [
-        (-9.48, 3.49, 3.52), (-9.11, 3.505, 3.61),
-        (-8.76, 3.548, 3.735), (-8.41, 3.61, 3.83),
-        (-8.06, 3.696, 3.961), (-7.71, 3.842, 4.089),
-        (-7.36, 4.028, 4.236), (-7.02, 4.257, 4.437),
-        (-6.67, 4.530, 4.688), (-6.32, 4.852, 4.975),
-        (-5.97, 5.194, 5.307), (-5.62, 5.556, 5.659),
-        (-5.27, 5.933, 6.019), (-5.10, 6.022, 6.092)
+        (-9.49, 2.775, 3.479, 3.503, 3.532),
+        (-9.34, 2.760, 3.490, 3.514, 3.548),
+        (-9.00, 2.770, 3.540, 3.582, 3.624),
+        (-8.66, 2.776, 3.610, 3.673, 3.742),
+        (-8.32, 2.780, 3.710, 3.792, 3.881),
+        (-7.98, 2.790, 3.850, 3.945, 4.042),
+        (-7.64, 2.800, 4.010, 4.118, 4.222),
+        (-7.30, 2.810, 4.200, 4.311, 4.421),
+        (-6.96, 2.820, 4.420, 4.531, 4.640),
+        (-6.63, 2.830, 4.680, 4.783, 4.881),
+        (-6.29, 2.840, 4.960, 5.048, 5.131),
+        (-5.95, 2.850, 5.270, 5.342, 5.412),
+        (-5.61, 2.860, 5.610, 5.657, 5.701),
+        (-5.27, 2.870, 5.988, 6.003, 6.022),
+        (-5.14, 2.894, 6.033, 6.046, 6.056)
     ]
+
     runs = []
     for j in range(3):
-        path = []
-        for y, z0, z1 in stations:
-            t = (y + 9.48) / 4.38
-            x = 2.775 + 0.121*t + 0.067*j
-            z = z0 + (z1-z0)*(0.5*j)
-            path.append(V((x, y, z)))
-        runs.append(path)
-        pipe(path, (0.020, 0.021, 0.018)[j],
-             HOSE if j != 1 else RUBBER, 8)
-        for p, q in ((path[0], path[1]), (path[-1], path[-2])):
-            ferrule(p, q-p, 0.031, 0.092, GALV)
+        ps = [
+            V((r[1]+j*0.067, r[0], r[2+j]))
+            for r in stations
+        ]
+        runs.append(ps)
+        pipe(ps, (0.020, 0.021, 0.018)[j],
+             HOSE if j != 1 else RUBBER, 10, 0.39)
+        for p, q in ((ps[0], ps[1]), (ps[-1], ps[-2])):
+            ferrule(p, q-p, 0.030, 0.086, GALV, 0.40)
 
-    # The flexible bundle is carried on short saddles below the boom.
-    for k in (2, 5, 8, 11):
+    for k in (3, 6, 9, 12):
         a, b = runs[0][k], runs[2][k]
-        p = (a+b)*0.5
-        support = at_y(A, B, p.y)
+        mid = (a+b)*0.5
+        support = at_y(A, B, mid.y)
         support.z -= 0.112
-        beam(p + V((-0.036, 0, -0.018)), support,
-             0.047, 0.051, BUFF_D, 0.006, X)
-        beam(a + V((-0.019, 0, -0.023)),
-             b + V((0.019, 0, 0.023)),
-             0.047, 0.060, DSTEEL, 0.005, Y)
-        for end in (a, b):
-            defer(3, bolt, end + Y*0.026, Y, 0.012, 0.010,
-                  STEEL, False, 0.25)
+        beam(mid, support, 0.047, 0.051, BUFF_D, 0.006, X)
+
+        cross = (b-a).normalized()
+        beam(
+            a-cross*0.028, b+cross*0.028,
+            0.050, 0.054, DSTEEL, 0.005, Y
+        )
+        for p in (a, b):
+            defer(
+                3, bolt, p+Y*0.025, Y,
+                0.012, 0.011, GALV, False, 0.34
+            )
+
+    # A wire lead is secured along the inboard face of the rising boom.
+    u, v, d = boom_frame(A, B)
+    wire_path = [
+        A-u*0.215-v*0.012+d*0.105,
+        A-u*0.232-v*0.012+d*0.253
+    ]
+    for position, size in INNER_STATIONS:
+        wire_path.append(at_y(A, B, position[1])-u*0.232-v*0.012)
+    wire_path.extend([
+        B-u*0.232-v*0.012-d*0.246,
+        B-u*0.213-v*0.012-d*0.095
+    ])
+    pipe(wire_path, 0.014, WIRE, 10, 0.34, POLISHED)
+
+    for p, q in (
+        (wire_path[0], wire_path[1]),
+        (wire_path[-1], wire_path[-2])
+    ):
+        ferrule(p, q-p, 0.026, 0.102, STEEL, 0.34)
+
+    for i in range(2, 6):
+        p = wire_path[i]
+        beam(
+            p+u*0.053, p-u*0.015,
+            0.048, 0.054, BUFF_O, 0.005, d, detail=0.31
+        )
+
+    # Measured outer-arm flexible lines, locally offset onto the boom web.
+    upper_stations = [
+        (-5.020, 6.066), (-4.980, 6.050), (-4.730, 5.970),
+        (-4.480, 5.890), (-4.230, 5.810), (-3.980, 5.740),
+        (-3.730, 5.680), (-3.480, 5.620), (-3.230, 5.570),
+        (-2.980, 5.530), (-2.720, 5.490), (-2.470, 5.460),
+        (-2.220, 5.440), (-1.970, 5.420), (-1.874, 5.351)
+    ]
 
     upper_runs = []
     for j in range(2):
         ps = []
-        for y, z in (
-            (-5.02, 6.085), (-4.73, 6.010), (-4.48, 5.908),
-            (-4.23, 5.821), (-3.98, 5.754), (-3.73, 5.690),
-            (-3.48, 5.631), (-3.23, 5.575), (-2.98, 5.531),
-            (-2.72, 5.492), (-2.47, 5.454), (-2.22, 5.430),
-            (-1.976, 5.410)
-        ):
-            t = (y + 5.02) / 3.044
-            ps.append(V((3.015 + t*0.151 + j*0.055, y,
-                         z + j*0.053)))
-        pipe(ps, 0.018, HOSE, 8)
+        for y, z in upper_stations:
+            center = at_y(B, C, y)
+            x = center.x-0.204-0.034*j
+            ps.append(V((x, y, z+0.030*j)))
         upper_runs.append(ps)
-        ferrule(ps[0], ps[1]-ps[0], 0.027, 0.074)
-        ferrule(ps[-1], ps[-2]-ps[-1], 0.027, 0.074)
-    for i in (2, 5, 8, 11):
+        pipe(ps, 0.017, HOSE, 8, 0.28)
+        ferrule(ps[0], ps[1]-ps[0], 0.026, 0.068)
+        ferrule(ps[-1], ps[-2]-ps[-1], 0.026, 0.064)
+
+    for i in (3, 6, 10, 12):
         a, b = upper_runs[0][i], upper_runs[1][i]
         support = at_y(B, C, a.y)
-        beam(support, b+Z*0.022, 0.072, 0.042,
-             BUFF_D, 0.005, X)
-        beam(a-X*0.030, b+X*0.030, 0.042, 0.045,
-             DSTEEL, 0.004, Y)
+        support.x -= 0.158
+        beam(
+            support, (a+b)*0.5,
+            0.048, 0.056, BUFF_D, 0.005, Y
+        )
+        beam(
+            a+X*0.024-Z*0.017, b-X*0.025+Z*0.017,
+            0.046, 0.044, DSTEEL, 0.004, Y
+        )
 
-    # Flexible foredeck service leads. Their forward termination is a mating
-    # point for the neighbouring vessel assembly at the original coordinates.
-    bundle = [
-        (2.785, -9.65, 3.085),
-        (2.705, -9.84, 2.970),
-        (2.610, -10.05, 2.876),
-        (2.506, -10.25, 2.797),
-        (2.414, -10.46, 2.735),
-        (2.330, -10.67, 2.701),
-        (2.246, -10.87, 2.706),
-        (2.161, -11.08, 2.744),
-        (2.067, -11.29, 2.802),
-        (1.974, -11.50, 2.894),
-        (1.888, -11.71, 3.017),
-        (1.798, -11.91, 3.164),
-        (1.719, -12.12, 3.327),
-        (1.637, -12.33, 3.489)
+
+def make_forward_leads():
+    # Each row contains one measured longitudinal station and the three
+    # independent X/Z positions of the flexible foredeck connections.
+    stations = [
+        (-9.840, ((2.600, 2.950), (2.710, 2.970), (2.830, 2.990))),
+        (-10.050, ((2.510, 2.830), (2.620, 2.880), (2.740, 2.930))),
+        (-10.250, ((2.430, 2.730), (2.540, 2.810), (2.640, 2.900))),
+        (-10.460, ((2.340, 2.670), (2.450, 2.770), (2.550, 2.880))),
+        (-10.670, ((2.260, 2.640), (2.350, 2.760), (2.450, 2.870))),
+        (-10.870, ((2.170, 2.640), (2.260, 2.760), (2.350, 2.890))),
+        (-11.080, ((2.090, 2.670), (2.170, 2.790), (2.260, 2.920))),
+        (-11.290, ((2.010, 2.720), (2.080, 2.850), (2.160, 2.980))),
+        (-11.500, ((1.920, 2.810), (1.990, 2.930), (2.070, 3.050))),
+        (-11.710, ((1.840, 2.930), (1.910, 3.030), (1.970, 3.130))),
+        (-11.910, ((1.750, 3.080), (1.810, 3.160), (1.880, 3.240))),
+        (-12.120, ((1.670, 3.260), (1.730, 3.310), (1.780, 3.360))),
+        (-12.330, ((1.580, 3.470), (1.640, 3.490), (1.690, 3.500)))
     ]
-    paths = []
-    for j in (-1, 0, 1):
-        path = []
-        for i, p in enumerate(bundle):
-            t = i/(len(bundle)-1)
-            dz = j * (0.045 + 0.069*math.sin(PI*t))
-            dx = j * (0.052 + 0.035*math.sin(PI*t))
-            path.append(V(p)+V((dx, 0.0, dz)))
-        paths.append(path)
-        pipe(path, 0.035 if j == 0 else 0.032,
-             RUBBER if j == -1 else HOSE, 10)
-        ferrule(path[0], path[1]-path[0], 0.046, 0.116, STEEL)
-        ferrule(path[-1], path[-2]-path[-1], 0.045, 0.092, GALV)
 
-    for i in (1, 5, 9, 12):
+    paths = []
+    for j in range(3):
+        ps = [V((pair[j][0], y, pair[j][1])) for y, pair in stations]
+        start = ps[0] + (ps[0]-ps[1]).normalized()*0.116
+        terminal = ps[-1]+(ps[-1]-ps[-2]).normalized()*0.121
+        ps = [start]+ps+[terminal]
+        paths.append(ps)
+
+        pipe(
+            ps, (0.025, 0.026, 0.024)[j],
+            (RUBBER, HOSE, HOSE)[j], 12, 0.50
+        )
+
+        ferrule(ps[-1], ps[-2]-ps[-1],
+                0.0295, 0.105, GALV, 0.50)
+
+        # Compression fittings at the pedestal wall.
+        for k in range(len(ps)-1):
+            q0, q1 = ps[k], ps[k+1]
+            r0 = math.hypot(q0.x-2.88, q0.y+9.63)
+            r1 = math.hypot(q1.x-2.88, q1.y+9.63)
+            if r0 <= 0.423 < r1:
+                t = (0.423-r0)/(r1-r0)
+                p = q0.lerp(q1, t)
+                d = (q1-q0).normalized()
+                ferrule(p-d*0.009, d, 0.043, 0.099, STEEL, 0.50)
+                drum(p+d*0.006, d, 0.052, 0.037,
+                     DSTEEL, 12, 0.003, 0.50, OILED)
+                break
+
+    for i in (3, 6, 9, 12):
         a, b = paths[0][i], paths[2][i]
         direction = (paths[1][i+1]-paths[1][i-1]).normalized()
         cross = (b-a).normalized()
         normal = direction.cross(cross).normalized()
         for s in (-1, 1):
-            beam(a-cross*0.036 + normal*(s*0.031),
-                 b+cross*0.036 + normal*(s*0.031),
-                 0.040, 0.014, DSTEEL, 0.003, direction)
+            beam(
+                a-cross*0.031+normal*(s*0.024),
+                b+cross*0.031+normal*(s*0.024),
+                0.033, 0.013, DSTEEL, 0.0025,
+                direction, detail=0.50
+            )
         for p, sign in ((a, -1), (b, 1)):
-            rod(p + cross*sign*0.028 - normal*0.037,
-                p + cross*sign*0.028 + normal*0.037,
-                0.009, STEEL, 8)
-    end = V(bundle[-1])
-    d = (V(bundle[-2]) - end).normalized()
-    beam(end + d*0.007, end + d*0.076, 0.238, 0.137,
-         DSTEEL, 0.013, V((1, 0, 0.88)))
-    start = V(bundle[0])
-    beam(start, (2.825, -9.516, 3.194),
-         0.240, 0.152, BUFF_O, 0.012, X)
+            start = p+cross*sign*0.024-normal*0.032
+            end = p+cross*sign*0.024+normal*0.032
+            rod(start, end, 0.008, STEEL, 8, 0.50)
+            defer(2, bolt, end, normal,
+                  0.011, 0.009, GALV, False, 0.50)
+
+    # Retaining clamp immediately behind the original mating ends.
+    a, b = paths[0][-2], paths[2][-2]
+    d = (paths[1][-1]-paths[1][-2]).normalized()
+    transverse = (b-a).normalized()
+    normal = d.cross(transverse).normalized()
+    for s in (-1, 1):
+        beam(
+            a-transverse*0.028+normal*(s*0.024),
+            b+transverse*0.028+normal*(s*0.024),
+            0.039, 0.014, GALV, 0.003,
+            d, detail=0.50
+        )
+    for p, s in ((a, -1), (b, 1)):
+        rod(p+transverse*s*0.022-normal*0.032,
+            p+transverse*s*0.022+normal*0.032,
+            0.008, STEEL, 8, 0.50)
 
 
 # ---------------------------------------------------------------------------
-# Net blocks, bored padeyes, forged shackles, retaining pins, wire grooves.
+# The single net-hauling block belongs to the outer crane head at C.
+# Its wheel, cheek plates and bearing ends are centred on the original D.
 # ---------------------------------------------------------------------------
 
-def shackle(x, y, top, bottom):
-    half = 0.133
-    r = 0.031
-    center_z = bottom + half
-    path = [V((x-half, y, top)), V((x-half, y, center_z))]
+def hauling_sheave():
+    # Solid machined sheave with a double-flared net groove.
+    profile = [
+        (-0.188, 0.197),
+        (-0.184, 0.345),
+        (-0.178, 0.410),
+        (-0.166, 0.433),
+        (-0.142, 0.440),
+        (-0.119, 0.436),
+        (-0.099, 0.413),
+        (-0.082, 0.373),
+        (-0.067, 0.329),
+        (-0.048, 0.298),
+        (-0.025, 0.282),
+        (0.000, 0.278),
+        (0.025, 0.282),
+        (0.048, 0.298),
+        (0.067, 0.329),
+        (0.082, 0.373),
+        (0.099, 0.413),
+        (0.119, 0.436),
+        (0.142, 0.440),
+        (0.166, 0.433),
+        (0.178, 0.410),
+        (0.184, 0.345),
+        (0.188, 0.197)
+    ]
+
+    bands = {}
+    services = {}
+    for i in range(len(profile)-1):
+        if 6 <= i <= 15:
+            bands[i] = BRIGHT
+            services[i] = POLISHED
+        elif 3 <= i <= 18:
+            bands[i] = STEEL
+            services[i] = OILED
+        else:
+            bands[i] = DSTEEL
+
+    turn(
+        D, X, profile, DSTEEL, 40,
+        bands=bands, detail=0.50,
+        band_service=services
+    )
+
+    # The central axle is continuous through wheel, bushes and external caps.
+    drum(D, X, 0.132, 0.944, STEEL, 24,
+         0.008, 0.50, OILED)
+
+    for s in (-1, 1):
+        drum(
+            D+X*(s*0.193), X, 0.182, 0.034,
+            BRONZE, 24, 0.004, 0.50, GREASY
+        )
+
+
+def block_cheeks():
+    # Thick side straps rise into the suspension clevis.
+    outline_yz = [
+        (-0.325, -0.050),
+        (-0.302, -0.169),
+        (-0.239, -0.244),
+        (-0.144, -0.299),
+        (-0.028, -0.316),
+        (0.094, -0.300),
+        (0.200, -0.248),
+        (0.278, -0.164),
+        (0.314, -0.051),
+        (0.308, 0.084),
+        (0.235, 0.246),
+        (0.157, 0.391),
+        (0.103, 0.565),
+        (0.070, 0.634),
+        (-0.069, 0.634),
+        (-0.107, 0.563),
+        (-0.146, 0.405),
+        (-0.238, 0.242),
+        (-0.306, 0.102)
+    ]
+
+    for s in (-1, 1):
+        side = X*s
+        plate(
+            D+side*0.224, Y, Z, outline_yz,
+            0.081, BUFF_D, 0.50, OILED
+        )
+
+        # Load-bearing ribs on each cheek.
+        for k in (-1, 1):
+            a = D+side*0.262+Y*(k*0.189)+Z*0.100
+            b = D+side*0.262+Y*(k*0.066)+Z*0.548
+            beam(
+                a, b, 0.027, 0.043,
+                BUFF_O, 0.004, X, detail=0.50
+            )
+
+        # The two large original round side castings.
+        turn(
+            D, side,
+            [(0.245, 0.262),
+             (0.258, 0.307),
+             (0.276, 0.340),
+             (0.336, 0.345),
+             (0.360, 0.339),
+             (0.373, 0.325),
+             (0.392, 0.325),
+             (0.404, 0.309),
+             (0.409, 0.252),
+             (0.414, 0.224),
+             (0.428, 0.224),
+             (0.435, 0.207),
+             (0.440, 0.159),
+             (0.449, 0.145),
+             (0.468, 0.145),
+             (0.476, 0.121)],
+            BUFF, 32,
+            bands={
+                0: BUFF_D, 1: BUFF_O,
+                4: BUFF_D, 5: BUFF_O, 6: BUFF_O,
+                7: BUFF_D, 8: DSTEEL, 9: DSTEEL,
+                10: STEEL, 11: DSTEEL, 12: STEEL,
+                13: STEEL, 14: GALV
+            },
+            detail=0.50,
+            band_service={
+                8: GREASY, 9: GREASY, 10: OILED,
+                11: GREASY, 12: OILED, 13: OILED
+            }
+        )
+
+        # Flush axle end at the measured X positions 2.70 and 3.65.
+        drum(
+            D+side*0.479, side, 0.111, 0.040,
+            BUFF_D, 20, 0.006, 0.50, OILED
+        )
+
+        bolt(
+            D+side*0.499, side, 0.054, 0.025,
+            GALV, False, 0.50
+        )
+
+        for j in range(8):
+            a = TAU*j/8
+            p = D+side*0.399+(
+                Y*math.cos(a)+Z*math.sin(a)
+            )*0.300
+            bolt(p, side, 0.022, 0.021, STEEL, False, 0.50)
+
+        for j in range(4):
+            a = TAU*(j+0.5)/4
+            p = D+side*0.435+(
+                Y*math.cos(a)+Z*math.sin(a)
+            )*0.181
+            defer(
+                2, bolt, p, side,
+                0.015, 0.015, GALV, False, 0.50
+            )
+
+    # Guard spacer above the sheave, clear of the running groove.
+    drum(
+        D+Z*0.488, X, 0.031, 0.536,
+        STEEL, 16, 0.003, 0.50, OILED
+    )
+
+
+def block_suspension():
+    # Swivel neck descending from the outer boom's pin.
+    turn(
+        C, Z,
+        [(-0.372, 0.057), (-0.347, 0.066),
+         (-0.323, 0.066), (-0.312, 0.051),
+         (-0.133, 0.051), (-0.116, 0.086),
+         (-0.075, 0.086), (-0.054, 0.074)],
+        STEEL, 20,
+        bands={
+            0: DSTEEL, 1: GALV, 2: DSTEEL,
+            3: CHROME, 4: STEEL, 5: BUFF_O, 6: BUFF_D
+        },
+        detail=0.42, service=OILED,
+        band_service={3: POLISHED}
+    )
+
+    # Bored transverse padeye. Its bore carries the bow of the shackle.
+    eye(
+        (3.17, -1.85, 4.766), Y, Z,
+        0.094, 0.048, 0.118, 0.068,
+        GALV, 20, 0.45, OILED
+    )
+
+    pin_center = V((3.17, -1.85, 4.562))
+    half = 0.109
+    arc_z = 4.665
+    shackle = [V((3.17, -1.85-half, pin_center.z))]
+    shackle.append(V((3.17, -1.85-half, arc_z)))
+
     for i in range(1, 13):
-        a = PI + PI*i/12.0
-        path.append(V((x + half*math.cos(a), y,
-                       center_z + half*math.sin(a))))
-    path.append(V((x+half, y, top)))
-    pipe(path, r, GALV, 10)
+        a = PI-PI*i/12
+        shackle.append(
+            V((3.17, -1.85+half*math.cos(a),
+               arc_z+half*math.sin(a)))
+        )
+    shackle.append(V((3.17, -1.85+half, pin_center.z)))
+
+    pipe(shackle, 0.032, GALV, 12, 0.45, OILED)
+
+    # The forged bow closes onto its own Y-axis pin.
     for s in (-1, 1):
-        drum((x+s*half, y, top), X, 0.057, 0.065,
-             GALV, 14, 0.004)
-    drum((x, y, top), X, 0.030, 0.383, STEEL, 14, 0.003)
-    drum((x-0.199, y, top), X, 0.045, 0.032,
-         DSTEEL, 12, 0.003)
-    bolt((x+0.186, y, top), X, 0.042, 0.029,
-         GALV, False, 0.29)
+        drum(
+            pin_center+Y*s*half, Y, 0.047, 0.061,
+            GALV, 16, 0.005, 0.45, OILED
+        )
 
-def sheave(c, radius=0.317):
-    # Broad cheeks surround a recessed, polished running groove.
-    factor = radius/0.317
-    prof = [
-        (-0.097, 0.207), (-0.092, 0.300),
-        (-0.083, 0.317), (-0.059, 0.317),
-        (-0.048, 0.305), (-0.035, 0.282),
-        (-0.018, 0.267), (0.000, 0.264),
-        (0.018, 0.267), (0.035, 0.282),
-        (0.048, 0.305), (0.059, 0.317),
-        (0.083, 0.317), (0.092, 0.300),
-        (0.097, 0.207)
-    ]
-    prof = [(x*factor, r*factor) for x, r in prof]
-    turn(c, X, prof, DSTEEL, 32,
-         bands={1: STEEL, 2: STEEL, 3: BRIGHT,
-                4: BRIGHT, 5: BRIGHT, 6: BRIGHT,
-                7: BRIGHT, 8: BRIGHT, 9: BRIGHT,
-                10: BRIGHT, 11: STEEL, 12: STEEL},
-         detail=0.3)
-    drum(c, X, 0.160*factor, 0.222*factor,
-         STEEL, 20, 0.008, 0.3)
+    drum(pin_center, Y, 0.025, 0.333,
+         STEEL, 14, 0.003, 0.45, GREASY)
+    drum(pin_center-Y*0.172, Y, 0.039,
+         0.022, DSTEEL, 12, 0.003, 0.45)
+    bolt(pin_center+Y*0.165, Y, 0.036,
+         0.023, GALV, False, 0.45)
+
+    # The crosspin yoke bridges the two side cheeks within the block.
+    eye(
+        pin_center, Y, -Z, 0.071, 0.030,
+        0.110, 0.071, STEEL, 16, 0.45, OILED
+    )
+    beam(
+        (2.929, -1.85, 4.478),
+        (3.411, -1.85, 4.478),
+        0.106, 0.092, BUFF_D, 0.010, Y, detail=0.45
+    )
+
+    # Original curved outboard links keep the housing aligned below C.
     for s in (-1, 1):
-        drum(V(c) + X*(s*0.104*factor), X,
-             0.102*factor, 0.027*factor,
-             BRONZE, 18, 0.003, 0.3)
+        link_stations = [
+            (0.405, -1.930, 4.000),
+            (0.383, -1.920, 4.060),
+            (0.360, -1.910, 4.140),
+            (0.340, -1.900, 4.250),
+            (0.318, -1.890, 4.380),
+            (0.286, -1.880, 4.610),
+            (0.260, -1.870, 4.890),
+            (0.239, -1.860, 5.100),
+            (0.222, -1.850, 5.201)
+        ]
 
-def hauling_block(x):
-    c = V((x, -5.10, 4.765))
-    mount = V((x, -5.10, 5.56))
-    box((x, -5.10, 5.745), (0.354, 0.332, 0.056),
-        BUFF_D, 0.015, 0.26)
-    eye(mount, X, Z, 0.138, 0.051, 0.195,
-        0.086, BUFF_O, 18, 0.3)
+        path = [V((3.17+s*x, y, z)) for x, y, z in link_stations]
+        pipe(path, 0.0355, BUFF_L, 12, 0.45)
+
+        # Link shoe and bearing keeper at the lower casing.
+        p = V((3.17+s*0.398, -1.946, 3.963))
+        drum(p, X, 0.052, 0.092,
+             STEEL, 14, 0.004, 0.50, OILED)
+        bolt(
+            p+X*s*0.046, X*s,
+            0.027, 0.018, GALV, False, 0.50
+        )
+
+        p = V((3.17+s*0.286, -1.880, 4.610))
+        drum(p, X, 0.051, 0.098,
+             BUFF_D, 14, 0.005, 0.45, OILED)
+        bolt(
+            p+X*s*0.049, X*s,
+            0.025, 0.017, GALV, False, 0.45
+        )
+
+        # Flat keeper behind the lower portion of the link.
+        plate(
+            D+X*(s*0.224), Y, Z,
+            [(-0.045, 0.243), (0.071, 0.243),
+             (0.074, 0.566), (0.042, 0.651),
+             (-0.065, 0.651), (-0.087, 0.566)],
+            0.086, BUFF, 0.45
+        )
+
+
+def make_hauling_block():
+    hauling_sheave()
+    block_cheeks()
+    block_suspension()
+
+
+# ---------------------------------------------------------------------------
+# Independent starboard engine exhaust and its original service fittings.
+# ---------------------------------------------------------------------------
+
+def stack_clamp(z, index):
+    c = STACK+Z*z
+    detail = 1.0 if z < 2.20 else 0.50
+    radius = 0.191 if index < 2 else 0.184
+
+    turn(
+        c, Z,
+        [(-0.0305, radius-0.006),
+         (-0.026, radius),
+         (0.026, radius),
+         (0.0305, radius-0.006)],
+        GALV if index < 2 else HOT_STEEL,
+        28, detail=detail, service=HEAT if index == 2 else NORMAL_SERVICE
+    )
+
     for s in (-1, 1):
-        plate(mount + X*(s*0.076), Y, Z,
-              [(-0.142, 0.169), (0.142, 0.169),
-               (0.099, 0.061), (-0.099, 0.061)],
-              0.026, BUFF_D, 0.25)
-    shackle(x, -5.1, 5.56, 5.308)
-    eye((x, -5.10, 5.308), X, -Z, 0.097,
-        0.047, 0.166, 0.073, STEEL, 16, 0.3)
+        box(
+            c+X*0.182+Y*s*0.025,
+            (0.044, 0.027, 0.057),
+            DSTEEL, 0.004, detail
+        )
 
-    sheave(c)
-    cheek = []
-    for i in range(15):
-        a = math.radians(154 + 232*i/14)
-        cheek.append((0.355*math.cos(a), 0.355*math.sin(a)))
-    cheek.extend([(0.240, 0.317), (0.139, 0.456),
-                  (0.090, 0.480), (-0.090, 0.480),
-                  (-0.139, 0.456), (-0.240, 0.317)])
+    rod(
+        c+X*0.196-Y*0.051, c+X*0.196+Y*0.051,
+        0.010, STEEL, 8, detail
+    )
+    bolt(c+X*0.196+Y*0.046, Y,
+         0.016, 0.014, GALV, False, detail)
+    bolt(c+X*0.196-Y*0.046, -Y,
+         0.015, 0.012, GALV, False, detail)
+
+
+def make_exhaust_body():
+    # The original lower end is 35 mm above the ship datum.
+    # It seats on the adjoining bulwark foundation.
+    turn(
+        STACK, Z,
+        [(0.035, 0.172), (0.040, 0.192),
+         (0.072, 0.192), (0.080, 0.181),
+         (0.091, 0.153), (0.186, 0.153),
+         (0.224, 0.166), (0.256, 0.168),
+         (0.598, 0.168), (0.625, 0.163),
+         (3.246, 0.163), (3.274, 0.172),
+         (3.909, 0.172), (4.101, 0.173),
+         (4.151, 0.166), (4.184, 0.148),
+         (4.201, 0.129)],
+        BUFF, 32,
+        bands={
+            0: DSTEEL, 1: BUFF_D, 2: BUFF_O, 3: BUFF_D,
+            5: BUFF_O, 8: DSTEEL, 9: LAGGING,
+            10: GALV, 11: SHIELD, 12: SHIELD,
+            13: HOT_STEEL, 14: HOT_STEEL, 15: DSTEEL
+        },
+        band_service={12: HEAT, 13: HEAT, 14: HEAT, 15: HEAT}
+    )
+
+    for i in range(8):
+        a = TAU*(i+0.5)/8
+        bolt(
+            radial(STACK, 0.173, a)+Z*0.076,
+            Z, 0.0155, 0.016, GALV, False, 1.0
+        )
+
     for s in (-1, 1):
-        p = c + X*(s*0.125)
-        plate(p, Y, Z, cheek, 0.035, BUFF_D, 0.32)
-        drum(c + X*(s*0.148), X, 0.171, 0.031,
-             BUFF_O, 24, 0.004, 0.3)
-        drum(c + X*(s*0.170), X, 0.120, 0.037,
-             DSTEEL, 20, 0.004, 0.3)
-        drum(c + X*(s*0.199), X, 0.084, 0.035,
-             STEEL, 18, 0.005, 0.3)
-        bolt(c + X*(s*0.215), X*s,
-             0.052, 0.025, GALV, False, 0.3)
-        for j in range(6):
-            a = TAU*j/6 + 0.18
-            p = c + X*(s*0.164) + \
-                (Y*math.cos(a) + Z*math.sin(a))*0.145
-            defer(1, bolt, p, X*s, 0.015, 0.015,
-                  STEEL, False, 0.3)
-        # Raised structural ribs on the load-bearing cheek plates.
-        for side in (-1, 1):
-            a = c + X*(s*0.144) + Y*(side*0.148) + Z*0.057
-            b = c + X*(s*0.144) + Y*(side*0.082) + Z*0.393
-            beam(a, b, 0.020, 0.038, BUFF_O, 0.003,
-                 X, detail=0.3)
+        plate(
+            STACK+Y*(s*0.140)+Z*0.077, X, Z,
+            [(-0.068, 0), (0.068, 0),
+             (0.045, 0.109), (0.024, 0.166),
+             (-0.024, 0.166)],
+            0.020, BUFF_D, 1.0
+        )
 
-    drum(c + Z*0.414, X, 0.056, 0.305,
-         STEEL, 16, 0.004, 0.3)
-    for s in (-1, 1):
-        bolt(c + Z*0.414 + X*s*0.153,
-             X*s, 0.035, 0.020, BUFF_O, False, 0.3)
-    # The lower spacer is below the wire groove.
-    drum(c - Z*0.309, X, 0.023, 0.296,
-         DSTEEL, 12, 0.002, 0.3)
-    return c
+    # Two real-thickness rolled heat-shield sections around the lagging.
+    # Their open longitudinal returns meet the original narrow fixing flat.
+    gap = math.radians(8.0)
+    for z0, z1, finish in (
+        (0.651, 1.979, SHIELD),
+        (1.981, 3.224, GALV)
+    ):
+        arc_shell(
+            STACK, z0, z1, 0.172, 0.181,
+            gap, TAU-gap, finish, 40,
+            1.0 if z0 < 2.10 else 0.50
+        )
 
-def wire_tangent(center, endpoint, radius):
-    center, endpoint = V(center), V(endpoint)
-    delta = endpoint-center
-    dy, dz = delta.y, delta.z
-    length_sq = dy*dy + dz*dz
-    factor = radius*radius/length_sq
-    q = radius*math.sqrt(max(0.0, length_sq-radius*radius))/length_sq
-    candidates = [
-        center + V((0, factor*dy - q*dz, factor*dz + q*dy)),
-        center + V((0, factor*dy + q*dz, factor*dz - q*dy))
-    ]
-    return max(candidates, key=lambda p: p.z)
+        for a in (gap, TAU-gap):
+            p = radial(STACK, 0.177, a)
+            rod(
+                p+Z*z0, p+Z*z1, 0.0075,
+                GALV, 8, 1.0 if z0 < 2.10 else 0.50
+            )
 
-def wire_over(c, a, b, radius=0.283):
-    c, a, b = V(c), V(a), V(b)
-    p = wire_tangent(c, a, radius)
-    q = wire_tangent(c, b, radius)
-    t0 = math.atan2(p.z-c.z, p.y-c.y)
-    t1 = math.atan2(q.z-c.z, q.y-c.y)
-    if t0 < 0:
-        t0 += TAU
-    if t1 < 0:
-        t1 += TAU
-    path = [a, p]
-    for j in range(1, 9):
-        t = t0 + (t1-t0)*j/9
-        path.append(c + V((0, radius*math.cos(t), radius*math.sin(t))))
-    path.extend([q, b])
-    pipe(path, 0.018, WIRE, 10, 0.35)
-    return p, q
+    # Ship-facing mounting flat, preserving the measured 0.24 x 0.05 profile.
+    box(
+        (-3.15, -1.16, 1.94),
+        (0.240, 0.050, 2.580),
+        BUFF_O, 0.008, 1.0
+    )
 
-def transom_socket(x, z, toward):
-    p = V((x, -1.91, z))
-    beam((x, -1.85, 3.846), p + Z*0.013,
-         0.159, 0.153, BUFF_D, 0.012, X)
-    for s in (-1, 1):
-        plate(p + X*(s*0.091), Y, Z,
-              [(-0.103, 0.308), (0.135, 0.308),
-               (0.106, -0.013), (0.045, -0.091),
-               (-0.057, -0.091), (-0.115, -0.037)],
-              0.027, BUFF_O, 0.35)
-    drum(p, X, 0.060, 0.237, STEEL, 16, 0.005)
-    d = (V(toward)-p).normalized()
-    ferrule(p + d*0.048, d, 0.046, 0.154, GALV)
-    for s in (-1, 1):
-        defer(1, bolt, p + X*(s*0.118), X*s, 0.035, 0.022,
-              GALV, False, 0.35)
-    return p
+    for z in (0.730, 1.250, 1.980, 2.620, 3.170):
+        bolt(
+            (-3.031, -1.160, z), X,
+            0.014, 0.012, GALV, False,
+            1.0 if z < 2.20 else 0.50
+        )
 
-def make_blocks():
-    left = hauling_block(-1.64)
-    right = hauling_block(1.64)
+    for i, z in enumerate(STACK_CLAMPS):
+        stack_clamp(z, i)
 
-    # Loaded wire to the existing foredeck lead and aft termination.
-    fore = V((1.64, -12.33, 3.489))
-    aft = transom_socket(1.64, 3.524, right)
-    p, q = wire_over(right, fore, aft)
-    ferrule(fore, p-fore, 0.034, 0.155, STEEL)
-    ferrule(aft, q-aft, 0.038, 0.117, GALV)
+    for z in (0.665, 3.209):
+        annulus(
+            STACK+Z*z, Z, 0.158, 0.184, 0.024,
+            GALV, 28, 1.0 if z < 2.20 else 0.50
+        )
 
-    # The opposite hauling block is parked with its wire socket secured
-    # under the crosshead. Its return is led to the aft cross member.
-    outer = V((-1.64, -5.502, 5.501))
-    beam((-1.64, -5.242, 5.811), outer,
-         0.120, 0.136, BUFF_D, 0.010, X)
-    drum(outer, X, 0.071, 0.196, GALV, 14, 0.005)
-    aft2 = transom_socket(-1.64, 3.524, left)
+    # Heat-shield supports concealed behind the rolled skin.
+    for z in (0.682, 1.252, 1.981, 3.196):
+        for a in (PI*0.51, PI, PI*1.49):
+            p = radial(STACK, 0.167, a)+Z*z
+            direction = V((math.cos(a), math.sin(a), 0))
+            defer(
+                4, drum, p, direction, 0.018,
+                0.031, DSTEEL, 10, 0.002, 0.23
+            )
 
-    # The parked lead passes down the forward side and below the sheave.
-    r = 0.283
-    dy, dz = outer.y-left.y, outer.z-left.z
-    length_sq = dy*dy+dz*dz
-    fac = r*r/length_sq
-    k = r*math.sqrt(length_sq-r*r)/length_sq
-    candidates = [
-        left+V((0, fac*dy-k*dz, fac*dz+k*dy)),
-        left+V((0, fac*dy+k*dz, fac*dz-k*dy))
-    ]
-    a = min(candidates, key=lambda p: p.y)
-    dy, dz = aft2.y-left.y, aft2.z-left.z
-    length_sq = dy*dy+dz*dz
-    fac = r*r/length_sq
-    k = r*math.sqrt(length_sq-r*r)/length_sq
-    candidates = [
-        left+V((0, fac*dy-k*dz, fac*dz+k*dy)),
-        left+V((0, fac*dy+k*dz, fac*dz-k*dy))
-    ]
-    b = min(candidates, key=lambda p: p.z)
-    angle_a = math.atan2(a.z-left.z, a.y-left.y)
-    angle_b = math.atan2(b.z-left.z, b.y-left.y)
-    if angle_a < 0:
-        angle_a += TAU
-    if angle_b < angle_a:
-        angle_b += TAU
-    path = [outer, a]
-    for i in range(1, 13):
-        angle = angle_a + (angle_b-angle_a)*i/13
-        path.append(left + V((0, r*math.cos(angle), r*math.sin(angle))))
-    path.extend([b, aft2])
-    pipe(path, 0.017, WIRE, 10, 0.33)
-    ferrule(outer, a-outer, 0.034, 0.103, GALV)
-    ferrule(aft2, b-aft2, 0.036, 0.125, STEEL)
 
-    # Central broad net roller with a replaceable rubber barrel.
-    mid = V((0.0, -5.10, 5.365))
-    for s in (-1, 1):
-        plate(mid + X*(s*0.413), Y, Z,
-              [(-0.145, 0.395), (0.145, 0.395),
-               (0.155, 0.014), (0.120, -0.102),
-               (0.063, -0.142), (-0.063, -0.142),
-               (-0.120, -0.102), (-0.155, 0.014)],
-              0.045, BUFF_D, 0.28)
-    turn(mid, X, [
-        (-0.397, 0.141), (-0.383, 0.164), (-0.351, 0.164),
-        (-0.333, 0.139), (-0.293, 0.123), (0.293, 0.123),
-        (0.333, 0.139), (0.351, 0.164), (0.383, 0.164),
-        (0.397, 0.141)
-    ], STEEL, 22, bands={3: DSTEEL, 4: RUBBER, 5: DSTEEL}, detail=0.27)
-    drum(mid, X, 0.064, 0.941, GALV, 16, 0.004, 0.27)
-    for s in (-1, 1):
-        bolt(mid + X*s*0.471, X*s, 0.043, 0.028,
-             STEEL, False, 0.27)
-
-def make_lamp(x, side):
-    # Sealed floodlight, opaque aged lens, steel cradle and impact cage.
-    outward = V((-0.135*side, -0.799, -0.586)).normalized()
-    horizontal = Z.cross(outward).normalized()
-    vertical = outward.cross(horizontal).normalized()
-    c = V((x, -5.460, 5.785))
-
-    def lp(a, b, d):
-        return c + horizontal*a + vertical*b + outward*d
-
-    def housing(width, height, depth, offset, finish, cut):
-        beam(lp(0, 0, offset-depth*0.5), lp(0, 0, offset+depth*0.5),
-             width, height, finish, cut, horizontal, detail=0.26)
-
-    anchor = V((x, -5.263, 5.947))
-    box(anchor, (0.344, 0.105, 0.149), BUFF_O, 0.012, 0.28)
-    beam(anchor, lp(0, 0, -0.119), 0.110, 0.077,
-         BUFF_D, 0.008, horizontal, detail=0.26)
-    for s in (-1, 1):
-        a = lp(s*0.220, 0.025, -0.044)
-        b = anchor + horizontal*s*0.150
-        beam(a, b, 0.036, 0.065, GALV, 0.005,
-             horizontal, detail=0.26)
-        drum(lp(s*0.216, 0.017, -0.022), horizontal,
-             0.046, 0.059, DSTEEL, 12, 0.004, 0.26)
-        bolt(lp(s*0.245, 0.017, -0.022), horizontal*s,
-             0.025, 0.019, GALV, False, 0.26)
-
-    housing(0.373, 0.251, 0.149, -0.030, LAMP, 0.032)
-    housing(0.410, 0.280, 0.042, 0.047, DSTEEL, 0.024)
-    housing(0.375, 0.245, 0.018, 0.074, GASKET, 0.022)
-    housing(0.348, 0.218, 0.015, 0.089, GLASS, 0.020)
-
-    # Separate rolled surround and front guard bars.
-    for s in (-1, 1):
-        beam(lp(-0.19, s*0.121, 0.093), lp(0.19, s*0.121, 0.093),
-             0.017, 0.021, GALV, 0.003, vertical, detail=0.24)
-        beam(lp(s*0.184, -0.119, 0.093), lp(s*0.184, 0.119, 0.093),
-             0.017, 0.021, GALV, 0.003, horizontal, detail=0.24)
-
-    for u in (-0.143, -0.072, 0.0, 0.072, 0.143):
-        path = [lp(u, -0.123, 0.074), lp(u, -0.126, 0.110),
-                lp(u, -0.107, 0.134), lp(u, 0.107, 0.134),
-                lp(u, 0.126, 0.110), lp(u, 0.123, 0.074)]
-        pipe(path, 0.006, GALV, 6, 0.25)
-    for v in (-0.056, 0.056):
-        pipe([lp(-0.186, v, 0.089), lp(-0.183, v, 0.132),
-              lp(-0.162, v, 0.140), lp(0.162, v, 0.140),
-              lp(0.183, v, 0.132), lp(0.186, v, 0.089)],
-             0.0055, GALV, 6, 0.25)
-    for u in (-0.145, -0.072, 0.0, 0.072, 0.145):
-        defer(3, beam, lp(u, -0.082, -0.105), lp(u, 0.082, -0.105),
-              0.016, 0.038, LAMP, 0.003, horizontal, None, 0.23)
-    cable = spline([
-        lp(0.10, -0.043, -0.097),
-        lp(0.116, -0.133, -0.163),
-        lp(0.094, -0.143, -0.237),
-        anchor+V((0.047, -0.018, -0.041)),
-        anchor+V((0.047, 0.054, 0.025))
-    ], 2)
-    pipe(cable, 0.012, RUBBER, 7, 0.23)
-
-def electrical_run():
+def make_exhaust_top():
+    # A short offset bend clears the lagged riser.
+    # The hollow wall continues to a dark, recessed exhaust throat.
     path = [
-        (-2.29, -5.270, 5.956), (-2.18, -5.279, 6.061),
-        (-1.935, -5.278, 6.083), (-0.4, -5.278, 6.083),
-        (0.6, -5.278, 6.083), (1.934, -5.278, 6.083),
-        (2.179, -5.279, 6.060), (2.29, -5.270, 5.956)
+        (-3.240, -1.160, 4.130),
+        (-3.240, -1.160, 4.192),
+        (-3.240, -1.155, 4.233),
+        (-3.240, -1.138, 4.277),
+        (-3.240, -1.111, 4.322),
+        (-3.240, -1.077, 4.367),
+        (-3.240, -1.045, 4.413),
+        (-3.240, -1.021, 4.461),
+        (-3.240, -1.007, 4.508),
+        (-3.240, -1.003, 4.553),
+        (-3.240, -1.003, 4.708),
+        (-3.240, -1.003, 4.839)
     ]
-    pipe(path, 0.014, RUBBER, 8, 0.23)
-    for x in (-1.91, -1.02, 0.00, 1.02, 1.91):
-        box((x, -5.286, 6.082), (0.043, 0.035, 0.067),
-            GALV, 0.005, 0.23)
-        defer(4, bolt, (x, -5.303, 6.099), -Y,
-              0.010, 0.009, STEEL, False, 0.23)
+
+    hollow_pipe(
+        path, 0.116, 0.103,
+        HOT_STEEL, SOOT, 28, 0.40, HEAT
+    )
+
+    # A recessed carbon-coated baffle prevents an open view through the stack.
+    drum(
+        (-3.240, -1.160, 4.178), Z,
+        0.107, 0.016, SOOT, 24, 0.0, 0.16, CARBON
+    )
+
+    annulus(
+        (-3.240, -1.003, 4.823), Z,
+        0.101, 0.124, 0.036,
+        HOT_STEEL, 28, 0.40, SOOT, CARBON
+    )
+
+    annulus(
+        (-3.240, -1.003, 4.590), Z,
+        0.113, 0.123, 0.038,
+        HOT_STEEL, 24, 0.40, SOOT, HEAT
+    )
+
+    # Hinged, slightly lifted rain flap in its parked position.
+    hinge = V((-3.240, -0.884, 4.849))
+    angle = math.radians(13.0)
+    along = -Y*math.cos(angle)+Z*math.sin(angle)
+    normal = Y*math.sin(angle)+Z*math.cos(angle)
+    lid_center = hinge+along*0.120
+
+    turn(
+        lid_center, normal,
+        [(-0.009, 0.120),
+         (-0.005, 0.128),
+         (0.005, 0.128),
+         (0.010, 0.121)],
+        HOT_STEEL, 28,
+        bands={0: DSTEEL, 1: HOT_STEEL, 2: SHIELD},
+        detail=0.40, service=HEAT
+    )
+
+    # Narrow stiffening strap and paired hinge ears.
+    beam(
+        hinge+along*0.013+normal*0.009,
+        hinge+along*0.203+normal*0.009,
+        0.036, 0.014, DSTEEL, 0.003, X,
+        detail=0.40, service=HEAT
+    )
+
+    for s in (-1, 1):
+        plate(
+            hinge+X*(s*0.059), Y, Z,
+            [(-0.049, -0.105), (-0.010, -0.105),
+             (0.013, -0.059), (0.017, 0.005),
+             (0.007, 0.023), (-0.013, 0.023),
+             (-0.028, 0.007)],
+            0.017, HOT_STEEL, 0.40, HEAT
+        )
+
+        drum(
+            hinge+X*(s*0.054), X,
+            0.022, 0.040, DSTEEL, 12,
+            0.003, 0.40, HEAT
+        )
+
+    rod(hinge-X*0.092, hinge+X*0.092,
+        0.011, GALV, 10, 0.40, OILED)
+
+    for s in (-1, 1):
+        bolt(
+            hinge+X*s*0.090, X*s,
+            0.014, 0.012, STEEL, False, 0.40
+        )
+
+    # Compact counterweight on the hinge side of the flap.
+    beam(
+        hinge-along*0.010, hinge-along*0.065,
+        0.033, 0.018, HOT_STEEL, 0.003, X,
+        detail=0.40, service=HEAT
+    )
+    drum(
+        hinge-along*0.061, X, 0.023, 0.075,
+        HOT_STEEL, 12, 0.003, 0.40, HEAT
+    )
+
+
+def make_stack_floodlight():
+    # Original short horizontal support and five-lens worklight at the
+    # aft face of the stack. All lenses are opaque Principled surfaces.
+    rod(
+        (-3.240, -1.151, 3.710),
+        (-3.240, -0.472, 3.710),
+        0.039, BUFF_O, 16, 0.50
+    )
+
+    drum(
+        (-3.240, -0.989, 3.710), Y,
+        0.068, 0.044, BUFF_D, 18, 0.005, 0.50
+    )
+
+    plate(
+        (-3.240, -0.974, 3.691), Y, Z,
+        [(-0.043, 0.027), (0.198, 0.027),
+         (0.183, -0.018), (-0.032, -0.123)],
+        0.036, BUFF_D, 0.50
+    )
+
+    box(
+        (-3.240, -0.676, 3.550),
+        (0.457, 0.124, 0.178), LAMP, 0.014, 0.50
+    )
+    box(
+        (-3.240, -0.615, 3.550),
+        (0.458, 0.020, 0.174), DSTEEL, 0.009, 0.50
+    )
+
+    for s in (-1, 1):
+        x = -3.24+s*0.192
+        plate(
+            (x, -0.670, 3.550), Y, Z,
+            [(-0.060, 0.027), (0.045, 0.027),
+             (0.045, 0.159), (0.012, 0.183),
+             (-0.034, 0.168)],
+            0.020, GALV, 0.50
+        )
+        beam(
+            (-3.240, -0.671, 3.711),
+            (x, -0.671, 3.711),
+            0.034, 0.032, GALV, 0.004, Y, detail=0.50
+        )
+        bolt(
+            (x+s*0.011, -0.671, 3.614), X*s,
+            0.017, 0.014, STEEL, False, 0.50
+        )
+
+    positions = (-3.410, -3.330, -3.240, -3.160, -3.080)
+    for x in positions:
+        c = V((x, -0.601, 3.550))
+        turn(
+            c, Y,
+            [(-0.010, 0.039),
+             (-0.003, 0.041),
+             (0.010, 0.041),
+             (0.016, 0.037),
+             (0.020, 0.033)],
+            DSTEEL, 16,
+            bands={1: GALV, 2: GALV, 3: GASKET},
+            detail=0.50
+        )
+        turn(
+            c, Y,
+            [(0.015, 0.033),
+             (0.021, 0.033),
+             (0.025, 0.030),
+             (0.027, 0.022)],
+            GLASS, 16, detail=0.50
+        )
+
+    # Welded wire impact cage anchored into the housing.
+    for z in (3.487, 3.613):
+        pipe(
+            [(-3.461, -0.606, z),
+             (-3.461, -0.570, z),
+             (-3.450, -0.561, z),
+             (-3.030, -0.561, z),
+             (-3.019, -0.570, z),
+             (-3.019, -0.606, z)],
+            0.006, GALV, 6, 0.50
+        )
+
+    for x in (-3.453, -3.370, -3.285, -3.200, -3.120, -3.027):
+        pipe(
+            [(x, -0.605, 3.478),
+             (x, -0.566, 3.478),
+             (x, -0.555, 3.491),
+             (x, -0.555, 3.609),
+             (x, -0.566, 3.622),
+             (x, -0.605, 3.622)],
+            0.0055, GALV, 6, 0.50
+        )
+
+    # Short sealed electrical lead follows the existing support.
+    cable = [
+        (-3.259, -1.008, 3.678),
+        (-3.272, -0.934, 3.660),
+        (-3.279, -0.841, 3.648),
+        (-3.283, -0.772, 3.612),
+        (-3.280, -0.725, 3.589)
+    ]
+    pipe(cable, 0.011, RUBBER, 8, 0.50)
+    ferrule(V(cable[-1]), V(cable[-2])-V(cable[-1]),
+            0.017, 0.040, GALV, 0.50)
+
+
+# ---------------------------------------------------------------------------
+# Secondary fabrication details, added by visibility within the hard budget.
+# ---------------------------------------------------------------------------
 
 def additional_fittings():
-    # Extra fittings are ordered by visibility. Each is an indivisible solid
-    # or a complete assembly when the remaining triangle budget is allocated.
-    for z in (0.42, 0.93, 1.44, 1.95, 2.46, 2.97):
-        for s in (-1, 1):
-            defer(1, bolt, (3.157, -9.63+s*0.157, z),
-                  X, 0.0145, 0.013, GALV, False, 1.0)
+    for i, z in enumerate(RUNG_LEVELS):
+        for side in (-1, 1):
+            y = -9.63+side*0.143
+            defer(
+                2, drum, (3.246, y, z), X,
+                0.023, 0.013, STEEL, 10, 0.002, 1.0, POLISHED
+            )
 
-    # External reinforcement around the foot of the forward kingpost.
-    center = V((2.88, -9.63, 0.0))
-    for i in range(12):
-        a = TAU*i/12
+    # Bolt heads at the plate seams of the lagging shield.
+    for z in (0.715, 1.045, 1.530, 1.830, 2.190, 2.570, 2.970, 3.138):
+        for sign in (-1, 1):
+            a = sign*math.radians(16.0)
+            direction = X*math.cos(a)+Y*math.sin(a)
+            p = STACK+direction*0.180+Z*z
+            defer(
+                1, bolt, p, direction, 0.010, 0.009,
+                GALV, False, 1.0 if z < 2.2 else 0.50
+            )
+
+    for p, radius, width in (
+        (A, 0.257, 0.548),
+        (B, 0.252, 0.542),
+        (C, 0.213, 0.492)
+    ):
+        for s in (-1, 1):
+            c = p+X*s*(width*0.5+0.013)
+            for i in range(6):
+                a = TAU*(i+0.5)/6
+                q = c+(Y*math.cos(a)+Z*math.sin(a))*radius*0.728
+                defer(
+                    4, bolt, q, X*s,
+                    0.013, 0.012, STEEL, False,
+                    0.50 if p.z < 4 else 0.28
+                )
+
+    # Retaining straps over the short boom hoses.
+    for x, y, z in (
+        (3.163, -9.182, 3.097),
+        (3.166, -9.078, 3.175),
+        (3.215, -4.535, 6.151),
+        (3.242, -4.364, 6.053)
+    ):
+        defer(
+            5, drum, (x, y, z), Y, 0.022,
+            0.032, GALV, 10, 0.002, 0.35
+        )
+
+    # Guard fasteners on the lamp frame.
+    for x in (-3.447, -3.033):
+        for z in (3.482, 3.618):
+            defer(
+                3, bolt, (x, -0.604, z), Y,
+                0.010, 0.010, GALV, False, 0.50
+            )
+
+    # Bearing grease plugs are separate machined solids.
+    for s in (-1, 1):
+        side = X*s
+        p = D+side*0.420+Y*0.152+Z*0.074
+        defer(
+            3, drum, p, side,
+            0.021, 0.027, BRONZE, 10, 0.003, 0.50, GREASY
+        )
+
+    # Collar fasteners around the pedestal's upper transition.
+    for i in range(16):
+        a = TAU*i/16
         u = X*math.cos(a)+Y*math.sin(a)
-        if u.x > 0.88:
-            continue
-        defer(1, plate, center, u, Z,
-              [(0.396, 0.058), (0.439, 0.058),
-               (0.437, 0.081), (0.417, 0.176), (0.396, 0.190)],
-              0.019, BUFF_O, 1.0)
+        c = PEDESTAL+u*0.426+Z*3.178
+        defer(
+            6, bolt, c, u,
+            0.012, 0.011, GALV, False, 0.50
+        )
 
-    # Clamp blocks and retainers along the high-pressure hoses.
-    for i, y in enumerate((-8.87, -7.69, -6.33, -5.47)):
-        c = at_y(A, B, y)
-        for s in (-1, 1):
-            p = c + X*(s*0.227)
-            defer(3, drum, p, X, 0.046, 0.017,
-                  BUFF_D, 12, 0.002, 0.3)
-            defer(4, bolt, p+X*s*0.009, X*s,
-                  0.020, 0.016, GALV, False, 0.3)
-
-    # The rubber barrel is assembled from replaceable circumferential rings.
-    for i in range(-4, 5):
-        defer(4, drum, (i*0.064, -5.10, 5.365), X,
-              0.128, 0.047, RUBBER, 16, 0.003, 0.26)
-
-    # Closed bearing cap keepers.
-    for p, width, radius in ((A, 0.552, 0.116),
-                             (B, 0.548, 0.118),
-                             (C, 0.501, 0.091)):
-        for s in (-1, 1):
-            c = p+X*s*(width*0.5+0.067)
-            defer(3, drum, c, X, radius*0.39, 0.017,
-                  BRONZE, 12, 0.002, 0.29)
-            defer(4, bolt, c+X*s*0.008, X*s,
-                  0.019, 0.014, GALV, False, 0.29)
-
-    # Individual backed fasteners on the header's padeye mounting plates.
-    for x in (-1.64, 1.64):
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                defer(2, bolt, (x+sx*0.133, -5.10+sy*0.118, 5.717),
-                      -Z, 0.021, 0.018, GALV, True, 0.29)
-
-    # Gland retaining bolts on the primary ram.
-    for j in range(8):
-        a = TAU*(j+0.5)/8
-        p = V((3.17+0.106*math.cos(a),
-               -1.85+0.106*math.sin(a), 4.704))
-        defer(5, bolt, p, Z, 0.0115, 0.011,
-              STEEL, False, 0.25)
-
-    # Aft crossbeam web fasteners and both ends of the electrical cradle.
-    for x in (-2.44, -1.82, -1.46, 0.0, 1.46, 1.82, 2.72):
-        for z in (3.874, 4.067):
-            for s in (-1, 1):
-                defer(6, bolt, (x, -1.85+s*0.170, z),
-                      Y*s, 0.014, 0.011, STEEL, False, 0.23)
-    for x in (-2.29, 2.29):
-        for sx in (-1, 1):
-            for z in (5.905, 5.989):
-                defer(4, bolt, (x+sx*0.135, -5.315, z),
-                      -Y, 0.014, 0.012, GALV, False, 0.26)
 
 def construct(q):
     global triangles, quality
@@ -1470,28 +2177,41 @@ def construct(q):
     fdata.clear()
     extras.clear()
     random.seed(SEED)
-    make_foundations()
-    make_structure()
+
+    # The only positive-X assembly is the folding crane.
+    make_pedestal()
+    make_boom_structure()
     make_hydraulics()
-    make_long_lines()
-    make_blocks()
-    make_lamp(-2.29, -1)
-    make_lamp(2.29, 1)
-    electrical_run()
+    make_boom_lines()
+    make_forward_leads()
+    make_hauling_block()
+
+    # The only negative-X assembly is the independent exhaust stack.
+    make_exhaust_body()
+    make_exhaust_top()
+    make_stack_floodlight()
+
     additional_fittings()
 
-# Select the finest practical radial tessellation before adding the small
-# secondary fittings. No subdivision or unapplied modifiers are needed.
-for q in (1.12, 1.04, 1.00, 0.94, 0.88, 0.82, 0.76, 0.70, 0.62, 0.54, 0.46):
+
+# Select the highest feasible radial resolution. Silhouette geometry and
+# complete mechanical assemblies always precede optional secondary fasteners.
+for q in (
+    1.30, 1.25, 1.20, 1.15, 1.10, 1.05, 1.00,
+    0.96, 0.92, 0.88, 0.84, 0.80, 0.76, 0.72,
+    0.68, 0.64, 0.60, 0.56, 0.52, 0.48, 0.44, 0.40
+):
     construct(q)
-    if triangles <= LIMIT - 1000:
+    if triangles <= LIMIT-1050:
         break
 
 if triangles > LIMIT:
-    raise RuntimeError("HeronGantry base geometry exceeds the triangle budget")
+    raise RuntimeError("HeronGantry primary geometry exceeds 30000 triangles")
 
-for priority, order, fun, args, kwargs in sorted(extras, key=lambda r: (r[0], r[1])):
-    if triangles >= LIMIT - 11:
+for priority, order_index, fun, args, kwargs in sorted(
+    extras, key=lambda item: (item[0], item[1])
+):
+    if triangles >= LIMIT-11:
         break
     nv, nf, nt = len(verts), len(faces), triangles
     fun(*args, **kwargs)
@@ -1501,85 +2221,105 @@ for priority, order, fun, args, kwargs in sorted(extras, key=lambda r: (r[0], r[
         del fdata[nf:]
         triangles = nt
 
+# Ensure the open working deck remains completely free of transverse members.
+# The forward lead terminals are the innermost points on the port assembly.
+for p in verts:
+    if -2.85 < p[0] < 1.40:
+        raise RuntimeError("Unexpected geometry crossing the working deck")
+
+
 # ---------------------------------------------------------------------------
-# Create the finished mesh, with outward normals and per-face bake priorities.
+# One ship-space mesh. Preserve face metadata through the normal pass.
 # ---------------------------------------------------------------------------
 
 mesh = bpy.data.meshes.new("HeronGantry")
 mesh.from_pydata(verts, [], faces)
 mesh.update()
 
-# Recalculate each closed fabricated shell, preserving the source face
-# identity through the BMesh normal pass.
-source_id = mesh.attributes.new(name="_source_face", type='INT', domain='FACE')
+source_id = mesh.attributes.new(
+    name="_source_face", type='INT', domain='FACE'
+)
 source_id.data.foreach_set("value", list(range(len(faces))))
 
 bm = bmesh.new()
 bm.from_mesh(mesh)
 bm.faces.ensure_lookup_table()
+
 bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
 bm.normal_update()
+
+# Each separately fabricated shell has real thickness and closed ends.
+for edge in bm.edges:
+    if len(edge.link_faces) != 2:
+        bm.free()
+        raise RuntimeError("Open fabrication shell in HeronGantry")
+
 bm.to_mesh(mesh)
 bm.free()
 mesh.update()
 
 source_id = mesh.attributes["_source_face"]
-order = [e.value for e in source_id.data]
+source_order = [item.value for item in source_id.data]
 mesh.attributes.remove(source_id)
 
-mat = make_material()
-mesh.materials.append(mat)
+material = make_material()
+mesh.materials.append(material)
 
-detail_attr = mesh.attributes.new(name="detail", type='FLOAT', domain='FACE')
-coat_attr = mesh.attributes.new(name="coat", type='FLOAT_COLOR', domain='FACE')
-finish_attr = mesh.attributes.new(name="finish", type='FLOAT_VECTOR', domain='FACE')
-margin_attr = mesh.attributes.new(name="margins", type='FLOAT_COLOR', domain='CORNER')
+mesh.attributes.new(name="detail", type='FLOAT', domain='FACE')
+mesh.attributes.new(name="coat", type='FLOAT_COLOR', domain='FACE')
+mesh.attributes.new(name="finish", type='FLOAT_VECTOR', domain='FACE')
+mesh.attributes.new(name="service", type='FLOAT_VECTOR', domain='FACE')
+mesh.attributes.new(name="margins", type='FLOAT_COLOR', domain='CORNER')
 
-# Attribute creation can reallocate underlying custom-data storage.
 detail_attr = mesh.attributes["detail"]
 coat_attr = mesh.attributes["coat"]
 finish_attr = mesh.attributes["finish"]
+service_attr = mesh.attributes["service"]
 margin_attr = mesh.attributes["margins"]
 
 details = []
 coats = []
 finishes = []
-margins = [0.5] * (4 * len(mesh.loops))
+services = []
+margins = [0.5]*(4*len(mesh.loops))
 smooth_flags = []
 
 for poly in mesh.polygons:
-    src = order[poly.index]
-    material, smooth, margin_mode, override = fdata[src]
-    rgb, metal, rough, paint = material
+    src = source_order[poly.index]
+    specification, smooth, margin_mode, override, exposure = fdata[src]
+    rgb, metal, rough, paint = specification
     c = poly.center
-    n = poly.normal
+    normal = poly.normal
 
     if override is not None:
         importance = override
     elif c.z < 2.31:
         importance = 1.0
     elif c.z < 3.65:
-        importance = 0.5
+        importance = 0.50
     elif c.z < 4.55:
-        importance = 0.5 if n.z < 0.35 else 0.30
+        importance = 0.50 if normal.z < 0.35 else 0.30
     else:
-        importance = 0.30 if n.z < 0.25 else 0.20
-    if c.z < 0.018 and n.z < -0.85:
+        importance = 0.30 if normal.z < 0.25 else 0.20
+
+    if c.z < 0.081 and normal.z < -0.85:
         importance = 0.15
-    elif c.z > 3.4 and n.z > 0.84:
+    elif c.z > 3.40 and normal.z > 0.84:
         importance = min(importance, 0.20)
 
     details.append(importance)
     coats.extend((rgb[0], rgb[1], rgb[2], 1.0))
     finishes.extend((metal, rough, paint))
+    services.extend(exposure)
     smooth_flags.append(smooth)
 
     if margin_mode and poly.loop_total == 4:
-        # Metric edge distances interpolate across the polygon. Longitudinal
-        # cylinder facets do not acquire false vertical paint chips.
         indices = list(poly.vertices)
         coords = [mesh.vertices[i].co.copy() for i in indices]
         original = faces[src]
+
+        # Axial surfaces only receive wear at the actual circular boundaries.
+        # Facet boundaries along rolled steel remain continuous.
         if margin_mode == 2:
             allowed = {
                 frozenset((original[0], original[1])),
@@ -1587,27 +2327,32 @@ for poly in mesh.polygons:
             }
         else:
             allowed = None
+
         for j in range(4):
             k = (j+1) % 4
-            if allowed is not None and frozenset((indices[j], indices[k])) not in allowed:
-                continue
-            edge = coords[k] - coords[j]
+            if allowed is not None:
+                if frozenset((indices[j], indices[k])) not in allowed:
+                    continue
+
+            edge = coords[k]-coords[j]
             length = edge.length
             if length < 1.0e-8:
                 continue
+
             for corner in range(4):
-                dist = edge.cross(coords[corner]-coords[j]).length / length
-                index = 4 * (poly.loop_start+corner) + j
-                margins[index] = min(0.5, dist)
+                distance = edge.cross(coords[corner]-coords[j]).length/length
+                index = 4*(poly.loop_start+corner)+j
+                margins[index] = min(0.5, distance)
 
 detail_attr.data.foreach_set("value", details)
 coat_attr.data.foreach_set("color", coats)
 finish_attr.data.foreach_set("vector", finishes)
+service_attr.data.foreach_set("vector", services)
 margin_attr.data.foreach_set("color", margins)
 mesh.polygons.foreach_set("use_smooth", smooth_flags)
 
-# Sharp boundaries keep welded plate edges crisp while the rolled sections,
-# turned components and hydraulic lines retain continuous radial shading.
+# Preserve sharp fabrication edges while smoothing the rolled pipe,
+# sheave, hydraulic rods, hoses and turned bearing components.
 edge_faces = [[] for _ in mesh.edges]
 for poly in mesh.polygons:
     for li in poly.loop_indices:
@@ -1615,27 +2360,37 @@ for poly in mesh.polygons:
 
 sharp = mesh.attributes.get("sharp_edge")
 if sharp is None:
-    sharp = mesh.attributes.new(name="sharp_edge", type='BOOLEAN', domain='EDGE')
-values = []
-cos_limit = math.cos(math.radians(41.0))
+    sharp = mesh.attributes.new(
+        name="sharp_edge", type='BOOLEAN', domain='EDGE'
+    )
+
+sharp_values = []
+cos_limit = math.cos(math.radians(52.0))
+
 for adjoining in edge_faces:
     if len(adjoining) != 2:
-        values.append(True)
+        sharp_values.append(True)
         continue
+
     a, b = adjoining
     if not smooth_flags[a] or not smooth_flags[b]:
-        values.append(True)
+        sharp_values.append(True)
     else:
-        values.append(mesh.polygons[a].normal.dot(mesh.polygons[b].normal) < cos_limit)
-sharp.data.foreach_set("value", values)
+        cosine = mesh.polygons[a].normal.dot(mesh.polygons[b].normal)
+        sharp_values.append(cosine < cos_limit)
+
+sharp.data.foreach_set("value", sharp_values)
 
 mesh.update()
 mesh.calc_loop_triangles()
+
 if len(mesh.loop_triangles) > LIMIT:
     raise RuntimeError("HeronGantry final triangle count exceeds 30000")
 
 obj = bpy.data.objects.new("HeronGantry", mesh)
 bpy.context.scene.collection.objects.link(obj)
+
+# Retain the vessel's original datum and orientation.
 obj.location = (0.0, 0.0, 0.0)
 obj.rotation_euler = (0.0, 0.0, 0.0)
 obj.scale = (1.0, 1.0, 1.0)
