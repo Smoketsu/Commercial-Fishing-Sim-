@@ -92,7 +92,7 @@ These are the standard keys for the Tin Minnow. Change them under **Settings →
 | C at the wheel | Toggle the outside view. The mouse orbits |
 | E at the stern above 6 knots | [Water ski](Docs/Water-Skiing.md) behind the boat. A/D carve, Space jumps, left click grabs a leaping fish, C looks from outside, E reels you in. Ctrl swaps the board for the rubber duck, once you have found it |
 | B at the open engine | [Tune the engine](Docs/Tune-The-Engine.md). Hit A, S, D and F in time with the notes, for a little more speed |
-| B at the water ski | [Trail a lure](Docs/Trail-A-Lure.md). Flick the mouse up to cast, lead the fish with the lure, and yank when the line dips |
+| B at the water ski | [Trail a lure](Docs/Trail-A-Lure.md). Flick the mouse up to cast, lead the fish with the lure, and yank when the line dips. Ctrl ties on the plastic flamingo, once you have found it, and brings sharks |
 | E near something floating | [Sea junk](Docs/Sea-Junk.md). Throw the hook, pull it in at the rail, then pry it open |
 | E looking up at the garden gnome | Take it off the roof, once you have found [the gnome](Docs/Sea-Junk.md#the-garden-gnome). Left click throws it at a crewmate, E catches it, G puts it down |
 | E looking up at the disco ball | Start or stop [the party](Docs/Sea-Junk.md#the-disco-ball), once you have found the ball. Left click on the beat dances |

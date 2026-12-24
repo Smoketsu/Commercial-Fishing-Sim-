@@ -4,7 +4,7 @@ using V = System.Numerics.Vector3;
 namespace Minnow
 {
     public enum RingMode : byte { Rack, Held, Flying, Floating, Attached, Returning }
-    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch, DropAnchor, RaiseAnchor, Trail, Duck }
+    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch, DropAnchor, RaiseAnchor, Trail, Duck, Flamingo }
     public struct Ring
     {
         public RingMode State;
@@ -203,6 +203,12 @@ namespace Minnow
             {
                 // A skier swaps the board for the rubber duck, or back. The crew has only one.
                 if (s.Mode==Mode.Ski && !Ski.Down(s) && s.Rescue==0 && (s.Duck!=0 || DuckFree)) {s.Duck^=1;s.Velocity.Y=Ski.Hop;}
+                return;
+            }
+            if (action==ActionKey.Flamingo)
+            {
+                // Ties the plastic flamingo to the line in place of the lure, or takes it off. The crew has only one.
+                if (s.Mode==Mode.Trail && s.MissingGrip==Trail.Ready && (Trail.Pink(s) || FlamingoFree)) s.Rescue^=2;
                 return;
             }
             if (action==ActionKey.Trail)

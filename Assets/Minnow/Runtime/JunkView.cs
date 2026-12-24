@@ -188,9 +188,9 @@ namespace Minnow
         {
             root.gameObject.SetActive(true);
             var hull=show.Hull;
-            bool ridden=false;                               // Somebody has the duck out behind the boat.
-            for(int i=0;i<6;i++)ridden|=Ski.OnDuck(show.At(i));
-            for(int i=0;i<roof.Length;i++)roof[i].gameObject.SetActive((j.Kept>>i&1)!=0 && !(j.Phase==JunkPhase.Opened && (int)j.Prize==i) && !(ridden && i==(int)JunkPrize.Duck));
+            bool ridden=false,trailed=false;                 // Somebody has the duck, or the flamingo, out behind the boat.
+            for(int i=0;i<6;i++){ridden|=Ski.OnDuck(show.At(i));trailed|=Trail.Pink(show.At(i));}
+            for(int i=0;i<roof.Length;i++)roof[i].gameObject.SetActive((j.Kept>>i&1)!=0 && !(j.Phase==JunkPhase.Opened && (int)j.Prize==i) && !(ridden && i==(int)JunkPrize.Duck) && !(trailed && i==(int)JunkPrize.Flamingo));
             roof[(int)JunkPrize.Disco].localRotation=Quaternion.Euler(0,spin=Mathf.Repeat(spin+Time.deltaTime*Twirl,360),0);
 
             bool floats=j.Phase==JunkPhase.Adrift || j.Phase==JunkPhase.Thrown,deck=j.Phase==JunkPhase.Aboard || j.Phase==JunkPhase.Opened;

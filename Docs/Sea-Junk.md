@@ -13,7 +13,7 @@ On the way out, old crates, barrels, suitcases and bathtubs float by. The crew h
 
 Beside a rod, both keys show: **E** for the junk and **R** for the rod.
 
-What may be inside: a giant rubber duck, a garden gnome, a disco ball, a plastic flamingo or a trophy. Those stay on the wheelhouse roof, every day, for this company. The duck can be [ridden behind the boat](Water-Skiing.md#the-rubber-duck). Or a seal, a boxing glove on a spring, or a smaller box.
+What may be inside: a giant rubber duck, a garden gnome, a disco ball, a plastic flamingo or a trophy. Those stay on the wheelhouse roof, every day, for this company. The duck can be [ridden behind the boat](Water-Skiing.md#the-rubber-duck), and the flamingo can be [trailed as a lure](Trail-A-Lure.md). Or a seal, a boxing glove on a spring, or a smaller box.
 
 ### The garden gnome
 
