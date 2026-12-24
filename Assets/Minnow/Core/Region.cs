@@ -36,7 +36,7 @@ namespace Minnow
 
         public static readonly Region[] All={
             new Region{Id=RegionId.GullInlet,Code="q1.gull-inlet.01",Name="Gull Inlet",From=1,Open=true,
-                Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.JonahCrab,MarketFish.Shrimp,MarketFish.Squid,MarketFish.Pollock},
+                Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.JonahCrab,MarketFish.Shrimp,MarketFish.Squid,MarketFish.Pollock,MarketFish.Tuna},
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Squid,true)}},
             new Region{Id=RegionId.BellBank,Code="q2.bell-bank.01",Name="Bell Bank",From=2,Open=true,Share=50,

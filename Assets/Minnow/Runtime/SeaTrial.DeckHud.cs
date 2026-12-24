@@ -108,7 +108,7 @@ namespace Minnow
                     }
                     if(NetAboard && !rescue && !sealing)hint=NetHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=HaulHint(self,hint);
-                    if(dock==null && !rescue && !sealing)hint=SquidHint(self,hint);
+                    if((dock==null || saleHeld==0 && TunaNow?.Stage>TunaStage.None) && !rescue && !sealing)hint=TunaHint(self,SquidHint(self,hint));
                     if(dock==null && !rescue && !sealing)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
@@ -131,7 +131,7 @@ namespace Minnow
                 }
                 if(!wheel && !chartOpen && !summary)TutorialHud(w);
                 if(NetAboard){NetHud(self,w,rescue,summary);HaulHud(w,summary);}
-                LineHud(w,summary);SquidHud(w,summary);
+                LineHud(w,summary);SquidHud(w,summary);TunaHud(w,summary);
                 if(!summary){if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
                 if(sonar)DrawSonar(w,h);
@@ -214,8 +214,9 @@ namespace Minnow
             }
             if(board.Lines==0 || !inside || !Harbor.Safe(f,DockSkill))return null;
             if(!board.Tied)return "M  Tie up";
-            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}     Let go to stop";
-            return Time.unscaledTime<cancelledUntil?"Sale stopped     Hold H  Try again":$"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}, end day     M  Cast off";
+            string lose=TunaNow is {} fish && TunaGuide.Over(fish.Stage)?", lose the tuna":null; // The sale goes ahead without it.
+            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{lose}     Let go to stop";
+            return Time.unscaledTime<cancelledUntil?"Sale stopped     Hold H  Try again":$"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{lose??", end day"}     M  Cast off";
         }
     }
 }
