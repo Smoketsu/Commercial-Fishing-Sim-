@@ -55,7 +55,7 @@ namespace Minnow
                 Weather=new[]{TripWeather.Rough}},
             // Closed until it has been tried in the game.
             new Region{Id=RegionId.TheSounding,Code="q6.the-sounding.02",Name="The Sounding",From=6,Share=85,
-                Fish=new[]{MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},Rod=MarketFish.Pollock,
+                Fish=new[]{MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.Salmon},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled,TripWeather.Rough}},
         };
         public static Region Of(RegionId id)=>Array.Find(All,r=>r.Id==id);

@@ -26,7 +26,7 @@ namespace Minnow
                         // How the generator writes the target must not move the ground.
                         Check(JobChart.Pick(new Contract(place.Id,fish,days,0,sky,ThreatKind.None)).Value.Point==spot.Point,"target moved "+tag);
                         if(CommercialHold.Live(fish)){Check(CrabGround.All.Any(g=>g.Point==spot.Point),"crab ground");continue;}
-                        var kind=fish==MarketFish.Squid?SquidGround.Kind:fish==MarketFish.Shrimp?ShrimpGround.Kind:fish==MarketFish.Mackerel?StockKind.Mackerel:fish==MarketFish.Pollock?StockKind.Pollock:fish==MarketFish.Herring?StockKind.Herring:fish==MarketFish.Cod?StockKind.Cod:StockKind.Halibut;
+                        var kind=fish==MarketFish.Salmon?SalmonRun.Kind:fish==MarketFish.Squid?SquidGround.Kind:fish==MarketFish.Shrimp?ShrimpGround.Kind:fish==MarketFish.Mackerel?StockKind.Mackerel:fish==MarketFish.Pollock?StockKind.Pollock:fish==MarketFish.Herring?StockKind.Herring:fish==MarketFish.Cod?StockKind.Cod:StockKind.Halibut;
                         const int days20=20; // Real days to count over.
                         float near=0;        // Fish of that kind within 60 m of the ground, all days together.
                         for(int seed=0;seed<days20;seed++)

@@ -87,7 +87,7 @@ namespace Minnow
             var fish=Herring(w);V pen=Fishery.Flat(fish.Center),side=new V(-18,0,12); // side: where the school lies from the boat, deck metres.
             HaulPhase Phase()=>kit()?.Phase??HaulPhase.Ready;
             bool From(HaulPhase p)=>Phase()>=p && Phase()!=HaulPhase.Spare;
-            int Iced()=>kit()==null?0:kit().Herring+kit().Mackerel;
+            int Iced()=>kit()==null?0:kit().Herring+kit().Big;
             int Aboard()=>kit()==null?0:kit().Count(Berth.Well)+kit().Count(Berth.Held)+kit().Count(Berth.Deck);
             void Help(Frame hull)
             {

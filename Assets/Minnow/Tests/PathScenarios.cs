@@ -304,7 +304,7 @@ namespace Minnow
                 Check(hooked,$"{tag} no hook: path {b.W.PathOver} net {b.W.NetRig.Length:F0} m");
                 b.Step(200);Check(b.W.Path!=null && b.W.Path.Holding && Harbor.Speed(b.Hull)<2,tag+" holds still");
                 for(int i=0;i<30000 && !b.Script.Done;i++)b.Step();
-                int caught=b.Kit.Herring+b.Kit.Mackerel;
+                int caught=b.Kit.Herring+b.Kit.Big;
                 b.Step(5);
                 Check(b.Script.Done && caught>=4,$"{tag} catch {caught}");
                 Check(b.W.Path==null && b.W.PathOver==PathEnd.NetHome && b.W.Throttle==0,tag+" ends "+b.W.PathOver);

@@ -44,8 +44,10 @@ namespace Minnow
             public Mesh body,stalk,fin;
             public Material paint;
         }
-        public Skin[] near,light;               // Mackerel, Atlantic pollock and Alaska pollock: close by, and the simple ones of a school. Null in an older scene.
+        public Skin[] near,light;               // Mackerel, Atlantic pollock, Alaska pollock and salmon: close by, and the simple ones of a school. Null in an older scene.
         public const float PollockSize=1.15f;   // A pollock's length against a mackerel's. Makes it 48 cm.
+        const float SalmonSize=1.43f;           // The same for a salmon. Makes it 60 cm.
+        const int Salmon=3;                     // Its place in near and light.
         readonly int[] tubLook=new int[4];      // Which species each fish in the tub shows now.
         // Place in near and light. The Alaskan regions have their own pollock.
         static int Look(bool pollock)=>!pollock?0:Region.Now.Rod==MarketFish.Pollock?2:1;
@@ -65,7 +67,7 @@ namespace Minnow
             var skin=skins[look];
             void Put(MeshFilter part,Mesh mesh){part.sharedMesh=mesh;part.GetComponent<Renderer>().sharedMaterial=skin.paint;}
             Put(Trunk(fish,rear),skin.body);Put(rear.GetComponent<MeshFilter>(),skin.stalk);Put(fork.GetComponent<MeshFilter>(),skin.fin);
-            fish.localScale=Vector3.one*(look==0?1:PollockSize);
+            fish.localScale=Vector3.one*(look==0?1:look==Salmon?SalmonSize:PollockSize);
         }
         public Rig[] rods=new Rig[6];
         public Transform[] schools=new Transform[3];
