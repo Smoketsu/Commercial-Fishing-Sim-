@@ -79,8 +79,8 @@ namespace Minnow
 
         public void Hide(){if(root.gameObject.activeSelf)root.gameObject.SetActive(false);}
         // i: crew place. s: the rider as drawn, already on this screen's waves. eye: the camera when it is this player's own
-        // ride seen from inside, else null. prize: they hold up a fish.
-        public void Rider(int i,bool rides,Sailor s,Frame hull,Transform eye,bool prize)
+        // ride seen from inside, else null. prize: they hold up a fish. slope: rise of the water toward the nose of the board, degrees.
+        public void Rider(int i,bool rides,Sailor s,Frame hull,Transform eye,bool prize,float slope)
         {
             if(!rides){if(sets[i]!=null)sets[i].Root.gameObject.SetActive(false);return;}
             root.gameObject.SetActive(true);
@@ -90,14 +90,14 @@ namespace Minnow
             var feet=s.World(hull).U();var facing=Facing(s,hull);
             if(down)                                        // The cover bobs upside down beside them.
                 set.Board.SetPositionAndRotation(feet+facing*new Vector3(1,1.02f,-.3f),facing*Quaternion.Euler(12*Mathf.Sin(Time.time*5),25,180+15*Mathf.Sin(Time.time*3.7f)));
-            else set.Board.SetPositionAndRotation(feet,facing*Quaternion.Euler(-7-2.5f*s.Velocity.Y,0,Lean(s,hull)));
+            else set.Board.SetPositionAndRotation(feet,facing*Quaternion.Euler(-7-2.5f*s.Velocity.Y-slope,0,Lean(s,hull)));
 
             Vector3 grip;                                   // Middle of the handle.
             if(eye)grip=eye.position+facing*(down?Low:new Vector3(0,-.37f,.52f));
             else
             {
                 var body=ship.sailors[i];
-                grip=down?feet+facing*new Vector3(0,1.1f,1.3f):body.TransformPoint(0,1.12f,.52f);
+                grip=down?body.TransformPoint(0,1.28f,0)+facing*new Vector3(0,.05f,.5f):body.TransformPoint(0,1.12f,.52f); // Lying, an arm's length ahead of the shoulders.
                 var across=facing*Vector3.right*.13f;
                 ship.Reach(i,0,grip-across);
                 ship.Reach(i,1,prize?body.TransformPoint(.42f,1.75f,.1f):grip+across);
