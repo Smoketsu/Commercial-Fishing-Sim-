@@ -139,6 +139,8 @@ namespace Minnow
                     Burst(i,p,1,true,s);Sound(i,FootCue.Splash,p,.65f,.85f);
                     Caption("Splash · "+NameOf(s.Id));
                 }
+                ref var splash=ref foam[2*i];           // The big burst of place i. The rope drags a fallen rider on, so it goes with them.
+                if(down && splash.fine){splash.centre=p;splash.drift=V.Zero;}
                 if(skiAir[i] && !air && !down){Burst(i,p,.45f,true,s);Sound(i,FootCue.Splash,p,.3f,1.2f);}
                 if(Ski.OnDuck(s) && !down && skiRise[i]<-.5f && s.Velocity.Y>.5f || (s.Duck!=0)!=skiDuck[i]) // It bounced, or they got on or off.
                 {
