@@ -45,7 +45,7 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 | Sharks, power, engine, close to shore, the launch | As they come |
 | Autopilot, course, anchor | Teal, only when there is room |
 
-The way home is one line under the clock: `Head home: 640 m   210°   39 s spare`. It shows close to the buyer, in the last three minutes, when time is short, while the tip on the right says to go home, or while Tab is held. In the berth it shows only while you are too fast: `Slow down: 4.2 of 3 kn`.
+The way home is one line under the clock: `Head home: 640 m   210°   39 s spare`. It shows close to the buyer, in the last three minutes, when the way home under engine takes all the time that is left, while the tip on the right says to go home, or while Tab is held. In the berth it shows only while you are too fast: `Slow down: 4.2 of 3 kn`.
 
 ## Next steps
 

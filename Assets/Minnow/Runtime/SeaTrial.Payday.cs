@@ -42,7 +42,7 @@ namespace Minnow
             if(net.IsServer && company!=null && company.Book.Seat(sender)>=0) publish=true;
         }
         bool Sailing=>!returnClock.Active && (company==null || (!company.Frozen && company.Book.Stage==TripStage.Sailing));
-        PortView ScreenState=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.RecoveryClock.Active,board);
+        PortView ScreenState=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.BookGeneration,latest.RecoveryClock.Active,board);
         // The same, but still the desk while a report and its snapshot arrive apart in port.
         PortView ShownScreen=>ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
         bool AtPier=>ScreenState==PortView.Desk;
@@ -87,6 +87,9 @@ namespace Minnow
                 string path=Path.Combine(Application.persistentDataPath,"Payday","company-"+slotName+".bin");
 #endif
                 if(testRequest)path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slotName+".bin");
+#if DEVELOPMENT_BUILD
+                if(testHost)path=Path.Combine(testDir,"company-"+slotName+".bin"); // The scripted crew's save lies with its report, never among the player's companies.
+#endif
                 try
                 {
 #if MINNOW_COMMERCIAL
@@ -172,7 +175,7 @@ namespace Minnow
             var after=company.Book.Stage;
             if(before!=after && (after==TripStage.Sailing || after==TripStage.Settlement))
             {
-                reserved.Clear();
+                reserved.Clear();DismissHand();
                 if(after==TripStage.Sailing)
                 {
                     FitBoat(BoatFor(company.Book,railChoice));

@@ -159,6 +159,10 @@ namespace Minnow
             Check(DeckDisplay.Eta(Dock(96,-96f/28))==43 && 60-DeckDisplay.Eta(Dock(96,-96f/28))==17,"Dock allowance");
             Check(DeckDisplay.Eta(Dock(96,-96f/44.8f),out float raw)==60 && raw<60,"Rounding advanced the warning");
             Check(DeckDisplay.Eta(Dock(96,1))<0 && DeckDisplay.Eta(Dock(96,0))<0,"Invalid ETA");
+            float cruise=Minnow.Course.Planned(false,0,0);
+            Check(MathF.Abs(DeckDisplay.Home(Dock(1377,-.3f),cruise)-(1377/cruise+15))<.1f && DeckDisplay.Home(Dock(1377,-.3f),cruise)<19*60,"a slow drift home while hauling a net is no hurry");
+            Check(DeckDisplay.Home(Dock(1377,1),cruise)==DeckDisplay.Home(Dock(1377),cruise) && DeckDisplay.Home(Dock(960,-9.6f),cruise)<116 && DeckDisplay.Home(Dock(),cruise)==0,"way home at speed");
+            Check(Minnow.Course.Planned(true,0,0)<cruise && Minnow.Course.Planned(false,3,20)<cruise,"slower without power, in a sea or full");
         }
         static void CargoForecast()
         {

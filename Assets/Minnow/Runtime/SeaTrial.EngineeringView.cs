@@ -19,7 +19,7 @@ namespace Minnow
             if(!Deck.Big)return new Vector3(sign*2.17f,.37f,-2.08f); // On the bulwark, in the bay aft of the first rod's number.
             float low=Danger.Seam(side).Y;                           // The floor below deck.
             if(Deck.Boat==Boat.Northbound)return side==1?
-                new Vector3(-2.154f,low+.473f,-11.28f):              // The generator's casing, snug between its base and its ribs.
+                new Vector3(-3.206f,low+.6f,-7.75f):                 // The hull, between two ribs just forward of the engine stair.
                 new Vector3(2.306f,low+.45f,-11.7f);                 // The switchboard, over its lower vent.
             return side==1?new Vector3(-1.876f,low+.72f,-4.4f):      // The face of the red locker.
                 new Vector3(2.326f,low+.62f,-4.44f);                 // The hull, forward of a rib.

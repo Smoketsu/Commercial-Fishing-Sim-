@@ -96,13 +96,13 @@ namespace Minnow
     public sealed partial class Watch
     {
         public Danger Risk;
-        // Everyone aboard or in the water. Nothing sets Mode.Ghost any more, so the checks for it never apply.
+        // Every player aboard or in the water, without the hired deckhand. Nothing sets Mode.Ghost any more, so the checks for it never apply.
         public int Living
         {
             get
             {
                 int n=0;
-                foreach(var s in Crew) if(s.Id!=0 && s.Mode!=Mode.Ghost) n++;
+                foreach(var s in Crew) if(s.Player && s.Mode!=Mode.Ghost) n++;
                 return n;
             }
         }

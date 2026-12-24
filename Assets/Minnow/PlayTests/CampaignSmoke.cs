@@ -1,4 +1,4 @@
-#if !MINNOW_NO_TEST_MENU
+#if !MINNOW_NO_TEST_MENU && (DEVELOPMENT_BUILD || UNITY_EDITOR)
 using System;
 using System.Collections;
 using System.IO;

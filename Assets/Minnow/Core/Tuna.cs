@@ -488,7 +488,7 @@ namespace Minnow
                     if(busy || !side || f.Stage!=TunaStage.Dart)return false;
                     Gaffer=id;f.Stage=TunaStage.Gaffed;f.Timer=0;return true;
                 case TunaAct.Rope:
-                    if(!side && Gaffer!=id || f?.Stage!=TunaStage.Gaffed || busy && !(Gaffer==id && f.Timer>=(watch.Crew.Count(s=>s.Id!=0)<2?0:Alone)))return false;
+                    if(!side && Gaffer!=id || f?.Stage!=TunaStage.Gaffed || busy && !(Gaffer==id && f.Timer>=(watch.Crew.Count(s=>s.Player)<2?0:Alone)))return false;
                     f.Stage=TunaStage.Roped;Gaffer=0;return true;
                 case TunaAct.Bleed:
                     if(busy || !side || f.Stage!=TunaStage.Roped || f.Cut)return false;

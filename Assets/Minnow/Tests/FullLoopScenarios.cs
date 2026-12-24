@@ -130,19 +130,27 @@ namespace Minnow
         {
             var p=Staff(2);
             Company Report()=>PortCodec.ReadReport(PortCodec.Report(p.Book));
-            PortView View(Company book,int day,bool tow=false)=>PortSync.Resolve(true,day,p.Book.Revision,tow,book);
+            PortView View(Company book,int day,bool tow=false)=>PortSync.Resolve(true,day,p.Book.Revision,(byte)p.Book.Generation,tow,book);
             Check(p.Depart(1,p.Book.Revision),"Depart");
             var old=Report();
             Check(View(old,100)==PortView.Sailing && View(null,100)==PortView.Waiting,"Initial board");
+            Check(PortSync.Resolve(true,100,old.Revision+1,(byte)old.Generation,false,old)==PortView.Sailing && PortSync.Resolve(true,100,old.Revision-1,(byte)old.Generation,false,old)==PortView.Sailing,"a box booked at sea keeps the guest at work");
+            Check(PortSync.Resolve(true,-1,old.Revision+1,(byte)old.Generation,false,old)==PortView.Waiting,"but not in port");
             int rev=old.Revision;
             Check(p.Tick(default,Loss.Flood),"Loss");
             var current=Report();
-            Check(PortSync.Resolve(true,-2,rev,false,current)==PortView.Waiting,"Report ahead on retry");
+            Check(PortSync.Resolve(true,-2,rev,(byte)old.Generation,false,current)==PortView.Waiting,"Report ahead on retry");
             Check(View(old,-1,true)==PortView.Return && View(null,-1,true)==PortView.Return,"Joining tow");
             Check(View(old,-1)==PortView.Waiting && View(null,-1)==PortView.Waiting,"Skip ahead");
             Check(View(current,-1)==PortView.Desk && p.Pay(1,p.Book.Revision,new[]{0,0}),"Ready");
             Check(View(current,-1)==PortView.Waiting && View(Report(),-1)==PortView.Desk,"Stale payroll");
             Check(!p.Pay(1,p.Book.Revision,new[]{0,0}),"Duplicate payroll");
+            // The next trip. Its first snapshot and its report arrive apart, in either order.
+            Check(p.Depart(1,p.Book.Revision),"departs again "+p.Error);
+            var next=Report();
+            Check(next.Generation!=old.Generation && View(next,100)==PortView.Sailing,"the next trip");
+            Check(View(old,100)==PortView.Waiting,"the last trip's books with this trip's snapshot");
+            Check(PortSync.Resolve(true,100,old.Revision,(byte)old.Generation,false,next)==PortView.Waiting,"this trip's books with the last trip's snapshot");
         }
 
         static void StationJobs()

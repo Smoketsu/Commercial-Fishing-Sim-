@@ -85,7 +85,10 @@ namespace Minnow
         public bool Testing {get;internal set;} // Started from the test menu. Saved, sent to guests, and never changes.
         internal bool Folded;                   // Read from a file that still had a First mate. Not saved.
         public int Start=200;                   // Dollars the company began with. Only a test company may differ.
-        public bool Crewed=>Online>=(Testing?1:2); // Enough players to leave the pier.
+        public bool Crewed=>Online>=1;                 // Enough players to leave the pier. One alone takes a deckhand, see Alone.
+        public bool Alone=>!Testing && Online==1;      // One player is connected, so a hired deckhand would come along on the next trip.
+        // The hired deckhand is on this trip: its manifest names one player. Every screen can work this out, so nothing about it is saved or sent.
+        public bool Hired=>!Testing && Stage==TripStage.Sailing && Last.Crew.Length==1;
         public int Seats=>Math.Max(2,Online);      // Crew size used for the sales target. One tester gets the two-player target.
         public int Period=>Trade?.Period??1;
         public bool Continue=>Trade!=null && Stage==TripStage.Cleared && Period<Commercial.LastPeriod;

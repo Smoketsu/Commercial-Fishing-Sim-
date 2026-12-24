@@ -337,8 +337,9 @@ namespace Minnow
         }
 
         // shortcut: DeckKit keeps its own copy of these box rules for cod and halibut. Merge the two once the longline kit is on main.
-        // Pads promised to net boxes: closed ones plus one for each species with loose iced fish.
-        int Reserved=>Boxes+(Count(Berth.Iced,Large)>0?1:0)+(Count(Berth.Iced,MarketFish.Herring)>0?1:0);
+        // Pads promised to net boxes: closed ones, and enough for all loose iced fish of each species, which can be more than one box
+        // when several people ice between two ticks.
+        int Reserved=>Boxes+(Count(Berth.Iced,Large)+ScoopFish-1)/ScoopFish+(Count(Berth.Iced,MarketFish.Herring)+ScoopFish-1)/ScoopFish;
         // How many more fish of this kind the boxes can take.
         public int Room(MarketFish kind)
         {

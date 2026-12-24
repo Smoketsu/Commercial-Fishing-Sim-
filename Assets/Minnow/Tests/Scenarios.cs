@@ -16,11 +16,11 @@ namespace Minnow
             BiteEdge,PumpBudget,PauseAndRegrip,LooseHookRecovery,GuidedSix,
             FocusAndRelease,RodInFrame,DialSweep,ScaledDial,FishRoll,
             QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues,LooseCatch,PendingBatch,EscapeGate,
-            TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,DiceAndDrinks,SkiRide,SkiDuck,SkiFish,SkiPrediction,SkiAshore,JunkAboard,JunkPulls,GnomeThrown,DiscoParty,TrophyWon,LookoutRoof,LookoutBirds,TuneEngine,TuneNotes,TrailLure,TrailSlow,TrailFlamingo,JoinCodeText,GraphicsLevels,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
+            SoloRods,SoloNet,SoloSquid,SoloTuna,SoloHeron,SoloShrimp,SoloCrab,SoloBreaker,SoloRepairs,SoloContract,TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,DiceAndDrinks,SkiRide,SkiDuck,SkiFish,SkiPrediction,SkiAshore,JunkAboard,JunkPulls,GnomeThrown,DiscoParty,TrophyWon,LookoutRoof,LookoutBirds,TuneEngine,TuneNotes,TrailLure,TrailSlow,TrailFlamingo,JoinCodeText,GraphicsLevels,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
             FloodRates,SquallResponse,FrontPassage,FrontForecast,FrontShelter,HardStopAndAnchor,AnchorRules,ShoreDepths,RunningAground,StaysAground,GroundingRules,RescueTow,OddCorners,TowRules,LaunchKeepsClear,PatchRace,ExposureRescue,LooseLoad,SwimmerReturns,SwimmerRejoins,SoloCourse,SavedButReportedFailed,WreckLedger,ReturnRules,TowGeometry,JobRules,MateIntoCaptain,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
-            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetTips,NetBellBank,NetIceStrait,NetSlowClose,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetLastTick,NetHerringStock,NetPurchase,
+            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetTips,NetBellBank,NetIceStrait,NetSlowClose,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetIceRush,NetLastTick,NetHerringStock,NetPurchase,
             ThreatPacing,ThreatWaitsForSquall,ThreatAndSquall,SharksAtTheNet,SharksEvaded,SharksScriptedSet,
             TunaGrounds,TunaSlick,TunaLost,TunaSide,TunaDay,TunaWords,TunaContract,
             SquidGrounds,SquidLamps,SquidJigging,SquidIcing,SquidNight,SquidSharks,SquidWords,SquidContract,

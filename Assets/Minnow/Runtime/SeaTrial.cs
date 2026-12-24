@@ -44,18 +44,18 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=410;
+        public const ushort Protocol=421;
 #else
-        public const ushort Protocol=409;
+        public const ushort Protocol=420;
 #endif
-        public const ushort NetPracticeProtocol=411;
-        public const ushort LinePracticeProtocol=412;
-        public const ushort TestProtocol=413; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=414;
-        public const ushort HeronPracticeProtocol=415;
-        public const ushort NorthboundPracticeProtocol=416;
-        public const ushort SquidPracticeProtocol=418;
-        public const ushort TunaPracticeProtocol=419;
+        public const ushort NetPracticeProtocol=422;
+        public const ushort LinePracticeProtocol=423;
+        public const ushort TestProtocol=424; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=425;
+        public const ushort HeronPracticeProtocol=426;
+        public const ushort NorthboundPracticeProtocol=427;
+        public const ushort SquidPracticeProtocol=429;
+        public const ushort TunaPracticeProtocol=430;
 
         void Awake()
         {
@@ -160,7 +160,7 @@ namespace Minnow
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
             ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:squid?RailKit.Squid:tunaRods?RailKit.Tuna:boat!=Boat.TinMinnow?RailKit.Drum:RailKit.None,catching,boat);
-            ClearPresence();
+            ClearPresence();hand=null; // The deckhand of an earlier game stays behind there.
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
             returnClock=default;skipReturn=false;
@@ -309,6 +309,7 @@ namespace Minnow
                 RunBoard();
                 StowLine(false);StowHaul(false);StowSquid(false);StowTuna(false);StowShip(); // Full boxes only. StowLast closes part-full ones once the day is over.
                 FreezeTrip();
+                StepHand(pose);
                 sim.Tick(commands,previous,pose,ocean);
                 StepJunk(previous,pose);
                 StepLine(pose);StepHaul(pose);StepSquid(pose);StepTuna(pose);StepTutorial(pose);
@@ -345,7 +346,7 @@ namespace Minnow
             if(AtQuay)pose=vessel.Pose; // Buying the Blue Heron just moved the hull and the crew together.
             var c=sim.Crew;
             var snap=new Snapshot{Tick=++tick,Risk=sim.Risk,RecoveryClock=returnClock,Epoch=epoch,Hull=pose,Sea=(byte)ocean.SeaState,
-                BookRevision=company?.Book.Revision??0,Panel=sim.Readings,
+                BookRevision=company?.Book.Revision??0,BookGeneration=(byte)(company?.Book.Generation??0),Panel=sim.Readings,
                 DayClock=company==null ? 0:company.Frozen ? -2:Sailing ? company.Left:-1,
                 Gain=ocean.Gain,Weather=(byte)ocean.Weather,OceanTime=ocean.water.simulationTime,
                 Anchored=sim.Anchored,Pilot=sim.Pilot,Pranks=(byte)(sim.Pranks ? 1:0),Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,

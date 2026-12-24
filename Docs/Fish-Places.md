@@ -62,7 +62,7 @@ An older build cannot open a save that has pollock, Jonah crab, salmon or tuna i
 
 ## Drawing
 
-Both pollock are the painted species in `Assets/Minnow/Marine/Art`. `FishBake` cuts each into the three parts of a live mackerel when the scene is generated, so the same movements bend its tail. **Generate Sea Trial again**, or pollock look like mackerel. Jonah crab are the brown `TableCrab` from the shrimp table. The finished models are ordered: `Pollock`, `AlaskaPollock`, `JonahCrab`, each with a `Far` one, and `JonahCrabEggs`.
+Both pollock are the painted species in `Assets/Minnow/Marine/Art`. `FishBake` cuts each into the three parts of a live mackerel when the scene is generated, so the same movements bend its tail. **Generate Sea Trial again**, or pollock look like mackerel. Jonah crab are their own model, `JonahCrab`, with `JonahCrabFar` for baskets and distance, in a newly generated scene. A female carries the king crab's eggs, made smaller. Still ordered: `Pollock` and `AlaskaPollock`, each with a `Far` one, and `JonahCrabEggs`.
 
 ## Names and values
 
