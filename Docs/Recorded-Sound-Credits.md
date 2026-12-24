@@ -1,6 +1,6 @@
 # Recorded sound effects · Tin Minnow
 
-The 84 edited WAVs use 66 Freesound recordings marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The source links below credit the recordists. No endorsement is implied. The approved gull calls have [separate credits](Gull-Audio-Credits.md).
+The 86 edited WAVs use 68 Freesound recordings marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The source links below credit the recordists. No endorsement is implied. The approved gull calls have [separate credits](Gull-Audio-Credits.md).
 
 The edits use the public Freesound MP3 previews. Converting them to mono 24 kHz PCM16 does not restore the original lossless recordings. Processing includes trimming, equalization, level control, layering, short fades and crossfaded loop joins. The [manifest](../Tools/Sound/recordings.json) identifies input times, original preview URLs, license URLs and SHA-256 hashes of sources and output. Keep these files with the branch.
 
@@ -41,6 +41,8 @@ The edits use the public Freesound MP3 previews. Converting them to mono 24 kHz 
 | [Body Wall Impact.wav](https://freesound.org/people/jawbutch/sounds/344402/) | jawbutch | Shove0 |
 | [Slap hit on the face or shoulder](https://freesound.org/people/khenshom/sounds/539163/) | khenshom | Smack0 |
 | [motorboat loud throaty diesel Indian fishing boat idle and accelerate to medium speed with revs India.flac](https://freesound.org/people/kyles/sounds/451456/) | kyles | Rev |
+| [Rubber-Duck_Squeezes.wav](https://freesound.org/people/LamaMakesMusic/sounds/403507/) | LamaMakesMusic | Squeak |
+| [Diisco 70's - Cinematic Disco Retro Music.wav](https://freesound.org/people/szegvari/sounds/595384/) | szegvari | Disco |
 | [Gale Wind.wav](https://freesound.org/people/LanDub/sounds/181935/) | LanDub | Rigging |
 | [Thunder.ogg](https://freesound.org/people/lennyboy/sounds/244053/) | lennyboy | Thunder1 |
 | [water drops in sink drain.wav](https://freesound.org/people/MarleneAyni/sounds/569390/) | MarleneAyni | FootDrip0, FootDrip1 |

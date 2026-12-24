@@ -14,6 +14,7 @@ One or two of the crew trail a lure behind the boat on the way out. It could be 
 - Tails in the bucket show the fish so far, and so does the number at the top.
 - A yank while the fish is close but has not bitten frightens it.
 - Below about 4 knots nothing follows.
+- With the plastic flamingo from the [sea junk](Sea-Junk.md) on the roof, **Ctrl** ties it to the line in place of the lure. It skips over the waves, and what follows it is a **shark**. Yank in time and the shark comes aboard with the flamingo in its mouth. Too late, and it pulls you in. There is one flamingo for both lanes, and it stays on the roof while the host has turned pranks off.
 - A squall that hits the boat knocks the line out of your hands.
 - The catch earns nothing. The bait is only a joke, because the rods never run out of bait.
 
@@ -25,8 +26,8 @@ One or two of the crew trail a lure behind the boat on the way out. It could be 
 | --- | --- |
 | [Trail.cs](../Assets/Minnow/Core/Trail.cs) | Rules: lanes, fish, bites, yanks and prizes |
 | [SeaTrial.Trail.cs](../Assets/Minnow/Runtime/SeaTrial.Trail.cs) | Keys, prompts, sounds, words and the player's own hands |
-| [TrailView.cs](../Assets/Minnow/Runtime/TrailView.cs) | Draws rod, line, lure, fish, catch and bucket from simple shapes |
-| [Watch.cs](../Assets/Minnow/Core/Watch.cs) | `ActionKey.Trail` starts, and `ActionKey.Use` leaves |
+| [TrailView.cs](../Assets/Minnow/Runtime/TrailView.cs) | Draws rod, line, lure, fish, catch and bucket. A detailed model takes the place of the simple shapes when `ShipView.GearNames` and the scene have it: `TrollingRod` with its children `Joint1` to `Joint4`, `TrollingLure`, `SeaBoot`, `Underpants`, `JunkFlamingo` and `Porbeagle` |
+| [Watch.cs](../Assets/Minnow/Core/Watch.cs) | `ActionKey.Trail` starts, `ActionKey.Flamingo` swaps the lure for the flamingo or back, and `ActionKey.Use` leaves. `FlamingoFree`: it stands on the roof, and pranks are on |
 
 ### Rules, in `Trail`
 
@@ -47,13 +48,15 @@ One or two of the crew trail a lure behind the boat on the way out. It could be 
 | `Fly`, `Show` | 45, 75 | Ticks that a catch flies, and that they hold it up |
 | `Least` | 2 | Boat speed below which nothing follows, m/s |
 
-`Haul` lists the catches. Out of 100: 45 fish, 17 bait, 26 boots and 12 underpants.
+`Haul` lists the catches. Out of 100: 45 fish, 17 bait, 26 boots and 12 underpants. With the flamingo: 75 sharks, 13 boots and 12 underpants.
+
+`Pink` and `LaneOf` read the flamingo and the lane from `Rescue`. `PullIn` throws whoever loses to a shark over the stern.
 
 ### Borrowed `Sailor` fields
 
 | Variable | Meaning while `Mode` is `Trail` |
 | --- | --- |
-| `Rescue` | Their lane, 0 to port and 1 to starboard |
+| `Rescue` | Bit 0: their lane, 0 to port and 1 to starboard. Bit 1: the flamingo is on the line |
 | `MissingGrip`, `SignalTicks` | The stage, and ticks in it, or since another fish took over |
 | `Recovery` | Number of the fish that follows now. It decides how that one weaves and what the hook holds |
 | `Progress` | Metres of line out |
@@ -71,12 +74,13 @@ One or two of the crew trail a lure behind the boat on the way out. It could be 
 | `trailStage`, `trailHeld` | | What each crew place did in the last frame, so a sound plays once |
 | `odd` | | The last boot of each crew place still waits for the other one |
 | `LanesTaken` | | Players who trail a lure now |
+| `FlamingoHome` | | The crew has the flamingo, pranks are on, and nobody trails it |
 | `Protocol` | 376, commercial 377, test company 380, practices 378 to 386 | Everybody needs the same build |
 
-In `TrailView`, `Joints`, `Pieces` and `Tails` count the straight parts of a rod, those of a line, and the most tails in a bucket. `Length` is the rod's, in metres.
+In `TrailView`, `Joints`, `Pieces` and `Tails` count the straight parts of a rod, those of a line, and the most tails in a bucket. `Length` is the rod's, in metres, and `Heel` how much of it is behind the lower hand. `Set.Whole` is true when the rod is the detailed model.
 
 ## Checks
 
-- `dotnet Tools/Checks/bin/Release/net8.0/Checks.dll only Trail`: `TrailLure` fishes for ten minutes on each boat with a good hand, a slow one and one that ignores the fish. `TrailSlow` checks slow boats, the flick and a frightened fish.
+- `dotnet Tools/Checks/bin/Release/net8.0/Checks.dll only Trail`: `TrailLure` fishes for ten minutes on each boat with a good hand, a slow one and one that ignores the fish. `TrailFlamingo` lands sharks, and then lets one win. `TrailSlow` checks slow boats, the flick and a frightened fish.
 - `TrailSmoke` in Play Mode casts, waits for a bite and yanks, once for everything that can come in, and leaves.
 - `Checks.dll sounds` checks that every sound the game's code names has a file. The full run does so too.
