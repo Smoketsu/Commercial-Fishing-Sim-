@@ -4,7 +4,7 @@ using V = System.Numerics.Vector3;
 namespace Minnow
 {
     public enum RingMode : byte { Rack, Held, Flying, Floating, Attached, Returning }
-    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch, DropAnchor, RaiseAnchor }
+    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch, DropAnchor, RaiseAnchor, Trail }
     public struct Ring
     {
         public RingMode State;
@@ -38,7 +38,7 @@ namespace Minnow
         {
             int i=Find(0);
             if (id==0 || i<0 || Find(id)>=0) return -1;
-            hand[i]=default;deckMotion[i]=V.Zero;crabClicks[i]=0;
+            hand[i]=default;deckMotion[i]=V.Zero;crabClicks[i]=0;flocksFound[i]=0;cameDown[i]=-99;
             Crew[i]=new Sailor{Id=id};
             Crew[i].Board(Deck.Spawn(i));
             return i;
@@ -73,10 +73,12 @@ namespace Minnow
             s.Patch=s.Repair=0;
             s.Hands=default;
             if(s.Mode==Mode.Helm) s.Board(Deck.Pilot);
+            if(s.Mode==Mode.Lookout) s.Board(Lookout.Foot);
+            if(s.Mode==Mode.Trail) s.Board(s.Pos);
             if(s.Mode==Mode.Towed) s.Mode=Mode.Swim;
             if(s.Mode==Mode.Ski){Ski.Off(ref s);s.Board(Deck.Landing);} // They rejoin aboard.
             Duties[i]?.BreakObservation();
-            ReleaseWork(i);
+            ReleaseWork(i);flocksFound[i]=0;cameDown[i]=-99;
             Duties[i]=null;
             Crew[i]=default;
             return s;
@@ -90,7 +92,7 @@ namespace Minnow
             ResetFishing();
             Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; IceOpen=false; Lamp=true; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
             ResetShip();
-            ResetIce();ResetVices();
+            ResetIce();ResetVices();ResetLookout();
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
             {
                 var old=Crew[i];
@@ -118,6 +120,7 @@ namespace Minnow
             if (s.Mode==Mode.Towed) return "G  Let go of the line";
             if (s.Mode==Mode.Climbing) return "Boarding";
             if (s.Mode==Mode.Ski) return Ski.Prompt(s,f);
+            if (s.Mode==Mode.Trail) return Trail.Prompt(s,f);
             if (line.State==RingMode.Held && line.User==s.Id) return "LMB  Throw ring     G  Put down";
             if (s.Mode==Mode.Swim && line.State==RingMode.Floating && Reach(s,line))
                 return "E  Catch ring";
@@ -133,7 +136,8 @@ namespace Minnow
                     return "N  Open the chart";
                 case Fixture.Lamp: return "E  Deck light";
                 case Fixture.Ballast: return "E  Move ballast";
-                case Fixture.Board: return Ski.Ready(f) ? "E  Water ski" : "";
+                case Fixture.Board: return Ski.Ready(f) ? "E  Water ski     B  Trail a lure" : "";
+                case Fixture.Roof: return Lookout.Prompt;
             }
             return s.Mode==Mode.Swim ? "Swim to the orange stern ladder" :
                 s.Braced==1 ? "Braced" : "";
@@ -194,6 +198,12 @@ namespace Minnow
                 Line.State=RingMode.Flying; Line.User=0; thrower=s.Id;
                 return;
             }
+            if (action==ActionKey.Trail)
+            {
+                if (Line.User!=s.Id && Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Board && s.Mode==Mode.Deck && Ski.Ready(f) && FreeLane() is var lane && lane>=0)
+                    {Release(s.Id);Trail.Begin(ref s,lane,f);}
+                return;
+            }
             if (action!=ActionKey.Use)
             {
                 if (Line.User==s.Id || s.Mode!=Mode.Deck) return;
@@ -204,6 +214,8 @@ namespace Minnow
                 return;
             }
             if (s.Mode==Mode.Helm) {Release(s.Id); s.Board(Deck.Pilot);return;}
+            if (s.Mode==Mode.Lookout) {if (s.Progress>.4f) {s.Board(Lookout.Foot);cameDown[i]=Fishing.Hold.Clock;}return;} // Not on a second press of the E that sent them up.
+            if (s.Mode==Mode.Trail) {s.Board(s.Pos);cameDown[i]=Fishing.Hold.Clock;return;}
             if (s.Mode==Mode.Ski) {if (s.SignalTicks>=25) s.Rescue^=1;return;} // Reel in, or let the rope out again. A second press of the E that began the ride does neither.
             if (Line.State==RingMode.Held && Line.User==s.Id) return;
             if (s.Mode==Mode.Swim && Line.State==RingMode.Floating && Reach(s,Line))
@@ -222,7 +234,8 @@ namespace Minnow
                 case Fixture.Lamp: Lamp=!Lamp; break;
                 case Fixture.Ballast: Shift(Cargo==1 ? (Fitted!=RailKit.None ? 0:-1) : Cargo+1,f); break;
                 case Fixture.Ladder: BeginClimb(ref s); break;
-                case Fixture.Board: if (Ski.Ready(f)) {Release(s.Id);Ski.Start(ref s,f);} break;
+                case Fixture.Board: if (Ski.Ready(f) && Math.Abs(Fishing.Hold.Clock-cameDown[i])>=Lookout.Rest) {Release(s.Id);Ski.Start(ref s,f);} break;
+                case Fixture.Roof: if (Fitted!=RailKit.Squid && Math.Abs(Fishing.Hold.Clock-cameDown[i])>=Lookout.Rest && FreeSeat() is var seat && seat>=0) {Release(s.Id);Lookout.Start(ref s,seat);} break;
             }
         }
 

@@ -77,6 +77,7 @@ namespace Minnow
                 coastOf=Region.Now.Id;coastRetry=0;
             }
             if(coast is BellPractice bell && bell)bell.Present(latest.Tick*Motor.Dt,latest.Hull.Origin,EnvironmentGain,inlet && inlet.lowDetail);
+            ShowBirds();
         }
         // Host only. Stops the boat at reefs, needles and marks. The shore itself has collision shapes.
         void KeepOffShoals(Frame pose)

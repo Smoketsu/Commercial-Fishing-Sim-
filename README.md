@@ -41,6 +41,8 @@ A card on screen tells a new crew what to do next. See [main menu, keys and the 
 5. The captain enters every wage, including $0, then reviews and signs. Training and gear are available again before the next day.
 6. When a contract is cleared, the captain signs one of three new ones. They differ in fish, days, weather and target, and get harder. The shop opens too, with a net, a longline kit and later the Blue Heron. See [how contracts are made](Docs/Contracts.md).
 
+Every region has the sea birds of the real place it stands for: see [birds](Docs/Birds.md).
+
 More detail: [the navigator](Docs/Navigator-Guide.md) · [reading a school and fighting a fish](Docs/FirstFish.md#reading-a-school) · [how payday works](Docs/Payday.md) · [sinking, towing and recovery](Docs/Recovery.md) · [shallow water and running aground](Docs/Shallow-Water.md)
 
 ## Test everything quickly
@@ -91,7 +93,10 @@ These are the standard keys for the Tin Minnow. Change them under **Settings →
 | X at the wheel | Drop the [anchor](Docs/Anchor.md), or raise it. It stops the boat and holds her in place, also with nobody at the wheel |
 | C at the wheel | Toggle the outside view. The mouse orbits |
 | E at the stern above 6 knots | [Water ski](Docs/Water-Skiing.md) behind the boat. A/D carve, Space jumps, left click grabs a leaping fish, C looks from outside, E reels you in |
+| B at the open engine | [Tune the engine](Docs/Tune-The-Engine.md). Turn two valves with the mouse to keep the needles green, for a little more speed |
+| B at the water ski | [Trail a lure](Docs/Trail-A-Lure.md). Flick the mouse up to cast, lead the fish with the lure, and yank when the line dips |
 | E near something floating | [Sea junk](Docs/Sea-Junk.md). Throw the hook, pull it in at the rail, then pry it open |
+| E at the wheelhouse ladder | [Bird lookout](Docs/Bird-Lookout.md) on the roof. Right click for binoculars, left click marks diving birds on the chart, E climbs down |
 | P at the wheel as last survivor | Hold or release the heading |
 
 E also works the light switch just inside the port side of the cabin, and in practice it changes the test load near the center of the aft deck.
@@ -221,16 +226,16 @@ These are the names and values you are most likely to meet:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Protocol` = 316 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. Joined playtest builds use 200 and up, with a new block of nine for each build given to friends. |
-| `NetPracticeProtocol` = 318 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
-| `LinePracticeProtocol` = 319 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
-| `NetFishingProtocol` = 321 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
-| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 317 and uses separate saves. |
-| `TestProtocol` = 320 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
-| `HeronPracticeProtocol` = 322 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
-| `IcePracticeProtocol` = 324 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
-| `NorthboundPracticeProtocol` = 323 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
-| `SquidPracticeProtocol` = 325 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for squid jigging practice. |
+| `Protocol` = 346 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. Joined playtest builds use 200 and up, with a new block of nine for each build given to friends. |
+| `NetPracticeProtocol` = 348 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
+| `LinePracticeProtocol` = 349 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
+| `NetFishingProtocol` = 351 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
+| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 347 and uses separate saves. |
+| `TestProtocol` = 350 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
+| `HeronPracticeProtocol` = 352 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
+| `IcePracticeProtocol` = 354 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
+| `NorthboundPracticeProtocol` = 353 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
+| `SquidPracticeProtocol` = 355 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for squid jigging practice. |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the [test menu](Docs/Test-Menu.md) out of a build. |
 | `-Project` | `Tools/Install.ps1` | Path of the Unity project to install into. |
 | `-trial` | All-trials `Minnow.exe` | Opens a trial instead of the main menu, by number or title, such as `-trial 3`. |

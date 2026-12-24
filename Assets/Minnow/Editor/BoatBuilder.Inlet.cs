@@ -16,7 +16,7 @@ namespace Minnow.Editor
                 for(int j=0;j<group.members.Length;j++)
                 {
                     var m=group.members[j]=new FishView.Member();
-                    m.body=kit.Fish(school,Vector3.zero,out m.rear,out m.fin);
+                    m.body=kit.Fish(school,Vector3.zero,true,out m.rear,out m.fin);
                     // Three moving parts a fish, drawn again for each of the sun's four shadow cascades. Nobody sees a shadow under water.
                     foreach(var part in m.body.GetComponentsInChildren<Renderer>())part.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
@@ -62,7 +62,7 @@ namespace Minnow.Editor
                 r.wash=kit.Copy("Foam",t);
                 r.wake=kit.Copy("Foam",t);
                 r.spray=kit.Copy("Spray",t);
-                r.fish=kit.Fish(t,Vector3.zero,out r.rear,out r.fork);
+                r.fish=kit.Fish(t,Vector3.zero,false,out r.rear,out r.fork);
                 v.lids[i]=kit.Copy("Hold "+(i+1),t);
                 v.lids[i].name="Latched box "+(i+1);
             }
@@ -80,7 +80,7 @@ namespace Minnow.Editor
             v.contents=kit.Copy("TrayCap",v.crate);
             for(int i=0;i<4;i++)
             {
-                var fish=v.batch[i]=kit.Fish(v.crate,IceStation.Fish(i).U(),out _,out _);
+                var fish=v.batch[i]=kit.Fish(v.crate,IceStation.Fish(i).U(),false,out _,out _);
                 fish.localRotation=Quaternion.Euler(0,0,-90);
             }
             kit.Finish();

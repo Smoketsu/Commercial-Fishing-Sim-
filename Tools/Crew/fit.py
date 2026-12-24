@@ -15,7 +15,7 @@ FACES = dict(calm=(0, (0, 0), (0, 0), (0, 0)), grin=(19, (.012, .003), (6, 14), 
              strain=(6, (-.008, -.008), (24, 24), (-.01, -.01)), sheepish=(3, (.016, .016), (-20, -20), (.012, .01)))          # CrewFigure: jaw in degrees, then rise in metres and tilt in degrees of the left brow and the right one, then rise of the lip corners in metres
 POSES = dict(stand=(0, 0), up=(0, -40), down=(0, 45), crouch=(1, 0), crouch_up=(1, -40), crouch_down=(1, 45))        # crouching, and pitch of the look in degrees
 CLOTH = ("sweater", "shirt", "vest", "coat", "bib", "collar", "coatcollar", "yoke")          # layers that beards, hair and mouths come to rest on
-LIMITS = dict(brow=36, tongue=10, thatch=20, hair=10, beard=12, mouth=12, layer=15, teeth=-3)          # brow: percent tucked behind a hat, seen from the front. tongue, hair: millimetres inside a beard, the clothes. layer: millimetres an under layer comes through the one over it. teeth: millimetres a tooth stands in front of its lips, so below 0 is behind them. thatch: millimetres of hair outside a hat that should cover it, which locks curling over its rim do a little. beard, mouth: percent hidden behind clothes, from the side where it is worst
+LIMITS = dict(brow=36, tongue=10, thatch=20, hair=10, beard=12, mouth=12, layer=5, teeth=-3)          # brow: percent tucked behind a hat, seen from the front. tongue, hair: millimetres inside a beard, the clothes. layer: millimetres an under layer comes through the one over it. teeth: millimetres a tooth stands in front of its lips, so below 0 is behind them. thatch: millimetres of hair outside a hat that should cover it, which locks curling over its rim do a little. beard, mouth: percent hidden behind clothes, from the side where it is worst
 VIEWS = [Vector(q).normalized() for q in ((0, -1, .15), (.7, -.7, .15), (-.7, -.7, .15), (0, -.8, .6))]          # towards somebody in front, on either side, and taller
 UP, DOWN = Vector((0, 1, 0)), Vector((0, -1, 0))             # out of the back, out of the chest
 
@@ -37,6 +37,13 @@ class Rig:
             up = b
             while up and up != k: up = s.bones[up][-1]
             if up: s.M[b] = T @ s.M[b]
+    def reach(s, a, b, c, to, bend):
+        """Bend the limb a, b so that its end c lands on point to. bend: which way the joint points. Same as Reach in CrewFigure."""
+        def aim(k, tip, at):
+            u, v = Vector(s.at(tip) - s.at(k)), Vector(at - s.at(k)); s.move(k, np.array(u.rotation_difference(v).to_matrix()))
+        S = s.at(a); l1, l2 = (np.linalg.norm(s.at(q) - s.at(k)) for k, q in ((a, b), (b, c))); d = to - S; L = min(np.linalg.norm(d), (l1 + l2) * .9995); d = d / np.linalg.norm(d)
+        x = (l1 * l1 - l2 * l2 + L * L) / (2 * L); n = np.array(bend, float); n -= d * (n @ d); n /= np.linalg.norm(n)          # x: how far along the way to the target the joint sits
+        aim(a, b, S + d * x + n * math.sqrt(max(0, l1 * l1 - x * x))); aim(b, c, S + d * L)
     def skin(s, v, w):
         """Where vertices v end up. w: share of each bone."""
         q = np.c_[v, np.ones(len(v))]; total = sum(w.values()); return sum((x / total)[:, None] * (q @ s.M[k].T)[:, :3] for k, x in w.items() if np.any(x))
@@ -55,10 +62,12 @@ def head_pose(face, nod=0, swing=None, brim=False, lift=0):
 
 def body_pose(b, bones, pose, face):
     """Body b in a pose, showing a face, and its nod."""
-    low, pitch = POSES[pose]; r = Rig(bones); r.move("hips", by=(0, .05 * low, -.40 * low * bones["hips"][0][2] / .8))
-    nod = pitch * (.5 if pitch > 0 else .7) - 30 * low       # CrewFigure
+    low, pitch = POSES[pose]; r = Rig(bones); foot = {t: r.at("foot" + t) for t in (".L", ".R")}; hip = bones["hips"][0][2]; squat = hip / .8 * (.7 if hip < .8 else 1); r.move("hips", by=(0, .05 * low, -.40 * low * squat))          # CrewFigure
+    nod = pitch * (.5 if pitch > 0 else .7) - 22 * low       # CrewFigure
     if b.swing[0] > 0: nod = max(-46, min(nod, -.9 * FACES[face][0] - 8 * low))          # CrewFigure
-    r.move("spine", spin("x", 24 * low)); r.move("chest", spin("x", 14 * low)); r.move("head", spin("x", nod), (0, -.001 * max(0, nod), 0)); return r, nod
+    r.move("spine", spin("x", 16 * low)); r.move("chest", spin("x", 10 * low)); r.move("head", spin("x", nod), (0, -.001 * max(0, nod), 0))          # CrewFigure
+    for t, m in ((".L", 1), (".R", -1)): r.reach("thigh" + t, "shin" + t, "foot" + t, foot[t], (m * .25, -1, 0)); r.move("foot" + t, r.M["foot" + t][:3, :3].T)          # feet stay put and flat
+    return r, nod
 
 
 def inside(v, tree, way=DOWN):
@@ -152,7 +161,7 @@ def main():
                     if kind == "hair": x = x[np.abs(x[:, 0]) < .10]          # the middle, which the shoulders never touch
                     note(kind, max(inside(x, c, UP) for c in cloth) * 1000 if kind == "hair" else hidden(x, t, cloth, face=faces.get(piece)), piece, "in", outfit, name, pose, face)
         r = body_pose(b, bones[name], "crouch", "calm")[0]
-        for outfit, over, unders in (("holiday", "shirt", ("sweater", "shorts", "johns")), ("lifevest", "vest", ("sweater", "bib")), ("oilskins", "bib", ("sweater",))):          # a coat's skirt depends on the legs, which this does not pose
+        for outfit, over, unders in (("holiday", "shirt", ("sweater", "shorts")), ("lifevest", "vest", ("sweater", "bib")), ("oilskins", "bib", ("sweater",))):          # hems over bent knees fold by design, so they are judged from pictures
             get = lambda k: parts[name, "outfit_" + outfit, k]; v, t, w = get(over); was, cloth = tree(v, t), tree(r.skin(v, w), t)
             for k in unders: v, t, w = get(k); note("layer", through(r.skin(v, w), t, v, was, cloth) * 1000, k, "through", over, outfit, name, "crouch")
     show = lambda r, k: tree(r.skin(tops[k][0], tops[k][2]), tops[k][1])

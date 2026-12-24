@@ -90,7 +90,7 @@ namespace Minnow
         public static bool AtLocker(V p)=>V.DistanceSquared(p,Deck.Hatch)<=.88f*.88f;
         public static float Delta(float target,float actual)=>(target-actual+540)%360-180;
         public static bool Wet(Mode mode)=>mode==Mode.Swim || mode==Mode.Towed;
-        public static bool InCabin(V p)=>Deck.Boat==Boat.Northbound ? Deck.Indoors(p):Deck.Big ? Deck.InHold(p) || p.Z>3.5f && MathF.Abs(p.X)<2:p.Z>1 && MathF.Abs(p.X)<1.36f;
+        public static bool InCabin(V p)=>p.Y<Lookout.Top-.1f && (Deck.Boat==Boat.Northbound ? Deck.Indoors(p):Deck.Big ? Deck.InHold(p) || p.Z>3.5f && MathF.Abs(p.X)<2:p.Z>1 && MathF.Abs(p.X)<1.36f); // Not on its roof.
     }
 
     public sealed partial class Watch
@@ -157,6 +157,8 @@ namespace Minnow
             for(int i=0;i<Crew.Length;i++)
             {
                 ref var s=ref Crew[i];
+                if(s.Id!=0 && s.Mode==Mode.Trail) s.Board(s.Pos); // The line is gone.
+                if(s.Id!=0 && s.Mode==Mode.Lookout) s.Board(Lookout.Foot); // Washed off the roof, and hit like anyone on deck.
                 if(s.Id==0 || s.Mode!=Mode.Deck || s.Braced!=0 || s.Protected!=0 || Danger.InCabin(s.Pos)) continue;
                 Release(s.Id);
                 if(severe)

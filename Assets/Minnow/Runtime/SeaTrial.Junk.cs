@@ -117,13 +117,15 @@ namespace Minnow
             if(junkAct!=JunkAct.Throw)junkPull=Time.unscaledTime;
             return true;
         }
-        // hint: the prompt so far. Junk never takes the place of another job.
+        // hint: the prompt so far. Junk shares the line with a rod, and gives way to a job that uses E.
         string JunkHint(Sailor self,string hint)
         {
             var j=JunkNow;
-            if(AtNetControl || !string.IsNullOrEmpty(hint) || !SeaJunk.Offer(j,self,latest.Hull,DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User),out var act))return hint;
+            if(AtNetControl || tuning || !SeaJunk.Offer(j,self,latest.Hull,DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User),out var act))return hint;
+            string both=SeaJunk.Join(SeaJunk.Prompt(j,act,latest.Hull),hint);
+            if(both==null)return hint;
             junkOffer=true;junkAct=act;
-            return SeaJunk.Prompt(j,act,latest.Hull);
+            return both;
         }
         // Markers in the world, and what came out. w, h: screen size in readout units.
         void JunkHud(float w,float h)
@@ -131,7 +133,7 @@ namespace Minnow
             var j=JunkNow;
             if(j.Phase==JunkPhase.None || junkView==null)return;
             if(j.Phase==JunkPhase.Adrift && j.Spotter!=0)
-                PinWorld(junkView.At+Vector3.up*2.4f,$"{SeaJunk.Name(j.Kind)}   {(junkView.At-view.hull.position).magnitude:0} m",honey);
+                PinWorld(junkView.At+Vector3.up*3.4f,$"{SeaJunk.Name(j.Kind)}   {(junkView.At-view.hull.position).magnitude:0} m",honey);
             else if(j.Phase==JunkPhase.Hooked && !junkOffer)PinWorld(display.Hull.World(j.Rail+V.UnitY*1.3f).U(),"Pull the rope here",seaGlass,false);
             else if(j.Phase==JunkPhase.Aboard && !junkOffer)PinWorld(junkView.At+Vector3.up*1.2f,"Pry it open",seaGlass,false);
             else if(j.Phase==JunkPhase.Opened && JunkAge<JunkCheer)
@@ -144,10 +146,18 @@ namespace Minnow
             var j=JunkNow;
             if(j.Phase==JunkPhase.None && j.Kept==0){junkView?.Hide();return;}
             junkView??=new JunkView(view);
-            junkView.Show(j,JunkAge,display,ocean);
+            junkView.Show(j,JunkAge,display,ocean,eyes.transform.position);
             for(int i=0;i<6;i++)
                 if(j.Phase==JunkPhase.Hooked && (j.Pullers>>i&1)!=0 && display.At(i).Mode==Mode.Deck && (display.At(i).Id!=Me || exterior))
                     for(int side=0;side<2;side++)view.Reach(i,side,view.sailors[i].TransformPoint(side*.16f-.08f,1.05f,.5f-side*.16f));
+        }
+        // White water boils up over a piece for as long as it dives. Runs while the spray mesh is filled.
+        void JunkBoil()
+        {
+            var j=JunkNow;
+            if(junkView==null || j.Phase!=JunkPhase.Hooked || j.Diving==0)return;
+            var top=junkView.At;top.y=ocean.DisplayHeight(top.N()); // The water above it.
+            Boil(top,1);
         }
         // This player's own gloves on the rope, or on the bar at the lid. False when they do neither.
         bool JunkHands(Sailor s)

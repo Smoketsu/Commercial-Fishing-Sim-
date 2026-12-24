@@ -120,7 +120,7 @@ namespace Minnow
                     if(t.IsChildOf(bilgeLevel) || t.IsChildOf(ring) || t.IsChildOf(tote))return true;
                     if(gear && t.IsChildOf(gear))return true;    // The hidden originals. A copy made while they are hidden here could stay invisible.
                     if(heron!=null && t.IsChildOf(heron.Deck.parent) || crabber!=null && t.IsChildOf(crabber.Root))return true;
-                    for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || t.name=="Water skiing" || t.name=="Beer, cigarettes and dice" || dryHold && t==dryHold.transform)return true;
+                    for(;t && t!=hull;t=t.parent)if(t.name.StartsWith("Engineering") || t.name=="Wet treads" || t.name=="Water skiing" || t.name=="Trailed lures" || t.name=="Beer, cigarettes and dice" || dryHold && t==dryHold.transform)return true;
                     return false;
                 }
                 small=System.Array.FindAll(hull.GetComponentsInChildren<Renderer>(true),r=>!Shared(r.transform));
@@ -476,6 +476,7 @@ namespace Minnow
             for(int i=0;i<sailors.Length;i++)
             {
                 var s=world.At(i); var model=sailors[i];
+                if(s.Id==me && s.Id!=0 && self.Mode==Mode.Ski)s=self; // Their own ride is ahead of the host's word, and so are its board and rope.
                 bool visible=s.Id!=0 && s.Mode!=Mode.Ghost && (s.Id!=me || showSelf);
                 model.gameObject.SetActive(visible);
                 if (!visible) continue;
