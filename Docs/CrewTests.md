@@ -10,6 +10,13 @@ This is not a two-person test. Both windows share one PC and a perfect connectio
 2. From the repository folder, run `python Tools/CrewTrial/pair.py`. Add case names to run only some of them, such as `hold sale`.
 3. Leave the windows alone. Each case takes two to four minutes. The sound is off.
 
+To play them on a slow connection, start the delay program in a second terminal and send the guest through it. This adds 50 ms each way and drops 2 in 100 packets:
+
+```powershell
+python Tools/lag.py --listen 17894 --dest 17893 --ms 50 --loss 0.02
+python Tools/CrewTrial/pair.py --guest-port 17894
+```
+
 Reports, logs, an end picture from each window and the company save go to `Build/CrewTrial/<date and time>/<case>`. Each run makes a new save, so your own companies are not touched.
 
 ## Cases
@@ -35,9 +42,10 @@ Reports, logs, an end picture from each window and the company save go to `Build
 | --- | --- | --- |
 | `-crewSeat` | Start option | `Host` or `Guest`. Without it, nothing here runs. |
 | `-crewTake` | Start option | Folder for this case's reports. |
-| `-crewPort` | Start option | UDP port both windows use. The host accepts this PC only. |
+| `-crewPort` | Start option | UDP port: the one the host opens, or the one the guest joins. The host accepts this PC only. |
 | `-crewCase` | Start option | Which case to play. |
 | `--exe`, `--port`, `--output` | `pair.py` | The built game, the port (17893 unless changed), and the folder for all reports. |
+| `--guest-port` | `pair.py` | The port the guest joins. The same as `--port` unless a delay program sits between the two. |
 | `SWIM` = 35 | `pair.py` | Expected seconds in the water. Keep it equal to `Danger.Exposure`, which is in ticks, 50 a second. |
 | `SLACK` = 2 | `pair.py` | Allowed error on that, in seconds. |
 | `WALK_ERROR` = 0.1 | `pair.py` | Largest allowed correction while walking the quay, in metres. |
