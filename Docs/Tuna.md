@@ -2,7 +2,7 @@
 
 A day trip in Gull Inlet on Tin Minnow. The crew baits the water, hooks one giant bluefin, follows it with the boat, and brings it aboard together. The gear comes with the boat, so there is nothing to buy.
 
-**Status:** scripts with two players caught, landed and packed a tuna in Unity in version 21. The fixes after that run have not run in Unity, and nobody has played it. The rod has its own model. The fish, the harpoon, the gaff and the tail rope are stand-ins until theirs are done. Every number marked trial is a first guess.
+**Status:** scripts with two players caught, landed and packed a tuna in Unity in version 21. The fixes after that run have not run in Unity, and nobody has played it. The rod, the gaff and the tail rope have their own models. The fish and the harpoon are stand-ins until theirs are done. Every number marked trial is a first guess.
 
 ## How to play it
 
@@ -134,6 +134,9 @@ Screen and network:
 | `Show(holder, way, strain, turn, strung)`, `On(at)` | TunaRodView.cs | Draws the rod and gives its tip. `turn`: angle of the crank. `strung`: a line is out. `On` finds a place on the bent rod |
 | `Left`, `Right`, `Crank`, `Holder` | TunaRodView.cs, TunaView.cs | What each hand holds, which hand winds (the right on a tuna rod, the left on a stand-in), and where the rod stands |
 | `RodFingers(side, crank)`, `RodThumb(side, crank)`, `HoldRod` | ShipView.cs | How fingers and thumb lie on a rod or its crank, and putting both hands of a crewmate there |
+| `hook`, `pole`, `Hook` = 2.15 | TunaView.cs | The gaff's hook end, which moves out along the pole, the gaff's mesh, and the metres from the after hand to the hook on the model |
+| `nooses`, `looped`, `tail`, `wide` | TunaView.cs | The tail rope lying ready at each rail, whether it has its model, and the colour and the width in metres of the rope that is hauled |
+| `Skin(model, bones, bent, bone, room)` | TunaRodView.cs | Makes a stiff model follow bones. `bent`: the mesh, made once. `bone`: which bone a point follows, from its z. `room`: a box that always holds it |
 | `Throw` = 10, `Pole` = .95 | TunaView.cs | How fast the harpoon flies in metres a second, and half its length in metres. Trial |
 | `fresh`, `throws`, `hits`, `hit` | TunaView.cs | Nothing shown yet, the counters shown last, and whether the last throw held. A change starts a flight |
 | `flown`, `back`, `Aloft` | TunaView.cs | How far the harpoon has flown and how far a missed one is pulled back, both 0 to 1, and whether it is in the air |
@@ -156,7 +159,7 @@ Screen and network:
 
 ## Limits
 
-- **Generate Sea Trial again**, or the fish is a packed mackerel made larger and the rods are ordinary ones.
+- **Generate Sea Trial again**, or the fish is a packed mackerel made larger, the rods are ordinary ones and the gaff is a pipe.
 - An older build cannot open a save with tuna in it, and cannot join a newer one.
 - There is no tutorial yet. The tips at the top right lead through the trip.
 - No sharks come for a hooked tuna, though real ones do. Every tuna is over the legal length.
@@ -184,6 +187,8 @@ The harpooned fish and the one tied to the rail are checked too, for each eye he
 ## Still to see in Unity
 
 - **The tuna rod** bends under the fish, its line follows the rollers, and its reel is wound with the right hand while the left holds the foregrip. The butt stays inside the holder.
+- **The gaff** stands beside the harpoon at the cabin's back wall, its hook up. In use its hook holds the head from above, and the pole is as long as the reach.
+- **The tail rope** lies ready inside the rail on both sides. The one on the fish's side is gone while the fish is tied.
 - **The harpoon flies** to the fish in about a third of a second, sticks in it, and the fish is then pulled in. A miss goes into the water and is pulled back.
 - **Cut the gills** and **Let it bleed:** the fish hangs from the rail by its tail, out into the water, and its head and gills are in view.
 - **Hauling:** the rope runs from the tail through both hands of everyone who pulls, also your own, and down to the deck.

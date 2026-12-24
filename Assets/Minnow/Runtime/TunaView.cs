@@ -21,7 +21,12 @@ namespace Minnow
         readonly Transform[] packed=new Transform[TunaRig.Limit]; // Tuna under ice.
         readonly Transform[] lines=new Transform[2],balloons=new Transform[2]; // One of each for the port and the starboard rod.
         readonly Transform harpoon,gaff,rope; // rope: the harpoon's line.
+        readonly Transform hook;            // The gaff's hook end, which moves out along the pole. Null in a scene without the model, where the gaff is a pipe.
+        readonly Mesh pole;                 // The gaff's mesh. Destroyed with the view.
+        const float Hook=2.15f;             // From the after hand to the bend of the hook on the model, metres.
+        readonly Transform[] nooses=new Transform[2]; // The tail rope lying ready at the port and the starboard rail. Null without its model.
         readonly Transform[] links=new Transform[14]; // Straight pieces of the tail rope, from the fish through every hand on it.
+        readonly float wide;                // Width of those pieces, metres.
         readonly TunaRodView[] heavy=new TunaRodView[2]; // The port and the starboard rod. Null in a scene without their model, where two ordinary rods stand in.
         readonly Mesh bent;                 // Their mesh. Destroyed with the view.
         readonly Transform[] bits=new Transform[Pieces],lumps=new Transform[TunaRig.Packs],loads=new Transform[6]; // Bait in the water, ice on the fish on deck, and ice in each crew slot's arms.
@@ -82,9 +87,20 @@ namespace Minnow
                 balloons[k]=NetRigView.Part(root,PrimitiveType.Sphere,rubber,Vector3.zero,Vector3.one*.32f);
                 if(ship.HasGear("TunaRod"))heavy[k]=new TunaRodView(ship,root,cord,ref bent);
             }
-            harpoon=NetRigView.Pipe(root,steel,-Z,Z,.016f);gaff=NetRigView.Pipe(root,steel,-Z,Z,.014f);
+            harpoon=NetRigView.Pipe(root,steel,-Z,Z,.016f);
+            if(ship.HasGear("Gaff"))
+            {
+                gaff=ship.AddGear("Gaff",root,Vector3.zero);
+                hook=NetRigView.Group(gaff,"Hook end",Vector3.zero);
+                // shortcut: only the bare wood between the forward grip and the lashing gets longer, about twice for a usual reach. Order a longer gaff if its grain looks drawn out
+                TunaRodView.Skin(gaff,new[]{gaff,hook},ref pole,z=>(z-.95f)/.855f,new Bounds(Z*2.4f,new Vector3(.4f,.4f,5.4f)));
+            }
+            else gaff=NetRigView.Pipe(root,steel,-Z,Z,.014f);
+            bool looped=ship.HasGear("TailRope");               // The tail rope has its model, and the drawn pieces take its colour and width.
+            if(looped)for(int k=0;k<2;k++)nooses[k]=ship.AddGear("TailRope",root,new Vector3(k==0?-1.93f:1.93f,.006f,-3.98f));
+            Material tail=looped?Paint("Tail rope, worn",new Color(.36f,.38f,.375f),0):twine;wide=looped?.014f:.024f;
             rope=NetRigView.Part(root,PrimitiveType.Cylinder,twine,Vector3.zero,Vector3.one);
-            for(int i=0;i<links.Length;i++)links[i]=NetRigView.Part(root,PrimitiveType.Cylinder,twine,Vector3.zero,Vector3.one);
+            for(int i=0;i<links.Length;i++)links[i]=NetRigView.Part(root,PrimitiveType.Cylinder,tail,Vector3.zero,Vector3.one);
             for(int i=0;i<bits.Length;i++)bits[i]=NetRigView.Part(root,PrimitiveType.Cube,bait,Vector3.zero,new Vector3(.07f,.03f,.05f));
             for(int i=0;i<lumps.Length;i++){lumps[i]=BoatIceView.Shape(root,heaps[i%2],ice);lumps[i].localPosition=TunaRig.Bed.U()+new Vector3(0,.25f,-.75f+.5f*i);}
             for(int i=0;i<6;i++)loads[i]=IceTray();
@@ -141,7 +157,7 @@ namespace Minnow
             if(root)Object.Destroy(root.gameObject);
             foreach(var m in paints)Object.Destroy(m);
             foreach(var m in heaps)Object.Destroy(m);
-            Object.Destroy(bent);
+            Object.Destroy(bent);Object.Destroy(pole);
         }
         static void On(Transform t,bool on){if(t.gameObject.activeSelf!=on)t.gameObject.SetActive(on);}
         // Lays a cylinder between two world points. thick: its width, metres.
@@ -264,9 +280,18 @@ namespace Minnow
             }
             else if(s.Harpooner==0)Lay(harpoon,hull.TransformPoint(TunaRig.Rack.U()+Y*.95f),hull.TransformPoint(TunaRig.Rack.U()-Y*.95f));
             else if(Hand(world,s.Harpooner-1,me,eye,null,out hand,out look))Lay(harpoon,hand-look*.7f,hand+look*1.2f);
-            On(gaff,s.Gaffer!=0);
-            var head=fish.TransformPoint(new Vector3(0,0,.95f));      // Where the gaff holds.
-            if(s.Gaffer!=0 && Hand(world,s.Gaffer-1,me,eye,head,out hand,out look))Lay(gaff,hand-look*.4f,head);
+            On(gaff,s.Gaffer!=0 || hook);
+            var head=fish.TransformPoint(new Vector3(0,0,.95f))+(hook?hull.up*.16f:Vector3.zero); // Where the gaff ends. The model's hook hangs .1 m lower, in the head.
+            if(s.Gaffer!=0 && Hand(world,s.Gaffer-1,me,eye,head,out hand,out look))
+            {
+                if(hook){gaff.SetPositionAndRotation(hand,Quaternion.LookRotation(look,hull.up));hook.localPosition=Z*(Vector3.Distance(hand,head)-Hook);}
+                else Lay(gaff,hand-look*.4f,head);
+            }
+            else if(hook)                                             // It stands beside the harpoon, with its hook up.
+            {
+                gaff.localPosition=new Vector3(1.32f,.27f,.74f);gaff.localRotation=Quaternion.LookRotation(Y,-X);hook.localPosition=Z*-.06f; // Clear of the spare line on the wall, and a little shorter to stay under the roof.
+            }
+            for(int k=0;k<2;k++)if(nooses[k])On(nooses[k],s.Stage!=TunaStage.Roped || s.Corner!=k); // The one on this side is on the fish.
             // The harpoon's line, from the rail to its butt, or to the fish once the pole is off.
             bool darted=s.Stage is TunaStage.Dart or TunaStage.Gaffed;
             var cleat=hull.TransformPoint(new Vector3(side*2.2f,1,-3.6f)); // Where both ropes are made fast.
@@ -290,7 +315,7 @@ namespace Minnow
         void HaulRope(TunaState s,in Snapshot world,ulong me,Transform eye,Vector3 cleat)
         {
             int used=0;                                         // Pieces drawn.
-            void Link(Vector3 a,Vector3 b){On(links[used],true);Stretch(links[used++],a,b,.024f);}
+            void Link(Vector3 a,Vector3 b){On(links[used],true);Stretch(links[used++],a,b,wide);}
             if(s.Stage==TunaStage.Roped)
             {
                 heave=Mathf.MoveTowards(heave,s.Pulls&1,Time.deltaTime*6);
