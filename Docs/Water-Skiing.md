@@ -75,8 +75,10 @@ Anyone who is not steering can ride a hatch cover on a rope behind the boat. Sta
 | `skiTrophy`, `skiSelf` | Until when each place holds a fish up, and this player as drawn |
 | `skiTilt` | Lean of the own view, degrees. The movement slider in the F1 menu turns it down |
 | `skiers`, `skiWash` | The drawn boards and ropes, and the rush of water |
-| `Pieces`, `Low` | Straight pieces in a rope (8), and where the handle is from the eyes of a rider in the water, metres |
+| `Pieces`, `Low`, `Eye` | Straight pieces in a rope (8), and where the handle is from the eyes of a rider in the water, metres, and from the bar of the detailed handle to its eye (0.28) |
 | `Protocol` | 326, commercial 327, test company 330, practices 328 to 335. Everybody needs the same build |
+
+`HatchCover`, `TowHandle` and `LiveMackerel` are drawn when they are in `ShipView.GearNames` and the scene was generated with them. Without them `SkiView` draws simple shapes.
 
 ## Tests
 
