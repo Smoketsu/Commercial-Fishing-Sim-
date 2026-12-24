@@ -19,7 +19,7 @@ namespace Minnow.Editor
 
         // Models whose simple version (Tools/Quay/far_minnow.py) also casts the shadow of the detailed one. The number is the share of the
         // screen's height at which the two change places. Those versions differ by about 4 mm, under a pixel there: the mast at 16 m, the windlass at 9 m, the ring at 6 m.
-        static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"HeronHelm",.35f},{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
+        static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"HeronHelm",.35f},{"NorthboundCabins",.35f},{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
 
         void OnPreprocessTexture()
         {
@@ -85,6 +85,12 @@ namespace Minnow.Editor
                 {
                     material.SetTexture("_EmissiveColorMap",Load<Texture2D>(stem+"-Colour.png"));
                     material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
+                    material.SetFloat("_EmissiveExposureWeight",1);
+                }
+                if(File.Exists(stem+"-Glow.png"))                // White where the model is a lamp, see Tools/Astra/cabin_glow.py.
+                {
+                    material.SetTexture("_EmissiveColorMap",Load<Texture2D>(stem+"-Glow.png"));
+                    material.SetColor("_EmissiveColor",new Color(1,.62f,.24f)*3500); // Nits, the warm white of the Northbound's other deck lights.
                     material.SetFloat("_EmissiveExposureWeight",1);
                 }
                 HDMaterial.ValidateMaterial(material);

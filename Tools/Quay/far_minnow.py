@@ -14,7 +14,7 @@ import numpy as np
 
 ART = Path(__file__).resolve().parents[2] / "Assets/Minnow/Art/Astra"        # where Unity reads the models
 # Name: (length in metres under which a loose piece is left out, most triangles that stay)
-FAR = {"HeronHelm": (.03, 4000), "MinnowMast": (.06, 7000), "MinnowWindlass": (.045, 3500), "MinnowRing": (.02, 1400)}
+FAR = {"HeronHelm": (.03, 4000), "NorthboundCabins": (.06, 12000), "MinnowMast": (.06, 7000), "MinnowWindlass": (.045, 3500), "MinnowRing": (.02, 1400)}
 # Name: middle, half width and half height in metres of the flat faces (looking along +y) that the game's own screens lie 5 mm in front of.
 # Their points stay where they are: a simplified frame would bulge through the screens.
 FLAT = {"HeronHelm": [((x, -14.915, 2.21), .285, .185) for x in (-1.25, -.57)] + [((-.84, -14.94, 1.69), .435, .15)]
