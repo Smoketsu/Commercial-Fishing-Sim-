@@ -193,6 +193,9 @@ namespace Minnow
             var b=new HandBoat();var ship=b.W.Crab;var ground=CrabGround.All[1].Point;
             var slow=HandBoat.Still(ground);b.Hull=new Frame(slow.Origin,slow.Rotation,new V(0,0,2),V.Zero,slow.Origin); // Too fast for a pot.
             b.Run(500);Check(b.Hand.Doing=="Slow down to set a pot" && ship.Pots.All(p=>p.State==CrabPotState.Aboard),"asks to slow down: "+b.Hand.Doing);
+            // One pot is down and the boat stays beside it: there is room for more, so it asks to move on.
+            b.Hull=HandBoat.Still(ground-V.UnitZ*24);b.Until(()=>ship.Rail<0 && ship.Pots.Any(p=>p.State==CrabPotState.Down),6000,"a pot goes down");
+            b.Run(100);Check(ship.Hooks(b.Hull) && b.Hand.Doing=="Move on for the next pot","asks to move on: "+b.Hand.Doing);
             for(int t=0;t<39000 && ship.Live.Count(x=>x.Latched)<4;t++)
             {
                 if(t%100==0 && ship.Rail<0 && ship.Table==0)
