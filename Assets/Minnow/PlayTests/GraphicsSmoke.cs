@@ -32,6 +32,7 @@ namespace Minnow
             string folder=Path.Combine(Application.temporaryCachePath,"Graphics"); // Same place as the other tests' pictures.
             Directory.CreateDirectory(folder);
             int sync=QualitySettings.vSyncCount;                 // Put back at the end. Waiting for the screen would hide the cost.
+            int halved=QualitySettings.globalTextureMipmapLimit; // The same, for the size of the pictures on models.
             try
             {
                 QualitySettings.vSyncCount=0;
@@ -72,7 +73,7 @@ namespace Minnow
                     Debug.Log("Picture: "+Path.Combine(folder,name+".png"));
                 }
             }
-            finally{QualitySettings.vSyncCount=sync;trial.net.Shutdown();}
+            finally{QualitySettings.vSyncCount=sync;QualitySettings.globalTextureMipmapLimit=halved;trial.net.Shutdown();}
         }
 
         // Which part of the game takes the time, for the processor on Low and for the graphics card on Low and High. Only logs: a slow PC is no failure.
@@ -90,6 +91,7 @@ namespace Minnow
             // Unity's own timers worth reading: whole threads and phases, and every script of the game.
             var wanted=new Regex(@"Minnow|\[Invoke\]|Thread Frame Time|GPU Frame Time|PlayerLoop$|BehaviourUpdate$|GUI\.|RenderLoop|WaitFor|Physics\.(Simulate|Processing)|Cull|Water|GC\.Collect");
             int sync=QualitySettings.vSyncCount;                 // Put back at the end.
+            int halved=QualitySettings.globalTextureMipmapLimit; // The same, for the size of the pictures on models.
             try
             {
                 QualitySettings.vSyncCount=0;
@@ -139,7 +141,7 @@ namespace Minnow
                     finally{foreach(var (_,timer) in timers)timer.Dispose();}
                 }
             }
-            finally{QualitySettings.vSyncCount=sync;trial.net.Shutdown();}
+            finally{QualitySettings.vSyncCount=sync;QualitySettings.globalTextureMipmapLimit=halved;trial.net.Shutdown();}
         }
     }
 }

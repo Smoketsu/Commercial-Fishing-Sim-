@@ -23,14 +23,17 @@ namespace Minnow
             return kept>=0 && kept<levelNames.Length ? (GraphicsLevel)kept:
                 GraphicsChoice.Suggest(SystemInfo.graphicsDeviceName,SystemInfo.graphicsMemorySize);
         }
-        // Before the first scene, so that a small card never has to hold the full pictures.
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        // As early as Unity allows, because the first scene's pictures are already in memory at BeforeSceneLoad.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
         static void FirstPictures()
         {
-            SizePictures(GraphicsChoice.Of(FirstLevel()).Halved);
 #if UNITY_EDITOR
-            Application.quitting+=()=>SizePictures(0);                      // The Editor would keep it in the project.
+            int before=QualitySettings.globalTextureMipmapLimit;            // The project's own value. The Editor would keep the game's.
+            Application.quitting+=()=>SizePictures(before);
 #endif
+            var level=FirstLevel();
+            SizePictures(GraphicsChoice.Of(level).Halved);
+            Debug.Log($"Pictures at the start for {level}");                // Must name the level that PrepareGraphics logs later, or the choice can't be read this early.
         }
         // halved: see GraphicsChoice. A change loads every picture again, so only when it differs. Signs and menus are left out by their import settings.
         static void SizePictures(int halved)

@@ -23,7 +23,7 @@ High is the picture the game had before, without the blur and with longer sun sh
 
 Low enlarges its picture with a plain filter (Catmull-Rom), which looks a little softer than the sharpening one (FSR 1) on Medium. Lamps keep their light on Low and lose only the glow around them. What the two save on a computer without a graphics card has not been measured.
 
-The pictures on boats, fish, gear and houses were the same size on every level until version 26, where they took about 1,980 MB at 1920x1080 on an RTX 3060. Nothing in the game had ever asked Unity for smaller ones. Low now loads them at half their width and height, which takes about a quarter of the memory for each. What that saves in all, and how it looks, has not been measured in Unity yet. The size is set before the first scene loads, so a small card never has to hold the full pictures. Changing to or from Low loads them all again, which can stop the game for a moment. Three things keep their full size:
+The pictures on boats, fish, gear and houses were the same size on every level until version 26, where they took about 1,980 MB at 1920x1080 on an RTX 3060. Nothing in the game had ever asked Unity for smaller ones. Low now loads them at half their width and height, which takes about a quarter of the memory for each. What that saves in all, and how it looks, has not been measured in Unity yet. The size is set as early as Unity allows, before its splash screen, to keep the full pictures off a small card at the start. Whether the card still holds them for a moment has not been measured. Changing to or from Low loads them all again, which can stop the game for a moment. Three things keep their full size:
 
 - Lettering and everything the menus draw. Their import setting **Ignore Mipmap Limit** is on. Turn it on for every new picture with words on it. `AstraModels` does so for models named `...Signs` or `QuaySign...`, and for those in its list `Words`. Add a new model with words or dials to that list.
 - Pictures the game makes while it runs, such as dials and charts. Unity leaves those alone.
@@ -57,7 +57,7 @@ About 2.5 ms of "Deferred Lighting" is the same on both levels and belongs to no
 | `Suggest(card, memory)` | `Core/GraphicsChoice.cs` | The first level, from the card's name and its memory in MB |
 | `UseGraphics(level, smear)` | `Runtime/SeaTrial.Graphics.cs` | Applies a level, and the blur if `smear` is true |
 | `pictureScale` | `Runtime/SeaTrial.Graphics.cs` | Percent of the screen's size drawn now. HDRP reads it every frame |
-| `FirstLevel()`, `FirstPictures()` | `Runtime/SeaTrial.Graphics.cs` | The level a game starts with, and the size of its pictures, set before the first scene |
+| `FirstLevel()`, `FirstPictures()` | `Runtime/SeaTrial.Graphics.cs` | The level a game starts with, and the size of its pictures, set before Unity's splash screen |
 | `SizePictures(halved)` | `Runtime/SeaTrial.Graphics.cs` | Halves the pictures on models that many times. 0 is full size |
 | `extras` | `Runtime/SeaTrial.Graphics.cs` | The parts of the picture `Extras` stands for |
 | `shadowRules` | `Runtime/SeaTrial.Graphics.cs` | Holds the shadow layers and reach |

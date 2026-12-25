@@ -22,7 +22,8 @@ namespace Minnow.Editor
         static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"HeronHelm",.35f},{"HeronHull",.35f},{"HeronHold",.35f},{"HeronEngine",.35f},{"HeronWheelhouse",.35f},{"HeronGantry",.35f},{"HeronRails",.35f},{"HeronMast",.35f},{"HeronNetGear",.16f},{"HeronWinchPower",.16f},{"HeronRescue",.16f},{"NorthboundCabins",.35f},{"NorthboundHull",.35f},{"NorthboundHouse",.35f},{"NorthboundForedeck",.35f},{"NorthboundDeck",.35f},{"NorthboundRails",.35f},{"NorthboundMast",.35f},{"NorthboundEngine",.35f},{"NorthboundStairs",.35f},{"NorthboundWells",.35f},{"NorthboundColdHold",.35f},{"NorthboundFloors",.35f},{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
 
         // Models with words or numbered dials painted on them, besides those named ...Signs or QuaySign... Their colours keep full size on Low graphics.
-        static readonly string[] Words={"IntakePanel","PowerBoard","EngineBoard","BridgeGauges","HeronControls","QuayScale","QuayNameBoard","QuayBoatBoard","CircBox","HeronLine","BeerCan","Cigarette"};
+        static readonly string[] Words={"IntakePanel","PowerBoard","EngineBoard","BridgeGauges","HeronControls","QuayScale","QuayNameBoard","QuayBoatBoard","CircBox","HeronLine","BeerCan","Cigarette",
+            "BridgeGlow","BridgeOutfit","LooseGear","ShipChartTable","MossBoat","MinnowRing","QuayCrane","HaulerBrake","ShipCrane","CraneStand"};
 
         void OnPreprocessTexture()
         {
