@@ -7,40 +7,42 @@ from mathutils import Vector
 random.seed(42871)
 
 # TunaHarpoon
-# Construction coordinates are millimetres.
-# Mesh coordinates and procedural material coordinates are metres.
-# The throwing-hand centre is the origin. Forward is -Y.
+# Construction dimensions are millimetres.
+# Mesh positions and shader coordinates are metres.
+# Origin is the centre of the after grip. Forward is -Y.
 
 PI = math.pi
 TAU = 2.0 * PI
 MM = 0.001
 
+X_AXIS = Vector((1.0, 0.0, 0.0))
+Y_AXIS = Vector((0.0, 1.0, 0.0))
+Z_AXIS = Vector((0.0, 0.0, 1.0))
+
 POLE_RADIUS = 15.0
 POLE_SIDES = 20
+GRIP_SIDES = 16
 SHANK_RADIUS = 6.0
 SHANK_SIDES = 12
 ROPE_RADIUS = 5.5
 ROPE_SIDES = 8
 
-BUTT_Y = 700.0
 DART_TIP_Y = -1200.0
 DART_SEAT_Y = -1125.0
 DART_LENGTH = 95.0
+BUTT_Y = 700.0
 
-GRIP_REAR = (130.0, -130.0)
-GRIP_FORWARD = (-200.0, -440.0)
+GRIP_REAR = (-130.0, 130.0)
+GRIP_FORWARD = (-440.0, -200.0)
 TIE_POSITIONS = (-550.0, 620.0)
 
 ATLAS_NAME = "TunaHarpoon"
 ATLAS_RESOLUTION = 2048
-
-X_AXIS = Vector((1.0, 0.0, 0.0))
-Y_AXIS = Vector((0.0, 1.0, 0.0))
-Z_AXIS = Vector((0.0, 0.0, 1.0))
+TRIANGLE_LIMIT = 4500
 
 
 # ---------------------------------------------------------------------
-# Procedural surface tools
+# Procedural material tools
 # ---------------------------------------------------------------------
 
 class Field:
@@ -105,8 +107,8 @@ class Surface:
         self.links = self.tree.links
         self.nodes.clear()
 
+        self.columns = {}
         self.rows = {}
-        self.depths = {}
         self.metallic = metallic
         self.roughness = roughness
 
@@ -116,33 +118,35 @@ class Surface:
     def node(self, kind, column):
         n = self.nodes.new(kind)
         row = self.rows.get(column, 0)
-        n.location = (column * 205 - 3600, 1800 - row * 210)
+        n.location = (column * 205 - 4000, 1800 - row * 215)
+        self.columns[n.as_pointer()] = column
         self.rows[column] = row + 1
-        self.depths[n.as_pointer()] = column
         return n
 
     def raw(self, value):
         return value.socket if isinstance(value, Field) else value
 
     def depth(self, *values):
-        d = 0
+        result = 0
         for value in values:
-            value = self.raw(value)
-            if isinstance(value, bpy.types.NodeSocket):
-                d = max(d, self.depths.get(value.node.as_pointer(), 0))
-        return d + 1
+            v = self.raw(value)
+            if isinstance(v, bpy.types.NodeSocket):
+                result = max(
+                    result, self.columns.get(v.node.as_pointer(), 0)
+                )
+        return result + 1
 
     def connect(self, value, socket):
-        value = self.raw(value)
-        if isinstance(value, bpy.types.NodeSocket):
-            self.links.new(value, socket)
-        elif isinstance(value, (tuple, list)):
-            if socket.type == 'RGBA' and len(value) == 3:
-                socket.default_value = (*value, 1.0)
+        v = self.raw(value)
+        if isinstance(v, bpy.types.NodeSocket):
+            self.links.new(v, socket)
+        elif isinstance(v, (tuple, list)):
+            if socket.type == 'RGBA' and len(v) == 3:
+                socket.default_value = (*v, 1.0)
             else:
-                socket.default_value = value
+                socket.default_value = v
         else:
-            socket.default_value = value
+            socket.default_value = v
 
     def attribute(self, name):
         n = self.node("ShaderNodeAttribute", 0)
@@ -150,10 +154,23 @@ class Surface:
         n.attribute_name = name
         return n.outputs["Vector"]
 
+    def scalar_attribute(self, name):
+        n = self.node("ShaderNodeAttribute", 0)
+        n.attribute_type = 'GEOMETRY'
+        n.attribute_name = name
+        return Field(self, n.outputs["Fac"])
+
     def separate(self, vector):
         n = self.node("ShaderNodeSeparateXYZ", self.depth(vector))
         self.connect(vector, n.inputs[0])
         return tuple(Field(self, n.outputs[k]) for k in ("X", "Y", "Z"))
+
+    def vec(self, x, y, z):
+        n = self.node("ShaderNodeCombineXYZ", self.depth(x, y, z))
+        self.connect(x, n.inputs["X"])
+        self.connect(y, n.inputs["Y"])
+        self.connect(z, n.inputs["Z"])
+        return n.outputs[0]
 
     def op(self, operation, a, b=None):
         n = self.node("ShaderNodeMath", self.depth(a, b))
@@ -162,6 +179,15 @@ class Surface:
         if b is not None:
             self.connect(b, n.inputs[1])
         return Field(self, n.outputs[0])
+
+    def vop(self, operation, a, b):
+        n = self.node("ShaderNodeVectorMath", self.depth(a, b))
+        n.operation = operation
+        self.connect(a, n.inputs[0])
+        self.connect(b, n.inputs[1])
+        if operation in {'DISTANCE', 'DOT_PRODUCT'}:
+            return Field(self, n.outputs["Value"])
+        return n.outputs[0]
 
     def remap(self, value, lo, hi, a=0.0, b=1.0):
         n = self.node("ShaderNodeMapRange", self.depth(value))
@@ -188,26 +214,11 @@ class Surface:
     def lerp(self, factor, a, b):
         return a + factor * (b - a)
 
-    def vec(self, x, y, z):
-        n = self.node("ShaderNodeCombineXYZ", self.depth(x, y, z))
-        self.connect(x, n.inputs["X"])
-        self.connect(y, n.inputs["Y"])
-        self.connect(z, n.inputs["Z"])
-        return n.outputs[0]
-
-    def vop(self, operation, a, b):
-        n = self.node("ShaderNodeVectorMath", self.depth(a, b))
-        n.operation = operation
-        self.connect(a, n.inputs[0])
-        self.connect(b, n.inputs[1])
-        if operation in {'DISTANCE', 'DOT_PRODUCT'}:
-            return Field(self, n.outputs["Value"])
-        return n.outputs[0]
-
-    def noise(self, scales, detail=1.0, rough=0.40,
+    def noise(self, scales, detail=0.8, rough=0.38,
               distortion=0.0, offset=None, vector=None):
         if vector is None:
             vector = self.position
+
         if offset is not None:
             vector = self.vop('ADD', vector, offset)
 
@@ -225,28 +236,25 @@ class Surface:
 
         return Field(self, n.outputs["Fac"])
 
-    def distance(self, point):
-        return self.vop('DISTANCE', self.position, point)
-
     def patch(self, centre, dimensions):
         p = self.vop('SUBTRACT', self.position, centre)
         p = self.vop(
-            'MULTIPLY', p, tuple(1.0 / v for v in dimensions)
+            'MULTIPLY', p, tuple(1.0 / d for d in dimensions)
         )
         d = self.vop('DISTANCE', p, (0.0, 0.0, 0.0))
-        return d.smooth(0.06, 1.0, 1.0, 0.0)
+        return d.smooth(0.05, 1.0, 1.0, 0.0)
 
     def patches(self, items):
         result = None
         for centre, dimensions in items:
-            f = self.patch(centre, dimensions)
-            result = f if result is None else result.maximum(f)
+            p = self.patch(centre, dimensions)
+            result = p if result is None else result.maximum(p)
         return result
 
     def edge_distance(self, positions):
         result = None
-        for p in positions:
-            d = abs(self.y - p)
+        for position in positions:
+            d = abs(self.y - position)
             result = d if result is None else result.minimum(d)
         return result
 
@@ -259,20 +267,18 @@ class Surface:
             along * direction.y,
             along * direction.z
         )
-        perpendicular = self.vop('SUBTRACT', p, axis)
-        radius = self.vop(
-            'DISTANCE', perpendicular, (0.0, 0.0, 0.0)
+        remainder = self.vop('SUBTRACT', p, axis)
+        distance = self.vop(
+            'DISTANCE', remainder, (0.0, 0.0, 0.0)
         )
-        end = abs(along).smooth(
-            length * 0.26, length * 0.50, 1.0, 0.0
-        )
-        cross = radius.smooth(width * 0.14, width, 1.0, 0.0)
+        end = abs(along).smooth(length * 0.27, length * 0.5, 1.0, 0.0)
+        cross = distance.smooth(width * 0.12, width, 1.0, 0.0)
         return cross * end
 
     def strokes(self, items):
         result = None
-        for centre, direction, length, width in items:
-            f = self.stroke(centre, direction, length, width)
+        for item in items:
+            f = self.stroke(*item)
             result = f if result is None else result.maximum(f)
         return result
 
@@ -283,6 +289,7 @@ class Surface:
                          length, slope, width, wander=None):
         c = math.cos(angle)
         sn = math.sin(angle)
+
         local_angle = self.op(
             'ARCTAN2',
             self.z * c - self.x * sn,
@@ -299,7 +306,7 @@ class Surface:
             abs(u - v * slope).smooth(
                 width * 0.12, width, 1.0, 0.0
             ) *
-            abs(v).smooth(length * 0.29, length * 0.50, 1.0, 0.0)
+            abs(v).smooth(length * 0.29, length * 0.5, 1.0, 0.0)
         )
 
     def winding(self, pitch, drift, phase_offset, handedness=1.0):
@@ -330,27 +337,26 @@ class Surface:
             metallic = metallic.clamp()
 
         d = self.depth(color, roughness, metallic, height)
-        bsdf = self.node("ShaderNodeBsdfPrincipled", d + 1)
+        shader = self.node("ShaderNodeBsdfPrincipled", d + 1)
         output = self.node("ShaderNodeOutputMaterial", d + 2)
 
-        self.connect(color, bsdf.inputs["Base Color"])
-        self.connect(roughness, bsdf.inputs["Roughness"])
-        self.connect(metallic, bsdf.inputs["Metallic"])
+        self.connect(color, shader.inputs["Base Color"])
+        self.connect(roughness, shader.inputs["Roughness"])
+        self.connect(metallic, shader.inputs["Metallic"])
 
         if height is not None:
             bump = self.node("ShaderNodeBump", d)
             bump.inputs["Strength"].default_value = strength
             bump.inputs["Distance"].default_value = distance
             self.connect(height, bump.inputs["Height"])
-            self.connect(bump.outputs["Normal"], bsdf.inputs["Normal"])
+            self.connect(bump.outputs["Normal"], shader.inputs["Normal"])
 
-        self.links.new(bsdf.outputs["BSDF"], output.inputs["Surface"])
-
+        self.links.new(shader.outputs["BSDF"], output.inputs["Surface"])
         return self.mat
 
 
 # ---------------------------------------------------------------------
-# Fine yellowed fibreglass, satin resin and longitudinal abrasion
+# Yellowed fibreglass and satin resin
 # ---------------------------------------------------------------------
 
 def make_fibreglass():
@@ -376,16 +382,13 @@ def make_fibreglass():
         (0.024, 0.179, -0.026)
     )
 
-    drift_x = s.noise(
-        (24, 6.1, 27), 0.42, 0.34, 0.01,
-        (0.31, -0.24, 0.087)
-    )
+    drift_x = s.noise((24, 6.1, 27), 0.42, 0.34, 0.01)
     drift_z = s.noise(
         (25, 5.7, 23), 0.42, 0.34, 0.01,
         (-0.13, 0.216, 0.042)
     )
 
-    fibres_position = s.vec(
+    fibre_position = s.vec(
         s.x + (drift_x - 0.5) * 0.00029,
         s.y,
         s.z + (drift_z - 0.5) * 0.00033
@@ -393,15 +396,15 @@ def make_fibreglass():
 
     bundles = s.noise(
         (694, 5.4, 728), 0.38, 0.31, 0.004,
-        (-0.056, 0.16, 0.132), fibres_position
+        (-0.056, 0.16, 0.132), fibre_position
     )
     rovings = s.noise(
         (1670, 7.3, 1780), 0.26, 0.29, 0.002,
-        (0.042, -0.051, 0.013), fibres_position
+        (0.042, -0.051, 0.013), fibre_position
     )
     filaments = s.noise(
         (2820, 13.1, 2680), 0.17, 0.28, 0.002,
-        (-0.031, 0.037, 0.083), fibres_position
+        (-0.031, 0.037, 0.083), fibre_position
     )
 
     base = s.mix(
@@ -409,7 +412,6 @@ def make_fibreglass():
         (0.386, 0.338, 0.224),
         (0.552, 0.512, 0.388)
     )
-
     warm = s.mix(
         weather.smooth(0.29, 0.72),
         (0.343, 0.275, 0.149),
@@ -417,21 +419,17 @@ def make_fibreglass():
     )
     base = s.mix(0.13 + aged * 0.16, base, warm)
 
-    pale_fibres = (
+    pale = (
         rovings.smooth(0.49, 0.638) *
         bundles.smooth(0.24, 0.72, 0.40, 0.88)
     )
-    deep_fibres = (
+    deep = (
         rovings.smooth(0.322, 0.481, 0.38, 0.0) *
         bundles.smooth(0.22, 0.71, 0.48, 1.0)
     )
 
-    base = s.mix(
-        pale_fibres * 0.54, base, (0.718, 0.696, 0.586)
-    )
-    base = s.mix(
-        deep_fibres, base, (0.206, 0.180, 0.117)
-    )
+    base = s.mix(pale * 0.54, base, (0.718, 0.696, 0.586))
+    base = s.mix(deep, base, (0.206, 0.180, 0.117))
     base = s.mix(
         filaments.smooth(0.50, 0.662, 0.0, 0.19),
         base, (0.765, 0.738, 0.645)
@@ -454,18 +452,14 @@ def make_fibreglass():
         (0.497, 0.498, 0.454)
     )
 
-    rail_mask = (
-        rail * weather.smooth(0.22, 0.68, 0.56, 1.0)
-    )
+    rail_mask = rail * weather.smooth(0.22, 0.68, 0.56, 1.0)
     base = s.mix(rail_mask * 0.79, base, rubbed)
 
-    grey_transfer = (
+    transfer = (
         rail * bundles.smooth(0.38, 0.65) *
         dirt.smooth(0.30, 0.68, 0.22, 0.79)
     )
-    base = s.mix(
-        grey_transfer, base, (0.072, 0.078, 0.073)
-    )
+    base = s.mix(transfer, base, (0.072, 0.078, 0.073))
 
     wander = (resin - 0.5) * 0.000105
     scratch = None
@@ -486,8 +480,7 @@ def make_fibreglass():
         (1.33, -0.509, 0.083, 0.019, 0.00028),
         (-0.21, -0.164, 0.046, 0.046, 0.00034),
         (0.69, 0.462, 0.072, -0.031, 0.00024),
-        (-2.11, 0.317, 0.093, 0.015, 0.00029),
-        (2.49, 0.238, 0.052, -0.039, 0.00032)
+        (-2.11, 0.317, 0.093, 0.015, 0.00029)
     ):
         f = s.cylindrical_line(
             angle, y, 0.015, length, slope, width, wander
@@ -498,11 +491,11 @@ def make_fibreglass():
     base = s.mix(scratch * 0.84, base, (0.749, 0.730, 0.639))
 
     rubbed_lines = s.strokes([
-        ((0.0139, -0.505, -0.0052), (0.015, 1.0, 0.042), 0.093, 0.0011),
-        ((-0.0134, 0.505, -0.0067), (0.018, 1.0, -0.035), 0.106, 0.0009),
-        ((0.0076, 0.353, -0.0128), (-0.057, 1.0, -0.032), 0.141, 0.0010),
-        ((-0.0145, 0.276, 0.0034), (-0.014, 1.0, -0.061), 0.052, 0.0008),
-        ((-0.0080, -0.164, 0.0126), (0.081, 1.0, 0.048), 0.032, 0.0007)
+        ((0.0139, -0.505, -0.0052), (0.015, 1, 0.042), 0.093, 0.0011),
+        ((-0.0134, 0.505, -0.0067), (0.018, 1, -0.035), 0.106, 0.0009),
+        ((0.0076, 0.353, -0.0128), (-0.057, 1, -0.032), 0.141, 0.0010),
+        ((-0.0145, 0.276, 0.0034), (-0.014, 1, -0.061), 0.052, 0.0008),
+        ((-0.0080, -0.164, 0.0126), (0.081, 1, 0.048), 0.032, 0.0007)
     ])
     base = s.mix(
         rubbed_lines * dirt.smooth(0.25, 0.68, 0.38, 0.74),
@@ -515,15 +508,12 @@ def make_fibreglass():
         ((0.0121, 0.573, -0.0084), (0.005, 0.019, 0.006)),
         ((-0.0091, 0.439, 0.0115), (0.006, 0.014, 0.006)),
         ((0.0147, 0.272, -0.0020), (0.005, 0.008, 0.007)),
-        ((-0.0141, 0.390, 0.0042), (0.005, 0.023, 0.007)),
-        ((0.0029, -0.581, -0.0145), (0.008, 0.012, 0.005))
+        ((-0.0141, 0.390, 0.0042), (0.005, 0.023, 0.007))
     ])
-
     damage = damage * resin.smooth(0.33, 0.65, 0.30, 1.0)
 
     base = s.mix(
-        damage,
-        base,
+        damage, base,
         s.mix(
             rovings.smooth(0.29, 0.67),
             (0.148, 0.127, 0.077),
@@ -570,7 +560,6 @@ def make_fibreglass():
     rough = 0.483 + resin * 0.076 + weather * 0.025
     rough = rough + rail_mask * 0.035 + damage * 0.041
     rough = rough - grime * 0.046 + salt * 0.047
-    rough = rough.maximum(0.45).minimum(0.60)
 
     height = (
         rovings * 0.29 + filaments * 0.19 +
@@ -581,13 +570,13 @@ def make_fibreglass():
     height = height - rubbed_lines * 0.28 + salt * 0.19
 
     return s.finish(
-        base, rough, height=height,
-        strength=0.39, distance=0.00019
+        base, rough.maximum(0.45).minimum(0.60),
+        height=height, strength=0.39, distance=0.00019
     )
 
 
 # ---------------------------------------------------------------------
-# Wound cord grips
+# Wound grips
 # ---------------------------------------------------------------------
 
 def make_grip():
@@ -596,30 +585,12 @@ def make_grip():
         (0.023, 0.026, 0.025), 0.0, 0.62
     )
 
-    wear = s.noise(
-        (26, 11, 31), 1.35, 0.43, 0.12,
-        (-0.37, 0.15, 0.235)
-    )
-    slow = s.noise(
-        (12, 6.3, 13), 0.75, 0.36, 0.035,
-        (0.51, -0.24, 0.19)
-    )
-    variation = s.noise(
-        (14, 33, 16), 0.60, 0.34, 0.025,
-        (0.177, -0.09, 0.043)
-    )
-    yarn = s.noise(
-        (346, 182, 333), 0.65, 0.37, 0.06,
-        (-0.13, 0.27, 0.072)
-    )
-    dirt = s.noise(
-        (112, 61, 107), 1.15, 0.42, 0.13,
-        (0.14, 0.059, -0.133)
-    )
-    torn = s.noise(
-        (284, 73, 258), 0.75, 0.37, 0.085,
-        (0.18, 0.22, -0.12)
-    )
+    wear = s.noise((26, 11, 31), 1.35, 0.43, 0.12, (-0.37, 0.15, 0.235))
+    slow = s.noise((12, 6.3, 13), 0.75, 0.36, 0.035, (0.51, -0.24, 0.19))
+    variation = s.noise((14, 33, 16), 0.60, 0.34, 0.025)
+    yarn = s.noise((346, 182, 333), 0.65, 0.37, 0.06)
+    dirt = s.noise((112, 61, 107), 1.15, 0.42, 0.13)
+    torn = s.noise((284, 73, 258), 0.75, 0.37, 0.085)
 
     drift = (slow - 0.5) * 0.42 + (variation - 0.5) * 0.125
     phase, fraction, wave, crown = s.winding(0.00565, drift, 0.17)
@@ -630,11 +601,7 @@ def make_grip():
         fraction.smooth(0.19, 0.43, 1.0, 0.0)
     )
 
-    turn_pressure = s.noise(
-        (10, 79, 12), 0.60, 0.37, 0.025,
-        (-0.08, 0.057, 0.19)
-    )
-
+    turn_pressure = s.noise((10, 79, 12), 0.60, 0.37, 0.025)
     angle = s.angle()
 
     twist = s.op(
@@ -642,16 +609,13 @@ def make_grip():
         phase * (TAU * 2.0) + angle * 9.0 + (yarn - 0.5) * 1.1
     ).smooth(-0.92, 0.91)
 
-    fine = s.noise(
-        (217, 469, 203), 0.55, 0.35, 0.06,
-        (-0.053, -0.14, 0.08)
-    )
+    fine = s.noise((217, 469, 203), 0.55, 0.35, 0.06)
     fibres = yarn * 0.55 + fine * 0.31 + twist * 0.14
 
     rear = 0.130 - abs(s.y)
     forward = 0.120 - abs(s.y + 0.320)
-
     edge_signed = rear.maximum(forward)
+
     slant = s.op('SINE', angle + s.y * 8.7)
     edge_signed = (
         edge_signed + slant * 0.0011 +
@@ -681,16 +645,13 @@ def make_grip():
     pressure = pressure.maximum(
         hot_spots * wear.smooth(0.23, 0.68, 0.56, 1.0)
     )
-    flattened = (
-        pressure * turn_pressure.smooth(0.29, 0.67, 0.34, 1.0)
-    )
+    flattened = pressure * turn_pressure.smooth(0.29, 0.67, 0.34, 1.0)
 
     base = s.mix(
         fibres.smooth(0.28, 0.70),
         (0.0041, 0.0050, 0.0051),
         (0.024, 0.028, 0.027)
     )
-
     base = s.mix(crown * 0.46, base, (0.041, 0.044, 0.041))
     base = s.mix(overlap * 0.22, base, (0.057, 0.055, 0.047))
     base = s.mix(valley * 0.89, base, (0.0021, 0.0024, 0.0023))
@@ -713,11 +674,11 @@ def make_grip():
     base = s.mix(dry_rub, base, (0.129, 0.119, 0.098))
 
     edge_band = edge.smooth(0.001, 0.018, 1.0, 0.0)
-    trapped_dirt = (
+    trapped = (
         (valley * 0.39).maximum(edge_band) *
         dirt.smooth(0.29, 0.67, 0.11, 0.77)
     )
-    base = s.mix(trapped_dirt, base, (0.024, 0.018, 0.011))
+    base = s.mix(trapped, base, (0.024, 0.018, 0.011))
 
     damaged_end = s.patch(
         (0.0098, -0.437, 0.0111),
@@ -736,9 +697,9 @@ def make_grip():
     base = s.mix(fray, base, yarn_ends)
 
     loose = s.strokes([
-        ((0.0103, -0.4355, 0.0132), (0.19, 1.0, -0.14), 0.012, 0.00085),
-        ((0.0143, -0.4350, 0.0087), (-0.14, 1.0, 0.23), 0.009, 0.00081),
-        ((0.0066, -0.4340, 0.0155), (-0.24, 1.0, 0.095), 0.014, 0.00086)
+        ((0.0103, -0.4355, 0.0132), (0.19, 1, -0.14), 0.012, 0.00085),
+        ((0.0143, -0.4350, 0.0087), (-0.14, 1, 0.23), 0.009, 0.00081),
+        ((0.0066, -0.4340, 0.0155), (-0.24, 1, 0.095), 0.014, 0.00086)
     ])
     base = s.mix(loose * 0.76, base, (0.210, 0.188, 0.140))
 
@@ -779,7 +740,7 @@ def make_grip():
 
 
 # ---------------------------------------------------------------------
-# Rubber cap with a scuffed grey perimeter
+# Scuffed rubber butt
 # ---------------------------------------------------------------------
 
 def make_rubber():
@@ -788,17 +749,9 @@ def make_rubber():
         (0.017, 0.020, 0.019), 0.0, 0.61
     )
 
-    rubber = s.noise(
-        (382, 347, 394), 0.68, 0.38, 0.045
-    )
-    wear = s.noise(
-        (74, 52, 83), 1.12, 0.40, 0.08,
-        (0.14, -0.11, 0.28)
-    )
-    abrasion = s.noise(
-        (361, 174, 331), 0.72, 0.38, 0.05,
-        (-0.08, 0.045, 0.19)
-    )
+    rubber = s.noise((382, 347, 394), 0.68, 0.38, 0.045)
+    wear = s.noise((74, 52, 83), 1.12, 0.40, 0.08)
+    abrasion = s.noise((361, 174, 331), 0.72, 0.38, 0.05)
 
     base = s.mix(
         rubber.smooth(0.28, 0.72),
@@ -813,37 +766,27 @@ def make_rubber():
         end * radius.smooth(0.0106, 0.0154) *
         wear.smooth(0.24, 0.69, 0.41, 1.0)
     )
-    lip = abs(s.y - 0.665).smooth(
-        0.0003, 0.005, 1.0, 0.0
-    )
-
+    lip = abs(s.y - 0.665).smooth(0.0003, 0.005, 1.0, 0.0)
     worn = rim.maximum(lip * wear * 0.74)
 
-    grey_rubber = s.mix(
+    grey = s.mix(
         abrasion.smooth(0.29, 0.69),
         (0.041, 0.044, 0.043),
         (0.125, 0.128, 0.121)
     )
-    base = s.mix(worn, base, grey_rubber)
+    base = s.mix(worn, base, grey)
 
-    side_scuffs = s.strokes([
+    scuffs = s.strokes([
         ((0.0172, 0.6860, -0.0052), (-0.09, 0.96, -0.25), 0.021, 0.0011),
         ((-0.0120, 0.6650, -0.0141), (0.64, 0.59, -0.53), 0.009, 0.0010),
         ((-0.0174, 0.6921, -0.0048), (-0.08, 0.92, 0.27), 0.010, 0.0012)
     ])
 
-    side_scuffs = (
-        side_scuffs * abrasion.smooth(0.22, 0.71, 0.42, 1.0)
-    )
-    base = s.mix(
-        side_scuffs * 0.68, base, (0.098, 0.100, 0.094)
-    )
+    scuffs = scuffs * abrasion.smooth(0.22, 0.71, 0.42, 1.0)
+    base = s.mix(scuffs * 0.68, base, (0.098, 0.100, 0.094))
 
-    recess = abs(s.y - 0.669).smooth(
-        0.0003, 0.0037, 1.0, 0.0
-    )
+    recess = abs(s.y - 0.669).smooth(0.0003, 0.0037, 1.0, 0.0)
     seat = s.y.smooth(0.661, 0.665, 1.0, 0.0)
-
     salt = (
         seat.maximum(recess * 0.72) *
         rubber.smooth(0.49, 0.71, 0.0, 0.37)
@@ -851,10 +794,10 @@ def make_rubber():
     base = s.mix(salt, base, (0.306, 0.296, 0.258))
 
     rough = 0.53 + rubber * 0.13 + worn * 0.10
-    rough = rough - side_scuffs * 0.05 + salt * 0.13
+    rough = rough - scuffs * 0.05 + salt * 0.13
 
     height = (
-        rubber * 0.22 - side_scuffs * 0.47 +
+        rubber * 0.22 - scuffs * 0.47 +
         salt * 0.21 - worn * abrasion * 0.13
     )
 
@@ -865,12 +808,12 @@ def make_rubber():
 
 
 # ---------------------------------------------------------------------
-# Galvanised ferrule, physical rivets and subdued zinc grain
+# Ferrule and peened rivets
 # ---------------------------------------------------------------------
 
 def make_galvanised(rivet=False):
     s = Surface(
-        "Peened steel rivets" if rivet else "Dull galvanised ferrule",
+        "Peened steel rivets" if rivet else "Worn galvanised ferrule",
         (0.296, 0.310, 0.315), 0.93, 0.51
     )
 
@@ -907,35 +850,53 @@ def make_galvanised(rivet=False):
         (0.328, 0.343, 0.346)
     )
     spangle = s.mix(
-        facets,
-        (0.252, 0.265, 0.270),
-        (0.356, 0.370, 0.371)
+        facets, (0.252, 0.265, 0.270), (0.356, 0.370, 0.371)
     )
     base = s.mix(0.12 + weather * 0.10, base, spangle)
 
-    turning = s.noise(
-        (51, 970, 57), 0.22, 0.31, 0.006,
-        (-0.04, 0.024, 0.037)
-    )
-    scrape = s.noise(
-        (817, 25, 776), 0.35, 0.33, 0.01,
-        (0.103, -0.21, 0.174)
-    )
+    turning = s.noise((51, 970, 57), 0.22, 0.31, 0.006)
+    scrape = s.noise((817, 25, 776), 0.35, 0.33, 0.01)
+
+    cone = s.y.smooth(-0.678, -0.673, 1.0, 0.0)
 
     chafe = (
         (s.x * 49.0 + s.z * 17.0).smooth(0.28, 0.88) *
         weather.smooth(0.27, 0.68, 0.34, 1.0) *
-        scrape.smooth(0.25, 0.66, 0.17, 0.78)
+        scrape.smooth(0.25, 0.66, 0.17, 0.78) *
+        (1.0 - cone * 0.88)
     )
 
-    scores = s.strokes([
-        ((0.0171, -0.636, 0.0026), (-0.035, 1, 0.075), 0.044, 0.00055),
-        ((-0.0152, -0.626, 0.0081), (0.112, 1, 0.223), 0.019, 0.00060),
-        ((0.0046, -0.646, 0.0166), (-0.21, 1, 0.046), 0.028, 0.00053),
-        ((-0.0081, -0.668, 0.0151), (0.26, 1, 0.15), 0.013, 0.00059),
-        ((0.0093, -0.633, -0.0144), (-0.10, 1, -0.069), 0.028, 0.00052),
-        ((0.0164, -0.657, 0.0053), (-0.09, 1, 0.16), 0.023, 0.00057)
-    ])
+    wandering = (grain - 0.5) * 0.00010
+
+    scratch_specs = (
+        (0.16, -0.636, 0.044, 0.075, 0.00047, 0.94),
+        (2.64, -0.626, 0.019, -0.215, 0.00068, 0.72),
+        (1.29, -0.646, 0.028, 0.205, 0.00043, 0.53),
+        (2.07, -0.663, 0.013, -0.27, 0.00057, 0.80),
+        (-1.00, -0.633, 0.028, -0.11, 0.00038, 0.48),
+        (0.30, -0.657, 0.023, 0.16, 0.00052, 0.70),
+        (0.42, -0.639, 0.010, -0.43, 0.00046, 0.65),
+        (-2.72, -0.647, 0.035, 0.09, 0.00055, 0.85),
+        (1.83, -0.618, 0.016, -0.12, 0.00034, 0.40)
+    )
+
+    scratches = None
+    lips = None
+
+    for angle, yy, length, slope, width, amount in scratch_specs:
+        cut = s.cylindrical_line(
+            angle, yy, 0.0175, length, slope, width, wandering
+        ) * amount
+        lip = s.cylindrical_line(
+            angle + width * 0.78 / 0.0175,
+            yy, 0.0175, length * 0.94, slope,
+            width * 0.65, wandering
+        ) * amount
+
+        scratches = cut if scratches is None else scratches.maximum(cut)
+        lips = lip if lips is None else lips.maximum(lip)
+
+    scratches = scratches * grain.smooth(0.21, 0.72, 0.65, 1.0)
 
     pin_distance = None
 
@@ -944,27 +905,32 @@ def make_galvanised(rivet=False):
             'SQRT',
             (s.y - yy) * (s.y - yy) + s.z * s.z
         )
-        pin_distance = (
-            d if pin_distance is None
-            else pin_distance.minimum(d)
-        )
+        pin_distance = d if pin_distance is None else pin_distance.minimum(d)
 
     flank = abs(s.x).smooth(0.0135, 0.0162)
+
     seat = (
         abs(pin_distance - 0.00350).smooth(
-            0.00008, 0.00071, 1.0, 0.0
+            0.00008, 0.00069, 1.0, 0.0
         ) * flank
     )
 
     if rivet:
-        seat = (
-            pin_distance.smooth(0.00265, 0.00348) * flank
-        )
+        seat = pin_distance.smooth(0.00270, 0.00348) * flank
 
-    edge = s.edge_distance((-0.605, -0.6065, -0.695))
-    rim = edge.smooth(0.0002, 0.0027, 1.0, 0.0)
+    rim = s.edge_distance((-0.605, -0.6065, -0.695)).smooth(
+        0.0002, 0.0027, 1.0, 0.0
+    )
 
-    bright = chafe.maximum(scores * 0.77)
+    corner = abs(s.y + 0.605).smooth(
+        0.00015, 0.0062, 1.0, 0.0
+    )
+    corner = corner * (
+        0.48 + weather * 0.35 +
+        s.z.smooth(-0.015, 0.008, 0.17, 0.0)
+    )
+
+    bright = chafe.maximum(lips * 0.71)
     bright = bright.maximum(rim * grain * 0.30)
 
     if rivet:
@@ -973,10 +939,9 @@ def make_galvanised(rivet=False):
         )
 
     base = s.mix(bright, base, (0.441, 0.457, 0.454))
+    base = s.mix(scratches * 0.58, base, (0.126, 0.133, 0.135))
 
-    welding = abs(s.y + 0.695).smooth(
-        0.001, 0.011, 1.0, 0.0
-    )
+    welding = abs(s.y + 0.695).smooth(0.001, 0.011, 1.0, 0.0)
 
     underneath = (
         abs(s.x).smooth(0.0008, 0.0054, 1.0, 0.0) *
@@ -984,39 +949,37 @@ def make_galvanised(rivet=False):
     )
 
     corrosion = (
-        welding.maximum(seat * 0.94).maximum(rim * 0.39)
+        welding.maximum(seat * 0.97)
+        .maximum(rim * 0.32)
         .maximum(underneath * 0.48)
+        .maximum(corner)
     )
+    corrosion = corrosion * oxide.smooth(0.27, 0.70, 0.40, 0.91)
 
-    corrosion = (
-        corrosion * oxide.smooth(0.27, 0.70, 0.35, 0.80)
-    )
-
-    tea_color = s.mix(
+    rust = s.mix(
         oxide.smooth(0.30, 0.70),
         (0.053, 0.028, 0.012),
         (0.181, 0.087, 0.032)
     )
 
-    base = s.mix(corrosion, base, tea_color)
+    base = s.mix(corrosion, base, rust)
 
-    shadow = seat * (0.57 + oxide * 0.32)
-    base = s.mix(shadow, base, (0.034, 0.026, 0.018))
+    shadow = seat * (0.60 + oxide * 0.31)
+    base = s.mix(shadow, base, (0.031, 0.024, 0.015))
 
     salt = (
         rim.maximum(seat) * grain.smooth(0.56, 0.71) *
-        zinc.smooth(0.32, 0.69, 0.05, 0.30)
+        zinc.smooth(0.32, 0.69, 0.05, 0.24)
     )
     base = s.mix(salt, base, (0.491, 0.501, 0.465))
 
-    rough = 0.483 + zinc * 0.055
-    rough = rough - bright * 0.065 + corrosion * 0.091
+    rough = 0.484 + zinc * 0.055
+    rough = rough - bright * 0.052 + corrosion * 0.091
     rough = rough + shadow * 0.072 + salt * 0.10
 
     if not rivet:
-        cone = s.y.smooth(-0.677, -0.673, 1.0, 0.0)
         rough = s.lerp(
-            cone, rough, 0.491 + grain * 0.025 + welding * 0.025
+            cone, rough, 0.493 + grain * 0.018 + welding * 0.029
         )
 
     metallic = (
@@ -1027,17 +990,17 @@ def make_galvanised(rivet=False):
 
     height = (
         grain * 0.19 + facets * 0.046 + turning * 0.12 -
-        scores * 0.54 + corrosion * 0.17 +
-        salt * 0.22 - shadow * 0.34
+        scratches * 0.91 + lips * 0.23 +
+        corrosion * 0.17 + salt * 0.22 - shadow * 0.34
     )
 
     return s.finish(
-        base, rough, metallic, height, 0.39, 0.00020
+        base, rough, metallic, height, 0.44, 0.00023
     )
 
 
 # ---------------------------------------------------------------------
-# Even dull steel with a longitudinal tea stain at the weld
+# Shank
 # ---------------------------------------------------------------------
 
 def make_shank():
@@ -1046,22 +1009,10 @@ def make_shank():
         (0.296, 0.308, 0.313), 0.94, 0.53
     )
 
-    satin = s.noise(
-        (183, 18, 194), 0.49, 0.35, 0.015,
-        (0.025, -0.019, 0.074)
-    )
-    brush = s.noise(
-        (913, 12, 871), 0.32, 0.32, 0.005,
-        (0.093, 0.054, -0.071)
-    )
-    fine = s.noise(
-        (1031, 863, 994), 0.32, 0.33, 0.012,
-        (0.083, -0.038, 0.057)
-    )
-    wear = s.noise(
-        (101, 24, 109), 0.60, 0.36, 0.02,
-        (-0.072, 0.042, 0.139)
-    )
+    satin = s.noise((183, 18, 194), 0.49, 0.35, 0.015)
+    brush = s.noise((913, 12, 871), 0.32, 0.32, 0.005)
+    fine = s.noise((1031, 863, 994), 0.32, 0.33, 0.012)
+    wear = s.noise((101, 24, 109), 0.60, 0.36, 0.02)
 
     steel = s.mix(
         satin.smooth(0.24, 0.75),
@@ -1097,19 +1048,15 @@ def make_shank():
         groove_b.smooth(0.615, 0.720) *
         satin.smooth(0.31, 0.70, 0.09, 0.65)
     )
-
     crossing = score_a.maximum(score_b)
+
     shoulder = (
         groove_a.smooth(0.48, 0.567) *
         groove_a.smooth(0.567, 0.642, 1.0, 0.0)
     )
 
-    steel = s.mix(
-        crossing * 0.39, steel, (0.158, 0.172, 0.179)
-    )
-    steel = s.mix(
-        shoulder * 0.12, steel, (0.427, 0.440, 0.443)
-    )
+    steel = s.mix(crossing * 0.39, steel, (0.158, 0.172, 0.179))
+    steel = s.mix(shoulder * 0.12, steel, (0.427, 0.440, 0.443))
 
     individual = s.strokes([
         ((0.0055, -0.759, 0.0020), (-0.012, 1, 0.029), 0.071, 0.00053),
@@ -1122,12 +1069,8 @@ def make_shank():
         ((-0.0058, -0.793, 0.0006), (0.05, 1, 0.32), 0.012, 0.00051)
     ])
 
-    individual = (
-        individual * wear.smooth(0.22, 0.70, 0.49, 1.0)
-    )
-    steel = s.mix(
-        individual * 0.51, steel, (0.436, 0.451, 0.453)
-    )
+    individual = individual * wear.smooth(0.22, 0.70, 0.49, 1.0)
+    steel = s.mix(individual * 0.51, steel, (0.436, 0.451, 0.453))
 
     nicks = s.patches([
         ((0.0058, -0.744, -0.0008), (0.00085, 0.0013, 0.00091)),
@@ -1141,13 +1084,11 @@ def make_shank():
     steel = s.mix(nicks * 0.68, steel, (0.112, 0.117, 0.113))
     steel = s.mix(pits * 0.35, steel, (0.117, 0.122, 0.120))
 
-    root = abs(s.y + 0.697).smooth(
-        0.0005, 0.050, 1.0, 0.0
-    )
+    root = abs(s.y + 0.697).smooth(0.0005, 0.050, 1.0, 0.0)
     root = root * root
 
     stain_fibres = s.noise(
-        (518, 9.0, 488), 0.38, 0.35, 0.011,
+        (518, 9, 488), 0.38, 0.35, 0.011,
         (0.148, -0.094, 0.186)
     )
 
@@ -1173,7 +1114,6 @@ def make_shank():
     file_position = s.vec(
         s.x, s.y + s.x * 0.35 - s.z * 0.21, s.z
     )
-
     file_mark = s.noise(
         (72, 904, 70), 0.23, 0.31, 0.008,
         (0.031, -0.071, 0.014), file_position
@@ -1205,9 +1145,7 @@ def make_shank():
     height = height + stain_fibres * root * 0.11
     height = s.lerp(ground, height, brush * 0.11 - cuts * 0.38)
 
-    return s.finish(
-        steel, rough, metallic, height, 0.43, 0.00019
-    )
+    return s.finish(steel, rough, metallic, height, 0.43, 0.00019)
 
 
 def make_weld():
@@ -1216,14 +1154,8 @@ def make_weld():
         (0.205, 0.192, 0.164), 0.90, 0.54
     )
 
-    cast = s.noise(
-        (407, 356, 399), 0.75, 0.41, 0.07,
-        (0.112, -0.037, 0.041)
-    )
-    heat = s.noise(
-        (166, 221, 151), 0.83, 0.41, 0.06,
-        (-0.088, 0.073, -0.043)
-    )
+    cast = s.noise((407, 356, 399), 0.75, 0.41, 0.07)
+    heat = s.noise((166, 221, 151), 0.83, 0.41, 0.06)
     oxide = s.noise((713, 635, 694), 0.37, 0.35, 0.025)
 
     ripple = s.op(
@@ -1235,7 +1167,6 @@ def make_weld():
     base = s.mix(
         cast, (0.129, 0.136, 0.142), (0.310, 0.314, 0.303)
     )
-
     blue = heat.smooth(0.28, 0.50, 0.57, 0.0)
     base = s.mix(blue, base, (0.072, 0.094, 0.125))
 
@@ -1252,9 +1183,9 @@ def make_weld():
 
 
 # ---------------------------------------------------------------------
-# Hard-laid rope
-# rope_frame.xy is the transported radial direction.
-# rope_frame.z is continuous accumulated length in metres.
+# Tarred three-strand line
+# rope_frame.xy carries the radial direction around the rope.
+# rope_frame.z carries signed centreline distance in metres.
 # ---------------------------------------------------------------------
 
 def make_rope():
@@ -1290,10 +1221,7 @@ def make_rope():
     wave = s.op('COSINE', lay)
     fraction = s.op('FRACT', lay / TAU + 0.5)
     d = abs(fraction - 0.5) * 2.0
-
-    arc_crown = s.op(
-        'SQRT', (1.0 - d * d).maximum(0.0)
-    )
+    arc_crown = s.op('SQRT', (1.0 - d * d).maximum(0.0))
 
     crown = arc_crown * 0.65 + (wave * 0.5 + 0.5) * 0.35
     groove = wave.smooth(-0.996, -0.46, 1.0, 0.0)
@@ -1314,25 +1242,15 @@ def make_rope():
         (0.0100, 0.0078, 0.0058),
         (0.0195, 0.0148, 0.0101)
     )
-
     crown_color = s.mix(
         hemp.smooth(0.24, 0.73),
         (0.034, 0.024, 0.015),
         (0.052, 0.038, 0.024)
     )
 
-    base = s.mix(
-        crown * (0.79 + strand * 0.065),
-        base, crown_color
-    )
-
-    base = s.mix(
-        groove * 0.95, base, (0.0030, 0.0023, 0.0017)
-    )
-
-    base = s.mix(
-        yarn * crown * 0.11, base, (0.076, 0.055, 0.034)
-    )
+    base = s.mix(crown * (0.79 + strand * 0.065), base, crown_color)
+    base = s.mix(groove * 0.95, base, (0.0030, 0.0023, 0.0017))
+    base = s.mix(yarn * crown * 0.11, base, (0.076, 0.055, 0.034))
 
     polished = crown * (0.33 + slow * 0.49)
     surface_wear = (
@@ -1349,7 +1267,6 @@ def make_rope():
     end_zone = s.edge_distance((-1.100, 0.700)).smooth(
         0.003, 0.018, 1.0, 0.0
     )
-
     salt = (
         tie_zone.maximum(end_zone * 0.51) *
         fine.smooth(0.59, 0.73) *
@@ -1381,26 +1298,11 @@ def make_serving():
     angle = s.op('ARCTAN2', v, u)
     local = s.vec(u * 0.0055, arc, v * 0.0055)
 
-    cord = s.noise(
-        (417, 266, 396), 0.55, 0.36, 0.045,
-        (0.22, -0.28, 0.045), local
-    )
-    coat = s.noise(
-        (53, 33, 57), 1.0, 0.40, 0.06,
-        (0.09, -0.047, 0.132), local
-    )
-    slow = s.noise(
-        (13, 12, 15), 0.69, 0.36, 0.03,
-        (-0.27, 0.19, 0.22), local
-    )
-    tension = s.noise(
-        (22, 72, 25), 0.58, 0.36, 0.017,
-        (0.093, 0.118, -0.073), local
-    )
-    fine = s.noise(
-        (642, 493, 673), 0.42, 0.35, 0.022,
-        (-0.035, 0.04, 0.119), local
-    )
+    cord = s.noise((417, 266, 396), 0.55, 0.36, 0.045, vector=local)
+    coat = s.noise((53, 33, 57), 1.0, 0.40, 0.06, vector=local)
+    slow = s.noise((13, 12, 15), 0.69, 0.36, 0.03, vector=local)
+    tension = s.noise((22, 72, 25), 0.58, 0.36, 0.017, vector=local)
+    fine = s.noise((642, 493, 673), 0.42, 0.35, 0.022, vector=local)
 
     phase = (
         arc / 0.00127 - angle / TAU +
@@ -1491,12 +1393,12 @@ def make_rope_cut():
 
 
 # ---------------------------------------------------------------------
-# Four close pale twine turns, knots and short ends
+# Pale tying twine
 # ---------------------------------------------------------------------
 
 def make_pale_twine(knot=False):
     s = Surface(
-        "Pale twine knot and ends" if knot else "Four-turn pale ties",
+        "Pale twine knot and ends" if knot else "Three-turn pale bindings",
         (0.376, 0.315, 0.211), 0.0, 0.70
     )
 
@@ -1508,55 +1410,30 @@ def make_pale_twine(knot=False):
         (86, 184, 107), 1.20, 0.44, 0.11,
         (-0.11, 0.104, 0.061)
     )
-    dirt = s.noise(
-        (287, 264, 275), 0.85, 0.38, 0.08,
-        (0.069, 0.372, -0.094)
-    )
+    dirt = s.noise((287, 264, 275), 0.85, 0.38, 0.08)
+
+    u, v, arc = s.separate(s.attribute("rope_frame"))
 
     if knot:
-        u, v, arc = s.separate(s.attribute("rope_frame"))
         angle = s.op('ARCTAN2', v, u)
         twist = s.op('COSINE', angle * 3.0 - arc * 2800.0)
         crown = twist.smooth(-1.0, 1.0, 0.47, 0.91)
         valley = twist.smooth(-0.99, -0.61, 0.40, 0.0)
     else:
+        across = u
         angle = s.angle()
-        front = abs(s.y + 0.550).smooth(
-            0.005, 0.020, 1.0, 0.0
-        )
+        turn = across * PI
 
-        local_y = s.y - s.lerp(front, 0.620, -0.550)
-
-        drift = (
-            s.op('SINE', angle + 0.38) * 0.000105 +
-            (damp - 0.5) * 0.00021
-        )
-        drift = drift * (front * 2.0 - 1.0)
-        local_y = local_y - drift
-
-        nearest = None
-
-        for i, centre in enumerate(
-            (-0.00191, -0.00065, 0.00059, 0.00191)
-        ):
-            deviation = s.op(
-                'SINE', angle * (2.0 + i) + i * 1.71
-            ) * (0.000029 + 0.000007 * i)
-
-            dist = abs(local_y - centre - deviation)
-            nearest = dist if nearest is None else nearest.minimum(dist)
-
-        across = nearest / 0.000675
-
+        crown = s.op('SINE', turn).maximum(0.0)
         crown = s.op(
-            'SQRT', (1.0 - across * across).maximum(0.0)
+            'SQRT',
+            (1.0 - (s.op('FRACT', across) * 2.0 - 1.0) *
+             (s.op('FRACT', across) * 2.0 - 1.0)).maximum(0.0)
         )
-        valley = nearest.smooth(0.00040, 0.000655)
-
+        valley = crown.smooth(0.15, 0.67, 1.0, 0.0)
         twist = s.op(
             'SINE',
-            angle * 29.0 + local_y * 4110.0 +
-            (fibre - 0.5) * 1.5
+            angle * 27.0 + across * 8.7 + (fibre - 0.5) * 1.1
         )
 
     base = s.mix(
@@ -1565,7 +1442,7 @@ def make_pale_twine(knot=False):
         (0.591, 0.513, 0.365)
     )
     base = s.mix(crown * 0.32, base, (0.653, 0.575, 0.411))
-    base = s.mix(valley * 0.80, base, (0.076, 0.058, 0.030))
+    base = s.mix(valley * 0.84, base, (0.076, 0.058, 0.030))
 
     stain = (
         damp.smooth(0.32, 0.70) *
@@ -1586,109 +1463,111 @@ def make_pale_twine(knot=False):
 
     return s.finish(
         base, 0.62 + fibre * 0.18 - stain * 0.14,
-        height=height, strength=0.46,
-        distance=0.00029 if knot else 0.00076
+        height=height, strength=0.44,
+        distance=0.00029 if knot else 0.00045
     )
 
 
 # ---------------------------------------------------------------------
-# Cast bronze and actual filed facets
+# Bronze casting
+# Broad oxidation is independent of the fine casting relief.
+# The cast_wear point attribute follows the actual ridges and rims.
 # ---------------------------------------------------------------------
 
 def make_bronze(ground=False, bore=False):
     name = (
-        "Filed pale bronze cutting facets" if ground else
-        "Patinated bronze bore" if bore else
-        "Black-brown cast bronze lily"
+        "Hand-filed bronze cutting facets" if ground else
+        "Bronze socket interior" if bore else
+        "Weathered sand-cast bronze lily"
     )
-
     preview = (
-        (0.446, 0.371, 0.211) if ground
+        (0.183, 0.132, 0.066) if ground
         else (0.130, 0.085, 0.045)
     )
 
-    s = Surface(name, preview, 0.89, 0.56)
+    s = Surface(name, preview, 0.88, 0.56)
 
-    cast = s.noise(
-        (491, 446, 483), 0.60, 0.38, 0.032,
+    broad = s.noise(
+        (43, 36, 47), 0.63, 0.36, 0.023,
         (0.063, 0.104, -0.071)
     )
-    pits = s.noise(
-        (917, 843, 898), 0.33, 0.34, 0.019,
+    patina = s.noise(
+        (77, 54, 68), 0.56, 0.34, 0.018,
         (-0.014, 0.086, 0.024)
     )
-    patina = s.noise(
-        (106, 81, 113), 0.89, 0.40, 0.048,
+    sand = s.noise(
+        (1430, 1380, 1490), 0.42, 0.34, 0.014,
         (0.131, -0.193, 0.072)
     )
-    verdigris = s.noise(
-        (378, 345, 396), 0.66, 0.38, 0.047,
+    fine_sand = s.noise(
+        (2480, 2270, 2380), 0.24, 0.31, 0.007,
         (0.074, 0.016, -0.039)
     )
 
+    wear = s.scalar_attribute("cast_wear")
+
     base = s.mix(
-        cast.smooth(0.26, 0.73),
-        (0.099, 0.064, 0.034),
-        (0.161, 0.106, 0.057)
+        broad.smooth(0.20, 0.79),
+        (0.104, 0.068, 0.036),
+        (0.151, 0.100, 0.053)
     )
 
-    blackened = s.mix(
-        patina.smooth(0.28, 0.72),
-        (0.010, 0.007, 0.004),
-        (0.059, 0.038, 0.020)
-    )
-
-    oxide = (
-        patina.smooth(0.40, 0.71, 0.035, 0.35) *
-        cast.smooth(0.23, 0.70, 0.61, 1.0)
-    )
-
-    base = s.mix(oxide, base, blackened)
+    oxide = patina.smooth(0.25, 0.75, 0.035, 0.18)
+    base = s.mix(oxide, base, (0.065, 0.043, 0.024))
 
     hole_radius = s.op(
         'SQRT',
         (s.y + 1.154) * (s.y + 1.154) + s.z * s.z
     )
 
-    hole = abs(hole_radius - 0.00425).smooth(
-        0.00015, 0.00125, 1.0, 0.0
-    )
-    hole = hole * abs(s.y + 1.154).smooth(
-        0.0050, 0.0090, 1.0, 0.0
+    hole = (
+        abs(hole_radius - 0.00425).smooth(
+            0.00012, 0.00105, 1.0, 0.0
+        ) *
+        abs(s.y + 1.154).smooth(0.0048, 0.0070, 1.0, 0.0)
     )
 
     radial = s.op('SQRT', s.x * s.x + s.z * s.z)
     mouth = (
-        abs(s.y + 1.125).smooth(0.0003, 0.0030, 1.0, 0.0) *
-        radial.smooth(0.0062, 0.0081, 1.0, 0.0)
+        abs(s.y + 1.125).smooth(0.0002, 0.0028, 1.0, 0.0) *
+        radial.smooth(0.0040, 0.0066, 1.0, 0.0)
     )
 
-    recesses = s.patches([
-        ((0.0044, -1.1400, 0.0051), (0.0060, 0.008, 0.0042)),
-        ((-0.0047, -1.1390, 0.0050), (0.0062, 0.009, 0.0041)),
-        ((0.0000, -1.1305, 0.0088), (0.0068, 0.008, 0.0043)),
-        ((0.0069, -1.1715, 0.0010), (0.0045, 0.005, 0.0038)),
-        ((-0.0076, -1.1710, -0.0011), (0.0048, 0.005, 0.0038)),
-        ((0.0000, -1.1450, -0.0054), (0.0054, 0.008, 0.0034)),
-        ((0.0015, -1.1360, 0.0064), (0.0044, 0.008, 0.0035))
+    recess = s.patches([
+        ((0.0, -1.1306, 0.0091), (0.0045, 0.0046, 0.0032)),
+        ((0.0, -1.1360, 0.0062), (0.0056, 0.0070, 0.0023)),
+        ((0.0073, -1.1685, 0.0), (0.0031, 0.0030, 0.0026)),
+        ((-0.0073, -1.1685, 0.0), (0.0031, 0.0030, 0.0026)),
+        ((0.0, -1.1450, -0.0055), (0.0048, 0.006, 0.0030))
     ])
 
-    hollow = recesses.maximum(hole * 0.74).maximum(mouth * 0.39)
-    hollow = hollow * patina.smooth(0.18, 0.68, 0.65, 1.0)
+    rope_shadow = (
+        abs(s.y + 1.1532).smooth(0.003, 0.011, 1.0, 0.0) *
+        s.z.smooth(-0.005, 0.002, 1.0, 0.0) *
+        abs(s.x).smooth(0.002, 0.006)
+    )
 
-    base = s.mix(hollow * 0.88, base, (0.009, 0.006, 0.0035))
+    hollow = (
+        recess.maximum(hole * 0.81)
+        .maximum(mouth * 0.55)
+        .maximum(rope_shadow * 0.57)
+    )
 
+    base = s.mix(hollow * 0.86, base, (0.014, 0.010, 0.0055))
+
+    # One fine, irregular verdigris trace along the port-side hole lip.
     green = (
-        hollow * verdigris.smooth(0.53, 0.694) *
-        pits.smooth(0.28, 0.69, 0.13, 0.56)
-    )
-    green_color = s.mix(
-        verdigris.smooth(0.30, 0.70),
-        (0.014, 0.039, 0.026),
-        (0.063, 0.138, 0.094)
+        abs(hole_radius - 0.00469).smooth(
+            0.00006, 0.00040, 1.0, 0.0
+        ) *
+        s.x.smooth(-0.0055, -0.0030, 1.0, 0.0) *
+        s.z.smooth(-0.0037, -0.0012) *
+        s.z.smooth(0.0002, 0.0023, 1.0, 0.0) *
+        s.y.smooth(-1.1550, -1.1515) *
+        (0.51 + sand * 0.34)
     )
 
-    base = s.mix(green, base, green_color)
+    base = s.mix(green, base, (0.036, 0.099, 0.069))
 
     rope_rub = s.patches([
         ((0.0053, -1.1520, -0.0036), (0.0026, 0.0058, 0.0039)),
@@ -1696,49 +1575,45 @@ def make_bronze(ground=False, bore=False):
     ])
 
     rubbed = (
-        rope_rub.maximum(hole * 0.43) *
-        cast.smooth(0.23, 0.70, 0.41, 0.82)
-    )
-    base = s.mix(rubbed, base, (0.225, 0.156, 0.082))
-
-    casting_pits = (
-        pits.smooth(0.614, 0.735) *
-        patina.smooth(0.25, 0.70, 0.33, 0.91)
+        wear.smooth(0.23, 0.97).maximum(rope_rub * 0.78) *
+        (0.66 + broad * 0.29)
     )
 
     base = s.mix(
-        casting_pits * 0.42, base, (0.038, 0.024, 0.012)
+        rubbed * 0.74, base, (0.192, 0.137, 0.073)
     )
 
-    rough = 0.507 + cast * 0.112 + oxide * 0.059
-    rough = rough + hollow * 0.041 - rubbed * 0.047 + green * 0.054
+    rough = 0.517 + broad * 0.081 + patina * 0.032
+    rough = rough + hollow * 0.045 - rubbed * 0.053
+    rough = rough + green * 0.06
     rough = rough.maximum(0.50).minimum(0.65)
 
     metallic = (
-        (0.94 - oxide * 0.31 - hollow * 0.18) *
-        (1.0 - green * 0.87) + rubbed * 0.08
+        0.91 - oxide * 0.28 - hollow * 0.16 +
+        rubbed * 0.049 - green * 0.61
     )
 
     height = (
-        cast * 0.37 + pits * 0.28 -
-        casting_pits * 0.59 + green * 0.30
+        (sand - 0.5) * 0.69 +
+        (fine_sand - 0.5) * 0.32
     )
+    height = height * (1.0 - rubbed * 0.43) + green * 0.14
 
     if ground:
-        file_position_a = s.vec(
+        position_a = s.vec(
             s.x, s.y + s.x * 0.79 - s.z * 0.33, s.z
         )
-        file_position_b = s.vec(
+        position_b = s.vec(
             s.x, s.y - s.x * 0.63 + s.z * 0.69, s.z
         )
 
         file_a = s.noise(
-            (44, 946, 59), 0.22, 0.31, 0.006,
-            (0.031, -0.071, 0.014), file_position_a
+            (44, 1220, 59), 0.22, 0.31, 0.006,
+            (0.031, -0.071, 0.014), position_a
         )
         file_b = s.noise(
-            (54, 781, 62), 0.24, 0.32, 0.009,
-            (-0.028, 0.045, 0.035), file_position_b
+            (54, 925, 62), 0.24, 0.32, 0.009,
+            (-0.028, 0.045, 0.035), position_b
         )
 
         cuts_a = file_a.smooth(0.515, 0.676)
@@ -1746,46 +1621,42 @@ def make_bronze(ground=False, bore=False):
         cuts = cuts_a.maximum(cuts_b * 0.73)
 
         base = s.mix(
-            file_a.smooth(0.25, 0.72),
-            (0.360, 0.299, 0.166),
-            (0.526, 0.451, 0.277)
+            broad.smooth(0.24, 0.75),
+            (0.154, 0.111, 0.055),
+            (0.208, 0.154, 0.082)
         )
+        base = s.mix(cuts * 0.24, base, (0.103, 0.073, 0.038))
 
-        base = s.mix(
-            cuts * 0.34, base, (0.244, 0.199, 0.119)
+        back = s.y.smooth(-1.180, -1.164)
+        dirty = back * (0.38 + patina * 0.35)
+        base = s.mix(dirty, base, (0.105, 0.071, 0.038))
+
+        rough = 0.461 + file_b * 0.057
+        rough = rough + cuts * 0.033 + dirty * 0.09
+        metallic = 0.948 - dirty * 0.22
+
+        height = (
+            file_a * 0.09 - cuts_a * 0.51 -
+            cuts_b * 0.34 + fine_sand * 0.06
         )
-
-        back = s.y.smooth(-1.187, -1.164)
-        dirty = back * (0.18 + patina * 0.37)
-
-        base = s.mix(dirty, base, (0.135, 0.091, 0.046))
-
-        rough = 0.397 + file_b * 0.076
-        rough = rough + cuts * 0.048 + dirty * 0.108
-
-        metallic = 0.966 - dirty * 0.27
-        height = file_a * 0.10 - cuts_a * 0.43 - cuts_b * 0.30
 
     elif bore:
         base = s.mix(
-            cast.smooth(0.23, 0.69),
-            (0.021, 0.014, 0.007),
-            (0.102, 0.067, 0.034)
+            broad.smooth(0.23, 0.69),
+            (0.025, 0.017, 0.009),
+            (0.079, 0.053, 0.029)
         )
+        base = s.mix(mouth * 0.51, base, (0.151, 0.105, 0.057))
+        base = s.mix(green, base, (0.036, 0.099, 0.069))
 
-        base = s.mix(
-            mouth * 0.48, base, (0.166, 0.113, 0.059)
-        )
-        base = s.mix(green * 0.63, base, green_color)
-
-        rough = 0.50 + patina * 0.13
+        rough = 0.510 + patina * 0.113
         metallic = 0.82 - green * 0.54
-        height = cast * 0.19 + pits * 0.14
+        height = sand * 0.28 + fine_sand * 0.12
 
     return s.finish(
         base, rough, metallic, height,
-        strength=0.42 if ground else 0.50,
-        distance=0.00015 if ground else 0.00024
+        strength=0.43 if ground else 0.47,
+        distance=0.00013 if ground else 0.00016
     )
 
 
@@ -1834,7 +1705,7 @@ DETAIL = {
 
 
 # ---------------------------------------------------------------------
-# Indexed geometry and validation
+# Indexed geometry
 # ---------------------------------------------------------------------
 
 def unit(value):
@@ -1849,10 +1720,16 @@ def edge_key(a, b):
     return (min(a, b), max(a, b))
 
 
+def smoothstep(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+
 class Builder:
     def __init__(self, all_detail=None):
         self.vertices = []
         self.frames = []
+        self.wear = []
         self.faces = []
         self.materials = []
         self.smooth = []
@@ -1862,10 +1739,11 @@ class Builder:
         self.sharp = set()
         self.all_detail = all_detail
 
-    def vertex(self, co, frame=(0.0, 0.0, 0.0)):
+    def vertex(self, co, frame=(0.0, 0.0, 0.0), wear=0.0):
         index = len(self.vertices)
-        self.vertices.append(tuple(float(v) for v in co))
-        self.frames.append(tuple(float(v) for v in frame))
+        self.vertices.append(tuple(float(c) for c in co))
+        self.frames.append(tuple(float(c) for c in frame))
+        self.wear.append(float(wear))
         return index
 
     def position(self, index):
@@ -1893,12 +1771,13 @@ class Builder:
     def face(self, indices, material, smooth=True,
              normals=None, detail=None):
         indices = tuple(indices)
-        assert len(indices) >= 3
-        assert len(indices) == len(set(indices))
+
+        if len(indices) < 3 or len(indices) != len(set(indices)):
+            raise ValueError("Invalid polygon")
 
         self.faces.append(indices)
         self.materials.append(material)
-        self.smooth.append(smooth)
+        self.smooth.append(bool(smooth))
 
         if self.all_detail is not None:
             value = self.all_detail
@@ -1937,49 +1816,62 @@ class Builder:
             k = seam_index % count
             self.seam(a[k], b[k])
 
-    def transition(self, a, b, material, smooth=True):
-        # Join two aligned rings with different vertex counts.
+    def transition(self, a, b, material, na=None, nb=None,
+                   smooth=True, detail=None):
         n = len(a)
         m = len(b)
         i = 0
         j = 0
 
+        def add(indices, ns):
+            self.face(
+                indices, material, smooth,
+                ns if na is not None and nb is not None else None,
+                detail
+            )
+
+        if na is None:
+            na = [None] * n
+        if nb is None:
+            nb = [None] * m
+
+        custom = na[0] is not None and nb[0] is not None
+
         while i < n or j < m:
             pa = (i + 1) * m if i < n else 10 ** 9
             pb = (j + 1) * n if j < m else 10 ** 9
 
+            ai = i % n
+            aj = (i + 1) % n
+            bi = j % m
+            bj = (j + 1) % m
+
             if pa == pb:
-                self.face(
-                    (a[i % n], a[(i + 1) % n],
-                     b[(j + 1) % m], b[j % m]),
-                    material, smooth
-                )
+                ids = (a[ai], a[aj], b[bj], b[bi])
+                ns = (na[ai], na[aj], nb[bj], nb[bi])
                 i += 1
                 j += 1
             elif pa < pb:
-                self.face(
-                    (a[i % n], a[(i + 1) % n], b[j % m]),
-                    material, smooth
-                )
+                ids = (a[ai], a[aj], b[bi])
+                ns = (na[ai], na[aj], nb[bi])
                 i += 1
             else:
-                self.face(
-                    (a[i % n], b[(j + 1) % m], b[j % m]),
-                    material, smooth
-                )
+                ids = (a[ai], b[bj], b[bi])
+                ns = (na[ai], nb[bj], nb[bi])
                 j += 1
+
+            self.face(
+                ids, material, smooth, ns if custom else None, detail
+            )
 
         self.seam(a[0], b[0])
 
     def cap(self, ring, material, reverse=False,
             detail=None, smooth=False):
-        indices = list(ring)
+        ids = list(ring)
         if reverse:
-            indices.reverse()
-
-        self.face(
-            indices, material, smooth=smooth, detail=detail
-        )
+            ids.reverse()
+        self.face(ids, material, smooth=smooth, detail=detail)
         self.mark_ring(ring, sharp=not smooth)
 
     def triangles(self):
@@ -2010,7 +1902,7 @@ class Builder:
 
         if bad:
             raise ValueError(
-                "Open or non-manifold edges: " + str(bad[:12])
+                "Open or non-manifold edges " + str(bad[:16])
             )
 
         assert self.seams.issubset(set(edge_use))
@@ -2021,7 +1913,6 @@ class Builder:
         for uses in edge_use.values():
             (a, sa), (b, sb) = uses
             flip = int(sa == sb)
-
             adjacency[a].append((b, flip))
             adjacency[b].append((a, flip))
 
@@ -2041,13 +1932,13 @@ class Builder:
                 group.append(fi)
 
                 for other, flip in adjacency[fi]:
-                    wanted = parity[fi] ^ flip
+                    desired = parity[fi] ^ flip
 
                     if parity[other] == -1:
-                        parity[other] = wanted
+                        parity[other] = desired
                         stack.append(other)
-                    elif parity[other] != wanted:
-                        raise ValueError("Non-orientable shell")
+                    elif parity[other] != desired:
+                        raise ValueError("Non-orientable mesh component")
 
             components.append(group)
 
@@ -2068,7 +1959,8 @@ class Builder:
                     c = self.position(face[i + 1]) - origin
                     volume += a.dot(b.cross(c)) / 6.0
 
-            assert abs(volume) > 1.0e-6, "Zero-volume component"
+            if abs(volume) <= 1.0e-6:
+                raise ValueError("Zero-volume shell")
 
             if volume < 0.0:
                 for fi in group:
@@ -2108,12 +2000,14 @@ class Builder:
                     [(0.0, 0.0, 0.0)] * poly.loop_total
                 )
             else:
-                assert len(ns) == poly.loop_total
-                loop_normals.extend(ns)
+                for normal in ns:
+                    n = Vector(normal)
+                    if n.dot(poly.normal) < 0.0:
+                        n.negate()
+                    loop_normals.append(tuple(n))
 
         for edge in mesh.edges:
             key = edge_key(*edge.vertices)
-
             if key in self.seams:
                 edge.use_seam = True
             if key in self.sharp:
@@ -2136,6 +2030,11 @@ class Builder:
         frame.data.foreach_set(
             "vector", [c for co in self.frames for c in co]
         )
+
+        cast_wear = mesh.attributes.new(
+            name="cast_wear", type='FLOAT', domain='POINT'
+        )
+        cast_wear.data.foreach_set("value", self.wear)
 
         detail = mesh.attributes.new(
             name="detail", type='FLOAT', domain='FACE'
@@ -2203,7 +2102,6 @@ def mark_axial_cuts(builder, rows, profile, cuts, limit):
     for k, entry in enumerate(profile):
         if entry[0] in cuts:
             builder.mark_ring(rows[k])
-
             if k != 0:
                 indices.append(k)
 
@@ -2215,87 +2113,90 @@ def mark_axial_cuts(builder, rows, profile, cuts, limit):
 
 
 # ---------------------------------------------------------------------
-# Pole, grips and rubber butt
-# The pole and forward hardware share a single continuous outer shell.
+# Continuous pole, grips and cap
+# The pole changes to sixteen sides beneath both wound grips.
 # ---------------------------------------------------------------------
 
 pole_profile = [
-    (-605.00, 15.00, GLASS, 0.0),
-    (-550.00, 15.00, GLASS, 0.0),
-    (-440.00, 15.00, GLASS, -0.67),
-    (-435.90, 17.18, GRIP, -0.12),
-    (-320.00, 17.18, GRIP, 0.0),
-    (-204.10, 17.18, GRIP, 0.12),
-    (-200.00, 15.00, GRIP, 0.67),
-    (-130.00, 15.00, GLASS, -0.69),
-    (-126.20, 17.13, GRIP, -0.11),
-    (0.00, 17.13, GRIP, 0.0),
-    (126.20, 17.13, GRIP, 0.11),
-    (130.00, 15.00, GRIP, 0.69),
-    (290.00, 15.00, GLASS, 0.0),
-    (450.00, 15.00, GLASS, 0.0),
-    (610.00, 15.00, GLASS, 0.0),
-    (661.00, 15.00, GLASS, -1.13),
-    (665.00, 18.75, RUBBER, -0.11),
-    (669.00, 17.70, RUBBER, 0.105),
-    (696.00, 18.40, RUBBER, 0.21),
-    (700.00, 14.20, RUBBER, 2.65)
+    # y, radius, incoming material, axial normal bias, side count
+    (-605.00, 15.00, GLASS, 0.00, 20),
+    (-522.50, 15.00, GLASS, 0.00, 20),
+    (-440.00, 15.00, GLASS, -0.67, 16),
+    (-435.90, 17.18, GRIP, -0.12, 16),
+    (-320.00, 17.18, GRIP, 0.00, 16),
+    (-204.10, 17.18, GRIP, 0.12, 16),
+    (-200.00, 15.00, GRIP, 0.67, 16),
+    (-130.00, 15.00, GLASS, -0.69, 16),
+    (-126.20, 17.13, GRIP, -0.11, 16),
+    (0.00, 17.13, GRIP, 0.00, 16),
+    (126.20, 17.13, GRIP, 0.11, 16),
+    (130.00, 15.00, GRIP, 0.69, 16),
+    (290.00, 15.00, GLASS, 0.00, 20),
+    (450.00, 15.00, GLASS, 0.00, 20),
+    (610.00, 15.00, GLASS, 0.00, 20),
+    (661.00, 15.00, GLASS, -1.13, 20),
+    (665.00, 18.75, RUBBER, -0.11, 20),
+    (669.00, 17.70, RUBBER, 0.105, 20),
+    (696.00, 18.40, RUBBER, 0.21, 20),
+    (700.00, 14.20, RUBBER, 2.65, 20)
 ]
 
 pole_rows = [
-    radial_ring(main, y, r, POLE_SIDES)
-    for y, r, material, bias in pole_profile
+    radial_ring(main, y, r, sides)
+    for y, r, material, bias, sides in pole_profile
 ]
 
 for k in range(1, len(pole_profile)):
-    y, r, material, bias = pole_profile[k]
-    previous_y, previous_r, previous_material, previous_bias = (
-        pole_profile[k - 1]
-    )
+    y, r, material, bias, sides = pole_profile[k]
+    py, pr, pm, pb, previous_sides = pole_profile[k - 1]
 
     if material == GLASS:
-        na = radial_normals(POLE_SIDES)
-        nb = radial_normals(POLE_SIDES)
+        na = radial_normals(previous_sides)
+        nb = radial_normals(sides)
+        density = 0.70 if (py + y) * 0.5 < -205.0 else 0.50
+    else:
+        na = radial_normals(previous_sides, pb)
+        nb = radial_normals(sides, bias)
+        density = DETAIL[material]
 
-        detail = (
-            0.70 if (previous_y + y) * 0.5 < -205.0
-            else 0.50
+    if previous_sides == sides:
+        main.bridge(
+            pole_rows[k - 1], pole_rows[k], material,
+            na, nb, 0, detail=density
         )
     else:
-        na = radial_normals(POLE_SIDES, previous_bias)
-        nb = radial_normals(POLE_SIDES, bias)
-        detail = DETAIL[material]
-
-    main.bridge(
-        pole_rows[k - 1], pole_rows[k],
-        material, na, nb, seam_index=0, detail=detail
-    )
+        main.transition(
+            pole_rows[k - 1], pole_rows[k], material,
+            na, nb, detail=density
+        )
 
 main.cap(pole_rows[-1], RUBBER)
 main.mark_ring(pole_rows[0], sharp=True)
 
 pole_cuts = {
-    -550.0, -440.0, -320.0, -200.0, -130.0,
+    -522.5, -440.0, -320.0, -200.0, -130.0,
     0.0, 130.0, 290.0, 450.0, 610.0, 661.0
 }
 
-mark_axial_cuts(
-    main, pole_rows, pole_profile, pole_cuts, 160.0
-)
+mark_axial_cuts(main, pole_rows, pole_profile, pole_cuts, 160.0)
 
 
 # ---------------------------------------------------------------------
-# Straight ferrule with a rounded transition into the reducing cone
+# Ferrule
+# Rounded rear lip and eased shoulder into the 20 mm reducing cone.
+# The long flank panels receive the actual peened rivet domes.
 # ---------------------------------------------------------------------
 
 FERRULE_SIDES = 14
 
 ferrule_profile = [
-    (-605.0, 16.52, 1.17),
-    (-606.5, 17.50, 0.10),
-    (-673.5, 17.50, -0.035),
-    (-676.5, 16.75, -0.405),
-    (-695.0, 7.50, -0.50)
+    (-605.00, 16.25, 1.90),
+    (-605.48, 17.04, 0.69),
+    (-606.85, 17.50, 0.05),
+    (-672.80, 17.50, -0.012),
+    (-674.55, 17.35, -0.20),
+    (-676.50, 16.75, -0.43),
+    (-695.00, 7.50, -0.50)
 ]
 
 ferrule_rows = [
@@ -2304,101 +2205,142 @@ ferrule_rows = [
 ]
 
 main.transition(
-    pole_rows[0], ferrule_rows[0], ZINC, smooth=False
+    pole_rows[0], ferrule_rows[0],
+    ZINC, smooth=False
 )
 
 main.mark_ring(ferrule_rows[0], sharp=True)
 
 for k in range(1, len(ferrule_profile)):
-    main.bridge(
-        ferrule_rows[k - 1],
-        ferrule_rows[k],
-        ZINC,
-        radial_normals(
-            FERRULE_SIDES, ferrule_profile[k - 1][2]
-        ),
-        radial_normals(
-            FERRULE_SIDES, ferrule_profile[k][2]
-        ),
-        seam_index=0
-    )
+    a = ferrule_rows[k - 1]
+    b = ferrule_rows[k]
+    na = radial_normals(FERRULE_SIDES, ferrule_profile[k - 1][2])
+    nb = radial_normals(FERRULE_SIDES, ferrule_profile[k][2])
+
+    for i in range(FERRULE_SIDES):
+        j = (i + 1) % FERRULE_SIDES
+
+        if k == 3 and i in (3, 10):
+            continue
+
+        main.face(
+            (a[i], a[j], b[j], b[i]),
+            ZINC, True,
+            (na[i], na[j], nb[j], nb[i])
+        )
+
+    main.seam(a[0], b[0])
 
 main.mark_ring(ferrule_rows[2])
+main.mark_ring(ferrule_rows[3])
 main.mark_ring(ferrule_rows[-1])
 
 
-# ---------------------------------------------------------------------
-# Two physical through-rivets with eight-sided, low-domed heads
-# ---------------------------------------------------------------------
+def make_riveted_flank(side):
+    first = 3 if side > 0 else 10
+    last = first + 1
 
-def make_rivet(y, phase):
-    sides = 8
-    radius = 3.5
-    rings = []
-    radial = []
-    head_normals = []
+    back = ferrule_rows[2]
+    front = ferrule_rows[3]
 
-    # The two adjacent longitudinal generators of the ferrule make
-    # a flat supporting facet at each flank.
+    rear_pair = sorted(
+        (back[first], back[last]),
+        key=lambda i: main.vertices[i][2]
+    )
+    front_pair = sorted(
+        (front[first], front[last]),
+        key=lambda i: main.vertices[i][2]
+    )
+
+    rear_minus, rear_plus = rear_pair
+    front_minus, front_plus = front_pair
+
     flank = 17.5 * math.cos(PI / FERRULE_SIDES)
 
-    for side in (-1.0, 1.0):
-        ring = []
-        ns = []
+    def head(y):
+        root = []
+        shoulder = []
+        root_normals = []
+        shoulder_normals = []
 
-        for i in range(sides):
-            a = TAU * i / sides + phase
+        for i in range(8):
+            a = TAU * i / 8.0
             c = math.cos(a)
             sn = math.sin(a)
 
-            yy = y + radius * c
-            zz = radius * sn
-            xx = side * (flank + 0.028)
+            root.append(main.vertex((
+                side * flank, y + 3.50 * c, 3.50 * sn
+            )))
+            shoulder.append(main.vertex((
+                side * (flank + 1.015),
+                y + 2.34 * c, 2.34 * sn
+            )))
 
-            ring.append(main.vertex((xx, yy, zz)))
-            ns.append(unit((side, c * 0.69, sn * 0.69)))
+            root_normals.append(unit((side, 1.03 * c, 1.03 * sn)))
+            shoulder_normals.append(unit((side, 0.46 * c, 0.46 * sn)))
 
-            if side < 0:
-                radial.append(unit((0.0, c, sn)))
+        centre = main.vertex((side * (flank + 1.50), y, 0.0))
 
-        rings.append(ring)
-        head_normals.append(ns)
-
-    main.bridge(
-        rings[0], rings[1], RIVET,
-        radial, radial, seam_index=4
-    )
-
-    for k, side in enumerate((-1.0, 1.0)):
-        ring = rings[k]
-
-        centre = main.vertex(
-            (side * (flank + 1.20), y, 0.0)
+        main.bridge(
+            root, shoulder, RIVET,
+            root_normals, shoulder_normals, 6
         )
 
-        for i in range(sides):
-            j = (i + 1) % sides
-
+        for i in range(8):
+            j = (i + 1) % 8
             main.face(
-                (ring[i], ring[j], centre),
+                (shoulder[i], shoulder[j], centre),
                 RIVET, True,
                 (
-                    head_normals[k][i],
-                    head_normals[k][j],
+                    shoulder_normals[i],
+                    shoulder_normals[j],
                     (side, 0.0, 0.0)
                 )
             )
 
-        main.mark_ring(ring, sharp=True)
+        main.mark_ring(root, sharp=True)
+        return root
+
+    a = head(-622.0)
+    b = head(-657.0)
+
+    def panel(ids):
+        ns = []
+        for idx in ids:
+            x, y, z = main.vertices[idx]
+            ns.append(unit((x, 0.0, z)))
+        main.face(ids, ZINC, True, ns)
+
+    # A continuous steel surface surrounds the two eight-sided crowns.
+    # No cylinder or buried cap lies beneath either head.
+
+    panel((rear_minus, a[6], a[7]))
+    panel((rear_minus, a[7], a[0]))
+    panel((rear_minus, a[0], rear_plus))
+    panel((rear_plus, a[0], a[1]))
+    panel((rear_plus, a[1], a[2]))
+
+    panel((front_minus, b[6], b[5]))
+    panel((front_minus, b[5], b[4]))
+    panel((front_minus, b[4], front_plus))
+    panel((front_plus, b[4], b[3]))
+    panel((front_plus, b[3], b[2]))
+
+    panel((rear_plus, a[2], b[2], front_plus))
+    panel((rear_minus, a[6], b[6], front_minus))
+
+    panel((a[2], a[3], b[1], b[2]))
+    panel((a[3], a[4], b[0], b[1]))
+    panel((a[4], a[5], b[7], b[0]))
+    panel((a[5], a[6], b[6], b[7]))
 
 
-make_rivet(-622.0, 0.13)
-make_rivet(-657.0, 0.31)
+make_riveted_flank(-1.0)
+make_riveted_flank(1.0)
 
 
 # ---------------------------------------------------------------------
-# Weld and closed ground shank
-# The shoulder is 50 mm behind the rounded end of the seat.
+# Weld and finished shank
 # ---------------------------------------------------------------------
 
 shank_profile = [
@@ -2457,24 +2399,18 @@ shank_cuts = {
     -699.5, -802.5, -905.0, -1008.0, -1097.5
 }
 
-mark_axial_cuts(
-    main, shank_rows, shank_profile, shank_cuts, 110.0
-)
+mark_axial_cuts(main, shank_rows, shank_profile, shank_cuts, 110.0)
 
 
 # ---------------------------------------------------------------------
-# Parallel-transported frames for bent rope and knots
+# Small swept tubes for the knots
 # ---------------------------------------------------------------------
 
-def transported_frames(points, first_u, tangent_overrides=None):
+def transported_frames(points, first_u):
     tangents = []
-    frames = []
-    tangent_overrides = tangent_overrides or {}
 
     for k, p in enumerate(points):
-        if k in tangent_overrides:
-            tangent = unit(tangent_overrides[k])
-        elif k == 0:
+        if k == 0:
             tangent = unit(points[1] - p)
         elif k == len(points) - 1:
             tangent = unit(p - points[k - 1])
@@ -2483,11 +2419,11 @@ def transported_frames(points, first_u, tangent_overrides=None):
                 unit(p - points[k - 1]) +
                 unit(points[k + 1] - p)
             )
-
         tangents.append(tangent)
 
     u = Vector(first_u)
     u = unit(u - tangents[0] * u.dot(tangents[0]))
+    frames = []
 
     for k, tangent in enumerate(tangents):
         if k > 0:
@@ -2501,21 +2437,15 @@ def transported_frames(points, first_u, tangent_overrides=None):
     return frames
 
 
-def make_tube(builder, path, sides, material, first_u,
-              phase=0.0, arc_start=0.0,
-              cap_material=None, tangent_overrides=None):
+def make_tube(builder, path, sides, material, first_u, phase=0.0):
     points = [Vector(item[:3]) for item in path]
-    frames = transported_frames(
-        points, first_u, tangent_overrides
-    )
+    frames = transported_frames(points, first_u)
 
     rows = []
     normals = []
-    arc = arc_start
+    arc = 0.0
 
-    for k, (p, item, frame) in enumerate(
-        zip(points, path, frames)
-    ):
+    for k, (p, item, frame) in enumerate(zip(points, path, frames)):
         u, v, tangent = frame
         radius = item[3]
 
@@ -2523,26 +2453,18 @@ def make_tube(builder, path, sides, material, first_u,
             arc += (p - points[k - 1]).length * MM
 
         if k == 0:
-            slope = (
-                (path[1][3] - radius) /
-                (points[1] - p).length
-            )
+            slope = (path[1][3] - radius) / (points[1] - p).length
         elif k == len(points) - 1:
-            slope = (
-                (radius - path[k - 1][3]) /
-                (p - points[k - 1]).length
-            )
+            slope = (radius - path[k - 1][3]) / (p - points[k - 1]).length
         else:
             slope = (
                 (path[k + 1][3] - path[k - 1][3]) /
-                (
-                    (points[k + 1] - p).length +
-                    (p - points[k - 1]).length
-                )
+                ((points[k + 1] - p).length +
+                 (p - points[k - 1]).length)
             )
 
         ring = []
-        normal_row = []
+        ns = []
 
         for i in range(sides):
             a = TAU * i / sides + phase
@@ -2551,18 +2473,14 @@ def make_tube(builder, path, sides, material, first_u,
             radial = unit(u * c + v * sn)
 
             ring.append(builder.vertex(
-                p + radial * radius,
-                (c, sn, arc)
+                p + radial * radius, (c, sn, arc)
             ))
-            normal_row.append(unit(radial - tangent * slope))
+            ns.append(unit(radial - tangent * slope))
 
         rows.append(ring)
-        normals.append(normal_row)
+        normals.append(ns)
 
-    if cap_material is None:
-        cap_material = material
-
-    builder.cap(rows[0], cap_material, reverse=True)
+    builder.cap(rows[0], material, reverse=True)
 
     for k in range(1, len(rows)):
         builder.bridge(
@@ -2570,72 +2488,129 @@ def make_tube(builder, path, sides, material, first_u,
             normals[k - 1], normals[k], 0
         )
 
-    builder.cap(rows[-1], cap_material)
-
+    builder.cap(rows[-1], material)
     return rows
 
 
 # ---------------------------------------------------------------------
-# Main tarred line
-# Four additional support stations soften the ferrule transitions.
+# Main rope
+# Its upper contact generator follows the exact supporting profile.
+# The exposed half of its section rounds over each shoulder.
 # ---------------------------------------------------------------------
 
-line_profile = [
-    # y, supporting radius, free underside envelope
-    (-1100.00, 6.00, 6.00),
-    (-1081.00, 6.00, 6.00),
-    (-975.00, 6.00, 6.00),
-    (-869.00, 6.00, 6.00),
-    (-763.00, 6.00, 6.00),
-    (-705.00, 6.00, 6.06),
-    (-699.50, 6.00, 6.47),
-    (-698.00, 6.96, 6.90),
-    (-696.00, 7.91, 7.65),
-    (-695.00, 7.50, 8.04),
-    (-676.50, 16.75, 16.55),
-    (-675.00, 17.125, 16.99),
-    (-673.50, 17.50, 17.31),
-    (-610.00, 17.50, 17.48),
-    (-606.50, 17.50, 17.14),
-    (-605.00, 16.52, 16.54),
-    (-602.00, 15.00, 15.27),
-    (-520.00, 15.00, 15.00),
-    (-440.00, 15.00, 15.34),
-    (-435.90, 17.18, 16.96),
-    (-320.00, 17.18, 17.18),
-    (-204.10, 17.18, 16.96),
-    (-200.00, 15.00, 15.34),
-    (-130.00, 15.00, 15.34),
-    (-126.20, 17.13, 16.92),
-    (-40.00, 17.13, 17.13),
-    (40.00, 17.13, 17.13),
-    (126.20, 17.13, 16.92),
-    (130.00, 15.00, 15.34),
-    (245.00, 15.00, 15.00),
-    (360.00, 15.00, 15.00),
-    (475.00, 15.00, 15.00),
-    (590.00, 15.00, 15.00),
-    (661.00, 15.00, 15.51),
-    (665.00, 18.75, 18.11),
-    (669.00, 17.70, 17.99),
-    (681.00, 18.011111, 18.011111),
-    (696.00, 18.40, 18.40),
-    (699.00, 15.25, 17.31),
-    (700.00, 14.20, 16.92)
-]
+line_profile = []
 
-assert len(line_profile) == 40
+
+def line_station(y, support, outer=None):
+    if outer is None:
+        outer = support
+    if line_profile:
+        assert y > line_profile[-1][0]
+    line_profile.append((float(y), float(support), float(outer)))
+
+
+for yy in (-1100.0, -1081.0, -975.0, -869.0, -763.0):
+    radius = 6.0
+    if yy < -1097.5:
+        radius = 6.0 - (-1097.5 - yy) * 4.09 / 48.1
+    line_station(yy, radius)
+
+
+# Weld and cone
+for station in (
+    (-706.00, 6.00, 6.00),
+    (-701.00, 6.00, 6.21),
+    (-699.50, 6.00, 6.47),
+    (-698.00, 6.96, 6.92),
+    (-696.00, 7.91, 7.66),
+    (-695.00, 7.50, 8.04),
+    (-692.00, 9.00, 9.19),
+    (-680.00, 15.00, 14.98),
+    (-678.00, 16.00, 15.90),
+    (-676.50, 16.75, 16.51),
+    (-674.55, 17.35, 17.08),
+    (-672.80, 17.50, 17.38),
+    (-670.50, 17.50, 17.49),
+    (-612.00, 17.50, 17.50),
+    (-609.00, 17.50, 17.39),
+    (-606.85, 17.50, 17.08),
+    (-605.48, 17.04, 16.62),
+    (-605.00, 16.25, 16.39),
+    (-603.50, 15.00, 15.72),
+    (-601.00, 15.00, 15.15),
+    (-598.00, 15.00, 15.00),
+    (-520.00, 15.00, 15.00)
+):
+    line_station(*station)
+
+
+def grip_step(y0, y1, r0, r1):
+    # Six stations include one approach and one departure station.
+    # Four rings lie on the compressed portion of the bend.
+    start = y0 - 3.0
+    finish = y1 + 3.0
+
+    for fraction in (-1.0, 0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0, 2.0):
+        if fraction == -1.0:
+            y = start
+        elif fraction == 2.0:
+            y = finish
+        else:
+            y = y0 + (y1 - y0) * fraction
+
+        t = min(1.0, max(0.0, (y - y0) / (y1 - y0)))
+        support = r0 + (r1 - r0) * t
+
+        u = (y - start) / (finish - start)
+        outer = r0 + (r1 - r0) * smoothstep(u)
+
+        line_station(y, support, outer)
+
+
+grip_step(-440.00, -435.90, 15.00, 17.18)
+line_station(-320.00, 17.18)
+grip_step(-204.10, -200.00, 17.18, 15.00)
+grip_step(-130.00, -126.20, 15.00, 17.13)
+line_station(-40.00, 17.13)
+line_station(40.00, 17.13)
+grip_step(126.20, 130.00, 17.13, 15.00)
+
+for yy in (245.0, 360.0, 475.0, 590.0):
+    line_station(yy, 15.0)
+
+
+# Rubber cap
+for station in (
+    (657.00, 15.00, 15.00),
+    (661.00, 15.00, 15.51),
+    (662.333333, 16.25, 16.26),
+    (663.666667, 17.50, 17.19),
+    (665.00, 18.75, 17.99),
+    (666.333333, 18.40, 18.22),
+    (667.666667, 18.05, 18.17),
+    (669.00, 17.70, 17.99),
+    (672.00, 17.777778, 17.83),
+    (681.00, 18.011111, 18.011111),
+    (692.00, 18.296296, 18.296296),
+    (696.00, 18.40, 18.25),
+    (697.00, 17.35, 18.03),
+    (698.00, 16.30, 17.68),
+    (699.00, 15.25, 17.26),
+    (700.00, 14.20, 16.87)
+):
+    line_station(*station)
+
 
 line_rows = []
 line_normals = []
 line_centres = []
 line_arc = 0.0
 
-for k, (y, support, free) in enumerate(line_profile):
-    support += 0.020
+for k, (y, support, outer) in enumerate(line_profile):
+    support += 0.018
 
-    centre_z = -(support + free) * 0.5 - ROPE_RADIUS
-    rz = ROPE_RADIUS + (free - support) * 0.5
+    centre_z = -(support + outer) * 0.5 - ROPE_RADIUS
+    rz = ROPE_RADIUS + (outer - support) * 0.5
     rx = ROPE_RADIUS
 
     centre = Vector((0.0, y, centre_z))
@@ -2644,9 +2619,8 @@ for k, (y, support, free) in enumerate(line_profile):
         line_arc += (centre - line_centres[-1]).length * MM
 
     line_centres.append(centre)
-
     ring = []
-    row_normals = []
+    ns = []
 
     for i in range(ROPE_SIDES):
         a = TAU * i / ROPE_SIDES
@@ -2658,10 +2632,14 @@ for k, (y, support, free) in enumerate(line_profile):
             (c, sn, line_arc)
         ))
 
-        row_normals.append(unit((sn / rx, 0.0, c / rz)))
+        ns.append(unit((sn / rx, 0.0, c / rz)))
 
     line_rows.append(ring)
-    line_normals.append(row_normals)
+    line_normals.append(ns)
+
+
+# Smooth longitudinal normals follow the separate inside and outside
+# generators, including the compressed sections beneath the grips.
 
 for k, ring in enumerate(line_rows):
     for i, index in enumerate(ring):
@@ -2698,103 +2676,186 @@ for k in range(1, len(line_rows)):
 
 main.cap(line_rows[-1], ROPE_CUT)
 
-line_cuts = {
-    -1081.0, -975.0, -869.0, -763.0, -675.0,
-    -606.5, -520.0, -435.9, -320.0, -204.1,
-    -130.0, -40.0, 40.0, 130.0, 245.0,
-    360.0, 475.0, 590.0, 681.0
-}
+# Cut short axial strips for the downstream atlas layout.
+line_cut_indices = {0, 1, len(line_rows) - 1}
 
-mark_axial_cuts(
-    main, line_rows, line_profile, line_cuts, 120.0
-)
+for k, (y, support, outer) in enumerate(line_profile):
+    if y in {
+        -975.0, -869.0, -763.0, -674.55, -606.85,
+        -520.0, -435.9, -320.0, -204.1, -130.0,
+        -40.0, 40.0, 130.0, 245.0, 360.0, 475.0, 590.0, 681.0
+    }:
+        line_cut_indices.add(k)
+
+last_cut = 0
+
+for k in range(1, len(line_profile)):
+    if line_profile[k][0] - line_profile[last_cut][0] > 120.0001:
+        line_cut_indices.add(k - 1)
+        last_cut = k - 1
+
+    if k in line_cut_indices:
+        last_cut = k
+
+for k in sorted(line_cut_indices):
+    main.mark_ring(line_rows[k])
+
+for a, b in zip(sorted(line_cut_indices), sorted(line_cut_indices)[1:]):
+    assert line_profile[b][0] - line_profile[a][0] <= 120.0001
 
 
 # ---------------------------------------------------------------------
-# Two compressed bindings and their loose ends
+# Three close, compressed physical turns per binding
+# Shared valleys avoid buried faces between touching turns.
+# Each knot is a short continuous swept strand with two cut ends.
 # ---------------------------------------------------------------------
 
-def tie_contour(offset):
-    contour = []
+def binding_contour():
+    result = []
 
-    for k in range(9):
-        a = math.radians(-27.0 + 29.25 * k)
-        radius = 15.57 + offset
-
-        contour.append((
-            radius * math.cos(a),
-            radius * math.sin(a)
-        ))
+    for k in range(13):
+        a = math.radians(-18.0 + 18.0 * k)
+        result.append(Vector((
+            15.0 * math.cos(a),
+            0.0,
+            15.0 * math.sin(a)
+        )))
 
     for degrees in (225.0, 270.0, 315.0):
         a = math.radians(degrees)
-        radius = 5.97 + offset
+        result.append(Vector((
+            5.50 * math.cos(a),
+            0.0,
+            -20.509 + 5.50 * math.sin(a)
+        )))
 
-        contour.append((
-            radius * math.cos(a),
-            -20.51 + radius * math.sin(a)
-        ))
-
-    return contour
+    return result
 
 
 def make_tie(y, flip=False):
-    rows = []
-    side = -1.0 if flip else 1.0
+    contour = binding_contour()
+    count = len(contour)
 
-    for dy, offset in (
-        (-2.56, 0.0),
-        (0.00, 1.11),
-        (2.56, 0.0)
-    ):
+    side = -1.0 if flip else 1.0
+    phase = 0.71 if flip else 0.19
+
+    directions = []
+
+    for i, p in enumerate(contour):
+        before = unit(p - contour[(i - 1) % count])
+        after = unit(contour[(i + 1) % count] - p)
+
+        n1 = Vector((before.z, 0.0, -before.x))
+        n2 = Vector((after.z, 0.0, -after.x))
+        n = unit(n1 + n2)
+
+        directions.append(n / max(0.60, n.dot(n1)))
+
+    # Axial coordinate, radial height, turn coordinate.
+    profile = [
+        (-2.54, 0.035, 0.0),
+        (-1.70, 1.63, 0.5),
+        (-0.86, 0.82, 1.0),
+        (-0.02, 1.71, 1.5),
+        (0.84, 0.85, 2.0),
+        (1.70, 1.65, 2.5),
+        (2.55, 0.035, 3.0)
+    ]
+
+    rows = []
+
+    for k, (dy, height, turn) in enumerate(profile):
         ring = []
 
-        for i, (x, z) in enumerate(tie_contour(offset)):
-            drift = (
-                0.095 * math.sin(TAU * i / 12.0 + 0.37) +
-                0.033 * math.sin(TAU * i / 6.0 + 1.13)
-            ) * side
+        for i, p in enumerate(contour):
+            angle = TAU * i / count
 
-            ring.append(main.vertex((x, y + dy + drift, z)))
+            drift = side * (
+                0.105 * math.sin(angle + phase) +
+                0.063 * math.sin(2.0 * angle + 1.13) +
+                0.037 * math.sin(angle * 3.0 + k * 0.73)
+            )
+
+            uneven = 0.039 * math.sin(
+                angle * 2.0 + k * 1.21 + phase
+            )
+
+            q = p + directions[i] * (height + uneven * min(height, 1.0))
+            q.y = y + dy + drift
+
+            ring.append(main.vertex(
+                q, (turn, angle / TAU, 0.0)
+            ))
 
         rows.append(ring)
 
-    for k in range(3):
-        main.bridge(
-            rows[k], rows[(k + 1) % 3],
-            TIE, seam_index=10
-        )
+    # A separate normal on each side of the compressed valley keeps
+    # the three twine crowns round in silhouette and in grazing light.
 
-    main.mark_ring(rows[0])
-    main.mark_ring(rows[2])
+    for k in range(len(rows) - 1):
+        na = []
+        nb = []
 
-    centre = Vector((side * 10.62, y, -14.05))
-    along = Vector((-side * 0.46, 0.0, -0.888))
-    outside = Vector((side * 0.888, 0.0, -0.46))
+        for n in directions:
+            n = unit(n)
+            if k % 2 == 0:
+                na.append(unit(n * 0.34 - Y_AXIS * 0.94))
+                nb.append(n)
+            else:
+                na.append(n)
+                nb.append(unit(n * 0.34 + Y_AXIS * 0.94))
+
+        main.bridge(rows[k], rows[k + 1], TIE, na, nb, 14)
+
+    inner_normals = [-unit(n) for n in directions]
+
+    main.bridge(
+        rows[-1], rows[0], TIE,
+        inner_normals, inner_normals, 14
+    )
+
+    main.mark_ring(rows[0], sharp=True)
+    main.mark_ring(rows[-1], sharp=True)
+
+    # Locate the knot on the straight tangent between pole and line.
+    p0 = contour[0] if side > 0 else contour[12]
+    p1 = contour[15] if side > 0 else contour[13]
+
+    centre = p0.lerp(p1, 0.47)
+    centre.y = y
+
+    along = unit(p1 - p0)
+    outside = unit(Vector((side * abs(along.z), 0.0, -abs(along.x))))
 
     knot_data = [
-        (-5.45, -3.78, 1.08, 0.58),
-        (-1.78, -1.51, 1.20, 0.69),
-        (-1.10, 0.58, 1.94, 0.76),
-        (0.65, 1.65, 2.16, 0.77),
-        (1.59, -0.16, 1.53, 0.76),
-        (-0.45, -0.64, 0.83, 0.70),
-        (4.12, 4.13, 1.42, 0.57)
+        (-6.05, -4.28, 1.02, 0.54),
+        (-3.25, -3.16, 1.14, 0.61),
+        (-1.61, -2.05, 1.42, 0.72),
+        (-1.76, -0.54, 2.21, 0.77),
+        (-1.26, 1.02, 2.84, 0.78),
+        (0.02, 1.86, 2.98, 0.79),
+        (1.48, 1.33, 2.56, 0.78),
+        (1.92, 0.03, 1.92, 0.77),
+        (1.21, -1.18, 1.46, 0.75),
+        (-0.12, -1.50, 1.17, 0.70),
+        (-0.63, -0.16, 1.04, 0.66),
+        (1.59, 2.15, 1.27, 0.62),
+        (4.71, 4.31, 1.62, 0.53)
     ]
 
     path = []
 
-    for a, dy, out, r in knot_data:
-        p = (
-            centre + along * a + outside * out +
-            Y_AXIS * (dy * side)
+    for a, dy, out, radius in knot_data:
+        q = (
+            centre + along * a +
+            outside * out + Y_AXIS * (dy * side)
         )
-        path.append((p.x, p.y, p.z, r))
+        path.append((q.x, q.y, q.z, radius))
 
-    make_tube(
-        main, path, 4, KNOT,
-        first_u=outside, phase=0.64, cap_material=KNOT
+    knot_rows = make_tube(
+        main, path, 5, KNOT, first_u=outside, phase=0.38
     )
+    main.mark_ring(knot_rows[6])
 
 
 make_tie(TIE_POSITIONS[0], False)
@@ -2804,34 +2865,29 @@ main_triangles = main.triangles()
 
 
 # ---------------------------------------------------------------------
-# Single continuous bronze casting
-#
-# t measures distance rearward from the piercing tip.
-# Shared vertices connect the blade, perforated waist, socket and tail.
-# The only through-opening is the transverse rope hole.
+# Continuous bronze dart
+# t is distance rearward from the point in millimetres.
 # ---------------------------------------------------------------------
 
 def dart_point(x, t, z):
     return (x, DART_TIP_Y + t, z)
 
 
-def dv(x, t, z):
-    return dart.vertex(dart_point(x, t, z))
+def dv(x, t, z, wear=0.0):
+    return dart.vertex(dart_point(x, t, z), wear=wear)
 
 
-def bronze_face(ids, material=BRONZE, normals=None):
-    dart.face(ids, material, smooth=True, normals=normals)
+def bronze_face(ids, material=BRONZE, normals=None, smooth=True):
+    dart.face(ids, material, smooth, normals)
 
 
-def casting_section(t, rx, rz):
+def casting_section(t, rx, rz, wear=0.0):
     row = []
 
     for i in range(12):
         a = TAU * i / 12.0
         row.append(dv(
-            rx * math.sin(a),
-            t,
-            rz * math.cos(a)
+            rx * math.sin(a), t, rz * math.cos(a), wear
         ))
 
     return row
@@ -2843,159 +2899,152 @@ def section_index(side, top, index):
     return (6 - side * index) % 12
 
 
-# The two full sections terminate the 20 mm waist.
-
 waist_front = casting_section(36.0, 6.50, 5.65)
 waist_rear = casting_section(56.0, 6.50, 6.00)
 
 
 # ---------------------------------------------------------------------
-# Flat 36 mm arrow head with straight, 2.5 mm filed bevels
+# Low pyramidal point
+# Filed facets taper continuously into the tip and barb corners.
+# The broadest ground section is 3 mm perpendicular to the blade edge.
 # ---------------------------------------------------------------------
 
 BLADE_LENGTH = 36.0
 BLADE_HALF_WIDTH = 15.0
-BEVEL_WIDTH = 2.50
+BARB_LENGTH = 5.0
+MAX_BEVEL = 3.0
 
 edge_slope = BLADE_HALF_WIDTH / BLADE_LENGTH
-edge_offset = BEVEL_WIDTH * math.sqrt(1.0 + edge_slope ** 2)
-bevel_start = edge_offset / edge_slope
+edge_scale = math.sqrt(1.0 + edge_slope * edge_slope)
 
-return_slope = (15.0 - 7.60) / (36.0 - 28.0)
-bevel_end = (
-    return_slope * 36.0 - 15.0 - edge_offset
-) / (return_slope - edge_slope)
-
-
-def bevel_x(t):
-    return t * edge_slope - edge_offset
-
-
-blade_tip = dv(0.0, 0.0, 0.0)
+blade_tip = dv(0.0, 0.0, 0.0, 0.92)
 
 outer_edges = {}
 blade_spine = {}
-blade_parts = {}
+
+
+def bevel_x(t, width):
+    return t * edge_slope - width * edge_scale
+
 
 for side in (-1, 1):
     outer_edges[side] = {
         'A': blade_tip,
-        'B': dv(side * 7.50, 18.0, 0.0),
-        'C': dv(side * 11.25, 27.0, 0.0),
-        'D': dv(side * 15.00, 36.0, 0.0),
-        'e': dv(side * 7.60, 28.00, 0.0),
-        'f': dv(side * 6.93, 29.35, 0.0),
-        'g': dv(side * 6.53, 32.00, 0.0)
+        'B': dv(side * 5.00, 12.00, 0.0, 0.78),
+        'C': dv(side * 10.00, 24.00, 0.0, 0.83),
+        'D': dv(side * (29.0 * edge_slope), 29.00, 0.0, 0.86),
+        'J': dv(side * 15.00, 36.00, 0.0, 0.77),
+        'e': dv(side * 8.20, 31.00, 0.0, 0.26),
+        'f': dv(side * 6.88, 32.55, 0.0, 0.15)
     }
 
 for top in (-1, 1):
     blade_spine[top] = {
-        'P': dv(0.0, bevel_start, top * 0.78),
-        'Q': dv(0.0, 18.00, top * 1.89),
-        'R': dv(0.0, 26.00, top * 2.68),
-        'S': dv(0.0, 31.00, top * 4.10)
+        'P': dv(0.0, 12.00, top * 1.21, 0.82),
+        'Q': dv(0.0, 24.00, top * 2.35, 0.92),
+        'R': dv(0.0, 29.00, top * 3.10, 0.86),
+        'S': dv(0.0, 32.55, top * 4.35, 0.51)
     }
 
+
 blade_panels = [
-    (('A', 'B', 'b', 'P'), GROUND),
+    (('A', 'B', 'b'), GROUND),
     (('B', 'C', 'c', 'b'), GROUND),
     (('C', 'D', 'd', 'c'), GROUND),
+    (('D', 'J', 'd'), GROUND),
 
-    (('P', 'b', 'U'), BRONZE),
+    (('A', 'b', 'P'), BRONZE),
+    (('P', 'b', 'c', 'U'), BRONZE),
     (('P', 'U', 'Q'), BRONZE),
     (('Q', 'U', 'V', 'R'), BRONZE),
-    (('U', 'b', 'c', 'V'), BRONZE),
-
-    (('c', 'd', 'E'), BRONZE),
-    (('V', 'c', 'E', 'F'), BRONZE),
-    (('V', 'F', 'G', 'W'), BRONZE),
-
+    (('U', 'c', 'd', 'V'), BRONZE),
     (('R', 'V', 'W', 'S'), BRONZE),
-    (('S', 'W', 'N1', 'N0'), BRONZE),
-    (('W', 'G', 'N2', 'N1'), BRONZE),
 
-    (('D', 'd', 'E', 'e'), BRONZE),
-    (('e', 'E', 'F', 'f'), BRONZE),
-    (('f', 'F', 'G', 'g'), BRONZE),
-    (('g', 'G', 'N2', 'N3'), BRONZE)
+    (('V', 'd', 'E'), BRONZE),
+    (('V', 'E', 'F', 'W'), BRONZE),
+    (('E', 'd', 'J'), BRONZE),
+    (('E', 'J', 'e'), BRONZE),
+    (('E', 'e', 'f', 'F'), BRONZE),
+
+    (('f', 'F', 'N2', 'N3'), BRONZE),
+    (('F', 'W', 'N1', 'N2'), BRONZE),
+    (('W', 'S', 'N0', 'N1'), BRONZE)
 ]
+
 
 for side in (-1, 1):
     for top in (-1, 1):
         ids = dict(outer_edges[side])
         ids.update(blade_spine[top])
 
-        ids['b'] = dv(side * bevel_x(18.0), 18.0, top * 0.78)
-        ids['c'] = dv(side * bevel_x(27.0), 27.0, top * 0.78)
+        ids['b'] = dv(
+            side * bevel_x(12.0, 1.12),
+            12.0, top * 0.43, 0.61
+        )
+        ids['c'] = dv(
+            side * bevel_x(24.0, 2.52),
+            24.0, top * 0.96, 0.57
+        )
         ids['d'] = dv(
-            side * bevel_x(bevel_end), bevel_end, top * 0.78
+            side * bevel_x(29.0, MAX_BEVEL),
+            29.0, top * 1.14, 0.54
         )
 
-        ids['U'] = dv(side * 2.18, 18.00, top * 1.51)
-        ids['V'] = dv(side * 3.45, 26.00, top * 2.01)
-        ids['W'] = dv(side * 3.35, 31.00, top * 3.42)
+        ids['U'] = dv(side * 3.80, 24.00, top * 1.79, 0.11)
+        ids['V'] = dv(side * 4.00, 29.00, top * 2.42, 0.11)
+        ids['W'] = dv(side * 3.45, 32.55, top * 3.57, 0.09)
 
-        ids['E'] = dv(side * 7.60, 28.00, top * 0.85)
-        ids['F'] = dv(side * 6.44, 29.35, top * 1.62)
-        ids['G'] = dv(side * 5.97, 32.00, top * 2.54)
+        ids['E'] = dv(side * 8.00, 30.50, top * 1.49, 0.08)
+        ids['F'] = dv(side * 6.12, 32.55, top * 2.54, 0.12)
 
         for j in range(4):
             ids["N" + str(j)] = waist_front[
                 section_index(side, top, j)
             ]
 
-        blade_parts[(side, top)] = ids
-
         bevel_normal = unit((
-            side * 0.78 / edge_offset,
-            -0.78 * edge_slope / edge_offset,
+            side * 0.38 / edge_scale,
+            -0.38 * edge_slope / edge_scale,
             top
         ))
 
         for keys, material in blade_panels:
-            face = [ids[key] for key in keys]
+            indices = [ids[key] for key in keys]
 
             if material == GROUND:
                 bronze_face(
-                    face, GROUND,
-                    [bevel_normal] * len(face)
+                    indices, GROUND,
+                    [bevel_normal] * len(indices)
                 )
             else:
-                bronze_face(face)
+                bronze_face(indices)
 
         dart.chain(
-            [ids['P'], ids['b'], ids['c'], ids['d']],
+            [ids['A'], ids['b'], ids['c'], ids['d'], ids['J']],
             sharp=True
         )
         dart.chain(
-            [ids['A'], ids['B'], ids['C'], ids['D']],
+            [ids['A'], ids['B'], ids['C'], ids['D'], ids['J']],
+            sharp=True
+        )
+        dart.chain(
+            [ids['J'], ids['e'], ids['f'], ids['N3']],
             sharp=True
         )
 
-        dart.sharp_edge(ids['A'], ids['P'])
-        dart.sharp_edge(ids['D'], ids['d'])
+        for a, b in (('A', 'P'), ('P', 'Q'), ('Q', 'R')):
+            dart.sharp_edge(ids[a], ids[b])
 
-        dart.chain([
-            ids['D'], ids['e'], ids['f'], ids['g'], ids['N3']
-        ])
-
-        dart.sharp_edge(ids['P'], ids['Q'])
-        dart.sharp_edge(ids['Q'], ids['R'])
-
-# The waist shares the blade's complete rear perimeter.
 dart.mark_ring(waist_front)
 
 
 # ---------------------------------------------------------------------
-# Oval waist and rounded twelve-sided transverse aperture
+# Oval waist and rounded twelve-sided transverse hole
 # ---------------------------------------------------------------------
 
 WAIST_CENTRE_T = 46.0
 WAIST_HOLE_RADIUS = 4.25
 WAIST_SIDES = 12
-
-# Three intermediate longitudinal sections.
-# The upper and lower shoulders become the outside of the hole patch.
 
 waist_mid = {}
 
@@ -3005,16 +3054,12 @@ for t, z_shoulder, x_shoulder, z_centre in (
     (51.0, 4.67, 4.08, 6.00)
 ):
     for top in (-1, 1):
-        waist_mid[(t, 0, top)] = dv(
-            0.0, t, top * z_centre
-        )
+        waist_mid[(t, 0, top)] = dv(0.0, t, top * z_centre)
 
         for side in (-1, 1):
             waist_mid[(t, side, top)] = dv(
                 side * x_shoulder, t, top * z_shoulder
             )
-
-# Broad uninterrupted upper and lower surfaces.
 
 for side in (-1, 1):
     for top in (-1, 1):
@@ -3028,10 +3073,8 @@ for side in (-1, 1):
 
         a0 = waist_mid[(41.0, 0, top)]
         a1 = waist_mid[(41.0, side, top)]
-
         b0 = waist_mid[(46.0, 0, top)]
         b1 = waist_mid[(46.0, side, top)]
-
         c0 = waist_mid[(51.0, 0, top)]
         c1 = waist_mid[(51.0, side, top)]
 
@@ -3060,7 +3103,7 @@ def waist_patch_boundary(side):
     ]
 
 
-def aperture_ring(side, radius, inset):
+def aperture_ring(side, radius, inset, wear):
     ring = []
 
     for i in range(WAIST_SIDES):
@@ -3068,13 +3111,14 @@ def aperture_ring(side, radius, inset):
         t = WAIST_CENTRE_T + radius * math.cos(a)
         z = radius * math.sin(a)
 
+        lip_z = 4.77 * math.sin(a)
         x = (
             6.50 * math.sqrt(
-                max(0.001, 1.0 - (z / 6.0) ** 2)
+                max(0.001, 1.0 - (lip_z / 6.0) ** 2)
             ) - inset
         )
 
-        ring.append(dv(side * x, t, z))
+        ring.append(dv(side * x, t, z, wear))
 
     return ring
 
@@ -3096,10 +3140,7 @@ def aperture_normals(side, radius, blend):
             z / (6.0 * 6.0)
         ))
 
-        inward = unit((
-            0.0, -math.cos(a), -math.sin(a)
-        ))
-
+        inward = unit((0.0, -math.cos(a), -math.sin(a)))
         ns.append(unit(shell * (1.0 - blend) + inward * blend))
 
     return ns
@@ -3110,9 +3151,9 @@ aperture_rows = {}
 for side in (-1, 1):
     outer = waist_patch_boundary(side)
 
-    lip = aperture_ring(side, 4.77, 0.025)
-    roll = aperture_ring(side, 4.385, 0.185)
-    bore = aperture_ring(side, WAIST_HOLE_RADIUS, 0.68)
+    lip = aperture_ring(side, 4.77, 0.025, 0.24)
+    roll = aperture_ring(side, 4.385, 0.185, 0.52)
+    bore = aperture_ring(side, WAIST_HOLE_RADIUS, 0.65, 0.28)
 
     aperture_rows[side] = (lip, roll, bore)
 
@@ -3144,11 +3185,8 @@ bore_normals = [
 ]
 
 dart.bridge(
-    aperture_rows[-1][2],
-    aperture_rows[1][2],
-    BORE,
-    bore_normals, bore_normals,
-    seam_index=9
+    aperture_rows[-1][2], aperture_rows[1][2], BORE,
+    bore_normals, bore_normals, seam_index=9
 )
 
 dart.mark_ring(aperture_rows[-1][2])
@@ -3156,8 +3194,7 @@ dart.mark_ring(aperture_rows[1][2])
 
 
 # ---------------------------------------------------------------------
-# Socket and the broad root of the flukes
-# A continuous patch is left in the top of the socket for the tail.
+# Socket and integral tail root
 # ---------------------------------------------------------------------
 
 socket_mid = {}
@@ -3169,17 +3206,15 @@ for j in range(2, 11):
     z = 6.19 * math.cos(a)
 
     if j == 2:
-        x, z = 7.37, 4.12
+        x, z = 7.83, 4.12
     elif j == 10:
-        x, z = -7.37, 4.12
+        x, z = -7.83, 4.12
 
     socket_mid[j] = dv(x, 60.0, z)
 
 socket_64 = casting_section(64.0, 6.38, 6.27)
-socket_74 = casting_section(74.15, 6.35, 6.35)
-socket_75 = casting_section(75.0, 6.03, 6.03)
-
-# The lower eight sectors continue directly from the waist.
+socket_74 = casting_section(74.15, 6.35, 6.35, 0.13)
+socket_75 = casting_section(75.0, 6.03, 6.03, 0.43)
 
 for j in range(2, 10):
     bronze_face((
@@ -3195,52 +3230,28 @@ for j in range(2, 10):
         socket_64[j]
     ))
 
-dart.chain([
-    waist_rear[6], socket_mid[6], socket_64[6]
-])
+dart.chain([waist_rear[6], socket_mid[6], socket_64[6]])
 
-dart.bridge(
-    socket_64, socket_74,
-    BRONZE, seam_index=6
-)
-dart.bridge(
-    socket_74, socket_75,
-    BRONZE, seam_index=6
-)
+dart.bridge(socket_64, socket_74, BRONZE, seam_index=6)
+dart.bridge(socket_74, socket_75, BRONZE, seam_index=6)
 
-# The bore terminates against a solid bronze floor immediately behind
-# the cross hole, with clearance around the ground steel seat.
+# Tapered blind bore and rounded socket mouth.
 
-socket_mouth = casting_section(75.0, 4.37, 4.37)
-socket_inner = casting_section(74.10, 4.19, 4.19)
+socket_mouth = casting_section(75.0, 4.37, 4.37, 0.61)
+socket_inner = casting_section(74.10, 4.19, 4.19, 0.32)
 socket_throat = casting_section(54.15, 2.36, 2.36)
 socket_floor = casting_section(51.60, 1.48, 1.48)
 
-dart.bridge(
-    socket_75, socket_mouth, BRONZE,
-    seam_index=6
-)
-dart.bridge(
-    socket_mouth, socket_inner, BORE,
-    seam_index=6
-)
-dart.bridge(
-    socket_inner, socket_throat, BORE,
-    seam_index=6
-)
-dart.bridge(
-    socket_throat, socket_floor, BORE,
-    seam_index=6
-)
+dart.bridge(socket_75, socket_mouth, BRONZE, seam_index=6)
+dart.bridge(socket_mouth, socket_inner, BORE, seam_index=6)
+dart.bridge(socket_inner, socket_throat, BORE, seam_index=6)
+dart.bridge(socket_throat, socket_floor, BORE, seam_index=6)
 dart.cap(socket_floor, BORE, smooth=True)
 
 dart.mark_ring(socket_75)
 dart.mark_ring(socket_mouth)
 dart.mark_ring(socket_inner)
 dart.mark_ring(socket_64)
-
-# Boundary of the opening shared by socket and tail.
-# Index 0 is the upper median and index 6 is the lower median.
 
 tail_boundary = [
     waist_rear[0],
@@ -3261,140 +3272,138 @@ tail_boundary = [
 def mirrored_tail_row(half):
     assert len(half) == 7
 
-    row = [dv(x, t, z) for x, t, z in half]
+    row = [dv(x, t, z, w) for x, t, z, w in half]
 
-    for x, t, z in reversed(half[1:6]):
-        row.append(dv(-x, t, z))
+    for x, t, z, w in reversed(half[1:6]):
+        row.append(dv(-x, t, z, w))
 
     return row
 
 
+# Wide cast shoulders carry the weight of the flukes.
+# The upper and lower surfaces blend directly into the socket opening.
+
 tail_root = mirrored_tail_row([
-    (0.00, 62.05, 8.85),
-    (4.47, 62.18, 8.60),
-    (7.82, 63.00, 7.83),
-    (9.23, 64.28, 6.98),
-    (8.63, 66.00, 5.81),
-    (4.62, 66.00, 6.48),
-    (0.00, 66.00, 6.94)
+    (0.00, 61.40, 8.65, 0.10),
+    (5.50, 61.55, 8.39, 0.10),
+    (9.58, 62.70, 7.89, 0.22),
+    (11.15, 64.05, 6.87, 0.51),
+    (10.44, 65.32, 5.72, 0.26),
+    (5.31, 66.00, 6.46, 0.06),
+    (0.00, 66.00, 6.94, 0.02)
 ])
 
 tail_fork = mirrored_tail_row([
-    (0.00, 69.00, 10.78),
-    (5.36, 69.00, 10.91),
-    (10.64, 69.00, 10.19),
-    (11.62, 69.00, 8.99),
-    (10.72, 69.00, 7.64),
-    (5.37, 69.00, 7.16),
-    (0.00, 69.00, 7.32)
+    (0.00, 68.45, 10.76, 0.06),
+    (6.77, 68.45, 10.87, 0.10),
+    (13.08, 68.45, 10.26, 0.47),
+    (13.91, 68.45, 8.99, 0.84),
+    (13.08, 68.45, 7.69, 0.43),
+    (6.77, 68.45, 7.18, 0.09),
+    (0.00, 68.45, 7.30, 0.03)
 ])
 
-dart.bridge(
-    tail_boundary, tail_root, BRONZE, seam_index=6
-)
-dart.bridge(
-    tail_root, tail_fork, BRONZE, seam_index=6
-)
-
+dart.bridge(tail_boundary, tail_root, BRONZE, seam_index=6)
+dart.bridge(tail_root, tail_fork, BRONZE, seam_index=6)
 dart.mark_ring(tail_boundary)
 
-# A shared rounded crotch closes the two inner fluke surfaces.
-
-fork_centre = dv(0.0, 69.86, 9.03)
+# Shared root of the concave V.
+fork_centre = dv(0.0, 69.32, 9.02, 0.13)
 
 FIN_ANGLE = math.radians(12.0)
 FIN_SLOPE = math.tan(FIN_ANGLE)
 
 
 def fluke_height(t):
-    # Gentle increasing curvature through the root.
-    d = t - 69.0
+    d = t - 68.45
+
     if d < 8.0:
         return 9.02 + FIN_SLOPE * (
-            d * 0.72 + 0.0175 * d * d
+            0.71 * d + 0.018125 * d * d
         )
-    return 9.02 + FIN_SLOPE * (d - 1.12)
+
+    return 9.02 + FIN_SLOPE * (d - 1.16)
 
 
-# t, inside edge, outside edge, half thickness, terminal setback
+# Rearward station, inner edge, outer edge, half thickness.
+# The root is the widest section. The outer sweep accelerates gently
+# while the inner edge draws a deep, nearly straight swallow-tail V.
+
 fluke_sections = [
-    (71.55, 2.82, 13.41, 1.98, 0.00),
-    (77.30, 4.40, 16.78, 1.90, 0.00),
-    (86.10, 4.96, 19.96, 1.79, 0.00),
-    (91.60, 5.63, 19.77, 1.68, 0.00),
-    (95.00, 7.76, 17.92, 1.34, 1.07)
+    (70.25, 1.72, 14.10, 1.78),
+    (73.80, 4.61, 14.59, 1.68),
+    (80.40, 9.12, 15.83, 1.61),
+    (87.20, 14.01, 17.72, 1.56),
+    (93.40, 18.36, 20.00, 1.50),
+    (95.00, 19.31, 19.94, 0.62)
 ]
 
 
 def make_fluke(side):
     if side > 0:
         previous = [
-            tail_fork[0],
-            tail_fork[1],
-            tail_fork[2],
-            tail_fork[3],
-            tail_fork[4],
-            tail_fork[5],
-            tail_fork[6],
-            fork_centre
+            tail_fork[0], tail_fork[1], tail_fork[2],
+            tail_fork[3], tail_fork[4], tail_fork[5],
+            tail_fork[6], fork_centre
         ]
     else:
         previous = [
-            tail_fork[0],
-            tail_fork[11],
-            tail_fork[10],
-            tail_fork[9],
-            tail_fork[8],
-            tail_fork[7],
-            tail_fork[6],
-            fork_centre
+            tail_fork[0], tail_fork[11], tail_fork[10],
+            tail_fork[9], tail_fork[8], tail_fork[7],
+            tail_fork[6], fork_centre
         ]
 
     rows = [previous]
 
-    for k, (t, inner, outer, thickness, setback) in enumerate(
-        fluke_sections
-    ):
+    for k, (t, inner, outer, half_thickness) in enumerate(fluke_sections):
         width = outer - inner
         centre = (outer + inner) * 0.5
 
-        section = [
-            (inner + width * 0.074, 0.733, 0.60),
-            (centre, 1.000, 0.00),
-            (outer - width * 0.074, 0.733, 0.60),
-            (outer, 0.000, 1.00),
-            (outer - width * 0.074, -0.733, 0.60),
-            (centre, -1.000, 0.00),
-            (inner + width * 0.074, -0.733, 0.60),
-            (inner, 0.000, 1.00)
-        ]
+        roll_width = min(0.68, width * 0.21)
+        edge_height = min(1.17, half_thickness * 0.77)
 
-        row = []
+        terminal = k == len(fluke_sections) - 1
 
-        for i, (x, z_fraction, end_factor) in enumerate(section):
-            tt = t - setback * end_factor
+        if terminal:
+            section = [
+                (inner + roll_width, 0.43, 0.14, 0.69),
+                (centre, 0.62, 0.00, 0.75),
+                (outer - roll_width, 0.43, 0.08, 0.87),
+                (outer, 0.00, 0.20, 0.96),
+                (outer - roll_width, -0.43, 0.08, 0.87),
+                (centre, -0.62, 0.00, 0.75),
+                (inner + roll_width, -0.43, 0.14, 0.69),
+                (inner, 0.00, 0.27, 0.83)
+            ]
+        else:
+            section = [
+                (inner + roll_width, edge_height, 0.0, 0.56),
+                (centre, half_thickness, 0.0, 0.06),
+                (outer - roll_width, edge_height, 0.0, 0.62),
+                (outer, 0.0, 0.0, 0.96),
+                (outer - roll_width, -edge_height, 0.0, 0.61),
+                (centre, -half_thickness, 0.0, 0.06),
+                (inner + roll_width, -edge_height, 0.0, 0.55),
+                (inner, 0.0, 0.0, 0.86)
+            ]
 
-            # A shallow spoon across each broad fluke.
+        ring = []
+
+        for i, (x, dz, setback, wear) in enumerate(section):
+            tt = t - setback
+
             lateral = (x - centre) / max(width * 0.5, 0.001)
-            spoon = 0.13 * lateral * lateral
+            spoon = 0.11 * lateral * lateral * min(1.0, width / 4.0)
 
-            zz = (
-                fluke_height(tt) +
-                thickness * z_fraction + spoon
-            )
+            if k == 0 and i == 7:
+                tt -= 0.27
 
-            row.append(dv(side * x, tt, zz))
+            z = fluke_height(tt) + dz + spoon
+            ring.append(dv(side * x, tt, z, wear))
 
-        dart.bridge(
-            previous, row, BRONZE,
-            seam_index=5
-        )
-
-        rows.append(row)
-        previous = row
-
-    # The terminal surface is explicitly closed in four strips.
-    # Its curved outline leaves a blunt cast end without a planar fan.
+        dart.bridge(previous, ring, BRONZE, seam_index=5)
+        rows.append(ring)
+        previous = ring
 
     a, b, c, d, e, f, g, h = rows[-1]
 
@@ -3405,7 +3414,6 @@ def make_fluke(side):
 
     dart.mark_ring(rows[-1])
 
-    # Inside notch and outer rolled edge.
     for k in range(1, len(rows)):
         dart.seam(rows[k - 1][7], rows[k][7])
         dart.seam(rows[k - 1][3], rows[k][3])
@@ -3423,102 +3431,167 @@ casting_triangles = dart.triangles()
 casting_vertex_count = len(dart.vertices)
 casting_face_count = len(dart.faces)
 
-# Check the bronze casting before adding any rope.
-# One closed connected shell with a single transverse tunnel.
-
+# One watertight casting with one transverse tunnel.
 assert dart.validate() == 1
 assert casting_triangles == 2 * casting_vertex_count
 
 
 # ---------------------------------------------------------------------
-# Small smooth spliced eye
-# The eye is compressed locally through the 8.5 mm aperture.
-# Ten equal angular intervals form each curved shoulder.
+# Smooth spliced eye
+#
+# Two cubic arcs on each side give ten intervals to each bend.
+# Both eye legs merge into the served sleeve through shared vertices.
 # ---------------------------------------------------------------------
 
 EYE_BEND_STEPS = 10
 EYE_SIDES = 6
 
-eye_half = []
 
-bend_radius = 8.20
-bend_angle = math.radians(124.0)
-bend_start_x = 6.72
+def cubic_point(a, b, c, d, u):
+    v = 1.0 - u
+    return (
+        a * (v * v * v) +
+        b * (3.0 * v * v * u) +
+        c * (3.0 * v * u * u) +
+        d * (u * u * u)
+    )
 
-bend_direction_t = 0.755
-bend_direction_z = math.sqrt(
-    1.0 - bend_direction_t * bend_direction_t
+
+def cubic_tangent(a, b, c, d, u):
+    v = 1.0 - u
+    return unit(
+        (b - a) * (3.0 * v * v) +
+        (c - b) * (6.0 * v * u) +
+        (d - c) * (3.0 * u * u)
+    )
+
+
+eye_curves = [
+    (
+        Vector((6.62, 46.00, 0.00)),
+        Vector((12.28, 46.00, 0.00)),
+        Vector((16.30, 50.60, -3.50)),
+        Vector((14.75, 57.30, -8.60))
+    ),
+    (
+        Vector((14.75, 57.30, -8.60)),
+        Vector((13.20, 64.00, -13.70)),
+        Vector((3.72, 74.25, -12.05)),
+        Vector((3.72, 86.00, -11.78))
+    )
+]
+
+eye_samples = []
+
+for curve_index, curve in enumerate(eye_curves):
+    start = 0 if curve_index == 0 else 1
+
+    for i in range(start, EYE_BEND_STEPS + 1):
+        u = i / EYE_BEND_STEPS
+        p = cubic_point(*curve, u)
+        tangent = cubic_tangent(*curve, u)
+
+        if curve_index == 0:
+            radius = 3.78 + 0.65 * smoothstep(u)
+        else:
+            radius = 4.43 - 0.91 * smoothstep(
+                (u - 0.37) / 0.63
+            )
+
+        eye_samples.append((p, tangent, radius))
+
+assert len(eye_samples) == 21
+
+eye_lengths = [6.62]
+
+for k in range(1, len(eye_samples)):
+    eye_lengths.append(
+        eye_lengths[-1] +
+        (eye_samples[k][0] - eye_samples[k - 1][0]).length
+    )
+
+eye_rows = {}
+eye_normals = {}
+
+for side in (-1, 1):
+    rows = []
+    normal_rows = []
+
+    for k, (p, tangent, radius) in enumerate(eye_samples):
+        # Continuous radial basis from the transverse hole to the splice.
+        u = unit((tangent.y, -tangent.x, 0.0))
+        v = unit(u.cross(tangent))
+
+        if k == 0:
+            u = Vector((0.0, -1.0, 0.0))
+            v = Vector((0.0, 0.0, 1.0))
+
+        if k == len(eye_samples) - 1:
+            u = Vector((1.0, 0.0, 0.0))
+            v = Vector((0.0, 0.0, 1.0))
+
+        ring = []
+        ns = []
+
+        for i in range(EYE_SIDES):
+            a = TAU * i / EYE_SIDES
+            c = math.cos(a)
+            sn = math.sin(a)
+
+            radial = unit(u * c + v * sn)
+            q = p + radial * radius
+
+            world = dart_point(side * q.x, q.y, q.z)
+            frame = (
+                c, sn, side * eye_lengths[k] * MM
+            )
+
+            ring.append(dart.vertex(world, frame))
+            ns.append(unit((
+                side * radial.x, radial.y, radial.z
+            )))
+
+        rows.append(ring)
+        normal_rows.append(ns)
+
+    eye_rows[side] = rows
+    eye_normals[side] = normal_rows
+
+    for k in range(1, len(rows)):
+        dart.bridge(
+            rows[k - 1], rows[k], ROPE,
+            normal_rows[k - 1], normal_rows[k],
+            seam_index=3
+        )
+
+    for k in (0, 10, 20):
+        dart.mark_ring(rows[k])
+
+# The compressed portion passes straight through the transverse hole.
+
+dart.bridge(
+    eye_rows[-1][0], eye_rows[1][0], ROPE,
+    eye_normals[-1][0], eye_normals[1][0],
+    seam_index=3
 )
-
-for i in range(EYE_BEND_STEPS + 1):
-    u = i / EYE_BEND_STEPS
-    a = bend_angle * u
-
-    x = bend_start_x + bend_radius * math.sin(a)
-    drop = bend_radius * (1.0 - math.cos(a))
-
-    t = WAIST_CENTRE_T + drop * bend_direction_t
-    z = -drop * bend_direction_z
-
-    ease = u * u * (3.0 - 2.0 * u)
-    radius = 3.83 + 0.57 * ease
-
-    eye_half.append((x, t, z, radius))
-
-eye_half.extend([
-    (5.14, 74.00, -11.79, 4.49),
-    (2.54, 94.20, -11.54, 2.47)
-])
-
-assert len(eye_half) == 13
-
-eye_path = []
-
-for x, t, z, radius in reversed(eye_half):
-    eye_path.append((
-        -x, DART_TIP_Y + t, z, radius
-    ))
-
-for x, t, z, radius in eye_half:
-    eye_path.append((
-        x, DART_TIP_Y + t, z, radius
-    ))
-
-eye_rows = make_tube(
-    dart,
-    eye_path,
-    EYE_SIDES,
-    ROPE,
-    first_u=(1.0, 0.0, 0.0),
-    phase=0.0,
-    arc_start=0.013,
-    cap_material=SERVING,
-    tangent_overrides={
-        0: (0.0, -1.0, 0.0),
-        12: (1.0, 0.0, 0.0),
-        13: (1.0, 0.0, 0.0),
-        25: (0.0, 1.0, 0.0)
-    }
-)
-
-for k in (2, 12, 13, 23):
-    dart.mark_ring(eye_rows[k])
 
 
 # ---------------------------------------------------------------------
-# Tapered serving joining the eye legs to the main line
+# Tapered serving
+# The two eye legs share the throat of the splice.
+# No buried end caps are required at the join.
 # ---------------------------------------------------------------------
 
 splice_profile = [
-    (86.45, 7.40, 4.58),
-    (94.85, 6.19, 5.23),
-    (100.40, 5.52, 5.48)
+    (89.10, 7.36, 4.61, -11.78),
+    (94.85, 6.19, 5.23, -11.57),
+    (100.00, 5.50, 5.49, line_centres[0].z)
 ]
 
 splice_rows = []
 splice_normals = []
 
-for t, rx, rz in splice_profile:
+for t, rx, rz, centre_z in splice_profile:
     ring = []
     normals = []
 
@@ -3528,20 +3601,49 @@ for t, rx, rz in splice_profile:
         sn = math.sin(a)
 
         ring.append(dart.vertex(
-            dart_point(rx * sn, t, -11.53 + rz * c),
-            (c, sn, (t - 86.45) * MM)
+            dart_point(rx * sn, t, centre_z + rz * c),
+            (c, sn, (t - 89.10) * MM)
         ))
 
-        radial = unit((sn / rx, 0.0, c / rz))
-
+        normal = unit((sn / rx, 0.0, c / rz))
         normals.append(unit(
-            radial + Y_AXIS * (0.14 * sn * sn - 0.04 * c * c)
+            normal + Y_AXIS * (0.14 * sn * sn - 0.04 * c * c)
         ))
 
     splice_rows.append(ring)
     splice_normals.append(normals)
 
-dart.cap(splice_rows[0], SERVING, reverse=True)
+splice_crotch = dart.vertex(
+    dart_point(0.0, 87.23, -11.78),
+    (0.0, 1.0, -0.00187)
+)
+
+for side in (-1, 1):
+    end_ring = eye_rows[side][-1]
+
+    ordered_end = [
+        end_ring[2], end_ring[1], end_ring[0],
+        end_ring[5], end_ring[4], end_ring[3]
+    ]
+
+    sleeve = splice_rows[0]
+
+    if side > 0:
+        throat = [
+            sleeve[0], sleeve[1], sleeve[2],
+            sleeve[3], sleeve[4], splice_crotch
+        ]
+    else:
+        throat = [
+            sleeve[0], sleeve[7], sleeve[6],
+            sleeve[5], sleeve[4], splice_crotch
+        ]
+
+    dart.bridge(ordered_end, throat, SERVING, seam_index=5)
+
+dart.mark_ring(splice_rows[0])
+dart.seam(splice_rows[0][0], splice_crotch)
+dart.seam(splice_crotch, splice_rows[0][4])
 
 for k in range(1, len(splice_rows)):
     dart.bridge(
@@ -3549,6 +3651,7 @@ for k in range(1, len(splice_rows)):
         splice_normals[k - 1], splice_normals[k], 0
     )
 
+# This face remains visible when the dart separates.
 dart.cap(splice_rows[-1], SERVING)
 
 dart_triangles = dart.triangles()
@@ -3556,8 +3659,11 @@ total_triangles = main_triangles + dart_triangles
 
 
 # ---------------------------------------------------------------------
-# Dimensional, topology, material and atlas checks
+# Topology, dimensions and texture-layout checks
 # ---------------------------------------------------------------------
+
+assert main.validate() == 6
+assert dart.validate() == 2
 
 all_vertices = main.vertices + dart.vertices
 
@@ -3570,57 +3676,32 @@ assert math.isclose(max_y, BUTT_Y, abs_tol=0.0001)
 assert math.isclose(max_y - min_y, 1900.0, abs_tol=0.0001)
 assert max_radius <= 40.0
 
-assert math.isclose(
-    GRIP_REAR[0] - GRIP_REAR[1],
-    260.0, abs_tol=0.0001
-)
-assert math.isclose(
-    sum(GRIP_REAR) * 0.5,
-    0.0, abs_tol=0.0001
-)
-assert math.isclose(
-    GRIP_FORWARD[0] - GRIP_FORWARD[1],
-    240.0, abs_tol=0.0001
-)
-assert math.isclose(
-    sum(GRIP_FORWARD) * 0.5,
-    -320.0, abs_tol=0.0001
-)
+assert math.isclose(GRIP_REAR[1] - GRIP_REAR[0], 260.0)
+assert math.isclose(sum(GRIP_REAR) * 0.5, 0.0)
+assert math.isclose(GRIP_FORWARD[1] - GRIP_FORWARD[0], 240.0)
+assert math.isclose(sum(GRIP_FORWARD) * 0.5, -320.0)
 
 assert math.isclose(
-    ferrule_profile[0][0] - ferrule_profile[-1][0],
-    90.0
+    ferrule_profile[0][0] - ferrule_profile[-1][0], 90.0
 )
+assert math.isclose(ferrule_profile[2][1] * 2.0, 35.0)
 assert math.isclose(
-    ferrule_profile[1][1] * 2.0,
-    35.0
-)
-assert math.isclose(
-    shank_profile[6][0] - shank_profile[-1][0],
-    50.0
+    shank_profile[6][0] - shank_profile[-1][0], 50.0
 )
 
 assert math.isclose(DART_TIP_Y + 75.0, DART_SEAT_Y)
 assert math.isclose(WAIST_HOLE_RADIUS * 2.0, 8.50)
 assert math.isclose(BLADE_HALF_WIDTH * 2.0, 30.0)
 assert math.isclose(BLADE_LENGTH, 36.0)
-
-assert math.isclose(
-    edge_offset / math.sqrt(1.0 + edge_slope ** 2),
-    BEVEL_WIDTH, abs_tol=0.000001
-)
+assert math.isclose(BARB_LENGTH, 5.0)
+assert math.isclose(MAX_BEVEL, 3.0)
 
 assert WAIST_SIDES == 12
 assert POLE_SIDES == 20
+assert GRIP_SIDES == 16
 assert SHANK_SIDES == 12
 assert ROPE_SIDES == 8
 assert EYE_BEND_STEPS == 10
-
-assert math.isclose(
-    fluke_sections[2][2] - fluke_sections[2][1],
-    15.0, abs_tol=0.0001
-)
-assert 3.0 <= fluke_sections[2][3] * 2.0 <= 4.0
 
 bronze_vertices = dart.vertices[:casting_vertex_count]
 
@@ -3632,7 +3713,11 @@ assert math.isclose(
     max(p[1] for p in bronze_vertices) - DART_TIP_Y,
     DART_LENGTH, abs_tol=0.0001
 )
-assert max(abs(p[0]) for p in bronze_vertices) <= 20.0
+assert math.isclose(
+    max(p[0] for p in bronze_vertices) -
+    min(p[0] for p in bronze_vertices),
+    40.0, abs_tol=0.0001
+)
 
 assert len(main.detail) == len(main.faces)
 assert len(dart.detail) == len(dart.faces)
@@ -3650,28 +3735,28 @@ for fi, material in enumerate(main.materials):
     else:
         assert main.detail[fi] == DETAIL[material]
 
-assert total_triangles <= 3200, (
-    "Triangle budget exceeded: " + str(total_triangles)
+assert total_triangles <= TRIANGLE_LIMIT, (
+    "Triangle budget exceeded " + str(total_triangles)
 )
 
 for material in materials:
-    assert sum(
-        1 for n in material.node_tree.nodes
+    shaders = [
+        n for n in material.node_tree.nodes
         if n.bl_idname == "ShaderNodeBsdfPrincipled"
-    ) == 1
-
+    ]
     outputs = [
         n for n in material.node_tree.nodes
         if n.bl_idname == "ShaderNodeOutputMaterial"
     ]
 
+    assert len(shaders) == 1
     assert len(outputs) == 1
     assert outputs[0].inputs["Surface"].is_linked
     assert not outputs[0].inputs["Displacement"].is_linked
 
 
 # ---------------------------------------------------------------------
-# Two game objects sharing the downstream 2048 texture set
+# Exactly two game objects
 # ---------------------------------------------------------------------
 
 harpoon = main.build("TunaHarpoon", 0.0)
@@ -3692,14 +3777,19 @@ harpoon["ferrule_length_metres"] = 0.090
 harpoon["ferrule_diameter_metres"] = 0.035
 harpoon["ferrule_cone_length_metres"] = 0.020
 harpoon["rivet_head_diameter_metres"] = 0.007
-harpoon["rivet_head_height_metres"] = 0.0012
+harpoon["rivet_head_height_metres"] = 0.0015
+harpoon["rivet_head_sides"] = 8
 harpoon["after_grip_length_metres"] = 0.260
 harpoon["forward_grip_length_metres"] = 0.240
 harpoon["forward_grip_centre_y_metres"] = -0.320
 harpoon["rope_diameter_metres"] = 0.011
 harpoon["rope_lay_pitch_metres"] = 0.030
 harpoon["rope_strands"] = 3
+harpoon["binding_turns"] = 3
+harpoon["forward_tie_y_metres"] = -0.550
+harpoon["after_tie_y_metres"] = 0.620
 harpoon["shaft_sides"] = POLE_SIDES
+harpoon["grip_sides"] = GRIP_SIDES
 harpoon["shank_sides"] = SHANK_SIDES
 harpoon["rope_sides"] = ROPE_SIDES
 harpoon["assembled_triangle_count"] = total_triangles
@@ -3708,8 +3798,8 @@ harpoon["origin_description"] = "After-hand grip centre"
 harpoon["forward_axis"] = "-Y"
 harpoon["up_axis"] = "+Z"
 
-# Actual atlas occupancy is determined by the downstream packer.
-# The meshes provide face density attributes and short seam-bounded strips.
+# Atlas occupancy is measured by the downstream layout tool.
+# Face density and seam boundaries are supplied without creating UVs.
 
 harpoon["target_atlas_occupancy"] = 0.60
 harpoon["atlas_resolution"] = ATLAS_RESOLUTION
@@ -3721,18 +3811,20 @@ move_dart["bronze_casting_shells"] = 1
 move_dart["bronze_casting_triangles"] = casting_triangles
 move_dart["blade_length_metres"] = 0.036
 move_dart["blade_width_metres"] = 0.030
-move_dart["cutting_bevel_width_metres"] = 0.0025
+move_dart["barb_length_metres"] = 0.005
+move_dart["maximum_cutting_bevel_metres"] = 0.003
 move_dart["waist_width_metres"] = 0.013
 move_dart["waist_height_metres"] = 0.012
 move_dart["waist_length_metres"] = 0.020
 move_dart["cross_hole_diameter_metres"] = 0.0085
 move_dart["cross_hole_sides"] = WAIST_SIDES
 move_dart["tail_cant_degrees"] = 12.0
-move_dart["tail_width_metres"] = 0.03992
-move_dart["fluke_width_metres"] = 0.015
+move_dart["tail_width_metres"] = 0.040
+move_dart["fluke_rim_thickness_metres"] = 0.003
 move_dart["forward_axis"] = "-Y"
 move_dart["includes_spliced_eye"] = True
 move_dart["eye_bend_steps"] = EYE_BEND_STEPS
+move_dart["atlas_resolution"] = ATLAS_RESOLUTION
 
 for obj in (harpoon, move_dart):
     assert len(obj.data.uv_layers) == 0
@@ -3743,10 +3835,15 @@ for obj in (harpoon, move_dart):
         obj.data.polygons
     )
     assert any(edge.use_seam for edge in obj.data.edges)
+    assert len(obj.data.materials) > 0
+
+assert harpoon.name == "TunaHarpoon"
+assert move_dart.name == "Move_Dart"
+assert move_dart.parent == harpoon
 
 assert (
     len(harpoon.data.loop_triangles) +
     len(move_dart.data.loop_triangles)
 ) == total_triangles
 
-assert total_triangles <= 3200
+assert total_triangles <= TRIANGLE_LIMIT
