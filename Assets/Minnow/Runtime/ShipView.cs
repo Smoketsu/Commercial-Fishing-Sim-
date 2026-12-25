@@ -208,6 +208,7 @@ namespace Minnow
             if(crabber==null)return;
             if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
             crabber.Openings.SetActive(below); // That sheet hides the sea in the whole view. These bring it back in her doors and windows.
+            crabber.Dim(sea.RoomLight);
             crabber.Show(deck,smooth,world,self,me,sea,seat,hand);
         }
         readonly LooseView[] loose=new LooseView[3];             // Things that slide and fall, by Deck.Boat. Made on first use. The Blue Heron's place stays empty.
