@@ -11,18 +11,23 @@ namespace Minnow
     // pictures and lettering, and it has the game's own code compiled. Guide: Docs/Speed.md.
     public sealed partial class SeaTrial
     {
-        const float AheadSlice=.004f;           // Longest to compile in one frame, seconds. One big method can take longer.
-        static readonly List<ResourceRequest> deskAhead=new List<ResourceRequest>(); // The desk's pictures and lettering. Kept, or Unity would drop them again when a scene loads.
+        const double AheadSlice=.004;           // Longest to compile in one frame, seconds. One big method can take longer.
+        static List<UnityEngine.Object> deskKept; // The desk's pictures and lettering that are loaded. Kept, or Unity would drop them again when a scene loads. Null until asked for.
         static bool compiled;                   // The code is done. It stays compiled until the program ends.
 
         void PrepareAhead()
         {
-            if(deskAhead.Count==0)
+            if(deskKept==null)
             {
+                deskKept=new List<UnityEngine.Object>();
                 // The posters of the shop are not here: they are big, and most trips never open them. A name without a picture does no harm.
                 var names=new[]{"MenuTable","MenuStamp"}.Concat(PaperLook.Fonts)
                     .Concat(Enum.GetNames(typeof(RegionId)).Select(place=>"MenuCard-"+place)).Concat(Enum.GetNames(typeof(MarketFish)).Select(fish=>"MenuFish-"+fish));
-                foreach(string name in names)deskAhead.Add(Resources.LoadAsync(name));
+                foreach(string name in names)
+                {
+                    var load=Resources.LoadAsync(name);
+                    load.completed+=_=>{if(load.asset)deskKept.Add(load.asset);};
+                }
             }
 #if !ENABLE_IL2CPP
             if(!compiled)StartCoroutine(CompileAhead()); // IL2CPP builds have nothing left to compile.
@@ -33,8 +38,9 @@ namespace Minnow
         IEnumerator CompileAhead()
         {
             const BindingFlags own=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static|BindingFlags.DeclaredOnly;
-            float stop=Time.realtimeSinceStartup+AheadSlice; // When this frame's share is used up, seconds.
-            var types=new[]{typeof(SeaTrial)}.Concat(typeof(SeaTrial).Assembly.GetTypes()).Concat(typeof(Deck).Assembly.GetTypes());
+            int failed=0;                               // Methods that could not be compiled.
+            double stop=Time.realtimeSinceStartupAsDouble+AheadSlice; // When this frame's share is used up, seconds.
+            var types=new[]{typeof(SeaTrial)}.Concat(typeof(SeaTrial).Assembly.GetTypes()).Concat(typeof(Deck).Assembly.GetTypes()).Distinct();
             foreach(var type in types)
             {
                 if(type.IsInterface || type.ContainsGenericParameters)continue;
@@ -42,16 +48,20 @@ namespace Minnow
                 if(type.TypeInitializer!=null && (type.Attributes&TypeAttributes.BeforeFieldInit)==0)continue;
                 foreach(var method in type.GetMethods(own).Cast<MethodBase>().Concat(type.GetConstructors(own)))
                 {
-                    if(method.IsAbstract || method.IsStatic && method.IsConstructor || method.ContainsGenericParameters || (method.Attributes&MethodAttributes.PinvokeImpl)!=0)continue;
-                    while(net.IsListening || Time.realtimeSinceStartup>=stop) // Never during a trip.
+                    if(method.IsAbstract || method is ConstructorInfo && method.IsStatic || method.ContainsGenericParameters || (method.Attributes&MethodAttributes.PinvokeImpl)!=0)continue;
+                    while(net.IsListening || Time.realtimeSinceStartupAsDouble>=stop) // Never during a trip.
                     {
-                        yield return null;stop=Time.realtimeSinceStartup+AheadSlice;
+                        yield return null;stop=Time.realtimeSinceStartupAsDouble+AheadSlice;
                     }
-                    try{method.MethodHandle.GetFunctionPointer();}catch(Exception){} // Then it fails, and says so, when the game really calls it.
+                    try{method.MethodHandle.GetFunctionPointer();}
+                    catch(Exception e) // The game goes on. It meets the same error if it ever calls this method.
+                    {
+                        failed++;if(Debug.isDebugBuild)Debug.LogWarning($"[AHEAD] {type}.{method.Name}: {e.Message}");
+                    }
                 }
             }
             compiled=true;
-            if(Debug.isDebugBuild)Debug.Log("[AHEAD] the game's code is compiled");
+            if(Debug.isDebugBuild)Debug.Log($"[AHEAD] the game's code is compiled, except {failed} methods");
         }
     }
 }

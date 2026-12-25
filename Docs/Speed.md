@@ -113,11 +113,11 @@ The first two now happen while the menu is up, in `Runtime/SeaTrial.Ahead.cs`: t
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `AheadSlice` | `Runtime/SeaTrial.Ahead.cs` | Longest to compile in one frame, 0.004 s. One big method can take longer |
-| `deskAhead` | same | The desk's pictures and lettering, loading or loaded |
+| `deskKept` | same | The desk's pictures and lettering that are loaded. Unity would drop them if nothing held them |
 | `compiled` | same | True once all the code is compiled. It stays so until the program ends |
 | `Fonts` | `Runtime/PaperLook.cs` | Names of the desk's lettering |
 
-Compiling a method also sets up the static fields it uses, so a static field must not need `OnGUI`, a trip or an object of the scene.
+Compiling a method also sets up the static fields it uses, so a static field must not need `OnGUI`, a trip or an object of the scene. Types with a written-out static constructor are skipped, because compiling any of their methods runs it, and those of the coasts take up to 2 s. In a development build the log names every method that could not be compiled, and says `[AHEAD]` when it is done.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
