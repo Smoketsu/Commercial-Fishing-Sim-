@@ -23,7 +23,7 @@ namespace Minnow
             return kept>=0 && kept<levelNames.Length ? (GraphicsLevel)kept:
                 GraphicsChoice.Suggest(SystemInfo.graphicsDeviceName,SystemInfo.graphicsMemorySize);
         }
-        // As early as Unity allows, because the first scene's pictures are already in memory at BeforeSceneLoad.
+        // Before the splash screen, because the first scene's pictures are already in memory at BeforeSceneLoad.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
         static void FirstPictures()
         {
