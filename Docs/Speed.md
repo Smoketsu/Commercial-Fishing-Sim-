@@ -82,7 +82,42 @@ The game stood still for about 0.7 s when a company was hosted: 715 to 842 ms in
 
 Now her shapes are read on another thread from the moment the scene starts. Her picture is saved as an ordinary compressed one when Sea Trial is generated, so Unity loads it with the scene. The parts of the bundle that detailed models replace are read but get no mesh. **Generate Sea Trial again**, or the picture is still unpacked while the game waits. A crew that hosts within a second or so of the start still waits for the rest of the reading.
 
-By the numbers of the formats, the picture takes about 22 MB on the graphics card instead of 89 MB, and makes the build up to 22 MB bigger. What the change saves in time has not been measured in Unity yet.
+By the numbers of the formats, the picture takes about 22 MB on the graphics card instead of 89 MB, and makes the build up to 22 MB bigger.
+
+Measured with version 28 on December 25, 2026, in the Windows test player:
+
+| What | Version 27 | Version 28 |
+| --- | --- | --- |
+| Longest frame when hosting at once | 723 to 1,193 ms | 390 ms the first time after a start, then 42 and 43 ms |
+| The same after 10 s in the menu, first time after a start | not measured | 461 and 532 ms |
+| Building her model | about 690 ms in the editor | 6 to 12 ms |
+| Longest frame of a guest who joins a resumed company at the pier | 1.23 s | 0.44 s |
+| Memory of the graphics card, High, menu | 3,554 MB | 3,582 MB |
+| The same, hosted | 3,508 MB | 3,450 MB |
+
+The memory is that of the whole card, measured once each. She looks the same by eye beside version 27, on High and Low, by day and night. Her port side was not in the pictures.
+
+### The first time after a start
+
+A recording of the first hosting, 630 ms with Unity's profiler on, showed what was left. Times overlap a little:
+
+| Part of the longest frame | Time |
+| --- | --- |
+| Loading the desk's pictures and lettering when it is first drawn | 222 ms |
+| Compiling the game's code as it is first used | 167 ms, and about 95 ms in the frame before |
+| The test menu's lettering | 74 ms |
+| Reading one figure's shape from the disk as it is first drawn | 58 ms |
+
+The first two now happen while the menu is up, in `Runtime/SeaTrial.Ahead.cs`: the pictures in the background, the code for about 4 ms of each frame, and never during a trip. It has not been measured in Unity yet. The other two are left as they were. Someone who hosts within the first seconds still waits for what is not ready.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `AheadSlice` | `Runtime/SeaTrial.Ahead.cs` | Longest to compile in one frame, 0.004 s. One big method can take longer |
+| `deskAhead` | same | The desk's pictures and lettering, loading or loaded |
+| `compiled` | same | True once all the code is compiled. It stays so until the program ends |
+| `Fonts` | `Runtime/PaperLook.cs` | Names of the desk's lettering |
+
+Compiling a method also sets up the static fields it uses, so a static field must not need `OnGUI`, a trip or an object of the scene.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
@@ -123,4 +158,5 @@ In Unity, Play Mode, with a visible Game view and nothing else running. Generate
 - `SpeedSmoke.QuickSearchFindsTheSameSea` compares 1,500 heights in calm, swell and storm, and logs the time of each search.
 - `SpeedSmoke.SpeedUnderWay` logs frame times under way with the old and the new search in turn. About a minute.
 - `SpeedSmoke.BlueHeronIsReadyForACompany` builds her after three seconds in the menu and logs the time.
+- `SpeedSmoke.MenuGetsTheGameReady` checks that the desk's pictures are loaded and the code is compiled in the menu, and logs how long it takes.
 - `SpeedSmoke.WhatIsDrawn` lists the shapes with the most triangles and parts on each boat, and the memory that pictures take. Run it by name.
