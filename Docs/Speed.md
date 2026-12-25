@@ -139,10 +139,20 @@ On the home PC, December 25, 2026, from an ordinary hard disk, release builds in
 | Version 26, right after that | 7.0 s |
 | Version 27, opened a few minutes earlier | 6.9 and 6.8 s |
 
-The only known difference between the first two is what Windows still had in memory, so reading the disk is the likely cause. It has not been compared with an SSD yet. The window stayed empty and answered nothing during those 25 s.
+The only known difference between the first two is what Windows still had in memory, so reading the disk is the likely cause. The window stayed empty and answered nothing during those 25 s.
 
-- The scene now loads in the background, and the window says LOADING.
-- The release build packs its data with LZ4HC, so there is less to read. By how much, and what that does to the time, has not been measured yet. If it is not faster, set it back to `BuildOptions.None`.
+Release builds at b0be5826, the same way. "First" is a fresh copy that Windows does not have in memory yet, not a start after the PC was restarted:
+
+| Build | First start | Right after |
+| --- | --- | --- |
+| Hard disk, packed, two rounds | 26.7 and 28.8 s | 6.9 and 7.1 s |
+| Hard disk, unpacked, two rounds | 34.4 and 38.8 s | 7.0 and 6.8 s |
+| Hard disk, packed, with the old `LoadScene`, two rounds | 27.8 and 26.9 s | 7.1 and 7.0 s |
+| SSD, packed, one round | 11.7 s | 6.9 s |
+| SSD, unpacked, one round | 11.5 s | 7.9 s |
+
+- The release build packs its data with LZ4HC. That saves about 9 s of the first start from a hard disk, and the folder takes 1.80 GB instead of 3.21 GB. The zip is 1.67 GB either way.
+- The scene loads in the background, and the window says LOADING. In those builds the word came only 13 to 15 s after the window: it was black and answered nothing for about 11 s. The word's fonts probably waited for the scene, so it is now drawn before the scene starts to load. Whether that cures it has not been measured yet.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
