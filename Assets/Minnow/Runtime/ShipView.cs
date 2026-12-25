@@ -324,12 +324,12 @@ namespace Minnow
         }
         readonly Dictionary<Transform,RopeTube> tubes=new Dictionary<Transform,RopeTube>(); // The round rope on each line's object.
         const int Span=14,Loop=14;                               // Points along a line, and round the loop at its end.
-        readonly Vector3[] plain=new Vector3[Span],looped=new Vector3[Span+Loop]; // The line being drawn, without and with a loop.
+        readonly Vector3[] curve=new Vector3[Span+Loop];         // The line being drawn. Always this long, because its RopeTube is kept while the port changes.
         // Draws a rope from a to b. line: its object, which holds the material. sag: how far its middle hangs down, metres.
         // eye: radius of the loop laid round b, metres. 0 for none.
         void Hang(Transform line,Vector3 a,Vector3 b,float sag,float eye=0)
         {
-            var curve=eye>0?looped:plain;
+            int straight=eye>0?Span:curve.Length;                // Points before the loop. Without one the line takes them all.
             if(eye>0)
             {
                 var back=Vector3.ProjectOnPlane(a-b,Vector3.up).normalized; // From the post toward the boat.
@@ -343,9 +343,9 @@ namespace Minnow
                 line.SetPositionAndRotation(Vector3.zero,Quaternion.identity);line.localScale=Vector3.one; // The points are in the world.
                 tubes[line]=tube=new RopeTube(line,box.sharedMaterial,curve.Length);
             }
-            for(int i=0;i<Span;i++)
+            for(int i=0;i<straight;i++)
             {
-                float t=i/(Span-1f);
+                float t=i/(straight-1f);
                 curve[i]=Vector3.Lerp(a,b,t)+Vector3.down*(4*sag*t*(1-t));
             }
             tube.Draw(curve);
