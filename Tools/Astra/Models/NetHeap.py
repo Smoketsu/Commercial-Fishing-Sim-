@@ -15,17 +15,24 @@ cos = math.cos
 sqrt = math.sqrt
 exp = math.exp
 FLOOR = 0.65
+TARGET_HEIGHT = 1.20
+TRIANGLE_LIMIT = 13000
 
+# All construction coordinates are relative to the original dock elevation.
+# The translation to the original world coordinates is applied to the mesh.
 verts = []
 faces = []
-mat_ids = []
-details = []
-fields = []
+material_ids = []
+priorities = []
+fabric_data = []
+relief_data = []
 materials = []
+shells = []
+roll_checks = []
 
 
-def clamp(x, a=0.0, b=1.0):
-    return max(a, min(b, x))
+def clamp(x, lo=0.0, hi=1.0):
+    return max(lo, min(hi, x))
 
 
 def mix(a, b, t):
@@ -37,38 +44,55 @@ def smooth(a, b, x):
     return t * t * (3.0 - 2.0 * t)
 
 
-def bell(x, w):
-    return exp(-((x / w) ** 2))
+def bell(x, width):
+    return exp(-((x / width) ** 2))
 
 
-def angle_delta(a, b):
-    return math.atan2(sin(a - b), cos(a - b))
-
-
-def vertex(p, field=(0.0, 0.0, 0.0)):
+def point(p, fabric=(0.0, 0.0, 0.0), relief=(0.0, 0.0, 0.0)):
+    p = Vector(p)
+    p.z = max(0.0, p.z)
     i = len(verts)
-    verts.append(tuple(p))
-    fields.append(tuple(field))
+    verts.append(p)
+    fabric_data.append(tuple(fabric))
+    relief_data.append(tuple(relief))
     return i
 
 
-def face(ids, material, priority=1.0):
+def face(ids, mat, detail):
     faces.append(tuple(ids))
-    mat_ids.append(material)
-    details.append(float(priority))
+    material_ids.append(mat)
+    priorities.append(float(detail))
 
 
-def triangle_count():
+def begin_shell():
+    return len(verts), len(faces)
+
+
+def end_shell(start, name):
+    v0, f0 = start
+    record = (name, v0, len(verts), f0, len(faces))
+    shells.append(record)
+    return record
+
+
+def tris():
     return sum(len(f) - 2 for f in faces)
 
 
 def frame(t):
     t = Vector(t).normalized()
-    reference = Vector((0.0, 0.0, 1.0))
-    if abs(t.dot(reference)) > 0.91:
-        reference = Vector((0.0, 1.0, 0.0))
-    a = t.cross(reference).normalized()
+    ref = Vector((0.0, 0.0, 1.0))
+    if abs(t.dot(ref)) > 0.93:
+        ref = Vector((0.0, 1.0, 0.0))
+    a = t.cross(ref).normalized()
     return a, t.cross(a).normalized()
+
+
+def join_rows(a, b, mat, detail):
+    assert len(a) == len(b)
+    for j in range(len(a)):
+        k = (j + 1) % len(a)
+        face((a[j], a[k], b[k], b[j]), mat, detail)
 
 
 def catmull(points, i, t):
@@ -80,63 +104,91 @@ def catmull(points, i, t):
         2.0 * b
         + (c - a) * t
         + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t
-        + (-a + 3.0 * b - 3.0 * c + d) * t ** 3
+        + (-a + 3.0 * b - 3.0 * c + d) * t * t * t
     )
 
 
 def bezier(a, b, c, d, t):
     q = 1.0 - t
     return (
-        a * (q ** 3)
-        + b * (3.0 * q * q * t)
-        + c * (3.0 * q * t * t)
-        + d * (t ** 3)
+        a * q ** 3
+        + 3.0 * b * q * q * t
+        + 3.0 * c * q * t * t
+        + d * t ** 3
     )
 
 
+def resample(points, count):
+    lengths = [0.0]
+    for a, b in zip(points[:-1], points[1:]):
+        lengths.append(lengths[-1] + (b - a).length)
+
+    result = []
+    k = 0
+    for i in range(count):
+        d = lengths[-1] * i / (count - 1)
+        while k < len(points) - 2 and lengths[k + 1] < d:
+            k += 1
+        f = (d - lengths[k]) / max(1.0e-9, lengths[k + 1] - lengths[k])
+        result.append(points[k].lerp(points[k + 1], f))
+    return result
+
+
+def curved_path(controls, count):
+    controls = [Vector((v[0], v[1], 0.0)) for v in controls]
+    dense = []
+    for i in range(len(controls) - 1):
+        for j in range(18):
+            dense.append(catmull(controls, i, j / 18.0))
+    dense.append(controls[-1])
+    return resample(dense, count)
+
+
+def path_lengths(path):
+    result = [0.0]
+    for a, b in zip(path[:-1], path[1:]):
+        result.append(result[-1] + (b - a).length)
+    return result
+
+
 # ---------------------------------------------------------------------------
-# Single-Principled materials using object space and continuous point fields.
+# Bakeable, single-Principled materials.
 # ---------------------------------------------------------------------------
 
 class Surface:
     def __init__(self, name, base):
-        self.material = bpy.data.materials.new(name)
-        self.material.use_nodes = True
-        self.material.diffuse_color = (*base, 1.0)
-        tree = self.material.node_tree
+        self.mat = bpy.data.materials.new(name)
+        self.mat.use_nodes = True
+        self.mat.diffuse_color = (*base, 1.0)
+        tree = self.mat.node_tree
         self.nodes = tree.nodes
         self.links = tree.links
         self.nodes.clear()
-        self.counter = 0
+        self.index = 0
 
         self.output = self.node('ShaderNodeOutputMaterial')
         self.bsdf = self.node('ShaderNodeBsdfPrincipled')
-        self.links.new(self.bsdf.outputs['BSDF'],
-                       self.output.inputs['Surface'])
-        self.output.location = (2500, 0)
-        self.bsdf.location = (2180, 0)
+        self.links.new(self.bsdf.outputs['BSDF'], self.output.inputs['Surface'])
+        self.output.location = (3300, 0)
+        self.bsdf.location = (2950, 0)
 
         self.xyz = self.node('ShaderNodeTexCoord').outputs['Object']
+        self.normal = self.node('ShaderNodeNewGeometry').outputs['Normal']
 
-        attr = self.node('ShaderNodeAttribute')
-        attr.attribute_name = 'NetFabric'
-        separate = self.node('ShaderNodeSeparateXYZ')
-        self.put(separate.inputs[0], attr.outputs['Vector'])
-        self.a = separate.outputs[0]
-        self.b = separate.outputs[1]
-        self.c = separate.outputs[2]
+        self.u, self.v, self.seed = self.attribute('NetFabric')
+        self.crown, self.gather, self.repair = self.attribute('NetRelief')
 
     def node(self, kind):
         n = self.nodes.new(kind)
         n.location = (
-            -5000 + (self.counter % 24) * 290,
-            2300 - (self.counter // 24) * 310
+            -8500 + (self.index % 35) * 300,
+            3300 - (self.index // 35) * 390
         )
-        self.counter += 1
+        self.index += 1
         return n
 
     def put(self, socket, value):
-        if isinstance(value, (float, int)):
+        if isinstance(value, (int, float)):
             socket.default_value = float(value)
         elif isinstance(value, (tuple, list, Vector)):
             if socket.type == 'RGBA' and len(value) == 3:
@@ -145,6 +197,22 @@ class Surface:
                 socket.default_value = value
         else:
             self.links.new(value, socket)
+
+    def attribute(self, name):
+        n = self.node('ShaderNodeAttribute')
+        n.attribute_name = name
+        return self.split(n.outputs['Vector'])
+
+    def split(self, v):
+        n = self.node('ShaderNodeSeparateXYZ')
+        self.put(n.inputs[0], v)
+        return n.outputs[0], n.outputs[1], n.outputs[2]
+
+    def combine(self, a, b, c):
+        n = self.node('ShaderNodeCombineXYZ')
+        for i, x in enumerate((a, b, c)):
+            self.put(n.inputs[i], x)
+        return n.outputs[0]
 
     def op(self, operation, a, b=None, limit=False):
         n = self.node('ShaderNodeMath')
@@ -170,6 +238,9 @@ class Surface:
     def minimum(self, a, b):
         return self.op('MINIMUM', a, b)
 
+    def absolute(self, a):
+        return self.op('ABSOLUTE', a)
+
     def power(self, a, b):
         return self.op('POWER', a, b)
 
@@ -177,10 +248,10 @@ class Surface:
         return self.op('ADD', a, 0.0, True)
 
     def band(self, a, low, high):
-        return self.op(
-            'MULTIPLY', self.sub(a, low),
-            1.0 / (high - low), True
-        )
+        return self.op('MULTIPLY', self.sub(a, low), 1.0 / (high - low), True)
+
+    def inv(self, a):
+        return self.sub(1.0, a)
 
     def color(self, a, b, factor):
         n = self.node('ShaderNodeMixRGB')
@@ -190,11 +261,11 @@ class Surface:
         self.put(n.inputs[2], b)
         return n.outputs[0]
 
-    def tint(self, color, factor):
+    def tint(self, a, factor):
         n = self.node('ShaderNodeMixRGB')
         n.blend_type = 'MULTIPLY'
         self.put(n.inputs[0], 1.0)
-        self.put(n.inputs[1], color)
+        self.put(n.inputs[1], a)
         self.put(n.inputs[2], factor)
         return n.outputs[0]
 
@@ -208,19 +279,7 @@ class Surface:
             return n.outputs['Value']
         return n.outputs['Vector']
 
-    def combine(self, a, b, c):
-        n = self.node('ShaderNodeCombineXYZ')
-        self.put(n.inputs[0], a)
-        self.put(n.inputs[1], b)
-        self.put(n.inputs[2], c)
-        return n.outputs[0]
-
-    def separate(self, v):
-        n = self.node('ShaderNodeSeparateXYZ')
-        self.put(n.inputs[0], v)
-        return n.outputs[0], n.outputs[1], n.outputs[2]
-
-    def noise(self, scale, detail=3.0, rough=0.62,
+    def noise(self, scale, detail=3.0, rough=0.64,
               vector=None, distortion=0.0, color=False):
         n = self.node('ShaderNodeTexNoise')
         n.noise_dimensions = '3D'
@@ -231,23 +290,18 @@ class Surface:
         self.put(n.inputs['Distortion'], distortion)
         return n.outputs['Color'] if color else n.outputs['Fac']
 
-    def cells(self, scale, vector=None, edge=False):
+    def cells(self, scale, vector=None):
         n = self.node('ShaderNodeTexVoronoi')
         n.voronoi_dimensions = '3D'
-        n.feature = 'DISTANCE_TO_EDGE' if edge else 'F1'
-        if not edge:
-            n.distance = 'EUCLIDEAN'
+        n.feature = 'F1'
+        n.distance = 'EUCLIDEAN'
         self.put(n.inputs['Vector'], self.xyz if vector is None else vector)
         self.put(n.inputs['Scale'], scale)
         self.put(n.inputs['Randomness'], 1.0)
         return n.outputs['Distance']
 
-    def patch(self, center, radii, breakup, softness=0.24):
-        q = self.vec('SUBTRACT', self.xyz, center)
-        q = self.vec('MULTIPLY', q, tuple(1.0 / r for r in radii))
-        d = self.vec('LENGTH', q)
-        d = self.add(d, self.mul(self.sub(breakup, 0.5), 0.83))
-        return self.sub(1.0, self.band(d, 1.0 - softness, 1.0 + softness))
+    def centered(self, value, amount):
+        return self.mul(self.sub(value, 0.5), amount)
 
     def bump(self, height, strength, distance, normal=None):
         n = self.node('ShaderNodeBump')
@@ -263,979 +317,518 @@ class Surface:
         self.put(self.bsdf.inputs['Metallic'], metallic)
         self.put(self.bsdf.inputs['Roughness'], roughness)
         self.put(self.bsdf.inputs['Normal'], normal)
-        materials.append(self.material)
+        materials.append(self.mat)
         return len(materials) - 1
 
 
 def make_net():
-    s = Surface('NetHeap | Crumpled tarred seine web',
-                (0.015, 0.022, 0.017))
+    s = Surface('NetHeap | Gathered knotted nylon', (0.013, 0.018, 0.014))
 
-    large = s.noise(1.42, 5.0, 0.67, distortion=0.39)
-    cloud = s.noise(4.35, 5.0, 0.69, distortion=0.46)
-    medium = s.noise(16.7, 4.0, 0.66, distortion=0.31)
-    fine = s.noise(89.0, 4.0, 0.66)
-    grain = s.noise(325.0, 3.0, 0.63)
+    large = s.noise(1.57, 5.0, 0.68, distortion=0.37)
+    cloud = s.noise(5.1, 5.0, 0.67, distortion=0.42)
+    medium = s.noise(22.0, 4.0, 0.66, distortion=0.28)
+    fine = s.noise(108.0, 3.0, 0.66)
+    grain = s.noise(347.0, 3.0, 0.65)
 
-    # The two continuous fabric coordinates follow the slumped surface.
-    # Three scales of displacement disturb both thread families.
-    warp0 = s.noise(3.7, 4.0, 0.64, distortion=0.39, color=True)
-    warp1 = s.noise(12.6, 4.0, 0.65, distortion=0.43, color=True)
-    warp2 = s.noise(39.0, 3.0, 0.64, distortion=0.24, color=True)
+    # NetFabric contains actual distance along the roll, signed distance
+    # across its section, and a constant random value for the whole roll.
+    seed = s.mul(s.seed, 19.73)
+    cloth = s.combine(s.u, s.v, seed)
 
-    ax, ay, az = s.separate(warp0)
-    bx, by, bz = s.separate(warp1)
-    cx, cy, cz = s.separate(warp2)
+    warp_a = s.noise(3.1, 4.0, 0.63, cloth, 0.36, True)
+    warp_b = s.noise(11.8, 3.0, 0.65, cloth, 0.31, True)
+    ax, ay, az = s.split(warp_a)
+    bx, by, bz = s.split(warp_b)
 
-    def shifted(value, sources):
-        for noise_value, amount in sources:
-            value = s.add(value, s.mul(s.sub(noise_value, 0.5), amount))
-        return value
+    u = s.add(s.u, s.centered(ax, 0.079))
+    u = s.add(u, s.centered(bx, 0.014))
 
-    u = shifted(s.a, ((ax, 0.105), (by, 0.035), (cx, 0.009)))
-    v = shifted(s.b, ((ay, 0.091), (bx, 0.039), (cy, 0.010)))
+    v = s.add(s.v, s.centered(ay, 0.035))
+    v = s.add(v, s.centered(by, 0.009))
 
-    # Uneven, compressed 15–25 mm knotted diamonds.
-    u1 = s.add(u, s.mul(s.sub(az, 0.5), 0.020))
-    v1 = s.add(v, s.mul(s.sub(bz, 0.5), 0.013))
-    u2 = s.add(u, s.mul(s.sub(by, 0.5), 0.016))
-    v2 = s.add(v, s.mul(s.sub(cz, 0.5), 0.007))
-
-    p1 = s.mul(s.add(s.mul(u1, 43.8), s.mul(v1, 54.1)), TAU)
-    p2 = s.mul(s.sub(s.mul(u2, 47.7), s.mul(v2, 51.3)), TAU)
-
-    def thread(phase, exponent):
-        wave = s.add(0.5, s.mul(0.5, s.op('COSINE', phase)))
-        return s.power(wave, exponent)
-
-    web_a = thread(p1, 7.0)
-    web_b = thread(p2, 8.0)
-    knot = s.mul(web_a, web_b)
-
-    interruption_a = s.band(
-        s.add(s.mul(fine, 0.54), s.mul(medium, 0.46)), 0.31, 0.64
+    # Narrow, wavering filament bundles follow the actual swept geometry.
+    # The uneven spacing is made from stretched noise rather than a grid.
+    bundle_coord = s.combine(
+        s.mul(u, 5.7), s.mul(v, 46.0), seed
     )
-    interruption_b = s.band(
-        s.add(s.mul(grain, 0.37), s.mul(bz, 0.63)), 0.32, 0.68
-    )
-    web_a = s.mul(web_a, s.add(0.29, s.mul(interruption_a, 0.71)))
-    web_b = s.mul(web_b, s.add(0.25, s.mul(interruption_b, 0.75)))
+    bundle = s.noise(1.0, 4.0, 0.66, bundle_coord, 0.28)
 
-    web = s.maximum(web_a, web_b)
-    web = s.add(s.mul(web, 0.76), s.mul(knot, 0.30))
+    yarn_v = s.add(v, s.centered(bundle, 0.0078))
+    yarn_v = s.add(yarn_v, s.centered(bz, 0.0038))
 
-    # Short crumples and tangled loose yarn interrupt the underlying web.
-    crumple_coord = s.combine(
-        s.mul(u, 1.04), s.mul(v, 1.17), s.mul(az, 0.107)
+    filament_a = s.combine(
+        s.mul(u, 12.0), s.mul(yarn_v, 151.0), seed
     )
-    crumple_a = s.noise(13.5, 4.0, 0.65, crumple_coord, 0.62)
-    crumple_b = s.noise(31.0, 3.0, 0.63, crumple_coord, 0.49)
+    filament_b = s.combine(
+        s.mul(u, 19.0),
+        s.mul(s.add(yarn_v, s.mul(u, 0.041)), 197.0),
+        s.add(seed, 2.4)
+    )
 
-    crease_a = s.sub(
-        1.0, s.band(s.op('ABSOLUTE', s.sub(crumple_a, 0.465)),
-                    0.007, 0.080)
-    )
-    crease_b = s.sub(
-        1.0, s.band(s.op('ABSOLUTE', s.sub(crumple_b, 0.53)),
-                    0.009, 0.073)
-    )
-    crease_a = s.mul(crease_a, s.band(bx, 0.32, 0.64))
-    crease_b = s.mul(crease_b, s.band(ay, 0.34, 0.67))
+    filament_a = s.noise(1.0, 2.0, 0.58, filament_a, 0.19)
+    filament_b = s.noise(1.0, 2.0, 0.56, filament_b, 0.22)
 
-    loose_coord = s.combine(
-        s.mul(s.add(u, s.mul(v, 0.37)), 68.0),
-        s.mul(s.sub(v, s.mul(u, 0.29)), 121.0),
-        s.mul(az, 4.1)
-    )
-    loose = s.noise(1.0, 3.0, 0.63, loose_coord, 0.61)
-    loose = s.band(loose, 0.43, 0.68)
+    strand_a = s.band(filament_a, 0.35, 0.62)
+    strand_b = s.band(filament_b, 0.43, 0.68)
+    strand = s.maximum(s.mul(strand_a, 0.83), s.mul(strand_b, 0.65))
+    strand = s.mul(strand, s.add(0.49, s.mul(bundle, 0.79)))
 
-    knot_coord = s.combine(u, v, s.mul(bz, 0.028))
-    knot_flecks = s.sub(
-        1.0, s.band(s.cells(58.0, knot_coord), 0.055, 0.186)
+    # More tightly gathered web in the lengthwise furrows.
+    gathering = s.limit(
+        s.add(s.mul(s.gather, 0.74), s.mul(az, 0.43))
     )
-    knot_flecks = s.mul(knot_flecks, s.band(fine, 0.36, 0.61))
+    spread = s.mul(
+        s.band(s.crown, 0.43, 0.90),
+        s.inv(s.band(gathering, 0.29, 0.79))
+    )
+    spread = s.mul(spread, s.band(cloud, 0.29, 0.61))
 
+    # Opposed families of distorted, stretched 20–28 mm meshes.
+    # An opaque dark backing supplies the appearance of depth in the gaps.
+    du = s.add(u, s.centered(az, 0.018))
+    dv = s.add(v, s.centered(bz, 0.008))
+    du = s.add(du, s.centered(medium, 0.0043))
+    dv = s.add(dv, s.centered(fine, 0.0012))
+
+    p1 = s.mul(
+        s.add(s.mul(du, 22.4), s.mul(dv, 42.3)), PI
+    )
+    p2 = s.mul(
+        s.sub(s.mul(du, 24.1), s.mul(dv, 39.7)), PI
+    )
+    p2 = s.add(p2, s.mul(s.sub(bx, 0.5), 1.42))
+
+    def thread(phase, low, high):
+        d = s.absolute(s.op('SINE', phase))
+        return s.inv(s.band(d, low, high))
+
+    mesh_a = thread(p1, 0.095, 0.355)
+    mesh_b = thread(p2, 0.088, 0.339)
+    knots = s.mul(mesh_a, mesh_b)
+
+    loose_a = s.add(0.42, s.mul(s.band(by, 0.29, 0.67), 0.58))
+    loose_b = s.add(0.38, s.mul(s.band(az, 0.30, 0.69), 0.62))
+    net = s.maximum(s.mul(mesh_a, loose_a), s.mul(mesh_b, loose_b))
+    net = s.add(s.mul(net, 0.86), s.mul(knots, 0.26))
+
+    fiber = s.add(
+        s.mul(strand, s.inv(s.mul(spread, 0.86))),
+        s.mul(net, spread)
+    )
+
+    # Narrow, irregular strands crossing the gathered yarn at low angles.
+    drift = s.add(v, s.mul(u, -0.083))
+    drift = s.add(drift, s.centered(ax, 0.022))
+    crossing_coord = s.combine(s.mul(u, 15.0), s.mul(drift, 136.0), seed)
+    crossing = s.noise(1.0, 3.0, 0.63, crossing_coord, 0.44)
+    crossing = s.mul(
+        s.band(crossing, 0.56, 0.69), s.band(medium, 0.38, 0.68)
+    )
+    fiber = s.maximum(fiber, s.mul(crossing, 0.72))
+
+    # Distinct, subdued batches of old nylon.
     base = s.color(
-        (0.0044, 0.0065, 0.0054),
-        (0.0165, 0.0300, 0.0205),
-        s.band(large, 0.23, 0.74)
+        (0.0048, 0.0091, 0.0070),
+        (0.0124, 0.0207, 0.0149),
+        s.band(s.seed, 0.02, 0.26)
     )
     base = s.color(
-        base, (0.026, 0.028, 0.019),
-        s.mul(s.band(cloud, 0.41, 0.72), 0.47)
+        base, (0.0189, 0.0142, 0.0094),
+        s.band(s.seed, 0.29, 0.34)
     )
-
-    exposure = s.limit(s.add(s.mul(s.c, 0.88), s.mul(cloud, 0.15)))
-    upper = s.band(exposure, 0.36, 0.94)
-
-    tannin_a = s.patch(
-        (-1.28, -0.63, 1.15), (0.48, 0.37, 0.51), cloud, 0.42
-    )
-    tannin_b = s.patch(
-        (1.19, 0.13, 1.35), (0.39, 0.32, 0.43), cloud, 0.44
-    )
-    tannin_c = s.patch(
-        (0.34, -1.07, 0.84), (0.39, 0.27, 0.28), medium, 0.40
-    )
-    tannin = s.maximum(tannin_a, s.maximum(tannin_b, tannin_c))
-    tannin = s.maximum(tannin, s.mul(s.band(large, 0.61, 0.79), 0.47))
-
     base = s.color(
-        base, (0.047, 0.030, 0.015),
-        s.mul(tannin, s.add(0.41, s.mul(upper, 0.43)))
+        base, (0.0298, 0.0275, 0.0215),
+        s.band(s.seed, 0.55, 0.62)
+    )
+    base = s.color(
+        base, (0.0135, 0.0195, 0.0175),
+        s.band(s.seed, 0.78, 0.84)
+    )
+    base = s.color(
+        base, (0.0300, 0.0335, 0.0122),
+        s.band(s.seed, 0.953, 0.970)
     )
 
-    shade = s.add(0.34, s.mul(exposure, 0.82))
-    shade = s.mul(shade, s.add(0.74, s.mul(crumple_a, 0.46)))
-    shade = s.mul(shade, s.sub(1.0, s.mul(crease_a, 0.36)))
-    shade = s.mul(shade, s.sub(1.0, s.mul(crease_b, 0.19)))
+    nx, ny, nz = s.split(s.normal)
+    gx, gy, gz = s.split(s.xyz)
 
+    upward = s.band(nz, -0.06, 0.83)
+    altitude = s.band(gz, FLOOR + 0.025, FLOOR + 0.64)
+    contact = s.mul(
+        s.inv(s.band(gz, FLOOR + 0.012, FLOOR + 0.14)),
+        s.inv(s.mul(upward, 0.55))
+    )
+
+    exposure = s.mul(upward, s.add(0.32, s.mul(s.crown, 0.68)))
+    exposure = s.mul(exposure, s.inv(s.mul(s.gather, 0.61)))
+
+    shade = s.add(0.57, s.mul(s.crown, 0.43))
+    shade = s.mul(shade, s.add(0.64, s.mul(upward, 0.36)))
+    shade = s.mul(shade, s.add(1.0, s.mul(exposure, 0.44)))
+    shade = s.mul(shade, s.inv(s.mul(s.gather, 0.47)))
+    shade = s.mul(shade, s.inv(s.mul(contact, 0.62)))
+    shade = s.mul(shade, s.add(0.72, s.mul(large, 0.51)))
+    shade = s.mul(shade, s.add(0.83, s.mul(altitude, 0.17)))
+
+    fade = s.noise(0.9, 4.0, 0.62, distortion=0.5)
+    base = s.color(base, (0.047, 0.041, 0.030), s.mul(s.band(fade, 0.44, 0.66), 0.75))
+    base = s.color(base, (0.025, 0.034, 0.024), s.mul(s.band(fade, 0.50, 0.30), 0.60))
+    base = s.tint(base, (1.75, 1.75, 1.75))
     color = s.tint(base, shade)
-    color = s.tint(color, s.add(0.79, s.mul(web, 0.47)))
-    color = s.tint(color, s.add(0.88, s.mul(loose, 0.21)))
+    color = s.tint(color, s.add(0.43, s.mul(fiber, 1.02)))
 
-    dusty = s.mul(upper, s.band(medium, 0.31, 0.73))
-    dusty = s.mul(dusty, s.add(s.mul(web, 0.56), s.mul(fine, 0.44)))
-    color = s.color(color, (0.089, 0.084, 0.063), s.mul(dusty, 0.33))
+    # Hollow mesh appears dark between the yarns.
+    openings = s.mul(spread, s.inv(s.limit(net)))
+    color = s.tint(color, s.inv(s.mul(openings, 0.63)))
 
-    knot_light = s.mul(s.maximum(knot, knot_flecks), exposure)
-    color = s.color(color, (0.069, 0.076, 0.057),
-                    s.mul(knot_light, 0.29))
+    silt = s.mul(exposure, s.band(cloud, 0.43, 0.73))
+    silt = s.mul(silt, s.band(medium, 0.29, 0.66))
+    silt = s.mul(silt, s.add(0.32, s.mul(fiber, 0.68)))
+    color = s.color(color, (0.094, 0.079, 0.051), s.mul(silt, 0.29))
 
-    # A small flat repair with greener replacement yarn and a ragged margin.
-    repair = s.patch(
-        (-0.66, -0.48, 1.49), (0.226, 0.162, 0.55), medium, 0.19
-    )
-    repair_phase_a = s.mul(
-        s.add(s.mul(u, 41.7), s.mul(v, 55.3)), TAU
-    )
-    repair_phase_b = s.mul(
-        s.sub(s.mul(u, 48.2), s.mul(v, 49.7)), TAU
-    )
-    repair_threads = s.maximum(
-        thread(repair_phase_a, 5.0), thread(repair_phase_b, 5.5)
-    )
-    repair_threads = s.mul(
-        repair_threads, s.add(0.39, s.mul(interruption_a, 0.61))
-    )
-    mend = s.mul(repair, repair_threads)
-    color = s.color(color, (0.022, 0.082, 0.062), s.mul(mend, 0.83))
+    dust = s.mul(s.band(fine, 0.46, 0.72), exposure)
+    dust = s.mul(dust, s.maximum(fiber, s.mul(knots, spread)))
+    color = s.color(color, (0.083, 0.082, 0.067), s.mul(dust, 0.23))
 
-    # Entrained scraps and minute pale fish scales.
-    weed_coord = s.combine(
-        s.mul(s.add(u, s.mul(v, 0.54)), 19.0),
-        s.mul(s.sub(v, s.mul(u, 0.51)), 75.0),
-        s.mul(bz, 3.4)
+    knot_light = s.mul(s.mul(knots, spread), upward)
+    color = s.color(
+        color, (0.099, 0.102, 0.081), s.mul(knot_light, 0.39)
     )
-    weed_n = s.noise(1.0, 3.0, 0.65, weed_coord, 0.68)
-    weed = s.mul(
-        s.band(weed_n, 0.657, 0.756),
-        s.maximum(tannin, s.band(cloud, 0.58, 0.73))
-    )
-    color = s.color(color, (0.143, 0.093, 0.024), s.mul(weed, 0.69))
 
-    scale_coord = s.combine(
-        s.mul(u, 0.93), s.mul(v, 1.37), s.mul(bz, 0.038)
+    # One small repair, confined to the upper side of a single roll.
+    repair_distance = s.add(
+        s.absolute(s.sub(s.u, 0.92)),
+        s.mul(s.absolute(s.v), 1.33)
     )
-    scales = s.sub(
-        1.0, s.band(s.cells(26.0, scale_coord), 0.051, 0.122)
+    repair_distance = s.add(repair_distance, s.centered(medium, 0.125))
+    repair = s.mul(
+        s.repair, s.inv(s.band(repair_distance, 0.13, 0.205))
     )
-    scales = s.mul(scales, s.band(medium, 0.56, 0.70))
-    scales = s.mul(scales, s.band(fine, 0.39, 0.65))
-    color = s.color(color, (0.285, 0.322, 0.299), s.mul(scales, 0.75))
+    repair = s.mul(repair, s.band(s.crown, 0.37, 0.76))
+    repair_yarn = s.maximum(
+        thread(s.mul(s.add(s.mul(u, 24.0), s.mul(v, 44.0)), PI), 0.13, 0.40),
+        thread(s.mul(s.sub(s.mul(u, 23.0), s.mul(v, 41.0)), PI), 0.12, 0.38)
+    )
+    mend = s.mul(repair, repair_yarn)
+    color = s.color(color, (0.018, 0.077, 0.052), s.mul(mend, 0.85))
 
-    salt = s.mul(s.band(grain, 0.684, 0.797),
-                 s.band(cloud, 0.53, 0.72))
-    color = s.color(color, (0.179, 0.183, 0.148), s.mul(salt, 0.24))
+    # Entrained weed, short fragments and scattered fish scales are flat.
+    weed_vector = s.combine(
+        s.mul(s.add(u, s.mul(v, 0.45)), 23.0),
+        s.mul(s.sub(v, s.mul(u, 0.21)), 105.0),
+        seed
+    )
+    weed = s.noise(1.0, 3.0, 0.66, weed_vector, 0.56)
+    weed = s.mul(s.band(weed, 0.672, 0.759), s.band(cloud, 0.565, 0.72))
+    weed = s.mul(weed, upward)
+    color = s.color(color, (0.161, 0.101, 0.025), s.mul(weed, 0.74))
 
-    yarn_height = s.add(s.mul(web, 0.58), s.mul(loose, 0.16))
-    yarn_height = s.add(yarn_height, s.mul(knot_flecks, 0.19))
-    yarn_height = s.add(yarn_height, s.mul(mend, 0.24))
-    yarn_height = s.add(yarn_height, s.mul(scales, 0.19))
+    scale_vector = s.combine(
+        s.mul(s.u, 1.07), s.mul(s.v, 1.51),
+        s.add(seed, s.mul(bz, 0.017))
+    )
+    scales = s.inv(s.band(s.cells(25.0, scale_vector), 0.044, 0.127))
+    scales = s.mul(scales, s.band(medium, 0.57, 0.705))
+    scales = s.mul(scales, s.band(fine, 0.37, 0.64))
+    scales = s.mul(scales, upward)
+    color = s.color(color, (0.307, 0.337, 0.314), s.mul(scales, 0.74))
+
+    salt = s.mul(s.band(grain, 0.69, 0.795), s.band(cloud, 0.50, 0.72))
+    color = s.color(color, (0.163, 0.165, 0.134), s.mul(salt, 0.18))
+
+    crease_coord = s.combine(
+        s.mul(u, 7.7), s.mul(v, 32.0), s.add(seed, 7.9)
+    )
+    creases = s.noise(1.0, 4.0, 0.67, crease_coord, 0.41)
+    narrow = s.inv(s.band(s.absolute(s.sub(creases, 0.445)), 0.008, 0.064))
+    narrow = s.mul(narrow, s.band(az, 0.27, 0.69))
+    color = s.tint(color, s.inv(s.mul(narrow, 0.26)))
+
+    yarn_height = s.add(s.mul(fiber, 0.68), s.mul(knots, 0.16))
+    yarn_height = s.add(yarn_height, s.mul(mend, 0.30))
     yarn_height = s.add(yarn_height, s.mul(weed, 0.22))
+    yarn_height = s.add(yarn_height, s.mul(scales, 0.17))
 
-    crumple_height = s.add(s.mul(crumple_a, 0.61),
-                           s.mul(crumple_b, 0.39))
-    crumple_height = s.sub(crumple_height, s.mul(crease_a, 0.22))
-    crumple_height = s.sub(crumple_height, s.mul(crease_b, 0.12))
+    coarse_height = s.add(s.mul(bundle, 0.58), s.mul(creases, 0.42))
+    coarse_height = s.sub(coarse_height, s.mul(narrow, 0.23))
 
-    normal = s.bump(grain, 0.23, 0.00055)
-    normal = s.bump(yarn_height, 0.57, 0.00165, normal)
-    normal = s.bump(crumple_height, 0.53, 0.0062, normal)
+    normal = s.bump(grain, 0.29, 0.00052)
+    normal = s.bump(yarn_height, 0.79, 0.0025, normal)
+    normal = s.bump(coarse_height, 0.58, 0.0068, normal)
 
-    roughness = s.add(0.853, s.mul(cloud, 0.085))
-    roughness = s.add(roughness, s.mul(fine, 0.055))
-    roughness = s.minimum(0.995, s.maximum(0.85, roughness))
+    rough = s.add(0.868, s.add(s.mul(cloud, 0.075), s.mul(fine, 0.055)))
+    rough = s.minimum(1.0, s.maximum(0.85, rough))
+    return s.finish(color, 0.0, rough, normal)
 
-    return s.finish(color, 0.0, roughness, normal)
+
+def make_core():
+    s = Surface('NetHeap | Deep compressed web', (0.004, 0.006, 0.005))
+    cloud = s.noise(4.1, 5.0, 0.68, distortion=0.52)
+    tangled = s.noise(37.0, 4.0, 0.68, distortion=0.53)
+    fine = s.noise(178.0, 3.0, 0.65)
+    color = s.color(
+        (0.0017, 0.0024, 0.0020),
+        (0.0080, 0.0110, 0.0082),
+        s.band(cloud, 0.19, 0.81)
+    )
+    color = s.tint(color, s.add(0.48, s.mul(tangled, 0.77)))
+    normal = s.bump(fine, 0.48, 0.0018)
+    normal = s.bump(tangled, 0.71, 0.006, normal)
+    return s.finish(color, 0.0, 0.98, normal)
 
 
 def make_foam(name, base, faded, dirt):
     s = Surface(name, base)
-    cloud = s.noise(4.1, 5.0, 0.63, distortion=0.36)
-    wear = s.noise(21.0, 5.0, 0.67)
-    fleck = s.noise(105.0, 4.0, 0.66)
-    pores = s.sub(1.0, s.band(s.cells(207.0), 0.08, 0.25))
-    gouges = s.sub(1.0, s.band(s.cells(46.0), 0.057, 0.182))
+    cloud = s.noise(5.3, 5.0, 0.64, distortion=0.35)
+    wear = s.noise(25.0, 4.0, 0.67)
+    fine = s.noise(118.0, 4.0, 0.65)
+    pores = s.inv(s.band(s.cells(203.0), 0.067, 0.239))
+    bites = s.inv(s.band(s.cells(44.0), 0.051, 0.195))
 
-    erosion = s.mul(s.band(wear, 0.53, 0.69),
-                    s.band(fleck, 0.31, 0.59))
+    radial = s.op('SQRT', s.add(s.mul(s.u, s.u), s.mul(s.v, s.v)))
+    end = s.band(s.absolute(s.seed), 0.61, 0.98)
+    bore = s.mul(end, s.inv(s.band(radial, 0.14, 0.255)))
+    lip = s.mul(end, s.inv(s.band(radial, 0.25, 0.56)))
 
-    color = s.color(base, faded, s.band(cloud, 0.25, 0.73))
-    color = s.color(color, dirt, s.mul(erosion, 0.65))
-
-    radial = s.op('SQRT', s.add(s.mul(s.a, s.a), s.mul(s.b, s.b)))
-    ends = s.band(s.op('ABSOLUTE', s.c), 0.59, 0.99)
-
-    bore = s.mul(ends, s.sub(1.0, s.band(radial, 0.18, 0.30)))
-    lip = s.mul(ends, s.sub(1.0, s.band(radial, 0.29, 0.54)))
-    grime = s.mul(ends, s.add(0.23, s.mul(wear, 0.53)))
-
-    color = s.color(color, dirt, s.mul(grime, 0.62))
-    color = s.color(color, (0.105, 0.074, 0.039), s.mul(lip, 0.69))
-    color = s.color(color, (0.020, 0.016, 0.011), s.mul(bore, 0.97))
-    color = s.tint(color, s.add(0.76, s.mul(fleck, 0.40)))
-    color = s.color(color, dirt, s.mul(pores, 0.37))
-    color = s.color(color, dirt, s.mul(gouges, 0.49))
+    erosion = s.mul(s.band(wear, 0.51, 0.71), s.band(fine, 0.32, 0.65))
+    color = s.color(base, faded, s.band(cloud, 0.22, 0.78))
+    color = s.tint(color, s.add(0.77, s.mul(s.crown, 0.34)))
+    color = s.color(color, dirt, s.mul(erosion, 0.63))
+    color = s.color(color, dirt, s.mul(end, s.mul(wear, 0.49)))
+    color = s.color(color, (0.093, 0.083, 0.066), s.mul(lip, 0.76))
+    color = s.color(color, (0.016, 0.015, 0.012), s.mul(bore, 0.98))
+    color = s.tint(color, s.add(0.77, s.mul(fine, 0.40)))
+    color = s.color(color, dirt, s.mul(pores, 0.39))
+    color = s.color(color, dirt, s.mul(bites, 0.58))
 
     scratches = s.noise(
-        43.0, 3.0, 0.62,
-        s.vec('MULTIPLY', s.xyz, (1.3, 1.7, 6.3)), 0.23
+        43.0, 3.0, 0.61,
+        s.vec('MULTIPLY', s.xyz, (1.5, 1.1, 5.7)), 0.29
     )
-    scratches = s.band(scratches, 0.66, 0.77)
-    color = s.color(color, faded, s.mul(scratches, 0.45))
+    scratches = s.band(scratches, 0.65, 0.76)
+    color = s.color(color, faded, s.mul(scratches, 0.50))
 
-    chalk = s.mul(s.band(fleck, 0.64, 0.79),
-                  s.band(cloud, 0.43, 0.65))
-    color = s.color(color, (0.741, 0.726, 0.636), s.mul(chalk, 0.33))
+    chalk = s.mul(s.band(fine, 0.625, 0.77), s.band(cloud, 0.44, 0.66))
+    color = s.color(color, (0.745, 0.723, 0.629), s.mul(chalk, 0.35))
 
-    height = s.sub(s.mul(fleck, 0.56), s.mul(pores, 0.74))
-    height = s.sub(height, s.mul(scratches, 0.38))
-    normal = s.bump(height, 0.62, 0.0017)
+    h = s.sub(s.mul(fine, 0.53), s.mul(pores, 0.73))
+    h = s.sub(h, s.mul(scratches, 0.39))
+    normal = s.bump(h, 0.61, 0.0016)
+    h2 = s.sub(cloud, s.add(s.mul(erosion, 0.36), s.mul(bites, 0.63)))
+    h2 = s.sub(h2, s.mul(bore, 0.91))
+    normal = s.bump(h2, 0.56, 0.0042, normal)
 
-    coarse = s.sub(cloud, s.add(s.mul(erosion, 0.32),
-                                s.mul(gouges, 0.63)))
-    coarse = s.sub(coarse, s.mul(bore, 0.91))
-    normal = s.bump(coarse, 0.49, 0.0040, normal)
-
-    rough = s.add(0.57, s.add(s.mul(wear, 0.22), s.mul(pores, 0.10)))
+    rough = s.add(0.59, s.add(s.mul(wear, 0.22), s.mul(pores, 0.10)))
     return s.finish(color, 0.0, rough, normal)
 
 
-def make_rope(name, dark, light, pitch, plies=3.0):
+def make_rope(name, dark, light, pitch, plies):
     s = Surface(name, dark)
     cloud = s.noise(5.4, 4.0, 0.67)
-    variation = s.noise(38.0, 4.0, 0.64)
-    fiber = s.noise(300.0, 3.0, 0.65)
+    variation = s.noise(42.0, 4.0, 0.65)
+    fiber = s.noise(302.0, 3.0, 0.65)
 
-    theta = s.op('ARCTAN2', s.b, s.a)
-    phase = s.sub(s.mul(theta, plies), s.mul(s.c, TAU / pitch))
-    phase = s.add(phase, s.mul(s.sub(variation, 0.5), 0.51))
-    rope = s.power(
-        s.add(0.5, s.mul(0.5, s.op('COSINE', phase))), 0.48
-    )
-    fine_phase = s.add(s.mul(phase, 5.0), s.mul(s.c, 107.0))
-    braid = s.add(0.5, s.mul(0.5, s.op('COSINE', fine_phase)))
+    theta = s.op('ARCTAN2', s.v, s.u)
+    phase = s.sub(s.mul(theta, plies), s.mul(s.seed, TAU / pitch))
+    phase = s.add(phase, s.centered(variation, 0.53))
+    lay = s.power(s.add(0.5, s.mul(0.5, s.op('COSINE', phase))), 0.45)
+    fine_phase = s.add(s.mul(phase, 5.0), s.mul(s.seed, 113.0))
+    filaments = s.add(0.5, s.mul(0.5, s.op('COSINE', fine_phase)))
 
     color = s.color(
         dark, light,
-        s.limit(s.add(s.mul(cloud, 0.49), s.mul(rope, 0.54)))
+        s.limit(s.add(s.mul(cloud, 0.46), s.mul(lay, 0.57)))
     )
-    color = s.tint(color, s.add(0.71, s.mul(variation, 0.47)))
+    color = s.tint(color, s.add(0.70, s.mul(variation, 0.49)))
     color = s.color(
-        color, (0.263, 0.227, 0.144),
-        s.mul(s.band(fiber, 0.63, 0.78), s.mul(rope, 0.32))
+        color, (0.267, 0.228, 0.155),
+        s.mul(s.band(fiber, 0.64, 0.78), s.mul(lay, 0.32))
     )
     color = s.color(
-        color, (0.027, 0.037, 0.022),
-        s.mul(s.band(cloud, 0.59, 0.74), 0.41)
+        color, (0.028, 0.035, 0.021),
+        s.mul(s.band(cloud, 0.59, 0.74), 0.38)
     )
 
     normal = s.bump(
-        s.add(s.mul(braid, 0.66), s.mul(fiber, 0.34)), 0.47, 0.0011
+        s.add(s.mul(filaments, 0.61), s.mul(fiber, 0.39)), 0.48, 0.0011
     )
-    normal = s.bump(rope, 0.74, 0.0025, normal)
+    normal = s.bump(lay, 0.75, 0.0027, normal)
+    return s.finish(color, 0.0, s.add(0.65, s.mul(variation, 0.21)), normal)
 
-    return s.finish(color, 0.0, s.add(0.61, s.mul(variation, 0.24)), normal)
 
+def make_bronze():
+    s = Surface('NetHeap | Worn steel-bronze purse rings',
+                (0.102, 0.067, 0.034))
+    cloud = s.noise(9.0, 5.0, 0.65)
+    wear = s.noise(49.0, 4.0, 0.68)
+    grain = s.noise(231.0, 3.0, 0.64)
+    pits = s.inv(s.band(s.cells(171.0), 0.068, 0.212))
 
-def make_metal(name, dark, bright, oxide, bronze):
-    s = Surface(name, dark)
-    cloud = s.noise(8.0, 5.0, 0.67)
-    wear = s.noise(43.0, 4.0, 0.69)
-    grain = s.noise(220.0, 3.0, 0.65)
-
-    stain = s.band(
-        s.add(s.mul(cloud, 0.68), s.mul(wear, 0.32)),
-        0.37 if bronze else 0.46,
-        0.625 if bronze else 0.68
+    stain = s.band(s.add(s.mul(cloud, 0.63), s.mul(wear, 0.37)), 0.39, 0.63)
+    color = s.color(
+        (0.067, 0.045, 0.024),
+        (0.244, 0.147, 0.062),
+        s.band(wear, 0.23, 0.75)
     )
-    color = s.color(dark, bright, s.band(wear, 0.25, 0.73))
-    color = s.color(color, oxide, s.mul(stain, 0.89))
+    color = s.color(color, (0.028, 0.075, 0.055), s.mul(stain, 0.88))
+    color = s.tint(color, s.inv(s.mul(pits, 0.53)))
+    rub = s.mul(s.band(grain, 0.58, 0.72), s.inv(s.mul(stain, 0.76)))
+    color = s.color(color, (0.252, 0.204, 0.129), s.mul(rub, 0.50))
 
-    pits = s.sub(1.0, s.band(s.cells(158.0), 0.07, 0.21))
-    color = s.tint(color, s.sub(1.0, s.mul(pits, 0.47)))
-    rub = s.mul(s.band(grain, 0.60, 0.73),
-                s.sub(1.0, s.mul(stain, 0.76)))
-    color = s.color(color, bright, s.mul(rub, 0.48))
-
-    normal = s.bump(s.sub(grain, s.mul(pits, 0.86)), 0.42, 0.0012)
-    normal = s.bump(wear, 0.28, 0.0017, normal)
-
-    metal = s.sub(0.70 if bronze else 0.61, s.mul(stain, 0.50))
-    rough = s.add(
-        0.51 if bronze else 0.54,
-        s.add(s.mul(stain, 0.23), s.mul(grain, 0.10))
-    )
+    normal = s.bump(s.sub(grain, s.mul(pits, 0.91)), 0.48, 0.0010)
+    normal = s.bump(wear, 0.32, 0.0015, normal)
+    metal = s.sub(0.73, s.mul(stain, 0.51))
+    rough = s.add(0.53, s.add(s.mul(stain, 0.23), s.mul(grain, 0.09)))
     return s.finish(color, metal, rough, normal)
 
 
-def make_scrap(name, dark, light, wood=False):
-    s = Surface(name, dark)
-    v = s.combine(s.mul(s.c, 8.0), s.mul(s.a, 2.3), s.mul(s.b, 3.7))
-    streak = s.noise(2.0, 4.0, 0.68, v, 0.28)
-    age = s.noise(42.0, 4.0, 0.68)
-    grain = s.noise(235.0, 3.0, 0.63)
-    color = s.color(dark, light, s.band(streak, 0.26, 0.75))
-    color = s.tint(color, s.add(0.62, s.mul(age, 0.63)))
-    color = s.color(color, (0.193, 0.178, 0.112),
-                    s.mul(s.band(grain, 0.63, 0.77), 0.26))
-    normal = s.bump(grain, 0.34, 0.0008)
-    normal = s.bump(streak, 0.43, 0.0016, normal)
-    return s.finish(color, 0.0, 0.82 if wood else 0.77, normal)
-
-
 NET = make_net()
+CORE = make_core()
 
 WHITE = make_foam(
-    'NetHeap | Salt-grey ivory foam',
-    (0.458, 0.462, 0.410), (0.708, 0.704, 0.628),
-    (0.174, 0.151, 0.104)
+    'NetHeap | Worn grey-white foam',
+    (0.389, 0.399, 0.364), (0.657, 0.660, 0.605),
+    (0.147, 0.137, 0.103)
 )
 YELLOW = make_foam(
-    'NetHeap | Yellowed cork floats',
-    (0.389, 0.287, 0.125), (0.666, 0.548, 0.285),
-    (0.155, 0.109, 0.047)
+    'NetHeap | Faded yellow foam',
+    (0.359, 0.269, 0.116), (0.644, 0.539, 0.271),
+    (0.147, 0.105, 0.047)
 )
-ORANGE = make_foam(
-    'NetHeap | Sun-faded orange foam',
-    (0.430, 0.087, 0.023), (0.690, 0.263, 0.084),
-    (0.151, 0.063, 0.026)
-)
-
 CORK = make_rope(
-    'NetHeap | Doubled cork-line rope',
-    (0.034, 0.030, 0.017), (0.152, 0.133, 0.077), 0.043, 2.0
+    'NetHeap | Heavy cork-line rope',
+    (0.038, 0.032, 0.019), (0.164, 0.140, 0.081), 0.049, 3.0
 )
 LEAD_ROPE = make_rope(
-    'NetHeap | Weathered grey lead line',
-    (0.022, 0.027, 0.026), (0.105, 0.117, 0.107), 0.038
+    'NetHeap | Grey-brown sinking rope',
+    (0.025, 0.027, 0.022), (0.122, 0.116, 0.091), 0.064, 3.0
 )
-STROP = make_rope(
-    'NetHeap | Purse-ring bridles',
-    (0.025, 0.029, 0.019), (0.108, 0.092, 0.052), 0.031
+LIGHT_ROPE = make_rope(
+    'NetHeap | Chafed pale hauling rope',
+    (0.098, 0.084, 0.053), (0.337, 0.291, 0.195), 0.043, 3.0
 )
 LASH = make_rope(
-    'NetHeap | Tarred web lashings',
-    (0.005, 0.011, 0.008), (0.039, 0.058, 0.039), 0.023
+    'NetHeap | Tarred cork lashings',
+    (0.006, 0.011, 0.008), (0.049, 0.061, 0.039), 0.024, 2.0
 )
-MENDING_GREEN = make_rope(
-    'NetHeap | Replacement green twine',
-    (0.008, 0.029, 0.025), (0.034, 0.107, 0.083), 0.021
-)
-BRONZE = make_metal(
-    'NetHeap | Greened marine bronze',
-    (0.088, 0.044, 0.017), (0.254, 0.133, 0.043),
-    (0.028, 0.077, 0.051), True
-)
-LEAD = make_metal(
-    'NetHeap | Oxidised lead',
-    (0.043, 0.049, 0.052), (0.148, 0.161, 0.158),
-    (0.087, 0.105, 0.099), False
-)
-WEED = make_scrap(
-    'NetHeap | Dried bladderwrack',
-    (0.030, 0.024, 0.008), (0.139, 0.093, 0.024)
-)
-WOOD = make_scrap(
-    'NetHeap | Entrained timber fragments',
-    (0.069, 0.043, 0.019), (0.239, 0.171, 0.081), True
-)
+BRONZE = make_bronze()
 
 
 # ---------------------------------------------------------------------------
-# A continuous closed web surface.
-#
-# Each entry describes one curved, tapered return of heavy web.
-# Centre, half-length, radius of the bunch, heading, curvature, loft.
-# The independent curved returns blend into a common slumped core.
+# A spatial index of the triangles already laid.
+# The height test uses the actual swept sections and the actual core.
 # ---------------------------------------------------------------------------
 
-lobe_specs = [
-    (-1.59, -1.052, 0.425, 0.186,  0.28,  0.091, 0.143),
-    (-0.89, -1.225, 0.466, 0.193, -0.17, -0.085, 0.158),
-    (-0.13, -1.188, 0.414, 0.219,  0.33,  0.106, 0.168),
-    ( 0.59, -1.210, 0.441, 0.183, -0.28,  0.074, 0.132),
-    ( 1.33, -1.072, 0.466, 0.206,  0.43, -0.109, 0.159),
+class Support:
+    def __init__(self):
+        self.bins = {}
+        self.scale = 10.0
 
-    (-1.963, -0.561, 0.394, 0.215,  0.91, -0.089, 0.139),
-    (-1.314, -0.707, 0.446, 0.223, -0.38,  0.120, 0.184),
-    (-0.616, -0.759, 0.489, 0.196,  0.19, -0.087, 0.171),
-    ( 0.108, -0.690, 0.422, 0.223, -0.49,  0.115, 0.186),
-    ( 0.788, -0.760, 0.419, 0.203,  0.34, -0.077, 0.172),
-    ( 1.563, -0.654, 0.492, 0.232, -0.32,  0.107, 0.154),
+    def add_triangle(self, ia, ib, ic):
+        a = verts[ia]
+        b = verts[ib]
+        c = verts[ic]
 
-    (-1.750, -0.197, 0.430, 0.196,  0.07, -0.113, 0.162),
-    (-1.072, -0.309, 0.368, 0.218,  0.79,  0.076, 0.178),
-    (-0.435, -0.300, 0.514, 0.234, -0.13,  0.111, 0.196),
-    ( 0.299, -0.246, 0.439, 0.205,  0.54, -0.084, 0.157),
-    ( 0.999, -0.302, 0.465, 0.224, -0.61,  0.102, 0.181),
-    ( 1.791, -0.188, 0.410, 0.196,  0.29, -0.091, 0.145),
-
-    (-1.931,  0.309, 0.419, 0.214, -0.72,  0.103, 0.151),
-    (-1.273,  0.163, 0.475, 0.227,  0.23, -0.082, 0.179),
-    (-0.550,  0.207, 0.398, 0.211, -0.54,  0.104, 0.167),
-    ( 0.130,  0.264, 0.456, 0.227,  0.13, -0.116, 0.186),
-    ( 0.896,  0.185, 0.403, 0.198,  0.69,  0.091, 0.159),
-    ( 1.552,  0.244, 0.477, 0.222, -0.22,  0.106, 0.166),
-
-    (-1.525,  0.668, 0.463, 0.201,  0.37, -0.098, 0.145),
-    (-0.783,  0.645, 0.425, 0.233, -0.25,  0.115, 0.176),
-    (-0.067,  0.702, 0.472, 0.207,  0.42, -0.076, 0.165),
-    ( 0.684,  0.661, 0.424, 0.225, -0.35, -0.098, 0.173),
-    ( 1.419,  0.631, 0.463, 0.211,  0.28,  0.103, 0.153),
-
-    (-1.288,  1.108, 0.405, 0.218, -0.29,  0.078, 0.134),
-    (-0.536,  1.115, 0.462, 0.201,  0.18, -0.091, 0.144),
-    ( 0.213,  1.139, 0.398, 0.219, -0.34,  0.099, 0.127),
-    ( 0.927,  1.054, 0.463, 0.199,  0.43, -0.089, 0.139),
-]
-
-assert 25 <= len(lobe_specs) <= 35
-
-lobes = []
-lobe_rng = random.Random(SEED + 41)
-
-for x, y, length, width, heading, bend, height in lobe_specs:
-    lobes.append((
-        x, y, length, width,
-        cos(heading), sin(heading),
-        bend, height,
-        lobe_rng.uniform(-0.19, 0.19),
-        lobe_rng.uniform(-0.15, 0.15),
-        lobe_rng.uniform(0.0, TAU)
-    ))
-
-
-def lobe_field(x, y):
-    total = 0.00000001
-    weighted_height = 0.0
-    weighted_fill = 0.0
-    weighted_dx = 0.0
-    weighted_dy = 0.0
-    weighted_flow = 0.0
-    coverage = 0.0
-
-    for cx, cy, length, width, ca, sa, bend, loft, taper, lean, phase in lobes:
-        dx = x - cx
-        dy = y - cy
-
-        if abs(dx) > 0.90 or abs(dy) > 0.83:
-            continue
-
-        along = (dx * ca + dy * sa) / length
-        if abs(along) > 1.65:
-            continue
-
-        transverse = -dx * sa + dy * ca
-        curved = bend * (along * along - 0.36)
-        curved += 0.020 * sin(3.2 * along + phase)
-        local_width = width * (1.0 + taper * clamp(along, -1.0, 1.0))
-        cross = (transverse - curved) / local_width
-
-        if abs(cross) > 2.85:
-            continue
-
-        # Rounded section with soft, folded-back ends.
-        distance = (
-            cross * cross * 0.99
-            + (along * along) ** 2 * 0.96
+        det = (
+            (b.y - c.y) * (a.x - c.x)
+            + (c.x - b.x) * (a.y - c.y)
         )
-        fill = exp(-distance)
-        if fill < 0.00012:
-            continue
+        if abs(det) < 1.0e-12:
+            return
 
-        q = fill ** 3.15
-        crest = loft * fill * (
-            0.96 + 0.055 * cos(3.4 * along + phase)
-        )
+        xmin = math.floor(min(a.x, b.x, c.x) * self.scale)
+        xmax = math.floor(max(a.x, b.x, c.x) * self.scale)
+        ymin = math.floor(min(a.y, b.y, c.y) * self.scale)
+        ymax = math.floor(max(a.y, b.y, c.y) * self.scale)
 
-        # Local drape follows the changing orientation of each return.
-        roll = (0.029 + 0.018 * lean) * fill
-        roll *= (0.46 + 0.54 * cos(1.36 * along))
-        roll *= 1.0 if bend > 0.0 else -1.0
+        record = (a, b, c, 1.0 / det)
+        for ix in range(xmin, xmax + 1):
+            for iy in range(ymin, ymax + 1):
+                self.bins.setdefault((ix, iy), []).append(record)
 
-        total += q
-        weighted_height += crest * q
-        weighted_fill += fill * q
-        weighted_dx += (-sa * roll + ca * lean * fill * 0.027) * q
-        weighted_dy += (ca * roll + sa * lean * fill * 0.027) * q
-        weighted_flow += (sa * 0.064 + bend * along) * q
-        coverage += fill
+    def add_shell(self, shell):
+        for f in faces[shell[3]:shell[4]]:
+            for k in range(1, len(f) - 1):
+                self.add_triangle(f[0], f[k], f[k + 1])
 
-    return (
-        weighted_height / total,
-        weighted_fill / total,
-        weighted_dx / total,
-        weighted_dy / total,
-        weighted_flow / total,
-        coverage
+    def height(self, x, y):
+        key = (math.floor(x * self.scale), math.floor(y * self.scale))
+        result = 0.0
+
+        for a, b, c, inv in self.bins.get(key, ()):
+            wa = (
+                (b.y - c.y) * (x - c.x)
+                + (c.x - b.x) * (y - c.y)
+            ) * inv
+            wb = (
+                (c.y - a.y) * (x - c.x)
+                + (a.x - c.x) * (y - c.y)
+            ) * inv
+            wc = 1.0 - wa - wb
+            if min(wa, wb, wc) >= -0.00001:
+                result = max(result, wa * a.z + wb * b.z + wc * c.z)
+        return result
+
+    def normal(self, x, y, step=0.032):
+        dx = self.height(x + step, y) - self.height(x - step, y)
+        dy = self.height(x, y + step) - self.height(x, y - step)
+        return Vector((-dx, -dy, 2.0 * step)).normalized()
+
+
+support = Support()
+
+
+def horizontal_axes(path):
+    result = []
+    for i in range(len(path)):
+        a = path[max(0, i - 1)]
+        b = path[min(len(path) - 1, i + 1)]
+        t = Vector((b.x - a.x, b.y - a.y, 0.0)).normalized()
+        result.append(Vector((-t.y, t.x, 0.0)))
+    return result
+
+
+def tube(path, radius, sides, mat, name, detail=0.6, phase=0.0,
+         irregularity=0.015, floor_clearance=True):
+    path = [Vector(p) for p in path]
+    assert len(path) >= 2
+
+    radii = (
+        list(radius) if isinstance(radius, (list, tuple))
+        else [radius] * len(path)
     )
-
-
-def outline(s, angle):
-    # Smooth, slightly squared elliptical footprint with unequal shoulders.
-    ct = cos(angle)
-    st = sin(angle)
-    corner = 1.0 + 0.128 * sin(2.0 * angle) ** 2
-
-    u = s * ct * corner
-    v = s * st * corner
-
-    outer = smooth(0.67, 1.0, s)
-
-    scallop = (
-        0.024 * sin(7.0 * angle + 0.63)
-        + 0.020 * cos(11.0 * angle - 1.04)
-        + 0.013 * sin(15.0 * angle + 0.36)
-    )
-
-    tongue = 0.0
-    for direction, extent, spread in (
-        (-2.66, 0.087, 0.126),
-        (-2.12, 0.091, 0.127),
-        (-1.69, 0.062, 0.128),
-        (-1.27, 0.103, 0.123),
-        (-0.82, 0.084, 0.134),
-        (-0.34, 0.058, 0.115),
-        ( 0.51, 0.066, 0.143),
-        ( 1.23, 0.061, 0.140),
-        ( 1.80, 0.079, 0.119),
-        ( 2.78, 0.050, 0.142),
-    ):
-        tongue += extent * bell(angle_delta(angle, direction), spread)
-
-    radial = 1.0 + outer * (scallop + tongue)
-    x = 0.05 + 2.39 * u * radial
-    y = -0.156 + 1.415 * v * radial
-
-    # The long, loose end of web caught beneath the outer corks.
-    rear_tongue = bell(angle_delta(angle, 2.305), 0.167)
-    extension = smooth(0.70, 1.0, s) * rear_tongue
-
-    x -= 0.462 * extension
-    y += 0.495 * extension
-
-    # Broaden the leading floor skirt around all three ring positions.
-    if st < 0.0:
-        y -= outer * (
-            0.070 * bell(x + 1.06, 0.32)
-            + 0.073 * bell(x + 0.36, 0.33)
-            + 0.058 * bell(x - 0.63, 0.30)
-        )
-
-    return x, y, u, v, extension
-
-
-def web_point(s, angle):
-    x, y, u, v, extension = outline(s, angle)
-    xf = 2.39 * u
-    yf = 1.64 * v
-
-    # Gentle shear breaks the symmetry of the laid cloth.
-    flow = 1.0 - smooth(0.72, 1.0, s)
-    x += flow * (
-        -0.084 + 0.067 * sin(2.97 * yf + 0.71)
-        + 0.036 * cos(3.41 * xf - 1.69 * yf)
-    )
-    y += flow * (
-        -0.036 + 0.049 * sin(2.39 * xf + 0.35)
-        + 0.024 * cos(4.06 * yf + 1.59 * xf)
-    )
-
-    # The broad core sags asymmetrically beneath the smaller returns.
-    radial = clamp(s)
-    core = max(0.0, 1.0 - radial ** 2.14) ** 1.49
-
-    swell = (
-        0.928
-        + 0.079 * sin(2.24 * xf + 0.83 * yf - 0.65)
-        + 0.046 * cos(3.72 * yf - 1.28 * xf + 0.51)
-        + 0.048 * sin(3.49 * xf - 1.83 * yf + 1.37)
-    )
-    swell += 0.113 * bell(xf + 0.62, 0.54) * bell(yf + 0.18, 0.65)
-    swell += 0.078 * bell(xf - 0.84, 0.55) * bell(yf - 0.29, 0.59)
-    swell -= 0.072 * bell(xf - 0.13, 0.37) * bell(yf + 0.43, 0.63)
-
-    h = core * swell
-    h += 0.020 * (1.0 - smooth(0.90, 1.0, s))
-
-    loft, fill, shift_x, shift_y, direction, coverage = lobe_field(xf, yf)
-
-    support = 1.0 - smooth(0.79, 0.982, s)
-    support *= 1.0 - 0.71 * extension
-
-    # Lift the rounded bunches and ease their outer flanks downhill.
-    h += loft * support
-    h += 0.031 * min(1.0, coverage * 0.64) * support
-
-    slope = smooth(0.22, 0.79, s)
-    x += support * (shift_x + 0.046 * fill * slope * cos(angle))
-    y += support * (shift_y + 0.062 * fill * slope * sin(angle))
-
-    # Several low curls spread out to a softly rolled floor edge.
-    hem = smooth(0.79, 0.955, s)
-    hem_height = (
-        0.027
-        + 0.009 * sin(7.0 * angle + 0.74)
-        + 0.007 * cos(12.0 * angle - 0.38)
-        + 0.012 * bell(angle_delta(angle, -2.15), 0.20)
-        + 0.009 * bell(angle_delta(angle, 0.63), 0.18)
-    )
-
-    h += hem * hem_height * (1.0 - smooth(0.955, 1.0, s))
-    if s >= 0.953:
-        t = smooth(0.953, 1.0, s)
-        h = mix(h, 0.010 + 0.003 * sin(8.0 * angle + 0.34), t)
-
-    exposure = (
-        0.24 + 0.61 * fill
-        + 0.095 * sin(2.3 * xf + 1.46 * yf + 0.81)
-        + 0.054 * cos(3.16 * yf - 1.66 * xf)
-    )
-    exposure = mix(exposure, 0.48 + 0.14 * sin(angle * 7.0), hem)
-
-    fu = xf + 0.096 * sin(2.34 * yf + 0.58 * xf)
-    fv = yf + 0.122 * sin(1.83 * xf - 0.71 * yf)
-    fu += direction * 0.29 + shift_x * 0.52
-    fv += direction * 0.51 + shift_y * 0.61
-    fv += 0.10 * h * sin(angle) * smooth(0.08, 0.35, s)
-    fu += 0.06 * h * cos(angle) * smooth(0.08, 0.35, s)
-
-    return (
-        Vector((x, y, FLOOR + max(0.002, h))),
-        Vector((fu, fv, clamp(exposure, 0.09, 0.99)))
-    )
-
-
-# Concentric sampling supplies 90 rounded silhouette steps.
-# The interior has progressively fewer samples at smaller circumferences.
-ring_counts = [6 * i for i in range(1, 16)] + [90] * 15
-assert len(ring_counts) == 30
-
-ring_radii = [0.0345 * i for i in range(1, 27)]
-ring_radii.extend((0.932, 0.964, 0.991, 1.0))
-
-raw_points = []
-raw_fields = []
-raw_rings = []
-
-p, data = web_point(0.0, 0.0)
-raw_points.append(p)
-raw_fields.append(data)
-top_center = 0
-
-for k, (count, radius) in enumerate(zip(ring_counts, ring_radii)):
-    ring = []
-    phase = 0.22 * sin(0.70 * k + 0.28) / count
-
-    for j in range(count):
-        angle = TAU * j / count + phase
-        p, data = web_point(radius, angle)
-
-        # Turn the last two rows under the rounded hem.
-        if k == 28:
-            p.z = FLOOR + 0.0155 + 0.0028 * sin(7.0 * angle + 0.51)
-            data.z = 0.43
-        elif k == 29:
-            p.x = mix(0.05, p.x, 0.992)
-            p.y = mix(-0.15, p.y, 0.990)
-            p.z = FLOOR
-            data.z = 0.14
-
-        ring.append(len(raw_points))
-        raw_points.append(p)
-        raw_fields.append(data)
-
-    raw_rings.append(ring)
-
-
-# Uniform triangular connections with no non-planar surface quads.
-surface_tris = []
-underside_tris = []
-
-
-def connect_web_rings(a, b):
-    na = len(a)
-    nb = len(b)
-    ia = 0
-    ib = 0
-
-    while ia < na or ib < nb:
-        fa = (ia + 1) / na if ia < na else 2.0
-        fb = (ib + 1) / nb if ib < nb else 2.0
-
-        a0 = a[ia % na]
-        b0 = b[ib % nb]
-
-        if abs(fa - fb) < 1.0e-8:
-            a1 = a[(ia + 1) % na]
-            b1 = b[(ib + 1) % nb]
-
-            ac = (raw_points[a0] - raw_points[b1]).length_squared
-            bd = (raw_points[a1] - raw_points[b0]).length_squared
-
-            if ac <= bd:
-                surface_tris.append((a0, b0, b1))
-                surface_tris.append((a0, b1, a1))
-            else:
-                surface_tris.append((a0, b0, a1))
-                surface_tris.append((a1, b0, b1))
-
-            ia += 1
-            ib += 1
-        elif fa < fb:
-            a1 = a[(ia + 1) % na]
-            surface_tris.append((a0, b0, a1))
-            ia += 1
-        else:
-            b1 = b[(ib + 1) % nb]
-            surface_tris.append((a0, b0, b1))
-            ib += 1
-
-
-for j in range(len(raw_rings[0])):
-    surface_tris.append((
-        top_center, raw_rings[0][j],
-        raw_rings[0][(j + 1) % len(raw_rings[0])]
-    ))
-
-for k in range(len(raw_rings) - 1):
-    connect_web_rings(raw_rings[k], raw_rings[k + 1])
-
-
-# Relax local sampling noise without flattening the lobes or their creases.
-neighbours = [set() for _ in raw_points]
-
-for a, b, c in surface_tris:
-    neighbours[a].update((b, c))
-    neighbours[b].update((a, c))
-    neighbours[c].update((a, b))
-
-fixed = set(raw_rings[-1]) | set(raw_rings[-2])
-
-for iteration, factor in enumerate((0.24, 0.15)):
-    before = [p.copy() for p in raw_points]
-    previous_fields = [p.copy() for p in raw_fields]
-
-    for i, adjacent in enumerate(neighbours):
-        if i in fixed or not adjacent:
-            continue
-
-        average = Vector((0.0, 0.0, 0.0))
-        field_average = Vector((0.0, 0.0, 0.0))
-        total = 0.0
-
-        for j in adjacent:
-            d = (before[j] - before[i]).length
-            w = 1.0 / max(0.045, d)
-            average += before[j] * w
-            field_average += previous_fields[j] * w
-            total += w
-
-        average /= total
-        field_average /= total
-
-        raw_points[i].x = mix(before[i].x, average.x, factor * 0.54)
-        raw_points[i].y = mix(before[i].y, average.y, factor * 0.54)
-        raw_points[i].z = mix(before[i].z, average.z, factor)
-
-        raw_fields[i] = previous_fields[i].lerp(field_average, factor * 0.42)
-
-
-# Preserve the source model's location and overall height.
-xmin = min(p.x for p in raw_points)
-xmax = max(p.x for p in raw_points)
-ymin = min(p.y for p in raw_points)
-ymax = max(p.y for p in raw_points)
-height = max(p.z - FLOOR for p in raw_points)
-
-for p in raw_points:
-    p.x = -2.34 + (p.x - xmin) * 4.78 / (xmax - xmin)
-
-    if p.y < 0.0:
-        p.y *= -1.61 / ymin
-    else:
-        p.y *= 1.535 / ymax
-
-    p.z = FLOOR + (p.z - FLOOR) * 1.20 / height
-
-
-# The underside lies flat on the original dock elevation.
-bottom_center = len(raw_points)
-raw_points.append(Vector((0.05, -0.135, FLOOR)))
-raw_fields.append(Vector((0.0, 0.0, 0.08)))
-
-edge_ring = raw_rings[-1]
-for j in range(len(edge_ring)):
-    underside_tris.append((
-        bottom_center,
-        edge_ring[(j + 1) % len(edge_ring)],
-        edge_ring[j]
-    ))
-
-
-net_ids = [
-    vertex(p, data) for p, data in zip(raw_points, raw_fields)
-]
-
-surface_bins = {}
-bin_scale = 8.0
-
-
-def register_surface(a, b, c):
-    pa = Vector(verts[a])
-    pb = Vector(verts[b])
-    pc = Vector(verts[c])
-
-    det = (
-        (pb.y - pc.y) * (pa.x - pc.x)
-        + (pc.x - pb.x) * (pa.y - pc.y)
-    )
-
-    if abs(det) < 1.0e-12:
-        return
-
-    xmin = min(pa.x, pb.x, pc.x)
-    xmax = max(pa.x, pb.x, pc.x)
-    ymin = min(pa.y, pb.y, pc.y)
-    ymax = max(pa.y, pb.y, pc.y)
-
-    item = (pa, pb, pc, 1.0 / det)
-
-    for ix in range(math.floor(xmin * bin_scale),
-                    math.floor(xmax * bin_scale) + 1):
-        for iy in range(math.floor(ymin * bin_scale),
-                        math.floor(ymax * bin_scale) + 1):
-            surface_bins.setdefault((ix, iy), []).append(item)
-
-
-hem_ids = set(raw_rings[-1]) | set(raw_rings[-2])
-
-for tri in surface_tris:
-    ids = tuple(net_ids[i] for i in tri)
-    priority = 0.58 if any(i in hem_ids for i in tri) else 1.0
-    face(ids, NET, priority)
-    register_surface(*ids)
-
-for tri in underside_tris:
-    face(tuple(net_ids[i] for i in tri), NET, 0.15)
-
-assert triangle_count() == 4140
-
-
-def surface_height(x, y):
-    key = (math.floor(x * bin_scale), math.floor(y * bin_scale))
-    h = FLOOR
-
-    for a, b, c, inv in surface_bins.get(key, ()):
-        alpha = (
-            (b.y - c.y) * (x - c.x)
-            + (c.x - b.x) * (y - c.y)
-        ) * inv
-        beta = (
-            (c.y - a.y) * (x - c.x)
-            + (a.x - c.x) * (y - c.y)
-        ) * inv
-        gamma = 1.0 - alpha - beta
-
-        if min(alpha, beta, gamma) >= -0.00001:
-            h = max(h, alpha * a.z + beta * b.z + gamma * c.z)
-
-    return h
-
-
-def surface_normal(x, y, step=0.032):
-    dx = surface_height(x + step, y) - surface_height(x - step, y)
-    dy = surface_height(x, y + step) - surface_height(x, y - step)
-    return Vector((-dx, -dy, 2.0 * step)).normalized()
-
-
-def contact_point(x, y, offset=0.0):
-    return Vector((x, y, max(FLOOR, surface_height(x, y) + offset)))
-
-
-# ---------------------------------------------------------------------------
-# Closed low-poly sweeps with parallel-transported cross sections.
-# ---------------------------------------------------------------------------
-
-def join_rows(a, b, material, priority=1.0):
-    count = len(a)
-    assert len(b) == count
-
-    for j in range(count):
-        k = (j + 1) % count
-        face((a[j], a[k], b[k], b[j]), material, priority)
-
-
-def tube(points, radius, sides, material, priority=1.0,
-         phase=0.0, irregular=0.0, segment_materials=None,
-         flatten=1.0):
-
-    pts = [Vector(p) for p in points]
-    if len(pts) < 2:
-        return
-
-    n = len(pts)
-    radii = list(radius) if isinstance(radius, (list, tuple)) else [radius] * n
-    assert len(radii) == n
-
-    distances = [0.0]
-    directions = []
-
-    for i in range(n - 1):
-        delta = pts[i + 1] - pts[i]
-        if delta.length < 0.00001:
-            delta = Vector((0.00002, 0.0, 0.0))
-            pts[i + 1] = pts[i] + delta
-        directions.append(delta.normalized())
-        distances.append(distances[-1] + delta.length)
-
+    assert len(radii) == len(path)
+
+    for i in range(1, len(path)):
+        if (path[i] - path[i - 1]).length < 0.00001:
+            path[i].x += 0.0001
+
+    lengths = path_lengths(path)
+    directions = [
+        (b - a).normalized() for a, b in zip(path[:-1], path[1:])
+    ]
     tangents = []
-    for i in range(n):
+
+    for i in range(len(path)):
         if i == 0:
             t = directions[0].copy()
-        elif i == n - 1:
+        elif i == len(path) - 1:
             t = directions[-1].copy()
         else:
             t = directions[i - 1] + directions[i]
             if t.length < 0.001:
                 t = directions[i].copy()
-
         tangents.append(t.normalized())
 
     a, b = frame(tangents[0])
+    start = begin_shell()
     rows = []
 
-    for i, p in enumerate(pts):
-        t = tangents[i]
-
+    for i, (p, t) in enumerate(zip(path, tangents)):
         if i:
             a = tangents[i - 1].rotation_difference(t) @ a
             a -= t * a.dot(t)
-
-            if a.length < 0.00001:
+            if a.length < 0.0001:
                 a, b = frame(t)
             else:
                 a.normalize()
@@ -1245,962 +838,503 @@ def tube(points, radius, sides, material, priority=1.0,
         for j in range(sides):
             angle = TAU * j / sides + phase
             r = radii[i] * (
-                1.0
-                + irregular * sin(2.0 * angle + distances[i] * 31.0)
-                + irregular * 0.43 * cos(3.0 * angle - distances[i] * 16.0)
+                1.0 + irregularity * sin(2.0 * angle + 22.0 * lengths[i])
+                + 0.45 * irregularity * cos(3.0 * angle - 17.0 * lengths[i])
             )
+            q = p + r * (a * cos(angle) + b * sin(angle))
+            if floor_clearance:
+                q.z = max(0.00005, q.z)
 
-            q = p + (a * cos(angle) + b * (sin(angle) * flatten)) * r
-            q.z = max(FLOOR + 0.00008, q.z)
-            row.append(vertex(q, (cos(angle), sin(angle), distances[i])))
-
+            row.append(point(q, (cos(angle), sin(angle), lengths[i])))
         rows.append(row)
 
-    for i in range(n - 1):
-        mat = material if segment_materials is None else segment_materials[i]
-        join_rows(rows[i], rows[i + 1], mat, priority)
+    for x, y in zip(rows[:-1], rows[1:]):
+        join_rows(x, y, mat, detail)
+    face(tuple(reversed(rows[0])), mat, detail)
+    face(tuple(rows[-1]), mat, detail)
 
-    first = material if segment_materials is None else segment_materials[0]
-    last = material if segment_materials is None else segment_materials[-1]
-
-    face(tuple(reversed(rows[0])), first, 0.26)
-    face(tuple(rows[-1]), last, 0.26)
+    return end_shell(start, name)
 
 
-# ---------------------------------------------------------------------------
-# Five closely packed portions of a folded cork line.
-# The turns lie slack against the web between groups.
-# ---------------------------------------------------------------------------
+def connect_four_eight(small, large, mat, reverse=False):
+    for j in range(4):
+        k = (j + 1) % 4
+        a = small[j]
+        b = small[k]
+        c = large[(2 * j) % 8]
+        d = large[(2 * j + 1) % 8]
+        e = large[(2 * j + 2) % 8]
 
-group_specs = [
-    (
-        9,
-        [
-            (-2.326, 1.511),
-            (-2.194, 1.336),
-            (-2.080, 1.147),
-            (-1.922, 0.970),
-            (-1.690, 0.845),
-            (-1.492, 0.844),
-            (-1.322, 0.941),
-        ]
-    ),
-    (
-        10,
-        [
-            (-1.095, 1.004),
-            (-0.881, 0.995),
-            (-0.675, 0.916),
-            (-0.437, 0.828),
-            (-0.166, 0.813),
-            ( 0.038, 0.846),
-            ( 0.236, 0.808),
-            ( 0.436, 0.733),
-        ]
-    ),
-    (
-        10,
-        [
-            (0.675, 0.773),
-            (0.839, 0.821),
-            (1.054, 0.837),
-            (1.263, 0.785),
-            (1.472, 0.684),
-            (1.683, 0.629),
-            (1.909, 0.606),
-            (2.119, 0.630),
-        ]
-    ),
-    (
-        8,
-        [
-            (2.119, 0.366),
-            (1.961, 0.303),
-            (1.795, 0.322),
-            (1.602, 0.403),
-            (1.413, 0.448),
-            (1.237, 0.466),
-            (1.087, 0.424),
-            (0.984, 0.351),
-        ]
-    ),
-    (
-        8,
-        [
-            ( 0.758, 0.185),
-            ( 0.587, 0.107),
-            ( 0.415, 0.102),
-            ( 0.237, 0.178),
-            ( 0.057, 0.212),
-            (-0.117, 0.166),
-            (-0.277, 0.078),
-            (-0.391, 0.068),
-        ]
-    ),
-]
-
-assert sum(count for count, path in group_specs) == 45
+        for tri in ((a, c, d), (a, d, b), (b, d, e)):
+            face(tuple(reversed(tri)) if reverse else tri, mat, 0.7)
 
 
-def sample_cork_group(count, controls, group_number):
-    controls = [Vector(v) for v in controls]
-    dense = []
-
-    for i in range(len(controls) - 1):
-        for j in range(12):
-            dense.append(catmull(controls, i, j / 12.0))
-    dense.append(controls[-1].copy())
-
-    heights = [surface_height(p.x, p.y) for p in dense]
-    route = []
-
-    for i, p in enumerate(dense):
-        total = 0.0
-        value = 0.0
-
-        for j in range(max(0, i - 7), min(len(dense), i + 8)):
-            w = exp(-((i - j) / 4.2) ** 2)
-            value += heights[j] * w
-            total += w
-
-        route.append(Vector((p.x, p.y, value / total + 0.039)))
-
-    distances = [0.0]
-    for i in range(1, len(route)):
-        delta = route[i] - route[i - 1]
-        length = sqrt(delta.x ** 2 + delta.y ** 2 + 0.77 * delta.z ** 2)
-        distances.append(distances[-1] + length)
-
-    weights = [
-        1.0 + 0.031 * sin(i * 2.04 + group_number)
-        + rng.uniform(-0.021, 0.021)
-        for i in range(count - 1)
-    ]
-
-    target = [0.0]
-    for w in weights:
-        target.append(target[-1] + w)
-
-    target = [t * distances[-1] / target[-1] for t in target]
-
-    result = []
-    for j, d in enumerate(target):
-        k = 0
-        while k < len(route) - 2 and distances[k + 1] < d:
-            k += 1
-
-        f = (d - distances[k]) / max(
-            0.000001, distances[k + 1] - distances[k]
-        )
-        p = route[k].lerp(route[k + 1], f)
-
-        tangent = (
-            route[min(len(route) - 1, k + 4)]
-            - route[max(0, k - 3)]
-        ).normalized()
-
-        lateral = Vector((-tangent.y, tangent.x, 0.0))
-        if lateral.length > 0.00001 and j not in (0, count - 1):
-            lateral.normalize()
-            p += lateral * (
-                0.009 * sin(2.18 * j + group_number * 1.24)
-                + rng.uniform(-0.004, 0.004)
-            )
-
-        result.append(p)
-
-    return result
+yellow_indices = set(rng.sample(range(87), 17))
+corks = []
 
 
-float_groups = []
-float_centers = []
-group_ids = []
-group_starts = []
-
-for group_index, (count, controls) in enumerate(group_specs):
-    group_starts.append(len(float_centers))
-    group = sample_cork_group(count, controls, group_index)
-    float_groups.append(list(range(len(float_centers),
-                                   len(float_centers) + count)))
-    float_centers.extend(group)
-    group_ids.extend([group_index] * count)
-
-
-def current_axes(centers):
-    result = [None] * len(centers)
-
-    for group in float_groups:
-        for j, index in enumerate(group):
-            a = centers[group[max(0, j - 1)]]
-            b = centers[group[min(len(group) - 1, j + 1)]]
-            axis = (b - a).normalized()
-
-            yaw = (
-                0.090 * sin(index * 2.317 + 0.43)
-                + 0.043 * cos(index * 1.376 + 0.18)
-            )
-            if j in (0, len(group) - 1):
-                yaw *= 0.53
-
-            tx = axis.x * cos(yaw) - axis.y * sin(yaw)
-            ty = axis.x * sin(yaw) + axis.y * cos(yaw)
-            tz = clamp(axis.z + 0.045 * sin(index * 1.91), -0.79, 0.79)
-
-            result[index] = Vector((tx, ty, tz)).normalized()
-
-    return result
-
-
-float_parameters = []
-for i in range(45):
-    float_parameters.append((
-        rng.uniform(0.0768, 0.0817),
-        rng.uniform(0.0524, 0.0562),
-        rng.uniform(0.947, 0.998),
-        rng.uniform(0.0, TAU),
-        rng.uniform(0.0, TAU),
-        rng.uniform(-0.53, 0.54),
-        rng.uniform(0.060, 0.146),
-    ))
-
-
-def egg_offsets(index, axis):
-    length, radius, squash, roll, dent_angle, dent_z, dent_depth = (
-        float_parameters[index]
-    )
+def make_cork(center, axis, index):
+    start = begin_shell()
     a, b = frame(axis)
-    offsets = []
-
-    # Six axial intervals and twelve vertices around each latitude.
-    for k in range(1, 6):
-        latitude = -PI * 0.5 + PI * k / 6.0
-        axial = sin(latitude)
-        radial = cos(latitude)
-
-        row = []
-        for j in range(12):
-            angle = TAU * j / 12.0 + roll
-            delta = angle_delta(angle, dent_angle)
-
-            dent = dent_depth * bell(delta, 0.69) * bell(axial - dent_z, 0.43)
-            dent += 0.039 * bell(angle_delta(angle, dent_angle + 2.26), 0.59) \
-                * bell(axial + 0.41, 0.47)
-
-            irregular = (
-                0.013 * sin(3.0 * angle + 1.2 * axial + index)
-                + 0.007 * cos(5.0 * angle - axial + index * 0.79)
-            )
-
-            rr = radius * radial * (1.0 + 0.043 * axial)
-            rr *= 1.0 + irregular - dent
-
-            p = (
-                axis * (length * axial)
-                + a * (rr * cos(angle))
-                + b * (rr * squash * sin(angle))
-            )
-            data = (rr * cos(angle) / radius,
-                    rr * sin(angle) / radius, axial)
-            row.append((p, data))
-
-        offsets.append(row)
-
-    return offsets
-
-
-def seat_eggs(centers, axes):
-    for i, (center, axis) in enumerate(zip(centers, axes)):
-        rows = egg_offsets(i, axis)
-        length, radius = float_parameters[i][:2]
-        offsets = [p for row in rows for p, data in row]
-        offsets.extend((-axis * length, axis * length))
-
-        lower = min(p.z for p in offsets)
-        upper = max(p.z for p in offsets)
-
-        support = FLOOR - lower
-
-        for p in offsets:
-            if p.z <= 0.018:
-                z = surface_height(center.x + p.x, center.y + p.y)
-                support = max(support, z - p.z)
-
-        for k in (-0.65, -0.32, 0.0, 0.32, 0.65):
-            q = center + axis * (length * k)
-            z = surface_height(q.x, q.y)
-            support = max(
-                support,
-                z + radius * sqrt(1.0 - k * k) - axis.z * length * k
-            )
-
-        burial = 0.008 + 0.004 * (0.5 + 0.5 * sin(1.94 * i + 0.49))
-        if i in (2, 6, 11, 15, 21, 25, 29, 32, 36, 39, 43):
-            burial += 0.017
-
-        center.z = max(FLOOR - lower, support - burial)
-        center.z = min(center.z, 1.85 - upper)
-
-
-for iteration in range(3):
-    float_axes = current_axes(float_centers)
-    seat_eggs(float_centers, float_axes)
-
-    # Ease neighbouring eggs into contact along each laid run.
-    for group in float_groups:
-        for j in range(len(group) - 1):
-            ia = group[j]
-            ib = group[j + 1]
-            a = float_centers[ia]
-            b = float_centers[ib]
-            delta = b - a
-
-            if delta.length < 0.0001:
-                continue
-
-            direction = delta.normalized()
-            contact = 0.0
-
-            for index in (ia, ib):
-                length, radius = float_parameters[index][:2]
-                d = float_axes[index].dot(direction)
-                contact += sqrt(
-                    (length * d) ** 2
-                    + radius ** 2 * (1.0 - d * d)
-                )
-
-            desired = contact + 0.002
-            error = clamp(delta.length - desired, -0.018, 0.015)
-            shift = Vector((direction.x, direction.y, 0.0)) * (error * 0.32)
-
-            if j > 0:
-                float_centers[ia] += shift
-            if j + 1 < len(group) - 1:
-                float_centers[ib] -= shift
-
-
-float_axes = current_axes(float_centers)
-seat_eggs(float_centers, float_axes)
-
-float_palette = [WHITE] * 45
-for i in (3, 8, 13, 19, 26, 32, 38, 43):
-    float_palette[i] = YELLOW
-for i in (6, 16, 28, 40):
-    float_palette[i] = ORANGE
-
-float_ends = []
-
-for i, (center, axis) in enumerate(zip(float_centers, float_axes)):
-    material = float_palette[i]
-    length, radius = float_parameters[i][:2]
-    offsets = egg_offsets(i, axis)
-
-    if i == 0:
-        all_offsets = [p for row in offsets for p, data in row]
-        all_offsets.extend((-axis * length, axis * length))
-        center.y = min(center.y, 1.604 - max(p.y for p in all_offsets))
-        center.x = max(center.x, -2.426 - min(p.x for p in all_offsets))
-
-    rows = []
-    for row in offsets:
-        rows.append([
-            vertex(center + p, data) for p, data in row
-        ])
-
-    lower = vertex(center - axis * length, (0.0, 0.0, -1.0))
-    upper = vertex(center + axis * length, (0.0, 0.0, 1.0))
-
-    for j in range(12):
-        k = (j + 1) % 12
-        face((lower, rows[0][k], rows[0][j]), material, 0.92)
-        face((upper, rows[-1][j], rows[-1][k]), material, 0.92)
-
-    for k in range(4):
-        join_rows(rows[k], rows[k + 1], material)
-
-    float_ends.append((
-        center - axis * (length * 0.855),
-        center + axis * (length * 0.855),
-        axis.copy()
-    ))
-
-assert triangle_count() == 9540
-
-
-# ---------------------------------------------------------------------------
-# Soft cork rope.
-# Hidden portions terminate inside the solid foam, preserving the budget
-# for the rope turns, exposed lashings and rounded float silhouettes.
-# ---------------------------------------------------------------------------
-
-group_breaks = {group[-1] for group in float_groups[:-1]}
-
-gap_records = []
-for i in range(44):
-    start = float_ends[i][1]
-    finish = float_ends[i + 1][0]
-    gap = (finish - start).length
-    gap_records.append((gap, i))
-
-extra_gap_samples = {
-    i for distance, i in sorted(
-        (item for item in gap_records if item[1] not in group_breaks),
-        reverse=True
-    )[:6]
-}
-
-
-def seat_rope_point(p, amount=0.007):
-    h = surface_height(p.x, p.y)
-    p.z = max(FLOOR + 0.0125, max(p.z, h + amount))
-    return p
-
-
-rope_midpoints = {}
-
-for i in range(44):
-    a = float_ends[i][1].copy()
-    d = float_ends[i + 1][0].copy()
-    ta = float_ends[i][2]
-    td = float_ends[i + 1][2]
-    delta = d - a
-    gap = delta.length
-
-    if i in group_breaks:
-        reach = min(0.128, max(0.052, gap * 0.49))
-        b = a + ta * reach
-        c = d - td * reach
-
-        if i == float_groups[2][-1]:
-            b.x += 0.071
-            c.x += 0.070
-        elif i == float_groups[3][-1]:
-            b.y -= 0.045
-            c.y -= 0.049
-        else:
-            b.y += 0.038 * sin(1.37 * i)
-            c.y += 0.046 * sin(1.37 * i)
-
-        path = [a]
-
-        for k in range(1, 6):
-            t = k / 6.0
-            p = bezier(a, b, c, d, t)
-            sag = sin(PI * t)
-            support = surface_height(p.x, p.y)
-
-            p.z = mix(p.z, support + 0.008, sag * 0.78)
-            p.z -= 0.012 * sag
-            p.z = max(FLOOR + 0.013, p.z, support + 0.0015)
-
-            path.append(p)
-
-        path.append(d)
-        rope_midpoints[i] = path[3].copy()
-
-    elif i in extra_gap_samples:
-        reach = min(0.032, 0.35 * gap)
-        b = a + ta * reach
-        c = d - td * reach
-        p = bezier(a, b, c, d, 0.5)
-        p.z -= min(0.010, gap * 0.13)
-        p.z = max(p.z, FLOOR + 0.0125)
-        path = [a, p, d]
-        rope_midpoints[i] = p.copy()
-
-    else:
-        path = [a, d]
-        rope_midpoints[i] = a.lerp(d, 0.5)
-
-    tube(
-        path, 0.0121, 5, CORK,
-        1.0, 0.22 + 0.17 * i, 0.023
-    )
-
-
-# Both ends curve down and disappear into the gathered web.
-first_entry, _, first_axis = float_ends[0]
-
-outer_tail = [
-    first_entry.copy(),
-    first_entry - first_axis * 0.028 + Vector((0.003, -0.006, -0.006)),
-    Vector((-2.404, 1.571, FLOOR + 0.029)),
-    Vector((-2.326, 1.498, FLOOR + 0.018)),
-    contact_point(-2.200, 1.383, -0.012),
-]
-for p in outer_tail:
-    p.x = max(-2.423, p.x)
-    p.y = min(1.590, p.y)
-    p.z = max(FLOOR + 0.0125, p.z)
-
-tube(outer_tail, 0.0121, 5, CORK, 1.0, 0.27, 0.022)
-
-_, final_exit, final_axis = float_ends[-1]
-inner_tail = [
-    final_exit.copy(),
-    final_exit + final_axis * 0.045,
-    contact_point(-0.543, 0.101, 0.009),
-    contact_point(-0.589, 0.148, -0.017),
-]
-inner_tail[1].z = max(
-    FLOOR + 0.0125,
-    inner_tail[1].z - 0.013
-)
-tube(inner_tail, 0.0121, 5, CORK, 1.0, 0.19, 0.023)
-
-
-# ---------------------------------------------------------------------------
-# Grey lead rope with six integral swaged weights.
-# A smooth support curve keeps the lead line against the low front folds.
-# ---------------------------------------------------------------------------
-
-def lead_y(x):
-    return (
-        -1.232
-        + 0.032 * sin(2.85 * x + 0.06)
-        + 0.018 * sin(6.52 * x + 0.82)
-        - 0.026 * bell(x + 0.41, 0.27)
-        + 0.023 * bell(x - 0.87, 0.32)
-    )
-
-
-weight_centers = (-1.316, -0.956, -0.578, -0.102, 0.398, 0.972)
-
-lead_stations = [
-    (-1.537, 0.0113, False),
-    (-1.450, 0.0123, False),
-]
-
-for i, x in enumerate(weight_centers):
-    length = (0.085, 0.091, 0.080, 0.096, 0.083, 0.089)[i]
-    radius = (0.023, 0.025, 0.024, 0.026, 0.024, 0.023)[i]
-
-    lead_stations.extend((
-        (x - length * 0.57, 0.0125, True),
-        (x - length * 0.34, radius, True),
-        (x + length * 0.33, radius * 0.97, True),
-        (x + length * 0.56, 0.0125, False),
-    ))
-
-    if i < len(weight_centers) - 1:
-        next_x = weight_centers[i + 1]
-        lead_stations.append((mix(x, next_x, 0.36), 0.0122, False))
-        lead_stations.append((mix(x, next_x, 0.67), 0.0121, False))
-
-lead_stations.extend((
-    (1.158, 0.0120, False),
-    (1.317, 0.0112, False),
-))
-
-lead_stations.sort(key=lambda item: item[0])
-assert len(lead_stations) == 38
-
-
-def lead_support(x, y):
-    h = 0.0
-    total = 0.0
-    for offset, weight in (
-        (-0.080, 0.10),
-        (-0.038, 0.22),
-        ( 0.000, 0.36),
-        ( 0.038, 0.22),
-        ( 0.080, 0.10),
-    ):
-        qx = x + offset
-        qy = y + lead_y(qx) - lead_y(x)
-        h += surface_height(qx, qy) * weight
-        total += weight
-    return h / total
-
-
-lead_points = []
-lead_radii = []
-lead_materials = []
-
-for i, (x, radius, is_weight) in enumerate(lead_stations):
-    y = lead_y(x)
-    if i == 0:
-        y += 0.064
-    elif i == 1:
-        y += 0.022
-    elif i == len(lead_stations) - 2:
-        y += 0.025
-    elif i == len(lead_stations) - 1:
-        y += 0.082
-
-    direct = surface_height(x, y)
-    support = lead_support(x, y)
-    burial = 0.004 + 0.002 * (0.5 + 0.5 * sin(1.65 * i))
-
-    z = max(support + 0.010, direct + 0.004) - burial
-
-    if i in (0, len(lead_stations) - 1):
-        z = direct - 0.012
-
-    lead_points.append(Vector((x, y, max(FLOOR + radius, z))))
-    lead_radii.append(radius)
-
-    if i < len(lead_stations) - 1:
-        lead_materials.append(LEAD if is_weight else LEAD_ROPE)
-
-
-# Swaged weights remain straight and sit partly inside the soft web.
-for i in range(len(lead_stations) - 3):
-    if (
-        lead_stations[i][2]
-        and lead_stations[i + 1][2]
-        and lead_stations[i + 2][2]
-        and not lead_stations[i + 3][2]
-    ):
-        first = lead_points[i].copy()
-        last = lead_points[i + 3].copy()
-
-        lift = max(
-            0.0,
-            max(
-                surface_height(lead_points[k].x, lead_points[k].y)
-                + 0.61 * lead_radii[k]
-                - first.lerp(last, (k - i) / 3.0).z
-                for k in range(i, i + 4)
-            )
-        )
-
-        first.z += min(lift, 0.016)
-        last.z += min(lift, 0.016)
-
-        for k in range(4):
-            lead_points[i + k] = first.lerp(last, k / 3.0)
-
-tube(
-    lead_points, lead_radii, 6, LEAD_ROPE,
-    1.0, 0.42, 0.019, lead_materials
-)
-
-
-def line_point(x):
-    for a, b in zip(lead_points[:-1], lead_points[1:]):
-        if a.x <= x <= b.x:
-            return a.lerp(b, (x - a.x) / (b.x - a.x))
-    return min(lead_points, key=lambda p: abs(p.x - x)).copy()
-
-
-# ---------------------------------------------------------------------------
-# Three dull bronze purse rings fitted to the actual contact surface.
-# ---------------------------------------------------------------------------
-
-def purse_ring(cx, cy, major, minor, angle, tilt_x, tilt_y, index):
-    count = 16
-    section = 6
-    samples = []
-
-    for i in range(count):
-        angle_i = TAU * i / count + angle
-        dx = major * cos(angle_i)
-        dy = major * sin(angle_i)
-        z = surface_height(cx + dx, cy + dy)
-        samples.append((dx, dy, z))
-
-    best = None
-
-    for ix in range(-5, 6):
-        for iy in range(-5, 6):
-            dx = ix * 0.057 + tilt_x
-            dy = iy * 0.057 + tilt_y
-
-            contacts = [
-                h - dx * x - dy * y
-                for x, y, h in samples
-            ]
-            level = max(contacts)
-            floor_level = FLOOR + major * sqrt(dx * dx + dy * dy)
-            level = max(floor_level, level - 0.0045)
-
-            error = sum(max(0.0, level - c) ** 2 for c in contacts)
-            error += 0.0011 * (dx * dx + dy * dy)
-
-            if best is None or error < best[0]:
-                best = (error, dx, dy)
-
-    dx, dy = best[1], best[2]
-
-    normal = Vector((-dx, -dy, 1.0)).normalized()
-    east = Vector((cos(angle), sin(angle), 0.0))
-    east = (east - normal * east.dot(normal)).normalized()
-    north = normal.cross(east).normalized()
-
-    local = []
-
-    for i in range(count):
-        a = TAU * i / count
-        radius = major * (1.0 + 0.009 * sin(3.0 * a + index))
-        p = (
-            east * (radius * cos(a))
-            + north * (radius * 0.973 * sin(a))
-        )
-        p += normal * (0.0017 * sin(2.0 * a + index))
-        local.append(p)
-
-    cz = max(
-        surface_height(cx + p.x, cy + p.y) + minor - p.z
-        for p in local
-    ) - 0.0045
-
-    cz = max(cz, FLOOR + minor - min(p.z for p in local))
-
-    center = Vector((cx, cy, cz))
+    roll = rng.uniform(0.0, TAU)
+    radius = rng.uniform(0.0563, 0.0580)
+    half_length = rng.uniform(0.0694, 0.0701)
+    dent = rng.uniform(0.0, TAU)
+    dent_height = rng.uniform(-0.53, 0.53)
+    depth = rng.uniform(0.044, 0.129)
+    fading = rng.uniform(0.28, 0.91)
+
+    mat = YELLOW if index in yellow_indices else WHITE
     rows = []
 
-    for i, offset in enumerate(local):
-        a = TAU * i / count
-        radial = (east * cos(a) + north * sin(a)).normalized()
+    for k, (count, axial, radial) in enumerate((
+        (4, -1.000, 0.420),
+        (8, -0.594, 0.980),
+        (8,  0.594, 1.000),
+        (4,  1.000, 0.433),
+    )):
         row = []
+        for j in range(count):
+            angle = TAU * j / count + roll
+            delta = math.atan2(sin(angle - dent), cos(angle - dent))
+            bite = depth * bell(delta, 0.61) * bell(axial - dent_height, 0.72)
+            irregularity = (
+                0.014 * sin(3.0 * angle + index + 1.3 * axial)
+                + 0.008 * cos(5.0 * angle - 0.6 * index)
+            )
+            r = radius * radial * (1.0 + irregularity - bite)
+            along = half_length * axial
+            if k in (1, 2):
+                along += 0.0011 * sin(2.0 * angle + index * 1.3)
 
-        for j in range(section):
-            b = TAU * j / section
-            r = minor * (1.0 + 0.017 * sin(
-                3.0 * a + 2.0 * b + index
+            q = center + axis * along
+            q += a * (r * cos(angle))
+            q += b * (r * sin(angle) * 0.988)
+            row.append(point(
+                q,
+                (r * cos(angle) / radius, r * sin(angle) / radius, axial),
+                (fading, 0.0, 0.0)
             ))
-            q = center + offset + (
-                radial * cos(b) + normal * sin(b)
-            ) * r
-
-            q.z = max(FLOOR + 0.0001, q.z)
-            row.append(vertex(q, (cos(b), sin(b), major * a)))
-
         rows.append(row)
 
+    face(tuple(reversed(rows[0])), mat, 0.7)
+    connect_four_eight(rows[0], rows[1], mat)
+    join_rows(rows[1], rows[2], mat, 0.7)
+    connect_four_eight(rows[3], rows[2], mat, True)
+    face(tuple(rows[3]), mat, 0.7)
+
+    record = end_shell(start, 'Foam cork %03d' % index)
+    return record
+
+
+
+# ---------------------------------------------------------------------------
+# The heap, laid the way a power block drops a seine: long limp strands of
+# gathered web in zigzags, layer on layer, each draped over what is below.
+# ---------------------------------------------------------------------------
+
+def make_core_geometry():
+    start = begin_shell()
+    n = 28
+    rows = []
+    for k, (r, h) in enumerate(((0.76, 0.0), (0.80, 0.10), (0.72, 0.25), (0.60, 0.42), (0.36, 0.55), (0.15, 0.62))):
+        row = []
+        for j in range(n):
+            a = TAU * j / n
+            w = 1.0 + 0.05 * sin(3.0 * a + 0.4) + 0.035 * sin(5.0 * a + k)
+            x, y = outline(a, r * w)
+            z = h * (1.0 + 0.10 * sin(2.3 * x + 1.7 * y + 0.5)) if k else 0.0
+            row.append(point((x, y, z), (0.30 * k, 0.17 * j, 0.31), (0.35, 0.8, 0.0)))
+        rows.append(row)
+    bottom = point((CX, 0.0, 0.0), (0, 0, 0.31), (0.2, 0.9, 0))
+    top = point((CX - 0.1, 0.05, 0.64), (2.0, 0.5, 0.31), (0.4, 0.7, 0))
+    for j in range(n):
+        k = (j + 1) % n
+        face((bottom, rows[0][k], rows[0][j]), CORE, 0.1)
+        face((top, rows[-1][j], rows[-1][k]), CORE, 0.3)
+    for a, b in zip(rows[:-1], rows[1:]):
+        join_rows(a, b, CORE, 0.3)
+    support.add_shell(end_shell(start, 'Inner mound'))
+
+
+CX, HALF_X, HALF_Y = 0.16, 2.24, 1.56
+
+
+def outline(a, r=1.0):
+    c, s = cos(a), sin(a)
+    p = 0.86
+    return (
+        CX + HALF_X * r * math.copysign(abs(c) ** p, c),
+        HALF_Y * r * math.copysign(abs(s) ** p, s),
+    )
+
+
+def fingers(first, last, count, outer, inner):
+    # Loops that hang out over the edge all round the foot of the heap.
+    result = []
+    step = (last - first) / (2 * count)
+    lean = rng.uniform(0.3, 0.7)
+    for i in range(2 * count + 1):
+        a = first + step * (i + rng.uniform(-0.16, 0.16))
+        if i % 2:
+            r = outer * rng.uniform(0.93, 1.02)
+            result += [outline(a - 0.30 * step, r), outline(a + 0.36 * step, r * rng.uniform(0.97, 1.0))]
+        else:
+            r = inner * rng.uniform(0.84, 1.12)
+            a += lean * step
+            result += [outline(a - 0.25 * step, r), outline(a + 0.25 * step, r)]
+    return result
+
+
+def zigzag(cx, cy, sx, sy, turn, pitch):
+    count = max(2, int(round(2.0 * sx / pitch)))
+    result = []
+    for i in range(count + 1):
+        x = -sx + 2.0 * sx * i / count
+        reach = sy * sqrt(max(0.12, 1.0 - 0.80 * (x / sx) ** 2))
+        side = 1.0 if i % 2 else -1.0
+        tilt = rng.uniform(-0.13, 0.13)
+        for y, dx in ((-side * reach * rng.uniform(0.80, 1.05), -0.16 * pitch), (0.0, rng.uniform(-0.10, 0.10)), (side * reach * rng.uniform(0.80, 1.05), 0.16 * pitch)):
+            px, py = x + dx + tilt * y, y
+            result.append((cx + px * cos(turn) - py * sin(turn), cy + px * sin(turn) + py * cos(turn)))
+    return result
+
+
+#           lateral, height, crown, gathering
+LIMP = (
+    ( 1.00, 0.30, 0.50, 0.40), ( 0.80, 0.80, 0.88, 0.12), ( 0.50, 0.74, 0.62, 0.86),
+    ( 0.16, 1.00, 1.00, 0.05), (-0.14, 0.72, 0.60, 0.90), (-0.48, 0.96, 0.95, 0.08),
+    (-0.78, 0.66, 0.72, 0.60), (-1.00, 0.26, 0.45, 0.46), (-0.62, 0.00, 0.10, 0.85),
+    ( 0.62, 0.00, 0.10, 0.85),
+)
+
+
+def stations_along(controls, straight, bend, hidden):
+    # More sections in the visible bends than along straight or buried web.
+    dense = curved_path(controls, 700)
+    weight = [0.0]
+    for i in range(1, len(dense)):
+        a = dense[i] - dense[i - 1]
+        b = dense[min(i + 1, len(dense) - 1)] - dense[min(i, len(dense) - 2)]
+        turn = abs(math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y))
+        far = math.hypot((dense[i].x - CX) / HALF_X, dense[i].y / HALF_Y)
+        share = smooth(hidden - 0.12, hidden + 0.05, far) if hidden else 1.0
+        weight.append(weight[-1] + a.length / straight + turn / bend * mix(0.30, 1.0, share))
+    count = max(8, int(round(weight[-1])) + 1)
+    result, k = [], 0
     for i in range(count):
-        ni = (i + 1) % count
-        for j in range(section):
-            nj = (j + 1) % section
-            face((
-                rows[i][j], rows[ni][j],
-                rows[ni][nj], rows[i][nj]
-            ), BRONZE, 1.0)
-
-    anchor = center + max(local, key=lambda p: p.y)
-    return center, anchor, normal
+        w = weight[-1] * i / (count - 1)
+        while k < len(dense) - 2 and weight[k + 1] < w:
+            k += 1
+        result.append(dense[k].lerp(dense[k + 1], clamp((w - weight[k]) / max(1e-9, weight[k + 1] - weight[k]))))
+    return result
 
 
-ring_specs = [
-    (-1.072, -1.374, 0.111, 0.0170, -0.27,  0.037, -0.021),
-    (-0.362, -1.393, 0.116, 0.0177,  0.32, -0.046,  0.054),
-    ( 0.636, -1.343, 0.109, 0.0172, -0.49,  0.028, -0.051),
-]
-
-for index, spec in enumerate(ring_specs):
-    center, anchor, normal = purse_ring(*spec, index)
-    x = anchor.x + (0.025 if index == 1 else -0.022)
-    rear = line_point(x)
-
-    side = Vector((1.0, 0.0, 0.0))
-    side = (side - normal * normal.dot(side)).normalized()
-    outward = (anchor - center).normalized()
-
-    # Doubled bridle passes over the ring, through the eye and underneath.
-    path = [
-        rear - side * 0.010,
-        rear.lerp(anchor, 0.42) - side * 0.015 + normal * 0.014,
-        anchor - side * 0.011 + outward * 0.008 + normal * 0.024,
-        anchor - side * 0.008 - outward * 0.022 + normal * 0.015,
-        anchor - outward * 0.026 - normal * 0.009,
-        anchor + side * 0.008 - outward * 0.004 - normal * 0.023,
-        anchor + side * 0.013 + outward * 0.021 + normal * 0.002,
-        rear + side * 0.010,
-    ]
-
-    for p in path:
-        p.z = max(FLOOR + 0.0106, p.z)
-
-    tube(path, 0.0106, 5, STROP, 1.0, 0.18 + index, 0.022)
-
-
-# ---------------------------------------------------------------------------
-# Web lashings, loose mending yarn and small caught scraps.
-# ---------------------------------------------------------------------------
-
-for i in (4, 13, 23, 33):
-    p = rope_midpoints[i].copy()
-
-    axis = (float_centers[i + 1] - float_centers[i]).normalized()
-    normal = surface_normal(p.x, p.y)
-    side = normal.cross(axis)
-
-    if side.length < 0.0001:
-        side = Vector((-axis.y, axis.x, 0.0))
-
-    side.normalize()
-
-    a = p - side * 0.045
-    d = p + side * 0.042
-    a.z = max(FLOOR + 0.005, surface_height(a.x, a.y) - 0.008)
-    d.z = max(FLOOR + 0.005, surface_height(d.x, d.y) - 0.009)
-
-    lash_path = [
-        a,
-        p - side * 0.016 + normal * 0.007,
-        p + normal * 0.014,
-        p + side * 0.016 + normal * 0.006,
-        d,
-    ]
-    tube(lash_path, 0.0055, 4, LASH, 1.0, 0.28, 0.045)
+def lay_strand(controls, batch, width, thick, spacing, name, sink=0.045):
+    path = stations_along(controls, *spacing)
+    sides = horizontal_axes(path)
+    lengths = path_lengths(path)
+    f1, f2, f3 = (rng.uniform(0.0, TAU) for _ in range(3))
+    start = begin_shell()
+    rows = []
+    pending = []
+    seats = []
+    unders = [0.0] * len(LIMP)
+    for i, (p, side, d) in enumerate(zip(path, sides, lengths)):
+        end = smooth(0.0, 0.42, min(d, lengths[-1] - d))
+        swell = 0.55 * sin(2.1 * d + f1) + 0.45 * sin(4.7 * d + f2)
+        w = 0.5 * width * (1.0 + 0.26 * swell) * (0.45 + 0.55 * end)
+        h = thick * (1.0 - 0.24 * swell + 0.16 * sin(6.1 * d + f3)) * (0.35 + 0.65 * end)
+        here = [support.height(p.x + side.x * w * s, p.y + side.y * w * s) for s in (-0.8, -0.4, 0.0, 0.4, 0.8)]
+        seat = 0.5 * (sum(here) / 5.0 + here[2])
+        if seats:
+            seat = min(max(seat, seats[-1] - 0.17), seats[-1] + 0.12)
+        seats.append(seat)
+        row = []
+        lean = 0.20 * sin(1.7 * d + f2)
+        for j, (sx, sz, crown, gather) in enumerate(LIMP):
+            pleat = 0.13 * sin(3.4 * d + 2.3 * j + f1) + 0.10 * sin(7.3 * d - 1.7 * j + f3)
+            x = sx * (1.0 + 0.10 * sin(5.3 * d + j + f2)) + lean * sz * 0.5 + pleat * 0.45 * sz
+            q = p + side * (w * x)
+            under = support.height(q.x, q.y)
+            if rows:
+                under = mix(under, unders[j], 0.45)
+            unders[j] = under
+            base = mix(seat, clamp(under, seat - 0.16, seat + 0.09), 0.62)
+            if sz == 0.0:
+                z = max(0.0, base - sink)
+            else:
+                z = base - 0.4 * sink + h * max(0.12, sz + pleat * smooth(0.3, 0.7, sz)) - (1.0 - end) * 0.6 * thick
+                z = max(z, base - sink + 0.012)
+            q.z = max(0.0, z)
+            row.append(point(q, (d, sx * w, batch), (clamp(crown + 0.6 * pleat), clamp(gather - 0.5 * pleat), 0.0)))
+        rows.append(row)
+        if i:
+            f0 = len(faces)
+            join_rows(rows[-2], rows[-1], NET, 0.8)
+            pending.append((f0, len(faces)))
+        # The strand settles on its own earlier bends too.
+        if len(pending) > 4:
+            a, b = pending.pop(0)
+            support.add_shell((None, 0, 0, a, b))
+    face(tuple(reversed(rows[0])), NET, 0.8)
+    face(tuple(rows[-1]), NET, 0.8)
+    for a, b in pending:
+        support.add_shell((None, 0, 0, a, b))
+    end_shell(start, name)
 
 
-def caught_path(x, y, offsets):
-    path = []
-    for dx, dy, lift in offsets:
-        p = contact_point(x + dx, y + dy, lift)
-        p.z = max(FLOOR + 0.003, p.z)
-        path.append(p)
-    return path
+make_core_geometry()
+S = (0.42, 0.64, 0.74)
+R = (0.43, 0.70, 0.0)
+lay_strand(fingers(0.25, 3.45, 7, 0.90, 0.60), 0.31, 0.54, 0.21, S, 'Foot strand 1')
+lay_strand(fingers(3.38, 6.60, 7, 0.90, 0.58), 0.14, 0.52, 0.20, S, 'Foot strand 2')
+lay_strand(zigzag(-0.62, 0.02, 1.02, 1.12, 0.20, 0.43), 0.60, 0.45, 0.19, R, 'Second layer west')
+lay_strand(zigzag(0.92, 0.00, 0.98, 1.06, -0.28, 0.43), 0.08, 0.45, 0.18, R, 'Second layer east')
+lay_strand(zigzag(-0.10, 0.04, 1.02, 0.80, 0.95, 0.42), 0.82, 0.43, 0.18, R, 'Third layer')
+lay_strand(zigzag(-0.38, 0.02, 0.62, 0.52, -0.35, 0.40), 0.33, 0.41, 0.17, R, 'Top layer')
 
-
-mend_path = caught_path(
-    -0.675, -0.473,
-    (
-        (-0.060, -0.009, -0.007),
-        (-0.016,  0.004,  0.006),
-        ( 0.032,  0.013,  0.007),
-        ( 0.078,  0.001, -0.003),
-    )
-)
-tube(mend_path, [0.0053, 0.0056, 0.0049, 0.0035],
-     4, MENDING_GREEN, 1.0, 0.25, 0.043)
-
-
-weed_path = caught_path(
-    -1.254, -0.702,
-    (
-        (-0.070, -0.013, -0.005),
-        (-0.022,  0.008,  0.007),
-        ( 0.023,  0.023,  0.010),
-        ( 0.063,  0.012,  0.002),
-    )
-)
-tube(weed_path, [0.0044, 0.0091, 0.0070, 0.0024],
-     3, WEED, 1.0, 0.27, 0.063, flatten=0.34)
-
-
-def splinter(x, y, angle, length, width):
-    axis = Vector((cos(angle), sin(angle), 0.0))
-    side = Vector((-sin(angle), cos(angle), 0.0))
-
-    a = Vector((x, y, 0.0)) - axis * (length * 0.5)
-    b = Vector((x, y, 0.0)) + axis * (length * 0.5)
-
-    a.z = max(FLOOR + 0.002, surface_height(a.x, a.y) - 0.003)
-    b.z = max(FLOOR + 0.002, surface_height(b.x, b.y) + 0.005)
-
-    up = Vector((0.0, 0.0, 1.0))
-
-    row_a = [
-        vertex(a - side * width, (-1.0, 0.0, 0.0)),
-        vertex(a + side * width, (1.0, 0.0, 0.0)),
-        vertex(a + up * 0.0058, (0.0, 1.0, 0.0)),
-    ]
-    row_b = [
-        vertex(b - side * width * 0.23, (-1.0, 0.0, length)),
-        vertex(b + side * width * 0.34, (1.0, 0.0, length)),
-        vertex(b + up * 0.0025, (0.0, 1.0, length)),
-    ]
-
-    join_rows(row_a, row_b, WOOD)
-    face(tuple(reversed(row_a)), WOOD, 0.65)
-    face(tuple(row_b), WOOD, 0.85)
-
-
-splinter(-1.754, -0.653, 0.24, 0.081, 0.0062)
-splinter(0.344, -0.374, -0.42, 0.094, 0.0053)
-
+# Bring the net to its measured outer size, then lay the gear on it.
+net_x = (min(p.x for p in verts), max(p.x for p in verts))
+net_y = (min(p.y for p in verts), max(p.y for p in verts))
+net_z = max(p.z for p in verts)
+for p in verts:
+    p.x = -2.13 + (p.x - net_x[0]) * (2.435 + 2.13) / (net_x[1] - net_x[0])
+    p.y = -1.605 + (p.y - net_y[0]) * 3.21 / (net_y[1] - net_y[0])
+    p.z *= TARGET_HEIGHT / net_z
+support = Support()
+for f in faces:
+    for k in range(1, len(f) - 1):
+        support.add_triangle(f[0], f[k], f[k + 1])
+net_tris = tris()
 
 # ---------------------------------------------------------------------------
-# One static joined mesh. Every component is closed.
-# Recalculate each connected shell and verify its signed volume.
+# Corks: one line dropped in zigzags on the eastern end, slumped on itself.
 # ---------------------------------------------------------------------------
 
-assert len(verts) == len(fields)
-assert len(faces) == len(mat_ids) == len(details)
-assert triangle_count() <= 12000, "NetHeap exceeds the triangle budget"
+controls = []
+for cx, reach, count, way in ((1.10, 0.52, 6, 1.0), (1.72, 0.40, 4, -1.0)):
+    for i in range(count):
+        x = cx + way * 0.128 * i
+        side = 1.0 if i % 2 else -1.0
+        slant = rng.uniform(-0.17, 0.17)
+        for y in (-side, 0.0, side):
+            controls.append((x + slant * y + way * 0.045 * side * y + rng.uniform(-0.02, 0.02), -0.10 + reach * y * rng.uniform(0.84, 1.10)))
+cork_length = path_lengths(curved_path(controls, 600))[-1]
+cork_total = min(90, int(cork_length / 0.1455))
+cork_path = curved_path(controls, cork_total)
+yellow_indices = set(rng.sample(range(cork_total), cork_total // 6))
+placed = []
+for i, p in enumerate(cork_path):
+    ground = max(support.height(p.x + dx, p.y + dy) for dx, dy in ((0, 0), (0.03, 0), (-0.03, 0), (0, 0.03), (0, -0.03)))
+    z = ground + 0.022
+    for q in placed[:-2]:
+        d2 = (q.x - p.x) ** 2 + (q.y - p.y) ** 2
+        if d2 < 0.112 ** 2:
+            z = max(z, q.z + sqrt(0.112 ** 2 - d2))
+    if placed:
+        z = max(z, placed[-1].z - 0.138)
+    placed.append(Vector((p.x, p.y, z)))
+for i in range(cork_total - 2, -1, -1):
+    placed[i].z = max(placed[i].z, placed[i + 1].z - 0.138)
+corks = []
+for i, p in enumerate(placed):
+    axis = (placed[min(i + 1, cork_total - 1)] - placed[max(i - 1, 0)]).normalized()
+    corks.append(make_cork(p, axis, i))
+tube([placed[0] + Vector((-0.12, 0.10, -0.10))] + placed + [placed[-1] + Vector((-0.10, 0.06, -0.12))], 0.013, 4, CORK, 'Cork line', 0.6)
+
+# ---------------------------------------------------------------------------
+# Lead line in slack turns and the dropped purse rings at the western foot.
+# ---------------------------------------------------------------------------
+
+def rest(x, y, r):
+    return max(support.height(x + dx, y + dy) for dx, dy in ((0, 0), (r, 0), (-r, 0), (0, r), (0, -r)))
+
+
+gear = Support()
+coil = []
+for i in range(52):
+    a = TAU * i / 15.0 + 0.6
+    r = 0.33 + 0.030 * sin(a * 0.37 + 1.0) - 0.0011 * i
+    x = max(-2.415, -2.08 + 0.03 * sin(0.9 * a) + r * cos(a))
+    y = -0.42 + 0.04 * cos(0.7 * a) + 1.15 * r * sin(a)
+    z = rest(x, y, 0.02) + 0.017 + 0.0009 * i
+    for q in coil[:-6]:
+        d2 = (q.x - x) ** 2 + (q.y - y) ** 2
+        if d2 < 0.030 ** 2:
+            z = max(z, q.z + sqrt(0.030 ** 2 - d2))
+    coil.append(Vector((x, y, z)))
+for sweep in range(3):
+    for i in range(1, len(coil) - 1):
+        coil[i].z = max(coil[i].z, 0.5 * (coil[i - 1].z + coil[i + 1].z))
+tube(coil, 0.0165, 6, LEAD_ROPE, 'Lead line', 0.6)
+
+for i in range(8):
+    start = begin_shell()
+    x = -2.20 + 0.035 * (i % 3) + rng.uniform(-0.03, 0.05)
+    y = 0.12 + 0.055 * i + rng.uniform(-0.02, 0.02)
+    tilt, yaw = rng.uniform(0.15, 0.75), rng.uniform(0.0, TAU)
+    normal = Vector((sin(tilt) * cos(yaw), sin(tilt) * sin(yaw), cos(tilt)))
+    east = normal.cross(Vector((0.0, 1.0, 0.02))).normalized()
+    north = normal.cross(east).normalized()
+    ring = []
+    lift = 0.0
+    for j in range(12):
+        a = TAU * j / 12.0
+        radial = (east * cos(a) + north * sin(a)).normalized()
+        section = []
+        for k in range(5):
+            b = TAU * k / 5.0
+            q = Vector((x, y, 0.0)) + radial * (0.058 + 0.0075 * cos(b)) + normal * (0.0075 * sin(b))
+            q.x = max(-2.433, q.x)
+            section.append((q, a, b))
+        lift = max(lift, support.height(section[0][0].x, section[0][0].y) - min(q.z for q, a, b in section) - 0.004)
+        ring.append(section)
+    rows = [[point(q + Vector((0.0, 0.0, lift)), (cos(b), sin(b), 0.058 * a)) for q, a, b in section] for section in ring]
+    for j in range(12):
+        join_rows(rows[j], rows[(j + 1) % 12], BRONZE, 0.6)
+    support.add_shell(end_shell(start, 'Purse ring %02d' % i))
+
+# A pale hauling rope thrown over the heap; it follows every fold it crosses.
+line = curved_path([(-1.35, -1.50), (-1.05, -1.05), (-1.12, -0.55), (-0.80, -0.10), (-0.30, 0.30), (-0.42, 0.85), (-0.10, 1.25), (0.02, 1.55)], 46)
+line = [Vector((p.x, p.y, rest(p.x, p.y, 0.012) + 0.010)) for p in line]
+for sweep in range(2):
+    for i in range(1, len(line) - 1):
+        line[i].z = max(line[i].z, 0.5 * (line[i - 1].z + line[i + 1].z) - 0.004)
+tube(line, 0.012, 5, LIGHT_ROPE, 'Pale hauling rope', 0.6)
+
+world_verts = [(p.x, p.y, p.z + FLOOR) for p in verts]
+assert tris() <= TRIANGLE_LIMIT
 
 mesh = bpy.data.meshes.new('NetHeap')
-mesh.from_pydata(verts, [], faces)
+mesh.from_pydata(world_verts, [], faces)
 mesh.update()
 
-for material in materials:
-    mesh.materials.append(material)
+for mat in materials:
+    mesh.materials.append(mat)
+
+for i, polygon in enumerate(mesh.polygons):
+    polygon.material_index = material_ids[i]
+    polygon.use_smooth = True
 
 fabric = mesh.attributes.new(
     name='NetFabric', type='FLOAT_VECTOR', domain='POINT'
 )
 fabric.data.foreach_set(
-    'vector', [value for data in fields for value in data]
+    'vector', [x for values in fabric_data for x in values]
 )
+
+relief = mesh.attributes.new(
+    name='NetRelief', type='FLOAT_VECTOR', domain='POINT'
+)
+relief.data.foreach_set(
+    'vector', [x for values in relief_data for x in values]
+)
+
+# Separate named scalar attributes also expose the measured roll coordinates
+# for the asset pipeline without requiring a UV parameterisation.
+along_attr = mesh.attributes.new(
+    name='roll_length', type='FLOAT', domain='POINT'
+)
+along_attr.data.foreach_set('value', [v[0] for v in fabric_data])
+
+across_attr = mesh.attributes.new(
+    name='roll_width', type='FLOAT', domain='POINT'
+)
+across_attr.data.foreach_set('value', [v[1] for v in fabric_data])
+
+batch_attr = mesh.attributes.new(
+    name='roll_random', type='FLOAT', domain='POINT'
+)
+batch_attr.data.foreach_set('value', [v[2] for v in fabric_data])
 
 detail = mesh.attributes.new(
     name='detail', type='FLOAT', domain='FACE'
 )
-detail.data.foreach_set('value', details)
-
-for i, poly in enumerate(mesh.polygons):
-    poly.material_index = mat_ids[i]
-    poly.use_smooth = True
+detail.data.foreach_set('value', priorities)
 
 bm = bmesh.new()
 bm.from_mesh(mesh)
 bm.normal_update()
 
-assert all(edge.is_manifold for edge in bm.edges), (
-    "Unexpected open edge in NetHeap"
-)
+assert all(e.is_manifold for e in bm.edges), 'Open or non-manifold shell'
 
 bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
 bm.normal_update()
 
 remaining = set(bm.faces)
+verified_shells = 0
 
 while remaining:
-    start = remaining.pop()
-    shell = [start]
-    pending = [start]
+    first = remaining.pop()
+    connected = [first]
+    stack = [first]
 
-    while pending:
-        current = pending.pop()
+    while stack:
+        current = stack.pop()
         for edge in current.edges:
             for neighbour in edge.link_faces:
                 if neighbour in remaining:
                     remaining.remove(neighbour)
-                    shell.append(neighbour)
-                    pending.append(neighbour)
+                    connected.append(neighbour)
+                    stack.append(neighbour)
 
-    origin = shell[0].verts[0].co.copy()
+    origin = connected[0].verts[0].co.copy()
     volume6 = 0.0
 
-    for f in shell:
-        points = [v.co - origin for v in f.verts]
-        for k in range(1, len(points) - 1):
-            volume6 += points[0].dot(points[k].cross(points[k + 1]))
+    for f in connected:
+        pts = [v.co - origin for v in f.verts]
+        for k in range(1, len(pts) - 1):
+            volume6 += pts[0].dot(pts[k].cross(pts[k + 1]))
 
+    assert abs(volume6) > 1.0e-12, 'Zero-volume component'
     if volume6 < 0.0:
-        bmesh.ops.reverse_faces(bm, faces=shell)
+        bmesh.ops.reverse_faces(bm, faces=connected)
 
-# Continuous smooth shading across the entire web and all rounded fittings.
-for edge in bm.edges:
-    edge.smooth = True
+    verified_shells += 1
+
+assert verified_shells == len(shells)
+
+for e in bm.edges:
+    e.smooth = True
 
 for f in bm.faces:
-    f.smooth = f.material_index != WOOD
+    f.smooth = True
 
 bm.normal_update()
+
+assert all(e.is_contiguous for e in bm.edges), 'Inconsistent face winding'
+
 bm.to_mesh(mesh)
 bm.free()
-
 mesh.update()
 mesh.calc_loop_triangles()
 
-assert len(mesh.loop_triangles) <= 12000
-assert mesh.attributes.get('detail') is not None
-assert mesh.attributes.get('NetFabric') is not None
+assert len(mesh.loop_triangles) == tris()
+assert len(mesh.loop_triangles) <= TRIANGLE_LIMIT
+assert len(mesh.uv_layers) == 0
+
+for name in (
+    'detail', 'NetFabric', 'NetRelief',
+    'roll_length', 'roll_width', 'roll_random'
+):
+    assert mesh.attributes.get(name) is not None
+
+assert mesh.attributes['detail'].domain == 'FACE'
+assert mesh.attributes['detail'].data_type == 'FLOAT'
+
 assert min(v.co.z for v in mesh.vertices) >= FLOOR - 0.00001
-assert abs(max(v.co.z for v in mesh.vertices) - 1.85) < 0.015
+assert abs(min(v.co.z for v in mesh.vertices) - FLOOR) < 0.00001
+
+final_dimensions = Vector((
+    max(v.co.x for v in mesh.vertices) - min(v.co.x for v in mesh.vertices),
+    max(v.co.y for v in mesh.vertices) - min(v.co.y for v in mesh.vertices),
+    max(v.co.z for v in mesh.vertices) - min(v.co.z for v in mesh.vertices),
+))
+
+assert abs(final_dimensions.x - 4.87) <= 0.03001
+assert abs(final_dimensions.y - 3.21) <= 0.03001
+assert abs(final_dimensions.z - 1.20) <= 0.03001
 
 obj = bpy.data.objects.new('NetHeap', mesh)
 bpy.context.scene.collection.objects.link(obj)
@@ -2208,6 +1342,11 @@ bpy.context.scene.collection.objects.link(obj)
 obj.location = (0.0, 0.0, 0.0)
 obj.rotation_euler = (0.0, 0.0, 0.0)
 obj.scale = (1.0, 1.0, 1.0)
+
+obj['texture_resolution'] = 2048
+obj['texture_sets'] = 1
+obj['texture_coverage_target'] = 0.65
+obj['triangles_before_hidden_face_removal'] = len(mesh.loop_triangles)
 
 bpy.context.view_layer.objects.active = obj
 obj.select_set(True)
