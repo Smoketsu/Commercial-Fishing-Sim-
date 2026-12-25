@@ -1433,8 +1433,10 @@ namespace Minnow
             FoldingCrane(P(189.9f, 314.63f) + Y * Deck,
                          YardAxis(PI - .054f), .946f);
             hidden = false;
+            hidden = true; // SoundingBuilder puts detailed ones here.
             IceShed(P(136.11f, 312.76f) + Y * Deck);
             Forklift(P(170.12f, 306.91f) + Y * Deck, YardAxis(.169f));
+            hidden = false;
 
             // One large line of net gear is kept near its hauling crane.
             DockNet(P(174.31f, 290.51f) + Y * Deck, YardAxis(-.093f));
