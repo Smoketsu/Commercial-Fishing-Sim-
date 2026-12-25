@@ -431,6 +431,7 @@ namespace Minnow.Longline
             Check(See(900,PullWarning.Hold-1) && !See(900,1) && !See(PullWarning.Eased+1,1),"goes when the pull stays low");
             Check(See(PullWarning.Heavy+1,1) && See(PullWarning.Eased,PullWarning.Hold) && !See(900,PullWarning.Hold),"a pull right at the lower limit has not eased");
             See(PullWarning.Heavy+1,1);s.Snagged=true;Check(!See(PullWarning.Heavy+1,1),"a snag has its own warning");
+            s.Drive=Drive.Brake; // As a snag sets it in the game.
             string Held(float eased){s.Eased=eased;return KitGuide.Hint(s,2,KitSpot.Hauler,0,false,false,true,false);} // The prompt at the hauler with so many metres let out.
             Check(Held(0)=="Snagged     R  Let line out" && Held(1.2f).StartsWith("E  Test snag     Shift + X  Unlock cutting"),"a snag that will not come free can be cut");
             s.Eased=0;s.Snagged=false;
