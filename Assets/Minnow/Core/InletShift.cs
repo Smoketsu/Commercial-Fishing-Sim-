@@ -81,7 +81,7 @@ namespace Minnow
             Link(Slot(1,Joint.Slack),near,sag);Link(Slot(1,Joint.Spill),sag,Coil);
         }
         public const int RopePoints=96;                      // Points along Mac's rope.
-        static readonly V[] knots=new V[17];                 // The rope's corners before it is rounded off, from the sea to the coil.
+        static readonly V[] knots=new V[18];                 // The rope's corners before it is rounded off, from the sea to the coil.
         /// <summary>Lays Mac's rope for time t, after Sample: up from the water, over the fairlead, through the hands and round the coil.
         /// path: gets RopePoints points in Mac's own frame. Returns how far the rope has run toward the coil, metres.</summary>
         public float Rope(float t,V[] path)
@@ -95,12 +95,13 @@ namespace Minnow
             V On(float degrees,float r,float y)=>new V(Coil.X+r*Cos(degrees*PI/180),y,Coil.Z+r*Sin(degrees*PI/180)); // A spot on the coil.
             V landing=On(170,ring,.315f),last=ahead?holds:V.Lerp(holds,free,near),sag=V.Lerp(last,landing,.55f)-Y*.13f; // last: where the rope leaves the hands.
             int n=0;
-            knots[n++]=Fairlead+new V(0,-1.6f,.72f);knots[n++]=Fairlead+Y*.015f;
+            knots[n++]=Fairlead+new V(0,-1.6f,.72f);knots[n++]=Fairlead+new V(0,-.031f,.087f);
+            knots[n++]=Fairlead+new V(0,.015f,.043f);        // Over the roller of QuayFairlead: axis .07 under Fairlead, radius .055.
             knots[n++]=V.Lerp(V.Lerp(Fairlead,holds,.5f),free,ahead?near:0);
             knots[n++]=holds;
             knots[n++]=V.Lerp(V.Lerp(holds,sag,.5f),free,ahead?0:near);
             knots[n++]=sag;
-            for(;n<knots.Length;n++)knots[n]=On(170-(n-6)*16,ring-.004f*(n-6),.315f-.0035f*(n-6)); // Along the top turn, sinking in at the end.
+            for(;n<knots.Length;n++)knots[n]=On(170-(n-7)*16,ring-.004f*(n-7),.315f-.0035f*(n-7)); // Along the top turn, sinking in at the end.
             float length=0;
             for(int i=1;i<knots.Length;i++)length+=V.Distance(knots[i-1],knots[i]);
             float step=length/(path.Length-1),past=0;        // Metres between points, and from the sea to the last corner passed.

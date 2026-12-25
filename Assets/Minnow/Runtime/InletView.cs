@@ -78,7 +78,7 @@ namespace Minnow
         // Folds or beats the wings of a detailed bird. bird: its number, 0 to 7. model: it, with children LeftWing, RightWing and Sitting.
         void Beat(int bird,Transform model,in InletFrame f)
         {
-            bool sits=InletMotionSet.Flying(bird,f)<.12f;     // Then the model that stands with folded wings shows instead of the flying body.
+            bool sits=InletMotionSet.Flying(bird,f)<.12f;     // Then the model that rests on its belly with folded wings shows instead of the flying body.
             model.GetComponent<Renderer>().enabled=!sits;
             model.Find("Sitting").gameObject.SetActive(sits);
             for(int side=0;side<2;side++)

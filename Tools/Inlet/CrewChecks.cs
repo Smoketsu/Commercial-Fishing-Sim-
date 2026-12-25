@@ -13,7 +13,7 @@ static class CrewChecks
         var maxArm=0f;var maxLeg=0f;var maxGap=0f;var maxStep=0f;
         V[] last=new V[4];
         V[] rope=new V[RopePoints],before=new V[RopePoints];     // Mac's round rope now and a 120th of a second ago.
-        float ropeStep=0,ropeGap=0,paid=0;                       // Farthest a point moved, farthest it is from the drawing hand, and the rope run so far.
+        float ropeStep=0,ropeGap=0,roller=1,paid=0;                       // Farthest a point moved, farthest it is from the drawing hand, and the rope run so far.
         V End(InletPose p)=>p.Position+V.Transform(V.UnitZ*p.Scale.Z,p.Rotation);
         void Gap(V a,V b)=>maxGap=Math.Max(maxGap,V.Distance(a,b));
         for(int k=0;k<=7200;k++)
@@ -28,6 +28,11 @@ static class CrewChecks
             {
                 near=Math.Min(near,V.Distance(rope[i],draws));
                 if(k>0)ropeStep=Math.Max(ropeStep,V.Distance(rope[i],before[i]));
+                if(i>0)for(int j=0;j<=4;j++)                     // Points of each straight piece, against the roller's axis.
+                {
+                    var p=V.Lerp(rope[i-1],rope[i],j/4f)-(Fairlead-V.UnitY*.07f);
+                    if(MathF.Abs(p.X)<.15f)roller=Math.Min(roller,MathF.Sqrt(p.Y*p.Y+p.Z*p.Z));
+                }
                 before[i]=rope[i];
             }
             ropeGap=Math.Max(ropeGap,near);
@@ -62,8 +67,8 @@ static class CrewChecks
             }
         }
         Console.WriteLine($"Crew 7201 samples | longest half arm {maxArm:F5} leg {maxLeg:F5} m | joint/grip error {maxGap:F7} m | peak hand step {maxStep:F4} m");
-        Console.WriteLine($"Rope {paid/60:F3} m/s | farthest from the drawing hand {ropeGap:F4} m | peak step {ropeStep:F4} m");
-        if(!(ropeGap<.05f && ropeStep<.02f))throw new Exception("Mac's rope leaves his hand or jumps");
+        Console.WriteLine($"Rope {paid/60:F3} m/s | farthest from the drawing hand {ropeGap:F4} m | peak step {ropeStep:F4} m | nearest to the roller's axis {roller:F4} m");
+        if(!(ropeGap<.05f && ropeStep<.02f && roller>.078f && roller<.095f)) // .055 roller and .027 rope.throw new Exception("Mac's rope leaves his hand, jumps, or misses the roller");
         if(!(maxGap<.00001f && maxArm<.354f && maxLeg<.4f && maxStep<.035f))
             throw new Exception("Dock rig out of bounds");
     }
