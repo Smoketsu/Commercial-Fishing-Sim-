@@ -11,6 +11,7 @@ namespace Minnow
     public sealed class SoundingView : CoastView
     {
         public const float Sight=16000; // How far the camera must see to show the mountains, metres.
+        public const int Models=5;       // Detailed models that SoundingBuilder puts on the docks.
         const float Slice=.004f;         // Longest to work on a coast ahead of time in one frame, seconds. One big piece can take longer.
         static SoundingView ready;       // The coast from the moment somebody asked for it. Hidden until the first visit.
         static Task<List<Shard>> drawing; // The shapes being worked out on another thread. Null until asked for, and again once a coast has them.
@@ -18,6 +19,14 @@ namespace Minnow
         IEnumerator<bool> steps;         // Builds one mesh or wall for each step.
         bool built;                      // All steps are done.
         public static bool Ready=>ready && ready.built; // The coast is complete, so sailing there does not wait for it.
+        // Whether a prefab of the detailed models, or its copy on show, has them all with their shapes. gear: that object.
+        public static bool Whole(GameObject gear)
+        {
+            if(!gear || gear.transform.childCount!=Models)return false;
+            foreach(Transform model in gear.transform)
+                if(!System.Array.Exists(model.GetComponentsInChildren<MeshFilter>(true),shape=>shape.sharedMesh && shape.GetComponent<MeshRenderer>()))return false;
+            return true;
+        }
         // Starts working the shapes out, which needs no textures. Safe to call again.
         public static void Prepare(){if(!ready)drawing??=Task.Run(Draw);}
         // Drops whatever was made ready or shown, so that the next game starts afresh.
@@ -99,7 +108,7 @@ namespace Minnow
                 yield return true;
             }
             shapes=null;
-            if(gear){Instantiate(gear,under,false);yield return true;}
+            if(gear){Instantiate(gear,under,false).name="Detailed models";yield return true;}
             foreach(var shore in SoundingWater.Land){Wall(shore,2.6f);yield return true;}
             foreach(var dock in SoundingWater.Docks){Wall(dock,.55f);yield return true;} // Just under the planks.
             foreach(var row in SoundingWater.Floats){Wall(row,.55f);yield return true;}
