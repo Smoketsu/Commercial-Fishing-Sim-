@@ -27,22 +27,31 @@ namespace Minnow
             model=view.AddGear("TunaRod",Root,Vector3.zero);
             spool=model.Find("Spool");crank=model.Find("Crank");
             for(int k=0;k<thread.Length;k++)thread[k]=NetRigView.Part(Root,PrimitiveType.Cylinder,line,Vector3.zero,Vector3.one);
-            var filter=model.GetComponent<MeshFilter>();
-            if(!filter || !filter.sharedMesh.isReadable)return;  // It stays straight.
-            blank=new Transform[Joints];
+            var joints=new Transform[Joints];
             var bones=new Transform[Joints+1];                  // The stiff lower part, then the joints.
             bones[0]=model;
-            for(int k=0;k<Joints;k++)bones[k+1]=blank[k]=NetRigView.Group(k==0?model:blank[k-1],"Blank"+k,Vector3.forward*(k==0?Fore:Step));
+            for(int k=0;k<Joints;k++)bones[k+1]=joints[k]=NetRigView.Group(k==0?model:joints[k-1],"Blank"+k,Vector3.forward*(k==0?Fore:Step));
+            // Whole numbers lie halfway between two joints, so the bend is spread over both sides of each joint.
+            if(Skin(model,bones,ref bent,z=>(z-Fore)/Step+.5f,new Bounds(new Vector3(0,-.2f,.3f),new Vector3(.4f,1.6f,2))))blank=joints; // Otherwise it stays straight.
+        }
+        /// <summary>
+        /// Makes a stiff model follow bones. False when its mesh cannot be read. model: a copy of the model, with one mesh. bones: at least two, in their places on the model as it is.
+        /// bent: the mesh that follows them, made at the first call. The caller destroys it. bone: which bone a point follows, from its z on the model, with a fraction between two.
+        /// room: holds it however far it moves, in the model's metres.
+        /// </summary>
+        internal static bool Skin(Transform model,Transform[] bones,ref Mesh bent,System.Func<float,float> bone,Bounds room)
+        {
+            var filter=model.GetComponent<MeshFilter>();
+            if(!filter || !filter.sharedMesh.isReadable)return false;
             if(!bent)
             {
-                bent=Object.Instantiate(filter.sharedMesh);bent.name="Bending tuna rod";
+                bent=Object.Instantiate(filter.sharedMesh);bent.name="Bending "+model.name;
                 var points=bent.vertices;
                 var weights=new BoneWeight[points.Length];
                 for(int i=0;i<points.Length;i++)
                 {
-                    // Bone it follows, with a fraction: whole numbers lie halfway between two joints, so the bend is spread over both sides of each joint.
-                    float along=Mathf.Clamp((points[i].z-Fore)/Step+.5f,0,Joints);
-                    int low=Mathf.Min((int)along,Joints-1);
+                    float along=Mathf.Clamp(bone(points[i].z),0,bones.Length-1);
+                    int low=Mathf.Min((int)along,bones.Length-2);
                     weights[i]=new BoneWeight{boneIndex0=low,weight0=1-(along-low),boneIndex1=low+1,weight1=along-low};
                 }
                 bent.boneWeights=weights;
@@ -51,9 +60,10 @@ namespace Minnow
                 bent.bindposes=poses;
             }
             var stiff=model.GetComponent<MeshRenderer>();stiff.enabled=false;
-            var skin=NetRigView.Group(model,"Bending rod",Vector3.zero).gameObject.AddComponent<SkinnedMeshRenderer>();
+            var skin=NetRigView.Group(model,"Skin",Vector3.zero).gameObject.AddComponent<SkinnedMeshRenderer>();
             skin.sharedMesh=bent;skin.bones=bones;skin.rootBone=model;skin.sharedMaterials=stiff.sharedMaterials;
-            skin.localBounds=new Bounds(new Vector3(0,-.2f,.3f),new Vector3(.4f,1.6f,2)); // Holds it however far it bends.
+            skin.localBounds=room;
+            return true;
         }
         // A place on the straight rod, on the bent one. at: metres from the origin. Gives world metres.
         Vector3 On(Vector3 at)

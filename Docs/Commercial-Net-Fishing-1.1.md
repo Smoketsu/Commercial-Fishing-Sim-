@@ -14,7 +14,7 @@ This branch now includes runtime code under Assets/Minnow. Start with the port w
 
 1. Use the current branch in an isolated Unity 6 HDRP project. Update Assets/Minnow including metadata, wait for compilation and regenerate **Minnow → 1 Generate and open Sea Trial**. Keep water script interactions enabled. Build the Windows clients from that same generation. No inspector wiring is required.
 2. Run Edit Mode and Play Mode including **NetDeploymentSmoke.HostRigFeedsRealWaterAndStops**. The test places a host at the controls, advances the production solver with synthetic input and actual scene water, checks the visible mesh and verifies the stop. The manual pass below exercises input, reach and networking.
-3. Select **Practice / Host net rig**. Guests enter the host IPv4 address and port and select **Join net rig**. These two buttons select protocol 422. The standard Host company, Join crew and rod practice paths keep their original protocol and deck. The rig is created at run time under the display hull as **Port net station**.
+3. Select **Practice / Host net rig**. Guests enter the host IPv4 address and port and select **Join net rig**. These two buttons select protocol 444. The standard Host company, Join crew and rod practice paths keep their original protocol and deck. The rig is created at run time under the display hull as **Port net station**.
 4. Start with a skipper and a deckhand. The skipper takes the helm and steers manually at roughly 4–5 kn. The deckhand walks aft to port, stands just inboard of the winch around local X −0.78, Z −4.12 and looks down at the striped gold lever. Use the normal F3 overlay to inspect local position.
 
 | Input | Expected behavior |

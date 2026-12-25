@@ -28,8 +28,7 @@ namespace Minnow
         public int Cents(int tick)
         {
             if(CommercialHold.Live(Kind))return Ice<0?Fresh:Fresh/2;
-            int age=(Ice<0?tick:Ice)-Air;
-            return Fresh*(age>=24000?50:age>=12000?80:100)/100;
+            return Fresh*FishMark.Percent(FishMark.GradeAt(Air,Ice,tick))/100;
         }
         internal bool Valid(int tick,int slots)
         {

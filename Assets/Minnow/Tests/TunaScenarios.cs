@@ -11,24 +11,31 @@ namespace Minnow
         // A crew over a tuna ground with the gear aboard. Every script reads only what a guest is sent.
         sealed class TunaBoat
         {
-            public readonly Watch W=new Watch();
+            public readonly Watch W;
             public readonly TunaRig Rig;
+            public readonly PathBoat Real;                    // Moves the boat with her own throttle and rudder. Null when Go does.
             public V At,Go;                                   // Where the boat is, and how she moves, world metres a second.
             public float Heading;                             // Degrees.
             public readonly Command[] Keys=new Command[6];
             public readonly int[] Walk=new int[6];            // Ticks each script still walks.
             public int Tick;
             public Action<TunaBoat> Script;                   // Runs before every tick when set.
-            public Frame Hull=>new Frame(At,System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitY,Heading*.017453293f),Go,V.Zero,At);
+            public Frame Hull=>Real!=null?Real.Hull:new Frame(At,System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitY,Heading*.017453293f),Go,V.Zero,At);
             public TunaState Seen=>TunaState.Read(TunaState.From(Rig,W,Hull,Tick,0).Write());
             public int Crew=>W.Crew.Count(s=>s.Id!=0);
             public TunaBoat(int crew,int seed=83)
             {
+                W=new Watch();
                 for(ulong id=1;id<=(ulong)crew;id++)W.Join(id);
                 Check(W.FitTuna(true) && W.Fitted==RailKit.Tuna,"gear fits");
                 W.EnableGrounds(seed);W.IceOpen=true;
                 At=W.Grounds.Groups.First(g=>g.Species==TunaGround.Kind).Center+new V(8,.8f,0);
                 Rig=new TunaRig(W);for(int i=0;i<6;i++)Stand(i,new V(0,0,-2+.5f*i));Run(1);
+            }
+            // One player on a boat that steers herself.
+            public TunaBoat(PathBoat real)
+            {
+                Real=real;W=real.W;Check(W.FitTuna(true),"gear fits");W.EnableGrounds(83);W.IceOpen=true;Rig=new TunaRig(W);Stand(0,new V(0,0,-2));
             }
             public void Run(int ticks)
             {
@@ -36,7 +43,9 @@ namespace Minnow
                 {
                     Tick++;Script?.Invoke(this);
                     for(int i=0;i<6;i++)Keys[i].Seq=Tick;
-                    At+=Go*Motor.Dt;W.Tick(Keys,Hull,Hull,sea);Rig.Step(Hull,Keys,sea);
+                    if(Real!=null){Real.Keys=Keys[0];Real.Step();At=Real.Hull.Origin;}
+                    else {At+=Go*Motor.Dt;W.Tick(Keys,Hull,Hull,sea);}
+                    Rig.Step(Hull,Keys,sea);
                 }
             }
             public void Until(Func<bool> done,int limit,string what){for(int i=0;i<limit && !done();i++)Run(1);Check(done(),what);}
@@ -297,6 +306,13 @@ namespace Minnow
                 }
                 byte[] data=TunaState.From(b.Rig,b.W,b.Hull,5,6).Write();var back=TunaState.Read(data);
                 Check(data.Length==TunaState.Bytes && back.Write().SequenceEqual(data) && back.Tick==5 && back.Sea==6,"a packet survives the trip");
+            }
+            // The other line wears the hooked one until the harpoon holds, so the tip asks to clear it that long.
+            foreach(var stage in new[]{TunaStage.Fight,TunaStage.Circle,TunaStage.Side,TunaStage.Dart})
+            {
+                var s=new TunaState{Stage=stage,Corner=0};s.Use[1]=RodUse.Soak;
+                string tip=TunaGuide.Step(s,0,false,0,false);
+                Check(tip=="Clear the other line"==stage<TunaStage.Dart,stage+": "+tip);
             }
             // The orders at the fish come only where it is in view.
             foreach(float x in new[]{1.5f,1.88f})               // Metres from the middle of the boat: too far in, and at the rail.

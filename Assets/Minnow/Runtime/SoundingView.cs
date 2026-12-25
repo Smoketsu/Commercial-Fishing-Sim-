@@ -11,6 +11,7 @@ namespace Minnow
     public sealed class SoundingView : CoastView
     {
         public const float Sight=16000; // How far the camera must see to show the mountains, metres.
+        public const int Models=35;      // Detailed models that SoundingBuilder puts on the docks.
         const float Slice=.004f;         // Longest to work on a coast ahead of time in one frame, seconds. One big piece can take longer.
         static SoundingView ready;       // The coast from the moment somebody asked for it. Hidden until the first visit.
         static Task<List<Shard>> drawing; // The shapes being worked out on another thread. Null until asked for, and again once a coast has them.
@@ -18,6 +19,14 @@ namespace Minnow
         IEnumerator<bool> steps;         // Builds one mesh or wall for each step.
         bool built;                      // All steps are done.
         public static bool Ready=>ready && ready.built; // The coast is complete, so sailing there does not wait for it.
+        // Whether a prefab of the detailed models, or its copy on show, has them all with their shapes. gear: that object.
+        public static bool Whole(GameObject gear)
+        {
+            if(!gear || gear.transform.childCount!=Models)return false;
+            foreach(Transform model in gear.transform)
+                if(!System.Array.Exists(model.GetComponentsInChildren<MeshFilter>(true),shape=>shape.sharedMesh && shape.GetComponent<MeshRenderer>()))return false;
+            return true;
+        }
         // Starts working the shapes out, which needs no textures. Safe to call again.
         public static void Prepare(){if(!ready)drawing??=Task.Run(Draw);}
         // Drops whatever was made ready or shown, so that the next game starts afresh.
@@ -27,15 +36,16 @@ namespace Minnow
             if(coast){coast.gameObject.SetActive(false);Destroy(coast.gameObject);}
         }
         // Starts building the coast out of sight, a little each frame, so a crew likely to come here does not wait for it. Safe to call again.
-        // surfaces: as in Visit.
-        public static void Prepare(Material[] surfaces)
+        // surfaces, gear: as in Visit.
+        public static void Prepare(Material[] surfaces,GameObject gear)
         {
-            if(!ready)ready=Raise<SoundingView>("The Sounding",view=>view.Begin(surfaces));
+            if(!ready)ready=Raise<SoundingView>("The Sounding",view=>view.Begin(surfaces,gear));
         }
         // surfaces: one material for each of SoundingArt.Surfaces and then SoundingLand.Surfaces. Null in scenes generated before there were any.
-        public static SoundingView Visit(Material[] surfaces)
+        // gear: the detailed models on the docks, a prefab in world metres. Null as well.
+        public static SoundingView Visit(Material[] surfaces,GameObject gear)
         {
-            Prepare(surfaces);var view=ready;
+            Prepare(surfaces,gear);var view=ready;
             float from=Time.realtimeSinceStartup;int left=0; // When the wait began, seconds, and the steps nobody had done yet.
             while(view.Next())left++; // Waits here if nobody asked early enough.
             float done=Time.realtimeSinceStartup;            // When the coast was complete, seconds.
@@ -43,11 +53,11 @@ namespace Minnow
             if(Debug.isDebugBuild)Debug.Log($"[SOUNDING] {left} steps left at arrival took {done-from:0.00} s, showing the coast {Time.realtimeSinceStartup-done:0.00} s");
             return view;
         }
-        void Begin(Material[] surfaces)
+        void Begin(Material[] surfaces,GameObject gear)
         {
             under=new GameObject("Scenery").transform;under.SetParent(transform,false);under.gameObject.SetActive(false);
             Paint(SoundingArt.Lamp);
-            Prepare();shapes=drawing;drawing=null;steps=Build(surfaces);
+            Prepare();shapes=drawing;drawing=null;steps=Build(surfaces,gear);
             StartCoroutine(Ahead());
         }
         IEnumerator Ahead()
@@ -89,7 +99,7 @@ namespace Minnow
             }
             return made;
         }
-        IEnumerator<bool> Build(Material[] surfaces)
+        IEnumerator<bool> Build(Material[] surfaces,GameObject gear)
         {
             var names=new List<string>(SoundingArt.Surfaces);names.AddRange(SoundingLand.Surfaces); // In the order of surfaces.
             foreach(var part in shapes.Result)
@@ -98,6 +108,7 @@ namespace Minnow
                 yield return true;
             }
             shapes=null;
+            if(gear){Instantiate(gear,under,false).name="Detailed models";yield return true;}
             foreach(var shore in SoundingWater.Land){Wall(shore,2.6f);yield return true;}
             foreach(var dock in SoundingWater.Docks){Wall(dock,.55f);yield return true;} // Just under the planks.
             foreach(var row in SoundingWater.Floats){Wall(row,.55f);yield return true;}

@@ -71,7 +71,7 @@ namespace Minnow.Editor
             CoastKit(RegionId.BellBank,BellSurfaceBake.Build(),null,BellBuilder.Pier()); // Textures of Bell Bank's gear and coast, and the front of her pier.
             trial.needleSurfaces=BellSurfaceBake.Needle(); // Needle Sound's textures.
             CoastKit(RegionId.WhiteShelf,ShelfSurfaceBake.Build(),ShelfSurfaceBake.Scans()); // The White Shelf's textures, and the shapes of its scanned rock.
-            CoastKit(RegionId.TheSounding,BellSurfaceBake.Sounding(),null); // The Sounding's textures.
+            CoastKit(RegionId.TheSounding,BellSurfaceBake.Sounding(),null,SoundingBuilder.Gear()); // The Sounding's textures and detailed models.
             trial.iceSurfaces=BellSurfaceBake.Ice();trial.icePier=IceBuilder.Pier(); // Ice Strait's textures, and the gear on her pier.
 
             var prefab=new GameObject("CrewPeer");

@@ -287,7 +287,7 @@ namespace Minnow
                         Doing="Taking the rod";if(Go(ref cmd,Deck.Casting(s.Socket)))Ask(TunaAct.Rod,s.Socket);return;
                     }
                     Doing="Fighting a tuna";cmd.Yaw=s.Corner==0?-90:90;
-                    if(seq%12!=0)return;
+                    if(seq%10!=0)return;                  // Almost as fast as the reel counts turns, see TunaRig.TurnGap.
                     if(s.Stage==TunaStage.Circle){if(s.Lifting)Press(ref cmd,Buttons.Reel);}
                     else if(s.Running && !s.Light && s.Strain>1 || !s.Running && s.Light || s.Running && s.Light && s.Strength<.7f)Press(ref cmd,Buttons.Ease);
                     else if(!s.Running || s.Loose)Press(ref cmd,Buttons.Reel);

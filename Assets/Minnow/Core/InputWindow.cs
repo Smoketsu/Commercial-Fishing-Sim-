@@ -4,14 +4,19 @@ namespace Minnow
     // Receive up to three overlapping commands per packet. Consume at most one per physics step.
     public sealed class InputWindow
     {
-        readonly Command[] buffer=new Command[64];
-        int highest, used, silent;
-        Command last;
+        readonly Command[] buffer=new Command[64]; // Moves that came, each at its number modulo 64.
+        const long Ahead=128;   // Numbers past the newest one that still count as the next moves.
+        const int Patience=5;   // Steps, a tenth of a second, to repeat the last move when none has come. Then the player stands still.
+        int highest;            // Newest number accepted.
+        int used;               // Number of the move played last.
+        int silent;             // Steps in a row without a new move.
+        Command last;           // The move played last.
         public void Push(Command c)
         {
-            // The client keeps numbering moves while packets are lost. Allow one
-            // additional sequence per silent host step, never extra simulation steps.
-            if (!c.Valid || c.Seq<=used || (long)c.Seq>highest+128L+silent) return;
+            // A number far ahead of the rest is a stray while this player is being heard. After Patience steps without a move it is where
+            // they are now: they keep counting while packets are lost, or while this game stands still and counts no steps itself.
+            // Skipping ahead gives nobody extra moves, because Take still plays one a step.
+            if (!c.Valid || c.Seq<=used || silent<=Patience && c.Seq>highest+Ahead) return;
             highest=Math.Max(highest,c.Seq);
             buffer[c.Seq%64]=c;
         }
@@ -19,7 +24,7 @@ namespace Minnow
         {
             if (highest==used)
             {
-                if (++silent>5) return new Command{Yaw=last.Yaw,Pitch=last.Pitch,HandYaw=last.HandYaw,HandPitch=last.HandPitch,Drawn=last.Drawn};
+                if (++silent>Patience) return new Command{Yaw=last.Yaw,Pitch=last.Pitch,HandYaw=last.HandYaw,HandPitch=last.HandPitch,Drawn=last.Drawn};
                 var repeated=last; repeated.Keys &= ~Buttons.Jump; return repeated;
             }
             silent=0;

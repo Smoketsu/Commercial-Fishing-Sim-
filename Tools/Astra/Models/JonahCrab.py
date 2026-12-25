@@ -504,9 +504,9 @@ for side in (-1, 1):
                         rough=0.407, high=0.21, grain=0.61, mud=0.13)
 
         loft([
-            ((side * 3.8, y, 10.4), 4.4, 1.45, 0.00),
-            ((side * w * 0.68, y + 0.5, 10.3), 6.92, 2.41, 0.50),
-            ((side * (w + 6.0), y + 1.6, 13.0), 5.1, 1.89, 1.00),
+            ((side * 5.6, y, 9.5), 5.0, 1.75, 0.00),
+            ((side * w * 0.68, y + 0.5, 9.3 + 0.6 * (i == 0)), 6.55, 2.41, 0.50),
+            ((side * (w + 6.0), y + 1.6, 12.0), 5.6, 2.1, 1.00),
         ], 6, plate_paint, axis=(side, 0, 0))
 
 
@@ -1326,6 +1326,18 @@ stain = times(stain, grain, 5)
 color = mix_color(color, (0.261, 0.099, 0.028),
                   times(stain, 0.36, 6), 16, "Faint ventral staining")
 
+# Sternites: brown sutures between the plates and a finely pitted, slightly warmer cuticle.
+below = times(neutral, invert(smooth(Z, 15.0, 19.0, 2), 3), 4)
+sideways = absolute(X, 1)
+suture = None                             # 1 in the seams between the breast plates
+for seam_y in (-27.4, -14.0, -0.8, 12.6, 25.0):
+    line = add(absolute(sub(sub(Y, times(sideways, 0.035, 1), 1), seam_y, 2), 3), times(sub(mottle, 0.5, 1), 0.9, 2), 4)
+    line = invert(smooth(line, 0.15, 1.35, 5), 6)
+    suture = line if suture is None else maximum_of(suture, line, 7)
+suture = times(times(suture, smooth(sideways, 4.0, 8.0, 2), 8), below, 9)
+color = mix_color(color, (0.44, 0.27, 0.13), times(times(below, smooth(patch, 0.36, 0.70, 3), 4), 0.45, 5), 16, "Warm blotches below")
+color = mix_color(color, (0.150, 0.070, 0.026), times(suture, 0.72, 10), 16, "Brown sutures below")
+
 mud_mask = times(mud, smooth(mottle, 0.218, 0.695, 2), 3)
 mud_mask = times(mud_mask, add(0.60, times(patch, 0.75, 3), 4), 5)
 color = mix_color(color, (0.056, 0.039, 0.017),
@@ -1391,6 +1403,7 @@ height = add(height, times(setae, 0.34, 7), 10)
 height = sub(height, times(scar, 0.34, 9), 11)
 height = sub(height, times(scuff, 0.17, 8), 12)
 height = times(height, grain, 13)
+height = sub(height, times(suture, 1.1, 12), 14)
 
 bump = node("ShaderNodeBump", "Uneven granular exoskeleton", 22)
 put(bump.inputs["Strength"], 0.79)

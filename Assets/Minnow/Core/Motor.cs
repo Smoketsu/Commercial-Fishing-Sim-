@@ -180,6 +180,10 @@ namespace Minnow
             V to = now.Local(s.Pos+s.Velocity*Dt);
             int steps = Math.Clamp((int)MathF.Ceiling(V.Distance(from,to)/.07f),1,128);
             V step = (to-from)/steps;
+            const float skin=.002f; // Metres. Rounding between world and deck can put feet that touch something just inside it, where no way is open. This frees them.
+            if (Obstructed(from,s.Height,cargo,rig))
+                foreach(var way in new[]{V.UnitY,V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ})
+                    if (!Obstructed(from+way*skin,s.Height,cargo,rig)) {from+=way*skin;break;}
             V p = from;
             for (int i=0;i<steps;i++)
             {
@@ -202,7 +206,7 @@ namespace Minnow
                         if (FindFooting(ref safe,cargo,rig)) { Land(ref s,safe,now); return; }
                         // The sealed forepeak is not a walkable platform. Clear its outside edge
                         // even when a vertical throw arrives with no horizontal velocity.
-                        if(p.Z>Deck.Pick(5.5f,5.66f,16))
+                        if(p.Z>Deck.Pick(5.5f,5.66f,15))
                         {
                             p.Z=Deck.Pick(7.8f,9.9f,18);
                             s.Velocity=now.At(now.World(p))+now.Direction(V.UnitZ);

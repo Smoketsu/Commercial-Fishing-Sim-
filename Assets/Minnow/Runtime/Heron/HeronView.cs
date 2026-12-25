@@ -69,6 +69,7 @@ namespace Minnow.Heron
                 obj.transform.localPosition=offset;
                 obj.AddComponent<MeshFilter>().sharedMesh=mesh;
                 obj.AddComponent<MeshRenderer>().sharedMaterial=paint;
+                if(detailed && HeronFit.Gone(name))obj.SetActive(false);
                 parts.Add(name,obj.transform);
             }
             HeronSuit.Reserve(colors);palette.SetPixels32(colors);palette.Apply(false,true);
@@ -161,6 +162,25 @@ namespace Minnow.Heron
             }
             foreach(var fill in bridge)fill.intensity=on?8400:720;
             foreach(var lamp in work)lamp.intensity=on?14500:640;
+            Glass(on?(Color?)null:new Color(1,.26f,.08f).linear*900,"HeronHold","HeronEngine"); // The emergency light's red.
+        }
+        // Gives the lamp glass of detailed models another glow. nits: its linear colour times its brightness, or null for the material's own. ids: the models.
+        void Glass(Color? nits,params string[] ids)
+        {
+            var look=new MaterialPropertyBlock();
+            if(nits.HasValue)look.SetVector("_EmissiveColor",nits.Value); // SetColor would convert the bright linear colour once more.
+            foreach(string id in ids){
+                var model=deck.Find(id);      // Null in an older scene.
+                if(model)foreach(var part in model.GetComponentsInChildren<Renderer>(true))part.SetPropertyBlock(nits.HasValue?look:null);
+            }
+        }
+        bool? decklit;                        // Whether the glass of the deck lamps glows. Null before the first call.
+        // Lights the glass of the detailed deck lamps, or darkens it while the deck light is off. The mast's lanterns always glow.
+        public void DeckLamps(bool on)
+        {
+            if(decklit==on)return;
+            decklit=on;
+            Glass(on?(Color?)null:Color.black,"HeronWheelhouse","HeronGantry");
         }
         readonly bool fitted;                 // Drawn on the main game's hull.
         readonly bool detailed;               // HeronFit will put detailed fittings aboard, so leave out the plain ones.
@@ -233,6 +253,7 @@ namespace Minnow.Heron
         }
         public System.Func<Vector3,float> SeaLevel; // Height of the drawn sea at a world point. Null in the practice scene.
         public System.Func<string,Transform,Vector3,float,Transform> AddGear; // Copies a detailed model, see ShipView. Null in the practice scene.
+        public FishSights Fish; // Where the fish it draws are listed. Null in the practice scene.
         TrawlView trawl;                      // Built when a boat with a trawl is first drawn. The practice scene has none.
         void Gear(HeronWatch w)
         {
@@ -260,7 +281,7 @@ namespace Minnow.Heron
             net.localScale=Vector3.one*(w.NetPhase==1?1-w.NetTime/shoot:w.NetPhase==3?w.NetTime/haul:1);
             bool raw=w.Raw>0&&!(w.Trawl!=null&&w.Trawl.Table.Busy); // Fish waits on the sorting table. TrawlView draws shrimp there.
             Set(parts["shoal"],raw?-2.38f:-2.08f,1.008f,raw?5.17f:w.Sorted>0?6.67f:8.17f);
-            Visible("shoal",raw||w.Sorted+w.Cut>0&&!(w.Trawl!=null&&w.Trawl.ShrimpNext)); // TrawlView draws shrimp on the benches too.
+            Visible("shoal",(w.Trawl==null||w.Trawl.Bench.Count==0||w.Trawl.BenchKind==(MarketFish)(byte)ShrimpGround.Kind)&&(raw||w.Sorted+w.Cut>0&&!(w.Trawl!=null&&w.Trawl.ShrimpNext))); // TrawlView draws the real fish and the shrimp of a box.
             bool stop=w.Locked||w.Damage||w.Fault!=0||!w.Power;
             Visible("light0",stop);Visible("light1",!stop&&!w.CanFeed);Visible("light2",w.CanFeed);
             Visible("slot0",w.Waiting>0);Visible("slot1",w.Waiting>1);
@@ -306,7 +327,7 @@ namespace Minnow.Heron
             Power(w.Power);
             Gear(w);Cargo(w);
             if(w.Trawl!=null){
-                trawl??=new TrawlView(deck,paint,AddGear);
+                trawl??=new TrawlView(deck,paint,AddGear,Fish);
                 trawl.Show(w,me,yaw,pitch,SeaLevel);
             }
             if(me<0||!w.Crew[me].Active) // Off the deck the loop below never reaches the arms.

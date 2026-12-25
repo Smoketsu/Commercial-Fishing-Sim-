@@ -1,9 +1,10 @@
-"""Make the light king crab, Jonah crab, squid or live mackerel for full baskets from the finished detailed one. Free: Astra is not asked.
+"""Make the light king crab, Jonah crab, squid, live mackerel or other whole fish for full baskets from the finished detailed one. Free: Astra is not asked.
 
     python Tools/Astra/far_king_crab.py KingCrab-folder KingCrabFar-folder      (needs `pip install bpy`)
     python Tools/Astra/far_king_crab.py JonahCrab-folder JonahCrabFar-folder
     python Tools/Astra/far_king_crab.py Squid-folder SquidFar-folder
     python Tools/Astra/far_king_crab.py LiveMackerel-folder LiveMackerelFar-folder
+    python Tools/Astra/far_king_crab.py Pollock-folder PollockFar-folder        (also AlaskaPollock, Sockeye, Bluefin)
 
 Every piece (shell, leg, claw ...) is simplified by itself, the biggest thorns come back as three-sided points,
 tiny pieces are left out, and the detailed animal's look is baked onto one small texture.
@@ -15,6 +16,7 @@ import bpy                    # first: bmesh and mathutils only exist once bpy i
 import bmesh
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).parent))
 from build import MOVING, detach, finish, photograph, save, unwrap
@@ -24,7 +26,8 @@ NAME = OUT.name
 SQUID = NAME == "SquidFar"
 JONAH = NAME == "JonahCrabFar"                            # smooth: no thorns, and its belly stays
 MACKEREL = NAME == "LiveMackerelFar"                  # built from a few rings instead, because its tail must bend
-SIZE, BUDGET = (512, 400) if SQUID or MACKEREL else (1024, 1500)
+FISH = NAME in ("PollockFar", "AlaskaPollockFar", "SockeyeFar", "BluefinFar")    # one piece, measured from the detailed fish
+SIZE, BUDGET = (512, 560) if FISH else (512, 400) if SQUID or MACKEREL else (1024, 1500)
 # Triangles a piece may keep, by its triangles in the detailed crab: (at least this many, keep). Smaller pieces go,
 SHARE = ((2000, 300), (600, 112), (500, 92), (90, 20), (84, 14), (70, 12), (50, 10), (40, 0), (31, 8))
 if SQUID:
@@ -134,8 +137,148 @@ def light_mackerel(mesh, sides=10):
     return {"Peduncle": Vector((0, .239, 0)), "Fork": Vector((0, .340, 0))}
 
 
+def light_fish(mesh, detailed, rings=17, sides=8):
+    """Fill mesh with a light copy of a whole fish lying nose first along +Y: body rings and flat two-sided fins, all measured."""
+    p = np.array([v.co for v in detailed.verts])
+    length = p[:, 1].max()
+    points, faces, loose, left = [], [], [], set(detailed.verts)
+    while left:                                              # the body, each fin and each eye are loose pieces
+        todo = [left.pop()]
+        piece = set(todo)
+        while todo:
+            more = {e.other_vert(v) for v in [todo.pop()] for e in v.link_edges} - piece
+            piece |= more
+            todo += more
+        left -= piece
+        loose.append(piece)
+    trunk = max(loose, key=lambda c: np.prod(np.ptp([v.co for v in c], 0)))
+    tail = [c for c in loose if c is not trunk and max(v.co.y for v in c) > .97 * length and np.ptp([v.co.z for v in c]) > .1 * length]
+    if tail:                                                 # a tail made as its own piece still belongs to the body
+        loose = [c for c in loose if c is not trunk and c not in tail]
+        trunk = trunk.union(*tail)
+        loose.append(trunk)
+    number = {v: i for i, v in enumerate(trunk)}             # the body alone: fin roots buried in it do not count
+    bare = BVHTree.FromPolygons([v.co for v in trunk], [[number[v] for v in f.verts] for f in detailed.faces if f.verts[0] in number])
+    print("Far: loose pieces", sorted((len(c) for c in loose), reverse=True))
+
+    def point(x, y, z):
+        points.append((x, y, z))
+        return len(points) - 1
+
+    def reach(y, a):                                         # from the middle line out to the skin, the first thing met
+        hit = bare.ray_cast(Vector((0, y, 0)), Vector((np.sin(a), 0, np.cos(a))))[0]
+        return float(np.hypot(hit.x, hit.z)) if hit else 0.0
+
+    def thick(q):                                            # half the thickness of the tail here: more at its fleshy root
+        hit = bare.ray_cast(Vector((1, q[1], q[2])), Vector((-1, 0, 0)))[0] if q[1] >= stem - .02 * length and abs(q[0]) < 1e-9 else None
+        return min(hit.x, length * .02) * float(np.clip((fork - q[1]) / (fork - stem), 0, 1)) if hit else 0      # closed at the fork
+
+    def sheet(columns):                                       # columns of (lower, upper) corners, seen from both sides
+        for (a, b), (c, d) in zip(columns, columns[1:]):
+            flat = [np.array(q, float) for q in (a, c, d, b)]
+            out = np.cross(flat[2] - flat[0], flat[3] - flat[1])
+            out *= length * .0003 / max(np.linalg.norm(out), 1e-12)          # a hair apart, for a one-sided material
+            for sign, order in ((1, flat), (-1, flat[::-1])):
+                k = [point(*(q + out * sign * max(1, thick(q) / (length * .0003)))) for q in order]
+                # Both sides are cut along the same diagonal, or they would cross.
+                faces.extend([[k[0], k[1], k[2]], [k[0], k[2], k[3]]] if sign > 0 else [[k[0], k[1], k[3]], [k[1], k[2], k[3]]])
+
+    def tall(y):                                             # height of the outline here, seen from the side
+        z = [z for z in np.linspace(-.12, .12, 241) * length if bare.ray_cast(Vector((1, y, z)), Vector((-1, 0, 0)))[0]]
+        return max(z) - min(z) if z else length
+
+    # Body: rings closer together at the head and the tail root.
+    fork = next(y for y in np.linspace(.97, .7, 200) * length if bare.ray_cast(Vector((1, y, 0)), Vector((-1, 0, 0)))[0])
+    stem = min(np.linspace(.72 * length, fork - .02 * length, 60), key=tall)      # thinnest place
+    at = [length * .012 + (stem - length * .012) * t for t in np.linspace(0, 1, rings) ** 1.15]
+    angles = [2 * np.pi * i / sides for i in range(sides)]
+    body = []
+    for y in at:
+        out = [reach(y, a) for a in angles]
+        middle = float(np.median(out))
+        out = [min(max(o, middle * .4), middle * 2.2) for o in out]
+        body.append([point(o * np.sin(a), y, o * np.cos(a)) for o, a in zip(out, angles)])
+    nose, end = point(0, 0, 0), point(0, min(stem + length * .03, fork), 0)
+    for i in range(sides):
+        j = (i + 1) % sides
+        faces.append([nose, body[0][j], body[0][i]])
+        faces.append([body[-1][i], body[-1][j], end])
+        for a, b in zip(body, body[1:]):
+            faces.append([a[i], a[j], b[j], b[i]])
+
+    # The tail: what sticks out above and below behind the thinnest place, read from the side.
+    def filled(y, z):
+        return bare.ray_cast(Vector((1, y, z)), Vector((-1, 0, 0)))[0] is not None
+
+    def edge(y, up):                                         # (inner, outer) height of the fin at this place, or nothing
+        far = max(abs(p[:, 2].max()), abs(p[:, 2].min()))
+        heights = [z for z in np.linspace(0, far * 1.01, 160) if filled(y, z * up)]
+        if not heights:
+            return None
+        inner = reach(y, 0 if up > 0 else np.pi) if y < stem - .02 * length else 0
+        step = far * 1.01 / 159
+        breaks = [b for a, b in zip(heights, heights[1:]) if b - a > step * 1.5]      # a swept-back tip hangs free of the back
+        inner = max(inner, heights[0], breaks[-1] if breaks else 0)
+        return (inner * .96, heights[-1]) if heights[-1] - inner > length * .006 else None
+
+    ys = np.linspace(stem - .012 * length, .9995 * length, 50)
+    for up in (1, -1):
+        run = []
+        for y in [*ys, None]:
+            e = edge(y, up) if y is not None else None
+            if e:
+                run.append((y, e))
+                continue
+            if len(run) > 1:                                 # keep only the corners the outline needs
+                keep = [0, len(run) - 1]
+                while len(keep) < 9:
+                    keep.sort()
+                    worst, where = length * .004, None
+                    for a, b in zip(keep, keep[1:]):
+                        for k in range(a + 1, b):
+                            t = (run[k][0] - run[a][0]) / (run[b][0] - run[a][0])
+                            off = max(abs(run[k][1][n] - run[a][1][n] * (1 - t) - run[b][1][n] * t) for n in (0, 1))
+                            if off > worst:
+                                worst, where = off, k
+                    if where is None:
+                        break
+                    keep.append(where)
+                sheet([((0, run[k][0], run[k][1][0] * up), (0, run[k][0], run[k][1][1] * up)) for k in sorted(keep)])
+            run = []
+
+    # Every other fin is its own piece: keep its shape, with far fewer triangles. A finlet becomes one flat blade.
+    for piece in loose:
+        q = np.array([v.co for v in piece])
+        off = np.hypot(q[:, 0], q[:, 2]) - [reach(y, np.arctan2(x, z)) for x, y, z in q]
+        if piece is trunk or off.max() < .005 * length:      # an eye lies in the skin: the picture shows it
+            continue
+        if len(q) < 60:
+            behind = q[:, 1] > q[:, 1].mean()
+            ring = [q[k] for k in (q[:, 1].argmin(), off.argmax(), q[:, 1].argmax(), np.where(behind, off, 9).argmin())]
+            wide = np.array([length * .0006, 0, 0])
+            one, two = ([point(*(a + wide * s)) for a in ring] for s in (1, -1))
+            if np.cross(ring[1] - ring[0], ring[2] - ring[0])[0] < 0:        # the first side looks to +X
+                one, two = two, one
+            faces += [one[:3], [one[0], *one[2:]], two[2::-1], [two[3], two[2], two[0]]]
+            continue
+        place = {v: k for k, v in enumerate(piece)}
+        data = bpy.data.meshes.new("Fin")
+        data.from_pydata([v.co for v in piece], [], [[place[v] for v in face.verts] for face in detailed.faces if face.verts[0] in place])
+        fin = bpy.data.objects.new("Fin", data)
+        bpy.context.scene.collection.objects.link(fin)
+        less = fin.modifiers.new("Less", "DECIMATE")
+        less.ratio = 20 / len(data.polygons)
+        small = fin.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        small.calc_loop_triangles()
+        corner = [point(*v.co) for v in small.vertices]
+        faces += [[corner[k] for k in t.vertices] for t in small.loop_triangles]
+        bpy.data.objects.remove(fin)
+    mesh.from_pydata([tuple(map(float, q)) for q in points], [], faces)
+    return {}
+
+
 pieces, seen = [], set()
-for v in () if MACKEREL else work.verts:
+for v in () if MACKEREL or FISH else work.verts:
     if v in seen:
         continue
     todo, piece = [v], []
@@ -193,6 +336,10 @@ if MACKEREL:
     whole = bpy.data.meshes.new("Part")
     pivots = light_mackerel(whole)
     low.from_mesh(whole)
+if FISH:
+    whole = bpy.data.meshes.new("Part")
+    light_fish(whole, work)
+    low.from_mesh(whole)
 for part in parts:
     low.from_mesh(part.evaluated_get(graph).to_mesh())
 bmesh.ops.triangulate(low, faces=low.faces)
@@ -208,12 +355,12 @@ for size, tip, out, _ in thorns[:fit]:
     top = low.verts.new(tip)
     for a, b in ((0, 1), (1, 2), (2, 0)):
         low.faces.new((foot[a], foot[b], top))
-if not SQUID and not MACKEREL:
+if not SQUID and not MACKEREL and not FISH:
     for v in low.verts:
         v.co.z = max(v.co.z, 0)
 for f in low.faces:
     f.smooth = True
-if SQUID or MACKEREL:                                      # thin fins and the free collar: no shading across their folds
+if SQUID or MACKEREL or FISH:                              # thin fins and the free collar: no shading across their folds
     low.normal_update()
     for e in low.edges:
         e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(0) < 1.0
@@ -247,6 +394,8 @@ blank.use_nodes = True
 mesh.materials.append(blank)
 target = blank.node_tree.nodes.new("ShaderNodeTexImage")
 blank.node_tree.nodes.active = target
+longest = max(high.dimensions)
+REACH = (longest * .013, longest * .027) if FISH else (.0035, .009) if SQUID or MACKEREL else (.005, .014)
 scene.render.engine, scene.cycles.device, scene.cycles.samples = "CYCLES", "CPU", 4
 high.select_set(True)
 maps = {}
@@ -266,12 +415,12 @@ for name, source, alpha in (("Colour", "Colour", False), ("Mask", "Mask", False)
     baked.colorspace_settings.name = "sRGB" if name == "Colour" else "Non-Color"
     target.image = baked
     bpy.ops.object.bake(type="NORMAL" if name == "Normal" else "EMIT", use_selected_to_active=True,
-                        cage_extrusion=.0035 if SQUID or MACKEREL else .005, max_ray_distance=.009 if SQUID or MACKEREL else .014, margin=8)
+                        cage_extrusion=REACH[0], max_ray_distance=REACH[1], margin=8)
     pixels = np.empty(SIZE * SIZE * 4, np.float32)
     baked.pixels.foreach_get(pixels)
     maps[name] = pixels.reshape(SIZE, SIZE, 4)
 hit = (maps["Smooth"][..., 0] > .23) & ((not SQUID) | (maps["Colour"][..., :3].sum(2) > .06))                            # where pieces meet, some rays find nothing: fill from beside
-if MACKEREL:                                               # its eye is truly black, so go by gloss and shade, and drop half-missed edges too
+if MACKEREL or FISH:                                       # its eye is truly black, so go by gloss and shade, and drop half-missed edges too
     hit = (maps["Smooth"][..., 0] > .36) & (maps["Mask"][..., 1] > .12)
     for _ in range(2):
         hit = hit & np.roll(hit, 1, 0) & np.roll(hit, -1, 0) & np.roll(hit, 1, 1) & np.roll(hit, -1, 1)

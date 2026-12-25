@@ -24,6 +24,38 @@ namespace Minnow
             }
             Check(jumps==1,"Lost or repeated jump after recovery");
         }
+        // The host's game stands still while a region loads. It counts no steps then, but the guests go on numbering 50 moves a second,
+        // and most of those packets are lost. The guest has to walk again soon after, still with one move a step.
+        static void InputAfterFreeze()
+        {
+            foreach(int gap in new[]{100,129,130,250,3000}) // Numbers the guest counted while the host stood still.
+            {
+                var stream=new InputWindow();
+                int sent=0,last=0,still=0,jumps=0; // The guest's newest number, the last one played, steps without a move, and jumps played.
+                Command Turn(bool freeze)
+                {
+                    if(freeze)sent+=gap;
+                    sent++;
+                    for(int k=Math.Max(1,sent-2);k<=sent;k++)stream.Push(new Command{Seq=k,Z=1,Keys=k==60+gap ? Buttons.Jump:0});
+                    return stream.Take();
+                }
+                for(int n=0;n<50;n++)last=Turn(false).Seq;
+                Check(last==50,"every move before the freeze");
+                for(int n=0;n<100;n++)
+                {
+                    var step=Turn(n==0);
+                    if(step.Z==0)still++;
+                    if(step.Has(Buttons.Jump))jumps++;
+                    Check(step.Seq==0 || step.Seq>=last,"an old move after a freeze");
+                    if(step.Seq!=0)last=step.Seq;
+                }
+                Check(sent-last<=5,$"a guest is locked out after {gap} moves the host never saw: at {last} of {sent}");
+                Check(still<=2 && jumps==1,"stands still for long, or loses or repeats a jump");
+            }
+            // One stray number changes nothing while the player is being heard.
+            var heard=new InputWindow();
+            for(int k=1;k<=20;k++){heard.Push(new Command{Seq=k,X=1});if(k==10)heard.Push(new Command{Seq=90000});Check(heard.Take().Seq==k,"a stray number took over");}
+        }
 
         static void SharedStationTime()
         {

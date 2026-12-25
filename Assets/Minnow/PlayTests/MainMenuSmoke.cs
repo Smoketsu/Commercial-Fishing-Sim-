@@ -85,7 +85,15 @@ namespace Minnow
             {
                 turn.Invoke(trial,new[]{System.Enum.Parse(pages,name)});
                 yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(((ICollection)Field("options").GetValue(trial)).Count,Is.LessThanOrEqualTo(MenuScene.Quit),name+" has more boards than the buoy");
                 yield return Picture(name);
+                if(name!="Practice")continue;
+                // The second half of the practice boards, behind More.
+                var lessons=(System.Array)typeof(SeaTrial).GetField("Lessons",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
+                typeof(SeaTrial).GetMethod("Pick",Private).Invoke(trial,new object[]{lessons.Length-1});
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(((ICollection)Field("options").GetValue(trial)).Count,Is.InRange(2,MenuScene.Quit),"the second half of the practice boards");
+                yield return Picture("Practice, more");
             }
             turn.Invoke(trial,new[]{System.Enum.Parse(pages,"Home")});
             trial.creator.Show();

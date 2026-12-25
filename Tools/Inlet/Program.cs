@@ -10,6 +10,9 @@ Console.WriteLine($"{art.Parts.Count} parts, {art.Parts.Sum(p=>p.Paint.Count)} t
 foreach(var part in art.Parts)
 {
     if(part.Points.Count!=3*part.Paint.Count || !part.Points.All(p=>float.IsFinite(p.LengthSquared())))throw new Exception(part.Name);
+    // Otherwise a model and the simple shapes it replaces are drawn in the same place. A bird's simple wings are parts of their own.
+    bool wing=part.Motion==InletMotion.Wing && art.Parts[part.Parent].Models.Count>0;
+    if((part.Models.Count>0 || wing) && !part.Replaced)throw new Exception(part.Name+" would show twice");
 }
 var motion=new InletMotionSet();
 for(int seed=0;seed<200;seed++)

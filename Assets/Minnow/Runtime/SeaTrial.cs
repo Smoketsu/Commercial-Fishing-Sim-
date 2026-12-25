@@ -44,22 +44,22 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=421;
+        public const ushort Protocol=443;
 #else
-        public const ushort Protocol=420;
+        public const ushort Protocol=442;
 #endif
-        public const ushort NetPracticeProtocol=422;
-        public const ushort LinePracticeProtocol=423;
-        public const ushort TestProtocol=424; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=425;
-        public const ushort HeronPracticeProtocol=426;
-        public const ushort NorthboundPracticeProtocol=427;
-        public const ushort SquidPracticeProtocol=429;
-        public const ushort TunaPracticeProtocol=430;
+        public const ushort NetPracticeProtocol=444;
+        public const ushort LinePracticeProtocol=445;
+        public const ushort TestProtocol=446; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=447;
+        public const ushort HeronPracticeProtocol=448;
+        public const ushort NorthboundPracticeProtocol=449;
+        public const ushort SquidPracticeProtocol=451;
+        public const ushort TunaPracticeProtocol=452;
 
         void Awake()
         {
-            string missing=view.MissingGear() ?? (inlet && inlet.Outdated?"separate boots for the quay workers":null); // What this scene was generated without.
+            string missing=view.MissingGear() ?? (inlet && inlet.Outdated?"the quay workers' newest parts":null); // What this scene was generated without.
             if(missing!=null)
             {
                 outdated=true;enabled=false;                     // Also stops this component's updates and screens.
@@ -114,7 +114,7 @@ namespace Minnow
             res.Approved=net.ConnectedClientsIds.Count<6 && ApproveSeat(req.ClientNetworkId,req.Payload);
             res.CreatePlayerObject=res.Approved;
             res.Pending=false;
-            if (!res.Approved) res.Reason="Crew full, duplicate profile or trip underway. Rejoin with the original callsign.";
+            if (!res.Approved) res.Reason=company!=null?company.Refusal:Payday.Full;
         }
         public Snapshot Latest => latest;
         public void HostTrial() {if(Busy)return;dynamicPractice=false;Connect(true);}
@@ -169,7 +169,7 @@ namespace Minnow
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
             RemoveVices();RemoveSki();RemoveTrail();RemoveTuning();RemoveLookout();RemoveJunk();
-            towSeen=default;towIdle=1000;keelTick=-1;
+            towSeen=default;towIdle=1000;keelTick=-1;looseTrip=-1; // Trips count from 0 again, so mugs that broke before go back to their places.
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
             string bind="0.0.0.0";
@@ -201,7 +201,12 @@ namespace Minnow
         {
             if (net.IsServer) ExitSeat(client);
             if (status!=NoNorthbound && status!=HostNorthbound && (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId))
-                status=string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected" : net.DisconnectReason;
+            {
+                // The host's reason can get lost on the way, and this can run twice. Without one, the last clear message stays.
+                if(!string.IsNullOrEmpty(net.DisconnectReason))status=net.DisconnectReason;
+                else if(status=="Connecting...")status=Payday.NoAnswer;
+                else if(status=="Connected")status="Disconnected";
+            }
         }
         readonly List<CrewPeer> crew=new List<CrewPeer>();       // Everyone aboard, on every computer.
         // Dresses each crew place as the player in it chose. Alone, that is whoever is at this computer.
@@ -369,6 +374,7 @@ namespace Minnow
             ShareTuning();
             ShareLookout();
             ShareJunk();
+            ShareLoose();
             ShareVices(pose);
         }
 
@@ -455,7 +461,8 @@ namespace Minnow
                 ocean.Set(0,1,0); // The last trip's storm must not follow the crew into the menu.
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
-                if (status=="Connected" || status=="Connecting...") status="Disconnected";
+                if (status=="Connecting...") status=Payday.NoAnswer;
+                else if (status=="Connected") status="Disconnected";
             }
             if(local!=null && local.IsSpawned) VoiceFrame();
             if(underway && (local==null || latest.Get(Me).Id==0 || latest.DayClock<0 || latest.RecoveryClock.Active))StopDeckSound();
@@ -570,6 +577,7 @@ namespace Minnow
             EyeMotion(self);
             Tipsy(self);
             DressCrew();
+            view.Sights.Clear();
             view.Show(display,Me,exterior,self);
             ShowLoose(contactFrame,stalled);
             ShowSlap();

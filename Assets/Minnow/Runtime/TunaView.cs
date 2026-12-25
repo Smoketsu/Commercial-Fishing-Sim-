@@ -12,8 +12,8 @@ namespace Minnow
         const float Bend=9;                 // Degrees each joint of a rod bends at full strain. Trial.
         const int Pieces=16;                // Bits of bait drawn in a full slick.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
-        // Where packed tuna lie, deck metres. The one being worked on lies between the first two.
-        static readonly Vector3[] Beds={new Vector3(1.1f,.05f,-2.9f),new Vector3(-.95f,.05f,-3.4f),new Vector3(0,.05f,-1.2f)};
+        // Middles of the packed tuna, deck metres. They lie on their side, half a metre thick. The one being worked on lies between the first two.
+        static readonly Vector3[] Beds={new Vector3(1.1f,.25f,-2.9f),new Vector3(-.95f,.25f,-3.4f),new Vector3(0,.25f,-1.2f)};
 
         readonly ShipView view;             // Holds the detailed models and the rods.
         readonly Transform hull,root;       // Drawn hull, and the parent of everything here.
@@ -21,7 +21,14 @@ namespace Minnow
         readonly Transform[] packed=new Transform[TunaRig.Limit]; // Tuna under ice.
         readonly Transform[] lines=new Transform[2],balloons=new Transform[2]; // One of each for the port and the starboard rod.
         readonly Transform harpoon,gaff,rope; // rope: the harpoon's line.
+        readonly Transform dart;            // The harpoon's bronze point, which stays in the fish. Null in a scene without the model, where the harpoon is a pipe.
+        readonly Vector3 seat;              // Where the dart sits on the shank, metres from the after hand on the model.
+        readonly Transform hook;            // The gaff's hook end, which moves out along the pole. Null in a scene without the model, where the gaff is a pipe.
+        readonly Mesh pole;                 // The gaff's mesh. Destroyed with the view.
+        const float Hook=2.15f;             // From the after hand to the bend of the hook on the model, metres.
+        readonly Transform[] nooses=new Transform[2]; // The tail rope lying ready at the port and the starboard rail. Null without its model.
         readonly Transform[] links=new Transform[14]; // Straight pieces of the tail rope, from the fish through every hand on it.
+        readonly float wide;                // Width of those pieces, metres.
         readonly TunaRodView[] heavy=new TunaRodView[2]; // The port and the starboard rod. Null in a scene without their model, where two ordinary rods stand in.
         readonly Mesh bent;                 // Their mesh. Destroyed with the view.
         readonly Transform[] bits=new Transform[Pieces],lumps=new Transform[TunaRig.Packs],loads=new Transform[6]; // Bait in the water, ice on the fish on deck, and ice in each crew slot's arms.
@@ -74,7 +81,7 @@ namespace Minnow
             {
                 packed[i]=NetRigView.Group(root,"Packed tuna "+(i+1),Beds[i]);
                 var body=Body("Tuna");body.SetParent(packed[i],false);body.localRotation=Quaternion.Euler(0,0,90); // On its side.
-                for(int k=0;k<4;k++)BoatIceView.Shape(packed[i],heaps[k%2],ice).localPosition=new Vector3(.05f*(k%2),.2f,-.75f+.5f*k);
+                for(int k=0;k<4;k++)BoatIceView.Shape(packed[i],heaps[k%2],ice).localPosition=new Vector3(.05f*(k%2),.05f,-.7f+.45f*k);
             }
             for(int k=0;k<2;k++)
             {
@@ -82,11 +89,29 @@ namespace Minnow
                 balloons[k]=NetRigView.Part(root,PrimitiveType.Sphere,rubber,Vector3.zero,Vector3.one*.32f);
                 if(ship.HasGear("TunaRod"))heavy[k]=new TunaRodView(ship,root,cord,ref bent);
             }
-            harpoon=NetRigView.Pipe(root,steel,-Z,Z,.016f);gaff=NetRigView.Pipe(root,steel,-Z,Z,.014f);
-            rope=NetRigView.Part(root,PrimitiveType.Cylinder,twine,Vector3.zero,Vector3.one);
-            for(int i=0;i<links.Length;i++)links[i]=NetRigView.Part(root,PrimitiveType.Cylinder,twine,Vector3.zero,Vector3.one);
+            if(ship.HasGear("TunaHarpoon"))
+            {
+                harpoon=NetRigView.Group(root,"Harpoon",Vector3.zero);
+                var model=ship.AddGear("TunaHarpoon",harpoon,-Y*(.25f/Pole)); // Its origin is the after hand, .25 m behind the middle, and its line runs along the lower side.
+                model.localRotation=Quaternion.FromToRotation(Z,Y);model.localScale=new Vector3(1,1,1/Pole); // Lay makes a pole Pole times as long as it is.
+                dart=model.Find("Dart");seat=dart.localPosition;
+            }
+            else harpoon=NetRigView.Pipe(root,steel,-Z,Z,.016f);
+            if(ship.HasGear("Gaff"))
+            {
+                gaff=ship.AddGear("Gaff",root,Vector3.zero);
+                hook=NetRigView.Group(gaff,"Hook end",Vector3.zero);
+                // shortcut: only the bare wood between the forward grip and the lashing gets longer, about twice for a usual reach. Order a longer gaff if its grain looks drawn out
+                TunaRodView.Skin(gaff,new[]{gaff,hook},ref pole,z=>(z-.95f)/.855f,new Bounds(Z*2.4f,new Vector3(.4f,.4f,5.4f)));
+            }
+            else gaff=NetRigView.Pipe(root,steel,-Z,Z,.014f);
+            bool looped=ship.HasGear("TailRope");               // The tail rope has its model, and the drawn pieces take its colour and width.
+            if(looped)for(int k=0;k<2;k++)nooses[k]=ship.AddGear("TailRope",root,new Vector3(k==0?-1.93f:1.93f,.006f,-3.98f));
+            Material tail=looped?Paint("Tail rope, worn",new Color(.36f,.38f,.375f),0):twine;wide=looped?.014f:.024f;
+            rope=NetRigView.Part(root,PrimitiveType.Cylinder,dart?Paint("Tarred line",new Color(.2f,.17f,.13f),0):twine,Vector3.zero,Vector3.one);
+            for(int i=0;i<links.Length;i++)links[i]=NetRigView.Part(root,PrimitiveType.Cylinder,tail,Vector3.zero,Vector3.one);
             for(int i=0;i<bits.Length;i++)bits[i]=NetRigView.Part(root,PrimitiveType.Cube,bait,Vector3.zero,new Vector3(.07f,.03f,.05f));
-            for(int i=0;i<lumps.Length;i++){lumps[i]=BoatIceView.Shape(root,heaps[i%2],ice);lumps[i].localPosition=TunaRig.Bed.U()+new Vector3(0,.25f,-.75f+.5f*i);}
+            for(int i=0;i<lumps.Length;i++){lumps[i]=BoatIceView.Shape(root,heaps[i%2],ice);lumps[i].localPosition=TunaRig.Bed.U()+new Vector3(0,.3f,-.7f+.45f*i);}
             for(int i=0;i<6;i++)loads[i]=IceTray();
         }
         // A copy of the fish tray with its ice, without its lid and its fish.
@@ -102,14 +127,14 @@ namespace Minnow
         // One load of crushed ice over the back of a fish: broken pieces in an arch across it. seed: which of the shapes.
         static Mesh Heap(int seed)
         {
-            const int count=120;                                // Pieces.
+            const int count=160;                                // Pieces.
             var dice=new System.Random(300+seed);
             float R()=>(float)dice.NextDouble();
             var points=new List<Vector3>();
             for(int i=0;i<count;i++)
             {
                 float round=(-20+220*R())*Mathf.Deg2Rad,far=.9f+.25f*R(),size=.06f+.07f*R(); // Place on the arch, how far out, and metres across.
-                var at=new Vector3(.29f*far*Mathf.Cos(round),.18f*far*Mathf.Sin(round),.6f*(R()-.5f));
+                var at=new Vector3(.38f*far*Mathf.Cos(round),.24f*far*Mathf.Sin(round),.6f*(R()-.5f));
                 var turn=Quaternion.Euler(360*R(),360*R(),360*R());
                 foreach(var p in IceCrust.Shard(i%5))points.Add(at+turn*p.U()*size);
             }
@@ -141,7 +166,7 @@ namespace Minnow
             if(root)Object.Destroy(root.gameObject);
             foreach(var m in paints)Object.Destroy(m);
             foreach(var m in heaps)Object.Destroy(m);
-            Object.Destroy(bent);
+            Object.Destroy(bent);Object.Destroy(pole);
         }
         static void On(Transform t,bool on){if(t.gameObject.activeSelf!=on)t.gameObject.SetActive(on);}
         // Lays a cylinder between two world points. thick: its width, metres.
@@ -260,18 +285,34 @@ namespace Minnow
             {
                 back=Mathf.Min(1,back+Time.deltaTime*.5f);
                 var w=hull.TransformPoint(Vector3.Lerp(splash,new Vector3(side*3.4f,0,splash.z),back));w.y=Sea(w);
-                Lay(harpoon,w-hull.right*side*Pole,w+hull.right*side*Pole);
+                Lay(harpoon,w-hull.right*side*Pole,w+hull.right*side*Pole,hull.up);
             }
-            else if(s.Harpooner==0)Lay(harpoon,hull.TransformPoint(TunaRig.Rack.U()+Y*.95f),hull.TransformPoint(TunaRig.Rack.U()-Y*.95f));
-            else if(Hand(world,s.Harpooner-1,me,eye,null,out hand,out look))Lay(harpoon,hand-look*.7f,hand+look*1.2f);
-            On(gaff,s.Gaffer!=0);
-            var head=fish.TransformPoint(new Vector3(0,0,.95f));      // Where the gaff holds.
-            if(s.Gaffer!=0 && Hand(world,s.Gaffer-1,me,eye,head,out hand,out look))Lay(gaff,hand-look*.4f,head);
+            else if(s.Harpooner==0)Lay(harpoon,hull.TransformPoint(TunaRig.Rack.U()+Y*.95f),hull.TransformPoint(TunaRig.Rack.U()-Y*.95f),hull.forward); // Its line is on the side away from the wall. Clear of the spare line and the gaff.
+            else if(Hand(world,s.Harpooner-1,me,eye,null,out hand,out look))Lay(harpoon,hand-look*.7f,hand+look*1.2f,hull.up);
+            On(gaff,s.Gaffer!=0 || hook);
+            var head=fish.TransformPoint(new Vector3(0,0,.95f))+(hook?hull.up*.16f:Vector3.zero); // Where the gaff ends. The model's hook hangs .1 m lower, in the head.
+            if(s.Gaffer!=0 && Hand(world,s.Gaffer-1,me,eye,head,out hand,out look))
+            {
+                if(hook){gaff.SetPositionAndRotation(hand,Quaternion.LookRotation(look,hull.up));hook.localPosition=Z*(Vector3.Distance(hand,head)-Hook);}
+                else Lay(gaff,hand-look*.4f,head,hull.up);
+            }
+            else if(hook)                                             // It stands beside the harpoon, with its hook up.
+            {
+                gaff.localPosition=new Vector3(1.32f,.27f,.74f);gaff.localRotation=Quaternion.LookRotation(Y,-X);hook.localPosition=Z*-.06f; // Clear of the spare line on the wall, and a little shorter to stay under the roof.
+            }
+            for(int k=0;k<2;k++)if(nooses[k])On(nooses[k],s.Stage!=TunaStage.Roped || s.Corner!=k); // The one on this side is on the fish.
+            // Once the fish is gaffed, the pole hangs by the door again without its dart, which stays in the fish as it went in.
+            bool off=s.Stage==TunaStage.Gaffed && !Aloft;
+            if(dart)
+            {
+                dart.localPosition=seat;dart.localRotation=Quaternion.identity;
+                if(off)dart.SetPositionAndRotation(hull.TransformPoint(tip+aim*Y*(seat.z-1.1f)),hull.rotation*aim*Quaternion.FromToRotation(Z,Y)); // Its point is 1.2 m from the after hand, and .1 m deep.
+            }
             // The harpoon's line, from the rail to its butt, or to the fish once the pole is off.
             bool darted=s.Stage is TunaStage.Dart or TunaStage.Gaffed;
             var cleat=hull.TransformPoint(new Vector3(side*2.2f,1,-3.6f)); // Where both ropes are made fast.
             On(rope,darted || s.Flying || Aloft);
-            if(rope.gameObject.activeSelf)Stretch(rope,cleat,s.Stage==TunaStage.Gaffed && !Aloft?hull.TransformPoint(tip):harpoon.position-harpoon.up*Pole,.02f);
+            if(rope.gameObject.activeSelf)Stretch(rope,cleat,off?hull.TransformPoint(tip):harpoon.position-harpoon.up*Pole+harpoon.forward*(dart?.024f:0),dart?.012f:.02f); // The model's own line ends .024 m below the middle of its butt.
             HaulRope(s,world,me,eye,cleat);
             for(int seat=0;seat<6;seat++)
             {
@@ -281,7 +322,7 @@ namespace Minnow
                 var facing=mine?Quaternion.LookRotation(Vector3.ProjectOnPlane(eye.forward,hull.up),hull.up):hull.rotation*Quaternion.Euler(0,who.Yaw,0);
                 // Others hold it at the waist like a tray of fish. This player's own is a little higher, or it is out of view.
                 loads[seat].SetPositionAndRotation(mine?eye.position+facing*new Vector3(0,-.5f,.75f):hull.TransformPoint(who.Pos.U())+facing*new Vector3(0,who.Height-.73f,.56f),facing);
-                Vector3 left=loads[seat].TransformPoint(new Vector3(-.29f,0,-.1f)),right=loads[seat].TransformPoint(new Vector3(.29f,0,-.1f)); // Hands on its sides.
+                Vector3 left=loads[seat].TransformPoint(new Vector3(-.33f,.06f,-.1f)),right=loads[seat].TransformPoint(new Vector3(.33f,.06f,-.1f)); // Hands on its sides.
                 if(mine){Tray=true;grips[0]=left;grips[1]=right;}
                 else view.ReachRod(seat,left,right);
             }
@@ -290,11 +331,11 @@ namespace Minnow
         void HaulRope(TunaState s,in Snapshot world,ulong me,Transform eye,Vector3 cleat)
         {
             int used=0;                                         // Pieces drawn.
-            void Link(Vector3 a,Vector3 b){On(links[used],true);Stretch(links[used++],a,b,.024f);}
+            void Link(Vector3 a,Vector3 b){On(links[used],true);Stretch(links[used++],a,b,wide);}
             if(s.Stage==TunaStage.Roped)
             {
                 heave=Mathf.MoveTowards(heave,s.Pulls&1,Time.deltaTime*6);
-                var last=fish.TransformPoint(-Z*1.1f);          // End of the rope drawn so far. First the tail.
+                var last=fish.TransformPoint(-Z*.82f);          // End of the rope drawn so far. First round the thin part before the tail fin.
                 int left=0;                                     // One bit for each hauler who still has to be drawn.
                 for(int i=0;i<6;i++)if(s.Hauls(i) && world.At(i).Id!=0)left|=1<<i;
                 if(left==0)Link(last,cleat);
@@ -340,11 +381,11 @@ namespace Minnow
             else view.HoldRope(slot,front,at,aim);
             return true;
         }
-        // Puts a pole between two world points and keeps its width.
-        static void Lay(Transform t,Vector3 a,Vector3 b)
+        // Puts a pole between two world points, butt and point, and keeps its width. up: the way its upper side faces.
+        static void Lay(Transform t,Vector3 a,Vector3 b,Vector3 up)
         {
             var size=t.localScale;
-            t.position=(a+b)*.5f;t.rotation=Quaternion.FromToRotation(Y,b-a);t.localScale=new Vector3(size.x,(b-a).magnitude*.5f,size.z);
+            t.position=(a+b)*.5f;t.rotation=Quaternion.LookRotation(b-a,up)*Quaternion.FromToRotation(Y,Z);t.localScale=new Vector3(size.x,(b-a).magnitude*.5f,size.z);
         }
     }
 }
