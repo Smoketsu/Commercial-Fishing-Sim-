@@ -14,6 +14,8 @@ namespace Minnow
         public float Tilt {get;private set;}
         /// <summary>The walk went off another way since the last frame, by 11 degrees or more, with this boot in the air.</summary>
         public bool Swerved {get;private set;}
+        /// <summary>How far the body had already walked on past the landing in the frame where this boot was put down, metres on the deck. 0 when it was put down in the middle of a step.</summary>
+        public V Gone {get;private set;}
         V direction;                                         // The way they moved when it landed, or last frame if it is in the air.
 
         static float Length(float pace)=>Math.Clamp(.55f+.126f*pace,.72f,1.26f); // Of one step, metres. As in Presence.
@@ -41,6 +43,7 @@ namespace Minnow
                 {
                     direction=forward;
                     Anchor=foot+forward*(front-cycle*Length(pace));
+                    Gone=cycle<.25f ? forward*(cycle*Length(pace)):V.Zero; // Later than a quarter step it is no landing, but a change of pace or direction.
                     Planted=true;
                 }
                 float down=cycle/hold,off=SeaMotion.Ease((down-.45f)/.55f); // 0 to 1 through its time on deck, and through lifting the heel.

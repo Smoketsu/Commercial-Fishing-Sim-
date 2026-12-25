@@ -127,6 +127,23 @@ namespace Minnow
                 if(n==289)Check(Math.Abs(feet.Twist)<=Stance.TurnFeet && feet.Still>2,"They do not come to rest");
             }
             Check(most<.16f,"A boot jumps "+most);           // A swinging boot goes about .12 at this pace.
+            // A straight walk puts each boot down once, and never lifts it again before its next step. That would look like a bounce.
+            foreach(int frames in new[]{30,60,100})foreach(float pace in new[]{1f,3.35f,5})for(int start=0;start<10;start++) // frames: a second. pace: metres a second. start: tenths of a step.
+            {
+                float stride=Math.Clamp(.55f+.126f*pace,.72f,1.26f),far=0; // One step and how far they have walked, metres.
+                feet=new Stance();contacts=new BootContact[2];
+                for(int n=0;n<4*frames;n++)
+                {
+                    far+=pace/frames;feet.Follow(1,0,true,1f/frames);
+                    for(int side=0;side<2;side++)
+                    {
+                        var rest=new V(side==0 ? -.125f:.125f,.135f,.035f);
+                        var shift=contacts[side].Sample(new V(rest.X,0,rest.Z+far),V.UnitZ,(far/stride+.1f*start)%2,side==0 ? -1:1,pace,.8f);
+                        feet.Boot(side,true,contacts[side],shift,rest,1f/frames,out var place,out _,out _);
+                        Check(!contacts[side].Planted || place.Y<.001f,"A boot hops "+place.Y+" after it lands, at pace "+pace+" and "+frames+" frames a second");
+                    }
+                }
+            }
         }
         // A chosen look survives saving and sending, and nothing another player sends can pick an item that does not exist.
         static void CrewLooks()

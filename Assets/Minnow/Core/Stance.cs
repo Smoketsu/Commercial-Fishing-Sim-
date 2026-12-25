@@ -69,7 +69,14 @@ namespace Minnow
                 float far=Math.Clamp((Abs(f.Late)-55)/20,0,1); // A spin drags a waiting boot along once its leg can't twist any further. Then it hops.
                 place=new V(rest.X*(cosine-1)+rest.Z*sine,.05f*Max(Sin(PI*round),far*(1-SeaMotion.Ease(round))),rest.Z*(cosine-1)-rest.X*sine);
             }
-            var off=f.Place-place;float apart=Sqrt(off.X*off.X+off.Z*off.Z); // From here to where it was drawn last frame, and that along the deck, metres.
+            var off=f.Place-place;                           // From here to where it was drawn last frame, metres in the body's frame.
+            if(walk && f.Walked && contact.Planted && !f.Down)
+            {
+                // It has just landed. What the body walked on since is no jump. sine, cosine: of where the body faces.
+                float sine=Sin(yaw*PI/180),cosine=Cos(yaw*PI/180);
+                off-=new V(contact.Gone.X*cosine-contact.Gone.Z*sine,0,contact.Gone.X*sine+contact.Gone.Z*cosine);
+            }
+            float apart=Sqrt(off.X*off.X+off.Z*off.Z);       // That along the deck, metres.
             bool lifts=walk && f.Down && !contact.Planted,lands=walk && contact.Planted && f.Anchor!=contact.Anchor && apart>.015f; // A straight walk lands within a centimetre. It lands anew as well when the walk leaves it too far behind.
             if(f.Seen && (f.Walked!=walk || lifts || lands || contact.Swerved))
             {
