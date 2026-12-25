@@ -44,6 +44,28 @@ None of 1,500 heights in calm, swell or storm was more than 1 cm apart, and no s
 
 The job does not report a failed search. It leaves the found point at exactly zero then, so `Find` asks HDRP's ordinary search, which does report it.
 
+## Arriving at Needle Sound
+
+The shapes of Needle Sound take seconds to work out. That happens on other threads and starts when a contract there is on the desk. A crew that got there sooner made the game stand still until the shapes were ready: 4.30 s and 4.19 s in two runs on the home PC. That happens when a contract is signed at once, when a company resumes at sea there, and when a guest joins there.
+
+Now the game never waits. If the shapes are not ready, the invisible walls that stop hulls and swimmers stand at once, and the scenery follows a little each frame. So such a crew sees open sea for a few seconds. A crew that arrives later finds the whole coast there, as before.
+
+The work itself is shorter too, because three steps of it now use every core. In Mono on a cloud machine with four cores it went from about 1.9 s to 1.45 s, and all 808 pieces came out exactly the same. Not yet measured in Unity.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `drawing` | `Runtime/NeedleView.cs` | The shapes being worked out, before a coast has taken them |
+| `shapes` | same | The same, once this coast has taken them |
+| `steps` | same | What is left to build, one mesh for each step |
+| `Built` | same | All the scenery is there |
+| `Slice` | same | Longest to work on a late coast in one frame, .004 s |
+| `early` | in `Visit` | The shapes were ready, so the coast is built whole |
+| `surfaces` | same | The coast's materials, kept for a second try |
+| `again`, `Pause` | same | If the scenery fails, the walls stay and it is tried again after 5 s |
+| `looks` | `Core/NeedleArt.cs`, `TuffDraw` | Mineral, normals and texture places of each rock face, worked out side by side before the faces are added in order |
+
+In a development build the log says `[NEEDLE] built the coast in ... s`, or `[NEEDLE] shapes not ready, built only the walls in ... s` and later `[NEEDLE] the late scenery is complete`. `TestMenuSmoke.SailsToNeedleSound` signs at once, so it takes the late way.
+
 ## Tests
 
 In Unity, Play Mode, with a visible Game view and nothing else running. Generate Sea Trial first.
