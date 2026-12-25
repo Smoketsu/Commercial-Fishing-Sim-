@@ -26,7 +26,7 @@ namespace Minnow
                 foreach(string name in names)
                 {
                     var load=Resources.LoadAsync(name);
-                    load.completed+=_=>{if(load.asset)deskKept.Add(load.asset);};
+                    load.completed+=_=>{var found=load.asset;if(found)deskKept.Add(found);}; // Read once, because each reading can load it again.
                 }
             }
 #if !ENABLE_IL2CPP

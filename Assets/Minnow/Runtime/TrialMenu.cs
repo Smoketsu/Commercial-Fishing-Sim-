@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -13,8 +14,7 @@ namespace Minnow
         public CrewCreator creator;                              // The character creation screen. Null when the crew models are missing.
         bool picked;
         float leaveBy;
-        AsyncOperation loading;                                  // The picked scene on its way in. Null before that.
-        bool Loading=>loading!=null && !loading.isDone;
+        bool loading;                                            // The picked scene is on its way in.
 
         void Start()
         {
@@ -35,21 +35,27 @@ namespace Minnow
 
         void Open(int i)
         {
-            picked=true;
+            picked=loading=true;
             DontDestroyOnLoad(gameObject);
-            // In the background, because the first start from a hard disk reads for half a minute and a window that answers nothing looks broken.
+            StartCoroutine(Load(scenes[i]));
+        }
+
+        // In the background, because the first start from a hard disk reads for half a minute and a window that answers nothing looks broken.
+        IEnumerator Load(string scene)
+        {
+            yield return null;yield return null;                 // LOADING is on screen first. Its fonts might otherwise wait for the whole scene.
             var usual=Application.backgroundLoadingPriority;     // Put back afterwards, or loading during play would take more of each frame.
             Application.backgroundLoadingPriority=ThreadPriority.High; // Nothing else runs meanwhile.
-            loading=SceneManager.LoadSceneAsync(scenes[i]);      // Null when the scene is not in the build. Unity logs that.
-            if(loading==null){Application.backgroundLoadingPriority=usual;return;}
-            loading.completed+=_=>Application.backgroundLoadingPriority=usual;
+            var load=SceneManager.LoadSceneAsync(scene);         // Null when the scene is not in the build. Unity logs that, and the list comes back.
+            if(load!=null)load.completed+=_=>{Application.backgroundLoadingPriority=usual;loading=false;};
+            else {Application.backgroundLoadingPriority=usual;picked=loading=false;}
         }
 
         void Update()
         {
             // shortcut: going back restarts the program so no trial's network or static state leaks into the next; replace with in-place unloading if trials ever share a session
             var k=Keyboard.current;
-            if(picked && !Loading && k!=null && k.leftCtrlKey.isPressed && k.leftShiftKey.isPressed && k.mKey.wasPressedThisFrame)
+            if(picked && !loading && k!=null && k.leftCtrlKey.isPressed && k.leftShiftKey.isPressed && k.mKey.wasPressedThisFrame)
             {
                 // The same keys crouch, sprint and tie up in Sea Trial, so one press must not end a crew's session.
                 if(Time.unscaledTime>leaveBy){leaveBy=Time.unscaledTime+3;return;}
@@ -66,11 +72,11 @@ namespace Minnow
 
         void OnGUI()
         {
-            if(!Loading && picked && Time.unscaledTime>leaveBy || !picked && creator && creator.Open)return;
+            if(!loading && picked && Time.unscaledTime>leaveBy || !picked && creator && creator.Open)return;
             float s=Mathf.Max(1,Screen.height/720f);
             GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
             float w=Screen.width/s,h=Screen.height/s;
-            if(Loading){MenuLook.Head(new Rect(0,h/2-30,w,60),"LOADING",40,MenuLook.Cream,TextAnchor.MiddleCenter);return;}
+            if(loading){MenuLook.Head(new Rect(0,h/2-30,w,60),"LOADING",40,MenuLook.Cream,TextAnchor.MiddleCenter);return;}
             if(picked)
             {
                 GUI.depth=-100;
