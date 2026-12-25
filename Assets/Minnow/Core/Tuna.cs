@@ -89,7 +89,7 @@ namespace Minnow
         public const int Grade=12000;         // Age that costs one grade in the books, ticks. A fish that did not bleed counts as this much older.
         public const float Mass=70;           // Weight of rods, bait and harpoon in kilograms.
         // Where the bait tub stands, where the harpoon hangs, where a fish lies on deck, and where the crew hauls. Feet are places to stand. Deck metres.
-        public static readonly V Tub=new V(-1.95f,0,-1.5f),TubFeet=new V(-1.5f,0,-1.5f),Rack=new V(1.01f,1.25f,.8f),RackFeet=new V(1.01f,0,.25f),
+        public static readonly V Tub=new V(-1.95f,0,-1.5f),TubFeet=new V(-1.5f,0,-1.5f),Rack=new V(1.45f,1.25f,.78f),RackFeet=new V(1.01f,0,.25f),
             Bed=new V(0,0,-3.6f),Gate=new V(0,0,-4.7f);
         public static bool IsRod(int n)=>n==First || n==Second;
 
