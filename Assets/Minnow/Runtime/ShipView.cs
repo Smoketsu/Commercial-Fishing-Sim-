@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 namespace Minnow
@@ -19,8 +20,10 @@ namespace Minnow
         public Transform gear;                                   // Hidden holder of the detailed models that the net, line, catch and trawl views copy.
         [Header("Blue Heron")]
         public TextAsset heronMesh;                              // The B3 model bundle.
+        public Texture2D heronSkin;                              // Her wear and decals. Null in older scenes, which unpack them from the bundle.
         public Material heronPaint,heronGlass,heronDials;        // Same materials as the Blue Heron practice scene.
         public GameObject dryHold,dryView;                       // Sheets that hide the sea: over the hold, and across the camera below deck.
+        Task<Minnow.Heron.HeronBundle> heronShapes;              // Her model, being read on another thread since the menu. Null once she is built.
         Minnow.Heron.HeronView heron;                            // Built the first time she sails. Kept until the scene ends.
         [Header("Northbound")]
         public GameObject northbound;                            // Ship prefab from NorthboundWalkBuilder. Null when her model was never generated.
@@ -46,7 +49,7 @@ namespace Minnow
             "TuftedPuffin","TuftedPuffinFar","HornedPuffin","HornedPuffinFar","GlaucousWingedGull","GlaucousWingedGullFar","Kittiwake","KittiwakeFar","BlackBackedGull","BlackBackedGullFar","DoubleCrestedCormorant","PelagicCormorant",
             "LongTailedDuck","BlackScoter","Murre","KittlitzsMurrelet","DoubleCrestedCormorantFar","PelagicCormorantFar","LongTailedDuckFar","BlackScoterFar","MurreFar","KittlitzsMurreletFar","EmperorGoose","EmperorGooseFar",
             "Fulmar","FulmarFar","ManxShearwater","ManxShearwaterFar","Harlequin","HarlequinFar","Razorbill","RazorbillFar","BlackGuillemot","BlackGuillemotFar","GreatSkua","GreatSkuaFar",
-            "CrestedAuklet","CrestedAukletFar","StellersEider","StellersEiderFar"};
+            "CrestedAuklet","CrestedAukletFar","StellersEider","StellersEiderFar","MarbledMurrelet","MarbledMurreletFar","PigeonGuillemot","PigeonGuillemotFar"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -82,8 +85,9 @@ namespace Minnow
         {
             if(heron!=null)return;
             bool detailed=MissingGear()==null;                   // An older scene lacks some models, so her plain fittings stay.
-            heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull,detailed);
+            heron=new Minnow.Heron.HeronView(null,heronShapes.Result,heronSkin,heronPaint,heronGlass,heronDials,hull,detailed);
             heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;heron.Fish=Sights;
+            heronShapes=null;
             if(detailed)Minnow.Heron.HeronFit.Place(AddGear,heron.Deck);
             heron.Deck.parent.gameObject.SetActive(false);       // Fit or Display places her first, then shows her.
             KeepLamp();
@@ -424,6 +428,11 @@ namespace Minnow
 
         void Awake()
         {
+            if(heronMesh)
+            {
+                var bytes=heronMesh.bytes;bool detailed=MissingGear()==null; // Asked here, because another thread may not. detailed: as in BuildHeron.
+                heronShapes=Task.Run(()=>new Minnow.Heron.HeronBundle(bytes,true,detailed)); // Every company needs her, at sea or on display.
+            }
             for (int i=0;i<sailors.Length;i++)
             {
                 shoulders[2*i]=sailors[i].Find("Left shoulder");

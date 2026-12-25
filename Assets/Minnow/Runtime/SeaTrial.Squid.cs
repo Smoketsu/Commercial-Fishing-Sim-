@@ -92,7 +92,6 @@ namespace Minnow
             if(net.IsHost && company==null && squid!=null && k.deleteKey.wasPressedThisFrame)
             {
                 squid.SwitchedOff=!squid.SwitchedOff;squidChanged=true;
-                status=squid.SwitchedOff?"Lamp power off":"Lamp power on";
                 return true;
             }
             if(!LineHandsFree(self))return false;

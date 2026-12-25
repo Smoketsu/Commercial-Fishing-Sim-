@@ -150,6 +150,24 @@ namespace Minnow
             }
         }
 
+        // The Blue Heron is read while the menu is up and her picture comes with the scene, so building her for a company takes little time. Logs how long. The freeze was about 700 ms.
+        [UnityTest]
+        public IEnumerator BlueHeronIsReadyForACompany()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var view=SeaTrial.Active.view;
+            Assert.That(view.heronSkin,Is.Not.Null,"generate Sea Trial again");
+            Assert.That(view.heronSkin.width,Is.EqualTo(4096),"her picture has its full size");
+            yield return new WaitForSecondsRealtime(3);          // As long as a quick player needs to host.
+            var clock=Stopwatch.StartNew();
+            typeof(ShipView).GetMethod("BuildHeron",Hidden).Invoke(view,new object[]{SeaTrial.Active.ocean});
+            Debug.Log($"Blue Heron built in {clock.Elapsed.TotalMilliseconds:F0} ms");
+            var heron=typeof(ShipView).GetField("heron",Hidden).GetValue(view); // Her model.
+            var deck=(Transform)heron.GetType().GetProperty("Deck").GetValue(heron); // Parent of all her parts.
+            foreach(string lit in new[]{"05_Helm","Navigation"})
+                Assert.That(deck.Find(lit).GetComponent<MeshRenderer>().sharedMaterials,Has.Length.EqualTo(2),lit+" has parts that glow");
+        }
+
         [UnityTearDown]
         public IEnumerator Stop()
         {

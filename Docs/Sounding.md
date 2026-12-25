@@ -62,7 +62,7 @@ The land around the water is [SoundingLand.cs](../Assets/Minnow/Core/SoundingLan
 | `NearKind`, `FarKind` | Packed kind of ground: forest, brush, rust, rock, snow, grass, yard, road, mud, lake |
 | `Shore`, `Homes`, `Trees` | Packed shore line, homes and spruces |
 
-The harbor itself is [SoundingArt.cs](../Assets/Minnow/Core/SoundingArt.cs), modeled by Astra from photos of Seward: 206,845 triangles and 20 surfaces. Each variable is explained in the file. `Pieces` in the group `Floating` rise and fall with the tide, `Fixed` ones do not.
+The harbor itself is [SoundingArt.cs](../Assets/Minnow/Core/SoundingArt.cs), modeled by Astra from photos of Seward: 205,634 triangles and 20 surfaces. Each variable is explained in the file. `Pieces` in the group `Floating` rise and fall with the tide, `Fixed` ones do not.
 
 Detailed models replace the plain shapes one by one. [SoundingBuilder.cs](../Assets/Minnow/Editor/SoundingBuilder.cs) puts them into one prefab, `SoundingGear`, which `SoundingView` shows with the coast. Each is one `Put` line:
 
@@ -76,7 +76,9 @@ Detailed models replace the plain shapes one by one. [SoundingBuilder.cs](../Ass
 | `mirror` | Swaps its east and west ends, so that a second boat of a kind looks different |
 | `far` | Share of the screen's height below which it is hidden, unless the model has a light copy |
 
-`totes` lists where three totes stood on each other, as `x`, `z` and `yaw`, one `Put` for each. `sunk` is the `y` that hides the lowest pallet of a pile in the deck, so that three show. `SoundingView.Models` is the number of models that `Put` places, 16 lines and 19 columns of totes, and `SoundingView.Whole` checks that each has its shape. The old shape's lines go from `SoundingArt`, and its triangles are added to `triangles` in their place. For the boats at the fish dock, `hidden` does both: the old boat is counted but not kept, except for its mooring lines. The cranes, the hoist, the hose reel, all pallets and the columns of three totes work the same way. The harbor shares out a fixed number of triangles, so without that other gear and boats would change.
+`totes` lists where three totes stood on each other, as `x`, `z` and `yaw`, one `Put` for each. `sunk` is the `y` that hides the lowest pallet of a pile in the deck, so that three show. `SoundingView.Models` is the number of models that `Put` places, 19 lines and 19 columns of totes, and `SoundingView.Whole` checks that each has its shape. The old shape's lines go from `SoundingArt`, and its triangles are added to `triangles` in their place. For the boats at the fish dock, `hidden` does both: the old boat is counted but not kept, except for its mooring lines. The cranes, the hoist, the hose reel, the ice shed, the forklift, the net heap, all pallets and the columns of three totes work the same way. The harbor shares out a fixed number of triangles, so without that other gear and boats would change.
+
+A model can have loose see-through netting in a second file, `<Name>-Net.fbx` with `<Name>-Net.png`. `AstraModels` adds it at every distance, as for `NetHeap`.
 
 ## In the game
 

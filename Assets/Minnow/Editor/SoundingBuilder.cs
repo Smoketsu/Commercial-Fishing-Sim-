@@ -32,6 +32,9 @@ namespace Minnow.Editor
                 Put("DockCrane",-61.67f,-110.68f);
                 Put("DockCrane",-35.03f,-81.37f,yaw:185); // Across the dock, facing the first one.
                 Put("TimberHoist",-77,-109.52f);
+                Put("IceShed",-88.89f,-83.24f);
+                Put("DockForklift",-54.53f,-89.11f);
+                Put("NetHeap",-50.65f,-105.64f); // Its see-through netting is a second file, NetHeap-Net.fbx, which AstraModels adds.
                 Put("HoseReel",-43.45f,-109.55f);
                 // Four pallets high. sunk hides the lowest one in the deck's boards, which leaves three.
                 const float sunk=-.157f;

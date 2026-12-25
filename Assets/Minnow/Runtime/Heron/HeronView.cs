@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
@@ -25,115 +24,45 @@ namespace Minnow.Heron
         readonly Camera eyes;
         readonly Material paint;
         readonly Texture2D palette;
-        Texture2D atlas;
+        Texture2D atlas;                      // The bundle's own picture, unpacked here. Null when the scene has it as an asset.
         Material uniform,glass;
         int used;
-        static Vector3 ReadPoint(BinaryReader reader)=>new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
-        void Import(TextAsset source)
+        // bundle: the model's shapes. skin: its wear and decals as an ordinary picture, or null to unpack the bundle's own, which is slow and takes four times the memory.
+        void Import(HeronBundle bundle,Texture2D skin)
         {
-            var swatches=new Dictionary<int,int>();
-            var colors=new Color32[256*256];
-            using var input=new MemoryStream(source.bytes);
-            using var stream=new GZipStream(input,CompressionMode.Decompress);
-            using var r=new BinaryReader(stream);
-            if(r.ReadUInt32()!=0x314D3342)throw new InvalidDataException("Expected B3M1");
-            for(int length=r.ReadByte();length>0;length=r.ReadByte()){
-                var name=System.Text.Encoding.ASCII.GetString(r.ReadBytes(length));
-                var offset=ReadPoint(r);
-                int count=r.ReadInt32();
-                if(count<=0||count>1000000||count%3!=0)throw new InvalidDataException(name);
-                var vertices=new Vector3[count];
-                var normals=new Vector3[count];
-                var uv=new Vector2[count];
-                var triangles=new int[count];
-                for(int i=0;i<count;i++){
-                    vertices[i]=ReadPoint(r);
-                    normals[i]=new Vector3(r.ReadSByte(),r.ReadSByte(),r.ReadSByte())/127f;
-                    var color=new Color32(r.ReadByte(),r.ReadByte(),r.ReadByte(),255);
-                    // Matte inner trim on the wheelhouse posts reduces grazing sun glare.
-                    if(name=="13_Bridge_base"&&vertices[i].y>1.97f&&vertices[i].z>15.9f&&color.r>180)
-                        color=new Color32(120,133,133,255);
-                    int rgb=color.r<<16|color.g<<8|color.b;
-                    if(!swatches.TryGetValue(rgb,out int index)){
-                        index=swatches.Count;swatches.Add(rgb,index);colors[index]=color;
-                    }
-                    uv[i]=new Vector2((index%256+.5f)/256,(index/256+.5f)/256);
-                    triangles[i]=i%3==0?i:i%3==1?i+1:i-1;
-                }
-                if(fitted&&name=="02_Rescue")DropRing(vertices,offset,triangles);
-                if(detailed)HeronFit.Leave(name,vertices,offset,triangles);
-                var mesh=new Mesh{name=name,indexFormat=IndexFormat.UInt32,vertices=vertices,normals=normals,uv=uv,triangles=triangles};
-                mesh.RecalculateBounds();meshes.Add(mesh);
-                var obj=new GameObject(name);
-                obj.transform.SetParent(deck,false);
-                obj.transform.localPosition=offset;
-                obj.AddComponent<MeshFilter>().sharedMesh=mesh;
-                obj.AddComponent<MeshRenderer>().sharedMaterial=paint;
-                if(detailed && HeronFit.Gone(name))obj.SetActive(false);
-                parts.Add(name,obj.transform);
-            }
-            HeronSuit.Reserve(colors);palette.SetPixels32(colors);palette.Apply(false,true);
+            palette.SetPixels32(bundle.Swatches);palette.Apply(false,true);
             paint.SetTexture("_BaseColorMap",palette);
             uniform=new Material(paint);
-            // Optional UV32 extension. Empty tail is the B3.1 vertex palette.
-            int first=stream.ReadByte();
-            if(first>=0){
-                if(first!='U'||r.ReadByte()!='V'||r.ReadByte()!='3'||r.ReadByte()!='2')
-                    throw new InvalidDataException("Unknown B3 surface bundle");
-                int size=r.ReadInt32();
-                if(size<1||size>24000000)throw new InvalidDataException("Invalid atlas");
-                atlas=new Texture2D(2,2,TextureFormat.RGBA32,true,false){name="Heron wear and decals",anisoLevel=4};
-                if(!ImageConversion.LoadImage(atlas,r.ReadBytes(size),true))throw new InvalidDataException("Bad B3.2 JPEG");
-                atlas.filterMode=FilterMode.Trilinear;
-                paint.SetTexture("_BaseColorMap",atlas);
-                foreach(var mesh in meshes){
-                    var coords=new Vector2[mesh.vertexCount];
-                    for(int i=0;i<coords.Length;i++)coords[i]=new Vector2(r.ReadUInt16()/65535f,r.ReadUInt16()/65535f);
-                    mesh.uv=coords;
+            if(bundle.Skin!=null){
+                if(!skin){
+                    skin=atlas=new Texture2D(2,2,TextureFormat.RGBA32,true,false){name="Heron wear and decals",anisoLevel=4};
+                    if(!ImageConversion.LoadImage(atlas,bundle.Skin,true))throw new InvalidDataException("Bad B3.2 JPEG");
+                    atlas.filterMode=FilterMode.Trilinear;
+                }
+                paint.SetTexture("_BaseColorMap",skin);
+                if(instruments){
+                    instruments.SetTexture("_BaseColorMap",skin);
+                    instruments.SetTexture("_EmissiveColorMap",skin);
                 }
             }
-            if(instruments && atlas){
-                instruments.SetTexture("_BaseColorMap",atlas);
-                instruments.SetTexture("_EmissiveColorMap",atlas);
-                Backlight("05_Helm",true);
-                Backlight("Navigation",false);
+            foreach(var part in bundle.Parts){
+                var obj=new GameObject(part.Name);
+                obj.transform.SetParent(deck,false);
+                obj.transform.localPosition=part.Offset;
+                parts.Add(part.Name,obj.transform);
+                if(detailed && HeronFit.Gone(part.Name)){obj.SetActive(false);continue;} // Never shown, so it needs no mesh.
+                var mesh=new Mesh{name=part.Name,indexFormat=IndexFormat.UInt32,vertices=part.Points,normals=part.Normals,uv=part.Uv,triangles=part.Triangles};
+                mesh.RecalculateBounds();meshes.Add(mesh);
+                obj.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var look=obj.AddComponent<MeshRenderer>();look.sharedMaterial=paint;
+                if(instruments && part.Lit!=null){
+                    mesh.subMeshCount=2;
+                    mesh.SetTriangles(part.Plain,0,false);
+                    mesh.SetTriangles(part.Lit,1,false);
+                    look.sharedMaterials=new[]{paint,instruments};
+                }
+                mesh.UploadMeshData(true);
             }
-            foreach(var mesh in meshes)mesh.UploadMeshData(true);
-        }
-
-        // The main game has its own life ring that the crew can throw. Leave the printed one out of the stern post.
-        static void DropRing(Vector3[] vertices,Vector3 offset,int[] triangles)
-        {
-            var ring=HeronHull.Rack.U()+Vector3.forward*HeronHull.Mid;
-            for(int i=0;i<triangles.Length;i+=3){
-                var gap=(vertices[triangles[i]]+vertices[triangles[i+1]]+vertices[triangles[i+2]])/3+offset-ring;
-                float radius=new Vector2(gap.x,gap.y).magnitude;
-                if(Mathf.Abs(gap.z)<.075f&&radius>.17f&&radius<.32f)triangles[i+1]=triangles[i+2]=triangles[i];
-            }
-        }
-
-        // Repartition existing triangles only. Keep the surround, needle and buttons matte.
-        void Backlight(string id,bool dial)
-        {
-            var part=parts[id];
-            var mesh=part.GetComponent<MeshFilter>().sharedMesh;
-            var index=mesh.triangles;
-            var uv=mesh.uv;
-            var surface=new List<int>(index.Length);
-            var face=new List<int>();
-            for(int i=0;i<index.Length;i+=3){
-                var p=(uv[index[i]]+uv[index[i+1]]+uv[index[i+2]])/3;
-                var dst=HeronOptics.Backlit(dial,p.x,p.y)?face:surface;
-                dst.Add(index[i]);dst.Add(index[i+1]);dst.Add(index[i+2]);
-            }
-            if(face.Count!=(dial?120:4)*3){
-                Debug.LogWarning("Unexpected B3.3 dial or display UVs in "+id);
-                return;
-            }
-            mesh.subMeshCount=2;
-            mesh.SetTriangles(surface,0,false);
-            mesh.SetTriangles(face,1,false);
-            part.GetComponent<MeshRenderer>().sharedMaterials=new[]{paint,instruments};
         }
 
         Light Fixture(string name,Vector3 position,float range,Color tint)
@@ -185,9 +114,9 @@ namespace Minnow.Heron
         readonly bool fitted;                 // Drawn on the main game's hull.
         readonly bool detailed;               // HeronFit will put detailed fittings aboard, so leave out the plain ones.
         public Transform Deck=>deck;          // Parent of every part. Model metres, Z from the transom.
-        // camera: moved only in the practice scene. source: the mesh bundle. coat, pane, dials: materials to copy.
+        // camera: moved only in the practice scene. bundle, skin: see Import. coat, pane, dials: materials to copy.
         // hull: the main game's drawn hull, or null in the practice scene. detailed: see the field.
-        public HeronView(Camera camera,TextAsset source,Material coat,Material pane,Material dials,Transform hull=null,bool detailed=false)
+        public HeronView(Camera camera,HeronBundle bundle,Texture2D skin,Material coat,Material pane,Material dials,Transform hull=null,bool detailed=false)
         {
             fitted=hull;this.detailed=detailed;eyes=camera;
             if(!fitted)eyes.fieldOfView=74;
@@ -196,7 +125,7 @@ namespace Minnow.Heron
             palette=new Texture2D(256,256,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
             paint=new Material(coat);
             if(dials)instruments=new Material(dials);
-            Import(source);
+            Import(bundle,skin);
             if(parts.TryGetValue("Wheelhouse_glazing",out var panes)){
                 // Regenerate the scene to bind the HDRP transparent material.
                 if(pane){
