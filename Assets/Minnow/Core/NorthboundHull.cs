@@ -96,7 +96,15 @@ namespace Minnow
             Slab("Intake hatch",1.75f,3.8f,22,24.8f,0,1.2f),
             Slab("Forecastle aft",-4.4f,4.4f,26.4f,30,0,Fore),
             Slab("Forecastle middle",-3.4f,3.4f,30,32,0,Fore),
-            Slab("Forecastle stem",-1.8f,1.8f,32,33.4f,0,Fore)
+            Slab("Forecastle stem",-1.8f,1.8f,32,33.4f,0,Fore),
+            // On the foredeck, in the sizes of NorthboundForedeck. Fittings below keeps walkers off the same things.
+            Slab("Life raft port",-3.6f,-2.73f,27.7f,28.91f,Fore,3.28f),
+            Slab("Life raft starboard",2.73f,3.6f,27.7f,28.91f,Fore,3.28f),
+            Slab("Foredeck locker",-3.73f,-2.37f,29.34f,30.09f,Fore,3.18f),
+            Slab("Foredeck hatch",-.71f,.63f,31.46f,32.67f,Fore,2.7f),
+            Slab("Windlass",0,2,27.45f,28.85f,Fore,3.35f),
+            Slab("Chain stopper port",-.02f,.43f,28.9f,30.05f,Fore,3.05f),
+            Slab("Chain stopper starboard",1.63f,2.08f,28.9f,30.05f,Fore,3.05f)
         };
         public static V Spawn(int slot)=>At(slot%2==0?-.7f:.7f,0,10.65f)+V.UnitX*((slot/2-1)*.62f*(slot%2==0?1:-1));
 
