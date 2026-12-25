@@ -170,6 +170,6 @@ namespace Minnow.Editor
             }
             shift=default;
         }
-        public InletArt(bool distant=false){this.distant=distant;Coast();if(!distant){Wharf();Animals();}}
+        public InletArt(bool distant=false){this.distant=distant;Coast();if(!distant){Wharf();Animals();Replace();}}
     }
 }
