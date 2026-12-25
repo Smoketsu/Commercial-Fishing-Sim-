@@ -34,7 +34,7 @@ namespace Minnow.Editor
                 Put("TimberHoist",-77,-109.52f);
                 Put("HoseReel",-43.45f,-109.55f);
                 // Four pallets high. sunk hides the lowest one in the deck's boards, which leaves three.
-                const float sunk=-.147f;
+                const float sunk=-.157f;
                 Put("PalletStack",-84.17f,-81.51f);
                 Put("PalletStack",-82.61f,-81.58f,sunk,184);
                 Put("PalletStack",-80.62f,-47.94f,sunk,179);
