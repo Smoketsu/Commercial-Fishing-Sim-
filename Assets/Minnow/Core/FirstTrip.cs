@@ -13,7 +13,7 @@ namespace Minnow
         public const int HomeSeconds=300; // With this much of the day left, the crew is sent home if it has something to sell.
 
         // The list on screen, one line for each step but Done.
-        public static readonly string[] Titles={"Get a second player","Sign the target","Find feeding fish","Catch mackerel","Ice and stow the catch","Head home","Tie up and sell","Pay the crew"};
+        public static readonly string[] Titles={"Gather the crew","Sign the target","Find feeding fish","Catch mackerel","Ice and stow the catch","Head home","Tie up and sell","Pay the crew"};
 
         /// <summary>
         /// The step the crew is on. book: the company, or null in practice. left: ticks left in the day.
@@ -81,7 +81,7 @@ namespace Minnow
         /// <summary>What to do at the desk, in one or two sentences. captain: this player signs for the company. name: the captain.</summary>
         public static string Advice(TripStep step,bool captain,string name)=>step switch
         {
-            TripStep.Crew=>"A company needs two to sail. Give a friend your join code.",
+            TripStep.Crew=>"Give a friend your join code, or sail alone with a hired deckhand.",
             TripStep.Sign=>captain?"You are the captain. Sign with the orange button when everyone is ready.":name+" is the captain and signs. Look at Training while you wait.",
             TripStep.Pay=>captain?"Set a wage for everyone, then sign. The company keeps the rest.":name+" sets the wages and signs.",
             _=>null

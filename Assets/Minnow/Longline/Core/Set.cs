@@ -27,7 +27,10 @@ namespace Minnow.Longline
         public Cargo Cargo;
         public V P,Velocity,Drop;
         public readonly Gangion Branch=new Gangion();
-        public int Grade(int tick)=>Frozen>0?Frozen:tick-Air>=24000?50:tick-Air>=12000?80:100;
+        public int Grade(int tick)=>Frozen>0?Frozen:FishMark.Percent(FishMark.GradeOf(tick-Air));
+        public ushort Told=Unknown;          // Guests only: the size and freshness the host sent for this fish.
+        public const ushort Unknown=65535;    // No FishMark has this number.
+        public FishMark Mark(int tick)=>Told!=Unknown?new FishMark(Told):new FishMark(FishMark.Roll(Sample.Group,Sample.Index),FishMark.FreshAt(Air,-1,tick)); // For the screens.
     }
     public sealed class Hand
     {

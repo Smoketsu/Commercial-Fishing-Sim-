@@ -93,16 +93,17 @@ namespace Minnow
             this.watch=watch;gear=watch.NetRig;
             day=watch.Grounds??throw new InvalidOperationException("Start the trip first");
         }
+        /// <summary>Size and freshness of a caught fish, for the screens. Fish still in the water are fresh.</summary>
+        public FishMark Mark(Fish f)=>new FishMark(FishMark.Roll(f.Group,f.Sample),FishMark.FreshAt(f.Air,f.Ice,watch.Fishing.Hold.Clock));
         // Typical weights in grams, from FishBase's length-weight curves: 36 cm mackerel and 26 cm herring, as long as the models.
         public const int MackerelGrams=380,HerringGrams=135;
         public const int PollockGrams=1100; // A fish of about half a metre. Pollock grow heavier, but this is what a day's school holds.
         public const int SalmonGrams=2700; // A usual sockeye.
-        // Weight in grams, varied by the fish's place in the school. kind: its species. group: its school. index: its place there.
+        // Weight in grams, from the size FishMark gives this fish. A scoop of shrimp always weighs the same. kind: its species. group: its school. index: its place there.
         public static int Weigh(MarketFish kind,int group,int index)
         {
-            uint n=unchecked((uint)(group*19349663^index*83492791)); // n: scrambled identity of this fish.
-            n^=n>>16;n*=0x7feb352d;n^=n>>15;
-            return (int)((kind==MarketFish.Herring?HerringGrams:kind==MarketFish.Pollock?PollockGrams:kind==MarketFish.Salmon?SalmonGrams:MackerelGrams)*(.7f+.6f*(n&65535)/65535f));
+            int usual=kind==MarketFish.Herring?HerringGrams:kind==MarketFish.Pollock?PollockGrams:kind==MarketFish.Salmon?SalmonGrams:MackerelGrams;
+            return FishMark.Length(kind)==0?usual:FishMark.Grams(usual,FishMark.Roll(group,index));
         }
         // Repeatable 0 to 1 value for one fish in one set, so the host never rolls dice twice.
         float Chance(int group,int sample,int salt)
@@ -337,8 +338,9 @@ namespace Minnow
         }
 
         // shortcut: DeckKit keeps its own copy of these box rules for cod and halibut. Merge the two once the longline kit is on main.
-        // Pads promised to net boxes: closed ones plus one for each species with loose iced fish.
-        int Reserved=>Boxes+(Count(Berth.Iced,Large)>0?1:0)+(Count(Berth.Iced,MarketFish.Herring)>0?1:0);
+        // Pads promised to net boxes: closed ones, and enough for all loose iced fish of each species, which can be more than one box
+        // when several people ice between two ticks.
+        int Reserved=>Boxes+(Count(Berth.Iced,Large)+ScoopFish-1)/ScoopFish+(Count(Berth.Iced,MarketFish.Herring)+ScoopFish-1)/ScoopFish;
         // How many more fish of this kind the boxes can take.
         public int Room(MarketFish kind)
         {

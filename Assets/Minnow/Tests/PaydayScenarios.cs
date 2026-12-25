@@ -141,7 +141,9 @@ namespace Minnow
             foreach(var m in b.Members) m.Peer=0;
             var r=new Payday(b,_=>{},998);
             Check(r.Join(host,"Captain",1)==0 && r.Choose(1,b.Revision,true,0) &&
-                !r.Depart(1,b.Revision),"No solo replay");
+                r.Book.Alone && r.Book.Crewed,"Solo replay");
+            var solo=new Payday(PortCodec.Copy(r.Book),_=>{},998); // The same company, sailed by one player.
+            Check(solo.Depart(1,solo.Book.Revision) && solo.Book.Hired && !solo.Admits(guest) && solo.Refusal.Contains("alone"),"a friend hears why the host cannot take them");
             Check(r.Join(Guid.NewGuid(),"Relief",3)==2 && r.Depart(1,b.Revision),"Replacement crew");
             Check(r.Book.Last.Day==2 && r.Book.Last.Seed==seed && r.Book.Last.Opening==165 &&
                 r.Book.Target==840 && !r.Admits(guest) && r.Book.Last.Crew[1]==2,"Same contract");
@@ -201,7 +203,7 @@ namespace Minnow
             p.Leave(3);p.Leave(7);
             ReturnToBuyer(p);
             Check(p.Book.Captain==0 && p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),default) &&
-                p.Pay(1,p.Book.Revision,new[]{0,100,0}) && !p.Depart(1,p.Book.Revision),"Lone return");
+                p.Pay(1,p.Book.Revision,new[]{0,100,0}) && p.Book.Alone && p.Book.Crewed,"Lone return");
             Check(p.Join(key,"Return",9)==1 && p.Book.Members[1].Wallet==100 && p.Depart(1,p.Book.Revision)
                 && p.Book.Target==1020,"Locked quota or wallet");
             var report=PortCodec.ReadReport(PortCodec.Report(p.Book));

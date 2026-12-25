@@ -33,15 +33,7 @@ namespace Minnow.Editor
             for(int i=0;i<6;i++)
             {
                 var r=v.rods[i]=new FishView.Rig();
-                r.grip=kit.Copy("Seat",t);
-                r.spool=kit.Copy("Rotor",r.grip,RodMotion.Drum.U());
-                r.crank=kit.Copy("Crank",r.grip,RodMotion.Axle.U());
-                var parent=r.grip;
-                for(int k=0;k<r.blank.Length;k++)
-                {
-                    float z=k==0 ? RodMotion.Fore:RodMotion.Section;
-                    parent=r.blank[k]=kit.Copy("Blank"+k,parent,Vector3.forward*z);
-                }
+                kit.Rod(t,r);
                 r.trace=Root(t,"Fishing line",Vector3.zero).gameObject.AddComponent<LineRenderer>();
                 r.trace.sharedMaterial=Paint("D5EAAF");
                 r.trace.useWorldSpace=true;
@@ -80,15 +72,15 @@ namespace Minnow.Editor
             v.contents=kit.Copy("TrayCap",v.crate);
             for(int i=0;i<4;i++)
             {
-                var fish=v.batch[i]=kit.Fish(v.crate,IceStation.Fish(i).U(),false,out _,out _);
+                var fish=v.batch[i]=kit.Fish(v.crate,IceStation.Fish(i,FishView.Mackerel,FishView.Mackerel,FishView.Mackerel,FishView.Mackerel).U(),false,out _,out _);
                 fish.localRotation=Quaternion.Euler(0,0,-90);
             }
             // The four species a fish can be drawn as, in the order of FishView.Look.
             var rod=v.rods[0];var one=v.groups[0].members[0]; // A close fish and a school fish, at rest.
-            v.near=new[]{FishBake.Worn(rod.fish,rod.rear,rod.fork),FishBake.Live("AtlanticPollock",false,rod.fish,rod.rear,rod.fork),FishBake.Live("Pollock",false,rod.fish,rod.rear,rod.fork),
-                FishBake.Live("Herring",false,rod.fish,rod.rear,rod.fork)};
-            v.light=new[]{FishBake.Worn(one.body,one.rear,one.fin),FishBake.Live("AtlanticPollock",true,one.body,one.rear,one.fin),FishBake.Live("Pollock",true,one.body,one.rear,one.fin),
-                FishBake.Live("Herring",true,one.body,one.rear,one.fin)};
+            v.near=new[]{FishBake.Worn(rod.fish,rod.rear,rod.fork),FishBake.Live("AtlanticPollock",false,rod.fish,rod.rear,rod.fork),FishBake.Live("AlaskaPollock",false,rod.fish,rod.rear,rod.fork),
+                FishBake.Live("Sockeye",false,rod.fish,rod.rear,rod.fork)};
+            v.light=new[]{FishBake.Worn(one.body,one.rear,one.fin),FishBake.Live("AtlanticPollock",true,one.body,one.rear,one.fin),FishBake.Live("AlaskaPollock",true,one.body,one.rear,one.fin),
+                FishBake.Live("Sockeye",true,one.body,one.rear,one.fin)};
             kit.Finish();
             v.Hide();
             return v;

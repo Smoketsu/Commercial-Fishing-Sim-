@@ -64,14 +64,27 @@ namespace Minnow
         }
         public static float Gap(V p,V[] polygon)
         {
-            float g=float.MaxValue;
-            bool inside=false;
-            V a=polygon[polygon.Length-1];
-            foreach(V b in polygon)
+            // Plain numbers instead of vectors: a chart asks this a million times, and Unity runs vector steps slowly there.
+            float g=float.MaxValue;                   // Square of the metres to the nearest side so far.
+            bool inside=false;                        // Whether p lies in the polygon.
+            float x=p.X,y=p.Y,z=p.Z;                  // The point.
+            V last=polygon[polygon.Length-1];
+            float ax=last.X,ay=last.Y,az=last.Z;      // Start of the side being measured.
+            for(int i=0;i<polygon.Length;i++)
             {
-                if((a.Z>p.Z)!=(b.Z>p.Z)&&p.X<(b.X-a.X)*(p.Z-a.Z)/(b.Z-a.Z)+a.X)inside=!inside;
-                g=Min(g,Edge(p,a,b));a=b;
+                float bx=polygon[i].X,by=polygon[i].Y,bz=polygon[i].Z; // Its end.
+                if((az>z)!=(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;
+                float dx=bx-ax,dy=by-ay,dz=bz-az;     // Along the side, start to end.
+                float ox=x-ax,oy=y-ay,oz=z-az;        // From its start to the point.
+                float size=dx*dx+dy*dy+dz*dz;         // Its length, squared.
+                float t=(ox*dx+oy*dy+oz*dz)/(size>.00001f?size:.00001f); // Nearest place on it, 0 start to 1 end.
+                t=t<0?0:t>1?1:t;
+                ox-=dx*t;oy-=dy*t;oz-=dz*t;           // From that place to the point.
+                float far=ox*ox+oy*oy+oz*oz;          // Metres between them, squared.
+                if(far<g)g=far;
+                ax=bx;ay=by;az=bz;
             }
+            g=Sqrt(g);
             return inside?-g:g;
         }
         // Metres to the map's edge, the reef or, with marks, a bell buoy. None of them can stop a boat by itself.

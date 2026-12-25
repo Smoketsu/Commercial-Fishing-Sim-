@@ -115,6 +115,8 @@ namespace Minnow
             for(int n=0;n<2;n++)helpers[n]&=(byte)~(1<<slot);
         }
 
+        // Fouls the intake now, without the run at full throttle, for a tutorial.
+        public void Foul(){heat=Readings.Heat=70;Readings.Clear=0;Readings.Blocked=Weed.Number(Fishing.TripSeed,fouls++);}
         // i: crew slot at the hatch, or -1. cmd: that player's input. True when the last strand comes out.
         bool PullWeed(int i,Command cmd)
         {

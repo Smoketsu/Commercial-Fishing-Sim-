@@ -71,7 +71,7 @@ namespace Minnow.Editor
             CoastKit(RegionId.BellBank,BellSurfaceBake.Build(),null,BellBuilder.Pier()); // Textures of Bell Bank's gear and coast, and the front of her pier.
             trial.needleSurfaces=BellSurfaceBake.Needle(); // Needle Sound's textures.
             CoastKit(RegionId.WhiteShelf,ShelfSurfaceBake.Build(),ShelfSurfaceBake.Scans()); // The White Shelf's textures, and the shapes of its scanned rock.
-            CoastKit(RegionId.TheSounding,BellSurfaceBake.Sounding(),null); // The Sounding's textures.
+            CoastKit(RegionId.TheSounding,BellSurfaceBake.Sounding(),null,SoundingBuilder.Gear()); // The Sounding's textures and detailed models.
             trial.iceSurfaces=BellSurfaceBake.Ice();trial.icePier=IceBuilder.Pier(); // Ice Strait's textures, and the gear on her pier.
 
             var prefab=new GameObject("CrewPeer");
@@ -170,6 +170,22 @@ namespace Minnow.Editor
             if(fresh)AssetDatabase.CreateAsset(kit,path);
             else EditorUtility.SetDirty(kit);
         }
+        // A saved black picture for materials whose real one comes at runtime. Unity forgets its own Texture2D.blackTexture when it saves a
+        // material, and later switches the glow map off, so the whole surface glows white.
+        internal static Texture2D Black()
+        {
+            const string path=Dir+"/Black.asset";
+            var picture=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if(picture)return picture;
+            picture=new Texture2D(4,4,TextureFormat.RGBA32,false);
+            picture.SetPixels32(Enumerable.Repeat(new Color32(0,0,0,255),16).ToArray());
+            picture.Apply(false,false);                           // Stay readable, or the saved asset is empty.
+            AssetDatabase.CreateAsset(picture,path);
+            return picture;
+        }
+        // Whether a material keeps its glow map: a saved picture, and the shader reads it.
+        internal static bool Glows(Material dial)=>dial && dial.GetTexture("_EmissiveColorMap") is Texture map && map && AssetDatabase.Contains(map) &&
+            dial.IsKeywordEnabled("_EMISSIVE_COLOR_MAP");
         static T Asset<T>(string name) where T:ScriptableObject
         {
             string path=Dir+"/"+name+".asset";

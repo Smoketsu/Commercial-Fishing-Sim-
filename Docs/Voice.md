@@ -5,7 +5,7 @@ Voice travels through the game's own connection between the host and guests. The
 ## How it plays
 
 - **Nearby.** With the mic on, crew within 18 m hear you. You get quieter from 2 m out and are silent at 18 m, so someone who drifts off fades away.
-- **Radio.** Hold V and the whole crew hears you at full volume, at any distance.
+- **Radio.** Hold V and the whole crew hears you at full volume, at any distance. Sailing alone, V gives the [hired deckhand](Deckhand.md) an order instead.
 - **Where.** At sea and in port, both at the desk and walking the quay. Not while the game is syncing, during a recovery, or after a failed save.
 - **Muted.** Nobody hears you while the F1 menu, the order wheel or the voice settings are open, or while another window has focus.
 

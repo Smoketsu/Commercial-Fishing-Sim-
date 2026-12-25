@@ -72,9 +72,9 @@ static partial class Trials
             int revision=b.Revision;
             Check(p.Bell(2,b.Generation,b.Lines,dock,fish)&&!p.Bell(1,b.Generation,b.Lines,dock,fish),"bell");
             var guest=PortCodec.ReadReport(PortCodec.Report(p.Book));
-            Check(PortSync.Resolve(true,-1,revision,false,guest)==PortView.Waiting&&
-                PortSync.Resolve(true,-1,guest.Revision,true,guest)==PortView.Return&&
-                PortSync.Resolve(true,-1,guest.Revision,false,guest)==PortView.Desk,"stale report");
+            Check(PortSync.Resolve(true,-1,revision,(byte)guest.Generation,false,guest)==PortView.Waiting&&
+                PortSync.Resolve(true,-1,guest.Revision,(byte)guest.Generation,true,guest)==PortView.Return&&
+                PortSync.Resolve(true,-1,guest.Revision,(byte)guest.Generation,false,guest)==PortView.Desk,"stale report");
             Console.WriteLine($"TRACE {seats} seats day {day} tick 62999 host rev {p.Book.Revision} guest rev {guest.Revision} credit {guest.Banked} stage {guest.Stage}");
             p=new Payday(PortCodec.Load(path),x=>PortCodec.Save(path,x),27);Join();
             var wages=new int[seats];wages[0]=10;

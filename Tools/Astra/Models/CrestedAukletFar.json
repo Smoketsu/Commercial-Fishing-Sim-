@@ -1,0 +1,15 @@
+{
+  "requests": [],
+  "what": "The light crested auklet for the distance: body, LeftWing, RightWing and Sitting, 486 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished CrestedAuklet, no Astra request.",
+  "made": "The light crested auklet for the distance: body, LeftWing, RightWing and Sitting, 486 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished CrestedAuklet, no Astra request.",
+  "tris": 510,
+  "stats": {
+    "triangles": 486,
+    "parts": {
+      "body": 152,
+      "LeftWing": 70,
+      "RightWing": 70,
+      "Sitting": 194
+    }
+  }
+}

@@ -122,6 +122,9 @@ namespace Minnow
             Check(Squall(true,false,9,30)=="Squall in 20s: hold this course" && Squall(true,false,4,90)=="Squall in 20s: stay slow","helm is ready");
             Check(Squall(false,true,9,90)=="Squall in 20s: hold on" && PromptLine.HasKeys(PromptLine.Read(Squall(false,false,9,90))),"crew on deck");
             Check(Squall(false,false,9,90,8)!="" && lines.At(0).Level==Urgency.Now && Squall(false,true,9,90,8)!="" && lines.At(0).Level==Urgency.Soon,"red only while there is something to do");
+            string Intake(bool open,bool busy,int left){lines.Clear();lines.Intake(open,busy,left);return Show();} // The weed line in each state.
+            Check(Intake(false,false,3)=="Weed in the intake: open the hatch" && Intake(true,false,3)=="Weed in the intake: clear it at the hatch" &&
+                Intake(true,true,3)=="Weed in the intake: 3 strands left" && Intake(true,true,1)=="Weed in the intake: one strand left","weed follows the work");
             string Depth(float under,float ahead){lines.Clear();lines.Depth(under,ahead);return Show();}
             Check(Depth(9,5)=="" && Depth(5,2)=="Shallow ahead: slow down" && Depth(5,.5f)=="Shore ahead: turn or stop" && Depth(2,2)=="Shallow: 2.0 m under the keel" && Depth(.5f,.5f)=="Very shallow: turn to deep water","depth");
             string Home(bool inside,float knots,int? spare,bool clear,bool hurry)=>DangerLines.WayHome(inside,knots,3,640,40,spare,clear,hurry);
@@ -156,6 +159,10 @@ namespace Minnow
             Check(DeckDisplay.Eta(Dock(96,-96f/28))==43 && 60-DeckDisplay.Eta(Dock(96,-96f/28))==17,"Dock allowance");
             Check(DeckDisplay.Eta(Dock(96,-96f/44.8f),out float raw)==60 && raw<60,"Rounding advanced the warning");
             Check(DeckDisplay.Eta(Dock(96,1))<0 && DeckDisplay.Eta(Dock(96,0))<0,"Invalid ETA");
+            float cruise=Minnow.Course.Planned(false,0,0);
+            Check(MathF.Abs(DeckDisplay.Home(Dock(1377,-.3f),cruise)-(1377/cruise+15))<.1f && DeckDisplay.Home(Dock(1377,-.3f),cruise)<19*60,"a slow drift home while hauling a net is no hurry");
+            Check(DeckDisplay.Home(Dock(1377,1),cruise)==DeckDisplay.Home(Dock(1377),cruise) && DeckDisplay.Home(Dock(960,-9.6f),cruise)<116 && DeckDisplay.Home(Dock(),cruise)==0,"way home at speed");
+            Check(Minnow.Course.Planned(true,0,0)<cruise && Minnow.Course.Planned(false,3,20)<cruise,"slower without power, in a sea or full");
         }
         static void CargoForecast()
         {

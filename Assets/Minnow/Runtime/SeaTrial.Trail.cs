@@ -27,12 +27,22 @@ namespace Minnow
             if(self.Mode==Mode.Trail)
             {
                 if(k.eKey.wasPressedThisFrame)local.UseRpc(ActionKey.Use);
+                if(k.leftCtrlKey.wasPressedThisFrame && self.MissingGrip==Trail.Ready && (Trail.Pink(self) || FlamingoHome))local.UseRpc(ActionKey.Flamingo);
                 return true;
             }
             if(!k.bKey.wasPressedThisFrame || self.Mode!=Mode.Deck || latest.Fishing.Busy(Me) || !Ski.Ready(latest.Hull) || LanesTaken>1 ||
                 Deck.Nearby(self.Pos,self.Mode,latest.Cargo)!=Fixture.Board)return false;
             local.UseRpc(ActionKey.Trail);
             return true;
+        }
+        // The crew has the plastic flamingo, and nobody trails it.
+        bool FlamingoHome
+        {
+            get
+            {
+                for(int i=0;i<6;i++)if(Trail.Pink(latest.At(i)))return false;
+                return latest.Pranks!=0 && (JunkNow.Kept>>(int)JunkPrize.Flamingo&1)!=0;
+            }
         }
         int LanesTaken
         {
@@ -43,7 +53,9 @@ namespace Minnow
         {
             if(self.Mode!=Mode.Trail)return LanesTaken>1 && hint!=null?hint.Replace(TrailOffer,""):hint;
             if(self.Lift>0)Tile(w/2-60,71,120,40,self.Lift.ToString(),honey,DeckIcon.Fish,23);
-            return Trail.Prompt(self,latest.Hull);
+            string words=Trail.Prompt(self,latest.Hull);
+            if(self.MissingGrip!=Trail.Ready || !Trail.Pink(self) && !FlamingoHome)return words;
+            return words.Replace("     E",Trail.Pink(self)?"     Ctrl  Use the lure     E":"     Ctrl  Use the flamingo     E");
         }
 
         // Every frame while the crew is drawn, after their poses.
@@ -75,7 +87,15 @@ namespace Minnow
         {
             byte was=trailStage[i],now=on?s.MissingGrip:(byte)255;
             bool held=on && Trail.Holding(s);
-            if(!on)odd[i]=false;
+            if(!on)
+            {
+                odd[i]=false;
+                if(presenceActive && was==Trail.Dip && s.Id!=0 && s.Mode==Mode.Air) // The shark won.
+                {
+                    Spot("Snap",Deck.Ladder+V.UnitY,.9f);Spot("Whoosh",Deck.Ladder+V.UnitY,.8f);
+                    Caption(s.Id==Me?"The shark won":NameOf(s.Id)+" was pulled in by a shark",3);
+                }
+            }
             else if(presenceActive && was!=255)
             {
                 var at=trails.Lure(i);  // The lure, world metres.
@@ -87,6 +107,7 @@ namespace Minnow
                     var haul=Trail.Prize(s);
                     bool pair=haul==Haul.Boot && odd[i]; // The second one of a pair.
                     if(haul==Haul.Boot)odd[i]=!odd[i];
+                    if(haul==Haul.Shark)Spot("Thud",s.Pos+V.UnitY,1);
                     Spot(haul==Haul.Boot?"Thud":haul==Haul.Pants?"Splash":"Fish1",s.Pos+V.UnitY,.7f);
                     string what=pair?"The other boot!":Trail.Name(haul);
                     if(s.Id==Me)Caption(what,1.8f);

@@ -57,43 +57,44 @@ namespace Minnow.Editor
 
         void Tray()
         {
+            // Deep and wide enough for four of the largest fish, see IceStation.Fish.
             Start("Tray");
-            Bevel(Ink,0,-.051f,0,.56f,.019f,.68f,.008f);
+            Bevel(Ink,0,-.051f,0,.64f,.019f,.84f,.008f);
             foreach(int s in Sides)
             {
-                Bevel(Scale,.27f*s,-.004f,0,.02f,.094f,.68f,.009f);
-                Bevel(Scale,0,-.004f,.33f*s,.55f,.094f,.02f,.009f);
-                Bevel(Jade,.271f*s,.041f,0,.03f,.014f,.69f,.006f);
-                Bevel(Jade,0,.041f,.331f*s,.54f,.014f,.03f,.006f);
+                Bevel(Scale,.31f*s,.035f,0,.02f,.172f,.84f,.009f);
+                Bevel(Scale,0,.035f,.41f*s,.63f,.172f,.02f,.009f);
+                Bevel(Jade,.311f*s,.119f,0,.03f,.014f,.85f,.006f);
+                Bevel(Jade,0,.119f,.411f*s,.62f,.014f,.03f,.006f);
                 for(int j=-3;j<=3;j++)
-                    Bevel(Ink,.282f*s,-.004f,j*.083f,.012f,.08f,.025f,.005f);
+                    Bevel(Ink,.322f*s,.035f,j*.11f,.012f,.158f,.025f,.005f);
             }
             // Fold-flat lifting ears on the two short ends. Handle centres stay
             // inside the two ice wells and below the closed lid.
             foreach(int s in Sides)
             {
-                Bevel(Ink,0,.006f,s*.346f,.24f,.058f,.012f,.005f);
-                Pipe(Chrome,P(-.098f,.014f,s*.363f),P(.098f,.014f,s*.363f),.009f,8);
+                Bevel(Ink,0,.084f,s*.426f,.24f,.058f,.012f,.005f);
+                Pipe(Chrome,P(-.098f,.092f,s*.443f),P(.098f,.092f,s*.443f),.009f,8);
                 foreach(int j in Sides)
-                    Pipe(Jade,P(j*.099f,.014f,s*.34f),P(j*.099f,.014f,s*.365f),.014f,8);
-                for(int j=-2;j<=2;j++) Box(Scale,.087f*j,-.041f,0,.009f,.002f,.604f);
+                    Pipe(Jade,P(j*.099f,.092f,s*.42f),P(j*.099f,.092f,s*.445f),.014f,8);
+                for(int j=-2;j<=2;j++) Box(Scale,.1f*j,-.041f,0,.009f,.002f,.764f);
             }
             Start("TrayCap");
-            Bevel(Scale,0,.049f,0,.566f,.012f,.689f,.005f);
+            Bevel(Scale,0,.127f,0,.646f,.012f,.849f,.005f);
             foreach(int s in Sides)
             {
-                for(int i=1;i<=3;i++) Bevel(Jade,0,.055f,s*i*.084f,.472f,.007f,.026f,.003f);
-                Box(Brass,s*.281f,.022f,0,.014f,.067f,.091f);
+                for(int i=1;i<=3;i++) Bevel(Jade,0,.133f,s*i*.105f,.54f,.007f,.026f,.003f);
+                Box(Brass,s*.321f,.1f,0,.014f,.067f,.091f);
             }
-            InkFace(Scale,P(0,.055f,0),X*.278f,Z*.3395f,891,428,84,60);
+            InkFace(Scale,P(0,.133f,0),X*.318f,Z*.4195f,891,428,84,60);
             Start("Flakes");
             var rng=new System.Random(447);
             float R()=>(float)rng.NextDouble();
-            for(int i=0;i<147;i++)
+            for(int i=0;i<230;i++)
             {
                 float a=R()*PI;
                 V u=P(Cos(a),0,Sin(a));
-                Beam(i%3==0 ? White:Pearl,P(.446f*(R()-.5f),-.026f+.023f*R(),.566f*(R()-.5f)),
+                Beam(i%3==0 ? White:Pearl,P(.54f*(R()-.5f),-.026f+.05f*R(),.73f*(R()-.5f)),
                     u*.017f+Y*.008f,Y*.017f-u*.008f,V.Cross(u,Y)*.023f);
             }
         }

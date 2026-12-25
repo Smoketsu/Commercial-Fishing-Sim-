@@ -41,10 +41,11 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 | Squall in 17s: turn left or slow down | At the wheel. On deck it says to hold Q, and turns red for the last 10 seconds |
 | Shore ahead: turn or stop, Shallow ahead: slow down | Less than 1 or 3 m under the keel on this course |
 | Flooding: start the pump, patch both sides, free power for the pump, patch the left side | A leak. The bar is the water, full when she starts to sink. A red leak comes before a crewmate in the water |
+| Weed in the intake: open the hatch, clear it at the hatch, 2 strands left | Weed blocks the cooling water. The words follow the work: hatch shut, hatch open, somebody has the hook (`open`, `busy` and `left` in `DangerLines.Intake`) |
 | Sharks, power, engine, close to shore, the launch | As they come |
 | Autopilot, course, anchor | Teal, only when there is room |
 
-The way home is one line under the clock: `Head home: 640 m   210°   39 s spare`. It shows close to the buyer, in the last three minutes, when time is short, while the tip on the right says to go home, or while Tab is held. In the berth it shows only while you are too fast: `Slow down: 4.2 of 3 kn`.
+The way home is one line under the clock: `Head home: 640 m   210°   39 s spare`. It shows close to the buyer, in the last three minutes, when the way home under engine takes all the time that is left, while the tip on the right says to go home, or while Tab is held. In the berth it shows only while you are too fast: `Slow down: 4.2 of 3 kn`.
 
 ## Next steps
 

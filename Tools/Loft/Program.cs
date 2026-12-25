@@ -110,15 +110,88 @@ var tray=AtRest(kit.Parts["Tray"]);
 if(MathF.Abs(tray.Min(v=>v.Y)+IceStation.Tray.Y-IceStation.Seat)>.0001f)
     throw new Exception("Unsupported tray");
 var load=tray.Concat(AtRest(kit.Parts["TrayCap"])).Concat(AtRest(kit.Parts["Flakes"])).ToList();
-var specimen=new[]{"Mackerel","Peduncle","Fork"}.SelectMany(k=>AtRest(kit.Parts[k])).ToArray();
-float last=float.MinValue;
-for(int k=0;k<4;k++)
+// The points of a painted fish, 1 long with its nose at the origin and toward +Z, as FishBake reads them.
+static Vector3[] Painted(string species)=>Whole(species).Points;
+// The same with its triangles, three point numbers for each.
+static (Vector3[] Points,int[] Triangles) Whole(string species)
 {
-    var fish=specimen.Select(p=>IceStation.Fish(k)+new Vector3(p.Y,-p.X,p.Z)).ToArray();
-    if(fish.Min(p=>p.X)<=last || fish.Min(p=>p.Y)<-.0416f || fish.Max(p=>MathF.Abs(p.X))>=.26f ||
-       fish.Max(p=>MathF.Abs(p.Z))>=.32f) throw new Exception($"Fish {k} clips neighbour or tray");
-    last=fish.Max(p=>p.X);
-    load.AddRange(fish);
+    var root=Path.GetDirectoryName(typeof(Loft).Assembly.Location)!;
+    while(!Directory.Exists(Path.Combine(root,"Assets")))root=Path.GetDirectoryName(root)!;
+    using var r=new BinaryReader(File.OpenRead(Path.Combine(root,"Assets/Minnow/Marine/Art",species+".bytes")));
+    int count=r.ReadInt32(),faces=r.ReadInt32();r.ReadBytes(14*12);
+    var points=new Vector3[count];
+    for(int i=0;i<count;i++){float x=r.ReadSingle(),y=r.ReadSingle(),z=r.ReadSingle();points[i]=new Vector3(z,y,-x);r.ReadBytes(24);}
+    var triangles=new int[faces*3];
+    for(int i=0;i<faces;i++){for(int j=0;j<3;j++)triangles[i*3+j]=r.ReadInt32();r.ReadInt32();}
+    return (points,triangles);
+}
+// A bent tail shows no gap, and the rounded joint inside stays under the skin of a straight one. Lengths are shares of a fish's length.
+foreach(var species in new[]{"Pollock","PollockShoal","Herring","HerringShoal","AtlanticMackerel"})
+{
+    var (points,triangles)=Whole(species);
+    const float stalk=RodMotion.TailJoint/.42f,fin=RodMotion.FinJoint/.42f; // The joints, on the usual length in metres.
+    (Vector3[] Points,int[] Triangles) Part(float from,float to){var p=FishCut.Part(points,points,new Vector2[points.Length],triangles,from,to,4);return (p.Points,p.Triangles);}
+    // How far out the skin lies from a point, or -1 where there is none. from, way: the point and the direction to look in. turn: what the shape turned round the joint.
+    static float Out((Vector3[] Points,int[] Triangles) shape,Vector3 from,Vector3 way,float turn,float joint)
+    {
+        var back=Quaternion.CreateFromAxisAngle(Vector3.UnitY,-turn);var pivot=new Vector3(0,0,-joint);
+        from=Vector3.Transform(from-pivot,back)+pivot;way=Vector3.Transform(way,back);
+        float far=-1;
+        for(int i=0;i<shape.Triangles.Length;i+=3)
+        {
+            Vector3 a=shape.Points[shape.Triangles[i]],e=shape.Points[shape.Triangles[i+1]]-a,f=shape.Points[shape.Triangles[i+2]]-a;
+            var n=Vector3.Cross(e,f);float d=Vector3.Dot(n,way);
+            if(d==0)continue;
+            float t=Vector3.Dot(n,a-from)/d;
+            if(t<=far)continue;
+            var q=from+way*t-a;                                                    // Where the line meets the face's plane, then its shares of the two edges.
+            float u=Vector3.Dot(Vector3.Cross(q,f),n)/n.LengthSquared(),v=Vector3.Dot(Vector3.Cross(e,q),n)/n.LengthSquared();
+            if(u>=-1e-4f && v>=-1e-4f && u+v<=1.0001f)far=t;
+        }
+        return far;
+    }
+    foreach(var (front,rear,joint,bend) in new[]{(Part(-1,stalk),Part(stalk,2),stalk,.91f),(Part(-1,fin),Part(fin,2),fin,1.16f)}) // bend: the largest, radians.
+    {
+        int seen=0;float proud=0;                                                 // Lines looked along, and how far the joint stands out.
+        for(float y=-.14f;y<.205f;y+=.01f)                                        // Belly fins to back fin.
+        for(float angle=-1;angle<=1;angle+=.05f)
+        foreach(int side in new[]{-1,1})
+        {
+            var from=new Vector3(0,y,-joint);var way=new Vector3(side*MathF.Cos(angle),0,MathF.Sin(angle));
+            float whole=Out((points,triangles),from,way,0,joint);
+            proud=MathF.Max(proud,MathF.Max(Out(front,from,way,0,joint),Out(rear,from,way,0,joint))-MathF.Max(whole,0));
+            if(whole<0)continue;                                                  // No fish at this height.
+            // Only at heights that both ends of the joint have, or the end of a fin would look like a gap.
+            if(Enumerable.Range(-20,41).Any(k=>Out((points,triangles),from,new Vector3(side*MathF.Cos(k*.05f),0,MathF.Sin(k*.05f)),0,joint)<0))continue;
+            foreach(float turn in new[]{-bend,-bend/2,bend/2,bend})
+            {
+                var behind=Vector3.Transform(way,Quaternion.CreateFromAxisAngle(Vector3.UnitY,-turn)); // The same direction, as the rear part sees it.
+                if(behind.Z<0 && behind.X*side<.5f)continue;                       // Straight back through the tail, and out between its fins.
+                seen++;
+                if(Out(front,from,way,0,joint)<0 && Out(rear,from,way,turn,joint)<0)throw new Exception($"{species} opens at its tail: joint {joint:F2}, bend {turn:F2}, height {y:F2}, angle {angle:F2}");
+            }
+        }
+        if(seen<100 || proud>.002f)throw new Exception($"{species} joint {joint:F2}: {seen} lines, stands out {proud:F4}");
+        Console.WriteLine($"PASS  {species} tail joint {joint:F2} closed along {seen} lines, stands out {proud*420:F2} mm");
+    }
+}
+// Together, so that all fit. The two points are the corners round the Atlantic pollock's Astra model, 1 long: measure them again when Pollock.fbx changes. The Alaska pollock is slimmer.
+var specimen=Painted("AtlanticMackerel").Append(new Vector3(.0922f,.1712f,-1)).Append(new Vector3(-.0909f,-.1489f,0)).ToArray();
+// Four fish of any size lie inside the tray. big: length of the largest fish that goes in it, a pollock of 1.5 times the usual .483 m.
+const float usual=.42f,big=.725f;
+float under=AtRest(kit.Parts["TrayCap"]).Where(v=>MathF.Abs(v.X)<.29f).Min(v=>v.Y); // Lower side of the cover.
+foreach(var size in new[]{new[]{usual,usual,usual,usual},new[]{.483f,.483f,.483f,.483f},new[]{usual/2,usual/2,usual/2,usual/2},new[]{big,usual/2,usual*1.2f,usual},new[]{big,big,big,big}})
+{
+    float last=float.MinValue;
+    for(int k=0;k<4;k++)
+    {
+        var fish=specimen.Select(p=>IceStation.Fish(k,size[0],size[1],size[2],size[3])+new Vector3(p.Y,-p.X,p.Z)*size[k]).ToArray();
+        if(fish.Min(p=>p.Y)<-.0416f || fish.Max(p=>p.Y)>=under || fish.Max(p=>MathF.Abs(p.X))>=.30f || fish.Max(p=>MathF.Abs(p.Z))>=.40f ||
+           fish.Min(p=>p.X)<=last && size.Sum()<1.87f) // Longer than that together, they are too wide to lie clear of each other, and their fins overlap.
+            throw new Exception($"Fish {k} of {size[k]} m clips neighbour, tray or cover: {fish.Min(p=>p.X)-last} {fish.Min(p=>p.Y)} {fish.Max(p=>p.Y)-under} {fish.Max(p=>MathF.Abs(p.X))} {fish.Max(p=>MathF.Abs(p.Z))}");
+        last=fish.Max(p=>p.X);
+        load.AddRange(fish);
+    }
 }
 if(load.Any(v=>MathF.Abs(v.X)>=IceStation.Width/2 || MathF.Abs(v.Z)>=IceStation.Length/2))
     throw new Exception("Load exceeds opening");
@@ -367,3 +440,54 @@ if(args.Length==1)
         Console.WriteLine($"Baked {key} {m.Width} x {m.Height}");
     }
 }
+
+// Whoever throws the harpoon must see the tuna over the rail: from every place where TunaRig.AtRail allows a throw, with every
+// eye height, wherever the fish swims and with the boat leaning. A ray to its shoulder and to points along its body must miss every triangle of the rail.
+{
+    var rail=new List<Vector3>();         // Corners of the boat's triangles near the starboard rail. Port is the mirror image.
+    foreach(var part in boat.Parts.Values)foreach(var faces in part.Faces.Values)for(int i=0;i<faces.Count;i+=3)
+    {
+        var corners=new[]{faces[i]+part.Pivot,faces[i+1]+part.Pivot,faces[i+2]+part.Pivot};
+        if(corners.Max(p=>p.X)>1.7f && corners.Max(p=>p.Y)>.2f && corners.Min(p=>p.Z)<1)rail.AddRange(corners);
+    }
+    bool Hidden(Vector3 eye,Vector3 to)   // Whether a triangle is in the way.
+    {
+        Vector3 d=to-eye;
+        for(int i=0;i<rail.Count;i+=3)
+        {
+            Vector3 a=rail[i],e=rail[i+1]-a,g=rail[i+2]-a,p=Vector3.Cross(d,g),s=eye-a,q=Vector3.Cross(s,e); // The usual ray and triangle test.
+            float det=Vector3.Dot(e,p);if(MathF.Abs(det)<1e-12f)continue;
+            float u=Vector3.Dot(s,p)/det,v=Vector3.Dot(d,q)/det,t=Vector3.Dot(g,q)/det;
+            if(u>=0 && v>=0 && u+v<=1 && t>0 && t<1)return true;
+        }
+        return false;
+    }
+    int steady=0;var afloat=new int[3];var hanging=new int[3]; // Looks at a fish that lies still, and for each eye height how many points of the harpooned and of the tied one are seen.
+    var still=new Flat();int tries=0,aims=0;double body=0; // Calm water, looks taken, shoulders seen, and the sum of the shares of the body seen.
+    foreach(int preset in new[]{0,1,2})foreach(float lean in new[]{-.12f,0,.12f}) // Radians.
+    for(float x=1.8f;x<1.93f;x+=.05f)for(float z=-5.05f;z<-1.3f;z+=.25f)for(int tick=0;tick<449;tick+=56)
+    {
+        var feet=new Vector3(x,0,z);
+        if(!TunaRig.AtRail(feet,TunaRig.Second) || Deck.Blocked(feet,1.78f,0))continue;
+        var leaning=new Frame(new Vector3(0,.8f,0),Quaternion.CreateFromAxisAngle(Vector3.UnitZ,lean),default,default,default);
+        Vector3 eye=feet+Vector3.UnitY*Deck.Eye(preset),fish=TunaRig.Alongside(TunaRig.Second,tick,leaning,still);
+        tries++;if(!Hidden(eye,TunaRig.Shoulder(fish)))aims++;
+        int seen=0;for(int k=-4;k<=4;k++)if(!Hidden(eye,fish+new Vector3(0,.1f,k*.25f)))seen++;
+        body+=seen/9.0;
+        if(tick>0)continue;                // The harpooned fish and the tied one lie still.
+        Vector3 held=TunaRig.Held(TunaRig.Second),tied=TunaRig.Hang(TunaRig.Second,out var nose);
+        held.Y+=(-TunaRig.Under-leaning.World(held).Y)/leaning.Direction(Vector3.UnitY).Y; // Afloat, as on the screen.
+        steady++;
+        for(int k=-4;k<=4;k++)
+        {
+            if(!Hidden(eye,held+new Vector3(0,.1f,k*.25f)))afloat[preset]++;
+            if(!Hidden(eye,tied+nose*(k*.25f)+Vector3.UnitY*.08f))hanging[preset]++;
+        }
+    }
+    float shoulder=aims/(float)tries,share=(float)(body/tries);
+    Console.WriteLine($"Tuna from the rail: shoulder seen in {shoulder:P1} of {tries} looks, body {share:P1}");
+    for(int i=0;i<3;i++)Console.WriteLine($"Eyes at {Deck.Eye(i):F2} m: harpooned fish {afloat[i]/(steady*3.0):P0}, tied fish {hanging[i]/(steady*3.0):P0}"); // 9 points in a third of the looks.
+    if(afloat.Concat(hanging).Min()<steady*3*.85f)throw new Exception("The rail hides the harpooned or the tied tuna");
+    if(tries<500 || shoulder<.95f || share<.95f)throw new Exception("The rail hides the tuna from the harpooner");
+}
+sealed class Flat:ISea{public float Height(Vector3 world)=>0;} // Calm water.

@@ -5,15 +5,15 @@ using Object=UnityEngine.Object;
 namespace Minnow
 {
     // Draws beer cans, lit cigarettes and the dice. Presentation only: the host has decided everything before this sees it.
-    // shortcut: simple shapes built in code. Swap in detailed models when some are made.
+    // Uses the detailed models when the scene has them, and plain shapes of the same size when it was generated before them.
     sealed class ViceView
     {
         const float Die=.09f;                               // Edge of one die, metres. Large, so everyone round the deck can read it.
-        static readonly int Daylight=Shader.PropertyToID("_FoamLight"),Place=Shader.PropertyToID("_Place"); // Inputs of the smoke shader: daylight, and whose smoke it is.
+        static readonly int Daylight=Shader.PropertyToID("_FoamLight"),Place=Shader.PropertyToID("_Place"); // Inputs of the smoke and ember shaders: daylight, and whose smoke it is.
         readonly ShipView ship;
         readonly Transform root;                            // Parent of everything that is not in somebody's hand or mouth.
         readonly List<Material> paints=new List<Material>();// Destroyed with the view.
-        readonly Material can,band,lid,paper,ember,smoke,bone,red,pip;
+        readonly Material can,band,lid,paper,ember,coal,smoke,bone,red,pip; // ember: tip of the plain cigarette. coal: tip of the detailed one.
         readonly Transform[] cans=new Transform[6],cigs=new Transform[6]; // One for each crew place.
         readonly Transform[] plumes=new Transform[6];      // The smoke above each crew place's cigarette.
         readonly Transform[] dice=new Transform[4];         // The first two belong to the player who offered.
@@ -33,6 +33,7 @@ namespace Minnow
             lid=Paint("Can lid",new Color(.72f,.74f,.75f),.8f);
             paper=Paint("Cigarette",new Color(.92f,.9f,.84f));ember=Paint("Ember",new Color(1,.3f,.06f));
             smoke=new Material(Resources.Load<Shader>("Vices/CigaretteSmoke")){name="Cigarette smoke"};paints.Add(smoke);
+            coal=new Material(Resources.Load<Shader>("Vices/CigaretteEmber")){name="Cigarette ember"};paints.Add(coal);
             bone=Paint("Pale die",new Color(.93f,.9f,.8f));red=Paint("Red die",new Color(.72f,.09f,.07f));pip=Paint("Die spots",new Color(.05f,.05f,.05f));
             if(ember.HasProperty("_EmissiveExposureWeight"))
             {
@@ -49,9 +50,12 @@ namespace Minnow
             }
             for(int i=0;i<4;i++)dice[i]=BuildDie(i<2?bone:red);
         }
+        // The detailed model called name, put on t. Null when the scene lacks it.
+        Transform Detailed(string name,Transform t)=>ship.HasGear(name)?ship.AddGear(name,t,Vector3.zero):null;
         Transform BuildCan()
         {
             var c=NetRigView.Group(root,"Soggy Gull lager",Vector3.zero);
+            if(Detailed("BeerCan",c))return c;
             // Unity's cylinder is 2 m tall and 1 m wide.
             NetRigView.Part(c,PrimitiveType.Cylinder,can,Vector3.zero,new Vector3(.066f,.058f,.066f));
             NetRigView.Part(c,PrimitiveType.Cylinder,band,Vector3.zero,new Vector3(.0675f,.022f,.0675f));
@@ -62,6 +66,18 @@ namespace Minnow
         Transform BuildCigarette()
         {
             var c=NetRigView.Group(root,"Damp Squib cigarette",Vector3.zero);
+            var model=Detailed("Cigarette",c);
+            if(model)
+            {
+                var tip=model.Find("Ember");                // The lit end, a part of its own so that it can glow.
+                if(tip)
+                {
+                    var draw=tip.GetComponent<Renderer>();
+                    coal.SetTexture("_Coal",draw.sharedMaterial.GetTexture("_BaseColorMap"));
+                    draw.sharedMaterial=coal;
+                }
+                return c;
+            }
             NetRigView.Part(c,PrimitiveType.Cylinder,paper,Vector3.forward*.045f,new Vector3(.011f,.045f,.011f)).localRotation=Quaternion.Euler(90,0,0);
             NetRigView.Part(c,PrimitiveType.Sphere,ember,Vector3.forward*.092f,Vector3.one*.013f);
             return c;
@@ -69,6 +85,7 @@ namespace Minnow
         Transform BuildDie(Material body)
         {
             var d=NetRigView.Group(root,"Die",Vector3.zero);
+            if(Detailed(body==red?"DieRed":"DieBone",d))return d; // Their spots are on the same sides as Faces.
             NetRigView.Part(d,PrimitiveType.Cube,body,Vector3.zero,Vector3.one*Die);
             var spots=body==red?band:pip;                   // Pale spots on red.
             for(int n=1;n<=6;n++)
@@ -97,16 +114,17 @@ namespace Minnow
         public void OwnCan(Vector3 at,Quaternion turn)
         {
             if(own<0 || !cans[own])return;
+            cans[own].localScale=Vector3.one;               // A crew mate's is drawn larger.
             cans[own].gameObject.SetActive(true);cans[own].SetPositionAndRotation(at,turn);
         }
         int own=-1;                                         // This player's crew place.
 
         // now: what the host sent. age: seconds since it arrived. thrown: seconds since the dice were thrown.
         // world, self: what this screen draws. outside: this player sees their own figure. eye: the camera.
-        // foam: the boat's white water, which already has the daylight worked out. May be null.
-        public void Show(ViceImage now,float age,float thrown,Snapshot world,Sailor self,bool outside,Transform eye,Material foam)
+        // day: HullContact.SmokeLight, the light on the smoke and the fog. Zero when there is none yet.
+        public void Show(ViceImage now,float age,float thrown,Snapshot world,Sailor self,bool outside,Transform eye,Vector4 day)
         {
-            if(foam)smoke.SetVector(Daylight,foam.GetVector(Daylight));
+            if(day!=Vector4.zero){smoke.SetVector(Daylight,day);coal.SetVector(Daylight,day);}
             root.gameObject.SetActive(true);
             for(int i=0;i<6;i++)
             {
@@ -114,16 +132,21 @@ namespace Minnow
                 bool me=s.Id==self.Id && s.Id!=0;           // This player.
                 if(me)own=i;
                 bool firstPerson=me && !outside,known=s.Id!=0 && s.Id==h.Id && s.Mode!=Mode.Ghost;
-                bool drinks=known && h.Can && Vices.Free(s,world.Box.Owner,world.Line.User,world.Fishing.Busy(s.Id));
+                var figure=ship.Figure(i);                  // Null for the plain box crew.
+                bool drinks=known && h.Can && Vices.Free(s,world.Box.Owner,world.Line.User,world.Fishing.Busy(s.Id)) && !(figure && figure.Busy);
                 if(drinks && !cans[i])cans[i]=BuildCan();
                 if(cans[i])cans[i].gameObject.SetActive(drinks && !firstPerson); // OwnCan shows this player's own.
                 if(drinks && !firstPerson)
                 {
                     float sip=Sip(h.Held+age);
                     var body=ship.sailors[i];
-                    var at=body.TransformPoint(Vector3.Lerp(new Vector3(.21f,1.12f,.36f),new Vector3(.05f,1.46f,.22f),sip));
-                    ship.Reach(i,1,at);
-                    cans[i].SetPositionAndRotation(at,body.rotation*Quaternion.Euler(-65*sip,0,0));
+                    if(figure)figure.Drink(cans[i],sip);
+                    else
+                    {
+                        var at=body.TransformPoint(Vector3.Lerp(new Vector3(.21f,1.12f,.36f),new Vector3(.05f,1.46f,.22f),sip));
+                        ship.Reach(i,1,at);
+                        cans[i].SetPositionAndRotation(at,body.rotation*Quaternion.Euler(-65*sip,0,0));
+                    }
                 }
                 Mouth(i,known && h.Smoke>0 && !Danger.Wet(s.Mode),firstPerson,eye);
             }

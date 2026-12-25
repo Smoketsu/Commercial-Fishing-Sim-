@@ -6,7 +6,7 @@ using System.IO;
 namespace Minnow
 {
     // Stable across gear assemblies. Translate their local enums explicitly.
-    public enum MarketFish : byte { Mackerel=1, Herring, Pollock, Cod, Halibut, KingCrab, Shrimp, Squid, JonahCrab, Salmon } // Saved by number. Add new ones at the end.
+    public enum MarketFish : byte { Mackerel=1, Herring, Pollock, Cod, Halibut, KingCrab, Shrimp, Squid, JonahCrab, Salmon, Tuna } // Saved by number. Add new ones at the end.
     public enum Custody : byte { Wet, Well, Table, Cradle, Tub, Box, Bait, Lost }
     public readonly struct CargoItem
     {
@@ -28,14 +28,13 @@ namespace Minnow
         public int Cents(int tick)
         {
             if(CommercialHold.Live(Kind))return Ice<0?Fresh:Fresh/2;
-            int age=(Ice<0?tick:Ice)-Air;
-            return Fresh*(age>=24000?50:age>=12000?80:100)/100;
+            return Fresh*FishMark.Percent(FishMark.GradeAt(Air,Ice,tick))/100;
         }
         internal bool Valid(int tick,int slots)
         {
             bool crab=CommercialHold.Live(Kind);
             return Lot>0 && Offset>=0 && Offset<(crab?CommercialHold.LiveCount:16) && School>=0 && Sample>=0 && Sample<64 &&
-                (byte)Kind>=1 && (byte)Kind<=(byte)MarketFish.Salmon && (!Prepared || Kind==MarketFish.Cod) &&
+                (byte)Kind>=1 && (byte)Kind<=(byte)MarketFish.Tuna && (!Prepared || Kind==MarketFish.Cod) &&
                 Air>=0 && Air<=tick && (Ice==-1 || Ice>=Air && Ice<=tick) &&
                 Grams>0 && Grams<=500000 && (byte)Place<=(byte)Custody.Lost &&
                 (crab ? Place==Custody.Well && Slot>=CommercialHold.LiveSlot && Slot<CommercialHold.LiveSlot+CommercialHold.LiveSlots :
@@ -87,6 +86,7 @@ namespace Minnow
             MarketFish.Pollock=>2500, // The same as a mackerel, because the rod boxes count and grade both alike.
             MarketFish.Salmon=>3750, // The same as a herring until prices are balanced.
             MarketFish.JonahCrab=>1250, // The same as a king crab until prices are balanced.
+            MarketFish.Tuna=>60000, // One fish for a day's work until prices are balanced. A real one brings thousands.
             _=>throw new InvalidDataException("Unpriced species") };
         readonly Dictionary<(long,int),CargoItem> items=new Dictionary<(long,int),CargoItem>();
         public int Trip {get;}

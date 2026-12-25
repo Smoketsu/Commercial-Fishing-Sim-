@@ -6,7 +6,7 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // One ordinary company from its first day to a cleared crab contract: contracts, regions, all three boats, wages, lockers and one save file.
+    // One ordinary company from its first day until it has cleared a contract in both of the last regions: contracts, regions, all three boats, wages, lockers and one save file.
     public static partial class Scenarios
     {
         static void CareerWhole()
@@ -16,14 +16,17 @@ namespace Minnow
             {
                 var c=new CareerRun(seats,worked);
                 try{c.Play();}
-                catch(Exception e){throw new Exception($"crew of {seats}, contract {c.P.Book.Period} day {c.P.Book.Days.Count}, ${c.P.Book.Cash}: {e.Message}",e);}
+                catch(Exception e){throw new Exception($"crew of {seats}, contract {c.P.Book.Period} day {c.P.Book.Days.Count}, {c.P.Book.Contract.Fish} in {c.P.Book.Contract.Region}, ${c.P.Book.Cash}: {e.Message}",e);}
                 finally{c.Dispose();}
             }
             foreach(var job in new[]{(Boat.TinMinnow,RegionId.BellBank,MarketFish.Herring),(Boat.BlueHeron,RegionId.GullInlet,MarketFish.Herring),
                 (Boat.BlueHeron,RegionId.BellBank,MarketFish.Herring),(Boat.BlueHeron,RegionId.IceStrait,MarketFish.Pollock)})
                 Check(worked.Contains(job),"never worked "+job+", only "+string.Join(" ",worked));
+            Check(worked.Contains((Boat.TinMinnow,RegionId.NeedleSound,MarketFish.Cod)),"never worked in Needle Sound, only "+string.Join(" ",worked));
+            Check(worked.Contains((Boat.BlueHeron,RegionId.TheSounding,MarketFish.Salmon)),"never fished for salmon, only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.BlueHeron,RegionId.IceStrait,MarketFish.Herring)),"never worked in Ice Strait, only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.BlueHeron,RegionId.GullInlet,MarketFish.Shrimp)),"never went shrimping, only "+string.Join(" ",worked));
+            Check(worked.Contains((Boat.TinMinnow,RegionId.GullInlet,MarketFish.Tuna)),"never fished for tuna, only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.TinMinnow,RegionId.GullInlet,MarketFish.Squid)),"never jigged for squid, only "+string.Join(" ",worked));
         }
         sealed class CareerRun : IDisposable
@@ -41,8 +44,8 @@ namespace Minnow
             {
                 this.worked=worked;
                 Directory.CreateDirectory(folder);
-                // Fixed profiles, because the first one decides which offers the company gets. With 140, the three crews together are offered all the jobs CareerWhole checks.
-                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,140,new byte[8])).ToArray();
+                // Fixed profiles, because the first one decides which offers the company gets. With 152, the three crews together are offered all the jobs CareerWhole checks.
+                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,152,new byte[8])).ToArray();
                 Open();
             }
             public void Dispose(){Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);Directory.Delete(folder,true);}
@@ -75,10 +78,10 @@ namespace Minnow
 
             public void Play()
             {
-                bool crab=false; // A crab contract has been cleared.
-                for(int day=0;!crab;day++)
+                var cleared=new HashSet<RegionId>(); // Regions with a cleared contract.
+                for(int day=0;!(cleared.Contains(RegionId.WhiteShelf) && cleared.Contains(RegionId.TheSounding));day++)
                 {
-                    Check(day<60,"no end in sight");
+                    Check(day<200,"no end in sight, only "+string.Join(" ",cleared));
                     Shop();Lockers();
                     int offer=Pick();
                     bool signing=P.Book.Continue;
@@ -86,19 +89,22 @@ namespace Minnow
                     if(signing)Check(P.Book.Banked==0 && P.Book.Days.Count==1,"a new contract starts from nothing");
                     if(P.Book.Last.Day==2){Reload("at sea");Check(P.Depart(1,P.Book.Revision),"cannot replay");}
                     Day(P.Book.Period==1 && P.Book.Last.Day==2 && crew.Length==2); // Two people can still clear contract one after losing the boat once.
-                    crab=P.Book.Continue && CommercialHold.Live(P.Book.Contract.Fish);
-                    Check(P.Book.Stage!=TripStage.Failed,"company lost");
+                    if(P.Book.Continue)cleared.Add(P.Book.Contract.Region);
+                    Check(P.Book.Stage!=TripStage.Failed,"company lost, sold "+string.Join(" ",P.Book.Days.Select(d=>d.Gross))+$" of ${P.Book.Contract.Target}");
                 }
-                foreach(var job in new[]{(Boat.TinMinnow,RegionId.GullInlet,MarketFish.Mackerel),(Boat.Northbound,RegionId.GullInlet,MarketFish.JonahCrab)})
+                foreach(var job in new[]{(Boat.TinMinnow,RegionId.GullInlet,MarketFish.Mackerel),(Boat.Northbound,RegionId.WhiteShelf,MarketFish.KingCrab)})
                     Check(fished.Contains(job),"never worked "+job);
                 worked.UnionWith(fished);
                 Check(P.Book.Members.All(m=>m.Training.Has(Gear.Boots) && m.Training.Has(Gear.Coat) && m.Training.Rank.Any(r=>r>0)),"nobody was left without gear or a skill");
             }
             void Shop()
             {
-                foreach(var item in new[]{Installation.Net,Installation.Heron,Installation.Northbound})
+                foreach(var item in new[]{Installation.Net,Installation.LineKit,Installation.Heron,Installation.Northbound})
                 {
-                    if(item==Installation.Heron && !P.Book.Continue && P.Book.Contract.Fish==MarketFish.Squid)continue; // The jigging gear only fits Tin Minnow, so finish the job first.
+                    // The crew of four works Needle Sound with the longline before it buys a boat the kit does not fit. The others go straight for the boats.
+                    bool line=crew.Length==4 && !fished.Contains((Boat.TinMinnow,RegionId.NeedleSound,MarketFish.Cod));
+                    if(item==Installation.LineKit && !line || item is Installation.Heron or Installation.Northbound && (line || P.Book.Period>1 && !P.Book.Continue && P.Book.Contract.Fish is MarketFish.Cod or MarketFish.Halibut))continue;
+                    if(item==Installation.Heron && !P.Book.Continue && P.Book.Contract.Fish is MarketFish.Squid or MarketFish.Tuna)continue; // Their gear only fits Tin Minnow, so finish the job first.
                     int price=Commercial.Cost(item);
                     if(P.Book.Trade?.Offered(P.Book,item)!=true || P.Book.Cash<price)continue;
                     Check(P.PurchaseFit(1,P.Book.Revision,P.Book.Generation,item,price,x=>true),"cannot buy "+item);
@@ -154,7 +160,7 @@ namespace Minnow
             // The first day of each job: a scripted crew really catches, packs and books fish of the kind the contract asks for.
             void Work(Boat boat,MarketFish fish,ref Fishery load)
             {
-                if(boat==Boat.TinMinnow && fish is MarketFish.Mackerel or MarketFish.Pollock)return; // Rods have their own tests. Fill hands over a ready chest.
+                if(boat==Boat.TinMinnow && fish is MarketFish.Mackerel or MarketFish.Pollock or MarketFish.Cod or MarketFish.Halibut)return; // Rods and the longline have their own tests. Fill hands over the fish.
                 int seed=P.Book.Last.Seed;
                 Watch w=null;bool Commit(CargoItem[] box)
                 {
@@ -168,9 +174,14 @@ namespace Minnow
                     b.Script=x=>{foreach(var hand in crew)hand(x);};
                     b.Until(()=>b.Rig.Iced>=SquidRig.BoxHolds,12000,"squid iced");b.Rig.Stow(Commit,true);
                 }
+                else if(boat==Boat.TinMinnow && fish==MarketFish.Tuna)
+                {
+                    var b=new TunaBoat(4,seed){Script=TunaCrew()};w=b.W;
+                    b.Until(()=>b.Rig.Landed>0,40000,"tuna packed");b.Rig.Stow(Commit,true);
+                }
                 else if(boat==Boat.TinMinnow)
                 {
-                    var b=new NetBoat(seed){Script=new NetCrew()};w=b.W;
+                    var b=new NetBoat(seed,kind:(StockKind)(byte)fish){Script=new NetCrew()};w=b.W;
                     b.Until(()=>b.Script.Done,12000,"net set");b.Kit.Stow(Commit,true);
                 }
                 else if(fish==MarketFish.Shrimp){var t=Shrimping(seed);w=t.W;LandShrimp(t,1,Commit);}
@@ -179,7 +190,7 @@ namespace Minnow
                     var t=new HeronTrip(2,seed);w=t.W;
                     var school=w.Grounds.Groups.Where(g=>(MarketFish)(byte)g.Species==fish).OrderByDescending(g=>g.Feeding).FirstOrDefault();
                     Check(school!=null,"no "+fish+" for the Blue Heron in "+Region.Now.Name);
-                    t.Park(school.Id);Scenarios.Work(t,school.Id,Commit);
+                    t.Park(school.Id);Scenarios.Work(t,school.Id,Commit,6); // Any school of the day, and some are looser than the one in HeronDrill.
                 }
                 else
                 {
@@ -203,7 +214,7 @@ namespace Minnow
             {
                 var plan=CatchPlan.All.First(x=>x.Fish==c.Fish && x.Heron==(boat==Boat.BlueHeron));
                 int goal=plan.Day*Region.Of(c.Region).Share/100*7/8; // Dollars.
-                if(boat==Boat.TinMinnow && c.Fish is MarketFish.Mackerel or MarketFish.Pollock){load=RodLoad(goal/100,goal%100/25);return;}
+                if(boat==Boat.TinMinnow && c.Fish is MarketFish.Mackerel or MarketFish.Pollock){load=RodLoad(goal/100,(goal%100+24)/25);return;} // Fish are $25 each, so round up.
                 bool crab=CommercialHold.Live(c.Fish);
                 int Worth()=>P.Inventory().Sum(b=>Harbor.Price(b.Cents,false)); // Dollars aboard.
                 int first=crab?CommercialHold.LiveSlot:0,room=crab?CommercialHold.LiveSlots:P.Book.Trade.Capacity,most=crab?CommercialHold.LiveCount:4; // First place, places, and animals in each.
@@ -211,7 +222,7 @@ namespace Minnow
                 {
                     int slot=first+k,now=Harbor.DayTicks-P.Left; // Place to fill, and the time.
                     if(P.Inventory().Any(b=>b.Slot==slot))continue;
-                    CargoItem Animal(int n)=>new CargoItem(1000+slot,n,1000+slot,n,c.Fish,now,600,crab?Custody.Well:Custody.Box,slot,crab?-1:now);
+                    CargoItem Animal(int n)=>new CargoItem(1000+slot,n,1000+slot,n,c.Fish,now,600,crab?Custody.Well:Custody.Box,slot,crab?-1:now,supported:c.Fish==MarketFish.Halibut); // A halibut may only leave the water in the cradle.
                     int count=Math.Min(most,((goal-Worth())*100+Animal(0).Fresh-1)/Animal(0).Fresh); // Animals still missing.
                     Check(P.TransferCargo(P.Book.Generation,P.HoldRevision,ref load,Enumerable.Range(0,count).Select(Animal).ToArray()),"box "+slot);
                 }

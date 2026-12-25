@@ -47,15 +47,17 @@ namespace Minnow
 
         // The host works out a hand on a sorting table from an average eye height and in deck directions. These are the degrees
         // to add to the camera's yaw and pitch for a short or tall player and for a boat that leans more than the camera, so the hand is where the crosshair is.
+        // The harpoon for a tuna is thrown the same way, with the fish in place of the table.
         // Worked out everywhere aboard, so it is right in the very tick they step up to the table. The host only uses it there.
         // Deck.Eye(view.heightTrial): the player's standing eye height, metres. Not the moving camera's, so crouching doesn't move the hand.
         // hull: the boat as shown. aim: the camera's way in deck directions.
         (float Yaw,float Pitch) TableAim()
         {
-            if(Plant==null && Crab==null || display.Tick==0)return default; // A boat without a sorting table, or nothing shown yet.
+            var tuna=TunaNow;bool throws=tuna!=null && tuna.Harpooner!=0 && tuna.Harpooner==LineSeat(); // They hold the harpoon.
+            if(Plant==null && Crab==null && !throws || display.Tick==0)return default; // Neither a sorting table nor a harpoon, or nothing shown yet.
             var hull=display.Hull;
             var aim=SortTable.Turn(yaw,pitch,(Quaternion.Inverse(hull.Rotation.U())*Tilt(latest.Get(Me),hull)).N());
-            return (Mathf.DeltaAngle(yaw,aim.Yaw),Mathf.Clamp(SortTable.Level(aim.Pitch,Deck.Eye(view.heightTrial),Crab!=null?CrabTable.Top:ShrimpTable.Top),-89.9f,89.9f)-pitch); // The host refuses more than 90.
+            return (Mathf.DeltaAngle(yaw,aim.Yaw),Mathf.Clamp(SortTable.Level(aim.Pitch,Deck.Eye(view.heightTrial),throws?tuna.At.Y:Crab!=null?CrabTable.Top:ShrimpTable.Top),-89.9f,89.9f)-pitch); // The host refuses more than 90.
         }
         public void HostHeronTrial()
         {
@@ -220,7 +222,8 @@ namespace Minnow
         {
             view.ShowDents(Deck.Boat==Boat.Northbound?Blows:null); // Another boat lets go of them.
             bool port=latest.DayClock<0,show=port && Quayside.OnShow(board); // In port, and the Heron is on display.
-            bool below=!exterior && (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && Deck.InHold(self.Pos));
+            bool below=!exterior && (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && (Deck.InHold(self.Pos) ||
+                Deck.Boat==Boat.Northbound && NorthboundHull.Room(display.Hull.Local(eyes.transform.position.N())))); // A storm wave over her deck must not show in her rooms.
             if(Deck.Boat!=Boat.BlueHeron)view.Display(show,idlePlant,below,ocean);
             if(!Deck.Big && !show)return;
             // Landing from a jump changes the height from sea to deck metres, over 1 m on both big boats, and is no ladder. The tallest ladder is 3.41 m.

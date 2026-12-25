@@ -14,7 +14,7 @@ The options hang on a bell buoy at sunrise. Seals rest on a rock, a whale's tail
 | Start a company | Name a new company or pick a saved one, and choose whether friends get a join code |
 | Join a crew | Type a join code or the host's IP address |
 | Learn to fish | The [tutorial](Tutorials.md) for the rods, alone beside a school that stays put. The first board until you have a company |
-| Practice | Fishing with moving schools, nets, longline, Blue Heron, squid, Ice Strait, Northbound, each with a [tutorial](Tutorials.md) for its gear except Ice Strait, and **More** for test companies and the other practice decks |
+| Practice | Fishing with moving schools, nets, longline, squid, [tuna](Tuna.md) and Blue Heron. **More** hangs the rest: Ice Strait, the Northbound and Repairs, with test companies and the other practice decks in the panel. Back returns to the first boards. Each has a [tutorial](Tutorials.md), and Repairs is only that |
 | Your crew member | Opens the character creation screen on Tin Minnow's deck. Shown when the crew models are in the build |
 | Settings | Keys, view, and screen with sound |
 | Quit | Closes the game. It says Back on other pages, and Cancel while connecting |
@@ -35,7 +35,7 @@ The mouse, Esc, F1 to F11 and 1 to 6 cannot be changed. Trials with their own sc
 
 ## The tips for a trip
 
-One line at the top right at sea says what to do next: find fish, catch, ice, head home, tie up and sell. A line at the top of the desk does the same for finding a second player, signing the target and paying the crew. They show in Learn to fish and in a company with rods.
+One line at the top right at sea says what to do next: find fish, catch, ice, head home, tie up and sell. A line at the top of the desk does the same for gathering the crew, signing the target and paying the crew. They show in Learn to fish and in a company with rods.
 
 Once you have done a step on three trips, its tip stays away. Icing counts when the box is latched. **Settings → View → Tips** turns them all off. Turn it off and on again to start over, which also brings back the keys at the wheel. While the next step is to head home, the distance and heading to the buyer stay on at the top left however far out the boat is.
 
@@ -74,6 +74,7 @@ All are in `Runtime/MenuScene.cs` unless another file is named.
 | Value | Meaning | Now |
 | --- | --- | --- |
 | `Eye`, `Pitch`, `Lens` | Place, tilt and height of view of the camera | (0, 2.3, 6000) m, along +Z, -5.4°, 31° |
+| `Front` in `SeaTrial.MainMenu.cs` | Practice boards on the first half. The buoy holds seven, and one of them is More | 6 |
 | `Tilts` | How crooked each board hangs, degrees | up to 4 |
 | `passAt`, `Crossing` | When the next shark comes, and how long it takes to cross | first after 12 s, then every 40 to 70 s; 13 s |
 | Range in `Shark` | Seconds between passes | 27 to 57 |

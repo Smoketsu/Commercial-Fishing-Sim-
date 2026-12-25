@@ -4,7 +4,7 @@ using V = System.Numerics.Vector3;
 namespace Minnow
 {
     public enum RingMode : byte { Rack, Held, Flying, Floating, Attached, Returning }
-    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch, DropAnchor, RaiseAnchor, Trail }
+    public enum ActionKey : byte { Use, Throw, Drop, Overboard, Respawn, OpenIce, CloseIce, OpenHatch, CloseHatch, DropAnchor, RaiseAnchor, Trail, Duck, Flamingo }
     public struct Ring
     {
         public RingMode State;
@@ -53,7 +53,7 @@ namespace Minnow
             NetRig?.Leave(id);
             FreeGear(id);
             Unlink(id);
-            DropCrate(id);DropBasket(id);
+            DropCrate(id);DropBasket(id);PutGnome(Find(id),lastHull,V.Zero);
             if (Pilot==id)
             {
                 Pilot=0;
@@ -86,7 +86,7 @@ namespace Minnow
         public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
-            Risk=default;Threat=default;Slap=default;RaiseAnchor();Path=null;PathOver=PathEnd.None;Blocked=false;
+            Gnome=default;Risk=default;Threat=default;Slap=default;RaiseAnchor();Path=null;PathOver=PathEnd.None;Blocked=false;
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();
@@ -152,6 +152,7 @@ namespace Minnow
             return ActionKey.Use;
         }
 
+        bool DuckFree=>(Junk.Kept>>(int)JunkPrize.Duck&1)!=0 && !Array.Exists(Crew,Ski.OnDuck); // It stands on the roof.
         static bool Reach(Sailor s,Ring r) => V.Distance(s.Pos+V.UnitY*1.2f,r.Point)<2.2f;
         public void Act(int i, ActionKey action, Frame f)
         {
@@ -178,7 +179,7 @@ namespace Minnow
             int rail=Fishing.Owned(s.Id);
             if ((action==ActionKey.OpenIce || action==ActionKey.CloseIce) && rail>=0 && Fishing.At(rail).Phase==RodPhase.Held &&
                 s.Mode==Mode.Deck && Fishery.AtIce(s.Pos,Cargo)) {IceOpen=action==ActionKey.OpenIce;return;}
-            if (action==ActionKey.Drop && s.Hands>=HandPose.Crate) {DropCrate(s.Id);DropBasket(i);return;}
+            if (action==ActionKey.Drop && s.Hands>=HandPose.Crate) {DropCrate(s.Id);DropBasket(i);PutGnome(i,f,V.Zero);return;}
             if (Fishing.Busy(s.Id) || s.Partner!=0 || Box.Owner==s.Id || s.Hands>=HandPose.Crate) return;
             if (action==ActionKey.Drop)
             {
@@ -196,6 +197,18 @@ namespace Minnow
                 Line.Point=f.World(s.Pos+V.UnitY*1.48f);
                 Line.Speed=f.At(Line.Point)+f.Direction(aim*12*MathF.Cos(pitch)+V.UnitY*(3+12*MathF.Sin(pitch)));
                 Line.State=RingMode.Flying; Line.User=0; thrower=s.Id;
+                return;
+            }
+            if (action==ActionKey.Duck)
+            {
+                // A skier swaps the board for the rubber duck, or back. The crew has only one.
+                if (s.Mode==Mode.Ski && !Ski.Down(s) && s.Rescue==0 && (s.Duck!=0 || DuckFree)) {s.Duck^=1;if(s.Pos.Y<=0)s.Velocity.Y=Ski.Hop;}
+                return;
+            }
+            if (action==ActionKey.Flamingo)
+            {
+                // Ties the plastic flamingo to the line in place of the lure, or takes it off. The crew has only one.
+                if (s.Mode==Mode.Trail && s.MissingGrip==Trail.Ready && (Trail.Pink(s) || FlamingoFree)) s.Rescue^=2;
                 return;
             }
             if (action==ActionKey.Trail)

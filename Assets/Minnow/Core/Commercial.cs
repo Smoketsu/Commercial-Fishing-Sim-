@@ -29,6 +29,7 @@ namespace Minnow
         public int Capacity=>Owns(Installation.Northbound)?20:Owns(Installation.Heron)?12:6; // Boxes. Live wells come on top.
         // The kit that catches a contract's fish, when the company owns it. Otherwise choice, the captain's last pick.
         public RailKit KitFor(MarketFish fish,RailKit choice)=>
+            fish==MarketFish.Tuna?RailKit.Tuna: // Comes with Tin Minnow too.
             fish==MarketFish.Squid?RailKit.Squid: // Comes with Tin Minnow. The trip is at night, when nothing else aboard works.
             (fish==MarketFish.Herring || fish==MarketFish.Salmon) && Owns(Installation.Net)?RailKit.Net:
             (fish==MarketFish.Cod || fish==MarketFish.Halibut) && Owns(Installation.LineKit)?RailKit.Longline:choice;
@@ -37,7 +38,7 @@ namespace Minnow
         public RailKit Fit(RailKit choice)
         {
             if(Owns(Installation.Heron) || Owns(Installation.Northbound))return RailKit.None; // Neither kit fits a bigger boat.
-            if(choice==RailKit.Squid)return choice;
+            if(choice is RailKit.Squid or RailKit.Tuna)return choice;
             bool net=Owns(Installation.Net),line=Owns(Installation.LineKit);
             if(net && line)
                 return choice is RailKit.Net or RailKit.Longline?choice:purchases.Last(p=>p.Item==Installation.Net || p.Item==Installation.LineKit).Item==
@@ -71,14 +72,21 @@ namespace Minnow
             }
         }
         public bool Offered(Company b,Installation item)=>b.Trade==this && b.AtCounter &&
-            Allowed(item,Period-(b.Stage==TripStage.Cleared?0:1),Owns);
+            Allowed(item,Period-(b.Stage==TripStage.Cleared?0:1),Owns) && !Strands(b,item);
+        // Buying item between the days of a signed contract would leave no gear aboard for its fish, while its quota is still owed.
+        // Both big boats leave Tin Minnow's gear ashore. b: the company. item: what the shop would sell.
+        public bool Strands(Company b,Installation item)
+        {
+            bool Can(Func<Installation,bool> owns)=>CatchPlan.All.Any(p=>p.Fish==b.Contract.Fish && p.Ready(owns)); // Gear for the contract, with this fleet.
+            return b.Stage==TripStage.Paid && b.Owed>0 && Can(Owns) && !Can(x=>x==item || Owns(x));
+        }
         // Gear that may land this species: longline gear of either size for cod and halibut, a net for the rest.
         // The Blue Heron comes with her own stern net.
         // Only the Blue Heron tows a net along the bottom for shrimp.
         // Only the Northbound carries pots and live wells.
-        // Jig lines for squid come with Tin Minnow.
+        // Jig lines for squid and heavy rods for tuna come with Tin Minnow.
         public static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
-            kind==MarketFish.Squid ||
+            kind==MarketFish.Squid || kind==MarketFish.Tuna ||
             (CommercialHold.Live(kind) ? owns(Installation.Northbound) :
             kind==MarketFish.Shrimp ? owns(Installation.Heron) :
             kind==MarketFish.Cod || kind==MarketFish.Halibut ?

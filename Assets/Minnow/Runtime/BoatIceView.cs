@@ -81,7 +81,6 @@ namespace Minnow
             }
             for(int i=0;i<6;i++){mallets[i]=Mallet(root);pushers[i]=Pusher(root);}
             ownMallet=Mallet(camera);
-            foreach(float y in new[]{.06f,.27f})Bit(ownMallet,PrimitiveType.Sphere,rubber,new Vector3(0,y,0),new Vector3(.11f,.1f,.13f)); // Gloves.
             Stand();
         }
         static Transform Bit(Transform parent,PrimitiveType shape,Material paint,Vector3 at,Vector3 size)
@@ -90,7 +89,7 @@ namespace Minnow
             t.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;return t;
         }
         Mesh Keep(string name){var m=new Mesh{name=name};meshes.Add(m);return m;}
-        static Transform Shape(Transform parent,Mesh mesh,params Material[] paint)
+        internal static Transform Shape(Transform parent,Mesh mesh,params Material[] paint)
         {
             var t=NetRigView.Group(parent,mesh.name,Vector3.zero);
             t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -109,6 +108,7 @@ namespace Minnow
         // Origin at the bottom of the handle, which points up.
         Transform Mallet(Transform parent)
         {
+            if(view.HasGear("IceMallet"))return view.AddGear("IceMallet",parent,Vector3.zero);
             var t=NetRigView.Group(parent,"Ice mallet",Vector3.zero);
             NetRigView.Pipe(t,wood,Vector3.zero,new Vector3(0,.8f,0),.021f);
             Bit(t,PrimitiveType.Cube,rubber,new Vector3(0,.83f,0),new Vector3(.13f,.13f,.29f));
@@ -117,6 +117,7 @@ namespace Minnow
         // Origin at the feet of the person pushing, blade ahead.
         Transform Pusher(Transform parent)
         {
+            if(view.HasGear("IcePusher"))return view.AddGear("IcePusher",parent,Vector3.zero);
             var t=NetRigView.Group(parent,"Ice pusher",Vector3.zero);
             NetRigView.Pipe(t,steel,new Vector3(0,1.1f,.3f),new Vector3(0,.14f,.95f),.021f);
             Bit(t,PrimitiveType.Cube,yellow,new Vector3(0,.11f,.95f),new Vector3(.95f,.22f,.05f));
@@ -129,6 +130,16 @@ namespace Minnow
             var rack=NetRigView.Group(root,"Ice tools",Deck.Pick(new Vector3(1.04f,0,.8f),new Vector3(2.03f,0,-.55f),new Vector3(-1.1f,0,-6.65f))); // On the wall.
             rack.localRotation=Quaternion.Euler(0,Deck.Pick(180,90,0),0); // Forward points away from the wall.
             Bit(rack,PrimitiveType.Cube,steel,new Vector3(0,1.12f,.03f),new Vector3(.72f,.07f,.05f));
+            if(view.HasGear("IceMallet") && view.HasGear("IcePusher"))
+            {
+                for(int i=0;i<2;i++)
+                {
+                    Mallet(rack).localPosition=new Vector3(-.3f+.16f*i,.4f,.09f);
+                    // Upright, with the blade on the deck and the pole against the wall: 34 degrees back from how it is pushed.
+                    Pusher(rack).SetLocalPositionAndRotation(new Vector3(.07f*i,.55f,-.755f+.07f*i),Quaternion.Euler(34.1f,0,0));
+                }
+                return;
+            }
             for(int i=0;i<2;i++)
             {
                 var m=Mallet(rack);m.localPosition=new Vector3(-.27f+.2f*i,.34f,.07f);
@@ -138,7 +149,7 @@ namespace Minnow
             }
         }
 
-        public void Hide(){if(root)root.gameObject.SetActive(false);if(ownMallet)ownMallet.gameObject.SetActive(false);}
+        public void Hide(){ownTool=null;if(root)root.gameObject.SetActive(false);if(ownMallet)ownMallet.gameObject.SetActive(false);}
         public void Strike(int slot)=>swung[slot]=Time.time; // The local player's swing starts at the click.
         // seen: the newest ice. world: the frame on screen. self: the local player, moved ahead of the host. yaw: their view, degrees.
         // outside: the camera is off the boat. heard: called with a crew slot and the answer when a strike lands.
@@ -169,7 +180,7 @@ namespace Minnow
                 heaps[k].localPosition=Vector3.Lerp(heaps[k].localPosition,new Vector3((float)h.S,0,(float)h.F),fresh?1:ease);
                 heaps[k].localScale=Vector3.one*(.28f*Mathf.Pow(h.Grams*.001f,1/3f));
             }
-            bool ownStrike=false;
+            ownTool=null;
             for(int i=0;i<6;i++)
             {
                 var h=seen.Hands[i];var s=world.At(i);
@@ -192,11 +203,11 @@ namespace Minnow
                 {
                     mallets[i].localPosition=feet+turn*new Vector3(.24f,1.05f,.32f);
                     mallets[i].localRotation=turn*Quaternion.Euler(tilt,0,0);
-                    if(!mine)Grip(i,mallets[i].TransformPoint(0,.27f,0),mallets[i].TransformPoint(0,.06f,0));
+                    if(!mine)Grip(i,mallets[i].TransformPoint(MalletGrips[0]),mallets[i].TransformPoint(MalletGrips[1]));
                     else if(!outside)
                     {
-                        ownStrike=true;
-                        ownMallet.localPosition=new Vector3(.27f,-.46f,.42f);
+                        ownTool=ownMallet;
+                        ownMallet.localPosition=new Vector3(.2f,-.4f,.52f); // Far enough out that both hands show.
                         ownMallet.localRotation=Quaternion.Euler(tilt,-6,-8);
                     }
                 }
@@ -204,12 +215,28 @@ namespace Minnow
                 {
                     var target=feet+Vector3.up*(h.Down?0:.22f);
                     pushers[i].localPosition=target;pushers[i].localRotation=turn;
-                    if(!mine)Grip(i,pushers[i].TransformPoint(0,.85f,.47f),pushers[i].TransformPoint(0,1.08f,.32f));
+                    if(!mine)Grip(i,pushers[i].TransformPoint(PusherGrips[0]),pushers[i].TransformPoint(PusherGrips[1]));
+                    else if(!outside)ownTool=pushers[i];
                 }
             }
-            ownMallet.gameObject.SetActive(ownStrike);
+            ownMallet.gameObject.SetActive(ownTool==ownMallet);
         }
         void Grip(int slot,Vector3 left,Vector3 right)=>view.ReachRod(slot,left,right);
+        // Where each hand holds a tool, in the tool's own metres. Left, then right.
+        static readonly Vector3[] MalletGrips={new Vector3(0,.27f,0),new Vector3(0,.06f,0)},PusherGrips={new Vector3(0,.85f,.47f),new Vector3(0,1.08f,.32f)};
+        Transform ownTool;             // What this player holds in first person, or null.
+        // Whether this player's own hands are on a tool in first person, and which: the mallet moves with the camera and the pusher with the body.
+        public bool Holding=>ownTool;
+        public bool HoldingMallet=>ownTool==ownMallet;
+        // One of those hands, in the world. side: 0 left, 1 right. held: middle of the grip. fingers, thumb: see SeaMotion.Palm.Round.
+        public void OwnGrip(int side,out Vector3 held,out Vector3 fingers,out Vector3 thumb)
+        {
+            held=ownTool.TransformPoint((HoldingMallet?MalletGrips:PusherGrips)[side]);
+            if(HoldingMallet){fingers=new Vector3(.6f-1.2f*side,0,.8f);thumb=Vector3.up;}   // Round the handle from either side, thumbs toward the head.
+            else if(side==1){fingers=new Vector3(0,-.5f,1);thumb=Vector3.left;}              // Over the bar at the top.
+            else {fingers=Vector3.right;thumb=PusherGrips[0]-PusherGrips[1];}                // Under the pole, thumb toward the blade.
+            fingers=ownTool.TransformDirection(fingers);thumb=ownTool.TransformDirection(thumb);
+        }
         public void Dispose()
         {
             if(root)Object.Destroy(root.gameObject);

@@ -314,7 +314,7 @@ def underside_z(s, u):
     return mix(floor, rim_z(s, u, False), q)
 
 
-EYES = [
+FISH_EYES = [
     (0.1050, 0.0065, 0.01410, 0.955, -0.13),
     (0.1240, 0.0430, 0.01310, 0.940,  0.16),
 ]
@@ -374,7 +374,7 @@ def top_z(s, u):
     )
 
     if s < 0.215:
-        for es, ex, radius, aspect, rotation in EYES:
+        for es, ex, radius, aspect, rotation in FISH_EYES:
             r2 = (
                 ((s - es) / (radius * 1.65)) ** 2
                 + ((x - ex) / (radius * 1.60)) ** 2
@@ -1060,7 +1060,7 @@ def shoulder_surface(x, s):
 
 for eye_index, hole in enumerate(eye_holes):
     r0, r1, c0, c1 = hole
-    es, ex, radius, aspect, rotation = EYES[eye_index]
+    es, ex, radius, aspect, rotation = FISH_EYES[eye_index]
 
     boundary = []
 

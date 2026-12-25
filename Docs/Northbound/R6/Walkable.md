@@ -40,6 +40,7 @@ It also adds the three top steps of the engine stair, which the model does not h
 - **Stairs** are covered by hidden slopes level with the step edges. The player's step-up is switched off on them (`onStair`), because Unity lifts the player by the step height before moving sideways and that jammed the head under the engine stair opening.
 - **Paint.** The ship is coloured by vertex paint, which Unity's standard HDRP material ignores. The builder turns it into tinted materials and one small colour palette. On small props with shaded paint, such as the binoculars, each triangle gets one flat colour.
 - **Sea below deck.** The water surface passes through the lower deck. An invisible sheet hides it in the stairwells. While your eyes are below the main deck a second sheet in front of the camera (`Cover`) hides it everywhere. Both need **Rendering > Water > Exclusion** in the HDRP quality assets, which the builder now turns on. That is a project-wide setting.
+- **Sea in her rooms.** In a storm a wave can stand higher than the main deck. In the game the second sheet is therefore also on while the camera is in the house, on the bridge or in the forecastle (`NorthboundHull.Room`). Unseen walls just outside those rooms (`NorthboundHull.SeaWalls`, drawn with `SeaThroughOpenings.shader`) then let the sea show again wherever nothing solid stands before them, which is in the open doors and the windows. A new door or window needs no change. Seen from the deck, a wave still shows inside an open door.
 
 ## Files
 
