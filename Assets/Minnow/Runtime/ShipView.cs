@@ -318,17 +318,30 @@ namespace Minnow
                 // Where the line is made fast on her, hull metres: the Tin Minnow's horn cleats, the Blue Heron's bitts, the Northbound's side rails.
                 var fast=local.z<0?Deck.Pick(new Vector3(2.25f,.65f,-5.02f),new Vector3(3.26f,.86f,-7.08f),new Vector3(4.55f,1.05f,-8.5f))
                     :Deck.Pick(new Vector3(2.34f,.82f,3.35f),new Vector3(3.03f,1.25f,5.42f),new Vector3(4.55f,1.05f,8.5f));
-                var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*fast.x,fast.y,fast.z));
-                Hang(rope,cleat,post,.035f*Vector3.Distance(post,cleat),eye);
+                // The Blue Heron's bitts stand in notches of her side. The line goes out through the notch before it turns to the post.
+                Vector3? notch=null;
+                Vector3 Side(float x,float y,float z)=>hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*x,y,z)); // A point on the side that faces the post.
+                if(Deck.Boat==Boat.BlueHeron)
+                {
+                    float z=local.z>=0?5.3f:gangway?-3.4f:-7.2f; // Middle of the notch. By the gangway the post is so near that the line leads forward.
+                    // lead: how far out from the bitt the line turns, metres. Far enough past the side to keep 9 cm or more off the rail
+                    // from anywhere in the berth, up to 10 degrees askew. By the gangway she always lies in one place, so the notch itself will do.
+                    float lead=local.z>=0?.48f:gangway?.19f:.54f;
+                    fast.z=z+(local.z<0 && gangway?-.07f:.07f);notch=Side(fast.x+lead,fast.y-.01f,z);
+                }
+                var cleat=Side(fast.x,fast.y,fast.z);
+                Hang(rope,cleat,post,.035f*Vector3.Distance(post,cleat),eye,notch);
             }
         }
         readonly Dictionary<Transform,RopeTube> tubes=new Dictionary<Transform,RopeTube>(); // The round rope on each line's object.
         const int Span=14,Loop=14;                               // Points along a line, and round the loop at its end.
         readonly Vector3[] curve=new Vector3[Span+Loop];         // The line being drawn. Always this long, because its RopeTube is kept while the port changes.
         // Draws a rope from a to b. line: its object, which holds the material. sag: how far its middle hangs down, metres.
-        // eye: radius of the loop laid round b, metres. 0 for none.
-        void Hang(Transform line,Vector3 a,Vector3 b,float sag,float eye=0)
+        // eye: radius of the loop laid round b, metres. 0 for none. over: a point the rope bends over right after a, or null.
+        void Hang(Transform line,Vector3 a,Vector3 b,float sag,float eye=0,Vector3? over=null)
         {
+            int first=over==null?0:1;                            // The point where the hanging part begins.
+            curve[0]=a;a=over??a;
             int straight=eye>0?Span:curve.Length;                // Points before the loop. Without one the line takes them all.
             if(eye>0)
             {
@@ -343,9 +356,9 @@ namespace Minnow
                 line.SetPositionAndRotation(Vector3.zero,Quaternion.identity);line.localScale=Vector3.one; // The points are in the world.
                 tubes[line]=tube=new RopeTube(line,box.sharedMaterial,curve.Length);
             }
-            for(int i=0;i<straight;i++)
+            for(int i=first;i<straight;i++)
             {
-                float t=i/(straight-1f);
+                float t=(i-first)/(straight-1f-first);
                 curve[i]=Vector3.Lerp(a,b,t)+Vector3.down*(4*sag*t*(1-t));
             }
             tube.Draw(curve);
