@@ -96,7 +96,19 @@ namespace Minnow
             Slab("Intake hatch",1.75f,3.8f,22,24.8f,0,1.2f),
             Slab("Forecastle aft",-4.4f,4.4f,26.4f,30,0,Fore),
             Slab("Forecastle middle",-3.4f,3.4f,30,32,0,Fore),
-            Slab("Forecastle stem",-1.8f,1.8f,32,33.4f,0,Fore)
+            Slab("Forecastle stem",-1.8f,1.8f,32,33.4f,0,Fore),
+            // On the foredeck, in the sizes of NorthboundForedeck. Fittings below keeps walkers off the same things.
+            Slab("Life raft port",-3.6f,-2.73f,27.7f,28.91f,Fore,3.28f),
+            Slab("Life raft starboard",2.73f,3.6f,27.7f,28.91f,Fore,3.28f),
+            Slab("Foredeck locker",-3.73f,-2.37f,29.34f,30.09f,Fore,3.18f),
+            Slab("Foredeck hatch",-.71f,.63f,31.46f,32.67f,Fore,2.7f),
+            Slab("Windlass",0,2,27.45f,28.85f,Fore,3.35f),
+            Slab("Chain stopper port",-.02f,.43f,28.9f,30.05f,Fore,3.05f),
+            Slab("Chain stopper starboard",1.63f,2.08f,28.9f,30.05f,Fore,3.05f),
+            Slab("Bitts port aft",-1.61f,-1.19f,30.22f,30.68f,Fore,2.92f),
+            Slab("Bitts starboard aft",1.19f,1.61f,30.22f,30.68f,Fore,2.92f),
+            Slab("Bitts port forward",-1.61f,-1.19f,32.08f,32.54f,Fore,2.92f),
+            Slab("Bitts starboard forward",1.19f,1.61f,32.08f,32.54f,Fore,2.92f)
         };
         public static V Spawn(int slot)=>At(slot%2==0?-.7f:.7f,0,10.65f)+V.UnitX*((slot/2-1)*.62f*(slot%2==0?1:-1));
 
@@ -169,7 +181,9 @@ namespace Minnow
             float h=Footing(p);
             return float.IsNaN(h)?Storey(p):h;
         }
-        public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
+        public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(p.Y<2?Side(p.Z):Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
+        // Half width of the main deck and what is under it, to the outside of the three forecastle blocks. The foredeck reaches farther out, over the sea.
+        static float Side(float z)=>z<26.4f-Mid?Width/2:z<30-Mid?4.4f:z<32-Mid?3.4f:1.8f;
         public static bool InHold(V p)=>p.Y<-.2f && MathF.Abs(p.X)<3.6f && p.Z>1-Mid && p.Z<31-Mid;
         public static bool Indoors(V p)=>InHold(p) || House(p) || Bow(p) && p.Y<1.9f;
         // Is an eye at p inside a closed room above the main deck: the house, her bridge or the forecastle?
