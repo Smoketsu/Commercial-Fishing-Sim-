@@ -102,7 +102,7 @@ namespace Minnow.Editor
             string folder=release?"Build/Release":"Build/AllTrials"; // inside the Unity project
             System.IO.Directory.CreateDirectory(folder);
             var report=BuildPipeline.BuildPlayer(new[]{Menu}.Concat(menu.scenes).ToArray(),folder+"/Minnow.exe",
-                BuildTarget.StandaloneWindows64,release?BuildOptions.None:BuildOptions.Development);
+                BuildTarget.StandaloneWindows64,release?BuildOptions.CompressWithLz4HC:BuildOptions.Development);
             if(report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
                 throw new System.InvalidOperationException("All trials build failed. Inspect the Console.");
             Debug.Log((release?"Release":"All trials")+" built: "+string.Join(", ",menu.titles));

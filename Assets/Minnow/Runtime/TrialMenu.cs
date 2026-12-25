@@ -13,6 +13,7 @@ namespace Minnow
         public CrewCreator creator;                              // The character creation screen. Null when the crew models are missing.
         bool picked;
         float leaveBy;
+        AsyncOperation loading;                                  // The picked scene on its way in. Null before that.
 
         void Start()
         {
@@ -35,7 +36,11 @@ namespace Minnow
         {
             picked=true;
             DontDestroyOnLoad(gameObject);
-            SceneManager.LoadScene(scenes[i]);
+            // In the background, because the first start from a hard disk reads for half a minute and a window that answers nothing looks broken.
+            var usual=Application.backgroundLoadingPriority;     // Put back afterwards, or loading during play would take more of each frame.
+            Application.backgroundLoadingPriority=ThreadPriority.High; // Nothing else runs meanwhile.
+            loading=SceneManager.LoadSceneAsync(scenes[i]);
+            loading.completed+=_=>Application.backgroundLoadingPriority=usual;
         }
 
         void Update()
@@ -59,6 +64,11 @@ namespace Minnow
 
         void OnGUI()
         {
+            if(loading!=null && !loading.isDone)
+            {
+                MenuLook.Head(new Rect(0,Screen.height/2f-30,Screen.width,60),"LOADING",40,MenuLook.Cream,TextAnchor.MiddleCenter);
+                return;
+            }
             if(picked && Time.unscaledTime>leaveBy || !picked && creator && creator.Open)return;
             float s=Mathf.Max(1,Screen.height/720f);
             GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));

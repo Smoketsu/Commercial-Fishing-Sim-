@@ -94,6 +94,27 @@ By the numbers of the formats, the picture takes about 22 MB on the graphics car
 | `atlas` | `Runtime/Heron/HeronView.cs` | The picture unpacked from the bundle, when there is no asset, as in the Blue Heron practice scene |
 | `Skin(model)` | `Editor/Heron/HeronBuilder.cs` | Saves the picture as `MinnowGenerated/BlueHeronSkin.jpg`. `model`: the bundle |
 
+## Starting the game
+
+On the home PC, December 25, 2026, from an ordinary hard disk, release builds in a 1280 by 720 window, from starting the program until the menu answers a click:
+
+| Build | Time |
+| --- | --- |
+| Version 26, not opened since the morning | 36.4 s. The window came after 10.3 s, the menu's signs after 35.3 s |
+| Version 26, right after that | 7.0 s |
+| Version 27, opened a few minutes earlier | 6.9 and 6.8 s |
+
+The only known difference between the first two is what Windows still had in memory, so reading the disk is the likely cause. It has not been compared with an SSD yet. The window stayed empty and answered nothing during those 25 s.
+
+- The scene now loads in the background, and the window says LOADING.
+- The release build packs its data with LZ4HC, so there is less to read. By how much, and what that does to the time, has not been measured yet. If it is not faster, set it back to `BuildOptions.None`.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `loading` | `Runtime/TrialMenu.cs` | The picked scene on its way in. Null before anything is picked |
+| `usual` | same | How much of each frame Unity may spend on loading during play. Raised while the first scene loads, then put back |
+| `BuildOptions.CompressWithLz4HC` | `Package` in `Editor/AllTrialsBuilder.cs` | Packs the release build's data. Development builds stay unpacked, because they build faster |
+
 ## Tests
 
 In Unity, Play Mode, with a visible Game view and nothing else running. Generate Sea Trial first.
