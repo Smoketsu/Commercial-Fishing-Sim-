@@ -29,6 +29,24 @@ namespace Minnow.Editor
                     levels.RecalculateBounds();
                 }
                 Put("OilDrums",-41.39f,-109.67f); // Three on the fish dock, beside the hose reel. The model's own bottom is at the deck's height.
+                Put("DockCrane",-61.67f,-110.68f);
+                Put("DockCrane",-35.03f,-81.37f,yaw:185); // Across the dock, facing the first one.
+                Put("TimberHoist",-77,-109.52f);
+                Put("HoseReel",-43.45f,-109.55f);
+                // Four pallets high. sunk hides the lowest one in the deck's boards, which leaves three.
+                const float sunk=-.147f;
+                Put("PalletStack",-84.17f,-81.51f);
+                Put("PalletStack",-82.61f,-81.58f,sunk,184);
+                Put("PalletStack",-80.62f,-47.94f,sunk,179);
+                Put("PalletStack",-37.79f,-110.67f,sunk,7,mirror:true);
+                Put("PalletStack",-65.41f,-88.15f,sunk,177,mirror:true);
+                // Where SoundingArt has three totes on each other. Every second one is turned round, and every third one mirrored, so that no two neighbors match.
+                var totes=new[]{ // x and z as in Put, then yaw.
+                    (-56.62f,-48.33f,-1f),(-69,-82.38f,3),(-68.96f,-81.26f,3),(-58.03f,-108.07f,-2),(-56.71f,-107.96f,-4),(-56.76f,-106.82f,-4),
+                    (-29.25f,-85.04f,5),(-27.95f,-85.12f,2),(-31.83f,-83.77f,4),(-27.9f,-84,2),(-89.97f,-105.68f,-5),(-91.4f,-104.67f,-5),(-90.08f,-104.56f,-5),
+                    (-79.35f,-88.22f,6),(-78.01f,-88.37f,3),(-77.95f,-87.19f,4),(-24.29f,-108.25f,-5),(-25.69f,-107.16f,-4),(-24.33f,-107.09f,-2)};
+                for(int i=0;i<totes.Length;i++)
+                    Put("ToteStack",totes[i].Item1,totes[i].Item2,yaw:totes[i].Item3+i%2*180,mirror:i%3==0,far:.01f);
                 // The boats along the fish dock, with their fenders toward it. The sizes are the old boats' lengths over the model's.
                 Put("DockBoatA",-74.99f,-116.05f);
                 Put("DockBoatB",-55.01f,-116.12f);

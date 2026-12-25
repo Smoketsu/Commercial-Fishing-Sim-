@@ -991,8 +991,10 @@ namespace Minnow
                     string s = H(id + level, 816) < .57f ? Blue : Grey;
                     // s is the plastic body finish.
                     if (!GearRoom(50)) return;
+                    hidden = stack == 3; // SoundingBuilder puts detailed ones here.
                     FishTote(p + Y * (.727f * level), axis, s, mode,
                              top && (col + row) % 2 == 0);
+                    hidden = false;
                 }
             }
         }
@@ -1001,6 +1003,7 @@ namespace Minnow
         // d is the direction of the upper boards.
         void PalletStack(V p, int count, V d)
         {
+            hidden = true; // SoundingBuilder puts detailed ones here.
             V f = Left(d); // Across-board direction.
             for (int i = 0; i < count; i++) // i is a pallet level.
             {
@@ -1044,6 +1047,7 @@ namespace Minnow
                     }
                 }
             }
+            hidden = false;
         }
 
         // p is a stacked pallet foot, m. count is the number of pallets.
@@ -1420,6 +1424,7 @@ namespace Minnow
             YardLamp(P(179.2f, 348.5f) + Y * Deck, X);
 
             // South-side lifting and sorting equipment.
+            hidden = true; // SoundingBuilder puts detailed ones here.
             Crane(P(163.4f, 285.32f) + Y * Deck);
             TimberHoist(P(148, 286.48f) + Y * Deck, YardAxis(.021f));
             HoseReel(P(181.46f, 286.09f) + Y * Deck, YardAxis(-.074f));
@@ -1427,6 +1432,7 @@ namespace Minnow
             // North-side loading, ice supply and vehicle access.
             FoldingCrane(P(189.9f, 314.63f) + Y * Deck,
                          YardAxis(PI - .054f), .946f);
+            hidden = false;
             IceShed(P(136.11f, 312.76f) + Y * Deck);
             Forklift(P(170.12f, 306.91f) + Y * Deck, YardAxis(.169f));
 
