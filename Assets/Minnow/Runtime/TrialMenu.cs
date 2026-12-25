@@ -14,6 +14,7 @@ namespace Minnow
         bool picked;
         float leaveBy;
         AsyncOperation loading;                                  // The picked scene on its way in. Null before that.
+        bool Loading=>loading!=null && !loading.isDone;
 
         void Start()
         {
@@ -39,7 +40,8 @@ namespace Minnow
             // In the background, because the first start from a hard disk reads for half a minute and a window that answers nothing looks broken.
             var usual=Application.backgroundLoadingPriority;     // Put back afterwards, or loading during play would take more of each frame.
             Application.backgroundLoadingPriority=ThreadPriority.High; // Nothing else runs meanwhile.
-            loading=SceneManager.LoadSceneAsync(scenes[i]);
+            loading=SceneManager.LoadSceneAsync(scenes[i]);      // Null when the scene is not in the build. Unity logs that.
+            if(loading==null){Application.backgroundLoadingPriority=usual;return;}
             loading.completed+=_=>Application.backgroundLoadingPriority=usual;
         }
 
@@ -47,7 +49,7 @@ namespace Minnow
         {
             // shortcut: going back restarts the program so no trial's network or static state leaks into the next; replace with in-place unloading if trials ever share a session
             var k=Keyboard.current;
-            if(picked && k!=null && k.leftCtrlKey.isPressed && k.leftShiftKey.isPressed && k.mKey.wasPressedThisFrame)
+            if(picked && !Loading && k!=null && k.leftCtrlKey.isPressed && k.leftShiftKey.isPressed && k.mKey.wasPressedThisFrame)
             {
                 // The same keys crouch, sprint and tie up in Sea Trial, so one press must not end a crew's session.
                 if(Time.unscaledTime>leaveBy){leaveBy=Time.unscaledTime+3;return;}
@@ -64,15 +66,11 @@ namespace Minnow
 
         void OnGUI()
         {
-            if(loading!=null && !loading.isDone)
-            {
-                MenuLook.Head(new Rect(0,Screen.height/2f-30,Screen.width,60),"LOADING",40,MenuLook.Cream,TextAnchor.MiddleCenter);
-                return;
-            }
-            if(picked && Time.unscaledTime>leaveBy || !picked && creator && creator.Open)return;
+            if(!Loading && picked && Time.unscaledTime>leaveBy || !picked && creator && creator.Open)return;
             float s=Mathf.Max(1,Screen.height/720f);
             GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
             float w=Screen.width/s,h=Screen.height/s;
+            if(Loading){MenuLook.Head(new Rect(0,h/2-30,w,60),"LOADING",40,MenuLook.Cream,TextAnchor.MiddleCenter);return;}
             if(picked)
             {
                 GUI.depth=-100;
