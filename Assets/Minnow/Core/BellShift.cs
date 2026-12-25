@@ -46,7 +46,6 @@ namespace Minnow
             {
                 dst[count++]=new Piece{Paint=paint,Center=p,Right=a,Up=b,Forward=c,Round=round,Who=who};
             }
-            void Box(string paint,V p,float x,float h,float z)=>Add(paint,p,x*X,h*Y,z*Z);
             void Rod(string paint,V p,V q,float diameter)
             {
                 V v=q-p,u=V.Normalize(V.Cross(v,Abs(v.Z)>.96f*v.Length()?X:Z));

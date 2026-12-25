@@ -106,7 +106,12 @@ namespace Minnow
         void UpdateShift(V observer)
         {
             bool close=Inlet.Range(observer,Harbor.Berth)<285;
-            if(shiftView.enabled!=close)shiftView.enabled=close;
+            if(shiftView.enabled!=close)
+            {
+                shiftView.enabled=close;
+                if(lifted)lifted.gameObject.SetActive(close); // The tub and the cart go with their wire and worker.
+                if(trolley)trolley.gameObject.SetActive(close);
+            }
             if(close)PoseShift(Time.time-shiftStart);
             else
             {

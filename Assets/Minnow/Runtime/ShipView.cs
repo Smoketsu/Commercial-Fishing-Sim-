@@ -365,7 +365,7 @@ namespace Minnow
             if(paid==0)return;
             var bow=hull.TransformPoint(Deck.Pick(new Vector3(0,.95f,7.2f),new Vector3(0,1.43f,9.3f),new Vector3(0,NorthboundHull.Fore,16.6f)));
             var end=bow+(Vector3.ProjectOnPlane(hull.forward,Vector3.up).normalized*5+Vector3.down*8)*paid; // Well under water.
-            Hang(cable,bow,end,.2f);
+            Hang(cable,bow,end,.2f*paid);
         }
         [System.NonSerialized] public int heightTrial=1;
         float opening,lid;

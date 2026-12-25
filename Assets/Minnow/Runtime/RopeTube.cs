@@ -41,14 +41,15 @@ namespace Minnow
         public void Show(bool on){if(drawn.activeSelf!=on)drawn.SetActive(on);}
         /// <summary>Frees the mesh, which Unity keeps otherwise.</summary>
         public void Dispose(){Object.Destroy(mesh);if(drawn)Object.Destroy(drawn);}
-        /// <summary>Lays it through path. paid: how far the rope has run toward the path's end since the start, metres.</summary>
-        public void Draw(Vector3[] path,float paid=0)
+        /// <summary>Lays it through path. paid: how far the rope has run toward the path's end since the start, metres.
+        /// along: metres of rope from the first point to each. Null takes the distances between the points.</summary>
+        public void Draw(Vector3[] path,float paid=0,float[] along=null)
         {
             float run=-Mathf.Repeat(paid,Tile);                  // Metres of rope up to this point.
             Vector3 side=default;                                // From the rope's middle to the first corner of a ring.
             for(int i=0;i<path.Length;i++)
             {
-                if(i>0)run+=Vector3.Distance(path[i],path[i-1]);
+                if(i>0)run+=along==null?Vector3.Distance(path[i],path[i-1]):along[i]-along[i-1];
                 var way=(path[Mathf.Min(i+1,path.Length-1)]-path[Mathf.Max(i-1,0)]).normalized; // Along the rope here.
                 if(i==0)side=Mathf.Abs(way.y)<.9f?Vector3.up:Vector3.right;
                 side=Vector3.ProjectOnPlane(side,way).normalized; // Carried from ring to ring, so the rope never twists.

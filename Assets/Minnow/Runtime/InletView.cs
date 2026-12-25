@@ -94,14 +94,15 @@ namespace Minnow
         RopeTube line;                                       // Mac's rope, made with his crew model.
         readonly V[] lay=new V[InletMotionSet.RopePoints];   // Where it runs, in his own frame.
         readonly Vector3[] laid=new Vector3[InletMotionSet.RopePoints]; // The same for Unity.
+        readonly float[] along=new float[InletMotionSet.RopePoints]; // Metres of rope up to each point.
         void OnDestroy()=>line?.Dispose();
         // Draws Mac's rope. at: his pivot. t: the shift's clock, seconds.
         void PoseRope(Transform at,float t)
         {
             line??=new RopeTube(at,rope,laid.Length);
-            float paid=motion.Rope(t,lay);
+            float paid=motion.Rope(t,lay,along);
             for(int i=0;i<laid.Length;i++)laid[i]=lay[i].U();
-            line.Draw(laid,paid);
+            line.Draw(laid,paid,along);
         }
         // Draws worker id as a crew model when the camera is d metres away and they are visible.
         void Hand(int id,float d,bool visible)
