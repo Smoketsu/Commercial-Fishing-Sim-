@@ -50,7 +50,17 @@ The shapes of Needle Sound take seconds to work out. That happens on other threa
 
 Now the game does not wait for them. If the shapes are not ready, the invisible walls that stop hulls and swimmers stand at once, and the scenery follows a little each frame. So such a crew sees open sea for a few seconds. A crew that arrives later finds the whole coast there, as before.
 
-The work itself is shorter too, because three steps of it now use every core. In Mono on a cloud machine with four cores it went from about 1.9 s to 1.45 s, and all 808 pieces came out exactly the same. Not yet measured in Unity.
+The work itself is shorter too, because three steps of it now use every core. In Mono on a cloud machine with four cores it went from about 1.9 s to 1.45 s, and all 808 pieces came out exactly the same. 
+
+Measured on December 25, 2026 with a host and two guests in three windows on the home PC, development build, 1280x720, High, at most 60 frames a second. The script's own pictures cost about .1 s each, and the old way was not measured like this.
+
+| | Longest frame, host | Longest frame, guests | Scenery complete after arrival |
+| --- | --- | --- | --- |
+| Contract signed at once | .46 s | .32 and .25 s | 2.9 s host, 2.4 s guests |
+| After a minute at the desk | .26 s | .30 and .25 s | at once |
+| A guest who joins there | | .37 and .46 s in two runs | 3.0 s |
+
+A boat steered straight at the pier after a late arrival was stopped there half a second before the scenery was complete.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
