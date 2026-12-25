@@ -330,7 +330,9 @@ namespace Minnow
                 Line.Point+=Line.Speed*Motor.Dt;
                 if (Line.Point.Y<=sea.Height(Line.Point))
                 {
-                    if (Deck.Supported(f.Local(Line.Point))) {Line=default;return;}
+                    V down=f.Local(Line.Point);        // Where the ring came down, deck metres.
+                    if (Deck.Boat==Boat.Northbound) down.Y=NorthboundHull.Fore; // It goes back to its rack from the strip under the foredeck's edge too.
+                    if (Deck.Supported(down)) {Line=default;return;}
                     // fell: where it came down. wet: the open water the shore code finds for it. Past 32 m it comes back by itself.
                     V fell=Line.Point,wet=InletShore.Water(fell,BuyerQuay);
                     Line.State=V.Distance(fell,end)>32?RingMode.Returning:RingMode.Floating;

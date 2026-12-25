@@ -100,6 +100,7 @@ namespace Minnow
             for(int i=0;i<NorthboundFit.Panes.Length;i++)
             {
                 Vector3 at=NorthboundFit.Panes[i],along=i<8?Vector3.forward*.5f:Vector3.right*.4f,up=Vector3.up*.34f; // Middle, half length and half height. The edges are inside the wall.
+                if(i<4 || i>=8)along=-along; // Port and forward panes run the other way, so that their corners go clockwise seen from outside.
                 foreach(var p in new[]{at-along-up,at-along+up,at+along+up,at+along-up})
                 {
                     corners.Add(points.Count);points.Add(p);normals.Add(i<8?Vector3.right*Mathf.Sign(at.x):Vector3.forward);
