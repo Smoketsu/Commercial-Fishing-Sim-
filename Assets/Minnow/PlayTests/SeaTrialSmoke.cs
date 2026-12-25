@@ -28,6 +28,7 @@ namespace Minnow
                 var worn=(Transform[])field.GetValue(figure);    // The boots that figure follows.
                 Assert.That(worn[0] && worn[1] && worn[0].localPosition.x<worn[1].localPosition.x,Is.True,"both boots, left then right");
             }
+            Assert.That(copy.Find("Boot").localPosition.x,Is.EqualTo(-.125f).Within(.001f),"a copy stands still");
             yield return null;                                   // An exception while they are drawn fails the test.
             Object.Destroy(copy.gameObject);
         }

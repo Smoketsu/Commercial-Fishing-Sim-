@@ -34,6 +34,7 @@ Players choose their own on the main menu under **Your crew member**. Everyone a
 | `Runtime/CrewCreator.cs` | The character creation screen |
 | `Runtime/CrewFigure.cs` | One crew member: worn pieces, tints, joints, hands, face, wet and ice |
 | `Core/CrewMotion.cs` | How a body walks, balances, looks around and steers. Tested without Unity |
+| `Core/Stance.cs` | How the boots stand, step round and keep their heading. Tested without Unity |
 | `Core/CrewLook.cs` | Packs a look into one number for saving and sending. Tested without Unity |
 
 **Head parts.** The mouth brings the whole lower face and the eyes bring the upper one. They overlap along a line under the eyes and
@@ -93,7 +94,8 @@ into bends of the hips, back, chest and head. It is only for show: speed, collis
 | `Roll(sine, cosine, toe, heel, ankle)` | `CrewMotion.cs` | How far the ankle moves up and ahead while the boot tilts, so that the toe or heel on the deck stays put. `sine`, `cosine` of the tilt, the rest are sizes of the sole |
 | `Legs` | `CrewFigure.cs` | Leg length against the Fisherman's, .7 to 1.3 |
 | `FinTilt` | `CrewFigure.cs` | A flipper takes .3 of a boot's tilt on deck, and all of its turn |
-| `TurnFeet`, `StepRound` | `SeaTrial.Gait.cs` | Standing, the boots stay put until the body has turned 30 degrees, then step round in .36 second |
+| `Settle` | `Stance.cs` | How fast a boot eases between a stride and standing, 13 per second |
+| `TurnFeet`, `StepRound` | `Stance.cs` | Standing, the boots stay put until the body has turned 30 degrees, then step round in .36 second |
 | `Wheel`, `WheelRim` | `Deck.cs` | Middle of each boat's wheel and the radius the hands hold, metres. Only Tin Minnow's wheel turns |
 
 ## Wardrobe.json

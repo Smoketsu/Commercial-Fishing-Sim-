@@ -31,7 +31,7 @@ namespace Minnow
                 CrewMotion.Bend At(float phase){m.Phase=phase;return CrewMotion.Body(m,0,0,0,0,0,legs);}
                 var last=At(0);var end=At(2);
                 Check(V.Distance(last.Hip,end.Hip)<.0001f && V.Distance(last.Chest,end.Chest)<.001f && V.Distance(last.Head,end.Head)<.001f,"The walk jumps where it repeats");
-                var boot=new BootContact();var toe=V.Zero;float height=0,tilt=0; // The boot a moment ago: from its resting place in metres, and its toe down in degrees.
+                var boot=new BootContact();var toe=V.Zero;float height=0,tilt=0,high=0; // The boot a moment ago: from its resting place in metres, and its toe down in degrees.
                 float stride=Math.Clamp(.55f+.126f*pace,.72f,1.26f); // One step, metres.
                 for(int i=0;i<=800;i++)                      // Four steps, a two hundredth of a step at a time.
                 {
@@ -44,11 +44,14 @@ namespace Minnow
                     var off=boot.Sample(foot,V.UnitZ,phase%2,-1,pace,m.Weight,legs,ahead);
                     float bend=boot.Tilt*MathF.PI/180;
                     var roll=CrewMotion.Roll(MathF.Sin(bend),MathF.Cos(bend),.275f,.13f,.118f); // As CrewFigure draws it.
-                    float up=Math.Max(off.Y,roll.Y);off=new V(0,0,off.Z+roll.Z);
+                    Check(boot.Planted ? off.Y==0:off.Y>=0,"A planted sole leaves the deck");
+                    if(!boot.Planted)high=Math.Max(high,off.Y); // How far the lowest point of the sole is off the deck.
+                    float up=off.Y+roll.Y;off=new V(0,0,off.Z+roll.Z);
                     if(i>0)Check(V.Distance(off,toe)<.06f && Math.Abs(up-height)<.03f && Math.Abs(boot.Tilt-tilt)<4,"The boot jumps at "+phase+" pace "+pace);
                     Check(up>=0 && Math.Abs(boot.Tilt)<70,"The boot goes through the deck");
                     toe=off;height=up;tilt=boot.Tilt;
                 }
+                Check(high>.02f && high<.12f,"The sole swings "+high+" metres off the deck");
             }
             foreach(float tilt in new[]{-14f,20,42})             // The end of the sole that is on the deck stays there, degrees toe down.
             {
@@ -79,6 +82,44 @@ namespace Minnow
                     was=hand;
                 }
             }
+        }
+        // Boots keep their place on the deck until they step, and never jump: turning on the spot, walking through a turn, starting and stopping.
+        static void CrewFeet()
+        {
+            const float dt=1/60f;                            // Seconds a frame.
+            var feet=new Stance();var contacts=new BootContact[2];
+            var was=new V[2];var pointed=new float[2];       // Where each boot was on the deck last frame, metres, and where it pointed, degrees.
+            var landed=new bool[2];                          // Whether it was planted then.
+            var at=V.Zero;float yaw=0,phase=0;int walked=0;  // Where they stand, where they face in degrees, and frames since they started or stopped.
+            float most=0;                                    // Farthest a boot moved in one frame, metres.
+            for(int n=0;n<600;n++)
+            {
+                bool walk=n>=300 && n<480;walked=n==300 || n==480 ? 0:walked+1;
+                float turn=n>=60 && n<84 ? 10:n>=150 && n<160 ? 2:n>=360 && n<400 ? 1.5f:0; // Degrees this frame: a spin of 240, a look of 20, and 60 in a walk.
+                yaw+=turn;
+                float a=yaw*MathF.PI/180;var ahead=new V(MathF.Sin(a),0,MathF.Cos(a));var across=new V(MathF.Cos(a),0,-MathF.Sin(a)); // The body's frame.
+                float pace=walk ? 3.35f:0;
+                if(walk){at+=ahead*pace*dt;phase+=pace*dt/.9721f;} // .9721: one step at this pace, metres.
+                feet.Follow(1,yaw,walk,dt);
+                for(int side=0;side<2;side++)
+                {
+                    var rest=new V(side==0 ? -.125f:.125f,.135f,.035f);
+                    var shift=contacts[side].Sample(at+across*rest.X+ahead*rest.Z,walk ? ahead:V.Zero,phase%2,side==0 ? -1:1,pace,.8f);
+                    feet.Boot(side,walk,contacts[side],new V(V.Dot(shift,across),shift.Y,V.Dot(shift,ahead)),rest,dt,out var place,out float tilt,out float point);
+                    var now=at+across*(rest.X+place.X)+ahead*(rest.Z+place.Z);
+                    float move=V.Distance(now,was[side]);
+                    if(n>0)
+                    {
+                        most=Math.Max(most,move);
+                        if(n>=150 && n<160)Check(move<.0001f && Math.Abs(yaw+point-pointed[side])<.01f,"A boot turns with a look aside");
+                        if(walk && walked>40 && landed[side] && contacts[side].Planted)Check(move<.003f && Math.Abs(yaw+point-pointed[side])<.2f,"A planted boot swivels or slides "+move);
+                        Check(Math.Abs(yaw+point-pointed[side])<20,"A boot spins at frame "+n);
+                    }
+                    was[side]=now;pointed[side]=yaw+point;landed[side]=contacts[side].Planted;
+                }
+                if(n==299)Check(Math.Abs(feet.Twist)<=Stance.TurnFeet && feet.Still>2,"They do not come to rest");
+            }
+            Check(most<.16f,"A boot jumps "+most);           // A swinging boot goes about .12 at this pace.
         }
         // A chosen look survives saving and sending, and nothing another player sends can pick an item that does not exist.
         static void CrewLooks()

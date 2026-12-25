@@ -365,8 +365,7 @@ namespace Minnow
                 float down=Mathf.DeltaAngle(0,turn.x)*(fins ? FinTilt:1);
                 tilt=Quaternion.Euler(down,turn.y,0);
                 var roll=CrewMotion.Roll(Mathf.Sin(down*Mathf.Deg2Rad),Mathf.Cos(down*Mathf.Deg2Rad),fins ? .42f:.275f,fins ? .07f:.13f,.118f);
-                ankle+=Quaternion.Euler(0,turn.y,0)*Vector3.forward*roll.Z;
-                ankle.y=Mathf.Max(ankle.y,legs[side].Rest.y+roll.Y);
+                ankle+=Quaternion.Euler(0,turn.y,0)*new Vector3(0,roll.Y,roll.Z);
             }
             Reach(legs[side],ankle,new Vector3(sign*.25f,0,1));
             var foot=legs[side].End;

@@ -10,7 +10,7 @@ namespace Minnow
         const float Front=.23f,Back=.36f;                    // How far ahead of the hip a flat boot lands and how far behind it leaves the deck, metres for the Fisherman.
         public V Anchor {get;private set;}
         public bool Planted {get;private set;}
-        /// <summary>How far the toe points down, degrees. Below 0 the heel lands first. Whoever draws the boot moves its ankle by CrewMotion.Roll, so that the end on the deck stays there.</summary>
+        /// <summary>How far the toe points down, degrees. Below 0 the heel lands first. Whoever draws the boot adds CrewMotion.Roll to its ankle, so that the end on the deck stays there and a swinging sole clears it.</summary>
         public float Tilt {get;private set;}
         V direction;
 
@@ -48,7 +48,7 @@ namespace Minnow
             float t=(cycle-hold)/(2-hold);
             float lift=MathF.Pow(MathF.Sin(MathF.PI*t),1.3f)*(1-.35f*t);
             Tilt=roll*(42-56*SeaMotion.Ease((t-.1f)/.85f));
-            return forward*((front+back)*SeaMotion.Ease(t)-back)+V.UnitY*(legs*(.06f+.13f*weight)*lift);
+            return forward*((front+back)*SeaMotion.Ease(t)-back)+V.UnitY*(legs*(.03f+.05f*weight)*lift);
         }
     }
 }
