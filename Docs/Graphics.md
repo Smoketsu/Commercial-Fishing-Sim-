@@ -17,10 +17,17 @@ Unity's HDRP smears a moving picture by default, and the game never turned that 
 | Glow around bright lights, and sharpened edges when the picture is enlarged | off | on | on |
 | Extra sea triangles near the eye | off | on | on |
 | Full trees and small quay details at Gull Inlet | off | on | on |
+| Pictures on models, share of their width and height. Signs, papers and menus stay sharp | 50% | 100% | 100% |
 
 High is the picture the game had before, without the blur and with longer sun shadows. They used to end 150 m from the eye, the project's own setting, which is nearer than on Medium. Beyond that the low sun shone through the hills at dusk and drew thin bright stripes on Needle Sound's shaded rock columns. `cascadeShadowSplit0` to `2` put the ends of the first three layers at 8, 25 and 100 m on High (before: 7.5, 22.5 and 45 m), so that near shadows stay about as sharp. The longer reach has not been seen or timed in Unity yet. Medium and Low still end sooner, to save the graphics card, so there such stripes can show beyond 250 and 120 m.
 
 Low enlarges its picture with a plain filter (Catmull-Rom), which looks a little softer than the sharpening one (FSR 1) on Medium. Lamps keep their light on Low and lose only the glow around them. What the two save on a computer without a graphics card has not been measured.
+
+The pictures on boats, fish, gear and houses were the same size on every level until version 26, where they took about 1,980 MB at 1920x1080 on an RTX 3060. Nothing in the game had ever asked Unity for smaller ones. Low now loads them at half their width and height, which takes about a quarter of the memory for each. What that saves in all, and how it looks, has not been measured in Unity yet. The size is set before the first scene loads, so a small card never has to hold the full pictures. Changing to or from Low loads them all again, which can stop the game for a moment. Three things keep their full size:
+
+- Lettering and everything the menus draw. Their import setting **Ignore Mipmap Limit** is on. Turn it on for every new picture with words on it. `AstraModels` does so for models named `...Signs` or `QuaySign...`.
+- Pictures the game makes while it runs, such as dials and charts. Unity leaves those alone.
+- Pictures without smaller copies (mipmaps).
 
 Until a player picks a level, the game picks one from the graphics card: Low for one built into the processor or with less than 3.5 GB, Medium below 7 GB, High from there.
 
@@ -45,11 +52,13 @@ About 2.5 ms of "Deferred Lighting" is the same on both levels and belongs to no
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `GraphicsLevel` | `Core/GraphicsChoice.cs` | Low, Medium, High. Saved as 0, 1, 2 |
-| `Scale`, `ShadowPixels`, `ShadowLayers`, `ShadowReach`, `Extras`, `FineWater`, `FineShore`, `Polish` | `Core/GraphicsChoice.cs` | The rows of the table above |
+| `Scale`, `ShadowPixels`, `ShadowLayers`, `ShadowReach`, `Extras`, `FineWater`, `FineShore`, `Polish`, `Halved` | `Core/GraphicsChoice.cs` | The rows of the table above |
 | `Of(level)` | `Core/GraphicsChoice.cs` | The values of a level. Change them here |
 | `Suggest(card, memory)` | `Core/GraphicsChoice.cs` | The first level, from the card's name and its memory in MB |
 | `UseGraphics(level, smear)` | `Runtime/SeaTrial.Graphics.cs` | Applies a level, and the blur if `smear` is true |
 | `pictureScale` | `Runtime/SeaTrial.Graphics.cs` | Percent of the screen's size drawn now. HDRP reads it every frame |
+| `FirstLevel()`, `FirstPictures()` | `Runtime/SeaTrial.Graphics.cs` | The level a game starts with, and the size of its pictures, set before the first scene |
+| `SizePictures(halved)` | `Runtime/SeaTrial.Graphics.cs` | Halves the pictures on models that many times. 0 is full size |
 | `extras` | `Runtime/SeaTrial.Graphics.cs` | The parts of the picture `Extras` stands for |
 | `shadowRules` | `Runtime/SeaTrial.Graphics.cs` | Holds the shadow layers and reach |
 | `maxQueuedFrames` | `Runtime/SeaTrial.Graphics.cs` | Finished frames that may wait for the card. 1, so the mouse shows sooner. On an RTX 3060 it costs nothing against Unity's own 2: 0.3 ms more or less on every boat |

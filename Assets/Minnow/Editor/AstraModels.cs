@@ -40,6 +40,7 @@ namespace Minnow.Editor
             bool net=assetPath.EndsWith("-Net.png")||assetPath.EndsWith("Signs-Colour.png"); // see-through netting of a far version, or lettering
             importer.alphaSource=mask || net?TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
             importer.alphaIsTransparency=net;
+            importer.ignoreMipmapLimit=assetPath.EndsWith("-Colour.png") && (assetPath.Contains("Signs/") || assetPath.Contains("/QuaySign")); // lettering stays sharp on Low
             importer.maxTextureSize=4096;                        // Unity's own limit of 2048 would blur the largest models
         }
 

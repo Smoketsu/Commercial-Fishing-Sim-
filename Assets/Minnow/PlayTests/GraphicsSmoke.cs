@@ -49,6 +49,7 @@ namespace Minnow
                     Assert.That(view.renderingPathCustomFrameSettings.IsEnabled(FrameSettingsField.MotionBlur),Is.EqualTo(blur),name+" blur");
                     int full=trial.eyes.pixelWidth,drawn=HDCamera.GetOrCreate(trial.eyes).actualWidth; // Pixels across the screen, and across the 3D picture.
                     Assert.That(drawn,Is.EqualTo(full*choice.Scale/100).Within(4),name+" picture size. Generate Sea Trial again if it is full size");
+                    Assert.That(QualitySettings.globalTextureMipmapLimit,Is.EqualTo(choice.Halved),name+" pictures on models");
                     var times=new List<float>();                 // Every frame, milliseconds.
                     for(float left=5;left>0;left-=Time.unscaledDeltaTime)
                     {
@@ -58,7 +59,9 @@ namespace Minnow
                     }
                     float sum=0;foreach(float ms in times)sum+=ms;
                     times.Sort();
-                    Debug.Log($"Graphics {name}: {full} px screen, {drawn} px drawn, {sum/times.Count:F2} ms average, {times[times.Count*95/100]:F2} ms p95, {times.Count} frames");
+                    Debug.Log($"Graphics {name}: {full} px screen, {drawn} px drawn, {sum/times.Count:F2} ms average, {times[times.Count*95/100]:F2} ms p95, {times.Count} frames, "+
+                        // All pictures in use, and everything the graphics driver holds for the game.
+                        $"{Texture.currentTextureMemory/1048576} MB of pictures, {UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver()/1048576} MB on the card");
                     yaw.SetValue(trial,30f);                     // The same view for every picture, one frame into a turn.
                     yield return null;
                     yaw.SetValue(trial,33f);

@@ -16,11 +16,31 @@ namespace Minnow
         bool blur;                       // Smears the picture while it moves. Off unless the player turns it on.
         Volume shadowRules;              // How many layers the sun's shadow has, and how far it reaches.
 
-        void PrepareGraphics()
+        // The level the player picked, or the one that suits this computer.
+        static GraphicsLevel FirstLevel()
         {
             int kept=PlayerPrefs.GetInt(GraphicsPref,-1);                   // -1: never picked on this computer.
-            var level=kept>=0 && kept<levelNames.Length ? (GraphicsLevel)kept:
+            return kept>=0 && kept<levelNames.Length ? (GraphicsLevel)kept:
                 GraphicsChoice.Suggest(SystemInfo.graphicsDeviceName,SystemInfo.graphicsMemorySize);
+        }
+        // Before the first scene, so that a small card never has to hold the full pictures.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void FirstPictures()
+        {
+            SizePictures(GraphicsChoice.Of(FirstLevel()).Halved);
+#if UNITY_EDITOR
+            Application.quitting+=()=>SizePictures(0);                      // The Editor would keep it in the project.
+#endif
+        }
+        // halved: see GraphicsChoice. A change loads every picture again, so only when it differs. Signs and menus are left out by their import settings.
+        static void SizePictures(int halved)
+        {
+            if(QualitySettings.globalTextureMipmapLimit!=halved)QualitySettings.globalTextureMipmapLimit=halved;
+        }
+
+        void PrepareGraphics()
+        {
+            var level=FirstLevel();
             Debug.Log($"Graphics {level} on {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsMemorySize} MB");
             QualitySettings.maxQueuedFrames=1;                              // Finished frames that may wait for the card. Each one shows the mouse later.
             DynamicResolutionHandler.SetDynamicResScaler(()=>pictureScale,DynamicResScalePolicyType.ReturnsPercentage);
@@ -31,7 +51,7 @@ namespace Minnow
         {
             graphics=level;blur=smear;
             var choice=GraphicsChoice.Of(level);
-            pictureScale=choice.Scale;
+            pictureScale=choice.Scale;SizePictures(choice.Halved);
             if(eyes.TryGetComponent(out HDAdditionalCameraData view))
             {
                 view.customRenderingSettings=true;

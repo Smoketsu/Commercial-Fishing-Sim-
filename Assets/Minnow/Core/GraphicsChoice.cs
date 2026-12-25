@@ -15,15 +15,16 @@ namespace Minnow
         public readonly bool FineWater;      // Splits the sea into smaller triangles near the eye. The waves themselves never change.
         public readonly bool FineShore;      // Full trees, their shadows and small quay details at Gull Inlet.
         public readonly bool Polish;         // Glow around bright lights, and sharpened edges when a smaller picture is enlarged.
-        GraphicsChoice(float scale,int pixels,int layers,float reach,bool extras,bool water,bool shore,bool polish)
+        public readonly int Halved;          // How often the width and height of the pictures on models are halved. 1 takes a quarter of the memory.
+        GraphicsChoice(float scale,int pixels,int layers,float reach,bool extras,bool water,bool shore,bool polish,int halved)
         {
-            Scale=scale;ShadowPixels=pixels;ShadowLayers=layers;ShadowReach=reach;Extras=extras;FineWater=water;FineShore=shore;Polish=polish;
+            Scale=scale;ShadowPixels=pixels;ShadowLayers=layers;ShadowReach=reach;Extras=extras;FineWater=water;FineShore=shore;Polish=polish;Halved=halved;
         }
         /// <summary>High is the picture the game had before there was a choice, with longer sun shadows.</summary>
         public static GraphicsChoice Of(GraphicsLevel level)=>
-            level==GraphicsLevel.Low ? new GraphicsChoice(60,1024,2,120,false,false,false,false):
-            level==GraphicsLevel.Medium ? new GraphicsChoice(80,1024,4,250,false,true,true,true):
-            new GraphicsChoice(100,2048,4,500,true,true,true,true);
+            level==GraphicsLevel.Low ? new GraphicsChoice(60,1024,2,120,false,false,false,false,1):
+            level==GraphicsLevel.Medium ? new GraphicsChoice(80,1024,4,250,false,true,true,true,0):
+            new GraphicsChoice(100,2048,4,500,true,true,true,true,0);
 
         /// <summary>The level for a computer that has not chosen one.</summary>
         /// <param name="card">Name of the graphics card, as Unity reports it.</param>
