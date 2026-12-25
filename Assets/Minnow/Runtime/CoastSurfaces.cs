@@ -8,7 +8,7 @@ namespace Minnow
     {
         public const string Folder="Coasts/"; // Where the kits are, inside Resources. Each is named after its RegionId.
         public Material[] materials;          // One for each of the scenery's surfaces, in their order.
-        public GameObject pier;              // Detailed front of Bell Bank's pier, placed from Harbor.Berth. Null for other regions.
+        public GameObject pier;              // Detailed front of Bell Bank's pier, placed from Harbor.Berth, or The Sounding's detailed models, in world metres. Null for other regions.
         public TextAsset scans;               // Shapes of the White Shelf's scanned rock. Null for other regions.
     }
 }
