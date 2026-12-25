@@ -143,10 +143,10 @@ def build(folder):
                 near = sorted((c for c in range(4) if (v[c] - tb) // 8 == r0), key=lambda c: (v[c] - tb - i) % 8)   # its two corners at p
                 far = sorted((c for c in range(4) if (v[c] - tb) // 8 != r0), key=lambda c: (v[c] - tb - i) % 8)
                 j = (i + 1) % 8
-                out.add([p + loop[i], p + loop[j], q + loop[j], q + loop[i]], [uv[near[0]], uv[near[1]], uv[far[1]], uv[far[0]]], True)
+                out.add([p + loop[i], q + loop[i], q + loop[j], p + loop[j]], [uv[near[0]], uv[far[0]], uv[far[1]], uv[near[1]]], True)
         if ends:
-            out.add([a + c for c in loop[::-1]], lid, False)
-            out.add([b + c for c in loop], lid, False)
+            out.add([a + c for c in loop], lid[::-1], False)
+            out.add([b + c for c in loop[::-1]], lid, False)
 
     for left, right, gaps in RUNS:
         for i in range(gaps + 1):

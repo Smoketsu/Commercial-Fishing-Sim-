@@ -109,8 +109,8 @@ namespace Minnow
             Slab("Bitts starboard aft",1.19f,1.61f,30.22f,30.68f,Fore,2.92f),
             Slab("Bitts port forward",-1.61f,-1.19f,32.08f,32.54f,Fore,2.92f),
             Slab("Bitts starboard forward",1.19f,1.61f,32.08f,32.54f,Fore,2.92f),
-            Slab("Foredeck rail port",-4.4f,-3.54f,26.49f,26.55f,Fore,3.31f), // Across the back edge, on both sides of the ladder.
-            Slab("Foredeck rail starboard",-2.44f,4.4f,26.49f,26.55f,Fore,3.31f)
+            Slab("Foredeck rail port",-4.4f,-3.54f,26.47f,26.55f,Fore,3.31f), // Across the back edge, on both sides of the ladder. As deep as the posts' feet, or a tote finds rest behind it.
+            Slab("Foredeck rail starboard",-2.44f,4.4f,26.47f,26.55f,Fore,3.31f)
         };
         public static V Spawn(int slot)=>At(slot%2==0?-.7f:.7f,0,10.65f)+V.UnitX*((slot/2-1)*.62f*(slot%2==0?1:-1));
 
