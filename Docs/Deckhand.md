@@ -7,7 +7,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 ## How to play it
 
 1. Start or continue a company, and sign and leave the pier as usual. Nobody has to join.
-2. Bring the boat to the fish and stop. The panel at the bottom right says what the deckhand is doing.
+2. Bring the boat to the fish and stop. The panel at the bottom right says what the deckhand is doing. On the bigger boats it also tells you to slow down below 3 knots for the net or a pot, or to move on for the next pot.
 3. Press **V** to give them the one order there is: work, or stand by. The panel says what V does next.
 4. Fish yourself as well if you like. The deckhand takes another rod, line or station and leaves yours alone.
 5. Sail home, tie up and sell. The deckhand never steers and never sells.

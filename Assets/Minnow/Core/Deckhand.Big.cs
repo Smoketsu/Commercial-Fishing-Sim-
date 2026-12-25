@@ -129,13 +129,14 @@ namespace Minnow
         void Winch(ref Command cmd,HeronShip ship)
         {
             var p=ship.Plant;var t=ship.Trawl;var at=Spot(.3f,1.45f); // Beside the winch controls.
-            if(p.NetPhase==2){Doing=Haul(ship)?"Hauling the net":t.On?"Tow the net, then stop":"Waiting for fish in the ring";if(Haul(ship))Do(ref cmd,at,Chore.Net);return;}
+            bool fast=MathF.Abs(p.Knots)>=3;     // The winch does not start at this speed.
+            if(p.NetPhase==2){Doing=Haul(ship)?"Hauling the net":t.On?"Tow the net, then stop":ship.InRing>=enough && fast?"Slow down to haul the net":"Waiting for fish in the ring";if(Haul(ship))Do(ref cmd,at,Chore.Net);return;}
             if(p.NetPhase!=0){Doing="At the net";return;}
             if(ship.Full){Doing="The hold is full";return;}
             if(Target==MarketFish.Shrimp && !t.Shrimping && ShrimpGround.Here){Doing="Fitting the shrimp net";Do(ref cmd,at,t.On?Chore.FitShrimp:Chore.FitTrawl,true);return;}
             bool there=t.On?ship.SchoolRange>0 && ship.SchoolRange<80:ship.InRing>=enough; // Fish are where the net can take them.
-            Doing=there?"Shooting the net":"Waiting for a school";
-            if(MathF.Abs(p.Knots)<3 && there)Do(ref cmd,at,Chore.Net);
+            Doing=!there?"Waiting for a school":fast?"Slow down to shoot the net":"Shooting the net";
+            if(there && !fast)Do(ref cmd,at,Chore.Net);
         }
         // Throws loose fish into the hatch by hand.
         void Toss(ref Command cmd,Minnow.Heron.HeronTrawl t)
@@ -224,7 +225,7 @@ namespace Minnow
             foreach(var b in s.Live)if(b.Place!=BasketPlace.None)used++;
             if(s.Hooks(hull))
             {
-                Doing=s.BuoyCrab>=NorthboundShip.PerBasket?"Lifting a pot":"Pot still filling";
+                Doing=s.BuoyCrab<NorthboundShip.PerBasket?"Pot still filling":slow?"Lifting a pot":"Slow down to lift the pot";
                 if(s.BuoyCrab>=NorthboundShip.PerBasket && slow)Do(ref cmd,NorthboundHull.Guide,CrabJob.Recover);
                 else Go(ref cmd,NorthboundHull.Guide);
                 return;
@@ -232,8 +233,9 @@ namespace Minnow
             V rail=hull.World(NorthboundHull.Launcher);
             bool ground=CrabGround.Here && Inlet.Range(rail,CrabGround.All[CrabGround.Nearest(rail)].Point)<=CrabGround.Radius-1;
             if(stowed==0 || down+used>=NorthboundShip.Baskets){Doing="Pots are down";Go(ref cmd,NorthboundHull.Guide);return;}
-            Doing=ground?"Ready with the next pot":"Waiting for crab ground";
-            if(ground && slow && (s.BuoyRange<0 || s.BuoyRange>=apart))Do(ref cmd,NorthboundHull.Guide,CrabJob.Launch);
+            bool clear=s.BuoyRange<0 || s.BuoyRange>=apart; // Far enough from the last pot.
+            Doing=!ground?"Waiting for crab ground":!clear?"Move on for the next pot":slow?"Ready with the next pot":"Slow down to set a pot";
+            if(ground && slow && clear)Do(ref cmd,NorthboundHull.Guide,CrabJob.Launch);
         }
         // How close another pot may be comes from the readout, which names the fullest pot. shortcut: with two pots down the other one may lie nearer, give NorthboundShip a nearest pot when that matters
     }
