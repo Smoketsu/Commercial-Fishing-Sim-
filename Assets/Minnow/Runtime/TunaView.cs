@@ -91,7 +91,7 @@ namespace Minnow
             }
             if(ship.HasGear("TunaHarpoon"))
             {
-                harpoon=NetRigView.Group(root,"Harpoon",Vector3.zero);
+                harpoon=NetRigView.Group(root,"Harpoon",Vector3.zero);harpoon.localScale=new Vector3(1,Pole,1); // As Lay leaves it, for a guest who first sees it in the fish.
                 var model=ship.AddGear("TunaHarpoon",harpoon,-Y*(.25f/Pole)); // Its origin is the after hand, .25 m behind the middle, and its line runs along the lower side.
                 model.localRotation=Quaternion.FromToRotation(Z,Y);model.localScale=new Vector3(1,1,1/Pole); // Lay makes a pole Pole times as long as it is.
                 dart=model.Find("Dart");seat=dart.localPosition;
