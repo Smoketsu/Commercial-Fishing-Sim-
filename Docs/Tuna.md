@@ -2,7 +2,7 @@
 
 A day trip in Gull Inlet on Tin Minnow. The crew baits the water, hooks one giant bluefin, follows it with the boat, and brings it aboard together. The gear comes with the boat, so there is nothing to buy.
 
-**Status:** scripts with two players caught, landed and packed a tuna in Unity in version 21. The fixes after that run have not run in Unity, and nobody has played it. The fish, the rod, the gaff and the tail rope have their own models. The harpoon is a stand-in. Every number marked trial is a first guess.
+**Status:** scripts with two players caught, landed and packed a tuna in Unity in version 21. The fixes after that run have not run in Unity, and nobody has played it. The fish, the rod, the gaff, the tail rope and the harpoon have their own models. Every number marked trial is a first guess.
 
 ## How to play it
 
@@ -134,6 +134,7 @@ Screen and network:
 | `Show(holder, way, strain, turn, strung)`, `On(at)` | TunaRodView.cs | Draws the rod and gives its tip. `turn`: angle of the crank. `strung`: a line is out. `On` finds a place on the bent rod |
 | `Left`, `Right`, `Crank`, `Holder` | TunaRodView.cs, TunaView.cs | What each hand holds, which hand winds (the right on a tuna rod, the left on a stand-in), and where the rod stands |
 | `RodFingers(side, crank)`, `RodThumb(side, crank)`, `HoldRod` | ShipView.cs | How fingers and thumb lie on a rod or its crank, and putting both hands of a crewmate there |
+| `dart`, `seat` | TunaView.cs | The point of the harpoon's model, which stays in a gaffed fish while the pole hangs by the door, and its place on the shank. A scene without `TunaHarpoon` shows a pipe |
 | `hook`, `pole`, `Hook` = 2.15 | TunaView.cs | The gaff's hook end, which moves out along the pole, the gaff's mesh, and the metres from the after hand to the hook on the model |
 | `nooses`, `looped`, `tail`, `wide` | TunaView.cs | The tail rope lying ready at each rail, whether it has its model, and the colour and the width in metres of the rope that is hauled |
 | `Skin(model, bones, bent, bone, room)` | TunaRodView.cs | Makes a stiff model follow bones. `bent`: the mesh, made once. `bone`: which bone a point follows, from its z. `room`: a box that always holds it |

@@ -21,6 +21,8 @@ namespace Minnow
         readonly Transform[] packed=new Transform[TunaRig.Limit]; // Tuna under ice.
         readonly Transform[] lines=new Transform[2],balloons=new Transform[2]; // One of each for the port and the starboard rod.
         readonly Transform harpoon,gaff,rope; // rope: the harpoon's line.
+        readonly Transform dart;            // The harpoon's bronze point, which stays in the fish. Null in a scene without the model, where the harpoon is a pipe.
+        readonly Vector3 seat;              // Where the dart sits on the shank, metres from the after hand on the model.
         readonly Transform hook;            // The gaff's hook end, which moves out along the pole. Null in a scene without the model, where the gaff is a pipe.
         readonly Mesh pole;                 // The gaff's mesh. Destroyed with the view.
         const float Hook=2.15f;             // From the after hand to the bend of the hook on the model, metres.
@@ -87,7 +89,14 @@ namespace Minnow
                 balloons[k]=NetRigView.Part(root,PrimitiveType.Sphere,rubber,Vector3.zero,Vector3.one*.32f);
                 if(ship.HasGear("TunaRod"))heavy[k]=new TunaRodView(ship,root,cord,ref bent);
             }
-            harpoon=NetRigView.Pipe(root,steel,-Z,Z,.016f);
+            if(ship.HasGear("TunaHarpoon"))
+            {
+                harpoon=NetRigView.Group(root,"Harpoon",Vector3.zero);
+                var model=ship.AddGear("TunaHarpoon",harpoon,-Y*(.25f/Pole)); // Its origin is the after hand, .25 m behind the middle, and its line runs along the lower side.
+                model.localRotation=Quaternion.FromToRotation(Z,Y);model.localScale=new Vector3(1,1,1/Pole); // Lay makes a pole Pole times as long as it is.
+                dart=model.Find("Dart");seat=dart.localPosition;
+            }
+            else harpoon=NetRigView.Pipe(root,steel,-Z,Z,.016f);
             if(ship.HasGear("Gaff"))
             {
                 gaff=ship.AddGear("Gaff",root,Vector3.zero);
@@ -99,7 +108,7 @@ namespace Minnow
             bool looped=ship.HasGear("TailRope");               // The tail rope has its model, and the drawn pieces take its colour and width.
             if(looped)for(int k=0;k<2;k++)nooses[k]=ship.AddGear("TailRope",root,new Vector3(k==0?-1.93f:1.93f,.006f,-3.98f));
             Material tail=looped?Paint("Tail rope, worn",new Color(.36f,.38f,.375f),0):twine;wide=looped?.014f:.024f;
-            rope=NetRigView.Part(root,PrimitiveType.Cylinder,twine,Vector3.zero,Vector3.one);
+            rope=NetRigView.Part(root,PrimitiveType.Cylinder,dart?Paint("Tarred line",new Color(.2f,.17f,.13f),0):twine,Vector3.zero,Vector3.one);
             for(int i=0;i<links.Length;i++)links[i]=NetRigView.Part(root,PrimitiveType.Cylinder,tail,Vector3.zero,Vector3.one);
             for(int i=0;i<bits.Length;i++)bits[i]=NetRigView.Part(root,PrimitiveType.Cube,bait,Vector3.zero,new Vector3(.07f,.03f,.05f));
             for(int i=0;i<lumps.Length;i++){lumps[i]=BoatIceView.Shape(root,heaps[i%2],ice);lumps[i].localPosition=TunaRig.Bed.U()+new Vector3(0,.3f,-.7f+.45f*i);}
@@ -276,27 +285,34 @@ namespace Minnow
             {
                 back=Mathf.Min(1,back+Time.deltaTime*.5f);
                 var w=hull.TransformPoint(Vector3.Lerp(splash,new Vector3(side*3.4f,0,splash.z),back));w.y=Sea(w);
-                Lay(harpoon,w-hull.right*side*Pole,w+hull.right*side*Pole);
+                Lay(harpoon,w-hull.right*side*Pole,w+hull.right*side*Pole,hull.up);
             }
-            else if(s.Harpooner==0)Lay(harpoon,hull.TransformPoint(TunaRig.Rack.U()+Y*.95f),hull.TransformPoint(TunaRig.Rack.U()-Y*.95f));
-            else if(Hand(world,s.Harpooner-1,me,eye,null,out hand,out look))Lay(harpoon,hand-look*.7f,hand+look*1.2f);
+            else if(s.Harpooner==0)Lay(harpoon,hull.TransformPoint(TunaRig.Rack.U()+Y*.95f),hull.TransformPoint(TunaRig.Rack.U()-Y*.95f),hull.forward); // Its line is on the side away from the wall. Clear of the spare line and the gaff.
+            else if(Hand(world,s.Harpooner-1,me,eye,null,out hand,out look))Lay(harpoon,hand-look*.7f,hand+look*1.2f,hull.up);
             On(gaff,s.Gaffer!=0 || hook);
             var head=fish.TransformPoint(new Vector3(0,0,.95f))+(hook?hull.up*.16f:Vector3.zero); // Where the gaff ends. The model's hook hangs .1 m lower, in the head.
             if(s.Gaffer!=0 && Hand(world,s.Gaffer-1,me,eye,head,out hand,out look))
             {
                 if(hook){gaff.SetPositionAndRotation(hand,Quaternion.LookRotation(look,hull.up));hook.localPosition=Z*(Vector3.Distance(hand,head)-Hook);}
-                else Lay(gaff,hand-look*.4f,head);
+                else Lay(gaff,hand-look*.4f,head,hull.up);
             }
             else if(hook)                                             // It stands beside the harpoon, with its hook up.
             {
                 gaff.localPosition=new Vector3(1.32f,.27f,.74f);gaff.localRotation=Quaternion.LookRotation(Y,-X);hook.localPosition=Z*-.06f; // Clear of the spare line on the wall, and a little shorter to stay under the roof.
             }
             for(int k=0;k<2;k++)if(nooses[k])On(nooses[k],s.Stage!=TunaStage.Roped || s.Corner!=k); // The one on this side is on the fish.
+            // Once the fish is gaffed, the pole hangs by the door again without its dart, which stays in the fish as it went in.
+            bool off=s.Stage==TunaStage.Gaffed && !Aloft;
+            if(dart)
+            {
+                dart.localPosition=seat;dart.localRotation=Quaternion.identity;
+                if(off)dart.SetPositionAndRotation(hull.TransformPoint(tip+aim*Y*(seat.z-1.1f)),hull.rotation*aim*Quaternion.FromToRotation(Z,Y)); // Its point is 1.2 m from the after hand, and .1 m deep.
+            }
             // The harpoon's line, from the rail to its butt, or to the fish once the pole is off.
             bool darted=s.Stage is TunaStage.Dart or TunaStage.Gaffed;
             var cleat=hull.TransformPoint(new Vector3(side*2.2f,1,-3.6f)); // Where both ropes are made fast.
             On(rope,darted || s.Flying || Aloft);
-            if(rope.gameObject.activeSelf)Stretch(rope,cleat,s.Stage==TunaStage.Gaffed && !Aloft?hull.TransformPoint(tip):harpoon.position-harpoon.up*Pole,.02f);
+            if(rope.gameObject.activeSelf)Stretch(rope,cleat,off?hull.TransformPoint(tip):harpoon.position-harpoon.up*Pole+harpoon.forward*(dart?.024f:0),dart?.012f:.02f); // The model's own line ends .024 m below the middle of its butt.
             HaulRope(s,world,me,eye,cleat);
             for(int seat=0;seat<6;seat++)
             {
@@ -365,11 +381,11 @@ namespace Minnow
             else view.HoldRope(slot,front,at,aim);
             return true;
         }
-        // Puts a pole between two world points and keeps its width.
-        static void Lay(Transform t,Vector3 a,Vector3 b)
+        // Puts a pole between two world points, butt and point, and keeps its width. up: the way its upper side faces.
+        static void Lay(Transform t,Vector3 a,Vector3 b,Vector3 up)
         {
             var size=t.localScale;
-            t.position=(a+b)*.5f;t.rotation=Quaternion.FromToRotation(Y,b-a);t.localScale=new Vector3(size.x,(b-a).magnitude*.5f,size.z);
+            t.position=(a+b)*.5f;t.rotation=Quaternion.LookRotation(b-a,up)*Quaternion.FromToRotation(Y,Z);t.localScale=new Vector3(size.x,(b-a).magnitude*.5f,size.z);
         }
     }
 }
