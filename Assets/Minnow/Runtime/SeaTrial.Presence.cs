@@ -98,9 +98,6 @@ namespace Minnow
             }
         }
 
-        // Smooth only the sampled phase. Neither displayed feet nor network error feed the accumulator.
-        static float FollowPhase(float from,float to,float gain)
-            =>Mathf.Repeat(from+(Mathf.Repeat(to-from+1,2)-1)*gain,2);
         void BodyFrame()
         {
             float now=Time.time;
@@ -111,10 +108,10 @@ namespace Minnow
                 var t=tracks[i];
                 if(s.Id==0 || s.Id!=t.Id || s.Mode==Mode.Ghost) continue;
                 ref var b=ref bodies[i];
-                if(t.Pace>0) b.phase=FollowPhase(b.phase,t.Phase,blend);
+                if(t.Pace>0) b.phase=SeaMotion.FollowPhase(b.phase,t.Phase,blend);
                 else if(b.weight<.02f) b.phase=0;
                 b.air=Mathf.Lerp(b.air,s.Mode==Mode.Air ? 1:0,1-Mathf.Exp(-Time.deltaTime*13));
-                b.swim=FollowPhase(b.swim,t.SwimPhase,blend);
+                b.swim=SeaMotion.FollowPhase(b.swim,t.SwimPhase,blend);
                 b.weight=Mathf.Lerp(b.weight,Mathf.Clamp01(t.Pace/4.1f),t.Pace>0 ? blend:1-Mathf.Exp(-Time.deltaTime*18));
                 b.effort=Mathf.Lerp(b.effort,s.Mode==Mode.Swim ? Mathf.Clamp01(Fishery.Flat(s.Velocity).Length()/2.45f):0,blend);
                 Vector3 p=s.World(display.Hull).U();

@@ -16,8 +16,7 @@ namespace Minnow
         // One boot as it was drawn last frame. Place: metres from its resting place in the body's frame. Tilt: toe down, degrees. Turn: to the right of the body, degrees.
         struct Foot
         {
-            public V Place,PlaceGap;                         // The gaps are what is left of a jump: when a walk starts or stops, a boot lifts or lands somewhere else than a straight walk would have it, or the walk goes off another way.
-            public V Anchor;                                 // Where it stood on the deck in the walk, metres.
+            public V Place,PlaceGap;                         // The gaps are what is left of a jump: when a walk starts or stops. The tilt has one as well when the walk goes off another way.
             public float Hop;                                // How long the last jump was, metres. A boot on the deck lifts to make up for it, so that it never slides.
             public float Tilt,TiltGap,Turn,TurnGap;
             public float Late;                               // How far the body has turned to the right since this boot last stood under it, degrees. Past 180 it keeps counting.
@@ -60,7 +59,7 @@ namespace Minnow
         {
             ref var f=ref (side==0 ? ref left:ref right);
             place=stride;tilt=contact.Tilt;
-            if(walk)turn=f.Kept=contact.Planted ? Math.Clamp(f.Kept-turned,-55,55):f.Kept*Exp(-Settle*dt);
+            if(walk)turn=f.Kept=Math.Clamp(f.Kept-turned,-55,55)*(contact.Planted ? 1:Exp(-Settle*dt));
             else
             {
                 float round=Round(side);
@@ -69,20 +68,13 @@ namespace Minnow
                 float far=Math.Clamp((Abs(f.Late)-55)/20,0,1); // A spin drags a waiting boot along once its leg can't twist any further. Then it hops.
                 place=new V(rest.X*(cosine-1)+rest.Z*sine,.05f*Max(Sin(PI*round),far*(1-SeaMotion.Ease(round))),rest.Z*(cosine-1)-rest.X*sine);
             }
-            var off=f.Place-place;                           // From here to where it was drawn last frame, metres in the body's frame.
-            if(walk && f.Walked && contact.Planted && !f.Down)
+            if(f.Seen && f.Walked!=walk)
             {
-                // It has just landed. What the body walked on since is no jump. sine, cosine: of where the body faces.
-                float sine=Sin(yaw*PI/180),cosine=Cos(yaw*PI/180);
-                off-=new V(contact.Gone.X*cosine-contact.Gone.Z*sine,0,contact.Gone.X*sine+contact.Gone.Z*cosine);
+                f.PlaceGap=f.Place-place;f.TurnGap=f.Turn-turn;
+                f.Hop=Sqrt(f.PlaceGap.X*f.PlaceGap.X+f.PlaceGap.Z*f.PlaceGap.Z);
             }
-            float apart=Sqrt(off.X*off.X+off.Z*off.Z);       // That along the deck, metres.
-            bool lifts=walk && f.Down && !contact.Planted,lands=walk && contact.Planted && f.Anchor!=contact.Anchor && apart>.015f; // A straight walk lands within a centimetre. It lands anew as well when the walk leaves it too far behind.
-            if(f.Seen && (f.Walked!=walk || lifts || lands || contact.Swerved))
-            {
-                f.PlaceGap=off;f.TiltGap=f.Tilt-tilt;f.TurnGap=f.Turn-turn;
-                f.Hop=lifts || contact.Swerved ? 0:apart;
-            }
+            else if(walk && contact.Planted && !f.Down){f.PlaceGap=default;f.Hop=0;} // It lands, and stays there.
+            if(f.Seen && (f.Walked!=walk || walk && contact.Swerved))f.TiltGap=f.Tilt-tilt;
             float share=Exp(-Settle*dt);                     // Share of the gaps that is left after this frame.
             f.PlaceGap*=share;f.TiltGap*=share;f.TurnGap*=share;
             place+=f.PlaceGap;
@@ -91,9 +83,9 @@ namespace Minnow
                 float togo=Sqrt(f.PlaceGap.X*f.PlaceGap.X+f.PlaceGap.Z*f.PlaceGap.Z)/f.Hop; // Share of the hop still to go.
                 place.Y+=4*togo*(1-togo)*Min(.05f,.4f*f.Hop);
             }
-            place.Y=Max(0,place.Y);
+            place.Y=Max(Min(0,stride.Y),place.Y);            // Never under the deck. On stairs the deck itself is lower behind them or ahead.
             f.Place=place;f.Tilt=tilt+=f.TiltGap;f.Turn=turn+=f.TurnGap;
-            f.Walked=walk;f.Seen=true;f.Down=walk && contact.Planted;f.Anchor=contact.Anchor;
+            f.Walked=walk;f.Seen=true;f.Down=walk && contact.Planted;
         }
     }
 }

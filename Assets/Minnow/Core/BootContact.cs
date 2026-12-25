@@ -12,11 +12,14 @@ namespace Minnow
         public bool Planted {get;private set;}
         /// <summary>How far the toe points down, degrees. Below 0 the heel lands first. Whoever draws the boot adds CrewMotion.Roll to its ankle, so that the end on the deck stays there and a swinging sole clears it.</summary>
         public float Tilt {get;private set;}
-        /// <summary>The walk went off another way since the last frame, by 11 degrees or more, with this boot in the air.</summary>
+        /// <summary>This boot had to change its mind in this frame: it left the deck early, or the walk went off another way with it in the air. Its place goes on from where it was, but its tilt may jump.</summary>
         public bool Swerved {get;private set;}
-        /// <summary>How far the body had already walked on past the landing in the frame where this boot was put down, metres on the deck. 0 when it was put down in the middle of a step.</summary>
-        public V Gone {get;private set;}
-        V direction;                                         // The way they moved when it landed, or last frame if it is in the air.
+        V direction;                                         // The way they moved when it landed.
+        V from,aim;                                          // Where this swing began and where it goes, metres from the resting boot.
+        V last;                                              // Where the boot was in the last frame, metres from the resting boot. Without the height of its swing.
+        float up,start;                                      // How far through its two steps it was when it left the deck, and when it set out for its aim.
+        float before;                                        // How far through its two steps it was in the last frame, 0 to 2.
+        bool walked;                                         // Whether the last frame was part of a walk.
 
         static float Length(float pace)=>Math.Clamp(.55f+.126f*pace,.72f,1.26f); // Of one step, metres. As in Presence.
         /// <summary>How long a boot stays down, in steps. pace: metres a second. legs: leg length against the Fisherman's. ahead: 1 walking the way they face, 0 sideways, -1 backward.</summary>
@@ -36,26 +39,50 @@ namespace Minnow
             float cycle=(phase+(side>0 ? 1:0))%2;
             float reach=Reach(pace,legs,ahead),front=Front*reach,back=Back*reach,hold=Hold(pace,legs,ahead);
             float roll=ahead>0 ? ahead:.4f*ahead;             // A boot rolls over its toe going forward, and only a little going back.
+            float length=Length(pace);
+            bool wrapped=cycle<before-.5f;                   // Two steps are over, and the next two begin. A boot comes down once for them, whatever the pace does.
+            bool lands=cycle<hold && (!walked || wrapped || !Planted && cycle<before); // The last is a phase that runs back when a walk starts again.
             Swerved=false;
-            if(cycle<hold)
+            if(lands)
             {
-                if(!Planted || V.Dot(forward,direction)<.6f || V.DistanceSquared(Anchor,foot)>(back+.05f)*(back+.05f))
+                // Where the swing would have ended, less what the body has walked on since. After a late change of direction that can be short of the aim.
+                Anchor=foot+(walked && !Planted ? Swing(2):forward*front)-forward*(cycle*length);
+                direction=forward;Planted=true;
+            }
+            else if(!walked || !Planted && wrapped)          // Its time on the deck was over before anyone saw it.
+            {
+                from=-forward*back;up=start=hold;aim=forward*front;Planted=false;
+            }
+            else if(Planted)
+            {
+                var behind=Anchor-foot;                      // Where it stands from the resting boot, metres.
+                bool late=cycle>=hold;
+                if(late || V.Dot(forward,direction)<.6f || behind.LengthSquared()>(back+.05f)*(back+.05f))
                 {
-                    direction=forward;
-                    Anchor=foot+forward*(front-cycle*Length(pace));
-                    Gone=cycle<.25f ? forward*(cycle*Length(pace)):V.Zero; // Later than a quarter step it is no landing, but a change of pace or direction.
-                    Planted=true;
+                    // It left the deck between two frames, or leaves it now because the leg reaches no further.
+                    Planted=false;Swerved=!late;up=start=late ? hold:cycle;aim=forward*front;
+                    from=behind+(late ? forward*((cycle-hold)*length):V.Zero);
+                    if(from.Length()>back+.05f)from*=(back+.05f)/from.Length();
                 }
+            }
+            else if(V.DistanceSquared(forward*front,aim)>.0009f) // The aim moved by 3 cm: another direction or another pace.
+            {
+                from=last;start=cycle;aim=forward*front;Swerved=true;
+            }
+            walked=true;before=cycle;
+            if(Planted)
+            {
                 float down=cycle/hold,off=SeaMotion.Ease((down-.45f)/.55f); // 0 to 1 through its time on deck, and through lifting the heel.
                 Tilt=roll*(42*off-14*(1-SeaMotion.Ease(down*4)));
-                return Anchor-foot;
+                return last=Anchor-foot;
             }
-            Swerved=!Planted && V.Dot(forward,direction)<.98f;direction=forward;
-            Planted=false;
-            float t=(cycle-hold)/(2-hold);
+            aim=forward*front;last=Swing(cycle);
+            float t=Math.Clamp((cycle-up)/(2-up),0,1);       // 0 to 1 through the swing.
             float lift=MathF.Pow(MathF.Sin(MathF.PI*t),1.3f)*(1-.35f*t);
             Tilt=roll*(42-56*SeaMotion.Ease((t-.1f)/.85f));
-            return forward*((front+back)*SeaMotion.Ease(t)-back)+V.UnitY*(legs*(.03f+.05f*weight)*lift);
+            return last+V.UnitY*(legs*(.03f+.05f*weight)*lift);
         }
+        // Where it is in its swing, metres from the resting boot. cycle: how far through its two steps, up to 2. A boot that sets out late takes half a step for it, and lands where it is by then.
+        V Swing(float cycle)=>V.Lerp(from,aim,SeaMotion.Ease(Math.Clamp((cycle-start)/Math.Max(2-start,.5f),0,1)));
     }
 }

@@ -93,12 +93,12 @@ namespace Minnow
             var was=new V[2];var pointed=new float[2];       // Where each boot was on the deck last frame, metres, and where it pointed, degrees.
             var at=V.Zero;float yaw=0,phase=0;               // Where they stand, where they face in degrees, and how far through their steps they are.
             var high=new float[2];                           // How far each boot was off the deck last frame, metres.
+            var tipped=new float[2];                         // Its toe down then, degrees.
             var swung=new bool[2];                           // Whether it was in the swing of a stride then.
             float most=0;                                    // Farthest a boot moved in one frame, metres.
             for(int n=0;n<600;n++)
             {
-                bool walk=n>=300 && n<480 || n>=520 && n<523;     // A walk, and a tap on a walk key.
-                if(n==520)phase=.7f;                         // The left boot is about to lift.
+                bool walk=n>=300 && n<480;
                 float turn=n>=60 && n<84 ? 10:n>=150 && n<160 ? 2:n>=290 && n<300 ? 2.5f:n>=360 && n<400 ? 1.5f:n>=430 && n<433 ? 15:0; // Degrees this frame: a spin of 240, a look of 20, a turn of 25 just before the walk, and 60 and then 45 in it.
                 yaw+=turn;
                 float a=yaw*MathF.PI/180;var ahead=new V(MathF.Sin(a),0,MathF.Cos(a));var across=new V(MathF.Cos(a),0,-MathF.Sin(a)); // The body's frame.
@@ -109,7 +109,7 @@ namespace Minnow
                 for(int side=0;side<2;side++)
                 {
                     var rest=new V(side==0 ? -.125f:.125f,.135f,.035f);
-                    var shift=contacts[side].Sample(at+across*rest.X+ahead*rest.Z,walk ? way:V.Zero,phase%2,side==0 ? -1:1,pace,.8f);
+                    var shift=contacts[side].Sample(at+across*rest.X+ahead*rest.Z,walk ? way:V.Zero,phase%2,side==0 ? -1:1,pace,.8f,1,V.Dot(way,ahead));
                     feet.Boot(side,walk,contacts[side],new V(V.Dot(shift,across),shift.Y,V.Dot(shift,ahead)),rest,dt,out var place,out float tilt,out float point);
                     var now=at+across*(rest.X+place.X)+ahead*(rest.Z+place.Z);
                     float move=V.Distance(now,was[side]);
@@ -120,29 +120,65 @@ namespace Minnow
                         if(n>=150 && n<160)Check(move<.0001f && Math.Abs(yaw+point-pointed[side])<.01f,"A boot turns with a look aside");
                         Check(move<.004f || Math.Max(place.Y,high[side])>.001f || swings || swung[side],"A boot slides "+move+" at frame "+n);
                         Check(Math.Abs(yaw+point-pointed[side])<20,"A boot spins at frame "+n);
+                        Check(Math.Abs(tilt-tipped[side])<15,"A boot tips "+(tilt-tipped[side])+" degrees at frame "+n);
                     }
                     Check(place.Y>=0,"A sole under the deck");
-                    was[side]=now;pointed[side]=yaw+point;high[side]=place.Y;swung[side]=swings;
+                    was[side]=now;pointed[side]=yaw+point;high[side]=place.Y;swung[side]=swings;tipped[side]=tilt;
                 }
                 if(n==289)Check(Math.Abs(feet.Twist)<=Stance.TurnFeet && feet.Still>2,"They do not come to rest");
             }
             Check(most<.16f,"A boot jumps "+most);           // A swinging boot goes about .12 at this pace.
-            // A straight walk puts each boot down once, and never lifts it again before its next step. That would look like a bounce.
-            foreach(int frames in new[]{30,60,100})foreach(float pace in new[]{1f,3.35f,5})for(int start=0;start<10;start++) // frames: a second. pace: metres a second. start: tenths of a step.
+            for(int tap=0;tap<80;tap++)                      // A tap on a walk key, with the stride at any point. No sole goes under the deck.
             {
-                float stride=Math.Clamp(.55f+.126f*pace,.72f,1.26f),far=0; // One step and how far they have walked, metres.
                 feet=new Stance();contacts=new BootContact[2];
-                for(int n=0;n<4*frames;n++)
+                for(int n=0;n<30;n++)for(int side=0;side<2;side++)
                 {
-                    far+=pace/frames;feet.Follow(1,0,true,1f/frames);
+                    bool walk=n>4 && n<5+tap%8;              // For up to seven frames.
+                    if(side==0)feet.Follow(1,0,walk,dt);
+                    var rest=new V(side==0 ? -.125f:.125f,.135f,.035f);
+                    var shift=contacts[side].Sample(new V(rest.X,0,rest.Z+n*3.35f*dt),walk ? V.UnitZ:V.Zero,(tap*.025f+n*3.35f*dt/.9721f)%2,side==0 ? -1:1,3.35f,.8f);
+                    feet.Boot(side,walk,contacts[side],shift,rest,dt,out var place,out _,out _);
+                    Check(place.Y>=0,"A sole goes "+place.Y+" under the deck in a tap");
+                }
+            }
+            // A boot that is down stays where it landed, on the deck and on stairs, and comes down once for every two steps. The frames are as uneven as in the game.
+            foreach(int frames in new[]{10,20,30,60})foreach(float pace in new[]{1f,3.35f,5.6f})foreach(float legs in new[]{.7f,1,1.3f}) // frames: a second. pace: metres a second. legs: against the Fisherman's.
+            foreach(float slope in new[]{0f,1,-1})for(int start=0;start<8;start++) // slope: metres up for each metre ahead. start: quarters of a step.
+            {
+                var random=new Random(start);
+                float stride=Math.Clamp(.55f+.126f*pace,.72f,1.26f),time=0,shown=start*.25f; // One step in metres, seconds since they set off, and the phase as it is drawn.
+                var forward=V.Normalize(new V(0,slope,1));
+                feet=new Stance();contacts=new BootContact[2];
+                var spot=new V[2];var down=new bool[2];var landings=new int[2]; // Where each boot was drawn last frame, whether it was down, and how often it came down.
+                var flown=new bool[2];                       // Whether it has been in the air since the walk began. Before that it still makes up the ground from where it stood.
+                feet.Follow(1,0,false,.02f);                 // They stand first.
+                for(int side=0;side<2;side++)feet.Boot(side,false,contacts[side],V.Zero,new V(side==0 ? -.125f:.125f,.135f,.035f),.02f,out _,out _,out _);
+                for(int n=0;time<6;n++)
+                {
+                    float wait=n%(2*frames)==frames ? .25f:(.6f+.8f*(float)random.NextDouble())/frames; // Seconds this frame takes. Every two seconds a long one.
+                    time+=wait;
+                    float latest=start*.25f+MathF.Floor(time*50)/50*pace/stride; // The phase in the last snapshot. There are 50 a second.
+                    shown=SeaMotion.FollowPhase(shown,latest%2,1-MathF.Exp(-wait*33));
+                    var body=forward*(pace*time);
+                    feet.Follow(1,0,true,wait);
                     for(int side=0;side<2;side++)
                     {
                         var rest=new V(side==0 ? -.125f:.125f,.135f,.035f);
-                        var shift=contacts[side].Sample(new V(rest.X,0,rest.Z+far),V.UnitZ,(far/stride+.1f*start)%2,side==0 ? -1:1,pace,.8f);
-                        feet.Boot(side,true,contacts[side],shift,rest,1f/frames,out var place,out _,out _);
-                        Check(!contacts[side].Planted || place.Y<.001f,"A boot hops "+place.Y+" after it lands, at pace "+pace+" and "+frames+" frames a second");
+                        var foot=body+new V(rest.X,0,rest.Z);
+                        var shift=contacts[side].Sample(foot,forward,shown,side==0 ? -1:1,pace,.8f,legs);
+                        feet.Boot(side,true,contacts[side],shift,rest,wait,out var place,out _,out _);
+                        var here=foot+place;bool planted=contacts[side].Planted;
+                        string when=" at pace "+pace+", "+frames+" frames, legs "+legs+", slope "+slope;
+                        flown[side]|=!planted;
+                        if(planted)Check(V.Distance(contacts[side].Anchor,foot)<.36f*legs+.051f,"A boot is out of reach, "+V.Distance(contacts[side].Anchor,foot)+when);
+                        if(planted && flown[side])Check(V.Distance(here,contacts[side].Anchor)<.001f && (slope!=0 || Math.Abs(place.Y)<.001f),"A boot is off its spot by "+V.Distance(here,contacts[side].Anchor)+when);
+                        if(planted && down[side] && flown[side])Check(V.Distance(here,spot[side])<.001f,"A boot slides "+V.Distance(here,spot[side])+when);
+                        if(planted && !down[side])landings[side]++;
+                        spot[side]=here;down[side]=planted;
                     }
                 }
+                float due=time*pace/stride/2;                // How often each boot should have come down. At 10 frames a second a quick step can fall between two of them.
+                for(int side=0;side<2;side++)Check(landings[side]<=due+1 && landings[side]>=(frames<20 ? .4f:.8f)*due-1,"A boot lands "+landings[side]+" times, not "+due+", at pace "+pace+", "+frames+" frames, legs "+legs);
             }
         }
         // A chosen look survives saving and sending, and nothing another player sends can pick an item that does not exist.

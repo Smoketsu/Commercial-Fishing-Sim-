@@ -14,6 +14,13 @@ namespace Minnow
         public static V Carry(float p)=>Deck.Big ? new V(Deck.Ladder.X-Deck.SmallLadder.X,
             (Deck.Ladder.Y-Deck.SmallLadder.Y+(Deck.Sill.Y-.15f+Deck.SmallLadder.Y-Deck.Ladder.Y)*Ease((p-.139f)/.68f))*(1-Ease((p-.835f)/.165f)),
             Deck.Ladder.Z-Deck.SmallLadder.Z):V.Zero;
+        // Smooth only the sampled phase. Neither displayed feet nor network error feed the accumulator.
+        // from: the phase shown last frame, to: the latest one, both 0 to 2 and round again. gain: the share of the way between them to go, 0 to 1.
+        public static float FollowPhase(float from,float to,float gain)
+        {
+            static float Repeat(float x)=>x-2*MathF.Floor(x/2);
+            return Repeat(from+(Repeat(to-from+1)-1)*gain);
+        }
         public static float Ease(float t)
         {
             t=Math.Clamp(t,0,1);
