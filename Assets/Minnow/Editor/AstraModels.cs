@@ -118,6 +118,13 @@ namespace Minnow.Editor
                 }
                 if(Share.TryGetValue(name,out float share))AddSimple(copy,stem,material,share);
                 else if(File.Exists(stem+"-Far.fbx"))AddFar(copy,stem,path,material);
+                if(File.Exists(stem+"-Net.fbx"))                 // loose netting that belongs to the model at every distance
+                {
+                    var loose=(GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(stem+"-Net.fbx"));
+                    loose.name="Net";
+                    loose.transform.SetParent(copy.transform,false);
+                    foreach(var part in loose.GetComponentsInChildren<Renderer>())part.sharedMaterial=Netting(stem,path);
+                }
                 PrefabUtility.SaveAsPrefabAsset(copy,Output+"/"+name+".prefab");
                 Object.DestroyImmediate(copy);
                 made++;
@@ -169,11 +176,8 @@ namespace Minnow.Editor
             levels.RecalculateBounds();
         }
 
-        /// <summary>
-        /// Adds a simple version that Unity shows from far away. copy: model being built. stem: start of its file names.
-        /// path: its material file. material: its material, which the far frame shares.
-        /// </summary>
-        static void AddFar(GameObject copy,string stem,string path,Material material)
+        /// <summary>Makes or refreshes the see-through material of a model's netting. stem: start of its file names. path: its own material file.</summary>
+        static Material Netting(string stem,string path)
         {
             string netPath=path.Replace(".mat","-Net.mat");      // material asset for the netting
             var net=AssetDatabase.LoadAssetAtPath<Material>(netPath);
@@ -191,7 +195,16 @@ namespace Minnow.Editor
             net.renderQueue=3000;
             HDMaterial.ValidateMaterial(net);
             EditorUtility.SetDirty(net);
+            return net;
+        }
 
+        /// <summary>
+        /// Adds a simple version that Unity shows from far away. copy: model being built. stem: start of its file names.
+        /// path: its material file. material: its material, which the far frame shares.
+        /// </summary>
+        static void AddFar(GameObject copy,string stem,string path,Material material)
+        {
+            var net=Netting(stem,path);                          // see-through material of the netting
             var near=copy.GetComponentsInChildren<Renderer>();   // the detailed model
             var far=(GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(stem+"-Far.fbx")); // the simple one
             far.transform.SetParent(copy.transform,false);
