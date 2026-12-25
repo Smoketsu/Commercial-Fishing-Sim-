@@ -16,16 +16,19 @@ namespace Minnow
         // One boot as it was drawn last frame. Place: metres from its resting place in the body's frame. Tilt: toe down, degrees. Turn: to the right of the body, degrees.
         struct Foot
         {
-            public V Place,PlaceGap;                         // The gaps are what is left of the jump when a walk starts or stops.
+            public V Place,PlaceGap;                         // The gaps are what is left of a jump: when a walk starts or stops, a boot lifts or lands somewhere else than a straight walk would have it, or the walk goes off another way.
+            public V Anchor;                                 // Where it stood on the deck in the walk, metres.
+            public float Hop;                                // How long the last jump was, metres. A boot on the deck lifts to make up for it, so that it never slides.
             public float Tilt,TiltGap,Turn,TurnGap;
+            public float Late;                               // How far the body has turned to the right since this boot last stood under it, degrees. Past 180 it keeps counting.
             public float Kept;                               // How far a walking boot points to the right of the body, degrees. It keeps its heading until it lifts.
+            public bool Down;                                // Whether the walk had it on the deck.
             public bool Walked,Seen;                         // Whether that frame was part of a walk, and whether there was one.
         }
         Foot left,right;
         ulong id;                                            // Whose boots these are.
         float yaw;                                           // Where the body faced last frame, degrees.
         float turned;                                        // How far it turned since the frame before, degrees.
-        float late;                                          // How far it has turned to the right since the boots last stood under it, degrees. Past 180 it keeps counting.
         float step;                                          // 0 to 1 through stepping round on the spot. 0 with both boots down.
         /// <summary>Seconds they have stood without walking or turning.</summary>
         public float Still {get;private set;}
@@ -38,13 +41,19 @@ namespace Minnow
             if(id!=who)this=new Stance{id=who,yaw=facing};
             turned=IEEERemainder(facing-yaw,360);yaw=facing;
             Still=walk || Abs(turned)>12*dt ? 0:Still+dt;    // A slow drift of the view, 12 degrees a second, still counts as standing about.
-            if(walk){late=step=0;Twist*=Exp(-Settle*dt);return;}
-            late+=turned;
+            if(walk){left.Late=right.Late=step=0;Twist*=Exp(-Settle*dt);return;}
+            left.Late+=turned;right.Late+=turned;
+            float before=step;                               // How far the boots had stepped round last frame.
             if(step>0)step+=dt/StepRound;
-            else if(Abs(late)>TurnFeet)step=.001f;
-            if(step>=1)late=step=0;
-            Twist=Math.Clamp(late,-55,55)*(1-SeaMotion.Ease(step));
+            else if(Max(Abs(left.Late),Abs(right.Late))>TurnFeet)step=.001f;
+            if(before<.5f && step>=.5f)left.Late=0;          // It has landed under the body, and stays there while the right one steps.
+            if(step>=1)right.Late=step=0;
+            Twist=.5f*(Lag(left,0)+Lag(right,1));
         }
+        // 0 to 1 through this boot's own step, 0 left and 1 right. 0 on the deck.
+        float Round(int side){float round=2*step-side;return round>0 && round<1 ? round:0;}
+        // How far this boot is drawn behind the body, degrees.
+        float Lag(in Foot f,int side)=>Math.Clamp(f.Late,-55,55)*(1-SeaMotion.Ease(Round(side)));
         // side: 0 left, 1 right. walk: as in Follow. contact: this boot in the walk. stride: metres the walk moves it, in the body's frame. rest: its resting place there, metres.
         // place: metres from its resting place, in the body's frame. tilt: toe down, degrees. turn: to the right of the body, degrees.
         public void Boot(int side,bool walk,in BootContact contact,V stride,V rest,float dt,out V place,out float tilt,out float turn)
@@ -54,16 +63,30 @@ namespace Minnow
             if(walk)turn=f.Kept=contact.Planted ? Math.Clamp(f.Kept-turned,-55,55):f.Kept*Exp(-Settle*dt);
             else
             {
-                float round=Math.Clamp(2*step-side,0,1);     // 0 to 1 through this boot's own step.
-                f.Kept=tilt=0;turn=-Math.Clamp(late,-55,55)*(1-SeaMotion.Ease(round));
+                float round=Round(side);
+                f.Kept=tilt=0;turn=-Lag(f,side);
                 float sine=Sin(turn*PI/180),cosine=Cos(turn*PI/180);
-                place=new V(rest.X*(cosine-1)+rest.Z*sine,.05f*Sin(PI*round),rest.Z*(cosine-1)-rest.X*sine);
+                float far=Math.Clamp((Abs(f.Late)-55)/20,0,1); // A spin drags a waiting boot along once its leg can't twist any further. Then it hops.
+                place=new V(rest.X*(cosine-1)+rest.Z*sine,.05f*Max(Sin(PI*round),far*(1-SeaMotion.Ease(round))),rest.Z*(cosine-1)-rest.X*sine);
             }
-            if(f.Seen && f.Walked!=walk){f.PlaceGap=f.Place-place;f.TiltGap=f.Tilt-tilt;f.TurnGap=f.Turn-turn;}
+            var off=f.Place-place;float apart=Sqrt(off.X*off.X+off.Z*off.Z); // From here to where it was drawn last frame, and that along the deck, metres.
+            bool lifts=walk && f.Down && !contact.Planted,lands=walk && contact.Planted && f.Anchor!=contact.Anchor && apart>.015f; // A straight walk lands within a centimetre. It lands anew as well when the walk leaves it too far behind.
+            if(f.Seen && (f.Walked!=walk || lifts || lands || contact.Swerved))
+            {
+                f.PlaceGap=off;f.TiltGap=f.Tilt-tilt;f.TurnGap=f.Turn-turn;
+                f.Hop=lifts || contact.Swerved ? 0:apart;
+            }
             float share=Exp(-Settle*dt);                     // Share of the gaps that is left after this frame.
             f.PlaceGap*=share;f.TiltGap*=share;f.TurnGap*=share;
-            f.Place=place+=f.PlaceGap;f.Tilt=tilt+=f.TiltGap;f.Turn=turn+=f.TurnGap;
-            f.Walked=walk;f.Seen=true;
+            place+=f.PlaceGap;
+            if(f.Hop>.005f)
+            {
+                float togo=Sqrt(f.PlaceGap.X*f.PlaceGap.X+f.PlaceGap.Z*f.PlaceGap.Z)/f.Hop; // Share of the hop still to go.
+                place.Y+=4*togo*(1-togo)*Min(.05f,.4f*f.Hop);
+            }
+            place.Y=Max(0,place.Y);
+            f.Place=place;f.Tilt=tilt+=f.TiltGap;f.Turn=turn+=f.TurnGap;
+            f.Walked=walk;f.Seen=true;f.Down=walk && contact.Planted;f.Anchor=contact.Anchor;
         }
     }
 }

@@ -357,17 +357,16 @@ namespace Minnow
             var boot=boots[side];                                // Its walk, swim and ladder steps are in its place and tilt.
             var rest=new Vector3(BootRest.x*sign,BootRest.y,BootRest.z);
             var tilt=boot.localRotation;
-            var ankle=legs[side].Rest+(boot.localPosition-rest)/(tall*size);
+            var ankle=(boot.localPosition-rest)/(tall*size);     // From its resting place.
             if(going.Balance)
             {
-                // It rolls over its toe or its heel, which stays put on the deck. Sizes of the drawn sole in metres, the same on every body.
+                // It rolls over its toe or its heel, which stays put on the deck.
                 var turn=boot.localEulerAngles;                  // X its toe down, Y turned to the right, degrees.
                 float down=Mathf.DeltaAngle(0,turn.x)*(fins ? FinTilt:1);
                 tilt=Quaternion.Euler(down,turn.y,0);
-                var roll=CrewMotion.Roll(Mathf.Sin(down*Mathf.Deg2Rad),Mathf.Cos(down*Mathf.Deg2Rad),fins ? .42f:.275f,fins ? .07f:.13f,.118f);
-                ankle+=Quaternion.Euler(0,turn.y,0)*new Vector3(0,roll.Y,roll.Z);
+                ankle=CrewMotion.Ankle(ankle.N(),down,turn.y,fins).U();
             }
-            Reach(legs[side],ankle,new Vector3(sign*.25f,0,1));
+            Reach(legs[side],legs[side].Rest+ankle,new Vector3(sign*.25f,0,1));
             var foot=legs[side].End;
             // The shin tilted the foot. Put it back to the deck's angle, then add the boot's own.
             foot.rotation=transform.rotation*tilt*legs[side].Turn;

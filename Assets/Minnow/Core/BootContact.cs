@@ -12,7 +12,9 @@ namespace Minnow
         public bool Planted {get;private set;}
         /// <summary>How far the toe points down, degrees. Below 0 the heel lands first. Whoever draws the boot adds CrewMotion.Roll to its ankle, so that the end on the deck stays there and a swinging sole clears it.</summary>
         public float Tilt {get;private set;}
-        V direction;
+        /// <summary>The walk went off another way since the last frame, by 11 degrees or more, with this boot in the air.</summary>
+        public bool Swerved {get;private set;}
+        V direction;                                         // The way they moved when it landed, or last frame if it is in the air.
 
         static float Length(float pace)=>Math.Clamp(.55f+.126f*pace,.72f,1.26f); // Of one step, metres. As in Presence.
         /// <summary>How long a boot stays down, in steps. pace: metres a second. legs: leg length against the Fisherman's. ahead: 1 walking the way they face, 0 sideways, -1 backward.</summary>
@@ -32,6 +34,7 @@ namespace Minnow
             float cycle=(phase+(side>0 ? 1:0))%2;
             float reach=Reach(pace,legs,ahead),front=Front*reach,back=Back*reach,hold=Hold(pace,legs,ahead);
             float roll=ahead>0 ? ahead:.4f*ahead;             // A boot rolls over its toe going forward, and only a little going back.
+            Swerved=false;
             if(cycle<hold)
             {
                 if(!Planted || V.Dot(forward,direction)<.6f || V.DistanceSquared(Anchor,foot)>(back+.05f)*(back+.05f))
@@ -44,6 +47,7 @@ namespace Minnow
                 Tilt=roll*(42*off-14*(1-SeaMotion.Ease(down*4)));
                 return Anchor-foot;
             }
+            Swerved=!Planted && V.Dot(forward,direction)<.98f;direction=forward;
             Planted=false;
             float t=(cycle-hold)/(2-hold);
             float lift=MathF.Pow(MathF.Sin(MathF.PI*t),1.3f)*(1-.35f*t);

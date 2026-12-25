@@ -139,12 +139,14 @@ namespace Minnow
             {
                 int sign=side==0 ? -1:1;
                 float grip=CrewMotion.WheelHand(sign,turned,out float lift);
-                if(figure && figure.Legs<.8f)grip+=40*sign;          // The short body holds it lower down, or its hands hide its face.
+                bool low=figure && figure.Legs<.8f;
+                float outward=low ? 0:.8f;                           // How far the fingers point away from the middle, against forward. More would tear the short body's cuffs.
+                if(low)grip+=40*sign;                                // The short body holds it lower down, or its hands hide its face.
                 if(Mathf.Abs(aside)>.4f)
                 {
                     // The Northbound's helmsman stands beside the chair. One hand reaches the near side of her wheel.
                     if(aside>0==(side==0)){if(side==0)f.LeftHold=0;else f.RightHold=0;continue;}
-                    grip=aside>0 ? -90:90;
+                    grip=aside>0 ? -90:90;outward=-.25f;
                 }
                 float turn=grip*Mathf.Deg2Rad;
                 var spoke=new Vector3(Mathf.Sin(turn),Mathf.Cos(turn),0);    // From the middle of the wheel to the hand.
@@ -156,7 +158,7 @@ namespace Minnow
                 if(hold<=0)continue;
                 point=Vector3.Lerp(model.TransformPoint(sign*.36f,.72f,.06f),point,SeaMotion.Ease(hold)); // From beside the thigh, metres.
                 view.Reach(i,side,point);
-                if(figure)figure.Steer(side,point,hull.TransformDirection(Vector3.forward-.25f*spoke),hull.TransformDirection(along));
+                if(figure)figure.Steer(side,point,hull.TransformDirection(Vector3.forward+outward*spoke),hull.TransformDirection(along));
             }
         }
     }

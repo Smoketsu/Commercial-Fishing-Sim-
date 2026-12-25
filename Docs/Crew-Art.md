@@ -93,6 +93,11 @@ into bends of the hips, back, chest and head. It is only for show: speed, collis
 | `Tilt` | `BootContact.cs` | How far a boot's toe points down, degrees. It lands on the heel and leaves over the toe |
 | `Roll(sine, cosine, toe, heel, ankle)` | `CrewMotion.cs` | How far the ankle moves up and ahead while the boot tilts, so that the toe or heel on the deck stays put. `sine`, `cosine` of the tilt, the rest are sizes of the sole |
 | `Legs` | `CrewFigure.cs` | Leg length against the Fisherman's, .7 to 1.3 |
+| `Ankle(place, down, turn, fins)` | `CrewMotion.cs` | Where the ankle of the drawn boot goes. `place` how far the boot moved, metres, `down` and `turn` its toe down and to the right, degrees, `fins` true for a flipper |
+| `Hop` | `Stance.cs` | How far a boot had to make up when a walk started or stopped, or when it landed away from where it was drawn, metres. It lifts up to 5 cm on the way, so that it never slides |
+| `Late` | `Stance.cs` | How far the body has turned since this boot last stood under it, degrees to the right. Each boot keeps its own |
+| `Swerved` | `BootContact.cs` | True in the frame where the walk turns off by 11 degrees or more with this boot in the air. The boot then eases over to its new swing |
+| `outward` in `HoldWheel` | `SeaTrial.Gait.cs` | How far the fingers on the wheel point away from its middle, against forward: .8, 0 on the short body, whose cuffs would tear, and -.25 beside the Northbound's wheel |
 | `FinTilt` | `CrewFigure.cs` | A flipper takes .3 of a boot's tilt on deck, and all of its turn |
 | `Settle` | `Stance.cs` | How fast a boot eases between a stride and standing, 13 per second |
 | `TurnFeet`, `StepRound` | `Stance.cs` | Standing, the boots stay put until the body has turned 30 degrees, then step round in .36 second |

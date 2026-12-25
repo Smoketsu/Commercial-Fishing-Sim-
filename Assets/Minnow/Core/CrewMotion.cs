@@ -65,6 +65,14 @@ namespace Minnow
             float end=sine>0 ? toe:-heel;                    // Where the sole still touches the deck, ahead of the ankle.
             return new V(0,end*sine+ankle*(cosine-1),end*(1-cosine)+ankle*sine);
         }
+        // How far the ankle of the drawn boot is from its resting place, in the model file's metres. The sole is the same on every body.
+        // place: how far the boot itself has moved. Above the deck it lifts the whole sole. down: toe down, degrees. turn: to the right, degrees. fins: a flipper, not a boot.
+        public static V Ankle(V place,float down,float turn,bool fins)
+        {
+            float a=down*PI/180,b=turn*PI/180;
+            var roll=Roll(Sin(a),Cos(a),fins ? .42f:.275f,fins ? .07f:.13f,.118f);
+            return place+new V(roll.Z*Sin(b),roll.Y,roll.Z*Cos(b));
+        }
         // How far someone standing about looks to the right, degrees. clock: seconds, different for each of them.
         public static float Look(float clock)
         {
