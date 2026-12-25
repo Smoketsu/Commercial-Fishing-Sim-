@@ -23,7 +23,7 @@ namespace Minnow.Editor
                     var levels=new GameObject(name).AddComponent<LODGroup>(); // A holder, because a model with a light copy has levels of its own.
                     levels.transform.SetParent(root,false);
                     var model=AstraModels.Place(name,levels.transform,new Vector3(x,y,z),yaw);
-                    model.localScale=new Vector3(mirror?-size:size,size,size);
+                    model.localScale=Vector3.Scale(model.localScale,new Vector3(mirror?-size:size,size,size));
                     if(model.GetComponent<LODGroup>()){Object.DestroyImmediate(levels);return;}
                     levels.SetLODs(new[]{new LOD(far,model.GetComponentsInChildren<Renderer>())});
                     levels.RecalculateBounds();
