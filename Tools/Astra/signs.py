@@ -134,6 +134,13 @@ def draw(name, signs, out):
                         d.rectangle((x + a / 2 - px * .028, i * step, x + a / 2 + px * .028, (i + 1) * step), fill=(0, 0, 0, 0))
                     x += a + px * .05
             shine = .3
+        elif kind == "mark":                                  # stripes and arrows on a deck: text = ["line"], ["dash"] or ["arrow"]
+            if lines[0] == "arrow":                           # points down the card, its arms run up to the corners
+                arm = s["arm"] * PX * k                       # thickness of an arm along the card
+                d.polygon([(0, 0), (W / 2, H - arm), (W, 0), (W, arm), (W / 2, H), (0, arm)], fill=s["tone"] + (255,))
+            else:
+                d.rectangle((0, 0, W, H), fill=s["tone"] + (255,))
+            shine = .3
         elif kind == "pipe":                                  # pipe label: colour band, name and arrow
             d.rectangle((0, 0, W, H), fill=s["tone"])
             a = H * .36
@@ -179,6 +186,10 @@ def draw(name, signs, out):
             rgb *= (.9 + .25 * mid)[..., None]
             keep = np.clip(1.25 - old * (.5 * big + .55 * mid + .5 * fine), .12, 1)
             alpha = np.asarray(Image.fromarray((alpha * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(.8)), float) / 255 * keep * .93
+        elif kind == "mark":                                  # boots wear it down to the plate, most in patches
+            rgb[:] = s["tone"]
+            rgb *= (.82 + .3 * mid)[..., None]
+            alpha *= np.clip(3.2 - 4.4 * old * (.55 * big + .3 * mid + .45 * fine), .08, .95)
         else:
             grey = rgb.mean(-1, keepdims=True)                # sun and salt fade it, dirt gathers low and at the rim
             rgb += (grey * .5 + 95 - rgb) * (.05 + .17 * old * big)[..., None]
@@ -217,7 +228,8 @@ def draw(name, signs, out):
     high = 0
     cards = [None] * len(signs)
     for i in order:                                           # rows, tallest signs first
-        im, shine = picture(signs[i], rng)
+        # Marks have their own chance, so that adding one leaves the wear of every sign as it was.
+        im, shine = picture(signs[i], np.random.default_rng(i) if signs[i]["kind"] == "mark" else rng)
         h, w = im.shape[:2]
         if x + w + GAP > SHEET:
             x, y, high = GAP, y + high + GAP, 0
