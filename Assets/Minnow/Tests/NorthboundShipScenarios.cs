@@ -188,6 +188,17 @@ namespace Minnow
                 LetGo(floor,new V(3.925f,0,17.9f-NorthboundHull.Mid),yaw,act,"the hauler mast");
                 Check(LetGo(floor,floor.First(p=>MathF.Abs(p.Y)<.01f && p.Z>27-NorthboundHull.Mid),yaw,act,"the forecastle").Mode==ToteMode.Deck,"tote goes through the forecastle's side");
             }
+            // Thrown from the foredeck. One that slid over the edge used to drop to the main deck's height at once, inside the forecastle, and hang there.
+            var still=Ship(V.Zero);
+            foreach(var feet in floor.Where(p=>MathF.Abs(p.Y-NorthboundHull.Fore)<.01f).Where((p,n)=>n%40==0)) // Every fortieth place to stand there.
+            for(int yaw=0;yaw<360;yaw+=15)foreach(int pitch in new[]{-20,20,60}) // Degrees: up, ahead and down.
+            {
+                var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=feet,Yaw=yaw,Pitch=pitch};
+                var tote=new Tote{Mode=ToteMode.Held,Owner=1,Revision=1,Point=Tote.Hand(s,0)};
+                Check(tote.Request(ToteAction.Throw,1,s,still,0,default),"throws the tote");
+                for(int t=0;t<600 && tote.Mode!=ToteMode.Floating;t++)tote.Step(still,still,sea,0);
+                Check(tote.Mode!=ToteMode.Flight,"tote hangs in the air from "+feet+" yaw "+yaw+" pitch "+pitch+", now "+still.Local(tote.Point));
+            }
         });
 
         // The Northbound with a crew. Station posts are reached by standing there, as the walk test proves is possible.

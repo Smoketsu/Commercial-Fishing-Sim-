@@ -137,7 +137,7 @@ namespace Minnow
                 if (speed>0) Velocity*=Math.Clamp(speed-.26f*normal*Motor.Dt,0,6)/speed;
                 V next=Point+Velocity*Motor.Dt*(1-.06f*steady);
                 MoveAlongDeck(ref next,cargo);
-                if (Deck.Big) next.Y=Deck.Floor(next)+HalfHeight;
+                if (Deck.Big && Deck.Supported(next)) next.Y=Deck.Floor(next)+HalfHeight; // Past the edge there is no floor. It falls from the height it slid at.
                 Point=next;
                 if (Deck.Supported(Point)) return;
                 Point=hull.World(Point);
