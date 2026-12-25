@@ -113,7 +113,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `BellArt.Surfaces`, `Lamp` | BellArt.cs | Names of the coast's textures, and the one that glows |
 | `BellArt.Pieces`, `Lighthouse`, `Buoys` | BellArt.cs | Triangles of the coast, the tower and the two buoys, one piece for each surface. Points in metres, three for each triangle |
 | `BellArt.Maps` | BellArt.cs | Draws one surface's colour, normal and mask pictures, `Size` pixels wide |
-| `BellPort.Gear` | BellPort.cs | The quay's working surface, crane and yard, without the hills and buildings |
+| `BellPort.Gear` | BellPort.cs | The quay's working surface and yard, without the hills and buildings. The crane comes from `BellBuilder.Yard` |
 | `BellPractice.Draw`, `walls` | BellScenery.cs | Turns `BellArt` pieces into meshes, and the unseen walls that stop boats at the shores |
 | `NeedleSound.Map`, `Pier` | NeedleSound.cs | The region's water, and its pier outline |
 | `WhiteShelf.Map`, `Crab` | WhiteShelf.cs | The region's water, and its three crab grounds |
