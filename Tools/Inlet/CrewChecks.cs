@@ -12,11 +12,25 @@ static class CrewChecks
         var f=new InletFrame();
         var maxArm=0f;var maxLeg=0f;var maxGap=0f;var maxStep=0f;
         V[] last=new V[4];
+        V[] rope=new V[RopePoints],before=new V[RopePoints];     // Mac's round rope now and a 120th of a second ago.
+        float ropeStep=0,ropeGap=0,paid=0;                       // Farthest a point moved, farthest it is from the drawing hand, and the rope run so far.
         V End(InletPose p)=>p.Position+V.Transform(V.UnitZ*p.Scale.Z,p.Rotation);
         void Gap(V a,V b)=>maxGap=Math.Max(maxGap,V.Distance(a,b));
         for(int k=0;k<=7200;k++)
         {
             f.Shift=k/120f;rig.Sample(f);
+            float run=rig.Rope(f.Shift,rope);
+            if(k>0 && !(run>=paid && run-paid<.01f))throw new Exception("Rope runs back or jumps at "+f.Shift);
+            paid=run;
+            var draws=rig.Pose(InletMotion.Joint,Slot(1,Joint.Glove,MathF.Sin(f.Shift*2*MathF.PI/3.85f)>0?5:0),default,f).Position;
+            float near=float.MaxValue;
+            for(int i=0;i<RopePoints;i++)
+            {
+                near=Math.Min(near,V.Distance(rope[i],draws));
+                if(k>0)ropeStep=Math.Max(ropeStep,V.Distance(rope[i],before[i]));
+                before[i]=rope[i];
+            }
+            ropeGap=Math.Max(ropeGap,near);
             for(int id=0;id<2;id++)
             {
                 InletPose Get(Joint j,int offset=0)=>rig.Pose(InletMotion.Joint,Slot(id,j,offset),default,f);
@@ -33,8 +47,8 @@ static class CrewChecks
                     last[id*2+i]=hand.Position;
                     if(id==1)
                     {
-                        var rope=Get(Joint.Hawser);
-                        Gap(hand.Position,i==0?rope.Position:End(rope));
+                        var straight=Get(Joint.Hawser);
+                        Gap(hand.Position,i==0?straight.Position:End(straight));
                         Gap(Get(Joint.Lead).Position,Fairlead);
                         Gap(End(Get(Joint.Spill)),Coil);
                     }
@@ -48,6 +62,8 @@ static class CrewChecks
             }
         }
         Console.WriteLine($"Crew 7201 samples | longest half arm {maxArm:F5} leg {maxLeg:F5} m | joint/grip error {maxGap:F7} m | peak hand step {maxStep:F4} m");
+        Console.WriteLine($"Rope {paid/60:F3} m/s | farthest from the drawing hand {ropeGap:F4} m | peak step {ropeStep:F4} m");
+        if(!(ropeGap<.05f && ropeStep<.02f))throw new Exception("Mac's rope leaves his hand or jumps");
         if(!(maxGap<.00001f && maxArm<.354f && maxLeg<.4f && maxStep<.035f))
             throw new Exception("Dock rig out of bounds");
     }

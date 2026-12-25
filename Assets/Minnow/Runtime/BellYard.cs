@@ -42,6 +42,7 @@ namespace Minnow
             }
             mesh.uv=uv;mesh.RecalculateNormals();mesh.RecalculateTangents();
         }
+        Transform lifted; // The tub on the crane, part of that prefab.
         CrewCloset closet; // Crew models for the workers, or null for the simple ones.
         readonly DockHand[] hands=new DockHand[BellShift.Workers];
         readonly BellShift.Body[] bodies=new BellShift.Body[BellShift.Workers];
@@ -117,6 +118,7 @@ namespace Minnow
         {
             float t=elapsed%BellShift.Period;
             cart.position=P(BellShift.Cart(t),306).U()+Vector3.up*1.3f;
+            if(lifted)lifted.localPosition=new Vector3(lifted.localPosition.x,BellShift.Tub+BellShift.Lift(t),lifted.localPosition.z);
             int cycle=(int)(elapsed/BellShift.Period);
             if(cycle!=soundCycle){soundCycle=cycle;if(t<.35f&&ice.clip)ice.Play();}
             BellShift.Sample(t,rig,bodies);

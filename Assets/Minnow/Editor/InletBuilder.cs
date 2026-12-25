@@ -15,6 +15,7 @@ namespace Minnow.Editor
         {
             if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder(TrialBuilder.Dir,"Inlet");
             var root=new GameObject("Gull Inlet • world").AddComponent<InletView>();
+            root.rope=AstraModels.Prefab("LaidRope").GetComponentInChildren<Renderer>().sharedMaterial;
             var art=new InletArt();
             var distant=new InletArt(true);
             var palette=new Dictionary<int,int>();

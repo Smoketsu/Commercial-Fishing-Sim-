@@ -40,11 +40,40 @@ namespace Minnow.Editor
             var levels=root.gameObject.AddComponent<LODGroup>();
             levels.SetLODs(new[]{new LOD(.12f,root.GetComponentsInChildren<Renderer>())}); // Hidden below 12% of the screen's height, some 250 m away.
             levels.RecalculateBounds();
+            Yard(root); // After the front's LODGroup, so the crane and the lamps stay when the front is hidden.
             Decals(root);AssetDatabase.SaveAssets(); // After the LODGroup, so the sign and lighthouse marks stay when the front is hidden.
             var saved=PrefabUtility.SaveAsPrefabAsset(root.gameObject,TrialBuilder.Dir+"/BellPier.prefab");
             Object.DestroyImmediate(root.gameObject);
             if(!saved)throw new InvalidOperationException("Bell Bank pier save failed");
             return saved;
+        }
+        // The gear on the concrete behind the planks, from Tools/Quay. root: the pier prefab.
+        static void Yard(Transform root)
+        {
+            const float ground=.65f;                      // Top of the concrete above the water.
+            var gear=new GameObject("Yard gear").transform;
+            gear.SetParent(root,false);
+            // name: model. e, n: where it stands on the chart. y: height above the water. yaw: degrees.
+            Transform Put(string name,float e,float n,float y=ground,float yaw=0)=>AstraModels.Place(name,gear,new Vector3(e-225,y,n-300),yaw);
+            for(int i=0;i<4;i++)for(int j=0;j<2;j++)      // Fish tubs in rows, up to three high. The sorter works at the single one, which is open.
+                for(int k=0,high=i==3?j==0?2:1:1+(i+j)%3;k<high;k++)
+                    Put(i==3&&j==1?"FishTubOpen":k==2?"FishTubBlue":"FishTub",194+1.62f*i,286+4*j,ground+k*.86f,(i*7+j*3+k*5)%4-1.5f+(k%2==1?180:0));
+            foreach(float n in new[]{285,315})Put("YardLight",204,n);
+            foreach(float n in new[]{285,297,300,314})Put("WallLight",n<299?190.45f:186.45f,n);
+            Put("BellCrane",202,312);
+            Put("DunnageBed",206,310);
+            Put("BellSteps",192,308.12f);
+            Put("BellSpout",198,306);
+            Put("PalletPile",193,313);
+            Put("HoseCoil",196,313,yaw:200);
+            for(int j=0;j<10;j++)Put("QuayTyre",167+4*j,283,.1f,90); // Fenders on the south wall.
+            // The tub on the crane's hook hangs from root itself, where BellYard finds it by name and moves it.
+            var lifted=AstraModels.Place("FishTubSling",root,new Vector3(206-225,BellShift.Tub,310-300));
+            var looks=new System.Collections.Generic.List<Renderer>(gear.GetComponentsInChildren<Renderer>());
+            looks.AddRange(lifted.GetComponentsInChildren<Renderer>());
+            var levels=gear.gameObject.AddComponent<LODGroup>();
+            levels.SetLODs(new[]{new LOD(.05f,looks.ToArray())}); // Hidden below 5% of the screen's height, some 700 m away.
+            levels.RecalculateBounds();
         }
         // Lettering, painted lines, rust, cracks and dirt: flat see-through pictures a few millimetres in front of what BellArt and BellPort draw.
         // Lettering and surface marks are always pictures, never 3D shapes. Tools/BellDecals/draw.py makes them.

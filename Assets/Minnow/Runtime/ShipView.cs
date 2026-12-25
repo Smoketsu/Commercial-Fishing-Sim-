@@ -286,6 +286,7 @@ namespace Minnow
         {
             if(helmSpot)Destroy(helmSpot.gameObject);
             ClearFloods();
+            foreach(var tube in tubes.Values)tube.Dispose();
             heron?.Dispose();
             crabber?.Dispose();
             foreach(var set in loose)set?.Dispose();
@@ -306,23 +307,43 @@ namespace Minnow
                 var local=hull.InverseTransformPoint(post);
                 var corner=Deck.Pick(new Vector3(2,.72f,4.4f),new Vector3(3.35f,.97f,7),new Vector3(4.55f,1.05f,8.5f)); // Tops of the side rails.
                 var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*corner.x,corner.y,Mathf.Sign(local.z)*corner.z));
-                rope.SetPositionAndRotation((cleat+post)*.5f,Quaternion.LookRotation(post-cleat));
-                rope.localScale=new Vector3(.045f,.045f,Vector3.Distance(post,cleat));
+                Hang(rope,cleat,post,.035f*Vector3.Distance(post,cleat));
             }
+        }
+        readonly Dictionary<Transform,RopeTube> tubes=new Dictionary<Transform,RopeTube>(); // The round rope on each line's object.
+        readonly Vector3[] curve=new Vector3[14];                // Points along the line being drawn.
+        // Draws a rope from a to b. line: its object, which holds the material. sag: how far its middle hangs down, metres.
+        void Hang(Transform line,Vector3 a,Vector3 b,float sag)
+        {
+            if(!tubes.TryGetValue(line,out var tube))
+            {
+                var box=line.GetComponent<MeshRenderer>();box.enabled=false; // The plain box from BoatBuilder.
+                line.SetPositionAndRotation(Vector3.zero,Quaternion.identity);line.localScale=Vector3.one; // The points are in the world.
+                tubes[line]=tube=new RopeTube(line,box.sharedMaterial,curve.Length);
+            }
+            for(int i=0;i<curve.Length;i++)
+            {
+                float t=i/(curve.Length-1f);
+                curve[i]=Vector3.Lerp(a,b,t)+Vector3.down*(4*sag*t*(1-t));
+            }
+            tube.Draw(curve);
         }
         Transform cable;               // Anchor rope, a copy of a mooring line made on first use.
         float paid;                    // Share of it that is out, 0 to 1.
         void Cable(AnchorState anchor)
         {
             paid=anchor==AnchorState.Up?0:Mathf.MoveTowards(paid,1,Time.deltaTime);
-            if(paid>0 && !cable)cable=Instantiate(warps[0],warps[0].parent);
+            if(paid>0 && !cable)
+            {
+                cable=Instantiate(warps[0],warps[0].parent);
+                foreach(Transform old in cable)Destroy(old.gameObject); // The copied mooring line's own rope.
+            }
             if(!cable)return;
             cable.gameObject.SetActive(paid>0);
             if(paid==0)return;
             var bow=hull.TransformPoint(Deck.Pick(new Vector3(0,.95f,7.2f),new Vector3(0,1.43f,9.3f),new Vector3(0,NorthboundHull.Fore,16.6f)));
             var end=bow+(Vector3.ProjectOnPlane(hull.forward,Vector3.up).normalized*5+Vector3.down*8)*paid; // Well under water.
-            cable.SetPositionAndRotation((bow+end)*.5f,Quaternion.LookRotation(end-bow));
-            cable.localScale=new Vector3(.045f,.045f,Vector3.Distance(bow,end));
+            Hang(cable,bow,end,.2f);
         }
         [System.NonSerialized] public int heightTrial=1;
         float opening,lid;

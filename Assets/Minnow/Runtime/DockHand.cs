@@ -27,6 +27,7 @@ namespace Minnow
             public Quaternion Feet;                              // Which way the boots point.
             public Vector3 LeftFoot,RightFoot,LeftHand,RightHand; // Ankles and palms in the world.
             public bool LeftHolds,RightHolds;                    // That hand goes to its point. Otherwise the arm hangs.
+            public Vector3 Line;                                 // Way a rope runs through both fists, unit, or zero when they hold no rope.
             public float Look;                                   // How far the face looks down against the back, degrees.
         }
 
@@ -64,6 +65,12 @@ namespace Minnow
             stand.SetPositionAndRotation(p.Hip-p.Body*new Vector3(0,p.StandingHip,0),p.Body);
             Plant(boots[0],p.LeftFoot,p.Feet);Plant(boots[1],p.RightFoot,p.Feet);
             Reach(arms[0],p.LeftHand,p.LeftHolds);Reach(arms[1],p.RightHand,p.RightHolds);
+            if(p.Line!=Vector3.zero)                             // Fists over the rope from the outside, forefingers toward where it comes from.
+            {
+                var right=Vector3.Cross(Vector3.up,p.Line);
+                figure.Grasp(0,p.LeftHand,right*.35f-Vector3.up,p.Line);
+                figure.Grasp(1,p.RightHand,right*-.35f-Vector3.up,p.Line);
+            }
             figure.Feel(new Sailor{Pitch=p.Look},false);
         }
         static void Plant(Transform boot,Vector3 at,Quaternion turn)=>boot.SetPositionAndRotation(at,turn);
