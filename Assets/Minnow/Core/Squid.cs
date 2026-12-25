@@ -38,7 +38,7 @@ namespace Minnow
         // Returns false on a bigger boat, or when the net or the longline has the rail.
         public bool FitSquid(bool fitted)
         {
-            if(fitted && (Deck.Big || NetRig!=null || lineFitted))return false;
+            if(fitted && (Deck.Big || NetRig!=null || lineFitted || tunaFitted))return false;
             squidFitted=fitted;return true;
         }
     }

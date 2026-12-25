@@ -11,11 +11,12 @@ namespace Minnow
         readonly ShipView view;             // Holds the detailed models.
         readonly Transform hull,root;       // Drawn hull, and the parent of everything here.
         readonly Transform scoop,fall;      // Middle of the hoop with its bag, and the rope from the davit.
-        readonly List<Transform> mackerel=new List<Transform>(),herring=new List<Transform>(); // Reused fish models of each kind.
+        readonly List<Transform> big=new List<Transform>(),herring=new List<Transform>(); // Reused fish models of each kind. big: NetHaul.Large, mackerel or salmon.
         readonly Transform[] boxes=new Transform[NetHaul.MaxBoxes]; // Closed boxes on the deck pads.
         readonly List<Material> paints=new List<Material>();        // Destroyed with the view.
         readonly Material twine;
-        int usedMackerel,usedHerring;       // Fish models placed this frame.
+        int usedBig,usedHerring;            // Fish models placed this frame.
+        MarketFish drawn;                   // The kind that the models in big show now.
         float lift;                         // Smoothed scoop progress in ticks.
         const float Ring=.35f;               // Top of the scoop's lifting ring above its hoop, metres.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
@@ -39,18 +40,30 @@ namespace Minnow
                 view.AddGear("FishBox",boxes[i],Vector3.zero);
             }
         }
-        // Nose points along +X. Mackerel are longer than herring.
+        // Places one fish. mark: its size and freshness. at, way: its middle and how it is turned, in the world. mine: this player holds it.
+        // lies: it rests on something below at. at is right for a fish of the usual size, so a thicker one moves up.
+        void Put(MarketFish kind,FishMark mark,Vector3 at,Quaternion way,bool lies=false,bool mine=false,bool read=true)
+        {
+            var t=Next(kind);
+            float half=FishMark.Length(kind)*.005f*mark.Scale; // Half its length, metres.
+            if(lies)at+=hull.up*((kind==MarketFish.Herring?.013f:kind==MarketFish.Salmon?.045f:.0235f)*(mark.Scale-1));
+            t.SetPositionAndRotation(at,way);t.localScale=Vector3.one*mark.Scale;
+            if(read)view.Sights.Add(at+way*X*half,at-way*X*half,kind,mark,mine);
+        }
+        // Nose points along +X. Mackerel are longer than herring, and salmon longer still.
         Transform Next(MarketFish kind)
         {
             bool small=kind==MarketFish.Herring;
-            var pool=small?herring:mackerel;
-            int n=small?usedHerring++:usedMackerel++; // Which model of this kind to use.
+            var pool=small?herring:big;
+            int n=small?usedHerring++:usedBig++; // Which model of this kind to use.
             if(n==pool.Count)
             {
                 var t=NetRigView.Group(root,kind.ToString(),Vector3.zero);
                 // Moved down by half the fish's thickness, so it sits on the middle.
-                var body=view.AddGear(small?"PackingHerring":"PackingMackerel",t,-Z*(small?.013f:.0235f));
-                if(body)body.localRotation=Quaternion.LookRotation(X,Z); // Modelled lying down with its back toward +X: nose to +X, back up.
+                bool salmon=kind==MarketFish.Salmon && view.HasGear("LooseSalmon"); // Not in a scene from before it had a model.
+                var body=view.AddGear(salmon?"LooseSalmon":small?"PackingHerring":"PackingMackerel",t,-Z*(small?.013f:salmon?0:.0235f));
+                if(salmon)body.localRotation=Quaternion.LookRotation(X,-Z); // Modelled round its middle, lying down with its back toward -X.
+                else if(body)body.localRotation=Quaternion.LookRotation(X,Z); // Modelled lying down with its back toward +X: nose to +X, back up.
                 pool.Add(t);
             }
             pool[n].gameObject.SetActive(true);
@@ -68,14 +81,20 @@ namespace Minnow
         public void Show(HaulState s,in Snapshot world,ulong me,Transform eye,Vector3 alongside)
         {
             root.gameObject.SetActive(true);
-            usedMackerel=usedHerring=0;
+            usedBig=usedHerring=0;
+            if(drawn!=NetHaul.Large) // Another water, so another fish.
+            {
+                drawn=NetHaul.Large;
+                foreach(var t in big)Object.Destroy(t.gameObject);
+                big.Clear();
+            }
             var flat=hull.rotation*Quaternion.Euler(90,0,0); // A fish lying on its side.
             // Fish swimming tight circles in the pocket, just under the surface.
             for(int i=0;i<s.Pocket;i++)
             {
                 float turn=Time.time*(70+i%3*22)+i*137;      // Degrees round the pocket.
                 var way=Quaternion.Euler(0,turn,0);
-                Next(MarketFish.Herring).SetPositionAndRotation(alongside+way*Z*(.25f+.09f*(i%5))-Y*(.12f+.07f*(i%3)),way);
+                Put(i<s.PocketHerring?MarketFish.Herring:drawn,s.Mark(Berth.Pocket,i),alongside+way*Z*(.25f+.09f*(i%5))-Y*(.12f+.07f*(i%3)),way,read:false);
             }
             // The scoop rises from the water, then swings inboard over the well.
             bool working=s.Scoop>0;
@@ -91,28 +110,41 @@ namespace Minnow
                 fall.localPosition=Tip-line*.5f;fall.localRotation=Quaternion.FromToRotation(Y,line);
                 fall.localScale=new Vector3(.02f,line.magnitude*.5f,.02f);
                 for(int i=0;i<s.Scoop;i++)
-                    Next(i<s.ScoopHerring?MarketFish.Herring:MarketFish.Mackerel).SetPositionAndRotation(
-                        scoop.TransformPoint(new Vector3(.05f*(i%2)-.02f,-.33f+.055f*i,.06f*(i%3)-.05f)),scoop.rotation*Quaternion.Euler(20*i,75*i,40));
+                {
+                    var kind=i<s.ScoopHerring?MarketFish.Herring:drawn;var mark=s.Mark(Berth.Scoop,i);
+                    float length=FishMark.Length(kind)*.01f*mark.Scale; // Metres.
+                    bool stands=length>.5f; // Longer than the bag is wide, so its nose is at the bottom and its tail sticks out.
+                    Put(kind,mark,scoop.TransformPoint(new Vector3(.05f*(i%2)-.02f,stands?-.4f+length*.47f:-.33f+.055f*i,.06f*(i%3)-.05f)),
+                        scoop.rotation*(stands?Quaternion.Euler(0,95*i,-72):Quaternion.Euler(20*i,75*i,40)));
+                }
             }
             // Fish in the well lie on its floor, which drops 17 cm per metre toward the crew.
             for(int i=0;i<s.InWell;i++)
-                Next(i<s.Herring?MarketFish.Herring:MarketFish.Mackerel).SetPositionAndRotation(
-                    hull.TransformPoint(NetHaul.Well.U()+new Vector3(.13f*(i%3)-.13f,-.34f-.17f*(.13f*(i%3)-.13f)+.06f*(i/3),.18f*(i%2)-.09f)),hull.rotation*Quaternion.Euler(0,0,-9.6f)*Quaternion.Euler(90,0,0)*Quaternion.Euler(0,0,53*i));
+            {
+                var kind=i<s.Herring?MarketFish.Herring:drawn;var mark=s.Mark(Berth.Well,i);
+                bool wide=FishMark.Length(kind)*mark.Scale>62; // Too long for the well except from corner to corner.
+                float x=wide?0:.13f*(i%3)-.13f; // Across the well, metres from its middle.
+                Put(kind,mark,hull.TransformPoint(NetHaul.Well.U()+new Vector3(x,-.34f-.17f*x+(wide?.035f*i:.06f*(i/3)),wide?0:.18f*(i%2)-.09f)),
+                    hull.rotation*Quaternion.Euler(0,0,-9.6f)*Quaternion.Euler(90,0,0)*Quaternion.Euler(0,0,wide?i%2*94+43:53*i),true);
+            }
             for(int i=0;i<s.OnDeck.Count;i++)
-                Next(s.OnDeck[i].Kind).SetPositionAndRotation(hull.TransformPoint(s.OnDeck[i].Spot.U()+Y*.04f),flat*Quaternion.Euler(0,0,71*i));
+                Put(s.OnDeck[i].Kind,s.OnDeck[i].Mark,hull.TransformPoint(s.OnDeck[i].Spot.U()+Y*.04f),flat*Quaternion.Euler(0,0,71*i),true);
             for(int seat=0;seat<6;seat++)
             {
                 var who=world.At(seat); // Crew member who may be carrying fish.
                 if(who.Id==0)continue;
                 var facing=hull.rotation*Quaternion.Euler(0,who.Yaw,0);
+                float pile=0; // Height of the fish in these arms so far, metres.
                 for(int i=0;i<s.Held[seat];i++)
                 {
-                    var stack=new Vector3(.05f*(i%2)-.02f,.05f*i,.03f*i); // Fish piled across the arms.
-                    if(who.Id==me)Next(s.HeldKind[seat]).SetPositionAndRotation(eye.TransformPoint(new Vector3(0,-.42f,.72f)+stack),eye.rotation*Quaternion.Euler(-18,6*i,0));
-                    else Next(s.HeldKind[seat]).SetPositionAndRotation(hull.TransformPoint(who.Pos.U())+facing*(new Vector3(0,1.02f,.42f)+stack),facing*Quaternion.Euler(0,6*i,0));
+                    var mark=s.Mark(Berth.Held,i,seat);
+                    var stack=new Vector3(.05f*(i%2)-.02f,pile,.03f*i); // Fish piled across the arms.
+                    pile+=.05f*mark.Scale;
+                    if(who.Id==me)Put(s.HeldKind[seat],mark,eye.TransformPoint(new Vector3(0,-.42f,.72f)+stack),eye.rotation*Quaternion.Euler(-18,6*i,0),mine:true);
+                    else Put(s.HeldKind[seat],mark,hull.TransformPoint(who.Pos.U())+facing*(new Vector3(0,1.02f,.42f)+stack),facing*Quaternion.Euler(0,6*i,0));
                 }
             }
-            for(int i=usedMackerel;i<mackerel.Count;i++)mackerel[i].gameObject.SetActive(false);
+            for(int i=usedBig;i<big.Count;i++)big[i].gameObject.SetActive(false);
             for(int i=usedHerring;i<herring.Count;i++)herring[i].gameObject.SetActive(false);
             for(int i=0;i<boxes.Length;i++)boxes[i].gameObject.SetActive(i<s.Boxes);
         }

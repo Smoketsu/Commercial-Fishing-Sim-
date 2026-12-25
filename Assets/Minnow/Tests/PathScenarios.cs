@@ -21,6 +21,7 @@ namespace Minnow
             public Command Keys;                      // What the player presses.
             public NetCrew Script;                    // Works the net instead of the player when set.
             public bool Burst;                        // Use the stronger rudder at low speed from PR 55.
+            public Action<Command[]> Hands;           // Fills in the keys of the others aboard, before every tick, when set.
             public int Tick;
             public float Wheel;                       // Furthest the wheel has been turned, 0 to 1.
             float heading,surge,sway,yaw;             // Radians, metres per second ahead and to starboard, radians per second.
@@ -78,6 +79,7 @@ namespace Minnow
                     yaw=(yaw+(steer*arm-stiff*yaw)/mass*Motor.Dt)*(1-.6f*Motor.Dt);
                     heading+=yaw*Motor.Dt;
                     var next=Place(Hull.Origin+Hull.Velocity*Motor.Dt);
+                    Hands?.Invoke(keys);
                     W.Tick(keys,Hull,next,sea);Hull=next;Kit?.Step(next);
                     Wheel=MathF.Max(Wheel,MathF.Abs(W.Rudder));
                 }
@@ -304,7 +306,7 @@ namespace Minnow
                 Check(hooked,$"{tag} no hook: path {b.W.PathOver} net {b.W.NetRig.Length:F0} m");
                 b.Step(200);Check(b.W.Path!=null && b.W.Path.Holding && Harbor.Speed(b.Hull)<2,tag+" holds still");
                 for(int i=0;i<30000 && !b.Script.Done;i++)b.Step();
-                int caught=b.Kit.Herring+b.Kit.Mackerel;
+                int caught=b.Kit.Herring+b.Kit.Big;
                 b.Step(5);
                 Check(b.Script.Done && caught>=4,$"{tag} catch {caught}");
                 Check(b.W.Path==null && b.W.PathOver==PathEnd.NetHome && b.W.Throttle==0,tag+" ends "+b.W.PathOver);

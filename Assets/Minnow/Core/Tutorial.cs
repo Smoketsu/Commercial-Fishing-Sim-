@@ -6,8 +6,8 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    /// <summary>One lesson for each kind of fishing gear.</summary>
-    public enum TutorialKind : byte { Rods, Net, Line, Squid, Ring, Trawl, Shrimp, Crab }
+    /// <summary>One lesson for each kind of gear. Finished ones are saved by number, so add new ones at the end.</summary>
+    public enum TutorialKind : byte { Rods, Net, Line, Squid, Ring, Trawl, Shrimp, Crab, Tuna, Ice, Repairs }
 
     /// <summary>One thing the player does in a tutorial.</summary>
     public sealed class TutorialStep
@@ -87,7 +87,7 @@ namespace Minnow
             var fish=Herring(w);V pen=Fishery.Flat(fish.Center),side=new V(-18,0,12); // side: where the school lies from the boat, deck metres.
             HaulPhase Phase()=>kit()?.Phase??HaulPhase.Ready;
             bool From(HaulPhase p)=>Phase()>=p && Phase()!=HaulPhase.Spare;
-            int Iced()=>kit()==null?0:kit().Herring+kit().Mackerel;
+            int Iced()=>kit()==null?0:kit().Herring+kit().Big;
             int Aboard()=>kit()==null?0:kit().Count(Berth.Well)+kit().Count(Berth.Held)+kit().Count(Berth.Deck);
             void Help(Frame hull)
             {
@@ -104,11 +104,12 @@ namespace Minnow
                 new TutorialStep("Hook the marker",()=>w.NetRig.Pinned,winch),
                 new TutorialStep("Close the bottom",()=>From(HaulPhase.Gathering),winch),
                 new TutorialStep("Haul in",()=>Phase()==HaulPhase.Pocket,winch),
-                new TutorialStep("Scoop at the well",()=>Aboard()+Iced()>0,well),
+                new TutorialStep("Scoop at the well",()=>Aboard()+Iced()>0,well,Salmon),
                 new TutorialStep("Carry fish to the ice",()=>Iced()>0,()=>kit().Count(Berth.Held)>0?IceStation.Opening:NetHaul.Well,"They lose value after four minutes")},
                 // The net was cut, or came home empty.
                 Help,at=>at>1 && Iced()+Aboard()==0 && !From(HaulPhase.Setting)?0:at,pen-side);
         }
+        const string Salmon="Salmon: no nets within 500 yards of streams"; // The one rule of theirs that both ring nets share. See SalmonRun.Closed.
         const float ComeBack=60;                      // Net out when the boat turns for its marker, metres. A little less than Autopilot's own.
 
         /// <summary>Jigging for squid from Tin Minnow. rig: her lamps and lines.</summary>
@@ -135,6 +136,101 @@ namespace Minnow
             int Socket(Func<int,bool> fits,int none){for(int n=0;n<6;n++)if(fits(n))return n;return none;} // First rod socket that fits.
         }
 
+        /// <summary>Giant tuna from Tin Minnow, from the first bait to the ice. rig: her tuna gear.</summary>
+        public static Tutorial Tuna(Watch w,Func<TunaRig> rig)
+        {
+            var fish=w.Grounds.Groups.First(g=>g!=null && g.Species==TunaGround.Kind);
+            TunaRig.Fish On()=>rig()?.Hooked;         // The tuna on the gear, or null.
+            bool Packed()=>rig()?.Landed>0;
+            bool Got(TunaStage s)=>Packed() || On()?.Stage>=s; // It got this far.
+            int Me()=>Array.FindIndex(w.Crew,s=>s.Id!=0);
+            int Other()=>On().Rod==TunaRig.First?TunaRig.Second:TunaRig.First; // Socket of the rod without the fish.
+            bool Baited(int n)=>rig()!=null && rig().At(n).Use==RodUse.Soak;
+            bool Mine()=>On()!=null && rig().At(On().Rod).Owner==Player(w).Id; // The player has the rod with the fish.
+            bool Armed()=>rig()!=null && rig().Harpooner!=0;
+            Func<V?> tub=()=>TunaRig.Tub+V.UnitY*.6f,rail=()=>On()==null || TunaRig.AtRail(Player(w).Pos,On().Rod)?null:
+                new V(MathF.Sign(Deck.Socket(On().Rod).X)*1.9f,Hand,TunaRig.Held(On().Rod).Z); // Beside the fish, until they stand there.
+            void Help(Frame hull)
+            {
+                var f=On();
+                if(f==null)
+                {
+                    if(w.Led)w.DropPath(PathEnd.Arrived); // The fish got away, or is on ice.
+                    if(!Packed()){Keep(fish,Fishery.Flat(hull.Origin));w.Park(hull);}
+                    return;
+                }
+                if(f.Since<50)f.Strength=MathF.Min(f.Strength,Tired); // A fresh one takes over three minutes to wear out.
+                if(f.Stage==TunaStage.Side)f.Timer=TunaRig.SideTicks; // It stays up until the harpoon holds, however long the walk.
+                if(f.Stage==TunaStage.Deck){if(w.Led)w.DropPath(PathEnd.Arrived);return;}
+                w.RaiseAnchor();
+                bool chase=f.Stage==TunaStage.Fight,tow=f.Stage==TunaStage.Roped && f.Cut && f.Bled<1 && f.Pulls==0; // Follow the fish, or tow it until it has bled.
+                if(tow && w.Led && w.Path.Chase!=null)w.DropPath(PathEnd.Arrived);
+                if(chase)w.Lead(Fishery.Flat(f.At),hull,Follow);
+                else if(tow){V at=Fishery.Flat(hull.Origin);w.Lead(at+Soundings.Unit(Course(w,at,Drain))*Drain,hull,Pace);}
+                if(!w.Led)return;
+                if(chase){w.Path.Chase=f.At;w.Path.Side=f.Rod<3?-40:40;}
+                w.Path.Still=!chase && !tow;
+            }
+            return new Tutorial(TutorialKind.Tuna,"A boat may keep three a day",new[]{
+                new TutorialStep("Bait both corner rods",()=>Baited(TunaRig.First) && Baited(TunaRig.Second) || Got(TunaStage.Fight),
+                    ()=>Deck.Socket(Baited(TunaRig.First)?TunaRig.Second:TunaRig.First),"Anchor first, or the bait trail washes away"),
+                new TutorialStep("Throw bait from the tub",()=>rig().Slick>=TunaRig.Enough || Got(TunaStage.Fight),tub,"A handful every second or two"),
+                new TutorialStep("Keep throwing until one bites",()=>Got(TunaStage.Fight),tub,""),
+                new TutorialStep("Clear the other line",()=>Got(TunaStage.Dart) || !Baited(Other()),()=>Deck.Socket(Other()),"Crossed lines cut each other"),
+                new TutorialStep("Take the rod",()=>Mine() || Got(TunaStage.Side),()=>Deck.Socket(On().Rod),"The boat follows the fish herself here"),
+                new TutorialStep("Wind while it rests",()=>Got(TunaStage.Circle)),
+                new TutorialStep("Wind while the rod lifts",()=>Got(TunaStage.Side),fact:"Any other time wears the line"),
+                new TutorialStep("Take the harpoon",()=>Armed() || Got(TunaStage.Dart),()=>TunaRig.Rack,"A real one dives again if you dawdle"),
+                new TutorialStep("Harpoon it behind the fin",()=>Got(TunaStage.Dart),rail,""),
+                new TutorialStep("Gaff the head",()=>Got(TunaStage.Gaffed),rail,""),
+                new TutorialStep("Rope the tail",()=>Got(TunaStage.Roped),rail,""),
+                new TutorialStep("Cut the gills",()=>Got(TunaStage.Deck) || On()?.Cut==true,rail,"A tuna that bled sells for more"),
+                new TutorialStep("Let it bleed",()=>Got(TunaStage.Deck) || On()?.Bled>=1 || On()?.Pulls>0,fact:"Towing it slowly is faster"),
+                new TutorialStep("Haul it aboard",()=>Got(TunaStage.Deck),()=>TunaRig.Gate+V.UnitY*Hand,"In a crew, everyone pulls"),
+                new TutorialStep("Gut it",()=>Packed() || On()?.Guts>=TunaRig.Cuts,()=>TunaRig.Bed+V.UnitY*.6f,""),
+                new TutorialStep("Pack four loads of ice",Packed,()=>rig().Carries(Me())?TunaRig.Bed+V.UnitY*.6f:IceStation.Opening,"Iced within four minutes, it pays most")},
+                Help,Back,fish.Center,Course(w,Fishery.Flat(fish.Center),200));
+            int Back(int at)
+            {
+                if(Packed())return at;
+                var f=On();
+                if(f==null)return at>2?0:at>0 && !(Baited(TunaRig.First) || Baited(TunaRig.Second))?0:at; // It got away, or both baits are in.
+                return f.Stage<TunaStage.Side?at<5?at:Mine()?Math.Min(at,f.Stage==TunaStage.Fight?5:6):4: // Someone has to wind.
+                    f.Stage==TunaStage.Side?at==8 && !Armed()?7:at:
+                    f.Stage==TunaStage.Dart && at>9?9:at;                                 // The gaff was let go.
+            }
+        }
+        const float Follow=3.6f;                      // Speed after a hooked tuna, metres a second. 7 knots.
+        const float Tired=.6f;                        // Strength the first tuna takes the bait with, 0 to 1.
+        const float Drain=150;                        // Metres of open water ahead when she tows it to bleed.
+
+        /// <summary>The two repair games on Tin Minnow: weed on the engine's intake, then a leak on the port side.</summary>
+        public static Tutorial Repairs(Watch w)
+        {
+            const int port=Bilge.Port;                // The side that leaks.
+            bool fouled=false,holed=false;            // The lesson has clogged the intake, and has opened the leak.
+            bool Clear()=>fouled && w.Readings.Blocked==0;
+            bool Sealed()=>holed && !w.Risk.Water.Open(port);
+            bool Hung()=>w.Readings.Plate(port)!=0 || Sealed(); // The plate is over the leak.
+            bool Patched()=>Player(w).Patch!=0 || Hung(); // The patch has been taken, or used.
+            Func<V?> hatch=()=>w.Readings.Engineer!=0?null:Deck.Hatch+V.UnitY*Hand, // Neither marker covers the work once the player is at it.
+                leak=()=>Danger.Nearby(Player(w).Pos)==port?null:Danger.Seam(port)+V.UnitY*.6f;
+            void Help(Frame hull)
+            {
+                if(!fouled){fouled=true;w.Risk=new Danger{Enabled=1,Until=-5000};w.Foul();} // Until: no storm today, but surges as always.
+                if(Clear() && !holed){holed=true;w.Risk.Water.Holes|=port;}
+                w.Risk.Water.Left=Math.Min(w.Risk.Water.Left,Most); // Without this she would sink in little over a minute.
+            }
+            return new Tutorial(TutorialKind.Repairs,"Now start the pump at the hatch",new[]{
+                new TutorialStep("Open the stern hatch",()=>w.HatchOpen || Patched(),hatch,"The intake and the patches are there"),
+                new TutorialStep("Pull out three strands",Clear,hatch,"The further it comes, the closer"),
+                new TutorialStep("Take a patch",Patched,hatch,"She has sprung a leak to port"),
+                new TutorialStep("Hang it over the leak",Hung,leak,""),
+                new TutorialStep("Tighten all four bolts, twice",Sealed,leak,"Lean on it when a surge comes")},
+                Help,at=>at>3 || Patched()?at:w.HatchOpen?Math.Min(at,2):0);
+        }
+        const int Most=1500;                          // Most water the repair lesson lets in on the port side, in the units of Bilge. She is slow from 2500 and goes down from 5000.
+
         // ---- Blue Heron ----
         // A place on her deck, or in her hold when low. x, z: model metres, as in HeronDeck.
         static Func<V?> Post(float x,float z,bool low=false)=>Spot(new V(x,low?HeronHull.Low:0,z-HeronHull.Mid));
@@ -159,7 +255,7 @@ namespace Minnow
             bool Sent()=>P().Waiting>0 || Boxed() && Below() || Racked(); // It went down the chute.
             return new Tutorial(TutorialKind.Ring,"Tin Minnow's net and line don't fit her",new[]{
                 new TutorialStep("Shoot the net",()=>P().NetPhase>0,drum),
-                new TutorialStep("Let the net settle",()=>P().NetPhase==2 || w.Ship.Aboard>0),
+                new TutorialStep("Let the net settle",()=>P().NetPhase==2 || w.Ship.Aboard>0,fact:Salmon),
                 new TutorialStep("Haul the net",()=>P().NetPhase==3 || w.Ship.Aboard>0,drum),
                 new TutorialStep("Wait for the fish",()=>w.Ship.Aboard>0),
                 new TutorialStep("Sort a box",()=>P().Sorted+P().Cut>0 || Boxed(),Post(-1.77f,5.17f)),

@@ -9,64 +9,86 @@ namespace Minnow
     // Guests are not told how many fish are in the ring until the pocket is alongside.
     public sealed class HaulState
     {
-        public struct Loose{public MarketFish Kind;public V Spot;} // A fish lying on deck.
+        public struct Loose{public MarketFish Kind;public FishMark Mark;public V Spot;} // A fish lying on deck. Mark: its size and freshness.
         public const int MostLoose=60;                 // Loose fish one message can list. Later ones appear as earlier ones are picked up.
-        public const int MostBytes=43+13*MostLoose;    // Largest message: 43 bytes, and 13 for each loose fish. Fits one network packet.
+        public const int MostMarks=NetHaul.MostFish+NetHaul.ScoopFish+NetHaul.WellFish+6*NetHaul.ScoopFish; // Fish in every other place at once.
+        public const int MostBytes=44+2*MostMarks+15*MostLoose; // Largest message: 44 bytes, 15 for each loose fish and two for each other. Fits one network packet.
         public int Tick;                    // Host tick when this was written. Zero means nothing received.
         public int Sea;                     // Trial epoch this belongs to. Older than the world means ignore it.
         public HaulPhase Phase;
         public byte Purse;                  // Percent of the bottom drawn shut.
-        public byte Pocket,Scoop,Mackerel,Herring; // Fish in the pocket, in the scoop, and of each kind in the well.
-        public byte ScoopHerring;           // How many fish in the scoop are herring. The rest are mackerel.
+        public byte Pocket,Scoop,Big,Herring; // Fish in the pocket, in the scoop, and of each kind in the well. Big ones are NetHaul.Large, so mackerel or salmon.
+        public byte PocketHerring,ScoopHerring; // How many fish in the pocket and in the scoop are herring. The rest are big ones.
         public byte Lift;                   // Scoop's progress to the well. NetHaul.LiftTicks means it hangs there.
         public float Sway;                  // Scoop's distance from the middle of the well, metres.
-        public byte Boxes,IcedMackerel,IcedHerring;
-        public byte RoomMackerel,RoomHerring; // Fish of each kind the boxes still have room for.
+        public byte Boxes,IcedBig,IcedHerring;
+        public byte RoomBig,RoomHerring; // Fish of each kind the boxes still have room for.
         public byte Escaped;                // Fish that got out before the bottom shut.
         public bool Powered,Overboard;
         public short Spare;                 // Ticks until the spare net is ready.
         public readonly byte[] Held=new byte[6];                 // Fish in each crew slot's arms.
         public readonly MarketFish[] HeldKind=new MarketFish[6]; // and their kind.
         public readonly List<Loose> OnDeck=new List<Loose>();
-        public int Room(MarketFish kind)=>kind==MarketFish.Herring?RoomHerring:RoomMackerel;
-        public int InWell=>Mackerel+Herring;
+        readonly List<FishMark> marks=new List<FishMark>(); // Size and freshness of the fish in the pocket, the scoop, the well and each crew slot's arms, in that order. Herring come first in each place.
+        // The mark of fish i in one place. seat: crew slot, for Berth.Held.
+        public FishMark Mark(Berth at,int i,int seat=0)
+        {
+            if(at>Berth.Pocket)i+=Pocket;
+            if(at>Berth.Scoop)i+=Scoop;
+            if(at>Berth.Well){i+=InWell;for(int k=0;k<seat;k++)i+=Held[k];}
+            return i<marks.Count?marks[i]:new FishMark(FishMark.Usual,100);
+        }
+        public int Room(MarketFish kind)=>kind==MarketFish.Herring?RoomHerring:RoomBig;
+        public int InWell=>Big+Herring;
 
         public static HaulState From(NetHaul h,int tick,int sea)
         {
             var phase=h.Phase;
             bool seen=phase==HaulPhase.Pocket; // The crew can count the fish now.
             var s=new HaulState{Tick=tick,Sea=sea,Phase=phase,Purse=(byte)(h.Rig.Purse*100),
-                Pocket=(byte)(seen?h.Count(Berth.Pocket):0),Scoop=(byte)h.Count(Berth.Scoop),
-                Mackerel=(byte)h.Count(Berth.Well,MarketFish.Mackerel),Herring=(byte)h.Count(Berth.Well,MarketFish.Herring),
-                ScoopHerring=(byte)h.Count(Berth.Scoop,MarketFish.Herring),Lift=(byte)h.Lift,Sway=h.Sway,Boxes=(byte)h.Boxes,IcedMackerel=(byte)h.Mackerel,IcedHerring=(byte)h.Herring,
-                RoomMackerel=(byte)h.Room(MarketFish.Mackerel),RoomHerring=(byte)h.Room(MarketFish.Herring),
+                Pocket=(byte)(seen?h.Count(Berth.Pocket):0),PocketHerring=(byte)(seen?h.Count(Berth.Pocket,MarketFish.Herring):0),Scoop=(byte)h.Count(Berth.Scoop),
+                Big=(byte)h.Count(Berth.Well,NetHaul.Large),Herring=(byte)h.Count(Berth.Well,MarketFish.Herring),
+                ScoopHerring=(byte)h.Count(Berth.Scoop,MarketFish.Herring),Lift=(byte)h.Lift,Sway=h.Sway,Boxes=(byte)h.Boxes,IcedBig=(byte)h.Big,IcedHerring=(byte)h.Herring,
+                RoomBig=(byte)h.Room(NetHaul.Large),RoomHerring=(byte)h.Room(MarketFish.Herring),
                 Escaped=(byte)(phase>=HaulPhase.Gathering?Math.Min(255,h.Escaped):0),
                 Powered=h.Powered,Overboard=h.Overboard,Spare=(short)h.Spare};
             for(int i=0;i<6;i++){s.Held[i]=(byte)h.Held(i);s.HeldKind[i]=h.HeldKind(i);}
-            foreach(var f in h.All)if(f.At==Berth.Deck && s.OnDeck.Count<MostLoose)s.OnDeck.Add(new Loose{Kind=f.Kind,Spot=f.Spot});
+            foreach(var f in h.All)if(f.At==Berth.Deck && s.OnDeck.Count<MostLoose)s.OnDeck.Add(new Loose{Kind=f.Kind,Mark=h.Mark(f),Spot=f.Spot});
+            void Note(Berth at,int seat=0) // Adds the marks of one place, herring first.
+            {
+                foreach(bool herring in new[]{true,false})
+                    foreach(var f in h.All)if(f.At==at && (at!=Berth.Held || f.Seat==seat) && f.Kind==MarketFish.Herring==herring)s.marks.Add(h.Mark(f));
+            }
+            if(seen)Note(Berth.Pocket);
+            Note(Berth.Scoop);Note(Berth.Well);
+            for(int i=0;i<6;i++)Note(Berth.Held,i);
             return s;
         }
         public byte[] Write()
         {
             using var buffer=new MemoryStream(256);using var w=new BinaryWriter(buffer);
-            w.Write(Tick);w.Write(Sea);w.Write((byte)Phase);w.Write(Purse);w.Write(Pocket);w.Write(Scoop);w.Write(Mackerel);w.Write(Herring);
-            w.Write(ScoopHerring);w.Write(Lift);w.Write(Sway);w.Write(Boxes);w.Write(IcedMackerel);w.Write(IcedHerring);w.Write(RoomMackerel);w.Write(RoomHerring);
+            w.Write(Tick);w.Write(Sea);w.Write((byte)Phase);w.Write(Purse);w.Write(Pocket);w.Write(Scoop);w.Write(Big);w.Write(Herring);
+            w.Write(PocketHerring);w.Write(ScoopHerring);w.Write(Lift);w.Write(Sway);w.Write(Boxes);w.Write(IcedBig);w.Write(IcedHerring);w.Write(RoomBig);w.Write(RoomHerring);
             w.Write(Escaped);w.Write(Powered);w.Write(Overboard);w.Write(Spare);
             for(int i=0;i<6;i++){w.Write(Held[i]);w.Write((byte)HeldKind[i]);}
+            foreach(var m in marks)w.Write(m.Bits); // The counts above say how many.
             w.Write((byte)OnDeck.Count);
-            foreach(var f in OnDeck){w.Write((byte)f.Kind);w.Write(f.Spot.X);w.Write(f.Spot.Y);w.Write(f.Spot.Z);}
+            foreach(var f in OnDeck){w.Write((byte)f.Kind);w.Write(f.Mark.Bits);w.Write(f.Spot.X);w.Write(f.Spot.Y);w.Write(f.Spot.Z);}
             return buffer.ToArray();
         }
         public static HaulState Read(byte[] data)
         {
             using var r=new BinaryReader(new MemoryStream(data));
             var s=new HaulState{Tick=r.ReadInt32(),Sea=r.ReadInt32(),Phase=(HaulPhase)r.ReadByte(),Purse=r.ReadByte(),Pocket=r.ReadByte(),
-                Scoop=r.ReadByte(),Mackerel=r.ReadByte(),Herring=r.ReadByte(),ScoopHerring=r.ReadByte(),Lift=r.ReadByte(),Sway=r.ReadSingle(),Boxes=r.ReadByte(),
-                IcedMackerel=r.ReadByte(),IcedHerring=r.ReadByte(),RoomMackerel=r.ReadByte(),RoomHerring=r.ReadByte(),
+                Scoop=r.ReadByte(),Big=r.ReadByte(),Herring=r.ReadByte(),PocketHerring=r.ReadByte(),ScoopHerring=r.ReadByte(),Lift=r.ReadByte(),Sway=r.ReadSingle(),Boxes=r.ReadByte(),
+                IcedBig=r.ReadByte(),IcedHerring=r.ReadByte(),RoomBig=r.ReadByte(),RoomHerring=r.ReadByte(),
                 Escaped=r.ReadByte(),Powered=r.ReadBoolean(),Overboard=r.ReadBoolean(),Spare=r.ReadInt16()};
             for(int i=0;i<6;i++){s.Held[i]=r.ReadByte();s.HeldKind[i]=(MarketFish)r.ReadByte();}
+            int count=s.Pocket+s.Scoop+s.InWell; // Fish that are not on deck.
+            foreach(int n in s.Held)count+=n;
+            for(;count>0;count--)s.marks.Add(new FishMark(r.ReadUInt16()));
             for(int n=r.ReadByte();n>0;n--)
-                s.OnDeck.Add(new Loose{Kind=(MarketFish)r.ReadByte(),Spot=new V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle())});
+                s.OnDeck.Add(new Loose{Kind=(MarketFish)r.ReadByte(),Mark=new FishMark(r.ReadUInt16()),Spot=new V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle())});
             return s;
         }
     }
@@ -121,7 +143,7 @@ namespace Minnow
             }
             if(s.Phase==HaulPhase.Pocket && s.Pocket>0)
             {
-                if(s.RoomMackerel+s.RoomHerring==0){drop=HaulAct.Open;return "No boxes left     G  Let the last fish go"+tray;}
+                if(s.RoomBig+s.RoomHerring==0){drop=HaulAct.Open;return "No boxes left     G  Let the last fish go"+tray;}
                 use=HaulAct.Scoop;return $"E  Scoop fish     {s.Pocket} in the pocket"+tray;
             }
             return take==HaulAct.None?null:"R  Take fish from the well";
@@ -142,7 +164,7 @@ namespace Minnow
             if(s.Phase>=HaulPhase.Pursing && s.Phase<=HaulPhase.Gathering && (steers || n.Job==NetJob.Skipper && n.Throttle>.05f))
                 return n.Throttle>.05f?"Put the engine in neutral":"Stay still while the net comes in";
             string take=n.Drive==NetDrive.Stopped?"Reset the winch, left rear corner":"Take the winch, left rear corner";
-            bool fits=s.Mackerel>0 && s.RoomMackerel>0 || s.Herring>0 && s.RoomHerring>0; // Some fish in the well still have a box to go in.
+            bool fits=s.Big>0 && s.RoomBig>0 || s.Herring>0 && s.RoomHerring>0; // Some fish in the well still have a box to go in.
             const string wheel="Someone must take the wheel";
             if(solo && (!alone || !n.Steered || n.Job==NetJob.Skipper) && (s.Phase==HaulPhase.Ready && !fits || s.Phase==HaulPhase.Setting && !n.Ready))
                 return alone?"Alone? Draw a path at the chart table":"Needs two: one steers, one hauls";
@@ -174,7 +196,7 @@ namespace Minnow
                     if(steers)return "Stay still while they scoop";
                     if(winch)return "E  Leave the winch to scoop fish";
                     if(s.Scoop>0 && s.InWell+s.Scoop<=NetHaul.WellFish)return "Tip the scoop when it is steady";
-                    if(s.Scoop==0 && s.RoomMackerel+s.RoomHerring==0)return "No boxes left. Let the last fish go";
+                    if(s.Scoop==0 && s.RoomBig+s.RoomHerring==0)return "No boxes left. Let the last fish go";
                     if(s.Scoop==0 && s.InWell+NetHaul.ScoopFish<=NetHaul.WellFish)return $"Scoop fish at the well, {s.Pocket} left";
                     return "Take fish from the well to the ice"; // With no box for them, the chest is also where they go over the side.
             }

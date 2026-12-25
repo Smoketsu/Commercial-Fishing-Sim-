@@ -132,13 +132,16 @@ def unwrap(body, size):
         area[f] = abs((a[:, 0] * b[:, 1] - b[:, 0] * a[:, 1]).sum()) / 2
     middle = np.array([flat[c].mean(0) for c in corners])    # texture centre of each face
     todo, pieces = groups(flat_edges), []                    # pieces to test, pieces compact enough to pack
+    longest = .5 * math.sqrt((area * share ** 2).sum())      # a longer strip, such as a ship's rail, would shrink everything else
     while todo:
         piece = todo.pop()
         outline = flat[np.concatenate([corners[f] for f in piece])]
         axes = np.linalg.svd(outline - outline.mean(0), full_matrices=False)[2]        # its long and short directions
         along = middle[piece] @ axes[0]
-        if area[piece].sum() < .3 * np.prod(np.ptp(outline @ axes.T, axis=0)) and np.ptp(along) > 1e-6:
-            half = along <= (along.max() + along.min()) / 2  # mostly empty box: cut it across the middle
+        scale = np.average(share[piece], weights=metres[piece] + 1e-12)
+        sparse = area[piece].sum() < .3 * np.prod(np.ptp(outline @ axes.T, axis=0))
+        if (sparse or np.ptp(outline @ axes[0]) * scale > longest) and np.ptp(along) > 1e-6:
+            half = along <= (along.max() + along.min()) / 2  # mostly empty or very long: cut it across the middle
             todo += [piece[half], piece[~half]]
         else:
             pieces.append(piece)
@@ -156,6 +159,139 @@ def unwrap(body, size):
         raise ValueError("the texture layout does not fit")
     return float(sum(abs((flat[c][:, 0] * np.roll(flat[c][:, 1], 1) - np.roll(flat[c][:, 0], 1) * flat[c][:, 1]).sum())
                      for c in corners) / 2)
+
+
+def apart(body, gap=.0015):
+    """Lift one of two pieces that share a surface. Left alone, that surface bakes black and flickers in the game.
+
+    body: the joined model. gap: how far the smaller piece is lifted, metres. Returns the number of lifted flat sides.
+    """
+    import numpy as np
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    mesh, lifted = body.data, 0
+    spot = [tuple(round(c * 1e5) for c in v.co) for v in mesh.vertices]      # place of each point, so that split edges still join
+    owners = {}                                              # edge as two places: the faces along it
+    for face in mesh.polygons:
+        ring = [spot[i] for i in face.vertices]
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            owners.setdefault((min(a, b), max(a, b)), []).append(face.index)
+    piece = list(range(len(mesh.polygons)))                  # face: a face that stands for its whole loose piece
+
+    def root(i):
+        while piece[i] != i:
+            piece[i] = i = piece[piece[i]]
+        return i
+    for faces in owners.values():
+        for other in faces[1:]:
+            piece[root(other)] = root(faces[0])
+    piece = [root(i) for i in range(len(piece))]
+    area, members = {}, {}                                   # per loose piece: its surface, and its points
+    for face in mesh.polygons:
+        area[piece[face.index]] = area.get(piece[face.index], 0) + face.area
+        members.setdefault(piece[face.index], set()).update(face.vertices)
+    pick = np.random.default_rng(1)                          # same places every time
+    for _ in range(3):                                       # three pieces on one surface need more than one round
+        tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [f.vertices[:] for f in mesh.polygons])
+        lift = {}                                            # (piece, direction, height of the plane): which way
+        for face in mesh.polygons:
+            corners, up, mine = [mesh.vertices[i].co for i in face.vertices], face.normal.copy(), piece[face.index]
+            for share in pick.dirichlet([1] * len(corners), min(60, 3 + int(face.area / .0004))):  # one place per 4 cm2
+                at = sum((c * float(s) for c, s in zip(corners, share)), Vector())
+                theirs = [piece[g] for _, n, g, _ in tree.find_nearest_range(at, .0005) if piece[g] != mine and n.dot(up) > .99]
+                # Only the smaller piece moves, and only where the surface can be seen.
+                if any((area[mine], mine) < (area[g], g) for g in theirs) and not tree.ray_cast(at + up * .0008, up, .03)[0]:
+                    lift[mine, tuple(round(c, 2) for c in up), round(at.dot(up), 3)] = up
+                    break
+        if not lift:
+            break
+        moved = set()                                        # (point, direction) already lifted in this round
+        for (mine, way, height), up in lift.items():
+            for i in members[mine]:
+                if (i, way) not in moved and abs(mesh.vertices[i].co.dot(up) - height) < .0011:
+                    moved.add((i, way))
+                    mesh.vertices[i].co += up * gap
+        lifted += len(lift)
+        mesh.update()
+    return lifted
+
+
+def seen(body, eyes, tree=None):
+    """How well each face of body can be seen from where people look at it, 0 (never) to 1.
+
+    A ship section has more hidden plating than visible, and it takes the same share of the texture.
+    eyes: boxes (low corner, high corner, value) in metres in which an eye can be. value: 1 for a normal
+    look, less for a side that is hardly looked at, such as the bottom of a hull.
+    tree: everything that can stand in the way, when that is more than body itself.
+    """
+    import numpy as np
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    mesh = body.data
+    tree = tree or BVHTree.FromPolygons([v.co for v in mesh.vertices], [f.vertices[:] for f in mesh.polygons])
+    pick, spots = np.random.default_rng(2), []               # same places every time; (eye, value), best value first
+    for low, high, value in sorted(eyes, key=lambda e: -e[2]):
+        spots += [(Vector(at), value) for at in pick.uniform(low, high, (220, 3)).tolist()]
+    result = np.zeros(len(mesh.polygons), np.float32)
+    for face in mesh.polygons:
+        corners, up = [mesh.vertices[i].co for i in face.vertices], face.normal
+        places = [sum((c * s for c, s in zip(corners, w)), Vector()) + up * .0005
+                  for w in pick.dirichlet([1] * len(corners), min(12, 3 + int(face.area / .05))).tolist()]
+        shift = int(pick.integers(len(places)))              # each eye tries one place, each place gets its turn
+        for n, (eye, value) in enumerate(spots):
+            at = places[(n + shift) % len(places)]
+            way = eye - at
+            if way.dot(up) > 0 and not tree.ray_cast(at, way, way.length)[0]:
+                result[face.index] = value
+                break
+    # The other way round: many looks around from every box. They also find narrow faces that the few places above missed.
+    ends = np.array([v.co for v in mesh.vertices])
+    for low, high, value in eyes:
+        for eye, aim in zip(pick.uniform(low, high, (60000, 3)), pick.uniform(ends.min(0), ends.max(0), (60000, 3))):
+            eye, way = Vector(eye.tolist()), Vector((aim - eye).tolist())
+            _, up, index, _ = tree.ray_cast(eye, way)
+            if index is not None and index < len(result) and up.dot(way) < 0 and result[index] < value:
+                result[index] = value
+    return result
+
+
+def bounds(body):
+    """The lowest and the highest corner of body, in metres."""
+    import numpy as np
+    from mathutils import Vector
+    points = np.empty(len(body.data.vertices) * 3, dtype=np.float32)
+    body.data.vertices.foreach_get("co", points)
+    points = points.reshape(-1, 3)
+    return Vector(points.min(0).tolist()), Vector(points.max(0).tolist())
+
+
+def drop_hidden(body, eyes):
+    """Delete the faces nobody can see, and give the ones that are hardly seen less of the texture. eyes: see seen().
+
+    A hidden face that touches a visible one stays, with little texture, so no gap opens at an edge.
+    Returns the hidden surface that was taken away, in square metres.
+    """
+    import bmesh
+    import numpy as np
+    mesh, value = body.data, seen(body, eyes)
+    spot = [tuple(round(c * 1e4) for c in v.co) for v in mesh.vertices]      # place of each point, so that split edges still join
+    shown = {spot[i] for f in mesh.polygons if value[f.index] for i in f.vertices}
+    keep = np.array([value[f.index] > 0 or any(spot[i] in shown for i in f.vertices) for f in mesh.polygons])
+    wish = np.zeros(len(mesh.polygons), np.float32)
+    if "detail" in mesh.attributes:
+        mesh.attributes["detail"].data.foreach_get("value", wish)
+    else:
+        mesh.attributes.new("detail", "FLOAT", "FACE")
+    wish = np.maximum(np.where(wish > 0, wish, 1) * value, .1)
+    mesh.attributes["detail"].data.foreach_set("value", wish)
+    gone = float(sum(f.area for f in mesh.polygons if not keep[f.index]))
+    work = bmesh.new()
+    work.from_mesh(mesh)
+    work.faces.ensure_lookup_table()
+    bmesh.ops.delete(work, geom=[work.faces[i] for i in np.flatnonzero(~keep)], context="FACES")
+    work.to_mesh(mesh)
+    work.free()
+    return gone
 
 
 def bake(body, size):
@@ -188,9 +324,12 @@ def bake(body, size):
                     value = source.default_value
                     glow.inputs["Color"].default_value = tuple(value) if socket == "Base Color" else (value,) * 3 + (1,)
                 tree.links.new(glow.outputs[0], output.inputs["Surface"])
+            elif name == "AO":                               # shade depends on the shape alone: a plain material is many times faster
+                glow = tree.nodes.new("ShaderNodeBsdfDiffuse")
+                tree.links.new(glow.outputs[0], output.inputs["Surface"])
             undo.append((tree, shader, output, target, glow))
-        # One sample per pixel keeps paint edges crisp. More made a full 4096 texture take over 15 minutes.
-        scene.cycles.samples = 64 if name == "AO" else 1
+        # Four samples keep thin lines, such as rust runs, from breaking into dashes. On a full 4096 texture they take over 15 minutes.
+        scene.cycles.samples = 64 if name == "AO" else 4 if size <= 2048 else 1
         bpy.ops.object.bake(type="EMIT" if socket else name.upper(), margin=8)
         pixels = np.empty(side * side * 4, dtype=np.float32)
         image.pixels.foreach_get(pixels)
@@ -320,7 +459,8 @@ def main(script, folder, name, budget, size):
     source = script.read_text(encoding="utf-8")
     check(source)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    exec(compile(source, script.name, "exec"), {"__name__": "__main__"})
+    told = {"__name__": "__main__"}                           # the script's own names; EYES is read below
+    exec(compile(source, script.name, "exec"), told)
 
     scene = bpy.context.scene
     if bpy.context.object and bpy.context.object.mode != "OBJECT":
@@ -365,13 +505,16 @@ def main(script, folder, name, budget, size):
     tris = len(body.data.loop_triangles)
     if tris > budget:
         raise ValueError(f"{tris} triangles is over the budget of {budget}")
-    points = np.empty(len(body.data.vertices) * 3, dtype=np.float32)
-    body.data.vertices.foreach_get("co", points)
-    points = points.reshape(-1, 3)
-    low, high = Vector(points.min(0).tolist()), Vector(points.max(0).tolist())  # bounds in metres
+    low, high = bounds(body)
     if not all(map(math.isfinite, (*low, *high))) or (high - low).length < .001:
         raise ValueError("the geometry has no usable size")
 
+    print("Pieces lifted off a shared surface:", apart(body))
+    if told.get("EYES"):                                     # a script may say from where its model is looked at
+        print("Hidden surface taken away: %.0f m2" % drop_hidden(body, told["EYES"]))
+        body.data.calc_loop_triangles()
+        tris = len(body.data.loop_triangles)
+        low, high = bounds(body)
     used = unwrap(body, size)
 
     scene.render.engine, scene.cycles.device = "CYCLES", "CPU"

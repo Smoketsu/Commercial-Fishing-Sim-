@@ -29,6 +29,9 @@ namespace Minnow
         public float Pace=Slow;          // Speed when not Fast, metres per second. A tutorial tows and pays out line slower.
         public bool Still;               // Keep still here until told otherwise. Set by a tutorial.
         public V? Beside;                // A buoy to bring alongside the longline's roller, world metres. Null for none. Set by a tutorial.
+        public V? Chase;                 // A hooked fish to follow, world metres. Null for none. Set by a tutorial.
+        public float Side;               // Degrees off the bow to keep that fish, below 0 to port, so its line stays clear of the hull.
+        const float Apart=18;            // She comes this close to it, metres.
         bool away;                       // Sailing on to make room, because the buoy is inside her turning circle.
         public bool Fast;                // Travel at Quick. Bends, the net and land ahead still slow her down.
         public float Done {get;private set;}     // How far along the path the boat has come, metres.
@@ -140,6 +143,12 @@ namespace Minnow
                 turn=away?0:Math.Clamp(off*3.2f,-1,1);
                 want=away || range>20?Slow:range>8?1.4f:.6f;
             }
+            else if(Chase!=null)
+            {
+                V to=Fishery.Flat(Chase.Value)-boat; // From the boat to the fish.
+                turn=Math.Clamp(Danger.Delta(Soundings.Bearing(to)-Side,f.Heading)*.045f-f.Angular.Y*1.6f,-1,1);
+                want=Math.Clamp((to.Length()-Apart)*.3f,0,Pace);
+            }
             else if(over && wet)turn=Circle(speed,f); // The path is done and the net is going out. Ring to port.
             else
             {
@@ -183,7 +192,7 @@ namespace Minnow
 
         // What the crew reads while she steers herself.
         public string Status(NetGear net)=>Holding?(net!=null && net.MarkerReady?"Autopilot · Marker alongside, hook it":"Autopilot · Holding still for the net"):
-            Still?"Autopilot · Holding still":
+            Still?"Autopilot · Holding still":Chase!=null?"Autopilot · Following the fish":
             Returning || Beside!=null?"Autopilot · Going back to the marker":
             Waiting?"Autopilot · Holding still, pay out more net":
             Left<3 && netted?"Autopilot · Circling the fish":$"Autopilot · {Left:F0} m to go";
@@ -223,10 +232,10 @@ namespace Minnow
         public Autopilot Path {get;private set;}       // The path being followed, or null. Host only.
         public PathEnd PathOver {get;private set;}     // Why the last one ended.
         public int PathOverFor {get;private set;}      // Ticks since then.
-        // Exactly one person in the crew. One in the water still counts, so nobody aboard is left watching an autopilot.
+        // Exactly one person in the crew, not counting the hired deckhand. One in the water still counts, so nobody aboard is left watching an autopilot.
         public bool Solo
         {
-            get{int n=0;foreach(var s in Crew)if(s.Id!=0)n++;return n==1;}
+            get{int n=0;foreach(var s in Crew)if(s.Player)n++;return n==1;}
         }
         // Ends the path. The throttle and the wheel go to zero unless the player took the helm.
         public void DropPath(PathEnd why)
@@ -261,7 +270,7 @@ namespace Minnow
                 if(Pilot!=0){Blocked=false;if(PathOver is PathEnd.Land or PathEnd.Stuck)PathOver=PathEnd.None;} // She has a hand at the wheel again.
                 return;
             }
-            int me=Array.FindIndex(Crew,s=>s.Id!=0); // The one player's crew slot.
+            int me=Array.FindIndex(Crew,s=>s.Player); // The one player's crew slot.
             if(!Solo){DropPath(PathEnd.Crew);return;}
             if(Danger.Wet(Crew[me].Mode) || Crew[me].Mode==Mode.Ghost){DropPath(PathEnd.Overboard);return;}
             if(Risk.End!=Loss.None || Tug.Stage==TowStage.Tying || Tug.Stage==TowStage.Towing){DropPath(PathEnd.Stopped);return;}

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using V=System.Numerics.Vector3;
@@ -131,7 +132,7 @@ namespace Minnow
         NetSight Sight(HaulState s)
         {
             int seat=LineSeat(),crew=0,living=0; // seat: this player's crew slot from 1, or 0. crew: players aboard, counted as Watch.Solo does. living: those who are not ghosts.
-            for(int i=0;i<6;i++){var c=latest.At(i);if(c.Id==0)continue;crew++;if(c.Mode!=Mode.Ghost)living++;}
+            for(int i=0;i<6;i++){var c=latest.At(i);if(!c.Player)continue;crew++;if(c.Mode!=Mode.Ghost)living++;}
             bool auto=net.IsServer && sim.Path!=null; // The autopilot steers. Only a lone host has one.
             var n=new NetSight{Job=latest.Pilot==Me && !auto?NetJob.Skipper:AtNetControl?NetJob.Winch:NetJob.Deck,Held=seat==0?0:s.Held[seat-1],
                 HeldKind=seat==0?default:s.HeldKind[seat-1],Crew=crew,Living=living,Steered=latest.Pilot!=0 || auto || Teaching,Stuck=WinchHeld,Manned=netNow.Owner!=0,Drive=netNow.Drive,Load=netNow.Load,Metres=netNow.Length,Throttle=Mathf.Abs(latest.Throttle),
@@ -153,9 +154,14 @@ namespace Minnow
             if(known && (!TipHidden || s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare) && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (AtNetControl || LineHandsFree(self))))Row(HaulGuide.Step(s,Sight(s)),
                 s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass,DeckIcon.Net);
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
-            if(summary && s.IcedMackerel+s.IcedHerring>0) // A count, only while Tab is held.
-                Row($"Iced  {s.IcedMackerel} mackerel  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
-            if(s.Phase==HaulPhase.Ready && HerringGround.All.Length>0)
+            if(summary && s.IcedBig+s.IcedHerring>0) // A count, only while Tab is held.
+                Row($"Iced  {s.IcedBig} {MenuWords.Fish(NetHaul.Large).ToLowerInvariant()}  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
+            if(s.Phase==HaulPhase.Ready && board?.Contract.Fish==MarketFish.Salmon && Region.Water is SoundingMap)
+            {
+                var at=latest.Hull.Origin;var spot=SalmonRun.Spots.OrderBy(p=>Inlet.Range(at,p.Point)).First(); // Closest charted place on the salmon's way.
+                Row($"Salmon   {spot.Name}   {Inlet.Range(at,spot.Point):F0} m   {Soundings.Bearing(spot.Point-at):000}°",seaGlass,DeckIcon.Fish);
+            }
+            else if(s.Phase==HaulPhase.Ready && HerringGround.All.Length>0)
             {
                 var at=latest.Hull.Origin;var g=HerringGround.All[HerringGround.Nearest(at)]; // Closest charted herring ground.
                 float range=Inlet.Range(at,g.Point);
@@ -176,7 +182,7 @@ namespace Minnow
         }
         void HaulSounds(HaulState s)
         {
-            int iced=s.IcedMackerel+s.IcedHerring; // Fish iced so far this trip.
+            int iced=s.IcedBig+s.IcedHerring; // Fish iced so far this trip.
             if(s.Phase!=heardPhase)
             {
                 if(s.Phase==HaulPhase.Pursing)Spot("Latch",NetGear.Roller,.8f,Bus.Gear,"Marker hooked");

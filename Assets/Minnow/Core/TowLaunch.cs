@@ -37,7 +37,7 @@ namespace Minnow
         public V Cleat=>Stern!=0?Deck.Pick(new V(0,.45f,-5.7f),new V(0,.9f,-9),new V(0,.9f,-16.7f)):Recovery.Bow;
         // Where the pull acts on the hull, deck metres. Level with the Northbound's middle of mass, because at her high cleat it capsizes her.
         public V Grip=>new V(Cleat.X,Deck.Pick(Cleat.Y,Cleat.Y,-1.1f),Cleat.Z);
-        public V Stand=>Stern!=0?Deck.Pick(new V(0,0,-5),new V(0,0,-8.4f),new V(0,0,-16)):Deck.Pick(new V(0,.82f,5.9f),new V(0,1.43f,8.6f),new V(0,NorthboundHull.Fore,15.4f));
+        public V Stand=>Stern!=0?Deck.Pick(new V(0,0,-5),new V(0,0,-8.4f),new V(0,0,-16)):Deck.Pick(new V(0,.82f,5.9f),new V(0,1.43f,8.6f),new V(0,NorthboundHull.Fore,16.15f)); // Hers lies between the foredeck hatch and the stem, a quarter metre abaft the cleat.
         // Turns a point aboard the launch into world metres, without her roll and heave.
         public V World(V p)=>Point+Soundings.Unit(Heading)*p.Z+Soundings.Unit(Heading+90)*p.X+V.UnitY*p.Y;
         public V Bitt=>World(Recovery.Bitt);     // Where the line is made fast on the launch.

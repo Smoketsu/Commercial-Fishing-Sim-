@@ -22,7 +22,7 @@ namespace Minnow
         float cutUntil;               // Unscaled time in seconds until which the cut keys stay armed.
 
         // The kit fitted to Tin Minnow's port rail, as this player knows it.
-        RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice?RailKit.Longline:squidPractice?RailKit.Squid:Fitting(board,board?.Rail??RailKit.None);
+        RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice?RailKit.Longline:squidPractice?RailKit.Squid:tunaPractice?RailKit.Tuna:Fitting(board,board?.Rail??RailKit.None);
         // choice: the captain's pick, used only when the company owns both kits. Neither kit fits a bigger boat.
         static RailKit Fitting(Company b,RailKit choice)=>b?.Trade!=null && b.Stage==TripStage.Sailing ? b.Trade.Fit(choice) : RailKit.None;
         Set Rope=>Rigged==RailKit.Longline && lineSeen.Sea==latest.Epoch ? lineSeen.Line : null;
@@ -51,16 +51,16 @@ namespace Minnow
         // boat: the boat to practise with. Drum means that she is a bigger one with her own gear.
         void ConfigureRig(RailKit rig,bool catching,Boat boat=Boat.TinMinnow)
         {
-            RemoveNet();RemoveLine();RemoveSquid();RemoveHeron();RemoveIce();
+            RemoveNet();RemoveLine();RemoveSquid();RemoveTuna();RemoveHeron();RemoveIce();
             practiceBoat=boat;
             FitBoat(BoatFor(company?.Book,railChoice));
             sim.Reset(); // Clears a port test weight left by an earlier session, which would block the kit.
             net.NetworkConfig.ProtocolVersion=rig switch{
-                RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,RailKit.Squid=>SquidPracticeProtocol,
+                RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,RailKit.Squid=>SquidPracticeProtocol,RailKit.Tuna=>TunaPracticeProtocol,
                 RailKit.Drum=>boat==Boat.Northbound?NorthboundPracticeProtocol:HeronPracticeProtocol,_=>testRequest?TestProtocol:Protocol};
             StartIce();
-            netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;squidPractice=rig==RailKit.Squid;
-            sim.FitNet(netPractice,catching);sim.FitLine(linePractice);sim.FitSquid(squidPractice);
+            netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;squidPractice=rig==RailKit.Squid;tunaPractice=rig==RailKit.Tuna;
+            sim.FitNet(netPractice,catching);sim.FitLine(linePractice);sim.FitSquid(squidPractice);sim.FitTuna(tunaPractice);
         }
 
         // Host, before the crew and stock clocks move on. Puts finished boxes in the company's books.
@@ -267,6 +267,25 @@ namespace Minnow
             if(s.Phase>=EndPhase.FloatA && !(s.Cut && !s.FromB))Mark(s.A,"First");
             if(s.Phase==EndPhase.Complete && !(s.Cut && s.FromB))Mark(s.B,"Second");
         }
+        // Lays this player's hands on the marker or the fish of the longline that they carry. False when they carry none. eye: the camera, in world metres.
+        bool KitHands(Vector3 eye)
+        {
+            if(lineKitView==null || !lineKitView.Held)return false;
+            var body=Quaternion.LookRotation(Vector3.Cross(eyes.transform.right,view.hull.up),view.hull.up); // The arms face the way the player looks, level with the deck.
+            armRenderer.transform.SetPositionAndRotation(eye,body);
+            System.Numerics.Vector3 Own(Vector3 world)=>(Quaternion.Inverse(body)*world).N(); // A world direction in the frame of the arms.
+            oilskins.Begin();
+            for(int h=0;h<2;h++)                                // Left, right.
+            {
+                int side=h==0?-1:1;
+                var hand=SeaMotion.Palm.Round(side,Own(lineKitView.Grips[h]-eye),Own(lineKitView.Fingers[h]),Own(lineKitView.Thumbs[h]));
+                if(lineKitView.Flat)hand=new SeaMotion.Palm(hand.Wrist,hand.Forward,hand.Up,.3f); // Open under a fish. .3: how far the fingers curl.
+                var elbow=SeaMotion.Bend(side,hand.Wrist,0,out var shoulder);
+                oilskins.Arm(side,shoulder,elbow,hand);
+            }
+            oilskins.FinishPair();ShowOwnArms();
+            return true;
+        }
         void ShowLine()
         {
             if(PortKit==RailKit.Longline){ShowPortLine();return;}
@@ -274,13 +293,6 @@ namespace Minnow
             if(s==null || latest.DayClock<0 || latest.RecoveryClock.Active){lineKitView?.Hide();return;}
             if(lineKitView==null)lineKitView=new LineKitView(view);
             lineKitView.Show(lineSeen,display,Me,eyes.transform,Level(Bus.Gear));
-            if(s.Handler!=0 && display.At(s.Handler-1).Id!=Me)
-            {
-                // Crewmate's hands on the marker's pole. Your own would fill the view.
-                // grip: its world position. pole: along the pole.
-                Vector3 grip=view.hull.TransformPoint(s.GripPoint(s.Handler).U()),pole=view.hull.up*.12f;
-                view.ReachRod(s.Handler-1,grip+pole,grip+pole*3);
-            }
             if(s.Driver==0)return;
             var hand=display.At(s.Driver-1); // Whoever is running the hauler.
             if(hand.Id==0 || hand.Mode!=Mode.Deck)return;

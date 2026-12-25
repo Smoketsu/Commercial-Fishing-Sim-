@@ -200,7 +200,7 @@ namespace Minnow
             {
                 if(Trawl.On)Trawl.Land(grounds,clock);else Land(grounds,clock);
             }
-            Trawl.Step(Plant,lot=>{lot.Id=++lastLot;raw.Add(lot);Plant.Raw++;Plant.Made++;Plant.Revision++;});
+            Trawl.Step(Plant,lot=>{lot.Id=++lastLot;raw.Add(lot);Plant.Raw++;Plant.Made++;Plant.Revision++;},clock);
             var table=Trawl.Table;
             if(table.Clean){table.Clear();sorted.Add(Take(raw));Plant.Raw--;Plant.Sorted++;Plant.Revision++;}
             if(!table.Busy && raw.Count>0 && raw[0].Kind==ShrimpGround.Kind)
@@ -208,6 +208,10 @@ namespace Minnow
                 table.Load(Count(raw[0].Fish),raw[0].Crabs,raw[0].Strays,raw[0].Id);Plant.Revision++;
             }
             Trawl.ShrimpNext=(sorted.Count>0?sorted[0].Kind:iced.Count>0?iced[0].Kind:default)==ShrimpGround.Kind;
+            var front=raw.Count>0?raw[0]:sorted.Count>0?sorted[0]:iced.Count>0?iced[0]:default; // The box HeronView shows on the benches.
+            Trawl.BenchKind=(MarketFish)(byte)front.Kind;Trawl.Bench.Clear();
+            for(int n=0;n<32;n++)
+                if((front.Fish&(1u<<n))!=0)Trawl.Bench.Add(new FishMark(FishMark.Roll(front.School,n),FishMark.FreshAt(front.Air,front.Ice,clock)));
             HeronHull.Bagged=Trawl.Landed;
             int next=0; // Crates falling from racks this tick took free places in the same order as the racks.
             for(int b=0;b<12;b++)
@@ -268,7 +272,7 @@ namespace Minnow
     // of about 450 bytes, up to 900 with a full bag of fish on deck. Every packet is complete, so a lost one needs no repair.
     public sealed class ShipPacket
     {
-        const byte layout=147;                        // Raise when the fields below or in HeronTrawl.Write change.
+        const byte layout=148;                        // Raise when the fields below or in HeronTrawl.Write change.
         public HeronWatch Plant {get;private set;}    // Null until the first packet.
         public int Epoch {get;private set;}=-1;       // Trial the packet belongs to, the same number as Snapshot.Epoch.
         public int InRing,Aboard,Booked,SchoolRange,SchoolBearing; // Same meaning as in HeronShip.
@@ -405,7 +409,7 @@ namespace Minnow
             if(Ship==null || i<0 || id==0)return false;
             ref var s=ref Crew[i];
             bool crate=s.Hands>=HandPose.Crate; // Or a pusher.
-            if(s.Mode!=Mode.Deck || s.Partner!=0 || s.Patch!=0 && job!=Chore.Ladder && job!=Chore.Escape && job!=Chore.Power ||
+            if(s.Hands==HandPose.Gnome || s.Mode!=Mode.Deck || s.Partner!=0 || s.Patch!=0 && job!=Chore.Ladder && job!=Chore.Escape && job!=Chore.Power ||
                 !crate && !CrewRules.Available(s,Box.Owner,Line.User))return false;
             Ship.Mirror(Crew,null,hull,Box.Owner,Line.User);
             if(!Ship.Use(i,click,job,alt,Grounds,hull,Fishing.Hold.Clock))return false;

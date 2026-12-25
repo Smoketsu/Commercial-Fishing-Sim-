@@ -53,7 +53,9 @@ namespace Minnow
             Draw();
             Assert.That(gear.fish.gameObject.activeSelf && !gear.trace.gameObject.activeSelf,Is.True);
             var centre=gear.fish.TransformPoint(Vector3.back*.19f);
-            Assert.That(Vector3.Distance(centre,v.hull.TransformPoint(Deck.Casting(0).U())),Is.LessThan(.001f));
+            float whole=gear.fish.localScale.x;                                    // Length of the drawn fish against a usual mackerel's.
+            var lies=Deck.Casting(0).U()+Vector3.up*(.049f*(whole-1));             // Where its middle lies, deck metres. A thicker fish lies higher, see FishView.DrawCatch.
+            Assert.That(Vector3.Distance(centre,v.hull.TransformPoint(lies)),Is.LessThan(.001f),"a loose fish lies on the deck");
             sample.Fishing.A.Phase=RodPhase.Held;
             sample.Fishing.A.Owner=sample.A.Id;
             Draw();
@@ -194,9 +196,13 @@ namespace Minnow
                 }
                 Assert.That(rod.grip.GetComponent<MeshFilter>().sharedMesh,
                     Is.EqualTo(v.fish.rods[0].grip.GetComponent<MeshFilter>().sharedMesh));
-                var gear=rod.grip.GetComponent<MeshRenderer>().sharedMaterial;
+                var gear=rod.bob.GetComponent<MeshRenderer>().sharedMaterial; // The float still wears the shared colours.
                 Assert.That(gear.GetTexture("_BaseColorMap").width,Is.EqualTo(256));
                 Assert.That(gear.GetTexture("_MaskMap").width,Is.EqualTo(256));
+                Assert.That(Vector3.Distance(rod.crank.localPosition,RodMotion.Axle.U()),Is.LessThan(.001f));
+                Assert.That(Vector3.Distance(rod.spool.localPosition,RodMotion.Drum.U()),Is.LessThan(.001f));
+                for(int k=0;k<rod.blank.Length;k++)
+                    Assert.That(Vector3.Distance(rod.blank[k].localPosition,Vector3.forward*(k==0?RodMotion.Fore:RodMotion.Section)),Is.LessThan(.001f),"rod length "+k);
                 Assert.That(rod.crank.parent,Is.EqualTo(rod.grip));
                 Assert.That(rod.spool.parent,Is.EqualTo(rod.grip));
                 Assert.That(rod.rear.parent,Is.EqualTo(rod.fish));
@@ -267,6 +273,8 @@ namespace Minnow
                 if(crewAtlas) Assert.That(image,Is.EqualTo(crewAtlas),group);
                 crewAtlas=image;
             }
+            foreach(string prop in new[]{"Coffee mug","Coffee","Vacuum flask"})
+                Assert.That(v.hull.Find(prop),Is.Not.Null,"Regenerate Sea Trial for the loose "+prop+".");
             Assert.That(Vector3.Distance(v.hatch.localPosition,Deck.Hatch.U()),Is.LessThan(.001f));
             Assert.That(v.hull.GetComponentsInChildren<Collider>(true),Is.Empty,
                 "The presentation hull must not push crew or affect buoyancy.");
@@ -460,11 +468,21 @@ namespace Minnow
             Assert.That(trial.Ledger.Online,Is.EqualTo(1));
             Assert.That(trial.Ledger.Cash,Is.EqualTo(200));
             Assert.That(System.Numerics.Vector3.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(Boat.TinMinnow)),Is.LessThan(.05f));
-            trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=trial.Ledger.Revision});
+            trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=trial.Ledger.Revision-1}); // An order made before the last change to the books.
             yield return new WaitForSecondsRealtime(.3f);
-            Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier));
+            Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier),"an old order does not take her out");
             Assert.That(trial.harbor.GetComponent<BoxCollider>(),Is.Not.Null);
             Assert.That(trial.view.warps.Length,Is.EqualTo(2));
+            try // The same ropes serve every port. The Sounding's lines have no loop, and nothing of the last port's may stay.
+            {
+                foreach(var port in new[]{RegionId.GullInlet,RegionId.TheSounding,RegionId.GullInlet})
+                {
+                    Region.Use(port);trial.view.Mooring(true);
+                    float end=trial.view.warps[1].Find("Rope").GetComponent<MeshFilter>().sharedMesh.bounds.max.z-Harbor.Berth.Z; // Forward end of the bow line, metres past the berth.
+                    Assert.That(end>14.1f,Is.EqualTo(port==RegionId.GullInlet),port+" bow line ends at "+end);
+                }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
             Assert.That(trial.view.seams.Length,Is.EqualTo(2));
             Assert.That(trial.view.bilgeLevel,Is.Not.Null);
             Assert.That(trial.Drill(true),Is.False,"Company saves reject practice damage");
@@ -473,6 +491,13 @@ namespace Minnow
             Assert.That(trial.practiceBuoy.gameObject.activeInHierarchy,Is.False);
             Assert.That(trial.Latest.Fishing.Hold.Clock,Is.Zero);
             Assert.That(trial.Practice(false),Is.False);
+            // One player alone may sail, with a hired deckhand.
+            Assert.That(trial.Ledger.Alone,Is.True);
+            trial.PortRequest(1,new PortOrder{Action=PortAction.Depart,Revision=trial.Ledger.Revision});
+            yield return new WaitForSecondsRealtime(1);
+            Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Sailing),"one player can leave the pier");
+            Assert.That(trial.Ledger.Hired,Is.True,"a deckhand comes along");
+            Assert.That(trial.Latest.DayClock,Is.Positive,"the day has begun");
         }
 
         // Seed a throwaway unsigned flood receipt with the current host profile.

@@ -14,7 +14,8 @@ namespace Minnow
         readonly Dictionary<string,Transform> parts=new Dictionary<string,Transform>();
         readonly List<Mesh> meshes=new List<Mesh>();
         readonly Texture2D atlas;
-        readonly Material coating;
+        readonly Material coating;       // Worn paint, for everything but the instruments.
+        readonly Material glass,rim;     // The same atlas on the parts "glass" (dial faces) and "rim" (their metal rings).
         public Transform this[string part]=>parts[part];
         public EngineeringKit(Transform parent,string pack,Vector3 point,Quaternion attitude)
         {
@@ -29,6 +30,9 @@ namespace Minnow
             coating=new Material(Shader.Find("HDRP/Lit"));
             coating.SetTexture("_BaseColorMap",atlas);coating.SetColor("_BaseColor",Color.white);
             coating.SetFloat("_Metallic",.19f);coating.SetFloat("_Smoothness",.44f);
+            // Only plain numbers differ from the coating, so no new shader variant is needed in a build.
+            glass=new Material(coating);glass.SetFloat("_Metallic",0);glass.SetFloat("_Smoothness",.9f);
+            rim=new Material(coating);rim.SetFloat("_Metallic",.85f);rim.SetFloat("_Smoothness",.6f);
             Vector3 Read()=>new Vector3(input.ReadSingle(),input.ReadSingle(),-input.ReadSingle());
             for(int i=0;i<groups;i++)
             {
@@ -45,19 +49,27 @@ namespace Minnow
                 var mesh=new Mesh{name=pack+" / "+name,vertices=v,normals=n,uv=uv,triangles=ids};
                 mesh.RecalculateTangents();mesh.UploadMeshData(true);meshes.Add(mesh);
                 t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
-                t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=coating;
+                t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=name=="glass"?glass:name=="rim"?rim:coating;
             }
         }
         public void Show(string key,bool show)
         {
             var g=parts[key].gameObject;if(g.activeSelf!=show)g.SetActive(show);
         }
+        // Puts a detailed model in the place of a part, which takes the part's name. with: the model, or null to leave the part out.
+        // It stays where it stands now, and further calls for that name move it.
+        public void Swap(string key,Transform with)
+        {
+            Object.DestroyImmediate(parts[key].gameObject);parts.Remove(key); // At once, because copies of Root find parts by name.
+            if(!with)return;
+            with.SetParent(Root,true);with.name=key;parts.Add(key,with);
+        }
         public void Dial(string key,float value)=>parts[key].localRotation=Quaternion.Euler(0,0,120-240*Mathf.Clamp01(value));
         public void Dispose()
         {
             if(Root)Object.Destroy(Root.gameObject);
             foreach(var mesh in meshes)Object.Destroy(mesh);
-            Object.Destroy(atlas);Object.Destroy(coating);
+            Object.Destroy(atlas);Object.Destroy(coating);Object.Destroy(glass);Object.Destroy(rim);
         }
     }
 }

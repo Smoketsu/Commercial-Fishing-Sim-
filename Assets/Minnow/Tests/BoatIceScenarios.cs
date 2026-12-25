@@ -25,7 +25,7 @@ namespace Minnow
             while(open.Count>0)
             {
                 var (x,z)=open.Dequeue();V p=At(x,z);
-                if(!Deck.Supported(p) || Deck.Blocked(p,1.78f,0) || Deck.Floor(p)!=0)continue;
+                if(!Deck.Supported(p) || Deck.Blocked(p,1.78f,0) || MathF.Abs(Deck.Floor(p))>.01f)continue; // Main deck only. Unity rounds its height to 0.00000006.
                 spots.Add(p);
                 foreach(var (dx,dz) in new[]{(1,0),(-1,0),(0,1),(0,-1)})if(seen.Add((x+dx,z+dz)))open.Enqueue((x+dx,z+dz));
             }
@@ -267,6 +267,10 @@ namespace Minnow
             Check(IceGuide.Hint(s,default,-1,BoatIce.Rack).StartsWith("E  Take mallet") && IceGuide.Hint(s,default,-1,feet)==null,"Rack prompt");
             w.IceHands[0]=new IceHand{Has=true,Tool=Tool.Mallet,Since=255};
             Check(IceGuide.Hint(s,w.IceHands[0],port,feet).Contains("60 kg"),"Strike prompt");
+            // A tool's keys show wherever its owner stands, also beside something else that uses a key.
+            string Shown(Tool tool,string other)=>string.Join(", ",PromptLine.Middle(IceGuide.Hint(s,new IceHand{Has=true,Tool=tool},-1,feet,other)).Select(x=>x.Words));
+            Check(Shown(Tool.Mallet,"")=="Put down mallet" && Shown(Tool.Mallet,"E  Open ice chest")=="Put down mallet, Open ice chest","Mallet prompt");
+            Check(Shown(Tool.Pusher,null)=="Push ice overboard, Put down" && Shown(Tool.Pusher,"E  Open ice chest")=="Push ice overboard, Open ice chest","Pusher prompt");
             Check(w.WorkIce(1,IceAct.Strike,port,s.Revision[port])==Reply.Broke,"The prompt offered a strike the host refuses");
             w.Ice.Place(port,(int)(1000*BoatIce.Awash/-p.S));
             s=w.ShowIce(3,1);

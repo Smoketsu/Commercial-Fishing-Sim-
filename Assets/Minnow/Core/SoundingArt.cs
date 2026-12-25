@@ -71,6 +71,7 @@ namespace Minnow
 
         string group = Fixed;                     // Current mesh ownership.
         int triangles;                            // Emitted triangle count.
+        bool hidden;                              // Triangles are counted but not kept, where a detailed model stands.
 
         // e,n are chart coordinates, m.
         static V P(float e, float n) => SoundingWater.P(e, n);
@@ -230,6 +231,7 @@ namespace Minnow
             V cross = V.Cross(b - a, c - a); // Double area vector, square m.
             float length = cross.LengthSquared(); // Squared double area, m^4.
             if (length < 1e-13f) return;
+            if (hidden) { triangles++; return; }
 
             if (V.Dot(cross, outward) < 0)
             {
@@ -989,8 +991,10 @@ namespace Minnow
                     string s = H(id + level, 816) < .57f ? Blue : Grey;
                     // s is the plastic body finish.
                     if (!GearRoom(50)) return;
+                    hidden = stack == 3; // SoundingBuilder puts detailed ones here.
                     FishTote(p + Y * (.727f * level), axis, s, mode,
                              top && (col + row) % 2 == 0);
+                    hidden = false;
                 }
             }
         }
@@ -999,6 +1003,7 @@ namespace Minnow
         // d is the direction of the upper boards.
         void PalletStack(V p, int count, V d)
         {
+            hidden = true; // SoundingBuilder puts detailed ones here.
             V f = Left(d); // Across-board direction.
             for (int i = 0; i < count; i++) // i is a pallet level.
             {
@@ -1042,6 +1047,7 @@ namespace Minnow
                     }
                 }
             }
+            hidden = false;
         }
 
         // p is a stacked pallet foot, m. count is the number of pallets.
@@ -1232,19 +1238,6 @@ namespace Minnow
             MarineRod(Metal, end, end + d * .184f, .058f, 5);
         }
 
-        // p is the base, m. s is a drum finish.
-        void OilDrum(V p, string s)
-        {
-            Drum(s, p, .286f, .286f, .873f, 8);
-            for (int i = 0; i < 2; i++) // i is a rolled reinforcing hoop.
-            {
-                float h = .276f + i * .336f; // Hoop elevation, m.
-                Drum(Metal, p + Y * h, .298f, .298f, .027f, 8);
-            }
-            Drum(Black, p + Y * .875f + X * .128f,
-                 .037f, .037f, .024f, 5);
-        }
-
         // p is the forklift ground centre, m. d is the direction of the forks.
         void Forklift(V p, V d)
         {
@@ -1431,6 +1424,7 @@ namespace Minnow
             YardLamp(P(179.2f, 348.5f) + Y * Deck, X);
 
             // South-side lifting and sorting equipment.
+            hidden = true; // SoundingBuilder puts detailed ones here.
             Crane(P(163.4f, 285.32f) + Y * Deck);
             TimberHoist(P(148, 286.48f) + Y * Deck, YardAxis(.021f));
             HoseReel(P(181.46f, 286.09f) + Y * Deck, YardAxis(-.074f));
@@ -1438,6 +1432,7 @@ namespace Minnow
             // North-side loading, ice supply and vehicle access.
             FoldingCrane(P(189.9f, 314.63f) + Y * Deck,
                          YardAxis(PI - .054f), .946f);
+            hidden = false;
             IceShed(P(136.11f, 312.76f) + Y * Deck);
             Forklift(P(170.12f, 306.91f) + Y * Deck, YardAxis(.169f));
 
@@ -1469,10 +1464,8 @@ namespace Minnow
             PalletStack(P(142.39f, 314.42f) + Y * Deck, 2, YardAxis(-.023f));
             PalletStack(P(187.21f, 285.33f) + Y * Deck, 3, YardAxis(-.069f));
 
-            // Drums are grouped beside the service reel and away from the lane.
-            OilDrum(P(183.27f, 285.99f) + Y * Deck, Blue);
-            OilDrum(P(183.94f, 286.093f) + Y * Deck, Black);
-            OilDrum(P(183.53f, 286.674f) + Y * Deck, Grey);
+            // The detailed drums of SoundingBuilder stand here. Their old triangles still count, or everything drawn later would change.
+            triangles += 300;
 
             // Open sorting totes, ice and covered stacks by the two cranes.
             ToteGroup(152.04f, 313.78f, 4, 2, 9709, -.041f);
@@ -3981,6 +3974,8 @@ namespace Minnow
                           .017f);
             }
 
+            bool modelled = hidden; // The boat is a detailed model, which comes without lines.
+            hidden = false;
             for (int i = -1; i <= 1; i += 2) // i is a mooring line end.
             {
                 float t = i < 0 ? .143f : .812f; // Fairlead fraction.
@@ -3993,6 +3988,7 @@ namespace Minnow
                 MarineRod(Timber, a, low, .023f, 3);
                 MarineRod(Timber, low, c, .023f, 3);
             }
+            hidden = modelled;
         }
 
         // b is a commercial vessel.
@@ -4417,6 +4413,7 @@ namespace Minnow
         void DrawBoat(Boat b, int allowance)
         {
             boatEnd = triangles + allowance;
+            hidden = b.Close; // Detailed models of SoundingBuilder lie at the fish dock. Only their mooring lines are drawn.
             if (b.Commercial)
             {
                 Hull(b);
@@ -4428,6 +4425,7 @@ namespace Minnow
                 if (b.Type == Kind.Sail) SailGear(b);
                 else CabinGear(b);
             }
+            hidden = false;
         }
 
         // type is a vessel family. seed is a deterministic variation address.
@@ -4501,7 +4499,7 @@ namespace Minnow
                 // length is the original berth length, m.
                 float e = 150f + i % 3 * 20f; // Berth easting, m.
                 float n = side < 0 ? 283 : 317; // Dock northing, m.
-                V d = X * ((i == 0 || i == 4) ? -1 : 1); // Vessel heading.
+                V d = X * ((i == 1 || i == 4 || i == 5) ? 1 : -1); // Vessel heading, as the models lie.
                 Boat b = MakeBoat(types[i], seed, P(e, n), d, length, true);
                 // b is the proposed near-field vessel.
                 float clearance = .525f + .064f * H(seed, 462);

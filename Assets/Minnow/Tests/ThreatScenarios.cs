@@ -163,7 +163,7 @@ namespace Minnow
         {
             var b=SharkBoat();b.Script=new NetCrew();
             b.Until(()=>b.Script.Done,15000,"whole set worked with sharks");
-            int iced=b.Kit.Herring+b.Kit.Mackerel; // Fish that reached the ice.
+            int iced=b.Kit.Herring+b.Kit.Big; // Fish that reached the ice.
             Check(b.W.Threat.Stage==ThreatStage.Over && iced>=3 && iced<=b.W.Grounds.Captured && iced+b.W.Threat.Losses>=b.W.Grounds.Captured,
                 $"iced {iced}, lost {b.W.Threat.Losses}, caught {b.W.Grounds.Captured}");
             Console.WriteLine($"      Sharks: {iced} iced, {b.W.Threat.Losses} lost of {b.W.Grounds.Captured} caught");

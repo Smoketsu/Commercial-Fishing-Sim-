@@ -22,6 +22,15 @@ namespace Minnow
             raw=Harbor.Inside(f) || closing<=.25f ? -1:distance/closing+15;
             return (int)MathF.Ceiling(raw);
         }
+        // Seconds a straight run to the berth and docking would take, or 0 when already there. cruise: her planning speed in metres a second.
+        // Closing faster than that shortens it. A slow drift does not make it longer, because the crew can still use the engine.
+        public static float Home(Frame f,float cruise)
+        {
+            var offset=Harbor.Offset(f);
+            float distance=offset.Length();
+            float closing=V.Dot(offset,f.Velocity)/Math.Max(.1f,distance); // Metres a second toward the berth.
+            return Harbor.Inside(f)?0:distance/Math.Max(cruise,closing)+15;
+        }
         public static string SpeedText(Frame f,int rank)
         {
             float speed=Harbor.Speed(f),limit=Harbor.DockLimit(rank);

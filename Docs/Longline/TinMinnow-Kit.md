@@ -9,7 +9,7 @@ A crew of two or three can bait, set and haul an eight-hook line from Tin Minnow
 3. Choose **Minnow → 2 Build Windows test player**. Copy the same build to every PC.
 4. A company can buy the kit once it has cleared its first contract. No special build is needed.
 
-Host and guests must use the same build. The kit practice uses network version 359. Normal play uses 356 and the commercial test build 357. The net practice uses 358.
+Host and guests must use the same build. The kit practice uses network version 445. Normal play uses 442 and the commercial test build 443. The net practice uses 444.
 
 ## Practice trip
 
@@ -35,6 +35,23 @@ Host and guests must use the same build. The kit practice uses network version 3
 | G | Put down a fish, bait or marker. At the chest, throw back a fish with no box |
 | Shift + X, then Z, Shift + Z or Ctrl + Z | Cut the snagged hook, cut the line, or abandon the line |
 | Delete | Practice host only: hauler power off or on |
+
+## What is in your hands
+
+Whoever carries a marker or a fish has both hands on it, on their own screen and on everyone else's. The marker is carried like a staff: the float low in front, and the pole back past the right shoulder, so that its flag stays out of view. A fish lies on both palms. The hauler already had its own hands.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `Held`, `Flat` | LineKitView.cs | This player's hands are on a marker or a fish, and whether they lie flat under a fish |
+| `Grips`, `Fingers`, `Thumbs` | LineKitView.cs | The middle of this player's left and right hand, and the ways its fingers and thumb point |
+| `Hold(slot, mine, flat, facing, left, right, pole)` | LineKitView.cs | Lays both hands of a crew slot on what they carry. `pole`: along the marker's pole |
+| `Facing(who, eye)` | LineKitView.cs | The way someone looks, level with the deck |
+| `lean` = (.42, .8, -.43), `at`, `carried` | LineKitView.cs | The pole as its carrier sees it, the middle of the float, and how the marker is turned |
+| `under` = .068, .045 m | LineKitView.cs | From the middle of a cod or a halibut down to its lower side. The hands lie .03 m lower |
+| `KitHands(eye)`: `body`, `Own` | SeaTrial.Longline.cs | Draws this player's arms: the way they face, and a world direction as the arms see it |
+| `Hold(index, ...)` | ShipView.cs | Both hands of a crewmate round something. `HoldRope` uses it too |
+
+Still to see in Unity: the marker and both kinds of fish in your own hands and in a crewmate's, looking level and down, standing and crouched. The host throws the marker from its own place beside you, so it may jump by up to half a metre as it leaves your hands.
 
 ## Company trip
 

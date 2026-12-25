@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 namespace Minnow.Editor
 {
@@ -10,7 +11,7 @@ namespace Minnow.Editor
     {
         // Increment when the procedural artwork changes. Cached PNGs keep subsequent
         // regenerations cheap. Importing as a normal map lets Unity choose platform packing.
-        const string Revision="07";
+        const string Revision="08";
         static string PathFor(string key,string channel)=>TrialBuilder.Dir+"/Wear-"+key+"-"+channel+".png";
         static Texture2D Load(string key,string channel)=>
             AssetDatabase.LoadAssetAtPath<Texture2D>(PathFor(key,channel));
@@ -42,7 +43,7 @@ namespace Minnow.Editor
                 importer.sRGBTexture=channel=="Colour";
                 importer.alphaSource=channel=="Mask" ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
                 importer.alphaIsTransparency=false;
-                importer.maxTextureSize=4096;
+                importer.maxTextureSize=channel=="Mask" ? 2048:4096; // Shine and metal vary slowly, so half the size looks the same.
                 importer.mipmapEnabled=true;
                 importer.anisoLevel=4;
                 importer.wrapMode=key=="Hardware" ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
@@ -65,8 +66,8 @@ namespace Minnow.Editor
             if(key=="Hardware" || key=="") ColorUtility.TryParseHtmlString("#"+hex,out colour);
             if(hex=="Helm")
             {
-                material.SetTexture("_BaseColorMap",Texture2D.blackTexture);
-                material.SetTexture("_EmissiveColorMap",Texture2D.blackTexture);
+                material.SetTexture("_BaseColorMap",TrialBuilder.Black());
+                material.SetTexture("_EmissiveColorMap",TrialBuilder.Black());
                 material.SetColor("_EmissiveColor",Color.white*2f);
                 material.SetFloat("_Smoothness",.15f);
                 colour=Color.white;
@@ -163,6 +164,37 @@ namespace Minnow.Editor
             return root.transform;
         }
 
+        // Lets one plain shape cast the shadow of some parts, instead of every finish of every part. names: parts of loft. pivot: their pivot.
+        // owner: object that the shape moves and hides with. drawn: their renderers, which stop casting. finish: any solid material, as a shadow has no colour.
+        static void Shade(string label,Loft loft,IEnumerable<string> names,System.Numerics.Vector3 pivot,Transform owner,IEnumerable<Renderer> drawn,Material finish)
+        {
+            string path=TrialBuilder.Dir+"/Minnow-Shadow-"+label+".asset";
+            var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if(mesh) mesh.Clear();
+            else AssetDatabase.CreateAsset(mesh=new Mesh{name="Shadow "+label},path);
+            var places=new List<Vector3>();                       // each corner once
+            var known=new Dictionary<Vector3,int>();              // its number in places
+            var corners=new List<int>();
+            foreach(var point in loft.Shadow(names,pivot))
+            {
+                Vector3 p=point.U();
+                if(!known.TryGetValue(p,out int index)){known[p]=index=places.Count;places.Add(p);}
+                corners.Add(index);
+            }
+            mesh.indexFormat=places.Count>65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.SetVertices(places);
+            mesh.SetTriangles(corners,0);                         // also sets the bounds
+            mesh.RecalculateNormals();                            // the shadow pass may lean on them for its bias
+            EditorUtility.SetDirty(mesh);
+            var shape=new GameObject("Shadow "+label);
+            shape.transform.SetParent(owner,false);
+            shape.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var cast=shape.AddComponent<MeshRenderer>();
+            cast.sharedMaterial=finish;
+            cast.shadowCastingMode=ShadowCastingMode.ShadowsOnly;
+            foreach(var part in drawn) part.shadowCastingMode=ShadowCastingMode.Off;
+        }
+
         // Fittings modelled in Tools/Quay/minnow.py. Each is one mesh with one material. Written in boat metres, so they belong at the hull's origin.
         static readonly string[] fittings={"MinnowMast","MinnowWindlass"};
 
@@ -177,10 +209,15 @@ namespace Minnow.Editor
             foreach(string map in new[]{"Plating",Finishes.Decking,Finishes.Paper,Finishes.Tub,"Hardware",Finishes.Fender})
                 Prepare(map);
             var finishes=new Dictionary<string,Material>();
-            foreach(var part in new Loft().Parts)
+            var loft=new Loft();
+            var still=new List<Renderer>();                       // renderers of the parts in Loft.Fixed
+            foreach(var part in loft.Parts)
             {
                 bool loose=part.Key=="Cargo tote 01";
                 var t=Bake(part.Key,part.Value,loose ? view.transform : view.hull,finishes);
+                var look=t.GetComponent<Renderer>();
+                if(System.Array.IndexOf(Loft.Fixed,part.Key)>=0) still.Add(look);
+                else if(part.Value.Faces.Count>1) Shade(part.Key,loft,new[]{part.Key},part.Value.Pivot,t,new[]{look},Finish("193342"));
                 switch(part.Key)
                 {
                     case "Cargo tote 01": view.tote=t;break;
@@ -195,6 +232,7 @@ namespace Minnow.Editor
                     case "Ice lid": view.iceLid=t;break;
                 }
             }
+            Shade("Fixed",loft,Loft.Fixed,default,view.hull,still,Finish("193342"));
         }
     }
 }

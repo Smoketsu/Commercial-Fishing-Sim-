@@ -38,6 +38,8 @@ namespace Minnow
         static Q Turn(float yaw,float pitch=0,float roll=0)=>Q.CreateFromYawPitchRoll(yaw,pitch,roll);
         static float BirdTime(int i,float t)=>(t+i*8.45f)%(31+i*1.6f);
         static float Flight(float u)=>S(5,6,u)*S(16,14.8f,u);
+        /// <summary>How far bird number bird has its wings out: 0 at rest on its perch, 1 flying.</summary>
+        public static float Flying(int bird,in InletFrame f)=>bird==7 || f.Storm?0:Flight(BirdTime(bird,f.Shift));
         static readonly V[] Roost={new V(-11.76f,1.6f,-100.98f),new V(-11.76f,1.6f,-93.49f),
             new V(-14,6.7f,-88),new V(-17.8f,9.37f,-96),new V(-17.8f,9.37f,-105.5f),
             new V(-21,9.37f,-86.5f),new V(-25,9.37f,-96),new V(-11.76f,1.6f,-111.06f)};
@@ -90,7 +92,7 @@ namespace Minnow
                 case InletMotion.Wing:
                     int bird=kind==InletMotion.Wing?id/2:id;
                     float clock=BirdTime(bird,t);
-                    float flight=bird==7 || f.Storm?0:Flight(clock);
+                    float flight=Flying(bird,f);
                     float step=S(1,2,clock)*S(4,3,clock);
                     if(kind==InletMotion.Bird)
                     {

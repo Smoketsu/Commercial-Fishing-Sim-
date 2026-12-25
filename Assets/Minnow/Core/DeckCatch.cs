@@ -41,14 +41,14 @@ namespace Minnow
         readonly ushort[] looseAge=new ushort[6];
         void Swing(ref Rod r,int n)
         {
-            looseAge[n]=0;
+            looseAge[n]=0;Claim(r.Owner,CatchKind.Rod); // It may be the day's best.
             firstAir[n]=Fishing.Hold.Clock+1; // zero means no swing (direct rehearsal injection)
             int sign=n<3 ? -1:1;
             r.Give(0);
             r.Phase=RodPhase.Swing;
             r.Timer=r.SlackMm=0;
             r.DepthMm=r.CrossPull=0;
-            r.Tension=r.Payout=0;
+            r.Tension=r.Payout=0;r.SwimYaw=0; // Fresh, see Rod.Fresh.
             r.Point=Deck.Socket(n)+new V(sign*.66f,.49f,0);
             deckSpeed[n]=new V(-sign*2.28f,2.42f,0);
         }
@@ -80,6 +80,8 @@ namespace Minnow
             return true;
         }
 
+        // Tells every screen how spoiled the fish is, percent, with the age that LandFish would record now.
+        void Age(ref Rod r,int n){if(firstAir[n]!=0)r.SwimYaw=(byte)(100-FishMark.FreshOf(Fishing.Hold.Clock-firstAir[n]+1));}
         void LandFish(ref Rod r,int n)
         {
             Fishing.Sound(n,FishImpact.Ice);
@@ -91,7 +93,7 @@ namespace Minnow
                 if(Grounds.Close(claimsByRail[n],true)!=1)return;
                 claimsByRail[n]=0;
             }
-            Fishing.Hold.Land(firstAir[n]==0 ? Fishing.Hold.Clock : firstAir[n]-1,r.Pollock);
+            Fishing.Hold.Land(firstAir[n]==0 ? Fishing.Hold.Clock : firstAir[n]-1,r.Pollock,Fishing.Mark(r).Size);
             firstAir[n]=0;
             if(markedBy!=null && Fishing.Hold.Clock<=markUntil && source==markedSchool)
                 markedBy.Credit(Contribution.Mark);
@@ -101,6 +103,7 @@ namespace Minnow
 
         void StepCatch(ref Rod r,int n,Frame hull)
         {
+            Age(ref r,n);
             if(r.Phase==RodPhase.Held)
             {
                 int i=Find(r.Owner);

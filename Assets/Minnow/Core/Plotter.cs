@@ -185,6 +185,16 @@ namespace Minnow
                     Text(bank.Name,x,y-offset,12,Teal,98,true);
                 }
             }
+            if(!bankMap && Region.Water is SoundingMap)
+            {
+                int x=East(SalmonRun.Stream),y=North(SalmonRun.Stream),r=(int)(SalmonRun.Closed*Zoom); // Water closed to nets round the salmon stream.
+                float dx=x-Math.Clamp(x,X,R),dy=y-Math.Clamp(y,Y,B); // From the nearest point of the visible chart to the stream, pixels.
+                if(dx*dx+dy*dy<=(float)r*r) // The label keeps inside the chart, so without this it would stand over open water.
+                {
+                    Arc(x,y,r,Hot,4);
+                    Text("CLOSED TO NETS",Math.Clamp(x,X+70,R-70),Math.Clamp(y,Y+60,B-20),13,Hot,130,true);
+                }
+            }
             V port=Harbor.Berth;
             int bx=East(port),by=North(port);
             foreach(int a in new[]{-1,1})foreach(int b in new[]{-1,1})
@@ -331,7 +341,7 @@ namespace Minnow
             }
             Fill(752,358,416,1,Rule);
             var t=state.Focus;
-            string kind=bankMap&&t.Species==2?"HERRING":((StockKind)t.Species).ToString(),dense=t.Strength==3?"DENSE":t.Strength==2?"MEDIUM":"LIGHT";
+            string kind=bankMap&&t.Species==2?"HERRING":((MarketFish)t.Species).ToString().ToUpperInvariant(),dense=t.Strength==3?"DENSE":t.Strength==2?"MEDIUM":"LIGHT";
             string message=!bankMap?(t.Number==0?(Harbor.Speed(f)>5?"SLOW BELOW 5 KN TO SEE WIDER":"NO FISH AHEAD"):
                 !t.Live?$"FISH {t.Number} LOST {t.Age(state.Tick):F0} S AGO":t.Conflict!=0?"TWO SCHOOLS CROSSING":
                 t.Progress<100?$"READING FISH {t.Number}   {t.Progress}%":$"FISH {t.Number}   {kind}   {(t.Strength==3?"MANY":t.Strength==2?"SOME":"FEW")}"):

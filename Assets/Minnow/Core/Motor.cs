@@ -18,7 +18,7 @@ namespace Minnow
         // Fills the two spare bytes at the end, so a command stays 32 bytes.
         public ushort Drawn;
         public bool Has(Buttons key) => (Keys & key)!=0;
-        // Panel: 0 nothing, 1 monitor, 2 pot hook, Plate.First on a bolt, Weed.Hook on the intake hook's angle, Tuning.Panel at the engine's valves.
+        // Panel: 0 nothing, 1 monitor, 2 pot hook, Plate.First on a bolt, Weed.Hook on the intake hook's angle, Tuning.Panel tuning the engine.
         public bool Valid => (Panel<Plate.First+Plate.Bolts || Panel>=Weed.Hook && Panel<=Weed.Hook+Weed.Steps || Panel==Tuning.Panel) && Seq>0 && MathF.Abs(X)<=1 && MathF.Abs(Z)<=1
             && MathF.Abs(Yaw)<=360 && MathF.Abs(Pitch)<=90 && MathF.Abs(HandYaw)<=360 && MathF.Abs(Pitch+HandPitch)<=90;
     }
@@ -42,12 +42,13 @@ namespace Minnow
         public byte Patch,Repair;
         public Signal Mark;
         public ushort Exposed,SignalTicks;
+        public bool Player => Id!=0 && Id!=Deckhand.Id; // A real person: not an empty slot and not the hired deckhand.
         public bool Holding => Partner!=0 && Mode!=Mode.Held;
         public bool Local => Mode==Mode.Ghost || Mode==Mode.Deck || Mode==Mode.Helm || Mode==Mode.Climbing || Mode==Mode.Down || Mode==Mode.Held || Mode==Mode.Stagger || Mode==Mode.Lookout || Mode==Mode.Trail;
         public bool Afoot => Mode==Mode.Deck || Mode==Mode.Ashore; // Walking, at sea or in port.
         public bool FromBow => Local || Mode==Mode.Ski; // Yaw is measured from the bow, not from north.
         public V World(Frame frame) => Local ? frame.World(Pos) : Mode==Mode.Ski ? Ski.World(frame,Pos) : Pos;
-        public float Height => Mode==Mode.Down ? .68f : Mode==Mode.Held ? 1.22f : Duck==1 ? 1.16f : 1.78f;
+        public float Height => Mode==Mode.Down ? .68f : Mode==Mode.Held ? 1.22f : Duck==1 && !(Mode==Mode.Ski && Ski.Down(this)) ? 1.16f : 1.78f;
         public void KnockDown()
         {
             if(Mode==Mode.Trail)Trail.Off(ref this);
@@ -179,6 +180,10 @@ namespace Minnow
             V to = now.Local(s.Pos+s.Velocity*Dt);
             int steps = Math.Clamp((int)MathF.Ceiling(V.Distance(from,to)/.07f),1,128);
             V step = (to-from)/steps;
+            const float skin=.002f; // Metres. Rounding between world and deck can put feet that touch something just inside it, where no way is open. This frees them.
+            if (Obstructed(from,s.Height,cargo,rig))
+                foreach(var way in new[]{V.UnitY,V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ})
+                    if (!Obstructed(from+way*skin,s.Height,cargo,rig)) {from+=way*skin;break;}
             V p = from;
             for (int i=0;i<steps;i++)
             {
@@ -201,7 +206,7 @@ namespace Minnow
                         if (FindFooting(ref safe,cargo,rig)) { Land(ref s,safe,now); return; }
                         // The sealed forepeak is not a walkable platform. Clear its outside edge
                         // even when a vertical throw arrives with no horizontal velocity.
-                        if(p.Z>Deck.Pick(5.5f,5.66f,16))
+                        if(p.Z>Deck.Pick(5.5f,5.66f,15))
                         {
                             p.Z=Deck.Pick(7.8f,9.9f,18);
                             s.Velocity=now.At(now.World(p))+now.Direction(V.UnitZ);

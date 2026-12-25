@@ -25,15 +25,15 @@ namespace Minnow
         {
             if(Event.current.type!=EventType.Repaint)return;
             ReadyType();
-            layout.Begin(w,h);GlassHud(w,h);junkOffer=false;
+            layout.Begin(w,h);GlassHud(w,h);junkOffer=danceOffer=false;
             var fish=latest.Fishing;
             int rail=fish.Owned(Me);
             var rod=fish.At(rail);
             bool focus=rail>=0 && (rod.Phase==RodPhase.Dip || rod.Phase==RodPhase.Fighting);
             bool pilot=self.Mode==Mode.Helm && latest.Pilot==Me;
             if(wheel)layout.Reserve(new Box(w/2-224,h/2-90,448,180));
-            else if(clearing)layout.Reserve(new Box(w/2-RepairDial.Width/2,h/2-RepairDial.Height+10,RepairDial.Width,RepairDial.Height+90));
-            else if(tuning)layout.Reserve(new Box(w/2-195,h/2-185,390,360));
+            else if(clearing)layout.Reserve(new Box(w/2-RepairDial.Width/2,h/2-RepairDial.Height-34,RepairDial.Width,RepairDial.Height+134));
+            else if(tuning)layout.Reserve(new Box(w/2-210,h/2-200,590,440));
             else layout.Reserve(new Box(w/2-25,h/2-25,50,50)); // 0.9.6 charge arc
             if(focus && !menu)
             {
@@ -108,7 +108,7 @@ namespace Minnow
                     }
                     if(NetAboard && !rescue && !sealing)hint=NetHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=HaulHint(self,hint);
-                    if(dock==null && !rescue && !sealing)hint=SquidHint(self,hint);
+                    if((dock==null || saleHeld==0 && TunaNow?.Stage>TunaStage.None) && !rescue && !sealing)hint=TunaHint(self,SquidHint(self,hint));
                     if(dock==null && !rescue && !sealing)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);
@@ -117,7 +117,10 @@ namespace Minnow
                     if(self.Mode==Mode.Ski)hint=SkiHint(self,w);
                     TuneHud(w,h);hint=LookoutHint(self,hint);hint=TrailHint(self,hint,w);
                     if(sealing && !rescue)DrawRepairs(self,w,h);
-                    bool drawn=ActionHint(hint,progress);
+                    int mine=fish.Owned(Me);        // Rod whose fish this player may hold, -1 for none.
+                    // A held fish lies where the keys usually are, so they go under the hands. Drawn back for a throw, it is lower and leaves that place free.
+                    bool under=mine>=0 && fish.At(mine).Phase==RodPhase.Held && windRail!=mine;
+                    bool drawn=under?ActionHint(hint,progress,1-eyes.WorldToViewportPoint(eyes.transform.TransformPoint(new Vector3(0,-.3f,.55f))).y):ActionHint(hint,progress);
                     if(drawn && pilot && wheelSince<0 && hint==Watch.Steering) // Only a lesson that was really shown counts.
                     {
                         wheelSince=Time.unscaledTime;PlayerPrefs.SetInt(WheelPref,PlayerPrefs.GetInt(WheelPref,0)+1);
@@ -131,7 +134,7 @@ namespace Minnow
                 }
                 if(!wheel && !chartOpen && !summary)TutorialHud(w);
                 if(NetAboard){NetHud(self,w,rescue,summary);HaulHud(w,summary);}
-                LineHud(w,summary);SquidHud(w,summary);
+                LineHud(w,summary);SquidHud(w,summary);TunaHud(w,summary);
                 if(!summary){if(Deck.Big)ShipHud(w,h);IceHud(w);}
                 if(showGauges)DrawGauges(w,h);
                 if(sonar)DrawSonar(w,h);
@@ -143,7 +146,8 @@ namespace Minnow
                     Harbor.Speed(latest.Hull)<Harbor.DockLimit(DockSkill)?"Buyer":$"Buyer, below {Harbor.DockLimit(DockSkill):0.#} kn",honey);
                 if(fish.Hold.Carrier==Me && fish.Hold.Slots<6)
                     PinWorld(display.Hull.World(Deck.Pad(fish.Hold.Slots)).U(),"Pad "+(fish.Hold.Slots+1),seaGlass);
-                OrderHud(w,h);
+                FishTip();
+                OrderHud(w,h);if(!summary)HandHud(w,h,sonar);
                 if(captions && Time.unscaledTime<captionEnd)
                     Tile(w-334,h-64,316,40,caption,seaGlass,DeckIcon.Speaker,18);
                 else if(self.Protected>0 || Time.unscaledTime<rulesUntil)
@@ -151,6 +155,22 @@ namespace Minnow
                         (latest.Pranks==0?"Rescues only":"Crew pranks on")+"   ·   F1  Controls",seaGlass,DeckIcon.Check,17);
                 if(!wheel)CrewNames();
             }
+        }
+        int pickFish=-1;                    // Rod whose fish on deck R would pick up now, -1 for none. FishingPrompt sets it.
+        // Size and freshness over the fish this player looks at, or else the one R would pick up, or else those in their hands.
+        void FishTip()
+        {
+            int n=pickFish;pickFish=-1;
+            if(wheel)return;
+            string words=view.Sights.Read(eyes.transform,out var at,out int grade,out bool aimed); // at: where they go. grade: picks the colour, see FishMark.
+            bool pick=!aimed && n>=0;
+            if(pick)
+            {
+                var r=latest.Fishing.At(n);var mark=latest.Fishing.Mark(r);
+                words=mark.Label(r.Pollock?MarketFish.Pollock:MarketFish.Mackerel);grade=mark.Grade;
+                at=display.Hull.World(r.Point).U()+Vector3.up*.17f;
+            }
+            if(words!=null)PinWorld(at,words,grade==0?seaGlass:grade==1?honey:signalRed,pick);
         }
         void CrewNames()
         {
@@ -177,12 +197,13 @@ namespace Minnow
             }
             var f=latest.Hull;
             int seconds=(latest.DayClock+49)/50;
-            int eta=DeckDisplay.Eta(f,out float raw);
+            int eta=DeckDisplay.Eta(f); // Below 0 while she is not closing on the berth.
+            float home=DeckDisplay.Home(f,Course.Planned(latest.Panel.Red!=0,latest.Sea,latest.Fishing.Hold.Total+board.LoadCount)); // Seconds the way home takes under engine.
             var to=Harbor.Offset(f);
             bool inside=Harbor.Inside(f);
             bool returning=board.Lines!=0 && (inside || eta>=0 && (to.Length()<=130 || seconds<=180));
             bool sentHome=Guided && GuideStep==TripStep.Home; // The first trip guide says to steer by these lines, however far out.
-            bool urgent=seconds<=120 || raw>=seconds;
+            bool urgent=seconds<=120 || home>=seconds;
             var accent=seconds<=30?signalRed:urgent||seconds<=180?honey:seaGlass;
             Tile(16,16,222,49,$"DAY {board.Last.Day}    {seconds/60:00}:{seconds%60:00}",accent,DeckIcon.Time,23);
             float y=71; // Top of the next line in this corner.
@@ -191,7 +212,7 @@ namespace Minnow
             {
                 int bearing=(Mathf.RoundToInt(Mathf.Atan2(to.X,to.Z)*Mathf.Rad2Deg)+360)%360;
                 bool clear=!latest.Fishing.Port.Moving || LegToBuyer(f); // No land between the boat and the buyer.
-                string way=DangerLines.WayHome(inside,Harbor.Speed(f),Harbor.DockLimit(DockSkill),to.Length(),bearing,eta<0?null:seconds-eta,clear,hurry);
+                string way=DangerLines.WayHome(inside,Harbor.Speed(f),Harbor.DockLimit(DockSkill),to.Length(),bearing,eta<0?null:seconds-Mathf.CeilToInt(home),clear,hurry);
                 if(way!=null){Tile(16,y,350,35,way,inside?honey:accent,DeckIcon.Home,19);y+=40;}
                 showBuyer=!inside && clear && to.Length()<350;
             }
@@ -214,8 +235,9 @@ namespace Minnow
             }
             if(board.Lines==0 || !inside || !Harbor.Safe(f,DockSkill))return null;
             if(!board.Tied)return "M  Tie up";
-            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}     Let go to stop";
-            return Time.unscaledTime<cancelledUntil?"Sale stopped     Hold H  Try again":$"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}, end day     M  Cast off";
+            string fish=TunaNow is {} t?TunaGuide.Sale(t.Stage):null; // What the sale does with a tuna that isn't packed.
+            if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{fish}     Let go to stop";
+            return Time.unscaledTime<cancelledUntil?"Sale stopped     Hold H  Try again":$"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{fish??", end day"}     M  Cast off";
         }
     }
 }

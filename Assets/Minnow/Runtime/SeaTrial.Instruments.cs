@@ -26,6 +26,9 @@ namespace Minnow
 
         MaterialPropertyBlock dayPanel,litPanel;
         float panelLevel;
+        const float DayGlow=5.5f; // Glow of the dials by day, against the bright windows. At night they glow about a tenth as much. Trial.
+        // What a lamp's strength is multiplied by so that it looks the same in any weather: 1 on a clear day, less as the camera opens.
+        float DayExposure=>float.IsNaN(ocean.CameraEV)?1:Mathf.Pow(2,ocean.CameraEV-12.6f);
         void PanelLight(float level)
         {
             if(panelLevel==level || !view.panel)return;
@@ -66,7 +69,7 @@ namespace Minnow
                 view.panel.GetPropertyBlock(litPanel);
                 panelLevel=0;
             }
-            PanelLight(view.HelmLevel);
+            PanelLight(Deck.Big?0:ocean.Night?view.HelmLevel:DayGlow*DayExposure);
             var before=readings;
             // Blend keeps latest velocity and discrete fields. Use the same unblended
             // berth boundary as the M prompt when the visual pose lags near the lamps.

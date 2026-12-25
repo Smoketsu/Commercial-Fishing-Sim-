@@ -10,13 +10,14 @@ namespace Minnow
         // A porous, partly submerged layer reflects less than solid white.
         // The sky term approximates diffuse fill for the Sea Trial gradient.
         // Weather can reach the vessel independently of the swell.
-        public static V FoamRadiance(float sunLux,float sunHeight,V linearSun,float skyEV)
+        // night: share of the day's skylight that is left, 1 by day. skyEV goes on telling the day's weather.
+        public static V FoamRadiance(float sunLux,float sunHeight,V linearSun,float skyEV,float night=1)
         {
             // Broad skylight reaches more bubble faces than the direct beam.
             // Keep the low-light response proportional to incident light. No
             // emissive floor, and no change to exposure or native whitecaps.
             float cloud=Sat((10-skyEV)/1.8f);
-            float skyLux=19500*Pow(2,skyEV-10);
+            float skyLux=19500*Pow(2,skyEV-10)*night;
             float luma=V.Dot(linearSun,new V(.2126f,.7152f,.0722f));
             V tint=V.Lerp(linearSun,new V(luma),.60f);
             V direct=tint*(Max(0,sunLux)*Sat(sunHeight)*.21f);

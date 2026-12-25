@@ -50,10 +50,14 @@ namespace Minnow
             p=Fishery.Flat(p);
             float g=float.MaxValue;
             foreach(var s in Stacks)g=Min(g,V.Distance(p,s.Point)-s.Radius);
+            var land=Land;
             for(int i=0;i<boxes.Length;i++)
             {
-                float far=V.Distance(p,V.Clamp(p,boxes[i].Low,boxes[i].High)); // Metres to the box, 0 inside. No coast in it is nearer.
-                if(far==0 || far<g)g=Min(g,BellWater.Gap(p,Land[i]));
+                var (low,high)=boxes[i];                                     // Its corners.
+                float x=p.X<low.X?low.X-p.X:p.X>high.X?p.X-high.X:0;         // Metres to the box, east or west. 0 beside it.
+                float z=p.Z<low.Z?low.Z-p.Z:p.Z>high.Z?p.Z-high.Z:0;         // The same, north or south.
+                float far=x*x+z*z;                                           // Metres to the box, squared. 0 inside. No coast in it is nearer.
+                if(far==0 || g>0 && far<g*g)g=Min(g,BellWater.Gap(p,land[i]));
             }
             return g;
         }
@@ -112,7 +116,7 @@ namespace Minnow
                 }
                 s.Center=Position(s,0);
             }
-            return new Population(seed,this,groups);
+            return new Population(seed,this,this is SoundingMap?groups.Concat(SalmonRun.Open(groups.Length,dice)).ToArray():groups);
         }
         // Each school circles its ground. tick: the trip clock.
         static V Position(Population.School s,int tick)
@@ -127,7 +131,7 @@ namespace Minnow
             {
                 var s=sea.Groups[i];
                 s.clock=sea.Tick;
-                V next=Position(s,sea.Tick);
+                V next=s.Species==SalmonRun.Kind?SalmonRun.Move(s,sea.Tick):Position(s,sea.Tick);
                 s.Velocity=(next-s.Center)/Motor.Dt;s.Center=next;
                 bool loud=(Abs(throttle)>.55f || speed>5) && Inlet.Range(next,boat)<32;
                 s.Alarm=Math.Clamp(s.Alarm+(loud?.018f:-.0025f),0,1);

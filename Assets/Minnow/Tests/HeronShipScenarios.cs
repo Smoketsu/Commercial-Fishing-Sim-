@@ -179,11 +179,11 @@ namespace Minnow
             }
             public bool Do(ulong id,Chore job,bool alt=false)=>W.ShipRequest(id,++clicks[id],job,alt,Hull);
             public void Must(ulong id,Chore job,bool alt=false)=>Check(Do(id,job,alt),"player "+id+" cannot "+job+", offered "+Ship.Plant.Context(W.Find(id),alt));
-            public int Haul() // Player 1 shoots and hauls. Returns boxes of raw fish on the sorting table.
+            public int Haul(int school=1) // Player 1 shoots and hauls round that school. Returns boxes of raw fish on the sorting table.
             {
                 int before=Ship.Plant.Raw;
-                Stand(1,.3f,1.45f);Park(1);
-                Must(1,Chore.Net);Run(210);Park(1);
+                Stand(1,.3f,1.45f);Park(school);
+                Must(1,Chore.Net);Run(210);Park(school);
                 Must(1,Chore.Net);Run(310);
                 return Ship.Plant.Raw-before;
             }
@@ -321,7 +321,8 @@ namespace Minnow
         });
         // From the net, or a full sorting table, to a latched rack.
         // school: the one to ring. commit: puts the boxes in a company's books. Null only counts them.
-        static void Work(HeronTrip t,int school=1,Func<CargoItem[],bool> commit=null)
+        // least: fish the net must take from the school.
+        static void Work(HeronTrip t,int school=1,Func<CargoItem[],bool> commit=null,int least=8)
         {
             var ship=t.Ship;
             var stower=new HeronCrew(true);var deckhand=new HeronCrew(false,8);
@@ -342,7 +343,7 @@ namespace Minnow
             }
             Check(done>0,$"stuck: net {ship.Plant.NetPhase} raw {ship.Plant.Raw} sorted {ship.Plant.Sorted} cut {ship.Plant.Cut} chute {ship.Plant.Waiting} rack {ship.Plant.Count[1]} "+
                 $"at {t.W.Crew[0].Pos} and {t.W.Crew[1].Pos}");
-            Check(ship.Stow(commit) && ship.Booked==ship.Aboard && ship.Booked>=2 && t.W.Grounds.Captured>=8,"the whole catch is stowed, boxes "+ship.Booked);
+            Check(ship.Stow(commit) && ship.Booked==ship.Aboard && ship.Booked>=2 && t.W.Grounds.Captured>=least,"the whole catch is stowed, boxes "+ship.Booked+" of "+ship.Aboard+", caught "+t.W.Grounds.Captured);
         }
 
         // Tows north through a school at speed, metres a second. Starts and ends well clear of it.
@@ -367,7 +368,8 @@ namespace Minnow
                 live.Follow(t.Ship,1);
                 byte[] data=ShipPacket.Write(t.Ship,1);
                 most=Math.Max(most,data.Length);
-                if(tick%4==1)Check(guest.Read(data),"guest reads the deck");
+                if(tick%4==1)Check(guest.Read(data) && guest.Plant.Trawl.Loose.Select(f=>f.Mark).SequenceEqual(t.Ship.Trawl.Loose.Select(f=>f.Mark)) &&
+                    guest.Plant.Trawl.Bench.SequenceEqual(t.Ship.Trawl.Bench) && guest.Plant.Trawl.BenchKind==t.Ship.Trawl.BenchKind,"guest reads the deck, every fish at its size");
                 for(int i=0;i<crew;i++)
                 {
                     t.Inputs[i]=hands[i].Step(tick,t.W.Crew[i],i==0?live:guest,i,out var job,out bool alt);
@@ -585,6 +587,47 @@ namespace Minnow
                 var storm=Sail(6000,.5f,0,2,50,from);
                 Check(storm.roll<30 && storm.pitch<30 && storm.sink<3,"storm from "+from+" "+Show(storm));
                 if(from==90)Check(storm.roll>5,"a beam sea still moves loose crates "+Show(storm));
+            }
+        });
+
+        // A rack gate that shuts on two boxes in the day's very last tick, or in the one before. Each is paid once, at the late price.
+        static void HeronLastTick()=>OnHeron(()=>
+        {
+            // Two boxes caught, racked and shut in by the same gate. start: trip tick to begin at. Returns the ticks until the gate is shut.
+            // each: runs after every tick, or null.
+            int Fish(int start,Action<HeronTrip> each)
+            {
+                var t=new HeronTrip(2);int ticks=0,shut=0; // shut: ticks when the gate was seen shut on the box.
+                t.W.Fishing.Hold.Clock=start;
+                t.Each=()=>{ticks++;var w=t.Ship.Plant;if(shut==0 && w.Count[1]==2 && w.Shut[1] && w.Gate[1]<=.01f)shut=ticks;each?.Invoke(t);};
+                t.Haul();for(int n=0;n<2;n++){t.Prepare(1);t.Lower(1);t.Shelve(2,1);}
+                t.Stand(2,-.6f,HeronDeck.BayZ[1],true);t.Must(2,Chore.Release,true);t.Run(60);
+                return shut;
+            }
+            int need=Fish(0,null);
+            Check(need>0,"the gate shuts");
+            // spare: ticks left in the day when the gate shuts, -1 for one tick too late. book: whether the last tick books its cargo.
+            foreach(var (spare,book,loss,paid) in new[]{(1,true,Loss.None,100),(0,true,Loss.None,100),(0,false,Loss.None,0),(0,true,Loss.Flood,0),(-1,true,Loss.None,0)})
+            {
+                int start=Harbor.DayTicks-need-spare,ended=0,calls=0; // ended: days settled. calls: times the last booking ran.
+                string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
+                var p=new Payday(Company.Test(),b=>PortCodec.Save(file,b),1);p.Join(Guid.NewGuid(),"A",1);
+                Check(p.TestGear(Installation.Heron,true) && p.Depart(1,p.Book.Revision),"sails "+p.Error);
+                while(Harbor.DayTicks-p.Left<start)p.Tick(default);
+                Fish(start,t=>
+                {
+                    if(ended>0)return;
+                    void Stow()=>t.Ship.Stow(box=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref t.W.Fishing,box));
+                    bool over=p.Tick(t.W.Fishing,p.Left==1?loss:Loss.None,book?()=>{calls++;Stow();return t.W.Fishing;}:(Func<Fishery>)null);
+                    if(over)ended++;else Stow(); // The game books before its next tick.
+                });
+                string what=$"{spare} ticks to spare, booked {book}, {loss}: ${p.Book.Last.Gross}";
+                Check(ended==1 && p.Book.Last.Ticks==Harbor.DayTicks && calls==(book && loss==Loss.None?1:0),"the day ends once, "+what);
+                Check(p.Book.Last.Gross==paid && p.Book.Last.Late==(loss==Loss.None),what);
+                Check(p.Pay(1,p.Book.Revision,new[]{0}),"paid "+p.Error);
+                var back=PortCodec.Load(file); // The same company, opened again.
+                Check((back.Last.Gross,back.Last.Deposited,back.Banked,back.Cash)==(paid,p.Book.Last.Deposited,p.Book.Banked,p.Book.Cash) && back.Cash==200+paid,"the same after a reload, "+what);
+                foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);
             }
         });
 

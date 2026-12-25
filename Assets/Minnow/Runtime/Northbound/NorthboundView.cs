@@ -22,6 +22,7 @@ namespace Minnow
         public readonly NorthboundDents Dents; // Bends and scrapes her hull where she was hit.
         public readonly Transform Root;   // Everything of hers. Switched off while another boat sails.
         public readonly List<Renderer> Charts=new List<Renderer>(); // Glass of her chart screens: on the dash, and over the windows with the detailed bridge. Their own picture is a fixed drawing of another place, so SeaTrial.ShowBridgeChart covers it or hides the glass.
+        public readonly GameObject Openings; // Unseen walls around her rooms that let the sea show through doors and windows. On only while the view's exclusion sheet is.
         readonly Transform model;         // Same axes, but measured forward from the transom like the R6 files.
         readonly GameObject potRig;       // The pot, its lines and the hook. Off while the rail is clear.
         readonly NorthboundPotTrial pot;
@@ -43,6 +44,8 @@ namespace Minnow
         readonly Renderer ringLook;
         readonly Material free,hurt;      // Colours of that ring.
         readonly Mesh circle;             // Shape of the ring.
+        readonly Mesh around;             // Shape of Openings.
+        readonly Mesh panes;              // Window glass of the lower house.
         readonly List<Material> paints=new List<Material>();
         readonly Material source;         // Plain painted metal that every colour here is copied from.
         CrabHaulHost.Pose from,to,shown;  // Pot pose at the last packet, in the newest packet, and on screen.
@@ -74,6 +77,38 @@ namespace Minnow
             t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=paint;
             return t;
         }
+        // Four upright walls around each box, without floor or roof, so that a look down a stairwell stays dry.
+        // boxes: least and most x, least and most z, least and most y of each, model metres.
+        static Mesh Around(float[,] boxes)
+        {
+            var points=new List<Vector3>();var corners=new List<int>(); // Corners of the walls, and four of them to each wall.
+            for(int b=0;b<boxes.GetLength(0);b++)
+            {
+                int first=points.Count; // First point of this box. Even points are at the bottom.
+                for(int i=0;i<4;i++) // Once around it.
+                    for(int top=4;top<6;top++)points.Add(new Vector3(boxes[b,i==1 || i==2?1:0],boxes[b,top],boxes[b,i<2?2:3]));
+                for(int i=0;i<8;i+=2)corners.AddRange(new[]{first+i,first+i+1,first+(i+3)%8,first+(i+2)%8});
+            }
+            var mesh=new Mesh{name="Around her rooms"};
+            mesh.SetVertices(points);mesh.SetIndices(corners,MeshTopology.Quads,0);
+            return mesh;
+        }
+        // One flat pane in each window of the lower house. Its material shows both sides.
+        static Mesh Panes()
+        {
+            var points=new List<Vector3>();var normals=new List<Vector3>();var corners=new List<int>(); // Corners, the way they face, and four of them to a pane.
+            for(int i=0;i<NorthboundFit.Panes.Length;i++)
+            {
+                Vector3 at=NorthboundFit.Panes[i],along=i<8?Vector3.forward*.5f:Vector3.right*.4f,up=Vector3.up*.34f; // Middle, half length and half height. The edges are inside the wall.
+                foreach(var p in new[]{at-along-up,at-along+up,at+along+up,at+along-up})
+                {
+                    corners.Add(points.Count);points.Add(p);normals.Add(i<8?Vector3.right*Mathf.Sign(at.x):Vector3.forward);
+                }
+            }
+            var mesh=new Mesh{name="House panes"};
+            mesh.SetVertices(points);mesh.SetNormals(normals);mesh.SetUVs(0,new Vector2[points.Count]);mesh.SetIndices(corners,MeshTopology.Quads,0);
+            return mesh;
+        }
         // Bottom of a basket in live well i, model metres. The well comes from Stations.json. The model's water is at -1.73,
         // so the crab are under it and the basket's rim shows.
         static Vector3 Seat(int i)=>new Vector3(i<2?-2.14f:2.14f,-2,i%2==0?16.91f:18.83f);
@@ -87,7 +122,7 @@ namespace Minnow
             bool detailed=gear.MissingGear()==null; // An older scene lacks some models, so her plain controls stay.
             foreach(Transform part in Object.Instantiate(prefab,model,false).transform)
             {
-                if(part.name.StartsWith("Crew - ") || Array.IndexOf(still,part.name)>=0)part.gameObject.SetActive(false);
+                if(part.name.StartsWith("Crew - ") || Array.IndexOf(still,part.name)>=0 || detailed && NorthboundFit.Gone(part.name))part.gameObject.SetActive(false);
                 if(Array.IndexOf(shared,part.name)>=0 || detailed && NorthboundFit.Touches(part.name))LeaveOut(part,detailed);
                 if(part.name.StartsWith("Display - chart") && part.TryGetComponent(out Renderer screen))Charts.Add(screen);
             }
@@ -95,11 +130,17 @@ namespace Minnow
             if(detailed)
             {
                 NorthboundFit.Place(gear.AddGear,model);
+                var bridge=Array.Find(model.GetComponentsInChildren<MeshRenderer>(true),r=>r.name=="Glass - bridge"); // Her own window glass.
+                if(bridge)Solid("Glass - house",panes=Panes(),bridge.sharedMaterial,Vector3.zero).GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 if(Charts.Count>0)OverheadChart(Charts[0]);
                 var lead=Node(model,"Hauler rope",Vector3.zero).gameObject.AddComponent<LineRenderer>(); // From the drum over the sheave.
                 lead.useWorldSpace=false;lead.startWidth=lead.endWidth=.022f;lead.numCornerVertices=2;lead.sharedMaterial=Paint(new Color(.42f,.27f,.14f));
                 lead.positionCount=NorthboundFit.Lead.Length;lead.SetPositions(NorthboundFit.Lead);
             }
+            var clear=new Material(Resources.Load<Shader>("Northbound/SeaThroughOpenings")){name="Sea through openings"};paints.Add(clear);
+            Openings=Solid("Sea through openings",around=Around(NorthboundHull.SeaWalls),clear,Vector3.zero).gameObject;
+            Openings.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            Openings.SetActive(false);
             Dents=new NorthboundDents(model);
             table=new NorthboundSetter(model,Paint,false,gear.AddGear);
             potRig=Node(model,"Pot at the rail",Vector3.zero).gameObject;
@@ -160,14 +201,14 @@ namespace Minnow
             Clear();
         }
         // Puts the crab of this water on the table and in the baskets and the pot. Again when she sails in the other's water.
-        // shortcut: a Jonah crab is the brown crab from the shrimp table, also far away and with the king crab's eggs, until its own models are in
         void Dress()
         {
             if(dressed==NorthboundShip.Kind)return;
             dressed=NorthboundShip.Kind;
             foreach(var old in crab)Object.Destroy(old);
             crab.Clear();
-            string near=dressed==MarketFish.JonahCrab?"TableCrab":"KingCrab",far=dressed==MarketFish.JonahCrab?"TableCrab":"KingCrabFar"; // The detailed model and the simple one.
+            bool jonah=dressed==MarketFish.JonahCrab,own=jonah && gear.HasGear("JonahCrab") && gear.HasGear("JonahCrabFar") && gear.HasGear("JonahCrabEggs"); // Its own models are in this scene. An older one shows the shrimp table's brown crab.
+            string near=!jonah?"KingCrab":own?"JonahCrab":"TableCrab",far=!jonah?"KingCrabFar":own?"JonahCrabFar":"TableCrab"; // The detailed model and the simple one.
             // One more of them. Null in a scene that is older than the models.
             Transform Add(string name,Transform parent,Vector3 at,float yaw)
             {
@@ -179,7 +220,7 @@ namespace Minnow
                 for(int n=0;n<9;n++) // Nine crab stand for the whole basket.
                 {
                     var lying=Add(far,b,new Vector3((n%3-1)*.18f,.08f+n%2*.06f,(n/3-1)*.18f),n*97);
-                    if(lying)lying.localScale*=.6f; // So that they fit.
+                    if(lying)lying.localScale*=own?1:.6f; // So that they fit. Jonah crab are small enough.
                     else crab.Add(Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f,(n/3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere).gameObject);
                 }
             foreach(var keeper in loose)
@@ -196,7 +237,7 @@ namespace Minnow
             for(int k=0;k<back.Length;k++)
             {
                 Add(near,back[k],Vector3.zero,0); // Always the detailed one, because a hand turns its belly up.
-                if(CrabTable.Female(k))Add("KingCrabEggs",back[k],Vector3.zero,0); // Her broad flap and the eggs under it.
+                if(CrabTable.Female(k))Add(own?"JonahCrabEggs":"KingCrabEggs",back[k],Vector3.zero,0); // Her broad flap and the eggs under it.
             }
             pot.Fill(far);
         }
@@ -211,7 +252,7 @@ namespace Minnow
             frame.localScale=new Vector3(.74f/.642f,.47f/.408f,1);
             Charts.Add(glass);
         }
-        // Leaves out the triangles of one part that lie wholly in "under", and with detailed those that NorthboundFit replaces.
+        // Leaves out the triangles of one part that lie wholly in "under". With detailed, also those that NorthboundFit replaces, and moves what it moves.
         void LeaveOut(Transform part,bool detailed)
         {
             var filter=part.GetComponent<MeshFilter>();
@@ -219,6 +260,7 @@ namespace Minnow
             var mesh=Object.Instantiate(filter.sharedMesh);cut.Add(mesh);
             bool rollers=Array.IndexOf(shared,part.name)>=0; // This part holds pieces of the old table.
             var at=Array.ConvertAll(mesh.vertices,v=>model.InverseTransformPoint(part.TransformPoint(v))); // Its points, model metres.
+            if(detailed)mesh.vertices=Array.ConvertAll(at,p=>part.InverseTransformPoint(model.TransformPoint(p+NorthboundFit.Shift(part.name,p))));
             for(int k=0;k<mesh.subMeshCount;k++)
             {
                 var corners=mesh.GetTriangles(k);
@@ -369,7 +411,7 @@ namespace Minnow
             if(Root)Object.Destroy(Root.gameObject);
             foreach(var m in paints)Object.Destroy(m);
             foreach(var m in cut)Object.Destroy(m);
-            Object.Destroy(circle);
+            Object.Destroy(circle);Object.Destroy(around);Object.Destroy(panes);
         }
     }
 }

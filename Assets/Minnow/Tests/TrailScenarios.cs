@@ -11,7 +11,7 @@ namespace Minnow
         {
             var c=new Command{Yaw=180,Pitch=10};
             byte was=s.MissingGrip;
-            for(int t=0;t<seconds*50;t++)
+            for(int t=0;t<seconds*50 && s.Mode==Mode.Trail;t++)
             {
                 if(follow)
                 {
@@ -48,6 +48,27 @@ namespace Minnow
             Check(s.Mode==Mode.Deck && s.Lift==0 && s.Progress==0 && s.MissingGrip==0 && s.Recovery==0 && s.Velocity==V.Zero,"back on deck");
             w.Crew[2].Board(post);w.Act(2,ActionKey.Trail,f);Check(w.Crew[2].Rescue==0 && w.Crew[2].Mode==Mode.Trail,"next one");
             Check(w.ReleaseSeat(3).Mode==Mode.Deck,"left");
+        });
+        // The flamingo: one for the crew, only sharks and rubbish bite, and a slow hand goes for a swim.
+        static void TrailFlamingo()=>OnBoats(()=>
+        {
+            var w=new Watch();for(ulong id=1;id<3;id++)w.Join(id);
+            var f=Under(5);var post=Array.Find(Deck.Stations,x=>x.Kind==Fixture.Board).Point;
+            for(int i=0;i<2;i++){w.Crew[i].Board(post);w.Act(i,ActionKey.Trail,f);}
+            w.Act(1,ActionKey.Flamingo,f);Check(!Trail.Pink(w.Crew[1]),"not found yet");
+            w.FillRoof();w.SetPranks(false);w.Act(1,ActionKey.Flamingo,f);Check(!Trail.Pink(w.Crew[1]),"no pranks");w.SetPranks(true);
+            w.Act(1,ActionKey.Flamingo,f);w.Act(0,ActionKey.Flamingo,f);
+            Check(Trail.Pink(w.Crew[1]) && !Trail.Pink(w.Crew[0]) && Trail.LaneOf(w.Crew[1])==1,"only one of them");
+            w.Act(1,ActionKey.Flamingo,f);w.Act(0,ActionKey.Flamingo,f);Check(Trail.Pink(w.Crew[0]) && !Trail.Pink(w.Crew[1]),"handed over");
+            int[] got=new int[5];
+            var s=Troll(ref w.Crew[0],f,300,true,15,h=>got[(int)h]++);
+            Check(got[0]==0 && got[1]==0 && got[4]>got[2]+got[3] && s.Lift==got[4],$"sharks on {Deck.Boat}: {string.Join(",",got)}");
+            // Too slow a hand. The guest works it out alone, so the host and the guest agree.
+            Troll(ref w.Crew[0],f,180,true,Trail.Window+9);
+            s=w.Crew[0];Check(s.Mode==Mode.Air && s.Rescue==0 && s.Lift==0 && s.Progress==0 && s.Recovery==0 && !Trail.Pink(s),$"pulled in on {Deck.Boat}: {s.Mode}");
+            var c=new Command{Yaw=180};for(int t=0;t<200 && w.Crew[0].Mode==Mode.Air;t++)Motor.Step(ref w.Crew[0],c,f,f,sea,0);
+            s=w.Crew[0];Check(s.Mode==Mode.Swim && f.Local(s.Pos).Z<Deck.Ladder.Z,$"swims on {Deck.Boat}: {s.Mode} at {f.Local(s.Pos)}");
+            w.Act(1,ActionKey.Flamingo,f);Check(Trail.Pink(w.Crew[1]),"it floats back to the roof");
         });
         static void TrailSlow()
         {

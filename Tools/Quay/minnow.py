@@ -303,8 +303,14 @@ def MinnowWindlass():
     turned(zinc, (0, .955, z - .015), [(.09, 0), (.09, .02), (.06, .03), (.055, .012)], 24)
 
 
+# What each boat's life ring says at the top and at the bottom, with the height of the capitals in metres.
+RINGS = {"TinMinnow": (("TIN", .058), ("MINNOW", .037)), "BlueHeron": (("BLUE", .058), ("HERON", .044)), "Northbound": (("NORTHBOUND", .030),) * 2}
+
+
 def MinnowRing():
-    """The Tin Minnow's life ring, .83 across, facing +x with its name on both sides. Origin: its middle.
+    """The life ring, .83 across, facing +x with its name on both sides. Origin: its middle.
+
+    RING, the boat in RINGS, is written into the script by build.py from the environment variable of that name. All boats share the shape, and differ only in the colour texture.
 
     HullBake turns it to face the bow, so that its ring lies in x and y like the plain one's.
     """
@@ -330,8 +336,8 @@ def MinnowRing():
             thing.data.set_sharp_from_angle(angle=math.radians(50))
             parts.append(thing)
     whole = parts
-    words("TIN", 0xf0ece0, whole, r, 0, .058, 1.0, worn=.15, both=True)
-    words("MINNOW", 0xf0ece0, whole, -r + .004, 0, .037, 1.0, worn=.15, both=True)
+    for (text, high), y in zip(RINGS[RING], (r, -r + .004)):    # above, then below
+        words(text, 0xf0ece0, whole, y, 0, high, 1.0, worn=.15, both=True)
     # Grab line, held at each white band and hanging slack between them
     out = r + thick + .012
     grip = [math.radians(45 + 90 * q) for q in range(4)]

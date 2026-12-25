@@ -260,14 +260,15 @@ namespace Minnow
             Actions(parts,x-Actions(parts,0,0,size,paper,false)/2,mid,size,paper,true);
         }
         // The prompt under the middle of the view. fill: progress of a held key, 0 to 1, or below nought for none.
-        bool ActionHint(string text,float fill=-1)
+        // Shows the keys of the live action. fill: progress bar, 0 to 1, below 0 for none. top: where its upper edge goes, as a share of the picture's height.
+        bool ActionHint(string text,float fill=-1,float top=.66f)
         {
             if(string.IsNullOrWhiteSpace(text) || wheel)return false;
             var parts=PromptLine.Middle(text);
             int size=27;                                  // Text size. Smaller only when the prompt is too wide.
             float w;                                      // Width of the prompt.
             while((w=Actions(parts,0,0,size,paper,false))>640 && size>16)size--;
-            if(!layout.Place((layout.Width-w)/2,layout.Height*.66f,w,46,out var b))return false;
+            if(!layout.Place((layout.Width-w)/2,layout.Height*top,w,46,out var b))return false;
             Actions(parts,b.X,b.Y+23,size,paper,true);
             if(fill>=0)
             {

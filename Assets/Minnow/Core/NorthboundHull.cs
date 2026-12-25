@@ -18,6 +18,7 @@ namespace Minnow
         public const float Bridge=3.15f;             // Bridge deck.
         public const float Rail=1.1f;                // Jump higher than this above a weather deck to go over the side.
         const float step=.35f;                       // Tallest ledge the feet follow in one tick.
+        const float mount=.52f;                      // The same for whoever stands below the engine stair, see Reach.
         const float headroom=.75f;                   // How far the feet can leave an indoor deck before the head hits the next.
         // How she floats and drives. Vessel.Drive and the stability check use the same numbers.
         public const float DryKg=380000;             // Empty weight. Trial value: hull volume at her marked waterline, less fuel and stores.
@@ -40,7 +41,8 @@ namespace Minnow
         public static readonly V Sill=At(-2,.15f,-.37f);
         public static readonly V Ring=At(-3.3f,0,1.3f);         // Feet of someone taking the life ring.
         public static readonly V Service=At(1.65f,Low,8.5f);    // Engine room: intake, bilge pump, patches, breaker.
-        public static readonly V PortSeam=At(-1.5f,Low,5),StarboardSeam=At(1.8f,Low,5); // Hull seams either side of the diesel.
+        public static readonly V StarboardSeam=At(1.8f,Low,5); // Hull seam beside the diesel, where a person stands to mend it.
+        public static readonly V PortSeam=At(-2.6f,Low,9.25f);  // The other one, forward of the engine stair. The stair shuts off the port side of the diesel.
         public static readonly V ToteHome=At(-3.4f,Tote.HalfHeight,13);
         public static readonly V Brake=At(1.53f,0,17.85f);      // Winch controls. The hand on them raises, hauls and lowers a pot.
         public static readonly V Guide=At(3.65f,0,18.1f);        // At the rail beside the pot launcher, with the hook.
@@ -112,6 +114,18 @@ namespace Minnow
             }
             return data;
         }
+        // Tallest ledge the feet follow at p. The engine stair closes the port passage at its foot, and its lowest tread is .48 up from there.
+        // Without this, someone who ran off the side of the stair could never leave that passage.
+        static float Reach(V p)=>p.Y<Low+.05f && p.X>-2 && p.X<-1.2f && p.Z+Mid>8.4f && p.Z+Mid<8.56f?mount:step;
+        // What stands on the foredeck in NorthboundForedeck and NorthboundMast but not in the R6 model, and so not in the map: port and
+        // starboard edge, after and forward edge, model metres, each about .2 wider for a body.
+        static readonly float[,] Fittings={
+            {-3.8f,-2.5f,27.5f,29.1f},{2.5f,3.8f,27.5f,29.1f},   // Life rafts.
+            {-3.8f,-1.9f,29.1f,30.25f},                          // Locker.
+            {-.9f,.85f,31.25f,32.9f},                            // Hatch.
+            {-.15f,.95f,28.9f,30.05f},{1.05f,2.25f,28.9f,30.05f}, // Chain stoppers.
+            {-1.6f,-1.05f,26.65f,27.4f},{-1.6f,-1.05f,28.6f,29.35f} // Feet of the mast's braces.
+        };
         // The deck at or below the feet, or NaN where nobody can stand. Someone falling past the edge of a hatch does
         // not see the deck underneath: they must come within a step of it first.
         static float Footing(V p)
@@ -120,8 +134,14 @@ namespace Minnow
             if(p.Y>-.5f && p.X>3.95f && p.Z+Mid>17.85f && p.Z+Mid<18.35f)return float.NaN;
             // The starter and the wire guard of ShipEngineEnd reach farther aft than the engine in the R6 model.
             if(p.Y<-2 && MathF.Abs(p.X)<1 && p.Z+Mid>7.3f && p.Z+Mid<8.03f)return float.NaN;
+            // EngineBoard on the engine room's forward bulkhead, z 9.69, less .3 for a body.
+            if(p.Y<-2 && p.X>.8f && p.X<2.3f && p.Z+Mid>9.4f && p.Z+Mid<10.1f)return float.NaN;
+            // BilgePump in the engine room's after port corner, less .3 for a body.
+            if(p.Y<-2 && p.X<-1.9f && p.Z+Mid<2.05f)return float.NaN;
             // The wing console along the bridge's starboard wall, BridgeConsole, less .3 for a body. The map does not have it.
             if(p.Y>2.8f && p.X>2.42f && p.Z+Mid>6.4f && p.Z+Mid<9.7f)return float.NaN;
+            if(p.Y>Fore-.5f && p.Z+Mid>26.2f)for(int k=0;k<Fittings.GetLength(0);k++)
+                if(p.X>Fittings[k,0] && p.X<Fittings[k,1] && p.Z+Mid>Fittings[k,2] && p.Z+Mid<Fittings[k,3])return float.NaN;
             int i=(int)MathF.Floor((p.Z+Mid)/NorthboundMap.Cell),j=(int)MathF.Floor((p.X-NorthboundMap.Side)/NorthboundMap.Cell);
             if(i<0 || i>=NorthboundMap.Long || j<0 || j>=NorthboundMap.Wide)return float.NaN;
             for(int n=0;n<NorthboundMap.Layers;n++) // Highest first.
@@ -136,7 +156,7 @@ namespace Minnow
                     h=r[b,1]+(r[b,3]-r[b,1])*Math.Clamp((p.Z+Mid-r[b,0])/(r[b,2]-r[b,0]),0,1);
                     if(Storey(p)<=r[b,3])least=Low; // An open stairwell, unless it belongs to a storey below.
                 }
-                if(h<=p.Y+step)return h>=least?h:float.NaN;
+                if(h<=p.Y+Reach(p))return h>=least?h:float.NaN;
             }
             return float.NaN;
         }
@@ -152,6 +172,14 @@ namespace Minnow
         public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
         public static bool InHold(V p)=>p.Y<-.2f && MathF.Abs(p.X)<3.6f && p.Z>1-Mid && p.Z<31-Mid;
         public static bool Indoors(V p)=>InHold(p) || House(p) || Bow(p) && p.Y<1.9f;
+        // Is an eye at p inside a closed room above the main deck: the house, her bridge or the forecastle?
+        // Each limit lies between the room's inner face and SeaWalls, so that the eye is always inside those walls.
+        public static bool Room(V p)=>
+            p.X>-2.7f && p.X<3.45f && p.Z>1.3f-Mid && p.Z<10.05f-Mid && p.Y>-.2f && p.Y<5.9f ||
+            p.Z>26.5f-Mid && p.Y>-.2f && p.Y<2.3f && Supported(p);
+        // Walls just outside those rooms, model metres: port, starboard, aft, forward, bottom and top of each.
+        // They pass outside every wall, window and porthole, and the bottom is just under the main deck.
+        public static readonly float[,] SeaWalls={{-2.95f,3.7f,.95f,10.4f,-.05f,6.2f},{-4.95f,4.95f,26,34.2f,-.05f,2.5f}};
         // Can a person not stand or fly with their feet at p?
         public static bool Stops(V p)
         {
@@ -159,7 +187,7 @@ namespace Minnow
             if(inside || p.Y<deck+Rail && Supported(p))
             {
                 float h=Footing(p);
-                return float.IsNaN(h) || p.Y<h-step || inside && p.Y>h+headroom;
+                return float.IsNaN(h) || p.Y<h-Reach(p) || inside && p.Y>h+headroom;
             }
             foreach(var block in Blocks)if(block.Contains(p,.25f,1.78f))return true;
             return false;

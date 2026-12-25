@@ -126,9 +126,14 @@ namespace Minnow.Editor
                 }
                 if(Parts[part].Name=="Moss • offload")Put(part,"MossSling",0,0,0);
             }
+        }
+        // Marks the parts whose simple shapes give way to a detailed model near by. Runs once every part is there.
+        void Replace()
+        {
             foreach(var part in Parts)
                 part.Replaced=part.Models.Count>0 || part.Name=="Scale and ice" || part.Name=="Hose • ropes • fasteners" ||
-                    part.Name=="Quay stops" || part.Name=="Rescue ladder" || part.Name=="Village rooms • plain";
+                    part.Name=="Quay stops" || part.Name=="Rescue ladder" || part.Name=="Village rooms • plain" ||
+                    part.Name=="Primaries"; // The simple wings.
         }
     }
 }

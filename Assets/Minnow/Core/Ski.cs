@@ -18,6 +18,8 @@ namespace Minnow
     //   SignalTicks  ticks since the ride began. Times the fish.
     //   Lift         fish grabbed on this ride.
     //   MissingGrip  the last fish grabbed, its number plus 1, so that one is gone.
+    //   Duck         1 while they sit on the crew's giant rubber duck instead of the board.
+    //   ShoveCooldown  on the duck: ticks since Space was pressed in the air, counted down from Wait. Motor.Step counts it.
     public static class Ski
     {
         const float Rope=17,Longer=2.5f;  // Metres of rope, and what two steps of the six lengths add.
@@ -29,11 +31,18 @@ namespace Minnow
         const float Grip=2.8f,Slide=1;    // How fast the board and a body in the water take up a new sideways speed, 1/s.
         const float Drag=.9f,Body=4;      // Slowing by the water on a slack rope, standing and fallen, m/s2.
         const float Gravity=9.81f;        // m/s2.
-        const float Hop=2.4f;             // Upward speed of a jump on flat water, m/s.
+        public const float Hop=2.4f;      // Upward speed of a jump on flat water, m/s.
         const float Bump=.3f,Pop=.55f;    // Upward speed from crossing the wake, and from a jump on it, as a share of the sideways speed.
         const float Lip=1.1f;             // Metres either side of the wave where a jump counts as on it.
         const float Most=7;               // Highest upward speed, m/s. 2.5 m high.
         const float Hard=3.2f;            // Falling faster than this, m/s, the rider must land straight: a carve throws them.
+        // The rubber duck, a find of the sea junk: it slides about, bounces off the water and forgives a crooked landing.
+        const float Paddle=1.5f;          // Grip of the duck, 1/s.
+        const float Tossed=.5f;           // Upward speed from crossing the wake, as a share of the sideways speed.
+        const float Bounce=.62f,Flat=1.2f;// Share of the fall that throws it up again, and the slowest fall that still does, m/s.
+        const float Kick=2.2f,High=9;     // Upward speed that a bounce timed with Space adds to the whole fall, and the highest, m/s. 4 m high.
+        const float Buck=7.5f;            // Falling faster than this, m/s, a carve throws the rider off.
+        const byte Wait=40,Late=28;       // Space counts for a landing within Wait-Late ticks, and again after Wait. So hammering it does not help.
         public const int Dunk=50;         // Ticks in the water before they can stand up again.
         const int Give=150;               // Ticks in the water after which a slow boat reels them in.
         public const int Gap=200;         // Ticks from one fish to the next.
@@ -47,6 +56,7 @@ namespace Minnow
         public static V Cleat=>new V(Deck.Ladder.X,1.15f,Deck.Ladder.Z);
         public static bool Down(Sailor s)=>s.Recovery>0;
         public static bool Ready(Frame f)=>V.Dot(f.Velocity,f.Direction(V.UnitZ))>=Least; // Going ahead, never astern.
+        public static bool OnDuck(Sailor s)=>s.Mode==Mode.Ski && s.Duck!=0;
         public static bool Paid(Sailor s)=>s.Rescue==0 && s.Progress>Length(s.Id)-.5f; // The whole rope is out.
 
         static V Turn(V p,float degrees)
@@ -60,6 +70,7 @@ namespace Minnow
 
         public static string Prompt(Sailor s,Frame f)=>
             s.Rescue!=0 ? "E  Let the rope out" :
+            OnDuck(s) && !Down(s) && s.Velocity.Y<-Flat ? "Space  Bounce" : // On the way down, when it is time to press it.
             Down(s) ? (!Ready(f) ? "The boat is too slow     ":s.Recovery>Dunk ? "Space  Stand up     ":"")+"E  Reel in" :
             s.SignalTicks<500 ? "A/D  Carve     Space  Jump" : s.SignalTicks<900 ? "C  Camera     E  Reel in" : "E  Reel in";
 
@@ -75,7 +86,7 @@ namespace Minnow
         // Gives the borrowed fields back.
         public static void Off(ref Sailor s)
         {
-            s.Progress=0;s.Recovery=s.SignalTicks=0;s.Rescue=s.Lift=s.MissingGrip=0;
+            s.Progress=0;s.Recovery=s.SignalTicks=0;s.Rescue=s.Lift=s.MissingGrip=s.Duck=0;
         }
         static void Fall(ref Sailor s){if(s.Recovery==0)s.Recovery=1;}
 
@@ -93,7 +104,7 @@ namespace Minnow
             V pull=Fishery.Flat(now.At(post));               // Its speed.
             post.Y=0;
             float speed=pull.Length();
-            bool air=height>0 || rise>0,down=Down(s);
+            bool air=height>0 || rise>0,down=Down(s),duck=s.Duck!=0;
             float steer=down?0:Math.Clamp(c.X,-1,1);
             s.SignalTicks++;
 
@@ -105,7 +116,7 @@ namespace Minnow
                 float swing=(start.X-Cleat.X)/Length(s.Id);  // How far out they are, 1 is a whole rope.
                 float bite=steer*swing>0?Max(0,1-swing*swing/(Edge*Edge)):1; // The rope stops a rider who is already out wide.
                 float across=V.Dot(v,side);
-                v+=side*((steer*bite*Carve*speed-across)*(1-Exp(-(down?Slide:Grip)*Motor.Dt)));
+                v+=side*((steer*bite*Carve*speed-across)*(1-Exp(-(down?Slide:duck?Paddle:Grip)*Motor.Dt)));
                 float pace=v.Length();
                 if(pace>.01f)v-=v/pace*Min(pace,(down?Body:Drag)*Motor.Dt);
             }
@@ -130,16 +141,18 @@ namespace Minnow
             {
                 bool jump=c.Has(Buttons.Jump);
                 if(jump)rise=Hop+(Abs(after)<Lip?Pop*slip:0);
-                else if(before*after<0)rise=Bump*slip;
+                else if(before*after<0)rise=(duck?Tossed:Bump)*slip;
                 rise=Min(Most,rise);
             }
+            if(duck && air && !down && s.ShoveCooldown==0 && c.Has(Buttons.Jump))s.ShoveCooldown=Wait;
             if(height>0 || rise>0)
             {
                 rise-=Gravity*Motor.Dt;height+=rise*Motor.Dt;
                 if(height<=0)
                 {
-                    if(rise<-Hard && Abs(steer)>.5f)Fall(ref s); // Landed on an edge.
-                    height=rise=0;
+                    if(rise<-(duck?Buck:Hard) && Abs(steer)>.5f)Fall(ref s); // Landed on an edge.
+                    height=0;
+                    rise=!duck || Down(s) || rise>-Flat?0:s.ShoveCooldown>Late?Min(High,Kick-rise):-rise*Bounce;
                 }
             }
             if(down)

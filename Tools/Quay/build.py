@@ -21,14 +21,15 @@ def one(folder, name):
     """Build one model in this process. folder: full-size folder. name: function in models.py or minnow.py."""
     import build                                             # Tools/Astra/build.py
     os.chdir(HERE)                                           # picture() reads the folder screens
-    source = "\n".join((HERE / f).read_text(encoding="utf-8") for f in ("kit.py", "minnow.py", "models.py"))
+    source = "\n".join((HERE / f).read_text(encoding="utf-8") for f in ("dials.py", "kit.py", "minnow.py", "models.py"))
     rules = {}                                               # models.py's table of sizes, read without Blender
     exec(source[source.index("BUDGET = {"):], rules)
     size, budget = rules["BUDGET"][name]
     out = folder / name
     out.mkdir(parents=True, exist_ok=True)
     script = out / "script.py"                               # one file, as build.py expects
-    script.write_text(source + f"\n{name}()\n", encoding="utf-8")
+    ring = os.environ.get("RING", "TinMinnow")               # whose name MinnowRing gets
+    script.write_text(source + f"\nRING = {ring!r}\n{name}()\n", encoding="utf-8")
     build.photograph = lambda *a: None                       # the scene pictures show more than single views
     build.main(script, out, name, budget, size)
     subprocess.run([sys.executable, str(ASTRA / "shrink.py"), str(folder), f"{name}={size}"], check=True)
