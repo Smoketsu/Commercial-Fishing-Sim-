@@ -324,7 +324,10 @@ namespace Minnow
                 if(Deck.Boat==Boat.BlueHeron)
                 {
                     float z=local.z>=0?5.3f:gangway?-3.4f:-7.2f; // Middle of the notch. By the gangway the post is so near that the line leads forward.
-                    fast.z=z+(local.z<0 && gangway?-.07f:.07f);notch=Side(fast.x+(local.z<0?.19f:.28f),fast.y-.01f,z);
+                    // lead: how far out from the bitt the line turns, metres. Far enough past the side to keep 9 cm or more off the rail
+                    // from anywhere in the berth, up to 10 degrees askew. By the gangway she always lies in one place, so the notch itself will do.
+                    float lead=local.z>=0?.48f:gangway?.19f:.54f;
+                    fast.z=z+(local.z<0 && gangway?-.07f:.07f);notch=Side(fast.x+lead,fast.y-.01f,z);
                 }
                 var cleat=Side(fast.x,fast.y,fast.z);
                 Hang(rope,cleat,post,.035f*Vector3.Distance(post,cleat),eye,notch);
