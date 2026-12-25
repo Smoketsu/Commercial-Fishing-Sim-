@@ -23,7 +23,7 @@ namespace Minnow.Editor
                     throw new BuildFailedException("Generate the packing practice again. "+scene.path+" has no WorkGlove.");
             foreach(var trial in scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<SeaTrial>(true)))
             {
-                string missing=trial.view.MissingGear() ?? (trial.inlet && trial.inlet.Outdated?"separate boots for the quay workers":null); // What this scene was generated without.
+                string missing=trial.view.MissingGear() ?? (trial.inlet && trial.inlet.Outdated?"the quay workers' newest parts":null); // What this scene was generated without.
                 if(missing!=null)
                     throw new BuildFailedException("Generate Sea Trial again. "+scene.path+" has no "+missing+".");
                 if(!TrialBuilder.Glows(trial.view.panel?trial.view.panel.sharedMaterial:null) || !TrialBuilder.Glows(trial.view.heronDials))
@@ -42,7 +42,7 @@ namespace Minnow.Editor
         static bool Painted(RegionId region)
         {
             var kit=AssetDatabase.LoadAssetAtPath<CoastSurfaces>(TrialBuilder.KitPath(region));
-            return kit && kit.materials!=null && kit.materials.Length>0 && kit.materials.All(m=>m) && (region!=RegionId.WhiteShelf || kit.scans) && (region!=RegionId.TheSounding || kit.pier && kit.pier.transform.Find("OilDrums")) && (region!=RegionId.BellBank || kit.pier && kit.pier.transform.Find("Mark Sign") && kit.materials.Length==BellFinish.Kinds.Length+BellArt.Surfaces.Length);
+            return kit && kit.materials!=null && kit.materials.Length>0 && kit.materials.All(m=>m) && (region!=RegionId.WhiteShelf || kit.scans) && (region!=RegionId.TheSounding || kit.pier && kit.pier.transform.Find("OilDrums")) && (region!=RegionId.BellBank || kit.pier && kit.pier.transform.Find("Mark Sign") && kit.pier.transform.Find("FishTubSling") && kit.pier.transform.Find("LaidUpSeiner") && kit.pier.transform.Find("IceCart") && kit.materials.Length==BellFinish.Kinds.Length+BellArt.Surfaces.Length);
         }
     }
 }

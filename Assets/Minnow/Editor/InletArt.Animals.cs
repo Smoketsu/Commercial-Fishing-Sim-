@@ -47,6 +47,7 @@ namespace Minnow.Editor
                 bool dark=i==7;
                 int c=dark?0x192f34:0xedece1;
                 int gull=Begin(dark?"Cormorant":"Herring gull "+i,default,InletMotion.Bird,i,range:150);
+                Put(gull,dark?"DoubleCrestedCormorant":"HerringGull",0,dark?-.105f:-.145f,0); // Its feet on the perch. InletView moves its wings.
                 Ball(c,V.Zero,P(.134f,.125f,.287f));
                 Pole(c,P(0,.045f,.13f),P(0,dark?.32f:.149f,.21f),.073f);
                 Ball(c,P(0,dark?.32f:.15f,.222f),new V(.094f));

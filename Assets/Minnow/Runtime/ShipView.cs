@@ -286,6 +286,7 @@ namespace Minnow
         {
             if(helmSpot)Destroy(helmSpot.gameObject);
             ClearFloods();
+            foreach(var tube in tubes.Values)tube.Dispose();
             heron?.Dispose();
             crabber?.Dispose();
             foreach(var set in loose)set?.Dispose();
@@ -301,28 +302,70 @@ namespace Minnow
                 rope.gameObject.SetActive(tied);
                 if(!tied) continue;
                 int end=i==0 ? -1:1;
-                var post=Harbor.Berth.U()+new Vector3(-11.77f,1,port && end<0?-5.02f:end*14);
+                bool gangway=port && end<0;          // Then the stern line goes to a mooring post. The others go to the bollards.
+                // at: middle of the loop, metres from the berth. eye: the loop's radius, the bollard's own there plus half the rope.
+                var (at,eye)=gangway?(new Vector3(-11.76f,1.16f,-5.02f),.232f):Region.Now.Id switch
+                {
+                    RegionId.IceStrait=>(new Vector3(-12.44f,.99f,end*12.4f),.152f),   // IceBuilder's QuayBollard.
+                    RegionId.WhiteShelf=>(new Vector3(-12.31f,1.01f,end*15.12f),.172f), // WhiteShelfArt.Bollard.
+                    RegionId.NeedleSound=>(new Vector3(-12.45f,1.02f,end*15.4f),.2f), // NeedleArt.Bollard.
+                    RegionId.TheSounding=>(new Vector3(-11.77f,.66f,end*14),0f),       // No bollard near the berth: the line goes down to the deck.
+                    _=>(new Vector3(-11.76f,1.04f,end*14),.152f)                       // QuayBollard at Gull Inlet and Bell Bank.
+                };
+                var post=Harbor.Berth.U()+at;
                 // Use the nearest corner for each post, including stern-first arrivals.
                 var local=hull.InverseTransformPoint(post);
-                var corner=Deck.Pick(new Vector3(2,.72f,4.4f),new Vector3(3.35f,.97f,7),new Vector3(4.55f,1.05f,8.5f)); // Tops of the side rails.
-                var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*corner.x,corner.y,Mathf.Sign(local.z)*corner.z));
-                rope.SetPositionAndRotation((cleat+post)*.5f,Quaternion.LookRotation(post-cleat));
-                rope.localScale=new Vector3(.045f,.045f,Vector3.Distance(post,cleat));
+                // Where the line is made fast on her, hull metres: the Tin Minnow's horn cleats, the Blue Heron's bitts, the Northbound's side rails.
+                var fast=local.z<0?Deck.Pick(new Vector3(2.25f,.65f,-5.02f),new Vector3(3.26f,.86f,-7.08f),new Vector3(4.55f,1.05f,-8.5f))
+                    :Deck.Pick(new Vector3(2.34f,.82f,3.35f),new Vector3(3.03f,1.25f,5.42f),new Vector3(4.55f,1.05f,8.5f));
+                var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*fast.x,fast.y,fast.z));
+                Hang(rope,cleat,post,.035f*Vector3.Distance(post,cleat),eye);
             }
+        }
+        readonly Dictionary<Transform,RopeTube> tubes=new Dictionary<Transform,RopeTube>(); // The round rope on each line's object.
+        const int Span=14,Loop=14;                               // Points along a line, and round the loop at its end.
+        readonly Vector3[] curve=new Vector3[Span+Loop];         // The line being drawn. Always this long, because its RopeTube is kept while the port changes.
+        // Draws a rope from a to b. line: its object, which holds the material. sag: how far its middle hangs down, metres.
+        // eye: radius of the loop laid round b, metres. 0 for none.
+        void Hang(Transform line,Vector3 a,Vector3 b,float sag,float eye=0)
+        {
+            int straight=eye>0?Span:curve.Length;                // Points before the loop. Without one the line takes them all.
+            if(eye>0)
+            {
+                var back=Vector3.ProjectOnPlane(a-b,Vector3.up).normalized; // From the post toward the boat.
+                for(int i=0;i<Loop;i++)                          // Round the far side and back to where the line meets it, 2.5 radii out.
+                    curve[Span+i]=i==Loop-1?b+back*(eye*2.5f):b+Quaternion.AngleAxis(Mathf.Lerp(66,294,i/(Loop-2f)),Vector3.up)*back*eye;
+                b+=back*(eye*2.5f);
+            }
+            if(!tubes.TryGetValue(line,out var tube))
+            {
+                var box=line.GetComponent<MeshRenderer>();box.enabled=false; // The plain box from BoatBuilder.
+                line.SetPositionAndRotation(Vector3.zero,Quaternion.identity);line.localScale=Vector3.one; // The points are in the world.
+                tubes[line]=tube=new RopeTube(line,box.sharedMaterial,curve.Length);
+            }
+            for(int i=0;i<straight;i++)
+            {
+                float t=i/(straight-1f);
+                curve[i]=Vector3.Lerp(a,b,t)+Vector3.down*(4*sag*t*(1-t));
+            }
+            tube.Draw(curve);
         }
         Transform cable;               // Anchor rope, a copy of a mooring line made on first use.
         float paid;                    // Share of it that is out, 0 to 1.
         void Cable(AnchorState anchor)
         {
             paid=anchor==AnchorState.Up?0:Mathf.MoveTowards(paid,1,Time.deltaTime);
-            if(paid>0 && !cable)cable=Instantiate(warps[0],warps[0].parent);
+            if(paid>0 && !cable)
+            {
+                cable=Instantiate(warps[0],warps[0].parent);
+                foreach(Transform old in cable)Destroy(old.gameObject); // The copied mooring line's own rope.
+            }
             if(!cable)return;
             cable.gameObject.SetActive(paid>0);
             if(paid==0)return;
             var bow=hull.TransformPoint(Deck.Pick(new Vector3(0,.95f,7.2f),new Vector3(0,1.43f,9.3f),new Vector3(0,NorthboundHull.Fore,16.6f)));
             var end=bow+(Vector3.ProjectOnPlane(hull.forward,Vector3.up).normalized*5+Vector3.down*8)*paid; // Well under water.
-            cable.SetPositionAndRotation((bow+end)*.5f,Quaternion.LookRotation(end-bow));
-            cable.localScale=new Vector3(.045f,.045f,Vector3.Distance(bow,end));
+            Hang(cable,bow,end,.2f*paid);
         }
         [System.NonSerialized] public int heightTrial=1;
         float opening,lid;

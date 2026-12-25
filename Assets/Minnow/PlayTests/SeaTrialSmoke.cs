@@ -473,6 +473,16 @@ namespace Minnow
             Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Pier),"an old order does not take her out");
             Assert.That(trial.harbor.GetComponent<BoxCollider>(),Is.Not.Null);
             Assert.That(trial.view.warps.Length,Is.EqualTo(2));
+            try // The same ropes serve every port. The Sounding's lines have no loop, and nothing of the last port's may stay.
+            {
+                foreach(var port in new[]{RegionId.GullInlet,RegionId.TheSounding,RegionId.GullInlet})
+                {
+                    Region.Use(port);trial.view.Mooring(true);
+                    float end=trial.view.warps[1].Find("Rope").GetComponent<MeshFilter>().sharedMesh.bounds.max.z-Harbor.Berth.Z; // Forward end of the bow line, metres past the berth.
+                    Assert.That(end>14.1f,Is.EqualTo(port==RegionId.GullInlet),port+" bow line ends at "+end);
+                }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
             Assert.That(trial.view.seams.Length,Is.EqualTo(2));
             Assert.That(trial.view.bilgeLevel,Is.Not.Null);
             Assert.That(trial.Drill(true),Is.False,"Company saves reject practice damage");
