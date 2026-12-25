@@ -25,7 +25,7 @@ Low enlarges its picture with a plain filter (Catmull-Rom), which looks a little
 
 The pictures on boats, fish, gear and houses were the same size on every level until version 26, where they took about 1,980 MB at 1920x1080 on an RTX 3060. Nothing in the game had ever asked Unity for smaller ones. Low now loads them at half their width and height, which takes about a quarter of the memory for each. What that saves in all, and how it looks, has not been measured in Unity yet. The size is set before the first scene loads, so a small card never has to hold the full pictures. Changing to or from Low loads them all again, which can stop the game for a moment. Three things keep their full size:
 
-- Lettering and everything the menus draw. Their import setting **Ignore Mipmap Limit** is on. Turn it on for every new picture with words on it. `AstraModels` does so for models named `...Signs` or `QuaySign...`.
+- Lettering and everything the menus draw. Their import setting **Ignore Mipmap Limit** is on. Turn it on for every new picture with words on it. `AstraModels` does so for models named `...Signs` or `QuaySign...`, and for those in its list `Words`. Add a new model with words or dials to that list.
 - Pictures the game makes while it runs, such as dials and charts. Unity leaves those alone.
 - Pictures without smaller copies (mipmaps).
 
