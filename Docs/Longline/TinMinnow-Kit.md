@@ -24,7 +24,7 @@ Host and guests must use the same build. The kit practice uses network version 4
 9. Press **E** to pull it in, tie it off and thread the hauler. Press **LMB** to haul. Press **E** to stow the weight, then **LMB** to haul again.
 10. At each fish the hauler stops. **E** lifts it and **E** unhooks it. A halibut needs one more **E** to steady it. **E** picks it up. In Needle Sound halibut are protected: **E** lets one go at the rail, and it counts as good work. See [Fish places](../Fish-Places.md).
 11. Carry it to the ice chest. **E** opens the chest, lays the fish down and ices it. **R** cuts a cod for bait instead. If no box has room, the prompt says so, and **G** throws the fish back.
-12. If the line snags, hold a course along the rope. **R** lets line out, **RMB** brakes, **E** tests the snag.
+12. If the line snags, hold a course along the rope. **R** lets line out, **RMB** brakes, **E** tests the snag. If it won't come free, press **Shift + X** and then **Z** within three seconds to cut that hook off. The hook and its fish are lost.
 13. After the last hook press **E** to finish, then **E** again to rack a fresh line.
 
 | Key | Action |

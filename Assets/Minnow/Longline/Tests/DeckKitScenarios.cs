@@ -430,7 +430,10 @@ namespace Minnow.Longline
             for(int i=0;i<6;i++)Check(See(900,5) && See(2000,60) && See(PullWarning.Heavy+1,1),"stays while the pull swings");
             Check(See(900,PullWarning.Hold-1) && !See(900,1) && !See(PullWarning.Eased+1,1),"goes when the pull stays low");
             Check(See(PullWarning.Heavy+1,1) && See(PullWarning.Eased,PullWarning.Hold) && !See(900,PullWarning.Hold),"a pull right at the lower limit has not eased");
-            See(PullWarning.Heavy+1,1);s.Snagged=true;Check(!See(PullWarning.Heavy+1,1),"a snag has its own warning");s.Snagged=false;
+            See(PullWarning.Heavy+1,1);s.Snagged=true;Check(!See(PullWarning.Heavy+1,1),"a snag has its own warning");
+            string Held(float eased){s.Eased=eased;return KitGuide.Hint(s,2,KitSpot.Hauler,0,false,false,true,false);} // The prompt at the hauler with so many metres let out.
+            Check(Held(0)=="Snagged     R  Let line out" && Held(1.2f).StartsWith("E  Test snag     Shift + X  Unlock cutting"),"a snag that will not come free can be cut");
+            s.Eased=0;s.Snagged=false;
             Check(!See(PullWarning.Eased+1,1),"and leaves none behind");
             Check(Tip(s,false,heavy:true,known:true).StartsWith("Heavy") && Tip(s,true,heavy:true,known:true).StartsWith("Heavy"),"a heavy pull warns a skilled crew too");
         }
