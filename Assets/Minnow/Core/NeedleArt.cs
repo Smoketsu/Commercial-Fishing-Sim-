@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using static System.MathF;
 using V=System.Numerics.Vector3;
 using UV=System.Numerics.Vector2;
@@ -1156,7 +1157,8 @@ namespace Minnow
             var grid=new Dictionary<(int,int,int),List<int>>(); // Swept spatial collision buckets.
             int stamp=0; // Current broad-phase query identifier.
 
-            for(int i=0;i<count;i++) // i is an original or refined vertex.
+            // On every core, because a crew may be waiting for the coast. Each vertex writes only its own entries.
+            Parallel.For(0,count,i=> // i is an original or refined vertex.
             {
                 TuffVertex v=mesh.Vertices[i]; // Current weathered vertex.
                 V p=TuffWeather(v); // Requested position, m.
@@ -1164,7 +1166,7 @@ namespace Minnow
                 scale[i]=delta[i].LengthSquared()>1e-12f?1:0;
                 v.Point=p;
                 head[i]=-1;
-            }
+            });
 
             // f is a wall triangle. True while one of its corners is displaced.
             bool Moved(TuffFacet f)=>scale[f.A]+scale[f.B]+scale[f.C]>0;
@@ -1373,6 +1375,14 @@ namespace Minnow
             return new UV((u+.043f*Sin(v*.39f))/k,v/k);
         }
 
+        // Finish of one wall triangle.
+        struct TuffLook
+        {
+            internal string Mat; // Mineral key.
+            internal V Na,Nb,Nc; // Smooth corner normals.
+            internal UV Ua,Ub,Uc; // Corner texture coordinates, repeats.
+        }
+
         // mesh is the finished conforming wall triangulation.
         void TuffDraw(TuffMesh mesh)
         {
@@ -1395,19 +1405,27 @@ namespace Minnow
                 }
             }
 
-            for(int i=0;i<mesh.Faces.Count;i++) // i is a finished visible triangle.
+            var looks=new TuffLook[mesh.Faces.Count]; // Finish of each face.
+            Parallel.For(0,looks.Length,i=> // i is a finished visible triangle. Each writes only its own entry.
             {
                 TuffFacet f=mesh.Faces[i]; // Displaced triangle.
                 TuffVertex a=mesh.Vertices[f.A],b=mesh.Vertices[f.B],
                            c=mesh.Vertices[f.C]; // Shared geological vertices.
-                WarmPair strip=mesh.Pairs[f.Pair]; // Supporting wall profiles.
-                string mat=TuffMineral(f,a,b,c,strip); // Actual mineral key.
-                V na=TuffNormal(mesh,head,next,f.A,f); // First smooth corner normal.
-                V nb=TuffNormal(mesh,head,next,f.B,f); // Second smooth corner normal.
-                V nc=TuffNormal(mesh,head,next,f.C,f); // Third smooth corner normal.
-                T(mat,a.Point,b.Point,c.Point,V.Zero,
-                  TuffUV(a.Point,f,mat),TuffUV(b.Point,f,mat),TuffUV(c.Point,f,mat),
-                  na,nb,nc);
+                string mat=TuffMineral(f,a,b,c,mesh.Pairs[f.Pair]); // Actual mineral key.
+                looks[i]=new TuffLook{
+                    Mat=mat,
+                    Na=TuffNormal(mesh,head,next,f.A,f),
+                    Nb=TuffNormal(mesh,head,next,f.B,f),
+                    Nc=TuffNormal(mesh,head,next,f.C,f),
+                    Ua=TuffUV(a.Point,f,mat),Ub=TuffUV(b.Point,f,mat),Uc=TuffUV(c.Point,f,mat)
+                };
+            });
+            for(int i=0;i<looks.Length;i++) // i is a finished visible triangle. One by one, because their order decides the pieces.
+            {
+                TuffFacet f=mesh.Faces[i]; // Displaced triangle.
+                TuffLook l=looks[i]; // Its finish.
+                T(l.Mat,mesh.Vertices[f.A].Point,mesh.Vertices[f.B].Point,mesh.Vertices[f.C].Point,V.Zero,
+                  l.Ua,l.Ub,l.Uc,l.Na,l.Nb,l.Nc);
             }
         }
 
