@@ -85,7 +85,10 @@ namespace Minnow
         public bool Testing {get;internal set;} // Started from the test menu. Saved, sent to guests, and never changes.
         internal bool Folded;                   // Read from a file that still had a First mate. Not saved.
         public int Start=200;                   // Dollars the company began with. Only a test company may differ.
-        public bool Crewed=>Online>=(Testing?1:2); // Enough players to leave the pier.
+        public bool Crewed=>Online>=1;                 // Enough players to leave the pier. One alone takes a deckhand, see Alone.
+        public bool Alone=>!Testing && Online==1;      // One player is connected, so a hired deckhand would come along on the next trip.
+        // The hired deckhand is on this trip: its manifest names one player. Every screen can work this out, so nothing about it is saved or sent.
+        public bool Hired=>!Testing && Stage==TripStage.Sailing && Last.Crew.Length==1;
         public int Seats=>Math.Max(2,Online);      // Crew size used for the sales target. One tester gets the two-player target.
         public int Period=>Trade?.Period??1;
         public bool Continue=>Trade!=null && Stage==TripStage.Cleared && Period<Commercial.LastPeriod;
@@ -154,6 +157,15 @@ namespace Minnow
                 return Array.IndexOf(Book.Last.Crew,i)>=0;
             return i>=0 || ((!Book.Finished || Book.Continue) && Book.Members.Count<18);
         }
+
+        // What a guest reads in the menu when the host turns them away, or when no answer came.
+        public const string Full="The crew is full.",
+            NoAnswer="Could not join. The crew may be full, out at sea or on another version, or the address is wrong. Ask the host, and try again at the pier.";
+        /// <summary>Why the crew cannot take a guest now. The host sends it to a guest it turned away.</summary>
+        public string Refusal=>Book.Online>=6?Full:
+            Book.Stage!=TripStage.Sailing?"The host could not take you aboard. If you just dropped out, wait a moment and try again with the same name.":
+            Book.Hired?"The host is out at sea alone. Join when they are back at the pier.":
+            "The crew is out at sea. Join when they are back at the pier. If you left with them today, use the same name.";
 
         public int Join(Guid profile,string name,ulong peer)
         {
@@ -261,7 +273,10 @@ namespace Minnow
             if(!Live(actor,trip,lines) || !Book.Tied || !Harbor.Safe(pose,rank)) return false;
             return Settle(state,false,Loss.None);
         }
-        public bool Tick(Fishery state,Loss disaster=Loss.None)
+        // One tick at sea. True when the day has just ended. state: the rod fish aboard. disaster: how the trip was lost, or None.
+        // last: called once when time runs out, just before the sale. It books what was finished in this same tick and returns the rod fish again,
+        // because booking changes them.
+        public bool Tick(Fishery state,Loss disaster=Loss.None,Func<Fishery> last=null)
         {
             if(Frozen || Book.Stage!=TripStage.Sailing) return false;
             Left--;
@@ -271,7 +286,9 @@ namespace Minnow
             }
             // Loss on the deadline takes precedence over a half-price tow.
             if(disaster!=Loss.None) return Settle(state,false,disaster);
-            return Left==0 && Settle(state,true,Loss.None);
+            if(Left!=0)return false;
+            if(last!=null)state=last();
+            return Settle(state,true,Loss.None);
         }
         bool Settle(Fishery state,bool late,Loss disaster)
         {

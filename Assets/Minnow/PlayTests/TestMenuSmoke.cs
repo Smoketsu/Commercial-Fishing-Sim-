@@ -247,7 +247,7 @@ namespace Minnow
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
-        // The same for the White Shelf, which only the Northbound sails to. The region is still closed, so the test opens it for a moment.
+        // The same for the White Shelf, which only the Northbound sails to. The other regions are closed for one signature, so that every desk offers it.
         [UnityTest]
         public IEnumerator SailsToWhiteShelf()
         {
@@ -349,7 +349,7 @@ namespace Minnow
             Debug.Log(text);
 #endif
         }
-        // The Sounding is closed in the game, so the test opens it for one signature.
+        // The same for The Sounding. The other regions are closed for one signature, so that every desk offers it.
         [UnityTest]
         public IEnumerator SailsToTheSounding()
         {
@@ -387,6 +387,8 @@ namespace Minnow
                 Assert.That(coast,Is.Not.Null,"her coast is there");
                 var kit=Resources.Load<CoastSurfaces>(CoastSurfaces.Folder+RegionId.TheSounding); // Her textures.
                 Assert.That(kit && System.Array.Exists(coast.GetComponentsInChildren<MeshRenderer>(true),r=>r.sharedMaterial==kit.materials[0]),Is.True,"painted. If not, generate Sea Trial again");
+                var models=coast.transform.Find("Scenery/Detailed models"); // The copy on show.
+                Assert.That(models && models.gameObject.activeInHierarchy && SoundingView.Whole(models.gameObject),Is.True,"her detailed models are there. If not, generate Sea Trial again");
                 Assert.That(Camera.main.farClipPlane,Is.EqualTo(SoundingView.Sight),"the mountains are in sight");
                 Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the dock");
                 var arm=ChartedWater.P(560,420); // Open water beside the outer rock arm.
@@ -546,7 +548,10 @@ namespace Minnow
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(Deck.Boat,Is.EqualTo(Boat.Northbound),"the newest boat lies at the dock");
                 Assert.That(System.Numerics.Vector3.Distance(Fishery.Flat(trial.Latest.Hull.Origin),Quayside.Moored(Boat.Northbound)),Is.LessThan(.05f),"in her own place at the quay");
-                Assert.That(GameObject.Find("Gangway • Northbound"),Is.Not.Null,"her gangway is out"); // Find skips hidden objects.
+                // Loading her model can take longer than the wait above, and the quay is only drawn after the test has looked. Give it time to catch up.
+                float asked=Time.realtimeSinceStartup;     // Seconds since the game started, when the wait for the gangway began.
+                while(!GameObject.Find("Gangway • Northbound") && Time.realtimeSinceStartup<asked+15)yield return null; // Find skips hidden objects.
+                Assert.That(GameObject.Find("Gangway • Northbound"),Is.Not.Null,"her gangway is out");
                 trial.PortRequest(1,Order(PortAction.Rail,(int)RailKit.Drum));
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(Deck.Boat,Is.EqualTo(Boat.BlueHeron),"the captain can take the Blue Heron instead");

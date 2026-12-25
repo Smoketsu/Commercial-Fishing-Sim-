@@ -32,7 +32,7 @@ A card on screen tells a new crew what to do next. See [main menu, keys and the 
 3. Turn inboard and press **R** near the flopping fish before it slides to the stern.
 4. At the port ice chest, press **E** to open the lid and **R** to put the fish in. Use **R** again to ice, seal, carry and latch the box at the highlighted pad.
 
-**With a crew.** A company needs at least two players to leave the pier.
+**With a crew, or alone with a hired deckhand.** One player can leave the pier. The game then sends a computer deckhand along, who works the gear while you steer. Press **V** to make them work or stand by. See the [deckhand guide](Docs/Deckhand.md).
 
 1. One player chooses **Start a company**, enters a name and a company name, and gives friends the join code. The rest choose **Join a crew**. Later, **Continue** opens the newest company. Always use the same name.
 2. At the pier, choose the captain, pick a training job in the locker and turn on your microphone under **Crew voice** if you want voice. The game remembers that choice. The captain signs the sales target.
@@ -124,6 +124,7 @@ E also works the light switch just inside the port side of the cabin, and in pra
 | Hold N | Watch the gauges at the wheel or open stern hatch |
 | At the wheel | The sonar shows bottom right. Turn it off under F1, **Sonar at the wheel** |
 | Middle mouse | Tap to mark a station or share a chart contact. Hold and drag to give an order |
+| V, sailing alone | Tell the hired deckhand to work or to stand by. See the [deckhand guide](Docs/Deckhand.md) |
 | Hold V | Talk on the crew radio, once your microphone is on. Without V, crew within 18 m hear you, quieter with distance. See [crew voice](Docs/Voice.md) |
 | M inside the lamps | Tie up below 2 knots, or cast off again. The clock keeps running |
 | Hold H while tied | Sell the catch and end the day. Release early to cancel |
@@ -228,17 +229,17 @@ These are the names and values you are most likely to meet:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Protocol` = 387 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. Joined playtest builds use 200 and up, with a new block of nine for each build given to friends. |
-| `NetPracticeProtocol` = 389 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
-| `LinePracticeProtocol` = 390 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
-| `NetFishingProtocol` = 392 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
-| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 388 and uses separate saves. |
-| `TestProtocol` = 391 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
-| `HeronPracticeProtocol` = 393 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
-| `IcePracticeProtocol` = 395 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
-| `NorthboundPracticeProtocol` = 394 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
-| `SquidPracticeProtocol` = 396 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for squid jigging practice. |
-| `TunaPracticeProtocol` = 397 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for tuna practice. |
+| `Protocol` = 442 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. Joined playtest builds use 200 and up, with a new block of nine for each build given to friends. |
+| `NetPracticeProtocol` = 444 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
+| `LinePracticeProtocol` = 445 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
+| `NetFishingProtocol` = 447 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
+| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 443 and uses separate saves. |
+| `TestProtocol` = 446 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
+| `HeronPracticeProtocol` = 448 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
+| `IcePracticeProtocol` = 450 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
+| `NorthboundPracticeProtocol` = 449 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
+| `SquidPracticeProtocol` = 451 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for squid jigging practice. |
+| `TunaPracticeProtocol` = 452 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for tuna practice. |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the [test menu](Docs/Test-Menu.md) out of a build. |
 | `-Project` | `Tools/Install.ps1` | Path of the Unity project to install into. |
 | `-trial` | All-trials `Minnow.exe` | Opens a trial instead of the main menu, by number or title, such as `-trial 3`. |

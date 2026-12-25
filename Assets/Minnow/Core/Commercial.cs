@@ -72,7 +72,14 @@ namespace Minnow
             }
         }
         public bool Offered(Company b,Installation item)=>b.Trade==this && b.AtCounter &&
-            Allowed(item,Period-(b.Stage==TripStage.Cleared?0:1),Owns);
+            Allowed(item,Period-(b.Stage==TripStage.Cleared?0:1),Owns) && !Strands(b,item);
+        // Buying item between the days of a signed contract would leave no gear aboard for its fish, while its quota is still owed.
+        // Both big boats leave Tin Minnow's gear ashore. b: the company. item: what the shop would sell.
+        public bool Strands(Company b,Installation item)
+        {
+            bool Can(Func<Installation,bool> owns)=>CatchPlan.All.Any(p=>p.Fish==b.Contract.Fish && p.Ready(owns)); // Gear for the contract, with this fleet.
+            return b.Stage==TripStage.Paid && b.Owed>0 && Can(Owns) && !Can(x=>x==item || Owns(x));
+        }
         // Gear that may land this species: longline gear of either size for cod and halibut, a net for the rest.
         // The Blue Heron comes with her own stern net.
         // Only the Blue Heron tows a net along the bottom for shrimp.

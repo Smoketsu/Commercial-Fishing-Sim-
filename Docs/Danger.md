@@ -48,7 +48,7 @@ The following are tunable prototype choices. A warning begins 10–12 minutes in
 
 - `Core/Danger.cs` runs on the host after the existing watch, ring and gear updates. Work and brace use the existing input window. Pump, patch pickup and heading requests check sender, simulation epoch, actor revision, mode and position as applicable.
 - `Runtime/SeaTrial.Danger*.cs` handles drills, presentation and audio. `Vessel.cs` applies changing mass, center of mass and inertia. `CrewPeer.cs` carries compact state inside the normal unreliable snapshots. The raw portable snapshot measured 1,192 bytes before NGO and transport overhead. Check this in the profiler.
-- `Payday.Tick` settles disasters before ordinary expiry on a shared tick. Receipts retain the lost batches for audit with zero proceeds. The previous sales, fixed target and wallets remain intact. The last day still checks banked credit after signing payroll. A failed write freezes the intent for retry.
+- `Payday.Tick` settles disasters before ordinary expiry on a shared tick. When time runs out, its `last` argument (`SeaTrial.StowLast`) first books what the crew finished in that same tick, so a box or basket that is shut in time is paid at the late price. A disaster on that tick books nothing. Receipts retain the lost batches for audit with zero proceeds. The previous sales, fixed target and wallets remain intact. The last day still checks banked credit after signing payroll. A failed write freezes the intent for retry.
 - A disconnected guest releases tools. Rejoining the same live trip restores where they were and how long they have been in the water. A host interruption replays an unfinished day from the existing pier checkpoint.
 
 ## Verification and remaining work

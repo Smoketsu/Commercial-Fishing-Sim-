@@ -1,0 +1,14 @@
+{
+  "requests": [],
+  "what": "Very light version of Pollock for full baskets and schools. Same name rules, origin and pose. One material, every fin has two sides.",
+  "made": "by hand with far_king_crab.py from Pollock, no Astra request",
+  "tris": 560,
+  "stats": {
+    "triangles": 508,
+    "width_m": 0.11,
+    "depth_m": 0.595,
+    "height_m": 0.179,
+    "base_z_m": -0.0857,
+    "texture_used": 0.4
+  }
+}

@@ -98,6 +98,13 @@ namespace Minnow
             Check(!GnomeToss.Offer(w.Gnome,w.Junk,w.Crew[0],f,true) && w.SwitchParty(1,f) && w.Party.On==1,"music on "+Deck.Boat);
             Check(!w.SwitchParty(1,f),"the switch does not chatter");
             Look(GnomeToss.Roof);Check(GnomeToss.Offer(w.Gnome,w.Junk,w.Crew[0],f,true),"the gnome is still within reach");
+            Check(GnomeToss.Meant(w.Gnome,w.Crew[0],f),"looking right at it comes before the job at hand");
+            for(float x=-Deck.Width/2;x<Deck.Width/2;x+=.25f)for(float z=-Deck.Length/2;z<Deck.Length/2;z+=.25f) // A level look never takes E from a job.
+            {
+                V q=new V(x,0,z);if(!Deck.Supported(q))continue;
+                var s=w.Crew[0];s.Board(q);s.Pitch=0;V d=SeaJunk.Shelf(GnomeToss.Roof)-q;s.Yaw=MathF.Atan2(d.X,d.Z)*57.29578f;
+                Check(!GnomeToss.Meant(w.Gnome,s,f),"level look at "+q+" on "+Deck.Boat);
+            }
             Drift(w,ref f,5,50);Check(w.Party.Since==50,"in time "+w.Party.Since);
             Check(w.Dance(2,(int)DanceMove.Flip) && w.Party.Move(1)==DanceMove.Flip && w.Party.Move(0)==DanceMove.Miss,"a flip");
             byte step=w.Party.Step(1);

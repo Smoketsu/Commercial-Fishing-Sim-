@@ -19,6 +19,7 @@ namespace Minnow
         readonly Transform floatA,floatB,weightA,weightB; // Marker buoys and end weights.
         readonly Transform[] hooks=new Transform[Hooks],baits=new Transform[Hooks]; // One per hook.
         readonly Transform[] cod=new Transform[Hooks],halibut=new Transform[Hooks]; // One of each per hook, shown when caught.
+        readonly Renderer[][] looks=new Renderer[2*Hooks][]; // Drawn parts of each cod, then of each halibut.
         readonly Transform[] boxes=new Transform[DeckKit.MaxBoxes]; // Closed boxes on the deck pads.
         readonly LineRenderer[] ropes=new LineRenderer[2*Hooks+6];  // Pool of drawn rope lengths.
         readonly Vector3[] seen=new Vector3[Hooks]; // Smoothed world position of each hook in the sea.
@@ -27,6 +28,8 @@ namespace Minnow
         readonly Material iron,gold,rope,meat,red,green;
         readonly Renderer lamp;             // Green running, gold braked, red stopped or in trouble.
         readonly AudioSource motor,cue;     // Hauler motor loop, and single clunks and splashes.
+        readonly MaterialPropertyBlock skin=new MaterialPropertyBlock(); // Colour of the fish being drawn.
+        static readonly int BaseColour=Shader.PropertyToID("_BaseColor");
         int used;                           // Rope lengths drawn this frame.
         int shownEpoch,shownEvent;          // Set and event number last drawn. A new set snaps into place.
         float turn;                         // Smoothed wheel travel in metres.
@@ -82,6 +85,7 @@ namespace Minnow
                 baits[i]=NetRigView.Part(hook,PrimitiveType.Sphere,meat,X*.03f+Y*.005f,new Vector3(.075f,.05f,.05f));
                 cod[i]=Fish("LineCod",.136f);
                 halibut[i]=Fish("LandedHalibut",.09f);
+                looks[i]=cod[i].GetComponentsInChildren<Renderer>(true);looks[Hooks+i]=halibut[i].GetComponentsInChildren<Renderer>(true);
             }
             for(int i=0;i<boxes.Length;i++)
             {
@@ -117,10 +121,30 @@ namespace Minnow
             for(int n=0;n<6;n++)
                 if(LineRig.Masked(n) && view.fish.rods[n].grip.gameObject.activeSelf!=visible)view.fish.rods[n].grip.gameObject.SetActive(visible);
         }
+        /// <summary>This player's hands are on a marker or a fish.</summary>
+        public bool Held {get;private set;}
+        /// <summary>They lie flat under a fish and are not closed round a pole.</summary>
+        public bool Flat {get;private set;}
+        // Left and right hand of this player: its middle in world metres, and the ways its fingers and its thumb point.
+        public readonly Vector3[] Grips=new Vector3[2],Fingers=new Vector3[2],Thumbs=new Vector3[2];
+        // Lays both hands of a crew slot on what they carry. mine: this player. flat: palms up under a fish. facing: the way they look, level with the deck.
+        // left, right: middle of each hand, world metres. pole: along the marker's pole, length 1. Not used when flat.
+        void Hold(int slot,bool mine,bool flat,Quaternion facing,Vector3 left,Vector3 right,Vector3 pole)
+        {
+            Vector3 Thumb(float side)=>flat?facing*X*side:pole; // Outward with the palms up, or up the pole. side: -1 left, 1 right.
+            Vector3 Reach(float side)=>flat?facing*Z:Vector3.ProjectOnPlane(facing*new Vector3(-.35f*side,0,1),pole).normalized; // Forward, and a little inward round the pole.
+            if(!mine){view.Hold(slot,left,right,Reach(-1),Reach(1),Thumb(-1),Thumb(1));return;}
+            Held=true;Flat=flat;
+            Grips[0]=left;Grips[1]=right;
+            for(int h=0;h<2;h++){Fingers[h]=Reach(2*h-1);Thumbs[h]=Thumb(2*h-1);}
+        }
+        // The way a crew member looks, level with the deck. eye: this player's camera, or null for a crewmate.
+        Quaternion Facing(in Sailor who,Transform eye)=>eye?Quaternion.LookRotation(Vector3.Cross(eye.right,hull.up),hull.up):hull.rotation*Quaternion.Euler(0,who.Yaw,0);
         public Vector3 LeverGrip=>lever.TransformPoint(Y*.2f);
         public Vector3 RailGrip=>hull.TransformPoint(LineRig.Cleat.U()+Z*.05f);
         public void Hide()
         {
+            Held=false;
             if(!root || !root.gameObject.activeSelf)return;
             root.gameObject.SetActive(false);Rods(true);
         }
@@ -153,7 +177,7 @@ namespace Minnow
         // seen kit state, blended world, this player's id, their camera, and the gear volume from 0 to 1.
         public void Show(KitPacket kit,in Snapshot world,ulong me,Transform eye,float volume)
         {
-            var s=kit.Line;
+            var s=kit.Line;Held=false;
             if(!root.gameObject.activeSelf){root.gameObject.SetActive(true);if(motor.clip)motor.Play();}
             Rods(false);
             Vector3 D(System.Numerics.Vector3 p)=>hull.TransformPoint(p.U()); // Deck metres to world.
@@ -188,10 +212,19 @@ namespace Minnow
             bool downA=outA && s.Phase>=EndPhase.LeadDown,downB=(outB || setting) && s.TailOut;
             Vector3 stowA=D(new System.Numerics.Vector3(-2.52f,.72f,-3.45f)),stowB=D(new System.Numerics.Vector3(-2.52f,.72f,-4.15f));
             Vector3 buoyA=outA?a:stowA,buoyB=outB?b:stowB;
-            if(s.Handler!=0)
+            var carried=hull.rotation;          // How the marker in someone's hands is turned.
+            if(s.Handler!=0 && world.At(s.Handler-1).Id!=0)
             {
-                var grip=D(s.GripPoint(s.Handler)); // Marker in a deckhand's hands.
-                if(s.Phase==EndPhase.HeldA)buoyA=grip;else buoyB=grip;
+                // It is carried like a staff: the float low in front, and the pole back past the right shoulder, so that the flag stays out of view.
+                var who=world.At(s.Handler-1);bool mine=who.Id==me;
+                var facing=Facing(who,mine?eye:null);
+                var lean=new Vector3(.42f,.8f,-.43f).normalized; // Along the pole, seen by whoever carries it.
+                var at=mine?eye.position+facing*new Vector3(-.05f,-.72f,.65f):
+                    hull.TransformPoint(who.Pos.U())+facing*new Vector3(-.05f,Mathf.Max(.25f,who.Height-1.15f),.55f); // Middle of the float.
+                carried=facing*Quaternion.FromToRotation(Y,lean);
+                if(s.Phase==EndPhase.HeldA)buoyA=at;else buoyB=at;
+                var pole=facing*lean;
+                Hold(s.Handler-1,mine,false,facing,at+pole*.38f,at+pole*.64f,pole); // The foam ends .3 m up the pole.
             }
             Vector3 deepA=downA?sinkA:stowA-hull.up*.45f,deepB=downB?sinkB:stowB-hull.up*.45f;
             if(working)
@@ -207,7 +240,7 @@ namespace Minnow
                 else Span(marker,weight,.1f);
             }
             var upright=Quaternion.Euler(0,hull.eulerAngles.y,0); // Markers float level, facing with the boat.
-            Lay(floatA,buoyA,outA?upright:hull.rotation);Lay(floatB,buoyB,outB?upright:hull.rotation);
+            Lay(floatA,buoyA,outA?upright:s.Phase==EndPhase.HeldA?carried:hull.rotation);Lay(floatB,buoyB,outB?upright:s.Phase==EndPhase.HeldB?carried:hull.rotation);
             Lay(weightA,deepA,hull.rotation);Lay(weightB,deepB,hull.rotation);
             if(outA && downA && !(working && !s.FromB))Span(buoyA,deepA,.2f);
             if(outB && downB && !(working && s.FromB))Span(buoyB,deepB,.2f);
@@ -252,7 +285,14 @@ namespace Minnow
             if(h.Kind!=Species.Cod && h.Kind!=Species.Halibut)return;
             var body=h.Kind==Species.Cod?cod[i]:halibut[i];
             var hang=hull.rotation*Quaternion.Euler(0,0,90); // Nose up, hanging from the hook.
-            float half=h.Kind==Species.Cod?.36f:.55f;        // Half the fish's length in metres.
+            var mark=h.Mark(s.Tick);                         // Its size and freshness.
+            float size=mark.Scale;
+            float half=(h.Kind==Species.Cod?.36f:.55f)*size; // Half the fish's length in metres.
+            float under=(h.Kind==Species.Cod?.068f:.045f)*size; // From its middle down to its lower side, metres.
+            body.localScale=Vector3.one*size;
+            skin.SetVector(BaseColour,mark.Tint(h.Kind==Species.Cod?MarketFish.Cod:MarketFish.Halibut,Region.Now.Id).U()); // Red, olive or grey, see FishMark.
+            foreach(var part in looks[h.Kind==Species.Cod?i:Hooks+i])part.SetPropertyBlock(skin);
+            bool own=false;                                  // It is in this player's hands.
             switch(h.Cargo)
             {
                 case Cargo.None:
@@ -262,21 +302,25 @@ namespace Minnow
                 // A lifted fish lies along the side rail just aft of the hauler, on top of the rod holder there (1.044 m up),
                 // and stays there until someone picks it up. Over the controls, the hauler's lever stuck up through it.
                 case Cargo.Tray:
-                case Cargo.Cradle when s.Stage==Stage.Supported:Lay(body,hull.TransformPoint(new Vector3(-2.25f,h.Kind==Species.Cod?1.12f:1.09f,-2.82f-half)),hull.rotation*Quaternion.Euler(0,90,0));break;
+                case Cargo.Cradle when s.Stage==Stage.Supported:Lay(body,hull.TransformPoint(new Vector3(-2.25f,1.05f+under,-2.82f-half)),hull.rotation*Quaternion.Euler(0,90,0));break;
                 case Cargo.Cradle:Lay(body,line-hull.up*(.2f+half),hang);break;
-                case Cargo.Table:Lay(body,hull.TransformPoint(IceStation.Opening.U()+Y*.1f),hull.rotation*Quaternion.Euler(0,90,0));break;
-                case Cargo.Dropped:Lay(body,hull.TransformPoint(h.Drop.U()+Y*.07f),hull.rotation*Quaternion.Euler(0,37*i,0));break;
+                case Cargo.Table:Lay(body,hull.TransformPoint(IceStation.Opening.U()+Y*(.035f+under)),hull.rotation*Quaternion.Euler(0,90,0));break;
+                case Cargo.Dropped:Lay(body,hull.TransformPoint(h.Drop.U()+Y*(.004f+under)),hull.rotation*Quaternion.Euler(0,37*i,0));break;
                 case Cargo.Hands:
                     if(h.HeldBy<1 || h.HeldBy>6)break;
                     var who=world.At(h.HeldBy-1); // Crew member carrying it.
-                    if(who.Id==me)Lay(body,eye.TransformPoint(new Vector3(0,-.42f,.72f)),eye.rotation*Quaternion.Euler(-18,0,0));
-                    else
-                    {
-                        var facing=hull.rotation*Quaternion.Euler(0,who.Yaw,0);
-                        Lay(body,hull.TransformPoint(who.Pos.U())+facing*new Vector3(0,1.05f,.46f),facing);
-                    }
+                    if(who.Id==0)break;
+                    bool mine=own=who.Id==me;
+                    var facing=Facing(who,mine?eye:null);
+                    if(mine)Lay(body,eye.position+facing*new Vector3(0,-.42f-.08f*(size-1),.65f+.2f*Mathf.Max(0,size-1)),facing*Quaternion.Euler(-18,0,0));
+                    else Lay(body,hull.TransformPoint(who.Pos.U())+facing*new Vector3(0,1.05f,.46f),facing);
+                    // Hands under it, half way between its middle and each end. Its nose points to the right.
+                    float reach=Mathf.Min(half*.5f,.3f); // No wider than the arms go.
+                    Hold(h.HeldBy-1,mine,true,facing,body.position-body.right*reach-body.up*(under+.03f),body.position+body.right*reach-body.up*(under+.03f),Y);
                     break;
             }
+            if(body.gameObject.activeSelf && h.Cargo!=Cargo.None)
+                view.Sights.Add(body.position+body.right*half,body.position-body.right*half,h.Kind==Species.Cod?MarketFish.Cod:MarketFish.Halibut,mark,own);
         }
     }
 }

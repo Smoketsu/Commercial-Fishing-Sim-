@@ -30,7 +30,9 @@ namespace Minnow
             var seen=new HashSet<(int,int,int)>();var open=new Queue<V>();var all=new List<V>();
             void Add(V p)
             {
-                p=new V(MathF.Round(p.X/cell)*cell,p.Y,MathF.Round(p.Z/cell)*cell);p.Y=Deck.Floor(p);
+                p=new V(MathF.Round(p.X/cell)*cell,p.Y,MathF.Round(p.Z/cell)*cell);
+                if(Deck.Blocked(p,1.78f,0))return; // Checked at the height they come from, as Motor does, or this would drop off the side of a stair.
+                p.Y=Deck.Floor(p);
                 if(!Deck.Supported(p) || Deck.Blocked(p,1.78f,0))return;
                 if(!seen.Add(((int)MathF.Round(p.X/cell),(int)MathF.Round(p.Y),(int)MathF.Round(p.Z/cell))))return;
                 open.Enqueue(p);all.Add(p);
@@ -68,6 +70,19 @@ namespace Minnow
                 Check(!room || eye.X>w[box,0]+.2f && eye.X<w[box,1]-.2f && z>w[box,2]+.2f && z<w[box,3]-.2f && eye.Y>w[box,4] && eye.Y<w[box,5],"eye outside the sea walls at "+p);
             }
             Check(floor.Any(p=>(Danger.Nearby(p)&1)!=0) && floor.Any(p=>(Danger.Nearby(p)&2)!=0),"both seams can be reached");
+            // On foot down the engine stair, off its foot and round it to the port seam.
+            var mender=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(-1.68f,0,6.1f-NorthboundHull.Mid)};var calm=Ship(V.Zero);
+            foreach(var goal in new[]{new V(-1.68f,NorthboundHull.Low,NorthboundHull.PortSeam.Z),NorthboundHull.PortSeam}) // Straight lines from one to the next.
+                for(int t=0;t<200;t++)
+                {
+                    float x=goal.X-mender.Pos.X,z=goal.Z-mender.Pos.Z; // Metres still to go.
+                    Motor.Step(ref mender,new Command{X=Math.Clamp(x*5,-1,1),Z=Math.Clamp(z*5,-1,1)},calm,calm,sea,0);
+                }
+            Check(V.Distance(mender.Pos,NorthboundHull.PortSeam)<.1f && (Danger.Nearby(mender.Pos)&Bilge.Port)!=0,"walks to the port seam, stands at "+mender.Pos);
+            // Whoever steps off the side of the engine stair gets out of the port passage again on foot.
+            var lost=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(-1.5f,NorthboundHull.Low,5-NorthboundHull.Mid)};var still=Ship(V.Zero);
+            for(int t=0;t<400 && lost.Pos.Y<-.1f;t++)Motor.Step(ref lost,new Command{X=lost.Pos.Z<-9?Math.Clamp((-1.68f-lost.Pos.X)*9,-1,1):0,Z=lost.Pos.Y>-2.8f?-1:1},still,still,sea,0);
+            Check(lost.Mode==Mode.Deck && MathF.Abs(lost.Pos.Y)<.1f,"trapped in the port passage at "+lost.Pos);
             void Stands(string what,V p)=>Check(!Deck.Blocked(p,1.78f,0) && MathF.Abs(Deck.Floor(p)-p.Y)<.01f,"nobody can stand at "+what);
             for(int i=0;i<6;i++)Stands("spawn "+i,Deck.Spawn(i));
             Stands("the helm",Deck.Pilot);Stands("the landing",Deck.Landing);
@@ -123,7 +138,20 @@ namespace Minnow
                 if(body.Mode==Mode.Swim){Check(p.Y>-1 && p.Y<3,"nobody swims in the hold, from "+p);continue;}
                 Check(!Deck.Blocked(body.Pos,1.78f,0) && Deck.Supported(body.Pos) && MathF.Abs(body.Pos.Y-Deck.Floor(body.Pos))<.01f,
                     "lands standing room "+p+" "+body.Pos);
-                Check(p.Y>=-1 || body.Pos.Y<.01f,"nobody flies up through the deck from "+p+" to "+body.Pos);
+                Check(p.Y>=-1 || body.Pos.Y<.11f, // Up an open stair to the main deck at most. The sill of the forecastle door, beside the bow stair, is .1 high.
+                    "nobody flies up through the deck from "+p+" to "+body.Pos);
+            }
+            // Over the edge of the foredeck, on a ship that lies still, level or heeled. Rounding between world and deck used to hold a few of them on the edge for good.
+            foreach(var at in new[]{V.Zero,new V(900,0,700)})foreach(float heel in new[]{0f,8f,-10f})for(int n=0;n<3000;n++)
+            {
+                var lean=new Frame(at+V.UnitY*NorthboundHull.Float,Quaternion.CreateFromAxisAngle(V.UnitZ,heel*MathF.PI/180),V.Zero,V.Zero,at+V.UnitY*NorthboundHull.Float); // heel: degrees.
+                int side=n%2*2-1;                                                                                     // -1 port, 1 starboard.
+                float z=Roll(9.6f,16),edge=MathF.Min(NorthboundHull.Width/2,NorthboundHull.HalfBeam(z)-.3f);
+                var p=new V(side*(edge+Roll(.02f,.37f)),NorthboundHull.Fore+Roll(.01f,.6f),z);                      // Feet, just past the edge.
+                if(Deck.Blocked(p,1.78f,0))continue;
+                var body=new Sailor{Id=1,Mode=Mode.Air,Thrown=(byte)(n%3==0?1:0),Pos=lean.World(p),Velocity=lean.Direction(new V(side*Roll(0,1.5f),0,Roll(-.5f,.5f)))};
+                for(int t=0;t<500 && body.Mode==Mode.Air;t++)Motor.Step(ref body,default,lean,lean,sea,0);
+                Check(body.Mode!=Mode.Air,"hangs beside the foredeck from "+p+" heel "+heel+" at "+lean.Local(body.Pos));
             }
             for(int n=0;n<2000;n++)
             {
@@ -170,7 +198,7 @@ namespace Minnow
                 LetGo(floor,NorthboundHull.Intake,yaw,act,"the basket hatch");
                 LetGo(floor,new V(1.6f,0,23-NorthboundHull.Mid),yaw,act,"outside the basket hatch");
                 LetGo(floor,new V(3.925f,0,17.9f-NorthboundHull.Mid),yaw,act,"the hauler mast");
-                Check(LetGo(floor,floor.First(p=>p.Y==0 && p.Z>27-NorthboundHull.Mid),yaw,act,"the forecastle").Mode==ToteMode.Deck,"tote goes through the forecastle's side");
+                Check(LetGo(floor,floor.First(p=>MathF.Abs(p.Y)<.01f && p.Z>27-NorthboundHull.Mid),yaw,act,"the forecastle").Mode==ToteMode.Deck,"tote goes through the forecastle's side");
             }
         });
 

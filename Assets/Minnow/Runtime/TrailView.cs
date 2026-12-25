@@ -9,6 +9,8 @@ namespace Minnow
     sealed class TrailView
     {
         const int Joints=5,Pieces=8,Tails=5;                // Straight pieces of a rod and of a line, and most tails that stick out of a bucket.
+        const float Large=2,Fin=3.8f;                       // Times its size that the flamingo is drawn 15 m away, and the follower when it is a shark.
+        const float Aside=6;                                // Degrees that the player's own rod points to the right, clear of what it trails.
         const float Length=1.9f,Heel=.25f;                  // Of the rod, metres, and how much of it is behind the lower hand.
         sealed class Set                                    // What one crew place needs.
         {
@@ -104,12 +106,17 @@ namespace Minnow
             else Mackerel(shark,3.4f);
 
             s.Bucket=NetRigView.Group(s.Root,"Bucket",Vector3.zero);
-            NetRigView.Part(s.Bucket,PrimitiveType.Cylinder,zinc,new Vector3(0,.16f,0),new Vector3(.32f,.16f,.32f));
+            if(Detailed("CatchBucket",s.Bucket))
+            {
+                var grip=s.Bucket.Find("CatchBucket/Handle");  // It stands up on the model. Here it has fallen over the rim, clear of the tails.
+                if(grip)grip.localRotation=Quaternion.Euler(105,0,0)*grip.localRotation;
+            }
+            else NetRigView.Part(s.Bucket,PrimitiveType.Cylinder,zinc,new Vector3(0,.16f,0),new Vector3(.32f,.16f,.32f));
             for(int k=0;k<Tails;k++)
             {
                 var t=s.Tail[k]=NetRigView.Group(s.Bucket,"Tail",new Vector3(Mathf.Sin(k*2.5f),0,Mathf.Cos(k*2.5f))*.08f+Vector3.up*.3f);
-                t.localRotation=Quaternion.Euler(12*Mathf.Cos(k*2.5f),k*70,-12*Mathf.Sin(k*2.5f));
-                NetRigView.Part(t,PrimitiveType.Sphere,back,new Vector3(0,.04f,0),new Vector3(.05f,.26f,.08f));
+                t.localRotation=Quaternion.Euler(12*Mathf.Cos(k*2.5f),0,-12*Mathf.Sin(k*2.5f))*Quaternion.Euler(0,k*70,0); // Leans out over the rim, and each is turned its own way.
+                NetRigView.Part(t,PrimitiveType.Sphere,back,new Vector3(0,-.055f,0),new Vector3(.06f,.45f,.09f)); // The whole fish, because the detailed bucket is hollow.
                 foreach(int q in new[]{-1,1})NetRigView.Part(t,PrimitiveType.Cube,back,new Vector3(0,.19f,q*.04f),new Vector3(.015f,.13f,.045f)).localRotation=Quaternion.Euler(q*32,0,0);
             }
             return s;
@@ -133,7 +140,7 @@ namespace Minnow
                 s.MissingGrip==Trail.Out && s.Velocity.Z<4?22+2*Mathf.Sin(t*21):26; // It trembles while the fish is close.
         }
         // A point on the rod seen by whoever holds it, metres from their eyes. along: metres up from the lower hand.
-        public static Vector3 Grip(Sailor s,float along)=>new Vector3(.17f,-.34f,.36f)+Quaternion.Euler(-Lift(s),-4,0)*Vector3.forward*along;
+        public static Vector3 Grip(Sailor s,float along)=>new Vector3(.17f,-.34f,.36f)+Quaternion.Euler(-Lift(s),Aside,0)*Vector3.forward*along;
 
         public void Hide(){if(root.gameObject.activeSelf)root.gameObject.SetActive(false);}
         public Vector3 Lure(int i)=>sets[i]!=null?sets[i].Lure.position:root.position;
@@ -160,7 +167,7 @@ namespace Minnow
             // The rod, thinner towards its tip and bent by the pull.
             Vector3 low;Quaternion aim;                     // Where the lower hand holds it, and which way it points.
             var body=ship.sailors[i];
-            if(eye){low=eye.TransformPoint(Grip(s,0));aim=eye.rotation*Quaternion.Euler(-Lift(s),-4,0);}
+            if(eye){low=eye.TransformPoint(Grip(s,0));aim=eye.rotation*Quaternion.Euler(-Lift(s),Aside,0);}
             else
             {
                 low=body.TransformPoint(.1f,1.12f,.4f);aim=body.rotation*Quaternion.Euler(-Lift(s)-8,0,0);
@@ -200,9 +207,11 @@ namespace Minnow
             set.Lure.SetPositionAndRotation(end,wet?Quaternion.Euler(-8,heading+12*Mathf.Sin(Time.time*11),0):Quaternion.Euler(-80,heading+Time.time*60,0));
 
             // It skips over the water upright, looking where it goes. In the air it hangs by the neck, and a shark never lets go of it.
-            if(pinkOn && wet)set.Flamingo.SetPositionAndRotation(end+Vector3.up*(s.MissingGrip==Trail.Dip?-.5f:-.2f+.16f*Mathf.Abs(Mathf.Sin(Time.time*7))),
+            float grown=wet?Large:s.MissingGrip==Trail.Home?Mathf.Lerp(Large,1,u):s.MissingGrip==Trail.Out?Mathf.Lerp(1,Large,cast):1; // Its size. In the hand it is itself again.
+            set.Flamingo.localScale=Vector3.one*grown;
+            if(pinkOn && wet)set.Flamingo.SetPositionAndRotation(end+Vector3.up*(s.MissingGrip==Trail.Dip?-1:-.4f+.25f*Mathf.Abs(Mathf.Sin(Time.time*7))),
                 Quaternion.Euler(-14+8*Mathf.Sin(Time.time*7),heading,9*Mathf.Sin(Time.time*5)));
-            else if(pinkOn)set.Flamingo.SetPositionAndRotation(end+Vector3.down*.8f,Quaternion.Euler(0,heading+Time.time*50,8*Mathf.Sin(Time.time*3)));
+            else if(pinkOn)set.Flamingo.SetPositionAndRotation(end+Vector3.down*(.8f*grown),Quaternion.Euler(0,heading+Time.time*50,8*Mathf.Sin(Time.time*3)));
             float slack=wet?.5f:.15f;                       // Metres the line hangs in the middle.
             var a=tip;
             for(int k=0;k<Pieces;k++)
@@ -222,7 +231,7 @@ namespace Minnow
                 set.Foam[k].localScale=new Vector3(1,.5f,1.3f)*((dip?.5f:.12f)*(.5f+beat));
             }
             bool follows=wet && s.MissingGrip==Trail.Out;
-            set.Fish.gameObject.SetActive(follows);set.Fish.localScale=Vector3.one*(jaws?2.4f:1); // That fin means business.
+            set.Fish.gameObject.SetActive(follows);set.Fish.localScale=Vector3.one*(jaws?Fin:1); // That fin means business.
             if(follows)
             {
                 float deep=Mathf.Clamp01((s.Velocity.Z-Trail.Start+.4f)/(Trail.Lost-Trail.Start))*.6f; // It comes up from below, and sinks away when it gives up.

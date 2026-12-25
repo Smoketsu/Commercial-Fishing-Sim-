@@ -8,17 +8,21 @@ namespace Minnow
     {
         EngineeringKit service,patchTemplate;
         readonly Transform[] plates=new Transform[2];
-        readonly LineRenderer[] rivulets=new LineRenderer[2];
+        readonly MeshRenderer[] rivulets=new MeshRenderer[2]; // Wet trails from the leaks to the hatch on Tin Minnow, port and starboard.
         int priorHoles,closedSeams;
         float wrenchLift=.02f; // How far the wrench lies outside a bolt's place, metres. The detailed one has a real ring around the head.
-        // Where the repair plate sits on the hull wall, deck metres. side: 1 port, 2 starboard.
+        // Where the repair plate sits and the water comes from, deck metres. side: 1 port, 2 starboard.
+        // Each place is measured on the boat's model: flat for the whole plate, .024 m behind its middle, and clear of signs, handles and ribs.
         static Vector3 SeamPlate(int side)
         {
             float sign=side==1?-1:1;
-            if(!Deck.Big)return new Vector3(sign*2.105f,.54f,-1.67f);
-            var p=Danger.Seam(side).U();
-            if(Deck.Boat==Boat.Northbound)return new Vector3(side==1?-2.18f:2.33f,p.y+.62f,p.z); // Against the plating outboard.
-            return new Vector3(side==1?-1.71f:2.18f,p.y+.62f,p.z); // Port on the tank face.
+            if(!Deck.Big)return new Vector3(sign*2.17f,.37f,-2.08f); // On the bulwark, in the bay aft of the first rod's number.
+            float low=Danger.Seam(side).Y;                           // The floor below deck.
+            if(Deck.Boat==Boat.Northbound)return side==1?
+                new Vector3(-3.206f,low+.6f,-7.75f):                 // The hull, between two ribs just forward of the engine stair.
+                new Vector3(2.306f,low+.45f,-11.7f);                 // The switchboard, over its lower vent.
+            return side==1?new Vector3(-1.876f,low+.72f,-4.4f):      // The face of the red locker.
+                new Vector3(2.326f,low+.62f,-4.44f);                 // The hull, forward of a rib.
         }
         void SeamWork(Bilge water)
         {
@@ -30,21 +34,26 @@ namespace Minnow
                 if(water.Open(bit) && !rivulets[i] && !Deck.Big)
                 {
                     var go=new GameObject("Bilge runnel");go.transform.SetParent(view.hull,false);
-                    var line=rivulets[i]=go.AddComponent<LineRenderer>();line.useWorldSpace=false;
-                    line.sharedMaterial=view.seams[i].GetChild(0).GetComponent<Renderer>().sharedMaterial;
-                    line.positionCount=5;line.numCornerVertices=3;
-                    for(int j=0;j<5;j++)
+                    var trail=rivulets[i]=go.AddComponent<MeshRenderer>();
+                    trail.sharedMaterial=view.seams[i].GetChild(0).GetComponent<Renderer>().sharedMaterial; // The puddle's.
+                    trail.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                    const int Rows=17;                       // Pairs of corners along the trail.
+                    var points=new Vector3[2*Rows];          // Hull metres, lying on the deck.
+                    var picture=new Vector2[2*Rows];         // Places in the puddle picture, stretched along the trail so that its ragged edge makes the sides.
+                    var faces=new List<int>();
+                    for(int j=0;j<2*Rows;j++)
                     {
-                        float k=j*.25f;
-                        line.SetPosition(j,new Vector3(sign*(1.63f-1.14f*k+.052f*Mathf.Sin(11*k)),.018f,-1.67f-1.65f*k));
+                        float k=j/2/(Rows-1f),wide=Mathf.Lerp(.085f,.045f,k); // k: 0 at the leak to 1 at the hatch. wide: half the picture's width.
+                        points[j]=new Vector3(sign*(1.63f-1.14f*k+.052f*Mathf.Sin(11*k)),.018f,Mathf.Lerp(SeamPlate(bit).z,-3.32f,k)+(j%2==0?-wide:wide));
+                        picture[j]=new Vector2(.18f+.54f*k,j%2);
+                        if(j<2 || j%2==0)continue;
+                        int a=j-3,b=j-2,c=j-1;               // The other corners of this piece. The trail runs the other way on starboard.
+                        faces.AddRange(i==0?new[]{a,b,c,c,b,j}:new[]{a,c,b,c,j,b});
                     }
+                    var mesh=new Mesh{name="Bilge runnel",vertices=points,uv=picture,triangles=faces.ToArray()};
+                    mesh.RecalculateNormals();go.AddComponent<MeshFilter>().sharedMesh=mesh;
                 }
-                if(rivulets[i])
-                {
-                    rivulets[i].enabled=water.Open(bit);
-                    rivulets[i].startWidth=.069f+.011f*Mathf.Sin(display.Tick*.14f);
-                    rivulets[i].endWidth=.022f;
-                }
+                if(rivulets[i])rivulets[i].enabled=water.Open(bit);
                 bool done=(closedSeams&bit)!=0;         // Sealed earlier on this trip.
                 int plate=display.Panel.Plate(bit);     // Its bolts, see Plate.
                 if((done || plate!=0) && !plates[i])
@@ -52,6 +61,7 @@ namespace Minnow
                     if(patchTemplate==null)
                     {
                         patchTemplate=new EngineeringKit(view.hull,"Seal",Vector3.zero,Quaternion.identity);
+                        patchTemplate.Swap("jet",null);         // LeakSpray draws the water.
                         if(view.HasGear("RepairPlate") && view.HasGear("RepairWrench"))
                         {
                             var plateModel=view.AddGear("RepairPlate",patchTemplate.Root,Vector3.zero);
@@ -108,6 +118,7 @@ namespace Minnow
         {
             patchTemplate?.Dispose();service?.Dispose();foreach(var kit in fixtures)kit?.Dispose();
             foreach(var paint in standPaint)Destroy(paint);
+            foreach(var trail in rivulets)if(trail)Destroy(trail.GetComponent<MeshFilter>().sharedMesh); // Unity keeps a mesh made in code until told.
         }
         void EngineeringView(bool stalled)
         {
@@ -196,18 +207,22 @@ namespace Minnow
             // u: how far the reach has gone. Working hands are always all the way there.
             float u=seal||clean?1:(Time.unscaledTime-stroke)*1.7f;
             if(!seal&&!clean&&(!Powered || u>1 || fixtures[strokeStation]==null))return false;
+            var wrench=seal && !lean?plates[side-1].Find("wrench"):null; // Its ring is on the bolt and its handle points along its own X.
             Vector3 end;
-            if(seal)
-            {
-                end=lean?view.hull.TransformPoint(SeamPlate(side)):plates[side-1].Find("wrench").TransformPoint(.17f,0,-.02f);
-            }
+            if(seal)end=lean?view.hull.TransformPoint(SeamPlate(side)):wrench.TransformPoint(.15f,0,-.015f);
             else if(clean)end=service["hook"].TransformPoint(0,0,-.17f); // Its handle.
             else end=fixtures[strokeStation].Root.TransformPoint(ButtonPoint(strokeStation,lastPress));
             var eye=eyes.transform.position;
             if(Vector3.Dot(eyes.transform.forward,(end-eye).normalized)<.38f)return false;
             var rotation=display.Hull.Rotation.U()*Quaternion.Euler(0,yaw,0);
             armRenderer.enabled=true;armRenderer.transform.SetPositionAndRotation(eye,rotation);
-            EngineeringMotion.Reach(oilskins,(Quaternion.Inverse(rotation)*(end-eye)).N(),u,seal,clean,lean,(hook/Weed.Steps-.5f)*2,
+            if(wrench)
+            {
+                var plate=plates[side-1];               // The plate this player works on.
+                V Way(Vector3 v)=>(Quaternion.Inverse(rotation)*v).N(); // A world direction in the frame of the arms.
+                EngineeringMotion.Wrench(oilskins,Way(end-eye),Way(wrench.right),Way(plate.TransformPoint(-.224f,0,-.03f)-eye),Way(plate.forward));
+            }
+            else EngineeringMotion.Reach(oilskins,(Quaternion.Inverse(rotation)*(end-eye)).N(),u,seal,clean,lean,(hook/Weed.Steps-.5f)*2,
                 clean && LeftHanded(view.hull.InverseTransformPoint(eye)));
             ShowOwnArms();return true;
         }

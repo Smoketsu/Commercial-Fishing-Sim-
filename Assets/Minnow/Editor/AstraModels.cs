@@ -19,7 +19,7 @@ namespace Minnow.Editor
 
         // Models whose simple version (Tools/Quay/far_minnow.py) also casts the shadow of the detailed one. The number is the share of the
         // screen's height at which the two change places. Those versions differ by about 4 mm, under a pixel there: the mast at 16 m, the windlass at 9 m, the ring at 6 m.
-        static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
+        static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"HeronHelm",.35f},{"HeronHull",.35f},{"HeronHold",.35f},{"HeronEngine",.35f},{"HeronWheelhouse",.35f},{"HeronGantry",.35f},{"HeronRails",.35f},{"HeronMast",.35f},{"HeronNetGear",.16f},{"HeronWinchPower",.16f},{"HeronRescue",.16f},{"NorthboundCabins",.35f},{"NorthboundHull",.35f},{"NorthboundHouse",.35f},{"NorthboundForedeck",.35f},{"NorthboundDeck",.35f},{"NorthboundRails",.35f},{"NorthboundMast",.35f},{"NorthboundEngine",.35f},{"NorthboundStairs",.35f},{"NorthboundWells",.35f},{"NorthboundColdHold",.35f},{"NorthboundFloors",.35f},{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
 
         void OnPreprocessTexture()
         {
@@ -37,7 +37,7 @@ namespace Minnow.Editor
             bool mask=assetPath.EndsWith("-Mask.png");           // metallic, occlusion, unused, smoothness
             importer.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
             importer.sRGBTexture=!normal && !mask;
-            bool net=assetPath.EndsWith("-Net.png");             // see-through netting of a far version
+            bool net=assetPath.EndsWith("-Net.png")||assetPath.EndsWith("Signs-Colour.png"); // see-through netting of a far version, or lettering
             importer.alphaSource=mask || net?TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
             importer.alphaIsTransparency=net;
             importer.maxTextureSize=4096;                        // Unity's own limit of 2048 would blur the largest models
@@ -47,6 +47,7 @@ namespace Minnow.Editor
         {
             if(!assetPath.StartsWith(Source))return;
             var importer=(ModelImporter)assetImporter;           // settings of the FBX being imported
+            if(System.Array.Exists(NorthboundDents.Detailed,n=>assetPath.StartsWith(Source+n+"/")))importer.isReadable=true; // plating that ice bends in the game
             importer.materialImportMode=ModelImporterMaterialImportMode.None;
             bool bones=assetPath.EndsWith("/WorkGlove.fbx");     // the only model with a skeleton; GloveHand bends it
             importer.animationType=bones?ModelImporterAnimationType.Generic:ModelImporterAnimationType.None;
@@ -87,11 +88,28 @@ namespace Minnow.Editor
                     material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
                     material.SetFloat("_EmissiveExposureWeight",1);
                 }
+                if(File.Exists(stem+"-Glow.png"))                // The glass of its lamps in the colour of their light, see Tools/Astra/glow.py.
+                {
+                    material.SetTexture("_EmissiveColorMap",Load<Texture2D>(stem+"-Glow.png"));
+                    material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
+                    material.SetFloat("_EmissiveExposureWeight",1);
+                }
+                bool signs=name.EndsWith("Signs");               // flat cards of Tools/Astra/signs.py: lettering, whose clear parts show the wall
+                if(signs)
+                {
+                    material.SetFloat("_SurfaceType",1);material.SetFloat("_BlendMode",0); // see-through, with ordinary blending
+                    material.SetFloat("_EnableBlendModePreserveSpecularLighting",0); // otherwise the clear parts shine too
+                    material.SetFloat("_TransparentSortPriority",-48); // drawn before mist and rain, like Bell Bank's marks
+                }
                 HDMaterial.ValidateMaterial(material);
                 EditorUtility.SetDirty(material);
 
                 var copy=(GameObject)PrefabUtility.InstantiatePrefab(model); // temporary scene copy to save from
-                foreach(var part in copy.GetComponentsInChildren<Renderer>())part.sharedMaterial=material;
+                foreach(var part in copy.GetComponentsInChildren<Renderer>())
+                {
+                    part.sharedMaterial=material;
+                    if(signs)part.shadowCastingMode=ShadowCastingMode.Off;
+                }
                 if(Share.TryGetValue(name,out float share))AddSimple(copy,stem,material,share);
                 else if(File.Exists(stem+"-Far.fbx"))AddFar(copy,stem,path,material);
                 PrefabUtility.SaveAsPrefabAsset(copy,Output+"/"+name+".prefab");
@@ -108,13 +126,18 @@ namespace Minnow.Editor
         /// </summary>
         public static Transform Place(string name,Transform parent,Vector3 at,float yaw=0)
         {
-            string path=Output+"/"+name+".prefab";               // written by Build
-            if(!File.Exists(path))Build();
-            var copy=((GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(path),parent)).transform;
+            var copy=((GameObject)PrefabUtility.InstantiatePrefab(Prefab(name),parent)).transform;
             copy.name=name;                                      // later code finds it by this name
             copy.localPosition=at;
             copy.localRotation=Quaternion.Euler(0,yaw,0);
             return copy;
+        }
+        /// <summary>The finished model as an asset, with its material. Makes them all when this one is missing. name: model name.</summary>
+        internal static GameObject Prefab(string name)
+        {
+            string path=Output+"/"+name+".prefab";               // written by Build
+            if(!File.Exists(path))Build();
+            return Load<GameObject>(path);
         }
 
         /// <summary>

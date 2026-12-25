@@ -20,7 +20,8 @@ namespace Minnow
         const string Scene="Assets/MinnowGenerated/SeaTrial.unity";
         static readonly string[] Views={"Helm","Exterior"};
 
-        [UnityTest,Explicit]
+        // Milliseconds. Four takes and four films took 166 s once, too close to the 180 s default.
+        [UnityTest,Explicit,Timeout(600000)]
         public IEnumerator PairedGameplay()
         {
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)

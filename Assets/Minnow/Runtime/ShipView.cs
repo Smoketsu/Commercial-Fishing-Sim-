@@ -33,23 +33,27 @@ namespace Minnow
         // Every detailed model the holder must have. BoatBuilder fills it from this list.
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
-            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow","BridgeGauges","EngineBoard","BilgeLines","LooseGear",
+            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow","BridgeGauges","EngineBoard","BilgeLines","NorthboundCabins","LooseGear",
+            "NorthboundHull","NorthboundHullSigns","NorthboundHouse","NorthboundForedeck","NorthboundDeck","NorthboundFloors","NorthboundRails","NorthboundMast","NorthboundEngine","NorthboundStairs","NorthboundWells","NorthboundColdHold","NorthboundSigns",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
-            "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump",
+            "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump","CatchBucket","TunaRod","Gaff","TailRope","JonahCrab","JonahCrabFar","JonahCrabEggs","TunaHarpoon",
             "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
-            "HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
+            "HeronHull","HeronHullSigns","HeronHold","HeronEngine","HeronSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm","HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
             "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel",
             "Puffin","PuffinFar","HerringGull","HerringGullFar","Eider","EiderFar","Gannet","GannetFar","BaldEagle","BaldEagleFar","ArcticTern","ArcticTernFar",
             "TuftedPuffin","TuftedPuffinFar","HornedPuffin","HornedPuffinFar","GlaucousWingedGull","GlaucousWingedGullFar","Kittiwake","KittiwakeFar","BlackBackedGull","BlackBackedGullFar","DoubleCrestedCormorant","PelagicCormorant",
-            "LongTailedDuck","BlackScoter","Murre","KittlitzsMurrelet","DoubleCrestedCormorantFar","PelagicCormorantFar","LongTailedDuckFar","BlackScoterFar","MurreFar","KittlitzsMurreletFar"};
+            "LongTailedDuck","BlackScoter","Murre","KittlitzsMurrelet","DoubleCrestedCormorantFar","PelagicCormorantFar","LongTailedDuckFar","BlackScoterFar","MurreFar","KittlitzsMurreletFar","EmperorGoose","EmperorGooseFar",
+            "Fulmar","FulmarFar","ManxShearwater","ManxShearwaterFar","Harlequin","HarlequinFar","Razorbill","RazorbillFar","BlackGuillemot","BlackGuillemotFar","GreatSkua","GreatSkuaFar",
+            "CrestedAuklet","CrestedAukletFar","StellersEider","StellersEiderFar"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
             var missing=System.Array.FindAll(GearNames,name=>!gear || !gear.Find(name));
             return missing.Length==0?null:string.Join(", ",missing);
         }
+        public readonly FishSights Sights=new FishSights(); // Fish the views have drawn in this frame.
         // Whether this scene has a detailed model. Views with simple shapes of their own ask first.
         internal bool HasGear(string name)=>gear && gear.Find(name);
         // Copies a detailed model from the holder. name: model name. parent: what it moves with.
@@ -79,7 +83,7 @@ namespace Minnow
             if(heron!=null)return;
             bool detailed=MissingGear()==null;                   // An older scene lacks some models, so her plain fittings stay.
             heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull,detailed);
-            heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;
+            heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;heron.Fish=Sights;
             if(detailed)Minnow.Heron.HeronFit.Place(AddGear,heron.Deck);
             heron.Deck.parent.gameObject.SetActive(false);       // Fit or Display places her first, then shows her.
             KeepLamp();
@@ -102,6 +106,17 @@ namespace Minnow
             }
             if(dryView && (on || !Deck.Big) && dryView.activeSelf!=(on && below))dryView.SetActive(on && below);
             if(on)heron.Draw(idle,-1,0,0,false);
+        }
+        // Paints the name of the boat that sails on the one life ring that all of them share. Its own texture says Tin Minnow.
+        void NameRing()
+        {
+            MaterialPropertyBlock paint=null; // The other boat's colour texture. Null leaves the ring's own.
+            if(Deck.Big)
+            {
+                paint=new MaterialPropertyBlock();
+                paint.SetTexture("_BaseColorMap",Resources.Load<Texture2D>("LifeRing/"+Deck.Boat));
+            }
+            foreach(var part in ring.GetComponentsInChildren<Renderer>(true))part.SetPropertyBlock(paint);
         }
         // Draws the boat that Deck says is sailing. sea: the drawn water, for the net ring.
         public void Fit(Ocean sea)
@@ -141,6 +156,7 @@ namespace Minnow
             crabber?.Root.gameObject.SetActive(Deck.Boat==Boat.Northbound);
             if(dryHold)dryHold.SetActive(Deck.Boat==Boat.BlueHeron); // The Northbound's prefab brings its own sheet.
             if(dryView && !big)dryView.SetActive(false);
+            NameRing();
             for(int i=0;i<2;i++)seams[i].localPosition=Danger.Seam(i+1).U();
             bilgeLevel.localScale=Deck.Pick(new Vector3(.99f,.018f,.94f),new Vector3(4,.018f,12.2f),new Vector3(4.4f,.018f,8.4f));
             if(lampRange!=0)
@@ -196,8 +212,9 @@ namespace Minnow
         }
         readonly LooseView[] loose=new LooseView[3];             // Things that slide and fall, by Deck.Boat. Made on first use. The Blue Heron's place stays empty.
         // Lets the mugs, plates and the like of the boat that sails slide with her. frame: the boat as drawn, with her speeds. dt: seconds since the last frame.
-        // tidy: put them all back instead. landed: told where one hits something, deck metres, and how fast.
-        public void ShowLoose(Frame frame,float dt,bool tidy,System.Action<System.Numerics.Vector3,float> landed)
+        // tidy: put them all back instead. host: this game decides where they go. Otherwise ReadLoose does.
+        // landed: told where one reaches the floor, deck metres, and whether it breaks.
+        public void ShowLoose(Frame frame,float dt,bool tidy,bool host,System.Action<System.Numerics.Vector3,bool> landed)
         {
             int boat=(int)Deck.Boat;
             if(loose[boat]==null)
@@ -207,8 +224,12 @@ namespace Minnow
                 loose[boat]=new LooseView(LooseProps.Aboard(Deck.Boat),Deck.Big?gear.Find("LooseGear"):null,Deck.Big?crabber.Root:hull);
             }
             if(tidy)loose[boat].Tidy();
-            else loose[boat].Step(frame,dt,landed);
+            else loose[boat].Step(frame,dt,host,landed);
         }
+        // Those of the boat that sails, or null.
+        public LooseProps Loose=>loose[(int)Deck.Boat]?.Props;
+        // Guest. data: from LooseProps.Write on the host.
+        public void ReadLoose(byte[] data)=>loose[(int)Deck.Boat]?.Read(data);
         // blows: every mark on the Northbound's hull, or null.
         public void ShowDents(HullBlows blows)=>crabber?.Dents.Show(blows);
         [Range(0,1.5f),Tooltip("Tin Minnow wheel and gauge lighting in low light. Set to zero to compare.")]
@@ -265,8 +286,10 @@ namespace Minnow
         {
             if(helmSpot)Destroy(helmSpot.gameObject);
             ClearFloods();
+            foreach(var tube in tubes.Values)tube.Dispose();
             heron?.Dispose();
             crabber?.Dispose();
+            foreach(var set in loose)set?.Dispose();
             if(figures!=null)foreach(var figure in figures)if(figure)figure.Release(); // Places nobody took were never shown.
         }
 
@@ -279,28 +302,70 @@ namespace Minnow
                 rope.gameObject.SetActive(tied);
                 if(!tied) continue;
                 int end=i==0 ? -1:1;
-                var post=Harbor.Berth.U()+new Vector3(-11.77f,1,port && end<0?-5.02f:end*14);
+                bool gangway=port && end<0;          // Then the stern line goes to a mooring post. The others go to the bollards.
+                // at: middle of the loop, metres from the berth. eye: the loop's radius, the bollard's own there plus half the rope.
+                var (at,eye)=gangway?(new Vector3(-11.76f,1.16f,-5.02f),.232f):Region.Now.Id switch
+                {
+                    RegionId.IceStrait=>(new Vector3(-12.44f,.99f,end*12.4f),.152f),   // IceBuilder's QuayBollard.
+                    RegionId.WhiteShelf=>(new Vector3(-12.31f,1.01f,end*15.12f),.172f), // WhiteShelfArt.Bollard.
+                    RegionId.NeedleSound=>(new Vector3(-12.45f,1.02f,end*15.4f),.2f), // NeedleArt.Bollard.
+                    RegionId.TheSounding=>(new Vector3(-11.77f,.66f,end*14),0f),       // No bollard near the berth: the line goes down to the deck.
+                    _=>(new Vector3(-11.76f,1.04f,end*14),.152f)                       // QuayBollard at Gull Inlet and Bell Bank.
+                };
+                var post=Harbor.Berth.U()+at;
                 // Use the nearest corner for each post, including stern-first arrivals.
                 var local=hull.InverseTransformPoint(post);
-                var corner=Deck.Pick(new Vector3(2,.72f,4.4f),new Vector3(3.35f,.97f,7),new Vector3(4.55f,1.05f,8.5f)); // Tops of the side rails.
-                var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*corner.x,corner.y,Mathf.Sign(local.z)*corner.z));
-                rope.SetPositionAndRotation((cleat+post)*.5f,Quaternion.LookRotation(post-cleat));
-                rope.localScale=new Vector3(.045f,.045f,Vector3.Distance(post,cleat));
+                // Where the line is made fast on her, hull metres: the Tin Minnow's horn cleats, the Blue Heron's bitts, the Northbound's side rails.
+                var fast=local.z<0?Deck.Pick(new Vector3(2.25f,.65f,-5.02f),new Vector3(3.26f,.86f,-7.08f),new Vector3(4.55f,1.05f,-8.5f))
+                    :Deck.Pick(new Vector3(2.34f,.82f,3.35f),new Vector3(3.03f,1.25f,5.42f),new Vector3(4.55f,1.05f,8.5f));
+                var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*fast.x,fast.y,fast.z));
+                Hang(rope,cleat,post,.035f*Vector3.Distance(post,cleat),eye);
             }
+        }
+        readonly Dictionary<Transform,RopeTube> tubes=new Dictionary<Transform,RopeTube>(); // The round rope on each line's object.
+        const int Span=14,Loop=14;                               // Points along a line, and round the loop at its end.
+        readonly Vector3[] curve=new Vector3[Span+Loop];         // The line being drawn. Always this long, because its RopeTube is kept while the port changes.
+        // Draws a rope from a to b. line: its object, which holds the material. sag: how far its middle hangs down, metres.
+        // eye: radius of the loop laid round b, metres. 0 for none.
+        void Hang(Transform line,Vector3 a,Vector3 b,float sag,float eye=0)
+        {
+            int straight=eye>0?Span:curve.Length;                // Points before the loop. Without one the line takes them all.
+            if(eye>0)
+            {
+                var back=Vector3.ProjectOnPlane(a-b,Vector3.up).normalized; // From the post toward the boat.
+                for(int i=0;i<Loop;i++)                          // Round the far side and back to where the line meets it, 2.5 radii out.
+                    curve[Span+i]=i==Loop-1?b+back*(eye*2.5f):b+Quaternion.AngleAxis(Mathf.Lerp(66,294,i/(Loop-2f)),Vector3.up)*back*eye;
+                b+=back*(eye*2.5f);
+            }
+            if(!tubes.TryGetValue(line,out var tube))
+            {
+                var box=line.GetComponent<MeshRenderer>();box.enabled=false; // The plain box from BoatBuilder.
+                line.SetPositionAndRotation(Vector3.zero,Quaternion.identity);line.localScale=Vector3.one; // The points are in the world.
+                tubes[line]=tube=new RopeTube(line,box.sharedMaterial,curve.Length);
+            }
+            for(int i=0;i<straight;i++)
+            {
+                float t=i/(straight-1f);
+                curve[i]=Vector3.Lerp(a,b,t)+Vector3.down*(4*sag*t*(1-t));
+            }
+            tube.Draw(curve);
         }
         Transform cable;               // Anchor rope, a copy of a mooring line made on first use.
         float paid;                    // Share of it that is out, 0 to 1.
         void Cable(AnchorState anchor)
         {
             paid=anchor==AnchorState.Up?0:Mathf.MoveTowards(paid,1,Time.deltaTime);
-            if(paid>0 && !cable)cable=Instantiate(warps[0],warps[0].parent);
+            if(paid>0 && !cable)
+            {
+                cable=Instantiate(warps[0],warps[0].parent);
+                foreach(Transform old in cable)Destroy(old.gameObject); // The copied mooring line's own rope.
+            }
             if(!cable)return;
             cable.gameObject.SetActive(paid>0);
             if(paid==0)return;
             var bow=hull.TransformPoint(Deck.Pick(new Vector3(0,.95f,7.2f),new Vector3(0,1.43f,9.3f),new Vector3(0,NorthboundHull.Fore,16.6f)));
             var end=bow+(Vector3.ProjectOnPlane(hull.forward,Vector3.up).normalized*5+Vector3.down*8)*paid; // Well under water.
-            cable.SetPositionAndRotation((bow+end)*.5f,Quaternion.LookRotation(end-bow));
-            cable.localScale=new Vector3(.045f,.045f,Vector3.Distance(bow,end));
+            Hang(cable,bow,end,.2f*paid);
         }
         [System.NonSerialized] public int heightTrial=1;
         float opening,lid;
@@ -326,6 +391,7 @@ namespace Minnow
         public void DeckLight(bool on)
         {
             workLight.enabled=on;
+            heron?.DeckLamps(on && Deck.Boat==Boat.BlueHeron);
             if(floods && (floodsOf!=Deck.Boat || floodsDim!=DimDeck)){ClearFloods();floods=null;}
             if(on && !floods && !NoFloods){floods=Floodlight.Boat(hull,floodPaint,DimDeck?Floodlight.DimLux:Floodlight.DeckLux);floodsOf=Deck.Boat;floodsDim=DimDeck;}
             if(floods && floods.activeSelf!=on)floods.SetActive(on);
@@ -464,16 +530,34 @@ namespace Minnow
             Reach(index,0,left,least);Reach(index,1,right,least);
         }
         // Which way the fingers reach across a rod's crank knob (left) and round its grip (right), in the rod's own frame.
-        public static readonly Vector3[] RodFingers={new Vector3(0,-.35f,1),new Vector3(-.35f,-.85f,.35f)};
-        // Both hands on a rod: the left on its crank knob, the right round its grip with the thumb toward the tip.
-        // index: crew slot. rod: the rod's grip. knob, seat: middle of each hand, world metres.
-        public void HoldRod(int index,Transform rod,Vector3 knob,Vector3 seat)
+        // side: 0 left, 1 right. crank: it is on the crank's knob, not round the rod.
+        public static Vector3 RodFingers(int side,bool crank)=>crank?new Vector3(0,-.35f,1):new Vector3(side==0?.35f:-.35f,-.85f,.35f);
+        // Which way its thumb points: toward the rod from the knob, and toward the tip from the grip.
+        public static Vector3 RodThumb(int side,bool crank)=>!crank?Vector3.forward:side==0?Vector3.right:Vector3.left;
+        // Both hands on a rod: one on its crank knob, the other round its grip with the thumb toward the tip.
+        // index: crew slot. rod: the way it points. left, right: middle of each hand, world metres. crank: the hand on the knob, 0 left, 1 right.
+        public void HoldRod(int index,Quaternion rod,Vector3 left,Vector3 right,int crank=0)=>
+            Hold(index,left,right,rod*RodFingers(0,crank==0),rod*RodFingers(1,crank==1),rod*RodThumb(0,crank==0),rod*RodThumb(1,crank==1));
+        // Which way the fingers of a hand on a rope reach across it: down and a little inward. side: 0 left, 1 right. up: the boat's. way: along the rope, away from the body.
+        public static Vector3 RopeFingers(int side,Vector3 up,Vector3 way)=>Vector3.ProjectOnPlane(-.9f*up+Vector3.Cross(up,way).normalized*(side==0?.35f:-.35f),way).normalized;
+        // Both hands round a rope, thumbs along it. index: crew slot. left, right: middle of each hand, world metres. way: along the rope, away from them.
+        public void HoldRope(int index,Vector3 left,Vector3 right,Vector3 way)=>
+            Hold(index,left,right,RopeFingers(0,hull.up,way),RopeFingers(1,hull.up,way),way,way);
+        // Both hands round something. index: crew slot. left, right: middle of each hand, world metres.
+        // leftFingers, rightFingers: the way the fingers reach. leftThumb, rightThumb: the way the thumbs point. All in the world.
+        public void Hold(int index,Vector3 left,Vector3 right,Vector3 leftFingers,Vector3 rightFingers,Vector3 leftThumb,Vector3 rightThumb)
         {
-            ReachRod(index,knob,seat);                           // Aims the box crew's sleeves.
+            ReachRod(index,left,right);                          // Aims the box crew's sleeves.
             var figure=Figure(index);
             if(!figure)return;
-            figure.Grasp(0,knob,rod.TransformDirection(RodFingers[0]),rod.right);
-            figure.Grasp(1,seat,rod.TransformDirection(RodFingers[1]),rod.forward);
+            figure.Grasp(0,left,leftFingers,leftThumb);figure.Grasp(1,right,rightFingers,rightThumb);
+        }
+        // The left hand alone round something. The parameters are those of the one above.
+        public void Hold(int index,Vector3 left,Vector3 fingers,Vector3 thumb)
+        {
+            Reach(index,0,left);
+            var figure=Figure(index);
+            if(figure)figure.Grasp(0,left,fingers,thumb);
         }
         // One arm. side: 0 left, 1 right. point: what the glove holds, world metres. least: shortest the arm is drawn, as a share of its .56 m.
         public void Reach(int index,int side,Vector3 point,float least=.55f)

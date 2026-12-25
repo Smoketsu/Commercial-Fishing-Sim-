@@ -46,7 +46,7 @@ namespace Minnow
             var away=Dock(200);                                  // The boat far from the buyer and from any fish.
             TripStep Now(Frame hull,int left=Harbor.DayTicks)=>FirstTrip.Step(p.Book,left,t.w.Fishing,hull);
             p.Join(Guid.NewGuid(),"Mate 1",1);
-            Check(Now(Dock())==TripStep.Crew,"alone at the pier");
+            Check(Now(Dock())==TripStep.Sign,"alone at the pier, a deckhand comes along");
             p.Join(Guid.NewGuid(),"Mate 2",2);
             Check(Now(Dock())==TripStep.Sign,"two at the pier");
             Check(p.Depart(1,p.Book.Revision) && Now(away)==TripStep.Find,"out looking for fish");
@@ -123,7 +123,7 @@ namespace Minnow
             Check(p.SetLines(1,p.Book.Generation,p.Book.Lines,Dock(),true),"tie up");See(Dock());
             Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),t.w.Fishing),"sell");trial++;See(Dock());
             Check(p.Pay(1,p.Book.Revision,new[]{0,0}),"pay");See(Dock());
-            for(var step=TripStep.Crew;step<TripStep.Done;step++)Check(l.Times(step)==1 && !l.Known(step),step+" counted "+l.Times(step));
+            for(var step=TripStep.Sign;step<TripStep.Done;step++)Check(l.Times(step)==1 && !l.Known(step),step+" counted "+l.Times(step));
 
             // Practice: each new trial is a new trip, and the third box is enough.
             l=new TripLessons();

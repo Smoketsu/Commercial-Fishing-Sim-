@@ -24,7 +24,7 @@ namespace Minnow
         public byte Corner;                    // Rod it hangs on: 0 port, 1 starboard.
         public V At;                           // World place, metres. Hull place once it is alongside.
         public float Deep,Out;                 // Its depth, and line out, metres.
-        public float Strength,Strain,Wear,Bled; // Shares, as in TunaRig.Fish. Strain goes up to 2.5.
+        public float Strength,Strain,Wear,Bled; // Shares, as in TunaRig.Fish. Strain goes up to 2.5. Bled stops at .99 until it has bled out, or rounding would say so early.
         public bool Light,Running,Lifting,Loose,Crossed,Cut; // Drag eased, on a run, swinging up, loose line, line under the hull, gills cut.
         public ushort Pulls,Need;              // Pulls it has come up, and pulls that bring it aboard.
         public byte Guts,Packs;                // Strokes made and loads of ice packed.
@@ -45,7 +45,7 @@ namespace Minnow
             var f=r.Hooked;
             if(f==null)return s;
             s.Stage=f.Stage;s.Corner=(byte)(f.Rod==TunaRig.First?0:1);s.At=f.At;s.Deep=f.Deep;s.Out=f.Out;
-            s.Strength=f.Strength;s.Strain=f.Strain;s.Wear=f.Wear;s.Bled=f.Bled;s.Light=f.Light;s.Running=f.Run>0;s.Lifting=f.Lifting;s.Cut=f.Cut;
+            s.Strength=f.Strength;s.Strain=f.Strain;s.Wear=f.Wear;s.Bled=f.Bled<1?MathF.Min(f.Bled,.99f):1;s.Light=f.Light;s.Running=f.Run>0;s.Lifting=f.Lifting;s.Cut=f.Cut;
             if(f.Stage==TunaStage.Fight)
             {
                 V to=hull.Local(f.At);        // The fish as seen from the deck.
@@ -139,6 +139,7 @@ namespace Minnow
                 if(iceOpen && Fishery.AtIce(at,cargo)){use=TunaAct.TakeIce;return "E  Take ice";}
                 return null;                  // A shut chest has its own words.
             }
+            if(beside && stage>TunaStage.Side && !TunaRig.AtRail(at,s.Socket) && !(stage==TunaStage.Roped && s.Cut))return "Step up to the rail"; // From there the fish is in view.
             if(beside)switch(stage)
             {
                 case TunaStage.Dart:use=TunaAct.Gaff;return "E  Gaff the head";
@@ -172,6 +173,8 @@ namespace Minnow
         public const int Soon=15000;          // Ticks before the day ends when the warning comes up, five minutes. Trial.
         /// <summary>A fish that is on the line or beside the boat is lost with a sale or at the end of the day. One on deck is sold as it is.</summary>
         public static bool Over(TunaStage stage)=>stage>TunaStage.None && stage<TunaStage.Deck;
+        /// <summary>What a sale does with a fish that isn't packed, for behind the price in the prompt, or null. The price leaves out the one on deck.</summary>
+        public static string Sale(TunaStage stage)=>Over(stage)?", lose the tuna":stage==TunaStage.Deck?" plus deck tuna":null;
         /// <summary>The warning before such a fish is lost, or null. tied: the boat is at the buyer. clock: ticks left in the day, 0 or less without one.</summary>
         public static string Warn(TunaStage stage,bool tied,int clock)=>
             !Over(stage)?null:tied?"Get the tuna aboard before you sell":clock>0 && clock<=Soon?"Get the tuna aboard before the day ends":null;
@@ -183,16 +186,17 @@ namespace Minnow
         public static string Step(TunaState s,int slot,bool pilot,float speed,bool held)
         {
             bool winds=slot>=0 && s.Winds(slot);
-            int other=1-s.Corner;             // The rod without the fish.
+            // The rod without the fish still has its line out, which wears the hooked one until the harpoon holds. See TunaRig.StepFish.
+            bool crossed=s.Use[1-s.Corner]==RodUse.Soak && !(slot>=0 && s.Harpooner==slot+1);
             switch(s.Stage)
             {
                 case TunaStage.Fight:
                     if(pilot)return held?"Tuna on! Raise the anchor":s.Crossed?"Turn. The line is under the boat":s.Out>60?"Follow the tuna":"Slow down. Keep it off the corner";
-                    if(s.Use[other]==RodUse.Soak)return "Clear the other line";
+                    if(crossed)return "Clear the other line";
                     if(held)return "Tell the captain to raise the anchor";
                     if(winds)
                     {
-                        if(s.Arms[slot]>=95)return "Arms spent. Swap with a crewmate";
+                        if(s.Arms[slot]>=95)return "Arms spent. Rest, or swap";
                         if(s.Loose)return "Loose line. Wind fast";
                         if(s.Running)return s.Strain>1?"Ease the drag before the line parts":"Let it run. Do not wind";
                         return s.Light?"It rests. Tighten the drag":"It rests. Wind";
@@ -200,9 +204,10 @@ namespace Minnow
                     return s.Owner[s.Corner]==0?"Take the rod":s.Crossed?"The line is under the boat":"Swap in when the angler tires";
                 case TunaStage.Circle:
                     if(pilot)return "It circles below. Keep her still";
+                    if(crossed)return "Clear the other line";
                     if(winds)return "Wind only while the rod lifts";
                     return s.Owner[s.Corner]==0?"Take the rod":s.Harpooner==0?"Get the harpoon, right of the door":"Stand ready at the rail";
-                case TunaStage.Side:return slot>=0 && s.Harpooner==slot+1?"Aim behind the fin":s.Harpooner==0?"Get the harpoon, right of the door":pilot?"Keep her still":"Get ready to gaff it";
+                case TunaStage.Side:return crossed && !pilot?"Clear the other line":slot>=0 && s.Harpooner==slot+1?"Aim behind the fin":s.Harpooner==0?"Get the harpoon, right of the door":pilot?"Keep her still":"Get ready to gaff it";
                 case TunaStage.Dart:return "Gaff it at the rail";
                 case TunaStage.Gaffed:return slot>=0 && s.Gaffer==slot+1?"Hold on. Call for the tail rope":"Rope the tail";
                 case TunaStage.Roped:

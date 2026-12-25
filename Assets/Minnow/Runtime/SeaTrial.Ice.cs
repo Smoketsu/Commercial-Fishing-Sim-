@@ -9,7 +9,7 @@ namespace Minnow
     // This file starts the Ice Strait practice, freezes the trips of contracts that ask for it, carries orders and ice between players, and shows keys and prompts.
     public sealed partial class SeaTrial
     {
-        public const ushort IcePracticeProtocol=395;
+        public const ushort IcePracticeProtocol=450;
         bool iceRequest;              // The next connection is the Ice Strait practice. Set only while Connect runs.
         bool icePractice;             // Hosting or joining that practice, without a company.
         IceState iceSeen;             // What this screen knows about the ice. Null on a trip without any.
@@ -119,8 +119,8 @@ namespace Minnow
             var h=s.Hands[seat];
             // Whatever else E does here still shows, unless there is ice to hit. Beside Tin Minnow's rack nothing else uses E.
             int aim=h.Has?IceGuide.Aim(s,self.Pos,yaw,pitch,eyeHeight):-1;
-            if(aim<0 && (h.Has || Deck.Big) && !string.IsNullOrWhiteSpace(fallback))return fallback;
-            return IceGuide.Hint(s,h,aim,self.Pos)??fallback;
+            if(!h.Has && Deck.Big && !string.IsNullOrWhiteSpace(fallback))return fallback;
+            return IceGuide.Hint(s,h,aim,self.Pos,h.Has && aim<0?fallback:null)??fallback;
         }
         // The deck, net and longline readouts share the column and start below these two.
         void IceHud(float w)
@@ -139,6 +139,25 @@ namespace Minnow
             if(s==null || latest.DayClock<0){iceView?.Hide();return;}
             if(iceView==null)iceView=new BoatIceView(view,eyes.transform);
             iceView.Show(s,display,Me,self,yaw,exterior,HearStrike);
+        }
+        // Closes this player's own hands round the mallet or the pusher that iceView just placed.
+        void IceHands()
+        {
+            armRenderer.enabled=presenceActive && iceView!=null && iceView.Holding;
+            if(!armRenderer.enabled)return;
+            var eye=eyes.transform;                              // The camera.
+            var body=iceView.HoldingMallet?eye.rotation:display.Hull.Rotation.U()*Quaternion.Euler(0,yaw,0); // The frame the arms move with.
+            armRenderer.transform.SetPositionAndRotation(eye.position,body);
+            V Way(Vector3 v)=>(Quaternion.Inverse(body)*v).N();  // A world direction in that frame.
+            oilskins.Begin();
+            for(int side=0;side<2;side++)                        // Left, right.
+            {
+                iceView.OwnGrip(side,out var held,out var fingers,out var thumb);
+                var hand=SeaMotion.Palm.Round(2*side-1,Way(held-eye.position),Way(fingers),Way(thumb));
+                var elbow=SeaMotion.Bend(2*side-1,hand.Wrist,0,out var shoulder);
+                oilskins.Arm(2*side-1,shoulder,elbow,hand);
+            }
+            oilskins.FinishPair();ShowOwnArms();
         }
         void HearStrike(int slot,Reply said)
         {

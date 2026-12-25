@@ -1,6 +1,6 @@
 # Sea junk
 
-On the way out, old crates, barrels, suitcases and bathtubs float by. The crew hooks them, hauls them in and pries them open. Status: the rules are checked without Unity on all three boats. Not yet played in Unity or over a network.
+On the way out, old crates, barrels, suitcases and bathtubs float by. The crew hooks them, hauls them in and pries them open. Status: the rules are checked without Unity on all three boats. Played in Unity by two scripted players on version 22. The latest fixes have not run there yet.
 
 ## How to play
 
@@ -17,7 +17,7 @@ What may be inside: a giant rubber duck, a garden gnome, a disco ball, a plastic
 
 ### The garden gnome
 
-Once it is on the roof, look up at it from the open deck and press **E** to take it. **Left click** throws it where you look, **G** puts it down.
+Once it is on the roof, look up at it from the open deck and press **E** to take it. **Left click** throws it where you look, **G** puts it down. It lies across your arms and looks up at you.
 
 - It knocks a crewmate flat, unless they brace, sit at the wheel, or the host has turned pranks off. Then it is only a bump on the head.
 - See it coming? Face it and press **E** to catch it, then throw it back.
@@ -31,11 +31,13 @@ Look up at it from the open deck and press **E**: music, and spots of coloured l
 - Everybody with empty hands moves to the music by themselves.
 - **Left click on the beat** adds a move, and the ball flares up. Keep the beat and the moves get bolder: two claps, two points to the sky, two twirls and a backflip, then from the start.
 - Click out of time and you trip.
+- It works anywhere on deck, unless another job wants the click.
+- Beside a job that also uses **E**, look right at the ball or the gnome and **E** is for that.
 - Two mates who hit the same beat light up the whole deck.
 
 ### The trophy
 
-Whoever has the day's heaviest catch **wears it on their head**, until somebody beats that. Everybody hears who took it and with how many kilos.
+Whoever has the day's heaviest catch **wears it on their head**, hat and all, until somebody beats that. Everybody hears who took it and with how many kilos.
 
 - Fish count from the rods, grabbed from the water ski, or off a trailed lure. With the flamingo it may be a shark, and then it takes a bigger shark.
 - It is only for show. The weight changes nothing about the pay.
@@ -133,6 +135,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | `Routine` | | The moves in order: Clap, Clap, Point, Point, Twirl, Twirl, Flip |
 | `Watch.partySwitch`, `Watch.danced` | | Host: tick of the last use of the switch, and of each crew place's last move |
 | `SeaJunk.Aim`, `SeaJunk.Facing` | 0.95 | How straight somebody must look at a find on the roof (within 18 degrees), and how straight they do |
+| `SeaJunk.Sure`, `GnomeToss.Meant` | 0.985 | Looking right at a find (within 10 degrees), or down at the gnome on deck. Then E is for it, whatever job they stand at |
 | `JunkAct.Party`, `JunkAct.Dance` | | What a guest asks the host for |
 
 ### The trophy, in `Cup`
@@ -176,11 +179,14 @@ The host decides everything and sends the piece at each change, once a second, a
 | `PartyView.Cone`, `Reach` | Degrees across the light (150), and metres at which it ends (26) |
 | `PartyView.Day`, `Dark` | Light of a dot 4 m away: times the daylight (1.1), and what it adds to that, lux (7000) |
 | `Champion`, `cup` | Who wears the trophy as this player knows it, and its model off the roof |
+| `CrewFigure.Tops`, `crownAt` | How high each hat reaches above the middle of the head, metres, and that point in the head bone's frame |
+| `CrewFigure.crown`, `crownTilt` | What stands on that head for one frame, and how it leans |
+| `along` | From the boots to the hat of the gnome in this player's own arms |
 | `Pieces`, `Swing`, `Grown` | Straight pieces in the rope (8), seconds from the water to the deck (0.7), and times its size that the flag is drawn from 70 m away (1.6) |
 | `near`, `from`, `under` | Where the piece is drawn, where its swing aboard began, and how far it is pulled under |
 | `flight`, `speed` | The hook as each screen flies it, and its speed |
-| `Protocol` | 387, commercial 388, test company 391, practices 389 to 397. Everybody needs the same build |
+| `Protocol` | 442, commercial 443, test company 446, practices 444 to 452. Everybody needs the same build |
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks -- only Junk` plays one piece on each boat, then 200 pieces to see that every find turns up. `only Gnome` throws the gnome about on each boat, `only Disco` dances, and `only Trophy` weighs catches. `JunkSmoke` hooks and opens one in the real scene in Unity, then starts the party and throws the gnome.
+`dotnet run -c Release --project Tools/Checks -- only Junk` plays one piece on each boat, then 200 pieces to see that every find turns up. `only Gnome` throws the gnome about on each boat, `only Disco` dances, and `only Trophy` weighs catches. `JunkSmoke` hooks and opens one with the seal in it in the real scene in Unity, then starts the party and throws the gnome.

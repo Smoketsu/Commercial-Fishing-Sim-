@@ -43,6 +43,7 @@ Hard groundings open the same leaks as before.
 
 ## Try it
 
+- **Tutorial:** Practice → More → Repairs teaches both, one after the other. See [Tutorials](Tutorials.md).
 - **Intake:** in practice, press Home to set the heat to 68, then hold full throttle for about 6 seconds.
 - **Leaks:** press F5, or pick "Two leaks" in the [test menu](Test-Menu.md).
 

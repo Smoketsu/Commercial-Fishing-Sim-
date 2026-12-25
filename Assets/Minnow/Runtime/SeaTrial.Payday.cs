@@ -42,7 +42,7 @@ namespace Minnow
             if(net.IsServer && company!=null && company.Book.Seat(sender)>=0) publish=true;
         }
         bool Sailing=>!returnClock.Active && (company==null || (!company.Frozen && company.Book.Stage==TripStage.Sailing));
-        PortView ScreenState=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.RecoveryClock.Active,board);
+        PortView ScreenState=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.BookGeneration,latest.RecoveryClock.Active,board);
         // The same, but still the desk while a report and its snapshot arrive apart in port.
         PortView ShownScreen=>ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
         bool AtPier=>ScreenState==PortView.Desk;
@@ -87,6 +87,9 @@ namespace Minnow
                 string path=Path.Combine(Application.persistentDataPath,"Payday","company-"+slotName+".bin");
 #endif
                 if(testRequest)path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slotName+".bin");
+#if DEVELOPMENT_BUILD
+                if(testHost)path=Path.Combine(testDir,"company-"+slotName+".bin"); // The scripted crew's save lies with its report, never among the player's companies.
+#endif
                 try
                 {
 #if MINNOW_COMMERCIAL
@@ -172,7 +175,7 @@ namespace Minnow
             var after=company.Book.Stage;
             if(before!=after && (after==TripStage.Sailing || after==TripStage.Settlement))
             {
-                reserved.Clear();
+                reserved.Clear();DismissHand();
                 if(after==TripStage.Sailing)
                 {
                     FitBoat(BoatFor(company.Book,railChoice));
@@ -226,6 +229,13 @@ namespace Minnow
                 !company.TransferCargo(generation,revision,ref sim.Fishing,changed))return false;
             publish=true;return true;
         }
+        Func<Fishery> stowLast; // StowLast, kept so that passing it on makes no new object every tick.
+        // Host, at the very end of a day. Closes part-full boxes and books everything finished. Returns the rod fish as they are after that.
+        Fishery StowLast()
+        {
+            StowLine(true);StowHaul(true);StowSquid(true);StowTuna(true);StowShip();
+            return sim.Fishing;
+        }
         public int LandingRevision=>company?.HoldRevision??0;
         // The hull owner supplies a host-side fit check. Without a fitter, leave the counter locked.
         public Func<Installation,bool> CanInstall {get;set;}
@@ -267,7 +277,7 @@ namespace Minnow
                             // Close part-full boxes only when the sale can go ahead, so every iced fish is in it.
                             if(!company.Book.Tied || order.Trip!=company.Book.Generation || order.Lines!=company.Book.Lines ||
                                 !Harbor.Safe(vessel.Pose,sim.DockRank))break;
-                            StowLine(true);StowHaul(true);StowSquid(true);StowTuna(true);StowShip();
+                            StowLast();
                             if(kit!=null && kit.Iced.Count>0 || haul!=null && haul.Count(Berth.Iced)>0 || squid!=null && squid.Count(Berth.Iced)>0 || tuna!=null && tuna.Waiting>0)break; // A box was refused. Selling now would lose its fish.
                             company.Bell(sender,order.Trip,order.Lines,vessel.Pose,sim.Fishing,sim.DockRank);
                         }

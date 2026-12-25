@@ -132,7 +132,7 @@ namespace Minnow
         NetSight Sight(HaulState s)
         {
             int seat=LineSeat(),crew=0,living=0; // seat: this player's crew slot from 1, or 0. crew: players aboard, counted as Watch.Solo does. living: those who are not ghosts.
-            for(int i=0;i<6;i++){var c=latest.At(i);if(c.Id==0)continue;crew++;if(c.Mode!=Mode.Ghost)living++;}
+            for(int i=0;i<6;i++){var c=latest.At(i);if(!c.Player)continue;crew++;if(c.Mode!=Mode.Ghost)living++;}
             bool auto=net.IsServer && sim.Path!=null; // The autopilot steers. Only a lone host has one.
             var n=new NetSight{Job=latest.Pilot==Me && !auto?NetJob.Skipper:AtNetControl?NetJob.Winch:NetJob.Deck,Held=seat==0?0:s.Held[seat-1],
                 HeldKind=seat==0?default:s.HeldKind[seat-1],Crew=crew,Living=living,Steered=latest.Pilot!=0 || auto || Teaching,Stuck=WinchHeld,Manned=netNow.Owner!=0,Drive=netNow.Drive,Load=netNow.Load,Metres=netNow.Length,Throttle=Mathf.Abs(latest.Throttle),

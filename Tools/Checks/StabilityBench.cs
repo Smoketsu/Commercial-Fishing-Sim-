@@ -112,13 +112,13 @@ static class StabilityBench
                         captain=42;
                         Need(p.Join(profiles[1],"Crew1",captain)==1 && w.Join(captain)==1,"Mid-tow rejoin");
                     }
-                    Need(PortSync.Resolve(true,-1,p.Book.Revision,true,stale)==PortView.Return,"Early payroll");
+                    Need(PortSync.Resolve(true,-1,p.Book.Revision,(byte)p.Book.Generation,true,stale)==PortView.Return,"Early payroll");
                     tow.FinishStep();
                 }
                 var current=PortCodec.ReadReport(PortCodec.Report(p.Book));
-                Need(PortSync.Resolve(true,-1,prior,false,current)==PortView.Waiting &&
-                    PortSync.Resolve(true,-1,current.Revision,false,stale)==PortView.Waiting &&
-                    PortSync.Resolve(true,-1,current.Revision,false,current)==PortView.Desk,"Payroll ordering");
+                Need(PortSync.Resolve(true,-1,prior,(byte)p.Book.Generation,false,current)==PortView.Waiting &&
+                    PortSync.Resolve(true,-1,current.Revision,(byte)p.Book.Generation,false,stale)==PortView.Waiting &&
+                    PortSync.Resolve(true,-1,current.Revision,(byte)p.Book.Generation,false,current)==PortView.Desk,"Payroll ordering");
                 Need(!p.Pay(captain,prior,new int[size]),"Stale captain");
             }
             ulong signer=flood ? 1:captain;

@@ -24,6 +24,10 @@ namespace Minnow
         public int WideRecovered {get;private set;}
         public int WideLimited {get;private set;}
         int wideFrame=-1,wideThisFrame;
+        readonly WaterSearch searcher=new WaterSearch(); // Finds every water height, for the rules and for the picture.
+        // Finds them the slow way, for comparing the two.
+        public bool SlowSearch {get=>searcher.Slow;set=>searcher.Slow=value;}
+        void OnDisable()=>searcher.Dispose();
         public int DisplayUnavailable {get;private set;}
         public int DisplayRejected=>DisplayMisses-DisplayUnavailable;
         public int Spikes {get;private set;}
@@ -274,6 +278,7 @@ namespace Minnow
         const float NightStorm=.35f;                   // Share of the moonlight that full rain takes away. Trial.
         static readonly Color MoonTint=new Color(.62f,.74f,1);
         public bool Night {get;private set;}           // The sun stands in for the moon.
+        public float Skylight=>Night?MoonLux/72000:1;  // Share of the day's light that comes from the sky. The sky is lit by the moon then.
         public float DayLux {get;private set;}=72000;  // What the sun would give now by day. Tells how stormy it is, also at night.
         public void SetNight(bool on)
         {
@@ -321,7 +326,7 @@ namespace Minnow
                 startPositionWS=point, targetPositionWS=point,
                 error=.015f, maxIterations=10, outputNormal=plane, includeDeformation=false, excludeSimulation=false
             };
-            bool available=water.ProjectPointOnWaterSurface(query,out var hit);
+            bool available=searcher.Find(water,query,out var hit);
             bool valid=available && Mathf.Abs(hit.projectedPositionWS.y)<20 && hit.error<.35f;
             if(!gameplay && !LegacyStormPresentation && available && !valid)
             {
@@ -345,7 +350,7 @@ namespace Minnow
                         : target+WakeSearch.LocalOffset(i);
                     query.startPositionWS=new Unity.Mathematics.float3(start.X,0,start.Y);
                     DisplayRetries++;
-                    available=water.ProjectPointOnWaterSurface(query,out hit);
+                    available=searcher.Find(water,query,out hit);
                     if(!available)break;
                     if(WakeSearch.Accept(hit.projectedPositionWS.y,hit.error))
                     {

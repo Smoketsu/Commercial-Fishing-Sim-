@@ -11,24 +11,31 @@ namespace Minnow
         // A crew over a tuna ground with the gear aboard. Every script reads only what a guest is sent.
         sealed class TunaBoat
         {
-            public readonly Watch W=new Watch();
+            public readonly Watch W;
             public readonly TunaRig Rig;
+            public readonly PathBoat Real;                    // Moves the boat with her own throttle and rudder. Null when Go does.
             public V At,Go;                                   // Where the boat is, and how she moves, world metres a second.
             public float Heading;                             // Degrees.
             public readonly Command[] Keys=new Command[6];
             public readonly int[] Walk=new int[6];            // Ticks each script still walks.
             public int Tick;
             public Action<TunaBoat> Script;                   // Runs before every tick when set.
-            public Frame Hull=>new Frame(At,System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitY,Heading*.017453293f),Go,V.Zero,At);
+            public Frame Hull=>Real!=null?Real.Hull:new Frame(At,System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitY,Heading*.017453293f),Go,V.Zero,At);
             public TunaState Seen=>TunaState.Read(TunaState.From(Rig,W,Hull,Tick,0).Write());
             public int Crew=>W.Crew.Count(s=>s.Id!=0);
             public TunaBoat(int crew,int seed=83)
             {
+                W=new Watch();
                 for(ulong id=1;id<=(ulong)crew;id++)W.Join(id);
                 Check(W.FitTuna(true) && W.Fitted==RailKit.Tuna,"gear fits");
                 W.EnableGrounds(seed);W.IceOpen=true;
                 At=W.Grounds.Groups.First(g=>g.Species==TunaGround.Kind).Center+new V(8,.8f,0);
                 Rig=new TunaRig(W);for(int i=0;i<6;i++)Stand(i,new V(0,0,-2+.5f*i));Run(1);
+            }
+            // One player on a boat that steers herself.
+            public TunaBoat(PathBoat real)
+            {
+                Real=real;W=real.W;Check(W.FitTuna(true),"gear fits");W.EnableGrounds(83);W.IceOpen=true;Rig=new TunaRig(W);Stand(0,new V(0,0,-2));
             }
             public void Run(int ticks)
             {
@@ -36,7 +43,9 @@ namespace Minnow
                 {
                     Tick++;Script?.Invoke(this);
                     for(int i=0;i<6;i++)Keys[i].Seq=Tick;
-                    At+=Go*Motor.Dt;W.Tick(Keys,Hull,Hull,sea);Rig.Step(Hull,Keys,sea);
+                    if(Real!=null){Real.Keys=Keys[0];Real.Step();At=Real.Hull.Origin;}
+                    else {At+=Go*Motor.Dt;W.Tick(Keys,Hull,Hull,sea);}
+                    Rig.Step(Hull,Keys,sea);
                 }
             }
             public void Until(Func<bool> done,int limit,string what){for(int i=0;i<limit && !done();i++)Run(1);Check(done(),what);}
@@ -225,6 +234,14 @@ namespace Minnow
             // Under way the gills wash out three times as fast. Not bled, it is a grade down.
             Check(c.Rig.Request(1,TunaAct.Bleed,-1),"cut");c.Run(100);float still=c.Rig.Hooked.Bled;c.Go=new V(0,0,1.5f);c.Run(100);
             Check(MathF.Abs((c.Rig.Hooked.Bled-still)/still-3)<.2f,"towed");
+            // The screens of the host and a guest say it has bled out only when it has.
+            float bled=c.Rig.Hooked.Bled;
+            foreach(float share in new[]{.996f,.99999f,1f})
+            {
+                c.Rig.Hooked.Bled=share;var host=TunaState.From(c.Rig,c.W,c.Hull,1,1);var guest=TunaState.Read(host.Write());
+                Check(host.Bled<1==share<1 && guest.Bled<1==share<1 && MathF.Abs(host.Bled-guest.Bled)<.001f,$"bled {share}: host {host.Bled}, guest {guest.Bled}");
+            }
+            c.Rig.Hooked.Bled=bled;
             c.Go=V.Zero;c.W.Fishing.Hold.Clock+=TunaRig.Grade;int air=c.Rig.Hooked.Air;c.Rig.Hooked.Pulls=c.Rig.Hooked.Need-1;
             c.Stand(0,TunaRig.Gate);Check(c.Rig.Request(1,TunaAct.Haul,-1),"rope");c.Run(1);c.Keys[0].Keys=0;c.Run(1);c.Keys[0].Keys=Buttons.Reel;c.Run(1);
             Check(c.Rig.Hooked.Stage==TunaStage.Deck && c.Rig.Hooked.Air==Math.Max(0,air-TunaRig.Grade),"aboard with blood in it");
@@ -290,10 +307,35 @@ namespace Minnow
                 byte[] data=TunaState.From(b.Rig,b.W,b.Hull,5,6).Write();var back=TunaState.Read(data);
                 Check(data.Length==TunaState.Bytes && back.Write().SequenceEqual(data) && back.Tick==5 && back.Sea==6,"a packet survives the trip");
             }
+            // The other line wears the hooked one until the harpoon holds, so the tip asks to clear it that long.
+            foreach(var stage in new[]{TunaStage.Fight,TunaStage.Circle,TunaStage.Side,TunaStage.Dart})
+            {
+                var s=new TunaState{Stage=stage,Corner=0};s.Use[1]=RodUse.Soak;
+                string tip=TunaGuide.Step(s,0,false,0,false);
+                Check(tip=="Clear the other line"==stage<TunaStage.Dart,stage+": "+tip);
+            }
+            // The orders at the fish come only where it is in view.
+            foreach(float x in new[]{1.5f,1.88f})               // Metres from the middle of the boat: too far in, and at the rail.
+            {
+                var near=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,0,TunaRig.Held(TunaRig.Second).Z)};
+                string words=TunaGuide.Find(near,new TunaState{Stage=TunaStage.Dart,Corner=1},0,0,false,true,out var use,out _,out _,out _);
+                Check(x<1.8f?words=="Step up to the rail" && use==TunaAct.None:use==TunaAct.Gaff,$"{x} m out: {words}");
+            }
+            // A pole held at the rail passes over it, whoever holds it.
+            foreach(float side in new[]{-1f,1f})foreach(int preset in new[]{0,1,2})foreach(float x in new[]{1.8f,1.88f})
+            {
+                V hand=new V(side*x,Deck.Eye(preset)-.2f,-3),to=new V(side*4.6f,-1,-2.25f); // The right hand below the eye, and the head of the fish.
+                hand.Y+=TunaRig.Lift(hand,V.Normalize(to-hand),5);V aim=V.Normalize(to-hand);
+                float over=hand.Y+aim.Y*(2.25f-x)/MathF.Abs(aim.X); // Its height above the rail, hull metres.
+                Check(over>1.04f,$"eyes {Deck.Eye(preset)}, {x} m out: the pole is at {over:F2} m over the rail");
+                Check(TunaRig.Lift(hand,new V(-side,0,0),1.2f)==0,"a pole that points inboard stays");
+            }
             foreach(TunaStage stage in Enum.GetValues(typeof(TunaStage)))
             {
                 bool lost=stage!=TunaStage.None && stage!=TunaStage.Deck; // A sale or the end of the day would lose this fish.
                 string sale=TunaGuide.Warn(stage,true,60000),end=TunaGuide.Warn(stage,false,TunaGuide.Soon);
+                string price=TunaGuide.Sale(stage);  // Words behind the price.
+                Check(price!=null==(stage!=TunaStage.None) && ("Sell $480"+price).Split(' ').Length<=5 && price?.Contains("lose")==(stage==TunaStage.None?null:lost),"the sale says what happens to it: "+stage);
                 Check(sale!=null==lost && end!=null==lost && (!lost || sale!=end),"warned before it is lost: "+stage);
                 Check(TunaGuide.Warn(stage,false,TunaGuide.Soon+1)==null && TunaGuide.Warn(stage,false,0)==null,"no warning early or in practice: "+stage);
                 if(lost)Check(sale.Split(' ').Length<=8 && end.Split(' ').Length<=8,"short warnings");

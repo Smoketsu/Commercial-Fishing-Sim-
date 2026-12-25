@@ -73,8 +73,38 @@ namespace Minnow
             Rain(0,0);
             SetGhostVision(false);
             foreach(var seam in view.seams) if(seam.gameObject.activeSelf) seam.gameObject.SetActive(false);
+            leakSpray?.Flush();                         // Nothing was added, so this hides it.
             strikeWave?.Hide();
             view.bilgeLevel.gameObject.SetActive(false);
+        }
+        Batch leakSpray;           // Streams and drops of both leaks, on the hull. Built at the first leak.
+        readonly Vector3[] stream=new Vector3[LeakWater.Links]; // Points along one stream, hull metres.
+        readonly float[] girth=new float[LeakWater.Links];      // Half the stream's thickness at each of them, metres.
+        // Adds the water of one leak to this frame. side: 1 port, 2 starboard. clock: seconds.
+        void LeakSpray(int side,float clock)
+        {
+            leakSpray??=new Batch(view.hull,view.crest[0].GetComponent<Renderer>().sharedMaterial,"Engineering leak water"); // ShipView keeps "Engineering" parts on every boat.
+            var wall=SeamPlate(side);                   // Middle of the leak, deck metres.
+            float inboard=side==1?1:-1,floor=wall.y-Danger.Seam(side).Y; // inboard: way off the wall along X. floor: how far the floor is below.
+            Vector3 Hull(System.Numerics.Vector3 v)=>new Vector3(inboard*v.X,v.Y,v.Z);
+            int plate=display.Panel.Plate(side);        // Its bolts, see Plate.
+            bool plated=plate!=0 && hung[side-1]>=1;
+            float force=Plate.Surging(display.Risk.Until)?1.2f:1; // How hard the water comes past the plate. Each turn of a bolt chokes it.
+            for(int b=0;plated && b<Plate.Bolts;b++)force-=.11f*Plate.Level(plate,b);
+            for(int k=0;!plated && k<LeakWater.Streams;k++)
+            {
+                for(int j=0;j<stream.Length;j++)stream[j]=wall+Hull(LeakWater.Stream(k,j,clock,floor,out girth[j]));
+                leakSpray.Tube(stream,girth);
+            }
+            for(int n=0;n<LeakWater.Drops;n++)
+            {
+                if(!LeakWater.Drop(n,clock,plated,force,floor,out var at,out var speed,out float r))continue;
+                var way=Hull(speed);                    // Its speed on the hull.
+                float v=way.magnitude;                  // Metres a second. The eye sees a fast drop as a streak.
+                var axis=v>.01f?way/v:Vector3.up;       // Its long side. x is square to it.
+                var x=Vector3.Cross(axis,Mathf.Abs(axis.y)<.9f?Vector3.up:Vector3.forward).normalized;
+                leakSpray.Drop(wall+Hull(at),x*r,Vector3.Cross(axis,x)*r,axis*(r+.008f*v));
+            }
         }
         void RenderDanger(Sailor s)
         {
@@ -110,17 +140,12 @@ namespace Minnow
                 if(!active) {leaks[i].Stop();continue;}
                 Mix(leaks[i],Level(Bus.Machinery)*(.76f+.24f*Mathf.Clamp01(water.Points/100))*(1-.67f*mix.Under),i==0 ? 1:.89f);
                 float wet=Mathf.Clamp01((i==0 ? water.Left:water.Right)/2200f);
-                seam.GetChild(0).localScale=new Vector3(.66f+.42f*wet,.009f,.48f+.68f*wet);
-                for(int j=1;j<seam.childCount;j++)
-                {
-                    var drop=seam.GetChild(j);
-                    float t=Mathf.Repeat(clock*(2.48f+.17f*(j%3))+j*.38197f,1);
-                    float reach=.75f+.1f*Mathf.Sin(j*1.25f+clock*5);
-                    drop.localRotation=Quaternion.Euler(0,0,(i==0 ? -1:1)*Mathf.Atan2(1.14f*t,reach)*Mathf.Rad2Deg);
-                    drop.localPosition=new Vector3((i==0 ? -1:1)*(.35f-reach*t),
-                        .024f+.57f*(1-t*t),Mathf.Sin(j*5)*(.015f+t*.1f));
-                }
+                seam.GetChild(0).localScale=new Vector3(1.1f+.5f*wet,.0005f,.65f+.9f*wet); // The puddle fills about two thirds of its picture.
+                seam.GetChild(0).localPosition=new Vector3(0,.0183f,SeamPlate(i+1).z-seam.localPosition.z); // The puddle lies under the leak.
+                for(int j=1;j<seam.childCount;j++)seam.GetChild(j).gameObject.SetActive(false); // Capsules that were the water in older scenes.
+                LeakSpray(i+1,clock);
             }
+            leakSpray?.Flush();
             view.bilgeLevel.gameObject.SetActive(water.Total>0 && display.Hatch!=0);
             view.bilgeLevel.localPosition=Deck.Boat==Boat.Northbound?
                 // Her engine room floor. A bulkhead keeps the hold dry.

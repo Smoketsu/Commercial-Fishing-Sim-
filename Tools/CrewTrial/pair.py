@@ -1,7 +1,8 @@
 """Play company trips with a scripted host and guest in two game windows, then compare what they saw.
 
 Needs a Windows development build. Each case starts two new windows and a new company save, and takes
-two to four minutes. Leave the windows alone while they play. Docs/CrewTests.md explains the cases.
+two to four minutes. The campaign case takes two to three hours and only runs when it is named. Leave the windows
+alone while they play. Docs/CrewTests.md explains the cases.
 """
 import argparse
 from datetime import datetime
@@ -14,7 +15,9 @@ CASES = {
     "hold": "guest drops while holding a fish: one fish, iced once",
     "sale": "fish sold, guest away on payday: paid once, both windows agree",
     "harbor": "both walk the quay and see each other, the boat changes, then the host leaves: everyone is aboard",
+    "campaign": "an ordinary company from contract one through every region, boat and kind of job",
 }
+LONG = {"campaign": 5 * 3600}  # Cases that only run when named, and the most seconds each may take.
 SEATS = ("Host", "Guest")
 SWIM = 35  # Seconds in the water before the game puts a player back on deck. Danger.Exposure in the game.
 WALK_ERROR = .1  # Metres a guest may be put right by while walking the quay.
@@ -28,8 +31,8 @@ def report(folder):
     return dict(line.split("=", 1) for line in lines if "=" in line)
 
 
-def compare(case, host, guest):
-    """Everything that is wrong with a finished run. An empty list is a pass."""
+def compare(case, host, guest, extra=False):
+    """Everything that is wrong with a finished run. An empty list is a pass. extra: this guest stays the whole time."""
     errors = []
 
     def same(who, seen, **wanted):
@@ -68,33 +71,60 @@ def compare(case, host, guest):
             same(who, seen, stage="Sailing", living="2", walking="True", ashore="True", mate_ashore="True", new_boat="True", aboard="True")
         if float(guest.get("correction", "9")) > WALK_ERROR:
             errors.append(f"guest's own feet were corrected by {guest.get('correction')} m while walking")
+    elif case == "campaign":
+        same("host", host, same_books="True", stage="Cleared")
+        same("guest", guest, stage="Cleared", **({} if extra else {"rejoined": "Sailing"}))
+        if not host.get("reopened") or host["reopened"] != guest.get("reopened"):
+            errors.append(f"reopened company differs: host {host.get('reopened')}, guest {guest.get('reopened')}")
+        days = {name for seen in (host, guest) for name in seen if name.startswith("day-")}  # Paydays either window saw.
+        if not days:
+            errors.append("no day was paid")
+        for name in sorted(days):
+            if host.get(name) != guest.get(name):
+                errors.append(f"{name} differs: host {host.get(name)}, guest {guest.get(name)}")
+        for name, value in host.items():  # What went wrong without ending the run.
+            if name.startswith("trouble-") or "FAILED" in value or value.startswith("LOST") or name.startswith("filled-") and value != "True":
+                errors.append(f"{name}: {value}")
     return errors
 
 
-def play(exe, root, case, port):
-    """Run one case in two windows. Returns what is wrong with it."""
+def summary(host):
+    """What a campaign run worked, for the person who reads it. host: the host's figures."""
+    lines = [f"{name}: {host[name]}" for name in ("regions", "boats", "jobs") if name in host]
+    lines += [f"{name}: {value}" for name, value in host.items() if name.startswith(("sail-", "fished-"))]
+    if host.get("everything") == "False":
+        lines.append("This company was not offered every region, boat and kind of job. Run it again for the rest.")
+    return lines
+
+
+def play(exe, root, case, port, guest_port, crew=2):
+    """Run one case, one window for each player. crew: players, 2 to 6. Returns what is wrong with it."""
+    seats = SEATS + tuple(f"Guest{n}" for n in range(2, crew))
     root.mkdir(parents=True)
     players = []
     try:
-        for seat in SEATS:
+        for seat in seats:
             players.append(subprocess.Popen(
                 [str(exe), "-screen-fullscreen", "0", "-screen-width", "960", "-screen-height", "540",
                  "-logFile", str(root / f"{seat}.log"), "-crewSeat", seat, "-crewTake", str(root),
-                 "-crewPort", str(port), "-crewCase", case], cwd=exe.parent))
+                 "-crewPort", str(port if seat == "Host" else guest_port), "-crewCase", case, "-crewSize", str(crew)], cwd=exe.parent))
             deadline = time.monotonic() + 120
-            while seat == "Host" and not (root / "Host" / "ready").exists():
-                if players[0].poll() is not None or time.monotonic() > deadline:
-                    return ["host did not start, see Host.log"]
+            while not (root / seat / "ready").exists():  # One at a time, so the host is there and the first guest gets the second place.
+                if players[-1].poll() is not None or time.monotonic() > deadline:
+                    return [f"{seat} did not start, see {seat}.log"]
                 time.sleep(.2)
-        deadline = time.monotonic() + 900  # Seconds. Each wait inside the game has its own shorter limit.
+        deadline = time.monotonic() + LONG.get(case, 900)  # Seconds. Each wait inside the game has its own shorter limit.
         while any(p.poll() is None for p in players) and time.monotonic() < deadline:
             time.sleep(.5)
     finally:
-        for player in players:  # Only the two windows started above.
+        for player in players:  # Only the windows started above.
             if player.poll() is None:
                 player.terminate()
-    errors = compare(case, *(report(root / seat) for seat in SEATS))
-    for seat in SEATS:
+    host = report(root / "Host")
+    errors = []
+    for guest in seats[1:]:
+        errors += [f"{guest}: {error}" if crew > 2 else error for error in compare(case, host, report(root / guest), guest != "Guest")]
+    for seat in seats:
         if "Exception" in (root / f"{seat}.log").read_text(encoding="utf-8", errors="replace"):
             errors.append(f"{seat}.log contains an exception")
     return errors
@@ -102,9 +132,11 @@ def play(exe, root, case, port):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cases", nargs="*", metavar="case", help="any of: " + ", ".join(CASES) + ". Default all")
+    parser.add_argument("cases", nargs="*", metavar="case", help="any of: " + ", ".join(CASES) + ". Default all but " + ", ".join(LONG))
+    parser.add_argument("--crew", type=int, default=2, choices=range(2, 7), help="players in the campaign case, each in a window of its own. Default 2")
     parser.add_argument("--exe", type=Path, default=Path("Build/SeaTrial/Minnow.exe"), help="built game")
     parser.add_argument("--port", type=int, default=17893, help="free UDP port on this PC")
+    parser.add_argument("--guest-port", type=int, help="port the guest joins, when a delay program such as Tools/lag.py sits between the two. Default the same as --port")
     parser.add_argument("--output", type=Path, default=Path("Build/CrewTrial"), help="folder for reports and pictures")
     args = parser.parse_args()
     if set(args.cases) - set(CASES):
@@ -115,12 +147,15 @@ def main():
     root = (args.output / datetime.now().strftime("%Y%m%d-%H%M%S")).resolve()
     print(root, flush=True)
     failed = 0
-    for case in args.cases or CASES:
-        errors = play(exe, root / case, case, args.port)
+    for case in args.cases or [name for name in CASES if name not in LONG]:
+        errors = play(exe, root / case, case, args.port, args.guest_port or args.port, args.crew if case == "campaign" else 2)
         failed += bool(errors)
         print("FAIL" if errors else "PASS", f"{case}: {CASES[case]}", flush=True)
         for error in errors:
             print("     " + error, flush=True)
+        if case == "campaign":
+            for line in summary(report(root / case / "Host")):
+                print("     " + line, flush=True)
     raise SystemExit(bool(failed))
 
 

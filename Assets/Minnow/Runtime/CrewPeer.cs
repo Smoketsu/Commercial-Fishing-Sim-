@@ -13,6 +13,7 @@ namespace Minnow
         public float Gain, Throttle, Rudder, OceanTime, Support;
         public byte Lamp,Pranks,Hatch,Ice,Sea,Weather;
         public AnchorState Anchored; // Fills a spare byte, so the snapshot keeps its size.
+        public byte BookGeneration;  // Lowest 8 bits of the number of the company's trip. Fills the last spare byte before Risk.
         public Danger Risk;
         public ReturnClock RecoveryClock;
         public Frame Hull;
@@ -328,6 +329,13 @@ namespace Minnow
         {
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadLookout(image);
+        }
+        // Mugs, plates and other loose things, up to ten times a second while they slide. data: from LooseProps.Write, at most 353 bytes. Each one is complete.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void LooseRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadLoose(data);
         }
         // Sea junk. act: throw the hook, pull or pry. number: the piece they mean. epoch: trial the player sees.
         [Rpc(SendTo.Server,RequireOwnership=true)]

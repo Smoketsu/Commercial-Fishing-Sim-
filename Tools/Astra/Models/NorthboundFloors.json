@@ -1,0 +1,15 @@
+{
+  "requests": [],
+  "what": "Floors and ceilings of the Northbound's house, side alleys and stern deck.",
+  "made": "Written by hand on the material and mesh tools of NorthboundDeck, no Astra request.",
+  "tris": 3000,
+  "size": 2048,
+  "stats": {
+    "triangles": 1136,
+    "width_m": 8.7,
+    "depth_m": 10.26,
+    "height_m": 3.21,
+    "base_z_m": -0.055,
+    "texture_used": 0.78
+  }
+}

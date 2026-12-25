@@ -108,6 +108,9 @@ namespace Minnow
             ActiveDecals=used;
         }
         static readonly int foamLight=Shader.PropertyToID("_FoamLight");
+        // The light on smoke, and in w the fog, as on white water by day. At night the skylight stays as bright as by day,
+        // or thin smoke could not be seen. That is too bright in the dark, so whoever draws the smoke takes some away. LightFoam sets it, and it is zero before.
+        public Vector4 SmokeLight {get;private set;}
         // Match the foam to the sun, sky and fog now. Show does it at sea. Anything drawing Foam without Show must call it.
         public void LightFoam()
         {
@@ -122,9 +125,15 @@ namespace Minnow
                 if(profile.TryGet<Fog>(out var fog) && fog.active && fog.enabled.value)
                     extinction=1/Mathf.Max(1,fog.meanFreePath.value);
             }
-            V rgb=SailingWater.FoamRadiance(lit?sun.intensity:0,lit?-sun.transform.forward.y:0,
-                new V(c.r,c.g,c.b),ev);
-            foam.SetVector(foamLight,new Vector4(rgb.X,rgb.Y,rgb.Z,extinction));
+            // night: share of the day's skylight that is left.
+            Vector4 Light(float night)
+            {
+                V rgb=SailingWater.FoamRadiance(lit?sun.intensity:0,lit?-sun.transform.forward.y:0,
+                    new V(c.r,c.g,c.b),ev,night);
+                return new Vector4(rgb.X,rgb.Y,rgb.Z,extinction);
+            }
+            foam.SetVector(foamLight,Light(ocean.Skylight));
+            SmokeLight=Light(1);
         }
 
         public void Show(Frame frame,int epoch,float clock,float lever,Camera eyes,bool duck)

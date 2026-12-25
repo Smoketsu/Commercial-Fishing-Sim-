@@ -44,22 +44,22 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=388;
+        public const ushort Protocol=443;
 #else
-        public const ushort Protocol=387;
+        public const ushort Protocol=442;
 #endif
-        public const ushort NetPracticeProtocol=389;
-        public const ushort LinePracticeProtocol=390;
-        public const ushort TestProtocol=391; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=392;
-        public const ushort HeronPracticeProtocol=393;
-        public const ushort NorthboundPracticeProtocol=394;
-        public const ushort SquidPracticeProtocol=396;
-        public const ushort TunaPracticeProtocol=397;
+        public const ushort NetPracticeProtocol=444;
+        public const ushort LinePracticeProtocol=445;
+        public const ushort TestProtocol=446; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=447;
+        public const ushort HeronPracticeProtocol=448;
+        public const ushort NorthboundPracticeProtocol=449;
+        public const ushort SquidPracticeProtocol=451;
+        public const ushort TunaPracticeProtocol=452;
 
         void Awake()
         {
-            string missing=view.MissingGear() ?? (inlet && inlet.Outdated?"separate boots for the quay workers":null); // What this scene was generated without.
+            string missing=view.MissingGear() ?? (inlet && inlet.Outdated?"the quay workers' newest parts":null); // What this scene was generated without.
             if(missing!=null)
             {
                 outdated=true;enabled=false;                     // Also stops this component's updates and screens.
@@ -114,7 +114,7 @@ namespace Minnow
             res.Approved=net.ConnectedClientsIds.Count<6 && ApproveSeat(req.ClientNetworkId,req.Payload);
             res.CreatePlayerObject=res.Approved;
             res.Pending=false;
-            if (!res.Approved) res.Reason="Crew full, duplicate profile or trip underway. Rejoin with the original callsign.";
+            if (!res.Approved) res.Reason=company!=null?company.Refusal:Payday.Full;
         }
         public Snapshot Latest => latest;
         public void HostTrial() {if(Busy)return;dynamicPractice=false;Connect(true);}
@@ -160,7 +160,7 @@ namespace Minnow
             if(evidence==null){if(!PreparePort(host,payday))return;}
             else if(payday)return;
             ConfigureRig(payday?RailKit.None:netRig?RailKit.Net:lineRig?RailKit.Longline:squid?RailKit.Squid:tunaRods?RailKit.Tuna:boat!=Boat.TinMinnow?RailKit.Drum:RailKit.None,catching,boat);
-            ClearPresence();
+            ClearPresence();hand=null; // The deckhand of an earlier game stays behind there.
             if(oceanMode!=0)SetOceanMode(0);
             ocean.ReleaseClock();
             returnClock=default;skipReturn=false;
@@ -169,7 +169,7 @@ namespace Minnow
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
             RemoveVices();RemoveSki();RemoveTrail();RemoveTuning();RemoveLookout();RemoveJunk();
-            towSeen=default;towIdle=1000;keelTick=-1;
+            towSeen=default;towIdle=1000;keelTick=-1;looseTrip=-1; // Trips count from 0 again, so mugs that broke before go back to their places.
             sequence=tick=epoch=0; peak=correction=0; smoothing=V.Zero; exterior=false;
             jump=false; yaw=pitch=0; wasLocal=true;
             string bind="0.0.0.0";
@@ -201,7 +201,12 @@ namespace Minnow
         {
             if (net.IsServer) ExitSeat(client);
             if (status!=NoNorthbound && status!=HostNorthbound && (client==net.LocalClientId || !net.IsServer && client==NetworkManager.ServerClientId))
-                status=string.IsNullOrEmpty(net.DisconnectReason) ? "Disconnected" : net.DisconnectReason;
+            {
+                // The host's reason can get lost on the way, and this can run twice. Without one, the last clear message stays.
+                if(!string.IsNullOrEmpty(net.DisconnectReason))status=net.DisconnectReason;
+                else if(status=="Connecting...")status=Payday.NoAnswer;
+                else if(status=="Connected")status="Disconnected";
+            }
         }
         readonly List<CrewPeer> crew=new List<CrewPeer>();       // Everyone aboard, on every computer.
         // Dresses each crew place as the player in it chose. Alone, that is whoever is at this computer.
@@ -307,8 +312,9 @@ namespace Minnow
                 }
                 sim.BuyerQuay=company!=null;
                 RunBoard();
-                StowLine(company!=null && company.Left<=1);StowHaul(company!=null && company.Left<=1);StowSquid(company!=null && company.Left<=1);StowTuna(company!=null && company.Left<=1);StowShip();
+                StowLine(false);StowHaul(false);StowSquid(false);StowTuna(false);StowShip(); // Full boxes only. StowLast closes part-full ones once the day is over.
                 FreezeTrip();
+                StepHand(pose);
                 sim.Tick(commands,previous,pose,ocean);
                 StepJunk(previous,pose);
                 StepLine(pose);StepHaul(pose);StepSquid(pose);StepTuna(pose);StepTutorial(pose);
@@ -319,7 +325,7 @@ namespace Minnow
                     ReturnDrill(ReturnKind.Sinking);
                     pose=vessel.Pose;
                 }
-                else if(company!=null && company.Tick(sim.Fishing,sim.Risk.End))
+                else if(company!=null && company.Tick(sim.Fishing,sim.Risk.End,stowLast??=StowLast))
                 {
                     PortTransition(TripStage.Sailing);
                     pose=vessel.Pose;
@@ -345,7 +351,7 @@ namespace Minnow
             if(AtQuay)pose=vessel.Pose; // Buying the Blue Heron just moved the hull and the crew together.
             var c=sim.Crew;
             var snap=new Snapshot{Tick=++tick,Risk=sim.Risk,RecoveryClock=returnClock,Epoch=epoch,Hull=pose,Sea=(byte)ocean.SeaState,
-                BookRevision=company?.Book.Revision??0,Panel=sim.Readings,
+                BookRevision=company?.Book.Revision??0,BookGeneration=(byte)(company?.Book.Generation??0),Panel=sim.Readings,
                 DayClock=company==null ? 0:company.Frozen ? -2:Sailing ? company.Left:-1,
                 Gain=ocean.Gain,Weather=(byte)ocean.Weather,OceanTime=ocean.water.simulationTime,
                 Anchored=sim.Anchored,Pilot=sim.Pilot,Pranks=(byte)(sim.Pranks ? 1:0),Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
@@ -368,6 +374,7 @@ namespace Minnow
             ShareTuning();
             ShareLookout();
             ShareJunk();
+            ShareLoose();
             ShareVices(pose);
         }
 
@@ -454,7 +461,8 @@ namespace Minnow
                 ocean.Set(0,1,0); // The last trip's storm must not follow the crew into the menu.
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);
-                if (status=="Connected" || status=="Connecting...") status="Disconnected";
+                if (status=="Connecting...") status=Payday.NoAnswer;
+                else if (status=="Connected") status="Disconnected";
             }
             if(local!=null && local.IsSpawned) VoiceFrame();
             if(underway && (local==null || latest.Get(Me).Id==0 || latest.DayClock<0 || latest.RecoveryClock.Active))StopDeckSound();
@@ -504,8 +512,8 @@ namespace Minnow
                 return;
             }
             ClearReturn();
-            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it. The Sounding has its own fish dock there.
-            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && Region.Now.Id!=RegionId.IceStrait && Region.Now.Id!=RegionId.TheSounding;
+            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it. So does the White Shelf's, five centimetres lower. The Sounding has its own fish dock there.
+            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && !(Region.Now.Id is RegionId.IceStrait or RegionId.WhiteShelf or RegionId.TheSounding);
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if(idle)
             {
@@ -569,6 +577,7 @@ namespace Minnow
             EyeMotion(self);
             Tipsy(self);
             DressCrew();
+            view.Sights.Clear();
             view.Show(display,Me,exterior,self);
             ShowLoose(contactFrame,stalled);
             ShowSlap();
@@ -607,7 +616,7 @@ namespace Minnow
             ShowLookout();
             ShowJunk();
             ShowVices(self);
-            if(HoldingIceTool && self.Mode==Mode.Deck)armRenderer.enabled=false; // The mallet carries its own gloves.
+            if(HoldingIceTool && self.Mode==Mode.Deck)IceHands();
             else if(!SlapHands(self) && !WorkHands(self) && !SkiHands(self) && !TrailHands(self) && !JunkHands(self))EmptyHands(self);
             ShowOwnGloves();
             AimDrill();

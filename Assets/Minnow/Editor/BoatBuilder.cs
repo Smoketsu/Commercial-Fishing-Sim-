@@ -24,6 +24,23 @@ namespace Minnow.Editor
             }
             return colors[hex]=mat;
         }
+        // Water lying on the deck: the quay's puddle picture, dark and shiny, with the deck showing through. Set up as BellBuilder's marks.
+        static Material Wet()
+        {
+            string path=TrialBuilder.Dir+"/Wet-deck.mat";       // Kept between builds, so that its guid stays the same.
+            var mat=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(!mat){mat=new Material(Shader.Find("HDRP/Lit"));AssetDatabase.CreateAsset(mat,path);}
+            var picture=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Minnow/Art/BellDecals/Puddle.png"); // Its alpha is the puddle's shape.
+            if(!picture)throw new System.InvalidOperationException("Missing Puddle.png");
+            mat.SetTexture("_BaseColorMap",picture);
+            mat.SetColor("_BaseColor",new Color(.5f,.62f,.66f)); // Times the picture's dark grey.
+            mat.SetFloat("_Smoothness",.94f);
+            mat.SetFloat("_SurfaceType",1);mat.SetFloat("_BlendMode",0); // See-through, with ordinary blending.
+            mat.SetFloat("_EnableBlendModePreserveSpecularLighting",0);  // Otherwise the clear parts shine too.
+            mat.SetFloat("_TransparentSortPriority",-48);                // Drawn before mist and rain.
+            UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(mat);EditorUtility.SetDirty(mat);
+            return mat;
+        }
         static Transform Root(Transform parent,string name,Vector3 p)
         {
             var t=new GameObject(name).transform;
@@ -53,12 +70,9 @@ namespace Minnow.Editor
             v.seams=new Transform[2];
             for(int i=0;i<2;i++)
             {
-                float sign=i==0 ? -1:1;
                 var seam=v.seams[i]=Root(h,"Weeping seam",Danger.Seam(i+1).U());
-                Box(seam,"Wet deck","335D65",0,.014f,0,.64f,.009f,.51f);
-                for(int j=0;j<22;j++)
-                    Part(seam,"Spray","BCECED",new Vector3(sign*(.39f-j*.08f),.17f,.035f*(j%3-1)),
-                        new Vector3(j%3==0 ? .145f:.073f,.027f,.024f),PrimitiveType.Sphere);
+                var pool=Box(seam,"Wet deck","335D65",0,.0183f,0,1.1f,.0005f,.65f).GetComponent<Renderer>(); // Only its top shows the picture. RenderDanger sizes it.
+                pool.sharedMaterial=Wet();pool.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 seam.gameObject.SetActive(false);
             }
             v.bilgeLevel=Box(h,"Bilge level","287B87",0,-.57f,Deck.Hatch.Z,.99f,.018f,.94f);
@@ -82,6 +96,7 @@ namespace Minnow.Editor
             for(int j=0;j<2;j++)
             {
                 v.warps[j]=Box(root,"Mooring line","E6B86D",0,0,0,.045f,.045f,1);
+                v.warps[j].GetComponent<Renderer>().sharedMaterial=AstraModels.Prefab("LaidRope").GetComponentInChildren<Renderer>().sharedMaterial;
                 v.warps[j].gameObject.SetActive(false);
             }
             v.line=Box(root,"Lifeline",Yellow,0,0,0,.02f,.02f,1);
@@ -118,10 +133,10 @@ namespace Minnow.Editor
             v.gear.gameObject.SetActive(false);
             foreach(string name in ShipView.GearNames)
                 AstraModels.Place(name,v.gear,Vector3.zero);
-            FishBake.Still("LoosePollock","AtlanticPollock",v.gear);        // For the trawl. Not in GearNames, because they are not Astra models.
-            FishBake.Still("LooseAlaskaPollock","Pollock",v.gear);
-            FishBake.Still("LooseTuna","Mackerel",v.gear,6);               // For the tuna gear, about 2.4 m. A mackerel is its nearest relative here.
-            FishBake.Still("LooseSalmon","Herring",v.gear,1.25f);           // For the ring net. The same stand-in as the swimming salmon.
+            FishBake.Still("LoosePollock","AtlanticPollock",v.gear);        // For the trawl. Not in GearNames, because FishBake lays them on their side.
+            FishBake.Still("LooseAlaskaPollock","AlaskaPollock",v.gear);
+            FishBake.Still("LooseTuna","Bluefin",v.gear,5,false);          // For the tuna gear, 2.4 m.
+            FishBake.Still("LooseSalmon","Sockeye",v.gear,1.25f);           // For the ring net, 60 cm.
             v.Idle();
             return v;
         }
