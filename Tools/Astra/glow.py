@@ -35,6 +35,19 @@ LAMPS = {
     # long lamps in the passage, then the reading lamps of the bunks
     "NorthboundCabins": [pane(-.01, y, 2.6495, .141, .648, .035, WARM) for y in (-2.1, -3.53, -5.1, -7.5, -9.1)]
     + [disc(x, y, z, .0985, -.0545, -.043, WARM) for x, y in ((1.47, -1.77), (1.47, -3.84), (-1.47, -1.77)) for z in (1.26, 2.37)],
+    # floodlights at the roof's corners, then the lamps over the doors aft and forward
+    "NorthboundHouse": [pane(x, y, 5.78, .162, .016, .162, WHITE) for x in (2.58, 2.39, 2.2, -2.92, -3.11, -3.3) for y in (-.928, -10.372)]
+    + [pane(x, -1.002, 2.22, .542, .03, .094, WHITE) for x in (1.54, -1.62)] + [pane(x, -10.328, 2.44, .502, .03, .142, WHITE) for x in (1.64, -1.71)],
+    # lamps along the side decks
+    "NorthboundDeck": [pane(x, y, 2.64, .042, .452, .122, WHITE) for x in (2.828, -3.578) for y in (-2.12, -5.16, -8.11)],
+    # lamps over the two doors under the foredeck, then the long ones behind them
+    "NorthboundForedeck": [pane(x, -26.31, 2.41, .712, .212, .082, WHITE) for x in (1.6, -1.6)] + [pane(x, -27.87, 2.16, .132, 1.072, .032, WHITE) for x in (1.6, -1.6)],
+    # the long lamps below deck: down the middle, to port and to starboard
+    "NorthboundStairs": [pane(0, y, -.461, .132, 1.122, .03, WHITE) for y in (-11.53, -14.21, -16.95, -19.04, -21.54, -24.16, -26.16, -29.14)]
+    + [pane(1.77, y, -.4135, .132, .742, .025, WHITE) for y in (-11.53, -14.21, -16.95, -19.04, -21.54, -24.16)]
+    + [pane(-1.77, y, -.4135, .132, .742, .025, WHITE) for y in (-11.53, -14.21, -16.95, -19.04, -21.54, -26.16, -29.14)],
+    # four floodlights on the foremast, and the top light
+    "NorthboundMast": [pane(x, -27.75, z, .362, .052, .112, WARM) for x in (1.58, -.14) for z in (6.21, 7.41)] + [disc(0, -5.2, 9.585, .085, -.05, .05, WHITE)],
     # three on the mast, the top light, and the side lights
     "HeronMast": [lantern(0, -13.332, z - .102, .226, .091, tint) for z, tint in ((4.38, RED), (4.8, WHITE), (5.22, RED))]
     + [lantern(0, -13.15, 6.965, .25, .1, WHITE), lantern(-1.45, -14, 3.591, .233, .143, GREEN), lantern(1.45, -14, 3.591, .233, .143, RED)],
