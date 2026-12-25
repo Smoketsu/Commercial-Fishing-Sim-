@@ -133,7 +133,6 @@ namespace Minnow
             if(net.IsHost && company==null && kit!=null && k.deleteKey.wasPressedThisFrame)
             {
                 kit.SwitchedOff=!kit.SwitchedOff;lineChanged=true;
-                status=kit.SwitchedOff?"Hauler power off":"Hauler power on";
                 return true;
             }
             bool atRail=Set.InReach(self.Pos,LineRig.Control);
