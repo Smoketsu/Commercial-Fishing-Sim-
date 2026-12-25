@@ -74,8 +74,9 @@ namespace Minnow
             float before=step;                               // How far the boots had stepped round last frame.
             if(step>0)step+=dt/(StepRound*(stair ? 1.6f:1)); // Slower on a stair, where the boots can turn by half a circle.
             else if(Max(Abs(left.Late-aside),Abs(right.Late-aside))>TurnFeet || Max(Abs(left.Late),Abs(right.Late))>limit)step=.001f;
-            if(before<.5f && step>=.5f)left.Late=aside;      // It has landed under the body, and stays there while the right one steps.
-            if(step>=1){right.Late=aside;step=0;}
+            float to=Math.Clamp(aside,-limit,limit);         // Where a boot comes down, degrees. They can have turned on since the step began.
+            if(before<.5f && step>=.5f)left.Late=to;      // It has landed under the body, and stays there while the right one steps.
+            if(step>=1){right.Late=to;step=0;}
             float twist=.5f*(Lag(left,0)+Lag(right,1));      // As Twist, once they have settled.
             if(walked){twistGap=Twist-twist;walked=false;}
             Twist=twist+twistGap;
@@ -95,8 +96,11 @@ namespace Minnow
         {
             const float far=.3f;                             // How far along the deck it looks, metres. As far as a boot of the widest body gets.
             if(!(body is V at))return false;
-            float end=Deck.Under(at,at+V.UnitZ*(way*far))-at.Y,middle=Deck.Under(at,at+V.UnitZ*(way*far*.5f))-at.Y; // How much higher the deck is there and halfway, metres.
-            return Abs(end)>.4f*far && Abs(middle-.5f*end)<.2f*Abs(end);
+            float High(float share)=>Deck.Under(at,at+V.UnitZ*(way*far*share))-at.Y; // How much higher the deck is at a share of that way, metres.
+            // The end is that much higher than the start of a piece that long, and the middle lies between them.
+            static bool Even(float start,float middle,float end,float length)=>Abs(end-start)>.4f*length && Abs(middle-.5f*(start+end))<.2f*Abs(end-start);
+            float half=High(.5f),whole=High(1);
+            return Even(0,half,whole,far) || Even(half,High(.75f),whole,.5f*far); // The second for someone who stands just beyond the end of a stair.
         }
         // How high the deck is below a boot, against the body's feet, metres. at: the boot from the middle of the body, in the body's frame.
         float Under(V at)

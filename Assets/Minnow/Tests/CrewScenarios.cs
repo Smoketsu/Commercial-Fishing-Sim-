@@ -179,7 +179,7 @@ namespace Minnow
                     foreach(bool guest in new[]{false,true})
                         WatchFeet(n=>n<stop ? At(-3+.02f*n,1):At(-5+3.35f*Motor.Dt*(n-stop),3.35f,Heron.HeronDeck.Floor,1),(stop+50)*Motor.Dt,guest,frames,seed,1,(side,contact,walk,here,body,time)=>
                         {
-                            if(time/Motor.Dt>stop+(guest ? 8:3))Check(here.Y>Heron.HeronDeck.Floor-.03f && here.Y<Heron.HeronDeck.Floor+.2f,"A boot stays at "+here.Y+" after the ladder, guest "+guest+", "+frames+" frames, seed "+seed);
+                            if(time/Motor.Dt>stop+(guest ? 8:3))Check(here.Y>Heron.HeronDeck.Floor-(time/Motor.Dt<stop+25 ? .03f:.001f) && here.Y<Heron.HeronDeck.Floor+.2f,"A boot stays at "+here.Y+" after the ladder, guest "+guest+", "+frames+" frames, seed "+seed);
                         });
                 }
                 finally{Deck.Use(Boat.TinMinnow);}
@@ -247,7 +247,8 @@ namespace Minnow
                             landed[side]=flown[side] && (landed[side] || contact.Planted);
                             float off=here.Y-Real(here.Z);   // How far it is above the stair, metres.
                             string when=" at "+here+", "+boat+", way "+way+", pace "+pace+", seed "+seed;
-                            Check(off>(walk ? -.001f:-.13f),"A boot is "+off+" under the stair"+when); // Who stands next to a sill, 10 cm, has the boot come up onto it.
+                            bool sill=(here.Z-low.Z)*(here.Z-high.Z)>0 && MathF.Abs(Real(here.Z)-high.Y-.1f)<.01f; // Beyond the stair, on the Northbound's sill of 10 cm.
+                            Check(off>(sill && !walk ? -.13f:-.001f),"A boot is "+off+" under the stair"+when); // Who stands next to the sill has the boot come up onto it.
                             Check(off<(landed[side] ? .1f:.2f),"A boot swings "+off+" above the stair"+when);
                             if(landed[side] && contact.Planted){Check(off<.001f,"A boot stands "+off+" above the stair"+when);stood++;} // Before that it still eases over from where they stood.
                         });
@@ -303,6 +304,24 @@ namespace Minnow
                     foreach(var (low,high,_) in stairs)for(int first=-180;first<180;first+=5)foreach(int turn in new[]{-120,120}) // They come to stand facing first and turn slowly, in degrees. No boot stays in the air.
                         WatchFeet(n=>new Sailor{Id=1,Mode=Mode.Deck,Yaw=first+turn*Math.Clamp((n-20)/100f,0,1),Pos=(low+high)/2},3.6f,false,30,1,1,(side,contact,walk,here,body,time)=>
                             Check(time<3.5f || here.Y-Deck.Under(body,here)<.002f,"A boot stays in the air on "+boat+" after a turn from "+first+" by "+turn));
+                    foreach(var (low,high,_) in stairs)foreach(int first in new[]{-5,0,5,175,180,185})foreach(int quick in new[]{6,12})foreach(int turn in new[]{-1,1}) // They face along it, turn by 110 degrees in so many ticks, and at once back to 50. A boot is up for one step at a time.
+                    {
+                        var down=new float[2];               // When each boot was last down, seconds.
+                        WatchFeet(n=>new Sailor{Id=1,Mode=Mode.Deck,Yaw=first+turn*(110*Math.Clamp((n-20)/(float)quick,0,1)-60*Math.Clamp((n-20-quick)/6f,0,1)),Pos=(low+high)/2},2.5f,false,60,1,1,(side,contact,walk,here,body,time)=>
+                        {
+                            if(here.Y-Deck.Under(body,here)<.02f)down[side]=time;
+                            Check(time-down[side]<.3f,"A boot hovers for "+(time-down[side])+" seconds on "+boat+", first "+first+", turn "+turn+", "+quick+" ticks");
+                        });
+                    }
+                    foreach(var (low,high,_) in stairs)foreach(var end in new[]{low,high})foreach(float beyond in new[]{.05f,.08f,.10f,.12f,.15f,.20f,.25f})foreach(int yaw in new[]{0,90,180,270}) // The widest body stands just beyond the end of a stair.
+                    {
+                        var at=end+V.UnitZ*(beyond*Math.Sign(end.Z-(low.Z+high.Z)/2));at.Y=Deck.Floor(at);
+                        WatchFeet(n=>new Sailor{Id=1,Mode=Mode.Deck,Yaw=yaw,Pos=at},1.5f,false,30,1,1,(side,contact,walk,here,body,time)=>
+                        {
+                            float off=here.Y-Deck.Under(body,here); // How far it is above the deck, metres.
+                            Check(time<1.4f || MathF.Abs(off)<.002f,"A wide boot waits "+off+" above the deck, "+beyond+" beyond a stair of "+boat+", facing "+yaw);
+                        },0,.24f);
+                    }
                     for(int k=0;k<stairs.Count;k++)for(int seed=0;seed<480;seed++)
                     {
                         var (low,high,_)=stairs[k];
@@ -331,9 +350,11 @@ namespace Minnow
                             if(side==0){before=now;now=time;}
                             when=", "+boat+" stair "+k+", seed "+seed+", side "+side+", "+time+" seconds";
                             float jump=MathF.Abs(here.Y-was[side].Y)-1.3f*MathF.Abs(here.Z-was[side].Z)-1.2f*(now-before); // Metres up or down that neither the steepest slope nor a lift explains.
-                            if(before>0)Check(jump<(walk ? .101f:.07f),"A boot jumps "+jump+" metres up or down"+when); // A walking boot goes over a sill of 10 cm.
+                            bool sill=MathF.Abs(Deck.Under(body,here)-Deck.Under(body,was[side]))-1.3f*MathF.Abs(here.Z-was[side].Z)>.05f; // The boot went over a sill in this frame. The Northbound's is 10 cm.
+                            if(before>0)Check(jump<(walk || sill ? .101f:.07f),"A boot jumps "+jump+" metres up or down"+when);
                             float off=here.Y-Deck.Under(body,here); // How far it is above the deck, metres.
-                            if(time>(stops ? 1.9f:3.8f))Check(MathF.Abs(off)<.002f || MathF.Abs(here.Y-body.Y)<.002f,"A boot waits "+off+" above the deck"+when); // Or at the height of the body, next to a ledge.
+                            bool ledge=(here.Z-low.Z)*(here.Z-high.Z)>0 && MathF.Abs(off)>=.149f && MathF.Abs(here.Y-body.Y)<.002f; // It is off the stair and next to a ledge, at the height of the body.
+                            if(time>(stops ? 1.9f:3.8f))Check(MathF.Abs(off)<.002f || ledge,"A boot waits "+off+" above the deck"+when);
                             was[side]=here;
                         },0,apart,(side,point,face,twist)=>
                         {
