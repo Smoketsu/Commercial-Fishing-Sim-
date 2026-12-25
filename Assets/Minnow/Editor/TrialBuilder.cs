@@ -99,7 +99,7 @@ namespace Minnow.Editor
         static void BuildHeron(SeaTrial trial)
         {
             var view=trial.view;
-            view.heronMesh=HeronBuilder.Model();
+            view.heronMesh=HeronBuilder.Model();view.heronSkin=HeronBuilder.Skin(view.heronMesh);
             (view.heronPaint,view.heronGlass,view.heronDials)=HeronBuilder.Materials();
             var dry=AssetDatabase.LoadAssetAtPath<Material>(NorthboundWalkBuilder.Exclusion);
             if(!dry)throw new InvalidOperationException("Missing HDRP water exclusion material");

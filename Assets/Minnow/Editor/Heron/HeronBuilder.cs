@@ -27,6 +27,21 @@ namespace Minnow.Editor
             if(!mesh)throw new InvalidOperationException("Missing B3 mesh bundle");
             return mesh;
         }
+        // Saves the picture inside the bundle as an ordinary compressed one, so that the game need not unpack it. model: the bundle.
+        internal static Texture2D Skin(TextAsset model)
+        {
+            const string path=Dir+"/BlueHeronSkin.jpg";
+            var jpeg=new HeronBundle(model.bytes,false,false).Skin; // The picture, as it is in the bundle.
+            if(System.IO.File.Exists(path) && System.Linq.Enumerable.SequenceEqual(System.IO.File.ReadAllBytes(path),jpeg))return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            System.IO.File.WriteAllBytes(path,jpeg);
+            AssetDatabase.ImportAsset(path);
+            var importer=(TextureImporter)AssetImporter.GetAtPath(path);
+            importer.maxTextureSize=4096;importer.textureCompression=TextureImporterCompression.CompressedHQ;
+            importer.filterMode=FilterMode.Trilinear;importer.anisoLevel=4;
+            importer.ignoreMipmapLimit=true;                    // It has dials and signs, so it stays sharp on Low.
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
         // Creates or refreshes the three saved materials: worn paint, wheelhouse glass and lit instruments.
         // Shared with the main scene.
         internal static (Material paint,Material glass,Material dials) Materials()

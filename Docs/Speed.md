@@ -76,10 +76,29 @@ A boat steered straight at the pier after a late arrival was stopped there half 
 
 In a development build the log says `[NEEDLE] built the coast in ... s`, or `[NEEDLE] shapes not ready, built only the walls in ... s` and later `[NEEDLE] the late scenery is complete`. `TestMenuSmoke.SailsToNeedleSound` signs at once, so it usually takes the late way.
 
+## Hosting a company
+
+The game stood still for about 0.7 s when a company was hosted: 715 to 842 ms in the editor and 723 to 1,193 ms in a Windows build on the home PC, December 25, 2026. With the Blue Heron built beforehand the longest frame was 37 to 53 ms. She lies at the quay in every company, and building her meant unpacking 480,726 corners and a picture of 4096 by 4096 pixels.
+
+Now her shapes are read on another thread from the moment the scene starts. Her picture is saved as an ordinary compressed one when Sea Trial is generated, so Unity loads it with the scene. The parts of the bundle that detailed models replace are read but get no mesh. **Generate Sea Trial again**, or the picture is still unpacked while the game waits. A crew that hosts within a second or so of the start still waits for the rest of the reading.
+
+By the numbers of the formats, the picture takes about 22 MB on the graphics card instead of 89 MB, and makes the build up to 22 MB bigger. What the change saves in time has not been measured in Unity yet.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `HeronBundle` | `Runtime/Heron/HeronBundle.cs` | The model read out of `BlueHeron.bytes`. Its `Part`s are groups of triangles, `Swatches` the plain colours, `Skin` the picture as a JPEG |
+| `Points`, `Normals`, `Uv`, `Triangles`, `Offset` | `HeronBundle.Part` | Shapes of one group, and where it sits |
+| `Plain`, `Lit` | same | The triangles of the helm and the navigation displays, split into those that stay dark and those that glow |
+| `heronShapes` | `Runtime/ShipView.cs` | The reading, from the start of the scene until she is built |
+| `heronSkin` | same | Her picture as an asset. Empty in a scene generated before there was one |
+| `atlas` | `Runtime/Heron/HeronView.cs` | The picture unpacked from the bundle, when there is no asset, as in the Blue Heron practice scene |
+| `Skin(model)` | `Editor/Heron/HeronBuilder.cs` | Saves the picture as `MinnowGenerated/BlueHeronSkin.jpg`. `model`: the bundle |
+
 ## Tests
 
 In Unity, Play Mode, with a visible Game view and nothing else running. Generate Sea Trial first.
 
 - `SpeedSmoke.QuickSearchFindsTheSameSea` compares 1,500 heights in calm, swell and storm, and logs the time of each search.
 - `SpeedSmoke.SpeedUnderWay` logs frame times under way with the old and the new search in turn. About a minute.
+- `SpeedSmoke.BlueHeronIsReadyForACompany` builds her after three seconds in the menu and logs the time.
 - `SpeedSmoke.WhatIsDrawn` lists the shapes with the most triangles and parts on each boat, and the memory that pictures take. Run it by name.
