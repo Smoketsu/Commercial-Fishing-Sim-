@@ -12,6 +12,7 @@ namespace Minnow
             public Vector3 climbStart;
             public bool hasApproach;
             public bool breath;
+            public Stride stride;                            // The walk's phase for the body. The player's own view keeps phase, which never skips.
         }
         readonly Body[] bodies=new Body[6];
         int ownSlot=-1;
@@ -110,6 +111,7 @@ namespace Minnow
                 ref var b=ref bodies[i];
                 if(t.Pace>0) b.phase=SeaMotion.FollowPhase(b.phase,t.Phase,blend);
                 else if(b.weight<.02f) b.phase=0;
+                b.stride.Follow(t,blend,b.weight<.02f);
                 b.air=Mathf.Lerp(b.air,s.Mode==Mode.Air ? 1:0,1-Mathf.Exp(-Time.deltaTime*13));
                 b.swim=SeaMotion.FollowPhase(b.swim,t.SwimPhase,blend);
                 b.weight=Mathf.Lerp(b.weight,Mathf.Clamp01(t.Pace/4.1f),t.Pace>0 ? blend:1-Mathf.Exp(-Time.deltaTime*18));

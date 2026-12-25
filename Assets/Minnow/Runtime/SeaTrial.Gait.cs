@@ -6,6 +6,7 @@ namespace Minnow
     {
         readonly Transform[] boots=new Transform[12],legs=new Transform[12],sleeves=new Transform[12];
         readonly BootContact[] contacts=new BootContact[12];
+        static readonly System.Func<System.Numerics.Vector3,float> deckFloor=Deck.Floor; // Kept, because a new one each frame would be garbage.
         struct Footing
         {
             public Stance Feet;                              // How the boots stand and turn.
@@ -38,11 +39,13 @@ namespace Minnow
             if(!visible) return;
             var figure=view.Figure(i);                          // The modelled crew member, or null.
             if(figure) figure.Wet(s.Mode==Mode.Swim || s.Mode==Mode.Climbing ? 1:Mathf.Clamp01((b.wetUntil-Time.time)/5));
-            bool walk=s.Afoot && s.Thrown==0 && s.Braced==0 && s.Velocity.LengthSquared()>.04f;
+            bool walk=tracks[i].Walking(s);
             bool climb=s.Mode==Mode.Climbing;
             bool swim=s.Mode==Mode.Swim;
             var facing=Quaternion.Euler(0,s.Yaw,0);
-            var direction=s.Velocity.U().normalized;
+            var direction=s.Velocity.U();
+            float steep=1.4f*new Vector2(direction.x,direction.z).magnitude; // The most they climb on a stair, metres a second. A ledge can be more for one frame.
+            direction.y=Mathf.Clamp(direction.y,-steep,steep);direction.Normalize();
             // Match the hull's interpolation window. Never mix a prior swim,
             // disconnected slot or previous voyage into this ladder animation.
             float progress=s.Progress;
@@ -53,7 +56,7 @@ namespace Minnow
                     progress=Mathf.Lerp(prior.Progress,progress,shownShare);
             }
             float phase=SeaMotion.PullPhase(progress);
-            float angle=Mathf.PI*(swim ? b.swim:b.phase);
+            float angle=Mathf.PI*(swim ? b.swim:b.stride.Phase);
             bool stand=s.Afoot && s.Thrown==0 || s.Mode==Mode.Helm; // Up on both boots, with or without walking. Not while a slap sends them flying.
             float legLength=figure ? figure.Legs:1;             // Against the Fisherman's. Longer legs take longer strides.
             float ahead=Vector3.Dot(direction,facing*Vector3.forward); // 1 walking the way they face, 0 sideways, -1 backward.
@@ -96,7 +99,7 @@ namespace Minnow
                 float stride=-Mathf.Cos(angle)*sign;
                 Vector3 rest=new Vector3(sign*.125f,.135f,.035f);
                 var anchor=s.Pos.U()+facing*new Vector3(rest.x,0,rest.z);
-                var delta=contacts[k].Sample(anchor.N(),direction.N(),b.phase,sign,walk ? tracks[i].Pace:0,b.weight,legLength,ahead);
+                var delta=contacts[k].Sample(anchor.N(),direction.N(),b.stride.Phase,sign,walk ? tracks[i].Pace:0,b.weight,legLength,ahead,Deck.Big && s.Mode==Mode.Deck ? deckFloor:null);
                 Vector3 step=climb ? model.InverseTransformPoint(
                     display.Hull.World(SeaMotion.BoardingBoot(sign,phase)).U())-rest:
                     swim ? new Vector3(0,.23f+.1f*stride,-.28f):Quaternion.Inverse(facing)*delta.U();
@@ -121,7 +124,7 @@ namespace Minnow
             else f.LeftHold=f.RightHold=0;
             if(!figure || !stand)return;
             if(walk)f.Pace=tracks[i].Pace;
-            figure.Move(new CrewMotion.State{Phase=b.phase,Weight=s.Afoot && s.Braced==0 ? b.weight:0,Ahead=ahead,Hold=BootContact.Hold(f.Pace,legLength,ahead),
+            figure.Move(new CrewMotion.State{Phase=b.stride.Phase,Weight=s.Afoot && s.Braced==0 ? b.weight:0,Ahead=ahead,Hold=BootContact.Hold(f.Pace,legLength,ahead),
                 Turn=f.Feet.Twist,Dip=1.4f*SeaMotion.Compression(Time.time-b.landing,b.impact),Swing=free,Balance=true,
                 Sway=free ? 1:.4f,Glance=(free ? 1:0)*Mathf.Clamp01(f.Feet.Still-4)});
         }

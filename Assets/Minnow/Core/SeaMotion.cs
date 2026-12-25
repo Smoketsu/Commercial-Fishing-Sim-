@@ -16,10 +16,11 @@ namespace Minnow
             Deck.Ladder.Z-Deck.SmallLadder.Z):V.Zero;
         // Smooth only the sampled phase. Neither displayed feet nor network error feed the accumulator.
         // from: the phase shown last frame, to: the latest one, both 0 to 2 and round again. gain: the share of the way between them to go, 0 to 1.
-        public static float FollowPhase(float from,float to,float gain)
+        // back: how far behind the one shown the latest can be, as a swimmer's can. Further than that, it has gone round. A walk only goes forward, so there it is just enough for rounding.
+        public static float FollowPhase(float from,float to,float gain,float back=1)
         {
             static float Repeat(float x)=>x-2*MathF.Floor(x/2);
-            return Repeat(from+(Repeat(to-from+1)-1)*gain);
+            return Repeat(from+(Repeat(to-from+back)-back)*gain);
         }
         public static float Ease(float t)
         {

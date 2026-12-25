@@ -98,6 +98,9 @@ into bends of the hips, back, chest and head. It is only for show: speed, collis
 | `Late` | `Stance.cs` | How far the body has turned since this boot last stood under it, degrees to the right. Each boot keeps its own |
 | `Swerved` | `BootContact.cs` | True in the frame where a boot leaves the deck early, or where the walk turns off with it in the air. Its place goes on from where it was, and `Stance` eases its tilt over |
 | `from`, `aim`, `start` | `BootContact.cs` | Where a swing began and where it goes, metres from the resting boot, and how far through its two steps the boot was then. If the aim moves by 3 cm, the boot sets out again from where it is |
+| `floor`, `high` | `BootContact.cs` | How high the deck is at a point, for a boat with stairs (`Deck.Floor`), and how high it was where the swing began, metres. A boot lands on the real deck and swings over every step on the way |
+| `Walking` | `Presence.cs` | Whether to draw someone walking. It needs a pace above .2 m/s, because a guest hears of a stop a moment before the picture shows it |
+| `Stride`, `Rests` | `Presence.cs` | The walk's phase for the bodies, and how many updates found them not walking. If that number has changed, a new walk began, and the phase is taken over at once |
 | `up`, `before` | `BootContact.cs` | How far through its two steps a boot was when it left the deck, and in the last frame. A boot lands once for every two steps, whatever the frame rate does |
 | `outward` in `HoldWheel` | `SeaTrial.Gait.cs` | How far the fingers on the wheel point away from its middle, against forward: .8, 0 on the short body, whose cuffs would tear, and -.25 beside the Northbound's wheel |
 | `FinTilt` | `CrewFigure.cs` | A flipper takes .3 of a boot's tilt on deck, and all of its turn |
