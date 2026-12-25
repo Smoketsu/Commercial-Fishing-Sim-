@@ -71,7 +71,6 @@ namespace Minnow
             ("Deck - washdown",new Vector3(-1,-.1f,21),new Vector3(3,1.6f,23.6f)),                              // Deck wash. The corner posts of the hatch's
             ("Deck - washdown",new Vector3(-1,-.1f,24.6f),new Vector3(3,1.6f,27)),                              // rim stay: they are between these boxes.
             ("Deck - washdown",new Vector3(-1,-.1f,21),new Vector3(3,.935f,27)),
-            ("Receiving hatch",new Vector3(2.7f,0,23.4f),new Vector3(3.85f,.045f,24.8f)),                       // Rim on the deck beside it.
             ("Sorting",new Vector3(.96f,-2.01f,22.31f),new Vector3(1.18f,-1.74f,22.69f)),                       // Receiving rollers' box.
             ("Helm - binnacle",new Vector3(-2.06f,3.97f,9.41f),new Vector3(1.69f,4.017f,9.485f)),               // Buttons under the dials.
             ("Helm - binnacle",new Vector3(-2.07f,4.03f,9.405f),new Vector3(1.69f,4.245f,9.472f)),              // The five dials.
