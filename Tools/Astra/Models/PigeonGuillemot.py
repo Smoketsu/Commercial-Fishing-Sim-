@@ -22,18 +22,18 @@ SPECIES = {
     "sitting_segments": 24,
 
     "colours": {
-        "mantle":       (38, 33, 31),
-        "mantle_low":   (34, 30, 28),
-        "mantle_high":  (42, 37, 35),
-        "sheen":        (43, 43, 39),
-        "breast":       (56, 46, 41),
-        "breast_low":   (51, 42, 38),
-        "breast_high":  (60, 50, 45),
-        "flank":        (54, 45, 40),
-        "belly":        (52, 44, 40),
-        "crown":        (37, 33, 31),
-        "face":         (41, 36, 33),
-        "throat":       (45, 38, 35),
+        "mantle": (28, 26, 25),
+        "mantle_low": (25, 23, 22),
+        "mantle_high": (31, 29, 28),
+        "sheen": (32, 34, 31),
+        "breast": (34, 30, 29),
+        "breast_low": (31, 28, 27),
+        "breast_high": (36, 33, 31),
+        "flank": (32, 30, 28),
+        "belly": (31, 29, 28),
+        "crown": (27, 26, 25),
+        "face": (30, 28, 26),
+        "throat": (33, 30, 28),
         "dark":         (25, 23, 22),
         "dark_brown":   (32, 28, 26),
         "feather_edge": (61, 54, 48),
@@ -44,13 +44,13 @@ SPECIES = {
         "quill_high":   (54, 46, 41),
         "quill_worn":   (64, 55, 48),
         "shaft":        (70, 61, 54),
-        "tail":         (35, 30, 28),
-        "tail_high":    (43, 37, 34),
+        "tail": (26, 23, 22),
+        "tail_high": (32, 29, 27),
         "white":        (240, 239, 233),
         "white_mid":    (232, 231, 225),
         "white_low":    (216, 215, 210),
         "white_shaft":  (246, 245, 239),
-        "wedge":        (34, 29, 27),
+        "wedge": (25, 23, 22),
         "underwing":    (96, 88, 82),
         "under_low":    (88, 81, 76),
         "under_high":   (104, 96, 90),
@@ -63,8 +63,8 @@ SPECIES = {
         "bill_dark":    (16, 15, 15),
         "gape":         (177, 43, 32),
         "gape_dark":    (109, 29, 23),
-        "eye":          (27, 21, 18),
-        "iris":         (54, 37, 27),
+        "eye": (12, 11, 10),
+        "iris": (24, 19, 15),
         "pupil":        (13, 12, 12),
         "lid":          (28, 25, 24),
         "foot":         (200, 46, 32),
@@ -119,23 +119,23 @@ SPECIES = {
         (165.0, 10.7,   8.5, 16.50),
     ],
 
-    "sitting_head_shift": (0.0, 106.0),
+    "sitting_head_shift": (6.0, 70.0),
     "sitting_head_slope": -0.045,
 
     # Dorsal y,z, ventral y,z, half-width.
     # The floating pose has its waterline at local z = 0.
     "sitting_profile": [
-        (-82.0, 139.1, -92.0,  97.6, 21.30),
-        (-76.0, 135.0, -94.0,  92.6, 22.70),
-        (-71.0, 129.0, -95.5,  87.2, 24.00),
-        (-67.0, 122.0, -97.0,  81.4, 25.30),
-        (-64.0, 114.6, -99.0,  75.2, 26.80),
-        (-61.0, 107.2,-101.3,  68.8, 28.50),
-        (-57.8,  99.7,-104.3,  62.3, 30.40),
-        (-53.9,  92.2,-107.8,  55.8, 32.60),
-        (-49.8,  84.9,-111.0,  49.0, 34.80),
-        (-42.7,  78.0,-116.0,  42.0, 37.70),
-        (-34.8,  72.0,-120.0,  34.2, 40.45),
+        (-76.9, 102.5, -106.3, 50.6, 22.91),
+        (-72.0, 99.8, -107.9, 48.4, 25.13),
+        (-67.3, 96.8, -109.6, 46.2, 27.18),
+        (-62.7, 93.5, -111.4, 44.0, 29.13),
+        (-58.2, 90.0, -113.2, 41.9, 31.01),
+        (-53.7, 86.5, -115.1, 39.8, 32.83),
+        (-49.3, 82.9, -116.9, 37.7, 34.60),
+        (-44.8, 79.3, -118.6, 35.5, 36.34),
+        (-40.3, 75.9, -120.1, 33.3, 38.04),
+        (-35.7, 72.6, -121.3, 30.9, 39.72),
+        (-30.9, 69.6, -122.3, 28.5, 41.37),
         (-26.0,  66.9,-123.0,  25.9, 43.00),
         (-16.0,  62.5,-124.5,  17.0, 45.25),
         ( -5.0,  59.1,-124.0,   7.5, 47.20),
@@ -161,7 +161,7 @@ SPECIES = {
         "y": -111.0,
         "z": 21.2,
         "radius": 3.35,
-        "segments": 12,
+        "segments": 16,
         "height": 0.94,
     },
 
@@ -227,7 +227,7 @@ SPECIES = {
     },
 
     "feathers": {
-        "body_bump": 0.000125,
+        "body_bump": 0.000150,
         "wing_bump": 0.000140,
         "head_length": 6.4,
         "breast_length": 8.2,
@@ -486,9 +486,8 @@ def make_eyes(builder, seated, segments):
 
         # A narrow eyelid surrounds the convex cornea.
         for fraction, offset in (
-            (1.115, -0.34),
-            (1.015,  0.24),
-            (0.888,  0.19),
+            (1.115, -0.60),
+            (1.000,  0.16),
             (0.630,  0.67),
         ):
             ring = []
@@ -497,7 +496,7 @@ def make_eyes(builder, seated, segments):
                 a = TAU * j / n
                 dy = eye["radius"] * fraction * math.cos(a)
                 dz = eye["radius"] * fraction * math.sin(a)
-                dz *= 0.965 if fraction > 0.88 else 1.0
+                dz *= 0.965 if fraction > 0.80 else 1.0
                 dz -= 0.055 * dy
 
                 y, z = ey + dy, ez + dz
@@ -598,6 +597,8 @@ def body_sections(seated):
     for y, dorsal, ventral, width in SPECIES["head"]:
         dy, dz = head_transform(y, dorsal, seated)
         vy, vz = head_transform(y, ventral, seated)
+        if seated:  # the throat runs into the breast without a jaw edge
+            vy, vz = {-105.0: (-104.0, 69.5), -99.0: (-103.0, 65.0), -93.0: (-103.4, 59.0), -88.0: (-105.0, 53.0)}.get(y, (vy, vz))
         rows.append((dy, dz, vy, vz, width))
 
     if seated:
@@ -706,10 +707,10 @@ def close_tail(builder, ring):
 
 # Sitting section, dorsal angle, flank angle, outer lift in mm.
 FOLDED_WING = [
-    (11.7, 47.0, 66.0, 1.10),
-    (12.8, 36.0, 74.0, 2.45),
-    (14.1, 28.0, 79.0, 3.45),
-    (15.6, 23.0, 81.5, 4.00),
+    (11.0, 44.0, 68.0, 0.70),
+    (12.4, 35.0, 76.0, 1.90),
+    (14.0, 28.0, 80.0, 3.00),
+    (15.6, 23.0, 82.5, 3.50),
     (17.2, 20.0, 82.0, 4.25),
     (18.9, 18.0, 81.5, 4.30),
     (20.5, 16.0, 80.0, 4.13),
@@ -744,12 +745,12 @@ def folded_wing(builder, rings, first, side):
 
     profile = (
         (0.000, -0.45),
-        (0.075,  0.59),
-        (0.305,  1.00),
-        (0.570,  1.04),
-        (0.810,  0.97),
-        (0.945,  0.62),
-        (1.000, -0.28),
+        (0.060,  0.48),
+        (0.305,  0.86),
+        (0.570,  0.98),
+        (0.810,  1.04),
+        (0.945,  0.92),
+        (1.000,  0.05),
         (0.640, -0.62),
         (0.285, -0.61),
     )
@@ -876,7 +877,7 @@ def make_body_surface(builder, seated):
                     )
             else:
                 face_y = -88.0 + (i - head_count + 1) * 6.0
-                face_z = p.z - (106.0 if seated else 0.0)
+                face_z = p.z - (70.0 if seated else 0.0)
 
             ring.append(builder.vertex(
                 p,
@@ -1464,7 +1465,7 @@ class ShaderGraph:
             bump.inputs["Distance"].default_value = min(
                 distance, 0.00015
             )
-            bump.inputs["Strength"].default_value = strength
+            bump.inputs["Strength"].default_value = min(1.0, strength * 1.5)
 
             self.assign(
                 bump.inputs["Height"], self.saturate(height)
@@ -1619,8 +1620,8 @@ def feather_field(g, along, across, seed, long_vanes=False,
         0.49
         + (barb - 0.5) * 0.57
         + (tone - 0.5) * 0.09
-        + lip * 0.066
-        - shade * 0.086
+        + lip * 0.150
+        - shade * 0.180
         + shaft * 0.082
     )
 
@@ -1644,10 +1645,10 @@ def feather_field(g, along, across, seed, long_vanes=False,
 def plumage_tone(g, base, feathers, long_vanes=False):
     factor = (
         1.0
-        + (feathers["tone"] - 0.5) * 0.235
-        + (feathers["barb"] - 0.5) * 0.105
-        + feathers["lip"] * 0.068
-        - feathers["shade"] * 0.083
+        + (feathers["tone"] - 0.5) * 0.52
+        + (feathers["barb"] - 0.5) * 0.42
+        + feathers["lip"] * 0.42
+        - feathers["shade"] * 0.34
     )
 
     result = g.multiply(base, factor)
@@ -1712,13 +1713,13 @@ def quill_colour(g, field, low, high, shaft_colour, wear=0.0):
     base = g.multiply(
         base,
         1.0
-        - shadow * 0.135
-        + lip * 0.068
+        - shadow * 0.70
+        + lip * 0.75
         + (barb - 0.5) * 0.087,
     )
 
     base = g.mix(
-        shaft * 0.205, base, colour(shaft_colour)
+        shaft * 0.42, base, colour(shaft_colour)
     )
 
     if isinstance(wear, Field):
@@ -1891,11 +1892,11 @@ def body_feather_material():
 def patch_mask(g, longitudinal, vertical, feathers, side, folded):
     # The white boundary follows overlapping covert feather centres.
     if folded:
-        u = longitudinal + feathers["du"] * 0.100
-        v = vertical - feathers["dv"] * 0.080
+        u = longitudinal
+        v = vertical
     else:
-        u = longitudinal + feathers["dv"] * 0.050
-        v = vertical - feathers["du"] * 0.110
+        u = longitudinal
+        v = vertical
 
     irregular = g.noise(
         u * 3.2 + side * 0.71,
@@ -1905,8 +1906,8 @@ def patch_mask(g, longitudinal, vertical, feathers, side, folded):
     )
 
     edge_jitter = (
-        (irregular - 0.5) * 0.300
-        + (feathers["warp"] - 0.5) * 0.086
+        (irregular - 0.5) * 0.160
+        + (feathers["warp"] - 0.5) * 0.050
         + (feathers["lip"] - feathers["shade"]) * 0.025
     )
 
@@ -1920,7 +1921,10 @@ def patch_mask(g, longitudinal, vertical, feathers, side, folded):
         + edge_jitter
     )
 
-    white_area = 1.0 - g.step(0.86, 1.09, oval)
+    # Rounded feather tips with narrow notches between them.
+    around = g.math('ARCTAN2', v, u)
+    tips = abs(g.math('SINE', around * 8.0 + (irregular - 0.5) * 9.0))
+    white_area = 1.0 - g.step(0.86 + 0.11 * tips, 1.00 + 0.11 * tips, oval)
 
     # Broad anterior intrusion narrowing toward the patch centre.
     start = -0.87 + 0.025 * side
@@ -1933,21 +1937,21 @@ def patch_mask(g, longitudinal, vertical, feathers, side, folded):
         + 0.660 * t
         + 0.045 * t * (1.0 - t)
         + side * 0.026
-        + (irregular - 0.5) * 0.059
+        + (irregular - 0.5) * 0.020
     )
 
     half_width = (
         0.420 * g.power(1.0 - t, 0.90)
         + 0.023
-        + (feathers["warp"] - 0.5) * 0.027
+        + (feathers["warp"] - 0.5) * 0.008
     )
 
     wedge = (
         g.step(start - 0.14, start + 0.09, u)
         * (1.0 - g.step(end - 0.045, end + 0.045, u))
         * (1.0 - g.step(
-            half_width - 0.055,
-            half_width + 0.060,
+            half_width - 0.030,
+            half_width + 0.030,
             abs(v - axis),
         ))
     )
@@ -2408,7 +2412,7 @@ def eye_material():
     )
 
     base = g.mix(
-        iris * (0.72 + iris_grain * 0.24),
+        iris * (0.30 + iris_grain * 0.20),
         colour("pupil"),
         colour("iris"),
     )
