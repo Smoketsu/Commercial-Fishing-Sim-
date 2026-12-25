@@ -1,0 +1,15 @@
+{
+  "requests": [],
+  "what": "The light pigeon guillemot for the distance: body, LeftWing, RightWing and Sitting, 498 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished PigeonGuillemot, no Astra request.",
+  "made": "The light pigeon guillemot for the distance: body, LeftWing, RightWing and Sitting, 498 triangles, one 256 texture. Made by Tools/Astra/far_bird.py from the finished PigeonGuillemot, no Astra request.",
+  "tris": 510,
+  "stats": {
+    "triangles": 498,
+    "parts": {
+      "body": 160,
+      "LeftWing": 70,
+      "RightWing": 70,
+      "Sitting": 198
+    }
+  }
+}
