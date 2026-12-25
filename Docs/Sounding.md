@@ -62,7 +62,7 @@ The land around the water is [SoundingLand.cs](../Assets/Minnow/Core/SoundingLan
 | `NearKind`, `FarKind` | Packed kind of ground: forest, brush, rust, rock, snow, grass, yard, road, mud, lake |
 | `Shore`, `Homes`, `Trees` | Packed shore line, homes and spruces |
 
-The harbor itself is [SoundingArt.cs](../Assets/Minnow/Core/SoundingArt.cs), modeled by Astra from photos of Seward: 229,684 triangles and 20 surfaces. Each variable is explained in the file. `Pieces` in the group `Floating` rise and fall with the tide, `Fixed` ones do not.
+The harbor itself is [SoundingArt.cs](../Assets/Minnow/Core/SoundingArt.cs), modeled by Astra from photos of Seward: 210,011 triangles and 20 surfaces. Each variable is explained in the file. `Pieces` in the group `Floating` rise and fall with the tide, `Fixed` ones do not.
 
 Detailed models replace the plain shapes one by one. [SoundingBuilder.cs](../Assets/Minnow/Editor/SoundingBuilder.cs) puts them into one prefab, `SoundingGear`, which `SoundingView` shows with the coast. Each is one `Put` line:
 
@@ -72,9 +72,11 @@ Detailed models replace the plain shapes one by one. [SoundingBuilder.cs](../Ass
 | `x`, `z` | World metres east and north, as `index.csv` of the exported shapes gives them (chart metres minus 225 and 396) |
 | `y` | Height of its origin above the sea, 0 for models made on the old shape's axes |
 | `yaw` | Degrees about the vertical |
+| `size` | How much bigger the model is shown |
+| `mirror` | Swaps its east and west ends, so that a second boat of a kind looks different |
 | `far` | Share of the screen's height below which it is hidden, unless the model has a light copy |
 
-The old shape's lines go from `SoundingArt`, and its triangles are added to `triangles` in their place. The harbor shares out a fixed number of triangles, so without that other gear and boats would change.
+`SoundingView.Models` is the number of `Put` lines, and `SoundingView.Whole` checks that each has its shape. The old shape's lines go from `SoundingArt`, and its triangles are added to `triangles` in their place. For the boats at the fish dock, `hidden` does both: the old boat is counted but not kept, except for its mooring lines. The harbor shares out a fixed number of triangles, so without that other gear and boats would change.
 
 ## In the game
 
