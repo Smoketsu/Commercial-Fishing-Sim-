@@ -108,7 +108,9 @@ namespace Minnow
             Slab("Bitts port aft",-1.61f,-1.19f,30.22f,30.68f,Fore,2.92f),
             Slab("Bitts starboard aft",1.19f,1.61f,30.22f,30.68f,Fore,2.92f),
             Slab("Bitts port forward",-1.61f,-1.19f,32.08f,32.54f,Fore,2.92f),
-            Slab("Bitts starboard forward",1.19f,1.61f,32.08f,32.54f,Fore,2.92f)
+            Slab("Bitts starboard forward",1.19f,1.61f,32.08f,32.54f,Fore,2.92f),
+            Slab("Foredeck rail port",-4.4f,-3.54f,26.49f,26.55f,Fore,3.31f), // Across the back edge, on both sides of the ladder.
+            Slab("Foredeck rail starboard",-2.44f,4.4f,26.49f,26.55f,Fore,3.31f)
         };
         public static V Spawn(int slot)=>At(slot%2==0?-.7f:.7f,0,10.65f)+V.UnitX*((slot/2-1)*.62f*(slot%2==0?1:-1));
 
@@ -136,7 +138,8 @@ namespace Minnow
             {-3.8f,-1.9f,29.1f,30.25f},                          // Locker.
             {-.9f,.85f,31.25f,32.9f},                            // Hatch.
             {-.15f,.95f,28.9f,30.05f},{1.05f,2.25f,28.9f,30.05f}, // Chain stoppers.
-            {-1.6f,-1.05f,26.65f,27.4f},{-1.6f,-1.05f,28.6f,29.35f} // Feet of the mast's braces.
+            {-1.6f,-1.05f,26.65f,27.4f},{-1.6f,-1.05f,28.6f,29.35f}, // Feet of the mast's braces.
+            {-4.6f,-3.29f,26.2f,26.77f},{-2.69f,4.6f,26.2f,26.77f} // Rail across the back edge. The ladder stays open.
         };
         // The deck at or below the feet, or NaN where nobody can stand. Someone falling past the edge of a hatch does
         // not see the deck underneath: they must come within a step of it first.

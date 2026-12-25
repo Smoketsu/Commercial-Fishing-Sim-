@@ -141,6 +141,15 @@ namespace Minnow
                 Check(p.Y>=-1 || body.Pos.Y<.11f, // Up an open stair to the main deck at most. The sill of the forecastle door, beside the bow stair, is .1 high.
                     "nobody flies up through the deck from "+p+" to "+body.Pos);
             }
+            // The rail across the foredeck's back edge stops whoever walks, runs or jumps at it. At its gap the ladder is in the way, which one climbs with a key.
+            for(float x=-4;x<4.2f;x+=.1f)foreach(var keys in new[]{default(Buttons),Buttons.Sprint,Buttons.Jump|Buttons.Sprint})
+            {
+                var walker=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,NorthboundHull.Fore,27.2f-NorthboundHull.Mid)};
+                if(Deck.Blocked(walker.Pos,1.78f,0) || (keys&Buttons.Jump)!=0 && MathF.Abs(x+3)<.5f)continue; // A leap through the gap clears the ladder.
+                for(int t=0;t<150;t++)Motor.Step(ref walker,new Command{Z=-1,Keys=t==5?keys:keys&Buttons.Sprint},still,still,sea,0);
+                var end=walker.Mode==Mode.Deck?walker.Pos:still.Local(walker.Pos);
+                Check(walker.Mode!=Mode.Air && end.Y>2,"foredeck rail at "+x+" with "+keys+", ends at "+end+" "+walker.Mode);
+            }
             // Over the edge of the foredeck, on a ship that lies still, level or heeled. Rounding between world and deck used to hold a few of them on the edge for good.
             var drops=new Random(5);                 // Its own numbers, so that the totes below keep theirs.
             float Any(float lo,float hi)=>lo+(hi-lo)*(float)drops.NextDouble();

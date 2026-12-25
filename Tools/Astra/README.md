@@ -81,6 +81,7 @@ The mask map is 1024 wide at most. The large pieces and the sleeve, which is alw
 - `python Tools/Quay/far_minnow.py HeronHelm` makes a boat fitting's simple version, `<Name>-Far.fbx`, for shadows and distance: about 4,000 triangles, within 10 mm of the detailed one, same textures. Its size limits are in the script's `FAR`, and the changeover in `AstraModels.Share`. No Astra request.
 - `python Tools/Astra/far_bird.py <folder of the bird> <folder of the light copy> [step]` makes a bird's light copy for the distance: about 500 triangles, one 256 texture, same part names and pivots. `step` is the fineness of the skin in bird lengths; leave it out, or give `.0018` when a thin tail breaks off, as for LongTailedDuck. No Astra request.
 - `python Tools/Astra/signs.py draw <Name> <rooms.py> <out>`, then the same with `place` and the folder of the finished models, makes warning signs, labels and names as flat cards that lie on the walls. `heron_signs.py` and `heron_hull_signs.py` list the Blue Heron's. A model whose name ends in `Signs` gets a see-through material without a shadow. No Astra request.
+- `python Tools/Astra/northbound_foredeck_edge.py Assets/Minnow/Art/Astra` added the rail across the back edge of the Northbound's foredeck and the pale plating beside it. It has run. Run it again only on a new NorthboundForedeck from Astra.
 - `python Tools/Astra/test_astra.py` checks the build, textures, FBX direction and isolation without contacting OpenAI.
 
 ## Limits
