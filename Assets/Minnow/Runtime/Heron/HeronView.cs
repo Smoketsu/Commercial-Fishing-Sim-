@@ -69,6 +69,7 @@ namespace Minnow.Heron
                 obj.transform.localPosition=offset;
                 obj.AddComponent<MeshFilter>().sharedMesh=mesh;
                 obj.AddComponent<MeshRenderer>().sharedMaterial=paint;
+                if(detailed && HeronFit.Gone(name))obj.SetActive(false);
                 parts.Add(name,obj.transform);
             }
             HeronSuit.Reserve(colors);palette.SetPixels32(colors);palette.Apply(false,true);
@@ -161,6 +162,25 @@ namespace Minnow.Heron
             }
             foreach(var fill in bridge)fill.intensity=on?8400:720;
             foreach(var lamp in work)lamp.intensity=on?14500:640;
+            Glass(on?(Color?)null:new Color(1,.26f,.08f).linear*900,"HeronHold","HeronEngine"); // The emergency light's red.
+        }
+        // Gives the lamp glass of detailed models another glow. nits: its linear colour times its brightness, or null for the material's own. ids: the models.
+        void Glass(Color? nits,params string[] ids)
+        {
+            var look=new MaterialPropertyBlock();
+            if(nits.HasValue)look.SetVector("_EmissiveColor",nits.Value); // SetColor would convert the bright linear colour once more.
+            foreach(string id in ids){
+                var model=deck.Find(id);      // Null in an older scene.
+                if(model)foreach(var part in model.GetComponentsInChildren<Renderer>(true))part.SetPropertyBlock(nits.HasValue?look:null);
+            }
+        }
+        bool? decklit;                        // Whether the glass of the deck lamps glows. Null before the first call.
+        // Lights the glass of the detailed deck lamps, or darkens it while the deck light is off. The mast's lanterns always glow.
+        public void DeckLamps(bool on)
+        {
+            if(decklit==on)return;
+            decklit=on;
+            Glass(on?(Color?)null:Color.black,"HeronWheelhouse","HeronGantry");
         }
         readonly bool fitted;                 // Drawn on the main game's hull.
         readonly bool detailed;               // HeronFit will put detailed fittings aboard, so leave out the plain ones.

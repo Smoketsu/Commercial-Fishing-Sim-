@@ -12,8 +12,8 @@ namespace Minnow
         const float Bend=9;                 // Degrees each joint of a rod bends at full strain. Trial.
         const int Pieces=16;                // Bits of bait drawn in a full slick.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
-        // Where packed tuna lie, deck metres. The one being worked on lies between the first two.
-        static readonly Vector3[] Beds={new Vector3(1.1f,.05f,-2.9f),new Vector3(-.95f,.05f,-3.4f),new Vector3(0,.05f,-1.2f)};
+        // Middles of the packed tuna, deck metres. They lie on their side, half a metre thick. The one being worked on lies between the first two.
+        static readonly Vector3[] Beds={new Vector3(1.1f,.25f,-2.9f),new Vector3(-.95f,.25f,-3.4f),new Vector3(0,.25f,-1.2f)};
 
         readonly ShipView view;             // Holds the detailed models and the rods.
         readonly Transform hull,root;       // Drawn hull, and the parent of everything here.
@@ -79,7 +79,7 @@ namespace Minnow
             {
                 packed[i]=NetRigView.Group(root,"Packed tuna "+(i+1),Beds[i]);
                 var body=Body("Tuna");body.SetParent(packed[i],false);body.localRotation=Quaternion.Euler(0,0,90); // On its side.
-                for(int k=0;k<4;k++)BoatIceView.Shape(packed[i],heaps[k%2],ice).localPosition=new Vector3(.05f*(k%2),.2f,-.75f+.5f*k);
+                for(int k=0;k<4;k++)BoatIceView.Shape(packed[i],heaps[k%2],ice).localPosition=new Vector3(.05f*(k%2),.05f,-.7f+.45f*k);
             }
             for(int k=0;k<2;k++)
             {
@@ -102,7 +102,7 @@ namespace Minnow
             rope=NetRigView.Part(root,PrimitiveType.Cylinder,twine,Vector3.zero,Vector3.one);
             for(int i=0;i<links.Length;i++)links[i]=NetRigView.Part(root,PrimitiveType.Cylinder,tail,Vector3.zero,Vector3.one);
             for(int i=0;i<bits.Length;i++)bits[i]=NetRigView.Part(root,PrimitiveType.Cube,bait,Vector3.zero,new Vector3(.07f,.03f,.05f));
-            for(int i=0;i<lumps.Length;i++){lumps[i]=BoatIceView.Shape(root,heaps[i%2],ice);lumps[i].localPosition=TunaRig.Bed.U()+new Vector3(0,.25f,-.75f+.5f*i);}
+            for(int i=0;i<lumps.Length;i++){lumps[i]=BoatIceView.Shape(root,heaps[i%2],ice);lumps[i].localPosition=TunaRig.Bed.U()+new Vector3(0,.3f,-.7f+.45f*i);}
             for(int i=0;i<6;i++)loads[i]=IceTray();
         }
         // A copy of the fish tray with its ice, without its lid and its fish.
@@ -118,14 +118,14 @@ namespace Minnow
         // One load of crushed ice over the back of a fish: broken pieces in an arch across it. seed: which of the shapes.
         static Mesh Heap(int seed)
         {
-            const int count=120;                                // Pieces.
+            const int count=160;                                // Pieces.
             var dice=new System.Random(300+seed);
             float R()=>(float)dice.NextDouble();
             var points=new List<Vector3>();
             for(int i=0;i<count;i++)
             {
                 float round=(-20+220*R())*Mathf.Deg2Rad,far=.9f+.25f*R(),size=.06f+.07f*R(); // Place on the arch, how far out, and metres across.
-                var at=new Vector3(.29f*far*Mathf.Cos(round),.18f*far*Mathf.Sin(round),.6f*(R()-.5f));
+                var at=new Vector3(.38f*far*Mathf.Cos(round),.24f*far*Mathf.Sin(round),.6f*(R()-.5f));
                 var turn=Quaternion.Euler(360*R(),360*R(),360*R());
                 foreach(var p in IceCrust.Shard(i%5))points.Add(at+turn*p.U()*size);
             }
@@ -319,7 +319,7 @@ namespace Minnow
             if(s.Stage==TunaStage.Roped)
             {
                 heave=Mathf.MoveTowards(heave,s.Pulls&1,Time.deltaTime*6);
-                var last=fish.TransformPoint(-Z*1.1f);          // End of the rope drawn so far. First the tail.
+                var last=fish.TransformPoint(-Z*.82f);          // End of the rope drawn so far. First round the thin part before the tail fin.
                 int left=0;                                     // One bit for each hauler who still has to be drawn.
                 for(int i=0;i<6;i++)if(s.Hauls(i) && world.At(i).Id!=0)left|=1<<i;
                 if(left==0)Link(last,cleat);

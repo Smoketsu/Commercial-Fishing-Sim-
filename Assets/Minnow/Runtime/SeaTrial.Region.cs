@@ -34,7 +34,7 @@ namespace Minnow
             else if(region==RegionId.TheSounding && !sounding)
             {
                 SoundingView.Prepare(); // The shapes don't need the textures.
-                if(Ask(region).isDone)SoundingView.Prepare(Kit(region)?.materials);
+                if(Ask(region).isDone)SoundingView.Prepare(Kit(region)?.materials,Kit(region)?.pier);
             }
         }
         // Starts loading a region's textures in the background, once. When they are there, Expect goes on.
@@ -66,7 +66,7 @@ namespace Minnow
                     RegionId.BellBank=>BellPractice.Visit(ocean,eyes,Kit(RegionId.BellBank)?.materials,Kit(RegionId.BellBank)?.pier,view.closet),
                     RegionId.NeedleSound=>needle?needle:needle=NeedleView.Visit(needleSurfaces),
                     RegionId.WhiteShelf=>shelf?shelf:shelf=ShelfView.Visit(Kit(RegionId.WhiteShelf)?.materials,Kit(RegionId.WhiteShelf)?.scans),
-                    RegionId.TheSounding=>sounding?sounding:sounding=SoundingView.Visit(Kit(RegionId.TheSounding)?.materials),
+                    RegionId.TheSounding=>sounding?sounding:sounding=SoundingView.Visit(Kit(RegionId.TheSounding)?.materials,Kit(RegionId.TheSounding)?.pier),
                     _=>null
                 };
                 // Seward's mountains stand up to 15 km off, so the camera sees farther there and the air is clearer in good weather.

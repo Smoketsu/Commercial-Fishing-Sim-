@@ -90,10 +90,13 @@ The size of a fish comes from which fish it is: its school and its place there, 
 | `Near`, `Thick` | FishSights.cs | 0.05, 0.14 | How far beside a fish the look may pass: metres, and a share of its length more |
 | `Mackerel` | FishView.cs | 0.42 | Length of the swimming mackerel model with its tail, metres |
 | `size` | FishView.cs | | Drawn size of a hooked fish. It grows from the usual size to its own within half a second of the bite |
+| `Handful` | FishView.cs | 0.75 | A crewmate holds a shorter fish than this in the left hand alone, just before the tail fin. Two gloves would hide it. A share of a usual mackerel's length |
+| `top` | SeaTrial.Panels.cs | 0.66 | Upper edge of the live keys, as a share of the picture's height |
+| `under` | SeaTrial.DeckHud.cs | | The keys go under the hands, because a held fish lies in their usual place |
 | `pickFish` | SeaTrial.DeckHud.cs | | Rod whose fish **R** would pick up now, -1 for none |
 
 ## Checks
 
-`FishSizes`, `FishFreshness`, `FishTub`, `FishColours`, `FishAirborne` and `FishLook` in Tests/FishMarkScenarios.cs, and `NetHands` for the guest's copy. `Tools/Loft` lays four of the painted mackerel and both pollock in the tray, in four mixes of sizes up to the largest, and closes the lid over them.
+`FishSizes`, `FishFreshness`, `FishTub`, `FishColours`, `FishAirborne` and `FishLook` in Tests/FishMarkScenarios.cs, and `NetHands` for the guest's copy. `Tools/Loft` lays four of the painted mackerel, with the reach of a pollock, in the tray, in five mixes of sizes up to the largest, and closes the lid over them.
 
 **Generate Sea Trial again**, because the tray and the ice chest are new.

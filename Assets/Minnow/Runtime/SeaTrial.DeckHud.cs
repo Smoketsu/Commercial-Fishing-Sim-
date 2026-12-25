@@ -117,7 +117,10 @@ namespace Minnow
                     if(self.Mode==Mode.Ski)hint=SkiHint(self,w);
                     TuneHud(w,h);hint=LookoutHint(self,hint);hint=TrailHint(self,hint,w);
                     if(sealing && !rescue)DrawRepairs(self,w,h);
-                    bool drawn=ActionHint(hint,progress);
+                    int mine=fish.Owned(Me);        // Rod whose fish this player may hold, -1 for none.
+                    // A held fish lies where the keys usually are, so they go under the hands. Drawn back for a throw, it is lower and leaves that place free.
+                    bool under=mine>=0 && fish.At(mine).Phase==RodPhase.Held && windRail!=mine;
+                    bool drawn=under?ActionHint(hint,progress,1-eyes.WorldToViewportPoint(eyes.transform.TransformPoint(new Vector3(0,-.3f,.55f))).y):ActionHint(hint,progress);
                     if(drawn && pilot && wheelSince<0 && hint==Watch.Steering) // Only a lesson that was really shown counts.
                     {
                         wheelSince=Time.unscaledTime;PlayerPrefs.SetInt(WheelPref,PlayerPrefs.GetInt(WheelPref,0)+1);

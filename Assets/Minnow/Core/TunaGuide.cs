@@ -186,16 +186,17 @@ namespace Minnow
         public static string Step(TunaState s,int slot,bool pilot,float speed,bool held)
         {
             bool winds=slot>=0 && s.Winds(slot);
-            int other=1-s.Corner;             // The rod without the fish.
+            // The rod without the fish still has its line out, which wears the hooked one until the harpoon holds. See TunaRig.StepFish.
+            bool crossed=s.Use[1-s.Corner]==RodUse.Soak && !(slot>=0 && s.Harpooner==slot+1);
             switch(s.Stage)
             {
                 case TunaStage.Fight:
                     if(pilot)return held?"Tuna on! Raise the anchor":s.Crossed?"Turn. The line is under the boat":s.Out>60?"Follow the tuna":"Slow down. Keep it off the corner";
-                    if(s.Use[other]==RodUse.Soak)return "Clear the other line";
+                    if(crossed)return "Clear the other line";
                     if(held)return "Tell the captain to raise the anchor";
                     if(winds)
                     {
-                        if(s.Arms[slot]>=95)return "Arms spent. Swap with a crewmate";
+                        if(s.Arms[slot]>=95)return "Arms spent. Rest, or swap";
                         if(s.Loose)return "Loose line. Wind fast";
                         if(s.Running)return s.Strain>1?"Ease the drag before the line parts":"Let it run. Do not wind";
                         return s.Light?"It rests. Tighten the drag":"It rests. Wind";
@@ -203,9 +204,10 @@ namespace Minnow
                     return s.Owner[s.Corner]==0?"Take the rod":s.Crossed?"The line is under the boat":"Swap in when the angler tires";
                 case TunaStage.Circle:
                     if(pilot)return "It circles below. Keep her still";
+                    if(crossed)return "Clear the other line";
                     if(winds)return "Wind only while the rod lifts";
                     return s.Owner[s.Corner]==0?"Take the rod":s.Harpooner==0?"Get the harpoon, right of the door":"Stand ready at the rail";
-                case TunaStage.Side:return slot>=0 && s.Harpooner==slot+1?"Aim behind the fin":s.Harpooner==0?"Get the harpoon, right of the door":pilot?"Keep her still":"Get ready to gaff it";
+                case TunaStage.Side:return crossed && !pilot?"Clear the other line":slot>=0 && s.Harpooner==slot+1?"Aim behind the fin":s.Harpooner==0?"Get the harpoon, right of the door":pilot?"Keep her still":"Get ready to gaff it";
                 case TunaStage.Dart:return "Gaff it at the rail";
                 case TunaStage.Gaffed:return slot>=0 && s.Gaffer==slot+1?"Hold on. Call for the tail rope":"Rope the tail";
                 case TunaStage.Roped:

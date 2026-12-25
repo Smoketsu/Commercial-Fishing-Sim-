@@ -49,6 +49,7 @@ namespace Minnow
         public const float Mackerel=.42f;      // Length of the mackerel model from nose to tail, metres.
         public const float PollockSize=1.15f;   // A pollock's length against a mackerel's. Makes it 48 cm.
         const float SalmonSize=1.43f;           // The same for a salmon. Makes it 60 cm.
+        const float Handful=.75f;               // A crewmate holds a fish shorter than this in one hand, against a usual mackerel.
         const int Salmon=3;                     // Its place in near and light.
         readonly int[] tubLook=new int[4];      // Which species each fish in the tub shows now.
         // Place in near and light. The Alaskan regions have their own pollock.
@@ -299,7 +300,9 @@ namespace Minnow
                     basis=view.sailors[j];
                     centre=new Vector3(0,1.23f,.49f+.08f*big)+CarryOffset(world,r.Owner)+FishGrip.Shift(r).U();
                     SettleGrip(rail,r,basis,ref centre,ref body);
-                    view.ReachRod(j,basis.TransformPoint(centre-new Vector3(.084f*(1+more*.5f),.04f*more,0)),basis.TransformPoint(centre+new Vector3(.098f*(1+more*.5f),-.04f*more,0)));
+                    if(whole<Handful) // Two gloves would hide it. The left one holds it just before the tail fin.
+                        view.Hold(j,basis.TransformPoint(centre+body*(-.17f*whole*Vector3.forward)),basis.TransformDirection(new Vector3(0,-.35f,1)),basis.TransformDirection(body*Vector3.forward));
+                    else view.ReachRod(j,basis.TransformPoint(centre-new Vector3(.084f*(1+more*.5f),.04f*more,0)),basis.TransformPoint(centre+new Vector3(.098f*(1+more*.5f),-.04f*more,0)));
                     break;
                 }
             }

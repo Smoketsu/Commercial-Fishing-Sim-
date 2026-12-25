@@ -15,6 +15,14 @@ namespace Minnow
         public static readonly Vector3 OverheadChart=new Vector3(-1.12f,5.12f,9.15f)+overheadOut*.003f;
         public static readonly Quaternion OverheadTurn=Quaternion.LookRotation(-overheadOut);
 
+        // Meshes of the model that are not drawn at all, because the Northbound's own detailed pieces, see Place, take their whole room.
+        static readonly string[] gone={"Hull - formed plates","Hull - strakes","Main deck","Deck","Deck fittings","Deck - recovery fittings",
+            "Forecastle","Rail","Mast - signal gear","House","House - exterior trim","House - portholes and vents",
+            "Engineering - prior refit","Live wells","Cold hold","Lower passage"};
+        // Middle of each window pane of the lower house, model metres. The first eight look to the sides, the last two forward.
+        public static readonly Vector3[] Panes={new Vector3(-2.66f,1.9f,2.35f),new Vector3(-2.66f,1.9f,4.35f),new Vector3(-2.66f,1.9f,6.3f),new Vector3(-2.66f,1.9f,8.7f),
+            new Vector3(3.41f,1.9f,2.35f),new Vector3(3.41f,1.9f,4.35f),new Vector3(3.41f,1.9f,6.3f),new Vector3(3.41f,1.9f,8.7f),
+            new Vector3(-1.64f,1.5f,10.14f),new Vector3(1.71f,1.5f,10.14f)};
         // Mesh of the model, then the two corners of a box. Triangles of that mesh wholly inside it are left out.
         static readonly (string mesh,Vector3 low,Vector3 high)[] plain=
         {
@@ -37,6 +45,7 @@ namespace Minnow
             ("House outfit",new Vector3(1.6f,1,9.1f),new Vector3(3.2f,2.2f,9.87f)),                             // pans and hood,
             ("Mess - supper and coffee",new Vector3(1.2f,.9f,5.85f),new Vector3(3.3f,1.3f,8.05f)),              // mugs and hand rails,
             ("Mess - supper and coffee",new Vector3(2.8f,1,9.4f),new Vector3(3.15f,1.12f,9.7f)),                // more plates,
+            ("Outfit - plastic_thermos",Vector3.one*-50,Vector3.one*50),                                        // the flask on the table, which is loose now, see LooseProps,
             ("Mess - backsplash and rail",new Vector3(1.1f,.29f,9),new Vector3(2.4f,.9f,9.25f)),              // the towel and the tags on the drawers.
             ("Bunks",Vector3.one*-50,Vector3.one*50),                                                           // Crew cabins: bunks, partitions, pipes and ceiling lamps,
             ("Berth joinery",Vector3.one*-50,Vector3.one*50),                                                   // panels, lockers and switches,
@@ -53,14 +62,15 @@ namespace Minnow
             ("Bridge",new Vector3(-2.56f,3.1f,3.2f),new Vector3(-1.7f,4.3f,5.3f)),                              // Settee.
             ("Bridge",new Vector3(1.9f,3.1f,3.4f),new Vector3(3.2f,4.13f,5.95f)),                               // Chart table,
             ("House outfit",new Vector3(1.9f,4.1f,3.6f),new Vector3(3.1f,4.16f,5.6f)),                          // and the lines on its chart.
-            ("Engineering - prior refit",new Vector3(-.85f,-2.68f,7.15f),new Vector3(.85f,-.9f,8)),             // After end of the main engine.
-            ("House - portholes and vents",new Vector3(-1.95f,1.25f,1.1f),new Vector3(-1.13f,2.05f,1.3f)),      // Round windows aft.
-            ("House - portholes and vents",new Vector3(1.21f,1.25f,1.1f),new Vector3(2.03f,2.05f,1.3f)),
             ("Hauling gear",new Vector3(1.29f,.68f,18.1f),new Vector3(1.79f,.88f,18.2f)),                       // Its sign.
             ("Hauling gear",new Vector3(-1.83f,-.01f,16.6f),new Vector3(-.95f,1.5f,16.96f)),                    // Crane's local stop.
             ("Receiving hatch",new Vector3(1.36f,.964f,24.57f),new Vector3(2.54f,2,24.75f)),                    // Intake's back plate.
             ("Receiver - lid hinges",new Vector3(1.48f,1,24.49f),new Vector3(2.42f,1.2f,24.86f)),               // Its lid stops.
-            ("Live wells",new Vector3(-1.95f,-1.68f,19.63f),new Vector3(-1.12f,-1,19.96f)),                     // Pumps' switch box.
+            ("Sorting",new Vector3(-.7f,-1.4f,30.6f),new Vector3(.7f,-1.09f,30.7f)),                            // Sign on the forward bulkhead.
+            ("Sorting - splash guards",new Vector3(-2.9f,-2.8f,11.9f),new Vector3(2.9f,-1.3f,15)),              // Nets before the shelves of the cold hold.
+            ("Deck - washdown",new Vector3(-1,-.1f,21),new Vector3(3,1.6f,23.6f)),                              // Deck wash. The corner posts of the hatch's
+            ("Deck - washdown",new Vector3(-1,-.1f,24.6f),new Vector3(3,1.6f,27)),                              // rim stay: they are between these boxes.
+            ("Deck - washdown",new Vector3(-1,-.1f,21),new Vector3(3,.935f,27)),
             ("Sorting",new Vector3(.96f,-2.01f,22.31f),new Vector3(1.18f,-1.74f,22.69f)),                       // Receiving rollers' box.
             ("Helm - binnacle",new Vector3(-2.06f,3.97f,9.41f),new Vector3(1.69f,4.017f,9.485f)),               // Buttons under the dials.
             ("Helm - binnacle",new Vector3(-2.07f,4.03f,9.405f),new Vector3(1.69f,4.245f,9.472f)),              // The five dials.
@@ -75,6 +85,11 @@ namespace Minnow
             ("Helm - overhead console",Vector3.one*-50,Vector3.one*50),
             ("Bridge outfit",new Vector3(1.49f,5.25f,9.13f),new Vector3(1.6f,5.37f,9.17f)),                     // Lamp of the live wells' pumps.
             ("Bridge",new Vector3(-2.4f,3.15f,9.45f),new Vector3(3.1f,3.95f,9.499f)),                           // Ribs on the front under the dash.
+            ("Bridge",new Vector3(-2.75f,3.1f,1.2f),new Vector3(-2.57f,5.75f,10.1f)),                           // Outer walls and window posts: port,
+            ("Bridge",new Vector3(3.32f,3.1f,1.2f),new Vector3(3.5f,5.75f,10.1f)),                              // starboard,
+            ("Bridge",new Vector3(-2.75f,3.1f,1.2f),new Vector3(3.5f,5.75f,1.4f)),                              // aft
+            ("Bridge",new Vector3(-2.75f,3.1f,9.905f),new Vector3(3.5f,5.75f,10.1f)),                           // and in front.
+            ("Bridge",new Vector3(-2.1f,5.85f,1.5f),new Vector3(2,10,8)),                                       // Masts and aerials. The roof under them stays.
             ("Bridge",new Vector3(-2.5f,5.35f,3.8f),new Vector3(-2.15f,5.65f,9.6f)),                            // Lamps on the ceiling.
             ("Bridge",new Vector3(2.8f,5.35f,3.8f),new Vector3(3.15f,5.65f,9.6f)),
             ("Bridge outfit",new Vector3(-2.35f,4.5f,9),new Vector3(-1.6f,5.65f,9.65f)),                        // Radios to port, with their microphone.
@@ -102,16 +117,12 @@ namespace Minnow
         {
             foreach(var (name,low,high) in plain)
                 if(name==mesh&&In(a,low,high)&&In(b,low,high)&&In(c,low,high))return true;
-            if(mesh=="Engineering - prior refit")
-                foreach(float z in doors)
-                {
-                    Vector3 low=new Vector3(2.13f,-1.98f,z-.27f),high=new Vector3(2.405f,-1.45f,z+.27f);
-                    if(In(a,low,high)&&In(b,low,high)&&In(c,low,high))return true;
-                }
             return false;
         }
+        // Whether this whole mesh is replaced.
+        public static bool Gone(string mesh)=>Array.IndexOf(gone,mesh)>=0;
         // Whether anything of this mesh may be replaced, so the others need no search.
-        public static bool Touches(string mesh)=>mesh=="Engineering - prior refit"||Array.Exists(plain,p=>p.mesh==mesh);
+        public static bool Touches(string mesh)=>Array.Exists(plain,p=>p.mesh==mesh);
         static bool In(Vector3 p,Vector3 low,Vector3 high)=>
             p.x>=low.x&&p.x<=high.x&&p.y>=low.y&&p.y<=high.y&&p.z>=low.z&&p.z<=high.z;
 
@@ -141,6 +152,8 @@ namespace Minnow
             Put("ShipDinette",2.23f,0,6.955f,0);
             Put("ShipGalley",2,0,9.87f);
             Put("NorthboundCabins",0,0,0,0);                     // Modelled in the ship's own axes.
+            foreach(string name in new[]{"NorthboundHull","NorthboundHullSigns","NorthboundHouse","NorthboundForedeck","NorthboundDeck","NorthboundFloors","NorthboundRails",
+                "NorthboundMast","NorthboundEngine","NorthboundStairs","NorthboundWells","NorthboundColdHold","NorthboundSigns"})Put(name,0,0,0,0); // The ship herself, in the same axes.
             Put("BridgeLining",0,3.15f,0,0);
             Put("BridgeFloor",0,3.15f,0,0);
             Put("BridgeConsole",0,3.15f,9.45f);

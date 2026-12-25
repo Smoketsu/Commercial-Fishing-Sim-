@@ -18,12 +18,14 @@ namespace Minnow
         public const string ScarName="Hull scar";       // Child of the ship prefab that carries the scar material.
         const int Wide=512,High=256;                    // Dots in a scar picture.
         const float Near=7;                             // Metres around a hit in which a mesh may change.
-        static readonly string[] soft={"Hull - ","Main deck","Rail","Forecastle","Deck","Lower passage"}; // Starts of the names of meshes that bend.
+        static readonly string[] soft={"Hull - ","Main deck","Rail","Forecastle","Deck","Lower passage"}; // Starts of the names of meshes of the plain model that bend.
+        public static readonly string[] Detailed={"NorthboundHull","NorthboundHullSigns","NorthboundForedeck","NorthboundDeck","NorthboundRails","NorthboundStairs"}; // Detailed models that bend, see NorthboundFit. AstraModels keeps their meshes readable.
 
         // One mesh as plain lists, so that another thread can work on it.
         sealed class Raw
         {
             public int Part;                            // Place in parts.
+            public bool Simple;                         // The light version of a detailed model, which also casts its shadow.
             public Vector3[] Points,Normals;            // Model metres.
             public Vector4[] Tangents;
             public Vector2[] Uv;
@@ -36,7 +38,7 @@ namespace Minnow
         }
 
         readonly Transform model;                       // Parent of the ship's parts.
-        readonly MeshFilter[] parts;                    // Meshes that can bend.
+        readonly MeshFilter[][] parts;                  // Objects that can bend, those with the same mesh together.
         readonly Mesh[] whole;                          // Their undamaged meshes.
         readonly Material scar;                         // Null when the prefab is older than the dents.
         readonly List<Object> made=new List<Object>();  // Meshes, pictures, materials and objects of the dents on screen.
@@ -49,8 +51,11 @@ namespace Minnow
         {
             this.model=model;
             var all=model.GetComponentsInChildren<MeshFilter>(true);
-            parts=Array.FindAll(all,f=>f.sharedMesh && f.sharedMesh.isReadable && Array.Exists(soft,s=>f.name.StartsWith(s)));
-            whole=Array.ConvertAll(parts,f=>f.sharedMesh);
+            // A light version hangs under its detailed model. Parts of the plain model that a detailed one replaces are switched off.
+            bool Bends(MeshFilter f)=>f.gameObject.activeSelf && Array.Exists(soft,s=>f.name.StartsWith(s)) ||
+                Array.IndexOf(Detailed,f.name)>=0 || Array.IndexOf(Detailed,f.transform.parent.name)>=0;
+            parts=all.Where(f=>f.sharedMesh && f.sharedMesh.isReadable && Bends(f)).GroupBy(f=>f.sharedMesh).Select(g=>g.ToArray()).ToArray();
+            whole=Array.ConvertAll(parts,g=>g[0].sharedMesh);
             var holder=model.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r=>r.name==ScarName);
             scar=holder?holder.sharedMaterial:null;
             if(!scar)Debug.LogWarning("The Northbound's model is too old to show hull damage. Generate her walkable ship again.");
@@ -83,7 +88,7 @@ namespace Minnow
                 var box=whole[i].bounds;
                 if(!shown.Any(h=>box.SqrDistance(h.Point.U()+Vector3.forward*NorthboundHull.Mid)<Near*Near))continue;
                 var m=whole[i];
-                raws.Add(new Raw{Part=i,Points=m.vertices,Normals=m.normals,Tangents=m.tangents,Uv=m.uv,
+                raws.Add(new Raw{Part=i,Simple=Array.IndexOf(Detailed,parts[i][0].transform.parent.name)>=0,Points=m.vertices,Normals=m.normals,Tangents=m.tangents,Uv=m.uv,
                     Corners=Enumerable.Range(0,m.subMeshCount).Select(k=>m.GetTriangles(k)).ToArray()});
             }
             var hits=shown;                             // The work keeps its own list.
@@ -105,11 +110,12 @@ namespace Minnow
             var dents=HullDent.Bend(hits,skins);
             var made=new Result();
             for(int i=0;i<skins.Count;i++)made.Skins.Add(Pack(skins[i],raws[i].Part));
+            var near=skins.Where((s,i)=>!raws[i].Simple).ToList(); // Paint is scraped off the detailed plates alone, or it would show twice.
             var scars=new Raw[dents.Count];             // Scraped paint of each dent, and its two pictures.
             byte[][] colours=new byte[dents.Count][],masks=new byte[dents.Count][];
             Parallel.For(0,dents.Count,HullDent.Cores,i=>
             {
-                scars[i]=Pack(dents[i].Scar(skins),-1);
+                scars[i]=Pack(dents[i].Scar(near),-1);
                 colours[i]=dents[i].Picture(Wide,High,out masks[i]);
             });
             made.Scars.AddRange(scars);made.Colours.AddRange(colours);made.Masks.AddRange(masks);
@@ -142,7 +148,11 @@ namespace Minnow
         }
         void Place(Result r)
         {
-            foreach(var skin in r.Skins)parts[skin.Part].sharedMesh=Build(skin,whole[skin.Part].name+" dented");
+            foreach(var skin in r.Skins)
+            {
+                var bent=Build(skin,whole[skin.Part].name+" dented");
+                foreach(var f in parts[skin.Part])f.sharedMesh=bent;
+            }
             for(int i=0;i<r.Scars.Count;i++)
             {
                 var paint=new Material(scar);made.Add(paint);
@@ -157,7 +167,7 @@ namespace Minnow
         }
         void Restore()
         {
-            for(int i=0;i<parts.Length;i++)if(parts[i])parts[i].sharedMesh=whole[i];
+            for(int i=0;i<parts.Length;i++)foreach(var f in parts[i])if(f)f.sharedMesh=whole[i];
             foreach(var thing in made)Object.Destroy(thing);
             made.Clear();
         }

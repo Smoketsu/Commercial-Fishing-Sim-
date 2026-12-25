@@ -290,6 +290,7 @@ namespace Minnow
             laid.Add(Put(Mug("Slate"),tx-.47f,top,tz-.3f,-126));laid.Add(Put(Mug("Red"),tx-.3f,top,tz+.02f,-34));
             laid.Add(Put(Mug("Cream"),tx+.27f,top,tz+.3f,131));laid.Add(Put(Mug("Cream"),tx-.86f,top,tz+.3f,-57));
             laid.Add(Put(Mug("Teal"),tx+.76f,top,tz-.31f,74));
+            laid.Add(Put(flask,tx+.62f,top,tz-.035f));
             for(int i=0;i<5;i++)laid.Add(Put(plate,3.05f,1.019f+.011f*i,9.52f-m));     // The stack beside the cooker.
             return new LooseProps(
                 new Room(-.95f,3.3f,1.45f-m,9.45f-m,b,bridge,helm),

@@ -1,12 +1,12 @@
 # Loose props
 
-In a storm the mugs, plates, cutlery, flask, logbook and pencil on the Northbound's bridge and mess table slide about and fall to the floor. So do the coffee mug and the vacuum flask on Tin Minnow's console. In an ordinary sea they stay where they are. Everything is back in its place in port and at the start of a trip. The Blue Heron has no such props.
+In a storm the mugs, plates, cutlery, flasks, logbook and pencil on the Northbound's bridge and mess table slide about and fall to the floor. So do the coffee mug and the vacuum flask on Tin Minnow's console. In an ordinary sea they stay where they are. Everything is back in its place in port and at the start of a trip. The Blue Heron has no such props.
 
-A mug or plate that reaches the floor breaks: six shards fly off, shrink and are gone after 1.3 seconds. Cutlery, the flask, the logbook and the pencil lie on the floor for four seconds and are gone too.
+A mug or plate that reaches the floor breaks: six shards fly off, shrink and are gone after 1.3 seconds. Cutlery, flasks, the logbook and the pencil lie on the floor for four seconds and are gone too.
 
 **Everybody sees the same.** Only the host works out where things go. It sends the guests every thing that is out of its place, ten times a second while something moves, and once a second otherwise, for players who join later. A guest's game moves its props there within .12 seconds and decides nothing itself, so a mug can't be broken for one player and whole for another for longer than the message takes. Only the shards are made on each screen. Whoever joins later finds the props gone, without shards or sound.
 
-A message is 13 bytes and 10 for each thing out of its place, so at most 343, and it gets shorter as things break. The props never touch the crew. A mug loses its coffee when it goes over.
+A message is 13 bytes and 10 for each thing out of its place, so at most 353, and it gets shorter as things break. The props never touch the crew. A mug loses its coffee when it goes over.
 
 ## Where things are
 

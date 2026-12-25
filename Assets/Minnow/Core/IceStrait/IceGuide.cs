@@ -23,11 +23,13 @@ namespace Minnow.Icing
         }
         public static bool AtRack(V feet) => BoatIce.AtRack(feet) && Deck.Nearby(feet, Mode.Deck, 0) == Fixture.None;
         // Prompt for one person's hands, or null when the ice has nothing to say. aim: what Aim gave.
-        public static string Hint(IceState s, IceHand h, int aim, V feet)
+        // other: what else a key does where they stand with a tool, or null. It comes second, because only two actions fit on the screen.
+        public static string Hint(IceState s, IceHand h, int aim, V feet, string other = null)
         {
             if (!h.Has) return AtRack(feet) ? "E  Take mallet     R  Take pusher" : null;
-            if (h.Tool == Tool.Pusher) return "Hold LMB  Push ice overboard     G  Put down";
-            if (aim < 0) return "G  Put down mallet";
+            string also = string.IsNullOrWhiteSpace(other) ? "" : "     " + other;
+            if (h.Tool == Tool.Pusher) return "Hold LMB  Push ice overboard" + also + "     G  Put down";
+            if (aim < 0) return "G  Put down mallet" + also;
             if (IceField.Full(BoatIce.Plan, aim, s.Cracked, s.Loose)) return "Push the loose ice overboard first     G  Put down";
             string left = s.Attached[aim] < 1000 ? "under 1" : ((s.Attached[aim] + 500) / 1000).ToString(); // Kilograms on the patch.
             return $"Hold LMB  Break ice, {left} kg     G  Put down";
