@@ -15,7 +15,7 @@ SPECIES = {
 
     "shoulder": (28.0, -22.0, 13.0),
     "sitting_origin": (0.0, 0.0, -0.300),
-    "sitting_head_offset": (32.0, 58.5),
+    "sitting_head_offset": (30.0, 40.0),
     "sitting_head_angle": -6.0,
     "head_pivot": (-94.0, 17.5),
     "nose": (-108.05, 16.9),
@@ -57,26 +57,26 @@ SPECIES = {
         ( 91.0, 17.20,  -2.20, 11.95, 20),
         ( 97.0, 16.45,   1.20, 10.65, 20),
         (104.0, 16.10,   3.75,  9.95, 24),
-        (111.0, 15.95,   5.45,  9.65, 24),
-        (118.0, 15.60,   6.65,  9.55, 32),
-        (124.0, 15.05,   7.40,  9.45, 32),
+        (111.0, 15.20,   5.45,  9.65, 24),
+        (118.0, 13.00,   6.65,  9.55, 32),
+        (124.0,  8.60,   7.40,  9.45, 32),
     ],
 
     # Dorsal Y,Z, ventral Y,Z, half width, circumference samples.
     # Optional final five entries describe the folded wing tract:
     # upper latitude, lower latitude, fullness, tip lift, longitudinal progress.
     "sitting": [
-        (-46.00, 94.65, -51.76,  55.10, 18.70, 20),
-        (-42.00, 93.92, -50.68,  53.42, 18.85, 20),
-        (-38.00, 91.80, -50.20,  51.60, 19.00, 20),
-        (-34.70, 88.55, -50.50,  49.50, 19.25, 20),
-        (-32.00, 84.45, -51.50,  46.88, 19.70, 20),
-        (-29.60, 79.50, -53.15,  43.90, 20.50, 20),
-        (-27.40, 74.20, -55.50,  40.60, 21.70, 20),
-        (-25.30, 68.95, -58.35,  36.65, 23.25, 20),
-        (-23.00, 63.95, -61.60,  32.60, 25.20, 20),
-        (-20.30, 59.20, -64.35,  27.85, 27.30, 20),
-        (-17.20, 54.85, -66.30,  22.45, 29.55, 24),
+        (-48.54, 74.24, -62.12, 29.57, 20.19, 20),
+        (-45.15, 72.53, -62.75, 28.43, 21.47, 20),
+        (-41.83, 70.69, -63.37, 27.28, 22.65, 20),
+        (-38.58, 68.72, -63.97, 26.11, 23.77, 20),
+        (-35.38, 66.66, -64.54, 24.94, 24.85, 20),
+        (-32.21, 64.52, -65.09, 23.75, 25.90, 20),
+        (-29.08, 62.32, -65.59, 22.56, 26.92, 20),
+        (-25.98, 60.09, -66.05, 21.34, 27.92, 20),
+        (-22.89, 57.83, -66.44, 20.12, 28.90, 20),
+        (-19.80, 55.57, -66.77, 18.88, 29.86, 20),
+        (-16.71, 53.33, -67.03, 17.62, 30.81, 24),
         (-13.60, 51.12, -67.20,  16.35, 31.75, 28),
         ( -9.00, 47.75, -66.20,   9.43, 33.80, 32),
 
@@ -116,10 +116,10 @@ SPECIES = {
           0.082, 0.278, 0.70, 4.05, 0.959),
         (108.00, 30.70, 106.40,  23.45, 15.85, 36,
           0.095, 0.262, 0.53, 3.55, 0.982),
-        (112.50, 31.85, 112.00,  26.70, 15.35, 32,
+        (112.50, 31.85, 112.00,  26.70, 14.60, 32,
           0.110, 0.250, 0.16, 1.30, 1.000),
-        (117.00, 33.10, 117.00,  29.65, 14.95, 32),
-        (122.00, 34.75, 122.00,  32.45, 14.45, 32),
+        (117.00, 33.10, 117.00,  29.65, 12.40, 32),
+        (122.00, 34.75, 122.00,  32.45,  8.20, 32),
     ],
 
     "shoulder_swell": {
@@ -132,8 +132,8 @@ SPECIES = {
     },
 
     "folded": {
-        "swell": 3.35,
-        "lip": 0.90,
+        "swell": 3.90,
+        "lip": 1.70,
         "mantle_swell": 0.85,
         "quill_relief": 0.24,
         "lower_lip": 0.875,
@@ -160,14 +160,13 @@ SPECIES = {
         "z": 20.45,
         "radius_y": 2.65,
         "radius_z": 2.47,
-        "dome": 0.49,
-        "back_depth": 1.25,
-        "segments": 12,
+        "dome": 0.36,
+        "back_depth": 2.60,
+        "segments": 16,
         "rings": [
-            (0.60,  0.345),
-            (0.845, 0.165),
-            (0.955, 0.145),
-            (1.115, -0.165),
+            (0.62,  0.260),
+            (0.93,  0.080),
+            (1.11, -0.800),
         ],
     },
 
@@ -316,11 +315,11 @@ SPECIES = {
         "neck_dark":        ( 58,  46,  39),
         "breast_dark":      ( 67,  53,  44),
         "flank_dark":       ( 75,  60,  49),
-        "marble_shadow":    (141, 126, 105),
-        "marble_mid":       (170, 154, 131),
-        "marble_buff":      (190, 176, 152),
-        "marble_light":     (201, 189, 168),
-        "undertail":        (190, 179, 159),
+        "marble_shadow":    (116, 100, 81),
+        "marble_mid":       (143, 126, 102),
+        "marble_buff":      (160, 143, 116),
+        "marble_light":     (170, 155, 130),
+        "undertail":        (158, 145, 122),
         "tip_brown":        (105,  84,  65),
         "tip_buff":         (168, 147, 123),
         "wing_dark":        ( 39,  34,  31),
@@ -620,6 +619,9 @@ def common_head(sit):
     for y, width, lo, hi, count in S["head"]:
         ty, tz = transform_head(y, hi, sit)
         by, bz = transform_head(y, lo, sit)
+        if sit:  # the throat runs into the breast without a jaw edge
+            dy, dz = {-89.0: (-2.0, -2.5), -84.0: (-5.5, -7.5)}.get(y, (0.0, 0.0))
+            by, bz = by + dy, bz + dz
         rows.append((ty, tz, by, bz, width, count))
 
     return rows
@@ -1739,7 +1741,7 @@ def feather_bed(g, along, across, axis_y, axis_z,
         cinnamon_position += (broken - 0.5) * 0.22
 
         cinnamon = 1.0 - g.smooth(
-            g.abs(cinnamon_position), 0.028, 0.145
+            g.abs(cinnamon_position), 0.015, 0.100
         )
 
         cinnamon *= 0.25 + 0.75 * shape
@@ -1892,10 +1894,12 @@ def quill_field(g, track, chord, along, cross, upper,
             COL["shaft_under"], COL["shaft"], upper
         )
 
-        colour = g.mix(colour, shaft_colour, shaft * 0.36)
+        colour = g.mix(colour, shaft_colour, shaft * (0.55 if folded else 0.36))
         colour = g.mix(
-            colour, COL["wing_edge"], edge * upper * 0.145
+            colour, COL["wing_edge"], edge * upper * (0.62 if folded else 0.20)
         )
+        if folded:
+            colour = g.tone(colour, 1.0 - shade * 0.50)
 
     height = 0.47 + (fine - 0.5) * 0.95
     height += shaft * 0.125
@@ -1954,11 +1958,11 @@ def flight_feathers(g, track, chord, span, lateral, upper,
     )
 
     coverts = g.mix(
-        covert_ground, COL["wing_edge"], bed["tip"] * 0.13
+        covert_ground, COL["wing_edge"], bed["tip"] * (0.60 if folded else 0.18)
     )
 
     coverts = g.mix(
-        coverts, COL["wing_dark"], bed["shadow"] * 0.14
+        coverts, COL["wing_dark"], bed["shadow"] * (0.75 if folded else 0.20)
     )
 
     coverts = g.mix(
@@ -2083,6 +2087,8 @@ def feather_material():
     )
 
     rust_amount = bed["rust"] * (0.73 + 0.22 * shoulder)
+    rust_break = g.noise(along * 1.9 + 8.0, axis_y * 2.3 + 2.0, axis_z * 2.3, 2.0, 0.60, "Broken rusty bars")
+    rust_amount *= g.smooth(rust_break, 0.34, 0.52)
     rust_amount *= 1.0 - 0.88 * head
 
     dorsal = g.mix(dorsal, rust_colour, rust_amount)
@@ -2168,8 +2174,14 @@ def feather_material():
     low = 0.505 - 0.315 * openness
     high = 1.020 - 0.300 * openness
 
+    # Many small irregular flecks and short cross bars, not one patch a feather.
+    fleck = g.noise(along * 2.2 + (drift - 0.5) * 1.6, axis_y * 1.45 + 3.3, axis_z * 1.45 + 6.1, 2.0, 0.60, "Flecks")
+    bars = g.noise(along * 3.3 + 5.0, axis_y * 0.95 + 1.7, axis_z * 0.95 - 4.0, 1.6, 0.55, "Short bars")
+    marble = fleck * 0.52 + bars * 0.40 + bed["pigment"] * 0.08
+    low = 0.500 - 0.085 * openness
+    high = low + 0.150
     centre_mask = g.smooth(marble, low, high)
-    centre_mask *= 0.50 + 0.40 * openness
+    centre_mask *= 0.52 + 0.42 * openness
 
     buff_field = 0.41 * broad + 0.35 * broken + 0.24 * variation
 
@@ -2254,6 +2266,8 @@ def feather_material():
     fold_mask = g.smooth(fold_border, 0.070, 0.870)
 
     colour = g.mix(colour, folded_colour, fold_mask)
+    # Shadow where the wing lies on the flank feathers.
+    colour = g.tone(colour, 1.0 - 0.52 * g.band(fold_border, 0.03, 0.22, 0.45, 0.85) * g.smooth(latitude, 0.24, 0.34))
     height = g.blend(height, folded_height, fold_mask)
     roughness = g.blend(roughness, folded_rough, fold_mask)
 
