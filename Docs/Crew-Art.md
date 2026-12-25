@@ -96,8 +96,10 @@ into bends of the hips, back, chest and head. It is only for show: speed, collis
 | `Legs` | `CrewFigure.cs` | Leg length against the Fisherman's, .7 to 1.3 |
 | `Ankle(place, down, turn, fins)` | `CrewMotion.cs` | Where the ankle of the drawn boot goes. `place` how far the boot moved, metres, `down` and `turn` its toe down and to the right, degrees, `fins` true for a flipper |
 | `Hop`, `Togo`, `Sweep` | `Stance.cs` | How far a boot had to make up when a walk started or stopped, metres, and the share still to go. A turn counts as `Sweep` metres a degree. It lifts up to 5 cm on the way, so that it never slides or twists on the deck |
-| `aside`, `stair` | `Stance.cs` | On a stair standing boots point up or down it, so that both find one tread. `aside` is how far the body is turned to the right of that, degrees. They change ends once it passes 100 |
-| `Most`, `Limit` | `Stance.cs` | Farthest a boot points away from the body, 55 degrees, or 100 for someone who stands on a stair. Past it the boot hops round |
+| `aside`, `stair` | `Stance.cs` | On a stair standing boots point up or down it, so that both find one tread. `aside` is how far the body is turned to the right of that, degrees. They change ends once it passes 100, but never halfway through a step |
+| `Most`, `MostOnStair`, `limit` | `Stance.cs` | Farthest a boot points away from the body, 55 degrees, or 100 for someone who stands on a stair. Past it the boot hops round. `limit` is the one in use: it goes back to 55 once the boots have come round |
+| `Slopes(way)` | `Stance.cs` | Whether the deck slopes on that side, `way` 1 fore and -1 aft, within 30 cm. It tells a stair from a sill or a ledge, which rises all at once |
+| `High`, `Ease`, `Level` | `Stance.cs` | How high the deck was below a boot in the last frame, metres, how much of a jump up or down a ledge is left to ease away, and whether they stood off the stairs then |
 | `Ground` | `Stance.cs` | How high the deck is below a boot, against the body's feet, metres. A standing boot uses it on a stair and on a sill of less than 15 cm. `f.Ground` keeps it for `Drop` |
 | `Apart` | `CrewFigure.cs` | How far each boot is from the middle of the body as drawn, metres. The deck is measured there |
 | `knee` | `CrewFigure.cs` | The way a knee bends: three quarters of the way from ahead to where its boot points |

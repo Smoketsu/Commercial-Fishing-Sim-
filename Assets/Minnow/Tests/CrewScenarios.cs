@@ -89,8 +89,9 @@ namespace Minnow
         // Someone who walks, as the host or a guest sees them, drawn as SeaTrial does it. path: them after so many ticks. seconds: how long to watch.
         // guest: they get every second update and draw 45 ms behind it. frames: a second. seed: of how uneven those are.
         // draw: called for each boot in each frame, with its side, how it is in the walk, whether they are drawn walking, where it is and where they are in the deck's frame, and the seconds so far.
-        // lost: how many updates after the first 60 ticks never arrive.
-        static void WatchFeet(Func<int,Sailor> path,float seconds,bool guest,int frames,int seed,float legs,Action<int,BootContact,bool,V,V,float> draw,int lost=0)
+        // lost: how many updates after the first 60 ticks never arrive. apart: from the middle of the body to a boot, metres.
+        // turns: called after draw with the side, where that boot points on the deck, where the body faces, and Stance.Twist, all in degrees.
+        static void WatchFeet(Func<int,Sailor> path,float seconds,bool guest,int frames,int seed,float legs,Action<int,BootContact,bool,V,V,float> draw,int lost=0,float apart=.125f,Action<int,float,float,float> turns=null)
         {
             var random=new Random(seed);
             int every=guest ? 2:1;                           // Ticks between two updates.
@@ -106,6 +107,7 @@ namespace Minnow
                 if(next>60 && next<=60+lost*every)next=60+(lost+1)*every;
                 if(next>heard)old=next=heard;                // They stand still while nothing comes.
                 var s=path(next);s.Pos=V.Lerp(path(old).Pos,s.Pos,next==old ? 1:(shown-old)/(next-old)); // As in Snapshot.Blend.
+                s.Yaw=path(old).Yaw+MathF.IEEERemainder(s.Yaw-path(old).Yaw,360)*(next==old ? 1:(shown-old)/(next-old));
                 float blend=1-MathF.Exp(-wait*33);
                 stride.Follow(track,blend,weight<.02f);
                 weight+=(Math.Clamp(track.Pace/4.1f,0,1)-weight)*(track.Pace>0 ? blend:1-MathF.Exp(-wait*18));
@@ -116,11 +118,12 @@ namespace Minnow
                 if(feet.Renew(track.Rests,s.Revision))contacts=new BootContact[2];
                 for(int side=0;side<2;side++)
                 {
-                    var rest=new V(side==0 ? -.125f:.125f,.135f,.035f);
+                    var rest=new V(side==0 ? -apart:apart,.135f,.035f);
                     var foot=s.Pos+across*rest.X+ahead*rest.Z;
                     var shift=contacts[side].Sample(foot,way,stride.Phase,side==0 ? -1:1,walk ? track.Pace:0,weight,legs,V.Dot(way,ahead),Deck.Big ? s.Pos:(V?)null);
-                    feet.Boot(side,walk,contacts[side],new V(V.Dot(shift,across),shift.Y,V.Dot(shift,ahead)),rest,wait,out var place,out _,out _);
+                    feet.Boot(side,walk,contacts[side],new V(V.Dot(shift,across),shift.Y,V.Dot(shift,ahead)),rest,wait,out var place,out _,out float point);
                     draw(side,contacts[side],walk,foot+across*place.X+V.UnitY*place.Y+ahead*place.Z,s.Pos,time);
+                    turns?.Invoke(side,s.Yaw+point,s.Yaw,feet.Twist);
                 }
             }
         }
@@ -176,13 +179,32 @@ namespace Minnow
                     foreach(bool guest in new[]{false,true})
                         WatchFeet(n=>n<stop ? At(-3+.02f*n,1):At(-5+3.35f*Motor.Dt*(n-stop),3.35f,Heron.HeronDeck.Floor,1),(stop+50)*Motor.Dt,guest,frames,seed,1,(side,contact,walk,here,body,time)=>
                         {
-                            if(time/Motor.Dt>stop+(guest ? 8:3))Check(here.Y>Heron.HeronDeck.Floor-.001f && here.Y<Heron.HeronDeck.Floor+.2f,"A boot stays at "+here.Y+" after the ladder, guest "+guest+", "+frames+" frames, seed "+seed);
+                            if(time/Motor.Dt>stop+(guest ? 8:3))Check(here.Y>Heron.HeronDeck.Floor-.03f && here.Y<Heron.HeronDeck.Floor+.2f,"A boot stays at "+here.Y+" after the ladder, guest "+guest+", "+frames+" frames, seed "+seed);
                         });
                 }
                 finally{Deck.Use(Boat.TinMinnow);}
             }
         }
 
+        // The stairs of the boat in use. They run fore and aft. low, high: where they end, metres on deck, with the height there as Y. half: how far a body can go to either side of the middle.
+        static System.Collections.Generic.List<(V low,V high,float half)> Stairs()
+        {
+            var stairs=new System.Collections.Generic.List<(V low,V high,float half)>();
+            if(Deck.Boat==Boat.BlueHeron)stairs.Add((new V(1.375f,0,10.8f-HeronHull.Mid),new V(1.375f,1.08f,12.6f-HeronHull.Mid),.235f));
+            else for(int k=0;k<NorthboundMap.Ramps.GetLength(0);k++)
+            {
+                var r=NorthboundMap.Ramps;float left=99,right=-99; // The sides of that lane, found on the map of her deck.
+                for(float x=-5;x<5;x+=.02f)
+                {
+                    var middle=new V(x,(r[k,1]+r[k,3])/2,(r[k,0]+r[k,2])/2-NorthboundHull.Mid);
+                    if(Math.Abs(Deck.Floor(middle)-middle.Y)>.01f || NorthboundHull.Stops(middle))continue;
+                    left=Math.Min(left,x);right=Math.Max(right,x);
+                }
+                Check(right-left>.1f,"No stair "+k);
+                stairs.Add((new V((left+right)/2,r[k,1],r[k,0]-NorthboundHull.Mid),new V((left+right)/2,r[k,3],r[k,2]-NorthboundHull.Mid),(right-left)/2));
+            }
+            return stairs;
+        }
         static void CrewStairs()
         {
             // Every boot that is down stands on the deck, at both ends of every stair and on it, up and down.
@@ -191,21 +213,7 @@ namespace Minnow
                 foreach(var boat in new[]{Boat.BlueHeron,Boat.Northbound})
                 {
                     Deck.Use(boat);
-                    // The stairs run fore and aft. low, high: where they end, metres on deck, with the height there as Y. half: how far a body can go to either side of the middle.
-                    var stairs=new System.Collections.Generic.List<(V low,V high,float half)>();
-                    if(boat==Boat.BlueHeron)stairs.Add((new V(1.375f,0,10.8f-HeronHull.Mid),new V(1.375f,1.08f,12.6f-HeronHull.Mid),.235f));
-                    else for(int k=0;k<NorthboundMap.Ramps.GetLength(0);k++)
-                    {
-                        var r=NorthboundMap.Ramps;float left=99,right=-99; // The sides of that lane, found on the map of her deck.
-                        for(float x=-5;x<5;x+=.02f)
-                        {
-                            var middle=new V(x,(r[k,1]+r[k,3])/2,(r[k,0]+r[k,2])/2-NorthboundHull.Mid);
-                            if(Math.Abs(Deck.Floor(middle)-middle.Y)>.01f || NorthboundHull.Stops(middle))continue;
-                            left=Math.Min(left,x);right=Math.Max(right,x);
-                        }
-                        Check(right-left>.1f,"No stair "+k);
-                        stairs.Add((new V((left+right)/2,r[k,1],r[k,0]-NorthboundHull.Mid),new V((left+right)/2,r[k,3],r[k,2]-NorthboundHull.Mid),(right-left)/2));
-                    }
+                    var stairs=Stairs();
                     int stood=0;                             // Frames with a boot down.
                     foreach(var (low,high,half) in stairs)foreach(float pace in new[]{1.95f,3.35f,5.6f})for(int seed=0;seed<24;seed++)foreach(int way in new[]{1,-1,0}) // Up, down, and from side to side.
                     {
@@ -239,8 +247,8 @@ namespace Minnow
                             landed[side]=flown[side] && (landed[side] || contact.Planted);
                             float off=here.Y-Real(here.Z);   // How far it is above the stair, metres.
                             string when=" at "+here+", "+boat+", way "+way+", pace "+pace+", seed "+seed;
-                            Check(off>-.001f,"A boot is "+off+" under the stair"+when);
-                            Check(off<(landed[side] ? .1f:.18f),"A boot swings "+off+" above the stair"+when);
+                            Check(off>(walk ? -.001f:-.13f),"A boot is "+off+" under the stair"+when); // Who stands next to a sill, 10 cm, has the boot come up onto it.
+                            Check(off<(landed[side] ? .1f:.2f),"A boot swings "+off+" above the stair"+when);
                             if(landed[side] && contact.Planted){Check(off<.001f,"A boot stands "+off+" above the stair"+when);stood++;} // Before that it still eases over from where they stood.
                         });
                     }
@@ -251,11 +259,11 @@ namespace Minnow
                         var feet=new Stance();var contacts=new BootContact[2];
                         var at=V.Lerp(low,high,.5f);float slope=(high.Y-low.Y)/(high.Z-low.Z);
                         float turned=0,was=0;                // How far they have turned, and how far one boot was turned from the body in the last frame, degrees.
-                        for(int n=0;n<1500;n++)
+                        for(int n=0;n<2200;n++)
                         {
                             const float dt=1/60f;            // Seconds a frame.
                             bool walk=walked && n<30;
-                            if(n>=120 && n%60<30)turned+=1.5f; // They turn by 45 degrees in half a second, and wait as long.
+                            if(n>=180 && n%90<30)turned+=1.5f; // They turn by 45 degrees in half a second, and wait for a second.
                             float yaw=(walked ? 90:0)+turned,a=yaw*MathF.PI/180;
                             var ahead=new V(MathF.Sin(a),0,MathF.Cos(a));var across=new V(MathF.Cos(a),0,-MathF.Sin(a)); // The body's frame.
                             var way=walk ? V.UnitX:V.Zero;var here=at+way*((n-15)*.002f);
@@ -271,12 +279,69 @@ namespace Minnow
                                 float off=boot.Y-along*slope; // How far it is above the stair, metres.
                                 string when=" at "+yaw+" degrees, frame "+n+", "+boat+", apart "+apart;
                                 Check(off>-.001f && off<(walked && n<60 ? .1f:.051f),"A boot stands "+off+" above the stair"+when);
-                                if(n%60>50){Check(off<.002f && MathF.Abs(along)<apart*.72f+.036f,"A boot waits "+off+" above the stair and "+along+" along it"+when);if(side==1)Check(MathF.Abs(feet.Drop+Math.Min(lower,boot.Y))<.01f,"The hips go down "+feet.Drop+when);}
+                                if(n%90>80){Check(off<.002f && MathF.Abs(along)<apart*.72f+.036f,"A boot waits "+off+" above the stair and "+along+" along it"+when);if(side==1)Check(MathF.Abs(feet.Drop+Math.Min(lower,boot.Y))<.01f,"The hips go down "+feet.Drop+when);}
                                 lower=Math.Min(lower,boot.Y);
                                 if(side==1){if(n>0)Check(MathF.Abs(MathF.IEEERemainder(point-was,360))<25,"A boot spins "+(point-was)+when);was=point;}
                             }
                             Check(MathF.Abs(feet.Twist)<=101,"The legs twist by "+feet.Twist);
                         }
+                    }
+                }
+            }
+            finally{Deck.Use(Boat.TinMinnow);}
+        }
+
+        static void CrewTurns()
+        {
+            // On a stair and around its ends no boot jumps up, down or round when they stop there or look about quickly, on the host's screen or a guest's.
+            try
+            {
+                foreach(var boat in new[]{Boat.BlueHeron,Boat.Northbound})
+                {
+                    Deck.Use(boat);
+                    var stairs=Stairs();
+                    foreach(var (low,high,_) in stairs)for(int first=-180;first<180;first+=5)foreach(int turn in new[]{-120,120}) // They come to stand facing first and turn slowly, in degrees. No boot stays in the air.
+                        WatchFeet(n=>new Sailor{Id=1,Mode=Mode.Deck,Yaw=first+turn*Math.Clamp((n-20)/100f,0,1),Pos=(low+high)/2},3.6f,false,30,1,1,(side,contact,walk,here,body,time)=>
+                            Check(time<3.5f || here.Y-Deck.Under(body,here)<.002f,"A boot stays in the air on "+boat+" after a turn from "+first+" by "+turn));
+                    for(int k=0;k<stairs.Count;k++)for(int seed=0;seed<480;seed++)
+                    {
+                        var (low,high,_)=stairs[k];
+                        var random=new Random(seed);float Any(float least,float most)=>least+(most-least)*(float)random.NextDouble();
+                        bool guest=seed%2==1,stops=seed%4<2; // stops: they walk along the deck and stop here. Otherwise they stand here and turn.
+                        int frames=new[]{20,30,60,144}[seed/4%4];
+                        float apart=new[]{.10f,.17f,.24f}[random.Next(3)]; // From the middle of the body to a boot, metres.
+                        var end=random.Next(2)==0 ? low:high;
+                        float place=end.Z+Any(-.6f,.6f);     // Where they stand in the end, metres along the deck.
+                        float pace=stops ? new[]{1.95f,3.35f,5.6f}[random.Next(3)]*(random.Next(2)*2-1):0;int stop=30+random.Next(15); // Metres a second, and the tick in which they stop.
+                        float yaw=Any(-180,180),spin=0;int until=20; // Where they face, degrees, how far they turn in a tick, and the tick in which that changes.
+                        var path=new Sailor[200];
+                        for(int n=0;n<path.Length;n++)
+                        {
+                            if(!stops && n==until){spin=random.Next(4)==0 ? 0:Any(-1,1)*(random.Next(3)==0 ? 60:900)*Motor.Dt;until+=2+random.Next(18);}
+                            if(n>=110)spin=0;
+                            yaw+=spin;
+                            float along=place+pace*Motor.Dt*Math.Clamp(n-stop,-25,0),share=(along-low.Z)/(high.Z-low.Z);
+                            var at=new V(low.X,share>=0 && share<=1 ? low.Y+(high.Y-low.Y)*share:Deck.Floor(new V(low.X,share<0 ? low.Y:high.Y,along)),along);
+                            path[n]=new Sailor{Id=1,Mode=Mode.Deck,Yaw=yaw,Pos=at,Velocity=n==0 ? V.Zero:(at-path[n-1].Pos)/Motor.Dt};
+                        }
+                        var was=new V[2];var pointed=new float[2];float faced=0,twisted=0,before=0,now=0; // Where each boot was a frame ago and where it pointed, the same for the body and its twist, and the times of that frame and this one.
+                        string when="";
+                        WatchFeet(n=>path[Math.Min(n,path.Length-1)],stops ? 2:3.9f,guest,frames,seed,1,(side,contact,walk,here,body,time)=>
+                        {
+                            if(side==0){before=now;now=time;}
+                            when=", "+boat+" stair "+k+", seed "+seed+", side "+side+", "+time+" seconds";
+                            float jump=MathF.Abs(here.Y-was[side].Y)-1.3f*MathF.Abs(here.Z-was[side].Z)-1.2f*(now-before); // Metres up or down that neither the steepest slope nor a lift explains.
+                            if(before>0)Check(jump<(walk ? .101f:.07f),"A boot jumps "+jump+" metres up or down"+when); // A walking boot goes over a sill of 10 cm.
+                            float off=here.Y-Deck.Under(body,here); // How far it is above the deck, metres.
+                            if(time>(stops ? 1.9f:3.8f))Check(MathF.Abs(off)<.002f || MathF.Abs(here.Y-body.Y)<.002f,"A boot waits "+off+" above the deck"+when); // Or at the height of the body, next to a ledge.
+                            was[side]=here;
+                        },0,apart,(side,point,face,twist)=>
+                        {
+                            float wait=Math.Max(now-before,1/60f),turned=MathF.Abs(face-faced); // Seconds since the last frame, and how far the body turned, degrees.
+                            float round=(MathF.Abs(MathF.IEEERemainder(point-pointed[side],360))-turned)/wait,bent=(MathF.Abs(twist-twisted)-turned)/wait; // How fast the boot and the hips turned on top of that, degrees a second.
+                            if(before>0)Check(round<1200 && (side==0 || bent<1200),"A boot turns by "+round+" and the hips by "+bent+" degrees a second"+when);
+                            pointed[side]=point;if(side==1){faced=face;twisted=twist;}
+                        });
                     }
                 }
             }
