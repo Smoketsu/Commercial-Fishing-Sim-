@@ -1,0 +1,18 @@
+{
+  "requests": [
+    "By hand: Wing patch, wedge and throat corrected by hand.",
+    "By hand: Low sitting posture, sooty black plumage, folded wing, white patch with wedge and round eye reworked by hand.",
+    "By hand: Rounded folded wing sunk under the breast feathers, closed round tail, feathered wedge, steeper eye domes by hand."
+  ],
+  "what": "Reshaped and recoloured by script from Murre, no new Astra request.",
+  "tris": 6600,
+  "stats": {
+    "triangles": 6576,
+    "width_m": 0.58,
+    "depth_m": 0.345,
+    "height_m": 0.595,
+    "base_z_m": -0.498,
+    "texture_used": 0.615
+  },
+  "by_hand": "Made from the murre by script: new bill, head, colours and wing patch."
+}
