@@ -72,9 +72,11 @@ Detailed models replace the plain shapes one by one. [SoundingBuilder.cs](../Ass
 | `x`, `z` | World metres east and north, as `index.csv` of the exported shapes gives them (chart metres minus 225 and 396) |
 | `y` | Height of its origin above the sea, 0 for models made on the old shape's axes |
 | `yaw` | Degrees about the vertical |
+| `size` | How much bigger the model is shown |
+| `mirror` | Swaps its east and west ends, so that a second boat of a kind looks different |
 | `far` | Share of the screen's height below which it is hidden, unless the model has a light copy |
 
-The old shape's lines go from `SoundingArt`, and its triangles are added to `triangles` in their place. The harbor shares out a fixed number of triangles, so without that other gear and boats would change.
+`SoundingView.Models` is the number of `Put` lines, and `SoundingView.Whole` checks that each has its shape. The old shape's lines go from `SoundingArt`, and its triangles are added to `triangles` in their place. For the boats at the fish dock, `Modelled` does both: the old boat is counted but not kept, except for its mooring lines. The harbor shares out a fixed number of triangles, so without that other gear and boats would change.
 
 ## In the game
 
