@@ -47,6 +47,7 @@ namespace Minnow.Editor
         {
             if(!assetPath.StartsWith(Source))return;
             var importer=(ModelImporter)assetImporter;           // settings of the FBX being imported
+            if(System.Array.Exists(NorthboundDents.Detailed,n=>assetPath.StartsWith(Source+n+"/")))importer.isReadable=true; // plating that ice bends in the game
             importer.materialImportMode=ModelImporterMaterialImportMode.None;
             bool bones=assetPath.EndsWith("/WorkGlove.fbx");     // the only model with a skeleton; GloveHand bends it
             importer.animationType=bones?ModelImporterAnimationType.Generic:ModelImporterAnimationType.None;
@@ -87,6 +88,12 @@ namespace Minnow.Editor
                     material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
                     material.SetFloat("_EmissiveExposureWeight",1);
                 }
+                if(File.Exists(stem+"-Glow.png"))                // The glass of its lamps in the colour of their light, see Tools/Astra/glow.py.
+                {
+                    material.SetTexture("_EmissiveColorMap",Load<Texture2D>(stem+"-Glow.png"));
+                    material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
+                    material.SetFloat("_EmissiveExposureWeight",1);
+                }
                 bool signs=name.EndsWith("Signs");               // flat cards of Tools/Astra/signs.py: lettering, whose clear parts show the wall
                 if(signs)
                 {
@@ -119,13 +126,18 @@ namespace Minnow.Editor
         /// </summary>
         public static Transform Place(string name,Transform parent,Vector3 at,float yaw=0)
         {
-            string path=Output+"/"+name+".prefab";               // written by Build
-            if(!File.Exists(path))Build();
-            var copy=((GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(path),parent)).transform;
+            var copy=((GameObject)PrefabUtility.InstantiatePrefab(Prefab(name),parent)).transform;
             copy.name=name;                                      // later code finds it by this name
             copy.localPosition=at;
             copy.localRotation=Quaternion.Euler(0,yaw,0);
             return copy;
+        }
+        /// <summary>The finished model as an asset, with its material. Makes them all when this one is missing. name: model name.</summary>
+        internal static GameObject Prefab(string name)
+        {
+            string path=Output+"/"+name+".prefab";               // written by Build
+            if(!File.Exists(path))Build();
+            return Load<GameObject>(path);
         }
 
         /// <summary>

@@ -20,7 +20,8 @@ partial class Bench
             {
                 float t=j/50f;
                 Check(BellShift.Sample(t,parts,crew)==count,"rig changed");
-                Check(MathF.Min(crew[2].LeftHand.X,crew[2].RightHand.X)>199.72f,"sorter's hands in the bins"); // The bins end at 199.6, and a glove is .12 longer.
+                foreach(var hand in new[]{crew[2].LeftHand,crew[2].RightHand})
+                    Check(hand.X<199.45f&&hand.X>198.3f&&hand.Y>1.33f&&hand.Y<1.6f,"sorter's hands outside the open tub "+hand); // Its inside ends at 199.5 and its fish lie at 1.32.
                 Check(BellShift.Cart(t)>=198&&BellShift.Cart(t)<=208,"trolley bounds");
                 Check(BellShift.Lift(t)>=0&&BellShift.Lift(t)<=2.11f,"hoist bounds");
                 for(int i=0;i<count;i++)

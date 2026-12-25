@@ -9,6 +9,8 @@ namespace Minnow
     {
         public enum Joint { Chest,Head,Thigh,Calf,Arm,Cuff,Glove,ThighR,CalfR,ArmR,CuffR,GloveR,
                             Tote,Hawser,Lead,Slack,Spill,Boots,Count }
+        // True for the straight pieces of Mac's rope, which hide while the round one is drawn.
+        public static bool Line(int slot){var j=(Joint)(slot%(int)Joint.Count);return j>=Joint.Hawser && j<=Joint.Spill;}
         // True for the parts of the worker's own body, which hide while their crew model shows. The tote and the ropes stay.
         public static bool Flesh(int slot){var j=(Joint)(slot%(int)Joint.Count);return j<Joint.Tote || j==Joint.Boots;}
         public const float Hip=.91f;                         // Height of a standing worker's hips above the planks, metres.
@@ -77,6 +79,57 @@ namespace Minnow
             Link(Slot(1,Joint.Hawser),left,right);
             V sag=(near+Coil)*.5f-Y*(.155f+.062f*draw);
             Link(Slot(1,Joint.Slack),near,sag);Link(Slot(1,Joint.Spill),sag,Coil);
+        }
+        const float Laid=4.64f;                              // The rope's usual length from the first point to the last, metres.
+        public const int RopePoints=96;                      // Points along Mac's rope.
+        static readonly V[] knots=new V[18];                 // The rope's corners before it is rounded off, from the sea to the coil.
+        /// <summary>Lays Mac's rope for time t, after Sample: up from the water, over the fairlead, through the hands and round the coil.
+        /// path: gets RopePoints points in Mac's own frame. along: gets the metres of rope from the first point to each. Returns how far the rope has run toward the coil, metres.</summary>
+        public float Rope(float t,V[] path,float[] along)
+        {
+            float a=t*2*PI/3.85f,cos=Cos(a);                 // As in ShiftCrew.
+            int offset=Sin(a)>0?5:0;                         // Which glove draws: 5 is the right, 0 the left. It moves toward the body.
+            V holds=joints[Slot(1,Joint.Glove,offset)].Position,free=joints[Slot(1,Joint.Glove,5-offset)].Position;
+            float near=S(.35f,.95f,Abs(cos));                // The other glove is on the rope too while they change over.
+            bool ahead=free.Z>holds.Z;                       // It is about to take over, on the sea side. Otherwise it has just let go.
+            const float ring=.4f;                            // Radius of the coil, metres.
+            V On(float degrees,float r,float y)=>new V(Coil.X+r*Cos(degrees*PI/180),y,Coil.Z+r*Sin(degrees*PI/180)); // A spot on the coil.
+            V landing=On(170,ring,.315f),last=ahead?holds:V.Lerp(holds,free,near),sag=V.Lerp(last,landing,.55f)-Y*.13f; // last: where the rope leaves the hands.
+            int n=0;
+            knots[n++]=Fairlead+new V(0,-1.6f,.72f);knots[n++]=Fairlead+new V(0,-.031f,.087f);
+            knots[n++]=Fairlead+new V(0,.015f,.043f);        // Over the roller of QuayFairlead: axis .07 under Fairlead, radius .055.
+            knots[n++]=V.Lerp(V.Lerp(Fairlead,holds,.5f),free,ahead?near:0);
+            knots[n++]=holds;
+            knots[n++]=V.Lerp(V.Lerp(holds,sag,.5f),free,ahead?0:near);
+            knots[n++]=sag;
+            for(;n<knots.Length;n++)knots[n]=On(170-(n-7)*16,ring-.004f*(n-7),.315f-.0035f*(n-7)); // Along the top turn, sinking in at the end.
+            float length=0,leaves=0,coiled=0;                // The whole rope, the rope up to where it leaves the hands, and the rope on the coil, metres.
+            for(int i=1;i<knots.Length;i++)
+            {
+                float piece=V.Distance(knots[i-1],knots[i]);
+                length+=piece;
+                if(i<5)leaves+=piece;else if(i==5 && !ahead)leaves+=piece*near;
+                if(i>7)coiled+=piece;
+            }
+            float step=length/(path.Length-1),past=0;        // Metres between points, and from the sea to the last corner passed.
+            for(int i=0,k=1;i<path.Length;i++)
+            {
+                float span=V.Distance(knots[k-1],knots[k]);
+                while(i*step>past+span && k<knots.Length-1){past+=span;k++;span=V.Distance(knots[k-1],knots[k]);}
+                path[i]=V.Lerp(knots[k-1],knots[k],Min(1,(i*step-past)/span));
+            }
+            for(int pass=0;pass<2;pass++)                    // Round the corners off.
+            {
+                V back=path[0];
+                for(int i=1;i<path.Length-1;i++){V now=path[i];path[i]=(back+now*2+path[i+1])*.25f;back=now;}
+            }
+            along[0]=0;
+            for(int i=1;i<path.Length;i++)along[i]=along[i-1]+V.Distance(path[i-1],path[i]);
+            // The way to the coil grows and shrinks with the hands. The slack takes that up, so the rope on the coil only ever moves on.
+            float all=along[path.Length-1],give=Laid-all,landed=all-coiled; // all: the rope as drawn. give: metres the slack takes up. landed: where the coil begins.
+            for(int i=1;i<path.Length;i++)along[i]+=give*Max(0,Min(1,(along[i]-leaves)/(landed-leaves)));
+            float half=Floor(a/PI);                          // Pulls finished. Each draws .378 m, twice the hands' swing.
+            return .189f*(2*half+1-Cos(a-half*PI));
         }
         void Torso(int id,V hip,Q body,V gaze)
         {

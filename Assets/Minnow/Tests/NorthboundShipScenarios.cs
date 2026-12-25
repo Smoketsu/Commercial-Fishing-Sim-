@@ -141,6 +141,18 @@ namespace Minnow
                 Check(p.Y>=-1 || body.Pos.Y<.11f, // Up an open stair to the main deck at most. The sill of the forecastle door, beside the bow stair, is .1 high.
                     "nobody flies up through the deck from "+p+" to "+body.Pos);
             }
+            // Over the edge of the foredeck, on a ship that lies still, level or heeled. Rounding between world and deck used to hold a few of them on the edge for good.
+            foreach(var at in new[]{V.Zero,new V(900,0,700)})foreach(float heel in new[]{0f,8f,-10f})for(int n=0;n<3000;n++)
+            {
+                var lean=new Frame(at+V.UnitY*NorthboundHull.Float,Quaternion.CreateFromAxisAngle(V.UnitZ,heel*MathF.PI/180),V.Zero,V.Zero,at+V.UnitY*NorthboundHull.Float); // heel: degrees.
+                int side=n%2*2-1;                                                                                     // -1 port, 1 starboard.
+                float z=Roll(9.6f,16),edge=MathF.Min(NorthboundHull.Width/2,NorthboundHull.HalfBeam(z)-.3f);
+                var p=new V(side*(edge+Roll(.02f,.37f)),NorthboundHull.Fore+Roll(.01f,.6f),z);                      // Feet, just past the edge.
+                if(Deck.Blocked(p,1.78f,0))continue;
+                var body=new Sailor{Id=1,Mode=Mode.Air,Thrown=(byte)(n%3==0?1:0),Pos=lean.World(p),Velocity=lean.Direction(new V(side*Roll(0,1.5f),0,Roll(-.5f,.5f)))};
+                for(int t=0;t<500 && body.Mode==Mode.Air;t++)Motor.Step(ref body,default,lean,lean,sea,0);
+                Check(body.Mode!=Mode.Air,"hangs beside the foredeck from "+p+" heel "+heel+" at "+lean.Local(body.Pos));
+            }
             for(int n=0;n<2000;n++)
             {
                 var p=floor[dice.Next(floor.Count)]+V.UnitY*1.2f;

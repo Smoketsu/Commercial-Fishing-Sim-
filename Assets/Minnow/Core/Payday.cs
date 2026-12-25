@@ -158,6 +158,15 @@ namespace Minnow
             return i>=0 || ((!Book.Finished || Book.Continue) && Book.Members.Count<18);
         }
 
+        // What a guest reads in the menu when the host turns them away, or when no answer came.
+        public const string Full="The crew is full.",
+            NoAnswer="Could not join. The crew may be full, out at sea or on another version, or the address is wrong. Ask the host, and try again at the pier.";
+        /// <summary>Why the crew cannot take a guest now. The host sends it to a guest it turned away.</summary>
+        public string Refusal=>Book.Online>=6?Full:
+            Book.Stage!=TripStage.Sailing?"The host could not take you aboard. If you just dropped out, wait a moment and try again with the same name.":
+            Book.Hired?"The host is out at sea alone. Join when they are back at the pier.":
+            "The crew is out at sea. Join when they are back at the pier. If you left with them today, use the same name.";
+
         public int Join(Guid profile,string name,ulong peer)
         {
             if(!Admits(profile) || peer==0 || Book.Seat(peer)>=0 || !ValidName(name)) return -1;

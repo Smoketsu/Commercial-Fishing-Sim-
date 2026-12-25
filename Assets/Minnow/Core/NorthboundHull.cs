@@ -117,6 +117,15 @@ namespace Minnow
         // Tallest ledge the feet follow at p. The engine stair closes the port passage at its foot, and its lowest tread is .48 up from there.
         // Without this, someone who ran off the side of the stair could never leave that passage.
         static float Reach(V p)=>p.Y<Low+.05f && p.X>-2 && p.X<-1.2f && p.Z+Mid>8.4f && p.Z+Mid<8.56f?mount:step;
+        // What stands on the foredeck in NorthboundForedeck and NorthboundMast but not in the R6 model, and so not in the map: port and
+        // starboard edge, after and forward edge, model metres, each about .2 wider for a body.
+        static readonly float[,] Fittings={
+            {-3.8f,-2.5f,27.5f,29.1f},{2.5f,3.8f,27.5f,29.1f},   // Life rafts.
+            {-3.8f,-1.9f,29.1f,30.25f},                          // Locker.
+            {-.9f,.85f,31.25f,32.9f},                            // Hatch.
+            {-.15f,.95f,28.9f,30.05f},{1.05f,2.25f,28.9f,30.05f}, // Chain stoppers.
+            {-1.6f,-1.05f,26.65f,27.4f},{-1.6f,-1.05f,28.6f,29.35f} // Feet of the mast's braces.
+        };
         // The deck at or below the feet, or NaN where nobody can stand. Someone falling past the edge of a hatch does
         // not see the deck underneath: they must come within a step of it first.
         static float Footing(V p)
@@ -131,6 +140,8 @@ namespace Minnow
             if(p.Y<-2 && p.X<-1.9f && p.Z+Mid<2.05f)return float.NaN;
             // The wing console along the bridge's starboard wall, BridgeConsole, less .3 for a body. The map does not have it.
             if(p.Y>2.8f && p.X>2.42f && p.Z+Mid>6.4f && p.Z+Mid<9.7f)return float.NaN;
+            if(p.Y>Fore-.5f && p.Z+Mid>26.2f)for(int k=0;k<Fittings.GetLength(0);k++)
+                if(p.X>Fittings[k,0] && p.X<Fittings[k,1] && p.Z+Mid>Fittings[k,2] && p.Z+Mid<Fittings[k,3])return float.NaN;
             int i=(int)MathF.Floor((p.Z+Mid)/NorthboundMap.Cell),j=(int)MathF.Floor((p.X-NorthboundMap.Side)/NorthboundMap.Cell);
             if(i<0 || i>=NorthboundMap.Long || j<0 || j>=NorthboundMap.Wide)return float.NaN;
             for(int n=0;n<NorthboundMap.Layers;n++) // Highest first.

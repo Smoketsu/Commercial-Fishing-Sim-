@@ -17,6 +17,7 @@ namespace Minnow.Editor
             void Piece(Joint j,int offset=0)=>Begin(j.ToString(),default,InletMotion.Joint,Slot(id,j,offset),root);
             if(!sol)
             {
+                Put(root,"QuayFairlead",Fairlead.X,0,Fairlead.Z);
                 Pole(iron,Fairlead-Y*.51f,Fairlead,.072f);
                 Pole(iron,Fairlead-X*.2f,Fairlead+X*.2f,.048f);
             }
@@ -91,7 +92,7 @@ namespace Minnow.Editor
             }
             if(sol)
             {
-                Piece(Joint.Tote);Tote(V.Zero);
+                Piece(Joint.Tote);Tote(V.Zero);Put(Parts.Count-1,"QuayBoxFull",0,0,0);
                 for(int i=0;i<20;i++)
                 {
                     V fish=P((i%4-1.5f)*.108f,.37f+.014f*Sin(i),(i/4-2)*.122f);

@@ -4,7 +4,7 @@ A cold sound between two coasts, split by Anvil Island. The wind blows in from t
 
 **Status:** passes the portable checks and compiles without Unity. Tin Minnow and the Blue Heron have been played here by the scripted two-window run. The Northbound and the contract trips have not been run in Unity here yet.
 
-**To play:** in the main menu choose **Practice → Ice Strait**, then **Start**, **Start on the Blue Heron** or **Start on the Northbound**. The last one shows only when the scene was generated with her model. Guests type the host's join code or IPv4 address on the same page, then choose **Join a friend's practice**. The seed box sets the day's fish and squall. Nothing is saved.
+**To play:** in the main menu choose **Practice → More → Ice Strait**, then **Start**, **Start on the Blue Heron** or **Start on the Northbound**. The last one shows only when the scene was generated with her model. **Tutorial** on the same page teaches the mallet and the pusher alone at the pier, see [Tutorials](Tutorials.md). Guests type the host's join code or IPv4 address on the same page, then choose **Join a friend's practice**. The seed box sets the day's fish and squall. Nothing is saved.
 
 ## Contracts
 
@@ -144,7 +144,8 @@ On the Northbound ice forms only on the working deck, between her house and her 
 | `ExpectIceCoast` | | Calls `Prepare` unless the coast is already built |
 | `CrabGround.Here` | | True in Gull Inlet, the only region with crab grounds |
 | `Watch.Ice`, `IceHands`, `IceChanged`, `IceWash`, `IceSpray` | | The host's live copies of the same things |
-| `IcePracticeProtocol` | 428 | Network version of this practice |
+| `IcePracticeProtocol` | 450 | Network version of this practice |
+| `other` in `IceGuide.Hint` | | What else a key does where someone stands with a tool. The tool's keys come first, and the screen shows two actions |
 | `iceRequest`, `icePractice` | | The next connection is this practice, and the current one is |
 | `iceSeen`, `iceView`, `iceCoast` | | Newest ice this screen has, and the two things that draw it |
 | `nextIceWork` | | When a held button may act again, seconds |

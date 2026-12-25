@@ -2,7 +2,7 @@
 
 Every fishing region has the birds of the real place it stands for, at their real size, in the season its scenery shows. There are 28 kinds.
 
-**Status:** all 28 kinds have run in Unity. The kinds listed in `ShipView.GearNames` have detailed models, 23 so far. The emperor goose, fulmar, Manx shearwater, harlequin duck, razorbill and black guillemot models have not run in the game yet. After pulling a new model, run **Minnow → Import Astra models** and generate Sea Trial again. The other kinds are simple shapes drawn in code, and get models one at a time.
+**Status:** all 28 kinds have run in Unity. The kinds listed in `ShipView.GearNames` have detailed models, 26 so far. No look in the game is recorded yet for the great skua, crested auklet and Steller's eider models. After pulling a new model, run **Minnow → Import Astra models** and generate Sea Trial again. The other kinds are simple shapes drawn in code, and get models one at a time.
 
 ![All 28 kinds as drawn in code, in flight and on the water](Birds.jpg)
 

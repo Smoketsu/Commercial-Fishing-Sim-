@@ -169,7 +169,7 @@ namespace Minnow
             if(!IceOpen || !Fishery.AtIce(s.Pos,Cargo)) return false;
             if(action==FishAction.Ice && Fishing.Pending==0 && h.Stage==Pack.Filling)
             {
-                h.FrozenCents=h.CurrentCents;h.Stage=Pack.Iced;
+                h.Freeze();
             }
             else if(action==FishAction.Seal && h.Stage==Pack.Iced) h.Stage=Pack.Closed;
             else if(action==FishAction.Carry && h.Stage==Pack.Closed) h.Carrier=s.Id;
@@ -194,7 +194,7 @@ namespace Minnow
             for(int n=0;n<6;n++)
             {
                 ref Rod r=ref Rail(n);
-                if(r.Phase==RodPhase.Thrown) {Fly(ref r,n,old,hull,sea);continue;}
+                if(r.Phase==RodPhase.Thrown) {Age(ref r,n);Fly(ref r,n,old,hull,sea);continue;}
                 if(r.Handling) {StepCatch(ref r,n,hull);continue;}
                 if(r.Owner==0 && !r.Fishing) continue;
                 int i=r.Owner==0 ? -1 : Find(r.Owner);

@@ -46,7 +46,7 @@ Both ring nets take salmon: Tin Minnow's, and the Blue Heron's. Her trawl and th
 | Schools near the top | A choice. Real ones average 13 m down ([Wilson](https://int-res.com/abstracts/meps/v496/p71-84)), and the game's nets reach 4 to 5 m |
 | Where the stream and the salmon's way lie | Choices, on the measured depths of the bay |
 
-A salmon is drawn as a painted Pacific herring made larger, until the model `Sockeye` is done. **Generate Sea Trial again**, or schools and the catch look like the old fish.
+A salmon is the model `Sockeye`, with `SockeyeFar` for schools and distance. **Generate Sea Trial again**, or schools and the catch look like the old fish.
 
 ## Saves and running contracts
 
@@ -62,7 +62,7 @@ An older build cannot open a save that has pollock, Jonah crab, salmon or tuna i
 
 ## Drawing
 
-Both pollock are the painted species in `Assets/Minnow/Marine/Art`. `FishBake` cuts each into the three parts of a live mackerel when the scene is generated, so the same movements bend its tail. **Generate Sea Trial again**, or pollock look like mackerel. Jonah crab are their own model, `JonahCrab`, with `JonahCrabFar` for baskets and distance, in a newly generated scene. A female carries the king crab's eggs, made smaller. Still ordered: `Pollock` and `AlaskaPollock`, each with a `Far` one, and `JonahCrabEggs`.
+The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and distance (`FishBake.Astra` holds the name and the length in metres of each such model). The Alaska pollock is `AlaskaPollock`, with `AlaskaPollockFar`. `FishBake` cuts each into the three parts of a live mackerel when the scene is generated, so the same movements bend its tail. **Generate Sea Trial again**, or pollock look like mackerel. Jonah crab are their own model, `JonahCrab`, with `JonahCrabFar` for baskets and distance, in a newly generated scene. A female carries `JonahCrabEggs`.
 
 ## Names and values
 

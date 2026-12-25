@@ -83,7 +83,7 @@ namespace Minnow
         void CancelStart()
         {
             if(dialing) {dialing=false;dialNumber++;status="Cancelled";}
-            else net.Shutdown();
+            else {status="Cancelled";net.Shutdown();}
         }
     }
 }

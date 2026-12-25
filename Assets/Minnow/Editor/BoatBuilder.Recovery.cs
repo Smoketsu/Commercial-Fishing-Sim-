@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Minnow.Editor
@@ -19,8 +18,7 @@ namespace Minnow.Editor
             renderer.sharedMaterial=Paint("ACC5CF");
             renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             rain.SetActive(false);
-            trial.tug=HullBake.Bake("Pier 07",Loft.HarborTug().Parts["Pier 07"],root,
-                new Dictionary<string,Material>());
+            trial.tug=AstraModels.Place("HarborTug",root,Vector3.zero); // Its origin is at the waterline. Loft.HarborTug has the simple shapes it was made from.
             trial.beacon=Root(trial.tug,"Amber beacon",new Vector3(0,7.84f,.71f)).gameObject.AddComponent<Light>();
             trial.beacon.type=LightType.Point;
             trial.beacon.color=new Color(1,.34f,.045f);
