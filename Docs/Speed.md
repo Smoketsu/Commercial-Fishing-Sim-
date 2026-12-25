@@ -36,9 +36,9 @@ None of 1,500 heights in calm, swell or storm was more than 1 cm apart, and no s
 | `Slow` | same | Use HDRP's ordinary search |
 | `target`, `start` | same | The place asked for, and where the search begins, world metres |
 | `found`, `normal` | same | The point on the water, and its slope |
-| `candidate`, `direction` | same | The undisturbed point it came from, and the way of the last step |
+| `candidate`, `direction` | same | The undisturbed point it came from, and the way the water's current runs there |
 | `error`, `steps` | same | How far off the answer is in metres, and the steps taken |
-| `sea` | in `Find` | The waves of this moment, as HDRP last read them back from the graphics card |
+| `sea` | in `Find` | The waves of this moment, read back from the graphics card, or worked out on the processor, as HDRP is set |
 | `searcher` | `Runtime/Ocean.cs` | The one `WaterSearch` in use |
 | `SlowSearch` | `Runtime/Ocean.cs` | Switches to the old search, for comparing |
 
