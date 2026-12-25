@@ -96,6 +96,7 @@ namespace Minnow.Editor
             for(int j=0;j<2;j++)
             {
                 v.warps[j]=Box(root,"Mooring line","E6B86D",0,0,0,.045f,.045f,1);
+                v.warps[j].GetComponent<Renderer>().sharedMaterial=AstraModels.Prefab("LaidRope").GetComponentInChildren<Renderer>().sharedMaterial;
                 v.warps[j].gameObject.SetActive(false);
             }
             v.line=Box(root,"Lifeline",Yellow,0,0,0,.02f,.02f,1);

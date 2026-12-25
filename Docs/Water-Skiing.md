@@ -98,7 +98,7 @@ Once the crew has fished the giant rubber duck out of the [sea junk](Sea-Junk.md
 | `skiTilt` | Lean of the own view, degrees. The movement slider in the F1 menu turns it down |
 | `skiers`, `skiWash` | The drawn boards and ropes, and the rush of water |
 | `Pieces`, `Low`, `Eye` | Straight pieces in a rope (8), and where the handle is from the eyes of a rider in the water, metres, and from the bar of the detailed handle to its eye (0.28) |
-| `Protocol` | 431, commercial 432, test company 435, practices 433 to 441. Everybody needs the same build |
+| `Protocol` | 453, commercial 454, test company 457, practices 455 to 463. Everybody needs the same build |
 
 `HatchCover`, `TowHandle`, `LiveMackerel` and `JunkDuck` are drawn when they are in `ShipView.GearNames` and the scene was generated with them. Without them `SkiView` draws simple shapes.
 

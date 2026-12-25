@@ -155,7 +155,7 @@ namespace Minnow.Longline
                 case Act.Thread:return "E  Thread hauler";
                 case Act.StowWeight:return "E  Stow weight";
                 case Act.Ease:return "Snagged     R  Let line out";
-                case Act.Test:return "Brake set     E  Test snag     Line up with the rope";
+                case Act.Test:return "E  Test snag     Shift + X  Unlock cutting     Line up with the rope"; // The test needs the boat along the rope. Cutting always works.
                 case Act.Brake:return "RMB  Brake";
                 case Act.Support:return s.Freeing(s.Current)?$"E  Let {Name(s.Protected)} go":s.Current.Kind==Species.Halibut && s.Steadier==0?"E  Steady halibut":"E  Lift fish aboard";
                 case Act.Unhook:return s.Stage==Stage.Supported?"E  Unhook fish":"E  Take hook aboard";

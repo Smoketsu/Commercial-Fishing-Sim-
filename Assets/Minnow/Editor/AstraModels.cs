@@ -21,6 +21,10 @@ namespace Minnow.Editor
         // screen's height at which the two change places. Those versions differ by about 4 mm, under a pixel there: the mast at 16 m, the windlass at 9 m, the ring at 6 m.
         static readonly Dictionary<string,float> Share=new Dictionary<string,float>{{"HeronHelm",.35f},{"HeronHull",.35f},{"HeronHold",.35f},{"HeronEngine",.35f},{"HeronWheelhouse",.35f},{"HeronGantry",.35f},{"HeronRails",.35f},{"HeronMast",.35f},{"HeronNetGear",.16f},{"HeronWinchPower",.16f},{"HeronRescue",.16f},{"NorthboundCabins",.35f},{"NorthboundHull",.35f},{"NorthboundHouse",.35f},{"NorthboundForedeck",.35f},{"NorthboundDeck",.35f},{"NorthboundRails",.35f},{"NorthboundMast",.35f},{"NorthboundEngine",.35f},{"NorthboundStairs",.35f},{"NorthboundWells",.35f},{"NorthboundColdHold",.35f},{"NorthboundFloors",.35f},{"MinnowMast",.35f},{"MinnowWindlass",.16f},{"MinnowRing",.13f}};
 
+        // Models with words or numbered dials painted on them, besides those named ...Signs or QuaySign... Their colours keep full size on Low graphics.
+        static readonly string[] Words={"IntakePanel","PowerBoard","EngineBoard","BridgeGauges","HeronControls","QuayScale","QuayNameBoard","QuayBoatBoard","CircBox","HeronLine","BeerCan","Cigarette",
+            "BridgeGlow","BridgeOutfit","LooseGear","ShipChartTable","MossBoat","MinnowRing","QuayCrane","HaulerBrake","ShipCrane","CraneStand"};
+
         void OnPreprocessTexture()
         {
             var importer=(TextureImporter)assetImporter;         // settings of the map being imported
@@ -40,6 +44,8 @@ namespace Minnow.Editor
             bool net=assetPath.EndsWith("-Net.png")||assetPath.EndsWith("Signs-Colour.png"); // see-through netting of a far version, or lettering
             importer.alphaSource=mask || net?TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
             importer.alphaIsTransparency=net;
+            importer.ignoreMipmapLimit=assetPath.EndsWith("-Colour.png") && (assetPath.Contains("Signs/") || assetPath.Contains("/QuaySign") ||
+                System.Array.Exists(Words,n=>assetPath.StartsWith(Source+n+"/"))); // lettering stays sharp on Low
             importer.maxTextureSize=4096;                        // Unity's own limit of 2048 would blur the largest models
         }
 
@@ -112,6 +118,17 @@ namespace Minnow.Editor
                 }
                 if(Share.TryGetValue(name,out float share))AddSimple(copy,stem,material,share);
                 else if(File.Exists(stem+"-Far.fbx"))AddFar(copy,stem,path,material);
+                if(File.Exists(stem+"-Net.fbx"))                 // loose netting that belongs to the model at every distance
+                {
+                    var loose=(GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(stem+"-Net.fbx"));
+                    loose.name="Net";
+                    loose.transform.SetParent(copy.transform,false);
+                    foreach(var part in loose.GetComponentsInChildren<Renderer>())
+                    {
+                        part.sharedMaterial=Netting(stem,path);
+                        part.shadowCastingMode=ShadowCastingMode.Off; // its clear parts would cast a solid shadow
+                    }
+                }
                 PrefabUtility.SaveAsPrefabAsset(copy,Output+"/"+name+".prefab");
                 Object.DestroyImmediate(copy);
                 made++;
@@ -163,11 +180,8 @@ namespace Minnow.Editor
             levels.RecalculateBounds();
         }
 
-        /// <summary>
-        /// Adds a simple version that Unity shows from far away. copy: model being built. stem: start of its file names.
-        /// path: its material file. material: its material, which the far frame shares.
-        /// </summary>
-        static void AddFar(GameObject copy,string stem,string path,Material material)
+        /// <summary>Makes or refreshes the see-through material of a model's netting. stem: start of its file names. path: its own material file.</summary>
+        static Material Netting(string stem,string path)
         {
             string netPath=path.Replace(".mat","-Net.mat");      // material asset for the netting
             var net=AssetDatabase.LoadAssetAtPath<Material>(netPath);
@@ -185,7 +199,16 @@ namespace Minnow.Editor
             net.renderQueue=3000;
             HDMaterial.ValidateMaterial(net);
             EditorUtility.SetDirty(net);
+            return net;
+        }
 
+        /// <summary>
+        /// Adds a simple version that Unity shows from far away. copy: model being built. stem: start of its file names.
+        /// path: its material file. material: its material, which the far frame shares.
+        /// </summary>
+        static void AddFar(GameObject copy,string stem,string path,Material material)
+        {
+            var net=Netting(stem,path);                          // see-through material of the netting
             var near=copy.GetComponentsInChildren<Renderer>();   // the detailed model
             var far=(GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(stem+"-Far.fbx")); // the simple one
             far.transform.SetParent(copy.transform,false);

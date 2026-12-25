@@ -72,7 +72,7 @@ namespace Minnow
             new Block(name,(l+r)/2,(low+high)/2,(a+b)/2-Mid,r-l,high-low,b-a);
         // Only thrown things and people in the air meet these. Walking uses the map.
         static Block[] Build()=>new[]{
-            Slab("Deck plate",-4.5f,4.5f,.05f,32,-.3f,-.03f),    // Nobody reaches through the deck into the hold.
+            Slab("Deck plate",-4.5f,4.5f,.05f,26.4f,-.3f,-.03f),  // Nobody reaches through the deck into the hold. Under the foredeck the forecastle blocks go as deep.
             Slab("Port rail",-4.7f,-4.45f,0,26,0,Rail),
             Slab("Starboard rail aft",4.45f,4.7f,0,18.6f,0,Rail),
             Slab("Starboard rail forward",4.45f,4.7f,21.4f,26,0,Rail),
@@ -95,9 +95,23 @@ namespace Minnow
             Slab("Hauler mast",4.16f,4.36f,18.08f,18.28f,0,3.3f),
             Slab("Davit",4.1f,5.1f,18.5f,19.7f,0,3.3f),
             Slab("Intake hatch",1.75f,3.8f,22,24.8f,0,1.2f),
-            Slab("Forecastle aft",-4.4f,4.4f,26.4f,30,0,Fore),
-            Slab("Forecastle middle",-3.4f,3.4f,30,32,0,Fore),
-            Slab("Forecastle stem",-1.8f,1.8f,32,33.4f,0,Fore)
+            Slab("Forecastle aft",-4.4f,4.4f,26.4f,30,-.3f,Fore),
+            Slab("Forecastle middle",-3.4f,3.4f,30,32,-.3f,Fore),
+            Slab("Forecastle stem",-1.8f,1.8f,32,33.4f,-.3f,Fore),
+            // On the foredeck, in the sizes of NorthboundForedeck. Fittings below keeps walkers off the same things.
+            Slab("Life raft port",-3.6f,-2.73f,27.7f,28.91f,Fore,3.28f),
+            Slab("Life raft starboard",2.73f,3.6f,27.7f,28.91f,Fore,3.28f),
+            Slab("Foredeck locker",-3.73f,-2.37f,29.34f,30.09f,Fore,3.18f),
+            Slab("Foredeck hatch",-.71f,.63f,31.46f,32.67f,Fore,2.7f),
+            Slab("Windlass",0,2,27.45f,28.85f,Fore,3.35f),
+            Slab("Chain stopper port",-.02f,.43f,28.9f,30.05f,Fore,3.05f),
+            Slab("Chain stopper starboard",1.63f,2.08f,28.9f,30.05f,Fore,3.05f),
+            Slab("Bitts port aft",-1.61f,-1.19f,30.22f,30.68f,Fore,2.92f),
+            Slab("Bitts starboard aft",1.19f,1.61f,30.22f,30.68f,Fore,2.92f),
+            Slab("Bitts port forward",-1.61f,-1.19f,32.08f,32.54f,Fore,2.92f),
+            Slab("Bitts starboard forward",1.19f,1.61f,32.08f,32.54f,Fore,2.92f),
+            Slab("Foredeck rail port",-4.4f,-3.54f,26.47f,26.55f,Fore,3.31f), // Across the back edge, on both sides of the ladder. As deep as the posts' feet, or a tote finds rest behind it.
+            Slab("Foredeck rail starboard",-2.44f,4.4f,26.47f,26.55f,Fore,3.31f)
         };
         public static V Spawn(int slot)=>At(slot%2==0?-.7f:.7f,0,10.65f)+V.UnitX*((slot/2-1)*.62f*(slot%2==0?1:-1));
 
@@ -125,7 +139,8 @@ namespace Minnow
             {-3.8f,-1.9f,29.1f,30.25f},                          // Locker.
             {-.9f,.85f,31.25f,32.9f},                            // Hatch.
             {-.15f,.95f,28.9f,30.05f},{1.05f,2.25f,28.9f,30.05f}, // Chain stoppers.
-            {-1.6f,-1.05f,26.65f,27.4f},{-1.6f,-1.05f,28.6f,29.35f} // Feet of the mast's braces.
+            {-1.6f,-1.05f,26.65f,27.4f},{-1.6f,-1.05f,28.6f,29.35f}, // Feet of the mast's braces.
+            {-4.6f,-3.29f,26.2f,26.77f},{-2.69f,4.6f,26.2f,26.77f} // Rail across the back edge. The ladder stays open.
         };
         // The deck at or below the feet, or NaN where nobody can stand. Someone falling past the edge of a hatch does
         // not see the deck underneath: they must come within a step of it first.
@@ -203,7 +218,9 @@ namespace Minnow
             for(int n=0;n<NorthboundMap.Layers;n++)if(map[(n*NorthboundMap.Long+i)*NorthboundMap.Wide+j]==NorthboundMap.Ramp+k)return true;
             return false;
         }
-        public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
+        public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(p.Y<2?Side(p.Z):Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
+        // Half width of the main deck and what is under it, to the outside of the three forecastle blocks. The foredeck reaches farther out, over the sea.
+        static float Side(float z)=>z<26.4f-Mid?Width/2:z<30-Mid?4.4f:z<32-Mid?3.4f:1.8f;
         public static bool InHold(V p)=>p.Y<-.2f && MathF.Abs(p.X)<3.6f && p.Z>1-Mid && p.Z<31-Mid;
         public static bool Indoors(V p)=>InHold(p) || House(p) || Bow(p) && p.Y<1.9f;
         // Is an eye at p inside a closed room above the main deck: the house, her bridge or the forecastle?

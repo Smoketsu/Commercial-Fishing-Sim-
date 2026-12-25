@@ -133,12 +133,11 @@ namespace Minnow
             if(net.IsHost && company==null && kit!=null && k.deleteKey.wasPressedThisFrame)
             {
                 kit.SwitchedOff=!kit.SwitchedOff;lineChanged=true;
-                status=kit.SwitchedOff?"Hauler power off":"Hauler power on";
                 return true;
             }
             bool atRail=Set.InReach(self.Pos,LineRig.Control);
             // The stop works with full hands, as any crew member may need it.
-            if(atRail && k.xKey.wasPressedThisFrame && !k.leftShiftKey.isPressed && !s.Estop && !latest.Fishing.Busy(Me))
+            if(atRail && k.xKey.wasPressedThisFrame && !k.shiftKey.isPressed && !s.Estop && !latest.Fishing.Busy(Me))
             {
                 SendLine(s,seat,Act.Emergency);return true;
             }
@@ -191,17 +190,17 @@ namespace Minnow
             if(mouse.rightButton.wasPressedThisFrame){SendLine(s,seat,Act.Brake);return true;}
             if(mouse.leftButton.wasPressedThisFrame && (next==Act.Run || next==Act.Slow || s.Driver==seat))
             {
-                SendLine(s,seat,k.leftShiftKey.isPressed?Act.Slow:Act.Run);return true;
+                SendLine(s,seat,k.shiftKey.isPressed?Act.Slow:Act.Run);return true;
             }
             if(k.rKey.wasPressedThisFrame && s.Stage==Stage.Haul){SendLine(s,seat,Act.Ease);return true;}
-            if(k.xKey.wasPressedThisFrame && k.leftShiftKey.isPressed && !s.Estop && s.Drive==Drive.Brake && s.Stage!=Stage.Done)
+            if(k.xKey.wasPressedThisFrame && k.shiftKey.isPressed && !s.Estop && s.Drive==Drive.Brake && s.Stage!=Stage.Done)
             {
                 cutUntil=Time.unscaledTime+3;SendLine(s,seat,Act.Inspect);return true;
             }
             if(k.zKey.wasPressedThisFrame && Time.unscaledTime<cutUntil)
             {
                 cutUntil=0;
-                SendLine(s,seat,k.leftCtrlKey.isPressed?Act.Abandon:k.leftShiftKey.isPressed?Act.CutMain:Act.CutLeader);
+                SendLine(s,seat,k.leftCtrlKey.isPressed?Act.Abandon:k.shiftKey.isPressed?Act.CutMain:Act.CutLeader);
                 return true;
             }
             return s.Driver==seat;

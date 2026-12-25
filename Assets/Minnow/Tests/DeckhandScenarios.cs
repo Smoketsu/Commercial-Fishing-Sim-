@@ -169,6 +169,11 @@ namespace Minnow
             for(int patch=first;patch<b.W.Grounds.Groups.Length && b.W.Ship.Booked<7 && b.Tick<48000;patch++)
             {
                 var mud=b.W.Grounds.Groups[patch].Center;V at=mud-V.UnitZ*70;float speed=0;
+                if(patch==first)                 // Too fast for the winch: the deckhand says so and waits.
+                {
+                    b.Hull=Hull(at,2);b.Until(()=>b.Hand.Doing.StartsWith("Slow down"),3000,"asks to slow down");
+                    b.Run(500);Check(trawl.Shrimping && plant.NetPhase==0 && b.Hand.Doing=="Slow down to shoot the net","shoots at speed: "+b.Hand.Doing);
+                }
                 b.Hull=HandBoat.Still(at);b.Until(()=>trawl.Shrimping && plant.NetPhase==2,6000,"net in the water");
                 while(at.Z<mud.Z+55)
                 {
@@ -186,6 +191,11 @@ namespace Minnow
         static void SoloCrab()=>OnNorthbound(()=>
         {
             var b=new HandBoat();var ship=b.W.Crab;var ground=CrabGround.All[1].Point;
+            var slow=HandBoat.Still(ground);b.Hull=new Frame(slow.Origin,slow.Rotation,new V(0,0,2),V.Zero,slow.Origin); // Too fast for a pot.
+            b.Run(500);Check(b.Hand.Doing=="Slow down to set a pot" && ship.Pots.All(p=>p.State==CrabPotState.Aboard),"asks to slow down: "+b.Hand.Doing);
+            // One pot is down and the boat stays beside it: there is room for more, so it asks to move on.
+            b.Hull=HandBoat.Still(ground-V.UnitZ*24);b.Until(()=>ship.Rail<0 && ship.Pots.Any(p=>p.State==CrabPotState.Down),6000,"a pot goes down");
+            b.Run(100);Check(ship.Hooks(b.Hull) && b.Hand.Doing=="Move on for the next pot","asks to move on: "+b.Hand.Doing);
             for(int t=0;t<39000 && ship.Live.Count(x=>x.Latched)<4;t++)
             {
                 if(t%100==0 && ship.Rail<0 && ship.Table==0)

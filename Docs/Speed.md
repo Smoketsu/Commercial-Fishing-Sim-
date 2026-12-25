@@ -36,13 +36,63 @@ None of 1,500 heights in calm, swell or storm was more than 1 cm apart, and no s
 | `Slow` | same | Use HDRP's ordinary search |
 | `target`, `start` | same | The place asked for, and where the search begins, world metres |
 | `found`, `normal` | same | The point on the water, and its slope |
-| `candidate`, `direction` | same | The undisturbed point it came from, and the way of the last step |
+| `candidate`, `direction` | same | The undisturbed point it came from, and the way the water's current runs there |
 | `error`, `steps` | same | How far off the answer is in metres, and the steps taken |
-| `sea` | in `Find` | The waves of this moment, as HDRP last read them back from the graphics card |
+| `sea` | in `Find` | The waves of this moment, read back from the graphics card, or worked out on the processor, as HDRP is set |
 | `searcher` | `Runtime/Ocean.cs` | The one `WaterSearch` in use |
 | `SlowSearch` | `Runtime/Ocean.cs` | Switches to the old search, for comparing |
 
 The job does not report a failed search. It leaves the found point at exactly zero then, so `Find` asks HDRP's ordinary search, which does report it.
+
+## Arriving at Needle Sound
+
+The shapes of Needle Sound take seconds to work out. That happens on other threads and starts when a contract there is on the desk. A crew that got there sooner made the game stand still until the shapes were ready: 4.30 s and 4.19 s in two runs on the home PC. That happens when a contract is signed at once, when a company resumes at sea there, and when a guest joins there.
+
+Now the game does not wait for them. If the shapes are not ready, the invisible walls that stop hulls and swimmers stand at once, and the scenery follows a little each frame. So such a crew sees open sea for a few seconds. A crew that arrives later finds the whole coast there, as before.
+
+The work itself is shorter too, because three steps of it now use every core. In Mono on a cloud machine with four cores it went from about 1.9 s to 1.45 s, and all 808 pieces came out exactly the same. 
+
+Measured on December 25, 2026 with a host and two guests in three windows on the home PC, development build, 1280x720, High, at most 60 frames a second. The script's own pictures cost about .1 s each, and the old way was not measured like this.
+
+| | Longest frame, host | Longest frame, guests | Scenery complete after arrival |
+| --- | --- | --- | --- |
+| Contract signed at once | .46 s | .32 and .25 s | 2.9 s host, 2.4 s guests |
+| After a minute at the desk | .26 s | .30 and .25 s | at once |
+| A guest who joins there | | .37 and .46 s in two runs | 3.0 s |
+
+A boat steered straight at the pier after a late arrival was stopped there half a second before the scenery was complete.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `drawing` | `Runtime/NeedleView.cs` | The shapes being worked out, before a coast has taken them |
+| `shapes` | same | The same, once this coast has taken them |
+| `steps` | same | What is left to build, one mesh for each step |
+| `Built` | same | All the scenery is there |
+| `Slice` | same | How long a frame goes on starting steps of a late coast, .004 s. A single step can take longer |
+| `early` | in `Visit` | The shapes were ready, so the coast is built whole |
+| `surfaces` | same | The coast's materials, kept for a second try |
+| `again`, `Pause` | same | If late scenery fails, the walls stay and it is tried again after 5 s. If it fails although the shapes were ready, the walls go too until the next try |
+| `looks` | `Core/NeedleArt.cs`, `TuffDraw` | Mineral, normals and texture places of each rock face, worked out side by side before the faces are added in order |
+
+In a development build the log says `[NEEDLE] built the coast in ... s`, or `[NEEDLE] shapes not ready, built only the walls in ... s` and later `[NEEDLE] the late scenery is complete`. `TestMenuSmoke.SailsToNeedleSound` signs at once, so it usually takes the late way.
+
+## Hosting a company
+
+The game stood still for about 0.7 s when a company was hosted: 715 to 842 ms in the editor and 723 to 1,193 ms in a Windows build on the home PC, December 25, 2026. With the Blue Heron built beforehand the longest frame was 37 to 53 ms. She lies at the quay in every company, and building her meant unpacking 480,726 corners and a picture of 4096 by 4096 pixels.
+
+Now her shapes are read on another thread from the moment the scene starts. Her picture is saved as an ordinary compressed one when Sea Trial is generated, so Unity loads it with the scene. The parts of the bundle that detailed models replace are read but get no mesh. **Generate Sea Trial again**, or the picture is still unpacked while the game waits. A crew that hosts within a second or so of the start still waits for the rest of the reading.
+
+By the numbers of the formats, the picture takes about 22 MB on the graphics card instead of 89 MB, and makes the build up to 22 MB bigger. What the change saves in time has not been measured in Unity yet.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `HeronBundle` | `Runtime/Heron/HeronBundle.cs` | The model read out of `BlueHeron.bytes`. Its `Part`s are groups of triangles, `Swatches` the plain colours, `Skin` the picture as a JPEG |
+| `Points`, `Normals`, `Uv`, `Triangles`, `Offset` | `HeronBundle.Part` | Shapes of one group, and where it sits |
+| `Plain`, `Lit` | same | The triangles of the helm and the navigation displays, split into those that stay dark and those that glow |
+| `heronShapes` | `Runtime/ShipView.cs` | The reading, from the start of the scene until she is built |
+| `heronSkin` | same | Her picture as an asset. Empty in a scene generated before there was one |
+| `atlas` | `Runtime/Heron/HeronView.cs` | The picture unpacked from the bundle, when there is no asset, as in the Blue Heron practice scene |
+| `Skin(model)` | `Editor/Heron/HeronBuilder.cs` | Saves the picture as `MinnowGenerated/BlueHeronSkin.jpg`. `model`: the bundle |
 
 ## Tests
 
@@ -50,4 +100,5 @@ In Unity, Play Mode, with a visible Game view and nothing else running. Generate
 
 - `SpeedSmoke.QuickSearchFindsTheSameSea` compares 1,500 heights in calm, swell and storm, and logs the time of each search.
 - `SpeedSmoke.SpeedUnderWay` logs frame times under way with the old and the new search in turn. About a minute.
+- `SpeedSmoke.BlueHeronIsReadyForACompany` builds her after three seconds in the menu and logs the time.
 - `SpeedSmoke.WhatIsDrawn` lists the shapes with the most triangles and parts on each boat, and the memory that pictures take. Run it by name.

@@ -28,6 +28,7 @@ namespace Minnow
         // Finds them the slow way, for comparing the two.
         public bool SlowSearch {get=>searcher.Slow;set=>searcher.Slow=value;}
         void OnDisable()=>searcher.Dispose();
+        void OnDestroy()=>searcher.Dispose(); // A search while switched off makes the memory again.
         public int DisplayUnavailable {get;private set;}
         public int DisplayRejected=>DisplayMisses-DisplayUnavailable;
         public int Spikes {get;private set;}
@@ -200,6 +201,8 @@ namespace Minnow
         Exposure lens;
         float clearEV;
         public float CameraEV=>lens?lens.fixedExposure.value:float.NaN;
+        // Share of its strength that a lamp in a closed room needs to look the same as in clear weather. 1 then, and .23 in full rain, when the camera has opened up for the dark sea.
+        public float RoomLight=>lens?Mathf.Pow(2,lens.fixedExposure.value-clearEV):1;
         public bool LegacyStormPresentation {get;private set;}
         #if UNITY_EDITOR
         public void CompareStormPresentation(bool legacy)

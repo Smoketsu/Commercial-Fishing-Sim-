@@ -38,6 +38,10 @@ Her bridge has five other models of its own. `BridgeLining` is the panelling, ce
 
 `LooseGear` holds the small things that slide and fall in a storm: four mugs, their coffee, a plate, a fork, a knife, a flask and a pencil, each a separate part, and the logbook as the model itself. `loose` makes one part. Its size must match its `Kind` in `LooseProps.cs`, which also says where each copy stands. Do not add mugs or plates to the other models: they could not move. See [Docs/Loose-Props.md](../../Docs/Loose-Props.md).
 
+What the harbor workers use: `QuayFairlead` (the roller Mac hauls over) and `QuayBoxFull` (Sol's iced herring) stand in `InletArt.Crew.cs`. Bell Bank's yard gear (`FishTub…`, `DunnageBed`, `PalletPile`, `HoseCoil`, `YardLight`, `WallLight`, `BellCrane`, `BellSteps`, `BellSpout`) stands where `BellBuilder.Yard` puts it. `BellPort` still draws the glowing glass of the lamps, so keep the housings where they are. `FishTubSling` hangs on the crane and `BellYard` moves it; `BellCrane`'s wire must end above it. `tub`, `fish` and `icebed` make more of the same.
+
+`rope.py` makes `LaidRope`, the repeating rope surface that `RopeTube.cs` wraps round ropes that move: Mac's line, the boat's mooring lines and her anchor rope.
+
 Letters, bands, stripes and dial marks are always flat paint in the texture, never shapes. Use `words` for letters, `striped` for level bands, and `hazard` and `dialface` as patterns for anything else.
 
 Shapes use Unity's axes: x east toward the water, y up, z north. The comment under each function says where its origin is.

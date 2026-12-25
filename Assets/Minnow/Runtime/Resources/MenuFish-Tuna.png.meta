@@ -9,6 +9,7 @@ TextureImporter:
     enableMipMap: 1
     sRGBTexture: 1
   isReadable: 0
+  ignoreMipmapLimit: 1
   textureType: 2
   textureShape: 1
   maxTextureSize: 512

@@ -123,7 +123,8 @@ namespace Minnow
                 ocean.CompareStormPresentation(before);
                 ocean.Follow(18,true);
                 for(int warm=0;warm<20;warm++)yield return null;
-                trial.StartStormTake(before,new V(0,0,150),run<2?-axis:axis);
+                // "Ahead" sails toward the coast, about 103 m in a take. From 60 m farther out she stays in deep water.
+                trial.StartStormTake(before,new V(0,0,150)+(run<2?60*axis:V.Zero),run<2?-axis:axis);
                 Assert.That(ocean.EncounterEnabled && boat.seaSettings && !boat.StockDrive,Is.True);
                 Assert.That(ocean.CameraEV,Is.EqualTo(before?12.6f:10.5f).Within(.02f));
                 int hits=0,shots=0,first=trial.Latest.Tick;

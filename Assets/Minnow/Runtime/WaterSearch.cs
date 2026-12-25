@@ -15,7 +15,7 @@ namespace Minnow
     {
         public bool Slow;                       // Use HDRP's ordinary search, for comparing the two.
         NativeArray<float3> target,start;       // One place each, world metres: where the height is wanted, and where the search begins.
-        NativeArray<float3> found,normal,candidate,direction; // The answer: the point on the water, its slope, the undisturbed point it came from, and the last step's way.
+        NativeArray<float3> found,normal,candidate,direction; // The answer: the point on the water, its slope, the undisturbed point it came from, and the water's current there.
         NativeArray<float> error;               // How far off the answer is, metres.
         NativeArray<int> steps;                 // Steps the search took.
 
@@ -25,7 +25,7 @@ namespace Minnow
         /// <param name="hit">The answer. Only good when this returns true.</param>
         public bool Find(WaterSurface water,WaterSearchParameters query,out WaterSearchResult hit)
         {
-            var sea=default(WaterSimSearchData); // The waves of this moment, as HDRP last read them back from the graphics card.
+            var sea=default(WaterSimSearchData); // The waves of this moment, read back from the graphics card, or worked out on the processor, as HDRP is set.
             if(Slow || !water.FillWaterSearchData(ref sea))return water.ProjectPointOnWaterSurface(query,out hit);
             if(!target.IsCreated)Create();
             target[0]=query.targetPositionWS;start[0]=query.startPositionWS;

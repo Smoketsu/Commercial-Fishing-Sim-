@@ -141,6 +141,41 @@ namespace Minnow
                 Check(p.Y>=-1 || body.Pos.Y<.11f, // Up an open stair to the main deck at most. The sill of the forecastle door, beside the bow stair, is .1 high.
                     "nobody flies up through the deck from "+p+" to "+body.Pos);
             }
+            // The rail across the foredeck's back edge stops whoever walks or runs at it, and whoever jumps when already against it. A leap on the
+            // way there clears its .9 m, or the ladder in its gap, and ends on the working deck. leap: tick of the jump, or -1 for none.
+            for(float x=-4;x<4.2f;x+=.1f)foreach(bool run in new[]{false,true})foreach(int leap in new[]{-1,0,1,2,3,40})
+            {
+                var walker=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,NorthboundHull.Fore,27.2f-NorthboundHull.Mid)};
+                if(Deck.Blocked(walker.Pos,1.78f,0))continue;
+                for(int t=0;t<150;t++)Motor.Step(ref walker,new Command{Z=-1,Keys=(run?Buttons.Sprint:0)|(t==leap?Buttons.Jump:0)},still,still,sea,0);
+                var end=walker.Mode==Mode.Air || walker.Mode==Mode.Swim?still.Local(walker.Pos):walker.Pos;
+                bool over=leap>=0 && (leap<4 || MathF.Abs(x+3)<.5f) && MathF.Abs(end.Y)<.01f && end.Z<26.4f-NorthboundHull.Mid; // Leapt it and landed.
+                Check(walker.Mode!=Mode.Air && walker.Mode!=Mode.Swim && (end.Y>2 || over),"foredeck rail at "+x+(run?" running":" walking")+", jump on tick "+leap+", ends at "+end+" "+walker.Mode);
+            }
+            // Over the edge of the foredeck, on a ship that lies still, level or heeled. Rounding between world and deck used to hold a few of them on the edge for good.
+            var drops=new Random(5);                 // Its own numbers, so that the totes below keep theirs.
+            float Any(float lo,float hi)=>lo+(hi-lo)*(float)drops.NextDouble();
+            foreach(var at in new[]{V.Zero,new V(900,0,700)})foreach(float heel in new[]{0f,8f,-10f})for(int n=0;n<3000;n++)
+            {
+                var lean=new Frame(at+V.UnitY*NorthboundHull.Float,Quaternion.CreateFromAxisAngle(V.UnitZ,heel*MathF.PI/180),V.Zero,V.Zero,at+V.UnitY*NorthboundHull.Float); // heel: degrees.
+                int side=n%2*2-1;                                                                                     // -1 port, 1 starboard.
+                float z=Any(9.6f,16),edge=MathF.Min(NorthboundHull.Width/2,NorthboundHull.HalfBeam(z)-.3f);
+                var p=new V(side*(edge+Any(.02f,.37f)),NorthboundHull.Fore+Any(.01f,.6f),z);                      // Feet, just past the edge.
+                if(Deck.Blocked(p,1.78f,0))continue;
+                var body=new Sailor{Id=1,Mode=Mode.Air,Thrown=(byte)(n%3==0?1:0),Pos=lean.World(p),Velocity=lean.Direction(new V(side*Any(0,1.5f),0,Any(-.5f,.5f)))};
+                for(int t=0;t<500 && body.Mode==Mode.Air;t++)Motor.Step(ref body,default,lean,lean,sea,0);
+                Check(body.Mode!=Mode.Air,"hangs beside the foredeck from "+p+" heel "+heel+" at "+lean.Local(body.Pos));
+                Check(body.Mode==Mode.Swim || body.Pos.Y>2 || body.Pos.Z<26.4f-NorthboundHull.Mid,"pulled into the forecastle from "+p+" heel "+heel+" to "+body.Pos);
+            }
+            // Inside two things at once, the port rail and the forecastle: only a diagonal is open.
+            var wedge=new V(150,NorthboundHull.Float,255.00001526f);var held=new Frame(wedge,Quaternion.Identity,V.Zero,V.Zero,wedge);
+            var stuck=new Sailor{Id=1,Mode=Mode.Air,Pos=new V(145.31875610f,1.86f,264.28125f),Velocity=new V(3.1242f,-1,-3.1235f)};
+            for(int t=0;t<500 && stuck.Mode==Mode.Air;t++)Motor.Step(ref stuck,default,held,held,sea,0);
+            Check(stuck.Mode!=Mode.Air,"hangs in the corner of the rail and the forecastle at "+held.Local(stuck.Pos));
+            // A life ring that comes down on the strip under the foredeck's edge goes back to its rack.
+            var thrown=new Watch();thrown.Line.State=RingMode.Flying;thrown.Line.Point=still.World(new V(3.6f,-1.1f,13.5f));
+            thrown.Tick(new Command[6],still,still,sea);
+            Check(thrown.Line.State==RingMode.Rack,"ring floats inside the bow, "+thrown.Line.State);
             for(int n=0;n<2000;n++)
             {
                 var p=floor[dice.Next(floor.Count)]+V.UnitY*1.2f;
@@ -149,6 +184,14 @@ namespace Minnow
                 for(int t=0;t<1500 && tote.Mode==ToteMode.Flight;t++)tote.Step(still,still,sea,0);
                 Check(tote.Mode!=ToteMode.Flight,"tote keeps bouncing from "+p+" at "+still.Local(tote.Point));
             }
+        });
+
+        // Can anybody pick up the tote that lies on deck? floor: every place to stand.
+        static bool Reachable(List<V> floor,Tote tote)=>floor.Any(p=>
+        {
+            var d=tote.Point-p; // From the picker's feet to the tote.
+            if(d.Y<0 || d.Y>2.1f || d.X*d.X+d.Z*d.Z>1.6f*1.6f)return false;
+            return tote.CanTake(new Sailor{Id=1,Mode=Mode.Deck,Pos=p,Yaw=MathF.Atan2(d.X,d.Z)*180/MathF.PI},0,default);
         });
 
         // Lets a tote go from a crew member's hands and follows it until it rests. at: their feet. yaw: where they face, degrees.
@@ -163,13 +206,7 @@ namespace Minnow
             string where=what+" "+at+" yaw "+yaw+" "+act+", now "+(tote.Mode==ToteMode.Deck?tote.Point:still.Local(tote.Point));
             Check(tote.Mode!=ToteMode.Flight,"tote hangs in the air from "+where);
             for(int t=0;t<300 && tote.Mode==ToteMode.Deck;t++)tote.Step(still,still,sea,0);
-            if(tote.Mode==ToteMode.Deck)Check(floor.Any(p=>
-            {
-                var d=tote.Point-p; // From the picker's feet to the tote.
-                if(d.Y<0 || d.Y>2.1f || d.X*d.X+d.Z*d.Z>1.6f*1.6f)return false;
-                s.Pos=p;s.Yaw=MathF.Atan2(d.X,d.Z)*180/MathF.PI;
-                return tote.CanTake(s,0,default);
-            }),"nobody can pick up the tote from "+where);
+            if(tote.Mode==ToteMode.Deck)Check(Reachable(floor,tote),"nobody can pick up the tote from "+where);
             return tote;
         }
 
@@ -187,6 +224,49 @@ namespace Minnow
                 LetGo(floor,new V(1.6f,0,23-NorthboundHull.Mid),yaw,act,"outside the basket hatch");
                 LetGo(floor,new V(3.925f,0,17.9f-NorthboundHull.Mid),yaw,act,"the hauler mast");
                 Check(LetGo(floor,floor.First(p=>MathF.Abs(p.Y)<.01f && p.Z>27-NorthboundHull.Mid),yaw,act,"the forecastle").Mode==ToteMode.Deck,"tote goes through the forecastle's side");
+            }
+            // Thrown from the foredeck. One that slid over the edge used to drop to the main deck's height at once, inside the forecastle, and hang there.
+            var still=Ship(V.Zero);
+            foreach(var feet in floor.Where(p=>MathF.Abs(p.Y-NorthboundHull.Fore)<.01f).Where((p,n)=>n%40==0)) // Every fortieth place to stand there.
+            for(int yaw=0;yaw<360;yaw+=15)foreach(int pitch in new[]{-20,20,60}) // Degrees: up, ahead and down.
+            {
+                var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=feet,Yaw=yaw,Pitch=pitch};
+                var tote=new Tote{Mode=ToteMode.Held,Owner=1,Revision=1,Point=Tote.Hand(s,0)};
+                Check(tote.Request(ToteAction.Throw,1,s,still,0,default),"throws the tote");
+                for(int t=0;t<600 && tote.Mode!=ToteMode.Floating;t++)tote.Step(still,still,sea,0);
+                Check(tote.Mode!=ToteMode.Flight,"tote hangs in the air from "+feet+" yaw "+yaw+" pitch "+pitch+", now "+still.Local(tote.Point));
+                Check(tote.Mode!=ToteMode.Deck || tote.Point.Y<NorthboundHull.Fore || !Deck.Blocked(tote.Point-V.UnitY*(Tote.HalfHeight-.01f),.35f,0,0),"tote ends inside a foredeck fitting at "+tote.Point);
+            }
+            // Dropped along the back of the foredeck's rail: no strip between rail and edge holds a tote that nobody can reach.
+            for(float x=-4;x<4.2f;x+=.4f)for(float z=26.1f;z<26.6f;z+=.002f)
+            {
+                var tote=new Tote{Mode=ToteMode.Flight,Revision=1,Point=still.World(new V(x,NorthboundHull.Fore+Tote.HalfHeight+.05f,z-NorthboundHull.Mid))};
+                for(int t=0;t<300 && tote.Mode==ToteMode.Flight;t++)tote.Step(still,still,sea,0);
+                Check(tote.Mode!=ToteMode.Deck || Reachable(floor,tote),"nobody can reach the tote behind the foredeck's rail, dropped at x "+x+" z "+z+", now "+tote.Point);
+            }
+            // Sliding off the foredeck's edge on a ship that rolls and heaves. Rounding between world and deck must not catch it on the edge.
+            Frame Rolling(float time,float roll,float heel) // Seconds, then degrees: how far she rolls to each side, and about which lean.
+            {
+                const float rad=MathF.PI/180;
+                var at=new V(0,NorthboundHull.Float+.05f*roll*MathF.Sin(1.1f*time),0);
+                return new Frame(at,Quaternion.CreateFromAxisAngle(V.UnitZ,(heel+roll*MathF.Sin(.9f*time))*rad),
+                    new V(0,.055f*roll*MathF.Cos(1.1f*time),0),new V(0,0,.9f*roll*MathF.Cos(.9f*time)*rad),at);
+            }
+            foreach(var (roll,heel) in new[]{(0f,0f),(4f,0f),(12f,0f),(0f,8f),(0f,-10f),(6f,-15f)})for(int n=0;n<200;n++)
+            {
+                int side=n%2*2-1;                                                                 // -1 port, 1 starboard.
+                float z=9.5f+n*.03f,edge=MathF.Min(NorthboundHull.Width/2,NorthboundHull.HalfBeam(z)-.3f); // Along the foredeck, and its edge there.
+                var tote=new Tote{Mode=ToteMode.Deck,Revision=1,Point=new V(side*(edge-.01f),NorthboundHull.Fore+Tote.HalfHeight,z),Velocity=new V(side*(.4f+n%7*.3f),0,0)};
+                var now=Rolling(n,roll,heel);
+                int air=0; // Ticks in the air without a break.
+                for(int t=1;t<900 && tote.Mode!=ToteMode.Floating;t++)
+                {
+                    var next=Rolling(n+t*Motor.Dt,roll,heel);
+                    tote.Step(now,next,sea,0);now=next;
+                    air=tote.Mode==ToteMode.Flight?air+1:0;
+                    Check(air<400,"tote hangs at the foredeck's edge, z "+z+" roll "+roll+" heel "+heel+", now "+now.Local(tote.Point));
+                }
+                Check(tote.Mode!=ToteMode.Deck || Reachable(floor,tote),"nobody can reach the tote that slid off the foredeck, z "+z+" roll "+roll+" heel "+heel+", now "+tote.Point);
             }
         });
 

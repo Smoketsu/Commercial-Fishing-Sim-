@@ -37,8 +37,8 @@ namespace Minnow
             if(!gameObject.activeInHierarchy)return;             // The workers go away with it.
             Hand(0,0,false);Hand(1,0,false);                     // Update brings them back.
         }
-        /// <summary>True for a scene generated before the workers' boots were a part of their own. Its parts are numbered differently.</summary>
-        public bool Outdated=>!System.Array.Exists(parts,p=>p.kind==InletMotion.Joint && p.id==InletMotionSet.Slot(1,InletMotionSet.Joint.Boots));
+        /// <summary>True for a scene generated before Mac's round rope, or before the workers' boots were a part of their own.</summary>
+        public bool Outdated=>!rope || !System.Array.Exists(parts,p=>p.kind==InletMotion.Joint && p.id==InletMotionSet.Slot(1,InletMotionSet.Joint.Boots));
         public bool scenery=true,lowDetail;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         [Header("Local review only • no simulation input")]
@@ -75,13 +75,43 @@ namespace Minnow
         [System.NonSerialized] public CrewCloset closet;     // Crew models for Sol and Mac, set by SeaTrial. Null keeps their simple shapes.
         readonly DockHand[] hands=new DockHand[2];           // Sol and Mac, made the first time the camera is near.
         readonly bool[] modelled=new bool[2];                // Whose crew model is on show.
+        // Folds or beats the wings of a detailed bird. bird: its number, 0 to 7. model: it, with children LeftWing, RightWing and Sitting.
+        void Beat(int bird,Transform model,in InletFrame f)
+        {
+            bool sits=InletMotionSet.Flying(bird,f)<.12f;     // Then the model that rests on its belly with folded wings shows instead of the flying body.
+            model.GetComponent<Renderer>().enabled=!sits;
+            model.Find("Sitting").gameObject.SetActive(sits);
+            for(int side=0;side<2;side++)
+            {
+                var wing=model.Find(side==0?"LeftWing":"RightWing");
+                wing.gameObject.SetActive(!sits);
+                if(sits)continue;
+                var p=motion.Pose(InletMotion.Wing,2*bird+side,default,f);
+                wing.localRotation=p.Rotation.U();wing.localScale=p.Scale.U();
+            }
+        }
+        public Material rope;                                // LaidRope's, set by InletBuilder.
+        RopeTube line;                                       // Mac's rope, made with his crew model.
+        readonly V[] lay=new V[InletMotionSet.RopePoints];   // Where it runs, in his own frame.
+        readonly Vector3[] laid=new Vector3[InletMotionSet.RopePoints]; // The same for Unity.
+        readonly float[] along=new float[InletMotionSet.RopePoints]; // Metres of rope up to each point.
+        void OnDestroy()=>line?.Dispose();
+        // Draws Mac's rope. at: his pivot. t: the shift's clock, seconds.
+        void PoseRope(Transform at,float t)
+        {
+            line??=new RopeTube(at,rope,laid.Length);
+            float paid=motion.Rope(t,lay,along);
+            for(int i=0;i<laid.Length;i++)laid[i]=lay[i].U();
+            line.Draw(laid,paid,along);
+        }
         // Draws worker id as a crew model when the camera is d metres away and they are visible.
         void Hand(int id,float d,bool visible)
         {
             bool near=modelled[id]=closet && visible && DockHand.Close(d,lowDetail,modelled[id]);
             if(near)hands[id]??=DockHand.Hire(transform,closet,id==0?DockHand.Sol:DockHand.Mac);
-            if(hands[id]==null){modelled[id]=false;return;}
-            hands[id].Show(near);
+            if(hands[id]==null)near=modelled[id]=false;
+            hands[id]?.Show(near);
+            if(id==1)line?.Show(near);
         }
         // Moves that model to where the simple shapes would be. at: the worker's own pivot.
         void PoseHand(int id,Transform at)
@@ -93,7 +123,7 @@ namespace Minnow
             hands[id].Take(new DockHand.Pose{Hip=Spot(body.Position),Body=at.rotation*body.Rotation.U(),StandingHip=InletMotionSet.Hip,Feet=at.rotation,
                 LeftFoot=Spot(InletMotionSet.Boot(-1)),RightFoot=Spot(InletMotionSet.Boot(1)),
                 LeftHand=Spot(Get(InletMotionSet.Joint.Glove).Position),RightHand=Spot(Get(InletMotionSet.Joint.Glove,5).Position),
-                LeftHolds=true,RightHolds=true,Look=Dip(head.Rotation)-Dip(body.Rotation)});
+                LeftHolds=true,RightHolds=true,Line=id==1?at.TransformDirection(-.35f,0,.94f):default,Look=Dip(head.Rotation)-Dip(body.Rotation)});
         }
         readonly InletMotionSet motion=new InletMotionSet();
         readonly V[] rescue=new V[7];
@@ -226,7 +256,8 @@ namespace Minnow
                 float d=part.parent<0?Vector3.Distance(eye,position):Vector3.Distance(eye,part.pivot.position);
                 bool visible=p.Visible && d<part.range && !(lowDetail && part.fine);
                 if(part.kind==InletMotion.Worker)Hand(part.id,d,visible);
-                else if(part.kind==InletMotion.Joint && modelled[part.id/(int)InletMotionSet.Joint.Count] && InletMotionSet.Flesh(part.id))visible=false;
+                else if(part.kind==InletMotion.Joint && modelled[part.id/(int)InletMotionSet.Joint.Count] &&
+                    (InletMotionSet.Flesh(part.id) || InletMotionSet.Line(part.id)))visible=false;
                 if(visible && p.Water>=0)
                 {
                     int k=p.Water;
@@ -265,7 +296,12 @@ namespace Minnow
                 if(part.kind==InletMotion.Fixed)continue;
                 t.SetLocalPositionAndRotation(position,p.Rotation.U());
                 t.localScale=p.Scale.U();
-                if(part.kind==InletMotion.Worker && modelled[part.id])PoseHand(part.id,t);
+                if(part.kind==InletMotion.Bird && part.near && part.near.activeSelf)Beat(part.id,part.near.transform.GetChild(0),f);
+                if(part.kind==InletMotion.Worker && modelled[part.id])
+                {
+                    PoseHand(part.id,t);
+                    if(part.id==1)PoseRope(t,f.Shift);
+                }
             }
             bool quiet=cut || reviewing || !connected || f.Return || radio || snap.Risk.Alert || snap.Risk.Water.Alarm || f.Storm;
             if(gulls)gulls.Present(now,eye,ListenerGain,quiet || Night || !underway || age>.32f || snap.RecoveryClock.Active);

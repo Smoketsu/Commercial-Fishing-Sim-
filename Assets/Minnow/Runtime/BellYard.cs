@@ -42,6 +42,7 @@ namespace Minnow
             }
             mesh.uv=uv;mesh.RecalculateNormals();mesh.RecalculateTangents();
         }
+        Transform lifted,trolley; // The tub on the crane and the ice cart, parts of that prefab.
         CrewCloset closet; // Crew models for the workers, or null for the simple ones.
         readonly DockHand[] hands=new DockHand[BellShift.Workers];
         readonly BellShift.Body[] bodies=new BellShift.Body[BellShift.Workers];
@@ -105,7 +106,12 @@ namespace Minnow
         void UpdateShift(V observer)
         {
             bool close=Inlet.Range(observer,Harbor.Berth)<285;
-            if(shiftView.enabled!=close)shiftView.enabled=close;
+            if(shiftView.enabled!=close)
+            {
+                shiftView.enabled=close;
+                if(lifted)lifted.gameObject.SetActive(close); // The tub and the cart go with their wire and worker.
+                if(trolley)trolley.gameObject.SetActive(close);
+            }
             if(close)PoseShift(Time.time-shiftStart);
             else
             {
@@ -117,6 +123,15 @@ namespace Minnow
         {
             float t=elapsed%BellShift.Period;
             cart.position=P(BellShift.Cart(t),306).U()+Vector3.up*1.3f;
+            if(lifted)lifted.localPosition=new Vector3(lifted.localPosition.x,BellShift.Tub+BellShift.Lift(t),lifted.localPosition.z);
+            if(trolley)
+            {
+                var at=trolley.localPosition;
+                float x=BellShift.Cart(t)-225,roll=x-at.x;           // East of the berth, and how far it rolls now, metres.
+                trolley.localPosition=new Vector3(x,at.y,at.z);
+                foreach(Transform part in trolley)
+                    if(part.name.StartsWith("Wheel"))part.Rotate(Vector3.back,roll/BellShift.Wheel*Mathf.Rad2Deg,Space.World);
+            }
             int cycle=(int)(elapsed/BellShift.Period);
             if(cycle!=soundCycle){soundCycle=cycle;if(t<.35f&&ice.clip)ice.Play();}
             BellShift.Sample(t,rig,bodies);

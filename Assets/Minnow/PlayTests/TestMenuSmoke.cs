@@ -57,6 +57,7 @@ namespace Minnow
                 Assert.That(File.Exists(real),Is.False);
                 trial.net.Shutdown();
                 yield return new WaitForSecondsRealtime(1);
+                Assert.That((string)Field("status").GetValue(trial),Is.EqualTo("Disconnected"),"leaving your own game is not a failed join");
 
                 // The same slot name in an ordinary company is a different, untouched company.
                 trial.HostCompany(slot);
@@ -221,6 +222,10 @@ namespace Minnow
                 Assert.That(Region.Now.Id,Is.EqualTo(RegionId.NeedleSound));
                 var coast=GameObject.Find("Needle Sound");
                 Assert.That(coast,Is.Not.Null,"her coast is there");
+                Assert.That(coast.GetComponentsInChildren<MeshCollider>().Length,Is.EqualTo(NeedleSound.Map.Land.Length+NeedleSound.Map.Stacks.Length),"her walls stand");
+                var scenery=coast.GetComponent<NeedleView>(); // May still be on its way, because this crew sailed the moment it could.
+                for(float end=Time.realtimeSinceStartup+30;!scenery.Built && Time.realtimeSinceStartup<end;)yield return null;
+                Assert.That(scenery.Built,Is.True,"her scenery followed");
                 Assert.That(coast.GetComponentsInChildren<Light>().Length,Is.GreaterThan(5),"her quay is lit");
                 var floods=GameObject.Find("Deck floods"); // Both deck lamps of the boat.
                 Assert.That(floods,Is.Not.Null,"deck lights are on from the start");
@@ -387,7 +392,8 @@ namespace Minnow
                 Assert.That(coast,Is.Not.Null,"her coast is there");
                 var kit=Resources.Load<CoastSurfaces>(CoastSurfaces.Folder+RegionId.TheSounding); // Her textures.
                 Assert.That(kit && System.Array.Exists(coast.GetComponentsInChildren<MeshRenderer>(true),r=>r.sharedMaterial==kit.materials[0]),Is.True,"painted. If not, generate Sea Trial again");
-                Assert.That(System.Array.Exists(coast.GetComponentsInChildren<Transform>(true),t=>t.name=="OilDrums"),Is.True,"her detailed models are there");
+                var models=coast.transform.Find("Scenery/Detailed models"); // The copy on show.
+                Assert.That(models && models.gameObject.activeInHierarchy && SoundingView.Whole(models.gameObject),Is.True,"her detailed models are there. If not, generate Sea Trial again");
                 Assert.That(Camera.main.farClipPlane,Is.EqualTo(SoundingView.Sight),"the mountains are in sight");
                 Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the dock");
                 var arm=ChartedWater.P(560,420); // Open water beside the outer rock arm.

@@ -17,6 +17,7 @@ namespace Minnow
             Check(low.Scale<middle.Scale && middle.Scale<high.Scale && high.Scale==100,"picture size");
             Check(low.Scale>=50,"below half size the upscaler smears"); // Also the project's lowest size, TrialBuilder.EnableWater.
             Check(low.ShadowLayers<middle.ShadowLayers && low.ShadowReach<middle.ShadowReach && middle.ShadowReach<high.ShadowReach,"shadows");
+            Check(low.Halved==1 && middle.Halved==0 && high.Halved==0,"only Low has smaller pictures on its models");
             Check(!low.Polish && middle.Polish && high.Polish,"only Low goes without the finish");
         }
     }

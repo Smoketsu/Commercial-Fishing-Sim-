@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 namespace Minnow
@@ -19,8 +20,10 @@ namespace Minnow
         public Transform gear;                                   // Hidden holder of the detailed models that the net, line, catch and trawl views copy.
         [Header("Blue Heron")]
         public TextAsset heronMesh;                              // The B3 model bundle.
+        public Texture2D heronSkin;                              // Her wear and decals. Null in older scenes, which unpack them from the bundle.
         public Material heronPaint,heronGlass,heronDials;        // Same materials as the Blue Heron practice scene.
         public GameObject dryHold,dryView;                       // Sheets that hide the sea: over the hold, and across the camera below deck.
+        Task<Minnow.Heron.HeronBundle> heronShapes;              // Her model, being read on another thread since the menu. Null once she is built.
         Minnow.Heron.HeronView heron;                            // Built the first time she sails. Kept until the scene ends.
         [Header("Northbound")]
         public GameObject northbound;                            // Ship prefab from NorthboundWalkBuilder. Null when her model was never generated.
@@ -37,7 +40,7 @@ namespace Minnow
             "NorthboundHull","NorthboundHullSigns","NorthboundHouse","NorthboundForedeck","NorthboundDeck","NorthboundFloors","NorthboundRails","NorthboundMast","NorthboundEngine","NorthboundStairs","NorthboundWells","NorthboundColdHold","NorthboundSigns",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
-            "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump","CatchBucket","TunaRod","Gaff","TailRope","JonahCrab","JonahCrabFar","JonahCrabEggs",
+            "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump","CatchBucket","TunaRod","Gaff","TailRope","JonahCrab","JonahCrabFar","JonahCrabEggs","TunaHarpoon",
             "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
             "HeronHull","HeronHullSigns","HeronHold","HeronEngine","HeronSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm","HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
@@ -46,7 +49,7 @@ namespace Minnow
             "TuftedPuffin","TuftedPuffinFar","HornedPuffin","HornedPuffinFar","GlaucousWingedGull","GlaucousWingedGullFar","Kittiwake","KittiwakeFar","BlackBackedGull","BlackBackedGullFar","DoubleCrestedCormorant","PelagicCormorant",
             "LongTailedDuck","BlackScoter","Murre","KittlitzsMurrelet","DoubleCrestedCormorantFar","PelagicCormorantFar","LongTailedDuckFar","BlackScoterFar","MurreFar","KittlitzsMurreletFar","EmperorGoose","EmperorGooseFar",
             "Fulmar","FulmarFar","ManxShearwater","ManxShearwaterFar","Harlequin","HarlequinFar","Razorbill","RazorbillFar","BlackGuillemot","BlackGuillemotFar","GreatSkua","GreatSkuaFar",
-            "CrestedAuklet","CrestedAukletFar"};
+            "CrestedAuklet","CrestedAukletFar","StellersEider","StellersEiderFar","MarbledMurrelet","MarbledMurreletFar","PigeonGuillemot","PigeonGuillemotFar"};
         // Names of the models this scene lacks, or null when it has them all. A scene generated before a model was added lacks it.
         public string MissingGear()
         {
@@ -82,8 +85,9 @@ namespace Minnow
         {
             if(heron!=null)return;
             bool detailed=MissingGear()==null;                   // An older scene lacks some models, so her plain fittings stay.
-            heron=new Minnow.Heron.HeronView(null,heronMesh,heronPaint,heronGlass,heronDials,hull,detailed);
+            heron=new Minnow.Heron.HeronView(null,heronShapes.Result,heronSkin,heronPaint,heronGlass,heronDials,hull,detailed);
             heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;heron.Fish=Sights;
+            heronShapes=null;
             if(detailed)Minnow.Heron.HeronFit.Place(AddGear,heron.Deck);
             heron.Deck.parent.gameObject.SetActive(false);       // Fit or Display places her first, then shows her.
             KeepLamp();
@@ -208,6 +212,7 @@ namespace Minnow
             if(crabber==null)return;
             if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
             crabber.Openings.SetActive(below); // That sheet hides the sea in the whole view. These bring it back in her doors and windows.
+            crabber.Dim(sea.RoomLight);
             crabber.Show(deck,smooth,world,self,me,sea,seat,hand);
         }
         readonly LooseView[] loose=new LooseView[3];             // Things that slide and fall, by Deck.Boat. Made on first use. The Blue Heron's place stays empty.
@@ -286,6 +291,7 @@ namespace Minnow
         {
             if(helmSpot)Destroy(helmSpot.gameObject);
             ClearFloods();
+            foreach(var tube in tubes.Values)tube.Dispose();
             heron?.Dispose();
             crabber?.Dispose();
             foreach(var set in loose)set?.Dispose();
@@ -301,28 +307,85 @@ namespace Minnow
                 rope.gameObject.SetActive(tied);
                 if(!tied) continue;
                 int end=i==0 ? -1:1;
-                var post=Harbor.Berth.U()+new Vector3(-11.77f,1,port && end<0?-5.02f:end*14);
+                bool gangway=port && end<0;          // Then the stern line goes to a mooring post. The others go to the bollards.
+                // at: middle of the loop, metres from the berth. eye: the loop's radius, the bollard's own there plus half the rope.
+                var (at,eye)=gangway?(new Vector3(-11.76f,1.16f,-5.02f),.232f):Region.Now.Id switch
+                {
+                    RegionId.IceStrait=>(new Vector3(-12.44f,.99f,end*12.4f),.152f),   // IceBuilder's QuayBollard.
+                    RegionId.WhiteShelf=>(new Vector3(-12.31f,1.01f,end*15.12f),.172f), // WhiteShelfArt.Bollard.
+                    RegionId.NeedleSound=>(new Vector3(-12.45f,1.02f,end*15.4f),.2f), // NeedleArt.Bollard.
+                    RegionId.TheSounding=>(new Vector3(-11.77f,.66f,end*14),0f),       // No bollard near the berth: the line goes down to the deck.
+                    _=>(new Vector3(-11.76f,1.04f,end*14),.152f)                       // QuayBollard at Gull Inlet and Bell Bank.
+                };
+                var post=Harbor.Berth.U()+at;
                 // Use the nearest corner for each post, including stern-first arrivals.
                 var local=hull.InverseTransformPoint(post);
-                var corner=Deck.Pick(new Vector3(2,.72f,4.4f),new Vector3(3.35f,.97f,7),new Vector3(4.55f,1.05f,8.5f)); // Tops of the side rails.
-                var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*corner.x,corner.y,Mathf.Sign(local.z)*corner.z));
-                rope.SetPositionAndRotation((cleat+post)*.5f,Quaternion.LookRotation(post-cleat));
-                rope.localScale=new Vector3(.045f,.045f,Vector3.Distance(post,cleat));
+                // Where the line is made fast on her, hull metres: the Tin Minnow's horn cleats, the Blue Heron's bitts, the Northbound's side rails.
+                var fast=local.z<0?Deck.Pick(new Vector3(2.25f,.65f,-5.02f),new Vector3(3.26f,.86f,-7.08f),new Vector3(4.55f,1.05f,-8.5f))
+                    :Deck.Pick(new Vector3(2.34f,.82f,3.35f),new Vector3(3.03f,1.25f,5.42f),new Vector3(4.55f,1.05f,8.5f));
+                // The Blue Heron's bitts stand in notches of her side. The line goes out through the notch before it turns to the post.
+                Vector3? notch=null;
+                Vector3 Side(float x,float y,float z)=>hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*x,y,z)); // A point on the side that faces the post.
+                if(Deck.Boat==Boat.BlueHeron)
+                {
+                    float z=local.z>=0?5.3f:gangway?-3.4f:-7.2f; // Middle of the notch. By the gangway the post is so near that the line leads forward.
+                    // lead: how far out from the bitt the line turns, metres. Far enough past the side to keep 9 cm or more off the rail
+                    // from anywhere in the berth, up to 10 degrees askew. By the gangway she always lies in one place, so the notch itself will do.
+                    float lead=local.z>=0?.48f:gangway?.19f:.54f;
+                    fast.z=z+(local.z<0 && gangway?-.07f:.07f);notch=Side(fast.x+lead,fast.y-.01f,z);
+                }
+                var cleat=Side(fast.x,fast.y,fast.z);
+                Hang(rope,cleat,post,.035f*Vector3.Distance(post,cleat),eye,notch);
             }
+        }
+        readonly Dictionary<Transform,RopeTube> tubes=new Dictionary<Transform,RopeTube>(); // The round rope on each line's object.
+        const int Span=14,Loop=14;                               // Points along a line, and round the loop at its end.
+        readonly Vector3[] curve=new Vector3[Span+Loop];         // The line being drawn. Always this long, because its RopeTube is kept while the port changes.
+        // Draws a rope from a to b. line: its object, which holds the material. sag: how far its middle hangs down, metres.
+        // eye: radius of the loop laid round b, metres. 0 for none. over: a point the rope bends over right after a, or null.
+        void Hang(Transform line,Vector3 a,Vector3 b,float sag,float eye=0,Vector3? over=null)
+        {
+            int first=over==null?0:1;                            // The point where the hanging part begins.
+            curve[0]=a;a=over??a;
+            int straight=eye>0?Span:curve.Length;                // Points before the loop. Without one the line takes them all.
+            if(eye>0)
+            {
+                var to=Vector3.ProjectOnPlane(a-b,Vector3.up);   // From the post to where the line comes from, level, metres.
+                if(to.sqrMagnitude<1e-4f)to=Vector3.ProjectOnPlane(curve[0]-b,Vector3.up); // The bend hangs within 1 cm of straight over the post: go by where the line is made fast.
+                var back=to.normalized;                          // From the post toward the boat.
+                for(int i=0;i<Loop;i++)                          // Round the far side and back to where the line meets it, 2.5 radii out.
+                    curve[Span+i]=i==Loop-1?b+back*(eye*2.5f):b+Quaternion.AngleAxis(Mathf.Lerp(66,294,i/(Loop-2f)),Vector3.up)*back*eye;
+                b+=back*(eye*2.5f);
+            }
+            if(!tubes.TryGetValue(line,out var tube))
+            {
+                var box=line.GetComponent<MeshRenderer>();box.enabled=false; // The plain box from BoatBuilder.
+                line.SetPositionAndRotation(Vector3.zero,Quaternion.identity);line.localScale=Vector3.one; // The points are in the world.
+                tubes[line]=tube=new RopeTube(line,box.sharedMaterial,curve.Length);
+            }
+            for(int i=first;i<straight;i++)
+            {
+                float t=(i-first)/(straight-1f-first);
+                curve[i]=Vector3.Lerp(a,b,t)+Vector3.down*(4*sag*t*(1-t));
+            }
+            tube.Draw(curve);
         }
         Transform cable;               // Anchor rope, a copy of a mooring line made on first use.
         float paid;                    // Share of it that is out, 0 to 1.
         void Cable(AnchorState anchor)
         {
             paid=anchor==AnchorState.Up?0:Mathf.MoveTowards(paid,1,Time.deltaTime);
-            if(paid>0 && !cable)cable=Instantiate(warps[0],warps[0].parent);
+            if(paid>0 && !cable)
+            {
+                cable=Instantiate(warps[0],warps[0].parent);
+                foreach(Transform old in cable)Destroy(old.gameObject); // The copied mooring line's own rope.
+            }
             if(!cable)return;
             cable.gameObject.SetActive(paid>0);
             if(paid==0)return;
             var bow=hull.TransformPoint(Deck.Pick(new Vector3(0,.95f,7.2f),new Vector3(0,1.43f,9.3f),new Vector3(0,NorthboundHull.Fore,16.6f)));
             var end=bow+(Vector3.ProjectOnPlane(hull.forward,Vector3.up).normalized*5+Vector3.down*8)*paid; // Well under water.
-            cable.SetPositionAndRotation((bow+end)*.5f,Quaternion.LookRotation(end-bow));
-            cable.localScale=new Vector3(.045f,.045f,Vector3.Distance(bow,end));
+            Hang(cable,bow,end,.2f*paid);
         }
         [System.NonSerialized] public int heightTrial=1;
         float opening,lid;
@@ -365,6 +428,11 @@ namespace Minnow
 
         void Awake()
         {
+            if(heronMesh)
+            {
+                var bytes=heronMesh.bytes;bool detailed=MissingGear()==null; // Asked here, because another thread may not. detailed: as in BuildHeron.
+                heronShapes=Task.Run(()=>new Minnow.Heron.HeronBundle(bytes,true,detailed)); // Every company needs her, at sea or on display.
+            }
             for (int i=0;i<sailors.Length;i++)
             {
                 shoulders[2*i]=sailors[i].Find("Left shoulder");

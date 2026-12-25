@@ -96,7 +96,6 @@ namespace Minnow
             if(net.IsHost && company==null && haul!=null && k.deleteKey.wasPressedThisFrame)
             {
                 haul.SwitchedOff=!haul.SwitchedOff;haulChanged=true;
-                status=haul.SwitchedOff?"Winch power off":"Winch power on";
                 return true;
             }
             if(!LineHandsFree(self))return false;
