@@ -142,17 +142,29 @@ namespace Minnow
                     "nobody flies up through the deck from "+p+" to "+body.Pos);
             }
             // Over the edge of the foredeck, on a ship that lies still, level or heeled. Rounding between world and deck used to hold a few of them on the edge for good.
+            var drops=new Random(5);                 // Its own numbers, so that the totes below keep theirs.
+            float Any(float lo,float hi)=>lo+(hi-lo)*(float)drops.NextDouble();
             foreach(var at in new[]{V.Zero,new V(900,0,700)})foreach(float heel in new[]{0f,8f,-10f})for(int n=0;n<3000;n++)
             {
                 var lean=new Frame(at+V.UnitY*NorthboundHull.Float,Quaternion.CreateFromAxisAngle(V.UnitZ,heel*MathF.PI/180),V.Zero,V.Zero,at+V.UnitY*NorthboundHull.Float); // heel: degrees.
                 int side=n%2*2-1;                                                                                     // -1 port, 1 starboard.
-                float z=Roll(9.6f,16),edge=MathF.Min(NorthboundHull.Width/2,NorthboundHull.HalfBeam(z)-.3f);
-                var p=new V(side*(edge+Roll(.02f,.37f)),NorthboundHull.Fore+Roll(.01f,.6f),z);                      // Feet, just past the edge.
+                float z=Any(9.6f,16),edge=MathF.Min(NorthboundHull.Width/2,NorthboundHull.HalfBeam(z)-.3f);
+                var p=new V(side*(edge+Any(.02f,.37f)),NorthboundHull.Fore+Any(.01f,.6f),z);                      // Feet, just past the edge.
                 if(Deck.Blocked(p,1.78f,0))continue;
-                var body=new Sailor{Id=1,Mode=Mode.Air,Thrown=(byte)(n%3==0?1:0),Pos=lean.World(p),Velocity=lean.Direction(new V(side*Roll(0,1.5f),0,Roll(-.5f,.5f)))};
+                var body=new Sailor{Id=1,Mode=Mode.Air,Thrown=(byte)(n%3==0?1:0),Pos=lean.World(p),Velocity=lean.Direction(new V(side*Any(0,1.5f),0,Any(-.5f,.5f)))};
                 for(int t=0;t<500 && body.Mode==Mode.Air;t++)Motor.Step(ref body,default,lean,lean,sea,0);
                 Check(body.Mode!=Mode.Air,"hangs beside the foredeck from "+p+" heel "+heel+" at "+lean.Local(body.Pos));
+                Check(body.Mode==Mode.Swim || body.Pos.Y>2 || body.Pos.Z<26.4f-NorthboundHull.Mid,"pulled into the forecastle from "+p+" heel "+heel+" to "+body.Pos);
             }
+            // Inside two things at once, the port rail and the forecastle: only a diagonal is open.
+            var wedge=new V(150,NorthboundHull.Float,255.00001526f);var held=new Frame(wedge,Quaternion.Identity,V.Zero,V.Zero,wedge);
+            var stuck=new Sailor{Id=1,Mode=Mode.Air,Pos=new V(145.31875610f,1.86f,264.28125f),Velocity=new V(3.1242f,-1,-3.1235f)};
+            for(int t=0;t<500 && stuck.Mode==Mode.Air;t++)Motor.Step(ref stuck,default,held,held,sea,0);
+            Check(stuck.Mode!=Mode.Air,"hangs in the corner of the rail and the forecastle at "+held.Local(stuck.Pos));
+            // A life ring that comes down on the strip under the foredeck's edge goes back to its rack.
+            var thrown=new Watch();thrown.Line.State=RingMode.Flying;thrown.Line.Point=still.World(new V(3.6f,-1.1f,13.5f));
+            thrown.Tick(new Command[6],still,still,sea);
+            Check(thrown.Line.State==RingMode.Rack,"ring floats inside the bow, "+thrown.Line.State);
             for(int n=0;n<2000;n++)
             {
                 var p=floor[dice.Next(floor.Count)]+V.UnitY*1.2f;

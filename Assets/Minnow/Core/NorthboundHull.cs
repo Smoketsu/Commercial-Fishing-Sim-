@@ -71,7 +71,7 @@ namespace Minnow
             new Block(name,(l+r)/2,(low+high)/2,(a+b)/2-Mid,r-l,high-low,b-a);
         // Only thrown things and people in the air meet these. Walking uses the map.
         static Block[] Build()=>new[]{
-            Slab("Deck plate",-4.5f,4.5f,.05f,32,-.3f,-.03f),    // Nobody reaches through the deck into the hold.
+            Slab("Deck plate",-4.5f,4.5f,.05f,26.4f,-.3f,-.03f),  // Nobody reaches through the deck into the hold. Under the foredeck the forecastle blocks go as deep.
             Slab("Port rail",-4.7f,-4.45f,0,26,0,Rail),
             Slab("Starboard rail aft",4.45f,4.7f,0,18.6f,0,Rail),
             Slab("Starboard rail forward",4.45f,4.7f,21.4f,26,0,Rail),
@@ -94,9 +94,9 @@ namespace Minnow
             Slab("Hauler mast",4.16f,4.36f,18.08f,18.28f,0,3.3f),
             Slab("Davit",4.1f,5.1f,18.5f,19.7f,0,3.3f),
             Slab("Intake hatch",1.75f,3.8f,22,24.8f,0,1.2f),
-            Slab("Forecastle aft",-4.4f,4.4f,26.4f,30,0,Fore),
-            Slab("Forecastle middle",-3.4f,3.4f,30,32,0,Fore),
-            Slab("Forecastle stem",-1.8f,1.8f,32,33.4f,0,Fore),
+            Slab("Forecastle aft",-4.4f,4.4f,26.4f,30,-.3f,Fore),
+            Slab("Forecastle middle",-3.4f,3.4f,30,32,-.3f,Fore),
+            Slab("Forecastle stem",-1.8f,1.8f,32,33.4f,-.3f,Fore),
             // On the foredeck, in the sizes of NorthboundForedeck. Fittings below keeps walkers off the same things.
             Slab("Life raft port",-3.6f,-2.73f,27.7f,28.91f,Fore,3.28f),
             Slab("Life raft starboard",2.73f,3.6f,27.7f,28.91f,Fore,3.28f),
