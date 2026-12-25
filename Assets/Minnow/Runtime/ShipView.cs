@@ -302,28 +302,41 @@ namespace Minnow
                 rope.gameObject.SetActive(tied);
                 if(!tied) continue;
                 int end=i==0 ? -1:1;
-                var post=Harbor.Berth.U()+new Vector3(-11.77f,1,port && end<0?-5.02f:end*14);
+                bool gangway=port && end<0;          // Then the stern line goes to a mooring post. The others go to the bollards.
+                var post=Harbor.Berth.U()+new Vector3(-11.76f,gangway?1.16f:1.04f,gangway?-5.02f:end*14); // Middle of its loop, clear of the rope the models already carry.
                 // Use the nearest corner for each post, including stern-first arrivals.
                 var local=hull.InverseTransformPoint(post);
-                var corner=Deck.Pick(new Vector3(2,.72f,4.4f),new Vector3(3.35f,.97f,7),new Vector3(4.55f,1.05f,8.5f)); // Tops of the side rails.
-                var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*corner.x,corner.y,Mathf.Sign(local.z)*corner.z));
-                Hang(rope,cleat,post,.035f*Vector3.Distance(post,cleat));
+                // Where the line is made fast on her, hull metres: the Tin Minnow's horn cleats, the Blue Heron's bitts, the Northbound's side rails.
+                var fast=local.z<0?Deck.Pick(new Vector3(2.25f,.65f,-5.02f),new Vector3(3.26f,.86f,-7.08f),new Vector3(4.55f,1.05f,-8.5f))
+                    :Deck.Pick(new Vector3(2.34f,.82f,3.35f),new Vector3(3.03f,1.25f,5.42f),new Vector3(4.55f,1.05f,8.5f));
+                var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*fast.x,fast.y,fast.z));
+                Hang(rope,cleat,post,.035f*Vector3.Distance(post,cleat),gangway?.232f:.152f); // The post's or bollard's own radius there, and half the rope.
             }
         }
         readonly Dictionary<Transform,RopeTube> tubes=new Dictionary<Transform,RopeTube>(); // The round rope on each line's object.
-        readonly Vector3[] curve=new Vector3[14];                // Points along the line being drawn.
+        const int Span=14,Loop=14;                               // Points along a line, and round the loop at its end.
+        readonly Vector3[] plain=new Vector3[Span],looped=new Vector3[Span+Loop]; // The line being drawn, without and with a loop.
         // Draws a rope from a to b. line: its object, which holds the material. sag: how far its middle hangs down, metres.
-        void Hang(Transform line,Vector3 a,Vector3 b,float sag)
+        // eye: radius of the loop laid round b, metres. 0 for none.
+        void Hang(Transform line,Vector3 a,Vector3 b,float sag,float eye=0)
         {
+            var curve=eye>0?looped:plain;
+            if(eye>0)
+            {
+                var back=Vector3.ProjectOnPlane(a-b,Vector3.up).normalized; // From the post toward the boat.
+                for(int i=0;i<Loop;i++)                          // Round the far side and back to where the line meets it, 2.5 radii out.
+                    curve[Span+i]=i==Loop-1?b+back*(eye*2.5f):b+Quaternion.AngleAxis(Mathf.Lerp(66,294,i/(Loop-2f)),Vector3.up)*back*eye;
+                b+=back*(eye*2.5f);
+            }
             if(!tubes.TryGetValue(line,out var tube))
             {
                 var box=line.GetComponent<MeshRenderer>();box.enabled=false; // The plain box from BoatBuilder.
                 line.SetPositionAndRotation(Vector3.zero,Quaternion.identity);line.localScale=Vector3.one; // The points are in the world.
                 tubes[line]=tube=new RopeTube(line,box.sharedMaterial,curve.Length);
             }
-            for(int i=0;i<curve.Length;i++)
+            for(int i=0;i<Span;i++)
             {
-                float t=i/(curve.Length-1f);
+                float t=i/(Span-1f);
                 curve[i]=Vector3.Lerp(a,b,t)+Vector3.down*(4*sag*t*(1-t));
             }
             tube.Draw(curve);
