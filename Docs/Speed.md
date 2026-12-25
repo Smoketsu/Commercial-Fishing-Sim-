@@ -146,8 +146,8 @@ The only known difference between the first two is what Windows still had in mem
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `loading` | `Runtime/TrialMenu.cs` | The picked scene on its way in. Null before anything is picked |
-| `Loading` | same | True until that scene is there. The keys that leave a trial do nothing until then |
+| `loading` | `Runtime/TrialMenu.cs` | True while the picked scene is on its way in. The keys that leave a trial do nothing until it is there |
+| `Load(scene)` | same | Loads that scene, two frames after LOADING was first drawn. `scene`: its path |
 | `usual` | same | How much of each frame Unity may spend on loading during play. Raised while the first scene loads, then put back |
 | `BuildOptions.CompressWithLz4HC` | `Package` in `Editor/AllTrialsBuilder.cs` | Packs the release build's data. Development builds stay unpacked, because they build faster |
 
