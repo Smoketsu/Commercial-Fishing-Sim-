@@ -57,6 +57,7 @@ namespace Minnow
                 Assert.That(File.Exists(real),Is.False);
                 trial.net.Shutdown();
                 yield return new WaitForSecondsRealtime(1);
+                Assert.That((string)Field("status").GetValue(trial),Is.EqualTo("Disconnected"),"leaving your own game is not a failed join");
 
                 // The same slot name in an ordinary company is a different, untouched company.
                 trial.HostCompany(slot);

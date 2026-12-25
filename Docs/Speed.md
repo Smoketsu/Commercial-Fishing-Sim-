@@ -48,7 +48,7 @@ The job does not report a failed search. It leaves the found point at exactly ze
 
 The shapes of Needle Sound take seconds to work out. That happens on other threads and starts when a contract there is on the desk. A crew that got there sooner made the game stand still until the shapes were ready: 4.30 s and 4.19 s in two runs on the home PC. That happens when a contract is signed at once, when a company resumes at sea there, and when a guest joins there.
 
-Now the game never waits. If the shapes are not ready, the invisible walls that stop hulls and swimmers stand at once, and the scenery follows a little each frame. So such a crew sees open sea for a few seconds. A crew that arrives later finds the whole coast there, as before.
+Now the game does not wait for them. If the shapes are not ready, the invisible walls that stop hulls and swimmers stand at once, and the scenery follows a little each frame. So such a crew sees open sea for a few seconds. A crew that arrives later finds the whole coast there, as before.
 
 The work itself is shorter too, because three steps of it now use every core. In Mono on a cloud machine with four cores it went from about 1.9 s to 1.45 s, and all 808 pieces came out exactly the same. Not yet measured in Unity.
 
@@ -58,13 +58,13 @@ The work itself is shorter too, because three steps of it now use every core. In
 | `shapes` | same | The same, once this coast has taken them |
 | `steps` | same | What is left to build, one mesh for each step |
 | `Built` | same | All the scenery is there |
-| `Slice` | same | Longest to work on a late coast in one frame, .004 s |
+| `Slice` | same | How long a frame goes on starting steps of a late coast, .004 s. A single step can take longer |
 | `early` | in `Visit` | The shapes were ready, so the coast is built whole |
 | `surfaces` | same | The coast's materials, kept for a second try |
-| `again`, `Pause` | same | If the scenery fails, the walls stay and it is tried again after 5 s |
+| `again`, `Pause` | same | If late scenery fails, the walls stay and it is tried again after 5 s. If it fails although the shapes were ready, the walls go too until the next try |
 | `looks` | `Core/NeedleArt.cs`, `TuffDraw` | Mineral, normals and texture places of each rock face, worked out side by side before the faces are added in order |
 
-In a development build the log says `[NEEDLE] built the coast in ... s`, or `[NEEDLE] shapes not ready, built only the walls in ... s` and later `[NEEDLE] the late scenery is complete`. `TestMenuSmoke.SailsToNeedleSound` signs at once, so it takes the late way.
+In a development build the log says `[NEEDLE] built the coast in ... s`, or `[NEEDLE] shapes not ready, built only the walls in ... s` and later `[NEEDLE] the late scenery is complete`. `TestMenuSmoke.SailsToNeedleSound` signs at once, so it usually takes the late way.
 
 ## Tests
 
