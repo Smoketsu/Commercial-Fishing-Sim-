@@ -303,14 +303,23 @@ namespace Minnow
                 if(!tied) continue;
                 int end=i==0 ? -1:1;
                 bool gangway=port && end<0;          // Then the stern line goes to a mooring post. The others go to the bollards.
-                var post=Harbor.Berth.U()+new Vector3(-11.76f,gangway?1.16f:1.04f,gangway?-5.02f:end*14); // Middle of its loop, clear of the rope the models already carry.
+                // at: middle of the loop, metres from the berth. eye: the loop's radius, the bollard's own there plus half the rope.
+                var (at,eye)=gangway?(new Vector3(-11.76f,1.16f,-5.02f),.232f):Region.Now.Id switch
+                {
+                    RegionId.IceStrait=>(new Vector3(-12.44f,.99f,end*12.4f),.152f),   // IceBuilder's QuayBollard.
+                    RegionId.WhiteShelf=>(new Vector3(-12.31f,1.01f,end*15.12f),.172f), // WhiteShelfArt.Bollard.
+                    RegionId.NeedleSound=>(new Vector3(-12.45f,1.02f,end*15.4f),.2f), // NeedleArt.Bollard.
+                    RegionId.TheSounding=>(new Vector3(-11.77f,.66f,end*14),0f),       // No bollard near the berth: the line goes down to the deck.
+                    _=>(new Vector3(-11.76f,1.04f,end*14),.152f)                       // QuayBollard at Gull Inlet and Bell Bank.
+                };
+                var post=Harbor.Berth.U()+at;
                 // Use the nearest corner for each post, including stern-first arrivals.
                 var local=hull.InverseTransformPoint(post);
                 // Where the line is made fast on her, hull metres: the Tin Minnow's horn cleats, the Blue Heron's bitts, the Northbound's side rails.
                 var fast=local.z<0?Deck.Pick(new Vector3(2.25f,.65f,-5.02f),new Vector3(3.26f,.86f,-7.08f),new Vector3(4.55f,1.05f,-8.5f))
                     :Deck.Pick(new Vector3(2.34f,.82f,3.35f),new Vector3(3.03f,1.25f,5.42f),new Vector3(4.55f,1.05f,8.5f));
                 var cleat=hull.TransformPoint(new Vector3(Mathf.Sign(local.x)*fast.x,fast.y,fast.z));
-                Hang(rope,cleat,post,.035f*Vector3.Distance(post,cleat),gangway?.232f:.152f); // The post's or bollard's own radius there, and half the rope.
+                Hang(rope,cleat,post,.035f*Vector3.Distance(post,cleat),eye);
             }
         }
         readonly Dictionary<Transform,RopeTube> tubes=new Dictionary<Transform,RopeTube>(); // The round rope on each line's object.
