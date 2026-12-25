@@ -387,6 +387,7 @@ namespace Minnow
                 Assert.That(coast,Is.Not.Null,"her coast is there");
                 var kit=Resources.Load<CoastSurfaces>(CoastSurfaces.Folder+RegionId.TheSounding); // Her textures.
                 Assert.That(kit && System.Array.Exists(coast.GetComponentsInChildren<MeshRenderer>(true),r=>r.sharedMaterial==kit.materials[0]),Is.True,"painted. If not, generate Sea Trial again");
+                Assert.That(System.Array.Exists(coast.GetComponentsInChildren<Transform>(true),t=>t.name=="OilDrums"),Is.True,"her detailed models are there");
                 Assert.That(Camera.main.farClipPlane,Is.EqualTo(SoundingView.Sight),"the mountains are in sight");
                 Assert.That(Vector3.Distance(trial.vessel.body.position,Harbor.Berth.U()),Is.LessThan(8),"afloat at the dock");
                 var arm=ChartedWater.P(560,420); // Open water beside the outer rock arm.

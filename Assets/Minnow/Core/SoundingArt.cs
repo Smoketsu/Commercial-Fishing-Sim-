@@ -1232,19 +1232,6 @@ namespace Minnow
             MarineRod(Metal, end, end + d * .184f, .058f, 5);
         }
 
-        // p is the base, m. s is a drum finish.
-        void OilDrum(V p, string s)
-        {
-            Drum(s, p, .286f, .286f, .873f, 8);
-            for (int i = 0; i < 2; i++) // i is a rolled reinforcing hoop.
-            {
-                float h = .276f + i * .336f; // Hoop elevation, m.
-                Drum(Metal, p + Y * h, .298f, .298f, .027f, 8);
-            }
-            Drum(Black, p + Y * .875f + X * .128f,
-                 .037f, .037f, .024f, 5);
-        }
-
         // p is the forklift ground centre, m. d is the direction of the forks.
         void Forklift(V p, V d)
         {
@@ -1469,10 +1456,8 @@ namespace Minnow
             PalletStack(P(142.39f, 314.42f) + Y * Deck, 2, YardAxis(-.023f));
             PalletStack(P(187.21f, 285.33f) + Y * Deck, 3, YardAxis(-.069f));
 
-            // Drums are grouped beside the service reel and away from the lane.
-            OilDrum(P(183.27f, 285.99f) + Y * Deck, Blue);
-            OilDrum(P(183.94f, 286.093f) + Y * Deck, Black);
-            OilDrum(P(183.53f, 286.674f) + Y * Deck, Grey);
+            // The detailed drums of SoundingBuilder stand here. Their old triangles still count, or everything drawn later would change.
+            triangles += 300;
 
             // Open sorting totes, ice and covered stacks by the two cranes.
             ToteGroup(152.04f, 313.78f, 4, 2, 9709, -.041f);
