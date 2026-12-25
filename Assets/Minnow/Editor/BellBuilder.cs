@@ -68,14 +68,16 @@ namespace Minnow.Editor
             Put("BellCrane",202,312);
             Put("DunnageBed",206,310);
             Put("BellSteps",192,308.12f);
-            Put("BellSpout",198,306);
+            Put("BellSpout",198,306,ground+.1f);          // Its strips then hang just clear of the ice in the cart.
             Put("PalletPile",193,313);
             Put("HoseCoil",196,313,yaw:200);
             for(int j=0;j<10;j++)Put("QuayTyre",167+4*j,283,.1f,90); // Fenders on the south wall.
             // The tub on the crane's hook hangs from root itself, where BellYard finds it by name and moves it.
             var lifted=AstraModels.Place("FishTubSling",root,new Vector3(206-225,BellShift.Tub,310-300));
+            // The ice cart that a worker pushes, moved the same way. Its model measures height from the water.
+            var trolley=AstraModels.Place("IceCart",root,new Vector3(BellShift.Cart(0)-225,0,306-300));
             var looks=new System.Collections.Generic.List<Renderer>(gear.GetComponentsInChildren<Renderer>());
-            looks.AddRange(lifted.GetComponentsInChildren<Renderer>());
+            looks.AddRange(lifted.GetComponentsInChildren<Renderer>());looks.AddRange(trolley.GetComponentsInChildren<Renderer>());
             var levels=gear.gameObject.AddComponent<LODGroup>();
             levels.SetLODs(new[]{new LOD(.05f,looks.ToArray())}); // Hidden below 5% of the screen's height, some 700 m away.
             levels.RecalculateBounds();

@@ -26,12 +26,14 @@ namespace Minnow
         public const int Workers=3;
         public const float Hip=.87f; // Height of a standing worker's waist, metres.
         const string Rubber="191E22",Jacket="FC702B",Shell="F9CC52",Stripe="E4E3CE",Bib="264050",
-                     Glove="235979",Steel="536979";
+                     Glove="235979";
         static readonly V X=V.UnitX,Y=V.UnitY,Z=V.UnitZ;
         static float Ease(float t)
         {
             t=Max(0,Min(1,t));return t*t*(3-2*t);
         }
+        public const float Wheel=.205f; // Radius of the ice cart's wheels, metres.
+        // Chart easting of the ice cart's middle, metres.
         public static float Cart(float t)=>198+10*(Ease((t-2)/9)-Ease((t-13)/9));
         public static float Lift(float t)=>2.1f*(Ease((t-3)/5)-Ease((t-14)/5));
         public const float Tub=.79f; // Underside of the lifted tub above the sea while it stands on its timbers, metres.
@@ -84,7 +86,7 @@ namespace Minnow
                     Add(Rubber,foot-Y*.063f+facing*.057f,facing*.29f,Y*.135f,side*.185f);
                     V shoulder=chest+side*(s*.218f);
                     V hand=shoulder+facing*(.11f-.27f*swing)-Y*.535f;
-                    if(role==0)hand=ground+facing*.53f+side*(s*.235f)+Y*1.04f;
+                    if(role==0)hand=ground+facing*.55f+side*(s*.235f)+Y*1.025f; // On the cart's handle.
                     if(role==1&&s>0)hand=shoulder+side*.24f+facing*.35f+Y*(.13f+.24f*Sin(t*2.3f)); // Out to the side, so the glove passes clear of the face.
                     if(role==2)hand=shoulder+facing*.42f-Y*(.56f+.08f*Cos(2*t+s)); // Down among the herring, one hand after the other.
                     if(s>0){body.LeftFoot=foot;body.LeftHand=hand;}else{body.RightFoot=foot;body.RightHand=hand;} // side points left.
@@ -97,25 +99,7 @@ namespace Minnow
                 who=0;
             }
             float x=Cart(t),sweep=(x-198)*2*PI/1.25f;
-            V cart=new V(x,.65f,306);
-            Box(Steel,cart+Y*.45f,2.08f,.15f,1.52f);
-            Box("387E84",cart+Y*.91f,1.94f,.82f,1.42f);
-            Box(Stripe,cart+Y*1.33f,1.99f,.07f,1.5f);
-            for(int s=-1;s<=1;s+=2)
-            {
-                for(int end=-1;end<=1;end+=2)
-                {
-                    V c=cart+X*(end*.71f)+Z*(s*.68f)+Y*.205f;
-                    Rod(Rubber,c-Z*.098f,c+Z*.098f,.41f);
-                    Rod(Steel,c-Z*.11f,c+Z*.11f,.16f);
-                }
-                Rod(Steel,cart-X*.9f+Z*(s*.32f)+Y*.44f,cart-X*1.29f+Z*(s*.32f)+Y*1.04f,.068f);
-            }
-            for(int i=0;i<6;i++)Box(Steel,cart+X*(i*.35f-.875f)+Y*.868f,.044f,.79f,1.445f);
-            for(int i=0;i<4;i++)Box(Steel,cart+Z*(i*.4f-.6f)+Y*.868f,1.962f,.79f,.041f);
-            for(int i=0;i<5;i++)Box(Stripe,cart+X*(i*.34f-.68f)+Y*1.37f+Z*(.16f*Sin(i*3.4f)),.345f,.105f+.05f*Cos(i*3),.85f);
-            V grip=cart-X*1.29f+Y*1.04f;
-            Rod(Rubber,grip-Z*.37f,grip+Z*.37f,.08f);
+            V cart=new V(x,.65f,306);                       // Under the middle of the ice cart, a model that BellYard rolls.
             Worker(cart-X*1.82f,X,Sin(sweep)*Min(1,Min(x-198,208-x)*3),.105f,0);
             Worker(new V(207.3f,.65f,312.6f),V.Normalize(-X-Z),0,.025f,1);
             Worker(new V(200.04f,.65f,290),-X,0,.27f+.04f*Sin(t*2),2);  // Close to the open tub, which ends at 199.62, and bent over its rim.

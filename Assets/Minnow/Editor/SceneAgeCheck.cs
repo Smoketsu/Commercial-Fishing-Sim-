@@ -42,7 +42,7 @@ namespace Minnow.Editor
         static bool Painted(RegionId region)
         {
             var kit=AssetDatabase.LoadAssetAtPath<CoastSurfaces>(TrialBuilder.KitPath(region));
-            return kit && kit.materials!=null && kit.materials.Length>0 && kit.materials.All(m=>m) && (region!=RegionId.WhiteShelf || kit.scans) && (region!=RegionId.TheSounding || kit.pier && kit.pier.transform.Find("OilDrums")) && (region!=RegionId.BellBank || kit.pier && kit.pier.transform.Find("Mark Sign") && kit.pier.transform.Find("FishTubSling") && kit.pier.transform.Find("LaidUpSeiner") && kit.materials.Length==BellFinish.Kinds.Length+BellArt.Surfaces.Length);
+            return kit && kit.materials!=null && kit.materials.Length>0 && kit.materials.All(m=>m) && (region!=RegionId.WhiteShelf || kit.scans) && (region!=RegionId.TheSounding || kit.pier && kit.pier.transform.Find("OilDrums")) && (region!=RegionId.BellBank || kit.pier && kit.pier.transform.Find("Mark Sign") && kit.pier.transform.Find("FishTubSling") && kit.pier.transform.Find("LaidUpSeiner") && kit.pier.transform.Find("IceCart") && kit.materials.Length==BellFinish.Kinds.Length+BellArt.Surfaces.Length);
         }
     }
 }

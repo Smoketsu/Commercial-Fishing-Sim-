@@ -131,7 +131,7 @@ namespace Minnow
             {
                 var p=V.Lerp(feed,outlet,i/7f);Bar(Tin,p,p+.14f*V.Normalize(outlet-feed),2.21f,1.42f);
             }
-            Box(Tin,198,3.02f,306,1.5f,1.57f,1.6f);
+            Box(Tin,198,3.12f,306,1.5f,1.57f,1.6f);
             foreach(int s in new[]{-1,1})
                 Box(Tar,196,2.36f,306+1.24f*s,.23f,3.5f,.23f);
             for(int i=0;i<2;i++)Box(Gold,201.9f,.675f,304.55f+i*2.9f,13,.025f,.08f);
