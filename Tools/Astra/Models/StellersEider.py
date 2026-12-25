@@ -124,8 +124,8 @@ SPECIES = {
         "half_width": 11.15,
         "height": 6.0,
         "tip_heights": (
-            5.08, 6.14, 5.72, 6.65,
-            6.21, 5.84, 6.39, 5.28,
+            2.70, 3.60, 3.20, 4.00,
+            3.70, 3.30, 3.80, 2.80,
         ),
         "tip_lengths": (
             0.82, 0.94, 0.88, 0.96,
@@ -313,8 +313,8 @@ SPECIES = {
     "scapular_start_lengths": (19.0, 23.0, 17.0, 25.0, 18.0, 21.0),
 
     "markings": {
-        "eye_patch": (7.55, 6.55, -0.40, 1.75),
-        "fore_green": (-181.05, 39.70, 4.8, 3.12),
+        "eye_patch": (8.10, 6.70, -0.50, 4.30),
+        "fore_green": (-182.60, 40.20, 4.1, 3.30),
         "bill_green": (-190.15, 38.52, 4.35, 3.25),
         "chin": (-194.5, 0.47, 0.83),
         "flight_collar": (-124.0, -91.5),
@@ -322,14 +322,14 @@ SPECIES = {
         "spot_flight": (-64.0, -12.0, 3.98, 3.94),
         "spot_sitting": (-98.0, 2.65, 4.05, 3.93),
         "head_pitch": 5.3,
-        "body_pitch": 10.25,
+        "body_pitch": 9.40,
         "head_width": 4.3,
         "body_width": 11.6,
         "rump": 110.0,
         "speculum": 0.535,
         "white_edge": 0.910,
         "hand": 8.05,
-        "scapular_border": 0.86,
+        "scapular_border": 1.15,
         "scapular_shadow": 1.40,
         "scapular_shaft": 0.78,
         "belly_transition": 40.0,
@@ -338,7 +338,7 @@ SPECIES = {
         "breast_transition": 40.0,
         "feather_widths": (9.0, 14.0),
         "feather_lengths": (10.5, 17.0),
-        "feather_contrast": 0.105,
+        "feather_contrast": 0.200,
         "down_contrast": 0.085,
     },
 
@@ -356,11 +356,11 @@ SPECIES = {
         "cheek_shadow": (174, 184, 185),
         "down_cream": (229, 224, 210),
         "down_grey": (187, 194, 194),
-        "fore_olive": (150, 163, 121),
-        "fore_silver": (181, 191, 163),
-        "moss": (41, 65, 39),
+        "fore_olive": (116, 134, 92),
+        "fore_silver": (156, 170, 136),
+        "moss": (46, 60, 42),
         "moss_lower": (23, 30, 26),
-        "moss_light": (76, 94, 47),
+        "moss_light": (84, 98, 66),
         "moss_black": (25, 29, 27),
         "black": (30, 28, 27),
         "throat": (27, 28, 30),
@@ -1023,6 +1023,9 @@ def tract_coordinates(rows, row_index, angle, seated):
 
     longitudinal += 0.16 * math.sin(a * 1.18) * blend
 
+    # Feathers grow longer from the breast to the tail.
+    longitudinal -= 5.0e-5 * max(0.0, q + 60.0) ** 2
+
     transverse = (a - math.pi * 0.5) * scale
     transverse += math.pi * 0.5 * 5.25
 
@@ -1304,7 +1307,7 @@ def integrated_nape(g, ring_a, ring_b, row_a, row_b,
                 u = 0.472 + 0.026 * math.cos(j * 1.31)
 
                 lift = envelope * (
-                    3.10 + (0.64 if is_tip else -0.32) +
+                    2.05 + (0.40 if is_tip else -0.25) +
                     0.20 * math.sin(j * 1.37)
                 )
 
@@ -1317,7 +1320,7 @@ def integrated_nape(g, ring_a, ring_b, row_a, row_b,
                     u = 0.682 + 0.027 * math.sin(j * 1.57)
 
                     lift = envelope * (
-                        2.35 + 0.31 * math.cos(j * 1.37)
+                        1.45 + 0.25 * math.cos(j * 1.37)
                     )
 
             if j in (0, 16):
@@ -1756,7 +1759,7 @@ def add_trunk(g, seated):
             if -143.0 <= q <= -106.0 and a < 0.72:
                 return 0.45
 
-            return 0.2
+            return 0.15 if seated and a > 2.65 else 0.55
 
         if q == tuft_b:
             assert rows[row_index - 1][0] == tuft_a
@@ -2948,9 +2951,9 @@ def feather_field(g, along, across, seed):
     fibre += (fine_barbs - 0.5) * 0.39
 
     illumination = rim * 1.03
-    illumination -= shadow * 0.79
+    illumination -= shadow * 1.05
     illumination -= base * 0.71
-    illumination += variation * 0.62
+    illumination += variation * 1.15
     illumination += bevel * 0.16
     illumination += shaft * 0.075
 
@@ -2973,7 +2976,7 @@ def feather_field(g, along, across, seed):
 
     return {
         "value": value,
-        "height": 0.50 + relief + fibre * 0.085,
+        "height": 0.50 + relief * 1.75 + fibre * 0.24,
         "rim": rim,
         "shadow": shadow,
         "base": base,
@@ -2991,8 +2994,17 @@ def feather_field(g, along, across, seed):
     }
 
 
-def body_down(g, along, across, sn, cs, silk):
+def body_down(g, along, across, sn, cs, silk, q):
     field = feather_field(g, along, across, 17.41)
+
+    # Where the breast turns under, the two halves meet and the pattern would swirl.
+    middle = 1.0 - 0.92 * g.ramp(cs, -0.930, -0.985) * g.band(q, -84.0, -40.0, 9.0)
+
+    for key in ("value", "rim", "shadow", "base", "shaft", "bevel",
+                "variation", "warmth", "tip_pigment", "warp"):
+        field[key] = field[key] * middle
+
+    field["height"] = 0.50 + (field["height"] - 0.50) * middle
 
     field["fringe"] = field["warp"] * 1.24
     field["fringe"] += field["fibres"] * 1.02
@@ -3000,7 +3012,7 @@ def body_down(g, along, across, sn, cs, silk):
 
     field["height"] += silk["strand"] * 0.025
 
-    field["grain"] = field["fibres"] * 0.111
+    field["grain"] = field["fibres"] * 0.210
     field["grain"] += silk["strand"] * 0.037
     field["grain"] += (field["broad"] - 0.5) * 0.029
     field["grain"] += (field["drift"] - 0.5) * 0.013
@@ -3202,11 +3214,11 @@ def nape_pigment(g, q, x, cs, silk, seated):
 
     front_edge = -5.45 + shape * 2.05
     front_edge += (tuft_flow - 0.5) * 1.9
-    front_edge += fibre * 1.65
+    front_edge += fibre * 3.60
 
     back_edge = 5.78 - shape * 1.48
     back_edge += (tips - 0.5) * 4.18
-    back_edge += fibre * 3.05
+    back_edge += fibre * 4.60
 
     front = g.ramp(
         longitudinal - front_edge, -1.85, 1.60
@@ -3217,7 +3229,7 @@ def nape_pigment(g, q, x, cs, silk, seated):
     )
 
     side = g.ramp(
-        width + fibre * 0.12, 1.19, 0.72
+        width + fibre * 0.55, 1.10, 0.55
     )
 
     mask = front * back * side
@@ -3227,6 +3239,15 @@ def nape_pigment(g, q, x, cs, silk, seated):
     )
 
     mask *= g.ramp(cs, 0.52, 0.80)
+
+    # Separate short feathers: thin locks that fray out over the white nape.
+    locks = g.noise(
+        x * 1.15 + 0.35 * tuft_flow, longitudinal * 0.055,
+        29.4, 1.05, 0.40
+    )
+
+    fray = g.ramp(abs(longitudinal), 1.0, 6.0)
+    mask *= g.ramp(locks, 0.30 + 0.20 * fray, 0.46 + 0.20 * fray)
 
     pigment = g.mix(
         "moss_lower", "moss",
@@ -3408,10 +3429,10 @@ def head_pigment(g, q, zh, x, sn, cs, a,
         bx, bz, brx, brz, 0.92
     )
 
-    green = g.maximum(fore_green * 0.85, bill_green)
+    green = g.maximum(fore_green, bill_green * 0.42)
     green *= g.ramp(abs(sn), 0.14, 0.57)
     green *= g.ramp(boundary, -1.2, 0.42)
-    green *= 0.26 + 0.21 * green_noise
+    green *= 0.44 + 0.34 * green_noise
     green *= 0.81 + 0.34 * green_strokes
 
     olive = g.mix(
@@ -3458,10 +3479,10 @@ def head_pigment(g, q, zh, x, sn, cs, a,
         g.sqrt(eye_u * eye_u + eye_v * eye_v) - 1.0
     ) * rz
 
-    eye_distance += (orbital_fibres - 0.5) * 1.06
+    eye_distance += (orbital_fibres - 0.5) * 3.00
     eye_distance += (orbital_groups - 0.5) * 0.87
     eye_distance += (face_noise - 0.5) * 0.48
-    eye_distance += hair * 0.54
+    eye_distance += hair * 2.60
 
     patch = g.ramp(
         eye_distance, edge_width * 0.5, -edge_width * 0.5
@@ -3478,7 +3499,7 @@ def head_pigment(g, q, zh, x, sn, cs, a,
         black, 1.0 + hair * 0.116 + strand * 0.052
     )
 
-    color = g.mix(color, black, patch)
+    color = g.mix(color, black, patch * (0.90 + hair * 0.25))
 
     eye_y = q - ey
     eye_z = (zh - ez) / 0.982
@@ -3761,7 +3782,7 @@ def painted_scapulars(g, seated, color, height, roughness, down):
         start_distance = y - stripe_start_y
 
         stripe_growth = g.saturate(
-            start_distance / (11.8 + index * 0.81)
+            start_distance / (27.0 + index * 1.60)
         )
 
         stripe_growth *= 1.23 - 0.23 * stripe_growth
@@ -3769,6 +3790,7 @@ def painted_scapulars(g, seated, color, height, roughness, down):
         white_width = stripe_width * growth * taper
         white_width *= 0.87 + 0.13 * arch
         white_width *= stripe_growth
+        white_width *= 1.0 - 0.80 * g.ramp(u, 0.42, 0.97)
 
         white = g.ramp(
             inner - white_width,
@@ -3777,7 +3799,7 @@ def painted_scapulars(g, seated, color, height, roughness, down):
 
         white *= g.ramp(white_width, 0.025, 0.72)
         white *= g.ramp(start_distance, -0.20, 0.81)
-        white *= g.ramp(u, 0.989, 0.918)
+        white *= g.ramp(u, 0.985, 0.800)
 
         seed = 13.72 + 8.43 * index
 
@@ -3891,7 +3913,7 @@ def painted_scapulars(g, seated, color, height, roughness, down):
         )
 
         root_width = full_width * (
-            0.44 + 0.045 * math.sin(index * 2.07)
+            0.64 + 0.045 * math.sin(index * 2.07)
         )
 
         cover_end = stripe_start_y + (
@@ -3911,10 +3933,10 @@ def painted_scapulars(g, seated, color, height, roughness, down):
         )
 
         root_mask = g.ramp(
-            root_distance, 0.52, -0.52
+            root_distance + down["fringe"] * 1.10, 1.90, -1.50
         )
 
-        root_mask *= g.ramp(root_along, 0.10, 1.15)
+        root_mask *= g.ramp(root_along + down["fringe"] * 1.4, -0.60, 5.00)
         root_mask *= g.ramp(root_along, 37.0, 25.0)
         root_mask *= g.ramp(angle, 0.070, 0.215)
 
@@ -4182,17 +4204,20 @@ def breast_pigment(g, q, y, z, a, scale, down, silk, seated):
         color, "chestnut", chestnut * 0.88
     )
 
+    # Only the buff parts carry darker feather centres, the white flank stays white.
+    belly_free = g.ramp(z, 22.0, 44.0) if seated else g.ramp(a, 1.75, 1.35)
+
     warm_vanes = g.saturate(
         down["base"] * 0.25 +
         down["warmth"] * 0.21 + 0.042
     )
 
     color = g.mix(
-        color, "buff", warm_vanes * 0.095
+        color, "warm_buff", warm_vanes * 0.30 * (1.0 - belly_free)
     )
 
     color = g.mix(
-        color, "cream", down["rim"] * 0.032
+        color, "cream", down["rim"] * 0.20
     )
 
     radius = (
@@ -4270,11 +4295,11 @@ def breast_spot(g, y, z, a, sn, down, silk, seated):
 
     distance = g.sqrt(u * u + v * v)
 
-    distance += (edge_flow - 0.5) * 0.22
-    distance += (fine_flow - 0.5) * 0.12
-    distance += down["fringe"] * 0.032
+    distance += (edge_flow - 0.5) * 1.05
+    distance += (fine_flow - 0.5) * 0.85
+    distance += down["fringe"] * 0.13 - down["rim"] * 0.10
 
-    spot = g.ramp(distance, 1.28, 0.66)
+    spot = g.ramp(distance, 1.60, 0.35) * 0.90
 
     spot *= g.ramp(a, 0.76, 1.18)
     spot *= g.ramp(a, 3.08, 2.70)
@@ -4429,7 +4454,7 @@ def body_material(seated):
     silk = silky_flow(g, travel, sn, cs, 12.8)
 
     down = body_down(
-        g, along, across, sn, cs, silk
+        g, along, across, sn, cs, silk, q
     )
 
     broad = silk["broad"]
@@ -4688,13 +4713,13 @@ def body_material(seated):
     )
 
     height = g.blend(
-        height, bill_height, bill_mask
+        height, 0.50 + (bill_height - 0.50) * 0.55, bill_mask
     )
 
     return g.finish(
         color, roughness, height,
-        strength=0.46,
-        distance=0.00061
+        strength=0.62,
+        distance=0.00085
     )
 
 
