@@ -27,6 +27,26 @@ namespace Minnow.Editor
             if(!mesh)throw new InvalidOperationException("Missing B3 mesh bundle");
             return mesh;
         }
+        // Saves the picture inside the bundle as an ordinary compressed one, so that the game need not unpack it. model: the bundle.
+        internal static Texture2D Skin(TextAsset model)
+        {
+            const string path=Dir+"/BlueHeronSkin.jpg";
+            var jpeg=new HeronBundle(model.bytes,false,false).Skin; // The picture, as it is in the bundle.
+            if(jpeg==null)return null;                          // The oldest bundles have none.
+            if(!System.IO.File.Exists(path) || !System.Linq.Enumerable.SequenceEqual(System.IO.File.ReadAllBytes(path),jpeg))System.IO.File.WriteAllBytes(path,jpeg);
+            AssetDatabase.ImportAsset(path);                    // Does nothing when Unity already knows this file.
+            var importer=(TextureImporter)AssetImporter.GetAtPath(path);
+            // Checked every time, because the picture is not in git. Importing it again takes long, so only when a setting differs.
+            // It has dials and signs, so ignoreMipmapLimit keeps it sharp on Low.
+            if(importer.maxTextureSize!=4096 || importer.textureCompression!=TextureImporterCompression.CompressedHQ ||
+                importer.filterMode!=FilterMode.Trilinear || importer.anisoLevel!=4 || !importer.ignoreMipmapLimit)
+            {
+                importer.maxTextureSize=4096;importer.textureCompression=TextureImporterCompression.CompressedHQ;
+                importer.filterMode=FilterMode.Trilinear;importer.anisoLevel=4;importer.ignoreMipmapLimit=true;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
         // Creates or refreshes the three saved materials: worn paint, wheelhouse glass and lit instruments.
         // Shared with the main scene.
         internal static (Material paint,Material glass,Material dials) Materials()
