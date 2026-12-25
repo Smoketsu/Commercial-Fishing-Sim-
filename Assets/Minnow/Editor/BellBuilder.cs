@@ -68,7 +68,7 @@ namespace Minnow.Editor
             Put("BellCrane",202,312);
             Put("DunnageBed",206,310);
             Put("BellSteps",192,308.12f);
-            Put("BellSpout",198,306,ground+.1f);          // Its strips then hang just clear of the ice in the cart.
+            Put("BellSpout",198,306,ground+.45f);         // High enough that the worker behind the cart walks under its strips.
             Put("PalletPile",193,313);
             Put("HoseCoil",196,313,yaw:200);
             for(int j=0;j<10;j++)Put("QuayTyre",167+4*j,283,.1f,90); // Fenders on the south wall.
