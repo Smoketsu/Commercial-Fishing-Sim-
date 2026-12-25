@@ -16,9 +16,9 @@ namespace Minnow
             // A number far ahead of the rest is a stray while this player is being heard. After Patience steps without a move it is where
             // they are now: they keep counting while packets are lost, or while this game stands still and counts no steps itself.
             // Skipping ahead gives nobody extra moves, because Take still plays one a step.
-            if (!c.Valid || c.Seq<=used || silent<=Patience && c.Seq>highest+Ahead) return;
+            if (!c.Valid || c.Seq<=used || silent<=Patience && c.Seq>highest+Ahead+silent) return;
             highest=Math.Max(highest,c.Seq);
-            buffer[c.Seq%64]=c;
+            if (c.Seq>=buffer[c.Seq%64].Seq) buffer[c.Seq%64]=c; // A move that comes over a second late must not replace a newer one.
         }
         public Command Take()
         {

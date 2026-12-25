@@ -427,6 +427,8 @@ namespace Minnow
             predicted=snap.Get(Me); predictionHull=snap.Hull;
             if (predicted.Id==0 || snap.DayClock<-1 || snap.RecoveryClock.Active) {smoothing=V.Zero;return;}
             // Replay only unacknowledged inputs; never replay an interaction or a station claim.
+            // A real host never acknowledges a move not sent yet. At the largest number, Ack+1 would wrap round and replay moves already played.
+            if(predicted.Ack<sequence)
             for(int n=Math.Max(predicted.Ack+1,sequence-24);n<=sequence;n++)
             {
                 Command cmd=history[n%128];
