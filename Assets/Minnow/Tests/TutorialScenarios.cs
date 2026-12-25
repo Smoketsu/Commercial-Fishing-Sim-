@@ -269,7 +269,7 @@ namespace Minnow
             var shut=Tutorial.Repairs(w);shut.Step(hull);Check(shut.At==1,"the hatch is open");w.HatchOpen=false;shut.Step(hull);Check(shut.At==0,"a hatch shut again brings its step back");w.HatchOpen=true;
             for(int t=0;t<500 && w.Readings.Blocked!=0;t++){RepairHand.Clear(ref cmd,w);Run();}
             cmd.Panel=0;cmd.Keys=0;Run(10000);
-            l.On("Take a patch");w.HatchOpen=false;shut.Step(hull);Check(shut.At==0,"also before the patch is taken");w.HatchOpen=true;shut.Step(hull);Check(shut.Now.Goal=="Take a patch","and then the patch");
+            l.On("Take a patch");shut.Step(hull);Check(shut.At==2,"both lessons want a patch");w.HatchOpen=false;shut.Step(hull);Check(shut.At==0,"also before the patch is taken");w.HatchOpen=true;shut.Step(hull);Check(shut.Now.Goal=="Take a patch","and then the patch");
             Check(w.Risk.End==Loss.None && !w.Risk.Water.Slow && w.Risk.Water.Holes==Bilge.Port,"three minutes later she floats, "+w.Risk.Water.Total);
             Check(w.Safety(1,SafetyAction.TakePatch,w.Crew[0].Revision,hull),"take a patch");Run();
             l.On("Hang it over the leak");w.Crew[0].Board(Danger.Seam(Bilge.Port));cmd.Keys=Buttons.Work;cmd.Panel=Plate.First;Run(2);
