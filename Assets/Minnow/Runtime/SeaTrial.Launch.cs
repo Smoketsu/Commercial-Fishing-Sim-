@@ -118,7 +118,7 @@ namespace Minnow
             beacon.intensity=reducedFlashes?95:35+470*Mathf.Pow(Mathf.Max(0,Mathf.Sin(Time.unscaledTime*8)),4);
 
             float ticks=t.Ticks+age/Motor.Dt;                       // This stage's clock, running on between messages.
-            V deck=tug.TransformPoint(new Vector3(.6f,1.56f,-3.6f)).N(); // The hand's place on the launch's afterdeck.
+            V deck=tug.TransformPoint(new Vector3(.6f,1.48f,-3.6f)).N(); // The hand's feet, on the afterdeck of HarborTug beside her towing post.
             bool shown=t.Hand(ticks,display.Hull,deck,out var feet,out float yaw,out bool busy);
             ShowMate(shown,feet.U(),t.Stage==TowStage.Tying?yaw:launchYaw+180,busy);
 
