@@ -60,8 +60,9 @@ namespace Minnow
             float legLength=figure ? figure.Legs:1;             // Against the Fisherman's. Longer legs take longer strides.
             float ahead=Vector3.Dot(direction,facing*Vector3.forward); // 1 walking the way they face, 0 sideways, -1 backward.
             ref var f=ref footing[i];
+            System.Numerics.Vector3? body=Deck.Big && s.Mode==Mode.Deck ? s.Pos:(System.Numerics.Vector3?)null; // Where they are on a boat with stairs, metres in the deck's frame.
+            if(stand)f.Feet.Follow(s.Id,s.Yaw,walk,Time.deltaTime,body);else f.Feet=default;
             if(stand && f.Feet.Renew(tracks[i].Rests,s.Revision))contacts[2*i]=contacts[2*i+1]=default;
-            if(stand)f.Feet.Follow(s.Id,s.Yaw,walk,Time.deltaTime);else f.Feet=default;
             var basis=climb ? view.hull.rotation:facing;
             if(climb)
             {
@@ -98,15 +99,16 @@ namespace Minnow
                 int sign=side==0 ? -1:1;
                 float stride=-Mathf.Cos(angle)*sign;
                 Vector3 rest=new Vector3(sign*.125f,.135f,.035f);
-                var anchor=s.Pos.U()+facing*new Vector3(rest.x,0,rest.z);
-                var delta=contacts[k].Sample(anchor.N(),direction.N(),b.stride.Phase,sign,walk ? tracks[i].Pace:0,b.weight,legLength,ahead,Deck.Big && s.Mode==Mode.Deck ? s.Pos:(System.Numerics.Vector3?)null);
+                var drawn=new Vector3(sign*(figure ? figure.Apart:.125f),0,rest.z); // Where this boot is seen when it rests. A modelled body stands wider or narrower than the box.
+                var anchor=s.Pos.U()+facing*drawn;
+                var delta=contacts[k].Sample(anchor.N(),direction.N(),b.stride.Phase,sign,walk ? tracks[i].Pace:0,b.weight,legLength,ahead,body);
                 Vector3 step=climb ? model.InverseTransformPoint(
                     display.Hull.World(SeaMotion.BoardingBoot(sign,phase)).U())-rest:
                     swim ? new Vector3(0,.23f+.1f*stride,-.28f):Quaternion.Inverse(facing)*delta.U();
                 float tilt=0,point=0;                           // Its toe down, and turned to the right, degrees.
                 if(stand)
                 {
-                    f.Feet.Boot(side,walk,contacts[k],step.N(),rest.N(),Time.deltaTime,out var place,out tilt,out point);
+                    f.Feet.Boot(side,walk,contacts[k],step.N(),drawn.N(),Time.deltaTime,out var place,out tilt,out point);
                     step=place.U();
                 }
                 if(Ski.OnDuck(s) && !Ski.Down(s))step=new Vector3(sign*.38f,.1f,.25f); // Either side of the duck.
@@ -125,7 +127,7 @@ namespace Minnow
             if(!figure || !stand)return;
             if(walk)f.Pace=tracks[i].Pace;
             figure.Move(new CrewMotion.State{Phase=b.stride.Phase,Weight=s.Afoot && s.Braced==0 ? b.weight:0,Ahead=ahead,Hold=BootContact.Hold(f.Pace,legLength,ahead),
-                Turn=f.Feet.Twist,Dip=1.4f*SeaMotion.Compression(Time.time-b.landing,b.impact),Swing=free,Balance=true,
+                Turn=f.Feet.Twist,Drop=f.Feet.Drop,Dip=1.4f*SeaMotion.Compression(Time.time-b.landing,b.impact),Swing=free,Balance=true,
                 Sway=free ? 1:.4f,Glance=(free ? 1:0)*Mathf.Clamp01(f.Feet.Still-4)});
         }
 

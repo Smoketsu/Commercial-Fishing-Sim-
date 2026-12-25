@@ -78,6 +78,7 @@ into bends of the hips, back, chest and head. It is only for show: speed, collis
 | `Hold` | How long each boot stays on the deck, in steps |
 | `Turn` | Degrees the body has turned to the right of its boots |
 | `Dip` | Metres the knees give after a landing |
+| `Drop` | Metres the hips go down so that the lower boot reaches a stair. Below 0 they go up. `CrewFigure` applies it itself |
 | `Glance`, `Sway` | How much they look around, and shift their weight, 0 to 1 |
 | `Swing` | True with empty hands, so the arms swing |
 | `Balance` | True on both boots: the body leans to stay upright while the deck tilts |
@@ -94,7 +95,13 @@ into bends of the hips, back, chest and head. It is only for show: speed, collis
 | `Roll(sine, cosine, toe, heel, ankle)` | `CrewMotion.cs` | How far the ankle moves up and ahead while the boot tilts, so that the toe or heel on the deck stays put. `sine`, `cosine` of the tilt, the rest are sizes of the sole |
 | `Legs` | `CrewFigure.cs` | Leg length against the Fisherman's, .7 to 1.3 |
 | `Ankle(place, down, turn, fins)` | `CrewMotion.cs` | Where the ankle of the drawn boot goes. `place` how far the boot moved, metres, `down` and `turn` its toe down and to the right, degrees, `fins` true for a flipper |
-| `Hop` | `Stance.cs` | How far a boot had to make up when a walk started or stopped, metres. It lifts up to 5 cm on the way, so that it never slides |
+| `Hop`, `Togo`, `Sweep` | `Stance.cs` | How far a boot had to make up when a walk started or stopped, metres, and the share still to go. A turn counts as `Sweep` metres a degree. It lifts up to 5 cm on the way, so that it never slides or twists on the deck |
+| `aside`, `stair` | `Stance.cs` | On a stair standing boots point up or down it, so that both find one tread. `aside` is how far the body is turned to the right of that, degrees. They change ends once it passes 100 |
+| `Most`, `Limit` | `Stance.cs` | Farthest a boot points away from the body, 55 degrees, or 100 for someone who stands on a stair. Past it the boot hops round |
+| `Ground` | `Stance.cs` | How high the deck is below a boot, against the body's feet, metres. A standing boot uses it on a stair and on a sill of less than 15 cm. `f.Ground` keeps it for `Drop` |
+| `Apart` | `CrewFigure.cs` | How far each boot is from the middle of the body as drawn, metres. The deck is measured there |
+| `knee` | `CrewFigure.cs` | The way a knee bends: three quarters of the way from ahead to where its boot points |
+| `reach` in `Arm` | `CrewFigure.cs` | The way a finger points, flat with the palm. The gloves are modelled with the fingers spread, up to 25 degrees for the little one. They come together as the hand closes |
 | `Late` | `Stance.cs` | How far the body has turned since this boot last stood under it, degrees to the right. Each boot keeps its own |
 | `Swerved` | `BootContact.cs` | True in the frame where a boot leaves the deck early, or where the walk turns off with it in the air. Its place goes on from where it was, and `Stance` eases its tilt over |
 | `from`, `aim`, `start` | `BootContact.cs` | Where a swing began and where it goes, metres from the resting boot, and how far through its two steps the boot was then. If the aim moves by 3 cm, the boot sets out again from where it is |
@@ -102,7 +109,7 @@ into bends of the hips, back, chest and head. It is only for show: speed, collis
 | `Deck.Under(feet, p)` | `Deck.cs` | How high the deck is under a boot at `p`, metres, for a body at `feet`. On the Northbound's stairs it is the slope of the stair itself (`NorthboundHull.Stair`), because her map only knows where the middle of a body can be |
 | `Renew(rests, revision)` | `Stance.cs` | True when the walk began anew without a frame that showed it: a stop of one tick, lost updates, or someone put elsewhere as on a ladder. The boots then ease over (`Anew`) |
 | `Walking` | `Presence.cs` | Whether to draw someone walking. It needs a pace above .2 m/s, because a guest hears of a stop a moment before the picture shows it |
-| `Stride`, `Rests` | `Presence.cs` | The walk's phase for the bodies, and how many updates found them not walking or came more than .12 s after the last. If that number has changed, a new walk began, and the phase is taken over at once |
+| `Stride`, `Rests` | `Presence.cs` | The walk's phase for the bodies, and how many updates found them not walking or came .12 s or more after the last. If that number has changed, a new walk began, and the phase is taken over at once |
 | `up`, `before` | `BootContact.cs` | How far through its two steps a boot was when it left the deck, and in the last frame. A boot lands once for every two steps, whatever the frame rate does |
 | `outward` in `HoldWheel` | `SeaTrial.Gait.cs` | How far the fingers on the wheel point away from its middle, against forward: .8, 0 on the short body, whose cuffs would tear, and -.25 beside the Northbound's wheel |
 | `FinTilt` | `CrewFigure.cs` | A flipper takes .3 of a boot's tilt on deck, and all of its turn |

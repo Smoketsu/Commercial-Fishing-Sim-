@@ -19,6 +19,7 @@ namespace Minnow
             public float Hold;                               // How long each boot stays down, in steps. See BootContact.Hold.
             public float Turn;                               // How far the boots lag behind the body, degrees. Above 0 the body has turned to the right of them.
             public float Dip;                                // How far the knees give after a landing, metres.
+            public float Drop;                               // How far the hips go down so that the lower boot reaches a stair, metres. CrewFigure does this part.
             public float Glance;                             // How far they look around, 0 to 1.
             public float Sway;                               // How much their weight wanders from foot to foot, 0 to 1.
             public bool Swing;                               // Nothing in the hands, so the arms swing with the steps.

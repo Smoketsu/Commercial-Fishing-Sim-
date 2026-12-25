@@ -112,8 +112,8 @@ namespace Minnow
                 bool walk=track.Walking(s);
                 var way=s.Velocity==V.Zero ? V.Zero:V.Normalize(s.Velocity);
                 float a=s.Yaw*MathF.PI/180;var ahead=new V(MathF.Sin(a),0,MathF.Cos(a));var across=new V(MathF.Cos(a),0,-MathF.Sin(a)); // The body's frame.
+                feet.Follow(1,s.Yaw,walk,wait,Deck.Big ? s.Pos:(V?)null);
                 if(feet.Renew(track.Rests,s.Revision))contacts=new BootContact[2];
-                feet.Follow(1,s.Yaw,walk,wait);
                 for(int side=0;side<2;side++)
                 {
                     var rest=new V(side==0 ? -.125f:.125f,.135f,.035f);
@@ -237,15 +237,47 @@ namespace Minnow
                         {
                             flown[side]=walk && (flown[side] || down[side] && !contact.Planted);down[side]=contact.Planted;
                             landed[side]=flown[side] && (landed[side] || contact.Planted);
-                            if(!landed[side])return;         // It still eases over from where they stood.
                             float off=here.Y-Real(here.Z);   // How far it is above the stair, metres.
                             string when=" at "+here+", "+boat+", way "+way+", pace "+pace+", seed "+seed;
                             Check(off>-.001f,"A boot is "+off+" under the stair"+when);
-                            Check(off<.1f,"A boot swings "+off+" above the stair"+when);
-                            if(contact.Planted){Check(off<.001f,"A boot stands "+off+" above the stair"+when);stood++;}
+                            Check(off<(landed[side] ? .1f:.18f),"A boot swings "+off+" above the stair"+when);
+                            if(landed[side] && contact.Planted){Check(off<.001f,"A boot stands "+off+" above the stair"+when);stood++;} // Before that it still eases over from where they stood.
                         });
                     }
                     Check(stood>1000*stairs.Count,"Nobody walked the stairs, "+stood);
+                    // Someone who stands on a stair has both boots on it whichever way they face, and one tread for both once they have settled.
+                    foreach(var (low,high,half) in stairs)foreach(float apart in new[]{.10f,.17f,.24f})foreach(bool walked in new[]{false,true}) // apart: from the middle of the body to a boot, metres. walked: they come there sideways.
+                    {
+                        var feet=new Stance();var contacts=new BootContact[2];
+                        var at=V.Lerp(low,high,.5f);float slope=(high.Y-low.Y)/(high.Z-low.Z);
+                        float turned=0,was=0;                // How far they have turned, and how far one boot was turned from the body in the last frame, degrees.
+                        for(int n=0;n<1500;n++)
+                        {
+                            const float dt=1/60f;            // Seconds a frame.
+                            bool walk=walked && n<30;
+                            if(n>=120 && n%60<30)turned+=1.5f; // They turn by 45 degrees in half a second, and wait as long.
+                            float yaw=(walked ? 90:0)+turned,a=yaw*MathF.PI/180;
+                            var ahead=new V(MathF.Sin(a),0,MathF.Cos(a));var across=new V(MathF.Cos(a),0,-MathF.Sin(a)); // The body's frame.
+                            var way=walk ? V.UnitX:V.Zero;var here=at+way*((n-15)*.002f);
+                            feet.Follow(1,yaw,walk,dt,here);
+                            float lower=99;                  // How high the lower boot is against the body's feet, metres.
+                            for(int side=0;side<2;side++)
+                            {
+                                var rest=new V(side==0 ? -apart:apart,0,.035f);
+                                var shift=contacts[side].Sample(here+across*rest.X+ahead*rest.Z,way,n*.02f%2,side==0 ? -1:1,walk ? 1.95f:0,.5f,1,V.Dot(way,ahead),here);
+                                feet.Boot(side,walk,contacts[side],new V(V.Dot(shift,across),shift.Y,V.Dot(shift,ahead)),rest,dt,out var place,out _,out float point);
+                                var boot=rest+place;         // From the body's feet, in its frame.
+                                float along=boot.Z*MathF.Cos(a)-boot.X*MathF.Sin(a); // Metres along the deck from the body.
+                                float off=boot.Y-along*slope; // How far it is above the stair, metres.
+                                string when=" at "+yaw+" degrees, frame "+n+", "+boat+", apart "+apart;
+                                Check(off>-.001f && off<(walked && n<60 ? .1f:.051f),"A boot stands "+off+" above the stair"+when);
+                                if(n%60>50){Check(off<.002f && MathF.Abs(along)<apart*.72f+.036f,"A boot waits "+off+" above the stair and "+along+" along it"+when);if(side==1)Check(MathF.Abs(feet.Drop+Math.Min(lower,boot.Y))<.01f,"The hips go down "+feet.Drop+when);}
+                                lower=Math.Min(lower,boot.Y);
+                                if(side==1){if(n>0)Check(MathF.Abs(MathF.IEEERemainder(point-was,360))<25,"A boot spins "+(point-was)+when);was=point;}
+                            }
+                            Check(MathF.Abs(feet.Twist)<=101,"The legs twist by "+feet.Twist);
+                        }
+                    }
                 }
             }
             finally{Deck.Use(Boat.TinMinnow);}
@@ -285,6 +317,7 @@ namespace Minnow
                         if(n>=150 && n<160)Check(move<.0001f && Math.Abs(yaw+point-pointed[side])<.01f,"A boot turns with a look aside");
                         Check(move<.004f || Math.Max(place.Y,high[side])>.001f || swings || swung[side],"A boot slides "+move+" at frame "+n);
                         Check(Math.Abs(yaw+point-pointed[side])<20,"A boot spins at frame "+n);
+                        Check(Math.Abs(yaw+point-pointed[side])<.6f || Math.Max(place.Y,high[side])>.001f || swings || swung[side],"A boot twists on the deck by "+(yaw+point-pointed[side])+" degrees at frame "+n);
                         Check(Math.Abs(tilt-tipped[side])<15,"A boot tips "+(tilt-tipped[side])+" degrees at frame "+n);
                     }
                     Check(place.Y>=0,"A sole under the deck");
@@ -293,6 +326,28 @@ namespace Minnow
                 if(n==289)Check(Math.Abs(feet.Twist)<=Stance.TurnFeet && feet.Still>2,"They do not come to rest");
             }
             Check(most<.16f,"A boot jumps "+most);           // A swinging boot goes about .12 at this pace.
+            for(int seed=0;seed<400;seed++)                  // They look around while they walk, stop and go on. No boot twists on the deck.
+            {
+                feet=new Stance();contacts=new BootContact[2];
+                var random=new Random(seed);float spin=random.Next(-6,7),z=0,steps=(float)random.NextDouble()*2; // Degrees they turn in a frame, metres they walked and the stride's phase.
+                int stop=20+random.Next(40),go=stop+1+random.Next(20); // The frames in which they stop and go on.
+                for(int n=0;n<120;n++)
+                {
+                    bool walk=n>=5 && (n<stop || n>=go);
+                    yaw=n<90 && walk ? yaw+spin:yaw;if(walk){z+=3.35f*dt;steps+=3.35f*dt/.9721f;}
+                    float a=yaw*MathF.PI/180;var ahead=new V(MathF.Sin(a),0,MathF.Cos(a));var across=new V(MathF.Cos(a),0,-MathF.Sin(a)); // The body's frame.
+                    feet.Follow(1,yaw,walk,dt);
+                    for(int side=0;side<2;side++)
+                    {
+                        var rest=new V(side==0 ? -.125f:.125f,.135f,.035f);
+                        var shift=contacts[side].Sample(V.UnitZ*z+across*rest.X+ahead*rest.Z,walk ? V.UnitZ:V.Zero,steps%2,side==0 ? -1:1,walk ? 3.35f:0,.8f,1,ahead.Z);
+                        feet.Boot(side,walk,contacts[side],new V(V.Dot(shift,across),shift.Y,V.Dot(shift,ahead)),rest,dt,out var place,out _,out float point);
+                        float twist=MathF.IEEERemainder(yaw+point-pointed[side],360); // How far the boot turned on the deck, degrees.
+                        Check(n==0 || MathF.Abs(twist)<1 || Math.Max(place.Y,high[side])>.001f || walk && !contacts[side].Planted,"A boot twists on the deck by "+twist+" degrees at frame "+n+", turning "+spin+", seed "+seed);
+                        pointed[side]=yaw+point;high[side]=place.Y;
+                    }
+                }
+            }
             for(int tap=0;tap<80;tap++)                      // A tap on a walk key, with the stride at any point. No sole goes under the deck.
             {
                 feet=new Stance();contacts=new BootContact[2];

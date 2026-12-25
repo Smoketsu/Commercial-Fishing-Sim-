@@ -77,6 +77,8 @@ namespace Minnow
         float look;                                              // How far the face is turned to the right, degrees.
         /// <summary>Leg length against the Fisherman's as drawn, for the length of their strides.</summary>
         public float Legs {get;private set;}
+        /// <summary>How far each standing boot is from the middle of the body as drawn, metres.</summary>
+        public float Apart {get;private set;}
         bool drinking;                                           // The right hand holds a can, for one frame.
         Vector3 canWrist,canWay,canPalm;                         // Where that wrist is, along its fingers, and out of its palm, all in the world.
         Transform crown;                                         // What stands on the head for one frame, or null.
@@ -175,6 +177,7 @@ namespace Minnow
             size=Mathf.Sqrt(BoxEye/Local(eyes[0]).y);
             Shoulder=Local(arms[0].Upper).y*size;
             Legs=Mathf.Clamp((legs[0].UpperLength+legs[0].LowerLength)*size/.457f,.7f,1.3f); // .457: the Fisherman's, metres.
+            Apart=Mathf.Abs(legs[1].Rest.x)*size;
             blinkAt=Time.time+2+sailor.GetSiblingIndex()*.7f;    // The crew do not blink together.
         }
         /// <summary>Takes the figure away. Destroying it is not enough: Unity never calls OnDestroy on one that was never shown.</summary>
@@ -302,7 +305,7 @@ namespace Minnow
             bool working=!steering && (holding[0] || holding[1] || taking>0 || shoulders[0].localScale.y!=1 || shoulders[1].localScale.y!=1);
             look=Mathf.Lerp(look,(working ? 0:going.Glance)*CrewMotion.Look(clock),1-Mathf.Exp(-Time.deltaTime*8));
             var bend=CrewMotion.Body(going,lean.x,lean.y,look,clock,crouch,Legs*.457f/(.443f*size)); // Legs in the model file's size.
-            hips.position+=transform.TransformVector(new Vector3(0,(-.40f*crouch-.012f)*squat,-.05f*crouch)+bend.Hip.U());
+            hips.position+=transform.TransformVector(new Vector3(0,(-.40f*crouch-.012f)*squat-going.Drop/(tall*size),-.05f*crouch)+bend.Hip.U());
             Turn(hips,bend.Hips.U());
             float breath=Mathf.Sin(Time.time*1.7f+blinkAt);
             // Extra bend of the back for a grip near the deck, degrees. None from half a metre up.
@@ -358,15 +361,17 @@ namespace Minnow
             var rest=new Vector3(BootRest.x*sign,BootRest.y,BootRest.z);
             var tilt=boot.localRotation;
             var ankle=(boot.localPosition-rest)/(tall*size);     // From its resting place.
+            var knee=new Vector3(sign*.25f,0,1);                 // The way the knee bends.
             if(going.Balance)
             {
                 // It rolls over its toe or its heel, which stays put on the deck.
                 var turn=boot.localEulerAngles;                  // X its toe down, Y turned to the right, degrees.
                 float down=Mathf.DeltaAngle(0,turn.x)*(fins ? FinTilt:1);
                 tilt=Quaternion.Euler(down,turn.y,0);
+                knee=Quaternion.Euler(0,.75f*Mathf.DeltaAngle(0,turn.y),0)*knee; // Most of the way to where the boot points.
                 ankle=CrewMotion.Ankle(ankle.N(),down,turn.y,fins).U();
             }
-            Reach(legs[side],legs[side].Rest+ankle,new Vector3(sign*.25f,0,1));
+            Reach(legs[side],legs[side].Rest+ankle,knee);
             var foot=legs[side].End;
             // The shin tilted the foot. Put it back to the deck's angle, then add the boot's own.
             foot.rotation=transform.rotation*tilt*legs[side].Turn;
@@ -466,6 +471,9 @@ namespace Minnow
             for(int f=0;f<4;f++)
             {
                 bool blade=side==1 && playSign==HandSign.Scissors && f<2; // Index and middle finger stay out for scissors.
+                // These gloves are modelled with the fingers spread. They come together in a grip, or the little finger hangs off a wheel like a thumb.
+                var reach=Vector3.ProjectOnPlane(Local(fingers[side,f,1])-Local(fingers[side,f,0]),face); // Along this finger, flat with the palm.
+                if(!blade)Turn(fingers[side,f,0],face,Vector3.SignedAngle(reach,way,face)*curl);
                 for(int j=0;j<3;j++)
                     Turn(fingers[side,f,j],hinge,blade ? 2:Mathf.Lerp(14+3*f,66,curl)*(j==2 ? .7f:1));
                 if(blade)Turn(fingers[side,f,0],face,f==0 ? 12:-12); // Spread them.

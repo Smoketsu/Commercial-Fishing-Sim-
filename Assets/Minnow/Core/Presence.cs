@@ -78,7 +78,7 @@ namespace Minnow
             last=s;stamp=tick;epoch=generation;
             var cue=Contact.None;
             float dt=span*Motor.Dt;
-            if(span>6)Rests++;                               // More than .12 s was lost, three updates of a guest. Nobody saw the steps in it.
+            if(span>=6)Rests++;                              // At least .12 s was lost, two updates of a guest. Nobody saw the steps in it.
             bool wet=Danger.Wet(s.Mode),wasWet=Danger.Wet(prev.Mode);
             float rise=Math.Clamp((waterHeight-surface)/dt,-3,3);
             surface=waterHeight;
