@@ -8,6 +8,29 @@ namespace Minnow
 {
     public sealed class SeaTrialSmoke
     {
+        // Someone who changes clothes in the middle of a diagonal stride, with both boots left of their middle, keeps two working legs.
+        [UnityTest]
+        public IEnumerator NewClothesInStride()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var view=SeaTrial.Active.view;
+            Assert.That(view.Figure(1),Is.Not.Null,"Generate Sea Trial again");
+            var sailor=view.sailors[1];
+            var feet=new System.Collections.Generic.List<Transform>(); // The box crew member's boots, left then right.
+            foreach(Transform child in sailor)if(child.name=="Boot")feet.Add(child);
+            Assert.That(feet.Count==2 && feet[0].localPosition.x<0 && feet[1].localPosition.x>0,Is.True,"the left boot comes first");
+            feet[0].localPosition=new Vector3(-.076f,.135f,.2f);feet[1].localPosition=new Vector3(-.027f,.135f,-.2f);
+            view.Wear(1,CrewLook.Pack(new int[10]));
+            var copy=view.Spare(1,0);copy.gameObject.SetActive(true);
+            var field=typeof(CrewFigure).GetField("boots",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            foreach(var figure in new[]{view.Figure(1),copy.GetComponentInChildren<CrewFigure>(true)})
+            {
+                var worn=(Transform[])field.GetValue(figure);    // The boots that figure follows.
+                Assert.That(worn[0] && worn[1] && worn[0].localPosition.x<worn[1].localPosition.x,Is.True,"both boots, left then right");
+            }
+            yield return null;                                   // An exception while they are drawn fails the test.
+            Object.Destroy(copy.gameObject);
+        }
         // Render copied observations synchronously without sending input to the host.
         static void InspectCast(SeaTrial trial)
         {

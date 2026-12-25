@@ -10,7 +10,7 @@ namespace Minnow
         struct Footing
         {
             public ulong Id;                                 // Whose boots these are.
-            public float From;                               // Where the boots pointed before the step they are taking, or point now. Same frame as Yaw.
+            public float Late;                               // How far the body has turned to the right since the boots last stood under it, degrees. Past 180 it keeps counting.
             public float Step;                               // 0 to 1 through stepping round on the spot. 1 with both boots down.
             public float Yaw;                                // Where the body faced last frame, degrees.
             public float Still;                              // Seconds they have stood without walking or turning.
@@ -27,10 +27,11 @@ namespace Minnow
             for(int i=0;i<6;i++)
                 foreach(Transform child in view.sailors[i])
                 {
-                    int k=2*i+(child.localPosition.x>0 ? 1:0);
-                    if(child.name=="Boot") boots[k]=child;
-                    if(child.name=="Bib") legs[k]=child;
-                    if(child.name=="Left shoulder" || child.name=="Right shoulder") sleeves[k]=child;
+                    // The left ones come first. A boot's place can't tell, since both can be on one side in a diagonal stride.
+                    if(child.name=="Boot") boots[2*i+(boots[2*i] ? 1:0)]=child;
+                    if(child.name=="Bib") legs[2*i+(legs[2*i] ? 1:0)]=child;
+                    if(child.name=="Left shoulder") sleeves[2*i]=child;
+                    if(child.name=="Right shoulder") sleeves[2*i+1]=child;
                 }
         }
 
@@ -46,7 +47,7 @@ namespace Minnow
             if(!visible) return;
             var figure=view.Figure(i);                          // The modelled crew member, or null.
             if(figure) figure.Wet(s.Mode==Mode.Swim || s.Mode==Mode.Climbing ? 1:Mathf.Clamp01((b.wetUntil-Time.time)/5));
-            bool walk=s.Afoot && s.Braced==0 && s.Velocity.LengthSquared()>.04f;
+            bool walk=s.Afoot && s.Thrown==0 && s.Braced==0 && s.Velocity.LengthSquared()>.04f;
             bool climb=s.Mode==Mode.Climbing;
             bool swim=s.Mode==Mode.Swim;
             var facing=Quaternion.Euler(0,s.Yaw,0);
@@ -62,7 +63,7 @@ namespace Minnow
             }
             float phase=SeaMotion.PullPhase(progress);
             float angle=Mathf.PI*(swim ? b.swim:b.phase);
-            bool stand=s.Afoot || s.Mode==Mode.Helm;            // Up on both boots, with or without walking.
+            bool stand=s.Afoot && s.Thrown==0 || s.Mode==Mode.Helm; // Up on both boots, with or without walking. Not while a slap sends them flying.
             float legLength=figure ? figure.Legs:1;             // Against the Fisherman's. Longer legs take longer strides.
             float ahead=Vector3.Dot(direction,facing*Vector3.forward); // 1 walking the way they face, 0 sideways, -1 backward.
             ref var f=ref footing[i];
@@ -119,7 +120,7 @@ namespace Minnow
                     }
                     if(side==0){f.Left=step;f.LeftTilt=tilt;}else{f.Right=step;f.RightTilt=tilt;}
                     float round=Mathf.Clamp01(2*f.Step-side);
-                    point=-Mathf.Clamp(Mathf.DeltaAngle(f.From,s.Yaw)*(1-SeaMotion.Ease(round)),-55,55);
+                    point=-Mathf.Clamp(f.Late*(1-SeaMotion.Ease(round)),-55,55);
                     step+=Quaternion.Euler(0,point,0)*rest-rest+Vector3.up*(.05f*Mathf.Sin(Mathf.PI*round));
                 }
                 else{f.Left=f.Right=Vector3.zero;f.LeftTilt=f.RightTilt=0;}
@@ -147,19 +148,18 @@ namespace Minnow
         // Returns how far they lag behind the body, degrees. Above 0 the body has turned to the right of them.
         float Follow(ref Footing f,Sailor s,bool moving)
         {
-            if(f.Id!=s.Id)f=new Footing{Id=s.Id,From=s.Yaw,Yaw=s.Yaw,Step=1};
-            float turned=Mathf.Abs(Mathf.DeltaAngle(f.Yaw,s.Yaw));
-            f.Yaw=s.Yaw;
-            f.Still=moving || turned>12*Time.deltaTime ? 0:f.Still+Time.deltaTime; // A slow drift of the view, 12 degrees a second, still counts as standing about.
-            if(moving){f.From=s.Yaw;f.Step=1;return 0;}
+            if(f.Id!=s.Id)f=new Footing{Id=s.Id,Yaw=s.Yaw,Step=1};
+            float turned=Mathf.DeltaAngle(f.Yaw,s.Yaw);
+            f.Yaw=s.Yaw;f.Late+=turned;
+            f.Still=moving || Mathf.Abs(turned)>12*Time.deltaTime ? 0:f.Still+Time.deltaTime; // A slow drift of the view, 12 degrees a second, still counts as standing about.
+            if(moving){f.Late=0;f.Step=1;return 0;}
             if(f.Step<1)
             {
                 f.Step+=Time.deltaTime/StepRound;
-                if(f.Step>=1){f.Step=1;f.From=s.Yaw;}
+                if(f.Step>=1){f.Step=1;f.Late=0;}
             }
-            float late=Mathf.DeltaAngle(f.From,s.Yaw);
-            if(f.Step>=1 && Mathf.Abs(late)>TurnFeet)f.Step=0;
-            return Mathf.Clamp(late*(1-(f.Step<1 ? SeaMotion.Ease(f.Step):0)),-55,55);
+            if(f.Step>=1 && Mathf.Abs(f.Late)>TurnFeet)f.Step=0;
+            return Mathf.Clamp(f.Late*(1-(f.Step<1 ? SeaMotion.Ease(f.Step):0)),-55,55);
         }
 
         // The helmsman's hands on the wheel. They go round with it and take a new hold when it turns far.

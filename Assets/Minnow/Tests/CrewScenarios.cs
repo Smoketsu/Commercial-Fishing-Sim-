@@ -43,11 +43,18 @@ namespace Minnow
                     var foot=new V(0,0,phase*stride);
                     var off=boot.Sample(foot,V.UnitZ,phase%2,-1,pace,m.Weight,legs,ahead);
                     float bend=boot.Tilt*MathF.PI/180;
-                    float up=Math.Max(off.Y,CrewMotion.Lift(MathF.Sin(bend),MathF.Cos(bend),.275f,.13f,.118f));off.Y=0; // As CrewFigure draws it.
+                    var roll=CrewMotion.Roll(MathF.Sin(bend),MathF.Cos(bend),.275f,.13f,.118f); // As CrewFigure draws it.
+                    float up=Math.Max(off.Y,roll.Y);off=new V(0,0,off.Z+roll.Z);
                     if(i>0)Check(V.Distance(off,toe)<.06f && Math.Abs(up-height)<.03f && Math.Abs(boot.Tilt-tilt)<4,"The boot jumps at "+phase+" pace "+pace);
                     Check(up>=0 && Math.Abs(boot.Tilt)<70,"The boot goes through the deck");
                     toe=off;height=up;tilt=boot.Tilt;
                 }
+            }
+            foreach(float tilt in new[]{-14f,20,42})             // The end of the sole that is on the deck stays there, degrees toe down.
+            {
+                float sine=MathF.Sin(tilt*MathF.PI/180),cosine=MathF.Cos(tilt*MathF.PI/180),end=tilt>0 ? .275f:-.13f; // end: how far it is ahead of the ankle, metres.
+                var ankle=CrewMotion.Roll(sine,cosine,.275f,.13f,.118f);
+                Check(MathF.Abs(ankle.Z+end*cosine-.118f*sine-end)<.0001f && MathF.Abs(ankle.Y-end*sine-.118f*cosine+.118f)<.0001f,"The sole slides at "+tilt);
             }
             var tipped=CrewMotion.Body(new CrewMotion.State{Balance=true},CrewMotion.MostLean,-CrewMotion.MostLean,0,0,0,1);
             float forward=tipped.Hips.X+tipped.Back.X+tipped.Chest.X,left=tipped.Hips.Z+tipped.Back.Z+tipped.Chest.Z; // The whole lean, degrees.

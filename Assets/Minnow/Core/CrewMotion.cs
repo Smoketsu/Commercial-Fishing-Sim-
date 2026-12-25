@@ -58,9 +58,13 @@ namespace Minnow
             float fold=swing+1.12f+.30f*Sin(swing);          // The forearm, bent at the elbow.
             return new V(.235f,-.46f*Cos(swing)-.49f*Cos(fold),.51f*Sin(swing)+.49f*Sin(fold));
         }
-        // How far a flat sole must rise to stay out of the deck. sine, cosine: of its tilt, toe down above 0.
-        // toe, heel: from the ankle to either end of the sole. ankle: its height over the sole. The answer is in the same unit.
-        public static float Lift(float sine,float cosine,float toe,float heel,float ankle)=>Max(0,Max(toe*sine,-heel*sine)+ankle*(cosine-1));
+        // How far the ankle moves, up as Y and ahead as Z, when a flat sole tilts about its toe or its heel, so that this end stays where it is.
+        // sine, cosine: of the tilt, toe down above 0. toe, heel: from the ankle to either end of the sole. ankle: its height over the sole. All in one unit.
+        public static V Roll(float sine,float cosine,float toe,float heel,float ankle)
+        {
+            float end=sine>0 ? toe:-heel;                    // Where the sole still touches the deck, ahead of the ankle.
+            return new V(0,end*sine+ankle*(cosine-1),end*(1-cosine)+ankle*sine);
+        }
         // How far someone standing about looks to the right, degrees. clock: seconds, different for each of them.
         public static float Look(float clock)
         {

@@ -39,8 +39,7 @@ namespace Minnow
             stand=CrewCreator.Stand(parent);
             foreach(Transform part in stand)
             {
-                int side=part.localPosition.x>0?1:0;
-                if(part.name=="Boot")boots[side]=part;else arms[side]=part;
+                if(part.name=="Boot")boots[boots[0] ? 1:0]=part;else arms[arms[0] ? 1:0]=part; // Left ones come first.
             }
             figure=CrewFigure.Dress(stand,closet,Worn(closet.Clothes,look));
         }

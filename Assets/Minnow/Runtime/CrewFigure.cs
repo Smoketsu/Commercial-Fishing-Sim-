@@ -146,9 +146,9 @@ namespace Minnow
             }
             foreach(Transform child in sailor)
             {
-                int side=child.localPosition.x>0 ? 1:0;
-                if(child.name=="Boot")boots[side]=child;
-                if(child.name.EndsWith(" shoulder"))shoulders[side]=child;
+                if(child.name=="Boot")boots[boots[0] ? 1:0]=child; // The left one comes first. In a diagonal stride both can be on one side.
+                if(child.name=="Left shoulder")shoulders[0]=child;
+                if(child.name=="Right shoulder")shoulders[1]=child;
             }
             bones=System.Array.FindAll(GetComponentsInChildren<Transform>(true),b=>b!=transform && !b.GetComponent<Renderer>());
             places=new Vector3[bones.Length];turns=new Quaternion[bones.Length];
@@ -357,14 +357,16 @@ namespace Minnow
             var boot=boots[side];                                // Its walk, swim and ladder steps are in its place and tilt.
             var rest=new Vector3(BootRest.x*sign,BootRest.y,BootRest.z);
             var tilt=boot.localRotation;
-            if(fins)tilt=Quaternion.Slerp(Quaternion.identity,tilt,FinTilt);
             var ankle=legs[side].Rest+(boot.localPosition-rest)/(tall*size);
             if(going.Balance)
             {
-                // It rolls over its toe or its heel, not through the deck. Sizes of the drawn sole in metres, the same on every body.
-                var ahead=tilt*Vector3.forward;                  // Along the sole.
-                float level=new Vector2(ahead.x,ahead.z).magnitude; // Cosine of the tilt.
-                ankle.y=Mathf.Max(ankle.y,legs[side].Rest.y+CrewMotion.Lift(-ahead.y,level,fins ? .42f:.275f,fins ? .07f:.13f,.118f));
+                // It rolls over its toe or its heel, which stays put on the deck. Sizes of the drawn sole in metres, the same on every body.
+                var turn=boot.localEulerAngles;                  // X its toe down, Y turned to the right, degrees.
+                float down=Mathf.DeltaAngle(0,turn.x)*(fins ? FinTilt:1);
+                tilt=Quaternion.Euler(down,turn.y,0);
+                var roll=CrewMotion.Roll(Mathf.Sin(down*Mathf.Deg2Rad),Mathf.Cos(down*Mathf.Deg2Rad),fins ? .42f:.275f,fins ? .07f:.13f,.118f);
+                ankle+=Quaternion.Euler(0,turn.y,0)*Vector3.forward*roll.Z;
+                ankle.y=Mathf.Max(ankle.y,legs[side].Rest.y+roll.Y);
             }
             Reach(legs[side],ankle,new Vector3(sign*.25f,0,1));
             var foot=legs[side].End;

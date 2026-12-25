@@ -88,11 +88,11 @@ into bends of the hips, back, chest and head. It is only for show: speed, collis
 | `working` | `CrewFigure.cs` | True while a hand holds or reaches for anything but the wheel. Nobody looks around then |
 | `MostLean` | `CrewMotion.cs` | Most the body leans against the deck, 13 degrees. Clothes fold into themselves beyond it |
 | `GripAngle`, `Regrip` | `CrewMotion.cs` | Hands hold the wheel 62 degrees from its top and take a new hold every 50 degrees, never both at once |
-| `Front`, `Back` | `BootContact.cs` | How far ahead of the hip a boot lands, .23, and behind it leaves the deck, .33 metre. Leg length scales both |
+| `Front`, `Back` | `BootContact.cs` | How far ahead of the hip a boot lands, .23, and behind it leaves the deck, .36 metre. Leg length scales both |
 | `Tilt` | `BootContact.cs` | How far a boot's toe points down, degrees. It lands on the heel and leaves over the toe |
-| `Lift(sine, cosine, toe, heel, ankle)` | `CrewMotion.cs` | How far a tilted sole must rise to stay out of the deck. `sine`, `cosine` of the tilt, the rest are sizes of the sole |
+| `Roll(sine, cosine, toe, heel, ankle)` | `CrewMotion.cs` | How far the ankle moves up and ahead while the boot tilts, so that the toe or heel on the deck stays put. `sine`, `cosine` of the tilt, the rest are sizes of the sole |
 | `Legs` | `CrewFigure.cs` | Leg length against the Fisherman's, .7 to 1.3 |
-| `FinTilt` | `CrewFigure.cs` | A flipper takes .3 of a boot's tilt |
+| `FinTilt` | `CrewFigure.cs` | A flipper takes .3 of a boot's tilt on deck, and all of its turn |
 | `TurnFeet`, `StepRound` | `SeaTrial.Gait.cs` | Standing, the boots stay put until the body has turned 30 degrees, then step round in .36 second |
 | `Wheel`, `WheelRim` | `Deck.cs` | Middle of each boat's wheel and the radius the hands hold, metres. Only Tin Minnow's wheel turns |
 

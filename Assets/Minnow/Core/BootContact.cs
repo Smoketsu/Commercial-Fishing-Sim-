@@ -7,10 +7,10 @@ namespace Minnow
     // support boot is fixed to a metre offset, independent of roll and heave.
     public struct BootContact
     {
-        const float Front=.23f,Back=.33f;                    // How far ahead of the hip a boot lands and how far behind it leaves the deck, metres for the Fisherman.
+        const float Front=.23f,Back=.36f;                    // How far ahead of the hip a flat boot lands and how far behind it leaves the deck, metres for the Fisherman.
         public V Anchor {get;private set;}
         public bool Planted {get;private set;}
-        /// <summary>How far the toe points down, degrees. Below 0 the heel lands first. Whoever draws the boot lifts it by CrewMotion.Lift, to keep its sole out of the deck.</summary>
+        /// <summary>How far the toe points down, degrees. Below 0 the heel lands first. Whoever draws the boot moves its ankle by CrewMotion.Roll, so that the end on the deck stays there.</summary>
         public float Tilt {get;private set;}
         V direction;
 
@@ -47,7 +47,7 @@ namespace Minnow
             Planted=false;
             float t=(cycle-hold)/(2-hold);
             float lift=MathF.Pow(MathF.Sin(MathF.PI*t),1.3f)*(1-.35f*t);
-            Tilt=roll*(42+(t<.5f ? 22*MathF.Sin(2*MathF.PI*t):0)-56*SeaMotion.Ease((t-.15f)/.8f));
+            Tilt=roll*(42-56*SeaMotion.Ease((t-.1f)/.85f));
             return forward*((front+back)*SeaMotion.Ease(t)-back)+V.UnitY*(legs*(.06f+.13f*weight)*lift);
         }
     }
