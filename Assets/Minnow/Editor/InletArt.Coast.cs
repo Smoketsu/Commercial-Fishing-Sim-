@@ -78,6 +78,7 @@ namespace Minnow.Editor
                 Fir(InletShore.Land[3].Center-Bank+P(5+d*Cos(a),1.9f,d*Sin(a)),R(5,15));
             }
             // A hauled cedar dory with paired strakes, thwarts and a broken oar.
+            int dory=Begin("Kettle • dory",InletShore.Land[3].Center); // Its own part, so that OldDory takes the place of these shapes near by.
             shift=P(-13.5f,1.57f,6);angle=.34f;
             B(teal,0,0,0,1.23f,.38f,3.8f);
             for(int s=-1;s<=1;s+=2)
@@ -89,6 +90,7 @@ namespace Minnow.Editor
                 B(wood,0,.42f,s*.86f,1.4f,.08f,.32f);
             }
             Pole(wood,P(-.24f,.54f,-1),P(.63f,.65f,1.3f),.042f);
+            Put(dory,"OldDory",shift.X,shift.Y,shift.Z,angle*180/PI);
             Begin("Kettle • tide pool",Inlet.Shelf);
             Rock(P(1.17f,0,.12f),1.72f,.95f,3.82f);
             Begin("Kettle • wrack",InletShore.Land[3].Center,range:110,fine:true);
