@@ -178,7 +178,7 @@ namespace Minnow
                     // a small sideways kick to avoid hovering indefinitely on a flat top.
                     if (step.Y<0 && rel.X*rel.X+rel.Z*rel.Z<.64f)
                     {
-                        rel.X=p.X<0==(Deck.Supported(p) && (p.Y>0 || Deck.InHold(p))) ? .85f : -.85f; // Toward the middle, or away from the boat off a ledge outside the rail or beside the planking.
+                        rel.X=p.X<0==Deck.Supported(p) ? .85f : -.85f; // Toward the middle, or off a ledge outside the rail.
                         rel.Z=p.Z>0 ? -.7f : .7f;
                     }
                     rel.Y*=-.2f; step.Y=0; contact=true;

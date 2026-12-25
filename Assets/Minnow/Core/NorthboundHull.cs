@@ -181,7 +181,9 @@ namespace Minnow
             float h=Footing(p);
             return float.IsNaN(h)?Storey(p):h;
         }
-        public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
+        public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(p.Y<2?Side(p.Z):Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
+        // Half width of the main deck and what is under it, to the outside of the three forecastle blocks. The foredeck reaches farther out, over the sea.
+        static float Side(float z)=>z<26.4f-Mid?Width/2:z<30-Mid?4.4f:z<32-Mid?3.4f:1.8f;
         public static bool InHold(V p)=>p.Y<-.2f && MathF.Abs(p.X)<3.6f && p.Z>1-Mid && p.Z<31-Mid;
         public static bool Indoors(V p)=>InHold(p) || House(p) || Bow(p) && p.Y<1.9f;
         // Is an eye at p inside a closed room above the main deck: the house, her bridge or the forecastle?

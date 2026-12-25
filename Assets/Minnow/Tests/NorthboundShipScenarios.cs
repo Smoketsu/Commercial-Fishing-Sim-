@@ -151,6 +151,14 @@ namespace Minnow
             }
         });
 
+        // Can anybody pick up the tote that lies on deck? floor: every place to stand.
+        static bool Reachable(List<V> floor,Tote tote)=>floor.Any(p=>
+        {
+            var d=tote.Point-p; // From the picker's feet to the tote.
+            if(d.Y<0 || d.Y>2.1f || d.X*d.X+d.Z*d.Z>1.6f*1.6f)return false;
+            return tote.CanTake(new Sailor{Id=1,Mode=Mode.Deck,Pos=p,Yaw=MathF.Atan2(d.X,d.Z)*180/MathF.PI},0,default);
+        });
+
         // Lets a tote go from a crew member's hands and follows it until it rests. at: their feet. yaw: where they face, degrees.
         // act: drop or throw. Fails when it never rests, or rests where nobody at all can pick it up.
         static Tote LetGo(List<V> floor,V at,float yaw,ToteAction act,string what)
@@ -163,13 +171,7 @@ namespace Minnow
             string where=what+" "+at+" yaw "+yaw+" "+act+", now "+(tote.Mode==ToteMode.Deck?tote.Point:still.Local(tote.Point));
             Check(tote.Mode!=ToteMode.Flight,"tote hangs in the air from "+where);
             for(int t=0;t<300 && tote.Mode==ToteMode.Deck;t++)tote.Step(still,still,sea,0);
-            if(tote.Mode==ToteMode.Deck)Check(floor.Any(p=>
-            {
-                var d=tote.Point-p; // From the picker's feet to the tote.
-                if(d.Y<0 || d.Y>2.1f || d.X*d.X+d.Z*d.Z>1.6f*1.6f)return false;
-                s.Pos=p;s.Yaw=MathF.Atan2(d.X,d.Z)*180/MathF.PI;
-                return tote.CanTake(s,0,default);
-            }),"nobody can pick up the tote from "+where);
+            if(tote.Mode==ToteMode.Deck)Check(Reachable(floor,tote),"nobody can pick up the tote from "+where);
             return tote;
         }
 
@@ -208,7 +210,7 @@ namespace Minnow
                 return new Frame(at,Quaternion.CreateFromAxisAngle(V.UnitZ,(heel+roll*MathF.Sin(.9f*time))*rad),
                     new V(0,.055f*roll*MathF.Cos(1.1f*time),0),new V(0,0,.9f*roll*MathF.Cos(.9f*time)*rad),at);
             }
-            foreach(var (roll,heel) in new[]{(0f,0f),(4f,0f),(12f,0f),(0f,8f),(6f,-15f)})for(int n=0;n<200;n++)
+            foreach(var (roll,heel) in new[]{(0f,0f),(4f,0f),(12f,0f),(0f,8f),(0f,-10f),(6f,-15f)})for(int n=0;n<200;n++)
             {
                 int side=n%2*2-1;                                                                 // -1 port, 1 starboard.
                 float z=9.5f+n*.03f,edge=MathF.Min(NorthboundHull.Width/2,NorthboundHull.HalfBeam(z)-.3f); // Along the foredeck, and its edge there.
@@ -222,6 +224,7 @@ namespace Minnow
                     air=tote.Mode==ToteMode.Flight?air+1:0;
                     Check(air<400,"tote hangs at the foredeck's edge, z "+z+" roll "+roll+" heel "+heel+", now "+now.Local(tote.Point));
                 }
+                Check(tote.Mode!=ToteMode.Deck || Reachable(floor,tote),"nobody can reach the tote that slid off the foredeck, z "+z+" roll "+roll+" heel "+heel+", now "+tote.Point);
             }
         });
 
