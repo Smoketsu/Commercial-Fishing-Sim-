@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Minnow
@@ -18,6 +19,7 @@ namespace Minnow
 
         /// <summary>Slab: names and prices. Plain: everything else. Hand: written with a pen.</summary>
         public enum Type { Slab, Plain, Hand }
+        internal static IEnumerable<string> Fonts=>files; // Their names, for loading them ahead.
         static readonly string[] files={"AlfaSlabOne","BarlowCondensed-SemiBold","Kalam-Bold"}; // Fonts in Runtime/Resources, in the order of Type.
         static GUIStyle[] types;                 // One style for each Type.
         static GUIStyle shade,field;             // The soft shadow under a sheet, and a number that can be typed.

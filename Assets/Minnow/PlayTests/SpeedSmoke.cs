@@ -168,6 +168,27 @@ namespace Minnow
                 Assert.That(deck.Find(lit).GetComponent<MeshRenderer>().sharedMaterials,Has.Length.EqualTo(2),lit+" has parts that glow");
         }
 
+        // What a company needs at first is loaded and compiled while the menu is up. Logs how long that took, and the longest frame meanwhile.
+        [UnityTest,Timeout(120000)]
+        public IEnumerator MenuGetsTheGameReady()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var done=typeof(SeaTrial).GetField("compiled",BindingFlags.Static|BindingFlags.NonPublic); // True once the code is compiled.
+            var kept=(List<Object>)typeof(SeaTrial).GetField("deskKept",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null); // What is loaded and stays so.
+            var wanted=new[]{"MenuTable","MenuStamp","MenuCard-GullInlet","MenuFish-Mackerel","AlfaSlabOne"}; // Some of it.
+            bool Loaded()=>wanted.All(name=>kept.Any(o=>o && o.name==name));
+            float from=Time.realtimeSinceStartup,longest=0;      // Start of the wait, and the longest frame of it, seconds.
+            yield return null;                                   // The first frame still has the scene's loading in it.
+            while(!(bool)done.GetValue(null) || !Loaded())
+            {
+                yield return null;longest=Mathf.Max(longest,Time.unscaledDeltaTime);
+                Assert.That(Time.realtimeSinceStartup-from,Is.LessThan(90),"still not ready");
+            }
+            Debug.Log($"Ready for a company after {Time.realtimeSinceStartup-from:F1} s in the menu, longest frame {longest*1000:F0} ms");
+            yield return Resources.UnloadUnusedAssets();
+            Assert.That(Loaded(),"a clean-up of unused pictures leaves the desk's alone");
+        }
+
         [UnityTearDown]
         public IEnumerator Stop()
         {
