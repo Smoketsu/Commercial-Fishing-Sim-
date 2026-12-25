@@ -122,7 +122,7 @@ namespace Minnow
                     point=-Mathf.Clamp(Mathf.DeltaAngle(f.From,s.Yaw)*(1-SeaMotion.Ease(round)),-55,55);
                     step+=Quaternion.Euler(0,point,0)*rest-rest+Vector3.up*(.05f*Mathf.Sin(Mathf.PI*round));
                 }
-                else f.Left=f.Right=Vector3.zero;
+                else{f.Left=f.Right=Vector3.zero;f.LeftTilt=f.RightTilt=0;}
                 if(Ski.OnDuck(s) && !Ski.Down(s))step=new Vector3(sign*.38f,.1f,.25f); // Either side of the duck.
                 boots[k].localPosition=rest+step;
                 boots[k].localRotation=climb ? Quaternion.Inverse(model.rotation)*basis:stand ? Quaternion.Euler(tilt,point,0):Quaternion.identity;

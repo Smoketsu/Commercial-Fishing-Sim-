@@ -71,6 +71,7 @@ namespace Minnow
         readonly Vector3[] bar=new Vector3[2],wrap=new Vector3[2],thumbway=new Vector3[2]; // Middle of what each of them holds, then the ways its fingers and its thumb point. All in the world.
         bool fins;                                               // Wears flippers, which are too long to roll over the toe as a boot does.
         bool ready;                                              // The right hand on the wheel may let go of it to hold a can.
+        bool steering;                                           // A hand is on the wheel, for one frame.
         CrewMotion.State going;                                  // How they walk and stand, for one frame.
         Vector2 lean;                                            // How far they lean against the deck, degrees: X forward, Y to the left. It follows the deck a moment late.
         float look;                                              // How far the face is turned to the right, degrees.
@@ -251,7 +252,7 @@ namespace Minnow
         // point: the middle of the grip. fingers: the way they reach across the bar. thumb: along the bar, on the thumb's side. All in the world. Lasts one frame.
         public void Grasp(int side,Vector3 point,Vector3 fingers,Vector3 thumb){holding[side]=true;bar[side]=point;wrap[side]=fingers;thumbway[side]=thumb;ready&=side==0;}
         // As Grasp, but round the wheel, which the right hand leaves for a can.
-        public void Steer(int side,Vector3 point,Vector3 fingers,Vector3 thumb){Grasp(side,point,fingers,thumb);ready|=side==1;}
+        public void Steer(int side,Vector3 point,Vector3 fingers,Vector3 thumb){Grasp(side,point,fingers,thumb);ready|=side==1;steering=true;}
         // How they walk, balance and look around. Without it the body only breathes. Lasts one frame.
         public void Move(in CrewMotion.State state)=>going=state;
         public bool Busy=>playSign!=HandSign.None || taking>0 && taker==1 || holding[1] && !ready; // The right hand has something else to do this frame.
@@ -297,7 +298,9 @@ namespace Minnow
             }
             lean=Vector2.Lerp(lean,upright,1-Mathf.Exp(-Time.deltaTime*7));
             float clock=Time.time+7*transform.parent.GetSiblingIndex(); // Seconds, different for each of them.
-            look=Mathf.Lerp(look,going.Glance*CrewMotion.Look(clock),1-Mathf.Exp(-Time.deltaTime*8));
+            // Hands at work keep the eyes on the work, except at the wheel. A box arm is only ever resized to reach something.
+            bool working=!steering && (holding[0] || holding[1] || taking>0 || shoulders[0].localScale.y!=1 || shoulders[1].localScale.y!=1);
+            look=Mathf.Lerp(look,(working ? 0:going.Glance)*CrewMotion.Look(clock),1-Mathf.Exp(-Time.deltaTime*8));
             var bend=CrewMotion.Body(going,lean.x,lean.y,look,clock,crouch,Legs*.457f/(.443f*size)); // Legs in the model file's size.
             hips.position+=transform.TransformVector(new Vector3(0,(-.40f*crouch-.012f)*squat,-.05f*crouch)+bend.Hip.U());
             Turn(hips,bend.Hips.U());
@@ -319,7 +322,7 @@ namespace Minnow
             for(int side=0;side<2;side++){Leg(side);Arm(side);}
             Expression();
             Soak();
-            going=default;ready=false;
+            going=default;ready=steering=false;
             stroke=drinking=false;playSign=HandSign.None;taking=0;holding[0]=holding[1]=false;
         }
 

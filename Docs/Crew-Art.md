@@ -84,6 +84,8 @@ into bends of the hips, back, chest and head. It is only for show: speed, collis
 | Number | File | What it does |
 |---|---|---|
 | `.046`, `.026` in `Body` | `CrewMotion.cs` | How far the hips drop in a walk, and the bounce with each step, metres. Lower the second one for less bounce |
+| `breath` | `CrewFigure.cs` | How far the chest tips with each breath, degrees either way. It was .6 before and is 1 now, so that it shows |
+| `working` | `CrewFigure.cs` | True while a hand holds or reaches for anything but the wheel. Nobody looks around then |
 | `MostLean` | `CrewMotion.cs` | Most the body leans against the deck, 13 degrees. Clothes fold into themselves beyond it |
 | `GripAngle`, `Regrip` | `CrewMotion.cs` | Hands hold the wheel 62 degrees from its top and take a new hold every 50 degrees, never both at once |
 | `Front`, `Back` | `BootContact.cs` | How far ahead of the hip a boot lands, .23, and behind it leaves the deck, .33 metre. Leg length scales both |
