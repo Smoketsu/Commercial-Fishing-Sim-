@@ -51,8 +51,12 @@ namespace Minnow
             try
             {
                 typeof(SeaTrial).GetField("slotName",Hidden).SetValue(trial,slot);
+                float hosted=Time.realtimeSinceStartup;    // Seconds since the game started, when hosting began.
+                int drawn=Time.frameCount;                 // Frames drawn by then.
                 trial.HostTestSession();
-                yield return new WaitForSecondsRealtime(2);
+                // The first frames after loading can take a second or more each, and the quay is drawn only at the end of a frame.
+                while((trial.Latest.A.Mode!=Mode.Ashore || !Shown("Gangway • Tin Minnow") || Shown("Gangway • Blue Heron")) && Time.realtimeSinceStartup<hosted+10)yield return null;
+                Debug.Log($"Harbor ready {Time.realtimeSinceStartup-hosted:F2} s and {Time.frameCount-drawn} frames after hosting"); // Shows a slower start, which the wait would hide.
                 var company=(Payday)Read("company");var watch=(Watch)Read("sim");
                 Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Ashore));
                 Assert.That(trial.Latest.A.Pos.Y,Is.EqualTo(.8f).Within(.02f),"stands on Tin Minnow's deck");
