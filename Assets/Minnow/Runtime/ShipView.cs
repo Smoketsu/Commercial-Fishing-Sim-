@@ -347,7 +347,7 @@ namespace Minnow
             if(eye>0)
             {
                 var to=Vector3.ProjectOnPlane(a-b,Vector3.up);   // From the post to where the line comes from, level, metres.
-                if(to.magnitude<eye*2.5f)to=Vector3.ProjectOnPlane(curve[0]-b,Vector3.up); // The bend hangs over the post: go by where the line is made fast.
+                if(to.sqrMagnitude<1e-4f)to=Vector3.ProjectOnPlane(curve[0]-b,Vector3.up); // The bend hangs within 1 cm of straight over the post: go by where the line is made fast.
                 var back=to.normalized;                          // From the post toward the boat.
                 for(int i=0;i<Loop;i++)                          // Round the far side and back to where the line meets it, 2.5 radii out.
                     curve[Span+i]=i==Loop-1?b+back*(eye*2.5f):b+Quaternion.AngleAxis(Mathf.Lerp(66,294,i/(Loop-2f)),Vector3.up)*back*eye;
