@@ -56,6 +56,24 @@ namespace Minnow
             var heard=new InputWindow();
             for(int k=1;k<=20;k++){heard.Push(new Command{Seq=k,X=1});if(k==10)heard.Push(new Command{Seq=90000});Check(heard.Take().Seq==k,"a stray number took over");}
         }
+        static void LateMoves()
+        {
+            // After a few steps without a move, the limit has grown by those steps, so the player's next number is never past it.
+            for(int empty=0;empty<=6;empty++) // Steps in a row without a move.
+            {
+                var stream=new InputWindow();
+                stream.Push(new Command{Seq=1});stream.Take();
+                for(int n=0;n<empty;n++)stream.Take();
+                stream.Push(new Command{Seq=129+empty,Keys=Buttons.Jump});
+                Check(stream.Take().Has(Buttons.Jump),$"a jump is lost after {empty} empty steps");
+            }
+            // Moves share a place in the buffer with those 64 numbers later. An old one that arrives last must not take it.
+            var late=new InputWindow();
+            late.Push(new Command{Seq=70,X=1});late.Push(new Command{Seq=6,X=-1});
+            Command played=default; // The move the host played last.
+            for(int n=0;n<5;n++)played=late.Take();
+            Check(played.Seq==70 && played.X==1,$"move {played.Seq} played instead of 70");
+        }
 
         static void SharedStationTime()
         {

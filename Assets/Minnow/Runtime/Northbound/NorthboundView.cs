@@ -46,6 +46,9 @@ namespace Minnow
         readonly Mesh circle;             // Shape of the ring.
         readonly Mesh around;             // Shape of Openings.
         readonly Mesh panes;              // Window glass of the lower house.
+        readonly Light[] lamps;           // The lamps of her rooms, from NorthboundWalkBuilder.
+        readonly float[] full;            // Candela of each in clear weather.
+        float level=1;                    // Share of that they give now.
         readonly List<Material> paints=new List<Material>();
         readonly Material source;         // Plain painted metal that every colour here is copied from.
         CrabHaulHost.Pose from,to,shown;  // Pot pose at the last packet, in the newest packet, and on screen.
@@ -100,6 +103,7 @@ namespace Minnow
             for(int i=0;i<NorthboundFit.Panes.Length;i++)
             {
                 Vector3 at=NorthboundFit.Panes[i],along=i<8?Vector3.forward*.5f:Vector3.right*.4f,up=Vector3.up*.34f; // Middle, half length and half height. The edges are inside the wall.
+                if(i<4 || i>=8)along=-along; // Port and forward panes run the other way, so that their corners go clockwise seen from outside.
                 foreach(var p in new[]{at-along-up,at-along+up,at+along+up,at+along-up})
                 {
                     corners.Add(points.Count);points.Add(p);normals.Add(i<8?Vector3.right*Mathf.Sign(at.x):Vector3.forward);
@@ -126,6 +130,8 @@ namespace Minnow
                 if(Array.IndexOf(shared,part.name)>=0 || detailed && NorthboundFit.Touches(part.name))LeaveOut(part,detailed);
                 if(part.name.StartsWith("Display - chart") && part.TryGetComponent(out Renderer screen))Charts.Add(screen);
             }
+            lamps=Array.FindAll(model.GetComponentsInChildren<Light>(true),l=>l.name=="Cabin lamp");
+            full=Array.ConvertAll(lamps,l=>l.intensity);
 
             if(detailed)
             {
@@ -286,6 +292,13 @@ namespace Minnow
             Pot(null,false);Carrying=false;
             foreach(var set in new[]{buoys,baskets,bars,loose,back})foreach(var t in set)t.gameObject.SetActive(false);
             ring.gameObject.SetActive(false);Array.Clear(seen,0,seen.Length);
+        }
+        // Keeps her rooms as bright as in clear weather while the camera opens up in a storm, or their walls turn white. share: Ocean.RoomLight.
+        public void Dim(float share)
+        {
+            if(Mathf.Abs(share-level)<.002f)return; // Too little to see.
+            level=share;
+            for(int i=0;i<lamps.Length;i++)lamps[i].intensity=full[i]*share;
         }
         // s: the working deck now. smooth: s came in a packet, so ease the pot between two of them.
         // world, self, me: the crew on this screen. sea: the drawn water. seat: this player's crew slot, or -1.

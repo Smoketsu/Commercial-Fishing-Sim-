@@ -36,13 +36,35 @@ None of 1,500 heights in calm, swell or storm was more than 1 cm apart, and no s
 | `Slow` | same | Use HDRP's ordinary search |
 | `target`, `start` | same | The place asked for, and where the search begins, world metres |
 | `found`, `normal` | same | The point on the water, and its slope |
-| `candidate`, `direction` | same | The undisturbed point it came from, and the way of the last step |
+| `candidate`, `direction` | same | The undisturbed point it came from, and the way the water's current runs there |
 | `error`, `steps` | same | How far off the answer is in metres, and the steps taken |
-| `sea` | in `Find` | The waves of this moment, as HDRP last read them back from the graphics card |
+| `sea` | in `Find` | The waves of this moment, read back from the graphics card, or worked out on the processor, as HDRP is set |
 | `searcher` | `Runtime/Ocean.cs` | The one `WaterSearch` in use |
 | `SlowSearch` | `Runtime/Ocean.cs` | Switches to the old search, for comparing |
 
 The job does not report a failed search. It leaves the found point at exactly zero then, so `Find` asks HDRP's ordinary search, which does report it.
+
+## Arriving at Needle Sound
+
+The shapes of Needle Sound take seconds to work out. That happens on other threads and starts when a contract there is on the desk. A crew that got there sooner made the game stand still until the shapes were ready: 4.30 s and 4.19 s in two runs on the home PC. That happens when a contract is signed at once, when a company resumes at sea there, and when a guest joins there.
+
+Now the game does not wait for them. If the shapes are not ready, the invisible walls that stop hulls and swimmers stand at once, and the scenery follows a little each frame. So such a crew sees open sea for a few seconds. A crew that arrives later finds the whole coast there, as before.
+
+The work itself is shorter too, because three steps of it now use every core. In Mono on a cloud machine with four cores it went from about 1.9 s to 1.45 s, and all 808 pieces came out exactly the same. Not yet measured in Unity.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `drawing` | `Runtime/NeedleView.cs` | The shapes being worked out, before a coast has taken them |
+| `shapes` | same | The same, once this coast has taken them |
+| `steps` | same | What is left to build, one mesh for each step |
+| `Built` | same | All the scenery is there |
+| `Slice` | same | How long a frame goes on starting steps of a late coast, .004 s. A single step can take longer |
+| `early` | in `Visit` | The shapes were ready, so the coast is built whole |
+| `surfaces` | same | The coast's materials, kept for a second try |
+| `again`, `Pause` | same | If late scenery fails, the walls stay and it is tried again after 5 s. If it fails although the shapes were ready, the walls go too until the next try |
+| `looks` | `Core/NeedleArt.cs`, `TuffDraw` | Mineral, normals and texture places of each rock face, worked out side by side before the faces are added in order |
+
+In a development build the log says `[NEEDLE] built the coast in ... s`, or `[NEEDLE] shapes not ready, built only the walls in ... s` and later `[NEEDLE] the late scenery is complete`. `TestMenuSmoke.SailsToNeedleSound` signs at once, so it usually takes the late way.
 
 ## Tests
 

@@ -44,18 +44,18 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=443;
+        public const ushort Protocol=454;
 #else
-        public const ushort Protocol=442;
+        public const ushort Protocol=453;
 #endif
-        public const ushort NetPracticeProtocol=444;
-        public const ushort LinePracticeProtocol=445;
-        public const ushort TestProtocol=446; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=447;
-        public const ushort HeronPracticeProtocol=448;
-        public const ushort NorthboundPracticeProtocol=449;
-        public const ushort SquidPracticeProtocol=451;
-        public const ushort TunaPracticeProtocol=452;
+        public const ushort NetPracticeProtocol=455;
+        public const ushort LinePracticeProtocol=456;
+        public const ushort TestProtocol=457; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=458;
+        public const ushort HeronPracticeProtocol=459;
+        public const ushort NorthboundPracticeProtocol=460;
+        public const ushort SquidPracticeProtocol=462;
+        public const ushort TunaPracticeProtocol=463;
 
         void Awake()
         {
@@ -190,11 +190,11 @@ namespace Minnow
 #if DEVELOPMENT_BUILD
             if(host && netScript)transport.SetConnectionData("127.0.0.1",udp,"127.0.0.1");
 #endif
+            status="Connecting..."; // Before the start: a host is aboard, and its status "Connected", when StartHost returns.
             running=host ? net.StartHost() : net.StartClient();
             if(running)RegisterPower();
             else RemoveIce(); // Puts Gull Inlet back behind the start menu.
-            status=running ? "Connecting..." :
-                host && direct ? $"Could not host on port {udp}. Is the game already open on this PC? Close it or change the port." : // A taken port is the usual cause.
+            if(!running)status=host && direct ? $"Could not host on port {udp}. Is the game already open on this PC? Close it or change the port." : // A taken port is the usual cause.
                 "Could not connect. Check your internet connection and try again.";
         }
         void Disconnected(ulong client)
@@ -427,6 +427,8 @@ namespace Minnow
             predicted=snap.Get(Me); predictionHull=snap.Hull;
             if (predicted.Id==0 || snap.DayClock<-1 || snap.RecoveryClock.Active) {smoothing=V.Zero;return;}
             // Replay only unacknowledged inputs; never replay an interaction or a station claim.
+            // A real host never acknowledges a move not sent yet. At the largest number, Ack+1 would wrap round and replay moves already played.
+            if(predicted.Ack<sequence)
             for(int n=Math.Max(predicted.Ack+1,sequence-24);n<=sequence;n++)
             {
                 Command cmd=history[n%128];
