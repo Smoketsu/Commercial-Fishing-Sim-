@@ -11,7 +11,7 @@ namespace Minnow
     public sealed class SoundingView : CoastView
     {
         public const float Sight=16000; // How far the camera must see to show the mountains, metres.
-        public const int Models=5;       // Detailed models that SoundingBuilder puts on the docks.
+        public const int Models=7;       // Detailed models that SoundingBuilder puts on the docks.
         const float Slice=.004f;         // Longest to work on a coast ahead of time in one frame, seconds. One big piece can take longer.
         static SoundingView ready;       // The coast from the moment somebody asked for it. Hidden until the first visit.
         static Task<List<Shard>> drawing; // The shapes being worked out on another thread. Null until asked for, and again once a coast has them.

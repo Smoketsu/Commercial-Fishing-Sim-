@@ -2589,7 +2589,6 @@ namespace Minnow
             internal string House; // Wheelhouse finish.
             internal bool Close; // Fish dock detail flag.
             internal bool Commercial; // Commercial construction flag.
-            internal bool Modelled; // A detailed model of SoundingBuilder lies here. Only the mooring lines are drawn.
             internal int DockSide; // Transverse sign toward the fish dock.
             internal int Style; // Small craft equipment arrangement.
             internal int BerthIndex; // Sequential accepted vessel index.
@@ -4408,7 +4407,7 @@ namespace Minnow
         void DrawBoat(Boat b, int allowance)
         {
             boatEnd = triangles + allowance;
-            hidden = b.Modelled;
+            hidden = b.Close; // Detailed models of SoundingBuilder lie at the fish dock. Only their mooring lines are drawn.
             if (b.Commercial)
             {
                 Hull(b);
@@ -4494,14 +4493,13 @@ namespace Minnow
                 // length is the original berth length, m.
                 float e = 150f + i % 3 * 20f; // Berth easting, m.
                 float n = side < 0 ? 283 : 317; // Dock northing, m.
-                V d = X * ((i == 1 || i == 5) ? 1 : -1); // Vessel heading, as the models lie.
+                V d = X * ((i == 1 || i == 4 || i == 5) ? 1 : -1); // Vessel heading, as the models lie.
                 Boat b = MakeBoat(types[i], seed, P(e, n), d, length, true);
                 // b is the proposed near-field vessel.
                 float clearance = .525f + .064f * H(seed, 462);
                 // clearance is the original maximum-beam hull gap, m.
                 b.O += Z * (side * (b.Beam * .5f + clearance));
                 b.DockSide = V.Dot(b.S, Z * (-side)) > 0 ? 1 : -1;
-                b.Modelled = i != 0 && i != 4; // The two tenders have no model yet.
                 AcceptBoat(b, null, true);
             }
         }

@@ -30,9 +30,11 @@ namespace Minnow.Editor
                 }
                 Put("OilDrums",-41.39f,-109.67f); // Three on the fish dock, beside the hose reel. The model's own bottom is at the deck's height.
                 // The boats along the fish dock, with their fenders toward it. The sizes are the old boats' lengths over the model's.
+                Put("DockBoatA",-74.99f,-116.05f);
                 Put("DockBoatB",-55.01f,-116.12f);
                 Put("DockBoatB",-35.01f,-115.81f,size:.905f,mirror:true); // Bow the other way than her neighbor's.
                 Put("DockBoatB",-75.01f,-76,yaw:180,size:.955f);
+                Put("DockBoatA",-54.99f,-76.42f,yaw:180,size:.798f);
                 Put("DockBoatC",-35,-76.89f);
                 if(!SoundingView.Whole(root.gameObject))throw new InvalidOperationException("A model of The Sounding has no mesh, or SoundingView.Models is not the number of Put lines");
 
