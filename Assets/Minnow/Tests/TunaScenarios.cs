@@ -178,6 +178,11 @@ namespace Minnow
                 b.Stand(1,Deck.Casting(b.Rig.Hooked.Rod));Check(b.Rig.Request(2,TunaAct.Rod,b.Rig.Hooked.Rod),"take the rod");
                 return b;
             }
+            // Hands up for a catch take no rod until they are lowered. The game lowers them when E is pressed.
+            var up=new TunaBoat(2);up.Hook();int rod=up.Rig.Hooked.Rod; // rod: socket of the rod with the fish.
+            bool Hands(HandAction action,int seq)=>up.W.HandRequest(2,action,seq,up.W.Crew[1].Revision,-1,0,0,up.Hull); // seq: number of this order.
+            up.Stand(1,Deck.Casting(rod));Check(Hands(HandAction.Raise,1) && !up.Rig.Request(2,TunaAct.Rod,rod),"no rod with raised hands");
+            Check(Hands(HandAction.Cancel,2) && up.Rig.Request(2,TunaAct.Rod,rod),"the rod once they are down");
             var a=On();a.Until(()=>{if(a.Tick%12<2)a.Press(1,Buttons.Reel);return a.Rig.Lost>0;},TunaRig.HotRun,"winding against the first run parts the line");
             Check(a.Rig.Hooked==null && a.Seen.Use.Contains(RodUse.Rerig) && a.W.Grounds.Captured==0,"a new line, and the fish swims on");
             var c=On(clear:false);c.Rig.Hooked.Light=true;float before=0;
