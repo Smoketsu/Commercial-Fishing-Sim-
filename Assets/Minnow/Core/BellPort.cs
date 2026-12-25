@@ -175,48 +175,6 @@ namespace Minnow
             // The hoist is rigged by BellShift.
             Round(Tar,201,7.7f,307,.54f,.65f);
         }
-        void Slip()
-        {
-            // Laid up on keel blocks, bow north. Longitudinal sections with a rising sheer.
-            const float e=181;
-            foreach(int s in new[]{-1,1})
-            {
-                Box(Tar,e+s*1.65f,.72f,338,.26f,.17f,22);
-                for(int i=0;i<4;i++)Box(Beam,e+s*1.65f,1.38f,331+4*i,.33f,1.26f,.5f);
-            }
-            float[] z={329,331,340,344,347,348},w={2.1f,2.96f,3,2.5f,1,.09f};
-            float[] h={4.1f,4,4.1f,4.5f,5.2f,5.5f};
-            V Hull(int i,int s,int row)=>At(e+s*w[i]*(row==0?.43f:1),
-                row==0?1.08f:row==1?2:row==2?h[i]-.16f:h[i],z[i]);
-            for(int i=1;i<z.Length;i++)
-            {
-                for(int j=0;j<3;j++)
-                {
-                    string c=j==0?Rust:j==1?Blue:Lime;
-                    foreach(int s in new[]{-1,1})
-                    {
-                        int a=s>0?i-1:i,b=s>0?i:i-1;
-                        Face(c,Hull(a,s,j),Hull(a,s,j+1),Hull(b,s,j+1),Hull(b,s,j));
-                    }
-                }
-                Face(Tin,Hull(i-1,-1,3),Hull(i,-1,3),Hull(i,1,3),Hull(i-1,1,3));
-            }
-            foreach(int i in new[]{0,z.Length-1})
-            for(int j=0;j<3;j++)
-            {
-                int s=i==0?1:-1;
-                Face(j==0?Rust:Blue,Hull(i,s,j),Hull(i,-s,j),Hull(i,-s,j+1),Hull(i,s,j+1));
-            }
-            Box(Lime,e,5.3f,341,4.52f,2.8f,5.3f);
-            Box(Glass,e,6.12f,341,4.62f,.89f,5.43f);
-            Box(Lime,e,6.93f,341,4.99f,.35f,5.82f);
-            for(int i=-2;i<=2;i++)Box(Lime,e,6.16f,341+i*1.1f,4.7f,1,.115f);
-            Box(Tar,e,8.72f,339,.24f,9.58f,.24f);
-            Box(Lime,e,11.36f,339,4,.18f,.21f);
-            foreach(int s in new[]{-1,1})
-                Bar(Tar,At(e,12,339),At(e+s*2.41f,4,330),.056f);
-            for(int i=0;i<6;i++)Round(i%3==0?Gold:Tar,e,4+i*.315f,334,2.08f,.31f);
-        }
         void Town()
         {
             string[] tints={Lime,Tin,Red,"547267",Gold,Metal};
@@ -385,19 +343,6 @@ namespace Minnow
             }
             for(int j=0;j<11;j++)Box(Metal,197.62f+.27f*j,3.27f-.238f*j,308.12f,.32f,.09f,1.43f);
             foreach(float x in new[]{189,194,197})Box(Tar,x,2.05f,308.13f,.22f,2.8f,.23f);
-            // Spare floats, net drum hoops and handrail around the dry-docked seiner.
-            for(int j=0;j<14;j++)
-            {
-                float a=j*PI/7;
-                Box(Gold,181+2.1f*Sin(a),5.83f,334+2.1f*Cos(a),.29f,.34f,.29f);
-            }
-            foreach(int side in new[]{-1,1})
-            {
-                float x=181+side*2.86f;
-                for(int i=0;i<7;i++)Box(Lime,x,4.5f,331+i*1.49f,.058f,1,.058f);
-                Box(Lime,x,4.95f,335.5f,.09f,.09f,9.1f);
-                Bar(Tar,At(x,4.1f,337),At(181,12.8f,339),.055f);
-            }
             // Power and wash-down pipes between tanks and the plant.
             for(int j=0;j<3;j++)
             {
@@ -465,10 +410,10 @@ namespace Minnow
                 Bar("264050",Coil(j),Coil(j+1),.11f);
             }
         }
-        public BellPort(){Works();Apron();Slip();Town();Frontage();Strand();Wall();Details();Stores();Yard();}
-        // The working gear on the apron and slip without buildings, town or land, which BellArt draws instead.
+        public BellPort(){Works();Apron();Town();Frontage();Strand();Wall();Details();Stores();Yard();}
+        // The working gear on the apron without buildings, town or land, which BellArt draws instead. The laid-up seiner is a model, see BellBuilder.Pier.
         // gear: only there to tell this constructor from the others.
-        BellPort(string gear){Apron();Slip();Details();Yard();}
+        BellPort(string gear){Apron();Details();Yard();}
         public static BellPort Gear()=>new BellPort("gear");
     }
 }

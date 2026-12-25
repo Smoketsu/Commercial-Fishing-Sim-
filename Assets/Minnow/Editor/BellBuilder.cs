@@ -40,6 +40,11 @@ namespace Minnow.Editor
             var levels=root.gameObject.AddComponent<LODGroup>();
             levels.SetLODs(new[]{new LOD(.12f,root.GetComponentsInChildren<Renderer>())}); // Hidden below 12% of the screen's height, some 250 m away.
             levels.RecalculateBounds();
+            // The laid-up seiner on her keel timbers in the yard, chart 181 east and 338 north. Her heights are above the sea, so y is 0. seen: hides her below half a percent of the screen's height.
+            var seen=new GameObject("LaidUpSeiner").AddComponent<LODGroup>(); // After the front's LODGroup, so that she stays when the front is hidden.
+            seen.transform.SetParent(root,false);
+            seen.SetLODs(new[]{new LOD(.005f,AstraModels.Place("LaidUpSeiner",seen.transform,new Vector3(181-225,0,338-300)).GetComponentsInChildren<Renderer>())});
+            seen.RecalculateBounds();
             Decals(root);AssetDatabase.SaveAssets(); // After the LODGroup, so the sign and lighthouse marks stay when the front is hidden.
             var saved=PrefabUtility.SaveAsPrefabAsset(root.gameObject,TrialBuilder.Dir+"/BellPier.prefab");
             Object.DestroyImmediate(root.gameObject);

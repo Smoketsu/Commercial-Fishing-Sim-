@@ -113,7 +113,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `BellArt.Surfaces`, `Lamp` | BellArt.cs | Names of the coast's textures, and the one that glows |
 | `BellArt.Pieces`, `Lighthouse`, `Buoys` | BellArt.cs | Triangles of the coast, the tower and the two buoys, one piece for each surface. Points in metres, three for each triangle |
 | `BellArt.Maps` | BellArt.cs | Draws one surface's colour, normal and mask pictures, `Size` pixels wide |
-| `BellPort.Gear` | BellPort.cs | The quay's working surface, slip, crane and yard, without the hills and buildings |
+| `BellPort.Gear` | BellPort.cs | The quay's working surface, crane and yard, without the hills and buildings |
 | `BellPractice.Draw`, `walls` | BellScenery.cs | Turns `BellArt` pieces into meshes, and the unseen walls that stop boats at the shores |
 | `NeedleSound.Map`, `Pier` | NeedleSound.cs | The region's water, and its pier outline |
 | `WhiteShelf.Map`, `Crab` | WhiteShelf.cs | The region's water, and its three crab grounds |
@@ -136,7 +136,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `WhiteShelfArt.LampPoints` | WhiteShelfArt.cs | Middles of the floodlights' glass, four for each mast in turn |
 | `new WhiteShelfArt(scans)` | WhiteShelfArt.cs | `scans` is Scans.bytes as numbers, or null for plain rock |
 | `CoastSurfaces.materials`, `scans` | CoastSurfaces.cs | The White Shelf's baked materials, in the order of `WhiteShelfArt.Surfaces` with the scanned rock's last, and the scans' shapes. The Sounding and Bell Bank have kits like it, without scans. Bell Bank's holds `BellFinish.Kinds` first, then `BellArt.Surfaces` |
-| `CoastSurfaces.pier`, `BellPractice.pier` | CoastSurfaces.cs, BellYard.cs | Prefab with the detailed front of Bell Bank's pier, made by `BellBuilder.Pier` from Gull Inlet's quay models. It also holds the port's decals: sign lettering, painted lines, rust, cracks and dirt. `Tools/BellDecals/draw.py` makes their pictures. Beyond about 250 m `BellArt`'s simpler front shows instead |
+| `CoastSurfaces.pier`, `BellPractice.pier` | CoastSurfaces.cs, BellYard.cs | Prefab with the detailed front of Bell Bank's pier, made by `BellBuilder.Pier` from Gull Inlet's quay models. It also holds the port's decals: sign lettering, painted lines, rust, cracks and dirt. `Tools/BellDecals/draw.py` makes their pictures. Beyond about 250 m `BellArt`'s simpler front shows instead. The laid-up seiner in the yard, `LaidUpSeiner`, is part of it too and stays visible from afar |
 | `DockHand` | DockHand.cs | A harbor worker drawn with the crew models: `Hire` dresses one, `Close` says when to draw it, and `Take` puts hips, feet and hands where the harbor's motion wants them. Farther than 45 m, or 20 m on Low graphics, the simple shapes stand in. A model on show stays for 2 m more |
 | `BellShift.Body`, `Piece.Who` | BellShift.cs | Where each Bell Bank worker's joints are, and which simple shapes are theirs |
 | `InletView.closet`, `InletView.Outdated`, `InletMotionSet.Flesh` | InletView.cs, InletShift.cs | Crew models for Sol and Mac, whether the scene is too old for them, and which of their simple shapes hide while the models show |
