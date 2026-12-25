@@ -123,7 +123,11 @@ namespace Minnow.Editor
                     var loose=(GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(stem+"-Net.fbx"));
                     loose.name="Net";
                     loose.transform.SetParent(copy.transform,false);
-                    foreach(var part in loose.GetComponentsInChildren<Renderer>())part.sharedMaterial=Netting(stem,path);
+                    foreach(var part in loose.GetComponentsInChildren<Renderer>())
+                    {
+                        part.sharedMaterial=Netting(stem,path);
+                        part.shadowCastingMode=ShadowCastingMode.Off; // its clear parts would cast a solid shadow
+                    }
                 }
                 PrefabUtility.SaveAsPrefabAsset(copy,Output+"/"+name+".prefab");
                 Object.DestroyImmediate(copy);
