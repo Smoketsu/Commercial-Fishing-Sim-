@@ -151,6 +151,8 @@ namespace Minnow
             V end=hull.Local(Point+Velocity*Motor.Dt);
             int count=Math.Clamp((int)MathF.Ceiling(V.Distance(start,end)/.05f),1,128);
             V step=(end-start)/count;
+            const float skin=.002f; // Metres. Rounding between world and deck can put a tote that touches a top just inside it, where no way is open. This lifts it out.
+            if (Solid(start,cargo) && !Solid(start+V.UnitY*skin,cargo)) start.Y+=skin;
             V p=start;
             V rel=V.Transform(Velocity-hull.At(Point),System.Numerics.Quaternion.Conjugate(hull.Rotation));
             bool contact=false;
@@ -176,7 +178,7 @@ namespace Minnow
                     // a small sideways kick to avoid hovering indefinitely on a flat top.
                     if (step.Y<0 && rel.X*rel.X+rel.Z*rel.Z<.64f)
                     {
-                        rel.X=p.X<0==Deck.Supported(p) ? .85f : -.85f; // Toward the middle, or off a ledge outside the rail.
+                        rel.X=p.X<0==(Deck.Supported(p) && (p.Y>0 || Deck.InHold(p))) ? .85f : -.85f; // Toward the middle, or away from the boat off a ledge outside the rail or beside the planking.
                         rel.Z=p.Z>0 ? -.7f : .7f;
                     }
                     rel.Y*=-.2f; step.Y=0; contact=true;

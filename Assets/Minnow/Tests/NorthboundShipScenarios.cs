@@ -198,6 +198,30 @@ namespace Minnow
                 Check(tote.Request(ToteAction.Throw,1,s,still,0,default),"throws the tote");
                 for(int t=0;t<600 && tote.Mode!=ToteMode.Floating;t++)tote.Step(still,still,sea,0);
                 Check(tote.Mode!=ToteMode.Flight,"tote hangs in the air from "+feet+" yaw "+yaw+" pitch "+pitch+", now "+still.Local(tote.Point));
+                Check(tote.Mode!=ToteMode.Deck || tote.Point.Y<NorthboundHull.Fore || !Deck.Blocked(tote.Point-V.UnitY*(Tote.HalfHeight-.01f),.35f,0,0),"tote ends inside a foredeck fitting at "+tote.Point);
+            }
+            // Sliding off the foredeck's edge on a ship that rolls and heaves. Rounding between world and deck must not catch it on the edge.
+            Frame Rolling(float time,float roll,float heel) // Seconds, then degrees: how far she rolls to each side, and about which lean.
+            {
+                const float rad=MathF.PI/180;
+                var at=new V(0,NorthboundHull.Float+.05f*roll*MathF.Sin(1.1f*time),0);
+                return new Frame(at,Quaternion.CreateFromAxisAngle(V.UnitZ,(heel+roll*MathF.Sin(.9f*time))*rad),
+                    new V(0,.055f*roll*MathF.Cos(1.1f*time),0),new V(0,0,.9f*roll*MathF.Cos(.9f*time)*rad),at);
+            }
+            foreach(var (roll,heel) in new[]{(0f,0f),(4f,0f),(12f,0f),(0f,8f),(6f,-15f)})for(int n=0;n<200;n++)
+            {
+                int side=n%2*2-1;                                                                 // -1 port, 1 starboard.
+                float z=9.5f+n*.03f,edge=MathF.Min(NorthboundHull.Width/2,NorthboundHull.HalfBeam(z)-.3f); // Along the foredeck, and its edge there.
+                var tote=new Tote{Mode=ToteMode.Deck,Revision=1,Point=new V(side*(edge-.01f),NorthboundHull.Fore+Tote.HalfHeight,z),Velocity=new V(side*(.4f+n%7*.3f),0,0)};
+                var now=Rolling(n,roll,heel);
+                int air=0; // Ticks in the air without a break.
+                for(int t=1;t<900 && tote.Mode!=ToteMode.Floating;t++)
+                {
+                    var next=Rolling(n+t*Motor.Dt,roll,heel);
+                    tote.Step(now,next,sea,0);now=next;
+                    air=tote.Mode==ToteMode.Flight?air+1:0;
+                    Check(air<400,"tote hangs at the foredeck's edge, z "+z+" roll "+roll+" heel "+heel+", now "+now.Local(tote.Point));
+                }
             }
         });
 

@@ -104,7 +104,11 @@ namespace Minnow
             Slab("Foredeck hatch",-.71f,.63f,31.46f,32.67f,Fore,2.7f),
             Slab("Windlass",0,2,27.45f,28.85f,Fore,3.35f),
             Slab("Chain stopper port",-.02f,.43f,28.9f,30.05f,Fore,3.05f),
-            Slab("Chain stopper starboard",1.63f,2.08f,28.9f,30.05f,Fore,3.05f)
+            Slab("Chain stopper starboard",1.63f,2.08f,28.9f,30.05f,Fore,3.05f),
+            Slab("Bitts port aft",-1.61f,-1.19f,30.22f,30.68f,Fore,2.92f),
+            Slab("Bitts starboard aft",1.19f,1.61f,30.22f,30.68f,Fore,2.92f),
+            Slab("Bitts port forward",-1.61f,-1.19f,32.08f,32.54f,Fore,2.92f),
+            Slab("Bitts starboard forward",1.19f,1.61f,32.08f,32.54f,Fore,2.92f)
         };
         public static V Spawn(int slot)=>At(slot%2==0?-.7f:.7f,0,10.65f)+V.UnitX*((slot/2-1)*.62f*(slot%2==0?1:-1));
 
