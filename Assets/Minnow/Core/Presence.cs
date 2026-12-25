@@ -38,7 +38,7 @@ namespace Minnow
         public float Impact {get;private set;}
         public float Pace {get;private set;}
         public int Side {get;private set;}
-        /// <summary>How many updates found them not walking. If it has changed, the walk's phase began anew.</summary>
+        /// <summary>How many updates found them not walking, or came after a long gap. If it has changed, the walk's phase began anew.</summary>
         public int Rests {get;private set;}
         /// <summary>Whether to draw them walking. s: them as they are on screen, which on a guest is a little behind the latest update. There the pace is already 0 when they stop.</summary>
         public bool Walking(in Sailor s)=>s.Afoot && s.Thrown==0 && s.Braced==0 && s.Velocity.LengthSquared()>.04f && Pace>.2f;
@@ -78,6 +78,7 @@ namespace Minnow
             last=s;stamp=tick;epoch=generation;
             var cue=Contact.None;
             float dt=span*Motor.Dt;
+            if(span>6)Rests++;                               // More than .12 s was lost, three updates of a guest. Nobody saw the steps in it.
             bool wet=Danger.Wet(s.Mode),wasWet=Danger.Wet(prev.Mode);
             float rise=Math.Clamp((waterHeight-surface)/dt,-3,3);
             surface=waterHeight;

@@ -6,7 +6,6 @@ namespace Minnow
     {
         readonly Transform[] boots=new Transform[12],legs=new Transform[12],sleeves=new Transform[12];
         readonly BootContact[] contacts=new BootContact[12];
-        static readonly System.Func<System.Numerics.Vector3,float> deckFloor=Deck.Floor; // Kept, because a new one each frame would be garbage.
         struct Footing
         {
             public Stance Feet;                              // How the boots stand and turn.
@@ -61,6 +60,7 @@ namespace Minnow
             float legLength=figure ? figure.Legs:1;             // Against the Fisherman's. Longer legs take longer strides.
             float ahead=Vector3.Dot(direction,facing*Vector3.forward); // 1 walking the way they face, 0 sideways, -1 backward.
             ref var f=ref footing[i];
+            if(stand && f.Feet.Renew(tracks[i].Rests,s.Revision))contacts[2*i]=contacts[2*i+1]=default;
             if(stand)f.Feet.Follow(s.Id,s.Yaw,walk,Time.deltaTime);else f.Feet=default;
             var basis=climb ? view.hull.rotation:facing;
             if(climb)
@@ -99,7 +99,7 @@ namespace Minnow
                 float stride=-Mathf.Cos(angle)*sign;
                 Vector3 rest=new Vector3(sign*.125f,.135f,.035f);
                 var anchor=s.Pos.U()+facing*new Vector3(rest.x,0,rest.z);
-                var delta=contacts[k].Sample(anchor.N(),direction.N(),b.stride.Phase,sign,walk ? tracks[i].Pace:0,b.weight,legLength,ahead,Deck.Big && s.Mode==Mode.Deck ? deckFloor:null);
+                var delta=contacts[k].Sample(anchor.N(),direction.N(),b.stride.Phase,sign,walk ? tracks[i].Pace:0,b.weight,legLength,ahead,Deck.Big && s.Mode==Mode.Deck ? s.Pos:(System.Numerics.Vector3?)null);
                 Vector3 step=climb ? model.InverseTransformPoint(
                     display.Hull.World(SeaMotion.BoardingBoot(sign,phase)).U())-rest:
                     swim ? new Vector3(0,.23f+.1f*stride,-.28f):Quaternion.Inverse(facing)*delta.U();

@@ -22,18 +22,28 @@ namespace Minnow
             public float Late;                               // How far the body has turned to the right since this boot last stood under it, degrees. Past 180 it keeps counting.
             public float Kept;                               // How far a walking boot points to the right of the body, degrees. It keeps its heading until it lifts.
             public bool Down;                                // Whether the walk had it on the deck.
+            public bool Anew;                                // Whether the walk began anew since then, see Renew.
             public bool Walked,Seen;                         // Whether that frame was part of a walk, and whether there was one.
         }
         Foot left,right;
         ulong id;                                            // Whose boots these are.
         float yaw;                                           // Where the body faced last frame, degrees.
         float turned;                                        // How far it turned since the frame before, degrees.
+        int rests,revision;                                  // As in Renew, in the last frame.
         float step;                                          // 0 to 1 through stepping round on the spot. 0 with both boots down.
         /// <summary>Seconds they have stood without walking or turning.</summary>
         public float Still {get;private set;}
         /// <summary>How far the boots lag behind the body, degrees. Above 0 the body has turned to the right of them.</summary>
         public float Twist {get;private set;}
 
+        /// <summary>Whether the walk began anew since the last frame, even if no frame showed them standing. The boots then ease over from where they were drawn, and the caller clears their contacts.</summary>
+        // rests: Presence.Rests. revision: Sailor.Revision as it is on screen. It changes when they are put somewhere else, as on a ladder.
+        public bool Renew(int rests,int revision)
+        {
+            if(this.rests==rests && this.revision==revision)return false;
+            this.rests=rests;this.revision=revision;left.Anew=right.Anew=true;
+            return true;
+        }
         // who: the crew member. facing: where the body faces, degrees. walk: they are walking. dt: seconds since the last frame.
         public void Follow(ulong who,float facing,bool walk,float dt)
         {
@@ -68,13 +78,14 @@ namespace Minnow
                 float far=Math.Clamp((Abs(f.Late)-55)/20,0,1); // A spin drags a waiting boot along once its leg can't twist any further. Then it hops.
                 place=new V(rest.X*(cosine-1)+rest.Z*sine,.05f*Max(Sin(PI*round),far*(1-SeaMotion.Ease(round))),rest.Z*(cosine-1)-rest.X*sine);
             }
-            if(f.Seen && f.Walked!=walk)
+            bool changes=f.Walked!=walk || walk && f.Anew;   // A walk starts or stops.
+            if(f.Seen && changes)
             {
                 f.PlaceGap=f.Place-place;f.TurnGap=f.Turn-turn;
                 f.Hop=Sqrt(f.PlaceGap.X*f.PlaceGap.X+f.PlaceGap.Z*f.PlaceGap.Z);
             }
-            else if(walk && contact.Planted && !f.Down){f.PlaceGap=default;f.Hop=0;} // It lands, and stays there.
-            if(f.Seen && (f.Walked!=walk || walk && contact.Swerved))f.TiltGap=f.Tilt-tilt;
+            else if(walk && contact.Planted && !f.Down && f.PlaceGap.LengthSquared()<.01f){f.PlaceGap=default;f.Hop=0;} // It lands, and stays there. With more than 10 cm to go it finishes its hop first.
+            if(f.Seen && (changes || walk && contact.Swerved))f.TiltGap=f.Tilt-tilt;
             float share=Exp(-Settle*dt);                     // Share of the gaps that is left after this frame.
             f.PlaceGap*=share;f.TiltGap*=share;f.TurnGap*=share;
             place+=f.PlaceGap;
@@ -85,7 +96,7 @@ namespace Minnow
             }
             place.Y=Max(Min(0,stride.Y),place.Y);            // Never under the deck. On stairs the deck itself is lower behind them or ahead.
             f.Place=place;f.Tilt=tilt+=f.TiltGap;f.Turn=turn+=f.TurnGap;
-            f.Walked=walk;f.Seen=true;f.Down=walk && contact.Planted;
+            f.Anew=false;f.Walked=walk;f.Seen=true;f.Down=walk && contact.Planted;
         }
     }
 }

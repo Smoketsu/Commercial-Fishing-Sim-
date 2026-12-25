@@ -134,6 +134,22 @@ namespace Minnow
             Big ? HeronHull.Supported(p) : MathF.Abs(p.X)<=4.6f/2 && MathF.Abs(p.Z)<=11f/2;
         // Height of the planking under p, metres. p.Y picks the deck on a boat that has several.
         public static float Floor(V p)=>Boat==Boat.Northbound ? NorthboundHull.Floor(p) : Big ? HeronHull.Floor(p):0;
+        // How high the deck is under a boot, metres. feet: the middle of the body, somewhere a person can stand. p: the boot, which can be nearer to a wall than a body gets.
+        public static float Under(V feet,V p)
+        {
+            if(Boat==Boat.Northbound && NorthboundHull.Stair(feet,p,out float stair))return stair;
+            // Go there from the feet, because decks lie over each other. A drop or a wall higher than the tallest tread, .48, doesn't count.
+            var way=new V(p.X-feet.X,0,p.Z-feet.Z);
+            int parts=1+(int)(way.Length()/.2f);             // Pieces of up to 20 cm.
+            float high=feet.Y;                               // So far, metres.
+            for(int k=1;k<=parts;k++)
+            {
+                var at=feet+way*(k/(float)parts);at.Y=high;
+                float next=Boat==Boat.Northbound ? NorthboundHull.Beside(feet,at):Floor(at);
+                if(MathF.Abs(next-high)<.53f)high=next;
+            }
+            return high;
+        }
         // Indoors: the hold, the wheelhouse or the Northbound's forecastle. Jumping there would put a head through steel.
         public static bool Indoors(V p)=>Big && (Boat==Boat.Northbound ? NorthboundHull.Indoors(p):HeronHull.Indoors(p));
         public static bool InHold(V p)=>Big && (Boat==Boat.Northbound ? NorthboundHull.InHold(p):HeronHull.InHold(p));

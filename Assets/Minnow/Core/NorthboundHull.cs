@@ -170,6 +170,39 @@ namespace Minnow
             float h=Footing(p);
             return float.IsNaN(h)?Storey(p):h;
         }
+        // The height of a stair at p for someone at feet who is on it or within a metre of its end. The map only has the lane where the middle of a body can be.
+        // A boot can be beside that lane, so its height comes from the stair's own slope. False: they are at no stair.
+        public static bool Stair(V feet,V p,out float height)
+        {
+            var r=NorthboundMap.Ramps;
+            for(int k=0;k<r.GetLength(0);k++)
+            {
+                float aft=MathF.Min(r[k,0],r[k,2])-Mid,fore=MathF.Max(r[k,0],r[k,2])-Mid; // Where it ends, metres on deck.
+                float Slope(float z)=>r[k,1]+(r[k,3]-r[k,1])*Math.Clamp((z+Mid-r[k,0])/(r[k,2]-r[k,0]),0,1);
+                float near=Math.Clamp(feet.Z,aft+.1f,fore-.1f); // The place on the stair nearest to them.
+                if(MathF.Abs(near-feet.Z)>1.1f || MathF.Abs(Slope(feet.Z)-feet.Y)>.36f || !Ramp(k,feet.X,near))continue;
+                height=Slope(p.Z);
+                if(p.Z>aft && p.Z<fore)return true;
+                float beyond=Beside(feet,new V(p.X,height,p.Z)); // Past the end there can be a sill.
+                if(MathF.Abs(beyond-height)<step)height=beyond;
+                return true;
+            }
+            height=0;return false;
+        }
+        // The deck under a boot at p. Where only a boot fits, beside a door for one, it is the deck in line with the body, at feet. NaN if nobody can stand there either.
+        public static float Beside(V feet,V p)
+        {
+            float h=Footing(p);
+            return float.IsNaN(h) ? Footing(new V(feet.X,p.Y,p.Z)):h;
+        }
+        // Can the middle of a body be on stair k at x, z?
+        static bool Ramp(int k,float x,float z)
+        {
+            int i=(int)MathF.Floor((z+Mid)/NorthboundMap.Cell),j=(int)MathF.Floor((x-NorthboundMap.Side)/NorthboundMap.Cell);
+            if(i<0 || i>=NorthboundMap.Long || j<0 || j>=NorthboundMap.Wide)return false;
+            for(int n=0;n<NorthboundMap.Layers;n++)if(map[(n*NorthboundMap.Long+i)*NorthboundMap.Wide+j]==NorthboundMap.Ramp+k)return true;
+            return false;
+        }
         public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
         public static bool InHold(V p)=>p.Y<-.2f && MathF.Abs(p.X)<3.6f && p.Z>1-Mid && p.Z<31-Mid;
         public static bool Indoors(V p)=>InHold(p) || House(p) || Bow(p) && p.Y<1.9f;
