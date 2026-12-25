@@ -33,6 +33,7 @@ Players choose their own on the main menu under **Your crew member**. Everyone a
 | `Runtime/CrewWardrobe.cs` | Reads `Wardrobe.json` and keeps this player's own look |
 | `Runtime/CrewCreator.cs` | The character creation screen |
 | `Runtime/CrewFigure.cs` | One crew member: worn pieces, tints, joints, hands, face, wet and ice |
+| `Core/CrewMotion.cs` | How a body walks, balances, looks around and steers. Tested without Unity |
 | `Core/CrewLook.cs` | Packs a look into one number for saving and sending. Tested without Unity |
 
 **Head parts.** The mouth brings the whole lower face and the eyes bring the upper one. They overlap along a line under the eyes and
@@ -43,6 +44,7 @@ the other bodies, so a new outfit is written once and comes out for all three.
 
 **Movement.** The old box crew is still there, unseen, and still takes every pose. After each frame's posing the figure reads the boxes and
 bends real joints to match. Movement, collision and reach did not change. With no crew models in the project the box crew is drawn.
+On top of that pose the figure walks, balances and looks around by itself. See [How a body moves](#how-a-body-moves).
 
 **Online.** `CrewPeer.Look` holds the player's look. It changes nothing but appearance.
 Each player sends their look to the host once, on joining. The host keeps the first one until they leave, so everyone sees the same clothes
@@ -61,6 +63,36 @@ no specks. In Unity, `Minnow/Make the main menu scene` puts that in.
 | `Show()` | Opens the screen. `Open` stays true until Save or Cancel, and then the camera goes back where it was |
 | `Greet()` | Stands the saved crew member there, waving, with the screen closed. They come back after the screen closes |
 | `Leave()` | Puts them away. Call it before a trip starts |
+
+## How a body moves
+
+`SeaTrial.Gait.cs` works out what each crew member is doing and hands it to the figure with `Move`, every frame. `Core/CrewMotion.cs` turns it
+into bends of the hips, back, chest and head. It is only for show: speed, collision, sounds and the player's own view did not change.
+
+| Value of `CrewMotion.State` | Meaning |
+|---|---|
+| `Phase` | Of the steps, 0 to 2. The left boot lands at 0 and the right one at 1 |
+| `Weight` | How much of the walk shows: 0 standing, 1 from 4.1 m/s |
+| `Ahead` | 1 walking the way they face, 0 sideways, -1 backward |
+| `Hold` | How long each boot stays on the deck, in steps |
+| `Turn` | Degrees the body has turned to the right of its boots |
+| `Dip` | Metres the knees give after a landing |
+| `Glance`, `Sway` | How much they look around, and shift their weight, 0 to 1 |
+| `Swing` | True with empty hands, so the arms swing |
+| `Balance` | True on both boots: the body leans to stay upright while the deck tilts |
+
+| Number | File | What it does |
+|---|---|---|
+| `.046`, `.026` in `Body` | `CrewMotion.cs` | How far the hips drop in a walk, and the bounce with each step, metres. Lower the second one for less bounce |
+| `MostLean` | `CrewMotion.cs` | Most the body leans against the deck, 13 degrees. Clothes fold into themselves beyond it |
+| `GripAngle`, `Regrip` | `CrewMotion.cs` | Hands hold the wheel 62 degrees from its top and take a new hold every 50 degrees, never both at once |
+| `Front`, `Back` | `BootContact.cs` | How far ahead of the hip a boot lands, .23, and behind it leaves the deck, .33 metre. Leg length scales both |
+| `Tilt` | `BootContact.cs` | How far a boot's toe points down, degrees. It lands on the heel and leaves over the toe |
+| `Lift(sine, cosine, toe, heel, ankle)` | `CrewMotion.cs` | How far a tilted sole must rise to stay out of the deck. `sine`, `cosine` of the tilt, the rest are sizes of the sole |
+| `Legs` | `CrewFigure.cs` | Leg length against the Fisherman's, .7 to 1.3 |
+| `FinTilt` | `CrewFigure.cs` | A flipper takes .3 of a boot's tilt |
+| `TurnFeet`, `StepRound` | `SeaTrial.Gait.cs` | Standing, the boots stay put until the body has turned 30 degrees, then step round in .36 second |
+| `Wheel`, `WheelRim` | `Deck.cs` | Middle of each boat's wheel and the radius the hands hold, metres. Only Tin Minnow's wheel turns |
 
 ## Wardrobe.json
 

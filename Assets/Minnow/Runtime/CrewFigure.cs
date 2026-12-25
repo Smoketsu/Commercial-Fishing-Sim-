@@ -25,6 +25,7 @@ namespace Minnow
         public float Shoulder {get;private set;}
         float size;                                              // Drawn size against the model file.
 
+        const float FinTilt=.3f;                                 // Share of a boot's tilt that a flipper takes. More and the leg folds to keep its tip out of the deck.
         const float BoxEye=1.536f;                               // Eye height of the box crew, metres.
         const float Sleeve=.56f;                                 // Length of a box sleeve, shoulder to glove, metres.
         const float Stretch=1.4f;                                // Longest an arm is drawn to reach a grip, as the box sleeves do.
@@ -68,6 +69,13 @@ namespace Minnow
         float taking;                                            // How far that hand has gone there, 0 to 1, for one frame. 0 otherwise.
         readonly bool[] holding=new bool[2];                     // Hands closed round a bar this frame, left then right.
         readonly Vector3[] bar=new Vector3[2],wrap=new Vector3[2],thumbway=new Vector3[2]; // Middle of what each of them holds, then the ways its fingers and its thumb point. All in the world.
+        bool fins;                                               // Wears flippers, which are too long to roll over the toe as a boot does.
+        bool ready;                                              // The right hand on the wheel may let go of it to hold a can.
+        CrewMotion.State going;                                  // How they walk and stand, for one frame.
+        Vector2 lean;                                            // How far they lean against the deck, degrees: X forward, Y to the left. It follows the deck a moment late.
+        float look;                                              // How far the face is turned to the right, degrees.
+        /// <summary>Leg length against the Fisherman's as drawn, for the length of their strides.</summary>
+        public float Legs {get;private set;}
         bool drinking;                                           // The right hand holds a can, for one frame.
         Vector3 canWrist,canWay,canPalm;                         // Where that wrist is, along its fingers, and out of its palm, all in the world.
         Transform crown;                                         // What stands on the head for one frame, or null.
@@ -110,6 +118,7 @@ namespace Minnow
             figure.name=body.Key;
             figure.closet=closet;figure.worn=worn;
             figure.brim=closet.Clothes.Wears(worn,"hat_souwester") || closet.Clothes.Wears(worn,"hat_captain") || closet.Clothes.Wears(worn,"hat_goggles");
+            figure.fins=closet.Clothes.Wears(worn,"outfit_lifevest");
             figure.shape=body;figure.Fit(sailor,body);
             return figure;
         }
@@ -164,6 +173,7 @@ namespace Minnow
             // Halfway to the box crew's eye height: near enough to talk to, and still a short one and a tall one.
             size=Mathf.Sqrt(BoxEye/Local(eyes[0]).y);
             Shoulder=Local(arms[0].Upper).y*size;
+            Legs=Mathf.Clamp((legs[0].UpperLength+legs[0].LowerLength)*size/.457f,.7f,1.3f); // .457: the Fisherman's, metres.
             blinkAt=Time.time+2+sailor.GetSiblingIndex()*.7f;    // The crew do not blink together.
         }
         /// <summary>Takes the figure away. Destroying it is not enough: Unity never calls OnDestroy on one that was never shown.</summary>
@@ -239,8 +249,12 @@ namespace Minnow
         public void Take(Vector3 point,float amount,int side){taken=point;taking=amount;taker=side;}
         // Closes a hand round a bar, such as a rod or a crank's knob, so that the bar runs through the fist. side: 0 left, 1 right.
         // point: the middle of the grip. fingers: the way they reach across the bar. thumb: along the bar, on the thumb's side. All in the world. Lasts one frame.
-        public void Grasp(int side,Vector3 point,Vector3 fingers,Vector3 thumb){holding[side]=true;bar[side]=point;wrap[side]=fingers;thumbway[side]=thumb;}
-        public bool Busy=>playSign!=HandSign.None || taking>0 && taker==1 || holding[1]; // The right hand has something else to do this frame.
+        public void Grasp(int side,Vector3 point,Vector3 fingers,Vector3 thumb){holding[side]=true;bar[side]=point;wrap[side]=fingers;thumbway[side]=thumb;ready&=side==0;}
+        // As Grasp, but round the wheel, which the right hand leaves for a can.
+        public void Steer(int side,Vector3 point,Vector3 fingers,Vector3 thumb){Grasp(side,point,fingers,thumb);ready|=side==1;}
+        // How they walk, balance and look around. Without it the body only breathes. Lasts one frame.
+        public void Move(in CrewMotion.State state)=>going=state;
+        public bool Busy=>playSign!=HandSign.None || taking>0 && taker==1 || holding[1] && !ready; // The right hand has something else to do this frame.
         // The right hand holds can, low on its side so that the label shows, and drinks from it.
         // sip: 0 between sips, 1 with its lid at the mouth. Lasts one frame.
         public void Drink(Transform can,float sip)
@@ -275,31 +289,45 @@ namespace Minnow
             transform.localScale=new Vector3(tall,tall/height,tall)*size;
             for(int i=0;i<bones.Length;i++){bones[i].localPosition=places[i];bones[i].localRotation=turns[i];}
 
-            hips.position+=transform.TransformVector(new Vector3(0,(-.40f*crouch-.012f)*squat,-.05f*crouch));
+            var upright=Vector2.zero;                            // The lean that would stand them straight up.
+            if(going.Balance)
+            {
+                var sky=transform.parent.InverseTransformDirection(Vector3.up); // Up, as the body sees it.
+                upright=Vector2.ClampMagnitude(new Vector2(Mathf.Atan2(sky.z,sky.y),Mathf.Atan2(-sky.x,sky.y))*Mathf.Rad2Deg,CrewMotion.MostLean);
+            }
+            lean=Vector2.Lerp(lean,upright,1-Mathf.Exp(-Time.deltaTime*7));
+            float clock=Time.time+7*transform.parent.GetSiblingIndex(); // Seconds, different for each of them.
+            look=Mathf.Lerp(look,going.Glance*CrewMotion.Look(clock),1-Mathf.Exp(-Time.deltaTime*8));
+            var bend=CrewMotion.Body(going,lean.x,lean.y,look,clock,crouch,Legs*.457f/(.443f*size)); // Legs in the model file's size.
+            hips.position+=transform.TransformVector(new Vector3(0,(-.40f*crouch-.012f)*squat,-.05f*crouch)+bend.Hip.U());
+            Turn(hips,bend.Hips.U());
             float breath=Mathf.Sin(Time.time*1.7f+blinkAt);
             // Extra bend of the back for a grip near the deck, degrees. None from half a metre up.
             float stoop=25*taking*Mathf.InverseLerp(.5f,.15f,Vector3.Dot(taken-transform.position,transform.up));
-            Turn(spine,Vector3.right,16*crouch+.5f*stoop);   // Any further and the clothes fold into themselves.
-            Turn(chest,Vector3.right,10*crouch+.5f*stoop+.6f*breath);
+            Turn(spine,new Vector3(16*crouch+.5f*stoop,0,0)+bend.Back.U()); // Any further and the clothes fold into themselves.
+            Turn(chest,new Vector3(10*crouch+.5f*stoop+breath,0,0)+bend.Chest.U());
             // Less down than up, and a little forward with it, or the chin goes into the collar. A body with little neck keeps its
             // head level, and throws it back to open its mouth, but not so far that long hair goes into the back. The eyes do the rest.
             face=Face.Mix(face,Faces[(int)mood],1-Mathf.Exp(-Time.deltaTime*11));
-            float asked=Mathf.Clamp(pitch,-40,45)*(pitch>0 ? .5f:.7f)-22*crouch-.5f*stoop; // Tip of the head with room to spare, degrees.
+            float asked=Mathf.Clamp(pitch,-40,45)*(pitch>0 ? .5f:.7f)-22*crouch-.5f*stoop+bend.Head.X; // Tip of the head with room to spare, degrees.
             nod=shape.Beard>0 ? Mathf.Clamp(asked,-46,-.9f*face.Jaw-8*crouch):asked;
             down=Mathf.Clamp(Mathf.Clamp(pitch,0,45)*.35f+(asked-nod)*.6f,0,28);
-            Turn(head,Vector3.right,nod);
+            Turn(head,new Vector3(nod,bend.Head.Y,bend.Head.Z));
             head.position+=transform.TransformVector(Vector3.forward*(.001f*Mathf.Max(0,nod)));
             if(crown)crown.SetPositionAndRotation(head.TransformPoint(crownAt),head.rotation*Quaternion.Inverse(headTurn)*crownTilt);
             crown=null;
             for(int side=0;side<2;side++){Leg(side);Arm(side);}
             Expression();
             Soak();
+            going=default;ready=false;
             stroke=drinking=false;playSign=HandSign.None;taking=0;holding[0]=holding[1]=false;
         }
 
         // axis: in the model's own frame, x right and z forward. angle: degrees.
         void Turn(Transform bone,Vector3 axis,float angle)
             =>bone.rotation=Quaternion.AngleAxis(angle,transform.TransformDirection(axis))*bone.rotation;
+        // Tips it forward, then to the left, then turns it to the right. angles: degrees about the model's own X, Z and Y.
+        void Turn(Transform bone,Vector3 angles){Turn(bone,Vector3.right,angles.x);Turn(bone,Vector3.forward,angles.z);Turn(bone,Vector3.up,angles.y);}
         // Points bone so that its child tip lands on the line to target. Both in the model's own frame.
         void Aim(Transform bone,Transform tip,Vector3 target)
         {
@@ -325,10 +353,20 @@ namespace Minnow
             float sign=side==0 ? -1:1;
             var boot=boots[side];                                // Its walk, swim and ladder steps are in its place and tilt.
             var rest=new Vector3(BootRest.x*sign,BootRest.y,BootRest.z);
-            Reach(legs[side],legs[side].Rest+(boot.localPosition-rest)/(tall*size),new Vector3(sign*.25f,0,1));
+            var tilt=boot.localRotation;
+            if(fins)tilt=Quaternion.Slerp(Quaternion.identity,tilt,FinTilt);
+            var ankle=legs[side].Rest+(boot.localPosition-rest)/(tall*size);
+            if(going.Balance)
+            {
+                // It rolls over its toe or its heel, not through the deck. Sizes of the drawn sole in metres, the same on every body.
+                var ahead=tilt*Vector3.forward;                  // Along the sole.
+                float level=new Vector2(ahead.x,ahead.z).magnitude; // Cosine of the tilt.
+                ankle.y=Mathf.Max(ankle.y,legs[side].Rest.y+CrewMotion.Lift(-ahead.y,level,fins ? .42f:.275f,fins ? .07f:.13f,.118f));
+            }
+            Reach(legs[side],ankle,new Vector3(sign*.25f,0,1));
             var foot=legs[side].End;
             // The shin tilted the foot. Put it back to the deck's angle, then add the boot's own.
-            foot.rotation=transform.rotation*boot.localRotation*legs[side].Turn;
+            foot.rotation=transform.rotation*tilt*legs[side].Turn;
         }
         void Arm(int side)
         {
@@ -398,7 +436,18 @@ namespace Minnow
                 var shoulder=Local(limb.Upper);
                 var hang=Vector3.Lerp(limb.Rest,shoulder+Vector3.down*(limb.UpperLength+limb.LowerLength),.25f);
                 var still=transform.InverseTransformPoint(box.parent.TransformPoint(box.localPosition+Vector3.down*Sleeve));
-                var rest=hang+glove-still;rest.y=Mathf.Max(rest.y,.29f); // Clear of the deck in a crouch: a glove hangs .27 metre below the wrist.
+                var rest=hang+glove-still;
+                // The arm goes along when the body leans against the deck.
+                var pivot=Local(hips);
+                rest=pivot+Quaternion.AngleAxis(.77f*lean.y,Vector3.forward)*Quaternion.AngleAxis(.77f*lean.x,Vector3.right)*(rest-pivot);
+                float swing=going.Swing ? going.Weight*(1-raised):0; // How much of the walking swing shows.
+                if(swing>0)
+                {
+                    var hand=CrewMotion.Arm(side==0 ? -1:1,going.Phase).U();hand.x*=sign;
+                    rest=Vector3.Lerp(rest,shoulder+hand*(limb.UpperLength+limb.LowerLength),swing*Mathf.Lerp(.35f,1,Mathf.Abs(going.Ahead)));
+                    curl=Mathf.Max(curl,.75f*swing);             // Loose fists.
+                }
+                rest.y=Mathf.Max(rest.y,.29f);                   // Clear of the deck in a crouch: a glove hangs .27 metre below the wrist.
                 glove=Vector3.Lerp(rest,glove,raised);
                 limb.Upper.position+=transform.TransformVector(new Vector3(sign*.02f,0,.05f)*raised); // The shoulder rolls forward to reach, so the arm clears the chest.
                 const float Middle=.09f;                         // Wrist to the middle of the palm.

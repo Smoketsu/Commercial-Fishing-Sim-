@@ -19,6 +19,60 @@ namespace Minnow
             var a=w.Crew[from];var b=w.Crew[to];
             return w.Interact(a.Id,action,b.Id,a.Revision,b.Revision,gesture,Level);
         }
+        // The walk repeats without a jump, no bend is far enough to fold the clothes, and one hand always holds the wheel.
+        static void CrewBodies()
+        {
+            var still=CrewMotion.Body(default,0,0,0,3,0,1);
+            Check(still.Hip==V.Zero && still.Hips==V.Zero && still.Back==V.Zero && still.Chest==V.Zero && still.Head==V.Zero,"A body at rest is bent");
+            foreach(float legs in new[]{.7f,1,1.3f})foreach(float pace in new[]{1f,3.35f,5.6f})foreach(float ahead in new[]{1f,0,-1})
+            {
+                var m=new CrewMotion.State{Weight=Math.Min(1,pace/4.1f),Ahead=ahead,Hold=BootContact.Hold(pace,legs,ahead)};
+                Check(m.Hold>.2f && m.Hold<1.4f,"Time on deck "+m.Hold);
+                CrewMotion.Bend At(float phase){m.Phase=phase;return CrewMotion.Body(m,0,0,0,0,0,legs);}
+                var last=At(0);var end=At(2);
+                Check(V.Distance(last.Hip,end.Hip)<.0001f && V.Distance(last.Chest,end.Chest)<.001f && V.Distance(last.Head,end.Head)<.001f,"The walk jumps where it repeats");
+                var boot=new BootContact();var toe=V.Zero;float height=0,tilt=0; // The boot a moment ago: from its resting place in metres, and its toe down in degrees.
+                float stride=Math.Clamp(.55f+.126f*pace,.72f,1.26f); // One step, metres.
+                for(int i=0;i<=800;i++)                      // Four steps, a two hundredth of a step at a time.
+                {
+                    float phase=i*.005f;
+                    var b=At(phase%2);
+                    Check(V.Distance(b.Hip,last.Hip)<.003f && V.Distance(b.Chest,last.Chest)<.6f,"The body jumps at "+phase);
+                    Check(b.Hip.Y<=0 && b.Hip.Y>-.1f,"The hips move "+b.Hip.Y); // Above 0 the legs are too short to reach the deck.
+                    last=b;
+                    var foot=new V(0,0,phase*stride);
+                    var off=boot.Sample(foot,V.UnitZ,phase%2,-1,pace,m.Weight,legs,ahead);
+                    float bend=boot.Tilt*MathF.PI/180;
+                    float up=Math.Max(off.Y,CrewMotion.Lift(MathF.Sin(bend),MathF.Cos(bend),.275f,.13f,.118f));off.Y=0; // As CrewFigure draws it.
+                    if(i>0)Check(V.Distance(off,toe)<.06f && Math.Abs(up-height)<.03f && Math.Abs(boot.Tilt-tilt)<4,"The boot jumps at "+phase+" pace "+pace);
+                    Check(up>=0 && Math.Abs(boot.Tilt)<70,"The boot goes through the deck");
+                    toe=off;height=up;tilt=boot.Tilt;
+                }
+            }
+            var tipped=CrewMotion.Body(new CrewMotion.State{Balance=true},CrewMotion.MostLean,-CrewMotion.MostLean,0,0,0,1);
+            float forward=tipped.Hips.X+tipped.Back.X+tipped.Chest.X,left=tipped.Hips.Z+tipped.Back.Z+tipped.Chest.Z; // The whole lean, degrees.
+            Check(Math.Abs(forward)>8 && Math.Abs(forward)<=CrewMotion.MostLean && Math.Abs(left+forward)<.01f,"The lean is "+forward);
+            float before=CrewMotion.Look(0);
+            for(int i=1;i<3300;i++)
+            {
+                float look=CrewMotion.Look(i*.01f);
+                Check(Math.Abs(look)<=33 && Math.Abs(look-before)<1.5f,"The look around jumps at "+i*.01f);
+                before=look;
+            }
+            Check(CrewMotion.WheelHand(-1,0,out _)==-CrewMotion.GripAngle && CrewMotion.WheelHand(1,0,out _)==CrewMotion.GripAngle,"The hands at rest");
+            for(int side=-1;side<=1;side+=2)
+            {
+                float was=CrewMotion.WheelHand(side,-140,out _);
+                for(float turned=-140;turned<=140;turned+=.25f)
+                {
+                    float hand=CrewMotion.WheelHand(side,turned,out float lift);
+                    CrewMotion.WheelHand(-side,turned,out float other);
+                    Check(lift<.001f || other<.001f,"Both hands leave the wheel at "+turned);
+                    Check(Math.Abs(hand-side*CrewMotion.GripAngle)<36 && Math.Abs(hand-was)<4,"A hand jumps at "+turned);
+                    was=hand;
+                }
+            }
+        }
         // A chosen look survives saving and sending, and nothing another player sends can pick an item that does not exist.
         static void CrewLooks()
         {

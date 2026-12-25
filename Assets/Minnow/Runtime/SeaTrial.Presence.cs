@@ -23,7 +23,7 @@ namespace Minnow
 
         void ClearBody(int i)
         {
-            contacts[2*i]=contacts[2*i+1]=default;
+            contacts[2*i]=contacts[2*i+1]=default;footing[i]=default;
             bodies[i]=new Body{landing=-10,entry=-10};
             ClearSpray(i);
             for(int j=3*i;j<3*i+3;j++) if(contactSources[j]) contactSources[j].Stop();

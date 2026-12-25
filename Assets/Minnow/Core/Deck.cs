@@ -78,6 +78,8 @@ namespace Minnow
         public static float Length=>Pick(11,HeronHull.Length,NorthboundHull.Length); // Walkable length, metres.
         public const float DoorHalf=.61f, AftSide=(1.41f+DoorHalf)/2, AftPanel=1.41f-DoorHalf;
         public static V Pilot=>Pick(new V(0,0,2.57f),HeronHull.Pilot,NorthboundHull.Pilot); // Where the helmsman stands.
+        public static V Wheel=>Pick(new V(0,.947f,3.18f),HeronHull.Wheel,NorthboundHull.Wheel); // Middle of the ring that hands hold on the steering wheel.
+        public static float WheelRim=>Pick(.189f,.24f,.262f);            // Radius of that ring, metres.
         // The boarding animation is drawn for these two Tin Minnow points. SeaMotion shifts it to the other boat.
         public static readonly V SmallLadder = new V(0,-.75f,-5.78f), SmallLanding = new V(0,0,-4.68f);
         public static V Ladder=>Pick(SmallLadder,HeronHull.Ladder,NorthboundHull.Ladder); // Waterline middle of the stern ladder.

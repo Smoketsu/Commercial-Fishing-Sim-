@@ -65,6 +65,9 @@ namespace Minnow
             Plant(boots[0],p.LeftFoot,p.Feet);Plant(boots[1],p.RightFoot,p.Feet);
             Reach(arms[0],p.LeftHand,p.LeftHolds);Reach(arms[1],p.RightHand,p.RightHolds);
             figure.Feel(new Sailor{Pitch=p.Look},false);
+            // Hands that work keep the eyes on the work. Otherwise they shift their weight and look around a little.
+            bool idle=!p.LeftHolds || !p.RightHolds;
+            figure.Move(new CrewMotion.State{Sway=idle ? .8f:.4f,Glance=idle ? .5f:0});
         }
         static void Plant(Transform boot,Vector3 at,Quaternion turn)=>boot.SetPositionAndRotation(at,turn);
         // As ShipView.Reach. An arm of any length but 1 counts as holding something.
