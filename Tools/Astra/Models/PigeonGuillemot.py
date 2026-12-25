@@ -94,7 +94,6 @@ SPECIES = {
     "flight_profile": [
         (-82.0, 35.0,  -6.3, 20.95),
         (-76.0, 34.8,  -9.6, 22.20),
-        (-70.0, 35.2, -13.7, 24.10),
         (-64.0, 36.3, -18.5, 26.75),
         (-58.0, 38.0, -23.8, 30.05),
         (-51.0, 40.5, -29.6, 34.50),
@@ -115,8 +114,8 @@ SPECIES = {
         (132.0, 17.1,  -5.1, 22.90),
         (139.0, 14.3,  -0.3, 20.40),
         (146.0, 12.5,   3.6, 18.75),
-        (155.0, 11.4,   6.6, 17.70),
-        (165.0, 10.7,   8.5, 16.50),
+        (155.0, 11.3,   7.0, 17.00),
+        (165.0, 10.2,   9.3, 11.50),
     ],
 
     "sitting_head_shift": (6.0, 70.0),
@@ -153,8 +152,8 @@ SPECIES = {
         (141.0,  32.9, 115.0,  -3.0, 27.15),
         (147.0,  31.5, 130.0,   9.4, 22.85),
         (152.0,  31.4, 142.0,  20.3, 19.65),
-        (157.5,  32.5, 154.0,  27.8, 17.80),
-        (165.0,  34.5, 165.0,  32.3, 16.50),
+        (157.5,  32.4, 154.0,  28.8, 17.00),
+        (165.0,  33.7, 165.0,  32.8, 11.50),
     ],
 
     "eye": {
@@ -162,7 +161,7 @@ SPECIES = {
         "z": 21.2,
         "radius": 3.35,
         "segments": 16,
-        "height": 0.94,
+        "height": 1.38,
     },
 
     # y, gape z, half-width, upper depth, lower depth.
@@ -487,8 +486,8 @@ def make_eyes(builder, seated, segments):
         # A narrow eyelid surrounds the convex cornea.
         for fraction, offset in (
             (1.115, -0.60),
-            (1.000,  0.16),
-            (0.630,  0.67),
+            (0.960,  0.02),
+            (0.680,  1.05),
         ):
             ring = []
 
@@ -671,7 +670,7 @@ def body_point(row, angle, seated, index, count):
 
         notch = 0.5 - 0.5 * math.cos(PI * sector * 5.0)
         y -= end ** 2.6 * (
-            7.9 * lateral ** 2.3 + 0.64 * notch
+            7.9 * lateral ** 2.3 + 0.0 * notch
         )
         z += end * 0.28 * (1.0 - outward * outward)
 
@@ -706,20 +705,22 @@ def close_tail(builder, ring):
 
 
 # Sitting section, dorsal angle, flank angle, outer lift in mm.
+# The front sinks under the breast feathers, the tips under the tail: last value.
 FOLDED_WING = [
-    (11.0, 44.0, 68.0, 0.70),
-    (12.4, 35.0, 76.0, 1.90),
-    (14.0, 28.0, 80.0, 3.00),
-    (15.6, 23.0, 82.5, 3.50),
-    (17.2, 20.0, 82.0, 4.25),
-    (18.9, 18.0, 81.5, 4.30),
-    (20.5, 16.0, 80.0, 4.13),
-    (22.0, 14.0, 78.5, 3.86),
-    (23.5, 13.0, 77.0, 3.53),
-    (24.9, 12.0, 75.5, 3.20),
-    (26.1, 11.0, 74.0, 2.83),
-    (27.2, 10.0, 71.0, 2.40),
-    (28.3, 10.0, 63.0, 1.70),
+    (11.6, 40.0, 72.0, 1.20, -3.40),
+    (12.6, 36.0, 75.0, 1.60, -1.90),
+    (13.5, 32.0, 78.0, 2.40, -0.30),
+    (14.6, 27.0, 80.5, 3.20, 0.00),
+    (15.7, 23.0, 82.5, 3.60, 0.00),
+    (17.2, 20.0, 82.0, 4.10, 0.00),
+    (18.9, 18.0, 81.5, 4.20, 0.00),
+    (20.5, 16.0, 80.0, 4.10, 0.00),
+    (22.0, 14.0, 78.5, 3.86, 0.00),
+    (23.5, 13.0, 77.0, 3.50, 0.00),
+    (24.9, 12.0, 75.5, 3.10, 0.00),
+    (25.8, 14.0, 72.0, 2.50, 0.00),
+    (26.5, 20.0, 65.0, 1.70, -0.30),
+    (27.1, 30.0, 54.0, 0.80, -1.00),
 ]
 
 
@@ -755,7 +756,7 @@ def folded_wing(builder, rings, first, side):
         (0.285, -0.61),
     )
 
-    for row, high, low, lift in FOLDED_WING:
+    for row, high, low, lift, sink in FOLDED_WING:
         t = first + row
         ring = []
 
@@ -777,7 +778,7 @@ def folded_wing(builder, rings, first, side):
             if normal.x * side < 0.0:
                 normal.negate()
 
-            q = p + normal * thickness * lift
+            q = p + normal * (thickness * lift + sink)
 
             if fraction > 0.92:
                 q.x -= side * 0.28 * smooth(0.92, 1.0, fraction)
@@ -1944,6 +1945,11 @@ def patch_mask(g, longitudinal, vertical, feathers, side, folded):
         0.420 * g.power(1.0 - t, 0.90)
         + 0.023
         + (feathers["warp"] - 0.5) * 0.008
+    )
+
+    # The same rounded feather tips along both sides of the wedge.
+    half_width = half_width * 0.86 + (1.0 - t * 0.7) * 0.085 * abs(
+        g.math('SINE', t * 13.0 + v * 2.0 + (irregular - 0.5) * 6.0)
     )
 
     wedge = (
