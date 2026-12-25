@@ -68,7 +68,7 @@ static class CrewChecks
         }
         Console.WriteLine($"Crew 7201 samples | longest half arm {maxArm:F5} leg {maxLeg:F5} m | joint/grip error {maxGap:F7} m | peak hand step {maxStep:F4} m");
         Console.WriteLine($"Rope {paid/60:F3} m/s | farthest from the drawing hand {ropeGap:F4} m | peak step {ropeStep:F4} m | nearest to the roller's axis {roller:F4} m");
-        if(!(ropeGap<.05f && ropeStep<.02f && roller>.078f && roller<.095f)) // .055 roller and .027 rope.throw new Exception("Mac's rope leaves his hand, jumps, or misses the roller");
+        if(!(ropeGap<.05f && ropeStep<.02f && roller>.078f && roller<.095f))throw new Exception("Mac's rope leaves his hand, jumps, or misses the roller"); // The roller's radius is .055 and the rope's .027.
         if(!(maxGap<.00001f && maxArm<.354f && maxLeg<.4f && maxStep<.035f))
             throw new Exception("Dock rig out of bounds");
     }
