@@ -125,6 +125,15 @@ namespace Minnow
                 var feet=port.Local(j.Pos);
                 Check(j.Mode!=Mode.Ashore || MathF.Abs(feet.Y-Deck.Floor(feet))<.01f || Array.Exists(HeronHull.Blocks,b=>b.Contains(feet-V.UnitY*.1f,Deck.Radius,.05f)),"in the air in port at "+feet+" from "+x+", "+z);
             }
+            // Coming down on the outer edge of the steps over the stern, they can walk on toward the middle of the step.
+            foreach(var tread in Quayside.Stile)foreach(int side in new[]{-1,1})
+            {
+                var top=new V(Quayside.StileX+side*(Quayside.StileHalf-.02f),tread.top+.3f,(tread.aft+tread.fore)/2);
+                var j=new Sailor{Id=1};Quayside.Place(ref j,port.World(top));
+                for(int t=0;t<60;t++)Quayside.Step(ref j,default,port,sea,false);
+                for(int t=0;t<20;t++)Quayside.Step(ref j,new Command{Z=1,Yaw=-90*side},port,sea,false);
+                Check(MathF.Abs(port.Local(j.Pos).X-Quayside.StileX)<Quayside.StileHalf-.3f,"stuck on the edge of the steps at "+port.Local(j.Pos));
+            }
             // A tote let go on the after deck, thrown or dropped: once it lies still aboard, somebody can walk to a place where it can be taken.
             int thrown=0;
             for(float x=-2.8f;x<3;x+=.35f)for(float z=-5;z<1.5f;z+=.5f)for(int yaw=0;yaw<360;yaw+=15)for(int pitch=-45;pitch<=45;pitch+=15)
