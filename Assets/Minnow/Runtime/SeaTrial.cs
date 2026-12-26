@@ -255,7 +255,7 @@ namespace Minnow
         {
             if(AtQuay){QuayAction(id,action);return;}
             if(action==ActionKey.DropAnchor && company!=null && company.Book.Tied)return;
-            if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,vessel.Pose);
+            if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,previous);
         }
         public void HandleTote(ulong id,ToteAction action,int revision)
         {

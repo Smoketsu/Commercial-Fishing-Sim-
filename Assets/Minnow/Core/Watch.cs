@@ -155,6 +155,7 @@ namespace Minnow
 
         bool DuckFree=>(Junk.Kept>>(int)JunkPrize.Duck&1)!=0 && !Array.Exists(Crew,Ski.OnDuck); // It stands on the roof.
         static bool Reach(Sailor s,Ring r) => V.Distance(s.Pos+V.UnitY*1.2f,r.Point)<2.2f;
+        // f: the boat of the last Tick, as in HandleTote. Release lets go of the tote from there when its carrier leaves.
         public void Act(int i, ActionKey action, Frame f)
         {
             if (i<0 || i>=Crew.Length || Crew[i].Id==0) return;

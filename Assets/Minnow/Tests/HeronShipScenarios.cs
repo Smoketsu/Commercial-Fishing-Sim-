@@ -252,7 +252,7 @@ namespace Minnow
                         {
                             // The other one is already up in their hands.
                             ref var mate=ref w.Crew[1];
-                            mate.Board(CrewRules.CarryPoint(s,0));mate.Mode=Mode.Held;mate.Partner=1;
+                            mate.Board(CrewRules.CarryPoint(s,0)+V.UnitY*(CrewRules.LiftTicks*.024f));mate.Mode=Mode.Held;mate.Partner=1; // As high as FollowGrips lifts them.
                             s.Partner=2;s.Lift=CrewRules.LiftTicks;s.Gesture=1;
                             Check(w.Interact(1,CrewAction.Throw,2,s.Revision,mate.Revision,1,At(tick)),"crewmate thrown");
                         }
@@ -269,6 +269,24 @@ namespace Minnow
                         Check(!Up(),$"{boat}: still in the air, way {way} from {p} yaw {yaw}, at {At(tick).Local(way==3?w.Crew[1].Pos:w.Box.Point)}");
                     }
                     Check(let>300 && jumped>50,"no room to let go");
+                }
+                // Between two ticks, with the tote right at the closed strip and the boat going straight ahead: its carrier starts over, as in the crewmate exercise,
+                // or somebody else uses something and the carrier leaves the game.
+                Deck.Use(Boat.BlueHeron);
+                static Frame Ahead(int tick)=>Hull(new V(0,0,4.6875f*Motor.Dt*tick),4.6875f); // 9 knots: 9.4 cm a tick.
+                foreach(bool leaves in new[]{false,true})
+                {
+                    var w=new Watch();w.Join(1);w.Join(2);
+                    ref var s=ref w.Crew[0];
+                    s.Pos=new V(2.8f,0,1.453125f);s.Yaw=0;
+                    w.Box.Mode=ToteMode.Held;w.Box.Owner=1;w.Box.Point=Tote.Hand(s,0);
+                    int tick=0;
+                    w.Tick(new Command[6],Ahead(tick),Ahead(++tick),sea);
+                    if(leaves){w.Act(1,ActionKey.Use,Ahead(tick));w.ReleaseSeat(1);}
+                    else w.Act(0,ActionKey.Respawn,Ahead(tick));
+                    Check(w.Box.Mode==ToteMode.Flight,"the tote is let go");
+                    for(int t=0;t<500 && w.Box.Mode==ToteMode.Flight;t++)w.Tick(new Command[6],Ahead(tick),Ahead(++tick),sea);
+                    Check(w.Box.Mode==ToteMode.Deck && Fetch(w.Box,Walk(Deck.Landing,false)),(leaves?"carrier left":"carrier started over")+": the tote is "+w.Box.Mode+" at "+Ahead(tick).Local(w.Box.World(Ahead(tick))));
                 }
             }
             finally{Deck.Use(Boat.TinMinnow);}
