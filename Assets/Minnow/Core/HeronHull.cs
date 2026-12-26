@@ -95,7 +95,7 @@ namespace Minnow
             if(InHold(p))return p.Y>headroom || !HeronDeck.Clear(p.X,p.Z+Mid,true);
             if(Bagged && CodEnd.Contains(p,Deck.Radius,1.78f))return true;
             float side=MathF.Abs(p.X)-Width/2; // Metres outside the bulwark's inner face.
-            if(p.Y<Bulwark || p.Z>1.6f && p.Z<5.66f && p.Y<3.3f && MathF.Abs(p.X)<2.2f)
+            if(p.Y<Bulwark || p.Z>1.6f && p.Z<5.66f && p.Y<3.3f) // Beside the wheelhouse too: a jumper who came down there could not move again.
                 return side<.4f && p.Z>-9.33f && p.Z<Beam(9.3f,p) && !HeronDeck.Clear(p.X,p.Z+Mid,false);
             foreach(var block in Blocks)if(block.Contains(p,Deck.Radius,1.78f))return true;
             return false;

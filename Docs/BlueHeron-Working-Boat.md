@@ -91,7 +91,7 @@ The boat, in [HeronHull.cs](../Assets/Minnow/Core/HeronHull.cs). Positions are d
 | --- | --- | --- |
 | `Mid` | 9 | Distance from the transom to the middle. The model measures from the transom, so model Z = deck Z + `Mid` |
 | `Width`, `Length` | 6.7, 18 | Inside width between bulwarks, and length at the waterline |
-| `Bulwark` | .94 | Height of the side to jump over |
+| `Bulwark` | .94 | Height of the side to jump over. Beside the wheelhouse the way is closed up to its roof, 3.3 m, because nobody could walk out of there again |
 | `Low` | −2.33 | Height of the hold floor |
 | `DryKg` | 141506 | Empty weight |
 | `Float`, `Draft` | 1.3, 1.2 | Main deck above flat water, and depth of the buoyancy points at rest |
