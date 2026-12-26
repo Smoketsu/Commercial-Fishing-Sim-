@@ -91,7 +91,7 @@ namespace Minnow
         // p: middle of the tote, deck metres. cargo: side of the shifted weight.
         // Below the deck of a big boat there are no blocks for the sides and machines, so there only the deck map counts.
         static bool Solid(V p,int cargo) =>
-            (Deck.Big && p.Y<-.1f && Deck.Supported(p) || Deck.InHold(p) || Deck.Blocked(p-V.UnitY*HalfHeight,HalfHeight*2,cargo,Radius)) && !Room(p,cargo);
+            (Deck.Big && p.Y<-.1f && Deck.Supported(p) || Deck.InHold(p) || Deck.Boat==Boat.BlueHeron && HeronHull.Beside(p) || Deck.Blocked(p-V.UnitY*HalfHeight,HalfHeight*2,cargo,Radius)) && !Room(p,cargo);
 
         // Is p in the space of a person who could stand there? A tote is wider than a person and the blocks are coarser than
         // the deck map, so without this a tote let go close to a fitting is inside a block on every side and hangs in the air.

@@ -15,6 +15,7 @@ namespace Minnow
         public const float Top=.702f;                     // Quay planks above flat water, metres.
         public const float Landing=.75f;                  // Gangway planks above flat water.
         const float step=.45f;                            // Highest step a person walks up.
+        const float slope=.1f;                            // Most a stair or ramp can rise under somebody in one tick, metres: .11 at a sprint times .6, the steepest.
         const float hips=.32f;                            // Feet this far under the sea start to swim, as in Motor.
         // The gangway, measured from Harbor.Berth. Seaward end depends on the boat, see GangwayEnd.
         public const float GangwayAft=-10.4f,GangwayFore=-7.7f,QuayEdge=-11.4f;
@@ -184,8 +185,8 @@ namespace Minnow
             for(int axis=0;axis<2;axis++)                 // East-west, then north-south, so people slide along walls.
             {
                 V next=s.Pos+(axis==0?V.UnitX*wish.X:V.UnitZ*wish.Z);
-                float rise=Floor(next,s.Pos.Y+step,hull,show); // Climb a step only from the ground, never while falling.
-                if(s.Velocity.Y==0 && rise>next.Y)next.Y=rise;
+                float rise=Floor(next,s.Pos.Y+step,hull,show); // Climb a step only from the ground, never while falling. Down onto stairs or a ramp, though, or their feet sink through it.
+                if(rise>next.Y && (s.Velocity.Y==0 || s.Velocity.Y<0 && rise<next.Y+slope))next.Y=rise;
                 if(!Blocked(next,s.Height,hull,show))s.Pos=next;
             }
             s.Velocity.X=(s.Pos.X-from.X)/Motor.Dt;s.Velocity.Z=(s.Pos.Z-from.Z)/Motor.Dt; // For the walking animation.
