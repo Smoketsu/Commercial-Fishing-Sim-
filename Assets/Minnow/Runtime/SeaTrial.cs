@@ -23,7 +23,8 @@ namespace Minnow
         readonly InputWindow[] streams=new InputWindow[6];
         readonly Command[] commands=new Command[6], history=new Command[128];
         CrewPeer local;
-        Frame previous,predictionHull;
+        Frame previous;                 // The boat of the last tick, where the next one starts. Between ticks vessel.Pose is already a step ahead, up to 9 cm. Something let go from there could start inside a wall and hang in the air.
+        Frame predictionHull;
         Snapshot latest,older,display;
         Snapshot shownFrom;       // The update that display started from. The host's is always older.
         float shownShare;         // How far display is from it to the next one, 0 to 1. Up to 2.5 on a guest whose next one is late, more if the two are only a tick apart.
@@ -254,11 +255,11 @@ namespace Minnow
         {
             if(AtQuay){QuayAction(id,action);return;}
             if(action==ActionKey.DropAnchor && company!=null && company.Book.Tied)return;
-            if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,vessel.Pose);
+            if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,previous);
         }
         public void HandleTote(ulong id,ToteAction action,int revision,(float Yaw,float Pitch)? aim=null)
         {
-            if (net.IsServer && Sailing) sim.HandleTote(id,action,revision,vessel.Pose,aim);
+            if (net.IsServer && Sailing) sim.HandleTote(id,action,revision,previous,aim);
         }
         public void HandleFish(ulong id,FishAction action,int rail,int revision)
         {

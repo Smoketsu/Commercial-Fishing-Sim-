@@ -25,27 +25,41 @@ namespace Minnow
             return new Frame(origin,Quaternion.CreateFromAxisAngle(V.UnitZ,roll*.017453293f),new V(0,0,speed),V.Zero,origin);
         }
 
+        const float cell=.05f; // Grid spacing of Walk in metres.
+        static (int x,int z) Cell(V p)=>((int)MathF.Round(p.X/cell),(int)MathF.Round(p.Z/cell));
+        // Every cell a standing player can reach from start, and for each the next cell on the shortest way back there. below: walk the hold instead of the deck.
+        static Dictionary<(int x,int z),(int x,int z)> Walk(V start,bool below)
+        {
+            var seen=new Dictionary<(int x,int z),(int x,int z)>{[Cell(start)]=Cell(start)};var open=new Queue<(int x,int z)>(seen.Keys);
+            while(open.Count>0)
+            {
+                var at=open.Dequeue();
+                foreach(var (dx,dz) in new[]{(1,0),(-1,0),(0,1),(0,-1)})
+                {
+                    var next=(at.x+dx,at.z+dz);var p=new V(next.Item1*cell,below?HeronHull.Low:0,next.Item2*cell);
+                    p.Y=Deck.Floor(p);
+                    if(seen.ContainsKey(next) || !Deck.Supported(p) || Deck.Blocked(p-V.UnitX*.01f,1.78f,0) || Deck.Blocked(p+V.UnitX*.01f,1.78f,0))continue; // 1 cm to spare: exactly at an edge, rounding decides.
+                    seen.Add(next,at);open.Enqueue(next);
+                }
+            }
+            return seen;
+        }
+        // Can somebody on the main deck walk to a place where they can take this tote? deck: from Walk.
+        static bool Fetch(Tote tote,Dictionary<(int x,int z),(int x,int z)> deck)
+        {
+            var lies=Cell(tote.Point);
+            for(int dx=-32;dx<=32;dx+=2)for(int dz=-32;dz<=32;dz+=2) // 1.6 m each way, the farthest they reach.
+            {
+                if(!deck.ContainsKey((lies.x+dx,lies.z+dz)))continue;
+                var there=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V((lies.x+dx)*cell,0,(lies.z+dz)*cell)};
+                there.Pos.Y=Deck.Floor(there.Pos);
+                there.Yaw=MathF.Atan2(tote.Point.X-there.Pos.X,tote.Point.Z-there.Pos.Z)*57.29578f;
+                if(tote.CanTake(there,0,default))return true;
+            }
+            return false;
+        }
         static void HeronWalk()=>OnHeron(()=>
         {
-            const float cell=.05f; // Grid spacing in metres.
-            // Every cell a standing player can reach from start. below: walk the hold instead of the deck.
-            HashSet<(int,int)> Walk(V start,bool below)
-            {
-                (int,int) Cell(V p)=>((int)MathF.Round(p.X/cell),(int)MathF.Round(p.Z/cell));
-                var seen=new HashSet<(int,int)>{Cell(start)};var open=new Queue<(int,int)>(seen);
-                while(open.Count>0)
-                {
-                    var (x,z)=open.Dequeue();
-                    foreach(var (dx,dz) in new[]{(1,0),(-1,0),(0,1),(0,-1)})
-                    {
-                        var next=(x+dx,z+dz);var p=new V(next.Item1*cell,below?HeronHull.Low:0,next.Item2*cell);
-                        p.Y=Deck.Floor(p);
-                        if(seen.Contains(next) || !Deck.Supported(p) || Deck.Blocked(p,1.78f,0))continue;
-                        seen.Add(next);open.Enqueue(next);
-                    }
-                }
-                return seen;
-            }
             var deck=Walk(Deck.Landing,false);
             var hold=Walk(Deck.Hatch,true);
             Check(deck.Count*cell*cell>20 && hold.Count*cell*cell>10,"room to work on both decks");
@@ -53,7 +67,7 @@ namespace Minnow
             var jobs=new HashSet<Chore>();var racks=new HashSet<int>();var stations=new HashSet<Fixture>();int seams=0;
             var plant=new HeronWatch{Fitted=true};var hand=plant.Crew[0];hand.Active=true;
             foreach(bool below in new[]{false,true})
-                foreach(var (x,z) in below?hold:deck)
+                foreach(var (x,z) in (below?hold:deck).Keys)
                 {
                     var p=new V(x*cell,below?HeronHull.Low:0,z*cell);p.Y=Deck.Floor(p);
                     hand.Pos=p+V.UnitZ*HeronHull.Mid;
@@ -88,6 +102,66 @@ namespace Minnow
             Motor.Step(ref s,new Command{X=1,Keys=Buttons.Jump|Buttons.Sprint},still,still,sea,0);
             for(int t=0;t<200 && s.Mode!=Mode.Swim;t++)Motor.Step(ref s,new Command{X=1},still,still,sea,0);
             Check(s.Mode==Mode.Swim && still.Local(s.Pos).X>3.6f,"jumps over the bulwark");
+            // A sprinting jump along the rail toward the wheelhouse. x, z: where it starts, deck metres. yaw: its way, degrees. Whoever is still aboard walks back to the stern.
+            int jumps=0;
+            var deck=Walk(Deck.Landing,false);
+            var ends=new HashSet<(int x,int z)>();               // Cells they came to rest in and walked back from.
+            for(float x=-2.9f;x<3;x+=.1f)for(float z=-2;z<1.5f;z+=.1f)for(int yaw=-30;yaw<=30;yaw+=10)
+            {
+                var j=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,0,z)};
+                if(Deck.Blocked(j.Pos,1.78f,0))continue;
+                jumps++;
+                Motor.Step(ref j,new Command{Yaw=yaw,Z=1,Keys=Buttons.Jump|Buttons.Sprint},still,still,sea,0);
+                for(int t=0;t<90;t++)Motor.Step(ref j,new Command{Yaw=yaw,Z=1,Keys=Buttons.Sprint},still,still,sea,0);
+                if(j.Mode==Mode.Swim)continue;
+                Check(j.Mode==Mode.Deck && !Deck.Blocked(j.Pos,1.78f,0),"trapped after a jump from "+x+", "+z+" yaw "+yaw+" at "+j.Pos);
+                if(!ends.Add(Cell(j.Pos)))continue;
+                var end=j.Pos;
+                for(int t=0;t<1000 && V.Distance(j.Pos,Deck.Landing)>.3f;t++)
+                {
+                    var next=Cell(j.Pos);
+                    // The nearest cell on the way, up to two cells off: they can stand between cells. Then two cells further along it.
+                    for(int n=0;n<25 && !deck.ContainsKey(next);n++)next=(Cell(j.Pos).x+n%5-2,Cell(j.Pos).z+n/5-2);
+                    for(int n=0;n<2 && deck.ContainsKey(next);n++)next=deck[next];
+                    float dx=next.x*cell-j.Pos.X,dz=next.z*cell-j.Pos.Z;
+                    Motor.Step(ref j,new Command{Yaw=MathF.Atan2(dx,dz)*57.29578f,Z=1},still,still,sea,0);
+                }
+                Check(V.Distance(j.Pos,Deck.Landing)<=.3f,"no way back aft from "+end+", stuck at "+j.Pos);
+            }
+            Check(jumps>1000 && ends.Count>50,"no room to jump");
+            // The same in port, straight ahead: they come down on the deck or on a fitting, not on a ledge in the air before the wheelhouse or under its floor.
+            var port=Docked();
+            for(float x=-2.9f;x<3;x+=.1f)for(float z=-2;z<1.5f;z+=.1f)
+            {
+                if(Deck.Blocked(new V(x,0,z),1.78f,0))continue;
+                var j=new Sailor{Id=1};Quayside.Place(ref j,port.World(new V(x,0,z)));
+                for(int t=0;t<90;t++)Quayside.Step(ref j,new Command{Z=1,Keys=t==0?Buttons.Jump|Buttons.Sprint:Buttons.Sprint},port,sea,false);
+                var feet=port.Local(j.Pos);
+                Check(j.Mode!=Mode.Ashore || MathF.Abs(feet.Y-Deck.Floor(feet))<.01f || Array.Exists(HeronHull.Blocks,b=>b.Contains(feet-V.UnitY*.1f,Deck.Radius,.05f)),"in the air in port at "+feet+" from "+x+", "+z);
+            }
+            // Coming down on the outer edge of the steps over the stern, they can walk on toward the middle of the step.
+            foreach(var tread in Quayside.Stile)foreach(int side in new[]{-1,1})
+            {
+                var top=new V(Quayside.StileX+side*(Quayside.StileHalf-.02f),tread.top+.3f,(tread.aft+tread.fore)/2);
+                var j=new Sailor{Id=1};Quayside.Place(ref j,port.World(top));
+                for(int t=0;t<60;t++)Quayside.Step(ref j,default,port,sea,false);
+                for(int t=0;t<8;t++)Quayside.Step(ref j,new Command{Z=1,Yaw=-90*side},port,sea,false);
+                Check(MathF.Abs(port.Local(j.Pos).X-Quayside.StileX)<Quayside.StileHalf-.3f,"stuck on the edge of the steps at "+port.Local(j.Pos));
+            }
+            // A tote let go on the after deck, thrown or dropped: once it lies still aboard, somebody can walk to a place where it can be taken.
+            int thrown=0;
+            for(float x=-2.8f;x<3;x+=.35f)for(float z=-5;z<1.5f;z+=.5f)for(int yaw=0;yaw<360;yaw+=15)for(int pitch=-45;pitch<=45;pitch+=15)
+            {
+                var j=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,0,z),Yaw=yaw,Pitch=pitch};
+                if(Deck.Blocked(j.Pos,1.78f,0))continue;
+                var tote=new Tote{Mode=ToteMode.Held,Owner=1,Revision=1,Point=Tote.Hand(j,0)};
+                Check(tote.Request(pitch==45?ToteAction.Drop:ToteAction.Throw,1,j,still,0,default),"tote let go");
+                for(int t=0;t<1000 && (tote.Mode==ToteMode.Flight || tote.Mode==ToteMode.Deck && tote.Velocity!=V.Zero);t++)tote.Step(still,still,sea,0);
+                if(tote.Mode==ToteMode.Floating)continue;
+                thrown++;
+                Check(Fetch(tote,deck),"nobody can fetch the tote at "+tote.Point+" "+tote.Mode+", let go at "+j.Pos+" yaw "+yaw+" pitch "+pitch);
+            }
+            Check(thrown>1000,"no totes on deck");
             s.Pos=still.World(Deck.Ladder+new V(0,-1.2f,-2));
             for(int t=0;t<100;t++)Motor.Step(ref s,new Command{Z=1},still,still,sea,0); // Straight at the ladder.
             var w=new Watch();int i=w.Join(1);w.Crew[i]=s;
@@ -122,7 +196,7 @@ namespace Minnow
             for(int n=0;n<2000;n++)
             {
                 var p=new V(Roll(-2.6f,2.6f),1.2f,Roll(-8,4));
-                if(Deck.Blocked(p-V.UnitY*Tote.HalfHeight,.37f,0))continue;
+                if(Deck.Blocked(p-V.UnitY*Tote.HalfHeight,.37f,0) || HeronHull.Beside(p))continue;
                 var tote=new Tote{Mode=ToteMode.Flight,Revision=1,Point=still.World(p),Velocity=new V(Roll(-5,5),Roll(0,4),Roll(-5,5))};
                 for(int t=0;t<1500 && tote.Mode==ToteMode.Flight;t++)tote.Step(still,still,sea,0);
                 Check(tote.Mode!=ToteMode.Flight,"tote keeps bouncing from "+p+" at "+still.Local(tote.Point));
@@ -139,6 +213,98 @@ namespace Minnow
                 Check(tote.Mode==ToteMode.Deck,"tote from the hold "+p+" ends "+tote.Mode+" at "+hull.Local(tote.Point));
             }
         });
+
+        // On a boat under way that rolls: whatever somebody lets go beside a wall comes down. They drop the tote, throw it, jump with it in hand, or throw a crewmate.
+        static void ToteUnderWay()
+        {
+            try
+            {
+                var dice=new Random(7);
+                float Roll(float lo,float hi)=>lo+(hi-lo)*(float)dice.NextDouble();
+                foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron,Boat.Northbound})
+                {
+                    Deck.Use(boat);
+                    float height=Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),pace=Roll(4,5); // Of the deck above the sea, metres, and how fast she goes, m/s.
+                    // She goes ahead and rolls 9 degrees to each side in 5 seconds. tick: 50 a second.
+                    Frame At(int tick)
+                    {
+                        float t=tick*Motor.Dt;var origin=new V(0,height,pace*t);
+                        return new Frame(origin,Quaternion.CreateFromAxisAngle(V.UnitZ,.15f*MathF.Sin(1.25f*t)),new V(0,0,pace),new V(0,0,.1875f*MathF.Cos(1.25f*t)),origin);
+                    }
+                    var idle=new Command[6];
+                    var deck=boat==Boat.BlueHeron?Walk(Deck.Landing,false):null;
+                    int let=0,jumped=0;                          // How many let go, and how many of those by a jump.
+                    for(int n=0;n<6000 && let<400;n++)
+                    {
+                        // Half of them on the Heron stand just aft of the closed strip beside her wheelhouse.
+                        bool wall=boat==Boat.BlueHeron && n%2==0;
+                        var p=wall?new V(Roll(2.3f,2.95f),0,Roll(1.2f,1.5f)):new V(Roll(-5,5),0,Roll(-17,17));
+                        float yaw=wall?Roll(-40,40):Roll(0,360);
+                        p.Y=Deck.Floor(p);
+                        if(!Deck.Supported(p) || Deck.Blocked(p,1.78f,0))continue;
+                        int way=let++%4,tick=n*3%9000;           // way: 0 drop, 1 throw, 2 jump, 3 a crewmate.
+                        var w=new Watch();w.Join(1);w.Join(2);
+                        ref var s=ref w.Crew[0];
+                        s.Pos=p;s.Yaw=yaw;s.Pitch=Roll(-40,40);
+                        var inputs=new Command[6];
+                        inputs[0]=new Command{Yaw=yaw,Pitch=s.Pitch,Keys=way==2?Buttons.Jump:0};
+                        if(way==3)
+                        {
+                            // The other one is already up in their hands.
+                            ref var mate=ref w.Crew[1];
+                            mate.Board(CrewRules.CarryPoint(s,0)+V.UnitY*(CrewRules.LiftTicks*.024f));mate.Mode=Mode.Held;mate.Partner=1; // As high as FollowGrips lifts them.
+                            s.Partner=2;s.Lift=CrewRules.LiftTicks;s.Gesture=1;
+                            Check(w.Interact(1,CrewAction.Throw,2,s.Revision,mate.Revision,1,At(tick)),"crewmate thrown");
+                        }
+                        else
+                        {
+                            w.Box.Mode=ToteMode.Held;w.Box.Owner=1;w.Box.Point=Tote.Hand(s,0);
+                            if(way<2)Check(w.HandleTote(1,way==0?ToteAction.Drop:ToteAction.Throw,w.Box.Revision,At(tick)),"tote let go");
+                        }
+                        bool Up()=>way==3?w.Crew[1].Mode==Mode.Air:w.Box.Mode==ToteMode.Flight;
+                        w.Tick(inputs,At(tick),At(++tick),sea); // Under a low roof there is no jump, and they keep the tote.
+                        for(int t=0;t<500 && Up();t++)w.Tick(idle,At(tick),At(++tick),sea); // Up to 10 seconds.
+                        if(deck!=null && w.Box.Mode==ToteMode.Deck)Check(Fetch(w.Box,deck),$"nobody can fetch the tote at {w.Box.Point}, way {way} from {p} yaw {yaw}");
+                        if(way==2 && w.Box.Mode!=ToteMode.Held)jumped++;
+                        Check(!Up(),$"{boat}: still in the air, way {way} from {p} yaw {yaw}, at {At(tick).Local(way==3?w.Crew[1].Pos:w.Box.Point)}");
+                    }
+                    Check(let>300 && jumped>50,"no room to let go");
+                }
+                static Frame Ahead(int tick)=>Hull(new V(0,0,4.6875f*Motor.Dt*tick),4.6875f); // 9 knots: 9.4 cm a tick.
+                // The carrier of the garden gnome is knocked down there by the sliding tote. It falls to the deck, and doesn't hang until it goes home by itself.
+                {
+                    Deck.Use(Boat.BlueHeron);
+                    var w=new Watch();w.Join(1);w.StartJunk((byte)(1<<(int)JunkPrize.Gnome),5);w.Risk.Enabled=1;
+                    w.Crew[0].Pos=new V(2.8f,0,1.453125f);w.Crew[0].Yaw=0;w.Crew[0].Protected=0;
+                    w.Gnome.Out=1;w.Gnome.Body=new Tote{Mode=ToteMode.Held,Owner=1,Point=Tote.Hand(w.Crew[0],0)};w.Crew[0].Hands=HandPose.Gnome;
+                    w.Box.Mode=ToteMode.Deck;w.Box.Point=w.Crew[0].Pos+new V(0,Tote.HalfHeight,-.45f);w.Box.Velocity=new V(0,0,3);
+                    int tick=0;
+                    void Step(){w.Tick(new Command[6],Ahead(tick),Ahead(tick+1),sea);w.StepJunk(Ahead(tick),Ahead(++tick),sea);}
+                    Step();
+                    Check(w.Crew[0].Mode==Mode.Down && w.Gnome.Body.Mode==ToteMode.Flight,"knocked down, and lets go of the gnome");
+                    for(int t=0;t<250 && w.Gnome.Body.Mode==ToteMode.Flight;t++)Step(); // Up to 5 seconds. It goes home after 20.
+                    Check(w.Gnome.Out!=0 && w.Gnome.Body.Mode==ToteMode.Deck,"the gnome is "+w.Gnome.Body.Mode+" at "+Ahead(tick).Local(w.Gnome.Body.World(Ahead(tick))));
+                }
+                // Between two ticks, with the tote right at the closed strip and the boat going straight ahead: its carrier starts over, as in the crewmate exercise,
+                // or somebody else uses something and the carrier leaves the game.
+                Deck.Use(Boat.BlueHeron);
+                foreach(bool leaves in new[]{false,true})
+                {
+                    var w=new Watch();w.Join(1);w.Join(2);
+                    ref var s=ref w.Crew[0];
+                    s.Pos=new V(2.8f,0,1.453125f);s.Yaw=0;
+                    w.Box.Mode=ToteMode.Held;w.Box.Owner=1;w.Box.Point=Tote.Hand(s,0);
+                    int tick=0;
+                    w.Tick(new Command[6],Ahead(tick),Ahead(++tick),sea);
+                    if(leaves){w.Act(1,ActionKey.Use,Ahead(tick));w.ReleaseSeat(1);}
+                    else w.Act(0,ActionKey.Respawn,Ahead(tick));
+                    Check(w.Box.Mode==ToteMode.Flight,"the tote is let go");
+                    for(int t=0;t<500 && w.Box.Mode==ToteMode.Flight;t++)w.Tick(new Command[6],Ahead(tick),Ahead(++tick),sea);
+                    Check(w.Box.Mode==ToteMode.Deck && Fetch(w.Box,Walk(Deck.Landing,false)),(leaves?"carrier left":"carrier started over")+": the tote is "+w.Box.Mode+" at "+Ahead(tick).Local(w.Box.World(Ahead(tick))));
+                }
+            }
+            finally{Deck.Use(Boat.TinMinnow);}
+        }
 
         // A Heron with a crew, parked so that her net ring lies over a school.
         sealed class HeronTrip

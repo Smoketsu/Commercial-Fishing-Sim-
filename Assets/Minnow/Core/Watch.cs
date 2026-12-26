@@ -19,9 +19,11 @@ namespace Minnow
         public Ring Line;
         public Tote Box=Tote.Initial;
         Frame lastHull=new Frame(V.Zero,System.Numerics.Quaternion.Identity,V.Zero,V.Zero,V.Zero);
+        Frame? tickHull;                             // While Tick runs, the boat it starts from. Otherwise null.
 
         // aim: the way they faced when they asked to drop or throw it, as (Yaw, Pitch) in degrees. It comes with the request, because their moves can be lost, come later, or have turned on already.
         // Without it, and for a pickup, it goes by the move that was played last.
+        // hull: the boat of the last Tick, where the crew stand now and where the next Tick starts from.
         public bool HandleTote(ulong id,ToteAction action,int revision,Frame hull,(float Yaw,float Pitch)? aim=null)
         {
             int i=Find(id);
@@ -61,7 +63,7 @@ namespace Minnow
             NetRig?.Leave(id);
             FreeGear(id);
             Unlink(id);
-            DropCrate(id);DropBasket(id);PutGnome(Find(id),lastHull,V.Zero);
+            DropCrate(id);DropBasket(id);PutGnome(Find(id),tickHull??lastHull,V.Zero); // StepJunk moves the gnome after Tick, from the boat that Tick started from.
             if (Pilot==id)
             {
                 Pilot=0;
@@ -162,6 +164,7 @@ namespace Minnow
 
         bool DuckFree=>(Junk.Kept>>(int)JunkPrize.Duck&1)!=0 && !Array.Exists(Crew,Ski.OnDuck); // It stands on the roof.
         static bool Reach(Sailor s,Ring r) => V.Distance(s.Pos+V.UnitY*1.2f,r.Point)<2.2f;
+        // f: the boat of the last Tick, as in HandleTote. Release lets go of the tote from there when its carrier leaves.
         public void Act(int i, ActionKey action, Frame f)
         {
             if (i<0 || i>=Crew.Length || Crew[i].Id==0) return;
@@ -270,7 +273,7 @@ namespace Minnow
         }
         public void Tick(Command[] inputs, Frame old, Frame f, ISea sea)
         {
-            lastHull=f;
+            lastHull=f;tickHull=old;
             bool pull=false;
             for (int i=0;i<Crew.Length;i++)
             {
@@ -300,7 +303,7 @@ namespace Minnow
                         Box.Velocity=(s.Pos-before)/Motor.Dt;
                         Box.Point=Tote.Hand(s,Cargo);
                     }
-                    else Box.Release(f,V.Zero);
+                    else Box.Release(old,V.Zero); // From old, like everybody's feet: Box.Step below takes it from there to f.
                 }
                 if (s.Id==thrower && Line.State!=RingMode.Flying && input.Seq>0 && !input.Has(Buttons.Reel)) thrower=0; // Seq 0: no packet came, which isn't letting go.
                 if (s.Id!=thrower && !carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
@@ -321,6 +324,7 @@ namespace Minnow
             StepShip(inputs,f);
             StepIce(f);
             StepCrab(inputs,f);
+            tickHull=null;
         }
         void StepRing(Frame f, ISea sea, bool pull)
         {

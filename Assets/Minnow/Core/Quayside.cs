@@ -15,6 +15,7 @@ namespace Minnow
         public const float Top=.702f;                     // Quay planks above flat water, metres.
         public const float Landing=.75f;                  // Gangway planks above flat water.
         const float step=.45f;                            // Highest step a person walks up.
+        const float slope=.1f;                            // Metres. Falling feet this far under a floor land on it. The Blue Heron's steps rise .07 under a sprint in one tick. The Northbound's stairs rise up to .14, and there step lifts them.
         const float hips=.32f;                            // Feet this far under the sea start to swim, as in Motor.
         // The gangway, measured from Harbor.Berth. Seaward end depends on the boat, see GangwayEnd.
         public const float GangwayAft=-10.4f,GangwayFore=-7.7f,QuayEdge=-11.4f;
@@ -136,11 +137,12 @@ namespace Minnow
             }
         }
         // Way through the boat's own stern: Tin Minnow's gap in the rail, the steps over the Heron's transom,
-        // or the Northbound's transom gap, which is one step up from the gangway.
+        // or the Northbound's transom gap, which is one step up from the gangway. It is as wide as the steps are: whoever
+        // comes down on an edge that is outside it can't move.
         static bool Doorway(V deck,Boat boat)=>boat==Boat.Northbound ?
             MathF.Abs(deck.X-NorthboundHull.Landing.X)<.35f && deck.Z>-17.4f && deck.Z<-16.4f :
             boat==Boat.BlueHeron ?
-            MathF.Abs(deck.X-StileX)<=StileHalf-.1f && deck.Z>-11.2f && deck.Z<-8.2f :
+            MathF.Abs(deck.X-StileX)<=StileHalf && deck.Z>-11.2f && deck.Z<-8.2f :
             MathF.Abs(deck.X)<.5f && deck.Z>-6.2f && deck.Z<-5;
         // height: standing or crouched, metres. A kit on the rail is not drawn in port, so it is not solid here.
         static bool Blocked(V p,float height,Frame hull,bool show)
@@ -184,8 +186,8 @@ namespace Minnow
             for(int axis=0;axis<2;axis++)                 // East-west, then north-south, so people slide along walls.
             {
                 V next=s.Pos+(axis==0?V.UnitX*wish.X:V.UnitZ*wish.Z);
-                float rise=Floor(next,s.Pos.Y+step,hull,show); // Climb a step only from the ground, never while falling.
-                if(s.Velocity.Y==0 && rise>next.Y)next.Y=rise;
+                float rise=Floor(next,s.Pos.Y+step,hull,show); // Climb a step only from the ground, never while falling. Down onto stairs or a ramp, though, or their feet sink through it.
+                if(rise>next.Y && (s.Velocity.Y==0 || s.Velocity.Y<0 && rise<next.Y+slope))next.Y=rise;
                 if(!Blocked(next,s.Height,hull,show))s.Pos=next;
             }
             s.Velocity.X=(s.Pos.X-from.X)/Motor.Dt;s.Velocity.Z=(s.Pos.Z-from.Z)/Motor.Dt; // For the walking animation.

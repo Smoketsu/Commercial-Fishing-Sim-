@@ -31,7 +31,7 @@ namespace Minnow
             int slot=sim.Join(PracticeId);
             if (slot<0) return false;
             streams[slot]=new InputWindow();
-            sim.Act(host,ActionKey.Respawn,vessel.Pose);
+            sim.Act(host,ActionKey.Respawn,previous);
             // Near the stern. The Heron's winch controls stand on the centre line. The Northbound's port passage is the clear run aft.
             float side=Deck.Pick(0,1,-3.38f),aft=Deck.Pick(-3.72f,-7.7f,-9);
             sim.Crew[host].Board(new System.Numerics.Vector3(side,0,aft));
@@ -50,7 +50,7 @@ namespace Minnow
 
         public void CrewRequest(ulong sender,CrewAction action,ulong target,int actorVersion,int targetVersion,int gesture)
         {
-            if (net.IsServer && Sailing) sim.Interact(sender,action,target,actorVersion,targetVersion,gesture,vessel.Pose);
+            if (net.IsServer && Sailing) sim.Interact(sender,action,target,actorVersion,targetVersion,gesture,previous);
         }
 
         Sailor Focus(Sailor self,bool shove=false)
