@@ -33,6 +33,8 @@ Players choose their own on the main menu under **Your crew member**. Everyone a
 | `Runtime/CrewWardrobe.cs` | Reads `Wardrobe.json` and keeps this player's own look |
 | `Runtime/CrewCreator.cs` | The character creation screen |
 | `Runtime/CrewFigure.cs` | One crew member: worn pieces, tints, joints, hands, face, wet and ice |
+| `Core/CrewMotion.cs` | How a body walks, balances, looks around and steers. Tested without Unity |
+| `Core/Stance.cs` | How the boots stand, step round and keep their heading. Tested without Unity |
 | `Core/CrewLook.cs` | Packs a look into one number for saving and sending. Tested without Unity |
 
 **Head parts.** The mouth brings the whole lower face and the eyes bring the upper one. They overlap along a line under the eyes and
@@ -43,6 +45,7 @@ the other bodies, so a new outfit is written once and comes out for all three.
 
 **Movement.** The old box crew is still there, unseen, and still takes every pose. After each frame's posing the figure reads the boxes and
 bends real joints to match. Movement, collision and reach did not change. With no crew models in the project the box crew is drawn.
+On top of that pose the figure walks, balances and looks around by itself. See [How a body moves](#how-a-body-moves).
 
 **Online.** `CrewPeer.Look` holds the player's look. It changes nothing but appearance.
 Each player sends their look to the host once, on joining. The host keeps the first one until they leave, so everyone sees the same clothes
@@ -61,6 +64,60 @@ no specks. In Unity, `Minnow/Make the main menu scene` puts that in.
 | `Show()` | Opens the screen. `Open` stays true until Save or Cancel, and then the camera goes back where it was |
 | `Greet()` | Stands the saved crew member there, waving, with the screen closed. They come back after the screen closes |
 | `Leave()` | Puts them away. Call it before a trip starts |
+
+## How a body moves
+
+`SeaTrial.Gait.cs` works out what each crew member is doing and hands it to the figure with `Move`, every frame. `Core/CrewMotion.cs` turns it
+into bends of the hips, back, chest and head. It is only for show: speed, collision, sounds and the player's own view did not change.
+
+| Value of `CrewMotion.State` | Meaning |
+|---|---|
+| `Phase` | Of the steps, 0 to 2. The left boot lands at 0 and the right one at 1 |
+| `Weight` | How much of the walk shows: 0 standing, 1 from 4.1 m/s |
+| `Ahead` | 1 walking the way they face, 0 sideways, -1 backward |
+| `Hold` | How long each boot stays on the deck, in steps |
+| `Turn` | Degrees the body has turned to the right of its boots |
+| `Dip` | Metres the knees give after a landing |
+| `Drop` | Metres the hips go down so that the lower boot reaches a stair. Below 0 they go up. `CrewFigure` applies it itself |
+| `Glance`, `Sway` | How much they look around, and shift their weight, 0 to 1 |
+| `Swing` | True with empty hands, so the arms swing |
+| `Balance` | True on both boots: the body leans to stay upright while the deck tilts |
+
+| Number | File | What it does |
+|---|---|---|
+| `.046`, `.026` in `Body` | `CrewMotion.cs` | How far the hips drop in a walk, and the bounce with each step, metres. Lower the second one for less bounce |
+| `breath` | `CrewFigure.cs` | How far the chest tips with each breath, degrees either way. It was .6 before and is 1 now, so that it shows |
+| `working` | `CrewFigure.cs` | True while a hand holds or reaches for anything but the wheel. Nobody looks around then |
+| `MostLean` | `CrewMotion.cs` | Most the body leans against the deck, 13 degrees. Clothes fold into themselves beyond it |
+| `GripAngle`, `Regrip` | `CrewMotion.cs` | Hands hold the wheel 62 degrees from its top and take a new hold every 50 degrees, never both at once |
+| `Front`, `Back` | `BootContact.cs` | How far ahead of the hip a boot lands, .23, and behind it leaves the deck, .36 metre. Leg length scales both |
+| `Tilt` | `BootContact.cs` | How far a boot's toe points down, degrees. It lands on the heel and leaves over the toe |
+| `Roll(sine, cosine, toe, heel, ankle)` | `CrewMotion.cs` | How far the ankle moves up and ahead while the boot tilts, so that the toe or heel on the deck stays put. `sine`, `cosine` of the tilt, the rest are sizes of the sole |
+| `Legs` | `CrewFigure.cs` | Leg length against the Fisherman's, .7 to 1.3 |
+| `Ankle(place, down, turn, fins)` | `CrewMotion.cs` | Where the ankle of the drawn boot goes. `place` how far the boot moved, metres, `down` and `turn` its toe down and to the right, degrees, `fins` true for a flipper |
+| `Hop`, `Togo`, `Sweep` | `Stance.cs` | How far a boot had to make up when a walk started or stopped, metres, and the share still to go. A turn counts as `Sweep` metres a degree. It lifts up to 5 cm on the way, so that it never slides or twists on the deck |
+| `aside`, `stair` | `Stance.cs` | On a stair standing boots point up or down it, so that both find one tread. `aside` is how far the body is turned to the right of that, degrees. They change ends once it passes 100, but never halfway through a step |
+| `Most`, `MostOnStair`, `limit` | `Stance.cs` | Farthest a boot points away from the body, 55 degrees, or 100 for someone who stands on a stair. Past it the boot hops round. `limit` is the one in use: it goes back to 55 once the boots have come round |
+| `Slopes(way)` | `Stance.cs` | Whether the deck slopes on that side, `way` 1 fore and -1 aft, within 30 cm. It tells a stair from a sill or a ledge, which rises all at once |
+| `High`, `Ease`, `Level` | `Stance.cs` | How high the deck was below a boot in the last frame, metres, how much of a jump up or down a ledge is left to ease away, and whether they stood off the stairs then |
+| `Ground` | `Stance.cs` | How high the deck is below a boot, against the body's feet, metres. A standing boot uses it on a stair and on a sill of less than 15 cm. `f.Ground` keeps it for `Drop` |
+| `Apart` | `CrewFigure.cs` | How far each boot is from the middle of the body as drawn, metres. The deck is measured there |
+| `knee` | `CrewFigure.cs` | The way a knee bends: three quarters of the way from ahead to where its boot points |
+| `reach` in `Arm` | `CrewFigure.cs` | The way a finger points, flat with the palm. The gloves are modelled with the fingers spread, up to 25 degrees for the little one. They come together as the hand closes |
+| `Late` | `Stance.cs` | How far the body has turned since this boot last stood under it, degrees to the right. Each boot keeps its own |
+| `Swerved` | `BootContact.cs` | True in the frame where a boot leaves the deck early, or where the walk turns off with it in the air. Its place goes on from where it was, and `Stance` eases its tilt over |
+| `from`, `aim`, `start` | `BootContact.cs` | Where a swing began and where it goes, metres from the resting boot, and how far through its two steps the boot was then. If the aim moves by 3 cm, the boot sets out again from where it is |
+| `body` | `BootContact.cs` | Where someone is on a boat with stairs, metres in the deck's frame. A boot lands on the deck there and swings just above it, see `Deck.Under` |
+| `Deck.Under(feet, p)` | `Deck.cs` | How high the deck is under a boot at `p`, metres, for a body at `feet`. On the Northbound's stairs it is the slope of the stair itself (`NorthboundHull.Stair`), because her map only knows where the middle of a body can be |
+| `Renew(rests, revision)` | `Stance.cs` | True when the walk began anew without a frame that showed it: a stop of one tick, lost updates, or someone put elsewhere as on a ladder. The boots then ease over (`Anew`) |
+| `Walking` | `Presence.cs` | Whether to draw someone walking. It needs a pace above .2 m/s, because a guest hears of a stop a moment before the picture shows it |
+| `Stride`, `Rests` | `Presence.cs` | The walk's phase for the bodies, and how many updates found them not walking or came .12 s or more after the last. If that number has changed, a new walk began, and the phase is taken over at once |
+| `up`, `before` | `BootContact.cs` | How far through its two steps a boot was when it left the deck, and in the last frame. A boot lands once for every two steps, whatever the frame rate does |
+| `outward` in `HoldWheel` | `SeaTrial.Gait.cs` | How far the fingers on the wheel point away from its middle, against forward: .8, 0 on the short body, whose cuffs would tear, and -.25 beside the Northbound's wheel |
+| `FinTilt` | `CrewFigure.cs` | A flipper takes .3 of a boot's tilt on deck, and all of its turn |
+| `Settle` | `Stance.cs` | How fast a boot eases between a stride and standing, 13 per second |
+| `TurnFeet`, `StepRound` | `Stance.cs` | Standing, the boots stay put until the body has turned 30 degrees, then step round in .36 second |
+| `Wheel`, `WheelRim` | `Deck.cs` | Middle of each boat's wheel and the radius the hands hold, metres. Only Tin Minnow's wheel turns |
 
 ## Wardrobe.json
 

@@ -40,8 +40,7 @@ namespace Minnow
             stand=CrewCreator.Stand(parent);
             foreach(Transform part in stand)
             {
-                int side=part.localPosition.x>0?1:0;
-                if(part.name=="Boot")boots[side]=part;else arms[side]=part;
+                if(part.name=="Boot")boots[boots[0] ? 1:0]=part;else arms[arms[0] ? 1:0]=part; // Left ones come first.
             }
             figure=CrewFigure.Dress(stand,closet,Worn(closet.Clothes,look));
         }
@@ -72,6 +71,9 @@ namespace Minnow
                 figure.Grasp(1,p.RightHand,right*-.35f-Vector3.up,p.Line);
             }
             figure.Feel(new Sailor{Pitch=p.Look},false);
+            // Hands that work keep the eyes on the work. Otherwise they shift their weight and look around a little.
+            bool idle=!p.LeftHolds || !p.RightHolds;
+            figure.Move(new CrewMotion.State{Sway=idle ? .8f:.4f,Glance=idle ? .5f:0});
         }
         static void Plant(Transform boot,Vector3 at,Quaternion turn)=>boot.SetPositionAndRotation(at,turn);
         // As ShipView.Reach. An arm of any length but 1 counts as holding something.
