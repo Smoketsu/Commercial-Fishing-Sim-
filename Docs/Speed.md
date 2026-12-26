@@ -108,12 +108,22 @@ A recording of the first hosting, 630 ms with Unity's profiler on, showed what w
 | The test menu's lettering | 74 ms |
 | Reading one figure's shape from the disk as it is first drawn | 58 ms |
 
-The first two now happen while the menu is up, in `Runtime/SeaTrial.Ahead.cs`: the pictures in the background, the code for about 4 ms of each frame, and never during a trip. It has not been measured in Unity yet. The other two are left as they were. Someone who hosts within the first seconds still waits for what is not ready.
+The first two now happen while the menu is up, in `Runtime/SeaTrial.Ahead.cs`: the pictures in the background, the code for about 4 ms of each frame, and never during a trip. The other two are left as they were. Someone who hosts within the first seconds still waits for what is not ready.
+
+On the home PC, test player started afresh each time, longest frame when hosting, one run each:
+
+| Version | After 10 s in the menu | After 30 s |
+| --- | --- | --- |
+| 28 | 532 or 461 ms | not measured |
+| 29 | 324 ms | 294 ms |
+
+The host call itself takes another 119 to 155 ms in the frame before. Everything is ready 8 to 9 s after the scene opens, and no method fails to compile. Until then the menu runs at 60 frames a second with small hitches: on High 26 frames above 33 ms, the longest 100 ms, and on Low about 10, the longest 50 ms.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `AheadSlice` | `Runtime/SeaTrial.Ahead.cs` | Longest to compile in one frame, 0.004 s. One big method can take longer |
 | `deskKept` | same | The desk's pictures and lettering that are loaded. Unity would drop them if nothing held them |
+| `failed` | same | How many methods could not be compiled. The test wants 0 |
 | `compiled` | same | True once all the code is compiled. It stays so until the program ends |
 | `Fonts` | `Runtime/PaperLook.cs` | Names of the desk's lettering |
 
@@ -139,16 +149,39 @@ On the home PC, December 25, 2026, from an ordinary hard disk, release builds in
 | Version 26, right after that | 7.0 s |
 | Version 27, opened a few minutes earlier | 6.9 and 6.8 s |
 
-The only known difference between the first two is what Windows still had in memory, so reading the disk is the likely cause. It has not been compared with an SSD yet. The window stayed empty and answered nothing during those 25 s.
+The only known difference between the first two is what Windows still had in memory, so reading the disk is the likely cause. The window stayed empty and answered nothing during those 25 s.
 
-- The scene now loads in the background, and the window says LOADING.
-- The release build packs its data with LZ4HC, so there is less to read. By how much, and what that does to the time, has not been measured yet. If it is not faster, set it back to `BuildOptions.None`.
+Release builds at b0be5826, the same way. "First" is a fresh copy that Windows does not have in memory yet, not a start after the PC was restarted:
+
+| Build | First start | Right after |
+| --- | --- | --- |
+| Hard disk, packed, two rounds | 26.7 and 28.8 s | 6.9 and 7.1 s |
+| Hard disk, unpacked, two rounds | 34.4 and 38.8 s | 7.0 and 6.8 s |
+| Hard disk, packed, with the old `LoadScene`, two rounds | 27.8 and 26.9 s | 7.1 and 7.0 s |
+| SSD, packed, one round | 11.7 s | 6.9 s |
+| SSD, unpacked, one round | 11.5 s | 7.9 s |
+
+- The release build packs its data with LZ4HC. That saves about 9 s of the first start from a hard disk, and the folder takes 1.80 GB instead of 3.21 GB. The zip is 1.67 GB either way.
+- The scene loads in the background, and the window says LOADING. In those builds the word came only 13 to 15 s after the window: it was black and answered nothing for about 11 s. The word's fonts waited for the scene, so it now gets two frames to be drawn before the scene is asked for.
+- Frames are not held to the screen while the scene loads. Unity loads in small steps between frames, and waiting for the screen after each step made later starts 3 s slower.
+
+Packed builds from the hard disk, December 26, 2026:
+
+| Build | LOADING on a first start, after the window opens | Menu answers on a later start |
+| --- | --- | --- |
+| 3ba5d6c2, before LOADING was drawn first | 13 to 15 s, measured at b0be5826 | 7.0, 6.9 and 6.9 s |
+| d900ff4c, LOADING drawn first | 5.1 and 4.9 s | 10.1, 9.9 and 9.9 s |
+| The same without waiting for the screen | 5.1 s | 7.6, 7.0 and 8.1 s |
+
+A larger share of each frame for handing pictures to the graphics card (`QualitySettings.asyncUploadTimeSlice`) was tried as well, and did not help: 10.7, 9.3 and 9.7 s.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `loading` | `Runtime/TrialMenu.cs` | True while the picked scene is on its way in. The keys that leave a trial do nothing until it is there |
-| `Load(scene)` | same | Loads that scene, two frames after LOADING was first drawn. `scene`: its path |
+| `Load(scene)` | same | Loads that scene, after two frames in which LOADING can be drawn. `scene`: its path |
 | `usual` | same | How much of each frame Unity may spend on loading during play. Raised while the first scene loads, then put back |
+| `sync` | same | How many screen refreshes each frame waits for. 0 while the first scene loads, then put back, unless a recording picked its own frame rate or `-vesselRun` is measuring |
+| `measuring` | same | True when the program was started with `-vesselRun`, which needs frames that don't wait for the screen |
 | `BuildOptions.CompressWithLz4HC` | `Package` in `Editor/AllTrialsBuilder.cs` | Packs the release build's data. Development builds stay unpacked, because they build faster |
 
 ## Tests
