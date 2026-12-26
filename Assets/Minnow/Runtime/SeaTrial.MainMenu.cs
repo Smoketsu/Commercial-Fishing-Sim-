@@ -172,12 +172,13 @@ namespace Minnow
             var old=GUI.skin;GUI.skin=MenuLook.Skin;
             if(Event.current.type==EventType.Layout)Fill();
             Title(width);
-            if(menuPage!=Page.Home)SidePanel(width,height);
+            bool note=status!="Ready" && status!="Connected"; // There is a message to show, in a box below the panel.
+            float high=note?Mathf.Max(52,MenuLook.SayHeight(status,408,16)+12):52; // Of that box, so a longer message fits.
+            if(menuPage!=Page.Home)SidePanel(width,height+52-high); // The panel leaves room for a box of 52. A higher one takes the rest from it.
             bool stop=running || dialing;                   // Connecting, so the last board cancels.
             Boards(stop);
-            if(status!="Ready" && status!="Connected")
+            if(note)
             {
-                float high=Mathf.Max(52,MenuLook.SayHeight(status,408,16)+12); // Of the box, so a longer message fits.
                 var bar=new Rect(width-470,height-12-high,440,high);
                 MenuLook.Box(bar,MenuLook.Panel,10);
                 MenuLook.Say(new Rect(bar.x+16,bar.y+4,bar.width-32,bar.height-8),status,MenuLook.Gold,16,TextAnchor.MiddleLeft);

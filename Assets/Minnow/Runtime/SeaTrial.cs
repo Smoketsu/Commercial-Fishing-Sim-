@@ -84,7 +84,7 @@ namespace Minnow
             gameObject.AddComponent<TestMenu>().trial=this;
 #endif
             allowPranks=PlayerPrefs.GetInt("minnow.pranks",1)!=0;
-            PrepareMenu();
+            PrepareMenu();PrepareAhead();
         }
         void OnEnable()=>Keys.On();
         void OnDisable()=>Keys.Off();
