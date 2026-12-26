@@ -596,14 +596,12 @@ namespace Minnow
             var figure=Figure(index);
             if(figure)figure.Grasp(0,left,fingers,thumb);
         }
-        Vector2 toteShift;                                       // Where the tote is drawn from where the host has it, metres up and forward. It moves at up to 2.5 m/s.
-        Vector2 toteHand;                                        // Where the host's place for it was from their feet in the last frame, metres up and forward.
-        int toteBearer=-1;                                       // Crew slot of whoever was drawn carrying it in the last frame, or -1.
-        float toteYaw;                                           // How far the tote is turned from the way it lies, degrees to the right. It turns back over a moment once they let go.
+        readonly ToteLook toteLook=new ToteLook();               // How the tote is drawn, from frame to frame.
         // Both palms flat on the sides of a crate, thumbs up. index: crew slot. middle: of the crate, world metres. facing: the way it is carried, in the world.
         // palm: from there to where the right palm touches it, metres: to the right, up and forward. The left one is its mirror image.
         public void Press(int index,Vector3 middle,Quaternion facing,Vector3 palm)
         {
+            if(!sailors[index].gameObject.activeInHierarchy)return; // This player's own hidden body never clears its hands, and would stay busy after the crate is put down.
             Vector3 right=middle+facing*palm,left=middle+facing*new Vector3(-palm.x,palm.y,palm.z);
             ReachRod(index,left,right);                          // Aims the box crew's sleeves.
             var figure=Figure(index);
@@ -625,7 +623,7 @@ namespace Minnow
         public void Idle(Vector3 at,Quaternion turn)
         {
             LightHelm(null);
-            crabber?.Clear();
+            crabber?.Clear();toteLook.Clear();
             foreach(var set in loose)set?.Tidy(); // Never makes them: the scene is also built with this, and they would be saved in it.
             Display(false,null,false,null);
             hull.SetPositionAndRotation(at,turn);
@@ -639,7 +637,7 @@ namespace Minnow
             line.gameObject.SetActive(false);
             ring.SetPositionAndRotation(hull.TransformPoint(Deck.Rack.U()),Quaternion.identity);
         }
-        public void Show(Snapshot world,ulong me,bool showSelf,Sailor self)
+        public void Show(Snapshot world,ulong me,bool showSelf,Sailor self,float gone=1)
         {
             var frame=world.Hull;
             hull.SetPositionAndRotation(frame.Origin.U(),frame.Rotation.U());
@@ -662,37 +660,13 @@ namespace Minnow
                 // Local hands follow the camera's predicted feet. Everybody else sees host poses.
                 if (box.Owner==me && self.Mode==Mode.Deck)
                     box.Point=Tote.Hand(self,world.Cargo);
-                var lies=box.OnHull ? hull.rotation:Quaternion.identity; // How it lies when nobody carries it.
-                var shift=Vector2.zero;                  // What toteShift moves to.
                 int bearer=-1;                           // Crew slot of whoever carries it, or -1.
-                bool drawn=false;                        // Their body is in the picture, so the tote is kept out of it.
-                var hand=Vector2.zero;                   // Where the host has it from their feet, metres up and forward.
-                toteYaw=Mathf.MoveTowardsAngle(toteYaw,0,360*Time.deltaTime);
-                for(int i=0;i<6 && box.Mode==ToteMode.Held;i++)
-                {
-                    var s=world.At(i);
-                    if(s.Id==0 || s.Id!=box.Owner)continue;
-                    if(s.Id==me)s=self;
-                    bearer=i;
-                    toteYaw=s.Yaw;                       // It turns with whoever carries it, so that their hands stay on its sides.
-                    var way=Quaternion.Euler(0,toteYaw,0)*Vector3.forward; // The way they face, in the boat's frame.
-                    Vector2 From(System.Numerics.Vector3 p){var d=(p-s.Pos).U();return new Vector2(d.y,Vector3.Dot(d,way));} // p: deck metres. From their feet, metres up and forward.
-                    drawn=s.Id!=me || showSelf;
-                    if(drawn)box.Point=Tote.Hand(s,world.Cargo); // For the body as it is drawn.
-                    hand=From(box.Point);
-                    if(!drawn)break;
-                    var figure=Figure(i);
-                    shift=From(Tote.Rest(s,world.Cargo,figure ? figure.Shoulder:1.127f))-hand; // 1.127: the middle body's shoulders, metres.
-                    if(i==toteBearer)toteShift+=toteHand-hand; // The host's place jumps when they turn to a wall. The drawn tote does not jump with it.
-                }
-                toteBearer=drawn ? bearer:-1;toteHand=hand;
-                toteShift=Vector2.MoveTowards(toteShift,shift,2.5f*Time.deltaTime);
-                var turn=Quaternion.Euler(0,toteYaw,0);
-                var middle=box.World(frame).U()+hull.rotation*turn*new Vector3(0,toteShift.x,toteShift.y); // Where it is drawn, in the world.
-                // The palms lie farther forward on it when it is close, and lower and farther back when they hold it up over a rail.
-                float up=Mathf.Clamp01(toteShift.x/.2f); // 1 once it is .2 m higher than usual.
-                if(bearer>=0)Press(bearer,middle,lies*turn,new Vector3(.281f,Mathf.Lerp(.02f,-.12f,up),Mathf.Clamp(.58f-hand.y-toteShift.y,Mathf.Lerp(-.16f,-.2f,up),.1f)));
-                tote.SetPositionAndRotation(middle,lies*turn);
+                for(int i=0;i<6 && box.Mode==ToteMode.Held;i++)if(box.Owner!=0 && world.At(i).Id==box.Owner)bearer=i;
+                var s=bearer<0 ? default:box.Owner==me ? self:world.At(bearer);
+                var figure=bearer<0 ? null:Figure(bearer);
+                toteLook.Step(box,frame,s,box.Owner!=me || showSelf,figure ? figure.Shoulder:1.127f,world.Cargo,world.Epoch,gone,Time.deltaTime); // 1.127: the middle body's shoulders, metres.
+                if(bearer>=0)Press(bearer,toteLook.Middle.U(),toteLook.Turn.U(),toteLook.Palm.U());
+                tote.SetPositionAndRotation(toteLook.Middle.U(),toteLook.Turn.U());
             }
             var r=world.Line;
             Vector3 root=hull.TransformPoint(Deck.Rack.U());
