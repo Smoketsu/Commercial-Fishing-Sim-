@@ -9,7 +9,8 @@ namespace Minnow
     {
         const int longFall=250;                      // Ticks (5 s) in the air without coming down. A throw from above the highest roof takes under 4.
         const int longStuck=150;                     // Ticks (3 s) without room for a step any way, even crouched.
-        readonly int[] stuck=new int[6];             // Ticks that each crew slot has been like that without a break.
+        readonly int[] stuck=new int[6];             // Ticks that each crew slot has been like that without a break. A new player in it starts at 0.
+        readonly bool[] stuckAir=new bool[6];        // Whether those were in the air. Going from the one to the other starts again.
         public Action<string> Log;                   // Gets a line each time it acts, with the place, so that the place can be mended. The game sets it.
 
         // At sea, straight after the crew member in slot i moved. f: the hull now. True when they were put somewhere else.
@@ -22,6 +23,9 @@ namespace Minnow
             if(!Deck.Big)to.Y=0;                     // Tin Minnow has one floor.
             if(!Motor.FindFooting(ref to,Cargo,Fitted))to=Deck.Spawn(i);
             s.Board(to);
+            // What they hold is here from now on. Something later in this tick may knock it out of their hands.
+            if(Gnome.Out!=0 && Gnome.Body.Mode==ToteMode.Held && Gnome.Body.Owner==s.Id)Gnome.Body.Point=Tote.Hand(s,Cargo);
+            if(Ship!=null)Ship.Plant.Crew[i].Pos=to+V.UnitZ*HeronHull.Mid;
             Report(air?"in the air":"on deck",from,to);
             return true;
         }
@@ -38,6 +42,8 @@ namespace Minnow
         // Counts this tick for slot i. air: they are falling. wedged: they have no room for a step.
         bool Overdue(int i,bool air,bool wedged)
         {
+            if(air!=stuckAir[i])stuck[i]=0;
+            stuckAir[i]=air;
             stuck[i]=air || wedged?stuck[i]+1:0;
             if(stuck[i]<(air?longFall:longStuck))return false;
             stuck[i]=0;

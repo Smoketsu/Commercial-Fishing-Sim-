@@ -140,9 +140,8 @@ namespace Minnow
             if(reserved.TryGetValue(member,out var prior))
             {
                 prior.Id=peer.Key;prior.Ack=0;prior.Revision++;
-                var feet=prior.Mode==Mode.Air ? previous.Local(prior.Pos):prior.Pos; // Deck metres. Who left in mid-air keeps a place in the world, and the boat may be there by now.
-                if(prior.Mode!=Mode.Ghost && prior.Mode!=Mode.Climbing && (prior.Local || prior.Mode==Mode.Air) && (Deck.Blocked(feet,prior.Height,sim.Cargo) ||
-                    Rigging.Blocked(sim.Fitted,feet,prior.Height))) prior.Board(Deck.Spawn(slot));
+                if(prior.Mode!=Mode.Ghost && prior.Mode!=Mode.Climbing && prior.Local && (Deck.Blocked(prior.Pos,prior.Height,sim.Cargo) ||
+                    Rigging.Blocked(sim.Fitted,prior.Pos,prior.Height))) prior.Board(Deck.Spawn(slot));
                 sim.Crew[slot]=prior;reserved.Remove(member);
             }
             sim.Duties[slot]=company.WorkFor(peer.Key);

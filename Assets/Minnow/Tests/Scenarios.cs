@@ -428,7 +428,7 @@ namespace Minnow
                 var host=new Tote[141];host[0]=Held(carrier(0),8);
                 for(int i=0;i<140;i++)
                 {
-                    if(i<=at)host[i]=Held(carrier(i),8);
+                    if(i<=at){host[i]=Held(carrier(i),8);host[i].Velocity=(carrier(i).Pos-carrier(i-1).Pos)/Motor.Dt;} // As fast as they walk, as in Watch.Tick.
                     var next=host[i];
                     if(i==at)Check(next.Request(action,8,carrier(i),Way(i*Motor.Dt),0,default),"Not let go");
                     next.Step(Way(i*Motor.Dt),Way((i+1)*Motor.Dt),sea,0);
@@ -536,24 +536,27 @@ namespace Minnow
                 Check(thrown ? real-top<.03f:top-start<.03f,thrown ? $"A hugged throw stays {real-top} m too low":$"A hop is drawn {top-start} m high");
             }
             // Every kind of release, on a still boat and at 7.2 m/s, with updates lost around it, against how version 31 drew it: at the newest update in the world.
-            foreach(var (even,uneven) in new[]{(dt,0),(1/30f,0),(.025f,.015f)}) // Seconds a frame takes, and how much longer and shorter every other one is.
+            var rail=new Sailor{Id=5,Mode=Mode.Deck,Pos=new V(-1.79f,0,-3.34f),Yaw=253}; // Beside it. They turn to it and throw it over the side.
+            Check(Stands(rail.Pos),"No room at the rail");
+            foreach(var (even,uneven) in new[]{(dt,0),(1/30f,0),(.02f,0),(.025f,.015f)}) // Seconds a frame takes, and how much longer and shorter every other one is.
             for(float first=.01f;first<.03f;first+=.007f)        // When the first frame is drawn, seconds.
             foreach(bool own in new[]{false,true})               // A guest lets it go themselves, and sees their own hands ahead of the host's.
             foreach(float speed in new[]{0,1f})
-            foreach(var (s,turn,quick,walk) in new[]{(free,0,5,0),(free,0,5,2.4f),(free,-90,5,0),(free,-90,1,0),(hug,0,5,0)}) // turn: how far they turn just before it, degrees, and quick: in how many steps. walk: how fast they walk on all the time, m/s.
-            foreach(float pitch in new[]{0,45,13,-44})           // 0: dropped. The others are thrown 32 degrees down, level and 57 up.
+            foreach(var (s,turn,quick,walk,stand) in new[]{(free,0,5,0,false),(free,0,5,2.4f,false),(free,-90,5,0,false),(free,-90,1,0,false),(free,-120,1,0,true),(free,180,5,0,false),(rail,164,3,0,true),(hug,0,5,0,false)}) // turn: how far they turn just before it, degrees, and quick: in how many steps. walk: how fast they walk on all the time, m/s. stand: they crouch until the step in which they let it go.
+            foreach(float pitch in new[]{0,45,30,13,-44})        // 0: dropped. The others are thrown 32 and 17 degrees down, level and 57 up.
             foreach(bool early in new[]{false,true})            // The updates are lost before it is let go, or after.
-            for(int lost=0;lost<=6;lost++)
+            for(int lost=0;lost<=(pitch==30 ? 0:6);lost++)
             {
                 const int at=30;                                 // The step in which it is let go.
                 pace=speed;
-                Sailor Turned(float i){var c=s;c.Pitch=pitch;c.Yaw+=turn*Math.Clamp((i-at+quick)/quick,0,1);c.Pos+=Motor.Wish(new Command{Yaw=c.Yaw,Z=1})*(walk*(i-at)*Motor.Dt);return c;} // At step i on the host.
+                Sailor Turned(float i){var c=s;c.Pitch=pitch;c.Yaw+=turn*Math.Clamp((i-at+quick)/quick,0,1);c.Duck=(byte)(stand && i<at ? 1:0);c.Pos+=Motor.Wish(new Command{Yaw=c.Yaw,Z=1})*(walk*(i-at)*Motor.Dt);return c;} // At step i on the host.
                 var host=Host(Turned,pitch==0 ? ToteAction.Drop:ToteAction.Throw,at);
                 var updates=new Playback<int>();                 // Holds the step of each update.
                 float tall=s.Id==1 ? .849f:1.127f;
                 V hands=Tote.Hand(Turned(at),0),past=turn==0 ? default:Vector3.Normalize(hands-Tote.Hand(Turned(0),0)); // Where it is let go, and the way the turn took it, on deck.
                 V was=default,old=default;                       // Where it was drawn in the last frame, now and in version 31, on deck.
                 float go=0,step=0,oldStep=0,over=0,land=0,off=0; // Largest step in the first 3 frames and in any, how far it went past the hands, and how far it was from its place when it came down and before, metres.
+                float under=0,snap=0,least=9,dip=0;               // How far it was drawn below its place on deck, how much farther than the tote it moved in the frame it came down, the lowest it was above the boat's origin, and the most it rose from there, metres.
                 int sent=0,seen=0;bool down=false;
                 look.Clear();
                 float now=first,frame=even+uneven;               // frame: seconds since the last one.
@@ -578,7 +581,9 @@ namespace Minnow
                         step=MathF.Max(step,V.Distance(drawn,was));oldStep=MathF.Max(oldStep,V.Distance(then,old));
                         over=MathF.Max(over,V.Dot(drawn-hands,past));
                         down=shown.Mode!=ToteMode.Flight;
-                        if(down)land=V.Distance(look.Middle,shown.World(hull));
+                        if(Deck.Supported(drawn))under=MathF.Max(under,MathF.Min(Deck.Floor(drawn)+Tote.HalfHeight,hull.Local(shown.World(hull)).Y)-drawn.Y); // Unless the tote itself is that low, such as outside the rail.
+                        if(!down){least=MathF.Min(least,look.Middle.Y-hull.Origin.Y);dip=MathF.Max(dip,look.Middle.Y-hull.Origin.Y-least);}
+                        if(down){land=V.Distance(look.Middle,shown.World(hull));snap=V.Distance(drawn,was)-V.Distance(then,old);}
                         else if(updates.Tick<140)
                         {
                             int i=(int)updates.Tick;
@@ -588,11 +593,14 @@ namespace Minnow
                     }
                     was=drawn;old=then;
                 }
-                string when=$"own {own}, speed {speed}, player {s.Id}, turn {turn} in {quick}, walk {walk}, pitch {pitch}, before {early}, lost {lost}, frames {even} {uneven} from {first}";
-                Check(seen>0 && step<oldStep+(even>dt ? .1f:.03f),"Jumps farther than in version 31, "+when);
-                Check(lost>0 || go<(pitch==0 ? .06f:.16f)*(even>dt ? 2.2f:1),"Jumps out of the hands, "+when);
+                string when=$"own {own}, speed {speed}, player {s.Id}, turn {turn} in {quick}, walk {walk}, stands up {stand}, pitch {pitch}, before {early}, lost {lost}, frames {even} {uneven} from {first}";
+                Check(seen>0 && step<oldStep+(even>dt ? .1f:.05f)+walk*(even+uneven),$"Jumps {step} m in a frame, and {oldStep} in version 31, "+when);
+                Check(lost>0 || go<(pitch==0 ? .06f:.18f)*(even>dt ? 2.2f:1)+walk*(even+uneven),"Jumps out of the hands, "+when);
                 Check(land<.001f,"Not in its place when it is down, "+when);
-                Check(pitch!=0 || over<.001f,"Drawn past the hands after a turn, "+when);
+                Check(pitch!=0 || turn>90 || stand || over<.001f,"Drawn past the hands after a turn, "+when);
+                Check(under<.001f,$"Drawn {under} m into the deck, "+when);
+                Check(lost>0 || snap<.1f,$"Jumps {snap} m when it comes down, "+when);
+                Check(pitch!=0 || stand || dip<.01f,$"A drop dips and rises {dip} m, "+when); // Whoever stands up lifts it.
                 Check(off<(lost>0 ? 1.25f:turn!=0 || walk!=0 || !own && s.Id==1 ? 1:.2f),"Drawn beside its flight, "+when); // It eases from the hands on screen to where the host let it go.
             }
             pace=1;

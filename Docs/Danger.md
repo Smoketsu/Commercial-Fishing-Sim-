@@ -52,15 +52,15 @@ It does not help somebody who can walk about in a closed corner. No such place i
 | --- | --- | --- |
 | `longFall` | `Core/Watch.Stuck.cs` | 250 ticks, 5 seconds, in `Mode.Air` without a break. The highest throw from the roof of the Northbound takes less than 4. In port: falling, that is a `Velocity.Y` other than 0 |
 | `longStuck` | `Core/Watch.Stuck.cs` | 150 ticks, 3 seconds, on their feet and `Wedged` |
-| `stuck[i]` | `Core/Watch.Stuck.cs` | Ticks that crew place `i` has been like that. One free tick makes it 0. Only the host has it, and it is not sent or saved |
+| `stuck[i]` | `Core/Watch.Stuck.cs` | Ticks that crew place `i` has been like that. One free tick makes it 0, and so does a new player in that place (`Join`, `ReleaseSeat`) or a new trip (`Reset`). Only the host has it, and it is not sent or saved |
+| `stuckAir[i]` | `Core/Watch.Stuck.cs` | Whether those ticks were in the air. When that changes, `stuck` starts at 0 again |
 | `Motor.Wedged(p, cargo, rig)` | `Core/Motor.cs` | True without room to go `Nudge` to any of the four sides, even crouched. `p` is the feet, deck metres, `cargo` the side of the ballast and `rig` the kit on the rail |
 | `Quayside.Wedged(p, hull, show)` | `Core/Quayside.cs` | The same in port, also up a step. `p` is the feet, world metres, `hull` the moored boat, and `show` whether the Blue Heron is on display |
 | `Nudge` | `Core/Motor.cs` | .02 metre. A crouched step in one tick is .039, and rounding at a wall is far less |
 | `Motor.FindFooting(ref p, cargo, rig)` | `Core/Motor.cs` | Finds the nearest place to stand and walk off, up to 4.2 metres from `p`, 1.2 on Tin Minnow. If there is none they go to `Deck.Spawn` |
-| `Watch.Unstick(i, f)` | `Core/Watch.Stuck.cs` | At sea, for crew place `i`, right after `Motor.Step`. `f` is the hull now. True when it put them somewhere else |
+| `Watch.Unstick(i, f)` | `Core/Watch.Stuck.cs` | At sea, for crew place `i`, right after `Motor.Step`. `f` is the hull now. True when it put them somewhere else. The gnome or crate in their hands is moved along at once, because a wave or a sliding tote may knock it out of them later in the same tick |
 | `Watch.UnstickAshore(i, hull, show)` | `Core/Watch.Stuck.cs` | In port, right after `Quayside.Step` |
 | `Watch.Log` | `Core/Watch.Stuck.cs` | Gets the line. `SeaTrial` sets it to `Debug.Log`. The line starts with `[Stuck]` and has the boat, whether in the air, on deck or in port, and from where to where in deck metres. No names |
-| `feet` in `BoardSeat` | `SeaTrial.Payday.cs` | Where a returning player is, deck metres. If they left in mid-air and the boat is in that place by now, they start at `Deck.Spawn` |
 
 `CrewStuck` puts somebody in solid places on every boat, with empty hands, a tote and a crewmate. `CrewNotStuck` runs throws from the roof, swimming, the rubber duck, and walking and jumping
 about on every boat and in port, with one guest whose moves hardly come through, and fails if anybody is moved.

@@ -58,6 +58,24 @@ namespace Minnow
                         for(int t=0;t<400;t++){keys[0].Yaw=t/100*90;keys[0].Z=.3f;w.Tick(keys,hull,hull,sea);if(V.Distance(s.Pos,free)>.02f)found=false;}
                         Check(!found && acted==1,$"{boat} {kind}: still stuck at {s.Pos}");
                     }
+                    // Whoever gets the place of somebody who left, or starts again, isn't stuck yet. And falling doesn't count toward standing in something.
+                    {
+                        var w=new Watch{Log=line=>{log=line;acted++;}};w.Join(1);acted=0;
+                        V inside=default;            // A place with no room in it, deck metres.
+                        // Held far up in the air for so many ticks.
+                        void Hang(int ticks){for(int t=0;t<ticks;t++){w.Crew[0].Mode=Mode.Air;w.Crew[0].Pos=hull.World(new V(0,60,0));w.Crew[0].Velocity=V.Zero;w.Tick(new Command[6],hull,hull,sea);}}
+                        Hang(200);w.Leave(1);w.Join(2);Hang(200);Check(acted==0,"the next player inherits the time");
+                        w.Reset();Hang(200);Check(acted==0,"a new trip inherits the time");
+                        for(float z=-8;z<=8 && inside==default;z+=.25f)for(float x=-1.5f;x<=1.5f;x+=.25f){var q=new V(x,0,z);q.Y=Deck.Floor(q);if(Deck.Supported(q) && Motor.Wedged(q,0,RailKit.None)){inside=q;break;}}
+                        w.Crew[0].Board(inside);for(int t=0;t<100;t++)w.Tick(new Command[6],hull,hull,sea);
+                        Check(acted==0,"time in the air counts on deck");
+                        // The gnome in their hands comes along at once, so that a knock in the same tick doesn't leave it behind. So does a crate.
+                        w.Gnome.Out=1;w.Gnome.Body=new Tote{Mode=ToteMode.Held,Owner=2,Point=Tote.Hand(w.Crew[0],0)};
+                        V crate=default;w.Log=line=>{acted++;crate=w.Ship?.Plant.Crew[0].Pos ?? default;}; // Before anything else happens in that tick, metres from the transom.
+                        while(acted==0)w.Tick(new Command[6],hull,hull,sea);
+                        Check(V.Distance(w.Gnome.Body.Point,Tote.Hand(w.Crew[0],0))<.001f,"the gnome stays behind on "+boat);
+                        if(w.Ship!=null)Check(V.Distance(crate-V.UnitZ*HeronHull.Mid,w.Crew[0].Pos)<.001f,"the crate stays behind");
+                    }
                     // In port they go to the quay.
                     var berth=Docked();bool show=boat!=Boat.BlueHeron;
                     var port=new Watch{Log=line=>{log=line;acted++;}};port.Join(1);acted=0;

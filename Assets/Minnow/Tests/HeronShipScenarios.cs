@@ -217,6 +217,7 @@ namespace Minnow
         // On a boat under way that rolls: whatever somebody lets go beside a wall comes down. They drop the tote, throw it, jump with it in hand, or throw a crewmate.
         static void ToteUnderWay()
         {
+            static void NoRescue(string line)=>throw new Exception("came down only by the rescue: "+line);
             try
             {
                 var dice=new Random(7);
@@ -243,7 +244,7 @@ namespace Minnow
                         p.Y=Deck.Floor(p);
                         if(!Deck.Supported(p) || Deck.Blocked(p,1.78f,0))continue;
                         int way=let++%4,tick=n*3%9000;           // way: 0 drop, 1 throw, 2 jump, 3 a crewmate.
-                        var w=new Watch();w.Join(1);w.Join(2);
+                        var w=new Watch{Log=NoRescue};w.Join(1);w.Join(2);
                         ref var s=ref w.Crew[0];
                         s.Pos=p;s.Yaw=yaw;s.Pitch=Roll(-40,40);
                         var inputs=new Command[6];
@@ -263,7 +264,7 @@ namespace Minnow
                         }
                         bool Up()=>way==3?w.Crew[1].Mode==Mode.Air:w.Box.Mode==ToteMode.Flight;
                         w.Tick(inputs,At(tick),At(++tick),sea); // Under a low roof there is no jump, and they keep the tote.
-                        for(int t=0;t<500 && Up();t++)w.Tick(idle,At(tick),At(++tick),sea); // Up to 10 seconds.
+                        for(int t=0;t<(way==3?200:500) && Up();t++)w.Tick(idle,At(tick),At(++tick),sea); // A tote up to 10 seconds, and a crewmate 4: Watch.Unstick helps them after 5.
                         if(deck!=null && w.Box.Mode==ToteMode.Deck)Check(Fetch(w.Box,deck),$"nobody can fetch the tote at {w.Box.Point}, way {way} from {p} yaw {yaw}");
                         if(way==2 && w.Box.Mode!=ToteMode.Held)jumped++;
                         Check(!Up(),$"{boat}: still in the air, way {way} from {p} yaw {yaw}, at {At(tick).Local(way==3?w.Crew[1].Pos:w.Box.Point)}");
@@ -273,14 +274,15 @@ namespace Minnow
                 // In the Northbound's stairway, too low to lift somebody in, a crewmate who is thrown comes down as well.
                 foreach(var (feet,yaw) in new[]{(new V(-1.7858503f,0,-10.327735f),18f),(new V(-1.7858503f,0,-10.327735f),0f)})
                 {
-                    var w=new Watch();w.Join(1);w.Join(2);
+                    var w=new Watch{Log=NoRescue};w.Join(1);w.Join(2);
                     ref var s=ref w.Crew[0];ref var mate=ref w.Crew[1];
                     s.Pos=new V(feet.X,Deck.Floor(feet),feet.Z);s.Yaw=yaw;
                     mate.Board(CrewRules.CarryPoint(s,0)+V.UnitY*(CrewRules.LiftTicks*.024f));mate.Mode=Mode.Held;mate.Partner=1;
                     s.Partner=2;s.Lift=CrewRules.LiftTicks;s.Gesture=1;
                     var still=new Frame(new V(0,NorthboundHull.Float,0),Quaternion.Identity,V.Zero,V.Zero,V.Zero);
                     Check(Deck.Blocked(mate.Pos,1.78f,0) && w.Interact(1,CrewAction.Throw,2,s.Revision,mate.Revision,1,still),"no low ceiling");
-                    for(int t=0;t<500 && mate.Mode==Mode.Air;t++)w.Tick(new Command[6],still,still,sea);
+                    Check(!Deck.Blocked(still.Local(mate.Pos),1.78f,0),"thrown from inside the ceiling");
+                    for(int t=0;t<200 && mate.Mode==Mode.Air;t++)w.Tick(new Command[6],still,still,sea);
                     Check(mate.Mode!=Mode.Air,"a crewmate hangs in the stairway at "+still.Local(mate.Pos));
                 }
                 static Frame Ahead(int tick)=>Hull(new V(0,0,4.6875f*Motor.Dt*tick),4.6875f); // 9 knots: 9.4 cm a tick.

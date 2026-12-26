@@ -48,7 +48,7 @@ namespace Minnow
         {
             int i=Find(0);
             if (id==0 || i<0 || Find(id)>=0) return -1;
-            hand[i]=default;deckMotion[i]=V.Zero;crabClicks[i]=0;flocksFound[i]=0;cameDown[i]=-99;
+            hand[i]=default;deckMotion[i]=V.Zero;stuck[i]=0;crabClicks[i]=0;flocksFound[i]=0;cameDown[i]=-99;
             Crew[i]=new Sailor{Id=id};
             Crew[i].Board(Deck.Spawn(i));
             return i;
@@ -88,7 +88,7 @@ namespace Minnow
             if(s.Mode==Mode.Towed) s.Mode=Mode.Swim;
             if(s.Mode==Mode.Ski){Ski.Off(ref s);s.Board(Deck.Landing);} // They rejoin aboard.
             Duties[i]?.BreakObservation();
-            ReleaseWork(i);flocksFound[i]=0;cameDown[i]=-99;
+            ReleaseWork(i);stuck[i]=0;flocksFound[i]=0;cameDown[i]=-99;
             Duties[i]=null;
             Crew[i]=default;
             return s;
@@ -103,6 +103,7 @@ namespace Minnow
             Box.Restore(); Pilot=0; Line=default; Throttle=Rudder=0; Cargo=0; IceOpen=false; Lamp=true; HatchOpen=Deck.Big; // A bigger boat's service point has no lid.
             ResetShip();
             ResetIce();ResetVices();ResetLookout();
+            Array.Clear(stuck,0,6);
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
             {
                 var old=Crew[i];
