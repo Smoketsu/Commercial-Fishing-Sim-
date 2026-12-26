@@ -47,12 +47,14 @@ namespace Minnow
             yield return null;yield return null;                 // LOADING is on screen first. Its fonts might otherwise wait for the whole scene.
             var usual=Application.backgroundLoadingPriority;     // Put back afterwards, or loading during play would take more of each frame.
             Application.backgroundLoadingPriority=ThreadPriority.High; // Nothing else runs meanwhile.
+            int sync=QualitySettings.vSyncCount;                 // Put back afterwards too.
+            QualitySettings.vSyncCount=0;                        // Loading goes on in small steps between frames, and waiting for the screen would hold up each one.
             Debug.Log($"Game scene asked for after {Time.realtimeSinceStartup:F1} s");
             AsyncOperation load=null;                            // Stays null when the scene is not in the build. The list comes back then.
             try{load=SceneManager.LoadSceneAsync(scene);}
             catch(System.Exception e){Debug.LogException(e);}
-            if(load!=null)load.completed+=_=>{Application.backgroundLoadingPriority=usual;loading=false;};
-            else {Application.backgroundLoadingPriority=usual;picked=loading=false;}
+            if(load!=null)load.completed+=_=>{Application.backgroundLoadingPriority=usual;QualitySettings.vSyncCount=sync;loading=false;};
+            else {Application.backgroundLoadingPriority=usual;QualitySettings.vSyncCount=sync;picked=loading=false;}
         }
 
         void Update()
