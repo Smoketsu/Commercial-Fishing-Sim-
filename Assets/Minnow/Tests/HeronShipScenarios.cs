@@ -88,6 +88,19 @@ namespace Minnow
             Motor.Step(ref s,new Command{X=1,Keys=Buttons.Jump|Buttons.Sprint},still,still,sea,0);
             for(int t=0;t<200 && s.Mode!=Mode.Swim;t++)Motor.Step(ref s,new Command{X=1},still,still,sea,0);
             Check(s.Mode==Mode.Swim && still.Local(s.Pos).X>3.6f,"jumps over the bulwark");
+            // A sprinting jump along the rail toward the wheelhouse. x, z: where it starts, deck metres. yaw: its way, degrees. Whoever is still aboard can walk back aft.
+            int jumps=0;
+            for(float x=-2.9f;x<3;x+=.1f)for(float z=-2;z<1.5f;z+=.1f)for(int yaw=-30;yaw<=30;yaw+=10)
+            {
+                var j=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,0,z)};
+                if(Deck.Blocked(j.Pos,1.78f,0))continue;
+                jumps++;
+                Motor.Step(ref j,new Command{Yaw=yaw,Z=1,Keys=Buttons.Jump|Buttons.Sprint},still,still,sea,0);
+                for(int t=0;t<90;t++)Motor.Step(ref j,new Command{Yaw=yaw,Z=1,Keys=Buttons.Sprint},still,still,sea,0);
+                if(j.Mode==Mode.Swim)continue;
+                Check(j.Mode==Mode.Deck && !Deck.Blocked(j.Pos,1.78f,0),"trapped after a jump from "+x+", "+z+" yaw "+yaw+" at "+j.Pos);
+            }
+            Check(jumps>1000,"no room to jump");
             s.Pos=still.World(Deck.Ladder+new V(0,-1.2f,-2));
             for(int t=0;t<100;t++)Motor.Step(ref s,new Command{Z=1},still,still,sea,0); // Straight at the ladder.
             var w=new Watch();int i=w.Join(1);w.Crew[i]=s;
