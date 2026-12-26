@@ -25,7 +25,7 @@ namespace Minnow
         float lift;                                              // How much higher than usual they hold it, over a rail, metres.
         V local;                                                 // Its middle, deck metres.
         V slip;                                                  // From where the host has it to where it is drawn once it is let go, world metres.
-        float high;                                              // Height that it eased to in the last frame, world metres.
+        float high;                                              // Height that it eased to in the last frame, metres above the boat's origin.
 
         // Forgets the last frame, so that the next one starts fresh.
         public void Clear()=>known=false;
@@ -74,6 +74,7 @@ namespace Minnow
         void Loose(in Tote box,Frame hull,bool fresh,float dt)
         {
             V at=box.World(hull);
+            float height=at.Y-hull.Origin.Y;                     // As high.
             var ahead=V.Transform(V.UnitZ,Turn);                 // The way it points now.
             // It turns to lie along the boat, in the air too. In the water it floats level and keeps its heading.
             var lies=box.Mode!=ToteMode.Floating ? hull.Rotation:fresh ? Q.Identity:Q.CreateFromAxisAngle(V.UnitY,MathF.Atan2(ahead.X,ahead.Z));
@@ -81,8 +82,8 @@ namespace Minnow
             if(fresh || slip.Length()>Far)slip=V.Zero;
             V less=slip*Math.Min(1,Speed*dt/Math.Max(slip.Length(),.0001f)); // How much of it goes in this frame.
             // Held low and dropped, it waits there for the falling one instead of rising to it. Thrown up from the boat, it rises with it.
-            if(box.Mode==ToteMode.Flight && slip.Y<0 && box.Velocity.Y<=hull.At(at).Y)less.Y=Math.Max(less.Y,mode==ToteMode.Flight ? Math.Min(0,at.Y-high):0);
-            slip-=less;high=at.Y;
+            if(box.Mode==ToteMode.Flight && slip.Y<0 && box.Velocity.Y<=hull.At(at).Y)less.Y=Math.Max(less.Y,mode==ToteMode.Flight ? Math.Min(0,height-high):0);
+            slip-=less;high=height;
             Middle=at+slip;
             float angle=2*MathF.Acos(Math.Min(1,MathF.Abs(Q.Dot(Turn,lies))))*180/MathF.PI; // Between the two, degrees.
             Turn=fresh || angle<=Spin*dt ? lies:Q.Normalize(Q.Slerp(Turn,lies,Spin*dt/angle));

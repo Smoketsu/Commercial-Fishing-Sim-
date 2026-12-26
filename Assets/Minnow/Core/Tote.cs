@@ -21,12 +21,14 @@ namespace Minnow
 
         // The tote between two updates, a and b. hull: the boat as drawn between them. later: the boat of b.
         // share: how far from a to b. Above 1 while the next update is late, and the tote then waits at b.
-        public static Tote Blend(Tote a,Tote b,Frame hull,Frame later,float share)
+        // guest: player id of the guest whose picture this is. 0 on the host.
+        public static Tote Blend(Tote a,Tote b,Frame hull,Frame later,float share,ulong guest)
         {
             if (a.Revision==b.Revision) b.Point=V.Lerp(a.Point,b.Point,Math.Min(share,1));
             // Just let go: on the drawn boat, straight from the hands to where b has it on deck. When it was let go and what it hit on the way isn't known.
+            // A guest's own hands are drawn ahead of a, so from those ToteLook eases it to b's place by itself.
             else if (a.OnHull && b.Mode==ToteMode.Flight && b.Revision==a.Revision+1 && share<1)
-                b.Point=hull.World(V.Lerp(a.Point,later.Local(b.Point),share));
+                b.Point=hull.World(V.Lerp(a.Point,later.Local(b.Point),guest!=0 && a.Owner==guest ? 1:share));
             return b;
         }
 

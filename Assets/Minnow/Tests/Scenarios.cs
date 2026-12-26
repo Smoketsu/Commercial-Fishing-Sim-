@@ -352,7 +352,7 @@ namespace Minnow
             // Heading 90 and heeled 20 degrees. t: seconds, in which she turns 20 degrees each.
             static Frame Sail(float t)=>new Frame(new V(40,1,-7),Quaternion.CreateFromAxisAngle(V.UnitY,(90+20*t)/57.29578f)*Quaternion.CreateFromAxisAngle(V.UnitZ,.35f),V.Zero,V.Zero,new V(40,1,-7));
             // Somebody pressed against something tall, and somebody in the open.
-            Sailor hug=default,open=default,aft=default;          // aft: in the open too, facing the stern.
+            Sailor hug=default,open=default,aft=default,free=default; // aft: in the open too, facing the stern. free: the same, with room to starboard as well.
             for(float x=-2;x<2;x+=.1f)
             for(float z=-5;z<5;z+=.1f)
             for(int yaw=0;yaw<360;yaw+=90)
@@ -360,10 +360,10 @@ namespace Minnow
                 var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,0,z),Yaw=yaw};
                 if(!Deck.Supported(s.Pos) || Deck.Blocked(s.Pos,1.78f,0))continue;
                 float far=V.Distance(Tote.Hand(s,0),s.Pos+V.UnitY*1.05f);
-                if(far>.73f){if(yaw==90)open=s;else if(yaw==180)aft=s;}
+                if(far>.73f){if(yaw==90)open=s;else if(yaw==180){aft=s;if(open.Pos==s.Pos)free=s;}}
                 else if(far<.01f && Tote.Rest(s,0,.849f,out float up).Y<.7f && up==0)hug=s;
             }
-            Check(hug.Id!=0 && open.Id!=0 && aft.Id!=0,"No wall or no open deck");
+            Check(hug.Id!=0 && open.Id!=0 && aft.Id!=0 && free.Id!=0,"No wall or no open deck");
             open.Id=2;aft.Id=3;
             Tote Held(Sailor s,int revision)=>new Tote{Mode=ToteMode.Held,Owner=s.Id,Revision=revision,Point=Tote.Hand(s,0)};
 
@@ -392,8 +392,9 @@ namespace Minnow
             look.Step(Held(turned,5),Sail(0),turned,true,.849f,0,1,dt);
             Check(MathF.Abs((look.Middle-Sail(0).World(turned.Pos)).Length()-reach.Length())<2.5f*dt+.001f,"Jump on a quick turn");
 
-            // Let go on a boat that sails at 7.2 m/s, heeled, turning and rising on a wave, and seen by a guest through Playback at 60 frames a second.
-            Frame Way(float t){var f=Sail(t);var at=f.Origin+new V(7.2f*t,.4f*MathF.Sin(1.5f*t),0);return new Frame(at,f.Rotation,new V(7.2f,.6f*MathF.Cos(1.5f*t),0),new V(0,20/57.29578f,0),at);}
+            // Let go on a boat that sails at 7.2 m/s, heeled, turning and rising or sinking on a wave, and seen by a guest through Playback at 60 frames a second.
+            float wave=.4f;                                      // Its height, metres. Below 0 she sinks first.
+            Frame Way(float t){var f=Sail(t);var at=f.Origin+new V(7.2f*t,wave*MathF.Sin(1.5f*t),0);return new Frame(at,f.Rotation,new V(7.2f,1.5f*wave*MathF.Cos(1.5f*t),0),new V(0,20/57.29578f,0),at);}
             // The tote on the host after each step. s lets it go at step at.
             Tote[] Host(Sailor s,ToteAction action,int at)
             {
@@ -407,10 +408,10 @@ namespace Minnow
                 }
                 return host;
             }
-            // gap: steps between updates. lost: whether the one of a step never arrives. late: seconds that it comes too late.
+            // gap: steps between updates. lost: whether the one of a step never arrives. late: seconds that it comes too late. own: the guest is the one who lets it go.
             // off: the most the drawn tote was from its real place at the time on screen, both on deck. behind: the most it was behind the hands, against the throw,
             // and back: the most it went back toward them in one frame, both before it hit anything. rise: the most it rose from the boat. low: how much lower its peak was. All in metres.
-            (float off,float behind,float back,float rise,float low) Guest(Sailor s,Tote[] host,int at,int gap,Func<int,bool> lost=null,Func<int,float> late=null)
+            (float off,float behind,float back,float rise,float low) Guest(Sailor s,Tote[] host,int at,int gap,Func<int,bool> lost=null,Func<int,float> late=null,bool own=false)
             {
                 float tall=s.Id==1 ? .849f:1.127f;
                 V way=Motor.Wish(new Command{Yaw=s.Yaw,Z=1});
@@ -428,9 +429,9 @@ namespace Minnow
                     var (from,to,share)=updates.Show(now);
                     var (a,b)=(Way(from*Motor.Dt),Way(to*Motor.Dt));
                     var hull=new Frame(V.Lerp(a.Origin,b.Origin,share),Quaternion.Slerp(a.Rotation,b.Rotation,share),b.Velocity,b.Angular,b.Centre); // As in Snapshot.Blend.
-                    var shown=Tote.Blend(host[from],host[to],hull,b,share);
+                    var shown=Tote.Blend(host[from],host[to],hull,b,share,own ? s.Id:0);
                     var turn=look.Turn;
-                    look.Step(shown,hull,shown.Mode==ToteMode.Held ? s:default,true,tall,0,1,dt);
+                    look.Step(shown,hull,shown.Mode==ToteMode.Held ? s:default,!own,tall,0,1,dt);
                     V drawn=hull.Local(look.Middle);
                     if(shown.Mode==ToteMode.Held){hands=drawn;first=look.Middle.Y-hull.Origin.Y;ahead=V.Dot(drawn,way);continue;}
                     Check(Angle(look.Turn,turn)<=360*dt+.5f,"Turn jumps after it is let go");
@@ -465,10 +466,12 @@ namespace Minnow
             {
                 Check(r.off<off,$"Drawn beside its flight, {when}");
                 Check(r.back<.04f && (s.Id==1 || r.behind<.01f),$"Runs back or starts behind the hands, {when}"); // One that was hugged starts ahead of the host's place, and eases to it.
-                Check(action==ToteAction.Drop ? r.rise<.01f:MathF.Abs(r.low)<.02f,$"A drop rises or a throw is too low, {when}");
+                Check(action==ToteAction.Drop ? r.rise<.03f:MathF.Abs(r.low)<.02f,$"A drop rises or a throw is too low, {when}"); // She can sink a little under one that waits for a late update.
             }
+            foreach(float height in new[]{.4f,-.4f})
             foreach(var (s,action) in ways)
             {
+                wave=height;
                 foreach(int at in new[]{20,21})                  // Let go at an update, and halfway between two.
                     Judge(Guest(s,Host(s,action,at),at,2),s,action,.08f,"updates on time");
                 foreach(int at in new[]{20,23})                  // 100 ms is longer than Playback waits, so the tote stops at each update and the boat sails on.
@@ -477,6 +480,41 @@ namespace Minnow
                 Judge(Guest(s,Host(s,action,20),20,2,i=>i==26,i=>i==24 ? .06f:0),s,action,.45f,"a late update");
                 // No update for 320 ms, and it is let go in the last 20 of them.
                 Judge(Guest(s,Host(s,action,19),19,2,i=>i>4 && i<20),s,action,.16f,"a long gap");
+                Judge(Guest(s,Host(s,action,20),20,2,own:true),s,action,.2f,"their own");
+            }
+            wave=.4f;
+            // A guest turns a quarter and drops it, on a still boat. Their own hands are drawn ahead of the host's, which turn between the updates of steps 20 and lands.
+            for(int lands=24;lands<=30;lands+=2)
+            {
+                var ends=free;ends.Yaw=90;                       // After the turn.
+                var updates=new Playback<int>();
+                var host=new Tote[141];                          // The tote on the host after each step.
+                for(int i=0;i<140;i++)
+                {
+                    var carrier=free;carrier.Yaw=180-90*Math.Clamp((i-20f)/(lands-22),0,1);
+                    if(i<lands)host[i]=Held(carrier,8);
+                    var next=host[i];
+                    if(i==lands-1)Check(next.Request(ToteAction.Drop,8,carrier,Sail(0),0,default),"Not let go after a turn");
+                    next.Step(Sail(0),Sail(0),sea,0);
+                    host[i+1]=next;
+                }
+                V hands=Tote.Hand(ends,0),past=Vector3.Normalize(hands-Tote.Hand(free,0)); // Where it is let go, and the way the tote went there, on deck.
+                float over=0;int sent=0,seen=0;                  // over: the most it was drawn past the hands, metres.
+                look.Clear();
+                for(float now=.01f;now<1.2f;now+=dt)
+                {
+                    for(;sent*Motor.Dt+.01f<=now;sent+=2)
+                        if(sent<=20 || sent>=lands)updates.Arrive(sent,sent,now,sent==0);
+                    var (from,to,share)=updates.Show(now);
+                    var shown=Tote.Blend(host[from],host[to],Sail(0),Sail(0),share,ends.Id);
+                    var self=updates.Tick<20 ? free:ends;        // Predicted.
+                    if(shown.Mode==ToteMode.Held)shown.Point=Tote.Hand(self,0); // As in ShipView.
+                    look.Step(shown,Sail(0),shown.Mode==ToteMode.Held ? self:default,false,1.127f,0,1,dt);
+                    if(shown.Mode==ToteMode.Held)continue;
+                    if(shown.Mode==ToteMode.Flight)seen++;
+                    over=MathF.Max(over,V.Dot(Sail(0).Local(look.Middle)-hands,past));
+                }
+                Check(seen>10 && over<.001f,"Drawn past the hands after a turn");
             }
             // Thrown level at something close, so that it bounces off before the first update that has it in flight.
             int walls=0;
@@ -498,7 +536,7 @@ namespace Minnow
             // After missed updates somebody else has thrown it, less than 1.5 m away: nothing is left of the earlier hands.
             look.Step(Held(hug,20),Sail(0),hug,true,.849f,0,1,dt);
             var other=new Tote{Mode=ToteMode.Flight,Revision=24,Point=Sail(0).World(hug.Pos+new V(0,1.6f,0)),Velocity=V.UnitY};
-            look.Step(Tote.Blend(Held(hug,20),other,Sail(0),Sail(0),.2f),Sail(0),default,true,1.127f,0,1,dt);
+            look.Step(Tote.Blend(Held(hug,20),other,Sail(0),Sail(0),.2f,0),Sail(0),default,true,1.127f,0,1,dt);
             Check(V.Distance(look.Middle,other.Point)<.001f && Angle(look.Turn,Sail(0).Rotation)<.1f,"Thrown out of earlier hands");
 
             // Put back home: at once, not from where the hands had it.
