@@ -10,6 +10,7 @@ namespace Minnow
     public sealed class ToteLook
     {
         const float Speed=2.5f, Spin=360;                        // How fast it eases to a new place, m/s, and to a new turn, degrees a second.
+        const float Throw=.5f;                                   // Let go faster than this up from the boat, it was thrown up, m/s. A dropped one that bumps into something at once goes up slower.
         const float Far=1.5f;                                    // Metres. If it is let go farther than this from where it was drawn, it does not glide there.
 
         public V Middle {get;private set;}                       // Its middle, world metres.
@@ -26,6 +27,7 @@ namespace Minnow
         V local;                                                 // Its middle, deck metres.
         V from;                                                  // Where the host, or this player for their own, last had it on the boat, and then where it was in the last frame on the way from there. Deck metres.
         V slip;                                                  // From the way it flies to where it is drawn once it is let go, world metres.
+        bool up;                                                 // It was thrown up from the boat, when it was let go.
         float high;                                              // Height that it eased to in the last frame, metres above the boat's origin.
 
         // Forgets the last frame, so that the next one starts fresh.
@@ -89,11 +91,12 @@ namespace Minnow
             var ahead=V.Transform(V.UnitZ,Turn);                 // The way it points now.
             // It turns to lie along the boat, in the air too. In the water it floats level and keeps its heading.
             var lies=box.Mode!=ToteMode.Floating ? hull.Rotation:fresh ? Q.Identity:Q.CreateFromAxisAngle(V.UnitY,MathF.Atan2(ahead.X,ahead.Z));
-            if(!fresh && owner!=0)slip=hull.World(local)-hands;  // Just let go. It eases from where the drawn hands had it.
+            float rise=box.Velocity.Y-hull.At(at).Y;             // How fast it goes up from the boat, m/s.
+            if(!fresh && owner!=0){slip=hull.World(local)-hands;up=rise>Throw;} // Just let go. It eases from where the drawn hands had it.
             if(fresh || box.Mode!=ToteMode.Flight || slip.Length()>Far)slip=V.Zero; // Once it is down, it is drawn where it is.
             V less=slip*Math.Min(1,Speed*dt/Math.Max(slip.Length(),.0001f)); // How much of it goes in this frame.
-            // Held low and dropped, it waits there for the falling one instead of rising to it. Thrown up from the boat, it rises with it.
-            if(box.Mode==ToteMode.Flight && slip.Y<0 && box.Velocity.Y<=hull.At(at).Y)less.Y=Math.Max(less.Y,mode==ToteMode.Flight ? Math.Min(0,height-high):0);
+            // Held low and dropped, it waits there for the falling one instead of rising to it, also when that one bumps into a wall and hops. Thrown up from the boat, it rises with it.
+            if(box.Mode==ToteMode.Flight && slip.Y<0 && !(up && rise>0))less.Y=Math.Max(less.Y,mode==ToteMode.Flight ? Math.Min(0,height-high):0);
             slip-=less;high=height;
             Middle=at+slip;
             float angle=2*MathF.Acos(Math.Min(1,MathF.Abs(Q.Dot(Turn,lies))))*180/MathF.PI; // Between the two, degrees.
