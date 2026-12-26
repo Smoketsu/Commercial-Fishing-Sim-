@@ -96,11 +96,14 @@ namespace Minnow
             if(InHold(p))return p.Y>headroom || !HeronDeck.Clear(p.X,p.Z+Mid,true);
             if(Bagged && CodEnd.Contains(p,Deck.Radius,1.78f))return true;
             float side=MathF.Abs(p.X)-Width/2; // Metres outside the bulwark's inner face.
-            if(p.Y<Bulwark || p.Z>1.6f && p.Z<5.66f && p.Y<3.3f) // Beside the wheelhouse too: a jumper who came down there could not move again.
+            if(p.Y<Bulwark || p.Z>1.5f && p.Z<5.66f && p.Y<3.3f) // Beside the wheelhouse too: a jumper who came down there could not move again.
                 return side<.4f && p.Z>-9.33f && p.Z<Beam(9.3f,p) && !HeronDeck.Clear(p.X,p.Z+Mid,false);
             foreach(var block in Blocks)if(block.Contains(p,Deck.Radius,1.78f))return true;
             return false;
         }
+        // Beside the wheelhouse and its steps, where nobody can stand to pick up a tote. Solid for a tote, so that none comes to rest there. p: its middle, deck metres.
+        // It starts at 1.7 instead of the wall's outer side, or one could still lie out of reach at the corner aft of the wall.
+        public static bool Beside(V p)=>p.Z>1.5f && p.Z<5.66f && p.Y<3.3f && MathF.Abs(p.X)>1.7f && MathF.Abs(p.X)<3.75f;
         // The foredeck narrows to the stem. end: how far forward it reaches on the centre line.
         static float Beam(float end,V p)=>end-MathF.Max(0,MathF.Abs(p.X)-1)*1.1f;
         // Half width of the hull at the waterline plus room for a swimmer. z: deck metres.
