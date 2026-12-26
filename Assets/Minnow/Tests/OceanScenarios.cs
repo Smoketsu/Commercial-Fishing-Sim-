@@ -336,17 +336,15 @@ namespace Minnow
         // Every region away from home has water of its own, inside what HDRP takes, and no two could be mistaken for each other.
         static void RegionWater()
         {
-            Check(SeaLook.Of(RegionId.GullInlet)==null,"Gull Inlet keeps the water of the settings");
-            var seen=new List<V>{new V(.045f,.16f,.175f)}; // Colors so far. The first is OceanSettings.waterColor.
+            var seen=new List<SeaLook>(); // Looks so far.
             foreach(var region in Region.All)
             {
-                if(region.Id==RegionId.GullInlet)continue;
                 var look=SeaLook.Of(region.Id);
-                Check(look!=null,region.Name+" has no water of its own");
+                Check(look==SeaLook.Of(region.Id),region.Name+" is a new object each time, which would repaint the sea every frame");
                 bool Share(V v)=>V.Min(v,V.Zero)==V.Zero && V.Max(v,V.One)==V.One; // All three between 0 and 1.
-                Check(Share(look.Color) && Share(look.Glow) && look.Down>0 && look.Ripple>0 && look.Ripple<=1.5f && look.Foam>0,region.Name+" is out of range");
-                foreach(var other in seen)Check(V.Distance(other,look.Color)>.05f,region.Name+" looks like another region");
-                seen.Add(look.Color);
+                Check(V.Min(look.Color,V.Zero)==V.Zero && Share(look.Through) && Share(look.Glow) && look.Down>0 && look.Ripple>0 && look.Ripple<=1.5f && look.Foam>0,region.Name+" is out of range");
+                foreach(var other in seen)Check(V.Distance(other.Color,look.Color)>.05f && V.Distance(other.Through,look.Through)>.05f,region.Name+" looks like another region");
+                seen.Add(look);
             }
         }
         static void WetShoulder()

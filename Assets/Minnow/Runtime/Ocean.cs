@@ -146,14 +146,15 @@ namespace Minnow
         public int Samples {get;private set;}
         public int Weather {get;private set;}=-1;
         public int SeaState {get;private set;}=-1;
-        SeaLook look; // Look of the region's water. Null shows the one in the settings.
-        /// <summary>Shows a region's water. next: its look, or null for the one in the settings. Boats ride the same in all of them.</summary>
+        SeaLook look=SeaLook.Of(RegionId.GullInlet); // Look of the water. Practice scenes keep this one. Null shows the darker one in the settings.
+        /// <summary>Shows a region's water. next: its look, or null for the one in the settings. Boats ride the same in all of them. May be called every frame.</summary>
         public void Look(SeaLook next)
         {
+            if(next==look)return;
             look=next;
             if(configured)Paint(); // Otherwise the first Set paints it.
         }
-        // Writes color, clarity, glow and ripples. The whitecaps follow the weather, in Bands. Ripples are only drawn: the search for wave heights leaves them out.
+        // Writes color, what shows through, clarity, glow and ripples. The whitecaps follow the weather, in Bands. Ripples are only drawn: the search for wave heights leaves them out.
         void Paint()
         {
             bool tuned=settings && !Stock; // Stock shows HDRP's own water color and glow.
@@ -161,6 +162,7 @@ namespace Minnow
             water.scatteringColor=own!=null?new Color(own.Color.X,own.Color.Y,own.Color.Z):tuned?settings.waterColor:new Color(0,.27f,.23f);
             var glow=own!=null?own.Glow.U():tuned?settings.waterGlow:new Vector3(.1f,.1f,.3f); // Everywhere, high water, steep crests.
             water.ambientScattering=glow.x;water.heightScattering=glow.y;water.displacementScattering=glow.z;
+            water.refractionColor=own!=null?new Color(own.Through.X,own.Through.Y,own.Through.Z):new Color(0,.45f,.65f); // HDRP's own blue without a look.
             water.absorptionDistance=own?.Down ?? (tuned?7.4f:5);
             water.ripplesWindSpeed=tuned?Mathf.Min(settings.rippleWind*(own?.Ripple ?? 1),15):8; // km/h. HDRP takes 15 at most.
         }
