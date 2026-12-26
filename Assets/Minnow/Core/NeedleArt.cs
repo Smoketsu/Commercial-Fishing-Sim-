@@ -59,7 +59,7 @@ namespace Minnow
         const float LightN=299; // Lighthouse northing, chart m.
         const float Plinth=11.35f; // Lighthouse footing elevation, m.
         const float Cell=136; // Horizontal mesh bucket width, m.
-        const float Bed=-6.2f; // Submerged termination, m.
+        const float Bed=-40f; // Submerged termination, m. Deep enough that the clear water hides where the rock ends.
         const float Shoulder=38; // Coastal profile guide distance, m.
         const float Reach=308; // Mainland profile coordinate limit, m.
         const int Target=392000; // Desired complete triangle count.
@@ -7020,14 +7020,25 @@ namespace Minnow
 
             if(index==3 || index==7)BreakNeedleBeds(ring,steps,courses,n,seed);
 
+            // Under water the stack draws in unevenly. Straight sides showed through the clear water as a column.
             V foot=s.Point+Y*Bed; // Submerged centre, m.
-            for(int i=0;i<water;i++) // i is a waterline segment.
+            V[] sunk=rim; // Lowest ring so far, m.
+            foreach(var (deep,inward) in new[]{(3f,.13f),(9f,.4f),(-Bed,.88f)}) // deep: metres down. inward: radius share lost there.
             {
-                int k=(i+1)%water; // Next waterline index.
-                V a=rim[i]+Y*Bed,b=rim[k]+Y*Bed; // Submerged edge, m.
-                Q(Tide,a,b,rim[k],rim[i],V.Zero);
-                Tri(Tide,foot,b,a,-Y);
+                V[] under=new V[water/4]; // Submerged ring, m.
+                for(int i=0;i<under.Length;i++) // i is a submerged ray.
+                {
+                    V f=Rad(Turn*i/under.Length); // Outward radial unit vector.
+                    float rough=.8f*LandNoise(f.X*2.3f+20,f.Z*2.3f+20,seed+771)+
+                                .35f*LandNoise(f.X*5.1f+20,f.Z*5.1f+20,seed+773); // Unevenness, -1.15 to 1.15.
+                    float cut=inward*Max(.1f,1+rough*(1-inward)); // Radius share lost on this ray.
+                    under[i]=s.Point+f*(radius*(1-cut))-Y*deep;
+                }
+                JoinRings(under,sunk,Tide);
+                sunk=under;
             }
+            for(int i=0;i<sunk.Length;i++) // i is an edge of the lowest ring.
+                Tri(Tide,foot,sunk[(i+1)%sunk.Length],sunk[i],-Y);
             JoinRings(rim,low,Tide);
 
             for(int j=1;j<courses;j++) // j is a nesting course.

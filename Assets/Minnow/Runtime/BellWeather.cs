@@ -103,6 +103,7 @@ namespace Minnow
             if(skyTint)skyTint.exposure.Override(NightReturn?BellNight.SkyEV(mist):BellAir.SkyEV(mist));
             ocean.sun.intensity=NightReturn?BellNight.Moon(mist):Mathf.Lerp(25000,11500,mist);
             if(!NightReturn)ocean.sun.color=new Color(1,.97f,.92f); // Overcast is white: the storm's blue sun made grass look like snow.
+            ocean.Tint();
             ocean.OpenLens(NightReturn?BellNight.Stops:BellAir.Stops(mist));
             if(NightReturn)LightStation();
             var eye=eyes.transform.position;

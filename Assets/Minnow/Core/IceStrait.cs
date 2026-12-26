@@ -45,6 +45,44 @@ namespace Minnow
         public static readonly Berg[] Bergs={
             new Berg(760,930,34,17),new Berg(1010,1010,26,12),new Berg(1240,900,42,22),
             new Berg(1520,1010,30,14),new Berg(1660,690,46,24),new Berg(1860,420,24,10),new Berg(480,860,22,9)};
+        // One iceberg around its own middle. index: place in Bergs.
+        // Corners by row, from the deep to the crown, and by side. Row 2 is the waterline.
+        public static V[,] BergShape(int index)
+        {
+            const int sides = 11, rows = 6;
+            var b = Bergs[index]; var dice = new System.Random(700 + index);
+            var at = new V[rows, sides];
+            float lean = (float)dice.NextDouble() * 6.28f; // Way its summit is pushed off the middle.
+            for (int r = 1; r < rows; r++) for (int s = 0; s < sides; s++)
+            {
+                // Rows: belly, waterline, two shoulders and the crown. The waterline row touches the charted circle.
+                float wide = new[] { .8f, .96f, .86f, .62f, .24f }[r - 1] * (.88f + .12f * (float)dice.NextDouble());
+                float high = new[] { -9, .4f, .42f * b.Tall, .74f * b.Tall, b.Tall }[r - 1] * (r < 3 ? 1 : .8f + .3f * (float)dice.NextDouble());
+                float a = 6.2832f * (s + .3f * ((r - 1) % 2)) / sides;
+                at[r, s] = new V(b.Radius * wide * Cos(a), high, b.Radius * wide * Sin(a)) + Max(0, high) / b.Tall * .2f * b.Radius * new V(Cos(lean), 0, Sin(lean));
+            }
+            // Under water: a belly wider than the waterline, so the ice stands in the sea without a dark gap, then drawn in until the water hides it.
+            for (int s = 0; s < sides; s++)
+            {
+                V edge = Fishery.Flat(at[2, s]); // Straight below the waterline.
+                at[1, s] = edge * 1.03f - V.UnitY * 4;
+                at[0, s] = edge * .35f - V.UnitY * 20;
+            }
+            return at;
+        }
+        // Metres from the berg's middle to its ice at the waterline. way: level direction, any length. The charted circle lies up to 15% farther out.
+        public static float BergReach(int index, V way)
+        {
+            var at = BergShape(index); int sides = at.GetLength(1);
+            float Cross(V a, V b) => a.X * b.Z - a.Z * b.X;
+            way = V.Normalize(way);
+            for (int s = 0; s < sides; s++)
+            {
+                V a = at[2, s], b = at[2, (s + 1) % sides];
+                if (Cross(a, way) >= 0 && Cross(way, b) > 0) return Cross(a, b) / Cross(way, b - a);
+            }
+            return Bergs[index].Radius; // Never happens, because the edges go all the way round.
+        }
 
         public static readonly string[] Names={"South channel","North channel","Stillwater Cove"};
         public static readonly V[][] Routes={

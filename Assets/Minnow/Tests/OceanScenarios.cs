@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using V=System.Numerics.Vector3;
 namespace Minnow
@@ -331,6 +332,67 @@ namespace Minnow
             V day=SailingWater.FoamRadiance(72000,.8f,V.One,10),night=SailingWater.FoamRadiance(500,.72f,V.One,10,500/72000f)*lens;
             Check(day==SailingWater.FoamRadiance(72000,.8f,V.One,10,1),"the day has all of its skylight");
             Check(night.Y>.02f*day.Y && night.Y<.1f*day.Y,"dim at night, but not gone: "+night.Y/day.Y);
+        }
+        // Every region away from home has water of its own, inside what HDRP takes, and no two could be mistaken for each other.
+        static void RegionWater()
+        {
+            var seen=new List<SeaLook>(); // Looks so far.
+            foreach(var region in Region.All)
+            {
+                var look=SeaLook.Of(region.Id);
+                Check(look==SeaLook.Of(region.Id),region.Name+" is a new object each time, which would repaint the sea every frame");
+                bool Share(V v)=>V.Min(v,V.Zero)==V.Zero && V.Max(v,V.One)==V.One; // All three between 0 and 1.
+                Check(V.Min(look.Color,V.Zero)==V.Zero && Share(look.Through) && Share(look.Glow) && look.Down>0 && look.Ripple>0 && look.Ripple<=1.5f && look.Foam>0,region.Name+" is out of range");
+                foreach(var other in seen)Check(V.Distance(other.Color,look.Color)>.05f && V.Distance(other.Through,look.Through)>.05f,region.Name+" looks like another region");
+                seen.Add(look);
+            }
+            const int size=128;            // As in Ocean.Streaks.
+            var calm=SeaLook.Streaks(size,24);
+            int still=0;                   // Points inside a calm streak.
+            float step=0,seam=0;           // Largest change to the next point, inside the square and over its edge.
+            for(int i=0;i<calm.Length;i++)
+            {
+                Check(calm[i]>=.299f && calm[i]<=1,"Ripples out of range");
+                if(calm[i]<.65f)still++;
+                float change=Math.Abs(calm[i]-calm[i%size==size-1?i-size+1:i+1]);
+                if(i%size==size-1)seam=Math.Max(seam,change);else step=Math.Max(step,change);
+            }
+            Check(still>calm.Length/10 && still<calm.Length/3,"Too few or too many calm streaks");
+            Check(seam<=step,"The streaks show an edge where they repeat");
+        }
+        static void SurfLines()
+        {
+            foreach(var region in Region.All)
+            {
+                var rows=Surf.Rows(region.Id);
+                bool Wet(V p,float pad)=>Region.WaterOf(region.Id) is IPracticeWater water?water.Clearance(p)>=pad:InletShore.Home(p,true,pad);
+                Check(rows.Count>200 && rows[0].First,region.Name+" has no surf");
+                float most=0;                  // Hardest hit place.
+                int wrong=0;                   // Rows whose own point is out at sea.
+                int start=0;                   // First row of this strip.
+                for(int i=0;i<rows.Count;i++)
+                {
+                    var r=rows[i];
+                    Check(Math.Abs(r.Out.Length()-1)<.001f && r.Strength>=0 && r.Strength<=1,region.Name+" has a bad row");
+                    V chart=r.At;              // The row's place on the charted outline. An iceberg's surf lies on its ice, inside its circle.
+                    for(int b=0;b<IceStrait.Bergs.Length && region.Id==RegionId.IceStrait;b++)
+                    {
+                        var berg=IceStrait.Bergs[b];V way=r.At-berg.Point;
+                        if(way.Length()>berg.Radius)continue;
+                        Check(Math.Abs(way.Length()-IceStrait.BergReach(b,way))<.01f,$"The surf of berg {b} is off its ice");
+                        chart=berg.Point+V.Normalize(way)*berg.Radius;
+                    }
+                    Check(Wet(chart+r.Out,.5f),region.Name+" has surf on land");
+                    if(Wet(chart,.05f))wrong++;
+                    Check(r.First || V.Distance(r.At,rows[i-1].At)<=Surf.Step*1.25f,region.Name+" has surf across a gap"); // Along an iceberg's slanted edges the rows lie a little farther apart.
+                    if(r.First)start=i;
+                    else if(i-start>2 && V.Distance(r.At,rows[start].At)<.01f)Check(Math.Abs(r.Along-rows[start].Along)<.01f,region.Name+" has a seam in its surf");
+                    if(V.Distance(r.At,Harbor.Berth)<60)Check(r.Strength<=.31f,region.Name+" has surf in the harbor");
+                    most=Math.Max(most,r.Strength);
+                }
+                Check(wrong==0,region.Name+" has surf away from its coast");
+                Check(most>.7f,region.Name+" has no open coast");
+            }
         }
         static void WetShoulder()
         {

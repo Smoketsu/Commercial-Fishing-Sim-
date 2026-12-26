@@ -11,6 +11,7 @@ namespace Minnow
         public WaterSurface water;
         public OceanSettings settings;
         public HullContact contact;
+        public Shader surf;             // Surf.shader, for SurfView. Set when the scene is generated.
         // Local A/B switch. Retain the tuned drive, effects and HDRP spectrum.
         public bool LegacyHandling {get;set;}
         public int Revision {get;private set;}
@@ -28,7 +29,7 @@ namespace Minnow
         // Finds them the slow way, for comparing the two.
         public bool SlowSearch {get=>searcher.Slow;set=>searcher.Slow=value;}
         void OnDisable()=>searcher.Dispose();
-        void OnDestroy()=>searcher.Dispose(); // A search while switched off makes the memory again.
+        void OnDestroy(){searcher.Dispose();if(streaks)Destroy(streaks);} // A search while switched off makes the memory again.
         public int DisplayUnavailable {get;private set;}
         public int DisplayRejected=>DisplayMisses-DisplayUnavailable;
         public int Spikes {get;private set;}
@@ -103,24 +104,29 @@ namespace Minnow
         void Bands()
         {
             var a=Profile(Severity);
+            // The calm streaks drift slowly downwind and fill with ripples as the wind gets up.
+            float wind=settings.direction*Mathf.Deg2Rad,drift=.4f*water.simulationTime; // Way of the wind, radians, and metres drifted so far.
+            water.waterMaskOffset=drift*new Vector2(Mathf.Cos(wind),Mathf.Sin(wind));
+            water.waterMaskRemap=new Vector2(Mathf.Clamp01(.1f+.55f*shortSea),1);       // Ripples left in the calmest streak, and outside the streaks.
             // Changing wind, patch size or orientation invalidates the spectrum.
             // Vary only amplitude, roughness and foam over the same travelling waves.
             float t=water.simulationTime;
             if(EncounterEnabled)
             {
-                var wind=Profile(shortSea);
+                var chopNow=Profile(shortSea);
                 SeaEncounter.Groups(t,Severity,out float swell,out float chop);
                 water.largeBand0Multiplier=Mathf.Clamp01(a.x*smoothGain*swell);
-                water.largeBand1Multiplier=Mathf.Clamp01(wind.y*smoothGain*chop);
+                water.largeBand1Multiplier=Mathf.Clamp01(chopNow.y*smoothGain*chop);
                 float share=Mathf.Lerp(1,settings.foamShare,shortSea-1); // Only a sea above the middle state loses foam.
-                water.simulationFoamAmount=Whitecaps(wind.z*share*chop);
-                water.startSmoothness=.966f-settings.glassCut-.025f*shortSea-.02f*(chop-1);
+                water.simulationFoamAmount=Whitecaps(chopNow.z*share*chop*(look?.Foam ?? 1));
+                float rain=Mathf.InverseLerp(72000,11500,DayLux); // How dark the cloud is, 0 to 1 in full rain. Drops roughen the sea until it mirrors the sky less sharply.
+                water.startSmoothness=.966f-settings.glassCut-.025f*shortSea-.02f*(chop-1)-.05f*rain;
                 return;
             }
             float group=Mathf.Sin(.43f*t)*Mathf.Sin(.19f*t+1.7f);
             water.largeBand0Multiplier=Mathf.Clamp01(a.x*smoothGain*(1+.045f*group));
             water.largeBand1Multiplier=Mathf.Clamp01(a.y*smoothGain*(1+.085f*group));
-            water.simulationFoamAmount=Whitecaps(a.z*(1+.15f*group));
+            water.simulationFoamAmount=Whitecaps(a.z*(1+.15f*group)*(look?.Foam ?? 1));
             water.startSmoothness=.966f-.025f*Severity-.007f*group;
         }
 
@@ -146,6 +152,53 @@ namespace Minnow
         public int Samples {get;private set;}
         public int Weather {get;private set;}=-1;
         public int SeaState {get;private set;}=-1;
+        SeaLook look=SeaLook.Of(RegionId.GullInlet); // Look of the water. Practice scenes keep this one. Null shows the darker one in the settings.
+        /// <summary>Shows a region's water. next: its look, or null for the one in the settings. Boats ride the same in all of them. May be called every frame.</summary>
+        public void Look(SeaLook next)
+        {
+            if(next==look)return;
+            look=next;
+            if(configured)Paint(); // Otherwise the first Set paints it.
+        }
+        // Writes color, what shows through, clarity, glow and ripples. The whitecaps follow the weather, in Bands. Ripples are only drawn: the search for wave heights leaves them out.
+        void Paint()
+        {
+            bool tuned=settings && !Stock; // Stock shows HDRP's own water color and glow.
+            var own=tuned?look:null;       // The region's look, where it counts.
+            water.scatteringColor=tuned?settings.waterColor:new Color(0,.27f,.23f);
+            Tint();
+            var glow=own!=null?own.Glow.U():tuned?settings.waterGlow:new Vector3(.1f,.1f,.3f); // Everywhere, high water, steep crests.
+            water.ambientScattering=glow.x;water.heightScattering=glow.y;water.displacementScattering=glow.z;
+            water.refractionColor=own!=null?new Color(own.Through.X,own.Through.Y,own.Through.Z):new Color(0,.45f,.65f); // HDRP's own blue without a look.
+            water.absorptionDistance=own?.Down ?? (tuned?7.4f:5);
+            water.ripplesWindSpeed=tuned?Mathf.Min(settings.rippleWind*(own?.Ripple ?? 1),15):8; // km/h. HDRP takes 15 at most.
+        }
+        // Writes what has to follow the sunlight: the moving bright lines under water and the color of a region's water. Costs nothing: HDRP reads both every frame.
+        /// <summary>Call it after giving the sun another color or strength.</summary>
+        public void Tint()
+        {
+            if(!settings || Stock || !sun)return;                     // HDRP's own sea keeps what Set and Paint wrote.
+            float cloud=Mathf.InverseLerp(ClearTint.b,StormTint.b,sun.color.b); // Share of blue light, 0 under a clear sun and 1 under storm cloud or the moon.
+            water.causticsIntensity=1-cloud;                          // Only clear sunlight gathers into lines.
+            if(look==null)return;                                     // The menu's sea keeps its color.
+            if(sun.intensity<5000)cloud=0;                            // Lux. By moonlight the yellow deck lamp counts, which would turn the storm's color olive green.
+            var color=look.Color*System.Numerics.Vector3.Lerp(System.Numerics.Vector3.One,SeaLook.Overcast,cloud);
+            water.scatteringColor=new Color(color.X,color.Y,color.Z);
+        }
+        Texture2D streaks;             // Strength of each wave over the sea, for HDRP's water mask: the ripples in blue.
+        static Texture2D Streaks(float wind)
+        {
+            const int size=128;        // Pixels on a side.
+            var ripples=SeaLook.Streaks(size,wind);
+            var pixels=new Color32[ripples.Length];
+            for(int i=0;i<pixels.Length;i++)pixels[i]=new Color32(255,255,(byte)(255*ripples[i]),255);
+            var picture=new Texture2D(size,size,TextureFormat.RGBA32,true,true){name="Calm streaks",wrapMode=TextureWrapMode.Repeat};
+            picture.SetPixels32(pixels);picture.Apply(true,true);
+            return picture;
+        }
+        /// <summary>Fills the view with water when a wave goes over the eye. under: whether the player is in the sea. Costs time even above water, so only then,
+        /// and never aboard, because the Heron's hold lies below the waterline. May be called every frame.</summary>
+        public void Dive(bool under){if(water.underWater!=under)water.underWater=under;}
         public float Gain {get;private set;}
         public void Set(int sea,float gain,int weather)
         {
@@ -165,14 +218,18 @@ namespace Minnow
                     water.largeChaos=tuned?settings.chaos:.8f;
                     water.ripplesMotionMode=tuned?WaterPropertyOverrideMode.Custom:WaterPropertyOverrideMode.Inherit;
                     water.ripplesOrientationValue=tuned?settings.crossWind:0;
-                    water.ripplesWindSpeed=tuned?settings.rippleWind:8;
                     water.ripplesChaos=tuned?.64f:.8f;
-                    water.absorptionDistance=tuned?7.4f:5;
                     water.startSmoothness=.95f;
-                    // Stock shows HDRP's own water color and glow.
-                    water.scatteringColor=tuned?settings.waterColor:new Color(0,.27f,.23f);
-                    var glow=tuned?settings.waterGlow:new Vector3(.1f,.1f,.3f); // Everywhere, high water, steep crests.
-                    water.ambientScattering=glow.x;water.heightScattering=glow.y;water.displacementScattering=glow.z;
+                    // Light bent by the ripples. Seen through more than about .65 m the crests cross over each other, and a net tears into loops.
+                    water.maxRefractionDistance=tuned?.6f:1;  // Metres of water that bend the view.
+                    water.causticsBand=tuned?2:1;             // Waves that gather the sunlight into bright lines: 2 the ripples, 1 the short swell.
+                    water.virtualPlaneDistance=tuned?10:5;    // Metres below the surface where those lines are in focus. HDRP smooths the ripples first, so at 3 they were a blur.
+                    water.causticsTilingFactor=tuned?2:1;     // HDRP draws the pattern at half its true size. This undoes it.
+                    water.causticsIntensity=.5f;              // Strength of those lines. Tint sets it for the tuned sea.
+                    if(tuned && !streaks)streaks=Streaks(settings.direction);
+                    water.waterMask=tuned?streaks:null;       // Red and green, the two swells, stay full, so boats ride the same.
+                    water.waterMaskExtent=new Vector2(420,420); // Metres until the streaks repeat.
+                    Paint();
                     water.endSmoothness=tuned?.81f:.85f;
                     if(tuned)
                     {
@@ -248,7 +305,7 @@ namespace Minnow
             bool jump=front<0 || amount<0 || Mathf.Abs(amount-front)>.06f;
             front=amount;
             if(amount<0) {SetLighting(Weather,cut);return;}
-            Light(Mathf.Lerp(72000,11500,amount),Color.Lerp(new Color(1,.92f,.78f),new Color(.73f,.82f,1),amount),
+            Light(Mathf.Lerp(72000,11500,amount),Color.Lerp(ClearTint,StormTint,amount),
                 Mathf.Lerp(10,8.2f,amount),amount,Mathf.Lerp(1f/2100,1f/85,amount*amount),cut,jump);
         }
         // The weather's light. x: ln of the sun's lux. y: sky EV before StormLight.Overcast.
@@ -280,6 +337,7 @@ namespace Minnow
         const float NightStops=3.2f;                   // How far the camera opens past its clear daylight setting at night. Trial.
         const float NightStorm=.35f;                   // Share of the moonlight that full rain takes away. Trial.
         static readonly Color MoonTint=new Color(.62f,.74f,1);
+        static readonly Color ClearTint=new Color(1,.92f,.78f),StormTint=new Color(.73f,.82f,1); // Color of the sunlight in clear weather, and under cloud.
         public bool Night {get;private set;}           // The sun stands in for the moon.
         public float Skylight=>Night?MoonLux/72000:1;  // Share of the day's light that comes from the sky. The sky is lit by the moon then.
         public float DayLux {get;private set;}=72000;  // What the sun would give now by day. Tells how stormy it is, also at night.
@@ -296,6 +354,7 @@ namespace Minnow
             float storm=Mathf.InverseLerp(72000,11500,DayLux); // 0 clear to 1 full rain.
             sun.intensity=Night?MoonLux*(1-NightStorm*storm):DayLux;
             sun.color=Night?MoonTint:ShownTint;
+            Tint();
             Illuminate(now.y,Night?NightStops:now.z);
             if(sky.profile.TryGet<Fog>(out var fog))
             {
@@ -312,7 +371,7 @@ namespace Minnow
             ShowLight();
         }
         void SetLighting(int weather,bool cut)=>
-            Light(weather==0 ? 72000:weather==1 ? 30000:11500,weather==0 ? new Color(1,.92f,.78f):new Color(.73f,.82f,1),
+            Light(weather==0 ? 72000:weather==1 ? 30000:11500,weather==0 ? ClearTint:StormTint,
                 weather==2 ? 8.2f:weather==1 ? 9.4f:10,weather==2 ? 1:weather==1 ? StormLight.Middle:0,1f/(weather==0 ? 2100:weather==1 ? 370:85),cut,true);
         public float Height(V world)=>Project(world,true);
         // Visual markers must not inflate the host simulation query counters.

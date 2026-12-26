@@ -54,7 +54,7 @@ namespace Minnow
         static readonly V Z=V.UnitZ; // North unit vector.
 
         const float Turn=2*PI; // Full revolution, radians.
-        const float Bed=-6.05f; // Submerged termination, m.
+        const float Bed=-14; // Submerged termination, m. Deep enough that the water hides it. See Docs/Water-Looks.md.
         const float Deck=.65f; // Walking surface elevation, m.
         const float Yard=.84f; // Finished yard elevation, m.
         const float Cell=124; // Horizontal mesh bucket width, m.
@@ -90,6 +90,7 @@ namespace Minnow
         readonly List<StoneSite> fanSites=new List<StoneSite>(); // Exposed talus band sites.
         readonly List<V> shore=new List<V>(); // Mainland waterline, m.
         readonly List<V> spitEdge=new List<V>(); // Spit waterline, m.
+        readonly List<V> spitFoot=new List<V>(); // Where the shingle under spitEdge ends, m. One for each of its points.
         readonly List<V> back=new List<V>(); // Rear terrain edge, m.
         readonly List<V> first=new List<V>(); // Southern termination, m.
         readonly List<V> last=new List<V>(); // Northern termination, m.
@@ -272,7 +273,7 @@ namespace Minnow
         float HeightAt(V p)
         {
             List<int> group=bins[Bin(p)]; // Candidate triangle indices.
-            float height=Bed; // Highest intersection, m.
+            float height=-6.05f; // Highest intersection, m. Off the land it decides which rocks are built, so it doesn't follow Bed.
             if(group!=null)
             {
                 foreach(int id in group) // id is a candidate triangle index.
@@ -1478,6 +1479,7 @@ namespace Minnow
                 submerged[i]=survey.Add(q,2,0,0,0,node.Across);
                 tideLine.Add(p);
                 spitEdge.Add(q);
+                spitFoot.Add(Flat(q)+normal*(7*corner)+Y*Bed); // 7 m out, still far below what the rules call the bottom.
             }
             for(int i=0;i<total;i++) // i is an underwater beach interval.
             {
@@ -1487,6 +1489,7 @@ namespace Minnow
             }
             tideLine.Add(tideLine[0]);
             spitEdge.Add(spitEdge[0]);
+            spitFoot.Add(spitFoot[0]);
         }
 
         // p is a hillside position, m. n is its unit normal.
@@ -1907,7 +1910,7 @@ namespace Minnow
         void Skirt(V a,V b,V f,string material)
         {
             V l=Flat(a)+Y*Bed,r=Flat(b)+Y*Bed; // Submerged edge, m.
-            int count=Bigger(1,(int)Ceiling(Max(a.Y-Bed,b.Y-Bed)/105)); // Vertical intervals.
+            int count=Bigger(1,(int)Ceiling((Max(a.Y,b.Y)-Bed)/113)); // Vertical intervals.
             for(int j=0;j<count;j++) // j is a wall interval.
             {
                 float u=(float)j/count,v=(float)(j+1)/count; // Elevation fractions.
@@ -1933,7 +1936,7 @@ namespace Minnow
         {
             int total=0; // Skirt triangle count.
             for(int i=1;i<line.Count;i++) // i is a boundary vertex.
-                total+=2*Bigger(1,(int)Ceiling((Max(line[i-1].Y,line[i].Y)-Bed)/105));
+                total+=2*Bigger(1,(int)Ceiling((Max(line[i-1].Y,line[i].Y)-Bed)/113));
             return total;
         }
 
@@ -3541,6 +3544,7 @@ namespace Minnow
         {
             shore.Clear();
             spitEdge.Clear();
+            spitFoot.Clear();
             tideLine.Clear();
             back.Clear();
             first.Clear();
@@ -3630,7 +3634,8 @@ namespace Minnow
             Boundary(back,-1,Rock);
             Boundary(first,-1,Rock);
             Boundary(last,1,Rock);
-            Boundary(spitEdge,1,Wet);
+            for(int i=0;i<spitEdge.Count-1;i++) // i is a beach interval. A slope, because a wall showed as a dark edge.
+                Q(Wet,spitFoot[i],spitFoot[i+1],spitEdge[i+1],spitEdge[i],V.Cross(Y,Flat(spitEdge[i+1]-spitEdge[i]))+Y);
         }
 
         // scans: the shapes in Art/WhiteShelf/Scans.bytes as numbers, see scans.txt there. Null builds the coast without its scanned rock.
