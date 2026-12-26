@@ -25,7 +25,7 @@ namespace Minnow
         float lift;                                              // How much higher than usual they hold it, over a rail, metres.
         V local;                                                 // Its middle, deck metres.
         V slip;                                                  // From where the host has it to where it is drawn once it is let go, world metres.
-        float high;                                              // How high the host had it since it was let go, world metres.
+        float high;                                              // Height that it eased to in the last frame, world metres.
 
         // Forgets the last frame, so that the next one starts fresh.
         public void Clear()=>known=false;
