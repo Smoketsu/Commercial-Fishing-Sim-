@@ -131,7 +131,7 @@ namespace Minnow
                 var top=new V(Quayside.StileX+side*(Quayside.StileHalf-.02f),tread.top+.3f,(tread.aft+tread.fore)/2);
                 var j=new Sailor{Id=1};Quayside.Place(ref j,port.World(top));
                 for(int t=0;t<60;t++)Quayside.Step(ref j,default,port,sea,false);
-                for(int t=0;t<20;t++)Quayside.Step(ref j,new Command{Z=1,Yaw=-90*side},port,sea,false);
+                for(int t=0;t<8;t++)Quayside.Step(ref j,new Command{Z=1,Yaw=-90*side},port,sea,false);
                 Check(MathF.Abs(port.Local(j.Pos).X-Quayside.StileX)<Quayside.StileHalf-.3f,"stuck on the edge of the steps at "+port.Local(j.Pos));
             }
             // A tote let go on the after deck, thrown or dropped: once it lies still aboard, somebody can walk to a place where it can be taken.
