@@ -462,6 +462,9 @@ namespace Minnow.Editor
             holder.transform.SetParent(ship,false);
             holder.AddComponent<MeshRenderer>().sharedMaterial=Save(paint,Dir+"/Materials/Hull scar.mat");
         }
+        // Size of a lamp's shine on smooth things, metres. HDRP's .025 mirrors the lamp in the bridge windows as a white ball
+        // some 58 times brighter than white paper. 1.5 spreads it to about 1% of white. The lamp lights the room as before.
+        const float GlassSoft=1.5f;
         static void Lamps(NorthboundLayout layout,Transform ship)
         {
             foreach(var lamp in layout.lamps){
@@ -470,7 +473,8 @@ namespace Minnow.Editor
                 fixture.transform.localPosition=NorthboundLayout.V(lamp.at);
                 var bulb=fixture.AddComponent<Light>();
                 bulb.type=LightType.Point;
-                if(!fixture.GetComponent<HDAdditionalLightData>())fixture.AddComponent<HDAdditionalLightData>();
+                if(!fixture.TryGetComponent(out HDAdditionalLightData glow))glow=fixture.AddComponent<HDAdditionalLightData>(); // HDRP's own settings of this lamp.
+                if(lamp.at[1]>0)glow.shapeRadius=GlassSoft;            // Above the main deck, where there are windows.
                 bulb.lightUnit=LightUnit.Candela;bulb.intensity=lamp.power;bulb.range=lamp.range;
                 bulb.color=new Color(1,.93f,.82f);                     // warm white
                 bulb.shadows=LightShadows.None;                        // 20 shadowed lamps would be costly

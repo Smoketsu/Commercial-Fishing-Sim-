@@ -98,12 +98,15 @@ Fixed in this run:
 Still wrong or worth a look:
 
 - The Hook and guide view has the hauler drum across its right third.
-- Lamps reflect as bright white spots in the bridge windows.
 - The three added engine stair steps are plain grey, without the orange edge of the others.
 - The bow stair walls are plain dark panels with a bright spot from the lamp.
 - In a calm sea the sky and water are as dark as dusk. This is the lighting shared with the other boats.
 - In rough seas a crest can briefly come about 15 cm over the open working deck.
 - The 940 inside-out parts are worth turning round in the next ship model.
+
+Fixed later, in version 33, and not yet seen in Unity:
+
+- Lamps reflected as bright white spots in the bridge windows. The one near the horizon is the forward bridge lamp. The one lower down, seen only from the tall view, is the mess lamp, whose light casts no shadows and so passes the floor. `GlassSoft` in `NorthboundWalkBuilder.cs` is the size of a lamp's shine, 1.5 m instead of HDRP's 2.5 cm, for every lamp above the main deck. The rooms stay as bright, but galvanized steel there shines less sharply. The lamps below the main deck are unchanged.
 
 Not tested: walking by keyboard and mouse, the tour in the Windows build, other graphics settings or PCs, long sessions, and frame rate. A rough reading was about 100 frames per second at 1955x746 in the editor with other installs running, so do not rely on it.
 
