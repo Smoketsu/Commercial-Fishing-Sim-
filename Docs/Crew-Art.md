@@ -68,7 +68,7 @@ no specks. In Unity, `Minnow/Make the main menu scene` puts that in.
 ## How a body moves
 
 `SeaTrial.Gait.cs` works out what each crew member is doing and hands it to the figure with `Move`, every frame. `Core/CrewMotion.cs` turns it
-into bends of the hips, back, chest and head. It is only for show: speed, collision, sounds and the player's own view did not change.
+into bends of the hips, back, chest and head. It is only for show: speed, collision and the player's own view did not change. Sounds changed in one place: sprinting on the Northbound's bridge and engine-room stairs makes footsteps now.
 
 | Value of `CrewMotion.State` | Meaning |
 |---|---|
@@ -98,6 +98,7 @@ into bends of the hips, back, chest and head. It is only for show: speed, collis
 | `Hop`, `Togo`, `Sweep` | `Stance.cs` | How far a boot had to make up when a walk started or stopped, metres, and the share still to go. A turn counts as `Sweep` metres a degree. It lifts up to 5 cm on the way, so that it never slides or twists on the deck |
 | `aside`, `stair` | `Stance.cs` | On a stair standing boots point up or down it, so that both find one tread. `aside` is how far the body is turned to the right of that, degrees. They change ends once it passes 100, but never halfway through a step |
 | `Most`, `MostOnStair`, `limit` | `Stance.cs` | Farthest a boot points away from the body, 55 degrees, or 100 for someone who stands on a stair. Past it the boot hops round. `limit` is the one in use: it goes back to 55 once the boots have come round |
+| `Give`, `Catch`, `Past` | `Stance.cs` | When the body spins past that limit, `Past` is how many degrees the boot is still behind it, at most `Give`, 45. It shrinks by `Catch`, 20 per second. The boot is off the deck only until it is close to 0. On a stair the boot is drawn that much later, or it would jump up or down the stair |
 | `Slopes(way)` | `Stance.cs` | Whether the deck slopes on that side, `way` 1 fore and -1 aft, within 30 cm. It tells a stair from a sill or a ledge, which rises all at once |
 | `High`, `Ease`, `Level` | `Stance.cs` | How high the deck was below a boot in the last frame, metres, how much of a jump up or down a ledge is left to ease away, and whether they stood off the stairs then |
 | `Ground` | `Stance.cs` | How high the deck is below a boot, against the body's feet, metres. A standing boot uses it on a stair and on a sill of less than 15 cm. `f.Ground` keeps it for `Drop` |

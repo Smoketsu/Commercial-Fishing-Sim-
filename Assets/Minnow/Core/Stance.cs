@@ -14,6 +14,8 @@ namespace Minnow
         const float StepRound=.36f;                          // Seconds that takes, the left boot first.
         const float Settle=13;                               // How fast a boot eases from the last stride into standing and back, per second.
         const float Most=55,MostOnStair=100;                 // Farthest a leg twists, degrees. On a stair the hips and the back share it.
+        const float Give=45;                                 // How much farther than that a boot stays behind on a stair for a moment when the body spins, degrees. Otherwise it would jump up or down the stair.
+        const float Catch=20;                                // How fast it catches up then, per second.
         const float Sweep=.0035f;                            // How far the ends of a sole go when it turns by one degree, metres.
         // One boot as it was drawn last frame. Place: metres from its resting place in the body's frame. Tilt: toe down, degrees. Turn: to the right of the body, degrees.
         struct Foot
@@ -25,6 +27,7 @@ namespace Minnow
             public float High,Ease;                          // How high the deck was below it then, against the body's feet, and what is left of the jump when it came to a ledge or left one, metres.
             public float Tilt,TiltGap,Turn,TurnGap;
             public float Late;                               // How far the body has turned to the right since this boot last stood under it, degrees. Past 180 it keeps counting.
+            public float Past;                               // How much farther than the limit the body has just turned away from it, degrees. It goes back to 0 as the boot catches up, off the deck.
             public float Kept;                               // How far a walking boot points to the right of the body, degrees. It keeps its heading until it lifts.
             public bool Down;                                // Whether the walk had it on the deck.
             public bool Anew;                                // Whether the walk began anew since then, see Renew.
@@ -69,8 +72,8 @@ namespace Minnow
             Drop+=((walk || body==null ? 0:-Min(left.Ground,right.Ground))-Drop)*(1-Exp(-Settle*dt));
             Still=walk || Abs(turned)>12*dt ? 0:Still+dt;    // A slow drift of the view, 12 degrees a second, still counts as standing about.
             twistGap*=Exp(-Settle*dt);
-            if(walk){left.Late=right.Late=aside;step=0;Twist*=Exp(-Settle*dt);walked=true;return;}
-            left.Late+=turned;right.Late+=turned;
+            if(walk){left.Late=right.Late=aside;left.Past=right.Past=step=0;Twist*=Exp(-Settle*dt);walked=true;return;}
+            Turn(ref left,dt);Turn(ref right,dt);
             float before=step;                               // How far the boots had stepped round last frame.
             if(step>0)step+=dt/(StepRound*(stair ? 1.6f:1)); // Slower on a stair, where the boots can turn by half a circle.
             else if(Max(Abs(left.Late-aside),Abs(right.Late-aside))>TurnFeet || Max(Abs(left.Late),Abs(right.Late))>limit)step=.001f;
@@ -80,6 +83,13 @@ namespace Minnow
             float twist=.5f*(Lag(left,0)+Lag(right,1));      // As Twist, once they have settled.
             if(walked){twistGap=Twist-twist;walked=false;}
             Twist=twist+twistGap;
+        }
+        // The body turns away from a standing boot. Once the leg can't twist any further, the boot goes along a moment later.
+        void Turn(ref Foot f,float dt)
+        {
+            float beyond=Max(0,Abs(f.Late)-limit);           // How far past the limit the body had turned from it, degrees.
+            f.Late+=turned;
+            f.Past=Min(Give,f.Past*Exp(-Catch*dt)+Max(0,Max(0,Abs(f.Late)-limit)-beyond));
         }
         // Finds out whether they are on a stair, and which way their boots point there. Every stair runs fore and aft.
         void Climb()
@@ -113,8 +123,8 @@ namespace Minnow
         float Ground(bool walk,V at){float high=Under(at);return walk || stair || Abs(high)<.15f ? high:0;}
         // 0 to 1 through this boot's own step, 0 left and 1 right. 0 on the deck.
         float Round(int side){float round=2*step-side;return round>0 && round<1 ? round:0;}
-        // How far this boot is drawn behind the body, degrees.
-        float Lag(in Foot f,int side){float late=Math.Clamp(f.Late,-limit,limit);return late+(Math.Clamp(aside,-limit,limit)-late)*SeaMotion.Ease(Round(side));}
+        // How far this boot is behind the body, degrees. past: how much farther than the limit it may be.
+        float Lag(in Foot f,int side,float past=0){float late=Math.Clamp(f.Late,-limit-past,limit+past);return late+(Math.Clamp(aside,-limit,limit)-late)*SeaMotion.Ease(Round(side));}
         // side: 0 left, 1 right. walk: as in Follow. contact: this boot in the walk. stride: metres the walk moves it, in the body's frame. rest: its resting place there, metres. Its height doesn't count.
         // place: metres from its resting place, in the body's frame. tilt: toe down, degrees. turn: to the right of the body, degrees.
         public void Boot(int side,bool walk,in BootContact contact,V stride,V rest,float dt,out V place,out float tilt,out float turn)
@@ -131,9 +141,9 @@ namespace Minnow
             else
             {
                 float round=Round(side);
-                f.Kept=tilt=0;turn=-Lag(f,side);
+                f.Kept=tilt=0;turn=-Lag(f,side,stair ? f.Past:0);         // On a flat deck a dragged boot comes along at once, because its height doesn't change.
                 float sine=Sin(turn*PI/180),cosine=Cos(turn*PI/180);
-                float far=Math.Clamp((Abs(f.Late)-limit)/20,0,1); // A spin drags a waiting boot along once its leg can't twist any further. Then it hops.
+                float far=Min(1,f.Past/20);                  // 0 to 1: how much a spin drags a waiting boot along. It is up only while it is dragged.
                 place=new V(rest.X*(cosine-1)+rest.Z*sine,.05f*Max(Sin(PI*round),far*(1-SeaMotion.Ease(round))),rest.Z*(cosine-1)-rest.X*sine);
             }
             float over=Min(0,place.Y);                       // The lowest it may get over the deck, metres. Below 0 only where the deck is not known.
