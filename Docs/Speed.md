@@ -185,6 +185,8 @@ Packed builds from the hard disk, December 26, 2026:
 | 3ba5d6c2, before LOADING was drawn first | 13 to 15 s, measured at b0be5826 | 7.0, 6.9 and 6.9 s |
 | d900ff4c, LOADING drawn first | 5.1 and 4.9 s | 10.1, 9.9 and 9.9 s |
 | The same without waiting for the screen | 5.1 s | 7.6, 7.0 and 8.1 s |
+| Version 30 | not measured | 7.9, 7.1, 7.1 and 7.1 s |
+| Version 31 | not measured | 7.1, 7.1, 7.2 and 8.4 s |
 
 A larger share of each frame for handing pictures to the graphics card (`QualitySettings.asyncUploadTimeSlice`) was tried as well, and did not help: 10.7, 9.3 and 9.7 s.
 
