@@ -22,7 +22,9 @@ namespace Minnow
             V from=air?f.Local(s.Pos):s.Pos,to=from; // Deck metres.
             if(!Deck.Big)to.Y=0;                     // Tin Minnow has one floor.
             if(!Motor.FindFooting(ref to,Cargo,Fitted))to=Deck.Spawn(i);
+            byte brace=s.Braced;                     // Whoever holds on keeps holding on, in case something hits them in this same tick.
             s.Board(to);
+            if(!air)s.Braced=brace;
             // What they hold is here from now on. Something later in this tick may knock it out of their hands.
             if(Gnome.Out!=0 && Gnome.Body.Mode==ToteMode.Held && Gnome.Body.Owner==s.Id)Gnome.Body.Point=Tote.Hand(s,Cargo);
             if(Ship!=null)Ship.Plant.Crew[i].Pos=to+V.UnitZ*HeronHull.Mid;

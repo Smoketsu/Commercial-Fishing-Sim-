@@ -12,7 +12,7 @@ namespace Minnow
         const float Speed=2.5f, Spin=360;                        // How fast it eases to a new place, m/s, and to a new turn, degrees a second.
         const float Throw=.5f,Climb=.1f;                         // For up: how fast it goes up from the boat, m/s, and how far it already is above the hands, metres.
         const float Early=.04f;                                  // Seconds before it comes down in which it is already on its way without slip. An update shows the landing up to that long ahead.
-        const float Far=1.5f;                                    // Metres. If it is let go farther than this from where it was drawn, it does not glide there.
+        const float Far=1.5f;                                    // Metres. If it is first seen in flight at an update and farther than this from where it was drawn, it does not glide there.
 
         public V Middle {get;private set;}                       // Its middle, world metres.
         public Q Turn {get;private set;}=Q.Identity;             // How it is turned, in the world.
@@ -84,7 +84,7 @@ namespace Minnow
             // Let go between two updates: straight to where the later one has it on deck, and there in time for it. When it was let go and what it hit on the way isn't known.
             V hands=at;                                          // Where the line starts in this frame.
             bool climbed=false;                                  // It is already well above the hands that let it go.
-            float soon=left+Fall(hull.Local(at),rise)-Early;     // Seconds in which slip has to be gone.
+            float soon=left+Math.Max(0,Fall(hull.Local(at),local,rise)-Early); // Seconds in which slip has to be gone.
             if(left>0)
             {
                 V goal=hull.Local(at);
@@ -113,9 +113,13 @@ namespace Minnow
             var ahead=V.Transform(V.UnitZ,Turn);                 // The way it points now.
             // It turns to lie along the boat, in the air too. In the water it floats level and keeps its heading.
             var lies=box.Mode!=ToteMode.Floating ? hull.Rotation:fresh ? Q.Identity:Q.CreateFromAxisAngle(V.UnitY,MathF.Atan2(ahead.X,ahead.Z));
-            if(!fresh && owner!=0){slip=hull.World(local)-hands;up=rise>Throw || climbed && rise>0;} // Just let go. It eases from where the drawn hands had it.
-            if(fresh || box.Mode!=ToteMode.Flight || slip.Length()>Far)slip=V.Zero; // Once it is down, it is drawn where it is.
-            V less=slip*Math.Min(1,Math.Max(Speed*dt/Math.Max(slip.Length(),.0001f),dt/Math.Max(soon,dt))); // How much of it goes in this frame. The last of it before the tote comes down.
+            if(!fresh && owner!=0)                               // Just let go. It eases from where the drawn hands had it.
+            {
+                slip=hull.World(local)-hands;up=rise>Throw || climbed && rise>0;
+                if(left==0 && slip.Length()>Far)slip=V.Zero;
+            }
+            if(fresh || box.Mode!=ToteMode.Flight)slip=V.Zero;   // Once it is down, it is drawn where it is.
+            V less=slip*Math.Min(1,Math.Max(Speed*dt/Math.Max(slip.Length(),.0001f),dt/Math.Max(soon+dt/2,dt))); // How much of it goes in this frame. The last of it before the tote comes down, which is on average half a frame before the frame that shows it.
             // Held low and dropped, it doesn't close the gap upward but waits for the falling one. If that one hops at a wall, it still moves up with it. Only one that was thrown up closes the gap on the way up.
             if(box.Mode==ToteMode.Flight && slip.Y<0 && !(up && rise>0))less.Y=Math.Max(less.Y,mode==ToteMode.Flight ? Math.Min(0,height-high):0);
             slip-=less;high=height;
@@ -124,16 +128,22 @@ namespace Minnow
             V low=hull.Local(Middle);
             if(slip.Y<0 && Deck.Supported(low))
             {
-                low.Y=Math.Max(low.Y,Math.Min(hull.Local(at).Y,Deck.Floor(low)+Tote.HalfHeight));
+                low.Y=Math.Max(low.Y,Math.Min(hull.Local(at).Y,Rest(low)));
                 Middle=hull.World(low);slip=Middle-at;
             }
             float angle=2*MathF.Acos(Math.Min(1,MathF.Abs(Q.Dot(Turn,lies))))*180/MathF.PI; // Between the two, degrees.
             Turn=fresh || angle<=Spin*dt ? lies:Q.Normalize(Q.Slerp(Turn,lies,Spin*dt/angle));
         }
 
-        // Seconds until something that rises at rise, m/s, comes down on the deck below p, deck metres. Long when there is no deck.
-        static float Fall(V p,float rise)=>
-            Deck.Supported(p) ? (rise+MathF.Sqrt(rise*rise+19.62f*Math.Max(0,p.Y-Deck.Floor(p)-Tote.HalfHeight)))/9.81f:99;
+        // Seconds until the tote at p, deck metres, which rises at rise, m/s, is as low as it lies on the deck there or where it is drawn, whichever is higher.
+        static float Fall(V p,V drawn,float rise)
+        {
+            float low=Rest(p),there=Rest(drawn);
+            if(there<p.Y)low=Math.Max(low,there);
+            return (rise+MathF.Sqrt(rise*rise+19.62f*Math.Max(0,p.Y-low)))/9.81f;
+        }
+        // How high its middle is when it lies on the deck below p, deck metres. Over the side it counts as the main deck, so that it is drawn clear of the boat before it falls past it.
+        static float Rest(V p)=>(Deck.Supported(p) ? Deck.Floor(p):0)+Tote.HalfHeight;
 
         // From a to b, but no farther than most, metres.
         static Pair Toward(Pair a,Pair b,float most)

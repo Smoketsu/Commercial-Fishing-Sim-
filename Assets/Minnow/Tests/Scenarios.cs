@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteRest,ToteDrawn,ToteThrow,ToteHangs,CrewStuck,CrewNotStuck,
+        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteRest,ToteDrawn,ToteLetGo,ToteThrow,ToteHangs,CrewStuck,CrewNotStuck,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             CrewReach,CrewLooks,CrewBodies,CrewFeet,CrewStops,CrewStairs,CrewTurns,CrewRenew,GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,SlapRules,SlapInPort,SlapUnderRoof,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
@@ -654,6 +654,101 @@ namespace Minnow
             var again=open;again.Id=1;
             look.Step(Held(again,30),Sail(0),again,true,.849f,0,2,0,dt);
             Check(V.Distance(look.Middle,Sail(0).World(Tote.Hand(again,0)))<.001f,"Offset kept on a new voyage");
+        }
+        // How it leaves the hands all over every boat, beside how version 33 drew it: in a straight line from the last drawn hands to where the next update has it.
+        // Updates come every second step, so it is let go both at one and between two. What each case measures comes from its number, n.
+        static void ToteLetGo()
+        {
+            try
+            {
+                foreach(Boat boat in Enum.GetValues(typeof(Boat)))
+                {
+                    Deck.Use(boat);
+                    float water=Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float); // How high the deck is over the sea, metres.
+                    // The boat at t seconds. sails: she runs at 4.5 m/s, rolls 8.6 degrees and rises and sinks .3 m. Otherwise she lies still.
+                    Frame Way(float t,bool sails)
+                    {
+                        float on=sails ? 1:0;t*=on;
+                        var o=new V(0,water+.3f*MathF.Sin(.9f*t),4.5f*t);
+                        return new Frame(o,Quaternion.CreateFromAxisAngle(V.UnitZ,.15f*MathF.Sin(1.25f*t)),new V(0,.27f*MathF.Cos(.9f*t),4.5f)*on,new V(0,0,.1875f*MathF.Cos(1.25f*t))*on,o);
+                    }
+                    // One release, seen by somebody else. s: how they stand before. at: the step in which they let go, after they turn by turn degrees in quick steps.
+                    // before, after: whether they crouch until then, and from then on. pitch: how they look, degrees. even: seconds a frame takes. first: when the first one is drawn.
+                    // step and old: the farthest it moves in a frame once it is let go, now and in version 33. snap: how much farther than the tote itself it moves in the frame in which that is down.
+                    // under: how far it is drawn into the deck. All in metres.
+                    (float step,float old,float snap,float under) See(Sailor s,int at,float turn,int quick,bool before,bool after,float pitch,bool drop,float even,float first,bool sails)
+                    {
+                        Sailor At(float i){var c=s;c.Pitch=pitch;c.Yaw+=turn*Math.Clamp((i-at+quick)/quick,0,1);c.Duck=(byte)((i<at ? before:after) ? 1:0);return c;}
+                        var host=new Tote[141];                  // The tote on the host after each step.
+                        for(int i=0;i<140;i++)
+                        {
+                            if(i<=at)host[i]=new Tote{Mode=ToteMode.Held,Owner=4,Revision=8,Point=Tote.Hand(At(i),0)};
+                            var next=host[i];
+                            if(i==at)Check(next.Request(drop ? ToteAction.Drop:ToteAction.Throw,8,At(i),Way(i*Motor.Dt,sails),0,default),"Not let go");
+                            next.Step(Way(i*Motor.Dt,sails),Way((i+1)*Motor.Dt,sails),sea,0);
+                            host[i+1]=next;
+                        }
+                        var updates=new Playback<int>();var look=new ToteLook(); // updates holds the step of each one.
+                        V was=default,line=default,past=default;  // In the last frame: where it was drawn, now and in version 33, and where the tote was, on deck.
+                        (float step,float old,float snap,float under) most=default;
+                        int sent=0;bool down=false;
+                        for(float now=first;now<2.7f && !down;now+=even)
+                        {
+                            for(;sent<=140 && sent*Motor.Dt+.01f<=now;sent+=2)updates.Arrive(sent,sent,now,sent==0);
+                            var (from,to,share)=updates.Show(now);
+                            var (a,b)=(Way(from*Motor.Dt,sails),Way(to*Motor.Dt,sails));
+                            var hull=new Frame(V.Lerp(a.Origin,b.Origin,share),Quaternion.Slerp(a.Rotation,b.Rotation,share),b.Velocity,b.Angular,b.Centre);
+                            var shown=Tote.Blend(host[from],host[to],hull,b,share,(to-from)*Motor.Dt,out float left);
+                            bool held=shown.Mode==ToteMode.Held;
+                            look.Step(shown,hull,held ? At(from+(to-from)*Math.Min(share,1)):default,true,1.127f,0,1,left,even);
+                            V drawn=hull.Local(look.Middle),real=hull.Local(shown.World(hull)),then=held ? drawn:left>0 ? V.Lerp(line,real,even/(left+even)):real;
+                            if(!held)
+                            {
+                                down=shown.Mode!=ToteMode.Flight;
+                                most.step=MathF.Max(most.step,V.Distance(drawn,was));most.old=MathF.Max(most.old,V.Distance(then,line));
+                                if(down)most.snap=V.Distance(drawn,was)-V.Distance(real,past);
+                                if(Deck.Supported(drawn))most.under=MathF.Max(most.under,(Deck.Supported(real) ? MathF.Min(real.Y,Deck.Floor(drawn)+Tote.HalfHeight):Deck.Floor(drawn)+Tote.HalfHeight)-drawn.Y);
+                            }
+                            was=drawn;line=then;past=real;
+                        }
+                        return most;
+                    }
+                    Sailor Stand(V at,float yaw)=>new Sailor{Id=4,Mode=Mode.Deck,Pos=at,Yaw=yaw};
+                    if(boat==Boat.TinMinnow)
+                        foreach(bool sails in new[]{false,true})
+                        foreach(int at in new[]{30,31})
+                        foreach(int quick in new[]{1,2,3})
+                        foreach(float even in new[]{.02f,1/60f,.01f})
+                        for(float first=.01f;first<.03f;first+=.005f)
+                        {
+                            string when=$"sails {sails}, at {at}, turned in {quick}, frames {even} from {first}";
+                            // Thrown down over the stern, through the gap at the ladder: past the edge before it sinks, and no jump at the water.
+                            var r=See(Stand(new V(0,0,-4.66f),0),at,180,quick,true,true,45,false,even,first,sails);
+                            Check(r.under<.001f && r.snap<.05f && r.step<r.old+.1f,$"Over the stern: {r}, "+when);
+                            // Stands up, turns round and drops it.
+                            r=See(Stand(new V(0,0,-2.5f),0),at,180,quick,true,false,0,true,even,first,sails);
+                            Check(r.under<.001f && r.snap<.05f && r.step<r.old+.05f,$"Up, round and dropped: {r}, "+when);
+                        }
+                    int n=0,worse=0,better=0;                    // Cases, those in which it jumps .2 m farther than in version 33 or .3 m when it comes down, and those in which it jumps .2 m less far.
+                    foreach(float storey in new[]{0,-1.2f,-2.4f,1.5f,2.5f}) // Where to look for a floor, metres: the main deck, stairs, and what is below and above.
+                    for(int i=-8;i<=8;i++)
+                    for(int k=-36;k<=36;k++)
+                    {
+                        V p=new V(i*.45f,storey,k*.45f);p.Y=Deck.Floor(p);
+                        if(storey!=0 && MathF.Abs(p.Y)<.01f || !Deck.Supported(p) || Deck.Blocked(p,1.78f,0))continue;
+                        n++;
+                        float pitch=new[]{0,45,30,13,-44}[n%5],turn=new[]{180,-120,0,90}[n%4],even=new[]{1/60f,.02f,1/144f,1/30f}[n/4%4];
+                        var r=See(Stand(p,n*67%360),30+n%2,turn,1+n%6,n%3==1,n%3==2,pitch,pitch==0,even,.01f+n%7*.005f,n%8<4);
+                        string when=$"{boat}, case {n} at {p}: {r}";
+                        Check(r.under<.12f,"Drawn into the deck, "+when);
+                        Check(r.step<r.old+.8f,"Jumps, "+when);        // A tote that bounces onto a stair beside it comes down sooner than anybody could tell, about half a metre away. Whether it does hangs on rounding.
+                        if(r.step>r.old+.2f || r.snap>.3f)worse++;
+                        if(r.step<r.old-.2f)better++;
+                    }
+                    Check(n>50 && worse*100<n && better>worse*5,$"{boat}: of {n} releases {worse} jump, and {better} jump less far than in version 33");
+                }
+            }
+            finally{Deck.Use(Boat.TinMinnow);}
         }
         static void ToteMotion()
         {

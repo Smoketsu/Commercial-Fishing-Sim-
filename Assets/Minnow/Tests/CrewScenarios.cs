@@ -46,10 +46,12 @@ namespace Minnow
                         if(kind==0){s.Mode=Mode.Air;s.Pos=hull.World(at);}
                         if(kind==1)w.Box=new Tote{Mode=ToteMode.Held,Owner=1,Revision=3,Point=Tote.Hand(s,0)};
                         if(kind==2){s.Partner=2;s.Lift=CrewRules.LiftTicks;s.Gesture=1;mate.Board(at);mate.Mode=Mode.Held;mate.Partner=1;}
-                        var keys=new Command[6];keys[0].Seq=keys[1].Seq=1;if(kind==2)keys[0].Keys=Buttons.Grip;
+                        var keys=new Command[6];keys[0].Seq=keys[1].Seq=1;keys[0].Keys=kind==2?Buttons.Grip:Buttons.Brace;
                         int ticks=0;
                         while(acted==0 && ticks<300){w.Tick(keys,hull,hull,sea);ticks++;}
                         Check(acted==1 && ticks>=(kind==0?250:150) && ticks<=(kind==0?252:152),$"{boat} {kind}: freed after {ticks} ticks");
+                        Check(s.Braced==(kind==1?1:0),$"{boat} {kind}: lets go of the brace");
+                        keys[0].Keys&=~Buttons.Brace;
                         Check(log.StartsWith("[Stuck] "+boat+": ") && log.Contains(kind==0?"in the air":"on deck"),log);
                         Check(s.Mode==Mode.Deck && Deck.Supported(s.Pos) && !Deck.Blocked(s.Pos,1.78f,0) && V.Distance(s.Pos,at)<5,$"{boat} {kind}: put at {s.Pos} from {at}");
                         if(kind==1)Check(w.Box.Owner==1 && w.Box.Velocity==V.Zero && V.Distance(w.Box.Point,Tote.Hand(s,0))<.01f,boat+": the tote stays in their hands");

@@ -43,7 +43,7 @@ A player can no longer die, and the crew cannot be lost. A trip ends early only 
 ## Somebody who is stuck
 
 Whoever can't free themselves is put on the nearest clear deck by the host: at sea, on practice and company trips. In port they go to their place on the quay.
-Nobody presses a key for it, and guests see it as any other move. What they hold stays in their hands, and a crewmate they carry comes along. F7 is as it was: practice only.
+Nobody presses a key for it, and guests see it as any other move. What they hold stays in their hands, a crewmate they carry comes along, and whoever braces on deck keeps bracing. F7 is as it was: practice only.
 It is the last way out. Each line that it writes to the game's log names a place that needs mending.
 
 It does not help somebody who can walk about in a closed corner. No such place is known.
