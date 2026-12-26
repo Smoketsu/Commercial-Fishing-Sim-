@@ -318,6 +318,28 @@ namespace Minnow
                             was[side]=here;
                         });
                     }
+                    var spots=new System.Collections.Generic.List<V>{new V(0,Deck.Floor(V.Zero),0)};foreach(var (low,high,_) in stairs)spots.Add((low+high)/2); // Where they stand: on the flat deck, and on every stair.
+                    foreach(var at in spots)foreach(int frames in new[]{30,60,144})foreach(int spin in new[]{-900,-600,-450,-300,-150,150,300,450,600,900}) // They keep turning on the spot, by so many degrees a second.
+                    {
+                        var was=new float[2];float before=0,now=0; // How far each boot was above the deck a frame ago, metres, and the times of that frame and this one.
+                        WatchFeet(n=>new Sailor{Id=1,Mode=Mode.Deck,Yaw=spin*Math.Max(0,n-20)*Motor.Dt,Pos=at},4,false,frames,spin+1000,1,(side,contact,walk,here,body,time)=>
+                        {
+                            if(side==0){before=now;now=time;}
+                            float lift=here.Y-Deck.Under(body,here),rise=(lift-was[side])/(now-before); // How far it is above the deck, metres, and how fast it goes up, metres a second.
+                            Check(before==0 || rise<Math.Max(.9f,Math.Abs(spin)/400f)+.02f,"A boot goes up by "+(lift-was[side])+" metres in "+(now-before)+" seconds on "+boat+" at "+at+", spin "+spin+", "+frames+" frames, "+time+" seconds"); // A step lifts it at .87. A spin drags it 5 cm up over 20 degrees.
+                            was[side]=lift;
+                        });
+                    }
+                    foreach(var at in spots)for(int first=-180;first<180;first+=5)foreach(int wait in new[]{0,6,12,18})foreach(int back in new[]{5,20})foreach(int turn in new[]{-1,1}) // They face first, turn by 35 degrees in 7 ticks, wait for some ticks and look back by some degrees, 5 in a tick.
+                    {
+                        var was=new V[2];                    // Where each boot was a frame ago.
+                        WatchFeet(n=>new Sailor{Id=1,Mode=Mode.Deck,Yaw=first+turn*(35*Math.Clamp((n-20)/7f,0,1)-back*Math.Clamp((n-27-wait)*5f/back,0,1)),Pos=at},1.6f,false,60,1,1,(side,contact,walk,here,body,time)=>
+                        {
+                            float slide=MathF.Sqrt((here.X-was[side].X)*(here.X-was[side].X)+(here.Z-was[side].Z)*(here.Z-was[side].Z)); // How far it went along the deck in this frame, metres.
+                            Check(time<.2f || slide<.004f || here.Y-Deck.Under(body,here)>.001f || was[side].Y-Deck.Under(body,was[side])>.001f,"A boot slides "+slide+" metres on "+boat+" at "+at+", first "+first+", turn "+turn*35+", wait "+wait+", back "+back+", side "+side+", "+time+" seconds");
+                            was[side]=here;
+                        });
+                    }
                     foreach(var (low,high,_) in stairs)foreach(var end in new[]{low,high})foreach(float beyond in new[]{.05f,.08f,.10f,.12f,.15f,.20f,.25f})foreach(int yaw in new[]{0,90,180,270}) // The widest body stands just beyond the end of a stair.
                     {
                         var at=end+V.UnitZ*(beyond*Math.Sign(end.Z-(low.Z+high.Z)/2));at.Y=Deck.Floor(at);
