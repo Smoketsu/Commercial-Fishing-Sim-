@@ -106,7 +106,7 @@ Still wrong or worth a look:
 
 Fixed later, in version 33, and not yet seen in Unity:
 
-- Lamps reflected as bright white spots in the bridge windows. The one near the horizon is the forward bridge lamp. The one lower down, seen only from the tall view, is the mess lamp, whose light casts no shadows and so passes the floor. `GlassSoft` in `NorthboundWalkBuilder.cs` is the size of a lamp's shine, 1.5 m instead of HDRP's 2.5 cm, for every lamp above the main deck. The rooms stay as bright, but galvanized steel there shines less sharply. The lamps below the main deck are unchanged.
+- Lamps reflected as bright white spots in the bridge windows. The one near the horizon is the forward bridge lamp. The one lower down, seen only from the tall view, is the mess lamp, whose light casts no shadows and so passes the floor. `GlassSoft` in `NorthboundWalkBuilder.cs` is the size of a lamp's shine, 1.5 m instead of HDRP's 2.5 cm, for the 12 lamps less than 15 m from the stern. Only those reach a window, and the ones on the lower deck could show in the mess windows from close by. Their rooms stay as bright, but galvanized steel there shines less sharply. The 8 lamps further forward are unchanged.
 
 Not tested: walking by keyboard and mouse, the tour in the Windows build, other graphics settings or PCs, long sessions, and frame rate. A rough reading was about 100 frames per second at 1955x746 in the editor with other installs running, so do not rely on it.
 

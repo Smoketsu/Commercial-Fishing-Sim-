@@ -474,7 +474,7 @@ namespace Minnow.Editor
                 var bulb=fixture.AddComponent<Light>();
                 bulb.type=LightType.Point;
                 if(!fixture.TryGetComponent(out HDAdditionalLightData glow))glow=fixture.AddComponent<HDAdditionalLightData>(); // HDRP's own settings of this lamp.
-                if(lamp.at[1]>0)glow.shapeRadius=GlassSoft;            // Above the main deck, where there are windows.
+                if(lamp.at[2]<15)glow.shapeRadius=GlassSoft;           // These reach a window, some of them through a floor. Those further forward don't.
                 bulb.lightUnit=LightUnit.Candela;bulb.intensity=lamp.power;bulb.range=lamp.range;
                 bulb.color=new Color(1,.93f,.82f);                     // warm white
                 bulb.shadows=LightShadows.None;                        // 20 shadowed lamps would be costly
