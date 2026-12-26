@@ -546,7 +546,7 @@ namespace Minnow
             }
             else (shownFrom,to,shownShare)=playback.Show(Time.unscaledTimeAsDouble);
             float alpha=shownShare;
-            display=Snapshot.Blend(shownFrom,to,alpha);
+            display=Snapshot.Blend(shownFrom,to,alpha,out float gone);
             bool stalled=!net.IsServer && Time.unscaledTime-received>.32f;
             if(stalled){ocean.ReleaseClock();if(ocean.contact)ocean.contact.Clear();}
             else if(!net.IsServer)ocean.Follow(Mathf.LerpUnclamped(shownFrom.OceanTime,to.OceanTime,alpha),false);
@@ -584,7 +584,7 @@ namespace Minnow
             Tipsy(self);
             DressCrew();
             view.Sights.Clear();
-            view.Show(display,Me,exterior,self);
+            view.Show(display,Me,exterior,self,gone);
             ShowLoose(contactFrame,stalled);
             ShowSlap();
             ShowPresence();

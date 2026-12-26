@@ -192,6 +192,8 @@ namespace Minnow
             {
                 var tool=heron.Pusher(w,i);
                 if(tool)ReachRod(i,tool.TransformPoint(Minnow.Heron.TrawlView.Grip(-1)),tool.TransformPoint(Minnow.Heron.TrawlView.Grip(1)),.1f);
+                var h=w.Crew[i];
+                if(h.Active && h.Box)Press(i,heron.Deck.TransformPoint(Minnow.Heron.HeronView.Crate(h,h.Yaw)),heron.Deck.rotation*Quaternion.Euler(0,h.Yaw,0),new Vector3(.245f,.09f,-.06f));
             }
         }
         // This player's own gloves on the crate, pusher or crab basket that ShowHeron or ShowNorthbound just drew. eye: camera.
@@ -214,6 +216,8 @@ namespace Minnow
             crabber.Openings.SetActive(below); // That sheet hides the sea in the whole view. These bring it back in her doors and windows.
             crabber.Dim(sea.RoomLight);
             crabber.Show(deck,smooth,world,self,me,sea,seat,hand);
+            for(int i=0;deck!=null && i<NorthboundShip.Baskets;i++)
+                if(deck.Live[i].Place==BasketPlace.Hands){var t=crabber.Basket(i);Press(deck.Live[i].Where,t.position,t.rotation*Quaternion.Euler(0,-90,0),new Vector3(.318f,.24f,-.02f));} // It is carried a quarter turn round.
         }
         readonly LooseView[] loose=new LooseView[3];             // Things that slide and fall, by Deck.Boat. Made on first use. The Blue Heron's place stays empty.
         // Lets the mugs, plates and the like of the boat that sails slide with her. frame: the boat as drawn, with her speeds. dt: seconds since the last frame.
@@ -592,6 +596,19 @@ namespace Minnow
             var figure=Figure(index);
             if(figure)figure.Grasp(0,left,fingers,thumb);
         }
+        readonly ToteLook toteLook=new ToteLook();               // How the tote is drawn, from frame to frame.
+        // Both palms flat on the sides of a crate, thumbs up. index: crew slot. middle: of the crate, world metres. facing: the way it is carried, in the world.
+        // palm: from there to where the right palm touches it, metres: to the right, up and forward. The left one is its mirror image.
+        public void Press(int index,Vector3 middle,Quaternion facing,Vector3 palm)
+        {
+            if(!sailors[index].gameObject.activeInHierarchy)return; // This player's own hidden body never clears its hands, and would stay busy after the crate is put down.
+            Vector3 right=middle+facing*palm,left=middle+facing*new Vector3(-palm.x,palm.y,palm.z);
+            ReachRod(index,left,right);                          // Aims the box crew's sleeves.
+            var figure=Figure(index);
+            if(!figure)return;
+            Vector3 fingers=facing*new Vector3(0,-.3f,1),thumb=facing*new Vector3(0,1,.3f);
+            figure.Press(0,left,fingers,thumb);figure.Press(1,right,fingers,thumb);
+        }
         // One arm. side: 0 left, 1 right. point: what the glove holds, world metres. least: shortest the arm is drawn, as a share of its .56 m.
         public void Reach(int index,int side,Vector3 point,float least=.55f)
         {
@@ -606,7 +623,7 @@ namespace Minnow
         public void Idle(Vector3 at,Quaternion turn)
         {
             LightHelm(null);
-            crabber?.Clear();
+            crabber?.Clear();toteLook.Clear();
             foreach(var set in loose)set?.Tidy(); // Never makes them: the scene is also built with this, and they would be saved in it.
             Display(false,null,false,null);
             hull.SetPositionAndRotation(at,turn);
@@ -620,7 +637,7 @@ namespace Minnow
             line.gameObject.SetActive(false);
             ring.SetPositionAndRotation(hull.TransformPoint(Deck.Rack.U()),Quaternion.identity);
         }
-        public void Show(Snapshot world,ulong me,bool showSelf,Sailor self)
+        public void Show(Snapshot world,ulong me,bool showSelf,Sailor self,float gone=1)
         {
             var frame=world.Hull;
             hull.SetPositionAndRotation(frame.Origin.U(),frame.Rotation.U());
@@ -643,7 +660,13 @@ namespace Minnow
                 // Local hands follow the camera's predicted feet. Everybody else sees host poses.
                 if (box.Owner==me && self.Mode==Mode.Deck)
                     box.Point=Tote.Hand(self,world.Cargo);
-                tote.SetPositionAndRotation(box.World(frame).U(),box.OnHull ? hull.rotation : Quaternion.identity);
+                int bearer=-1;                           // Crew slot of whoever carries it, or -1.
+                for(int i=0;i<6 && box.Mode==ToteMode.Held;i++)if(box.Owner!=0 && world.At(i).Id==box.Owner)bearer=i;
+                var s=bearer<0 ? default:box.Owner==me ? self:world.At(bearer);
+                var figure=bearer<0 ? null:Figure(bearer);
+                toteLook.Step(box,frame,s,box.Owner!=me || showSelf,figure ? figure.Shoulder:1.127f,world.Cargo,world.Epoch,gone,Time.deltaTime); // 1.127: the middle body's shoulders, metres.
+                if(bearer>=0)Press(bearer,toteLook.Middle.U(),toteLook.Turn.U(),toteLook.Palm.U());
+                tote.SetPositionAndRotation(toteLook.Middle.U(),toteLook.Turn.U());
             }
             var r=world.Line;
             Vector3 root=hull.TransformPoint(Deck.Rack.U());

@@ -133,6 +133,7 @@ namespace Minnow
                 pos=person.Pos.U()+rot*new Vector3(0,person.Height-.73f,.56f);
             }
             crate.SetPositionAndRotation(hull.TransformPoint(pos),hull.rotation*rot);
+            for(int i=0;i<6;i++)if(h.Carrier!=0 && world.At(i).Id==h.Carrier)view.Press(i,crate.position,crate.rotation,new Vector3(.33f,.03f,-.06f));
             contents.gameObject.SetActive(h.Stage==Pack.Closed);
             ice.gameObject.SetActive(h.Stage==Pack.Iced);
             // Length of fish k in the tub, metres. An empty place counts as a usual mackerel.
