@@ -29,15 +29,15 @@ namespace Minnow
             return default;
         }
         // t: how far from a to b. Above 1, usually up to 2.5, it carries the boat on along her course while the next update is late. The rest waits at b.
-        // gone: how far a tote that was let go between them is, for ToteLook. See Tote.Blend.
-        public static Snapshot Blend(Snapshot a,Snapshot b,float t,out float gone)
+        // left: seconds until b for a tote that was let go between them, for ToteLook. See Tote.Blend.
+        public static Snapshot Blend(Snapshot a,Snapshot b,float t,out float left)
         {
-            gone=1;
+            left=0;
             if (a.Tick==0 || a.Epoch!=b.Epoch) return b;
             var h=b.Hull;
             b.Hull=new Frame(V.Lerp(a.Hull.Origin,h.Origin,t),Q.Slerp(a.Hull.Rotation,h.Rotation,t),
                 h.Velocity,h.Angular,h.Centre);
-            b.Box=Tote.Blend(a.Box,b.Box,b.Hull,h,t,out gone);
+            b.Box=Tote.Blend(a.Box,b.Box,b.Hull,h,t,(b.Tick-a.Tick)*Motor.Dt,out left);
             t=System.Math.Min(t,1);
             b.A=Mix(a.A,b.A,t); b.B=Mix(a.B,b.B,t); b.C=Mix(a.C,b.C,t);
             b.D=Mix(a.D,b.D,t); b.E=Mix(a.E,b.E,t); b.F=Mix(a.F,b.F,t);

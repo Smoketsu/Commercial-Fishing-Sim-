@@ -84,6 +84,17 @@ namespace Minnow
             activeGesture=++nextGesture;
             local.CrewRpc(CrewAction.Grab,target.Id,self.Revision,target.Revision,activeGesture);
         }
+        int askedRevision;                                       // Tote.Revision when this guest asked to drop or throw it.
+        float askedYaw,askedAt=-9;                               // The way they faced then, degrees, and when, seconds of Time.unscaledTime.
+        // They have asked, and the host's answer may still come. After a second it won't.
+        bool LettingGo=>Time.unscaledTime-askedAt<1;
+        // Until the host's answer is on screen the tote stays the way a guest faced now, because that is where the host lets it go. It would turn on with them otherwise and then jump back.
+        void LetGo(ToteAction action)
+        {
+            local.ToteRpc(action,latest.Box.Revision);
+            if(net.IsServer || LettingGo && askedRevision==latest.Box.Revision)return;
+            askedRevision=latest.Box.Revision;askedYaw=predicted.Yaw;askedAt=Time.unscaledTime;
+        }
         void TapUse(Sailor self)
         {
             if(CanReceive(self) && IceAccess.AtRack(self,latest.Cargo))
@@ -157,14 +168,14 @@ namespace Minnow
             bool carrying=latest.Box.Owner==Me;
             if (mouse!=null && mouse.leftButton.wasPressedThisFrame)
             {
-                if (carrying) local.ToteRpc(ToteAction.Throw,latest.Box.Revision);
+                if (carrying) LetGo(ToteAction.Throw);
                 else if (latest.Line.State==RingMode.Held && latest.Line.User==Me) local.UseRpc(ActionKey.Throw);
             }
             if (k.fKey.wasPressedThisFrame && latest.Box.CanTake(self,latest.Cargo,latest.Line) &&
                 !CrewRules.Rescue(target)) local.ToteRpc(ToteAction.Take,latest.Box.Revision);
             if (k.gKey.wasPressedThisFrame)
             {
-                if (carrying) local.ToteRpc(ToteAction.Drop,latest.Box.Revision);
+                if (carrying) LetGo(ToteAction.Drop);
                 else local.UseRpc(ActionKey.Drop);
             }
         }
