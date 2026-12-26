@@ -150,6 +150,7 @@ namespace Minnow
             sea=ocean;var sun=ocean.sun;var data=sun.GetComponent<HDAdditionalLightData>();
             if(!sunKnown){sunKnown=true;sunTurn=sun.transform.rotation;sunWide=data.angularDiameter;} // Once, before any trip has turned it.
             sun.intensity=22000;sun.color=new Color(1,.62f,.32f).gamma; // Lux, and a linear colour.
+            ocean.Tint();
             sun.transform.rotation=Quaternion.Euler(SunHigh,180+SunSide,0);
             data.angularDiameter=2.7f;                          // As wide as the painted disc, for a soft path on the water.
         }

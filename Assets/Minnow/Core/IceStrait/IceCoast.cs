@@ -40,21 +40,11 @@ namespace Minnow
                 ring.RemoveAt(cut);
             }
         }
-        // One iceberg around its own middle. index: place in IceStrait.Bergs.
+        // One iceberg's faces around its own middle, three corners each. index: place in IceStrait.Bergs.
         public static List<V> Berg(int index)
         {
-            const int sides = 11, rows = 5;
-            var b = IceStrait.Bergs[index]; var dice = new Random(700 + index); var faces = new List<V>();
-            var at = new V[rows, sides];
-            float lean = (float)dice.NextDouble() * 6.28f; // Way its summit is pushed off the middle.
-            for (int r = 0; r < rows; r++) for (int s = 0; s < sides; s++)
-            {
-                // Rows: under water, waterline, two shoulders and the crown. The waterline row touches the charted circle.
-                float wide = new[] { .8f, .96f, .86f, .62f, .24f }[r] * (.88f + .12f * (float)dice.NextDouble());
-                float high = new[] { -9, .4f, .42f * b.Tall, .74f * b.Tall, b.Tall }[r] * (r < 2 ? 1 : .8f + .3f * (float)dice.NextDouble());
-                float a = 6.2832f * (s + .3f * (r % 2)) / sides;
-                at[r, s] = new V(b.Radius * wide * Cos(a), high, b.Radius * wide * Sin(a)) + Max(0, high) / b.Tall * .2f * b.Radius * new V(Cos(lean), 0, Sin(lean));
-            }
+            var at = IceStrait.BergShape(index); int rows = at.GetLength(0), sides = at.GetLength(1);
+            var faces = new List<V>(); var b = IceStrait.Bergs[index];
             V tip = V.Zero; for (int s = 0; s < sides; s++) tip += at[rows - 1, s] / sides;
             tip.Y += b.Tall * .06f;
             for (int s = 0; s < sides; s++)

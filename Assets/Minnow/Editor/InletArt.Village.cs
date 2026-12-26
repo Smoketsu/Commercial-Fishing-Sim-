@@ -34,7 +34,7 @@ namespace Minnow.Editor
             void Edge(V a,V b)
             {
                 V pa=P(a.X,Min(a.Y-.03f,.23f),a.Z),pb=P(b.X,Min(b.Y-.03f,.23f),b.Z);
-                Quad(0x6c6354,b,pb,pa,a);Quad(0x313e39,pb,pb-Y*6,pa-Y*6,pa);
+                Quad(0x6c6354,b,pb,pa,a);Quad(0x313e39,pb,pb+Y*Deep,pa+Y*Deep,pa);
             }
             for(int i=0;i<n;i++)
             {

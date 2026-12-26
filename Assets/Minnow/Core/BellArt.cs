@@ -52,7 +52,7 @@ namespace Minnow
         static readonly V Z=V.UnitZ; // North unit vector.
 
         const float Tau=2*PI;       // Full revolution, radians.
-        const float Bottom=-6;      // Submerged termination, m.
+        const float Bottom=-20;     // Submerged termination, m. Deep enough that the water hides it. See Docs/Water-Looks.md.
         const float Cell=112;       // Horizontal mesh bucket width, m.
         const int Limit=349900;     // Complete geometry allowance, triangles.
         const int LipRow=10;        // Exposed rock profile terminal row.
@@ -1166,7 +1166,7 @@ namespace Minnow
             float water=s.Water; // Waterline setback, m.
             if(j==0||j==1)
             {
-                float shift=water-(j==0?.83f:0); // Submerged or tidal setback, m.
+                float shift=water+(j==0?.138f*Bottom:0); // Submerged or tidal setback, m. The rock slopes out 14 cm a metre.
                 float level=j==0?Bottom:0; // Submerged or tidal elevation, m.
                 return new Node{P=p+inward*shift+Y*level,F=A(wet-level,-1,0)};
             }
@@ -2151,7 +2151,7 @@ namespace Minnow
                         }
                     }
                     float rt=radius*(1+ridge); // Rough radius fraction.
-                    if(j==0)rt*=1.17f;
+                    if(j==0)rt*=bottom<0?.6f:1.17f; // Under water drawn in, so that the sides fade out. On land a wider foot.
                     float dx=Max(.38f,rx*rt+grain+ledge-crevice); // First-axis radius, m.
                     float dz=Max(.38f,rz*rt+grain+ledge-crevice); // Second-axis radius, m.
                     float bend=leanBend*Sin(PI*t)*Sin(.7f+seed); // Section bend, m.
@@ -2246,7 +2246,7 @@ namespace Minnow
             {
                 float level=levels[j]; // Nominal elevation, m.
                 float t=Sat(level/height); // Relative exposed elevation.
-                float width=LowWidth(t)*(j==0?1.13f:1); // Section width, m.
+                float width=LowWidth(t)*(j==0?.6f:1); // Section width, m. Drawn in under water, so that the sides fade out.
                 float deep=width*(.96f+.055f*Sin(4.8f*t+.61f)); // Along-reef depth, m.
                 float minX=float.MaxValue,maxX=float.MinValue; // Cross-track extremes, m.
                 float minZ=float.MaxValue,maxZ=float.MinValue; // Along-track extremes, m.
@@ -2357,7 +2357,7 @@ namespace Minnow
                 float r=.78f+.25f*H(id,i+433); // Radius fraction.
                 V d=(u*rx*Cos(a)+v*rz*Sin(a))*r; // Elliptical radius, m.
                 float h=Max(.24f,high*(.73f+.25f*H(id,i+437)+.14f*Cos(a))); // Cap height, m.
-                p[i,0]=c+d*1.17f+Y*Bottom;
+                p[i,0]=c+d*.6f+Y*Bottom; // Drawn in, so that the sides fade out.
                 p[i,1]=c+d;
                 p[i,2]=c+d*(.85f+.09f*H(id,i+439))+Y*h*.53f;
                 p[i,3]=c+d*(.49f+.25f*H(id,i+443))+Y*h;
@@ -3033,14 +3033,14 @@ namespace Minnow
         {
             const int bays=9; // Main sea-facing pile bay count.
             float width=(z1-z0)/bays; // Nominal pile spacing, m.
-            Box(Tar,A(x-.72f,-2.76f,(z0+z1)*.5f),.17f,6.43f,z1-z0);
+            Box(Tar,A(x-.72f,(.455f+Bottom)*.5f,(z0+z1)*.5f),.17f,.455f-Bottom,z1-z0); // Its top lies .455 m above the water.
             Box(Wet,A(x-.54f,-.15f,(z0+z1)*.5f),.15f,.68f,z1-z0);
             for(int i=0;i<=bays;i++) // i is a front pile index.
             {
                 float z=Mix(z0+.23f,z1-.23f,i/(float)bays); // Pile northing, m.
                 float r=.178f+.037f*H(i,857); // Pile radius, m.
                 float e=x-.249f-.043f*H(i,859); // Pile easting, m.
-                Spin(Wood,A(e,Bottom,z),r,r*.93f,6.55f,9,false);
+                Spin(Wood,A(e,Bottom,z),r,r*.93f,.55f-Bottom,9,false);
                 Spin(Wet,A(e,-.61f,z),r+.014f,r+.012f,.83f,9,false);
                 Spin(Tar,A(e,.21f,z),r+.021f,r+.021f,.11f,9,false);
                 if(i==bays)continue;
@@ -3085,7 +3085,7 @@ namespace Minnow
                     float x=Mix(x0+.27f,end-.32f,i/(float)bays); // Pile easting, m.
                     float r=.18f+.056f*H(i,s+93); // Pile radius, m.
                     V p=A(x,Bottom,face); // Embedded pile base, m.
-                    Spin(Wood,p,r,r*.92f,6.57f,8,false);
+                    Spin(Wood,p,r,r*.92f,.57f-Bottom,8,false);
                     Spin(Wet,A(x,-.62f,face),r+.012f,r+.009f,
                         .83f+.08f*H(i,s+51),8,false);
                     Spin(Tar,A(x,.24f,face),r+.014f,r+.014f,.114f,8,false);
@@ -3118,11 +3118,11 @@ namespace Minnow
             }
             if(!main)
             {
-                Box(Stone,A(x1-.12f,-2.68f,(z0+z1)*.5f),.24f,6.5f,span);
+                Box(Stone,A(x1-.12f,(.57f+Bottom)*.5f,(z0+z1)*.5f),.24f,.57f-Bottom,span); // Its top lies .57 m above the water.
                 for(int i=0;i<7;i++) // i is a slip-end pile index.
                 {
                     float z=Mix(z0+.24f,z1-.24f,i/6f); // End pile northing, m.
-                    Spin(Wood,A(x1-.03f,Bottom,z),.21f,.19f,6.57f,8,false);
+                    Spin(Wood,A(x1-.03f,Bottom,z),.21f,.19f,.57f-Bottom,8,false);
                     Spin(Wet,A(x1-.03f,-.71f,z),.23f,.22f,.92f,8,false);
                 }
             }

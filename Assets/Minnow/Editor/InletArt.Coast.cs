@@ -18,8 +18,8 @@ namespace Minnow.Editor
                 for(int i=0;i<n;i++)
                 {
                     float t=2*PI*i/n;
-                    float y=j==0?-6:j==1?.17f:j==2?.42f:j==3?.74f:j==4?h*.54f:j==5?h*.9f:h;
-                    float k=j<=3?1:1-taper*(j-3)/3;
+                    float y=j==0?Deep:j==1?.17f:j==2?.42f:j==3?.74f:j==4?h*.54f:j==5?h*.9f:h;
+                    float k=j==0?.6f:j<=3?1:1-taper*(j-3)/3; // Drawn in at the bottom, so that the sides fade out.
                     if(j>3){y*=R(.91f,1.07f);k*=R(.87f,1.03f);}
                     float r=shore.X*k;
                     ring[i]=P(r*Cos(t)+drift*Max(0,(y-.8f)/h),y,r*Sin(t));

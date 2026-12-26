@@ -106,13 +106,14 @@ namespace Minnow.Editor
                 if(j>0)Tri(c,d,At(i+1,j),a);
             }
         }
+        const float Deep=-24; // Where rock ends under water, metres. Deep enough that the water hides it. See Docs/Water-Looks.md.
         void Rock(V p,float w,float h,float d,float lean=0,int n=9)
         {
             var prev=new V[n];
             for(int j=0;j<5;j++)
             {
-                float y=j==0 ? -3:j==1 ? .22f:j==2 ? .55f:j==3 ? h*.67f:h;
-                float scale=j<3?1:j==3?.85f:.54f;
+                float y=j==0 ? Deep:j==1 ? .22f:j==2 ? .55f:j==3 ? h*.67f:h;
+                float scale=j==0?.4f:j<3?1:j==3?.85f:.54f; // Drawn in at the bottom, so that its sides fade out.
                 V[] ring=new V[n];
                 for(int i=0;i<n;i++)
                 {

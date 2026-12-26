@@ -36,6 +36,8 @@ Read for this: [The Technical Art of Sea of Thieves](https://history.siggraph.or
 | `_Sea` | Sea state, 0 calm to 1 storm: half of `Ocean.Severity` |
 | `_FoamLight` | Light and fog, the same as the boat's wake |
 | `go`, `power` in the shader | 0 as a swell hits and 1 as the next one does, and how large this one is |
+| `hit` in the shader | 0 most of the time, and up to 1 while the next swell arrives (`go` above .88). It lets the white grow to full before `go` starts again at 0. Without it the foam had a straight cut across it where one stretch of coast was hit just before its neighbor |
+| `which` in the shader | Number of this swell, and the stretch of coast it hits, 250 m each. `power` is blended between stretches and from one swell to the next |
 | `size`, `reach`, `Climb` | Strength here and now, metres of white off the rock, and metres the water climbs it |
 
 **Cost.** The graphics card finds the wave heights itself, with HDRP's own functions, so the processor only hands over three values a frame. The largest region has 6,070 rows, 67,000 corners in one draw. Not measured yet.

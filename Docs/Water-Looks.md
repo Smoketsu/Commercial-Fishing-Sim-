@@ -26,7 +26,7 @@ Only the turquoise has a source. The other colors are design choices. The depths
 | `Ripple` | Strength of the small ripples, 1 as in the settings. At most 1.5 with today's settings | `ripplesWindSpeed` |
 | `Foam` | Amount of whitecaps, 1 as in the settings | `simulationFoamAmount` |
 
-`SeaLook.Overcast` is what `Color` is multiplied by under full storm cloud, and at night because moonlight is as blue: red, green, blue. In `Ocean.Tint`, which applies it, `cloud` is the share of blue light, 0 under a clear sun to 1 under storm cloud or the moon, and `color` is the result. `ClearTint` and `StormTint` are the sunlight's own colors in both.
+`SeaLook.Overcast` is what `Color` is multiplied by under full storm cloud: red, green, blue. In `Ocean.Tint`, which applies it, `cloud` is the share of blue light, 0 under a clear sun to 1 under storm cloud, and `color` is the result. `ClearTint` and `StormTint` are the sunlight's own colors in both.
 
 In `Ocean`: `look` is the look on show, null for the settings' own. `Look(next)` changes it and does nothing when `next` is already on show. `Paint` writes everything but the color and the whitecaps, which follow the weather in `Tint` and `Bands`. In `Paint`, `tuned` is true outside the F1 comparison with stock water, and `own` is the region's look when it counts.
 
@@ -38,6 +38,27 @@ For each color channel, `k = 3.912 / Down * max(1 - Through, .01)`. An object `s
 - `Down` is not the depth one sees to. Things are gone in less than half of it.
 
 Source: `WaterUtilities.hlsl`, `Water.hlsl` and `WaterSurface.cs` in [Unity's Graphics repository](https://github.com/Unity-Technologies/Graphics/tree/master/Packages/com.unity.render-pipelines.high-definition/Runtime). That is the newest version, which may differ slightly from the one in the game.
+
+## Rock under water
+
+The sea has no floor, so a rock drawn down to a fixed depth ends in a clear edge. In Needle Sound, whose water is the clearest, that edge showed 6 m down as a pale band under every cliff. `NeedleArt.Bed` now ends the rock 40 m down, and the water there takes a little more light away (`Through` 0 .50 .60 and `Down` 24, before 0 .55 .72 and 30). From 25 m off, the step at the old edge kept half of the blue and the step at the new one keeps about 5%.
+
+From 25 m off the deep sides of a needle then showed as a dark column with ruler-straight edges. `NeedleArt.Needle` now draws each one in as it goes down: 13% of its radius is gone 3 m down, 40% at 9 m and 88% at 40 m, uneven all round (`inward`, `rough`, `cut`). The view reaches the rock through more water the deeper it looks, so the edges fade. At the waterline nothing moved, and neither did the walls.
+
+The other regions had the same edge once their water became clearer. Before version 31 the sea was too dark to show it. Each coast now ends deeper than the light reaches, and nothing above the water moved:
+
+| Region | Constant | Rock ended, m | Ends now, m |
+| --- | --- | --- | --- |
+| Gull Inlet | `InletArt.Deep` | 3 to 9 | 24 |
+| Bell Bank | `BellArt.Bottom` | 6 | 20 |
+| Ice Strait's coast | `IceArt.Bed` | 1.85 | 14 |
+| White Shelf | `WhiteShelfArt.Bed` | 6.05 | 14 |
+
+Islands, stacks and loose rocks draw in to 40% to 60% of their width at that depth, for the same reason as the needles. White Shelf's shingle slopes on down to `spitFoot` in place of a wall. The Sounding's milky water hides its rock already.
+
+The icebergs hung over the water: their waterline row stood .4 m up and leaned back below it, so a dark gap showed, and the surf lay on the charted circle, up to 15% farther out. `IceStrait.BergShape` now gives them a belly 3% wider than the waterline 4 m down, drawn in to 35% at 20 m. `Surf` asks `IceStrait.BergReach` where the ice really is. Charted circles, collision and everything above the waterline are the same.
+
+At night `Overcast` is left out. The moon is as blue as the storm's light, but beside the boat the yellow deck lamp counts, and it turned the water olive green.
 
 ## Bent light
 
@@ -53,7 +74,7 @@ Two effects, the same in every region and set in `Ocean.Set`. HDRP already had b
 
 **Why .6 m.** The first Unity pictures had 3.5 m. A pot two metres down fell apart into loops, and HDRP's own 1 m already broke its edges. The view folds over itself where the metres of bending times the curvature of the ripples pass 1. In a copy of HDRP's wave formula with the game's ripples, that curvature is .8 per metre at half of all places and above 1.5 at one in twenty. So nearly nothing folds up to about .65 m. Ripples then shift a rope by 2 to 3 cm, and the short swell sways it a little further.
 
-**Why 10 m.** The lines didn't show in two rounds of Unity pictures. HDRP smooths the ripples over 4 by 4 points before it works out the pattern (`EvaluateNormalMipOffset`), which leaves them gentler, so they focus deeper. At 3 m the light differs from its average by 42% without clear lines, at 10 m by 109%, in a sharp net with cells of about .7 m. The pattern is the same at every depth, so 10 m only sets its focus. It shows on what has a surface: the hull, floats, fish and ropes. Open water has no floor to show it on.
+**Why 10 m.** The lines didn't show in two rounds of Unity pictures. HDRP smooths the ripples over 2 by 2 of their 128 by 128 points before it works out the pattern (`EvaluateNormalMipOffset`), which leaves them gentler, so they focus deeper. At 3 m the light differs from its average by about 31% without clear lines, at 10 m by 93%, in a sharp net with cells of about .7 m. The pattern is the same at every depth, so 10 m only sets its focus. It shows on what has a surface: the hull, floats, fish and ropes. Open water has no floor to show it on.
 
 **Cost.** Both were already drawn every frame, so no step is added. Low, Medium and High show the same, because Low only draws fewer pixels and coarser triangles. In the first Unity pictures the time per frame was the same as before within .2 ms on Low and High.
 

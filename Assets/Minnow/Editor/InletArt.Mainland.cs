@@ -82,7 +82,8 @@ namespace Minnow.Editor
                 V c=P(a.X,Min(.34f,a.Y*.64f),a.Z),d=P(b.X,Min(.34f,b.Y*.64f),b.Z);
                 if(tidal){c.X=BankLine.East(a.Z);d.X=BankLine.East(b.Z);}
                 Quad(Sand(a.Z)>.5f?0xa28462:0x696661,b,d,c,a);
-                Quad(0x334242,d,d-Y*9,c-Y*9,c);
+                V down=P(tidal?-5:0,Deep,0);           // To the bottom, and a little inland, so that the coast's corners fade out.
+                Quad(0x334242,d,d+down,c+down,c);
             }
             int end=rows.Count-1,back=Depths.Length;
             for(int i=0;i<back;i++)

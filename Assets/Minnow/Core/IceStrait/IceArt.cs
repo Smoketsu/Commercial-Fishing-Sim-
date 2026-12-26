@@ -50,7 +50,7 @@ namespace Minnow
         const float Turn = 2 * PI;       // Full revolution, radians.
         const float Deck = .65f;         // Finished pier deck elevation, m.
         const float Quay = 1.35f;        // Finished quay elevation, m.
-        const float Bed = -1.85f;        // Submerged mesh termination elevation, m.
+        const float Bed = -14;           // Submerged mesh termination elevation, m. Deep enough that the water hides it. See Docs/Water-Looks.md.
         const float Cell = 92;           // Horizontal mesh bucket width, m.
         const float QueryCell = 8;       // Ground lookup grid spacing, m.
         const float SnowUp = .615662f;   // Minimum upward normal at 52 degrees.

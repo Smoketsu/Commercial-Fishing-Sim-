@@ -57,18 +57,22 @@ Shader "Minnow/Surf"
             }
             // One swell after another hits the rock, each stretch of coast at its own time. along: metres along the coast.
             // go: 0 as a swell hits, 1 as the next one does. power: how large this one is, .45 to 1.
-            void Swell(float along,out float go,out float power)
+            // hit: 0 most of the time, and up to 1 while the next one arrives. It hides the jump of go from 1 to 0,
+            // which stands across the coast wherever one stretch is hit just before its neighbor.
+            void Swell(float along,out float go,out float power,out float hit)
             {
                 float beat=_Time.y*.145+2.6*Noise(float2(along*.021,3.7))+.35*Noise(float2(along*.11,9.1));
                 go=frac(beat);
-                power=.45+.55*Hash(float2(floor(beat),floor(along*.004)));
+                hit=smoothstep(.88,1,go);
+                float2 which=float2(floor(beat),along*.004);    // This swell, and the stretch of coast: 250 m each, blended.
+                power=.45+.55*lerp(Noise(which),Noise(which+float2(1,0)),hit);
             }
             // How much of the sea a place gets, 0 to 1 on an open coast in a storm. strength: 0 to 1, from Core/Surf.cs.
             float Size(float strength){return strength*lerp(.22,1,_Sea);}
             // Metres the water climbs the rock now: a jump at each hit, then it runs down again.
             float Climb(float along,float strength)
             {
-                float go,power;Swell(along,go,power);
+                float go,power,hit;Swell(along,go,power,hit);
                 float size=Size(strength);
                 return size*(.25+4.5*size*power*(.55+.9*Noise(float2(along*.55,power*40)))*smoothstep(0,.07,go)*exp(-4.2*go));
             }
@@ -114,11 +118,11 @@ Shader "Minnow/Surf"
                 float size=Size(i.uv.z);
                 float reach=1.1+6.4*size;                           // Metres off the rock where the white ends.
                 float d=max(0,i.uv.x)+drift.x*1.5*saturate(size*2)+(Noise(p*1.7+drift)-.5)*.5; // Metres off the rock, with a ragged edge.
-                float go,power;Swell(i.uv.y,go,power);
-                float wash=exp(-2.6*go);                            // White left from the last hit.
+                float go,power,hit;Swell(i.uv.y,go,power,hit);
+                float wash=max(exp(-2.6*go),hit);                   // White left from the last hit, or growing with the next.
                 float rim=1-smoothstep(.10+.25*size,.35+reach*(.16+.62*wash*power),d); // Along the rock, thrown out by each hit.
                 float crest=reach*(1.05-go);                        // Metres off the rock of the swell now coming in.
-                float roll=exp(-pow((d-crest)/(.22+.75*size),2))*smoothstep(.25,.8,go)*power*smoothstep(.12,.5,size);
+                float roll=exp(-pow((d-crest)/(.22+.75*size),2))*smoothstep(.25,.8,go)*(1-hit)*power*smoothstep(.12,.5,size);
                 float trail=(1-smoothstep(.15*reach,reach,d))*(.18+.42*wash*power);   // Lace left floating between hits.
                 float2 st=p+drift*.8;
                 float froth=_Froth.Sample(sampler_Froth,st*.21+t*float2(.017,-.011)).r;
@@ -126,7 +130,7 @@ Shader "Minnow/Surf"
                 float veins=saturate(1.25*lace+.75*froth-.12);
                 float thick=saturate(rim*(.55+.45*wash)+roll);      // Solid white water.
                 float open=saturate(1.6*(thick+.75*trail)-(1-veins)*1.05); // Holes grow as it thins.
-                float white=saturate(.35*veins+thick*.85);
+                float white=saturate(.55*veins+thick*.6);           // Even solid foam keeps its bubbles.
                 float3 tint=lerp(float3(.16,.50,.53),float3(.90,.97,.95),white);
                 float alpha=open*saturate(size*9)*(1-smoothstep(7.4,8,i.uv.x)); // Gone at the ends and the outer edge of the strip.
                 if(i.uv.w>=0)                                       // The sheet on the rock: solid below, torn into drops above.

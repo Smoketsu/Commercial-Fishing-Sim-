@@ -19,7 +19,7 @@ namespace Minnow
             public readonly bool First;      // A new strip starts here, so it isn't joined to the row before.
             public Row(V at,V outward,float along,float strength,bool first){At=at;Out=outward;Along=along;Strength=strength;First=first;}
         }
-        public const float Step=2;           // Metres between rows, at most.
+        public const float Step=2;           // Metres between rows, at most. Up to a quarter more round an iceberg.
         const float Harbour=60,Calm=.3f;     // Metres round the berth where the surf is down to this share. It is back in full after as many metres again.
 
         // Every row of a region. Takes up to a second for the largest one, so ask for it off the main thread.
@@ -45,7 +45,17 @@ namespace Minnow
             {
                 var land=water switch{BellWater=>BellWater.Land,IceStrait=>IceStrait.Land,SoundingMap=>SoundingWater.Land,ChartedWater map=>map.Land,_=>Array.Empty<V[]>()};
                 foreach(var shore in land)Trace(shore,true);
-                if(water is IceStrait)foreach(var b in IceStrait.Bergs)Ring(b.Point,b.Radius);
+                if(water is IceStrait)
+                    for(int i=0;i<IceStrait.Bergs.Length;i++)
+                    {
+                        var b=IceStrait.Bergs[i];int from=rows.Count; // from: this berg's first row.
+                        Ring(b.Point,b.Radius);
+                        for(int k=from;k<rows.Count;k++)     // From the charted circle in to the ice.
+                        {
+                            var r=rows[k];V way=(r.At-b.Point)/b.Radius;
+                            rows[k]=new Row(b.Point+way*IceStrait.BergReach(i,way),r.Out,r.Along,r.Strength,r.First);
+                        }
+                    }
                 else if(water is ChartedWater chart && !(water is SoundingMap))foreach(var s in chart.Stacks)Ring(s.Point,s.Radius); // The Sounding's are harbor piles.
             }
             return rows;
