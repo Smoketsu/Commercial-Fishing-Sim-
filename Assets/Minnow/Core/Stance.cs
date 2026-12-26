@@ -88,7 +88,7 @@ namespace Minnow
         // The body turns away from a standing boot. Once the leg can't twist any further, the boot goes along a moment later.
         void Turn(ref Foot f,float dt)
         {
-            f.Late-=CopySign(Past(f)*(1-Exp(-Catch*dt)),f.Late);
+            f.Late-=Math.Sign(f.Late)*Past(f)*(1-Exp(-Catch*dt));
             f.Late=Math.Clamp(f.Late+turned,-limit-Give,limit+Give);
         }
         // Finds out whether they are on a stair, and which way their boots point there. Every stair runs fore and aft.
