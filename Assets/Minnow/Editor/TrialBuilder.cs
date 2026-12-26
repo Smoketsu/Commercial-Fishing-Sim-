@@ -142,7 +142,8 @@ namespace Minnow.Editor
         {
             var settings=hd.currentPlatformRenderPipelineSettings;
             var size=settings.dynamicResolutionSettings;   // Lets a player draw the 3D picture smaller than the screen, see SeaTrial.Graphics.
-            if (settings.supportWater && settings.supportWaterDecals && settings.supportWaterExclusion &&
+            bool mirrors=settings.supportSSR && settings.supportSSRTransparent && settings.supportTransparentDepthPrepass; // Boats, cliffs and piers mirrored in the sea.
+            if (mirrors && settings.supportWater && settings.supportWaterDecals && settings.supportWaterExclusion &&
                 size.enabled && !size.forceResolution && size.minPercentage<=50 && size.maxPercentage>=100) return;
             size.enabled=true;size.forceResolution=false;
             size.dynResType=DynamicResolutionType.Software;                 // Works on every graphics card.
@@ -152,6 +153,7 @@ namespace Minnow.Editor
             settings.supportWaterExclusion=true; // Hides the sea inside the Heron's hold.
             settings.supportWaterDecals=true;
             settings.supportWater=true;
+            settings.supportSSR=settings.supportSSRTransparent=settings.supportTransparentDepthPrepass=true; // Only High draws them, see SeaTrial.Graphics.
             hd.currentPlatformRenderPipelineSettings=settings;
             EditorUtility.SetDirty(hd);
         }
@@ -271,6 +273,8 @@ namespace Minnow.Editor
             fx.overlay=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/SailingFoam.shader");
             fx.deformer=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/SailingRidge.shader");
             if(!fx.overlay)throw new InvalidOperationException("Missing SailingFoam.shader");
+            sea.surf=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Minnow/Runtime/Surf.shader");
+            if(!sea.surf)throw new InvalidOperationException("Missing Surf.shader");
             if(!fx.deformer)Debug.LogWarning("Using surface-only bow waves");
             Debug.Log($"Minnow Water {GraphicsSettings.currentRenderPipeline.name} / {QualitySettings.names[QualitySettings.GetQualityLevel()]} / {((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline).currentPlatformRenderPipelineSettings.waterScriptInteractionsMode}");
             var volume=sea.sky=sea.gameObject.AddComponent<Volume>();
@@ -288,6 +292,12 @@ namespace Minnow.Editor
             exposure.mode.Override(ExposureMode.Fixed);exposure.fixedExposure.Override(12.6f);
             var fog=Component<Fog>(profile);
             fog.enabled.Override(true);fog.meanFreePath.Override(2100);
+            // The sea mirrors what the camera sees. HDRP leaves out everything duller than .9, which would be most of this sea: Ocean gives it .95 near by and .81 far off.
+            var mirror=Component<ScreenSpaceReflection>(profile);
+            mirror.SetAllOverridesTo(true);                    // The next two can't be marked one by one.
+            mirror.enabled.Override(true);mirror.enabledTransparent.Override(true);
+            mirror.screenFadeDistance.Override(.5f);           // Share of each half of the picture over which mirrors fade toward its edge. HDRP's .1 left an upright line beside bright snow.
+            mirror.minSmoothness=.78f;mirror.smoothnessFadeStart=.88f; // No mirror below the first, a full one above the second.
             foreach (var item in profile.components) EditorUtility.SetDirty(item);
             var light=sea.sun=new GameObject("Sun").AddComponent<Light>();
             light.type=LightType.Directional;

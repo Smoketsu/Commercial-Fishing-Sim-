@@ -36,7 +36,11 @@ namespace Minnow
             new Shore(new V(-13.91f,0,-96),2.59f,17)};
         public static bool Open(V p,bool quay,float pad=.3f)
         {
-            if(Region.Coast!=null)return Region.Coast(p)>=pad;
+            return Region.Coast!=null?Region.Coast(p)>=pad:Home(p,quay,pad);
+        }
+        // The same for Gull Inlet, whichever region the game is in.
+        internal static bool Home(V p,bool quay,float pad)
+        {
             for(int i=0;i<Land.Length-(quay?0:1);i++)if(Land[i].Gap(p)<pad)return false;
             return !InletMainland.Contains(p,pad);
         }

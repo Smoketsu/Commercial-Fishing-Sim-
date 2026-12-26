@@ -14,6 +14,7 @@ namespace Minnow
         ShelfView shelf;               // The White Shelf's coast, kept the same way.
         SoundingView sounding;          // The Sounding's coast, kept the same way.
         float sight;                    // How far the camera sees in every other region, metres. 0 until The Sounding is first shown.
+        SurfView surfView;              // White water along that coast. Built at the first frame.
         RegionId coastOf;               // Region that coast was built for. Gull Inlet when there is none.
         float coastRetry;               // Unscaled game time before which the next coast is not tried again, seconds. 0 unless building one failed.
         // Where the boat is. Between trips every company lies in Gull Inlet, whose quay has the shops. b: the company.
