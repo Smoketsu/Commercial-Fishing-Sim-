@@ -30,33 +30,39 @@ namespace Minnow
         const int Steps=10;                                      // Steps in a full reach.
 
         // Where the host holds it. It is what collisions, a drop and a throw go by.
-        public static V Hand(Sailor s,int cargo)
+        public static V Hand(Sailor s,int cargo)=>
+            Reach(s.Pos+V.UnitY*Height(s),Motor.Wish(new Command{Yaw=s.Yaw,Z=1}),cargo,out _);
+        static float Height(Sailor s)=>s.Duck==1 ? .57f : 1.05f; // Of its middle above their feet, metres.
+        // As far as it can go from a point before it meets something. from: its middle there, deck metres. way: level, length 1. steps: how many it took.
+        static V Reach(V from,V way,int cargo,out int steps)
         {
-            V direction=Motor.Wish(new Command{Yaw=s.Yaw,Z=1});
-            V result=s.Pos+V.UnitY*(s.Duck==1 ? .57f : 1.05f);
             // Shorten reach when facing a wall. Never place the box on the far side.
-            return result+direction*Stride*Reach(result,direction,cargo);
-        }
-        // How many steps it can go from a point before it meets something. from: its middle there, deck metres. way: level, length 1.
-        static int Reach(V from,V way,int cargo)
-        {
-            int i=0;
-            while(i<Steps && !Solid(from+way*Stride*(i+1),cargo))i++;
-            return i;
+            for(steps=0;steps<Steps;steps++)
+            {
+                V p=from+way*Stride;
+                if (Solid(p,cargo)) break;
+                from=p;
+            }
+            return from;
         }
         // Where it is drawn in somebody's hands. Hand pulls it into the body and head of whoever stands close to something. Here they
         // hold it out over a rail or another low thing instead, and in front of anything taller they hug it below the chin.
-        // shoulder: how high this body's shoulders are, metres above its feet.
+        // shoulder: how high this body's shoulders are, metres above its feet. lift: how far it is raised over a rail, metres.
         // shortcut: up to .24 m of it is inside a tall wall they press against, until people keep their distance while they carry.
-        public static V Rest(Sailor s,int cargo,float shoulder)
+        public static V Rest(Sailor s,int cargo,float shoulder,out float lift)
         {
-            V way=Motor.Wish(new Command{Yaw=s.Yaw,Z=1}),held=Hand(s,cargo),near=s.Pos;
-            near.Y=held.Y;
-            int reach=Reach(near,way,cargo);
+            V way=Motor.Wish(new Command{Yaw=s.Yaw,Z=1}),near=s.Pos+V.UnitY*Height(s);
+            V held=Reach(near,way,cargo,out int reach);          // The same as Hand.
+            lift=0;
             if(reach==Steps)return held;
-            for(float lift=.05f;lift<High+.01f;lift+=.05f)
-                if(Reach(near+V.UnitY*lift,way,cargo)==Steps)return near+V.UnitY*lift+way*Stride*Steps;
-            return new V(near.X,MathF.Min(held.Y,s.Pos.Y+shoulder-HalfHeight),near.Z)+way*MathF.Max(Close,Stride*reach);
+            for(int i=1;i<=5;i++)
+            {
+                lift=High*i/5;
+                V over=Reach(near+V.UnitY*lift,way,cargo,out int steps);
+                if(steps==Steps)return over;
+            }
+            lift=0;
+            return new V(near.X,MathF.Min(near.Y,s.Pos.Y+shoulder-HalfHeight),near.Z)+way*MathF.Max(Close,Stride*reach);
         }
 
         public bool CanTake(Sailor s,int cargo,Ring ring)

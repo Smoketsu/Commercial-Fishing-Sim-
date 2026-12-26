@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteRest,ToteThrow,
+        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteRest,ToteDrawn,ToteThrow,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             CrewReach,CrewLooks,CrewBodies,CrewFeet,CrewStops,CrewStairs,CrewTurns,CrewRenew,GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,SlapRules,SlapInPort,SlapUnderRoof,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
@@ -333,7 +333,7 @@ namespace Minnow
                 {
                     var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,0,z),Yaw=yaw};
                     if(!Deck.Supported(s.Pos) || Deck.Blocked(s.Pos,1.78f,0))continue;
-                    V hand=Tote.Hand(s,0),rest=Tote.Rest(s,0,.849f),way=Motor.Wish(new Command{Yaw=yaw,Z=1}); // .849: the round body's shoulders, metres.
+                    V hand=Tote.Hand(s,0),rest=Tote.Rest(s,0,.849f,out _),way=Motor.Wish(new Command{Yaw=yaw,Z=1}); // .849: the round body's shoulders, metres.
                     float far=V.Dot(hand-s.Pos,way),ahead=V.Dot(rest-s.Pos,way),top=rest.Y+Tote.HalfHeight; // Metres ahead of the feet, then the height of its rim.
                     if(far>.73f){Check(rest==hand,"Moved in the open");continue;}
                     Check(ahead>.73f || ahead>.23f && top<.85f,"Tote in the head");
@@ -342,6 +342,74 @@ namespace Minnow
                 Check(over>20 && hugged>20,"Rail or wall missing");
             }
             Deck.Use(Boat.TinMinnow);
+        }
+        // The drawn tote does not jump when it is taken, let go or lands, and nothing is left of an earlier carry or voyage.
+        static void ToteDrawn()
+        {
+            Deck.Use(Boat.TinMinnow);
+            const float dt=1/60f;
+            static float Angle(Quaternion a,Quaternion b)=>2*MathF.Acos(MathF.Min(1,MathF.Abs(Quaternion.Dot(a,b))))*57.29578f; // Degrees between them.
+            // Heading 90 and heeled 20 degrees. t: seconds, in which she turns 20 degrees each.
+            static Frame Sail(float t)=>new Frame(new V(40,1,-7),Quaternion.CreateFromAxisAngle(V.UnitY,(90+20*t)/57.29578f)*Quaternion.CreateFromAxisAngle(V.UnitZ,.35f),V.Zero,V.Zero,new V(40,1,-7));
+            // Somebody pressed against something tall, and somebody in the open.
+            Sailor hug=default,open=default;
+            for(float x=-2;x<2;x+=.1f)
+            for(float z=-5;z<5;z+=.1f)
+            for(int yaw=0;yaw<360;yaw+=90)
+            {
+                var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,0,z),Yaw=yaw};
+                if(!Deck.Supported(s.Pos) || Deck.Blocked(s.Pos,1.78f,0))continue;
+                float far=V.Distance(Tote.Hand(s,0),s.Pos+V.UnitY*1.05f);
+                if(far>.73f){if(yaw==90)open=s;}
+                else if(far<.01f && Tote.Rest(s,0,.849f,out float up).Y<.7f && up==0)hug=s;
+            }
+            Check(hug.Id!=0 && open.Id!=0,"No wall or no open deck");
+            open.Id=2;
+            Tote Held(Sailor s,int revision)=>new Tote{Mode=ToteMode.Held,Owner=s.Id,Revision=revision,Point=Tote.Hand(s,0)};
+
+            var look=new ToteLook();
+            look.Step(Tote.Initial,Sail(0),default,true,1.127f,0,1,dt);
+            Check(V.Distance(look.Middle,Sail(0).World(Tote.Home))<.001f && Angle(look.Turn,Sail(0).Rotation)<.1f,"Tote at home");
+            // Taken at a wall: out of the head from the first frame.
+            look.Step(Held(hug,2),Sail(0),hug,true,.849f,0,1,dt);
+            Check(V.Distance(look.Middle,Sail(0).World(Tote.Rest(hug,0,.849f,out _)))<.001f,"Pickup in the head");
+            // Somebody else has it after missed updates, even in the same place: nothing is left of the first carry.
+            look.Step(Held(open,4),Sail(0),open,true,1.127f,0,1,dt);
+            Check(V.Distance(look.Middle,Sail(0).World(Tote.Hand(open,0)))<.001f,"Offset of another carrier");
+            // A quick turn eases, and so does a crouch, with the palms staying where they are on it.
+            var low=open;low.Duck=1;
+            var palm=look.Palm;var before=look.Middle;
+            look.Step(Held(low,4),Sail(0),low,true,1.127f,0,1,dt);
+            Check(V.Distance(look.Middle,before)<2.5f*dt+.001f && V.Distance(look.Palm,palm)<.001f,"Jump on a crouch");
+            // Their own view shows it where the host has it.
+            look.Step(Held(hug,6),Sail(0),hug,false,.849f,0,1,dt);
+            Check(V.Distance(look.Middle,Sail(0).World(Tote.Hand(hug,0)))<.001f,"Own view");
+
+            // Let go at the wall while she turns: neither its place nor its turn jumps, in the air or on landing.
+            look.Step(Held(hug,8),Sail(0),hug,true,.849f,0,1,dt);
+            var box=Held(hug,8);
+            box.Release(Sail(0),V.Zero);
+            bool landed=false;
+            for(int i=1;i<240;i++)
+            {
+                Frame old=Sail((i-1)*dt),now=Sail(i*dt);
+                if(i%2==0)box.Step(old,now,sea,0);
+                V was=look.Middle;var turn=look.Turn;
+                look.Step(box,now,default,true,1.127f,0,1,dt);
+                Check(Angle(look.Turn,turn)<=360*dt+.5f && V.Distance(look.Middle,was)<.3f,"Jump after it is let go");
+                landed|=box.Mode==ToteMode.Deck;
+            }
+            Check(landed && V.Distance(look.Middle,box.World(Sail(239*dt)))<.001f && Angle(look.Turn,Sail(239*dt).Rotation)<.1f,"Tote at rest");
+
+            // Put back home, and a new voyage: at once, not from where the hands had it.
+            foreach(bool voyage in new[]{false,true})
+            {
+                look.Step(Held(hug,20),Sail(0),hug,true,.849f,0,1,dt);
+                var home=Tote.Initial;home.Revision=21;
+                if(voyage)home.Point+=V.UnitZ*.2f;
+                look.Step(home,Sail(0),default,true,1.127f,0,voyage?2:1,dt);
+                Check(V.Distance(look.Middle,Sail(0).World(home.Point))<.001f && Angle(look.Turn,Sail(0).Rotation)<.1f,"Offset kept after a reset");
+            }
         }
         static void ToteMotion()
         {
