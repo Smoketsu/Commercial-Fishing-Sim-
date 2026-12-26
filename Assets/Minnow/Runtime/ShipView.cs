@@ -637,7 +637,7 @@ namespace Minnow
             line.gameObject.SetActive(false);
             ring.SetPositionAndRotation(hull.TransformPoint(Deck.Rack.U()),Quaternion.identity);
         }
-        public void Show(Snapshot world,ulong me,bool showSelf,Sailor self,float gone)
+        public void Show(Snapshot world,ulong me,bool showSelf,Sailor self,float gone=1)
         {
             var frame=world.Hull;
             hull.SetPositionAndRotation(frame.Origin.U(),frame.Rotation.U());

@@ -534,7 +534,7 @@ namespace Minnow
                     }
                     was=drawn;old=then;
                 }
-string when=$"own {own}, speed {speed}, player {s.Id}, turn {turn}, pitch {pitch}, before {early}, lost {lost}";
+                string when=$"own {own}, speed {speed}, player {s.Id}, turn {turn}, pitch {pitch}, before {early}, lost {lost}";
                 Check(seen>0 && step<oldStep+.01f,"Jumps farther than in version 31, "+when);
                 Check(land<.001f,"Not in its place when it is down, "+when);
                 Check(pitch!=0 || over<.001f,"Drawn past the hands after a turn, "+when);
