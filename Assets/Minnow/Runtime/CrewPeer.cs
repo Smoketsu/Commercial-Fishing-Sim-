@@ -48,8 +48,7 @@ namespace Minnow
             Catch(a.Fishing.A,ref b.Fishing.A); Catch(a.Fishing.B,ref b.Fishing.B);
             Catch(a.Fishing.C,ref b.Fishing.C); Catch(a.Fishing.D,ref b.Fishing.D);
             Catch(a.Fishing.E,ref b.Fishing.E); Catch(a.Fishing.F,ref b.Fishing.F);
-            if (a.Box.Revision==b.Box.Revision)
-                b.Box.Point=V.Lerp(a.Box.Point,b.Box.Point,t);
+            b.Box=Tote.Blend(a.Box,b.Box,b.Hull,h,t);
             if (a.Line.State==b.Line.State) b.Line.Point=V.Lerp(a.Line.Point,b.Line.Point,t);
             return b;
         }

@@ -10,7 +10,7 @@ namespace Minnow
     public sealed class ToteLook
     {
         const float Speed=2.5f, Spin=360;                        // How fast it eases to a new place, m/s, and to a new turn, degrees a second.
-        const float Far=1.5f;                                    // Metres. Farther than this from where it was drawn, updates were missed, and it does not glide there.
+        const float Far=1.5f;                                    // Metres. If it is let go farther than this from where it was drawn, it does not glide there.
 
         public V Middle {get;private set;}                       // Its middle, world metres.
         public Q Turn {get;private set;}=Q.Identity;             // How it is turned, in the world.
@@ -19,11 +19,13 @@ namespace Minnow
         bool known;                                              // The fields below are from the last frame. False: nothing eases in the next one.
         ulong owner;                                             // Player who carried it, or 0.
         int revision,epoch;                                      // Tote.Revision and the voyage.
+        ToteMode mode;                                           // What it did.
         bool body;                                               // Their body was in the picture.
         Pair held;                                               // From their feet to its middle, metres up and forward.
         float lift;                                              // How much higher than usual they hold it, over a rail, metres.
         V local;                                                 // Its middle, deck metres.
         V slip;                                                  // From where the host has it to where it is drawn once it is let go, world metres.
+        float high;                                              // How high the host had it since it was let go, world metres.
 
         // Forgets the last frame, so that the next one starts fresh.
         public void Clear()=>known=false;
@@ -35,9 +37,20 @@ namespace Minnow
             bool fresh=!known || voyage!=epoch;
             bool carried=box.Mode==ToteMode.Held && s.Id!=0 && s.Id==box.Owner;
             if(carried)Carry(box,hull,s,seen,shoulder,cargo,fresh || owner!=box.Owner || revision!=box.Revision || body!=seen,dt);
-            else Loose(box,hull,fresh || revision!=box.Revision && box.Mode==ToteMode.Deck && V.Distance(box.Point,Tote.Home)<.001f,dt); // Back home: it was put there, not dropped.
+            else Loose(box,hull,fresh || !Follows(box),dt);
             local=hull.Local(Middle);
-            owner=carried ? box.Owner:0;revision=box.Revision;epoch=voyage;body=seen;known=true;
+            owner=carried ? box.Owner:0;revision=box.Revision;mode=box.Mode;epoch=voyage;body=seen;known=true;
+        }
+
+        // Whether what it does now, box, can come straight from what it did in the last frame. If not, updates were missed or it was put back home.
+        bool Follows(in Tote box)
+        {
+            int step=box.Revision-revision;                      // Every change of mode adds 1.
+            if(step==0)return true;
+            if(mode==ToteMode.Held)return step==(box.Mode==ToteMode.Flight ? 1:2); // Let go, or let go and already down.
+            if(mode==ToteMode.Deck)return step==1 && box.Mode==ToteMode.Flight;    // It slid off an edge.
+            // It landed. One that is exactly at home was put there.
+            return mode==ToteMode.Flight && step==1 && (box.Mode!=ToteMode.Deck || V.Distance(box.Point,Tote.Home)>.001f);
         }
 
         // In somebody's hands. fresh: they have just taken it.
@@ -66,7 +79,9 @@ namespace Minnow
             var lies=box.Mode!=ToteMode.Floating ? hull.Rotation:fresh ? Q.Identity:Q.CreateFromAxisAngle(V.UnitY,MathF.Atan2(ahead.X,ahead.Z));
             if(!fresh && owner!=0)slip=hull.World(local)-at;     // Just let go. It eases from where the hands had it.
             if(fresh || slip.Length()>Far)slip=V.Zero;
-            slip-=slip*Math.Min(1,Speed*dt/Math.Max(slip.Length(),.0001f));
+            V less=slip*Math.Min(1,Speed*dt/Math.Max(slip.Length(),.0001f)); // How much of it goes in this frame.
+            if(box.Mode==ToteMode.Flight && slip.Y<0)less.Y=Math.Max(less.Y,mode==ToteMode.Flight ? Math.Min(0,at.Y-high):0); // Held low and let go, it waits there for the falling one instead of rising to it.
+            slip-=less;high=at.Y;
             Middle=at+slip;
             float angle=2*MathF.Acos(Math.Min(1,MathF.Abs(Q.Dot(Turn,lies))))*180/MathF.PI; // Between the two, degrees.
             Turn=fresh || angle<=Spin*dt ? lies:Q.Normalize(Q.Slerp(Turn,lies,Spin*dt/angle));

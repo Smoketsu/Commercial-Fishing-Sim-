@@ -376,7 +376,7 @@ namespace Minnow
             // Somebody else has it after missed updates, even in the same place: nothing is left of the first carry.
             look.Step(Held(open,4),Sail(0),open,true,1.127f,0,1,dt);
             Check(V.Distance(look.Middle,Sail(0).World(Tote.Hand(open,0)))<.001f,"Offset of another carrier");
-            // A quick turn eases, and so does a crouch, with the palms staying where they are on it.
+            // A crouch eases, with the palms staying where they are on it.
             var low=open;low.Duck=1;
             var palm=look.Palm;var before=look.Middle;
             look.Step(Held(low,4),Sail(0),low,true,1.127f,0,1,dt);
@@ -385,21 +385,58 @@ namespace Minnow
             look.Step(Held(hug,6),Sail(0),hug,false,.849f,0,1,dt);
             Check(V.Distance(look.Middle,Sail(0).World(Tote.Hand(hug,0)))<.001f,"Own view");
 
-            // Let go at the wall while she turns: neither its place nor its turn jumps, in the air or on landing.
-            look.Step(Held(hug,8),Sail(0),hug,true,.849f,0,1,dt);
-            var box=Held(hug,8);
-            box.Release(Sail(0),V.Zero);
-            bool landed=false;
-            for(int i=1;i<240;i++)
+            // A quick turn from the open to the wall eases too.
+            var turned=hug;turned.Id=2;
+            look.Step(Held(open,5),Sail(0),open,true,.849f,0,1,dt);
+            var reach=look.Middle-Sail(0).World(open.Pos);        // From the feet, where the reach was still full.
+            look.Step(Held(turned,5),Sail(0),turned,true,.849f,0,1,dt);
+            Check(MathF.Abs((look.Middle-Sail(0).World(turned.Pos)).Length()-reach.Length())<2.5f*dt+.001f,"Jump on a quick turn");
+
+            // Let go on a boat that sails at 7.2 m/s, heeled and turning. The host steps every Motor.Dt and sends every few steps.
+            // The picture blends two updates at 60 frames a second, as the game does.
+            Frame Way(float t){var f=Sail(t);var at=f.Origin+new V(7.2f*t,0,0);return new Frame(at,f.Rotation,new V(7.2f,0,0),new V(0,20/57.29578f,0),at);}
+            foreach(int gap in new[]{2,5})                       // Steps between updates: 40 and 100 ms.
+            foreach(var (s,thrown) in new[]{(open,false),(hug,false),(open,true)})
             {
-                Frame old=Sail((i-1)*dt),now=Sail(i*dt);
-                if(i%2==0)box.Step(old,now,sea,0);
-                V was=look.Middle;var turn=look.Turn;
-                look.Step(box,now,default,true,1.127f,0,1,dt);
-                Check(Angle(look.Turn,turn)<=360*dt+.5f && V.Distance(look.Middle,was)<.3f,"Jump after it is let go");
-                landed|=box.Mode==ToteMode.Deck;
+                float tall=s.Id==1 ? .849f:1.127f;
+                var box=Held(s,8);
+                look.Step(box,Way(0),s,true,tall,0,1,dt);
+                V start=look.Middle-Way(0).Origin;               // Where the hands had it.
+                var (a,aHull)=(box,Way(0));
+                box.Release(Way(0),thrown ? new V(0,3,0):V.Zero);
+                float time=0;bool landed=false;
+                for(int tick=0;tick<100;tick+=gap)
+                {
+                    for(int i=0;i<gap;i++)box.Step(Way((tick+i)*Motor.Dt),Way((tick+i+1)*Motor.Dt),sea,0);
+                    var bHull=Way((tick+gap)*Motor.Dt);
+                    for(;time<(tick+gap)*Motor.Dt;time+=dt)
+                    {
+                        float t=time/(gap*Motor.Dt)-tick/gap;    // From one update to the next.
+                        var hull=new Frame(V.Lerp(aHull.Origin,bHull.Origin,t),Quaternion.Slerp(aHull.Rotation,bHull.Rotation,t),V.Zero,V.Zero,V.Zero);
+                        V was=look.Middle-Way(time-dt).Origin;var turn=look.Turn;
+                        var shown=Tote.Blend(a,box,hull,bHull,t);
+                        look.Step(shown,hull,default,true,1.127f,0,1,dt);
+                        V now=look.Middle-hull.Origin;
+                        Check(Angle(look.Turn,turn)<=360*dt+.5f,"Turn jumps after it is let go");
+                        if(!thrown && shown.Mode==ToteMode.Flight)
+                        {
+                            Check(now.Y<start.Y+.02f,"A dropped tote rises");
+                            V due=V.Transform(start,Quaternion.CreateFromAxisAngle(V.UnitY,20*time/57.29578f)); // The same place on the turning boat.
+                            if(s.Id==2)Check(new Vector2(now.X-due.X,now.Z-due.Z).Length()<.05f,"A dropped tote lags behind the boat");
+                        }
+                        if(shown.Mode==ToteMode.Flight && time>0)Check(V.Distance(now,was)<.15f,"Jump after it is let go"); // Landing, the host's own place skips what it fell since the last update.
+                        landed|=shown.Mode==ToteMode.Deck;
+                    }
+                    (a,aHull)=(box,bHull);
+                }
+                Check(landed && Angle(look.Turn,Way(time-dt).Rotation)<.5f,"Tote at rest");
             }
-            Check(landed && V.Distance(look.Middle,box.World(Sail(239*dt)))<.001f && Angle(look.Turn,Sail(239*dt).Rotation)<.1f,"Tote at rest");
+
+            // After missed updates somebody else has thrown it, less than 1.5 m away: nothing is left of the earlier hands.
+            look.Step(Held(hug,20),Sail(0),hug,true,.849f,0,1,dt);
+            var other=new Tote{Mode=ToteMode.Flight,Revision=24,Point=Sail(0).World(hug.Pos+new V(0,1.6f,0)),Velocity=V.UnitY};
+            look.Step(other,Sail(0),default,true,1.127f,0,1,dt);
+            Check(V.Distance(look.Middle,other.Point)<.001f && Angle(look.Turn,Sail(0).Rotation)<.1f,"Thrown out of earlier hands");
 
             // Put back home, and a new voyage: at once, not from where the hands had it.
             foreach(bool voyage in new[]{false,true})

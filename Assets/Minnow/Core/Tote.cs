@@ -19,6 +19,15 @@ namespace Minnow
         public bool OnHull => Mode==ToteMode.Deck || Mode==ToteMode.Held;
         public V World(Frame f) => OnHull ? f.World(Point) : Point;
 
+        // The tote between two updates, a and b. hull: the boat as drawn between them. later: the boat of b. t: how far from a to b, 0 to 1.
+        public static Tote Blend(Tote a,Tote b,Frame hull,Frame later,float t)
+        {
+            if (a.Revision==b.Revision) b.Point=V.Lerp(a.Point,b.Point,t);
+            // Just let go. Its place is in the world of b, where the boat has already moved on, so it goes to the same place on the drawn boat.
+            else if (a.OnHull && !b.OnHull) b.Point=hull.World(later.Local(b.Point));
+            return b;
+        }
+
         public void Restore()
         {
             int next=Revision+1;
