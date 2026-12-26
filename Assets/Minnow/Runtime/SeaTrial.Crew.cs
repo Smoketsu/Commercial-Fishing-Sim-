@@ -50,7 +50,7 @@ namespace Minnow
 
         public void CrewRequest(ulong sender,CrewAction action,ulong target,int actorVersion,int targetVersion,int gesture)
         {
-            if (net.IsServer && Sailing) sim.Interact(sender,action,target,actorVersion,targetVersion,gesture,vessel.Pose);
+            if (net.IsServer && Sailing) sim.Interact(sender,action,target,actorVersion,targetVersion,gesture,previous);
         }
 
         Sailor Focus(Sailor self,bool shove=false)

@@ -20,6 +20,7 @@ namespace Minnow
         public Tote Box=Tote.Initial;
         Frame lastHull=new Frame(V.Zero,System.Numerics.Quaternion.Identity,V.Zero,V.Zero,V.Zero);
 
+        // hull: the boat of the last Tick, where the crew stand now and where the next Tick starts from.
         public bool HandleTote(ulong id,ToteAction action,int revision,Frame hull)
         {
             int i=Find(id);
@@ -292,7 +293,7 @@ namespace Minnow
                         Box.Velocity=(s.Pos-before)/Motor.Dt;
                         Box.Point=Tote.Hand(s,Cargo);
                     }
-                    else Box.Release(f,V.Zero);
+                    else Box.Release(old,V.Zero); // From old, like everybody's feet: Box.Step below takes it from there to f.
                 }
                 if (s.Id==thrower && Line.State!=RingMode.Flying && input.Seq>0 && !input.Has(Buttons.Reel)) thrower=0; // Seq 0: no packet came, which isn't letting go.
                 if (s.Id!=thrower && !carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
