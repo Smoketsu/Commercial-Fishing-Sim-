@@ -637,7 +637,7 @@ namespace Minnow
             line.gameObject.SetActive(false);
             ring.SetPositionAndRotation(hull.TransformPoint(Deck.Rack.U()),Quaternion.identity);
         }
-        public void Show(Snapshot world,ulong me,bool showSelf,Sailor self)
+        public void Show(Snapshot world,ulong me,bool showSelf,Sailor self,float gone)
         {
             var frame=world.Hull;
             hull.SetPositionAndRotation(frame.Origin.U(),frame.Rotation.U());
@@ -664,7 +664,7 @@ namespace Minnow
                 for(int i=0;i<6 && box.Mode==ToteMode.Held;i++)if(box.Owner!=0 && world.At(i).Id==box.Owner)bearer=i;
                 var s=bearer<0 ? default:box.Owner==me ? self:world.At(bearer);
                 var figure=bearer<0 ? null:Figure(bearer);
-                toteLook.Step(box,frame,s,box.Owner!=me || showSelf,figure ? figure.Shoulder:1.127f,world.Cargo,world.Epoch,Time.deltaTime); // 1.127: the middle body's shoulders, metres.
+                toteLook.Step(box,frame,s,box.Owner!=me || showSelf,figure ? figure.Shoulder:1.127f,world.Cargo,world.Epoch,gone,Time.deltaTime); // 1.127: the middle body's shoulders, metres.
                 if(bearer>=0)Press(bearer,toteLook.Middle.U(),toteLook.Turn.U(),toteLook.Palm.U());
                 tote.SetPositionAndRotation(toteLook.Middle.U(),toteLook.Turn.U());
             }
