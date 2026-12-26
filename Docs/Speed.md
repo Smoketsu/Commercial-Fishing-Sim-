@@ -108,12 +108,22 @@ A recording of the first hosting, 630 ms with Unity's profiler on, showed what w
 | The test menu's lettering | 74 ms |
 | Reading one figure's shape from the disk as it is first drawn | 58 ms |
 
-The first two now happen while the menu is up, in `Runtime/SeaTrial.Ahead.cs`: the pictures in the background, the code for about 4 ms of each frame, and never during a trip. It has not been measured in Unity yet. The other two are left as they were. Someone who hosts within the first seconds still waits for what is not ready.
+The first two now happen while the menu is up, in `Runtime/SeaTrial.Ahead.cs`: the pictures in the background, the code for about 4 ms of each frame, and never during a trip. The other two are left as they were. Someone who hosts within the first seconds still waits for what is not ready.
+
+On the home PC, test player started afresh each time, longest frame when hosting, one run each:
+
+| Version | After 10 s in the menu | After 30 s |
+| --- | --- | --- |
+| 28 | 532 or 461 ms | not measured |
+| 29 | 324 ms | 294 ms |
+
+The host call itself takes another 119 to 155 ms in the frame before. Everything is ready 8 to 9 s after the scene opens, and no method fails to compile. Until then the menu runs at 60 frames a second with small hitches: on High 26 frames above 33 ms, the longest 100 ms, and on Low about 10, the longest 50 ms.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `AheadSlice` | `Runtime/SeaTrial.Ahead.cs` | Longest to compile in one frame, 0.004 s. One big method can take longer |
 | `deskKept` | same | The desk's pictures and lettering that are loaded. Unity would drop them if nothing held them |
+| `failed` | same | How many methods could not be compiled. The test wants 0 |
 | `compiled` | same | True once all the code is compiled. It stays so until the program ends |
 | `Fonts` | `Runtime/PaperLook.cs` | Names of the desk's lettering |
 
