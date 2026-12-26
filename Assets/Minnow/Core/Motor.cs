@@ -70,6 +70,8 @@ namespace Minnow
     public static class Motor
     {
         public const float Dt = .02f;
+        // Where to look for room when rounding has put something just inside a fitting: up, to the sides, then the corners.
+        public static readonly V[] Out={V.UnitY,V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ,new V(1,0,1),new V(1,0,-1),new V(-1,0,1),new V(-1,0,-1)};
         public const int ClimbTicks=88; // 1.76 seconds for both manual and ring-assisted boarding.
         public static V Wish(Command input)
         {
@@ -182,7 +184,7 @@ namespace Minnow
             V step = (to-from)/steps;
             const float skin=.002f; // Metres. Rounding between world and deck can put feet that touch something just inside it, where no way is open. This frees them.
             if (Obstructed(from,s.Height,cargo,rig))
-                foreach(var way in new[]{V.UnitY,V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ,new V(1,0,1),new V(1,0,-1),new V(-1,0,1),new V(-1,0,-1)})
+                foreach(var way in Out)
                     if (!Obstructed(from+way*skin,s.Height,cargo,rig)) {from+=way*skin;break;}
             V p = from;
             for (int i=0;i<steps;i++)

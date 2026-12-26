@@ -10,7 +10,7 @@ namespace Minnow
     public sealed class ToteLook
     {
         const float Speed=2.5f, Spin=360;                        // How fast it eases to a new place, m/s, and to a new turn, degrees a second.
-        const float Throw=.5f;                                   // Let go faster than this up from the boat, it was thrown up, m/s. A dropped one that bumps into something at once goes up slower.
+        const float Throw=.5f,Climb=.1f;                         // For up: how fast it goes up from the boat, m/s, and how far it already is above the hands, metres.
         const float Far=1.5f;                                    // Metres. If it is let go farther than this from where it was drawn, it does not glide there.
 
         public V Middle {get;private set;}                       // Its middle, world metres.
@@ -27,7 +27,7 @@ namespace Minnow
         V local;                                                 // Its middle, deck metres.
         V from;                                                  // Where the host, or this player for their own, last had it on the boat, and then where it was in the last frame on the way from there. Deck metres.
         V slip;                                                  // From the way it flies to where it is drawn once it is let go, world metres.
-        bool up;                                                 // It was thrown up from the boat, when it was let go.
+        bool up;                                                 // It counts as thrown up. Decided once, by the host's tote when it is first seen in flight: it goes up faster than Throw, or goes up at all and is more than Climb above the hands.
         float high;                                              // Height that it eased to in the last frame, metres above the boat's origin.
 
         // Forgets the last frame, so that the next one starts fresh.
@@ -79,11 +79,30 @@ namespace Minnow
         void Loose(in Tote box,Frame hull,bool fresh,float left,float dt)
         {
             V at=box.World(hull);
-            // Let go between two updates: straight from the hands to where the later one has it on deck, and there in time for it. When it was let go and what it hit on the way isn't known.
+            float rise=box.Velocity.Y-hull.At(at).Y;             // How fast it goes up from the boat, m/s.
+            // Let go between two updates: straight to where the later one has it on deck, and there in time for it. When it was let go and what it hit on the way isn't known.
             V hands=at;                                          // Where the line starts in this frame.
+            bool climbed=false;                                  // It is already well above the hands that let it go.
             if(left>0)
             {
-                if(fresh)from=hull.Local(at);                    // It came from no hands on this screen.
+                V goal=hull.Local(at);
+                if(fresh)from=goal;                              // It came from no hands on this screen.
+                else if(owner!=0)
+                {
+                    // Just let go. The line starts where it can have been on its flight in this time, as near to the hands as that comes.
+                    // The rest is slip: they turned or walked on, and the host let it go elsewhere.
+                    var toDeck=Q.Conjugate(hull.Rotation);
+                    V fly=V.Transform(box.Velocity-hull.At(at),toDeck),down=V.Transform(-4.905f*V.UnitY,toDeck); // How fast it flies over the deck, m/s, and half of gravity, m/s2.
+                    V start=goal;                                // The nearest place so far, deck metres.
+                    for(int k=1;k<=64;k++)
+                    {
+                        float ago=(left+dt)*k/64;                // Seconds before goal.
+                        V place=goal-fly*ago+down*ago*ago;       // Where it was then.
+                        if(V.DistanceSquared(place,from)<V.DistanceSquared(start,from))start=place;
+                    }
+                    climbed=goal.Y-from.Y>Climb;
+                    from=start;
+                }
                 hands=hull.World(from);
                 at=hull.World(from=V.Lerp(from,hull.Local(at),dt/(left+dt))); // The frame's share of the time that was left before it.
             }
@@ -91,11 +110,10 @@ namespace Minnow
             var ahead=V.Transform(V.UnitZ,Turn);                 // The way it points now.
             // It turns to lie along the boat, in the air too. In the water it floats level and keeps its heading.
             var lies=box.Mode!=ToteMode.Floating ? hull.Rotation:fresh ? Q.Identity:Q.CreateFromAxisAngle(V.UnitY,MathF.Atan2(ahead.X,ahead.Z));
-            float rise=box.Velocity.Y-hull.At(at).Y;             // How fast it goes up from the boat, m/s.
-            if(!fresh && owner!=0){slip=hull.World(local)-hands;up=rise>Throw;} // Just let go. It eases from where the drawn hands had it.
+            if(!fresh && owner!=0){slip=hull.World(local)-hands;up=rise>Throw || climbed && rise>0;} // Just let go. It eases from where the drawn hands had it.
             if(fresh || box.Mode!=ToteMode.Flight || slip.Length()>Far)slip=V.Zero; // Once it is down, it is drawn where it is.
             V less=slip*Math.Min(1,Speed*dt/Math.Max(slip.Length(),.0001f)); // How much of it goes in this frame.
-            // Held low and dropped, it waits there for the falling one instead of rising to it, also when that one bumps into a wall and hops. Thrown up from the boat, it rises with it.
+            // Held low and dropped, it doesn't close the gap upward but waits for the falling one. If that one hops at a wall, it still moves up with it. Only one that was thrown up closes the gap on the way up.
             if(box.Mode==ToteMode.Flight && slip.Y<0 && !(up && rise>0))less.Y=Math.Max(less.Y,mode==ToteMode.Flight ? Math.Min(0,height-high):0);
             slip-=less;high=height;
             Middle=at+slip;

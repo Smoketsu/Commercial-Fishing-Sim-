@@ -192,8 +192,10 @@ namespace Minnow
             V end=hull.Local(Point+Velocity*Motor.Dt);
             int count=Math.Clamp((int)MathF.Ceiling(V.Distance(start,end)/.05f),1,128);
             V step=(end-start)/count;
-            const float skin=.002f; // Metres. Rounding between world and deck can put a tote that touches a top just inside it, where no way is open. This lifts it out.
-            if (Solid(start,cargo) && !Solid(start+V.UnitY*skin,cargo)) start.Y+=skin;
+            const float skin=.002f; // Metres. Rounding between world and deck can put a tote that touches something just inside it, where no way is open. This frees it.
+            if (Solid(start,cargo))
+                foreach(var way in Motor.Out)
+                    if (!Solid(start+way*skin,cargo)) {start+=way*skin;break;}
             V p=start;
             V rel=V.Transform(Velocity-hull.At(Point),System.Numerics.Quaternion.Conjugate(hull.Rotation));
             bool contact=false;
@@ -206,7 +208,8 @@ namespace Minnow
                 V y=p+step.Y*V.UnitY;
                 float rest=Deck.Floor(p)+HalfHeight; // Height of the tote's middle when it stands here.
                 // It also lands from a little below: over an open stairwell it lies on the deck plate, 3 cm low, and it can slide against a step.
-                if (step.Y<0 && y.Y<=rest && (p.Y>=rest-(Deck.Big?.05f:0) || rest!=HalfHeight && p.Y>rest-.7f) && Deck.Supported(p))
+                // Thrown up a stairway, its middle can come to just above the deck with the plate under it. Then it lies there too, instead of hanging in the plate.
+                if (step.Y<0 && y.Y<=rest && (p.Y>=rest-(Deck.Big?.05f:0) || rest!=HalfHeight && p.Y>rest-.7f || p.Y>=rest-HalfHeight && Solid(y,cargo)) && Deck.Supported(p))
                 {
                     Point=new V(p.X,rest,p.Z);
                     Velocity=new V(rel.X,0,rel.Z)*.52f;

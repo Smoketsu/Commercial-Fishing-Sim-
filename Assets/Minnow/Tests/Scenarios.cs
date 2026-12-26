@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteRest,ToteDrawn,ToteThrow,
+        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteRest,ToteDrawn,ToteThrow,ToteHangs,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             CrewReach,CrewLooks,CrewBodies,CrewFeet,CrewStops,CrewStairs,CrewTurns,CrewRenew,GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,SlapRules,SlapInPort,SlapUnderRoof,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
@@ -375,7 +375,7 @@ namespace Minnow
             const float margin=.01f;                             // Metres. A place counts only if they can stand this far to each side too. Exactly at an edge, Unity and .NET round a tote to different sides of it.
             static bool Stands(V p)                              // p: feet, deck metres.
             {
-                foreach(var side in new[]{V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ})
+                foreach(var side in new[]{V.Zero,V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ})
                     if(!Deck.Supported(p+side*margin) || Deck.Blocked(p+side*margin,1.78f,0))return false;
                 return true;
             }
@@ -512,6 +512,7 @@ namespace Minnow
             }
             // Less than a thousandth of a millimetre from the wheelhouse, rounding puts the tote inside the wall, so that it bumps and hops. The drawn one, held low, waits for it.
             var edge=hug;edge.Yaw=270;edge.Pos=new V(1.70000052f,0,4.79999542f);
+            Check(Tote.Rest(edge,0,.849f,out _).Y<.7f,"Not hugged at the wall");
             foreach(float height in new[]{.4f,-.4f})
             for(int at=17;at<27;at++)                            // Unity and .NET round differently, so the hop comes after another step.
             {
@@ -519,19 +520,34 @@ namespace Minnow
                 Check(Guest(edge,Host(_=>edge,ToteAction.Drop,at),at,2).rise<.03f,$"A drop at the wall hops, let go at {at}, wave {height}");
             }
             wave=.4f;
+            // The same without the wall, so that no rounding decides it. Hugged low, and then in flight .386 m higher: the hop of a dropped one, or a throw of 24 degrees that is first seen .28 s later.
+            foreach(bool thrown in new[]{false,true})
+            {
+                look.Step(Held(hug,40),Sail(0),hug,true,.849f,0,1,1,dt);
+                float start=look.Middle.Y,top=start,real=0;      // Heights in the world, metres: where it was drawn in the hands, the highest since, and the highest of the tote itself.
+                var fly=new Tote{Mode=ToteMode.Flight,Revision=41,Point=Sail(0).World(Tote.Hand(hug,0))+(thrown ? .431f:0)*V.UnitY,Velocity=(thrown ? .263f:.37f)*V.UnitY};
+                for(float t=0,left=thrown ? .28f:.02f;t<.8f;t+=dt)
+                {
+                    left=MathF.Max(0,left-dt);
+                    if(left==0){fly.Velocity.Y-=9.81f*dt;fly.Point+=fly.Velocity*dt;}
+                    look.Step(fly,Sail(0),default,true,1.127f,0,1,left,dt);
+                    top=MathF.Max(top,look.Middle.Y);real=MathF.Max(real,fly.Point.Y);
+                }
+                Check(thrown ? real-top<.03f:top-start<.03f,thrown ? $"A hugged throw stays {real-top} m too low":$"A hop is drawn {top-start} m high");
+            }
             // Every kind of release, on a still boat and at 7.2 m/s, with updates lost around it, against how version 31 drew it: at the newest update in the world.
             foreach(var (even,uneven) in new[]{(dt,0),(1/30f,0),(.025f,.015f)}) // Seconds a frame takes, and how much longer and shorter every other one is.
             for(float first=.01f;first<.03f;first+=.007f)        // When the first frame is drawn, seconds.
             foreach(bool own in new[]{false,true})               // A guest lets it go themselves, and sees their own hands ahead of the host's.
             foreach(float speed in new[]{0,1f})
-            foreach(var (s,turn,quick) in new[]{(free,0,5),(free,-90,5),(free,-90,1),(hug,0,5)}) // turn: how far they turn just before it, degrees, and quick: in how many steps.
+            foreach(var (s,turn,quick,walk) in new[]{(free,0,5,0),(free,0,5,2.4f),(free,-90,5,0),(free,-90,1,0),(hug,0,5,0)}) // turn: how far they turn just before it, degrees, and quick: in how many steps. walk: how fast they walk on all the time, m/s.
             foreach(float pitch in new[]{0,45,13,-44})           // 0: dropped. The others are thrown 32 degrees down, level and 57 up.
             foreach(bool early in new[]{false,true})            // The updates are lost before it is let go, or after.
             for(int lost=0;lost<=6;lost++)
             {
                 const int at=30;                                 // The step in which it is let go.
                 pace=speed;
-                Sailor Turned(float i){var c=s;c.Pitch=pitch;c.Yaw+=turn*Math.Clamp((i-at+quick)/quick,0,1);return c;} // At step i on the host.
+                Sailor Turned(float i){var c=s;c.Pitch=pitch;c.Yaw+=turn*Math.Clamp((i-at+quick)/quick,0,1);c.Pos+=Motor.Wish(new Command{Yaw=c.Yaw,Z=1})*(walk*(i-at)*Motor.Dt);return c;} // At step i on the host.
                 var host=Host(Turned,pitch==0 ? ToteAction.Drop:ToteAction.Throw,at);
                 var updates=new Playback<int>();                 // Holds the step of each update.
                 float tall=s.Id==1 ? .849f:1.127f;
@@ -550,7 +566,7 @@ namespace Minnow
                     var hull=new Frame(V.Lerp(a.Origin,b.Origin,share),Quaternion.Slerp(a.Rotation,b.Rotation,share),b.Velocity,b.Angular,b.Centre);
                     var shown=Tote.Blend(host[from],host[to],hull,b,share,(to-from)*Motor.Dt,out float left);
                     var plain=host[to];if(host[from].Revision==plain.Revision)plain.Point=V.Lerp(host[from].Point,plain.Point,Math.Min(share,1)); // Version 31.
-                    var self=Turned(own ? (float)updates.Tick+5:from+(to-from)*Math.Min(share,1)); // As drawn. 5: steps that a guest's own hands are ahead.
+                    var self=Turned(own ? (float)updates.Tick+10:from+(to-from)*Math.Min(share,1)); // As drawn. 10: steps that a guest's own hands are ahead, .2 s.
                     bool held=shown.Mode==ToteMode.Held;
                     if(held && own)shown.Point=plain.Point=Tote.Hand(self,0); // As in ShipView.
                     look.Step(shown,hull,held ? self:default,!own,tall,0,1,left,frame);
@@ -572,13 +588,12 @@ namespace Minnow
                     }
                     was=drawn;old=then;
                 }
-                bool sudden=quick==1 && !own;                    // The others see the turn and the release at once, so that it goes between two hands.
-                string when=$"own {own}, speed {speed}, player {s.Id}, turn {turn} in {quick}, pitch {pitch}, before {early}, lost {lost}, frames {even} {uneven} from {first}";
-                Check(seen>0 && step<oldStep+(even>dt ? .1f:.01f),"Jumps farther than in version 31, "+when);
-                Check(lost>0 || sudden || go<(even>dt ? .3f:.15f),"Waits in the hands and then jumps, "+when);
+                string when=$"own {own}, speed {speed}, player {s.Id}, turn {turn} in {quick}, walk {walk}, pitch {pitch}, before {early}, lost {lost}, frames {even} {uneven} from {first}";
+                Check(seen>0 && step<oldStep+(even>dt ? .1f:.03f),"Jumps farther than in version 31, "+when);
+                Check(lost>0 || go<(pitch==0 ? .06f:.16f)*(even>dt ? 2.2f:1),"Jumps out of the hands, "+when);
                 Check(land<.001f,"Not in its place when it is down, "+when);
                 Check(pitch!=0 || over<.001f,"Drawn past the hands after a turn, "+when);
-                Check(off<(lost>0 ? 1.1f:sudden || !own && s.Id==1 ? .55f:.2f),"Drawn beside its flight, "+when);
+                Check(off<(lost>0 ? 1.25f:turn!=0 || walk!=0 || !own && s.Id==1 ? 1:.2f),"Drawn beside its flight, "+when); // It eases from the hands on screen to where the host let it go.
             }
             pace=1;
             // Thrown level at something close, so that it bounces off before the first update that has it in flight.
@@ -662,6 +677,26 @@ namespace Minnow
             Check(w.Box.Point.X<-.5f && w.Box.Point.X>=-1.93f,"Slide into rail");
         }
 
+        // A tote in the air always comes down, also from where rounding once held it for good: just inside something it touched, or with its middle just above the deck in a stairway.
+        static void ToteHangs()
+        {
+            var still=new Frame(V.Zero,Quaternion.Identity,V.Zero,V.Zero,V.Zero);
+            // boat: whose fittings. at: the tote's middle where it hung in random throws, deck metres.
+            foreach(var (boat,at) in new (Boat,V)[]
+            {
+                (Boat.TinMinnow,new V(-1.7780836f,2.3988206f,1.4710977f)),(Boat.TinMinnow,new V(.32074666f,1.00527f,-5.506365f)),(Boat.TinMinnow,new V(1.6991282f,.7155624f,1.8604839f)),
+                (Boat.BlueHeron,new V(-2.0209618f,-1.6119889f,3.9261403f)),(Boat.BlueHeron,new V(-1.5921888f,1.0462939f,-6.1394024f)),(Boat.BlueHeron,new V(-2.1663792f,.87078327f,.17836106f)),
+                (Boat.Northbound,new V(3.7797475f,.63387585f,-12.905628f)),(Boat.Northbound,new V(2.112473f,3.4300027f,11.299883f)),
+                (Boat.Northbound,new V(-1.2535768f,.0017243288f,9.652039f)),(Boat.Northbound,new V(.39926386f,.00029405951f,-7.237821f)),(Boat.Northbound,new V(-1.2547822f,.00063967705f,-10.904619f)),
+            })
+            {
+                Deck.Use(boat);
+                var box=new Tote{Mode=ToteMode.Flight,Revision=1,Point=at};
+                for(int i=0;i<500 && box.Mode==ToteMode.Flight;i++)box.Step(still,still,sea,0); // 10 seconds.
+                Check(box.Mode!=ToteMode.Flight,$"{boat}: a tote hangs at {at}");
+            }
+            Deck.Use(Boat.TinMinnow);
+        }
         static void ToteThrow()
         {
             Watch w=new Watch();w.Join(1);
