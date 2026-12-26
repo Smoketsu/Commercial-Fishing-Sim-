@@ -187,6 +187,10 @@ namespace Minnow
                     water.ripplesOrientationValue=tuned?settings.crossWind:0;
                     water.ripplesChaos=tuned?.64f:.8f;
                     water.startSmoothness=.95f;
+                    // Light bent by the ripples. HDRP's own numbers move things under water by about 4 cm and throw a pattern too faint to see.
+                    water.maxRefractionDistance=tuned?3.5f:1; // Metres of water that bend the view. 3.5 is HDRP's most.
+                    water.causticsBand=tuned?2:1;             // Waves that gather the sunlight into bright lines: 2 the ripples, 1 the short swell.
+                    water.virtualPlaneDistance=tuned?3:5;     // Metres below the surface where those lines are sharpest.
                     Paint();
                     water.endSmoothness=tuned?.81f:.85f;
                     if(tuned)

@@ -37,6 +37,22 @@ For each color channel, `k = 3.912 / Down * max(1 - Through, .01)`. An object `s
 
 Source: `WaterUtilities.hlsl`, `Water.hlsl` and `WaterSurface.cs` in [Unity's Graphics repository](https://github.com/Unity-Technologies/Graphics/tree/master/Packages/com.unity.render-pipelines.high-definition/Runtime). That is the newest version, which may differ slightly from the one in the game.
 
+## Bent light
+
+Two effects, the same in every region and set in `Ocean.Set`. HDRP already had both on, but too weak to notice.
+
+| Setting | Now | HDRP's own | What it does |
+| --- | --- | --- | --- |
+| `maxRefractionDistance` | 3.5 m, its most | 1 m | Ropes, nets, fish and the hull waver when seen through ripples. HDRP moves the view by the slope of the surface times the metres of water behind it, up to this many |
+| `causticsBand` | 2, ripples | 1, short swell | Which waves gather the sunlight into moving bright lines on things under water |
+| `virtualPlaneDistance` | 3 m | 5 m | Depth at which those lines are sharpest |
+
+Worked out from a copy of HDRP's wave formula with the game's ripples: their slope is about .04, so 1 m of bending shifts a rope by 4 cm and 3.5 m by 15 cm. Light patterns from the short swell differ from their average by 12% in calm weather, those from the ripples by 95%.
+
+**Cost.** Both were already drawn every frame, so no step is added. Low, Medium and High show the same, because Low only draws fewer pixels and coarser triangles. Not measured yet.
+
+**Limits.** HDRP bends the finished picture, so something hidden behind the hull can't appear, and a straight rope has no kink where it enters the water. The preview page draws that kink. Light patterns also show in the boat's shade; `causticsDirectionalShadow` would fix that for some extra time per frame.
+
 ## Not done
 
 - A sea floor. Only hulls, ropes, nets and fish show through the water until there is one. The warm region's reefs need it.
@@ -47,6 +63,8 @@ Source: `WaterUtilities.hlsl`, `Water.hlsl` and `WaterSurface.cs` in [Unity's Gr
 Not seen in Unity yet. In each region, in calm, swell and storm, by day and by night:
 
 - Look down over the rail at the hull and at a rope or net in the water. It should fade as in the table.
+- Ropes and the hull below the waterline waver, without holes or flicker along the hull. In the clear regions bright lines move over them by day and not at night.
+- Time per frame on Low, looking down over the rail, with and without this change.
 - The color fits the sky and does not glow at night. The boat's own foam still matches, and the wake has no edge.
 - Watch the moment a trip starts and ends for a jump in the waves, because new ripples make HDRP work out its waves again.
 - The main menu looks as before.
