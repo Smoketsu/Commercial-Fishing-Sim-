@@ -258,7 +258,7 @@ namespace Minnow
         }
         public void HandleTote(ulong id,ToteAction action,int revision)
         {
-            if (net.IsServer && Sailing) sim.HandleTote(id,action,revision,vessel.Pose);
+            if (net.IsServer && Sailing) {int i=sim.Find(id);sim.HandleTote(id,action,revision,vessel.Pose,i<0 ? default:streams[i].Newest);}
         }
         public void HandleFish(ulong id,FishAction action,int rail,int revision)
         {
@@ -546,7 +546,7 @@ namespace Minnow
             }
             else (shownFrom,to,shownShare)=playback.Show(Time.unscaledTimeAsDouble);
             float alpha=shownShare;
-            display=Snapshot.Blend(shownFrom,to,alpha,out float gone);
+            display=Snapshot.Blend(shownFrom,to,alpha,out float left);
             bool stalled=!net.IsServer && Time.unscaledTime-received>.32f;
             if(stalled){ocean.ReleaseClock();if(ocean.contact)ocean.contact.Clear();}
             else if(!net.IsServer)ocean.Follow(Mathf.LerpUnclamped(shownFrom.OceanTime,to.OceanTime,alpha),false);
@@ -584,7 +584,7 @@ namespace Minnow
             Tipsy(self);
             DressCrew();
             view.Sights.Clear();
-            view.Show(display,Me,exterior,self,gone);
+            view.Show(display,Me,exterior,self,left,LettingGo && display.Box.Revision==askedRevision ? askedYaw:(float?)null);
             ShowLoose(contactFrame,stalled);
             ShowSlap();
             ShowPresence();

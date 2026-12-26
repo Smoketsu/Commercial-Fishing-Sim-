@@ -637,7 +637,8 @@ namespace Minnow
             line.gameObject.SetActive(false);
             ring.SetPositionAndRotation(hull.TransformPoint(Deck.Rack.U()),Quaternion.identity);
         }
-        public void Show(Snapshot world,ulong me,bool showSelf,Sailor self,float gone=1)
+        // self: this player as drawn. left: from Snapshot.Blend. facing: the way their hands with the tote face, degrees, if not the way they do.
+        public void Show(Snapshot world,ulong me,bool showSelf,Sailor self,float left=0,float? facing=null)
         {
             var frame=world.Hull;
             hull.SetPositionAndRotation(frame.Origin.U(),frame.Rotation.U());
@@ -658,13 +659,14 @@ namespace Minnow
             {
                 var box=world.Box;
                 // Local hands follow the camera's predicted feet. Everybody else sees host poses.
+                if(facing.HasValue)self.Yaw=facing.Value;
                 if (box.Owner==me && self.Mode==Mode.Deck)
                     box.Point=Tote.Hand(self,world.Cargo);
                 int bearer=-1;                           // Crew slot of whoever carries it, or -1.
                 for(int i=0;i<6 && box.Mode==ToteMode.Held;i++)if(box.Owner!=0 && world.At(i).Id==box.Owner)bearer=i;
                 var s=bearer<0 ? default:box.Owner==me ? self:world.At(bearer);
                 var figure=bearer<0 ? null:Figure(bearer);
-                toteLook.Step(box,frame,s,box.Owner!=me || showSelf,figure ? figure.Shoulder:1.127f,world.Cargo,world.Epoch,gone,Time.deltaTime); // 1.127: the middle body's shoulders, metres.
+                toteLook.Step(box,frame,s,box.Owner!=me || showSelf,figure ? figure.Shoulder:1.127f,world.Cargo,world.Epoch,left,Time.deltaTime); // 1.127: the middle body's shoulders, metres.
                 if(bearer>=0)Press(bearer,toteLook.Middle.U(),toteLook.Turn.U(),toteLook.Palm.U());
                 tote.SetPositionAndRotation(toteLook.Middle.U(),toteLook.Turn.U());
             }

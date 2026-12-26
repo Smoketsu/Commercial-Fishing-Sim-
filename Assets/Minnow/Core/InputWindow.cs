@@ -11,6 +11,7 @@ namespace Minnow
         int used;               // Number of the move played last.
         int silent;             // Steps in a row without a new move.
         Command last;           // The move played last.
+        public Command Newest=>buffer[highest%64]; // The newest move that came, played or not. Its number is 0 before any did.
         public void Push(Command c)
         {
             // A number far ahead of the rest is a stray while this player is being heard. After Patience steps without a move it is where

@@ -24,8 +24,7 @@ namespace Minnow
         Pair held;                                               // From their feet to its middle, metres up and forward.
         float lift;                                              // How much higher than usual they hold it, over a rail, metres.
         V local;                                                 // Its middle, deck metres.
-        V from;                                                  // Where the host or, for their own, this player last had it on the boat, deck metres.
-        float start;                                             // What gone was in the first frame after it was let go.
+        V from;                                                  // Where the host, or this player for their own, last had it on the boat, and then where it was in the last frame on the way from there. Deck metres.
         V slip;                                                  // From the way it flies to where it is drawn once it is let go, world metres.
         float high;                                              // Height that it eased to in the last frame, metres above the boat's origin.
 
@@ -34,13 +33,13 @@ namespace Minnow
 
         // One frame. box: as the host has it. hull: the boat as drawn. s: whoever carries it, or default. seen: their body is in the picture.
         // shoulder: how high that body's shoulders are, metres. cargo: side of the shifted weight. voyage: Snapshot.Epoch.
-        // gone: from Tote.Blend. dt: seconds since the last frame.
-        public void Step(in Tote box,Frame hull,Sailor s,bool seen,float shoulder,int cargo,int voyage,float gone,float dt)
+        // left: from Tote.Blend. dt: seconds since the last frame.
+        public void Step(in Tote box,Frame hull,Sailor s,bool seen,float shoulder,int cargo,int voyage,float left,float dt)
         {
             bool fresh=!known || voyage!=epoch;
             bool carried=box.Mode==ToteMode.Held && s.Id!=0 && s.Id==box.Owner;
             if(carried)Carry(box,hull,s,seen,shoulder,cargo,fresh || owner!=box.Owner || revision!=box.Revision || body!=seen,dt);
-            else Loose(box,hull,fresh || !Follows(box),gone,dt);
+            else Loose(box,hull,fresh || !Follows(box),left,dt);
             if(box.OnHull)from=box.Point;
             local=hull.Local(Middle);
             owner=carried ? box.Owner:0;revision=box.Revision;mode=box.Mode;epoch=voyage;body=seen;known=true;
@@ -75,13 +74,11 @@ namespace Minnow
         }
 
         // Anywhere else. fresh: it has nothing to ease from.
-        void Loose(in Tote box,Frame hull,bool fresh,float gone,float dt)
+        void Loose(in Tote box,Frame hull,bool fresh,float left,float dt)
         {
             V at=box.World(hull);
             // Let go between two updates: straight from the hands to where the later one has it on deck, and there in time for it. When it was let go and what it hit on the way isn't known.
-            if(fresh)start=1;
-            else if(mode!=ToteMode.Flight)start=gone;
-            if(start<1 && gone<1)at=hull.World(V.Lerp(from,hull.Local(at),(gone-start)/(1-start)));
+            if(!fresh && left>0)at=hull.World(from=V.Lerp(from,hull.Local(at),dt/(left+dt))); // The frame's share of the time that was left before it.
             float height=at.Y-hull.Origin.Y;                     // As high.
             var ahead=V.Transform(V.UnitZ,Turn);                 // The way it points now.
             // It turns to lie along the boat, in the air too. In the water it floats level and keeps its heading.

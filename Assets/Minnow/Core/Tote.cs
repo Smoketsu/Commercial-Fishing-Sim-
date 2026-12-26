@@ -20,15 +20,15 @@ namespace Minnow
         public V World(Frame f) => OnHull ? f.World(Point) : Point;
 
         // The tote between two updates, a and b. hull: the boat as drawn between them. later: the boat of b.
-        // share: how far from a to b. Above 1 while the next update is late, and the tote then waits at b.
-        // gone: if it was let go between them, the share, up to 1. It is then at b's place on the drawn boat, and ToteLook draws the way there if it came from the hands on screen. Otherwise 1.
-        public static Tote Blend(Tote a,Tote b,Frame hull,Frame later,float share,out float gone)
+        // share: how far from a to b. Above 1 while the next update is late, and the tote then waits at b. seconds: from a to b.
+        // left: if it was let go between them, the seconds until b is on screen. It is then at b's place on the drawn boat, and ToteLook draws the way there if it came from the hands on screen. Otherwise 0.
+        public static Tote Blend(Tote a,Tote b,Frame hull,Frame later,float share,float seconds,out float left)
         {
-            gone=1;
+            left=0;
             if (a.Revision==b.Revision) b.Point=V.Lerp(a.Point,b.Point,Math.Min(share,1));
             else if (a.OnHull && b.Mode==ToteMode.Flight && share<1)
             {
-                gone=share;
+                left=(1-share)*seconds;
                 b.Point=hull.World(later.Local(b.Point));
             }
             return b;
@@ -117,6 +117,7 @@ namespace Minnow
                 var forward=Motor.Wish(new Command{Yaw=s.Yaw,Z=1});
                 impulse=7.4f*(forward*MathF.Cos(angle)+V.UnitY*MathF.Sin(angle));
             }
+            Point=Hand(s,cargo);                                 // s may face another way than when it was last stepped.
             Release(hull,impulse);
             return true;
         }
