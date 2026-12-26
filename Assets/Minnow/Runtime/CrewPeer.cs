@@ -266,10 +266,11 @@ namespace Minnow
         }
         // A stale pickup must never operate a nearby station or reclaim a released tote.
         [Rpc(SendTo.Server,RequireOwnership=true)]
-        public void ToteRpc(ToteAction action,int revision,RpcParams info=default)
+        // yaw, pitch: the way the player faces as they ask, degrees.
+        public void ToteRpc(ToteAction action,int revision,float yaw,float pitch,RpcParams info=default)
         {
             if (IsServer && info.Receive.SenderClientId==OwnerClientId)
-                SeaTrial.Active.HandleTote(Key,action,revision);
+                SeaTrial.Active.HandleTote(Key,action,revision,(yaw,pitch));
         }
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void CrewRpc(CrewAction action,ulong target,int actorVersion,int targetVersion,int gesture,RpcParams info=default)

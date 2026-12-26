@@ -318,15 +318,25 @@ namespace Minnow
             Check(!w.HandleTote(2,ToteAction.Drop,stale,Level) && w.Box.Point==Tote.Home,"Late drop after reset");
             w.Line=new Ring{User=2,State=RingMode.Held};
             Check(!w.HandleTote(2,ToteAction.Take,w.Box.Revision,Level),"Ring carrier took tote");
-            // It leaves the hands the way a guest faced when they asked, also when that move still waits to be played.
-            w.Line=default;w.Crew[1].Yaw=180;
-            Check(w.HandleTote(2,ToteAction.Take,w.Box.Revision,Level),"Pickup before a turn");
-            var window=new InputWindow();
-            Check(window.Newest.Seq==0,"A move before the first");
-            window.Push(new Command{Seq=1,Yaw=180});window.Push(new Command{Seq=2,Yaw=90,Pitch=13});
-            Check(w.HandleTote(2,ToteAction.Throw,w.Box.Revision,Level,window.Newest),"Throw in a turn");
-            var faced=w.Crew[1];faced.Yaw=90;
-            Check(V.Distance(w.Box.Point,Level.World(Tote.Hand(faced,0)))<.001f && V.Dot(w.Box.Velocity,Motor.Wish(new Command{Yaw=90,Z=1}))>7.3f && w.Crew[1].Yaw==180,"Thrown the way the host last saw");
+            // It leaves the hands the way a guest faced when they asked, whatever became of the move in which they turned that way.
+            foreach(string turn in new[]{"lost","after the request","played, and they turned on"})
+            {
+                var g=new Watch();g.Join(1);AtBox(g,0);          // They face 180 degrees.
+                Check(g.HandleTote(1,ToteAction.Take,g.Box.Revision,Level),"Pickup before a turn");
+                var moves=new InputWindow();
+                void Play(Command move){moves.Push(move);inputs[0]=moves.Take();g.Tick(inputs,Level,Level,sea);}
+                Play(new Command{Seq=1,Yaw=180});
+                if(turn=="played, and they turned on"){Play(new Command{Seq=2,Yaw=90});Play(new Command{Seq=3,Yaw=270,Pitch=-44});}
+                foreach(var (yaw,pitch) in new[]{(float.NaN,0f),(0f,float.NaN),(361f,0f),(0f,-91f),(float.PositiveInfinity,0f)})
+                    Check(!g.HandleTote(1,ToteAction.Throw,g.Box.Revision,Level,(yaw,pitch)) && g.Box.Owner==1,"Thrown nowhere");
+                float faced=g.Crew[0].Yaw;
+                var asked=g.Crew[0];asked.Yaw=90;                // As they faced when they asked, from where the host has them.
+                Check(g.HandleTote(1,ToteAction.Throw,g.Box.Revision,Level,(90,13)),"Throw in a turn");
+                Check(V.Distance(g.Box.Point,Level.World(Tote.Hand(asked,0)))<.001f && V.Distance(g.Box.Velocity,7.4f*Motor.Wish(new Command{Yaw=90,Z=1}))<.01f,"Thrown another way than asked, move "+turn);
+                Check(g.Crew[0].Yaw==faced,"A throw turned the player");
+                if(turn=="after the request"){Play(new Command{Seq=2,Yaw=90});Check(g.Box.Owner==0 && g.Crew[0].Yaw==90,"The move that came later is not played");}
+            }
+            inputs[0]=default;
         }
 
         // A carried tote is drawn outside the head of whoever stands against something, and where the host has it everywhere else.
@@ -499,14 +509,14 @@ namespace Minnow
             for(float first=.01f;first<.03f;first+=.007f)        // When the first frame is drawn, seconds.
             foreach(bool own in new[]{false,true})               // A guest lets it go themselves, and sees their own hands ahead of the host's.
             foreach(float speed in new[]{0,1f})
-            foreach(var (s,turn) in new[]{(free,0),(free,-90),(hug,0)}) // turn: how far they turn in the last .1 s before it, degrees.
+            foreach(var (s,turn,quick) in new[]{(free,0,5),(free,-90,5),(free,-90,1),(hug,0,5)}) // turn: how far they turn just before it, degrees, and quick: in how many steps.
             foreach(float pitch in new[]{0,45,13,-44})           // 0: dropped. The others are thrown 32 degrees down, level and 57 up.
             foreach(bool early in new[]{false,true})            // The updates are lost before it is let go, or after.
             for(int lost=0;lost<=6;lost++)
             {
                 const int at=30;                                 // The step in which it is let go.
                 pace=speed;
-                Sailor Turned(float i){var c=s;c.Pitch=pitch;c.Yaw+=turn*Math.Clamp((i-at+5)/5,0,1);return c;} // At step i on the host.
+                Sailor Turned(float i){var c=s;c.Pitch=pitch;c.Yaw+=turn*Math.Clamp((i-at+quick)/quick,0,1);return c;} // At step i on the host.
                 var host=Host(Turned,pitch==0 ? ToteAction.Drop:ToteAction.Throw,at);
                 var updates=new Playback<int>();                 // Holds the step of each update.
                 float tall=s.Id==1 ? .849f:1.127f;
@@ -547,12 +557,13 @@ namespace Minnow
                     }
                     was=drawn;old=then;
                 }
-                string when=$"own {own}, speed {speed}, player {s.Id}, turn {turn}, pitch {pitch}, before {early}, lost {lost}, frames {even} {uneven} from {first}";
-                Check(seen>0 && step<oldStep+(even>dt ? .14f:.01f),"Jumps farther than in version 31, "+when);
-                Check(lost>0 || even>dt || go<.15f,"Waits in the hands and then jumps, "+when);
+                bool sudden=quick==1 && !own;                    // The others see the turn and the release at once, so that it goes between two hands.
+                string when=$"own {own}, speed {speed}, player {s.Id}, turn {turn} in {quick}, pitch {pitch}, before {early}, lost {lost}, frames {even} {uneven} from {first}";
+                Check(seen>0 && step<oldStep+(even>dt ? .1f:.01f),"Jumps farther than in version 31, "+when);
+                Check(lost>0 || sudden || go<(even>dt ? .3f:.15f),"Waits in the hands and then jumps, "+when);
                 Check(land<.001f,"Not in its place when it is down, "+when);
                 Check(pitch!=0 || over<.001f,"Drawn past the hands after a turn, "+when);
-                Check(even>dt || off<(lost==0 && (own || s.Id!=1) ? .15f:.9f),"Drawn beside its flight, "+when);
+                Check(off<(lost>0 ? 1.1f:sudden || !own && s.Id==1 ? .55f:.2f),"Drawn beside its flight, "+when);
             }
             pace=1;
             // Thrown level at something close, so that it bounces off before the first update that has it in flight.
@@ -577,6 +588,23 @@ namespace Minnow
             var other=new Tote{Mode=ToteMode.Flight,Revision=24,Point=Sail(0).World(hug.Pos+new V(0,1.6f,0)),Velocity=V.UnitY};
             look.Step(Tote.Blend(Held(hug,20),other,Sail(0),Sail(0),.2f,.04f,out float soon),Sail(0),default,true,1.127f,0,1,soon,dt);
             Check(V.Distance(look.Middle,other.Point)<.001f && Angle(look.Turn,Sail(0).Rotation)<.1f,"Thrown out of earlier hands");
+
+            // Nor later, while the boat sails on to the update that has it in flight. cleared: nothing was drawn just before, and it was let go between the two updates.
+            foreach(bool cleared in new[]{false,true})
+            {
+                look.Step(Held(hug,20),Way(0),hug,true,.849f,0,1,0,dt);
+                if(cleared)look.Clear();
+                other.Point=Way(.04f).World(hug.Pos+new V(1,1.6f,0));
+                foreach(float share in new[]{.1f,.5f,.9f,1.3f})
+                {
+                    var (a,b)=(Way(0),Way(.04f));
+                    var hull=new Frame(V.Lerp(a.Origin,b.Origin,share),Quaternion.Slerp(a.Rotation,b.Rotation,share),b.Velocity,b.Angular,b.Centre);
+                    var shown=Tote.Blend(Held(hug,cleared ? 23:20),other,hull,b,share,.04f,out float left);
+                    Check(left>0==(cleared && share<1),"Line of somebody else's throw");
+                    look.Step(shown,hull,default,true,1.127f,0,1,left,dt);
+                    Check(V.Distance(look.Middle,shown.World(hull))<.001f,"Drawn back to earlier hands");
+                }
+            }
 
             // Put back home: at once, not from where the hands had it.
             look.Step(Held(hug,20),Sail(0),hug,true,.849f,0,1,0,dt);

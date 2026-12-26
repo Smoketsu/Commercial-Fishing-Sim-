@@ -26,7 +26,7 @@ namespace Minnow
         {
             left=0;
             if (a.Revision==b.Revision) b.Point=V.Lerp(a.Point,b.Point,Math.Min(share,1));
-            else if (a.OnHull && b.Mode==ToteMode.Flight && share<1)
+            else if (a.OnHull && b.Mode==ToteMode.Flight && b.Revision==a.Revision+1 && share<1)
             {
                 left=(1-share)*seconds;
                 b.Point=hull.World(later.Local(b.Point));
