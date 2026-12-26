@@ -19,6 +19,7 @@ namespace Minnow
         public Ring Line;
         public Tote Box=Tote.Initial;
         Frame lastHull=new Frame(V.Zero,System.Numerics.Quaternion.Identity,V.Zero,V.Zero,V.Zero);
+        Frame? tickHull;                             // While Tick runs, the boat it starts from. Otherwise null.
 
         // aim: the way they faced when they asked to drop or throw it, as (Yaw, Pitch) in degrees. It comes with the request, because their moves can be lost, come later, or have turned on already.
         // Without it, and for a pickup, it goes by the move that was played last.
@@ -62,7 +63,7 @@ namespace Minnow
             NetRig?.Leave(id);
             FreeGear(id);
             Unlink(id);
-            DropCrate(id);DropBasket(id);PutGnome(Find(id),lastHull,V.Zero);
+            DropCrate(id);DropBasket(id);PutGnome(Find(id),tickHull??lastHull,V.Zero); // StepJunk moves the gnome after Tick, from the boat that Tick started from.
             if (Pilot==id)
             {
                 Pilot=0;
@@ -272,7 +273,7 @@ namespace Minnow
         }
         public void Tick(Command[] inputs, Frame old, Frame f, ISea sea)
         {
-            lastHull=f;
+            lastHull=f;tickHull=old;
             bool pull=false;
             for (int i=0;i<Crew.Length;i++)
             {
@@ -323,6 +324,7 @@ namespace Minnow
             StepShip(inputs,f);
             StepIce(f);
             StepCrab(inputs,f);
+            tickHull=null;
         }
         void StepRing(Frame f, ISea sea, bool pull)
         {

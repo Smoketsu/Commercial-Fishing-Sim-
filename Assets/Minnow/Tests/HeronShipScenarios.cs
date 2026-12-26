@@ -270,10 +270,24 @@ namespace Minnow
                     }
                     Check(let>300 && jumped>50,"no room to let go");
                 }
+                static Frame Ahead(int tick)=>Hull(new V(0,0,4.6875f*Motor.Dt*tick),4.6875f); // 9 knots: 9.4 cm a tick.
+                // The carrier of the garden gnome is knocked down there by the sliding tote. It falls to the deck, and doesn't hang until it goes home by itself.
+                {
+                    Deck.Use(Boat.BlueHeron);
+                    var w=new Watch();w.Join(1);w.StartJunk((byte)(1<<(int)JunkPrize.Gnome),5);w.Risk.Enabled=1;
+                    w.Crew[0].Pos=new V(2.8f,0,1.453125f);w.Crew[0].Yaw=0;w.Crew[0].Protected=0;
+                    w.Gnome.Out=1;w.Gnome.Body=new Tote{Mode=ToteMode.Held,Owner=1,Point=Tote.Hand(w.Crew[0],0)};w.Crew[0].Hands=HandPose.Gnome;
+                    w.Box.Mode=ToteMode.Deck;w.Box.Point=w.Crew[0].Pos+new V(0,Tote.HalfHeight,-.45f);w.Box.Velocity=new V(0,0,3);
+                    int tick=0;
+                    void Step(){w.Tick(new Command[6],Ahead(tick),Ahead(tick+1),sea);w.StepJunk(Ahead(tick),Ahead(++tick),sea);}
+                    Step();
+                    Check(w.Crew[0].Mode==Mode.Down && w.Gnome.Body.Mode==ToteMode.Flight,"knocked down, and lets go of the gnome");
+                    for(int t=0;t<250 && w.Gnome.Body.Mode==ToteMode.Flight;t++)Step(); // Up to 5 seconds. It goes home after 20.
+                    Check(w.Gnome.Out!=0 && w.Gnome.Body.Mode==ToteMode.Deck,"the gnome is "+w.Gnome.Body.Mode+" at "+Ahead(tick).Local(w.Gnome.Body.World(Ahead(tick))));
+                }
                 // Between two ticks, with the tote right at the closed strip and the boat going straight ahead: its carrier starts over, as in the crewmate exercise,
                 // or somebody else uses something and the carrier leaves the game.
                 Deck.Use(Boat.BlueHeron);
-                static Frame Ahead(int tick)=>Hull(new V(0,0,4.6875f*Motor.Dt*tick),4.6875f); // 9 knots: 9.4 cm a tick.
                 foreach(bool leaves in new[]{false,true})
                 {
                     var w=new Watch();w.Join(1);w.Join(2);
