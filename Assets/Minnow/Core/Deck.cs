@@ -78,6 +78,8 @@ namespace Minnow
         public static float Length=>Pick(11,HeronHull.Length,NorthboundHull.Length); // Walkable length, metres.
         public const float DoorHalf=.61f, AftSide=(1.41f+DoorHalf)/2, AftPanel=1.41f-DoorHalf;
         public static V Pilot=>Pick(new V(0,0,2.57f),HeronHull.Pilot,NorthboundHull.Pilot); // Where the helmsman stands.
+        public static V Wheel=>Pick(new V(0,.947f,3.18f),HeronHull.Wheel,NorthboundHull.Wheel); // Middle of the ring that hands hold on the steering wheel.
+        public static float WheelRim=>Pick(.189f,.24f,.262f);            // Radius of that ring, metres.
         // The boarding animation is drawn for these two Tin Minnow points. SeaMotion shifts it to the other boat.
         public static readonly V SmallLadder = new V(0,-.75f,-5.78f), SmallLanding = new V(0,0,-4.68f);
         public static V Ladder=>Pick(SmallLadder,HeronHull.Ladder,NorthboundHull.Ladder); // Waterline middle of the stern ladder.
@@ -132,6 +134,22 @@ namespace Minnow
             Big ? HeronHull.Supported(p) : MathF.Abs(p.X)<=4.6f/2 && MathF.Abs(p.Z)<=11f/2;
         // Height of the planking under p, metres. p.Y picks the deck on a boat that has several.
         public static float Floor(V p)=>Boat==Boat.Northbound ? NorthboundHull.Floor(p) : Big ? HeronHull.Floor(p):0;
+        // How high the deck is under a boot, metres. feet: the middle of the body, somewhere a person can stand. p: the boot, which can be nearer to a wall than a body gets.
+        public static float Under(V feet,V p)
+        {
+            if(Boat==Boat.Northbound && NorthboundHull.Stair(feet,p,out float stair))return stair;
+            // Go there from the feet, because decks lie over each other. A drop or a wall higher than the tallest tread, .48, doesn't count.
+            var way=new V(p.X-feet.X,0,p.Z-feet.Z);
+            int parts=1+(int)(way.Length()/.2f);             // Pieces of up to 20 cm.
+            float high=feet.Y;                               // So far, metres.
+            for(int k=1;k<=parts;k++)
+            {
+                var at=feet+way*(k/(float)parts);at.Y=high;
+                float next=Boat==Boat.Northbound ? NorthboundHull.Beside(feet,at):Floor(at);
+                if(MathF.Abs(next-high)<.53f)high=next;
+            }
+            return high;
+        }
         // Indoors: the hold, the wheelhouse or the Northbound's forecastle. Jumping there would put a head through steel.
         public static bool Indoors(V p)=>Big && (Boat==Boat.Northbound ? NorthboundHull.Indoors(p):HeronHull.Indoors(p));
         public static bool InHold(V p)=>Big && (Boat==Boat.Northbound ? NorthboundHull.InHold(p):HeronHull.InHold(p));

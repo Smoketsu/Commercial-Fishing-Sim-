@@ -28,6 +28,7 @@ namespace Minnow
         public const float NetDrag=.13f;             // Extra drag per kilogram with the net out, 1/m. Holds her under 4 knots.
         public static readonly V Inertia=new V(29.3f,32.5f,5.3f); // Resistance to pitch, yaw and roll per kilogram, m2.
         public static readonly V Pilot=new V(-.82f,1.08f,5.49f);
+        public static readonly V Wheel=new V(-.82f,2.15f,5.91f); // As in HeronHelm.py. See Deck.Wheel.
         // The model's own boarding ladder, port of the starboard corner. Ladder is its middle at the waterline.
         public static readonly V Ladder=new V(2.63f,-1.25f,-9.3f);
         public static readonly V Landing=new V(2.63f,0,-8.2f);
