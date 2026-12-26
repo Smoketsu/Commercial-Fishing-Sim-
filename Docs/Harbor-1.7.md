@@ -54,7 +54,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | `GangwayAft`, `GangwayFore` | `Quayside.cs` | Edges of the gangway along the quay, metres from the berth middle. |
 | `QuayEdge`, `GangwayEnd` | `Quayside.cs` | Edge of the quay and seaward end of the gangway for each boat. |
 | `Moored` | `Quayside.cs` | Where each boat's deck origin lies in port. |
-| `Stile`, `StileX`, `StileHalf` | `Quayside.cs` | Steps over the Blue Heron's stern: each tread's edges and height, their middle and half width, in deck metres. |
+| `Stile`, `StileX`, `StileHalf` | `Quayside.cs` | Steps over the Blue Heron's stern: each tread's edges and height, their middle and half width, in deck metres. The way through (`Doorway`) is as wide as they are, or somebody who comes down on their edge can't move. |
 | `Foot`, `Head` | `Quayside.cs` | Water and quay ends of the rescue ladder. |
 | `wet`, `clear` | `InletShore.cs` | In `Swimmer`: the swimmer's place moved clear of the land, then clear of the boat as well. When both do not fit, the swimmer goes halfway between them. |
 | `side`, `Beside` | `Watch.cs` | In `StepRing`: how far from the middle of the boat the ring clears her side (2.74, 3.81 or 5.05 m), and whether a hauled ring is that close beside her. There, up to half a metre ahead of her bow (7.65, 10.1 or 17.9 m from her middle), it passes between her and the quay. Within 1 m of the stern ladder and 12 cm inside `side` it is crossing behind her, and stays astern even when she backs. |

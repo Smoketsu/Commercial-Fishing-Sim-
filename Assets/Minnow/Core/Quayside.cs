@@ -137,11 +137,12 @@ namespace Minnow
             }
         }
         // Way through the boat's own stern: Tin Minnow's gap in the rail, the steps over the Heron's transom,
-        // or the Northbound's transom gap, which is one step up from the gangway.
+        // or the Northbound's transom gap, which is one step up from the gangway. It is as wide as the steps are: whoever
+        // comes down on an edge that is outside it can't move.
         static bool Doorway(V deck,Boat boat)=>boat==Boat.Northbound ?
             MathF.Abs(deck.X-NorthboundHull.Landing.X)<.35f && deck.Z>-17.4f && deck.Z<-16.4f :
             boat==Boat.BlueHeron ?
-            MathF.Abs(deck.X-StileX)<=StileHalf-.1f && deck.Z>-11.2f && deck.Z<-8.2f :
+            MathF.Abs(deck.X-StileX)<=StileHalf && deck.Z>-11.2f && deck.Z<-8.2f :
             MathF.Abs(deck.X)<.5f && deck.Z>-6.2f && deck.Z<-5;
         // height: standing or crouched, metres. A kit on the rail is not drawn in port, so it is not solid here.
         static bool Blocked(V p,float height,Frame hull,bool show)
