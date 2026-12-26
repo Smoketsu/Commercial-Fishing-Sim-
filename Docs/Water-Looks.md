@@ -45,6 +45,19 @@ The sea has no floor, so a rock drawn down to a fixed depth ends in a clear edge
 
 From 25 m off the deep sides of a needle then showed as a dark column with ruler-straight edges. `NeedleArt.Needle` now draws each one in as it goes down: 13% of its radius is gone 3 m down, 40% at 9 m and 88% at 40 m, uneven all round (`inward`, `rough`, `cut`). The view reaches the rock through more water the deeper it looks, so the edges fade. At the waterline nothing moved, and neither did the walls.
 
+The other regions had the same edge once their water became clearer. Before version 31 the sea was too dark to show it. Each coast now ends deeper than the light reaches, and nothing above the water moved:
+
+| Region | Constant | Rock ended, m | Ends now, m |
+| --- | --- | --- | --- |
+| Gull Inlet | `InletArt.Deep` | 3 to 9 | 24 |
+| Bell Bank | `BellArt.Bottom` | 6 | 20 |
+| Ice Strait's coast | `IceArt.Bed` | 1.85 | 14 |
+| White Shelf | `WhiteShelfArt.Bed` | 6.05 | 14 |
+
+Islands, stacks and loose rocks draw in to 40% to 60% of their width at that depth, for the same reason as the needles. White Shelf's shingle slopes on down to `spitFoot` in place of a wall. The Sounding's milky water hides its rock already.
+
+The icebergs hung over the water: their waterline row stood .4 m up and leaned back below it, so a dark gap showed, and the surf lay on the charted circle, up to 15% farther out. `IceStrait.BergShape` now gives them a belly 3% wider than the waterline 4 m down, drawn in to 35% at 20 m. `Surf` asks `IceStrait.BergReach` where the ice really is. Charted circles, collision and everything above the waterline are the same.
+
 At night `Overcast` is left out. The moon is as blue as the storm's light, but beside the boat the yellow deck lamp counts, and it turned the water olive green.
 
 ## Bent light

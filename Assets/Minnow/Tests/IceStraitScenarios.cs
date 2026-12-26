@@ -183,6 +183,12 @@ namespace Minnow
                 var faces=IceCoast.Berg(i);
                 foreach(var p in faces){tall=MathF.Max(tall,p.Y);if(p.Y<1)wide=MathF.Max(wide,Fishery.Flat(p).Length());}
                 Check(wide<=b.Radius && wide>b.Radius*.8f && tall>b.Tall*.8f && tall<b.Tall*1.4f,$"Berg {i} is {wide:F1} by {tall:F1}");
+                for(int s=0;s<360;s+=7)                   // The surf lies on the ice, and the ice doesn't lean back over the water.
+                {
+                    float a=s*MathF.PI/180,reach=IceStrait.BergReach(i,new V(MathF.Cos(a),0,MathF.Sin(a)));
+                    Check(reach<=wide && reach>b.Radius*.8f,$"Berg {i} waterline {reach:F1} m at {s} degrees");
+                }
+                Check(faces.Where(p=>p.Y<0 && p.Y>-5).All(p=>Fishery.Flat(p).Length()>IceStrait.BergReach(i,Fishery.Flat(p))),$"Berg {i} has a gap under its edge");
             }
         }
     }

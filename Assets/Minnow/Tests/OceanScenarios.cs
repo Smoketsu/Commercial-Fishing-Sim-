@@ -374,9 +374,17 @@ namespace Minnow
                 {
                     var r=rows[i];
                     Check(Math.Abs(r.Out.Length()-1)<.001f && r.Strength>=0 && r.Strength<=1,region.Name+" has a bad row");
-                    Check(Wet(r.At+r.Out,.5f),region.Name+" has surf on land");
-                    if(Wet(r.At,.05f))wrong++;
-                    Check(r.First || V.Distance(r.At,rows[i-1].At)<=Surf.Step+.01f,region.Name+" has surf across a gap");
+                    V chart=r.At;              // The row's place on the charted outline. An iceberg's surf lies on its ice, inside its circle.
+                    for(int b=0;b<IceStrait.Bergs.Length && region.Id==RegionId.IceStrait;b++)
+                    {
+                        var berg=IceStrait.Bergs[b];V way=r.At-berg.Point;
+                        if(way.Length()>berg.Radius)continue;
+                        Check(Math.Abs(way.Length()-IceStrait.BergReach(b,way))<.01f,$"The surf of berg {b} is off its ice");
+                        chart=berg.Point+V.Normalize(way)*berg.Radius;
+                    }
+                    Check(Wet(chart+r.Out,.5f),region.Name+" has surf on land");
+                    if(Wet(chart,.05f))wrong++;
+                    Check(r.First || V.Distance(r.At,rows[i-1].At)<=Surf.Step*1.25f,region.Name+" has surf across a gap"); // Along an iceberg's slanted edges the rows lie a little farther apart.
                     if(r.First)start=i;
                     else if(i-start>2 && V.Distance(r.At,rows[start].At)<.01f)Check(Math.Abs(r.Along-rows[start].Along)<.01f,region.Name+" has a seam in its surf");
                     if(V.Distance(r.At,Harbor.Berth)<60)Check(r.Strength<=.31f,region.Name+" has surf in the harbor");
