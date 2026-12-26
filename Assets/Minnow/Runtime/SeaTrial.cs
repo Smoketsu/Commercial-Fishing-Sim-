@@ -44,18 +44,18 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=454;
+        public const ushort Protocol=465;
 #else
-        public const ushort Protocol=453;
+        public const ushort Protocol=464;
 #endif
-        public const ushort NetPracticeProtocol=455;
-        public const ushort LinePracticeProtocol=456;
-        public const ushort TestProtocol=457; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=458;
-        public const ushort HeronPracticeProtocol=459;
-        public const ushort NorthboundPracticeProtocol=460;
-        public const ushort SquidPracticeProtocol=462;
-        public const ushort TunaPracticeProtocol=463;
+        public const ushort NetPracticeProtocol=466;
+        public const ushort LinePracticeProtocol=467;
+        public const ushort TestProtocol=468; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=469;
+        public const ushort HeronPracticeProtocol=470;
+        public const ushort NorthboundPracticeProtocol=471;
+        public const ushort SquidPracticeProtocol=473;
+        public const ushort TunaPracticeProtocol=474;
 
         void Awake()
         {
@@ -165,7 +165,7 @@ namespace Minnow
             ocean.ReleaseClock();
             returnClock=default;skipReturn=false;
             ClearPower();local=null; CancelPass(); latest=older=display=default; predicted=default;playback=new Playback<Snapshot>();
-            activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
+            activeGesture=0;pendingPerson=0;askedAt=-9;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
             RemoveVices();RemoveSki();RemoveTrail();RemoveTuning();RemoveLookout();RemoveJunk();
@@ -256,9 +256,9 @@ namespace Minnow
             if(action==ActionKey.DropAnchor && company!=null && company.Book.Tied)return;
             if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,vessel.Pose);
         }
-        public void HandleTote(ulong id,ToteAction action,int revision)
+        public void HandleTote(ulong id,ToteAction action,int revision,(float Yaw,float Pitch)? aim=null)
         {
-            if (net.IsServer && Sailing) {int i=sim.Find(id);sim.HandleTote(id,action,revision,vessel.Pose,i<0 ? default:streams[i].Newest);}
+            if (net.IsServer && Sailing) sim.HandleTote(id,action,revision,vessel.Pose,aim);
         }
         public void HandleFish(ulong id,FishAction action,int rail,int revision)
         {
@@ -390,7 +390,7 @@ namespace Minnow
         public void Accept(Snapshot snap)
         {
             if (snap.Tick<=latest.Tick) return;
-            if(snap.Epoch!=latest.Epoch || snap.RecoveryClock.Active)ClearPower();
+            if(snap.Epoch!=latest.Epoch || snap.RecoveryClock.Active){ClearPower();askedAt=-9;}
             if(snap.Epoch!=latest.Epoch || snap.RecoveryClock.Active)
             {
                 plot=default;reviewing=false;

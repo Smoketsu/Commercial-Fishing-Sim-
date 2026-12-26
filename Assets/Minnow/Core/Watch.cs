@@ -20,12 +20,17 @@ namespace Minnow
         public Tote Box=Tote.Initial;
         Frame lastHull=new Frame(V.Zero,System.Numerics.Quaternion.Identity,V.Zero,V.Zero,V.Zero);
 
-        // newest: the last move that came from this player, or default. It may still wait to be played, and a tote leaves the hands the way they faced then.
-        public bool HandleTote(ulong id,ToteAction action,int revision,Frame hull,Command newest=default)
+        // aim: the way they faced when they asked to drop or throw it, as (Yaw, Pitch) in degrees. It comes with the request, because their moves can be lost, come later, or have turned on already.
+        // Without it, and for a pickup, it goes by the move that was played last.
+        public bool HandleTote(ulong id,ToteAction action,int revision,Frame hull,(float Yaw,float Pitch)? aim=null)
         {
             int i=Find(id);
             var s=i<0 ? default:Crew[i];
-            if (action!=ToteAction.Take && newest.Seq>0) {s.Yaw=newest.Yaw;s.Pitch=newest.Pitch;}
+            if (aim is var (yaw,pitch) && action!=ToteAction.Take)
+            {
+                if (!(MathF.Abs(yaw)<=360 && MathF.Abs(pitch)<=90)) return false; // The limits of Command.Valid. NaN fails them too.
+                s.Yaw=yaw;s.Pitch=pitch;
+            }
             if (i<0 || Fishing.Busy(id) || Crew[i].Partner!=0 || !Box.Request(action,revision,s,hull,Cargo,Line)) return false;
             if(action==ToteAction.Take) Assist(Signal.Tote);
             lastHull=hull;

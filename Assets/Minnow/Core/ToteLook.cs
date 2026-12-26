@@ -78,12 +78,18 @@ namespace Minnow
         {
             V at=box.World(hull);
             // Let go between two updates: straight from the hands to where the later one has it on deck, and there in time for it. When it was let go and what it hit on the way isn't known.
-            if(!fresh && left>0)at=hull.World(from=V.Lerp(from,hull.Local(at),dt/(left+dt))); // The frame's share of the time that was left before it.
+            V hands=at;                                          // Where the line starts in this frame.
+            if(left>0)
+            {
+                if(fresh)from=hull.Local(at);                    // It came from no hands on this screen.
+                hands=hull.World(from);
+                at=hull.World(from=V.Lerp(from,hull.Local(at),dt/(left+dt))); // The frame's share of the time that was left before it.
+            }
             float height=at.Y-hull.Origin.Y;                     // As high.
             var ahead=V.Transform(V.UnitZ,Turn);                 // The way it points now.
             // It turns to lie along the boat, in the air too. In the water it floats level and keeps its heading.
             var lies=box.Mode!=ToteMode.Floating ? hull.Rotation:fresh ? Q.Identity:Q.CreateFromAxisAngle(V.UnitY,MathF.Atan2(ahead.X,ahead.Z));
-            if(!fresh && owner!=0)slip=hull.World(local)-at;     // Just let go. It eases from where the hands had it.
+            if(!fresh && owner!=0)slip=hull.World(local)-hands;  // Just let go. It eases from where the drawn hands had it.
             if(fresh || box.Mode!=ToteMode.Flight || slip.Length()>Far)slip=V.Zero; // Once it is down, it is drawn where it is.
             V less=slip*Math.Min(1,Speed*dt/Math.Max(slip.Length(),.0001f)); // How much of it goes in this frame.
             // Held low and dropped, it waits there for the falling one instead of rising to it. Thrown up from the boat, it rises with it.
