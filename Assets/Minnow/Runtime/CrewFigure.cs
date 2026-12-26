@@ -486,7 +486,7 @@ namespace Minnow
                 if(blade)Turn(fingers[side,f,0],face,f==0 ? 12:-12); // Spread them.
             }
             var thumb=Vector3.Cross(Local(thumbs[side,1])-Local(thumbs[side,0]),face).normalized;
-            Turn(thumbs[side,0],thumb,Mathf.Lerp(8,50,curl));
+            Turn(thumbs[side,0],thumb,open ? -10:Mathf.Lerp(8,50,curl)); // -10: any less, and its tip comes out inside the tote.
         }
 
         void Expression()

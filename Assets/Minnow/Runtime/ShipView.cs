@@ -596,6 +596,7 @@ namespace Minnow
             var figure=Figure(index);
             if(figure)figure.Grasp(0,left,fingers,thumb);
         }
+        Vector2 toteShift;                                       // Where the tote is drawn from where the host has it, metres up and forward. It moves at up to 2.5 m/s.
         float toteYaw;                                           // How far the tote is turned from the way it lies, degrees to the right. It turns back over a moment once they let go.
         // Both palms flat on the sides of a crate, thumbs up. index: crew slot. middle: of the crate, world metres. facing: the way it is carried, in the world.
         // palm: from there to where the right palm touches it, metres: to the right, up and forward. The left one is its mirror image.
@@ -660,17 +661,31 @@ namespace Minnow
                 if (box.Owner==me && self.Mode==Mode.Deck)
                     box.Point=Tote.Hand(self,world.Cargo);
                 var lies=box.OnHull ? hull.rotation:Quaternion.identity; // How it lies when nobody carries it.
+                var shift=Vector2.zero;                  // What toteShift moves to.
+                int bearer=-1;                           // Crew slot of whoever carries it, or -1.
+                float ahead=0;                           // From their feet to the tote, metres forward.
                 toteYaw=Mathf.MoveTowardsAngle(toteYaw,0,360*Time.deltaTime);
                 for(int i=0;i<6 && box.Mode==ToteMode.Held;i++)
                 {
                     var s=world.At(i);
                     if(s.Id==0 || s.Id!=box.Owner)continue;
                     if(s.Id==me)s=self;
+                    bearer=i;
                     toteYaw=s.Yaw;                       // It turns with whoever carries it, so that their hands stay on its sides.
-                    var away=box.Point-s.Pos;            // From the feet to the middle of the tote, metres. It comes closer at a wall, and the palms then lie farther forward on it.
-                    Press(i,box.World(frame).U(),lies*Quaternion.Euler(0,toteYaw,0),new Vector3(.281f,.02f,Mathf.Clamp(.58f-new Vector2(away.X,away.Z).magnitude,-.16f,.2f)));
+                    var away=box.Point-s.Pos;            // From the feet to the middle of the tote, metres.
+                    ahead=new Vector2(away.X,away.Z).magnitude;
+                    if(s.Id==me && !showSelf)break;      // Their own view shows no body that it could go into.
+                    var figure=Figure(i);
+                    var off=Tote.Rest(s,world.Cargo,figure ? figure.Shoulder:1.127f)-Tote.Hand(s,world.Cargo); // 1.127: the middle body's shoulders, metres.
+                    shift=new Vector2(off.Y,Vector3.Dot(off.U(),Quaternion.Euler(0,toteYaw,0)*Vector3.forward));
                 }
-                tote.SetPositionAndRotation(box.World(frame).U(),lies*Quaternion.Euler(0,toteYaw,0));
+                toteShift=Vector2.MoveTowards(toteShift,shift,2.5f*Time.deltaTime);
+                var turn=Quaternion.Euler(0,toteYaw,0);
+                var middle=box.World(frame).U()+hull.rotation*turn*new Vector3(0,toteShift.x,toteShift.y); // Where it is drawn, in the world.
+                // The palms lie farther forward on it when it is close, and lower and farther back when they hold it up over a rail.
+                float up=Mathf.Clamp01(toteShift.x/.2f); // 1 once it is .2 m higher than usual.
+                if(bearer>=0)Press(bearer,middle,lies*turn,new Vector3(.281f,Mathf.Lerp(.02f,-.12f,up),Mathf.Clamp(.58f-ahead-toteShift.y,Mathf.Lerp(-.16f,-.2f,up),.1f)));
+                tote.SetPositionAndRotation(middle,lies*turn);
             }
             var r=world.Line;
             Vector3 root=hull.TransformPoint(Deck.Rack.U());

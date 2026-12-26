@@ -26,18 +26,37 @@ namespace Minnow
             Revision=next;
         }
 
+        const float Stride=.074f, Close=.24f, High=.25f;         // Metres: one step of Hand's reach, the nearest Rest puts the middle, and the most it lifts.
+        const int Steps=10;                                      // Steps in a full reach.
+
+        // Where the host holds it. It is what collisions, a drop and a throw go by.
         public static V Hand(Sailor s,int cargo)
         {
             V direction=Motor.Wish(new Command{Yaw=s.Yaw,Z=1});
             V result=s.Pos+V.UnitY*(s.Duck==1 ? .57f : 1.05f);
             // Shorten reach when facing a wall. Never place the box on the far side.
-            for(int i=1;i<=10;i++)
-            {
-                V p=result+direction*.074f;
-                if (Solid(p,cargo)) break;
-                result=p;
-            }
-            return result;
+            return result+direction*Stride*Reach(result,direction,cargo);
+        }
+        // How many steps it can go from a point before it meets something. from: its middle there, deck metres. way: level, length 1.
+        static int Reach(V from,V way,int cargo)
+        {
+            int i=0;
+            while(i<Steps && !Solid(from+way*Stride*(i+1),cargo))i++;
+            return i;
+        }
+        // Where it is drawn in somebody's hands. Hand pulls it into the body and head of whoever stands close to something. Here they
+        // hold it out over a rail or another low thing instead, and in front of anything taller they hug it below the chin.
+        // shoulder: how high this body's shoulders are, metres above its feet.
+        // shortcut: up to .24 m of it is inside a tall wall they press against, until people keep their distance while they carry.
+        public static V Rest(Sailor s,int cargo,float shoulder)
+        {
+            V way=Motor.Wish(new Command{Yaw=s.Yaw,Z=1}),held=Hand(s,cargo),near=s.Pos;
+            near.Y=held.Y;
+            int reach=Reach(near,way,cargo);
+            if(reach==Steps)return held;
+            for(float lift=.05f;lift<High+.01f;lift+=.05f)
+                if(Reach(near+V.UnitY*lift,way,cargo)==Steps)return near+V.UnitY*lift+way*Stride*Steps;
+            return new V(near.X,MathF.Min(held.Y,s.Pos.Y+shoulder-HalfHeight),near.Z)+way*MathF.Max(Close,Stride*reach);
         }
 
         public bool CanTake(Sailor s,int cargo,Ring ring)

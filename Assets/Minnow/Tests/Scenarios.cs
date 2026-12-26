@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteThrow,
+        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteRest,ToteThrow,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             CrewReach,CrewLooks,CrewBodies,CrewFeet,CrewStops,CrewStairs,CrewTurns,CrewRenew,GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,SlapRules,SlapInPort,SlapUnderRoof,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
@@ -320,6 +320,29 @@ namespace Minnow
             Check(!w.HandleTote(2,ToteAction.Take,w.Box.Revision,Level),"Ring carrier took tote");
         }
 
+        // A carried tote is drawn outside the head of whoever stands against something, and where the host has it everywhere else.
+        static void ToteRest()
+        {
+            foreach(var boat in new[]{Boat.TinMinnow,Boat.BlueHeron,Boat.Northbound})
+            {
+                Deck.Use(boat);
+                int over=0,hugged=0;                                // Places where it is held up over something, and hugged.
+                for(float x=-5;x<5;x+=.3f)
+                for(float z=-18;z<18;z+=.3f)
+                for(int yaw=0;yaw<360;yaw+=45)
+                {
+                    var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,0,z),Yaw=yaw};
+                    if(!Deck.Supported(s.Pos) || Deck.Blocked(s.Pos,1.78f,0))continue;
+                    V hand=Tote.Hand(s,0),rest=Tote.Rest(s,0,.849f),way=Motor.Wish(new Command{Yaw=yaw,Z=1}); // .849: the round body's shoulders, metres.
+                    float far=V.Dot(hand-s.Pos,way),ahead=V.Dot(rest-s.Pos,way),top=rest.Y+Tote.HalfHeight; // Metres ahead of the feet, then the height of its rim.
+                    if(far>.73f){Check(rest==hand,"Moved in the open");continue;}
+                    Check(ahead>.73f || ahead>.23f && top<.85f,"Tote in the head");
+                    if(ahead>.73f && rest.Y>1.06f)over++;else hugged++;
+                }
+                Check(over>20 && hugged>20,"Rail or wall missing");
+            }
+            Deck.Use(Boat.TinMinnow);
+        }
         static void ToteMotion()
         {
             Watch w=new Watch();w.Join(1);AtBox(w,0);
