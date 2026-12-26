@@ -7,6 +7,24 @@ namespace Minnow
     public enum Contact { None=0, Reset=1, Step=2, Land=4, Enter=8, Stroke=16, Rung=32, Board=64 }
     public enum Sole { Plate, Grate, Cabin }
 
+    // The walk's phase as the crew's bodies show it, eased after the one in Presence.
+    public struct Stride
+    {
+        public float Phase {get;private set;}
+        int rests;                                           // Presence.Rests at the last walking frame.
+        // track: this crew member's latest update. share: how much of the way to its phase to go in this frame, 0 to 1. idle: hardly anything of the walk shows any more.
+        public void Follow(in Presence track,float share,bool idle)
+        {
+            if(track.Pace>0)
+            {
+                // A new walk begins with a new phase. Easing over from the old one would run the boots through it.
+                Phase=track.Rests==rests ? SeaMotion.FollowPhase(Phase,track.Phase,share,.1f):track.Phase;
+                rests=track.Rests;
+            }
+            else if(idle)Phase=0;
+        }
+    }
+
     // Local presentation only. Feed accepted host samples in order, never prediction or replay.
     public struct Presence
     {
@@ -20,6 +38,10 @@ namespace Minnow
         public float Impact {get;private set;}
         public float Pace {get;private set;}
         public int Side {get;private set;}
+        /// <summary>How many updates found them not walking, or came after a long gap. If it has changed, the walk's phase began anew.</summary>
+        public int Rests {get;private set;}
+        /// <summary>Whether to draw them walking. s: them as they are on screen, which on a guest is a little behind the latest update. There the pace is already 0 when they stop.</summary>
+        public bool Walking(in Sailor s)=>s.Afoot && s.Thrown==0 && s.Braced==0 && s.Velocity.LengthSquared()>.04f && Pace>.2f;
 
         public static Sole Surface(V p)
         {
@@ -56,6 +78,7 @@ namespace Minnow
             last=s;stamp=tick;epoch=generation;
             var cue=Contact.None;
             float dt=span*Motor.Dt;
+            if(span>=6)Rests++;                              // At least .12 s was lost, two updates of a guest. Nobody saw the steps in it.
             bool wet=Danger.Wet(s.Mode),wasWet=Danger.Wet(prev.Mode);
             float rise=Math.Clamp((waterHeight-surface)/dt,-3,3);
             surface=waterHeight;
@@ -96,10 +119,13 @@ namespace Minnow
                 s.Velocity.LengthSquared()>.04f && prev.Revision==s.Revision)
             {
                 V d=s.Pos-prev.Pos;
-                float travel=d.Length();
+                float level=Fishery.Flat(d).Length();        // Without the climb, metres.
                 // Reject teleports and non-locomotion deltas. Velocity here is already
                 // collision-resolved, including wall slides and reduced carry speeds.
-                if(travel<=5.61f*dt && V.Dot(d,s.Velocity)>0)
+                bool walks=level<=5.61f*dt && MathF.Abs(d.Y)<=1.4f*level+.4f && V.Dot(d,s.Velocity)>0;
+                d.Y=Math.Clamp(d.Y,-1.4f*level,1.4f*level);  // The steepest stair climbs 1.28 for each metre. Anything more is a ledge.
+                float travel=d.Length();
+                if(walks)
                 {
                     Pace=travel/dt;
                     float length=Math.Clamp(.55f+.126f*Pace,.72f,1.26f);
@@ -114,7 +140,7 @@ namespace Minnow
                     }
                 }
             }
-            else {distance=Phase=0;Side=-1;}
+            else {distance=Phase=0;Side=-1;Rests++;}
             if(s.Mode==Mode.Swim && prev.Mode==Mode.Swim)
             {
                 float travel=Fishery.Flat(s.Pos-prev.Pos).Length();

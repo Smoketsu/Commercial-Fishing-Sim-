@@ -13,6 +13,7 @@ namespace Minnow
     {
         const double AheadSlice=.004;           // Longest to compile in one frame, seconds. One big method can take longer.
         static List<UnityEngine.Object> deskKept; // The desk's pictures and lettering that are loaded. Kept, or Unity would drop them again when a scene loads. Null until asked for.
+        static int failed;                      // Methods that could not be compiled. None in version 29.
         static bool compiled;                   // The code is done. It stays compiled until the program ends.
 
         void PrepareAhead()
@@ -38,7 +39,7 @@ namespace Minnow
         IEnumerator CompileAhead()
         {
             const BindingFlags own=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static|BindingFlags.DeclaredOnly;
-            int failed=0;                               // Methods that could not be compiled.
+            failed=0;
             double stop=Time.realtimeSinceStartupAsDouble+AheadSlice; // When this frame's share is used up, seconds.
             var types=new[]{typeof(SeaTrial)}.Concat(typeof(SeaTrial).Assembly.GetTypes()).Concat(typeof(Deck).Assembly.GetTypes()).Distinct();
             foreach(var type in types)

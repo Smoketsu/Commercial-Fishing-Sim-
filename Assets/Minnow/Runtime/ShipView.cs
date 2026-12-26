@@ -460,6 +460,14 @@ namespace Minnow
         public Transform Spare(int i,ulong look)
         {
             var copy=Instantiate(sailors[i],sailors[i].parent);
+            // Back to standing, as BoatBuilder made them: the crew member copied may be in the middle of a stride.
+            int boots=0,bibs=0;                                      // How many of each have been put back. The left one comes first.
+            foreach(Transform part in copy)
+            {
+                if(part.name=="Boot")part.SetLocalPositionAndRotation(new Vector3(boots++==0 ? -.125f:.125f,.135f,.035f),Quaternion.identity);
+                if(part.name=="Bib"){part.SetLocalPositionAndRotation(new Vector3(bibs++==0 ? -.125f:.125f,.47f,0),Quaternion.identity);part.localScale=new Vector3(.215f,.51f,.24f);}
+                if(part.name.EndsWith(" shoulder")){part.localRotation=Quaternion.identity;part.localScale=Vector3.one;}
+            }
             // The copied figure has none of its joints or paints, so it is replaced before it can draw.
             foreach(var old in copy.GetComponentsInChildren<CrewFigure>(true))DestroyImmediate(old.gameObject);
             if(figures!=null)CrewFigure.Dress(copy,closet,closet.Clothes.Worn(look,i));

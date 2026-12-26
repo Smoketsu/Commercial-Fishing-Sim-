@@ -185,6 +185,7 @@ namespace Minnow
                 Assert.That(Time.realtimeSinceStartup-from,Is.LessThan(90),"still not ready");
             }
             Debug.Log($"Ready for a company after {Time.realtimeSinceStartup-from:F1} s in the menu, longest frame {longest*1000:F0} ms");
+            Assert.That(typeof(SeaTrial).GetField("failed",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null),Is.EqualTo(0),"methods that could not be compiled. The log names them after [AHEAD]");
             yield return Resources.UnloadUnusedAssets();
             Assert.That(Loaded(),"a clean-up of unused pictures leaves the desk's alone");
         }

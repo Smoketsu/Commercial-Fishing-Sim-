@@ -36,6 +36,7 @@ namespace Minnow
         // Points below come from Stations.json and Walk.json. At turns [starboard, up, forward of the transom] into deck metres.
         static V At(float s,float u,float f)=>new V(s,u,f-Mid);
         public static readonly V Pilot=At(.95f,Bridge,8.8f);    // Beside the captain's chair, where a person can stand.
+        public static readonly V Wheel=At(.105f,4.023f,9.066f); // Middle of the ring of Art/Astra/HelmWheel, measured on the model. See Deck.Wheel.
         public static readonly V Ladder=At(-2,-1.01f,-.3f);     // Waterline middle of the recovery ladder.
         public static readonly V Landing=At(-2,0,.8f);
         public static readonly V Sill=At(-2,.15f,-.37f);
@@ -183,6 +184,39 @@ namespace Minnow
         {
             float h=Footing(p);
             return float.IsNaN(h)?Storey(p):h;
+        }
+        // The height of a stair at p for someone at feet who is on it or within a metre of its end. The map only has the lane where the middle of a body can be.
+        // A boot can be beside that lane, so its height comes from the stair's own slope. False: they are at no stair.
+        public static bool Stair(V feet,V p,out float height)
+        {
+            var r=NorthboundMap.Ramps;
+            for(int k=0;k<r.GetLength(0);k++)
+            {
+                float aft=MathF.Min(r[k,0],r[k,2])-Mid,fore=MathF.Max(r[k,0],r[k,2])-Mid; // Where it ends, metres on deck.
+                float Slope(float z)=>r[k,1]+(r[k,3]-r[k,1])*Math.Clamp((z+Mid-r[k,0])/(r[k,2]-r[k,0]),0,1);
+                float near=Math.Clamp(feet.Z,aft+.1f,fore-.1f); // The place on the stair nearest to them.
+                if(MathF.Abs(near-feet.Z)>1.1f || MathF.Abs(Slope(feet.Z)-feet.Y)>.36f || !Ramp(k,feet.X,near))continue;
+                height=Slope(p.Z);
+                if(p.Z>aft && p.Z<fore)return true;
+                float beyond=Beside(feet,new V(p.X,height,p.Z)); // Past the end there can be a sill.
+                if(MathF.Abs(beyond-height)<step)height=beyond;
+                return true;
+            }
+            height=0;return false;
+        }
+        // The deck under a boot at p. Where only a boot fits, beside a door for one, it is the deck in line with the body, at feet. NaN if nobody can stand there either.
+        public static float Beside(V feet,V p)
+        {
+            float h=Footing(p);
+            return float.IsNaN(h) ? Footing(new V(feet.X,p.Y,p.Z)):h;
+        }
+        // Can the middle of a body be on stair k at x, z?
+        static bool Ramp(int k,float x,float z)
+        {
+            int i=(int)MathF.Floor((z+Mid)/NorthboundMap.Cell),j=(int)MathF.Floor((x-NorthboundMap.Side)/NorthboundMap.Cell);
+            if(i<0 || i>=NorthboundMap.Long || j<0 || j>=NorthboundMap.Wide)return false;
+            for(int n=0;n<NorthboundMap.Layers;n++)if(map[(n*NorthboundMap.Long+i)*NorthboundMap.Wide+j]==NorthboundMap.Ramp+k)return true;
+            return false;
         }
         public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(p.Y<2?Side(p.Z):Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
         // Half width of the main deck and what is under it, to the outside of the three forecastle blocks. The foredeck reaches farther out, over the sea.
