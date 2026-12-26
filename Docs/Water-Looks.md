@@ -43,6 +43,8 @@ Source: `WaterUtilities.hlsl`, `Water.hlsl` and `WaterSurface.cs` in [Unity's Gr
 
 The sea has no floor, so a rock drawn down to a fixed depth ends in a clear edge. In Needle Sound, whose water is the clearest, that edge showed 6 m down as a pale band under every cliff. `NeedleArt.Bed` now ends the rock 40 m down, and the water there takes a little more light away (`Through` 0 .50 .60 and `Down` 24, before 0 .55 .72 and 30). From 25 m off, the step at the old edge kept half of the blue and the step at the new one keeps about 5%.
 
+From 25 m off the deep sides of a needle then showed as a dark column with ruler-straight edges. `NeedleArt.Needle` now draws each one in as it goes down: 13% of its radius is gone 3 m down, 40% at 9 m and 88% at 40 m, uneven all round (`inward`, `rough`, `cut`). The view reaches the rock through more water the deeper it looks, so the edges fade. At the waterline nothing moved, and neither did the walls.
+
 At night `Overcast` is left out. The moon is as blue as the storm's light, but beside the boat the yellow deck lamp counts, and it turned the water olive green.
 
 ## Bent light

@@ -328,7 +328,7 @@ namespace Minnow
                             foreach(var stack in map.Stacks) // No rock stands outside a needle's wall. Ledges may overhang it a little, above everyone's head.
                             {
                                 float off=Inlet.Range(p,stack.Point)-stack.Radius; // Metres outside the wall.
-                                if(p.Y>-1.5f && p.Y<4 && off>(p.Y<2.4f?.01f:.7f) && off<3)throw new Exception($"rock {off:0.00} m outside a needle's wall {ChartedWater.EN(p)} height {p.Y:0.0}");
+                                if(p.Y<4 && off>(p.Y<2.4f?.01f:.7f) && off<3)throw new Exception($"rock {off:0.00} m outside a needle's wall {ChartedWater.EN(p)} height {p.Y:0.0}");
                             }
                             if(p.Y>.5f && map.Shore(p)>3)throw new Exception("scenery over open water "+ChartedWater.EN(p));
                         }
