@@ -270,6 +270,19 @@ namespace Minnow
                     }
                     Check(let>300 && jumped>50,"no room to let go");
                 }
+                // In the Northbound's stairway, too low to lift somebody in, a crewmate who is thrown comes down as well.
+                foreach(var (feet,yaw) in new[]{(new V(-1.7858503f,0,-10.327735f),18f),(new V(-1.7858503f,0,-10.327735f),0f)})
+                {
+                    var w=new Watch();w.Join(1);w.Join(2);
+                    ref var s=ref w.Crew[0];ref var mate=ref w.Crew[1];
+                    s.Pos=new V(feet.X,Deck.Floor(feet),feet.Z);s.Yaw=yaw;
+                    mate.Board(CrewRules.CarryPoint(s,0)+V.UnitY*(CrewRules.LiftTicks*.024f));mate.Mode=Mode.Held;mate.Partner=1;
+                    s.Partner=2;s.Lift=CrewRules.LiftTicks;s.Gesture=1;
+                    var still=new Frame(new V(0,NorthboundHull.Float,0),Quaternion.Identity,V.Zero,V.Zero,V.Zero);
+                    Check(Deck.Blocked(mate.Pos,1.78f,0) && w.Interact(1,CrewAction.Throw,2,s.Revision,mate.Revision,1,still),"no low ceiling");
+                    for(int t=0;t<500 && mate.Mode==Mode.Air;t++)w.Tick(new Command[6],still,still,sea);
+                    Check(mate.Mode!=Mode.Air,"a crewmate hangs in the stairway at "+still.Local(mate.Pos));
+                }
                 static Frame Ahead(int tick)=>Hull(new V(0,0,4.6875f*Motor.Dt*tick),4.6875f); // 9 knots: 9.4 cm a tick.
                 // The carrier of the garden gnome is knocked down there by the sliding tote. It falls to the deck, and doesn't hang until it goes home by itself.
                 {
