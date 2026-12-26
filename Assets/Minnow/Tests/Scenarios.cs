@@ -372,12 +372,19 @@ namespace Minnow
             static Frame Sail(float t)=>new Frame(new V(40,1,-7),Quaternion.CreateFromAxisAngle(V.UnitY,(90+20*t)/57.29578f)*Quaternion.CreateFromAxisAngle(V.UnitZ,.35f),V.Zero,V.Zero,new V(40,1,-7));
             // Somebody pressed against something tall, and somebody in the open.
             Sailor hug=default,open=default,aft=default,free=default; // aft: in the open too, facing the stern. free: the same, with room to starboard as well.
-            for(float x=-2;x<2;x+=.1f)
-            for(float z=-5;z<5;z+=.1f)
+            const float margin=.01f;                             // Metres. A place counts only if they can stand this far to each side too. Exactly at an edge, Unity and .NET round a tote to different sides of it.
+            static bool Stands(V p)                              // p: feet, deck metres.
+            {
+                foreach(var side in new[]{V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ})
+                    if(!Deck.Supported(p+side*margin) || Deck.Blocked(p+side*margin,1.78f,0))return false;
+                return true;
+            }
+            for(int i=0;i<=40;i++)                               // i, k: places .1 m apart to starboard and to the bow. Whole numbers, because a sum of floats can end in another place in Unity.
+            for(int k=0;k<=100;k++)
             for(int yaw=0;yaw<360;yaw+=90)
             {
-                var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,0,z),Yaw=yaw};
-                if(!Deck.Supported(s.Pos) || Deck.Blocked(s.Pos,1.78f,0))continue;
+                var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(-2+i*.1f,0,-5+k*.1f),Yaw=yaw};
+                if(!Stands(s.Pos))continue;
                 float far=V.Distance(Tote.Hand(s,0),s.Pos+V.UnitY*1.05f);
                 if(far>.73f){if(yaw==90)open=s;else if(yaw==180){aft=s;if(open.Pos==s.Pos)free=s;}}
                 else if(far<.01f && Tote.Rest(s,0,.849f,out float up).Y<.7f && up==0)hug=s;
@@ -503,6 +510,14 @@ namespace Minnow
                 Judge(Guest(s,Host(_=>s,action,19),19,2,i=>i>4 && i<20),s,action,.16f,"a long gap");
                 Judge(Guest(s,Host(_=>s,action,20),20,2,own:true),s,action,.2f,"their own");
             }
+            // Less than a thousandth of a millimetre from the wheelhouse, rounding puts the tote inside the wall, so that it bumps and hops. The drawn one, held low, waits for it.
+            var edge=hug;edge.Yaw=270;edge.Pos=new V(1.70000052f,0,4.79999542f);
+            foreach(float height in new[]{.4f,-.4f})
+            for(int at=17;at<27;at++)                            // Unity and .NET round differently, so the hop comes after another step.
+            {
+                wave=height;
+                Check(Guest(edge,Host(_=>edge,ToteAction.Drop,at),at,2).rise<.03f,$"A drop at the wall hops, let go at {at}, wave {height}");
+            }
             wave=.4f;
             // Every kind of release, on a still boat and at 7.2 m/s, with updates lost around it, against how version 31 drew it: at the newest update in the world.
             foreach(var (even,uneven) in new[]{(dt,0),(1/30f,0),(.025f,.015f)}) // Seconds a frame takes, and how much longer and shorter every other one is.
@@ -568,17 +583,17 @@ namespace Minnow
             pace=1;
             // Thrown level at something close, so that it bounces off before the first update that has it in flight.
             int walls=0;
-            for(float x=-2;x<2;x+=.3f)
-            for(float z=-5;z<5;z+=.3f)
+            for(int i=0;i<14;i++)                                // The same, .3 m apart.
+            for(int k=0;k<34;k++)
             for(int yaw=0;yaw<360;yaw+=90)
             {
-                var s=new Sailor{Id=2,Mode=Mode.Deck,Pos=new V(x,0,z),Yaw=yaw,Pitch=13};
-                if(!Deck.Supported(s.Pos) || Deck.Blocked(s.Pos,1.78f,0) || V.Distance(Tote.Hand(s,0),s.Pos+V.UnitY*1.05f)<.73f)continue;
+                var s=new Sailor{Id=2,Mode=Mode.Deck,Pos=new V(-2+i*.3f,0,-5+k*.3f),Yaw=yaw,Pitch=13};
+                if(!Stands(s.Pos) || V.Distance(Tote.Hand(s,0),s.Pos+V.UnitY*1.05f)<.73f)continue;
                 var host=Host(_=>s,ToteAction.Throw,20);
-                V Place(int i)=>Way(i*Motor.Dt).Local(host[i].Point);
+                V Place(int n)=>Way(n*Motor.Dt).Local(host[n].Point);
                 if(host[24].Mode!=ToteMode.Flight || V.Dot(Place(24)-Place(23),Motor.Wish(new Command{Yaw=yaw,Z=1}))>-.01f)continue;
                 walls++;
-                var r=Guest(s,host,20,2,i=>i==22);
+                var r=Guest(s,host,20,2,n=>n==22);
                 Check(r.off<.3f && r.behind<.01f && r.back<.01f,"Recoils before the wall");
             }
             Check(walls>10,"No wall to throw at");
