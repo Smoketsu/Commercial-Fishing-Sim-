@@ -49,7 +49,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | `Stop` | `Quayside.cs` | The places that open part of the desk. |
 | `Top`, `Landing` | `Quayside.cs` | Height of the quay and gangway planks above flat water, 0.702 and 0.75 m. |
 | `step` | `Quayside.cs` | Highest step a person walks up, 0.45 m. |
-| `slope` | `Quayside.cs` | Most a stair or ramp can rise under somebody in one tick, 0.1 m. Whoever comes down onto one within that lands on it. Without it a jump through the Blue Heron's wheelhouse door went through the sloping floor, and the player stayed stuck under it. |
+| `slope` | `Quayside.cs` | How far under a floor falling feet can be and still land on it, 0.1 m. The Blue Heron's steps rise 0.07 m under a sprint in one tick. The Northbound's stairs are steeper, up to 0.14 m, and there `step` lifts the feet. Without it a jump through the Blue Heron's wheelhouse door went through the sloping floor, and the player stayed stuck under it. |
 | `hips` | `Quayside.cs` | Depth of the feet under water at which a person swims, 0.32 m. |
 | `GangwayAft`, `GangwayFore` | `Quayside.cs` | Edges of the gangway along the quay, metres from the berth middle. |
 | `QuayEdge`, `GangwayEnd` | `Quayside.cs` | Edge of the quay and seaward end of the gangway for each boat. |

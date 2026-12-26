@@ -22,6 +22,7 @@ namespace Minnow
 
         // aim: the way they faced when they asked to drop or throw it, as (Yaw, Pitch) in degrees. It comes with the request, because their moves can be lost, come later, or have turned on already.
         // Without it, and for a pickup, it goes by the move that was played last.
+        // hull: the boat of the last Tick, where the crew stand now and where the next Tick starts from.
         public bool HandleTote(ulong id,ToteAction action,int revision,Frame hull,(float Yaw,float Pitch)? aim=null)
         {
             int i=Find(id);
@@ -300,7 +301,7 @@ namespace Minnow
                         Box.Velocity=(s.Pos-before)/Motor.Dt;
                         Box.Point=Tote.Hand(s,Cargo);
                     }
-                    else Box.Release(f,V.Zero);
+                    else Box.Release(old,V.Zero); // From old, like everybody's feet: Box.Step below takes it from there to f.
                 }
                 if (s.Id==thrower && Line.State!=RingMode.Flying && input.Seq>0 && !input.Has(Buttons.Reel)) thrower=0; // Seq 0: no packet came, which isn't letting go.
                 if (s.Id!=thrower && !carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&

@@ -15,7 +15,7 @@ namespace Minnow
         public const float Top=.702f;                     // Quay planks above flat water, metres.
         public const float Landing=.75f;                  // Gangway planks above flat water.
         const float step=.45f;                            // Highest step a person walks up.
-        const float slope=.1f;                            // Most a stair or ramp can rise under somebody in one tick, metres: .11 at a sprint times .6, the steepest.
+        const float slope=.1f;                            // Metres. Falling feet this far under a floor land on it. The Blue Heron's steps rise .07 under a sprint in one tick. The Northbound's stairs rise up to .14, and there step lifts them.
         const float hips=.32f;                            // Feet this far under the sea start to swim, as in Motor.
         // The gangway, measured from Harbor.Berth. Seaward end depends on the boat, see GangwayEnd.
         public const float GangwayAft=-10.4f,GangwayFore=-7.7f,QuayEdge=-11.4f;

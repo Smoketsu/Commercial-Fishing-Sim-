@@ -78,6 +78,7 @@ namespace Minnow
 
         // A gesture identifies one continuous press. A release sent before the
         // pickup acknowledgement may still end that grip, never a later one.
+        // hull: the boat of the last Tick, where the crew stand now and where the next Tick starts from.
         public bool Interact(ulong actorId,CrewAction action,ulong targetId,int actorRevision,
             int targetRevision,int gesture,Frame hull)
         {
