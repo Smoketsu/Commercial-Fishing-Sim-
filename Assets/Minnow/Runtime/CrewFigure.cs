@@ -68,6 +68,7 @@ namespace Minnow
         int taker;                                               // That hand, 0 left or 1 right.
         float taking;                                            // How far that hand has gone there, 0 to 1, for one frame. 0 otherwise.
         readonly bool[] holding=new bool[2];                     // Hands closed round a bar this frame, left then right.
+        readonly bool[] flat=new bool[2];                        // Those hands lie open against a side instead, left then right.
         readonly Vector3[] bar=new Vector3[2],wrap=new Vector3[2],thumbway=new Vector3[2]; // Middle of what each of them holds, then the ways its fingers and its thumb point. All in the world.
         bool fins;                                               // Wears flippers, which are too long to roll over the toe as a boot does.
         bool ready;                                              // The right hand on the wheel may let go of it to hold a can.
@@ -254,6 +255,9 @@ namespace Minnow
         // Closes a hand round a bar, such as a rod or a crank's knob, so that the bar runs through the fist. side: 0 left, 1 right.
         // point: the middle of the grip. fingers: the way they reach across the bar. thumb: along the bar, on the thumb's side. All in the world. Lasts one frame.
         public void Grasp(int side,Vector3 point,Vector3 fingers,Vector3 thumb){holding[side]=true;bar[side]=point;wrap[side]=fingers;thumbway[side]=thumb;ready&=side==0;}
+        // Lays an open hand flat against something, such as the side of a crate. point: where the palm touches it. fingers: the way they point.
+        // thumb: the way the thumb points. The palm faces the middle of the body. All in the world. side: 0 left, 1 right. Lasts one frame.
+        public void Press(int side,Vector3 point,Vector3 fingers,Vector3 thumb){Grasp(side,point,fingers,thumb);flat[side]=true;}
         // As Grasp, but round the wheel, which the right hand leaves for a can.
         public void Steer(int side,Vector3 point,Vector3 fingers,Vector3 thumb){Grasp(side,point,fingers,thumb);ready|=side==1;steering=true;}
         // How they walk, balance and look around. Without it the body only breathes. Lasts one frame.
@@ -326,7 +330,7 @@ namespace Minnow
             Expression();
             Soak();
             going=default;ready=steering=false;
-            stroke=drinking=false;playSign=HandSign.None;taking=0;holding[0]=holding[1]=false;
+            stroke=drinking=false;playSign=HandSign.None;taking=0;holding[0]=holding[1]=flat[0]=flat[1]=false;
         }
 
         // axis: in the model's own frame, x right and z forward. angle: degrees.
@@ -383,6 +387,7 @@ namespace Minnow
             var box=shoulders[side];
             Vector3 way,face;                                    // Along the fingers and out of the palm, in the model's own frame.
             float curl;
+            bool open=false;                                     // The hand lies flat against something.
             if(drinking && side==1)
             {
                 limb.Upper.position+=transform.TransformVector(new Vector3(.02f,0,.05f)); // The shoulder rolls forward, as below.
@@ -419,9 +424,11 @@ namespace Minnow
                 way=Vector3.ProjectOnPlane(transform.InverseTransformDirection(wrap[side]),pole).normalized;
                 face=Vector3.Cross(way,pole)*sign;
                 limb.Upper.position+=transform.TransformVector(new Vector3(sign*.02f,0,.05f)); // The shoulder rolls forward, as below.
+                open=flat[side];
                 // From the wrist to the middle of the closed fist: .115 along the hand and .062 out of the palm, metres. Measured on the glove.
-                Reach(limb,transform.InverseTransformPoint(bar[side])-way*.115f-face*.062f,new Vector3(sign*.75f,-.45f,-.6f),0,Stretch);
-                curl=grip[side]=1;
+                // To the middle of the open palm: .09 and .052.
+                Reach(limb,transform.InverseTransformPoint(bar[side])-way*(open ? .09f:.115f)-face*(open ? .052f:.062f),new Vector3(sign*.75f,-.45f,-.6f),0,Stretch);
+                curl=grip[side]=open ? 0:1;
             }
             else if(Waving && side==1)
             {
@@ -473,9 +480,9 @@ namespace Minnow
                 bool blade=side==1 && playSign==HandSign.Scissors && f<2; // Index and middle finger stay out for scissors.
                 // These gloves are modelled with the fingers spread. They come together in a grip, or the little finger hangs off a wheel like a thumb.
                 var reach=Vector3.ProjectOnPlane(Local(fingers[side,f,1])-Local(fingers[side,f,0]),face); // Along this finger, flat with the palm.
-                if(!blade)Turn(fingers[side,f,0],face,Vector3.SignedAngle(reach,way,face)*curl);
+                if(!blade)Turn(fingers[side,f,0],face,Vector3.SignedAngle(reach,way,face)*(open ? 1:curl));
                 for(int j=0;j<3;j++)
-                    Turn(fingers[side,f,j],hinge,blade ? 2:Mathf.Lerp(14+3*f,66,curl)*(j==2 ? .7f:1));
+                    Turn(fingers[side,f,j],hinge,blade ? 2:(open ? 7:Mathf.Lerp(14+3*f,66,curl))*(j==2 ? .7f:1)); // 7: more, and the fingertips go into the crate.
                 if(blade)Turn(fingers[side,f,0],face,f==0 ? 12:-12); // Spread them.
             }
             var thumb=Vector3.Cross(Local(thumbs[side,1])-Local(thumbs[side,0]),face).normalized;
