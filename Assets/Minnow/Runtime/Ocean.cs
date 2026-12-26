@@ -177,7 +177,7 @@ namespace Minnow
         void Tint()
         {
             if(look==null || !settings || Stock)return;               // The menu's sea and HDRP's own keep what Paint wrote.
-            float cloud=Mathf.InverseLerp(ClearTint.b,StormTint.b,ShownTint.b); // Share of the storm's blue light, 0 in clear weather.
+            float cloud=Mathf.InverseLerp(ClearTint.b,StormTint.b,(Night?MoonTint:ShownTint).b); // Share of blue light, 0 under a clear sun and 1 under storm cloud or the moon.
             var color=look.Color*System.Numerics.Vector3.Lerp(System.Numerics.Vector3.One,SeaLook.Overcast,cloud);
             water.scatteringColor=new Color(color.X,color.Y,color.Z);
         }

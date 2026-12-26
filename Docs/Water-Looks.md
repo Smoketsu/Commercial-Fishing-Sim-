@@ -26,7 +26,7 @@ Only the turquoise has a source. The other colors are design choices. The depths
 | `Ripple` | Strength of the small ripples, 1 as in the settings. At most 1.5 with today's settings | `ripplesWindSpeed` |
 | `Foam` | Amount of whitecaps, 1 as in the settings | `simulationFoamAmount` |
 
-`SeaLook.Overcast` is what `Color` is multiplied by under full storm cloud: red, green, blue. In `Ocean.Tint`, which applies it, `cloud` is the share of the storm's blue light, 0 in clear weather to 1, and `color` is the result. `ClearTint` and `StormTint` are the sunlight's own colors in both.
+`SeaLook.Overcast` is what `Color` is multiplied by under full storm cloud, and at night because moonlight is as blue: red, green, blue. In `Ocean.Tint`, which applies it, `cloud` is the share of blue light, 0 under a clear sun to 1 under storm cloud or the moon, and `color` is the result. `ClearTint` and `StormTint` are the sunlight's own colors in both.
 
 In `Ocean`: `look` is the look on show, null for the settings' own. `Look(next)` changes it and does nothing when `next` is already on show. `Paint` writes everything but the color and the whitecaps, which follow the weather in `Tint` and `Bands`. In `Paint`, `tuned` is true outside the F1 comparison with stock water, and `own` is the region's look when it counts.
 
