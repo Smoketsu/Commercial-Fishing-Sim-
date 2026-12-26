@@ -80,7 +80,8 @@ namespace Minnow
             if(!fresh && owner!=0)slip=hull.World(local)-at;     // Just let go. It eases from where the hands had it.
             if(fresh || slip.Length()>Far)slip=V.Zero;
             V less=slip*Math.Min(1,Speed*dt/Math.Max(slip.Length(),.0001f)); // How much of it goes in this frame.
-            if(box.Mode==ToteMode.Flight && slip.Y<0)less.Y=Math.Max(less.Y,mode==ToteMode.Flight ? Math.Min(0,at.Y-high):0); // Held low and let go, it waits there for the falling one instead of rising to it.
+            // Held low and dropped, it waits there for the falling one instead of rising to it. Thrown up from the boat, it rises with it.
+            if(box.Mode==ToteMode.Flight && slip.Y<0 && box.Velocity.Y<=hull.At(at).Y)less.Y=Math.Max(less.Y,mode==ToteMode.Flight ? Math.Min(0,at.Y-high):0);
             slip-=less;high=at.Y;
             Middle=at+slip;
             float angle=2*MathF.Acos(Math.Min(1,MathF.Abs(Q.Dot(Turn,lies))))*180/MathF.PI; // Between the two, degrees.

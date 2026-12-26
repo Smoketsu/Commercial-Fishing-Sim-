@@ -28,13 +28,14 @@ namespace Minnow
             for(int i=0;i<6;i++) if (At(i).Id==id) return At(i);
             return default;
         }
-        // t: how far from a to b. Above 1, usually up to 2.5, it carries the boat on along her course while the next update is late. The rest waits at b.
+        // t: how far from a to b. Above 1, usually up to 2.5, it carries the boat on along her course while the next update is late. The rest waits at b, except a tote that was just let go.
         public static Snapshot Blend(Snapshot a,Snapshot b,float t)
         {
             if (a.Tick==0 || a.Epoch!=b.Epoch) return b;
             var h=b.Hull;
             b.Hull=new Frame(V.Lerp(a.Hull.Origin,h.Origin,t),Q.Slerp(a.Hull.Rotation,h.Rotation,t),
                 h.Velocity,h.Angular,h.Centre);
+            b.Box=Tote.Blend(a.Box,b.Box,t,(b.Tick-a.Tick)*Motor.Dt);
             t=System.Math.Min(t,1);
             b.A=Mix(a.A,b.A,t); b.B=Mix(a.B,b.B,t); b.C=Mix(a.C,b.C,t);
             b.D=Mix(a.D,b.D,t); b.E=Mix(a.E,b.E,t); b.F=Mix(a.F,b.F,t);
@@ -48,7 +49,6 @@ namespace Minnow
             Catch(a.Fishing.A,ref b.Fishing.A); Catch(a.Fishing.B,ref b.Fishing.B);
             Catch(a.Fishing.C,ref b.Fishing.C); Catch(a.Fishing.D,ref b.Fishing.D);
             Catch(a.Fishing.E,ref b.Fishing.E); Catch(a.Fishing.F,ref b.Fishing.F);
-            b.Box=Tote.Blend(a.Box,b.Box,b.Hull,h,t);
             if (a.Line.State==b.Line.State) b.Line.Point=V.Lerp(a.Line.Point,b.Line.Point,t);
             return b;
         }
