@@ -20,10 +20,13 @@ namespace Minnow
         public Tote Box=Tote.Initial;
         Frame lastHull=new Frame(V.Zero,System.Numerics.Quaternion.Identity,V.Zero,V.Zero,V.Zero);
 
-        public bool HandleTote(ulong id,ToteAction action,int revision,Frame hull)
+        // newest: the last move that came from this player, or default. It may still wait to be played, and a tote leaves the hands the way they faced then.
+        public bool HandleTote(ulong id,ToteAction action,int revision,Frame hull,Command newest=default)
         {
             int i=Find(id);
-            if (i<0 || Fishing.Busy(id) || Crew[i].Partner!=0 || !Box.Request(action,revision,Crew[i],hull,Cargo,Line)) return false;
+            var s=i<0 ? default:Crew[i];
+            if (action!=ToteAction.Take && newest.Seq>0) {s.Yaw=newest.Yaw;s.Pitch=newest.Pitch;}
+            if (i<0 || Fishing.Busy(id) || Crew[i].Partner!=0 || !Box.Request(action,revision,s,hull,Cargo,Line)) return false;
             if(action==ToteAction.Take) Assist(Signal.Tote);
             lastHull=hull;
             return true;
