@@ -113,14 +113,14 @@ namespace Minnow
                 water.largeBand0Multiplier=Mathf.Clamp01(a.x*smoothGain*swell);
                 water.largeBand1Multiplier=Mathf.Clamp01(wind.y*smoothGain*chop);
                 float share=Mathf.Lerp(1,settings.foamShare,shortSea-1); // Only a sea above the middle state loses foam.
-                water.simulationFoamAmount=Whitecaps(wind.z*share*chop);
+                water.simulationFoamAmount=Whitecaps(wind.z*share*chop*(look?.Foam ?? 1));
                 water.startSmoothness=.966f-settings.glassCut-.025f*shortSea-.02f*(chop-1);
                 return;
             }
             float group=Mathf.Sin(.43f*t)*Mathf.Sin(.19f*t+1.7f);
             water.largeBand0Multiplier=Mathf.Clamp01(a.x*smoothGain*(1+.045f*group));
             water.largeBand1Multiplier=Mathf.Clamp01(a.y*smoothGain*(1+.085f*group));
-            water.simulationFoamAmount=Whitecaps(a.z*(1+.15f*group));
+            water.simulationFoamAmount=Whitecaps(a.z*(1+.15f*group)*(look?.Foam ?? 1));
             water.startSmoothness=.966f-.025f*Severity-.007f*group;
         }
 
@@ -146,6 +146,24 @@ namespace Minnow
         public int Samples {get;private set;}
         public int Weather {get;private set;}=-1;
         public int SeaState {get;private set;}=-1;
+        SeaLook look; // Look of the region's water. Null shows the one in the settings.
+        /// <summary>Shows a region's water. next: its look, or null for the one in the settings. Boats ride the same in all of them.</summary>
+        public void Look(SeaLook next)
+        {
+            look=next;
+            if(configured)Paint(); // Otherwise the first Set paints it.
+        }
+        // Writes color, clarity, glow and ripples. The whitecaps follow the weather, in Bands. Ripples are only drawn: the search for wave heights leaves them out.
+        void Paint()
+        {
+            bool tuned=settings && !Stock; // Stock shows HDRP's own water color and glow.
+            var own=tuned?look:null;       // The region's look, where it counts.
+            water.scatteringColor=own!=null?new Color(own.Color.X,own.Color.Y,own.Color.Z):tuned?settings.waterColor:new Color(0,.27f,.23f);
+            var glow=own!=null?own.Glow.U():tuned?settings.waterGlow:new Vector3(.1f,.1f,.3f); // Everywhere, high water, steep crests.
+            water.ambientScattering=glow.x;water.heightScattering=glow.y;water.displacementScattering=glow.z;
+            water.absorptionDistance=own?.Down ?? (tuned?7.4f:5);
+            water.ripplesWindSpeed=tuned?Mathf.Min(settings.rippleWind*(own?.Ripple ?? 1),15):8; // km/h. HDRP takes 15 at most.
+        }
         public float Gain {get;private set;}
         public void Set(int sea,float gain,int weather)
         {
@@ -165,14 +183,9 @@ namespace Minnow
                     water.largeChaos=tuned?settings.chaos:.8f;
                     water.ripplesMotionMode=tuned?WaterPropertyOverrideMode.Custom:WaterPropertyOverrideMode.Inherit;
                     water.ripplesOrientationValue=tuned?settings.crossWind:0;
-                    water.ripplesWindSpeed=tuned?settings.rippleWind:8;
                     water.ripplesChaos=tuned?.64f:.8f;
-                    water.absorptionDistance=tuned?7.4f:5;
                     water.startSmoothness=.95f;
-                    // Stock shows HDRP's own water color and glow.
-                    water.scatteringColor=tuned?settings.waterColor:new Color(0,.27f,.23f);
-                    var glow=tuned?settings.waterGlow:new Vector3(.1f,.1f,.3f); // Everywhere, high water, steep crests.
-                    water.ambientScattering=glow.x;water.heightScattering=glow.y;water.displacementScattering=glow.z;
+                    Paint();
                     water.endSmoothness=tuned?.81f:.85f;
                     if(tuned)
                     {

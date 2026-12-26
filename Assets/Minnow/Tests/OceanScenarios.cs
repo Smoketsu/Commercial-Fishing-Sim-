@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using V=System.Numerics.Vector3;
 namespace Minnow
@@ -331,6 +332,22 @@ namespace Minnow
             V day=SailingWater.FoamRadiance(72000,.8f,V.One,10),night=SailingWater.FoamRadiance(500,.72f,V.One,10,500/72000f)*lens;
             Check(day==SailingWater.FoamRadiance(72000,.8f,V.One,10,1),"the day has all of its skylight");
             Check(night.Y>.02f*day.Y && night.Y<.1f*day.Y,"dim at night, but not gone: "+night.Y/day.Y);
+        }
+        // Every region away from home has water of its own, inside what HDRP takes, and no two could be mistaken for each other.
+        static void RegionWater()
+        {
+            Check(SeaLook.Of(RegionId.GullInlet)==null,"Gull Inlet keeps the water of the settings");
+            var seen=new List<V>{new V(.045f,.16f,.175f)}; // Colors so far. The first is OceanSettings.waterColor.
+            foreach(var region in Region.All)
+            {
+                if(region.Id==RegionId.GullInlet)continue;
+                var look=SeaLook.Of(region.Id);
+                Check(look!=null,region.Name+" has no water of its own");
+                bool Share(V v)=>V.Min(v,V.Zero)==V.Zero && V.Max(v,V.One)==V.One; // All three between 0 and 1.
+                Check(Share(look.Color) && Share(look.Glow) && look.Down>0 && look.Ripple>0 && look.Ripple<=1.5f && look.Foam>0,region.Name+" is out of range");
+                foreach(var other in seen)Check(V.Distance(other,look.Color)>.05f,region.Name+" looks like another region");
+                seen.Add(look.Color);
+            }
         }
         static void WetShoulder()
         {

@@ -74,6 +74,7 @@ namespace Minnow
                 if(far && sight==0)sight=eyes.farClipPlane;
                 if(sight>0)eyes.farClipPlane=far?SoundingView.Sight:sight;
                 ocean.Clear(far?4:1);
+                ocean.Look(SeaLook.Of(Region.Now.Id));
                 coastOf=Region.Now.Id;coastRetry=0;
             }
             if(coast is BellPractice bell && bell)bell.Present(latest.Tick*Motor.Dt,latest.Hull.Origin,EnvironmentGain,inlet && inlet.lowDetail);
