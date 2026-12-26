@@ -346,6 +346,42 @@ namespace Minnow
                 foreach(var other in seen)Check(V.Distance(other.Color,look.Color)>.05f && V.Distance(other.Through,look.Through)>.05f,region.Name+" looks like another region");
                 seen.Add(look);
             }
+            const int size=128;            // As in Ocean.Streaks.
+            var calm=SeaLook.Streaks(size,24);
+            int still=0;                   // Points inside a calm streak.
+            float step=0,seam=0;           // Largest change to the next point, inside the square and over its edge.
+            for(int i=0;i<calm.Length;i++)
+            {
+                Check(calm[i]>=.299f && calm[i]<=1,"Ripples out of range");
+                if(calm[i]<.65f)still++;
+                float change=Math.Abs(calm[i]-calm[i%size==size-1?i-size+1:i+1]);
+                if(i%size==size-1)seam=Math.Max(seam,change);else step=Math.Max(step,change);
+            }
+            Check(still>calm.Length/10 && still<calm.Length/3,"Too few or too many calm streaks");
+            Check(seam<=step,"The streaks show an edge where they repeat");
+        }
+        static void SurfLines()
+        {
+            foreach(var region in Region.All)
+            {
+                var rows=Surf.Rows(region.Id);
+                bool Wet(V p,float pad)=>Region.WaterOf(region.Id) is IPracticeWater water?water.Clearance(p)>=pad:InletShore.Home(p,true,pad);
+                Check(rows.Count>200 && rows[0].First,region.Name+" has no surf");
+                float most=0;                  // Hardest hit place.
+                int wrong=0;                   // Rows whose own point is out at sea.
+                for(int i=0;i<rows.Count;i++)
+                {
+                    var r=rows[i];
+                    Check(Math.Abs(r.Out.Length()-1)<.001f && r.Strength>=0 && r.Strength<=1,region.Name+" has a bad row");
+                    Check(Wet(r.At+r.Out,.5f),region.Name+" has surf on land");
+                    if(Wet(r.At,.05f))wrong++;
+                    Check(r.First || V.Distance(r.At,rows[i-1].At)<=Surf.Step+.01f,region.Name+" has surf across a gap");
+                    if(V.Distance(r.At,Harbor.Berth)<60)Check(r.Strength<=.31f,region.Name+" has surf in the harbor");
+                    most=Math.Max(most,r.Strength);
+                }
+                Check(wrong==0,region.Name+" has surf away from its coast");
+                Check(most>.7f,region.Name+" has no open coast");
+            }
         }
         static void WetShoulder()
         {

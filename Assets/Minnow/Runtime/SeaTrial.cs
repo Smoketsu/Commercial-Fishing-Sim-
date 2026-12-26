@@ -506,6 +506,8 @@ namespace Minnow
             UnityEngine.Profiling.Profiler.BeginSample("Coast and birds"); // Name in Unity's profiler. Release builds leave it out.
             ShowRegion();
             ocean.Look(buoyed?null:SeaLook.Of(Region.Now.Id)); // The menu's painted sunrise was matched to the darker water of the settings.
+            (surfView??=new SurfView(ocean)).Show(Region.Now.Id,!buoyed);
+            ocean.Dive(local!=null && Danger.Wet(latest.Get(Me).Mode));
             UnityEngine.Profiling.Profiler.EndSample();
             if(local!=null && latest.RecoveryClock.Active)
             {

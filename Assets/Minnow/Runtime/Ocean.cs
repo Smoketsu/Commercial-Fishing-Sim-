@@ -11,6 +11,7 @@ namespace Minnow
         public WaterSurface water;
         public OceanSettings settings;
         public HullContact contact;
+        public Shader surf;             // Surf.shader, for SurfView. Set when the scene is generated.
         // Local A/B switch. Retain the tuned drive, effects and HDRP spectrum.
         public bool LegacyHandling {get;set;}
         public int Revision {get;private set;}
@@ -28,7 +29,7 @@ namespace Minnow
         // Finds them the slow way, for comparing the two.
         public bool SlowSearch {get=>searcher.Slow;set=>searcher.Slow=value;}
         void OnDisable()=>searcher.Dispose();
-        void OnDestroy()=>searcher.Dispose(); // A search while switched off makes the memory again.
+        void OnDestroy(){searcher.Dispose();if(streaks)Destroy(streaks);} // A search while switched off makes the memory again.
         public int DisplayUnavailable {get;private set;}
         public int DisplayRejected=>DisplayMisses-DisplayUnavailable;
         public int Spikes {get;private set;}
@@ -103,18 +104,23 @@ namespace Minnow
         void Bands()
         {
             var a=Profile(Severity);
+            // The calm streaks drift slowly downwind and fill with ripples as the wind gets up.
+            float wind=settings.direction*Mathf.Deg2Rad,drift=.4f*water.simulationTime; // Way of the wind, radians, and metres drifted so far.
+            water.waterMaskOffset=drift*new Vector2(Mathf.Cos(wind),Mathf.Sin(wind));
+            water.waterMaskRemap=new Vector2(Mathf.Clamp01(.1f+.55f*shortSea),1);       // Ripples left in the calmest streak, and outside the streaks.
             // Changing wind, patch size or orientation invalidates the spectrum.
             // Vary only amplitude, roughness and foam over the same travelling waves.
             float t=water.simulationTime;
             if(EncounterEnabled)
             {
-                var wind=Profile(shortSea);
+                var chopNow=Profile(shortSea);
                 SeaEncounter.Groups(t,Severity,out float swell,out float chop);
                 water.largeBand0Multiplier=Mathf.Clamp01(a.x*smoothGain*swell);
-                water.largeBand1Multiplier=Mathf.Clamp01(wind.y*smoothGain*chop);
+                water.largeBand1Multiplier=Mathf.Clamp01(chopNow.y*smoothGain*chop);
                 float share=Mathf.Lerp(1,settings.foamShare,shortSea-1); // Only a sea above the middle state loses foam.
-                water.simulationFoamAmount=Whitecaps(wind.z*share*chop*(look?.Foam ?? 1));
-                water.startSmoothness=.966f-settings.glassCut-.025f*shortSea-.02f*(chop-1);
+                water.simulationFoamAmount=Whitecaps(chopNow.z*share*chop*(look?.Foam ?? 1));
+                float rain=Mathf.Max(0,front);         // How hard it rains, 0 to 1. Drops roughen the sea until it mirrors the sky less sharply.
+                water.startSmoothness=.966f-settings.glassCut-.025f*shortSea-.02f*(chop-1)-.05f*rain;
                 return;
             }
             float group=Mathf.Sin(.43f*t)*Mathf.Sin(.19f*t+1.7f);
@@ -166,6 +172,20 @@ namespace Minnow
             water.absorptionDistance=own?.Down ?? (tuned?7.4f:5);
             water.ripplesWindSpeed=tuned?Mathf.Min(settings.rippleWind*(own?.Ripple ?? 1),15):8; // km/h. HDRP takes 15 at most.
         }
+        Texture2D streaks;             // Strength of each wave over the sea, for HDRP's water mask: the ripples in blue.
+        static Texture2D Streaks(float wind)
+        {
+            const int size=128;        // Pixels on a side.
+            var ripples=SeaLook.Streaks(size,wind);
+            var pixels=new Color32[ripples.Length];
+            for(int i=0;i<pixels.Length;i++)pixels[i]=new Color32(255,255,(byte)(255*ripples[i]),255);
+            var picture=new Texture2D(size,size,TextureFormat.RGBA32,true,true){name="Calm streaks",wrapMode=TextureWrapMode.Repeat};
+            picture.SetPixels32(pixels);picture.Apply(true,true);
+            return picture;
+        }
+        /// <summary>Fills the view with water when a wave goes over the eye. under: whether the player is in the sea. Costs time even above water, so only then,
+        /// and never aboard, because the Heron's hold lies below the waterline. May be called every frame.</summary>
+        public void Dive(bool under){if(water.underWater!=under)water.underWater=under;}
         public float Gain {get;private set;}
         public void Set(int sea,float gain,int weather)
         {
@@ -191,6 +211,9 @@ namespace Minnow
                     water.maxRefractionDistance=tuned?3.5f:1; // Metres of water that bend the view. 3.5 is HDRP's most.
                     water.causticsBand=tuned?2:1;             // Waves that gather the sunlight into bright lines: 2 the ripples, 1 the short swell.
                     water.virtualPlaneDistance=tuned?3:5;     // Metres below the surface where those lines are sharpest.
+                    if(tuned && !streaks)streaks=Streaks(settings.direction);
+                    water.waterMask=tuned?streaks:null;       // Red and green, the two swells, stay full, so boats ride the same.
+                    water.waterMaskExtent=new Vector2(420,420); // Metres until the streaks repeat.
                     Paint();
                     water.endSmoothness=tuned?.81f:.85f;
                     if(tuned)
