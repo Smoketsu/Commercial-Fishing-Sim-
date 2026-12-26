@@ -19,6 +19,115 @@ namespace Minnow
             var a=w.Crew[from];var b=w.Crew[to];
             return w.Interact(a.Id,action,b.Id,a.Revision,b.Revision,gesture,Level);
         }
+        // Somebody who can't free themselves is put on the nearest clear deck after a few seconds, with whatever they hold.
+        static void CrewStuck()
+        {
+            foreach(Boat boat in Enum.GetValues(typeof(Boat)))
+            {
+                Deck.Use(boat);
+                try
+                {
+                    var hull=new Frame(new V(3,Docked().Origin.Y,9),Quaternion.Identity,V.Zero,V.Zero,V.Zero);
+                    string log=null;int acted=0;     // The last line it wrote, and how many.
+                    // A crew of two. In turn: hanging inside something, or standing in it with the tote, or with the other in their arms.
+                    for(int kind=0;kind<3;kind++)
+                    {
+                        var w=new Watch{Log=line=>{log=line;acted++;}};w.Join(1);w.Join(2);acted=0;
+                        ref var s=ref w.Crew[0];ref var mate=ref w.Crew[1];
+                        // The first place near the middle of the boat with nobody's room in it. An overhead hang has the head in the roof.
+                        V at=default;bool found=false;
+                        for(float z=-8;z<=8 && !found;z+=.25f)for(float x=-1.5f;x<=1.5f && !found;x+=.25f)
+                        {
+                            at=new V(x,0,z);at.Y=Deck.Floor(at)+(kind==0?.3f:0);
+                            found=Deck.Supported(at) && Motor.Wedged(at,0,RailKit.None) && Array.TrueForAll(Motor.Out,way=>Deck.Blocked(at+way*.05f,1.78f,0));
+                        }
+                        Check(found,"nowhere to be stuck on "+boat);
+                        s.Board(at);
+                        if(kind==0){s.Mode=Mode.Air;s.Pos=hull.World(at);}
+                        if(kind==1)w.Box=new Tote{Mode=ToteMode.Held,Owner=1,Revision=3,Point=Tote.Hand(s,0)};
+                        if(kind==2){s.Partner=2;s.Lift=CrewRules.LiftTicks;s.Gesture=1;mate.Board(at);mate.Mode=Mode.Held;mate.Partner=1;}
+                        var keys=new Command[6];keys[0].Seq=keys[1].Seq=1;if(kind==2)keys[0].Keys=Buttons.Grip;
+                        int ticks=0;
+                        while(acted==0 && ticks<300){w.Tick(keys,hull,hull,sea);ticks++;}
+                        Check(acted==1 && ticks>=(kind==0?250:150) && ticks<=(kind==0?252:152),$"{boat} {kind}: freed after {ticks} ticks");
+                        Check(log.StartsWith("[Stuck] "+boat+": ") && log.Contains(kind==0?"in the air":"on deck"),log);
+                        Check(s.Mode==Mode.Deck && Deck.Supported(s.Pos) && !Deck.Blocked(s.Pos,1.78f,0) && V.Distance(s.Pos,at)<5,$"{boat} {kind}: put at {s.Pos} from {at}");
+                        if(kind==1)Check(w.Box.Owner==1 && w.Box.Velocity==V.Zero && V.Distance(w.Box.Point,Tote.Hand(s,0))<.01f,boat+": the tote stays in their hands");
+                        if(kind==2)Check(s.Partner==2 && mate.Partner==1 && mate.Mode==Mode.Held && V.Distance(mate.Pos,s.Pos)<2,boat+": the crewmate comes along");
+                        V free=s.Pos;                // They can walk off, and it leaves them alone from now on.
+                        for(int t=0;t<400;t++){keys[0].Yaw=t/100*90;keys[0].Z=.3f;w.Tick(keys,hull,hull,sea);if(V.Distance(s.Pos,free)>.02f)found=false;}
+                        Check(!found && acted==1,$"{boat} {kind}: still stuck at {s.Pos}");
+                    }
+                    // In port they go to the quay.
+                    var berth=Docked();bool show=boat!=Boat.BlueHeron;
+                    var port=new Watch{Log=line=>{log=line;acted++;}};port.Join(1);acted=0;
+                    ref var ashore=ref port.Crew[0];
+                    Quayside.Place(ref ashore,Harbor.Berth+new V(-17.45f,Quayside.Top,0)); // Inside the pack house.
+                    for(int t=0;t<149;t++){Quayside.Step(ref ashore,default,berth,sea,show);port.UnstickAshore(0,berth,show);}
+                    Check(acted==0,"too early in port");
+                    Quayside.Step(ref ashore,default,berth,sea,show);port.UnstickAshore(0,berth,show);
+                    Check(acted==1 && log.Contains("in port") && V.Distance(ashore.Pos,Quayside.Spot(0))<.01f && ashore.Mode==Mode.Ashore,"freed in port");
+                }
+                finally{Deck.Use(Boat.TinMinnow);}
+            }
+        }
+        // Whatever a crew does by itself never sets that off: nobody here is stuck.
+        static void CrewNotStuck()
+        {
+            foreach(Boat boat in Enum.GetValues(typeof(Boat)))
+            {
+                Deck.Use(boat);
+                try
+                {
+                    string doing="";                 // What they are at, for the message.
+                    var w=new Watch{Log=line=>throw new Exception(doing+": "+line)};
+                    for(ulong id=1;id<=6;id++)w.Join(id);
+                    float height=Docked().Origin.Y;  // The deck above the sea, metres.
+                    // The boat under way at 9 knots, rolling and pitching.
+                    Frame Hull(int t)=>new Frame(new V(0,height+.3f*MathF.Sin(t*.03f),4.6875f*Motor.Dt*t),Quaternion.CreateFromYawPitchRoll(0,.06f*MathF.Sin(t*.025f),.12f*MathF.Sin(t*.02f)),new V(0,0,4.6875f),V.Zero,V.Zero);
+                    int tick=0;var keys=new Command[6];
+                    void Run(int ticks){for(int t=0;t<ticks;t++)w.Tick(keys,Hull(tick),Hull(++tick),sea);}
+                    // Everywhere the game itself puts people is free.
+                    foreach(var spot in new[]{Deck.Spawn(0),Deck.Spawn(1),Deck.Spawn(2),Deck.Spawn(3),Deck.Spawn(4),Deck.Spawn(5),Deck.Landing,Deck.Pilot,Lookout.Foot})
+                        Check(!Motor.Wedged(new V(spot.X,Deck.Floor(spot),spot.Z),0,RailKit.None),$"{boat}: no room at {spot}");
+                    doing="thrown straight up from the roof";
+                    for(int i=0;i<6;i++){ref var s=ref w.Crew[i];s.Mode=Mode.Air;s.Thrown=1;s.Pos=Hull(0).World(new V(0,Lookout.Top+1.5f+i,2));s.Velocity=new V(i-3,9,4.6875f);}
+                    int fell=0;while(Array.Exists(w.Crew,s=>s.Mode==Mode.Air)){Run(1);fell++;}
+                    Check(fell>90 && fell<200,$"{boat}: the longest fall takes {fell} ticks"); // 200: 4 of the 5 seconds.
+                    doing="swimming";
+                    for(int i=0;i<6;i++){ref var s=ref w.Crew[i];s.Mode=Mode.Swim;s.Pos=Hull(tick).World(new V(8+i,-3,0));s.Exposed=0;}
+                    Run(400);Check(w.Crew[0].Mode==Mode.Swim,"swims");
+                    doing="riding the duck";
+                    w.StartJunk(1<<(int)JunkPrize.Duck,1);
+                    for(int i=0;i<6;i++){w.Crew[i].Board(Deck.Spawn(i));Ski.Start(ref w.Crew[i],Hull(tick));}
+                    Run(450);w.Act(0,ActionKey.Duck,Hull(tick));Check(Ski.OnDuck(w.Crew[0]),"on the duck");
+                    for(int t=0;t<60;t++){for(int i=0;i<6;i++)keys[i]=new Command{Seq=1,X=MathF.Sin(t*.2f+i),Keys=t%2==0?Buttons.Jump:0};Run(10);}
+                    // They run, jump, crouch and lean on things in every corner. One of them has a line so poor that nothing comes for seconds.
+                    doing="walking about";var pick=new Random(34);int landed=0;
+                    for(int i=0;i<6;i++){keys[i]=default;w.Crew[i].Board(Deck.Spawn(i));}
+                    for(int t=0;t<400;t++)
+                    {
+                        for(int i=0;i<6;i++)
+                        {
+                            if(!w.Crew[i].Local && w.Crew[i].Mode!=Mode.Air || pick.Next(60)==0)w.Crew[i].Board(Deck.Spawn(i)); // Back from the sea.
+                            keys[i]=i==5 && t%30>4?default:new Command{Seq=t+1,Z=pick.Next(4)==0?0:1,X=pick.Next(3)-1,Yaw=pick.Next(360),Keys=(Buttons)(pick.Next(8))};
+                        }
+                        Run(30);foreach(var s in w.Crew)if(s.Mode==Mode.Deck)landed++;
+                    }
+                    Check(landed>500,"nobody was aboard: "+landed);
+                    doing="walking in port";
+                    var berth=Docked();bool show=boat!=Boat.BlueHeron;
+                    for(int i=0;i<6;i++)Quayside.Place(ref w.Crew[i],i<3?berth.World(Deck.Spawn(i)):Quayside.Spot(i));
+                    for(int t=0;t<400;t++)for(int i=0;i<6;i++)
+                    {
+                        var c=new Command{Z=1,Yaw=pick.Next(360),Keys=(Buttons)(pick.Next(8))};
+                        for(int k=0;k<30;k++){Quayside.Step(ref w.Crew[i],c,berth,sea,show);w.UnstickAshore(i,berth,show);}
+                        if(w.Crew[i].Mode==Mode.Swim)Quayside.Place(ref w.Crew[i],i<3?berth.World(Deck.Spawn(i)):Quayside.Spot(i));
+                    }
+                }
+                finally{Deck.Use(Boat.TinMinnow);}
+            }
+        }
         // The walk repeats without a jump, no bend is far enough to fold the clothes, and one hand always holds the wheel.
         static void CrewBodies()
         {

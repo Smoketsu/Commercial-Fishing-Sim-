@@ -52,6 +52,7 @@ namespace Minnow
                 // Everyone arrives standing on the deck.
                 if(s.Mode!=Mode.Ashore && s.Mode!=Mode.Swim)Quayside.Place(ref s,s.World(hull));
                 Quayside.Step(ref s,commands[i],hull,ocean,Quayside.OnShow(company.Book));
+                sim.UnstickAshore(i,hull,Quayside.OnShow(company.Book));
                 if(commands[i].Seq>0)s.Ack=commands[i].Seq;
             }
             previous=hull;

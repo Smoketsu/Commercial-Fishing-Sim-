@@ -112,7 +112,7 @@ namespace Minnow
         }
         public bool Shift(int side, Frame f)
         {
-            if (Deck.Big || (Fitted!=RailKit.None && side<0) || side < -1 || side > 1 || Box.Obstructs(side,f)) return false;
+            if (Deck.Big || (Fitted!=RailKit.None && side<0) || side < -1 || side > 1 || Box.Obstructs(side,f) || Gnome.Out!=0 && Gnome.Body.Obstructs(side,f)) return false;
             foreach (var s in Crew)
                 if (s.Id!=0 && s.Mode!=Mode.Ghost && !Deck.CanShift(f.Local(s.World(f)),side)) return false;
             for(int n=0;n<6;n++)
@@ -293,6 +293,7 @@ namespace Minnow
                 V before=s.Pos;
                 priorFeet[i]=before;
                 Motor.Step(ref s,input,old,f,sea,Cargo,carrying || Fishing.Hold.Carrier==s.Id,Fitted);
+                if(Unstick(i,f)) before=priorFeet[i]=s.Pos; // Put there, not walked: what they carry gets no speed from it.
                 deckMotion[i]=onDeck && s.Mode==Mode.Deck ? (s.Pos-before)/Motor.Dt:V.Zero;
                 if(s.Mode==Mode.Swim) s.Pos=InletShore.Swimmer(s.Pos,f,BuyerQuay);
                 if(s.Mode==Mode.Ski) Ski.Shore(ref s,f,BuyerQuay);

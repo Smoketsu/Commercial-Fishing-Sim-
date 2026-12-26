@@ -156,6 +156,18 @@ namespace Minnow
             return !Doorway(deck,Boat.BlueHeron) && HeronHull.Stops(deck);
         }
 
+        // As Motor.Wedged: no room for a step to any side, even crouched. p: world metres.
+        public static bool Wedged(V p,Frame hull,bool show)
+        {
+            for(int k=1;k<=4;k++)
+            {
+                V next=p+Motor.Out[k]*Motor.Nudge;
+                next.Y=MathF.Max(next.Y,Floor(next,p.Y+step,hull,show)); // Up a step, as Step goes.
+                if(!Blocked(next,1.16f,hull,show))return false;
+            }
+            return true;
+        }
+
         // Puts sailor s in port on foot. point: world metres.
         public static void Place(ref Sailor s,V point)
         {

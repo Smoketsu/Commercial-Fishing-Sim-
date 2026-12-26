@@ -70,6 +70,7 @@ namespace Minnow
             }
             Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             Application.runInBackground=true;
+            sim.Log=Debug.Log;
             PrepareDial();PrepareRepairs();PrepareGlyphs();PrepareKeys();
             Time.fixedDeltaTime=Motor.Dt;
             net.NetworkConfig.ProtocolVersion=Protocol;
