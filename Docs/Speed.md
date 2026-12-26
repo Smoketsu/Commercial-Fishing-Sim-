@@ -44,6 +44,19 @@ None of 1,500 heights in calm, swell or storm was more than 1 cm apart, and no s
 
 The job does not report a failed search. It leaves the found point at exactly zero then, so `Find` asks HDRP's ordinary search, which does report it.
 
+### Version 31
+
+The same measurement in the Windows test player at 49d1b5f1, December 26, 2026, Low, one run:
+
+| | Lying still | Under way |
+| --- | --- | --- |
+| Whole frame | 5.75 ms | 7.66 ms |
+| Of that, the main thread waits for the last picture to be shown | 2.4 ms | 2.9 ms |
+| `LateBehaviourUpdate` | 1.06 ms | 2.14 ms |
+| Heights of the sea asked for | 19 | 184 |
+
+At 2.0 to 2.3 µs a search, the 165 extra heights take about .35 ms, or a third of what the scripts gain under way. Searching for them all at once in one job could save at most that, about 5% of a frame that is already at 130 a second, so it was left. What the other .7 ms is has not been measured. Before any work on it, put a timer around each part of the wake, the spray and the hull.
+
 ## Arriving at Needle Sound
 
 The shapes of Needle Sound take seconds to work out. That happens on other threads and starts when a contract there is on the desk. A crew that got there sooner made the game stand still until the shapes were ready: 4.30 s and 4.19 s in two runs on the home PC. That happens when a contract is signed at once, when a company resumes at sea there, and when a guest joins there.
@@ -172,6 +185,8 @@ Packed builds from the hard disk, December 26, 2026:
 | 3ba5d6c2, before LOADING was drawn first | 13 to 15 s, measured at b0be5826 | 7.0, 6.9 and 6.9 s |
 | d900ff4c, LOADING drawn first | 5.1 and 4.9 s | 10.1, 9.9 and 9.9 s |
 | The same without waiting for the screen | 5.1 s | 7.6, 7.0 and 8.1 s |
+| Version 30 | not measured | 7.9, 7.1, 7.1 and 7.1 s |
+| Version 31 | not measured | 7.1, 7.1, 7.2 and 8.4 s |
 
 A larger share of each frame for handing pictures to the graphics card (`QualitySettings.asyncUploadTimeSlice`) was tried as well, and did not help: 10.7, 9.3 and 9.7 s.
 
