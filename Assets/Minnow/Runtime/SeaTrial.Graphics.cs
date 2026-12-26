@@ -67,7 +67,8 @@ namespace Minnow
                 DynamicResolutionHandler.SetUpscaleFilter(eyes,choice.Polish ? DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres:DynamicResUpscaleFilter.CatmullRom);
                 foreach(var field in extras)
                 {
-                    view.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field]=!choice.Extras; // Without a mark the project decides, as before.
+                    view.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field]=!choice.Extras ||
+                        field is FrameSettingsField.SSR or FrameSettingsField.TransparentSSR; // Without a mark the project decides, and it leaves reflections on water off.
                     view.renderingPathCustomFrameSettings.SetEnabled(field,choice.Extras);
                 }
             }

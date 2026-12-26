@@ -51,7 +51,7 @@ HDRP can reflect in the sea what the camera already sees (screen space reflectio
 | `minSmoothness` | .78 | HDRP mirrors nothing duller than .9. This sea goes from .95 near the eye to .81 far off, so most of it would have been left out |
 | `smoothnessFadeStart` | .88 | Full mirror above this, fading down to the first |
 
-Low and Medium leave mirrors out, as `SeaTrial.Graphics` always has. **Side effect on High:** wet decks and other shiny things between .78 and .9 mirror their surroundings too. **Limit:** what is off the screen can't be mirrored, so reflections fade near its edge.
+Low and Medium leave mirrors out. `SeaTrial.Graphics` now marks both reflection settings on the camera at every level, because the project's own setting for reflections on water is off. **Side effect on High:** wet decks and other shiny things between .78 and .9 mirror their surroundings too. **Limit:** what is off the screen can't be mirrored, so reflections fade near its edge.
 
 ## Streaks and rain
 
@@ -62,11 +62,11 @@ The ripples were equally strong everywhere, which looks like wallpaper from the 
 | `streaks` | The pattern, 128 pixels a side, repeating every 420 m (`waterMaskExtent`) |
 | `drift`, `wind` in `Bands` | Metres the streaks have moved, .4 m a second, and their direction, that of the swell |
 | `waterMaskRemap` | Ripples left in the calmest streak: 37% in a calm, 75% in a swell, all of them in a storm. HDRP also takes whitecaps away there, so a storm must have no streaks |
-| `rain` in `Bands` | How hard it rains, 0 to 1. Takes up to .05 off the smoothness, so the sky mirrors less sharply |
+| `rain` in `Bands` | How dark the cloud is, 0 to 1 in full rain, so it eases with the light. Takes up to .05 off the smoothness, so the sky mirrors less sharply |
 
 ## Under water
 
-`Ocean.Dive(under)` switches HDRP's underwater view on, only while the local player is in the sea (`Danger.Wet`). It costs time even above water. It must stay off aboard, because the Heron's hold lies below sea level and would fill with water on screen.
+`Ocean.Dive(under)` switches HDRP's underwater view on, only while the player on the screen is in the sea (`Danger.Wet`). It costs time even above water. It must stay off aboard, because the Heron's hold lies below sea level and would fill with water on screen.
 
 ## Left out, and why
 

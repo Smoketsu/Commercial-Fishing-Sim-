@@ -14,7 +14,7 @@ namespace Minnow
         {
             public readonly V At;            // Point on the waterline, world metres, at height 0.
             public readonly V Out;           // Way to open water, one metre long.
-            public readonly float Along;     // Metres walked along the coast so far. Keeps the pattern even round corners.
+            public readonly float Along;     // Metres walked along the coast so far. Keeps the pattern even round corners. Round an island it runs up to the far side and back.
             public readonly float Strength;  // 0 at the end of a strip and 1 on an open coast.
             public readonly bool First;      // A new strip starts here, so it isn't joined to the row before.
             public Row(V at,V outward,float along,float strength,bool first){At=at;Out=outward;Along=along;Strength=strength;First=first;}
@@ -86,7 +86,12 @@ namespace Minnow
                     along+=length;
                 }
                 Add(line[edges%n],Corner(edges),along); // The last corner, or the first again.
-                if(rows.Count-from==all && closed)return; // Water all round, so it has no ends.
+                if(rows.Count-from==all && closed) // Water all round, so it has no ends. Count the metres up to the far side and down again, or the pattern would jump where it closes.
+                {
+                    float start=rows[from].Along,total=rows[^1].Along-start; // Metres before this coast, and round it.
+                    for(int i=from;i<rows.Count;i++){var r=rows[i];float gone=r.Along-start;rows[i]=new Row(r.At,r.Out,start+Min(gone,total-gone),r.Strength,r.First);}
+                    return;
+                }
                 for(int i=from;i<rows.Count;i++)
                     if(rows[i].First || i+1==rows.Count || rows[i+1].First)rows[i]=new Row(rows[i].At,rows[i].Out,rows[i].Along,0,rows[i].First);
 

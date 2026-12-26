@@ -18,6 +18,7 @@ Shader "Minnow/Surf"
             Tags { "LightMode"="ForwardOnly" }
             Cull Off ZWrite Off ZTest LEqual
             Blend SrcAlpha OneMinusSrcAlpha, Zero One
+            Stencil { Ref 1 ReadMask 1 Comp NotEqual } // 1 is HDRP's mark for a dry hold, where the sea isn't drawn either.
             HLSLPROGRAM
             #pragma target 4.5
             #pragma vertex Vert

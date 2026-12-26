@@ -1,6 +1,6 @@
 # Water looks
 
-Each region has water of its own. [SeaLook.cs](../Assets/Minnow/Core/SeaLook.cs) holds the numbers, and `SeaTrial` hands the region's look to `Ocean.Look` every frame. Practice scenes show Gull Inlet's. The main menu keeps the darker water of the `Sailing` settings asset, which its painted sunrise was matched to.
+Each region has water of its own. [SeaLook.cs](../Assets/Minnow/Core/SeaLook.cs) holds the numbers, and `SeaTrial` hands the region's look to `Ocean.Look` every frame. Practice scenes show Gull Inlet's. The main menu keeps the darker water of the `Sailing` settings asset, which its painted sunrise was matched to. Its water still gets the calm streaks and, on High, the reflections.
 
 **No boat rides differently.** The swell, its direction and its timing are the same in every look. The ripples are only drawn (`cpuEvaluateRipples` is off).
 
@@ -26,7 +26,9 @@ Only the turquoise has a source. The other colors are design choices. The depths
 | `Ripple` | Strength of the small ripples, 1 as in the settings. At most 1.5 with today's settings | `ripplesWindSpeed` |
 | `Foam` | Amount of whitecaps, 1 as in the settings | `simulationFoamAmount` |
 
-In `Ocean`: `look` is the look on show, null for the settings' own. `Look(next)` changes it and does nothing when `next` is already on show. `Paint` writes everything but the whitecaps, which follow the weather in `Bands`. In `Paint`, `tuned` is true outside the F1 comparison with stock water, and `own` is the region's look when it counts.
+`SeaLook.Overcast` is what `Color` is multiplied by under full storm cloud: red, green, blue. In `Ocean.Tint`, which applies it, `cloud` is the share of the storm's blue light, 0 in clear weather to 1, and `color` is the result. `ClearTint` and `StormTint` are the sunlight's own colors in both.
+
+In `Ocean`: `look` is the look on show, null for the settings' own. `Look(next)` changes it and does nothing when `next` is already on show. `Paint` writes everything but the color and the whitecaps, which follow the weather in `Tint` and `Bands`. In `Paint`, `tuned` is true outside the F1 comparison with stock water, and `own` is the region's look when it counts.
 
 ## How HDRP makes water see-through
 
@@ -43,24 +45,45 @@ Two effects, the same in every region and set in `Ocean.Set`. HDRP already had b
 
 | Setting | Now | HDRP's own | What it does |
 | --- | --- | --- | --- |
-| `maxRefractionDistance` | 3.5 m, its most | 1 m | Ropes, nets, fish and the hull waver when seen through ripples. HDRP moves the view by the slope of the surface times the metres of water behind it, up to this many |
+| `maxRefractionDistance` | .6 m | 1 m | Ropes, nets, fish and the hull waver when seen through ripples. HDRP moves the view by the slope of the surface times the metres of water behind it, up to this many |
 | `causticsBand` | 2, ripples | 1, short swell | Which waves gather the sunlight into moving bright lines on things under water |
 | `virtualPlaneDistance` | 3 m | 5 m | Depth at which those lines are sharpest |
+| `causticsIntensity` | 1 | .5 | Strength of those lines |
 
-Worked out from a copy of HDRP's wave formula with the game's ripples: their slope is about .04, so 1 m of bending shifts a rope by 4 cm and 3.5 m by 15 cm. Light patterns from the short swell differ from their average by 12% in calm weather, those from the ripples by 95%.
+**Why .6 m.** The first Unity pictures had 3.5 m. A pot two metres down fell apart into loops, and HDRP's own 1 m already broke its edges. The view folds over itself where the metres of bending times the curvature of the ripples pass 1. In a copy of HDRP's wave formula with the game's ripples, that curvature is .8 per metre at half of all places and above 1.5 at one in twenty. So nearly nothing folds up to about .65 m. Ripples then shift a rope by 2 to 3 cm, and the short swell sways it a little further.
 
-**Cost.** Both were already drawn every frame, so no step is added. Low, Medium and High show the same, because Low only draws fewer pixels and coarser triangles. Not measured yet.
+Light patterns from the short swell differ from their average by 12% in calm weather, those from the ripples by 95%. In the first pictures, at half strength, they hardly showed on the pot.
+
+**Cost.** Both were already drawn every frame, so no step is added. Low, Medium and High show the same, because Low only draws fewer pixels and coarser triangles. In the first Unity pictures the time per frame was the same as before within .2 ms on Low and High.
 
 **Limits.** HDRP bends the finished picture, so something hidden behind the hull can't appear, and a straight rope has no kink where it enters the water. The preview page draws that kink. Light patterns also show in the boat's shade; `causticsDirectionalShadow` would fix that for some extra time per frame.
+
+## Matching the game to the preview
+
+Nate chose the looks on the preview page. The first Unity pictures of 3b74a002 showed them too bright and too yellow, because the preview has white light and the game has a yellow sun and film-like colors (ACES tone mapping). So `Color` in the game is no longer the number on the page. It is worked out so that the finished picture has the page's color:
+
+1. Read the water's color off the Unity pictures of all six regions, at noon, over the rail and to the horizon.
+2. Fit one light for all of them: picture = ACES(`Color` * light). That came to .61 red, .46 green and .29 blue, and gives the darker seas back within 6 steps of 255 and the bright ones within 15.
+3. Solve for the `Color` that gives the page's color in calm weather, and for the `Overcast` that comes nearest to the page's storms.
+
+| Region | On the page, calm | In the first Unity pictures | Expected now |
+| --- | --- | --- | --- |
+| Gull Inlet | 60 100 106 | 76 150 125 | 60 100 106 |
+| Bell Bank | 61 97 81 | 74 137 66 | 61 97 81 |
+| Needle Sound | 46 70 93 | 4 71 90 | 46 70 93 |
+| Ice Strait | 84 116 125 | 143 176 153 | 84 116 125 |
+| White Shelf | 54 67 75 | 46 64 54 | 54 67 75 |
+| The Sounding | 95 148 149 | 191 220 200 | 95 148 149 |
+
+Red, green and blue from 0 to 255. The storm factor rests on two pictures only, Gull Inlet and White Shelf, so it is less certain. In Gull Inlet's storm the water was 14 87 110 and should come to about 49 71 75.
 
 ## Not done
 
 - A sea floor. Only hulls, ropes, nets and fish show through the water until there is one. The warm region's reefs need it.
-- The brightness of `Color` was set by eye against two daylight pictures of the game. It can be off by a factor of two or more.
 
 ## Check in Unity
 
-Not seen in Unity yet. In each region, in calm, swell and storm, by day and by night:
+The numbers above have not been seen in Unity yet. In each region, in calm, swell and storm, by day and by night:
 
 - Look down over the rail at the hull and at a rope or net in the water. It should fade as in the table.
 - Ropes and the hull below the waterline waver, without holes or flicker along the hull. In the clear regions bright lines move over them by day and not at night.

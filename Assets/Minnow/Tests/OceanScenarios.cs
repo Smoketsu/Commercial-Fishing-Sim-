@@ -369,6 +369,7 @@ namespace Minnow
                 Check(rows.Count>200 && rows[0].First,region.Name+" has no surf");
                 float most=0;                  // Hardest hit place.
                 int wrong=0;                   // Rows whose own point is out at sea.
+                int start=0;                   // First row of this strip.
                 for(int i=0;i<rows.Count;i++)
                 {
                     var r=rows[i];
@@ -376,6 +377,8 @@ namespace Minnow
                     Check(Wet(r.At+r.Out,.5f),region.Name+" has surf on land");
                     if(Wet(r.At,.05f))wrong++;
                     Check(r.First || V.Distance(r.At,rows[i-1].At)<=Surf.Step+.01f,region.Name+" has surf across a gap");
+                    if(r.First)start=i;
+                    else if(i-start>2 && V.Distance(r.At,rows[start].At)<.01f)Check(Math.Abs(r.Along-rows[start].Along)<.01f,region.Name+" has a seam in its surf");
                     if(V.Distance(r.At,Harbor.Berth)<60)Check(r.Strength<=.31f,region.Name+" has surf in the harbor");
                     most=Math.Max(most,r.Strength);
                 }
