@@ -53,7 +53,7 @@ namespace Minnow
             AsyncOperation load=null;                            // Stays null when the scene is not in the build. The list comes back then.
             try{load=SceneManager.LoadSceneAsync(scene);}
             catch(System.Exception e){Debug.LogException(e);}
-            if(load!=null)load.completed+=_=>{Application.backgroundLoadingPriority=usual;QualitySettings.vSyncCount=sync;loading=false;};
+            if(load!=null)load.completed+=_=>{Application.backgroundLoadingPriority=usual;if(Application.targetFrameRate<0)QualitySettings.vSyncCount=sync;loading=false;}; // A recording script picks its own rate in Awake, and keeps it.
             else {Application.backgroundLoadingPriority=usual;QualitySettings.vSyncCount=sync;picked=loading=false;}
         }
 
