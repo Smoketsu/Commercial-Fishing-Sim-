@@ -254,7 +254,7 @@ namespace Minnow
         public void Take(Vector3 point,float amount,int side){taken=point;taking=amount;taker=side;}
         // Closes a hand round a bar, such as a rod or a crank's knob, so that the bar runs through the fist. side: 0 left, 1 right.
         // point: the middle of the grip. fingers: the way they reach across the bar. thumb: along the bar, on the thumb's side. All in the world. Lasts one frame.
-        public void Grasp(int side,Vector3 point,Vector3 fingers,Vector3 thumb){holding[side]=true;bar[side]=point;wrap[side]=fingers;thumbway[side]=thumb;ready&=side==0;}
+        public void Grasp(int side,Vector3 point,Vector3 fingers,Vector3 thumb){holding[side]=true;flat[side]=false;bar[side]=point;wrap[side]=fingers;thumbway[side]=thumb;ready&=side==0;}
         // Lays an open hand flat against something, such as the side of a crate. point: where the palm touches it. fingers: the way they point.
         // thumb: the way the thumb points. The palm faces the middle of the body. All in the world. side: 0 left, 1 right. Lasts one frame.
         public void Press(int side,Vector3 point,Vector3 fingers,Vector3 thumb){Grasp(side,point,fingers,thumb);flat[side]=true;}

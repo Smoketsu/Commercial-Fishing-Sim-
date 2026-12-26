@@ -667,7 +667,8 @@ namespace Minnow
                     if(s.Id==0 || s.Id!=box.Owner)continue;
                     if(s.Id==me)s=self;
                     toteYaw=s.Yaw;                       // It turns with whoever carries it, so that their hands stay on its sides.
-                    Press(i,box.World(frame).U(),lies*Quaternion.Euler(0,toteYaw,0),new Vector3(.281f,.02f,-.16f));
+                    var away=box.Point-s.Pos;            // From the feet to the middle of the tote, metres. It comes closer at a wall, and the palms then lie farther forward on it.
+                    Press(i,box.World(frame).U(),lies*Quaternion.Euler(0,toteYaw,0),new Vector3(.281f,.02f,Mathf.Clamp(.58f-new Vector2(away.X,away.Z).magnitude,-.16f,.2f)));
                 }
                 tote.SetPositionAndRotation(box.World(frame).U(),lies*Quaternion.Euler(0,toteYaw,0));
             }
