@@ -162,7 +162,7 @@ Release builds at b0be5826, the same way. "First" is a fresh copy that Windows d
 | SSD, unpacked, one round | 11.5 s | 7.9 s |
 
 - The release build packs its data with LZ4HC. That saves about 9 s of the first start from a hard disk, and the folder takes 1.80 GB instead of 3.21 GB. The zip is 1.67 GB either way.
-- The scene loads in the background, and the window says LOADING. In those builds the word came only 13 to 15 s after the window: it was black and answered nothing for about 11 s. The word's fonts waited for the scene, so it is now drawn before the scene starts to load.
+- The scene loads in the background, and the window says LOADING. In those builds the word came only 13 to 15 s after the window: it was black and answered nothing for about 11 s. The word's fonts waited for the scene, so it now gets two frames to be drawn before the scene is asked for.
 - Frames are not held to the screen while the scene loads. Unity loads in small steps between frames, and waiting for the screen after each step made later starts 3 s slower.
 
 Packed builds from the hard disk, December 26, 2026:
@@ -178,9 +178,10 @@ A larger share of each frame for handing pictures to the graphics card (`Quality
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `loading` | `Runtime/TrialMenu.cs` | True while the picked scene is on its way in. The keys that leave a trial do nothing until it is there |
-| `Load(scene)` | same | Loads that scene, two frames after LOADING was first drawn. `scene`: its path |
+| `Load(scene)` | same | Loads that scene, after two frames in which LOADING can be drawn. `scene`: its path |
 | `usual` | same | How much of each frame Unity may spend on loading during play. Raised while the first scene loads, then put back |
-| `sync` | same | How many screen refreshes each frame waits for. 0 while the first scene loads, then put back |
+| `sync` | same | How many screen refreshes each frame waits for. 0 while the first scene loads, then put back, unless a recording picked its own frame rate or `-vesselRun` is measuring |
+| `measuring` | same | True when the program was started with `-vesselRun`, which needs frames that don't wait for the screen |
 | `BuildOptions.CompressWithLz4HC` | `Package` in `Editor/AllTrialsBuilder.cs` | Packs the release build's data. Development builds stay unpacked, because they build faster |
 
 ## Tests
