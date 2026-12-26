@@ -48,6 +48,7 @@ HDRP can reflect in the sea what the camera already sees (screen space reflectio
 
 | Setting | Value | Why |
 | --- | --- | --- |
+| `screenFadeDistance` | .5 | Share of each half of the picture over which mirrors fade toward its edge, because what lies outside the picture can't be mirrored. HDRP's own .1 left an upright line beside bright snow |
 | `minSmoothness` | .78 | HDRP mirrors nothing duller than .9. This sea goes from .95 near the eye to .81 far off, so most of it would have been left out |
 | `smoothnessFadeStart` | .88 | Full mirror above this, fading down to the first |
 

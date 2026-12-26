@@ -296,6 +296,7 @@ namespace Minnow.Editor
             var mirror=Component<ScreenSpaceReflection>(profile);
             mirror.SetAllOverridesTo(true);                    // The next two can't be marked one by one.
             mirror.enabled.Override(true);mirror.enabledTransparent.Override(true);
+            mirror.screenFadeDistance.Override(.5f);           // Share of each half of the picture over which mirrors fade toward its edge. HDRP's .1 left an upright line beside bright snow.
             mirror.minSmoothness=.78f;mirror.smoothnessFadeStart=.88f; // No mirror below the first, a full one above the second.
             foreach (var item in profile.components) EditorUtility.SetDirty(item);
             var light=sea.sun=new GameObject("Sun").AddComponent<Light>();

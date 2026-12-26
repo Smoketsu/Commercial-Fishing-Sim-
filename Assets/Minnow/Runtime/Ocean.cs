@@ -173,11 +173,13 @@ namespace Minnow
             water.absorptionDistance=own?.Down ?? (tuned?7.4f:5);
             water.ripplesWindSpeed=tuned?Mathf.Min(settings.rippleWind*(own?.Ripple ?? 1),15):8; // km/h. HDRP takes 15 at most.
         }
-        // Writes the color of a region's water, which has to follow the color of the light. Costs nothing: HDRP reads it every frame.
+        // Writes what has to follow the sunlight: the moving bright lines under water and the color of a region's water. Costs nothing: HDRP reads both every frame.
         void Tint()
         {
-            if(look==null || !settings || Stock)return;               // The menu's sea and HDRP's own keep what Paint wrote.
-            float cloud=Mathf.InverseLerp(ClearTint.b,StormTint.b,(Night?MoonTint:ShownTint).b); // Share of blue light, 0 under a clear sun and 1 under storm cloud or the moon.
+            if(!settings || Stock || !sun)return;                     // HDRP's own sea keeps what Set and Paint wrote.
+            float cloud=Mathf.InverseLerp(ClearTint.b,StormTint.b,sun.color.b); // Share of blue light, 0 under a clear sun and 1 under storm cloud or the moon.
+            water.causticsIntensity=1-cloud;                          // Only clear sunlight gathers into lines.
+            if(look==null)return;                                     // The menu's sea keeps its color.
             var color=look.Color*System.Numerics.Vector3.Lerp(System.Numerics.Vector3.One,SeaLook.Overcast,cloud);
             water.scatteringColor=new Color(color.X,color.Y,color.Z);
         }
@@ -219,8 +221,9 @@ namespace Minnow
                     // Light bent by the ripples. Seen through more than about .65 m the crests cross over each other, and a net tears into loops.
                     water.maxRefractionDistance=tuned?.6f:1;  // Metres of water that bend the view.
                     water.causticsBand=tuned?2:1;             // Waves that gather the sunlight into bright lines: 2 the ripples, 1 the short swell.
-                    water.virtualPlaneDistance=tuned?3:5;     // Metres below the surface where those lines are sharpest.
-                    water.causticsIntensity=tuned?1:.5f;      // Strength of those lines.
+                    water.virtualPlaneDistance=tuned?10:5;    // Metres below the surface where those lines are in focus. HDRP smooths the ripples first, so at 3 they were a blur.
+                    water.causticsTilingFactor=tuned?2:1;     // HDRP draws the pattern at half its true size. This undoes it.
+                    water.causticsIntensity=.5f;              // Strength of those lines. Tint sets it for the tuned sea.
                     if(tuned && !streaks)streaks=Streaks(settings.direction);
                     water.waterMask=tuned?streaks:null;       // Red and green, the two swells, stay full, so boats ride the same.
                     water.waterMaskExtent=new Vector2(420,420); // Metres until the streaks repeat.
@@ -349,7 +352,6 @@ namespace Minnow
             float storm=Mathf.InverseLerp(72000,11500,DayLux); // 0 clear to 1 full rain.
             sun.intensity=Night?MoonLux*(1-NightStorm*storm):DayLux;
             sun.color=Night?MoonTint:ShownTint;
-            Tint();
             Illuminate(now.y,Night?NightStops:now.z);
             if(sky.profile.TryGet<Fog>(out var fog))
             {
@@ -358,6 +360,7 @@ namespace Minnow
                 fog.meanFreePath.Override(Mathf.Exp(-now.w)*Mathf.Pow(clear,good));
             }
         }
+        void LateUpdate(){if(configured)Tint();}       // After everything that may set the sun, such as Bell Bank's practice and the dawn.
         // Writes nothing once settled. Bell Bank's practice sets its own light every frame.
         void Update()
         {

@@ -47,12 +47,13 @@ Two effects, the same in every region and set in `Ocean.Set`. HDRP already had b
 | --- | --- | --- | --- |
 | `maxRefractionDistance` | .6 m | 1 m | Ropes, nets, fish and the hull waver when seen through ripples. HDRP moves the view by the slope of the surface times the metres of water behind it, up to this many |
 | `causticsBand` | 2, ripples | 1, short swell | Which waves gather the sunlight into moving bright lines on things under water |
-| `virtualPlaneDistance` | 3 m | 5 m | Depth at which those lines are sharpest |
-| `causticsIntensity` | 1 | .5 | Strength of those lines |
+| `virtualPlaneDistance` | 10 m | 5 m | Depth at which those lines are in focus |
+| `causticsTilingFactor` | 2 | 1 | Size of the pattern. HDRP lays it down at half its true size, and 2 undoes that |
+| `causticsIntensity` | 1 in clear sun, 0 under storm cloud and at night | .5 | Strength of those lines. `Ocean.Tint` sets it |
 
 **Why .6 m.** The first Unity pictures had 3.5 m. A pot two metres down fell apart into loops, and HDRP's own 1 m already broke its edges. The view folds over itself where the metres of bending times the curvature of the ripples pass 1. In a copy of HDRP's wave formula with the game's ripples, that curvature is .8 per metre at half of all places and above 1.5 at one in twenty. So nearly nothing folds up to about .65 m. Ripples then shift a rope by 2 to 3 cm, and the short swell sways it a little further.
 
-Light patterns from the short swell differ from their average by 12% in calm weather, those from the ripples by 95%. In the first pictures, at half strength, they hardly showed on the pot.
+**Why 10 m.** The lines didn't show in two rounds of Unity pictures. HDRP smooths the ripples over 4 by 4 points before it works out the pattern (`EvaluateNormalMipOffset`), which leaves them gentler, so they focus deeper. At 3 m the light differs from its average by 42% without clear lines, at 10 m by 109%, in a sharp net with cells of about .7 m. The pattern is the same at every depth, so 10 m only sets its focus. It shows on what has a surface: the hull, floats, fish and ropes. Open water has no floor to show it on.
 
 **Cost.** Both were already drawn every frame, so no step is added. Low, Medium and High show the same, because Low only draws fewer pixels and coarser triangles. In the first Unity pictures the time per frame was the same as before within .2 ms on Low and High.
 
