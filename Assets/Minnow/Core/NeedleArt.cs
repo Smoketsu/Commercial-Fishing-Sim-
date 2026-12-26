@@ -59,7 +59,7 @@ namespace Minnow
         const float LightN=299; // Lighthouse northing, chart m.
         const float Plinth=11.35f; // Lighthouse footing elevation, m.
         const float Cell=136; // Horizontal mesh bucket width, m.
-        const float Bed=-6.2f; // Submerged termination, m.
+        const float Bed=-40f; // Submerged termination, m. Deep enough that the clear water hides where the rock ends.
         const float Shoulder=38; // Coastal profile guide distance, m.
         const float Reach=308; // Mainland profile coordinate limit, m.
         const int Target=392000; // Desired complete triangle count.

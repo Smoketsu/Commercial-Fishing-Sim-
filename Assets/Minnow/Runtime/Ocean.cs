@@ -174,12 +174,14 @@ namespace Minnow
             water.ripplesWindSpeed=tuned?Mathf.Min(settings.rippleWind*(own?.Ripple ?? 1),15):8; // km/h. HDRP takes 15 at most.
         }
         // Writes what has to follow the sunlight: the moving bright lines under water and the color of a region's water. Costs nothing: HDRP reads both every frame.
-        void Tint()
+        /// <summary>Call it after giving the sun another color or strength.</summary>
+        public void Tint()
         {
             if(!settings || Stock || !sun)return;                     // HDRP's own sea keeps what Set and Paint wrote.
             float cloud=Mathf.InverseLerp(ClearTint.b,StormTint.b,sun.color.b); // Share of blue light, 0 under a clear sun and 1 under storm cloud or the moon.
             water.causticsIntensity=1-cloud;                          // Only clear sunlight gathers into lines.
             if(look==null)return;                                     // The menu's sea keeps its color.
+            if(sun.intensity<5000)cloud=0;                            // Lux. By moonlight the yellow deck lamp counts, which would turn the storm's color olive green.
             var color=look.Color*System.Numerics.Vector3.Lerp(System.Numerics.Vector3.One,SeaLook.Overcast,cloud);
             water.scatteringColor=new Color(color.X,color.Y,color.Z);
         }
@@ -352,6 +354,7 @@ namespace Minnow
             float storm=Mathf.InverseLerp(72000,11500,DayLux); // 0 clear to 1 full rain.
             sun.intensity=Night?MoonLux*(1-NightStorm*storm):DayLux;
             sun.color=Night?MoonTint:ShownTint;
+            Tint();
             Illuminate(now.y,Night?NightStops:now.z);
             if(sky.profile.TryGet<Fog>(out var fog))
             {
@@ -360,7 +363,6 @@ namespace Minnow
                 fog.meanFreePath.Override(Mathf.Exp(-now.w)*Mathf.Pow(clear,good));
             }
         }
-        void LateUpdate(){if(configured)Tint();}       // After everything that may set the sun, such as Bell Bank's practice and the dawn.
         // Writes nothing once settled. Bell Bank's practice sets its own light every frame.
         void Update()
         {
