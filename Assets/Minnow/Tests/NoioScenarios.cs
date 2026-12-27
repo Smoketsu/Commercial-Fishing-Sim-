@@ -67,7 +67,7 @@ namespace Minnow
                 for(int i=0;i<p.Points.Count;i+=3)
                 {
                     V face=V.Cross(p.Points[i+1]-p.Points[i],p.Points[i+2]-p.Points[i]); // Unity shows the side that this points to.
-                    Check(p.Surface==NoioLand.Surfaces[0]?face.Y>0:V.Dot(face,p.Normals[i])>0,"a triangle of "+p.Surface+" faces the wrong way at "+ChartedWater.EN(p.Points[i]));
+                    Check(p.Surface!=NoioLand.Surfaces[1]?face.Y>0:V.Dot(face,p.Normals[i])>0,"a triangle of "+p.Surface+" faces the wrong way at "+ChartedWater.EN(p.Points[i]));
                 }
                 foreach(var n in p.Normals)Check(MathF.Abs(n.Length()-1)<.02f && n.Y>=0,"normal of "+p.Surface);
                 if(p.Surface!=NoioLand.Surfaces[0])continue;
@@ -79,6 +79,9 @@ namespace Minnow
                 }
             }
             Console.WriteLine($"      Noio Bay: {faces} triangles, floor within {worst:0.00} m of the chart at {under} corners");
+            float High(string surface)=>new NoioLand().Pieces.Where(p=>p.Surface==surface).SelectMany(p=>p.Points).Max(q=>q.Y);
+            float peak=High("Ridge");                             // The real crest behind the bay is some 850 m high.
+            Check(peak>780 && peak<880,"the mountains are "+peak+" m high");
             Check(under>50000 && worst<.05f,"the drawn floor is not the charted one");
             Check(faces>50000 && faces<=200000,"scenery of "+faces+" triangles");
             foreach(var surface in NoioLand.Surfaces)

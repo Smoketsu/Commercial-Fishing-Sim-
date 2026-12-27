@@ -172,6 +172,14 @@ if code_file:
     deep=np.clip((-lie-4)/5,0,1);sand=sand*(1-deep)+.55*deep # below some 9 m the picture shows no bottom, so it is half and half
     # Mud: the lagoon floor, which is deep water with the sandbar between it and the open sea. Real metres east of the berth.
     bar=np.interp(V2,[-1500,0,1500,3000,5000],[2300,2000,1700,1300,900]);mud=np.clip((-lie-3)/4,0,1)*np.clip((bar-U2)/300,0,1)
+    # The Koʻolau ridge at true size, some 5 km behind the pier. It is not squeezed, so it stands as high in the sky as it does from the real pier.
+    RE,RN,RS,RC,RR=-5550,-4700,50,92,351            # its west and south edge in chart metres, metres between numbers, columns and rows. It ends at GE, where the drawn ground begins
+    RU,RV=np.meshgrid(RE-BE+RS*np.arange(RC),RN-BN+RS*np.arange(RR)) # real metres east and north of the berth, turned like the chart
+    x,y=OE+RU*S-RV*C,ON+RU*C+RV*S
+    ridge=map_coordinates(gaussian_filter(z,1.5),[(north-(LA+y/KY))/(north-south)*z.shape[0]-.5,(LO+x/KX-west)/(east-west)*z.shape[1]-.5],order=1,cval=-900)
+    ridge=ridge*np.interp(RV,[-5000,-3500],[.25,1])  # the survey ends in the south, so the ridge dies away there
+    crest=np.argmax(ridge,axis=1)[:,None]           # column of the highest place in each row
+    ridge=np.where(np.arange(RC)[None]<crest-8,0,np.clip(ridge+10,1,None)) # heights plus 10 m. 0: behind the crest, where nobody at sea can look
     def pack(a,kind):
         t=base64.b64encode(zlib.compress(np.asarray(a).astype(kind).tobytes(),9)[2:-4]).decode() # raw deflate, as DeflateStream reads it
         return t
@@ -184,5 +192,5 @@ if code_file:
     for k,v in dict(LAND=',\n'.join(map(ring,land)),DOCKS=',\n'.join(map(ring,parts(dock))),
         NAMES=','.join(f'"{n}"' for n in routes),ROUTES=',\n'.join('            new[]{Harbor.Berth,'+','.join(pt(q) for q in r[1:])+'}' for r in routes.values()),
         STEP=str(D),COLS=str(code.shape[1]),FLOOR=pack(code,'u1'),GE=str(GE),GN=str(GN),GS=str(GS),GC=str(GC),
-        LIE=pack(np.rint((lie+300)*20),'<u2'),SAND=pack(np.rint(sand*15),'u1'),MUD=pack(np.rint(mud*15),'u1')).items():text=text.replace('@'+k+'@',v)
+        LIE=pack(np.rint((lie+300)*20),'<u2'),SAND=pack(np.rint(sand*15),'u1'),MUD=pack(np.rint(mud*15),'u1'),RE=str(RE),RN=str(RN),RS=str(RS),RC=str(RC),RIDGE=pack(np.rint(ridge),'<u2')).items():text=text.replace('@'+k+'@',v)
     open(code_file,'w',newline='\n').write(text);print('wrote',code_file,len(text),'characters')

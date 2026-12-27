@@ -7,23 +7,23 @@ using UV=System.Numerics.Vector2;
 
 namespace Minnow
 {
-    // Noio Bay's ground, one piece from the hills down over the reefs to the deep sea floor, and the top and sides of the pier.
+    // Noio Bay's ground, from the hills down over the reefs to the deep sea floor, the mountains behind it, and the top and sides of the pier.
     // The sea floor is exactly the one boats run aground on, because the water is clear enough to steer by it.
     // Hull world metres. East is +X, north is +Z, up is +Y.
     public sealed class NoioLand
     {
-        const string Ground="Ground",Slab="Slab";
-        public static readonly string[] Surfaces={Ground,Slab};
+        const string Ground="Ground",Slab="Slab",Ridge="Ridge";
+        public static readonly string[] Surfaces={Ground,Slab,Ridge};
         public const float Deck=.6f;                          // Top of the pier, metres above the sea.
         const float Side=4096;                                // Metres that the ground's one texture covers, from the south-west corner of the drawn ground.
         const float Fine=8,Coarse=80;                         // Metres between two corners on the chart, and at most far from it.
         const float Tile=6;                                   // Metres that the pier's texture covers.
         const float Foot=7;                                   // How far down the pier's sides go, metres. Deeper than the dredged berth.
-        static readonly int[] lie=Heights();                  // Heights as stored.
+        static readonly int[] lie=Heights(NoioBay.LieText),ridge=Heights(NoioBay.RidgeText); // Heights as stored: the ground, and the mountains.
         static readonly byte[] sand=SoundingLand.Bytes(NoioBay.SandText),mud=SoundingLand.Bytes(NoioBay.MudText);
-        static int[] Heights()
+        static int[] Heights(string text)
         {
-            var b=SoundingLand.Bytes(NoioBay.LieText);var h=new int[b.Length/2];
+            var b=SoundingLand.Bytes(text);var h=new int[b.Length/2];
             for(int i=0;i<h.Length;i++)h[i]=b[2*i]|b[2*i+1]<<8;
             return h;
         }
@@ -35,7 +35,7 @@ namespace Minnow
             public readonly List<UV> Uv=new List<UV>();        // Texture places, one for each point.
         }
         public readonly List<Piece> Pieces=new List<Piece>();
-        public NoioLand(){Terrain();Pier();}
+        public NoioLand(){Terrain();Mountains();Pier();}
 
         // One number of a table of the drawn ground, blended between its four nearest. e,n: chart metres.
         static float Read(Func<int,float> table,float e,float n)
@@ -51,6 +51,8 @@ namespace Minnow
         {
             float real=Read(i=>lie[i]/20f-300,e,n);
             if(real>10)real=10+(real-10)*.4f;                  // Distances are squeezed to about a quarter, so full height would stand up like a wall.
+            float foot=Math.Clamp(-e/400,0,1);                 // 1 inland behind the pier, where the squeezed mountains would hide the real ones.
+            if(real>15)real+=(15+30*(1-Exp((15-real)/30))-real)*foot; // At most 45 m high there.
             float ce=Math.Clamp(e,0,ChartedWater.Width),cn=Math.Clamp(n,0,ChartedWater.Height); // The nearest point of the chart.
             float off=Max(Abs(e-ce),Abs(n-cn));                // Metres past its edge.
             if(off>=100)return real;
@@ -91,6 +93,43 @@ namespace Minnow
                 void Corner(int s,int t,V point){p.Points.Add(point);p.Normals.Add(Lean(i+s,j+t));p.Uv.Add(new UV((x[i+s]-NoioBay.GroundE)/Side,(y[j+t]-NoioBay.GroundN)/Side));}
                 if(Abs(a.Y-c.Y)<Abs(b.Y-d.Y)){Corner(0,0,a);Corner(0,1,d);Corner(1,1,c);Corner(0,0,a);Corner(1,1,c);Corner(1,0,b);} // Split along the flatter way, so reef edges stay smooth.
                 else {Corner(0,0,a);Corner(0,1,d);Corner(1,0,b);Corner(1,0,b);Corner(0,1,d);Corner(1,1,c);}
+            }
+        }
+        // The Koʻolau mountains at true size, from the drawn ground's west edge to just behind the crest. Water covers them where the real bay reaches farther in.
+        void Mountains()
+        {
+            int wide=NoioBay.RidgeColumns,rows=ridge.Length/wide;
+            float north=NoioBay.GroundN+(lie.Length/NoioBay.GroundColumns-1)*NoioBay.GroundStep; // Where the drawn ground ends.
+            var at=new V[ridge.Length];
+            for(int j=0;j<rows;j++)
+            {
+                float n=NoioBay.RidgeN+j*NoioBay.RidgeStep,edge=n<NoioBay.GroundN || n>north?-9:Up(NoioBay.GroundE,n); // edge: height to end at. Under water where no drawn ground follows.
+                for(int i=0;i<wide;i++)
+                {
+                    float near=Math.Clamp((i-wide+11)/10f,0,1);near=near*near*(3-2*near); // 1 at the drawn ground, 0 from 500 m behind it.
+                    float up=ridge[j*wide+i]-10;
+                    at[j*wide+i]=ChartedWater.P(NoioBay.RidgeE+i*NoioBay.RidgeStep,n)+V.UnitY*(up+(edge-up)*near);
+                }
+            }
+            V Lean(int i,int j)                                // Shading direction of a corner, from its neighbours in sight.
+            {
+                int Seen(int a,int b)=>ridge[b*wide+a]>0?b*wide+a:j*wide+i;
+                V a=at[Seen(Math.Max(i-1,0),j)],b=at[Seen(Math.Min(i+1,wide-1),j)],c=at[Seen(i,Math.Max(j-1,0))],d=at[Seen(i,Math.Min(j+1,rows-1))];
+                V up=V.Cross(d-c,b-a);
+                return up.LengthSquared()>0?V.Normalize(up):V.UnitY;
+            }
+            const int block=88;                                // Rows in one piece.
+            Piece p=null;
+            for(int j=0;j+1<rows;j++)
+            {
+                if(j%block==0)Pieces.Add(p=new Piece{Surface=Ridge});
+                for(int i=0;i+1<wide;i++)
+                {
+                    int a=j*wide+i,b=a+1,c=b+wide,d=a+wide;    // South-west corner, then counterclockwise.
+                    if(ridge[a]==0 || ridge[b]==0 || ridge[c]==0 || ridge[d]==0 || Max(Max(at[a].Y,at[b].Y),Max(at[c].Y,at[d].Y))<-6)continue; // Out of sight behind the crest, or deep down.
+                    foreach(int k in Abs(at[a].Y-at[c].Y)<Abs(at[b].Y-at[d].Y)?new[]{a,d,c,a,c,b}:new[]{a,d,b,b,d,c})
+                    {p.Points.Add(at[k]);p.Normals.Add(Lean(k%wide,k/wide));p.Uv.Add(new UV((float)(k%wide)/(wide-1),(float)(k/wide)/(rows-1)));}
+                }
             }
         }
         // The state pier as a plain slab with straight sides. Its real sheds, hoist and fuel dock come with the harbor's scenery.
@@ -164,11 +203,52 @@ namespace Minnow
                 V silted=V.Lerp(C(96,100,78),C(120,120,94),wide);
                 return (V.Lerp(bottom,silted,silt*Ease(.1f,.3f,1-steep)),(1-bare)*(1-.7f*silt));
             }
+            // Rain has cut the cliffs into upright folds. Depth of a fold, 0 to 1. e,n: chart metres. The folds run downhill, from west to east.
+            static float Fold(float e,float n)
+            {
+                float bend=60*Patches(e,n,700,21),fold=.65f*Noise((n+bend)/95,e/900,31)+.35f*Noise((n+bend)/42,e/500,37);
+                return fold*fold*(3-2*fold);
+            }
+            // The mountains' texture. It covers their whole table once, so its pixels are longer from south to north than from west to east.
+            void Cliffs(int size)
+            {
+                int wide=NoioBay.RidgeColumns,rows=ridge.Length/wide;
+                float across=(wide-1)*NoioBay.RidgeStep/size,along=(rows-1)*NoioBay.RidgeStep/size; // Metres from one pixel to the next.
+                Parallel.For(0,size,j=>
+                {
+                    for(int i=0;i<size;i++)
+                    {
+                        float x=(i+.5f)*across/NoioBay.RidgeStep,y=(j+.5f)*along/NoioBay.RidgeStep; // Place in the table.
+                        float High(float a,float b)                      // Height there, metres.
+                        {
+                            a=Math.Clamp(a,0,wide-1.001f);b=Math.Clamp(b,0,rows-1.001f);int s=(int)a,t=(int)b;float u=a-s,v=b-t;
+                            float H(int p,int q)=>ridge[q*wide+p];
+                            return (H(s,t)*(1-u)+H(s+1,t)*u)*(1-v)+(H(s,t+1)*(1-u)+H(s+1,t+1)*u)*v-10;
+                        }
+                        float e=NoioBay.RidgeE+x*NoioBay.RidgeStep,n=NoioBay.RidgeN+y*NoioBay.RidgeStep;
+                        float up=High(x,y),dx=High(x+.6f,y)-High(x-.6f,y),dy=High(x,y+.6f)-High(x,y-.6f);
+                        float steep=Sqrt(dx*dx+dy*dy)/(1.2f*NoioBay.RidgeStep),cliff=Ease(.35f,.8f,steep); // Rise over run, and 0 on flat land to 1 on the cliffs.
+                        float fine=Patches(e,n,120,41),wood=Patches(e,n,420,45),fold=Fold(e,n);
+                        V low=V.Lerp(V.Lerp(C(74,96,48),C(38,62,32),Ease(.3f,.6f,wood)),C(118,116,92),Ease(.6f,.75f,fine)*(1-Ease(20,90,up))*.6f); // Woods and fields, with homes low down.
+                        V green=V.Lerp(C(20,38,24),C(74,102,52),fold*.8f+fine*.2f);        // The cliffs are green too. Their folds are dark inside.
+                        green=V.Lerp(green,C(84,84,72),Ease(1.5f,2.3f,steep+fine*.8f)*.45f); // Bare rock where it is steepest.
+                        V color=V.Lerp(low,green,cliff);
+                        const float reach=9,deep=40;                     // Metres to each side for the slope of the folds, and how deep they are.
+                        float tilt=(Fold(e,n+reach)-Fold(e,n-reach))*deep/(2*reach)*cliff;
+                        V bump=V.Normalize(new V(0,-tilt,1));
+                        int at=4*(j*size+i);
+                        Colour[at]=B(color.X);Colour[at+1]=B(color.Y);Colour[at+2]=B(color.Z);Colour[at+3]=255;
+                        Normal[at]=128;Normal[at+1]=B(bump.Y*.5f+.5f);Normal[at+2]=B(bump.Z*.5f+.5f);Normal[at+3]=255;
+                        Mask[at]=0;Mask[at+1]=B(1-.35f*cliff*(1-fold));Mask[at+2]=0;Mask[at+3]=B(.1f);
+                    }
+                });
+            }
             public Maps(string surface)
             {
                 bool slab=surface==Slab;
                 int size=slab?512:2048;                               // Pixels along one side: 1 cm of the pier or 2 m of the ground.
                 Colour=new byte[size*size*4];Normal=new byte[size*size*4];Mask=new byte[size*size*4];
+                if(surface==Ridge){Cliffs(size);return;}
                 Parallel.For(0,size,j=>
                 {
                     for(int i=0;i<size;i++)

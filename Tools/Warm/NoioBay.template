@@ -12,6 +12,9 @@ namespace Minnow
         // The drawn ground is wider than the chart. Its west and south edge in chart metres, metres between two numbers, and numbers in a row.
         internal const float GroundE=@GE@,GroundN=@GN@,GroundStep=@GS@;
         internal const int GroundColumns=@GC@;
+        // The same for the mountains behind it, which are at true size and end where the drawn ground begins.
+        internal const float RidgeE=@RE@,RidgeN=@RN@,RidgeStep=@RS@;
+        internal const int RidgeColumns=@RC@;
 
         // The natural shore at the highest tide. The old fishpond counts as land, because a wall closes it.
         internal static readonly V[][] Coast={
@@ -29,6 +32,7 @@ namespace Minnow
             FloorText="@FLOOR@",                        // Depth: 16 times its square root in metres, one byte each.
             LieText="@LIE@",                            // Ground: 20 times its height above the sea plus 300 metres, two bytes each. Sea floor is below 0.
             SandText="@SAND@",                          // Share of sand, 0 for coral to 15 for sand, one byte each.
+            RidgeText="@RIDGE@",                        // Mountains: height in metres plus 10, two bytes each. 0 behind the crest, where nothing is drawn.
             MudText="@MUD@";                            // Share of the lagoon's mud, 0 to 15, one byte each.
     }
 }

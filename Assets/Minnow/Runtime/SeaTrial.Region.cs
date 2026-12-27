@@ -74,8 +74,8 @@ namespace Minnow
                     RegionId.NoioBay=>noio?noio:noio=NoioView.Visit(Kit(RegionId.NoioBay)?.materials),
                     _=>null
                 };
-                // Seward's mountains stand up to 15 km off, so the camera sees farther there and the air is clearer in good weather.
-                bool far=Region.Now.Id==RegionId.TheSounding;
+                // Seward's mountains stand up to 15 km off and the Koʻolau 5 to 10 km, so the camera sees farther there and the air is clearer in good weather.
+                bool far=Region.Now.Id is RegionId.TheSounding or RegionId.NoioBay;
                 if(far && sight==0)sight=eyes.farClipPlane;
                 if(sight>0)eyes.farClipPlane=far?SoundingView.Sight:sight;
                 ocean.Clear(far?4:1);
