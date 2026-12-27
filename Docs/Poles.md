@@ -18,7 +18,7 @@ The main job of [Noio Bay](Noio-Bay.md): skipjack, swung aboard one by one with 
 | Hang the pole up | Starboard rail | E or G |
 
 - **A bite** lasts just under a second. Too late, and the fish shakes off. Too early, and you wait a moment for nothing.
-- **Fish land in the middle of the deck** and slide about like the trawl's. Throw or push them into the hatch. Whoever stands upright behind a pole gets knocked down by a flying fish. Crouch, or stand clear.
+- **Fish land in the middle of the deck** and slide about like the trawl's. Throw or push them into the hatch. The two poles nearest the stern stand beside it, so most of their fish go straight down. Whoever stands upright behind a pole gets knocked down by a flying fish. Crouch, or stand clear.
 - **The frenzy** ends as suddenly as it began, after about 70 seconds of feeding. That school then stays down for three minutes. Go to the next birds.
 - **Without the spray** only half as many bite, because they see the boat.
 - **The bait needs moving water.** Without deck power for a minute, half of it dies.
@@ -78,6 +78,7 @@ The game squeezes this a lot. A real boat baits at night or at dawn, fishes for 
 | `Thin`, `Line`, `Pieces` | PoleView.cs | Length of each piece of a pole and of its line, metres, and pieces in a pole |
 | `Jets`, `Drops`, `Leapers`, `Bait`, `Side` | PoleView.cs | Nozzles, drops from each, fish in the boil, drawn bait fish, and the hull's side |
 | `lift`, `bend`, `flown`, `swing`, `held` | PoleView.cs | For each pole: smoothed angle and bend, share of the flight, end of the line, and whether it was in somebody's hands |
+| `MenuFish-Skipjack.png` | Runtime/Resources | 400 × 200. The picture on job slips, drawn from the model and its skin |
 | `BANDS`, `HALF`, `START`, `END`, `DARK`, `SILVER`, `BODY` | skipjack.py | Where the stripes lie, their width, where they begin and end, their color, the brighter belly, and the bluefin's outline |
 
 The model is the game's bluefin at 60 cm, a close relative of nearly the same shape, with a skin of its own from [skipjack.py](../Tools/Warm/skipjack.py). The scene generator builds it, so **generate Sea Trial again** first. An older scene shows mackerel.
@@ -95,6 +96,24 @@ The model is the game's bluefin at 60 cm, a close relative of nearly the same sh
 | `SoloPoles` | One player with the deckhand fills the tank, fishes and books the catch |
 
 `dotnet run -c Release --project Tools/Checks -- only Pole` runs those that start with that word.
+
+## Check in Unity
+
+Generate Sea Trial first, for the skipjack model. Then run the play test `SwingsSkipjackAboardInNoioBay` (`PolesSmoke`) with the Game view on screen, at 1920 × 1080 on High. It takes about two minutes, signs a skipjack contract in a throwaway company, and logs one line that starts with `[POLES]`: fish landed and lost, time per frame, and the folder with its pictures.
+
+| Picture | What to look for |
+| --- | --- |
+| `0 Desk with the job` | The job's slip has a name and a picture, and its text fits |
+| `1 Birds over skipjack, 90 m off` | Gulls dive over the school, and nothing else shows where it is |
+| `2 Bait well` | It lies flat on the deck, and small fish circle in it |
+| `3 Bite` | The pole stays in the hands, bends down, and the line meets the water. The prompt and the POLES line can be read |
+| `4 Fish in the air` | A striped skipjack flies over the rail, neither huge nor dark |
+| `5 From the side` | The spray leaves the pipe and falls on the water. The foam lies on the sea and not above it. The player's own head may be missing here, because the view is theirs |
+| `6 Skipjack on deck` | It lies on the deck, not in it, striped, about 60 cm long |
+
+In the test: `slot` and `path` name its throwaway save, `folder` holds the pictures, `rig` and `pole` are the poles and the third one, `school` is the school it fishes, `click` counts its presses, `pitch` is how far down it looks and `since` how long a fish has been on. `outside` moves the camera off the boat for picture 5.
+
+To play it by hand, set `Open=true` and `From=6` for Noio Bay in [Region.cs](../Assets/Minnow/Core/Region.cs) without saving that to the branch. Start a [test company](Test-Menu.md), take the Heron and go to contract 6, day 1. Sign for skipjack when the desk offers it. A test company has no deckhand, so throw the bait yourself or bring a friend. Things only a person can judge: whether the flick of the mouse feels right, whether a bite is long enough, and whether the way out is too long.
 
 ## Known limits
 

@@ -102,7 +102,7 @@ Before the bay opens (`Open` in [Region.cs](../Assets/Minnow/Core/Region.cs)):
 1. Look at the bay and at the [poles](Poles.md) in Unity, and play a day.
 2. Make the drawn floor finer at reef edges.
 3. Measure how long the way out takes, and set `Share` by it. 80 is a guess.
-4. Teach the job in the [tutorials](Tutorials.md), and add skipjack to the Blue Heron's fish in `MenuWords.Catches`.
+4. Teach the job in the [tutorials](Tutorials.md), and add skipjack to the Blue Heron's fish in `MenuWords.Catches`. The bay also needs a postcard, `MenuCard-NoioBay.jpg`, see [Menus.md](Menus.md).
 5. Let `WholeCareerScenarios` and `CampaignTrial` work the new job.
 
 After that, more fish, and squalls.
