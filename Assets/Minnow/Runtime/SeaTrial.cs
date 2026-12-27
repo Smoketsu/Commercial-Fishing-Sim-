@@ -42,7 +42,8 @@ namespace Minnow
 
         // Raise the matching number whenever a struct sent over the network changes layout, a new Mode is added, a rule that
         // guests predict changes, such as where people can walk in port, or a region or offer changes, because every player
-        // works those out alone.
+        // works those out alone. Noio Bay did not raise it: PortCodec refuses jobs in a region without fish, so nothing about her is
+        // sent yet. Raise both numbers when she gets fish.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
         public const ushort Protocol=476;

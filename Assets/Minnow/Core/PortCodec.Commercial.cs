@@ -86,10 +86,12 @@ namespace Minnow
         {
             w.Write((byte)c.Region);w.Write((byte)c.Fish);w.Write((byte)c.Days);w.Write(c.Target);w.Write((byte)c.Weather);w.Write((byte)c.Threat);
         }
+        // Refuses a job in a region without fish. Nobody could finish it, and no desk offers one. It does not ask whether the region is
+        // Open, because tests close and open regions while jobs there go on.
         static Contract ReadContract(BinaryReader r)
         {
             var c=new Contract((RegionId)r.ReadByte(),(MarketFish)r.ReadByte(),r.ReadByte(),r.ReadInt32(),(TripWeather)r.ReadByte(),(ThreatKind)r.ReadByte());
-            Check(Region.Of(c.Region)!=null && Enum.IsDefined(typeof(MarketFish),c.Fish) && c.Days>=Contracts.Shortest && c.Days<=Contracts.Longest &&
+            Check(Region.Of(c.Region)?.Fish.Length>0 && Enum.IsDefined(typeof(MarketFish),c.Fish) && c.Days>=Contracts.Shortest && c.Days<=Contracts.Longest &&
                 Enum.IsDefined(typeof(TripWeather),c.Weather) && Enum.IsDefined(typeof(ThreatKind),c.Threat));
             return Moved(c);
         }

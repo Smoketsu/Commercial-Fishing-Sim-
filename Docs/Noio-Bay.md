@@ -1,6 +1,6 @@
 # Noio Bay
 
-The warm-water region, planned for contract eight onward. **Status:** closed. Its water, sea floor, hills, mountains, birds and chart are in the game. Its harbor and fish are not, so no desk offers it. Nobody has seen it in Unity yet.
+The warm-water region, planned for contract eight onward. **Status:** closed. The place is in the game: water, sea floor, hills, mountains, harbor, birds and chart. Its fish are not, so no desk offers it. Nobody has seen it in Unity yet.
 
 It is **Kāneʻohe Bay on Oʻahu, Hawaii**, with the pier at Heʻeia Kea as home. Nate chose the place on 25 December 2026 and said yes to the [map](https://claude.ai/artifact/DDqGKKqvB22UeM6mYHUDYY) on 27 December. The name is invented: the noio is the black noddy, the bird that shows Hawaiian fishermen where the tuna are.
 
@@ -16,9 +16,19 @@ The bay is larger than a chart, so distances are squeezed to about a quarter. De
 
 The islet of Kapapa and the sandbar are only shapes here. Kapapa has a shrine, and people tell of burials on the sandbar. Neither is mentioned in the game.
 
-**A signed job there.** No desk offers the bay while it is closed, but a save that already holds a job there still loads and sails, as in every region. Today only an edited save can.
+**A signed job there.** No desk offers the bay while it is closed, and `PortCodec` refuses any save, copy or host's report that holds a job in a region without fish. So nothing about the bay is sent between players yet, and the protocol numbers stay. Raise them when the bay gets fish. The check is `NoioJobs`.
 
 **Not for real navigation.** The depths were not compared with a nautical chart.
+
+## The harbor
+
+The restroom stands where the real one does. The store with its porch, the harbor office, the landing shed, fuel, trucks, palms and gear are what stands on such a pier, not a copy of it. Two wooden sampans, the old Hawaiian tuna boats, and seven small boats lie in the slips. Hulls stop at them.
+
+Everything is simple shapes painted from one picture with a square for each color, about 39,000 triangles in one material. That makes it cheap to draw. Better models can replace single things later.
+
+Boards on piles mark the ways: red triangles to starboard of a boat that comes home, green squares to port, as on American waters. Eight lanterns light the pier at night.
+
+White water shows where the swell first meets the outer reefs. It is only a picture, laid by the same [surf](Water-Techniques.md) that breaks on every coast, and it keeps 40 m off the ways out.
 
 ## Steering by color
 
@@ -26,7 +36,7 @@ The water is the point of this region, so it is clear and has a floor.
 
 - **Bright turquoise** is shallow sand. **Dark green-brown** is coral. **Deep blue** is safe.
 - Reefs and the sandbar are no walls. They keep about 30 cm of water, and a boat that sails over them runs aground, as on any other shoal. The way off is the same tow.
-- The floor that shows is the one a keel touches. The check `NoioGround` compares both at every corner.
+- The floor that shows is close to the one a keel touches, but not the same. `NoioGround` finds both equal at the corners of the drawn triangles. Between them, 95% of 40,000 places in a separate test were within 29 cm. Where the water is under 3.5 m deep, 3.5% of places are drawn over 30 cm too deep, most likely to matter at reef edges. Make this finer before the bay opens.
 - Most of the lagoon inside the reefs has a muddy floor of one dull green, so there is little to see there except beside the reefs.
 
 The look is `Noio` in [SeaLook.cs](../Assets/Minnow/Core/SeaLook.cs), and [Water looks](Water-Looks.md) explains every number. It was chosen in a preview that uses HDRP's own formula for light under water and the light of the other regions' Unity pictures. How bright the floor is against the water is a guess in that preview, so look at it first in Unity.
@@ -44,14 +54,23 @@ The data folder is the project's `warm-region/data`. Without the last argument i
 | `Step`, `Columns` | NoioBay.Data.cs | Metres between two depths of the chart (10), and how many are in a row |
 | `GroundE`, `GroundN`, `GroundStep`, `GroundColumns` | NoioBay.Data.cs | The drawn ground reaches past the chart. Its west and south edge in chart metres, metres between two numbers (20), and numbers in a row |
 | `RidgeE`, `RidgeN`, `RidgeStep`, `RidgeColumns`, `RidgeText` | NoioBay.Data.cs | The same for the mountains, at true size with 50 m between numbers. Their table ends where the drawn ground begins. 0 marks what lies behind the crest and is not drawn |
+| `Breakers` | NoioBay.Data.cs | Lines where waves break over the reefs, each with the open sea on its right |
 | `Coast`, `Docks` | NoioBay.Data.cs | Outlines of the natural shore, and of the pier |
 | `Names`, `Routes` | NoioBay.Data.cs | The nine places to fish later, and the clear way to each from the berth |
 | `FloorText`, `LieText`, `SandText`, `MudText` | NoioBay.Data.cs | Packed tables: depth of the chart, height of the drawn ground, share of sand against coral, share of mud. The comment beside each gives its units |
 | `Map`, `One` | NoioBay.cs | The one chart, and what makes it when it is first asked for |
-| `Land` | NoioBay.cs | `Coast`, then `Docks`. Boats and swimmers stop at these |
+| `Land` | NoioBay.cs | `Coast`, `Docks`, the boats in their slips and the marks. Boats and swimmers stop at these |
+| `Tone`, `Tints`, `Cells` | NoioLand.Harbor.cs | The colors of the harbor's paint, their red, green and blue, and squares along one side of the picture |
+| `marks`, `moored` | NoioLand.Harbor.cs | Place and color of each mark. Place, bow direction in degrees from north, length and kind of each moored boat |
+| `poles`, `PoleLine` | NoioLand.Harbor.cs | The piles between the slips: metres east of each, and metres north of them all |
+| `Moored()`, `Marks()` | NoioLand.Harbor.cs | Their outlines, for `Land` |
+| `Lamps` | NoioLand.Harbor.cs | Each lantern's glass (`At`) and the way it lights (`Out`) |
+| `kit`, `glow`, `Next()` | NoioLand.Harbor.cs | The piece being filled, the lamp glass, and what starts a new piece |
+| `Tri`, `Quad`, `Block`, `Post` | NoioLand.Harbor.cs | A triangle, a four-sided face, a box and a round post. `face` is the side one sees it from |
+| `Berth`, `House`, `Shed`, `Yard`, `Truck`, `Slips`, `Hull`, `Daymark`, `Planting`, `Palm`, `Bush` | NoioLand.Harbor.cs | What each one draws. Their numbers are explained beside them |
 | `Stacks`, `Banks`, `Bottom`, `Herring` | NoioBay.cs | Empty until the region has fish |
 | `Floor(c)`, `Depth(p)`, `Bed(p)` | NoioBay.cs | Measured depth, depth a boat meets (0 in anything solid), and depth that is drawn (runs on under the pier) |
-| `Surfaces` | NoioLand.cs | Names of the materials: the ground, the pier's slab and the mountains |
+| `Surfaces` | NoioLand.cs | Names of the materials: the ground, the pier's slab, the mountains, and the harbor's paint (`Kit`) |
 | `Deck`, `Foot`, `Tile` | NoioLand.cs | Height of the pier, how far its sides go down, and metres its texture covers |
 | `Side`, `Fine`, `Coarse` | NoioLand.cs | Metres the ground's one texture covers (4,096), and metres between corners on the chart (8) and far from it (up to 80) |
 | `lie`, `ridge`, `sand`, `mud` | NoioLand.cs | The packed tables, unpacked |
@@ -72,9 +91,10 @@ Generate Sea Trial first. Then run the play test `ShowsNoioBay` and take picture
 2. From (470, 960), 7 m up, towards (640, 930): deep blue that turns bright at the sandbar.
 3. From (980, 250), 130 m up, towards (700, 900): the whole reef.
 4. The same three in a storm and at night.
-5. Time per frame at 1 to 3 on Low and High, against The Sounding from its berth.
-6. Look for land or reef that pokes through in wave troughs, and for flicker along the waterline.
+5. From (222, 318), 5 m up, towards (150, 293): the pier, the harbor and the mountains. By night too, for the lanterns.
+6. Time per frame at 1 to 3 on Low and High, against The Sounding from its berth. This is 219,000 triangles, against 460,000 there at most.
+7. Look for land or reef that pokes through in wave troughs, and for flicker along the waterline.
 
 ## Next
 
-Island scenery (the Koʻolau mountains, the harbor's buildings, palms), channel markers and breakers on the outer reef. Then pole-and-line tuna, the region's main job.
+Pole-and-line tuna, the region's main job. Then more fish, and squalls.

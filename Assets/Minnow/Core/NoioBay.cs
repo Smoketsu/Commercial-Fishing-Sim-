@@ -14,8 +14,8 @@ namespace Minnow
         public static NoioBay Map=>One.Map;
         // Made when first asked for. The lists of both files are filled by then, whichever file the compiler takes first.
         static class One{internal static readonly NoioBay Map=new NoioBay();}
-        // Shore first, then the pier.
-        public override V[][] Land {get;}=Coast.Concat(Docks).ToArray();
+        // Shore first, then the pier, the boats in their slips and the piles that mark the ways.
+        public override V[][] Land {get;}=Coast.Concat(Docks).Concat(NoioLand.Moored()).Concat(NoioLand.Marks()).ToArray();
         public override Stack[] Stacks {get;}={};
         // Empty until the region's own fish are in the game.
         public override Bank[] Banks {get;}={};

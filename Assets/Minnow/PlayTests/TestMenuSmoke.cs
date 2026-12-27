@@ -427,6 +427,7 @@ namespace Minnow
                 Field("slotName").SetValue(trial,slot);
                 trial.HostTestSession();
                 yield return new WaitForSecondsRealtime(2);
+                Assert.That(trial.net.IsHost,Is.True,"the test company is running");
                 float before=Time.realtimeSinceStartup; // Seconds.
                 Region.Use(RegionId.NoioBay);
                 yield return null;yield return null;
@@ -445,6 +446,11 @@ namespace Minnow
                 Region.Use(RegionId.GullInlet);
                 yield return null;yield return null;
                 Assert.That(GameObject.Find("Noio Bay"),Is.Null,"hidden again");
+                Region.Use(RegionId.NoioBay);
+                yield return null;yield return null;
+                Assert.That(GameObject.Find("Noio Bay"),Is.SameAs(coast),"shown again, not built again");
+                Region.Use(RegionId.GullInlet);
+                yield return null;yield return null;
                 trial.net.Shutdown();
                 yield return new WaitForSecondsRealtime(1);
             }

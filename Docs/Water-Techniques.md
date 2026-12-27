@@ -22,7 +22,7 @@ Read for this: [The Technical Art of Sea of Thieves](https://history.siggraph.or
 
 ## Surf
 
-[Surf.cs](../Assets/Minnow/Core/Surf.cs) walks along the outlines that hulls already stop at: every region's coasts, the needles and other stacks, the bergs, and Gull Inlet's islands. It gives a row every 2 m. [SurfView.cs](../Assets/Minnow/Runtime/SurfView.cs) turns the rows into one mesh, and [Surf.shader](../Assets/Minnow/Runtime/Surf.shader) lifts it onto the waves and paints it. In a calm there is a thin wet line. In a storm swells run in, burst up the rock and leave lace behind.
+[Surf.cs](../Assets/Minnow/Core/Surf.cs) walks along the outlines that hulls already stop at: every region's coasts, the needles and other stacks, the bergs, and Gull Inlet's islands. On Noio Bay's outer reefs it follows `NoioBay.Breakers`, because waves break there far from any shore. It gives a row every 2 m. [SurfView.cs](../Assets/Minnow/Runtime/SurfView.cs) turns the rows into one mesh, and [Surf.shader](../Assets/Minnow/Runtime/Surf.shader) lifts it onto the waves and paints it. In a calm there is a thin wet line. In a storm swells run in, burst up the rock and leave lace behind.
 
 | Name | What it is |
 | --- | --- |

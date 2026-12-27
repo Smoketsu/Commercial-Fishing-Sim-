@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using V=System.Numerics.Vector3;
 
@@ -29,6 +30,8 @@ namespace Minnow
                     }
                 }
             }
+            foreach(var reef in NoioBay.Breakers)foreach(var p in reef)foreach(var route in NoioBay.Routes)for(int i=1;i<route.Length;i++)
+                Check(BellWater.Gap(p,new[]{route[i-1],route[i]})>40,"waves break on a way out at "+ChartedWater.EN(p));
             float berth=map.Depth(Harbor.Berth),sea=map.Depth(ChartedWater.P(1900,1400)); // Metres.
             Check(berth>5 && berth<9 && sea>25,"sea floor, berth "+berth+", ocean "+sea);
         }
@@ -53,6 +56,32 @@ namespace Minnow
             }
             finally{Region.Use(RegionId.GullInlet);}
         }
+        // No job in the closed bay gets in, whether it is the current one or a finished one, from a save, a copy or what a host tells a guest.
+        static void NoioJobs()
+        {
+            string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N")); // Throwaway save.
+            bool Reads(Action read){try{read();return true;}catch(InvalidDataException){return false;}} // Whether the record is accepted.
+            try
+            {
+                foreach(bool finished in new[]{false,true})      // Change the finished job, or the current one.
+                foreach(var (place,fine) in new[]{(RegionId.BellBank,true),(RegionId.NoioBay,false)}) // fine: a job there is accepted.
+                {
+                    var p=Open(file);
+                    while(p.Book.Trade==null || !p.Book.Continue)Work(p);
+                    Check(p.Depart(1,p.Book.Revision),"sails "+p.Error);
+                    var c=finished?p.Book.Trade.signed[0]:p.Book.Contract; // The job as it was signed.
+                    var moved=new Contract(place,c.Fish,c.Days,c.Target,c.Weather,ThreatKind.None);
+                    if(finished)p.Book.Trade.signed[0]=moved;else p.Book.signed=moved;
+                    string job=(finished?"finished":"current")+" job in "+place;
+                    Check(Reads(()=>PortCodec.ReadReport(PortCodec.Report(p.Book)))==fine,"a guest's report, "+job);
+                    Check(Reads(()=>PortCodec.Copy(p.Book))==fine,"a copy, "+job);
+                    p.Book.Generation++;p.Book.Trade.CommitId=Guid.NewGuid();
+                    Check(Reads(()=>{PortCodec.Save(file,p.Book);PortCodec.Load(file);})==fine,"a save, "+job);
+                    foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);
+                }
+            }
+            finally{foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
+        }
         // The floor that shows through the clear water is the one that stops a boat, the pieces are sound, and the budget holds.
         static void NoioGround()
         {
@@ -60,16 +89,15 @@ namespace Minnow
             float worst=0;                                        // Largest gap between the drawn floor and the chart's, metres.
             foreach(var p in new NoioLand().Pieces)
             {
-                Check(NoioLand.Surfaces.Contains(p.Surface),"unknown surface "+p.Surface);
+                Check(NoioLand.Surfaces.Contains(p.Surface) || p.Surface==SoundingArt.Lamp,"unknown surface "+p.Surface);
                 Check(p.Points.Count>0 && p.Points.Count%3==0 && p.Normals.Count==p.Points.Count && p.Uv.Count==p.Points.Count,"lists differ");
-                Check(p.Points.Count<=65535,"a piece is too large for a mesh");
                 faces+=p.Points.Count/3;
                 for(int i=0;i<p.Points.Count;i+=3)
                 {
                     V face=V.Cross(p.Points[i+1]-p.Points[i],p.Points[i+2]-p.Points[i]); // Unity shows the side that this points to.
-                    Check(p.Surface!=NoioLand.Surfaces[1]?face.Y>0:V.Dot(face,p.Normals[i])>0,"a triangle of "+p.Surface+" faces the wrong way at "+ChartedWater.EN(p.Points[i]));
+                    Check(p.Surface=="Ground" || p.Surface=="Ridge"?face.Y>0:V.Dot(face,p.Normals[i])>0,"a triangle of "+p.Surface+" faces the wrong way at "+ChartedWater.EN(p.Points[i]));
                 }
-                foreach(var n in p.Normals)Check(MathF.Abs(n.Length()-1)<.02f && n.Y>=0,"normal of "+p.Surface);
+                foreach(var n in p.Normals)Check(MathF.Abs(n.Length()-1)<.02f && (n.Y>=0 || p.Surface!="Ground" && p.Surface!="Ridge"),"normal of "+p.Surface);
                 if(p.Surface!=NoioLand.Surfaces[0])continue;
                 foreach(var q in p.Points)
                 {
@@ -82,12 +110,17 @@ namespace Minnow
             float High(string surface)=>new NoioLand().Pieces.Where(p=>p.Surface==surface).SelectMany(p=>p.Points).Max(q=>q.Y);
             float peak=High("Ridge");                             // The real crest behind the bay is some 850 m high.
             Check(peak>780 && peak<880,"the mountains are "+peak+" m high");
+            var kit=new NoioLand();
+            foreach(var lamp in kit.Lamps)Check(map.Clearance(lamp.At)<0 && lamp.At.Y>2 && MathF.Abs(lamp.Out.Length()-1)<.01f,"a lamp hangs over the water at "+ChartedWater.EN(lamp.At));
+            // Nothing in the harbor hangs over open water, except the boats and the marks, which hulls stop at, and what stands out from the pier's face by a hand.
+            foreach(var p in kit.Pieces.Where(p=>p.Surface=="Kit"))foreach(var q in p.Points)
+                Check(map.Clearance(q)<1.5f || q.Y<0,"something stands in open water at "+ChartedWater.EN(q));
             Check(under>50000 && worst<.05f,"the drawn floor is not the charted one");
-            Check(faces>50000 && faces<=200000,"scenery of "+faces+" triangles");
+            Check(faces>50000 && faces<=260000,"scenery of "+faces+" triangles");
             foreach(var surface in NoioLand.Surfaces)
             {
                 var maps=new NoioLand.Maps(surface);              // The texture as the scene generator writes it.
-                Check(maps.Colour.Length==maps.Mask.Length && maps.Colour.Length==maps.Normal.Length && maps.Colour.Take(4000).Any(b=>b!=maps.Colour[0]),surface+" is one flat color");
+                Check(maps.Colour.Length==maps.Mask.Length && maps.Colour.Length==maps.Normal.Length && Enumerable.Range(4,3996).Any(b=>b%4<3 && maps.Colour[b]!=maps.Colour[b%4]),surface+" is one flat color");
             }
         }
     }

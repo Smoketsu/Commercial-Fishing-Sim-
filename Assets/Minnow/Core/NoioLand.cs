@@ -10,10 +10,10 @@ namespace Minnow
     // Noio Bay's ground, from the hills down over the reefs to the deep sea floor, the mountains behind it, and the top and sides of the pier.
     // The sea floor is exactly the one boats run aground on, because the water is clear enough to steer by it.
     // Hull world metres. East is +X, north is +Z, up is +Y.
-    public sealed class NoioLand
+    public sealed partial class NoioLand
     {
-        const string Ground="Ground",Slab="Slab",Ridge="Ridge";
-        public static readonly string[] Surfaces={Ground,Slab,Ridge};
+        const string Ground="Ground",Slab="Slab",Ridge="Ridge",Kit="Kit";
+        public static readonly string[] Surfaces={Ground,Slab,Ridge,Kit};
         public const float Deck=.6f;                          // Top of the pier, metres above the sea.
         const float Side=4096;                                // Metres that the ground's one texture covers, from the south-west corner of the drawn ground.
         const float Fine=8,Coarse=80;                         // Metres between two corners on the chart, and at most far from it.
@@ -29,13 +29,13 @@ namespace Minnow
         }
         public sealed class Piece
         {
-            public string Surface;                             // One of Surfaces.
+            public string Surface;                             // One of Surfaces, or SoundingArt.Lamp for lamp glass.
             public readonly List<V> Points=new List<V>();      // Three for each triangle, world metres.
             public readonly List<V> Normals=new List<V>();     // Shading directions, one for each point.
             public readonly List<UV> Uv=new List<UV>();        // Texture places, one for each point.
         }
         public readonly List<Piece> Pieces=new List<Piece>();
-        public NoioLand(){Terrain();Mountains();Pier();}
+        public NoioLand(){Terrain();Mountains();Pier();Harbor();}
 
         // One number of a table of the drawn ground, blended between its four nearest. e,n: chart metres.
         static float Read(Func<int,float> table,float e,float n)
@@ -132,7 +132,7 @@ namespace Minnow
                 }
             }
         }
-        // The state pier as a plain slab with straight sides. Its real sheds, hoist and fuel dock come with the harbor's scenery.
+        // The state pier as a plain slab with straight sides. Harbor puts everything on it.
         void Pier()
         {
             foreach(var outline in NoioBay.Docks)
@@ -245,8 +245,8 @@ namespace Minnow
             }
             public Maps(string surface)
             {
-                bool slab=surface==Slab;
-                int size=slab?512:2048;                               // Pixels along one side: 1 cm of the pier or 2 m of the ground.
+                bool slab=surface==Slab,kit=surface==Kit;
+                int size=slab?512:kit?640:2048;                       // Pixels along one side: 1 cm of the pier, 5 cm of the harbor's paint or 2 m of the ground.
                 Colour=new byte[size*size*4];Normal=new byte[size*size*4];Mask=new byte[size*size*4];
                 if(surface==Ridge){Cliffs(size);return;}
                 Parallel.For(0,size,j=>
@@ -254,7 +254,14 @@ namespace Minnow
                     for(int i=0;i<size;i++)
                     {
                         V color;float rough=1,smooth=.2f;
-                        if(slab)
+                        if(kit)
+                        {
+                            int cell=i*Cells/size+Cells*(j*Cells/size);        // Its square of paint. Those past the last one stay black.
+                            float fine=Noise(i/3f,j/3f,51),wide=Patches(i,j,40,53);
+                            color=cell<Tints.Length?Tints[cell]/255*(.82f+.12f*fine+.16f*wide):V.Zero;
+                            smooth=(Tone)cell is Tone.Glass?.85f:(Tone)cell is Tone.Hull or Tone.Blue or Tone.Silver?.45f:.18f;rough=0;
+                        }
+                        else if(slab)
                         {
                             float a=2*PI*i/size,b=2*PI*j/size;             // Walks round two circles, so the texture repeats without a seam.
                             float stain=Patches(3*Cos(a)+7*Cos(b)+40,3*Sin(a)+7*Sin(b)+40,2.2f,3);

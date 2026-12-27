@@ -383,7 +383,8 @@ namespace Minnow
                         chart=berg.Point+V.Normalize(way)*berg.Radius;
                     }
                     Check(Wet(chart+r.Out,.5f),region.Name+" has surf on land");
-                    if(Wet(chart,.05f))wrong++;
+                    bool reef=region.Id==RegionId.NoioBay && NoioBay.Map.Depth(chart) is >.6f and <5 && NoioBay.Map.Clearance(chart)>5; // One of her breakers, over a shallow reef.
+                    if(Wet(chart,.05f) && !reef)wrong++;
                     Check(r.First || V.Distance(r.At,rows[i-1].At)<=Surf.Step*1.25f,region.Name+" has surf across a gap"); // Along an iceberg's slanted edges the rows lie a little farther apart.
                     if(r.First)start=i;
                     else if(i-start>2 && V.Distance(r.At,rows[start].At)<.01f)Check(Math.Abs(r.Along-rows[start].Along)<.01f,region.Name+" has a seam in its surf");

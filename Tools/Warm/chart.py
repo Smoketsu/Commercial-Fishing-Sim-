@@ -180,6 +180,29 @@ if code_file:
     ridge=ridge*np.interp(RV,[-5000,-3500],[.25,1])  # the survey ends in the south, so the ridge dies away there
     crest=np.argmax(ridge,axis=1)[:,None]           # column of the highest place in each row
     ridge=np.where(np.arange(RC)[None]<crest-8,0,np.clip(ridge+10,1,None)) # heights plus 10 m. 0: behind the crest, where nobody at sea can look
+    # Breakers: where the swell from the open sea first meets a shallow reef. Traced along three depths, facing the sea, off the ways out, and in pieces with gaps.
+    soft=gaussian_filter((code/16)**2,1.5);ways=[LineString([(BE,BN)]+list(r[1:])) for r in routes.values()];breakers=[];rng=np.random.default_rng(8)
+    fn,fe=np.gradient(soft)                         # which way it gets deeper: north and east
+    for level in (1.4,2.2,3.2):
+        for r in find_contours(soft,level):
+            line=LineString(np.c_[r[:,1]*D,r[:,0]*D]).simplify(3);run=[]
+            q=[line.interpolate(s) for s in np.arange(0,line.length,8)]
+            stop=line.length+1;left=rng.uniform(5,12)               # points of 8 m until the next gap
+            for k,p in enumerate(q+[None]):
+                ok=False
+                if p is not None and k+1<len(q):
+                    gn,ge=(map_coordinates(g,[[p.y/D],[p.x/D]],order=1)[0] for g in (fn,fe))
+                    ok=520<p.x<1440 and 40<p.y<1440 and ge>.35*math.hypot(ge,gn) and min(w.distance(p) for w in ways)>70 and min(l.distance(p) for l in land)>12 and .8<map_coordinates((code/16)**2,[[p.y/D],[p.x/D]],order=1)[0]<4.2
+                left-=1
+                if ok and left>0:run.append((p.x,p.y));continue
+                if left<=0:left=rng.uniform(5,12)
+                if len(run)>=4:
+                    a,b=np.array(run[0]),np.array(run[1]);m=run[0];gn,ge=(map_coordinates(g,[[m[1]/D],[m[0]/D]],order=1)[0] for g in (fn,fe))
+                    d=b-a
+                    if d[1]*ge-d[0]*gn<0:run.reverse()               # the sea on the right, as Surf.Trace wants it
+                    breakers.append(run[1:] if level>2 else run)
+                run=[]
+    print('breakers',len(breakers))
     def pack(a,kind):
         t=base64.b64encode(zlib.compress(np.asarray(a).astype(kind).tobytes(),9)[2:-4]).decode() # raw deflate, as DeflateStream reads it
         return t
@@ -191,6 +214,7 @@ if code_file:
     text=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'NoioBay.template')).read()
     for k,v in dict(LAND=',\n'.join(map(ring,land)),DOCKS=',\n'.join(map(ring,parts(dock))),
         NAMES=','.join(f'"{n}"' for n in routes),ROUTES=',\n'.join('            new[]{Harbor.Berth,'+','.join(pt(q) for q in r[1:])+'}' for r in routes.values()),
+        BREAKERS=',\n'.join('            new[]{'+','.join(pt(q) for q in r)+'}' for r in breakers),
         STEP=str(D),COLS=str(code.shape[1]),FLOOR=pack(code,'u1'),GE=str(GE),GN=str(GN),GS=str(GS),GC=str(GC),
         LIE=pack(np.rint((lie+300)*20),'<u2'),SAND=pack(np.rint(sand*15),'u1'),MUD=pack(np.rint(mud*15),'u1'),RE=str(RE),RN=str(RN),RS=str(RS),RC=str(RC),RIDGE=pack(np.rint(ridge),'<u2')).items():text=text.replace('@'+k+'@',v)
     open(code_file,'w',newline='\n').write(text);print('wrote',code_file,len(text),'characters')
