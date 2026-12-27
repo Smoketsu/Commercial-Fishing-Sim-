@@ -143,6 +143,49 @@ namespace Minnow
             Check(early.Ship.Plant.Poles.Poles[1].Landed==0,"nothing on the hook");
             early.Stand(2,.3f,8);early.Run(2);Check(early.Ship.Plant.Poles.Held(1)<0,"walking off hangs the pole up");
         });
+        // Player 1 throws whatever lies on deck into the hatch, as after a tow. Does nothing while the deck is clear.
+        static void Toss(HeronTrip t)
+        {
+            var ship=t.Ship;
+            for(int n=0;n<4000 && ship.Trawl.Loose.Count>0;n++)
+            {
+                if(n%80==0)              // Beside the first of them, as close as one can stand.
+                {
+                    var f=ship.Trawl.Loose[0];
+                    t.W.Crew[0].Board(Enumerable.Range(0,1200).Select(i=>new V(-2.4f+.2f*(i%25),0,2.6f+.15f*(i/25)-HeronHull.Mid))
+                        .Where(p=>!Deck.Blocked(p,1.78f,0) && Deck.Supported(p)).OrderBy(p=>HeronDeck.Range(p+V.UnitZ*HeronHull.Mid,f.At.X,f.At.Y)).First());
+                }
+                t.Do(1,Chore.Toss,true);
+                t.Run(1);
+            }
+            Check(ship.Trawl.Loose.Count==0,"fish left on deck: "+string.Join(" ",ship.Trawl.Loose.Select(f=>f.At)));t.Run(5);
+        }
+        // Two players at one school: player 1 throws the bait and player 2 swings, until it goes down, the bait or room runs out, or ticks are over.
+        // Then they clear the deck and stow every box. commit: puts the boxes in a company's books, null only counts them. Returns fish swung aboard.
+        static int Poled(HeronTrip t,int school,int ticks,Func<CargoItem[],bool> commit)
+        {
+            var ship=t.Ship;var rig=ship.Plant.Poles;var fish=t.W.Grounds.Groups[school];int before=rig.Poles[1].Landed;
+            Beside(t,school);t.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);if(!rig.Spray)t.Must(1,Chore.Spray,true);
+            var fisher=new Fisher(t,2,1);fisher.Stand();int from=t.W.Fishing.Hold.Clock; // from: trip tick on which they began.
+            for(int tick=t.Inputs[1].Seq+1;t.W.Fishing.Hold.Clock-from<ticks && fish.Alarm<.9f && fish.Stock>0 && rig.Bait>0 && !ship.Full;tick++)
+            {
+                Beside(t,school);if(rig.Frenzy<.6f)t.Do(1,Chore.Chum);
+                fisher.Step(tick);t.Run(1);
+            }
+            t.Must(2,Chore.HangPole);t.Hull=Hull(t.Hull.Origin+V.UnitX*200);t.Run(100); // Away from the school, so that its last box closes.
+            Toss(t);
+            int bay=ship.Plant.Count[1]<=4?1:3,done=0;   // Rack for these boxes, and ticks spent on them.
+            var stower=new HeronCrew(true,99,bay);var hand=new HeronCrew(false,99); // 99: they never shoot the net.
+            var seen=new ShipPacket();                   // What both screens know.
+            for(int raw=ship.Plant.Raw;raw>0 && !stower.Done;done++)
+            {
+                Check(done<20000,"stuck with the boxes");seen.Follow(ship,1);int tick=t.Inputs[1].Seq+1;
+                t.Inputs[0]=stower.Step(tick,t.W.Crew[0],seen,0,out var a,out bool altA);if(a!=Chore.None)t.Do(1,a,altA);
+                t.Inputs[1]=hand.Step(tick,t.W.Crew[1],seen,1,out var b,out bool altB);if(b!=Chore.None)t.Do(2,b,altB);
+                t.Run(1);
+            }
+            ship.Stow(commit);return rig.Poles[1].Landed-before;
+        }
         // A whole trip: three on the poles and one on the bait fill the hold, and every fish reaches a box once.
         static void PoleTrip()=>OnNoio(()=>
         {
@@ -174,18 +217,7 @@ namespace Minnow
             Console.WriteLine($"      Three poles: {landed} fish in {ticks/50} s, {ship.Aboard} boxes, packet up to {most} bytes");
             Check(landed>=24 && ship.Aboard<=HeronShip.MaxBoxes && most<1150,"a fair catch: "+landed);
             // The rest is the trawl's own way: throw what lies about into the hatch.
-            for(int n=0;n<4000 && ship.Trawl.Loose.Count>0;n++)
-            {
-                if(n%80==0)              // Beside the first of them, as close as one can stand.
-                {
-                    var f=ship.Trawl.Loose[0];
-                    t.W.Crew[0].Board(Enumerable.Range(0,1200).Select(i=>new V(-2.4f+.2f*(i%25),0,2.6f+.15f*(i/25)-HeronHull.Mid))
-                        .Where(p=>!Deck.Blocked(p,1.78f,0) && Deck.Supported(p)).OrderBy(p=>HeronDeck.Range(p+V.UnitZ*HeronHull.Mid,f.At.X,f.At.Y)).First());
-                }
-                t.Do(1,Chore.Toss,true);
-                t.Run(1);
-            }
-            Check(ship.Trawl.Loose.Count==0,"fish left on deck: "+string.Join(" ",ship.Trawl.Loose.Select(f=>f.At)));t.Run(5);
+            Toss(t);
             Check(Raw(ship)==landed && ship.Plant.Raw<=HeronShip.MaxBoxes,"every fish in a box once: "+Raw(ship)+" of "+landed);
         });
         // One player with the deckhand: it nets the bait, throws it, runs the spray and puts the catch away, while the player swings the pole.

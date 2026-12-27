@@ -58,6 +58,7 @@ namespace Minnow
                 TutorialKind.Tuna=>Tutorial.Tuna(sim,()=>tuna),
                 TutorialKind.Ring=>Tutorial.Ring(sim),
                 TutorialKind.Crab=>Tutorial.Pots(sim),
+                TutorialKind.Poles=>Tutorial.Poles(sim),
                 TutorialKind.Ice=>Icing.IceTutorial.Make(sim),
                 _=>Tutorial.Tow(sim,kind==TutorialKind.Shrimp)
             };

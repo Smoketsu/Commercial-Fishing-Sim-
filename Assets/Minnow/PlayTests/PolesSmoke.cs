@@ -20,6 +20,32 @@ namespace Minnow
     {
         const BindingFlags Hidden=BindingFlags.Instance|BindingFlags.NonPublic; // Private members of the running game.
 
+        // The tutorial starts beside the fish in Noio Bay, and Gull Inlet is back behind the menu afterwards. Its steps are played in TutorialPoles, without Unity.
+        [UnityTest,Timeout(120000)]
+        public IEnumerator TeachesPolesInNoioBay()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            try
+            {
+                typeof(SeaTrial).GetMethod("HostTutorial",Hidden).Invoke(trial,new object[]{TutorialKind.Poles});
+                yield return new WaitForSecondsRealtime(3);
+                var lesson=(Tutorial)typeof(SeaTrial).GetField("tutorial",Hidden).GetValue(trial); // The one under way.
+                Assert.That(Region.Now.Id==RegionId.NoioBay && Deck.Boat==Boat.BlueHeron,Is.True,"on the Blue Heron in Noio Bay");
+                Assert.That(lesson?.Now?.Goal,Is.EqualTo("Turn on the spray"));
+                Assert.That(NoioFish.At(trial.vessel.Pose.Origin),Is.EqualTo(PoleRig.Skipjack),"out where the skipjack are");
+                trial.net.Shutdown();
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(Region.Now.Id,Is.EqualTo(RegionId.GullInlet),"back in Gull Inlet");
+            }
+            finally
+            {
+                if(trial && trial.net.IsListening)trial.net.Shutdown();
+                Region.Use(RegionId.GullInlet);
+            }
+            yield return new WaitForSecondsRealtime(1);
+        }
+
         [UnityTest,Timeout(240000)]
         public IEnumerator SwingsSkipjackAboardInNoioBay()
         {

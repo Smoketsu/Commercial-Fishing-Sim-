@@ -108,9 +108,9 @@ Generate Sea Trial first. Then run the play test `ShowsNoioBay` and take picture
 
 Before the bay opens (`Open` in [Region.cs](../Assets/Minnow/Core/Region.cs)):
 
-1. Look at the bay and at the [poles](Poles.md) in Unity, and play a day.
-2. Measure how long the way out takes, and set `Share` by it. 80 is a guess.
-3. Teach the job in the [tutorials](Tutorials.md), and add skipjack to the Blue Heron's fish in `MenuWords.Catches`. The bay also needs a postcard, `MenuCard-NoioBay.jpg`, see [Menus.md](Menus.md).
-4. Let `WholeCareerScenarios` and `CampaignTrial` work the new job.
+1. Look at the bay and at the [poles](Poles.md) in Unity, and play a day by hand. The tutorial for the poles has not run in Unity yet either.
+2. Paint the postcard, `MenuCard-NoioBay.jpg`, see [Menus.md](Menus.md). Without it the job shows the bay's name on plain paper.
+
+Done outside Unity: the quota, the tutorial, the shop's list of fish, and the scripted companies in `CareerNoio` and `CampaignTrial`. The boat needs 10.8 minutes from the pier to the reef edge and home, about as long as the longest way in [The Sounding](Sounding.md), which has 85. So `Share` stays 80.
 
 After that, more fish, and squalls.

@@ -29,11 +29,11 @@ namespace Minnow
             LaunchControl,RudderBurst,PropWash,WakeContinuity,WetShoulder,NightFoam,RegionWater,SurfLines,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
             HeronWalk,HeronOverboard,ToteUnderWay,HeronFishing,HeronTrouble,HeronDrill,HeronTrawling,HeronDeckFish,ShrimpTow,ShrimpSorting,ShrimpTrip,HeronStability,HeronPurchase,HeronLastTick,QuayWalk,QuayEdge,DisplayWalk,
-            IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,SoundingChart,SoundingRegion,SoundingScenery,NoioChart,NoioRegion,NoioJobs,PoleGrounds,PoleBait,PoleFrenzy,PoleSwing,PoleTrip,PoleWire,SoloPoles,NoioGround,
+            IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,SoundingChart,SoundingRegion,SoundingScenery,NoioChart,NoioRegion,NoioJobs,PoleGrounds,PoleBait,PoleFrenzy,PoleSwing,PoleTrip,PoleWire,SoloPoles,CareerNoio,NoioGround,
             BoatIceDeck,BoatIceDavit,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,
             NorthboundWalk,NorthboundOverboard,NorthboundTote,NorthboundCrab,NorthboundPrompts,NorthboundSorting,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,HullDents,HullStrikes,
-            TutorialWords,TutorialRods,TutorialNet,TutorialSquid,TutorialRing,TutorialTrawl,TutorialDrawnPath,TutorialShrimp,TutorialTowByLand,TutorialCrab,TutorialTuna,TutorialIce,TutorialRepairs,
+            TutorialWords,TutorialRods,TutorialNet,TutorialSquid,TutorialRing,TutorialTrawl,TutorialDrawnPath,TutorialShrimp,TutorialPoles,TutorialTowByLand,TutorialCrab,TutorialTuna,TutorialIce,TutorialRepairs,
             LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow,
             HudBounds,PanelIcons,ServicePriority,BuyerApproach,CargoForecast,SwimmerArrows,TakeAudience,VoiceEnvelope,DeckLifecycle,WiperSweep,DieselAndHull,SquallAudio,ResidentGulls,
             BirdsShared,BirdsClear,BirdsMakeWay,BirdsRare,BirdsPerched,BirdsFeeding,BirdShapes,LooseThings};

@@ -37,4 +37,8 @@ namespace Minnow
         /// <summary>Which of the two a school at p is. Guests get no species with a school, so they ask Banks.Kind, which asks here.</summary>
         public static StockKind At(V p)=>Bay.Any(g=>Inlet.Range(p,g.Point)<BayRange*3)?PoleRig.Nehu:PoleRig.Skipjack;
     }
+    public sealed partial class Watch
+    {
+        partial void Pin(Population.School fish,V at){fish.den=at;fish.range=0;fish.Alarm=0;}
+    }
 }

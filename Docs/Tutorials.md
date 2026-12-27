@@ -14,6 +14,7 @@ Status: a scripted player finishes every one in the engine-free checks. In Unity
 | Blue Heron | Ring net | A box is latched in the hold |
 | Blue Heron | Trawl | The deck is clear |
 | Blue Heron | Shrimp | The first box is picked clean |
+| Blue Heron | [Pole fishing](Poles.md) in Noio Bay. Shows once the bay is open | Three skipjack are down the hatch |
 | Ice Strait | Mallet and pusher, on Tin Minnow | The rail and roof ice have been broken off and the deck swept |
 | Northbound | Crab pots | A basket is latched in a well |
 | Repairs | Weed on the engine's intake, then a leak, on Tin Minnow | The plate over the leak is tight |
@@ -31,6 +32,7 @@ A lesson never does your work, but it does what would need a second person or a 
 - The first crab pot fills at once. Its card says a real one takes four minutes.
 - For the ice tools she lies anchored at the pier with 24 kg of ice on her starboard rail and 24 kg on the wheelhouse roof. No more forms there. If you sail off into freezing spray, new ice doesn't count: pushing the loose ice overboard still ends the lesson.
 - For the repairs the intake is clogged from the start, and the port side springs a leak once it is clear. The water stops rising before it can slow her or sink her.
+- For the poles the bait tank is always full, and the skipjack stay beside her and go on biting until three are aboard.
 - No hook catches on the bottom, because clearing one takes somebody at the wheel.
 
 The net lessons also say the rule for salmon: no nets within 500 yards of streams.
@@ -85,6 +87,8 @@ Run them with `dotnet run -c Release --project Tools/Checks -- only Tutorial` an
 | `Tired` | Strength the tutorial's tuna takes the bait with. 1 is fresh | 0.6 |
 | `Drain` | Open water she wants ahead when she tows it to bleed | 150 m |
 | `Salmon` | The line about streams in both net lessons | |
+| `enough`, `beside`, `fed` in `Poles` | Skipjack that make the lesson, where the school feeds, deck metres, and whether the first bait is in the water | 3, 12 m to starboard |
+| `polePractice` in `SeaTrial` | The lesson for the poles is on, which is in Noio Bay | |
 | `Load` in `IceTutorial.cs` | Ice put on each of the two places | 24 kg, six strikes |
 | `rail`, `roof` there | The two places, by their number in `BoatIce.Plan` | `SR2`, `RF1` |
 | `iced` there | The ice has been put aboard | |

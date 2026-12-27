@@ -12,6 +12,7 @@ namespace Minnow
         public const ushort IcePracticeProtocol=494;
         bool iceRequest;              // The next connection is the Ice Strait practice. Set only while Connect runs.
         bool icePractice;             // Hosting or joining that practice, without a company.
+        bool polePractice;            // Hosting the lesson for the poles, which is in Noio Bay.
         IceState iceSeen;             // What this screen knows about the ice. Null on a trip without any.
         BoatIceView iceView;          // Ice and tools on deck. Built the first time ice is seen.
         public Material[] iceSurfaces; // Textures of Ice Strait, in the order of IceArt.Surfaces, set when the scene is generated. Older scenes get flat colours.
@@ -47,8 +48,8 @@ namespace Minnow
         void RemoveIce()
         {
             iceView?.Dispose();iceView=null;iceSeen=null;
-            if(icePractice)Region.Use(RegionId.GullInlet);
-            icePractice=false;
+            if(icePractice || polePractice)Region.Use(RegionId.GullInlet);
+            icePractice=polePractice=false;
         }
         // Host, before the crew tick. A reset takes the ice away, so a new trip gets a clean boat here.
         void FreezeTrip()

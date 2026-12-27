@@ -61,6 +61,8 @@ namespace Minnow
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled}},
         };
         public static Region Of(RegionId id)=>Array.Find(All,r=>r.Id==id);
+        /// <summary>Some region that is open holds this fish, so a company can be asked for it.</summary>
+        public static bool Holds(MarketFish fish)=>Array.Exists(All,r=>r.Open && Array.IndexOf(r.Fish,fish)>=0);
 
         // The region the main game is in. Depth, coast, fish grounds and chart all follow it.
         public static Region Now {get;private set;}=All[0];

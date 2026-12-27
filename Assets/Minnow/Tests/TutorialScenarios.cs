@@ -52,7 +52,7 @@ namespace Minnow
             var w=new Watch();w.FitNet(true,true);w.EnableGrounds(83);
             Read(Tutorial.Rods(w));Read(Tutorial.Net(w,()=>null));Read(Tutorial.Jig(w,()=>null));
             var tuna=new Watch();tuna.FitTuna(true);tuna.EnableGrounds(83);Read(Tutorial.Tuna(tuna,()=>null));
-            OnHeron(()=>{var h=new HeronTrip(1);Read(Tutorial.Ring(h.W));Read(Tutorial.Tow(h.W,false));Read(Tutorial.Tow(h.W,true));});
+            OnNoio(()=>Read(Tutorial.Poles(new HeronTrip(1).W)));OnHeron(()=>{var h=new HeronTrip(1);Read(Tutorial.Ring(h.W));Read(Tutorial.Tow(h.W,false));Read(Tutorial.Tow(h.W,true));});
             OnNorthbound(()=>Read(Tutorial.Pots(new CrabTrip(1).W)));Read(Icing.IceTutorial.Make(IcyTrip(out _)));Read(Tutorial.Repairs(w));
         }
 
@@ -178,6 +178,35 @@ namespace Minnow
             Check(b.W.Path==drawn && !drawn.Still && !b.W.Led && drawn.Done>1,"the drawn path goes on");
         });
         static void TutorialShrimp()=>Towed(true);
+        // One player, no deckhand: bait, pole, three fish and the hatch. The school stays hungry however long the player takes.
+        static void TutorialPoles()=>OnNoio(()=>
+        {
+            var t=new HeronTrip(1);var lesson=Tutorial.Poles(t.W);t.Hull=Hull(lesson.Start.Value);
+            var l=new Lesson(lesson,()=>t.Hull,()=>$"pole {t.Ship.Plant.Poles.Poles[2].Phase}, frenzy {t.Ship.Plant.Poles.Frenzy}");t.Each=l.Step;t.Run(2);
+            var rig=t.Ship.Plant.Poles;var pole=rig.Poles[2];
+            l.On("Turn on the spray");t.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);t.Must(1,Chore.Spray,true);t.Run(2);
+            l.On("Throw bait twice");t.Must(1,Chore.Chum);t.Run(PoleRig.ThrowTicks);l.On("Throw bait twice");t.Must(1,Chore.Chum);t.Run(2);
+            l.On("Take a pole");t.Run(PoleRig.Hunger*2); // Dawdles past the time any school would stay.
+            Check(rig.School>0 && rig.Frenzy>=.7f,"the school waits, frenzy "+rig.Frenzy);
+            t.Stand(1,PoleRig.Rail[2].X,PoleRig.Rail[2].Y);t.Must(1,Chore.TakePole);t.Run(2);l.On("Look down at the water");
+            int tick=t.Inputs[0].Seq;float pitch=0;int since=0; // pitch: degrees below level. since: ticks since the bite.
+            void Fish(Func<bool> until)
+            {
+                for(int n=0;!until();n++)
+                {
+                    Check(n<6000,"no fish at "+lesson.Now?.Goal);
+                    since=pole.Phase==PolePhase.Bite?since+1:0;pitch=since>15?MathF.Max(-20,pitch-5):MathF.Min(30,pitch+4);
+                    t.Inputs[0]=new Command{Seq=++tick,Yaw=90,Pitch=pitch};t.Run(1);
+                }
+            }
+            Fish(()=>lesson.At==6);l.On("Hang up the pole");Check(pole.Landed==3,"three aboard");t.Must(1,Chore.HangPole);t.Run(40);
+            l.On("Throw them down the hatch");Toss(t);t.Run(2);l.Done();
+            // Hanging the pole up before the third fish leads back to taking one.
+            var early=new HeronTrip(1);var again=Tutorial.Poles(early.W);early.Hull=Hull(again.Start.Value);early.Each=()=>again.Step(early.Hull);
+            early.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);early.Run(2);early.Must(1,Chore.Spray,true);early.Must(1,Chore.Chum);early.Run(PoleRig.ThrowTicks);early.Must(1,Chore.Chum);
+            early.Stand(1,PoleRig.Rail[2].X,PoleRig.Rail[2].Y);early.Run(2);early.Must(1,Chore.TakePole);early.Run(2);Check(again.At==3,"pole in hand, at "+again.At);
+            early.Must(1,Chore.HangPole);early.Run(1);Check(again.At==2,"back to the pole, at "+again.At);
+        });
         // The run through the school is blocked by land from here. She waits for the player to steer clear, and the tutorial still ends.
         static void TutorialTowByLand()
         {

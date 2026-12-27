@@ -59,6 +59,7 @@ namespace Minnow
                 RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,RailKit.Squid=>SquidPracticeProtocol,RailKit.Tuna=>TunaPracticeProtocol,
                 RailKit.Drum=>boat==Boat.Northbound?NorthboundPracticeProtocol:HeronPracticeProtocol,_=>testRequest?TestProtocol:Protocol};
             StartIce();
+            if(polePractice=asked==TutorialKind.Poles)Region.Use(RegionId.NoioBay);
             netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;squidPractice=rig==RailKit.Squid;tunaPractice=rig==RailKit.Tuna;
             sim.FitNet(netPractice,catching);sim.FitLine(linePractice);sim.FitSquid(squidPractice);sim.FitTuna(tunaPractice);
         }

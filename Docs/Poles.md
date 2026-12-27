@@ -2,7 +2,7 @@
 
 The main job of [Noio Bay](Noio-Bay.md): skipjack, swung aboard one by one with a pole, a short line and a hook without a barb. The [Blue Heron](BlueHeron-Working-Boat.md) carries five poles, a bait tank and a spray along her starboard side while she is there.
 
-**Status:** the rules pass the portable checks outside Unity. The drawing code was compared with the version before it in a compile check against Unity's own engine modules, and has no new errors there. It has not run in Unity and nobody has played it. The bay is still closed, so no desk offers the job. Every number marked trial is a guess.
+**Status:** the rules pass the portable checks, and the play test passed in Unity on 27 December 2026. Nobody has played it by hand yet. The bay is still closed, so no desk offers the job. Every number marked trial is a guess.
 
 ## How to play it
 
@@ -27,6 +27,10 @@ The main job of [Noio Bay](Noio-Bay.md): skipjack, swung aboard one by one with 
 - **Skipjack keeps as long as other fish**, and sells for $37.50, the same as a herring until prices are balanced.
 
 In a check with scripted players, three poles land 45 fish in 83 seconds of feeding, which is a full hold. One pole gets 11 from a school. Real players will be slower.
+
+A good day counts as eight boxes (`Day=1200` in [Contracts.cs](../Assets/Minnow/Core/Contracts.cs)). Two scripted players, one on the bait and one on a pole, bring home six or seven, $900 to $1,050, and the most a contract asks is $840 a day. The bait runs out before the day does, so they never need a third school. Measured with `dotnet run -c Release --project Tools/CampaignTrial -- day`.
+
+**Learn it alone:** the tutorial **Pole fishing** on the Blue Heron's practice page, which shows once the bay is open. The tank is full, the boat lies beside a school, and the school stays put and hungry. See [Tutorials.md](Tutorials.md).
 
 ## Where the ideas come from
 
@@ -72,6 +76,7 @@ The game squeezes this a lot. A real boat baits at night or at dawn, fishes for 
 | `SeaPace`, `BayPace`, `SeaRange`, `BayRange` | NoioFish.cs | How fast the schools travel, metres a second (.8 and .12), and how far they get from the middle of their ground, metres (55 and 8). Trial |
 | `At(p)` | NoioFish.cs | Which of the two a school at a place is, for guests |
 | `Filling`, `Swing`, `Gap` | HeronTrawl.cs | School whose last box waits for more fish, what puts a swung fish on deck, and room left in its last box |
+| `Tease()` | PoleRig.cs | Keeps the school hungry and wild. For the tutorial only |
 | `Holds(i)` | HeronShip.cs | Somebody has a pusher or a pole in both hands |
 | `SkipjackGrams` | NetHaul.cs | 4500. A usual skipjack of 60 cm |
 | `Bait(…)` | Deckhand.Big.cs | The deckhand's part |
@@ -96,6 +101,8 @@ The model is the game's bluefin at 60 cm, a close relative of nearly the same sh
 | `PoleSwing` | Late and early swings catch nothing, and a fish knocks down whoever stands behind |
 | `PoleTrip` | Three poles fill the hold, every fish ends in one box, and a guest sees the same poles |
 | `PoleWire` | A damaged packet is refused |
+| `TutorialPoles` | One player finishes the tutorial, however long they wait, and hanging the pole up too soon leads back |
+| `CareerNoio` | A company with the bay open plays until it has cleared a skipjack contract there |
 | `SoloPoles` | One player with the deckhand fills the tank, fishes and books the catch |
 
 `dotnet run -c Release --project Tools/Checks -- only Pole` runs those that start with that word.
@@ -103,6 +110,8 @@ The model is the game's bluefin at 60 cm, a close relative of nearly the same sh
 ## Check in Unity
 
 Generate Sea Trial first, for the skipjack model. Then run the play test `SwingsSkipjackAboardInNoioBay` (`PolesSmoke`) with the Game view on screen, at 1920 × 1080 on High. It takes about two minutes, signs a skipjack contract in a throwaway company, and logs one line that starts with `[POLES]`: fish landed and lost, time per frame, and the folder with its pictures.
+
+The second play test there, `TeachesPolesInNoioBay`, starts the tutorial and checks that it begins beside the fish and leaves the bay again. It takes no pictures. In it, `lesson` is the tutorial under way.
 
 | Picture | What to look for |
 | --- | --- |
@@ -123,5 +132,4 @@ To play it by hand, set `Open=true` and `From=6` for Noio Bay in [Region.cs](../
 ## Known limits
 
 - A person can walk through the low edge of the bait well.
-- The first trip has no lesson of its own yet.
-- The shop does not show skipjack among the Blue Heron's fish until the bay opens.
+- The shop shows skipjack among the Blue Heron's fish only once the bay is open.

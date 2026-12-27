@@ -109,6 +109,12 @@ namespace Minnow.Heron
         internal void PutBack(int seat)=>Hang(Held(seat));
         /// <summary>Live bait from the ring net. Returns nothing: what does not fit was let go before the haul.</summary>
         internal void Fill(int scoops)=>Bait=Math.Min(Tank,Bait+scoops);
+        /// <summary>The school in reach stays hungry and wild. For the lesson, where one player cannot throw bait and hold a pole.</summary>
+        internal void Tease()
+        {
+            if(School==0)return;
+            Frenzy=MathF.Max(Frenzy,.7f);eaten[School]=0;
+        }
 
         /// <summary>
         /// One tick on deck. room: how many more fish of a school the hold takes. land: puts a fish on deck, given its school, its place
