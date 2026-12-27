@@ -87,8 +87,8 @@ namespace Minnow
                     var feet=new V(spot.X,0,spot.Y-HeronHull.Mid);feet.Y=Deck.Floor(feet);watch.Crew[0].Board(feet);
                 }
 
-                Place(schools[school].Center-V.UnitX*90);
-                Stand(PoleRig.Rail[2]);Look(90,2);
+                Place(schools[school].Center-new V(64,0,64)); // They are to the northeast, clear of the low sun and the wheelhouse.
+                Stand(PoleRig.Rail[2]);Look(45,2);
                 yield return new WaitForSecondsRealtime(3);
                 yield return Picture("1 Birds over skipjack, 90 m off");
 
@@ -115,13 +115,14 @@ namespace Minnow
                     Assert.That(rig.School==school && rig.Frenzy>.5f,Is.True,$"the school feeds. In reach {rig.School}, frenzy {rig.Frenzy:F2}, {watch.Ship.Plant.Knots:F1} knots");
                     Stand(PoleRig.Rail[2]);Look(90,30);
                     Assert.That(Do(Chore.TakePole),Is.True,"takes a pole");
-                    float pitch=30,since=0;     // Degrees below level, and seconds since the bite.
+                    if(round==0){outside=true;yield return Picture("5 From the side");outside=false;} // While they feed.
+                    float pitch=30,since=0;     // Degrees below level, and seconds since the bite, until the fish is on deck.
                     for(float end=Time.realtimeSinceStartup+20;Time.realtimeSinceStartup<end;)
                     {
-                        since=pole.Phase==PolePhase.Bite?since+Time.deltaTime:0;
+                        since=pole.Phase==PolePhase.Bite || pole.Phase==PolePhase.Fly?since+Time.deltaTime:0;
                         pitch=since>.3f?Mathf.Max(-20,pitch-250*Time.deltaTime):Mathf.Min(30,pitch+200*Time.deltaTime);
                         Look(90,pitch);
-                        string name=!bitten && since>.1f?"3 Bite":!flown && pole.Phase==PolePhase.Fly && pole.Timer<18?"4 Fish in the air":null;
+                        string name=!bitten && since>.1f?"3 Bite":!flown && pole.Phase==PolePhase.Fly && pole.Timer<20?"4 Fish in the air":null;
                         yield return new WaitForEndOfFrame();
                         if(name==null){frames++;time+=Time.unscaledDeltaTime;slowest=Mathf.Max(slowest,Time.unscaledDeltaTime);continue;}
                         if(name[0]=='3')bitten=true;else flown=true;
@@ -134,7 +135,6 @@ namespace Minnow
                     if(!landed && pole.Landed>0)
                     {
                         landed=true;
-                        outside=true;yield return Picture("5 From the side");outside=false;
                         Look(265,35);yield return Picture("6 Skipjack on deck");
                     }
                     if(rig.Held(0)>=0)Do(Chore.HangPole);

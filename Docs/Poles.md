@@ -77,7 +77,9 @@ The game squeezes this a lot. A real boat baits at night or at dawn, fishes for 
 | `Bait(…)` | Deckhand.Big.cs | The deckhand's part |
 | `HearPoles`, `heardThrows`, `heardLanded`, `heardShaken`, `heardBites` | SeaTrial.Heron.cs | The sounds, and what was already heard |
 | `Thin`, `Line`, `Pieces` | PoleView.cs | Length of each piece of a pole and of its line, metres, and pieces in a pole |
-| `Jets`, `Drops`, `Leapers`, `Bait`, `Side` | PoleView.cs | Nozzles, drops from each, fish in the boil, drawn bait fish, and the hull's side |
+| `Leapers`, `Bait`, `Pipe`, `Long` | PoleView.cs | Fish leaping beside the boat, drawn bait fish, and the aft end and length of the spray pipe, metres |
+| `PoleWater`, `PoleJets`, `JetDrops`, `PoleBoils`, `jet`, `jetGirth` | SeaTrial.Heron.cs | Draws the jets and flying drops into the same mesh as every other splash. Nozzles, drops at the end of each jet, places where feeding fish whip up the sea, and the points and half thickness of the jet being drawn |
+| `Boils`, `Froth` | HullContact.cs | Those places in this frame, and the patch of foam on the sea at each: the same foam as over the boat's propeller |
 | `lift`, `bend`, `flown`, `swing`, `held` | PoleView.cs | For each pole: smoothed angle and bend, share of the flight, end of the line, and whether it was in somebody's hands |
 | `MenuFish-Skipjack.png` | Runtime/Resources | 400 × 200. The picture on job slips, drawn from the model and its skin |
 | `BANDS`, `HALF`, `START`, `END`, `DARK`, `SILVER`, `BODY` | skipjack.py | Where the stripes lie, their width, where they begin and end, their color, the brighter belly, and the bluefin's outline |
@@ -105,14 +107,16 @@ Generate Sea Trial first, for the skipjack model. Then run the play test `Swings
 | Picture | What to look for |
 | --- | --- |
 | `0 Desk with the job` | The job's slip has a name and a picture, and its text fits |
-| `1 Birds over skipjack, 90 m off` | Gulls dive over the school, and nothing else shows where it is |
-| `2 Bait well` | It lies flat on the deck, and small fish circle in it |
-| `3 Bite` | The pole stays in the hands, bends down, and the line meets the water. The prompt and the POLES line can be read |
-| `4 Fish in the air` | A striped skipjack flies over the rail, neither huge nor dark |
-| `5 From the side` | The spray leaves the pipe and falls on the water. The foam lies on the sea and not above it. The player's own head may be missing here, because the view is theirs |
+| `1 Birds over skipjack, 90 m off` | To the northeast, off the bow: gulls dive over the school, and nothing else shows where it is |
+| `2 Bait well` | It lies flat on the deck, its water is green and not black, and small fish circle in it |
+| `3 Bite` | The pole stays in the hands, bends clearly, and the line meets the water. The prompt and the POLES line can be read |
+| `4 Fish in the air` | The view looks up at it. A striped skipjack flies over the rail, neither huge nor dark |
+| `5 From the side` | Taken while they feed. Fine jets leave the pipe and fall on the water, and white water leaps up where the fish feed. No solid shapes hang over the sea. The player's own head may be missing here, because the view is theirs |
 | `6 Skipjack on deck` | It lies on the deck, not in it, striped, about 60 cm long |
 
 In the test: `slot` and `path` name its throwaway save, `folder` holds the pictures, `rig` and `pole` are the poles and the third one, `school` is the school it fishes, `click` counts its presses, `pitch` is how far down it looks and `since` how long a fish has been on. `outside` moves the camera off the boat for picture 5.
+
+First run, 27 December 2026: it passed, with three skipjack landed and 15.3 ms a frame on average in the editor. The pictures showed foam as solid ovals over the sea, jets like loose dashes, a pole that hardly bent and a black bait well. All four are changed since, and not yet seen again.
 
 To play it by hand, set `Open=true` and `From=6` for Noio Bay in [Region.cs](../Assets/Minnow/Core/Region.cs) without saving that to the branch. Start a [test company](Test-Menu.md), take the Heron and go to contract 6, day 1. Sign for skipjack when the desk offers it. A test company has no deckhand, so throw the bait yourself or bring a friend. Things only a person can judge: whether the flick of the mouse feels right, whether a bite is long enough, and whether the way out is too long.
 

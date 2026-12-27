@@ -4,14 +4,15 @@ using Object=UnityEngine.Object;
 
 namespace Minnow.Heron
 {
-    // Draws the pole fishing aboard the Blue Heron in Noio Bay: five bamboo poles, the bait well, the spray along the starboard side, the
-    // boiling water beside it and the fish that fly aboard. Only draws. PoleRig owns the rules. Guide: Docs/Poles.md.
+    // Draws the pole fishing aboard the Blue Heron in Noio Bay: five bamboo poles, the bait well, the spray pipe and the fish that feed and
+    // fly aboard. SeaTrial.PoleWater draws the jets and the white water. Only draws. PoleRig owns the rules. Guide: Docs/Poles.md.
     // Every place is in model metres, Z from the transom, like the rest of HeronView.
     sealed class PoleView
     {
         const float Thin=.7f,Line=2.3f;     // Length of each of a pole's four pieces, and of its line, metres.
-        const int Pieces=4,Jets=8,Drops=12,Leapers=5,Bait=16; // Pieces of a pole. Nozzles, and drops in the arc of each. Fish in the boil. Drawn bait fish.
-        const float Side=3.56f;             // Starboard side of the hull, metres from the middle.
+        const int Pieces=4,Leapers=5,Bait=16; // Pieces of a pole. Fish leaping beside the boat. Drawn bait fish.
+        public static readonly Vector3 Pipe=new Vector3(3.56f,.8f,2.9f); // Aft end of the spray pipe on the starboard bulwark.
+        public const float Long=7.1f;       // Its length, metres.
         readonly Transform deck,root;       // The boat model, and the parent of everything here.
         readonly Transform[] poles=new Transform[PoleRig.Rail.Length]; // Each has its origin between the two hands and points along +Z.
         readonly Transform[][] joints=new Transform[PoleRig.Rail.Length][]; // The pieces of each pole, every one a child of the one before, so that it bends.
@@ -19,7 +20,7 @@ namespace Minnow.Heron
         readonly float[] lift=new float[PoleRig.Rail.Length],flown=new float[PoleRig.Rail.Length],bend=new float[PoleRig.Rail.Length]; // Smoothed angle above level and bend, degrees, and share of a fish's flight.
         readonly Vector3[] swing=new Vector3[PoleRig.Rail.Length]; // Smoothed end of each line.
         readonly bool[] held=new bool[PoleRig.Rail.Length]; // It was in somebody's hands in the last frame.
-        readonly Transform[] drops=new Transform[Jets*Drops],leapers=new Transform[Leapers],bait=new Transform[Bait],boil=new Transform[12];
+        readonly Transform[] leapers=new Transform[Leapers],bait=new Transform[Bait];
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
         float time;                         // Seconds, for everything that repeats.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
@@ -34,8 +35,8 @@ namespace Minnow.Heron
             if(!lit)lit=look.shader;
             Material Paint(string name,Color tint,float metal=0)=>NetRigView.Paint(paints,lit,name,tint,metal);
             Material bamboo=Paint("Bamboo",new Color(.62f,.45f,.2f)),knot=Paint("Bamboo knot",new Color(.36f,.24f,.1f)),cord=Paint("Line",new Color(.8f,.82f,.8f)),
-                feather=Paint("Lure",new Color(.95f,.95f,.9f)),steel=Paint("Pipe",new Color(.55f,.6f,.62f),.7f),wet=Paint("Water",new Color(.85f,.93f,.97f)),
-                deep=Paint("Bait well",new Color(.02f,.09f,.1f)),silver=Paint("Nehu",new Color(.75f,.82f,.85f),.6f),rim=Paint("Coaming",new Color(.82f,.84f,.8f));
+                feather=Paint("Lure",new Color(.95f,.95f,.9f)),steel=Paint("Pipe",new Color(.55f,.6f,.62f),.7f),
+                deep=Paint("Bait well",new Color(.1f,.34f,.36f)),silver=Paint("Nehu",new Color(.75f,.82f,.85f),.6f),rim=Paint("Coaming",new Color(.82f,.84f,.8f));
             for(int n=0;n<poles.Length;n++)
             {
                 var pole=poles[n]=NetRigView.Group(root,"Pole "+(n+1),Vector3.zero);
@@ -53,9 +54,7 @@ namespace Minnow.Heron
                 fish[n]=Skipjack(add,"Flying fish");
             }
             // The spray pipe on the starboard bulwark.
-            NetRigView.Pipe(root,steel,new Vector3(Side,.8f,2.9f),new Vector3(Side,.8f,10),.03f);
-            for(int i=0;i<drops.Length;i++)drops[i]=NetRigView.Part(root,PrimitiveType.Sphere,wet,Vector3.zero,Vector3.zero);
-            for(int i=0;i<boil.Length;i++)boil[i]=NetRigView.Part(root,PrimitiveType.Sphere,wet,Vector3.zero,Vector3.zero);
+            NetRigView.Pipe(root,steel,Pipe,Pipe+Z*Long,.03f);
             for(int i=0;i<Leapers;i++)leapers[i]=Skipjack(add,"Feeding fish");
             // The bait well: a hatch in the deck with a low edge round it.
             NetRigView.Part(root,PrimitiveType.Cube,deep,well+Y*.03f,new Vector3(.38f,.04f,1.3f));
@@ -90,7 +89,7 @@ namespace Minnow.Heron
             time+=Time.deltaTime;
             float Level(Vector3 at)=>sea==null?-HeronHull.Float:root.InverseTransformPoint(Surface(at,sea)).y; // Height of the sea beside the deck at a place, deck metres.
             for(int n=0;n<poles.Length;n++)Pole(w,n,me,yaw,Level);
-            Water(w,Level);
+            Feed(w.Poles.Frenzy,Level);
             int alive=(w.Poles.Bait*Bait+PoleRig.Tank-1)/PoleRig.Tank; // At least one while there is any.
             for(int i=0;i<Bait;i++)
             {
@@ -116,7 +115,7 @@ namespace Minnow.Heron
             // Above level: over the water, pulled down by a bite, back over the shoulder with a fish, or raised to wait.
             float up=!taken?66:flying?Mathf.Lerp(20,112,Mathf.Clamp01(u*1.7f)):bite?6+3*Mathf.Sin(time*31+n):p.Phase==PolePhase.Down?16+2*Mathf.Sin(time*2+n):48;
             lift[n]=Mathf.Lerp(lift[n],up,near);
-            bend[n]=Mathf.Lerp(bend[n],bite?-9:flying?-10*(1-u):-1.2f,near); // At each joint.
+            bend[n]=Mathf.Lerp(bend[n],bite?-16:flying?-16*(1-u):-1.2f,near); // At each joint.
             if(taken)
             {
                 var h=w.Crew[p.Seat];
@@ -171,33 +170,9 @@ namespace Minnow.Heron
             rod.localPosition=(a+b)/2;rod.localRotation=Quaternion.FromToRotation(Y,b-a);
             rod.localScale=new Vector3(2*radius,(b-a).magnitude/2,2*radius);
         }
-        // The spray, and the school feeding beneath it.
-        void Water(HeronWatch w,System.Func<Vector3,float> level)
+        // The skipjack that leap beside the boat. wild: how many of them are at the top, 0 to 1. level: height of the sea at a place, deck metres.
+        void Feed(float wild,System.Func<Vector3,float> level)
         {
-            bool spray=w.Poles.Spray && w.Power;
-            float sea=level(new Vector3(5,0,6.4f));
-            for(int i=0;i<drops.Length;i++)
-            {
-                drops[i].gameObject.SetActive(spray);
-                if(!spray)continue;
-                float u=Mathf.Repeat(time*1.5f+i%Drops/(float)Drops+i/Drops*.31f,1); // Share of the arc from the pipe to the water.
-                float fan=.12f*(i%5-2);       // The jet spreads, metres along the boat at the water.
-                drops[i].localPosition=new Vector3(Side+2.1f*u,Mathf.Lerp(.82f,sea,u*u)+.8f*u*(1-u),3+.95f*(i/Drops)+fan*u);
-                drops[i].localRotation=Quaternion.LookRotation(new Vector3(2.1f,.8f+2*u*(sea-1.62f),fan)); // Along the arc.
-                drops[i].localScale=new Vector3(.014f+.012f*u,.014f+.012f*u,.17f);
-            }
-            float wild=w.Poles.Frenzy;        // How many of them are at the top.
-            for(int i=0;i<boil.Length;i++)
-            {
-                float beat=time*1.4f+i*.37f,u=Mathf.Repeat(beat,1);int turn=Mathf.FloorToInt(beat); // u: share of this splash. turn: number of it, for a new place.
-                bool show=i<Mathf.CeilToInt(wild*boil.Length);
-                boil[i].gameObject.SetActive(show);
-                if(!show)continue;
-                var at=new Vector3(4.4f+3.4f*Mathf.Repeat(turn*.618f+i*.271f,1),0,2.4f+8*Mathf.Repeat(turn*.414f+i*.733f,1));
-                at.y=level(at)+.02f;
-                float size=.5f*Mathf.Sin(u*Mathf.PI);
-                boil[i].localPosition=at;boil[i].localScale=new Vector3(size,size*.14f,size);
-            }
             for(int i=0;i<Leapers;i++)
             {
                 float beat=time*.8f+i*.43f,u=Mathf.Repeat(beat,1)*1.6f;int turn=Mathf.FloorToInt(beat); // The fish is out of sight for the last part of u.

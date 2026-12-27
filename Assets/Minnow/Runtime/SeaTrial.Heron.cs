@@ -286,6 +286,49 @@ namespace Minnow
             }
             heardThrows=rig.Throws;heardLanded=landed;heardShaken=lost;heardBites=bites;
         }
+        const int PoleJets=9,JetDrops=16,PoleBoils=6; // Nozzles of the spray pipe, drops falling at the end of each jet, and places where feeding fish whip up the sea.
+        readonly Vector3[] jet=new Vector3[8];         // Points along one jet, world metres. Filled again for each.
+        readonly float[] jetGirth=new float[8];        // Half its thickness at each of them, metres.
+        // The jets of the Heron's spray pipe, and the white water over the feeding skipjack beside her. Runs while the spray mesh is filled.
+        void PoleWater()
+        {
+            if(!(Plant?.Poles is PoleRig rig))return;
+            var hull=display.Hull;
+            float now=Time.time;
+            Vector3 World(Vector3 at)=>hull.World(new V(at.x,at.y,at.z-HeronHull.Mid)).U(); // at: model metres, as in PoleView.
+            Vector3 outward=hull.Rotation.U()*Vector3.right,ahead=hull.Rotation.U()*Vector3.forward; // To starboard, and toward the bow.
+            for(int j=0;j<(rig.Spray && Plant.Power?PoleJets:0);j++)
+            {
+                var from=World(PoleView.Pipe+Vector3.forward*(PoleView.Long*(j+.5f)/PoleJets)); // The nozzle.
+                float sea=ocean.DisplayHeight((from+outward*2.5f).N());   // Where this jet comes down, world metres.
+                Vector3 Leaves(float left)=>outward*(3.3f+.3f*Mathf.Sin(left*7+j*1.9f))+ahead*(.35f*Mathf.Sin(left*5+j*2.7f))+Vector3.up*(1.2f+.15f*Mathf.Sin(left*11+j)); // Speed of the water that left at this time, m/s. The nozzles shake.
+                Vector3 Flown(Vector3 v,float age)=>from+v*age+Vector3.down*(4.905f*age*age); // Where it is age seconds later.
+                for(int i=0;i<jet.Length;i++)                   // The unbroken part.
+                {
+                    float age=.065f*i;                          // Seconds since this water left the nozzle.
+                    jet[i]=Flown(Leaves(now-age),age);jetGirth[i]=.006f-.0005f*i;
+                }
+                spray.Tube(jet,jetGirth);
+                for(int k=0;k<JetDrops;k++)                     // Then it falls apart.
+                {
+                    int d=j*JetDrops+k;                         // Number of the drop in the whole pipe.
+                    float beat=now*(2+.4f*Chance(d,0))+Chance(d,1),t=beat-Mathf.Floor(beat),age=.36f+.5f*t; // t: share of its fall, 0 to 1. age: seconds since the nozzle.
+                    int n=d+PoleJets*JetDrops*((int)beat%997);  // A new drop on every flight.
+                    var v=Leaves(now-age)+(outward*(Chance(n,2)-.5f)+ahead*(Chance(n,3)-.5f))*(.7f*t); // They drift apart.
+                    var p=Flown(v,age);
+                    if(p.y>sea)FlyingDrop(p,v+Vector3.down*(9.81f*age),.003f+.005f*Chance(n,4));
+                }
+            }
+            for(int i=0;i<Mathf.CeilToInt(rig.Frenzy*PoleBoils);i++)
+            {
+                float a=now*(.19f+.03f*i)+i*2.4f;               // Each place wanders slowly, radians.
+                float force=(.35f+.65f*rig.Frenzy)*(.65f+.35f*Mathf.Sin(now*(2.1f+.3f*i)+i*1.7f)); // How wild it is there, 0 to 1. It swells and dies down.
+                var top=World(new Vector3(6+1.4f*Mathf.Sin(a),0,3.2f+1.2f*i+.9f*Mathf.Cos(a*.8f)));
+                top.y=ocean.DisplayHeight(top.N());
+                Boil(top,force);
+                if(ocean.contact)ocean.contact.Boils.Add(new Vector4(top.x,force,top.z,1+.6f*force));
+            }
+        }
         // The winch loop of either big boat. at: where the winch stands, deck metres.
         void ShipWinch(bool run,Vector3 at)
         {

@@ -19,7 +19,7 @@ namespace Minnow
                 faces=new List<int>(rounded ? SurfaceContact.SprayCapacity*5:24576);
                 var go=new GameObject(name);
                 go.transform.SetParent(parent,false);
-                mesh=new Mesh{name=name};
+                mesh=new Mesh{name=name,indexFormat=UnityEngine.Rendering.IndexFormat.UInt32}; // Six people falling in beside a skier and the pole jets pass 65,535 corners.
                 mesh.MarkDynamic();
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;
                 renderer=go.AddComponent<MeshRenderer>();
@@ -296,7 +296,7 @@ namespace Minnow
                     }
                 }
             }
-            SkiSpray();JunkBoil();
+            SkiSpray();JunkBoil();PoleWater();
             effectCount=spray.Flush()+soles.Flush();
         }
 
