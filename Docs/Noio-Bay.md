@@ -58,6 +58,7 @@ The data folder is the project's `warm-region/data`. Without the last argument i
 | `RidgeE`, `RidgeN`, `RidgeStep`, `RidgeColumns`, `RidgeText` | NoioBay.Data.cs | The same for the mountains, at true size with 50 m between numbers. Their table ends where the drawn ground begins. 0 marks what lies behind the crest and is not drawn |
 | `Breakers` | NoioBay.Data.cs | Lines where waves break over the reefs, each with the open sea on its right |
 | `Taper` | Surf.cs | 12. Metres over which a breaker thins out towards each end |
+| `torn`, `whole` | Surf.shader | On an outer reef, where `Along` is below 0. `torn` is a slow noise in patches of 5 and 2 metres, 0 to 1, that moves both edges of the white. `whole` is the share of the white that is left, with gaps along the breaker. Without them a breaker looks like a strip cut out of paper |
 | `Surfed` | NoioBay.cs | The coast and the pier: what may have white water |
 | `Lee(p)`, `Region.Lee` | NoioBay.cs, Region.cs | Share of a squall's waves that reaches a place, 0 to 1. `StormFront.Exposure` asks for it, so the danger of a squall follows it too |
 | `Quiet`, `Inside`, `Outside` | NoioBay.cs | .2, 750 and 1150: that share in the lagoon, and the chart metres east where it starts to grow and where it is full. A guess, not tuned by playing |
@@ -102,7 +103,7 @@ Generate Sea Trial first. Then run the play test `ShowsNoioBay` and take picture
 6. Time per frame at 1 to 3 on Low and High, against The Sounding from its berth. This is 176,000 triangles, against 460,000 there at most.
 7. Look for land or reef that pokes through in wave troughs, and for flicker along the waterline.
 
-**Seen on 27 December 2026**, at commit `ddc9a246`, on Nate's PC. The clear water, reefs, harbor and mountains look right by day, and the coast appears 0.85 s after the first visit. A forced storm bared flat patches of the sandbar and washed over the pier, square foam lay round the marks, and breakers ended square. The shelter and the surf changes above answer that and have not been seen yet. From 130 m up, the coral and the near hills show a repeating grid. No player gets that high, so it stays for now.
+**Seen on 27 December 2026**, at commit `ddc9a246`, on Nate's PC. The clear water, reefs, harbor and mountains look right by day, and the coast appears 0.85 s after the first visit. A forced storm bared flat patches of the sandbar and washed over the pier, square foam lay round the marks, and breakers ended square. A second run in calm weather showed the marks clean and no more zigzag along the reef edge. Breakers still looked cut out, so `torn` and `whole` above tear their edges, not yet seen. One corner of the reef edge near (470, 960) looks straighter than before. That is the price of never drawing water deeper than a keel finds it, so it stays. The shelter in a squall has not been seen yet. Time per frame at noon in calm weather, at 1920 × 1080 on an RTX 3060: 4.8 to 5.4 ms on Low and 9.0 to 10.0 ms on High, about the same as Gull Inlet and The Sounding. From 130 m up, the coral and the near hills show a repeating grid. No player gets that high, so it stays for now.
 
 ## Next
 

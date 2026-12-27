@@ -14,7 +14,7 @@ namespace Minnow
         {
             public readonly V At;            // Point on the waterline, world metres, at height 0.
             public readonly V Out;           // Way to open water, one metre long.
-            public readonly float Along;     // Metres walked along the coast so far. Keeps the pattern even round corners. Round an island it runs up to the far side and back.
+            public readonly float Along;     // Metres walked along the coast so far. Keeps the pattern even round corners. Below 0 on an open reef, which has no rock to hide the foam's inner edge. Round an island it runs up to the far side and back.
             public readonly float Strength;  // 0 at the end of a strip and 1 on an open coast.
             public readonly bool First;      // A new strip starts here, so it isn't joined to the row before.
             public Row(V at,V outward,float along,float strength,bool first){At=at;Out=outward;Along=along;Strength=strength;First=first;}
@@ -54,7 +54,7 @@ namespace Minnow
                     for(int k=from;k<rows.Count;k++) // Thins out over its last metres, or it would look cut off.
                     {
                         var r=rows[k];
-                        rows[k]=new Row(r.At,r.Out,r.Along,r.Strength*Min(1,Min(r.Along-start,end-r.Along)/Taper),r.First);
+                        rows[k]=new Row(r.At,r.Out,-1-r.Along,r.Strength*Min(1,Min(r.Along-start,end-r.Along)/Taper),r.First);
                     }
                 }
                 if(water is IceStrait)
