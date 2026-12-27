@@ -10,7 +10,7 @@ namespace Minnow.Heron
     sealed class PoleView
     {
         const float Thin=.7f,Line=2.3f;     // Length of each of a pole's four pieces, and of its line, metres.
-        const int Pieces=4,Jets=8,Drops=7,Leapers=5,Bait=16; // Pieces of a pole. Nozzles, and drops in the arc of each. Fish in the boil. Drawn bait fish.
+        const int Pieces=4,Jets=8,Drops=12,Leapers=5,Bait=16; // Pieces of a pole. Nozzles, and drops in the arc of each. Fish in the boil. Drawn bait fish.
         const float Side=3.56f;             // Starboard side of the hull, metres from the middle.
         readonly Transform deck,root;       // The boat model, and the parent of everything here.
         readonly Transform[] poles=new Transform[PoleRig.Rail.Length]; // Each has its origin between the two hands and points along +Z.
@@ -23,7 +23,7 @@ namespace Minnow.Heron
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
         float time;                         // Seconds, for everything that repeats.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
-        static readonly Vector3 well=new Vector3(-3.03f,0,PoleRig.Well.Y); // Middle of the bait well's hatch, against the port bulwark.
+        static readonly Vector3 well=new Vector3(-3.03f,0,PoleRig.Well.Y+.2f); // Middle of the bait well's hatch, against the port bulwark.
 
         // deck: parent, the boat model. look: any lit material, for its shader when HDRP/Lit is missing. add: copies a detailed model by name, see ShipView.AddGear.
         public PoleView(Transform deck,Material look,System.Func<string,Transform,Vector3,float,Transform> add)
@@ -58,11 +58,11 @@ namespace Minnow.Heron
             for(int i=0;i<boil.Length;i++)boil[i]=NetRigView.Part(root,PrimitiveType.Sphere,wet,Vector3.zero,Vector3.zero);
             for(int i=0;i<Leapers;i++)leapers[i]=Skipjack(add,"Feeding fish");
             // The bait well: a hatch in the deck with a low edge round it.
-            NetRigView.Part(root,PrimitiveType.Cube,deep,well+Y*.03f,new Vector3(.38f,.04f,1.7f));
+            NetRigView.Part(root,PrimitiveType.Cube,deep,well+Y*.03f,new Vector3(.38f,.04f,1.3f));
             foreach(int side in new[]{-1,1})
             {
-                NetRigView.Part(root,PrimitiveType.Cube,rim,well+new Vector3(.21f*side,.05f,0),new Vector3(.04f,.1f,1.78f));
-                NetRigView.Part(root,PrimitiveType.Cube,rim,well+new Vector3(0,.05f,.87f*side),new Vector3(.38f,.1f,.04f));
+                NetRigView.Part(root,PrimitiveType.Cube,rim,well+new Vector3(.21f*side,.05f,0),new Vector3(.04f,.1f,1.38f));
+                NetRigView.Part(root,PrimitiveType.Cube,rim,well+new Vector3(0,.05f,.67f*side),new Vector3(.38f,.1f,.04f));
             }
             for(int i=0;i<Bait;i++)bait[i]=NetRigView.Part(root,PrimitiveType.Sphere,silver,Vector3.zero,new Vector3(.012f,.008f,.06f));
         }
@@ -96,7 +96,7 @@ namespace Minnow.Heron
             {
                 bait[i].gameObject.SetActive(i<alive);
                 float a=time*(1.1f+.05f*(i%5))+i*2.4f;  // They circle the well, as bait does.
-                bait[i].localPosition=well+new Vector3((.07f+.006f*(i%6))*Mathf.Cos(a),.052f,(.3f+.08f*(i%6))*Mathf.Sin(a));
+                bait[i].localPosition=well+new Vector3((.07f+.006f*(i%6))*Mathf.Cos(a),.052f,(.2f+.07f*(i%6))*Mathf.Sin(a));
                 bait[i].localRotation=Quaternion.LookRotation(new Vector3(-.1f*Mathf.Sin(a),0,.5f*Mathf.Cos(a)));
             }
         }
@@ -181,8 +181,10 @@ namespace Minnow.Heron
                 drops[i].gameObject.SetActive(spray);
                 if(!spray)continue;
                 float u=Mathf.Repeat(time*1.5f+i%Drops/(float)Drops+i/Drops*.31f,1); // Share of the arc from the pipe to the water.
-                drops[i].localPosition=new Vector3(Side+2.1f*u,Mathf.Lerp(.82f,sea,u*u)+.8f*u*(1-u),3+.95f*(i/Drops)+.25f*u*(i%3-1));
-                drops[i].localScale=new Vector3(.05f+.05f*u,.035f,.03f+.03f*u);
+                float fan=.12f*(i%5-2);       // The jet spreads, metres along the boat at the water.
+                drops[i].localPosition=new Vector3(Side+2.1f*u,Mathf.Lerp(.82f,sea,u*u)+.8f*u*(1-u),3+.95f*(i/Drops)+fan*u);
+                drops[i].localRotation=Quaternion.LookRotation(new Vector3(2.1f,.8f+2*u*(sea-1.62f),fan)); // Along the arc.
+                drops[i].localScale=new Vector3(.014f+.012f*u,.014f+.012f*u,.17f);
             }
             float wild=w.Poles.Frenzy;        // How many of them are at the top.
             for(int i=0;i<boil.Length;i++)
@@ -192,9 +194,9 @@ namespace Minnow.Heron
                 boil[i].gameObject.SetActive(show);
                 if(!show)continue;
                 var at=new Vector3(4.4f+3.4f*Mathf.Repeat(turn*.618f+i*.271f,1),0,2.4f+8*Mathf.Repeat(turn*.414f+i*.733f,1));
-                at.y=level(at)+.1f*u;
+                at.y=level(at)+.02f;
                 float size=.5f*Mathf.Sin(u*Mathf.PI);
-                boil[i].localPosition=at;boil[i].localScale=new Vector3(size,size*.35f,size);
+                boil[i].localPosition=at;boil[i].localScale=new Vector3(size,size*.14f,size);
             }
             for(int i=0;i<Leapers;i++)
             {

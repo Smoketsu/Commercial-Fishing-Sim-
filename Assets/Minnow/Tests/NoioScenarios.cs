@@ -39,7 +39,7 @@ namespace Minnow
         static void NoioRegion()
         {
             var map=NoioBay.Map;var region=Region.Of(RegionId.NoioBay);
-            Check(region.Code==NoioBay.Id && !region.Open && region.Fish.Count()==0,"closed, and the same name as its chart");
+            Check(region.Code==NoioBay.Id && !region.Open && region.Fish.SequenceEqual(new[]{MarketFish.Skipjack}),"closed, and the same name as its chart");
             try
             {
                 Region.Use(RegionId.NoioBay);
@@ -56,13 +56,15 @@ namespace Minnow
             }
             finally{Region.Use(RegionId.GullInlet);}
         }
-        // No job in the closed bay gets in, whether it is the current one or a finished one, from a save, a copy or what a host tells a guest.
+        // No job in a region without fish gets in, whether it is the current one or a finished one, from a save, a copy or what a host tells a guest.
         static void NoioJobs()
         {
             string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N")); // Throwaway save.
+            var bay=Region.Of(RegionId.NoioBay);var fish=bay.Fish;
             bool Reads(Action read){try{read();return true;}catch(InvalidDataException){return false;}} // Whether the record is accepted.
             try
             {
+                bay.Fish=Array.Empty<MarketFish>();
                 foreach(bool finished in new[]{false,true})      // Change the finished job, or the current one.
                 foreach(var (place,fine) in new[]{(RegionId.BellBank,true),(RegionId.NoioBay,false)}) // fine: a job there is accepted.
                 {
@@ -80,7 +82,7 @@ namespace Minnow
                     foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);
                 }
             }
-            finally{foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
+            finally{bay.Fish=fish;foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
         }
         // The floor that shows through the clear water is the one that stops a boat, the pieces are sound, and the budget holds.
         static void NoioGround()

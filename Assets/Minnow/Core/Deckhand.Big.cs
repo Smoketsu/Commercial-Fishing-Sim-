@@ -67,6 +67,7 @@ namespace Minnow
             }
             else
             {
+                if(!box && Bait(ref cmd,p))return;
                 // Down when two crates wait, when no more are coming, or when it left a rack open.
                 bool more=p.Raw+p.Sorted+p.Cut>0;
                 if(!box && (p.Waiting==2 || !more && p.Waiting>0 || !more && Array.Exists(p.Loose,c=>c.On)) && bay>=0){Doing="Stowing boxes";Go(ref cmd,chute);return;}
@@ -88,6 +89,16 @@ namespace Minnow
             if(p.Sorted>0){Do(ref cmd,Spot(-1.3f,6.67f),Chore.Cut);return;}
             if(p.Cut>0){Do(ref cmd,Spot(-1.3f,8.17f),Chore.Pack);return;}
             Winch(ref cmd,ship);
+        }
+        // Throws bait and runs the spray while somebody fishes with a pole. False when nobody does, or there is nothing to throw it to.
+        bool Bait(ref Command cmd,Minnow.Heron.HeronWatch p)
+        {
+            var rig=p.Poles;
+            if(rig==null || rig.School==0 || rig.Bait==0 || !Array.Exists(rig.Poles,x=>x.Seat>=0))return false;
+            Doing="Throwing bait";
+            var at=Spot(PoleRig.Well.X,PoleRig.Well.Y);
+            if(!rig.Spray)Do(ref cmd,at,Chore.Spray,true);else if(rig.Frenzy<.6f)Do(ref cmd,at,Chore.Chum);else Go(ref cmd,at);
+            return true;
         }
         // The rack to fill: the shorter of two, one on each side, so that she stays level. The others when those are full.
         static int Rack(Minnow.Heron.HeronWatch p)
@@ -133,6 +144,8 @@ namespace Minnow
             if(p.NetPhase==2){Doing=Haul(ship)?"Hauling the net":t.On?"Tow the net, then stop":fast && (ship.InRing>=enough || inWater>patience)?"Slow down to haul the net":"Waiting for fish in the ring";if(Haul(ship))Do(ref cmd,at,Chore.Net);return;}
             if(p.NetPhase!=0){Doing="At the net";return;}
             if(ship.Full){Doing="The hold is full";return;}
+            if(p.Poles?.Bait>0 && p.Poles.School>0){Doing="Take a pole and fish";return;}
+            if(p.Poles?.Bait==PoleRig.Tank){Doing="The bait tank is full";return;}
             if(Target==MarketFish.Shrimp && !t.Shrimping && ShrimpGround.Here){Doing="Fitting the shrimp net";Do(ref cmd,at,t.On?Chore.FitShrimp:Chore.FitTrawl,true);return;}
             bool there=t.On?ship.SchoolRange>0 && ship.SchoolRange<80:ship.InRing>=enough; // Fish are where the net can take them.
             Doing=!there?"Waiting for a school":fast?"Slow down to shoot the net":"Shooting the net";

@@ -29,7 +29,7 @@ namespace Minnow
             LaunchControl,RudderBurst,PropWash,WakeContinuity,WetShoulder,NightFoam,RegionWater,SurfLines,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
             HeronWalk,HeronOverboard,ToteUnderWay,HeronFishing,HeronTrouble,HeronDrill,HeronTrawling,HeronDeckFish,ShrimpTow,ShrimpSorting,ShrimpTrip,HeronStability,HeronPurchase,HeronLastTick,QuayWalk,QuayEdge,DisplayWalk,
-            IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,SoundingChart,SoundingRegion,SoundingScenery,NoioChart,NoioRegion,NoioJobs,PoleGrounds,PoleBait,PoleFrenzy,PoleSwing,PoleTrip,PoleWire,NoioGround,
+            IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,SoundingChart,SoundingRegion,SoundingScenery,NoioChart,NoioRegion,NoioJobs,PoleGrounds,PoleBait,PoleFrenzy,PoleSwing,PoleTrip,PoleWire,SoloPoles,NoioGround,
             BoatIceDeck,BoatIceDavit,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,
             NorthboundWalk,NorthboundOverboard,NorthboundTote,NorthboundCrab,NorthboundPrompts,NorthboundSorting,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,HullDents,HullStrikes,

@@ -55,9 +55,9 @@ namespace Minnow
             new Region{Id=RegionId.TheSounding,Code="q6.the-sounding.02",Name="The Sounding",From=6,Open=true,Share=85,
                 Fish=new[]{MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.Salmon},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled,TripWeather.Rough}},
-            // Closed until it has a harbor to look at and fish of its own.
-            new Region{Id=RegionId.NoioBay,Code="q8.noio-bay.01",Name="Noio Bay",From=8,
-                Fish=Array.Empty<MarketFish>(),
+            // Closed until it has been played in Unity. What is left to do: Docs/Noio-Bay.md.
+            new Region{Id=RegionId.NoioBay,Code="q8.noio-bay.01",Name="Noio Bay",From=8,Share=80,
+                Fish=new[]{MarketFish.Skipjack},
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled}},
         };
         public static Region Of(RegionId id)=>Array.Find(All,r=>r.Id==id);

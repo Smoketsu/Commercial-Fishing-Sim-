@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Minnow.Heron;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -25,6 +26,7 @@ namespace Minnow
         int heardFalling;                 // Fish dropping through the hatch in the last frame.
         bool heardOpen;                   // The cod end was open in the last frame.
         int heardStrays;                  // Crabs and fish on the sorting table in the last frame.
+        int heardThrows,heardLanded,heardShaken,heardBites; // Scoops of bait thrown, fish swung aboard, fish that got off and hooks with a fish on, for all poles together.
         bool heardNip;                    // This player's hand was pinched in the last frame.
         AudioSource netWinch;             // Winch loop of the big boats.
         readonly HeronWatch idlePlant=new HeronWatch{Fitted=true,Trawl=new HeronTrawl()}; // An empty working deck to draw until a trip starts.
@@ -198,7 +200,14 @@ namespace Minnow
             var trawl=Plant.Trawl;
             if(Plant.NetPhase!=1 && Plant.NetPhase!=3 && !shipSeen.Full && !trawl.Landed)
                 Row(shipSeen.InRing>0 && !trawl.On?$"{shipSeen.InRing} fish beside the port rail":shipSeen.SchoolRange>0?
-                    (trawl.Shrimping?"Shrimp":"School")+$"   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":trawl.Shrimping?"No shrimp here":"No school in net range",false);
+                    (trawl.Shrimping?"Shrimp":Plant.Poles!=null?"Bait fish":"School")+$"   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":trawl.Shrimping?"No shrimp here":"No school in net range",false);
+            if(Plant.Poles is PoleRig poles)
+            {
+                Row("POLES   "+poles.Line(Plant),poles.Dry>250);
+                var here=latest.Hull.Origin;var spot=NoioFish.Bay.OrderBy(g=>Inlet.Range(here,g.Point)).First(); // Closest place with bait.
+                if(poles.Bait<=4 && poles.School==0 && shipSeen.SchoolRange==0)
+                    Row($"Bait   {spot.Name}   {Inlet.Range(here,spot.Point):F0} m   {Soundings.Bearing(spot.Point-here):000}°",false);
+            }
             if(trawl.Loose.Count>0)Row(trawl.Loose.Count+(trawl.Shrimping?" scoops":" fish")+" loose on deck",false);
             if(Plant.Raw+Plant.Sorted+Plant.Cut>0)
                 Row($"Sort {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
@@ -258,7 +267,24 @@ namespace Minnow
             if(!first && table.Busy && table.Count<heardStrays)Spot("Splash",new V(-4,-1.2f,5.1f-HeronHull.Mid),.35f);
             if(nip && !heardNip)Spot("Slap1",self.Pos+V.UnitY,.5f,Bus.Gear,"A crab pinches you");
             heardStrays=table.Busy?table.Count:0;heardNip=nip;
+            HearPoles(w.Poles,first);
             heardOpen=w.Trawl.Open;heardFalling=falling;
+        }
+        // The sounds of pole fishing. rig: null outside Noio Bay. first: just came aboard, so nothing is news.
+        void HearPoles(PoleRig rig,bool first)
+        {
+            if(rig==null)return;
+            int landed=0,lost=0,bites=0;                     // The same counts now.
+            V beside=new V(4.5f,-1.2f,-2.5f);                // The water by the poles, deck metres.
+            foreach(var p in rig.Poles){landed+=p.Landed;lost+=p.Lost;if(p.Phase==PolePhase.Bite)bites++;}
+            if(!first)
+            {
+                if(rig.Throws!=heardThrows)Spot("Splash",new V(-4,-1.2f,PoleRig.Well.Y-HeronHull.Mid),.3f);
+                if(bites>heardBites)Spot("Splash",beside,.45f);
+                if(landed!=heardLanded)Spot("Fish1",new V(2,1.5f,-3),.6f,Bus.Gear,"A fish flies aboard");
+                if(lost!=heardShaken)Spot("Splash",beside,.6f);
+            }
+            heardThrows=rig.Throws;heardLanded=landed;heardShaken=lost;heardBites=bites;
         }
         // The winch loop of either big boat. at: where the winch stands, deck metres.
         void ShipWinch(bool run,Vector3 at)

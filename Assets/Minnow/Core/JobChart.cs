@@ -33,6 +33,7 @@ namespace Minnow
                     .Where((s,i)=>water!=null || Banks.PollockBank(i)==(job.Fish==MarketFish.Pollock)),
                 MarketFish.Herring=>(water?.Herring??HerringGround.Gull).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
                 MarketFish.Salmon=>water is SoundingMap?SalmonRun.Spots:Array.Empty<JobSpot>(),
+                MarketFish.Skipjack=>water is NoioBay?NoioFish.Sea:Array.Empty<JobSpot>(),
                 MarketFish.KingCrab or MarketFish.JonahCrab=>(water==null?CrabGround.Gull:water is WhiteShelf?WhiteShelf.Crab:Array.Empty<CrabGround>()).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
                 MarketFish.Shrimp=>(water==null?ShrimpGround.All:Array.Empty<ShrimpGround>()).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),
                 MarketFish.Squid=>(water==null?SquidGround.All:Array.Empty<SquidGround>()).Select(g=>new JobSpot(g.Name,g.Point,g.Stock)),

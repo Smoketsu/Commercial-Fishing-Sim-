@@ -92,6 +92,7 @@ namespace Minnow
         public static StockKind Kind(V p)
         {
             if(Region.Water is SoundingMap && SalmonRun.On(p))return SalmonRun.Kind;
+            if(Region.Water is NoioBay)return NoioFish.At(p);
             if(Region.Now.Rod!=MarketFish.Mackerel || Region.Water!=null)return (StockKind)(byte)Region.Now.Rod;
             int best=0;float near=float.MaxValue; // The bank so far, and how many of its widths away p is.
             for(int i=0;i<Gull.Length;i++)

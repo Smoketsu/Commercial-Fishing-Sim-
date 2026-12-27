@@ -1,0 +1,103 @@
+# Pole-and-line tuna on the Blue Heron
+
+The main job of [Noio Bay](Noio-Bay.md): skipjack, swung aboard one by one with a pole, a short line and a hook without a barb. The [Blue Heron](BlueHeron-Working-Boat.md) carries five poles, a bait tank and a spray along her starboard side while she is there.
+
+**Status:** the rules pass the portable checks outside Unity. The drawing code was compared with the version before it in a compile check against Unity's own engine modules, and has no new errors there. It has not run in Unity and nobody has played it. The bay is still closed, so no desk offers the job. Every number marked trial is a guess.
+
+## How to play it
+
+| Step | Where | Key |
+| --- | --- | --- |
+| Net live bait in the lagoon with the ring net. The panel shows the nearest place. Two hauls fill the tank | Winch controls at the stern | E |
+| Go out through the channel and look for diving birds | Wheel | W and S, A and D |
+| Stop beside the school, under 3 knots and within 28 m | Wheel | W and S |
+| Turn on the spray, then throw bait. Throw more when they lose interest | Bait well, port side near the stern | R, then E |
+| Take a pole | Starboard rail, five places | E |
+| Look down until the hook is on the water, and flick the mouse up when a fish bites | Starboard rail | Mouse |
+| Sort, cut, ice and stow, as with any fish | Benches, chute and hold | E |
+| Hang the pole up | Starboard rail | E or G |
+
+- **A bite** lasts just under a second. Too late, and the fish shakes off. Too early, and you wait a moment for nothing.
+- **Fish land in the middle of the deck** and slide about like the trawl's. Throw or push them into the hatch. Whoever stands upright behind a pole gets knocked down by a flying fish. Crouch, or stand clear.
+- **The frenzy** ends as suddenly as it began, after about 70 seconds of feeding. That school then stays down for three minutes. Go to the next birds.
+- **Without the spray** only half as many bite, because they see the boat.
+- **The bait needs moving water.** Without deck power for a minute, half of it dies.
+- **The deckhand** nets the bait, throws it and runs the spray while you hold a pole, and puts the catch away afterwards. So one player can fish too.
+- **Skipjack keeps as long as other fish**, and sells for $37.50, the same as a herring until prices are balanced.
+
+In a check with scripted players, three poles land 45 fish in 83 seconds of feeding, which is a full hold. One pole gets 11 from a school. Real players will be slower.
+
+## Where the ideas come from
+
+- [Hawaiian Tuna Packers](https://imagesofoldhawaii.com/hawaiian-tuna-packers/) and [NOAA on the sampans](https://sanctuaries.noaa.gov/news/may20/sampans-of-hawaii.html): the boats, the live bait and the barbless hooks.
+- [Nehu](https://imagesofoldhawaii.com/nehu/): the small anchovy of the calm bays that the boats netted for bait.
+- [NOAA's report on a Hawaiian bait boat](https://spo.nmfs.noaa.gov/sites/default/files/legacy-pdfs/CIRC170.pdf): bait wells in the deck, with sea water moving through them, filled by the bucket.
+- [Pole-and-line fishing](https://www.msc.org/en-us/what-we-are-doing/our-approach/fishing-methods-gear-types/pole-and-line): bait and spray to start the frenzy.
+
+The game squeezes this a lot. A real boat baits at night or at dawn, fishes for hours and lands tons. The spray lies on the starboard side only, and there are five poles.
+
+## Names and values
+
+[PoleRig.cs](../Assets/Minnow/Core/PoleRig.cs) holds the rules. A tick is 1/50 second. Places are metres on the boat's model.
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `Skipjack`, `MarketFish.Skipjack` | 12 | Number of skipjack among the schools and in the books. They must be equal |
+| `Nehu` | 30 | Number of the bait fish among the schools. It is never sold |
+| `Tank`, `Bait` | 24 | Scoops of live bait the tank holds, and how many are in it. One haul brings 12. Trial |
+| `DryTicks`, `Dry` | 3000 | Ticks without moving water until half the bait dies, and how many have passed |
+| `ThrowTicks`, `Throws` | 40 | Fewest ticks between two scoops, and scoops thrown so far, for the sound. Trial |
+| `Frenzy`, `Scoop`, `Fade` | 0 to 1, .3, .0008 | How wildly the school feeds, what a scoop adds, and what it loses each tick. Trial |
+| `Reach`, `Calm` | 28, 3 | Farthest school from the middle of the boat, metres, and fastest boat that keeps one, knots. Trial |
+| `Hunger`, `Away` | 3500, 9000 | Ticks a school feeds, give or take a quarter, and ticks it stays down after. Trial |
+| `bite`, `dry` | .006, .5 | Chance of a bite in one tick at full frenzy, and the share of that without the spray. Trial |
+| `BiteTicks`, `FlyTicks`, `UpTicks` | 45, 28, 20 | Ticks to swing after a bite, in the air, and before the hook can go down again. Trial |
+| `Swing`, `SwingPace` | 12, .8 | Degrees the view must jump up, and the slowest turn that counts, degrees a tick |
+| `Lower` | 15 | Degrees below level a player looks to put the hook on the water |
+| `step`, `body` | .9, .42 | Walking this far from the rail hangs the pole up. A flying fish hits whoever stands this close to its path. Metres |
+| `Rail`, `Well` | | Where to stand with each pole, and at the bait well |
+| `Pole` | | One pole: `Seat` who holds it or −1, `Phase` (`Free`, `Down`, `Bite`, `Fly`, `Up`), `Timer` ticks left, `Landed` and `Lost` fish, `pitch` and `rise` for the swing, `school` and `sample` of the fish in the air |
+| `School` | | Number of the school in reach, 0 for none. Guests only learn whether there is one |
+| `Hits` | | People knocked down by a fish |
+| `thrown`, `eaten`, `down` | | Tick of the last scoop. For each school, ticks it has fed and the tick at which it comes up again |
+| `Here` | | The boat is in Noio Bay, the only region with poles |
+| `Drop(pole, landed)` | | Where a fish lands and the way it lies. Host and guests work out the same place |
+| `Write`, `Read` | 26 bytes | Its part of the ship packet. Sent in Noio Bay only, behind a bit in byte 7 |
+| `Hint`, `Line` | | The prompt at a pole or the well, and the line on the panel |
+
+| Name | File | Meaning |
+| --- | --- | --- |
+| `Sea`, `Bay` | NoioFish.cs | The six grounds of skipjack outside the reef, and the four of bait in the lagoon |
+| `SeaPace`, `BayPace`, `SeaRange`, `BayRange` | NoioFish.cs | How fast the schools travel, metres a second (.8 and .12), and how far they get from the middle of their ground, metres (55 and 8). Trial |
+| `At(p)` | NoioFish.cs | Which of the two a school at a place is, for guests |
+| `Filling`, `Swing`, `Gap` | HeronTrawl.cs | School whose last box waits for more fish, what puts a swung fish on deck, and room left in its last box |
+| `Holds(i)` | HeronShip.cs | Somebody has a pusher or a pole in both hands |
+| `SkipjackGrams` | NetHaul.cs | 4500. A usual skipjack of 60 cm |
+| `Bait(…)` | Deckhand.Big.cs | The deckhand's part |
+| `HearPoles`, `heardThrows`, `heardLanded`, `heardShaken`, `heardBites` | SeaTrial.Heron.cs | The sounds, and what was already heard |
+| `Thin`, `Line`, `Pieces` | PoleView.cs | Length of each piece of a pole and of its line, metres, and pieces in a pole |
+| `Jets`, `Drops`, `Leapers`, `Bait`, `Side` | PoleView.cs | Nozzles, drops from each, fish in the boil, drawn bait fish, and the hull's side |
+| `lift`, `bend`, `flown`, `swing`, `held` | PoleView.cs | For each pole: smoothed angle and bend, share of the flight, end of the line, and whether it was in somebody's hands |
+| `BANDS`, `HALF`, `START`, `END`, `DARK`, `SILVER`, `BODY` | skipjack.py | Where the stripes lie, their width, where they begin and end, their color, the brighter belly, and the bluefin's outline |
+
+The model is the game's bluefin at 60 cm, a close relative of nearly the same shape, with a skin of its own from [skipjack.py](../Tools/Warm/skipjack.py). The scene generator builds it, so **generate Sea Trial again** first. An older scene shows mackerel.
+
+## Checks
+
+| Check | What it proves |
+| --- | --- |
+| `PoleGrounds` | Every ground is deep enough and can be reached, and birds show skipjack but never bait |
+| `PoleBait` | Hauls fill the tank and never a box, and bait dies only after a minute without power |
+| `PoleFrenzy` | No bait, no bites. A school goes down, its birds leave, and it comes back |
+| `PoleSwing` | Late and early swings catch nothing, and a fish knocks down whoever stands behind |
+| `PoleTrip` | Three poles fill the hold, every fish ends in one box, and a guest sees the same poles |
+| `PoleWire` | A damaged packet is refused |
+| `SoloPoles` | One player with the deckhand fills the tank, fishes and books the catch |
+
+`dotnet run -c Release --project Tools/Checks -- only Pole` runs those that start with that word.
+
+## Known limits
+
+- A person can walk through the low edge of the bait well.
+- The first trip has no lesson of its own yet.
+- The shop does not show skipjack among the Blue Heron's fish until the bay opens.

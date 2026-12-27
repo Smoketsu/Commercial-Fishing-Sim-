@@ -10,6 +10,7 @@ Every region holds the fish of the real place it is modelled on.
 | Ice Strait | Kodiak, Alaska | Pollock, herring, cod, halibut | Pollock |
 | White Shelf | Unalaska, Alaska | King crab | Pollock |
 | The Sounding | Seward, Alaska | Salmon, herring, cod, halibut | Pollock |
+| Noio Bay, not open yet | Oʻahu, Hawaii | [Skipjack](Poles.md) | None |
 
 ## What is true and what is chosen
 
@@ -58,7 +59,7 @@ A contract that names a fish which has left its region goes on with the fish tha
 | Gull Inlet | King crab | Jonah crab |
 | Needle Sound | Halibut | Cod |
 
-An older build cannot open a save that has pollock, Jonah crab, salmon or tuna in it, and cannot join a newer one.
+An older build cannot open a save that has pollock, Jonah crab, salmon, tuna or skipjack in it, and cannot join a newer one.
 
 ## Drawing
 
@@ -82,6 +83,7 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `PollockFight` | Grounds.cs | | One tick of its fight. `atlantic` picks the Atlantic fish, `demanding` turns on the pumping, `company` keeps the main game's forgiving line |
 | `done`, `touch` | Watch.Fishing.cs | | That tick was a pollock's, and the player's Light touch rank |
 | `MarketFish.JonahCrab` | CommercialHold.cs | 9 | New kind, saved by number |
+| `MarketFish.Skipjack` | CommercialHold.cs | 12 | New kind, saved by number. $37.50 a fish, as a herring |
 | `CommercialHold.Live(kind)` | CommercialHold.cs | | Crab, which are sold alive |
 | Price of a pollock, a Jonah crab | CommercialHold.cs | $25, $12.50 | As a mackerel and a king crab |
 | `NorthboundShip.Kind`, `CrabGrams` | NorthboundShip.cs | 600 or 5,000 g | The crab of the water she sails, and the weight of one |

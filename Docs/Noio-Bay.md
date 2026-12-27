@@ -1,6 +1,6 @@
 # Noio Bay
 
-The warm-water region, planned for contract eight onward. **Status:** closed. The place is in the game: water, sea floor, hills, mountains, harbor, birds and chart. Its fish are not, so no desk offers it. Nobody has seen it in Unity yet.
+The warm-water region, planned for contract eight onward. **Status:** closed. The place is in the game: water, sea floor, hills, mountains, harbor, birds and chart. Its main job is [pole-and-line tuna](Poles.md). No desk offers it until it has been played. Nobody has seen it in Unity yet.
 
 It is **Kāneʻohe Bay on Oʻahu, Hawaii**, with the pier at Heʻeia Kea as home. Nate chose the place on 25 December 2026 and said yes to the [map](https://claude.ai/artifact/DDqGKKqvB22UeM6mYHUDYY) on 27 December. The name is invented: the noio is the black noddy, the bird that shows Hawaiian fishermen where the tuna are.
 
@@ -16,7 +16,7 @@ The bay is larger than a chart, so distances are squeezed to about a quarter. De
 
 The islet of Kapapa and the sandbar are only shapes here. Kapapa has a shrine, and people tell of burials on the sandbar. Neither is mentioned in the game.
 
-**A signed job there.** No desk offers the bay while it is closed, and `PortCodec` refuses any save, copy or host's report that holds a job in a region without fish. So nothing about the bay is sent between players yet, and the protocol numbers stay. Raise them when the bay gets fish. The check is `NoioJobs`.
+**A signed job there.** No desk offers the bay while it is closed, and `PortCodec` refuses any save, copy or host's report that holds a job in a region without fish. The bay has skipjack now, so the protocol numbers went up. The check is `NoioJobs`.
 
 **Not for real navigation.** The depths were not compared with a nautical chart.
 
@@ -68,7 +68,7 @@ The data folder is the project's `warm-region/data`. Without the last argument i
 | `kit`, `glow`, `Next()` | NoioLand.Harbor.cs | The piece being filled, the lamp glass, and what starts a new piece |
 | `Tri`, `Quad`, `Block`, `Post` | NoioLand.Harbor.cs | A triangle, a four-sided face, a box and a round post. `face` is the side one sees it from |
 | `Berth`, `House`, `Shed`, `Yard`, `Truck`, `Slips`, `Hull`, `Daymark`, `Planting`, `Palm`, `Bush` | NoioLand.Harbor.cs | What each one draws. Their numbers are explained beside them |
-| `Stacks`, `Banks`, `Bottom`, `Herring` | NoioBay.cs | Empty until the region has fish |
+| `Stacks`, `Banks`, `Bottom`, `Herring` | NoioBay.cs | Empty. The bay has no free fish for the rods and no kelp or herring grounds. Its skipjack and bait are in NoioFish.cs, see [Poles.md](Poles.md) |
 | `Floor(c)`, `Depth(p)`, `Bed(p)` | NoioBay.cs | Measured depth, depth a boat meets (0 in anything solid), and depth that is drawn (runs on under the pier) |
 | `Surfaces` | NoioLand.cs | Names of the materials: the ground, the pier's slab, the mountains, and the harbor's paint (`Kit`) |
 | `Deck`, `Foot`, `Tile` | NoioLand.cs | Height of the pier, how far its sides go down, and metres its texture covers |
@@ -97,4 +97,12 @@ Generate Sea Trial first. Then run the play test `ShowsNoioBay` and take picture
 
 ## Next
 
-Pole-and-line tuna, the region's main job. Then more fish, and squalls.
+Before the bay opens (`Open` in [Region.cs](../Assets/Minnow/Core/Region.cs)):
+
+1. Look at the bay and at the [poles](Poles.md) in Unity, and play a day.
+2. Make the drawn floor finer at reef edges.
+3. Measure how long the way out takes, and set `Share` by it. 80 is a guess.
+4. Teach the job in the [tutorials](Tutorials.md), and add skipjack to the Blue Heron's fish in `MenuWords.Catches`.
+5. Let `WholeCareerScenarios` and `CampaignTrial` work the new job.
+
+After that, more fish, and squalls.

@@ -188,6 +188,38 @@ namespace Minnow
             Check(ship.Trawl.Loose.Count==0,"fish left on deck: "+string.Join(" ",ship.Trawl.Loose.Select(f=>f.At)));t.Run(5);
             Check(Raw(ship)==landed && ship.Plant.Raw<=HeronShip.MaxBoxes,"every fish in a box once: "+Raw(ship)+" of "+landed);
         });
+        // One player with the deckhand: it nets the bait, throws it, runs the spray and puts the catch away, while the player swings the pole.
+        static void SoloPoles()=>OnNoio(()=>
+        {
+            var b=new HandBoat();b.Hand.Target=MarketFish.Skipjack;var w=b.W;var ship=w.Ship;
+            int bait=Array.FindIndex(w.Grounds.Groups,g=>g.Species==PoleRig.Nehu);
+            for(int t=0;t<20000 && !(ship.Plant.Poles?.Bait==PoleRig.Tank && b.Hand.Doing=="The bait tank is full");t++)
+            {
+                if(t%50==0 && ship.Plant.NetPhase is 0 or 2)b.Hull=HandBoat.Still(w.Grounds.Groups[bait].Center-Fishery.Flat(HeronShip.RingCentre));
+                b.Run();
+            }
+            var rig=ship.Plant.Poles;int filled=b.Tick;
+            Check(rig.Bait==PoleRig.Tank && ship.Aboard==0,"tank full, got "+rig.Bait+": "+b.Log.Tail);
+            int seen=0,shut=0;float pitch=30;      // Ticks since a bite, boxes behind shut gates and where the player looks, degrees below level.
+            foreach(int school in Enumerable.Range(1,w.Grounds.Groups.Length-1).Where(g=>w.Grounds.Groups[g].Species==PoleRig.Skipjack))
+            {
+                if(ship.Full || rig.Bait==0)break;
+                for(int t=0;t<9000 && w.Grounds.Groups[school].Alarm<.9f && !ship.Full;t++)
+                {
+                    b.Hull=HandBoat.Still(w.Grounds.Groups[school].Center+V.UnitX*8);
+                    if(rig.Held(0)<0 && w.Crew[0].Mode==Mode.Deck && t%50==0){w.Crew[0].Board(new V(PoleRig.Rail[1].X,0,PoleRig.Rail[1].Y-HeronHull.Mid));w.ShipRequest(1,1000000+b.Tick,Chore.TakePole,false,b.Hull);}
+                    seen=rig.Poles[1].Phase==PolePhase.Bite?seen+1:0;pitch=seen>18?MathF.Max(-20,pitch-5):MathF.Min(30,pitch+4);
+                    b.Keys[0]=new Command{Yaw=90,Pitch=pitch};
+                    b.Run();
+                }
+            }
+            int landed=rig.Poles.Sum(p=>p.Landed),fished=b.Tick;
+            b.Hull=HandBoat.Still(Harbor.Berth);
+            for(int t=0;t<20000 && shut<(landed+3)/4;t++){b.Run();shut=Enumerable.Range(0,12).Where(i=>ship.Plant.Shut[i]).Sum(i=>ship.Plant.Count[i]);}
+            b.Run(60);ship.Stow(null);
+            Console.WriteLine($"      Tank full after {filled/3000f:F1} min, {landed} fish by {fished/3000f:F1} min, {ship.Booked} boxes booked by {b.Tick/3000f:F1} min");
+            Check(b.Log.Saw("Throwing bait") && landed>=12 && ship.Booked>=landed/4,"catch booked, "+landed+" fish and "+ship.Booked+" boxes: "+b.Log.Tail);
+        });
         // A damaged packet is refused.
         static void PoleWire()
         {

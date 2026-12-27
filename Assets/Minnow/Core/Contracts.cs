@@ -59,7 +59,9 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.Salmon,Gear="Blue Heron ring net",Day=1800,Buy=Installation.Heron,Heron=true},
             // The same baskets as king crab.
             new CatchPlan{Fish=MarketFish.JonahCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
-        };
+            // Ten boxes of four at $37.50 from two schools. The full twelve are left for a very good crew. An estimate.
+            new CatchPlan{Fish=MarketFish.Skipjack,Gear="Blue Heron poles",Day=1500,Buy=Installation.Heron,Heron=true},
+        }; // Add new ones at the end. The shuffle of the offers goes by their place here.
     }
 
     // Writes the offers on the buyer's desk. The same inputs always give the same offers, on every computer.
