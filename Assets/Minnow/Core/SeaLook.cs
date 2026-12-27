@@ -25,7 +25,8 @@ namespace Minnow
             Needle=new SeaLook{Color=new V(.11f,.28f,.70f),Through=new V(0,.50f,.60f),Down=24,Glow=new V(1,.7f,.8f),Ripple=1.25f,Foam=.9f},      // Clear and dark.
             Ice=new SeaLook{Color=new V(.28f,.60f,1.14f),Through=new V(.10f,.42f,.52f),Down=5.5f,Glow=new V(1,.7f,.8f),Ripple=.6f,Foam=.75f},     // Pale steel blue, heavy.
             Shelf=new SeaLook{Color=new V(.15f,.26f,.46f),Through=new V(.05f,.32f,.40f),Down=9,Glow=new V(1,.7f,.8f),Ripple=1.35f,Foam=1.5f},      // Dark slate, torn up by white.
-            Sounding=new SeaLook{Color=new V(.26f,.82f,1.28f),Through=new V(.20f,.45f,.42f),Down=3,Glow=V.One,Ripple=.8f,Foam=.9f};               // Milky turquoise from the glaciers.
+            Sounding=new SeaLook{Color=new V(.26f,.82f,1.28f),Through=new V(.20f,.45f,.42f),Down=3,Glow=V.One,Ripple=.8f,Foam=.9f},               // Milky turquoise from the glaciers.
+            Noio=new SeaLook{Color=new V(.02f,.18f,.95f),Through=new V(0,.84f,.94f),Down=17,Glow=new V(1,.8f,.9f),Ripple=.9f,Foam=.9f};          // Clear. Its floor makes it turquoise, and without one it is deep blue.
 
         // Strength of the ripples over a square of sea that repeats, row by row, from .3 in a calm streak to 1. Real wind leaves such streaks lying along it.
         // size: points on a side. wind: way it blows, degrees.
@@ -59,6 +60,7 @@ namespace Minnow
             RegionId.IceStrait=>Ice,
             RegionId.WhiteShelf=>Shelf,
             RegionId.TheSounding=>Sounding,
+            RegionId.NoioBay=>Noio,
             _=>Gull
         };
     }

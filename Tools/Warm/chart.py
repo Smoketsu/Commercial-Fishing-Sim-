@@ -1,7 +1,9 @@
 # Squeezes the real Kāneʻohe Bay (Oʻahu, Hawaii) into a 2,000 x 1,500 m game chart, then checks that a boat can sail it.
-# python3 chart.py DATA_FOLDER OUT_FOLDER
+# python3 chart.py DATA_FOLDER OUT_FOLDER [CODE.cs]
 # DATA_FOLDER holds dem.npz (NOAA CUDEM heights) and infrastructure.json, water.json (Overture Maps, OpenStreetMap contributors).
+# and ../maps/satellite-2026-06-13.png (Copernicus Sentinel-2), which tells sand from coral.
 # OUT_FOLDER receives chart.json (shapes, depths, routes, places) and chart.png (the picture). Stops with an error if a check fails.
+# CODE.cs, if given, is Assets/Minnow/Core/NoioBay.Data.cs. It is only written when every check passes.
 #
 # How it is squeezed: everything within some 150 m of the pier keeps its true size. Farther out, distances shrink smoothly to about
 # a quarter. Nothing changes places and the depths stay true, except where DUG lists water that is dredged for the game.
@@ -11,7 +13,7 @@ from shapely import contains_xy,transform,union_all
 from shapely.geometry import LineString,MultiPolygon,Point,Polygon,box,shape
 from skimage.graph import route_through_array
 from skimage.measure import find_contours
-data,out=sys.argv[1:3]
+data,out=sys.argv[1:3];code_file=sys.argv[3] if len(sys.argv)>3 else None
 W,H=2000,1500                                      # chart size, metres
 BE,BN=225,300                                      # the berth on the chart, the same in every region, metres east and north
 LA,LO=21.44313,-157.81056                          # origin of the real measurements, degrees north and east
@@ -35,10 +37,10 @@ def real(E,N):
     return near*(1-t)+even*t,V
 dem=np.load(f'{data}/dem.npz');z=np.where(np.isnan(dem['z']),-900,dem['z']) # heights in metres, sea floor below 0. NaN is deep sea
 west,south,east,north=dem['b']                     # edges of dem in degrees
-def height(E,N):
-    # Real height in metres at chart point E,N.
+def height(E,N,out='constant'):
+    # Real height in metres at chart point E,N. out: 'constant' is deep sea past the edge of the data, 'nearest' the last height there.
     U,V=real(E,N);x,y=OE+U*S-V*C,ON+U*C+V*S        # metres east and north of the origin
-    return map_coordinates(z,[(north-(LA+y/KY))/(north-south)*z.shape[0]-.5,(LO+x/KX-west)/(east-west)*z.shape[1]-.5],order=1,cval=-900)
+    return map_coordinates(z,[(north-(LA+y/KY))/(north-south)*z.shape[0]-.5,(LO+x/KX-west)/(east-west)*z.shape[1]-.5],order=1,mode=out,cval=-900)
 
 # --- Shapes a boat would hit ---
 def flat(g):
@@ -149,3 +151,38 @@ E=np.arange(0,W+1,20.);N=np.arange(0,H+1,20.);U,V=real(*np.meshgrid(E,N))
 if (np.diff(U,axis=1)<=0).any() or (np.diff(V,axis=0)<=0).any():bad.append('the squeeze folds the map')
 if bad:sys.exit('FAILED: '+'; '.join(bad))
 print('all checks passed')
+
+# --- The game's file ---
+if code_file:
+    import base64,zlib
+    from PIL import Image
+    from scipy.ndimage import distance_transform_edt as nearest
+    GE,GN,GS,GC,GR=-1000,-900,20,201,166           # the drawn ground: west and south edge, metres between numbers, columns and rows. Wider than the chart, or the sea floor would end at its edge
+    E2,N2=np.meshgrid(GE+GS*np.arange(GC),GN+GS*np.arange(GR));lie=gaussian_filter(height(E2,N2,'nearest'),.8)
+    lie=np.clip(lie,-250,400);U2,V2=real(E2,N2)
+    # Satellite picture: green light over shallow water is strong on sand and weak on coral. Clouds are filled from beside them.
+    sat=np.asarray(Image.open(f'{data}/../maps/satellite-2026-06-13.png').convert('RGB')).astype(float)
+    SW,SS,SE,SN=-157.88,21.40,-157.75,21.54        # its edges, degrees
+    x,y=OE+U2*S-V2*C,ON+U2*C+V2*S
+    row,col=(SN-(LA+y/KY))/(SN-SS)*sat.shape[0],((LO+x/KX)-SW)/(SE-SW)*sat.shape[1]
+    r,g,b=(map_coordinates(gaussian_filter(sat[:,:,i],1),[row,col],order=1,cval=-1) for i in range(3))
+    cloud=(r>150)|(g<0)                             # no shallow water here is that red. Below 0: outside the picture. exp: light lost in the water over the bottom
+    sand=np.clip((g*np.exp(.06*np.clip(-lie,0,9))-75)/110,0,1);i,j=nearest(cloud,return_distances=False,return_indices=True) if cloud.any() else np.indices(cloud.shape)
+    sand=sand[i,j]
+    deep=np.clip((-lie-4)/5,0,1);sand=sand*(1-deep)+.55*deep # below some 9 m the picture shows no bottom, so it is half and half
+    # Mud: the lagoon floor, which is deep water with the sandbar between it and the open sea. Real metres east of the berth.
+    bar=np.interp(V2,[-1500,0,1500,3000,5000],[2300,2000,1700,1300,900]);mud=np.clip((-lie-3)/4,0,1)*np.clip((bar-U2)/300,0,1)
+    def pack(a,kind):
+        t=base64.b64encode(zlib.compress(np.asarray(a).astype(kind).tobytes(),9)[2:-4]).decode() # raw deflate, as DeflateStream reads it
+        return t
+    num=lambda v:('%.1f'%v).rstrip('0').rstrip('.')+('f' if '.' in ('%.1f'%v).rstrip('0').rstrip('.') else '')
+    pt=lambda q:f'P({num(q[0])},{num(q[1])})'
+    def ring(p):
+        c=[pt(q) for q in list(p.exterior.coords)[:-1]];c=[a for a,b in zip(c,c[1:]+c[:1]) if a!=b] # rounding can make two corners one
+        return '            new[]{'+(',\n                '.join(','.join(c[i:i+9]) for i in range(0,len(c),9)))+'}'
+    text=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'NoioBay.template')).read()
+    for k,v in dict(LAND=',\n'.join(map(ring,land)),DOCKS=',\n'.join(map(ring,parts(dock))),
+        NAMES=','.join(f'"{n}"' for n in routes),ROUTES=',\n'.join('            new[]{Harbor.Berth,'+','.join(pt(q) for q in r[1:])+'}' for r in routes.values()),
+        STEP=str(D),COLS=str(code.shape[1]),FLOOR=pack(code,'u1'),GE=str(GE),GN=str(GN),GS=str(GS),GC=str(GC),
+        LIE=pack(np.rint((lie+300)*20),'<u2'),SAND=pack(np.rint(sand*15),'u1'),MUD=pack(np.rint(mud*15),'u1')).items():text=text.replace('@'+k+'@',v)
+    open(code_file,'w',newline='\n').write(text);print('wrote',code_file,len(text),'characters')

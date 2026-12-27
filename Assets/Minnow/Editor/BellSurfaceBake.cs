@@ -76,6 +76,18 @@ namespace Minnow.Editor
             ArrayUtility.AddRange(ref harbor,land);
             return harbor;
         }
+        // Noio Bay's materials, in the order of NoioLand.Surfaces.
+        internal static Material[] Noio()
+        {
+            var land=Paint("Noio-",NoioLand.Surfaces,key=>{var m=new NoioLand.Maps(key);return (m.Colour,m.Normal,m.Mask);});
+            // The ground's own texture is 2 m to a pixel, so fine lumps repeat over it every 8 m. Its mask leaves them out on plain sand.
+            var ground=land[0];
+            ground.SetTexture("_DetailMap",Write("Noio-Ground","Grain",SoundingLand.Maps.Grain()));
+            ground.SetTextureScale("_DetailMap",new Vector2(512,512));
+            ground.SetFloat("_DetailAlbedoScale",1.4f);ground.SetFloat("_DetailNormalScale",1.5f);ground.SetFloat("_DetailSmoothnessScale",0);
+            HDMaterial.ValidateMaterial(ground);EditorUtility.SetDirty(ground);AssetDatabase.SaveAssets();
+            return land;
+        }
         // Ice Strait's materials, in the order of IceArt.Surfaces.
         internal static Material[] Ice()=>Paint("Ice-",IceArt.Surfaces,key=>{var m=new IceArt.Maps(key);return (m.Colour,m.Normal,m.Mask);});
         // prefix: start of the file names. keys: the surfaces. draw: makes one surface's three maps, as RGBA bytes.

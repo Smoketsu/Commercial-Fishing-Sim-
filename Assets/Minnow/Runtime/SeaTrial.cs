@@ -100,7 +100,7 @@ namespace Minnow
         {
             if(outdated)return;                                  // Nothing was set up.
             evidence?.Dispose();
-            RemoveVices();RemoveSki();RemoveTrail();RemoveTuning();RemoveLookout();RemoveJunk();RemoveNet();RemoveLine();RemoveSquid();RemoveTuna();RemoveIce();iceCoast?.Dispose();IceScenery.Forget();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
+            RemoveVices();RemoveSki();RemoveTrail();RemoveTuning();RemoveLookout();RemoveJunk();RemoveNet();RemoveLine();RemoveSquid();RemoveTuna();RemoveIce();iceCoast?.Dispose();IceScenery.Forget();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();NoioView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);if(sonarScreen)Destroy(sonarScreen);
             if (Active==this) Active=null;
 
@@ -519,8 +519,8 @@ namespace Minnow
                 return;
             }
             ClearReturn();
-            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it. So does the White Shelf's, five centimetres lower. The Sounding has its own fish dock there.
-            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && !(Region.Now.Id is RegionId.IceStrait or RegionId.WhiteShelf or RegionId.TheSounding);
+            // Ice Strait's pier fills the same place, two centimetres lower, so Gull Inlet's quay would show through it. So does the White Shelf's, five centimetres lower. The Sounding and Noio Bay have docks of their own there.
+            bool showHarbor=local!=null && board!=null && place!=PortView.Waiting && !(Region.Now.Id is RegionId.IceStrait or RegionId.WhiteShelf or RegionId.TheSounding or RegionId.NoioBay);
             if(harbor.gameObject.activeSelf!=showHarbor) harbor.gameObject.SetActive(showHarbor);
             if(idle)
             {
