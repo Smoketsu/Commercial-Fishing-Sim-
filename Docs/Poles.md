@@ -129,7 +129,7 @@ First run, 27 December 2026: it passed, with three skipjack landed and 15.3 ms a
 
 Second run, the same day: jets, foam and the flying fish were right. The pole looked straight from behind, three buoys on the rail stood in the view, the well was still too dark, and three gulls at 90 m were only dots.
 
-Third run, the same day: the pole bends clearly, the well is green and the ring of beads is gone. The first change for the birds, 30 terns or noddies, still showed as dots, and the buoys stood in the way of another pole. It landed two fish in three rounds of 20 seconds. That is luck: a simulation of 4,000 runs of this test gives two or fewer in 6% of them. Changed since the second run:
+Third run, the same day: the pole bends clearly, the well is green and the ring of beads is gone. The first change for the birds, 30 terns or noddies, still showed as dots, and the buoys stood in the way of another pole. It landed two fish in three rounds of 20 seconds. That is luck: a simulation of 4,000 runs of this test gives two or fewer in 6% of them. The fourth and fifth run, with everything below in place, landed three fish each at 12.5 and 19.6 ms a frame on average in the editor. The flock shows from 90 m, no buoy is in view, and the longest frame was 149 ms. The third run had one of 1.6 s, and nobody knows why. Changed since the second run:
 
 - `PoleView.side` bends the pole toward the bow, 13 degrees at each joint. A bend straight down hides behind the pole.
 - The buoys moved to the port rail.
