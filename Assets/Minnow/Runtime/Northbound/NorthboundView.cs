@@ -286,6 +286,7 @@ namespace Minnow
         public bool Carrying {get;private set;}
         public Transform Palm(int side)=>palms[side];   // side: 0 left, 1 right.
         public Transform Elbow(int side)=>elbows[side];
+        public Transform Basket(int i)=>baskets[i];     // i: its place in NorthboundShip.Live.
         // Nothing loose aboard: before the first packet, and in the menu.
         public void Clear()
         {

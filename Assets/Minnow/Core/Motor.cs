@@ -70,6 +70,8 @@ namespace Minnow
     public static class Motor
     {
         public const float Dt = .02f;
+        // Where to look for room when rounding has put something just inside a fitting: up, to the sides, then the corners.
+        public static readonly V[] Out={V.UnitY,V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ,new V(1,0,1),new V(1,0,-1),new V(-1,0,1),new V(-1,0,-1)};
         public const int ClimbTicks=88; // 1.76 seconds for both manual and ring-assisted boarding.
         public static V Wish(Command input)
         {
@@ -182,7 +184,7 @@ namespace Minnow
             V step = (to-from)/steps;
             const float skin=.002f; // Metres. Rounding between world and deck can put feet that touch something just inside it, where no way is open. This frees them.
             if (Obstructed(from,s.Height,cargo,rig))
-                foreach(var way in new[]{V.UnitY,V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ,new V(1,0,1),new V(1,0,-1),new V(-1,0,1),new V(-1,0,-1)})
+                foreach(var way in Out)
                     if (!Obstructed(from+way*skin,s.Height,cargo,rig)) {from+=way*skin;break;}
             V p = from;
             for (int i=0;i<steps;i++)
@@ -233,17 +235,27 @@ namespace Minnow
             if (hard) s.KnockDown();
         }
 
-        static bool FindFooting(ref V p,int cargo,RailKit rig)
+        // Nearest place on deck to p, deck metres, where somebody can stand and walk off. False when there is none.
+        internal static bool FindFooting(ref V p,int cargo,RailKit rig)
         {
             for(int i=0;i<=12;i++)
                 for(int j=0;j<12;j++)
                 {
                     V q = p + new V(MathF.Cos(j*.523599f),0,MathF.Sin(j*.523599f))*(i*(Deck.Big ? .35f:.1f));
                     if (Deck.Big) q.Y=Deck.Floor(q);
-                    if (Deck.Supported(q) && !Obstructed(q,1.78f,cargo,rig)) {p=q;return true;}
+                    if (Deck.Supported(q) && !Obstructed(q,1.78f,cargo,rig) && !Wedged(q,cargo,rig)) {p=q;return true;}
                 }
             return false;
         }
+
+        // No room for a step of 2 cm to any side, even crouched: inside something, or shut in by it. p: deck metres.
+        public static bool Wedged(V p,int cargo,RailKit rig)
+        {
+            for(int k=1;k<=4;k++)                        // The four sides in Out. MoveXZ tries them one by one too.
+                if(!Obstructed(p+Out[k]*Nudge,1.16f,cargo,rig)) return false;
+            return true;
+        }
+        public const float Nudge=.02f;                   // Metres. Less than a crouched step in one tick, more than rounding against a wall.
 
         static bool Obstructed(V p,float height,int cargo,RailKit rig)=>
             Deck.Blocked(p,height,cargo) || Rigging.Blocked(rig,p,height);

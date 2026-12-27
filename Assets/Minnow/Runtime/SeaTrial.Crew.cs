@@ -31,7 +31,7 @@ namespace Minnow
             int slot=sim.Join(PracticeId);
             if (slot<0) return false;
             streams[slot]=new InputWindow();
-            sim.Act(host,ActionKey.Respawn,vessel.Pose);
+            sim.Act(host,ActionKey.Respawn,previous);
             // Near the stern. The Heron's winch controls stand on the centre line. The Northbound's port passage is the clear run aft.
             float side=Deck.Pick(0,1,-3.38f),aft=Deck.Pick(-3.72f,-7.7f,-9);
             sim.Crew[host].Board(new System.Numerics.Vector3(side,0,aft));
@@ -50,7 +50,7 @@ namespace Minnow
 
         public void CrewRequest(ulong sender,CrewAction action,ulong target,int actorVersion,int targetVersion,int gesture)
         {
-            if (net.IsServer && Sailing) sim.Interact(sender,action,target,actorVersion,targetVersion,gesture,vessel.Pose);
+            if (net.IsServer && Sailing) sim.Interact(sender,action,target,actorVersion,targetVersion,gesture,previous);
         }
 
         Sailor Focus(Sailor self,bool shove=false)
@@ -84,6 +84,19 @@ namespace Minnow
             activeGesture=++nextGesture;
             local.CrewRpc(CrewAction.Grab,target.Id,self.Revision,target.Revision,activeGesture);
         }
+        int askedRevision;                                       // Tote.Revision when this guest last asked to drop or throw it.
+        float askedYaw,askedAt=-9;                               // The way they faced then, degrees, and when, seconds of Time.unscaledTime. -9: nothing is asked.
+        // The host's answer may still come. After a second the tote turns with them again, because the host may have refused.
+        bool LettingGo=>Time.unscaledTime-askedAt<1;
+        // The way this player faced in their newest move goes with the request, and the host lets the tote go that way.
+        // Until its answer is on screen a guest's tote stays that way too. It would turn on with them otherwise and then jump back.
+        void AskTote(ToteAction action)
+        {
+            var move=history[sequence%128];
+            local.ToteRpc(action,latest.Box.Revision,move.Yaw,move.Pitch);
+            if(net.IsServer || action==ToteAction.Take)return;
+            askedRevision=latest.Box.Revision;askedYaw=move.Yaw;askedAt=Time.unscaledTime;
+        }
         void TapUse(Sailor self)
         {
             if(CanReceive(self) && IceAccess.AtRack(self,latest.Cargo))
@@ -93,7 +106,7 @@ namespace Minnow
             }
             var station=Deck.Nearby(self.Pos,self.Mode,latest.Cargo);
             if (latest.Box.CanTake(self,latest.Cargo,latest.Line) && station==Fixture.None)
-                local.ToteRpc(ToteAction.Take,latest.Box.Revision);
+                AskTote(ToteAction.Take);
             else if (latest.Box.Owner!=Me) local.UseRpc(Watch.UseKey(station,latest.Hatch!=0,latest.Ice!=0));
         }
 
@@ -157,14 +170,14 @@ namespace Minnow
             bool carrying=latest.Box.Owner==Me;
             if (mouse!=null && mouse.leftButton.wasPressedThisFrame)
             {
-                if (carrying) local.ToteRpc(ToteAction.Throw,latest.Box.Revision);
+                if (carrying) AskTote(ToteAction.Throw);
                 else if (latest.Line.State==RingMode.Held && latest.Line.User==Me) local.UseRpc(ActionKey.Throw);
             }
             if (k.fKey.wasPressedThisFrame && latest.Box.CanTake(self,latest.Cargo,latest.Line) &&
-                !CrewRules.Rescue(target)) local.ToteRpc(ToteAction.Take,latest.Box.Revision);
+                !CrewRules.Rescue(target)) AskTote(ToteAction.Take);
             if (k.gKey.wasPressedThisFrame)
             {
-                if (carrying) local.ToteRpc(ToteAction.Drop,latest.Box.Revision);
+                if (carrying) AskTote(ToteAction.Drop);
                 else local.UseRpc(ActionKey.Drop);
             }
         }

@@ -249,6 +249,8 @@ namespace Minnow.Heron
         // side: 0 left, 1 right. Hand: middle of what that hand holds. Elbow: where its arm comes from. Both turn with the load.
         public Transform Hand(int side)=>hands[side];
         public Transform Elbow(int side)=>arms[side];
+        // Middle of the crate that crew member h carries, deck metres. yaw: where they face, degrees.
+        public static Vector3 Crate(Hand h,float yaw)=>new Vector3(h.Pos.X,h.Pos.Y,h.Pos.Z)+Quaternion.Euler(0,yaw,0)*new Vector3(0,h.Duck?.52f:1.06f,.65f);
         public void Draw(HeronWatch w,int me,float yaw,float pitch,bool outside)
         {
             Carried=Load.None;
@@ -275,7 +277,7 @@ namespace Minnow.Heron
                 var rot=Quaternion.Euler(0,angle,0);
                 var feet=new Vector3(p.X,p.Y,p.Z);
                 if(h.Box){
-                    var point=feet+rot*new Vector3(0,h.Duck?.52f:1.06f,.65f);
+                    var point=Crate(h,angle);
                     Box(point.x,point.y,point.z,angle);
                 }
                 if(i!=me)continue;

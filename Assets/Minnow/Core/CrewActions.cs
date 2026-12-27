@@ -78,6 +78,7 @@ namespace Minnow
 
         // A gesture identifies one continuous press. A release sent before the
         // pickup acknowledgement may still end that grip, never a later one.
+        // hull: the boat of the last Tick, where the crew stand now and where the next Tick starts from.
         public bool Interact(ulong actorId,CrewAction action,ulong targetId,int actorRevision,
             int targetRevision,int gesture,Frame hull)
         {
@@ -108,6 +109,8 @@ namespace Minnow
             {
                 if (!Pranks || !actor.Holding || actor.Partner!=targetId || actor.Gesture!=gesture ||
                     actor.Rescue!=0 || actor.Lift<CrewRules.LiftTicks || target.Mode!=Mode.Held) return false;
+                // Lifted under a low ceiling, their head is inside it and they would hang there. Then they go from their carrier's feet.
+                if (Deck.Blocked(target.Pos,1.78f,Cargo)) target.Pos=CrewRules.CarryPoint(actor,Cargo,Fitted);
                 V launch=hull.World(target.Pos);
                 V aim=Motor.Wish(new Command{Yaw=actor.Yaw,Z=1});
                 float angle=Math.Clamp(26-actor.Pitch,8,62)*MathF.PI/180;

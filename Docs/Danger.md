@@ -40,6 +40,31 @@ A player can no longer die, and the crew cannot be lost. A trip ends early only 
 | `Loss.Wipe`, `ReturnKind.Wipe` | `Core/Danger.cs`, `Core/Recovery.cs` | The old lost-crew ending. Nothing causes it now. Older saves can still hold a receipt with it. |
 | `Mode.Ghost`, `Signal`, `SignalTicks` | `Core/Motor.cs`, `Core/Danger.cs` | The old ghost and its knocks. Nothing sets the mode now. The code for it is still there and unused. |
 
+## Somebody who is stuck
+
+Whoever can't free themselves is put on the nearest clear deck by the host: at sea, on practice and company trips. In port they go to their place on the quay.
+Nobody presses a key for it, and guests see it as any other move. What they hold stays in their hands, a crewmate they carry comes along, and whoever braces on deck keeps bracing. F7 is as it was: practice only.
+It is the last way out. Each line that it writes to the game's log names a place that needs mending.
+
+It does not help somebody who can walk about in a closed corner. No such place is known.
+
+| Name | Where | What it is |
+| --- | --- | --- |
+| `longFall` | `Core/Watch.Stuck.cs` | 250 ticks, 5 seconds, in `Mode.Air` without a break. The highest throw from the roof of the Northbound takes less than 4. In port: falling, that is a `Velocity.Y` other than 0 |
+| `longStuck` | `Core/Watch.Stuck.cs` | 150 ticks, 3 seconds, on their feet and `Wedged` |
+| `stuck[i]` | `Core/Watch.Stuck.cs` | Ticks that crew place `i` has been like that. One free tick makes it 0, and so does a new player in that place (`Join`, `ReleaseSeat`) or a new trip (`Reset`). Only the host has it, and it is not sent or saved |
+| `stuckAir[i]` | `Core/Watch.Stuck.cs` | Whether those ticks were in the air. When that changes, `stuck` starts at 0 again |
+| `Motor.Wedged(p, cargo, rig)` | `Core/Motor.cs` | True without room to go `Nudge` to any of the four sides, even crouched. `p` is the feet, deck metres, `cargo` the side of the ballast and `rig` the kit on the rail |
+| `Quayside.Wedged(p, hull, show)` | `Core/Quayside.cs` | The same in port, also up a step. `p` is the feet, world metres, `hull` the moored boat, and `show` whether the Blue Heron is on display |
+| `Nudge` | `Core/Motor.cs` | .02 metre. A crouched step in one tick is .039, and rounding at a wall is far less |
+| `Motor.FindFooting(ref p, cargo, rig)` | `Core/Motor.cs` | Finds the nearest place to stand and walk off, up to 4.2 metres from `p`, 1.2 on Tin Minnow. If there is none they go to `Deck.Spawn` |
+| `Watch.Unstick(i, f)` | `Core/Watch.Stuck.cs` | At sea, for crew place `i`, right after `Motor.Step`. `f` is the hull now. True when it put them somewhere else. The gnome or crate in their hands is moved along at once, because a wave or a sliding tote may knock it out of them later in the same tick |
+| `Watch.UnstickAshore(i, hull, show)` | `Core/Watch.Stuck.cs` | In port, right after `Quayside.Step` |
+| `Watch.Log` | `Core/Watch.Stuck.cs` | Gets the line. `SeaTrial` sets it to `Debug.Log`. The line starts with `[Stuck]` and has the boat, whether in the air, on deck or in port, and from where to where in deck metres. No names |
+
+`CrewStuck` puts somebody in solid places on every boat, with empty hands, a tote and a crewmate. `CrewNotStuck` runs throws from the roof, swimming, the rubber duck, and walking and jumping
+about on every boat and in port, with one guest whose moves hardly come through, and fails if anybody is moved.
+
 ## Rules and implementation choices
 
 The Tin Minnow has **one bilge**. Two independent side loads contribute to a single gauge. Each seam admits 2 points per second. Pumping removes up to 3 per second, favoring the heavier side. Water stays after sealing. At 50 the boat slows, at 80 the horn sounds, and 100 or more for 10 consecutive seconds sinks it. Dropping below 100 resets the grace timer. F3 shows side levels, valve, open seams and living count.

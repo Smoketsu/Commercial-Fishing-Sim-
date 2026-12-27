@@ -47,7 +47,7 @@ namespace Minnow
             if(!net.IsServer || seen!=epoch || !Sailing)return;
             if(act==JunkAct.Party){sim.SwitchParty(id,vessel.Pose);return;}
             if(act==JunkAct.Dance){sim.Dance(id,number);return;}
-            if(act>=JunkAct.Take){sim.ActGnome(id,act,vessel.Pose);return;}
+            if(act>=JunkAct.Take){sim.ActGnome(id,act,previous);return;}
             sim.ActJunk(id,act,number,vessel.Pose);
             SaveRoof(); // At once, or a sale in the same tick would lose the find.
         }

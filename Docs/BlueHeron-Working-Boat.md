@@ -91,7 +91,8 @@ The boat, in [HeronHull.cs](../Assets/Minnow/Core/HeronHull.cs). Positions are d
 | --- | --- | --- |
 | `Mid` | 9 | Distance from the transom to the middle. The model measures from the transom, so model Z = deck Z + `Mid` |
 | `Width`, `Length` | 6.7, 18 | Inside width between bulwarks, and length at the waterline |
-| `Bulwark` | .94 | Height of the side to jump over |
+| `Bulwark` | .94 | Height of the side to jump over. Beside the wheelhouse the way is closed up to its roof, 3.3 m, because nobody could walk out of there again. That part starts at deck Z 1.5, where the walkway map narrows to the steps |
+| `Beside(p)` | Z 1.5 to 5.66, 1.7 to 3.75 m from the middle line, below 3.3 | The same strip for the tote. `p` is the tote's middle in deck metres. It is solid for a tote, which bounces off and stays on the after deck, because nobody can fetch one from there |
 | `Low` | −2.33 | Height of the hold floor |
 | `DryKg` | 141506 | Empty weight |
 | `Float`, `Draft` | 1.3, 1.2 | Main deck above flat water, and depth of the buoyancy points at rest |
@@ -151,7 +152,7 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 459 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 453, commercial builds 454 and test companies 457 |
+| `HeronPracticeProtocol` = 481 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 475, commercial builds 476 and test companies 479 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
 | `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. Its first byte is `layout` = 147, raised for the sorting table. Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |

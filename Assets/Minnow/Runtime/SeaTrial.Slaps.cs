@@ -113,6 +113,7 @@ namespace Minnow
             for(int i=0;i<6;i++)
             {
                 ulong id=display.At(i).Id;
+                if(!view.sailors[i].gameObject.activeInHierarchy)continue; // This player's own hidden body would never put the hand down again.
                 if(SlapArm(id,out var sign,out var reach,out var way,out var palm))
                     view.Figure(i)?.Play(sign,reach.U(),way.U(),palm.U(),slapSeen.Phase==SlapPhase.Slapping);
             }

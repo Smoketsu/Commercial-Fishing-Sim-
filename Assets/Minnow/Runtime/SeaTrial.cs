@@ -23,7 +23,8 @@ namespace Minnow
         readonly InputWindow[] streams=new InputWindow[6];
         readonly Command[] commands=new Command[6], history=new Command[128];
         CrewPeer local;
-        Frame previous,predictionHull;
+        Frame previous;                 // The boat of the last tick, where the next one starts. Between ticks vessel.Pose is already a step ahead, up to 9 cm. Something let go from there could start inside a wall and hang in the air.
+        Frame predictionHull;
         Snapshot latest,older,display;
         Snapshot shownFrom;       // The update that display started from. The host's is always older.
         float shownShare;         // How far display is from it to the next one, 0 to 1. Up to 2.5 on a guest whose next one is late, more if the two are only a tick apart.
@@ -44,18 +45,18 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=454;
+        public const ushort Protocol=476;
 #else
-        public const ushort Protocol=453;
+        public const ushort Protocol=475;
 #endif
-        public const ushort NetPracticeProtocol=455;
-        public const ushort LinePracticeProtocol=456;
-        public const ushort TestProtocol=457; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=458;
-        public const ushort HeronPracticeProtocol=459;
-        public const ushort NorthboundPracticeProtocol=460;
-        public const ushort SquidPracticeProtocol=462;
-        public const ushort TunaPracticeProtocol=463;
+        public const ushort NetPracticeProtocol=477;
+        public const ushort LinePracticeProtocol=478;
+        public const ushort TestProtocol=479; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=480;
+        public const ushort HeronPracticeProtocol=481;
+        public const ushort NorthboundPracticeProtocol=482;
+        public const ushort SquidPracticeProtocol=484;
+        public const ushort TunaPracticeProtocol=485;
 
         void Awake()
         {
@@ -69,6 +70,7 @@ namespace Minnow
             }
             Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             Application.runInBackground=true;
+            sim.Log=Debug.Log;
             PrepareDial();PrepareRepairs();PrepareGlyphs();PrepareKeys();
             Time.fixedDeltaTime=Motor.Dt;
             net.NetworkConfig.ProtocolVersion=Protocol;
@@ -165,7 +167,7 @@ namespace Minnow
             ocean.ReleaseClock();
             returnClock=default;skipReturn=false;
             ClearPower();local=null; CancelPass(); latest=older=display=default; predicted=default;playback=new Playback<Snapshot>();
-            activeGesture=0;pendingPerson=0;eyeHeight=1.63f;
+            activeGesture=0;pendingPerson=0;askedAt=-9;eyeHeight=1.63f;
             sim.SetPranks(allowPranks);
             ClearChart();sim.Reset(); Array.Clear(sim.Crew,0,6); Array.Clear(history,0,128);
             RemoveVices();RemoveSki();RemoveTrail();RemoveTuning();RemoveLookout();RemoveJunk();
@@ -254,11 +256,11 @@ namespace Minnow
         {
             if(AtQuay){QuayAction(id,action);return;}
             if(action==ActionKey.DropAnchor && company!=null && company.Book.Tied)return;
-            if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,vessel.Pose);
+            if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,previous);
         }
-        public void HandleTote(ulong id,ToteAction action,int revision)
+        public void HandleTote(ulong id,ToteAction action,int revision,(float Yaw,float Pitch)? aim=null)
         {
-            if (net.IsServer && Sailing) sim.HandleTote(id,action,revision,vessel.Pose);
+            if (net.IsServer && Sailing) sim.HandleTote(id,action,revision,previous,aim);
         }
         public void HandleFish(ulong id,FishAction action,int rail,int revision)
         {
@@ -390,7 +392,7 @@ namespace Minnow
         public void Accept(Snapshot snap)
         {
             if (snap.Tick<=latest.Tick) return;
-            if(snap.Epoch!=latest.Epoch || snap.RecoveryClock.Active)ClearPower();
+            if(snap.Epoch!=latest.Epoch || snap.RecoveryClock.Active){ClearPower();askedAt=-9;}
             if(snap.Epoch!=latest.Epoch || snap.RecoveryClock.Active)
             {
                 plot=default;reviewing=false;
@@ -546,7 +548,7 @@ namespace Minnow
             }
             else (shownFrom,to,shownShare)=playback.Show(Time.unscaledTimeAsDouble);
             float alpha=shownShare;
-            display=Snapshot.Blend(shownFrom,to,alpha);
+            display=Snapshot.Blend(shownFrom,to,alpha,out float left);
             bool stalled=!net.IsServer && Time.unscaledTime-received>.32f;
             if(stalled){ocean.ReleaseClock();if(ocean.contact)ocean.contact.Clear();}
             else if(!net.IsServer)ocean.Follow(Mathf.LerpUnclamped(shownFrom.OceanTime,to.OceanTime,alpha),false);
@@ -584,7 +586,7 @@ namespace Minnow
             Tipsy(self);
             DressCrew();
             view.Sights.Clear();
-            view.Show(display,Me,exterior,self);
+            view.Show(display,Me,exterior,self,left,LettingGo && display.Box.Revision==askedRevision ? askedYaw:(float?)null);
             ShowLoose(contactFrame,stalled);
             ShowSlap();
             ShowPresence();

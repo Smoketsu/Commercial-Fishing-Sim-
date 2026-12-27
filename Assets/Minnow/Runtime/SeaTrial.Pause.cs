@@ -142,7 +142,7 @@ namespace Minnow
                 sim.Throttle=MenuLook.Slide("Throttle",sim.Throttle,-.55f,1);
                 if(MenuLook.Board("STOP THE BOAT")){vessel.body.linearVelocity=Vector3.zero;sim.Throttle=0;}
                 int weight=MenuLook.Row(-1,"WEIGHT TO PORT","NO WEIGHT","WEIGHT TO STARBOARD");
-                if(weight>=0)sim.Shift(weight-1,vessel.Pose);
+                if(weight>=0)sim.Shift(weight-1,previous);
                 if(MenuLook.Board("TOTE BACK TO STARBOARD  (F9)"))sim.Box.Restore();
                 if(MenuLook.Board("RESET BOAT AND CREW  (F8)"))ResetTrial();
             }
