@@ -260,13 +260,15 @@ namespace Minnow
                 float t=i/(cuts-1f),fore=Max(0,(t-.45f)/.55f);      // 0 amidships to 1 at the bow.
                 return ((t-.5f)*length,beam*(1-Pow(fore,2.4f))*(.86f+.14f*Min(1,t*3)),side*(1+(kind==2?1.05f:.5f)*fore*fore));
             }
+            float Chine(int i)=>.82f-.12f*i/(cuts-1);               // Width at the waterline, as a share of the width at the rail. Finer towards the bow.
+            float Keel(int i)=>-.45f+.05f*i/(cuts-1);               // Height of the keel, metres.
             for(int i=0;i+1<cuts;i++)
             {
                 var a=Cut(i);var b=Cut(i+1);
                 foreach(int s in new[]{-1,1})
                 {
                     V Rail((float Along,float Half,float Rail) c,float share,float up)=>m+x*(c.Along+(share<1?0:0))+z*c.Half*share*s+y*up;
-                    V r0=Rail(a,1,a.Rail),r1=Rail(b,1,b.Rail),c0=Rail(a,.82f,-.02f),c1=Rail(b,.7f,-.02f),k0=Rail(a,0,-.45f),k1=Rail(b,0,-.4f);
+                    V r0=Rail(a,1,a.Rail),r1=Rail(b,1,b.Rail),c0=Rail(a,Chine(i),-.02f),c1=Rail(b,Chine(i+1),-.02f),k0=Rail(a,0,Keel(i)),k1=Rail(b,0,Keel(i+1));
                     V w0=Rail(a,1,a.Rail-.14f),w1=Rail(b,1,b.Rail-.14f); // Under the rubbing strake.
                     Quad(kind==2?Tone.Teal:Tone.Grey,r0,r1,w1,w0,z*s);Quad(paint,w0,w1,c1,c0,z*s);Quad(Tone.Rust,c0,c1,k1,k0,z*s-y);
                     float floor=kind==2?.55f:.2f;V i0=Rail(a,.88f,a.Rail),i1=Rail(b,.88f,b.Rail),f0=Rail(a,.8f,Min(a.Rail-.1f,floor*a.Rail/side)),f1=Rail(b,.8f,Min(b.Rail-.1f,floor*b.Rail/side));

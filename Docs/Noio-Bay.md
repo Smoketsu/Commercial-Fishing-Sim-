@@ -1,6 +1,6 @@
 # Noio Bay
 
-The warm-water region, planned for contract eight onward. **Status:** closed. The place is in the game: water, sea floor, hills, mountains, harbor, birds and chart. Its main job is [pole-and-line tuna](Poles.md). No desk offers it until it has been played. Nobody has seen it in Unity yet.
+The warm-water region, planned for contract eight onward. **Status:** closed. The place is in the game: water, sea floor, hills, mountains, harbor, birds and chart. Its main job is [pole-and-line tuna](Poles.md). No desk offers it until it has been played. The bay was first seen in Unity on 27 December 2026, see [Check in Unity](#check-in-unity). The poles were not yet.
 
 It is **Kāneʻohe Bay on Oʻahu, Hawaii**, with the pier at Heʻeia Kea as home. Nate chose the place on 25 December 2026 and said yes to the [map](https://claude.ai/artifact/DDqGKKqvB22UeM6mYHUDYY) on 27 December. The name is invented: the noio is the black noddy, the bird that shows Hawaiian fishermen where the tuna are.
 
@@ -28,7 +28,9 @@ Everything is simple shapes painted from one picture with a square for each colo
 
 Boards on piles mark the ways: red triangles to starboard of a boat that comes home, green squares to port, as on American waters. Eight lanterns light the pier at night.
 
-White water shows where the swell first meets the outer reefs. It is only a picture, laid by the same [surf](Water-Techniques.md) that breaks on every coast, and it keeps 40 m off the ways out.
+White water shows where the swell first meets the outer reefs. It is only a picture, laid by the same [surf](Water-Techniques.md) that breaks on every coast, and it keeps 40 m off the ways out. Each strip thins out over its last 12 m. Piles, marks and moored boats have none, because foam round them would look like a reef.
+
+**The lagoon is sheltered**, as the real one is. The outer reef breaks the swell, so only a fifth of a squall's waves reach the water west of chart east 750. From there to 1150 they grow to full size. A crew can run home and wait a squall out in the lagoon. It also keeps the drawn sea off the pier and the sandbar: the game draws all water as rough as it is at the boat.
 
 ## Steering by color
 
@@ -36,7 +38,7 @@ The water is the point of this region, so it is clear and has a floor.
 
 - **Bright turquoise** is shallow sand. **Dark green-brown** is coral. **Deep blue** is safe.
 - Reefs and the sandbar are no walls. They keep about 30 cm of water, and a boat that sails over them runs aground, as on any other shoal. The way off is the same tow.
-- The floor that shows is close to the one a keel touches, but not the same. `NoioGround` finds both equal at the corners of the drawn triangles. Between them, 95% of 40,000 places in a separate test were within 29 cm. Where the water is under 3.5 m deep, 3.5% of places are drawn over 30 cm too deep, most likely to matter at reef edges. Make this finer before the bay opens.
+- The floor that shows is close to the one a keel touches, and where they differ it shows shallower water, not deeper. `NoioGround` finds both equal at the corners of the drawn triangles. Between them, where the water is under 3.5 m deep, 0.1% of 60,000 places are drawn over 30 cm too deep, and 2.3% over 30 cm too shallow. Before the corners were moved to the places of the depth numbers, 4% were too deep.
 - Most of the lagoon inside the reefs has a muddy floor of one dull green, so there is little to see there except beside the reefs.
 
 The look is `Noio` in [SeaLook.cs](../Assets/Minnow/Core/SeaLook.cs), and [Water looks](Water-Looks.md) explains every number. It was chosen in a preview that uses HDRP's own formula for light under water and the light of the other regions' Unity pictures. How bright the floor is against the water is a guess in that preview, so look at it first in Unity.
@@ -55,6 +57,10 @@ The data folder is the project's `warm-region/data`. Without the last argument i
 | `GroundE`, `GroundN`, `GroundStep`, `GroundColumns` | NoioBay.Data.cs | The drawn ground reaches past the chart. Its west and south edge in chart metres, metres between two numbers (20), and numbers in a row |
 | `RidgeE`, `RidgeN`, `RidgeStep`, `RidgeColumns`, `RidgeText` | NoioBay.Data.cs | The same for the mountains, at true size with 50 m between numbers. Their table ends where the drawn ground begins. 0 marks what lies behind the crest and is not drawn |
 | `Breakers` | NoioBay.Data.cs | Lines where waves break over the reefs, each with the open sea on its right |
+| `Taper` | Surf.cs | 12. Metres over which a breaker thins out towards each end |
+| `Surfed` | NoioBay.cs | The coast and the pier: what may have white water |
+| `Lee(p)`, `Region.Lee` | NoioBay.cs, Region.cs | Share of a squall's waves that reaches a place, 0 to 1. `StormFront.Exposure` asks for it, so the danger of a squall follows it too |
+| `Quiet`, `Inside`, `Outside` | NoioBay.cs | .2, 750 and 1150: that share in the lagoon, and the chart metres east where it starts to grow and where it is full. A guess, not tuned by playing |
 | `Coast`, `Docks` | NoioBay.Data.cs | Outlines of the natural shore, and of the pier |
 | `Names`, `Routes` | NoioBay.Data.cs | The nine places to fish later, and the clear way to each from the berth |
 | `FloorText`, `LieText`, `SandText`, `MudText` | NoioBay.Data.cs | Packed tables: depth of the chart, height of the drawn ground, share of sand against coral, share of mud. The comment beside each gives its units |
@@ -72,7 +78,8 @@ The data folder is the project's `warm-region/data`. Without the last argument i
 | `Floor(c)`, `Depth(p)`, `Bed(p)` | NoioBay.cs | Measured depth, depth a boat meets (0 in anything solid), and depth that is drawn (runs on under the pier) |
 | `Surfaces` | NoioLand.cs | Names of the materials: the ground, the pier's slab, the mountains, and the harbor's paint (`Kit`) |
 | `Deck`, `Foot`, `Tile` | NoioLand.cs | Height of the pier, how far its sides go down, and metres its texture covers |
-| `Side`, `Fine`, `Coarse` | NoioLand.cs | Metres the ground's one texture covers (4,096), and metres between corners on the chart (8) and far from it (up to 80) |
+| `Side`, `Fine`, `Coarse` | NoioLand.cs | Metres the ground's one texture covers (4,096), and metres between corners on the chart (10, the same places as the numbers of `Floor`) and far from it (up to 80) |
+| `Sag`, `sag` | NoioLand.cs | .1. A square of ground whose two ways of splitting differ by more than twice this, in metres, is split the shallower way, down to 6 m deep. `sag` is half that difference for one square |
 | `lie`, `ridge`, `sand`, `mud` | NoioLand.cs | The packed tables, unpacked |
 | `Up(e,n)` | NoioLand.cs | Height of the drawn ground at a chart place. On the chart it follows `Bed`, and over the next 100 m it turns into the survey |
 | `Lines`, `Terrain`, `Pier` | NoioLand.cs | The grid's lines, the ground (about 129,000 triangles in pieces), and the slab |
@@ -87,22 +94,23 @@ The data folder is the project's `warm-region/data`. Without the last argument i
 
 Generate Sea Trial first. Then run the play test `ShowsNoioBay` and take pictures from these places, at noon in calm weather. Numbers are chart metres east and north (`ChartedWater.P`).
 
-1. From the berth (225, 310), 5 m up, looking down at (260, 390): sand and coral 6 m down should show.
+1. From the berth (225, 310), 5 m up, looking down at (260, 390): sand and coral should show, up to 10.6 m down.
 2. From (470, 960), 7 m up, towards (640, 930): deep blue that turns bright at the sandbar.
 3. From (980, 250), 130 m up, towards (700, 900): the whole reef.
 4. The same three in a storm and at night.
 5. From (222, 318), 5 m up, towards (150, 293): the pier, the harbor and the mountains. By night too, for the lanterns.
-6. Time per frame at 1 to 3 on Low and High, against The Sounding from its berth. This is 219,000 triangles, against 460,000 there at most.
+6. Time per frame at 1 to 3 on Low and High, against The Sounding from its berth. This is 176,000 triangles, against 460,000 there at most.
 7. Look for land or reef that pokes through in wave troughs, and for flicker along the waterline.
+
+**Seen on 27 December 2026**, at commit `ddc9a246`, on Nate's PC. The clear water, reefs, harbor and mountains look right by day, and the coast appears 0.85 s after the first visit. A forced storm bared flat patches of the sandbar and washed over the pier, square foam lay round the marks, and breakers ended square. The shelter and the surf changes above answer that and have not been seen yet. From 130 m up, the coral and the near hills show a repeating grid. No player gets that high, so it stays for now.
 
 ## Next
 
 Before the bay opens (`Open` in [Region.cs](../Assets/Minnow/Core/Region.cs)):
 
 1. Look at the bay and at the [poles](Poles.md) in Unity, and play a day.
-2. Make the drawn floor finer at reef edges.
-3. Measure how long the way out takes, and set `Share` by it. 80 is a guess.
-4. Teach the job in the [tutorials](Tutorials.md), and add skipjack to the Blue Heron's fish in `MenuWords.Catches`. The bay also needs a postcard, `MenuCard-NoioBay.jpg`, see [Menus.md](Menus.md).
-5. Let `WholeCareerScenarios` and `CampaignTrial` work the new job.
+2. Measure how long the way out takes, and set `Share` by it. 80 is a guess.
+3. Teach the job in the [tutorials](Tutorials.md), and add skipjack to the Blue Heron's fish in `MenuWords.Catches`. The bay also needs a postcard, `MenuCard-NoioBay.jpg`, see [Menus.md](Menus.md).
+4. Let `WholeCareerScenarios` and `CampaignTrial` work the new job.
 
 After that, more fish, and squalls.

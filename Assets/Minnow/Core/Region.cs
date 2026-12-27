@@ -68,6 +68,8 @@ namespace Minnow
         internal static Func<V,float> Coast;
         // Swell from 0 to 1 that a steady wind keeps up at a point, squall or not. Null where the sea is calm between squalls.
         internal static Func<V,float> Breeze;
+        // Share of a squall's swell and wind waves that reaches a point, 0 to 1. Null where only the berth is sheltered. Gull Inlet has its own rule.
+        internal static Func<V,float> Lee;
         // Metres to the nearest hazard without a collision shape: a reef, a mark or the map's edge. Null in Gull Inlet.
         internal static Func<V,float> Bare;
         // Crab grounds of the region. Null where Gull Inlet's list applies. Always as many as in Gull Inlet, see CrabGround.
@@ -76,7 +78,7 @@ namespace Minnow
         {
             if(Now.Id==id)return;
             Now=Of(id)??throw new ArgumentOutOfRangeException(nameof(id));
-            Coast=Bare=Breeze=null;Crab=null;Fill();
+            Coast=Bare=Breeze=Lee=null;Crab=null;Fill();
         }
         // Written in Region.Water.cs. Tools/Operations builds without that file, where this call drops out.
         static partial void Fill();

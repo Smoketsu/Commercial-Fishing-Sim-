@@ -21,6 +21,7 @@ The main job of [Noio Bay](Noio-Bay.md): skipjack, swung aboard one by one with 
 - **Fish land in the middle of the deck** and slide about like the trawl's. Throw or push them into the hatch. The two poles nearest the stern stand beside it, so most of their fish go straight down. Whoever stands upright behind a pole gets knocked down by a flying fish. Crouch, or stand clear.
 - **The frenzy** ends as suddenly as it began, after about 70 seconds of feeding. That school then stays down for three minutes. Go to the next birds.
 - **Without the spray** only half as many bite, because they see the boat.
+- **A squall** hits outside the reef with full force. The lagoon is [sheltered](Noio-Bay.md), so run in and wait.
 - **The bait needs moving water.** Without deck power for a minute, half of it dies.
 - **The deckhand** nets the bait, throws it and runs the spray while you hold a pole, and puts the catch away afterwards. So one player can fish too.
 - **Skipjack keeps as long as other fish**, and sells for $37.50, the same as a herring until prices are balanced.
