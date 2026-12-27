@@ -115,14 +115,14 @@ Shader "Minnow/Surf"
                 float2 p=i.still;
                 float t=_Time.y;
                 float2 drift=float2(Noise(p*.31+t*.17),Noise(p.yx*.37-t*.14))-.5; // Slow eddies.
-                float size=Size(i.uv.z);
+                float size=i.uv.y<0?i.uv.z*lerp(.45,1,_Sea):Size(i.uv.z); // Ocean swell breaks on an open reef in calm weather too, and warns a crew off it.
                 float reach=1.1+6.4*size;                           // Metres off the rock where the white ends.
                 float d=max(0,i.uv.x)+drift.x*1.5*saturate(size*2)+(Noise(p*1.7+drift)-.5)*.5; // Metres off the rock, with a ragged edge.
                 float whole=1;                                      // Share of the white that is left on an open reef. 1 along a coast.
                 if(i.uv.y<0)                                        // No rock hides the inner edge there, so both edges are torn and the breaker has gaps.
                 {
                     float torn=.6*Noise(p*.21+t*.05)+.4*Noise(p*.57-t*.07); // 0 to 1, in patches of 5 and 2 metres.
-                    d+=3.4*torn-2.6;
+                    d+=3.4*torn-3.2;
                     whole=smoothstep(0,1.6,i.uv.x+3-3.2*torn)*smoothstep(.22,.55,.7*Noise(float2(i.uv.y*.075,t*.04))+.45*torn);
                 }
                 float go,power,hit;Swell(i.uv.y,go,power,hit);
