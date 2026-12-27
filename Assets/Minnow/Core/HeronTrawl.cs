@@ -230,6 +230,11 @@ namespace Minnow.Heron
         }
         void Untie(int tick)
         {
+            Renew();
+            Open=true;opened=tick;List(); // The slots have changed, and a throw names one of them.
+        }
+        void Renew()
+        {
             // A bed never reuses a slot, so each bag gets a new one. Fish left from the last bag keep their places.
             var old=bed;var kept=deck.ToArray();
             bed=new Bed();deck.Clear();bags++;
@@ -240,7 +245,6 @@ namespace Minnow.Heron
                 if(f.State==Phase.Falling)hopper.Add(kept[i]);
                 else Spill(kept[i],f.Center,F.Zero,MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y));
             }
-            Open=true;opened=tick;List(); // The slots have changed, and a throw names one of them.
         }
         void Spill(Catch fish,F at,F speed,float yaw)
         {
@@ -300,6 +304,15 @@ namespace Minnow.Heron
                         Mark=new FishMark(FishMark.Roll(deck[i].School,deck[i].Index),FishMark.FreshAt(deck[i].Air,-1,now))});
             }
         }
+        public int Filling;                            // School the poles still catch from, 0 for none. Its last box waits for more. See PoleRig.
+        // A fish swung aboard with a pole joins the ones on deck. at, speed, yaw: as in the bed. clock: trip tick.
+        internal void Swing(int school,int index,F at,F speed,float yaw,int clock)
+        {
+            if(bags==0 || deck.Count==SpillBed.Capacity)Renew(); // The bed takes no fish before its first bag.
+            Spill(new Catch{School=school,Index=index,Kind=PoleRig.Skipjack,Air=clock},at,speed,yaw);
+        }
+        // Fish that still fit into the box this school has started, 0 when it has none.
+        internal int Gap(int school)=>-(deck.FindAll(f=>!f.Gone && f.School==school).Count+hopper.FindAll(f=>f.School==school).Count)&HeronShip.PerBox-1;
         // Four fish of one school make a box. The last ones of a school go in a part box.
         void Pack(Action<FishLot> packed)
         {
@@ -307,7 +320,7 @@ namespace Minnow.Heron
             {
                 int school=hopper[i].School;
                 var box=hopper.FindAll(f=>f.School==school);
-                if(box.Count<HeronShip.PerBox && (deck.Exists(f=>!f.Gone && f.School==school) || Landed && net.Exists(f=>f.School==school)))
+                if(box.Count<HeronShip.PerBox && (school==Filling || deck.Exists(f=>!f.Gone && f.School==school) || Landed && net.Exists(f=>f.School==school)))
                 {i++;continue;} // More of them are still to come.
                 var lot=new FishLot{School=school,Kind=box[0].Kind,Air=box[0].Air,Ice=-1};
                 for(int n=0;n<box.Count && n<HeronShip.PerBox;n++)
@@ -368,7 +381,7 @@ namespace Minnow.Heron
             foreach(var f in Loose)
             {
                 w.Write((byte)f.Slot);w.Write((short)MathF.Round(f.At.X*1000));w.Write((short)MathF.Round(f.At.Y*1000));
-                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(f.Fall|(f.Kind==StockKind.Herring?32:f.Kind==ShrimpGround.Kind?64:f.Kind==StockKind.Pollock?96:0))); // A fall ends after 18 ticks.
+                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(f.Fall|(f.Kind==StockKind.Herring?32:f.Kind==ShrimpGround.Kind?64:f.Kind==StockKind.Pollock?96:f.Kind==PoleRig.Skipjack?128:0))); // A fall ends after 18 ticks.
                 w.Write(f.Mark.Bits);
             }
             w.Write((byte)BenchKind);w.Write((byte)Bench.Count);
@@ -393,8 +406,8 @@ namespace Minnow.Heron
             {
                 var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadInt16()*.0001f};
                 int tail=r.ReadByte();f.Mark=new FishMark(r.ReadUInt16());
-                f.Fall=tail&31;f.Kind=(tail>>5) switch{0=>StockKind.Mackerel,1=>StockKind.Herring,2=>ShrimpGround.Kind,_=>StockKind.Pollock};
-                if(tail>127)throw new InvalidDataException();
+                f.Fall=tail&31;f.Kind=(tail>>5) switch{0=>StockKind.Mackerel,1=>StockKind.Herring,2=>ShrimpGround.Kind,4=>PoleRig.Skipjack,_=>StockKind.Pollock};
+                if(tail>159)throw new InvalidDataException();
                 if(f.Slot>=SpillBed.Capacity || f.Fall>SpillBed.DropTicks)throw new InvalidDataException();
                 t.Loose.Add(f);
             }

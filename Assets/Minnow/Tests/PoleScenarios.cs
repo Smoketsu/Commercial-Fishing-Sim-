@@ -1,0 +1,204 @@
+using System;
+using System.IO;
+using System.Linq;
+using Minnow.Heron;
+using V=System.Numerics.Vector3;
+using Chore=Minnow.Heron.Job;
+
+namespace Minnow
+{
+    // Pole-and-line fishing for skipjack in Noio Bay: the grounds, the bait, the frenzy, the swing and what lands on deck.
+    public static partial class Scenarios
+    {
+        // Runs a test aboard the Blue Heron in Noio Bay and puts the usual boat and region back.
+        static void OnNoio(Action test)=>OnHeron(()=>
+        {
+            Region.Use(RegionId.NoioBay);
+            try{test();}finally{Region.Use(RegionId.GullInlet);}
+        });
+        static int First(HeronTrip t,StockKind kind)=>Array.FindIndex(t.W.Grounds.Groups,g=>g.Species==kind); // First school of a kind.
+        // Lies still metres east of the middle of a school.
+        static void Beside(HeronTrip t,int school,float metres=8)=>t.Hull=Hull(t.W.Grounds.Groups[school].Center+V.UnitX*metres);
+        // One haul of the ring net over a school of bait.
+        static void Net(HeronTrip t)=>t.Haul(First(t,PoleRig.Nehu));
+
+        // A scripted fisher: looks at the water, and flicks the view up lag ticks after a bite shows.
+        sealed class Fisher
+        {
+            readonly HeronTrip trip;readonly ulong id;readonly int pole,lag;int seen; // seen: ticks since the bite came up.
+            float pitch=30;                             // Degrees below level.
+            public Fisher(HeronTrip trip,ulong id,int pole,int lag=15){this.trip=trip;this.id=id;this.pole=pole;this.lag=lag;}
+            public void Stand(){trip.Stand(id,PoleRig.Rail[pole].X,PoleRig.Rail[pole].Y);trip.Must(id,Chore.TakePole);}
+            public void Step(int tick)
+            {
+                var p=trip.Ship.Plant.Poles.Poles[pole];
+                seen=p.Phase==PolePhase.Bite?seen+1:0;
+                pitch=seen>lag?MathF.Max(-20,pitch-5):MathF.Min(30,pitch+4);
+                trip.Inputs[trip.W.Find(id)]=new Command{Seq=tick,Yaw=90,Pitch=pitch};
+            }
+        }
+
+        static void PoleGrounds()=>OnNoio(()=>
+        {
+            var map=NoioBay.Map;
+            foreach(var g in NoioFish.Sea)
+            {
+                Check(NoioBay.Routes.Any(r=>map.Leg(r[^1],g.Point)),g.Name+" cannot be reached");
+                for(int d=0;d<360;d+=10)Check(map.Depth(g.Point+Soundings.Unit(d)*(NoioFish.SeaRange+PoleRig.Reach))>8,g.Name+" has a reef in the way at "+d);
+                Check(NoioFish.At(g.Point)==PoleRig.Skipjack,"guests take it for bait");
+            }
+            foreach(var g in NoioFish.Bay)
+            {
+                Check(NoioBay.Routes.Any(r=>r.Any(turn=>map.Leg(turn,g.Point))),g.Name+" cannot be reached");
+                for(int d=0;d<360;d+=10)Check(map.Depth(g.Point+Soundings.Unit(d)*22)>4,g.Name+" is too shallow at "+d);
+                Check(NoioFish.At(g.Point)==PoleRig.Nehu,"guests take it for skipjack");
+            }
+            foreach(int seed in new[]{1,83,977})
+            {
+                var day=map.Open(seed);
+                for(int t=0;t<30000;t++)
+                {
+                    day.Advance(Harbor.Berth,0,0);
+                    if(t%500==0)foreach(var s in day.Groups.Skip(1))Check(s.Feeding>0==(s.Species==PoleRig.Skipjack) && s.Velocity.Length()<1,"birds over "+s.Species+", speed "+s.Velocity.Length());
+                }
+            }
+        });
+        // Bait: into the tank and never into a box, no more than fits, and half of it dies without water.
+        static void PoleBait()=>OnNoio(()=>
+        {
+            var t=new HeronTrip(2);t.Run(1);
+            var plant=t.Ship.Plant;var rig=plant.Poles;
+            t.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);Check(!t.Do(1,Chore.Chum),"no bait yet");
+            Net(t);
+            Check(rig.Bait==12 && plant.Raw==0 && t.Ship.Aboard==0,"a haul fills half the tank, got "+rig.Bait+" and boxes "+plant.Raw);
+            Net(t);Net(t);
+            Check(rig.Bait==PoleRig.Tank && plant.Raw==0,"a full tank, got "+rig.Bait);
+            plant.Power=false;t.Run(PoleRig.DryTicks-5);Check(rig.Bait==PoleRig.Tank,"a short outage does no harm");
+            plant.Power=true;t.Run(1000);plant.Power=false;t.Run(900);Check(rig.Bait==PoleRig.Tank,"they recover while the water runs");
+            t.Run(200);Check(rig.Bait==PoleRig.Tank/2,"half die without water, left "+rig.Bait);
+            plant.Power=true;t.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);
+            Check(t.Do(1,Chore.Chum) && !t.Do(1,Chore.Chum) && rig.Bait==PoleRig.Tank/2-1,"one scoop at a time");
+            Check(rig.Frenzy==0,"nobody there to eat it");
+            // Elsewhere there are no poles, and the packet stays as it was.
+            Region.Use(RegionId.GullInlet);t=new HeronTrip(1);t.Run(1);Check(t.Ship.Plant.Poles==null && Seen(t).Plant.Poles==null,"poles outside Noio Bay");
+        });
+        // The frenzy: starts with bait, needs a slow boat, ends by itself, and the school stays down for a while.
+        static void PoleFrenzy()=>OnNoio(()=>
+        {
+            var t=new HeronTrip(3);t.Run(1);var rig=t.Ship.Plant.Poles;Net(t);Net(t);
+            int school=First(t,PoleRig.Skipjack);
+            Beside(t,school);t.Run(1);Check(rig.School==school && rig.Frenzy==0,"in reach");
+            t.Hull=Hull(t.W.Grounds.Groups[school].Center,2.5f);t.Run(2);Check(rig.School==0,"a fast boat leaves them behind");
+            Beside(t,school,PoleRig.Reach+3);t.Run(1);Check(rig.School==0,"too far off");
+            var fisher=new Fisher(t,2,0);fisher.Stand();int tick=1;
+            void Go(int ticks,bool feed)
+            {
+                for(int i=0;i<ticks;i++)
+                {
+                    Beside(t,school);
+                    if(feed && rig.Frenzy<.6f && rig.Bait>0)t.Do(1,Chore.Chum);
+                    fisher.Step(tick++);t.Run(1);
+                }
+            }
+            t.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);t.Must(1,Chore.Spray,true);
+            Go(600,false);Check(rig.Poles[0].Landed==0,"no bait, no bites");
+            int before=rig.Bait;
+            for(int i=0;i<PoleRig.Hunger*2 && t.W.Grounds.Groups[school].Alarm<.9f;i++)Go(1,true);
+            Check(rig.School==0 && t.W.Grounds.Groups[school].Feeding==0,"they go down as suddenly as they came, and the birds leave");
+            Check(rig.Poles[0].Landed>=8,"fish for one pole: "+rig.Poles[0].Landed);
+            Check(before-rig.Bait is >=6 and <=14,"scoops for one school: "+(before-rig.Bait));
+            Console.WriteLine($"      One school: {rig.Poles[0].Landed} fish on one pole, {before-rig.Bait} scoops of bait");
+            Go(PoleRig.Away-200,false);Check(rig.School==0,"still down");Go(300,false);Check(rig.School==school,"up again");
+        });
+        // The swing: too early and too late catch nothing, and a flying fish knocks down whoever stands behind.
+        static void PoleSwing()=>OnNoio(()=>
+        {
+            HeronTrip Fishing(int lag,out Fisher fisher)
+            {
+                var t=new HeronTrip(3);t.Run(1);Net(t);Beside(t,First(t,PoleRig.Skipjack));
+                fisher=new Fisher(t,2,1,lag);fisher.Stand();
+                t.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);t.Must(1,Chore.Spray,true);return t;
+            }
+            PoleRig.Pole Fish(HeronTrip t,Fisher fisher,int ticks,Action each=null)
+            {
+                var pole=t.Ship.Plant.Poles.Poles[1];
+                for(int tick=1;tick<ticks;tick++)
+                {
+                    Beside(t,First(t,PoleRig.Skipjack));if(t.Ship.Plant.Poles.Frenzy<.6f)t.Do(1,Chore.Chum);
+                    fisher.Step(tick);t.Run(1);each?.Invoke();
+                }
+                return pole;
+            }
+            var slow=Fishing(PoleRig.BiteTicks+5,out var late);var p=Fish(slow,late,1500);
+            Check(p.Landed==0 && p.Lost>2,"too late: they shake off, "+p.Lost);
+            var good=Fishing(15,out var quick);int stock=good.W.Grounds.Groups[First(good,PoleRig.Skipjack)].Stock,fell=0;
+            good.Stand(3,1.5f,PoleRig.Rail[1].Y);       // Right behind the pole.
+            p=Fish(good,quick,1500,()=>{if(good.W.Crew[2].Mode!=Mode.Deck)fell++;});
+            Check(p.Landed>3 && fell>0,"a fish hits whoever stands behind, landed "+p.Landed);
+            int gone=stock-good.W.Grounds.Groups[First(good,PoleRig.Skipjack)].Stock;
+            Check(gone==p.Landed && good.W.Grounds.Captured==p.Landed+12,"every fish leaves the school once, "+gone+" of "+p.Landed);
+            // Yanking without a bite only costs time.
+            var early=Fishing(15,out var idle);early.Must(2,Chore.HangPole);idle.Stand();
+            for(int tick=1;tick<400;tick++){early.Inputs[1]=new Command{Seq=tick,Yaw=90,Pitch=tick%40<20?30:-20};early.Run(1);}
+            Check(early.Ship.Plant.Poles.Poles[1].Landed==0,"nothing on the hook");
+            early.Stand(2,.3f,8);early.Run(2);Check(early.Ship.Plant.Poles.Held(1)<0,"walking off hangs the pole up");
+        });
+        // A whole trip: three on the poles and one on the bait fill the hold, and every fish reaches a box once.
+        static void PoleTrip()=>OnNoio(()=>
+        {
+            var t=new HeronTrip(4);t.Run(1);var rig=t.Ship.Plant.Poles;var ship=t.Ship;
+            Net(t);Net(t);
+            var fishers=new[]{new Fisher(t,2,0),new Fisher(t,3,1),new Fisher(t,4,2)};
+            foreach(var f in fishers)f.Stand();
+            t.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);t.Must(1,Chore.Spray,true);
+            int tick=1,most=0,ticks=0;                  // most: longest packet, bytes. ticks: spent beside feeding schools.
+            foreach(int school in Enumerable.Range(1,t.W.Grounds.Groups.Length-1).Where(g=>t.W.Grounds.Groups[g].Species==PoleRig.Skipjack))
+            {
+                if(ship.Full || rig.Bait==0)break;
+                int start=tick;
+                while(tick-start<8000 && t.W.Grounds.Groups[school].Alarm<.9f && !ship.Full && t.W.Grounds.Groups[school].Stock>0 && rig.Bait>0)
+                {
+                    Beside(t,school);if(rig.Frenzy<.6f)t.Do(1,Chore.Chum);
+                    foreach(var f in fishers)f.Step(tick);
+                    tick++;t.Run(1);ticks++;
+                    if(tick%50!=0)continue;
+                    byte[] data=ShipPacket.Write(ship,1);most=Math.Max(most,data.Length);
+                    var seen=Seen(t).Plant.Poles;       // What a guest knows.
+                    Check(seen.Bait==rig.Bait && seen.Spray==rig.Spray && seen.School>0==rig.School>0 && MathF.Abs(seen.Frenzy-rig.Frenzy)<.01f &&
+                        seen.Poles.Zip(rig.Poles,(a,b)=>a.Seat==b.Seat && a.Phase==b.Phase && a.Landed==b.Landed && a.Lost==b.Lost).All(same=>same),"a guest sees other poles");
+                }
+            }
+            foreach(ulong id in new ulong[]{2,3,4})t.Must(id,Chore.HangPole);
+            int landed=rig.Poles.Sum(p=>p.Landed);
+            Beside(t,First(t,PoleRig.Skipjack),200);t.Run(100);
+            Console.WriteLine($"      Three poles: {landed} fish in {ticks/50} s, {ship.Aboard} boxes, packet up to {most} bytes");
+            Check(landed>=24 && ship.Aboard<=HeronShip.MaxBoxes && most<1150,"a fair catch: "+landed);
+            // The rest is the trawl's own way: throw what lies about into the hatch.
+            for(int n=0;n<4000 && ship.Trawl.Loose.Count>0;n++)
+            {
+                var f=ship.Trawl.Loose[0];float x=Math.Clamp(f.At.X,-.8f,2.4f),z=Math.Clamp(f.At.Y,2.6f,9.3f);
+                if(n%80==0)for(float side=0;side<1.2f;side+=.1f)foreach(int way in new[]{1,-1})
+                {
+                    var at=new V(x+side*way,0,z-HeronHull.Mid);
+                    if(Deck.Blocked(at,1.78f,0) || !Deck.Supported(at))continue;
+                    t.W.Crew[0].Board(at);t.Do(1,Chore.Toss,true);side=2;break;
+                }
+                t.Run(1);
+            }
+            Check(ship.Trawl.Loose.Count==0,"fish left on deck: "+ship.Trawl.Loose.Count);t.Run(5);
+            Check(Raw(ship)==landed && ship.Plant.Raw<=HeronShip.MaxBoxes,"every fish in a box once: "+Raw(ship)+" of "+landed);
+        });
+        // A damaged packet is refused.
+        static void PoleWire()
+        {
+            byte[] Bytes(PoleRig rig){var s=new MemoryStream();rig.Write(new BinaryWriter(s));return s.ToArray();}
+            var good=Bytes(new PoleRig());
+            Check(Bytes(PoleRig.Read(new BinaryReader(new MemoryStream(good)))).SequenceEqual(good),"packet");
+            foreach(var (at,value) in new[]{(0,(byte)(PoleRig.Tank+1)),(2,(byte)4),(6,(byte)7),(6,(byte)(5<<4))})
+            {
+                var bad=(byte[])good.Clone();bad[at]=value;
+                try{PoleRig.Read(new BinaryReader(new MemoryStream(bad)));Check(false,"reads damage at "+at);}catch(InvalidDataException){}
+            }
+        }
+    }
+}
