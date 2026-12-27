@@ -99,7 +99,7 @@ namespace Minnow.Heron
                 foreach(float z in coils)Put("QuayRopeCoil",side*Rail,Top,z,40*side,.3f);
                 foreach(float z in fenders)Put(z<2?"HeronFenderOrange":"HeronFenderYellow",side*Side,-.15f,z);
             }
-            for(int i=0;i<3;i++)Put("HeronFenderOrange",Rail,Top,4.15f+.4f*i,0,.74f);
+            for(int i=0;i<3;i++)Put("HeronFenderOrange",Rail,Top,6.3f+.4f*i,0,.74f); // Between the places to stand with a pole.
         }
     }
 }

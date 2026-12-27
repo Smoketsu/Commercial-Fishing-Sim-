@@ -96,6 +96,7 @@ namespace Minnow
         void OnDisable()=>Clear();
         public void Clear()
         {
+            Boils.Clear();
             if(!showing)return;
             showing=false;
             field.Clear();mesh.Clear();hitIndex=0;LastImpact=0;

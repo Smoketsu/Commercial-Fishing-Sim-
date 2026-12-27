@@ -9,6 +9,7 @@ namespace Minnow
     public sealed class BirdView : MonoBehaviour
     {
         const float Far=380,FarLow=200;    // How far birds are drawn, metres. FarLow on low graphics.
+        const int Flock=30;                // Birds over each of Schools. Enough to find them by from 200 m off.
         const float Ripple=120;            // Within this distance birds follow the drawn waves, metres.
         const float Fine=25,FineLow=12;    // Nearer birds get the full model, metres. Farther ones get its light copy. FineLow on low graphics.
         // Kinds with a detailed model: those that ShipView.GearNames lists by their BirdKind name. The light copy has "Far" after the name. The
@@ -16,8 +17,8 @@ namespace Minnow
         // the whole bird sitting, left out for kinds that never float. Null until the first frame.
         HashSet<BirdKind> models;
         public ShipView Ship;              // Holds the detailed models. Without them every bird is drawn in code.
-        // Schools with birds diving over them, for the lookout game: a number that stays with the school, and its middle. Leave out
-        // the nearest schools, which FishView gives gulls of their own.
+        // Schools with a flock diving over them: a number that stays with the school, and its middle. ShowBirds fills it with the skipjack of
+        // Noio Bay. Leave out other schools, which FishView gives three gulls of their own.
         public readonly List<(int Number,V Point)> Schools=new List<(int Number,V Point)>();
         // What was drawn last, for finding the bird a player looks at.
         public IReadOnlyList<Sighting> Seen=>seen;
@@ -49,7 +50,7 @@ namespace Minnow
             }
             seen.Clear();
             life.Near(eye.N(),low?FarLow:Far,time,boat,seen);
-            foreach(var school in Schools)life.Feed(school.Number,school.Point,time,seen);
+            foreach(var school in Schools)life.Feed(school.Number,school.Point,time,seen,Flock);
             float fine=low?FineLow:Fine;
             foreach(var bird in seen)
             {

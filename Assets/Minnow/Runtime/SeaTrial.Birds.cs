@@ -1,4 +1,5 @@
 using UnityEngine;
+using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
@@ -19,6 +20,14 @@ namespace Minnow
             birdView.gameObject.SetActive(true);
             float t=latest.Tick*Motor.Dt;                                        // Time of the newest snapshot, seconds.
             birdTime=Mathf.Clamp(birdTime+Time.deltaTime,t,t+2*Motor.Dt);
+            birdView.Schools.Clear();
+            for(int i=0;i<(Region.Now.Id==RegionId.NoioBay?latest.Fishing.SchoolCount:0);i++) // Only skipjack are among them, bait has no birds.
+            {
+                var at=latest.Fishing.Centre(i);                                 // Middle of the school.
+                int ground=0;                                                    // The one it keeps to, which is its number.
+                for(int g=1;g<NoioFish.Sea.Length;g++)if(V.Distance(at,NoioFish.Sea[g].Point)<V.Distance(at,NoioFish.Sea[ground].Point))ground=g;
+                birdView.Schools.Add((ground,at));
+            }
             birdView.Show(birdLife,birdTime,eyes.transform.position,latest.Hull.Origin,ocean,inlet && inlet.lowDetail);
         }
     }

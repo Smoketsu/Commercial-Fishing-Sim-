@@ -119,7 +119,7 @@ namespace Minnow
                 yield return Picture("1 Birds over skipjack, 90 m off");
 
                 typeof(PoleRig).GetProperty("Bait").SetValue(rig,PoleRig.Tank); // Two hauls of the net, which would take minutes.
-                Stand(PoleRig.Well);Look(265,58);
+                Stand(PoleRig.Well);Look(265,70);
                 yield return new WaitForSecondsRealtime(1);
                 yield return Picture("2 Bait well");
                 if(!rig.Spray)Do(Chore.Spray,true); // A deckhand may have been first.

@@ -116,16 +116,23 @@ The second play test there, `TeachesPolesInNoioBay`, starts the tutorial and che
 | Picture | What to look for |
 | --- | --- |
 | `0 Desk with the job` | The job's slip has a name and a picture, and its text fits |
-| `1 Birds over skipjack, 90 m off` | To the northeast, off the bow: gulls dive over the school, and nothing else shows where it is |
+| `1 Birds over skipjack, 90 m off` | To the northeast, off the bow: a tall flock of dark terns or noddies circles and dives over the school. It must catch the eye |
 | `2 Bait well` | It lies flat on the deck, its water is green and not black, and small fish circle in it |
-| `3 Bite` | The pole stays in the hands, bends clearly, and the line meets the water. The prompt and the POLES line can be read |
+| `3 Bite` | The pole stays in the hands and bends clearly to the left, toward the bow. No buoys stand in the way. The prompt and the POLES line can be read |
 | `4 Fish in the air` | The view looks up at it. A striped skipjack flies over the rail, neither huge nor dark |
 | `5 From the side` | Taken while they feed. Fine jets leave the pipe and fall on the water, and white water leaps up where the fish feed. No solid shapes hang over the sea. The player's own head may be missing here, because the view is theirs |
 | `6 Skipjack on deck` | It lies on the deck, not in it, striped, about 60 cm long |
 
 In the test: `slot` and `path` name its throwaway save, `folder` holds the pictures, `rig` and `pole` are the poles and the third one, `school` is the school it fishes, `click` counts its presses, `pitch` is how far down it looks and `since` how long a fish has been on. `outside` moves the camera off the boat for picture 5.
 
-First run, 27 December 2026: it passed, with three skipjack landed and 15.3 ms a frame on average in the editor. The pictures showed foam as solid ovals over the sea, jets like loose dashes, a pole that hardly bent and a black bait well. All four are changed since, and not yet seen again.
+First run, 27 December 2026: it passed, with three skipjack landed and 15.3 ms a frame on average in the editor. The pictures showed foam as solid ovals over the sea, jets like loose dashes, a pole that hardly bent and a black bait well.
+
+Second run, the same day: jets, foam and the flying fish were right. The pole looked straight from behind, three buoys on the rail stood in the view, the well was still too dark, and three gulls at 90 m were only dots. Changed since, and not yet seen again:
+
+- `PoleView.side` bends the pole toward the bow, 13 degrees at each joint. A bend straight down hides behind the pole.
+- The buoys moved forward along the rail, between the third and the fourth pole.
+- 30 birds of the bay (`BirdView.Flock`) fly over each school in sight, in place of three gulls. `ground` in `ShowBirds` is the number of the school's ground, so that each flock keeps its kind. `birds` in `BirdLife.Feed` is how many there are, and every ten more fly wider and higher.
+- Skipjack that feed at the top whip up the same white water as beside the boat, in place of a ring of beads.
 
 To play it by hand, set `Open=true` and `From=6` for Noio Bay in [Region.cs](../Assets/Minnow/Core/Region.cs) without saving that to the branch. Start a [test company](Test-Menu.md), take the Heron and go to contract 6, day 1. Sign for skipjack when the desk offers it. A test company has no deckhand, so throw the bait yourself or bring a friend. Things only a person can judge: whether the flick of the mouse feels right, whether a bite is long enough, and whether the way out is too long.
 

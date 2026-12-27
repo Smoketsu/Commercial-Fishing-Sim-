@@ -77,6 +77,7 @@ namespace Minnow
                 for(int j=0;j<group.leaders.Length;j++)
                 {
                     var b=group.leaders[j];
+                    b.gull.gameObject.SetActive(look!=Skipjack);        // BirdView draws a whole flock over skipjack.
                     var p=FeedingMotion.Bird(schoolTime,i,j,shoal);
                     var d=FeedingMotion.Bird(schoolTime+.04f,i,j,shoal)-p;
                     b.gull.localPosition=p.U();
@@ -88,7 +89,9 @@ namespace Minnow
                     Vector3 at=sea+mark.Centre.U();
                     if(mark.Foam.X>0) at.y=ocean.DisplayHeight(at.N())+.035f;
                     Quaternion spin=Quaternion.Euler(0,-schoolTime*29,0);
-                    Effect(b.foam,at,spin,mark.Foam.U());
+                    // Skipjack whip up real white water. It spreads and fades, up to 1.73 m from its middle.
+                    if(look==Skipjack && mark.Foam.X>0 && ocean.contact)ocean.contact.Boils.Add(new Vector4(at.x,.9f*(1-mark.Foam.X*mark.Foam.X/3),at.z,.5f+mark.Foam.X));
+                    Effect(b.foam,at,spin,look==Skipjack?Vector3.zero:mark.Foam.U());
                     Effect(b.spray,at,spin,mark.Spray.U());
                 }
             }

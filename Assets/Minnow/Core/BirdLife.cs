@@ -103,10 +103,10 @@ namespace Minnow
             foreach(var flock in rare)Add(flock,p,range,time,boat,found);
             foreach(var bird in perched)if(V.Distance(p,Fishery.Flat(bird.Point))<=range)found.Add(bird);
         }
-        // Adds the birds that dive over one school. number: stays with the school, 0 to 65535. school: its middle.
-        public void Feed(int number,V school,float time,List<Sighting> found)
+        // Adds the birds that dive over one school. number: stays with the school, 0 to 65535. school: its middle. birds: how many, at most 32.
+        // Every ten more fly in a wider ring above the others.
+        public void Feed(int number,V school,float time,List<Sighting> found,int birds=10)
         {
-            const int birds=10;            // Birds over one school.
             const float cycle=5.2f;        // Seconds from one dive to the next.
             number&=0xffff;school.Y=0;
             var type=BirdType.Of(roll.Feeders[number%roll.Feeders.Length]);
@@ -115,8 +115,8 @@ namespace Minnow
                 float a=.8f*t+number+j*2.4f;                             // Bearing from the school.
                 float u=(t+number*.7f+j*cycle/birds)%cycle/cycle;        // Part of the time to the next dive.
                 float down=Max(0,1-Abs(u-.5f)*7);                        // 0 circling, 1 at the water.
-                float r=(6+j%4*1.7f)*(1-.7f*down);
-                return school+new V(r*Sin(a),(8+j%5*1.1f)*(1-down*down*(3-2*down))+.25f,r*Cos(a));
+                float r=(6+j%4*1.7f+j/10*4)*(1-.7f*down);
+                return school+new V(r*Sin(a),(8+j%5*1.1f+j/10*6)*(1-down*down*(3-2*down))+.25f,r*Cos(a));
             }
             for(int j=0;j<birds;j++)
             {

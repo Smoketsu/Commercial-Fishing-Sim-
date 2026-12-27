@@ -139,6 +139,8 @@ namespace Minnow
                 foreach(var b in seen){Check(V.Distance(Fishery.Flat(b.Point),school)<13 && b.Point.Y>.2f,"over the school");low=MathF.Min(low,b.Point.Y);}
             }
             Check(low<.6f,"they reach the water");
+            seen.Clear();life.Feed(3,school,0,seen,30); // A big flock, as over skipjack.
+            Check(seen.Count==30 && seen.Select(b=>b.Id).Distinct().Count()==30 && seen.Max(b=>b.Point.Y)>18,"thirty birds, some of them high up");
             Check(BirdsNear(life,school,380,3,school).All(b=>b.Id<1<<29),"feeding birds have numbers of their own");
         }
         // Every kind has its row, its real size and all its colors.

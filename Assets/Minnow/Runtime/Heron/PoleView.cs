@@ -17,7 +17,7 @@ namespace Minnow.Heron
         readonly Transform[] poles=new Transform[PoleRig.Rail.Length]; // Each has its origin between the two hands and points along +Z.
         readonly Transform[][] joints=new Transform[PoleRig.Rail.Length][]; // The pieces of each pole, every one a child of the one before, so that it bends.
         readonly Transform[] lines=new Transform[PoleRig.Rail.Length],lures=new Transform[PoleRig.Rail.Length],fish=new Transform[PoleRig.Rail.Length];
-        readonly float[] lift=new float[PoleRig.Rail.Length],flown=new float[PoleRig.Rail.Length],bend=new float[PoleRig.Rail.Length]; // Smoothed angle above level and bend, degrees, and share of a fish's flight.
+        readonly float[] lift=new float[PoleRig.Rail.Length],flown=new float[PoleRig.Rail.Length],bend=new float[PoleRig.Rail.Length],side=new float[PoleRig.Rail.Length]; // Smoothed angle above level, bends down and toward the bow at each joint, degrees, and share of a fish's flight.
         readonly Vector3[] swing=new Vector3[PoleRig.Rail.Length]; // Smoothed end of each line.
         readonly bool[] held=new bool[PoleRig.Rail.Length]; // It was in somebody's hands in the last frame.
         readonly Transform[] leapers=new Transform[Leapers],bait=new Transform[Bait];
@@ -36,7 +36,7 @@ namespace Minnow.Heron
             Material Paint(string name,Color tint,float metal=0)=>NetRigView.Paint(paints,lit,name,tint,metal);
             Material bamboo=Paint("Bamboo",new Color(.62f,.45f,.2f)),knot=Paint("Bamboo knot",new Color(.36f,.24f,.1f)),cord=Paint("Line",new Color(.8f,.82f,.8f)),
                 feather=Paint("Lure",new Color(.95f,.95f,.9f)),steel=Paint("Pipe",new Color(.55f,.6f,.62f),.7f),
-                deep=Paint("Bait well",new Color(.1f,.34f,.36f)),silver=Paint("Nehu",new Color(.75f,.82f,.85f),.6f),rim=Paint("Coaming",new Color(.82f,.84f,.8f));
+                deep=Paint("Bait well",new Color(.3f,.72f,.72f)),silver=Paint("Nehu",new Color(.75f,.82f,.85f),.6f),rim=Paint("Coaming",new Color(.82f,.84f,.8f));
             for(int n=0;n<poles.Length;n++)
             {
                 var pole=poles[n]=NetRigView.Group(root,"Pole "+(n+1),Vector3.zero);
@@ -113,9 +113,10 @@ namespace Minnow.Heron
             flown[n]=!flying?0:Mathf.Clamp(flown[n]+Time.deltaTime/(PoleRig.FlyTicks*HeronWatch.Dt),1-p.Timer/(float)PoleRig.FlyTicks,1); // Guests hear the timer only now and then.
             float u=flown[n];
             // Above level: over the water, pulled down by a bite, back over the shoulder with a fish, or raised to wait.
-            float up=!taken?66:flying?Mathf.Lerp(20,112,Mathf.Clamp01(u*1.7f)):bite?6+3*Mathf.Sin(time*31+n):p.Phase==PolePhase.Down?16+2*Mathf.Sin(time*2+n):48;
+            float up=!taken?66:flying?Mathf.Lerp(20,112,Mathf.Clamp01(u*1.7f)):bite?18+2*Mathf.Sin(time*31+n):p.Phase==PolePhase.Down?16+2*Mathf.Sin(time*2+n):48;
             lift[n]=Mathf.Lerp(lift[n],up,near);
-            bend[n]=Mathf.Lerp(bend[n],bite?-16:flying?-16*(1-u):-1.2f,near); // At each joint.
+            bend[n]=Mathf.Lerp(bend[n],bite?-16:flying?-16*(1-u):-1.2f,near);
+            side[n]=Mathf.Lerp(side[n],bite?13+3*Mathf.Sin(time*5+n):flying?13*(1-u):0,near); // The fish runs forward. From behind the pole only this part of the bend shows.
             if(taken)
             {
                 var h=w.Crew[p.Seat];
@@ -128,7 +129,7 @@ namespace Minnow.Heron
                 pole.localRotation=Quaternion.Euler(0,90,0)*Quaternion.Euler(-lift[n],0,0);
                 pole.localPosition=new Vector3(3.2f,.55f,rail.Y); // In its tube at the bulwark.
             }
-            for(int k=1;k<Pieces;k++)joints[n][k].localRotation=Quaternion.Euler(-bend[n],0,0);
+            for(int k=1;k<Pieces;k++)joints[n][k].localRotation=Quaternion.Euler(-bend[n],-side[n],0);
             var tip=root.InverseTransformPoint(joints[n][Pieces-1].TransformPoint(Z*Thin));
             Vector3 end;                      // Where the hook is.
             fish[n].gameObject.SetActive(flying || bite);
