@@ -125,7 +125,7 @@ namespace Minnow.Heron
                 if(p.Seat>=0)
                 {
                     var h=w.Crew[p.Seat];
-                    if(!h.Active || h.Engaged || h.Lower || h.Stun>0 || !Near(h.Pos,Rail[n],step)){Hang(n);w.Revision++;}
+                    if(!h.Active || h.Lower || h.Stun>0 || !Near(h.Pos,Rail[n],step)){Hang(n);w.Revision++;}
                 }
                 StepPole(n,w,day,room,land);
             }
@@ -196,15 +196,17 @@ namespace Minnow.Heron
         void Land(int n,HeronWatch w,Action<int,int,F,F,float> land)
         {
             var p=Poles[n];var rail=Rail[n];
-            float across=1.7f*Mix(p.school,p.sample)-.85f; // Where it drops, metres to starboard of the middle.
+            var (at,lies)=Drop(n,p.Landed);
             for(int i=0;i<6;i++)
             {
                 var h=w.Crew[i];
-                if(i==p.Seat || !h.Active || h.Lower || h.Duck || h.Stun>0 || MathF.Abs(h.Pos.Z-rail.Y)>body || h.Pos.X<across-body || h.Pos.X>rail.X-.5f)continue;
+                if(i==p.Seat || !h.Active || h.Lower || h.Duck || h.Stun>0 || MathF.Abs(h.Pos.Z-rail.Y)>body || h.Pos.X<at.X-body || h.Pos.X>rail.X-.5f)continue;
                 h.Stun=1.4f;Hits++;           // The same as a sliding crate.
             }
-            land(p.school,p.sample,new F(across,rail.Y),new F(-1.2f,.5f*Mix(p.sample,p.school)-.25f),6.28f*Mix(p.school+7,p.sample));
+            land(p.school,p.sample,at,new F(-1.2f,.5f*Mix(p.sample,n)-.25f),lies);
         }
+        /// <summary>Where a fish drops on deck and the way it lies, radians. n: its pole. landed: how many that pole has landed, with this one.</summary>
+        public static (F At,float Yaw) Drop(int n,int landed)=>(new F(1.7f*Mix(n+3,landed)-.85f,Rail[n].Y),6.28f*Mix(n+11,landed));
         static float Mix(int a,int b)=>FishMark.Roll(a,b)/(float)FishMark.Steps; // 0 to 1, always the same for the same two numbers.
         // Repeatable 0 to 1 value for this tick. n: the pole.
         static float Chance(Population day,int n)

@@ -165,10 +165,12 @@ namespace Minnow
             if(claim!=0)grounds?.Close(claim,false);
             claim=0;haul=default;Plant.Haul=0;
         }
-        // Crew slot i drops the crate or pusher in their arms.
+        // Crew slot i has a pusher or a fishing pole in both hands.
+        internal bool Holds(int i)=>Trawl.Holds(i) || Plant.Poles?.Held(i)>=0;
+        // Crew slot i drops the crate, pusher or pole in their arms.
         internal void Drop(int i)
         {
-            Trawl.PutBack(i);
+            Trawl.PutBack(i);Plant.Poles?.PutBack(i);
             var h=Plant.Crew[i];
             if(!h.Box)return;
             bool below=h.Lower;
@@ -428,14 +430,14 @@ namespace Minnow
                 // shortcut: the inside ladders move a person at once, add a climb when there is an animation for it
                 h.Climb=0;s.Board(h.Pos-V.UnitZ*HeronHull.Mid);
             }
-            s.Hands=h.Box?HandPose.Crate:Ship.Trawl.Holds(i)?HandPose.Pusher:HandPose.Idle;
+            s.Hands=h.Box?HandPose.Crate:Ship.Holds(i)?HandPose.Pusher:HandPose.Idle;
             return true;
         }
         void StepShip(Command[] inputs,Frame hull)
         {
             if(Ship==null)return;
             for(int i=0;i<6;i++) // A crate falls when its carrier is knocked down, grabbed or washed away.
-                if((Ship.Plant.Crew[i].Box || Ship.Trawl.Holds(i)) && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0))DropCrate(Crew[i].Id);
+                if((Ship.Plant.Crew[i].Box || Ship.Holds(i)) && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0))DropCrate(Crew[i].Id);
             Ship.Mirror(Crew,inputs,hull,Box.Owner,Line.User);
             Ship.Step(Grounds,hull,Throttle,Risk.Water.Pump!=0,Readings.Red!=0,Fishing.Hold.Clock);
             for(int i=0;i<6;i++)
@@ -447,7 +449,7 @@ namespace Minnow
                     if(Crew[i].Mode==Mode.Deck && Crew[i].Protected==0){Release(Crew[i].Id);Crew[i].KnockDown();}
                 }
                 if(h.Box)Crew[i].Hands=HandPose.Crate;
-                else if(Ship.Trawl.Holds(i))Crew[i].Hands=HandPose.Pusher;
+                else if(Ship.Holds(i))Crew[i].Hands=HandPose.Pusher;
                 else if(Crew[i].Hands>=HandPose.Crate)Crew[i].Hands=HandPose.Idle;
             }
         }

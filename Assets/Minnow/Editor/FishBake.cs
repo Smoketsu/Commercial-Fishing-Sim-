@@ -22,7 +22,8 @@ namespace Minnow.Editor
         // Files that an Astra model takes the place of, and its name and length in metres. The nose is at the origin and toward +Z. Those meshes must stay readable.
         static readonly Dictionary<string,(string Name,float Long)> Astra=new Dictionary<string,(string,float)>
             {{"AtlanticPollock",("Pollock",.6f)},{"AtlanticPollockShoal",("PollockFar",.6f)},{"AlaskaPollock",("AlaskaPollock",.6f)},{"AlaskaPollockShoal",("AlaskaPollockFar",.6f)},
-            {"Sockeye",("Sockeye",.6f)},{"SockeyeShoal",("SockeyeFar",.6f)},{"Bluefin",("Bluefin",1.9f)},{"BluefinShoal",("BluefinFar",1.9f)}};
+            {"Sockeye",("Sockeye",.6f)},{"SockeyeShoal",("SockeyeFar",.6f)},{"Bluefin",("Bluefin",1.9f)},{"BluefinShoal",("BluefinFar",1.9f)},
+            {"Skipjack",("Bluefin",1.9f)},{"SkipjackShoal",("BluefinFar",1.9f)}}; // A small tuna of the same shape, with a skin of its own. See Tools/Warm/skipjack.py.
 
         // The points of one file as they are in it.
         // points, normals, uv: place, direction and position on the painted skin of each point. triangles: three of them for each face.
@@ -76,7 +77,23 @@ namespace Minnow.Editor
         // The skin of a species as a saved material. light: for its simple shape, which has the same skin when it is painted.
         internal static Material Skin(string species,bool light=false)
         {
-            if(Astra.TryGetValue(species+(light?"Shoal":""),out var model))return AstraModels.Prefab(model.Name).GetComponentInChildren<Renderer>().sharedMaterial;
+            string file=species+(light?"Shoal":"");
+            if(Astra.TryGetValue(file,out var model))
+            {
+                var bought=AstraModels.Prefab(model.Name).GetComponentInChildren<Renderer>().sharedMaterial;
+                var own=AssetDatabase.LoadAssetAtPath<Texture2D>(Art+file+".png"); // A skin painted over that of the Astra model whose shape it has.
+                if(!own)return bought;
+                var copy=AssetDatabase.LoadAssetAtPath<Material>(Dir+"/"+file+".mat");
+                if(!copy)
+                {
+                    copy=new Material(bought);
+                    AssetDatabase.CreateAsset(copy,Dir+"/"+file+".mat");
+                }
+                copy.CopyPropertiesFromMaterial(bought);copy.SetTexture("_BaseColorMap",own);
+                HDMaterial.ValidateMaterial(copy);
+                EditorUtility.SetDirty(copy);
+                return copy;
+            }
             string path=Dir+"/"+species+".mat";
             var paint=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(!paint)

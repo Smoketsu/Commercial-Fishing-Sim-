@@ -176,16 +176,16 @@ namespace Minnow
             // The rest is the trawl's own way: throw what lies about into the hatch.
             for(int n=0;n<4000 && ship.Trawl.Loose.Count>0;n++)
             {
-                var f=ship.Trawl.Loose[0];float x=Math.Clamp(f.At.X,-.8f,2.4f),z=Math.Clamp(f.At.Y,2.6f,9.3f);
-                if(n%80==0)for(float side=0;side<1.2f;side+=.1f)foreach(int way in new[]{1,-1})
+                if(n%80==0)              // Beside the first of them, as close as one can stand.
                 {
-                    var at=new V(x+side*way,0,z-HeronHull.Mid);
-                    if(Deck.Blocked(at,1.78f,0) || !Deck.Supported(at))continue;
-                    t.W.Crew[0].Board(at);t.Do(1,Chore.Toss,true);side=2;break;
+                    var f=ship.Trawl.Loose[0];
+                    t.W.Crew[0].Board(Enumerable.Range(0,1200).Select(i=>new V(-2.4f+.2f*(i%25),0,2.6f+.15f*(i/25)-HeronHull.Mid))
+                        .Where(p=>!Deck.Blocked(p,1.78f,0) && Deck.Supported(p)).OrderBy(p=>HeronDeck.Range(p+V.UnitZ*HeronHull.Mid,f.At.X,f.At.Y)).First());
                 }
+                t.Do(1,Chore.Toss,true);
                 t.Run(1);
             }
-            Check(ship.Trawl.Loose.Count==0,"fish left on deck: "+ship.Trawl.Loose.Count);t.Run(5);
+            Check(ship.Trawl.Loose.Count==0,"fish left on deck: "+string.Join(" ",ship.Trawl.Loose.Select(f=>f.At)));t.Run(5);
             Check(Raw(ship)==landed && ship.Plant.Raw<=HeronShip.MaxBoxes,"every fish in a box once: "+Raw(ship)+" of "+landed);
         });
         // A damaged packet is refused.

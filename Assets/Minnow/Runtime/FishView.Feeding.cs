@@ -50,7 +50,7 @@ namespace Minnow
                 root.position=sea;
                 float distance=(observer-sea).sqrMagnitude;
                 var kind=Banks.Kind(centre);
-                int look=kind==SalmonRun.Kind?Salmon:Look(kind==StockKind.Pollock); // What this school is.
+                int look=kind==SalmonRun.Kind?Salmon:kind==Heron.PoleRig.Skipjack?Skipjack:Look(kind==StockKind.Pollock); // What this school is.
                 int visible=distance>65*65 ? 0 : distance>36*36 ? FeedingMotion.Leaders:shoal.Count(i);
                 for(int j=0;j<group.members.Length;j++)
                 {

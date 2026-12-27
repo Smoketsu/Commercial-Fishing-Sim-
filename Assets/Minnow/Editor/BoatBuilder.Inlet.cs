@@ -75,12 +75,12 @@ namespace Minnow.Editor
                 var fish=v.batch[i]=kit.Fish(v.crate,IceStation.Fish(i,FishView.Mackerel,FishView.Mackerel,FishView.Mackerel,FishView.Mackerel).U(),false,out _,out _);
                 fish.localRotation=Quaternion.Euler(0,0,-90);
             }
-            // The four species a fish can be drawn as, in the order of FishView.Look.
+            // The five species a fish can be drawn as, in the order of FishView.Look.
             var rod=v.rods[0];var one=v.groups[0].members[0]; // A close fish and a school fish, at rest.
             v.near=new[]{FishBake.Worn(rod.fish,rod.rear,rod.fork),FishBake.Live("AtlanticPollock",false,rod.fish,rod.rear,rod.fork),FishBake.Live("AlaskaPollock",false,rod.fish,rod.rear,rod.fork),
-                FishBake.Live("Sockeye",false,rod.fish,rod.rear,rod.fork)};
+                FishBake.Live("Sockeye",false,rod.fish,rod.rear,rod.fork),FishBake.Live("Skipjack",false,rod.fish,rod.rear,rod.fork)};
             v.light=new[]{FishBake.Worn(one.body,one.rear,one.fin),FishBake.Live("AtlanticPollock",true,one.body,one.rear,one.fin),FishBake.Live("AlaskaPollock",true,one.body,one.rear,one.fin),
-                FishBake.Live("Sockeye",true,one.body,one.rear,one.fin)};
+                FishBake.Live("Sockeye",true,one.body,one.rear,one.fin),FishBake.Live("Skipjack",true,one.body,one.rear,one.fin)};
             kit.Finish();
             v.Hide();
             return v;
