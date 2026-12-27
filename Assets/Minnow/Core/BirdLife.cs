@@ -104,12 +104,11 @@ namespace Minnow
             foreach(var bird in perched)if(V.Distance(p,Fishery.Flat(bird.Point))<=range)found.Add(bird);
         }
         // Adds the birds that dive over one school. number: stays with the school, 0 to 65535. school: its middle. birds: how many, at most 32.
-        // Every ten more fly in a wider ring above the others.
+        // Every ten more are of the roll's next kind and fly in a wider ring above the others.
         public void Feed(int number,V school,float time,List<Sighting> found,int birds=10)
         {
             const float cycle=5.2f;        // Seconds from one dive to the next.
             number&=0xffff;school.Y=0;
-            var type=BirdType.Of(roll.Feeders[number%roll.Feeders.Length]);
             V At(int j,float t)
             {
                 float a=.8f*t+number+j*2.4f;                             // Bearing from the school.
@@ -120,6 +119,7 @@ namespace Minnow
             }
             for(int j=0;j<birds;j++)
             {
+                var type=BirdType.Of(roll.Feeders[(number+j/10)%roll.Feeders.Length]);
                 V at=At(j,time),way=At(j,time+.05f)-at;
                 float fold=way.Y<-.35f?.9f:.55f*Sin(2*PI*type.Beat*time+j); // Wings are held up in the dive.
                 found.Add(new Sighting(FeedId|number<<5|j,type.Kind,false,false,at,V.Normalize(way),.3f,fold));

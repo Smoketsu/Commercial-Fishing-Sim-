@@ -141,6 +141,12 @@ namespace Minnow
             Check(low<.6f,"they reach the water");
             seen.Clear();life.Feed(3,school,0,seen,30); // A big flock, as over skipjack.
             Check(seen.Count==30 && seen.Select(b=>b.Id).Distinct().Count()==30 && seen.Max(b=>b.Point.Y)>18,"thirty birds, some of them high up");
+            var bay=new BirdLife(RegionId.NoioBay,5);
+            for(int ground=0;ground<NoioFish.Sea.Length;ground++)
+            {
+                seen.Clear();bay.Feed(ground,school,0,seen,30);
+                Check(seen.Count(b=>BirdType.Of(b.Kind).Span>1.4f)==20,"big birds show each skipjack school from afar");
+            }
             Check(BirdsNear(life,school,380,3,school).All(b=>b.Id<1<<29),"feeding birds have numbers of their own");
         }
         // Every kind has its row, its real size and all its colors.

@@ -130,7 +130,8 @@ namespace Minnow
                 Murre,TuftedPuffin,HornedPuffin,PelagicCormorant,ArcticTern,BaldEagle){Tries=4,Harbor=new[]{GlaucousWingedGull,Kittiwake,GlaucousWingedGull}, // The bay is narrow, so many flocks find no room.
                 Perches=sewardPerches,Rafts=sewardRafts},
             // Noio Bay: Kaneohe Bay and Moku Manu, Oahu, Hawaii, in summer.
-            new BirdRoll(MaskedBooby,new[]{SootyTern,BlackNoddy},none,
+            // Every three of its feeders in a row, as over one school, have two big dark kinds, so that a crew sees the flock from afar.
+            new BirdRoll(MaskedBooby,new[]{BrownBooby,BlackNoddy,GreatFrigatebird,BrownBooby,SootyTern,GreatFrigatebird},none,
                 SootyTern,SootyTern,SootyTern,BlackNoddy,BlackNoddy,WedgeTailedShearwater,WedgeTailedShearwater,RedFootedBooby,RedFootedBooby,BrownBooby,GreatFrigatebird),
         };
         public static BirdRoll Of(RegionId region)=>all[(int)region];
