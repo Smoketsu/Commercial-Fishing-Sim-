@@ -1,10 +1,12 @@
 # Birds
 
-Every fishing region has the birds of the real place it stands for, at their real size, in the season its scenery shows. There are 28 kinds.
+Every fishing region has the birds of the real place it stands for, at their real size, in the season its scenery shows. There are 35 kinds.
 
-**Status:** all 28 kinds have run in Unity. All of them have detailed models, listed in `ShipView.GearNames`. No look in the game is recorded yet for the great skua, crested auklet, Steller's eider, marbled murrelet and pigeon guillemot models. After pulling a new model, run **Minnow → Import Astra models** and generate Sea Trial again. A scene without them shows the simple shapes drawn in code.
+**Status:** the first 28 kinds have run in Unity, and all of those have detailed models, listed in `ShipView.GearNames`. No look in the game is recorded yet for the great skua, crested auklet, Steller's eider, marbled murrelet and pigeon guillemot models. After pulling a new model, run **Minnow → Import Astra models** and generate Sea Trial again. A scene without them shows the simple shapes drawn in code.
 
-![All 28 kinds as drawn in code, in flight and on the water](Birds.jpg)
+Noio Bay's seven kinds are new. They have only the simple shapes drawn in code, and nobody has seen them in Unity yet.
+
+![The first 28 kinds as drawn in code, in flight and on the water](Birds.jpg)
 
 ## Who lives where
 
@@ -16,6 +18,7 @@ Every fishing region has the birds of the real place it stands for, at their rea
 | Ice Strait | Shelikof Strait and Kodiak, Alaska, winter | Black scoter, long-tailed duck, common murre, glaucous-winged gull, harlequin duck, emperor goose, pelagic cormorant, crested auklet, bald eagle | Tufted puffin |
 | The White Shelf | Unalaska, Alaska, winter | Black scoter, pelagic cormorant, emperor goose, harlequin duck, glaucous-winged gull, common murre, fulmar, pigeon guillemot, bald eagle | Steller's eider |
 | The Sounding | Seward, Alaska, summer | Glaucous-winged gull, kittiwake, marbled murrelet, pigeon guillemot, common murre, tufted puffin, horned puffin, pelagic cormorant, Arctic tern, bald eagle | Kittlitz's murrelet |
+| Noio Bay | Kāneʻohe Bay and Moku Manu, Oʻahu, Hawaii, summer | Sooty tern, black noddy (noio), wedge-tailed shearwater, red-footed booby, brown booby, great frigatebird | Masked booby |
 
 ## Sources
 
@@ -25,6 +28,7 @@ Every fishing region has the birds of the real place it stands for, at their rea
 - **Ice Strait:** the [Kodiak refuge checklist](https://www.fws.gov/sites/default/files/documents/2108101_KNWR_Bird_Brochure_PROOF.pdf) gives winter codes: every common bird here is abundant or common, and the tufted puffin is rare. The [2024 Christmas count](https://www.kodiakdailymirror.com/news/article_51386dde-c19a-11ef-9829-8be9ef1661cb.html) found 2,134 emperor geese and 512 bald eagles.
 - **The White Shelf:** the [2025 Christmas count](https://www.kucb.org/show/island-interviews/2026-01-05/33rd-annual-christmas-bird-count-results) found 422 emperor geese, 150 pelagic cormorants, 84 pigeon guillemots and 12 Steller's eiders. A [winter survey from the air](https://fws.gov/sites/default/files/documents/2024-06/iii.a.1.h_xxx_8_aerialsurveyreportfinal2-14-08_508_0.pdf) saw scoters most. Bald eagles at Dutch Harbor are general knowledge, not from these pages.
 - **The Sounding:** the state's [page on the boat harbor](https://www.adfg.alaska.gov/index.cfm%3Fadfg%3Dviewinglocations.sewardboatharbor) describes "vast flocks of gulls", drawn with kittiwakes and terns to fish scraps piped out beside the harbor. It gives no counts or season. It says that the gulls "land on breakwaters, floats and vacant gravel lots". So three big flocks of gulls and kittiwakes circle there, and others sit about the harbor. For the bay, the [2024 boat survey](https://evostc.state.ak.us/media/8580/24210128-evos-injured-seabirds-fy24-annual-report-02sep26-revised_compressed.pdf) counted only murrelets and guillemots in Resurrection Bay: 2,144 marbled murrelets and 845 pigeon guillemots, added up over the season. In the fjords next door it recorded every kind, and glaucous-winged gulls came first (3,983), then marbled murrelets (3,388) and kittiwakes (1,816). The shares here follow those numbers roughly. Marbled murrelets feed in [protected bays and coves](https://home.nps.gov/kefj/learn/nature/marbled-murrelet.htm). See also the park's pages on [puffins](https://www.nps.gov/kefj/learn/nature/puffins.htm) and [seabird surveys](https://www.nps.gov/articles/seabird-surveys-at-kenai-fjords.htm). The park service has a page on [Kittlitz's murrelet](https://www.nps.gov/articles/kittlitzsmurrelet.htm).
+- **Noio Bay:** a [2019 count from the air](https://pubs.usgs.gov/publication/dr1161) covered Moku Manu, the islet outside the bay, and Ulupaʻu Crater beside it. It found about 17,900 terns, mostly sooty terns, 1,548 pairs of red-footed boobies, 65 of brown boobies and 95 of masked boobies. Great frigatebirds roost there but did not nest. The masked booby is the rare bird because the main Hawaiian Islands have only three places where it nests. The count left out shearwaters and black noddies. That both are common there in summer is general knowledge.
 
 Sizes, colors, wingbeats and flying speeds are from general knowledge of these birds, rounded. How often each kind shows up is a judgment from the records above, not a count.
 

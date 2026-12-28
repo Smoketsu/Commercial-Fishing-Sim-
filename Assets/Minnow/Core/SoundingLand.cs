@@ -25,8 +25,8 @@ namespace Minnow
         }
         public readonly List<Piece> Pieces=new List<Piece>();
 
-        // Unpacks one table of SoundingLand.Data.cs.
-        static byte[] Bytes(string text)
+        // Unpacks one table of SoundingLand.Data.cs or NoioBay.Data.cs.
+        internal static byte[] Bytes(string text)
         {
             using var from=new DeflateStream(new MemoryStream(Convert.FromBase64String(text)),CompressionMode.Decompress);
             using var to=new MemoryStream();

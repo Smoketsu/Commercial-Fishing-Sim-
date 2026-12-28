@@ -9,10 +9,11 @@ namespace Minnow
         public Material[] needleSurfaces; // Textures of Needle Sound, in the order of NeedleArt.Surfaces, set when the scene is generated. Older scenes get flat colours.
         // The textures of Bell Bank, the White Shelf and The Sounding are not here, because the scene would load them at the main menu. See Kit.
         readonly Dictionary<RegionId,ResourceRequest> kits=new Dictionary<RegionId,ResourceRequest>(); // Those asked for so far, loading or loaded.
-        MonoBehaviour coast;            // The coast on show: a BellPractice, a NeedleView, a ShelfView or a SoundingView. Null in Gull Inlet.
+        MonoBehaviour coast;            // The coast on show: a BellPractice, a NeedleView, a ShelfView, a SoundingView or a NoioView. Null in Gull Inlet.
         NeedleView needle;             // Needle Sound's coast, once built. Hidden between trips, because building its meshes takes long enough to notice.
         ShelfView shelf;               // The White Shelf's coast, kept the same way.
         SoundingView sounding;          // The Sounding's coast, kept the same way.
+        NoioView noio;                  // Noio Bay's coast, kept the same way.
         float sight;                    // How far the camera sees in every other region, metres. 0 until The Sounding is first shown.
         SurfView surfView;              // White water along that coast. Built at the first frame.
         RegionId coastOf;               // Region that coast was built for. Gull Inlet when there is none.
@@ -37,6 +38,7 @@ namespace Minnow
                 SoundingView.Prepare(); // The shapes don't need the textures.
                 if(Ask(region).isDone)SoundingView.Prepare(Kit(region)?.materials,Kit(region)?.pier);
             }
+            else if(region==RegionId.NoioBay && !noio){Ask(region);NoioView.Prepare();}
         }
         // Starts loading a region's textures in the background, once. When they are there, Expect goes on.
         ResourceRequest Ask(RegionId region)
@@ -61,17 +63,19 @@ namespace Minnow
                 if(needle)needle.gameObject.SetActive(Region.Now.Id==RegionId.NeedleSound);
                 if(shelf)shelf.gameObject.SetActive(Region.Now.Id==RegionId.WhiteShelf);
                 if(sounding)sounding.gameObject.SetActive(Region.Now.Id==RegionId.TheSounding);
-                if(coast && coast!=needle && coast!=shelf && coast!=sounding)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
+                if(noio)noio.gameObject.SetActive(Region.Now.Id==RegionId.NoioBay);
+                if(coast && coast!=needle && coast!=shelf && coast!=sounding && coast!=noio)Destroy(coast.gameObject); // Bell Bank's sounds would not start again after hiding.
                 coast=Region.Now.Id switch
                 {
                     RegionId.BellBank=>BellPractice.Visit(ocean,eyes,Kit(RegionId.BellBank)?.materials,Kit(RegionId.BellBank)?.pier,view.closet),
                     RegionId.NeedleSound=>needle?needle:needle=NeedleView.Visit(needleSurfaces),
                     RegionId.WhiteShelf=>shelf?shelf:shelf=ShelfView.Visit(Kit(RegionId.WhiteShelf)?.materials,Kit(RegionId.WhiteShelf)?.scans),
                     RegionId.TheSounding=>sounding?sounding:sounding=SoundingView.Visit(Kit(RegionId.TheSounding)?.materials,Kit(RegionId.TheSounding)?.pier),
+                    RegionId.NoioBay=>noio?noio:noio=NoioView.Visit(Kit(RegionId.NoioBay)?.materials),
                     _=>null
                 };
-                // Seward's mountains stand up to 15 km off, so the camera sees farther there and the air is clearer in good weather.
-                bool far=Region.Now.Id==RegionId.TheSounding;
+                // Seward's mountains stand up to 15 km off and the Koʻolau 5 to 10 km, so the camera sees farther there and the air is clearer in good weather.
+                bool far=Region.Now.Id is RegionId.TheSounding or RegionId.NoioBay;
                 if(far && sight==0)sight=eyes.farClipPlane;
                 if(sight>0)eyes.farClipPlane=far?SoundingView.Sight:sight;
                 ocean.Clear(far?4:1);

@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // Saved by number in the company's contracts. Add new ones at the end of each list and never renumber.
-    public enum RegionId : byte { GullInlet=0, BellBank=1, NeedleSound=2, IceStrait=3, WhiteShelf=4, TheSounding=5 }
+    public enum RegionId : byte { GullInlet=0, BellBank=1, NeedleSound=2, IceStrait=3, WhiteShelf=4, TheSounding=5, NoioBay=6 }
     public enum ThreatKind : byte { None, Sharks }
     // Unsettled is the game's original mix: a squall on four days in five. Fair has none. Rough has a strong one every day.
     // Freezing is Unsettled, and spray freezes to the boat.
@@ -55,6 +55,10 @@ namespace Minnow
             new Region{Id=RegionId.TheSounding,Code="q6.the-sounding.02",Name="The Sounding",From=6,Open=true,Share=85,
                 Fish=new[]{MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.Salmon},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled,TripWeather.Rough}},
+            // Closed until it has a harbor to look at and fish of its own.
+            new Region{Id=RegionId.NoioBay,Code="q8.noio-bay.01",Name="Noio Bay",From=8,
+                Fish=Array.Empty<MarketFish>(),
+                Weather=new[]{TripWeather.Fair,TripWeather.Unsettled}},
         };
         public static Region Of(RegionId id)=>Array.Find(All,r=>r.Id==id);
 

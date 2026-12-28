@@ -45,6 +45,7 @@ namespace Minnow
             {
                 var land=water switch{BellWater=>BellWater.Land,IceStrait=>IceStrait.Land,SoundingMap=>SoundingWater.Land,ChartedWater map=>map.Land,_=>Array.Empty<V[]>()};
                 foreach(var shore in land)Trace(shore,true);
+                if(water is NoioBay)foreach(var reef in NoioBay.Breakers)Trace(reef,false); // Waves break on her outer reefs, far from any shore.
                 if(water is IceStrait)
                     for(int i=0;i<IceStrait.Bergs.Length;i++)
                     {

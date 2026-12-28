@@ -414,6 +414,52 @@ namespace Minnow
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
+        // Noio Bay is closed, so no crew can sign for it yet. This shows it at the dock instead: her ground, textures and water.
+        [UnityTest]
+        public IEnumerator ShowsNoioBay()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
+            string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
+            try
+            {
+                Field("slotName").SetValue(trial,slot);
+                trial.HostTestSession();
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(trial.net.IsHost,Is.True,"the test company is running");
+                float before=Time.realtimeSinceStartup; // Seconds.
+                Region.Use(RegionId.NoioBay);
+                yield return null;yield return null;
+                Debug.Log($"[NOIO] shown after {Time.realtimeSinceStartup-before:0.00} s");
+                yield return new WaitForSecondsRealtime(2);
+                var coast=GameObject.Find("Noio Bay");
+                Assert.That(coast,Is.Not.Null,"her coast is there");
+                var kit=Resources.Load<CoastSurfaces>(CoastSurfaces.Folder+RegionId.NoioBay); // Her textures.
+                Assert.That(kit && kit.materials.Length==NoioLand.Surfaces.Length,Is.True,"generate Sea Trial again");
+                foreach(var paint in kit.materials)
+                    Assert.That(System.Array.Exists(coast.GetComponentsInChildren<MeshRenderer>(),r=>r.sharedMaterial==paint),Is.True,paint.name+" is in sight");
+                Assert.That(coast.GetComponentsInChildren<MeshCollider>().Length,Is.EqualTo(NoioBay.Map.Land.Length),"her walls stand");
+                float asked=SeaLook.Of(RegionId.NoioBay).Down; // How clear her water should be, metres.
+                var water=Object.FindFirstObjectByType<UnityEngine.Rendering.HighDefinition.WaterSurface>();
+                Assert.That(water.absorptionDistance,Is.EqualTo(asked).Within(.01f),"her water is clear");
+                Region.Use(RegionId.GullInlet);
+                yield return null;yield return null;
+                Assert.That(GameObject.Find("Noio Bay"),Is.Null,"hidden again");
+                Region.Use(RegionId.NoioBay);
+                yield return null;yield return null;
+                Assert.That(GameObject.Find("Noio Bay"),Is.SameAs(coast),"shown again, not built again");
+                Region.Use(RegionId.GullInlet);
+                yield return null;yield return null;
+                trial.net.Shutdown();
+                yield return new WaitForSecondsRealtime(1);
+            }
+            finally
+            {
+                Region.Use(RegionId.GullInlet);
+                foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            }
+        }
         // Net fish iced in a test company must reach the books and be sold, in ordinary builds too.
         [UnityTest]
         public IEnumerator NetFishSellInTestCompany()

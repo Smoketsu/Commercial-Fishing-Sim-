@@ -11,6 +11,7 @@ Each region has water of its own. [SeaLook.cs](../Assets/Minnow/Core/SeaLook.cs)
 | Needle Sound | Clear and dark blue, sharp ripples | Past 5 m | Deep, cold water beside black rock |
 | Ice Strait | Pale steel blue, few ripples | 2 to 3 m | Water close to freezing should look heavy |
 | White Shelf | Dark slate with half again as many whitecaps | About 2 m | Rough every day |
+| Noio Bay | Clear. Turquoise over sand, dark over coral, deep blue off the reef | The floor at the berth, 6 m down | Warm water with little growing in it |
 | The Sounding | Milky turquoise | About 1 m | Rock powder from glaciers colors the coast of the [Gulf of Alaska](https://science.nasa.gov/earth/earth-observatory/colorful-swirls-in-the-gulf-of-alaska-152286/) |
 
 Only the turquoise has a source. The other colors are design choices. The depths were read off the [preview page](https://claude.ai/artifact/3yPaha7ptwEqBESNc7jQro) in calm weather.
@@ -84,7 +85,7 @@ Two effects, the same in every region and set in `Ocean.Set`. HDRP already had b
 
 Nate chose the looks on the preview page. The first Unity pictures of 3b74a002 showed them too bright and too yellow, because the preview has white light and the game has a yellow sun and film-like colors (ACES tone mapping). So `Color` in the game is no longer the number on the page. It is worked out so that the finished picture has the page's color:
 
-1. Read the water's color off the Unity pictures of all six regions, at noon, over the rail and to the horizon.
+1. Read the water's color off the Unity pictures of the first six regions, at noon, over the rail and to the horizon.
 2. Fit one light for all of them: picture = ACES(`Color` * light). That came to .61 red, .46 green and .29 blue, and gives the darker seas back within 6 steps of 255 and the bright ones within 15.
 3. Solve for the `Color` that gives the page's color in calm weather, and for the `Overcast` that comes nearest to the page's storms.
 
@@ -101,7 +102,7 @@ Red, green and blue from 0 to 255. The storm factor rests on two pictures only, 
 
 ## Not done
 
-- A sea floor. Only hulls, ropes, nets and fish show through the water until there is one. The warm region's reefs need it.
+- A sea floor in the first six regions. Only hulls, ropes, nets and fish show through their water. [Noio Bay](Noio-Bay.md) has one, and its look was chosen for it.
 
 ## Check in Unity
 

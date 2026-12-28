@@ -35,7 +35,7 @@ namespace Minnow.Editor
                     throw new BuildFailedException("Generate Sea Trial again. The project can't draw a smaller picture for Low and Medium graphics.");
                 if(!trial.icePier || trial.iceSurfaces==null || trial.iceSurfaces.Length!=IceArt.Surfaces.Length || trial.iceSurfaces.Any(m=>!m))
                     throw new BuildFailedException("Generate Sea Trial again. Ice Strait's textures or pier gear are missing or incomplete.");
-                foreach(var region in new[]{RegionId.BellBank,RegionId.WhiteShelf,RegionId.TheSounding})
+                foreach(var region in new[]{RegionId.BellBank,RegionId.WhiteShelf,RegionId.TheSounding,RegionId.NoioBay})
                     if(!Painted(region))
                         throw new BuildFailedException("Generate Sea Trial again. The textures of "+region+" are missing or incomplete.");
                 if(!SoundingView.Whole(AssetDatabase.LoadAssetAtPath<CoastSurfaces>(TrialBuilder.KitPath(RegionId.TheSounding)).pier))
@@ -46,7 +46,7 @@ namespace Minnow.Editor
         static bool Painted(RegionId region)
         {
             var kit=AssetDatabase.LoadAssetAtPath<CoastSurfaces>(TrialBuilder.KitPath(region));
-            return kit && kit.materials!=null && kit.materials.Length>0 && kit.materials.All(m=>m) && (region!=RegionId.WhiteShelf || kit.scans) && (region!=RegionId.BellBank || kit.pier && kit.pier.transform.Find("Mark Sign") && kit.pier.transform.Find("FishTubSling") && kit.pier.transform.Find("LaidUpSeiner") && kit.pier.transform.Find("IceCart") && kit.materials.Length==BellFinish.Kinds.Length+BellArt.Surfaces.Length);
+            return kit && kit.materials!=null && kit.materials.Length>0 && kit.materials.All(m=>m) && (region!=RegionId.WhiteShelf || kit.scans) && (region!=RegionId.NoioBay || kit.materials.Length==NoioLand.Surfaces.Length) && (region!=RegionId.BellBank || kit.pier && kit.pier.transform.Find("Mark Sign") && kit.pier.transform.Find("FishTubSling") && kit.pier.transform.Find("LaidUpSeiner") && kit.pier.transform.Find("IceCart") && kit.materials.Length==BellFinish.Kinds.Length+BellArt.Surfaces.Length);
         }
     }
 }

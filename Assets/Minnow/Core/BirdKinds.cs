@@ -10,7 +10,8 @@ namespace Minnow
         HerringGull, BlackBackedGull, GlaucousWingedGull, Kittiwake, ArcticTern, GreatSkua, Fulmar, Gannet, ManxShearwater,
         Puffin, TuftedPuffin, HornedPuffin, Murre, Razorbill, BlackGuillemot, CrestedAuklet, KittlitzsMurrelet,
         DoubleCrestedCormorant, PelagicCormorant, Eider, StellersEider, BlackScoter, LongTailedDuck, Harlequin, EmperorGoose, BaldEagle,
-        MarbledMurrelet, PigeonGuillemot
+        MarbledMurrelet, PigeonGuillemot,
+        BlackNoddy, SootyTern, WedgeTailedShearwater, RedFootedBooby, BrownBooby, MaskedBooby, GreatFrigatebird
     }
     // How a bird gets about. Soar: circles high up. Skim: long glides low over the waves. Line: fast, straight and low, in a string.
     public enum BirdWay : byte { Soar, Skim, Line }
@@ -71,6 +72,13 @@ namespace Minnow
             new BirdType(BaldEagle,"Bald eagle",.85f,2.05f,2.3f,11,BirdWay.Soar,0,false,1,1,.10f,.08f,.06f,0x38291e,0x38291e,0xf2f1ea,0xf2f1ea,0x3b2b20,0x261b14,0x35271d,0xe8bb35),
             new BirdType(MarbledMurrelet,"Marbled murrelet",.25f,.41f,8.5f,20,BirdWay.Line,80,true,2,6,.05f,.07f,.03f,0x4a3b2f,0x8a7764,0x43362b,0x5a4a3c,0x40332a,0x2e251f,0x5d5045,0x1f1c1a),
             new BirdType(PigeonGuillemot,"Pigeon guillemot",.33f,.58f,7.5f,15,BirdWay.Line,70,true,1,5,.07f,.10f,.03f,0x141517,0x161719,0x141517,0x141517,0xe9e9e5,0x141517,0x4a4c4f,0x17181a),
+            new BirdType(BlackNoddy,"Black noddy (noio)",.37f,.70f,4.4f,11,BirdWay.Skim,10,false,3,9,.09f,.12f,.022f,0x2b2a2b,0x2d2c2d,0xc9ccce,0x3a393a,0x2a292a,0x1c1b1c,0x3f3e3f,0x141414),
+            new BirdType(SootyTern,"Sooty tern",.40f,.86f,3.2f,11,BirdWay.Soar,0,false,3,9,.08f,.11f,.024f,0x1d1e20,0xf2f2ee,0x1b1c1e,0xf2f2ee,0x1f2022,0x151617,0xdcdedd,0x141414),
+            new BirdType(WedgeTailedShearwater,"Wedge-tailed shearwater",.43f,1.00f,3.6f,12,BirdWay.Skim,15,false,2,7,.08f,.10f,.026f,0x5a4d42,0xdad5cb,0x54483e,0x6a5d51,0x4b4037,0x2c2621,0xcfcabf,0x6a6f74),
+            new BirdType(RedFootedBooby,"Red-footed booby",.72f,1.42f,3.0f,14,BirdWay.Skim,5,false,1,5,.16f,.12f,.04f,0xf2f1ea,0xf2f1ea,0xeadfb8,0xeadfb8,0xf0efe8,0x1a1a1b,0xe9e8e2,0x8fb4cf),
+            new BirdType(BrownBooby,"Brown booby",.73f,1.45f,3.0f,14,BirdWay.Skim,5,false,1,3,.16f,.12f,.04f,0x46382e,0xf0efe9,0x43362c,0x43362c,0x46382e,0x2a221c,0xc9c5bc,0xd8cf9a),
+            new BirdType(MaskedBooby,"Masked booby",.83f,1.60f,2.9f,14,BirdWay.Skim,5,false,1,2,.16f,.11f,.04f,0xf4f3ee,0xf4f3ee,0xf4f3ee,0x1d1d1f,0xf2f1ec,0x18181a,0xeeede8,0xd9bf52),
+            new BirdType(GreatFrigatebird,"Great frigatebird",.93f,2.15f,1.6f,10,BirdWay.Soar,0,false,1,3,.08f,.12f,.022f,0x17191a,0x1a1b1c,0x15181a,0x15181a,0x1b1a19,0x121213,0x1e1f20,0x6f7478),
         };
     }
 
@@ -121,6 +129,9 @@ namespace Minnow
                 MarbledMurrelet,MarbledMurrelet,MarbledMurrelet,PigeonGuillemot,PigeonGuillemot,
                 Murre,TuftedPuffin,HornedPuffin,PelagicCormorant,ArcticTern,BaldEagle){Tries=4,Harbor=new[]{GlaucousWingedGull,Kittiwake,GlaucousWingedGull}, // The bay is narrow, so many flocks find no room.
                 Perches=sewardPerches,Rafts=sewardRafts},
+            // Noio Bay: Kaneohe Bay and Moku Manu, Oahu, Hawaii, in summer.
+            new BirdRoll(MaskedBooby,new[]{SootyTern,BlackNoddy},none,
+                SootyTern,SootyTern,SootyTern,BlackNoddy,BlackNoddy,WedgeTailedShearwater,WedgeTailedShearwater,RedFootedBooby,RedFootedBooby,BrownBooby,GreatFrigatebird),
         };
         public static BirdRoll Of(RegionId region)=>all[(int)region];
     }

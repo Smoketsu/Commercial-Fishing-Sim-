@@ -319,7 +319,7 @@ namespace Minnow
                     RegionId.WhiteShelf=>(new Vector3(-12.31f,1.01f,end*15.12f),.172f), // WhiteShelfArt.Bollard.
                     RegionId.NeedleSound=>(new Vector3(-12.45f,1.02f,end*15.4f),.2f), // NeedleArt.Bollard.
                     RegionId.TheSounding=>(new Vector3(-11.77f,.66f,end*14),0f),       // No bollard near the berth: the line goes down to the deck.
-                    _=>(new Vector3(-11.76f,1.04f,end*14),.152f)                       // QuayBollard at Gull Inlet and Bell Bank.
+                    _=>(new Vector3(-11.76f,1.04f,end*14),.152f)                       // QuayBollard at Gull Inlet and Bell Bank, and the bollards of NoioLand.Berth.
                 };
                 var post=Harbor.Berth.U()+at;
                 // Use the nearest corner for each post, including stern-first arrivals.

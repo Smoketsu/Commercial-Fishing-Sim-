@@ -14,6 +14,7 @@ namespace Minnow
             RegionId.IceStrait=>IceStrait.Map,
             RegionId.WhiteShelf=>WhiteShelf.Map,
             RegionId.TheSounding=>SoundingMap.Map,
+            RegionId.NoioBay=>NoioBay.Map,
             _=>null
         };
         // Fish of the rod schools in a water. water: one that WaterOf gives. A practice water no region uses has mackerel.

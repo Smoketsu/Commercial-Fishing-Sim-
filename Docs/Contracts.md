@@ -2,7 +2,7 @@
 
 Contract one is always the same. From contract two, the game writes three offers for the crew to choose from. This page is for anyone adding a region, a fish or a threat.
 
-**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. All six regions are open: Gull Inlet from contract one, then Bell Bank, Needle Sound, [Ice Strait](Ice-Strait.md), the White Shelf and [The Sounding](Sounding.md), one more with each contract up to six. The White Shelf is offered only to a company that owns the Northbound or can buy her. The campaign has no end. Bell Bank herring jobs for Tin Minnow's net can have [sharks](Sharks.md). Ice Strait contracts have freezing weather, which puts ice on the boat.
+**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. The first six regions are open: Gull Inlet from contract one, then Bell Bank, Needle Sound, [Ice Strait](Ice-Strait.md), the White Shelf and [The Sounding](Sounding.md), one more with each contract up to six. The White Shelf is offered only to a company that owns the Northbound or can buy her. The campaign has no end. Bell Bank herring jobs for Tin Minnow's net can have [sharks](Sharks.md). Ice Strait contracts have freezing weather, which puts ice on the boat.
 
 **Turn it off:** set `Career` to false in [Payday.cs](../Assets/Minnow/Core/Payday.cs). Ordinary companies then stop after contract one, as before. A company already past it still opens and goes on.
 
