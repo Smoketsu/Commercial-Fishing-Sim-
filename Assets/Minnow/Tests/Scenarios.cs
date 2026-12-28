@@ -556,8 +556,8 @@ namespace Minnow
                 V hands=Tote.Hand(Turned(at),0),past=turn==0 ? default:Vector3.Normalize(hands-Tote.Hand(Turned(0),0)); // Where it is let go, and the way the turn took it, on deck.
                 V was=default,old=default;                       // Where it was drawn in the last frame, now and in version 31, on deck.
                 float go=0,step=0,oldStep=0,over=0,land=0,off=0; // Largest step in the first 3 frames and in any, how far it went past the hands, and how far it was from its place when it came down and before, metres.
-                float under=0,snap=0,least=9,dip=0;               // How far it was drawn below its place on deck, how much farther than the tote it moved in the frame it came down, the lowest it was above the boat's origin, and the most it rose from there, metres.
-                int sent=0,seen=0;bool down=false;
+                float under=0,snap=0,least=9,dip=0;               // How far it was drawn below its place on deck, how much farther it moved in the frame it came down than at its speed in the frame before, the lowest it was above the boat's origin, and the most it rose from there, metres.
+                int sent=0,seen=0;bool down=false;float fell=0; // fell: how fast it was drawn moving over the deck in the last frame, m/s.
                 look.Clear();
                 float now=first,frame=even+uneven;               // frame: seconds since the last one.
                 for(;now<2.7f && !down;frame=2*even-frame,now+=frame)
@@ -583,7 +583,7 @@ namespace Minnow
                         down=shown.Mode!=ToteMode.Flight;
                         if(Deck.Supported(drawn))under=MathF.Max(under,MathF.Min(Deck.Floor(drawn)+Tote.HalfHeight,hull.Local(shown.World(hull)).Y)-drawn.Y); // Unless the tote itself is that low, such as outside the rail.
                         if(!down){least=MathF.Min(least,look.Middle.Y-hull.Origin.Y);dip=MathF.Max(dip,look.Middle.Y-hull.Origin.Y-least);}
-                        if(down){land=V.Distance(look.Middle,shown.World(hull));snap=V.Distance(drawn,was)-V.Distance(then,old);}
+                        if(down){land=V.Distance(look.Middle,shown.World(hull));snap=V.Distance(drawn,was)-fell*frame;}
                         else if(updates.Tick<140)
                         {
                             int i=(int)updates.Tick;
@@ -591,7 +591,7 @@ namespace Minnow
                             off=MathF.Max(off,V.Distance(drawn,V.Lerp(Real(i),Real(i+1),(float)updates.Tick-i)));
                         }
                     }
-                    was=drawn;old=then;
+                    fell=V.Distance(drawn,was)/frame;was=drawn;old=then;
                 }
                 string when=$"own {own}, speed {speed}, player {s.Id}, turn {turn} in {quick}, walk {walk}, stands up {stand}, pitch {pitch}, before {early}, lost {lost}, frames {even} {uneven} from {first}";
                 Check(seen>0 && step<oldStep+(even>dt ? .1f:.05f)+walk*(even+uneven),$"Jumps {step} m in a frame, and {oldStep} in version 31, "+when);
@@ -599,7 +599,7 @@ namespace Minnow
                 Check(land<.001f,"Not in its place when it is down, "+when);
                 Check(pitch!=0 || turn>90 || stand || over<.001f,"Drawn past the hands after a turn, "+when);
                 Check(under<.001f,$"Drawn {under} m into the deck, "+when);
-                Check(lost>0 || snap<.1f,$"Jumps {snap} m when it comes down, "+when);
+                Check(lost>0 || snap<.07f,$"Jumps {snap} m when it comes down, "+when);
                 Check(pitch!=0 || stand || dip<.01f,$"A drop dips and rises {dip} m, "+when); // Whoever stands up lifts it.
                 Check(off<(lost>0 ? 1.25f:turn!=0 || walk!=0 || !own && s.Id==1 ? 1:.2f),"Drawn beside its flight, "+when); // It eases from the hands on screen to where the host let it go.
             }

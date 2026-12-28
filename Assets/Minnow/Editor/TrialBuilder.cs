@@ -299,6 +299,8 @@ namespace Minnow.Editor
             mirror.enabled.Override(true);mirror.enabledTransparent.Override(true);
             mirror.screenFadeDistance.Override(.5f);           // Share of each half of the picture over which mirrors fade toward its edge. HDRP's .1 left an upright line beside bright snow.
             mirror.minSmoothness=.78f;mirror.smoothnessFadeStart=.88f; // No mirror below the first, a full one above the second.
+            mirror.quality.levelAndOverride=(0,true);          // true: take the next number, not the one of the project's quality tier, 32 on Medium.
+            mirror.rayMaxIterations=64;                        // Most steps one mirrored ray may search the picture. At 32 many gave up just short of the hull and cut it into fine stripes.
             foreach (var item in profile.components) EditorUtility.SetDirty(item);
             var light=sea.sun=new GameObject("Sun").AddComponent<Light>();
             light.type=LightType.Directional;

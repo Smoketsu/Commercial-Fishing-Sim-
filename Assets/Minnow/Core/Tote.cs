@@ -31,6 +31,12 @@ namespace Minnow
                 left=(1-share)*seconds;
                 b.Point=hull.World(later.Local(b.Point));
             }
+            // It comes down between them: it flies on to where b has it, and is down once b is on screen. One put back home (Restore) is there at once.
+            else if (a.Mode==ToteMode.Flight && b.Mode!=ToteMode.Held && b.Revision==a.Revision+1 && share<1 && (b.Mode!=ToteMode.Deck || V.Distance(b.Point,Home)>.001f))
+            {
+                a.Point=V.Lerp(a.Point,b.World(later),share);
+                return a;
+            }
             return b;
         }
 

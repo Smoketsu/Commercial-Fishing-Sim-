@@ -11,7 +11,7 @@ namespace Minnow
     {
         const float Speed=2.5f, Spin=360;                        // How fast it eases to a new place, m/s, and to a new turn, degrees a second.
         const float Throw=.5f,Climb=.1f;                         // For up: how fast it goes up from the boat, m/s, and how far it already is above the hands, metres.
-        const float Early=.04f;                                  // Seconds before it comes down in which it is already on its way without slip. An update shows the landing up to that long ahead.
+        const float Early=.04f;                                  // Seconds before it comes down in which it is already on its way without slip. A margin of one update, because Fall can't know what it bumps into on the way.
         const float Far=1.5f;                                    // Metres. If it is first seen in flight at an update and farther than this from where it was drawn, it does not glide there.
 
         public V Middle {get;private set;}                       // Its middle, world metres.
