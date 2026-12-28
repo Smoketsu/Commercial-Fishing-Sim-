@@ -399,7 +399,14 @@ namespace Minnow
             Check(t.W.Fitted==RailKit.Drum && Enumerable.Range(0,6).All(n=>Rigging.Masked(t.W.Fitted,n)),"no rods aboard");
             Check(!t.W.FitLine(true) && !t.W.Shift(1,t.Hull),"no Tin Minnow gear aboard");
             int alive=grounds.Groups[1].Stock,drawn=0; // drawn: most fish that a guest's screen has in the net.
-            t.Each=()=>{if(t.W.Ship.Plant.Tick%10==0)drawn=Math.Max(drawn,Seen(t).Plant.Trawl.Within.Count);};
+            t.Each=()=>
+            {
+                if(t.W.Ship.Plant.Tick%10!=0)return;
+                var guest=Seen(t);drawn=Math.Max(drawn,guest.Plant.Trawl.Within.Count);
+                if(guest.Plant.NetPhase!=3)return;
+                for(int n=0;n<25;n++)guest.Predict(); // Half a second without a packet, the longest that a guest runs on.
+                Check(guest.Plant.Raw==0 && guest.Plant.NetPhase==3,"a guest makes up boxes on the table before the catch is known: "+guest.Plant.Raw);
+            };
             Check(t.Haul()==3,"three boxes of fish, got "+ship.Plant.Raw);
             Check(grounds.Captured==12 && grounds.Groups[1].Stock==alive-12,"real fish leave the school");
             Check(drawn==12 && ship.Trawl.Within.Count==0,"the closing ring shows its catch until it is aboard, fish "+drawn);
@@ -521,7 +528,7 @@ namespace Minnow
             {
                 live.Follow(ship,1);
                 byte[] data=ShipPacket.Write(ship,1);
-                if(tick%4==1)guest.Read(data);else guest.Plant?.Step();
+                if(tick%4==1)guest.Read(data);else guest.Predict();
                 t.Inputs[0]=stower.Step(tick,t.W.Crew[0],live,0,out var a,out bool altA);
                 t.Inputs[1]=deckhand.Step(tick,t.W.Crew[1],guest,1,out var b,out bool altB);
                 if(a!=Chore.None)t.Do(1,a,altA);
