@@ -28,7 +28,8 @@ namespace Minnow.Editor
 
         // Generates every scene again, then builds them without Unity's development mode. Stops if any trial is missing.
         // Unity.exe -batchmode -quit -executeMethod Minnow.Editor.AllTrialsBuilder.Release -nbFull <Ready/Full folder> -nbDeck <deck file>
-        // Docs/Release-Build.md explains both options. Without them the last imported ship and pot deck are used again.
+        // Add -nbVersion <number> for a build that players get and that updates itself, see Docs/Updates.md.
+        // Docs/Release-Build.md explains the other two options. Without them the last imported ship and pot deck are used again.
         [MenuItem("Minnow/Build release with every trial (Windows)")]
         public static void Release()
         {
@@ -47,6 +48,13 @@ namespace Minnow.Editor
                 if(Application.isBatchMode)throw new System.InvalidOperationException("The Northbound was never imported. Add -nbFull <Ready/Full folder>.");
                 full=EditorUtility.OpenFolderPanel("Choose Tools/Northbound/R6/FBX/Ready/Full","","");
                 if(string.IsNullOrEmpty(full))return;
+            }
+            int version=0;                                       // 0: a test build, which never updates itself.
+            string number=Option("-nbVersion");
+            if(number!=null)
+            {
+                if(!int.TryParse(number,out version)||version<1)throw new System.ArgumentException("-nbVersion takes a whole number, such as 36.");
+                UpdateBuilder.PublicKey();                       // Stops here when there is no key.
             }
             if(full!=null)NorthboundWalkBuilder.CheckKit(full);
             if(deck!=null&&!System.IO.File.Exists(deck))throw new System.IO.FileNotFoundException("No pot deck file",deck);
@@ -73,11 +81,11 @@ namespace Minnow.Editor
             // These two are in assemblies this one cannot name.
             foreach(string item in new[]{"Minnow/Longline/Generate Needle Sound practice","Minnow/Marine 1.8/Generate catch practice"})
                 if(!EditorApplication.ExecuteMenuItem(item))throw new System.InvalidOperationException("Missing menu command "+item);
-            Package(true,pots);
+            Package(true,pots,version);
 #endif
         }
         // The word after a launch option, or null when the option is not there. An option without its word is a mistake.
-        static string Option(string name)
+        public static string Option(string name)
         {
             var args=System.Environment.GetCommandLineArgs();
             int at=System.Array.IndexOf(args,name);
@@ -95,16 +103,21 @@ namespace Minnow.Editor
 
         // release: false makes the development build and leaves out missing trials. True needs every trial.
         // pots: the Northbound pot scene, or null when there is none.
-        static void Package(bool release,string pots)
+        // version: the number of a build for players, or 0 for one that never updates itself.
+        static void Package(bool release,string pots,int version=0)
         {
             var menu=MakeMenu(release,pots);
             if(menu==null)return;
             string folder=release?"Build/Release":"Build/AllTrials"; // inside the Unity project
             System.IO.Directory.CreateDirectory(folder);
+            string data=folder+"/Minnow_Data";
+            if(version>0)FileUtil.DeleteFileOrDirectory(data);   // Files a packed build left there would be sent to every player.
+            // A numbered build stays unpacked. In packed data one change shifts all that comes after it, so updates would be several times larger.
             var report=BuildPipeline.BuildPlayer(new[]{Menu}.Concat(menu.scenes).ToArray(),folder+"/Minnow.exe",
-                BuildTarget.StandaloneWindows64,release?BuildOptions.CompressWithLz4HC:BuildOptions.Development);
+                BuildTarget.StandaloneWindows64,!release?BuildOptions.Development:version>0?BuildOptions.None:BuildOptions.CompressWithLz4HC);
             if(report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
                 throw new System.InvalidOperationException("All trials build failed. Inspect the Console.");
+            if(version>0)Updater.Stamp(data,version,UpdateBuilder.PublicKey());else Updater.Unstamp(data);
             Debug.Log((release?"Release":"All trials")+" built: "+string.Join(", ",menu.titles));
         }
 

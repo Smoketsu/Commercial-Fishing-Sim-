@@ -17,6 +17,8 @@ A co-op commercial fishing game for one to six players on Windows, made in Unity
 3. Extract the whole folder and run `Minnow.exe`.
 4. To play together, everyone uses the same build and picks the same trial. The host allows the game through Windows Firewall on private networks. Guests choose **Join a crew** and type the host's local IPv4 address. Builds linked to Unity Cloud can use a [join code](Docs/Online-Play.md) over the internet instead.
 
+A build with a version number on its main menu can [update itself](Docs/Updates.md).
+
 There is no password or invitation check on a direct connection. Use a network you trust and keep the port off the public internet.
 
 From another practice deck, press Left Ctrl + Left Shift + M twice to go back to the main menu. This restarts the program, and a host doing it ends the session for everyone.

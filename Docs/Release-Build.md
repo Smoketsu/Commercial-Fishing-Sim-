@@ -26,6 +26,8 @@ Unlike **Build all trials in one player (Windows)**, it leaves out Unity's devel
 
 Unity can still log "you need to link your Unity project" in a linked project. It also says that when nobody is signed in to the editor, which is usual in an unattended build. To be sure, start the build and check that **Host online** shows a join code.
 
+For a build that goes to players, add `-nbVersion <number>`. It then updates itself, and its data is not packed. See [Updates](Updates.md).
+
 **Minnow → Build release with every trial (Windows)** does the same from an open project. It asks for the `Full` folder if the ship was never imported, and it uses the pot scene already in the project.
 
 It checks both paths before it changes anything, then replaces the generated scenes, so changes made to them by hand are lost.
@@ -46,7 +48,7 @@ Two editor test benches are not in either build: **Longline → Generate underwa
 | --- | --- | --- |
 | `Release` | `AllTrialsBuilder.cs` | The command above. Refuses to run with `MINNOW_NO_TEST_MENU`. |
 | `Build` | `AllTrialsBuilder.cs` | The older development build of whichever scenes exist. |
-| `Package(release, pots)` | `AllTrialsBuilder.cs` | Makes the menu scene and the player. `release` is true for the build described here. `pots` is the crab pot scene to pack, or null. |
+| `Package(release, pots, version)` | `AllTrialsBuilder.cs` | Makes the menu scene and the player. `release` is true for the build described here. `pots` is the crab pot scene to pack, or null. `version` is the number after `-nbVersion`, or 0. |
 | `Pots()` | `AllTrialsBuilder.cs` | Finds the newest crab pot scene, used when no deck file is given. |
 | `Trials` | `AllTrialsBuilder.cs` | Title, description and scene of each menu entry. An empty scene means the newest Northbound pot scene. |
 | `found` | `AllTrialsBuilder.cs` | The entries whose scene exists. |
