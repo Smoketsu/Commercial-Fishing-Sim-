@@ -335,6 +335,37 @@ namespace Minnow
                 HaulGuide.Inside(new HaulState{Phase=HaulPhase.Pocket},9)==null,"an open ring, and an emptied pocket");
         }
 
+        // Every screen can draw the caught fish inside the net from the hook until the pocket is alongside, closer together as it comes in.
+        static void NetFishDrawn()
+        {
+            var b=new NetBoat();
+            HaulState Seen()=>HaulState.Read(HaulState.From(b.Kit,1,0).Write()); // What a guest gets.
+            Check(Seen().Pocket==0,"no fish before the net is out");
+            Check(b.Order(NetOrder.Claim),"take winch");b.Pull=true;
+            b.Until(()=>b.Rig.MarkerReady,5000,"back to the marker");
+            Check(Seen().Netted>=8 && Seen().Pocket==0,"an open ring holds no fish yet");
+            Check(b.Order(NetOrder.Hook),"hook");
+            float first=0,room=0; // Radius of the ball of fish at the hook and now, metres.
+            for(int n=0;b.Kit.Phase!=HaulPhase.Pocket && n<6000;n++)
+            {
+                b.Step();var s=Seen();
+                Check(s.Pocket>=8 && s.Pocket==s.Netted && s.PocketHerring==s.Pocket,$"the fish drawn are those counted, {s.Pocket} of {s.Netted}");
+                if(n%25!=0)continue;
+                Check(b.Kit.Within.OrderBy(f=>f.Kind!=MarketFish.Herring).Select((f,i)=>f.Mark.Bits==s.Mark(Berth.Pocket,i).Bits).All(same=>same),"each at its own size");
+                var floats=Enumerable.Range(0,b.Rig.Count).Select(b.Rig.Top).ToArray();
+                V middle=floats.Aggregate(V.Zero,(sum,p)=>sum+p/floats.Length);
+                room=NetBall.Room(floats,middle);if(n==0)first=room;
+                float slack=b.Kit.Phase==HaulPhase.Pursing?0:.5f; // The shut net is folded into a narrow bundle, and the tight ball may stick out a little.
+                for(int i=0;i<s.Pocket;i++)
+                    for(int turn=0;turn<360;turn+=30)
+                    {
+                        V fish=middle+NetBall.Place(i,n*2+i*137,room),way=V.Transform(V.UnitZ,Quaternion.CreateFromAxisAngle(V.UnitY,turn*MathF.PI/180));
+                        Check(floats.Max(f=>V.Dot(f-fish,way))>-slack,$"fish {i} is drawn outside the net with {b.Rig.Length:F0} m out");
+                    }
+            }
+            Check(first==NetBall.Wide && room==NetBall.Tight,$"the ball shrinks with the net, {first} to {room} m");
+        }
+
         // The school gathers in the middle of the net, so a turn begun much too close or too far still closes round it.
         static void NetForgivingTurn()
         {

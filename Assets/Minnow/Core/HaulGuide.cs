@@ -1,12 +1,13 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Linq;
 using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
     // What one screen knows about the net's catch. The net's shape travels separately in NetImage.
-    // Netted is a count that every screen shows from the turn round the school on. The kinds and sizes follow once the pocket is alongside.
+    // Netted is a count that every screen shows from the turn round the school on. The kinds and sizes follow once the marker is hooked, so the fish can be drawn in the net.
     public sealed class HaulState
     {
         public struct Loose{public MarketFish Kind;public FishMark Mark;public V Spot;} // A fish lying on deck. Mark: its size and freshness.
@@ -17,7 +18,7 @@ namespace Minnow
         public int Sea;                     // Trial epoch this belongs to. Older than the world means ignore it.
         public HaulPhase Phase;
         public byte Purse;                  // Percent of the bottom drawn shut.
-        public byte Pocket,Scoop,Big,Herring; // Fish in the pocket, in the scoop, and of each kind in the well. Big ones are NetHaul.Large, so mackerel or salmon.
+        public byte Pocket,Scoop,Big,Herring; // Fish in the closed net from the hook on, in the scoop, and of each kind in the well. Big ones are NetHaul.Large, so mackerel or salmon.
         public byte PocketHerring,ScoopHerring; // How many fish in the pocket and in the scoop are herring. The rest are big ones.
         public byte Lift;                   // Scoop's progress to the well. NetHaul.LiftTicks means it hangs there.
         public float Sway;                  // Scoop's distance from the middle of the well, metres.
@@ -45,9 +46,9 @@ namespace Minnow
         public static HaulState From(NetHaul h,int tick,int sea)
         {
             var phase=h.Phase;
-            bool seen=phase==HaulPhase.Pocket; // The crew can count the fish now.
+            var inside=(phase>=HaulPhase.Pursing && phase<=HaulPhase.Pocket?h.Within:Array.Empty<(MarketFish Kind,FishMark Mark)>()).OrderBy(f=>f.Kind!=MarketFish.Herring).ToArray(); // Fish in the closed net, herring first.
             var s=new HaulState{Tick=tick,Sea=sea,Phase=phase,Purse=(byte)(h.Rig.Purse*100),
-                Pocket=(byte)(seen?h.Count(Berth.Pocket):0),PocketHerring=(byte)(seen?h.Count(Berth.Pocket,MarketFish.Herring):0),Scoop=(byte)h.Count(Berth.Scoop),
+                Pocket=(byte)inside.Length,PocketHerring=(byte)inside.Count(f=>f.Kind==MarketFish.Herring),Scoop=(byte)h.Count(Berth.Scoop),
                 Big=(byte)h.Count(Berth.Well,NetHaul.Large),Herring=(byte)h.Count(Berth.Well,MarketFish.Herring),
                 ScoopHerring=(byte)h.Count(Berth.Scoop,MarketFish.Herring),Lift=(byte)h.Lift,Sway=h.Sway,Boxes=(byte)h.Boxes,IcedBig=(byte)h.Big,IcedHerring=(byte)h.Herring,
                 RoomBig=(byte)h.Room(NetHaul.Large),RoomHerring=(byte)h.Room(MarketFish.Herring),
@@ -60,7 +61,7 @@ namespace Minnow
                 foreach(bool herring in new[]{true,false})
                     foreach(var f in h.All)if(f.At==at && (at!=Berth.Held || f.Seat==seat) && f.Kind==MarketFish.Herring==herring)s.marks.Add(h.Mark(f));
             }
-            if(seen)Note(Berth.Pocket);
+            foreach(var f in inside)s.marks.Add(f.Mark);
             Note(Berth.Scoop);Note(Berth.Well);
             for(int i=0;i<6;i++)Note(Berth.Held,i);
             return s;
@@ -226,6 +227,31 @@ namespace Minnow
             if(n.Pace>NetGear.HookPace)return $"Slow down: {n.Pace*knots:F1} of {NetGear.HookPace*knots:F0} kn";
             if(n.Inside)return "Keep the marker on your left";
             return n.Range>NetGear.HookNear?$"Closer to the marker: {n.Range:F0} of {NetGear.HookNear:0.#} m":"Hold still beside the marker";
+        }
+    }
+
+    /// <summary>Where the fish in the closed net are drawn: a ball in its middle that is squeezed as the net comes in. Only for the picture, the host never asks.</summary>
+    public static class NetBall
+    {
+        public const float Tight=.61f,Wide=2.4f; // Radius of the ball in the pocket alongside, and with plenty of net round it, metres.
+        const float Clear=.8f;              // Share of the net's own size that the fish use.
+        /// <summary>Radius of the ball, metres. floats: the top of the closed net, world metres. middle: their middle.</summary>
+        public static float Room(ReadOnlySpan<V> floats,V middle)
+        {
+            float least=float.MaxValue;     // How far the net reaches from the middle on its narrowest side, metres. Shutting the bottom folds it up, so the nearest float says little.
+            for(int k=0;k<12;k++)
+            {
+                float a=k*MathF.PI/6,reach=0; // One of twelve directions in radians, and how far the net reaches that way.
+                foreach(V p in floats)reach=MathF.Max(reach,(p.X-middle.X)*MathF.Sin(a)+(p.Z-middle.Z)*MathF.Cos(a));
+                least=MathF.Min(least,reach);
+            }
+            return Math.Clamp(least*Clear,Tight,Wide);
+        }
+        /// <summary>Place of fish i from the middle of the net at the water, metres. turn: its way round the ball, degrees. room: see Room.</summary>
+        public static V Place(int i,float turn,float room)
+        {
+            float a=turn*MathF.PI/180,wide=room/Tight; // The angle in radians, and the ball's size against the tight one.
+            return new V(MathF.Sin(a)*(.25f+.09f*(i%5)),-.12f-.07f*(i%3),MathF.Cos(a)*(.25f+.09f*(i%5)))*wide;
         }
     }
 

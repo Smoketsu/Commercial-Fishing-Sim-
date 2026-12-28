@@ -23,6 +23,11 @@ namespace Minnow
         }
         public Group[] groups=new Group[3];
         float schoolTime;
+        // Set by SeaTrial.GatherFish. Middle of the closed net in world metres, and the radius of the ball of fish in it, or 0 without fish. NetCatchView draws those fish.
+        [System.NonSerialized] public Vector3 netMiddle;
+        [System.NonSerialized] public float netRoom;
+        const float NetReach=25;                        // A school this close to the middle of the net is the one in it, metres. The whole net makes a ring of 17.5 m.
+        readonly float[] netted=new float[3];           // How far each school has gone over into the net: 0 swims free, 1 is in it.
 
         // Salmon jump clear of the water now and then, which is how a crew spots them. j: one of the leaders. point: its nose, from the middle of the
         // school, metres. Moves it along the jump, and returns how far its nose tips up or down.
@@ -46,12 +51,17 @@ namespace Minnow
                 var group=groups[i];
                 var shoal=state.Group(i);
                 var centre=state.Centre(i);
+                // The school the net has caught is no longer drawn where it swam. Its splashes and gulls stay with the net until that is empty, then the rest swims back.
+                netted[i]=Mathf.MoveTowards(netted[i],netRoom>0 && Inlet.Range(centre,netMiddle.N())<NetReach?1:0,Time.deltaTime*.7f);
+                centre=System.Numerics.Vector3.Lerp(centre,new System.Numerics.Vector3(netMiddle.x,centre.Y,netMiddle.z),netted[i]);
+                float squeeze=Mathf.Lerp(1,Mathf.Max(netRoom,NetBall.Tight)/NetBall.Wide,netted[i]); // Width of its splashes against a free school's.
                 Vector3 sea=centre.U()+Vector3.up*ocean.DisplayHeight(centre);
                 root.position=sea;
                 float distance=(observer-sea).sqrMagnitude;
                 var kind=Banks.Kind(centre);
                 int look=kind==SalmonRun.Kind?Salmon:Look(kind==StockKind.Pollock); // What this school is.
                 int visible=distance>65*65 ? 0 : distance>36*36 ? FeedingMotion.Leaders:shoal.Count(i);
+                visible=Mathf.RoundToInt(visible*(1-netted[i]));
                 for(int j=0;j<group.members.Length;j++)
                 {
                     var member=group.members[j];
@@ -79,13 +89,13 @@ namespace Minnow
                     var b=group.leaders[j];
                     var p=FeedingMotion.Bird(schoolTime,i,j,shoal);
                     var d=FeedingMotion.Bird(schoolTime+.04f,i,j,shoal)-p;
-                    b.gull.localPosition=p.U();
+                    b.gull.localPosition=p.U()+Vector3.up*(4*(1-squeeze)); // Higher as the net comes in, to stay clear of the boat.
                     b.gull.localRotation=FeedingMotion.Facing(d,.42f*Mathf.Sin(schoolTime*2+j)).U();
                     float wing=19.5f*Mathf.Sin(schoolTime*9+j);
                     b.left.localRotation=Quaternion.Euler(0,0,-wing);
                     b.right.localRotation=Quaternion.Euler(0,0,wing);
                     var mark=FeedingMotion.Boil(schoolTime,i,j,shoal);
-                    Vector3 at=sea+mark.Centre.U();
+                    Vector3 at=sea+mark.Centre.U()*squeeze;
                     if(mark.Foam.X>0) at.y=ocean.DisplayHeight(at.N())+.035f;
                     Quaternion spin=Quaternion.Euler(0,-schoolTime*29,0);
                     Effect(b.foam,at,spin,mark.Foam.U());

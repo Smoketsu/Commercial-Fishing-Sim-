@@ -60,6 +60,23 @@ Under that line, everyone aboard sees whether there are fish in the net:
 
 `HaulGuide.Inside` makes these words from `HaulState.Netted`, which the host counts five times a second while the ring is open. It is the last byte of the message, so the rest reads as before.
 
+## Fish in the net
+
+From the moment the marker is hooked, everyone sees the caught fish circling in the net, as many as the count above says and each at its own size. They swim in a wide ball while the net is open and in a tight one once the bottom is shut, and they come alongside with the net. The school is no longer drawn where it swam. Its splashes and gulls follow the net until that is empty, and then the fish that were not caught swim back to their place. This is only a picture: `NetHaul` decides what is caught.
+
+| Value | Now | Meaning |
+| --- | --- | --- |
+| `Within` | | Kind and mark of each fish in the closed net. Guests get them as `Pocket`, `PocketHerring` and the marks |
+| `NetBall.Tight`, `NetBall.Wide` | 0.61, 2.4 | Smallest and largest radius of the ball, metres |
+| `Clear` | 0.8 | Share of the net's narrowest reach from its middle that the ball fills |
+| `netMiddle`, `netRoom` | | Middle of the net in the world and radius of the ball on this screen, smoothed. The radius is 0 without fish |
+| `swum` | | Time the fish have circled, slower in a wide ball |
+| `NetReach` | 25 | A school this close to the middle of the net is the one in it, metres |
+| `netted` | | How far each drawn school has gone over into the net, 0 to 1 |
+| `squeeze` | | Width of its splashes against a free school's. Its gulls rise as this falls, up to 3 m |
+
+## How the tip is chosen
+
 `HaulGuide.Step` picks the line from the catch and `NetSight`, which holds what else the screen knows. The tip itself needs nothing extra from the network. Ghosts, players whose hands are busy with other work and guests who have lost the link get no tip.
 
 | Value | Now | Meaning |
@@ -111,6 +128,7 @@ Not tested yet:
 - [ ] Two separate PCs.
 - [ ] How the scoop, fish, well and boxes look from the deck and the helm.
 - [ ] Whether ringing a school by hand feels fair now. Nate found it too hard on 27 December 2026, and could not tell whether there were fish in the net. The fish count, the gathering school and the 14 m hook came after that, and have only been tried with simulated players.
+- [ ] How the fish in the net, their gulls and their splashes look while the net closes and comes in. Only their places and number were checked, outside Unity.
 - [ ] The net rig practice, longline practice and an older company save still work.
 - [ ] Rods 2 and 3 are gone while the net is aboard and come back afterwards.
 
@@ -122,7 +140,7 @@ Not tested yet:
 - Fish thrown back or lost with a cut net are dead and do not return to the stock.
 - Sharks can take fish from a net left in the water. They come on Bell Bank contracts that report them. See [Sharks](Sharks.md).
 - The net cannot foul the propeller or tear on rocks, seals do not raid it, and there is no upkeep cost.
-- Fish in the pocket are all drawn as herring until they are scooped. Fish and scoop are simple shapes.
+- In the shut net the ball of fish can stick out up to half a metre, because the net is then folded into a narrow bundle.
 - Herring live only in trips with the net, or aboard the Blue Heron. Rods cannot catch them, and rod fishing is unchanged.
 
 ## Where the code is, and what each value means

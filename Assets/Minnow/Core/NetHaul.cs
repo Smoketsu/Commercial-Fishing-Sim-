@@ -78,6 +78,9 @@ namespace Minnow
         public int InRing=>ring.Count;
         // Fish the net has round it, at most the MostFish it can hold. While the ring is open: those it would hold if the marker were hooked now.
         public int Netted=>Math.Min(MostFish,closed==0 && gear.Purse<1?round:ring.Count+Count(Berth.Pocket));
+        // Kind, size and freshness of each fish in the closed net, for the screens. Until the bottom is shut the last of them may still get out.
+        public IEnumerable<(MarketFish Kind,FishMark Mark)> Within=>closed>0?
+            ring.Take(MostFish).Select(f=>(f.Kind,new FishMark(FishMark.Roll(f.Group,f.Sample),100))):fish.Where(f=>f.At==Berth.Pocket).Select(f=>(f.Kind,Mark(f)));
         int round;                          // Fish inside the open ring at the last count, see Step. Still used in the moment between the hook and the next tick.
         // The net is long enough to close, so the count means something and the fish shy from it.
         bool Rounding=>Phase==HaulPhase.Setting && gear.Length>=gear.Shortest;

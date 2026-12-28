@@ -18,6 +18,7 @@ namespace Minnow
         int usedBig,usedHerring;            // Fish models placed this frame.
         MarketFish drawn;                   // The kind that the models in big show now.
         float lift;                         // Smoothed scoop progress in ticks.
+        float swum;                         // Seconds the fish in the net have circled, counted slower in a wide net so that they never race.
         const float Ring=.35f;               // Top of the scoop's lifting ring above its hoop, metres.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         static readonly Vector3 Tip=new Vector3(-1.78f,2.05f,-3.49f);    // Bottom of the davit's hook, deck metres.
@@ -77,8 +78,8 @@ namespace Minnow
             foreach(var m in paints)Object.Destroy(m);
         }
 
-        // s: catch state. world: blended crew. me: this player's id. eye: their camera. alongside: middle of the net pocket, world metres.
-        public void Show(HaulState s,in Snapshot world,ulong me,Transform eye,Vector3 alongside)
+        // s: catch state. world: blended crew. me: this player's id. eye: their camera. net, room: middle of the closed net in world metres, and the radius of its ball of fish. See NetBall. No fish are drawn there while room is 0.
+        public void Show(HaulState s,in Snapshot world,ulong me,Transform eye,Vector3 net,float room)
         {
             root.gameObject.SetActive(true);
             usedBig=usedHerring=0;
@@ -89,12 +90,13 @@ namespace Minnow
                 big.Clear();
             }
             var flat=hull.rotation*Quaternion.Euler(90,0,0); // A fish lying on its side.
-            // Fish swimming tight circles in the pocket, just under the surface.
-            for(int i=0;i<s.Pocket;i++)
+            // Fish circling in the closed net, just under the surface. The circles get tighter as the net comes in.
+            if(room>0)swum+=Time.deltaTime*NetBall.Tight/room;
+            for(int i=0;i<s.Pocket && room>0;i++)
             {
-                float turn=Time.time*(70+i%3*22)+i*137;      // Degrees round the pocket.
-                var way=Quaternion.Euler(0,turn,0);
-                Put(i<s.PocketHerring?MarketFish.Herring:drawn,s.Mark(Berth.Pocket,i),alongside+way*Z*(.25f+.09f*(i%5))-Y*(.12f+.07f*(i%3)),way,read:false);
+                float turn=swum*(70+i%3*22)+i*137;           // Degrees round the net.
+                var way=Quaternion.Euler(0,turn+7*Mathf.Sin(Time.time*13+i*2),0); // The nose swings a little with each beat of the tail.
+                Put(i<s.PocketHerring?MarketFish.Herring:drawn,s.Mark(Berth.Pocket,i),net+NetBall.Place(i,turn,room).U(),way,read:false);
             }
             // The scoop rises from the water, then swings inboard over the well.
             bool working=s.Scoop>0;

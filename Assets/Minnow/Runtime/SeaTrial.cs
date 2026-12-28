@@ -598,6 +598,7 @@ namespace Minnow
             if(!stalled && display.DayClock>=0)RenderDanger(self);
             else DangerIdle();
             ShowShip(self);
+            GatherFish();
             if(self.Mode==Mode.Ghost || Deck.Big) // Only Tin Minnow has rods.
             {
                 if(Deck.Big)view.fish.Shoals(display,ocean,eyes);else view.fish.Hide();
