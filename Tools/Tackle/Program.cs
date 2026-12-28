@@ -44,12 +44,15 @@ foreach(var part in kit.Parts)
 }
 Console.WriteLine($"{total} triangles across {kit.Parts.Count} shared parts");
 
-// Project the baked glove vertices, including the moving crank hand. Reserve
+// Project an egg round each glove, including the moving crank hand. The detailed glove
+// bends in Unity, so its own vertices are not here. Reserve
 // the whole dial square and report the closest gap in 850-high HUD units.
 if(args.Length>0 && args[0]=="--clearance")
 {
-    var hands=new[]{"Right","Left"}.Select(name=>kit.Parts[name].Faces.Values
-        .SelectMany(points=>points).Distinct().ToArray()).ToArray();
+    // Points on the egg, metres from the middle of the hold. middle, half: its centre and half its size,
+    // a tenth larger than the simple gloves this check was made for. i, z, r: point, its height and the width there, as shares.
+    V[] Egg(V middle,V half)=>Enumerable.Range(0,200).Select(i=>{float z=1-(i+.5f)/100,r=Sqrt(1-z*z);return middle+half*new V(r*Cos(i*2.4f),r*Sin(i*2.4f),z);}).ToArray();
+    var gloves=new[]{Egg(new V(.012f,.004f,-.01f),new V(.058f,.057f,.064f)),Egg(new V(-.017f,-.003f,-.004f),new V(.06f,.048f,.048f))}; // Right, left.
     int count=0,overlaps=0;
     foreach(float aspect in new[]{4f/3,16f/10,16f/9,1.85f,1.90f,2f,21f/9})
     foreach(float fov in new[]{55f,62,68,78,105})
@@ -60,16 +63,17 @@ if(args.Length>0 && args[0]=="--clearance")
         foreach(float side in new[]{-1f,0,1})
         foreach(float height in new[]{0f,1})
         foreach(float load in new[]{.03f,.54f,.98f,1.19f})
+        foreach(float tug in new[]{0f,.25f,.5f,.75f,1}) // How hard the fish pulls, see RailPlayback.Tug.
         for(int j=0;j<60;j++)
         {
             float time=j*.02f;
-            var pose=new RodMotion(RodPhase.Fighting,time,time,load,1.4f*time,load>.5f,side,0,height);
+            var pose=new RodMotion(RodPhase.Fighting,time,time,load,1.4f*time,load>.5f,side,0,height,false,tug);
             FightFraming.Rig(pose,fov,aspect,true,new V(3*side,-2,6),out var grip,out var aim);
             for(int hand=0;hand<2;hand++)
             {
                 V centre=hand==0 ? grip:grip+V.Transform(pose.Left,aim);
                 float right=0,top=h;
-                foreach(var vertex in hands[hand])
+                foreach(var vertex in gloves[hand])
                 {
                     var pt=centre+V.Transform(vertex,aim);
                     right=Max(right,w*.5f+pt.X*zoom/pt.Z);

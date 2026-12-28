@@ -31,6 +31,8 @@ namespace Minnow
             _=>r.Timer
         });
         public const float Impact=.94f;
+        // How much of the way a pull takes the rod, the hands and the view to the fish, 0 to 1. All the way from half strength.
+        public static float Give(float tug)=>Math.Min(1,2*tug);
         // tug: how hard the fish pulls right now, 0 to 1, see RailPlayback.Tug. It takes the tip toward the water and the hands after it.
         public RodMotion(RodPhase phase,float age,float time,float load,float turns,bool surge=false,float pullSide=0,float slack=0,float height=0,bool warning=false,float tug=0)
         {
@@ -49,7 +51,7 @@ namespace Minnow
             float taut=1-Ramp(slack/.45f);
             if(!fight) tug=0;
             Tug=tug;
-            SideLoad=pullSide*taut*(1-.6f*Math.Min(1,2*tug)); // A pull has already turned the rod to the fish, see FightFraming.Rig, so less sideways bend is left.
+            SideLoad=pullSide*taut*(1-.6f*Give(tug)); // A pull has already turned the rod to the fish, see FightFraming.Rig, so less sideways bend is left.
             pull*=taut;
 
 
@@ -59,7 +61,7 @@ namespace Minnow
             Roll=-9+4*back+2*Sin(reel)+5*effort-11*SideLoad;
             Aim=Q.CreateFromYawPitchRoll(( -17+11*back-4*pump+10*SideLoad)*PI/180,-Pitch*PI/180,Roll*PI/180);
             Grip=new V(.157f+.035f*back+.009f*Sin(reel),-.166f+.087f*back+.026f*strike+
-                .014f*pump+.005f*Sin(time*2.3f)+.006f*tug,.401f-.087f*back+.045f*release-.025f*pump+.05f*tug);
+                .014f*pump+.005f*Sin(time*2.3f),.401f-.087f*back+.045f*release-.025f*pump+.065f*Give(tug));
             Crank=Q.CreateFromAxisAngle(V.UnitX,reel);
             Rotor=Q.CreateFromAxisAngle(V.UnitZ,-reel*4);
             Left=Axle+V.Transform(Handle,Crank);

@@ -68,6 +68,16 @@ namespace Minnow
             float left=Side(-4,6,1),ahead=Side(0,6,1),right=Side(4,6,1);
             Check(left<ahead-.6f && right>ahead+.6f && Math.Abs(Side(4,6,0)-Side(-4,6,0))<.001f && Math.Abs(Side(1,-6,1))<2,$"Tip at {left}, {ahead} and {right} m for a fish to the left, ahead and right");
             Check(FightFraming.Drawn(new V(4,-2,6),0)==Q.Identity && V.Transform(V.UnitZ,FightFraming.Drawn(new V(4,-2,6),1)).X>.03f,"The view did not follow the pull");
+            // A fish that crosses behind the player, 2 cm to one side and then the other, changes nothing. Neither does any small step on the way round.
+            for(int degree=-180;degree<180;degree++)
+            {
+                V At(float a)=>new V(6*MathF.Sin(a*MathF.PI/180),-2,6*MathF.Cos(a*MathF.PI/180)); // a: degrees from straight ahead.
+                V a=At(degree),b=At(degree+1);
+                float step=Math.Abs(Side(b.X,b.Z,1)-Side(a.X,a.Z,1));
+                float turn=(V.Transform(V.UnitZ,FightFraming.Drawn(b,1))-V.Transform(V.UnitZ,FightFraming.Drawn(a,1))).Length();
+                Check(step<.05f && turn<.005f,$"A fish at {degree} degrees jumps the rod by {step} m and the view by {turn}");
+            }
+            Check(Math.Abs(Side(.01f,-6,1)-Side(-.01f,-6,1))<.001f,"The rod flips when the fish crosses behind");
         }
         static void CastTimeline()
         {

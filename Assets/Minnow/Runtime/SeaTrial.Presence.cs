@@ -143,6 +143,7 @@ namespace Minnow
         {
             aimOrigin=eyes.transform.position;
             aimForward=eyes.transform.forward;
+            eyes.transform.rotation*=pulled;pulled=Quaternion.identity; // After the aim, so a jerk of the rod cannot change whom an order points at.
             if(ownSlot<0 || exterior || !presenceActive) {SubmergeContacts(false);return;}
             ref var b=ref bodies[ownSlot];
             float since=Time.time-b.entry;

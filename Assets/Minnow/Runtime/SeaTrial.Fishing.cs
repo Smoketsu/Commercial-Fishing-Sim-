@@ -112,6 +112,7 @@ namespace Minnow
         }
 
         FightFraming fightCamera;
+        Quaternion pulled=Quaternion.identity; // How the fish turns the view this frame. EyeMotion adds it once the aim of a crew order is taken.
         bool focusFish=true;
         int focusEpoch;
         void FishingFocusOption()
@@ -135,7 +136,7 @@ namespace Minnow
             var target=rod.Point.U()+Vector3.up*(.76f*rod.Depth);
             fightCamera.Step(eye.InverseTransformPoint(target).N(),active,Time.deltaTime);
             eye.rotation*=fightCamera.Rotation.U();
-            if(active) eye.rotation*=FightFraming.Drawn(eye.InverseTransformPoint(target).N(),view.fish.rods[rail].playback.Tug).U(); // The pull as drawn in the last frame.
+            if(active) pulled=FightFraming.Drawn(eye.InverseTransformPoint(target).N(),view.fish.rods[rail].playback.Tug).U(); // The pull as drawn in the last frame.
             eyes.fieldOfView=fightCamera.VerticalFov(fov);
         }
 

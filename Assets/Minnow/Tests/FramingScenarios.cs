@@ -43,7 +43,7 @@ namespace Minnow
             foreach(float side in new[]{-1f,0,1})
             foreach(float height in new[]{0f,1})
             foreach(float load in new[]{.03f,.54f,.98f,1.19f})
-            foreach(float tug in new[]{0f,1})
+            foreach(float tug in new[]{0f,.25f,.5f,.75f,1}) // At .5 the rod is already all the way round, but not yet all the way down.
             for(int step=0;step<60;step++)
             {
                 float time=step*.02f;
