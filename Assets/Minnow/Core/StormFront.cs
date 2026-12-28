@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // World metres, host ticks. Until is the signed time until the middle passes Region.Squalls,
+    // World metres, host ticks. Until is the signed time until the middle passes its path's Point,
     // never an impact deadline. A snapshot alone reconstructs the entire track.
     public readonly struct StormFront
     {
@@ -24,10 +24,13 @@ namespace Minnow
             // Extend the rain radii by 60% along the track and double them across it.
             X=1.6f*(130+(h>>20)%31);
             Z=2f*(90+(h>>11)%21);
-            var path=Region.Now;               // Where this region's squalls go.
+            var paths=Region.Now.Squalls;      // Ways a squall can go in this region.
+            uint pick=(h^h>>13)*0xc2b2ae35u;   // The hash mixed once more. Seeds of days that follow each other are evenly spaced, and h alone sends them down the same path.
+            pick^=pick>>16;
+            var path=paths[pick%paths.Length]; // Today's.
             Climb=Speed*path.Slant;
-            float t=-until*Motor.Dt;           // Seconds since the middle passed path.Squalls.
-            Center=path.Squalls+new V(Speed*t,0,(int)((h>>6)%131)-55+Climb*t);
+            float t=-until*Motor.Dt;           // Seconds since the middle passed path.Point.
+            Center=path.Point+new V(Speed*t,0,(int)((h>>6)%131)-55+Climb*t);
         }
         static float Fade(float x)
         {
