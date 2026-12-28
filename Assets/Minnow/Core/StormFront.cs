@@ -76,8 +76,14 @@ namespace Minnow
         public float Wind(V p)=>Max(Rain(p),Under(p))*Exposure(p);
         public bool Dangerous(V p)=>Active && Radius(p)<=Core && Exposure(p)>.45f;
 
-        // Metres along X from a boat lying still at p to the big wave, which reaches it just as the storm's core does. Endless when it never will.
-        public float Crest(V p)=>-Speed*Eta(new Frame(p,System.Numerics.Quaternion.Identity,V.Zero,V.Zero,p));
+        // Metres along X from the boat f to the big wave, which reaches it just as the storm's core does. 1000 when it never will.
+        public float Crest(Frame f)
+        {
+            float t=Eta(f),way=Sign(Speed);        // Seconds left on this course, and which way the wave rolls along X.
+            if(t>200)return 1000;
+            // It rolls at the storm's speed. If the boat runs before it, it still gains that much on the boat, or it would hang beside it for minutes.
+            return -way*(Speed*way+Max(0,-f.Velocity.X*way))*t;
+        }
 
         // Intersection with the moving ellipse under constant ground velocity.
         // Projection is advisory only. Recalculate after every course change.

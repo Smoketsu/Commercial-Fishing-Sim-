@@ -159,7 +159,6 @@ namespace Minnow
             float offset=risk.Until*.18f*(risk.FromEast==1 ? 1:-1);
             if(risk.Spatial)
             {
-                var p=display.Hull.Origin;
                 offset=1000;way=Mathf.Sign(cell.Speed);
                 if(risk.Spent)
                 {
@@ -171,7 +170,7 @@ namespace Minnow
                         offset=strikeWave.Offset+way*9*Time.deltaTime;
                     }
                 }
-                else if(cell.Active && cell.Exposure(p)>.45f)offset=Mathf.Clamp(cell.Crest(p),-1000,1000); // Endless when no wave is coming.
+                else offset=cell.Crest(display.Hull);
             }
             var fx=ocean.contact;
             if(strikeWave==null && fx && fx.Foam)strikeWave=new StrikeWaveView(fx);

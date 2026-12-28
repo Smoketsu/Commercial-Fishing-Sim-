@@ -28,7 +28,8 @@ namespace Minnow
             return true;
         }
         // The region of this trip is known. A guest learns it from the company's report, and the boat's place can arrive before that.
-        bool Charted=>latest.BookRevision==0 || board!=null && board.Stage==TripStage.Sailing; // Book revision 0 is a practice.
+        // Book revision 0 is a practice. Generation is the number of the trip, so a report left over from the trip before does not count.
+        bool Charted=>latest.BookRevision==0 || board!=null && board.Stage==TripStage.Sailing && (byte)board.Generation==latest.BookGeneration;
         bool wasCharted; // Charted at the guest's last update.
         void SetFront()
         {

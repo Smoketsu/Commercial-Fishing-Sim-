@@ -64,7 +64,7 @@ namespace Minnow
             {
                 var front=new StormFront(seed,3000);var boat=front.Center+new V(200*MathF.Sign(front.Speed),0,40); // In its way, about 95 m ahead of the core.
                 float z=40/front.Z,edge=front.Center.X-boat.X+MathF.Sign(front.Speed)*front.X*MathF.Sqrt(StormFront.Core*StormFront.Core-z*z);
-                Check(front.Active && MathF.Abs(front.Crest(boat)-edge)<.1f,$"Seed {seed}: wave {front.Crest(boat)}, edge {edge}");
+                Check(front.Active && MathF.Abs(front.Crest(Course(boat,V.Zero))-edge)<.1f,$"Seed {seed}: wave {front.Crest(Course(boat,V.Zero))}, edge {edge}");
             }
             var cell=new StormFront(StormFront.PracticeSeed,0);
             for(float side=0;side<=420;side+=20)           // Metres north of the squall's middle. The cloud covers the sky up to about 450.
@@ -111,20 +111,29 @@ namespace Minnow
                     float early=new StormFront(seed,until+1000).Eta(boat); // Foreseen 20 seconds ahead.
                     Check(until>-45000 && MathF.Abs(early-20)<.1f,$"Slanted path foreseen {early} s ahead, not 20");
                 }
-                // The drawn wave is at the boat when it strikes, also when the storm's side meets the boat first.
+                // The drawn wave rolls up to the boat and is there when it strikes, on any steady course and whichever side of the storm she meets.
                 int strikes=0;
                 foreach(var ground in HerringGround.All)
-                    for(int seed=0;seed<200;seed++)
-                    {
-                        int until=45000;                   // As above, in steps of a fifth of a second.
-                        while(until>-45000 && !new StormFront(seed,until).Dangerous(ground.Point))until-=10;
-                        if(until<=-45000)continue;
-                        strikes++;
-                        var cell=new StormFront(seed,until+60); // About a second before.
-                        float crest=cell.Crest(ground.Point);
-                        Check(MathF.Abs(crest)<7 && crest*cell.Speed<0,$"{ground.Name}, seed {seed}: the wave is drawn {crest} m from the boat a second before it strikes");
-                    }
-                Check(strikes>500,"Strikes "+strikes);
+                    for(int seed=0;seed<40;seed++)
+                        foreach(float speed in new[]{0,2.5f,5,7}) // Metres a second.
+                            for(int side=0;side<(speed==0?1:8);side++)
+                            {
+                                var v=new V(MathF.Sin(side*MathF.PI/4),0,MathF.Cos(side*MathF.PI/4))*speed;
+                                float pace=new StormFront(seed,0).Speed; // East or west, metres a second.
+                                int pass=(int)((Region.Now.Squalls.X-ground.Point.X)/(pace*Motor.Dt)); // Danger.Until when the storm's middle passes the ground. The boat is on the ground then.
+                                Frame At(int until)=>Course(ground.Point+v*((pass-until)*Motor.Dt),v);
+                                int hit=pass+3000;         // The strike, sought from a minute before to a minute after.
+                                while(hit>pass-3000 && !new StormFront(seed,hit).Dangerous(At(hit).Origin))hit-=5;
+                                if(hit==pass+3000 || hit<=pass-3000)continue;
+                                strikes++;
+                                for(int left=1;left<=5;left++) // Seconds before the strike. The wave shows for about that long.
+                                {
+                                    float crest=-MathF.Sign(pace)*new StormFront(seed,hit+50*left).Crest(At(hit+50*left)); // Metres still to roll.
+                                    float least=MathF.Abs(pace)*left,most=least+speed*left;
+                                    Check(crest>least-1 && crest<most+1,$"{ground.Name}, seed {seed}, course {side*45} at {speed} m/s: the wave is drawn {crest} m off, {left} s before it strikes");
+                                }
+                            }
+                Check(strikes>2000,"Strikes "+strikes);
                 var risk=default(Danger);
                 risk.Practice(true,boat.Origin);
                 Check(MathF.Abs(risk.Plan(0).Center.X-boat.Origin.X-440)<1,"Practice squall starts away from the boat");
