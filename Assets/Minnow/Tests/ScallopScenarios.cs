@@ -145,7 +145,7 @@ namespace Minnow
             for(int n=0;n<6000 && !trawl.Fast;n++){spot.Z+=1.2f*Motor.Dt;t.W.Throttle=.4f;t.Hull=Hull(spot,1.2f);t.Run(1);}
             Check(trawl.Fast,"fast again");t.Hull=Hull(spot);t.Must(1,Chore.Net);t.Run(2);Check(!trawl.Fast && trawl.Hold==V.Zero,"the winch lifts it off");
         });
-        static int Count32(uint bits)=>System.Numerics.BitOperations.PopCount(bits);
+        static int Count32(uint bits){int n=0;for(;bits!=0;bits&=bits-1)n++;return n;} // Bits that are set. Unity has no BitOperations.
 
         // The dredge swings in a swell, and the pile is sorted by hand and with a pusher.
         static void ScallopDeck()=>OnBed(RegionId.BellBank,()=>
