@@ -66,9 +66,9 @@ namespace Minnow
                 {
                     var look=(aim*Y).N();                       // The way it goes, in the hull.
                     var who=t.Harpooner==0?default:world.At(t.Harpooner-1);
-                    // From the middle of the thrower at the height of their hands, because the pole can be through a near wall already.
-                    var body=who.Id==0?SharkHarpoon.Rack:who.Pos+System.Numerics.Vector3.UnitY*(.62f*who.Height);
-                    var point=SharkHarpoon.Contact(body,ref look).U();
+                    // From beside the thrower, .55 m behind the pole's middle, because its point can be through a near wall already.
+                    var from=who.Id==0?SharkHarpoon.Rack:SharkHarpoon.Beside(who.Pos+System.Numerics.Vector3.UnitY*(.62f*who.Height),start.N()-look*.55f,look);
+                    var point=SharkHarpoon.Contact(from,ref look).U();
                     aim=Quaternion.FromToRotation(aim*Y,look.U())*aim;end=point-look.U()*TunaView.Pole; // Its point stays at the surface.
                 }
                 else if(t.Hit>=0 && sharks!=null)end=hull.InverseTransformPoint(sharks.Fin(t.Hit));

@@ -60,7 +60,7 @@ namespace Minnow
             return open;
         }
         /// <summary>Where a throw that the boat stopped meets it, deck metres. Every screen draws the pole a little differently, so where this one would
-        /// clear the boat, it is tipped down until it doesn't. from: the middle of the thrower, which is never in a wall. look: the way it goes, length 1. Gets the tipped way.</summary>
+        /// clear the boat, it is tipped down until it doesn't. from: see Beside. look: the way it goes, length 1. Gets the tipped way.</summary>
         public static V Contact(V from,ref V look)
         {
             V level=V.Cross(V.UnitY,look);      // The level direction to its right, which it tips about.
@@ -74,6 +74,17 @@ namespace Minnow
             if(open<1)return from+look*(Reach*open);
             look=-V.UnitY;                      // Not over the deck, such as at the ladder. The nearest planks then.
             return new V(Math.Clamp(from.X,-2,2),0,Math.Clamp(from.Z,-5.2f,5.2f));
+        }
+        /// <summary>Where to measure a stopped throw from, so that the pole doesn't lie through its thrower. body: their middle at the height of their hands,
+        /// which is never in a wall. side: beside them, in line with the pole as drawn. That can be in a wall or over the side, and then their other
+        /// side is tried. look: the way the pole points, length 1. Deck metres.</summary>
+        public static V Beside(V body,V side,V look)
+        {
+            V right=V.Cross(V.UnitY,look);      // Level, to the thrower's right.
+            right=right.LengthSquared()<1e-6f?V.UnitX:V.Normalize(right);
+            V other=side-right*(2*V.Dot(side-body,right)); // The same place on their other side.
+            bool Free(V at)=>MathF.Abs(at.X)<2.2f && at.Z>-5.5f && at.Z<5.35f && Clear(body,at-body)>=1; // Over the deck, with no wall between.
+            return Free(side)?side:Free(other)?other:body;
         }
         /// <summary>How high a harpoon is drawn over the straight way, metres in the middle of it, so that it passes over the boat and not through her.
         /// Every screen starts it at the pole as drawn there, which can be lower than the eye that aimed. start, end: deck metres.</summary>

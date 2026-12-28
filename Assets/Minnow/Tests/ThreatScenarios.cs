@@ -356,6 +356,37 @@ namespace Minnow
             Check(lost==new V(-.205f,0,-5.2f) && off==-V.UnitY,$"a pole over the stern ends at {lost}");
             // Throws from all over the deck, with the pole as a crewmate's screen draws it, see TunaView.Hold.
             int clear=0,through=0;             // Throws that clear the boat, and those still drawn through her.
+            int stopped=0,walled=0;            // Throws that the boat stopped, and those whose pole then touches the wheelhouse.
+            // The whole pole of a stopped throw. feet, tall: its thrower. at: its point. pole: the way it points. words: for a failure.
+            void Lies(V feet,float tall,V at,V pole,string words)
+            {
+                bool wall=false;               // Some of it is in the wheelhouse.
+                for(float back=0;back<=1.9f;back+=.05f) // Metres from its point.
+                {
+                    V part=at-pole*back,gap=part-feet;gap.Y=0;
+                    Check(part.Y<0 || part.Y>tall || gap.Length()>.15f,"a pole through its thrower: "+words);
+                    wall|=MathF.Abs(part.X)<1.4f && part.Z>.86f && part.Z<4.54f && part.Y>0 && part.Y<2.56f;
+                }
+                stopped++;if(wall)walled++;
+            }
+            // Where a pole lies on a crewmate's screen. yaw, pitch: degrees round and down. eyes, way: the throw itself. pole, middle: of the drawn pole.
+            void Hold(V feet,float tall,int yaw,int pitch,out V eyes,out V way,out V pole,out V middle)
+            {
+                float turn=yaw*MathF.PI/180,tip=pitch*MathF.PI/180;
+                way=new V(MathF.Sin(turn)*MathF.Cos(tip),-MathF.Sin(tip),MathF.Cos(turn)*MathF.Cos(tip));V right=new V(MathF.Cos(turn),0,-MathF.Sin(turn));
+                eyes=feet+V.UnitY*(tall-.15f);V chest=feet+V.UnitY*(1.077f*tall/1.78f),to=chest+way*5; // A middle body's hands, and what the pole points at.
+                V hand=chest+right*.3f+way*.3f;hand.Y+=TunaRig.Lift(hand,V.Normalize(to-hand),1.2f);
+                pole=V.Normalize(to-hand);middle=hand+pole*.25f;
+            }
+            // Where its point comes to rest, as HarpoonView.Show has it.
+            V Land(V feet,float tall,V middle,ref V pole)=>SharkHarpoon.Contact(SharkHarpoon.Beside(feet+V.UnitY*(.62f*tall),middle-pole*.55f,pole),ref pole);
+            // Right beside the wheelhouse, facing it, and crouched there with the back to it.
+            foreach(var (yaw,pitch,tall) in new[]{(270,0,1.78f),(90,65,1.16f)})
+            {
+                V feet=new V(1.75f,0,2.5f);
+                Hold(feet,tall,yaw,pitch,out _,out _,out V pole,out V middle);
+                V at=Land(feet,tall,middle,ref pole);Lies(feet,tall,at,pole,$"beside the wheelhouse, {yaw} round");
+            }
             foreach(float tall in new[]{1.78f,1.16f}) // Standing and crouched.
                 for(float x=-1.9f;x<=1.91f;x+=.38f)for(float z=-5.45f;z<=5.2f;z+=.71f)
                 {
@@ -363,14 +394,11 @@ namespace Minnow
                     if(Danger.InCabin(feet) || Deck.Blocks.Any(b=>b.Contains(feet,Deck.Radius-.01f,tall)))continue;
                     for(int yaw=0;yaw<360;yaw+=20)for(int pitch=0;pitch<=75;pitch+=5)
                     {
-                        float turn=yaw*MathF.PI/180,tip=pitch*MathF.PI/180;
-                        V way=new V(MathF.Sin(turn)*MathF.Cos(tip),-MathF.Sin(tip),MathF.Cos(turn)*MathF.Cos(tip)),right=new V(MathF.Cos(turn),0,-MathF.Sin(turn));
-                        V eyes=feet+V.UnitY*(tall-.15f),chest=feet+V.UnitY*(1.077f*tall/1.78f),to=chest+way*5; // Eyes, a middle body's hands, and what the pole points at.
-                        V hand=chest+right*.3f+way*.3f;hand.Y+=TunaRig.Lift(hand,V.Normalize(to-hand),1.2f);
-                        V pole=V.Normalize(to-hand),middle=hand+pole*.25f;
+                        Hold(feet,tall,yaw,pitch,out V eyes,out V way,out V pole,out V middle);
                         if(SharkHarpoon.Clear(eyes,way*SharkHarpoon.Reach)<1)
                         {
-                            V at=SharkHarpoon.Contact(feet+V.UnitY*(.62f*tall),ref pole);
+                            V at=Land(feet,tall,middle,ref pole);
+                            Lies(feet,tall,at,pole,$"from {feet}, {yaw} round and {pitch} down");
                             Check(MathF.Abs(at.X)<2.36f && at.Y>-.01f && at.Y<2.6f && MathF.Abs(at.Z)<7.21f && at.Z>-5.51f,$"lies at {at}, thrown from {feet}, {yaw} round and {pitch} down");
                             Check(z>.84f && MathF.Abs(x)<1.42f || MathF.Abs(at.X)>1.41f || at.Z<.85f || at.Z>4.55f || at.Y>2.57f, // From its doorway it may.
                                 $"not inside the wheelhouse: {at}, thrown from {feet}, {yaw} round and {pitch} down");
@@ -383,7 +411,8 @@ namespace Minnow
                         clear++;if(!open)through++;
                     }
                 }
-            Console.WriteLine($"      {through} of {clear} clear throws are drawn through the boat");
+            Console.WriteLine($"      {through} of {clear} clear throws are drawn through the boat, {walled} of {stopped} stopped ones touch the wheelhouse");
+            Check(walled*20<stopped,$"{walled} of {stopped} stopped poles touch the wheelhouse");
             Check(clear>1000 && through*33<clear,$"{through} of {clear} clear throws are drawn through the boat");
         }
         // What a throw hits, in deck metres.
