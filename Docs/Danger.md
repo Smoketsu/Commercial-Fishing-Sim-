@@ -111,12 +111,12 @@ The cloud gets twenty samples along each line of sight. Three things in it looke
 
 - **Upright stripes at the side edge.** These samples were still spread through a box. They now use an oval column too, so they lie closer together towards the edge.
 - **A fine pattern of dots.** Every pixel shifted its samples by up to 0.3 of a step, in a fixed pattern (`jitter`). The shift is gone. It hid no stripes that the column has not removed.
-- **The sun as a sharp white disc.** One to three hundredths of the light came through the thickest cloud, and the sun is bright enough for that to show white. Light below 6 hundredths is now shut out completely. The sun can still show through a real gap or a thin edge.
+- **The sun as a sharp white disc.** One to three hundredths of the light came through the thickest cloud, and the sun is bright enough for that to show white. Where less than about 5.7% of the light came through, none does now. The sun can still show through a real gap or a thin edge.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `oval` | `SquallBank.shader` | The part of a line of sight in the cloud's column. Its `k` = (0.49, 0.295) over the rain's radii. The cloud has thinned out before it. |
-| `cloud` | `SquallBank.shader` | The part of the line the samples divide: in `oval`, between 14 and 190 m up, and nearer than `stop`. |
+| `cloud` | `SquallBank.shader` | The part of the line the samples divide: in `oval`, between 14 and 190 m up, and nearer than `stop`. The box that sets the height is wider than the oval, so no flat side is left. |
 | 1.06 in the last line of `WeatherRay` | `SquallBank.shader` | How much thicker cloud and rain are drawn than the samples add up to, up to fully closed. |
 | `_Storm.z` | `SquallBank.cs` | Fade with distance: 1 up to 1,120 m from the boat, 0 at 1,680 m. The storm's strength, 0.85 to 1, used to be in it, which left even the thickest cloud up to 15% clear. |
 

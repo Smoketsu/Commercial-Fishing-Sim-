@@ -102,7 +102,7 @@ Shader "Minnow/Squall bank"
                         sum+=(1-sum.a)*a*float4(col,1);
                     }
                 }
-                float2 cloud=Span(eye,inv,float3(-2*r.x,14,-3.3*r.y),float3(2*r.x,190,3.3*r.y),stop);
+                float2 cloud=Span(eye,inv,float3(-3*r.x,14,-5*r.y),float3(3*r.x,190,5*r.y),stop); // Only limits the height. Its sides lie outside the oval below.
                 float2 oval=Column(eye,d,float2(.49,.295)/r); // The cloud thins out inside it, see cover.
                 cloud=float2(max(cloud.x,oval.x),min(cloud.y,oval.y));
                 if(cloud.y>cloud.x && sum.a<.995)
