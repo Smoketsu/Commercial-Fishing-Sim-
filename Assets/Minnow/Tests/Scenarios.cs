@@ -20,7 +20,7 @@ namespace Minnow
             FloodRates,SquallResponse,FrontPassage,FrontForecast,FrontShelter,HardStopAndAnchor,AnchorRules,ShoreDepths,RunningAground,StaysAground,GroundingRules,RescueTow,OddCorners,TowRules,LaunchKeepsClear,PatchRace,ExposureRescue,LooseLoad,SwimmerReturns,SwimmerRejoins,SoloCourse,SavedButReportedFailed,WreckLedger,ReturnRules,TowGeometry,JobRules,MateIntoCaptain,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,InputAfterFreeze,LateMoves,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
-            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetTips,NetBellBank,NetIceStrait,NetSlowClose,NetFishCount,NetFishDrawn,NetSchoolDrawn,NetMixedRing,NetWellPile,NetForgivingTurn,NetReefClear,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetIceRush,NetLastTick,NetHerringStock,NetPurchase,
+            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetTips,NetBellBank,NetIceStrait,NetSlowClose,NetFishCount,NetFishDrawn,NetSchoolDrawn,NetMixedRing,NetWellPile,NetForgivingTurn,NetReefClear,NetOwnWater,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetIceRush,NetLastTick,NetHerringStock,NetPurchase,
             ThreatPacing,ThreatWaitsForSquall,ThreatAndSquall,SharksAtTheNet,SharksEvaded,SharksScriptedSet,
             TunaGrounds,TunaSlick,TunaLost,TunaSide,TunaDay,TunaWords,TunaContract,
             SquidGrounds,SquidLamps,SquidJigging,SquidIcing,SquidNight,SquidSharks,SquidWords,SquidContract,
@@ -29,7 +29,7 @@ namespace Minnow
             LaunchControl,RudderBurst,PropWash,WakeContinuity,WetShoulder,NightFoam,RegionWater,SurfLines,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
             HeronWalk,HeronOverboard,ToteUnderWay,HeronFishing,HeronTrouble,HeronDrill,HeronTrawling,HeronDeckFish,ShrimpTow,ShrimpSorting,ShrimpTrip,HeronStability,HeronPurchase,HeronLastTick,QuayWalk,QuayEdge,DisplayWalk,
-            IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,SoundingChart,SoundingRegion,SoundingScenery,NoioChart,NoioRegion,NoioJobs,PoleGrounds,PoleBait,PoleFrenzy,PoleSwing,PoleLastBox,PoleTrip,PoleWire,SoloPoles,SoloUnstuck,CareerNoio,NoioGround,
+            IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,SoundingChart,SoundingRegion,SoundingScenery,NoioChart,NoioRegion,NoioJobs,PoleGrounds,PoleBait,PoleFrenzy,PoleSwing,PoleLastBox,PoleTrip,PoleWire,SoloPoles,SoloPolesFull,SoloUnstuck,CareerNoio,NoioGround,
             BoatIceDeck,BoatIceDavit,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,
             NorthboundWalk,NorthboundOverboard,NorthboundTote,NorthboundCrab,NorthboundPrompts,NorthboundSorting,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,HullDents,HullStrikes,

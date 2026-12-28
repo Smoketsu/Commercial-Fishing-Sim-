@@ -16,7 +16,7 @@ namespace Minnow
                 float before=78;
                 for(int i=0;i<fps*2;i++)
                 {
-                    focus.Step(target,true,1f/fps);
+                    focus.Step(target,target,true,1f/fps);
                     float after=focus.VerticalFov(78);
                     Check(after<=before && after>=62 && before-after<50f/fps,"Zoom jumped");
                     Check(focus.VerticalFov(55)==55,"Narrow view over-zoomed");
@@ -26,13 +26,25 @@ namespace Minnow
                 Check(Math.Abs(before-62)<.04f && centred.Z>0 && Math.Abs(centred.Y)<1.5f &&
                     centred.X>0 && centred.X<target.X,"View missed or locked to fish");
                 // Free look, targets behind the camera and loss of ownership.
-                for(int i=0;i<fps*4;i++) focus.Step(-target,true,1f/fps);
+                for(int i=0;i<fps*4;i++) focus.Step(-target,-target,true,1f/fps);
                 Check(Math.Abs(focus.VerticalFov(78)-78)<.001f && Q.Dot(focus.Rotation,Q.Identity)>.9999f,
                     "Turn-away held focus");
-                for(int i=0;i<fps;i++) focus.Step(target,true,1f/fps);
-                for(int i=0;i<fps*4;i++) focus.Step(target,false,1f/fps);
+                for(int i=0;i<fps;i++) focus.Step(target,target,true,1f/fps);
+                for(int i=0;i<fps*4;i++) focus.Step(target,target,false,1f/fps);
                 Check(focus.VerticalFov(105)>104.999f && Q.Dot(focus.Rotation,Q.Identity)>.9999f,
                     "Focus survived release");
+            }
+            // Wherever the player looks, a fish level with their feet or behind them never turns the view. One 5 m ahead still does.
+            for(int look=-80;look<=80;look+=5)              // How far down the player looks, degrees.
+            for(float ahead=-12;ahead<=5;ahead+=.25f)       // Metres from the feet to the fish.
+            {
+                var level=new V(.1f,-2.9f,ahead);
+                var local=V.Transform(level,Q.CreateFromAxisAngle(V.UnitX,-look*MathF.PI/180));
+                var focus=new FightFraming();
+                for(int i=0;i<60;i++) focus.Step(local,level,true,1f/60);
+                float turn=2*MathF.Acos(Math.Min(1,Math.Abs(focus.Rotation.W)))*180/MathF.PI; // How far the view turned, degrees.
+                Check(ahead>0 || turn<.1f,$"A fish {-ahead} m behind turned the view {turn} degrees at a look of {look}");
+                Check(ahead<5 || look<0 || look>40 || turn>4,$"A fish ahead no longer turns the view at a look of {look}");
             }
         }
 

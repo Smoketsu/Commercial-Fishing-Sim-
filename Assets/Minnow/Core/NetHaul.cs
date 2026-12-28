@@ -28,7 +28,7 @@ namespace Minnow
         const float Grace=10;             // Seconds after the ring closes before the first fish starts to dive.
         const float Rope=.8f;             // Length the scoop swings on, metres.
         const float HerdPace=.5f;         // Speed at which the netting drives a school toward the middle of the ring, metres per second.
-        const float HerdReach=20;         // Farthest a school's middle may be from the middle of the ring to be driven, metres. The whole net makes a ring of 17.5 m.
+        internal const float HerdReach=20;// Farthest a school's middle may be from the middle of the ring to be driven, metres. The whole net makes a ring of 17.5 m. The Blue Heron's nets use it too.
 
         public sealed class Fish
         {
@@ -68,7 +68,7 @@ namespace Minnow
         public int Boxes {get;private set;} // Closed net boxes on the pads.
         // The larger fish of the waters the game is in. The net has that kind and herring to tell apart.
         public static MarketFish Large=>Array.IndexOf(Region.Now.Fish,MarketFish.Salmon)>=0?MarketFish.Salmon:MarketFish.Mackerel;
-        // Keeps a school calm while the net goes and shuts round it, and salmon where they are. In SoundingSalmon.cs, because only those travel.
+        // Keeps a school calm while the net goes and shuts round it, and keeps salmon from swimming on. In SoundingSalmon.cs, because only those travel.
         static partial void Pen(Population day,int group);
         // Moves the place a school keeps to by step, metres. There too, because Tools/Operations builds without that file and with schools that have no such place.
         static partial void Shift(Population day,int group,V step);
@@ -187,17 +187,23 @@ namespace Minnow
             middle.Y=0;
             for(int g=1;g<day.Groups.Length;g++)
             {
-                var school=day.Groups[g];
-                V way=middle-school.Center;way.Y=0; // From the school to that middle.
-                float far=way.Length();     // The same, metres.
-                if(far>HerdReach || !Ringable((MarketFish)(byte)school.Species))continue;
-                Pen(day,g);                 // Salmon have their own way of moving, so they only wait. All of them stay calm.
-                if(school.Species==(StockKind)(byte)MarketFish.Salmon || far<1)continue;
-                V step=way*(HerdPace*Motor.Dt/far)-Fishery.Flat(school.Velocity)*Motor.Dt; // Its move in this tick. The netting turns it back from its own course too, which can be as fast.
-                if(!Soundings.Suitable(school.Center+step,school.Radius*1.5f))continue;
-                // The place it keeps to moves along for the rest of the day. Most regions work out the middle from that place again each tick.
-                school.Center+=step;Shift(day,g,step);
+                V way=middle-day.Groups[g].Center; // From the school to that middle.
+                if(Fishery.Flat(way).Length()<=HerdReach && Ringable((MarketFish)(byte)day.Groups[g].Species))Draw(day,g,way);
             }
+        }
+        // One tick beside a net: the school stays calm and goes the way the netting drives it. g: number of the school.
+        // way: from the middle of the school to where the net wants it, metres. The Blue Heron's nets drive fish with this too.
+        internal static void Draw(Population day,int g,V way)
+        {
+            var school=day.Groups[g];
+            way.Y=0;
+            float far=way.Length();         // Metres still to go.
+            Pen(day,g);                     // It stays calm, and salmon stop swimming on.
+            if(far<1)return;
+            V step=way*(HerdPace*Motor.Dt/far)-Fishery.Flat(school.Velocity)*Motor.Dt; // Its move in this tick. The netting turns it back from its own course too, which can be as fast.
+            if(!Soundings.Suitable(school.Center+step,school.Radius*1.5f))return;
+            // The place it keeps to moves along for the rest of the day. Most regions work out the middle from that place again each tick.
+            school.Center+=step;Shift(day,g,step);
         }
         // Which fish the ring holds: inside the floats seen from above, and above the weights. An open ring is closed with a straight line.
         void Encircle()

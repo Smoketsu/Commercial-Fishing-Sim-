@@ -369,6 +369,15 @@ namespace Minnow
             }
             Check(first==NetBall.Wide && room==NetBall.Tight,$"the ball shrinks with the net, {first} to {room} m");
 
+            // The Blue Heron's nets have a drawn width instead of floats. The ball keeps inside that, and is gone before the net is too small for it.
+            foreach(float half in new[]{.1f,.5f,.75f,.8f,1,1.45f,2.9f,6}) // From the middle to the netting, metres.
+                foreach(float open in new[]{0,.3f,1f})
+                {
+                    float ball=NetBall.Fit(half,open);
+                    Check(ball==0?half<.77f:ball>=NetBall.Tight && ball<=NetBall.Wide && Enumerable.Range(0,12).All(i=>NetBall.Place(i,0,ball).Length()<half),$"a ball of {ball} m in a net of {half} m");
+                }
+            Check(NetBall.Fit(6,1)==NetBall.Wide,"plenty of room in the whole ring");
+
             // Even a small catch keeps the water white, and mostly has a fish in the air.
             foreach(float open in new[]{0f,1f})
             {
@@ -382,6 +391,9 @@ namespace Minnow
                 }
                 Check(still<20 && none<250,$"four fish leave the water still {still} and stay in it {none} times of 1000");
             }
+
+            // A fish that drops from a net falls, bounces once and lies still.
+            Check(NetBall.Drop(0).Up>.5f && NetBall.Drop(.35f).Up<.01f && NetBall.Drop(.44f).Up>.03f && NetBall.Drop(1)==(0,0) && NetBall.Drop(99)==(0,0),"a fish drops onto the deck");
 
             // Rings a crew could also make: long and narrow, and dented on one side.
             var narrow=Enumerable.Range(0,16).Select(i=>new V(i<8?-10.5f+3*i:10.5f-3*(i-8),0,i<8?-1.5f:1.5f)).ToArray();
@@ -480,6 +492,13 @@ namespace Minnow
                         {
                             V a=p[i].Nose-NetHaul.Well,b=p[i].Tail-NetHaul.Well;
                             foreach(V end in new[]{a,b})Check(end.X>-.34f && end.X<.3f && MathF.Abs(end.Z)<.35f && end.Y>-.42f,what+" stay in the well");
+                            // The tips of its fins and of its tail stay inside the walls, which are 12 mm thick, or they show through them. From the salmon's model.
+                            if(asleep && kind==MarketFish.Salmon)
+                                foreach(var (along,high) in new[]{(0f,.192f),(0f,-.133f),(-.5f,.117f),(-.5f,-.117f)}) // Shares of its length: toward the nose, and toward the back.
+                                {
+                                    V tip=(a+b)/2+V.Transform(new V(along,high,0)*(.6f*p[i].Mark.Scale),p[i].Turn);
+                                    Check(tip.Y>.02f || tip.X<.295f && tip.X>-.339f && MathF.Abs(tip.Z)<.352f,$"{what} show through the well at {tip:F3}");
+                                }
                             if(asleep)Check(MathF.Max(a.Y,b.Y)<.17f,$"{what} lie in the well, not upright against a wall that is not there, {MathF.Max(a.Y,b.Y):F2}"); // The rim is at .02.
                             Check(V.Dot(V.Transform(V.UnitX,p[i].Turn),V.Normalize(a-b))>.99f,what+" point the way they lie");
                             for(int j=0;j<i;j++)Check(V.Distance(p[i].Middle,p[j].Middle)>.015f,what+" do not lie inside each other");
@@ -553,6 +572,41 @@ namespace Minnow
                     float driven=school.den.Length(),least=float.MaxValue; // How far the net drove them, and the closest that their middle comes to the reef after that, metres.
                     for(int n=0;n<40000;n++){b.W.Grounds.Advance(V.Zero,0,0);least=MathF.Min(least,BellWater.Map.Bare(school.Center));}
                     Check(driven>20 && least>school.Radius,$"seed {seed}: driven {driven:F0} m, then {least:F0} m from the reef");
+                }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+        }
+
+        // However long and whichever way nets drive the schools of any region, the fish stay where a boat can float and where guests know them.
+        static void NetOwnWater()
+        {
+            try
+            {
+                foreach(var place in Region.All)
+                {
+                    Region.Use(place.Id);
+                    bool gull=place.Id==RegionId.GullInlet; // Its schools swim home by themselves.
+                    for(int turn=0;turn<3;turn++) // The way they are driven: 0 to the nearest shallow water, or else a compass course. Also the seed of the day.
+                    {
+                        var w=new Watch();w.StartTrip(turn);w.EnableGrounds(turn);var day=w.Grounds;
+                        var schools=day.Groups.Skip(1).Where(s=>!s.Bottom && s.Stock>0).ToArray(); // All that a net or a rod can take.
+                        var ways=schools.Select(s=>15*(turn>0?Soundings.Unit(turn*120+20):Enumerable.Range(0,16).Select(n=>Soundings.Unit(n*22.5f)).OrderBy(u=>Soundings.Depth(s.den+u*(s.range+30))).First())).ToArray(); // Always 15 m to go.
+                        // when: for the message.
+                        void Look(string when)
+                        {
+                            foreach(var s in schools.Where(s=>s.Stock>0))
+                            {
+                                Check(Soundings.Depth(s.Center)>4,$"{s.Species} {s.Id} of {place.Name} aground {when}, way {turn}");
+                                var seen=gull || s.Species==SalmonRun.Kind || Region.Water is NoioBay?s.Species:(StockKind)(byte)place.Rod; // What guests have to see. Herring look like the rod's fish.
+                                Check(Banks.Kind(s.Center)==seen,$"guests see another fish than {s.Species} {s.Id} of {place.Name} {when}, way {turn}");
+                                Check(!gull || Inlet.Range(s.Center,s.den)<s.range+51,$"{s.Species} {s.Id} of {place.Name} led away {when}");
+                                Check(s.Species!=SalmonRun.Kind || Inlet.Range(s.Center,SalmonRun.Stream)>SalmonRun.Closed,"salmon to catch in closed water "+when);
+                            }
+                        }
+                        for(int n=0;n<6000;n++){day.Advance(Away,0,0);for(int k=0;k<schools.Length;k++)NetHaul.Draw(day,schools[k].Id,ways[k]);if(n%50==0)Look("in a net");}
+                        Check(gull || schools.All(s=>s.driven.Length()>4) && schools.Count(s=>s.driven.Length()>14)>schools.Length*3/4,"nets hardly move the fish of "+place.Name); // Close to land or to the edge of its water a school may stop.
+                        for(int n=gull?46000:0;n<52000;n++){day.Advance(Away,0,0);if(n%250==0)Look("after a net");} // Once round their circuits.
+                    }
                 }
             }
             finally{Region.Use(RegionId.GullInlet);}

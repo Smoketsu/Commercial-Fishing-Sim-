@@ -16,6 +16,7 @@ namespace Minnow
         public const int Stock=28;           // Fish in each school.
         public const float Near=300,Apart=150,Loose=20; // Metres from the closed water to the first school at the start of a day, from one to the next, and how much each may differ.
         public const int Waves=6;            // Schools in a day.
+        internal const float Aside=20;       // Farthest that nets may draw a school off the lane, metres. Less than Wide, or guests would see another fish.
         const float Wide=30;                 // A school this close to the lane is salmon. Every other school near the top keeps farther away.
         public static readonly V Stream=ChartedWater.P(450,1230); // Where it runs out over the mud flats.
         // Way the schools take, from the sea to the stream.
@@ -67,14 +68,15 @@ namespace Minnow
             }
             return schools;
         }
-        // Where a school is one tick later. A net that is closing round it, or already hauling it, keeps it where it is.
+        // Where a school is one tick later. A net that is closing round it only lets it go where the netting drives it, see NetHaul.Draw, and one that is hauling it keeps it where it is.
         internal static V Move(Population.School s,int tick)
         {
             if(s.held!=0 || s.penned>=tick-1)return s.Center;
             s.clocked=(s.clocked+Motor.Dt)%(Swim+Rest);
             if(s.clocked<Swim)s.left-=Pace*Motor.Dt;
-            if(s.left<=0)s.alive=0;          // Up the stream.
-            return At(s.left);
+            V at=At(s.left)+s.den;           // den: how far nets have drawn it off the lane.
+            if(Inlet.Range(at,Stream)<=Closed)s.alive=0; // Up the stream.
+            return at;
         }
     }
 
@@ -86,15 +88,44 @@ namespace Minnow
             school.penned=day.Tick;
             school.Alarm=0; // The net is all it minds now. Scared by the engine it would dive out under the net, while the skipper has to get back to the marker.
         }
-        const float Astray=50; // Farthest that nets may drive a school off a course of its own in one day, metres. Bell Bank's mackerel pass the reef at 62.
+        const float Astray=50; // Farthest that nets may drive a school in one day, metres. Bell Bank's mackerel pass the reef at 62. In Gull Inlet, how far outside its own water.
+        const int Around=16;   // Places on a school's circuit that are looked at before the circuit moves.
+        // Makes a school follow the step that Draw has just given its middle, or takes back what would lead it into closed water, onto land or
+        // to where guests see another fish. step: metres.
         static partial void Shift(Population day,int group,V step)
         {
             var school=day.Groups[group];
-            school.den+=step;
-            float far=school.den.Length(); // Only for a school without a range is this the way it was driven, see BellWater.Position.
-            if(school.range>0 || far<=Astray)return;
-            V over=school.den*(1-Astray/far); // The part beyond the limit.
-            school.den-=over;school.Center-=over;
+            V before=school.Center-step;    // Where Draw found it.
+            if(day.Roams)                   // It swims home by itself, so its den stays.
+            {
+                bool lost=Inlet.Range(school.Center,school.den)>school.range+Astray ||
+                    Banks.Kind(before)==school.Species && Banks.Kind(school.Center)!=school.Species;
+                if(lost)school.Center=before;
+                return;
+            }
+            float most=school.Species==SalmonRun.Kind?SalmonRun.Aside:Astray; // Its limit, metres.
+            V sum=school.driven+step;       // All that nets have moved it today, with this step.
+            float far=sum.Length();
+            if(far>most)sum*=most/far;
+            V move=sum-school.driven;       // The part of the step that it takes.
+            school.Center=before;           // Clear counts from here.
+            if(!Clear(school,move))move=V.Zero;
+            school.driven+=move;school.den+=move;school.Center+=move;
+        }
+        // The rest of the school's day stays in fit water when its den moves by move, metres.
+        static bool Clear(Population.School school,V move)
+        {
+            V at=school.Center+move,den=school.den+move; // Its middle and its den after that.
+            if(school.Species==SalmonRun.Kind)return Inlet.Range(at,SalmonRun.Stream)>SalmonRun.Closed; // SalmonRun.Move lets a school in a net be, so it would not end there.
+            if(school.range==0)return true; // Astray is small enough for the courses of Bell Bank.
+            var kind=Banks.Kind(school.den-school.driven); // What guests see at its ground. They go by the place.
+            for(int n=0;n<Around;n++)
+            {
+                float a=2*MathF.PI*n/Around; // Angle round the den, radians.
+                V round=new V(MathF.Cos(a),0,.8f*MathF.Sin(a)); // The widest circuit of any region, see BellWater.Position. Length up to 1.
+                if(!Soundings.Suitable(den+round*school.range,school.Radius) || Banks.Kind(den+round*(school.range+1))!=kind)return false; // 1: a metre to spare for rounding.
+            }
+            return true;
         }
     }
 }

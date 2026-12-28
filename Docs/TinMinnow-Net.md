@@ -14,16 +14,16 @@ Host and guests must use the same build.
 
 | Mode | Network version |
 | --- | --- |
-| Normal company and rod practice | 497 |
-| Net rig practice (winch only, no fish) | 499 |
-| Longline practice | 500 |
-| Commercial test build | 498 |
-| Net fishing practice | 502 |
+| Normal company and rod practice | 508 |
+| Net rig practice (winch only, no fish) | 510 |
+| Longline practice | 511 |
+| Commercial test build | 509 |
+| Net fishing practice | 513 |
 
 ## One set, step by step
 
 1. Host presses **Practice / Host net fishing**. Guests enter the address and press **Join net fishing**.
-2. Steer to a school. The top right names the nearest herring ground, with its distance and bearing. Mackerel can be ringed too. Schools keep swimming, so put the ring a little ahead of them. Once 33 m of net is out, a school within 20 m of the middle of the ring gathers toward that middle, so the turn does not have to be exact. The place it keeps to moves along with it for the rest of the day.
+2. Steer to a school. The top right names the nearest herring ground, with its distance and bearing. Mackerel can be ringed too. Schools keep swimming, so put the ring a little ahead of them. Once 33 m of net is out, a school within 20 m of the middle of the ring gathers toward that middle, so the turn does not have to be exact. In most regions the place it keeps to moves along with it for the rest of the day, but never by more than 50 m. In Gull Inlet it swims home afterwards.
 3. A deckhand looks at the winch lever at the left rear corner and presses **E** to take the winch. Hold **LMB** to pay out.
 4. The skipper turns left round the school at 4 to 5 knots. With about 60 m of net out, steer back to the marker and slow to a crawl beside it. A label shows how far it is, and a line at the top right counts the fish in the ring. If the skipper leaves the wheel, the engine order and rudder go to zero. A player alone draws a path at the chart table instead (**N** opens the chart, then **P**), and the [autopilot](Navigator-Guide.md#sailing-alone-draw-a-path) rings the school and comes back to the marker.
 5. When the prompt says so, press **E** to hook the marker. The marker must be within 14 m of the left rear corner for half a second, passing slower than 6 knots, with at least 33 m of net out. It may lie as far over as the middle of the stern.
@@ -76,6 +76,7 @@ The ball is never smaller than `Tight`, so it sticks out a little when the botto
 | `Leap` | | How high a fish is above the water (up to 1.04 m in an open net, 0.44 m alongside), how far its nose points up, and the seconds since it last broke the surface |
 | `Open` (`open`, `spread`) | 0 to 1 | How open the net is round the fish: 0 alongside, 1 in the widest ball |
 | `grow` | 1.25 to 2.3 | How many times larger than life the fish in the net are drawn, by `Open`. Salmon 1.1 to 1.6 |
+| `NettedFish` | | Moves the fish in the net and makes their splashes, also for the Blue Heron's nets. `Swim` places one fish, `Rest` clears the splashes of the others, `Shine` puts the silver on. The next four rows are in it |
 | `froth`, `Rings` | 4 a splash | Broken white rings that spread from where a fish last broke the surface. Copies of the ones round a hooked fish (`Disturbance`), always glowing a little, so they show at night |
 | `drops`, `Showers` | 2 a splash | Clouds of small drops over it, copied and glowing in the same way |
 | `broke`, `since`, `Never` | | Where each fish last broke the surface, and the seconds since then. The white water stays there while the net moves on. `Never` (99) means it has not yet |
@@ -115,6 +116,9 @@ When the scoop is tipped, its fish fall out of the bottom from where they hung. 
 | `plates` | | The insides of the well: floor, its curl at the back, and four walls |
 | `Nose`, `Tail`, `WasNose`, `WasTail` | | Ends of a fish now and one step ago, deck metres |
 | `Turn` | | How the fish is turned: nose to +X and back to +Y before it |
+| `Back`, `Belly`, `Fork` | .192, .133, .117 | How far a salmon reaches from its middle line to the tips of the fins on its back, of those below, and of its tail, as shares of its length. For the smaller fish all three are `Tall` |
+| `Room(fish,face,back,belly)` | | How far a fish stays off a wall that lies in this direction, so that nothing of it shows through: `Thin` while its side is to the wall, more while its back or belly is |
+| `past` | | How far the tail fin reaches past the end of the rod, toward the wall |
 | `Thin`, `Tall`, `Rod` | | Half its thickness, half its height from back to belly, and its length without the rounded ends, metres |
 | `Age`, `Out` | | Seconds since a fish left the scoop, and whether it sticks out at the top |
 | `still`, `awake`, `late`, `down` | | Seconds that nothing moved, seconds since the pile was last disturbed, time not stepped yet, and direction of gravity when the pile last moved |
@@ -204,6 +208,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `Core/NetDrill.cs` | Scripted skipper (`Return`) and deckhand (`NetCrew`) for tests |
 | `Runtime/SeaTrial.NetHaul.cs` | Keys, messages, weights, readout and sound |
 | `Runtime/NetCatchView.cs` | Fish, scoop and boxes |
+| `Runtime/NettedFish.cs` | How the fish in a net swim, leap and splash |
 | `Runtime/SeaTrial.NetDrill.cs` | Two-window drill. Development builds only |
 | `Tests/NetHaulScenarios.cs`, `PlayTests/NetHaulSmoke.cs` | Tests outside and inside Unity |
 
@@ -221,10 +226,13 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `PurseSeconds` | 8 | Time to shut the bottom under a light load |
 | `HookNear`, `HookPace`, `HookNet` | 14 m, 3.09 m/s, 33 m | Hooking the marker: distance, speed (6 knots), and net that must be out. The winch practice keeps 3.5, 1.2 and 77 m |
 | `HookSide` | 2.4 | How far to starboard of the roller the marker may be, metres. The winch practice allows none |
-| `HerdPace` | 0.5 | Speed at which the net drives a school toward the middle of the ring, metres per second. Salmon wait where they are instead. A school in the ring does not hear the engine (`Alarm` stays 0) until the bottom is shut, so a skipper who hurries back to the marker no longer scares it out |
-| `step` | | That move in one tick, metres. It also undoes the school's own swimming in that tick (`Velocity`), which can be as fast. It shifts the school's middle (`Center`) and the place it keeps to (`den`) alike, because most regions work out the first from the second |
+| `HerdPace` | 0.5 | Speed at which the net drives a school toward the middle of the ring, metres per second. Salmon go no more than 20 m off their way (`SalmonRun.Aside`). A school in the ring does not hear the engine (`Alarm` stays 0) until the bottom is shut, so a skipper who hurries back to the marker no longer scares it out |
+| `step` | | That move in one tick, metres. It also undoes the school's own swimming in that tick (`Velocity`), which can be as fast. `Shift` moves the place the school keeps to (`den`) as far as its middle (`Center`), because most regions work out the first from the second. In Gull Inlet (`Population.Roams`) schools steer themselves, so only the middle moves |
 | `least` | 0 or -0.009 | Fastest that a school's `feedingLevel` may fall in a tick, in `Population.Advance`. Herring feed at the surface in turns and then go down to 8 m, under the net. In a ring that closes round them they stay up (0) |
-| `Astray` | 50 | Farthest that nets may drive a school off a course of its own in one day, metres. Only Bell Bank's schools have one, and its mackerel would otherwise end up on the reef |
+| `Astray` | 50 | Farthest that nets may drive a school in one day, metres. Bell Bank's mackerel would otherwise end up on the reef. In Gull Inlet it is how far outside its own water a school may be led |
+| `School.driven` | | How far nets have moved a school's `den` today, metres |
+| `Clear`, `Around` | 16 | Looks at 16 places on the school's circuit before a step moves it. The step is refused when the circuit would touch land, ice or shallow water, or come to where guests take the school for another fish. That keeps bait fish within about 16 m of their ground in Noio Bay. Salmon are refused any step into the closed water |
+| `before`, `sum`, `move` | | In `Shift`: where the school was before the step, all that nets have moved it with the step, and the part of the step that it takes |
 | `HerdReach` | 20 | Farthest a school's middle may be from the middle of the ring to be driven, metres |
 | `Netted` | | Fish the net has round it, at most `MostFish`. While the ring is open, those it would hold if the marker were hooked now |
 | `Rounding` | | The ring is open and at least `HookNet` of net is out, so the fish are counted and driven |

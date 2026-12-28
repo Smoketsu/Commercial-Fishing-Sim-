@@ -134,7 +134,8 @@ namespace Minnow
             bool active=!menu && !wheel && rod.Phase==RodPhase.Fighting;
             var eye=eyes.transform;
             var target=rod.Point.U()+Vector3.up*(.76f*rod.Depth);
-            fightCamera.Step(eye.InverseTransformPoint(target).N(),active,Time.deltaTime);
+            var level=Quaternion.Inverse(Quaternion.Euler(0,eye.eulerAngles.y,0))*(target-eye.position); // Place of the fish for an eye that looks level.
+            fightCamera.Step(eye.InverseTransformPoint(target).N(),level.N(),active,Time.deltaTime);
             eye.rotation*=fightCamera.Rotation.U();
             if(active) pulled=FightFraming.Drawn(eye.InverseTransformPoint(target).N(),view.fish.rods[rail].playback.Tug).U(); // The pull as drawn in the last frame.
             eyes.fieldOfView=fightCamera.VerticalFov(fov);
