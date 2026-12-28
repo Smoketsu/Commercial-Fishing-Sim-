@@ -172,17 +172,19 @@ namespace Minnow
         {
             Doing="Working the net";
             var rig=w.NetRig;
+            // A rod fish that is not iced yet holds the pad of its box, and gives it back if it gets away. So nothing is thrown away before that is settled.
+            bool unsettled=w.Fishing.Pending>0 && w.Fishing.Hold.Count==0;
             if(Net.Full)                          // No fish of any kind has a box any more.
             {
                 bool fish=Net.Count(Berth.Pocket)+Net.Count(Berth.Scoop)+Net.Count(Berth.Well)+Net.Count(Berth.Deck)+Net.Held(slot)>0; // Some still wait for one.
-                if(!fish && rig.Count==0 && netCrew.Fresh){Doing="Every box is full";FreeGear(ref cmd);return;}
-                if(fish)Doing="Letting extra fish go";
+                if(!fish && rig.Count==0 && netCrew.Fresh){Doing=unsettled?"Waiting for the rod fish":"Every box is full";FreeGear(ref cmd);return;}
+                if(fish)Doing=unsettled?"Waiting for the rod fish":"Letting extra fish go";
             }
             if(rig.Owner!=0 && rig.Owner!=Id && Net.Count(Berth.Well)+Net.Count(Berth.Deck)+Net.Held(slot)==0){Doing="You have the winch";return;}
             cmd=netCrew.Deckhand(seq,Self,slot,rig.Drive,rig.Load,rig.Owner==Id,rig.MarkerReady,HaulState.From(Net,seq,0),w.Cargo,w.IceOpen,
                 out var order,out var act,out bool ice);
             if(order!=null)w.NetRequest(Id,order.Value,rig.Revision);
-            if(act!=HaulAct.None)Net.Request(Id,act);
+            if(act!=HaulAct.None && !(unsettled && act is HaulAct.Open or HaulAct.Drop))Net.Request(Id,act);
             if(ice)w.Act(slot,ActionKey.OpenIce,hull);
             if(!netCrew.Done)return;
             netCrew=new NetCrew();Working=false;  // The net is home. The player says when to shoot it again.
