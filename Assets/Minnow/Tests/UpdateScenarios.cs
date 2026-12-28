@@ -269,11 +269,11 @@ namespace Minnow
                     // cut: the move before which the power fails, or 0.
                     // lose: what goes wrong before the script starts or goes on, with | between: "level0" is changed, the old version's "gone" lies there again,
                     // something else lies in the place of the player's "mine", "late" is new,
-                    // "!" puts a file of the player's there, "link" replaces the folder "old" with a link to another folder, others vanish. With "old" goes the last of the player's own files.
+                    // "link" replaces the folder "old" with a link to another folder, others vanish. With "old" goes the last of the player's own files.
                     const string Fresh=Updater.Work+"/new/",Old=Updater.Work+"/old/",Mine="Minnow_Data/Mods/mine",Late="Minnow_Data/late",Level="Minnow_Data/level0",Gone="Minnow_Data/gone";
                     foreach(var (busy,cut,lose) in new[]{(false,0,""),(true,0,""),(false,0,Fresh+"Minnow.exe"),(false,0,Fresh+Level),(false,5,Fresh+"Minnow.exe"),(false,9,Level),
                             (false,6,Old+"Minnow.exe"),(false,6,Old+"Minnow.exe|"+Fresh+Level),(false,8,Old+"Minnow_Data|Minnow_Data/gone|"+Level),(false,9,"Minnow_Data/gone"),
-                            (false,8,Mine),(false,8,Mine+"|"+Level),(false,6,Late),(false,10,Updater.Work+"/old"),(false,10,Level),(false,9,"!"+Gone),(false,10,"link")}
+                            (false,8,Mine),(false,8,Mine+"|"+Level),(false,6,Late),(false,10,Updater.Work+"/old"),(false,10,Level),(false,10,"link")}
                         .Concat(Enumerable.Range(1,10).Select(i=>(false,i,""))).Concat(Enumerable.Range(7,5).Select(i=>(true,i,""))))
                     {
                         string game=Path.Combine(root,$"game {busy} {cut} {lose.Length}"),work=Path.Combine(game,Updater.Work),name=$"busy {busy}, cut {cut}, lose {lose}: ";
@@ -289,7 +289,6 @@ namespace Minnow
                                     using(var make=Path.DirectorySeparatorChar=='\\'?Start("cmd.exe",$"/c mklink /J \"{Path.Combine(work,"old")}\" \"{game} other\""):Start("ln",$"-s \"{game} other\" \"{Path.Combine(work,"old")}\""))make.WaitForExit();
                                     Check(File.Exists(Path.Combine(work,"old","x")),name+"the link");
                                 }
-                                else if(file[0]=='!')WriteBuild(game,(file.Substring(1),Noise(16,10)));
                                 else if(file==Late)WriteBuild(game,(file,Noise(13,10)),("Your files",Noise(14,10))); // And a plain file has the folder's name.
                                 else if(file.EndsWith("level0"))WriteBuild(game,(file,Noise(11,50000))); // The same length, other bytes.
                                 else if(file==Mine)WriteBuild(game,(file,Noise(12,10)));
@@ -307,7 +306,7 @@ namespace Minnow
                             if(lose.Contains(Mine))WriteBuild(should,((build==one?spare:"")+Mine,Noise(12,10)));
                             if(lose==Level && cut==10)WriteBuild(should,(Level,Noise(11,50000))); // Damaged after it was checked. That is no longer the script's business.
                             if(lose=="link")Check(File.Exists(Path.Combine(game+" other","x")),name+"what a link leads to is left alone");
-                            if(lose=="!"+Gone)WriteBuild(should,(spare+Gone,Noise(16,10)));
+                            if(lose==Gone)WriteBuild(should,(Gone,Noise(2,10))); // It stays, because the script never deletes a file of the game itself.
                             if(lose==Late)WriteBuild(should,(spare+Late,Noise(13,10)),("Your files",Noise(14,10)));
                             string[] Names(string folder)=>Directory.GetFiles(folder,"*",SearchOption.AllDirectories).Select(f=>f.Substring(folder.Length+1)).Where(f=>!f.StartsWith(Updater.Work)).OrderBy(f=>f,StringComparer.Ordinal).ToArray();
                             Check(Names(game).SequenceEqual(Names(should)),name+"files: "+string.Join(", ",Names(game)));
@@ -327,6 +326,11 @@ namespace Minnow
                         player.Dispose();
                         Check(File.Exists(plan)==(cut>0) && File.Exists(repair)==(cut>0),name+"the repair file is there only while it is needed");
                         if(cut>0)Lose();
+                        if(lose==Mine+"|"+Level)            // The power fails again, after the undo and before its 8th move, which saves the player's file.
+                        {
+                            using(var script=Start(Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe"),$"-NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(work,"swap.ps1")}\" -Patience 2 -Cut 8"))script.WaitForExit();
+                            Check(File.Exists(plan) && File.ReadAllText(Path.Combine(work,"rest"))=="new" && File.Exists(Path.Combine(game,Fresh+Mine)),name+"stopped after the undo");
+                        }
                         if(cut==2)                          // A plan that was cut off is not finished, and not forgotten either.
                         {
                             string[] lines=File.ReadAllLines(plan);

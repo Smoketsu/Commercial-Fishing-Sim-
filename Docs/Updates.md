@@ -46,7 +46,7 @@ The first version has to go to everyone as a zip, because older games have no up
 3. The game compares that list with the one of its own version and downloads the pieces it lacks. A download that breaks is tried three times.
 4. It builds the whole new version in `MinnowUpdate`, beside `Minnow.exe`. Every piece is checked against the list, the ones copied from this PC as well, so a damaged file is mended on the way.
 5. When the player restarts, the game writes a plan of every move, with the fingerprint of every file, and starts a small PowerShell script. Its window stays open until it is done, so the player sees that something happens.
-6. Once the game has closed, the script checks that every file of the new version is there. If one is missing, for example because a virus scanner took it, nothing is moved. Then it works through the plan: old folders into `MinnowUpdate\old`, new ones in. Files of the old version that the new one no longer has go too. At the end it reads every new file in its place and compares it with the plan. If something fails on the way, it puts everything back, and checks that too. Then it starts the game.
+6. Once the game has closed, the script checks that every file of the new version is there. If one is missing, for example because a virus scanner took it, nothing is moved. Then it works through the plan: old folders into `MinnowUpdate\old`, new ones in. Files of the old version that the new one no longer has go too. The script never deletes a file of the game itself, so after a swap that was cut short and lost files as well, an old one can stay behind. That does no harm. At the end it reads every new file in its place and compares it with the plan. If something fails on the way, it puts everything back, and checks that too. Then it starts the game.
 7. A game opened during the swap closes again at once, because it would hold on to files that have to move.
 8. The old version is deleted when the new one has started.
 
@@ -137,7 +137,7 @@ Nothing here needs a published version except points 5 to 9.
 | `Was`, `Theirs`, `Taken` | in `Plan` | Notes a file of the old version, whether a file is the player's, and whether the new version needs its place |
 | `Get-Rest`, `Save-Rest`, `$spare` | in `Swap` | List the files in a folder without following links, and move those that are in no list to `$spare`: `Your files`, or the first such name that is free |
 | `Set-Rest`, `$rest` | in `Swap` | Notes in the file `rest` that the swap or the undo is finished and checked. From then on only the player's files are saved: from `old` after a swap, from `new` after an undo |
-| `Test-Link`, `Get-FileText` | in `Swap` | Whether a path is a link, and the fingerprint of a file |
+| `Test-Link` | in `Swap` | Whether a path is a link |
 | `Stop-Here`, `$why` | in `Swap` | Tells the player that the swap could not finish and keeps the plan. Why it had to be undone, or empty |
 | `Launch`, `Running` | same | Starts the script and waits until `Running` finds its answer in the file `started` |
 | `WriteThrough` | same | Writes a file and waits until it is on the disk itself |

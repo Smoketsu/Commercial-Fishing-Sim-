@@ -609,7 +609,6 @@ function Clear-Empty($path)
     try{if([IO.Directory]::Exists(""$root/$path"") -and ![IO.Directory]::GetFiles(""$root/$path"",'*','AllDirectories').Length){[IO.Directory]::Delete(""$root/$path"",$true)}}
     catch{}
 }
-function Get-FileText($path){$stream=[IO.File]::OpenRead($path);try{Get-Hash $stream}finally{$stream.Dispose()}}
 function Test-Files($place,$list,$full)
 {
     foreach($file in $list)
@@ -633,21 +632,6 @@ function Save-Rest($place,$list)
     $names=@($list|ForEach-Object{$_[2]})
     $spare='Your files' # A new folder each time, so that nothing can be in the way.
     for($n=2;Test-Any $spare;$n++){$spare=""Your files $n""}
-    if($place -eq 'old')
-    {
-        # A file of the old version can still lie in the game's folder. It goes, but something else in its place is the player's.
-        $new=@($files|ForEach-Object{$_[2]})
-        foreach($file in $was)
-        {
-            $path=$file[2]
-            if($new -contains $path -or ![IO.File]::Exists(""$root/$path"")){continue}
-            $same=(New-Object IO.FileInfo ""$root/$path"").Length -eq $file[0]
-            if($same -and $file[1] -ne '-'){$same=(Get-FileText ""$root/$path"") -eq $file[1]}
-            elseif($same -and [IO.File]::Exists(""$work/old/$path"")){$same=(Get-FileText ""$root/$path"") -eq (Get-FileText ""$work/old/$path"")}
-            if(!$same){Move-Soon $path ""$spare/$path""}
-            else{try{[IO.File]::Delete(""$root/$path"")}catch{Write-Host ""Could not delete $path, which is no longer needed.""}}
-        }
-    }
     foreach($path in @(Get-Rest ""$work/$place""))
     {
         $path=$path.Substring(""$work/$place/"".Length).Replace('\','/')
@@ -702,6 +686,7 @@ catch
     $why=$_.Exception.Message
     try
     {
+        [IO.File]::Delete(""$work/rest"") # In case writing it is what failed.
         if([IO.File]::Exists(""$work/plan""))
         {
             for($i=$steps.Count-1;$i -ge 0;$i--)
