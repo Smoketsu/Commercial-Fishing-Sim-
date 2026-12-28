@@ -78,6 +78,9 @@ namespace Minnow
                 if(inputs!=null){h.Input=inputs[i];h.Ease=2;}
             }
         }
+        bool Bait(StockKind kind)=>kind==PoleRig.Nehu && Plant.Poles!=null; // Live bait goes into the tank and takes no box.
+        // Most fish of this kind that one haul of the ring net can take now. Population hands out at most 12 at once.
+        int Room(StockKind kind)=>Math.Min(12,Bait(kind)?PoleRig.Tank-Plant.Poles.Bait:(MaxBoxes-Aboard)*PerBox);
         // The fish of the best school inside the ring. ring: middle of the ring in the world.
         FishLot Look(Population grounds,V ring)
         {
@@ -129,11 +132,9 @@ namespace Minnow
                 {
                     haul=Look(grounds,hull.World(RingCentre));
                     long op=grounds.NextRodOperation();
-                    bool bait=haul.Kind==PoleRig.Nehu && Plant.Poles!=null; // Live bait goes into the tank and takes no box.
-                    int room=Math.Min(12,bait?PoleRig.Tank-Plant.Poles.Bait:(MaxBoxes-Aboard)*PerBox); // Population hands out at most 12 at once.
-                    haul.Fish=haul.Fish==0?0:grounds.Reserve(op,haul.School,grounds.Tick,haul.Fish,room);
+                    haul.Fish=haul.Fish==0?0:grounds.Reserve(op,haul.School,grounds.Tick,haul.Fish,Room(haul.Kind));
                     claim=haul.Fish==0?0:op;
-                    Plant.Haul=bait?0:(Count(haul.Fish)+PerBox-1)/PerBox;
+                    Plant.Haul=Bait(haul.Kind)?0:(Count(haul.Fish)+PerBox-1)/PerBox;
                     if(Plant.Use(i,click,expected,alt))return true;
                     Release(grounds);return false;
                 }
@@ -199,6 +200,12 @@ namespace Minnow
             if(!PoleRig.Here)Plant.Poles=null;else Plant.Poles??=new PoleRig();
             Plant.Step();
             Trawl.Tow(Plant,grounds,hull,MaxBoxes-Stowed);
+            if(!Trawl.On && grounds!=null && (Plant.NetPhase is 1 or 2))
+                for(int i=1;i<grounds.Groups.Length;i++) // The netting keeps a school calm and draws it to the middle of the ring, as Tin Minnow's net does.
+                {
+                    V way=Fishery.Flat(hull.World(RingCentre))-Fishery.Flat(grounds.Groups[i].Center); // From the school to that middle.
+                    if(Trawl.Takes(grounds.Groups[i].Species) && way.Length()<=NetHaul.HerdReach)NetHaul.Draw(grounds,i,way);
+                }
             if(hauling && Plant.NetPhase==0)
             {
                 if(Trawl.On)Trawl.Land(grounds,clock);else Land(grounds,clock);
@@ -206,6 +213,8 @@ namespace Minnow
             Plant.Poles?.Step(Plant,grounds,hull,school=>(MaxBoxes-Aboard)*PerBox+Trawl.Gap(school),
                 (school,index,at,speed,yaw)=>Trawl.Swing(school,index,at,speed,yaw,clock));
             Trawl.Step(Plant,lot=>{lot.Id=++lastLot;raw.Add(lot);Plant.Raw++;Plant.Made++;Plant.Revision++;},clock);
+            for(int n=0;n<32 && Plant.NetPhase==3;n++) // The ring net's catch. A claim is at most as many as are shown.
+                if((haul.Fish&(1u<<n))!=0)Trawl.Within.Add(((MarketFish)(byte)haul.Kind,new FishMark(FishMark.Roll(haul.School,n),100)));
             var table=Trawl.Table;
             if(table.Clean){table.Clear();sorted.Add(Take(raw));Plant.Raw--;Plant.Sorted++;Plant.Revision++;}
             if(!table.Busy && raw.Count>0 && raw[0].Kind==ShrimpGround.Kind)
@@ -233,7 +242,8 @@ namespace Minnow
             }
             if(grounds!=null && Plant.Tick%10==0)
             {
-                int inside=Count(Look(grounds,Trawl.On?hull.Origin:hull.World(RingCentre)).Fish);
+                var look=Look(grounds,Trawl.On?hull.Origin:hull.World(RingCentre));
+                int inside=Math.Min(Count(look.Fish),Room(look.Kind)); // No more than the crew will get.
                 InRing=Trawl.On?Trawl.Bag:Plant.NetPhase==3?Count(haul.Fish):inside;
             }
         }
@@ -278,7 +288,7 @@ namespace Minnow
     // of about 450 bytes, up to 900 with a full bag of fish on deck. Every packet is complete, so a lost one needs no repair.
     public sealed class ShipPacket
     {
-        const byte layout=148;                        // Raise when the fields below or in HeronTrawl.Write change.
+        const byte layout=149;                        // Raise when the fields below or in HeronTrawl.Write change.
         public HeronWatch Plant {get;private set;}    // Null until the first packet.
         public int Epoch {get;private set;}=-1;       // Trial the packet belongs to, the same number as Snapshot.Epoch.
         public int InRing,Aboard,Booked,SchoolRange,SchoolBearing; // Same meaning as in HeronShip.
@@ -379,7 +389,7 @@ namespace Minnow
             {
                 string what=w.NetPhase==1?"Shooting":"Hauling";
                 return !w.Power?what+" stopped   No power":Math.Abs(w.Knots)>=3.5f?what+" stopped   Slow down":
-                    $"{what}   {w.NetTime:F0} s";
+                    $"{what}   {w.NetTime:F0} s"+(w.NetPhase==3?$"   {p.InRing} {(t.Shrimping?"scoops":"fish")}":"");
             }
             string some=t.Bag+(t.Shrimping?" scoops":" fish"); // What is in the net.
             if(t.Landed)return t.Open?"Cod end open":some+" in the cod end";

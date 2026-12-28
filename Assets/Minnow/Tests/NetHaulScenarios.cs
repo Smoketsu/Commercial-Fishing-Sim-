@@ -383,6 +383,9 @@ namespace Minnow
                 Check(still<20 && none<250,$"four fish leave the water still {still} and stay in it {none} times of 1000");
             }
 
+            // A fish that drops from a net falls, bounces once and lies still.
+            Check(NetBall.Drop(0).Up>.5f && NetBall.Drop(.35f).Up<.01f && NetBall.Drop(.44f).Up>.03f && NetBall.Drop(1)==(0,0) && NetBall.Drop(99)==(0,0),"a fish drops onto the deck");
+
             // Rings a crew could also make: long and narrow, and dented on one side.
             var narrow=Enumerable.Range(0,16).Select(i=>new V(i<8?-10.5f+3*i:10.5f-3*(i-8),0,i<8?-1.5f:1.5f)).ToArray();
             var dented=Enumerable.Range(0,36).Select(i=>new V(MathF.Sin(i*MathF.PI/18),0,MathF.Cos(i*MathF.PI/18))*(i<5?2+i:9)).ToArray();
@@ -480,6 +483,13 @@ namespace Minnow
                         {
                             V a=p[i].Nose-NetHaul.Well,b=p[i].Tail-NetHaul.Well;
                             foreach(V end in new[]{a,b})Check(end.X>-.34f && end.X<.3f && MathF.Abs(end.Z)<.35f && end.Y>-.42f,what+" stay in the well");
+                            // The tips of its fins and of its tail stay inside the walls, which are 12 mm thick, or they show through them. From the salmon's model.
+                            if(asleep && kind==MarketFish.Salmon)
+                                foreach(var (along,high) in new[]{(0f,.192f),(0f,-.133f),(-.5f,.117f),(-.5f,-.117f)}) // Shares of its length: toward the nose, and toward the back.
+                                {
+                                    V tip=(a+b)/2+V.Transform(new V(along,high,0)*(.6f*p[i].Mark.Scale),p[i].Turn);
+                                    Check(tip.Y>.02f || tip.X<.295f && tip.X>-.339f && MathF.Abs(tip.Z)<.352f,$"{what} show through the well at {tip:F3}");
+                                }
                             if(asleep)Check(MathF.Max(a.Y,b.Y)<.17f,$"{what} lie in the well, not upright against a wall that is not there, {MathF.Max(a.Y,b.Y):F2}"); // The rim is at .02.
                             Check(V.Dot(V.Transform(V.UnitX,p[i].Turn),V.Normalize(a-b))>.99f,what+" point the way they lie");
                             for(int j=0;j<i;j++)Check(V.Distance(p[i].Middle,p[j].Middle)>.015f,what+" do not lie inside each other");

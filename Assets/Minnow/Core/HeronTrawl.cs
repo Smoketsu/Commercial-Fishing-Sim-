@@ -73,6 +73,10 @@ namespace Minnow.Heron
         public bool ShrimpNext;                        // The next box to gut, or to ice when none is left to gut, holds shrimp. For drawing the benches.
         public MarketFish BenchKind;                   // The fish of the next box to sort, gut or ice, for drawing the benches. 0 when there is none.
         public readonly List<FishMark> Bench=new List<FishMark>(); // Its fish: their size and freshness.
+        public const int Shown=12;                     // Most fish that are drawn in the net. Tin Minnow's net holds as many.
+        // Kind, size and freshness of the first fish in the towed trawl, or of those in the ring net while it is hauled, for drawing them in
+        // the water. The shrimp net has none, because it works out of sight on the bottom.
+        public readonly List<(MarketFish Kind,FishMark Mark)> Within=new List<(MarketFish,FishMark)>();
         public bool Shrimping;                         // It is the shrimp net. Only with On.
         public float Deep {get;private set;}           // Depth of the shrimp net, metres.
         public bool Snagged {get;private set;}         // It is stuck in the mud and catches nothing until it lifts off.
@@ -176,6 +180,7 @@ namespace Minnow.Heron
             if(length>warp){Mouth+=pull*(1-warp/length);taut|=w.NetPhase==2;} // A slack warp leaves the net where it is.
             Pace+=((Mouth-before).Length()/HeronWatch.Dt-Pace)*.04f;
             if(Shrimping)Sink(taut && w.NetPhase==2);
+            else if(w.NetPhase==2 && !Shut && grounds!=null)Herd(grounds,pull/MathF.Max(.01f,length));
             if(w.NetPhase!=2 || Shut || Shrimping && (!taut || Snagged || Above>Band) || grounds==null || grounds.Tick%10!=0)return;
             for(int i=1;i<grounds.Groups.Length;i++)
             {
@@ -201,6 +206,18 @@ namespace Minnow.Heron
                     if((inside&(1u<<n))!=0)net.Add(new Catch{School=i,Index=n,Kind=school.Species,Stray=Mixed(op*32+n)});
             }
             Bag=net.Count;
+        }
+        // The ropes and doors ahead of an open net frighten fish sideways into its path, so a skipper who is some metres off still
+        // meets the school. The shrimp net does not, because shrimp stay where they are. ahead: the way the net is towed, length 1.
+        void Herd(Population grounds,V ahead)
+        {
+            for(int i=1;i<grounds.Groups.Length;i++)
+            {
+                V way=Fishery.Flat(grounds.Groups[i].Center)-Mouth; // From the mouth to the middle of the school.
+                float along=V.Dot(way,ahead);                       // How far that is ahead of the mouth, metres.
+                V side=way-ahead*along;                             // How far it is off to one side.
+                if(Takes(grounds.Groups[i].Species) && along>-HalfMouth && along<Warp && side.Length()<=NetHaul.HerdReach)NetHaul.Draw(grounds,i,-side);
+            }
         }
         // What came up with a scoop of shrimp. Nearly a third have a crab and half a small fish. key: any number. Trial.
         byte Mixed(long key)
@@ -265,7 +282,8 @@ namespace Minnow.Heron
                     Spill(net[0],new F(Knot.X+x,mouthZ),new F(x*.72f+jitter*.26f,1.9f+.45f*jitter),jitter*.48f);
                     net.RemoveAt(0);
                 }
-            Bag=net.Count;
+            Bag=net.Count;Within.Clear();
+            for(int i=0;i<Bag && i<Shown && On && !Shrimping && !Landed;i++)Within.Add(((MarketFish)(byte)net[i].Kind,new FishMark(FishMark.Roll(net[i].School,net[i].Index),100)));
             if(Open && Bag==0)Open=Landed=false; // The empty net goes back on the drum.
             var blades=new Blade[2];
             for(int n=0;n<2;n++)
@@ -372,7 +390,7 @@ namespace Minnow.Heron
             }
         }
 
-        // ---- Packet: 20 bytes, 9 for each loose fish, 1 for each on the bench, and the sorting table. ----
+        // ---- Packet: 21 bytes, 9 for each loose fish, 2 for each on the bench, 3 for each one drawn in the net, and the sorting table. ----
         internal void Write(BinaryWriter w)
         {
             w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)|(Blocked?16:0)|(Shrimping?32:0)|(Snagged?64:0)|(taut?128:0)));w.Write((byte)Bag);
@@ -388,6 +406,8 @@ namespace Minnow.Heron
             }
             w.Write((byte)BenchKind);w.Write((byte)Bench.Count);
             foreach(var m in Bench)w.Write(m.Bits);
+            w.Write((byte)Within.Count);
+            foreach(var f in Within){w.Write((byte)f.Kind);w.Write(f.Mark.Bits);}
             Table.Write(w);
         }
         // Throws InvalidDataException or EndOfStreamException when the packet is damaged.
@@ -415,6 +435,7 @@ namespace Minnow.Heron
             }
             t.BenchKind=(MarketFish)r.ReadByte();
             for(int n=r.ReadByte();n>0;n--)t.Bench.Add(new FishMark(r.ReadUInt16()));
+            for(int n=r.ReadByte();n>0;n--)t.Within.Add(((MarketFish)r.ReadByte(),new FishMark(r.ReadUInt16())));
             t.Table.Read(r);
             return t;
         }

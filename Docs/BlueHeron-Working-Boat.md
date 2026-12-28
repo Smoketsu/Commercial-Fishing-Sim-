@@ -31,6 +31,8 @@ The quickest way in a company is **Practice → More → Start or resume a test 
 | Take the crate and stack it in an open rack | Hold | E, and R opens or latches a rack |
 | Latch the rack. Only latched crates are sold | Hold | R |
 
+The net does not have to go exactly round the school. While it is in the water, a school within 20 m of the middle of its ring stays calm, also with the engine running, and gathers there. The panel at the top right counts the fish in the ring, at most as many as one haul takes. While the ring is hauled the count stays, and everyone sees those fish circle and leap in it. They drop onto the sorting table.
+
 ## Trawling
 
 She carries a second net on the same drum. It takes more fish at once and more work on deck.
@@ -48,6 +50,10 @@ She carries a second net on the same drum. It takes more fish at once and more w
 | Put the pusher back | Anywhere, or at the bulwark | G, or E |
 
 The winch has a third net, for [shrimp](Shrimp.md). In Noio Bay the Blue Heron fishes [with poles](Poles.md) for skipjack, and her ring net brings live bait into a tank.
+
+The ropes and doors ahead of an open trawl drive fish sideways into its path. So a tow that passes up to about 20 m beside a school still meets it, and the engine does not send the school down. In simulated tows of 1.5 m/s in Gull Inlet, with the engine running, a pass 10 m beside a school's middle caught 16 fish on average and one straight over it 12. Before this it was 7 either way.
+
+The count at the top right goes on while the trawl is hauled. Everyone sees the first 12 fish swim and leap behind the floats, inside a coarse netting that ends at a float of its own. They are drawn larger the farther off the net is. The fish tumble as they come out of the cod end.
 
 Below the hatch the fish fill crates by school, and from the sorting table on it is the ordinary work above. The fish count as caught once the bag is on deck. The bag is solid, and the next haul waits until it is empty. Fish left on deck slide with the roll, and the next bag may be opened on top of them.
 
@@ -123,10 +129,26 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 | `Pushers` | | For both pushers: crew slot of the holder or −1, blade down, and the way it faces |
 | `Loose` | | Every fish on deck: `Slot`, `At`, `Yaw`, `Fall` (ticks since it went over the hatch) and `Kind` |
 | `BoxCount` | | Crates the fish in the net, on deck and under the hatch will fill. The net takes no more than the hold has room for |
+| `Within`, `Shown` | 12 | Kind and mark of the first fish in the trawl, or of those in the ring net while it is hauled, for drawing them in the water. None for the shrimp net |
+| `Herd` | | One tick of driving schools into the path of the open trawl. `ahead` is the way it is towed, `along` how far a school is ahead of the mouth, and `side` how far off to one side. It uses `NetHaul.Draw`, with the reach and speed of Tin Minnow's net |
 | `HeronHull.CodEnd`, `Bagged` | | Size and place of the bag, and whether it lies there and blocks the way |
 | `HandPose.Pusher` | after `Crate` | Both hands hold a pusher. Walking is at most 1.3 m/s with the blade down and 2.4 with it up |
 
-The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. The hatch, pushers, loose fish and the net bag on deck are copies of the detailed models in [Tools/Astra](../Tools/Astra/README.md), so generate Sea Trial again after pulling them. A coloured band on the blade tells the two pushers apart. While it comes aboard it hangs, tied end down, from two ropes to the port power block and the starboard post (`hoists`). The rope on the bag (`Tie`) is hidden once the bag is open. The towed net is still floats and ropes. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
+The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. The hatch, pushers, loose fish and the net bag on deck are copies of the detailed models in [Tools/Astra](../Tools/Astra/README.md), so generate Sea Trial again after pulling them. A coloured band on the blade tells the two pushers apart. While it comes aboard it hangs, tied end down, from two ropes to the port power block and the starboard post (`hoists`). The rope on the bag (`Tie`) is hidden once the bag is open. The towed net is still floats, ropes and coarse netting. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
+
+What [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) keeps for the fish in the nets and the ones that fall:
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `tail`, `bunt` | 11, 6 | Length of the towed net behind its floats, and how far behind them the fish swim, metres |
+| `back`, `half` | | Rows of the netting: metres behind the floats, and half the width there |
+| `water` | | The [NettedFish](../Assets/Minnow/Runtime/NettedFish.cs) that moves the fish and makes their splashes. Tin Minnow's net uses the same class |
+| `caught`, `caughtKind` | | Models of those fish, and the kind each one shows now |
+| `open`, `room`, `spread` | | In `Catch`: 1 with the net all the way out and 0 when it is in, the radius of the ball of fish, and the size of their leaps and splashes |
+| `fell`, `tipped` | | When the fish in each deck slot left the cod end, and when the ring net was last emptied on the table, seconds |
+| `raw` | | Crates of fish on that table in the last frame |
+| `NetBall.Drop(age)` | .6 m, .35 s | In Core/HaulGuide.cs: how far above its place a falling fish still is, and how far it still turns, `age` seconds after it fell |
+| `HeronView.Rod` | | The rod whose splashes are copied |
 
 The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 
@@ -141,7 +163,8 @@ The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 | `powerLimit` | 6 | What the generator carries. Net 3, pump 2, chute 2 |
 | `overloadTicks` | 50 | Ticks above the limit before the breaker trips. 50 ticks is one second |
 | `FishLot` | | The fish in one crate: `Id`, `School`, `Fish` (one bit each), `Kind`, `Air` (tick caught), `Ice` (tick iced, −1 before) |
-| `InRing`, `Aboard`, `Booked` | | Fish in the ring, crates aboard, and crates latched and counted |
+| `InRing`, `Aboard`, `Booked` | | Fish in the ring that a haul would bring, crates aboard, and crates latched and counted |
+| `Bait(kind)`, `Room(kind)` | 12 | Whether a kind goes into the bait tank, and the most fish of a kind that one haul can take now |
 | `Tripped`, `Escaped` | | The breaker opened by itself, and the last haul lost its fish |
 
 Code and network:
@@ -154,7 +177,7 @@ Code and network:
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
 | `HeronPracticeProtocol` = 503 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 497, commercial builds 498 and test companies 501 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
-| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. Its first byte is `layout` = 147, raised for the sorting table. Sent reliably on every change and otherwise 12 times a second |
+| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. The fish in the net add up to 36 more while it is out. It carries `layout` = 149, raised for those. Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |
 | `Permits` | Core/Commercial.cs | Which gear may sell a species. Owning the Heron now counts as a net |
 

@@ -102,6 +102,22 @@ namespace Minnow
             Check(books.Batches(b.W.Fishing.Hold.Clock).Sum(x=>x.Cents)==caught*CommercialHold.Price(MarketFish.Salmon),"price");
             at=school.Center;for(int k=0;k<10000;k++)b.W.Grounds.Advance(Away,0,0);
             Check(V.Distance(at,school.Center)>50,"the rest of the school goes on");
+            // A ring that is well off to one side of a school that rests draws it in.
+            b=new NetBoat(84,kind:SalmonRun.Kind);school=b.W.Grounds.Groups.First(g=>g.Species==SalmonRun.Kind);
+            b.Hull=new Frame(school.Center+new V(19,.8f,12),System.Numerics.Quaternion.Identity,V.Zero,V.Zero,school.Center);
+            Check(b.Order(NetOrder.Claim),"take winch");b.Pull=true;b.Until(()=>b.Rig.MarkerReady,6000,"back to the marker");
+            Check(b.Kit.Netted>=10,"salmon in a ring beside the school "+b.Kit.Netted);
+            // But never so far from its way that guests see another fish, and it still ends at the closed water.
+            var day=SoundingMap.Map.Open(3);var run=day.Groups.First(g=>g.Species==SalmonRun.Kind);at=run.Center;
+            for(int n=0;n<5000;n++){day.Advance(Away,0,0);NetHaul.Draw(day,run.Id,V.UnitZ*15);}
+            float off=V.Distance(at,run.Center);
+            Check(off>19 && off<21 && Banks.Kind(run.Center)==SalmonRun.Kind,"drawn off its way "+off);
+            for(int n=0;n<Harbor.DayTicks && run.Available>0;n++)
+            {
+                day.Advance(Away,0,0);
+                Check(run.Available==0 || Inlet.Range(run.Center,SalmonRun.Stream)>=SalmonRun.Closed && Banks.Kind(run.Center)==SalmonRun.Kind,"a drawn school in closed water or unseen");
+            }
+            Check(run.Available==0,"a drawn school never ends");
         });
         // The Blue Heron's ring net takes them.
         static void SalmonHeron()=>InSounding(()=>OnHeron(()=>

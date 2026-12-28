@@ -16,6 +16,7 @@ namespace Minnow
         public const int Stock=28;           // Fish in each school.
         public const float Near=300,Apart=150,Loose=20; // Metres from the closed water to the first school at the start of a day, from one to the next, and how much each may differ.
         public const int Waves=6;            // Schools in a day.
+        internal const float Aside=20;       // Farthest that nets may draw a school off the lane, metres. Less than Wide, or guests would see another fish.
         const float Wide=30;                 // A school this close to the lane is salmon. Every other school near the top keeps farther away.
         public static readonly V Stream=ChartedWater.P(450,1230); // Where it runs out over the mud flats.
         // Way the schools take, from the sea to the stream.
@@ -67,14 +68,15 @@ namespace Minnow
             }
             return schools;
         }
-        // Where a school is one tick later. A net that is closing round it, or already hauling it, keeps it where it is.
+        // Where a school is one tick later. A net that is closing round it only lets it go where the netting drives it, see NetHaul.Draw, and one that is hauling it keeps it where it is.
         internal static V Move(Population.School s,int tick)
         {
             if(s.held!=0 || s.penned>=tick-1)return s.Center;
             s.clocked=(s.clocked+Motor.Dt)%(Swim+Rest);
             if(s.clocked<Swim)s.left-=Pace*Motor.Dt;
-            if(s.left<=0)s.alive=0;          // Up the stream.
-            return At(s.left);
+            V at=At(s.left)+s.den;           // den: how far nets have drawn it off the lane.
+            if(Inlet.Range(at,Stream)<=Closed)s.alive=0; // Up the stream.
+            return at;
         }
     }
 
@@ -91,9 +93,9 @@ namespace Minnow
         {
             var school=day.Groups[group];
             school.den+=step;
-            float far=school.den.Length(); // Only for a school without a range is this the way it was driven, see BellWater.Position.
-            if(school.range>0 || far<=Astray)return;
-            V over=school.den*(1-Astray/far); // The part beyond the limit.
+            float far=school.den.Length(),most=school.Species==SalmonRun.Kind?SalmonRun.Aside:Astray; // Only for a school without a range is far the way it was driven, see BellWater.Position. most: the limit.
+            if(school.range>0 || far<=most)return;
+            V over=school.den*(1-most/far); // The part beyond the limit.
             school.den-=over;school.Center-=over;
         }
     }

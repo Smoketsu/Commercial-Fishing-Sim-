@@ -190,8 +190,8 @@ namespace Minnow
         {
             var s=HaulNow;
             if(s==null || latest.DayClock<0 || latest.RecoveryClock.Active){haulView?.Hide();return;}
-            if(haulView==null)haulView=new NetCatchView(view);
-            haulView.Show(s,display,Me,eyes.transform,ocean,view.fish.netMiddle,view.fish.netRoom);
+            if(haulView==null)haulView=new NetCatchView(view,p=>ocean.DisplayHeight(p.N()));
+            haulView.Show(s,display,Me,eyes.transform,view.fish.netMiddle,view.fish.netRoom);
             HaulSounds(s);
         }
         void HaulSounds(HaulState s)

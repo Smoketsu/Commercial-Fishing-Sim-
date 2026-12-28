@@ -86,7 +86,7 @@ namespace Minnow
             if(heron!=null)return;
             bool detailed=MissingGear()==null;                   // An older scene lacks some models, so her plain fittings stay.
             heron=new Minnow.Heron.HeronView(null,heronShapes.Result,heronSkin,heronPaint,heronGlass,heronDials,hull,detailed);
-            heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;heron.Fish=Sights;
+            heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;heron.Fish=Sights;heron.Rod=fish.rods[0];
             heronShapes=null;
             if(detailed)Minnow.Heron.HeronFit.Place(AddGear,heron.Deck);
             heron.Deck.parent.gameObject.SetActive(false);       // Fit or Display places her first, then shows her.

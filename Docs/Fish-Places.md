@@ -36,7 +36,7 @@ Salmon are only in The Sounding. Six schools come up the bay in a line, from the
 
 Water within 457 m of the stream is closed to nets, and the chart shows it. A school that gets there is gone for the day. The first one is gone after about nine minutes and three to five of the six by the end of the day, so a crew that sails late has fewer to catch.
 
-Both ring nets take salmon: Tin Minnow's, and the Blue Heron's. Her trawl and the rods leave them. While a net shuts round a school, the school stays where it is.
+Both ring nets take salmon: Tin Minnow's, and the Blue Heron's. Her trawl and the rods leave them. While a net goes round a school, the school stops swimming on and gathers in the middle of the ring, but never more than 20 m off its way.
 
 | Fact | Source or choice |
 | --- | --- |
@@ -111,12 +111,13 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `Swim`, `Rest`, `Pace` | SoundingSalmon.cs | 100 s, 100 s, 1.1 m/s | One swim, one rest, and the speed of a swim |
 | `Waves`, `Stock` | SoundingSalmon.cs | 6, 28 | Schools in a day, and fish in each |
 | `Near`, `Apart`, `Loose` | SoundingSalmon.cs | 300, 150, 20 m | From the closed water to the first school at the start, from one to the next, and how much each may differ |
+| `Aside` | SoundingSalmon.cs | 20 m | Farthest that nets may draw a school off its way. `School.den` holds how far they have |
 | `lane`, `line`, `Wide` | SoundingSalmon.cs | 30 m for `Wide` | Turns of the salmon's way, metres of its last leg that are open, and how close to it a school counts as salmon |
 | `At(left)`, `On(p)`, `Move(s,tick)` | SoundingSalmon.cs | | A place on the way, whether a place is on it, and one tick of a school |
 | `Spots` | SoundingSalmon.cs | Flats run, Middle run, Outer run | Places a salmon job names |
 | `School.left`, `clocked`, `penned` | Grounds.cs | | Metres to the closed water, seconds into the swim and rest, and the last tick a closing net was round it |
 | `NetHaul.Large`, `Big` | NetHaul.cs | Mackerel or salmon | The larger fish of the water the game is in, and how many are iced |
-| `Pen(day,group)` | NetHaul.cs, SoundingSalmon.cs | | Keeps a school where it is while the net shuts |
+| `Pen(day,group)` | NetHaul.cs, SoundingSalmon.cs | | Keeps a school calm, and salmon from swimming on, while the net shuts |
 | `HaulState.Big`, `IcedBig`, `RoomBig` | HaulGuide.cs | | Large fish in the well, on ice, and that the boxes have room for |
 | `HaulState.PocketHerring` | HaulGuide.cs | | How many fish in the pocket are herring |
 | `big`, `usedBig`, `drawn` | NetCatchView.cs | | Models of the large fish, how many are placed, and the kind they show |
