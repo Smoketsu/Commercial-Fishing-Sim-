@@ -39,7 +39,7 @@ namespace Minnow
                 var p=vessel.Pose.Origin;
                 float swell=cell.Sea(p),rain=cell.Rain(p);
                 ocean.Set(swell<.24f ? 0:swell<.72f ? 1:2,calm,rain<.1f ? 0:rain<.7f ? 1:2);
-                ocean.LocalSea(swell,rain*cell.Exposure(p));
+                ocean.LocalSea(swell,cell.Wind(p));
                 return;
             }
             if(risk.Alert) ocean.Set(1,calm,1);

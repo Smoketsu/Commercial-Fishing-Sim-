@@ -56,6 +56,19 @@ namespace Minnow
             Check(!risk.Spatial && risk.Alert && risk.Until==Danger.Warning,"Drill change");
             Check(System.Runtime.InteropServices.Marshal.SizeOf<Danger>()==24,"Danger layout");
         }
+        // The cloud is drawn far beyond the rain. A crew under it once lay on a flat sea.
+        static void SeaUnderCloud()
+        {
+            var cell=new StormFront(StormFront.PracticeSeed,0);
+            for(float side=0;side<=420;side+=20)           // Metres north of the squall's middle. The cloud covers the sky up to about 450.
+            {
+                var p=cell.Center+V.UnitZ*side;
+                Check(cell.Sea(p)>.4f && cell.Wind(p)>.4f && cell.Wind(p)>=cell.Rain(p),$"Flat sea {side} m from the middle: {cell.Sea(p)}, wind {cell.Wind(p)}");
+            }
+            var far=cell.Center+V.UnitZ*650;               // Clear of the cloud.
+            Check(cell.Sea(far)==0 && cell.Wind(far)==0,"Waves without a cloud");
+            Check(cell.Sea(Harbor.Berth)==0 && cell.Wind(Harbor.Berth)==0,"Waves at the berth");
+        }
         // Bell Bank's squalls once ran along Gull Inlet's path and met a boat only near the quay.
         static void BellBankSqualls()
         {

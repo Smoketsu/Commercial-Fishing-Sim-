@@ -421,7 +421,7 @@ namespace Minnow
             {
                 var cell=snap.Risk.Plan(snap.Fishing.TripSeed);
                 var location=snap.Hull.Origin;
-                ocean.LocalSea(cell.Sea(location),cell.Rain(location)*cell.Exposure(location));
+                ocean.LocalSea(cell.Sea(location),cell.Wind(location));
             }
             if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
             if(older.Epoch!=snap.Epoch || older.RecoveryClock.Active && !snap.RecoveryClock.Active)ocean.Settle();

@@ -62,8 +62,18 @@ namespace Minnow
             float tail=Fade((1.8f-Radius(p+new V(Speed,0,Climb)*27))/1.6f);
             return Power*Max(lead,.52f*tail)*Exposure(p);
         }
-        // The swell to draw and float on: the squall's, or the region's steady wind where that is higher.
-        public float Sea(V p)=>Max(Swell(p),Region.Breeze?.Invoke(p)??0);
+        const float Gust=.5f; // Sea and wind under the cloud but outside the rain, as a share of the squall's own.
+        // How much sea and wind the cloud over p brings, 0 to Gust. The drawn cloud reaches much farther than the rain, and the sea must not lie flat under it.
+        float Under(V p)
+        {
+            if(!Active)return 0;
+            float x=.54f*(p.X-Center.X)/X,z=.325f*(p.Z-Center.Z)/Z; // Place under the cloud, 1 at its edge. The same two numbers as cover in SquallBank.shader.
+            return Gust*Power*Fade((.95f-Sqrt(x*x+z*z))/.3f);
+        }
+        // The swell to draw and float on: the squall's, the one under its cloud, or the region's steady wind, whichever is highest.
+        public float Sea(V p)=>Max(Max(Swell(p),Under(p)*Exposure(p)),Region.Breeze?.Invoke(p)??0);
+        // The wind that raises short waves and whitecaps, 0 to 1.
+        public float Wind(V p)=>Max(Rain(p),Under(p))*Exposure(p);
         public bool Dangerous(V p)=>Active && Radius(p)<=Core && Exposure(p)>.45f;
 
         // Intersection with the moving ellipse under constant ground velocity.

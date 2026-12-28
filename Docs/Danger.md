@@ -66,7 +66,20 @@ How often a boat that lies on a Bell Bank ground from minute 3 to 18 meets it, f
 
 Needle Sound, Ice Strait, White Shelf and The Sounding still use Gull Inlet's path, and some of their far grounds never get a squall. Their grounds do not lie on one line, so a path of their own would take storms away from some grounds.
 
-`dotnet run -c Release --project Tools/Checks -- only BellBankSqualls` checks the net grounds, the warning time and the practice squall. The look over Bell Bank has not been seen in Unity yet.
+`dotnet run -c Release --project Tools/Checks -- only BellBankSqualls` checks the net grounds, the warning time and the practice squall. The look over Bell Bank and the sea under the cloud have not been seen in Unity yet.
+
+### The sea under the cloud
+
+The drawn cloud covers the sky up to about 450 m to either side of the squall's middle. The waves used to answer only within about 250 m, so a crew could lie under a black sky on a flat sea. Middle sound at Bell Bank had over a minute of that on 41% of rough days, and Inside bells on 76%. Now the sea and the wind rise under all of the cloud, in every region. The rain, the big wave, the warning and the light on deck are as before.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `Gust` = 0.5 | `Core/StormFront.cs` | Sea and wind under the cloud but outside the rain, as a share of the squall's own. It gives the middle sea state: a long swell of 0.34 against 0.10 when calm and 1.0 in the rain. |
+| `Under(p)` | `Core/StormFront.cs` | That sea and wind at world point `p`, 0 to `Gust`. Its 0.54 and 0.325 are the cloud's shape in `SquallBank.shader` (`cover`). Change both together. |
+| `Sea(p)` | `Core/StormFront.cs` | Swell to draw and float on, 0 to 1: the highest of the squall's own, `Under` and the region's steady wind. |
+| `Wind(p)` | `Core/StormFront.cs` | Wind that raises short waves and whitecaps, 0 to 1. Until now this was the rain alone. |
+
+The boat floats on the same water that is drawn, so she moves with it. `only SeaUnderCloud` checks it.
 
 ## Somebody who is stuck
 
