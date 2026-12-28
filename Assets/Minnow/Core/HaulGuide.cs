@@ -249,6 +249,8 @@ namespace Minnow
             }
             return Math.Clamp(near*Clear,Tight,Wide);
         }
+        /// <summary>Radius of the ball in a net drawn half metres wide to each side, or 0 when no fish fit into it any more. open: see Open.</summary>
+        public static float Fit(float half,float open)=>half*Clear<Tight?0:MathF.Min(Tight+(Wide-Tight)*open,half*Clear);
         const float Air=.8f;                // Time a leap out of the water takes, seconds.
         /// <summary>How open the net is round the fish: 0 in the pocket alongside, 1 with plenty of room. The farther off, the bigger the fish and their splashes are drawn. room: see Room.</summary>
         public static float Open(float room)=>Math.Clamp((room-Tight)/(Wide-Tight),0,1);
