@@ -125,6 +125,57 @@ namespace Minnow
             yield return new WaitForSecondsRealtime(9);
             Assert.That(pack.gameObject.activeSelf,Is.False,"fins gone");
         }
+        // Takes the harpoon from its rack, drives all three off and hangs it up again.
+        [UnityTest]
+        public IEnumerator HarpoonDrivesTheSharksOff()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            trial.HostNetFishing();
+            yield return new WaitForSecondsRealtime(4);
+            var watch=(Watch)Field("sim").GetValue(trial);
+            void Stand(V feet,float yaw,float pitch) // Puts the player there, looking that way.
+            {
+                var s=watch.Crew[0];s.Board(feet);s.Yaw=yaw;s.Pitch=pitch;watch.Crew[0]=s;
+                Field("yaw").SetValue(trial,yaw);Field("pitch").SetValue(trial,pitch);
+            }
+            void Order(NetOrder order)=>trial.HandleNet(1,order,watch.NetRig.Revision,trial.Latest.Epoch);
+            void Ask(HarpoonAct act,int shark=-1)=>trial.HandleHarpoon(1,act,shark,trial.Latest.Epoch);
+            Assert.That(trial.SharkDrill(),Is.True);
+            Stand(new V(-.78f,0,-4.12f),239,41);
+            yield return new WaitForSecondsRealtime(.3f);
+            Order(NetOrder.Claim);typeof(NetGear).GetProperty("Length").SetValue(watch.NetRig,12f);
+            yield return new WaitForSecondsRealtime(.7f);
+            Order(NetOrder.Release);
+            Assert.That(watch.Threat.Stage,Is.EqualTo(ThreatStage.Warning));
+            Stand(SharkHarpoon.RackFeet,320,5);
+            yield return new WaitForSecondsRealtime(.5f);
+            var harpoon=trial.view.hull.Find("Shark harpoon/Harpoon");
+            Assert.That(harpoon,Is.Not.Null,"on its rack");
+            yield return Picture("HarpoonRack");
+            Ask(HarpoonAct.Take);
+            Assert.That(watch.Threat.Harpooner,Is.EqualTo(1));
+            watch.Threat.Left=50; // Skip to the end of the warning.
+            Stand(new V(-1.2f,0,-2),262,8);
+            yield return new WaitForSecondsRealtime(8);
+            yield return Picture("HarpoonHeld");
+            var hung=trial.view.hull.TransformPoint(SharkHarpoon.Rack.U()); // Its rack, world metres.
+            Assert.That(Vector3.Distance(harpoon.position,hung),Is.GreaterThan(1),"in the hands");
+            for(int i=0;i<3;i++)
+            {
+                Ask(HarpoonAct.Throw,i);
+                Assert.That(watch.Threat.Sharks,Is.EqualTo(2-i),"one fewer");
+                yield return new WaitForSecondsRealtime(.35f);
+                if(i==0)yield return Picture("HarpoonThrown");
+                yield return new WaitForSecondsRealtime(2);
+                if(i==0)yield return Picture("HarpoonLine");
+                yield return new WaitForSecondsRealtime(2.5f);
+            }
+            Assert.That(watch.Threat.Stage,Is.EqualTo(ThreatStage.Over));
+            Assert.That(watch.Threat.Harpooner,Is.EqualTo(0),"back on its rack");
+            yield return new WaitForSecondsRealtime(6);
+            Assert.That(trial.view.hull.Find("Sharks").gameObject.activeSelf,Is.False,"fins gone");
+        }
         // Saves what the player sees. name: file name without its ending.
         static IEnumerator Picture(string name)
         {

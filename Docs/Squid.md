@@ -23,7 +23,7 @@ A night trip in Gull Inlet on Tin Minnow. One player works the lamps that gather
 - **One lamp at a time.** Two switches within 4 seconds, or all of them at once, scare the school down for 10 seconds.
 - **Fewer lamps bring them closer but hold fewer.** They leak away slowly, so the lamp hand gathers them again.
 - **Too fast a haul tears squid off, too slow drops them,** because the jigs have no barbs.
-- **Sharks** may come on a contract that says so. They wind up in the lines, one every 10 seconds. Untangle with 14 pulls, or cut the line or let go of it and wait 15 seconds for a new one. Putting all lamps out sends them away, and scares the squid too.
+- **Sharks** may come on a contract that says so. They wind up in the lines, one every 10 seconds. Untangle with 14 pulls, or cut the line or let go of it and wait 15 seconds for a new one. The [harpoon](Sharks.md#the-harpoon) drives them off one by one. Putting all lamps out sends them away, and scares the squid too.
 - **A squall, a running engine or a moving boat** loses the school.
 
 Ten squid travel together and sell as one, for $37.50, the same as a herring until prices are balanced. Four tens fill a box, and six boxes fill the deck.

@@ -495,6 +495,7 @@ namespace Minnow
             if(squidView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0)){squidView.Dispose();squidView=null;} // Puts the rods back.
             if(tunaView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0)){tunaView.Dispose();tunaView=null;}
             if(sharks!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))sharks.Hide();
+            if(harpoonView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))DropHarpoon();
             if(iceView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))iceView.Hide();
             ShowIceCoast();
             if(launchDrawn && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))HideLaunch();
@@ -624,6 +625,7 @@ namespace Minnow
             ShowTuna();
             ShowGill();
             ShowThreat();
+            ShowHarpoon();
             ShowLine();
             ShowIce(self);
             ShowLaunch();

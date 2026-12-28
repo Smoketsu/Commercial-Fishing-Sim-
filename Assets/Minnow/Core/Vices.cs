@@ -72,7 +72,7 @@ namespace Minnow
         public Dice Dice;
         public int ViceChange {get;private set;}        // Rises when guests need to hear something at once.
 
-        bool Idle(int i)=>i>=0 && Vices.Free(Crew[i],Box.Owner,Line.User,Fishing.Busy(Crew[i].Id));
+        bool Idle(int i)=>i>=0 && Vices.Free(Crew[i],Box.Owner,Line.User,Fishing.Busy(Crew[i].Id) || Harpooning(Crew[i].Id));
         static bool Covers(Payday bank,ulong id,int stake)=>stake==0 || bank!=null && bank.CanWager(id,stake);
         // Two idle people no further apart than range, metres. hull: the boat now.
         bool Together(ulong a,ulong b,float range,Frame hull)

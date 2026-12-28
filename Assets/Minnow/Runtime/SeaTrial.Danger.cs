@@ -162,6 +162,8 @@ namespace Minnow
             var water=latest.Risk.Water;
             if(ThreatNotice(out _)!=null && sharks!=null && sharks.Spot(eyes.transform,out var fin))
                 PinWorld(fin,"Sharks",honey); // fin: just above the one nearest the middle of the view.
+            if(HarpoonKit && Menace.About && Menace.Harpooner==0 && Menace.Flight==0 && HarpoonHands(self))
+                PinWorld(display.Hull.World(SharkHarpoon.Rack).U(),"Harpoon",honey);
             for(int i=0;i<6;i++)
             {
                 var s=latest.At(i);

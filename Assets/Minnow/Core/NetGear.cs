@@ -295,7 +295,7 @@ namespace Minnow
             if(fitted && (lineFitted || squidFitted || tunaFitted || gillFitted))return false;
             NetRig=fitted ? new NetGear{Catching=catching}:null;return true;
         }
-        bool FreeForNet(Sailor s)=>CrewRules.Available(s,Box.Owner,Line.User) && !Fishing.Busy(s.Id) &&
+        bool FreeForNet(Sailor s)=>EmptyHands(s) && !Fishing.Busy(s.Id) &&
             s.Patch==0 && s.Hands==HandPose.Idle;
         public bool NetRequest(ulong id,NetOrder order,int revision)
         {
