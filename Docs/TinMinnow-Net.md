@@ -82,6 +82,36 @@ The ball is never smaller than `Tight`, so it sticks out a little when the botto
 | `Schools` | | Fish in the ring by school, largest first. That is the order in which the net keeps them, and so the order they are drawn in |
 | `squeeze` | | Width of its splashes against a free school's. Its gulls rise as this falls, up to 3 m |
 
+## Fish in the well
+
+When the scoop is tipped, its fish fall out of the bottom from where they hung. They tumble, land on the fish already in the well, slide down toward the outlets and come to rest on their sides or leaning on a wall. A long salmon that sticks out at the top is tipped over, so that it ends up lying from corner to corner. They slide again when some are taken or when the boat rolls by about 5 degrees. The empty scoop hangs there for 0.8 seconds more.
+
+`WellPile` works this out on each screen, only for the picture. Which fish are in the well comes from the host as before, so everyone sees the same fish, though they may lie differently. Fish that miss the well still appear on deck at once.
+
+| Value | Now | Meaning |
+| --- | --- | --- |
+| `Dt` | 0.005 | One step, seconds |
+| `G` | 9.81 | Gravity, m/s². It points the way the boat leans |
+| `Fastest` | 5 | Most a fish moves, m/s |
+| `Rub` | 0.4 | Friction. A slope of 22 degrees makes them slide |
+| `Calm`, `Rest` | 0.02, 0.4 | Slower than this in m/s, for this many seconds, and the pile sleeps. It then costs nothing |
+| `Wake` | 0.09 | Change in the direction of gravity that wakes it |
+| `Rim` | 0.87 | Top of the well above the deck, metres |
+| `Rounds` | 6 | How often each step pushes the fish apart |
+| `Hang` | 1.45 m above the deck | Middle of the scoop's hoop over the well. `sway` moves it to starboard. A tipped load always falls from here, even on a screen that missed the scoop coming over |
+| `Falls` | 0.5 | Time a fish gets to fall in before one that sticks out is tipped over, seconds |
+| `Tilt` | 0.002 | Most that each push tips it, metres |
+| `Longest` | 6 | After this many seconds the pile sleeps even if a fish still wriggles |
+| `Front`, `Back`, `Side` | 0.283, -0.327, 0.34 | Insides of the walls from the middle of the well, metres |
+| `plates` | | The insides of the well: floor, its curl at the back, and four walls |
+| `Nose`, `Tail`, `WasNose`, `WasTail` | | Ends of a fish now and one step ago, deck metres |
+| `Turn` | | How the fish is turned: nose to +X and back to +Y before it |
+| `Thin`, `Tall`, `Rod` | | Half its thickness, half its height from back to belly, and its length without the rounded ends, metres |
+| `Age`, `Out` | | Seconds since a fish left the scoop, and whether it sticks out at the top |
+| `still`, `awake`, `late`, `down` | | Seconds that nothing moved, seconds since the pile was last disturbed, time not stepped yet, and direction of gravity when the pile last moved |
+| `pile`, `well`, `hung` | | In `NetCatchView`: the pile, the fish the host says are in the well, and those seen in the scoop in the last frame, with the place of each from the middle of the hoop and how it was turned |
+| `sway`, `open` | | The scoop's distance from the middle of the well when it was last full, metres, and until when it hangs there empty |
+
 ## How the tip is chosen
 
 `HaulGuide.Step` picks the line from the catch and `NetSight`, which holds what else the screen knows. The tip itself needs nothing extra from the network. Ghosts, players whose hands are busy with other work and guests who have lost the link get no tip.
@@ -136,6 +166,7 @@ Not tested yet:
 - [ ] How the scoop, fish, well and boxes look from the deck and the helm.
 - [ ] Whether ringing a school by hand feels fair now. Nate found it too hard on 27 December 2026, and could not tell whether there were fish in the net. The fish count, the gathering school and the 14 m hook came after that, and have only been tried with simulated players.
 - [ ] How the fish in the net, their gulls and their splashes look while the net closes and comes in. Only their places and number were checked, outside Unity.
+- [ ] How the fish look as they fall into the well and lie there. Their movement was only checked outside Unity.
 - [ ] The net rig practice, longline practice and an older company save still work.
 - [ ] Rods 2 and 3 are gone while the net is aboard and come back afterwards.
 
@@ -160,6 +191,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `Core/NetHaul.cs` | Host: which fish are caught, and each one's way to a box |
 | `Core/HaulGuide.cs` | What guests receive (`HaulState`, at most 1,041 bytes), and the prompts made from it |
 | `Core/Grounds.cs` | `HerringGround`: the nine herring grounds |
+| `Core/WellPile.cs` | How the fish in the well fall and lie |
 | `Core/NetDrill.cs` | Scripted skipper (`Return`) and deckhand (`NetCrew`) for tests |
 | `Runtime/SeaTrial.NetHaul.cs` | Keys, messages, weights, readout and sound |
 | `Runtime/NetCatchView.cs` | Fish, scoop and boxes |
