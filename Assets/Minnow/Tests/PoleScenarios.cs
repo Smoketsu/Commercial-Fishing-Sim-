@@ -344,6 +344,25 @@ namespace Minnow
             Check(Low() && ship.Trawl.Loose.Count==1,"below, with a fish overhead");
             b.Until(()=>ship.Trawl.Loose.Count==0,3000,"the fish overhead");
         });
+        // Somebody fishes with a pole while the hold fills up. The deckhand throws bait until the last box is full, then puts the catch away.
+        static void SoloPolesFull()=>OnNoio(()=>
+        {
+            var b=new HandBoat();var w=b.W;b.Run();var ship=w.Ship;var p=ship.Plant;var rig=p.Poles;
+            int school=Array.FindIndex(w.Grounds.Groups,g=>g.Species==PoleRig.Skipjack),dropped=0; // dropped: fish put on deck so far.
+            // Drops fish into the hatch until there have been n.
+            void Fish(int n){for(;dropped<n;dropped++)ship.Trawl.Swing(school,dropped%32,new System.Numerics.Vector2(0,(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2),default,0,0);}
+            void Stay(Func<bool> done,int limit,string what){for(int t=0;t<limit && !done();t++){b.Hull=HandBoat.Still(w.Grounds.Groups[school].Center+V.UnitX*8);b.Run();}Check(done(),what+": "+b.Log.Tail);} // Beside the school.
+            b.Hull=HandBoat.Still(w.Grounds.Groups[school].Center+V.UnitX*8);rig.Fill(PoleRig.Tank);
+            w.Crew[0].Board(new V(PoleRig.Rail[1].X,0,PoleRig.Rail[1].Y-HeronHull.Mid));b.Run();
+            Check(w.ShipRequest(1,1000000,Chore.TakePole,false,b.Hull),"takes a pole");
+            Fish(HeronShip.MaxBoxes*HeronShip.PerBox-1);
+            Stay(()=>ship.Full && ship.Trawl.Loose.Count==0,500,"twelve boxes begun");
+            int thrown=rig.Throws;Stay(()=>rig.Throws>thrown,3000,"bait for the last place");
+            Fish(dropped+1);Stay(()=>ship.PoleRoom(school)==0,500,"the last place is taken");
+            thrown=rig.Throws;Stay(()=>b.Hand.Doing=="The hold is full",40000,"the catch is put away");
+            Check(rig.Throws==thrown && rig.Bait>0 && rig.School==school && rig.Held(0)>=0,$"{rig.Throws-thrown} scoops thrown with a full hold");
+            Check(p.Count.Sum()==HeronShip.MaxBoxes && !p.Shut.Contains(false),"twelve boxes behind shut gates, got "+p.Count.Sum());
+        });
         // A damaged packet is refused.
         static void PoleWire()
         {

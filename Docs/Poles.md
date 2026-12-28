@@ -24,7 +24,7 @@ The main job of [Noio Bay](Noio-Bay.md): skipjack, swung aboard one by one with 
 - **A squall** hits outside the reef with full force. The lagoon is [sheltered](Noio-Bay.md), so run in and wait.
 - **The bait needs moving water.** Without deck power for a minute, half of it dies.
 - **The trawl** stays ashore, because it takes neither skipjack nor the bait.
-- **The deckhand** nets the bait, throws it and runs the spray while you hold a pole, and puts the catch away afterwards. So one player can fish too.
+- **The deckhand** nets the bait, throws it and runs the spray while you hold a pole, and puts the catch away afterwards. Once the hold takes no more of that school, it stops throwing bait and puts the catch away at once. So one player can fish too.
 - **Skipjack keeps as long as other fish**, and sells for $37.50, the same as a herring until prices are balanced.
 
 In a check with scripted players, three poles land 45 fish in 83 seconds of feeding, which is a full hold. One pole gets 11 from a school. Real players will be slower.
@@ -67,6 +67,8 @@ The game squeezes this a lot. A real boat baits at night or at dawn, fishes for 
 | `Hits` | | People knocked down by a fish |
 | `thrown`, `eaten`, `down` | | Tick of the last scoop. For each school, ticks it has fed and the tick at which it comes up again |
 | `Here` | | The boat is in Noio Bay, the only region with poles |
+| `Flying` | | Fish in the air now. They have their place in the hold already |
+| `HeronShip.PoleRoom(school)` | | How many more fish of a school the hold takes: whole free boxes, and the places left in that school's open box |
 | `Drop(pole, landed)` | | Where a fish lands and the way it lies. Host and guests work out the same place |
 | `Write`, `Read` | 26 bytes | Its part of the ship packet. Sent in Noio Bay only, behind a bit in byte 7 |
 | `Hint`, `Line` | | The prompt at a pole or the well, and the line on the panel |
@@ -110,6 +112,7 @@ The model is the game's bluefin at 60 cm, a close relative of nearly the same sh
 | `CareerNoio` | A company with the bay open plays until it has cleared a skipjack contract there |
 | `SoloUnstuck` | The deckhand gets on with a crate in its arms and no power, with a crate at the foot of a ladder, on its way up and down, and with a fish on the deck above it |
 | `SoloPoles` | One player with the deckhand fills the tank, fishes and books the catch. The deckhand comes up from the hold to throw bait at each new school |
+| `SoloPolesFull` | The hold fills up while somebody holds a pole. The deckhand throws bait for the last place, then none, and stows all twelve boxes |
 
 `dotnet run -c Release --project Tools/Checks -- only Pole` runs those that start with that word.
 

@@ -52,7 +52,7 @@ namespace Minnow
                 if(p.Locked)Do(ref cmd,Spot(.6f,8.67f),Chore.Unlock);else jammed=false;
                 return;
             }
-            if(!box && Bait(ref cmd,p))return;
+            if(!box && Bait(ref cmd,ship))return;
             if(low)
             {
                 Doing="Stowing boxes";
@@ -91,11 +91,11 @@ namespace Minnow
             if(p.Cut>0){Do(ref cmd,Spot(-1.3f,8.17f),Chore.Pack);return;}
             Winch(ref cmd,ship);
         }
-        // Throws bait and runs the spray while somebody fishes with a pole. False when nobody does, or there is nothing to throw it to.
-        bool Bait(ref Command cmd,Minnow.Heron.HeronWatch p)
+        // Throws bait and runs the spray while somebody fishes with a pole. False when nobody does, there is nothing to throw it to, or the hold takes no more of that school.
+        bool Bait(ref Command cmd,HeronShip ship)
         {
-            var rig=p.Poles;
-            if(rig==null || rig.School==0 || rig.Bait==0 || !Array.Exists(rig.Poles,x=>x.Seat>=0))return false;
+            var p=ship.Plant;var rig=p.Poles;
+            if(rig==null || rig.School==0 || rig.Bait==0 || !Array.Exists(rig.Poles,x=>x.Seat>=0) || ship.PoleRoom(rig.School)<=rig.Flying)return false;
             if(Self.Pos.Y<-1 && Shutting(ref cmd,p))return true; // Below, it shuts the open rack before it goes up.
             Doing="Throwing bait";
             var at=Spot(PoleRig.Well.X,PoleRig.Well.Y);
