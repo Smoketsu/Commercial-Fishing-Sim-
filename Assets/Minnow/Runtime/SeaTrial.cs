@@ -580,8 +580,9 @@ namespace Minnow
             BodyFrame();
             RefreshGauges();
             ShowTable(self);
-            if(!net.IsServer || latest.Epoch==epoch)CameraPose(self,display.Hull); // Not for the one frame that still shows the old trip: it would turn the new view by the old heading.
-            EyeMotion(self);
+            bool placed=!net.IsServer || latest.Epoch==epoch; // The camera is placed in this frame. Not for the one frame that still shows the old trip: it would turn the new view by the old heading.
+            if(placed)CameraPose(self,display.Hull);
+            EyeMotion(self,placed);
             ocean.Dive(Danger.Wet(self.Mode));
             Tipsy(self);
             DressCrew();
