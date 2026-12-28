@@ -366,6 +366,20 @@ namespace Minnow
             }
             Check(first==NetBall.Wide && room==NetBall.Tight,$"the ball shrinks with the net, {first} to {room} m");
 
+            // Even a small catch keeps the water white, and mostly has a fish in the air.
+            foreach(float open in new[]{0f,1f})
+            {
+                int still=0,none=0;         // Moments without any white water, and without a fish in the air.
+                for(int n=0;n<1000;n++)
+                {
+                    var leaps=Enumerable.Range(0,4).Select(i=>NetBall.Leap(i,n*.06f,open)).ToArray();
+                    foreach(var leap in leaps)Check(leap.Height>=-.02f && leap.Height<1.1f && leap.Splash>=0,$"a leap goes {leap.Height:F2} m high");
+                    if(leaps.All(leap=>leap.Splash>1))still++;
+                    if(leaps.All(leap=>leap.Height<=0))none++;
+                }
+                Check(still<20 && none<250,$"four fish leave the water still {still} and stay in it {none} times of 1000");
+            }
+
             // Rings a crew could also make: long and narrow, and dented on one side.
             var narrow=Enumerable.Range(0,16).Select(i=>new V(i<8?-10.5f+3*i:10.5f-3*(i-8),0,i<8?-1.5f:1.5f)).ToArray();
             var dented=Enumerable.Range(0,36).Select(i=>new V(MathF.Sin(i*MathF.PI/18),0,MathF.Cos(i*MathF.PI/18))*(i<5?2+i:9)).ToArray();
@@ -436,6 +450,14 @@ namespace Minnow
                         }
                         Check(least>=10,$"a turn begun {beside} m from the fish in {region} holds {least}");
                     }
+                }
+                // The engine does not scare the fish out from under the ring while the skipper hurries back to the marker.
+                foreach(var region in new[]{RegionId.GullInlet,RegionId.BellBank,RegionId.IceStrait})
+                {
+                    Region.Use(region);
+                    var b=new NetBoat(1){Rough=true};
+                    Check(b.Order(NetOrder.Claim),"take winch");b.Pull=true;b.Until(()=>b.Rig.Length>90,5000,"net out");
+                    Check(b.Kit.Netted>=10,$"after a hurried turn the ring in {region} holds {b.Kit.Netted}");
                 }
                 // Bell Bank's mackerel have a course of their own instead of a place they keep to.
                 Region.Use(RegionId.BellBank);

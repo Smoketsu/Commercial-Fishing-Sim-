@@ -249,11 +249,27 @@ namespace Minnow
             }
             return Math.Clamp(near*Clear,Tight,Wide);
         }
-        /// <summary>Place of fish i from the middle of the net at the water, metres. turn: its way round the ball, degrees. room: see Room.</summary>
+        const float Air=.8f;                // Time a leap out of the water takes, seconds.
+        /// <summary>How open the net is round the fish: 0 in the pocket alongside, 1 with plenty of room. The farther off, the bigger the fish and their splashes are drawn. room: see Room.</summary>
+        public static float Open(float room)=>Math.Clamp((room-Tight)/(Wide-Tight),0,1);
+        /// <summary>
+        /// Penned fish mill about with their backs out of the water and leap in turn, about every two seconds each. That is what a crew sees of them from the deck.
+        /// i: the fish. time: seconds. open: see Open. Returns the height of its middle above the water in metres, how far its nose points up in degrees,
+        /// and the seconds since it last broke the surface, on its way out or back in.
+        /// </summary>
+        public static (float Height,float Nose,float Splash) Leap(int i,float time,float open)
+        {
+            float every=1.7f+.4f*(i%3),t=time+i*.83f; // Seconds from one leap to the next, and its own clock.
+            t=MathF.Max(0,t-every*MathF.Floor(t/every)); // Seconds since it left the water. Rounding can take it just below 0.
+            if(t>=Air)return (-.01f,0,t-Air);
+            float u=t/Air;                  // Share of the leap that is done.
+            return (-.01f+4*(.34f+.66f*open)*u*(1-u),55-110*u,t);
+        }
+        /// <summary>Place of fish i from the middle of the net, level, metres. turn: its way round the ball, degrees. room: see Room.</summary>
         public static V Place(int i,float turn,float room)
         {
             float a=turn*MathF.PI/180,wide=room/Tight; // The angle in radians, and the ball's size against the tight one.
-            return new V(MathF.Sin(a)*(.25f+.09f*(i%5)),-.12f-.07f*(i%3),MathF.Cos(a)*(.25f+.09f*(i%5)))*wide;
+            return new V(MathF.Sin(a),0,MathF.Cos(a))*((.25f+.09f*(i%5))*wide);
         }
     }
 
