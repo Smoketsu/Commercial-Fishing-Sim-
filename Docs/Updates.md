@@ -2,7 +2,7 @@
 
 The game looks for a newer version when it opens. If there is one, a box on the main menu offers it. The player presses **Download**, can play meanwhile, and then presses **Restart to update**. Only the parts of the game that changed are downloaded.
 
-**Status:** tried on 28 December 2026 with two throwaway builds on one PC, served from that PC. Seven updates, five of them disturbed on purpose, all ended in a complete game. No version has been published yet, and a download from GitHub by the game has not been tried. See [Check in Unity](#check-in-unity).
+**Status:** tried on 28 December 2026 with two throwaway builds on one PC, served from that PC. Seven updates, six of them disturbed on purpose, all ended in a complete game. No version has been published yet, and a download from GitHub by the game has not been tried. See [Check in Unity](#check-in-unity).
 
 Only a build made with a version number updates itself. Every other build, such as one for tests, never looks and never shows the box.
 
