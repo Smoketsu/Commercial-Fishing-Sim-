@@ -418,9 +418,11 @@ namespace Minnow
                         {
                             var mark=new FishMark(FishMark.Roll(group,4*load+i),100);well.Add((kind,mark));
                             // Hanging nose down in the scoop as NetCatchView draws a long fish, at the worst steady swing.
-                            scoop.Add((kind,mark,NetHaul.Well+new V(.05f*(i%2)-.2f,.35f+.05f*i,0),Quaternion.CreateFromYawPitchRoll(95*i*MathF.PI/180,0,-72*MathF.PI/180)));
+                            scoop.Add((kind,mark,new V(.05f*(i%2),.05f*i-.25f,0),Quaternion.CreateFromYawPitchRoll(95*i*MathF.PI/180,0,-72*MathF.PI/180)));
                         }
-                        fast.Hold(well,scoop);slow.Hold(well,scoop);
+                        Check(fast.Hold(well,scoop,-.2f) && slow.Hold(well,scoop,-.2f),"a tipped load falls from the scoop");
+                        for(int i=0;i<NetHaul.ScoopFish;i++) // The place in the scoop is all that counts, not where a screen with lost updates last drew it.
+                            Check(V.Distance(fast[4*load+i].Middle,WellPile.Hang(-.2f)+scoop[i].Item3)<.01f,$"{kind} {i} starts to fall over the well");
                         float high=fast[4*load+3].Middle.Y;
                         fast.Move(-V.UnitY,1/144f);
                         for(int i=0;i<NetHaul.ScoopFish;i++)
@@ -429,12 +431,11 @@ namespace Minnow
                         for(int n=0;n<250 && !slow.Asleep;n++)slow.Move(-V.UnitY,.04f);
                         Check(fast[4*load+3].Middle.Y<high-.2f,"the fish fall");Rests(fast);Rests(slow);
                     }
-                    well.RemoveRange(0,3);fast.Hold(well,nobody);Check(!fast.Asleep && fast.Count==5,"the rest slide when some are taken");
+                    well.RemoveRange(0,3);Check(!fast.Hold(well,nobody,0),"nothing falls when some are taken");Check(!fast.Asleep && fast.Count==5,"the rest slide when some are taken");
                     for(int n=0;n<1000 && !fast.Asleep;n++)fast.Move(-V.UnitY,.02f);
                     Rests(fast);
                     fast.Move(V.Normalize(new V(.5f,-1,0)),.02f);Check(!fast.Asleep,"they slide when the boat rolls");
-                    var astray=new WellPile();astray.Hold(well,well.Select(f=>(f.Kind,f.Mark,NetHaul.Well+new V(-1.2f,-.75f,-1),Quaternion.Identity)).ToArray());Rests(astray,false); // As if the scoop still hung at the water.
-                    var late=new WellPile();late.Hold(well,nobody);Rests(late,false); // Somebody joins later.
+                    var late=new WellPile();late.Hold(well,nobody,0);Rests(late,false); // Somebody joins later.
 
                     void Rests(WellPile p,bool asleep=true)
                     {

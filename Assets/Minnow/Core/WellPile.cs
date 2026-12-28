@@ -20,7 +20,6 @@ namespace Minnow
         const float Wake=.09f;              // Change in the direction of gravity that wakes it, about 5 degrees of roll.
         const float Rim=.87f;               // Top of the well, metres.
         const int Rounds=6;                 // How often each step pushes everything apart.
-        const float Near=1;                 // Farthest to one side of the well that a scoop can hang when it is tipped, metres.
         const float Falls=.5f;              // Time a fish gets to fall in before one that sticks out is tipped over, seconds.
         const float Tilt=.002f;             // Most that each push tips it, metres.
         const float Longest=6;              // After this many seconds the pile sleeps even if a fish still wriggles.
@@ -60,9 +59,13 @@ namespace Minnow
         float late;                         // Time not stepped yet, seconds.
         V down;                             // Direction of gravity when the pile last moved.
 
-        // Makes the pile hold just these fish. now: kind and mark of each. from: how each fish of the emptied scoop hung, its middle and Turn, so that it falls from there.
-        // A fish found in neither, as when a player joins, is laid in at rest. So is one that hung nowhere near the well.
-        public void Hold(IReadOnlyList<(MarketFish Kind,FishMark Mark)> now,IReadOnlyList<(MarketFish Kind,FishMark Mark,V Middle,Q Turn)> from)
+        // Middle of the scoop's hoop when it hangs over the well. sway: how far to starboard it has swung, metres.
+        public static V Hang(float sway)=>new V(NetHaul.Well.X+sway,1.45f,NetHaul.Well.Z);
+
+        // Makes the pile hold just these fish. now: kind and mark of each. from: how each fish lay in the emptied scoop, its middle from Hang and its Turn. sway: as in Hang.
+        // The fish always fall from over the well, even if this screen last drew the scoop on its way up because updates were lost.
+        // A fish found in neither list, as when a player joins, is laid in at rest. Returns whether any fell from the scoop.
+        public bool Hold(IReadOnlyList<(MarketFish Kind,FishMark Mark)> now,IReadOnlyList<(MarketFish Kind,FishMark Mark,V Middle,Q Turn)> from,float sway)
         {
             int keep=0;                     // Fish of the pile that are still in the well. They move to the front of it.
             Span<bool> known=stackalloc bool[now.Count],used=stackalloc bool[from.Count]; // Fish of now that are in the pile, and fish of from that have fallen.
@@ -70,7 +73,7 @@ namespace Minnow
             for(int i=0;i<Count;i++)
                 for(int k=0;k<now.Count;k++)
                     if(!known[k] && pile[i].Is(now[k].Kind,now[k].Mark)){known[k]=true;var f=pile[i];f.Mark=now[k].Mark;pile[keep++]=f;break;}
-            bool settle=false;              // Some fish did not come from the scoop.
+            bool settle=false,fell=false;   // Some fish did not come from the scoop, and some did.
             if(keep<Count)still=awake=0;
             Count=keep;
             for(int k=0;k<now.Count && Count<pile.Length;k++)
@@ -81,9 +84,9 @@ namespace Minnow
                     // The models' own thickness, as in NetCatchView.Put.
                     Thin=(now[k].Kind==MarketFish.Herring?.013f:now[k].Kind==MarketFish.Salmon?.045f:.0235f)*now[k].Mark.Scale};
                 f.Rod=length-2*f.Thin;
-                int n=0;while(n<from.Count && (used[n] || from[n].Kind!=f.Kind || from[n].Mark.Size!=f.Mark.Size || Fishery.Flat(from[n].Middle-NetHaul.Well).Length()>Near))n++; // Its place in from.
+                int n=0;while(n<from.Count && (used[n] || from[n].Kind!=f.Kind || from[n].Mark.Size!=f.Mark.Size))n++; // Its place in from.
                 V middle,way;               // Its middle, and the direction of its nose.
-                if(n<from.Count){used[n]=true;middle=from[n].Middle;f.Turn=from[n].Turn;way=V.Transform(V.UnitX,f.Turn);}
+                if(n<from.Count){used[n]=fell=true;middle=Hang(sway)+from[n].Middle;f.Turn=from[n].Turn;way=V.Transform(V.UnitX,f.Turn);}
                 else{settle=true;middle=NetHaul.Well+V.UnitY*(.1f*Count);way=new V(Sin(Count*2.4f),0,Cos(Count*2.4f));}
                 f.Nose=middle+way*(f.Rod/2);f.Tail=middle-way*(f.Rod/2);
                 // The bag opens under them, so they leave it a little apart and turning.
@@ -92,6 +95,7 @@ namespace Minnow
                 pile[Count++]=f;still=awake=0;
             }
             if(settle)for(int n=0;n<400;n++)Step(-V.UnitY);
+            return fell;
         }
         // pull: direction of gravity in deck axes. dt: seconds since the last frame.
         public void Move(V pull,float dt)

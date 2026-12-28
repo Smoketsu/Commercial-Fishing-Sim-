@@ -93,7 +93,7 @@ When the scoop is tipped, its fish fall out of the bottom from where they hung. 
 | `Wake` | 0.09 | Change in the direction of gravity that wakes it |
 | `Rim` | 0.87 | Top of the well above the deck, metres |
 | `Rounds` | 6 | How often each step pushes the fish apart |
-| `Near` | 1 | Farthest to one side of the well that a scoop can hang when it is tipped, metres. Fish that hung farther off are laid in at rest |
+| `Hang` | 1.45 m above the deck | Middle of the scoop's hoop over the well. `sway` moves it to starboard. A tipped load always falls from here, even on a screen that missed the scoop coming over |
 | `Falls` | 0.5 | Time a fish gets to fall in before one that sticks out is tipped over, seconds |
 | `Tilt` | 0.002 | Most that each push tips it, metres |
 | `Longest` | 6 | After this many seconds the pile sleeps even if a fish still wriggles |
@@ -104,7 +104,7 @@ When the scoop is tipped, its fish fall out of the bottom from where they hung. 
 | `Thin`, `Tall`, `Rod` | | Half its thickness, half its height from back to belly, and its length without the rounded ends, metres |
 | `Age`, `Out` | | Seconds since a fish left the scoop, and whether it sticks out at the top |
 | `still`, `awake`, `late`, `down` | | Seconds that nothing moved, seconds since the pile was last disturbed, time not stepped yet, and direction of gravity when the pile last moved |
-| `pile`, `well`, `hung` | | In `NetCatchView`: the pile, the fish the host says are in the well, and those seen in the scoop in the last frame, with how each was turned |
+| `pile`, `well`, `hung` | | In `NetCatchView`: the pile, the fish the host says are in the well, and those seen in the scoop in the last frame, with the place of each from the middle of the hoop and how it was turned |
 | `sway`, `open` | | The scoop's distance from the middle of the well when it was last full, metres, and until when it hangs there empty |
 
 ## How the tip is chosen

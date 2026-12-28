@@ -23,7 +23,7 @@ namespace Minnow
         float open;                         // Until this time the emptied scoop still hangs over the well, seconds.
         readonly WellPile pile=new WellPile(); // The fish in the well.
         readonly List<(MarketFish Kind,FishMark Mark)> well=new List<(MarketFish,FishMark)>(); // The fish the host says are in it.
-        readonly List<(MarketFish Kind,FishMark Mark,System.Numerics.Vector3 Middle,System.Numerics.Quaternion Turn)> hung=new List<(MarketFish,FishMark,System.Numerics.Vector3,System.Numerics.Quaternion)>(); // The fish seen in the scoop in the last frame: where the middle of each was and how it was turned, on deck.
+        readonly List<(MarketFish Kind,FishMark Mark,System.Numerics.Vector3 Middle,System.Numerics.Quaternion Turn)> hung=new List<(MarketFish,FishMark,System.Numerics.Vector3,System.Numerics.Quaternion)>(); // The fish seen in the scoop in the last frame: the middle of each from the middle of the hoop, metres, and how it was turned. Deck axes.
         const float Ring=.35f;               // Top of the scoop's lifting ring above its hoop, metres.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         static readonly Vector3 Tip=new Vector3(-1.78f,2.05f,-3.49f);    // Bottom of the davit's hook, deck metres.
@@ -106,7 +106,8 @@ namespace Minnow
             // Fish in the well tumble in from the scoop and come to rest on each other. See WellPile.
             well.Clear();
             for(int i=0;i<s.InWell;i++)well.Add((i<s.Herring?MarketFish.Herring:drawn,s.Mark(Berth.Well,i)));
-            pile.Hold(well,hung); // Before the scoop is drawn below, because the next load may already be in it.
+            // Before the scoop is drawn below, because the next load may already be in it. A scoop that was tipped hangs over the well, wherever it was last drawn.
+            if(pile.Hold(well,hung,sway) && s.Scoop==0){lift=NetHaul.LiftTicks;open=Time.time+.8f;}
             pile.Move(hull.InverseTransformDirection(Vector3.down).N(),Time.deltaTime);
             for(int i=0;i<pile.Count;i++)
                 Put(pile[i].Kind,pile[i].Mark,hull.TransformPoint(pile[i].Middle.U()),hull.rotation*pile[i].Turn.U());
@@ -124,7 +125,7 @@ namespace Minnow
             else
             {
                 float u=lift/NetHaul.LiftTicks,up=Mathf.SmoothStep(0,1,u*1.6f),over=Mathf.SmoothStep(0,1,u*1.8f-.8f); // Shares of the climb and the swing.
-                var hang=new Vector3(NetHaul.Well.X+sway,1.45f,NetHaul.Well.Z);        // Place over the well.
+                var hang=WellPile.Hang(sway).U(); // Place over the well.
                 scoop.localPosition=new Vector3(Mathf.Lerp(Dip.x,hang.x,over),Mathf.Lerp(Dip.y,hang.y,up),Mathf.Lerp(Dip.z,hang.z,over));
                 Vector3 line=Tip-scoop.localPosition-Y*Ring; // From the scoop's ring to the davit's hook.
                 fall.localPosition=Tip-line*.5f;fall.localRotation=Quaternion.FromToRotation(Y,line);
@@ -137,7 +138,7 @@ namespace Minnow
                     var at=new Vector3(.05f*(i%2)-.02f,stands?-.4f+length*.47f:-.33f+.055f*i,.06f*(i%3)-.05f); // Its middle, from the middle of the hoop.
                     var way=stands?Quaternion.Euler(0,95*i,-72):Quaternion.Euler(20*i,75*i,40);
                     Put(kind,mark,scoop.TransformPoint(at),scoop.rotation*way);
-                    hung.Add((kind,mark,(scoop.localPosition+at).N(),new System.Numerics.Quaternion(way.x,way.y,way.z,way.w)));
+                    hung.Add((kind,mark,at.N(),new System.Numerics.Quaternion(way.x,way.y,way.z,way.w)));
                 }
             }
             for(int i=0;i<s.OnDeck.Count;i++)
