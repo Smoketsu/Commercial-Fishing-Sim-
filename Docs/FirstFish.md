@@ -82,6 +82,28 @@ Regenerate **Minnow → 1 Generate and open Sea Trial** if you have a previous 0
 - `Core/Feeding.cs` stores millimetre offsets, alarm and density loss per school. The host rechecks the feeding radius until the dip. A landing affects the original school even if the holder changed. Three school records add 24 bytes including alignment. The bite plan shares the existing reel flag byte. Protocol 10 distinguishes the new actions and phases.
 - `Core/FeedingMotion.cs` derives visual members from the clock and school state. Up to 24 fish (`Members`) in each of the three groups share meshes. Only surface leaders render beyond 36 m and swimmers cull at 65 m. There are no per-member RPCs, colliders or persistent population records. The fish and birds can overlap, and the displayed visitor can disappear if a school moves out of range. Only a few surface leaders and active splash points receive extra visual water projections. Inspect their cost in HDRP.
 
+### How the rod shows the pull
+
+The rod, the view and the reel sound follow one number, `RailPlayback.Tug`: how hard the fish pulls right now, from 0 to 1. It is worked out on each PC from what the host already sends, so every player sees the same jerks and nothing about the fight, its difficulty or the network messages changes.
+
+A running fish jerks the rod about four times a second, and the first jerk is the hardest. Two light taps come just before a run, and a light nod every 0.6 s at other times. A loose line passes no pull on.
+
+An eased reel gives a running fish more line than it takes. The game counts that as slack, so until now the rod went straight and the reel ticked slowly in the middle of a run, for a player who did what the hint says. Now the first 0.9 m of it look and sound tight during a run. The tension gauge, the fight and the **SLACK** hint still use the real slack.
+
+| Value | Now | Meaning |
+| --- | --- | --- |
+| `RunBeat`, `TapBeat`, `NodBeat` in `FishMove` | 13, 10, 31 | Ticks between two jerks in a run, just before one, and the rest of the time, 50 a second |
+| `since`, `beat`, `t` in `FishMove.Tug` | | Ticks since this kind of jerks began, ticks between two of them, and seconds since the last one began |
+| `jerk` in `FishMove.Tug` | 0 to 1 | Shape of one jerk: up in 0.06 s, mostly gone 0.25 s later |
+| `hit` in `FishMove.Tug` | 1, then 0.7 and 0.9 in turn | How hard each jerk of a run is |
+| 0.3 and 0.7 in `FishMove.Tug` | | Steady pull during a run, and the share the jerks add |
+| 0.35 and 0.22 in `FishMove.Tug` | | Strength of a tap before a run, and of a nod |
+| `RunSlack` in `RailPlayback` | 0.9 m | Loose line that still looks and sounds tight during a run |
+| `Slack` in `RailPlayback` | metres | Loose line as shown and heard. `Rod.Slack` is the real one |
+| `tug` in `RodMotion` | 0 to 1 | At 1 it takes the rod down 13°, bends it 12° more and draws the hands 4 cm toward the fish |
+| `FightFraming.Dip` | 1.6° | The farthest a pull dips the view. Off when **Zoom and tug the view while fishing** is off in the settings |
+| Reel sound in `ReelSound` | 0.1 to 0.04 s | Time between two clicks while line runs out: shorter and louder in a jerk |
+
 ### Reproduce the previews
 
 Use .NET 8 in the repo root. The optional animation uses Blender 4.3, Python 3 and FFmpeg with libass. Use an empty scratch directory for outputs. Change the example paths to match your machine.
@@ -128,7 +150,7 @@ The portable checks include bending under load, all 12 rail and bait combination
 | Rod pose | Try FOV 55, 78 and 105. Cast at the shortest and longest range, crouch, turn, then reel and ease. Record clipping, line continuity, finger contact and whether the float remains visible against foam |
 | Feeding signs | Observe both initial schools, then throttle up near one and idle again. Check that gulls and surface breaks match feeding activity. Confirm the outer school stays hidden until the first landing. Profile projected water samples and draw calls |
 | Bite timing | Compare both baits, deliberately miss a tap, then cast again. Transfer a waiting rod. Both screens should show the same full dip and only the new holder can hook it. Check that bait and leader disappear on cancel, strike, reset and disconnect |
-| Resistance | Compare following the indicated direction with turning across it. Ease for one second. Verify a loose curve, softer reel and falling tension. Try following the fish with the helm, then steering away |
+| Resistance | Compare following the indicated direction with turning across it. Ease for one second. Verify that the rod jerks while the fish runs, then a loose curve, softer reel and falling tension. Try following the fish with the helm, then steering away |
 | Surface | Check the wrist and line against the gunwale. Watch the mouth pass through the surface. Rings should remain near impact while the wake moves. Deep runs should stop emitting spray. Check visibility in clear, swell and storm presets |
 | Late join | Join during each of cast, surge and alongside. Check that the cast does not restart, the correct hand has the crank and the next deposit adds exactly one fish. Park, cut and use F8 while watching both screens |
 | First trip | Spawn-to-deposit wall time, time to stow, confusing prompts, float visibility in all three seas, rod bend and reel audio |

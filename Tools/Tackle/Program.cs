@@ -183,7 +183,7 @@ for(int i=feeding ? -72:0;i<480;i++)
     {
         var target=Relative(r.Point)+V.UnitY*(r.Depth*.76f);
         focus.Step(V.Transform(target,Q.Inverse(eye)),r.Phase==RodPhase.Fighting,1/24f);
-        eye*=focus.Rotation;
+        eye*=focus.Rotation*FightFraming.Dip(view.Tug);
         field=focus.VerticalFov(78);
         FightFraming.Rig(m,field,16f/9,r.Phase==RodPhase.Fighting,out grip,out aim);
     }
@@ -206,7 +206,7 @@ for(int i=feeding ? -72:0;i<480;i++)
     frames.Add(new System.Collections.Generic.Dictionary<string,object>{
         ["badge"]=new[]{dial.BadgeRight*540/850,dial.BadgeY*540/850},
         ["hybrid"]=hybrid,["label"]=guide.Label,["turn"]=guide.Turn,["mark"]=view.OwnerMark,
-        ["warning"]=r.Warning,["drag"]=view.Drag,["t"]=t,["phase"]=r.Phase.ToString(),["age"]=view.Age,["eye"]=Rot(eye),
+        ["warning"]=r.Warning,["drag"]=view.Drag,["tug"]=view.Tug,["loose"]=view.Slack,["t"]=t,["phase"]=r.Phase.ToString(),["age"]=view.Age,["eye"]=Rot(eye),
         ["fov"]=field,["grip"]=Vec(grip),["aim"]=Rot(aim),["left"]=Vec(m.Left),
         ["crank"]=Rot(m.Crank),["rotor"]=Rot(hybrid ? m.Rotor*Q.CreateFromAxisAngle(V.UnitZ,drag):m.Rotor),["rear"]=Rot(m.Rear),["fin"]=Rot(m.Fin),["tip"]=Vec(tip),
         ["joints"]=Enumerable.Range(0,RodMotion.Sections).Select(j=>Rot(m.Joint(j))).ToArray(),

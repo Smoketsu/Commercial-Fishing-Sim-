@@ -14,6 +14,9 @@ namespace Minnow
         public float VerticalFov(float setting)=>setting-zoom*Min(16,Max(0,setting-55));
         public Q Rotation=>Q.CreateFromYawPitchRoll(yaw*Rad,pitch*Rad,0);
 
+        // How far a pull of the fish takes the view down. tug: see RailPlayback.Tug. 1.6: the most, in degrees.
+        public static Q Dip(float tug)=>Q.CreateFromAxisAngle(V.UnitX,1.6f*tug*Rad);
+
         // The surface disturbance is visible through a dive. Aim partway down
         // the leader, avoiding a hard lock on the moving mouth under a wave.
         public void Step(V localTarget,bool active,float dt)

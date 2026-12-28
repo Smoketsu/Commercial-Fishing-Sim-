@@ -19,7 +19,13 @@ namespace Minnow
         public bool OwnerMark { get; private set; }
         public float Drag { get; private set; }
         float height;
+        // Loose line as shown and heard, metres. An eased reel gives a running fish more line than it takes, but that fish is still
+        // pulling. So in a run the first RunSlack metres count as tight. The on-screen hint also waits longer in a run, see FightGuide.
+        const float RunSlack=.9f;
         public float Slack { get; private set; }
+        // How hard the fish pulls on this rod right now, 0 to 1. A loose line passes nothing on, a loaded one the most.
+        // The pose, the view and the reel sound all follow it, so they jerk together.
+        public float Tug { get; private set; }
         public Q Swim { get; private set; }
         public Disturbance Splash { get; private set; }
         V impact;
@@ -67,8 +73,11 @@ namespace Minnow
             if(changed || rod.Phase!=RodPhase.Fighting) Drag=0;
             else if(clock>lastClock)
                 Drag=Math.Clamp((rod.Payout-previous.Payout)/((clock-lastClock)*Motor.Dt),0,2.5f);
-            Slack+=(rod.Slack-Slack)*mix;
+            Slack+=(MathF.Max(0,rod.Slack-(rod.Surge ? RunSlack:0))-Slack)*mix;
             pull+=(rod.Pull-pull)*mix;
+            float tug=rod.Phase!=RodPhase.Fighting ? 0:new FishMove(rod).Tug(now-sample)*
+                (1-RodMotion.Ramp(Slack/.45f))*(.65f+.35f*Math.Clamp(rod.Tension,0,1));
+            Tug+=(tug-Tug)*(restart ? 1:1-MathF.Exp(-45*delta));
             Depth+=(rod.Depth-Depth)*mix;
             if(changed) verticalSpeed=0;
             else if(clock>lastClock)
@@ -110,7 +119,7 @@ namespace Minnow
             previous=rod;
             lastClock=clock;
             seen=true;
-            return new RodMotion(rod.Phase,Age,now,rod.Tension,rotation,rod.Surge,pull,Slack,height,rod.Warning);
+            return new RodMotion(rod.Phase,Age,now,rod.Tension,rotation,rod.Surge,pull,Slack,height,rod.Warning,Tug);
         }
     }
 }

@@ -22,6 +22,43 @@ namespace Minnow
             var high=new RodMotion(RodPhase.Fighting,1,1,.9f,0);
             Check(high.Tip().Y<low.Tip().Y-.25f,"high tension did not load the rod");
         }
+        // The rod shows the fish: hard jerks in a run, light ones otherwise, none on a loose line, and the same on every screen.
+        static void FishPullsRod()
+        {
+            for(int fish=1;fish<=20;fish++)
+            {
+                var rod=new Rod{Phase=RodPhase.Fighting,Owner=1,Fish=fish,Tension=.4f};
+                RailPlayback mine=default,theirs=default,loose=default;
+                float run=0,calm=0,before=0,rise=0; // Strongest pull in and out of a run, the last pull, and how far it has risen since it last fell.
+                int jerks=0;
+                for(ushort tick=1;tick<=235;tick++)
+                {
+                    rod.Timer=tick;rod.SlackMm=(ushort)(rod.Surge ? 600:0); // An eased reel in a run.
+                    mine.Sample(rod,0,tick,.02f,true,false);
+                    theirs.Sample(rod,0,tick,.02f,false,false);
+                    float tug=mine.Tug;
+                    Check(tug>=0 && tug<=1 && tug==theirs.Tug,"Pull out of range or not the same for a crewmate");
+                    if(rod.Surge)
+                    {
+                        run=Math.Max(run,tug);
+                        float up=tug>before ? rise+tug-before:0;
+                        if(up>.15f && rise<=.15f)jerks++;
+                        rise=up;
+                    }
+                    else if(!rod.Warning && tick>20 && new FishMove(rod).Tick<new FishMove(rod).Start)calm=Math.Max(calm,tug);
+                    before=tug;
+                    rod.SlackMm=1500;
+                    loose.Sample(rod,0,tick,.02f,true,false);
+                    Check(tick<40 || loose.Tug<.01f,"A loose line pulled the rod");
+                }
+                Check(jerks>=3 && run>.4f && run>calm*2.5f && calm>.05f,$"Fish {fish}: {jerks} jerks, run {run}, calm {calm}");
+            }
+            var still=new RodMotion(RodPhase.Fighting,1,1,.4f,0);
+            var pulled=new RodMotion(RodPhase.Fighting,1,1,.4f,0,tug:1);
+            V Tip(RodMotion m)=>m.Grip+V.Transform(m.Tip(),m.Aim);
+            Check(Tip(pulled).Y<Tip(still).Y-.35f && pulled.Grip.Z>still.Grip.Z,"The pull did not take the rod down");
+            Check(pulled.Tip().Z>1.1f,"The pull folded the rod");
+        }
         static void CastTimeline()
         {
             for(int rail=0;rail<6;rail++)
