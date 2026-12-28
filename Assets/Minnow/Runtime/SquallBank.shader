@@ -46,6 +46,18 @@ Shader "Minnow/Squall bank"
                 return float2(max(0,max(nearHit.x,max(nearHit.y,nearHit.z))),
                               min(stop,min(farHit.x,min(farHit.y,farHit.z))));
             }
+            // Clip a view ray to the upright oval column that holds all the rain. eye: from the storm's middle, metres.
+            // The rain's samples divide the clipped ray, so the column must have no corners. A box shows each one as a hard edge in the rain.
+            float2 Column(float3 eye,float3 d,float stop)
+            {
+                float2 k=float2(.64,.31)/_Track.zw;     // One over the column's half widths. The veil below is gone inside it.
+                float2 e=eye.xz*k,v=d.xz*k;             // Eye and ray where the column is a circle of radius 1.
+                float a=max(dot(v,v),1e-9),b=dot(e,v);
+                float q=b*b-a*(dot(e,e)-1);             // Below 0 when the ray misses the column.
+                if(q<=0)return 0;
+                q=sqrt(q);
+                return float2(max(0,(-b-q)/a),min(stop,(q-b)/a));
+            }
             float4 WeatherRay(float3 camera,float3 d,float stop,float2 pixel)
             {
                 float3 eye=camera-float3(_Track.x,0,_Track.y);
@@ -56,7 +68,7 @@ Shader "Minnow/Squall bank"
                 float4 sum=0;
                 // Sample along horizontal chords. Clamping the sample interval
                 // to the top of the rain layer makes vertical bands fan apart.
-                float2 rain=Span(eye,inv,float3(-1.48*r.x,-2000,-2.85*r.y),float3(1.48*r.x,2000,2.85*r.y),stop);
+                float2 rain=Column(eye,d,stop);
                 if(rain.y>rain.x && min(eye.y+d.y*rain.x,eye.y+d.y*rain.y)<94 && max(eye.y+d.y*rain.x,eye.y+d.y*rain.y)>0)
                 {
                     float span=rain.y-rain.x;
@@ -69,7 +81,8 @@ Shader "Minnow/Squall bank"
                         float rangeM=rain.x+span*u*(.34+.66*u);
                         float3 p=eye+d*rangeM;
                         if(p.y>94 || p.y< -2)continue;
-                        float2 st=p.xz+float2(.084*_Storm.y,.062)*p.y;
+                        // Where this rain left the cloud. It leans along the storm's way and across it, so it slants from nearly every side.
+                        float2 st=p.xz+float2(.084*_Storm.y,.2)*p.y;
                         // A veil of scud, mist and distant showers extends along
                         // the front beyond the rain that reaches the deck.
                         float2 uv=st/r;
@@ -78,7 +91,8 @@ Shader "Minnow/Squall bank"
                         float f=1-smoothstep(.22,1.05,length(uv));
                         float3 q=float3(st.x*.019,(p.y+9*t)*.005,st.y*.036);
                         float b=Field(q);
-                        float streak=Field(q*float3(1.6,1.4,7.1));
+                        // Shafts about 14 m wide, the same both ways. Narrower ones turn into bars, because the eight samples lie far apart.
+                        float streak=Field(float3(st.x*.07,(p.y+9*t)*.007,st.y*.07));
                         float mist=(.62*f+veil*(.17+.57*streaks))*(1-smoothstep(28,94,p.y));
                         mist*=smoothstep(6,36,rangeM)*smoothstep(-2,0,p.y);
                         float a=1-exp(-ds*mist*(.001+.010*b*b+.005*streak));

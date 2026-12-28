@@ -69,7 +69,7 @@ How often a boat that lies on a Bell Bank ground from minute 3 to 18 meets it, f
 
 Needle Sound, Ice Strait, White Shelf and The Sounding still use Gull Inlet's path, and some of their far grounds never get a squall. Their grounds do not lie on one line, so a path of their own would take storms away from some grounds.
 
-`dotnet run -c Release --project Tools/Checks -- only BellBankSqualls` checks the net grounds, the warning time and the practice squall. The look over Bell Bank and the sea under the cloud have not been seen in Unity yet.
+`dotnet run -c Release --project Tools/Checks -- only BellBankSqualls` checks the net grounds, the warning time and the practice squall. Both the look over Bell Bank and the sea under the cloud were seen in Unity on 28 December 2026.
 
 ### The sea under the cloud
 
@@ -83,6 +83,24 @@ The drawn cloud covers the sky up to about 450 m to either side of the squall's 
 | `Wind(p)` | `Core/StormFront.cs` | Wind that raises short waves and whitecaps, 0 to 1. Until now this was the rain alone. |
 
 The boat floats on the same water that is drawn, so she moves with it. `only SeaUnderCloud` checks it.
+
+### Rain in the distance
+
+`SquallBank.shader` draws the rain under the cloud with eight samples along each line of sight. It used to hang in straight, upright bars like a comb, with a hard edge at the side. Two things caused that:
+
+- The rain's shafts were 4 m wide north to south and 33 m east to west. Eight samples hundreds of metres apart turned the narrow ones into bars.
+- The samples were spread through a box round the storm. Where the line of sight passed a corner of the box, all samples jumped to another pattern.
+
+Now the shafts are wider and the same both ways, the samples are spread through an oval column, and the rain leans across the storm's way too. As much rain covers the sky as before, with the same number of samples. The rain that falls on deck is drawn elsewhere (`Rain` in `SeaTrial.DangerView.cs`) and has not changed.
+
+| Name | Meaning |
+| --- | --- |
+| `Column(eye, d, stop)` | Where a line of sight enters and leaves the column that holds the rain, metres from the eye. `eye` is the eye from the storm's middle, `d` the direction, `stop` the distance to the first solid thing. |
+| `k` = (0.64, 0.31) over the rain's radii | One over the column's half widths, about 345 m east to west and 606 m north to south. The rain has faded out before it. |
+| `e`, `v` | Eye and direction, scaled so that the column is a circle of radius 1. |
+| `a`, `b`, `q` | The terms of the equation for where the line meets that circle. `q` below 0 means a miss. |
+| `st` | Where the rain at a point left the cloud. Per metre of height it lies 0.084 times the storm's speed (0.37 m) along its way, and 0.2 m across it. |
+| `streak` | The shafts, 0 to 1. The 0.07 makes them about 14 m wide, and the 0.007 about 140 m tall. |
 
 ## Somebody who is stuck
 
