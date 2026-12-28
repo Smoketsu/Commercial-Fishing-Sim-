@@ -351,7 +351,7 @@ namespace Minnow
                 new Vector3(.23f,.48f,.41f)*rig.playback.Wake);
         }
 
-        static void Effect(Transform t,Vector3 position,Quaternion rotation,Vector3 scale)
+        internal static void Effect(Transform t,Vector3 position,Quaternion rotation,Vector3 scale)
         {
             bool show=scale.sqrMagnitude>.0001f;
             t.gameObject.SetActive(show);

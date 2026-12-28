@@ -76,9 +76,10 @@ The ball is never smaller than `Tight`, so it sticks out a little when the botto
 | `Leap` | | How high a fish is above the water (up to 1.04 m in an open net, 0.44 m alongside), how far its nose points up, and the seconds since it last broke the surface |
 | `Open` (`open`, `spread`) | 0 to 1 | How open the net is round the fish: 0 alongside, 1 in the widest ball |
 | `grow` | 1.25 to 2.3 | How many times larger than life the fish in the net are drawn, by `Open`. Salmon 1.1 to 1.6 |
-| `froth`, `beads` | 5 drops a splash | White water where each fish last broke the surface, and its drops. They always glow a little, so they show at night |
-| `last`, `fly` | 1.1, 0.75 | How long the white water and the drops can be seen, seconds |
-| `big` | 0.45 to 1 | Size of a splash against that of one far off |
+| `froth`, `Rings` | 4 a splash | Broken white rings that spread from where a fish last broke the surface. Copies of the ones round a hooked fish (`Disturbance`), always glowing a little, so they show at night |
+| `drops`, `Showers` | 2 a splash | Clouds of small drops over it, copied and glowing in the same way |
+| `broke`, `since`, `Never` | | Where each fish last broke the surface, and the seconds since then. The white water stays there while the net moves on. `Never` (99) means it has not yet |
+| `silver`, `shining` | | Brighter, slightly glowing paint for the fish in the net, and the fish models that wear it now |
 | `netMiddle`, `netRoom` | | Middle of the net in the world and radius of the ball on this screen, smoothed. The radius is 0 without fish |
 | `swum` | | Time the fish have circled, slower in a wide ball |
 | `NetSchool` (`caught`) | | Which drawn school is the one in the net: the nearest to its middle as the net closes. Schools that the net passes later stay free |
@@ -222,6 +223,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `HookSide` | 2.4 | How far to starboard of the roller the marker may be, metres. The winch practice allows none |
 | `HerdPace` | 0.5 | Speed at which the net drives a school toward the middle of the ring, metres per second. Salmon wait where they are instead. A school in the ring does not hear the engine (`Alarm` stays 0) until the bottom is shut, so a skipper who hurries back to the marker no longer scares it out |
 | `step` | | That move in one tick, metres. It also undoes the school's own swimming in that tick (`Velocity`), which can be as fast. It shifts the school's middle (`Center`) and the place it keeps to (`den`) alike, because most regions work out the first from the second |
+| `least` | 0 or -0.009 | Fastest that a school's `feedingLevel` may fall in a tick, in `Population.Advance`. Herring feed at the surface in turns and then go down to 8 m, under the net. In a ring that closes round them they stay up (0) |
 | `Astray` | 50 | Farthest that nets may drive a school off a course of its own in one day, metres. Only Bell Bank's schools have one, and its mackerel would otherwise end up on the reef |
 | `HerdReach` | 20 | Farthest a school's middle may be from the middle of the ring to be driven, metres |
 | `Netted` | | Fish the net has round it, at most `MostFish`. While the ring is open, those it would hold if the marker were hooked now |
