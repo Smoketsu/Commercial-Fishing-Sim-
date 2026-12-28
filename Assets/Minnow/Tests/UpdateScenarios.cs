@@ -14,7 +14,7 @@ namespace Minnow
         static bool Throws<T>(Action act) where T:Exception {try{act();}catch(T){return true;}return false;}
         static (string secret,string open) UpdateKeys()     // A private and a public key.
         {
-            using(var rsa=RSA.Create()){rsa.KeySize=2048;return (rsa.ToXmlString(true),rsa.ToXmlString(false));}
+            string secret=UpdateList.NewKey(2048);return (secret,UpdateList.PublicHalf(secret,2048));
         }
 
         // A few bytes added near the start of a file change one or two pieces, not all that come after.
@@ -47,6 +47,8 @@ namespace Minnow
                 var list=new UpdateList{Version=2,Notes="New"};
                 list.Files.Add(new UpdateList.Item{Path=path,Pieces=new int[0]});return list.Sign(secret);
             }
+            Check(Throws<CryptographicException>(()=>UpdateList.PublicHalf(secret)),"a weak key");
+            Check(!open.Contains("<D>") && secret.Contains("<D>"),"the public half holds no secret");
             byte[] good=Signed("Minnow_Data/level0");
             var read=UpdateList.Open(good,open);
             Check(read.Version==2 && read.Notes=="New" && read.Files[0].Path=="Minnow_Data/level0","a good list");
@@ -174,6 +176,26 @@ namespace Minnow
                     Check(player.Now==Updater.Step.Ready && SameBuild(two,fresh),"a damaged copy is mended: "+player.Problem);
                     player.Dispose();
 
+                    // The last swap was cut short: what it had set aside stays until there is a whole new version again.
+                    string work=Path.Combine(game,Updater.Work),aside=Path.Combine(work,"old","Minnow_Data");
+                    void CutShort(string note){WriteBuild(work,("old/Minnow_Data/level0",Noise(9,100)),(note,new byte[0]));}
+                    CutShort("started");
+                    Check(!Updater.Swapping(game),"that script is gone");
+                    player=New();player.Look().Wait();
+                    Check(player.Now==Updater.Step.Found && Directory.Exists(aside) && !Directory.Exists(fresh),"the old files are kept");
+                    CutShort("stuck");player=New();player.Look().Wait();
+                    Check(player.Now==Updater.Step.Failed && player.Problem.Contains("not all") && Directory.Exists(aside),"kept when not all was put back");
+                    player.Fetch().Wait();
+                    Check(player.Now==Updater.Step.Ready && !Directory.Exists(aside),"gone once the new version is whole: "+player.Problem);
+                    // A script that holds the lock is swapping. Its folder is not to be touched.
+                    player.Dispose();CutShort("started");
+                    using(new FileStream(Path.Combine(work,"lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
+                    {
+                        Check(Updater.Swapping(game),"swapping");
+                        player=New();player.Look().Wait();Check(Directory.Exists(aside) && Directory.Exists(fresh),"nothing goes during a swap");
+                    }
+                    CutShort("done");player=New();player.Look().Wait();Check(!Directory.Exists(work),"all is cleared after a good swap");
+
                     // The pack on the server is not what was signed.
                     string pack=Path.Combine(web.Folder,"v2","Minnow-2.pack");
                     byte[] bytes=File.ReadAllBytes(pack);bytes[bytes.Length/2]^=1;File.WriteAllBytes(pack,bytes);
@@ -218,7 +240,8 @@ namespace Minnow
                         using(var held=busy?File.OpenRead(Path.Combine(game,"Minnow_Data/level0")):null)
                         {
                             player.Install(number,2).Wait();Check(player.Now==Updater.Step.Leaving,"the script runs: "+player.Problem);
-                            string sign=busy?Path.Combine(work,"failed"):Path.Combine(game,"Minnow_Data","level0");
+                            Check(!busy || Updater.Swapping(game),"a game opened now would quit");
+                            string sign=busy?Path.Combine(work,"undone"):Path.Combine(game,"Minnow_Data","level0");
                             bool Over()=>busy?File.Exists(sign):File.Exists(sign) && File.ReadAllBytes(sign).SequenceEqual(Noise(4,50000));
                             for(int wait=0;!Over();wait++){Check(wait<300,"the swap took over 30 s");Thread.Sleep(100);}
                         }

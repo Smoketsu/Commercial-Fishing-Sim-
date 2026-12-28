@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using UnityEditor;
 using UnityEngine;
 
@@ -18,7 +17,7 @@ namespace Minnow.Editor
         {
             if(File.Exists(KeyFile))throw new InvalidOperationException("There is a key already: "+KeyFile+". Games signed with it accept no other.");
             Directory.CreateDirectory(Path.GetDirectoryName(KeyFile));
-            using(var rsa=RSA.Create()){rsa.KeySize=3072;File.WriteAllText(KeyFile,rsa.ToXmlString(true));}
+            File.WriteAllText(KeyFile,UpdateList.NewKey());
             Debug.Log("Signing key made: "+KeyFile+". Keep a copy somewhere safe and never share it.");
         }
         static string PrivateKey()
@@ -27,7 +26,7 @@ namespace Minnow.Editor
             return File.ReadAllText(KeyFile);
         }
         /// <summary>The half of the key that goes into every build, as RSA XML. Stops when there is no key.</summary>
-        public static string PublicKey(){using(var rsa=RSA.Create()){rsa.FromXmlString(PrivateKey());return rsa.ToXmlString(false);}}
+        public static string PublicKey()=>UpdateList.PublicHalf(PrivateKey());
 
         // Unity.exe -batchmode -quit -executeMethod Minnow.Editor.UpdateBuilder.MakeFiles -nbNotes <text file with what is new>
         [MenuItem("Minnow/Updates/Make update files from the release build")]

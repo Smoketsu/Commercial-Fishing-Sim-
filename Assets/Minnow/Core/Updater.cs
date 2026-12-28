@@ -25,7 +25,7 @@ namespace Minnow
         /// Building: putting the files together. Ready: waits for a restart. Starting: the swap script is being started. Leaving: the game must quit now. Failed: see Problem.
         /// </summary>
         public enum Step { Looking,None,Found,Fetching,Building,Ready,Starting,Leaving,Failed }
-        /// <summary>Folder beside Minnow.exe for everything the updater needs for a while. Only the updater's own files belong in it.</summary>
+        /// <summary>Folder beside Minnow.exe for everything the updater needs for a while.</summary>
         public const string Work="MinnowUpdate";
         /// <summary>Where the versions are published. The page a person can open, too.</summary>
         public const string Site="https://github.com/Smoketsu/Commercial-Fishing-Sim-/releases/";
@@ -100,17 +100,35 @@ namespace Minnow
         bool Tidy()
         {
             if(!Directory.Exists(work))return true;
-            string failed=Path.Combine(work,"failed");      // The swap script leaves its reason here.
-            if(File.Exists(failed))
-            {
-                string why=File.ReadAllText(failed);File.Delete(failed);
-                Fail("Some files were in use, so nothing was changed. Close every window of the game and try again.","The swap failed: "+why);
-                return false;
-            }
             if(!Lock())return true;                         // Another window is updating.
-            Unlock();
-            try{Directory.Delete(work,true);}catch(Exception e){log("Could not clear "+work+": "+e.Message);}
-            return true;
+            try
+            {
+                string old=Path.Combine(work,"old");        // The version before. It may be the only whole one, so it goes only when the script noted that all went well.
+                string undone=Path.Combine(work,"undone"),stuck=Path.Combine(work,"stuck"),words=null; // The script's other two notes, each with its reason.
+                object why=null;
+                if(File.Exists(undone)){words="Some files were in use, so nothing was changed. Close every window of the game and try again.";why=File.ReadAllText(undone);}
+                else if(File.Exists(stuck)){words="Some files were in use, and not all could be put back. Close every other window of the game and try again.";why=File.ReadAllText(stuck);}
+                bool keep=!File.Exists(Path.Combine(work,"done")) && Directory.Exists(old) && Directory.EnumerateFileSystemEntries(old).Any();
+                foreach(string folder in Directory.GetDirectories(work))if(folder!=old || !keep)Directory.Delete(folder,true);
+                foreach(string file in Directory.GetFiles(work))if(Path.GetFileName(file)!="lock")File.Delete(file);
+                Unlock();                                   // Its own file can only go now.
+                if(!keep)Directory.Delete(work,true);
+                if(words==null)return true;
+                Fail(words,"The swap failed: "+why);return false;
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException){log("Could not clear "+work+": "+e.Message);return true;}
+            finally{Unlock();}
+        }
+        /// <summary>
+        /// True while the script swaps the files of the game in this folder. A game opened then must quit at once, or it would hold on to files
+        /// that have to move. The script opens the game when it is done.
+        /// </summary>
+        public static bool Swapping(string folder)
+        {
+            string work=Path.Combine(folder,Work),held=Path.Combine(work,"lock");
+            if(!File.Exists(Path.Combine(work,"started")) || !File.Exists(held))return false;
+            try{new FileStream(held,FileMode.Open,FileAccess.ReadWrite,FileShare.None).Dispose();return false;} // Nobody holds it, so that script is long gone.
+            catch(IOException){return true;}
         }
         void Fail(string words,object why){log(words+" "+why);problem=words;now=Step.Failed;}
         bool Lock()
@@ -160,6 +178,7 @@ namespace Minnow
                         Count(next.Files.Sum(f=>f.Pieces.Sum(i=>(long)next.Pieces[i].Size)));now=Step.Building;
                         Build(parts);
                     }
+                    Empty("old");                           // Only now is there a whole new version to replace whatever was kept there.
                     now=Step.Ready;
                 }
                 catch(OperationCanceledException){Unlock();now=Step.Found;}
@@ -178,17 +197,21 @@ namespace Minnow
         {
             Directory.CreateDirectory(work);
             if(!Lock())throw new IOException("another window of the game is updating.");
-            foreach(string name in new[]{"new","old"})
-            {
-                string path=Path.Combine(work,name);
-                if(Directory.Exists(path))Directory.Delete(path,true);
-                Directory.CreateDirectory(path);
-            }
+            foreach(string note in new[]{"started","done","undone","stuck"})File.Delete(Path.Combine(work,note)); // Of an earlier swap.
+            Empty("new");
             if(!File.Exists(Path.Combine(work,"parts")))got.Clear();
             long need=next.Files.Sum(f=>f.Pieces.Sum(i=>(long)next.Pieces[i].Size))+missing.Sum(i=>(long)next.Pieces[i].Size),free=long.MaxValue;
             try{free=new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))).AvailableFreeSpace;}
             catch(ArgumentException){}                      // A folder on the network has no drive to ask.
             if(free<need)throw new IOException($"it needs {need/1e9:0.0} GB free on this drive, and there is {free/1e9:0.0} GB.");
+        }
+
+        // Makes an empty folder in the work folder. name: new or old.
+        void Empty(string name)
+        {
+            string path=Path.Combine(work,name);
+            if(Directory.Exists(path))Directory.Delete(path,true);
+            Directory.CreateDirectory(path);
         }
 
         // Fetches every missing piece, many at a time where they lie side by side.
@@ -344,7 +367,7 @@ namespace Minnow
                 {
                     string script=Path.Combine(work,"swap.ps1"),started=Path.Combine(work,"started");
                     File.WriteAllText(script,Swap);File.Delete(started);
-                    Unlock();
+                    Unlock();                               // The script takes it over before it says that it has started.
                     // Windows has this version of PowerShell built in. It must not keep a folder of the game as its own.
                     var start=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe"),
                         $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\" -Game {game} -Patience {patience}")
@@ -362,12 +385,22 @@ namespace Minnow
         }
         // Moves whole folders, never single files, so there are only a few steps to undo when one fails. The folder with the game's data
         // comes last, because it holds the version number: a swap cut short by a power failure is then offered again.
+        // It holds the lock until it is done, and leaves one note: done, undone when everything was put back, or stuck when that failed too.
         const string Swap=@"param([int]$Game,[int]$Patience)
 $ErrorActionPreference='Stop'
 $work=$PSScriptRoot
 $root=Split-Path -Parent $work
+$lock=$null
+for($try=0;$try -lt 50 -and !$lock;$try++){try{$lock=[IO.File]::Open(""$work\lock"",'OpenOrCreate','ReadWrite','None')}catch{Start-Sleep -Milliseconds 100}}
+if(!$lock -or ![IO.File]::Exists(""$work\new\Minnow.exe"")){exit}
 [IO.File]::WriteAllText(""$work\started"",'')
 try{Wait-Process -Id $Game -Timeout 120}catch{}
+if(Get-Process -Id $Game -ErrorAction SilentlyContinue)
+{
+    [IO.File]::WriteAllText(""$work\undone"",'The game did not close')
+    $lock.Dispose()
+    exit
+}
 function Move-Soon($from,$to)
 {
     for($try=1;;$try++)
@@ -377,6 +410,8 @@ function Move-Soon($from,$to)
     }
 }
 $moved=New-Object Collections.ArrayList
+$note='done'
+$why=''
 try
 {
     $names=[IO.Directory]::GetFileSystemEntries(""$work\new"")|ForEach-Object{[IO.Path]::GetFileName($_)}|Sort-Object {$_ -like '*_Data'},{$_}
@@ -394,10 +429,12 @@ try
 }
 catch
 {
+    $note='undone'
     $why=$_.Exception.Message
-    for($i=$moved.Count-1;$i -ge 0;$i--){try{Move-Soon $moved[$i][0] $moved[$i][1]}catch{$why+="" Not undone: ""+$moved[$i][1]}}
-    [IO.File]::WriteAllText(""$work\failed"",$why)
+    for($i=$moved.Count-1;$i -ge 0;$i--){try{Move-Soon $moved[$i][0] $moved[$i][1]}catch{$note='stuck';$why+="" Not put back: ""+$moved[$i][1]}}
 }
+[IO.File]::WriteAllText(""$work\$note"",$why)
+$lock.Dispose()
 $start=New-Object Diagnostics.ProcessStartInfo ([IO.Path]::Combine($root,'Minnow.exe'))
 $start.WorkingDirectory=$root
 [void][Diagnostics.Process]::Start($start)

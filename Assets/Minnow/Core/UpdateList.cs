@@ -31,6 +31,22 @@ namespace Minnow
         /// <summary>A hash as text, to look a piece up by.</summary>
         public static string Key(byte[] hash)=>Convert.ToBase64String(hash);
 
+        /// <summary>
+        /// A new private key, as RSA XML. It holds the public one too. bits: its size.
+        /// The constructor sets the size, because Unity's Mono ignores one that is set later and makes a weak key of 1024 bits.
+        /// </summary>
+        public static string NewKey(int bits=3072)
+        {
+            using(var rsa=new RSACryptoServiceProvider(bits)){rsa.PersistKeyInCsp=false;return Strong(rsa,bits).ToXmlString(true);}
+        }
+        /// <summary>The public half of a private key. Stops when the key is weaker than NewKey makes them.</summary>
+        public static string PublicHalf(string key,int bits=3072){using(var rsa=RSA.Create()){rsa.FromXmlString(key);return Strong(rsa,bits).ToXmlString(false);}}
+        static RSA Strong(RSA rsa,int bits)
+        {
+            int real=rsa.ExportParameters(false).Modulus.Length*8; // Counted in the key itself, not what the class says.
+            return real>=bits?rsa:throw new CryptographicException($"The key has {real} bits and needs {bits}");
+        }
+
         /// <summary>The list as a signed file. key: the private key, as RSA XML.</summary>
         public byte[] Sign(string key)
         {

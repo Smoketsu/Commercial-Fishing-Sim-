@@ -16,6 +16,10 @@ namespace Minnow
             updater=new Updater(Updater.Site,Path.GetDirectoryName(Application.dataPath),gameVersion,key,note=>Debug.Log("[Update] "+note));
             updater.Look();
         }
+        /// <summary>The swap script waits for this game to close. TrialMenu asks every frame, on every page and in every trial.</summary>
+        public static bool UpdateLeaving=>updater!=null && updater.Now==Updater.Step.Leaving;
+        /// <summary>From the press on Restart until the game closes. The other boards are off meanwhile.</summary>
+        static bool Restarting=>updater!=null && (updater.Now==Updater.Step.Starting || updater.Now==Updater.Step.Leaving);
         static string Megabytes(double bytes)=>Mathf.Max(1,(float)(bytes/1e6)).ToString("0")+" MB";
 
         // foot: the lower edge of the box.
@@ -23,11 +27,7 @@ namespace Minnow
         {
             if(updater==null)return;
             if(status=="Ready" || status=="Connected")MenuLook.Say(new Rect(width-250,foot+8,220,22),"Version "+gameVersion,MenuLook.Soft,15,TextAnchor.MiddleRight);
-            if(Event.current.type==EventType.Layout)
-            {
-                updateStep=updater.Now;
-                if(updateStep==Updater.Step.Leaving)Application.Quit(); // The script waits for that, swaps the files and starts the game again.
-            }
+            if(Event.current.type==EventType.Layout)updateStep=updater.Now;
             if(updateStep==Updater.Step.Looking || updateStep==Updater.Step.None)return;
             string head,about="",main="",other="";          // The title, the words below it and the one or two boards.
             bool moving=false;                              // Shows a bar.
@@ -64,7 +64,7 @@ namespace Minnow
                 MenuLook.Box(new Rect(bar.x,bar.y,Mathf.Max(12,bar.width*updater.Share),12),MenuLook.Good,6);
             }
             float y=box.yMax-54,wide=main!="" && other!=""?197:404; // Top and width of the boards.
-            bool free=!Busy && pending==null && updateStep!=Updater.Step.Starting && updateStep!=Updater.Step.Leaving;
+            bool free=!Busy && pending==null && !Restarting;
             if(main!="" && MenuLook.Board(new Rect(box.x+18,y,wide,42),main,MenuLook.Orange,19,free))
             {
                 Ding();

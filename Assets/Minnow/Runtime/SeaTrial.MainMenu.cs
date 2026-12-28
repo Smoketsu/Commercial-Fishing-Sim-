@@ -261,7 +261,7 @@ namespace Minnow
         void Boards(bool stop)
         {
             var e=Event.current;
-            bool idle=!Busy && pending==null;               // The boards may be used.
+            bool idle=!Busy && pending==null && !Restarting; // The boards may be used.
             string last=stop?"CANCEL":menuPage==Page.Home?"QUIT":"BACK";
             Action leave=stop?(Action)CancelStart:menuPage==Page.Home?(Action)(()=>Begin(Application.Quit)):
                 menuPage==Page.Practice && tab>=Front?()=>Pick(0):()=>Turn(Page.Home);

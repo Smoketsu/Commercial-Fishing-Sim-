@@ -45,8 +45,9 @@ The first version has to go to everyone as a zip, because older games have no up
 2. The list, `Minnow.update`, names every file and its pieces, with a fingerprint (SHA-256) of each. It is signed with the private key. The game knows the public key and refuses a list that anyone else signed or that was changed.
 3. The game compares that list with the one of its own version and downloads the pieces it lacks. A download that breaks is tried three times.
 4. It builds the whole new version in `MinnowUpdate`, beside `Minnow.exe`. Every piece is checked against the list, the ones copied from this PC as well, so a damaged file is mended on the way.
-5. When the player restarts, a small PowerShell script waits until the game has closed, moves the old folders aside and the new ones in, and starts the game. If a file is in use it puts everything back.
-6. The new version clears `MinnowUpdate` away when it starts.
+5. When the player restarts, a small PowerShell script waits until the game has closed, moves the old folders aside and the new ones in, and starts the game. If a file is in use it puts everything back. A game opened during the swap closes again at once, because it would hold on to files that have to move.
+6. The script leaves a note of how it went. The old version is only deleted after a note that all went well, or once another whole new version has been built.
+7. The new version clears `MinnowUpdate` away when it starts.
 
 Saves are elsewhere on the PC and are not touched. Neither are other files a player keeps in the game's folder.
 
@@ -65,7 +66,7 @@ The packed column comes from an imitation of Unity's packing, not from Unity. Th
 
 ## Check in Unity
 
-Nothing here needs a published version except the last two points.
+Nothing here needs a published version except the last three points.
 
 1. It compiles, and the Edit Mode tests `UpdatePieces`, `UpdateSignature`, `UpdateTrip` and `UpdateSwap` pass.
 2. An ordinary release build shows no version on the main menu and has no `Minnow_Data/Update.txt`.
@@ -73,6 +74,7 @@ Nothing here needs a published version except the last two points.
 4. Measure the update between two real versions: run step 3 of publishing for both and compare the sizes in the log.
 5. With two versions published, take the update from the older one. Look at the box in every state, cancel once, play during a download, and restart.
 6. The same with a second window of the game open: after about 30 seconds the old version comes back and says why.
+7. Press **Restart to update** and open the game by hand right after it closes. That window must close by itself, and the new version opens.
 
 ## Names in the code
 
@@ -91,9 +93,14 @@ Nothing here needs a published version except the last two points.
 | `Tries`, `Silence` | same | 3 tries for a download, and 30 seconds without a byte count as a broken connection |
 | `Run`, `Gap` | same | At most 16 MB per request. Up to 128 KB nobody needs are fetched along to save a request |
 | `here`, `got`, `missing` | same | Where this copy has each piece, where a fetched one lies in the `parts` file, and which ones to fetch |
-| `hold` | same | The open `lock` file that keeps a second window from updating |
+| `hold` | same | The open `lock` file that keeps a second window from updating. During the swap the script holds it |
+| `Tidy`, `keep` | same | Clears away the last update when the game starts. `keep` is true when the folder `old` has to stay |
+| `Swapping` | same | True while a script is moving this game's files. `TrialMenu` then closes the game |
+| `started`, `done`, `undone`, `stuck` | files in `MinnowUpdate` | The script's notes: it runs, all went well, everything was put back, or not everything could be |
 | `Stamp`, `ReadStamp`, `Unstamp` | same | Write, read and remove `Minnow_Data/Update.txt`: the version in the first line, the public key after it |
 | `Swap` | same | The PowerShell script. `Game`: the process to wait for. `Patience`: how often it tries to move a file in use, every half second |
+| `NewKey`, `PublicHalf`, `bits` | `Core/UpdateList.cs` | Make a key and take its public half. Both stop when the key has fewer than 3072 bits |
+| `UpdateLeaving`, `Restarting` | `Runtime/SeaTrial.Update.cs` | True when the game must close, and from the press on Restart until then |
 | `updater`, `gameVersion`, `updateStep` | `Runtime/SeaTrial.Update.cs` | The updater, this build's number, and what the box shows this frame |
 | `UpdateBox` | same | Draws the box |
 | `KeyFile`, `MakeKey`, `PublicKey`, `MakeFiles` | `Editor/UpdateBuilder.cs` | The private key's place, and the commands above |
