@@ -622,6 +622,7 @@ function Test-Files($place,$list,$full)
 }
 function Get-Rest($folder)
 {
+    if(![IO.Directory]::Exists($folder)){return} # Somebody deleted it, so there is nothing left to save.
     [IO.Directory]::GetFiles($folder)
     foreach($inside in [IO.Directory]::GetDirectories($folder)){if([IO.File]::GetAttributes($inside) -band [IO.FileAttributes]::ReparsePoint){$inside}else{Get-Rest $inside}}
 }
