@@ -192,7 +192,7 @@ namespace Minnow
             if(j.Phase==JunkPhase.Adrift && j.Spotter!=0)
                 PinWorld(junkView.At+Vector3.up*3.4f,$"{SeaJunk.Name(j.Kind)}   {(junkView.At-view.hull.position).magnitude:0} m",honey);
             else if(j.Phase==JunkPhase.Hooked && !junkOffer)PinWorld(display.Hull.World(j.Rail+V.UnitY*1.3f).U(),"Pull the rope here",seaGlass,false);
-            else if(j.Phase==JunkPhase.Aboard && !junkOffer)PinWorld(junkView.At+Vector3.up*1.2f,"Pry it open",seaGlass,false);
+            else if(j.Phase==JunkPhase.Aboard && !junkOffer && !KrakenNow.Carries)PinWorld(junkView.At+Vector3.up*1.2f,"Pry it open",seaGlass,false);
             else if(j.Phase==JunkPhase.Opened && JunkAge<JunkCheer)
                 Tile(w/2-200,h*.2f,400,48,SeaJunk.Name(j.Prize),(int)j.Prize<SeaJunk.Keepers?honey:seaGlass,DeckIcon.None,24);
         }

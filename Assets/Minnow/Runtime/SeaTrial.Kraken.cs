@@ -98,7 +98,8 @@ namespace Minnow
             int patch=KrakenPatchBy(self);
             if(patch<0)return hint;
             if(k[patch].Pried>0)progress=k[patch].Pried/(float)Kraken.Pop;
-            return "Hold LMB  Pry the sucker off";
+            const string pry="Hold LMB  Pry the sucker off";
+            return hint.StartsWith("E  ")?pry+"     "+hint:pry; // E still works here, such as on the ladder down to the leaks.
         }
         // Keeps the left button for the suckers, so the gear beside the arm doesn't take it too. The host reads the button itself.
         // True: no gear may act on this frame's keys. E and a grip on a crewmate go first, so that a rescue still works.
@@ -128,10 +129,11 @@ namespace Minnow
         void ShowKraken()
         {
             var k=KrakenNow;
+            if(krakenSeen.Epoch!=latest.Epoch){krakenView?.Hide();return;} // The trial started over, so nothing slides away round the new boat.
             if(krakenView==null)
             {
                 if(!k.Here || k.Stage==KrakenStage.Flight)return;
-                krakenView=new KrakenView(view);
+                krakenView=new KrakenView(view,k.Stage!=KrakenStage.Warning);
             }
             krakenView.Show(k,KrakenLeft,display,Me,exterior?null:eyes.transform,ocean);
         }

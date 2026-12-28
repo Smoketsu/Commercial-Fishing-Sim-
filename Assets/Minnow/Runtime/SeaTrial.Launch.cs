@@ -27,7 +27,7 @@ namespace Minnow
 
         // The launch as this player knows her.
         TowLaunch Tow=>towSeen.Epoch==latest.Epoch?towSeen.State:default;
-        bool CanCallTow(Sailor s)=>(s.Mode==Mode.Deck || s.Mode==Mode.Helm) && Tow.Stage==TowStage.None &&
+        bool CanCallTow(Sailor s)=>(s.Mode==Mode.Deck || s.Mode==Mode.Helm) && Tow.Stage==TowStage.None && !KrakenNow.Carries &&
             (HardAground || Keel(latest).Touch);
 
         public TowStage TowNow=>Tow.Stage;                      // What the launch is doing, as this player sees it.

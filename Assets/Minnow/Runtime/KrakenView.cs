@@ -60,7 +60,8 @@ namespace Minnow
         /// <summary>Where the next sucker of a patch is, world metres.</summary>
         public Vector3 Next(int patch)=>next[patch];
 
-        public KrakenView(ShipView ship)
+        /// <summary>there: it already holds her, as for somebody who joins late, so the arm is there at once.</summary>
+        public KrakenView(ShipView ship,bool there)
         {
             view=ship;
             root=NetRigView.Group(null,"Kraken",Vector3.zero);
@@ -78,6 +79,7 @@ namespace Minnow
                     NetRigView.Part(disc,PrimitiveType.Sphere,dark,Vector3.up*.07f,new Vector3(.68f,.2f,.68f));
                 }
             Hide();
+            if(there)grown=1;
         }
         public void Hide()
         {
@@ -101,7 +103,9 @@ namespace Minnow
             grown=Mathf.MoveTowards(grown,on?1:0,Time.deltaTime/Reach);
             bool any=grown>0;                                         // Something is to be seen.
             if(root.gameObject.activeSelf!=any)root.gameObject.SetActive(any);
-            for(int i=0;i<2;i++)loose[i]=any?Mathf.MoveTowards(loose[i],holding && k[i].Left==0?1:0,Time.deltaTime):0;
+            for(int i=0;i<2;i++) // A freed rail stays free while the arm leaves.
+                if(!any)loose[i]=0;
+                else if(k.Stage!=KrakenStage.Warning && k[i].Left==0)loose[i]=Mathf.MoveTowards(loose[i],1,Time.deltaTime);
             if(any)Arm(squeeze,ocean);
             for(int i=0;i<Kraken.Most;i++)
             {

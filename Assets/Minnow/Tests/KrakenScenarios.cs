@@ -48,6 +48,11 @@ namespace Minnow
         });
         static void KrakenLetsGo()=>OnHeron(()=>
         {
+            // Where a player pries at each patch: the spot nearest its middle that can be walked to.
+            var k=new Kraken{Stage=KrakenStage.Grip};
+            for(int i=0;i<Kraken.Most;i++)k[i]=new KrakenPatch{Left=1};
+            var clear=Walk(Deck.Landing,false).Keys.Select(c=>new V(c.x*cell,0,c.z*cell)).ToList();
+            var spots=Enumerable.Range(0,Kraken.Most).Select(i=>clear.Where(p=>k.At(p)==i).OrderBy(p=>V.Distance(p,Kraken.Stand(i))).First()).ToArray();
             foreach(int players in new[]{1,2,3,4,6})
             {
                 var w=Grabbed(players,out var f);
@@ -70,7 +75,7 @@ namespace Minnow
                             walk[i]=150;
                         }
                         if(walk[i]>0){walk[i]--;continue;}
-                        w.Crew[i].Board(Kraken.Stand(goal[i])+V.UnitX*(goal[i]==1?.1f:-.1f));
+                        w.Crew[i].Board(spots[goal[i]]);
                         keys[i]=new Command{Seq=ticks,Keys=Buttons.Reel};
                     }
                     Lie(w,f,1,keys);
