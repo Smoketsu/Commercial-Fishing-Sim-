@@ -243,9 +243,9 @@ namespace Minnow
             System.Diagnostics.Process Start(string file,string words="")=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file,words){UseShellExecute=false,CreateNoWindow=true});
             try
             {
-                WriteBuild(one,("Minnow.exe",program),("Minnow_Data/level0",Noise(1,50000)),("Minnow_Data/gone",Noise(2,10)),("Dropped.dll",Noise(3,10)));
+                WriteBuild(one,("Minnow.exe",program.Concat(new byte[]{1}).ToArray()),("Minnow_Data/level0",Noise(1,50000)),("Minnow_Data/gone",Noise(2,10)),("Dropped.dll",Noise(3,10)));
                 WriteBuild(two,("Minnow_Data/new",Noise(8,10)));
-                WriteBuild(two,("Minnow.exe",program),("Minnow_Data/level0",Noise(4,50000)),("Added/x",Noise(5,10)));
+                WriteBuild(two,("Minnow.exe",program.Concat(new byte[]{2}).ToArray()),("Minnow_Data/level0",Noise(4,50000)),("Added/x",Noise(5,10)));
                 using(var web=new Releases(Path.Combine(root,"web")))
                 {
                     foreach(int number in new[]{1,2})
@@ -258,9 +258,9 @@ namespace Minnow
                     using(var ended=Start(small)){gone=ended.Id;ended.WaitForExit();}
 
                     // busy: another window has a file open. The swap makes 9 moves, and cut 10 is after the last. When busy the 6th fails, and moves 7 to 11 put everything back.
-                    // cut: the move before which the power fails, or 0. lose: a file that vanishes, or is changed, before the script starts or goes on.
+                    // cut: the move before which the power fails, or 0. lose: files that vanish, or are changed, before the script starts or goes on, with | between them.
                     const string Fresh=Updater.Work+"/new/";
-                    foreach(var (busy,cut,lose) in new[]{(false,0,""),(true,0,""),(false,0,Fresh+"Minnow.exe"),(false,0,Fresh+"Minnow_Data/level0"),(false,5,Fresh+"Minnow.exe"),(false,10,"Minnow_Data/level0"),(false,6,Updater.Work+"/old/Minnow.exe")}
+                    foreach(var (busy,cut,lose) in new[]{(false,0,""),(true,0,""),(false,0,Fresh+"Minnow.exe"),(false,0,Fresh+"Minnow_Data/level0"),(false,5,Fresh+"Minnow.exe"),(false,10,"Minnow_Data/level0"),(false,6,Updater.Work+"/old/Minnow.exe"),(false,6,Updater.Work+"/old/Minnow.exe|"+Fresh+"Minnow_Data/level0")}
                         .Concat(Enumerable.Range(1,10).Select(i=>(false,i,""))).Concat(Enumerable.Range(7,5).Select(i=>(true,i,""))))
                     {
                         string game=Path.Combine(root,$"game {busy} {cut} {lose.Length}"),work=Path.Combine(game,Updater.Work),name=$"busy {busy}, cut {cut}, lose {lose}: ";
@@ -269,8 +269,9 @@ namespace Minnow
                         var own=new (string path,byte[] bytes)[]{("Mine.txt",Noise(6,10)),("Minnow_Data/Mods/mine",Noise(7,10)),("Added",Noise(9,10)),("Minnow_Data/new",Noise(10,10))};
                         void Lose()
                         {
-                            if(lose.EndsWith("level0"))WriteBuild(game,(lose,Noise(11,50000))); // The same length, other bytes.
-                            else if(lose!="")File.Delete(Path.Combine(game,lose));
+                            foreach(string file in lose.Split('|'))
+                                if(file.EndsWith("level0"))WriteBuild(game,(file,Noise(11,50000))); // The same length, other bytes.
+                                else if(file!="")File.Delete(Path.Combine(game,file));
                         }
                         void Wait(){for(int wait=0;Updater.Swapping(game);wait++){Check(wait<300,name+"the swap took over 30 s");Thread.Sleep(100);}}
                         void Is(string build)               // The game is this build and the player's own files, and nothing else.
@@ -299,16 +300,22 @@ namespace Minnow
                         if(cut==2)                          // A plan that was cut off is not finished, and not forgotten either.
                         {
                             string[] lines=File.ReadAllLines(plan);
-                            foreach(var bad in new[]{new string[0],lines.Take(lines.Length-1),new[]{lines[0],"end"}})
+                            foreach(var bad in new[]{new string[0],lines.Take(lines.Length-1),new[]{lines[0],"end 1"},lines.Where((line,i)=>i!=lines.Length/2)})
                             {
                                 File.WriteAllLines(plan,bad);
                                 Check(!Updater.Resume(game,gone) && File.Exists(plan) && File.Exists(repair),name+"a damaged plan");
                             }
                             File.WriteAllLines(plan,lines);
+                            using(new FileStream(Path.Combine(work,"swap"),FileMode.Open,FileAccess.ReadWrite,FileShare.None))
+                                Check(Updater.Resume(game,gone),name+"a second window closes while the first one's script is at work");
                         }
                         if(cut==1 && Path.DirectorySeparatorChar=='\\')using(var cmd=Start("cmd.exe","/c \"\""+repair+"\"\""))cmd.WaitForExit();
-                        else if(cut>0)Check(Updater.Resume(game,gone),name+"goes on");
+                        else if(cut>0)Check(Updater.Resume(game,gone,1),name+"goes on");
                         Wait();
+                        if(lose.Contains("|"))              // The new version is damaged and a file of the old one is gone. That must not count as done.
+                        {
+                            Check(File.Exists(plan) && File.Exists(repair),name+"not forgotten");continue;
+                        }
                         Check(!File.Exists(plan) && !File.Exists(repair),name+"finished");
                         bool back=busy && cut==0 || lose!="" && !lose.Contains("/old/"); // Everything was put back. A swap that was cut short goes forward instead.
                         Is(back?one:two);

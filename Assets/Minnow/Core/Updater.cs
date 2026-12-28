@@ -174,15 +174,16 @@ namespace Minnow
         }
         /// <summary>
         /// Goes on with a swap that a power cut stopped. True when the script is running, and then the game must quit.
-        /// folder: where Minnow.exe is. game: number of the process to wait for.
+        /// folder: where Minnow.exe is. game: number of the process to wait for. patience: see Install.
         /// </summary>
-        public static bool Resume(string folder,int game)
+        public static bool Resume(string folder,int game,int patience=60)
         {
             string work=Path.Combine(folder,Work);
             if(!File.Exists(Path.Combine(work,"plan")) || !Owned(work))return false;
             // A script or a plan could have been changed since. So the script is written again, and it refuses paths that leave the folder.
-            try{WriteThrough(Path.Combine(work,"swap.ps1"),Swap);Launch(work,Guid.NewGuid().ToString("N"),$"-Game {game}");return true;}
-            catch(Exception){return false;}                 // The main menu then names the repair file.
+            try{WriteThrough(Path.Combine(work,"swap.ps1"),Swap);Launch(work,Guid.NewGuid().ToString("N"),$"-Game {game} -Patience {patience}");return true;}
+            // Another window may have been faster. Its script is at work, or done and about to open the game. Otherwise the main menu names the repair file.
+            catch(Exception){return Swapping(folder) || !File.Exists(Path.Combine(work,"plan"));}
         }
         void Fail(string words,object why){log(words+" "+why);problem=words;now=Step.Failed;}
         bool Lock()
@@ -401,7 +402,8 @@ namespace Minnow
         // What the script has to do, one step a line. All paths start at the folder of the game. For a move, the disk shows whether it is done.
         // id: ties the plan to one start of the script. file: length, hash and path of a file of the new version. The others are moves, from|to.
         // A new version can have to finish a plan that the one before it wrote. So every later Swap must still understand this format.
-        // end: the last line, so that a plan that was cut off is noticed. aside: the old version's. in: the new version's. keep: a file the player put into one of the game's folders.
+        // was: the same for a file of the old version, to tell whether an undo brought it back. Only those beside Minnow.exe have a hash, others a dash.
+        // end: the last line, with the number of lines, so that a plan with a piece missing is noticed. aside: the old version's. in: the new version's. keep: a file the player put into one of the game's folders.
         string Plan(string id)
         {
             const string Old=Work+"/old/",New=Work+"/new/";
@@ -426,6 +428,13 @@ namespace Minnow
             var into=new HashSet<string>(fresh.Select(Top),StringComparer.OrdinalIgnoreCase); // What lies beside Minnow.exe in the new version.
             var all=into.Union((mine??new HashSet<string>()).Select(Top),StringComparer.OrdinalIgnoreCase).ToList(); // And in either of them.
             var keep=new List<string>();
+            void Was(string file)                           // Notes a file of the old version. The player's own may still change, so they are not noted.
+            {
+                string path=Path.Combine(folder,file),hash="-";
+                if(!File.Exists(path) || Theirs(file))return;
+                if(!file.Contains("/"))using(var sha=SHA256.Create())using(var from=File.OpenRead(path))hash=BitConverter.ToString(sha.ComputeHash(from)).Replace("-","");
+                lines.Add($"was {new FileInfo(path).Length} {hash} {file}");
+            }
             // Moves whole folders where it can, so there are few steps. The game's data comes last, because it holds the version number.
             foreach(string name in all.OrderBy(n=>n.EndsWith("_Data")).ThenBy(n=>n,StringComparer.Ordinal))
             {
@@ -433,14 +442,17 @@ namespace Minnow
                 bool single=File.Exists(path) || Directory.Exists(path) && Link(path); // A single file, or a link that is not followed.
                 if(single || Directory.Exists(path))lines.Add($"aside {name}|{(single && Theirs(name)?spare+"/":Old)}{name}");
                 if(into.Contains(name))lines.Add($"in {New}{name}|{name}");
+                if(single)Was(name);
                 if(single || !Directory.Exists(path))continue;
                 foreach(string file in Walk(path))
                 {
                     string inside=file.Substring(folder.Length).TrimStart('/','\\').Replace('\\','/');
+                    Was(inside);
                     if(Theirs(inside))keep.Add($"keep {Old}{inside}|{(Taken(inside)?spare+"/":"")}{inside}");
                 }
             }
-            return string.Join("\n",lines.Concat(keep))+"\nend\n";
+            lines.AddRange(keep);
+            return string.Join("\n",lines)+"\nend "+lines.Count+"\n";
         }
         static bool Same(byte[] a,byte[] b){for(int i=0;i<32;i++)if(a[i]!=b[i])return false;return true;}
 
@@ -519,8 +531,8 @@ namespace Minnow
                     Thread.Sleep(100);
                 }
         }
-        // Works through the plan. It first checks every file of the new version. Then the draft becomes the plan and the repair file goes beside
-        // the game, and both stay until everything is in place and checked, or everything is back. Each step looks at the disk to see whether it
+        // Works through the plan. It first checks that every file of the new version is there. Then the draft becomes the plan and the repair file goes beside
+        // the game, and both stay until everything is in place and its contents are checked, or everything is back. A file of the old version that is still there then goes. Each step looks at the disk to see whether it
         // is done: what lies in the game's folder is the new one once it is no longer in "new". So the script can be stopped anywhere and started again: it then goes forward from there. It holds the lock "swap" all the time.
         // It must understand the plans of every version before it, see Plan.
         const string Swap=@"param([int]$Game,[string]$Id,[int]$Patience=60,[int]$Cut)
@@ -534,11 +546,11 @@ if(!$lock){exit}
 $again=[IO.File]::Exists(""$work/plan"")
 $draft=if($again){""$work/plan""}else{""$work/draft""}
 if(![IO.File]::Exists($draft)){exit}
-$files=@();$steps=@();$asides=@{};$ins=@{}
+$files=@();$was=@();$steps=@();$asides=@{};$ins=@{}
 $lines=[IO.File]::ReadAllLines($draft)
-if($lines[-1] -ne 'end' -or !($lines -like 'file *'))
+if($lines[-1] -ne ""end $($lines.Length-1)"" -or !($lines -like 'file * Minnow.exe') -or !($lines -like 'was * Minnow.exe'))
 {
-    Write-Host 'The plan of this update is damaged, so it cannot be finished. Download the whole game again.'
+    Write-Host 'The plan of this update is damaged, so it cannot be finished. Download the whole game again, into a new folder.'
     exit 1
 }
 foreach($line in $lines[0..($lines.Length-2)])
@@ -546,6 +558,7 @@ foreach($line in $lines[0..($lines.Length-2)])
     $word,$rest=$line.Split([char[]]' ',2)
     if($word -eq 'id'){if(!$again -and $rest -ne $Id){exit};continue}
     if($word -eq 'file'){$length,$hash,$path=$rest.Split([char[]]' ',3);$files+=,@([long]$length,$hash,$path);$paths=@($path)}
+    elseif($word -eq 'was'){$length,$hash,$path=$rest.Split([char[]]' ',3);$was+=,@([long]$length,$hash,$path);$paths=@($path)}
     else
     {
         $paths=$rest.Split('|')
@@ -584,13 +597,13 @@ function Clear-Empty($path)
     try{if([IO.Directory]::Exists(""$root/$path"") -and ![IO.Directory]::GetFiles(""$root/$path"",'*','AllDirectories').Length){[IO.Directory]::Delete(""$root/$path"",$true)}}
     catch{}
 }
-function Test-Files($place,$full)
+function Test-Files($place,$list,$full)
 {
     $sha=New-Object Security.Cryptography.SHA256CryptoServiceProvider
-    foreach($file in $files)
+    foreach($file in $list)
     {
         $stream=New-Object IO.FileStream (""$place/$($file[2])"",[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read,1048576)
-        try{$same=$stream.Length -eq $file[0] -and (!$full -or [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') -eq $file[1])}
+        try{$same=$stream.Length -eq $file[0] -and (!$full -or $file[1] -eq '-' -or [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') -eq $file[1])}
         finally{$stream.Dispose()}
         if(!$same){throw ""$($file[2]) has changed""}
     }
@@ -599,7 +612,7 @@ try
 {
     if(!$again)
     {
-        Test-Files ""$work/new"" $true
+        Test-Files ""$work/new"" $files
         if([IO.Directory]::GetFiles(""$work/new"",'*','AllDirectories').Length -ne $files.Count){throw 'There are other files in the new version'}
         if([IO.File]::Exists(""$root/$repair"")){[IO.File]::Delete(""$root/$repair"")}
         [IO.File]::Move(""$work/$repair"",""$root/$repair"")
@@ -617,7 +630,9 @@ try
         }
     }
     if($script:moves+1 -eq $Cut){exit}
-    Test-Files $root $again
+    Test-Files $root $files $true
+    $names=@($files|ForEach-Object{$_[2]})
+    foreach($file in $was){if($names -notcontains $file[2]){try{[IO.File]::Delete(""$root/$($file[2])"")}catch{}}}
     [IO.File]::Delete(""$work/undone"")
 }
 catch
@@ -640,13 +655,14 @@ catch
                 Move-Soon $to $from
                 if($to -like 'Your files*'){Clear-Empty $to.Split('/')[0]}
             }
+            Test-Files $root $was $true
         }
         [IO.File]::WriteAllText(""$work/undone"",$why)
     }
     catch
     {
         $lock.Dispose()
-        [void](New-Object -ComObject WScript.Shell).Popup(""Some files of the game are in use, so its update could not finish. Restart the PC, then open '$repair' in the folder of the game."",0,'Minnow',48)
+        [void](New-Object -ComObject WScript.Shell).Popup(""The update could not finish, because some files are in use or missing. Restart the PC, then open '$repair' in the folder of the game. If that does not help, download the whole game again, into a new folder."",$Patience*10,'Minnow',48)
         exit
     }
 }
