@@ -51,6 +51,7 @@ namespace Minnow
                 if(p.Locked)Do(ref cmd,Spot(.6f,8.67f),Chore.Unlock);else jammed=false;
                 return;
             }
+            if(!box && Bait(ref cmd,p))return;
             if(low)
             {
                 Doing="Stowing boxes";
@@ -67,7 +68,6 @@ namespace Minnow
             }
             else
             {
-                if(!box && Bait(ref cmd,p))return;
                 // Down when two crates wait, when no more are coming, or when it left a rack open.
                 bool more=p.Raw+p.Sorted+p.Cut>0;
                 if(!box && (p.Waiting==2 || !more && p.Waiting>0 || !more && Array.Exists(p.Loose,c=>c.On)) && bay>=0){Doing="Stowing boxes";Go(ref cmd,chute);return;}
@@ -95,6 +95,7 @@ namespace Minnow
         {
             var rig=p.Poles;
             if(rig==null || rig.School==0 || rig.Bait==0 || !Array.Exists(rig.Poles,x=>x.Seat>=0))return false;
+            if(Self.Pos.Y<-1 && Shutting(ref cmd,p))return true; // Below, it shuts the open rack before it goes up.
             Doing="Throwing bait";
             var at=Spot(PoleRig.Well.X,PoleRig.Well.Y);
             if(!rig.Spray)Do(ref cmd,at,Chore.Spray,true);else if(rig.Frenzy<.6f)Do(ref cmd,at,Chore.Chum);else Go(ref cmd,at);

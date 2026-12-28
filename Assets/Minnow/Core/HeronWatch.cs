@@ -9,7 +9,7 @@ namespace Minnow.Heron
     public enum Job : byte { None, Helm, Net, Sort, Cut, Pack, Load, Lock, Take, Brake, Wind, Inspect, Reset, Gate, Stow, Pickup, Power, Ladder, Escape, Chart, Repair, Remove, Release, Return, Unlock,
         // The trawl in the main game, see HeronTrawl. Each names what it leads to, so a press that arrives too late does nothing.
         FitTrawl, FitRing, Untie, TakePusher, HangUp, Toss, FitShrimp,
-        TakePole, HangPole, Chum, Spray } // Pole-and-line fishing in Noio Bay, see PoleRig.
+        TakePole, HangPole, Chum, Spray, StopSpray } // Pole-and-line fishing in Noio Bay, see PoleRig.
     public sealed class Hand
     {
         public bool Active,Box,Brace,Duck;
@@ -232,7 +232,7 @@ namespace Minnow.Heron
                 case Job.FitTrawl:case Job.FitRing:case Job.Untie:case Job.TakePusher:case Job.HangUp:case Job.Toss:case Job.FitShrimp:
                     if(Trawl==null||!Trawl.Use(this,i,expected))return false;
                     break;
-                case Job.TakePole:case Job.HangPole:case Job.Chum:case Job.Spray:
+                case Job.TakePole:case Job.HangPole:case Job.Chum:case Job.Spray:case Job.StopSpray:
                     if(Poles==null||!Poles.Use(this,i,expected))return false;
                     break;
                 default:return false;

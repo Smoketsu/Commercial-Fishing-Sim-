@@ -203,7 +203,7 @@ namespace Minnow
                     (trawl.Shrimping?"Shrimp":Plant.Poles!=null?"Bait fish":"School")+$"   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":trawl.Shrimping?"No shrimp here":"No school in net range",false);
             if(Plant.Poles is PoleRig poles)
             {
-                Row("POLES   "+poles.Line(Plant),poles.Dry>250);
+                Row("POLES   "+poles.Line(Plant),poles.Dry>250 && !Plant.Power);
                 var here=latest.Hull.Origin;var spot=NoioFish.Bay.OrderBy(g=>Inlet.Range(here,g.Point)).First(); // Closest place with bait.
                 if(poles.Bait<=4 && poles.School==0 && shipSeen.SchoolRange==0)
                     Row($"Bait   {spot.Name}   {Inlet.Range(here,spot.Point):F0} m   {Soundings.Bearing(spot.Point-here):000}°",false);

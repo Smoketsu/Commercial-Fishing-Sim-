@@ -206,6 +206,17 @@ namespace Minnow
             early.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);early.Run(2);early.Must(1,Chore.Spray,true);early.Must(1,Chore.Chum);early.Run(PoleRig.ThrowTicks);early.Must(1,Chore.Chum);
             early.Stand(1,PoleRig.Rail[2].X,PoleRig.Rail[2].Y);early.Run(2);early.Must(1,Chore.TakePole);early.Run(2);Check(again.At==3,"pole in hand, at "+again.At);
             early.Must(1,Chore.HangPole);early.Run(1);Check(again.At==2,"back to the pole, at "+again.At);
+            // With the first two down the hatch and the third still in the air, the lesson waits for it.
+            var third=early.Ship.Plant.Poles.Poles[2];var fisher=new Fisher(early,1,2);int turn=0; // turn: number of the latest input.
+            for(int want=2;want<=3;want++)
+            {
+                fisher.Stand();
+                while(third.Landed<want){Check(turn<12000,"no fish");fisher.Step(++turn);early.Run(1);}
+                early.Must(1,Chore.HangPole);
+                if(want==2){early.Run(PoleRig.FlyTicks);Toss(early);}
+            }
+            early.Run(2);Check(third.Phase==PolePhase.Fly && early.Ship.Trawl.Loose.Count==0 && !again.Finished,"done with a fish in the air");
+            early.Run(PoleRig.FlyTicks);Toss(early);early.Run(2);Check(again.Finished,"done, at "+again.At);
         });
         // The run through the school is blocked by land from here. She waits for the player to steer clear, and the tutorial still ends.
         static void TutorialTowByLand()

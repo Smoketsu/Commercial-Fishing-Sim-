@@ -79,6 +79,15 @@ namespace Minnow
             plant.Power=true;t.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);
             Check(t.Do(1,Chore.Chum) && !t.Do(1,Chore.Chum) && rig.Bait==PoleRig.Tank/2-1,"one scoop at a time");
             Check(rig.Frenzy==0,"nobody there to eat it");
+            // Two players who both want the spray on don't switch it off again.
+            t.Stand(2,PoleRig.Well.X+.5f,PoleRig.Well.Y);t.Must(1,Chore.Spray,true);
+            Check(!t.Do(2,Chore.Spray,true) && rig.Spray,"the second press leaves the spray on");
+            t.Must(2,Chore.StopSpray,true);Check(!rig.Spray,"the spray stops");
+            // The warning is about the outage, not about the minute after it.
+            plant.Power=false;t.Run(400);Check(rig.Line(plant).StartsWith("No water"),"a warning during the outage");
+            plant.Power=true;t.Run(1);Check(rig.Dry>250 && !rig.Line(plant).StartsWith("No water"),"no warning once the water runs");
+            // The trawl takes neither the bait nor skipjack, so it stays ashore.
+            t.Stand(1,.3f,1.45f);Check(!t.Do(1,Chore.FitTrawl,true),"a trawl in Noio Bay");
             // Elsewhere there are no poles, and the packet stays as it was.
             Region.Use(RegionId.GullInlet);t=new HeronTrip(1);t.Run(1);Check(t.Ship.Plant.Poles==null && Seen(t).Plant.Poles==null,"poles outside Noio Bay");
         });
@@ -150,6 +159,33 @@ namespace Minnow
             for(int tick=1;tick<400;tick++){early.Inputs[1]=new Command{Seq=tick,Yaw=90,Pitch=tick%40<20?30:-20};early.Run(1);}
             Check(early.Ship.Plant.Poles.Poles[1].Landed==0,"nothing on the hook");
             early.Stand(2,.3f,8);early.Run(2);Check(early.Ship.Plant.Poles.Held(1)<0,"walking off hangs the pole up");
+        });
+        // The last box of a full hold waits for a fish in the air, also when the school is gone before it lands.
+        static void PoleLastBox()=>OnNoio(()=>
+        {
+            var t=new HeronTrip(2);t.Run(1);var ship=t.Ship;var rig=ship.Plant.Poles;var pole=rig.Poles[1];Net(t);
+            int school=First(t,PoleRig.Skipjack),tick=1;
+            for(int n=0;n<44;n++)                        // Eleven boxes from other schools, dropped through the hatch.
+            {
+                ship.Trawl.Swing(school+1+n/16,n%16,new System.Numerics.Vector2(0,(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2),default,0,0);
+                if(n%4==3)t.Run(100);                    // Four at once, so that they share a box.
+            }
+            Toss(t);Check(ship.Plant.Raw==11 && ship.Aboard==11,"eleven boxes, got "+ship.Aboard);
+            var fisher=new Fisher(t,2,1);
+            for(int want=1;want<=2;want++)               // The first fish goes down the hatch, the second is still in the air.
+            {
+                t.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);fisher.Stand();
+                while(pole.Landed<want)
+                {
+                    Check(tick<6000,"no fish");Beside(t,school);if(rig.Frenzy<.6f)t.Do(1,Chore.Chum);
+                    fisher.Step(tick++);t.Run(1);
+                }
+                t.Must(2,Chore.HangPole);
+                if(want==1){t.Run(PoleRig.FlyTicks);Toss(t);}
+            }
+            Check(pole.Phase==PolePhase.Fly && ship.Trawl.Loose.Count==0 && ship.Aboard==12,"one in the last box and one in the air");
+            Beside(t,school,200);t.Run(PoleRig.FlyTicks+5);Toss(t);
+            Check(ship.Plant.Raw==HeronShip.MaxBoxes && ship.Aboard==HeronShip.MaxBoxes && Raw(ship)==46,$"both in the twelfth box, got {ship.Aboard} boxes and {Raw(ship)} fish");
         });
         // Player 1 throws whatever lies on deck into the hatch, as after a tow. Does nothing while the deck is clear.
         static void Toss(HeronTrip t)
@@ -241,9 +277,17 @@ namespace Minnow
             var rig=ship.Plant.Poles;int filled=b.Tick;
             Check(rig.Bait==PoleRig.Tank && ship.Aboard==0,"tank full, got "+rig.Bait+": "+b.Log.Tail);
             int seen=0,shut=0;float pitch=30;      // Ticks since a bite, boxes behind shut gates and where the player looks, degrees below level.
+            int Behind()=>Enumerable.Range(0,12).Where(i=>ship.Plant.Shut[i]).Sum(i=>ship.Plant.Count[i]); // Boxes behind shut gates.
+            int Swung()=>rig.Poles.Sum(p=>p.Landed); // Fish so far.
             foreach(int school in Enumerable.Range(1,w.Grounds.Groups.Length-1).Where(g=>w.Grounds.Groups[g].Species==PoleRig.Skipjack))
             {
                 if(ship.Full || rig.Bait==0)break;
+                int before=Swung();                // Fish from the schools before this one.
+                if(before>0)                       // On the way there the deckhand stows them all, and is still below when she arrives.
+                {
+                    b.Hull=HandBoat.Still(Harbor.Berth);b.Until(()=>Behind()>=(before+3)/4 && !Array.Exists(ship.Plant.Shut,x=>!x),20000,"stowed on the way");
+                    Check(w.Crew[w.Find(Deckhand.Id)].Pos.Y<-1,"the deckhand is below");
+                }
                 for(int t=0;t<9000 && w.Grounds.Groups[school].Alarm<.9f && !ship.Full;t++)
                 {
                     b.Hull=HandBoat.Still(w.Grounds.Groups[school].Center+V.UnitX*8);
@@ -252,10 +296,11 @@ namespace Minnow
                     b.Keys[0]=new Command{Yaw=90,Pitch=pitch};
                     b.Run();
                 }
+                Check(Swung()>before,"no help at the next school: "+b.Log.Tail);
             }
-            int landed=rig.Poles.Sum(p=>p.Landed),fished=b.Tick;
+            int landed=Swung(),fished=b.Tick;
             b.Hull=HandBoat.Still(Harbor.Berth);
-            for(int t=0;t<20000 && shut<(landed+3)/4;t++){b.Run();shut=Enumerable.Range(0,12).Where(i=>ship.Plant.Shut[i]).Sum(i=>ship.Plant.Count[i]);}
+            for(int t=0;t<20000 && shut<(landed+3)/4;t++){b.Run();shut=Behind();}
             b.Run(60);ship.Stow(null);
             Console.WriteLine($"      Tank full after {filled/3000f:F1} min, {landed} fish by {fished/3000f:F1} min, {ship.Booked} boxes booked by {b.Tick/3000f:F1} min");
             Check(b.Log.Saw("Throwing bait") && landed>=12 && ship.Booked>=landed/4,"catch booked, "+landed+" fish and "+ship.Booked+" boxes: "+b.Log.Tail);

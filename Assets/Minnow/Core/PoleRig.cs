@@ -74,7 +74,7 @@ namespace Minnow.Heron
             var h=w.Crew[seat];
             if(h.Box || w.Trawl.Holds(seat))return Job.None;
             if(Held(seat)>=0)return alternate?Job.None:Job.HangPole;
-            if(Near(h.Pos,Well,.7f))return alternate?Job.Spray:Bait>0?Job.Chum:Job.None;
+            if(Near(h.Pos,Well,.7f))return alternate?(Spray?Job.StopSpray:Job.Spray):Bait>0?Job.Chum:Job.None;
             return !alternate && Free(h.Pos)>=0?Job.TakePole:Job.None;
         }
         int Free(V at)=>Array.FindIndex(Rail,r=>Near(at,r,.45f)) is var n && n>=0 && Poles[n].Phase==PolePhase.Free?n:-1; // Pole in reach that hangs on the rail, its last fish landed.
@@ -89,7 +89,7 @@ namespace Minnow.Heron
                     p.Seat=seat;p.Phase=PolePhase.Up;p.Timer=UpTicks;p.pitch=w.Crew[seat].Pitch;p.rise=0;
                     return true;
                 case Job.HangPole:Hang(Held(seat));return true;
-                case Job.Spray:Spray=!Spray;return true;
+                case Job.Spray:case Job.StopSpray:Spray=job==Job.Spray;return true;
                 case Job.Chum:
                     if(w.Tick-thrown<ThrowTicks)return false;
                     thrown=w.Tick;Bait--;Throws++;
@@ -107,6 +107,8 @@ namespace Minnow.Heron
             if(p.Phase!=PolePhase.Fly)p.Phase=PolePhase.Free;
         }
         internal void PutBack(int seat)=>Hang(Held(seat));
+        // More fish of this school may still land: they are in reach, or one of them is in the air. Its last box waits for them.
+        internal bool Expects(int school)=>school==School || Array.Exists(Poles,p=>p.Phase==PolePhase.Fly && p.school==school);
         /// <summary>Live bait from the ring net. Returns nothing: what does not fit was let go before the haul.</summary>
         internal void Fill(int scoops)=>Bait=Math.Min(Tank,Bait+scoops);
         /// <summary>The school in reach stays hungry and wild. For the lesson, where one player cannot throw bait and hold a pole.</summary>
@@ -258,11 +260,11 @@ namespace Minnow.Heron
                 _=>""
             };
             string spray=Spray?"R  Spray off":"R  Spray on";
-            return Context(w,seat,true)==Job.Spray?(Bait>0?$"E  Throw bait   /   {Bait} scoops left     ":"No bait   Net some in the lagoon     ")+spray:
+            return Context(w,seat,true)!=Job.None?(Bait>0?$"E  Throw bait   /   {Bait} scoops left     ":"No bait   Net some in the lagoon     ")+spray:
                 Context(w,seat,false)==Job.TakePole?"E  Take a pole":null;
         }
         /// <summary>One line for the readout: what the school or the tank needs now.</summary>
-        public string Line(HeronWatch w)=>Dry>250?$"No water in the tank   Half the bait dies in {(DryTicks-Dry)/50} s":
+        public string Line(HeronWatch w)=>Dry>250 && !w.Power?$"No water in the tank   Half the bait dies in {(DryTicks-Dry)/50} s":
             School==0?$"Bait {Bait}/{Tank}   "+(Bait==0?"Net some in the lagoon":"Look for diving birds"):
             Frenzy==0?"Skipjack here   Throw bait":Frenzy<.35f?"They lose interest   Throw bait":
             Spray && w.Power?"They bite   Bait "+Bait:"They bite   Turn on the spray";

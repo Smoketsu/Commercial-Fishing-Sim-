@@ -149,7 +149,7 @@ namespace Minnow
                         pitch=since>.3f?Mathf.Max(-20,pitch-250*Time.deltaTime):Mathf.Min(30,pitch+200*Time.deltaTime);
                         Look(90,pitch);
                         string name=!bitten && since>.1f?"3 Bite":!flown && pole.Phase==PolePhase.Fly && pole.Timer<20?"4 Fish in the air":null;
-                        yield return new WaitForEndOfFrame();
+                        yield return screen?new WaitForEndOfFrame():null; // Without a screen no frame ever ends.
                         if(name==null){frames++;time+=Time.unscaledDeltaTime;slowest=Mathf.Max(slowest,Time.unscaledDeltaTime);continue;}
                         if(name[0]=='3')bitten=true;else flown=true;
                         if(!screen)continue;

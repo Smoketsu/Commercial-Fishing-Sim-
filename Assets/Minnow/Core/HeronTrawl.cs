@@ -103,7 +103,7 @@ namespace Minnow.Heron
             if(Landed && !Open && Near(h.Pos,Knot,.6f))return Job.Untie;
             if(Near(h.Pos,Rack,.8f) && (Holds(seat) || Held(-1)>=0))return Holds(seat)?Job.HangUp:Job.TakePusher;
             if(!alternate || Holds(seat))return Job.None;
-            if(w.NetPhase==0 && !Landed && Near(h.Pos,new F(-.48f,1.45f),1.21f))return !On?Job.FitTrawl:!Shrimping && ShrimpGround.Here?Job.FitShrimp:Job.FitRing;
+            if(w.NetPhase==0 && !Landed && Near(h.Pos,new F(-.48f,1.45f),1.21f))return !On?(PoleRig.Here?Job.None:Job.FitTrawl):!Shrimping && ShrimpGround.Here?Job.FitShrimp:Job.FitRing;
             return Job.None;
         }
         // Slot of the loose fish nearest to p, or -1. p: feet in model metres.
@@ -160,6 +160,10 @@ namespace Minnow.Heron
             return Landed?Boxes(net,lying):Boxes(net)+Boxes(lying);
         }
 
+        // The net on the winch can catch this kind. The sounder shows no other. Skipjack dive out under the ring.
+        internal bool Takes(StockKind kind)=>Shrimping?kind==ShrimpGround.Kind:On?kind is StockKind.Mackerel or StockKind.Herring or StockKind.Pollock:
+            kind!=StockKind.Cod && kind!=StockKind.Halibut && kind!=PoleRig.Skipjack && kind!=ShrimpGround.Kind;
+
         // Lets the mouth go at the stern of hull. Public so that a scripted run that moves the boat can move the net with her.
         public void Shoot(Frame hull){Mouth=Fishery.Flat(hull.World(Stern));Pace=Deep=0;mud=0;Snagged=taut=false;}
         // One tick of towing. room: boxes free for everything here, including what is already caught.
@@ -176,8 +180,7 @@ namespace Minnow.Heron
             for(int i=1;i<grounds.Groups.Length;i++)
             {
                 var school=grounds.Groups[i];
-                if((Shrimping?school.Species!=ShrimpGround.Kind:
-                    school.Species!=StockKind.Mackerel && school.Species!=StockKind.Herring && school.Species!=StockKind.Pollock) ||
+                if(!Takes(school.Species) ||
                     Inlet.Range(school.Center,Mouth)>HalfMouth+school.Spread)continue;
                 uint inside=0; // Fish in the mouth now, one bit each.
                 for(int n=0;n<school.Capacity;n++)
@@ -289,7 +292,7 @@ namespace Minnow.Heron
                     hopper.Add(f);f.Gone=true;deck[i]=f;
                 }
             }
-            Pack(packed);
+            Pack(w,packed);
             Table.Step(w,new F(-9.81f*MathF.Sin(w.Roll*.017453293f),9.81f*MathF.Sin(w.Pitch*.017453293f)));
             List();
         }
@@ -304,7 +307,6 @@ namespace Minnow.Heron
                         Mark=new FishMark(FishMark.Roll(deck[i].School,deck[i].Index),FishMark.FreshAt(deck[i].Air,-1,now))});
             }
         }
-        public int Filling;                            // School the poles still catch from, 0 for none. Its last box waits for more. See PoleRig.
         // A fish swung aboard with a pole joins the ones on deck. at, speed, yaw: as in the bed. clock: trip tick.
         internal void Swing(int school,int index,F at,F speed,float yaw,int clock)
         {
@@ -314,13 +316,13 @@ namespace Minnow.Heron
         // Fish that still fit into the box this school has started, 0 when it has none.
         internal int Gap(int school)=>-(deck.FindAll(f=>!f.Gone && f.School==school).Count+hopper.FindAll(f=>f.School==school).Count)&HeronShip.PerBox-1;
         // Four fish of one school make a box. The last ones of a school go in a part box.
-        void Pack(Action<FishLot> packed)
+        void Pack(HeronWatch w,Action<FishLot> packed)
         {
             for(int i=0;i<hopper.Count;)
             {
                 int school=hopper[i].School;
                 var box=hopper.FindAll(f=>f.School==school);
-                if(box.Count<HeronShip.PerBox && (school==Filling || deck.Exists(f=>!f.Gone && f.School==school) || Landed && net.Exists(f=>f.School==school)))
+                if(box.Count<HeronShip.PerBox && (w.Poles?.Expects(school)==true || deck.Exists(f=>!f.Gone && f.School==school) || Landed && net.Exists(f=>f.School==school)))
                 {i++;continue;} // More of them are still to come.
                 var lot=new FishLot{School=school,Kind=box[0].Kind,Air=box[0].Air,Ice=-1};
                 for(int n=0;n<box.Count && n<HeronShip.PerBox;n++)

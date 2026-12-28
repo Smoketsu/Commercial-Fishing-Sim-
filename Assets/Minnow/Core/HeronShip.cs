@@ -87,8 +87,7 @@ namespace Minnow
             for(int i=1;i<grounds.Groups.Length;i++)
             {
                 var school=grounds.Groups[i];  // School.Bottom says the same, but Tools/Operations builds with an older Grounds.cs.
-                if(school.Species==StockKind.Cod || school.Species==StockKind.Halibut || school.Species==PoleRig.Skipjack || // Skipjack dive out under the ring.
-                    (school.Species==ShrimpGround.Kind)!=Trawl.Shrimping)continue;
+                if(!Trawl.Takes(school.Species))continue;
                 float range=Inlet.Range(school.Center,ring);
                 if(range<near && school.Free!=0)
                 {
@@ -206,7 +205,6 @@ namespace Minnow
             }
             Plant.Poles?.Step(Plant,grounds,hull,school=>(MaxBoxes-Aboard)*PerBox+Trawl.Gap(school),
                 (school,index,at,speed,yaw)=>Trawl.Swing(school,index,at,speed,yaw,clock));
-            Trawl.Filling=Plant.Poles?.School??0;
             Trawl.Step(Plant,lot=>{lot.Id=++lastLot;raw.Add(lot);Plant.Raw++;Plant.Made++;Plant.Revision++;},clock);
             var table=Trawl.Table;
             if(table.Clean){table.Clear();sorted.Add(Take(raw));Plant.Raw--;Plant.Sorted++;Plant.Revision++;}

@@ -346,7 +346,7 @@ namespace Minnow
                 new TutorialStep("Bite? Look up fast",()=>Landed()>0,fact:"The hook has no barb, so hurry"),
                 new TutorialStep("Swing three aboard",()=>Landed()>=enough,fact:"Nobody should stand behind you"),
                 new TutorialStep("Hang up the pole",()=>Mine()<0,fact:""),
-                new TutorialStep("Throw them down the hatch",()=>w.Ship.Trawl.Loose.Count==0,Post(0,(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2))},
+                new TutorialStep("Throw them down the hatch",()=>w.Ship.Trawl.Loose.Count==0 && !Array.Exists(R().Poles,p=>p.Phase==PolePhase.Fly),Post(0,(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2))}, // The last fish may still be in the air.
                 Help,at=>at is >2 and <6 && Mine()<0?2:at,Fishery.Flat(fish.Center));
         }
 
