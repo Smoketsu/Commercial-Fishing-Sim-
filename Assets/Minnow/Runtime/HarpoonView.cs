@@ -51,22 +51,30 @@ namespace Minnow
         public void Show(Threat t,in Snapshot world,ulong me,Transform eye,SharkView sharks,Ocean ocean)
         {
             Bar=false;
-            // A new throw starts where the harpoon was drawn last. A miss flies on to the water, or into the boat when that is in the way.
-            if(!fresh && (byte)(t.Throws-throws)==1)
+            // Somebody who joins just after a throw into the boat finds the harpoon where it lies.
+            bool late=fresh && t.Flight>0 && t.Struck==SharkHarpoon.OnBoat;
+            if(late)Rest(t,world,me,eye);
+            // A new throw starts where the harpoon was drawn last. A miss flies on to the water.
+            if(late || !fresh && (byte)(t.Throws-throws)==1)
             {
                 flown=back=0;start=harpoon.localPosition;aim=harpoon.localRotation;
                 Vector3 o=harpoon.position,d=harpoon.up; // Its middle and its way.
-                float far=d.y<-.05f?Mathf.Clamp((ocean.DisplayHeight((o+d*6).N())-o.y)/d.y,2,SharkHarpoon.Reach):SharkHarpoon.Reach; // Metres to the water.
-                var way=hull.InverseTransformDirection(d)*far;  // From its middle to there, hull metres.
-                float open=SharkHarpoon.Clear(start.N(),way.N()); // How much of that the boat leaves open.
-                Aboard=t.Struck==0 && open<1;
-                end=start+(Aboard?way*Mathf.Max(0,open-TunaView.Pole/far):way); // Its point stops at the boat, half its length ahead of its middle.
+                end=hull.InverseTransformPoint(o+d*(d.y<-.05f?Mathf.Clamp((ocean.DisplayHeight((o+d*6).N())-o.y)/d.y,2,SharkHarpoon.Reach):SharkHarpoon.Reach));
+                Aboard=t.Struck==SharkHarpoon.OnBoat;           // The thrower's screen decided that, for everybody.
+                if(Aboard)
+                {
+                    var look=(aim*Y).N();                       // The way it goes, in the hull.
+                    // Measured from beside the thrower, .55 m behind its middle, because its point can be through a near wall already.
+                    var point=SharkHarpoon.Contact(start.N()-look*.55f,ref look).U();
+                    aim=Quaternion.FromToRotation(aim*Y,look.U())*aim;end=point-look.U()*TunaView.Pole; // Its point stays at the surface.
+                }
+                if(late){flown=1;harpoon.localPosition=end;harpoon.localRotation=aim;}
             }
             fresh=false;throws=t.Throws;
             bool gone=Aloft || t.Flight>0;  // Thrown, and not back yet.
             if(Aloft)
             {
-                if(t.Struck>0 && sharks!=null)end=hull.InverseTransformPoint(sharks.Fin(t.Struck-1)); // The shark swims on while it flies.
+                if(t.Hit>=0 && sharks!=null)end=hull.InverseTransformPoint(sharks.Fin(t.Hit)); // The shark swims on while it flies.
                 flown=Mathf.Min(1,flown+Time.deltaTime*TunaView.Throw/Mathf.Max(1,Vector3.Distance(start,end)));
                 harpoon.localPosition=Vector3.Lerp(start,end,flown)+Y*(.15f*Mathf.Sin(flown*Mathf.PI));harpoon.localRotation=aim;
                 // A crewmate's arms stay out behind it until it lands. This player's own hands are free.
@@ -80,20 +88,23 @@ namespace Minnow
                 var half=hull.right*Mathf.Sign(end.x)*TunaView.Pole; // Half its length, away from the boat.
                 TunaView.Lay(harpoon,w-half,w+half,hull.up);
             }
-            else if(!gone && t.Harpooner!=0 && TunaView.Hold(view,world,t.Harpooner-1,me,eye,null,grips,out var hand,out var look)) // hand: the right hand. look: the way it points. World.
-            {
-                TunaView.Lay(harpoon,hand-look*.7f,hand+look*1.2f,hull.up);
-                if(world.At(t.Harpooner-1).Id==me){Bar=true;BarWay=look;}
-            }
-            else if(!gone)
-            {
-                var rack=hull.TransformPoint(SharkHarpoon.Rack.U());
-                TunaView.Lay(harpoon,rack+hull.up*TunaView.Pole,rack-hull.up*TunaView.Pole,hull.forward);
-            }
+            else if(!gone)Rest(t,world,me,eye);
             // Its line, from the rail to its butt. None when it never went over the side.
             bool roped=gone && !Aboard;
             if(line.gameObject.activeSelf!=roped)line.gameObject.SetActive(roped);
             if(roped)TunaView.Stretch(line,hull.TransformPoint(new Vector3(Mathf.Sign(end.x)*2.2f,1,Mathf.Clamp(end.z,-5,5))),harpoon.position-harpoon.up*TunaView.Pole,.012f);
+        }
+        // Draws it in somebody's hands or on its rack. The parameters are those of Show.
+        void Rest(Threat t,in Snapshot world,ulong me,Transform eye)
+        {
+            if(t.Harpooner!=0 && TunaView.Hold(view,world,t.Harpooner-1,me,eye,null,grips,out var hand,out var look)) // hand: the right hand. look: the way it points. World.
+            {
+                TunaView.Lay(harpoon,hand-look*.7f,hand+look*1.2f,hull.up);
+                if(world.At(t.Harpooner-1).Id==me){Bar=true;BarWay=look;}
+                return;
+            }
+            var rack=hull.TransformPoint(SharkHarpoon.Rack.U());
+            TunaView.Lay(harpoon,rack+hull.up*TunaView.Pole,rack-hull.up*TunaView.Pole,hull.forward);
         }
     }
 }

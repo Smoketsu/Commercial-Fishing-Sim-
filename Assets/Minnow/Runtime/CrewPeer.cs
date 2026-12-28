@@ -225,7 +225,7 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadThreat(image);
         }
-        // The harpoon against sharks. act: what they asked for. shark: the one that a throw hit on their screen, from 0, or -1 for none. epoch: trial the player sees.
+        // The harpoon against sharks. act: what they asked for. shark: the one that a throw hit on their screen, from 0, -1 for none, or SharkHarpoon.Blocked. epoch: trial the player sees.
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void HarpoonRpc(HarpoonAct act,sbyte shark,int epoch,RpcParams info=default)
         {

@@ -189,7 +189,9 @@ namespace Minnow
             Check(!Ask(HarpoonAct.Throw,0),"one throw at a time");
             b.Step(SharkHarpoon.Retrieve-1);Check(!Ask(HarpoonAct.Throw,0),"still on its way back");
             b.Step();Check(Ask(HarpoonAct.Throw,1) && b.W.Threat.Struck==2 && b.W.Threat.Sharks==2 && b.W.Threat.Driven(1),"a hit drives one off");
-            b.Step(SharkHarpoon.Retrieve);Check(Ask(HarpoonAct.Throw,1) && b.W.Threat.Sharks==2,"the same shark is not there twice");
+            Check(b.W.Threat.Hit==1,"that one");
+            b.Step(SharkHarpoon.Retrieve);Check(Ask(HarpoonAct.Throw,SharkHarpoon.Blocked) && b.W.Threat.Struck==SharkHarpoon.OnBoat && b.W.Threat.Hit==-1 && b.W.Threat.Sharks==2,"a throw into the boat is a miss that every screen knows");
+            b.Step(SharkHarpoon.Retrieve);Check(Ask(HarpoonAct.Throw,1) && b.W.Threat.Struck==0 && b.W.Threat.Hit==-1 && b.W.Threat.Sharks==2,"the same shark is not there twice");
             int lost=b.W.Threat.Losses;
             b.Until(()=>b.W.Threat.Losses>lost,Threat.SharkBite*3,"a bite");
             Check(b.W.Threat.Next==Threat.SharkBite*3/2,"two sharks bite less often, "+b.W.Threat.Next);
@@ -365,9 +367,20 @@ namespace Minnow
                 Check(Over(side*1.9f,eyes,new V(side*4,-.7f,-3)) && Over(side*1.6f,eyes,new V(side*9,-.7f,-6)),"over the near side");
                 Check(!Over(-side*1.6f,eyes,new V(side*4,-.7f,-3)),"not through the deck");
                 Check(!Over(side*.6f,eyes,new V(side*4,-.7f,-3)),"not through the side");
-                Check(!Over(side*1.9f,.6f,new V(side*5,-.7f,-3)),"not through the side from a crouch");
+                Check(Over(side*1.9f,1.01f,new V(side*5,-.7f,-3)) && !Over(side*1.2f,1.01f,new V(side*5,-.7f,-3)),"from a crouch only close to the side"); // 1.01: a crouched eye, metres.
+                V fore=new V(side*1.8f,eyes,4.7f),bow=new V(-side*2,-.7f,10.3f);
+                Check(!SharkHarpoon.Hits(bow,fore,V.Normalize(bow-fore)),"not through the foredeck");
                 Check(Over(0,eyes,new V(0,-.7f,-10)) && !Over(side*1.2f,eyes,new V(side*1.2f,-.7f,-7.5f)),"astern through the gap at the ladder, not through the stern");
             }
+            // A throw that the boat stopped comes to rest on it on every screen, whichever way that one draws the pole.
+            foreach(var from in new[]{new V(1.75f,1.4f,2.5f),new V(-1.6f,.9f,-2),new V(0,1.2f,-4),new V(1.8f,1.5f,4.7f)})
+                for(int yaw=0;yaw<360;yaw+=15)for(int pitch=-60;pitch<=85;pitch+=5)
+                {
+                    float turn=yaw*MathF.PI/180,tip=pitch*MathF.PI/180;V way=new V(MathF.Sin(turn)*MathF.Cos(tip),-MathF.Sin(tip),MathF.Cos(turn)*MathF.Cos(tip)),first=way;
+                    V at=SharkHarpoon.Contact(from,ref way);
+                    Check(MathF.Abs(at.X)<2.36f && at.Y>-.01f && at.Y<2.6f && at.Z>-5.51f && at.Z<7.21f && MathF.Abs(way.Length()-1)<.001f,$"at {at} from {from}, {yaw} round and {pitch} down");
+                    Check(way.Y<=first.Y+.001f || pitch>80,"it only tips down");
+                }
             // A pole aimed at the plates stops on them.
             V down=new V(3,-3,0);float open=SharkHarpoon.Clear(new V(0,1.5f,-2),down);
             Check(MathF.Abs(1.5f+down.Y*open)<.01f,"it stops on the deck");

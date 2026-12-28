@@ -16,9 +16,11 @@ namespace Minnow
         public const int Retrieve=200;          // Time from a throw until it is back in hand, ticks. Trial.
         // Where it hangs, by the left corner of the wheelhouse, and where to stand for it. The right corner has the squid lamps.
         public static readonly V Rack=new V(-1.45f,1.25f,.78f),RackFeet=new V(-1.01f,0,.25f);
+        public const int Blocked=-2;            // What a player's order says instead of a shark when the boat stops the throw. A miss is -1.
+        public const byte OnBoat=255;           // The same in Threat.Struck, for every screen.
         const float Side=.6f;                   // Top of the solid part of the sides, metres. The top rail at 1.02 m stands on open posts, so a throw goes between them.
         // What stops a throw: opposite corners of each solid box. The wheelhouse comes first, see Indoors.
-        // shortcut: boxes, without the gear on deck and the rise of the sides toward the bow, until somebody throws through one of those.
+        // shortcut: boxes, without the gear on deck, the rise of the sides toward the bow and the openings low in them, until somebody throws through one of those.
         static readonly (V Low,V High)[] solid=
         {
             (new V(-1.42f,0,.84f),new V(1.42f,2.58f,4.56f)),          // Wheelhouse.
@@ -27,7 +29,10 @@ namespace Minnow
             (new V(2.2f,0,-5.5f),new V(2.35f,Side,5.5f)),             // Starboard side.
             (new V(-2.3f,0,-5.5f),new V(-.6f,Side,-5.4f)),            // Stern, left and right of the ladder.
             (new V(.6f,0,-5.5f),new V(2.3f,Side,-5.4f)),
-            (new V(-1.98f,-2,5.45f),new V(1.98f,.82f,6.3f)),          // Bow.
+            (new V(-2.1f,-2,5.35f),new V(2.1f,.85f,5.9f)),            // Foredeck, narrower toward the stem.
+            (new V(-1.75f,-2,5.9f),new V(1.75f,.88f,6.4f)),
+            (new V(-1.3f,-2,6.4f),new V(1.3f,.91f,6.8f)),
+            (new V(-.75f,-2,6.8f),new V(.75f,.93f,7.2f)),
         };
 
         /// <summary>At the rack and looking at it. The ice chest is as near, but behind.</summary>
@@ -52,6 +57,20 @@ namespace Minnow
             float open=1;
             foreach(var box in solid)open=MathF.Min(open,Enter(from,way,box.Low,box.High));
             return open;
+        }
+        /// <summary>Where a throw that the boat stopped meets it, deck metres. Every screen draws the pole a little differently, so where this one would
+        /// clear the boat, it is tipped down until it doesn't. from: a point beside the thrower. look: the way it goes, length 1. Gets the tipped way.</summary>
+        public static V Contact(V from,ref V look)
+        {
+            V level=V.Cross(V.UnitY,look);      // The level direction to its right, which it tips about.
+            level=level.LengthSquared()<1e-6f?V.UnitX:V.Normalize(level);
+            float open=Clear(from,look*Reach);
+            for(int i=0;i<36 && open>=1;i++)    // 5 degrees at a time. Straight down there is always the deck.
+            {
+                look=V.Transform(look,System.Numerics.Quaternion.CreateFromAxisAngle(level,MathF.PI/36));
+                open=Clear(from,look*Reach);
+            }
+            return from+look*(Reach*open);
         }
         // Where the way enters a box, 0 to 1, or 1 when it does not or starts inside. low, high: opposite corners.
         static float Enter(V from,V way,V low,V high)
@@ -89,7 +108,7 @@ namespace Minnow
         /// stop come first, so they don't ask this.</summary>
         internal bool EmptyHands(Sailor s)=>CrewRules.Available(s,Box.Owner,Line.User) && !Harpooning(s.Id);
         /// <summary>An order for the harpoon. Ask through the gear, which knows whose hands are full. shark: the one a throw hit on the thrower's screen, 0 to
-        /// Threat.Pack-1, or -1 for a miss. False, and nothing changes, when it does not apply any more.</summary>
+        /// Threat.Pack-1, -1 for a miss, or SharkHarpoon.Blocked. False, and nothing changes, when it does not apply any more.</summary>
         public bool Harpoon(ulong id,HarpoonAct act,int shark)
         {
             int slot=Find(id);
@@ -106,7 +125,7 @@ namespace Minnow
                 case HarpoonAct.Throw:
                     if(!mine || !Threat.About || Threat.Flight>0 || Danger.InCabin(Crew[slot].Pos))return false;
                     bool hit=shark>=0 && shark<Threat.Pack && !Threat.Driven(shark);
-                    Threat.Throws++;Threat.Flight=SharkHarpoon.Retrieve;Threat.Struck=(byte)(hit?shark+1:0);
+                    Threat.Throws++;Threat.Flight=SharkHarpoon.Retrieve;Threat.Struck=hit?(byte)(shark+1):shark==SharkHarpoon.Blocked?SharkHarpoon.OnBoat:(byte)0;
                     if(hit){int before=Threat.Sharks;Threat.Gone|=(byte)(1<<shark);StretchBite(before);}
                     if(Threat.Sharks==0){Threat.Stage=ThreatStage.Over;Threat.Left=0;}
                     return true;

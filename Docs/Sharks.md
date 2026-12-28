@@ -34,7 +34,7 @@ It hangs by the left corner of the wheelhouse on every net and squid trip. A **H
 5. **E** hangs it up from anywhere. It also goes back by itself when you fall in, leave the crew, catch a crewmate, take a patch or other gear, or when the sharks have gone.
 6. With it in your hands you can do no other work: no winch, no engine, no life ring rope, no catching fish, no grabbing or shoving, no beer and no games. After it is gone, let go of **LMB** once before you haul the ring. Two things always work: **E** to help a crewmate in trouble, and **X** beside a running winch to stop it.
 
-The boat blocks a throw: the wheelhouse, the deck and the solid part of her sides, 0.6 m high. Between the posts of the rail it goes through. A throw into the boat is a miss with a thud, and the harpoon stays there until it is back in hand. The **Sharks** label skips a fin that the boat hides, so it only marks one that a throw could go to. The skipper sees out of the wheelhouse as usual. While you hold the harpoon, the tips for the net and the squid lines are off, because you can't do that work.
+The boat blocks a throw: the wheelhouse, the deck and the solid part of her sides, 0.6 m high. Between the posts of the rail it goes through. A throw into the boat is a miss with a thud, and the harpoon stays there until it is back in hand. The thrower's screen decides that at the click, together with the hit, so everybody sees and hears the same. The **Sharks** label skips a fin that the boat hides, so it only marks one that a throw could go to. The skipper sees out of the wheelhouse as usual. While you hold the harpoon, the tips for the net and the squid lines are off, because you can't do that work. Urgent ones stay: somebody overboard, no power, and the spare net.
 
 Only one player can have the harpoon, and the hired deckhand never takes it, so alone you throw while the deckhand scoops. Feeding them with **G** still works, also for a crewmate while you throw.
 
@@ -81,7 +81,7 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Threat.Gone` | one bit a shark | Those a harpoon drove off. `Driven(i)` reads one, and `Sharks` counts the rest. The time between bites is `SharkBite` x 3 / `Sharks` |
 | `Threat.Harpooner` | crew slot from 1 | Who has the harpoon, 0 while it hangs |
 | `Threat.Flight` | ticks | Time until a thrown harpoon is back in hand |
-| `Threat.Throws`, `Struck` | count, shark from 1 | Throws so far, and what the last one hit, 0 for a miss. A new throw starts the picture and the sound on every screen |
+| `Threat.Throws`, `Struck` | count, shark from 1 | Throws so far, and what the last one hit, 0 for a miss, `SharkHarpoon.OnBoat` for the boat. A new throw starts the picture and the sound on every screen |
 | `Watch.Harpooning(id)` | yes or no | Whether that player has the harpoon now |
 | `Watch.EmptyHands(s)` | yes or no | On deck without a tote, ring, crate, crewmate or harpoon in the hands. Callers check rods, patches and raised hands themselves. Rescues, leaks and the emergency stops of the winch and the practice switchboard don't ask it |
 | `Watch.harpoonClick` | one bit a crew slot | Who had the harpoon and hasn't let go of the button since. That click doesn't haul the ring. For a click made before the player's screen shows the pickup. Cleared for a new player and at a reset |
@@ -93,13 +93,15 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `SeaTrial.harpoonPress` | yes or no | The left button was down with the harpoon in hand and has not come up since. `ReadCommand` sends no `Reel` for that press, so it hauls nothing |
 | `SeaTrial.throwsHeard`, `HarpoonView.throws`, `fresh` | count, count, yes or no | Throws already heard and shown. The first state after joining sets them, so an old throw is not played |
 | `SharkHarpoon.Reach`, `Aim` | 12, 0.6 m | Longest throw from the eye, and how near the fin it must pass |
+| `Threat.Hit` | shark from 0, or -1 | The same as `Struck` for whoever needs a shark. -1 for a miss and for the boat |
+| `SharkHarpoon.Blocked`, `OnBoat` | -2, 255 | The boat stopped the throw: in the order to the host, and in `Struck`. A miss is -1 and 0 |
+| `SharkHarpoon.Contact(from, look)` | deck metres | Where the pole meets the boat on this screen. `from`: beside the thrower. `level`: what it tips about, 5 degrees at a time, when it would clear the boat here. `look` gets the way it ends up |
 | `SharkHarpoon.Side` | 0.6 m | Top of the solid part of the sides, above the deck |
-| `SharkHarpoon.solid` | 7 boxes, deck metres | What stops a throw: wheelhouse, hull below the deck, both sides, the stern left and right of the ladder, and the bow. `Low` and `High` are opposite corners. Gear on deck and the rise of the sides toward the bow are left out |
-| `SharkHarpoon.Clear(from, way)` | 0 to 1 | How much of a straight way the boat leaves open. `open` is the least so far. A box it starts in does not count. `Hits`, the label and the flight of a miss all ask it |
+| `SharkHarpoon.solid` | 10 boxes, deck metres | What stops a throw: wheelhouse, hull below the deck, both sides, the stern left and right of the ladder, and the foredeck in four steps. `Low` and `High` are opposite corners. Gear on deck, the rise of the sides toward the bow and the openings low in them are left out |
+| `SharkHarpoon.Clear(from, way)` | 0 to 1 | How much of a straight way the boat leaves open. `open` is the least so far. A box it starts in does not count. `Hits`, the label and `Contact` all ask it |
 | `SharkHarpoon.Enter(from, way, low, high)` | 0 to 1 | Where the way enters one box. `first` and `last` are the ends of the part inside |
 | `SharkHarpoon.Indoors(eye)` | yes or no | The eye is in the wheelhouse, where nobody throws |
-| `HarpoonView.Aboard` | yes or no | The last throw came down on the boat. No line is drawn then. `far`, `way` and `open` in `Show`: metres to the water, the way there, and how much of it is open |
-| `thud` in `ShowHarpoon` | yes or no | The sound and the caption are those of a hit on the boat |
+| `HarpoonView.Aboard` | yes or no | The last throw came down on the boat. No line is drawn then. `late` in `Show`: joined after such a throw, so it lies there at once. `point`: where its point stays. `Rest` draws it in hand or on the rack |
 | `chest`, `figure` in `TunaView.Hold` | metres, the crew model | Height of a crewmate's hands on a pole: .05 m below their own shoulders, from 1.02 to 1.22 m, and lower in a crouch |
 | `SharkHarpoon.Retrieve` | 200 | Ticks until it is back |
 | `SharkHarpoon.Rack`, `RackFeet` | deck metres | Where it hangs, and where to stand for it |
