@@ -100,6 +100,7 @@ Now the shafts are wider and the same both ways, the samples are spread through 
 | `e`, `v` | Eye and direction, scaled so that the column is a circle of radius 1. |
 | `a`, `b`, `q` | The terms of the equation for where the line meets that circle. `q` below 0 means a miss. |
 | `far` | Where the line leaves the column, metres. Steep lines end about 1,000 m up instead, or no sample would lie in the rain straight overhead. |
+| `up` | Height of that point above the eye, kilometres. |
 | `st` | Where the rain at a point left the cloud. Per metre of height it lies 0.084 times the storm's speed (0.37 m) along its way, and 0.2 m across it. |
 | `streak` | The shafts, 0 to 1. The 0.07 makes them about 14 m wide, and the 0.007 about 140 m tall. |
 

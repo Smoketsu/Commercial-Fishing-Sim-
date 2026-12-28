@@ -58,7 +58,8 @@ Shader "Minnow/Squall bank"
                 q=sqrt(q);
                 float far=(q-b)/a;
                 // Bend the far end down to 1000 m up for steep rays, or their samples all lie above the rain and leave a hole overhead. Smoothly, so no edge shows.
-                far/=sqrt(1+pow(far*max(0,d.y)/1000,2));
+                float up=far*max(0,d.y)/1000;           // Height of that end, in kilometres. Below 0 when the storm lies behind, so no pow here.
+                far/=sqrt(1+up*up);
                 return float2(max(0,(-b-q)/a),min(stop,far));
             }
             float4 WeatherRay(float3 camera,float3 d,float stop,float2 pixel)
