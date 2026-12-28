@@ -156,15 +156,41 @@ namespace Minnow
                 Check(caught>4,"more than one box of fish, "+caught);
                 if(mixed)for(int i=0;i<caught;i+=2)b.Kit.All[i].Kind=NetHaul.Large;
                 b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return b.Script.Done;},15000,$"the set ends with a full hold, mixed {mixed}");
-                Check((mixed?iced>0 && iced<=4:iced==4) && b.Kit.All.Count==iced && b.Rig.Count==0,$"{iced} of {caught} iced, {b.Kit.All.Count} left, mixed {mixed}");
+                Check(iced==4 && b.Kit.All.Count==iced && b.Rig.Count==0,$"{iced} of {caught} iced, {b.Kit.All.Count} left, mixed {mixed}");
                 b.Script=null;Check(b.Order(NetOrder.Release),"leaves the winch");
                 // Asked to work the net again, the deckhand leaves it alone while no box is free.
-                Check(mixed || b.Kit.Full,"four herring fill the last box");
-                if(!b.Kit.Full)continue;       // Two kinds can leave the last box part full, and then another set makes sense.
-                var hand=new Deckhand(b.W,1){Net=b.Kit};
-                for(int n=0;n<500;n++)hand.Step(n,b.Hull);
-                Check(hand.Doing=="Every box is full" && b.Rig.Owner==0 && b.Rig.Count==0,"no set without a box: "+hand.Doing);
+                Check(b.Kit.Full,"four fish fill the last box");
+                b.Hire();b.Step(500);
+                Check(b.Hand.Doing=="Every box is full" && b.Rig.Owner==0 && b.Rig.Count==0,"no set without a box: "+b.Hand.Doing);
             }
+        }
+        // Five boxes are used and a rod fish lies on deck, so it holds the last pad. The deckhand keeps the net's fish until the rod fish is gone.
+        static void SoloNetWaits()
+        {
+            foreach(bool held in new[]{false,true})      // held: the rod fish lands while the deckhand has an armful. Otherwise all fish are still in the net.
+            {
+                var b=new NetBoat();b.W.Fishing.Hold.Slots=5;b.Hire();
+                b.Until(()=>held?b.Kit.Held(1)>0:b.Kit.Phase==HaulPhase.Pocket,15000,$"fish to hand, held {held}");
+                b.W.Fishing.A=new Rod{Phase=RodPhase.Loose,Fish=310,Revision=6,Point=new V(.9f,.1f,1.5f)};
+                int all=b.Kit.All.Count,iced=0;          // all: fish the net brought. iced: most of them on ice at once.
+                b.Step(500);
+                Check(b.W.Fishing.Pending==1 && b.Kit.All.Count==all && b.Hand.Doing=="Waiting for the rod fish",$"{b.Kit.All.Count} of {all} kept, held {held}: "+b.Hand.Doing);
+                b.Until(()=>b.W.Fishing.Pending==0,2000,"the rod fish slips out at the stern");
+                Check(b.W.Fishing.Hold.Escaped==1 && b.Kit.All.Count==all,"nothing thrown away before that");
+                b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return !b.Hand.Working;},15000,$"the set ends, held {held}");
+                Check(iced==4 && b.Kit.All.Count==4 && b.Rig.Count==0,$"{iced} iced, held {held}");
+            }
+        }
+        // The player leaves a full well and a full scoop. The deckhand empties the well first, then tips.
+        static void SoloNetTakesOver()
+        {
+            var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();
+            Check(b.Kit.Count(Berth.Pocket)>=NetHaul.MostFish && b.Order(NetOrder.Release),"a full pocket");
+            b.ScoopOne();b.ScoopOne();
+            Check(b.Kit.Request(2,HaulAct.Scoop) && b.Kit.Count(Berth.Well)==NetHaul.WellFish && b.Kit.Count(Berth.Scoop)==NetHaul.ScoopFish,"well and scoop full");
+            b.Hire();
+            b.Until(()=>!b.Hand.Working,15000,"the deckhand finishes the set");
+            Check(b.Kit.Herring==NetHaul.MostFish && b.Rig.Count==0,b.Kit.Herring+" herring iced");
         }
         static void SoloHeron()=>OnHeron(()=>
         {

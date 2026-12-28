@@ -126,7 +126,7 @@ namespace Minnow
             if(drop==HaulAct.Open || drop==HaulAct.Drop && ice && Fishery.AtIce(self.Pos,cargo) && s.Room(s.HeldKind[slot])==0)act=drop;
             // At the well: tip only a steady scoop, and carry fish away while waiting for it.
             if(act==HaulAct.Tip && MathF.Abs(s.Sway)>NetHaul.Steady || act==HaulAct.Scoop && s.InWell>NetHaul.WellFish-NetHaul.ScoopFish)act=HaulAct.None;
-            if(act==HaulAct.None && !carry && s.Scoop==0)act=take;
+            if(act==HaulAct.None && !carry && (s.Scoop==0 || s.InWell+s.Scoop>NetHaul.WellFish))act=take; // A full scoop can't tip into a full well.
             if(openIce || act!=HaulAct.None)wait=25;
             return cmd;
         }

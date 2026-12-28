@@ -23,6 +23,8 @@ namespace Minnow
             public bool Pull;               // The deckhand holds the haul control.
             public bool Rough;              // The skipper passes the marker wide and too fast.
             public NetCrew Script;          // Works the deck instead of the test when set.
+            public Deckhand Hand;           // The hired deckhand, who does the same when set.
+            public void Hire(){W.Leave(2);Hand=new Deckhand(W,W.Join(Deckhand.Id)){Net=Kit};Stand(1,WellFeet);} // The hired deckhand takes crew 2's place.
             readonly Command[] keys=new Command[6];
             float speed,heading;            // Metres per second, radians.
             int tick;
@@ -60,6 +62,7 @@ namespace Minnow
                         if(act!=HaulAct.None)Kit.Request(2,act);
                         if(openIce)W.Act(1,ActionKey.OpenIce,Hull);
                     }
+                    if(Hand!=null)keys[1]=Hand.Step(tick,Hull);
                     speed+=(W.Throttle*13900/6400+Hydro.Drag(speed))*Motor.Dt;
                     float rate=W.Rudder*speed/14.3f;heading+=rate*Motor.Dt;
                     var turn=Quaternion.CreateFromAxisAngle(V.UnitY,heading);var v=V.Transform(V.UnitZ*speed,turn);

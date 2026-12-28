@@ -15,7 +15,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | Gear | What you do | What the deckhand does |
 | --- | --- | --- |
 | Rods | Stop beside a feeding school | Casts, fights, ices, and packs and stows each box of four |
-| Ring net | Press V, sail the ring and come back to the marker | Works the winch, brails, and ices every fish. With no box left, it throws back what it holds, lets the rest of the net go and brings the net home. Stands by after each set |
+| Ring net | Press V, sail the ring and come back to the marker | Works the winch, brails, and ices every fish. With no box left, it throws back what it holds, lets the rest of the net go and brings the net home. While a rod fish is still loose or in someone's hands, it may hold the last box, so the deckhand waits before throwing anything away. Stands by after each set |
 | Longline | Press V, steer for setting and pick up the marker | Baits, sets, hauls, unhooks and ices one line. Fishes with a rod until then and afterwards |
 | Squid | Anchor on the ground. Take the lamps, which pays best | Jigs and ices. Works the lamps too when you do not |
 | Tuna | Stop on the ground. Once one is on, follow it, and tow it at 1 to 6 knots while it bleeds | Baits, chums, and does every job of the fight that you leave open |
@@ -81,6 +81,7 @@ The longline earns less than its quota with two players as well. The rods make u
 | `Net`, `Squid`, `Tuna`, `Line` | null when not fitted | The gear of this trip |
 | `netCrew` | one per set | The script that works the net |
 | `netCrew.Fresh` | true until the ring is closed | With every box full, a fresh set is not started and the panel says "Every box is full" |
+| `unsettled` | true or false | A rod fish that is not iced yet holds the pad of its box. The panel says "Waiting for the rod fish" when that leaves the net's fish no box |
 | `gathered` | true above 0.9, false below 0.3 | Enough squid are under the boat to go from four lamps to two |
 | `pull`, `leftArm` | 20 ticks | Pace of hauling a jig line, and the arm that pulled last |
 | `lastPull`, `pressed` | per tick | Buttons of the tuna work, where every press counts |
@@ -113,4 +114,4 @@ The longline earns less than its quota with two players as well. The rods make u
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks only Solo` runs the days above, `SoloNetFull` (a net set with one box left, for herring and for a mixed catch), `SoloBreaker`, `SoloRepairs` and `SoloContract`. `dotnet run -c Release --project Tools/Longline only HiredHand` runs the longline.
+`dotnet run -c Release --project Tools/Checks only Solo` runs the days above, `SoloNetFull` (a net set with one box left, for herring and for a mixed catch), `SoloNetWaits` (the last box is held by a loose rod fish), `SoloNetTakesOver` (the player leaves the well and the scoop full), `SoloBreaker`, `SoloRepairs` and `SoloContract`. `dotnet run -c Release --project Tools/Longline only HiredHand` runs the longline.
