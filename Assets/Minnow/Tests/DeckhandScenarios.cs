@@ -145,6 +145,27 @@ namespace Minnow
             int quiet=w.NetRig.Count;for(int n=0;n<500;n++){keys[1]=hand.Step(++tick,hull);w.Tick(keys,hull,hull,sea);kit.Step(hull);}
             Check(w.NetRig.Count==quiet && w.NetRig.Owner==0 && hand.Doing=="Standing by","it does not shoot the net again unasked");
         }
+        // One box left before the set, with one kind of fish and with two. The deckhand fills it, lets the rest go, and brings the net home.
+        static void SoloNetFull()
+        {
+            foreach(bool mixed in new[]{false,true})
+            {
+                var b=new NetBoat();b.W.Fishing.Hold.Slots=5;b.Script=new NetCrew();
+                b.Until(()=>b.Kit.Phase==HaulPhase.Pocket,15000,"pocket alongside");
+                int caught=b.Kit.All.Count,iced=0;       // caught: fish in the net. iced: most of them on ice at once.
+                Check(caught>4,"more than one box of fish, "+caught);
+                if(mixed)for(int i=0;i<caught;i+=2)b.Kit.All[i].Kind=NetHaul.Large;
+                b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return b.Script.Done;},15000,$"the set ends with a full hold, mixed {mixed}");
+                Check((mixed?iced>0 && iced<=4:iced==4) && b.Kit.All.Count==iced && b.Rig.Count==0,$"{iced} of {caught} iced, {b.Kit.All.Count} left, mixed {mixed}");
+                b.Script=null;Check(b.Order(NetOrder.Release),"leaves the winch");
+                // Asked to work the net again, the deckhand leaves it alone while no box is free.
+                Check(mixed || b.Kit.Full,"four herring fill the last box");
+                if(!b.Kit.Full)continue;       // Two kinds can leave the last box part full, and then another set makes sense.
+                var hand=new Deckhand(b.W,1){Net=b.Kit};
+                for(int n=0;n<500;n++)hand.Step(n,b.Hull);
+                Check(hand.Doing=="Every box is full" && b.Rig.Owner==0 && b.Rig.Count==0,"no set without a box: "+hand.Doing);
+            }
+        }
         static void SoloHeron()=>OnHeron(()=>
         {
             var b=new HandBoat();b.Hand.Target=MarketFish.Mackerel;var ship=b.W.Ship;int shut=0; // shut: boxes behind shut gates.
