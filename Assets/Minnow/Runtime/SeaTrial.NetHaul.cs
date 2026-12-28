@@ -152,6 +152,8 @@ namespace Minnow
             bool known=netNow.Tick!=0 && netNow.Epoch==latest.Epoch && !NetStale;
             if(known && (!TipHidden || s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare) && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (AtNetControl || LineHandsFree(self))))Row(HaulGuide.Step(s,Sight(s)),
                 s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass,DeckIcon.Net);
+            string inside=known?HaulGuide.Inside(s,netNow.Length):null; // Whether there are fish in the net.
+            if(inside!=null)Row(inside,s.Netted==0?honey:seaGlass,DeckIcon.Fish);
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
             if(summary && s.IcedBig+s.IcedHerring>0) // A count, only while Tab is held.
                 Row($"Iced  {s.IcedBig} {MenuWords.Fish(NetHaul.Large).ToLowerInvariant()}  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
@@ -171,12 +173,24 @@ namespace Minnow
             V end=netNow.At(0).Top,gap=end-latest.Hull.World(NetGear.Roller);gap.Y=0; // Marker, and its level distance from the roller.
             PinWorld(end.U()+Vector3.up*1.6f,$"Net marker   {gap.Length():F0} m",seaGlass);
         }
+        // Works out where the fish in the closed net are, for ShowHaul and for the school that FishView draws. Call before view.fish draws.
+        void GatherFish()
+        {
+            var s=HaulNow;var fish=view.fish;
+            if(s==null || s.Pocket==0 || netNow.Count==0 || netNow.Epoch!=latest.Epoch){fish.netRoom=0;return;}
+            System.Span<V> floats=stackalloc V[netNow.Count]; // Tops of the net, world metres.
+            for(int i=0;i<floats.Length;i++)floats[i]=netNow.At(i).Top;
+            V middle=NetMiddle();
+            float ease=fish.netRoom==0?1:1-Mathf.Exp(-6*Time.deltaTime); // Share of the way to the newest shape. Guests get ten of those a second.
+            fish.netMiddle=Vector3.Lerp(fish.netMiddle,middle.U(),ease);
+            fish.netRoom=Mathf.Lerp(fish.netRoom,NetBall.Room(floats,middle),ease);
+        }
         void ShowHaul()
         {
             var s=HaulNow;
             if(s==null || latest.DayClock<0 || latest.RecoveryClock.Active){haulView?.Hide();return;}
             if(haulView==null)haulView=new NetCatchView(view);
-            haulView.Show(s,display,Me,eyes.transform,NetMiddle().U()); // The pocket's fish circle there.
+            haulView.Show(s,display,Me,eyes.transform,view.fish.netMiddle,view.fish.netRoom);
             HaulSounds(s);
         }
         void HaulSounds(HaulState s)

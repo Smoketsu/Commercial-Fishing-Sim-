@@ -26,12 +26,12 @@ namespace Minnow
             readonly Command[] keys=new Command[6];
             float speed,heading;            // Metres per second, radians.
             int tick;
-            public NetBoat(int seed=83,int group=0,StockKind kind=StockKind.Herring) // group: school to ring, or 0 for the first one of its kind.
+            public NetBoat(int seed=83,int group=0,StockKind kind=StockKind.Herring,float beside=19) // group: school to ring, or 0 for the first one of its kind. beside: metres from the boat to its middle.
             {
                 W.Join(1);W.Join(2);Check(W.FitNet(true,true),"net fits");W.EnableGrounds(seed);
-                var school=W.Grounds.Groups.First(g=>g.Species==kind && (group==0 || g.Id==group));
+                var school=W.Grounds.Groups.First(g=>g.Id>0 && g.Species==kind && (group==0 || g.Id==group));
                 if(kind==SalmonRun.Kind)NextRest(W.Grounds,school); // They swim too fast to set round, so the crew waits.
-                Hull=new Frame(school.Center+new V(19,.8f,0),Quaternion.Identity,V.Zero,V.Zero,school.Center);
+                Hull=new Frame(school.Center+new V(beside,.8f,0),Quaternion.Identity,V.Zero,V.Zero,school.Center);
                 Kit=new NetHaul(W);
                 W.Crew[0].Board(Deck.Pilot);W.Act(0,ActionKey.Use,Hull);Stand(1,NetDrill.Feet);
             }
@@ -197,7 +197,7 @@ namespace Minnow
             {n.Drive=drive;n.Stuck=stuck;n.Steered=steered;n.Held=held;n.HeldKind=MarketFish.Herring;return n;}
             var steer=new NetSight{Job=NetJob.Skipper,Steered=true,Manned=true,Metres=70,Range=8,Pace=2}; // At the wheel, close enough and slow enough to hook.
             Says("Hold still beside the marker",HaulPhase.Setting,steer);
-            steer.Range=12;Says("Closer to the marker: 12 of 9 m",HaulPhase.Setting,steer);
+            steer.Range=15;Says("Closer to the marker: 15 of 14 m",HaulPhase.Setting,steer);
             steer.Inside=true;Says("Keep the marker on your left",HaulPhase.Setting,steer);
             steer.Pace=4;Says("Slow down: 7.8 of 6 kn",HaulPhase.Setting,steer);
             Says("Reset the winch, left rear corner",HaulPhase.Setting,With(free,NetDrive.Stopped));
@@ -298,16 +298,175 @@ namespace Minnow
             }
             float start=Away(),far=0; // Distance when hooked, and the farthest it gets in the next half second.
             for(int i=0;i<25;i++){Run(1);far=MathF.Max(far,Away());}
-            float held=Away(); // Distance when the emergency stop is pressed.
-            Check(b.Order(NetOrder.Stop),"stop");Run(100);
-            float still=Away(); // Distance after two seconds stopped.
+            V held=b.Rig.Top(0); // Where the marker is when the emergency stop is pressed. The boat may still coast toward it.
+            Check(b.Order(NetOrder.Stop),"stop");Run(300);
+            float still=V.Distance(held,b.Rig.Top(0)); // How far it has moved after six seconds stopped, metres.
             Check(b.Order(NetOrder.ResetStop),"reset stop");Run(400);
             Check(far<=start,$"the marker never drifts away, {start:F1} to {far:F1}");
-            Check(still>held-2,$"the stop holds the marker, which only coasts, {held:F1} to {still:F1}"); // Drawn in, it would come 4 m.
+            Check(still<2,$"the stop holds the marker, which only coasts, {still:F1} m"); // Drawn in, it would come more than 5 m.
             Check(jump<.25f,"the marker comes in smoothly, "+jump);
             Check(low<.25f,"so does the bottom line, "+low);
             b.Haul();b.Same(0);
             Check(b.Kit.Count(Berth.Pocket)>=8,"a rough set still pays, "+b.Kit.Count(Berth.Pocket));
+        }
+
+        // Every screen shows how many fish the net has round it, from the turn until the pocket is empty.
+        static void NetFishCount()
+        {
+            var b=new NetBoat();
+            HaulState Seen()=>HaulState.Read(HaulState.From(b.Kit,1,0).Write()); // What a guest gets.
+            string Words()=>HaulGuide.Inside(Seen(),b.Rig.Length);
+            Check(Words()==null,"nothing to count before the net is out");
+            Check(b.Order(NetOrder.Claim),"take winch");b.Pull=true;
+            b.Until(()=>b.Rig.Length>NetGear.HookNet-3,3000,"net going out");
+            Check(Words()==null && b.Kit.Netted==0,"no count while the net is too short to close");
+            b.Until(()=>b.Rig.MarkerReady,5000,"back to the marker");
+            int open=Seen().Netted; // Fish counted just before the hook.
+            Check(open>=8 && Words()==$"Fish in the ring   {open} of 12","counted while the ring is open: "+Words());
+            b.Pull=false;Check(b.Order(NetOrder.Hook) && Seen().Netted==open,"the count stays while the hook takes hold");b.Step();
+            Check(Math.Abs(Seen().Netted-open)<=1 && Words().StartsWith("Fish in the net"),$"the hook keeps the fish that were counted, {open} then {Seen().Netted}");
+            b.Haul();
+            Check(Seen().Netted==b.Kit.Count(Berth.Pocket) && Seen().Netted==Seen().Pocket,"the pocket holds what the count says");
+            byte[] old=HaulState.From(b.Kit,1,0).Write();Array.Resize(ref old,old.Length-1); // As a build without the count sends it.
+            Check(HaulState.Read(old).Netted==0,"a message without the count still reads");
+            foreach(var phase in new[]{HaulPhase.Pursing,HaulPhase.Gathering})
+                Check(HaulGuide.Inside(new HaulState{Phase=phase},70)=="No fish in the net","an empty net says so");
+            Check(HaulGuide.Inside(new HaulState{Phase=HaulPhase.Setting},70)=="No fish in the ring yet" &&
+                HaulGuide.Inside(new HaulState{Phase=HaulPhase.Pocket},9)==null,"an open ring, and an emptied pocket");
+        }
+
+        // Every screen can draw the caught fish inside the net from the hook until the pocket is alongside, closer together as it comes in.
+        static void NetFishDrawn()
+        {
+            var b=new NetBoat();
+            HaulState Seen()=>HaulState.Read(HaulState.From(b.Kit,1,0).Write()); // What a guest gets.
+            Check(Seen().Pocket==0,"no fish before the net is out");
+            Check(b.Order(NetOrder.Claim),"take winch");b.Pull=true;
+            b.Until(()=>b.Rig.MarkerReady,5000,"back to the marker");
+            Check(Seen().Netted>=8 && Seen().Pocket==0,"an open ring holds no fish yet");
+            Check(b.Order(NetOrder.Hook),"hook");
+            float first=0,room=0; // Radius of the ball of fish at the hook and now, metres.
+            for(int n=0;b.Kit.Phase!=HaulPhase.Pocket && n<6000;n++)
+            {
+                b.Step();var s=Seen();
+                Check(s.Pocket>=8 && s.Pocket==s.Netted && s.PocketHerring==s.Pocket,$"the fish drawn are those counted, {s.Pocket} of {s.Netted}");
+                if(n%25!=0)continue;
+                Check(b.Kit.Within.OrderBy(f=>f.Kind!=MarketFish.Herring).Select((f,i)=>f.Mark.Bits==s.Mark(Berth.Pocket,i).Bits).All(same=>same),"each at its own size");
+                var floats=Enumerable.Range(0,b.Rig.Count).Select(b.Rig.Top).ToArray();
+                V middle=floats.Aggregate(V.Zero,(sum,p)=>sum+p/floats.Length);
+                room=NetBall.Room(floats,middle);if(n==0)first=room;
+                for(int i=0;i<s.Pocket;i++)
+                {
+                    V fish=middle+NetBall.Place(i,n*2+i*137,room);
+                    // Shutting the bottom folds the net into a narrow bundle without an inside. The tight ball may stick out of that a little.
+                    if(b.Rig.Purse<.6f)Check(Rounds(floats,fish),$"fish {i} is drawn outside the net, {b.Rig.Purse:P0} shut");
+                    else for(int turn=0;turn<360;turn+=30)
+                        Check(floats.Max(f=>V.Dot(f-fish,V.Transform(V.UnitZ,Quaternion.CreateFromAxisAngle(V.UnitY,turn*MathF.PI/180))))>-.5f,$"fish {i} is drawn beside the net with {b.Rig.Length:F0} m out");
+                }
+            }
+            Check(first==NetBall.Wide && room==NetBall.Tight,$"the ball shrinks with the net, {first} to {room} m");
+
+            // Rings a crew could also make: long and narrow, and dented on one side.
+            var narrow=Enumerable.Range(0,16).Select(i=>new V(i<8?-10.5f+3*i:10.5f-3*(i-8),0,i<8?-1.5f:1.5f)).ToArray();
+            var dented=Enumerable.Range(0,36).Select(i=>new V(MathF.Sin(i*MathF.PI/18),0,MathF.Cos(i*MathF.PI/18))*(i<5?2+i:9)).ToArray();
+            foreach(var ring in new[]{narrow,dented})
+                for(int turn=0;turn<180;turn+=5)
+                {
+                    var floats=ring.Select(p=>V.Transform(p,Quaternion.CreateFromAxisAngle(V.UnitY,turn*MathF.PI/180))).ToArray();
+                    V middle=floats.Aggregate(V.Zero,(sum,p)=>sum+p/floats.Length);
+                    for(int i=0;i<360;i++)Check(Rounds(floats,middle+NetBall.Place(4,i,NetBall.Room(floats,middle))),$"a fish is drawn outside a ring turned {turn} degrees"); // Fish 4 swims farthest out.
+                }
+        }
+        // Whether p lies inside the floats, seen from above.
+        static bool Rounds(V[] floats,V p)
+        {
+            bool odd=false; // Crossings of a line from p to the east.
+            for(int i=0,j=floats.Length-1;i<floats.Length;j=i++)
+                if((floats[i].Z>p.Z)!=(floats[j].Z>p.Z) && p.X<(floats[j].X-floats[i].X)*(p.Z-floats[i].Z)/(floats[j].Z-floats[i].Z)+floats[i].X)odd=!odd;
+            return odd;
+        }
+
+        // One school is drawn in the net: the one that was in it as it closed.
+        static void NetSchoolDrawn()
+        {
+            V near=new V(3,0,0),far=new V(60,0,0),net=V.Zero; // Middles of the caught school, of another one, and of the net.
+            var seen=new NetSchool();
+            void Run(bool fish,int epoch,float seconds,params V[] schools){for(float t=0;t<seconds;t+=.02f)seen.Step(schools,net,fish,epoch,.02f);}
+            Run(false,1,1,far,near);Check(seen.Share(0)==0 && seen.Share(1)==0,"no school is in an open net");
+            Run(true,1,.5f,far,near);Check(seen.Share(1)>.2f && seen.Share(1)<.6f,"the caught school goes over into the net bit by bit");
+            Run(true,1,2,far,near);Check(seen.Share(1)==1 && seen.Share(0)==0,"and only that one");
+            net=far;Run(true,1,2,far,near);Check(seen.Share(1)==1 && seen.Share(0)==0,"a school that the net passes stays free");
+            Run(true,1,.02f,near,far);Check(seen.Share(0)==1 && seen.Share(1)==0,"it stays the one in the net when the drawn schools change places");
+            Run(false,1,.5f,near,far);Check(seen.Share(0)>.2f && seen.Share(0)<.8f,"it swims back once the net is empty");
+            Run(false,1,.02f,far,far+near*4);Check(seen.Share(0)==0 && seen.Share(1)==0,"another school in its place does not");
+            net=V.Zero;Run(true,2,.02f,near,far);Check(seen.Share(0)==1,"who joins now sees it in the net at once");
+            Run(false,3,.02f,near,far);Check(seen.Share(0)==0,"a new trip begins with every school free");
+        }
+
+        // Two schools in one ring, more fish than the net holds. The fish on screen are the ones it keeps when the bottom shuts.
+        static void NetMixedRing()
+        {
+            var b=new NetBoat();
+            var fish=b.W.Grounds.Groups.First(g=>g.Species==StockKind.Herring);var few=b.W.Grounds.Groups.First(g=>g.Id>0 && g.Species==StockKind.Mackerel); // The large school, and a small one that is counted first.
+            Check(few.Id<fish.Id,"the small school comes first");
+            few.Start(4,4);b.Ring();few.Center=few.den=fish.Center;few.Alarm=0;b.Step();
+            var ring=b.Kit.Within.ToArray();
+            Check(b.Kit.InRing>NetHaul.MostFish && ring.Length==NetHaul.MostFish,$"more fish than the net holds, {b.Kit.InRing}");
+            int before=ring.Count(f=>f.Kind==MarketFish.Herring);
+            b.Pull=true;b.Until(()=>b.Rig.Purse>.97f,3000,"nearly shut");
+            var last=b.Kit.Within.Select(f=>(f.Kind,f.Mark.Size)).ToArray();
+            b.Until(()=>b.Kit.Phase==HaulPhase.Gathering,3000,"shut");b.Step();
+            Check(b.Kit.Within.Select(f=>(f.Kind,f.Mark.Size)).SequenceEqual(last),$"the fish on screen stay the same when the bottom shuts, {before} herring at first");
+        }
+
+        // The school gathers in the middle of the net, so a turn begun much too close or too far still closes round it.
+        static void NetForgivingTurn()
+        {
+            try
+            {
+                foreach(var region in new[]{RegionId.GullInlet,RegionId.BellBank,RegionId.IceStrait,RegionId.TheSounding}) // Each moves its schools in its own way.
+                {
+                    Region.Use(region);
+                    foreach(float beside in new[]{8f,19f,32f})
+                    {
+                        int least=99; // Fewest fish of six sets.
+                        for(int seed=1;seed<=6;seed++)
+                        {
+                            var b=new NetBoat(seed,beside:beside);b.Ring();b.Step();least=Math.Min(least,b.Kit.Netted);
+                        }
+                        Check(least>=10,$"a turn begun {beside} m from the fish in {region} holds {least}");
+                    }
+                }
+                // Bell Bank's mackerel have a course of their own instead of a place they keep to.
+                Region.Use(RegionId.BellBank);
+                for(int seed=1;seed<=6;seed++)
+                    foreach(float beside in new[]{8f,19f}) // From farther off they swim out of the net's reach first.
+                    {
+                        var b=new NetBoat(seed,kind:StockKind.Mackerel,beside:beside);b.Ring();b.Step();
+                        Check(b.Kit.Netted>=10,$"a turn begun {beside} m from Bell Bank's mackerel holds {b.Kit.Netted}");
+                    }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+        }
+
+        // An open net held round Bell Bank's mackerel for minutes does not push the rest of their day's course onto the reef.
+        static void NetReefClear()
+        {
+            try
+            {
+                Region.Use(RegionId.BellBank);
+                foreach(int seed in new[]{359,729,1321}) // Days on which it did, before there was a limit.
+                {
+                    var b=new NetBoat(seed,kind:StockKind.Mackerel);
+                    var school=b.W.Grounds.Groups.First(g=>g.Id>0 && g.Species==StockKind.Mackerel);
+                    Check(b.Order(NetOrder.Claim),"take winch");b.Pull=true;b.Until(()=>b.Rig.MarkerReady,5000,"back to the marker");
+                    b.Pull=false;b.Step(12000); // Four minutes.
+                    float driven=school.den.Length(),least=float.MaxValue; // How far the net drove them, and the closest that their middle comes to the reef after that, metres.
+                    for(int n=0;n<40000;n++){b.W.Grounds.Advance(V.Zero,0,0);least=MathF.Min(least,BellWater.Map.Bare(school.Center));}
+                    Check(driven>20 && least>school.Radius,$"seed {seed}: driven {driven:F0} m, then {least:F0} m from the reef");
+                }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
         }
 
         // Waiting before closing the bottom costs fish, and none of them leave the stock.
