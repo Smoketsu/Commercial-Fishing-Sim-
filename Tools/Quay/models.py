@@ -4176,9 +4176,10 @@ def BridgeOutfit():
             rod(black, (x, 2.3, 3.25), (x + far * math.sin(t), 2.3 + far * math.cos(t), 3.25), .0022, n=5)
 
 
-def loose(name, x, make, *things):
+def loose(name, x, make, *things, home=False):
     """One part of LooseGear, which the game moves by itself. name: its name there. x: where it is baked, apart from the others, metres.
-    make, things: function that builds it on the middle of its foot, and what that function needs after x, y, z."""
+    make, things: function that builds it on the middle of its foot, and what that function needs after x, y, z.
+    home: put it back at the model's origin after baking, where it belongs."""
     old = set(bpy.data.objects)
     make(x, 0, 0, *things)
     pieces = [o for o in bpy.data.objects if o not in old]
@@ -4193,6 +4194,8 @@ def loose(name, x, make, *things):
     whole.data.transform(foot.inverted() @ whole.matrix_world)
     whole.matrix_world = foot                                # its origin is the middle of its foot
     whole.name = "Move_" + name
+    if home:
+        whole["place"] = (0.0, 0.0, 0.0)
 
 
 def LooseGear():
@@ -4432,6 +4435,185 @@ def HoseCoil():
     turned(tail, (.98, .034, .78), [(.02, 0), (.034, .01), (.034, .06), (.022, .075), (.018, .2), (.026, .24), (.026, .27), (.012, .272)], 14, "z")
 
 
+def shackle(material, points, r=.011):
+    """Bent bar through Unity points, for links and hooks."""
+    tube(material, points, r, 6)
+
+
+def ScallopDredge():
+    """The Blue Heron's scallop dredge as it lies on the stern deck, 1.7 wide, .9 high and 1.9 long. Origin: deck under its middle, mouth to +z.
+    TrawlView lowers the part Load as the catch runs out. The frame rests on two shoes; the bag of steel rings lies behind it."""
+    worn, red = steel(None, .95, .9, rough=.38), steel(0x9c3b23, .75, .9)
+    front = .28                                              # the plane of the mouth
+    for s in (-1, 1):
+        box(worn, s * .8, .035, front + .02, .1, .07, .5, .012)                  # shoe that slides on the ground
+        box(worn, s * .8, .05, front + .3, .1, .045, .16, .01, (-24, "x"))       # its upturned toe
+        box(red, s * .8, .24, front, .035, .4, .3, .006)
+        rod(red, (s * .78, .3, front + .1), (s * .05, .34, .9), .034, n=10)      # the bail, which the wire pulls
+        rod(red, (s * .4, .43, front - .02), (s * .035, .35, .84), .022, n=8)
+        for k in (-.1, .1):
+            bolt(worn, s * .82, .3, front + k, .02, "x" if s > 0 else "x")
+    box(worn, 0, .055, front - .06, 1.6, .035, .09, .006, (12, "x"))             # cutting bar
+    box(red, 0, .43, front + .02, 1.66, .035, .26, .006, (-28, "x"))             # plate that presses it down
+    rod(red, (-.8, .42, front - .1), (.8, .42, front - .1), .03, n=10)
+    for x in (-.5, 0, .5):
+        box(red, x, .25, front - .1, .03, .36, .03, .004)
+    turned(worn, (0, .345, .86), [(.03, -.05), (.055, -.045), (.055, .045), (.03, .05)], 14, "y")   # swivel
+    ring(worn, (0, .345, .925), .042, .014, "x", 16, 6)
+
+    def skin(u, v):                                          # the bag. u: -1 to 1 across, v: 0 at the mouth to 1 at the tail
+        x = u * (.78 - .08 * v)
+        z = front - .14 - v * .98
+        full = math.sin(min(1, .25 + v * 1.05) * math.pi * .5) * (1 - .55 * max(0, v - .75) / .25)
+        return x, .1 + (.3 + .34 * full) * (1 - abs(u) ** 3) , z
+    chain, rng = steel(None, .55, .55, rough=.3, name="ring steel"), random.Random(4)
+    for row in range(11):                                    # rings on the top and the flanks
+        for col in range(15):
+            u, v = -1 + (col + .5) / 7.5, (row + .5) / 11
+            p, q = Vector(skin(u, v)), Vector(skin(min(1, u + .05), v))
+            back = Vector(skin(u, min(1, v + .04)))
+            way = (q - p).cross(back - p).normalized()       # stands off the bag
+            a = way.orthogonal().normalized()
+            b = way.cross(a)
+            loop = [tuple(p + (a * math.cos(i * math.tau / 10) + b * math.sin(i * math.tau / 10)) * .049 + way * rng.uniform(-.006, .008)) for i in range(10)]
+            tube(chain, loop, .0065, 4, True)
+    for row in range(10):                                    # links between them
+        for col in range(15):
+            p, q = skin(-1 + (col + .5) / 7.5, (row + .86) / 11), skin(-1 + (col + .5) / 7.5, (row + 1.14) / 11)
+            rod(chain, (p[0], p[1] + .012, p[2]), (q[0], q[1] + .012, q[2]), .009, n=5)
+    tail = [skin(-1 + i / 6, 1) for i in range(13)]
+    rod(plain(0x8a6b43, .8, 60, .001, .4, "club"), (-.8, .2, -.87), (.8, .2, -.87), .045, n=12)      # club stick that keeps the tail open
+    for x in (-.6, -.2, .2, .6):
+        ring(worn, (x, .2, -.87), .06, .01, "x", 12, 5)
+    for x in (-.45, .45):                                    # hooks for the lifting wire
+        shackle(worn, [(x, .24, -.88), (x, .31, -.9), (x, .33, -.87), (x, .3, -.84)], .01)
+
+    def load(x0, y0, z0):                                    # the rock it caught, seen between the rings. ScallopView adds a shell for each real scallop
+        dice = random.Random(12)
+        dull = rockface()
+        for row in range(8):
+            for col in range(9):
+                u, v = -.86 + col * .215 + dice.uniform(-.05, .05), .06 + row * .118 + dice.uniform(-.03, .03)
+                x, y, z = skin(u, v)
+                stone(dull, (x0 + x, y0 + max(.07, y - .1), z0 + z), dice.uniform(.07, .12), dice.randrange(99))
+        for k in range(22):                                  # and in the mouth
+            stone(dull, (x0 + dice.uniform(-.66, .66), y0 + dice.uniform(.1, .24), z0 + dice.uniform(-.02, .12)), dice.uniform(.06, .1), dice.randrange(99))
+        box(dull, x0, y0 + .12, z0 - .42, 1.3, .2, .8, .05)
+    loose("Load", 3, load, home=True)
+
+
+def rockface():
+    """Wet stone from the bottom, with pink crust and weed on it."""
+    if "rockface" in Paint.made:
+        return Paint.made["rockface"]
+    p = Paint("rockface")
+    cloud, fine = p.noise(9, detail=8), p.noise(70, detail=5)
+    colour = p.mix(hue(0x2f3436), hue(0x6d6f69), cloud.ramp(.3, .7))
+    colour = p.mix(colour, hue(0x74575a), p.noise(14, detail=6).ramp(.56, .64))  # coralline crust
+    colour = p.mix(colour, hue(0x3f4a26), p.noise(20, detail=4).ramp(.62, .7))
+    colour = p.gain(colour, .75 + fine * .5)
+    return p.done(colour, .34 + cloud * .25, fine * .5 + cloud * .5, .004)
+
+
+def stone(material, centre, r, seed, squash=.72, n=2):
+    """Rounded, uneven rock. centre: Unity point. r: radius, metres. seed: its shape. n: how fine the mesh is."""
+    from mathutils import noise
+    import bmesh
+    work = bmesh.new()
+    bmesh.ops.create_icosphere(work, subdivisions=n, radius=1)
+    far = Vector((seed * 3.7, seed * 1.3, seed * 7.1))       # its own part of the pattern
+    points = [at(*centre) + Vector((v.co.x * 1.15, v.co.y * .95, v.co.z * squash)) * r * (1 + .34 * noise.noise(v.co * 1.3 + far) + .1 * noise.noise(v.co * 4 + far))
+              for v in work.verts]
+    faces = [[v.index for v in f.verts] for f in work.faces]
+    work.free()
+    return mesh("stone", points, faces, material, True)
+
+
+def DeckRock():
+    """A rock that came up in the dredge, about 19 cm long. Origin: under its middle."""
+    stone(rockface(), (0, .058, 0), .084, 5, n=4)
+
+
+def ribs(dark, light, name, axis=0):
+    """Scallop shell: rings of growth and fine ribs from the hinge at z -.06. dark, light: colours of its rings. axis: metres east of the origin where it is baked."""
+    if name in Paint.made:
+        return Paint.made[name]
+    p = Paint(name)
+    x, z = p.x + axis, .06 - p.y                             # from the hinge. Blender's x and y are Unity's -x and -z
+    far = (x * x + z * z).op("SQRT")
+    turn = x.op("ARCTAN2", z)
+    line = (turn * 62).op("SINE") * .5 + .5
+    band = ((far + p.noise(18, own=False) * .012) * 420).op("SINE") * .5 + .5
+    colour = p.mix(hue(dark), hue(light), band * .45 + p.noise(24, own=False).ramp(.3, .75) * .5)
+    colour = p.gain(colour, .72 + line * .36)
+    return p.done(colour, .42 + line * .15, line * .8 + band * .25, .0011)
+
+
+def valve(material, x0, y0, up, bulge):
+    """One half of a scallop, 13 cm across, hinge to -z. x0, y0: where its rim is. up: 1 for the upper half, -1 for the lower. bulge: its height, metres."""
+    fan, rows = 40, 7                                        # points round the rim, and rings to the middle
+    points, faces = [], []
+    for side in (0, 1):                                      # outside and inside
+        for j in range(rows):
+            s = 1 - j / rows                                 # 1 on the rim
+            for i in range(fan):
+                t = i * math.tau / fan
+                wave = 1 + .012 * math.cos(t * 20) * (s > .9)                    # scalloped rim
+                x, z = .065 * s * wave * math.sin(t), .062 * s * wave * math.cos(t)
+                points.append(at(x0 + x, y0 + up * (bulge * (1 - s * s) * (1 if side == 0 else .8) + (.0016 if side == 0 else 0)), z))
+        points.append(at(x0, y0 + up * (bulge * (1 if side == 0 else .8) + (.0016 if side == 0 else 0)), 0))
+    step = rows * fan + 1
+    for side in (0, 1):
+        for j in range(rows):
+            for i in range(fan):
+                a, b = side * step + j * fan + i, side * step + j * fan + (i + 1) % fan
+                faces.append((a, b, b + fan, a + fan) if j < rows - 1 else (a, b, side * step + rows * fan))
+    faces += [(i, (i + 1) % fan, step + (i + 1) % fan, step + i) for i in range(fan)]
+    mesh("valve", points, faces, material, True)
+    for s in (-1, 1):                                        # the two ears beside the hinge
+        ear = [(x0 + s * .002, y0, -.066), (x0 + s * .034, y0, -.064), (x0 + s * .04, y0, -.044), (x0 + s * .012, y0, -.036)]
+        top = [(a, b + up * .005, c) for a, b, c in ear]
+        mesh("ear", [at(*q) for q in ear + top], [(0, 1, 2, 3), (4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], material)
+
+
+def Scallop():
+    """Sea scallop, 13 cm across, closed. Origin: under its middle, hinge to -z. ScallopView turns the part Top about the hinge, .022 up at -.062,
+    and hides the part Meat when it has been scooped out."""
+    white = plain(0xf1e6d2, .35, 40, .0003, .2, "inside")
+    valve(ribs(0xb99f80, 0xefe3cf, "lower shell"), 0, .022, -1, .018)
+    turned(white, (0, .0075, 0), [(.03, 0), (.048, .006), (.056, .0125), (0, .0095)], 28)         # pearly lining
+    loose("Top", .5, lambda x, y, z: valve(ribs(0x6d2f22, 0xc0725a, "upper shell", .5), x, .022, 1, .024), home=True)
+
+    def meat(x, y, z):
+        soft_, frill = plain(0xf4e8d0, .22, 30, .0003, .1, "muscle"), plain(0xc98a58, .3, 160, .0012, .3, "frill")
+        turned(soft_, (x, .014, .004), [(.019, 0), (.021, .004), (.02, .019), (.016, .0225), (0, .023)], 20)
+        points = []
+        for i in range(48):                                  # the frill along the rim
+            t = i * math.tau / 48
+            r = .045 + .004 * math.sin(t * 13)
+            points.append((x + r * math.sin(t), .0205 + .002 * math.sin(t * 9), r * .95 * math.cos(t)))
+        tube(frill, points, .0055, 6, True)
+        points = [(x + .034 * math.sin(t / 10), .0205, .034 * math.cos(t / 10)) for t in range(-10, 14)]
+        tube(plain(0xd9643a, .28, 30, .0004, .15, "roe"), points, .0068, 8)
+    loose("Meat", 1, meat, home=True)
+
+
+def FreeingPort():
+    """Slot at the foot of the starboard bulwark where rock is pushed over the side, 2.9 m long and .4 high. Origin: deck under its middle, sea to +x."""
+    frame, dark, yellow = steel(None, .35, .7, True), plain(0x07090a, .9, 20, .0002, .2, "night"), steel(0xd9a21b, .5, .6, name="port edge")
+    box(dark, .012, .19, 0, .012, .3, 2.78, 0)
+    for y in (.025, .36):
+        box(yellow if y > .1 else frame, 0, y, 0, .04, .05, 2.9, .006)
+    for z in (-1.43, -.48, .48, 1.43):
+        box(frame, 0, .19, z, .036, .3, .04, .005)
+    for z in (-.95, 0, .95):                                 # flaps that hang half open toward the sea
+        box(frame, .03, .27, z, .012, .16, .82, .003, (24, "z"))
+        for k in (-.28, .28):
+            rod(frame, (-.012, .335, z + k - .05), (-.012, .335, z + k + .05), .013, n=8)
+    for i in range(9):
+        bolt(frame, -.021, .36, -1.36 + i * .34, .011, "x", .01)
+
+
 def lampbody(x, y, w, d, coat, iron):
     """Housing of a flood lamp whose bright glass hangs under it. x: middle. y: its underside. w, d: size."""
     soft(coat, x, y + .12, 0, w, .15, d, .03)
@@ -4616,4 +4798,5 @@ BUDGET = {                                                   # texture width in 
     "IceSkiffOver": (1024, 9000), "IceSkiffTarred": (1024, 9000), "IceSkiffCradle": (1024, 10000), "IceSledge": (1024, 9000), "IceHandcart": (1024, 8000),
     "IceTimber": (1024, 12000), "IceDerrick": (1024, 12000),
     "QuayFairlead": (512, 3000), "QuayBoxFull": (1024, 9000), "FishTub": (1024, 6000), "FishTubBlue": (1024, 6000), "FishTubOpen": (2048, 16000),
-    "FishTubSling": (1024, 8000), "DunnageBed": (512, 1500), "PalletPile": (1024, 7000), "HoseCoil": (512, 7000), "YardLight": (512, 4000), "WallLight": (512, 3500), "BellCrane": (2048, 14000), "BellSteps": (1024, 9000), "BellSpout": (1024, 5000)}
+    "FishTubSling": (1024, 8000), "DunnageBed": (512, 1500), "PalletPile": (1024, 7000), "HoseCoil": (512, 7000), "YardLight": (512, 4000), "WallLight": (512, 3500), "BellCrane": (2048, 14000), "BellSteps": (1024, 9000), "BellSpout": (1024, 5000),
+    "ScallopDredge": (2048, 45000), "DeckRock": (512, 6000), "Scallop": (1024, 9000), "FreeingPort": (1024, 4000)}

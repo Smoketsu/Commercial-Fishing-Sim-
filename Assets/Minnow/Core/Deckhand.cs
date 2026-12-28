@@ -48,6 +48,7 @@ namespace Minnow
             var self=Self;
             var cmd=new Command{Seq=seq,Yaw=self.Yaw};
             if(wait>0)wait--;
+            if(w.Ship!=null)CountNeutral(w.Ship);
             if(self.Mode==Mode.Swim){Swim(ref cmd,self);return cmd;}
             if(self.Mode!=Mode.Deck || self.Partner!=0){Doing="";return cmd;} // Fallen, carried or climbing.
             if(Repair(ref cmd) || Braces(ref cmd))return cmd;

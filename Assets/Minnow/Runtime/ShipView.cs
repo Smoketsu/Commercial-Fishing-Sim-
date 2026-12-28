@@ -41,7 +41,7 @@ namespace Minnow
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
             "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump","CatchBucket","TunaRod","Gaff","TailRope","JonahCrab","JonahCrabFar","JonahCrabEggs","TunaHarpoon",
-            "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
+            "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp","ScallopDredge","Scallop","DeckRock","FreeingPort","FilletKnife",
             "HeronHull","HeronHullSigns","HeronHold","HeronEngine","HeronSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm","HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
             "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel",
@@ -86,7 +86,7 @@ namespace Minnow
             if(heron!=null)return;
             bool detailed=MissingGear()==null;                   // An older scene lacks some models, so her plain fittings stay.
             heron=new Minnow.Heron.HeronView(null,heronShapes.Result,heronSkin,heronPaint,heronGlass,heronDials,hull,detailed);
-            heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;heron.Fish=Sights;
+            heron.SeaLevel=p=>sea.DisplayHeight(p.N());heron.AddGear=AddGear;heron.Fish=Sights;heron.Rod=fish.rods[0];
             heronShapes=null;
             if(detailed)Minnow.Heron.HeronFit.Place(AddGear,heron.Deck);
             heron.Deck.parent.gameObject.SetActive(false);       // Fit or Display places her first, then shows her.

@@ -182,6 +182,7 @@ namespace Minnow.Heron
         }
         public System.Func<Vector3,float> SeaLevel; // Height of the drawn sea at a world point. Null in the practice scene.
         public System.Func<string,Transform,Vector3,float,Transform> AddGear; // Copies a detailed model, see ShipView. Null in the practice scene.
+        public FishView.Rig Rod; // A rod of the main game, whose splashes the fish in the nets copy. Null in the practice scene.
         public FishSights Fish; // Where the fish it draws are listed. Null in the practice scene.
         TrawlView trawl;                      // Built when a boat with a trawl is first drawn. The practice scene has none.
         PoleView poles;                       // The poles and the bait well. Built when they are first drawn, in Noio Bay.
@@ -209,7 +210,7 @@ namespace Minnow.Heron
                 net.rotation=Quaternion.LookRotation(fore-aft,Vector3.Cross(fore-aft,right-left));
             }
             net.localScale=Vector3.one*(w.NetPhase==1?1-w.NetTime/shoot:w.NetPhase==3?w.NetTime/haul:1);
-            bool raw=w.Raw>0&&!(w.Trawl!=null&&w.Trawl.Table.Busy); // Fish waits on the sorting table. TrawlView draws shrimp there.
+            bool raw=w.Raw>0&&!(w.Trawl!=null&&(w.Trawl.Table.Busy||w.Trawl.Shuck.Busy)); // Fish waits on the sorting table. TrawlView draws shrimp and scallops there.
             Set(parts["shoal"],raw?-2.38f:-2.08f,1.008f,raw?5.17f:w.Sorted>0?6.67f:8.17f);
             Visible("shoal",(w.Trawl==null||w.Trawl.Bench.Count==0||w.Trawl.BenchKind==(MarketFish)(byte)ShrimpGround.Kind)&&(raw||w.Sorted+w.Cut>0&&!(w.Trawl!=null&&w.Trawl.ShrimpNext))); // TrawlView draws the real fish and the shrimp of a box.
             bool stop=w.Locked||w.Damage||w.Fault!=0||!w.Power;
@@ -261,7 +262,7 @@ namespace Minnow.Heron
             Power(w.Power);
             Gear(w);Cargo(w);
             if(w.Trawl!=null){
-                trawl??=new TrawlView(deck,paint,AddGear,Fish);
+                trawl??=new TrawlView(deck,paint,AddGear,Fish,Rod,SeaLevel);
                 trawl.Show(w,me,yaw,pitch,SeaLevel);
             }
             if(w.Poles!=null){

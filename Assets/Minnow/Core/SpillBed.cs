@@ -61,6 +61,7 @@ namespace Minnow.Spill
         // The three things that differ between decks: where a fish may be put, where it drops, and what is solid.
         protected virtual bool Fits(V p) => Math.Abs(p.X) <= Width - .15f && p.Y >= Stern + .15f && p.Y <= Bow - .15f;
         protected virtual bool Over(V p) => InHatch(p);
+        protected virtual bool Leaves(int slot, V p) => Over(p); // The same for what lies in one place of the pool. On the Heron rocks do not fit through her hatch.
         protected virtual void Hold(ref V p) => Walls(ref p);
         // Drops one loose fish straight into the hatch, as when somebody throws it in. slot: its place in the pool.
         public bool Toss(int slot)
@@ -188,7 +189,7 @@ namespace Minnow.Spill
                     if (f.State != Phase.Loose) continue;
                     f.VA = Limit((f.A - f.OldA) / Dt);
                     f.VB = Limit((f.B - f.OldB) / Dt);
-                    if (!Open || !Over(f.Center)) continue;
+                    if (!Open || !Leaves(i, f.Center)) continue;
                     f.State = Phase.Falling;
                     Falling++;
                 }

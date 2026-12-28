@@ -249,6 +249,8 @@ namespace Minnow
             }
             return Math.Clamp(near*Clear,Tight,Wide);
         }
+        /// <summary>Radius of the ball in a net drawn half metres wide to each side, or 0 when no fish fit into it any more. open: see Open.</summary>
+        public static float Fit(float half,float open)=>half*Clear<Tight?0:MathF.Min(Tight+(Wide-Tight)*open,half*Clear);
         const float Air=.8f;                // Time a leap out of the water takes, seconds.
         /// <summary>How open the net is round the fish: 0 in the pocket alongside, 1 with plenty of room. The farther off, the bigger the fish and their splashes are drawn. room: see Room.</summary>
         public static float Open(float room)=>Math.Clamp((room-Tight)/(Wide-Tight),0,1);
@@ -264,6 +266,15 @@ namespace Minnow
             if(t>=Air)return (-.01f,0,t-Air);
             float u=t/Air;                  // Share of the leap that is done.
             return (-.01f+4*(.45f+.6f*open)*u*(1-u),55-110*u,t);
+        }
+        /// <summary>A fish that drops out of a net onto deck or a table: how far it still is above where it comes to rest, metres, and how far it still has to turn over, degrees. age: seconds since it fell.</summary>
+        public static (float Up,float Turn) Drop(float age)
+        {
+            const float high=.6f,land=.35f,hop=.9f; // Metres it falls, the seconds that takes, and the speed at which it bounces, metres a second.
+            if(age<0)return (high,270);
+            if(age<land)return (high*(1-age*age/(land*land)),270*(1-age/land));
+            float t=age-land,up=MathF.Max(0,hop*t-4.905f*t*t); // One small bounce.
+            return (up,up*300);
         }
         /// <summary>Place of fish i from the middle of the net, level, metres. turn: its way round the ball, degrees. room: see Room.</summary>
         public static V Place(int i,float turn,float room)

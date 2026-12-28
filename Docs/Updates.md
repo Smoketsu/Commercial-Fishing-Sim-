@@ -157,6 +157,8 @@ Nothing here needs a published version except points 5 to 9.
 | `IsSecret` | `Core/UpdateList.cs` | Whether a text holds a private key |
 | `NewKey`, `PublicHalf`, `bits` | `Core/UpdateList.cs` | Make a key and take its public half. Both stop when the key has fewer than 3072 bits |
 | `UpdateLeaving`, `Restarting` | `Runtime/SeaTrial.Update.cs` | True when the game must close, and from the press on Restart until then |
+| `Left`, `TimeLeft` | `Core/Updater.cs` | Seconds the current step still takes, reckoned from its time and progress so far, or -1 during its first 5 %. `seconds`: how long it has run. `share`: how far it is, 0 to 1. `left` in the box is the same number |
+| `clock` | same | Time since the current step began |
 | `updater`, `gameVersion`, `updateStep` | `Runtime/SeaTrial.Update.cs` | The updater, this build's number, and what the box shows this frame |
 | `UpdateBox` | same | Draws the box |
 | `BuildFolder` | `Editor/UpdateBuilder.cs` | Folder of a numbered build, `Build/Version-<number>` |

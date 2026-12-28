@@ -8,7 +8,7 @@ A third net on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch. It is towed 
 
 | Step | Where | Key |
 | --- | --- | --- |
-| Fit the shrimp net. R changes ring net, trawl, shrimp net and back, with the net on the drum | Winch controls at the stern | R |
+| Fit the shrimp net. R changes ring net, trawl, shrimp net, [scallop dredge](Scallops.md) and back, with the net on the drum | Winch controls at the stern | R |
 | Go to the shrimp. The panel at the top right shows distance and bearing to the nearest ground | Wheel | W and S, A and D |
 | Shoot the net and tow it across the ground | Winch controls, then wheel | E |
 | Keep it just above the mud. Slower sinks it, faster lifts it, and it follows about 3 seconds late | Wheel | W and S |
@@ -55,7 +55,7 @@ The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). The 
 | `Scoops`, `Busy`, `Count`, `Clean` | | Scoops on the table, whether there are any, strays left, and ready to move on |
 | `Hurt(seat)`, `At(hand)`, `Aim(…)` | | This crew slot was pinched, somebody stands at the table with free hands, and the spot they look at |
 | `Turn(yaw, pitch, lean)`, `TableAim` | | Turns the way the camera looks into deck directions, because by default the camera takes only 12% of the boat's lean and the table takes all of it. `TableAim` in SeaTrial.Heron.cs uses it, then `Level`, on a boat with a sorting table |
-| `ShrimpNext` | | The box on the gutting or icing bench holds shrimp, so both screens draw shrimp there instead of fish. One bit of the ship packet, layout 147 |
+| `ShrimpNext` | | The box on the gutting or icing bench holds shrimp, so both screens draw shrimp there instead of fish. One bit of the ship packet |
 | `HandYaw`, `HandPitch`, `Hand(hand)` | 0 | `Command` in Motor.cs carries what `TableAim` works out as degrees to add to the yaw and pitch. `Hand` adds them, so only the hand on the table moves. Walking and the body use the plain yaw and pitch. Only turning the look counts as a flick, so a rolling boat or a step can't throw a fish |
 | `Level(pitch, eye)` | | Corrects the camera's pitch for the SHORT and TALL eye heights of the pause menu, because the host aims every hand from `Eye`. `TableAim` uses it with the player's standing eye height, so crouching doesn't move the hand |
 | `Load`, `Clear`, `Leave`, `Step`, `Write`, `Read` | | Put a box on the table, empty it, let go for a crew slot that changes hands, run one tick, and the packet |
@@ -84,11 +84,11 @@ The rest:
 | `Job.FitShrimp` | HeronWatch.cs | Fits the shrimp net. At the end of the list, because the number goes over the network |
 | `FishLot.Crabs`, `Strays` | HeronShip.cs | Crabs and small fish still in a box |
 | `shrimpRange` = 5000 | HeronShip.cs | The nearest ground is always shown, metres. Other schools show at 150 |
-| `layout` = 147 | HeronShip.cs | Version of the deck packet |
+| `layout` = 150 | HeronShip.cs | Version of the deck packet |
 | `Population.WithShrimp` | Grounds.cs | Stocks the grounds, on trips of the Blue Heron only |
 | `Hand.Engaged` | HeronWatch.cs | The player is busy with a crewmate, a patch, the tote or the life ring, so their hand stays off the table |
 | `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,200 a day is an estimate |
-| `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 497 to 507. Everybody needs the same build |
+| `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 519 to 529. Everybody needs the same build |
 
 What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpView.cs), called from `TrawlView`:
 
@@ -110,7 +110,7 @@ What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpV
 - The models are `LooseShrimp`, `TableCrab` and `TableFish`. A scene generated before they were added shows none of them: generate Sea Trial again.
 - Shrimp is only in Gull Inlet.
 - On the cutting and icing benches the box still shows fish.
-- The net itself is not drawn under water. Its floats sink out of sight.
+- The net itself is not drawn under water. Its floats sink out of sight, so no catch is seen in it until the bag comes up. The panel counts the scoops, also while it is hauled.
 
 ## Checks
 

@@ -186,8 +186,9 @@ namespace Minnow
             internal HabitatProfile habitat;
             internal V den;       // Middle of the water this school keeps to.
             internal float range; // How far it may wander from den, in metres.
-            // Cod, halibut and shrimp lie on the bottom, below any rod, so rods and gulls ignore them.
-            public bool Bottom=>Species==StockKind.Cod || Species==StockKind.Halibut || Species==ShrimpGround.Kind;
+            internal V driven;    // How far nets have moved den, metres. den-driven is where it was in the morning.
+            // Cod, halibut, shrimp and scallops lie on the bottom, below any rod, so rods and gulls ignore them.
+            public bool Bottom=>Species==StockKind.Cod || Species==StockKind.Halibut || Species==ShrimpGround.Kind || Species==ScallopGround.Kind;
             internal bool netOnly; // Gulls and the chart show this school, but rods cannot catch from it.
             internal float left,clocked; // Salmon: metres to the closed water, and seconds into the current swim and rest. See SalmonRun.
             internal int penned=-9; // Last tick that a closing net was round it.
@@ -223,7 +224,7 @@ namespace Minnow
             public Func<School,FishSample,int,FishSample> SampleProfile;
             public FishSample Sample(int i,int tick)
             {
-                float t=tick*Motor.Dt;
+                float t=Species==ScallopGround.Kind?0:tick*Motor.Dt; // Scallops stay where they lie.
                 float a=i*2.399963f+phase+.15f*t;
                 float r=Spread*Sqrt((i+.5f)/Capacity);
                 V p=Center+Soundings.At(r*Cos(a),r*.83f*Sin(a));
@@ -245,6 +246,7 @@ namespace Minnow
         public int Releases{get;private set;}
         // Optional per-trip adapter. Existing Gull voyages have no regional overrides.
         readonly IPracticeWater practice;
+        internal bool Roams=>practice==null; // The schools steer themselves and swim home, as in Gull Inlet. Otherwise each follows a circuit or a course that starts from its den.
         internal Population(int seed,IPracticeWater water,School[] schools)
         {
             Seed=seed;practice=water;Groups=schools;
@@ -296,6 +298,19 @@ namespace Minnow
         public Population WithSquid()=>Patches(SquidGround.Kind,Array.ConvertAll(SquidGround.All,g=>(g.Point,g.Stock)),0x53515549,SquidGround.Width,SquidGround.Radius,15);
         // The same for the tuna grounds.
         public Population WithTuna()=>Patches(TunaGround.Kind,Array.ConvertAll(TunaGround.All,g=>(g.Point,g.Stock)),0x54554e41,TunaGround.Width,TunaGround.Radius,20);
+        // Adds the scallop beds of the region the game is in, after the schools already there.
+        internal Population WithScallops()
+        {
+            var beds=ScallopGround.All;int first=Groups.Length; // first: index of the first bed.
+            var all=Groups;Array.Resize(ref all,first+beds.Length);Groups=all;
+            for(int k=0;k<beds.Length;k++)
+            {
+                var s=all[first+k]=new School{Id=first+k,Home=0,den=beds[k].Point,Center=beds[k].Point,Species=ScallopGround.Kind,netOnly=true,
+                    Radius=ScallopGround.Radius,CoreDepth=100,phase=(Seed&1023)*.0061f+k,floor=practice==null?null:practice.Depth}; // phase: they lie elsewhere on it every day.
+                s.Start(beds[k].Stock,0);
+            }
+            return this;
+        }
         // species: what lives there. places: middle and stock of each ground. salt: keeps its random numbers apart. width, radius: how far a school
         // may wander and its size, metres. core: its depth, metres, never below the bottom.
         Population Patches(StockKind species,(V Point,int Stock)[] places,int salt,float width,float radius,float core)
@@ -368,6 +383,7 @@ namespace Minnow
             for(int i=1;i<Groups.Length;i++)
             {
                 var s=Groups[i];s.clock=Tick;
+                if(s.Species==ScallopGround.Kind)continue; // Nothing moves or frightens them.
                 V away=s.Center-Fishery.Flat(boat);
                 float d=away.Length(),threat=noise*Math.Clamp((31-d)/16,0,1);
                 s.Alarm=Max(Min(threat,s.Alarm+.018f),Max(0,s.Alarm-.0025f));
@@ -467,7 +483,7 @@ namespace Minnow
             s.held&=~c.Bits;
             int n=Count(c.Bits);
             if(capture){s.alive&=~c.Bits;Captured+=n;}
-            else {Releases+=n;s.Alarm=Max(s.Alarm,.2f);}
+            else {Releases+=n;if(s.Species!=ScallopGround.Kind)s.Alarm=Max(s.Alarm,.2f);} // Nothing frightens scallops, or they would lie elsewhere from then on.
             return n;
         }
         public int Dip(V point,int rail,int revision,long op)
@@ -510,6 +526,7 @@ namespace Minnow
             else if(Fitted==RailKit.Tuna)Grounds=new Population(seed).WithTuna();
             else if(Deck.Boat==Boat.BlueHeron)Grounds=Population.WithHerring(seed).WithShrimp();
             else if(NetRig?.Catching==true)Grounds=Population.WithHerring(seed);
+            if(Deck.Boat==Boat.BlueHeron)Grounds.WithScallops(); // Only her dredge reaches them.
         }
     }
 }

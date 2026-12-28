@@ -233,6 +233,7 @@ namespace Minnow
             float dragScale=Deck.Pick(1,HeronHull.DragScale,NorthboundHull.DragScale),arm=Deck.Pick(4.75f,HeronHull.SternArm,NorthboundHull.SternArm);
             if(watch.Ship!=null && watch.Ship.Plant.NetPhase!=0)
                 body.AddForce(forward*(-surge*Mathf.Abs(surge)*HeronHull.NetDrag*body.mass));
+            if(watch.Ship!=null)body.AddForceAtPosition(watch.Ship.Trawl.Hold.U(),f.World(Heron.HeronTrawl.Stern).U()); // A boulder has the dredge.
             float thrust=watch.Boost*watch.Throttle*tuning.thrustNewtons*wet*drive*(water.Slow ? .55f:1f);
             // Twice the drag speed gives half the original equilibrium speed at redline.
             if(watch.Readings.Red!=0) body.AddForce(forward*((Hydro.Drag(2*surge)-Hydro.Drag(surge))*dragScale*body.mass));
