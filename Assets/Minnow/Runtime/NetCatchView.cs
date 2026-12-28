@@ -89,7 +89,7 @@ namespace Minnow
         // Splash i in the net. at: where the fish broke the surface, in the world. age: seconds ago. spread: see NetBall.Open.
         void Splash(int i,Vector3 at,float age,float spread)
         {
-            const float last=1.1f,fly=.6f;   // How long the white water and its drops can be seen, seconds.
+            const float last=1.1f,fly=.75f;  // How long the white water and its drops can be seen, seconds.
             float big=.45f+.55f*spread;        // Size against that of a splash far off.
             froth[i].gameObject.SetActive(age<last);
             if(age<last)
@@ -103,8 +103,8 @@ namespace Minnow
                 bead.gameObject.SetActive(age<fly);
                 if(age>=fly)continue;
                 var side=Quaternion.Euler(0,72*k+50*i,0)*Z; // The way it flies off.
-                bead.position=at+(side*(.7f*age)+Y*((2.3f+.35f*(k%3))*age-4.9f*age*age))*big;
-                bead.localScale=Vector3.one*(.15f*big*(1-.6f*age/fly));
+                bead.position=at+(side*(.7f*age)+Y*((3+.35f*(k%3))*age-4.9f*age*age))*big;
+                bead.localScale=Vector3.one*(.17f*big*(1-.6f*age/fly));
             }
         }
         public void Hide(){if(root)root.gameObject.SetActive(false);}
@@ -142,7 +142,7 @@ namespace Minnow
                 var kind=i<s.PocketHerring?MarketFish.Herring:drawn;
                 // The nose swings a little with each beat of the tail, and the fish rolls so that its silver side flashes.
                 var way=Quaternion.Euler(0,turn+7*Mathf.Sin(Time.time*13+i*2),0)*Quaternion.AngleAxis(leap.Nose,Z)*Quaternion.AngleAxis(55*Mathf.Sin(Time.time*4+i*2),X);
-                Put(kind,s.Mark(Berth.Pocket,i),Sea(turn)+Y*leap.Height,way,read:false,grow:kind==MarketFish.Salmon?1.1f:1.25f+1.05f*spread); // Herring and mackerel are small to see from 15 m away.
+                Put(kind,s.Mark(Berth.Pocket,i),Sea(turn)+Y*leap.Height,way,read:false,grow:kind==MarketFish.Salmon?1.1f+.5f*spread:1.25f+1.05f*spread); // Even a salmon is small to see from 15 m away.
                 Splash(i,Sea(turn-pace*leap.Splash*NetBall.Tight/room),leap.Splash,spread);
             }
             for(int i=inside;i<froth.Length;i++)Splash(i,default,99,0); // None.
