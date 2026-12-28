@@ -40,7 +40,9 @@ namespace Minnow
                     head=$"DOWNLOADING VERSION {updater.NewVersion}";other="CANCEL";moving=true;
                     about=$"{Megabytes(updater.Download*(double)updater.Share)} of {Megabytes(updater.Download)}. You can play meanwhile.";break;
                 case Updater.Step.Building:
-                    head=$"PREPARING VERSION {updater.NewVersion}";other="CANCEL";moving=true;about="You can play meanwhile.";break;
+                    head=$"PREPARING VERSION {updater.NewVersion}";other="CANCEL";moving=true;
+                    double left=updater.Left;               // Seconds, or -1 while it is too early to tell.
+                    about="You can play meanwhile."+(left<0?"":left<60?" Less than a minute left.":$" About {left/60+.5:0} minutes left.");break;
                 case Updater.Step.Failed:
                     head="THE UPDATE FAILED";about=updater.Problem;main="TRY AGAIN";other="OPEN WEBSITE";break;
                 default:                                    // Ready, Starting and Leaving.

@@ -91,7 +91,9 @@ The game is about nine times larger now. Measured with two real builds on 28 Dec
 | Preparing it, while the player can go on playing | 87 to 100 s |
 | From **Restart to update** to the new menu | about 12 s |
 
-Preparing takes long because all 3.2 GB are put together and checked. Since then each file is only read for one fingerprint instead of two, which should save about half. That has not been measured on the PC again.
+Preparing takes long because all 3.2 GB are put together and checked. Since then each file is only read for one fingerprint instead of two. A second try at ef0e9f75 still took 100 s, while the PC was also running other tests, so what that saves is not known. The box now says roughly how many minutes are left, from the 5 % mark on.
+
+That second try was one ordinary update of 1.6 MB, from a server on the same PC. All 222 files matched, and a file of the player's own in the game folder stayed. The game closed in 1.5 s, and the new version was up about 7 s later. The time estimate was added after it and has not run in Unity.
 
 ## Check in Unity
 

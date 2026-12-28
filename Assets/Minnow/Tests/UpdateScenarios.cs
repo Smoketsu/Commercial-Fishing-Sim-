@@ -146,6 +146,7 @@ namespace Minnow
                     Updater New(int version=1,string key=null)=>new Updater(web.Site,game,version,key??open,_=>{});
                     string fresh=Path.Combine(game,Updater.Work,"new");
 
+                    Check(Updater.TimeLeft(1,.01f)<0 && Math.Abs(Updater.TimeLeft(25,.25f)-75)<.01,"the time left");
                     var player=New();player.Look().Wait();
                     Check(player.Now==Updater.Step.None,"nothing published");
                     Publish(one,1,null);web.Latest="v1";

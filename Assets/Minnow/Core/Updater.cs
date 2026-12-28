@@ -62,6 +62,12 @@ namespace Minnow
         /// <summary>How far the current step is, 0 to 1.</summary>
         public float Share {get{long all=Interlocked.Read(ref total);return all>0?Math.Min(1,(float)Interlocked.Read(ref done)/all):0;}}
 
+        readonly Stopwatch clock=new Stopwatch();           // Since the current step began.
+        /// <summary>Seconds the current step still takes if it goes on like this, or -1 while it is too early to tell.</summary>
+        public double Left=>TimeLeft(clock.Elapsed.TotalSeconds,Share);
+        /// <summary>The same for a step that has run for some seconds and got as far as share, 0 to 1.</summary>
+        public static double TimeLeft(double seconds,float share)=>share<.05f?-1:seconds*(1-share)/share;
+
         /// <summary>site: address of the releases, ending in a slash. folder: where Minnow.exe is. key: the public key, as RSA XML. log: takes notes for the player log, on any thread.</summary>
         public Updater(string site,string folder,int version,string key,Action<string> log)
         {
@@ -256,7 +262,7 @@ namespace Minnow
         }
         /// <summary>Stops a download or a build. What was fetched is kept until the game closes.</summary>
         public void Cancel(){stop=true;}
-        void Count(long all){Interlocked.Exchange(ref done,0);Interlocked.Exchange(ref total,all);}
+        void Count(long all){clock.Restart();Interlocked.Exchange(ref done,0);Interlocked.Exchange(ref total,all);}
         void Watch(){if(stop)throw new OperationCanceledException();}
 
         void Prepare()
