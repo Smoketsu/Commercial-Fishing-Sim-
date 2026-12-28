@@ -366,6 +366,52 @@ namespace Minnow
             Check(first==NetBall.Wide && room==NetBall.Tight,$"the ball shrinks with the net, {first} to {room} m");
         }
 
+        // Fish tipped into the well fall, land on each other and come to rest inside it. Two screens with other frame rates show the same fish.
+        static void NetWellPile()
+        {
+            var nobody=Array.Empty<(MarketFish,FishMark,V,V)>(); // No scoop to fall from.
+            foreach(var kind in new[]{MarketFish.Herring,MarketFish.Mackerel,MarketFish.Salmon})
+                for(int group=1;group<=6;group++)
+                {
+                    WellPile fast=new WellPile(),slow=new WellPile(); // At 144 and at 25 frames a second.
+                    var well=new List<(MarketFish Kind,FishMark Mark)>();
+                    for(int load=0;load<2;load++)
+                    {
+                        var scoop=new List<(MarketFish,FishMark,V,V)>();
+                        for(int i=0;i<NetHaul.ScoopFish;i++)
+                        {
+                            var mark=new FishMark(FishMark.Roll(group,4*load+i),100);well.Add((kind,mark));
+                            V middle=NetHaul.Well+new V(.05f*(i%2)-.2f,.35f+.05f*i,0),half=new V(MathF.Sin(i),-1,MathF.Cos(i))*(FishMark.Length(kind)*.0035f*mark.Scale); // As it hangs in the scoop, at the worst steady swing.
+                            scoop.Add((kind,mark,middle+half,middle-half));
+                        }
+                        fast.Hold(well,scoop);slow.Hold(well,scoop);
+                        float high=fast[4*load+3].Middle.Y;
+                        for(int n=0;n<1440 && !fast.Asleep;n++)fast.Move(-V.UnitY,1/144f);
+                        for(int n=0;n<250 && !slow.Asleep;n++)slow.Move(-V.UnitY,.04f);
+                        Check(fast[4*load+3].Middle.Y<high-.2f,"the fish fall");Rests(fast);Rests(slow);
+                    }
+                    well.RemoveRange(0,3);fast.Hold(well,nobody);Check(!fast.Asleep && fast.Count==5,"the rest slide when some are taken");
+                    for(int n=0;n<1000 && !fast.Asleep;n++)fast.Move(-V.UnitY,.02f);
+                    Rests(fast);
+                    fast.Move(V.Normalize(new V(.5f,-1,0)),.02f);Check(!fast.Asleep,"they slide when the boat rolls");
+                    var late=new WellPile();late.Hold(well,nobody);Rests(late,false); // Somebody joins later.
+
+                    void Rests(WellPile p,bool asleep=true)
+                    {
+                        string what=$"{p.Count} {kind} of school {group}";
+                        Check(p.Count==well.Count && Enumerable.Range(0,p.Count).Select(i=>(int)p[i].Mark.Size).OrderBy(size=>size).SequenceEqual(well.Select(f=>(int)f.Mark.Size).OrderBy(size=>size)),what+" are the ones the host counts");
+                        Check(p.Asleep || !asleep,what+" come to rest");
+                        for(int i=0;i<p.Count;i++)
+                        {
+                            V a=p[i].Nose-NetHaul.Well,b=p[i].Tail-NetHaul.Well;
+                            foreach(V end in new[]{a,b})Check(end.X>-.34f && end.X<.3f && MathF.Abs(end.Z)<.35f && end.Y>-.42f,what+" stay in the well");
+                            Check(V.Dot(V.Transform(V.UnitX,p[i].Turn),V.Normalize(a-b))>.99f,what+" point the way they lie");
+                            for(int j=0;j<i;j++)Check(V.Distance(p[i].Middle,p[j].Middle)>.015f,what+" do not lie inside each other");
+                        }
+                    }
+                }
+        }
+
         // The school gathers in the middle of the net, so a turn begun much too close or too far still closes round it.
         static void NetForgivingTurn()
         {
