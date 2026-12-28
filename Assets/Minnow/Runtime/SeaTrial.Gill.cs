@@ -135,8 +135,9 @@ namespace Minnow
         string GillHint(Sailor self,string fallback)
         {
             var s=GillNow;int seat=LineSeat();
-            if(s==null || seat==0 || !LineHandsFree(self))return fallback;
-            return GillGuide.Find(self,s,seat-1,latest.Hull,latest.Cargo,latest.Ice!=0,out _,out _,out _,out _)??fallback;
+            if(s==null)return fallback;
+            string words=seat==0 || !LineHandsFree(self)?null:GillGuide.Find(self,s,seat-1,latest.Hull,latest.Cargo,latest.Ice!=0,out _,out _,out _,out _);
+            return words??(GillGuide.Holds(self,s,latest.Cargo)?fallback?.Replace(Watch.Shifting,GillGuide.RunsOut):fallback);
         }
         // The closest charted ground of a fish, and how far it is in metres. False when this water has none.
         // The charts come from the job desk, see JobChart.Spots.

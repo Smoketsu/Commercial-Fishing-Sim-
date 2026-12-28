@@ -194,6 +194,7 @@ namespace Minnow
             netCrew=new NetCrew();Working=false;  // The net is home. The player says when to shoot it again.
         }
 
+        bool lid;                                 // It opened the ice chest for the net's fish, so it shuts it again after the last one.
         // The gillnet. It picks and ices fish whenever they come over the rail. Told to haul the net, it also hooks a marker and runs the hauler while
         // the player steers. False when there is nothing to do at the net, so it can fish with a rod.
         bool Gillnet(ref Command cmd)
@@ -201,6 +202,18 @@ namespace Minnow
             int held=Gill.Held(slot),stuck=Gill.Tally(Berth.Scoop),well=Gill.Tally(Berth.Well); // Fish in its arms, in the mesh over the pen, and in the pen.
             bool hauls=Gill.Stage==GillStage.Hauling;
             if(onLine && !hauls && held+stuck+well==0 && Gill.Stage==GillStage.Aboard)onLine=false; // The net is home and every fish iced.
+            if(lid && !hauls && held+stuck+well==0)
+            {
+                bool shared=w.Fishing.Pending>0;  // Someone else stands at the chest or has a rod fish for it.
+                for(int i=0;i<6;i++)shared|=i!=slot && w.Crew[i].Id!=0 && w.Crew[i].Mode==Mode.Deck && Fishery.AtIce(w.Crew[i].Pos,w.Cargo);
+                if(!w.IceOpen || shared)lid=false;
+                else
+                {
+                    Doing="Closing the ice chest";
+                    if(Go(ref cmd,Chest) && Ready())w.Act(slot,ActionKey.CloseIce,hull);
+                    return true;
+                }
+            }
             if(!onLine && !hauls && held+stuck+well==0)return false;
             if(w.Fishing.Owned(Id)>=0 || w.Fishing.Hold.Carrier==Id){FreeHands(ref cmd);return true;} // The rod first.
             if(held>0)
@@ -208,7 +221,8 @@ namespace Minnow
                 bool room=Gill.Room(Gill.HeldKind(slot))>0;
                 Doing=room?"Icing fish":"Letting extra fish go";
                 if(!room && w.Fishing.Pending>0 && w.Fishing.Hold.Count==0){Doing="Waiting for the rod fish";return true;} // It gives its pad back if it gets away.
-                if(AtChest(ref cmd) && Ready())Gill.Request(Id,room?GillAct.Ice:GillAct.Toss,hull);
+                bool shut=!w.IceOpen,there=AtChest(ref cmd);lid|=shut && w.IceOpen;
+                if(there && Ready())Gill.Request(Id,room?GillAct.Ice:GillAct.Toss,hull);
                 return true;
             }
             Doing="Working the net";

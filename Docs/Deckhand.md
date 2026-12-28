@@ -65,6 +65,7 @@ The longline earns less than its quota with two players as well. The rods make u
 | `Chest` | (-0.81, 0, -0.35) m | Where it stands to use Tin Minnow's ice chest |
 | `Working` | true | The player wants it to work the gear |
 | `onLine` | false | It works the longline or hauls the gillnet, and not a rod |
+| `lid` | false | It opened the ice chest for the gillnet's fish, so it shuts it after the last one. It leaves it open when someone else stands at the chest or has a rod fish out of the water (`shared`) |
 | `Doing` | text | What it is doing, for the panel |
 | `Next` | text | What the order would do now, for the panel |
 | `wait` | 0 to 25 ticks, more at the lamps and the tub | Time until its next press |
