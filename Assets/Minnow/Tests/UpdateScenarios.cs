@@ -260,8 +260,9 @@ namespace Minnow
                         File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(folder).FullName,UpdateList.Name),UpdateList.Make(number==1?one:two,number,"",null,folder).Sign(secret));
                     }
                     web.Latest="v2";
-                    int gone;                               // Stands for the game that has just quit.
-                    using(var ended=Start(small)){gone=ended.Id;ended.WaitForExit();}
+                    // Stands for the game that has just quit. It stays open here, or Windows could give its number to one of the scripts.
+                    using var ended=Start(small);
+                    int gone=ended.Id;ended.WaitForExit();
 
                     // busy: another window has a file open. When busy the 6th move fails, and moves 7 to 11 put everything back.
                     // Otherwise there are 8 moves. Cut 9 is before the check that follows, and cut 10 between the two files that then go to "Your files".
@@ -324,7 +325,7 @@ namespace Minnow
                             Wait();
                         }
                         player.Dispose();
-                        Check(File.Exists(plan)==(cut>0) && File.Exists(repair)==(cut>0),name+"the repair file is there only while it is needed");
+                        Check(File.Exists(plan)==(cut>0) && File.Exists(repair)==(cut>0),name+"the repair file is there only while it is needed. "+(File.Exists(Path.Combine(work,"undone"))?File.ReadAllText(Path.Combine(work,"undone")):""));
                         if(cut>0)Lose();
                         if(lose==Mine+"|"+Level)            // The power fails again, after the undo and before its 8th move, which saves the player's file.
                         {
