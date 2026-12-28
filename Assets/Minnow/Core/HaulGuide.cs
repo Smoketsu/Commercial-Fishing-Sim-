@@ -238,7 +238,8 @@ namespace Minnow
         /// <summary>Radius of the ball, metres. floats: the top of the closed net in order, world metres. middle: their middle.</summary>
         public static float Room(ReadOnlySpan<V> floats,V middle)
         {
-            // shortcut: a ring bent so far that its middle lies outside it would hold the ball wrongly. No simulated set did that. Pick another middle if one ever does.
+            // shortcut: the ball sticks out of a ring narrower than about 1.2 m, and of one bent so far that its middle lies outside it. No ring in 3,280 simulated
+            // shapes was like that until its bottom was mostly shut, and a shut net has no inside to keep to. Pick another middle if an open one ever does.
             float near=float.MaxValue;      // Level distance from the middle to the nearest netting, metres.
             for(int i=0,j=floats.Length-1;i<floats.Length;j=i++)
             {
@@ -253,6 +254,45 @@ namespace Minnow
         {
             float a=turn*MathF.PI/180,wide=room/Tight; // The angle in radians, and the ball's size against the tight one.
             return new V(MathF.Sin(a)*(.25f+.09f*(i%5)),-.12f-.07f*(i%3),MathF.Cos(a)*(.25f+.09f*(i%5)))*wide;
+        }
+    }
+
+    /// <summary>Which of the drawn schools is the one in the closed net, and how far it has gone over into it. Only for the picture, the host never asks.</summary>
+    public sealed class NetSchool
+    {
+        const float Reach=17.5f;            // Farthest that its middle may be from the middle of the net when that closes, metres: the ring that the whole net makes.
+        const float Jump=6;                 // Farthest that a school swims between two frames, even with some updates lost, metres. Beyond that it is another school.
+        int slot=-1;                        // Its place among the drawn schools, or -1 for none. The places change hands as schools come and go.
+        V real;                             // Where it really was in the last frame, world metres.
+        float share;                        // 0 swims free, 1 is in the net.
+        bool full;                          // The net held fish in the last frame.
+        int trip=-1;                        // Epoch of the last frame.
+        /// <summary>How far the school in place i has gone over into the net, 0 to 1.</summary>
+        public float Share(int i)=>i==slot?share:0;
+        /// <summary>Once a frame. schools: where each drawn school really is. net: middle of the net. fish: whether it is closed with fish in it. epoch: of this trip. dt: seconds since the last frame.</summary>
+        public void Step(ReadOnlySpan<V> schools,V net,bool fish,int epoch,float dt)
+        {
+            bool joined=epoch!=trip;        // A new trip, or this player just joined.
+            if(joined || slot<0){slot=-1;share=0;}
+            // It is chosen once, as the net closes: the nearest one, because the net gathers it in its middle. Others may pass later.
+            if(fish && (joined || !full)){slot=Nearest(schools,net,Reach);share=joined?1:0;}
+            else if(slot>=0)slot=Nearest(schools,real,Jump);
+            full=fish;trip=epoch;
+            if(slot<0)return;
+            real=schools[slot];
+            share=Math.Clamp(share+(fish?.7f:-.7f)*dt,0,1);
+            if(share==0 && !fish)slot=-1;   // It is back where it swims.
+        }
+        // The school nearest to p, or -1 if none is within reach metres.
+        static int Nearest(ReadOnlySpan<V> schools,V p,float reach)
+        {
+            int best=-1;
+            for(int i=0;i<schools.Length;i++)
+            {
+                float far=Fishery.Flat(schools[i]-p).Length();
+                if(far<reach){best=i;reach=far;}
+            }
+            return best;
         }
     }
 
