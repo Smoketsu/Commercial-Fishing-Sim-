@@ -528,7 +528,7 @@ namespace Minnow
             {
                 live.Follow(ship,1);
                 byte[] data=ShipPacket.Write(ship,1);
-                if(tick%4==1)guest.Read(data);else guest.Plant?.Step();
+                if(tick%4==1)guest.Read(data);else guest.Predict();
                 t.Inputs[0]=stower.Step(tick,t.W.Crew[0],live,0,out var a,out bool altA);
                 t.Inputs[1]=deckhand.Step(tick,t.W.Crew[1],guest,1,out var b,out bool altB);
                 if(a!=Chore.None)t.Do(1,a,altA);
