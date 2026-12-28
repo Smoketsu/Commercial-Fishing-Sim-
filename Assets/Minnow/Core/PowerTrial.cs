@@ -54,7 +54,7 @@ namespace Minnow
         static bool CanUse(Watch w,int slot,int station)
         {
             var s=w.Crew[slot];
-            return CrewRules.Available(s,w.Box.Owner,w.Line.User) && s.Patch==0 &&
+            return w.EmptyHands(s) && s.Patch==0 &&
                 w.Fishing.Hold.Carrier!=s.Id && !w.Fishing.Busy(s.Id) &&
                 V.DistanceSquared(s.Pos,Point(station))<=Reach*Reach;
         }

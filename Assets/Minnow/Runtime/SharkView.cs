@@ -172,6 +172,7 @@ namespace Minnow
             {
                 float angle=turn+i*2.2f,reach=radius*(1+.14f*(i-1)); // Uneven gaps look alive.
                 bool stays=!t.Driven(i) || i==struck;
+                if(!t.Driven(i))fled[i]=0;                  // Also at the start of a new visit.
                 if(!stays)reach+=fled[i]+=dt*6;
                 if(i==biter)reach*=1-.75f*Mathf.Sin(Mathf.PI*lunge/1.2f);
                 var p=centre+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*reach;

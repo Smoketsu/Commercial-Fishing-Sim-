@@ -60,6 +60,7 @@ namespace Minnow
         void Release(ulong id)
         {
             StowTool(Find(id));
+            if(Threat.Harpooner!=0 && Threat.Harpooner==Find(id)+1)Threat.Harpooner=0; // Nobody inherits the harpoon with the place. One in the air still takes its time.
             NetRig?.Leave(id);
             FreeGear(id);
             Unlink(id);
@@ -308,7 +309,7 @@ namespace Minnow
                     else Box.Release(old,V.Zero); // From old, like everybody's feet: Box.Step below takes it from there to f.
                 }
                 if (s.Id==thrower && Line.State!=RingMode.Flying && input.Seq>0 && !input.Has(Buttons.Reel)) thrower=0; // Seq 0: no packet came, which isn't letting go.
-                if (s.Id!=thrower && !carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
+                if (s.Id!=thrower && !carrying && !Fishing.Busy(s.Id) && !Harpooning(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
             StepAnchor(inputs,f);

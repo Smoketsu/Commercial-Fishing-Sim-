@@ -9,10 +9,13 @@ namespace Minnow
     {
         HarpoonView harpoonView;    // Built the first time the gear is seen.
         byte throwsHeard;           // Throws that this screen has made a sound for.
+        float takeUntil;            // Unscaled time in seconds until which a pickup waits for the host's answer.
         string landing;             // Caption for the harpoon in the air, or null.
 
         // Sharks can come to the gear of this trip, so the harpoon is aboard.
         bool HarpoonKit=>NetFishing || Rigged==RailKit.Squid;
+        // This player has it, as far as this screen knows.
+        bool HarpoonMine=>Menace.Harpooner!=0 && Menace.Harpooner==LineSeat();
         // This player could take it: on deck with nothing in their hands.
         bool HarpoonHands(Sailor self)
         {
@@ -33,16 +36,13 @@ namespace Minnow
             int seat=LineSeat();
             if(!HarpoonKit || seat==0 || !Application.isFocused || self.Mode!=Mode.Deck || !LineHandsFree(self))return false;
             bool mine=Menace.Harpooner==seat;
-            // A person in trouble always comes before the sharks.
-            if(mine && k.eKey.isPressed)
-            {
-                var person=Focus(self);
-                if(CrewRules.Rescue(person)){StartGrip(self,person);return true;}
-            }
-            string words=SharkHarpoon.Find(self,Menace,seat-1,HarpoonHands(self),out var use);
+            var person=k.eKey.isPressed?Focus(self):default; // Somebody in trouble always comes before the sharks, also at the rack.
+            string words=SharkHarpoon.Find(self,person,Menace,seat-1,HarpoonHands(self),out var use);
+            if(mine && CrewRules.Rescue(person)){StartGrip(self,person);return true;}
+            if(!mine && Menace.Harpooner==0 && Time.unscaledTime<takeUntil && !k.eKey.isPressed)return true; // A click now would raise the hands and lose it again.
             if(words==null)return false;
             if(mine && raised)CancelPass();
-            if(k.eKey.wasPressedThisFrame)local.HarpoonRpc(use,-1,latest.Epoch);
+            if(k.eKey.wasPressedThisFrame){local.HarpoonRpc(use,-1,latest.Epoch);takeUntil=mine?0:Time.unscaledTime+.5f;}
             else if(mine && mouse!=null && mouse.leftButton.wasPressedThisFrame && Menace.Flight==0 && Menace.About && harpoonView!=null && !harpoonView.Aloft)
                 local.HarpoonRpc(HarpoonAct.Throw,(sbyte)(sharks==null?-1:sharks.Hit(Menace,eyes.transform)),latest.Epoch);
             return mine || k.eKey.wasPressedThisFrame; // Both hands are taken, so no other key reaches the gear.
@@ -51,7 +51,7 @@ namespace Minnow
         {
             int seat=LineSeat();
             if(!HarpoonKit || seat==0 || !LineHandsFree(self))return fallback;
-            return SharkHarpoon.Find(self,Menace,seat-1,HarpoonHands(self),out _)??fallback;
+            return SharkHarpoon.Find(self,default,Menace,seat-1,HarpoonHands(self),out _)??fallback;
         }
         void DropHarpoon()
         {

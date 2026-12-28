@@ -38,6 +38,8 @@ namespace Minnow
                 NetRigView.Pipe(root,NetRigView.Paint(paints,lit,"Harpoon",new Color(.55f,.6f,.62f),.7f),-Vector3.forward,Vector3.forward,.016f); // A scene from before the model.
             line=NetRigView.Part(root,PrimitiveType.Cylinder,NetRigView.Paint(paints,lit,"Tarred line",new Color(.2f,.17f,.13f),0),Vector3.zero,Vector3.one);
         }
+        /// <summary>The next state shown is the first of a day, or the first after joining. Its throws are over.</summary>
+        public void Restart(){fresh=true;flown=back=1;}
         public void Dispose()
         {
             if(root)Object.Destroy(root.gameObject);

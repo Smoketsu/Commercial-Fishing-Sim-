@@ -164,7 +164,7 @@ namespace Minnow
             var j=JunkNow;
             if(self.Hands==HandPose.Gnome)return GnomeToss.Holding;
             if(AtNetControl || tuning)return hint;
-            bool free=DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User); // On their feet with empty hands.
+            bool free=DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User) && !HarpoonMine; // On their feet with empty hands.
             if(GnomeToss.Offer(GnomeNow,j,self,latest.Hull,free))
             {
                 string words=GnomeToss.Prompt(GnomeNow),line=SeaJunk.Join(words,hint) ?? (GnomeToss.Meant(GnomeNow,self,latest.Hull)?words:null);

@@ -50,7 +50,7 @@ namespace Minnow
         bool CanClear(Sailor s)
         {
             var p=latest.Panel;
-            return p.Blocked!=0 && latest.Hatch!=0 && Danger.AtLocker(s.Pos) && RepairFree(s) &&
+            return p.Blocked!=0 && latest.Hatch!=0 && Danger.AtLocker(s.Pos) && RepairFree(s) && !HarpoonMine &&
                 (p.Engineer==0 || latest.At(p.Engineer-1).Id==Me);
         }
         // The leaking side this player can work at now, or 0. A plate that hangs there needs no patch in hand.

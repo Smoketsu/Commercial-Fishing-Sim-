@@ -44,11 +44,11 @@ namespace Minnow
             Cut(from.X,way.X,low.X,high.X);Cut(from.Y,way.Y,low.Y,high.Y);Cut(from.Z,way.Z,low.Z,high.Z);
             return first<=last;
         }
-        /// <summary>Words for the middle of the screen, or null away from the harpoon. slot: this player's crew slot. free: nothing is in their hands. use: what E does.</summary>
-        public static string Find(Sailor self,Threat t,int slot,bool free,out HarpoonAct use)
+        /// <summary>Words for the middle of the screen, or null away from the harpoon. near: the crewmate in front of them, who comes first when in trouble. slot: this player's crew slot. free: nothing is in their hands. use: what E does.</summary>
+        public static string Find(Sailor self,Sailor near,Threat t,int slot,bool free,out HarpoonAct use)
         {
             use=HarpoonAct.None;
-            if(self.Id==0 || self.Mode!=Mode.Deck)return null;
+            if(self.Id==0 || self.Mode!=Mode.Deck || CrewRules.Rescue(near))return null;
             if(t.Harpooner==slot+1)
             {
                 use=HarpoonAct.Hang;
@@ -61,6 +61,11 @@ namespace Minnow
 
     public sealed partial class Watch
     {
+        // Whether this player has the harpoon. It is only ever used on deck.
+        bool Harpooning(ulong id)=>Threat.Harpooner!=0 && Crew[Threat.Harpooner-1].Id==id && Crew[Threat.Harpooner-1].Mode==Mode.Deck;
+        /// <summary>On deck with nothing in either hand, the harpoon included. For any work that needs a hand. Rescues, leaks and the winch's emergency
+        /// stop come first, so they don't ask this.</summary>
+        internal bool EmptyHands(Sailor s)=>CrewRules.Available(s,Box.Owner,Line.User) && !Harpooning(s.Id);
         /// <summary>An order for the harpoon. Ask through the gear, which knows whose hands are full. shark: the one a throw hit on the thrower's screen, 0 to
         /// Threat.Pack-1, or -1 for a miss. False, and nothing changes, when it does not apply any more.</summary>
         public bool Harpoon(ulong id,HarpoonAct act,int shark)
@@ -80,7 +85,7 @@ namespace Minnow
                     if(!mine || !Threat.About || Threat.Flight>0 || Danger.InCabin(Crew[slot].Pos))return false;
                     bool hit=shark>=0 && shark<Threat.Pack && !Threat.Driven(shark);
                     Threat.Throws++;Threat.Flight=SharkHarpoon.Retrieve;Threat.Struck=(byte)(hit?shark+1:0);
-                    if(hit)Threat.Gone|=(byte)(1<<shark);
+                    if(hit){int before=Threat.Sharks;Threat.Gone|=(byte)(1<<shark);StretchBite(before);}
                     if(Threat.Sharks==0){Threat.Stage=ThreatStage.Over;Threat.Left=0;}
                     return true;
                 default:return false;

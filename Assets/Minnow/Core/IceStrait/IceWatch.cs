@@ -40,7 +40,7 @@ namespace Minnow
             return said;
         }
         // Both hands are free and the person is on their feet.
-        bool HandsFree(int i) => CrewRules.Available(Crew[i], Box.Owner, Line.User) && !Fishing.Busy(Crew[i].Id) && Crew[i].Patch == 0;
+        bool HandsFree(int i) => EmptyHands(Crew[i]) && !Fishing.Busy(Crew[i].Id) && Crew[i].Patch == 0;
         Reply Judge(int i, IceAct act, int patch, int revision)
         {
             ref IceHand h = ref IceHands[i];

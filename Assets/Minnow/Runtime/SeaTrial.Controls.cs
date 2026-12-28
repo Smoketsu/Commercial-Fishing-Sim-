@@ -159,7 +159,7 @@ namespace Minnow
             saleHeld=0;
             // The host refuses gear to hands that are up for a catch, or for a moment after it. PassInput would lower them only after the order for the gear.
             if(k.eKey.wasPressedThisFrame || k.rKey.wasPressedThisFrame || k.gKey.wasPressedThisFrame)CancelPass();
-            if(!clearing && !tuning && !SealInput(self,mouse) && !HarpoonInput(self,k,mouse) && !NetInput(self,k,mouse) && !HaulInput(self,k) && !SquidInput(self,k) && !TunaInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k) && !IceInput(self,k,mouse))
+            if(!clearing && !tuning && !SealInput(self,mouse) && !NetStop(self,k) && !HarpoonInput(self,k,mouse) && !NetInput(self,k,mouse) && !HaulInput(self,k) && !SquidInput(self,k) && !TunaInput(self,k) && !LineInput(self,k,mouse) && !ShipInput(self,k) && !IceInput(self,k,mouse))
             {
                 PassInput(self,k,mouse);
                 if(self.Mode==Mode.Ghost) EndGrip();
@@ -225,7 +225,7 @@ namespace Minnow
                 if (jump) cmd.Keys|=Buttons.Jump;
                 if (grab) cmd.Keys|=Buttons.Reel;
                 if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
-                if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && latest.Get(Me).Mode!=Mode.Ski && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
+                if (!raised && !HarpoonMine && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && latest.Get(Me).Mode!=Mode.Ski && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
                 RepairCommand(latest.Get(Me),ref cmd);
             }
             jump=grab=false;

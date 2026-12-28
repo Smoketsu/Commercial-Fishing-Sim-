@@ -81,9 +81,16 @@ namespace Minnow
     {
         // Today's threat. The host sets it with Threat.Start after StartTrip. Reset clears it.
         public Threat Threat;
+        int biteEvery;                  // Time between bites of a whole pack at the gear in use, ticks. For StretchBite.
+        // Time between bites now, ticks. Fewer sharks bite less often.
+        int BiteEvery=>biteEvery*Threat.Pack/Math.Max(1,Threat.Sharks);
+        // A shark has just gone, so the bite already due comes later too. before: how many there were. The wait still to go grows as the time
+        // between bites does, up to one whole wait of the smaller pack. A longer wait, after a thrown fish, stays as it is.
+        void StretchBite(int before)=>Threat.Distract(Math.Min(Threat.Next*before/Math.Max(1,Threat.Sharks),BiteEvery));
         // hull: the boat now. The other values are explained at Threat.Step.
         public bool StepThreat(Frame hull,int lure,bool bait,int every)
         {
+            biteEvery=every;
             bool swimmer=false; // Someone is in the water. That is enough trouble to start with.
             foreach(var s in Crew)swimmer|=s.Id!=0 && Danger.Wet(s.Mode);
             bool busy=Risk.Alert || Risk.Storm || Risk.Easing || Risk.Water.Holes!=0 || Risk.Water.Alarm;
@@ -93,7 +100,7 @@ namespace Minnow
             var still=new Frame(hull.Origin,hull.Rotation,V.Zero,V.Zero,hull.Centre);
             bool due=Risk.Enabled!=0 && (Risk.Spatial ? !Risk.Spent && Risk.Plan(Fishing.TripSeed).Eta(still)<span*Motor.Dt :
                 Risk.Until>0 && Risk.Until<span); // A squall would arrive before that is over.
-            bool strike=Threat.Step(busy,!due && !swimmer,lure,bait,every*Threat.Pack/Math.Max(1,Threat.Sharks));
+            bool strike=Threat.Step(busy,!due && !swimmer,lure,bait,BiteEvery);
             StepHarpoon();
             return strike;
         }

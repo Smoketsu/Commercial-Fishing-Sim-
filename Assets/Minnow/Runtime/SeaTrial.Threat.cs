@@ -56,6 +56,7 @@ namespace Minnow
             var was=first?default:threatSeen.State;
             threatSeen=next;threatReceived=Time.unscaledTime;
             var now=next.State;
+            if(first){throwsHeard=now.Throws;harpoonView?.Restart();} // Earlier throws are no news either.
             if(now.Stage!=was.Stage)
             {
                 if(now.Stage==ThreatStage.Over){if(!first && now.Sharks>0)Caption("Sharks moved off",3);} // The harpoon says it when it drove off the last one, see ShowHarpoon.
