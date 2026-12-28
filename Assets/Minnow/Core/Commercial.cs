@@ -5,7 +5,7 @@ using System.IO;
 
 namespace Minnow
 {
-    public enum Installation : byte { Net, Heron, Rack, Icer, LineKit, Northbound } // Saved by number. Add new items at the end.
+    public enum Installation : byte { Net, Heron, Rack, Icer, LineKit, Northbound, Gillnet } // Saved by number. Add new items at the end.
     public readonly struct Purchase
     {
         public readonly int AfterDay,Signer,Generation,Price;
@@ -32,31 +32,35 @@ namespace Minnow
             fish==MarketFish.Tuna?RailKit.Tuna: // Comes with Tin Minnow too.
             fish==MarketFish.Squid?RailKit.Squid: // Comes with Tin Minnow. The trip is at night, when nothing else aboard works.
             (fish==MarketFish.Herring || fish==MarketFish.Salmon) && Owns(Installation.Net)?RailKit.Net:
+            fish==MarketFish.Pollock && Owns(Installation.Gillnet)?RailKit.Gill: // Four rods stay in reach beside it.
+            fish==MarketFish.Cod && choice!=RailKit.Longline && Kits.LastOrDefault(k=>choice==RailKit.Gill?k==choice:k is RailKit.Gill or RailKit.Longline)==RailKit.Gill?RailKit.Gill: // Both kits catch cod. Without a pick the newer one goes.
             (fish==MarketFish.Cod || fish==MarketFish.Halibut) && Owns(Installation.LineKit)?RailKit.Longline:choice;
-        // The kit on Tin Minnow's port rail, where only one fits. choice: the captain's pick, used when the company owns both.
+        // The kits that the shop sells for Tin Minnow's port rail, and what each is once it is fitted.
+        static readonly (Installation Item,RailKit Kit)[] rail={(Installation.Net,RailKit.Net),(Installation.LineKit,RailKit.Longline),(Installation.Gillnet,RailKit.Gill)};
+        /// <summary>The kit that an item from the shop puts on the port rail. None for anything else.</summary>
+        public static RailKit KitOf(Installation? item)=>rail.FirstOrDefault(r=>r.Item==item).Kit;
+        /// <summary>The kits for the port rail that the company owns, in the order they were bought.</summary>
+        public IEnumerable<RailKit> Kits=>purchases.Where(p=>rail.Any(r=>r.Item==p.Item)).Select(p=>rail.First(r=>r.Item==p.Item).Kit);
+        // The kit on Tin Minnow's port rail, where only one fits. choice: the captain's pick, used when the company owns it.
         // Without a pick the newest purchase is fitted.
         public RailKit Fit(RailKit choice)
         {
             if(Owns(Installation.Heron) || Owns(Installation.Northbound))return RailKit.None; // Neither kit fits a bigger boat.
             if(choice is RailKit.Squid or RailKit.Tuna)return choice;
-            bool net=Owns(Installation.Net),line=Owns(Installation.LineKit);
-            if(net && line)
-                return choice is RailKit.Net or RailKit.Longline?choice:purchases.Last(p=>p.Item==Installation.Net || p.Item==Installation.LineKit).Item==
-                    Installation.Net?RailKit.Net:RailKit.Longline;
-            return net?RailKit.Net:line?RailKit.Longline:RailKit.None;
+            return Kits.Contains(choice)?choice:Kits.LastOrDefault(); // None when it owns none.
         }
         public Commercial():this(Guid.NewGuid()){}
         internal Commercial(Guid id){Id=id;}
         public static int Cost(Installation item)=>item switch {
             Installation.Net=>600,Installation.Heron=>1800,Installation.Rack=>450,Installation.Icer=>350,
-            Installation.LineKit=>300,Installation.Northbound=>5200,_=>-1};
+            Installation.LineKit=>300,Installation.Gillnet=>300,Installation.Northbound=>5200,_=>-1};
         public static int Target(int period,int seats)
         {
             if(seats<2 || seats>6 || period<1)throw new ArgumentOutOfRangeException();
             return Contracts.Quota(period)*(70+15*(seats-2))/100;
         }
         // How many contracts must be cleared before the shop sells an item. The Northbound is the third boat, from the design.
-        public static int Opens(Installation item)=>item switch {Installation.Net=>1,Installation.LineKit=>1,Installation.Northbound=>4,_=>2};
+        public static int Opens(Installation item)=>item switch {Installation.Net=>1,Installation.LineKit=>1,Installation.Gillnet=>1,Installation.Northbound=>4,_=>2};
         // cleared: contracts finished so far. owns: what the company already has.
         public static bool Allowed(Installation item,int cleared,Func<Installation,bool> owns)
         {
@@ -65,6 +69,7 @@ namespace Minnow
             {
                 case Installation.Net:
                 // The small longline kit bolts to Tin Minnow's rail. Blue Heron buys her own rack below.
+                case Installation.Gillnet:
                 case Installation.LineKit:return !owns(Installation.Heron) && !owns(Installation.Northbound);
                 case Installation.Heron:case Installation.Northbound:return true;
                 case Installation.Rack:case Installation.Icer:return owns(Installation.Heron);
@@ -80,7 +85,7 @@ namespace Minnow
             bool Can(Func<Installation,bool> owns)=>CatchPlan.All.Any(p=>p.Fish==b.Contract.Fish && p.Ready(owns)); // Gear for the contract, with this fleet.
             return b.Stage==TripStage.Paid && b.Owed>0 && Can(Owns) && !Can(x=>x==item || Owns(x));
         }
-        // Gear that may land this species: longline gear of either size for cod and halibut, a net for the rest.
+        // Gear that may land this species: longline gear of either size for cod and halibut, a net for the rest. A gillnet takes cod and pollock.
         // The Blue Heron comes with her own stern net.
         // Only the Blue Heron tows a net along the bottom for shrimp or a dredge for scallops, or carries the poles and the bait tank for skipjack.
         // Only the Northbound carries pots and live wells.
@@ -89,6 +94,7 @@ namespace Minnow
             kind==MarketFish.Squid || kind==MarketFish.Tuna ||
             (CommercialHold.Live(kind) ? owns(Installation.Northbound) :
             kind==MarketFish.Shrimp || kind==MarketFish.Skipjack || kind==MarketFish.Scallop ? owns(Installation.Heron) :
+            (kind==MarketFish.Cod || kind==MarketFish.Pollock) && owns(Installation.Gillnet) ? true :
             kind==MarketFish.Cod || kind==MarketFish.Halibut ?
                 owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net) || owns(Installation.Heron));
         internal int Cash(Company b)

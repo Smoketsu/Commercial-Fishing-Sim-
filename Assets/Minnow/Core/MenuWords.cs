@@ -23,7 +23,7 @@ namespace Minnow
         public static MarketFish[] Catches(Installation item)=>Array.FindAll(item switch
         {
             Installation.Net=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Salmon},
-            Installation.LineKit=>new[]{MarketFish.Cod,MarketFish.Halibut},
+            Installation.LineKit=>new[]{MarketFish.Cod,MarketFish.Halibut},Installation.Gillnet=>GillRig.Kinds,
             Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp,MarketFish.Scallop,MarketFish.Pollock,MarketFish.Salmon,MarketFish.Skipjack},Installation.Northbound=>new[]{MarketFish.JonahCrab,MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
         },Region.Holds);
         /// <summary>Why the shop does not sell an item now, or null when it does. b: the company.</summary>
@@ -34,7 +34,7 @@ namespace Minnow
             if(b.Trade.Offered(b,item))return null;
             int cleared=b.Period-(b.Stage==TripStage.Cleared?0:1); // Contracts finished so far.
             if(cleared<Commercial.Opens(item))return $"After contract {Commercial.Opens(item)}";
-            if(!Commercial.Allowed(item,cleared,b.Trade.Owns))return item is Installation.Net or Installation.LineKit?"Only fits Tin Minnow":"Needs the Blue Heron";
+            if(!Commercial.Allowed(item,cleared,b.Trade.Owns))return item is Installation.Net or Installation.LineKit or Installation.Gillnet?"Only fits Tin Minnow":"Needs the Blue Heron";
             if(b.Trade.Strands(b,item))return "Finish this contract first";
             return "After the next payday";
         }
@@ -67,8 +67,9 @@ namespace Minnow
             else if(rig==RailKit.Longline)groups.Add(("Longline",new[]{"Hold LMB  Bait at a tub","E  Next step","LMB  Run the line","Shift + LMB  Run it slowly","RMB  Brake","R  Let line out",
                 "X  Emergency stop","Shift + X  Unlock cutting","Z  Cut the hook","Shift + Z  Cut the line","Ctrl + Z  Give up the line"}));
             else if(rig==RailKit.Squid)groups.Add(("Squid",new[]{"E  Take line or lamps","RMB  Let line out","LMB + RMB  Haul in turn","R  Take squid","G  Put down","X  Cut line, lamps out","W + S  Lamps on or off","A + D  Lean the lamps"}));
+            else if(rig==RailKit.Gill)groups.Add(("Gillnet",new[]{"E  Throw, hook, free fish","Hold LMB  Haul","R  Take fish","G  Put down","X  Let go, throw back"}));
             else if(rig==RailKit.Tuna)groups.Add(("Tuna",new[]{"E  Use what you stand at","LMB  Wind or throw","RMB  Ease or tighten the drag","LMB + RMB  Pull in turn","R  Rope the tail","G  Tip the ice out"}));
-            if(boat==Boat.TinMinnow && rig==RailKit.None)groups.Add(("Rod",new[]{"R  Take rod, fish or box","LMB  Cast, strike and wind","RMB  Ease the line","X  Cut the line","B  Change bait"}));
+            if(boat==Boat.TinMinnow && rig is RailKit.None or RailKit.Gill)groups.Add(("Rod",new[]{"R  Take rod, fish or box","LMB  Cast, strike and wind","RMB  Ease the line","X  Cut the line","B  Change bait"}));
             groups.Add(("Trouble",new[]{"P  Bilge pump","T  Take a patch","LMB  Tighten bolts","B  Clear the intake"}));
             if(ice)groups.Add(("Ice",new[]{"E  Take the mallet","R  Take the pusher","Hold LMB  Swing or push","G  Put it down"}));
             if(power)groups.Add(("Power board",new[]{"U  Use","Y  Select","J  Release","K  Stop"}));

@@ -19,7 +19,7 @@ namespace Minnow
         readonly int slot;                        // Its crew slot, 0 to 5.
         readonly Footpath path;                   // Finds the way round the deck.
         public bool Working=true;                 // The player wants it to work the gear. It sees to leaks and weed either way.
-        bool onLine;                              // It works the longline. Otherwise it fishes with a rod while that kit is aboard.
+        bool onLine;                              // It works the longline or hauls the gillnet. Otherwise it fishes with a rod while that kit is aboard.
         public string Doing {get;private set;}="";// What it is doing now, in a few words for the screen.
         int wait;                                 // Ticks until its next press.
         int click;                                // Counts its presses on the bigger boats, which ignore a number they have seen.
@@ -31,15 +31,15 @@ namespace Minnow
         public Deckhand(Watch w,int slot){this.w=w;this.slot=slot;path=new Footpath(w);}
         Sailor Self=>w.Crew[slot];
 
-        // The player's one order. It switches between work and standing by. With the longline aboard there is one more step: rods, then the line.
+        // The player's one order. It switches between work and standing by. With the longline or the gillnet aboard there is one more step: rods, then that.
         public void Order()
         {
-            if(Line!=null && Working && !onLine)onLine=true;
+            if((Line!=null || Gill!=null) && Working && !onLine)onLine=true;
             else if(Working)Working=onLine=false;
             else Working=true;
         }
         // What that order would do now, in a few words for the screen.
-        public string Next=>Line!=null && Working && !onLine?"Work the longline":Working?"Stand by":Net!=null?"Work the net":"Back to work";
+        public string Next=>Line!=null && Working && !onLine?"Work the longline":Gill!=null && Working && !onLine?"Haul the net":Working?"Stand by":Net!=null?"Work the net":"Back to work";
 
         // One tick of input for its crew slot. Call before Watch.Tick. seq: input number. hull: the boat now.
         public Command Step(int seq,Frame hull)

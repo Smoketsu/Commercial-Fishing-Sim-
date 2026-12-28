@@ -53,11 +53,11 @@ A company is only offered what the desk happens to draw for it. In a trial of ra
 | Port | Every order for gear, contracts, sailing, tying up, selling and wages, sent as the desk sends it | Keys and menus |
 | Sailing | The way out and home, steered on real water, once for every region and boat | The other days, when the boat is put at the ground and back at the pier |
 | Fishing | The first day of every new region, boat and kind of job, until the first catch is booked. The host and the first guest work rods, net, longline, the Blue Heron's nets and the crab pots. The boat is put beside the fish. | The rest of that day and all other days, when a good day's catch is put in the hold. Crab pots don't have to soak. |
-| Squid, tuna, shrimp and scallops | Sailing there, selling and pay | All of the fishing. No script plays these in the real game yet. |
+| Squid, tuna, shrimp, scallops and the gillnet | Sailing there, selling and pay | All of the fishing. No script plays these in the real game yet. |
 | The day clock | It runs the whole time | No day is played for its full 21 minutes |
 | Larger crews | Everybody joins, sails, is paid and joins again, and the quota is the one for that crew | Only two of them work |
 
-So a person still has to try whole days, squid, tuna, shrimp and scallops, bad weather and other hazards, and how it all feels.
+So a person still has to try whole days, squid, tuna, shrimp, scallops and the gillnet, bad weather and other hazards, and how it all feels.
 
 ## Names and values
 
@@ -112,12 +112,14 @@ The first runs the same scripted players against the real crew and fishing rules
 ```powershell
 dotnet run -c Release --project Tools/CampaignTrial
 dotnet run -c Release --project Tools/CampaignTrial -- day
+dotnet run -c Release --project Tools/CampaignTrial -- captain
 ```
 
-The first sails every boat to every ground and back and prints only the trips with trouble. The second, two and a half minutes, prints what two scripted players earn in a day at each ground after the time it takes to sail there. `ok` means three days out of three made the most a contract asks for, `mean` only their average, and `SHORT` neither. The boat is put beside the fish, so looking for them is not counted. Every job can be done, but a longline alone earns $40 to $275 of the $448 to $560 it needs. The crew has to fish with rods on the same day. `day 6` puts four more people on deck who only stand there. It makes no difference.
+The first sails every boat to every ground and back and prints only the trips with trouble. The second, two and a half minutes, prints what two scripted players earn in a day at each ground after the time it takes to sail there. `ok` means three days out of three made the most a contract asks for, `mean` only their average, and `SHORT` neither. The boat is put beside the fish, so looking for them is not counted. Every job can be done, but a longline alone earns $40 to $275 of the $448 to $560 it needs. The crew has to fish with rods on the same day. `day 6` puts four more people on deck who only stand there. It makes no difference. The third, ten seconds, plays only the books: what the scripted captain buys and signs, until every kind of job, boat and region has been worked. It fails when the test company of `CampaignSmoke` has not got there by contract 17, which leaves the smoke test its three contracts more, or when the captain plans for gear that is not the kit aboard.
 
 | Name in `Tools/CampaignTrial` | Meaning |
 | --- | --- |
 | `hands` | Players aboard. Only the first two work. |
 | `trace` | Prints one voyage as it is sailed. |
+| `Smoke` | First number of the id of the company in `CampaignSmoke`. |
 | `sail`, `left`, `need`, `got` | Ticks sailed there and back, ticks left to fish, dollars a contract asks for that day, and dollars earned. |

@@ -22,8 +22,8 @@ namespace Minnow
         float cutUntil;               // Unscaled time in seconds until which the cut keys stay armed.
 
         // The kit fitted to Tin Minnow's port rail, as this player knows it.
-        RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice?RailKit.Longline:squidPractice?RailKit.Squid:tunaPractice?RailKit.Tuna:Fitting(board,board?.Rail??RailKit.None);
-        // choice: the captain's pick, used only when the company owns both kits. Neither kit fits a bigger boat.
+        RailKit Rigged=>Deck.Big?RailKit.Drum:netPractice?RailKit.Net:linePractice?RailKit.Longline:squidPractice?RailKit.Squid:tunaPractice?RailKit.Tuna:gillPractice?RailKit.Gill:Fitting(board,board?.Rail??RailKit.None);
+        // choice: the captain's pick, used only when the company owns more than one kit. No kit fits a bigger boat.
         static RailKit Fitting(Company b,RailKit choice)=>b?.Trade!=null && b.Stage==TripStage.Sailing ? b.Trade.Fit(choice) : RailKit.None;
         Set Rope=>Rigged==RailKit.Longline && lineSeen.Sea==latest.Epoch ? lineSeen.Line : null;
         bool LineStale=>!net.IsServer && Time.unscaledTime-lineReceived>.45f;
@@ -51,17 +51,17 @@ namespace Minnow
         // boat: the boat to practise with. Drum means that she is a bigger one with her own gear.
         void ConfigureRig(RailKit rig,bool catching,Boat boat=Boat.TinMinnow)
         {
-            RemoveNet();RemoveLine();RemoveSquid();RemoveTuna();RemoveHeron();RemoveIce();
+            RemoveNet();RemoveLine();RemoveSquid();RemoveTuna();RemoveGill();RemoveHeron();RemoveIce();
             practiceBoat=boat;
             FitBoat(BoatFor(company?.Book,railChoice));
             sim.Reset(); // Clears a port test weight left by an earlier session, which would block the kit.
             net.NetworkConfig.ProtocolVersion=rig switch{
-                RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,RailKit.Squid=>SquidPracticeProtocol,RailKit.Tuna=>TunaPracticeProtocol,
+                RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,RailKit.Squid=>SquidPracticeProtocol,RailKit.Tuna=>TunaPracticeProtocol,RailKit.Gill=>GillPracticeProtocol,
                 RailKit.Drum=>boat==Boat.Northbound?NorthboundPracticeProtocol:HeronPracticeProtocol,_=>testRequest?TestProtocol:Protocol};
             StartIce();
             if(polePractice=asked==TutorialKind.Poles)Region.Use(RegionId.NoioBay);
-            netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;squidPractice=rig==RailKit.Squid;tunaPractice=rig==RailKit.Tuna;
-            sim.FitNet(netPractice,catching);sim.FitLine(linePractice);sim.FitSquid(squidPractice);sim.FitTuna(tunaPractice);
+            netPractice=rig==RailKit.Net;linePractice=rig==RailKit.Longline;squidPractice=rig==RailKit.Squid;tunaPractice=rig==RailKit.Tuna;gillPractice=rig==RailKit.Gill;
+            sim.FitNet(netPractice,catching);sim.FitLine(linePractice);sim.FitSquid(squidPractice);sim.FitTuna(tunaPractice);sim.FitGill(gillPractice);
         }
 
         // Host, before the crew and stock clocks move on. Puts finished boxes in the company's books.

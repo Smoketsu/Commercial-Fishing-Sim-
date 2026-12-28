@@ -63,6 +63,9 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.Skipjack,Gear="Blue Heron poles",Day=900,Buy=Installation.Heron,Heron=true},
             // Eight boxes of four at $37.50. Fewer than herring, because every shell is opened by hand and the rock has to go back. An estimate.
             new CatchPlan{Fish=MarketFish.Scallop,Gear="Blue Heron dredge",Day=1200,Buy=Installation.Heron,Heron=true},
+            // What a good day brings with the longline kit and with rods. The net can bring more. Left alike until prices are balanced.
+            new CatchPlan{Fish=MarketFish.Cod,Gear="Gillnet",Day=640,Buy=Installation.Gillnet},
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Gillnet",Day=600,Buy=Installation.Gillnet},
         }; // Add new ones at the end. The shuffle of the offers goes by their place here.
     }
 

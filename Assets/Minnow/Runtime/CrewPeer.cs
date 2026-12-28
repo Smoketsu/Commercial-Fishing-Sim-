@@ -164,6 +164,26 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadSquid(data);
         }
+        // Gillnet. act: what they asked for. epoch: trial the player sees.
+        [Rpc(SendTo.Server,RequireOwnership=true)]
+        public void GillOrderRpc(GillAct act,int epoch,RpcParams info=default)
+        {
+            if(IsServer && info.Receive.SenderClientId==OwnerClientId)
+                SeaTrial.Active.HandleGill(Key,act,epoch);
+        }
+        // data: a GillState, at most GillState.MostBytes. Every packet is complete, so a lost one needs no repair.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void GillChangeRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadGill(data);
+        }
+        [Rpc(SendTo.NotServer,RequireOwnership=true,Delivery=RpcDelivery.Unreliable)]
+        public void GillMotionRpc(byte[] data,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadGill(data);
+        }
         // Tuna gear. act: what they asked for. place: socket of the rod it is about, -1 for none. epoch: trial the player sees.
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void TunaOrderRpc(TunaAct act,sbyte place,int epoch,RpcParams info=default)
