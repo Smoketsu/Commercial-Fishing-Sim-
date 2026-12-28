@@ -174,7 +174,7 @@ namespace Minnow
             if(local)
             {
                 FightFraming.Rig(pose,eyes.fieldOfView,eyes.aspect,r.Phase==RodPhase.Fighting,
-                    out var gripPoint,out var gripRotation);
+                    eye.InverseTransformPoint(rig.playback.Point.U()).N(),out var gripPoint,out var gripRotation);
                 grip.SetPositionAndRotation(eye.TransformPoint(gripPoint.U()),eye.rotation*gripRotation.U());
                 right.SetPositionAndRotation(grip.position,grip.rotation);
                 left.SetPositionAndRotation(grip.TransformPoint(pose.Left.U()),grip.rotation);

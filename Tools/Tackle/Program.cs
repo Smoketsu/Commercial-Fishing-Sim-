@@ -64,7 +64,7 @@ if(args.Length>0 && args[0]=="--clearance")
         {
             float time=j*.02f;
             var pose=new RodMotion(RodPhase.Fighting,time,time,load,1.4f*time,load>.5f,side,0,height);
-            FightFraming.Rig(pose,fov,aspect,true,out var grip,out var aim);
+            FightFraming.Rig(pose,fov,aspect,true,new V(3*side,-2,6),out var grip,out var aim);
             for(int hand=0;hand<2;hand++)
             {
                 V centre=hand==0 ? grip:grip+V.Transform(pose.Left,aim);
@@ -183,9 +183,9 @@ for(int i=feeding ? -72:0;i<480;i++)
     {
         var target=Relative(r.Point)+V.UnitY*(r.Depth*.76f);
         focus.Step(V.Transform(target,Q.Inverse(eye)),r.Phase==RodPhase.Fighting,1/24f);
-        eye*=focus.Rotation;
+        eye*=focus.Rotation*FightFraming.Drawn(V.Transform(target,Q.Inverse(eye*focus.Rotation)),view.Tug);
         field=focus.VerticalFov(78);
-        FightFraming.Rig(m,field,16f/9,r.Phase==RodPhase.Fighting,out grip,out aim);
+        FightFraming.Rig(m,field,16f/9,r.Phase==RodPhase.Fighting,V.Transform(Relative(view.Point),Q.Inverse(eye)),out grip,out aim);
     }
     V FromEye(V p)=>V.Transform(p,eye);
     V tip=FromEye(grip+V.Transform(m.Tip(),aim));
@@ -206,7 +206,7 @@ for(int i=feeding ? -72:0;i<480;i++)
     frames.Add(new System.Collections.Generic.Dictionary<string,object>{
         ["badge"]=new[]{dial.BadgeRight*540/850,dial.BadgeY*540/850},
         ["hybrid"]=hybrid,["label"]=guide.Label,["turn"]=guide.Turn,["mark"]=view.OwnerMark,
-        ["warning"]=r.Warning,["drag"]=view.Drag,["t"]=t,["phase"]=r.Phase.ToString(),["age"]=view.Age,["eye"]=Rot(eye),
+        ["warning"]=r.Warning,["drag"]=view.Drag,["tug"]=view.Tug,["loose"]=view.Slack,["t"]=t,["phase"]=r.Phase.ToString(),["age"]=view.Age,["eye"]=Rot(eye),
         ["fov"]=field,["grip"]=Vec(grip),["aim"]=Rot(aim),["left"]=Vec(m.Left),
         ["crank"]=Rot(m.Crank),["rotor"]=Rot(hybrid ? m.Rotor*Q.CreateFromAxisAngle(V.UnitZ,drag):m.Rotor),["rear"]=Rot(m.Rear),["fin"]=Rot(m.Fin),["tip"]=Vec(tip),
         ["joints"]=Enumerable.Range(0,RodMotion.Sections).Select(j=>Rot(m.Joint(j))).ToArray(),

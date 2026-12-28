@@ -11,7 +11,7 @@ namespace Minnow
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
             ChestEdges,SharedGloves,GloveWindow,GripRelay,GripRecovery,GripProtection,PassSafety,ReservedThrows,HardMiss,WorkingHands,RelayFromHook,PassSettlement,
             TransferLiveFish,RecoverFishingGear,BiteAndBreak,SixRodsOneTub,IceAndStow,FirstFishCircuit,BoatPull,
-            TackleKinematics,CastTimeline,PassInMotion,
+            TackleKinematics,FishPullsRod,CastTimeline,PassInMotion,
             DiveAndBreach,SlackAndTransfer,SidePressure,BowLength,ContactEffects,BeginnerFight,FullSea,NetRoughSet,FightOnSwell,
             BiteEdge,PumpBudget,PauseAndRegrip,LooseHookRecovery,GuidedSix,
             FocusAndRelease,RodInFrame,DialSweep,ScaledDial,FishRoll,
