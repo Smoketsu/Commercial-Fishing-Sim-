@@ -190,8 +190,8 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `HookNear`, `HookPace`, `HookNet` | 14 m, 3.09 m/s, 33 m | Hooking the marker: distance, speed (6 knots), and net that must be out. The winch practice keeps 3.5, 1.2 and 77 m |
 | `HookSide` | 2.4 | How far to starboard of the roller the marker may be, metres. The winch practice allows none |
 | `HerdPace` | 0.5 | Speed at which the net drives a school toward the middle of the ring, metres per second. Salmon wait where they are instead. A school in the ring does not hear the engine (`Alarm` stays 0) until the bottom is shut, so a skipper who hurries back to the marker no longer scares it out |
-| `least` | 0 or -0.009 | Fastest that a school's `feedingLevel` may fall in a tick, in `Population.Advance`. Herring feed at the surface in turns and then go down to 8 m, under the net. In a ring that closes round them they stay up (0) |
 | `step` | | That move in one tick, metres. It also undoes the school's own swimming in that tick (`Velocity`), which can be as fast. It shifts the school's middle (`Center`) and the place it keeps to (`den`) alike, because most regions work out the first from the second |
+| `least` | 0 or -0.009 | Fastest that a school's `feedingLevel` may fall in a tick, in `Population.Advance`. Herring feed at the surface in turns and then go down to 8 m, under the net. In a ring that closes round them they stay up (0) |
 | `Astray` | 50 | Farthest that nets may drive a school off a course of its own in one day, metres. Only Bell Bank's schools have one, and its mackerel would otherwise end up on the reef |
 | `HerdReach` | 20 | Farthest a school's middle may be from the middle of the ring to be driven, metres |
 | `Netted` | | Fish the net has round it, at most `MostFish`. While the ring is open, those it would hold if the marker were hooked now |
