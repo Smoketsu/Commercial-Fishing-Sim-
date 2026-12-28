@@ -33,6 +33,9 @@ namespace Minnow
         public TripWeather[] Weather;// Weather a contract here can have. One is picked, each as likely as the next.
         public int Share=100;        // Percent of a day's catch in Gull Inlet that is left after the longer run out and home.
         public ThreatRule[] Threats=Array.Empty<ThreatRule>();
+        // Path of the day's squall. Its middle is within 75 m north or south of it, see StormFront.
+        public V Squalls;            // World point it passes in the middle of its day, metres. Zero is Gull Inlet's, off the pier.
+        public float Slant;          // Metres north it moves for every metre east. Zero runs straight east or west.
 
         public static readonly Region[] All={
             new Region{Id=RegionId.GullInlet,Code="q1.gull-inlet.01",Name="Gull Inlet",From=1,Open=true,
@@ -40,6 +43,7 @@ namespace Minnow
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Squid,true)}},
             new Region{Id=RegionId.BellBank,Code="q2.bell-bank.01",Name="Bell Bank",From=2,Open=true,Share=50,
+                Squalls=new V(650,0,364),Slant=.4f, // Along the herring grounds, which lie on a line from the quay out to the north-east.
                 Fish=new[]{MarketFish.Herring},
                 Weather=new[]{TripWeather.Unsettled,TripWeather.Rough},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,true)}},

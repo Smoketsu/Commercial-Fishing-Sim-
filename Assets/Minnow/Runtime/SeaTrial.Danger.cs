@@ -17,7 +17,7 @@ namespace Minnow
         public bool Drill(bool flood,bool moving=false)
         {
             if(returnClock.Active || !net.IsHost || company!=null && !company.Book.Testing || local==null || sim.Risk.End!=Loss.None) return false;
-            sim.Risk.Practice(moving);
+            sim.Risk.Practice(moving,vessel.Pose.Origin);
             if(flood)
             {
                 sim.Risk.Until=-3000;
@@ -39,7 +39,7 @@ namespace Minnow
                 var p=vessel.Pose.Origin;
                 float swell=cell.Sea(p),rain=cell.Rain(p);
                 ocean.Set(swell<.24f ? 0:swell<.72f ? 1:2,calm,rain<.1f ? 0:rain<.7f ? 1:2);
-                ocean.LocalSea(swell,rain*cell.Exposure(p));
+                ocean.LocalSea(swell,cell.Wind(p));
                 return;
             }
             if(risk.Alert) ocean.Set(1,calm,1);
