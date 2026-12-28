@@ -35,6 +35,7 @@ namespace Minnow
         void RemoveHaul()
         {
             haulView?.Dispose();haulView=null;
+            if(view && view.fish)view.fish.DropNet();
             haul=null;haulSeen=new HaulState();haulChanged=false;
             sentPhase=heardPhase=HaulPhase.Ready;heardScoop=heardIced=0;
         }

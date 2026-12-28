@@ -73,11 +73,11 @@ The ball is never smaller than `Tight`, so it sticks out a little when the botto
 | `Clear` | 0.8 | Share of the open water between the middle and the nearest netting that the ball fills |
 | `Air` | 0.8 | Time a leap takes, seconds |
 | `every` | 1.7 to 2.5 | Seconds from one leap of a fish to its next |
-| `Leap` | | How high a fish is above the water (up to 1 m in an open net, 0.34 m alongside), how far its nose points up, and the seconds since it last broke the surface |
+| `Leap` | | How high a fish is above the water (up to 1.04 m in an open net, 0.44 m alongside), how far its nose points up, and the seconds since it last broke the surface |
 | `Open` (`open`, `spread`) | 0 to 1 | How open the net is round the fish: 0 alongside, 1 in the widest ball |
-| `grow` | 1.25 to 2.3 | How many times larger than life the fish in the net are drawn, by `Open`. Salmon are large enough and stay at 1.1 |
+| `grow` | 1.25 to 2.3 | How many times larger than life the fish in the net are drawn, by `Open`. Salmon 1.1 to 1.6 |
 | `froth`, `beads` | 5 drops a splash | White water where each fish last broke the surface, and its drops. They always glow a little, so they show at night |
-| `last`, `fly` | 1.1, 0.6 | How long the white water and the drops can be seen, seconds |
+| `last`, `fly` | 1.1, 0.75 | How long the white water and the drops can be seen, seconds |
 | `big` | 0.45 to 1 | Size of a splash against that of one far off |
 | `netMiddle`, `netRoom` | | Middle of the net in the world and radius of the ball on this screen, smoothed. The radius is 0 without fish |
 | `swum` | | Time the fish have circled, slower in a wide ball |

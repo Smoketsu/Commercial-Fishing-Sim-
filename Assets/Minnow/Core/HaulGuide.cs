@@ -263,7 +263,7 @@ namespace Minnow
             t=MathF.Max(0,t-every*MathF.Floor(t/every)); // Seconds since it left the water. Rounding can take it just below 0.
             if(t>=Air)return (-.01f,0,t-Air);
             float u=t/Air;                  // Share of the leap that is done.
-            return (-.01f+4*(.34f+.66f*open)*u*(1-u),55-110*u,t);
+            return (-.01f+4*(.45f+.6f*open)*u*(1-u),55-110*u,t);
         }
         /// <summary>Place of fish i from the middle of the net, level, metres. turn: its way round the ball, degrees. room: see Room.</summary>
         public static V Place(int i,float turn,float room)

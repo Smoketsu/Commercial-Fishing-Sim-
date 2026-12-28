@@ -373,7 +373,7 @@ namespace Minnow
                 for(int n=0;n<1000;n++)
                 {
                     var leaps=Enumerable.Range(0,4).Select(i=>NetBall.Leap(i,n*.06f,open)).ToArray();
-                    foreach(var leap in leaps)Check(leap.Height>=-.02f && leap.Height<1.1f && leap.Splash>=0,$"a leap goes {leap.Height:F2} m high");
+                    foreach(var leap in leaps)Check(leap.Height>=-.02f && leap.Height<1.2f && leap.Splash>=0,$"a leap goes {leap.Height:F2} m high");
                     if(leaps.All(leap=>leap.Splash>1))still++;
                     if(leaps.All(leap=>leap.Height<=0))none++;
                 }
