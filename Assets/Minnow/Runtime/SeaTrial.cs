@@ -27,6 +27,7 @@ namespace Minnow
         Frame predictionHull;
         Snapshot latest,older,display;
         Snapshot shownFrom;       // The update that display started from. The host's is always older.
+        Frame shownHull;          // The boat in the update that display leads to.
         float shownShare;         // How far display is from it to the next one, 0 to 1. Up to 2.5 on a guest whose next one is late, more if the two are only a tick apart.
         Playback<Snapshot> playback=new Playback<Snapshot>(); // Guest: the host's updates, shown at an even pace.
         Sailor predicted;
@@ -551,6 +552,7 @@ namespace Minnow
             }
             else (shownFrom,to,shownShare)=playback.Show(Time.unscaledTimeAsDouble);
             float alpha=shownShare;
+            shownHull=to.Hull;
             display=Snapshot.Blend(shownFrom,to,alpha,out float left);
             bool stalled=!net.IsServer && Time.unscaledTime-received>.32f;
             if(stalled){ocean.ReleaseClock();if(ocean.contact)ocean.contact.Clear();}

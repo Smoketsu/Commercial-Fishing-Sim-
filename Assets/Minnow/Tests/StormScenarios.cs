@@ -66,6 +66,22 @@ namespace Minnow
                 float z=40/front.Z,edge=front.Center.X-boat.X+MathF.Sign(front.Speed)*front.X*MathF.Sqrt(StormFront.Core*StormFront.Core-z*z);
                 Check(front.Active && MathF.Abs(front.Crest(Course(boat,V.Zero))-edge)<.1f,$"Seed {seed}: wave {front.Crest(Course(boat,V.Zero))}, edge {edge}");
             }
+            // It moves evenly between two updates for a boat that overtakes the storm only a little faster.
+            var storm=new StormFront(StormFront.PracticeSeed,0);
+            var stern=storm.Center+V.UnitX*storm.X*StormFront.Core; // Hindmost point of the core when Danger.Until is 0. The storm goes west.
+            foreach(float speed in new[]{4.41f,4.6f,5}) // Metres a second to the west. The storm makes 4.4.
+            {
+                Frame At(int until)=>Course(stern+V.UnitX*(speed-4.4f)*4-V.UnitX*speed*(-until*Motor.Dt),-V.UnitX*speed); // About 4 s behind the core when Until is 0.
+                int hit=0;                                 // Danger.Until at the strike.
+                while(hit>-3000 && !new StormFront(StormFront.PracticeSeed,hit).Dangerous(At(hit).Origin))hit--;
+                Check(hit<-50 && hit>-3000,"Overtaking strike "+hit);
+                for(float now=hit+250;now>hit+5;now-=.25f) // Until on screen, a quarter tick a frame.
+                {
+                    int next=hit+(int)MathF.Floor((now-hit)/5)*5; // Until in the update the picture leads to. One comes every 5 ticks.
+                    float crest=new StormFront(StormFront.PracticeSeed,next).Crest(At(next),(now-next)*Motor.Dt);
+                    Check(MathF.Abs(crest-4.4f*(now-hit)*Motor.Dt)<.25f,$"Overtaking at {speed} m/s: the wave is drawn {crest} m off, {(now-hit)*Motor.Dt} s before it strikes");
+                }
+            }
             var cell=new StormFront(StormFront.PracticeSeed,0);
             for(float side=0;side<=420;side+=20)           // Metres north of the squall's middle. The cloud covers the sky up to about 450.
             {

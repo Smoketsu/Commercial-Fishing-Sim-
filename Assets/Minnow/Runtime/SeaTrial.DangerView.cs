@@ -170,7 +170,7 @@ namespace Minnow
                         offset=strikeWave.Offset+way*9*Time.deltaTime;
                     }
                 }
-                else offset=cell.Crest(display.Hull);
+                else offset=cell.Crest(shownHull,(1-shownShare)*(display.Tick-shownFrom.Tick)*Motor.Dt); // Boat and storm of the same moment.
             }
             var fx=ocean.contact;
             if(strikeWave==null && fx && fx.Foam)strikeWave=new StrikeWaveView(fx);
