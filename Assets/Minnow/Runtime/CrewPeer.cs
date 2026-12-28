@@ -205,7 +205,14 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadThreat(image);
         }
-        // Dents in the hull. data: a HullBlows, at most 357 bytes and always complete. fresh: a hit just happened.
+        // The kraken, at each change and ten times a second while it is about.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void KrakenRpc(KrakenImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadKraken(image);
+        }
+        // Dents in the hull. data: a HullBlows, at most 405 bytes and always complete. fresh: a hit just happened.
         [Rpc(SendTo.NotServer,RequireOwnership=true)]
         public void HullRpc(byte[] data,bool fresh,RpcParams info=default)
         {

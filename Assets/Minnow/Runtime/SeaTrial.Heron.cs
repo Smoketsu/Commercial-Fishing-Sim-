@@ -237,7 +237,7 @@ namespace Minnow
         }
         void ShowShip(Sailor self)
         {
-            view.ShowDents(Deck.Boat==Boat.Northbound?Blows:null); // Another boat lets go of them.
+            view.ShowDents(Blows);
             bool port=latest.DayClock<0,show=port && Quayside.OnShow(board); // In port, and the Heron is on display.
             bool below=!exterior && (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && (Deck.InHold(self.Pos) ||
                 Deck.Boat==Boat.Northbound && NorthboundHull.Room(display.Hull.Local(eyes.transform.position.N())))); // A storm wave over her deck must not show in her rooms.

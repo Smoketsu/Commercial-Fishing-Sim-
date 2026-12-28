@@ -96,7 +96,7 @@ namespace Minnow
         public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
-            Gnome=default;Risk=default;Threat=default;Slap=default;RaiseAnchor();Path=null;PathOver=PathEnd.None;Blocked=false;
+            Gnome=default;Risk=default;Threat=default;Kraken=default;Slap=default;RaiseAnchor();Path=null;PathOver=PathEnd.None;Blocked=false;
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();
@@ -326,6 +326,7 @@ namespace Minnow
             StepShip(inputs,f);
             StepIce(f);
             StepCrab(inputs,f);
+            StepKraken(inputs,f);
             tickHull=null;
         }
         void StepRing(Frame f, ISea sea, bool pull)

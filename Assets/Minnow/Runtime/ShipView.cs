@@ -241,8 +241,16 @@ namespace Minnow
         public LooseProps Loose=>loose[(int)Deck.Boat]?.Props;
         // Guest. data: from LooseProps.Write on the host.
         public void ReadLoose(byte[] data)=>loose[(int)Deck.Boat]?.Read(data);
-        // blows: every mark on the Northbound's hull, or null.
-        public void ShowDents(HullBlows blows)=>crabber?.Dents.Show(blows);
+        NorthboundDents heronDents;                          // Bends the Blue Heron's hull. Made at her first dent, null before that.
+        // blows: every mark on the hull of the boat that sails, or null. The other boat's hull becomes whole again.
+        public void ShowDents(HullBlows blows)
+        {
+            crabber?.Dents.Show(Deck.Boat==Boat.Northbound?blows:null);
+            bool hers=Deck.Boat==Boat.BlueHeron && blows!=null && blows.Hits.Count>0;
+            if(hers && heronDents==null && heron!=null && northbound)
+                heronDents=new NorthboundDents(heron.Deck,NorthboundDents.ScarOf(northbound.transform),NorthboundDents.Heron,HeronHull.Mid);
+            heronDents?.Show(hers?blows:null);
+        }
         [Range(0,1.5f),Tooltip("Tin Minnow wheel and gauge lighting in low light. Set to zero to compare.")]
         public float helmDimmer=1;
         public float HelmLevel {get;private set;}
@@ -298,7 +306,7 @@ namespace Minnow
             if(helmSpot)Destroy(helmSpot.gameObject);
             ClearFloods();
             foreach(var tube in tubes.Values)tube.Dispose();
-            heron?.Dispose();
+            heronDents?.Dispose();heron?.Dispose();
             crabber?.Dispose();
             foreach(var set in loose)set?.Dispose();
             if(figures!=null)foreach(var figure in figures)if(figure)figure.Release(); // Places nobody took were never shown.

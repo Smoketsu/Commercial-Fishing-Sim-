@@ -1,0 +1,267 @@
+using System;
+using V=System.Numerics.Vector3;
+using Q=System.Numerics.Quaternion;
+
+namespace Minnow
+{
+    // Away: not here. Warning: something rises, and leaving is free. Grip: the arms squeeze and the crew pops suckers.
+    // Leaving: every sucker came off in time, so it sinks back. Lift: too slow, it picks the boat up. Flight: she is thrown.
+    // Over: done. Left then counts the quiet time after it.
+    public enum KrakenStage : byte { Away, Warning, Grip, Leaving, Lift, Flight, Over }
+
+    // One arm over the rail.
+    public struct KrakenArm
+    {
+        public byte Left;               // Suckers still stuck. The arm slides off at 0.
+        public byte Pried;              // Ticks of work on the next one, up to Kraken.Pop. Runs back when nobody pries.
+    }
+
+    // The kraken's attack on one boat, part one: plain arms without the animal. Only the Blue Heron can be grabbed yet.
+    // Host only. Guests get copies. Times are ticks, 50 a second. V is in world metres unless it says deck metres.
+    // Nate's rules: get every sucker off in time and it just leaves. Otherwise it lifts the whole boat and throws her.
+    // The numbers are Claude's first guesses. Guide with every name and value: Docs/Kraken.md.
+    public struct Kraken
+    {
+        public const int Warning=1250;  // From the first sign to the grip, 25 seconds. The same as a squall's.
+        public const int Hold=3000;     // Time to get every sucker off, 60 seconds.
+        public const int Sinking=150;   // Time the arms take to slide back into the sea, 3 seconds.
+        public const int Rise=150;      // Time to lift the boat clear of the water, 3 seconds.
+        public const int Lift=200;      // The same with the moment she hangs there, 4 seconds. The last chance to take hold.
+        public const int Flight=500;    // Time in the air, 10 seconds.
+        public const int Calm=4500;     // Quiet time after it, 90 seconds.
+        public const int Pop=125;       // Work on one sucker by one person, 2.5 seconds. Two people on one arm halve it.
+        public const int Slip=2;        // Ticks of work lost per tick while nobody pries.
+        public const int FirstLeak=750,NextLeak=1500; // When the port and the starboard seam open, 15 and 30 seconds into the grip.
+        public const int Brim=2500;     // Water that can be in her while it holds her up, units of Bilge. That is half of what sinks her.
+        public const int Squeeze=500;   // Each arm presses the hull again this often, every 10 seconds.
+        public const float First=400000,More=110000; // Joules of its first press and of each one after. They bend her about .17 m at once and .4 m by the end.
+        public const float Bottom=110000; // Joules of each of the three dents in the bottom when she lands, about .16 m deep.
+        public const float Groove=1.35f;// Half the length of the groove an arm leaves up and down the side, metres.
+        public const float Flee=60;     // Get this far from where the warning came and it loses her, metres.
+        public const float High=7;      // How far it lifts her, metres.
+        public const float Farthest=450,Step=50; // Longest throw, and how much shorter it tries when no water there is deep enough, metres.
+        public const float Room=40;     // Water this far round the landing place must be deep too, metres.
+        public const float Deep=12;     // Depth she needs to land in, metres.
+        public const float Berth=150;   // She never lands closer to the pier than this, metres.
+        public const float Splash=6,Glide=8; // Speed down and speed ahead with which she meets the water again, m/s. The rest of it is lost in the splash.
+        public const float Kick=3;      // How much faster than the boat somebody who let go flies up and out, m/s. They come down about 30 m from her.
+        public const float Reach=1.5f;  // How close to an arm's place on deck a person must stand to pry, metres.
+        public const int Most=3;        // Arms there can be.
+
+        // Where each arm comes over the rail: side of the boat (1 starboard, -1 port) and deck Z in metres. A walkway runs past every one.
+        static readonly (int Side,float Z)[] rails={(1,.9f),(-1,-5.1f),(1,-5.3f)};
+        public static int Side(int arm)=>rails[arm].Side;
+        public static float Along(int arm)=>rails[arm].Z;
+        public static V Stand(int arm)=>new V(rails[arm].Side*2.6f,0,rails[arm].Z); // Middle of the place to pry from, deck metres.
+        // Arms and suckers on each, for this many players. Alone it is half a minute of work, and a big crew has to share it out.
+        public static (int Arms,int Suckers) Size(int players)=>players<2?(2,6):players<4?(2,10):(3,12);
+
+        public KrakenStage Stage;
+        public byte Each;               // Suckers every arm began with.
+        public byte Prying;             // Crew slots that pry in this tick, a bit each.
+        public KrakenArm A,B,C;         // The arms, in the order of rails. Those that never came have 0 suckers.
+        public int Left;                // Time left in this stage.
+        public V From;                  // Where the warning came, then where it holds her, then where the lift began: the deck's middle.
+        public Q Turn;                  // How she lay when the lift began.
+        public V Way;                   // Direction of the throw, flat and one metre long.
+        public float Far;               // Length of the throw, metres.
+
+        public KrakenArm this[int arm]
+        {
+            get=>arm==0?A:arm==1?B:C;
+            set{if(arm==0)A=value;else if(arm==1)B=value;else C=value;}
+        }
+        public int Suckers=>A.Left+B.Left+C.Left;                        // Still stuck, on all arms.
+        public bool Here=>Stage!=KrakenStage.Away && Stage!=KrakenStage.Over; // It is about, or on the boat.
+        public bool Busy=>Here || Stage==KrakenStage.Over && Left>0;      // The same with the quiet time after it. Other threats stay away.
+        public bool Carries=>Stage==KrakenStage.Lift || Stage==KrakenStage.Flight; // It moves the boat, not the sea.
+        public int Aloft=>Stage==KrakenStage.Lift?Lift-Left:Stage==KrakenStage.Flight?Lift+Flight-Left:0; // Ticks since the lift began.
+
+        // Arm that a person at p can pry at, or -1. p: deck metres.
+        public int At(V p)
+        {
+            if(Stage!=KrakenStage.Grip || p.Y<-1)return -1;
+            for(int i=0;i<Most;i++)
+                if(this[i].Left>0 && V.Distance(new V(p.X,0,p.Z),Stand(i))<=Reach)return i;
+            return -1;
+        }
+        // Whether the throw takes this person off the boat. Not from the wheel, the wheelhouse or the hold, and not while they hold on.
+        public static bool Throws(Sailor s)=>s.Id!=0 && s.Local && !(s.Mode is Mode.Helm or Mode.Ghost or Mode.Climbing) &&
+            !Danger.InCabin(s.Pos) && !(s.Mode==Mode.Deck && s.Braced!=0);
+        static float Ease(float t){t=Math.Clamp(t,0,1);return t*t*(3-2*t);}
+        // Where the boat is this many ticks after the lift began, and how she lies. The whole move is worked out ahead, so it always ends upright in deep water.
+        public (V Place,Q Turn) Path(float ticks)
+        {
+            var ahead=V.Transform(V.UnitZ,Turn);
+            float heading=MathF.Atan2(ahead.X,ahead.Z);                  // The way she pointed when it took hold, radians.
+            V top=From+V.UnitY*High;                                     // Where she hangs.
+            if(ticks<=Lift)
+                return (V.Lerp(From,top,Ease(ticks/Rise)),Q.Slerp(Turn,Q.CreateFromYawPitchRoll(heading,0,0),Ease(ticks/Rise)));
+            float whole=Flight*Motor.Dt,t=Math.Min(whole,(ticks-Lift)*Motor.Dt),u=t/whole; // Seconds of the flight in all and so far, and the share.
+            float fall=Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float)-top.Y;          // From there to floating, metres. Below zero.
+            float up=fall/whole+.5f*9.81f*whole;                                           // Speed upward at the throw, m/s.
+            V at=top+Way*(Far*u)+V.UnitY*(up*t-.5f*9.81f*t*t);
+            // One flat turn, with the bow up first and a slow roll to both sides. All of it has died away when she lands.
+            return (at,Q.CreateFromYawPitchRoll(heading+2*MathF.PI*Ease(u),-.35f*MathF.Sin(MathF.PI*u),.45f*MathF.Sin(2*MathF.PI*u)));
+        }
+        // Her speed there, m/s.
+        public V Speed(float ticks)=>(Path(ticks+.5f).Place-Path(ticks-.5f).Place)/Motor.Dt;
+    }
+
+    public sealed partial class Watch
+    {
+        // Host only. Reset clears it.
+        public Kraken Kraken;
+        // Host. Brings it up under the boat. hull: the boat now. False when she can't be grabbed, or other trouble is here.
+        // shortcut: only a drill calls this, and nothing checks whether a squall is due soon. Add that and one attack a day when contracts call it.
+        public bool CallKraken(Frame hull)
+        {
+            if(Deck.Boat!=Boat.BlueHeron || Kraken.Here || Risk.End!=Loss.None || Aground || Held || Towed ||
+                Threat.Stage is ThreatStage.Warning or ThreatStage.Attack || Risk.Alert || Risk.Storm || Risk.Water.Holes!=0)return false;
+            Kraken=new Kraken{Stage=KrakenStage.Warning,Left=Kraken.Warning,From=hull.Origin};
+            return true;
+        }
+        // One tick, after the crew has moved. f: the boat now.
+        void StepKraken(Command[] inputs,Frame f)
+        {
+            ref var k=ref Kraken;
+            k.Prying=0;
+            if(k.Left>0)k.Left--;
+            switch(k.Stage)
+            {
+                case KrakenStage.Warning:
+                    if(Inlet.Range(f.Origin,k.From)>Kraken.Flee)k=new Kraken{Stage=KrakenStage.Over}; // It never touched her, so no quiet time is owed.
+                    else if(k.Left==0)Seize(f);
+                    break;
+                case KrakenStage.Grip:
+                    Pry(inputs);Press();
+                    if(k.Suckers==0){k.Stage=KrakenStage.Leaving;k.Left=Kraken.Sinking;}
+                    else if(k.Left==0)PickUp(f);
+                    break;
+                case KrakenStage.Leaving:
+                    if(k.Left==0){k.Stage=KrakenStage.Over;k.Left=Kraken.Calm;}
+                    break;
+                case KrakenStage.Lift:
+                    if(k.Left==0){k.Stage=KrakenStage.Flight;k.Left=Kraken.Flight;}
+                    break;
+                case KrakenStage.Flight:
+                    if(k.Left==0)TouchDown();else Fling(f);
+                    break;
+            }
+        }
+        // The arms come over the rails.
+        void Seize(Frame f)
+        {
+            var (arms,each)=Kraken.Size(Living);
+            Kraken.Stage=KrakenStage.Grip;Kraken.Left=Kraken.Hold;Kraken.From=f.Origin;Kraken.Each=(byte)each;
+            for(int i=0;i<Kraken.Most;i++)Kraken[i]=new KrakenArm{Left=(byte)(i<arms?each:0)};
+        }
+        // Everybody who holds the button beside an arm works on its next sucker.
+        // shortcut: the gaff is in their hands as soon as they pry, add a rack to take it from when fetching it should cost time
+        void Pry(Command[] inputs)
+        {
+            Span<int> hands=stackalloc int[Kraken.Most]; // People at each arm.
+            for(int i=0;i<6;i++)
+            {
+                int arm=inputs[i].Has(Buttons.Reel) && CanPry(Crew[i],Box,Line,Fishing)?Kraken.At(Crew[i].Pos):-1;
+                if(arm<0)continue;
+                hands[arm]++;Kraken.Prying|=(byte)(1<<i);
+            }
+            for(int i=0;i<Kraken.Most;i++)
+            {
+                var arm=Kraken[i];
+                if(arm.Left==0)continue;
+                int work=hands[i]>0?arm.Pried+hands[i]:Math.Max(0,arm.Pried-Kraken.Slip); // Left half done, it sticks again.
+                if(work>=Kraken.Pop){arm.Left--;work=0;}
+                arm.Pried=(byte)work;Kraken[i]=arm;
+            }
+        }
+        // Their hands are free for the gaff. box, line, fish: the ballast crate, the life ring and the rods.
+        public static bool CanPry(Sailor s,Tote box,Ring line,Fishery fish)=>
+            CrewRules.Available(s,box.Owner,line.User) && s.Hands==HandPose.Idle && s.Patch==0 && !fish.Busy(s.Id);
+        // The hull bends a little more under every arm that is left, and the seams give way by the clock.
+        void Press()
+        {
+            int age=Kraken.Hold-Kraken.Left; // Ticks it has held her, 1 at first.
+            if(age%Kraken.Squeeze==1)
+                for(int i=0;i<Kraken.Most;i++)
+                    if(Kraken[i].Left>0)
+                    {
+                        int side=Kraken.Side(i);
+                        Blows.Add(new HullHit(new V(side*3.45f,-.3f,Kraken.Along(i)),new V(-side,0,0),age==1?Kraken.First:Kraken.More,Kraken.Groove));
+                    }
+            if(Risk.Enabled==0 || Risk.End!=Loss.None)return;
+            if(age==Kraken.FirstLeak)Risk.Water.Holes|=Bilge.Port;
+            if(age==Kraken.NextLeak)Risk.Water.Holes|=Bilge.Starboard;
+            // The arms hold her up, so she can't sink before they let go or lift her.
+            for(int over=Risk.Water.Total-Kraken.Brim;over>0;over--)
+                if(Risk.Water.Left>Risk.Water.Right)Risk.Water.Left--;else Risk.Water.Right--;
+        }
+        // Too slow. Whatever ties her to the sea is gone, and the way of the throw is settled.
+        void PickUp(Frame f)
+        {
+            Kraken.Stage=KrakenStage.Lift;Kraken.Left=Kraken.Lift;Kraken.From=f.Origin;Kraken.Turn=f.Rotation;
+            Aim(f);
+            Risk.Water.Holes=0;Risk.Water.Left=Risk.Water.Right=0;Risk.Water.Critical=0; // It all runs out of her in the air. The seams open again when she lands.
+            RaiseAnchor();DropPath(PathEnd.Stopped);Throttle=Rudder=0;Risk.Auto=0;
+            for(int i=0;i<6;i++)if(Crew[i].Id!=0 && Crew[i].Mode==Mode.Towed){Release(Crew[i].Id);Crew[i].Mode=Mode.Swim;} // Their line parts.
+            if(Line.State!=RingMode.Held)Line=default;
+            Ship?.Shaken(Grounds);
+        }
+        // The farthest throw that ends in deep open water. It starts looking in another direction every trip.
+        void Aim(Frame f)
+        {
+            const int ways=16;                           // Directions to try.
+            float first=(uint)Fishing.TripSeed%ways;     // Which one comes first.
+            Kraken.Way=V.UnitZ;Kraken.Far=0;             // Straight up and down again, when nothing else is deep enough. She floated there.
+            for(float far=Kraken.Farthest;far>0;far-=Kraken.Step)
+                for(int i=0;i<ways;i++)
+                {
+                    float angle=(first+i)*2*MathF.PI/ways;
+                    var way=new V(MathF.Sin(angle),0,MathF.Cos(angle));
+                    if(!Safe(Fishery.Flat(f.Origin)+way*far))continue;
+                    Kraken.Way=way;Kraken.Far=far;return;
+                }
+        }
+        // She can come down at p: deep water all round, away from the pier, shores, reefs and the edge of the map.
+        bool Safe(V p)
+        {
+            if(Inlet.Range(p,Harbor.Berth)<Kraken.Berth || Region.Coast!=null && Region.Coast(p)<Kraken.Room || Region.Bare!=null && Region.Bare(p)<Kraken.Room)return false;
+            if(Bottom(p)<Kraken.Deep)return false;
+            for(int i=0;i<8;i++)
+            {
+                float angle=i*MathF.PI/4;
+                if(Bottom(p+new V(MathF.Sin(angle),0,MathF.Cos(angle))*Kraken.Room)<Kraken.Deep)return false;
+            }
+            return true;
+        }
+        // She is in the air. Whoever is on the open deck and doesn't hold on flies beside her. They swim where they come down,
+        // and are back on deck after the usual 35 seconds. The wheel, the wheelhouse and the hold are safe.
+        // f: the boat now.
+        void Fling(Frame f)
+        {
+            V speed=Kraken.Speed(Kraken.Aloft-.5f); // Hers in this tick, m/s. The hull is still where the last one left it.
+            for(int i=0;i<6;i++)
+            {
+                ref var s=ref Crew[i];
+                if(!Kraken.Throws(s))continue;
+                Release(s.Id);
+                if(s.Mode!=Mode.Deck)s.Board(s.Mode==Mode.Lookout?Lookout.Foot:s.Pos); // Down, staggering, carried, on the roof or on a trail line.
+                V side=V.Transform(new V(s.Pos.X<0?-1:1,0,0),f.Rotation); // Out over the nearer rail.
+                s.Pos=f.World(s.Pos);
+                s.Velocity=speed+Fishery.Flat(side)*Kraken.Kick+V.UnitY*Kraken.Kick;
+                s.Mode=Mode.Air;s.Thrown=0;s.Revision++;
+            }
+        }
+        // Back in the water, bottom pushed in and both seams open.
+        void TouchDown()
+        {
+            Kraken=new Kraken{Stage=KrakenStage.Over,Left=Kraken.Calm};
+            for(int i=-1;i<=1;i++) // Shallow, because the floor of the hold is just above the bottom.
+                Blows.Add(new HullHit(new V(0,Hydro.HeronKeel,i*3.5f),V.UnitY,Kraken.Bottom));
+            if(Risk.Enabled!=0 && Risk.End==Loss.None)Risk.Water.Holes=Bilge.Port|Bilge.Starboard;
+            for(int i=0;i<6;i++)
+                if(Crew[i].Id!=0 && Crew[i].Mode==Mode.Deck && Crew[i].Braced==0){Release(Crew[i].Id);Crew[i].KnockDown();}
+        }
+    }
+}

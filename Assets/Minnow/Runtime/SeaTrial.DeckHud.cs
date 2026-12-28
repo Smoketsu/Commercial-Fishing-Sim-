@@ -116,6 +116,7 @@ namespace Minnow
                     if(dock==null && !rescue && !sealing)hint=JunkHint(self,hint);
                     if(self.Mode==Mode.Ski)hint=SkiHint(self,w);
                     TuneHud(w,h);hint=LookoutHint(self,hint);hint=TrailHint(self,hint,w);
+                    if(!rescue && !sealing)hint=KrakenHint(self,hint,ref progress);
                     if(sealing && !rescue)DrawRepairs(self,w,h);
                     int mine=fish.Owned(Me);        // Rod whose fish this player may hold, -1 for none.
                     // A held fish lies where the keys usually are, so they go under the hands. Drawn back for a throw, it is lower and leaves that place free.
@@ -141,7 +142,7 @@ namespace Minnow
                 if(!focus && !wheel && !chartOpen){Guidance(w,h);ViceHud(self,w,h);}
                 if(!wheel && !chartOpen && !summary)GuideCard(w);
                 // Fixed readouts and the live action claim their space before projected labels.
-                DangerPins(self,swimmers);BirdPins();JunkHud(w,h);
+                DangerPins(self,swimmers);KrakenPins();BirdPins();JunkHud(w,h);
                 if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,
                     Harbor.Speed(latest.Hull)<Harbor.DockLimit(DockSkill)?"Buyer":$"Buyer, below {Harbor.DockLimit(DockSkill):0.#} kn",honey);
                 if(fish.Hold.Carrier==Me && fish.Hold.Slots<6)

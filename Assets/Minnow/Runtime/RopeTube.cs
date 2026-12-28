@@ -42,8 +42,9 @@ namespace Minnow
         /// <summary>Frees the mesh, which Unity keeps otherwise.</summary>
         public void Dispose(){Object.Destroy(mesh);if(drawn)Object.Destroy(drawn);}
         /// <summary>Lays it through path. paid: how far the rope has run toward the path's end since the start, metres.
-        /// along: metres of rope from the first point to each. Null takes the distances between the points.</summary>
-        public void Draw(Vector3[] path,float paid=0,float[] along=null)
+        /// along: metres of rope from the first point to each. Null takes the distances between the points.
+        /// thick: half the thickness at each point, metres. Null keeps the same thickness everywhere.</summary>
+        public void Draw(Vector3[] path,float paid=0,float[] along=null,float[] thick=null)
         {
             float run=-Mathf.Repeat(paid,Tile);                  // Metres of rope up to this point.
             Vector3 side=default;                                // From the rope's middle to the first corner of a ring.
@@ -59,7 +60,7 @@ namespace Minnow
                     float a=j*2*Mathf.PI/Sides;
                     int k=i*(Sides+1)+j;
                     normals[k]=side*Mathf.Cos(a)+other*Mathf.Sin(a);
-                    verts[k]=path[i]+normals[k]*radius;
+                    verts[k]=path[i]+normals[k]*(thick==null?radius:thick[i]);
                     tangents[k]=new Vector4(way.x,way.y,way.z,-1); // -1: the picture's up is cross(way, out), the way j counts.
                     uv[k]=new Vector2(run/Tile,(float)j/Sides);
                 }

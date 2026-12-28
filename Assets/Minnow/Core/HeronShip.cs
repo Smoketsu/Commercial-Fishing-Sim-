@@ -166,6 +166,16 @@ namespace Minnow
             if(claim!=0)grounds?.Close(claim,false);
             claim=0;haul=default;Plant.Haul=0;
         }
+        // The boat is picked up and thrown: a net in the water goes with its catch, and so does every crate that isn't behind a closed gate or in somebody's arms.
+        // shortcut: a new net is on the drum at once and costs nothing, charge for it when the kraken comes in contracts
+        internal void Shaken(Population grounds)
+        {
+            if(Plant.NetPhase!=0){Release(grounds);if(Trawl.On)Trawl.Lose(grounds);Plant.NetPhase=0;Plant.NetTime=0;}
+            Array.Clear(Plant.Loose,0,96);Array.Clear(loose,0,96);
+            for(int b=0;b<12;b++)
+                while(!Plant.Shut[b] && Plant.Count[b]>Plant.Strapped[b]){Plant.Count[b]--;racks[b].RemoveAt(racks[b].Count-1);}
+            Plant.Revision++;
+        }
         // Crew slot i has a pusher or a fishing pole in both hands.
         internal bool Holds(int i)=>Trawl.Holds(i) || Plant.Poles?.Held(i)>=0;
         // Crew slot i drops the crate, pusher or pole in their arms.

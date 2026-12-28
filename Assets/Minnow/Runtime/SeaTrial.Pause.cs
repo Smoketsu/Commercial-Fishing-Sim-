@@ -126,6 +126,7 @@ namespace Minnow
                 if(MenuLook.Board("MOVING SQUALL"))Drill(false,true);
                 if(MenuLook.Board("SQUALL  (F4)"))Drill(false);
                 if(MenuLook.Board("TWO LEAKS  (F5)"))Drill(true);
+                if(Deck.Boat==Boat.BlueHeron && MenuLook.Board("KRAKEN  (CTRL+F4)"))KrakenDrill();
                 if(alone)GUILayout.Label("F10  Practice mate\nF11  Catch drill");
                 if(NetFishing)GUILayout.Label("Delete  Winch power");
                 else if(Rigged==RailKit.Longline)GUILayout.Label("Delete  Hauler power");

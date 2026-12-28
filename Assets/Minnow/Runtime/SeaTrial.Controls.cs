@@ -132,6 +132,7 @@ namespace Minnow
             if(TrailInput(self,k))return;
             if(LookoutInput(self,k,mouse))return;
             if(JunkInput(k))return;
+            if(KrakenInput(self,mouse))return;
             if(ViceInput(self,k)) return;
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
             {

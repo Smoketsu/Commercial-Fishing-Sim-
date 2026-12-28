@@ -321,6 +321,12 @@ namespace Minnow.Heron
             }
             if(!towing || floor-Deep>1)Snagged=false;
         }
+        // The net is torn off with everything in it, and the fish are back in the sea.
+        internal void Lose(Population grounds)
+        {
+            foreach(long op in claims)grounds?.Close(op,false);
+            claims.Clear();net.Clear();Within.Clear();Bag=Keep=0;Pace=Deep=Sway=swing=0;Hold=V.Zero;Fast=Broke=Snagged=taut=false;
+        }
         // The winch has the cod end aboard. clock: trip tick, from which the fish begin to age.
         internal void Land(Population grounds,int clock)
         {

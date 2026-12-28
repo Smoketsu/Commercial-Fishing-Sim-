@@ -204,9 +204,11 @@ namespace Minnow
         {
             int n=SquidNow?.LineOf(LineSeat()-1)??-1;           // Rod socket of the line.
             bool rod=tunaView!=null && tunaView.Held && TunaNow?.Winds(LineSeat()-1)==true;
-            bool tray=tunaView!=null && tunaView.Tray,rope=tunaView!=null && tunaView.Bar,tuna=rod || tray || rope; // rope: or a pole, which the hands hold the same way.
+            bool gaff=krakenView!=null && krakenView.Bar;       // The gaff against the kraken. The tuna gear has one of its own.
+            bool tray=tunaView!=null && tunaView.Tray,rope=gaff || tunaView!=null && tunaView.Bar,tuna=rod || tray || rope; // rope: or a pole, which the hands hold the same way.
             if(!tuna && (n<0 || squidView==null || !squidView.Held(n)))return false;
-            Vector3 left=tuna?tunaView.Grip(0):squidView.Grip(n,0),right=tuna?tunaView.Grip(1):squidView.Grip(n,1); // What each hand holds, world metres.
+            Vector3 left=gaff?krakenView.Grip(0):tuna?tunaView.Grip(0):squidView.Grip(n,0),right=gaff?krakenView.Grip(1):tuna?tunaView.Grip(1):squidView.Grip(n,1); // What each hand holds, world metres.
+            var way=gaff?krakenView.BarWay:rope?tunaView.BarWay:default; // Way the rope or the pole runs.
             Vector3 up=view.hull.up,ahead=Vector3.ProjectOnPlane(tray || rope?left+right-2*eye:rod?tunaView.Holder-eye:left-eye,up); // The body faces the line, wherever the head looks. On the rod it faces the holder, because the crank goes round.
             // On the rod, the rope and a pole the body turns with the head, up to 90 degrees. Otherwise a shoulder stands in the middle of the view.
             if(rod || rope)ahead=Vector3.RotateTowards(ahead.normalized,Vector3.Cross(eyes.transform.right,up).normalized,90*Mathf.Deg2Rad,0);
@@ -220,10 +222,10 @@ namespace Minnow
                 V point=(Quaternion.Inverse(body)*((side<0?left:right)-eye)).N(),back=new V(side,0,0); // The line in the fist, and where the back of the hand faces.
                 if(rod || rope)                                 // One hand is on the crank's knob and the other round the rod, or both are on the rope.
                 {
-                    int h=side<0?0:1;bool crank=h==tunaView.Crank; // This hand, and whether it winds.
+                    int h=side<0?0:1;bool crank=!rope && h==tunaView.Crank; // This hand, and whether it winds.
                     var held=Quaternion.Inverse(body)*(rope?Quaternion.identity:tunaView.Rod); // The rod or the world, in the frame of the arms.
-                    var thumb=held*(rope?tunaView.BarWay:ShipView.RodThumb(h,crank)); // Along what this hand holds.
-                    var fingers=Vector3.ProjectOnPlane(held*(rope?ShipView.RopeFingers(h,up,tunaView.BarWay):ShipView.RodFingers(h,crank)),thumb).normalized; // Across it.
+                    var thumb=held*(rope?way:ShipView.RodThumb(h,crank)); // Along what this hand holds.
+                    var fingers=Vector3.ProjectOnPlane(held*(rope?ShipView.RopeFingers(h,up,way):ShipView.RodFingers(h,crank)),thumb).normalized; // Across it.
                     knuckles=fingers.N();back=(Vector3.Cross(fingers,thumb)*-side).N();
                 }
                 var hand=new SeaMotion.Palm(point+back*.047f-V.Normalize(knuckles)*.087f,knuckles,back,.95f); // The wrist lies this far from what the fist holds, see WinchMotion.Grip.

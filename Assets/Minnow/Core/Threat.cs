@@ -74,7 +74,7 @@ namespace Minnow
         {
             bool swimmer=false; // Someone is in the water. That is enough trouble to start with.
             foreach(var s in Crew)swimmer|=s.Id!=0 && Danger.Wet(s.Mode);
-            bool busy=Risk.Alert || Risk.Storm || Risk.Easing || Risk.Water.Holes!=0 || Risk.Water.Alarm;
+            bool busy=Kraken.Busy || Risk.Alert || Risk.Storm || Risk.Easing || Risk.Water.Holes!=0 || Risk.Water.Alarm;
             // What is left of the visit, and the calm after it. A long wait for bait uses up the time before a squall.
             int span=(Threat.Stage==ThreatStage.Warning?Threat.Left:Threat.Warning)+Threat.Longest+Threat.Calm;
             // As if the boat lay still, because its course swings right round while it sets a net.
