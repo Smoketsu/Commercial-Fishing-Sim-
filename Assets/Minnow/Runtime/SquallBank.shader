@@ -132,7 +132,9 @@ Shader "Minnow/Squall bank"
                 float haze=.56*smoothstep(320,1450,length(eye.xz));
                 sum.rgb=lerp(sum.rgb,sum.a*float3(.23,.296,.355),haze);
                 // What is nearly closed closes all the way. The sun's disc is so bright that a hundredth of it still shows white.
-                return sum*min(1.06,1/max(sum.a,.01))*_Storm.z;
+                // Alpha must be exactly 1 there. A hair less on some pixels lets the sun through as white dots.
+                float closed=min(1,1.06*sum.a);
+                return float4(sum.rgb*(closed/max(sum.a,.000001)),closed)*_Storm.z;
             }
             // End portable weather pass.
             float4 Frag(Out i):SV_Target
