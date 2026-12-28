@@ -14,12 +14,14 @@ namespace Minnow.Heron
         readonly Transform astern;          // Floats on the headline of the towed net. Placed in the world.
         readonly Transform[] warps=new Transform[2],tools=new Transform[2]; // Towing ropes, which also lift the cod end, and the pushers.
         const float tail=11,bunt=6;         // Length of the towed net behind its floats, and how far behind them the fish swim, metres.
+        const float belly=2.9f;             // From the middle of those fish to the netting on each side of a wide open net, metres. See the rows in the constructor.
+        const float least=.27f;             // The narrowest that a net with fish in it is drawn, as a share of its full width. They still fit in, see NetBall.Fit.
         readonly NettedFish water;          // Moves the fish that are still in a net, with their splashes. Null without a rod to copy those from.
         readonly Transform[] caught=new Transform[HeronTrawl.Shown]; // Their models, nose toward +X and back up.
         readonly MarketFish[] caughtKind=new MarketFish[HeronTrawl.Shown]; // The kind each of those shows now. 0 before the first.
         readonly float[] fell=new float[Minnow.Spill.SpillBed.Capacity]; // When the fish in each slot came out of the cod end, seconds.
         float tipped=-9;                    // When the ring net was last emptied on the sorting table, seconds.
-        int raw;                            // Boxes on that table in the last frame.
+        bool ringed;                        // The ring net was coming in with fish for that table in the last frame.
         readonly Transform bag,tie;         // The cod end, and the rope that ties it. Null in a scene without the model.
         readonly List<Transform> fish=new List<Transform>(); // One model for each slot of the deck, reused by the next bag.
         readonly List<StockKind?> kinds=new List<StockKind?>(); // The fish each of those models shows now. Null before the first.
@@ -131,7 +133,7 @@ namespace Minnow.Heron
             towing=true;
             Vector3 stern=deck.TransformPoint(0,.85f,0),pull=stern-mouth;pull.y=0; // From the net to the boat.
             if(pull.sqrMagnitude<.01f)pull=Z;
-            astern.localScale=new Vector3(Mathf.Clamp(pull.magnitude/HeronTrawl.Warp,.05f,1)*(t.Shut?.5f:1),1,1); // It opens as it goes out.
+            astern.localScale=new Vector3(Mathf.Max(t.Within.Count>0?least:.05f,Mathf.Clamp01(pull.magnitude/HeronTrawl.Warp)*(t.Shut?.5f:1)),1,1); // It opens as it goes out.
             Vector3 Afloat(Vector3 p){p.y=(sea!=null?sea(p):0)-(t.Shrimping?t.Deep:0);return p;} // The shrimp net sinks out of sight.
             var middle=Afloat(mouth);
             astern.position=middle;astern.rotation=Quaternion.LookRotation(middle-Afloat(mouth-pull.normalized*tail)); // It lies on the swell.
@@ -143,10 +145,10 @@ namespace Minnow.Heron
         void Catch(HeronWatch w,HeronTrawl t)
         {
             bool ring=!t.On && w.NetPhase==3;
-            int n=water!=null && (ring || towing)?t.Within.Count:0; // Fish to draw.
             float open=ring?w.NetTime/6:Mathf.Clamp01((deck.TransformPoint(0,0,0)-mouth).magnitude/HeronTrawl.Warp); // 1 with the net all the way out, 0 when it is in. 6: seconds of the ring's haul, see HeronView.Gear.
             var middle=ring?deck.TransformPoint(-10,0,2):astern.TransformPoint(0,0,-bunt);
-            float room=Mathf.Lerp(NetBall.Tight,NetBall.Wide,open);  // Radius of the ball they swim in, metres.
+            float room=NetBall.Fit(ring?HeronShip.RingRadius*open:belly*astern.localScale.x,open); // Radius of the ball they swim in, metres. 0 in the last moments of the ring, when they are out of the water.
+            int n=water!=null && room>0 && (ring || towing)?t.Within.Count:0; // Fish to draw.
             float spread=ring?open:1.5f*open;                        // The trawl is twice as far from the crew as any other net.
             for(int i=0;i<caught.Length;i++)
             {
@@ -217,8 +219,8 @@ namespace Minnow.Heron
             var kind=(StockKind)(byte)t.BenchKind;
             bool fresh=t.Bench.Count>0 && benchKind!=t.BenchKind && kind!=ShrimpGround.Kind; // Another kind than the last box.
             if(fresh)benchKind=t.BenchKind;
-            if(raw==0 && w.Raw>0 && !t.On)tipped=Time.time; // The ring net's catch comes in over the table. The trawl's comes up through the hatch.
-            raw=w.Raw;
+            if(ringed && w.NetPhase==0 && w.Raw>0)tipped=Time.time; // Its catch comes in over the table. What the trawl and the poles catch comes up through the hatch.
+            ringed=!t.On && w.NetPhase==3 && t.Within.Count>0 && t.Within[0].Kind!=(MarketFish)(byte)PoleRig.Nehu; // Bait goes into the tank.
             for(int i=0;i<bench.Length;i++)
             {
                 if(!bench[i]){bench[i]=NetRigView.Group(root,"Bench fish "+i,Vector3.zero);bench[i].gameObject.SetActive(false);}
@@ -264,7 +266,9 @@ namespace Minnow.Heron
                 var way=Quaternion.Euler(130*fall,f.Yaw*Mathf.Rad2Deg,0);
                 // The next bag uses the slots again. A fish that is suddenly elsewhere is another fish.
                 float a=placed[f.Slot] && (one.localPosition-at).sqrMagnitude<1?near:1;
-                if(!placed[f.Slot])fell[f.Slot]=t.Open && (f.At-HeronTrawl.Knot).Length()<1.2f?Time.time:-9; // It comes out of the cod end.
+                float left=Time.time-f.Out*HeronWatch.Dt; // When it slid out of the cod end, if it is fresh.
+                if(f.Out==DeckFish.Fresh){if(!placed[f.Slot])fell[f.Slot]=-9;}
+                else if(Mathf.Abs(fell[f.Slot]-left)>.3f)fell[f.Slot]=left; // Another fish than the slot had before. Smaller steps are only the time between two packets.
                 float age=Time.time-fell[f.Slot];
                 var to=Vector3.Lerp(one.localPosition,at,a);
                 bool drops=age<1;            // Its slide along the deck is smoothed, but not its fall, which starts from its place on deck again in each frame.

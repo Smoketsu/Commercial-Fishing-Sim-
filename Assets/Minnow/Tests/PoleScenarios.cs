@@ -276,6 +276,18 @@ namespace Minnow
                 b.Run();
             }
             var rig=ship.Plant.Poles;int filled=b.Tick;
+            // It also nets the last one, two or three that the tank still has room for.
+            for(int room=3;room>0;room--)
+            {
+                rig.Fill(-room);              // Takes that many out.
+                Check(rig.Bait==PoleRig.Tank-room,"room for "+room);
+                for(int t=0;t<9000 && rig.Bait<PoleRig.Tank;t++)
+                {
+                    if(t%50==0 && ship.Plant.NetPhase is 0 or 2)b.Hull=HandBoat.Still(w.Grounds.Groups[bait].Center-Fishery.Flat(HeronShip.RingCentre));
+                    b.Run();
+                }
+                Check(rig.Bait==PoleRig.Tank,$"room for {room} left, the deckhand stops at {rig.Bait}: {b.Hand.Doing}");
+            }
             Check(rig.Bait==PoleRig.Tank && ship.Aboard==0,"tank full, got "+rig.Bait+": "+b.Log.Tail);
             int seen=0,shut=0;float pitch=30;      // Ticks since a bite, boxes behind shut gates and where the player looks, degrees below level.
             int Behind()=>Enumerable.Range(0,12).Where(i=>ship.Plant.Shut[i]).Sum(i=>ship.Plant.Count[i]); // Boxes behind shut gates.

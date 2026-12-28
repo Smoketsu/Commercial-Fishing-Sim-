@@ -611,6 +611,24 @@ namespace Minnow
             int bag=trawl.Bag;
             Check(bag>24 && bag<=48 && t.Ship.Aboard<=12,"a heavy bag, no more than the hold takes: "+bag+" in boxes "+t.Ship.Aboard);
             Check(trawl.Within.Count==HeronTrawl.Shown && Seen(t).Plant.Trawl.Within.SequenceEqual(trawl.Within),"every screen draws fish in the towed net");
+            // A damaged list of them is refused.
+            {
+                var good=ShipPacket.Write(t.Ship,2);Check(new ShipPacket().Read(good),"whole packet with fish in the net");
+                var list=new byte[1+3*HeronTrawl.Shown]; // That part of the packet: the count, then the kind and the mark of each.
+                list[0]=HeronTrawl.Shown;
+                for(int i=0;i<HeronTrawl.Shown;i++){var f=trawl.Within[i];list[1+3*i]=(byte)f.Kind;BitConverter.GetBytes(f.Mark.Bits).CopyTo(list,2+3*i);}
+                int from=good.AsSpan().IndexOf(list); // Where it starts.
+                Check(from>0,"the list is in the packet");
+                foreach(var (at,value) in new[]{(0,HeronTrawl.Shown+1),(0,255),(1,0),(1,4),(1,7),(4,13),(34,255)}) // Too many, no fish, cod, shrimp, and numbers without a fish.
+                {
+                    var bad=(byte[])good.Clone();bad[from+at]=(byte)value;
+                    Check(!new ShipPacket().Read(bad),$"takes {value} at byte {at} of the list");
+                }
+                // One fish more, with all its bytes there.
+                var longer=good.Take(from+list.Length).Concat(new byte[]{1,0,0}).Concat(good.Skip(from+list.Length)).ToArray();
+                longer[from]++;BitConverter.GetBytes((ushort)(BitConverter.ToUInt16(good,13)+3)).CopyTo(longer,13);
+                Check(!new ShipPacket().Read(longer),"takes 13 fish");
+            }
             // The winch waits for whoever stands where the cod end comes down.
             t.Must(1,Chore.Net);t.Run(50);
             Check(ShipGuide.Net(Seen(t))==$"Hauling   13 s   {bag} fish" && trawl.Within.Count==HeronTrawl.Shown,"the haul shows its fish: "+ShipGuide.Net(Seen(t)));
@@ -673,18 +691,33 @@ namespace Minnow
             t.Must(1,Chore.Net);t.Run(720);
             int bag=trawl.Bag;t.Stand(1,1.45f,2.8f);t.Must(1,Chore.Untie);
             int Fish()=>trawl.Bag+trawl.Loose.Count+Hopper(trawl)+Raw(t.Ship);
+            // Runs for some seconds and counts the fish that slide out of the cod end, as the host lists them. Guests must know the same ones as fresh.
+            int Slid(int ticks)
+            {
+                int n=0;
+                for(;ticks>0;ticks--)
+                {
+                    t.Run(1);n+=trawl.Loose.Count(f=>f.Out==0);
+                    var there=Seen(t).Plant.Trawl.Loose; // What a guest gets.
+                    for(int i=0;i<trawl.Loose.Count;i++)
+                        Check(there[i].Fall==trawl.Loose[i].Fall && trawl.Loose[i].Out-there[i].Out is >=0 and <4 && (there[i].Out==DeckFish.Fresh)==(trawl.Loose[i].Out==DeckFish.Fresh),$"a guest sees {there[i].Out} ticks for {trawl.Loose[i].Out}");
+                }
+                return n;
+            }
             // The next bag is opened on top of what is left.
-            t.Run(300);int left=trawl.Loose.Count;
+            int slid=Slid(300);Check(slid==bag && trawl.Loose.All(f=>f.Out==DeckFish.Fresh),$"{slid} of {bag} fish tumble out of the cod end");
+            int left=trawl.Loose.Count;
             t.Stand(1,.3f,1.45f);t.Must(1,Chore.Net);t.Run(420);
             for(int s=3;s<6;s++)TowPast(t,s,1.5f);
             t.Stand(1,.3f,1.45f);t.Must(1,Chore.Net);t.Run(720);
-            bag+=trawl.Bag;
+            int more=trawl.Bag;bag+=more;
             Check(left>0 && trawl.Landed && Fish()==bag,"second bag aboard, left from the first "+left);
             // The slots change when the cod end opens. A throw in the same tick takes the fish at the thrower's feet.
             var close=trawl.Loose[trawl.Loose.Count-1].At;
             t.Stand(1,1.45f,2.8f);t.Must(1,Chore.Untie);
-            t.W.Crew[1].Board(new V(close.X,0,close.Y-HeronHull.Mid));t.Must(3,Chore.Toss,true);t.Run(1);
+            t.W.Crew[1].Board(new V(close.X,0,close.Y-HeronHull.Mid));t.Must(3,Chore.Toss,true);slid=Slid(1);
             Check(trawl.Loose.Exists(f=>f.Fall>0) && !trawl.Loose.Exists(f=>f.Fall==0 && (f.At-close).Length()<.05f),"the near fish is thrown");
+            slid+=Slid(300);Check(slid==more,$"{slid} of {more} fish tumble out of the second bag, and none that lay there"); // Its fish took the slots of the first bag's.
             // Ten minutes of rolling with nobody at work. No fish leaves the deck except through the hatch.
             var at=t.Hull.Origin;int most=0;double busy=0;
             var clock=new System.Diagnostics.Stopwatch();

@@ -127,9 +127,10 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 | `Blocked` | | Somebody stands where the bag comes down, so the winch waits |
 | `Mouth`, `Pace`, `Shut` | | Where the net's mouth is, its speed, and whether that is too slow to fish |
 | `Pushers` | | For both pushers: crew slot of the holder or −1, blade down, and the way it faces |
-| `Loose` | | Every fish on deck: `Slot`, `At`, `Yaw`, `Fall` (ticks since it went over the hatch) and `Kind` |
+| `Loose` | | Every fish on deck: `Slot`, `At`, `Yaw`, `Fall` (ticks since it went over the hatch), `Out` (ticks since it slid out of the cod end) and `Kind` |
+| `Fresh`, `Spilled` | 50 | `Out` stops there, after one second, and fish that came another way start there. `Spilled` is the trip tick a fish slid out. In the packet `Out` shares five bits with `Fall`: 1 to 18 is a fall, 19 to 31 a fresh fish in steps of 4 ticks |
 | `BoxCount` | | Crates the fish in the net, on deck and under the hatch will fill. The net takes no more than the hold has room for |
-| `Within`, `Shown` | 12 | Kind and mark of the first fish in the trawl, or of those in the ring net while it is hauled, for drawing them in the water. None for the shrimp net |
+| `Within`, `Shown` | 12 | Kind and mark of the first fish in the trawl, or of those in the ring net while it is hauled, for drawing them in the water. None for the shrimp net. A packet with more than 12, or with a kind that neither net takes, is refused |
 | `Herd` | | One tick of driving schools into the path of the open trawl. `ahead` is the way it is towed, `along` how far a school is ahead of the mouth, and `side` how far off to one side. It uses `NetHaul.Draw`, with the reach and speed of Tin Minnow's net |
 | `HeronHull.CodEnd`, `Bagged` | | Size and place of the bag, and whether it lies there and blocks the way |
 | `HandPose.Pusher` | after `Crate` | Both hands hold a pusher. Walking is at most 1.3 m/s with the blade down and 2.4 with it up |
@@ -141,12 +142,16 @@ What [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) keeps for the f
 | Name | Value | Meaning |
 | --- | --- | --- |
 | `tail`, `bunt` | 11, 6 | Length of the towed net behind its floats, and how far behind them the fish swim, metres |
+| `belly` | 2.9 | From the middle of those fish to the netting on each side of a wide open net, metres |
+| `least` | .27 | The narrowest that a net with fish in it is drawn, as a share of its full width, so that they still fit |
 | `back`, `half` | | Rows of the netting: metres behind the floats, and half the width there |
 | `water` | | The [NettedFish](../Assets/Minnow/Runtime/NettedFish.cs) that moves the fish and makes their splashes. Tin Minnow's net uses the same class |
 | `caught`, `caughtKind` | | Models of those fish, and the kind each one shows now |
 | `open`, `room`, `spread` | | In `Catch`: 1 with the net all the way out and 0 when it is in, the radius of the ball of fish, and the size of their leaps and splashes |
+| `NetBall.Fit(half,open)` | | In Core/HaulGuide.cs: that radius for a net drawn `half` metres wide to each side. The ball fills at most 80 percent of it. 0 when no fish fit any more, so they leave the water just before the ring is all the way in |
 | `fell`, `tipped` | | When the fish in each deck slot left the cod end, and when the ring net was last emptied on the table, seconds |
-| `raw` | | Crates of fish on that table in the last frame |
+| `left` | | When a fresh fish slid out, worked out from its `Out`. A slot whose `fell` differs by more than .3 s holds another fish than before |
+| `ringed` | | The ring net was coming in with fish for the table in the last frame. Only its end lets fish drop there |
 | `NetBall.Drop(age)` | .6 m, .35 s | In Core/HaulGuide.cs: how far above its place a falling fish still is, and how far it still turns, `age` seconds after it fell |
 | `HeronView.Rod` | | The rod whose splashes are copied |
 
