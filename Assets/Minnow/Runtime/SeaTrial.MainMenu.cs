@@ -50,6 +50,7 @@ namespace Minnow
         void PrepareMenu()
         {
             wantOnline=PlayerPrefs.GetInt(OnlinePref,1)!=0;
+            StartUpdater();
             decks=FindAnyObjectByType<TrialMenu>();
             if(!view.closet || !view.closet.wardrobe)return;
             var spot=new GameObject("Crew creator").transform;
@@ -175,7 +176,8 @@ namespace Minnow
             Title(width);
             bool note=status!="Ready" && status!="Connected"; // There is a message to show, in a box below the panel.
             float high=note?Mathf.Max(52,MenuLook.SayHeight(status,408,16)+12):52; // Of that box, so a longer message fits.
-            if(menuPage!=Page.Home)SidePanel(width,height+52-high); // The panel leaves room for a box of 52. A higher one takes the rest from it.
+            if(menuPage==Page.Home)UpdateBox(width,note?height-24-high:height-42); // Above the message, or above the version number.
+            else SidePanel(width,height+52-high); // The panel leaves room for a box of 52. A higher one takes the rest from it.
             bool stop=running || dialing;                   // Connecting, so the last board cancels.
             Boards(stop);
             if(note)
@@ -260,7 +262,7 @@ namespace Minnow
         void Boards(bool stop)
         {
             var e=Event.current;
-            bool idle=!Busy && pending==null;               // The boards may be used.
+            bool idle=!Busy && pending==null && !Restarting; // The boards may be used.
             string last=stop?"CANCEL":menuPage==Page.Home?"QUIT":"BACK";
             Action leave=stop?(Action)CancelStart:menuPage==Page.Home?(Action)(()=>Begin(Application.Quit)):
                 menuPage==Page.Practice && tab>=Front?()=>Pick(0):()=>Turn(Page.Home);

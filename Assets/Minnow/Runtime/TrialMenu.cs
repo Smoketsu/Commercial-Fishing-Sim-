@@ -19,6 +19,12 @@ namespace Minnow
         void Start()
         {
             Debug.Log($"First scene up after {Time.realtimeSinceStartup:F1} s"); // Tells a slow first scene from a slow game scene.
+            if(!Application.isEditor)
+            {
+                // An update is moving this game's files, or a power cut stopped one that now goes on. Its script opens the game when it is done.
+                string folder=System.IO.Path.GetDirectoryName(Application.dataPath); // Where Minnow.exe is.
+                if(Updater.Swapping(folder) || Updater.ReadStamp(Application.dataPath,out _,out _) && Updater.Resume(folder,System.Diagnostics.Process.GetCurrentProcess().Id)){picked=loading=true;Application.Quit();return;}
+            }
             // "-trial 3" or "-trial Blue Heron" skips the menu, for scripted launchers and tests.
             var args=System.Environment.GetCommandLineArgs();
             int at=System.Array.IndexOf(args,"-trial");
@@ -60,6 +66,7 @@ namespace Minnow
 
         void Update()
         {
+            if(SeaTrial.UpdateLeaving){Application.Quit();return;} // The script waits for that, swaps the files and starts the game again.
             // shortcut: going back restarts the program so no trial's network or static state leaks into the next; replace with in-place unloading if trials ever share a session
             var k=Keyboard.current;
             if(picked && !loading && k!=null && k.leftCtrlKey.isPressed && k.leftShiftKey.isPressed && k.mKey.wasPressedThisFrame)

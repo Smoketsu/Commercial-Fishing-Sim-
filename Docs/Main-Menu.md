@@ -19,6 +19,8 @@ The options hang on a bell buoy at sunrise. Seals rest on a rock, a whale's tail
 | Settings | Keys, view, and screen with sound |
 | Quit | Closes the game. It says Back on other pages, and Cancel while connecting |
 
+A build with a version number shows it at the lower right, and offers a newer version when there is one. See [Updates](Updates.md).
+
 Only companies you run yourself are listed. A damaged save is left out and left alone on disk. Typing its name still shows what is wrong with it.
 
 A build with every trial opens straight into this menu. The other decks each restart the program, so nothing leaks between them. Left Ctrl + Left Shift + M, pressed twice, comes back. In the Unity Editor those buttons are hidden, because a restart would open a second editor.
