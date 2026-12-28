@@ -233,7 +233,8 @@ namespace Minnow
             }
             if(!shuck.Busy && raw.Count>0 && raw[0].Kind==ScallopGround.Kind){shuck.Load(Count(raw[0].Fish));Plant.Revision++;}
             Trawl.ShrimpNext=(sorted.Count>0?sorted[0].Kind:iced.Count>0?iced[0].Kind:default)==ShrimpGround.Kind;
-            var front=raw.Count>0?raw[0]:sorted.Count>0?sorted[0]:iced.Count>0?iced[0]:default; // The box HeronView shows on the benches.
+            // The box HeronView shows on the benches. The shucking table draws its own shells, so then it is the one after them.
+            var front=raw.Count>0 && !(shuck.Busy && sorted.Count+iced.Count>0)?raw[0]:sorted.Count>0?sorted[0]:iced.Count>0?iced[0]:default;
             Trawl.BenchKind=(MarketFish)(byte)front.Kind;Trawl.Bench.Clear();
             for(int n=0;n<32;n++)
                 if((front.Fish&(1u<<n))!=0)Trawl.Bench.Add(new FishMark(FishMark.Roll(front.School,n),FishMark.FreshAt(front.Air,front.Ice,clock)));
@@ -400,7 +401,7 @@ namespace Minnow
                     $"E  Haul {gear}   /   "+(t.Dredging?some:$"{p.InRing} {(t.Shrimping?"scoops":"fish")} in the {(t.On?"net":"ring")}");
             }
             if(job==Chore.Power && !w.Power)return p.Tripped?"E  Reset breaker":"E  Restore power";
-            if(job==Chore.Cut && t.BenchKind==MarketFish.Scallop && w.Raw==0)return "E  Bag the meat  /  "+w.Sorted+" waiting";
+            if(job==Chore.Cut && t.BenchKind==MarketFish.Scallop && w.Sorted>0 && (w.Raw==0 || t.Shuck.Busy))return "E  Bag the meat  /  "+w.Sorted+" waiting";
             string text=HeronUI.Prompt(w,seat);
             return h.Box?text+"     G  Put down":text;
         }

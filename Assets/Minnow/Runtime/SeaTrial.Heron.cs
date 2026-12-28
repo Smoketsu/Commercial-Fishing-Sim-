@@ -54,6 +54,9 @@ namespace Minnow
         // The working deck now, or null aboard another boat and before the first packet of this trial.
         HeronWatch Plant=>Deck.Boat==Boat.BlueHeron && shipSeen.Epoch==latest.Epoch ? shipSeen.Plant:null;
 
+        // This player works at the table with shrimp or shells on it. The usual place of the keys would hide what lies nearest to them.
+        bool AtTable=>Plant is HeronWatch w && LineSeat()>0 && (w.Trawl.Shuck.Busy || w.Trawl.Table.Busy) && ShrimpTable.At(w.Crew[LineSeat()-1]);
+
         // The host works out a hand on a sorting table from an average eye height and in deck directions. These are the degrees
         // to add to the camera's yaw and pitch for a short or tall player and for a boat that leans more than the camera, so the hand is where the crosshair is.
         // The harpoon for a tuna is thrown the same way, with the fish in place of the table.
@@ -365,7 +368,7 @@ namespace Minnow
                 if(ocean.contact)ocean.contact.Boils.Add(new Vector4(top.x,force,top.z,1+.6f*force));
             }
         }
-        const int DredgeDrops=70;                      // Drops falling from the dredge at the same time while it is full of water.
+        const int DredgeDrops=180;                     // Drops falling from the dredge at the same time while it is full of water.
         // White water where the dredge breaks the surface, and the water that runs out of its rings on the way aboard. Runs while the spray mesh is filled.
         void DredgeWater()
         {
@@ -379,19 +382,20 @@ namespace Minnow
             var top=World(at);top.y=ocean.DisplayHeight(top.N());
             if(force>0)
             {
-                Boil(top,force);
+                Boil(top,force,.4f);                   // Fine spray. At full size its drops look like pellets this close.
                 if(ocean.contact)ocean.contact.Boils.Add(new Vector4(top.x,force,top.z,1+.6f*force));
             }
             if(left>breaks)return;
-            for(int d=0;d<DredgeDrops*(.2f+.8f*left/breaks);d++) // It runs dry on the way.
+            for(int d=0;d<DredgeDrops*(.3f+.7f*left/breaks);d++) // It runs dry on the way.
             {
                 float beat=now*1.4f+Chance(d,5),age=(beat-Mathf.Floor(beat))*.7f; // age: seconds since this drop left the rings.
                 int n=d+DredgeDrops*((int)beat%997);   // A new drop on every fall.
-                var from=at+new Vector3(1.4f*Chance(n,6)-.7f,-.9f*Chance(n,7),.4f*Chance(n,8)-.2f); // The bag hangs below the mouth.
+                float low=Chance(n,7);                 // Most of the water runs down the bag and leaves it near its lower end, .9 m under the middle.
+                var from=at+new Vector3(1.4f*Chance(n,6)-.7f,-.9f+.9f*low*low,-.65f*Chance(n,8)); // The bag bulges away from the transom.
                 var p=from+Vector3.down*(4.905f*age*age);
                 if(p.z>0 && p.y<0)continue;            // It has hit the deck.
                 var drop=World(p);
-                if(drop.y>top.y)FlyingDrop(drop,Vector3.down*(9.81f*age+.5f),.004f+.006f*Chance(n,9));
+                if(drop.y>top.y)FlyingDrop(drop,Vector3.down*(9.81f*age+.5f),.006f+.006f*Chance(n,9),4+14*age); // The faster it falls, the longer the streak.
             }
         }
         // The winch loop of either big boat. at: where the winch stands, deck metres.
