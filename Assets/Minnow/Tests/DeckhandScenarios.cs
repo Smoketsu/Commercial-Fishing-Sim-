@@ -231,6 +231,27 @@ namespace Minnow
             Console.WriteLine($"      {ship.Booked} boxes booked of {ship.Aboard} in {b.Tick/3000f:F1} min");
             Check(ship.Booked>=11,"boxes booked "+ship.Booked+": "+b.Log.Tail);
         });
+        // A loose crate breaks the handwheel below and lies there. The deckhand mends the wheel, unlocks the feed and stows every crate.
+        static void SoloHandwheel()=>OnHeron(()=>
+        {
+            foreach(bool carries in new[]{true,false})   // carries: it has a crate in its arms on deck when the wheel breaks.
+            {
+                var b=new HandBoat();b.Run();var w=b.W;var ship=w.Ship;var p=ship.Plant;int slot=w.Find(Deckhand.Id);
+                int school=Array.FindIndex(w.Grounds.Groups,g=>g.Species==StockKind.Mackerel);
+                float hatch=(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2; // Middle of the hatch, model metres from the stern.
+                void Fish(int from){for(int n=0;n<4;n++)ship.Trawl.Swing(school,from+n,new System.Numerics.Vector2(0,hatch),default,0,0);} // One box of fish into the hatch.
+                bool Holds(bool low)=>w.Crew[slot].Hands==HandPose.Crate && w.Crew[slot].Pos.Y<-1==low; // A crate in its arms, below or on deck.
+                Fish(0);b.Until(()=>Holds(true),6000,"a crate below");
+                ship.Drop(slot);b.Run(2);int crate=Array.FindIndex(p.Loose,c=>c.On);
+                w.Crew[slot].Board(new V(-1.3f,0,8.17f-HeronHull.Mid));Fish(4);Fish(8);
+                b.Until(()=>carries?Holds(false):p.Sorted>0,3000,"back at work on deck");
+                p.Loose[crate]=new FreeBox{X=.5f,Z=8.67f,Y=.147f,VX=3,On=true};
+                b.Until(()=>p.Damage,50,"the crate hits the wheel");
+                b.Until(()=>!p.Damage && !p.Locked,4000,$"the wheel is mended and the feed is open, carries {carries}");
+                b.Until(()=>p.Count.Sum()==3 && ship.Aboard==3 && !p.Shut.Contains(false),9000,$"three crates stowed, carries {carries}");
+                Check(b.Log.Saw("Mending the handwheel"),"says what it does");
+            }
+        });
         // Shrimp: the captain tows across the mud and stops. Everything else is the deckhand's.
         static void SoloShrimp()=>OnHeron(()=>
         {

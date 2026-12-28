@@ -17,7 +17,7 @@ namespace Minnow
         int inWater;                              // Ticks the net has lain in the water.
         int neutral;                              // Ticks the engine has been in neutral while nothing holds the dredge.
         const int stopped=250;                    // So many of those mean that the skipper wants the dredge up, 5 seconds. Less is the pause that frees it from a boulder.
-        bool jammed;                              // It locked the chute to free a jam, so it unlocks it again.
+        bool jammed;                              // It locked the chute to free a jam or mend the handwheel, so it unlocks it again.
 
         // ---- The Blue Heron ----
         // x, z: model metres, as in HeronDeck. low: in the hold.
@@ -39,13 +39,14 @@ namespace Minnow
                 else if(box)w.Act(slot,ActionKey.Drop,hull);else Do(ref cmd,Spot(1.36f,5.4f,true),Chore.Power);
                 return;
             }
-            if(p.Fault!=0 || jammed)
+            bool broken=p.Fault!=0 || p.Damage;   // The chute is jammed, or a crate broke its handwheel. Both need the feed locked and somebody below.
+            if(broken || jammed)
             {
-                Doing="Freeing the chute";
+                Doing=p.Damage?"Mending the handwheel":"Freeing the chute";
                 if(box && low){Shelve(ref cmd,p,bay);return;}
                 if(box){Do(ref cmd,Spot(-1.3f,8.17f),Chore.Return);return;}
-                if(p.Fault!=0 && !p.Locked){jammed=true;Do(ref cmd,Spot(.6f,8.67f),Chore.Lock);return;}
-                if(p.Fault!=0)
+                if(broken && !p.Locked){jammed=true;Do(ref cmd,Spot(.6f,8.67f),Chore.Lock);return;}
+                if(broken)
                 {
                     if(!Go(ref cmd,chute))return;
                     var job=p.Context(slot);
