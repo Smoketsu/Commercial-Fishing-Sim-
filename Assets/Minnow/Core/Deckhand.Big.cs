@@ -168,7 +168,7 @@ namespace Minnow
             bool shrimp=Target==MarketFish.Shrimp && !t.Shrimping && ShrimpGround.Here;
             if(shrimp || Target==MarketFish.Scallop && !t.Dredging && ScallopGround.Here){Doing=shrimp?"Fitting the shrimp net":"Fitting the dredge";Do(ref cmd,at,t.Next,true);return;}
             bool there=t.On?ship.SchoolRange>0 && ship.SchoolRange<80:ship.InRing>=Enough; // Fish are where the net can take them.
-            Doing=!there?"Waiting for a school":fast?"Slow down to shoot the net":"Shooting the net";
+            Doing=!there?t.Dredging?"Take the boat over a scallop bed":"Waiting for a school":fast?"Slow down to shoot the net":"Shooting the net";
             if(there && !fast)Do(ref cmd,at,Chore.Net);
         }
         // Throws loose fish into the hatch by hand.

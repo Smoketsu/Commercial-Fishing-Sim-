@@ -4481,7 +4481,11 @@ def ScallopDredge():
         for col in range(15):
             p, q = skin(-1 + (col + .5) / 7.5, (row + .86) / 11), skin(-1 + (col + .5) / 7.5, (row + 1.14) / 11)
             rod(chain, (p[0], p[1] + .012, p[2]), (q[0], q[1] + .012, q[2]), .009, n=5)
-    tail = [skin(-1 + i / 6, 1) for i in range(13)]
+    for row in range(9):                                     # the belly, flat rings that show while it hangs. Links reach the next ring aft
+        for col in range(13):
+            x, z = (col - 6) * .115, front - .2 - row * .11
+            tube(chain, [(x + .05 * math.cos(i * math.tau / 8), .03 + rng.uniform(-.004, .004), z + .05 * math.sin(i * math.tau / 8)) for i in range(8)], .0065, 4, True)
+            rod(chain, (x, .03, z - .04), (x, .03, z - .07), .009, n=4)
     rod(plain(0x8a6b43, .8, 60, .001, .4, "club"), (-.8, .2, -.87), (.8, .2, -.87), .045, n=12)      # club stick that keeps the tail open
     for x in (-.6, -.2, .2, .6):
         ring(worn, (x, .2, -.87), .06, .01, "x", 12, 5)
@@ -4494,11 +4498,16 @@ def ScallopDredge():
         for row in range(8):
             for col in range(9):
                 u, v = -.86 + col * .215 + dice.uniform(-.05, .05), .06 + row * .118 + dice.uniform(-.03, .03)
-                x, y, z = skin(u, v)
-                stone(dull, (x0 + x, y0 + max(.07, y - .1), z0 + z), dice.uniform(.07, .12), dice.randrange(99))
+                r = dice.uniform(.07, .12)
+                p, q, back = Vector(skin(u, v)), Vector(skin(u + .02, v)), Vector(skin(u, v + .02))
+                deep = p - (q - p).cross(back - p).normalized() * (r + .01)     # its middle, so far under the rings that it stays inside
+                stone(dull, (x0 + deep.x, y0 + max(.05 + r * .72, deep.y), z0 + deep.z), r, dice.randrange(99))
         for k in range(22):                                  # and in the mouth
             stone(dull, (x0 + dice.uniform(-.66, .66), y0 + dice.uniform(.1, .24), z0 + dice.uniform(-.02, .12)), dice.uniform(.06, .1), dice.randrange(99))
-        box(dull, x0, y0 + .12, z0 - .42, 1.3, .2, .8, .05)
+        for k in range(42):                                  # on the belly, and up to the club stick
+            r = dice.uniform(.09, .12)
+            stone(dull, (x0 + (k % 7 - 3) * .2 + dice.uniform(-.03, .03), y0 + .05 + r * .72, z0 - .1 - k // 7 * .135), r, dice.randrange(99))
+        box(dull, x0, y0 + .24, z0 - .38, 1, .24, .6, .05)   # fills the middle, so that nobody sees through it
     loose("Load", 3, load, home=True)
 
 
