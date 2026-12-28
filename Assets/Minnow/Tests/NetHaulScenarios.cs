@@ -386,6 +386,23 @@ namespace Minnow
             return odd;
         }
 
+        // One school is drawn in the net: the one that was in it as it closed.
+        static void NetSchoolDrawn()
+        {
+            V near=new V(3,0,0),far=new V(60,0,0),net=V.Zero; // Middles of the caught school, of another one, and of the net.
+            var seen=new NetSchool();
+            void Run(bool fish,int epoch,float seconds,params V[] schools){for(float t=0;t<seconds;t+=.02f)seen.Step(schools,net,fish,epoch,.02f);}
+            Run(false,1,1,far,near);Check(seen.Share(0)==0 && seen.Share(1)==0,"no school is in an open net");
+            Run(true,1,.5f,far,near);Check(seen.Share(1)>.2f && seen.Share(1)<.6f,"the caught school goes over into the net bit by bit");
+            Run(true,1,2,far,near);Check(seen.Share(1)==1 && seen.Share(0)==0,"and only that one");
+            net=far;Run(true,1,2,far,near);Check(seen.Share(1)==1 && seen.Share(0)==0,"a school that the net passes stays free");
+            Run(true,1,.02f,near,far);Check(seen.Share(0)==1 && seen.Share(1)==0,"it stays the one in the net when the drawn schools change places");
+            Run(false,1,.5f,near,far);Check(seen.Share(0)>.2f && seen.Share(0)<.8f,"it swims back once the net is empty");
+            Run(false,1,.02f,far,far+near*4);Check(seen.Share(0)==0 && seen.Share(1)==0,"another school in its place does not");
+            net=V.Zero;Run(true,2,.02f,near,far);Check(seen.Share(0)==1,"who joins now sees it in the net at once");
+            Run(false,3,.02f,near,far);Check(seen.Share(0)==0,"a new trip begins with every school free");
+        }
+
         // Two schools in one ring, more fish than the net holds. The fish on screen are the ones it keeps when the bottom shuts.
         static void NetMixedRing()
         {
@@ -428,6 +445,26 @@ namespace Minnow
                         var b=new NetBoat(seed,kind:StockKind.Mackerel,beside:beside);b.Ring();b.Step();
                         Check(b.Kit.Netted>=10,$"a turn begun {beside} m from Bell Bank's mackerel holds {b.Kit.Netted}");
                     }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+        }
+
+        // An open net held round Bell Bank's mackerel for minutes does not push the rest of their day's course onto the reef.
+        static void NetReefClear()
+        {
+            try
+            {
+                Region.Use(RegionId.BellBank);
+                foreach(int seed in new[]{359,729,1321}) // Days on which it did, before there was a limit.
+                {
+                    var b=new NetBoat(seed,kind:StockKind.Mackerel);
+                    var school=b.W.Grounds.Groups.First(g=>g.Id>0 && g.Species==StockKind.Mackerel);
+                    Check(b.Order(NetOrder.Claim),"take winch");b.Pull=true;b.Until(()=>b.Rig.MarkerReady,5000,"back to the marker");
+                    b.Pull=false;b.Step(12000); // Four minutes.
+                    float driven=school.den.Length(),least=float.MaxValue; // How far the net drove them, and the closest that their middle comes to the reef after that, metres.
+                    for(int n=0;n<40000;n++){b.W.Grounds.Advance(V.Zero,0,0);least=MathF.Min(least,BellWater.Map.Bare(school.Center));}
+                    Check(driven>20 && least>school.Radius,$"seed {seed}: driven {driven:F0} m, then {least:F0} m from the reef");
+                }
             }
             finally{Region.Use(RegionId.GullInlet);}
         }

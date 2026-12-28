@@ -26,9 +26,7 @@ namespace Minnow
         // Set by SeaTrial.GatherFish. Middle of the closed net in world metres, and the radius of the ball of fish in it, or 0 without fish. NetCatchView draws those fish.
         [System.NonSerialized] public Vector3 netMiddle;
         [System.NonSerialized] public float netRoom;
-        const float NetReach=25;                        // A school this close to the middle of the net is the one in it, metres. The whole net makes a ring of 17.5 m.
-        readonly float[] netted=new float[3];           // How far the school in each place of groups has gone over into the net: 0 swims free, 1 is in it.
-        readonly System.Numerics.Vector3[] swam=new System.Numerics.Vector3[3]; // Where that school really was in the last frame, metres.
+        readonly NetSchool caught=new NetSchool();      // The school in that net.
 
         // Salmon jump clear of the water now and then, which is how a crew spots them. j: one of the leaders. point: its nose, from the middle of the
         // school, metres. Moves it along the jump, and returns how far its nose tips up or down.
@@ -44,29 +42,28 @@ namespace Minnow
         {
             float t=state.Hold.Clock*Motor.Dt;
             schoolTime=Mathf.Clamp(schoolTime+Time.deltaTime,t,t+2*Motor.Dt);
+            System.Span<System.Numerics.Vector3> real=stackalloc System.Numerics.Vector3[Mathf.Min(state.SchoolCount,schools.Length)]; // Where each school swims, metres.
+            for(int i=0;i<real.Length;i++)real[i]=state.Centre(i);
+            caught.Step(real,netMiddle.N(),netRoom>0,epoch,Time.deltaTime);
             for(int i=0;i<schools.Length;i++)
             {
                 Transform root=schools[i];
                 root.gameObject.SetActive(i<state.SchoolCount);
-                if(i>=state.SchoolCount){swam[i]=default;continue;}
+                if(i>=state.SchoolCount) continue;
                 var group=groups[i];
                 var shoal=state.Group(i);
-                var centre=state.Centre(i);
+                var centre=real[i];
                 // The school the net has caught is no longer drawn where it swam. Its splashes and gulls stay with the net until that is empty, then the rest swims back.
-                bool other=Inlet.Range(centre,swam[i])>6; // Another school has taken this place, or a new trip began. No school swims 6 m in a frame.
-                swam[i]=centre;if(other)netted[i]=0;
-                bool held=netRoom>0 && (netted[i]>0 || Inlet.Range(centre,netMiddle.N())<NetReach); // It stays the one in the net however far that drifts.
-                if(other && held)netted[i]=1;
-                netted[i]=Mathf.MoveTowards(netted[i],held?1:0,Time.deltaTime*.7f);
-                centre=System.Numerics.Vector3.Lerp(centre,new System.Numerics.Vector3(netMiddle.x,centre.Y,netMiddle.z),netted[i]);
-                float squeeze=Mathf.Lerp(1,Mathf.Max(netRoom,NetBall.Tight)/NetBall.Wide,netted[i]); // Width of its splashes against a free school's.
+                float netted=caught.Share(i); // How far it has gone over into the net: 0 swims free, 1 is in it.
+                centre=System.Numerics.Vector3.Lerp(centre,new System.Numerics.Vector3(netMiddle.x,centre.Y,netMiddle.z),netted);
+                float squeeze=Mathf.Lerp(1,Mathf.Max(netRoom,NetBall.Tight)/NetBall.Wide,netted); // Width of its splashes against a free school's.
                 Vector3 sea=centre.U()+Vector3.up*ocean.DisplayHeight(centre);
                 root.position=sea;
                 float distance=(observer-sea).sqrMagnitude;
                 var kind=Banks.Kind(centre);
                 int look=kind==SalmonRun.Kind?Salmon:Look(kind==StockKind.Pollock); // What this school is.
                 int visible=distance>65*65 ? 0 : distance>36*36 ? FeedingMotion.Leaders:shoal.Count(i);
-                visible=Mathf.RoundToInt(visible*(1-netted[i]));
+                visible=Mathf.RoundToInt(visible*(1-netted));
                 for(int j=0;j<group.members.Length;j++)
                 {
                     var member=group.members[j];

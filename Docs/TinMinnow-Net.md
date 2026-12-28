@@ -64,6 +64,8 @@ Under that line, everyone aboard sees whether there are fish in the net:
 
 From the moment the marker is hooked, everyone sees the caught fish circling in the net, as many as the count above says and each at its own size. They swim in a wide ball while the net is open and in a tight one once the bottom is shut, and they come alongside with the net. The school is no longer drawn where it swam. Its splashes and gulls follow the net until that is empty, and then the fish that were not caught swim back to their place. This is only a picture: `NetHaul` decides what is caught.
 
+The ball is never smaller than `Tight`, so it sticks out a little when the bottom is shut and the net is a narrow bundle without an inside. An open ring narrower than about 1.2 m, or bent so far that its middle lies outside it, would show the same. None of 3,280 simulated shapes did, so the picture has no guard against that.
+
 | Value | Now | Meaning |
 | --- | --- | --- |
 | `Within` | | Kind and mark of each fish in the closed net. Guests get them as `Pocket`, `PocketHerring` and the marks |
@@ -71,9 +73,12 @@ From the moment the marker is hooked, everyone sees the caught fish circling in 
 | `Clear` | 0.8 | Share of the open water between the middle and the nearest netting that the ball fills |
 | `netMiddle`, `netRoom` | | Middle of the net in the world and radius of the ball on this screen, smoothed. The radius is 0 without fish |
 | `swum` | | Time the fish have circled, slower in a wide ball |
-| `NetReach` | 25 | A school this close to the middle of the net is the one in it, metres |
-| `netted` | | How far each drawn school has gone over into the net, 0 to 1. It starts again when another school takes its place on screen |
-| `swam` | | Where each drawn school really was in the last frame. A jump of more than 6 m means that another one took its place |
+| `NetSchool` (`caught`) | | Which drawn school is the one in the net: the nearest to its middle as the net closes. Schools that the net passes later stay free |
+| `Reach` | 17.5 | Farthest that this school's middle may be from the middle of the net at that moment, metres |
+| `Jump` | 6 | A school farther than this from where the caught one was in the last frame is another one, metres |
+| `slot`, `real` | | Its place among the drawn schools, or -1 for none, and where it really was in the last frame |
+| `share`, `netted` | | How far it has gone over into the net, 0 to 1 |
+| `full`, `trip` | | Whether the net held fish in the last frame, and the trip that frame was in. On a new trip, or for a player who just joined, the choice is made again |
 | `Schools` | | Fish in the ring by school, largest first. That is the order in which the net keeps them, and so the order they are drawn in |
 | `squeeze` | | Width of its splashes against a free school's. Its gulls rise as this falls, up to 3 m |
 
@@ -177,6 +182,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `HookSide` | 2.4 | How far to starboard of the roller the marker may be, metres. The winch practice allows none |
 | `HerdPace` | 0.5 | Speed at which the net drives a school toward the middle of the ring, metres per second. Salmon wait where they are instead |
 | `step` | | That move in one tick, metres. It also undoes the school's own swimming in that tick (`Velocity`), which can be as fast. It shifts the school's middle (`Center`) and the place it keeps to (`den`) alike, because most regions work out the first from the second |
+| `Astray` | 50 | Farthest that nets may drive a school off a course of its own in one day, metres. Only Bell Bank's schools have one, and its mackerel would otherwise end up on the reef |
 | `HerdReach` | 20 | Farthest a school's middle may be from the middle of the ring to be driven, metres |
 | `Netted` | | Fish the net has round it, at most `MostFish`. While the ring is open, those it would hold if the marker were hooked now |
 | `Rounding` | | The ring is open and at least `HookNet` of net is out, so the fish are counted and driven |
