@@ -27,7 +27,7 @@ A wall of thin mesh that stands on the bottom and fishes by itself. The crew set
 - **G puts fish back in the pen** and never loses any. Throwing them over the side is on X, and works only at the open ice chest when no box has room.
 - **Pull away with the engine** while the net comes in and it runs out again, until it comes off the hook. Fish that are already aboard stay.
 - **Too fast while setting** and the net holds the boat back. The panel says "Too fast for the net".
-- **A seal** comes to a net with two or more fish that lies alone. You see it swim there for 15 seconds. After 90 seconds it eats the first fish and leaves the head, then one more every 45 seconds. It leaves when the boat comes within 20 m.
+- **A seal** comes to a net with two or more fish that lies alone. You see its head and the top of its back there for 15 seconds, with small rings of foam round it. After 90 seconds it eats the first fish and leaves the head, then one more every 45 seconds. It leaves when the boat comes within 20 m.
 - **The net holds 16 fish.** After that it catches no more. Heads that a seal left count too.
 - **While you fish with a rod** the count, the markers and warnings such as the seal stay on the screen.
 - **Two rods** at the left rail are put away while the net is aboard. The other four work.
@@ -145,7 +145,7 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `gillGrounds`, `gillGroundsOf` | | Charted grounds of cod and pollock, and their region |
 | `idleGill` | | A stowed net to draw in port |
 
-`Runtime/GillView.cs` draws it. `Sight` = -6 m is how deep net and fish are drawn, `Across` and `Down` the diamonds in one piece of net, `hit` the time each marker last dipped, `home` the smoothed length that has come in, `shaken` the last pull at each fish, and `pile` the fish in the pen. `Runtime/StrandMesh.cs` holds the twine mesh, taken out of `NetRigView.cs` so both nets share it.
+`Runtime/GillView.cs` draws it. `Sight` = -6 m is how deep net and fish are drawn, `Across` and `Down` the diamonds in one piece of net, `hit` the time each marker last dipped, `home` the smoothed length that has come in, `shaken` the last pull at each fish, and `pile` the fish in the pen. For the seal, `spot` is the place of its belly, 0.47 m under the sea, `ahead` the way it swims, `neck` where the water goes round it, and `dark` the color of water that its body wears so that only the head stands out. `NettedFish.Splash` draws the rings of foam, and `drip` = false leaves out the drops. `Runtime/StrandMesh.cs` holds the twine mesh, taken out of `NetRigView.cs` so both nets share it.
 
 `Core/WellPile.cs`: `new WellPile(true)` is the pen. `Wide` 0.33 and `Long` 0.53 m are its inside half sizes, and `Half(kind)` is half the thickness of each fish.
 

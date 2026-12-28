@@ -101,8 +101,14 @@ namespace Minnow
                 boxes[i]=NetRigView.Group(root,"Gillnet box "+(i+1),Deck.Pad(5-i).U());
                 view.AddGear("FishBox",boxes[i],Vector3.zero);
             }
-            if(view.HasGear("HarbourSeal"))seal=view.AddGear("HarbourSeal",root,Vector3.zero);
-            water=new NettedFish(root,ship.fish.rods[0],paints,lit,3,surface);
+            if(view.HasGear("HarbourSeal"))
+            {
+                seal=view.AddGear("HarbourSeal",root,Vector3.zero);
+                // The sea is so clear that the body shows through it like a seal on a rock. In the color of dark water it reads as a shadow below the head.
+                var dark=new MaterialPropertyBlock();dark.SetColor("_BaseColor",new Color(.4f,.55f,.6f)); // Times the colors of the model.
+                foreach(var part in seal.GetComponentsInChildren<Renderer>(true))if(part.name!="Head")part.SetPropertyBlock(dark);
+            }
+            water=new NettedFish(root,ship.fish.rods[0],paints,lit,4,surface);
             motor=wheel.gameObject.AddComponent<AudioSource>();
             motor.spatialBlend=1;motor.minDistance=2;motor.maxDistance=30;motor.loop=true;motor.playOnAwake=false;motor.volume=0;
             motor.clip=Resources.Load<AudioClip>("DeckAudio/WinchRun");if(motor.clip)motor.Play();
@@ -267,13 +273,15 @@ namespace Minnow
             }
             if(!seal)return;
             seal.gameObject.SetActive(s.Seal && nodes>1);
-            if(!s.Seal || nodes<2)return;
-            // It swims to and fro over the middle of the net with its head and back out.
+            if(!s.Seal || nodes<2){water.Splash(3,default,99,0);return;}
+            // It swims to and fro over the middle of the net. Its head and the top of its back are out, and the body slopes down into the water.
             Vector3 a=s.Nodes[0].U(),b=s.Nodes[nodes-1].U();float where=.5f+.2f*Mathf.Sin(now*.23f);
-            Vector3 spot=Vector3.Lerp(a,b,where),ahead=(b-a)*(Mathf.Cos(now*.23f)>=0?1:-1);ahead.y=0;
-            spot.y=level(spot)-.28f+.1f*Mathf.Sin(now*1.1f);
+            Vector3 spot=Vector3.Lerp(a,b,where),ahead=(b-a)*(Mathf.Cos(now*.23f)>=0?1:-1);ahead.y=0;ahead.Normalize();
+            Vector3 neck=spot+ahead*.4f;neck.y=level(neck);                   // Where the water goes round its neck.
+            spot.y=neck.y-.47f+.04f*Mathf.Sin(now*1.1f);                      // The belly under its middle, metres below the sea.
             seal.position=spot;
-            if(ahead.sqrMagnitude>.01f)seal.rotation=Quaternion.LookRotation(ahead)*Quaternion.Euler(-14,0,0);
+            if(ahead!=Vector3.zero)seal.rotation=Quaternion.LookRotation(ahead)*Quaternion.Euler(-28,0,0); // Nose up, degrees.
+            water.Splash(3,neck+Y*.035f,Mathf.Repeat(now*.45f,1.15f),.2f,false); // A small ring of foam every two and a half seconds.
         }
         // The net between the boat and the bottom, as far as the water lets it show, with the fish that hang in it. guide: the roller, world metres.
         void Net(GillState s,int nodes,Vector3 guide,float now)

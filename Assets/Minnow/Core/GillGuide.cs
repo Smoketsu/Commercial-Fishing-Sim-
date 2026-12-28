@@ -173,6 +173,7 @@ namespace Minnow
                         break;
                     case GillStage.Running:
                         if(pick==null && s.Nodes.Length>GillRig.Panels/2){use=GillAct.Anchor;work="E  Drop the second anchor now";}
+                        else if(pick==null && tray==null)work="The net is running out"; // Or else the ballast, which is in reach here too, would offer its E.
                         break;
                     case GillStage.Fishing:
                         if(pick==null && s.Hookable(hull)>=0){use=GillAct.Hook;work="E  Hook the marker";}

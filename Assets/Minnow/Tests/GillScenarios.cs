@@ -277,6 +277,7 @@ namespace Minnow
                         Check(!words.Contains("G  ") || drop==GillAct.Drop,"G does nothing: "+words);
                         Check(!words.Contains("X  ") || cut==(words.Contains("back")?GillAct.Toss:GillAct.Unhook),"X does nothing: "+words);
                     }
+                    else Check(b.Rig.Stage!=GillStage.Running || !GillGear.AtRail(b.W.Crew[k].Pos) || b.W.Crew[k].Mode!=Mode.Deck,"nothing said at the hauler while the net runs out, so another prompt would show");
                     foreach(bool ground in new[]{true,false})
                     {
                         string step=GillGuide.Step(s,k,b.W.Pilot==(ulong)k+1,b.W.Pilot!=0,b.Hull,ground);
@@ -294,7 +295,7 @@ namespace Minnow
             b.Do(1,GillAct.Hook);
             b.Script=()=>{watching();b.Keys[1].Keys=Buttons.Reel;b.Do(1,GillAct.Pull);};
             b.Until(()=>b.Rig.Tally(Berth.Well)==GillRig.PenHolds && b.Rig.Jammed,9000,"a full pen");b.Run(20);b.Do(1,GillAct.Take);b.Run(20);b.W.Crew[1].Board(ChestFeet);b.Run(20);b.W.IceOpen=false;b.Run(20);
-            foreach(string w in new[]{"E  Throw the first marker","E  Hook the marker","E  Pull the fish free","The pen is full","E  Open ice chest"})Check(said.Any(x=>x.Contains(w)),"never said: "+w);
+            foreach(string w in new[]{"E  Throw the first marker","The net is running out","E  Hook the marker","E  Pull the fish free","The pen is full","E  Open ice chest"})Check(said.Any(x=>x.Contains(w)),"never said: "+w);
             Check(said.Count>14,said.Count+" different lines");
         }
         // Buying it, which kit goes out for which fish, saves, and the sale. All at prices the game had.

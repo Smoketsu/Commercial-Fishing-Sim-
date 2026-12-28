@@ -67,12 +67,13 @@ namespace Minnow
         // These models are about to be destroyed or replaced.
         public void Forget(IEnumerable<Transform> models)=>shining.ExceptWith(models);
         Vector3 Sea(Vector3 p){p.y=sea(p);return p;} // The surface at p.
-        // Splash of fish i. at: where it broke the surface, in the world. age: seconds ago. spread: see Swim. The gillnet's markers use it too.
-        public void Splash(int i,Vector3 at,float age,float spread)
+        // Splash of fish i. at: where it broke the surface, in the world. age: seconds ago. spread: see Swim. The gillnet's markers and seal use it too.
+        // drip: false leaves out the drops and draws only the rings of foam.
+        public void Splash(int i,Vector3 at,float age,float spread,bool drip=true)
         {
             for(int k=0;k<Rings;k++) // Each one starts later and stays smaller, so that together they look like broken water.
                 FishView.Effect(froth[i*Rings+k],at,Quaternion.Euler(0,57*i+80*k,0),new Disturbance(default,age-.1f*k,(.3f+.25f*spread)*(1-.2f*k)).Foam.U());
-            for(int k=0;k<Showers;k++) // Slower than round a rod's fish, because these fish are larger and farther off.
+            for(int k=0;drip && k<Showers;k++) // Slower than round a rod's fish, because these fish are larger and farther off.
                 FishView.Effect(drops[i*Showers+k],at,Quaternion.Euler(0,57*i+115*k,0),new Disturbance(default,age*(.62f-.12f*k),(.6f+.9f*spread)*(1-.25f*k)).Spray.U());
         }
     }
