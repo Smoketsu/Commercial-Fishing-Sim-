@@ -49,7 +49,6 @@ namespace Minnow
         List<int> missing;                                  // Numbers of its pieces this copy lacks, in the order they lie in the packs.
         Dictionary<string,(string path,long at)> here=new Dictionary<string,(string,long)>(); // Where this copy has each piece, by its hash.
         readonly Dictionary<string,long> got=new Dictionary<string,long>(); // Place in the parts file of each piece fetched.
-        readonly Dictionary<string,string> whole=new Dictionary<string,string>(); // Hash of each file of the new version as it was built, by its path.
         HashSet<string> mine;                               // Every file of the version this copy is.
         FileStream hold;                                    // The file "lock", kept open while this window updates, so another window of the game cannot.
 
@@ -365,7 +364,7 @@ namespace Minnow
             var bytes=new byte[UpdateList.Most];
             try
             {
-                using(var sha=SHA256.Create())foreach(var item in next.Files)using(var all=SHA256.Create()) // all: over the whole file, for the script.
+                using(var sha=SHA256.Create())foreach(var item in next.Files)
                 {
                     string path=Path.Combine(fresh,item.Path);
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -396,10 +395,9 @@ namespace Minnow
                                 if(!got.ContainsKey(hash))FetchTries(new List<int>{number},parts);
                                 if(!Take(parts,got[hash])){got.Clear();throw new InvalidDataException("A downloaded piece changed on the disk");}
                             }
-                            file.Write(bytes,0,p.Size);all.TransformBlock(bytes,0,p.Size,null,0);
+                            file.Write(bytes,0,p.Size);
                             Interlocked.Add(ref done,p.Size);
                         }
-                        all.TransformFinalBlock(bytes,0,0);whole[item.Path]=BitConverter.ToString(all.Hash).Replace("-","");
                         file.Flush(true);                   // On the disk itself, or a power cut soon after the swap could leave empty files.
                     }
                 }
@@ -423,7 +421,7 @@ namespace Minnow
             var folders=new HashSet<string>(StringComparer.OrdinalIgnoreCase); // Every folder of the new version.
             foreach(var item in next.Files)
             {
-                lines.Add($"file {item.Pieces.Sum(i=>(long)next.Pieces[i].Size)} {whole[item.Path]} {item.Path}");
+                lines.Add($"file {item.Pieces.Sum(i=>(long)next.Pieces[i].Size)} {Text(item.Hash)} {item.Path}");
                 for(int end=item.Path.LastIndexOf('/');end>0;end=item.Path.LastIndexOf('/',end-1))folders.Add(item.Path.Substring(0,end));
             }
             bool Theirs(string file)=>!mine.Contains(file); // The player's own.
@@ -463,7 +461,8 @@ namespace Minnow
             string text=string.Join("\n",lines);
             return text+"\nend "+Hash(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)))+"\n";
         }
-        static string Hash(Stream bytes){using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","");}
+        static string Hash(Stream bytes){using(var sha=SHA256.Create())return Text(sha.ComputeHash(bytes));}
+        static string Text(byte[] hash)=>BitConverter.ToString(hash).Replace("-",""); // As the script writes it.
         static bool Same(byte[] a,byte[] b){for(int i=0;i<32;i++)if(a[i]!=b[i])return false;return true;}
 
         // The contents behind an address, or null when there is nothing there.
@@ -510,7 +509,7 @@ namespace Minnow
                 {
                     string id=Guid.NewGuid().ToString("N");
                     WriteThrough(Path.Combine(work,"swap.ps1"),Swap);
-                    WriteThrough(Path.Combine(work,Repair),"@\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"%~dp0"+Work+"\\swap.ps1\" || pause\r\n"); // The window stays open when the script could not go on.
+                    WriteThrough(Path.Combine(work,Repair),"@\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"%~dp0"+Work+"\\swap.ps1\" || pause & exit\r\n"); // The window stays open when the script could not go on. All on one line, because the script deletes this file.
                     WriteThrough(draft,Plan(id));
                     Launch(work,id,$"-Game {game} -Patience {patience} -Cut {cut}");
                     now=Step.Leaving;                       // This window keeps its own lock until it closes.
@@ -518,7 +517,7 @@ namespace Minnow
                 catch(Exception e)
                 {
                     try{File.Delete(draft);}catch(Exception){} // A script that starts late finds nothing to do.
-                    Unlock();Fail("Windows did not let the update start. Download the whole game instead.",e);
+                    Unlock();Fail("The update did not start. Try again. If that does not help, download the whole game, into a new folder.",e);
                 }
             });
         }
@@ -542,7 +541,7 @@ namespace Minnow
                 }
         }
         // Works through the plan. It first checks that every file of the new version is there. Then the draft becomes the plan and the repair file goes beside
-        // the game, and both stay until everything is in place and its contents are checked, or everything is back. A file of the old version that is still there then goes. Each step looks at the disk to see whether it
+        // the game, and both stay until everything is in place and its contents are checked, or everything is back. Then it saves what is the player's, and both go. Each step looks at the disk to see whether it
         // is done: what lies in the game's folder is the new one once it is no longer in "new". So the script can be stopped anywhere and started again: it then goes forward from there. It holds the lock "swap" all the time.
         // It must understand the plans of every version before it, see Plan.
         const string Swap=@"param([int]$Game,[string]$Id,[int]$Patience=60,[int]$Cut)
@@ -610,6 +609,7 @@ function Clear-Empty($path)
     try{if([IO.Directory]::Exists(""$root/$path"") -and ![IO.Directory]::GetFiles(""$root/$path"",'*','AllDirectories').Length){[IO.Directory]::Delete(""$root/$path"",$true)}}
     catch{}
 }
+function Get-FileText($path){$stream=[IO.File]::OpenRead($path);try{Get-Hash $stream}finally{$stream.Dispose()}}
 function Test-Files($place,$list,$full)
 {
     foreach($file in $list)
@@ -620,17 +620,34 @@ function Test-Files($place,$list,$full)
         if(!$same){throw ""$($file[2]) has changed""}
     }
 }
+function Test-Link($path){[IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint}
 function Get-Rest($folder)
 {
-    if(![IO.Directory]::Exists($folder)){return} # Somebody deleted it, so there is nothing left to save.
+    # Somebody deleted it, or put a link in its place that leads to other files. Either way nothing here is left to save.
+    if(![IO.Directory]::Exists($folder) -or (Test-Link $folder)){return}
     [IO.Directory]::GetFiles($folder)
-    foreach($inside in [IO.Directory]::GetDirectories($folder)){if([IO.File]::GetAttributes($inside) -band [IO.FileAttributes]::ReparsePoint){$inside}else{Get-Rest $inside}}
+    foreach($inside in [IO.Directory]::GetDirectories($folder)){if(Test-Link $inside){$inside}else{Get-Rest $inside}}
 }
 function Save-Rest($place,$list)
 {
     $names=@($list|ForEach-Object{$_[2]})
     $spare='Your files' # A new folder each time, so that nothing can be in the way.
     for($n=2;Test-Any $spare;$n++){$spare=""Your files $n""}
+    if($place -eq 'old')
+    {
+        # A file of the old version can still lie in the game's folder. It goes, but something else in its place is the player's.
+        $new=@($files|ForEach-Object{$_[2]})
+        foreach($file in $was)
+        {
+            $path=$file[2]
+            if($new -contains $path -or ![IO.File]::Exists(""$root/$path"")){continue}
+            $same=(New-Object IO.FileInfo ""$root/$path"").Length -eq $file[0]
+            if($same -and $file[1] -ne '-'){$same=(Get-FileText ""$root/$path"") -eq $file[1]}
+            elseif($same -and [IO.File]::Exists(""$work/old/$path"")){$same=(Get-FileText ""$root/$path"") -eq (Get-FileText ""$work/old/$path"")}
+            if(!$same){Move-Soon $path ""$spare/$path""}
+            else{try{[IO.File]::Delete(""$root/$path"")}catch{Write-Host ""Could not delete $path, which is no longer needed.""}}
+        }
+    }
     foreach($path in @(Get-Rest ""$work/$place""))
     {
         $path=$path.Substring(""$work/$place/"".Length).Replace('\','/')
@@ -643,7 +660,16 @@ function Stop-Here
     [void](New-Object -ComObject WScript.Shell).Popup(""The update could not finish, because some files are in use or missing. Restart the PC, then open '$repair' in the folder of the game. If that does not help, download the whole game again, into a new folder."",$Patience*10,'Minnow',48)
     exit
 }
-$why=''
+# From here on only the player's files are left to save. That is noted on the disk itself, so a script that goes on after a stop neither checks
+# nor undoes anything again: some of those files have moved by then. place: the folder they are in, old after a swap and new after an undo.
+function Set-Rest($place)
+{
+    $script:rest=$place
+    $note=[IO.File]::Create(""$work/rest"")
+    try{$note.Write([Text.Encoding]::ASCII.GetBytes($place),0,3);$note.Flush($true)}finally{$note.Dispose()}
+}
+$rest=if($again -and [IO.File]::Exists(""$work/rest"")){[IO.File]::ReadAllText(""$work/rest"")}else{''}
+if(@('old','new') -notcontains $rest){
 try
 {
     if(!$again)
@@ -651,6 +677,7 @@ try
         Test-Files ""$work/new"" $files
         if([IO.Directory]::GetFiles(""$work/new"",'*','AllDirectories').Length -ne $files.Count){throw 'There are other files in the new version'}
         if([IO.File]::Exists(""$root/$repair"")){[IO.File]::Delete(""$root/$repair"")}
+        [IO.File]::Delete(""$work/rest"")
         [IO.File]::Move(""$work/$repair"",""$root/$repair"")
         [IO.File]::Move(""$work/draft"",""$work/plan"")
     }
@@ -667,9 +694,8 @@ try
     }
     if($script:moves+1 -eq $Cut){exit}
     Test-Files $root $files $true
-    $names=@($files|ForEach-Object{$_[2]})
-    foreach($file in $was){if($names -notcontains $file[2]){try{[IO.File]::Delete(""$root/$($file[2])"")}catch{Write-Host ""Could not delete $($file[2]), which is no longer needed.""}}}
     [IO.File]::Delete(""$work/undone"")
+    Set-Rest 'old'
 }
 catch
 {
@@ -693,11 +719,13 @@ catch
             Test-Files $root $was $true
         }
         [IO.File]::WriteAllText(""$work/undone"",$why)
+        Set-Rest 'new'
     }
     catch{Stop-Here}
 }
+}
 # Whatever is left over and in no list is the player's, also when it came after the plan was made.
-if([IO.File]::Exists(""$work/plan"")){try{if($why){Save-Rest 'new' $files}else{Save-Rest 'old' $was}}catch{Stop-Here}}
+if([IO.File]::Exists(""$work/plan"")){try{if($rest -eq 'new'){Save-Rest 'new' $files}else{Save-Rest 'old' $was}}catch{Stop-Here}}
 [IO.File]::Delete(""$work/plan"")
 [IO.File]::Delete(""$root/$repair"")
 $lock.Dispose()

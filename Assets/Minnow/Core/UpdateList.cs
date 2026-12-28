@@ -15,8 +15,8 @@ namespace Minnow
     {
         /// <summary>One piece of a file. Hash: its SHA-256. Size: bytes in the file. Pack: which pack holds it. At, Packed: its place and length there.</summary>
         public struct Piece { public byte[] Hash; public int Size,Pack,Packed; public long At; }
-        /// <summary>One file. Path: from the game's folder, with forward slashes. Pieces: numbers into the list's pieces, in order.</summary>
-        public sealed class Item { public string Path; public int[] Pieces; }
+        /// <summary>One file. Path: from the game's folder, with forward slashes. Hash: its SHA-256. Pieces: numbers into the list's pieces, in order.</summary>
+        public sealed class Item { public string Path; public byte[] Hash; public int[] Pieces; }
 
         public const string Name="Minnow.update";           // The list's own file name in every release.
         const string Mark="MinnowUpdate1";                  // First words of the contents. Another number means another layout.
@@ -61,7 +61,7 @@ namespace Minnow
                 w.Write(Packs.Count);foreach(string pack in Packs)w.Write(pack);
                 w.Write(Pieces.Count);foreach(var p in Pieces){w.Write(p.Hash);w.Write(p.Size);w.Write(p.Pack);w.Write(p.Packed);w.Write(p.At);}
                 w.Write(Files.Count);
-                foreach(var file in Files){w.Write(file.Path);w.Write(file.Pieces.Length);foreach(int piece in file.Pieces)w.Write(piece);}
+                foreach(var file in Files){w.Write(file.Path);w.Write(file.Hash);w.Write(file.Pieces.Length);foreach(int piece in file.Pieces)w.Write(piece);}
             }
             byte[] body=packed.ToArray(),signature;          // body: the contents, packed.
             using(var rsa=RSA.Create()){rsa.FromXmlString(key);signature=rsa.SignData(body,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);}
@@ -100,7 +100,7 @@ namespace Minnow
                 }
                 for(int n=r.ReadInt32();n>0;n--)
                 {
-                    var item=new Item{Path=Safe(r.ReadString()),Pieces=new int[r.ReadInt32()]};
+                    var item=new Item{Path=Safe(r.ReadString()),Hash=r.ReadBytes(32),Pieces=new int[r.ReadInt32()]};
                     for(int i=0;i<item.Pieces.Length;i++)
                         if((item.Pieces[i]=r.ReadInt32())<0 || item.Pieces[i]>=list.Pieces.Count)throw new InvalidDataException("The update list names a piece it lacks");
                     list.Files.Add(item);
@@ -189,7 +189,8 @@ namespace Minnow
             {
                 using(var sha=SHA256.Create())foreach(string path in paths)
                 {
-                    var pieces=new List<int>();
+                    var pieces=new List<int>();byte[] whole; // The file's own hash.
+                    using(var file=File.OpenRead(Path.Combine(build,path)))whole=sha.ComputeHash(file);
                     using(var file=File.OpenRead(Path.Combine(build,path)))foreach(var part in Cut(file))
                     {
                         byte[] hash=sha.ComputeHash(part.Array,part.Offset,part.Count);
@@ -210,7 +211,7 @@ namespace Minnow
                         }
                         pieces.Add(number);
                     }
-                    list.Files.Add(new Item{Path=path,Pieces=pieces.ToArray()});
+                    list.Files.Add(new Item{Path=path,Hash=whole,Pieces=pieces.ToArray()});
                 }
             }
             finally{pack?.Dispose();}

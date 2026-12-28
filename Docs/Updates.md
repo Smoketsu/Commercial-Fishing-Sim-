@@ -2,7 +2,7 @@
 
 The game looks for a newer version when it opens. If there is one, a box on the main menu offers it. The player presses **Download**, can play meanwhile, and then presses **Restart to update**. Only the parts of the game that changed are downloaded.
 
-**Status:** tested outside Unity, with the game's own code against a small web server and on real files of older builds. The box has not been seen in Unity, and no version has been published yet. See [Check in Unity](#check-in-unity).
+**Status:** tried on 28 December 2026 with two throwaway builds on one PC, served from that PC. Seven updates, five of them disturbed on purpose, all ended in a complete game. No version has been published yet, and a download from GitHub by the game has not been tried. See [Check in Unity](#check-in-unity).
 
 Only a build made with a version number updates itself. Every other build, such as one for tests, never looks and never shows the box.
 
@@ -78,9 +78,24 @@ The test release build packs its data (LZ4HC), which makes the folder smaller an
 | 0.9.8 test 1 | 0.9.8 test 2 | 351 MB | 7 MB | 66 MB |
 | 0.9.8 test 2 | 0.9.10 test 1 | 350 MB | 28 MB | 76 MB |
 
-The packed column comes from an imitation of Unity's packing, not from Unity. The game is about nine times larger now, 3.2 GB unpacked, and its updates have not been measured yet.
+The packed column comes from an imitation of Unity's packing, not from Unity.
+
+The game is about nine times larger now. Measured with two real builds on 28 December 2026, before and after the changes of version 37:
+
+| | Size or time |
+| --- | --- |
+| Game on the disk | 3.2 GB |
+| First version to publish | 1,636 MB |
+| Next version to publish | 15 MB |
+| What a player downloads for it | 13 MB |
+| Preparing it, while the player can go on playing | 87 to 100 s |
+| From **Restart to update** to the new menu | about 12 s |
+
+Preparing takes long because all 3.2 GB are put together and checked. Since then each file is only read for one fingerprint instead of two, which should save about half. That has not been measured on the PC again.
 
 ## Check in Unity
+
+The try on 28 December 2026 covered points 1, 3, 4, 6, 8 and 9, and most of 5. Still open: points 2 and 7, a click by mouse, playing during a download, and a real download from GitHub.
 
 Nothing here needs a published version except points 5 to 9.
 
@@ -99,6 +114,7 @@ Nothing here needs a published version except points 5 to 9.
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `UpdateList` | `Core/UpdateList.cs` | The signed list. `Version`, `Notes`, `Packs`, `Pieces` and `Files` are its contents |
+| `Item` | same | A file: `Path`, `Hash` of the whole file, and the numbers of its `Pieces` |
 | `Piece` | same | `Hash`: fingerprint. `Size`: bytes in the file. `Pack`, `At`, `Packed`: which pack it is in, where, and how long there |
 | `Least`, `Most`, `EdgeBits` | same | Smallest and largest piece, 16 and 256 KB, and how often a cut comes: every 2^16 bytes on average after the smallest size. Changing them makes the next update as large as the game |
 | `Scramble` | same | The fixed random numbers that decide where cuts fall. The same warning holds |
@@ -116,11 +132,12 @@ Nothing here needs a published version except points 5 to 9.
 | `Tidy`, `Remove`, `Walk` | same | Clear away the last update when the game starts, delete a folder without following links, and list its files |
 | `Mark`, `Owned`, `Link`, `Stays` | same | The file `About this folder.txt`, whether the work folder has it, whether a path is a link, and which files in the work folder are never deleted |
 | `Largest` | same | Longest list the game downloads, 64 MB |
-| `Hash` | same | The fingerprint of a stream, as text |
-| `whole` | same | The fingerprint of each whole file of the new version, taken while it is built. The script compares with it |
+| `Hash`, `Text` | same | The fingerprint of a stream, and any fingerprint as text |
 | `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `file`, `was`: length, fingerprint and path of a new and of an old file. `aside`, `in`, `keep`: moves from one place to another, for the old version, the new one and a player's files. `end`: the last line, with the fingerprint of all lines above it, so a damaged plan is refused |
 | `Was`, `Theirs`, `Taken` | in `Plan` | Notes a file of the old version, whether a file is the player's, and whether the new version needs its place |
 | `Get-Rest`, `Save-Rest`, `$spare` | in `Swap` | List the files in a folder without following links, and move those that are in no list to `$spare`: `Your files`, or the first such name that is free |
+| `Set-Rest`, `$rest` | in `Swap` | Notes in the file `rest` that the swap or the undo is finished and checked. From then on only the player's files are saved: from `old` after a swap, from `new` after an undo |
+| `Test-Link`, `Get-FileText` | in `Swap` | Whether a path is a link, and the fingerprint of a file |
 | `Stop-Here`, `$why` | in `Swap` | Tells the player that the swap could not finish and keeps the plan. Why it had to be undone, or empty |
 | `Launch`, `Running` | same | Starts the script and waits until `Running` finds its answer in the file `started` |
 | `WriteThrough` | same | Writes a file and waits until it is on the disk itself |
