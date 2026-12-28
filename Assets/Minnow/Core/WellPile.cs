@@ -45,6 +45,7 @@ namespace Minnow
             public Q Turn;                  // How the fish is turned: nose to +X and back to +Y before it.
             internal V WasNose,WasTail;     // The same one step ago.
             internal float Thin,Tall,Rod;   // Half its thickness, half its height from back to belly, and the length of the rod, metres.
+            internal float Back,Belly,Fork; // From its middle line to the tip of the fins on its back, of those below, and of its tail, metres.
             internal float Age;             // Seconds since it left the scoop.
             public V Middle=>(Nose+Tail)/2;
             internal bool Out=>Max(Nose.Y,Tail.Y)>Rim; // It sticks out at the top.
@@ -84,6 +85,8 @@ namespace Minnow
                     // The models' own thickness, as in NetCatchView.Put.
                     Thin=(now[k].Kind==MarketFish.Herring?.013f:now[k].Kind==MarketFish.Salmon?.045f:.0235f)*now[k].Mark.Scale};
                 f.Rod=length-2*f.Thin;
+                // Measured from the models. The fins of the smaller fish hardly stand out.
+                f.Back=f.Kind==MarketFish.Salmon?length*.192f:f.Tall;f.Belly=f.Kind==MarketFish.Salmon?length*.133f:f.Tall;f.Fork=f.Kind==MarketFish.Salmon?length*.117f:f.Tall;
                 int n=0;while(n<from.Count && (used[n] || from[n].Kind!=f.Kind || from[n].Mark.Size!=f.Mark.Size))n++; // Its place in from.
                 V middle,way;               // Its middle, and the direction of its nose.
                 if(n<from.Count){used[n]=fell=true;middle=Hang(sway)+from[n].Middle;f.Turn=from[n].Turn;way=V.Transform(V.UnitX,f.Turn);}
@@ -126,7 +129,14 @@ namespace Minnow
                     V rod=f.Nose-f.Tail;float length=rod.Length();
                     rod*=length<1e-5f?0:.5f*(f.Rod/length-1);
                     f.Nose+=rod;f.Tail-=rod;
-                    foreach(var p in plates){Keep(p,ref f.Nose,f.WasNose,f.Thin,f.Out);Keep(p,ref f.Tail,f.WasTail,f.Thin,f.Out);}
+                    foreach(var p in plates)
+                    {
+                        Keep(p,ref f.Nose,f.WasNose,f.Thin,f.Out);
+                        float past=f.Thin*Max(0,V.Dot(f.Nose-f.Tail,p.Out)/f.Rod); // How far the tail fin reaches past the end of the rod, toward the plate.
+                        Keep(p,ref f.Tail,f.WasTail,Room(f,p.Out,f.Fork,f.Fork)+past,f.Out);
+                        float into=p.Off+Room(f,p.Out,f.Back,f.Belly)-V.Dot(f.Middle,p.Out); // How deep the fins in the middle are in the plate.
+                        if(into>0 && f.Middle.Y<Rim){f.Nose+=p.Out*into;f.Tail+=p.Out*into;}
+                    }
                     if(f.Age<Falls || !f.Out)continue;
                     if(f.Nose.Y>f.Tail.Y)Tip(ref f.Nose,ref f.Tail);else Tip(ref f.Tail,ref f.Nose);
                 }
@@ -155,10 +165,18 @@ namespace Minnow
             high.Y-=step;
             if(far>step)low+=way*(step/far);
         }
-        // Holds one end on the inside of a plate, and lets it rub there. loose: the fish sticks out. There is nothing up there to lean on, so it slips.
-        static void Keep(in Plate plate,ref V p,V was,float thin,bool loose)
+        // How far the rod of a fish must stay off a plate so that no part of the fish shows through it, metres: its thickness while it lies flat on the plate, more
+        // while it turns its back or its belly to it. face: direction from the plate to the fish. back, belly: how far it reaches from its middle line there, metres.
+        static float Room(in Fish f,V face,float back,float belly)
         {
-            float into=plate.Off+thin-V.Dot(p,plate.Out); // How deep it is in the plate, metres.
+            float side=f.Thin*V.Dot(V.Transform(V.UnitZ,f.Turn),face),high=V.Dot(V.Transform(V.UnitY,f.Turn),face);
+            high*=high<0?back:belly;        // Its back is toward the plate, or its belly.
+            return Sqrt(side*side+high*high);
+        }
+        // Holds one end on the inside of a plate, and lets it rub there. room: how far off it stays, metres. loose: the fish sticks out. There is nothing up there to lean on, so it slips.
+        static void Keep(in Plate plate,ref V p,V was,float room,bool loose)
+        {
+            float into=plate.Off+room-V.Dot(p,plate.Out); // How deep it is in the plate, metres.
             if(into<=0)return;
             if(p.Y>Rim)into=Min(into,.004f);// A fish that hung a little to one side is led in.
             p+=plate.Out*into;

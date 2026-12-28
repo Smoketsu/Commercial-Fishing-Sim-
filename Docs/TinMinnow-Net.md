@@ -76,6 +76,7 @@ The ball is never smaller than `Tight`, so it sticks out a little when the botto
 | `Leap` | | How high a fish is above the water (up to 1.04 m in an open net, 0.44 m alongside), how far its nose points up, and the seconds since it last broke the surface |
 | `Open` (`open`, `spread`) | 0 to 1 | How open the net is round the fish: 0 alongside, 1 in the widest ball |
 | `grow` | 1.25 to 2.3 | How many times larger than life the fish in the net are drawn, by `Open`. Salmon 1.1 to 1.6 |
+| `NettedFish` | | Moves the fish in the net and makes their splashes, also for the Blue Heron's nets. `Swim` places one fish, `Rest` clears the splashes of the others, `Shine` puts the silver on. The next four rows are in it |
 | `froth`, `Rings` | 4 a splash | Broken white rings that spread from where a fish last broke the surface. Copies of the ones round a hooked fish (`Disturbance`), always glowing a little, so they show at night |
 | `drops`, `Showers` | 2 a splash | Clouds of small drops over it, copied and glowing in the same way |
 | `broke`, `since`, `Never` | | Where each fish last broke the surface, and the seconds since then. The white water stays there while the net moves on. `Never` (99) means it has not yet |
@@ -115,6 +116,9 @@ When the scoop is tipped, its fish fall out of the bottom from where they hung. 
 | `plates` | | The insides of the well: floor, its curl at the back, and four walls |
 | `Nose`, `Tail`, `WasNose`, `WasTail` | | Ends of a fish now and one step ago, deck metres |
 | `Turn` | | How the fish is turned: nose to +X and back to +Y before it |
+| `Back`, `Belly`, `Fork` | .192, .133, .117 | How far a salmon reaches from its middle line to the tips of the fins on its back, of those below, and of its tail, as shares of its length. For the smaller fish all three are `Tall` |
+| `Room(fish,face,back,belly)` | | How far a fish stays off a wall that lies in this direction, so that nothing of it shows through: `Thin` while its side is to the wall, more while its back or belly is |
+| `past` | | How far the tail fin reaches past the end of the rod, toward the wall |
 | `Thin`, `Tall`, `Rod` | | Half its thickness, half its height from back to belly, and its length without the rounded ends, metres |
 | `Age`, `Out` | | Seconds since a fish left the scoop, and whether it sticks out at the top |
 | `still`, `awake`, `late`, `down` | | Seconds that nothing moved, seconds since the pile was last disturbed, time not stepped yet, and direction of gravity when the pile last moved |
@@ -204,6 +208,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `Core/NetDrill.cs` | Scripted skipper (`Return`) and deckhand (`NetCrew`) for tests |
 | `Runtime/SeaTrial.NetHaul.cs` | Keys, messages, weights, readout and sound |
 | `Runtime/NetCatchView.cs` | Fish, scoop and boxes |
+| `Runtime/NettedFish.cs` | How the fish in a net swim, leap and splash |
 | `Runtime/SeaTrial.NetDrill.cs` | Two-window drill. Development builds only |
 | `Tests/NetHaulScenarios.cs`, `PlayTests/NetHaulSmoke.cs` | Tests outside and inside Unity |
 
@@ -221,7 +226,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `PurseSeconds` | 8 | Time to shut the bottom under a light load |
 | `HookNear`, `HookPace`, `HookNet` | 14 m, 3.09 m/s, 33 m | Hooking the marker: distance, speed (6 knots), and net that must be out. The winch practice keeps 3.5, 1.2 and 77 m |
 | `HookSide` | 2.4 | How far to starboard of the roller the marker may be, metres. The winch practice allows none |
-| `HerdPace` | 0.5 | Speed at which the net drives a school toward the middle of the ring, metres per second. Salmon wait where they are instead. A school in the ring does not hear the engine (`Alarm` stays 0) until the bottom is shut, so a skipper who hurries back to the marker no longer scares it out |
+| `HerdPace` | 0.5 | Speed at which the net drives a school toward the middle of the ring, metres per second. Salmon go no more than 20 m off their way (`SalmonRun.Aside`). A school in the ring does not hear the engine (`Alarm` stays 0) until the bottom is shut, so a skipper who hurries back to the marker no longer scares it out |
 | `step` | | That move in one tick, metres. It also undoes the school's own swimming in that tick (`Velocity`), which can be as fast. It shifts the school's middle (`Center`) and the place it keeps to (`den`) alike, because most regions work out the first from the second |
 | `least` | 0 or -0.009 | Fastest that a school's `feedingLevel` may fall in a tick, in `Population.Advance`. Herring feed at the surface in turns and then go down to 8 m, under the net. In a ring that closes round them they stay up (0) |
 | `Astray` | 50 | Farthest that nets may drive a school off a course of its own in one day, metres. Only Bell Bank's schools have one, and its mackerel would otherwise end up on the reef |

@@ -182,6 +182,7 @@ namespace Minnow.Heron
         }
         public System.Func<Vector3,float> SeaLevel; // Height of the drawn sea at a world point. Null in the practice scene.
         public System.Func<string,Transform,Vector3,float,Transform> AddGear; // Copies a detailed model, see ShipView. Null in the practice scene.
+        public FishView.Rig Rod; // A rod of the main game, whose splashes the fish in the nets copy. Null in the practice scene.
         public FishSights Fish; // Where the fish it draws are listed. Null in the practice scene.
         TrawlView trawl;                      // Built when a boat with a trawl is first drawn. The practice scene has none.
         PoleView poles;                       // The poles and the bait well. Built when they are first drawn, in Noio Bay.
@@ -261,7 +262,7 @@ namespace Minnow.Heron
             Power(w.Power);
             Gear(w);Cargo(w);
             if(w.Trawl!=null){
-                trawl??=new TrawlView(deck,paint,AddGear,Fish);
+                trawl??=new TrawlView(deck,paint,AddGear,Fish,Rod,SeaLevel);
                 trawl.Show(w,me,yaw,pitch,SeaLevel);
             }
             if(w.Poles!=null){

@@ -265,6 +265,15 @@ namespace Minnow
             float u=t/Air;                  // Share of the leap that is done.
             return (-.01f+4*(.45f+.6f*open)*u*(1-u),55-110*u,t);
         }
+        /// <summary>A fish that drops out of a net onto deck or a table: how far it still is above where it comes to rest, metres, and how far it still has to turn over, degrees. age: seconds since it fell.</summary>
+        public static (float Up,float Turn) Drop(float age)
+        {
+            const float high=.6f,land=.35f,hop=.9f; // Metres it falls, the seconds that takes, and the speed at which it bounces, metres a second.
+            if(age<0)return (high,270);
+            if(age<land)return (high*(1-age*age/(land*land)),270*(1-age/land));
+            float t=age-land,up=MathF.Max(0,hop*t-4.905f*t*t); // One small bounce.
+            return (up,up*300);
+        }
         /// <summary>Place of fish i from the middle of the net, level, metres. turn: its way round the ball, degrees. room: see Room.</summary>
         public static V Place(int i,float turn,float room)
         {
