@@ -23,7 +23,7 @@ namespace Minnow
             {
                 // An update is moving this game's files, or a power cut stopped one that now goes on. Its script opens the game when it is done.
                 string folder=System.IO.Path.GetDirectoryName(Application.dataPath); // Where Minnow.exe is.
-                if(Updater.Swapping(folder) || Updater.Resume(folder,System.Diagnostics.Process.GetCurrentProcess().Id)){picked=loading=true;Application.Quit();return;}
+                if(Updater.Swapping(folder) || Updater.ReadStamp(Application.dataPath,out _,out _) && Updater.Resume(folder,System.Diagnostics.Process.GetCurrentProcess().Id)){picked=loading=true;Application.Quit();return;}
             }
             // "-trial 3" or "-trial Blue Heron" skips the menu, for scripted launchers and tests.
             var args=System.Environment.GetCommandLineArgs();

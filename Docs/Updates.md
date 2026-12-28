@@ -45,14 +45,21 @@ The first version has to go to everyone as a zip, because older games have no up
 2. The list, `Minnow.update`, names every file and its pieces, with a fingerprint (SHA-256) of each. It is signed with the private key. The game knows the public key and refuses a list that anyone else signed or that was changed.
 3. The game compares that list with the one of its own version and downloads the pieces it lacks. A download that breaks is tried three times.
 4. It builds the whole new version in `MinnowUpdate`, beside `Minnow.exe`. Every piece is checked against the list, the ones copied from this PC as well, so a damaged file is mended on the way.
-5. When the player restarts, the game reads the whole new version once more and stops if anything was added, removed or changed since. Then it writes a plan of every move, and a small PowerShell script waits until the game has closed.
-6. The script checks the number and sizes of the files, and works through the plan: old folders into `MinnowUpdate\old`, new ones in. Files of the old version that the new one no longer has go too. If a file is in use it puts everything back. Then it starts the game.
+5. When the player restarts, the game writes a plan of every move, with the fingerprint of every file, and starts a small PowerShell script. Its window stays open until it is done, so the player sees that something happens.
+6. Once the game has closed, the script reads the whole new version and compares every file with the plan. If one is missing or changed, for example because a virus scanner took it, nothing is moved. Then it works through the plan: old folders into `MinnowUpdate\old`, new ones in. Files of the old version that the new one no longer has go too. At the end it checks that every file is in place. If something fails on the way, it puts everything back. Then it starts the game.
 7. A game opened during the swap closes again at once, because it would hold on to files that have to move.
 8. The old version is deleted when the new one has started.
 
-Saves are elsewhere on the PC and are not touched. Files a player added to the game's folder stay, also inside `Minnow_Data`. If the published list of the player's version cannot be read, files that the new version dropped stay as well, because nobody can tell them from the player's.
+Saves are elsewhere on the PC and are not touched. Files a player added to the game's folder stay, also inside `Minnow_Data`. If the new version needs the place of one, it goes to a folder named `Your files`. If the published list of the player's version cannot be read, files that the new version dropped stay as well, because nobody can tell them from the player's.
 
 **If the power fails during the swap:** the plan is still on the disk, and each step can be seen there as done or not. If the game still starts, it goes on with the swap by itself. If not, open **Repair Minnow.cmd** beside `Minnow.exe`. It is only there while a swap is open.
+
+**If that does not work either**, for example because the PC does not allow PowerShell, put the old version back by hand:
+
+1. Close the game. Make a new folder somewhere else, for example on the desktop.
+2. Look at what is in `MinnowUpdate\old`. Move everything with the same names from the game's folder into the new folder.
+3. Move everything from `MinnowUpdate\old` into the game's folder, and start the game.
+4. If it runs, delete `MinnowUpdate` and `Repair Minnow.cmd`. Files of your own that are missing are in the new folder or in `Your files`. Copy them back before you delete the new folder.
 
 The updater only deletes things in a `MinnowUpdate` folder it made itself, which it knows by the file `About this folder.txt`. It refuses one that is a link to another place.
 
@@ -71,7 +78,7 @@ The packed column comes from an imitation of Unity's packing, not from Unity. Th
 
 ## Check in Unity
 
-Nothing here needs a published version except points 5 to 8.
+Nothing here needs a published version except points 5 to 9.
 
 1. It compiles, and the Edit Mode tests `UpdatePieces`, `UpdateSignature`, `UpdateTrip` and `UpdateSwap` pass.
 2. An ordinary release build shows no version on the main menu and has no `Minnow_Data/Update.txt`.
@@ -81,6 +88,7 @@ Nothing here needs a published version except points 5 to 8.
 6. The same with a second window of the game open: after about 30 seconds the old version comes back and says why.
 7. Press **Restart to update** and open the game by hand right after it closes. That window must close by itself, and the new version opens.
 8. Put a file of your own into `Minnow_Data` before an update. It must still be there after it.
+9. In a copy of the game, delete `MinnowUpdate\new\Minnow.exe` right after pressing **Restart to update**. The old version must open again and say that nothing was changed.
 
 ## Names in the code
 
@@ -104,8 +112,9 @@ Nothing here needs a published version except points 5 to 8.
 | `Tidy`, `Remove`, `Walk` | same | Clear away the last update when the game starts, delete a folder without following links, and list its files |
 | `Mark`, `Owned`, `Link`, `Stays` | same | The file `About this folder.txt`, whether the work folder has it, whether a path is a link, and which files in the work folder are never deleted |
 | `Largest` | same | Longest list the game downloads, 64 MB |
-| `Check` | same | Reads the whole new version again before the swap |
-| `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `size`: a file and its length. `aside`: from the game to `old`. `in`: from `new` to the game. `keep`: a player's file goes back into the game |
+| `whole` | same | The fingerprint of each whole file of the new version, taken while it is built. The script compares with it |
+| `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `file`: length, fingerprint and path of a new file. `aside`, `in`, `keep`: moves from one place to another, for the old version, the new one and a player's files |
+| `Theirs`, `Taken`, `spare` | in `Plan` | Whether a file is the player's, whether the new version needs its place, and the folder it then goes to: `Your files` |
 | `Launch`, `running` | same | Starts the script and waits until `running` says that it is at work |
 | `WriteThrough` | same | Writes a file and waits until it is on the disk itself |
 | `Swapping`, `Held` | same | True while a script is moving this game's files. `TrialMenu` then closes the game |
@@ -116,7 +125,8 @@ Nothing here needs a published version except points 5 to 8.
 | `started`, `undone` | same | The script's answer with the plan's id, and why it put everything back |
 | `Stamp`, `ReadStamp` | `Core/Updater.cs` | Write and read `Minnow_Data/Update.txt`: the version in the first line, the public key after it |
 | `Swap` | same | The PowerShell script. `Game`: the process to wait for. `Id`: the plan's id. `Patience`: how often it tries to move a file in use, every half second. `Cut`: only for tests, the move before which it stops |
-| `$again` in `Swap` | same | True when it goes on with a plan that was already begun |
+| `$again`, `$files`, `$steps`, `$asides` | in `Swap` | True when it goes on with a plan that was already begun. The new files, the moves, and where each part of the old version went |
+| `Test-Files`, `Move-Soon`, `Clear-Empty` | in `Swap` | Compare the files with the plan (`$full`: by fingerprint, not only by length), move something and try again while it is in use, and delete a folder without files |
 | `IsSecret` | `Core/UpdateList.cs` | Whether a text holds a private key |
 | `NewKey`, `PublicHalf`, `bits` | `Core/UpdateList.cs` | Make a key and take its public half. Both stop when the key has fewer than 3072 bits |
 | `UpdateLeaving`, `Restarting` | `Runtime/SeaTrial.Update.cs` | True when the game must close, and from the press on Restart until then |
@@ -128,4 +138,4 @@ Nothing here needs a published version except points 5 to 8.
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks -- only Update` runs all four. `UpdateSwap` runs the real script and needs Windows. Elsewhere it does nothing. It stops the script before every single move, as a power cut would, and checks that the swap is then finished without a file lost.
+`dotnet run -c Release --project Tools/Checks -- only Update` runs all four. `UpdateSwap` runs the real script and needs Windows. Elsewhere it does nothing. It stops the script before every single move, as a power cut would, and checks that the swap is then finished without a file lost. It also takes files away and changes them, and checks that the old version is back.

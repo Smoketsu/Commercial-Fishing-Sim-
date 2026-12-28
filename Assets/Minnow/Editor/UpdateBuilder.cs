@@ -25,7 +25,8 @@ namespace Minnow.Editor
         {
             if(File.Exists(KeyFile))throw new InvalidOperationException("There is a key already: "+KeyFile+". Games signed with it accept no other.");
             Directory.CreateDirectory(Path.GetDirectoryName(KeyFile));
-            using(var file=new StreamWriter(new FileStream(KeyFile,FileMode.CreateNew)))file.Write(UpdateList.NewKey()); // Never over a key that is there.
+            string key=UpdateList.NewKey();                  // Made first, so that a failure leaves no empty file.
+            using(var file=new StreamWriter(new FileStream(KeyFile,FileMode.CreateNew)))file.Write(key); // Never over a key that is there.
             Debug.Log("Signing key made: "+KeyFile+". Keep a copy somewhere safe and never share it.");
         }
         static string PrivateKey()

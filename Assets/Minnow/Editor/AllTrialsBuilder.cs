@@ -109,7 +109,11 @@ namespace Minnow.Editor
             var menu=MakeMenu(release,pots);
             if(menu==null)return;
             string folder=version>0?UpdateBuilder.BuildFolder(version):release?"Build/Release":"Build/AllTrials"; // inside the Unity project
-            if(version>0)FileUtil.DeleteFileOrDirectory(folder); // Whatever is left there from an earlier try would be sent to every player.
+            if(version>0)
+            {
+                FileUtil.DeleteFileOrDirectory(folder);      // Whatever is left there from an earlier try would be sent to every player.
+                if(System.IO.Directory.Exists(folder))throw new System.InvalidOperationException("Could not empty "+folder+". Close what uses it and try again.");
+            }
             System.IO.Directory.CreateDirectory(folder);
             // A numbered build stays unpacked. In packed data one change shifts all that comes after it, so updates would be several times larger.
             var report=BuildPipeline.BuildPlayer(new[]{Menu}.Concat(menu.scenes).ToArray(),folder+"/Minnow.exe",
