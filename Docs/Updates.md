@@ -116,8 +116,9 @@ Nothing here needs a published version except points 5 to 9.
 | `Tidy`, `Remove`, `Walk` | same | Clear away the last update when the game starts, delete a folder without following links, and list its files |
 | `Mark`, `Owned`, `Link`, `Stays` | same | The file `About this folder.txt`, whether the work folder has it, whether a path is a link, and which files in the work folder are never deleted |
 | `Largest` | same | Longest list the game downloads, 64 MB |
+| `Hash` | same | The fingerprint of some bytes, as text |
 | `whole` | same | The fingerprint of each whole file of the new version, taken while it is built. The script compares with it |
-| `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `file`, `was`: length, fingerprint and path of a new and of an old file. `aside`, `in`, `keep`: moves from one place to another, for the old version, the new one and a player's files. `end`: the last line, with the number of lines |
+| `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `file`, `was`: length, fingerprint and path of a new and of an old file. `aside`, `in`, `keep`: moves from one place to another, for the old version, the new one and a player's files. `end`: the last line, with the fingerprint of all lines above it, so a damaged plan is refused |
 | `Was`, `Theirs`, `Taken`, `spare` | in `Plan` | Notes a file of the old version, whether a file is the player's, whether the new version needs its place, and the folder it then goes to: `Your files` |
 | `Launch`, `Running` | same | Starts the script and waits until `Running` finds its answer in the file `started` |
 | `WriteThrough` | same | Writes a file and waits until it is on the disk itself |
@@ -130,7 +131,8 @@ Nothing here needs a published version except points 5 to 9.
 | `Stamp`, `ReadStamp` | `Core/Updater.cs` | Write and read `Minnow_Data/Update.txt`: the version in the first line, the public key after it |
 | `Swap` | same | The PowerShell script. `Game`: the process to wait for. `Id`: the plan's id. `Patience`: how often it tries to move a file in use, every half second. `Cut`: only for tests, the move before which it stops, or one more than there are to stop after the last |
 | `$again`, `$files`, `$was`, `$steps`, `$asides`, `$ins` | in `Swap` | True when it goes on with a plan that was already begun. The new files, the old ones, the moves, where each part of the old version goes, and where each part of the new one comes from |
-| `Test-Files`, `Move-Soon`, `Clear-Empty` | in `Swap` | Compare files in `$place` with a `$list` from the plan (`$full`: by fingerprint, not only by length), move something and try again while it is in use, and delete a folder without files |
+| `$sha`, `$lines`, `$text` | in `Swap` | Makes fingerprints. The plan's lines, and all but the last as one text |
+| `Get-Hash`, `Test-Files`, `Move-Soon`, `Clear-Empty` | in `Swap` | Take a fingerprint, compare files in `$place` with a `$list` from the plan (`$full`: by fingerprint, not only by length), move something and try again while it is in use, and delete a folder without files |
 | `IsSecret` | `Core/UpdateList.cs` | Whether a text holds a private key |
 | `NewKey`, `PublicHalf`, `bits` | `Core/UpdateList.cs` | Make a key and take its public half. Both stop when the key has fewer than 3072 bits |
 | `UpdateLeaving`, `Restarting` | `Runtime/SeaTrial.Update.cs` | True when the game must close, and from the press on Restart until then |

@@ -402,8 +402,10 @@ namespace Minnow
         // What the script has to do, one step a line. All paths start at the folder of the game. For a move, the disk shows whether it is done.
         // id: ties the plan to one start of the script. file: length, hash and path of a file of the new version. The others are moves, from|to.
         // A new version can have to finish a plan that the one before it wrote. So every later Swap must still understand this format.
-        // was: the same for a file of the old version, to tell whether an undo brought it back. Only those beside Minnow.exe have a hash, others a dash.
-        // end: the last line, with the number of lines, so that a plan with a piece missing is noticed. aside: the old version's. in: the new version's. keep: a file the player put into one of the game's folders.
+        // was: the same for a file of the old version, to tell whether an undo brought it back. Those beside Minnow.exe have a hash, others a dash.
+        // The game's data moves as one folder. So the hash of the version number in it is enough to tell the old folder from the new one.
+        // end: the last line, with the hash of all lines above it, so that no damaged plan is ever followed. aside: the old version's. in: the new version's.
+        // keep: a file the player put into one of the game's folders.
         string Plan(string id)
         {
             const string Old=Work+"/old/",New=Work+"/new/";
@@ -432,7 +434,7 @@ namespace Minnow
             {
                 string path=Path.Combine(folder,file),hash="-";
                 if(!File.Exists(path) || Theirs(file))return;
-                if(!file.Contains("/"))using(var sha=SHA256.Create())using(var from=File.OpenRead(path))hash=BitConverter.ToString(sha.ComputeHash(from)).Replace("-","");
+                if(!file.Contains("/") || file.EndsWith("_Data/"+StampName))hash=Hash(File.ReadAllBytes(path));
                 lines.Add($"was {new FileInfo(path).Length} {hash} {file}");
             }
             // Moves whole folders where it can, so there are few steps. The game's data comes last, because it holds the version number.
@@ -452,8 +454,10 @@ namespace Minnow
                 }
             }
             lines.AddRange(keep);
-            return string.Join("\n",lines)+"\nend "+lines.Count+"\n";
+            string text=string.Join("\n",lines);
+            return text+"\nend "+Hash(System.Text.Encoding.UTF8.GetBytes(text))+"\n";
         }
+        static string Hash(byte[] bytes){using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","");}
         static bool Same(byte[] a,byte[] b){for(int i=0;i<32;i++)if(a[i]!=b[i])return false;return true;}
 
         // The contents behind an address, or null when there is nothing there.
@@ -547,8 +551,11 @@ $again=[IO.File]::Exists(""$work/plan"")
 $draft=if($again){""$work/plan""}else{""$work/draft""}
 if(![IO.File]::Exists($draft)){exit}
 $files=@();$was=@();$steps=@();$asides=@{};$ins=@{}
+$sha=New-Object Security.Cryptography.SHA256CryptoServiceProvider
+function Get-Hash($data){[BitConverter]::ToString($sha.ComputeHash($data)).Replace('-','')}
 $lines=[IO.File]::ReadAllLines($draft)
-if($lines[-1] -ne ""end $($lines.Length-1)"" -or !($lines -like 'file * Minnow.exe') -or !($lines -like 'was * Minnow.exe'))
+$text=($lines|Select-Object -First ([Math]::Max(0,$lines.Length-1))) -join ""`n""
+if($lines[-1] -ne ""end $(Get-Hash ([Text.Encoding]::UTF8.GetBytes($text)))"" -or !($lines -like 'file * Minnow.exe') -or !($lines -like 'was * Minnow.exe'))
 {
     Write-Host 'The plan of this update is damaged, so it cannot be finished. Download the whole game again, into a new folder.'
     exit 1
@@ -599,11 +606,10 @@ function Clear-Empty($path)
 }
 function Test-Files($place,$list,$full)
 {
-    $sha=New-Object Security.Cryptography.SHA256CryptoServiceProvider
     foreach($file in $list)
     {
         $stream=New-Object IO.FileStream (""$place/$($file[2])"",[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read,1048576)
-        try{$same=$stream.Length -eq $file[0] -and (!$full -or $file[1] -eq '-' -or [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') -eq $file[1])}
+        try{$same=$stream.Length -eq $file[0] -and (!$full -or $file[1] -eq '-' -or (Get-Hash $stream) -eq $file[1])}
         finally{$stream.Dispose()}
         if(!$same){throw ""$($file[2]) has changed""}
     }
@@ -632,7 +638,7 @@ try
     if($script:moves+1 -eq $Cut){exit}
     Test-Files $root $files $true
     $names=@($files|ForEach-Object{$_[2]})
-    foreach($file in $was){if($names -notcontains $file[2]){try{[IO.File]::Delete(""$root/$($file[2])"")}catch{}}}
+    foreach($file in $was){if($names -notcontains $file[2]){try{[IO.File]::Delete(""$root/$($file[2])"")}catch{Write-Host ""Could not delete $($file[2]), which is no longer needed.""}}}
     [IO.File]::Delete(""$work/undone"")
 }
 catch
