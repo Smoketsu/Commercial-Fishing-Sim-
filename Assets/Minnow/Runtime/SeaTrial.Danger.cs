@@ -89,8 +89,10 @@ namespace Minnow
             }
         }
 
+        // Swimmer s has waited long enough, but the kraken still has the boat in the air.
+        bool WaitsForBoat(Sailor s)=>KrakenNow.Carries && s.Exposed>=ExposureFor(s.Id);
         // Seconds until the game puts swimmer s back on deck.
-        string TimeLeft(Sailor s)=>$"  {Mathf.Max(0,ExposureFor(s.Id)-s.Exposed+49)/50}s"+
+        string TimeLeft(Sailor s)=>WaitsForBoat(s)?"":$"  {Mathf.Max(0,ExposureFor(s.Id)-s.Exposed+49)/50}s"+
             (s.Mode==Mode.Towed && latest.Risk.Hauling!=0?" paused":"");
 
         readonly DangerLines dangers=new DangerLines(); // What to show at the top of the view this frame.
@@ -103,7 +105,7 @@ namespace Minnow
             float span=Mathf.Min(548,width-(menu?690:650)),left=menu?312:(width-span)*.5f,y=16;
             dangers.Clear();
             if(Danger.Wet(self.Mode))
-                dangers.Add(DangerKind.Swim,Urgency.Now,(self.Mode==Mode.Towed?"Hold on to the line":"Swim to the stern ladder")+TimeLeft(self));
+                dangers.Add(DangerKind.Swim,Urgency.Now,(WaitsForBoat(self)?"Back aboard when the boat lands":self.Mode==Mode.Towed?"Hold on to the line":"Swim to the stern ladder")+TimeLeft(self));
             DepthNotice();
             dangers.Flood(water,Powered && bench.Pump && water.Pump==0);
             Sailor first=default;
@@ -120,7 +122,7 @@ namespace Minnow
             }
             if(others>0)
                 dangers.Add(DangerKind.Overboard,Urgency.Now,NameOf(first.Id)+(first.Mode==Mode.Towed?" on the line: haul":
-                    $" overboard, {DeckDisplay.Side(latest.Hull,first.Pos)}"+(latest.Line.State==RingMode.Rack?": throw the ring":""))+TimeLeft(first)+(others>1?$"  +{others-1}":""));
+                    $" overboard, {DeckDisplay.Side(latest.Hull,first.Pos)}"+(latest.Line.State==RingMode.Rack && !KrakenNow.Carries?": throw the ring":""))+TimeLeft(first)+(others>1?$"  +{others-1}":""));
             if(r.Alert)
             {
                 float eta=r.Spatial ? r.Plan(latest.Fishing.TripSeed).Eta(latest.Hull):r.Until*Motor.Dt; // Seconds until it is here.
@@ -181,7 +183,7 @@ namespace Minnow
                     PinWorld(display.Hull.World(display.Box.Point).U(),"Knock, loose tote",honey);
             }
             bool free=DeckDisplay.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User);
-            if(others>0 && free && latest.Line.State==RingMode.Rack)
+            if(others>0 && free && latest.Line.State==RingMode.Rack && !KrakenNow.Carries)
                 PinWorld(display.Hull.World(Deck.Rack).U(),"Life ring",signalRed);
             if(water.Holes!=0 && (free || self.Mode==Mode.Ghost))
             {

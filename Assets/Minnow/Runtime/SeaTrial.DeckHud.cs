@@ -234,7 +234,7 @@ namespace Minnow
                     Row($"Larger school  {d.magnitude:F0} m  {Mathf.Repeat(Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg,360):000}°",paper);
                 }
             }
-            if(board.Lines==0 || !inside || !Harbor.Safe(f,DockSkill))return null;
+            if(board.Lines==0 || KrakenNow.Here || !inside || !Harbor.Safe(f,DockSkill))return null;
             if(!board.Tied)return "M  Tie up";
             string fish=TunaNow is {} t?TunaGuide.Sale(t.Stage):null; // What the sale does with a tuna that isn't packed.
             if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{fish}     Let go to stop";

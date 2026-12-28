@@ -90,7 +90,7 @@ namespace Minnow
         string KrakenHint(Sailor self,string hint,ref float progress)
         {
             var k=KrakenNow;
-            if(k.Carries && self.Mode==Mode.Deck && Kraken.Throws(self))return "Hold Q  Brace";
+            if(k.Carries && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))return Kraken.Throws(self)?"Hold Q  Brace":""; // Most of what the deck and the wheel offer is refused then.
             int arm=KrakenArmBy(self);
             if(arm<0)return hint;
             if(k[arm].Pried>0)progress=k[arm].Pried/(float)Kraken.Pop;

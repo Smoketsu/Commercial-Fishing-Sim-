@@ -11,7 +11,7 @@ Nate's rules: get every sucker off in time and it just leaves. Otherwise it pick
 | Blue Heron practice, as host | **Ctrl + F4**, or **Kraken** in the pause menu under Drills |
 | A test company at sea on the Blue Heron, as host | **Kraken** in the [test menu](Test-Menu.md) |
 
-It is refused on the other boats, while she is aground, tied up, towed, leaking or bothered by sharks, when a squall is due within 3 minutes, in the 90 quiet seconds after the last one, and where it could not throw her into deep water. While it is here, the squall and leak drills are refused, and she can't be tied up or sell her catch. **F8** starts a practice over.
+It is refused on the other boats, while she is aground, tied up, towed, leaking or bothered by sharks, when a squall would reach her within 190 seconds where she lies, in the 90 quiet seconds after the last one, and where it could not throw her into deep water. While it is here, the squall, leak and grounding drills are refused, and she can't be tied up or sell her catch. **F8** starts a practice over.
 
 ## What the crew sees
 
@@ -22,8 +22,8 @@ It is refused on the other boats, while she is aground, tied up, towed, leaking 
 3. **All off in time.** The arms sink back. She keeps her net, her fish and her dents. The leaks stay until somebody patches them.
 4. **Too slow.** It lifts her clear of the sea and holds her there for a moment, 4 seconds in all. Then she flies about 450 m in 10 seconds.
    Hold **Q** and you ride her down. The wheel, the wheelhouse and the hold are safe without it. Everybody else flies beside her, swims, and is back on deck after the usual 35 seconds, but never before she has landed. Nobody dies of the throw.
-   Until she is down, nothing goes from her into the sea: no anchor, net, life ring, hook, skis or lure. Whoever is skiing or hangs on the ring's line when she is lifted, swims.
-   A player who joins in the air has 3 seconds to take hold. If the connection drops out while somebody holds Q, they still hold on for a second.
+   Until she is down, nothing goes from her into the sea: no anchor, net, life ring, hook, skis or lure. Whoever is skiing or hangs on the ring's line when she is lifted, swims. A lure is taken in, and a hook that is out or has caught something is lost. The prompts for all of this are hidden meanwhile.
+   A player who joins in the air has 3 seconds to take hold. If the connection drops out while somebody holds Q, they still hold on for about a second.
 5. **The landing.** She comes down upright in deep open water, with her bottom pushed in and both seams open. A net in the water and every crate that is not behind a closed gate or in somebody's arms are gone. After that, 90 quiet seconds: no sharks and no second kraken.
 
 | Players alive | Arms | Suckers on each |
@@ -32,10 +32,11 @@ It is refused on the other boats, while she is aground, tied up, towed, leaking 
 | 2 or 3 | 2 | 10 |
 | 4 or more | 3 | 12 |
 
-Four things that are easy to miss:
+Five things that are easy to miss:
 
 - **She can't sink while it holds her, nor in the 90 quiet seconds after it.** The water stops rising at half of what sinks her, and all of it runs out when she is lifted. The seams open again on landing. Without the limit she would go down before the throw, or 35 seconds after the landing, just before those who were thrown are back to patch her. When the quiet time is over she has another 22 seconds.
-- **Where no deep water is in reach it lets her go.** She may drift somewhere shallow in the warning. The arms then slide off when the time is up, and she isn't thrown.
+- **Where no deep water is in reach it lets her go.** She may drift somewhere shallow in the warning. The arms then slide off when the time is up, and she isn't thrown. Dug hard into the bottom or on the launch's line, she isn't grabbed at all, or it lets go at once.
+- **A squall can't hit her in the air.** The throw may still carry her through one. Its wave then passes below her and doesn't come back.
 - **The new net is free** and on the drum at once. Charging for it can wait until the kraken comes in contracts.
 - **The dents are only drawn.** They never slow her down, and they are gone after the trip.
 
@@ -46,7 +47,7 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | File | Purpose |
 | --- | --- |
 | `Core/Kraken.cs` | Every rule, all on the host: stages, suckers, leaks, the path of the throw, where she may land |
-| `Core/Watch.cs`, `Core/BoatAnchor.cs`, `Core/Danger.cs`, `Core/SeaJunk.cs` | What is refused while she is carried, and the buttons as `SortHands` passes them on |
+| `Core/Watch.cs`, `Core/BoatAnchor.cs`, `Core/Danger.cs`, `Core/SeaJunk.cs`, `Core/TowLaunch.cs` | What is refused while she is carried, and the buttons as `SortHands` passes them on |
 | `Core/Threat.cs` | `SquallDue`: whether a squall would arrive within some time. The sharks use it too |
 | `Core/HullDamage.cs`, `Core/HullBlows.cs` | The groove, a new kind of dent, and its place in the packet to the guests |
 | `Core/HeronShip.cs`, `Core/HeronTrawl.cs` | `Shaken` and `Lose`: what falls out of her |

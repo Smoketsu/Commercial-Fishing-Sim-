@@ -105,6 +105,7 @@ namespace Minnow
             ResetShip();
             ResetIce();ResetVices();ResetLookout();
             Array.Clear(stuck,0,6);
+            for (int i=0;i<6;i++) ForgetHands(i);
             for (int i=0;i<6;i++) if (Crew[i].Id!=0)
             {
                 var old=Crew[i];

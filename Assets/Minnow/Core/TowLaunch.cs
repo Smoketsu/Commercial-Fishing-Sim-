@@ -264,7 +264,7 @@ namespace Minnow
         {
             struck=hit?1:struck>0 && struck<100?struck+1:0;
             // She digs in once the blow is spent, or after a second. Waiting for her to lie still let the slope push her off again.
-            if(struck>0 && !Held && Aground && (struck>50 || Fishery.Flat(f.Velocity).Length()<1) && Tug.Stage!=TowStage.Towing)DigIn(f.Origin);
+            if(struck>0 && !Held && !Kraken.Carries && Aground && (struck>50 || Fishery.Flat(f.Velocity).Length()<1) && Tug.Stage!=TowStage.Towing)DigIn(f.Origin);
             var was=Tug.Stage;                   // Before this tick.
             Tug.Step(f,!Held && Stuck==0,Bottom);
             // Freed by the pull, or by the end of a tow that got nowhere, so nobody is ever stuck for good.

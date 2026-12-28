@@ -213,7 +213,7 @@ namespace Minnow
             if(Risk.Enabled==0 || Risk.End!=Loss.None) return;
             CheckLoad();
             Risk.Advance(Fishing.TripSeed,frame);
-            if(Risk.HitNow) Impact(frame);
+            if(Risk.HitNow && !Kraken.Carries) Impact(frame); // Thrown through a squall, she flies over its wave. That squall is spent.
             for(int i=0;i<Crew.Length;i++)
             {
                 ref var s=ref Crew[i];

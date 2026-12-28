@@ -33,7 +33,7 @@ namespace Minnow
             BoatIceDeck,BoatIceDavit,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,
             NorthboundWalk,NorthboundOverboard,NorthboundTote,NorthboundCrab,NorthboundPrompts,NorthboundSorting,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,HullDents,HullStrikes,
-            KrakenPlaces,KrakenLetsGo,KrakenSuckers,KrakenThrow,KrakenAlone,KrakenButton,KrakenAloft,KrakenNewcomers,KrakenLandings,KrakenCrates,KrakenGrooves,KrakenWords,
+            KrakenPlaces,KrakenLetsGo,KrakenSuckers,KrakenThrow,KrakenAlone,KrakenButton,KrakenAloft,KrakenGrounded,KrakenLines,KrakenSquall,KrakenNewcomers,KrakenLandings,KrakenCrates,KrakenGrooves,KrakenWords,
             TutorialWords,TutorialRods,TutorialNet,TutorialSquid,TutorialRing,TutorialTrawl,TutorialDrawnPath,TutorialShrimp,TutorialPoles,TutorialTowByLand,TutorialCrab,TutorialTuna,TutorialIce,TutorialRepairs,
             LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow,
             HudBounds,PanelIcons,ServicePriority,BuyerApproach,CargoForecast,SwimmerArrows,TakeAudience,VoiceEnvelope,DeckLifecycle,WiperSweep,DieselAndHull,SquallAudio,ResidentGulls,

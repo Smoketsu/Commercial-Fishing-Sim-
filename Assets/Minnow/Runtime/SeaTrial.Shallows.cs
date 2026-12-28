@@ -64,10 +64,10 @@ namespace Minnow
         }
 
         // Practice and test companies only, like Drill. Carries the boat forward to the first natural shore ahead and digs her bow in, as a hard strike does.
-        // False when no beach lies within 1500 m ahead, a quay does, or she is already waiting for a tow.
+        // False when no beach lies within 1500 m ahead, a quay does, she is already waiting for a tow, or the kraken is here.
         public bool Strand()
         {
-            if(returnClock.Active || !net.IsHost || !Sailing || sim.Held || sim.Tug.Stage!=TowStage.None || company!=null && !company.Book.Testing || local==null)return false;
+            if(returnClock.Active || !net.IsHost || !Sailing || sim.Held || sim.Kraken.Here || sim.Tug.Stage!=TowStage.None || company!=null && !company.Book.Testing || local==null)return false;
             var f=vessel.Pose;
             V way=Soundings.Unit(f.Heading);                     // Level direction the bow points.
             V bow=way*Hydro.Sample(9).Z;                         // From the middle of the boat to her front buoyancy probes.

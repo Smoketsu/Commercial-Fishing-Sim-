@@ -157,13 +157,18 @@ namespace Minnow
             var w=Grabbed(1,out var f);
             w.Crew[0].Board(new V(2.5f,0,-6));
             int back=0;                                        // Ticks from the landing until they are on deck again.
+            bool flew=false,swam=false;                        // Whether they were seen in the air and in the water.
             for(int t=0;t<Kraken.Warning+Kraken.Hold+Kraken.Lift+Kraken.Flight+1+Kraken.Calm;t++)
             {
-                Lie(w,f,1);
+                var next=f;                                    // The hull after this tick. It follows the path, as Vessel.Carry makes it.
+                if(w.Kraken.Carries){var (place,turn)=w.Kraken.Path(w.Kraken.Aloft);next=new Frame(place,turn,w.Kraken.Speed(w.Kraken.Aloft),V.Zero,place);}
+                else if(f.Velocity!=V.Zero)next=Hull(f.Origin); // Down again, and still.
+                w.Tick(new Command[6],f,next,sea);f=next;
+                flew|=w.Crew[0].Mode==Mode.Air;swam|=flew && w.Crew[0].Mode==Mode.Swim;
                 Check(w.Risk.End==Loss.None,"She sank after "+t+" ticks, "+w.Kraken.Stage);
                 if(w.Kraken.Stage==KrakenStage.Over && w.Crew[0].Mode!=Mode.Deck)back++;
             }
-            Check(back>1700 && back<2000 && w.Crew[0].Mode==Mode.Deck,"Back after "+back+" ticks, "+w.Crew[0].Mode);
+            Check(flew && swam && back>1700 && back<2000 && w.Crew[0].Mode==Mode.Deck,"Back after "+back+" ticks, "+w.Crew[0].Mode);
             Check(!w.Kraken.Busy && w.Risk.Water.Holes==3 && w.Risk.Water.Total<=Kraken.Brim+4,"Water "+w.Risk.Water.Total);
             Lie(w,f,2000);
             Check(w.Risk.End==Loss.Flood,"Nobody patches her, and she never sinks");
@@ -183,6 +188,13 @@ namespace Minnow
             w.Crew[0].Board(new V(0,0,-2.5f));Check(!Works(),"The button works again elsewhere");
             keys[0].Keys=0;Works();keys[0].Keys=Buttons.Reel;
             Check(Works(),"A new press does nothing");
+            // Walking into reach with the button down, just before the last sucker comes off: the table or the arm has it, never both.
+            w.Kraken.B=new KrakenArm{Left=1,Pried=Kraken.Pop-1};w.Crew[0].Board(new V(-1.34f,0,-4.25f));
+            keys[0]=new Command{Seq=keys[0].Seq,X=-1,Keys=Buttons.Reel};
+            Check(Works() && w.Kraken.Prying==0 && w.Kraken.At(w.Crew[0].Pos)==1,"Both have the button, or they didn't walk into reach");
+            w.Kraken.B.Pried=Kraken.Pop-1;                     // It slipped back while nobody pried.
+            Check(!Works() && w.Kraken.Prying==1 && w.Kraken.B.Left==0 && !Works(),"The arm doesn't take the button over");
+            w.Reset();w.Crew[0].Board(spot);Check(Works(),"It keeps the button on a new trip");
         });
         // Nothing goes from a flying boat into the sea, and nobody stays on a line behind her.
         static void KrakenAloft()=>OnHeron(()=>
@@ -216,6 +228,52 @@ namespace Minnow
             Check(w.Anchored==AnchorState.Dropping && w.Crew[2].Mode==Mode.Ski && w.Line.State==RingMode.Flying,"Something stays refused when she floats");
             w.Kraken=new Kraken{Stage=KrakenStage.Lift,Left=9};w.Tick(t.Inputs,ahead,ahead,sea);
             Check(w.Anchored==AnchorState.Up,"The anchor holds her in the air");
+        });
+        // She isn't thrown while the bottom or the launch holds her, because either would pull her back.
+        static void KrakenGrounded()=>OnHeron(()=>
+        {
+            var w=Grabbed(1,out var f);
+            w.DigIn(f.Origin);Lie(w,f,1);
+            Check(w.Kraken.Stage==KrakenStage.Over && !w.Kraken.Busy && w.Blows.Hits.Count==0,"Dug in, and it still comes");
+            foreach(bool tow in new[]{false,true})
+            {
+                w=Grabbed(1,out f);Lie(w,f,Kraken.Warning+Kraken.Hold-1);
+                if(tow)w.Tug.Stage=TowStage.Tying;else w.DigIn(f.Origin);
+                Lie(w,f,1);
+                Check(w.Kraken.Stage==KrakenStage.Leaving,(tow?"On the line":"Dug in")+", and it is "+w.Kraken.Stage);
+            }
+        });
+        // The junk hook and the lure don't stay in the sea when she is lifted. Junk that is aboard stays.
+        static void KrakenLines()=>OnHeron(()=>
+        {
+            foreach(var phase in new[]{JunkPhase.Thrown,JunkPhase.Hooked,JunkPhase.Aboard})
+            {
+                var w=Grabbed(1,out var f);
+                Lie(w,f,Kraken.Warning+Kraken.Hold-1);
+                w.Junk=new Junk{Phase=phase,Kept=3,User=1,Left=200,Rope=9};
+                Trail.Begin(ref w.Crew[0],0,f);
+                Lie(w,f,1);
+                Check(w.Kraken.Stage==KrakenStage.Lift && w.Junk.Kept==3 && w.Junk.Phase==(phase==JunkPhase.Aboard?phase:JunkPhase.None),phase+" became "+w.Junk.Phase);
+                Check(w.Crew[0].Mode==Mode.Deck,"The lure is still out");
+            }
+        });
+        // A moving squall whose middle she is thrown through does nothing to her, and is over then.
+        static void KrakenSquall()=>OnHeron(()=>
+        {
+            foreach(bool aloft in new[]{false,true})
+            {
+                var w=Grabbed(1,out var f);w.Kraken=default;
+                w.Fishing.TripSeed=Enumerable.Range(1,99).First(n=>new StormFront(n,0).Active);
+                w.Risk=Danger.Start(w.Fishing.TripSeed);w.Risk.Until=0;
+                f=Hull(w.Risk.Plan(w.Fishing.TripSeed).Center+V.UnitX*20,7);
+                w.Crew[0].Board(new V(2.5f,0,-6));w.Throttle=1;
+                var keys=new Command[6];keys[0]=new Command{Seq=1,Keys=Buttons.Brace};
+                if(aloft)w.Kraken=new Kraken{Stage=KrakenStage.Flight,Left=300,From=f.Origin,Turn=f.Rotation,Way=V.UnitZ,Far=450};
+                w.Box.Mode=ToteMode.Deck;w.Box.Velocity=V.Zero;
+                Lie(w,f,1,keys);
+                Check(w.Risk.HitNow && w.Risk.Spent,"No squall here");
+                Check(w.Box.Velocity.Length()>2!=aloft && (!aloft || w.Risk.Water.Holes==0),(aloft?"Hit in the air":"Not hit on the water")+", tote at "+w.Box.Velocity.Length()+" m/s");
+            }
         });
         // Who comes aboard during the flight gets a moment to take hold, and a short silence on the line isn't letting go.
         static void KrakenNewcomers()=>OnHeron(()=>

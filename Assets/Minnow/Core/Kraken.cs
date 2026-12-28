@@ -161,12 +161,13 @@ namespace Minnow
             switch(k.Stage)
             {
                 case KrakenStage.Warning:
-                    if(Inlet.Range(f.Origin,k.From)>Kraken.Flee)k=new Kraken{Stage=KrakenStage.Over}; // It never touched her, so no quiet time is owed.
+                    if(Inlet.Range(f.Origin,k.From)>Kraken.Flee || Held || Towed)k=new Kraken{Stage=KrakenStage.Over}; // It never touched her, so no quiet time is owed.
                     else if(k.Left==0)Seize(f);
                     break;
                 case KrakenStage.Grip:
                     Pry(inputs);Press();
-                    if(k.Suckers==0){k.Stage=KrakenStage.Leaving;k.Left=Kraken.Sinking;}
+                    // Dug into the bottom or on the launch's line she can't be thrown: that would pull her right back.
+                    if(k.Suckers==0 || Held || Towed){k.Stage=KrakenStage.Leaving;k.Left=Kraken.Sinking;}
                     else if(k.Left==0)PickUp(f);
                     break;
                 case KrakenStage.Leaving:
@@ -188,7 +189,7 @@ namespace Minnow
             Kraken.Stage=KrakenStage.Grip;Kraken.Left=Kraken.Hold;Kraken.From=f.Origin;Kraken.Each=(byte)each;
             for(int i=0;i<Kraken.Most;i++)Kraken[i]=new KrakenArm{Left=(byte)(i<arms?each:0)};
         }
-        // Everybody who holds the button beside an arm works on its next sucker.
+        // Everybody who holds the button beside an arm works on its next sucker. SortHands has decided whose button it is, before they moved.
         // shortcut: the gaff is in their hands as soon as they pry, add a rack to take it from when fetching it should cost time
         void Pry(Command[] inputs)
         {
@@ -196,7 +197,7 @@ namespace Minnow
             hands.Clear();
             for(int i=0;i<6;i++)
             {
-                int arm=inputs[i].Has(Buttons.Reel) && CanPry(Crew[i],Box,Line,Fishing)?Kraken.At(Crew[i].Pos):-1;
+                int arm=pries[i] && inputs[i].Has(Buttons.Reel) && CanPry(Crew[i],Box,Line,Fishing)?Kraken.At(Crew[i].Pos):-1;
                 if(arm<0)continue;
                 hands[arm]++;Kraken.Prying|=(byte)(1<<i);
             }
@@ -242,9 +243,11 @@ namespace Minnow
             Kraken.Stage=KrakenStage.Lift;Kraken.Left=Kraken.Lift;Kraken.From=f.Origin;Kraken.Turn=f.Rotation;Kraken.Way=way;Kraken.Far=far;
             Risk.Water.Holes=0;Risk.Water.Left=Risk.Water.Right=0;Risk.Water.Critical=0; // It all runs out of her in the air. The seams open again when she lands.
             RaiseAnchor();DropPath(PathEnd.Stopped);Throttle=Rudder=0;Risk.Auto=0;
-            for(int i=0;i<6;i++) // Whoever hangs on a line behind her swims, because it parts.
+            if(Junk.Phase is JunkPhase.Thrown or JunkPhase.Hooked)ClearJunk(SeaJunk.Rest); // The hook's rope parts too.
+            for(int i=0;i<6;i++) // Whoever hangs on a line behind her swims, because it parts. Whoever trails a lure steps back from the rail.
             {
                 ref var s=ref Crew[i];
+                if(s.Id!=0 && s.Mode==Mode.Trail)s.Board(s.Pos);
                 if(s.Id==0 || !(s.Mode is Mode.Towed or Mode.Ski))continue;
                 Release(s.Id);
                 if(s.Mode==Mode.Ski){s.Pos=Ski.World(f,s.Pos);Ski.Off(ref s);}
