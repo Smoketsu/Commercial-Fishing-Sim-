@@ -230,6 +230,43 @@ namespace Minnow
             Console.WriteLine($"      four hauls and nobody clears up: {trawl.Loose.Count} pieces on deck, packet up to {most} bytes");
         });
 
+        // Rock that nobody cleared away takes the room of what the next net brings, whichever net that is.
+        static void ScallopLeftRock()=>OnBed(RegionId.GullInlet,()=>
+        {
+            foreach(var (shrimp,dredges) in new[]{(false,3),(true,3),(false,1)}) // shrimp: that net comes next, not the trawl. dredges: hauls of rock before it.
+            {
+                var t=Dredging();var trawl=t.Ship.Trawl;int most=0; // most: size of the largest packet, bytes.
+                void Aboard() // Hauls, empties the net on deck and waits until everything lies still.
+                {
+                    var at=t.Hull.Origin;t.Hull=Hull(at);t.Stand(2,2.6f,5);t.Stand(1,.3f,1.45f);t.Run(1);t.Must(1,Chore.Net);t.Run(720);
+                    if(trawl.Landed){t.Stand(1,HeronTrawl.Knot.X,HeronTrawl.Knot.Y);t.Must(1,Chore.Untie);}
+                    for(int n=0;n<300;n++)
+                    {
+                        t.Run(1);var packet=ShipPacket.Write(t.Ship,1);most=Math.Max(most,packet.Length);
+                        Check(new ShipPacket().Read(packet),$"guests lose the deck, packet of {packet.Length} bytes");
+                    }
+                    t.Stand(1,.3f,1.45f);
+                }
+                void Tow(){if(shrimp)TowMud(t,FirstShrimp(t),null);else for(int s=1;s<9;s++)TowPast(t,s,1.5f);}
+                // Dredges from beside the beds, where there is only rock.
+                for(int haul=0;haul<dredges;haul++)
+                {
+                    if(haul>0){t.Must(1,Chore.Net);t.Run(420);}
+                    for(int s=0;s<2;s++)TowBed(t,haul,25+s*8,1.2f);
+                    Aboard();
+                }
+                int rocks=trawl.Loose.Count(f=>f.Kind==Rubble.Kind);
+                Check(rocks>=16*dredges && trawl.Loose.Count<=HeronTrawl.Heap,$"{rocks} rocks of {trawl.Loose.Count} pieces");
+                while(shrimp?!trawl.Shrimping:!trawl.On || trawl.Dredging)t.Must(1,trawl.Next,true);
+                t.Must(1,Chore.Net);t.Run(420);Tow();int first=trawl.Bag;
+                Check(first+trawl.Loose.Count<=HeronTrawl.Heap && first>0==trawl.Loose.Count<HeronTrawl.Heap,$"{first} more on top of {trawl.Loose.Count}");
+                if(trawl.Stuffed)Check(ShipGuide.Net(Seen(t)).EndsWith("Clear the deck first"),"the screen says why nothing more comes in: "+ShipGuide.Net(Seen(t)));
+                Aboard();
+                Check(!trawl.Landed && trawl.Loose.Count<=HeronTrawl.Heap && most<1000,$"{trawl.Loose.Count} pieces on deck, packet of {most} bytes");
+                Console.WriteLine($"      {rocks} rocks left on deck, then the {(shrimp?"shrimp net":"trawl")} takes {first}: {trawl.Loose.Count} pieces, packet up to {most} bytes");
+            }
+        });
+
         // Shucks everything in boxes with mouse and button alone, as a careful player does. who: seat. Returns seconds.
         static float Shuck(HeronTrip t,int who=0)
         {

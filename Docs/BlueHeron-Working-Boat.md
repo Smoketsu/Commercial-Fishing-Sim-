@@ -129,7 +129,7 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 | `Pushers` | | For both pushers: crew slot of the holder or −1, blade down, and the way it faces |
 | `Loose` | | Every fish on deck: `Slot`, `At`, `Yaw`, `Fall` (ticks since it went over the hatch), `Out` (ticks since it slid out of the cod end) and `Kind` |
 | `Fresh`, `Spilled` | 50 | `Out` stops there, after one second, and fish that came another way start there. `Spilled` is the trip tick a fish slid out. In the packet `Out` shares five bits with `Fall`: 1 to 18 is a fall, 19 to 31 a fresh fish in steps of 4 ticks |
-| `BoxCount` | | Crates the fish in the net, on deck and under the hatch will fill. The net takes no more than the hold has room for |
+| `BoxCount` | | Crates the fish in the net, on deck and under the hatch will fill. The net takes no more than the hold has room for, nor more than `Heap` with what still lies on deck, see [Scallops](Scallops.md#names-and-values) |
 | `Within`, `Shown` | 12 | Kind and mark of the first fish in the trawl, or of those in the ring net while it is hauled, for drawing them in the water. None for the shrimp net and the dredge. A packet with more than 12, or with a kind that neither net takes, is refused |
 | `Herd` | | One tick of driving schools into the path of the open trawl. `ahead` is the way it is towed, `along` how far a school is ahead of the mouth, and `side` how far off to one side. It uses `NetHaul.Draw`, with the reach and speed of Tin Minnow's net |
 | `HeronHull.CodEnd`, `Bagged` | | Size and place of the bag, and whether it lies there and blocks the way |
@@ -192,7 +192,7 @@ Code and network:
 dotnet run -c Release --project Tools/Checks -- only Heron
 ```
 
-`only` runs the checks whose names start with that text. `only Shrimp` runs the three for [shrimp](Shrimp.md), `only Scallop` the six for [scallops](Scallops.md). The nine Heron checks cover every walkway and station, going overboard and climbing back, a full hold, all the failures above, floating and turning in a storm swell, a scripted two-player catch, buying her and selling twelve fish for $300 with a reload, a whole trawl catch from the tow to the company's hold, and loose fish through ten minutes of storm without losing or doubling one.
+`only` runs the checks whose names start with that text. `only Shrimp` runs the three for [shrimp](Shrimp.md), `only Scallop` the seven for [scallops](Scallops.md). The nine Heron checks cover every walkway and station, going overboard and climbing back, a full hold, all the failures above, floating and turning in a storm swell, a scripted two-player catch, buying her and selling twelve fish for $300 with a reload, a whole trawl catch from the tow to the company's hold, and loose fish through ten minutes of storm without losing or doubling one.
 
 For Unity, build the Windows development player and run:
 

@@ -25,7 +25,7 @@ A fourth gear on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch, at Bell Ba
 - **Slow is always right.** Faster than about 3.9 knots in 20 m of water, or 2.9 in 30 m, the dredge lifts off the bottom and catches nothing.
 - **A boulder** stops the dredge, and the tight wire holds the boat back. Put the engine in neutral for a second and it rolls off. Pull on for four seconds and the weak link breaks: what was in the dredge is lost, and it has to be hauled and shot again. Each bed has three boulders, in the same places every day, so a crew can learn them.
 - **In a swell** the hanging dredge swings with the roll and knocks down anyone it hits. The winch controls are within its reach when it swings far.
-- **Rock left on deck** slides with the boat, and the next haul lands on top of it. With 60 pieces in the dredge and on deck together, the dredge takes no more.
+- **Rock left on deck** slides with the boat, and the next haul lands on top of it. What lies there also takes the room of the next haul, whichever net brings it: with 60 pieces in the net and on deck together, no net takes more, and the panel says "Clear the deck first".
 - **Too fast with the knife** and it slips: into your glove while the shell is shut, which stops that hand for just over a second, or into the meat once it is open. Torn meat still sells. Tear the same one twice and it is lost.
 - **Several people** can shuck at the same table, each with a knife, and one can push rock while another shucks. One person can do it all, more slowly, and the [deckhand](Deckhand.md) does everything but the steering.
 - **Now and then** the pile holds somebody's boot, underpants or a beer can.
@@ -84,7 +84,7 @@ The dredge, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs):
 | `past`, `way` | | In `Heave`: metres the wire is stretched, and the direction from the dredge to the boat |
 | `dragged`, `pieces` | | Metres since the last piece of rubble, and pieces this trip |
 | `Keep`, `Bag` | | Scallops in the dredge, and everything in it |
-| `Heap`, `Stuffed`, `Pieces` | 60 | Most pieces in the dredge and on deck, whether it is there, and how many there are |
+| `Heap`, `Stuffed`, `Pieces` | 60 | Most pieces in any net and on deck together, whether that many are there, and how many there are. A full hold is 48 fish, so only what was left on deck brings it to 60. The bed for loose fish holds 96, and the deck packet may have 1,200 bytes |
 | `PortAft`, `PortFore` | 2.6, 5.4 | Ends of the port in the starboard bulwark |
 | `Hang`, `wire`, `calm` | 4 s, 3.2 m, .35 /s | How long it hangs at the end of a haul, the wire it swings on, and how fast a swing dies out. Trial |
 | `Sway`, `swing` | at most 1.2 m | How far it has swung to starboard, and how fast it moves |
@@ -157,6 +157,7 @@ dotnet run -c Release --project Tools/Checks -- only SoloScallop
 - `ScallopTow`: one slow tow over each bed, too fast, and gear that must not catch them.
 - `ScallopBoulder`: slacking off, pulling on until it breaks, and the pull on a boat with real hull forces.
 - `ScallopDeck`: the swing, who it hits, rock out of the port, scallops down the hatch, and a full deck.
+- `ScallopLeftRock`: dredges of rock that nobody clears, then a trawl and a shrimp net on top. Never more than 60 pieces, and every packet can be read.
 - `ScallopShucking`: a clean shell, a cut glove, torn and lost meat, two people at one table, and damaged packets.
 - `ScallopTrip`: a whole trip from the winch to the hold and its value, in both regions.
 - `SoloScallop`: the deckhand does all of it for one player.

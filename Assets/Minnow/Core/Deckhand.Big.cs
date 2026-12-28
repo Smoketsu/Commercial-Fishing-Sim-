@@ -144,7 +144,7 @@ namespace Minnow
             var p=ship.Plant;var t=ship.Trawl;float knots=MathF.Abs(p.Knots);
             // The trawl comes in once the skipper stops, or when it holds all that there is room for.
             if(t.Dredging)return knots<3 && (t.Broke || !t.Fast && t.Bag>0 && (knots<1 || t.Stuffed || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())));
-            if(t.On)return t.Bag>0 && (knots<1 || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())) && knots<3;
+            if(t.On)return t.Bag>0 && (knots<1 || t.Stuffed || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())) && knots<3;
             return knots<3 && (inWater>150 && ship.InRing>=Enough || inWater>patience);
         }
         void Winch(ref Command cmd,HeronShip ship)

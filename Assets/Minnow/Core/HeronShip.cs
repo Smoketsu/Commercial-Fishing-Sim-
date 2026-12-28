@@ -417,11 +417,13 @@ namespace Minnow
                     $"{what}   {w.NetTime:F0} s"+(w.NetPhase!=3?"":t.Dredging?(w.NetTime<HeronTrawl.Hang && t.Bag>0?"   Mind the dredge":"   "+Some(t)):$"   {p.InRing} {(t.Shrimping?"scoops":"fish")}");
             }
             string some=Some(t); // What is in the net.
+            const string clear="   Clear the deck first"; // What lies there takes the room of the next haul.
             if(t.Landed)return t.Dredging?t.Open?"Dredge tipped out":some+" in the dredge":t.Open?"Cod end open":some+" in the cod end";
             if(t.Dredging && w.NetPhase==2)
-                return t.Broke?"Weak link broke   Haul the dredge in":t.Fast?"Fast on a boulder   Engine to neutral":t.Slack?"Rope slack   Tow on":p.Full?some+"   Enough for the hold":t.Stuffed?some+"   Dredge full":
+                return t.Broke?"Weak link broke   Haul the dredge in":t.Fast?"Fast on a boulder   Engine to neutral":t.Slack?"Rope slack   Tow on":p.Full?some+"   Enough for the hold":t.Stuffed?some+(t.Loose.Count>0?clear:"   Dredge full"):
                     (t.Above<=.5f?"On the bottom":$"{t.Above:F0} m off the bottom   Slow down")+"   "+some;
             if(t.Shrimping && w.NetPhase==2 && t.Slack)return "Rope slack   Tow on";
+            if(t.Stuffed && !p.Full)return (w.NetPhase==0?"On the drum":some)+clear;
             if(t.Shrimping && w.NetPhase==2 && !p.Full)
                 return (t.Snagged?"Snagged   Speed up":t.Shut?"Mouth shut   Tow faster":(t.Above<.5f?"On the bottom":$"{t.Above:F0} m off the bottom")+(t.Above>HeronTrawl.Band?"   Too fast":""))+"   "+some;
             if(t.On)return w.NetPhase==0?"On the drum":p.Full?some+"   Enough for the hold":

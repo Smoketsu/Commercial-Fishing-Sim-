@@ -63,7 +63,7 @@ namespace Minnow.Heron
         const float bump=2.5f;                  // A boulder this close to it stops it, metres. Trial.
         const float spring=60000,strain=200000; // The tight wire holds the boat back with spring newtons for each metre past Warp, at most strain. Trial.
         const int slackTicks=50,weakTicks=200;  // Ticks with the engine idle that free it, and ticks of pulling on that part its weak link. Trial.
-        public const int Heap=60;               // Most pieces in the dredge and on deck together. SpillBed and the deck packet have no room for many more.
+        public const int Heap=60;               // Most pieces in any net and on deck together. A full hold is 48 fish, so only what was left on deck brings it here. SpillBed and the deck packet have no room for many more.
         public const float PortAft=2.6f,PortFore=5.4f; // The freeing port in the starboard bulwark, model metres.
         public const float Hang=4;              // Seconds before the end of a haul when the dredge comes over the transom. Trial.
         const float wire=3.2f,calm=.35f;        // Metres of wire it swings on, and how fast a swing dies out, 1/s. Trial.
@@ -143,8 +143,8 @@ namespace Minnow.Heron
         // The gear that R puts on the winch now: trawl, shrimp net, dredge and ring net in turn, without those that have no ground here.
         public Job Next=>!On?(PoleRig.Here?Job.None:Job.FitTrawl):!Shrimping && !Dredging && ShrimpGround.Here?Job.FitShrimp:
             !Dredging && ScallopGround.Here?Job.FitDredge:Job.FitRing;
-        // The dredge takes no more, because what lies in it and on deck is as much as there is room for.
-        public bool Stuffed=>Dredging && Bag+Loose.Count>=Heap;
+        // The net takes no more, because what lies in it and on deck is as much as there is room for.
+        public bool Stuffed=>On && Bag+Loose.Count>=Heap;
         // Slot of the loose fish nearest to p, or -1. p: feet in model metres.
         public int Nearest(V p)
         {
@@ -237,7 +237,7 @@ namespace Minnow.Heron
                 if(inside==0)continue;
                 int mine=net.FindAll(f=>f.School==i).Count; // They may top up a box this school has started.
                 int space=(room-BoxCount())*HeronShip.PerBox+(HeronShip.PerBox-mine%HeronShip.PerBox)%HeronShip.PerBox;
-                if(Dredging)space=Math.Min(space,Heap-Pieces);
+                space=Math.Min(space,Heap-Pieces);
                 if(space<=0)continue;
                 long op=grounds.NextRodOperation();
                 inside=grounds.Reserve(op,i,grounds.Tick,inside,space);
