@@ -81,5 +81,6 @@ namespace Minnow
     public sealed partial class NetHaul
     {
         static partial void Pen(Population day,int group)=>day.Groups[group].penned=day.Tick;
+        static partial void Shift(Population day,int group,V step)=>day.Groups[group].den+=step;
     }
 }
