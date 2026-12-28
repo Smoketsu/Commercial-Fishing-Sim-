@@ -52,6 +52,7 @@ namespace Minnow
         public int Aboard=>Stowed+Trawl.BoxCount();
         int Stowed=>Plant.Raw+Plant.Sorted+Plant.Cut+Plant.Boxes; // The same without the trawl's fish.
         public bool Full=>Aboard>=MaxBoxes;
+        internal int PoleRoom(int school)=>(MaxBoxes-Aboard)*PerBox+Trawl.Gap(school); // How many more fish of a school the hold takes from the poles.
         public int Booked=>booked;
 
         public HeronShip(){for(int i=0;i<12;i++)racks[i]=new List<FishLot>();}
@@ -203,7 +204,7 @@ namespace Minnow
             {
                 if(Trawl.On)Trawl.Land(grounds,clock);else Land(grounds,clock);
             }
-            Plant.Poles?.Step(Plant,grounds,hull,school=>(MaxBoxes-Aboard)*PerBox+Trawl.Gap(school),
+            Plant.Poles?.Step(Plant,grounds,hull,PoleRoom,
                 (school,index,at,speed,yaw)=>Trawl.Swing(school,index,at,speed,yaw,clock));
             Trawl.Step(Plant,lot=>{lot.Id=++lastLot;raw.Add(lot);Plant.Raw++;Plant.Made++;Plant.Revision++;},clock);
             var table=Trawl.Table;

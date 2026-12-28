@@ -66,6 +66,7 @@ namespace Minnow.Heron
 
         // The poles come aboard in Noio Bay only.
         public static bool Here=>Region.Now.Id==RegionId.NoioBay;
+        internal int Flying=>Array.FindAll(Poles,p=>p.Phase==PolePhase.Fly).Length; // Fish in the air.
         public int Held(int seat)=>Array.FindIndex(Poles,p=>p.Seat==seat); // Pole of a crew slot, -1 for none.
         static bool Near(V p,F spot,float d)=>HeronDeck.Range(p,spot.X,spot.Y)<=d*d;
         // What a press would do for a crew slot. Runs on every screen, so it only reads what the packet carries. alternate: R instead of E.
@@ -166,7 +167,7 @@ namespace Minnow.Heron
                 Land(n,w,land);p.Phase=p.Seat<0?PolePhase.Free:PolePhase.Up;p.Timer=UpTicks;w.Revision++;
             }
             if(p.Seat<0)return;
-            bool fits=School>0 && room(School)>Array.FindAll(Poles,o=>o.Phase==PolePhase.Fly).Length; // Fish in the air have their place already.
+            bool fits=School>0 && room(School)>Flying; // Fish in the air have their place already.
             float look=w.Crew[p.Seat].Pitch,up=p.pitch-look; // Positive pitch looks down. up: degrees the view rose this tick.
             p.pitch=look;p.rise=MathF.Max(0,p.rise+up-SwingPace);
             bool swung=p.rise>=Swing;
