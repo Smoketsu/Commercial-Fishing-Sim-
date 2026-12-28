@@ -53,6 +53,10 @@ HDRP can reflect in the sea what the camera already sees (screen space reflectio
 | `screenFadeDistance` | .5 | Share of each half of the picture over which mirrors fade toward its edge, because what lies outside the picture can't be mirrored. HDRP's own .1 left an upright line beside bright snow |
 | `minSmoothness` | .78 | HDRP mirrors nothing duller than .9. This sea goes from .95 near the eye to .81 far off, so most of it would have been left out |
 | `smoothnessFadeStart` | .88 | Full mirror above this, fading down to the first |
+| `quality.levelAndOverride` | (0, true) | `true` makes HDRP use the next number instead of the one of the project's quality tier. The 0 then has no meaning |
+| `rayMaxIterations` | 64 | Most steps one mirrored ray may search the picture for something to show. The Medium tier's 32, used until version 39, ran out just short of the hull for many rays. Those showed plain sea, which cut the mirrored planks near the bow into fine stripes |
+
+**How the 64 was found.** HDRP's search was copied line by line into a small program outside Unity, with the Tin Minnow's own hull over a rippled sea at 2560x1440. With 32 steps the stripes appear in the same place as in the game. The share of the water's pixels whose ray ran out of steps fell from 11.9% to 3.9% at 64 and 2.5% at 96, and holes 1 to 3 pixels wide in the mirrored picture from 15,178 pixels to 1,125 and 908. The average ray takes 16.3 steps instead of 14.4, because most end early. It has not been seen or timed in Unity yet, and only the Tin Minnow was tried. **Generate Sea Trial again**, or the old number stays.
 
 Low and Medium leave mirrors out. `SeaTrial.Graphics` now marks both reflection settings on the camera at every level, because the project's own setting for reflections on water is off. **Side effect on High:** wet decks and other shiny things between .78 and .9 mirror their surroundings too. **Limit:** what is off the screen can't be mirrored, so reflections fade near its edge.
 
