@@ -256,7 +256,7 @@ namespace Minnow
             swing+=Motor.Dt*(-9.81f/Rope*(sway+Rope*tilt)-.9f*swing);
             sway+=Motor.Dt*swing;
         }
-        void SetDown(int slot)
+        internal void SetDown(int slot) // Puts a crew slot's armful on deck, whatever the boxes have room for.
         {
             int n=0;
             foreach(var f in fish)

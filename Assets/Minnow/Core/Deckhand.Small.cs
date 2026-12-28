@@ -40,7 +40,7 @@ namespace Minnow
         bool FreeGear(ref Command cmd)
         {
             if(w.NetRig?.Owner==Id){if(Ready())w.NetRequest(Id,NetOrder.Release,w.NetRig.Revision);return w.NetRig.Owner!=Id;}
-            if(Net!=null && Net.Held(slot)>0){Net.Request(Id,HaulAct.Drop);return false;}
+            Net?.SetDown(slot);                   // Never HaulAct.Drop: at the open chest that can throw the fish overboard.
             if(Squid!=null)
             {
                 int n=JigLine();                  // The line it has in hand, or -1.
@@ -180,6 +180,7 @@ namespace Minnow
                 if(!fish && rig.Count==0 && netCrew.Fresh){Doing=unsettled?"Waiting for the rod fish":"Every box is full";FreeGear(ref cmd);return;}
                 if(fish)Doing=unsettled?"Waiting for the rod fish":"Letting extra fish go";
             }
+            if(unsettled && Net.Held(slot)>0 && Net.Room(Net.HeldKind(slot))==0)Doing="Waiting for the rod fish"; // Only the kind in its arms has no box.
             if(rig.Owner!=0 && rig.Owner!=Id && Net.Count(Berth.Well)+Net.Count(Berth.Deck)+Net.Held(slot)==0){Doing="You have the winch";return;}
             cmd=netCrew.Deckhand(seq,Self,slot,rig.Drive,rig.Load,rig.Owner==Id,rig.MarkerReady,HaulState.From(Net,seq,0),w.Cargo,w.IceOpen,
                 out var order,out var act,out bool ice);
