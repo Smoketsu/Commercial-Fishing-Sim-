@@ -20,6 +20,10 @@ namespace Minnow
         const float Wake=.09f;              // Change in the direction of gravity that wakes it, about 5 degrees of roll.
         const float Rim=.87f;               // Top of the well, metres.
         const int Rounds=6;                 // How often each step pushes everything apart.
+        const float Falls=.5f;              // Time a fish gets to fall in before one that sticks out is tipped over, seconds.
+        const float Tilt=.002f;             // Most that each push tips it, metres.
+        const float Longest=6;              // After this many seconds the pile sleeps even if a fish still wriggles.
+        const float Front=.283f,Back=-.327f,Side=.34f; // Insides of the walls from the middle of the well: toward the crew, toward the sea, and fore and aft, metres.
 
         // The insides of the well, measured from Tools/Astra/Models/LandingWell.py. Fish stay on the side that Out points to.
         readonly struct Plate
@@ -29,10 +33,10 @@ namespace Minnow
         }
         const float Deep=.85f;              // Height of NetHaul.Well above the deck, taken off below.
         static readonly Plate[] plates={
-            new Plate(new V(.283f,.438f-Deep,0),new V(.163f,1,0)),  // Floor, sloping down toward the crew,
+            new Plate(new V(Front,.438f-Deep,0),new V(.163f,1,0)),  // Floor, sloping down toward the crew,
             new Plate(new V(-.235f,.53f-Deep,0),new V(.6f,1,0)),    // and its curl up the back.
-            new Plate(new V(.283f,0,0),-V.UnitX),new Plate(new V(-.327f,0,0),V.UnitX), // Front and back,
-            new Plate(new V(0,0,.34f),-V.UnitZ),new Plate(new V(0,0,-.34f),V.UnitZ)};  // and the two sides.
+            new Plate(new V(Front,0,0),-V.UnitX),new Plate(new V(Back,0,0),V.UnitX), // Front and back,
+            new Plate(new V(0,0,Side),-V.UnitZ),new Plate(new V(0,0,-Side),V.UnitZ)};  // and the two sides.
 
         public struct Fish
         {
@@ -41,14 +45,17 @@ namespace Minnow
             public Q Turn;                  // How the fish is turned: nose to +X and back to +Y before it.
             internal V WasNose,WasTail;     // The same one step ago.
             internal float Thin,Tall,Rod;   // Half its thickness, half its height from back to belly, and the length of the rod, metres.
+            internal float Age;             // Seconds since it left the scoop.
             public V Middle=>(Nose+Tail)/2;
+            internal bool Out=>Max(Nose.Y,Tail.Y)>Rim; // It sticks out at the top.
             internal bool Is(MarketFish kind,FishMark mark)=>Kind==kind && Mark.Size==mark.Size;
         }
         readonly Fish[] pile=new Fish[NetHaul.WellFish];
         public int Count{get;private set;}
         public Fish this[int i]=>pile[i];
-        public bool Asleep=>still>=Rest;
+        public bool Asleep=>still>=Rest || awake>=Longest;
         float still;                        // Seconds that nothing has moved.
+        float awake;                        // Seconds since something last disturbed the pile.
         float late;                         // Time not stepped yet, seconds.
         V down;                             // Direction of gravity when the pile last moved.
 
@@ -62,7 +69,7 @@ namespace Minnow
                 for(int k=0;k<now.Count;k++)
                     if(!known[k] && pile[i].Is(now[k].Kind,now[k].Mark)){known[k]=true;var f=pile[i];f.Mark=now[k].Mark;pile[keep++]=f;break;}
             bool settle=false;              // Some fish did not come from the scoop.
-            if(keep<Count)still=0;
+            if(keep<Count)still=awake=0;
             Count=keep;
             for(int k=0;k<now.Count && Count<pile.Length;k++)
             {
@@ -80,7 +87,7 @@ namespace Minnow
                 // The bag opens under them, so they leave it a little apart and turning.
                 V push=new V(Sin(k*2.4f),0,Cos(k*2.4f))*(.35f*Dt);
                 f.WasNose=f.Nose-push;f.WasTail=f.Tail+push;
-                pile[Count++]=f;still=0;
+                pile[Count++]=f;still=awake=0;
             }
             if(settle)for(int n=0;n<400;n++)Step(-V.UnitY);
         }
@@ -88,7 +95,7 @@ namespace Minnow
         public void Move(V pull,float dt)
         {
             if(Count==0)return;
-            if(V.Distance(pull,down)>Wake)still=0;
+            if(V.Distance(pull,down)>Wake)still=awake=0;
             if(Asleep)return;
             late=Min(late+dt,.05f);         // A very slow frame falls behind instead of taking longer still.
             for(;late>=Dt;late-=Dt)Step(pull);
@@ -96,10 +103,11 @@ namespace Minnow
         void Step(V pull)
         {
             if(still==0)down=pull;
+            awake+=Dt;
             float most=0;                   // Farthest that an end moves in this step, metres.
             for(int i=0;i<Count;i++)
             {
-                ref var f=ref pile[i];
+                ref var f=ref pile[i];f.Age+=Dt;
                 Glide(ref f.Nose,ref f.WasNose,pull);Glide(ref f.Tail,ref f.WasTail,pull);
             }
             for(int n=0;n<Rounds;n++)
@@ -112,7 +120,9 @@ namespace Minnow
                     V rod=f.Nose-f.Tail;float length=rod.Length();
                     rod*=length<1e-5f?0:.5f*(f.Rod/length-1);
                     f.Nose+=rod;f.Tail-=rod;
-                    foreach(var p in plates){Keep(p,ref f.Nose,f.WasNose,f.Thin);Keep(p,ref f.Tail,f.WasTail,f.Thin);}
+                    foreach(var p in plates){Keep(p,ref f.Nose,f.WasNose,f.Thin,f.Out);Keep(p,ref f.Tail,f.WasTail,f.Thin,f.Out);}
+                    if(f.Age<Falls || !f.Out)continue;
+                    if(f.Nose.Y>f.Tail.Y)Tip(ref f.Nose,ref f.Tail);else Tip(ref f.Tail,ref f.Nose);
                 }
             }
             for(int i=0;i<Count;i++)
@@ -129,14 +139,24 @@ namespace Minnow
             if(far>Fastest*Dt)go*=Fastest*Dt/far;
             was=p;p+=go;
         }
-        // Holds one end on the inside of a plate, and lets it rub there.
-        static void Keep(in Plate plate,ref V p,V was,float thin)
+        // A long fish can only lie from corner to corner. This brings the end that sticks out down, and its other end toward the corner farthest from it.
+        static void Tip(ref V high,ref V low)
+        {
+            float step=Min(Tilt,high.Y-Rim); // Less and less as it goes in, metres.
+            V way=NetHaul.Well-low;         // From the low end to that corner.
+            way+=new V(high.X-NetHaul.Well.X>(Front+Back)/2?Back:Front,0,high.Z>NetHaul.Well.Z?-Side:Side);way.Y=0;
+            float far=way.Length();
+            high.Y-=step;
+            if(far>step)low+=way*(step/far);
+        }
+        // Holds one end on the inside of a plate, and lets it rub there. loose: the fish sticks out. There is nothing up there to lean on, so it slips.
+        static void Keep(in Plate plate,ref V p,V was,float thin,bool loose)
         {
             float into=plate.Off+thin-V.Dot(p,plate.Out); // How deep it is in the plate, metres.
             if(into<=0)return;
-            if(p.Y>Rim)into=Min(into,.004f);// Above the rim there is no wall. A fish that hung a little to one side is led in.
+            if(p.Y>Rim)into=Min(into,.004f);// A fish that hung a little to one side is led in.
             p+=plate.Out*into;
-            p-=Drag(p-was,plate.Out,into);
+            if(!loose)p-=Drag(p-was,plate.Out,into);
         }
         // The part of a sideways move that friction takes away. go: the move. face: direction of the contact. press: how far it was pushed there.
         static V Drag(V go,V face,float press)
@@ -151,14 +171,14 @@ namespace Minnow
             V p=V.Lerp(a.Tail,a.Nose,s),q=V.Lerp(b.Tail,b.Nose,t),gap=p-q;
             float far=gap.Length();
             V face=far<1e-5f?V.UnitY:gap/far;
-            float flat=Abs(face.Y);         // 1 when one lies on the other, 0 side by side.
+            bool loose=a.Out || b.Out;      // One of them sticks out, so it slips past the other.
+            float flat=loose?1:Abs(face.Y); // 1 when one lies on the other, 0 side by side.
             float room=flat*(a.Thin+b.Thin)+(1-flat)*(a.Tall+b.Tall),into=room-far; // Space they need, and how much is missing, metres.
             if(into<=0)return;
             into=Min(into,.004f);           // Gently, so that a fish that starts inside another is not shot out.
             float wa=(1-s)*(1-s)+s*s,wb=(1-t)*(1-t)+t*t; // How easily each gives way at that point.
             V push=face*(into/(wa+wb));
-            V slide=Drag(p-V.Lerp(a.WasTail,a.WasNose,s)-q+V.Lerp(b.WasTail,b.WasNose,t),face,into)/(wa+wb);
-            push-=slide;
+            if(!loose)push-=Drag(p-V.Lerp(a.WasTail,a.WasNose,s)-q+V.Lerp(b.WasTail,b.WasNose,t),face,into)/(wa+wb);
             a.Tail+=push*(1-s);a.Nose+=push*s;b.Tail-=push*(1-t);b.Nose-=push*t;
         }
         static void Closest(in Fish a,in Fish b,out float s,out float t)

@@ -381,7 +381,7 @@ namespace Minnow
                         for(int i=0;i<NetHaul.ScoopFish;i++)
                         {
                             var mark=new FishMark(FishMark.Roll(group,4*load+i),100);well.Add((kind,mark));
-                            V middle=NetHaul.Well+new V(.05f*(i%2)-.2f,.35f+.05f*i,0),half=new V(MathF.Sin(i),-1,MathF.Cos(i))*(FishMark.Length(kind)*.0035f*mark.Scale); // As it hangs in the scoop, at the worst steady swing.
+                            V middle=NetHaul.Well+new V(.05f*(i%2)-.2f,.35f+.05f*i,0),half=V.Normalize(new V(MathF.Sin(i),-3,MathF.Cos(i)))*(FishMark.Length(kind)*.005f*mark.Scale); // Hanging nose down in the scoop, at the worst steady swing.
                             scoop.Add((kind,mark,middle+half,middle-half));
                         }
                         fast.Hold(well,scoop);slow.Hold(well,scoop);
@@ -405,6 +405,7 @@ namespace Minnow
                         {
                             V a=p[i].Nose-NetHaul.Well,b=p[i].Tail-NetHaul.Well;
                             foreach(V end in new[]{a,b})Check(end.X>-.34f && end.X<.3f && MathF.Abs(end.Z)<.35f && end.Y>-.42f,what+" stay in the well");
+                            if(asleep)Check(MathF.Max(a.Y,b.Y)<.17f,$"{what} lie in the well, not upright against a wall that is not there, {MathF.Max(a.Y,b.Y):F2}"); // The rim is at .02.
                             Check(V.Dot(V.Transform(V.UnitX,p[i].Turn),V.Normalize(a-b))>.99f,what+" point the way they lie");
                             for(int j=0;j<i;j++)Check(V.Distance(p[i].Middle,p[j].Middle)>.015f,what+" do not lie inside each other");
                         }

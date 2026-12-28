@@ -77,7 +77,7 @@ From the moment the marker is hooked, everyone sees the caught fish circling in 
 
 ## Fish in the well
 
-When the scoop is tipped, its fish fall out of the bottom from where they hung. They tumble, land on the fish already in the well, slide down toward the outlets and come to rest on their sides or leaning on a wall. They slide again when some are taken or when the boat rolls by about 5 degrees. The empty scoop hangs there for 0.8 seconds more.
+When the scoop is tipped, its fish fall out of the bottom from where they hung. They tumble, land on the fish already in the well, slide down toward the outlets and come to rest on their sides or leaning on a wall. A long salmon that sticks out at the top is tipped over, so that it ends up lying from corner to corner. They slide again when some are taken or when the boat rolls by about 5 degrees. The empty scoop hangs there for 0.8 seconds more.
 
 `WellPile` works this out on each screen, only for the picture. Which fish are in the well comes from the host as before, so everyone sees the same fish, though they may lie differently. Fish that miss the well still appear on deck at once.
 
@@ -91,11 +91,16 @@ When the scoop is tipped, its fish fall out of the bottom from where they hung. 
 | `Wake` | 0.09 | Change in the direction of gravity that wakes it |
 | `Rim` | 0.87 | Top of the well above the deck, metres |
 | `Rounds` | 6 | How often each step pushes the fish apart |
+| `Falls` | 0.5 | Time a fish gets to fall in before one that sticks out is tipped over, seconds |
+| `Tilt` | 0.002 | Most that each push tips it, metres |
+| `Longest` | 6 | After this many seconds the pile sleeps even if a fish still wriggles |
+| `Front`, `Back`, `Side` | 0.283, -0.327, 0.34 | Insides of the walls from the middle of the well, metres |
 | `plates` | | The insides of the well: floor, its curl at the back, and four walls |
 | `Nose`, `Tail`, `WasNose`, `WasTail` | | Ends of a fish now and one step ago, deck metres |
 | `Turn` | | How the fish is turned: nose to +X and back to +Y before it |
 | `Thin`, `Tall`, `Rod` | | Half its thickness, half its height from back to belly, and its length without the rounded ends, metres |
-| `still`, `late`, `down` | | Seconds that nothing moved, time not stepped yet, and direction of gravity when the pile last moved |
+| `Age`, `Out` | | Seconds since a fish left the scoop, and whether it sticks out at the top |
+| `still`, `awake`, `late`, `down` | | Seconds that nothing moved, seconds since the pile was last disturbed, time not stepped yet, and direction of gravity when the pile last moved |
 | `pile`, `well`, `hung` | | In `NetCatchView`: the pile, the fish the host says are in the well, and those last seen in the scoop |
 | `sway`, `open` | | The scoop's distance from the middle of the well when it was last full, metres, and until when it hangs there empty |
 
