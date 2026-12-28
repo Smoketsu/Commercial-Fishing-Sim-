@@ -201,7 +201,7 @@ namespace Minnow
                 if(s.Id==0) continue;
                 if(!Danger.Wet(s.Mode)) {s.Exposed=0;continue;}
                 if(s.Mode==Mode.Towed && Risk.Hauling!=0 && Line.User==s.Id) continue; // A crewmate is pulling them in.
-                if(++s.Exposed<ExposureLimit(i)) continue;
+                if(++s.Exposed<ExposureLimit(i) || Kraken.Carries) continue; // Not while she is thrown, or the throw would take them again.
                 Release(s.Id);
                 s.Board(Deck.Spawn(i));s.Patch=s.Repair=0;s.Exposed=0;
             }

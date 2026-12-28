@@ -147,7 +147,7 @@ namespace Minnow
         public bool ActJunk(ulong id,JunkAct act,int number,Frame hull)
         {
             int i=id==0?-1:Find(id);
-            if(!JunkFree(i) || number!=Junk.Number || !SeaJunk.Offer(Junk,Crew[i],hull,true,out var can) || can!=act)return false;
+            if(!JunkFree(i) || Kraken.Carries && act==JunkAct.Throw || number!=Junk.Number || !SeaJunk.Offer(Junk,Crew[i],hull,true,out var can) || can!=act)return false;
             var s=Crew[i];
             if(act==JunkAct.Throw)
             {

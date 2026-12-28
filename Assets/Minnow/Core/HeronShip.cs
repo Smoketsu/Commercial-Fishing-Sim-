@@ -174,6 +174,7 @@ namespace Minnow
             Array.Clear(Plant.Loose,0,96);Array.Clear(loose,0,96);
             for(int b=0;b<12;b++)
                 while(!Plant.Shut[b] && Plant.Count[b]>Plant.Strapped[b]){Plant.Count[b]--;racks[b].RemoveAt(racks[b].Count-1);}
+            for(int i=0;i<6;i++)Plant.Poles?.PutBack(i);
             Plant.Revision++;
         }
         // Crew slot i has a pusher or a fishing pole in both hands.
@@ -482,6 +483,7 @@ namespace Minnow
         {
             int i=Find(id);
             if(Ship==null || i<0 || id==0)return false;
+            if(Kraken.Carries && job is Chore.Net or Chore.TakePole or Chore.Chum)return false; // No net, line or bait into the sea from a boat in the air.
             ref var s=ref Crew[i];
             bool crate=s.Hands>=HandPose.Crate; // Or a pusher.
             if(s.Hands==HandPose.Gnome || s.Mode!=Mode.Deck || s.Partner!=0 || s.Patch!=0 && job!=Chore.Ladder && job!=Chore.Escape && job!=Chore.Power ||

@@ -11,16 +11,19 @@ Nate's rules: get every sucker off in time and it just leaves. Otherwise it pick
 | Blue Heron practice, as host | **Ctrl + F4**, or **Kraken** in the pause menu under Drills |
 | A test company at sea on the Blue Heron, as host | **Kraken** in the [test menu](Test-Menu.md) |
 
-It is refused on the other boats, and while she is aground, tied up, towed, leaking, near a squall or bothered by sharks. **F8** starts a practice over.
+It is refused on the other boats, while she is aground, tied up, towed, leaking or bothered by sharks, when a squall is due within 3 minutes, in the 90 quiet seconds after the last one, and where it could not throw her into deep water. While it is here, the squall and leak drills are refused, and she can't be tied up or sell her catch. **F8** starts a practice over.
 
 ## What the crew sees
 
 1. **Something below, 25 seconds.** An alarm, and the water boils harder and harder on both sides. Get 60 m away and it loses her. That costs nothing.
 2. **The grip, 60 seconds.** Two or three arms come over the rails and hold her where she is. The side bends in under each arm and gets deeper every 10 seconds. The left seam opens after 15 seconds and the right one after 30.
+   The button only pries then. The sorting table and other gear beside the arm don't feel it until you let go and press again.
    Stand beside an arm and hold the **left mouse button** to pry with a gaff. The yellow sucker at the tip comes off first, and the tip draws back to the next one. One person needs 2.5 seconds for a sucker, and two at one arm need half of that. A sucker that is left half done sticks again. An arm without suckers slides off.
 3. **All off in time.** The arms sink back. She keeps her net, her fish and her dents. The leaks stay until somebody patches them.
 4. **Too slow.** It lifts her clear of the sea and holds her there for a moment, 4 seconds in all. Then she flies about 450 m in 10 seconds.
-   Hold **Q** and you ride her down. The wheel, the wheelhouse and the hold are safe without it. Everybody else flies beside her, swims, and is back on deck after the usual 35 seconds. Nobody dies of the throw.
+   Hold **Q** and you ride her down. The wheel, the wheelhouse and the hold are safe without it. Everybody else flies beside her, swims, and is back on deck after the usual 35 seconds, but never before she has landed. Nobody dies of the throw.
+   Until she is down, nothing goes from her into the sea: no anchor, net, life ring, hook, skis or lure. Whoever is skiing or hangs on the ring's line when she is lifted, swims.
+   A player who joins in the air has 3 seconds to take hold. If the connection drops out while somebody holds Q, they still hold on for a second.
 5. **The landing.** She comes down upright in deep open water, with her bottom pushed in and both seams open. A net in the water and every crate that is not behind a closed gate or in somebody's arms are gone. After that, 90 quiet seconds: no sharks and no second kraken.
 
 | Players alive | Arms | Suckers on each |
@@ -29,9 +32,10 @@ It is refused on the other boats, and while she is aground, tied up, towed, leak
 | 2 or 3 | 2 | 10 |
 | 4 or more | 3 | 12 |
 
-Three things that are easy to miss:
+Four things that are easy to miss:
 
-- **She can't sink while it holds her.** With both seams open she would go down after about 57 seconds, before the throw. So the water stops rising at half of what sinks her, and all of it runs out when she is lifted. The seams open again on landing.
+- **She can't sink while it holds her, nor in the 90 quiet seconds after it.** The water stops rising at half of what sinks her, and all of it runs out when she is lifted. The seams open again on landing. Without the limit she would go down before the throw, or 35 seconds after the landing, just before those who were thrown are back to patch her. When the quiet time is over she has another 22 seconds.
+- **Where no deep water is in reach it lets her go.** She may drift somewhere shallow in the warning. The arms then slide off when the time is up, and she isn't thrown.
 - **The new net is free** and on the drum at once. Charging for it can wait until the kraken comes in contracts.
 - **The dents are only drawn.** They never slow her down, and they are gone after the trip.
 
@@ -42,6 +46,8 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | File | Purpose |
 | --- | --- |
 | `Core/Kraken.cs` | Every rule, all on the host: stages, suckers, leaks, the path of the throw, where she may land |
+| `Core/Watch.cs`, `Core/BoatAnchor.cs`, `Core/Danger.cs`, `Core/SeaJunk.cs` | What is refused while she is carried, and the buttons as `SortHands` passes them on |
+| `Core/Threat.cs` | `SquallDue`: whether a squall would arrive within some time. The sharks use it too |
 | `Core/HullDamage.cs`, `Core/HullBlows.cs` | The groove, a new kind of dent, and its place in the packet to the guests |
 | `Core/HeronShip.cs`, `Core/HeronTrawl.cs` | `Shaken` and `Lose`: what falls out of her |
 | `Core/DangerLines.cs` | The line at the top of the view |
@@ -70,7 +76,9 @@ Times are ticks, 50 a second.
 | `Pop` | 125 | Work on one sucker by one person, 2.5 s |
 | `Slip` | 2 | Ticks of work lost per tick while nobody pries |
 | `FirstLeak`, `NextLeak` | 750, 1500 | When the left and the right seam open, counted from the grip |
-| `Brim` | 2500 | Most water in her while it holds her, in units of `Bilge`. Half of what sinks her |
+| `Brim` | 2500 | Most water in her while it holds her and in the quiet time after it, in units of `Bilge`. Half of what sinks her |
+| `Lost` | 50 | How long somebody who held on still counts as holding on while no message comes from their computer, 1 s |
+| `Welcome` | 150 | Time for somebody who joins in the air to take hold, 3 s |
 | `Squeeze` | 500 | Ticks between two presses of an arm, 10 s |
 | `First`, `More` | 400000, 110000 J | Energy of the first press and of each one after. About 0.17 m deep at first and 0.40 m at the end |
 | `Bottom` | 110000 J | Energy of each of the three dents in the bottom, about 0.16 m deep |
@@ -101,6 +109,15 @@ What changes during an attack:
 
 Worked out from those: `Suckers` (left on all arms), `Here` (it is about), `Busy` (the same with the quiet time), `Carries` (it moves the boat), `Aloft` (ticks since the lift began), `At` (arm a person can pry at), `Throws` (whether the throw takes somebody off her), `Path` and `Speed` (place, position and speed at any tick of the lift and the flight).
 
+Kept by the host only, one for each crew slot, in `Watch`:
+
+| Field | Meaning |
+| --- | --- |
+| `pries` | The left button belongs to the suckers until this player lets go of it |
+| `held`, `silent` | Whether their last message said that they hold on, and the ticks since then |
+| `welcome` | Ticks for which the throw still spares somebody who has just joined |
+| `sorted` | What they press, as the rest of the game sees it: without the button that pries, and with Q kept for `Lost` ticks |
+
 ### The groove: `Core/HullDamage.cs`
 
 | Value | Setting | Meaning |
@@ -122,7 +139,7 @@ Worked out from those: `Suckers` (left on all arms), `Here` (it is about), `Busy
 | `Pull` | 6 m/s | How fast a tip draws back to the next sucker |
 | `Hook` | 2.15 m | From the gaff's after grip to its hook |
 | `Way` | 11 points | The way of an arm from the sea over the rail to the deck |
-| `grown`, `drawn`, `next` | one for each arm | How much of it is out, how far its tip has drawn back, and where the sucker to pry is |
+| `grown`, `drawn`, `next`, `ready` | one for each arm | How much of it is out, how far its tip has drawn back, where the sucker to pry is, and whether that is known yet |
 | `place`, `turn` | | The hull that the arms hold. They stay behind when she is thrown |
 | `Bar`, `BarWay`, `Grip` | | This player's hands on the gaff, for `LineHands` in `SeaTrial.Squid.cs` |
 
@@ -144,3 +161,6 @@ The version that takes this in must raise the network numbers, because `KrakenRp
 - The hired deckhand does not help yet.
 - Ice, piers and the bottom still leave no dents on the Blue Heron, as before.
 - The throw goes in one of 16 directions. In our tests from every 250 m of all regions it was at least 150 m long, and at least three quarters of the throws went the full 450 m.
+- Crates in the chute are not lost, and a gate that is still closing already protects its rack.
+- Somebody on the roof, at the lure or being carried reads "Hold Q", but has to leave that first.
+- Somebody whose connection breaks in the middle of their own flight goes on with it when they rejoin.

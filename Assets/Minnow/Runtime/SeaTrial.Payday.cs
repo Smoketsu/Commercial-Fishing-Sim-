@@ -270,6 +270,7 @@ namespace Minnow
                     company.Depart(sender,rev,order.Seat);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);
+                    if(sim.Kraken.Here && order.Action!=PortAction.CastOff)break; // She can't be tied up or sell her catch in its arms.
                     if(i>=0 && (sim.Crew[i].Mode==Mode.Helm || sim.Crew[i].Mode==Mode.Deck))
                     {
                         if(order.Action==PortAction.Bell)

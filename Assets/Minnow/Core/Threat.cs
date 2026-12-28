@@ -69,6 +69,14 @@ namespace Minnow
     {
         // Today's threat. The host sets it with Threat.Start after StartTrip. Reset clears it.
         public Threat Threat;
+        // Whether a squall would arrive in this many ticks. hull: the boat now.
+        bool SquallDue(Frame hull,int span)
+        {
+            // As if the boat lay still, because its course swings right round while it sets a net.
+            var still=new Frame(hull.Origin,hull.Rotation,V.Zero,V.Zero,hull.Centre);
+            return Risk.Enabled!=0 && (Risk.Spatial ? !Risk.Spent && Risk.Plan(Fishing.TripSeed).Eta(still)<span*Motor.Dt :
+                Risk.Until>0 && Risk.Until<span);
+        }
         // hull: the boat now. The other values are explained at Threat.Step.
         public bool StepThreat(Frame hull,int lure,bool bait,int every)
         {
@@ -77,11 +85,7 @@ namespace Minnow
             bool busy=Kraken.Busy || Risk.Alert || Risk.Storm || Risk.Easing || Risk.Water.Holes!=0 || Risk.Water.Alarm;
             // What is left of the visit, and the calm after it. A long wait for bait uses up the time before a squall.
             int span=(Threat.Stage==ThreatStage.Warning?Threat.Left:Threat.Warning)+Threat.Longest+Threat.Calm;
-            // As if the boat lay still, because its course swings right round while it sets a net.
-            var still=new Frame(hull.Origin,hull.Rotation,V.Zero,V.Zero,hull.Centre);
-            bool due=Risk.Enabled!=0 && (Risk.Spatial ? !Risk.Spent && Risk.Plan(Fishing.TripSeed).Eta(still)<span*Motor.Dt :
-                Risk.Until>0 && Risk.Until<span); // A squall would arrive before that is over.
-            return Threat.Step(busy,!due && !swimmer,lure,bait,every);
+            return Threat.Step(busy,!SquallDue(hull,span) && !swimmer,lure,bait,every);
         }
     }
 }

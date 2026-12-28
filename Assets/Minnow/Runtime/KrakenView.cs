@@ -33,6 +33,7 @@ namespace Minnow
         readonly float[] grown=new float[Kraken.Most];  // How much of each arm is out, 0 to 1.
         readonly float[] drawn=new float[Kraken.Most];  // How far each tip has drawn back, metres.
         readonly Vector3[] next=new Vector3[Kraken.Most];             // The sucker to pry next on each arm, world metres.
+        readonly bool[] ready=new bool[Kraken.Most];                  // Whether that place is known: the arm holds and is all the way out.
         readonly Vector3[] ways=new Vector3[Way.Length],fine=new Vector3[Fine],points=new Vector3[Rings]; // One arm: its corners, its measured curve and what is drawn, world metres.
         readonly float[] along=new float[Fine],thick=new float[Rings];                                    // Length of the curve up to each fine point, and half the thickness at each ring, metres.
         readonly Vector3[] grips=new Vector3[2]; // This player's left and right hand on the gaff, world metres.
@@ -45,6 +46,8 @@ namespace Minnow
         public Vector3 BarWay {get;private set;}
         /// <summary>Where a hand of this player is, world metres. side: 0 left, 1 right.</summary>
         public Vector3 Grip(int side)=>grips[side];
+        /// <summary>An arm is all the way out, so Next is known.</summary>
+        public bool Ready(int arm)=>ready[arm];
         /// <summary>Where the next sucker of an arm is, world metres.</summary>
         public Vector3 Next(int arm)=>next[arm];
 
@@ -72,7 +75,7 @@ namespace Minnow
         public void Hide()
         {
             root.gameObject.SetActive(false);Bar=false;
-            System.Array.Clear(grown,0,grown.Length);System.Array.Clear(drawn,0,drawn.Length);
+            System.Array.Clear(grown,0,grown.Length);System.Array.Clear(drawn,0,drawn.Length);System.Array.Clear(ready,0,ready.Length);
         }
         public void Dispose()
         {
@@ -98,10 +101,11 @@ namespace Minnow
                 int gone=on?k.Each-k[i].Left:0;                       // Suckers off this arm.
                 if(on)drawn[i]=Mathf.MoveTowards(drawn[i],gone*step,Pull*Time.deltaTime);
                 else if(!shown)drawn[i]=0;
+                ready[i]=on && grown[i]==1;
                 if(shown)Arm(i,squeeze,ocean);
                 for(int n=0;n<12;n++)
                 {
-                    bool seen=on && grown[i]==1 && n>=gone && n<k.Each;
+                    bool seen=ready[i] && n>=gone && n<k.Each;
                     if(suckers[i,n].gameObject.activeSelf!=seen)suckers[i,n].gameObject.SetActive(seen);
                     if(seen)Sucker(i,n,n==gone,k[i].Pried/(float)Kraken.Pop,Tip+n*step-drawn[i]);
                 }
@@ -169,7 +173,7 @@ namespace Minnow
             var who=world.At(slot);
             int arm=(k.Prying&1<<slot)!=0 && who.Id!=0?k.At(who.Pos):-1;
             bool mine=who.Id==me;
-            bool seen=arm>=0 && !(mine && !eye);                      // From outside, your own hands are not drawn.
+            bool seen=arm>=0 && ready[arm] && !(mine && !eye);        // From outside, your own hands are not drawn.
             if(!seen){if(gaffs[slot])gaffs[slot].gameObject.SetActive(false);return;}
             if(!gaffs[slot])
             {

@@ -49,6 +49,7 @@ namespace Minnow
             int i=Find(0);
             if (id==0 || i<0 || Find(id)>=0) return -1;
             hand[i]=default;deckMotion[i]=V.Zero;stuck[i]=0;crabClicks[i]=0;flocksFound[i]=0;cameDown[i]=-99;
+            ForgetHands(i);welcome[i]=Kraken.Carries?Kraken.Welcome:0;
             Crew[i]=new Sailor{Id=id};
             Crew[i].Board(Deck.Spawn(i));
             return i;
@@ -204,6 +205,7 @@ namespace Minnow
             }
             if (action==ActionKey.Throw && Line.State==RingMode.Held && Line.User==s.Id && s.Mode==Mode.Deck)
             {
+                if (Kraken.Carries) return;
                 float pitch=Math.Clamp(-s.Pitch,-35,45)*.017453293f;
                 V aim=Motor.Wish(new Command{Yaw=s.Yaw,Z=1});
                 Line.Point=f.World(s.Pos+V.UnitY*1.48f);
@@ -225,7 +227,7 @@ namespace Minnow
             }
             if (action==ActionKey.Trail)
             {
-                if (Line.User!=s.Id && Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Board && s.Mode==Mode.Deck && Ski.Ready(f) && FreeLane() is var lane && lane>=0)
+                if (Line.User!=s.Id && Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Board && s.Mode==Mode.Deck && Ski.Ready(f) && !Kraken.Carries && FreeLane() is var lane && lane>=0)
                     {Release(s.Id);Trail.Begin(ref s,lane,f);}
                 return;
             }
@@ -259,7 +261,7 @@ namespace Minnow
                 case Fixture.Lamp: Lamp=!Lamp; break;
                 case Fixture.Ballast: Shift(Cargo==1 ? (Fitted!=RailKit.None ? 0:-1) : Cargo+1,f); break;
                 case Fixture.Ladder: BeginClimb(ref s); break;
-                case Fixture.Board: if (Ski.Ready(f) && Math.Abs(Fishing.Hold.Clock-cameDown[i])>=Lookout.Rest) {Release(s.Id);Ski.Start(ref s,f);} break;
+                case Fixture.Board: if (Ski.Ready(f) && !Kraken.Carries && Math.Abs(Fishing.Hold.Clock-cameDown[i])>=Lookout.Rest) {Release(s.Id);Ski.Start(ref s,f);} break;
                 case Fixture.Roof: if (Fitted!=RailKit.Squid && Math.Abs(Fishing.Hold.Clock-cameDown[i])>=Lookout.Rest && FreeSeat() is var seat && seat>=0) {Release(s.Id);Lookout.Start(ref s,seat);} break;
             }
         }
@@ -275,6 +277,8 @@ namespace Minnow
         public void Tick(Command[] inputs, Frame old, Frame f, ISea sea)
         {
             lastHull=f;tickHull=old;
+            var pressed=inputs;                      // The kraken reads the buttons as they came.
+            inputs=SortHands(inputs);
             bool pull=false;
             for (int i=0;i<Crew.Length;i++)
             {
@@ -326,7 +330,7 @@ namespace Minnow
             StepShip(inputs,f);
             StepIce(f);
             StepCrab(inputs,f);
-            StepKraken(inputs,f);
+            StepKraken(pressed,f);
             tickHull=null;
         }
         void StepRing(Frame f, ISea sea, bool pull)

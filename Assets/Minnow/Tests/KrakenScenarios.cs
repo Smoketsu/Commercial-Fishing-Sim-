@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Minnow.Heron;
+using Chore=Minnow.Heron.Job;
 using Q=System.Numerics.Quaternion;
 using V=System.Numerics.Vector3;
 
@@ -91,9 +92,20 @@ namespace Minnow
             w=Grabbed(1,out f);
             for(int t=0;t<700;t++){var next=Hull(f.Origin+V.UnitZ*.1f,5);w.Tick(new Command[6],f,next,sea);f=next;}
             Check(w.Kraken.Stage==KrakenStage.Over && !w.Kraken.Busy && w.Blows.Hits.Count==0,"It followed her");
-            // Only the Blue Heron, and not on top of other trouble.
+            // Only the Blue Heron, not on top of other trouble, not again in the quiet time, and only where it can throw her into deep water.
             w=new Watch{Bed=p=>open};w.Join(1);w.Risk.Enabled=1;w.Risk.Water.Holes=1;
             Check(!w.CallKraken(f),"It came to a leaking boat");
+            w.Risk.Water.Holes=0;w.Risk.Until=5000;
+            Check(!w.CallKraken(f),"It came with a squall 100 seconds away");
+            w.Risk.Until=-3000;w.Kraken=new Kraken{Stage=KrakenStage.Over,Left=9};
+            Check(!w.CallKraken(f),"It came in the quiet time");
+            w.Kraken.Left=0;w.Bed=p=>Kraken.Deep-1;
+            Check(!w.CallKraken(f),"It came where she can't be thrown");
+            w.Bed=p=>open;Check(w.CallKraken(f),"It stays away without a reason");
+            // Driven into shallow water in the warning, she isn't thrown either.
+            w=Grabbed(1,out f);w.Bed=p=>Kraken.Deep-1;
+            Lie(w,f,Kraken.Warning+Kraken.Hold);
+            Check(w.Kraken.Stage==KrakenStage.Leaving,"No deep water, and it is "+w.Kraken.Stage);
             Deck.Use(Boat.TinMinnow);w=new Watch{Bed=p=>open};w.Join(1);
             Check(!w.CallKraken(f),"It came to Tin Minnow");
         });
@@ -124,10 +136,10 @@ namespace Minnow
                 highest=MathF.Max(highest,next.Origin.Y);fastest=MathF.Max(fastest,next.Velocity.Length());
                 w.Tick(keys,f,next,sea);f=next;
             }
-            Check(ticks==Kraken.Lift+Kraken.Flight,"Took "+ticks+" ticks");
+            Check(ticks==Kraken.Lift+Kraken.Flight+1,"Took "+ticks+" ticks");
             end=f.Origin;
-            Check(MathF.Abs(Inlet.Range(from,end)-Kraken.Farthest)<2 && highest>80 && highest<150 && fastest<75,"Flew "+Inlet.Range(from,end)+" m, "+highest+" m high, at "+fastest+" m/s");
-            Check(f.Direction(V.UnitY).Y>.999f && MathF.Abs(end.Y-HeronHull.Float)<2,"Landed at "+end.Y+" m, leaning "+f.Direction(V.UnitY).Y);
+            Check(MathF.Abs(Inlet.Range(from,end)-Kraken.Farthest)<.1f && highest>80 && highest<150 && fastest<75,"Flew "+Inlet.Range(from,end)+" m, "+highest+" m high, at "+fastest+" m/s");
+            Check(f.Direction(V.UnitY).Y>.999f && MathF.Abs(end.Y-HeronHull.Float)<.05f,"Landed at "+end.Y+" m, leaning "+f.Direction(V.UnitY).Y);
             Check(w.Crew[0].Mode==Mode.Deck && w.Crew[2].Mode==Mode.Helm && w.Pilot==3 && w.Crew[3].Mode==Mode.Down,"Those who held on are "+w.Crew[0].Mode+", "+w.Crew[2].Mode+" and "+w.Crew[3].Mode);
             Check(w.Crew[1].Mode is Mode.Air or Mode.Swim,"Who let go is "+w.Crew[1].Mode);
             Check(w.Risk.Water.Holes==3 && w.Blows.Hits.Count==6 && w.Blows.Hits.Count(h=>h.Groove==0)==3,"Wrong damage");
@@ -138,6 +150,98 @@ namespace Minnow
             Check(w.Crew[1].Mode==Mode.Deck,"Not back on deck after the usual time");
             Check(w.Kraken.Busy && !w.Kraken.Here,"No quiet time after the throw");
             w.Reset();Check(w.Kraken.Stage==KrakenStage.Away,"It outlived the trip");
+        });
+        // One player who does nothing at all is thrown, comes back, and still has time to close the seams.
+        static void KrakenAlone()=>OnHeron(()=>
+        {
+            var w=Grabbed(1,out var f);
+            w.Crew[0].Board(new V(2.5f,0,-6));
+            int back=0;                                        // Ticks from the landing until they are on deck again.
+            for(int t=0;t<Kraken.Warning+Kraken.Hold+Kraken.Lift+Kraken.Flight+1+Kraken.Calm;t++)
+            {
+                Lie(w,f,1);
+                Check(w.Risk.End==Loss.None,"She sank after "+t+" ticks, "+w.Kraken.Stage);
+                if(w.Kraken.Stage==KrakenStage.Over && w.Crew[0].Mode!=Mode.Deck)back++;
+            }
+            Check(back>1700 && back<2000 && w.Crew[0].Mode==Mode.Deck,"Back after "+back+" ticks, "+w.Crew[0].Mode);
+            Check(!w.Kraken.Busy && w.Risk.Water.Holes==3 && w.Risk.Water.Total<=Kraken.Brim+4,"Water "+w.Risk.Water.Total);
+            Lie(w,f,2000);
+            Check(w.Risk.End==Loss.Flood,"Nobody patches her, and she never sinks");
+        });
+        // The button that pries does nothing else, until it is pressed again.
+        static void KrakenButton()=>OnHeron(()=>
+        {
+            var w=Grabbed(1,out var f);
+            Lie(w,f,Kraken.Warning);
+            var spot=new V(-1.4f,0,-4.7f);                     // In reach of the arm on the port side and of the sorting table.
+            var keys=new Command[6];
+            bool Works(){keys[0].Seq++;Lie(w,f,1,keys);return w.Ship.Plant.Crew[0].Input.Has(Buttons.Reel);} // One tick. The gear on deck sees the button.
+            w.Crew[0].Board(spot);keys[0].Keys=Buttons.Reel;
+            Check(!Works() && w.Kraken.Prying==1 && keys[0].Has(Buttons.Reel),"The table takes the button too");
+            w.Kraken.B=default;                                // That arm slides off.
+            Check(!Works() && w.Kraken.Prying==0,"The table takes the button when the arm is gone");
+            w.Crew[0].Board(new V(0,0,-2.5f));Check(!Works(),"The button works again elsewhere");
+            keys[0].Keys=0;Works();keys[0].Keys=Buttons.Reel;
+            Check(Works(),"A new press does nothing");
+        });
+        // Nothing goes from a flying boat into the sea, and nobody stays on a line behind her.
+        static void KrakenAloft()=>OnHeron(()=>
+        {
+            var t=new HeronTrip(5);var w=t.W;
+            w.Bed=p=>open;
+            var ahead=Hull(t.Hull.Origin,Ski.Least+2);         // Fast enough for a skier.
+            Ski.Start(ref w.Crew[4],ahead);
+            V rider=w.Crew[4].World(ahead);
+            w.Kraken=new Kraken{Stage=KrakenStage.Grip,Left=1,From=t.Hull.Origin,A=new KrakenArm{Left=1}};
+            w.Tick(t.Inputs,ahead,ahead,sea);
+            Check(w.Kraken.Stage==KrakenStage.Lift && w.Crew[4].Mode==Mode.Swim && V.Distance(rider,w.Crew[4].Pos)<3 && w.Crew[4].Progress==0,"The skier is "+w.Crew[4].Mode);
+            w.Crew[0].Board(Deck.Pilot);w.Crew[0].Mode=Mode.Helm;w.Pilot=1;
+            t.Stand(2,.3f,1.45f);
+            w.Crew[2].Board(new V(2.8f,0,-6.6f));              // At the board for the skis.
+            w.Line=new Ring{State=RingMode.Held,User=4};w.Crew[3].Board(new V(1.9f,0,-7.5f));
+            void Try(ActionKey board)                          // board: skis or a lure.
+            {
+                w.Act(0,ActionKey.DropAnchor,ahead);w.Act(2,board,ahead);w.Act(3,ActionKey.Throw,ahead);
+            }
+            Try(ActionKey.Use);Check(w.Crew[2].Mode==Mode.Deck,"Off the boat in the air: "+w.Crew[2].Mode);
+            Try(ActionKey.Trail);Check(w.Anchored==AnchorState.Up,"The anchor drops in the air");
+            t.Run(1);                                          // Lies still, as in the lift, so that the winch would run.
+            Check(w.Kraken.Carries && !t.Do(2,Chore.Net),"The net goes out in the air");
+            Check(w.Crew[2].Mode==Mode.Deck,"Off the boat in the air: "+w.Crew[2].Mode);
+            Check(w.Line.State==RingMode.Held,"The ring is thrown in the air");
+            w.Kraken=default;
+            Check(t.Do(2,Chore.Net),"The net stays in when she floats");
+            Try(ActionKey.Trail);Check(w.Crew[2].Mode==Mode.Trail,"No lure when she floats");
+            w.Crew[2].Board(w.Crew[2].Pos);Try(ActionKey.Use);
+            Check(w.Anchored==AnchorState.Dropping && w.Crew[2].Mode==Mode.Ski && w.Line.State==RingMode.Flying,"Something stays refused when she floats");
+            w.Kraken=new Kraken{Stage=KrakenStage.Lift,Left=9};w.Tick(t.Inputs,ahead,ahead,sea);
+            Check(w.Anchored==AnchorState.Up,"The anchor holds her in the air");
+        });
+        // Who comes aboard during the flight gets a moment to take hold, and a short silence on the line isn't letting go.
+        static void KrakenNewcomers()=>OnHeron(()=>
+        {
+            var w=Grabbed(3,out var f);
+            w.Kraken=new Kraken{Stage=KrakenStage.Flight,Left=400,From=f.Origin,Turn=f.Rotation,Way=V.UnitZ,Far=450};
+            var keys=new Command[6];
+            var rail=new V(2.5f,0,-6);                         // On deck, outside.
+            void Press(int i,Buttons held)=>keys[i]=new Command{Seq=keys[i].Seq+1,Keys=held};
+            w.Crew[0].Board(rail);w.Crew[1].Board(new V(2.5f,0,-3));
+            w.Crew[2].Mode=Mode.Swim;w.Crew[2].Pos=f.World(new V(9,-1,0));w.Crew[2].Exposed=(ushort)(w.ExposureLimit(2)-20);
+            Press(0,Buttons.Brace);Press(1,Buttons.Brace);Lie(w,f,1,keys);
+            keys[0]=default;                                   // Nothing comes from them any more. The other one lets go.
+            Press(1,0);Lie(w,f,1,keys);
+            Check(w.Crew[0].Mode==Mode.Deck && w.Crew[1].Mode==Mode.Air,"Silent is "+w.Crew[0].Mode+", let go is "+w.Crew[1].Mode);
+            Lie(w,f,Kraken.Lost-2,keys);Check(w.Crew[0].Mode==Mode.Deck,"Thrown after a short silence");
+            Lie(w,f,2,keys);Check(w.Crew[0].Mode==Mode.Air,"A lost player holds on for good");
+            int a=w.Join(11),b=w.Join(12);
+            w.Crew[a].Board(rail);w.Crew[b].Board(new V(2.5f,0,-3));
+            Lie(w,f,Kraken.Welcome-1,keys);
+            Check(w.Crew[a].Mode==Mode.Deck && w.Crew[b].Mode==Mode.Deck,"Thrown as they joined");
+            Press(a,Buttons.Brace);Lie(w,f,2,keys);
+            Check(w.Crew[a].Mode==Mode.Deck && w.Crew[b].Mode==Mode.Air,"Who took hold is "+w.Crew[a].Mode+", who didn't is "+w.Crew[b].Mode);
+            Check(w.Crew[2].Mode==Mode.Swim,"Put back on a flying boat");
+            while(w.Kraken.Carries)Lie(w,f,1,keys);
+            Lie(w,f,1,keys);Check(w.Crew[2].Mode==Mode.Deck,"Not put back after the landing");
         });
         // The throw ends in deep open water wherever she is, in every region.
         static void KrakenLandings()
@@ -153,20 +257,24 @@ namespace Minnow
                     {
                         var f=Hull(new V(x,0,z));
                         var w=new Watch();w.Join(1);
-                        if(Soundings.Depth(f.Origin)<Kraken.Deep || Region.Coast!=null && Region.Coast(f.Origin)<20 || Region.Bare!=null && Region.Bare(f.Origin)<20)continue;
-                        tried++;
+                        // shallow: a place where the kraken can't be called or she can hardly float. She may drift there in the grip.
+                        bool shallow=Soundings.Depth(f.Origin)<Kraken.Deep || Region.Coast!=null && Region.Coast(f.Origin)<20 || Region.Bare!=null && Region.Bare(f.Origin)<20;
+                        if(!shallow)tried++;
                         w.Kraken=new Kraken{Stage=KrakenStage.Grip,Left=1,From=f.Origin,A=new KrakenArm{Left=1}};
                         w.Tick(new Command[6],f,f,sea);
+                        if(shallow && w.Kraken.Stage==KrakenStage.Leaving)continue; // No safe place in reach.
                         Check(w.Kraken.Stage==KrakenStage.Lift,"Not lifted");
                         V land=f.Origin+w.Kraken.Way*w.Kraken.Far;
-                        if(w.Kraken.Far<Kraken.Farthest)shorter++;
-                        Check(w.Kraken.Far>=150,region.Name+": thrown only "+w.Kraken.Far+" m from "+f.Origin);
-                        for(int i=0;i<24;i++)
+                        if(!shallow && w.Kraken.Far<Kraken.Farthest)shorter++;
+                        Check(w.Kraken.Far>=(shallow?Kraken.Step:150),region.Name+": thrown only "+w.Kraken.Far+" m from "+f.Origin);
+                        Check(Inlet.Range(land,Harbor.Berth)>=Kraken.Berth,region.Name+": lands at the pier");
+                        for(int i=0;i<8;i++)
                         {
-                            var p=land+new V(MathF.Sin(i*MathF.PI/12),0,MathF.Cos(i*MathF.PI/12))*20;
-                            Check(Soundings.Depth(p)>Shoals.Draft+2,region.Name+": lands in "+Soundings.Depth(p)+" m at "+p);
+                            var p=land+new V(MathF.Sin(i*MathF.PI/4),0,MathF.Cos(i*MathF.PI/4))*Kraken.Room;
+                            Check(Soundings.Depth(p)>=Kraken.Deep,region.Name+": lands in "+Soundings.Depth(p)+" m at "+p);
                         }
                     }
+                    if(region.Id==RegionId.GullInlet){var w=new Watch();w.Join(1);Check(w.CallKraken(Hull(V.Zero)),"It can't be called where a practice starts");}
                     Check(tried>5,region.Name+": only "+tried+" places tried");
                     Check(shorter<=tried/4,region.Name+": "+shorter+" of "+tried+" throws fall short");
                 }

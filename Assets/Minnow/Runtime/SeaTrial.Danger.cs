@@ -16,7 +16,7 @@ namespace Minnow
         // Host-only shortcuts operate on the unsaved watch. No damage arguments cross the wire.
         public bool Drill(bool flood,bool moving=false)
         {
-            if(returnClock.Active || !net.IsHost || company!=null && !company.Book.Testing || local==null || sim.Risk.End!=Loss.None) return false;
+            if(returnClock.Active || !net.IsHost || company!=null && !company.Book.Testing || local==null || sim.Risk.End!=Loss.None || sim.Kraken.Here) return false; // The kraken is trouble enough.
             sim.Risk.Practice(moving,vessel.Pose.Origin);
             if(flood)
             {

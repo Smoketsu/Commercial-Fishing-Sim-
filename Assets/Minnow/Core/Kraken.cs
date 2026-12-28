@@ -32,7 +32,9 @@ namespace Minnow
         public const int Pop=125;       // Work on one sucker by one person, 2.5 seconds. Two people on one arm halve it.
         public const int Slip=2;        // Ticks of work lost per tick while nobody pries.
         public const int FirstLeak=750,NextLeak=1500; // When the port and the starboard seam open, 15 and 30 seconds into the grip.
-        public const int Brim=2500;     // Water that can be in her while it holds her up, units of Bilge. That is half of what sinks her.
+        public const int Brim=2500;     // Water that can be in her while it holds her up and in the quiet time after it, units of Bilge. That is half of what sinks her.
+        public const int Lost=50;       // How long somebody who held on still counts as holding on while no word comes from their computer, 1 second.
+        public const int Welcome=150;   // Time for somebody who joins in the air to take hold, 3 seconds.
         public const int Squeeze=500;   // Each arm presses the hull again this often, every 10 seconds.
         public const float First=400000,More=110000; // Joules of its first press and of each one after. They bend her about .17 m at once and .4 m by the end.
         public const float Bottom=110000; // Joules of each of the three dents in the bottom when she lands, about .16 m deep.
@@ -74,7 +76,7 @@ namespace Minnow
         public int Suckers=>A.Left+B.Left+C.Left;                        // Still stuck, on all arms.
         public bool Here=>Stage!=KrakenStage.Away && Stage!=KrakenStage.Over; // It is about, or on the boat.
         public bool Busy=>Here || Stage==KrakenStage.Over && Left>0;      // The same with the quiet time after it. Other threats stay away.
-        public bool Carries=>Stage==KrakenStage.Lift || Stage==KrakenStage.Flight; // It moves the boat, not the sea.
+        public bool Carries=>Stage==KrakenStage.Lift || Stage==KrakenStage.Flight; // It moves the boat, not the sea. Nothing may go from her into the sea then.
         public int Aloft=>Stage==KrakenStage.Lift?Lift-Left:Stage==KrakenStage.Flight?Lift+Flight-Left:0; // Ticks since the lift began.
 
         // Arm that a person at p can pry at, or -1. p: deck metres.
@@ -112,12 +114,39 @@ namespace Minnow
     {
         // Host only. Reset clears it.
         public Kraken Kraken;
-        // Host. Brings it up under the boat. hull: the boat now. False when she can't be grabbed, or other trouble is here.
-        // shortcut: only a drill calls this, and nothing checks whether a squall is due soon. Add that and one attack a day when contracts call it.
+        // By crew slot. pries: the left button belongs to the suckers, until they let go of it. held: their last word was that they hold on.
+        readonly bool[] pries=new bool[6],held=new bool[6];
+        readonly int[] silent=new int[6];            // Ticks since that word, up to Kraken.Lost.
+        readonly int[] welcome=new int[6];           // Ticks for which the throw still spares somebody who has just joined.
+        readonly Command[] sorted=new Command[6];    // What everybody presses, as the rest of the game sees it.
+
+        void ForgetHands(int i){pries[i]=held[i]=false;silent[i]=welcome[i]=0;} // Somebody else gets crew slot i.
+        // First thing in a tick. inputs: what everybody presses, by crew slot. It is not changed, because the kraken reads it later.
+        // Returns the same for the rest of the game: without the button that pries, so that no gear works on it too,
+        // and with the brace of whoever held on when their messages stopped a moment ago.
+        Command[] SortHands(Command[] inputs)
+        {
+            for(int i=0;i<6;i++)
+            {
+                var c=inputs[i];
+                bool down=c.Has(Buttons.Reel);
+                if(c.Seq>0){silent[i]=0;held[i]=c.Has(Buttons.Brace);pries[i]&=down;}
+                else if(silent[i]<Kraken.Lost)silent[i]++; // Seq 0: no message came. That isn't letting go.
+                if(down && CanPry(Crew[i],Box,Line,Fishing) && Kraken.At(Crew[i].Pos)>=0)pries[i]=true;
+                if(pries[i])c.Keys&=~Buttons.Reel;
+                if(Kraken.Carries && held[i] && silent[i]<Kraken.Lost)c.Keys|=Buttons.Brace;
+                sorted[i]=c;
+            }
+            return sorted;
+        }
+        // Host. Brings it up under the boat. hull: the boat now. False when she can't be grabbed or thrown from here, or other trouble is here or due before it is all over.
+        // shortcut: only a drill calls this. Add one attack a day when contracts call it.
         public bool CallKraken(Frame hull)
         {
-            if(Deck.Boat!=Boat.BlueHeron || Kraken.Here || Risk.End!=Loss.None || Aground || Held || Towed ||
-                Threat.Stage is ThreatStage.Warning or ThreatStage.Attack || Risk.Alert || Risk.Storm || Risk.Water.Holes!=0)return false;
+            const int whole=Kraken.Warning+Kraken.Hold+Kraken.Lift+Kraken.Flight+Kraken.Calm; // Ticks of the longest visit and the quiet time after it.
+            if(Deck.Boat!=Boat.BlueHeron || Kraken.Busy || Risk.End!=Loss.None || Aground || Held || Towed ||
+                Threat.Stage is ThreatStage.Warning or ThreatStage.Attack || Risk.Alert || Risk.Storm || Risk.Water.Holes!=0 ||
+                SquallDue(hull,whole) || Aim(hull).Far==0)return false;
             Kraken=new Kraken{Stage=KrakenStage.Warning,Left=Kraken.Warning,From=hull.Origin};
             return true;
         }
@@ -125,8 +154,10 @@ namespace Minnow
         void StepKraken(Command[] inputs,Frame f)
         {
             ref var k=ref Kraken;
+            bool ended=k.Left==0;   // The last tick was the last of this stage.
             k.Prying=0;
             if(k.Left>0)k.Left--;
+            for(int i=0;i<6;i++)if(welcome[i]>0)welcome[i]--;
             switch(k.Stage)
             {
                 case KrakenStage.Warning:
@@ -145,9 +176,10 @@ namespace Minnow
                     if(k.Left==0){k.Stage=KrakenStage.Flight;k.Left=Kraken.Flight;}
                     break;
                 case KrakenStage.Flight:
-                    if(k.Left==0)TouchDown();else Fling(f);
+                    if(ended)TouchDown();else Fling(f); // Not before the boat has been at the very end of the path.
                     break;
             }
+            if(k.Busy && k.Stage!=KrakenStage.Warning)KeepAfloat();
         }
         // The arms come over the rails.
         void Seize(Frame f)
@@ -161,6 +193,7 @@ namespace Minnow
         void Pry(Command[] inputs)
         {
             Span<int> hands=stackalloc int[Kraken.Most]; // People at each arm.
+            hands.Clear();
             for(int i=0;i<6;i++)
             {
                 int arm=inputs[i].Has(Buttons.Reel) && CanPry(Crew[i],Box,Line,Fishing)?Kraken.At(Crew[i].Pos):-1;
@@ -193,35 +226,47 @@ namespace Minnow
             if(Risk.Enabled==0 || Risk.End!=Loss.None)return;
             if(age==Kraken.FirstLeak)Risk.Water.Holes|=Bilge.Port;
             if(age==Kraken.NextLeak)Risk.Water.Holes|=Bilge.Starboard;
-            // The arms hold her up, so she can't sink before they let go or lift her.
+        }
+        // The arms hold her up, so she can't sink before they let go or lift her. Nor in the quiet time after it, or she would be
+        // gone before those it threw off her are back on deck to patch her.
+        void KeepAfloat()
+        {
             for(int over=Risk.Water.Total-Kraken.Brim;over>0;over--)
                 if(Risk.Water.Left>Risk.Water.Right)Risk.Water.Left--;else Risk.Water.Right--;
         }
         // Too slow. Whatever ties her to the sea is gone, and the way of the throw is settled.
         void PickUp(Frame f)
         {
-            Kraken.Stage=KrakenStage.Lift;Kraken.Left=Kraken.Lift;Kraken.From=f.Origin;Kraken.Turn=f.Rotation;
-            Aim(f);
+            var (way,far)=Aim(f);
+            if(far==0){Kraken.Stage=KrakenStage.Leaving;Kraken.Left=Kraken.Sinking;return;} // Nowhere safe to come down, so it lets her go.
+            Kraken.Stage=KrakenStage.Lift;Kraken.Left=Kraken.Lift;Kraken.From=f.Origin;Kraken.Turn=f.Rotation;Kraken.Way=way;Kraken.Far=far;
             Risk.Water.Holes=0;Risk.Water.Left=Risk.Water.Right=0;Risk.Water.Critical=0; // It all runs out of her in the air. The seams open again when she lands.
             RaiseAnchor();DropPath(PathEnd.Stopped);Throttle=Rudder=0;Risk.Auto=0;
-            for(int i=0;i<6;i++)if(Crew[i].Id!=0 && Crew[i].Mode==Mode.Towed){Release(Crew[i].Id);Crew[i].Mode=Mode.Swim;} // Their line parts.
+            for(int i=0;i<6;i++) // Whoever hangs on a line behind her swims, because it parts.
+            {
+                ref var s=ref Crew[i];
+                if(s.Id==0 || !(s.Mode is Mode.Towed or Mode.Ski))continue;
+                Release(s.Id);
+                if(s.Mode==Mode.Ski){s.Pos=Ski.World(f,s.Pos);Ski.Off(ref s);}
+                s.Mode=Mode.Swim;s.Revision++;
+            }
             if(Line.State!=RingMode.Held)Line=default;
             Ship?.Shaken(Grounds);
         }
-        // The farthest throw that ends in deep open water. It starts looking in another direction every trip.
-        void Aim(Frame f)
+        // The farthest throw from f that ends in deep open water: its direction, and its length in metres. That is 0 when there is none.
+        // It starts looking in another direction every trip.
+        (V Way,float Far) Aim(Frame f)
         {
             const int ways=16;                           // Directions to try.
             float first=(uint)Fishing.TripSeed%ways;     // Which one comes first.
-            Kraken.Way=V.UnitZ;Kraken.Far=0;             // Straight up and down again, when nothing else is deep enough. She floated there.
             for(float far=Kraken.Farthest;far>0;far-=Kraken.Step)
                 for(int i=0;i<ways;i++)
                 {
                     float angle=(first+i)*2*MathF.PI/ways;
                     var way=new V(MathF.Sin(angle),0,MathF.Cos(angle));
-                    if(!Safe(Fishery.Flat(f.Origin)+way*far))continue;
-                    Kraken.Way=way;Kraken.Far=far;return;
+                    if(Safe(Fishery.Flat(f.Origin)+way*far))return (way,far);
                 }
+            return default;
         }
         // She can come down at p: deep water all round, away from the pier, shores, reefs and the edge of the map.
         bool Safe(V p)
@@ -244,7 +289,7 @@ namespace Minnow
             for(int i=0;i<6;i++)
             {
                 ref var s=ref Crew[i];
-                if(!Kraken.Throws(s))continue;
+                if(!Kraken.Throws(s) || welcome[i]>0)continue;
                 Release(s.Id);
                 if(s.Mode!=Mode.Deck)s.Board(s.Mode==Mode.Lookout?Lookout.Foot:s.Pos); // Down, staggering, carried, on the roof or on a trail line.
                 V side=V.Transform(new V(s.Pos.X<0?-1:1,0,0),f.Rotation); // Out over the nearer rail.

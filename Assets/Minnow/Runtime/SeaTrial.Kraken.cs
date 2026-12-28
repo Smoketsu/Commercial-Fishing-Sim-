@@ -30,10 +30,10 @@ namespace Minnow
             krakenView?.Dispose();krakenView=null;krakenSeen=default;
         }
         // Practice and test companies on the Blue Heron only, like SharkDrill. It takes hold after the usual warning.
-        // Refused while it or another danger is about.
+        // Refused while she is tied up, while it or another danger is about, and where the throw would find no deep water.
         public bool KrakenDrill()
         {
-            if(returnClock.Active || !net.IsHost || company!=null && !company.Book.Testing || local==null || !Sailing || !sim.CallKraken(vessel.Pose))return false;
+            if(returnClock.Active || !net.IsHost || company!=null && !company.Book.Testing || local==null || !Sailing || company!=null && company.Book.Tied || !sim.CallKraken(vessel.Pose))return false;
             if(sim.Risk.Enabled==0){sim.Risk.Practice(false);sim.Risk.Until=-3000;} // A practice without dangers yet. Leaks need them on, but no squall may come with it.
             return true;
         }
@@ -97,9 +97,10 @@ namespace Minnow
             return "Hold LMB  Pry the sucker off";
         }
         // Keeps the left button for the suckers, so the gear beside an arm doesn't take it too. The host reads the button itself.
-        bool KrakenInput(Sailor self,Mouse mouse)
+        // True: no gear may act on this frame's keys. E and a grip on a crewmate go first, so that a rescue still works.
+        bool KrakenInput(Sailor self,Keyboard k,Mouse mouse)
         {
-            if(mouse==null || !mouse.leftButton.isPressed || KrakenArmBy(self)<0)return false;
+            if(mouse==null || !mouse.leftButton.isPressed || k.eKey.isPressed || pendingPerson!=0 || activeGesture!=0 || KrakenArmBy(self)<0)return false;
             CancelPass();return true;
         }
         // Shows where the arms are.
@@ -107,7 +108,7 @@ namespace Minnow
         {
             if(krakenView==null || KrakenNow.Stage!=KrakenStage.Grip)return;
             for(int i=0;i<Kraken.Most;i++)
-                if(KrakenNow[i].Left>0)PinWorld(krakenView.Next(i)+Vector3.up*.35f,KrakenNow[i].Left==1?"1 sucker":KrakenNow[i].Left+" suckers",honey);
+                if(KrakenNow[i].Left>0 && krakenView.Ready(i))PinWorld(krakenView.Next(i)+Vector3.up*.35f,KrakenNow[i].Left==1?"1 sucker":KrakenNow[i].Left+" suckers",honey);
         }
         // White water where it rises, in the last part of the warning.
         void KrakenBoil()

@@ -78,7 +78,7 @@ namespace Minnow
             for(int i=0;i<count && same;i++)
             {
                 HullHit a=blows.Hits[i],b=shown[i];
-                same=a.Point==b.Point && a.Push==b.Push && a.Energy==b.Energy;
+                same=a.Point==b.Point && a.Push==b.Push && a.Energy==b.Energy && a.Groove==b.Groove;
             }
             if(!same)shown=count==0?Array.Empty<HullHit>():blows.Hits.ToArray();
             if(!same && count==0)Restore();             // Whole again at once, even while a job runs.

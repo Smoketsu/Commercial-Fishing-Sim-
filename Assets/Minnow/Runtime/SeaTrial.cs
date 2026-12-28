@@ -349,7 +349,7 @@ namespace Minnow
                     else
                     {
                         vessel.Drive(sim,ocean);KeepOffShoals(pose);
-                        if(sim.Kraken.Stage==KrakenStage.Grip)vessel.HoldLines(sim.Kraken.From);
+                        if(sim.Kraken.Stage==KrakenStage.Grip)vessel.HoldLines(Fishery.Flat(sim.Kraken.From));
                         if(sim.NetRig!=null && sim.NetRig.Count>0)
                             vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
                         LoadLine(pose);LoadHaul(pose);LoadSquid(pose);LoadTuna(pose);PullTow(pose);

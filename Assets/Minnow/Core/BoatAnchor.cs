@@ -18,10 +18,10 @@ namespace Minnow
         public bool HardStop=>!Towed && (braking || Anchored==AnchorState.Dropping); // Vessel.Drive brakes the hull, but never against the launch.
 
         public void RaiseAnchor()=>Anchored=AnchorState.Up;
-        // The captain's order from the wheel. f: the hull. Dug in or under tow, the anchor stays aboard.
+        // The captain's order from the wheel. f: the hull. Dug in, under tow or in the kraken's arms, the anchor stays aboard.
         void DropAnchor(Frame f)
         {
-            if(Anchored!=AnchorState.Up || Held || Towed)return;
+            if(Anchored!=AnchorState.Up || Held || Towed || Kraken.Carries)return;
             Anchored=AnchorState.Dropping;
             sinking=(int)MathF.Ceiling(Bottom(f.Origin)/Fall/Motor.Dt); // It reaches every depth, but takes longer in deep water.
         }
@@ -31,7 +31,7 @@ namespace Minnow
         {
             int helm=Pilot==0?-1:Find(Pilot);           // The captain's crew slot, or -1.
             braking=helm>=0 && inputs[helm].Has(Buttons.Sprint); // At the wheel this bit is Space. Unlike Jump, it survives a late packet.
-            if(Held || Towed)RaiseAnchor();
+            if(Held || Towed || Kraken.Carries)RaiseAnchor();
             if(!braking && Anchored==AnchorState.Up)return;
             Throttle=0;
             if(Anchored==AnchorState.Up)return;
