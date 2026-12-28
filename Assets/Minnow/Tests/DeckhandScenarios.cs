@@ -181,6 +181,29 @@ namespace Minnow
                 Check(iced==4 && b.Kit.All.Count==4 && b.Rig.Count==0,$"{iced} iced, held {held}");
             }
         }
+        // The deckhand waits at the open chest with an armful, because a rod fish holds the last pad. Then it is called away, and no fish is lost.
+        static void SoloNetCalledAway()
+        {
+            foreach(bool leak in new[]{false,true})      // leak: a seam opens. Otherwise the player tells the deckhand to stand by.
+            {
+                var b=new NetBoat();b.W.Fishing.Hold.Slots=5;b.Hire();
+                b.Until(()=>b.Kit.Held(1)>0,15000,"an armful");
+                b.W.Fishing.A=new Rod{Phase=RodPhase.Loose,Fish=310,Revision=6,Point=new V(.9f,.1f,1.5f)};
+                b.Until(()=>b.W.IceOpen && Fishery.AtIce(b.W.Crew[1].Pos,b.W.Cargo),800,"at the open chest");b.Step(50);
+                int all=b.Kit.All.Count,arms=b.Kit.Held(1),iced=0; // all: fish the net brought. arms: those it carries. iced: most of them on ice at once.
+                Check(arms==4 && b.W.Fishing.Pending==1 && b.Hand.Doing=="Waiting for the rod fish","waits with four fish: "+b.Hand.Doing);
+                if(leak){b.W.Risk.Enabled=1;b.W.Risk.Until=-4900;b.W.Risk.Water=new Bilge{Left=100,Holes=Bilge.Port};}
+                else b.Hand.Order();
+                b.Step(2);
+                Check(b.Kit.Held(1)==0 && b.Kit.Count(Berth.Deck)==arms && b.Kit.All.Count==all,$"{b.Kit.All.Count} of {all} left, leak {leak}");
+                if(leak)b.Until(()=>b.W.Risk.Water.Holes==0 && b.W.Risk.Water.Total==0,12000,"the leak is mended");
+                b.Until(()=>b.W.Fishing.Pending==0,2000,"the rod fish slips out at the stern");
+                Check(b.Kit.All.Count==all,$"nothing lost while called away, leak {leak}");
+                if(!leak)b.Hand.Order();
+                b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return !b.Hand.Working;},15000,$"the set ends, leak {leak}: "+b.Hand.Doing);
+                Check(iced==4 && b.Kit.All.Count==4 && b.Rig.Count==0,$"{iced} iced, leak {leak}");
+            }
+        }
         // The player leaves a full well and a full scoop. The deckhand empties the well first, then tips.
         static void SoloNetTakesOver()
         {
