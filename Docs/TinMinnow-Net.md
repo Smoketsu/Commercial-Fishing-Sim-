@@ -14,19 +14,19 @@ Host and guests must use the same build.
 
 | Mode | Network version |
 | --- | --- |
-| Normal company and rod practice | 475 |
-| Net rig practice (winch only, no fish) | 477 |
-| Longline practice | 478 |
-| Commercial test build | 476 |
-| Net fishing practice | 480 |
+| Normal company and rod practice | 497 |
+| Net rig practice (winch only, no fish) | 499 |
+| Longline practice | 500 |
+| Commercial test build | 498 |
+| Net fishing practice | 502 |
 
 ## One set, step by step
 
 1. Host presses **Practice / Host net fishing**. Guests enter the address and press **Join net fishing**.
-2. Steer to a school. The top right names the nearest herring ground, with its distance and bearing. Mackerel can be ringed too. Schools keep swimming, about 6 m while you set the net, so put the ring a little ahead of them.
+2. Steer to a school. The top right names the nearest herring ground, with its distance and bearing. Mackerel can be ringed too. Schools keep swimming, so put the ring a little ahead of them. Once 33 m of net is out, a school within 20 m of the middle of the ring gathers toward that middle, so the turn does not have to be exact. The place it keeps to moves along with it for the rest of the day.
 3. A deckhand looks at the winch lever at the left rear corner and presses **E** to take the winch. Hold **LMB** to pay out.
-4. The skipper turns left round the school at 4 to 5 knots. With about 60 m of net out, steer back to the marker and slow to a crawl beside it. A label shows how far it is. If the skipper leaves the wheel, the engine order and rudder go to zero. A player alone draws a path at the chart table instead (**N** opens the chart, then **P**), and the [autopilot](Navigator-Guide.md#sailing-alone-draw-a-path) rings the school and comes back to the marker.
-5. When the prompt says so, press **E** to hook the marker. The marker must be within 9 m of the left rear corner for half a second, passing slower than 6 knots, with at least 33 m of net out. It may lie as far over as the middle of the stern.
+4. The skipper turns left round the school at 4 to 5 knots. With about 60 m of net out, steer back to the marker and slow to a crawl beside it. A label shows how far it is, and a line at the top right counts the fish in the ring. If the skipper leaves the wheel, the engine order and rudder go to zero. A player alone draws a path at the chart table instead (**N** opens the chart, then **P**), and the [autopilot](Navigator-Guide.md#sailing-alone-draw-a-path) rings the school and comes back to the marker.
+5. When the prompt says so, press **E** to hook the marker. The marker must be within 14 m of the left rear corner for half a second, passing slower than 6 knots, with at least 33 m of net out. It may lie as far over as the middle of the stern.
 6. Let go of the mouse, then hold **Shift + LMB** to shut the bottom, about 8 seconds. There is no rush: no fish starts to dive for the first ten seconds after the marker is hooked. After that they go one by one until the bottom is shut. More than 36% engine makes them dive sooner.
 7. Keep holding **Shift + LMB** to haul. The winch stops by itself with the last 9 m and the fish alongside.
 8. Press **E** to leave the winch, then go to the well beside the davit. **E** dips the scoop. When it hangs over the well, wait until it is steady and press **E** to tip it. Tip while it swings and one or two fish land on deck. **E** picks them up.
@@ -49,7 +49,81 @@ The winch brakes by itself when someone is in the water, the engine is overheate
 
 The top line on the right is the next step for you, in a few words. The skipper, the player at the winch and everyone else each see their own line. It starts with a key only when that key works at once. Beside the marker it shows a number only for the rule that still fails, such as "Slow down: 4.1 of 3 kn". A player alone is told to draw a path at the chart table until the autopilot steers, and then gets the same tips as a deckhand. The shop and the practice menu mention the autopilot too.
 
-`HaulGuide.Step` picks the line from the catch and `NetSight`, which holds what else the screen knows. Nothing extra is sent over the network. Ghosts, players whose hands are busy with other work and guests who have lost the link get no tip.
+Under that line, everyone aboard sees whether there are fish in the net:
+
+| Line | When |
+| --- | --- |
+| `No fish in the ring yet` | At least 33 m of net is out, and hooking the marker now would catch nothing |
+| `Fish in the ring   8 of 12` | The same, with the fish it would hold. 12 is a full net |
+| `Fish in the net   8 of 12` | The marker is hooked. The number falls if fish dive out before the bottom shuts, and as they are scooped |
+| `No fish in the net` | The marker is hooked and the ring is empty |
+
+`HaulGuide.Inside` makes these words from `HaulState.Netted`, which the host counts five times a second while the ring is open. It is the last byte of the message, so the rest reads as before.
+
+## Fish in the net
+
+From the moment the marker is hooked, everyone sees the caught fish circling in the net, as many as the count above says and each at its own size. They mill about at the surface with their silver sides flashing and leap in turn, and each leap leaves white water and drops. They swim in a wide ball while the net is open and in a tight one once the bottom is shut, and they come alongside with the net. In the wide ball, 15 m from the winch, they are drawn larger than life and leap higher, so that they can be told at a glance. The school is no longer drawn where it swam. Its splashes and gulls follow the net until that is empty, and then the fish that were not caught swim back to their place. This is only a picture: `NetHaul` decides what is caught.
+
+The ball is never smaller than `Tight`, so it sticks out a little when the bottom is shut and the net is a narrow bundle without an inside. An open ring narrower than about 1.2 m, or bent so far that its middle lies outside it, would show the same. None of 3,280 simulated shapes did, so the picture has no guard against that.
+
+| Value | Now | Meaning |
+| --- | --- | --- |
+| `Within` | | Kind and mark of each fish in the closed net. Guests get them as `Pocket`, `PocketHerring` and the marks |
+| `NetBall.Tight`, `NetBall.Wide` | 0.61, 2.4 | Smallest and largest radius of the ball, metres |
+| `Clear` | 0.8 | Share of the open water between the middle and the nearest netting that the ball fills |
+| `Air` | 0.8 | Time a leap takes, seconds |
+| `every` | 1.7 to 2.5 | Seconds from one leap of a fish to its next |
+| `Leap` | | How high a fish is above the water (up to 1.04 m in an open net, 0.44 m alongside), how far its nose points up, and the seconds since it last broke the surface |
+| `Open` (`open`, `spread`) | 0 to 1 | How open the net is round the fish: 0 alongside, 1 in the widest ball |
+| `grow` | 1.25 to 2.3 | How many times larger than life the fish in the net are drawn, by `Open`. Salmon 1.1 to 1.6 |
+| `froth`, `Rings` | 4 a splash | Broken white rings that spread from where a fish last broke the surface. Copies of the ones round a hooked fish (`Disturbance`), always glowing a little, so they show at night |
+| `drops`, `Showers` | 2 a splash | Clouds of small drops over it, copied and glowing in the same way |
+| `broke`, `since`, `Never` | | Where each fish last broke the surface, and the seconds since then. The white water stays there while the net moves on. `Never` (99) means it has not yet |
+| `silver`, `shining` | | Brighter, slightly glowing paint for the fish in the net, and the fish models that wear it now |
+| `netMiddle`, `netRoom` | | Middle of the net in the world and radius of the ball on this screen, smoothed. The radius is 0 without fish |
+| `swum` | | Time the fish have circled, slower in a wide ball |
+| `NetSchool` (`caught`) | | Which drawn school is the one in the net: the nearest to its middle as the net closes. Schools that the net passes later stay free |
+| `Reach` | 17.5 | Farthest that this school's middle may be from the middle of the net at that moment, metres |
+| `Jump` | 6 | A school farther than this from where the caught one was in the last frame is another one, metres |
+| `slot`, `real` | | Its place among the drawn schools, or -1 for none, and where it really was in the last frame |
+| `share`, `netted` | | How far it has gone over into the net, 0 to 1 |
+| `full`, `trip` | | Whether the net held fish in the last frame, and the trip that frame was in. On a new trip, or for a player who just joined, the choice is made again |
+| `Schools` | | Fish in the ring by school, largest first. That is the order in which the net keeps them, and so the order they are drawn in |
+| `squeeze` | | Width of its splashes against a free school's. Its gulls rise as this falls, up to 3 m |
+
+## Fish in the well
+
+When the scoop is tipped, its fish fall out of the bottom from where they hung. They tumble, land on the fish already in the well, slide down toward the outlets and come to rest on their sides or leaning on a wall. A long salmon that sticks out at the top is tipped over, so that it ends up lying from corner to corner. They slide again when some are taken or when the boat rolls by about 5 degrees. The empty scoop hangs there for 0.8 seconds more. Each outlet of the well has a closed gate, so a fish that leans on the front leans on steel.
+
+`WellPile` works this out on each screen, only for the picture. Which fish are in the well comes from the host as before, so everyone sees the same fish, though they may lie differently. Fish that miss the well still appear on deck at once.
+
+| Value | Now | Meaning |
+| --- | --- | --- |
+| `Dt` | 0.005 | One step, seconds |
+| `G` | 9.81 | Gravity, m/s². It points the way the boat leans |
+| `Fastest` | 5 | Most a fish moves, m/s |
+| `Rub` | 0.4 | Friction. A slope of 22 degrees makes them slide |
+| `Calm`, `Rest` | 0.02, 0.4 | Slower than this in m/s, for this many seconds, and the pile sleeps. It then costs nothing |
+| `Wake` | 0.09 | Change in the direction of gravity that wakes it |
+| `Rim` | 0.87 | Top of the well above the deck, metres |
+| `Rounds` | 6 | How often each step pushes the fish apart |
+| `Hang` | 1.45 m above the deck | Middle of the scoop's hoop over the well. `sway` moves it to starboard. A tipped load always falls from here, even on a screen that missed the scoop coming over |
+| `Falls` | 0.5 | Time a fish gets to fall in before one that sticks out is tipped over, seconds |
+| `Tilt` | 0.002 | Most that each push tips it, metres |
+| `Longest` | 6 | After this many seconds the pile sleeps even if a fish still wriggles |
+| `Front`, `Back`, `Side` | 0.283, -0.327, 0.34 | Insides of the walls from the middle of the well, metres |
+| `plates` | | The insides of the well: floor, its curl at the back, and four walls |
+| `Nose`, `Tail`, `WasNose`, `WasTail` | | Ends of a fish now and one step ago, deck metres |
+| `Turn` | | How the fish is turned: nose to +X and back to +Y before it |
+| `Thin`, `Tall`, `Rod` | | Half its thickness, half its height from back to belly, and its length without the rounded ends, metres |
+| `Age`, `Out` | | Seconds since a fish left the scoop, and whether it sticks out at the top |
+| `still`, `awake`, `late`, `down` | | Seconds that nothing moved, seconds since the pile was last disturbed, time not stepped yet, and direction of gravity when the pile last moved |
+| `pile`, `well`, `hung` | | In `NetCatchView`: the pile, the fish the host says are in the well, and those seen in the scoop in the last frame, with the place of each from the middle of the hoop and how it was turned |
+| `sway`, `open` | | The scoop's distance from the middle of the well when it was last full, metres, and until when it hangs there empty |
+
+## How the tip is chosen
+
+`HaulGuide.Step` picks the line from the catch and `NetSight`, which holds what else the screen knows. The tip itself needs nothing extra from the network. Ghosts, players whose hands are busy with other work and guests who have lost the link get no tip.
 
 | Value | Now | Meaning |
 | --- | --- | --- |
@@ -99,7 +173,9 @@ Not tested yet:
 - [ ] Real keys and mouse, the prompts, and the shop buttons, used by hand.
 - [ ] Two separate PCs.
 - [ ] How the scoop, fish, well and boxes look from the deck and the helm.
-- [ ] Whether ringing a school by hand feels fair. The turn and marker limits were tuned with a scripted skipper.
+- [ ] Whether ringing a school by hand feels fair now. Nate found it too hard on 27 December 2026, and could not tell whether there were fish in the net. The fish count, the gathering school and the 14 m hook came after that, and have only been tried with simulated players.
+- [ ] How the fish in the net, their gulls and their splashes look while the net closes and comes in. Only their places and number were checked, outside Unity.
+- [ ] How the fish look as they fall into the well and lie there. Their movement was only checked outside Unity.
 - [ ] The net rig practice, longline practice and an older company save still work.
 - [ ] Rods 2 and 3 are gone while the net is aboard and come back afterwards.
 
@@ -111,7 +187,7 @@ Not tested yet:
 - Fish thrown back or lost with a cut net are dead and do not return to the stock.
 - Sharks can take fish from a net left in the water. They come on Bell Bank contracts that report them. See [Sharks](Sharks.md).
 - The net cannot foul the propeller or tear on rocks, seals do not raid it, and there is no upkeep cost.
-- Fish in the pocket are all drawn as herring until they are scooped. Fish and scoop are simple shapes.
+- In the shut net the ball of fish can stick out up to half a metre, because the net is then folded into a narrow bundle.
 - Herring live only in trips with the net, or aboard the Blue Heron. Rods cannot catch them, and rod fishing is unchanged.
 
 ## Where the code is, and what each value means
@@ -122,8 +198,9 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | --- | --- |
 | `Core/NetGear.cs` | The net and winch. New here: hooking the marker, shutting the bottom, and the last metres that stay out |
 | `Core/NetHaul.cs` | Host: which fish are caught, and each one's way to a box |
-| `Core/HaulGuide.cs` | What guests receive (`HaulState`, at most 823 bytes), and the prompts made from it |
+| `Core/HaulGuide.cs` | What guests receive (`HaulState`, at most 1,041 bytes), and the prompts made from it |
 | `Core/Grounds.cs` | `HerringGround`: the nine herring grounds |
+| `Core/WellPile.cs` | How the fish in the well fall and lie |
 | `Core/NetDrill.cs` | Scripted skipper (`Return`) and deckhand (`NetCrew`) for tests |
 | `Runtime/SeaTrial.NetHaul.cs` | Keys, messages, weights, readout and sound |
 | `Runtime/NetCatchView.cs` | Fish, scoop and boxes |
@@ -142,8 +219,16 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `Grace` | 10 | Seconds after the ring closes before the first fish starts to dive. The rest follow over the next 30 |
 | `Mass` | 150 | Dry kit weight added to the hull, kg |
 | `PurseSeconds` | 8 | Time to shut the bottom under a light load |
-| `HookNear`, `HookPace`, `HookNet` | 9 m, 3.09 m/s, 33 m | Hooking the marker: distance, speed (6 knots), and net that must be out. The winch practice keeps 3.5, 1.2 and 77 m |
+| `HookNear`, `HookPace`, `HookNet` | 14 m, 3.09 m/s, 33 m | Hooking the marker: distance, speed (6 knots), and net that must be out. The winch practice keeps 3.5, 1.2 and 77 m |
 | `HookSide` | 2.4 | How far to starboard of the roller the marker may be, metres. The winch practice allows none |
+| `HerdPace` | 0.5 | Speed at which the net drives a school toward the middle of the ring, metres per second. Salmon wait where they are instead. A school in the ring does not hear the engine (`Alarm` stays 0) until the bottom is shut, so a skipper who hurries back to the marker no longer scares it out |
+| `step` | | That move in one tick, metres. It also undoes the school's own swimming in that tick (`Velocity`), which can be as fast. It shifts the school's middle (`Center`) and the place it keeps to (`den`) alike, because most regions work out the first from the second |
+| `least` | 0 or -0.009 | Fastest that a school's `feedingLevel` may fall in a tick, in `Population.Advance`. Herring feed at the surface in turns and then go down to 8 m, under the net. In a ring that closes round them they stay up (0) |
+| `Astray` | 50 | Farthest that nets may drive a school off a course of its own in one day, metres. Only Bell Bank's schools have one, and its mackerel would otherwise end up on the reef |
+| `HerdReach` | 20 | Farthest a school's middle may be from the middle of the ring to be driven, metres |
+| `Netted` | | Fish the net has round it, at most `MostFish`. While the ring is open, those it would hold if the marker were hooked now |
+| `Rounding` | | The ring is open and at least `HookNet` of net is out, so the fish are counted and driven |
+| `round` | | Fish inside the open ring at the last count |
 | `HookReel` | 2 | Speed at which a hooked marker is drawn in, metres per second |
 | `gap`, `under` | | Metres the hooked marker, and the bottom line below it, still have to come in. The emergency stop holds both |
 | `Fishery.Quiet` | 0.36 | Engine order fish do not hear, 0 to 1. The same for rods and nets |

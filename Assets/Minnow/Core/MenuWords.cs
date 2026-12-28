@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Minnow.Heron;
 
 namespace Minnow
 {
@@ -18,13 +19,13 @@ namespace Minnow
         /// <summary>The same in a sentence, such as "a ring net".</summary>
         public static string One(Installation item)=>item is Installation.Heron or Installation.Northbound?"the "+Name(item):
             (item==Installation.Icer?"an ":"a ")+Name(item).ToLowerInvariant();
-        /// <summary>What it catches. The ad shows each one with its price.</summary>
-        public static MarketFish[] Catches(Installation item)=>item switch
+        /// <summary>What it catches where the company can sail. The ad shows each one with its price.</summary>
+        public static MarketFish[] Catches(Installation item)=>Array.FindAll(item switch
         {
             Installation.Net=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Salmon},
             Installation.LineKit=>new[]{MarketFish.Cod,MarketFish.Halibut},
-            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp,MarketFish.Pollock,MarketFish.Salmon},Installation.Northbound=>new[]{MarketFish.JonahCrab,MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
-        };
+            Installation.Heron=>new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Shrimp,MarketFish.Pollock,MarketFish.Salmon,MarketFish.Skipjack},Installation.Northbound=>new[]{MarketFish.JonahCrab,MarketFish.KingCrab},_=>Array.Empty<MarketFish>()
+        },Region.Holds);
         /// <summary>Why the shop does not sell an item now, or null when it does. b: the company.</summary>
         public static string Closed(Company b,Installation item)
         {
@@ -60,6 +61,7 @@ namespace Minnow
                 ("Wheel",practice?new[]{"E  Take or leave the wheel","WASD  Engine and steering","Hold Space  Hard stop","X  Anchor","C  Outside camera","N  Chart and sonar"}:
                     new[]{"E  Take or leave the wheel","WASD  Engine and steering","Hold Space  Hard stop","X  Anchor","C  Outside camera","N  Chart and sonar","M  Tie up or cast off","Hold H  Sell for the day"})};
             if(boat==Boat.BlueHeron)groups.Add(("Blue Heron",new[]{"E  Use a station","R  Open or latch a rack","G  Put a crate down","Hold Q  Push loose crates","Hold LMB  Pick out crabs"}));
+            if(boat==Boat.BlueHeron && PoleRig.Here)groups.Add(("Poles",new[]{"E  Take a pole or throw bait","R  Spray on or off","Look down  Lower the hook","Flick up  Swing the fish aboard","G  Hang the pole up"}));
             else if(boat==Boat.Northbound)groups.Add(("Crab pots",new[]{"E  Use a station","LMB  Winch and brake","RMB  Guide, hook and pull","G  Put a basket down"}));
             else if(rig==RailKit.Net)groups.Add(("Ring net",new[]{"E  Take winch or marker","LMB  Pay out","Shift + LMB  Close, then haul","RMB  Brake","X  Stop","R  Take a fish"}));
             else if(rig==RailKit.Longline)groups.Add(("Longline",new[]{"Hold LMB  Bait at a tub","E  Next step","LMB  Run the line","Shift + LMB  Run it slowly","RMB  Brake","R  Let line out",

@@ -27,6 +27,7 @@ namespace Minnow
         Frame predictionHull;
         Snapshot latest,older,display;
         Snapshot shownFrom;       // The update that display started from. The host's is always older.
+        Frame shownHull;          // The boat in the update that display leads to.
         float shownShare;         // How far display is from it to the next one, 0 to 1. Up to 2.5 on a guest whose next one is late, more if the two are only a tick apart.
         Playback<Snapshot> playback=new Playback<Snapshot>(); // Guest: the host's updates, shown at an even pace.
         Sailor predicted;
@@ -42,22 +43,21 @@ namespace Minnow
 
         // Raise the matching number whenever a struct sent over the network changes layout, a new Mode is added, a rule that
         // guests predict changes, such as where people can walk in port, or a region or offer changes, because every player
-        // works those out alone. Noio Bay did not raise it: PortCodec refuses jobs in a region without fish, so nothing about her is
-        // sent yet. Raise both numbers when she gets fish.
+        // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=476;
+        public const ushort Protocol=498;
 #else
-        public const ushort Protocol=475;
+        public const ushort Protocol=497;
 #endif
-        public const ushort NetPracticeProtocol=477;
-        public const ushort LinePracticeProtocol=478;
-        public const ushort TestProtocol=479; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=480;
-        public const ushort HeronPracticeProtocol=481;
-        public const ushort NorthboundPracticeProtocol=482;
-        public const ushort SquidPracticeProtocol=484;
-        public const ushort TunaPracticeProtocol=485;
+        public const ushort NetPracticeProtocol=499;
+        public const ushort LinePracticeProtocol=500;
+        public const ushort TestProtocol=501; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=502;
+        public const ushort HeronPracticeProtocol=503;
+        public const ushort NorthboundPracticeProtocol=504;
+        public const ushort SquidPracticeProtocol=506;
+        public const ushort TunaPracticeProtocol=507;
 
         void Awake()
         {
@@ -417,14 +417,16 @@ namespace Minnow
             playback.Arrive(snap.Tick,snap,Time.unscaledTimeAsDouble,older.Tick==0 || older.Epoch!=snap.Epoch ||
                 older.RecoveryClock.Active!=snap.RecoveryClock.Active || V.Distance(older.Hull.Origin,snap.Hull.Origin)>reach);
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
-            if(snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)
+            bool charted=Charted; // Until then the host's rough sea state above has to do.
+            if(charted && snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)
             {
                 var cell=snap.Risk.Plan(snap.Fishing.TripSeed);
                 var location=snap.Hull.Origin;
-                ocean.LocalSea(cell.Sea(location),cell.Rain(location)*cell.Exposure(location));
+                ocean.LocalSea(cell.Sea(location),cell.Wind(location));
             }
             if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
-            if(older.Epoch!=snap.Epoch || older.RecoveryClock.Active && !snap.RecoveryClock.Active)ocean.Settle();
+            if(older.Epoch!=snap.Epoch || older.RecoveryClock.Active && !snap.RecoveryClock.Active || charted && !wasCharted)ocean.Settle();
+            wasCharted=charted;
             ObservePresence(snap);
             var old=predicted;
             predicted=snap.Get(Me); predictionHull=snap.Hull;
@@ -549,6 +551,7 @@ namespace Minnow
             }
             else (shownFrom,to,shownShare)=playback.Show(Time.unscaledTimeAsDouble);
             float alpha=shownShare;
+            shownHull=to.Hull;
             display=Snapshot.Blend(shownFrom,to,alpha,out float left);
             bool stalled=!net.IsServer && Time.unscaledTime-received>.32f;
             if(stalled){ocean.ReleaseClock();if(ocean.contact)ocean.contact.Clear();}
@@ -581,8 +584,9 @@ namespace Minnow
             BodyFrame();
             RefreshGauges();
             ShowTable(self);
-            if(!net.IsServer || latest.Epoch==epoch)CameraPose(self,display.Hull); // Not for the one frame that still shows the old trip: it would turn the new view by the old heading.
-            EyeMotion(self);
+            bool placed=!net.IsServer || latest.Epoch==epoch; // The camera is placed in this frame. Not for the one frame that still shows the old trip: it would turn the new view by the old heading.
+            if(placed)CameraPose(self,display.Hull);
+            EyeMotion(self,placed);
             ocean.Dive(Danger.Wet(self.Mode));
             Tipsy(self);
             DressCrew();
@@ -598,6 +602,7 @@ namespace Minnow
             if(!stalled && display.DayClock>=0)RenderDanger(self);
             else DangerIdle();
             ShowShip(self);
+            GatherFish();
             if(self.Mode==Mode.Ghost || Deck.Big) // Only Tin Minnow has rods.
             {
                 if(Deck.Big)view.fish.Shoals(display,ocean,eyes);else view.fish.Hide();

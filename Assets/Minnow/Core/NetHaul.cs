@@ -27,6 +27,8 @@ namespace Minnow
         public const float Mass=150;      // Dry kit weight in kilograms: winch, davit, well and net.
         const float Grace=10;             // Seconds after the ring closes before the first fish starts to dive.
         const float Rope=.8f;             // Length the scoop swings on, metres.
+        const float HerdPace=.5f;         // Speed at which the netting drives a school toward the middle of the ring, metres per second.
+        const float HerdReach=20;         // Farthest a school's middle may be from the middle of the ring to be driven, metres. The whole net makes a ring of 17.5 m.
 
         public sealed class Fish
         {
@@ -66,12 +68,24 @@ namespace Minnow
         public int Boxes {get;private set;} // Closed net boxes on the pads.
         // The larger fish of the waters the game is in. The net has that kind and herring to tell apart.
         public static MarketFish Large=>Array.IndexOf(Region.Now.Fish,MarketFish.Salmon)>=0?MarketFish.Salmon:MarketFish.Mackerel;
-        // Keeps a school where it is while the net shuts round it. In SoundingSalmon.cs, because only salmon travel.
+        // Keeps a school calm while the net goes and shuts round it, and salmon where they are. In SoundingSalmon.cs, because only those travel.
         static partial void Pen(Population day,int group);
+        // Moves the place a school keeps to by step, metres. There too, because Tools/Operations builds without that file and with schools that have no such place.
+        static partial void Shift(Population day,int group,V step);
         public int Big {get;private set;}      // Mackerel or salmon iced this trip, see Large.
         public int Herring {get;private set;}  // Herring iced this trip.
         public int Escaped {get;private set;}  // Fish that dived out of the last ring.
         public int InRing=>ring.Count;
+        // Fish the net has round it, at most the MostFish it can hold. While the ring is open: those it would hold if the marker were hooked now.
+        public int Netted=>Math.Min(MostFish,closed==0 && gear.Purse<1?round:ring.Count+Count(Berth.Pocket));
+        // Kind, size and freshness of each fish in the closed net, for the screens. Until the bottom is shut the last of them may still get out.
+        public IEnumerable<(MarketFish Kind,FishMark Mark)> Within=>closed>0?
+            Schools.SelectMany(g=>g).Take(MostFish).Select(f=>(f.Kind,new FishMark(FishMark.Roll(f.Group,f.Sample),100))):fish.Where(f=>f.At==Berth.Pocket).Select(f=>(f.Kind,Mark(f)));
+        // The fish in the ring by school, in the order the net takes them when it has room for only MostFish.
+        IEnumerable<IGrouping<int,Swimmer>> Schools=>ring.GroupBy(f=>f.Group).OrderByDescending(g=>g.Count());
+        int round;                          // Fish inside the open ring at the last count, see Step. Still used in the moment between the hook and the next tick.
+        // The net is long enough to close, so the count means something and the fish shy from it.
+        bool Rounding=>Phase==HaulPhase.Setting && gear.Length>=gear.Shortest;
         public bool Overboard {get;private set;}
         public bool SwitchedOff;            // Practice switch that cuts the winch's power.
         // The winch runs off the engine: an overheated or half-flooded engine cannot drive it.
@@ -99,10 +113,11 @@ namespace Minnow
         public const int MackerelGrams=380,HerringGrams=135;
         public const int PollockGrams=1100; // A fish of about half a metre. Pollock grow heavier, but this is what a day's school holds.
         public const int SalmonGrams=2700; // A usual sockeye.
+        public const int SkipjackGrams=4500; // A fish of about 60 cm.
         // Weight in grams, from the size FishMark gives this fish. A scoop of shrimp always weighs the same. kind: its species. group: its school. index: its place there.
         public static int Weigh(MarketFish kind,int group,int index)
         {
-            int usual=kind==MarketFish.Herring?HerringGrams:kind==MarketFish.Pollock?PollockGrams:kind==MarketFish.Salmon?SalmonGrams:MackerelGrams;
+            int usual=kind==MarketFish.Herring?HerringGrams:kind==MarketFish.Pollock?PollockGrams:kind==MarketFish.Salmon?SalmonGrams:kind==MarketFish.Skipjack?SkipjackGrams:MackerelGrams;
             return FishMark.Length(kind)==0?usual:FishMark.Grams(usual,FishMark.Roll(group,index));
         }
         // Repeatable 0 to 1 value for one fish in one set, so the host never rolls dice twice.
@@ -141,10 +156,19 @@ namespace Minnow
                 return;
             }
             Spare=0;
-            if(gear.Count==0 || !gear.Pinned){closed=0;ring.Clear();}
+            if(gear.Count==0 || !gear.Pinned)
+            {
+                closed=0;ring.Clear();
+                if(!Rounding)round=0;
+                else
+                {
+                    Herd();
+                    if(day.Tick%10==0){Encircle();round=ring.Count;ring.Clear();} // Five times a second is enough for a count.
+                }
+            }
             else if(gear.Purse<1)
             {
-                if(closed==0)Encircle();
+                if(closed==0){closed=Motor.Dt;Escaped=round=0;Encircle();}
                 Escape();
             }
             else if(closed>0){Catch();closed=0;ring.Clear();}
@@ -152,14 +176,37 @@ namespace Minnow
             SwingScoop(hull);
         }
 
-        // Which fish the closed ring holds: inside the floats seen from above, and above the weights.
+        // Only these swim high enough for the net. Other kinds stay on the bottom, and pollock dive out under it.
+        static bool Ringable(MarketFish kind)=>kind==MarketFish.Mackerel || kind==MarketFish.Herring || kind==MarketFish.Salmon;
+        // Fish shy from netting, so a school that the net goes round gathers in the middle. A turn that is too wide, too tight or
+        // off to one side then still closes round them.
+        void Herd()
+        {
+            V middle=V.Zero;                // Middle of the floats, on flat water.
+            for(int i=0;i<gear.Count;i++)middle+=gear.Top(i)/gear.Count;
+            middle.Y=0;
+            for(int g=1;g<day.Groups.Length;g++)
+            {
+                var school=day.Groups[g];
+                V way=middle-school.Center;way.Y=0; // From the school to that middle.
+                float far=way.Length();     // The same, metres.
+                if(far>HerdReach || !Ringable((MarketFish)(byte)school.Species))continue;
+                Pen(day,g);                 // Salmon have their own way of moving, so they only wait. All of them stay calm.
+                if(school.Species==(StockKind)(byte)MarketFish.Salmon || far<1)continue;
+                V step=way*(HerdPace*Motor.Dt/far)-Fishery.Flat(school.Velocity)*Motor.Dt; // Its move in this tick. The netting turns it back from its own course too, which can be as fast.
+                if(!Soundings.Suitable(school.Center+step,school.Radius*1.5f))continue;
+                // The place it keeps to moves along for the rest of the day. Most regions work out the middle from that place again each tick.
+                school.Center+=step;Shift(day,g,step);
+            }
+        }
+        // Which fish the ring holds: inside the floats seen from above, and above the weights. An open ring is closed with a straight line.
         void Encircle()
         {
-            closed=Motor.Dt;Escaped=0;ring.Clear();
+            ring.Clear();
             for(int g=1;g<day.Groups.Length;g++)
             {
                 var kind=(MarketFish)(byte)day.Groups[g].Species; // Both enums number these fish alike.
-                if(kind!=MarketFish.Mackerel && kind!=MarketFish.Herring && kind!=MarketFish.Salmon)continue; // Other kinds stay on the bottom, and pollock dive out under the net.
+                if(!Ringable(kind))continue;
                 int n=day.Query(g,day.Tick,scan,out _); // n: free fish in this school.
                 for(int i=0;i<n;i++)
                 {
@@ -212,7 +259,7 @@ namespace Minnow
         void Catch()
         {
             int left=MostFish-Count(Berth.Pocket);
-            foreach(var school in ring.GroupBy(f=>f.Group).OrderByDescending(g=>g.Count()))
+            foreach(var school in Schools)
             {
                 if(left<=0)break;
                 uint wanted=0; // One bit for each fish of this school still in the ring.
@@ -256,7 +303,7 @@ namespace Minnow
             swing+=Motor.Dt*(-9.81f/Rope*(sway+Rope*tilt)-.9f*swing);
             sway+=Motor.Dt*swing;
         }
-        void SetDown(int slot)
+        internal void SetDown(int slot) // Puts a crew slot's armful on deck, whatever the boxes have room for.
         {
             int n=0;
             foreach(var f in fish)

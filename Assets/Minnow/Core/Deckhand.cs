@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using V=System.Numerics.Vector3;
 
 namespace Minnow
@@ -77,7 +78,10 @@ namespace Minnow
         // Uses the inside ladder it stands at. foot: its standing place there.
         void Climb(ref Command cmd,V foot)
         {
-            if(w.Ship!=null){if(Ready())w.ShipRequest(Id,++click,foot.Z>0?Minnow.Heron.Job.Escape:Minnow.Heron.Job.Ladder,false,hull);}
+            if(w.Ship!=null)                                            // Below with R, because E picks up a crate that lies near.
+            {
+                if(Ready() && !w.ShipRequest(Id,++click,foot.Z>0?Minnow.Heron.Job.Escape:Minnow.Heron.Job.Ladder,Self.Pos.Y<-1,hull))path.Shun(foot);
+            }
             else if(w.Crab!=null && Ready())w.CrabRequest(Id,++click,CrabJob.Ladder,hull);
         }
         // Looks at a point on the deck. at: deck metres.
@@ -172,7 +176,15 @@ namespace Minnow
         List<V> route=new List<V>();              // Points still ahead, deck metres.
         V goal=new V(99);                         // Where the route leads.
         int rest;                                 // Ticks until it looks for a way again after finding none.
+        int blocked,shun;                         // Number in Ladders() of the end where a climb was refused, and ticks of walking for which it is left out.
         internal Footpath(Watch w){this.w=w;}
+        // Takes another way for ten seconds of walking, enough to reach the other ladder. foot: where it stood when the climb was refused, because a
+        // crate or somebody is at the other end. The ladder meant is the nearest one on that deck.
+        internal void Shun(V foot)
+        {
+            var rungs=Ladders();shun=500;goal=new V(99);
+            blocked=Enumerable.Range(0,rungs.Length).Where(i=>MathF.Abs(rungs[i].Y-foot.Y)<1.2f).OrderBy(i=>Range(rungs[i],foot)).First();
+        }
         internal static float Range(V a,V b)=>MathF.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Z-b.Z)*(a.Z-b.Z));
 
         // Turns cmd into a step towards at. Returns the ladder to use when the way goes on up or down it, else null. self: the walker now.
@@ -182,6 +194,7 @@ namespace Minnow
             var now=(Deck.Boat,w.Fitted,w.Cargo,Deck.Boat==Boat.BlueHeron && HeronHull.Bagged);
             if(now!=deck){deck=now;floor.Clear();goal=new V(99);}
             if(rest>0)rest--;
+            if(shun>0)shun--;
             bool lost=route.Count==0 || Range(self.Pos,route[0])>.6f && MathF.Abs(self.Pos.Y-route[0].Y)<1; // Off the route.
             if(Range(goal,at)>.08f || MathF.Abs(goal.Y-at.Y)>.6f || lost && rest==0){goal=at;route=Find(self.Pos,at,near);rest=route.Count==0?50:10;}
             while(route.Count>1 && Range(self.Pos,route[0])<.16f && MathF.Abs(self.Pos.Y-route[0].Y)<1)route.RemoveAt(0);
@@ -243,7 +256,7 @@ namespace Minnow
                     if(!float.IsNaN(h)){var p=new V(x*Cell,h,z*Cell);Reach(Key(p),p);}
                 }
                 if(hands)for(int i=0;i<rungs.Length;i++)
-                    if(MathF.Abs(here.Y-rungs[i].Y)<.5f && Range(here,rungs[i])<.15f)Reach(Key(rungs[i^1]),rungs[i^1]);
+                    if(MathF.Abs(here.Y-rungs[i].Y)<.5f && Range(here,rungs[i])<.15f && !(shun>0 && i==blocked))Reach(Key(rungs[i^1]),rungs[i^1]);
             }
             var way=new List<V>();
             if(!found && !came.ContainsKey(end))return way;

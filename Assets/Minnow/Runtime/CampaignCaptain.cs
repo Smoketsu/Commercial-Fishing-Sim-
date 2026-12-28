@@ -11,8 +11,8 @@ namespace Minnow
         public readonly HashSet<string> Gear=new HashSet<string>();         // Kinds of job done, by CatchPlan.Gear.
         public readonly HashSet<RegionId> Places=new HashSet<RegionId>();   // Regions with a cleared contract.
         public readonly HashSet<Boat> Boats=new HashSet<Boat>();            // Boats that have finished a job.
-        // Every region, boat and kind of job the game has. The ring net and the trawl of the Blue Heron are different gear in CatchPlan.
-        public bool Everything=>Places.Count==Region.All.Count(r=>r.Open) && Boats.Count==3 && Gear.Count==CatchPlan.All.Select(p=>p.Gear).Distinct().Count();
+        // Every open region, every boat and every kind of job for a fish that an open region holds. The ring net and the trawl of the Blue Heron are different gear in CatchPlan.
+        public bool Everything=>Places.Count==Region.All.Count(r=>r.Open) && Boats.Count==3 && Gear.Count==CatchPlan.All.Where(p=>Region.Holds(p.Fish)).Select(p=>p.Gear).Distinct().Count();
 
         // How the company fishes a contract with the gear it owns. Null when it has to buy something first.
         public static CatchPlan Plan(Company b,Contract c)

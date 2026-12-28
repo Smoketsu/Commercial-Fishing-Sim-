@@ -137,6 +137,7 @@ namespace Minnow.Editor
             FishBake.Still("LooseAlaskaPollock","AlaskaPollock",v.gear);
             FishBake.Still("LooseTuna","Bluefin",v.gear,5,false);          // For the tuna gear, 2.4 m.
             FishBake.Still("LooseSalmon","Sockeye",v.gear,1.25f);           // For the ring net, 60 cm.
+            FishBake.Still("LooseSkipjack","Skipjack",v.gear,1.25f);        // For the poles, 60 cm.
             v.Idle();
             return v;
         }

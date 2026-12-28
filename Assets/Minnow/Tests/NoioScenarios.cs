@@ -39,7 +39,7 @@ namespace Minnow
         static void NoioRegion()
         {
             var map=NoioBay.Map;var region=Region.Of(RegionId.NoioBay);
-            Check(region.Code==NoioBay.Id && !region.Open && region.Fish.Count()==0,"closed, and the same name as its chart");
+            Check(region.Code==NoioBay.Id && !region.Open && region.Fish.SequenceEqual(new[]{MarketFish.Skipjack}),"closed, and the same name as its chart");
             try
             {
                 Region.Use(RegionId.NoioBay);
@@ -53,16 +53,21 @@ namespace Minnow
                 }
                 Check(shallow>50 && held==shallow,$"{held} of {shallow} reef and sandbar places hold a keel");
                 foreach(var land in map.Land)WalkShore(map.Clearance,land);
+                var squall=new StormFront(StormFront.PracticeSeed,0); // Any squall: only the shelter counts here.
+                foreach(var (e,n,low,high) in new[]{(225f,300f,0f,0f),(420f,400f,.1f,.25f),(455f,980f,.1f,.25f),(1580f,820f,1f,1f),(1880f,330f,1f,1f)}) // Berth, lagoon twice, outside twice, and what may reach them.
+                    Check(squall.Exposure(ChartedWater.P(e,n))>=low && squall.Exposure(ChartedWater.P(e,n))<=high,$"a squall reaches ({e}, {n}) with {squall.Exposure(ChartedWater.P(e,n)):0.00}");
             }
             finally{Region.Use(RegionId.GullInlet);}
         }
-        // No job in the closed bay gets in, whether it is the current one or a finished one, from a save, a copy or what a host tells a guest.
+        // No job in a region without fish gets in, whether it is the current one or a finished one, from a save, a copy or what a host tells a guest.
         static void NoioJobs()
         {
             string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N")); // Throwaway save.
+            var bay=Region.Of(RegionId.NoioBay);var fish=bay.Fish;
             bool Reads(Action read){try{read();return true;}catch(InvalidDataException){return false;}} // Whether the record is accepted.
             try
             {
+                bay.Fish=Array.Empty<MarketFish>();
                 foreach(bool finished in new[]{false,true})      // Change the finished job, or the current one.
                 foreach(var (place,fine) in new[]{(RegionId.BellBank,true),(RegionId.NoioBay,false)}) // fine: a job there is accepted.
                 {
@@ -80,12 +85,13 @@ namespace Minnow
                     foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);
                 }
             }
-            finally{foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
+            finally{bay.Fish=fish;foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
         }
         // The floor that shows through the clear water is the one that stops a boat, the pieces are sound, and the budget holds.
         static void NoioGround()
         {
             var map=NoioBay.Map;int faces=0,under=0;              // Triangles in all, and corners compared with the chart.
+            int seen=0,deeper=0;                                  // Places inside shallow triangles, and those drawn over 30 cm deeper than a keel finds them.
             float worst=0;                                        // Largest gap between the drawn floor and the chart's, metres.
             foreach(var p in new NoioLand().Pieces)
             {
@@ -99,6 +105,12 @@ namespace Minnow
                 }
                 foreach(var n in p.Normals)Check(MathF.Abs(n.Length()-1)<.02f && (n.Y>=0 || p.Surface!="Ground" && p.Surface!="Ridge"),"normal of "+p.Surface);
                 if(p.Surface!=NoioLand.Surfaces[0])continue;
+                for(int i=0;i<p.Points.Count;i+=3)foreach(var q in new[]{(p.Points[i]+p.Points[i+1]+p.Points[i+2])/3,(p.Points[i]+p.Points[i+1])/2,(p.Points[i+1]+p.Points[i+2])/2,(p.Points[i+2]+p.Points[i])/2})
+                {
+                    V c=ChartedWater.EN(q);
+                    if(c.X<0 || c.Z<0 || c.X>ChartedWater.Width || c.Z>ChartedWater.Height || map.Clearance(q)<1 || map.Depth(q)>3.5f)continue;
+                    seen++;if(-q.Y>map.Depth(q)+.3f)deeper++;
+                }
                 foreach(var q in p.Points)
                 {
                     V c=ChartedWater.EN(q);
@@ -115,6 +127,7 @@ namespace Minnow
             // Nothing in the harbor hangs over open water, except the boats and the marks, which hulls stop at, and what stands out from the pier's face by a hand.
             foreach(var p in kit.Pieces.Where(p=>p.Surface=="Kit"))foreach(var q in p.Points)
                 Check(map.Clearance(q)<1.5f || q.Y<0,"something stands in open water at "+ChartedWater.EN(q));
+            Check(seen>40000 && deeper<seen/200,$"{deeper} of {seen} shallow places look deeper than they are");
             Check(under>50000 && worst<.05f,"the drawn floor is not the charted one");
             Check(faces>50000 && faces<=260000,"scenery of "+faces+" triangles");
             foreach(var surface in NoioLand.Surfaces)

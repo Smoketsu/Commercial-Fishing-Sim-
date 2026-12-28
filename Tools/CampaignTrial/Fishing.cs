@@ -147,6 +147,25 @@ namespace Minnow
             note=$"one landing of {t.Ship.Booked} boxes took {used/3000f:F1} min, walking not counted";
             return used<=ticks?Money(MarketFish.Shrimp,t.Ship.Booked*4):0;
         }
+        // Two hauls of bait on the way out, then one player on a pole and one on the bait, from school to school. Boxes are stowed before moving on.
+        // The sale counts the fish in each box, because the last box of a school is often part full, and only boxes stowed in time.
+        static int PoleDay(int ticks,int seed,out string note)
+        {
+            const int detour=3000,between=2500; // Ticks to steer to the bait and off again, and from one school to the next, 230 m.
+            var t=new HeronTrip(hands,seed);t.Run(1);Net(t);Net(t);t.Run(detour);
+            var rig=t.Ship.Plant.Poles;int landed=0,schools=0,sold=0,sale=0;note=""; // sold: fish booked in time. sale: what they bring, dollars, by grade and with each box rounded, as at the pier.
+            bool Book(CargoItem[] box){if(t.W.Fishing.Hold.Clock<=ticks){sold+=box.Length;sale+=Harbor.Price(box.Sum(c=>c.Cents(t.W.Fishing.Hold.Clock)),false);}return true;}
+            foreach(int school in Enumerable.Range(1,t.W.Grounds.Groups.Length-1).Where(g=>t.W.Grounds.Groups[g].Species==PoleRig.Skipjack))
+            {
+                int left=ticks-t.W.Fishing.Hold.Clock,before=t.Ship.Booked; // Ticks left at the ground, and boxes stowed so far.
+                if(left<6000 || rig.Bait==0 || t.Ship.Full)break;
+                landed+=Poled(t,school,left/2,Book);schools++;note+=$"{t.Ship.Booked-before} boxes by {t.W.Fishing.Hold.Clock/3000f:F1} min, ";
+                if(t.W.Fishing.Hold.Clock>ticks)note+="LATE, ";
+                t.Run(between);
+            }
+            note+=$"{sold} of {landed} fish from {schools} schools, {rig.Bait} scoops left";
+            return sale;
+        }
         // Every job of the desk at every ground it can name: the way there and home is sailed, and the rest of the day two scripted players fish.
         // "ok" means all three seeds made the most a contract asks for a day, "mean" only their average, "SHORT" neither.
         static void DayMain()
@@ -174,7 +193,7 @@ namespace Minnow
                                 "Rods"=>RodDay(left,kind,seed*83,out note),"Net"=>NetDay(left,kind,seed*83,out note),
                                 "Longline kit"=>LineDay(left,s.Point,seed*83,out note),"Northbound crab pots"=>CrabDay(left,s.Point,seed*83,out note),
                                 "Jig lines at night"=>SquidDay(left,seed*83,out note),"Tuna rods and harpoon"=>TunaDay(left,seed*83,out note),
-                                "Blue Heron shrimp net"=>ShrimpDay(left,seed*83,out note),_=>RingDay(left,kind,fish,seed*83,out note)
+                                "Blue Heron shrimp net"=>ShrimpDay(left,seed*83,out note),"Blue Heron poles"=>PoleDay(left,seed*83,out note),_=>RingDay(left,kind,fish,seed*83,out note)
                             };
                         }
                         catch(Exception e){note="FAILED "+e.Message;got=0;}

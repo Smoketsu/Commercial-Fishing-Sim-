@@ -15,12 +15,13 @@ One player can play the ordinary campaign alone. When only one player is connect
 | Gear | What you do | What the deckhand does |
 | --- | --- | --- |
 | Rods | Stop beside a feeding school | Casts, fights, ices, and packs and stows each box of four |
-| Ring net | Press V, sail the ring and come back to the marker | Works the winch, brails, and ices every fish. Stands by after each set |
+| Ring net | Press V, sail the ring and come back to the marker | Works the winch, brails, and ices every fish. With no box left, it throws back what it holds, lets the rest of the net go and brings the net home. While a rod fish is still loose or in someone's hands, it may hold the last box, so the deckhand waits before throwing anything away. Called away with an armful, it puts the fish on deck and picks them up again later. Stands by after each set |
 | Longline | Press V, steer for setting and pick up the marker | Baits, sets, hauls, unhooks and ices one line. Fishes with a rod until then and afterwards |
 | Squid | Anchor on the ground. Take the lamps, which pays best | Jigs and ices. Works the lamps too when you do not |
 | Tuna | Stop on the ground. Once one is on, follow it, and tow it at 1 to 6 knots while it bleeds | Baits, chums, and does every job of the fight that you leave open |
 | Blue Heron, ring net | Hold her with the school in the ring | Shoots and hauls the net, cuts, packs, and latches the boxes in the racks |
 | Blue Heron, shrimp | Tow across the mud, then stop | Fits the shrimp net, shoots, hauls, clears the deck, sorts and stows |
+| Blue Heron, poles | Stop beside the school and take a [pole](Poles.md) | Nets bait, throws it, runs the spray while you hold a pole, clears the deck and stows |
 | Northbound | Stop on crab ground, move 15 m between pots, come back to the buoys | Sets and lifts the pots, sorts, and carries the baskets to the wells |
 
 Leaks and a fouled intake come before any other work, also while the deckhand stands by. They hold on when a squall is about to strike.
@@ -79,6 +80,8 @@ The longline earns less than its quota with two players as well. The rods make u
 | --- | --- | --- |
 | `Net`, `Squid`, `Tuna`, `Line` | null when not fitted | The gear of this trip |
 | `netCrew` | one per set | The script that works the net |
+| `netCrew.Fresh` | true until the ring is closed | With every box full, a fresh set is not started and the panel says "Every box is full" |
+| `unsettled` | true or false | A rod fish that is not iced yet holds the pad of its box. The panel says "Waiting for the rod fish" when that leaves the net's fish no box |
 | `gathered` | true above 0.9, false below 0.3 | Enough squid are under the boat to go from four lamps to two |
 | `pull`, `leftArm` | 20 ticks | Pace of hauling a jig line, and the arm that pulled last |
 | `lastPull`, `pressed` | per tick | Buttons of the tuna work, where every press counts |
@@ -111,4 +114,4 @@ The longline earns less than its quota with two players as well. The rods make u
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks only Solo` runs the days above, `SoloBreaker`, `SoloRepairs` and `SoloContract`. `dotnet run -c Release --project Tools/Longline only HiredHand` runs the longline.
+`dotnet run -c Release --project Tools/Checks only Solo` runs the days above, `SoloNetFull` (a net set with one box left, for herring and for a mixed catch), `SoloNetWaits` (the last box is held by a loose rod fish), `SoloNetCalledAway` (told to stand by, or a leak, during that wait), `SoloNetTakesOver` (the player leaves the well and the scoop full), `SoloBreaker`, `SoloRepairs` and `SoloContract`. `dotnet run -c Release --project Tools/Longline only HiredHand` runs the longline.

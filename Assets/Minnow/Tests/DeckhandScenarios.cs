@@ -145,6 +145,76 @@ namespace Minnow
             int quiet=w.NetRig.Count;for(int n=0;n<500;n++){keys[1]=hand.Step(++tick,hull);w.Tick(keys,hull,hull,sea);kit.Step(hull);}
             Check(w.NetRig.Count==quiet && w.NetRig.Owner==0 && hand.Doing=="Standing by","it does not shoot the net again unasked");
         }
+        // One box left before the set, with one kind of fish and with two. The deckhand fills it, lets the rest go, and brings the net home.
+        static void SoloNetFull()
+        {
+            foreach(bool mixed in new[]{false,true})
+            {
+                var b=new NetBoat();b.W.Fishing.Hold.Slots=5;b.Script=new NetCrew();
+                b.Until(()=>b.Kit.Phase==HaulPhase.Pocket,15000,"pocket alongside");
+                int caught=b.Kit.All.Count,iced=0;       // caught: fish in the net. iced: most of them on ice at once.
+                Check(caught>4,"more than one box of fish, "+caught);
+                if(mixed)for(int i=0;i<caught;i+=2)b.Kit.All[i].Kind=NetHaul.Large;
+                b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return b.Script.Done;},15000,$"the set ends with a full hold, mixed {mixed}");
+                Check(iced==4 && b.Kit.All.Count==iced && b.Rig.Count==0,$"{iced} of {caught} iced, {b.Kit.All.Count} left, mixed {mixed}");
+                b.Script=null;Check(b.Order(NetOrder.Release),"leaves the winch");
+                // Asked to work the net again, the deckhand leaves it alone while no box is free.
+                Check(b.Kit.Full,"four fish fill the last box");
+                b.Hire();b.Step(500);
+                Check(b.Hand.Doing=="Every box is full" && b.Rig.Owner==0 && b.Rig.Count==0,"no set without a box: "+b.Hand.Doing);
+            }
+        }
+        // Five boxes are used and a rod fish lies on deck, so it holds the last pad. The deckhand keeps the net's fish until the rod fish is gone.
+        static void SoloNetWaits()
+        {
+            foreach(bool held in new[]{false,true})      // held: the rod fish lands while the deckhand has an armful. Otherwise all fish are still in the net.
+            {
+                var b=new NetBoat();b.W.Fishing.Hold.Slots=5;b.Hire();
+                b.Until(()=>held?b.Kit.Held(1)>0:b.Kit.Phase==HaulPhase.Pocket,15000,$"fish to hand, held {held}");
+                b.W.Fishing.A=new Rod{Phase=RodPhase.Loose,Fish=310,Revision=6,Point=new V(.9f,.1f,1.5f)};
+                int all=b.Kit.All.Count,iced=0;          // all: fish the net brought. iced: most of them on ice at once.
+                b.Step(500);
+                Check(b.W.Fishing.Pending==1 && b.Kit.All.Count==all && b.Hand.Doing=="Waiting for the rod fish",$"{b.Kit.All.Count} of {all} kept, held {held}: "+b.Hand.Doing);
+                b.Until(()=>b.W.Fishing.Pending==0,2000,"the rod fish slips out at the stern");
+                Check(b.W.Fishing.Hold.Escaped==1 && b.Kit.All.Count==all,"nothing thrown away before that");
+                b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return !b.Hand.Working;},15000,$"the set ends, held {held}");
+                Check(iced==4 && b.Kit.All.Count==4 && b.Rig.Count==0,$"{iced} iced, held {held}");
+            }
+        }
+        // The deckhand waits at the open chest with an armful, because a rod fish holds the last pad. Then it is called away, and no fish is lost.
+        static void SoloNetCalledAway()
+        {
+            foreach(bool leak in new[]{false,true})      // leak: a seam opens. Otherwise the player tells the deckhand to stand by.
+            {
+                var b=new NetBoat();b.W.Fishing.Hold.Slots=5;b.Hire();
+                b.Until(()=>b.Kit.Held(1)>0,15000,"an armful");
+                b.W.Fishing.A=new Rod{Phase=RodPhase.Loose,Fish=310,Revision=6,Point=new V(.9f,.1f,1.5f)};
+                b.Until(()=>b.W.IceOpen && Fishery.AtIce(b.W.Crew[1].Pos,b.W.Cargo),800,"at the open chest");b.Step(50);
+                int all=b.Kit.All.Count,arms=b.Kit.Held(1),iced=0; // all: fish the net brought. arms: those it carries. iced: most of them on ice at once.
+                Check(arms==4 && b.W.Fishing.Pending==1 && b.Hand.Doing=="Waiting for the rod fish","waits with four fish: "+b.Hand.Doing);
+                if(leak){b.W.Risk.Enabled=1;b.W.Risk.Until=-4900;b.W.Risk.Water=new Bilge{Left=100,Holes=Bilge.Port};}
+                else b.Hand.Order();
+                b.Step(2);
+                Check(b.Kit.Held(1)==0 && b.Kit.Count(Berth.Deck)==arms && b.Kit.All.Count==all,$"{b.Kit.All.Count} of {all} left, leak {leak}");
+                if(leak)b.Until(()=>b.W.Risk.Water.Holes==0 && b.W.Risk.Water.Total==0,12000,"the leak is mended");
+                b.Until(()=>b.W.Fishing.Pending==0,2000,"the rod fish slips out at the stern");
+                Check(b.Kit.All.Count==all,$"nothing lost while called away, leak {leak}");
+                if(!leak)b.Hand.Order();
+                b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return !b.Hand.Working;},15000,$"the set ends, leak {leak}: "+b.Hand.Doing);
+                Check(iced==4 && b.Kit.All.Count==4 && b.Rig.Count==0,$"{iced} iced, leak {leak}");
+            }
+        }
+        // The player leaves a full well and a full scoop. The deckhand empties the well first, then tips.
+        static void SoloNetTakesOver()
+        {
+            var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();
+            Check(b.Kit.Count(Berth.Pocket)>=NetHaul.MostFish && b.Order(NetOrder.Release),"a full pocket");
+            b.ScoopOne();b.ScoopOne();
+            Check(b.Kit.Request(2,HaulAct.Scoop) && b.Kit.Count(Berth.Well)==NetHaul.WellFish && b.Kit.Count(Berth.Scoop)==NetHaul.ScoopFish,"well and scoop full");
+            b.Hire();
+            b.Until(()=>!b.Hand.Working,15000,"the deckhand finishes the set");
+            Check(b.Kit.Herring==NetHaul.MostFish && b.Rig.Count==0,b.Kit.Herring+" herring iced");
+        }
         static void SoloHeron()=>OnHeron(()=>
         {
             var b=new HandBoat();b.Hand.Target=MarketFish.Mackerel;var ship=b.W.Ship;int shut=0; // shut: boxes behind shut gates.

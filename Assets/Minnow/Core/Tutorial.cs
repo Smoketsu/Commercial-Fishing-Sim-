@@ -7,7 +7,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     /// <summary>One lesson for each kind of gear. Finished ones are saved by number, so add new ones at the end.</summary>
-    public enum TutorialKind : byte { Rods, Net, Line, Squid, Ring, Trawl, Shrimp, Crab, Tuna, Ice, Repairs }
+    public enum TutorialKind : byte { Rods, Net, Line, Squid, Ring, Trawl, Shrimp, Crab, Tuna, Ice, Repairs, Poles }
 
     /// <summary>One thing the player does in a tutorial.</summary>
     public sealed class TutorialStep
@@ -317,6 +317,39 @@ namespace Minnow
             return new Tutorial(shrimp?TutorialKind.Shrimp:TutorialKind.Trawl,"Gut, ice and stow them as always",steps.ToArray(),Help,
                 at=>at>1 && at<5 && !Ashore() && P().NetPhase==0?1:at,pen-Soundings.Unit(course)*gone,course);
         }
+        /// <summary>Pole fishing for skipjack in Noio Bay, beside a school that stays put and hungry. The bait is aboard already.</summary>
+        public static Tutorial Poles(Watch w)
+        {
+            const int enough=3;                       // Fish that make the lesson.
+            var fish=w.Grounds.Groups.First(g=>g!=null && g.Species==PoleRig.Skipjack);
+            var beside=new V(12,0,-2);                // Where the school feeds, deck metres: off the starboard side, by the poles.
+            PoleRig R()=>w.Ship.Plant.Poles;          // Null until her first tick in the bay.
+            int Landed()=>R()==null?0:R().Poles.Sum(p=>p.Landed);
+            int Mine()=>R()==null?-1:R().Held(Array.FindIndex(w.Crew,s=>s.Id!=0)); // The pole in hand, or -1.
+            bool Wet()=>Mine()>=0 && R().Poles[Mine()].Phase is PolePhase.Down or PolePhase.Bite; // The hook is on the water.
+            Func<V?> well=Post(PoleRig.Well.X,PoleRig.Well.Y);
+            bool fed=false;                           // They have had their first scoops.
+            void Help(Frame hull)
+            {
+                if(R()==null)return;
+                R().Fill(PoleRig.Tank);
+                fed|=R().Frenzy>.5f;
+                if(Landed()>=enough)return;
+                w.Hold(fish,Fishery.Flat(hull.World(beside)));
+                if(fed)R().Tease();
+            }
+            return new Tutorial(TutorialKind.Poles,"Gut, ice and stow them as always",new[]{
+                new TutorialStep("Turn on the spray",()=>R()?.Spray==true,well,"It hides the boat from the fish"),
+                new TutorialStep("Throw bait twice",()=>fed,well,"Real trips: net the bait inshore first"),
+                new TutorialStep("Take a pole",()=>Mine()>=0,Post(PoleRig.Rail[2].X,PoleRig.Rail[2].Y),"In a crew, one keeps throwing bait"), // The third pole. Fish from the first two drop through the hatch by themselves.
+                new TutorialStep("Look down at the water",()=>Wet() || Landed()>0,fact:"The hook goes where you look"),
+                new TutorialStep("Bite? Look up fast",()=>Landed()>0,fact:"The hook has no barb, so hurry"),
+                new TutorialStep("Swing three aboard",()=>Landed()>=enough,fact:"Nobody should stand behind you"),
+                new TutorialStep("Hang up the pole",()=>Mine()<0,fact:""),
+                new TutorialStep("Throw them down the hatch",()=>w.Ship.Trawl.Loose.Count==0 && !Array.Exists(R().Poles,p=>p.Phase==PolePhase.Fly),Post(0,(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2))}, // The last fish may still be in the air.
+                Help,at=>at is >2 and <6 && Mine()<0?2:at,Fishery.Flat(fish.Center));
+        }
+
         const float Pace=1.42f;                       // Towing speed, metres a second. 2.8 knots. The winch works under 3.
         const float Past=75;                          // Metres she tows on past the fish, so the net, 30 m behind, goes through them.
         const int Enough=8;                           // Fish or scoops that make a haul worth the lesson.
@@ -360,6 +393,10 @@ namespace Minnow
         public void Park(Frame f){if(Pilot==0)DropAnchor(f);}
         /// <summary>Host. Land or being stuck stopped Lead, or land is in its way. She waits until the player has taken the wheel and left it again.</summary>
         public bool Blocked {get;private set;}
+        // Holds a charted school in one place, which Tutorial.Keep cannot: it swims round its den by the clock. Written in NoioFish.cs.
+        // Tools/Operations builds without that file, where this call drops out.
+        partial void Pin(Population.School fish,V at);
+        internal void Hold(Population.School fish,V at)=>Pin(fish,at); // For Tutorial. at: world metres.
         bool led;                                     // Lead made the newest path. False once the player draws one.
         /// <summary>Host. She is on a path that Lead made, so a tutorial may change or end it. Never true for one the player drew.</summary>
         public bool Led=>led && Path!=null;

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Minnow.Heron;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -25,6 +26,7 @@ namespace Minnow
         int heardFalling;                 // Fish dropping through the hatch in the last frame.
         bool heardOpen;                   // The cod end was open in the last frame.
         int heardStrays;                  // Crabs and fish on the sorting table in the last frame.
+        int heardThrows,heardLanded,heardShaken,heardBites; // Scoops of bait thrown, fish swung aboard, fish that got off and hooks with a fish on, for all poles together.
         bool heardNip;                    // This player's hand was pinched in the last frame.
         AudioSource netWinch;             // Winch loop of the big boats.
         readonly HeronWatch idlePlant=new HeronWatch{Fitted=true,Trawl=new HeronTrawl()}; // An empty working deck to draw until a trip starts.
@@ -198,7 +200,14 @@ namespace Minnow
             var trawl=Plant.Trawl;
             if(Plant.NetPhase!=1 && Plant.NetPhase!=3 && !shipSeen.Full && !trawl.Landed)
                 Row(shipSeen.InRing>0 && !trawl.On?$"{shipSeen.InRing} fish beside the port rail":shipSeen.SchoolRange>0?
-                    (trawl.Shrimping?"Shrimp":"School")+$"   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":trawl.Shrimping?"No shrimp here":"No school in net range",false);
+                    (trawl.Shrimping?"Shrimp":Plant.Poles!=null?"Bait fish":"School")+$"   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":trawl.Shrimping?"No shrimp here":"No school in net range",false);
+            if(Plant.Poles is PoleRig poles)
+            {
+                Row("POLES   "+poles.Line(Plant),poles.Dry>250 && !Plant.Power);
+                var here=latest.Hull.Origin;var spot=NoioFish.Bay.OrderBy(g=>Inlet.Range(here,g.Point)).First(); // Closest place with bait.
+                if(poles.Bait<=4 && poles.School==0 && shipSeen.SchoolRange==0)
+                    Row($"Bait   {spot.Name}   {Inlet.Range(here,spot.Point):F0} m   {Soundings.Bearing(spot.Point-here):000}°",false);
+            }
             if(trawl.Loose.Count>0)Row(trawl.Loose.Count+(trawl.Shrimping?" scoops":" fish")+" loose on deck",false);
             if(Plant.Raw+Plant.Sorted+Plant.Cut>0)
                 Row($"Sort {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
@@ -258,7 +267,67 @@ namespace Minnow
             if(!first && table.Busy && table.Count<heardStrays)Spot("Splash",new V(-4,-1.2f,5.1f-HeronHull.Mid),.35f);
             if(nip && !heardNip)Spot("Slap1",self.Pos+V.UnitY,.5f,Bus.Gear,"A crab pinches you");
             heardStrays=table.Busy?table.Count:0;heardNip=nip;
+            HearPoles(w.Poles,first);
             heardOpen=w.Trawl.Open;heardFalling=falling;
+        }
+        // The sounds of pole fishing. rig: null outside Noio Bay. first: just came aboard, so nothing is news.
+        void HearPoles(PoleRig rig,bool first)
+        {
+            if(rig==null)return;
+            int landed=0,lost=0,bites=0;                     // The same counts now.
+            V beside=new V(4.5f,-1.2f,-2.5f);                // The water by the poles, deck metres.
+            foreach(var p in rig.Poles){landed+=p.Landed;lost+=p.Lost;if(p.Phase==PolePhase.Bite)bites++;}
+            if(!first)
+            {
+                if(rig.Throws!=heardThrows)Spot("Splash",new V(-4,-1.2f,PoleRig.Well.Y-HeronHull.Mid),.3f);
+                if(bites>heardBites)Spot("Splash",beside,.45f);
+                if(landed!=heardLanded)Spot("Fish1",new V(2,1.5f,-3),.6f,Bus.Gear,"A fish flies aboard");
+                if(lost!=heardShaken)Spot("Splash",beside,.6f);
+            }
+            heardThrows=rig.Throws;heardLanded=landed;heardShaken=lost;heardBites=bites;
+        }
+        const int PoleJets=9,JetDrops=16,PoleBoils=6; // Nozzles of the spray pipe, drops falling at the end of each jet, and places where feeding fish whip up the sea.
+        readonly Vector3[] jet=new Vector3[8];         // Points along one jet, world metres. Filled again for each.
+        readonly float[] jetGirth=new float[8];        // Half its thickness at each of them, metres.
+        // The jets of the Heron's spray pipe, and the white water over the feeding skipjack beside her. Runs while the spray mesh is filled.
+        void PoleWater()
+        {
+            if(!(Plant?.Poles is PoleRig rig))return;
+            var hull=display.Hull;
+            float now=Time.time;
+            Vector3 World(Vector3 at)=>hull.World(new V(at.x,at.y,at.z-HeronHull.Mid)).U(); // at: model metres, as in PoleView.
+            Vector3 outward=hull.Rotation.U()*Vector3.right,ahead=hull.Rotation.U()*Vector3.forward; // To starboard, and toward the bow.
+            for(int j=0;j<(rig.Spray && Plant.Power?PoleJets:0);j++)
+            {
+                var from=World(PoleView.Pipe+Vector3.forward*(PoleView.Long*(j+.5f)/PoleJets)); // The nozzle.
+                float sea=ocean.DisplayHeight((from+outward*2.5f).N());   // Where this jet comes down, world metres.
+                Vector3 Leaves(float left)=>outward*(3.3f+.3f*Mathf.Sin(left*7+j*1.9f))+ahead*(.35f*Mathf.Sin(left*5+j*2.7f))+Vector3.up*(1.2f+.15f*Mathf.Sin(left*11+j)); // Speed of the water that left at this time, m/s. The nozzles shake.
+                Vector3 Flown(Vector3 v,float age)=>from+v*age+Vector3.down*(4.905f*age*age); // Where it is age seconds later.
+                for(int i=0;i<jet.Length;i++)                   // The unbroken part.
+                {
+                    float age=.065f*i;                          // Seconds since this water left the nozzle.
+                    jet[i]=Flown(Leaves(now-age),age);jetGirth[i]=.006f-.0005f*i;
+                }
+                spray.Tube(jet,jetGirth);
+                for(int k=0;k<JetDrops;k++)                     // Then it falls apart.
+                {
+                    int d=j*JetDrops+k;                         // Number of the drop in the whole pipe.
+                    float beat=now*(2+.4f*Chance(d,0))+Chance(d,1),t=beat-Mathf.Floor(beat),age=.36f+.5f*t; // t: share of its fall, 0 to 1. age: seconds since the nozzle.
+                    int n=d+PoleJets*JetDrops*((int)beat%997);  // A new drop on every flight.
+                    var v=Leaves(now-age)+(outward*(Chance(n,2)-.5f)+ahead*(Chance(n,3)-.5f))*(.7f*t); // They drift apart.
+                    var p=Flown(v,age);
+                    if(p.y>sea)FlyingDrop(p,v+Vector3.down*(9.81f*age),.003f+.005f*Chance(n,4));
+                }
+            }
+            for(int i=0;i<Mathf.CeilToInt(rig.Frenzy*PoleBoils);i++)
+            {
+                float a=now*(.19f+.03f*i)+i*2.4f;               // Each place wanders slowly, radians.
+                float force=(.35f+.65f*rig.Frenzy)*(.65f+.35f*Mathf.Sin(now*(2.1f+.3f*i)+i*1.7f)); // How wild it is there, 0 to 1. It swells and dies down.
+                var top=World(new Vector3(6+1.4f*Mathf.Sin(a),0,3.2f+1.2f*i+.9f*Mathf.Cos(a*.8f)));
+                top.y=ocean.DisplayHeight(top.N());
+                Boil(top,force);
+                if(ocean.contact)ocean.contact.Boils.Add(new Vector4(top.x,force,top.z,1+.6f*force));
+            }
         }
         // The winch loop of either big boat. at: where the winch stands, deck metres.
         void ShipWinch(bool run,Vector3 at)

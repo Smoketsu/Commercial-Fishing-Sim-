@@ -29,6 +29,7 @@ namespace Minnow
             if(Water!=null){Coast=Water.Clearance;Bare=Water.Bare;}
             if(Water is WhiteShelf)Crab=WhiteShelf.Crab;
             if(Water is IceStrait strait)Breeze=p=>IceStrait.Chop*strait.Exposure(p);
+            if(Water is NoioBay)Lee=NoioBay.Lee;
         }
     }
 }

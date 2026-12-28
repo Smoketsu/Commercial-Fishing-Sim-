@@ -109,7 +109,7 @@ namespace Minnow
         void RenderDanger(Sailor s)
         {
             var risk=display.Risk;
-            if(risk.Enabled==0) {DangerIdle();return;}
+            if(risk.Enabled==0 || risk.Spatial && !Charted) {DangerIdle();return;}
             showingDanger=true;
             SetGhostVision(s.Mode==Mode.Ghost);
             var water=risk.Water;
@@ -159,7 +159,6 @@ namespace Minnow
             float offset=risk.Until*.18f*(risk.FromEast==1 ? 1:-1);
             if(risk.Spatial)
             {
-                var p=display.Hull.Origin;
                 offset=1000;way=Mathf.Sign(cell.Speed);
                 if(risk.Spent)
                 {
@@ -171,12 +170,7 @@ namespace Minnow
                         offset=strikeWave.Offset+way*9*Time.deltaTime;
                     }
                 }
-                else if(cell.Active && cell.Exposure(p)>.45f)
-                {
-                    float z=(p.Z-cell.Center.Z)/cell.Z;
-                    float span=StormFront.Core*StormFront.Core-z*z;
-                    if(span>0)offset=cell.Center.X-p.X+Mathf.Sign(cell.Speed)*cell.X*Mathf.Sqrt(span);
-                }
+                else offset=cell.Crest(shownHull,(1-shownShare)*(display.Tick-shownFrom.Tick)*Motor.Dt); // Boat and storm of the same moment.
             }
             var fx=ocean.contact;
             if(strikeWave==null && fx && fx.Foam)strikeWave=new StrikeWaveView(fx);

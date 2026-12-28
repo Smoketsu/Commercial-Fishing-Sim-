@@ -154,11 +154,12 @@ namespace Minnow.Heron
         {
             foreach(Transform old in one)Object.Destroy(old.gameObject);
             if(kind==ShrimpGround.Kind)shrimp.Scoop(one);
+            else if(kind==PoleRig.Skipjack && add?.Invoke("LooseSkipjack",one,Vector3.zero,0)){}
             else if(kind!=StockKind.Pollock || !add?.Invoke(Region.Now.Rod==MarketFish.Pollock?"LooseAlaskaPollock":"LoosePollock",one,Vector3.zero,0))
                 add?.Invoke(kind==StockKind.Herring?"LooseHerring":"LooseMackerel",one,Vector3.zero,0); // Also a pollock, in a scene from before it had a model.
         }
-        static float Long(StockKind kind)=>kind==StockKind.Pollock?.48f:kind==StockKind.Herring?.26f:.31f; // Length of those models, metres.
-        static float Thick(StockKind kind)=>kind==StockKind.Pollock?.036f:kind==StockKind.Herring?.018f:.025f; // Height of their middle above what they lie on, metres.
+        static float Long(StockKind kind)=>kind==PoleRig.Skipjack?.6f:kind==StockKind.Pollock?.48f:kind==StockKind.Herring?.26f:.31f; // Length of those models, metres.
+        static float Thick(StockKind kind)=>kind==PoleRig.Skipjack?.06f:kind==StockKind.Pollock?.036f:kind==StockKind.Herring?.018f:.025f; // Height of their middle above what they lie on, metres.
         // Lists a fish that has just been placed, so that looking at it shows its size and freshness.
         void Note(Transform one,StockKind kind,FishMark mark)
         {

@@ -8,7 +8,8 @@ namespace Minnow.Heron
     public enum Run : byte { Fishing, Even, Port, Spill, Jam }
     public enum Job : byte { None, Helm, Net, Sort, Cut, Pack, Load, Lock, Take, Brake, Wind, Inspect, Reset, Gate, Stow, Pickup, Power, Ladder, Escape, Chart, Repair, Remove, Release, Return, Unlock,
         // The trawl in the main game, see HeronTrawl. Each names what it leads to, so a press that arrives too late does nothing.
-        FitTrawl, FitRing, Untie, TakePusher, HangUp, Toss, FitShrimp }
+        FitTrawl, FitRing, Untie, TakePusher, HangUp, Toss, FitShrimp,
+        TakePole, HangPole, Chum, Spray, StopSpray } // Pole-and-line fishing in Noio Bay, see PoleRig.
     public sealed class Hand
     {
         public bool Active,Box,Brace,Duck;
@@ -36,6 +37,7 @@ namespace Minnow.Heron
         // and the hull then belong to Watch, and this class only runs the net, benches, chute, racks and crates.
         public bool Fitted;
         public HeronTrawl Trawl;                       // The trawl and the fish on deck. Null in the practice scene.
+        public PoleRig Poles;                          // The poles and the bait tank. Null outside Noio Bay.
         public int Haul=4;                             // Boxes of fish the next haul brings aboard. Practice always gets 4.
         public readonly int[] Strapped=new int[12];    // Boxes per rack already in the company's books. They stay put.
         public int Mark,DrillStart;
@@ -126,6 +128,10 @@ namespace Minnow.Heron
             bool Near(float x,float z,float d)=>Range(p,x,z)<=d*d;
             if(!Fitted&&i==Pilot)return Job.Helm;
             if(!h.Lower){
+                if(Poles!=null){
+                    var pole=Poles.Context(this,i,alternate);
+                    if(pole!=Job.None||Poles.Held(i)>=0)return pole;
+                }
                 if(Trawl!=null){
                     var own=Trawl.Context(this,i,alternate);
                     if(own!=Job.None||Trawl.Holds(i))return own;
@@ -135,7 +141,7 @@ namespace Minnow.Heron
                 if(!Fitted&&Near(.931f,14.81f,1.06f))return Job.Chart;
                 if(Near(-1.442f,13.37f,.77f))return Job.Escape;
                 if(Near(1.58f,3.45f,1.09f))return Job.Ladder;
-                if(Near(-.48f,1.45f,1.47f))return Job.Net;
+                if(Near(-.48f,1.45f,1.47f))return alternate&&Poles!=null?Job.None:Job.Net; // R changes the net, and in Noio Bay there is no other.
                 if(Near(1.13f,8.67f,1.17f))return Locked?Job.Unlock:Job.Lock;
                 if(Near(-1.77f,5.17f,1.15f))return Trawl!=null&&Trawl.Table.Busy?Job.None:Job.Sort; // Shrimp is sorted with the mouse, see ShrimpTable.
                 if(Near(-1.77f,6.67f,1.15f))return Job.Cut;
@@ -225,6 +231,9 @@ namespace Minnow.Heron
                     h.Box=true;Loose[n]=default;break;
                 case Job.FitTrawl:case Job.FitRing:case Job.Untie:case Job.TakePusher:case Job.HangUp:case Job.Toss:case Job.FitShrimp:
                     if(Trawl==null||!Trawl.Use(this,i,expected))return false;
+                    break;
+                case Job.TakePole:case Job.HangPole:case Job.Chum:case Job.Spray:case Job.StopSpray:
+                    if(Poles==null||!Poles.Use(this,i,expected))return false;
                     break;
                 default:return false;
             }

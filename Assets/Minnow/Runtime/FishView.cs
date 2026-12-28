@@ -45,12 +45,12 @@ namespace Minnow
             public Mesh body,stalk,fin;
             public Material paint;
         }
-        public Skin[] near,light;               // Mackerel, Atlantic pollock, Alaska pollock and salmon: close by, and the simple ones of a school. Null in an older scene.
+        public Skin[] near,light;               // Mackerel, Atlantic pollock, Alaska pollock, salmon and skipjack: close by, and the simple ones of a school. Null in an older scene.
         public const float Mackerel=.42f;      // Length of the mackerel model from nose to tail, metres.
         public const float PollockSize=1.15f;   // A pollock's length against a mackerel's. Makes it 48 cm.
-        const float SalmonSize=1.43f;           // The same for a salmon. Makes it 60 cm.
+        const float SalmonSize=1.43f;           // The same for a salmon and a skipjack. Makes them 60 cm.
         const float Handful=.75f;               // A crewmate holds a fish shorter than this in one hand, against a usual mackerel.
-        const int Salmon=3;                     // Its place in near and light.
+        const int Salmon=3,Skipjack=4;          // Their places in near and light.
         readonly int[] tubLook=new int[4];      // Which species each fish in the tub shows now.
         // Place in near and light. The Alaskan regions have their own pollock.
         static int Look(bool pollock)=>!pollock?0:Region.Now.Rod==MarketFish.Pollock?2:1;
@@ -72,7 +72,7 @@ namespace Minnow
             Put(Trunk(fish,rear),skin.body);Put(rear.GetComponent<MeshFilter>(),skin.stalk);Put(fork.GetComponent<MeshFilter>(),skin.fin);
             fish.localScale=Vector3.one*Long(look);
         }
-        static float Long(int look)=>look==0?1:look==Salmon?SalmonSize:PollockSize; // Length of a usual fish of this species against a mackerel's.
+        static float Long(int look)=>look==0?1:look>=Salmon?SalmonSize:PollockSize; // Length of a usual fish of this species against a mackerel's.
         static MarketFish Kind(bool pollock)=>pollock?MarketFish.Pollock:MarketFish.Mackerel;
         public Rig[] rods=new Rig[6];
         public Transform[] schools=new Transform[3];
@@ -174,7 +174,7 @@ namespace Minnow
             if(local)
             {
                 FightFraming.Rig(pose,eyes.fieldOfView,eyes.aspect,r.Phase==RodPhase.Fighting,
-                    out var gripPoint,out var gripRotation);
+                    eye.InverseTransformPoint(rig.playback.Point.U()).N(),out var gripPoint,out var gripRotation);
                 grip.SetPositionAndRotation(eye.TransformPoint(gripPoint.U()),eye.rotation*gripRotation.U());
                 right.SetPositionAndRotation(grip.position,grip.rotation);
                 left.SetPositionAndRotation(grip.TransformPoint(pose.Left.U()),grip.rotation);
@@ -351,7 +351,7 @@ namespace Minnow
                 new Vector3(.23f,.48f,.41f)*rig.playback.Wake);
         }
 
-        static void Effect(Transform t,Vector3 position,Quaternion rotation,Vector3 scale)
+        internal static void Effect(Transform t,Vector3 position,Quaternion rotation,Vector3 scale)
         {
             bool show=scale.sqrMagnitude>.0001f;
             t.gameObject.SetActive(show);

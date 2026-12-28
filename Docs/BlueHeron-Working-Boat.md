@@ -47,7 +47,7 @@ She carries a second net on the same drum. It takes more fish at once and more w
 | Throw a fish by hand that a blade cannot reach | Beside the fish | R, with free hands |
 | Put the pusher back | Anywhere, or at the bulwark | G, or E |
 
-The winch has a third net, for [shrimp](Shrimp.md).
+The winch has a third net, for [shrimp](Shrimp.md). In Noio Bay the Blue Heron fishes [with poles](Poles.md) for skipjack, and her ring net brings live bait into a tank.
 
 Below the hatch the fish fill crates by school, and from the sorting table on it is the ordinary work above. The fish count as caught once the bag is on deck. The bag is solid, and the next haul waits until it is empty. Fish left on deck slide with the roll, and the next bag may be opened on top of them.
 
@@ -152,7 +152,7 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 481 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 475, commercial builds 476 and test companies 479 |
+| `HeronPracticeProtocol` = 503 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 497, commercial builds 498 and test companies 501 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
 | `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. Its first byte is `layout` = 147, raised for the sorting table. Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |

@@ -165,7 +165,7 @@ namespace Minnow.Heron
         public void Dispose()
         {
             foreach(var mesh in meshes)Destroy(mesh);
-            trawl?.Dispose();
+            trawl?.Dispose();poles?.Dispose();
             if(instruments)Destroy(instruments);
             Destroy(palette);Destroy(paint);Destroy(uniform);if(atlas)Destroy(atlas);if(glass)Destroy(glass);
             if(root)Destroy(root.gameObject);
@@ -184,6 +184,7 @@ namespace Minnow.Heron
         public System.Func<string,Transform,Vector3,float,Transform> AddGear; // Copies a detailed model, see ShipView. Null in the practice scene.
         public FishSights Fish; // Where the fish it draws are listed. Null in the practice scene.
         TrawlView trawl;                      // Built when a boat with a trawl is first drawn. The practice scene has none.
+        PoleView poles;                       // The poles and the bait well. Built when they are first drawn, in Noio Bay.
         void Gear(HeronWatch w)
         {
             bool trawling=w.Trawl!=null&&w.Trawl.On; // The trawl is on the drum, not the ring net.
@@ -243,8 +244,10 @@ namespace Minnow.Heron
         }
         // The pusher that crew slot seat holds in the last frame drawn, or null.
         public Transform Pusher(HeronWatch w,int seat)=>w.Trawl==null?null:trawl?.Held(w.Trawl,seat);
+        // The same for a fishing pole, see PoleView.Grip.
+        public Transform Pole(HeronWatch w,int seat)=>w.Poles==null?null:poles?.Held(w.Poles,seat);
         // What this player's own hands hold in the last frame drawn. The main game puts its gloves there, see FishView.HoldLoad.
-        public enum Load {None,Crate,Pusher}
+        public enum Load {None,Crate,Pusher,Pole}
         public Load Carried {get;private set;}
         // side: 0 left, 1 right. Hand: middle of what that hand holds. Elbow: where its arm comes from. Both turn with the load.
         public Transform Hand(int side)=>hands[side];
@@ -261,6 +264,11 @@ namespace Minnow.Heron
                 trawl??=new TrawlView(deck,paint,AddGear,Fish);
                 trawl.Show(w,me,yaw,pitch,SeaLevel);
             }
+            if(w.Poles!=null){
+                poles??=new PoleView(deck,paint,AddGear);
+                poles.Show(w,me,yaw,SeaLevel);
+            }
+            poles?.Visible(w.Poles!=null);
             if(me<0||!w.Crew[me].Active) // Off the deck the loop below never reaches the arms.
                 for(int j=0;j<2;j++){arms[j].gameObject.SetActive(false);hands[j].gameObject.SetActive(false);}
             for(int i=0;i<6;i++){
@@ -282,18 +290,20 @@ namespace Minnow.Heron
                 }
                 if(i!=me)continue;
                 var tool=Pusher(w,i);bool push=tool; // The pusher in these hands.
+                var pole=Pole(w,i);                  // Or the fishing pole.
                 var way=push?tool.localRotation:rot; // How the arms are turned. A pusher follows the camera slowly.
                 bool free=!outside&&h.Stun<=0;
                 bool grip=free&&!fitted;                 // The simple hands of the practice scene.
                 bool crate=fitted&&h.Box;                // Gloves lie flat on its sides, thumbs along the rim. The practice hands are blocks beside it.
-                if(free&&fitted&&(push||h.Box))Carried=push?Load.Pusher:Load.Crate;
+                if(free&&fitted&&(push||pole||h.Box))Carried=push?Load.Pusher:pole?Load.Pole:Load.Crate;
                 for(int j=0;j<2;j++){
                     int sign=2*j-1;
                     float y=(h.Duck?.58f:1.12f)-(h.Box?0:.27f);
                     float top=h.Duck?.61f:1.15f;         // Height of the gloves on a crate, just under its rim.
                     var end=crate&&!push?feet+way*new Vector3(sign*.242f,top,.59f):push?tool.localPosition+way*TrawlView.Grip(sign):feet+way*new Vector3(sign*.33f,y,h.Box?.55f:.32f); // Rises with a lifted blade.
-                    var begin=feet+way*(push?new Vector3(sign*.28f,1.2f,-.25f):crate?new Vector3(sign*.56f,top+.02f,0):new Vector3(sign*.39f,y+.09f,0));
-                    hands[j].SetLocalPositionAndRotation(end,way);
+                    if(pole)end=pole.localPosition+pole.localRotation*PoleView.Grip(sign);
+                    var begin=feet+way*(push||pole?new Vector3(sign*.28f,1.2f,-.25f):crate?new Vector3(sign*.56f,top+.02f,0):new Vector3(sign*.39f,y+.09f,0));
+                    hands[j].SetLocalPositionAndRotation(end,pole?pole.localRotation:way);
                     arms[j].SetLocalPositionAndRotation(begin,Quaternion.FromToRotation(Vector3.up,end-begin));
                     arms[j].localScale=new Vector3(1,(end-begin).magnitude,1);
                     arms[j].gameObject.SetActive(grip);

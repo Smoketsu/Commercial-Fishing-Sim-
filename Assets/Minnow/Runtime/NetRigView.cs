@@ -135,7 +135,19 @@ namespace Minnow
             view.AddGear("NetBoom",root,foot,Mathf.Atan2(.32f,.71f)*Mathf.Rad2Deg); // Arm turned to reach the tip.
             Pipe(root,rubber,tip,tip-Y*.53f,.014f);
             Pipe(root,iron,tip-Y*.51f,tip-Y*.64f,.037f);
-            view.AddGear("LandingWell",root,new Vector3(-1.78f,0,-3.49f),90); // Its two outlets toward the crew.
+            var well=view.AddGear("LandingWell",root,new Vector3(-1.78f,0,-3.49f),90); // Its two outlets toward the crew.
+            var worn=iron;                                            // The gates' paint: a chipped green part of the well's own picture.
+            if(well)
+            {
+                worn=new Material(well.GetComponentInChildren<Renderer>().sharedMaterial){name="Rig • Well gate"};paints.Add(worn);
+                worn.SetTextureScale("_BaseColorMap",new Vector2(.19f,.16f));worn.SetTextureOffset("_BaseColorMap",new Vector2(.505f,.73f)); // HDRP moves its other maps along.
+            }
+            for(int side=-1;side<=1;side+=2) // A closed gate in the guides of each, so that the fish inside have something to lean on. WellPile's front wall is there too.
+            {
+                Vector3 gate=new Vector3(-1.4755f,.57f,-3.49f+side*.17f); // Its middle, in the slot between the well's front and the guides.
+                Box(worn,gate,.007f,.264f,.266f);
+                Box(iron,gate+Y*.1f+X*.012f,.02f,.018f,.1f);          // Its grip.
+            }
             webRoot=Group(root,"Wet net",Vector3.zero);
             cloth=new Mesh{name="Seine and leadline"};cloth.MarkDynamic();
             webRoot.gameObject.AddComponent<MeshFilter>().sharedMesh=cloth;

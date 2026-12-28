@@ -88,7 +88,7 @@ In `Watch`, `Valves` is that state and `tune` is the same without rounding. For 
 | `tappedAt`, `struckAt`, `slipAt`, `bangAt` | | Times of the last press and hit in each lane, of the last bad note and of the last backfire |
 | `tuneGauge`, `tuneRoad`, `tuneRing`, `tuneWheels` | | Pictures of the gauge, the road, a ring and each lane's note |
 | `puffs`, `soot` | | The smoke and its paint |
-| `Protocol` | 475, commercial 476, test company 479, practices 477 to 485 | Everybody needs the same build |
+| `Protocol` | 497, commercial 498, test company 501, practices 499 to 507 | Everybody needs the same build |
 
 In `TuneDial`, `Size` (170) and `Wheel` (96) are the widths of the gauge and a note, `Turn` (80) the degrees from straight up to either end of the gauge, `RoadWide` (400) and `RoadTall` (420) the size of the road, `Line` (360) how far down it the rings are, `Lane` (86) the width of a lane there, `Flat` (0.62) how flat a wheel lies, and `Away` (1.6) how fast things shrink with distance.
 
