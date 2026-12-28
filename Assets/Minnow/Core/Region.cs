@@ -19,6 +19,14 @@ namespace Minnow
         public ThreatRule(ThreatKind kind,MarketFish fish,bool ready){Kind=kind;Fish=fish;Ready=ready;}
     }
 
+    // One way the day's squall can cross a region. Its middle is within 75 m north or south of this line, see StormFront.
+    public readonly struct SquallPath
+    {
+        public readonly V Point;     // World point it passes in the middle of its day, metres. Zero is Gull Inlet's, off the pier.
+        public readonly float Slant; // Metres north it moves for every metre east. Zero runs straight east or west.
+        public SquallPath(float x,float z,float slant){Point=new V(x,0,z);Slant=slant;}
+    }
+
     // A place contracts are fished in. One row in All puts it into the generator.
     public sealed partial class Region
     {
@@ -33,9 +41,8 @@ namespace Minnow
         public TripWeather[] Weather;// Weather a contract here can have. One is picked, each as likely as the next.
         public int Share=100;        // Percent of a day's catch in Gull Inlet that is left after the longer run out and home.
         public ThreatRule[] Threats=Array.Empty<ThreatRule>();
-        // Path of the day's squall. Its middle is within 75 m north or south of it, see StormFront.
-        public V Squalls;            // World point it passes in the middle of its day, metres. Zero is Gull Inlet's, off the pier.
-        public float Slant;          // Metres north it moves for every metre east. Zero runs straight east or west.
+        // Ways a squall can go here. The day's seed picks one, each about as often as the next. Several where the fishing grounds do not lie on one line.
+        public SquallPath[] Squalls={default}; // Gull Inlet's, unless the row says otherwise.
 
         public static readonly Region[] All={
             new Region{Id=RegionId.GullInlet,Code="q1.gull-inlet.01",Name="Gull Inlet",From=1,Open=true,
@@ -43,20 +50,24 @@ namespace Minnow
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Squid,true)}},
             new Region{Id=RegionId.BellBank,Code="q2.bell-bank.01",Name="Bell Bank",From=2,Open=true,Share=50,
-                Squalls=new V(650,0,364),Slant=.4f, // Along the herring grounds, which lie on a line from the quay out to the north-east.
+                Squalls=new[]{new SquallPath(650,364,.4f)}, // Along the herring grounds, which lie on a line from the quay out to the north-east.
                 Fish=new[]{MarketFish.Herring,MarketFish.Scallop},
                 Weather=new[]{TripWeather.Unsettled,TripWeather.Rough},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,true)}},
             new Region{Id=RegionId.NeedleSound,Code="q3.needle-sound.01",Name="Needle Sound",From=3,Open=true,Share=90,
+                Squalls=new[]{new SquallPath(675,-66,-.15f),new SquallPath(675,274,-.1f)}, // Pier hole and South wall, or the north side and Outer needles.
                 Fish=new[]{MarketFish.Cod},Protected=MarketFish.Halibut, // Iceland closed the halibut fishery in 2012. Live ones must be let go.
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled,TripWeather.Rough}},
             new Region{Id=RegionId.IceStrait,Code="q4.ice-strait.01",Name="Ice Strait",From=4,Open=true,Share=80,
+                Squalls=new[]{new SquallPath(675,-106,-.1f),new SquallPath(675,404,.1f),new SquallPath(675,674,-.65f)}, // South shore, the middle of the strait, or North wall to Cape race.
                 Fish=new[]{MarketFish.Pollock,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Freezing}},
             new Region{Id=RegionId.WhiteShelf,Code="q5.white-shelf.01",Name="White Shelf",From=5,Open=true,Share=80,
+                Squalls=new[]{new SquallPath(675,94,.15f),new SquallPath(675,704,-.3f)}, // Spit shelf, or Priest bank and Outer shelf.
                 Fish=new[]{MarketFish.KingCrab},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Rough}},
             new Region{Id=RegionId.TheSounding,Code="q6.the-sounding.02",Name="The Sounding",From=6,Open=true,Share=85,
+                Squalls=new[]{new SquallPath(675,124,.15f),new SquallPath(675,414,.15f)}, // Along the town's shore, or Flats edge, Mud line and the salmon runs.
                 Fish=new[]{MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.Salmon},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled,TripWeather.Rough}},
             // Closed until it has been played in Unity. What is left to do: Docs/Noio-Bay.md.
