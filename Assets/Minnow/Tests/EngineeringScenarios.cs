@@ -115,7 +115,7 @@ namespace Minnow
             Check(!r.P.Submit(r.W,2,stale) && r.S.Jam,"Old lever");
             Check(r.Send(2,Switch.ClearJam)&&r.Send(2,Switch.Inspect),"Service");
             var pending=r.Message(2,2,Switch.Resume);
-            Check(r.Send(0,Switch.Stop) && !r.P.Submit(r.W,3,pending),"Shared stop");
+            r.W.Threat.Harpooner=1;Check(!r.Send(0,Switch.Preview) && r.Send(0,Switch.Stop) && !r.P.Submit(r.W,3,pending),"Shared stop, also with the harpoon in hand");r.W.Threat.Harpooner=0;
             int ice=r.S.Ice;r.Step(400);
             Check(r.S.Ice==ice && r.S.FrozenAge<0 && !r.Send(0,Switch.ArmDrive),"No grade freeze or remote rearm");
             r.Send(2,Switch.ArmLine);r.Step(300-ice);

@@ -69,14 +69,14 @@ namespace Minnow
         // The crewmate this player could ask now, or 0.
         ulong SlapTarget()
         {
-            if(slapSeen.Phase!=SlapPhase.None || latest.Pranks==0)return 0;
+            if(slapSeen.Phase!=SlapPhase.None || latest.Pranks==0 || HarpoonMine)return 0;
             var self=latest.Get(Me);self.Yaw=yaw;
             if(!SlapRound.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User))return 0;
             ulong found=0;float best=float.MaxValue; // The best placed so far, and how well.
             for(int i=0;i<6;i++)
             {
                 var s=latest.At(i);float score=SlapRound.Score(self,s);
-                if(score<best && SlapRound.Free(s,latest.Fishing,latest.Box.Owner,latest.Line.User)){best=score;found=s.Id;}
+                if(score<best && !Harpooning(s.Id) && SlapRound.Free(s,latest.Fishing,latest.Box.Owner,latest.Line.User)){best=score;found=s.Id;}
             }
             return found;
         }

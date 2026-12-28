@@ -6,17 +6,18 @@ namespace Minnow
     // Drum is what a bigger boat fishes with instead: the Blue Heron's stern net or the Northbound's pots. It replaces every rod, so all six sockets are masked.
     // Squid is the jigging gear for a night trip: lines at the six rod sockets and lamps over the cabin. It blocks nobody, but the rods stay ashore.
     // Tuna is the heavy gear for giant tuna: two rods in swivel holders at the stern corners, a bait tub and a harpoon. It blocks nobody either.
-    public enum RailKit : byte { None, Net, Longline, Drum, Squid, Tuna } // Sent by number. Add new ones at the end.
+    // Gill is the gillnet kit: a rail hauler, a well for the fish and a bin for the net, see GillNet.cs.
+    public enum RailKit : byte { None, Net, Longline, Drum, Squid, Tuna, Gill } // Sent by number. Add new ones at the end.
 
     // Solid parts of whichever kit is fitted. Shared by the host and by guest prediction.
     public static class Rigging
     {
         // p: feet in deck metres. height: standing or crouched height in metres.
         public static bool Blocked(RailKit rig,V p,float height)=>
-            rig==RailKit.Net ? NetGear.Blocked(p,height) : rig==RailKit.Longline && LineRig.Blocked(p,height);
+            rig==RailKit.Net ? NetGear.Blocked(p,height) : rig==RailKit.Gill ? GillGear.Blocked(p,height) : rig==RailKit.Longline && LineRig.Blocked(p,height);
         // n: rod socket 0-5. A masked socket is covered by the kit and cannot be fished.
         public static bool Masked(RailKit rig,int n)=>
-            rig==RailKit.Drum || rig==RailKit.Squid || rig==RailKit.Tuna || (rig==RailKit.Net ? NetGear.Masked(n) : rig==RailKit.Longline && LineRig.Masked(n));
+            rig==RailKit.Drum || rig==RailKit.Squid || rig==RailKit.Tuna || (rig==RailKit.Net ? NetGear.Masked(n) : (rig==RailKit.Longline || rig==RailKit.Gill) && LineRig.Masked(n));
     }
 
     // Where the small longline kit sits on Tin Minnow. Deck metres from the deck centre: +X starboard, +Z forward.
@@ -47,11 +48,11 @@ namespace Minnow
     public sealed partial class Watch
     {
         bool lineFitted; // true while the small longline kit is bolted on
-        public RailKit Fitted=>Deck.Big ? RailKit.Drum : NetRig!=null ? RailKit.Net : lineFitted ? RailKit.Longline : squidFitted ? RailKit.Squid : tunaFitted ? RailKit.Tuna : RailKit.None;
+        public RailKit Fitted=>Deck.Big ? RailKit.Drum : NetRig!=null ? RailKit.Net : lineFitted ? RailKit.Longline : squidFitted ? RailKit.Squid : tunaFitted ? RailKit.Tuna : gillFitted ? RailKit.Gill : RailKit.None;
         // Returns false when the port rail is already taken by the net or by the port test weight.
         public bool FitLine(bool fitted)
         {
-            if(fitted && (Deck.Big || NetRig!=null || squidFitted || tunaFitted || Cargo<0))return false;
+            if(fitted && (Deck.Big || NetRig!=null || squidFitted || tunaFitted || gillFitted || Cargo<0))return false;
             lineFitted=fitted;return true;
         }
         // One deckhand with both hands free, on deck, and not holding rope, rod, tote, patch or crew.

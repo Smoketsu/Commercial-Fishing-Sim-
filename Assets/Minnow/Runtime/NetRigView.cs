@@ -20,11 +20,8 @@ namespace Minnow
         readonly Transform needle;
         public WinchMotion Motion {get;private set;}
         public Vector3 LeverAxis=>handle.up;
-        readonly Mesh cloth;
         const int Strands=75;                 // Drawn lines in one panel: both ropes, the side and 72 of mesh.
-        // Corners of every strand, six each, and the direction each faces. used: corners filled this frame. shown: panels the triangles cover.
-        readonly Vector3[] points=new Vector3[NetGear.MaxNodes*Strands*6],facing=new Vector3[NetGear.MaxNodes*Strands*6];
-        int used,shown;
+        readonly StrandMesh cloth;            // Draws them.
         readonly Vector3[] upper=new Vector3[NetGear.MaxNodes+1],lower=new Vector3[NetGear.MaxNodes+1];
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         // Shared with LineKitView. keep: list that owns the material and later destroys it.
@@ -149,10 +146,7 @@ namespace Minnow
                 Box(iron,gate+Y*.1f+X*.012f,.02f,.018f,.1f);          // Its grip.
             }
             webRoot=Group(root,"Wet net",Vector3.zero);
-            cloth=new Mesh{name="Seine and leadline"};cloth.MarkDynamic();
-            webRoot.gameObject.AddComponent<MeshFilter>().sharedMesh=cloth;
-            var web=webRoot.gameObject.AddComponent<MeshRenderer>();
-            web.sharedMaterial=twine;web.shadowCastingMode=ShadowCastingMode.Off;
+            cloth=new StrandMesh(webRoot,twine,"Seine and leadline",NetGear.MaxNodes*Strands);
             marker=Group(root,"Return marker",Vector3.zero);
             view.AddGear("FlagBuoy",marker,-Y*.32f,180);              // Float at the net's end, flag along +X.
             for(int i=0;i<NetGear.MaxNodes;i++)
@@ -177,53 +171,15 @@ namespace Minnow
         {
             Rods(true);Hide();
             if(root)Object.Destroy(root.gameObject);
-            Object.Destroy(cloth);
+            cloth.Dispose();
             foreach(var m in paints)Object.Destroy(m);
         }
 
-        // A single dynamic triangle mesh for all diamond strands and both edge ropes. Each strand is a three-sided tube from a to b.
-        void Thread(Vector3 a,Vector3 b,float radius)
-        {
-            Vector3 dir=(b-a).normalized;     // Zero for a strand of no length, which then draws nothing.
-            Vector3 u=Vector3.Cross(dir,Mathf.Abs(dir.y)<.92f ? Y:X).normalized;
-            Vector3 v=Vector3.Cross(dir,u)*.8660254f;
-            Edge(a,b,u,radius);Edge(a,b,v-.5f*u,radius);Edge(a,b,-.5f*u-v,radius);
-        }
-        // One long edge of a strand. way: unit direction from its middle.
-        void Edge(Vector3 a,Vector3 b,Vector3 way,float radius)
-        {
-            points[used]=a+way*radius;facing[used++]=way;
-            points[used]=b+way*radius;facing[used++]=way;
-        }
-        // The triangles only depend on the number of panels.
-        void Join(int panels)
-        {
-            var indices=new int[panels*Strands*18]; // Three sides of two triangles for each strand.
-            int n=0;
-            for(int start=0;start<panels*Strands*6;start+=6)
-            for(int k=0;k<3;k++)
-            {
-                int p=start+2*k,q=start+2*((k+1)%3);  // First corner of this edge and of the next.
-                indices[n++]=p;indices[n++]=q;indices[n++]=p+1;
-                indices[n++]=q;indices[n++]=q+1;indices[n++]=p+1;
-            }
-            cloth.SetTriangles(indices,0,false);shown=panels;
-        }
         void Panel(int i)
         {
             var a=upper[i];var b=lower[i];var c=upper[i+1];var d=lower[i+1];
-            Thread(a,c,.027f);Thread(b,d,.022f);Thread(a,b,.012f);
-            for(int j=0;j<4;j++)
-            {
-                Vector3 a0=Vector3.Lerp(a,c,j*.25f),a1=Vector3.Lerp(a,c,(j+1)*.25f);
-                Vector3 b0=Vector3.Lerp(b,d,j*.25f),b1=Vector3.Lerp(b,d,(j+1)*.25f);
-                for(int k=0;k<9;k++)
-                {
-                    float t=k/9f,r=(k+1)/9f;
-                    Thread(Vector3.Lerp(a0,b0,t),Vector3.Lerp(a1,b1,r),.005f);
-                    Thread(Vector3.Lerp(a1,b1,t),Vector3.Lerp(a0,b0,r),.005f);
-                }
-            }
+            cloth.Thread(a,c,.027f);cloth.Thread(b,d,.022f);cloth.Thread(a,b,.012f); // Float rope, lead line and side.
+            cloth.Web(a,b,c,d,4,9,.005f);
         }
         public void Show(in NetImage old,in NetImage now,float t)
         {
@@ -287,12 +243,9 @@ namespace Minnow
                 floats[k].localPosition=upper[i]+way*(k%Corks/(float)Corks);
                 if(way.sqrMagnitude>1e-6f)floats[k].localRotation=Quaternion.LookRotation(way);
             }
-            used=0;
+            cloth.Begin();
             for(int i=0;i<count;i++)Panel(i);
-            if(count!=shown)cloth.Clear();
-            cloth.SetVertices(points,0,used);cloth.SetNormals(facing,0,used);
-            if(count!=shown)Join(count);
-            cloth.RecalculateBounds();
+            cloth.Show();
         }
     }
 }

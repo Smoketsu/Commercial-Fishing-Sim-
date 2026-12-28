@@ -48,7 +48,7 @@ namespace Minnow
         {
             int i=Find(0);
             if (id==0 || i<0 || Find(id)>=0) return -1;
-            hand[i]=default;deckMotion[i]=V.Zero;stuck[i]=0;crabClicks[i]=0;flocksFound[i]=0;cameDown[i]=-99;
+            hand[i]=default;deckMotion[i]=V.Zero;stuck[i]=0;crabClicks[i]=0;flocksFound[i]=0;cameDown[i]=-99;harpoonClick&=(byte)~(1<<i);
             Crew[i]=new Sailor{Id=id};
             Crew[i].Board(Deck.Spawn(i));
             return i;
@@ -60,6 +60,7 @@ namespace Minnow
         void Release(ulong id)
         {
             StowTool(Find(id));
+            if(Threat.Harpooner!=0 && Threat.Harpooner==Find(id)+1)Threat.Harpooner=0; // Nobody inherits the harpoon with the place. One in the air still takes its time.
             NetRig?.Leave(id);
             FreeGear(id);
             Unlink(id);
@@ -96,7 +97,7 @@ namespace Minnow
         public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
-            Gnome=default;Risk=default;Threat=default;Slap=default;RaiseAnchor();Path=null;PathOver=PathEnd.None;Blocked=false;
+            Gnome=default;Risk=default;Threat=default;harpoonClick=0;Slap=default;RaiseAnchor();Path=null;PathOver=PathEnd.None;Blocked=false;
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();
@@ -268,6 +269,7 @@ namespace Minnow
         // so their click would haul the ring straight back. Kept while the ring flies, because a guest's throw can
         // arrive before the button that made it.
         ulong thrower;
+        byte harpoonClick;              // One bit for each crew slot that had the harpoon and hasn't let go of that same button since. That click must not haul the ring either.
         internal static void BeginClimb(ref Sailor s)
         {
             s.Mode=Mode.Climbing; s.Progress=0; s.Velocity=V.Zero; s.Pos=Deck.Ladder-V.UnitY;
@@ -308,7 +310,9 @@ namespace Minnow
                     else Box.Release(old,V.Zero); // From old, like everybody's feet: Box.Step below takes it from there to f.
                 }
                 if (s.Id==thrower && Line.State!=RingMode.Flying && input.Seq>0 && !input.Has(Buttons.Reel)) thrower=0; // Seq 0: no packet came, which isn't letting go.
-                if (s.Id!=thrower && !carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
+                if (Harpooning(s.Id)) harpoonClick|=(byte)(1<<i);
+                else if (input.Seq>0 && !input.Has(Buttons.Reel)) harpoonClick&=(byte)~(1<<i);
+                if (s.Id!=thrower && (harpoonClick>>i&1)==0 && !carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
             StepAnchor(inputs,f);

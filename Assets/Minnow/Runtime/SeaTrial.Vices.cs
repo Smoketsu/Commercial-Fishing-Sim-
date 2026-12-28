@@ -41,7 +41,7 @@ namespace Minnow
         float ViceAge=>Time.unscaledTime-viceReceived;                       // Seconds since it arrived.
         float DiceAge=>(Vices.Show-Vice.Game.Left)*Motor.Dt+ViceAge;         // Seconds since the dice were thrown.
         // Can this player use the break menu? Not at a repair, nor while a round of rock paper scissors needs the number keys.
-        bool ViceFree(Sailor s)=>!clearing && !tuning && SealSide(s)==0 && !(slapSeen.Has(s.Id) && slapSeen.Phase!=SlapPhase.Asked) && Vices.Free(s,latest.Box.Owner,latest.Line.User,latest.Fishing.Busy(s.Id));
+        bool ViceFree(Sailor s)=>!clearing && !tuning && !HarpoonMine && SealSide(s)==0 && !(slapSeen.Has(s.Id) && slapSeen.Phase!=SlapPhase.Asked) && Vices.Free(s,latest.Box.Owner,latest.Line.User,latest.Fishing.Busy(s.Id));
 
         void RemoveVices()
         {
@@ -95,7 +95,8 @@ namespace Minnow
             if(s.Id!=0)Spot(clip,latest.Hull.Local(s.World(latest.Hull))+V.UnitY,gain);
         }
 
-        Sailor DicePartner(Sailor self)=>Vices.Facing(self,new[]{latest.A,latest.B,latest.C,latest.D,latest.E,latest.F},latest.Hull);
+        // Whoever has the harpoon has no hand for the dice.
+        Sailor DicePartner(Sailor self)=>Vices.Facing(self,System.Array.FindAll(new[]{latest.A,latest.B,latest.C,latest.D,latest.E,latest.F},s=>!Harpooning(s.Id)),latest.Hull);
         // Can this stake be offered to partner? The host checks again.
         bool Affordable(int stake,ulong partner)=>stake==0 || board!=null && (board.Stage==TripStage.Sailing || board.LockerOpen) &&
             Vice.Get(Me).Cash>=stake && Vice.Get(partner).Cash>=stake;

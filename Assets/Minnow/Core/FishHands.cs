@@ -43,7 +43,7 @@ namespace Minnow
         bool Free(int i,Frame hull)
         {
             var s=Crew[i];
-            if(!CrewRules.Available(s,Box.Owner,Line.User) || Fishing.Busy(s.Id) || s.Patch!=0 ||
+            if(!EmptyHands(s) || Fishing.Busy(s.Id) || s.Patch!=0 ||
                 (Line.State!=RingMode.Rack && Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring)) return false;
             for(int j=0;j<6;j++)
             {

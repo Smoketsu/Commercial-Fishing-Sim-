@@ -125,6 +125,7 @@ namespace Minnow
             bool shove=action==CrewAction.Shove;
             if (gesture<=0 || BestTarget(i,hull,shove)!=j) return false;
             bool rescue=CrewRules.Rescue(target);
+            if (Harpooning(actorId) && (shove || !rescue)) return false; // Both hands are full. Only somebody in trouble is worth dropping it for.
             NetRig?.Leave(targetId);
             FreeGear(targetId);
             if (Box.Owner==targetId) Box.Release(hull,V.Zero);

@@ -101,7 +101,7 @@ namespace Minnow
     // The host and guests use the same code, so they get the same answers.
     public static class HaulGuide
     {
-        static float Aim(Sailor s,V point) // 1 when the player looks straight at the point.
+        internal static float Aim(Sailor s,V point) // 1 when the player looks straight at the point.
         {
             V eye=s.Pos+V.UnitY*(s.Height-.15f),d=point-eye;
             float pitch=s.Pitch*MathF.PI/180;

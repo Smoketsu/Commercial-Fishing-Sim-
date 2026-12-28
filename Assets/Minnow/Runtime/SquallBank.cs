@@ -60,7 +60,8 @@ namespace Minnow
             float t=-until*Motor.Dt;
             float phase=Mathf.Repeat(t+2.55f,18.5f);
             float flash=Mathf.Exp(-Mathf.Pow((phase-9)/.17f,2));
-            material.SetVector("_Storm",new Vector4(t,cell.Speed,cell.Power*Mathf.Clamp01((1680-distance)/560),flash));
+            // A weaker storm is as thick as a strong one, or the sun's disc shows through it. Its strength is in the sea and the wind.
+            material.SetVector("_Storm",new Vector4(t,cell.Speed,Mathf.Clamp01((1680-distance)/560),flash));
             material.SetVector("_Track",new Vector4(cell.Center.X,cell.Center.Z,cell.X,cell.Z));
         }
         void OnDestroy()

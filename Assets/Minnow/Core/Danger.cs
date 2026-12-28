@@ -68,7 +68,9 @@ namespace Minnow
             Enabled=1;FromEast=1;
             front=moving ? State.Moving|State.Practice:0;
             Until=moving ? StormFront.PracticeTicks:Warning;
-            if(moving)Until+=(int)((Region.Now.Squalls.X-boat.X)/(new StormFront(StormFront.PracticeSeed,0).Speed*Motor.Dt)); // It moves west, so Speed is below zero.
+            if(!moving)return;
+            var cell=new StormFront(StormFront.PracticeSeed,0); // The practice squall as it passes its path's Point.
+            Until+=(int)((cell.Center.X-boat.X)/(cell.Speed*Motor.Dt)); // It moves west, so Speed is below zero.
         }
         public StormFront Plan(int seed)=>Spatial ?
             new StormFront((front&State.Practice)!=0 ? StormFront.PracticeSeed:seed,Until):default;

@@ -141,7 +141,7 @@ namespace Minnow
             if(Junk.Kept==all)return false;
             Junk.Kept=all;JunkChange++;return true;
         }
-        bool JunkFree(int i)=>i>=0 && CrewRules.Available(Crew[i],Box.Owner,Line.User) && !Fishing.Busy(Crew[i].Id);
+        bool JunkFree(int i)=>i>=0 && EmptyHands(Crew[i]) && !Fishing.Busy(Crew[i].Id);
 
         // The wish of player id about piece number. False when they cannot do it now.
         public bool ActJunk(ulong id,JunkAct act,int number,Frame hull)

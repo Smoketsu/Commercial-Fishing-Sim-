@@ -161,6 +161,7 @@ namespace Minnow
             ("BLUE HERON","Trawl, sorting deck and hold."),
             ("ICE STRAIT","Knock the ice off before she leans."),
             ("NORTHBOUND","Set and lift crab pots, sort the crab and keep it alive."),
+            ("GILLNET","Set the net on the bottom, leave it, then haul it and pick the fish out."),
             ("REPAIRS","Clear weed off the engine's intake, then seal a leak."),
             ("MORE","")};
 
@@ -403,6 +404,7 @@ namespace Minnow
                 case "LONGLINE":host=HostLineTrial;join=()=>Connect(false,lineRig:true);break;
                 case "SQUID":host=HostSquidTrial;join=()=>Connect(false,squid:true);break;
                 case "TUNA":host=HostTunaTrial;join=()=>Connect(false,tunaRods:true);break;
+                case "GILLNET":host=HostGillTrial;join=()=>Connect(false,gillnet:true);break;
                 case "BLUE HERON":host=HostHeronTrial;join=()=>Connect(false,boat:Boat.BlueHeron);break;
                 case "ICE STRAIT":ExpectIceCoast();host=()=>HostIceTrial(Boat.TinMinnow);join=JoinIceTrial;break;
                 case "NORTHBOUND":host=HostNorthboundTrial;join=()=>Connect(false,boat:Boat.Northbound);break;

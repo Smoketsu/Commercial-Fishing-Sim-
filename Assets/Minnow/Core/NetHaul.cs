@@ -324,7 +324,7 @@ namespace Minnow
         public bool Request(ulong id,HaulAct act)
         {
             int slot=watch.Find(id);
-            if(id==0 || slot<0 || gear.Owner==id || !watch.FreeForLine(slot))return false;
+            if(id==0 || slot<0 || gear.Owner==id || !watch.FreeForLine(slot) || watch.Threat.Harpooner==slot+1)return false;
             V at=watch.Crew[slot].Pos;
             int held=Held(slot);
             bool chest=Fishery.AtIce(at,watch.Cargo),well=AtWell(at);
@@ -379,6 +379,12 @@ namespace Minnow
                     watch.Threat.Distract(Threat.SharkMeal);return true;
                 default:return false;
             }
+        }
+        /// <summary>An order for the shark harpoon, see Watch.Harpoon. It needs both hands, so nobody takes it with the winch or fish in them.</summary>
+        public bool Harpoon(ulong id,HarpoonAct act,int shark)
+        {
+            int slot=watch.Find(id);
+            return slot>=0 && gear.Owner!=id && Held(slot)==0 && watch.Harpoon(id,act,shark);
         }
         // Takes up to an armful of one species, topping up what is already in hand.
         bool Gather(int slot,IEnumerable<Fish> from)

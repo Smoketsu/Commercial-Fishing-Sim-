@@ -11,7 +11,7 @@ namespace Minnow
     {
         const float Speed=2.5f, Spin=360;                        // How fast it eases to a new place, m/s, and to a new turn, degrees a second.
         const float Throw=.5f,Climb=.1f;                         // For up: how fast it goes up from the boat, m/s, and how far it already is above the hands, metres.
-        const float Early=.04f;                                  // Seconds before it comes down in which it is already on its way without slip. An update shows the landing up to that long ahead.
+        const float Early=.04f;                                  // Seconds before it comes down in which it is already on its way without slip. A margin of one update, because Fall can't know what it bumps into on the way.
         const float Far=1.5f;                                    // Metres. If it is first seen in flight at an update and farther than this from where it was drawn, it does not glide there.
 
         public V Middle {get;private set;}                       // Its middle, world metres.
@@ -51,12 +51,11 @@ namespace Minnow
         // Whether what it does now, box, can come straight from what it did in the last frame. If not, updates were missed or it was put back home.
         bool Follows(in Tote box)
         {
-            int step=box.Revision-revision;                      // Every change of mode adds 1.
+            int step=box.Revision-revision;                      // Every change of mode adds 1, and Tote.Restore 3.
             if(step==0)return true;
             if(mode==ToteMode.Held)return step==(box.Mode==ToteMode.Flight ? 1:2); // Let go, or let go and already down.
             if(mode==ToteMode.Deck)return step==1 && box.Mode==ToteMode.Flight;    // It slid off an edge.
-            // It landed. One that is exactly at home was put there.
-            return mode==ToteMode.Flight && step==1 && (box.Mode!=ToteMode.Deck || V.Distance(box.Point,Tote.Home)>.001f);
+            return mode==ToteMode.Flight && step==1;             // It landed.
         }
 
         // In somebody's hands. fresh: they have just taken it.

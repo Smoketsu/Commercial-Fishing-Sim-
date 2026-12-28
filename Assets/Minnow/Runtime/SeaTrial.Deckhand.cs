@@ -27,6 +27,7 @@ namespace Minnow
             hand.Net=haul!=null && haul.For(sim.Grounds,sim.NetRig)?haul:null; // The last trip's gear is still there in the first tick.
             hand.Squid=squid!=null && squid.For(sim.Grounds)?squid:null;
             hand.Tuna=tuna!=null && tuna.For(sim.Grounds)?tuna:null;
+            hand.Gill=gill!=null && gill.For(sim.Grounds)?gill:null;
             if(kit==null || !kit.For(sim.Grounds))hand.Line=null;
             else if((hand.Line as LineHand)?.Kit!=kit)hand.Line=new LineHand(kit);
             commands[slot]=hand.Step(tick+1,pose);

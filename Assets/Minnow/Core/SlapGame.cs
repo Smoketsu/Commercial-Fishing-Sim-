@@ -102,7 +102,7 @@ namespace Minnow
     {
         // shortcut: one round at a time for the whole crew. Keep one for each pair if six players ever queue for it.
         public SlapRound Slap;
-        bool SlapFree(int i)=>i>=0 && SlapRound.Free(Crew[i],Fishing,Box.Owner,Line.User);
+        bool SlapFree(int i)=>i>=0 && SlapRound.Free(Crew[i],Fishing,Box.Owner,Line.User) && !Harpooning(Crew[i].Id);
 
         // id asks target for a round, or says yes to target's own question.
         public bool AskSlap(ulong id,ulong target)

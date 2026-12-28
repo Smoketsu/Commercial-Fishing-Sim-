@@ -42,19 +42,39 @@ A player can no longer die, and the crew cannot be lost. A trip ends early only 
 
 ## Where the squall goes
 
-One squall crosses the region each day, unless the day's seed gives none. It used to run along Gull Inlet's path everywhere. Bell Bank's fishing grounds lie up to 1.4 km from that path, so only the one by the quay ever got a squall. Now a region can have a path of its own, and Bell Bank does. It follows the herring grounds from the quay out to the north-east.
+One squall crosses the region each day, unless the day's seed gives none. It used to run along Gull Inlet's path everywhere. Bell Bank's fishing grounds lie up to 1.4 km from that path, so only the one by the quay ever got a squall. Now a region can have paths of its own. Bell Bank has one. It follows the herring grounds from the quay out to the north-east.
+
+The grounds of Needle Sound, Ice Strait, White Shelf and The Sounding do not lie on one line. These regions have two paths, and Ice Strait has three. The day's seed picks one, each about as often as the next. So every ground gets storms, on fewer days than the grounds near the pier used to. Gull Inlet and Noio Bay keep the one path off the pier.
+
+| Region | Paths: point (X, Z) in metres, slant | What lies on it |
+| --- | --- | --- |
+| Gull Inlet, Noio Bay | (0, 0), 0 | The water off the pier |
+| Bell Bank | (650, 364), 0.4 | All net grounds |
+| Needle Sound | (675, -66), -0.15 | Pier hole, South wall |
+| | (675, 274), -0.1 | Needle foot, Island trench, Outer needles |
+| Ice Strait | (675, -106), -0.1 | Pier shelf, Anvil foot and the south shore |
+| | (675, 404), 0.1 | West water, Berg alley, Strait trench, Anvil race, East hole, East mouth |
+| | (675, 674), -0.65 | North wall, Strait trench, Anvil race, Cape race |
+| White Shelf | (675, 94), 0.15 | The quay and Spit shelf |
+| | (675, 704), -0.3 | Priest bank, Outer shelf |
+| The Sounding | (675, 124), 0.15 | The town's shore, Outer mouth, Middle water, Bay slope, South run |
+| | (675, 414), 0.15 | Flats edge, Mud line, the three salmon runs |
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Region.Squalls` | `Core/Region.cs` | World point, metres, that the path goes through. The squall is there 10.4 to 12.4 minutes after casting off. (0, 0) in every region but Bell Bank, which has (650, 364). |
-| `Region.Slant` | `Core/Region.cs` | Metres the path runs north for every metre east. 0 in every region but Bell Bank, which has 0.4. |
+| `Region.Squalls` | `Core/Region.cs` | The region's paths, one or more. The table above lists them. |
+| `SquallPath.Point` | `Core/Region.cs` | World point, metres, that the path goes through. The squall is there 10.4 to 12.4 minutes after casting off. |
+| `SquallPath.Slant` | `Core/Region.cs` | Metres the path runs north for every metre east. |
+| `paths`, `path` in `StormFront` | `Core/StormFront.cs` | The region's paths, and today's. `pick` chooses it, so host and guests agree without a message. |
+| `pick` in `StormFront` | `Core/StormFront.cs` | The seed's hash `h`, mixed once more. A company's days have seeds 7919 apart. By `h` alone Ice Strait's next storm took the same path 58% of the time. Now it is 33%, as with a die. |
 | `StormFront.Center` | `Core/StormFront.cs` | Middle of the squall now, world metres. The day's seed puts it 55 m south to 75 m north of the path. |
-| `StormFront.Speed`, `Climb` | `Core/StormFront.cs` | Its speed east and north, metres a second. `Climb` is `Speed` times `Slant`. |
+| `StormFront.Speed`, `Climb` | `Core/StormFront.cs` | Its speed east and north, metres a second. `Climb` is `Speed` times the path's `Slant`. |
 | `StormFront.Crest(f, ahead)` | `Core/StormFront.cs` | Metres along X from the boat `f` to the drawn big wave, 1000 when none is coming. It comes from the time left on the boat's course, `t`, and not from the storm's front edge, because a boat can meet the storm's side first. The wave rolls at the storm's speed, and gains at least that much on a boat that runs before it. `way` is its direction along X, 1 or -1. `ahead` is the seconds until the moment of `f` and the storm is on screen. |
 | `shownHull` | `Runtime/SeaTrial.cs` | The boat in the update that the picture is moving towards. The storm's `Until` belongs to that same update, so the wave is worked out from the two together. |
 | `Charted`, `wasCharted` | `Runtime/SeaTrial.Danger.cs` | Whether the report of this very trip has come, so that its region is known, now and at the guest's last update. The trip's number, `Generation`, has to match. A guest who rejoins can get the boat's place before the company's report. Until the report the storm is not drawn and the sea follows the host's rough state, and then it settles at once. |
-| `Danger.Until` | `Core/Danger.cs` | Ticks, 50 a second, until its middle passes `Squalls`. Below 0 afterwards. |
-| `boat` in `Danger.Practice` | `Core/Danger.cs` | Where the boat is, world metres. The practice squall starts 440 m east of it, so **Moving storm** in the test tools works far from the pier too. |
+| `Danger.Until` | `Core/Danger.cs` | Ticks, 50 a second, until its middle passes the path's `Point`. Below 0 afterwards. |
+| `boat` in `Danger.Practice` | `Core/Danger.cs` | Where the boat is, world metres. The practice squall starts 440 m east of it, so **Moving storm** in the test tools works far from the pier too. It always takes the same path of a region: the first in the table at Needle Sound, White Shelf and The Sounding, the last at Ice Strait. For another path, give the watch the seed of such a day. |
+| `cell` in `Danger.Practice` | `Core/Danger.cs` | The practice squall as it passes its path's `Point`. Its place and speed give the time it needs to start 440 m from the boat. |
 
 How often a boat that lies on a Bell Bank ground from minute 3 to 18 meets it, from 400 days of each weather. Rain counts from strength 0.3.
 
@@ -67,9 +87,63 @@ How often a boat that lies on a Bell Bank ground from minute 3 to 18 meets it, f
 | Outer rib | 0%, 0% | 100%, 64% | 77%, 49% |
 | Inside bells, rods only | 0%, 0% | 82%, 37% | 62%, 29% |
 
-Needle Sound, Ice Strait, White Shelf and The Sounding still use Gull Inlet's path, and some of their far grounds never get a squall. Their grounds do not lie on one line, so a path of their own would take storms away from some grounds.
+The same count for the four regions with several paths. White Shelf has only rough days. Ice Strait has only freezing ones, which bring a squall as often as unsettled days do.
 
-`dotnet run -c Release --project Tools/Checks -- only BellBankSqualls` checks the net grounds, the warning time and the practice squall. Both the look over Bell Bank and the sea under the cloud were seen in Unity on 28 December 2026.
+| Region | Ground | Before, rough day: rain, wave | Now, rough day: rain, wave | Before, unsettled or freezing day | Now, unsettled or freezing day |
+| --- | --- | --- | --- | --- | --- |
+| Needle Sound | Pier hole | 100%, 100% | 51%, 51% | 80%, 80% | 44%, 44% |
+| Needle Sound | Needle foot | 0%, 0% | 49%, 49% | 0%, 0% | 37%, 37% |
+| Needle Sound | South wall | 100%, 73% | 51%, 51% | 80%, 56% | 44%, 44% |
+| Needle Sound | Island trench | 0%, 0% | 49%, 49% | 0%, 0% | 37%, 36% |
+| Needle Sound | Outer needles | 16%, 0% | 49%, 48% | 13%, 0% | 37%, 36% |
+| Needle Sound | Pier head, rods only | 100%, 100% | 51%, 50% | 80%, 80% | 44%, 42% |
+| Needle Sound | First needle, rods only | 100%, 83% | 51%, 44% | 80%, 68% | 44%, 39% |
+| Needle Sound | West bay, rods only | 0%, 0% | 49%, 49% | 0%, 0% | 37%, 37% |
+| Needle Sound | South wall, rods only | 56%, 10% | 43%, 22% | 40%, 7% | 32%, 15% |
+| Needle Sound | Island lee, rods only | 100%, 67% | 40%, 10% | 80%, 56% | 34%, 10% |
+| Needle Sound | North race, rods only | 0%, 0% | 25%, 4% | 0%, 0% | 16%, 3% |
+| Ice Strait | Pier shelf | – | – | 80%, 80% | 28%, 19% |
+| Ice Strait | Anvil foot | – | – | 79%, 52% | 28%, 28% |
+| Ice Strait | North wall | – | – | 0%, 0% | 27%, 27% |
+| Ice Strait | Strait trench | – | – | 0%, 0% | 52%, 45% |
+| Ice Strait | East hole | – | – | 0%, 0% | 24%, 13% |
+| Ice Strait | West water | – | – | 0%, 0% | 22%, 12% |
+| Ice Strait | Berg alley | – | – | 0%, 0% | 24%, 20% |
+| Ice Strait | Anvil race | – | – | 0%, 0% | 52%, 46% |
+| Ice Strait | Cape race | – | – | 64%, 35% | 27%, 27% |
+| Ice Strait | East mouth | – | – | 0%, 0% | 23%, 14% |
+| Ice Strait | Pier head, rods only | – | – | 80%, 80% | 28%, 28% |
+| Ice Strait | Anvil lee, rods only | – | – | 80%, 80% | 26%, 15% |
+| Ice Strait | South channel, rods only | – | – | 51%, 20% | 28%, 28% |
+| Ice Strait | Stillwater, rods only | – | – | 2%, 0% | 24%, 12% |
+| Ice Strait | Cape lee, rods only | – | – | 80%, 69% | 26%, 15% |
+| Ice Strait | West bay, rods only | – | – | 0%, 0% | 24%, 16% |
+| White Shelf | Spit shelf | 100%, 67% | 51%, 51% | – | – |
+| White Shelf | Priest bank | 0%, 0% | 49%, 49% | – | – |
+| White Shelf | Outer shelf | 0%, 0% | 49%, 49% | – | – |
+| White Shelf | Pier head, rods only | 100%, 100% | 51%, 51% | – | – |
+| White Shelf | Spit lee, rods only | 46%, 6% | 51%, 37% | – | – |
+| White Shelf | Priest bank, rods only | 0%, 0% | 49%, 39% | – | – |
+| White Shelf | Outer shelf, rods only | 0%, 0% | 49%, 48% | – | – |
+| The Sounding | Breakwater drop | 36%, 0% | 51%, 50% | 30%, 2% | 44%, 43% |
+| The Sounding | Town wall | 93%, 51% | 51%, 33% | 74%, 42% | 43%, 26% |
+| The Sounding | South ledge | 32%, 0% | 51%, 42% | 28%, 2% | 44%, 32% |
+| The Sounding | Flats edge | 0%, 0% | 49%, 48% | 0%, 0% | 37%, 35% |
+| The Sounding | Bay slope | 0%, 0% | 54%, 35% | 0%, 0% | 46%, 32% |
+| The Sounding | Outer mouth | 78%, 34% | 51%, 51% | 64%, 29% | 44%, 44% |
+| The Sounding | Middle water | 0%, 0% | 56%, 30% | 0%, 0% | 46%, 28% |
+| The Sounding | Mud line | 0%, 0% | 49%, 46% | 0%, 0% | 37%, 36% |
+| The Sounding | South run | 0%, 0% | 51%, 51% | 0%, 0% | 44%, 44% |
+| The Sounding | Flats run | 0%, 0% | 49%, 43% | 0%, 0% | 37%, 33% |
+| The Sounding | Middle run | 0%, 0% | 49%, 49% | 0%, 0% | 37%, 37% |
+| The Sounding | Outer run | 0%, 0% | 49%, 49% | 0%, 0% | 37%, 36% |
+| The Sounding | Harbor mouth, rods only | 100%, 67% | 51%, 46% | 80%, 56% | 44%, 37% |
+| The Sounding | Town shore, rods only | 100%, 96% | 36%, 13% | 80%, 78% | 27%, 8% |
+| The Sounding | Flats edge, rods only | 0%, 0% | 52%, 30% | 0%, 0% | 40%, 23% |
+| The Sounding | Mid bay, rods only | 0%, 0% | 58%, 22% | 0%, 0% | 49%, 22% |
+| The Sounding | South shore, rods only | 89%, 54% | 30%, 5% | 71%, 45% | 22%, 4% |
+
+`dotnet run -c Release --project Tools/Checks -- only BellBankSqualls` checks the net grounds, the warning time and the practice squall. `-- only FarSqualls` checks every ground of the four regions above, that their paths come equally often and do not run on for days, and that the other three keep their path. The new paths have not been seen in Unity yet. Both the look over Bell Bank and the sea under the cloud were seen in Unity on 28 December 2026.
 
 ### The sea under the cloud
 
@@ -95,14 +169,30 @@ Now the shafts are wider and the same both ways, the samples are spread through 
 
 | Name | Meaning |
 | --- | --- |
-| `Column(eye, d, stop)` | Where a line of sight enters and leaves the column that holds the rain, metres from the eye. `eye` is the eye from the storm's middle, `d` the direction, `stop` the distance to the first solid thing. |
-| `k` = (0.64, 0.31) over the rain's radii | One over the column's half widths, 345 m east to west and 606 m north to south for the practice storm. The rain has faded out before it. |
+| `Column(eye, d, k)` | Where a line of sight enters and leaves an upright oval column round the storm, metres from the eye. `eye` is the eye from the storm's middle, `d` the direction, `k` one over the column's half widths, X and Z. |
+| `rain` | The part of the line in the rain's column. `k` = (0.64, 0.31) over the rain's radii, so the column reaches 345 m east to west and 606 m north to south for the practice storm. The rain has faded out before it. |
+| `stop` | Distance to the first solid thing, metres. |
 | `e`, `v` | Eye and direction, scaled so that the column is a circle of radius 1. |
 | `a`, `b`, `q` | The terms of the equation for where the line meets that circle. `q` below 0 means a miss. |
-| `far` | Where the line leaves the column, metres. Steep lines end about 1,000 m up instead, or no sample would lie in the rain straight overhead. |
+| `rain.y` | Where the line leaves the rain's column, metres. Steep lines end about 1,000 m up instead, or no sample would lie in the rain straight overhead. |
 | `up` | Height of that point above the eye, kilometres. |
 | `st` | Where the rain at a point left the cloud. Per metre of height it lies 0.084 times the storm's speed (0.37 m) along its way, and 0.2 m across it. |
 | `streak` | The shafts, 0 to 1. The 0.07 makes them about 14 m wide, and the 0.007 about 140 m tall. |
+
+### The cloud's edge, and the sun behind it
+
+The cloud gets twenty samples along each line of sight. Three things in it looked wrong in version 38, and none of them needs more samples:
+
+- **Upright stripes at the side edge.** These samples were still spread through a box. They now use an oval column too, so they lie closer together towards the edge.
+- **A fine pattern of dots.** Every pixel shifted its samples by up to 0.3 of a step, in a fixed pattern (`jitter`). The shift is gone. It hid no stripes that the column has not removed.
+- **The sun as a sharp white disc.** One to three hundredths of the light came through the thickest cloud, and the sun is bright enough for that to show white. Where less than about 5.7% of the light came through, none does now. The sun can still show through a real gap or a thin edge.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `oval` | `SquallBank.shader` | The part of a line of sight in the cloud's column. Its `k` = (0.49, 0.295) over the rain's radii. The cloud has thinned out before it. |
+| `cloud` | `SquallBank.shader` | The part of the line the samples divide: in `oval`, between 14 and 190 m up, and nearer than `stop`. The box that sets the height is wider than the oval, so no flat side is left. |
+| 1.06 in the last line of `WeatherRay` | `SquallBank.shader` | How much thicker cloud and rain are drawn than the samples add up to, up to fully closed. |
+| `_Storm.z` | `SquallBank.cs` | Fade with distance: 1 up to 1,120 m from the boat, 0 at 1,680 m. The storm's strength, 0.85 to 1, used to be in it, which left even the thickest cloud up to 15% clear. |
 
 ## Somebody who is stuck
 

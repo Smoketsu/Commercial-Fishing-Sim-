@@ -79,7 +79,7 @@ namespace Minnow
                 var s=Crew[i];
                 if(s.Id==0) continue;
                 var c=input[i];
-                bool free=CrewRules.Available(s,Box.Owner,Line.User) && !Fishing.Busy(s.Id);
+                bool free=EmptyHands(s) && !Fishing.Busy(s.Id);
                 bool chart=free && c.Panel==1 && Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Chart;
                 bool panel=free && (c.Panel==1 || c.Panel>=Weed.Hook && c.Panel!=Tuning.Panel) && HatchOpen && Danger.AtLocker(s.Pos);
                 if(chart && (nav<0 || sounder==s.Id)) nav=i;

@@ -11,6 +11,6 @@
     <Compile Include="../../Assets/Minnow/Core/Icing/*.cs;../../Assets/Minnow/Core/IceStrait/*.cs" />
     <Compile Include="../../Assets/Minnow/Tests/*Scenarios.cs" />
     <Compile Include="../../Assets/Minnow/Longline/Core/*.cs;../../Assets/Minnow/Longline/Tests/DeckKitScenarios.cs" />
-    <Compile Include="../../Assets/Minnow/Runtime/TestCrew.cs;../../Assets/Minnow/Runtime/CampaignCourse.cs" />
+    <Compile Include="../../Assets/Minnow/Runtime/TestCrew.cs;../../Assets/Minnow/Runtime/CampaignCourse.cs;../../Assets/Minnow/Runtime/CampaignCaptain.cs" />
   </ItemGroup>
 </Project>
