@@ -29,13 +29,15 @@ namespace Minnow
         public byte Harpooner;          // Crew slot with the harpoon in hand, counted from 1. 0 while it hangs on its rack.
         public short Flight;            // Ticks until a thrown harpoon is back in hand.
         public byte Throws;             // Throws so far. Only goes up, so every screen sees each one.
-        public byte Struck;             // Shark that the last throw hit, counted from 1. 0 for a miss.
+        public byte Struck;             // Shark that the last throw hit, counted from 1. 0 for a miss, SharkHarpoon.OnBoat for a throw into the boat.
         public byte Gone;               // One bit for each shark that was driven off.
         int rest;                       // Quiet time still owed after another danger.
         // They are here, trailing or biting.
         public bool About=>Stage==ThreatStage.Warning || Stage==ThreatStage.Attack;
         // i: shark 0 to Pack-1. True once a harpoon has driven it off.
         public bool Driven(int i)=>(Gone>>i&1)!=0;
+        // Shark that the last throw hit, from 0, or -1.
+        public int Hit=>Struck<=Pack?Struck-1:-1;
         // Sharks that are still in the visit.
         public int Sharks{get{int n=0;for(int i=0;i<Pack;i++)if(!Driven(i))n++;return n;}}
         // Sharks want a fish now: they are at a net that still holds some, are not busy with the last one

@@ -106,7 +106,7 @@ namespace Minnow
             if(sharks==null)sharks=new SharkView(view,ocean);
             bool wet=netNow.Count>0;              // Something hangs in the water for them to circle.
             var middle=Jigging?JigMiddle(out wet):NetMiddle();
-            sharks.Show(t,MenaceLeft,middle.U(),wet,ocean,harpoonView!=null && harpoonView.Aloft?t.Struck-1:-1);
+            sharks.Show(t,MenaceLeft,middle.U(),wet,ocean,harpoonView!=null && harpoonView.Aloft?t.Hit:-1);
         }
     }
 }
