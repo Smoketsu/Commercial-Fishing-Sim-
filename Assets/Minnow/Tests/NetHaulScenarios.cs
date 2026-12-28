@@ -590,7 +590,7 @@ namespace Minnow
                     {
                         var w=new Watch();w.StartTrip(turn);w.EnableGrounds(turn);var day=w.Grounds;
                         var schools=day.Groups.Skip(1).Where(s=>!s.Bottom && s.Stock>0).ToArray(); // All that a net or a rod can take.
-                        var ways=schools.Select(s=>15*(turn>0?Soundings.Unit(turn*120+20):Enumerable.Range(0,16).Select(n=>Soundings.Unit(n*22.5f)).MinBy(u=>Soundings.Depth(s.den+u*(s.range+30))))).ToArray(); // Always 15 m to go.
+                        var ways=schools.Select(s=>15*(turn>0?Soundings.Unit(turn*120+20):Enumerable.Range(0,16).Select(n=>Soundings.Unit(n*22.5f)).OrderBy(u=>Soundings.Depth(s.den+u*(s.range+30))).First())).ToArray(); // Always 15 m to go.
                         // when: for the message.
                         void Look(string when)
                         {
