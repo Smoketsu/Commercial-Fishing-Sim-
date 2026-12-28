@@ -94,7 +94,8 @@ The longline earns less than its quota with two players as well. The rods make u
 | `patience` | 1,500 ticks, 30 s | Longest wait with the ring net in the water |
 | `Target` | the contract's fish | Tells it to fit the shrimp net |
 | `inWater` | ticks | Time the net has been in the water |
-| `jammed` | false | It locked the chute to free a jam, so it unlocks it again |
+| `jammed` | false | It locked the chute to free a jam or mend the handwheel, so it unlocks it again |
+| `broken` | true or false | The chute is jammed, or a crate broke the handwheel below. The deckhand locks the feed on deck and frees or mends it below. The panel says "Freeing the chute" or "Mending the handwheel" |
 | `beat`, `holding` | ticks, false | Time spent on one stray on the sorting table, and whether it is in the hand |
 | `apart` | 15 m | Distance between two pots |
 
@@ -114,4 +115,4 @@ The longline earns less than its quota with two players as well. The rods make u
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks only Solo` runs the days above, `SoloNetFull` (a net set with one box left, for herring and for a mixed catch), `SoloNetWaits` (the last box is held by a loose rod fish), `SoloNetCalledAway` (told to stand by, or a leak, during that wait), `SoloNetTakesOver` (the player leaves the well and the scoop full), `SoloBreaker`, `SoloRepairs` and `SoloContract`. `dotnet run -c Release --project Tools/Longline only HiredHand` runs the longline.
+`dotnet run -c Release --project Tools/Checks only Solo` runs the days above, `SoloHandwheel` (a crate breaks the Blue Heron's handwheel, with and without a crate in the deckhand's arms), `SoloNetFull` (a net set with one box left, for herring and for a mixed catch), `SoloNetWaits` (the last box is held by a loose rod fish), `SoloNetCalledAway` (told to stand by, or a leak, during that wait), `SoloNetTakesOver` (the player leaves the well and the scoop full), `SoloBreaker`, `SoloRepairs` and `SoloContract`. `dotnet run -c Release --project Tools/Longline only HiredHand` runs the longline.

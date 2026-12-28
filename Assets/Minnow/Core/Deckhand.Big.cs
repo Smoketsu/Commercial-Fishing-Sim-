@@ -15,7 +15,7 @@ namespace Minnow
         const int patience=1500;                  // Ticks the ring net waits in the water for more fish, 30 seconds.
         public MarketFish Target;                 // What the contract asks for, so that it can fit the shrimp net.
         int inWater;                              // Ticks the net has lain in the water.
-        bool jammed;                              // It locked the chute to free a jam, so it unlocks it again.
+        bool jammed;                              // It locked the chute to free a jam or mend the handwheel, so it unlocks it again.
 
         // ---- The Blue Heron ----
         // x, z: model metres, as in HeronDeck. low: in the hold.
@@ -37,13 +37,14 @@ namespace Minnow
                 else if(box)w.Act(slot,ActionKey.Drop,hull);else Do(ref cmd,Spot(1.36f,5.4f,true),Chore.Power);
                 return;
             }
-            if(p.Fault!=0 || jammed)
+            bool broken=p.Fault!=0 || p.Damage;   // The chute is jammed, or a crate broke its handwheel. Both need the feed locked and somebody below.
+            if(broken || jammed)
             {
-                Doing="Freeing the chute";
+                Doing=p.Damage?"Mending the handwheel":"Freeing the chute";
                 if(box && low){Shelve(ref cmd,p,bay);return;}
                 if(box){Do(ref cmd,Spot(-1.3f,8.17f),Chore.Return);return;}
-                if(p.Fault!=0 && !p.Locked){jammed=true;Do(ref cmd,Spot(.6f,8.67f),Chore.Lock);return;}
-                if(p.Fault!=0)
+                if(broken && !p.Locked){jammed=true;Do(ref cmd,Spot(.6f,8.67f),Chore.Lock);return;}
+                if(broken)
                 {
                     if(!Go(ref cmd,chute))return;
                     var job=p.Context(slot);
