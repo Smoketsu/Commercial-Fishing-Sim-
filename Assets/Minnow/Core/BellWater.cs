@@ -204,12 +204,13 @@ namespace Minnow
             float a=s.phase+tick*Motor.Dt*s.cruise;
             float u=Cos(a),v=Sin(a);
             if(s.range>0)return s.den+s.range*new V(u,0,.8f*v); // Set by Open only.
+            // The others have their own courses, and den says how far a net has driven them off those.
             switch(s.Id)
             {
-                case 1:return P(647+48*u,800+32*v);
-                case 2:return P(1675+83*u,1000+40*v+20*u);
-                case 3:return P(1700+51*u,1100+22*v);
-                default:return P(1478+39*u,1020+33*v);
+                case 1:return s.den+P(647+48*u,800+32*v);
+                case 2:return s.den+P(1675+83*u,1000+40*v+20*u);
+                case 3:return s.den+P(1700+51*u,1100+22*v);
+                default:return s.den+P(1478+39*u,1020+33*v);
             }
         }
         public void Move(Population sea,V boat,float throttle,float speed)

@@ -68,11 +68,13 @@ From the moment the marker is hooked, everyone sees the caught fish circling in 
 | --- | --- | --- |
 | `Within` | | Kind and mark of each fish in the closed net. Guests get them as `Pocket`, `PocketHerring` and the marks |
 | `NetBall.Tight`, `NetBall.Wide` | 0.61, 2.4 | Smallest and largest radius of the ball, metres |
-| `Clear` | 0.8 | Share of the net's narrowest reach from its middle that the ball fills |
+| `Clear` | 0.8 | Share of the open water between the middle and the nearest netting that the ball fills |
 | `netMiddle`, `netRoom` | | Middle of the net in the world and radius of the ball on this screen, smoothed. The radius is 0 without fish |
 | `swum` | | Time the fish have circled, slower in a wide ball |
 | `NetReach` | 25 | A school this close to the middle of the net is the one in it, metres |
-| `netted` | | How far each drawn school has gone over into the net, 0 to 1 |
+| `netted` | | How far each drawn school has gone over into the net, 0 to 1. It starts again when another school takes its place on screen |
+| `swam` | | Where each drawn school really was in the last frame. A jump of more than 6 m means that another one took its place |
+| `Schools` | | Fish in the ring by school, largest first. That is the order in which the net keeps them, and so the order they are drawn in |
 | `squeeze` | | Width of its splashes against a free school's. Its gulls rise as this falls, up to 3 m |
 
 ## How the tip is chosen
@@ -174,7 +176,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `HookNear`, `HookPace`, `HookNet` | 14 m, 3.09 m/s, 33 m | Hooking the marker: distance, speed (6 knots), and net that must be out. The winch practice keeps 3.5, 1.2 and 77 m |
 | `HookSide` | 2.4 | How far to starboard of the roller the marker may be, metres. The winch practice allows none |
 | `HerdPace` | 0.5 | Speed at which the net drives a school toward the middle of the ring, metres per second. Salmon wait where they are instead |
-| `step` | | That move in one tick, metres. It shifts the school's middle (`Center`) and the place it keeps to (`den`) alike, because most regions work out the first from the second |
+| `step` | | That move in one tick, metres. It also undoes the school's own swimming in that tick (`Velocity`), which can be as fast. It shifts the school's middle (`Center`) and the place it keeps to (`den`) alike, because most regions work out the first from the second |
 | `HerdReach` | 20 | Farthest a school's middle may be from the middle of the ring to be driven, metres |
 | `Netted` | | Fish the net has round it, at most `MostFish`. While the ring is open, those it would hold if the marker were hooked now |
 | `Rounding` | | The ring is open and at least `HookNet` of net is out, so the fish are counted and driven |
