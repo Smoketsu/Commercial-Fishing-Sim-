@@ -68,7 +68,7 @@ namespace Minnow
         public int Boxes {get;private set;} // Closed net boxes on the pads.
         // The larger fish of the waters the game is in. The net has that kind and herring to tell apart.
         public static MarketFish Large=>Array.IndexOf(Region.Now.Fish,MarketFish.Salmon)>=0?MarketFish.Salmon:MarketFish.Mackerel;
-        // Keeps a school where it is while the net shuts round it. In SoundingSalmon.cs, because only salmon travel.
+        // Keeps a school calm while the net goes and shuts round it, and salmon where they are. In SoundingSalmon.cs, because only those travel.
         static partial void Pen(Population day,int group);
         // Moves the place a school keeps to by step, metres. There too, because Tools/Operations builds without that file and with schools that have no such place.
         static partial void Shift(Population day,int group,V step);
@@ -191,7 +191,7 @@ namespace Minnow
                 V way=middle-school.Center;way.Y=0; // From the school to that middle.
                 float far=way.Length();     // The same, metres.
                 if(far>HerdReach || !Ringable((MarketFish)(byte)school.Species))continue;
-                Pen(day,g);                 // Salmon have their own way of moving, so they only wait.
+                Pen(day,g);                 // Salmon have their own way of moving, so they only wait. All of them stay calm.
                 if(school.Species==(StockKind)(byte)MarketFish.Salmon || far<1)continue;
                 V step=way*(HerdPace*Motor.Dt/far)-Fishery.Flat(school.Velocity)*Motor.Dt; // Its move in this tick. The netting turns it back from its own course too, which can be as fast.
                 if(!Soundings.Suitable(school.Center+step,school.Radius*1.5f))continue;

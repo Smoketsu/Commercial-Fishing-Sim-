@@ -35,6 +35,7 @@ namespace Minnow
         void RemoveHaul()
         {
             haulView?.Dispose();haulView=null;
+            if(view && view.fish)view.fish.DropNet();
             haul=null;haulSeen=new HaulState();haulChanged=false;
             sentPhase=heardPhase=HaulPhase.Ready;heardScoop=heardIced=0;
         }
@@ -190,7 +191,7 @@ namespace Minnow
             var s=HaulNow;
             if(s==null || latest.DayClock<0 || latest.RecoveryClock.Active){haulView?.Hide();return;}
             if(haulView==null)haulView=new NetCatchView(view);
-            haulView.Show(s,display,Me,eyes.transform,view.fish.netMiddle,view.fish.netRoom);
+            haulView.Show(s,display,Me,eyes.transform,ocean,view.fish.netMiddle,view.fish.netRoom);
             HaulSounds(s);
         }
         void HaulSounds(HaulState s)

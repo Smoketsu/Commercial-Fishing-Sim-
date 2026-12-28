@@ -62,7 +62,7 @@ Under that line, everyone aboard sees whether there are fish in the net:
 
 ## Fish in the net
 
-From the moment the marker is hooked, everyone sees the caught fish circling in the net, as many as the count above says and each at its own size. They swim in a wide ball while the net is open and in a tight one once the bottom is shut, and they come alongside with the net. The school is no longer drawn where it swam. Its splashes and gulls follow the net until that is empty, and then the fish that were not caught swim back to their place. This is only a picture: `NetHaul` decides what is caught.
+From the moment the marker is hooked, everyone sees the caught fish circling in the net, as many as the count above says and each at its own size. They mill about at the surface with their silver sides flashing and leap in turn, and each leap leaves white water and drops. They swim in a wide ball while the net is open and in a tight one once the bottom is shut, and they come alongside with the net. In the wide ball, 15 m from the winch, they are drawn larger than life and leap higher, so that they can be told at a glance. The school is no longer drawn where it swam. Its splashes and gulls follow the net until that is empty, and then the fish that were not caught swim back to their place. This is only a picture: `NetHaul` decides what is caught.
 
 The ball is never smaller than `Tight`, so it sticks out a little when the bottom is shut and the net is a narrow bundle without an inside. An open ring narrower than about 1.2 m, or bent so far that its middle lies outside it, would show the same. None of 3,280 simulated shapes did, so the picture has no guard against that.
 
@@ -71,6 +71,14 @@ The ball is never smaller than `Tight`, so it sticks out a little when the botto
 | `Within` | | Kind and mark of each fish in the closed net. Guests get them as `Pocket`, `PocketHerring` and the marks |
 | `NetBall.Tight`, `NetBall.Wide` | 0.61, 2.4 | Smallest and largest radius of the ball, metres |
 | `Clear` | 0.8 | Share of the open water between the middle and the nearest netting that the ball fills |
+| `Air` | 0.8 | Time a leap takes, seconds |
+| `every` | 1.7 to 2.5 | Seconds from one leap of a fish to its next |
+| `Leap` | | How high a fish is above the water (up to 1.04 m in an open net, 0.44 m alongside), how far its nose points up, and the seconds since it last broke the surface |
+| `Open` (`open`, `spread`) | 0 to 1 | How open the net is round the fish: 0 alongside, 1 in the widest ball |
+| `grow` | 1.25 to 2.3 | How many times larger than life the fish in the net are drawn, by `Open`. Salmon 1.1 to 1.6 |
+| `froth`, `beads` | 5 drops a splash | White water where each fish last broke the surface, and its drops. They always glow a little, so they show at night |
+| `last`, `fly` | 1.1, 0.75 | How long the white water and the drops can be seen, seconds |
+| `big` | 0.45 to 1 | Size of a splash against that of one far off |
 | `netMiddle`, `netRoom` | | Middle of the net in the world and radius of the ball on this screen, smoothed. The radius is 0 without fish |
 | `swum` | | Time the fish have circled, slower in a wide ball |
 | `NetSchool` (`caught`) | | Which drawn school is the one in the net: the nearest to its middle as the net closes. Schools that the net passes later stay free |
@@ -84,7 +92,7 @@ The ball is never smaller than `Tight`, so it sticks out a little when the botto
 
 ## Fish in the well
 
-When the scoop is tipped, its fish fall out of the bottom from where they hung. They tumble, land on the fish already in the well, slide down toward the outlets and come to rest on their sides or leaning on a wall. A long salmon that sticks out at the top is tipped over, so that it ends up lying from corner to corner. They slide again when some are taken or when the boat rolls by about 5 degrees. The empty scoop hangs there for 0.8 seconds more.
+When the scoop is tipped, its fish fall out of the bottom from where they hung. They tumble, land on the fish already in the well, slide down toward the outlets and come to rest on their sides or leaning on a wall. A long salmon that sticks out at the top is tipped over, so that it ends up lying from corner to corner. They slide again when some are taken or when the boat rolls by about 5 degrees. The empty scoop hangs there for 0.8 seconds more. Each outlet of the well has a closed gate, so a fish that leans on the front leans on steel.
 
 `WellPile` works this out on each screen, only for the picture. Which fish are in the well comes from the host as before, so everyone sees the same fish, though they may lie differently. Fish that miss the well still appear on deck at once.
 
@@ -212,7 +220,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `PurseSeconds` | 8 | Time to shut the bottom under a light load |
 | `HookNear`, `HookPace`, `HookNet` | 14 m, 3.09 m/s, 33 m | Hooking the marker: distance, speed (6 knots), and net that must be out. The winch practice keeps 3.5, 1.2 and 77 m |
 | `HookSide` | 2.4 | How far to starboard of the roller the marker may be, metres. The winch practice allows none |
-| `HerdPace` | 0.5 | Speed at which the net drives a school toward the middle of the ring, metres per second. Salmon wait where they are instead |
+| `HerdPace` | 0.5 | Speed at which the net drives a school toward the middle of the ring, metres per second. Salmon wait where they are instead. A school in the ring does not hear the engine (`Alarm` stays 0) until the bottom is shut, so a skipper who hurries back to the marker no longer scares it out |
 | `step` | | That move in one tick, metres. It also undoes the school's own swimming in that tick (`Velocity`), which can be as fast. It shifts the school's middle (`Center`) and the place it keeps to (`den`) alike, because most regions work out the first from the second |
 | `Astray` | 50 | Farthest that nets may drive a school off a course of its own in one day, metres. Only Bell Bank's schools have one, and its mackerel would otherwise end up on the reef |
 | `HerdReach` | 20 | Farthest a school's middle may be from the middle of the ring to be driven, metres |

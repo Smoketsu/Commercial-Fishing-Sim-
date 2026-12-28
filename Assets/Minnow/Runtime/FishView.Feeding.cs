@@ -26,7 +26,9 @@ namespace Minnow
         // Set by SeaTrial.GatherFish. Middle of the closed net in world metres, and the radius of the ball of fish in it, or 0 without fish. NetCatchView draws those fish.
         [System.NonSerialized] public Vector3 netMiddle;
         [System.NonSerialized] public float netRoom;
-        readonly NetSchool caught=new NetSchool();      // The school in that net.
+        NetSchool caught=new NetSchool();               // The school in that net.
+        /// <summary>Forgets the net and its school, when this player leaves a game.</summary>
+        public void DropNet(){netRoom=0;caught=new NetSchool();}
 
         // Salmon jump clear of the water now and then, which is how a crew spots them. j: one of the leaders. point: its nose, from the middle of the
         // school, metres. Moves it along the jump, and returns how far its nose tips up or down.
