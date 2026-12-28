@@ -198,13 +198,23 @@ namespace Minnow
             Check(b.Do(0,GillAct.Drop) && b.Rig.Tally(Berth.Well)==4,"nor at an open one by putting it down");
             b.Stand(0,GillFeet);b.Do(0,GillAct.Take);b.Stand(0,ChestFeet);hold.Slots=0;
             Check(!b.Do(0,GillAct.Toss) && b.Rig.Held(0)==4,"nor while there is room");hold.Slots=GillRig.MaxBoxes;
-            GillGuide.Find(b.W.Crew[0],b.Seen,0,b.Hull,b.W.Cargo,true,out _,out _,out var drop,out _);
-            Check(drop==GillAct.Toss && b.Do(0,drop) && all.Count==0,"thrown back when the words say so");hold.Slots=0;
+            // A crewmate takes the last room between reading the words and pressing the key: G still puts the fish down, and only X throws them back.
+            string Words(out GillAct g,out GillAct x)=>GillGuide.Find(b.W.Crew[0],b.Seen,0,b.Hull,b.W.Cargo,true,out _,out _,out g,out x);
+            hold.Slots=0;Check(Words(out var g,out var x).EndsWith("G  Put down") && x==GillAct.None,"there is room");
+            hold.Slots=GillRig.MaxBoxes;Check(Words(out g,out x).EndsWith("X  Throw back") && g==GillAct.Drop && x==GillAct.Toss,"now there is none");
+            Check(b.Do(0,g) && b.Rig.Tally(Berth.Well)==4,"G keeps every fish");
+            b.Stand(0,GillFeet);b.Do(0,GillAct.Take);b.Stand(0,ChestFeet);Check(b.Do(0,x) && all.Count==0,"X throws them back");hold.Slots=0;
 
             // One carries four while another fills the pen again. Whoever then falls in finds a place for the fish.
-            Put(8,Berth.Well);Put(4,Berth.Scoop);b.Stand(0,GillFeet);b.Stand(1,GillFeet);b.Run(1);
+            Put(8,Berth.Well);Put(4,Berth.Scoop);b.Stand(0,GillFeet);b.Stand(1,GillFeet);b.Run(GillRig.TugGap);
             Check(b.Do(0,GillAct.Take) && !b.Do(1,GillAct.Pull) && b.Rig.PenFull && b.Seen.PenFull,"carried fish keep their place");
             GillGuide.Find(b.W.Crew[1],b.Seen,1,b.Hull,b.W.Cargo,true,out var use,out _,out _,out _);Check(use==GillAct.None,"and the words agree");
+            string Tip()=>GillGuide.Step(b.Seen,1,false,true,b.Hull,true);
+            Check(Tip()=="Ice the carried fish first","and the tip, with the net aboard");
+            foreach(var f in all)if(f.At==Berth.Scoop && f.Seat==0)f.Head=true;
+            Check(Tip()=="Throw the head away" && b.Do(1,GillAct.Pull) && all.Count==11,"a head needs no place");
+            Check(!b.Do(1,GillAct.Pull),"a whole fish does");b.Stand(0,ChestFeet);Check(b.Do(0,GillAct.Ice) && b.Do(1,GillAct.Pull) && b.Rig.Tally(Berth.Well)==5,"and it comes free once four are iced");
+            all.Clear();Put(8,Berth.Well);Put(4,Berth.Scoop);b.Stand(0,GillFeet);b.Run(1);b.Do(0,GillAct.Take);
             b.W.Leave(1);b.Run(1);Check(b.Rig.Tally(Berth.Well)==GillRig.PenHolds && b.Rig.Tally(Berth.Scoop)==4,"the pen never overflows");
 
             // Another player takes the slot between two ticks.
@@ -264,8 +274,8 @@ namespace Minnow
                         Check(parts.Count<=2 && parts.All(p=>p.Words.Split(' ').Length<=(p.Keys.Length>0?5:8)),"too long: "+words);
                         Check(!words.Contains("E  ") || use!=GillAct.None || words.Contains("ice chest"),"E does nothing: "+words);
                         Check(!words.Contains("R  ") || take==GillAct.Take,"R does nothing: "+words);
-                        Check(!words.Contains("G  ") || drop==(words.Contains("back")?GillAct.Toss:GillAct.Drop),"G does nothing: "+words);
-                        Check(!words.Contains("X  ") || cut==GillAct.Unhook,"X does nothing: "+words);
+                        Check(!words.Contains("G  ") || drop==GillAct.Drop,"G does nothing: "+words);
+                        Check(!words.Contains("X  ") || cut==(words.Contains("back")?GillAct.Toss:GillAct.Unhook),"X does nothing: "+words);
                     }
                     foreach(bool ground in new[]{true,false})
                     {

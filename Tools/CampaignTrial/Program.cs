@@ -21,7 +21,7 @@ namespace Minnow
             return t;
         }
         // Plays the books of one test company with the scripted captain, and returns the contracts it took until everything was worked, or 0 when it never was.
-        // first: first number of the company's id, which decides the offers. most: contracts before it gives up. say: print each contract.
+        // first: first number of the company's id, which decides the offers. most: the last contract that may complete it. say: print each contract.
         static int Captained(int first,int most,bool say)
         {
             var p=Tester();var captain=new CampaignCaptain();
@@ -56,10 +56,10 @@ namespace Minnow
         }
         static void CaptainMain()
         {
-            int took=Captained(Smoke,20,true);    // 20 is Most in CampaignSmoke.
-            var all=Enumerable.Range(0,60).Select(n=>Captained(n,41,false)).ToArray(); // 40 is CampaignMost in SeaTrial.TestCampaign.
+            int took=Captained(Smoke,17,true);    // Most less Beyond in CampaignSmoke, which plays three contracts more before contract 20.
+            var all=Enumerable.Range(0,61).Select(n=>n==Smoke?0:Captained(n,40,false)).ToArray(); // 40 is CampaignMost in SeaTrial.TestCampaign.
             Console.WriteLine($"CampaignSmoke works everything in {took} contracts. Of 60 other companies {all.Count(n=>n>0)} do within 40, the quickest: "+
-                string.Join(", ",Enumerable.Range(0,60).Where(n=>all[n]>0).OrderBy(n=>all[n]).Take(5).Select(n=>$"{n} in {all[n]}")));
+                string.Join(", ",Enumerable.Range(0,all.Length).Where(n=>all[n]>0).OrderBy(n=>all[n]).Take(5).Select(n=>$"{n} in {all[n]}")));
             Check(took>0 && all.Count(n=>n>0)>30,"the scripted captain does not get through the campaign");
         }
         const int Smoke=29;                       // First number of the company's id in CampaignSmoke.

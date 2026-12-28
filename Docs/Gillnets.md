@@ -20,10 +20,11 @@ A wall of thin mesh that stands on the bottom and fishes by itself. The crew set
 | Pull the fish out of the mesh. Each takes two to four pulls | At the fish pen | E |
 | Take up to four from the pen, open the ice chest and ice them | Pen, then chest | R, then E |
 | Let the marker go again, before any net is in | At the hauler | X |
+| Throw fish back that no box has room for | Open ice chest | X |
 
 - **Four fish fit over the pen.** With four still in the mesh the hauler waits for the next one, so one person hauls and another picks. Alone it works too, one after the other.
 - **The pen holds eight**, together with the fish in everybody's arms, because those come back when someone falls or puts them down. Then somebody has to ice fish.
-- **G puts fish back in the pen** and never loses any. Only at the open ice chest, when no box has room, does it say "Throw back" and throw them over the side.
+- **G puts fish back in the pen** and never loses any. Throwing them over the side is on X, and works only at the open ice chest when no box has room.
 - **Pull away with the engine** while the net comes in and it runs out again, until it comes off the hook. Fish that are already aboard stay.
 - **Too fast while setting** and the net holds the boat back. The panel says "Too fast for the net".
 - **A seal** comes to a net with two or more fish that lies alone. You see it swim there for 15 seconds. After 90 seconds it eats the first fish and leaves the head, then one more every 45 seconds. It leaves when the boat comes within 20 m.
@@ -128,7 +129,7 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `SwitchedOff` | false | Practice switch for the hauler's power (Delete) |
 | `Fish` | class | One caught fish: `Group` and `Sample` say which, `Lot` is its stock claim, `Kind`, `At` and `Seat` where it is, `Arc` its place in the net, `Tugs` and `Tugged` the pulls, `Head` only a head is left, `Air` and `Ice` the times for freshness |
 
-`Core/GillGuide.cs`: `GillState` is the message to every screen, with the same names as above. `Nodes` are the weights, `Caught` the fish, `InNet` and `Heads` count them, `Held` those in someone's arms, `MostSent` = 80 fish and `MostBytes` = 906 are its limits. `GillGuide.Find` gives the prompt and what E, R, G and X do. `Step` gives the tip and `Inside` the count. `NetFull` counts whole fish and heads, `PenFull` is as above, and `TooFast` means that a marker is in reach but the boat is too fast. `GillAct.Drop` puts fish back in the pen and `GillAct.Toss` throws them away.
+`Core/GillGuide.cs`: `GillState` is the message to every screen, with the same names as above. `Nodes` are the weights, `Caught` the fish, `InNet` and `Heads` count them, `Held` those in someone's arms, `MostSent` = 80 fish and `MostBytes` = 906 are its limits. `GillGuide.Find` gives the prompt and what E, R, G and X do. `Step` gives the tip and `Inside` the count. `NetFull` counts whole fish and heads, `Hangs` says whether something waits over the pen and whether it is only a head, `PenFull` is as above, and `TooFast` means that a marker is in reach but the boat is too fast. `GillAct.Drop` puts fish back in the pen and `GillAct.Toss` throws them away.
 
 `Runtime/SeaTrial.Gill.cs`:
 

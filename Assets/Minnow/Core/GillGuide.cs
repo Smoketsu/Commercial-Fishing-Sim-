@@ -45,6 +45,13 @@ namespace Minnow
         public bool NetFull=>Count(Berth.Pocket)>=GillRig.MostFish;
         /// <summary>As GillRig.PenFull: carried fish keep their place in the pen.</summary>
         public bool PenFull=>Count(Berth.Well)+Count(Berth.Held)>=GillRig.PenHolds;
+        /// <summary>Whether something hangs in the mesh over the pen. head: the next one to pull is only a head, which needs no place in the pen.</summary>
+        public bool Hangs(out bool head)
+        {
+            int first=99;head=false;           // Lowest place over the pen. That one is pulled first.
+            foreach(var f in Caught)if(f.At==Berth.Scoop && f.Seat<first){first=f.Seat;head=f.Head;}
+            return first<99;
+        }
         /// <summary>Fish in a crew slot's arms, and their kind.</summary>
         public int Held(int slot,out MarketFish kind){int n=0;kind=0;foreach(var f in Caught)if(f.At==Berth.Held && f.Seat==slot){n++;kind=f.Kind;}return n;}
         public int RoomFor(MarketFish kind)=>Room[kind==GillRig.Kinds[0]?0:1];
@@ -144,7 +151,7 @@ namespace Minnow
                 string load=$"{held} {MenuWords.Fish(kind).ToLowerInvariant()}"; // What the arms hold.
                 if(!Fishery.AtIce(self.Pos,cargo))return $"Carry {load} to the ice chest     G  Put down";
                 if(!iceOpen)return "E  Open ice chest     G  Put down";
-                if(s.RoomFor(kind)==0){drop=GillAct.Toss;return $"No box left for {load}     G  Throw back";}
+                if(s.RoomFor(kind)==0){cut=GillAct.Toss;return $"No box left for {load}     X  Throw back";} // Not on G: a crewmate may take the last room after this player has read "Put down".
                 use=GillAct.Ice;return $"E  Ice {load}     G  Put down";
             }
             bool rail=GillGear.AtRail(self.Pos),well=GillGear.AtPen(self.Pos);
@@ -153,11 +160,9 @@ namespace Minnow
             if(well)
             {
                 if(inWell>0)take=GillAct.Take;
-                bool head=false,whole=false;   // What hangs there.
-                int first=99;                  // Lowest place over the pen. That fish is pulled first.
-                foreach(var f in s.Caught)if(f.At==Berth.Scoop && f.Seat<first){first=f.Seat;head=f.Head;whole=!f.Head;}
-                if(whole && s.PenFull)pick=inWell>=GillRig.PenHolds?"The pen is full":"Ice the carried fish first";
-                else if(head || whole){use=GillAct.Pull;pick=head?"E  Throw the head away":"E  Pull the fish free";}
+                bool hangs=s.Hangs(out bool head);
+                if(hangs && !head && s.PenFull)pick=inWell>=GillRig.PenHolds?"The pen is full":"Ice the carried fish first";
+                else if(hangs){use=GillAct.Pull;pick=head?"E  Throw the head away":"E  Pull the fish free";}
             }
             string tray=take==GillAct.None?null:"R  Take fish from the pen",work=null; // Words for the pen, and for the hauler.
             if(rail)
@@ -195,6 +200,8 @@ namespace Minnow
             var kind=default(MarketFish);int held=slot<0?0:s.Held(slot,out kind); // This player's own armful.
             if(held>0)return s.RoomFor(kind)>0?"Take the fish to the ice chest":"Throw them back at the open chest";
             int rail=s.Count(Berth.Scoop),well=s.Count(Berth.Well); // Fish in the mesh over the pen, and in it.
+            bool hangs=s.Hangs(out bool head),full=hangs?!head && s.PenFull:well>=GillRig.PenHolds; // full: the pen has to be emptied before anything else can come free.
+            string ice=well>=GillRig.PenHolds?"The pen is full. Ice the fish":"Ice the carried fish first"; // What to do then.
             switch(s.Stage)
             {
                 case GillStage.Running:
@@ -209,13 +216,13 @@ namespace Minnow
                     if(well>0 && !pilot)return "Ice the fish in the pen";
                     return s.InNet==0?"Leave the net. Fish with the rods":"Go back to a marker to haul";
                 case GillStage.Hauling:
-                    if(!pilot && well>=GillRig.PenHolds)return "The pen is full. Ice the fish";
-                    if(!pilot && rail>0 && s.PenFull)return "Ice the carried fish first";
+                    if(!pilot && full)return ice;
+                    if(!pilot && head)return s.Jammed?"Throw the head away, or the net waits":"Throw the head away";
                     if(s.Jammed)return "Pull a fish free, or the net waits";
                     if(pilot)return s.Load>2500?"Steer toward the net":"Keep the net at the left rail";
                     return rail>0?"Haul, and pull the fish free":"Run the hauler at the left rail";
                 default:
-                    if(!pilot && rail>0)return "Pull the last fish free";
+                    if(!pilot && rail>0)return full?ice:head?"Throw the head away":"Pull the last fish free";
                     if(!pilot && well>0)return "Ice the fish in the pen";
                     if(!ground)return pilot?"Go to a cod or pollock ground":"No fish for this net here";
                     return pilot?"Stop. Throw the marker at the left rail":"Throw the marker at the hauler";
