@@ -4,14 +4,15 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // World metres, host ticks. Until is the signed time to the inlet meridian,
+    // World metres, host ticks. Until is the signed time until the middle passes Region.Squalls,
     // never an impact deadline. A snapshot alone reconstructs the entire track.
     public readonly struct StormFront
     {
         public const int PracticeSeed=207, PracticeTicks=5000;
         public const float Core=.48f;
         public readonly V Center;
-        public readonly float X,Z,Speed,Power;
+        public readonly float X,Z,Speed,Power; // Rain radii in metres, speed east in metres a second, strength 0 to 1.
+        public readonly float Climb;           // Speed north, metres a second. Only where the region's path slants.
         public bool Active=>Power>0;
 
         public StormFront(int seed,int until)
@@ -23,7 +24,10 @@ namespace Minnow
             // Extend the rain radii by 60% along the track and double them across it.
             X=1.6f*(130+(h>>20)%31);
             Z=2f*(90+(h>>11)%21);
-            Center=new V(-Speed*until*Motor.Dt,0,(int)((h>>6)%131)-55);
+            var path=Region.Now;               // Where this region's squalls go.
+            Climb=Speed*path.Slant;
+            float t=-until*Motor.Dt;           // Seconds since the middle passed path.Squalls.
+            Center=path.Squalls+new V(Speed*t,0,(int)((h>>6)%131)-55+Climb*t);
         }
         static float Fade(float x)
         {
@@ -55,7 +59,7 @@ namespace Minnow
         {
             if(!Active)return 0;
             float lead=Fade((1.55f-Radius(p))/1.04f);
-            float tail=Fade((1.8f-Radius(p+V.UnitX*Speed*27))/1.6f);
+            float tail=Fade((1.8f-Radius(p+new V(Speed,0,Climb)*27))/1.6f);
             return Power*Max(lead,.52f*tail)*Exposure(p);
         }
         // The swell to draw and float on: the squall's, or the region's steady wind where that is higher.
@@ -68,7 +72,7 @@ namespace Minnow
         {
             if(!Active)return float.PositiveInfinity;
             float x=(f.Origin.X-Center.X)/X,z=(f.Origin.Z-Center.Z)/Z;
-            float u=(f.Velocity.X-Speed)/X,v=f.Velocity.Z/Z;
+            float u=(f.Velocity.X-Speed)/X,v=(f.Velocity.Z-Climb)/Z;
             float a=u*u+v*v,b=x*u+z*v,c=x*x+z*z-Core*Core;
             float disc=b*b-a*c;
             if(c>0 && (disc<0 || a<1e-10f || b>=0))return float.PositiveInfinity;

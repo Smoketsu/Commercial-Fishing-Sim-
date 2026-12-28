@@ -17,7 +17,7 @@ namespace Minnow
         public bool Drill(bool flood,bool moving=false)
         {
             if(returnClock.Active || !net.IsHost || company!=null && !company.Book.Testing || local==null || sim.Risk.End!=Loss.None) return false;
-            sim.Risk.Practice(moving);
+            sim.Risk.Practice(moving,vessel.Pose.Origin);
             if(flood)
             {
                 sim.Risk.Until=-3000;

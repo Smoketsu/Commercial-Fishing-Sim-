@@ -40,6 +40,34 @@ A player can no longer die, and the crew cannot be lost. A trip ends early only 
 | `Loss.Wipe`, `ReturnKind.Wipe` | `Core/Danger.cs`, `Core/Recovery.cs` | The old lost-crew ending. Nothing causes it now. Older saves can still hold a receipt with it. |
 | `Mode.Ghost`, `Signal`, `SignalTicks` | `Core/Motor.cs`, `Core/Danger.cs` | The old ghost and its knocks. Nothing sets the mode now. The code for it is still there and unused. |
 
+## Where the squall goes
+
+One squall crosses the region each day, unless the day's seed gives none. It used to run along Gull Inlet's path everywhere. Bell Bank's fishing grounds lie up to 1.4 km from that path, so only the one by the quay ever got a squall. Now a region can have a path of its own, and Bell Bank does. It follows the herring grounds from the quay out to the north-east.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `Region.Squalls` | `Core/Region.cs` | World point, metres, that the path goes through. The squall is there 10.4 to 12.4 minutes after casting off. (0, 0) in every region but Bell Bank, which has (650, 364). |
+| `Region.Slant` | `Core/Region.cs` | Metres the path runs north for every metre east. 0 in every region but Bell Bank, which has 0.4. |
+| `StormFront.Center` | `Core/StormFront.cs` | Middle of the squall now, world metres. The day's seed puts it 55 m south to 75 m north of the path. |
+| `StormFront.Speed`, `Climb` | `Core/StormFront.cs` | Its speed east and north, metres a second. `Climb` is `Speed` times `Slant`. |
+| `Danger.Until` | `Core/Danger.cs` | Ticks, 50 a second, until its middle passes `Squalls`. Below 0 afterwards. |
+| `boat` in `Danger.Practice` | `Core/Danger.cs` | Where the boat is, world metres. The practice squall starts 440 m east of it, so **Moving storm** in the test tools works far from the pier too. |
+
+How often a boat that lies on a Bell Bank ground from minute 3 to 18 meets it, from 400 days of each weather. Rain counts from strength 0.3.
+
+| Ground | Before, rough day: rain, wave | Now, rough day: rain, wave | Now, unsettled day: rain, wave |
+| --- | --- | --- | --- |
+| Quay reach | 92%, 50% | 100%, 99% | 77%, 77% |
+| Middle sound | 0%, 0% | 100%, 94% | 77%, 73% |
+| Pair approach | 0%, 0% | 100%, 98% | 77%, 77% |
+| West lip | 0%, 0% | 100%, 100% | 77%, 77% |
+| Outer rib | 0%, 0% | 100%, 64% | 77%, 49% |
+| Inside bells, rods only | 0%, 0% | 82%, 37% | 62%, 29% |
+
+Needle Sound, Ice Strait, White Shelf and The Sounding still use Gull Inlet's path, and some of their far grounds never get a squall. Their grounds do not lie on one line, so a path of their own would take storms away from some grounds.
+
+`dotnet run -c Release --project Tools/Checks -- only BellBankSqualls` checks the net grounds, the warning time and the practice squall. The look over Bell Bank has not been seen in Unity yet.
+
 ## Somebody who is stuck
 
 Whoever can't free themselves is put on the nearest clear deck by the host: at sea, on practice and company trips. In port they go to their place on the quay.

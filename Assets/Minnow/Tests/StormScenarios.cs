@@ -56,6 +56,45 @@ namespace Minnow
             Check(!risk.Spatial && risk.Alert && risk.Until==Danger.Warning,"Drill change");
             Check(System.Runtime.InteropServices.Marshal.SizeOf<Danger>()==24,"Danger layout");
         }
+        // Bell Bank's squalls once ran along Gull Inlet's path and met a boat only near the quay.
+        static void BellBankSqualls()
+        {
+            try
+            {
+                Region.Use(RegionId.BellBank);
+                foreach(var ground in HerringGround.All)
+                {
+                    int days=0,wet=0,struck=0;             // Days tried, days with real rain on this ground, and days with the big wave.
+                    for(int raw=0;raw<300;raw++,days++)
+                    {
+                        int seed=Contracts.DaySeed(raw*7919,TripWeather.Rough);
+                        int until=Danger.Start(seed).Until; // Ticks from casting off until the middle passes Region.Squalls.
+                        float rain=0;bool wave=false;      // The most rain so far, 0 to 1, and whether the wave has struck.
+                        for(int tick=9000;tick<54000;tick+=100) // From minute 3 to 18. The rest of the day goes on the way out and home.
+                        {
+                            var cell=new StormFront(seed,until-tick);
+                            rain=MathF.Max(rain,cell.Rain(ground.Point));wave|=cell.Dangerous(ground.Point);
+                        }
+                        if(rain>.3f)wet++;
+                        if(wave)struck++;
+                    }
+                    Check(wet>=days*.95f && struck>=days/2,$"{ground.Name}: rain on {wet} and a wave on {struck} of {days} rough days");
+                }
+                // The warning allows for the path's slant. Both ways, for a boat lying still.
+                var boat=Course(HerringGround.All[4].Point,V.Zero);
+                foreach(int seed in new[]{Contracts.DaySeed(1,TripWeather.Rough),StormFront.PracticeSeed})
+                {
+                    int until=45000;                       // Counts down like Danger.Until until the wave strikes.
+                    while(until>-45000 && !new StormFront(seed,until).Dangerous(boat.Origin))until--;
+                    float early=new StormFront(seed,until+1000).Eta(boat); // Foreseen 20 seconds ahead.
+                    Check(until>-45000 && MathF.Abs(early-20)<.1f,$"Slanted path foreseen {early} s ahead, not 20");
+                }
+                var risk=default(Danger);
+                risk.Practice(true,boat.Origin);
+                Check(MathF.Abs(risk.Plan(0).Center.X-boat.Origin.X-440)<1,"Practice squall starts away from the boat");
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+        }
         static void FrontShelter()
         {
             int west=0,east=0,quiet=0;
