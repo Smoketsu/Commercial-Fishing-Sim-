@@ -65,7 +65,8 @@ The grounds of Needle Sound, Ice Strait, White Shelf and The Sounding do not lie
 | `Region.Squalls` | `Core/Region.cs` | The region's paths, one or more. The table above lists them. |
 | `SquallPath.Point` | `Core/Region.cs` | World point, metres, that the path goes through. The squall is there 10.4 to 12.4 minutes after casting off. |
 | `SquallPath.Slant` | `Core/Region.cs` | Metres the path runs north for every metre east. |
-| `paths`, `path` in `StormFront` | `Core/StormFront.cs` | The region's paths, and today's. The top four bits of the seed's hash `h` pick it, so host and guests agree without a message. |
+| `paths`, `path` in `StormFront` | `Core/StormFront.cs` | The region's paths, and today's. `pick` chooses it, so host and guests agree without a message. |
+| `pick` in `StormFront` | `Core/StormFront.cs` | The seed's hash `h`, mixed once more. A company's days have seeds 7919 apart. By `h` alone Ice Strait's next storm took the same path 58% of the time. Now it is 33%, as with a die. |
 | `StormFront.Center` | `Core/StormFront.cs` | Middle of the squall now, world metres. The day's seed puts it 55 m south to 75 m north of the path. |
 | `StormFront.Speed`, `Climb` | `Core/StormFront.cs` | Its speed east and north, metres a second. `Climb` is `Speed` times the path's `Slant`. |
 | `StormFront.Crest(f, ahead)` | `Core/StormFront.cs` | Metres along X from the boat `f` to the drawn big wave, 1000 when none is coming. It comes from the time left on the boat's course, `t`, and not from the storm's front edge, because a boat can meet the storm's side first. The wave rolls at the storm's speed, and gains at least that much on a boat that runs before it. `way` is its direction along X, 1 or -1. `ahead` is the seconds until the moment of `f` and the storm is on screen. |
@@ -90,59 +91,59 @@ The same count for the four regions with several paths. White Shelf has only rou
 
 | Region | Ground | Before, rough day: rain, wave | Now, rough day: rain, wave | Before, unsettled or freezing day | Now, unsettled or freezing day |
 | --- | --- | --- | --- | --- | --- |
-| Needle Sound | Pier hole | 100%, 100% | 50%, 50% | 80%, 80% | 41%, 41% |
-| Needle Sound | Needle foot | 0%, 0% | 50%, 50% | 0%, 0% | 39%, 39% |
-| Needle Sound | South wall | 100%, 73% | 50%, 50% | 80%, 56% | 41%, 41% |
-| Needle Sound | Island trench | 0%, 0% | 50%, 50% | 0%, 0% | 39%, 39% |
-| Needle Sound | Outer needles | 16%, 0% | 50%, 49% | 13%, 0% | 39%, 38% |
-| Needle Sound | Pier head, rods only | 100%, 100% | 50%, 49% | 80%, 80% | 41%, 40% |
-| Needle Sound | First needle, rods only | 100%, 83% | 50%, 42% | 80%, 68% | 41%, 36% |
-| Needle Sound | West bay, rods only | 0%, 0% | 50%, 50% | 0%, 0% | 39%, 39% |
-| Needle Sound | South wall, rods only | 56%, 10% | 42%, 23% | 40%, 7% | 34%, 15% |
-| Needle Sound | Island lee, rods only | 100%, 67% | 36%, 12% | 80%, 56% | 31%, 10% |
-| Needle Sound | North race, rods only | 0%, 0% | 26%, 3% | 0%, 0% | 18%, 4% |
-| Ice Strait | Pier shelf | – | – | 80%, 80% | 31%, 18% |
-| Ice Strait | Anvil foot | – | – | 79%, 52% | 31%, 31% |
-| Ice Strait | North wall | – | – | 0%, 0% | 26%, 26% |
-| Ice Strait | Strait trench | – | – | 0%, 0% | 50%, 43% |
-| Ice Strait | East hole | – | – | 0%, 0% | 23%, 11% |
-| Ice Strait | West water | – | – | 0%, 0% | 22%, 11% |
-| Ice Strait | Berg alley | – | – | 0%, 0% | 24%, 19% |
-| Ice Strait | Anvil race | – | – | 0%, 0% | 50%, 46% |
-| Ice Strait | Cape race | – | – | 64%, 35% | 26%, 26% |
-| Ice Strait | East mouth | – | – | 0%, 0% | 23%, 16% |
-| Ice Strait | Pier head, rods only | – | – | 80%, 80% | 31%, 31% |
-| Ice Strait | Anvil lee, rods only | – | – | 80%, 80% | 28%, 14% |
-| Ice Strait | South channel, rods only | – | – | 51%, 20% | 31%, 30% |
-| Ice Strait | Stillwater, rods only | – | – | 2%, 0% | 27%, 16% |
-| Ice Strait | Cape lee, rods only | – | – | 80%, 69% | 28%, 14% |
-| Ice Strait | West bay, rods only | – | – | 0%, 0% | 24%, 17% |
-| White Shelf | Spit shelf | 100%, 67% | 50%, 50% | – | – |
-| White Shelf | Priest bank | 0%, 0% | 50%, 50% | – | – |
-| White Shelf | Outer shelf | 0%, 0% | 50%, 50% | – | – |
-| White Shelf | Pier head, rods only | 100%, 100% | 50%, 50% | – | – |
-| White Shelf | Spit lee, rods only | 46%, 6% | 50%, 34% | – | – |
-| White Shelf | Priest bank, rods only | 0%, 0% | 50%, 40% | – | – |
-| White Shelf | Outer shelf, rods only | 0%, 0% | 50%, 48% | – | – |
-| The Sounding | Breakwater drop | 36%, 0% | 50%, 50% | 30%, 2% | 41%, 41% |
-| The Sounding | Town wall | 93%, 51% | 50%, 33% | 74%, 42% | 40%, 26% |
-| The Sounding | South ledge | 32%, 0% | 50%, 40% | 28%, 2% | 41%, 33% |
-| The Sounding | Flats edge | 0%, 0% | 50%, 48% | 0%, 0% | 39%, 38% |
-| The Sounding | Bay slope | 0%, 0% | 53%, 32% | 0%, 0% | 43%, 28% |
-| The Sounding | Outer mouth | 78%, 34% | 50%, 50% | 64%, 29% | 41%, 41% |
-| The Sounding | Middle water | 0%, 0% | 54%, 29% | 0%, 0% | 44%, 26% |
-| The Sounding | Mud line | 0%, 0% | 50%, 47% | 0%, 0% | 39%, 37% |
-| The Sounding | South run | 0%, 0% | 50%, 50% | 0%, 0% | 41%, 41% |
-| The Sounding | Flats run | 0%, 0% | 50%, 44% | 0%, 0% | 39%, 35% |
-| The Sounding | Middle run | 0%, 0% | 50%, 50% | 0%, 0% | 39%, 39% |
-| The Sounding | Outer run | 0%, 0% | 50%, 50% | 0%, 0% | 39%, 38% |
-| The Sounding | Harbor mouth, rods only | 100%, 67% | 50%, 45% | 80%, 56% | 41%, 36% |
-| The Sounding | Town shore, rods only | 100%, 96% | 35%, 14% | 80%, 78% | 26%, 10% |
-| The Sounding | Flats edge, rods only | 0%, 0% | 54%, 30% | 0%, 0% | 42%, 24% |
-| The Sounding | Mid bay, rods only | 0%, 0% | 56%, 21% | 0%, 0% | 44%, 20% |
-| The Sounding | South shore, rods only | 89%, 54% | 29%, 6% | 71%, 45% | 22%, 4% |
+| Needle Sound | Pier hole | 100%, 100% | 51%, 51% | 80%, 80% | 44%, 44% |
+| Needle Sound | Needle foot | 0%, 0% | 49%, 49% | 0%, 0% | 37%, 37% |
+| Needle Sound | South wall | 100%, 73% | 51%, 51% | 80%, 56% | 44%, 44% |
+| Needle Sound | Island trench | 0%, 0% | 49%, 49% | 0%, 0% | 37%, 36% |
+| Needle Sound | Outer needles | 16%, 0% | 49%, 48% | 13%, 0% | 37%, 36% |
+| Needle Sound | Pier head, rods only | 100%, 100% | 51%, 50% | 80%, 80% | 44%, 42% |
+| Needle Sound | First needle, rods only | 100%, 83% | 51%, 44% | 80%, 68% | 44%, 39% |
+| Needle Sound | West bay, rods only | 0%, 0% | 49%, 49% | 0%, 0% | 37%, 37% |
+| Needle Sound | South wall, rods only | 56%, 10% | 43%, 22% | 40%, 7% | 32%, 15% |
+| Needle Sound | Island lee, rods only | 100%, 67% | 40%, 10% | 80%, 56% | 34%, 10% |
+| Needle Sound | North race, rods only | 0%, 0% | 25%, 4% | 0%, 0% | 16%, 3% |
+| Ice Strait | Pier shelf | – | – | 80%, 80% | 28%, 19% |
+| Ice Strait | Anvil foot | – | – | 79%, 52% | 28%, 28% |
+| Ice Strait | North wall | – | – | 0%, 0% | 27%, 27% |
+| Ice Strait | Strait trench | – | – | 0%, 0% | 52%, 45% |
+| Ice Strait | East hole | – | – | 0%, 0% | 24%, 13% |
+| Ice Strait | West water | – | – | 0%, 0% | 22%, 12% |
+| Ice Strait | Berg alley | – | – | 0%, 0% | 24%, 20% |
+| Ice Strait | Anvil race | – | – | 0%, 0% | 52%, 46% |
+| Ice Strait | Cape race | – | – | 64%, 35% | 27%, 27% |
+| Ice Strait | East mouth | – | – | 0%, 0% | 23%, 14% |
+| Ice Strait | Pier head, rods only | – | – | 80%, 80% | 28%, 28% |
+| Ice Strait | Anvil lee, rods only | – | – | 80%, 80% | 26%, 15% |
+| Ice Strait | South channel, rods only | – | – | 51%, 20% | 28%, 28% |
+| Ice Strait | Stillwater, rods only | – | – | 2%, 0% | 24%, 12% |
+| Ice Strait | Cape lee, rods only | – | – | 80%, 69% | 26%, 15% |
+| Ice Strait | West bay, rods only | – | – | 0%, 0% | 24%, 16% |
+| White Shelf | Spit shelf | 100%, 67% | 51%, 51% | – | – |
+| White Shelf | Priest bank | 0%, 0% | 49%, 49% | – | – |
+| White Shelf | Outer shelf | 0%, 0% | 49%, 49% | – | – |
+| White Shelf | Pier head, rods only | 100%, 100% | 51%, 51% | – | – |
+| White Shelf | Spit lee, rods only | 46%, 6% | 51%, 37% | – | – |
+| White Shelf | Priest bank, rods only | 0%, 0% | 49%, 39% | – | – |
+| White Shelf | Outer shelf, rods only | 0%, 0% | 49%, 48% | – | – |
+| The Sounding | Breakwater drop | 36%, 0% | 51%, 50% | 30%, 2% | 44%, 43% |
+| The Sounding | Town wall | 93%, 51% | 51%, 33% | 74%, 42% | 43%, 26% |
+| The Sounding | South ledge | 32%, 0% | 51%, 42% | 28%, 2% | 44%, 32% |
+| The Sounding | Flats edge | 0%, 0% | 49%, 48% | 0%, 0% | 37%, 35% |
+| The Sounding | Bay slope | 0%, 0% | 54%, 35% | 0%, 0% | 46%, 32% |
+| The Sounding | Outer mouth | 78%, 34% | 51%, 51% | 64%, 29% | 44%, 44% |
+| The Sounding | Middle water | 0%, 0% | 56%, 30% | 0%, 0% | 46%, 28% |
+| The Sounding | Mud line | 0%, 0% | 49%, 46% | 0%, 0% | 37%, 36% |
+| The Sounding | South run | 0%, 0% | 51%, 51% | 0%, 0% | 44%, 44% |
+| The Sounding | Flats run | 0%, 0% | 49%, 43% | 0%, 0% | 37%, 33% |
+| The Sounding | Middle run | 0%, 0% | 49%, 49% | 0%, 0% | 37%, 37% |
+| The Sounding | Outer run | 0%, 0% | 49%, 49% | 0%, 0% | 37%, 36% |
+| The Sounding | Harbor mouth, rods only | 100%, 67% | 51%, 46% | 80%, 56% | 44%, 37% |
+| The Sounding | Town shore, rods only | 100%, 96% | 36%, 13% | 80%, 78% | 27%, 8% |
+| The Sounding | Flats edge, rods only | 0%, 0% | 52%, 30% | 0%, 0% | 40%, 23% |
+| The Sounding | Mid bay, rods only | 0%, 0% | 58%, 22% | 0%, 0% | 49%, 22% |
+| The Sounding | South shore, rods only | 89%, 54% | 30%, 5% | 71%, 45% | 22%, 4% |
 
-`dotnet run -c Release --project Tools/Checks -- only BellBankSqualls` checks the net grounds, the warning time and the practice squall. `-- only FarSqualls` checks every ground of the four regions above, and that the other three keep their path. The new paths have not been seen in Unity yet. Both the look over Bell Bank and the sea under the cloud were seen in Unity on 28 December 2026.
+`dotnet run -c Release --project Tools/Checks -- only BellBankSqualls` checks the net grounds, the warning time and the practice squall. `-- only FarSqualls` checks every ground of the four regions above, that their paths come equally often and do not run on for days, and that the other three keep their path. The new paths have not been seen in Unity yet. Both the look over Bell Bank and the sea under the cloud were seen in Unity on 28 December 2026.
 
 ### The sea under the cloud
 
