@@ -49,7 +49,7 @@ She carries a second net on the same drum. It takes more fish at once and more w
 | Throw a fish by hand that a blade cannot reach | Beside the fish | R, with free hands |
 | Put the pusher back | Anywhere, or at the bulwark | G, or E |
 
-The winch has a third net, for [shrimp](Shrimp.md). In Noio Bay the Blue Heron fishes [with poles](Poles.md) for skipjack, and her ring net brings live bait into a tank.
+The winch has a third net, for [shrimp](Shrimp.md), and a dredge for [scallops](Scallops.md). In Noio Bay the Blue Heron fishes [with poles](Poles.md) for skipjack, and her ring net brings live bait into a tank.
 
 The ropes and doors ahead of an open trawl drive fish sideways into its path. So a tow that passes up to about 20 m beside a school still meets it, and the engine does not send the school down. In simulated tows of 1.5 m/s in Gull Inlet, with the engine running, a pass 10 m beside a school's middle caught 16 fish on average and one straight over it 12. Before this it was 7 either way.
 
@@ -79,7 +79,7 @@ These are the easiest versions to change later. None of them is approved yet.
 | Choice | Now |
 | --- | --- |
 | Fishing gear | The ring net and the trawl. The six rod holders are not used on this boat |
-| Trawl | Comes with the boat at no cost, because the design has no price for one. It catches mackerel, pollock and herring only. The [shrimp net](Shrimp.md) comes with the boat too |
+| Trawl | Comes with the boat at no cost, because the design has no price for one. It catches mackerel, pollock and herring only. The [shrimp net](Shrimp.md) and the [scallop dredge](Scallops.md) come with the boat too |
 | Hold | 12 crates of 4 fish, the size the ledger already had for her |
 | Buying her | She becomes the only boat the company sails. Tin Minnow's net and longline kit do not fit her |
 | What she may sell | Net fish, without buying the separate Net |
@@ -129,8 +129,8 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 | `Pushers` | | For both pushers: crew slot of the holder or −1, blade down, and the way it faces |
 | `Loose` | | Every fish on deck: `Slot`, `At`, `Yaw`, `Fall` (ticks since it went over the hatch), `Out` (ticks since it slid out of the cod end) and `Kind` |
 | `Fresh`, `Spilled` | 50 | `Out` stops there, after one second, and fish that came another way start there. `Spilled` is the trip tick a fish slid out. In the packet `Out` shares five bits with `Fall`: 1 to 18 is a fall, 19 to 31 a fresh fish in steps of 4 ticks |
-| `BoxCount` | | Crates the fish in the net, on deck and under the hatch will fill. The net takes no more than the hold has room for |
-| `Within`, `Shown` | 12 | Kind and mark of the first fish in the trawl, or of those in the ring net while it is hauled, for drawing them in the water. None for the shrimp net. A packet with more than 12, or with a kind that neither net takes, is refused |
+| `BoxCount` | | Crates the fish in the net, on deck and under the hatch will fill. The net takes no more than the hold has room for, nor more than `Heap` with what still lies on deck, see [Scallops](Scallops.md#names-and-values) |
+| `Within`, `Shown` | 12 | Kind and mark of the first fish in the trawl, or of those in the ring net while it is hauled, for drawing them in the water. None for the shrimp net and the dredge. A packet with more than 12, or with a kind that neither net takes, is refused |
 | `Herd` | | One tick of driving schools into the path of the open trawl. `ahead` is the way it is towed, `along` how far a school is ahead of the mouth, and `side` how far off to one side. It uses `NetHaul.Draw`, with the reach and speed of Tin Minnow's net |
 | `HeronHull.CodEnd`, `Bagged` | | Size and place of the bag, and whether it lies there and blocks the way |
 | `HandPose.Pusher` | after `Crate` | Both hands hold a pusher. Walking is at most 1.3 m/s with the blade down and 2.4 with it up |
@@ -180,9 +180,9 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates the next haul brings, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 514 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 508, commercial builds 509 and test companies 512 |
+| `HeronPracticeProtocol` = 525 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 519, commercial builds 520 and test companies 523 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
-| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. The fish in the net add up to 36 more while it is out. It carries `layout` = 149, raised for those. Sent reliably on every change and otherwise 12 times a second |
+| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. The fish in the net add up to 36 more while it is out. With a deck full of rock and scallops up to 870. It carries `layout` = 150, raised for the [dredge](Scallops.md). Sent reliably on every change and otherwise 12 times a second |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |
 | `Permits` | Core/Commercial.cs | Which gear may sell a species. Owning the Heron now counts as a net |
 
@@ -192,7 +192,7 @@ Code and network:
 dotnet run -c Release --project Tools/Checks -- only Heron
 ```
 
-`only` runs the checks whose names start with that text. `only Shrimp` runs the three for [shrimp](Shrimp.md). The nine Heron checks cover every walkway and station, going overboard and climbing back, a full hold, all the failures above, floating and turning in a storm swell, a scripted two-player catch, buying her and selling twelve fish for $300 with a reload, a whole trawl catch from the tow to the company's hold, and loose fish through ten minutes of storm without losing or doubling one.
+`only` runs the checks whose names start with that text. `only Shrimp` runs the three for [shrimp](Shrimp.md), `only Scallop` the seven for [scallops](Scallops.md). The nine Heron checks cover every walkway and station, going overboard and climbing back, a full hold, all the failures above, floating and turning in a storm swell, a scripted two-player catch, buying her and selling twelve fish for $300 with a reload, a whole trawl catch from the tow to the company's hold, and loose fish through ten minutes of storm without losing or doubling one.
 
 For Unity, build the Windows development player and run:
 

@@ -199,6 +199,7 @@ namespace Minnow
                     b.Until(()=>b.Script.Done,12000,"net set");b.Kit.Stow(Commit,true);
                 }
                 else if(fish==MarketFish.Shrimp){var t=Shrimping(seed);w=t.W;LandShrimp(t,1,Commit);}
+                else if(fish==MarketFish.Scallop){var t=Dredging(seed);w=t.W;LandScallops(t,1,Commit);}
                 else if(fish==MarketFish.Skipjack)
                 {
                     var t=new HeronTrip(2,seed);w=t.W;t.Run(1);Net(t);

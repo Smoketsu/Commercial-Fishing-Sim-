@@ -12,6 +12,7 @@ Every caught fish has its own size, from half to one and a half times the usual 
 | Salmon | 60 cm | 30 cm | 90 cm | 2.7 kg |
 | Cod | 72 cm | 36 cm | 108 cm | 3.55 kg |
 | Halibut | 110 cm | 55 cm | 165 cm | 16.3 kg |
+| Scallop, across its shell | 13 cm | 6.5 cm | 19.5 cm | 0.035 kg of meat |
 
 - Most fish are near the usual length. Almost two in three are within a fifth of it, and one in twenty is under 0.6 or over 1.4.
 - **Size does not change the pay.** A small mackerel sells for what a large one does. Freshness does.
@@ -57,7 +58,7 @@ The size of a fish comes from which fish it is: its school and its place there, 
 | In the tray | Size in the top bits of the four stamps the snapshot already had. The snapshot is as long as before |
 | Tin Minnow's net | Two bytes for each fish in `HaulState`. The largest message is 1,040 bytes |
 | Longline | Two bytes for each hook |
-| Blue Heron | Two bytes for each loose fish, and the kind and two bytes each for the next box on the benches, and for up to 12 fish in the net. Layout number 149 |
+| Blue Heron | Two bytes for each loose fish, and the kind and two bytes each for the next box on the benches, and for up to 12 fish in the net. Layout number 150 |
 
 ## Settings
 

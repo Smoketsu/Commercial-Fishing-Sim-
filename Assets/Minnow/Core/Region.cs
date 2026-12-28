@@ -39,12 +39,12 @@ namespace Minnow
 
         public static readonly Region[] All={
             new Region{Id=RegionId.GullInlet,Code="q1.gull-inlet.01",Name="Gull Inlet",From=1,Open=true,
-                Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.JonahCrab,MarketFish.Shrimp,MarketFish.Squid,MarketFish.Pollock,MarketFish.Tuna},
+                Fish=new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.JonahCrab,MarketFish.Shrimp,MarketFish.Squid,MarketFish.Pollock,MarketFish.Tuna,MarketFish.Scallop},
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Squid,true)}},
             new Region{Id=RegionId.BellBank,Code="q2.bell-bank.01",Name="Bell Bank",From=2,Open=true,Share=50,
                 Squalls=new V(650,0,364),Slant=.4f, // Along the herring grounds, which lie on a line from the quay out to the north-east.
-                Fish=new[]{MarketFish.Herring},
+                Fish=new[]{MarketFish.Herring,MarketFish.Scallop},
                 Weather=new[]{TripWeather.Unsettled,TripWeather.Rough},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,true)}},
             new Region{Id=RegionId.NeedleSound,Code="q3.needle-sound.01",Name="Needle Sound",From=3,Open=true,Share=90,

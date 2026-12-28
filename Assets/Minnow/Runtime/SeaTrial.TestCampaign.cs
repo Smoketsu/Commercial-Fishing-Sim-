@@ -53,7 +53,7 @@ namespace Minnow
             else if(gear is "Blue Heron net" or "Blue Heron ring net")shipDrill=new HeronCrew(testHost,DrillCatch);
         }
         // The scripts for these exist only outside Unity, or a person has to pick the catch by hand.
-        static bool CampaignScripted(CatchPlan plan)=>!(plan.Gear is "Jig lines at night" or "Tuna rods and harpoon" or "Blue Heron shrimp net" or "Blue Heron poles");
+        static bool CampaignScripted(CatchPlan plan)=>!(plan.Gear is "Jig lines at night" or "Tuna rods and harpoon" or "Blue Heron shrimp net" or "Blue Heron dredge" or "Blue Heron poles");
         // What this window sees after payday. Both write it, and pair.py compares them.
         void CampaignBooks()=>TestNote($"day-{board.Period}-{board.Last.Day}",$"{board.Stage} gross {board.Last.Gross} sold {board.Last.Deposited} cash {board.Cash} wallets {string.Join("/",board.Members.Select(m=>m.Wallet))}");
 

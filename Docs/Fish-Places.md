@@ -4,8 +4,8 @@ Every region holds the fish of the real place it is modelled on.
 
 | Region | Modelled on | Fish for contracts | On the rods |
 | --- | --- | --- | --- |
-| Gull Inlet | Maine | Mackerel, pollock, herring, cod, halibut, Jonah crab, shrimp, squid, [giant tuna](Tuna.md) | Mackerel near the harbor, pollock farther out |
-| Bell Bank | New England | Herring | Mackerel |
+| Gull Inlet | Maine | Mackerel, pollock, herring, cod, halibut, Jonah crab, shrimp, squid, [giant tuna](Tuna.md), [scallops](Scallops.md) | Mackerel near the harbor, pollock farther out |
+| Bell Bank | New England | Herring, [scallops](Scallops.md) | Mackerel |
 | Needle Sound | Iceland and Scotland | Cod | Mackerel |
 | Ice Strait | Kodiak, Alaska | Pollock, herring, cod, halibut | Pollock |
 | White Shelf | Unalaska, Alaska | King crab | Pollock |
@@ -59,7 +59,7 @@ A contract that names a fish which has left its region goes on with the fish tha
 | Gull Inlet | King crab | Jonah crab |
 | Needle Sound | Halibut | Cod |
 
-An older build cannot open a save that has pollock, Jonah crab, salmon, tuna or skipjack in it, and cannot join a newer one.
+An older build cannot open a save that has pollock, Jonah crab, salmon, tuna, skipjack or scallops in it, and cannot join a newer one.
 
 ## Drawing
 

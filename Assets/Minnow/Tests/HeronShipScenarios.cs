@@ -592,7 +592,7 @@ namespace Minnow
             Check(!t.Ship.Trawl.On,"ring net first");
             t.Stand(1,.3f,1.45f);t.Must(1,Chore.FitTrawl,true);
             t.Run(200);Check(!t.Do(1,Chore.FitTrawl,true) && t.Ship.Trawl.On,"a late second press does not swap it back");
-            t.Must(1,Chore.FitShrimp,true);t.Must(1,Chore.FitRing,true);
+            t.Must(1,Chore.FitShrimp,true);t.Must(1,Chore.FitDredge,true);t.Must(1,Chore.FitRing,true);
             Check(!t.Ship.Trawl.On && t.Haul()==3,"ring net again");
 
             // Not every tow meets the school's middle. The ropes drive the fish into the path of a net that passes 10 m beside it, with the engine running.

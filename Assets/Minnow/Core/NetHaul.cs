@@ -114,10 +114,11 @@ namespace Minnow
         public const int PollockGrams=1100; // A fish of about half a metre. Pollock grow heavier, but this is what a day's school holds.
         public const int SalmonGrams=2700; // A usual sockeye.
         public const int SkipjackGrams=4500; // A fish of about 60 cm.
+        public const int ScallopGrams=35; // Only the meat goes in the box.
         // Weight in grams, from the size FishMark gives this fish. A scoop of shrimp always weighs the same. kind: its species. group: its school. index: its place there.
         public static int Weigh(MarketFish kind,int group,int index)
         {
-            int usual=kind==MarketFish.Herring?HerringGrams:kind==MarketFish.Pollock?PollockGrams:kind==MarketFish.Salmon?SalmonGrams:kind==MarketFish.Skipjack?SkipjackGrams:MackerelGrams;
+            int usual=kind==MarketFish.Herring?HerringGrams:kind==MarketFish.Pollock?PollockGrams:kind==MarketFish.Salmon?SalmonGrams:kind==MarketFish.Skipjack?SkipjackGrams:kind==MarketFish.Scallop?ScallopGrams:MackerelGrams;
             return FishMark.Length(kind)==0?usual:FishMark.Grams(usual,FishMark.Roll(group,index));
         }
         // Repeatable 0 to 1 value for one fish in one set, so the host never rolls dice twice.

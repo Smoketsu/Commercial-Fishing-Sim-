@@ -74,7 +74,7 @@ A quick count over a grid of open water put gulls in view in 32 to 74 percent of
 | `birdsSeen`, `birdsShared`, `birdsEpoch` | | Last state received, last change sent, and the trip it is for |
 | `glass`, `glassMask` | | Whether the binoculars are up, and the dark round them |
 | `chart.Birds`, `chart.BirdTick` | | The flocks and the time now, for the chart |
-| `Protocol` | 508, commercial 509, test company 512, practices 510 to 518 | Everybody needs the same build |
+| `Protocol` | 519, commercial 520, test company 523, practices 521 to 529 | Everybody needs the same build |
 
 ## Later
 
