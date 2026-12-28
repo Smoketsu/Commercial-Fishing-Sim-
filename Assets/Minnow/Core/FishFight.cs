@@ -33,20 +33,6 @@ namespace Minnow
             Power=.83f+((seed>>16)%40)*.01f;
             Turn=35+(seed>>24)%24;
         }
-        // Drawn and heard only, never part of the fight. A hooked fish shakes its head, so the rod is pulled in jerks.
-        // RunBeat, TapBeat, NodBeat: ticks from one jerk to the next in a run, just before one, and the rest of the time.
-        const int RunBeat=13,TapBeat=10,NodBeat=31;
-        // How hard the fish pulls on the rod, 0 to 1. later: seconds since Tick, so the jerk is smooth between ticks.
-        public float Tug(float later)
-        {
-            int since=Running ? Tick-Start:Warning ? Tick-Start+20:Tick;    // Ticks since this kind of jerks began.
-            int beat=Running ? RunBeat:Warning ? TapBeat:NodBeat;
-            float t=since%beat*Motor.Dt+later;                              // Seconds since the last jerk began.
-            float jerk=RodMotion.Ramp(t/.06f)*Exp(-9*Max(0,t-.06f));        // Up in .06 s, mostly gone .25 s later.
-            if(!Running)return (Warning ? .35f:.22f)*jerk;
-            float hit=since<RunBeat ? 1:since/beat%2==1 ? .7f:.9f;          // The first jerk of a run is the hardest.
-            return Math.Clamp(Power/1.22f*(.3f+.7f*hit*jerk),0,1);          // .3: the steady pull under the jerks. 1.22: the largest Power.
-        }
     }
 
     // Host-only, one constrained swimmer per hooked rail. The socket is the gameplay

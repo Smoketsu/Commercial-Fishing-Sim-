@@ -92,12 +92,12 @@ An eased reel gives a running fish more line than it takes. The game counts that
 
 | Value | Now | Meaning |
 | --- | --- | --- |
-| `RunBeat`, `TapBeat`, `NodBeat` in `FishMove` | 13, 10, 31 | Ticks between two jerks in a run, just before one, and the rest of the time, 50 a second |
-| `since`, `beat`, `t` in `FishMove.Tug` | | Ticks since this kind of jerks began, ticks between two of them, and seconds since the last one began |
-| `jerk` in `FishMove.Tug` | 0 to 1 | Shape of one jerk: up in 0.06 s, mostly gone 0.25 s later |
-| `hit` in `FishMove.Tug` | 1, then 0.7 and 0.9 in turn | How hard each jerk of a run is |
-| 0.3 and 0.7 in `FishMove.Tug` | | Steady pull during a run, and the share the jerks add |
-| 0.35 and 0.22 in `FishMove.Tug` | | Strength of a tap before a run, and of a nod |
+| `RunBeat`, `TapBeat`, `NodBeat` in `RailPlayback` | 13, 10, 31 | Ticks between two jerks in a run, just before one, and the rest of the time, 50 a second |
+| `since`, `beat`, `t` in `RailPlayback.Jerks` | | Ticks since this kind of jerks began, ticks between two of them, and seconds since the last one began |
+| `jerk` in `RailPlayback.Jerks` | 0 to 1 | Shape of one jerk: up in 0.06 s, mostly gone 0.25 s later |
+| `hit` in `RailPlayback.Jerks` | 1, then 0.7 and 0.9 in turn | How hard each jerk of a run is |
+| 0.3 and 0.7 in `RailPlayback.Jerks` | | Steady pull during a run, and the share the jerks add |
+| 0.35 and 0.22 in `RailPlayback.Jerks` | | Strength of a tap before a run, and of a nod |
 | `RunSlack` in `RailPlayback` | 0.9 m | Loose line that still looks and sounds tight during a run |
 | `Slack` in `RailPlayback` | metres | Loose line as shown and heard. `Rod.Slack` is the real one |
 | `tug` in `RodMotion` | 0 to 1 | At 1 it takes the rod down 13°, bends it 12° more and draws the hands 4 cm toward the fish |
