@@ -43,7 +43,7 @@ namespace Minnow
                 var spots=deck.Keys.Select(c=>new V(c.x*cell,0,c.z*cell)).Where(p=>k.At(p)==i).ToList(); // Those nearer to another patch don't count.
                 Check(spots.Count*cell*cell>1,"Little room to pry at patch "+i+": "+spots.Count*cell*cell+" m2");
             }
-            Check(k.At(Kraken.Stand(2)+V.UnitY*HeronDeck.Floor)<0 && k.At(new V(0,0,3.8f))<0 && k.At(new V(0,3.6f,3.6f))<0,"Pried from the hold, the wheelhouse or the roof");
+            Check(k.At(Kraken.Stand(2)+V.UnitY*HeronDeck.Floor)<0,"Pried from the hold");
             k.B=default;Check(k.At(Kraken.Stand(1)+V.UnitX*.5f)==2,"A patch without suckers hides the next one");
         });
         static void KrakenLetsGo()=>OnHeron(()=>
@@ -187,7 +187,7 @@ namespace Minnow
         {
             var w=Grabbed(1,out var f);
             Lie(w,f,Kraken.Warning);
-            var spot=new V(-1.4f,0,-.3f);                      // In reach of the patch at the port rail and of the sorting table.
+            var spot=new V(-1.4f,0,-4.7f);                     // In reach of the patch at the port rail and of the sorting table.
             var keys=new Command[6];
             bool Works(){keys[0].Seq++;Lie(w,f,1,keys);return w.Ship.Plant.Crew[0].Input.Has(Buttons.Reel);} // One tick. The gear on deck sees the button.
             w.Crew[0].Board(spot);keys[0].Keys=Buttons.Reel;
@@ -198,8 +198,8 @@ namespace Minnow
             keys[0].Keys=0;Works();keys[0].Keys=Buttons.Reel;
             Check(Works(),"A new press does nothing");
             // Walking into reach with the button down, just before the last sucker comes off: the table or the arm has it, never both.
-            w.Kraken.B=new KrakenPatch{Left=1,Pried=Kraken.Pop-1};w.Crew[0].Board(new V(-1.4f,0,-.79f));
-            keys[0]=new Command{Seq=keys[0].Seq,Z=1,Keys=Buttons.Reel};
+            w.Kraken.B=new KrakenPatch{Left=1,Pried=Kraken.Pop-1};w.Crew[0].Board(new V(-1.34f,0,-3.09f));
+            keys[0]=new Command{Seq=keys[0].Seq,Z=-1,Keys=Buttons.Reel};
             Check(Works() && w.Kraken.Prying==0 && w.Kraken.At(w.Crew[0].Pos)==1,"Both have the button, or they didn't walk into reach");
             w.Kraken.B.Pried=Kraken.Pop-1;                     // It slipped back while nobody pried.
             Check(!Works() && w.Kraken.Prying==1 && w.Kraken.B.Left==0 && !Works(),"The arm doesn't take the button over");

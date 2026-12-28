@@ -121,7 +121,7 @@ namespace Minnow
             float force=1-KrakenLeft/Kraken.Warning; // 0 at the first sign, 1 when it takes hold.
             for(int side=-1;side<=1;side+=2)
             {
-                var at=KrakenNow.From+new V(side*6,0,Kraken.Along(side)); // Beside the boat, where she was at the first sign.
+                var at=KrakenNow.From+new V(side*6,0,Kraken.Along); // Beside the boat, where she was at the first sign.
                 Boil(new Vector3(at.X,ocean.DisplayHeight(at),at.Z),force);
             }
         }

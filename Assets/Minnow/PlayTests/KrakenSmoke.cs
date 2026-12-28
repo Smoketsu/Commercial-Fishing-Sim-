@@ -39,8 +39,8 @@ namespace Minnow
             Assert.That(trial.KrakenDrill(),Is.True);
             Assert.That(trial.KrakenDrill(),Is.False,"no second one while it is here");
 
-            var s=watch.Crew[0];s.Board(Kraken.Stand(2)-new V(0,0,.8f));s.Yaw=20;s.Pitch=-15;watch.Crew[0]=s; // Just aft of the arm, looking up at its suckers.
-            Field("yaw").SetValue(trial,20f);Field("pitch").SetValue(trial,-15f);
+            var s=watch.Crew[0];s.Board(Kraken.Stand(2)+new V(0,0,1));s.Yaw=200;s.Pitch=-15;watch.Crew[0]=s; // Just forward of the arm, looking up at its suckers.
+            Field("yaw").SetValue(trial,200f);Field("pitch").SetValue(trial,-15f);
             watch.Kraken.Left=25;                                 // Skip to the end of the warning.
             yield return new WaitForSecondsRealtime(4);           // The arm needs three seconds to come round her.
             Assert.That(watch.Kraken.Stage,Is.EqualTo(KrakenStage.Grip));

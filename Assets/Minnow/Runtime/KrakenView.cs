@@ -6,7 +6,7 @@ namespace Minnow
 {
     // The kraken's one huge arm on the Blue Heron and the gaffs that pry at it. Presentation only: Core/Kraken.cs counts the suckers.
     // It comes out of the sea to starboard, arches over the deck, goes down the port side and under the keel, and comes up to starboard
-    // again further aft, where its end lies along the rail. The suckers are on the underside of the arch.
+    // again further forward, where its end lies along the rail. The suckers are on the underside of the arch.
     // Where a rail's patch has none left, the arch rises off that rail.
     // shortcut: a plain grey tube with discs, put a real model here once the fight has proved fun
     sealed class KrakenView
@@ -18,17 +18,17 @@ namespace Minnow
         const float Reach=3;            // Seconds in which it comes round the boat, or slides back. It is there when the warning ends.
         const float Give=.4f;           // How far it follows the side that it presses in, metres.
         const float Free=.8f;           // How far it rises off a rail without suckers, metres.
-        const float Low=5,High=60;      // Its two rows of suckers: turned this far from straight inward toward the working deck, degrees.
+        const float Low=5,High=60;      // Its two rows of suckers: turned this far from straight inward toward the bow, degrees.
         const float Hook=2.15f;         // From the gaff's after grip to the bend of its hook, metres.
         const int Rail=3,Port=9;        // The points of Way beside the starboard and the port rail. The arch is between them.
-        // Its way, deck metres: x to starboard, y up, z ahead of where it crosses the starboard rail. The first point hangs in the sea.
+        // Its way, deck metres: x to starboard, y up, z ahead of where it crosses the deck. The first point hangs in the sea.
         // The hull's side is at x 3.45, the rail's top at y .94 and her bottom at y -2.69.
-        // Its underside is 1.9 m above the deck where the steps from the wheelhouse come down, so that people can still walk below.
+        // Over the deck its underside is 2.2 m up, so that people can walk below.
         static readonly Vector3[] Way={
-            new Vector3(8,-5,0),new Vector3(6.1f,-2.7f,.05f),new Vector3(4.85f,-1.1f,.03f),new Vector3(4.4f,.35f,0),new Vector3(3.45f,1.75f,0),new Vector3(1.9f,2.72f,.03f),
-            new Vector3(.45f,2.86f,.15f),new Vector3(-1.5f,2.5f,.36f),new Vector3(-3.35f,1.72f,.5f),new Vector3(-4.4f,.35f,.5f),new Vector3(-4.3f,-1.3f,.25f),
-            new Vector3(-3.5f,-2.85f,-.2f),new Vector3(-1.6f,-3.45f,-.7f),new Vector3(.6f,-3.42f,-1.2f),new Vector3(2.7f,-3.02f,-1.75f),new Vector3(3.9f,-1.8f,-2.1f),
-            new Vector3(4.02f,-.3f,-2.3f),new Vector3(3.8f,.9f,-2.55f),new Vector3(3.45f,1.45f,-3.2f),new Vector3(3.38f,1.3f,-4.5f),new Vector3(3.32f,1.2f,-5.9f),new Vector3(3.05f,1.3f,-7.1f)};
+            new Vector3(8,-5,0),new Vector3(6.1f,-2.7f,.05f),new Vector3(4.85f,-1.1f,.03f),new Vector3(4.4f,.35f,0),new Vector3(3.5f,1.85f,0),new Vector3(1.75f,2.95f,0),
+            new Vector3(0,3.2f,0),new Vector3(-1.75f,2.95f,0),new Vector3(-3.5f,1.85f,0),new Vector3(-4.4f,.35f,.05f),new Vector3(-4.3f,-1.3f,.25f),
+            new Vector3(-3.5f,-2.85f,.6f),new Vector3(-1.6f,-3.45f,1.05f),new Vector3(.6f,-3.42f,1.55f),new Vector3(2.7f,-3.02f,2.1f),new Vector3(3.9f,-1.8f,2.45f),
+            new Vector3(4.02f,-.3f,2.65f),new Vector3(3.8f,.9f,2.9f),new Vector3(3.45f,1.45f,3.55f),new Vector3(3.38f,1.3f,4.85f),new Vector3(3.32f,1.2f,6.25f),new Vector3(3.05f,1.3f,7.45f)};
 
         readonly ShipView view;
         readonly Transform root;        // Parent of everything. Stays at the world's origin.
@@ -128,7 +128,7 @@ namespace Minnow
                 p.x-=side*press*Give*squeeze*(1-off);                 // Into the groove it presses.
                 if(n>=Rail && n<=Port && n!=6)p+=new Vector3(side*.5f,1)*(Free*off);
                 float sway=(n<Rail-1?.15f:n>19?.12f:0)*Mathf.Sin(Time.time*1.3f+n*.9f); // The foot and the tip move. What holds the boat doesn't.
-                ways[n]=place+turn*new Vector3(p.x,p.y,Kraken.Along(1)+p.z+sway);
+                ways[n]=place+turn*new Vector3(p.x,p.y,Kraken.Along+p.z+sway);
             }
             ways[0].y=ocean.DisplayHeight(ways[0].N())-3;             // It always comes out of the sea, also while it lifts her.
             ends[0]=ends[1]=0;
@@ -170,8 +170,8 @@ namespace Minnow
             float half=Half(along[Fine-1]-at);                        // Half the thickness there.
             Vector3 p=On(at),way=(On(at+.05f)-On(at-.05f)).normalized,ahead=turn*Vector3.forward;
             float row=(n%2==0?High:Low)*Mathf.Deg2Rad;
-            Vector3 inward=Vector3.Cross(ahead,way).normalized,aft=Vector3.Cross(inward,way); // Both straight out of the arm: toward the boat's middle, and toward the stern.
-            var face=inward*Mathf.Cos(row)+aft*Mathf.Sin(row);        // In two rows, both to be seen from the working deck.
+            Vector3 inward=Vector3.Cross(ahead,way).normalized,fore=Vector3.Cross(way,inward); // Both straight out of the arm: toward the boat's middle, and toward the bow.
+            var face=inward*Mathf.Cos(row)+fore*Mathf.Sin(row);        // In two rows, both to be seen from the working deck.
             var disc=suckers[i,n];
             float size=Mathf.Min(.52f,step*1.75f)*(ready?1.15f+.08f*Mathf.Sin(Time.time*7):1);
             p+=face*(half-.02f+(ready?.15f*work:0));                  // The one that is pried stretches off the arm.

@@ -16,9 +16,9 @@ It is refused on the other boats, while she is aground, tied up, towed, leaking 
 ## What the crew sees
 
 1. **Something below, 25 seconds.** An alarm, and the water boils harder and harder on both sides. Get 60 m away and it loses her. That costs nothing.
-2. **The grip, 60 seconds.** One huge arm comes out of the sea on the right, goes over the deck in front of the wheelhouse steps, down the left side and under the keel, and up again on the right further aft. Its end lies along the rail. It starts to come up in the last 3 seconds of the warning and holds her where she is. Both sides bend in under it and get deeper every 10 seconds. The left seam opens after 15 seconds and the right one after 30.
+2. **The grip, 60 seconds.** One huge arm comes out of the sea on the right, goes over the open deck between the shelter's roof and the net winch, down the left side and under the keel, and up again on the right further forward. Its end lies along the rail toward the wheelhouse. You can walk under the arch. It starts to come up in the last 3 seconds of the warning and holds her where she is. Both sides bend in under it and get deeper every 10 seconds. The left seam opens after 15 seconds and the right one after 30.
    The button only pries then. The sorting table and other gear near the arm don't feel it until you let go and press again.
-   Its suckers sit on the underside of the arch in patches: one at each rail, and for a big crew one in the middle. Stand just aft of the arm and hold the **left mouse button** to pry with a gaff. The yellow sucker of the nearest patch comes off first, then the next one. One person needs 2.5 seconds for a sucker, and two at one patch need half of that. A sucker that is left half done sticks again. At a rail without suckers the arm rises off the boat and stops pressing her side in.
+   Its suckers sit on the underside of the arch in patches: one at each rail, and for a big crew one in the middle. Stand just forward of the arm, or under it, and hold the **left mouse button** to pry with a gaff. The yellow sucker of the nearest patch comes off first, then the next one. One person needs 2.5 seconds for a sucker, and two at one patch need half of that. A sucker that is left half done sticks again. At a rail without suckers the arm rises off the boat and stops pressing her side in.
 3. **All off in time.** The arm sinks back. She keeps her net, her fish and her dents. The leaks stay until somebody patches them.
 4. **Too slow.** It lifts her clear of the sea and holds her there for a moment, 4 seconds in all. Then she flies about 450 m in 10 seconds.
    Hold **Q** and you ride her down. The wheel, the wheelhouse and the hold are safe without it. Everybody else flies beside her, swims, and is back on deck after the usual 35 seconds, but never before she has landed. Nobody dies of the throw.
@@ -91,11 +91,11 @@ Times are ticks, 50 a second.
 | `Berth` | 150 m | Least distance from the pier at landing |
 | `Splash`, `Glide` | 6, 8 m/s | Speed down and speed ahead when she meets the water again |
 | `Kick` | 3 m/s | How much faster than her somebody who let go flies up and out |
-| `Reach` | 2 m | How close to the middle of a patch's place a person must stand to pry. Not from the hold, the wheelhouse or the roof |
+| `Reach` | 2 m | How close to the middle of a patch's place a person must stand to pry. Not from the hold |
 | `Most` | 3 | Patches of suckers there can be |
-| `Along` | right at Z 1.6, left at Z 2.1 | Where the arm crosses each rail, metres ahead of the deck's middle. It lies a little askew, clear of the crane's foot and the steps |
+| `Along` | Z -5.55 | Where the arm crosses the deck, metres ahead of the deck's middle. The only open part wide enough for it |
 | `Side` | 1, -1, 0 | Where a patch is: right rail, left rail, middle |
-| `Stand` | X 2.1, -2.1 or 0, Z 1.1 | Middle of the place to pry a patch from, metres |
+| `Stand` | X 2.1, -2.1 or 0, Z -4.95 | Middle of the place to pry a patch from, metres |
 
 What changes during an attack:
 
@@ -136,7 +136,7 @@ Kept by the host only, one for each crew slot, in `Watch`:
 | --- | --- | --- |
 | `Rings`, `Sides`, `Fine` | 120, 28, 260 | Points along the drawn arm, flat faces round it, and points in which its curve is measured |
 | `Inside` | 3.1 m | The suckers lie between this far to the right and to the left. Each patch has a third of the way |
-| `Low`, `High` | 5, 60 degrees | Its two rows of suckers, turned this far from straight inward toward the stern, so that both can be seen from the working deck |
+| `Low`, `High` | 5, 60 degrees | Its two rows of suckers, turned this far from straight inward toward the bow, so that both can be seen from the working deck |
 | `Thin`, `Thick`, `Taper` | 0.1 m, 0.95 m, 0.07 | Half the thickness at the tip and at most, and what it gains per metre |
 | `Reach` | 3 s | Time it takes to come round the boat or slide back |
 | `Give` | 0.4 m | How far it follows the side that it presses in |
@@ -162,7 +162,7 @@ The version that takes this in must raise the network numbers, because `KrakenRp
 ## Limits
 
 - The models of the Blue Heron's hull, hold, rails and lettering are now readable in Unity, so that they can bend. Unity imports them again once.
-- The arm is a plain tube and people pass through it. There is room to walk under its middle, where the steps from the wheelhouse come down, but not at the left rail. The gaff appears in your hands when you pry, and is stretched or squeezed to reach the sucker.
+- The arm is a plain tube and people pass through it. There is room to walk under its middle, but not at the rails. The gaff appears in your hands when you pry, and is stretched or squeezed to reach the sucker.
 - The hired deckhand does not help yet.
 - Ice, piers and the bottom still leave no dents on the Blue Heron, as before.
 - The throw goes in one of 16 directions. In our tests from every 250 m of all regions it was at least 150 m long, and at least three quarters of the throws went the full 450 m.

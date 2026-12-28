@@ -51,13 +51,11 @@ namespace Minnow
         public const float Kick=3;      // How much faster than the boat somebody who let go flies up and out, m/s. They come down about 30 m from her.
         public const float Reach=2;     // How close to the middle of a patch's place on deck a person must stand to pry, metres.
         public const int Most=3;        // Patches of suckers there can be.
-        // Where the arm crosses a rail, deck Z in metres. side: 1 starboard, -1 port. It lies a little askew, clear of the crane's foot
-        // to port and of the heads of people on the steps to the wheelhouse.
-        public static float Along(int side)=>side<0?2.1f:1.6f;
+        public const float Along=-5.55f; // Where the arm crosses the deck, deck Z in metres: the open part between the shelter's roof and the trawl winch.
 
         // Where a patch is. 1: at the starboard rail. -1: at the port rail. 0: over the middle of the deck.
         public static int Side(int patch)=>patch==0?1:patch==1?-1:0;
-        public static V Stand(int patch)=>new V(Side(patch)*2.1f,0,1.1f); // Middle of the place to pry from, just aft of the arm, deck metres.
+        public static V Stand(int patch)=>new V(Side(patch)*2.1f,0,Along+.6f); // Middle of the place to pry from, just forward of the arm, deck metres.
         // Patches and suckers on each, for this many players. Alone it is half a minute of work, and a big crew has to share it out.
         public static (int Patches,int Suckers) Size(int players)=>players<2?(2,6):players<4?(2,10):(3,12);
 
@@ -85,7 +83,7 @@ namespace Minnow
         // Patch that a person at p can pry at, or -1. That is the nearest one with suckers left. p: deck metres.
         public int At(V p)
         {
-            if(Stage!=KrakenStage.Grip || p.Y is <-1 or >1 || Danger.InCabin(p))return -1; // Not from the hold, the roof or the wheelhouse.
+            if(Stage!=KrakenStage.Grip || p.Y<-1)return -1; // Not from the hold.
             int near=-1;float best=Reach;        // The nearest so far, and how far off it is, metres.
             for(int i=0;i<Most;i++)
             {
@@ -229,7 +227,7 @@ namespace Minnow
                 {
                     int side=Kraken.Side(i);
                     if(side!=0 && Kraken[i].Left>0)
-                        Blows.Add(new HullHit(new V(side*3.45f,-.3f,Kraken.Along(side)),new V(-side,0,0),age==1?Kraken.First:Kraken.More,Kraken.Groove));
+                        Blows.Add(new HullHit(new V(side*3.45f,-.3f,Kraken.Along),new V(-side,0,0),age==1?Kraken.First:Kraken.More,Kraken.Groove));
                 }
             if(Risk.Enabled==0 || Risk.End!=Loss.None)return;
             if(age==Kraken.FirstLeak)Risk.Water.Holes|=Bilge.Port;
