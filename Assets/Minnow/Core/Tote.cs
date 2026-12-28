@@ -31,8 +31,8 @@ namespace Minnow
                 left=(1-share)*seconds;
                 b.Point=hull.World(later.Local(b.Point));
             }
-            // It comes down between them: it flies on to where b has it, and is down once b is on screen. One put back home (Restore) is there at once.
-            else if (a.Mode==ToteMode.Flight && b.Mode!=ToteMode.Held && b.Revision==a.Revision+1 && share<1 && (b.Mode!=ToteMode.Deck || V.Distance(b.Point,Home)>.001f))
+            // It comes down between them: it flies on to where b has it, and is down once b is on screen.
+            else if (a.Mode==ToteMode.Flight && b.Mode!=ToteMode.Held && b.Revision==a.Revision+1 && share<1)
             {
                 a.Point=V.Lerp(a.Point,b.World(later),share);
                 return a;
@@ -40,9 +40,10 @@ namespace Minnow
             return b;
         }
 
+        // Puts it back home. 3: no landing or letting go takes that step, so that the picture shows it there at once.
         public void Restore()
         {
-            int next=Revision+1;
+            int next=Revision+3;
             this=Initial;
             Revision=next;
         }

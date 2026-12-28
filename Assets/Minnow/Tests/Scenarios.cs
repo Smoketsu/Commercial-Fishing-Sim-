@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteRest,ToteDrawn,ToteLetGo,ToteThrow,ToteHangs,CrewStuck,CrewNotStuck,
+        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteRest,ToteLands,ToteDrawn,ToteLetGo,ToteThrow,ToteHangs,CrewStuck,CrewNotStuck,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             CrewReach,CrewLooks,CrewBodies,CrewFeet,CrewStops,CrewStairs,CrewTurns,CrewRenew,GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,SlapRules,SlapInPort,SlapUnderRoof,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
@@ -560,7 +560,7 @@ namespace Minnow
                 int sent=0,seen=0;bool down=false;float fell=0; // fell: how fast it was drawn moving over the deck in the last frame, m/s.
                 look.Clear();
                 float now=first,frame=even+uneven;               // frame: seconds since the last one.
-                for(;now<2.7f && !down;frame=2*even-frame,now+=frame)
+                for(;now<3.4f && !down;frame=2*even-frame,now+=frame)
                 {
                     for(;sent<=140 && sent*Motor.Dt+.01f<=now;sent+=2)
                         if(early ? sent<=at-2*lost || sent>at:sent<=at || sent>at+2*lost)updates.Arrive(sent,sent,now,sent==0);
@@ -599,7 +599,8 @@ namespace Minnow
                 Check(land<.001f,"Not in its place when it is down, "+when);
                 Check(pitch!=0 || turn>90 || stand || over<.001f,"Drawn past the hands after a turn, "+when);
                 Check(under<.001f,$"Drawn {under} m into the deck, "+when);
-                Check(lost>0 || snap<.07f,$"Jumps {snap} m when it comes down, "+when);
+                Check(down || host[140].Mode==ToteMode.Flight,"Never comes down, "+when); // One thrown steeply up can still be in the air at the last step.
+                Check(lost>0 && seen==1 || snap<.07f,$"Jumps {snap} m when it comes down, "+when); // seen 1: its whole flight fell into the lost updates.
                 Check(pitch!=0 || stand || dip<.01f,$"A drop dips and rises {dip} m, "+when); // Whoever stands up lifts it.
                 Check(off<(lost>0 ? 1.25f:turn!=0 || walk!=0 || !own && s.Id==1 ? 1:.2f),"Drawn beside its flight, "+when); // It eases from the hands on screen to where the host let it go.
             }
@@ -646,7 +647,7 @@ namespace Minnow
 
             // Put back home: at once, not from where the hands had it.
             look.Step(Held(hug,20),Sail(0),hug,true,.849f,0,1,0,dt);
-            var home=Tote.Initial;home.Revision=21;
+            var home=Held(hug,20);home.Restore();
             look.Step(home,Sail(0),default,true,1.127f,0,1,0,dt);
             Check(V.Distance(look.Middle,Sail(0).World(Tote.Home))<.001f && Angle(look.Turn,Sail(0).Rotation)<.1f,"Offset kept when put back home");
             // On a new voyage the same crew member carries it, at the same revision: it starts in the new place.
@@ -654,6 +655,38 @@ namespace Minnow
             var again=open;again.Id=1;
             look.Step(Held(again,30),Sail(0),again,true,.849f,0,2,0,dt);
             Check(V.Distance(look.Middle,Sail(0).World(Tote.Hand(again,0)))<.001f,"Offset kept on a new voyage");
+        }
+        // Tote.Blend while it comes down between two updates, a and b, on a boat that moves and turns between them.
+        static void ToteLands()
+        {
+            var early=new Frame(new V(3,1,-7),Quaternion.CreateFromAxisAngle(V.UnitY,.4f),new V(0,0,7),V.Zero,new V(3,1,-7)); // The boat at a.
+            var later=new Frame(new V(3.2f,1.1f,-6.8f),Quaternion.CreateFromYawPitchRoll(.5f,.1f,.2f),new V(0,0,7),V.Zero,new V(3.2f,1.1f,-6.8f)); // The boat at b.
+            var a=new Tote{Mode=ToteMode.Flight,Revision=9,Point=early.World(new V(.5f,.6f,-2)),Velocity=new V(1,-3,7)};
+            foreach(var mode in new[]{ToteMode.Deck,ToteMode.Floating})
+            foreach(int step in new[]{1,2,3})                    // How far b's revision is ahead. Only 1 is a landing.
+            foreach(float share in new[]{0,.5f,.999f,1,1.5f})
+            {
+                var local=new V(.6f,Tote.HalfHeight,-1.9f);      // Where it lies at b, deck metres.
+                var b=new Tote{Mode=mode,Revision=9+step,Point=mode==ToteMode.Deck ? local:later.World(new V(4,-.8f,-2))};
+                V end=mode==ToteMode.Deck ? later.World(local):b.Point; // The same in the world.
+                var hull=new Frame(V.Lerp(early.Origin,later.Origin,share),Quaternion.Slerp(early.Rotation,later.Rotation,share),later.Velocity,later.Angular,later.Centre);
+                var shown=Tote.Blend(a,b,hull,later,share,.04f,out float left);
+                bool falls=step==1 && share<1;                   // Still in the air on screen.
+                string when=$"{mode}, revision +{step}, share {share}";
+                Check(left==0,"A landing is taken for a release, "+when);
+                Check(shown.Mode==(falls ? ToteMode.Flight:mode) && shown.Revision==(falls ? 9:9+step),"Wrong state, "+when);
+                Check(V.Distance(shown.Point,falls ? a.Point+(end-a.Point)*share:b.Point)<.0001f,"Wrong place, "+when);
+            }
+            // Put back home out of the air on a boat that heels 26 degrees, where it slides on before the next update: there at once, not flown there.
+            var tilt=new Frame(early.Origin,Quaternion.CreateFromAxisAngle(V.UnitZ,.45f),V.Zero,V.Zero,early.Origin);
+            var home=a;home.Restore();
+            home.Step(tilt,tilt,sea,0);home.Step(tilt,tilt,sea,0);
+            Check(home.Mode==ToteMode.Deck && V.Distance(home.Point,Tote.Home)>.001f,"Does not slide");
+            var look=new ToteLook();
+            look.Step(a,tilt,default,true,1.127f,0,1,0,.016f);
+            var back=Tote.Blend(a,home,tilt,tilt,.3f,.04f,out _);
+            look.Step(back,tilt,default,true,1.127f,0,1,0,.016f);
+            Check(back.Mode==ToteMode.Deck && V.Distance(look.Middle,tilt.World(home.Point))<.001f && MathF.Abs(Quaternion.Dot(look.Turn,tilt.Rotation))>.99999f,"Flies home");
         }
         // How it leaves the hands all over every boat, beside how version 33 drew it: in a straight line from the last drawn hands to where the next update has it.
         // Updates come every second step, so it is let go both at one and between two. What each case measures comes from its number, n.
