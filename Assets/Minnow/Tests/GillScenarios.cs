@@ -366,7 +366,9 @@ namespace Minnow
             }
             Console.WriteLine($"      {rig.Iced(0)} of {caught} cod iced by the deckhand, {(b.Tick-from)*Motor.Dt:F0} s after the order");
             Check(caught>=5 && rig.Iced(0)==caught,"every fish iced: "+b.Log.Tail);
+            Check(b.W.IceOpen,"the chest is open for the last fish");
             b.Run(200);Check(b.Hand.Next=="Haul the net" && rig.Stage==GillStage.Aboard,"and then it waits for the next order");
+            Check(!b.W.IceOpen,"it shuts the ice chest that it opened");
         }
     }
 }

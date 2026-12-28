@@ -177,7 +177,7 @@ dotnet run -c Release --project Tools/Checks -- only SoloGill
 - `GillWords`: every prompt names a key that works, and every message survives the trip.
 - `GillPurchase`: shop, choice of kit, save and sale.
 - `GillPen`: fish fall into the pen and stay in it.
-- `SoloGill`: the deckhand hauls it and ices everything.
+- `SoloGill`: the deckhand hauls it, ices everything and shuts the ice chest.
 - `PlayTests/GillSmoke.cs` hosts the practice in Unity, sets and hooks the net, and checks the fish that are drawn. It has not run yet.
 
 In Unity, still to look at: the marker's dip and splash from the wheel, the net between roller and water, fish in it under water, fish turned the right way in the pen, and how the boat follows the net.

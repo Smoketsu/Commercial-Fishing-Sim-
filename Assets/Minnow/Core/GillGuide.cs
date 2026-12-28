@@ -220,7 +220,7 @@ namespace Minnow
                     if(!pilot && full)return ice;
                     if(!pilot && head)return s.Jammed?"Throw the head away, or the net waits":"Throw the head away";
                     if(s.Jammed)return "Pull a fish free, or the net waits";
-                    if(pilot)return s.Load>2500?"Steer toward the net":"Keep the net at the left rail";
+                    if(pilot)return s.Load>2500?"Steer toward the net marker":"Engine idle. The net pulls the boat";
                     return rail>0?"Haul, and pull the fish free":"Run the hauler at the left rail";
                 default:
                     if(!pilot && rail>0)return full?ice:head?"Throw the head away":"Pull the last fish free";
