@@ -257,11 +257,11 @@ namespace Minnow
                     int gone;                               // Stands for the game that has just quit.
                     using(var ended=Start(small)){gone=ended.Id;ended.WaitForExit();}
 
-                    // busy: another window has a file open. The swap makes 9 moves. When busy the 6th fails, and moves 7 to 11 put everything back.
+                    // busy: another window has a file open. The swap makes 9 moves, and cut 10 is after the last. When busy the 6th fails, and moves 7 to 11 put everything back.
                     // cut: the move before which the power fails, or 0. lose: a file that vanishes, or is changed, before the script starts or goes on.
                     const string Fresh=Updater.Work+"/new/";
-                    foreach(var (busy,cut,lose) in new[]{(false,0,""),(true,0,""),(false,0,Fresh+"Minnow.exe"),(false,0,Fresh+"Minnow_Data/level0"),(false,5,Fresh+"Minnow.exe"),(false,9,"Minnow_Data/level0")}
-                        .Concat(Enumerable.Range(1,9).Select(i=>(false,i,""))).Concat(Enumerable.Range(7,5).Select(i=>(true,i,""))))
+                    foreach(var (busy,cut,lose) in new[]{(false,0,""),(true,0,""),(false,0,Fresh+"Minnow.exe"),(false,0,Fresh+"Minnow_Data/level0"),(false,5,Fresh+"Minnow.exe"),(false,10,"Minnow_Data/level0"),(false,6,Updater.Work+"/old/Minnow.exe")}
+                        .Concat(Enumerable.Range(1,10).Select(i=>(false,i,""))).Concat(Enumerable.Range(7,5).Select(i=>(true,i,""))))
                     {
                         string game=Path.Combine(root,$"game {busy} {cut} {lose.Length}"),work=Path.Combine(game,Updater.Work),name=$"busy {busy}, cut {cut}, lose {lose}: ";
                         string repair=Path.Combine(game,Updater.Repair),plan=Path.Combine(work,"plan");
@@ -296,11 +296,21 @@ namespace Minnow
                         player.Dispose();
                         Check(File.Exists(plan)==(cut>0) && File.Exists(repair)==(cut>0),name+"the repair file is there only while it is needed");
                         if(cut>0)Lose();
+                        if(cut==2)                          // A plan that was cut off is not finished, and not forgotten either.
+                        {
+                            string[] lines=File.ReadAllLines(plan);
+                            foreach(var bad in new[]{new string[0],lines.Take(lines.Length-1),new[]{lines[0],"end"}})
+                            {
+                                File.WriteAllLines(plan,bad);
+                                Check(!Updater.Resume(game,gone) && File.Exists(plan) && File.Exists(repair),name+"a damaged plan");
+                            }
+                            File.WriteAllLines(plan,lines);
+                        }
                         if(cut==1 && Path.DirectorySeparatorChar=='\\')using(var cmd=Start("cmd.exe","/c \"\""+repair+"\"\""))cmd.WaitForExit();
                         else if(cut>0)Check(Updater.Resume(game,gone),name+"goes on");
                         Wait();
                         Check(!File.Exists(plan) && !File.Exists(repair),name+"finished");
-                        bool back=busy && cut==0 || lose!=""; // Everything was put back. A swap that was cut short goes forward instead.
+                        bool back=busy && cut==0 || lose!="" && !lose.Contains("/old/"); // Everything was put back. A swap that was cut short goes forward instead.
                         Is(back?one:two);
                         if(cut>0 && !back)continue;
                         Thread.Sleep(1500);                 // The script starts the program, which must have ended before its folder goes.

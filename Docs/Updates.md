@@ -54,6 +54,10 @@ Saves are elsewhere on the PC and are not touched. Files a player added to the g
 
 **If the power fails during the swap:** the plan is still on the disk, and each step can be seen there as done or not. If the game still starts, it goes on with the swap by itself. If not, open **Repair Minnow.cmd** beside `Minnow.exe`. It is only there while a swap is open.
 
+Later versions must still understand the plan as it is written today, because a new version can have to finish the plan of the one before it.
+
+The name `Repair Minnow.cmd` in the game's folder belongs to the updater. A file of your own with that name is deleted.
+
 **If that does not work either**, for example because the PC does not allow PowerShell, put the old version back by hand:
 
 1. Close the game. Make a new folder somewhere else, for example on the desktop.
@@ -113,19 +117,19 @@ Nothing here needs a published version except points 5 to 9.
 | `Mark`, `Owned`, `Link`, `Stays` | same | The file `About this folder.txt`, whether the work folder has it, whether a path is a link, and which files in the work folder are never deleted |
 | `Largest` | same | Longest list the game downloads, 64 MB |
 | `whole` | same | The fingerprint of each whole file of the new version, taken while it is built. The script compares with it |
-| `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `file`: length, fingerprint and path of a new file. `aside`, `in`, `keep`: moves from one place to another, for the old version, the new one and a player's files |
+| `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `file`: length, fingerprint and path of a new file. `aside`, `in`, `keep`: moves from one place to another, for the old version, the new one and a player's files. `end`: the last line |
 | `Theirs`, `Taken`, `spare` | in `Plan` | Whether a file is the player's, whether the new version needs its place, and the folder it then goes to: `Your files` |
-| `Launch`, `running` | same | Starts the script and waits until `running` says that it is at work |
+| `Launch`, `Running` | same | Starts the script and waits until `Running` finds its answer in the file `started` |
 | `WriteThrough` | same | Writes a file and waits until it is on the disk itself |
 | `Swapping`, `Held` | same | True while a script is moving this game's files. `TrialMenu` then closes the game |
 | `Resume` | same | Goes on with a swap that a power cut stopped. `TrialMenu` calls it when the game starts |
 | `Repair`, `CutShort` | same | The name `Repair Minnow.cmd`, and the words that send a player to it |
 | `lock`, `swap` | files in `MinnowUpdate` | Held open by the window that updates, and by the script. The script takes its own before the window lets go |
 | `draft`, `plan` | same | The plan before the first move, and from then until the swap is over. While `plan` exists nothing is deleted |
-| `started`, `undone` | same | The script's answer with the plan's id, and why it put everything back |
+| `started`, `undone` | same | The script's answer that it can do the plan, with the id it was started with, and why it put everything back |
 | `Stamp`, `ReadStamp` | `Core/Updater.cs` | Write and read `Minnow_Data/Update.txt`: the version in the first line, the public key after it |
-| `Swap` | same | The PowerShell script. `Game`: the process to wait for. `Id`: the plan's id. `Patience`: how often it tries to move a file in use, every half second. `Cut`: only for tests, the move before which it stops |
-| `$again`, `$files`, `$steps`, `$asides` | in `Swap` | True when it goes on with a plan that was already begun. The new files, the moves, and where each part of the old version went |
+| `Swap` | same | The PowerShell script. `Game`: the process to wait for. `Id`: the plan's id. `Patience`: how often it tries to move a file in use, every half second. `Cut`: only for tests, the move before which it stops, or one more than there are to stop after the last |
+| `$again`, `$files`, `$steps`, `$asides`, `$ins` | in `Swap` | True when it goes on with a plan that was already begun. The new files, the moves, where each part of the old version goes, and where each part of the new one comes from |
 | `Test-Files`, `Move-Soon`, `Clear-Empty` | in `Swap` | Compare the files with the plan (`$full`: by fingerprint, not only by length), move something and try again while it is in use, and delete a folder without files |
 | `IsSecret` | `Core/UpdateList.cs` | Whether a text holds a private key |
 | `NewKey`, `PublicHalf`, `bits` | `Core/UpdateList.cs` | Make a key and take its public half. Both stop when the key has fewer than 3072 bits |
