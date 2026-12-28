@@ -264,9 +264,9 @@ namespace Minnow
         {
             struck=hit?1:struck>0 && struck<100?struck+1:0;
             // She digs in once the blow is spent, or after a second. Waiting for her to lie still let the slope push her off again.
-            if(struck>0 && !Held && Aground && (struck>50 || Fishery.Flat(f.Velocity).Length()<1) && Tug.Stage!=TowStage.Towing)DigIn(f.Origin);
+            if(struck>0 && !Held && !Kraken.Carries && Aground && (struck>50 || Fishery.Flat(f.Velocity).Length()<1) && Tug.Stage!=TowStage.Towing)DigIn(f.Origin);
             var was=Tug.Stage;                   // Before this tick.
-            Tug.Step(f,!Held && Stuck==0,Bottom);
+            Tug.Step(f,Kraken.Carries || !Held && Stuck==0,Bottom); // Lifted off the bottom by the kraken, she needs no launch. Stuck takes up to a second to run down.
             // Freed by the pull, or by the end of a tow that got nowhere, so nobody is ever stuck for good.
             if(Tug.Breaking(f) || was<TowStage.Leaving && Tug.Stage==TowStage.Leaving){Held=false;struck=0;}
             // Under tow the engine stays out of gear, and the course hold lets go of the wheel.
@@ -275,7 +275,7 @@ namespace Minnow
         // Anybody at work aboard may call. A boat that is afloat needs no tow.
         bool CallTow(Sailor s,Frame hull)
         {
-            if(s.Mode!=Mode.Deck && s.Mode!=Mode.Helm || !Held && Stuck==0 || Tug.Stage!=TowStage.None)return false;
+            if(s.Mode!=Mode.Deck && s.Mode!=Mode.Helm || !Held && Stuck==0 || Kraken.Carries || Tug.Stage!=TowStage.None)return false;
             if(TowLaunch.Call(hull,Bottom,out Tug))return true;
             Held=false;struck=0; // The launch cannot reach her, so do not hold her there for good.
             return false;

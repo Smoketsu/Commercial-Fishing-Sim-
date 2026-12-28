@@ -15,7 +15,8 @@ namespace Minnow
         public readonly V Point;      // Where it struck, deck metres. May be off the plating: the dent goes to the nearest plate.
         public readonly V Push;       // Way the striking thing moved, seen from the boat. One metre long, deck axes.
         public readonly float Energy; // Joules the plating has to take up.
-        public HullHit(V point,V push,float energy){Point=point;Push=push;Energy=energy;}
+        public readonly float Groove; // Half the length in metres of the groove that an arm presses, up and down the side. 0 for a round dent.
+        public HullHit(V point,V push,float energy,float groove=0){Point=point;Push=push;Energy=energy;Groove=groove;}
 
         // motion: velocity of the striking thing seen from the boat, m/s. outward: straight out of the hull there, one metre long.
         // mass: kilograms that have to stop. That is the boat for a grounded iceberg, or the thing itself when it is much lighter.
@@ -41,6 +42,8 @@ namespace Minnow
     {
         const float Crush=2.5e6f;       // Joules that bend in one cubic metre of plating and frames. Trial value for a small steel ship.
         const float Spread=2.8f;        // Half width of a dent against its depth.
+        const float Narrow=1.1f;        // Half width of a groove, metres. A little more than the arm that presses it.
+        const float Cup=.6f,Row=.5f,Ring=.24f; // Metres between the marks of two suckers in a groove, from the groove's own middle to each row of them, and from the middle of a mark to its bright ring.
         const float Deepest=.45f;       // Metres, before the extra hollow between frames and the split. The Northbound's rooms begin 0.7 m inside her plates.
         const float Tears=.3f;          // Depth in metres from which the plating splits.
         const float Frame=.6f;          // Metres between the frames behind the plates.
@@ -53,6 +56,7 @@ namespace Minnow
         public readonly float Long,Wide;// Half length along the slide and half width across it, metres.
         public readonly V Middle;       // Centre on the undamaged plating, deck metres.
         public readonly V Out,Along,Across; // Straight out of the hull, the way it slid, and across that. One metre long each.
+        readonly bool groove;           // It is a groove with the marks of suckers, not a round dent.
         readonly float slide;           // 0 for a square blow, near 1 for a glancing one.
         readonly float fine;            // Longest edge left inside the dent, metres.
         readonly bool across;           // The plating lies across the boat, as the stern does, so its frames are spaced sideways.
@@ -98,6 +102,14 @@ namespace Minnow
             // A dish this shape holds about 1.4 x depth x half width squared.
             Depth=Min(Deepest,Cbrt(hit.Energy/Crush/(1.4f*Spread*Spread)));
             Wide=Depth*Spread;Long=Wide*(1+1.1f*slide);
+            groove=hit.Groove>0;
+            if(groove)
+            {
+                V up=V.UnitY-Out*Out.Y;         // Up along the plating.
+                Along=up.LengthSquared()<.01f?Along:V.Normalize(up);Across=V.Cross(Out,Along);slide=0;
+                Long=hit.Groove;Wide=Narrow;    // It gets deeper, never wider.
+                Depth=Min(Deepest,hit.Energy/Crush/(1.4f*Long*Wide));
+            }
             fine=Math.Clamp(Wide/12,.05f,.09f);
             across=Abs(Out.Z)>.8f;
             seed=(int)Round(Middle.X*50)*73856093^(int)Round(Middle.Y*50)*19349663^(int)Round(Middle.Z*50)*83492791;
@@ -360,6 +372,11 @@ namespace Minnow
             V steel=new V(.43f,.43f,.43f)*(.85f+.35f*streak+.2f*Noise(x*5,y*5,9));
             V colour=V.Lerp(primer*(1+.25f*streak),steel,bare);
             metal=.75f*bare;smooth=.25f+.2f*bare;
+            if(groove && e<1)                   // Two rows of round marks where the suckers held.
+            {
+                float along=x/Cup-Floor(x/Cup)-.5f,far=Sqrt(along*along*Cup*Cup+(Abs(y)-Row)*(Abs(y)-Row)); // Metres from the middle of the nearest one.
+                if(Abs(far-Ring)<.03f){colour=new V(.55f,.55f,.54f);cover=1;metal=.8f;smooth=.45f;}
+            }
             if(lip>.1f){colour=new V(.6f,.6f,.6f);cover=1;metal=.9f;smooth=.5f;}
             if(split>.35f){colour=new V(.03f,.03f,.034f)+new V(.24f,.21f,.19f)*(Rib(p)>.45f?1:0); // Dark inside, with a frame every so often.
                 cover=1;metal=0;smooth=.1f;}

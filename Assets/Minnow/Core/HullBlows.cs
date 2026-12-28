@@ -12,7 +12,7 @@ namespace Minnow
         const float Together=1.5f;      // Hits closer than this many metres make one deeper dent.
         const float Least=100000;       // Joules that the plating springs back from. About 1.4 knots square against a pier.
         const float Largest=1e9f;       // Joules nothing here reaches. Keeps the sum of many hits a sane number.
-        const int Size=28;              // Bytes one hit takes in a packet.
+        const int Size=32;              // Bytes one hit takes in a packet.
         readonly List<HullHit> hits=new List<HullHit>();
         public IReadOnlyList<HullHit> Hits=>hits;
         public int Revision {get;private set;} // Rises with every change.
@@ -28,7 +28,7 @@ namespace Minnow
             if(near>=0 && (hits.Count==Most || V.Distance(hits[near].Point,hit.Point)<Together))
             {
                 var old=hits[near];var worst=hit.Energy>old.Energy?hit:old; // The harder one decides place and direction.
-                hits[near]=new HullHit(worst.Point,worst.Push,Math.Min(Largest,old.Energy+hit.Energy));
+                hits[near]=new HullHit(worst.Point,worst.Push,Math.Min(Largest,old.Energy+hit.Energy),worst.Groove);
             }
             else hits.Add(hit);
             Last=hit.Point;Revision++;
@@ -37,7 +37,8 @@ namespace Minnow
         public void Clear(){if(hits.Count==0)return;hits.Clear();Revision++;}
 
         static bool Sane(HullHit h)=>float.IsFinite(h.Point.LengthSquared()) && h.Point.Length()<100 &&
-            Math.Abs(h.Push.Length()-1)<.01f && h.Energy>0 && h.Energy<=Largest;
+            Math.Abs(h.Push.Length()-1)<.01f && h.Energy>0 && h.Energy<=Largest &&
+            h.Groove>=0 && h.Groove<=5; // Metres. NaN fails too.
 
         // epoch: the trial these belong to.
         public byte[] Write(int epoch)
@@ -45,7 +46,7 @@ namespace Minnow
             using var to=new MemoryStream();using var w=new BinaryWriter(to);
             void Put(V v){w.Write(v.X);w.Write(v.Y);w.Write(v.Z);}
             w.Write(epoch);w.Write(Revision);Put(Last);w.Write((byte)hits.Count);
-            foreach(var h in hits){Put(h.Point);Put(h.Push);w.Write(h.Energy);}
+            foreach(var h in hits){Put(h.Point);Put(h.Push);w.Write(h.Energy);w.Write(h.Groove);}
             return to.ToArray();
         }
         // Null when the packet is damaged.
@@ -60,7 +61,7 @@ namespace Minnow
             var made=new HullBlows{Revision=r.ReadInt32(),Last=Get()};
             for(int n=r.ReadByte();n>0;n--)
             {
-                var h=new HullHit(Get(),Get(),r.ReadSingle());
+                var h=new HullHit(Get(),Get(),r.ReadSingle(),r.ReadSingle());
                 if(!Sane(h))return null;
                 made.hits.Add(h);
             }
@@ -71,7 +72,8 @@ namespace Minnow
     public sealed partial class Watch
     {
         public readonly HullBlows Blows=new HullBlows(); // Marks on the hull this trip. A guest's copy stays empty.
-        // Host. Any threat can call this. shortcut: only the Northbound shows dents, add the other boats when their models can bend.
+        // Host. Ice, piers and the bottom call this. shortcut: only the Northbound keeps dents of those, let the Blue Heron too when
+        // knocking her about should show. Her model can bend, but until then only the kraken dents her, see Watch.Press.
         public bool Strike(HullHit hit)=>Deck.Boat==Boat.Northbound && Blows.Add(hit);
         // Host, when the keel runs onto the bottom. f: the hull. where: sum of the deck places that touch.
         void StrikeBottom(Frame f,V where)
