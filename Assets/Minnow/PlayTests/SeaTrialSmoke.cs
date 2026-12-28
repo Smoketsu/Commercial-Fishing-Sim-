@@ -142,11 +142,16 @@ namespace Minnow
             const System.Reflection.BindingFlags hidden=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
             System.Reflection.FieldInfo Field(string name)=>typeof(SeaTrial).GetField(name,hidden);
             var self=trial.Latest.A;
-            object Call(string name)=>typeof(SeaTrial).GetMethod(name,hidden).Invoke(trial,new object[]{self});
+            object Call(string name,params object[] input)=>typeof(SeaTrial).GetMethod(name,hidden).Invoke(trial,input);
             var eye=trial.eyes.transform;
             var gear=trial.view.fish.rods[0];
-            var place=eye.position;                             // Where the eye was. The next frame puts it back as well.
-            object shown=Field("display").GetValue(trial),focus=Field("focusFish").GetValue(trial); // Both put back at the end.
+            // Everything this changes, put back at the end.
+            var names=new[]{"latest","display","focusFish","focusEpoch","fightCamera","pulled","aimOrigin","aimForward","menu","wheel"};
+            var saved=System.Array.ConvertAll(names,name=>Field(name).GetValue(trial));
+            var playing=gear.playback;
+            var place=eye.position;
+            var turned=eye.rotation;
+            float lens=trial.eyes.fieldOfView;                  // Degrees.
             var rod=new Rod{Owner=self.Id,Phase=RodPhase.Fighting,Fish=1,Tension=.4f};
             RailPlayback calm=default,hard=default;             // The player's rod with no pull, and in a hard jerk.
             for(ushort tick=1;tick<=235 && hard.Tug<.4f;tick++)
@@ -159,10 +164,13 @@ namespace Minnow
             try
             {
                 Field("focusFish").SetValue(trial,true);
+                Field("menu").SetValue(trial,false);Field("wheel").SetValue(trial,false); // Either stops the pull.
+                var sample=trial.Latest;
+                sample.Panel.Navigator=0;                       // A navigator with a marked school always points at the school.
+                Field("latest").SetValue(trial,sample);
                 for(int heading=0;heading<360;heading+=2)       // Degrees.
                 {
                     var look=Quaternion.Euler(10,heading,0);    // Where the player looks.
-                    var sample=trial.Latest;
                     rod.Point=(place+look*new Vector3(4,-1,6)).N(); // The fish is ahead and to the right.
                     sample.Fishing.A=rod;
                     Field("display").SetValue(trial,sample);
@@ -172,23 +180,28 @@ namespace Minnow
                         gear.playback=playback;
                         Field("fightCamera").SetValue(trial,default(FightFraming)); // Both frames start alike.
                         eye.SetPositionAndRotation(place,look);
-                        Call("FrameFishing");Call("EyeMotion");
-                        return Call("AimAt");
+                        Call("FrameFishing",self);Call("EyeMotion",self,true);
+                        return Call("AimAt",self);
                     }
                     var steady=Aim(calm);
                     var before=eye.rotation;
                     Assert.That(Aim(hard),Is.EqualTo(steady),"a pull changed the order at heading "+heading);
+                    // How far the saved aim is from the middle of the calm view. Both are 1 m long.
+                    float Off()=>Vector3.Distance((Vector3)Field("aimForward").GetValue(trial),before*Vector3.forward);
+                    Assert.That(Off(),Is.LessThan(.001f),"the aim is not the calm view at heading "+heading);
+                    Call("EyeMotion",self,false);               // A frame after a reset, before the camera is placed again.
+                    Assert.That(Off(),Is.LessThan(.001f),"a reset let the pull into the aim");
                     Assert.That(Quaternion.Angle(before,eye.rotation),Is.GreaterThan(1),"the view did not follow the pull");
                     Field("aimForward").SetValue(trial,eye.forward);
-                    if(!Equals(Call("AimAt"),steady))swayed++;
+                    if(!Equals(Call("AimAt",self),steady))swayed++;
                 }
             }
             finally
             {
-                gear.playback=default;
-                Field("display").SetValue(trial,shown);
-                Field("focusFish").SetValue(trial,focus);
-                Field("fightCamera").SetValue(trial,default(FightFraming));
+                for(int i=0;i<names.Length;i++)Field(names[i]).SetValue(trial,saved[i]);
+                gear.playback=playing;
+                eye.SetPositionAndRotation(place,turned);
+                trial.eyes.fieldOfView=lens;
             }
             Assert.That(swayed,Is.Positive,"no heading came near enough to a second target to prove anything");
         }

@@ -114,6 +114,7 @@ An eased reel gives a running fish more line than it takes. The game counts that
 | `edge`, `left`, `right`, `point`, `Room` in `FightFraming.Rig` | radians | Keep the swung rod inside a narrow window: angle to nearly the side of the view, how far the rod must turn back from each side, angle to one part of the rod, and how far past the edge that part may go |
 | `FightFraming.Drawn` | 1.6° and 3° | The farthest a pull turns the view down and to the side. Off when **Zoom and tug the view while fishing** is off in the settings |
 | `pulled` in `SeaTrial` | a rotation | That turn of the view for this frame. It is added after a crew order has taken its aim, so a jerk never changes whom an order points at |
+| `placed` in `SeaTrial` | yes or no | The camera was placed in this frame. Right after a practice reset it is not, and the last aim stays |
 | Reel sound in `ReelSound` | 0.1 to 0.04 s | Time between two clicks while line runs out: shorter and louder in a jerk |
 
 ### Reproduce the previews
