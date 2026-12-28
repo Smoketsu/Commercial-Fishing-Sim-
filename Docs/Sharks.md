@@ -95,10 +95,12 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `SharkHarpoon.Reach`, `Aim` | 12, 0.6 m | Longest throw from the eye, and how near the fin it must pass |
 | `Threat.Hit` | shark from 0, or -1 | The same as `Struck` for whoever needs a shark. -1 for a miss and for the boat |
 | `SharkHarpoon.Blocked`, `OnBoat` | -2, 255 | The boat stopped the throw: in the order to the host, and in `Struck`. A miss is -1 and 0 |
-| `SharkHarpoon.Contact(from, look)` | deck metres | Where the pole meets the boat on this screen. `from`: beside the thrower. `level`: what it tips about, 5 degrees at a time, when it would clear the boat here. `look` gets the way it ends up |
+| `SharkHarpoon.Contact(from, look)` | deck metres | Where the pole meets the boat on this screen. `from`: the middle of the thrower at the height of their hands (`body` in `HarpoonView.Show`), or the rack when nobody holds it. `level`: what it tips about, 5 degrees at a time, when it would clear the boat here. `look` gets the way it ends up. The nearest planks when no step finds the boat |
+| `SharkHarpoon.Arc(start, end)`, `Low`, `rise` | metres, .15 m | How high the flight is drawn over the straight way, so that it goes over the boat and not through her. In steps of `Low`, up to 1.5 m. `parts`: the pieces it is checked in |
+| `SharkHarpoon.Along(start, end, part, rise)` | deck metres | Where the harpoon is in the air. `part`: 0 to 1 of the way |
 | `SharkHarpoon.Side` | 0.6 m | Top of the solid part of the sides, above the deck |
 | `SharkHarpoon.solid` | 10 boxes, deck metres | What stops a throw: wheelhouse, hull below the deck, both sides, the stern left and right of the ladder, and the foredeck in four steps. `Low` and `High` are opposite corners. Gear on deck, the rise of the sides toward the bow and the openings low in them are left out |
-| `SharkHarpoon.Clear(from, way)` | 0 to 1 | How much of a straight way the boat leaves open. `open` is the least so far. A box it starts in does not count. `Hits`, the label and `Contact` all ask it |
+| `SharkHarpoon.Clear(from, way)` | 0 to 1 | How much of a straight way the boat leaves open. `open` is the least so far. A box it starts in does not count. `Hits`, the label, `Contact` and `Arc` all ask it |
 | `SharkHarpoon.Enter(from, way, low, high)` | 0 to 1 | Where the way enters one box. `first` and `last` are the ends of the part inside |
 | `SharkHarpoon.Indoors(eye)` | yes or no | The eye is in the wheelhouse, where nobody throws |
 | `HarpoonView.Aboard` | yes or no | The last throw came down on the boat. No line is drawn then. `late` in `Show`: joined after such a throw, so it lies there at once. `point`: where its point stays. `Rest` draws it in hand or on the rack |

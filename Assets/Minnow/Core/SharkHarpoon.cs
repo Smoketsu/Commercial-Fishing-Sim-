@@ -18,6 +18,7 @@ namespace Minnow
         public static readonly V Rack=new V(-1.45f,1.25f,.78f),RackFeet=new V(-1.01f,0,.25f);
         public const int Blocked=-2;            // What a player's order says instead of a shark when the boat stops the throw. A miss is -1.
         public const byte OnBoat=255;           // The same in Threat.Struck, for every screen.
+        public const float Low=.15f;            // Height of the usual flight in the middle of its way, metres. Also the step when it has to go higher.
         const float Side=.6f;                   // Top of the solid part of the sides, metres. The top rail at 1.02 m stands on open posts, so a throw goes between them.
         // What stops a throw: opposite corners of each solid box. The wheelhouse comes first, see Indoors.
         // shortcut: boxes, without the gear on deck, the rise of the sides toward the bow and the openings low in them, until somebody throws through one of those.
@@ -59,19 +60,40 @@ namespace Minnow
             return open;
         }
         /// <summary>Where a throw that the boat stopped meets it, deck metres. Every screen draws the pole a little differently, so where this one would
-        /// clear the boat, it is tipped down until it doesn't. from: a point beside the thrower. look: the way it goes, length 1. Gets the tipped way.</summary>
+        /// clear the boat, it is tipped down until it doesn't. from: the middle of the thrower, which is never in a wall. look: the way it goes, length 1. Gets the tipped way.</summary>
         public static V Contact(V from,ref V look)
         {
             V level=V.Cross(V.UnitY,look);      // The level direction to its right, which it tips about.
             level=level.LengthSquared()<1e-6f?V.UnitX:V.Normalize(level);
             float open=Clear(from,look*Reach);
-            for(int i=0;i<36 && open>=1;i++)    // 5 degrees at a time. Straight down there is always the deck.
+            for(int i=0;i<36 && open>=1;i++)    // 5 degrees at a time.
             {
                 look=V.Transform(look,System.Numerics.Quaternion.CreateFromAxisAngle(level,MathF.PI/36));
                 open=Clear(from,look*Reach);
             }
-            return from+look*(Reach*open);
+            if(open<1)return from+look*(Reach*open);
+            look=-V.UnitY;                      // Not over the deck, such as at the ladder. The nearest planks then.
+            return new V(Math.Clamp(from.X,-2,2),0,Math.Clamp(from.Z,-5.2f,5.2f));
         }
+        /// <summary>How high a harpoon is drawn over the straight way, metres in the middle of it, so that it passes over the boat and not through her.
+        /// Every screen starts it at the pole as drawn there, which can be lower than the eye that aimed. start, end: deck metres.</summary>
+        public static float Arc(V start,V end)
+        {
+            const int parts=16;                 // Straight pieces that the flight is checked in.
+            for(float rise=Low;rise<1.6f;rise+=Low)
+            {
+                bool open=true;V last=start;    // Nothing in the way so far, and where the last piece ended.
+                for(int i=1;i<=parts && open;i++)
+                {
+                    V next=Along(start,end,i/(float)parts,rise);
+                    open=Clear(last,next-last)>=1;last=next;
+                }
+                if(open)return rise;
+            }
+            return Low;                         // Through it, then. Rare, and only a picture.
+        }
+        /// <summary>Where it is in the air. part: how much of the way it has flown, 0 to 1. rise: see Arc.</summary>
+        public static V Along(V start,V end,float part,float rise)=>V.Lerp(start,end,part)+V.UnitY*(rise*MathF.Sin(part*MathF.PI));
         // Where the way enters a box, 0 to 1, or 1 when it does not or starts inside. low, high: opposite corners.
         static float Enter(V from,V way,V low,V high)
         {

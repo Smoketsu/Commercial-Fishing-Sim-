@@ -18,6 +18,7 @@ namespace Minnow
         float flown=1,back=1;               // How far it has flown, and how far it is pulled back in, 0 to 1.
         Vector3 start,end;                  // Where the flight started, and where it ends. Middle of the harpoon, hull metres.
         Quaternion aim;                     // The way it flies, in the hull.
+        float rise=SharkHarpoon.Low;        // How high it flies over the straight way, metres.
         /// <summary>The last throw came down on the boat. It stays there until it is back in hand.</summary>
         public bool Aboard {get;private set;}
         /// <summary>The harpoon is in the air.</summary>
@@ -64,10 +65,14 @@ namespace Minnow
                 if(Aboard)
                 {
                     var look=(aim*Y).N();                       // The way it goes, in the hull.
-                    // Measured from beside the thrower, .55 m behind its middle, because its point can be through a near wall already.
-                    var point=SharkHarpoon.Contact(start.N()-look*.55f,ref look).U();
+                    var who=t.Harpooner==0?default:world.At(t.Harpooner-1);
+                    // From the middle of the thrower at the height of their hands, because the pole can be through a near wall already.
+                    var body=who.Id==0?SharkHarpoon.Rack:who.Pos+System.Numerics.Vector3.UnitY*(.62f*who.Height);
+                    var point=SharkHarpoon.Contact(body,ref look).U();
                     aim=Quaternion.FromToRotation(aim*Y,look.U())*aim;end=point-look.U()*TunaView.Pole; // Its point stays at the surface.
                 }
+                else if(t.Hit>=0 && sharks!=null)end=hull.InverseTransformPoint(sharks.Fin(t.Hit));
+                rise=Aboard?SharkHarpoon.Low:SharkHarpoon.Arc(start.N(),end.N());
                 if(late){flown=1;harpoon.localPosition=end;harpoon.localRotation=aim;}
             }
             fresh=false;throws=t.Throws;
@@ -76,7 +81,7 @@ namespace Minnow
             {
                 if(t.Hit>=0 && sharks!=null)end=hull.InverseTransformPoint(sharks.Fin(t.Hit)); // The shark swims on while it flies.
                 flown=Mathf.Min(1,flown+Time.deltaTime*TunaView.Throw/Mathf.Max(1,Vector3.Distance(start,end)));
-                harpoon.localPosition=Vector3.Lerp(start,end,flown)+Y*(.15f*Mathf.Sin(flown*Mathf.PI));harpoon.localRotation=aim;
+                harpoon.localPosition=SharkHarpoon.Along(start.N(),end.N(),flown,rise).U();harpoon.localRotation=aim;
                 // A crewmate's arms stay out behind it until it lands. This player's own hands are free.
                 if(t.Harpooner!=0 && world.At(t.Harpooner-1).Id!=me)TunaView.Hold(view,world,t.Harpooner-1,me,eye,null,grips,out _,out _);
             }
