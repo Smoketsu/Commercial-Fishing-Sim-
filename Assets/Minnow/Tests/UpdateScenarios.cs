@@ -263,13 +263,16 @@ namespace Minnow
                     int gone;                               // Stands for the game that has just quit.
                     using(var ended=Start(small)){gone=ended.Id;ended.WaitForExit();}
 
-                    // busy: another window has a file open. The swap makes 9 moves, and cut 10 is after the last. When busy the 6th fails, and moves 7 to 11 put everything back.
+                    // busy: another window has a file open. When busy the 6th move fails, and moves 7 to 11 put everything back.
+                    // Otherwise there are 8 moves. Cut 9 is before the check that follows, and cut 10 between the two files that then go to "Your files".
+                    // The second one goes to "Your files 2" then, because a folder that is there already could hold something in its way.
                     // cut: the move before which the power fails, or 0.
                     // lose: what goes wrong before the script starts or goes on, with | between: "level0" is changed, the old version's "gone" lies there again,
-                    // something else lies in the place of the player's "mine", others vanish.
-                    const string Fresh=Updater.Work+"/new/";
-                    foreach(var (busy,cut,lose) in new[]{(false,0,""),(true,0,""),(false,0,Fresh+"Minnow.exe"),(false,0,Fresh+"Minnow_Data/level0"),(false,5,Fresh+"Minnow.exe"),(false,10,"Minnow_Data/level0"),(false,6,Updater.Work+"/old/Minnow.exe"),(false,6,Updater.Work+"/old/Minnow.exe|"+Fresh+"Minnow_Data/level0"),
-                            (false,8,Updater.Work+"/old/Minnow_Data|Minnow_Data/level0|Minnow_Data/gone"),(false,10,"Minnow_Data/gone"),(false,8,"Minnow_Data/Mods/mine")}
+                    // something else lies in the place of the player's "mine", "late" is new, others vanish.
+                    const string Fresh=Updater.Work+"/new/",Old=Updater.Work+"/old/",Mine="Minnow_Data/Mods/mine",Late="Minnow_Data/late",Level="Minnow_Data/level0";
+                    foreach(var (busy,cut,lose) in new[]{(false,0,""),(true,0,""),(false,0,Fresh+"Minnow.exe"),(false,0,Fresh+Level),(false,5,Fresh+"Minnow.exe"),(false,9,Level),
+                            (false,6,Old+"Minnow.exe"),(false,6,Old+"Minnow.exe|"+Fresh+Level),(false,8,Old+"Minnow_Data|Minnow_Data/gone|"+Level),(false,9,"Minnow_Data/gone"),
+                            (false,8,Mine),(false,8,Mine+"|"+Level),(false,6,Late)}
                         .Concat(Enumerable.Range(1,10).Select(i=>(false,i,""))).Concat(Enumerable.Range(7,5).Select(i=>(true,i,""))))
                     {
                         string game=Path.Combine(root,$"game {busy} {cut} {lose.Length}"),work=Path.Combine(game,Updater.Work),name=$"busy {busy}, cut {cut}, lose {lose}: ";
@@ -279,8 +282,9 @@ namespace Minnow
                         void Lose()
                         {
                             foreach(string file in lose.Split(new[]{'|'},StringSplitOptions.RemoveEmptyEntries))
-                                if(file.EndsWith("level0"))WriteBuild(game,(file,Noise(11,50000))); // The same length, other bytes.
-                                else if(file.EndsWith("mine"))WriteBuild(game,(file,Noise(12,10)));
+                                if(file==Late)WriteBuild(game,(file,Noise(13,10)),("Your files",Noise(14,10))); // And a plain file has the folder's name.
+                                else if(file.EndsWith("level0"))WriteBuild(game,(file,Noise(11,50000))); // The same length, other bytes.
+                                else if(file==Mine)WriteBuild(game,(file,Noise(12,10)));
                                 else if(file.EndsWith("gone"))File.Copy(Path.Combine(one,file),Path.Combine(game,file));
                                 else if(Directory.Exists(Path.Combine(game,file)))Directory.Delete(Path.Combine(game,file),true);
                                 else File.Delete(Path.Combine(game,file));
@@ -290,8 +294,10 @@ namespace Minnow
                         {
                             string should=game+" should";
                             foreach(string file in Directory.GetFiles(build,"*",SearchOption.AllDirectories))WriteBuild(should,(file.Substring(build.Length+1),File.ReadAllBytes(file)));
-                            WriteBuild(should,own.Select((o,i)=>((build==two && i>1?"Your files/":o.path==lose?"Your files 1/":"")+o.path,o.bytes)).ToArray());
-                            if(lose.EndsWith("mine"))WriteBuild(should,(lose,Noise(12,10)));
+                            string spare=lose==Late?"Your files 2/":"Your files/";
+                            WriteBuild(should,own.Select((o,i)=>((build==two && (i>1 || o.path==lose)?!busy && cut==10 && i==3?"Your files 2/":spare:"")+o.path,o.bytes)).ToArray());
+                            if(lose.Contains(Mine))WriteBuild(should,((build==one?spare:"")+Mine,Noise(12,10)));
+                            if(lose==Late)WriteBuild(should,(spare+Late,Noise(13,10)),("Your files",Noise(14,10)));
                             string[] Names(string folder)=>Directory.GetFiles(folder,"*",SearchOption.AllDirectories).Select(f=>f.Substring(folder.Length+1)).Where(f=>!f.StartsWith(Updater.Work)).OrderBy(f=>f,StringComparer.Ordinal).ToArray();
                             Check(Names(game).SequenceEqual(Names(should)),name+"files: "+string.Join(", ",Names(game)));
                             Check(Names(should).All(f=>File.ReadAllBytes(Path.Combine(game,f)).SequenceEqual(File.ReadAllBytes(Path.Combine(should,f)))),name+"contents");
@@ -325,12 +331,12 @@ namespace Minnow
                         if(cut==1 && Path.DirectorySeparatorChar=='\\')using(var cmd=Start("cmd.exe","/c \"\""+repair+"\"\""))cmd.WaitForExit();
                         else if(cut>0)Check(Updater.Resume(game,gone,1),name+"goes on");
                         Wait();
-                        if(lose.Contains("|"))              // The new version is damaged and a file of the old one is gone. That must not count as done.
+                        if(lose.Contains("/old/") && lose.Contains("|"))              // The new version is damaged and a file of the old one is gone. That must not count as done.
                         {
                             Check(File.Exists(plan) && File.Exists(repair),name+"not forgotten");continue;
                         }
                         Check(!File.Exists(plan) && !File.Exists(repair),name+"finished");
-                        bool back=busy && cut==0 || lose!="" && !lose.Contains("/old/") && !lose.EndsWith("gone") && !lose.EndsWith("mine"); // Everything was put back. A swap that was cut short goes forward instead.
+                        bool back=busy && cut==0 || lose.Contains("/new/") || lose.Contains(Level); // Everything was put back. A swap that was cut short goes forward instead.
                         Is(back?one:two);
                         if(cut>0 && !back)continue;
                         Thread.Sleep(1500);                 // The script starts the program, which must have ended before its folder goes.

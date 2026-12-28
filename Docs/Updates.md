@@ -50,7 +50,7 @@ The first version has to go to everyone as a zip, because older games have no up
 7. A game opened during the swap closes again at once, because it would hold on to files that have to move.
 8. The old version is deleted when the new one has started.
 
-Saves are elsewhere on the PC and are not touched. Files a player added to the game's folder stay, also inside `Minnow_Data`. If the new version needs the place of one, it goes to a folder named `Your files`.
+Saves are elsewhere on the PC and are not touched. Files a player added to the game's folder stay, also inside `Minnow_Data`. If the new version needs the place of one, or a file is only added while the swap runs, it goes to a new folder named `Your files`, `Your files 2` and so on.
 
 **If the power fails during the swap:** the plan is still on the disk, and each step can be seen there as done or not. If the game still starts, it goes on with the swap by itself. If not, open **Repair Minnow.cmd** beside `Minnow.exe`. It is only there while a swap is open.
 
@@ -119,7 +119,9 @@ Nothing here needs a published version except points 5 to 9.
 | `Hash` | same | The fingerprint of a stream, as text |
 | `whole` | same | The fingerprint of each whole file of the new version, taken while it is built. The script compares with it |
 | `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `file`, `was`: length, fingerprint and path of a new and of an old file. `aside`, `in`, `keep`: moves from one place to another, for the old version, the new one and a player's files. `end`: the last line, with the fingerprint of all lines above it, so a damaged plan is refused |
-| `Was`, `Theirs`, `Taken`, `spare` | in `Plan` | Notes a file of the old version, whether a file is the player's, whether the new version needs its place, and the folder it then goes to: `Your files` |
+| `Was`, `Theirs`, `Taken` | in `Plan` | Notes a file of the old version, whether a file is the player's, and whether the new version needs its place |
+| `Get-Rest`, `Save-Rest`, `$spare` | in `Swap` | List the files in a folder without following links, and move those that are in no list to `$spare`: `Your files`, or the first such name that is free |
+| `Stop-Here`, `$why` | in `Swap` | Tells the player that the swap could not finish and keeps the plan. Why it had to be undone, or empty |
 | `Launch`, `Running` | same | Starts the script and waits until `Running` finds its answer in the file `started` |
 | `WriteThrough` | same | Writes a file and waits until it is on the disk itself |
 | `Swapping`, `Held` | same | True while a script is moving this game's files. `TrialMenu` then closes the game |

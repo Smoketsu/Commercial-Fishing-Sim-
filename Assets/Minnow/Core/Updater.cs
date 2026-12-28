@@ -412,8 +412,8 @@ namespace Minnow
         // was: the same for a file of the old version, to tell whether an undo brought it back. It has a dash for a hash inside the game's data.
         // That moves as one folder, so the hash of the version number in it is enough to tell the old folder from the new one.
         // end: the last line, with the hash of all lines above it, so that no damaged plan is ever followed. aside: the old version's. in: the new version's.
-        // keep: a file the player put into one of the game's folders.
-        // If something else lies in its place by then, it goes to "Your files" too.
+        // keep: a file the player put into one of the game's folders,
+        // where the new version leaves its place free. Every other file of the player's is found in "old" at the end and goes to "Your files".
         string Plan(string id)
         {
             const string Old=Work+"/old/",New=Work+"/new/";
@@ -426,8 +426,6 @@ namespace Minnow
                 lines.Add($"file {item.Pieces.Sum(i=>(long)next.Pieces[i].Size)} {whole[item.Path]} {item.Path}");
                 for(int end=item.Path.LastIndexOf('/');end>0;end=item.Path.LastIndexOf('/',end-1))folders.Add(item.Path.Substring(0,end));
             }
-            string spare="Your files";                      // Where the player's files go whose place the new version needs.
-            for(int n=2;Directory.Exists(Path.Combine(folder,spare)) || File.Exists(Path.Combine(folder,spare));n++)spare="Your files "+n;
             bool Theirs(string file)=>!mine.Contains(file); // The player's own.
             bool Taken(string file)                         // The new version has something there, or a file where one of its folders would be.
             {
@@ -450,7 +448,7 @@ namespace Minnow
             {
                 string path=Path.Combine(folder,name);
                 bool single=File.Exists(path) || Directory.Exists(path) && Link(path); // A single file, or a link that is not followed.
-                if(single || Directory.Exists(path))lines.Add($"aside {name}|{(single && Theirs(name)?spare+"/":Old)}{name}");
+                if(single || Directory.Exists(path))lines.Add($"aside {name}|{Old}{name}");
                 if(into.Contains(name))lines.Add($"in {New}{name}|{name}");
                 if(single)Was(name);
                 if(single || !Directory.Exists(path))continue;
@@ -458,7 +456,7 @@ namespace Minnow
                 {
                     string inside=file.Substring(folder.Length).TrimStart('/','\\').Replace('\\','/');
                     Was(inside);
-                    if(Theirs(inside))keep.Add($"keep {Old}{inside}|{(Taken(inside)?spare+"/":"")}{inside}");
+                    if(Theirs(inside) && !Taken(inside))keep.Add($"keep {Old}{inside}|{inside}");
                 }
             }
             lines.AddRange(keep);
@@ -622,6 +620,29 @@ function Test-Files($place,$list,$full)
         if(!$same){throw ""$($file[2]) has changed""}
     }
 }
+function Get-Rest($folder)
+{
+    [IO.Directory]::GetFiles($folder)
+    foreach($inside in [IO.Directory]::GetDirectories($folder)){if([IO.File]::GetAttributes($inside) -band [IO.FileAttributes]::ReparsePoint){$inside}else{Get-Rest $inside}}
+}
+function Save-Rest($place,$list)
+{
+    $names=@($list|ForEach-Object{$_[2]})
+    $spare='Your files' # A new folder each time, so that nothing can be in the way.
+    for($n=2;Test-Any $spare;$n++){$spare=""Your files $n""}
+    foreach($path in @(Get-Rest ""$work/$place""))
+    {
+        $path=$path.Substring(""$work/$place/"".Length).Replace('\','/')
+        if($names -notcontains $path){Move-Soon ""MinnowUpdate/$place/$path"" ""$spare/$path""}
+    }
+}
+function Stop-Here
+{
+    $lock.Dispose()
+    [void](New-Object -ComObject WScript.Shell).Popup(""The update could not finish, because some files are in use or missing. Restart the PC, then open '$repair' in the folder of the game. If that does not help, download the whole game again, into a new folder."",$Patience*10,'Minnow',48)
+    exit
+}
+$why=''
 try
 {
     if(!$again)
@@ -640,11 +661,7 @@ try
         {
             'aside'{if($there -and !(Test-Any $to) -and (!$ins[$from] -or (Test-Any $ins[$from]))){Move-Soon $from $to}}
             'in'{if($there){Move-Soon $from $to}elseif(!$again -or !(Test-Any $to)){throw ""$to is missing""}}
-            'keep'
-            {
-                for($n=1;$there -and (Test-Any $to);$n++){$to=""Your files $n/$($from.Substring('MinnowUpdate/old/'.Length))""}
-                if($there){Move-Soon $from $to}
-            }
+            'keep'{if($there -and !(Test-Any $to)){Move-Soon $from $to}}
         }
     }
     if($script:moves+1 -eq $Cut){exit}
@@ -671,19 +688,15 @@ catch
                     if((Test-Any $from) -or ($asides[$top] -and !(Test-Any $asides[$top]))){continue}
                 }
                 Move-Soon $to $from
-                if($to -like 'Your files*'){Clear-Empty $to.Split('/')[0]}
             }
             Test-Files $root $was $true
         }
         [IO.File]::WriteAllText(""$work/undone"",$why)
     }
-    catch
-    {
-        $lock.Dispose()
-        [void](New-Object -ComObject WScript.Shell).Popup(""The update could not finish, because some files are in use or missing. Restart the PC, then open '$repair' in the folder of the game. If that does not help, download the whole game again, into a new folder."",$Patience*10,'Minnow',48)
-        exit
-    }
+    catch{Stop-Here}
 }
+# Whatever is left over and in no list is the player's, also when it came after the plan was made.
+if([IO.File]::Exists(""$work/plan"")){try{if($why){Save-Rest 'new' $files}else{Save-Rest 'old' $was}}catch{Stop-Here}}
 [IO.File]::Delete(""$work/plan"")
 [IO.File]::Delete(""$root/$repair"")
 $lock.Dispose()
