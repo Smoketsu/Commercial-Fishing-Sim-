@@ -59,7 +59,7 @@ namespace Minnow
             }
             Check(Throws<InvalidDataException>(()=>UpdateList.Open(new byte[0],open)),"an empty answer");
             Check(Throws<InvalidDataException>(()=>UpdateList.Open(good,UpdateKeys().open)),"another key");
-            foreach(string path in new[]{"../x","a/../../x","/x","C:/x","a\\x","a//x","a/.. /x","","x."})
+            foreach(string path in new[]{"../x","a/../../x","/x","C:/x","a\\x","a//x","a/.. /x","","x.","a\nb"})
                 Check(Throws<InvalidDataException>(()=>UpdateList.Open(Signed(path),open)),"path "+path);
         }
 
@@ -171,30 +171,49 @@ namespace Minnow
                     // A file of the player's own copy was damaged, and another is gone.
                     using(var file=File.OpenWrite(Path.Combine(game,"Minnow_Data/level0"))){file.Position=2500000;file.WriteByte(1);file.WriteByte(2);}
                     player=New();player.Look().Wait();
-                    Check(!Directory.Exists(Path.Combine(game,Updater.Work)),"the last update is cleared away");
+                    string work=Path.Combine(game,Updater.Work),old=Path.Combine(work,"old","Minnow_Data","level0");
+                    Check(Directory.GetDirectories(work).Length==0 && !File.Exists(Path.Combine(work,"parts")),"the last update is cleared away");
                     player.Fetch().Wait();
                     Check(player.Now==Updater.Step.Ready && SameBuild(two,fresh),"a damaged copy is mended: "+player.Problem);
                     player.Dispose();
 
-                    // The last swap was cut short: what it had set aside stays until there is a whole new version again.
-                    string work=Path.Combine(game,Updater.Work),aside=Path.Combine(work,"old","Minnow_Data");
-                    void CutShort(string note){WriteBuild(work,("old/Minnow_Data/level0",Noise(9,100)),(note,new byte[0]));}
-                    CutShort("started");
-                    Check(!Updater.Swapping(game),"that script is gone");
+                    // A swap was cut short. The old files may be the only ones, so they stay until it is finished.
+                    WriteBuild(work,("old/Minnow_Data/level0",Noise(9,100)),("plan",new byte[0]));
                     player=New();player.Look().Wait();
-                    Check(player.Now==Updater.Step.Found && Directory.Exists(aside) && !Directory.Exists(fresh),"the old files are kept");
-                    CutShort("stuck");player=New();player.Look().Wait();
-                    Check(player.Now==Updater.Step.Failed && player.Problem.Contains("not all") && Directory.Exists(aside),"kept when not all was put back");
+                    Check(player.Now==Updater.Step.Failed && player.Problem.Contains(Updater.Repair),"told how to finish the swap");
                     player.Fetch().Wait();
-                    Check(player.Now==Updater.Step.Ready && !Directory.Exists(aside),"gone once the new version is whole: "+player.Problem);
-                    // A script that holds the lock is swapping. Its folder is not to be touched.
-                    player.Dispose();CutShort("started");
-                    using(new FileStream(Path.Combine(work,"lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
+                    Check(player.Now==Updater.Step.Failed && File.Exists(old),"kept while a swap is open");
+                    File.Delete(Path.Combine(work,"plan"));
+                    using(new FileStream(Path.Combine(work,"swap"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
                     {
                         Check(Updater.Swapping(game),"swapping");
-                        player=New();player.Look().Wait();Check(Directory.Exists(aside) && Directory.Exists(fresh),"nothing goes during a swap");
+                        player=New();player.Look().Wait();player.Fetch().Wait();
+                        Check(player.Now==Updater.Step.Failed && File.Exists(old),"nothing goes while the script runs");
                     }
-                    CutShort("done");player=New();player.Look().Wait();Check(!Directory.Exists(work),"all is cleared after a good swap");
+                    player=New();player.Look().Wait();
+                    Check(!Updater.Swapping(game) && player.Now==Updater.Step.Found && !File.Exists(old),"cleared once the swap is over");
+
+                    // Somebody else's folder with the same name is left alone.
+                    Directory.Delete(work,true);WriteBuild(work,("old/mine",new byte[1]));
+                    player=New();player.Look().Wait();player.Fetch().Wait();
+                    Check(player.Now==Updater.Step.Failed && player.Problem.Contains("did not make") && File.Exists(Path.Combine(work,"old","mine")),"a folder of the player's own");
+                    Directory.Delete(work,true);
+
+                    // The new version was changed on the disk while it waited for the restart.
+                    foreach(string touched in new[]{"Minnow_Data/level0","Minnow_Data/extra"})
+                    {
+                        player=New();player.Look().Wait();player.Fetch().Wait();Check(player.Now==Updater.Step.Ready,"ready: "+player.Problem);
+                        File.AppendAllText(Path.Combine(fresh,touched),"x");
+                        player.Install(0).Wait();Check(player.Now==Updater.Step.Failed && player.Problem.Contains("changed"),"changed: "+touched);
+                        player.Dispose();
+                    }
+
+                    // A private key never gets into a version.
+                    WriteBuild(two,("Minnow_Data/key.txt",System.Text.Encoding.UTF8.GetBytes(secret)));
+                    Check(Throws<InvalidOperationException>(()=>UpdateList.Make(two,3,"",null,Path.Combine(root,"no"))),"a key in the build");
+                    File.Delete(Path.Combine(two,"Minnow_Data","key.txt"));
+                    Check(Throws<InvalidOperationException>(()=>UpdateList.Make(two,3,secret,null,Path.Combine(root,"no"))),"a key in the notes");
+                    Check(Throws<InvalidOperationException>(()=>Updater.Stamp(two,3,secret)),"a key in the stamp");
 
                     // The pack on the server is not what was signed.
                     string pack=Path.Combine(web.Folder,"v2","Minnow-2.pack");
@@ -205,56 +224,89 @@ namespace Minnow
                     player.Fetch().Wait();Check(player.Now==Updater.Step.Ready && SameBuild(two,fresh),"trying again works");
                     player.Dispose();
 
-                    // The list of the player's version was never published, so everything is fetched.
-                    Directory.Delete(Path.Combine(web.Folder,"v1"),true);
-                    player=New();player.Look().Wait();
-                    Check(player.Now==Updater.Step.Found && player.Download>4000000,"everything: "+player.Download);
+                    // The list of the player's version is damaged, or was never published. So everything is fetched.
+                    string own=Path.Combine(web.Folder,"v1",UpdateList.Name);
+                    foreach(bool there in new[]{true,false})
+                    {
+                        if(there)File.WriteAllBytes(own,Noise(10,1000));else File.Delete(own);
+                        player=New();player.Look().Wait();
+                        Check(player.Now==Updater.Step.Found && player.Download>4000000,"everything: "+player.Download);
+                    }
+                    File.WriteAllBytes(Path.Combine(web.Folder,"v2",UpdateList.Name),new byte[(64<<20)+1]);
+                    Check(Throws<InvalidDataException>(()=>Updater.Newest(web.Site)),"a list without end");
                 }
             }
             finally{try{Directory.Delete(root,true);}catch(Exception){}}
         }
 
-        // The swap itself, with a real script and a small Windows program in place of the game. Only Windows can do it.
+        // The swap itself, with the real script and a small Windows program in place of the game. Needs the PowerShell of Windows.
+        // It is also stopped before every single move, as a power cut would, and must then finish from there.
         static void UpdateSwap()
         {
-            if(Path.DirectorySeparatorChar!='\\')return;
+            if(!File.Exists(Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe")))return;
             string root=Path.Combine(Path.GetTempPath(),"Minnow [test] é "+Guid.NewGuid().ToString("N")); // Awkward on purpose.
-            byte[] program=File.ReadAllBytes(Path.Combine(Environment.SystemDirectory,"hostname.exe")); // Ends at once.
+            string small=Path.Combine(Environment.SystemDirectory,"hostname.exe"); // Ends at once.
+            byte[] program=File.ReadAllBytes(small);
             var (secret,open)=UpdateKeys();
-            string two=Path.Combine(root,"two"),game=Path.Combine(root,"game"),work=Path.Combine(game,Updater.Work);
+            string one=Path.Combine(root,"one"),two=Path.Combine(root,"two");
+            System.Diagnostics.Process Start(string file,string words="")=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file,words){UseShellExecute=false,CreateNoWindow=true});
             try
             {
-                foreach(bool busy in new[]{true,false})     // busy: another window has a file open the whole time.
+                WriteBuild(one,("Minnow.exe",program),("Minnow_Data/level0",Noise(1,50000)),("Minnow_Data/gone",Noise(2,10)),("Dropped.dll",Noise(3,10)));
+                WriteBuild(two,("Minnow.exe",program),("Minnow_Data/level0",Noise(4,50000)),("Added/x",Noise(5,10)));
+                using(var web=new Releases(Path.Combine(root,"web")))
                 {
-                    WriteBuild(game,("Minnow.exe",program),("Minnow_Data/level0",Noise(1,50000)),("Minnow_Data/gone",Noise(2,10)),("Mine.txt",Noise(3,10)));
-                    WriteBuild(two,("Minnow.exe",program),("Minnow_Data/level0",Noise(4,50000)),("Added/x",Noise(5,10)));
-                    using(var web=new Releases(Path.Combine(root,"web")))
+                    foreach(int number in new[]{1,2})
                     {
-                        string folder=Path.Combine(web.Folder,"v2");
-                        File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(folder).FullName,UpdateList.Name),UpdateList.Make(two,2,"",null,folder).Sign(secret));
-                        web.Latest="v2";
+                        string folder=Path.Combine(web.Folder,"v"+number);
+                        File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(folder).FullName,UpdateList.Name),UpdateList.Make(number==1?one:two,number,"",null,folder).Sign(secret));
+                    }
+                    web.Latest="v2";
+                    int gone;                               // Stands for the game that has just quit.
+                    using(var ended=Start(small)){gone=ended.Id;ended.WaitForExit();}
+
+                    // busy: another window has a file open. The swap makes 7 moves. When busy the 5th fails, and moves 6 to 9 put everything back.
+                    // cut: the move before which the power fails, or 0.
+                    foreach(var (busy,cut) in new[]{(false,0),(true,0)}.Concat(Enumerable.Range(1,7).Select(i=>(false,i))).Concat(Enumerable.Range(6,4).Select(i=>(true,i))))
+                    {
+                        string game=Path.Combine(root,"game"+busy+cut),work=Path.Combine(game,Updater.Work),name=$"busy {busy}, cut {cut}: ";
+                        string repair=Path.Combine(game,Updater.Repair),plan=Path.Combine(work,"plan");
+                        var own=new (string,byte[])[]{("Mine.txt",Noise(6,10)),("Minnow_Data/Mods/mine",Noise(7,10))}; // The player's own files.
+                        void Wait(){for(int wait=0;Updater.Swapping(game);wait++){Check(wait<300,name+"the swap took over 30 s");Thread.Sleep(100);}}
+                        void Is(string build)               // The game is this build and the player's own files, and nothing else.
+                        {
+                            string should=Path.Combine(root,"should"+busy+cut);
+                            foreach(string file in Directory.GetFiles(build,"*",SearchOption.AllDirectories))WriteBuild(should,(file.Substring(build.Length+1),File.ReadAllBytes(file)));
+                            WriteBuild(should,own);
+                            string[] Names(string folder)=>Directory.GetFiles(folder,"*",SearchOption.AllDirectories).Select(f=>f.Substring(folder.Length+1)).Where(f=>!f.StartsWith(Updater.Work)).OrderBy(f=>f,StringComparer.Ordinal).ToArray();
+                            Check(Names(game).SequenceEqual(Names(should)),name+"files: "+string.Join(", ",Names(game)));
+                            Check(Names(should).All(f=>File.ReadAllBytes(Path.Combine(game,f)).SequenceEqual(File.ReadAllBytes(Path.Combine(should,f)))),name+"contents");
+                        }
+                        foreach(string file in Directory.GetFiles(one,"*",SearchOption.AllDirectories))WriteBuild(game,(file.Substring(one.Length+1),File.ReadAllBytes(file)));
+                        WriteBuild(game,own);
                         var player=new Updater(web.Site,game,1,open,_=>{});
-                        player.Look().Wait();player.Fetch().Wait();Check(player.Now==Updater.Step.Ready,"ready: "+player.Problem);
-                        var gone=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"hostname.exe")){UseShellExecute=false,CreateNoWindow=true});
-                        int number=gone.Id;gone.WaitForExit(); // Stands for the game that has just quit.
+                        player.Look().Wait();player.Fetch().Wait();Check(player.Now==Updater.Step.Ready,name+"ready: "+player.Problem);
                         using(var held=busy?File.OpenRead(Path.Combine(game,"Minnow_Data/level0")):null)
                         {
-                            player.Install(number,2).Wait();Check(player.Now==Updater.Step.Leaving,"the script runs: "+player.Problem);
-                            Check(!busy || Updater.Swapping(game),"a game opened now would quit");
-                            string sign=busy?Path.Combine(work,"undone"):Path.Combine(game,"Minnow_Data","level0");
-                            bool Over()=>busy?File.Exists(sign):File.Exists(sign) && File.ReadAllBytes(sign).SequenceEqual(Noise(4,50000));
-                            for(int wait=0;!Over();wait++){Check(wait<300,"the swap took over 30 s");Thread.Sleep(100);}
+                            player.Install(gone,2,cut).Wait();Check(player.Now==Updater.Step.Leaving,name+"the script runs: "+player.Problem);
+                            Check(!busy || cut>0 || Updater.Swapping(game),name+"a game opened now would quit");
+                            Wait();
                         }
-                        Check(File.Exists(Path.Combine(game,"Mine.txt")),"the player's own file");
-                        Check(File.Exists(Path.Combine(game,"Minnow_Data","gone"))==busy && Directory.Exists(Path.Combine(game,"Added"))!=busy,busy?"everything is put back":"the new version is in place");
-                        Check(File.ReadAllBytes(Path.Combine(game,"Minnow_Data","level0")).SequenceEqual(Noise(busy?1:4,50000)),"the right version");
+                        player.Dispose();
+                        Check(File.Exists(plan)==(cut>0) && File.Exists(repair)==(cut>0),name+"the repair file is there only while it is needed");
+                        if(cut==1 && Path.DirectorySeparatorChar=='\\')using(var cmd=Start("cmd.exe","/c \"\""+repair+"\"\""))cmd.WaitForExit();
+                        else if(cut>0)Check(Updater.Resume(game,gone),name+"goes on");
+                        Wait();
+                        Check(!File.Exists(plan) && !File.Exists(repair),name+"finished");
+                        bool back=busy && cut==0;           // Everything was put back. A swap that was cut short goes forward instead.
+                        Is(back?one:two);
+                        if(cut>0)continue;
                         Thread.Sleep(1500);                 // The script starts the program, which must have ended before its folder goes.
-                        player=new Updater(web.Site,game,busy?1:2,open,_=>{});player.Look().Wait();
-                        Check(player.Now==(busy?Updater.Step.Failed:Updater.Step.None),"what the player hears next: "+player.Now);
-                        if(busy){player.Fetch().Wait();Check(player.Now==Updater.Step.Ready,"trying again: "+player.Problem);player.Dispose();}
+                        player=new Updater(web.Site,game,back?1:2,open,_=>{});player.Look().Wait();
+                        Check(player.Now==(back?Updater.Step.Failed:Updater.Step.None),name+"what the player hears next: "+player.Now);
+                        Check(!Directory.Exists(Path.Combine(work,"old")),name+"the old version goes once the game has started");
+                        if(back){player.Fetch().Wait();Check(player.Now==Updater.Step.Ready,"trying again: "+player.Problem);player.Dispose();}
                     }
-                    Directory.Delete(Path.Combine(root,"web"),true);
-                    if(busy)Thread.Sleep(500);
                 }
             }
             finally{try{Directory.Delete(root,true);}catch(Exception){}}

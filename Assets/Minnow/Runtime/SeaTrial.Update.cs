@@ -43,8 +43,10 @@ namespace Minnow
                     head=$"PREPARING VERSION {updater.NewVersion}";other="CANCEL";moving=true;about="You can play meanwhile.";break;
                 case Updater.Step.Failed:
                     head="THE UPDATE FAILED";about=updater.Problem;main="TRY AGAIN";other="OPEN WEBSITE";break;
-                default:                                    // Ready, Starting and Leaving.
-                    head=$"VERSION {updater.NewVersion} IS READY";main=updateStep==Updater.Step.Ready?"RESTART TO UPDATE":"RESTARTING...";break;
+                case Updater.Step.Ready:
+                    head=$"VERSION {updater.NewVersion} IS READY";main="RESTART TO UPDATE";break;
+                default:                                    // Starting and Leaving. The new version is read through once more first.
+                    head="CHECKING THE NEW VERSION";main="RESTARTING...";moving=true;break;
             }
             float words=about==""?0:Mathf.Min(150,MenuLook.SayHeight(about,404,16)+10); // Height of the words, so long notes cannot reach the title.
             float high=62+words+(moving?22:0)+50;

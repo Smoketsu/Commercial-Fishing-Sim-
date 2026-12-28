@@ -19,8 +19,12 @@ namespace Minnow
         void Start()
         {
             Debug.Log($"First scene up after {Time.realtimeSinceStartup:F1} s"); // Tells a slow first scene from a slow game scene.
-            // An update is moving this game's files. Its script opens the game when it is done.
-            if(!Application.isEditor && Updater.Swapping(System.IO.Path.GetDirectoryName(Application.dataPath))){picked=loading=true;Application.Quit();return;}
+            if(!Application.isEditor)
+            {
+                // An update is moving this game's files, or a power cut stopped one that now goes on. Its script opens the game when it is done.
+                string folder=System.IO.Path.GetDirectoryName(Application.dataPath); // Where Minnow.exe is.
+                if(Updater.Swapping(folder) || Updater.Resume(folder,System.Diagnostics.Process.GetCurrentProcess().Id)){picked=loading=true;Application.Quit();return;}
+            }
             // "-trial 3" or "-trial Blue Heron" skips the menu, for scripted launchers and tests.
             var args=System.Environment.GetCommandLineArgs();
             int at=System.Array.IndexOf(args,"-trial");

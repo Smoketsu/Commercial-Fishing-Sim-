@@ -26,7 +26,7 @@ Unlike **Build all trials in one player (Windows)**, it leaves out Unity's devel
 
 Unity can still log "you need to link your Unity project" in a linked project. It also says that when nobody is signed in to the editor, which is usual in an unattended build. To be sure, start the build and check that **Host online** shows a join code.
 
-For a build that goes to players, add `-nbVersion <number>`. It then updates itself, and its data is not packed. See [Updates](Updates.md).
+For a build that goes to players, add `-nbVersion <number>`. It then updates itself, its data is not packed, and it is written to `Build/Version-<number>`, which is emptied first. See [Updates](Updates.md).
 
 **Minnow → Build release with every trial (Windows)** does the same from an open project. It asks for the `Full` folder if the ship was never imported, and it uses the pot scene already in the project.
 
@@ -52,7 +52,7 @@ Two editor test benches are not in either build: **Longline → Generate underwa
 | `Pots()` | `AllTrialsBuilder.cs` | Finds the newest crab pot scene, used when no deck file is given. |
 | `Trials` | `AllTrialsBuilder.cs` | Title, description and scene of each menu entry. An empty scene means the newest Northbound pot scene. |
 | `found` | `AllTrialsBuilder.cs` | The entries whose scene exists. |
-| `folder` | `AllTrialsBuilder.cs` | Where the player is written, `Build/Release` or `Build/AllTrials`. |
+| `folder` | `AllTrialsBuilder.cs` | Where the player is written: `Build/Release`, `Build/AllTrials`, or `Build/Version-<number>` with `-nbVersion`. |
 | `-nbFull`, `full` | `AllTrialsBuilder.cs` | Folder with the Northbound's model and textures. Left out, the last imported copy is used. |
 | `-nbDeck`, `deck` | `AllTrialsBuilder.cs` | Deck file for the crab pot trial. Left out, the pot scene already in the project is used. |
 | `Application.cloudProjectId` | Unity | ID of the linked Unity Cloud project, empty when there is none. Never put it on GitHub. |

@@ -108,16 +108,15 @@ namespace Minnow.Editor
         {
             var menu=MakeMenu(release,pots);
             if(menu==null)return;
-            string folder=release?"Build/Release":"Build/AllTrials"; // inside the Unity project
+            string folder=version>0?UpdateBuilder.BuildFolder(version):release?"Build/Release":"Build/AllTrials"; // inside the Unity project
+            if(version>0)FileUtil.DeleteFileOrDirectory(folder); // Whatever is left there from an earlier try would be sent to every player.
             System.IO.Directory.CreateDirectory(folder);
-            string data=folder+"/Minnow_Data";
-            if(version>0)FileUtil.DeleteFileOrDirectory(data);   // Files a packed build left there would be sent to every player.
             // A numbered build stays unpacked. In packed data one change shifts all that comes after it, so updates would be several times larger.
             var report=BuildPipeline.BuildPlayer(new[]{Menu}.Concat(menu.scenes).ToArray(),folder+"/Minnow.exe",
                 BuildTarget.StandaloneWindows64,!release?BuildOptions.Development:version>0?BuildOptions.None:BuildOptions.CompressWithLz4HC);
             if(report.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
                 throw new System.InvalidOperationException("All trials build failed. Inspect the Console.");
-            if(version>0)Updater.Stamp(data,version,UpdateBuilder.PublicKey());else Updater.Unstamp(data);
+            if(version>0)Updater.Stamp(folder+"/Minnow_Data",version,UpdateBuilder.PublicKey());
             Debug.Log((release?"Release":"All trials")+" built: "+string.Join(", ",menu.titles));
         }
 

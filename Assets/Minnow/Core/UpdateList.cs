@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Security.Cryptography;
 
 namespace Minnow
@@ -46,6 +47,9 @@ namespace Minnow
             int real=rsa.ExportParameters(false).Modulus.Length*8; // Counted in the key itself, not what the class says.
             return real>=bits?rsa:throw new CryptographicException($"The key has {real} bits and needs {bits}");
         }
+
+        /// <summary>Whether a text holds a private key, in the form NewKey gives or the usual text form.</summary>
+        public static bool IsSecret(string text)=>text.Contains("<RSAKeyValue>") && text.Contains("<D>") || text.Contains("-----BEGIN") && text.Contains("PRIVATE KEY-----");
 
         /// <summary>The list as a signed file. key: the private key, as RSA XML.</summary>
         public byte[] Sign(string key)
@@ -109,7 +113,7 @@ namespace Minnow
         {
             // Windows drops spaces and dots at the end of a name, so "x." and "x" would be the same file there.
             foreach(string part in path.Split('/'))
-                if(part.Trim()=="" || part.EndsWith(".") || part.EndsWith(" ") || part.IndexOfAny(new[]{'\\',':','*','?','"','<','>','|'})>=0)
+                if(part.Trim()=="" || part.EndsWith(".") || part.EndsWith(" ") || part.Any(c=>c<' ') || part.IndexOfAny(new[]{'\\',':','*','?','"','<','>','|'})>=0)
                     throw new InvalidDataException("The update list has a wrong path: "+path);
             return path;
         }
@@ -158,6 +162,7 @@ namespace Minnow
         public static UpdateList Make(string build,int version,string notes,UpdateList before,string folder,long most=1900000000)
         {
             if(before!=null && before.Version>=version)throw new InvalidOperationException($"Version {before.Version} is already published. The next number must be higher than that.");
+            if(IsSecret(notes??""))throw new InvalidOperationException("There is a private key in the notes");
             var list=new UpdateList{Version=version,Notes=notes??""};
             var known=new Dictionary<string,int>();         // Hash of every piece so far, and its number.
             if(before!=null)
@@ -175,6 +180,8 @@ namespace Minnow
                 string name=path.Substring(build.Length).TrimStart('/','\\').Replace('\\','/'),top=name.Split('/')[0];
                 // Unity puts notes for the developer beside the game, in folders with these words in their names.
                 if(top.Contains("DontShip") || top.Contains("DoNotShip") || top==Updater.Work)continue;
+                // Only small files, because the game's own libraries name the parts of a key as well.
+                if(new FileInfo(path).Length<1<<16 && IsSecret(File.ReadAllText(path)))throw new InvalidOperationException("There is a private key in the build: "+name);
                 paths.Add(Safe(name));
             }
             paths.Sort(StringComparer.Ordinal);             // The same order every time, so pieces that belong together lie together.
