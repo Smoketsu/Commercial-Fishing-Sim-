@@ -108,7 +108,7 @@ The model is the game's bluefin at 60 cm, a close relative of nearly the same sh
 | `PoleWire` | A damaged packet is refused |
 | `TutorialPoles` | One player finishes the tutorial, however long they wait. Hanging the pole up too soon leads back, and the lesson waits for a fish in the air |
 | `CareerNoio` | A company with the bay open plays until it has cleared a skipjack contract there |
-| `SoloUnstuck` | The deckhand gets on with a crate in its arms and no power, with a crate beside the ladder, and with a fish on the deck above it |
+| `SoloUnstuck` | The deckhand gets on with a crate in its arms and no power, with a crate at the foot of a ladder, on its way up and down, and with a fish on the deck above it |
 | `SoloPoles` | One player with the deckhand fills the tank, fishes and books the catch. The deckhand comes up from the hold to throw bait at each new school |
 
 `dotnet run -c Release --project Tools/Checks -- only Pole` runs those that start with that word.
