@@ -15,6 +15,7 @@ A fourth gear on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch, at Bell Ba
 | Fit the dredge. R changes ring net, trawl, shrimp net, dredge and back, and leaves out what has no ground in this water | Winch controls at the stern | R |
 | Go to the bed. The panel at the top right shows distance and bearing to the nearest one with scallops left | Wheel | W and S, A and D |
 | Drop the dredge and tow it slowly across the bed | Winch controls, then wheel | E |
+| Watch what goes in. The panel says "Scallops in the dredge" with a count and "+2" when two more came in, or "Only rock in the dredge". Scallops rattle and make the wire whip, rock only knocks | Anywhere aboard | |
 | Slow down below 3 knots and haul. For the last 4 seconds the dredge hangs over the stern and swings, so stay clear | Winch controls | E |
 | Tip it out | Forward end of the dredge | E |
 | Push the pile to starboard. Rock goes out of the port in the bulwark, scallops drop through the bars of the hatch | Stern deck | Pusher: hold the left mouse button and walk |
@@ -114,7 +115,8 @@ The rest:
 | --- | --- | --- |
 | `Job.FitDredge` | HeronWatch.cs | Fits the dredge. At the end of the list, because the number goes over the network |
 | `layout` = 150 | HeronShip.cs | Version of the deck packet: 3 bytes more for the dredge, and the shucking table |
-| `Some(t)` | HeronShip.cs | Words for what is in the net or the dredge |
+| `Some(t)` | HeronShip.cs | Words for what is in the net |
+| `Catch(p, gained)` | HeronShip.cs | The panel's line on what is in the dredge, from the tow until the last scallop has slid out. `p`: the ship as this screen sees it. `gained`: scallops that came in just now, 0 for none. Null when there is nothing to tell |
 | `Population.WithScallops` | Grounds.cs | Stocks the beds, on trips of the Blue Heron only. Scallops stay where they lie and nothing frightens them |
 | `ScallopGrams` = 35 | NetHaul.cs | Weight of one meat, which is all that goes in the box |
 | 13 cm | FishMark.cs | Usual width of a shell. Each has its own size, see [Fish size](Fish-Size.md) |
@@ -130,12 +132,21 @@ What the screen shows, in [ScallopView.cs](../Assets/Minnow/Runtime/Heron/Scallo
 | `ajar`, `open`, `hinge` | 14°, 112° | How far the upper shell stands open once cut and once flicked, and the point it turns about |
 | `eye`, `parked`, `rest` | .95 m | From the middle of the dredge to its lifting ring, where it hangs behind the transom, and where it lies on deck |
 | `add`, `free`, `hurt`, `circle` | | Copies a model into the scene, colours of a hand and a cut hand, and the shape of its ring |
-| `dredge`, `load`, `drawn` | | The dredge, the catch between its rings, which sinks as it empties, and whether it was drawn in the last frame |
+| `dredge`, `load`, `drawn` | | The dredge, the rock between its rings, which sinks as it empties, and whether it was drawn in the last frame |
+| `kept`, `full` | 12 | The scallops drawn between its rings: as many as are really in it, up to `HeronTrawl.Shown`. `full` is how high the catch stands, .35 to 1 |
+| `Skin(u, v)` | | The top of the bag, to lay those scallops on. `u`: −1 to 1 across. `v`: 0 at the mouth to 1 at the tail |
+| `Shake(t)`, `shook`, `jolt`, `steady` | .5 m, .2 m, 5 /s | How far the end of the wire shakes: when something last went in, how far that shakes it for scallops and for rock, and how fast it comes to rest. It hums .12 m wide on a boulder. Trial |
+| `hadKeep`, `hadRock` | | Most scallops and rubble so far on this tow, so that each shakes the wire once |
+| `Aloft(left, sway)` | 2.4 m, 1 m | Where the dredge hangs on its way aboard: its highest point, and where the winch lets go. `left`: seconds to the end of the haul |
+| `lay`, `landed`, `high`, `drop` | | It lay on deck in the last frame, when it was let go, from what height, and the height of the fall that `NetBall.Drop` describes, which is made larger and slower for the dredge |
+| `Roll(slot, one, moved)`, `rolled`, `round`, `low` | .07 m, .058 m | Turns a rock as it slides over the deck. `slot`: its place in the pile. `one`: its model. `moved`: its way in this frame. The others: how each has rolled, a rock's radius, and the height of its middle. Each screen rolls its own, because it changes nothing in the game |
 | `table`, `shells`, `tops`, `meats`, `lid`, `knives`, `rings` | 4 and 6 | Everything on the table: four shells with their upper halves, meats and how far each is open now, and a knife and a ring for each crew slot |
 | `Piece`, `Meat`, `Over` | | One loose piece on deck, one meat on a bench, and the way of a piece that goes over the side |
 | `Dredge(w, t)`, `Show(w, me, near)` | | One frame of the dredge, and of the table. `me`: your crew slot. `near`: share of the way to a new place in this frame |
 | `kinds` | | In TrawlView.cs: what each model on deck shows now. For rubble its look is added, times 256 |
-| `heardFast`, `heardBroke`, `heardOver`, `heardShells` | | In SeaTrial.Heron.cs: the same of the last frame, so each sound plays once |
+| `heardFast`, `heardBroke`, `heardOver`, `heardShells`, `heardKeep`, `heardRock`, `heardPile`, `heardDredge` | | In SeaTrial.Heron.cs: the same of the last frame, or for `heardKeep` and `heardRock` the most so far on this tow, so each sound plays once |
+| `gained`, `gainEnd` | 3 s | In SeaTrial.Heron.cs: scallops that came in just now, and until when the panel shows them |
+| `DredgeWater`, `DredgeDrops`, `breaks`, `force` | 70 drops, 3.7 s | In SeaTrial.Heron.cs: white water where the dredge comes up and water running out of its rings, most drops at once, when it breaks the surface before the end of the haul, and how strong the white water is, 0 to 1. Trial |
 
 The models are `ScallopDredge`, `Scallop`, `DeckRock` and `FreeingPort`, made by [Tools/Quay](../Tools/Quay/README.md). Crab, boot, underpants, beer can and knife are models the game had. The picture on the job slip is `MenuFish-Scallop.png`.
 
@@ -156,10 +167,10 @@ dotnet run -c Release --project Tools/Checks -- only SoloScallop
 - `ScallopBeds`: depth, open water and distance of every bed, and that the scallops and boulders stay put.
 - `ScallopTow`: one slow tow over each bed, too fast, and gear that must not catch them.
 - `ScallopBoulder`: slacking off, pulling on until it breaks, and the pull on a boat with real hull forces.
-- `ScallopDeck`: the swing, who it hits, rock out of the port, scallops down the hatch, and a full deck.
+- `ScallopDeck`: the panel's line on the catch, the swing, who it hits, rock out of the port, scallops down the hatch, and a full deck.
 - `ScallopLeftRock`: dredges of rock that nobody clears, then a trawl and a shrimp net on top. Never more than 60 pieces, and every packet can be read.
 - `ScallopShucking`: a clean shell, a cut glove, torn and lost meat, two people at one table, and damaged packets.
 - `ScallopTrip`: a whole trip from the winch to the hold and its value, in both regions.
 - `SoloScallop`: the deckhand does all of it for one player.
 
-In Unity, still to look at: the dredge coming aboard, whether the knife sits under the crosshair, whether a slow slide with a normal mouse feels right, and rock against the port.
+In Unity, still to look at: the dredge coming aboard with water running out of it, the shaking wire from the helm, whether the knife sits under the crosshair, whether a slow slide with a normal mouse feels right, and rock against the port.

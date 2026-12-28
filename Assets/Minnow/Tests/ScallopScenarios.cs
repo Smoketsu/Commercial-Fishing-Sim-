@@ -163,6 +163,18 @@ namespace Minnow
             }
             var t=Dredging();TowBed(t,0,0,1.2f);var trawl=t.Ship.Trawl;t.Stand(2,2.6f,5);
             Check(Haul(t,.5f)<.2f && trawl.Landed,"it comes in quietly on a calm day");
+            // One line says whether there are scallops in it: on the way down not yet, then through the tow, the haul and on deck, and only rock as only rock.
+            {
+                string Line(HeronTrip x,int gained=0)=>ShipGuide.Catch(Seen(x),gained); // As a guest reads it.
+                var one=Dredging();var full=one.Ship.Trawl;
+                Check(Line(one)=="Nothing in the dredge yet",Line(one));
+                TowBed(one,0,28,1.2f);Check(full.Keep==0 && full.Bag>0 && Line(one)=="Only rock in the dredge",$"{full.Keep}: {Line(one)}");
+                TowBed(one,0,0,1.2f);string words="Scallops in the dredge   "+full.Keep;
+                Check(full.Keep>0 && Line(one)==words && Line(one,2)==words+"   +2",Line(one,2));
+                one.Stand(2,2.6f,5);int told=0;Haul(one,0,()=>told+=Line(one)==words?1:0);
+                Check(told==720 && full.Landed,"the line stays while it is hauled and on deck, "+told);
+                one.Stand(1,HeronTrawl.Knot.X,HeronTrawl.Knot.Y);one.Must(1,Chore.Untie);one.Run(300);Check(Line(one)==null,"and goes with the catch");
+            }
             // In a swell it knocks over whoever stands beside its path. Clear of it, nobody falls.
             foreach(bool close in new[]{false,true})
             {

@@ -296,7 +296,7 @@ namespace Minnow
                     }
                 }
             }
-            SkiSpray();JunkBoil();PoleWater();
+            SkiSpray();JunkBoil();PoleWater();DredgeWater();
             effectCount=spray.Flush()+soles.Flush();
         }
 

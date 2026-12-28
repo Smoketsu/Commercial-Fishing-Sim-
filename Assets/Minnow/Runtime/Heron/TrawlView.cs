@@ -140,7 +140,7 @@ namespace Minnow.Heron
             Vector3 Afloat(Vector3 p){p.y=(sea!=null?sea(p):0)-(t.Shrimping || t.Dredging?t.Deep:0);return p;} // The shrimp net and the dredge sink out of sight.
             var middle=Afloat(mouth);
             astern.position=middle;astern.rotation=Quaternion.LookRotation(middle-Afloat(mouth-pull.normalized*tail)); // It lies on the swell.
-            if(t.Dredging){Stretch(warps[0],new Vector3(HeronTrawl.Knot.X,3.6f,.1f),root.InverseTransformPoint(middle),.016f);return;} // From the block in the gantry.
+            if(t.Dredging){Stretch(warps[0],new Vector3(HeronTrawl.Knot.X,3.6f,.1f),root.InverseTransformPoint(middle)+scallops.Shake(t),.016f);return;} // From the block in the gantry. It shakes when something goes in.
             for(int n=0;n<2;n++)
                 Stretch(warps[n],new Vector3(n==0?-.5f:.5f,.85f,.05f),
                     root.InverseTransformPoint(astern.TransformPoint((n==0?-1:1)*HeronTrawl.HalfMouth,0,0)),.018f);
@@ -290,7 +290,9 @@ namespace Minnow.Heron
                 var to=Vector3.Lerp(one.localPosition,at,a);
                 bool drops=age<1;            // Its slide along the deck is smoothed, but not its fall, which starts from its place on deck again in each frame.
                 if(drops)to.y=at.y;
+                var moved=placed[f.Slot] && a<1?to-one.localPosition:Vector3.zero; // Its way in this frame.
                 one.localPosition=to;one.localRotation=drops?way:Quaternion.Slerp(one.localRotation,way,a);one.localScale=Vector3.one*size;
+                if(f.Kind==Rubble.Kind && Rubble.Look(f.Mark)==RubbleLook.Rock)scallops.Roll(f.Slot,one,moved);
                 if(f.Fall==0){Tumble(one,f.Slot,age);Note(one,f.Kind,f.Mark);}
                 one.gameObject.SetActive(true);seen.Add(f.Slot);
             }

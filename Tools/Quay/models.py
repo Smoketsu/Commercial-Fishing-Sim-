@@ -4488,17 +4488,14 @@ def ScallopDredge():
     for x in (-.45, .45):                                    # hooks for the lifting wire
         shackle(worn, [(x, .24, -.88), (x, .31, -.9), (x, .33, -.87), (x, .3, -.84)], .01)
 
-    def load(x0, y0, z0):                                    # what it caught, seen between the rings
+    def load(x0, y0, z0):                                    # the rock it caught, seen between the rings. ScallopView adds a shell for each real scallop
         dice = random.Random(12)
-        dull, shell = rockface(), ribs(0x7e4a3a, 0xc9a58c, "far shell")
+        dull = rockface()
         for row in range(8):
             for col in range(9):
                 u, v = -.86 + col * .215 + dice.uniform(-.05, .05), .06 + row * .118 + dice.uniform(-.03, .03)
                 x, y, z = skin(u, v)
-                if dice.random() < .6:
-                    stone(dull, (x0 + x, y0 + max(.07, y - .1), z0 + z), dice.uniform(.07, .12), dice.randrange(99))
-                else:
-                    turned(shell, (x0 + x, y0 + max(.06, y - .075), z0 + z), [(.068, 0), (.055, .014), (.028, .023), (0, .025)], 12)
+                stone(dull, (x0 + x, y0 + max(.07, y - .1), z0 + z), dice.uniform(.07, .12), dice.randrange(99))
         for k in range(22):                                  # and in the mouth
             stone(dull, (x0 + dice.uniform(-.66, .66), y0 + dice.uniform(.1, .24), z0 + dice.uniform(-.02, .12)), dice.uniform(.06, .1), dice.randrange(99))
         box(dull, x0, y0 + .12, z0 - .42, 1.3, .2, .8, .05)

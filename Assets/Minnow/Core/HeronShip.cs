@@ -414,14 +414,14 @@ namespace Minnow
             {
                 string what=w.NetPhase==1?"Shooting":"Hauling";
                 return !w.Power?what+" stopped   No power":Math.Abs(w.Knots)>=3.5f?what+" stopped   Slow down":
-                    $"{what}   {w.NetTime:F0} s"+(w.NetPhase!=3?"":t.Dredging?(w.NetTime<HeronTrawl.Hang && t.Bag>0?"   Mind the dredge":"   "+Some(t)):$"   {p.InRing} {(t.Shrimping?"scoops":"fish")}");
+                    $"{what}   {w.NetTime:F0} s"+(w.NetPhase!=3?"":t.Dredging?(w.NetTime<HeronTrawl.Hang && t.Bag>0?"   Mind the dredge":""):$"   {p.InRing} {(t.Shrimping?"scoops":"fish")}");
             }
             string some=Some(t); // What is in the net.
             const string clear="   Clear the deck first"; // What lies there takes the room of the next haul.
-            if(t.Landed)return t.Dredging?t.Open?"Dredge tipped out":some+" in the dredge":t.Open?"Cod end open":some+" in the cod end";
+            if(t.Landed)return t.Dredging?t.Open?"Tipped out":"On deck":t.Open?"Cod end open":some+" in the cod end";
             if(t.Dredging && w.NetPhase==2)
-                return t.Broke?"Weak link broke   Haul the dredge in":t.Fast?"Fast on a boulder   Engine to neutral":t.Slack?"Rope slack   Tow on":p.Full?some+"   Enough for the hold":t.Stuffed?some+(t.Loose.Count>0?clear:"   Dredge full"):
-                    (t.Above<=.5f?"On the bottom":$"{t.Above:F0} m off the bottom   Slow down")+"   "+some;
+                return t.Broke?"Weak link broke   Haul the dredge in":t.Fast?"Fast on a boulder   Engine to neutral":t.Slack?"Rope slack   Tow on":p.Full?"Enough for the hold":t.Stuffed?t.Loose.Count>0?clear.Trim():"Dredge full":
+                    t.Above<=.5f?"On the bottom":$"{t.Above:F0} m off the bottom   Slow down"; // Catch says what is in it.
             if(t.Shrimping && w.NetPhase==2 && t.Slack)return "Rope slack   Tow on";
             if(t.Stuffed && !p.Full)return (w.NetPhase==0?"On the drum":some)+clear;
             if(t.Shrimping && w.NetPhase==2 && !p.Full)
@@ -430,6 +430,13 @@ namespace Minnow
                 (t.Shut?"Mouth shut   Tow faster":"Towing")+"   "+some;
             if(w.NetPhase==2)return $"Set   {p.InRing} fish in the ring";
             return p.Escaped?"Too fast   Catch lost":"On the drum";
+        }
+        // Whether there are scallops in the dredge, on a line of its own from the tow until it is empty. gained: how many came in just now. Null when there is nothing to tell.
+        public static string Catch(ShipPacket p,int gained)
+        {
+            var t=p.Plant.Trawl;
+            if(!t.Dredging || t.Broke || t.Open && t.Keep==0 || !t.Landed && p.Plant.NetPhase<2)return null;
+            return t.Keep>0?"Scallops in the dredge   "+t.Keep+(gained>0?"   +"+gained:""):t.Bag>0?"Only rock in the dredge":p.Plant.NetPhase==2?"Nothing in the dredge yet":"Nothing in the dredge";
         }
         public static string Chute(HeronWatch w)=>w.Damage?"Handwheel broken":w.Fault==1?"Jammed":w.Locked?"Locked":
             !w.Power?"No power":w.Waiting==2?"Full":w.Drop>0?"Moving":"Ready";

@@ -15,7 +15,14 @@ namespace Minnow.Heron
         static readonly Vector3 rest=HeronHull.CodEnd.Centre.U()+Vector3.forward*HeronHull.Mid-Vector3.up*(HeronHull.CodEnd.Size.Y/2); // Middle of the dredge on deck.
 
         readonly System.Func<string,Transform,Vector3,float,Transform> add; // Copies a detailed model, see ShipView.AddGear. Null without them.
-        readonly Transform dredge,load;          // The dredge, and the catch that shows between its rings. load is null in an older scene.
+        readonly Transform dredge,load;          // The dredge, and the rock that shows between its rings. load is null in an older scene.
+        readonly Transform[] kept=new Transform[HeronTrawl.Shown]; // The first scallops in the dredge, on top of the rock.
+        readonly Quaternion[] rolled=new Quaternion[Minnow.Spill.SpillBed.Capacity]; // How the rock in each place on deck has rolled.
+        const float steady=5;                    // How fast a shaking wire comes to rest, 1/s.
+        int hadKeep,hadRock;                     // Most scallops and most rubble in the dredge so far on this tow.
+        float shook=-9,jolt;                     // When something last hit the dredge, seconds, and how far that shakes the wire, metres.
+        float landed=-9,high;                    // When the winch let the dredge down on deck, seconds, and how high it hung then, metres.
+        bool lay;                                // It lay on deck in the last frame.
         readonly Transform table;                // Everything on the shucking table.
         readonly Transform[] shells=new Transform[ShuckTable.Most],tops=new Transform[ShuckTable.Most],meats=new Transform[ShuckTable.Most]; // Each scallop, its upper shell and its meat.
         readonly float[] lid=new float[ShuckTable.Most]; // How far each upper shell stands open now, degrees.
@@ -33,6 +40,12 @@ namespace Minnow.Heron
             dredge=NetRigView.Group(root,"Dredge",parked);
             var steel=add?.Invoke("ScallopDredge",dredge,Vector3.zero,0);
             if(steel)load=steel.Find("Load");
+            for(int i=0;i<kept.Length;i++)
+            {
+                kept[i]=NetRigView.Group(dredge,"Caught scallop",Vector3.zero);kept[i].localScale=Vector3.one*big;
+                add?.Invoke("Scallop",kept[i],Vector3.zero,0);
+            }
+            for(int i=0;i<rolled.Length;i++)rolled[i]=Quaternion.Euler(i*37%30-15,i*83,0); // No two lie alike.
             free=paint("Knife hand",new Color(1,.8f,.2f),0);hurt=paint("Knife hand cut",new Color(.9f,.1f,.05f),0);
             circle=ShrimpView.Shape.Ring();
             table=NetRigView.Group(root,"Shucking table",Vector3.zero);
@@ -94,6 +107,41 @@ namespace Minnow.Heron
             return new Vector3(Mathf.Lerp(from.x,side,u),port?from.y-1.4f*u*u:from.y+6*u*(1-u)-.8f*u*u,from.z);
         }
 
+        // The top of the full bag in the dredge's metres, as in ScallopDredge in Tools/Quay/models.py. u: -1 to 1 across. v: 0 at the mouth to 1 at the tail.
+        static Vector3 Skin(float u,float v)
+        {
+            float full=Mathf.Sin(Mathf.Min(1,.25f+1.05f*v)*Mathf.PI/2)*(1-2.2f*Mathf.Max(0,v-.75f)); // How far it bulges, 0 to 1.
+            return new Vector3(u*(.78f-.08f*v),.1f+(.3f+.34f*full)*(1-Mathf.Abs(u*u*u)),.14f-.98f*v);
+        }
+        // Turns the rock in place slot on deck as it rolls. one: its place, already moved. moved: how far that was in this frame, metres.
+        public void Roll(int slot,Transform one,Vector3 moved)
+        {
+            if(one.childCount==0)return;
+            const float round=.07f,low=.058f;    // Its radius, and the height of its middle in the model, metres.
+            moved.y=0;
+            rolled[slot]=Quaternion.AngleAxis(moved.magnitude/round*Mathf.Rad2Deg,Vector3.Cross(Vector3.up,moved))*rolled[slot];
+            var turn=Quaternion.Inverse(one.localRotation)*rolled[slot];
+            var rock=one.GetChild(0);
+            rock.localRotation=turn;rock.localPosition=Vector3.up*low-turn*Vector3.up*low; // About its middle.
+        }
+        // How far the lower end of the wire shakes now, metres. Rock only twitches it. Scallops make it whip, so a skipper who looks astern can tell them apart.
+        public Vector3 Shake(HeronTrawl t)
+        {
+            int rock=t.Bag-t.Keep;
+            if(t.Keep>hadKeep || rock>hadRock){shook=Time.time;jolt=t.Keep>hadKeep?.5f:.2f;}
+            bool empty=t.Bag==0;                 // A new tow.
+            hadKeep=empty?0:Mathf.Max(hadKeep,t.Keep);hadRock=empty?0:Mathf.Max(hadRock,rock); // Never down: a guest's count runs ahead and is then put back.
+            float age=Time.time-shook,far=t.Fast?.12f:jolt*Mathf.Exp(-steady*(t.Fast?0:age)); // A boulder makes the tight wire hum.
+            return new Vector3(Mathf.Sin(Time.time*47),0,.4f*Mathf.Sin(Time.time*61))*far;
+        }
+        // Where the dredge hangs on its way aboard, model metres: up behind the transom, then forward over it. left: seconds to the end of the haul, at most HeronTrawl.Hang.
+        public static Vector3 Aloft(float left,float sway)
+        {
+            float u=1-left/HeronTrawl.Hang;      // Share of the path.
+            var over=HeronTrawl.Hung(left,sway);
+            return new Vector3(over.X,u<.5f?Mathf.Lerp(-2,2.4f,u*2):Mathf.Lerp(2.4f,1,u*2-1),over.Y);
+        }
+
         // Draws the dredge and returns the place of its lifting ring in the parent's metres, or null while it is under water and nobody sees it.
         public Vector3? Dredge(HeronWatch w,HeronTrawl t)
         {
@@ -107,18 +155,30 @@ namespace Minnow.Heron
             else if(sinks)at.y-=3*(HeronTrawl.ShootSeconds-w.NetTime);
             else if(coming)
             {
-                float u=1-w.NetTime/HeronTrawl.Hang;     // Share of the path: up behind the transom, then forward over it and down to a metre and a half.
-                var over=HeronTrawl.Hung(w.NetTime,t.Sway);
-                at=new Vector3(over.X,u<.5f?Mathf.Lerp(-2,2.4f,u*2):Mathf.Lerp(2.4f,1.5f,u*2-1),over.Y);
+                at=Aloft(w.NetTime,t.Sway);
                 way=Quaternion.Euler(0,0,t.Sway*18)*way; // It leans out as it swings on its wire.
             }
             float near=drawn?1-Mathf.Exp((coming || sinks?-20:-6)*Time.deltaTime):1; // Share of the way in this frame.
-            dredge.localPosition=Vector3.Lerp(dredge.localPosition,at,near);dredge.localRotation=Quaternion.Slerp(dredge.localRotation,way,near);
-            drawn=true;
-            if(load)
+            if(lies && !lay){landed=drawn?Time.time:-9;high=Mathf.Max(.01f,dredge.localPosition.y-rest.y);} // The winch lets go, and it falls.
+            lay=lies;
+            dredge.localPosition=Vector3.Lerp(dredge.localPosition,at,near);
+            if(lies)
             {
-                load.gameObject.SetActive(t.Bag>0);
-                load.localScale=new Vector3(1,Mathf.Lerp(.35f,1,t.Bag/30f),1); // It sinks as the catch runs out.
+                const float drop=.6f;            // The fall that NetBall.Drop describes, metres. Any other one is that one, larger and slower.
+                var down=dredge.localPosition;down.y=rest.y+NetBall.Drop((Time.time-landed)*Mathf.Sqrt(drop/high)).Up*high/drop;dredge.localPosition=down;
+            }
+            dredge.localRotation=Quaternion.Slerp(dredge.localRotation,way,near);
+            drawn=true;
+            float full=Mathf.Lerp(.35f,1,t.Bag/30f); // Height of the catch, which sinks as it runs out.
+            if(load){load.gameObject.SetActive(t.Bag>t.Keep);load.localScale=new Vector3(1,full,1);}
+            for(int i=0;i<kept.Length;i++)
+            {
+                kept[i].gameObject.SetActive(i<t.Keep);
+                if(i>=t.Keep)continue;
+                float u=-.6f+.4f*(i*3%4)+.07f*(i%3-1),v=.18f+.28f*(i%3)+.05f*(i%2); // Its place on the bag. Spread out, however few there are.
+                Vector3 p=Skin(u,v),up=Vector3.Cross(Skin(u,v+.05f)-p,Skin(u+.05f,v)-p).normalized; // up: away from the bag.
+                p-=up*.035f;p.y*=full;
+                kept[i].localPosition=p;kept[i].localRotation=Quaternion.FromToRotation(Vector3.up,up.y<0?-up:up)*Quaternion.Euler(0,i*77,0);
             }
             return dredge.localPosition+dredge.localRotation*new Vector3(0,.34f,eye);
         }
