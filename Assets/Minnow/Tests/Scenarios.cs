@@ -20,7 +20,7 @@ namespace Minnow
             FloodRates,SquallResponse,FrontPassage,FrontForecast,FrontShelter,HardStopAndAnchor,AnchorRules,ShoreDepths,RunningAground,StaysAground,GroundingRules,RescueTow,OddCorners,TowRules,LaunchKeepsClear,PatchRace,ExposureRescue,LooseLoad,SwimmerReturns,SwimmerRejoins,SoloCourse,SavedButReportedFailed,WreckLedger,ReturnRules,TowGeometry,JobRules,MateIntoCaptain,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,InputAfterFreeze,LateMoves,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
-            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetTips,NetBellBank,NetIceStrait,NetSlowClose,NetFishCount,NetFishDrawn,NetSchoolDrawn,NetMixedRing,NetWellPile,NetForgivingTurn,NetReefClear,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetIceRush,NetLastTick,NetHerringStock,NetPurchase,
+            WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetTips,NetBellBank,NetIceStrait,NetSlowClose,NetFishCount,NetFishDrawn,NetSchoolDrawn,NetMixedRing,NetWellPile,NetForgivingTurn,NetReefClear,NetOwnWater,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetIceRush,NetLastTick,NetHerringStock,NetPurchase,
             ThreatPacing,ThreatWaitsForSquall,ThreatAndSquall,SharksAtTheNet,SharksEvaded,SharksScriptedSet,
             TunaGrounds,TunaSlick,TunaLost,TunaSide,TunaDay,TunaWords,TunaContract,
             SquidGrounds,SquidLamps,SquidJigging,SquidIcing,SquidNight,SquidSharks,SquidWords,SquidContract,

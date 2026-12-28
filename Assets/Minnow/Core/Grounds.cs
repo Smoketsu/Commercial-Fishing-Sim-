@@ -186,6 +186,7 @@ namespace Minnow
             internal HabitatProfile habitat;
             internal V den;       // Middle of the water this school keeps to.
             internal float range; // How far it may wander from den, in metres.
+            internal V driven;    // How far nets have moved den, metres. den-driven is where it was in the morning.
             // Cod, halibut, shrimp and scallops lie on the bottom, below any rod, so rods and gulls ignore them.
             public bool Bottom=>Species==StockKind.Cod || Species==StockKind.Halibut || Species==ShrimpGround.Kind || Species==ScallopGround.Kind;
             internal bool netOnly; // Gulls and the chart show this school, but rods cannot catch from it.
@@ -245,6 +246,7 @@ namespace Minnow
         public int Releases{get;private set;}
         // Optional per-trip adapter. Existing Gull voyages have no regional overrides.
         readonly IPracticeWater practice;
+        internal bool Roams=>practice==null; // The schools steer themselves and swim home, as in Gull Inlet. Otherwise each follows a circuit or a course that starts from its den.
         internal Population(int seed,IPracticeWater water,School[] schools)
         {
             Seed=seed;practice=water;Groups=schools;

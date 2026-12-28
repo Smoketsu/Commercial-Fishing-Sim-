@@ -10,7 +10,8 @@ namespace Minnow
     // The two bigger boats. The player brings her to the fish and holds her still, and the deckhand does the rest.
     public sealed partial class Deckhand
     {
-        const int enough=4;                       // Fish in the ring worth a haul: one box.
+        // Fish in the ring worth a haul: one box, or what the bait tank still has room for when that is less.
+        int Enough=>w.Ship.Plant.Poles is PoleRig rig?Math.Clamp(PoleRig.Tank-rig.Bait,1,HeronShip.PerBox):HeronShip.PerBox;
         const int patience=1500;                  // Ticks the ring net waits in the water for more fish, 30 seconds.
         public MarketFish Target;                 // What the contract asks for, so that it can fit the shrimp net or the dredge.
         int inWater;                              // Ticks the net has lain in the water.
@@ -144,20 +145,20 @@ namespace Minnow
             // The trawl comes in once the skipper stops, or when it holds all that there is room for.
             if(t.Dredging)return knots<3 && (t.Broke || !t.Fast && t.Bag>0 && (knots<1 || t.Stuffed || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())));
             if(t.On)return t.Bag>0 && (knots<1 || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())) && knots<3;
-            return knots<3 && (inWater>150 && ship.InRing>=enough || inWater>patience);
+            return knots<3 && (inWater>150 && ship.InRing>=Enough || inWater>patience);
         }
         void Winch(ref Command cmd,HeronShip ship)
         {
             var p=ship.Plant;var t=ship.Trawl;var at=Spot(.3f,1.45f); // Beside the winch controls.
             bool fast=MathF.Abs(p.Knots)>=3;     // It does not work the winch at this speed. The winch itself starts at up to 3 knots.
-            if(p.NetPhase==2){Doing=Haul(ship)?"Hauling the net":t.Fast?"Fast on a boulder. Engine to neutral":t.Dredging?"Tow the dredge slowly, then stop":t.On?"Tow the net, then stop":fast && (ship.InRing>=enough || inWater>patience)?"Slow down to haul the net":"Waiting for fish in the ring";if(Haul(ship))Do(ref cmd,at,Chore.Net);return;}
+            if(p.NetPhase==2){Doing=Haul(ship)?"Hauling the net":t.Fast?"Fast on a boulder. Engine to neutral":t.Dredging?"Tow the dredge slowly, then stop":t.On?"Tow the net, then stop":fast && (ship.InRing>=Enough || inWater>patience)?"Slow down to haul the net":"Waiting for fish in the ring";if(Haul(ship))Do(ref cmd,at,Chore.Net);return;}
             if(p.NetPhase!=0){Doing="At the net";return;}
             if(ship.Full){Doing="The hold is full";return;}
             if(p.Poles?.Bait>0 && p.Poles.School>0){Doing="Take a pole and fish";return;}
             if(p.Poles?.Bait==PoleRig.Tank){Doing="The bait tank is full";return;}
             bool shrimp=Target==MarketFish.Shrimp && !t.Shrimping && ShrimpGround.Here;
             if(shrimp || Target==MarketFish.Scallop && !t.Dredging && ScallopGround.Here){Doing=shrimp?"Fitting the shrimp net":"Fitting the dredge";Do(ref cmd,at,t.Next,true);return;}
-            bool there=t.On?ship.SchoolRange>0 && ship.SchoolRange<80:ship.InRing>=enough; // Fish are where the net can take them.
+            bool there=t.On?ship.SchoolRange>0 && ship.SchoolRange<80:ship.InRing>=Enough; // Fish are where the net can take them.
             Doing=!there?"Waiting for a school":fast?"Slow down to shoot the net":"Shooting the net";
             if(there && !fast)Do(ref cmd,at,Chore.Net);
         }

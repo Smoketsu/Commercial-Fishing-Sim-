@@ -118,6 +118,16 @@ namespace Minnow
                 Check(run.Available==0 || Inlet.Range(run.Center,SalmonRun.Stream)>=SalmonRun.Closed && Banks.Kind(run.Center)==SalmonRun.Kind,"a drawn school in closed water or unseen");
             }
             Check(run.Available==0,"a drawn school never ends");
+            // Nor does a net draw one that rests beside the closed water into it.
+            day=SoundingMap.Map.Open(3);run=day.Groups.First(g=>g.Species==SalmonRun.Kind);
+            for(int n=0;n<Harbor.DayTicks && Inlet.Range(run.Center,SalmonRun.Stream)>SalmonRun.Closed+5;n++)day.Advance(Away,0,0);
+            for(int n=0;n<3000;n++)
+            {
+                day.Advance(Away,0,0);NetHaul.Draw(day,run.Id,V.Normalize(SalmonRun.Stream-run.Center)*15);
+                Check(run.Available>0 && Inlet.Range(run.Center,SalmonRun.Stream)>SalmonRun.Closed,"a net draws salmon into closed water "+Inlet.Range(run.Center,SalmonRun.Stream));
+            }
+            for(int n=0;n<Harbor.DayTicks && run.Available>0;n++)day.Advance(Away,0,0);
+            Check(run.Available==0,"a school held at the line never ends");
         });
         // The Blue Heron's ring net takes them.
         static void SalmonHeron()=>InSounding(()=>OnHeron(()=>

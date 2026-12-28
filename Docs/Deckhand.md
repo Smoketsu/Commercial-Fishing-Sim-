@@ -92,7 +92,7 @@ The longline earns less than its quota with two players as well. The rods make u
 
 | Name | Value | Meaning |
 | --- | --- | --- |
-| `enough` | 4 fish | Fish in the ring that are worth a haul |
+| `Enough` | 4 fish | Fish in the ring that are worth a haul. Fewer when the bait tank has room for only one to three more |
 | `patience` | 1,500 ticks, 30 s | Longest wait with the ring net in the water |
 | `Target` | the contract's fish | Tells it to fit the shrimp net or the [dredge](Scallops.md) |
 | `inWater` | ticks | Time the net has been in the water |

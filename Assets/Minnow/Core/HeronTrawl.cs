@@ -14,6 +14,8 @@ namespace Minnow.Heron
         public F At;              // Middle of the fish.
         public float Yaw;         // Way the nose points, radians from forward.
         public int Fall;          // Ticks since it went over the hatch, 0 while it lies on deck.
+        public int Out;           // Ticks since it slid out of the cod end, or Fresh when that is longer ago or it came another way.
+        public const int Fresh=50;// It tumbles on the screens within this time, one second.
         public StockKind Kind;
         public FishMark Mark;     // Its size and freshness.
     }
@@ -73,6 +75,7 @@ namespace Minnow.Heron
             public int School,Index,Air;        // School in Population.Groups, bit in that school, trip tick it left the water. Rubble has school 0, and any number in Index.
             public StockKind Kind;
             public bool Gone;                   // Only in deck: it has reached the hopper.
+            public int Spilled;                 // Trip tick it slid out of the cod end, 0 before that.
             public byte Stray;                  // In a scoop of shrimp: 0 clean, 1 a crab, 2 a small fish.
         }
         readonly List<Catch> net=new List<Catch>();    // In the towed net or the tied cod end.
@@ -357,7 +360,8 @@ namespace Minnow.Heron
                 for(int lane=0;lane<7 && net.Count>0;lane++) // Side by side, spaced as in the deck practice.
                 {
                     float x=(lane-3)*.233f,jitter=MathF.Sin(deck.Count*31.75f);
-                    Spill(net[0],new F(Knot.X+x,mouthZ),new F(x*.72f+jitter*.26f,1.9f+.45f*jitter),jitter*.48f);
+                    var next=net[0];next.Spilled=now; // The fish that slides out now.
+                    Spill(next,new F(Knot.X+x,mouthZ),new F(x*.72f+jitter*.26f,1.9f+.45f*jitter),jitter*.48f);
                     net.RemoveAt(0);
                 }
             Bag=net.Count;Keep=net.FindAll(f=>f.Kind==ScallopGround.Kind).Count;Within.Clear();
@@ -402,6 +406,7 @@ namespace Minnow.Heron
                 var f=bed.At(i);
                 if(!deck[i].Gone)
                     Loose.Add(new DeckFish{Slot=i,At=f.Center,Yaw=MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y),Fall=f.FallTicks,Kind=deck[i].Kind,
+                        Out=f.FallTicks>0 || deck[i].Spilled==0?DeckFish.Fresh:Math.Min(now-deck[i].Spilled,DeckFish.Fresh),
                         Mark=deck[i].Kind==Rubble.Kind?Rubble.Piece(deck[i].Index):new FishMark(FishMark.Roll(deck[i].School,deck[i].Index),FishMark.FreshAt(deck[i].Air,-1,now))});
             }
         }
@@ -488,7 +493,8 @@ namespace Minnow.Heron
             foreach(var f in Loose)
             {
                 w.Write((byte)f.Slot);w.Write((short)MathF.Round(f.At.X*1000));w.Write((short)MathF.Round(f.At.Y*1000));
-                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(f.Fall|Array.IndexOf(loose,f.Kind)<<5)); // A fall ends after 18 ticks.
+                int time=f.Fall>0?f.Fall:f.Out<DeckFish.Fresh?SpillBed.DropTicks+1+f.Out/4:0; // Five bits: a fall ends after 18 ticks, and the numbers above that are a fresh fish, in steps of 4 ticks.
+                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(time|Array.IndexOf(loose,f.Kind)<<5));
                 w.Write(f.Mark.Bits);
             }
             w.Write((byte)BenchKind);w.Write((byte)Bench.Count);
@@ -519,13 +525,21 @@ namespace Minnow.Heron
                 var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadInt16()*.0001f};
                 int tail=r.ReadByte();f.Mark=new FishMark(r.ReadUInt16());
                 if(tail>>5>=loose.Length)throw new InvalidDataException();
-                f.Fall=tail&31;f.Kind=loose[tail>>5];
-                if(f.Slot>=SpillBed.Capacity || f.Fall>SpillBed.DropTicks)throw new InvalidDataException();
+                int time=tail&31;         // See Write.
+                f.Fall=time<=SpillBed.DropTicks?time:0;f.Out=time>SpillBed.DropTicks?(time-SpillBed.DropTicks-1)*4:DeckFish.Fresh;f.Kind=loose[tail>>5];
+                if(f.Slot>=SpillBed.Capacity)throw new InvalidDataException();
                 t.Loose.Add(f);
             }
             t.BenchKind=(MarketFish)r.ReadByte();
             for(int n=r.ReadByte();n>0;n--)t.Bench.Add(new FishMark(r.ReadUInt16()));
-            for(int n=r.ReadByte();n>0;n--)t.Within.Add(((MarketFish)r.ReadByte(),new FishMark(r.ReadUInt16())));
+            int inside=r.ReadByte();            // Fish drawn in the net.
+            if(inside>Shown)throw new InvalidDataException();
+            for(;inside>0;inside--)
+            {
+                var kind=(MarketFish)r.ReadByte();
+                if(kind!=MarketFish.Mackerel && kind!=MarketFish.Herring && kind!=MarketFish.Pollock && kind!=MarketFish.Salmon && kind!=(MarketFish)(byte)PoleRig.Nehu)throw new InvalidDataException();
+                t.Within.Add((kind,new FishMark(r.ReadUInt16())));
+            }
             t.Table.Read(r);t.Shuck.Read(r);
             return t;
         }
