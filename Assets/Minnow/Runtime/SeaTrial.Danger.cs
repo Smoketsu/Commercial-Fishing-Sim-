@@ -17,7 +17,7 @@ namespace Minnow
         public bool Drill(bool flood,bool moving=false)
         {
             if(returnClock.Active || !net.IsHost || company!=null && !company.Book.Testing || local==null || sim.Risk.End!=Loss.None) return false;
-            sim.Risk.Practice(moving);
+            sim.Risk.Practice(moving,vessel.Pose.Origin);
             if(flood)
             {
                 sim.Risk.Until=-3000;
@@ -27,6 +27,10 @@ namespace Minnow
             else if(!moving)ocean.Set(1,1,1);
             return true;
         }
+        // The region of this trip is known. A guest learns it from the company's report, and the boat's place can arrive before that.
+        // Book revision 0 is a practice. Generation is the number of the trip, so a report left over from the trip before does not count.
+        bool Charted=>latest.BookRevision==0 || board!=null && board.Stage==TripStage.Sailing && (byte)board.Generation==latest.BookGeneration;
+        bool wasCharted; // Charted at the guest's last update.
         void SetFront()
         {
             var risk=sim.Risk;
@@ -39,7 +43,7 @@ namespace Minnow
                 var p=vessel.Pose.Origin;
                 float swell=cell.Sea(p),rain=cell.Rain(p);
                 ocean.Set(swell<.24f ? 0:swell<.72f ? 1:2,calm,rain<.1f ? 0:rain<.7f ? 1:2);
-                ocean.LocalSea(swell,rain*cell.Exposure(p));
+                ocean.LocalSea(swell,cell.Wind(p));
                 return;
             }
             if(risk.Alert) ocean.Set(1,calm,1);

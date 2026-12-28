@@ -27,6 +27,7 @@ namespace Minnow
         Frame predictionHull;
         Snapshot latest,older,display;
         Snapshot shownFrom;       // The update that display started from. The host's is always older.
+        Frame shownHull;          // The boat in the update that display leads to.
         float shownShare;         // How far display is from it to the next one, 0 to 1. Up to 2.5 on a guest whose next one is late, more if the two are only a tick apart.
         Playback<Snapshot> playback=new Playback<Snapshot>(); // Guest: the host's updates, shown at an even pace.
         Sailor predicted;
@@ -416,14 +417,16 @@ namespace Minnow
             playback.Arrive(snap.Tick,snap,Time.unscaledTimeAsDouble,older.Tick==0 || older.Epoch!=snap.Epoch ||
                 older.RecoveryClock.Active!=snap.RecoveryClock.Active || V.Distance(older.Hull.Origin,snap.Hull.Origin)>reach);
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
-            if(snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)
+            bool charted=Charted; // Until then the host's rough sea state above has to do.
+            if(charted && snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)
             {
                 var cell=snap.Risk.Plan(snap.Fishing.TripSeed);
                 var location=snap.Hull.Origin;
-                ocean.LocalSea(cell.Sea(location),cell.Rain(location)*cell.Exposure(location));
+                ocean.LocalSea(cell.Sea(location),cell.Wind(location));
             }
             if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
-            if(older.Epoch!=snap.Epoch || older.RecoveryClock.Active && !snap.RecoveryClock.Active)ocean.Settle();
+            if(older.Epoch!=snap.Epoch || older.RecoveryClock.Active && !snap.RecoveryClock.Active || charted && !wasCharted)ocean.Settle();
+            wasCharted=charted;
             ObservePresence(snap);
             var old=predicted;
             predicted=snap.Get(Me); predictionHull=snap.Hull;
@@ -548,6 +551,7 @@ namespace Minnow
             }
             else (shownFrom,to,shownShare)=playback.Show(Time.unscaledTimeAsDouble);
             float alpha=shownShare;
+            shownHull=to.Hull;
             display=Snapshot.Blend(shownFrom,to,alpha,out float left);
             bool stalled=!net.IsServer && Time.unscaledTime-received>.32f;
             if(stalled){ocean.ReleaseClock();if(ocean.contact)ocean.contact.Clear();}

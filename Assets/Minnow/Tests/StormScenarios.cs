@@ -56,6 +56,106 @@ namespace Minnow
             Check(!risk.Spatial && risk.Alert && risk.Until==Danger.Warning,"Drill change");
             Check(System.Runtime.InteropServices.Marshal.SizeOf<Danger>()==24,"Danger layout");
         }
+        // The cloud is drawn far beyond the rain. A crew under it once lay on a flat sea.
+        static void SeaUnderCloud()
+        {
+            // Along Gull Inlet's straight path the wave is drawn where it always was: on the leading edge of the core.
+            foreach(int seed in new[]{2,StormFront.PracticeSeed})
+            {
+                var front=new StormFront(seed,3000);var boat=front.Center+new V(200*MathF.Sign(front.Speed),0,40); // In its way, about 95 m ahead of the core.
+                float z=40/front.Z,edge=front.Center.X-boat.X+MathF.Sign(front.Speed)*front.X*MathF.Sqrt(StormFront.Core*StormFront.Core-z*z);
+                Check(front.Active && MathF.Abs(front.Crest(Course(boat,V.Zero))-edge)<.1f,$"Seed {seed}: wave {front.Crest(Course(boat,V.Zero))}, edge {edge}");
+            }
+            // It moves evenly between two updates for a boat that overtakes the storm only a little faster.
+            var storm=new StormFront(StormFront.PracticeSeed,0);
+            var stern=storm.Center+V.UnitX*storm.X*StormFront.Core; // Hindmost point of the core when Danger.Until is 0. The storm goes west.
+            foreach(float speed in new[]{4.41f,4.6f,5}) // Metres a second to the west. The storm makes 4.4.
+            {
+                Frame At(int until)=>Course(stern+V.UnitX*(speed-4.4f)*4-V.UnitX*speed*(-until*Motor.Dt),-V.UnitX*speed); // About 4 s behind the core when Until is 0.
+                int hit=0;                                 // Danger.Until at the strike.
+                while(hit>-3000 && !new StormFront(StormFront.PracticeSeed,hit).Dangerous(At(hit).Origin))hit--;
+                Check(hit<-50 && hit>-3000,"Overtaking strike "+hit);
+                for(float now=hit+250;now>hit+5;now-=.25f) // Until on screen, a quarter tick a frame.
+                {
+                    int next=hit+(int)MathF.Floor((now-hit)/5)*5; // Until in the update the picture leads to. One comes every 5 ticks.
+                    float crest=new StormFront(StormFront.PracticeSeed,next).Crest(At(next),(now-next)*Motor.Dt);
+                    Check(MathF.Abs(crest-4.4f*(now-hit)*Motor.Dt)<.25f,$"Overtaking at {speed} m/s: the wave is drawn {crest} m off, {(now-hit)*Motor.Dt} s before it strikes");
+                }
+            }
+            var cell=new StormFront(StormFront.PracticeSeed,0);
+            for(float side=0;side<=420;side+=20)           // Metres north of the squall's middle. The cloud covers the sky up to about 450.
+            {
+                var p=cell.Center+V.UnitZ*side;
+                Check(cell.Sea(p)>.4f && cell.Wind(p)>.4f && cell.Wind(p)>=cell.Rain(p),$"Flat sea {side} m from the middle: {cell.Sea(p)}, wind {cell.Wind(p)}");
+            }
+            var far=cell.Center+V.UnitZ*650;               // Clear of the cloud.
+            Check(cell.Sea(far)==0 && cell.Wind(far)==0,"Waves without a cloud");
+            Check(cell.Sea(Harbor.Berth)==0 && cell.Wind(Harbor.Berth)==0,"Waves at the berth");
+        }
+        // Bell Bank's squalls once ran along Gull Inlet's path and met a boat only near the quay.
+        static void BellBankSqualls()
+        {
+            try
+            {
+                Region.Use(RegionId.BellBank);
+                foreach(var ground in HerringGround.All)
+                {
+                    int days=0,wet=0,struck=0;             // Days tried, days with real rain on this ground, and days with the big wave.
+                    for(int raw=0;raw<300;raw++,days++)
+                    {
+                        int seed=Contracts.DaySeed(raw*7919,TripWeather.Rough);
+                        int until=Danger.Start(seed).Until; // Ticks from casting off until the middle passes Region.Squalls.
+                        float rain=0;bool wave=false;      // The most rain so far, 0 to 1, and whether the wave has struck.
+                        for(int tick=9000;tick<54000;tick+=100) // From minute 3 to 18. The rest of the day goes on the way out and home.
+                        {
+                            var cell=new StormFront(seed,until-tick);
+                            rain=MathF.Max(rain,cell.Rain(ground.Point));wave|=cell.Dangerous(ground.Point);
+                        }
+                        if(rain>.3f)wet++;
+                        if(wave)struck++;
+                    }
+                    Check(wet>=days*.95f && struck>=days/2,$"{ground.Name}: rain on {wet} and a wave on {struck} of {days} rough days");
+                }
+                // The warning allows for the path's slant. Both ways, for a boat lying still.
+                var boat=Course(HerringGround.All[4].Point,V.Zero);
+                int east=Contracts.DaySeed(2,TripWeather.Rough); // A squall that comes from the west. The practice one comes from the east.
+                Check(new StormFront(east,0).Speed>0 && new StormFront(StormFront.PracticeSeed,0).Speed<0,"Both ways");
+                foreach(int seed in new[]{east,StormFront.PracticeSeed})
+                {
+                    int until=45000;                       // Counts down like Danger.Until until the wave strikes.
+                    while(until>-45000 && !new StormFront(seed,until).Dangerous(boat.Origin))until--;
+                    float early=new StormFront(seed,until+1000).Eta(boat); // Foreseen 20 seconds ahead.
+                    Check(until>-45000 && MathF.Abs(early-20)<.1f,$"Slanted path foreseen {early} s ahead, not 20");
+                }
+                // The drawn wave rolls up to the boat and is there when it strikes, on any steady course and whichever side of the storm she meets.
+                int strikes=0;
+                foreach(var ground in HerringGround.All)
+                    for(int seed=0;seed<40;seed++)
+                        foreach(float speed in new[]{0,2.5f,5,7}) // Metres a second.
+                            for(int side=0;side<(speed==0?1:8);side++)
+                            {
+                                var v=new V(MathF.Sin(side*MathF.PI/4),0,MathF.Cos(side*MathF.PI/4))*speed;
+                                float pace=new StormFront(seed,0).Speed; // East or west, metres a second.
+                                int pass=(int)((Region.Now.Squalls.X-ground.Point.X)/(pace*Motor.Dt)); // Danger.Until when the storm's middle passes the ground. The boat is on the ground then.
+                                Frame At(int until)=>Course(ground.Point+v*((pass-until)*Motor.Dt),v);
+                                int hit=pass+3000;         // The strike, sought from a minute before to a minute after.
+                                while(hit>pass-3000 && !new StormFront(seed,hit).Dangerous(At(hit).Origin))hit-=5;
+                                if(hit==pass+3000 || hit<=pass-3000)continue;
+                                strikes++;
+                                for(int left=1;left<=5;left++) // Seconds before the strike. The wave shows for about that long.
+                                {
+                                    float crest=-MathF.Sign(pace)*new StormFront(seed,hit+50*left).Crest(At(hit+50*left)); // Metres still to roll.
+                                    float least=MathF.Abs(pace)*left,most=least+speed*left;
+                                    Check(crest>least-1 && crest<most+1,$"{ground.Name}, seed {seed}, course {side*45} at {speed} m/s: the wave is drawn {crest} m off, {left} s before it strikes");
+                                }
+                            }
+                Check(strikes>2000,"Strikes "+strikes);
+                var risk=default(Danger);
+                risk.Practice(true,boat.Origin);
+                Check(MathF.Abs(risk.Plan(0).Center.X-boat.Origin.X-440)<1,"Practice squall starts away from the boat");
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+        }
         static void FrontShelter()
         {
             int west=0,east=0,quiet=0;
