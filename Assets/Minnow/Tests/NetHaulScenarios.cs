@@ -459,6 +459,18 @@ namespace Minnow
                     Check(b.Order(NetOrder.Claim),"take winch");b.Pull=true;b.Until(()=>b.Rig.Length>90,5000,"net out");
                     Check(b.Kit.Netted>=10,$"after a hurried turn the ring in {region} holds {b.Kit.Netted}");
                 }
+                // Gull Inlet's herring feed at the surface in turns, and the others go down. None go down out from under a net that closes round them.
+                Region.Use(RegionId.GullInlet);
+                {
+                    var b=new NetBoat(84);
+                    var school=b.W.Grounds.Groups.First(g=>g.Id>0 && g.Species==StockKind.Herring);
+                    for(int n=0;n<135*50;n++)b.W.Grounds.Advance(new V(9999,0,9999),0,0); // Until they are about to stop feeding.
+                    b.Hull=new Frame(school.Center+new V(19,.8f,0),Quaternion.Identity,V.Zero,V.Zero,school.Center);
+                    Check(b.Order(NetOrder.Claim),"take winch");b.Pull=true;b.Until(()=>b.Rig.Length>70,5000,"half round");
+                    int half=b.Kit.Netted;      // Fish counted while the ring is still open.
+                    b.Until(()=>b.Rig.MarkerReady,5000,"back to the marker");
+                    Check(half>=10 && b.Kit.Netted>=half,$"the ring held {half} herring half round and {b.Kit.Netted} at the marker");
+                }
                 // Bell Bank's mackerel have a course of their own instead of a place they keep to.
                 Region.Use(RegionId.BellBank);
                 for(int seed=1;seed<=6;seed++)

@@ -374,7 +374,8 @@ namespace Minnow
                 {
                     float feed=.5f+.5f*Sin(Tick*Motor.Dt*.037f+s.startPhase);
                     float target=s.peak*(.22f+.78f*feed);
-                    s.feedingLevel+=Math.Clamp(target-s.feedingLevel,-.009f,.009f);
+                    float least=s.penned>=Tick-1?0:-.009f; // Fish that stop feeding go down, too deep for a net. In one that closes round them none do.
+                    s.feedingLevel+=Math.Clamp(target-s.feedingLevel,least,.009f);
                     s.Feeders=Math.Min(s.peak,(int)Ceiling(s.feedingLevel+1.64f));
                 }
                 if(Tick%10==1)
