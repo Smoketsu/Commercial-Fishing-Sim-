@@ -33,6 +33,9 @@ namespace Minnow
         public TripWeather[] Weather;// Weather a contract here can have. One is picked, each as likely as the next.
         public int Share=100;        // Percent of a day's catch in Gull Inlet that is left after the longer run out and home.
         public ThreatRule[] Threats=Array.Empty<ThreatRule>();
+        // Path of the day's squall. Its middle is within 75 m north or south of it, see StormFront.
+        public V Squalls;            // World point it passes in the middle of its day, metres. Zero is Gull Inlet's, off the pier.
+        public float Slant;          // Metres north it moves for every metre east. Zero runs straight east or west.
 
         public static readonly Region[] All={
             new Region{Id=RegionId.GullInlet,Code="q1.gull-inlet.01",Name="Gull Inlet",From=1,Open=true,
@@ -40,6 +43,7 @@ namespace Minnow
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Squid,true)}},
             new Region{Id=RegionId.BellBank,Code="q2.bell-bank.01",Name="Bell Bank",From=2,Open=true,Share=50,
+                Squalls=new V(650,0,364),Slant=.4f, // Along the herring grounds, which lie on a line from the quay out to the north-east.
                 Fish=new[]{MarketFish.Herring},
                 Weather=new[]{TripWeather.Unsettled,TripWeather.Rough},
                 Threats=new[]{new ThreatRule(ThreatKind.Sharks,MarketFish.Herring,true)}},
@@ -55,12 +59,14 @@ namespace Minnow
             new Region{Id=RegionId.TheSounding,Code="q6.the-sounding.02",Name="The Sounding",From=6,Open=true,Share=85,
                 Fish=new[]{MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.Salmon},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled,TripWeather.Rough}},
-            // Closed until it has a harbor to look at and fish of its own.
-            new Region{Id=RegionId.NoioBay,Code="q8.noio-bay.01",Name="Noio Bay",From=8,
-                Fish=Array.Empty<MarketFish>(),
+            // Closed until it has been played in Unity. What is left to do: Docs/Noio-Bay.md.
+            new Region{Id=RegionId.NoioBay,Code="q8.noio-bay.01",Name="Noio Bay",From=8,Share=80,
+                Fish=new[]{MarketFish.Skipjack},
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled}},
         };
         public static Region Of(RegionId id)=>Array.Find(All,r=>r.Id==id);
+        /// <summary>Some region that is open holds this fish, so a company can be asked for it.</summary>
+        public static bool Holds(MarketFish fish)=>Array.Exists(All,r=>r.Open && Array.IndexOf(r.Fish,fish)>=0);
 
         // The region the main game is in. Depth, coast, fish grounds and chart all follow it.
         public static Region Now {get;private set;}=All[0];
@@ -68,6 +74,8 @@ namespace Minnow
         internal static Func<V,float> Coast;
         // Swell from 0 to 1 that a steady wind keeps up at a point, squall or not. Null where the sea is calm between squalls.
         internal static Func<V,float> Breeze;
+        // Share of a squall's swell and wind waves that reaches a point, 0 to 1. Null where only the berth is sheltered. Gull Inlet has its own rule.
+        internal static Func<V,float> Lee;
         // Metres to the nearest hazard without a collision shape: a reef, a mark or the map's edge. Null in Gull Inlet.
         internal static Func<V,float> Bare;
         // Crab grounds of the region. Null where Gull Inlet's list applies. Always as many as in Gull Inlet, see CrabGround.
@@ -76,7 +84,7 @@ namespace Minnow
         {
             if(Now.Id==id)return;
             Now=Of(id)??throw new ArgumentOutOfRangeException(nameof(id));
-            Coast=Bare=Breeze=null;Crab=null;Fill();
+            Coast=Bare=Breeze=Lee=null;Crab=null;Fill();
         }
         // Written in Region.Water.cs. Tools/Operations builds without that file, where this call drops out.
         static partial void Fill();

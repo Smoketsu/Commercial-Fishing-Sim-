@@ -116,10 +116,11 @@ namespace Minnow
                 }
                 s.Center=Position(s,0);
             }
-            return new Population(seed,this,this is SoundingMap?groups.Concat(SalmonRun.Open(groups.Length,dice)).ToArray():groups);
+            return new Population(seed,this,this is SoundingMap?groups.Concat(SalmonRun.Open(groups.Length,dice)).ToArray():
+                this is NoioBay?groups.Concat(NoioFish.Open(groups.Length,dice)).ToArray():groups);
         }
         // Each school circles its ground. tick: the trip clock.
-        static V Position(Population.School s,int tick)
+        internal static V Position(Population.School s,int tick)
         {
             float a=s.phase+tick*Motor.Dt*s.cruise; // Angle round the ground, radians.
             return s.den+s.range*new V(Cos(a),0,.7f*Sin(a));

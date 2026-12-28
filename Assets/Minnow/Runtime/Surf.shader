@@ -28,7 +28,7 @@ Shader "Minnow/Surf"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Water/Shaders/SampleWaterSurface.hlsl"
-            // p: place on the still sea, world metres. uv: metres off the rock, metres along the coast, strength 0 to 1,
+            // p: place on the still sea, world metres. uv: metres off the rock, metres along the coast (below 0 on an open reef), strength 0 to 1,
             // and for the sheet that climbs the rock its height, 0 at the sea to 1 at the top. That is below 0 in the flat strip.
             struct In { float3 p:POSITION; float4 uv:TEXCOORD0; };
             struct Out
@@ -115,9 +115,16 @@ Shader "Minnow/Surf"
                 float2 p=i.still;
                 float t=_Time.y;
                 float2 drift=float2(Noise(p*.31+t*.17),Noise(p.yx*.37-t*.14))-.5; // Slow eddies.
-                float size=Size(i.uv.z);
+                float size=i.uv.y<0?i.uv.z*lerp(.45,1,_Sea):Size(i.uv.z); // Ocean swell breaks on an open reef in calm weather too, and warns a crew off it.
                 float reach=1.1+6.4*size;                           // Metres off the rock where the white ends.
                 float d=max(0,i.uv.x)+drift.x*1.5*saturate(size*2)+(Noise(p*1.7+drift)-.5)*.5; // Metres off the rock, with a ragged edge.
+                float whole=1;                                      // Share of the white that is left on an open reef. 1 along a coast.
+                if(i.uv.y<0)                                        // No rock hides the inner edge there, so both edges are torn and the breaker has gaps.
+                {
+                    float torn=.6*Noise(p*.21+t*.05)+.4*Noise(p*.57-t*.07); // 0 to 1, in patches of 5 and 2 metres.
+                    d+=3.4*torn-3.2;
+                    whole=smoothstep(0,1.6,i.uv.x+3-3.2*torn)*smoothstep(.22,.55,.7*Noise(float2(i.uv.y*.075,t*.04))+.45*torn);
+                }
                 float go,power,hit;Swell(i.uv.y,go,power,hit);
                 float wash=max(exp(-2.6*go),hit);                   // White left from the last hit, or growing with the next.
                 float rim=1-smoothstep(.10+.25*size,.35+reach*(.16+.62*wash*power),d); // Along the rock, thrown out by each hit.
@@ -142,7 +149,7 @@ Shader "Minnow/Surf"
                     tint=lerp(float3(.45,.68,.70),float3(.92,.98,.97),drops);
                     alpha=open*(1-smoothstep(.55,1,i.uv.w))*saturate(size*9);
                 }
-                return i.lightAndVisibility*float4(tint,alpha);
+                return i.lightAndVisibility*float4(tint,alpha*whole);
             }
             ENDHLSL
         }

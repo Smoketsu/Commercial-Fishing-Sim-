@@ -103,7 +103,7 @@ namespace Minnow.Heron
             if(Landed && !Open && Near(h.Pos,Knot,.6f))return Job.Untie;
             if(Near(h.Pos,Rack,.8f) && (Holds(seat) || Held(-1)>=0))return Holds(seat)?Job.HangUp:Job.TakePusher;
             if(!alternate || Holds(seat))return Job.None;
-            if(w.NetPhase==0 && !Landed && Near(h.Pos,new F(-.48f,1.45f),1.21f))return !On?Job.FitTrawl:!Shrimping && ShrimpGround.Here?Job.FitShrimp:Job.FitRing;
+            if(w.NetPhase==0 && !Landed && Near(h.Pos,new F(-.48f,1.45f),1.21f))return !On?(PoleRig.Here?Job.None:Job.FitTrawl):!Shrimping && ShrimpGround.Here?Job.FitShrimp:Job.FitRing;
             return Job.None;
         }
         // Slot of the loose fish nearest to p, or -1. p: feet in model metres.
@@ -160,6 +160,10 @@ namespace Minnow.Heron
             return Landed?Boxes(net,lying):Boxes(net)+Boxes(lying);
         }
 
+        // The net on the winch can catch this kind. The sounder shows no other. Skipjack dive out under the ring.
+        internal bool Takes(StockKind kind)=>Shrimping?kind==ShrimpGround.Kind:On?kind is StockKind.Mackerel or StockKind.Herring or StockKind.Pollock:
+            kind!=StockKind.Cod && kind!=StockKind.Halibut && kind!=PoleRig.Skipjack && kind!=ShrimpGround.Kind;
+
         // Lets the mouth go at the stern of hull. Public so that a scripted run that moves the boat can move the net with her.
         public void Shoot(Frame hull){Mouth=Fishery.Flat(hull.World(Stern));Pace=Deep=0;mud=0;Snagged=taut=false;}
         // One tick of towing. room: boxes free for everything here, including what is already caught.
@@ -176,8 +180,7 @@ namespace Minnow.Heron
             for(int i=1;i<grounds.Groups.Length;i++)
             {
                 var school=grounds.Groups[i];
-                if((Shrimping?school.Species!=ShrimpGround.Kind:
-                    school.Species!=StockKind.Mackerel && school.Species!=StockKind.Herring && school.Species!=StockKind.Pollock) ||
+                if(!Takes(school.Species) ||
                     Inlet.Range(school.Center,Mouth)>HalfMouth+school.Spread)continue;
                 uint inside=0; // Fish in the mouth now, one bit each.
                 for(int n=0;n<school.Capacity;n++)
@@ -230,6 +233,11 @@ namespace Minnow.Heron
         }
         void Untie(int tick)
         {
+            Renew();
+            Open=true;opened=tick;List(); // The slots have changed, and a throw names one of them.
+        }
+        void Renew()
+        {
             // A bed never reuses a slot, so each bag gets a new one. Fish left from the last bag keep their places.
             var old=bed;var kept=deck.ToArray();
             bed=new Bed();deck.Clear();bags++;
@@ -240,7 +248,6 @@ namespace Minnow.Heron
                 if(f.State==Phase.Falling)hopper.Add(kept[i]);
                 else Spill(kept[i],f.Center,F.Zero,MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y));
             }
-            Open=true;opened=tick;List(); // The slots have changed, and a throw names one of them.
         }
         void Spill(Catch fish,F at,F speed,float yaw)
         {
@@ -285,7 +292,7 @@ namespace Minnow.Heron
                     hopper.Add(f);f.Gone=true;deck[i]=f;
                 }
             }
-            Pack(packed);
+            Pack(w,packed);
             Table.Step(w,new F(-9.81f*MathF.Sin(w.Roll*.017453293f),9.81f*MathF.Sin(w.Pitch*.017453293f)));
             List();
         }
@@ -300,14 +307,22 @@ namespace Minnow.Heron
                         Mark=new FishMark(FishMark.Roll(deck[i].School,deck[i].Index),FishMark.FreshAt(deck[i].Air,-1,now))});
             }
         }
+        // A fish swung aboard with a pole joins the ones on deck. at, speed, yaw: as in the bed. clock: trip tick.
+        internal void Swing(int school,int index,F at,F speed,float yaw,int clock)
+        {
+            if(bags==0 || deck.Count==SpillBed.Capacity)Renew(); // The bed takes no fish before its first bag.
+            Spill(new Catch{School=school,Index=index,Kind=PoleRig.Skipjack,Air=clock},at,speed,yaw);
+        }
+        // Fish that still fit into the box this school has started, 0 when it has none.
+        internal int Gap(int school)=>-(deck.FindAll(f=>!f.Gone && f.School==school).Count+hopper.FindAll(f=>f.School==school).Count)&HeronShip.PerBox-1;
         // Four fish of one school make a box. The last ones of a school go in a part box.
-        void Pack(Action<FishLot> packed)
+        void Pack(HeronWatch w,Action<FishLot> packed)
         {
             for(int i=0;i<hopper.Count;)
             {
                 int school=hopper[i].School;
                 var box=hopper.FindAll(f=>f.School==school);
-                if(box.Count<HeronShip.PerBox && (deck.Exists(f=>!f.Gone && f.School==school) || Landed && net.Exists(f=>f.School==school)))
+                if(box.Count<HeronShip.PerBox && (w.Poles?.Expects(school)==true || deck.Exists(f=>!f.Gone && f.School==school) || Landed && net.Exists(f=>f.School==school)))
                 {i++;continue;} // More of them are still to come.
                 var lot=new FishLot{School=school,Kind=box[0].Kind,Air=box[0].Air,Ice=-1};
                 for(int n=0;n<box.Count && n<HeronShip.PerBox;n++)
@@ -368,7 +383,7 @@ namespace Minnow.Heron
             foreach(var f in Loose)
             {
                 w.Write((byte)f.Slot);w.Write((short)MathF.Round(f.At.X*1000));w.Write((short)MathF.Round(f.At.Y*1000));
-                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(f.Fall|(f.Kind==StockKind.Herring?32:f.Kind==ShrimpGround.Kind?64:f.Kind==StockKind.Pollock?96:0))); // A fall ends after 18 ticks.
+                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(f.Fall|(f.Kind==StockKind.Herring?32:f.Kind==ShrimpGround.Kind?64:f.Kind==StockKind.Pollock?96:f.Kind==PoleRig.Skipjack?128:0))); // A fall ends after 18 ticks.
                 w.Write(f.Mark.Bits);
             }
             w.Write((byte)BenchKind);w.Write((byte)Bench.Count);
@@ -393,8 +408,8 @@ namespace Minnow.Heron
             {
                 var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadInt16()*.0001f};
                 int tail=r.ReadByte();f.Mark=new FishMark(r.ReadUInt16());
-                f.Fall=tail&31;f.Kind=(tail>>5) switch{0=>StockKind.Mackerel,1=>StockKind.Herring,2=>ShrimpGround.Kind,_=>StockKind.Pollock};
-                if(tail>127)throw new InvalidDataException();
+                f.Fall=tail&31;f.Kind=(tail>>5) switch{0=>StockKind.Mackerel,1=>StockKind.Herring,2=>ShrimpGround.Kind,4=>PoleRig.Skipjack,_=>StockKind.Pollock};
+                if(tail>159)throw new InvalidDataException();
                 if(f.Slot>=SpillBed.Capacity || f.Fall>SpillBed.DropTicks)throw new InvalidDataException();
                 t.Loose.Add(f);
             }

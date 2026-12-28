@@ -111,8 +111,8 @@ namespace Minnow
             marker.localScale=Vector3.one*(1+.055f*Mathf.Sin(Time.time*6));
         }
         // Both of your own hands on something carried. eye: camera. hand, elbow: for side 0 left and 1 right, see HeronView.
-        // bar: they close over a crossbar. Otherwise they press on the sides of a crate.
-        public void HoldLoad(Transform eye,System.Func<int,Transform> hand,System.Func<int,Transform> elbow,bool bar)
+        // bar: they close over a crossbar. pole: they close round a pole that points away from them. Otherwise they press on the sides of a crate.
+        public void HoldLoad(Transform eye,System.Func<int,Transform> hand,System.Func<int,Transform> elbow,bool bar,bool pole=false)
         {
             hands.gameObject.SetActive(true);
             for(int side=0;side<2;side++)
@@ -120,7 +120,8 @@ namespace Minnow
                 int sign=2*side-1;
                 openPalms[side].gameObject.SetActive(false);
                 cuffs[side].gameObject.SetActive(false); // Grip gloves belong to the Tin Minnow.
-                if(bar)Hold(side,hand(side),new Vector3(0,-.3f,1),Vector3.left*sign,.03f,.95f,eye,elbow(side).position);
+                if(pole)Hold(side,hand(side),ShipView.RodFingers(side,false),ShipView.RodThumb(side,false),.02f,.95f,eye,elbow(side).position);
+                else if(bar)Hold(side,hand(side),new Vector3(0,-.3f,1),Vector3.left*sign,.03f,.95f,eye,elbow(side).position);
                 else Hold(side,hand(side),new Vector3(0,-.3f,1),new Vector3(-.35f*sign,1,.3f),.045f,.1f,eye,elbow(side).position);
             }
         }

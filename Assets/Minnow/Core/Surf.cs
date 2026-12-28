@@ -14,13 +14,15 @@ namespace Minnow
         {
             public readonly V At;            // Point on the waterline, world metres, at height 0.
             public readonly V Out;           // Way to open water, one metre long.
-            public readonly float Along;     // Metres walked along the coast so far. Keeps the pattern even round corners. Round an island it runs up to the far side and back.
+            public readonly float Along;     // Metres walked along the coast so far. Keeps the pattern even round corners. Below 0 on an open reef, which has no rock to hide the foam's inner edge. Round an island it runs up to the far side and back.
             public readonly float Strength;  // 0 at the end of a strip and 1 on an open coast.
             public readonly bool First;      // A new strip starts here, so it isn't joined to the row before.
             public Row(V at,V outward,float along,float strength,bool first){At=at;Out=outward;Along=along;Strength=strength;First=first;}
         }
         public const float Step=2;           // Metres between rows, at most. Up to a quarter more round an iceberg.
         const float Harbour=60,Calm=.3f;     // Metres round the berth where the surf is down to this share. It is back in full after as many metres again.
+
+        const float Taper=12;                // Metres over which a breaker on an outer reef thins out towards each end.
 
         // Every row of a region. Takes up to a second for the largest one, so ask for it off the main thread.
         // Reads only fixed data of that region, also while the game is in another one.
@@ -43,9 +45,18 @@ namespace Minnow
             }
             else
             {
-                var land=water switch{BellWater=>BellWater.Land,IceStrait=>IceStrait.Land,SoundingMap=>SoundingWater.Land,ChartedWater map=>map.Land,_=>Array.Empty<V[]>()};
+                var land=water switch{NoioBay=>NoioBay.Surfed,BellWater=>BellWater.Land,IceStrait=>IceStrait.Land,SoundingMap=>SoundingWater.Land,ChartedWater map=>map.Land,_=>Array.Empty<V[]>()};
                 foreach(var shore in land)Trace(shore,true);
-                if(water is NoioBay)foreach(var reef in NoioBay.Breakers)Trace(reef,false); // Waves break on her outer reefs, far from any shore.
+                if(water is NoioBay)foreach(var reef in NoioBay.Breakers) // Waves break on her outer reefs, far from any shore.
+                {
+                    int from=rows.Count;Trace(reef,false); // from: this breaker's first row.
+                    float start=rows[from].Along,end=rows[^1].Along;
+                    for(int k=from;k<rows.Count;k++) // Thins out over its last metres, or it would look cut off.
+                    {
+                        var r=rows[k];
+                        rows[k]=new Row(r.At,r.Out,-1-r.Along,r.Strength*Min(1,Min(r.Along-start,end-r.Along)/Taper),r.First);
+                    }
+                }
                 if(water is IceStrait)
                     for(int i=0;i<IceStrait.Bergs.Length;i++)
                     {

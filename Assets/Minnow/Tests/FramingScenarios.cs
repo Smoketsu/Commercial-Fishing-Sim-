@@ -43,18 +43,19 @@ namespace Minnow
             foreach(float side in new[]{-1f,0,1})
             foreach(float height in new[]{0f,1})
             foreach(float load in new[]{.03f,.54f,.98f,1.19f})
+            foreach(float tug in new[]{0f,.25f,.5f,.75f,1}) // At .5 the rod is already all the way round, but not yet all the way down.
             for(int step=0;step<60;step++)
             {
                 float time=step*.02f;
                 var rod=new RodMotion(RodPhase.Fighting,time,time,load,time*1.4f,
-                    load>.5f,side,0,height);
-                FightFraming.Rig(rod,fov,aspect,true,out var grip,out var aim);
+                    load>.5f,side,0,height,false,tug);
+                FightFraming.Rig(rod,fov,aspect,true,new V(9*side,-2,2),out var grip,out var aim);
                 float half=MathF.Tan(fov*MathF.PI/360);
                 void Visible(V pt,string part)
                 {
                     float lim=pt.Z*half;
                     if(!(pt.Z>0 && Math.Abs(pt.X)<lim*aspect && Math.Abs(pt.Y)<lim))
-                        throw new Exception($"Clipped {part} fov={fov} aspect={aspect} side={side} height={height} load={load} t={time} pos={pt}");
+                        throw new Exception($"Clipped {part} fov={fov} aspect={aspect} side={side} height={height} load={load} tug={tug} t={time} pos={pt}");
                 }
                 Visible(grip,"grip");
                 Visible(grip+V.Transform(rod.Left,aim),"knob");

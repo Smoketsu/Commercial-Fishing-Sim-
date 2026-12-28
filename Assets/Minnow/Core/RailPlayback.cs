@@ -19,7 +19,13 @@ namespace Minnow
         public bool OwnerMark { get; private set; }
         public float Drag { get; private set; }
         float height;
+        // Loose line as shown and heard, metres. An eased reel gives a running fish more line than it takes, but that fish is still
+        // pulling. So in a run the first RunSlack metres count as tight. The on-screen hint also waits longer in a run, see FightGuide.
+        const float RunSlack=.9f;
         public float Slack { get; private set; }
+        // How hard the fish pulls on this rod right now, 0 to 1. A loose line passes nothing on, a loaded one the most.
+        // The pose, the view and the reel sound all follow it, so they jerk together.
+        public float Tug { get; private set; }
         public Q Swim { get; private set; }
         public Disturbance Splash { get; private set; }
         V impact;
@@ -32,6 +38,20 @@ namespace Minnow
             (2.1f+.8f*MathF.Abs(MathF.Sin(Age*5.6f))):1;
         public float Wake=>previous.Phase==RodPhase.Fighting ?
             1-RodMotion.Ramp((MathF.Abs(Depth)-.03f)/.31f):0;
+        // Drawn and heard only, never part of the fight. A hooked fish shakes its head, so the rod is pulled in jerks.
+        // RunBeat, TapBeat, NodBeat: ticks from one jerk to the next in a run, just before one, and the rest of the time.
+        const int RunBeat=13,TapBeat=10,NodBeat=31;
+        // How hard the fish pulls on the rod, 0 to 1. m: the fish's move. later: seconds since its Tick, so the jerk is smooth between ticks.
+        static float Jerks(FishMove m,float later)
+        {
+            int since=m.Running ? m.Tick-m.Start:m.Warning ? m.Tick-m.Start+20:m.Tick; // Ticks since this kind of jerks began.
+            int beat=m.Running ? RunBeat:m.Warning ? TapBeat:NodBeat;
+            float t=since%beat*Motor.Dt+later; // Seconds since the last jerk began.
+            float jerk=RodMotion.Ramp(t/.06f)*MathF.Exp(-9*Math.Max(0,t-.06f)); // Up in .06 s, mostly gone .25 s later.
+            if(!m.Running)return (m.Warning ? .35f:.22f)*jerk;
+            float hit=since<RunBeat ? 1:since/beat%2==1 ? .7f:.9f; // The first jerk of a run is the hardest.
+            return Math.Clamp(m.Power/1.22f*(.3f+.7f*hit*jerk),0,1); // .3: the steady pull under the jerks. 1.22: the largest Power.
+        }
         public RodMotion Sample(Rod rod,int rail,int clock,float delta,bool local,bool reel,float pitch=0)
         {
             bool restart=!seen || clock<lastClock || clock-lastClock>12;
@@ -67,8 +87,11 @@ namespace Minnow
             if(changed || rod.Phase!=RodPhase.Fighting) Drag=0;
             else if(clock>lastClock)
                 Drag=Math.Clamp((rod.Payout-previous.Payout)/((clock-lastClock)*Motor.Dt),0,2.5f);
-            Slack+=(rod.Slack-Slack)*mix;
+            Slack+=(MathF.Max(0,rod.Slack-(rod.Surge ? RunSlack:0))-Slack)*mix;
             pull+=(rod.Pull-pull)*mix;
+            float tug=rod.Phase!=RodPhase.Fighting ? 0:Jerks(new FishMove(rod),now-sample)*
+                (1-RodMotion.Ramp(Slack/.45f))*(.65f+.35f*Math.Clamp(rod.Tension,0,1));
+            Tug+=(tug-Tug)*(restart ? 1:1-MathF.Exp(-45*delta));
             Depth+=(rod.Depth-Depth)*mix;
             if(changed) verticalSpeed=0;
             else if(clock>lastClock)
@@ -110,7 +133,7 @@ namespace Minnow
             previous=rod;
             lastClock=clock;
             seen=true;
-            return new RodMotion(rod.Phase,Age,now,rod.Tension,rotation,rod.Surge,pull,Slack,height,rod.Warning);
+            return new RodMotion(rod.Phase,Age,now,rod.Tension,rotation,rod.Surge,pull,Slack,height,rod.Warning,Tug);
         }
     }
 }

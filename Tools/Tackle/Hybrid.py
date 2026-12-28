@@ -68,10 +68,11 @@ for i,f in enumerate(frames):
             rect(x-w//2,y,w,19)
             label(x-w//2,y,state,14,accent)
         drag=f['drag']>.12 or f['warning']
-        if i*2000>=next_sound and (f['Winding'] or drag or hot or f['Slack']>.25):
-            slack=f['Slack']>.25
-            tooth(i*2000,1.55 if hot else .54 if slack else 1.18 if drag else .8+.36*load,1 if hot else .55 if slack else .8)
-            next_sound=i*2000+rate*(.045 if hot else .29 if slack else .075 if drag else .15)
+        if i*2000>=next_sound and (f['Winding'] or drag or hot or f['loose']>.25):
+            slack=f['loose']>.25
+            tug=f['tug'] # How hard the fish pulls, 0 to 1. The same mix as ReelSound in the game.
+            tooth(i*2000,1.55 if hot else .54 if slack else 1.18 if drag else .8+.36*load,1 if hot else .55 if slack else .8+.2*tug)
+            next_sound=i*2000+rate*(.045 if hot else .29 if slack else .1-.06*tug if drag else .15)
     last=phase
     rect(140,46,244,58)
     rect(20,46,4,58,mint,1)

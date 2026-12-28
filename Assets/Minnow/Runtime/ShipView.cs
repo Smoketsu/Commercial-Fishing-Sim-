@@ -192,6 +192,8 @@ namespace Minnow
             {
                 var tool=heron.Pusher(w,i);
                 if(tool)ReachRod(i,tool.TransformPoint(Minnow.Heron.TrawlView.Grip(-1)),tool.TransformPoint(Minnow.Heron.TrawlView.Grip(1)),.1f);
+                var pole=heron.Pole(w,i);
+                if(pole)HoldRod(i,pole.rotation,pole.TransformPoint(Minnow.Heron.PoleView.Grip(-1)),pole.TransformPoint(Minnow.Heron.PoleView.Grip(1)),-1); // Neither hand is on a crank.
                 var h=w.Crew[i];
                 if(h.Active && h.Box)Press(i,heron.Deck.TransformPoint(Minnow.Heron.HeronView.Crate(h,h.Yaw)),heron.Deck.rotation*Quaternion.Euler(0,h.Yaw,0),new Vector3(.245f,.09f,-.06f));
             }
@@ -205,7 +207,7 @@ namespace Minnow
                 return;
             }
             if(Deck.Boat!=Boat.BlueHeron || heron==null || heron.Carried==Minnow.Heron.HeronView.Load.None)return;
-            fish.HoldLoad(eye,heron.Hand,heron.Elbow,heron.Carried==Minnow.Heron.HeronView.Load.Pusher);
+            fish.HoldLoad(eye,heron.Hand,heron.Elbow,heron.Carried==Minnow.Heron.HeronView.Load.Pusher,heron.Carried==Minnow.Heron.HeronView.Load.Pole);
         }
         // The Northbound's version of ShowHeron. deck: her working deck, or null before the first packet.
         // smooth: deck came in a packet, so ease the pot between two of them.

@@ -8,7 +8,8 @@ using UV=System.Numerics.Vector2;
 namespace Minnow
 {
     // Noio Bay's ground, from the hills down over the reefs to the deep sea floor, the mountains behind it, and the top and sides of the pier.
-    // The sea floor is exactly the one boats run aground on, because the water is clear enough to steer by it.
+    // The sea floor is the one boats run aground on, because the water is clear enough to steer by it. Exact at each corner of the drawn
+    // grid. Between corners it is hardly ever deeper, see Docs/Noio-Bay.md.
     // Hull world metres. East is +X, north is +Z, up is +Y.
     public sealed partial class NoioLand
     {
@@ -16,7 +17,8 @@ namespace Minnow
         public static readonly string[] Surfaces={Ground,Slab,Ridge,Kit};
         public const float Deck=.6f;                          // Top of the pier, metres above the sea.
         const float Side=4096;                                // Metres that the ground's one texture covers, from the south-west corner of the drawn ground.
-        const float Fine=8,Coarse=80;                         // Metres between two corners on the chart, and at most far from it.
+        const float Fine=10,Coarse=80;                        // Metres between two corners on the chart, where they lie on the depth numbers of NoioBay, and at most far from it.
+        const float Sag=.1f;                                  // Half the metres by which the two ways to split a square of ground must differ before the shallower one is taken.
         const float Tile=6;                                   // Metres that the pier's texture covers.
         const float Foot=7;                                   // How far down the pier's sides go, metres. Deeper than the dredged berth.
         static readonly int[] lie=Heights(NoioBay.LieText),ridge=Heights(NoioBay.RidgeText); // Heights as stored: the ground, and the mountains.
@@ -91,7 +93,8 @@ namespace Minnow
                 V a=at[j*wide+i],b=at[j*wide+i+1],c=at[(j+1)*wide+i+1],d=at[(j+1)*wide+i]; // South-west corner, then counterclockwise.
                 if(!parts.TryGetValue((i/block,j/block),out var p))Pieces.Add(parts[(i/block,j/block)]=p=new Piece{Surface=Ground});
                 void Corner(int s,int t,V point){p.Points.Add(point);p.Normals.Add(Lean(i+s,j+t));p.Uv.Add(new UV((x[i+s]-NoioBay.GroundE)/Side,(y[j+t]-NoioBay.GroundN)/Side));}
-                if(Abs(a.Y-c.Y)<Abs(b.Y-d.Y)){Corner(0,0,a);Corner(0,1,d);Corner(1,1,c);Corner(0,0,a);Corner(1,1,c);Corner(1,0,b);} // Split along the flatter way, so reef edges stay smooth.
+                float sag=(a.Y+c.Y-b.Y-d.Y)/4;                 // Metres that a split from a to c lies above the charted floor in the middle, and one from b to d below it.
+                if(Abs(sag)>Sag && Max(Max(a.Y,c.Y),Max(b.Y,d.Y))>-6?sag>0:Abs(a.Y-c.Y)<Abs(b.Y-d.Y)){Corner(0,0,a);Corner(0,1,d);Corner(1,1,c);Corner(0,0,a);Corner(1,1,c);Corner(1,0,b);} // Along the flatter way, so reef edges stay smooth. In shallow water the shallower way, so nobody trusts depth that isn't there.
                 else {Corner(0,0,a);Corner(0,1,d);Corner(1,0,b);Corner(1,0,b);Corner(0,1,d);Corner(1,1,c);}
             }
         }

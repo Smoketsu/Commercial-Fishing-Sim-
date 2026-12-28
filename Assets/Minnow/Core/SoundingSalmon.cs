@@ -80,6 +80,21 @@ namespace Minnow
 
     public sealed partial class NetHaul
     {
-        static partial void Pen(Population day,int group)=>day.Groups[group].penned=day.Tick;
+        static partial void Pen(Population day,int group)
+        {
+            var school=day.Groups[group];
+            school.penned=day.Tick;
+            school.Alarm=0; // The net is all it minds now. Scared by the engine it would dive out under the net, while the skipper has to get back to the marker.
+        }
+        const float Astray=50; // Farthest that nets may drive a school off a course of its own in one day, metres. Bell Bank's mackerel pass the reef at 62.
+        static partial void Shift(Population day,int group,V step)
+        {
+            var school=day.Groups[group];
+            school.den+=step;
+            float far=school.den.Length(); // Only for a school without a range is this the way it was driven, see BellWater.Position.
+            if(school.range>0 || far<=Astray)return;
+            V over=school.den*(1-Astray/far); // The part beyond the limit.
+            school.den-=over;school.Center-=over;
+        }
     }
 }

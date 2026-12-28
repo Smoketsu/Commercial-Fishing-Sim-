@@ -36,6 +36,7 @@ namespace Minnow
         int hitIndex;
         public float LastImpact {get;private set;}
         readonly AudioLowPassFilter[] filters=new AudioLowPassFilter[4];
+        public readonly List<Vector4> Boils=new List<Vector4>(); // Where feeding fish whip up the sea in this frame. X and Z: world metres. Y: strength, 0 to 1. W: metres from its middle to its edge.
         float ISea.Height(V p)
         {
             int misses=ocean.DisplayMisses;
@@ -95,6 +96,7 @@ namespace Minnow
         void OnDisable()=>Clear();
         public void Clear()
         {
+            Boils.Clear();
             if(!showing)return;
             showing=false;
             field.Clear();mesh.Clear();hitIndex=0;LastImpact=0;
@@ -153,6 +155,7 @@ namespace Minnow
             field.Step(frame,this,clock,epoch,lever,ocean.Severity*.5f);
             if(windshield)windshield.Show(field.Glass);
             BuildSurface(frame,eyes,false);
+            Boils.Clear(); // Whoever wants them fills them again for the next frame.
             FinishSurface(frame,duck);
         }
 
@@ -275,20 +278,14 @@ namespace Minnow
                 // Continuous geometry below covers the hull. Only the
                 // prop boils still use individual surface footprints.
                 if(!a.Jet)continue;
-                // HDRP returns the surface tangent plane with the projection.
-                Vector3 along=forward*(a.Length*.5f);
-                Vector3 across=Vector3.Cross(Vector3.up,forward)*(a.Width*.5f);
-                along.y=-Vector3.Dot(normal,along)/normal.y;
-                across.y=-Vector3.Dot(normal,across)/normal.y;
-                int start=points.Count;
-                for(int row=-1;row<=1;row++)
-                for(int col=-1;col<=1;col++)
-                {
-                    float ridgeHeight=row==0 && col==0?lift:0;
-                    points.Add(center+along*row+across*col+Vector3.up*(.035f+ridgeHeight));
-                    uv.Add(new Vector4(col,row,a.Foam,a.Seed+5));
-                }
-                Quad(start,3);Quad(start+1,3);Quad(start+3,3);Quad(start+4,3);
+                Froth(center,normal,forward,a.Length*.5f,a.Width*.5f,lift,a.Foam,a.Seed);
+            }
+            for(int k=0;k<Boils.Count;k++)
+            {
+                var b=Boils[k];
+                int missed=ocean.DisplayMisses;
+                float height=ocean.DisplayPlane(new V(b.x,0,b.z),out var normal); // The sea there, and the way it slopes.
+                if(missed==ocean.DisplayMisses)Froth(new Vector3(b.x,height,b.z),normal,Vector3.forward,b.w,b.w,0,b.y,k%4);
             }
             Trim(used);
             if(wake)
@@ -369,6 +366,23 @@ namespace Minnow
                     Billboard(d.Position.U(),right*(d.Size*.62f),up*d.Size,1-d.Age/d.Life);
                 }
             }
+        }
+        // A patch of churning white water. center: on the drawn sea. normal: way the sea faces there. forward: level, length and width are half its
+        // sizes along and across it, metres. lift: height of its middle over the sea, metres. seed: 0 to 3.4, so that two patches differ.
+        void Froth(Vector3 center,Vector3 normal,Vector3 forward,float length,float width,float lift,float strength,float seed)
+        {
+            // HDRP returns the surface tangent plane with the projection.
+            Vector3 along=forward*length,across=Vector3.Cross(Vector3.up,forward)*width;
+            along.y=-Vector3.Dot(normal,along)/normal.y;
+            across.y=-Vector3.Dot(normal,across)/normal.y;
+            int start=points.Count;
+            for(int row=-1;row<=1;row++)
+            for(int col=-1;col<=1;col++)
+            {
+                points.Add(center+along*row+across*col+Vector3.up*(.035f+(row==0 && col==0?lift:0)));
+                uv.Add(new Vector4(col,row,strength,seed+5));
+            }
+            Quad(start,3);Quad(start+1,3);Quad(start+3,3);Quad(start+4,3);
         }
         void FinishSurface(Frame frame,bool duck)
         {

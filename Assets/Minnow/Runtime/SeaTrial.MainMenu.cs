@@ -417,7 +417,8 @@ namespace Minnow
                 case "BLUE HERON":
                     LessonBoard("Ring net tutorial",TutorialKind.Ring);
                     LessonBoard("Trawl tutorial",TutorialKind.Trawl);
-                    LessonBoard("Shrimp tutorial",TutorialKind.Shrimp);break;
+                    LessonBoard("Shrimp tutorial",TutorialKind.Shrimp);
+                    if(Region.Of(RegionId.NoioBay).Open)LessonBoard("Pole fishing tutorial",TutorialKind.Poles);break;
                 case "ICE STRAIT":LessonBoard("Tutorial",TutorialKind.Ice);break;
                 case "NORTHBOUND":LessonBoard("Tutorial",TutorialKind.Crab);break;
             }

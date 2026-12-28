@@ -61,11 +61,14 @@ namespace Minnow
         public bool Easing=>Spatial ? (front&State.Tail)!=0:Enabled!=0 && Until<=-2250 && Until>-2750;
         public static Danger Start(int seed,bool drill=false)=>new Danger{
             Enabled=1,front=drill ? 0:State.Moving,Until=drill ? Warning:50*(625+(int)((uint)seed%121)),FromEast=(byte)(seed&1)};
-        public void Practice(bool moving)
+        // moving: a squall that comes across the water, or else one that strikes where the boat is in 25 seconds.
+        // boat: where the boat is, so that the moving one always starts 440 m east of it. Only X counts.
+        public void Practice(bool moving,V boat=default)
         {
             Enabled=1;FromEast=1;
             front=moving ? State.Moving|State.Practice:0;
             Until=moving ? StormFront.PracticeTicks:Warning;
+            if(moving)Until+=(int)((Region.Now.Squalls.X-boat.X)/(new StormFront(StormFront.PracticeSeed,0).Speed*Motor.Dt)); // It moves west, so Speed is below zero.
         }
         public StormFront Plan(int seed)=>Spatial ?
             new StormFront((front&State.Practice)!=0 ? StormFront.PracticeSeed:seed,Until):default;

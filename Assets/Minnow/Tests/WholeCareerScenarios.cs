@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Minnow.Heron;
 using V=System.Numerics.Vector3;
 
 namespace Minnow
@@ -28,6 +29,19 @@ namespace Minnow
             Check(worked.Contains((Boat.BlueHeron,RegionId.GullInlet,MarketFish.Shrimp)),"never went shrimping, only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.TinMinnow,RegionId.GullInlet,MarketFish.Tuna)),"never fished for tuna, only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.TinMinnow,RegionId.GullInlet,MarketFish.Squid)),"never jigged for squid, only "+string.Join(" ",worked));
+        }
+        // The same with Noio Bay open. Once it is open in the game, CareerWhole does this by itself.
+        static void CareerNoio()
+        {
+            var bay=Region.Of(RegionId.NoioBay);bool open=bay.Open; // open: as the game has it, put back at the end.
+            var worked=new HashSet<(Boat,RegionId,MarketFish)>();
+            bay.Open=true;
+            var c=new CareerRun(4,worked);
+            try{c.Play();}
+            catch(Exception e){throw new Exception($"contract {c.P.Book.Period} day {c.P.Book.Days.Count}, {c.P.Book.Contract.Fish} in {c.P.Book.Contract.Region}: {e.Message}",e);}
+            finally{c.Dispose();bay.Open=open;}
+            Check(worked.Contains((Boat.BlueHeron,RegionId.NoioBay,MarketFish.Skipjack)),"never fished with poles");
+            Check(MenuWords.Catches(Installation.Heron).Contains(MarketFish.Skipjack)==open,"the shop shows skipjack only while the bay is open");
         }
         sealed class CareerRun : IDisposable
         {
@@ -79,7 +93,7 @@ namespace Minnow
             public void Play()
             {
                 var cleared=new HashSet<RegionId>(); // Regions with a cleared contract.
-                for(int day=0;!(cleared.Contains(RegionId.WhiteShelf) && cleared.Contains(RegionId.TheSounding));day++)
+                for(int day=0;!(cleared.Contains(RegionId.WhiteShelf) && cleared.Contains(RegionId.TheSounding) && (cleared.Contains(RegionId.NoioBay) || !Region.Of(RegionId.NoioBay).Open));day++)
                 {
                     Check(day<200,"no end in sight, only "+string.Join(" ",cleared));
                     Shop();Lockers();
@@ -185,6 +199,11 @@ namespace Minnow
                     b.Until(()=>b.Script.Done,12000,"net set");b.Kit.Stow(Commit,true);
                 }
                 else if(fish==MarketFish.Shrimp){var t=Shrimping(seed);w=t.W;LandShrimp(t,1,Commit);}
+                else if(fish==MarketFish.Skipjack)
+                {
+                    var t=new HeronTrip(2,seed);w=t.W;t.Run(1);Net(t);
+                    int landed=Poled(t,First(t,PoleRig.Skipjack),6000,Commit);Check(landed>=4,"skipjack swung aboard: "+landed);
+                }
                 else if(boat==Boat.BlueHeron)
                 {
                     var t=new HeronTrip(2,seed);w=t.W;

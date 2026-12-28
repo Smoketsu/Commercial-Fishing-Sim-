@@ -29,10 +29,11 @@ namespace Minnow
             if(Self.Hands==HandPose.Pusher){w.Act(slot,ActionKey.Drop,hull);return;}
             var chute=Spot(.4f,8.67f,true);       // Below, where the crates come down.
             int bay=Rack(p);                      // The rack it fills now, or -1 when all are full.
-            if(!p.Power && w.Readings.Red==0 && !(box && !low)) // No crate goes down the ladder in anybody's arms.
+            if(!p.Power && w.Readings.Red==0)
             {
                 Doing="Resetting the breaker";
-                if(box)w.Act(slot,ActionKey.Drop,hull);else Do(ref cmd,Spot(1.36f,5.4f,true),Chore.Power);
+                if(box && !low)Do(ref cmd,Spot(-1.3f,8.17f),Chore.Return); // No crate goes down the ladder in anybody's arms.
+                else if(box)w.Act(slot,ActionKey.Drop,hull);else Do(ref cmd,Spot(1.36f,5.4f,true),Chore.Power);
                 return;
             }
             if(p.Fault!=0 || jammed)
@@ -51,6 +52,7 @@ namespace Minnow
                 if(p.Locked)Do(ref cmd,Spot(.6f,8.67f),Chore.Unlock);else jammed=false;
                 return;
             }
+            if(!box && Bait(ref cmd,p))return;
             if(low)
             {
                 Doing="Stowing boxes";
@@ -88,6 +90,17 @@ namespace Minnow
             if(p.Sorted>0){Do(ref cmd,Spot(-1.3f,6.67f),Chore.Cut);return;}
             if(p.Cut>0){Do(ref cmd,Spot(-1.3f,8.17f),Chore.Pack);return;}
             Winch(ref cmd,ship);
+        }
+        // Throws bait and runs the spray while somebody fishes with a pole. False when nobody does, or there is nothing to throw it to.
+        bool Bait(ref Command cmd,Minnow.Heron.HeronWatch p)
+        {
+            var rig=p.Poles;
+            if(rig==null || rig.School==0 || rig.Bait==0 || !Array.Exists(rig.Poles,x=>x.Seat>=0))return false;
+            if(Self.Pos.Y<-1 && Shutting(ref cmd,p))return true; // Below, it shuts the open rack before it goes up.
+            Doing="Throwing bait";
+            var at=Spot(PoleRig.Well.X,PoleRig.Well.Y);
+            if(!rig.Spray)Do(ref cmd,at,Chore.Spray,true);else if(rig.Frenzy<.6f)Do(ref cmd,at,Chore.Chum);else Go(ref cmd,at);
+            return true;
         }
         // The rack to fill: the shorter of two, one on each side, so that she stays level. The others when those are full.
         static int Rack(Minnow.Heron.HeronWatch p)
@@ -133,6 +146,8 @@ namespace Minnow
             if(p.NetPhase==2){Doing=Haul(ship)?"Hauling the net":t.On?"Tow the net, then stop":fast && (ship.InRing>=enough || inWater>patience)?"Slow down to haul the net":"Waiting for fish in the ring";if(Haul(ship))Do(ref cmd,at,Chore.Net);return;}
             if(p.NetPhase!=0){Doing="At the net";return;}
             if(ship.Full){Doing="The hold is full";return;}
+            if(p.Poles?.Bait>0 && p.Poles.School>0){Doing="Take a pole and fish";return;}
+            if(p.Poles?.Bait==PoleRig.Tank){Doing="The bait tank is full";return;}
             if(Target==MarketFish.Shrimp && !t.Shrimping && ShrimpGround.Here){Doing="Fitting the shrimp net";Do(ref cmd,at,t.On?Chore.FitShrimp:Chore.FitTrawl,true);return;}
             bool there=t.On?ship.SchoolRange>0 && ship.SchoolRange<80:ship.InRing>=enough; // Fish are where the net can take them.
             Doing=!there?"Waiting for a school":fast?"Slow down to shoot the net":"Shooting the net";
@@ -143,7 +158,7 @@ namespace Minnow
         {
             Doing="Clearing the deck";
             var here=Self.Pos+V.UnitZ*HeronHull.Mid;
-            if(t.Nearest(here)>=0){if(wait==0 && w.ShipRequest(Id,++click,Chore.Toss,true,hull))wait=76;return;}
+            if(Self.Pos.Y>=-1 && t.Nearest(here)>=0){if(wait==0 && w.ShipRequest(Id,++click,Chore.Toss,true,hull))wait=76;return;}
             V best=Self.Pos;float near=99;        // The closest place from which one can be reached.
             foreach(var f in t.Loose)
             {

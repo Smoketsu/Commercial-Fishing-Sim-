@@ -139,10 +139,11 @@ namespace Minnow
             if(s.Mode==Mode.Down || s.Mode==Mode.Stagger) return 0;
             return Presence.Comfort(roll,Presence.Surface(s.Pos)==Sole.Cabin,quietCabin);
         }
-        void EyeMotion(Sailor s)
+        // placed: the camera was placed in this frame. If not, it still has the last pull of a fish and the sway of walking in it, so the last aim stays.
+        void EyeMotion(Sailor s,bool placed)
         {
-            aimOrigin=eyes.transform.position;
-            aimForward=eyes.transform.forward;
+            if(placed){aimOrigin=eyes.transform.position;aimForward=eyes.transform.forward;}
+            eyes.transform.rotation*=pulled;pulled=Quaternion.identity; // After the aim, so a jerk of the rod cannot change whom an order points at.
             if(ownSlot<0 || exterior || !presenceActive) {SubmergeContacts(false);return;}
             ref var b=ref bodies[ownSlot];
             float since=Time.time-b.entry;

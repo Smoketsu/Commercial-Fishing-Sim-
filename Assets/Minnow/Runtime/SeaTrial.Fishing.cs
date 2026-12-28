@@ -103,19 +103,21 @@ namespace Minnow
             PrepareReel();
             bool winding=Mouse.current!=null && Mouse.current.leftButton.isPressed && !Mouse.current.rightButton.isPressed;
             float load=LoadRatio(rod);
-            bool loose=rod.Slack>.25f,hot=load>.72f,drag=playback.Drag>.12f;
+            bool loose=playback.Slack>.25f,hot=load>.72f,drag=playback.Drag>.12f;
             if(!winding && !loose && !hot && !drag && !rod.Warning) return;
             reelAudio.pitch=hot ? 1.55f:loose ? .54f:drag || rod.Warning ? 1.18f:.8f+.36f*load;
-            reelAudio.PlayOneShot(click,hot ? 1:loose ? .55f:.8f);
-            nextClick=Time.unscaledTime+(hot ? .045f:loose ? .29f:drag || rod.Warning ? .075f:.15f);
+            float tug=playback.Tug; // The line goes out in bursts, with the jerks of the rod.
+            reelAudio.PlayOneShot(click,hot ? 1:loose ? .55f:Mathf.Lerp(.8f,1,tug));
+            nextClick=Time.unscaledTime+(hot ? .045f:loose ? .29f:drag || rod.Warning ? Mathf.Lerp(.1f,.04f,tug):.15f);
         }
 
         FightFraming fightCamera;
+        Quaternion pulled=Quaternion.identity; // How the fish turns the view this frame. EyeMotion adds it once the aim of a crew order is taken.
         bool focusFish=true;
         int focusEpoch;
         void FishingFocusOption()
         {
-            bool enabled=MenuLook.Switch(focusFish,"Zoom in while fishing");
+            bool enabled=MenuLook.Switch(focusFish,"Zoom and tug the view while fishing");
             if(enabled==focusFish) return;
             focusFish=enabled;
             PlayerPrefs.SetInt("minnow.fishFocus",enabled ? 1:0);
@@ -127,12 +129,14 @@ namespace Minnow
                 fightCamera=default;
             focusEpoch=display.Epoch;
             if(self.Mode!=Mode.Deck || !focusFish) return;
-            var rod=display.Fishing.At(display.Fishing.Owned(self.Id));
+            int rail=display.Fishing.Owned(self.Id);
+            var rod=display.Fishing.At(rail);
             bool active=!menu && !wheel && rod.Phase==RodPhase.Fighting;
             var eye=eyes.transform;
             var target=rod.Point.U()+Vector3.up*(.76f*rod.Depth);
             fightCamera.Step(eye.InverseTransformPoint(target).N(),active,Time.deltaTime);
             eye.rotation*=fightCamera.Rotation.U();
+            if(active) pulled=FightFraming.Drawn(eye.InverseTransformPoint(target).N(),view.fish.rods[rail].playback.Tug).U(); // The pull as drawn in the last frame.
             eyes.fieldOfView=fightCamera.VerticalFov(fov);
         }
 

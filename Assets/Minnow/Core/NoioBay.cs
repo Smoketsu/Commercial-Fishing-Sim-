@@ -21,6 +21,11 @@ namespace Minnow
         public override Bank[] Banks {get;}={};
         public override BottomGround[] Bottom {get;}={};
         public override HerringGround[] Herring {get;}={};
+        const float Quiet=.2f,Inside=750,Outside=1150; // Share of a squall's swell left in the lagoon. Chart metres east where it starts to grow, and where it is full.
+        /// <summary>Share of a squall's swell that reaches p, 0 to 1. The outer reef breaks the rest, so the lagoon is the place to wait a squall out.</summary>
+        internal static float Lee(V p)=>Quiet+(1-Quiet)*Inlet.Ease(Inside,Outside,EN(p).X);
+        // What waves can break on: the natural shore and the pier. Foam round the thin piles and small boats would look like a reef.
+        internal static V[][] Surfed=>Coast.Concat(Docks).ToArray();
         // Measured depth, metres, blended between the four nearest numbers. c: chart metres.
         protected override float Floor(V c)
         {

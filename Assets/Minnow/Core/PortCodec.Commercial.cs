@@ -87,7 +87,7 @@ namespace Minnow
             w.Write((byte)c.Region);w.Write((byte)c.Fish);w.Write((byte)c.Days);w.Write(c.Target);w.Write((byte)c.Weather);w.Write((byte)c.Threat);
         }
         // Refuses a job in a region without fish. Nobody could finish it, and no desk offers one. It does not ask whether the region is
-        // Open, because tests close and open regions while jobs there go on.
+        // Open, because tests close and open regions while jobs there go on. So an edited save could hold a job in a closed region.
         static Contract ReadContract(BinaryReader r)
         {
             var c=new Contract((RegionId)r.ReadByte(),(MarketFish)r.ReadByte(),r.ReadByte(),r.ReadInt32(),(TripWeather)r.ReadByte(),(ThreatKind)r.ReadByte());
@@ -150,7 +150,7 @@ namespace Minnow
                 Check(x.Count>=1 && x.Count<=(crab?CommercialHold.LiveCount:4) && x.Grams>0 && x.Grams<=500000*x.Count);
                 int unit=x.Kind switch {MarketFish.Mackerel=>2500,MarketFish.Herring=>3750,MarketFish.Cod=>4000,
                     MarketFish.Halibut=>5500,MarketFish.KingCrab=>1250,MarketFish.Shrimp=>3750,MarketFish.Squid=>3750,
-                    MarketFish.Pollock=>2500,MarketFish.JonahCrab=>1250,MarketFish.Salmon=>3750,MarketFish.Tuna=>60000,_=>0};
+                    MarketFish.Pollock=>2500,MarketFish.JonahCrab=>1250,MarketFish.Salmon=>3750,MarketFish.Tuna=>60000,MarketFish.Skipjack=>3750,_=>0};
                 int extra=x.Fresh-unit*x.Count;
                 Check(unit>0 && extra>=0 && extra<=(x.Kind==MarketFish.Cod?1000*x.Count:0) && extra%1000==0 &&
                     x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh);

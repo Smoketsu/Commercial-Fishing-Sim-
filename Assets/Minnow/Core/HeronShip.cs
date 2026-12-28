@@ -70,7 +70,7 @@ namespace Minnow
                 V feet=s.Local?s.Pos:hull.Local(s.World(hull));
                 if(!s.Local && feet.Y>-.9f)feet.Y=0; // A jump ends on this spot.
                 astern|=s.Id!=0 && s.Mode!=Mode.Ghost && HeronHull.CodEnd.Contains(feet,Deck.Radius,1.78f);
-                if(seats[i]!=s.Id){Trawl.PutBack(i);Trawl.Table.Leave(i);Plant.Crew[i]=new Hand();seats[i]=s.Id;}
+                if(seats[i]!=s.Id){Trawl.PutBack(i);Plant.Poles?.PutBack(i);Trawl.Table.Leave(i);Plant.Crew[i]=new Hand();seats[i]=s.Id;}
                 var h=Plant.Crew[i];
                 h.Active=s.Id!=0 && s.Mode==Mode.Deck;h.Engaged=s.Patch!=0 || !CrewRules.Available(s,tote,ring);
                 h.Pos=s.Pos+V.UnitZ*HeronHull.Mid;
@@ -87,8 +87,7 @@ namespace Minnow
             for(int i=1;i<grounds.Groups.Length;i++)
             {
                 var school=grounds.Groups[i];  // School.Bottom says the same, but Tools/Operations builds with an older Grounds.cs.
-                if(school.Species==StockKind.Cod || school.Species==StockKind.Halibut ||
-                    (school.Species==ShrimpGround.Kind)!=Trawl.Shrimping)continue;
+                if(!Trawl.Takes(school.Species))continue;
                 float range=Inlet.Range(school.Center,ring);
                 if(range<near && school.Free!=0)
                 {
@@ -130,10 +129,11 @@ namespace Minnow
                 {
                     haul=Look(grounds,hull.World(RingCentre));
                     long op=grounds.NextRodOperation();
-                    int room=Math.Min(12,(MaxBoxes-Aboard)*PerBox); // Population hands out at most 12 at once.
+                    bool bait=haul.Kind==PoleRig.Nehu && Plant.Poles!=null; // Live bait goes into the tank and takes no box.
+                    int room=Math.Min(12,bait?PoleRig.Tank-Plant.Poles.Bait:(MaxBoxes-Aboard)*PerBox); // Population hands out at most 12 at once.
                     haul.Fish=haul.Fish==0?0:grounds.Reserve(op,haul.School,grounds.Tick,haul.Fish,room);
                     claim=haul.Fish==0?0:op;
-                    Plant.Haul=(Count(haul.Fish)+PerBox-1)/PerBox;
+                    Plant.Haul=bait?0:(Count(haul.Fish)+PerBox-1)/PerBox;
                     if(Plant.Use(i,click,expected,alt))return true;
                     Release(grounds);return false;
                 }
@@ -164,10 +164,12 @@ namespace Minnow
             if(claim!=0)grounds?.Close(claim,false);
             claim=0;haul=default;Plant.Haul=0;
         }
-        // Crew slot i drops the crate or pusher in their arms.
+        // Crew slot i has a pusher or a fishing pole in both hands.
+        internal bool Holds(int i)=>Trawl.Holds(i) || Plant.Poles?.Held(i)>=0;
+        // Crew slot i drops the crate, pusher or pole in their arms.
         internal void Drop(int i)
         {
-            Trawl.PutBack(i);
+            Trawl.PutBack(i);Plant.Poles?.PutBack(i);
             var h=Plant.Crew[i];
             if(!h.Box)return;
             bool below=h.Lower;
@@ -194,12 +196,15 @@ namespace Minnow
             if(hauling && claim!=0 && MathF.Abs(Plant.Knots)>SpillKnots){Release(grounds);Escaped=true;}
             Trawl.Blocked=hauling && Trawl.On && astern && Plant.NetTime<=.1f;
             if(Trawl.Blocked)Plant.NetTime=.1f; // The winch waits until they stand clear.
+            if(!PoleRig.Here)Plant.Poles=null;else Plant.Poles??=new PoleRig();
             Plant.Step();
             Trawl.Tow(Plant,grounds,hull,MaxBoxes-Stowed);
             if(hauling && Plant.NetPhase==0)
             {
                 if(Trawl.On)Trawl.Land(grounds,clock);else Land(grounds,clock);
             }
+            Plant.Poles?.Step(Plant,grounds,hull,school=>(MaxBoxes-Aboard)*PerBox+Trawl.Gap(school),
+                (school,index,at,speed,yaw)=>Trawl.Swing(school,index,at,speed,yaw,clock));
             Trawl.Step(Plant,lot=>{lot.Id=++lastLot;raw.Add(lot);Plant.Raw++;Plant.Made++;Plant.Revision++;},clock);
             var table=Trawl.Table;
             if(table.Clean){table.Clear();sorted.Add(Take(raw));Plant.Raw--;Plant.Sorted++;Plant.Revision++;}
@@ -235,6 +240,7 @@ namespace Minnow
         void Land(Population grounds,int clock)
         {
             if(claim!=0)grounds.Close(claim,true);
+            if(haul.Kind==PoleRig.Nehu){Plant.Poles?.Fill(Count(haul.Fish));claim=0;haul=default;return;}
             for(uint left=haul.Fish;left!=0;)
             {
                 var lot=haul;lot.Id=++lastLot;lot.Fish=0;lot.Air=clock;lot.Ice=-1;
@@ -291,10 +297,11 @@ namespace Minnow
         {
             var trawl=new MemoryStream();
             s.Trawl.Write(new BinaryWriter(trawl));
+            s.Plant.Poles?.Write(new BinaryWriter(trawl)); // Only in Noio Bay.
             byte[] plant=HeronWire.Write(s.Plant,0),data=new byte[header+trawl.Length+plant.Length];
             BitConverter.GetBytes(epoch).CopyTo(data,0);
             data[4]=(byte)s.InRing;data[5]=(byte)s.Aboard;data[6]=(byte)s.Booked;
-            data[7]=(byte)((s.Tripped?1:0)|(s.Escaped?2:0)|(s.Trawl.ShrimpNext?4:0));
+            data[7]=(byte)((s.Tripped?1:0)|(s.Escaped?2:0)|(s.Trawl.ShrimpNext?4:0)|(s.Plant.Poles!=null?8:0));
             BitConverter.GetBytes((ushort)s.SchoolRange).CopyTo(data,8);
             BitConverter.GetBytes((ushort)s.SchoolBearing).CopyTo(data,10);
             data[12]=layout;
@@ -316,6 +323,7 @@ namespace Minnow
                 next=HeronWire.Read(data.AsSpan(split).ToArray(),out _,true);
                 var trawl=new MemoryStream(data,header,split-header);
                 next.Trawl=HeronTrawl.Read(new BinaryReader(trawl));next.Trawl.ShrimpNext=(data[7]&4)!=0;
+                if((data[7]&8)!=0)next.Poles=PoleRig.Read(new BinaryReader(trawl));
                 if(trawl.Position!=trawl.Length)return false;
             }
             catch(Exception e) when(e is IOException || e is InvalidDataException){return false;} // The second is not an IOException.
@@ -342,6 +350,7 @@ namespace Minnow
             var job=w.Context(seat);          // What E would do here.
             var other=w.Context(seat,true);   // What R would do here.
             var t=w.Trawl;
+            if(w.Poles?.Hint(w,seat) is string pole)return pole;
             string some=t.Bag+(t.Shrimping?" scoops":" fish"); // What is in the net.
             if(job==Chore.Untie)return "E  Untie cod end   /   "+some;
             if(job==Chore.None && t.Table.Busy && ShrimpTable.At(h) && !t.Holds(seat))
@@ -419,14 +428,14 @@ namespace Minnow
                 // shortcut: the inside ladders move a person at once, add a climb when there is an animation for it
                 h.Climb=0;s.Board(h.Pos-V.UnitZ*HeronHull.Mid);
             }
-            s.Hands=h.Box?HandPose.Crate:Ship.Trawl.Holds(i)?HandPose.Pusher:HandPose.Idle;
+            s.Hands=h.Box?HandPose.Crate:Ship.Holds(i)?HandPose.Pusher:HandPose.Idle;
             return true;
         }
         void StepShip(Command[] inputs,Frame hull)
         {
             if(Ship==null)return;
             for(int i=0;i<6;i++) // A crate falls when its carrier is knocked down, grabbed or washed away.
-                if((Ship.Plant.Crew[i].Box || Ship.Trawl.Holds(i)) && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0))DropCrate(Crew[i].Id);
+                if((Ship.Plant.Crew[i].Box || Ship.Holds(i)) && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0))DropCrate(Crew[i].Id);
             Ship.Mirror(Crew,inputs,hull,Box.Owner,Line.User);
             Ship.Step(Grounds,hull,Throttle,Risk.Water.Pump!=0,Readings.Red!=0,Fishing.Hold.Clock);
             for(int i=0;i<6;i++)
@@ -438,7 +447,7 @@ namespace Minnow
                     if(Crew[i].Mode==Mode.Deck && Crew[i].Protected==0){Release(Crew[i].Id);Crew[i].KnockDown();}
                 }
                 if(h.Box)Crew[i].Hands=HandPose.Crate;
-                else if(Ship.Trawl.Holds(i))Crew[i].Hands=HandPose.Pusher;
+                else if(Ship.Holds(i))Crew[i].Hands=HandPose.Pusher;
                 else if(Crew[i].Hands>=HandPose.Crate)Crew[i].Hands=HandPose.Idle;
             }
         }
