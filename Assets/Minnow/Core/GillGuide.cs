@@ -173,7 +173,6 @@ namespace Minnow
                         break;
                     case GillStage.Running:
                         if(pick==null && s.Nodes.Length>GillRig.Panels/2){use=GillAct.Anchor;work="E  Drop the second anchor now";}
-                        else if(pick==null && tray==null)work="The net is running out"; // Or else the ballast, which is in reach here too, would offer its E.
                         break;
                     case GillStage.Fishing:
                         if(pick==null && s.Hookable(hull)>=0){use=GillAct.Hook;work="E  Hook the marker";}
@@ -189,6 +188,14 @@ namespace Minnow
             foreach(string part in new[]{work,pick,tray})if(part!=null && words.Count<2)words.Add(part);
             return words.Count==0?null:string.Join("     ",words);
         }
+
+        public const string RunsOut="The net is running out"; // Stands in for the prompt of the ballast while Holds is true.
+        /// <summary>
+        /// True where E would move the ballast beside a net that runs out. There it waits. A loose fish, the hatch, the chest and a crewmate keep their keys.
+        /// self: the player. s: the net. cargo: where the weight stands.
+        /// </summary>
+        public static bool Holds(Sailor self,GillState s,int cargo)=>
+            s.Stage==GillStage.Running && GillGear.AtRail(self.Pos) && Deck.Nearby(self.Pos,self.Mode,cargo)==Fixture.Ballast;
 
         /// <summary>
         /// The one thing this player should do next, in up to nine words. slot: this player's crew slot, -1 for none. pilot: this player has the wheel.
@@ -220,7 +227,7 @@ namespace Minnow
                     if(!pilot && full)return ice;
                     if(!pilot && head)return s.Jammed?"Throw the head away, or the net waits":"Throw the head away";
                     if(s.Jammed)return "Pull a fish free, or the net waits";
-                    if(pilot)return s.Load>2500?"Steer toward the net marker":"Engine idle. The net pulls the boat";
+                    if(pilot)return s.Load>2500?"Ease back toward the net":"Engine in neutral. The net pulls the boat";
                     return rail>0?"Haul, and pull the fish free":"Run the hauler at the left rail";
                 default:
                     if(!pilot && rail>0)return full?ice:head?"Throw the head away":"Pull the last fish free";

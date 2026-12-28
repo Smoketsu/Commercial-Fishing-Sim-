@@ -107,6 +107,7 @@ namespace Minnow
             var station=Deck.Nearby(self.Pos,self.Mode,latest.Cargo);
             if (latest.Box.CanTake(self,latest.Cargo,latest.Line) && station==Fixture.None)
                 AskTote(ToteAction.Take);
+            else if (station==Fixture.Ballast && GillNow is GillState gear && GillGuide.Holds(self,gear,latest.Cargo)) return; // See GillHint.
             else if (latest.Box.Owner!=Me) local.UseRpc(Watch.UseKey(station,latest.Hatch!=0,latest.Ice!=0));
         }
 

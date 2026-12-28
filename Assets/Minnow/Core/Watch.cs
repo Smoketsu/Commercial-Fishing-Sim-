@@ -126,6 +126,7 @@ namespace Minnow
         }
 
         public const string Steering="WASD  Engine and steering     E  Leave"; // The prompt at the wheel of every boat.
+        public const string Shifting="E  Move ballast"; // The prompt at the weight.
         public static string Prompt(Sailor s, Frame f, Ring line, int cargo, ulong pilot, bool hatch=false, bool ice=false)
         {
             if (s.Mode==Mode.Helm) return Steering;
@@ -147,7 +148,7 @@ namespace Minnow
                 case Fixture.Chart:
                     return "N  Open the chart";
                 case Fixture.Lamp: return "E  Deck light";
-                case Fixture.Ballast: return "E  Move ballast";
+                case Fixture.Ballast: return Shifting;
                 case Fixture.Board: return Ski.Ready(f) ? "E  Water ski     B  Trail a lure" : "";
                 case Fixture.Roof: return Lookout.Prompt;
             }

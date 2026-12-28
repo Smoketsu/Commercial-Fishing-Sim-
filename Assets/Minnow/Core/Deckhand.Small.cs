@@ -201,9 +201,10 @@ namespace Minnow
         {
             int held=Gill.Held(slot),stuck=Gill.Tally(Berth.Scoop),well=Gill.Tally(Berth.Well); // Fish in its arms, in the mesh over the pen, and in the pen.
             bool hauls=Gill.Stage==GillStage.Hauling;
+            if(onLine && !hauls && held+stuck+well==0 && Gill.Stage==GillStage.Aboard)onLine=false; // The net is home and every fish iced.
             if(lid && !hauls && held+stuck+well==0)
             {
-                bool shared=false;                // Someone else stands at the chest and may still need it.
+                bool shared=w.Fishing.Pending>0;  // Someone else stands at the chest or has a rod fish for it.
                 for(int i=0;i<6;i++)shared|=i!=slot && w.Crew[i].Id!=0 && w.Crew[i].Mode==Mode.Deck && Fishery.AtIce(w.Crew[i].Pos,w.Cargo);
                 if(!w.IceOpen || shared)lid=false;
                 else
@@ -213,7 +214,6 @@ namespace Minnow
                     return true;
                 }
             }
-            if(onLine && !hauls && held+stuck+well==0 && Gill.Stage==GillStage.Aboard)onLine=false; // The net is home and every fish iced.
             if(!onLine && !hauls && held+stuck+well==0)return false;
             if(w.Fishing.Owned(Id)>=0 || w.Fishing.Hold.Carrier==Id){FreeHands(ref cmd);return true;} // The rod first.
             if(held>0)

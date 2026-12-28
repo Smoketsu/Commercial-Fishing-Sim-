@@ -260,7 +260,7 @@ namespace Minnow
         // The words on screen name only keys that work, and a packet carries everything.
         static void GillWords()
         {
-            var b=new GillBoat(2);var said=new System.Collections.Generic.HashSet<string>();
+            var b=new GillBoat(2);var said=new System.Collections.Generic.HashSet<string>();bool held=false; // held: the ballast was seen to wait.
             b.Script=()=>
             {
                 if(b.Tick%7!=0)return;
@@ -277,7 +277,12 @@ namespace Minnow
                         Check(!words.Contains("G  ") || drop==GillAct.Drop,"G does nothing: "+words);
                         Check(!words.Contains("X  ") || cut==(words.Contains("back")?GillAct.Toss:GillAct.Unhook),"X does nothing: "+words);
                     }
-                    else Check(b.Rig.Stage!=GillStage.Running || !GillGear.AtRail(b.W.Crew[k].Pos) || b.W.Crew[k].Mode!=Mode.Deck,"nothing said at the hauler while the net runs out, so another prompt would show");
+                    else if(b.Rig.Stage==GillStage.Running && k==1)
+                    {
+                        bool Holds(V at){var who=b.W.Crew[1];who.Pos=at;return GillGuide.Holds(who,s,0);}
+                        held|=Holds(GillFeet);Check(Holds(GillFeet) && GillGear.AtRail(GillFeet),"the ballast waits while the net runs out");
+                        Check(!Holds(new V(-.6f,0,-3.1f)) && !Holds(new V(-1.65f,0,-1.5f)) && !Holds(new V(1,0,-2.5f)),"the hatch, the chest and the other side keep their E");
+                    }
                     foreach(bool ground in new[]{true,false})
                     {
                         string step=GillGuide.Step(s,k,b.W.Pilot==(ulong)k+1,b.W.Pilot!=0,b.Hull,ground);
@@ -295,7 +300,8 @@ namespace Minnow
             b.Do(1,GillAct.Hook);
             b.Script=()=>{watching();b.Keys[1].Keys=Buttons.Reel;b.Do(1,GillAct.Pull);};
             b.Until(()=>b.Rig.Tally(Berth.Well)==GillRig.PenHolds && b.Rig.Jammed,9000,"a full pen");b.Run(20);b.Do(1,GillAct.Take);b.Run(20);b.W.Crew[1].Board(ChestFeet);b.Run(20);b.W.IceOpen=false;b.Run(20);
-            foreach(string w in new[]{"E  Throw the first marker","The net is running out","E  Hook the marker","E  Pull the fish free","The pen is full","E  Open ice chest"})Check(said.Any(x=>x.Contains(w)),"never said: "+w);
+            foreach(string w in new[]{"E  Throw the first marker","E  Hook the marker","E  Pull the fish free","The pen is full","E  Open ice chest"})Check(said.Any(x=>x.Contains(w)),"never said: "+w);
+            Check(held,"nobody stood at the ballast while the net ran out");
             Check(said.Count>14,said.Count+" different lines");
         }
         // Buying it, which kit goes out for which fish, saves, and the sale. All at prices the game had.
@@ -348,7 +354,9 @@ namespace Minnow
                 }
         }
         // One player who sets and steers, with the hired deckhand at the rail.
-        static void SoloGill()
+        static void SoloGill(){SoloGill(false);SoloGill(true);}
+        // carries: the player has a rod fish in their arms when the last fish of the net is iced.
+        static void SoloGill(bool carries)
         {
             var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"));
             var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>rig.Step(b.Hull,b.Keys);
@@ -367,8 +375,9 @@ namespace Minnow
             Console.WriteLine($"      {rig.Iced(0)} of {caught} cod iced by the deckhand, {(b.Tick-from)*Motor.Dt:F0} s after the order");
             Check(caught>=5 && rig.Iced(0)==caught,"every fish iced: "+b.Log.Tail);
             Check(b.W.IceOpen,"the chest is open for the last fish");
-            b.Run(200);Check(b.Hand.Next=="Haul the net" && rig.Stage==GillStage.Aboard,"and then it waits for the next order");
-            Check(!b.W.IceOpen,"it shuts the ice chest that it opened");
+            if(carries)b.W.Fishing.A=new Rod{Phase=RodPhase.Held,Owner=1,Fish=310,Revision=6};
+            b.Run();Check(b.Hand.Next=="Haul the net" && rig.Stage==GillStage.Aboard,"and then it waits for the next order, also for a net set at once");
+            b.Run(200);Check(b.W.IceOpen==carries,"it shuts the ice chest that it opened, but not before a rod fish");
         }
     }
 }
