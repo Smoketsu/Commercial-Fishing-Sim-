@@ -293,6 +293,11 @@ namespace Minnow
                 Check(!trawl.Landed && trawl.Loose.Count<=HeronTrawl.Heap && most<1000,$"{trawl.Loose.Count} pieces on deck, packet of {most} bytes");
                 int kept=trawl.Loose.Count(f=>f.Kind==ScallopGround.Kind),rest=trawl.Loose.Count(f=>f.Kind==Rubble.Kind);string pile=ShipGuide.Pile(trawl); // Scallops and rocks there now, and what the screen says.
                 Check(pile.EndsWith(rest+" rocks on deck") && pile.Contains(" scallops")==kept>0 && pile.Contains(shrimp?" scoops":" fish")==trawl.Loose.Count>kept+rest,"each kind by its own name: "+pile);
+                if(rest==HeronTrawl.Heap && !shrimp) // The ring net still fishes, because its catch goes to the table.
+                {
+                    while(trawl.On)t.Must(1,trawl.Next,true);
+                    Check(t.Haul(Array.FindIndex(t.W.Grounds.Groups,g=>g.Species==StockKind.Herring))==3 && trawl.Loose.Count==rest && trawl.Loose.All(f=>f.Kind==Rubble.Kind),$"{t.Ship.Plant.Raw} boxes on the table, {trawl.Loose.Count} pieces on deck");
+                }
                 Console.WriteLine($"      {pile}. {rocks} rocks left on deck, then the {(shrimp?"shrimp net":"trawl")} takes {first}: {trawl.Loose.Count} pieces, packet up to {most} bytes");
             }
         });

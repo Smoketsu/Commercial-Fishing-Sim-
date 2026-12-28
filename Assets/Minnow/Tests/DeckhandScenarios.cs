@@ -261,6 +261,19 @@ namespace Minnow
         // Scallops: the captain tows slowly over two beds, stops the engine when a boulder holds the dredge, and stops for the haul. The deckhand does the rest.
         static void SoloScallop()=>OnBed(RegionId.BellBank,()=>
         {
+            // Beside a bed, with only rock in the dredge: which stops are meant for the deckhand.
+            {
+                var one=new HandBoat();one.Hand.Target=MarketFish.Scallop;var ship=one.W.Ship;V at=ScallopGround.All[0].Point+new V(25,0,-52);
+                one.Hull=HandBoat.Still(at);one.Until(()=>ship.Trawl.Dredging && ship.Plant.NetPhase==2,9000,"dredge in the water");
+                // lever: the engine setting. v: her speed, metres a second.
+                void Creep(int ticks,float lever,float v,string what){for(;ticks>0;ticks--){one.W.Throttle=lever;at.Z+=v*Motor.Dt;one.Hull=Hull(at,v);one.Run();Check(ship.Plant.NetPhase==2,"it hauls "+what);}}
+                Creep(2600,.4f,1.2f,"under way");Check(ship.Trawl.Bag>0 && ship.Trawl.Keep==0,"rock and nothing else, "+ship.Trawl.Bag);
+                Creep(600,.06f,.45f,"on a slow, steady tow");Creep(600,-.06f,.2f,"while she is slowed down in reverse");
+                Creep(200,0,.2f,"after 4 seconds");one.Hand.Order();Check(!one.Hand.Working,"stands by");
+                Creep(600,.3f,.8f,"while it stands by");Creep(10,0,.2f,"while it stands by");one.Hand.Order(); // She has stopped again before it is called back.
+                Creep(50,0,.2f,"after 1 second, because of a stop before");Creep(185,0,.2f,"before 5 seconds");
+                one.Until(()=>ship.Plant.NetPhase==3,300,"it hauls after 5 seconds");
+            }
             var b=new HandBoat();b.Hand.Target=MarketFish.Scallop;var trawl=b.W.Ship.Trawl;var plant=b.W.Ship.Plant;
             int slowRock=0,slowFree=0; // Ticks below a knot with only rock in the dredge, and after a boulder let go.
             for(int tow=0;tow<9 && b.W.Ship.Booked<7 && b.Tick<60000;tow++)

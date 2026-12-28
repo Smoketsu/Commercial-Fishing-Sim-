@@ -29,7 +29,6 @@ namespace Minnow
             var ship=w.Ship;var p=ship.Plant;var t=ship.Trawl;
             bool low=Self.Pos.Y<-1,box=Self.Hands==HandPose.Crate; // low: in the hold. box: a crate in its arms.
             inWater=p.NetPhase==2?inWater+1:0;
-            neutral=p.NetPhase==2 && !t.Fast && MathF.Abs(p.Throttle)<=.1f?neutral+1:0;
             if(Self.Hands==HandPose.Pusher){w.Act(slot,ActionKey.Drop,hull);return;}
             var chute=Spot(.4f,8.67f,true);       // Below, where the crates come down.
             int bay=Rack(p);                      // The rack it fills now, or -1 when all are full.
@@ -140,6 +139,12 @@ namespace Minnow
             if(b<0)return false;
             Doing="Shutting a rack";Do(ref cmd,Bay(b),Chore.Release,true);
             return true;
+        }
+        // Counts how long the skipper has had the engine in neutral. Runs in every tick, whatever the deckhand is doing, so that two stops never add up.
+        void CountNeutral(HeronShip ship)
+        {
+            const float idle=.05f; // Largest engine setting that is neutral, forward or back. Not 0, because no key sets the lever there: W and S move it by .011 a tick. Not the .1 that frees a boulder, because she tows at about a knot with it.
+            neutral=ship.Plant.NetPhase==2 && !ship.Trawl.Fast && MathF.Abs(ship.Plant.Throttle)<=idle?neutral+1:0;
         }
         // The net in the water should come in now.
         bool Haul(HeronShip ship)
