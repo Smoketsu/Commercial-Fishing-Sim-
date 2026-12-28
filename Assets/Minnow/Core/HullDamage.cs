@@ -15,7 +15,7 @@ namespace Minnow
         public readonly V Point;      // Where it struck, deck metres. May be off the plating: the dent goes to the nearest plate.
         public readonly V Push;       // Way the striking thing moved, seen from the boat. One metre long, deck axes.
         public readonly float Energy; // Joules the plating has to take up.
-        public readonly float Groove; // Half the length in metres of a narrow groove that an arm presses, up and down the side. 0 for a round dent.
+        public readonly float Groove; // Half the length in metres of the groove that an arm presses, up and down the side. 0 for a round dent.
         public HullHit(V point,V push,float energy,float groove=0){Point=point;Push=push;Energy=energy;Groove=groove;}
 
         // motion: velocity of the striking thing seen from the boat, m/s. outward: straight out of the hull there, one metre long.
@@ -42,8 +42,8 @@ namespace Minnow
     {
         const float Crush=2.5e6f;       // Joules that bend in one cubic metre of plating and frames. Trial value for a small steel ship.
         const float Spread=2.8f;        // Half width of a dent against its depth.
-        const float Narrow=.5f;         // Half width of a groove, metres. A little more than the arm that presses it.
-        const float Cup=.3f,Ring=.1f;   // Metres between the marks of two suckers in a groove, and from the middle of a mark to its bright ring.
+        const float Narrow=1.1f;        // Half width of a groove, metres. A little more than the arm that presses it.
+        const float Cup=.6f,Row=.5f,Ring=.24f; // Metres between the marks of two suckers in a groove, from the groove's own middle to each row of them, and from the middle of a mark to its bright ring.
         const float Deepest=.45f;       // Metres, before the extra hollow between frames and the split. The Northbound's rooms begin 0.7 m inside her plates.
         const float Tears=.3f;          // Depth in metres from which the plating splits.
         const float Frame=.6f;          // Metres between the frames behind the plates.
@@ -374,8 +374,8 @@ namespace Minnow
             metal=.75f*bare;smooth=.25f+.2f*bare;
             if(groove && e<1)                   // Two rows of round marks where the suckers held.
             {
-                float along=x/Cup-Floor(x/Cup)-.5f,far=Sqrt(along*along*Cup*Cup+(Abs(y)-.16f)*(Abs(y)-.16f)); // Metres from the middle of the nearest one, which lies .16 m off the groove's own.
-                if(Abs(far-Ring)<.018f){colour=new V(.55f,.55f,.54f);cover=1;metal=.8f;smooth=.45f;}
+                float along=x/Cup-Floor(x/Cup)-.5f,far=Sqrt(along*along*Cup*Cup+(Abs(y)-Row)*(Abs(y)-Row)); // Metres from the middle of the nearest one.
+                if(Abs(far-Ring)<.03f){colour=new V(.55f,.55f,.54f);cover=1;metal=.8f;smooth=.45f;}
             }
             if(lip>.1f){colour=new V(.6f,.6f,.6f);cover=1;metal=.9f;smooth=.5f;}
             if(split>.35f){colour=new V(.03f,.03f,.034f)+new V(.24f,.21f,.19f)*(Rib(p)>.45f?1:0); // Dark inside, with a frame every so often.

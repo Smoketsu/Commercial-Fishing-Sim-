@@ -10,24 +10,24 @@ namespace Minnow
     {
         public const float Radius=.027f;                         // Half the thickness of a mooring line, metres.
         const float Tile=.28f;                                   // Length of rope that one LaidRope picture covers, metres.
-        const int Sides=10;                                      // Flat faces round it.
+        readonly int faces;                                      // Flat faces round it.
         readonly GameObject drawn;
         readonly Mesh mesh;
         readonly float radius;                                   // Half its thickness, metres.
-        readonly Vector3[] verts,normals;                        // One ring of Sides+1 for each point. The last repeats the first, for the picture's edge.
+        readonly Vector3[] verts,normals;                        // One ring of faces+1 for each point. The last repeats the first, for the picture's edge.
         readonly Vector4[] tangents;                             // Along the rope, for the bumps.
         readonly Vector2[] uv;                                   // Along and around the picture.
 
-        /// <summary>parent: the points are in its metres. material: LaidRope's. points: how many each Draw gets.</summary>
-        public RopeTube(Transform parent,Material material,int points,float radius=Radius)
+        /// <summary>parent: the points are in its metres. material: LaidRope's. points: how many each Draw gets. radius: half its thickness, metres. sides: flat faces round it.</summary>
+        public RopeTube(Transform parent,Material material,int points,float radius=Radius,int sides=10)
         {
-            this.radius=radius;
-            int count=points*(Sides+1);
+            this.radius=radius;faces=sides;
+            int count=points*(faces+1);
             verts=new Vector3[count];normals=new Vector3[count];tangents=new Vector4[count];uv=new Vector2[count];
-            var triangles=new int[(points-1)*Sides*6];
-            for(int i=0,k=0;i<points-1;i++)for(int j=0;j<Sides;j++)
+            var triangles=new int[(points-1)*faces*6];
+            for(int i=0,k=0;i<points-1;i++)for(int j=0;j<faces;j++)
             {
-                int a=i*(Sides+1)+j,b=a+Sides+1;                 // The same corner of this ring and of the next.
+                int a=i*(faces+1)+j,b=a+faces+1;                 // The same corner of this ring and of the next.
                 triangles[k++]=a;triangles[k++]=a+1;triangles[k++]=b;
                 triangles[k++]=b;triangles[k++]=a+1;triangles[k++]=b+1;
             }
@@ -55,14 +55,14 @@ namespace Minnow
                 if(i==0)side=Mathf.Abs(way.y)<.9f?Vector3.up:Vector3.right;
                 side=Vector3.ProjectOnPlane(side,way).normalized; // Carried from ring to ring, so the rope never twists.
                 var other=Vector3.Cross(way,side);
-                for(int j=0;j<=Sides;j++)
+                for(int j=0;j<=faces;j++)
                 {
-                    float a=j*2*Mathf.PI/Sides;
-                    int k=i*(Sides+1)+j;
+                    float a=j*2*Mathf.PI/faces;
+                    int k=i*(faces+1)+j;
                     normals[k]=side*Mathf.Cos(a)+other*Mathf.Sin(a);
                     verts[k]=path[i]+normals[k]*(thick==null?radius:thick[i]);
                     tangents[k]=new Vector4(way.x,way.y,way.z,-1); // -1: the picture's up is cross(way, out), the way j counts.
-                    uv[k]=new Vector2(run/Tile,(float)j/Sides);
+                    uv[k]=new Vector2(run/Tile,(float)j/faces);
                 }
             }
             mesh.vertices=verts;mesh.normals=normals;mesh.tangents=tangents;mesh.uv=uv;

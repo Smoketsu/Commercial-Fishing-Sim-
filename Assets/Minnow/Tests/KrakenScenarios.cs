@@ -36,12 +36,15 @@ namespace Minnow
         static void KrakenPlaces()=>OnHeron(()=>
         {
             var deck=Walk(Deck.Landing,false);
-            for(int arm=0;arm<Kraken.Most;arm++)
+            var k=new Kraken{Stage=KrakenStage.Grip};
+            for(int i=0;i<Kraken.Most;i++)k[i]=new KrakenPatch{Left=1};
+            for(int i=0;i<Kraken.Most;i++)
             {
-                var spots=deck.Keys.Select(c=>new V(c.x*cell,0,c.z*cell)).Where(p=>V.Distance(p,Kraken.Stand(arm))<=Kraken.Reach).ToList();
-                Check(spots.Count*cell*cell>.5f,"Little room to pry at arm "+arm+": "+spots.Count*cell*cell+" m2");
-                for(int other=0;other<arm;other++)Check(V.Distance(Kraken.Stand(arm),Kraken.Stand(other))>2*Kraken.Reach,"Arms "+arm+" and "+other+" share a place");
+                var spots=deck.Keys.Select(c=>new V(c.x*cell,0,c.z*cell)).Where(p=>k.At(p)==i).ToList(); // Those nearer to another patch don't count.
+                Check(spots.Count*cell*cell>1,"Little room to pry at patch "+i+": "+spots.Count*cell*cell+" m2");
             }
+            Check(k.At(Kraken.Stand(2)+V.UnitY*HeronDeck.Floor)<0 && k.At(new V(0,0,3.8f))<0 && k.At(new V(0,3.6f,3.6f))<0,"Pried from the hold, the wheelhouse or the roof");
+            k.B=default;Check(k.At(Kraken.Stand(1)+V.UnitX*.5f)==2,"A patch without suckers hides the next one");
         });
         static void KrakenLetsGo()=>OnHeron(()=>
         {
@@ -51,10 +54,10 @@ namespace Minnow
                 Lie(w,f,Kraken.Warning-1);
                 Check(w.Kraken.Stage==KrakenStage.Warning && w.Blows.Hits.Count==0,"It grabbed before the warning was over");
                 Lie(w,f,1);
-                var (arms,each)=Kraken.Size(players);
-                Check(w.Kraken.Stage==KrakenStage.Grip && w.Kraken.Suckers==arms*each,"Wrong arms for "+players);
-                // Everybody runs to an arm and pries there until it is off. A run of 3 seconds comes first, and again at every change.
-                int ticks=0;var goal=new int[6];var walk=new int[6]; // goal: arm of each player. walk: ticks they still run.
+                var (patches,each)=Kraken.Size(players);
+                Check(w.Kraken.Stage==KrakenStage.Grip && w.Kraken.Suckers==patches*each,"Wrong suckers for "+players);
+                // Everybody runs to a patch and pries there until it is off. A run of 3 seconds comes first, and again at every change.
+                int ticks=0;var goal=new int[6];var walk=new int[6]; // goal: patch of each player. walk: ticks they still run.
                 for(int i=0;i<6;i++){goal[i]=-1;walk[i]=150;}
                 while(w.Kraken.Stage==KrakenStage.Grip && ticks++<4000)
                 {
@@ -74,7 +77,7 @@ namespace Minnow
                 }
                 Check(w.Kraken.Stage==KrakenStage.Leaving && ticks>900 && ticks<2600,players+" players needed "+ticks*Motor.Dt+" s"); // Some time to spare, and never a walkover.
                 Check(w.Risk.Water.Holes==(ticks>Kraken.NextLeak?3:ticks>Kraken.FirstLeak?1:0),"Wrong leaks after "+ticks);
-                Check(w.Blows.Hits.Count==arms && w.Blows.Hits.All(h=>h.Groove>0),"Wrong dents");
+                Check(w.Blows.Hits.Count==2 && w.Blows.Hits.All(h=>h.Groove>0),"Wrong dents");
                 Lie(w,f,Kraken.Sinking);
                 Check(w.Kraken.Stage==KrakenStage.Over && w.Kraken.Busy,"It did not leave");
                 Lie(w,f,Kraken.Calm);
@@ -148,7 +151,7 @@ namespace Minnow
             Check(f.Direction(V.UnitY).Y>.999f && MathF.Abs(end.Y-HeronHull.Float)<.05f,"Landed at "+end.Y+" m, leaning "+f.Direction(V.UnitY).Y);
             Check(w.Crew[0].Mode==Mode.Deck && w.Crew[2].Mode==Mode.Helm && w.Pilot==3 && w.Crew[3].Mode==Mode.Down,"Those who held on are "+w.Crew[0].Mode+", "+w.Crew[2].Mode+" and "+w.Crew[3].Mode);
             Check(w.Crew[1].Mode is Mode.Air or Mode.Swim,"Who let go is "+w.Crew[1].Mode);
-            Check(w.Risk.Water.Holes==3 && w.Blows.Hits.Count==6 && w.Blows.Hits.Count(h=>h.Groove==0)==3,"Wrong damage");
+            Check(w.Risk.Water.Holes==3 && w.Blows.Hits.Count==5 && w.Blows.Hits.Count(h=>h.Groove==0)==3,"Wrong damage");
             f=Hull(end);Lie(w,f,150,keys);
             float off=Inlet.Range(w.Crew[1].Pos,end);          // Metres from the boat.
             Check(w.Crew[1].Mode==Mode.Swim && off>8 && off<60,"Who let go is "+w.Crew[1].Mode+" "+off+" m off");
@@ -184,19 +187,19 @@ namespace Minnow
         {
             var w=Grabbed(1,out var f);
             Lie(w,f,Kraken.Warning);
-            var spot=new V(-1.4f,0,-4.7f);                     // In reach of the arm on the port side and of the sorting table.
+            var spot=new V(-1.4f,0,-.3f);                      // In reach of the patch at the port rail and of the sorting table.
             var keys=new Command[6];
             bool Works(){keys[0].Seq++;Lie(w,f,1,keys);return w.Ship.Plant.Crew[0].Input.Has(Buttons.Reel);} // One tick. The gear on deck sees the button.
             w.Crew[0].Board(spot);keys[0].Keys=Buttons.Reel;
             Check(!Works() && w.Kraken.Prying==1 && keys[0].Has(Buttons.Reel),"The table takes the button too");
-            w.Kraken.B=default;                                // That arm slides off.
-            Check(!Works() && w.Kraken.Prying==0,"The table takes the button when the arm is gone");
+            w.Kraken.B=default;                                // That patch is off.
+            Check(!Works() && w.Kraken.Prying==0,"The table takes the button when the patch is gone");
             w.Crew[0].Board(new V(0,0,-2.5f));Check(!Works(),"The button works again elsewhere");
             keys[0].Keys=0;Works();keys[0].Keys=Buttons.Reel;
             Check(Works(),"A new press does nothing");
             // Walking into reach with the button down, just before the last sucker comes off: the table or the arm has it, never both.
-            w.Kraken.B=new KrakenArm{Left=1,Pried=Kraken.Pop-1};w.Crew[0].Board(new V(-1.34f,0,-4.25f));
-            keys[0]=new Command{Seq=keys[0].Seq,X=-1,Keys=Buttons.Reel};
+            w.Kraken.B=new KrakenPatch{Left=1,Pried=Kraken.Pop-1};w.Crew[0].Board(new V(-1.4f,0,-.79f));
+            keys[0]=new Command{Seq=keys[0].Seq,Z=1,Keys=Buttons.Reel};
             Check(Works() && w.Kraken.Prying==0 && w.Kraken.At(w.Crew[0].Pos)==1,"Both have the button, or they didn't walk into reach");
             w.Kraken.B.Pried=Kraken.Pop-1;                     // It slipped back while nobody pried.
             Check(!Works() && w.Kraken.Prying==1 && w.Kraken.B.Left==0 && !Works(),"The arm doesn't take the button over");
@@ -210,7 +213,7 @@ namespace Minnow
             var ahead=Hull(t.Hull.Origin,Ski.Least+2);         // Fast enough for a skier.
             Ski.Start(ref w.Crew[4],ahead);
             V rider=w.Crew[4].World(ahead);
-            w.Kraken=new Kraken{Stage=KrakenStage.Grip,Left=1,From=t.Hull.Origin,A=new KrakenArm{Left=1}};
+            w.Kraken=new Kraken{Stage=KrakenStage.Grip,Left=1,From=t.Hull.Origin,A=new KrakenPatch{Left=1}};
             w.Tick(t.Inputs,ahead,ahead,sea);
             Check(w.Kraken.Stage==KrakenStage.Lift && w.Crew[4].Mode==Mode.Swim && V.Distance(rider,w.Crew[4].Pos)<3 && w.Crew[4].Progress==0,"The skier is "+w.Crew[4].Mode);
             w.Crew[0].Board(Deck.Pilot);w.Crew[0].Mode=Mode.Helm;w.Pilot=1;
@@ -347,7 +350,7 @@ namespace Minnow
                         // shallow: a place where the kraken can't be called or she can hardly float. She may drift there in the grip.
                         bool shallow=Soundings.Depth(f.Origin)<Kraken.Deep || Region.Coast!=null && Region.Coast(f.Origin)<20 || Region.Bare!=null && Region.Bare(f.Origin)<20;
                         if(!shallow)tried++;
-                        w.Kraken=new Kraken{Stage=KrakenStage.Grip,Left=1,From=f.Origin,A=new KrakenArm{Left=1}};
+                        w.Kraken=new Kraken{Stage=KrakenStage.Grip,Left=1,From=f.Origin,A=new KrakenPatch{Left=1}};
                         w.Tick(new Command[6],f,f,sea);
                         if(shallow && w.Kraken.Stage==KrakenStage.Leaving)continue; // No safe place in reach.
                         Check(w.Kraken.Stage==KrakenStage.Lift,"Not lifted");
@@ -394,7 +397,7 @@ namespace Minnow
         }
         static void KrakenGrooves()
         {
-            // A groove is long, narrow and deeper with every press, and it survives the trip to a guest.
+            // A groove is longer than wide and deeper with every press, and it survives the trip to a guest.
             var blows=new HullBlows();
             var push=-V.UnitX;                                 // Into the starboard side.
             HullDent Dent()
@@ -408,7 +411,7 @@ namespace Minnow
             for(int i=0;i<(Kraken.Hold-1)/Kraken.Squeeze;i++)blows.Add(new HullHit(new V(3.45f,-.3f,0),push,Kraken.More,Kraken.Groove));
             var dent=Dent();
             Check(blows.Hits.Count==1 && first>.12f && first<.2f && dent.Depth>.35f && dent.Depth<.44f,"Groove goes from "+first+" to "+dent.Depth+" m");
-            Check(MathF.Abs(dent.Along.Y)>.99f && dent.Sink(dent.Middle+V.UnitY)>.05f && dent.Sink(dent.Middle+V.UnitZ)<.02f,"The groove does not run up the side");
+            Check(MathF.Abs(dent.Along.Y)>.99f && dent.Sink(dent.Middle+V.UnitY*1.2f)>.05f && dent.Sink(dent.Middle+V.UnitZ*1.2f)<.02f,"The groove does not run up the side");
             var copy=HullBlows.Read(blows.Write(7),out int epoch);
             Check(copy!=null && epoch==7 && copy.Hits[0].Groove==Kraken.Groove && copy.Hits[0].Energy==blows.Hits[0].Energy,"The guest sees another dent");
         }

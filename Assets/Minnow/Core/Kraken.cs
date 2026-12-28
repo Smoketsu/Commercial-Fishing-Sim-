@@ -4,19 +4,21 @@ using Q=System.Numerics.Quaternion;
 
 namespace Minnow
 {
-    // Away: not here. Warning: something rises, and leaving is free. Grip: the arms squeeze and the crew pops suckers.
+    // Away: not here. Warning: something rises, and leaving is free. Grip: the arm squeezes and the crew pops suckers.
     // Leaving: every sucker came off in time, so it sinks back. Lift: too slow, it picks the boat up. Flight: she is thrown.
     // Over: done. Left then counts the quiet time after it.
     public enum KrakenStage : byte { Away, Warning, Grip, Leaving, Lift, Flight, Over }
 
-    // One arm over the rail.
-    public struct KrakenArm
+    // One patch of suckers on the arm.
+    public struct KrakenPatch
     {
-        public byte Left;               // Suckers still stuck. The arm slides off at 0.
+        public byte Left;               // Suckers still stuck. The arm comes loose there at 0.
         public byte Pried;              // Ticks of work on the next one, up to Kraken.Pop. Runs back when nobody pries.
     }
 
-    // The kraken's attack on one boat, part one: plain arms without the animal. Only the Blue Heron can be grabbed yet.
+    // The kraken's attack on one boat, part one: one huge plain arm without the animal. It comes up on the starboard side, goes over
+    // the deck like an arch, down the port side and under the keel, and its end lies along the starboard rail. People can walk
+    // under the arch. Only the Blue Heron can be grabbed yet.
     // Host only. Guests get copies. Times are ticks, 50 a second. V is in world metres unless it says deck metres.
     // Nate's rules: get every sucker off in time and it just leaves. Otherwise it lifts the whole boat and throws her.
     // The numbers are Claude's first guesses. Guide with every name and value: Docs/Kraken.md.
@@ -24,21 +26,21 @@ namespace Minnow
     {
         public const int Warning=1250;  // From the first sign to the grip, 25 seconds. The same as a squall's.
         public const int Hold=3000;     // Time to get every sucker off, 60 seconds.
-        public const int Sinking=150;   // Time the arms take to slide back into the sea, 3 seconds.
+        public const int Sinking=150;   // Time the arm takes to slide back into the sea, 3 seconds.
         public const int Rise=150;      // Time to lift the boat clear of the water, 3 seconds.
         public const int Lift=200;      // The same with the moment she hangs there, 4 seconds. The last chance to take hold.
         public const int Flight=500;    // Time in the air, 10 seconds.
         public const int Calm=4500;     // Quiet time after it, 90 seconds.
-        public const int Pop=125;       // Work on one sucker by one person, 2.5 seconds. Two people on one arm halve it.
+        public const int Pop=125;       // Work on one sucker by one person, 2.5 seconds. Two people on one patch halve it.
         public const int Slip=2;        // Ticks of work lost per tick while nobody pries.
         public const int FirstLeak=750,NextLeak=1500; // When the port and the starboard seam open, 15 and 30 seconds into the grip.
         public const int Brim=2500;     // Water that can be in her while it holds her up and in the quiet time after it, units of Bilge. That is half of what sinks her.
         public const int Lost=50;       // How long somebody who held on still counts as holding on while no word comes from their computer, 1 second.
         public const int Welcome=150;   // Time for somebody who joins in the air to take hold, 3 seconds.
-        public const int Squeeze=500;   // Each arm presses the hull again this often, every 10 seconds.
-        public const float First=400000,More=110000; // Joules of its first press and of each one after. They bend her about .17 m at once and .4 m by the end.
+        public const int Squeeze=500;   // The arm presses both sides of the hull again this often, every 10 seconds.
+        public const float First=1100000,More=300000; // Joules of its first press on a side and of each one after. They bend her about .17 m at once and .4 m by the end.
         public const float Bottom=110000; // Joules of each of the three dents in the bottom when she lands, about .16 m deep.
-        public const float Groove=1.35f;// Half the length of the groove an arm leaves up and down the side, metres.
+        public const float Groove=1.7f; // Half the length of the groove the arm leaves up and down the side, metres.
         public const float Flee=60;     // Get this far from where the warning came and it loses her, metres.
         public const float High=7;      // How far it lifts her, metres.
         public const float Farthest=450,Step=50; // Longest throw, and how much shorter it tries when no water there is deep enough, metres.
@@ -47,45 +49,50 @@ namespace Minnow
         public const float Berth=150;   // She never lands closer to the pier than this, metres.
         public const float Splash=6,Glide=8; // Speed down and speed ahead with which she meets the water again, m/s. The rest of it is lost in the splash.
         public const float Kick=3;      // How much faster than the boat somebody who let go flies up and out, m/s. They come down about 30 m from her.
-        public const float Reach=1.5f;  // How close to an arm's place on deck a person must stand to pry, metres.
-        public const int Most=3;        // Arms there can be.
+        public const float Reach=2;     // How close to the middle of a patch's place on deck a person must stand to pry, metres.
+        public const int Most=3;        // Patches of suckers there can be.
+        // Where the arm crosses a rail, deck Z in metres. side: 1 starboard, -1 port. It lies a little askew, clear of the crane's foot
+        // to port and of the heads of people on the steps to the wheelhouse.
+        public static float Along(int side)=>side<0?2.1f:1.6f;
 
-        // Where each arm comes over the rail: side of the boat (1 starboard, -1 port) and deck Z in metres. A walkway runs past every one.
-        static readonly (int Side,float Z)[] rails={(1,.9f),(-1,-5.1f),(1,-5.3f)};
-        public static int Side(int arm)=>rails[arm].Side;
-        public static float Along(int arm)=>rails[arm].Z;
-        public static V Stand(int arm)=>new V(rails[arm].Side*2.6f,0,rails[arm].Z); // Middle of the place to pry from, deck metres.
-        // Arms and suckers on each, for this many players. Alone it is half a minute of work, and a big crew has to share it out.
-        public static (int Arms,int Suckers) Size(int players)=>players<2?(2,6):players<4?(2,10):(3,12);
+        // Where a patch is. 1: at the starboard rail. -1: at the port rail. 0: over the middle of the deck.
+        public static int Side(int patch)=>patch==0?1:patch==1?-1:0;
+        public static V Stand(int patch)=>new V(Side(patch)*2.1f,0,1.1f); // Middle of the place to pry from, just aft of the arm, deck metres.
+        // Patches and suckers on each, for this many players. Alone it is half a minute of work, and a big crew has to share it out.
+        public static (int Patches,int Suckers) Size(int players)=>players<2?(2,6):players<4?(2,10):(3,12);
 
         public KrakenStage Stage;
-        public byte Each;               // Suckers every arm began with.
+        public byte Each;               // Suckers every patch began with.
         public byte Prying;             // Crew slots that pry in this tick, a bit each.
-        public KrakenArm A,B,C;         // The arms, in the order of rails. Those that never came have 0 suckers.
+        public KrakenPatch A,B,C;       // The patches, as Side counts them. One this crew is too small for has 0 suckers.
         public int Left;                // Time left in this stage.
         public V From;                  // Where the warning came, then where it holds her, then where the lift began: the deck's middle.
         public Q Turn;                  // How she lay when the lift began.
         public V Way;                   // Direction of the throw, flat and one metre long.
         public float Far;               // Length of the throw, metres.
 
-        public KrakenArm this[int arm]
+        public KrakenPatch this[int patch]
         {
-            get=>arm==0?A:arm==1?B:C;
-            set{if(arm==0)A=value;else if(arm==1)B=value;else C=value;}
+            get=>patch==0?A:patch==1?B:C;
+            set{if(patch==0)A=value;else if(patch==1)B=value;else C=value;}
         }
-        public int Suckers=>A.Left+B.Left+C.Left;                        // Still stuck, on all arms.
+        public int Suckers=>A.Left+B.Left+C.Left;                        // Still stuck, on the whole arm.
         public bool Here=>Stage!=KrakenStage.Away && Stage!=KrakenStage.Over; // It is about, or on the boat.
         public bool Busy=>Here || Stage==KrakenStage.Over && Left>0;      // The same with the quiet time after it. Other threats stay away.
         public bool Carries=>Stage==KrakenStage.Lift || Stage==KrakenStage.Flight; // It moves the boat, not the sea. Nothing may go from her into the sea then.
         public int Aloft=>Stage==KrakenStage.Lift?Lift-Left:Stage==KrakenStage.Flight?Lift+Flight-Left:0; // Ticks since the lift began.
 
-        // Arm that a person at p can pry at, or -1. p: deck metres.
+        // Patch that a person at p can pry at, or -1. That is the nearest one with suckers left. p: deck metres.
         public int At(V p)
         {
-            if(Stage!=KrakenStage.Grip || p.Y<-1)return -1;
+            if(Stage!=KrakenStage.Grip || p.Y is <-1 or >1 || Danger.InCabin(p))return -1; // Not from the hold, the roof or the wheelhouse.
+            int near=-1;float best=Reach;        // The nearest so far, and how far off it is, metres.
             for(int i=0;i<Most;i++)
-                if(this[i].Left>0 && V.Distance(new V(p.X,0,p.Z),Stand(i))<=Reach)return i;
-            return -1;
+            {
+                float off=V.Distance(new V(p.X,0,p.Z),Stand(i));
+                if(this[i].Left>0 && off<=best){near=i;best=off;}
+            }
+            return near;
         }
         // Whether the throw takes this person off the boat. Not from the wheel, the wheelhouse or the hold, and not while they hold on.
         public static bool Throws(Sailor s)=>s.Id!=0 && s.Local && !(s.Mode is Mode.Helm or Mode.Ghost or Mode.Climbing) &&
@@ -182,53 +189,53 @@ namespace Minnow
             }
             if(k.Busy && k.Stage!=KrakenStage.Warning)KeepAfloat();
         }
-        // The arms come over the rails.
+        // The arm comes over the boat.
         void Seize(Frame f)
         {
-            var (arms,each)=Kraken.Size(Living);
+            var (patches,each)=Kraken.Size(Living);
             Kraken.Stage=KrakenStage.Grip;Kraken.Left=Kraken.Hold;Kraken.From=f.Origin;Kraken.Each=(byte)each;
-            for(int i=0;i<Kraken.Most;i++)Kraken[i]=new KrakenArm{Left=(byte)(i<arms?each:0)};
+            for(int i=0;i<Kraken.Most;i++)Kraken[i]=new KrakenPatch{Left=(byte)(i<patches?each:0)};
         }
-        // Everybody who holds the button beside an arm works on its next sucker. SortHands has decided whose button it is, before they moved.
+        // Everybody who holds the button beside a patch works on its next sucker. SortHands has decided whose button it is, before they moved.
         // shortcut: the gaff is in their hands as soon as they pry, add a rack to take it from when fetching it should cost time
         void Pry(Command[] inputs)
         {
-            Span<int> hands=stackalloc int[Kraken.Most]; // People at each arm.
+            Span<int> hands=stackalloc int[Kraken.Most]; // People at each patch.
             hands.Clear();
             for(int i=0;i<6;i++)
             {
-                int arm=pries[i] && inputs[i].Has(Buttons.Reel) && CanPry(Crew[i],Box,Line,Fishing)?Kraken.At(Crew[i].Pos):-1;
-                if(arm<0)continue;
-                hands[arm]++;Kraken.Prying|=(byte)(1<<i);
+                int patch=pries[i] && inputs[i].Has(Buttons.Reel) && CanPry(Crew[i],Box,Line,Fishing)?Kraken.At(Crew[i].Pos):-1;
+                if(patch<0)continue;
+                hands[patch]++;Kraken.Prying|=(byte)(1<<i);
             }
             for(int i=0;i<Kraken.Most;i++)
             {
-                var arm=Kraken[i];
-                if(arm.Left==0)continue;
-                int work=hands[i]>0?arm.Pried+hands[i]:Math.Max(0,arm.Pried-Kraken.Slip); // Left half done, it sticks again.
-                if(work>=Kraken.Pop){arm.Left--;work=0;}
-                arm.Pried=(byte)work;Kraken[i]=arm;
+                var patch=Kraken[i];
+                if(patch.Left==0)continue;
+                int work=hands[i]>0?patch.Pried+hands[i]:Math.Max(0,patch.Pried-Kraken.Slip); // Left half done, it sticks again.
+                if(work>=Kraken.Pop){patch.Left--;work=0;}
+                patch.Pried=(byte)work;Kraken[i]=patch;
             }
         }
         // Their hands are free for the gaff. box, line, fish: the ballast crate, the life ring and the rods.
         public static bool CanPry(Sailor s,Tote box,Ring line,Fishery fish)=>
             CrewRules.Available(s,box.Owner,line.User) && s.Hands==HandPose.Idle && s.Patch==0 && !fish.Busy(s.Id);
-        // The hull bends a little more under every arm that is left, and the seams give way by the clock.
+        // The arm bends both sides of the hull a little more, but not where its suckers are off. The seams give way by the clock.
         void Press()
         {
             int age=Kraken.Hold-Kraken.Left; // Ticks it has held her, 1 at first.
             if(age%Kraken.Squeeze==1)
                 for(int i=0;i<Kraken.Most;i++)
-                    if(Kraken[i].Left>0)
-                    {
-                        int side=Kraken.Side(i);
-                        Blows.Add(new HullHit(new V(side*3.45f,-.3f,Kraken.Along(i)),new V(-side,0,0),age==1?Kraken.First:Kraken.More,Kraken.Groove));
-                    }
+                {
+                    int side=Kraken.Side(i);
+                    if(side!=0 && Kraken[i].Left>0)
+                        Blows.Add(new HullHit(new V(side*3.45f,-.3f,Kraken.Along(side)),new V(-side,0,0),age==1?Kraken.First:Kraken.More,Kraken.Groove));
+                }
             if(Risk.Enabled==0 || Risk.End!=Loss.None)return;
             if(age==Kraken.FirstLeak)Risk.Water.Holes|=Bilge.Port;
             if(age==Kraken.NextLeak)Risk.Water.Holes|=Bilge.Starboard;
         }
-        // The arms hold her up, so she can't sink before they let go or lift her. Nor in the quiet time after it, or she would be
+        // The arm holds her up, so she can't sink before it lets go or lifts her. Nor in the quiet time after it, or she would be
         // gone before those it threw off her are back on deck to patch her.
         void KeepAfloat()
         {

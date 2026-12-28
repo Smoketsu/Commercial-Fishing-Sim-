@@ -12,13 +12,13 @@ namespace Minnow
         public Kraken State;    // See Kraken in Core.
     }
 
-    // Shows the kraken: its words, sounds and arms, and the prompt for the suckers. Core/Kraken.cs decides everything it does,
+    // Shows the kraken: its words, sounds and arm, and the prompt for the suckers. Core/Kraken.cs decides everything it does,
     // and Vessel.Carry moves the boat. Guide with every name and value: Docs/Kraken.md.
     public sealed partial class SeaTrial
     {
         KrakenImage krakenSeen;     // Last state this screen received.
         float krakenReceived;       // Unscaled time in seconds when it arrived.
-        KrakenView krakenView;      // The arms and the gaffs. Built when it first takes hold.
+        KrakenView krakenView;      // The arm and the gaffs. Built at the first sign of it.
 
         // The kraken as this player knows it.
         Kraken KrakenNow=>krakenSeen.Tick!=0 && krakenSeen.Epoch==latest.Epoch?krakenSeen.State:default;
@@ -58,13 +58,13 @@ namespace Minnow
             var now=next.State;
             for(int i=0;i<Kraken.Most;i++)
                 if(!first && now.Stage==KrakenStage.Grip && now[i].Left<was[i].Left)
-                    Spot("Smack0",Kraken.Stand(i)+V.UnitY*.6f,.9f,Bus.Gear,now[i].Left==0?"An arm slides off":"A sucker pops off");
+                    Spot("Smack0",Kraken.Stand(i)+V.UnitY*1.5f,.9f,Bus.Gear,now[i].Left==0?"The arm comes loose":"A sucker pops off");
             if(now.Stage==was.Stage)return;
             PrepareDangerAudio();
             switch(now.Stage)
             {
                 case KrakenStage.Warning:warning.PlayOneShot(horn);Caption("Alarm · Something below",3);break;
-                case KrakenStage.Grip:warning.PlayOneShot(crash);Caption("Arms come over the rail",3);break;
+                case KrakenStage.Grip:warning.PlayOneShot(crash);Caption("A huge arm grabs the boat",3);break;
                 case KrakenStage.Leaving:Spot("Splash",new V(4,-1,-2),1,Bus.Environment,null);Caption("The kraken lets go",3);break;
                 case KrakenStage.Lift:Spot("Groan",V.Zero,1,Bus.Gear,null);Caption("Water pours off the hull",3);break;
                 case KrakenStage.Flight:Spot("Whoosh",new V(0,1.5f,0),1,Bus.Environment,null);Caption("Wind roars past",3);break;
@@ -84,9 +84,9 @@ namespace Minnow
             float left=KrakenLeft+(k.Stage==KrakenStage.Lift?Kraken.Flight:0);
             dangers.Kraken(k.Stage,left*Motor.Dt,k.Suckers,!Kraken.Throws(self),left/whole);
         }
-        // Arm this player can work on now, or -1.
-        int KrakenArmBy(Sailor self)=>KrakenNow.Stage==KrakenStage.Grip && Watch.CanPry(self,latest.Box,latest.Line,latest.Fishing)?KrakenNow.At(self.Pos):-1;
-        // The prompt beside an arm and while she is thrown. hint: the prompt so far. progress: gets the work done on the sucker, 0 to 1.
+        // Patch of suckers this player can work on now, or -1.
+        int KrakenPatchBy(Sailor self)=>KrakenNow.Stage==KrakenStage.Grip && Watch.CanPry(self,latest.Box,latest.Line,latest.Fishing)?KrakenNow.At(self.Pos):-1;
+        // The prompt beside the arm and while she is thrown. hint: the prompt so far. progress: gets the work done on the sucker, 0 to 1.
         string KrakenHint(Sailor self,string hint,ref float progress)
         {
             var k=KrakenNow;
@@ -95,19 +95,19 @@ namespace Minnow
                 junkOffer=danceOffer=false;          // Those prompts are hidden too, so E and a click must not act on them.
                 return Kraken.Throws(self)?"Hold Q  Brace":"";
             }
-            int arm=KrakenArmBy(self);
-            if(arm<0)return hint;
-            if(k[arm].Pried>0)progress=k[arm].Pried/(float)Kraken.Pop;
+            int patch=KrakenPatchBy(self);
+            if(patch<0)return hint;
+            if(k[patch].Pried>0)progress=k[patch].Pried/(float)Kraken.Pop;
             return "Hold LMB  Pry the sucker off";
         }
-        // Keeps the left button for the suckers, so the gear beside an arm doesn't take it too. The host reads the button itself.
+        // Keeps the left button for the suckers, so the gear beside the arm doesn't take it too. The host reads the button itself.
         // True: no gear may act on this frame's keys. E and a grip on a crewmate go first, so that a rescue still works.
         bool KrakenInput(Sailor self,Keyboard k,Mouse mouse)
         {
-            if(mouse==null || !mouse.leftButton.isPressed || k.eKey.isPressed || pendingPerson!=0 || activeGesture!=0 || KrakenArmBy(self)<0)return false;
+            if(mouse==null || !mouse.leftButton.isPressed || k.eKey.isPressed || pendingPerson!=0 || activeGesture!=0 || KrakenPatchBy(self)<0)return false;
             CancelPass();return true;
         }
-        // Shows where the arms are.
+        // Shows where suckers are left.
         void KrakenPins()
         {
             if(krakenView==null || KrakenNow.Stage!=KrakenStage.Grip)return;
@@ -119,9 +119,9 @@ namespace Minnow
         {
             if(KrakenNow.Stage!=KrakenStage.Warning)return;
             float force=1-KrakenLeft/Kraken.Warning; // 0 at the first sign, 1 when it takes hold.
-            for(int i=0;i<Kraken.Most;i++)
+            for(int side=-1;side<=1;side+=2)
             {
-                var at=KrakenNow.From+new V(Kraken.Side(i)*6,0,Kraken.Along(i)); // Beside the boat, where she was at the first sign.
+                var at=KrakenNow.From+new V(side*6,0,Kraken.Along(side)); // Beside the boat, where she was at the first sign.
                 Boil(new Vector3(at.X,ocean.DisplayHeight(at),at.Z),force);
             }
         }
@@ -130,7 +130,7 @@ namespace Minnow
             var k=KrakenNow;
             if(krakenView==null)
             {
-                if(k.Stage!=KrakenStage.Grip && k.Stage!=KrakenStage.Lift)return;
+                if(!k.Here || k.Stage==KrakenStage.Flight)return;
                 krakenView=new KrakenView(view);
             }
             krakenView.Show(k,KrakenLeft,display,Me,exterior?null:eyes.transform,ocean);

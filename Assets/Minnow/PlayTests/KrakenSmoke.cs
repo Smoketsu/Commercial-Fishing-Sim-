@@ -39,18 +39,18 @@ namespace Minnow
             Assert.That(trial.KrakenDrill(),Is.True);
             Assert.That(trial.KrakenDrill(),Is.False,"no second one while it is here");
 
-            var s=watch.Crew[0];s.Board(Kraken.Stand(0)+new V(0,0,.5f));s.Yaw=190;s.Pitch=30;watch.Crew[0]=s; // Beside the first arm, looking at its tip.
-            Field("yaw").SetValue(trial,190f);Field("pitch").SetValue(trial,30f);
+            var s=watch.Crew[0];s.Board(Kraken.Stand(2)-new V(0,0,.8f));s.Yaw=20;s.Pitch=-15;watch.Crew[0]=s; // Just aft of the arm, looking up at its suckers.
+            Field("yaw").SetValue(trial,20f);Field("pitch").SetValue(trial,-15f);
             watch.Kraken.Left=25;                                 // Skip to the end of the warning.
-            yield return new WaitForSecondsRealtime(3);
+            yield return new WaitForSecondsRealtime(4);           // The arm needs three seconds to come round her.
             Assert.That(watch.Kraken.Stage,Is.EqualTo(KrakenStage.Grip));
-            Assert.That(watch.Blows.Hits.Count,Is.EqualTo(2),"a groove under each arm");
-            var arms=GameObject.Find("Kraken");
-            Assert.That(arms,Is.Not.Null,"arms shown");
-            Assert.That(arms.GetComponentsInChildren<Collider>(),Is.Empty);
+            Assert.That(watch.Blows.Hits.Count,Is.EqualTo(2),"a groove in each side");
+            var arm=GameObject.Find("Kraken");
+            Assert.That(arm,Is.Not.Null,"arm shown");
+            Assert.That(arm.GetComponentsInChildren<Collider>(),Is.Empty);
             yield return Picture("Grip");
             // The button is a real mouse button, so take a sucker off directly.
-            watch.Kraken.A=new KrakenArm{Left=(byte)(watch.Kraken.A.Left-1)};
+            watch.Kraken.A=new KrakenPatch{Left=(byte)(watch.Kraken.A.Left-1)};
             yield return new WaitForSecondsRealtime(.5f);
             yield return Picture("OneOff");
 

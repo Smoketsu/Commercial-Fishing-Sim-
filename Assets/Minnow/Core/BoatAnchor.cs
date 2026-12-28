@@ -18,7 +18,7 @@ namespace Minnow
         public bool HardStop=>!Towed && (braking || Anchored==AnchorState.Dropping); // Vessel.Drive brakes the hull, but never against the launch.
 
         public void RaiseAnchor()=>Anchored=AnchorState.Up;
-        // The captain's order from the wheel. f: the hull. Dug in, under tow or in the kraken's arms, the anchor stays aboard.
+        // The captain's order from the wheel. f: the hull. Dug in, under tow or in the kraken's arm, the anchor stays aboard.
         void DropAnchor(Frame f)
         {
             if(Anchored!=AnchorState.Up || Held || Towed || Kraken.Carries)return;

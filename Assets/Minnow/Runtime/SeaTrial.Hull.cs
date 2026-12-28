@@ -40,7 +40,7 @@ namespace Minnow
         {
             if(Time.unscaledTime<bottomQuiet)return;
             PrepareDangerAudio();
-            if(KrakenNow.Stage==KrakenStage.Grip){Spot("Groan",V.Zero,1,Bus.Gear,"The hull groans");return;} // An arm presses it in slowly.
+            if(KrakenNow.Stage==KrakenStage.Grip){Spot("Groan",V.Zero,1,Bus.Gear,"The hull groans");return;} // The arm presses it in slowly.
             warning.PlayOneShot(crash,.8f);
             // Those two tell the crew more, so they stay on screen.
             if(Time.unscaledTime>=captionEnd || caption!="Depth alarm" && caption!="Keel strikes bottom")Caption("Hull struck",2);
