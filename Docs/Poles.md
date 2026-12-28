@@ -98,7 +98,7 @@ The model is the game's bluefin at 60 cm, a close relative of nearly the same sh
 | `PoleGrounds` | Every ground is deep enough and can be reached, and birds show skipjack but never bait |
 | `PoleBait` | Hauls fill the tank and never a box, and bait dies only after a minute without power |
 | `PoleFrenzy` | No bait, no bites. A school goes down, its birds leave, and it comes back |
-| `PoleSwing` | Late and early swings catch nothing, and a fish knocks down whoever stands behind |
+| `PoleSwing` | Late and early swings catch nothing, a fish knocks down whoever stands behind, and one in the air lands even when its pole is hung up |
 | `PoleTrip` | Three poles fill the hold, every fish ends in one box, and a guest sees the same poles |
 | `PoleWire` | A damaged packet is refused |
 | `TutorialPoles` | One player finishes the tutorial, however long they wait, and hanging the pole up too soon leads back |

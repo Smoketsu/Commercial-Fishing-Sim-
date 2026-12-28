@@ -77,7 +77,7 @@ namespace Minnow.Heron
             if(Near(h.Pos,Well,.7f))return alternate?Job.Spray:Bait>0?Job.Chum:Job.None;
             return !alternate && Free(h.Pos)>=0?Job.TakePole:Job.None;
         }
-        int Free(V at)=>Array.FindIndex(Rail,r=>Near(at,r,.45f)) is var n && n>=0 && Poles[n].Seat<0?n:-1; // Pole in reach that nobody has.
+        int Free(V at)=>Array.FindIndex(Rail,r=>Near(at,r,.45f)) is var n && n>=0 && Poles[n].Phase==PolePhase.Free?n:-1; // Pole in reach that hangs on the rail, its last fish landed.
 
         // ---- Host only from here to the packet. ----
         internal bool Use(HeronWatch w,int seat,Job job)

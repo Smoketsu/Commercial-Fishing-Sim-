@@ -137,6 +137,14 @@ namespace Minnow
             Check(p.Landed>3 && fell>0,"a fish hits whoever stands behind, landed "+p.Landed);
             int gone=stock-good.W.Grounds.Groups[First(good,PoleRig.Skipjack)].Stock;
             Check(gone==p.Landed && good.W.Grounds.Captured==p.Landed+12,"every fish leaves the school once, "+gone+" of "+p.Landed);
+            // Hanging the pole up with a fish in the air and taking it again at once doesn't lose the fish.
+            for(int tick=1500;tick<4000 && p.Phase!=PolePhase.Fly;tick++){Beside(good,First(good,PoleRig.Skipjack));if(good.Ship.Plant.Poles.Frenzy<.6f)good.Do(1,Chore.Chum);quick.Step(tick);good.Run(1);}
+            Check(p.Phase==PolePhase.Fly,"no fish in the air");
+            int lying=good.Ship.Trawl.Loose.Count;       // Fish on deck before this one.
+            good.Must(2,Chore.HangPole);good.Run(1);
+            Check(!good.Do(2,Chore.TakePole),"took a pole whose fish is in the air");
+            good.Run(PoleRig.FlyTicks);
+            Check(good.Ship.Trawl.Loose.Count==lying+1,"the fish in the air lands");good.Must(2,Chore.TakePole);
             // Yanking without a bite only costs time.
             var early=Fishing(15,out var idle);early.Must(2,Chore.HangPole);idle.Stand();
             for(int tick=1;tick<400;tick++){early.Inputs[1]=new Command{Seq=tick,Yaw=90,Pitch=tick%40<20?30:-20};early.Run(1);}
