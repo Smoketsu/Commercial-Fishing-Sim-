@@ -189,8 +189,10 @@ namespace Minnow
                     // How far the saved aim is from the middle of the calm view. Both are 1 m long.
                     float Off()=>Vector3.Distance((Vector3)Field("aimForward").GetValue(trial),before*Vector3.forward);
                     Assert.That(Off(),Is.LessThan(.001f),"the aim is not the calm view at heading "+heading);
+                    eye.position+=Vector3.up*.1f;               // As if walking had moved the eye.
                     Call("EyeMotion",self,false);               // A frame after a reset, before the camera is placed again.
                     Assert.That(Off(),Is.LessThan(.001f),"a reset let the pull into the aim");
+                    Assert.That(Vector3.Distance((Vector3)Field("aimOrigin").GetValue(trial),place),Is.LessThan(.001f),"a reset moved where the aim starts");
                     Assert.That(Quaternion.Angle(before,eye.rotation),Is.GreaterThan(1),"the view did not follow the pull");
                     Field("aimForward").SetValue(trial,eye.forward);
                     if(!Equals(Call("AimAt",self),steady))swayed++;
