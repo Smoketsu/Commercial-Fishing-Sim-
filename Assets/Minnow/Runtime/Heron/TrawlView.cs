@@ -20,8 +20,9 @@ namespace Minnow.Heron
         readonly Transform[] caught=new Transform[HeronTrawl.Shown]; // Their models, nose toward +X and back up.
         readonly MarketFish[] caughtKind=new MarketFish[HeronTrawl.Shown]; // The kind each of those shows now. 0 before the first.
         readonly float[] fell=new float[Minnow.Spill.SpillBed.Capacity]; // When the fish in each slot came out of the cod end, seconds.
+        readonly int[] wet=new int[Minnow.Spill.SpillBed.Capacity]; // Ticks that the fish in each slot still counted as fresh in the last frame, 0 for an empty slot.
         float tipped=-9;                    // When the ring net was last emptied on the sorting table, seconds.
-        bool ringed;                        // The ring net was coming in with fish for that table in the last frame.
+        bool ringed;                        // The ring net was coming in with fish for that table in the last frame, and the table was empty.
         readonly Transform bag,tie;         // The cod end, and the rope that ties it. Null in a scene without the model.
         readonly List<Transform> fish=new List<Transform>(); // One model for each slot of the deck, reused by the next bag.
         readonly List<StockKind?> kinds=new List<StockKind?>(); // The fish each of those models shows now. Null before the first.
@@ -220,7 +221,7 @@ namespace Minnow.Heron
             bool fresh=t.Bench.Count>0 && benchKind!=t.BenchKind && kind!=ShrimpGround.Kind; // Another kind than the last box.
             if(fresh)benchKind=t.BenchKind;
             if(ringed && w.NetPhase==0 && w.Raw>0)tipped=Time.time; // Its catch comes in over the table. What the trawl and the poles catch comes up through the hatch.
-            ringed=!t.On && w.NetPhase==3 && t.Within.Count>0 && t.Within[0].Kind!=(MarketFish)(byte)PoleRig.Nehu; // Bait goes into the tank.
+            ringed=!t.On && w.NetPhase==3 && w.Raw==0 && t.Within.Count>0 && t.Within[0].Kind!=(MarketFish)(byte)PoleRig.Nehu; // Bait goes into the tank. A table with boxes shows the first of them, which lies there already.
             for(int i=0;i<bench.Length;i++)
             {
                 if(!bench[i]){bench[i]=NetRigView.Group(root,"Bench fish "+i,Vector3.zero);bench[i].gameObject.SetActive(false);}
@@ -266,9 +267,10 @@ namespace Minnow.Heron
                 var way=Quaternion.Euler(130*fall,f.Yaw*Mathf.Rad2Deg,0);
                 // The next bag uses the slots again. A fish that is suddenly elsewhere is another fish.
                 float a=placed[f.Slot] && (one.localPosition-at).sqrMagnitude<1?near:1;
-                float left=Time.time-f.Out*HeronWatch.Dt; // When it slid out of the cod end, if it is fresh.
-                if(f.Out==DeckFish.Fresh){if(!placed[f.Slot])fell[f.Slot]=-9;}
-                else if(Mathf.Abs(fell[f.Slot]-left)>.3f)fell[f.Slot]=left; // Another fish than the slot had before. Smaller steps are only the time between two packets.
+                int left=DeckFish.Fresh-f.Out; // Ticks that it still counts as fresh. Stands still between two packets, and only goes down for the same fish.
+                if(left>wet[f.Slot])fell[f.Slot]=Time.time-f.Out*HeronWatch.Dt; // Another fish than the slot had before. From here its fall runs by itself.
+                else if(!placed[f.Slot])fell[f.Slot]=-9;
+                wet[f.Slot]=left;
                 float age=Time.time-fell[f.Slot];
                 var to=Vector3.Lerp(one.localPosition,at,a);
                 bool drops=age<1;            // Its slide along the deck is smoothed, but not its fall, which starts from its place on deck again in each frame.
@@ -277,7 +279,7 @@ namespace Minnow.Heron
                 if(f.Fall==0){Tumble(one,f.Slot,age);Note(one,f.Kind,f.Mark);}
                 one.gameObject.SetActive(true);seen.Add(f.Slot);
             }
-            for(int i=0;i<placed.Length;i++)placed[i]=seen.Contains(i);
+            for(int i=0;i<placed.Length;i++)if(!(placed[i]=seen.Contains(i)))wet[i]=0;
         }
     }
 }
