@@ -51,10 +51,11 @@ namespace Minnow
             board=new AuxBoard(warningTicks);
             state=new BenchState{Epoch=epoch,Brake=true,Hopper=8,FrozenAge=-1};
         }
-        static bool CanUse(Watch w,int slot,int station)
+        // stop: they want the emergency stop, which the shark harpoon in their hands does not prevent.
+        static bool CanUse(Watch w,int slot,int station,bool stop=false)
         {
             var s=w.Crew[slot];
-            return CrewRules.Available(s,w.Box.Owner,w.Line.User) && s.Patch==0 &&
+            return (stop?CrewRules.Available(s,w.Box.Owner,w.Line.User):w.EmptyHands(s)) && s.Patch==0 &&
                 w.Fishing.Hold.Carrier!=s.Id && !w.Fishing.Busy(s.Id) &&
                 V.DistanceSquared(s.Pos,Point(station))<=Reach*Reach;
         }
@@ -91,7 +92,7 @@ namespace Minnow
         {
             int i=r.Station,slot=w.Find(sender);
             if(sender==0 || slot<0 || r.Epoch!=state.Epoch || (uint)i>2 || w.Risk.End!=Loss.None ||
-                w.Risk.Enabled==0 || w.Crew[slot].Revision!=r.Actor || !CanUse(w,slot,i))return false;
+                w.Risk.Enabled==0 || w.Crew[slot].Revision!=r.Actor || !CanUse(w,slot,i,r.Key==Switch.Stop))return false;
             ReleaseInvalid(w);
             if(senders[slot]!=sender){senders[slot]=sender;last[slot]=0;}
             if(r.Sequence<=last[slot])return false;

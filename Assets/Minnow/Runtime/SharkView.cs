@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Object=UnityEngine.Object;
+using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
@@ -8,7 +9,7 @@ namespace Minnow
     // them at slightly different places on the same circle.
     sealed class SharkView
     {
-        const int Pack=3;               // Sharks shown.
+        const int Pack=Threat.Pack;     // Sharks shown.
         const float Far=42;             // Circle when the warning starts, and where they vanish, metres.
         const float Near=6;             // Circle at the end of the warning, metres.
         const float Biting=5;           // Circle during the attack, metres.
@@ -30,6 +31,7 @@ namespace Minnow
         readonly Vector3[] points=new Vector3[Pack*21];     // Corners of the wash, world metres.
         readonly Vector4[] looks=new Vector4[Pack*21];      // For SailingFoam.shader: across -1 to 1, age in seconds, thickness, 1 = fresh trail.
         readonly Vector3[] fins=new Vector3[Pack];          // Where each fin meets the water, world metres.
+        readonly float[] fled=new float[Pack];              // How far a shark that the harpoon drove off has swum out from the circle, metres.
         Vector3 centre;                 // Middle of the circle, world metres.
         float radius=Far;               // Circle now, metres.
         float turn;                     // Place round the circle, radians.
@@ -123,8 +125,23 @@ namespace Minnow
             if(root)root.gameObject.SetActive(false);
             if(sheet)sheet.SetActive(false);
             radius=Far;lunge=0;
-            for(int i=0;i<Pack;i++)depth[i]=Deep;
+            for(int i=0;i<Pack;i++){depth[i]=Deep;fled[i]=0;}
         }
+        // The shark a throw hits, or -1. eye: the thrower's camera. t: today's threat.
+        public int Hit(Threat t,Transform eye)
+        {
+            int best=-1;float least=float.MaxValue; // The nearest one, and how far off, metres.
+            V from=hull.InverseTransformPoint(eye.position).N(),look=hull.InverseTransformDirection(eye.forward).N();
+            for(int i=0;i<Pack;i++)
+            {
+                V fin=hull.InverseTransformPoint(fins[i]).N();float far=V.Distance(fin,from);
+                if(!root.gameObject.activeSelf || t.Driven(i) || depth[i]>=Cut || far>=least || !SharkHarpoon.Hits(fin,from,look))continue;
+                best=i;least=far;
+            }
+            return best;
+        }
+        // Where the fin of shark i meets the water, world metres.
+        public Vector3 Fin(int i)=>fins[i];
         public void Dispose()
         {
             Hide();
@@ -135,7 +152,8 @@ namespace Minnow
 
         // t: today's threat. left: ticks left of its stage. net: middle of the net, world metres.
         // wet: the net is in the water. Without it they stay round the last place.
-        public void Show(Threat t,float left,Vector3 net,bool wet,Ocean ocean)
+        // struck: the shark a harpoon is still flying at, or -1. It turns away once it is hit.
+        public void Show(Threat t,float left,Vector3 net,bool wet,Ocean ocean,int struck)
         {
             bool here=t.Stage==ThreatStage.Warning || t.Stage==ThreatStage.Attack;
             bool shown=root.gameObject.activeSelf;
@@ -148,14 +166,19 @@ namespace Minnow
             turn+=dt*Pace/Mathf.Max(radius,Biting);
             if(t.Losses>losses)lunge=1.2f;
             losses=t.Losses;lunge=Mathf.Max(0,lunge-dt);
+            int biter=t.Losses%Pack;    // The shark that dashes at the net, one that is still here.
+            for(int k=1;k<Pack && t.Driven(biter);k++)biter=(biter+1)%Pack;
             for(int i=0;i<Pack;i++)
             {
                 float angle=turn+i*2.2f,reach=radius*(1+.14f*(i-1)); // Uneven gaps look alive.
-                if(i==t.Losses%Pack)reach*=1-.75f*Mathf.Sin(Mathf.PI*lunge/1.2f);
+                bool stays=!t.Driven(i) || i==struck;
+                if(!t.Driven(i))fled[i]=0;                  // Also at the start of a new visit.
+                if(!stays)reach+=fled[i]+=dt*6;
+                if(i==biter)reach*=1-.75f*Mathf.Sin(Mathf.PI*lunge/1.2f);
                 var p=centre+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*reach;
                 var deck=hull.InverseTransformPoint(p);
                 bool under=Mathf.Abs(deck.x)<3.6f && Mathf.Abs(deck.z)<8; // It would swim through the boat.
-                depth[i]=Mathf.MoveTowards(depth[i],under || !here?Deep:Shallow,dt*1.6f);
+                depth[i]=Mathf.MoveTowards(depth[i],i==struck?Shallow:under || !here || !stays?Deep:Shallow,dt*1.6f);
                 p.y=ocean.DisplayPlane(p.N(),out var slope);
                 var sea=p; // The water above the body's middle.
                 p.y-=depth[i];

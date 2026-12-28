@@ -25,7 +25,7 @@ namespace Minnow
         readonly Dictionary<int,Sailor> reserved=new Dictionary<int,Sailor>();
         bool publish;
         bool testRequest=false; // True only while the test menu is hosting or joining. Picks the test save folder and protocol.
-        // Host only. The captain's pick for this contract when the company owns both kits. With both bigger boats, Drum takes
+        // Host only. The captain's pick for this contract when the company owns more than one kit. With both bigger boats, Drum takes
         // the Blue Heron out and None the Northbound, and that pick stays from one contract to the next.
         // shortcut: not saved, so after a reload the captain picks again. Save it when the save format next changes.
         RailKit railChoice;
@@ -183,8 +183,8 @@ namespace Minnow
                     sim.StartTrip(company.Book.Last.Seed);
                     // Before the grounds open, because each kit also places its own fish. Clear the last trip's kit first.
                     var rail=Fitting(company.Book,NextRail);
-                    sim.FitNet(false);sim.FitLine(false);sim.FitSquid(false);sim.FitTuna(false);
-                    if(rail==RailKit.Net)sim.FitNet(true,true);else if(rail==RailKit.Squid)sim.FitSquid(true);else if(rail==RailKit.Tuna)sim.FitTuna(true);else sim.FitLine(rail==RailKit.Longline);
+                    sim.FitNet(false);sim.FitLine(false);sim.FitSquid(false);sim.FitTuna(false);sim.FitGill(false);
+                    if(rail==RailKit.Net)sim.FitNet(true,true);else if(rail==RailKit.Squid)sim.FitSquid(true);else if(rail==RailKit.Tuna)sim.FitTuna(true);else if(rail==RailKit.Gill)sim.FitGill(true);else sim.FitLine(rail==RailKit.Longline);
                     sim.EnableGrounds(company.Book.Last.Seed);
                     // The sharks of a signed contract, on every day of it. Only Tin Minnow's net and squid lamps draw them, so other gear meets none.
                     if(rail==RailKit.Net || rail==RailKit.Squid)sim.Threat=Threat.Start(company.Book.Contract.Threat,company.Book.Last.Seed);
@@ -233,7 +233,7 @@ namespace Minnow
         // Host, at the very end of a day. Closes part-full boxes and books everything finished. Returns the rod fish as they are after that.
         Fishery StowLast()
         {
-            StowLine(true);StowHaul(true);StowSquid(true);StowTuna(true);StowShip();
+            StowLine(true);StowHaul(true);StowSquid(true);StowTuna(true);StowGill(true);StowShip();
             return sim.Fishing;
         }
         public int LandingRevision=>company?.HoldRevision??0;
@@ -241,8 +241,8 @@ namespace Minnow
         public Func<Installation,bool> CanInstall {get;set;}
         bool ledgerOnly;
         bool Simulated=>ledgerOnly || company?.Book.Testing==true; // Gear without a model may still be bought on paper.
-        // Both of Tin Minnow's kits and the bigger boats are really in the game, so buying them needs no simulated fitting.
-        bool RealFit(Installation fit)=>fit is Installation.LineKit or Installation.Net or Installation.Heron ||
+        // Tin Minnow's kits and the bigger boats are really in the game, so buying them needs no simulated fitting.
+        bool RealFit(Installation fit)=>fit is Installation.LineKit or Installation.Net or Installation.Gillnet or Installation.Heron ||
             fit==Installation.Northbound && HasNorthbound;
         bool FitsTrial(Installation fit)=>RealFit(fit) || fit!=Installation.Northbound && (CanInstall!=null?CanInstall(fit):Simulated);
         public void PortRequest(ulong sender,PortOrder order)
@@ -263,7 +263,7 @@ namespace Minnow
                 case PortAction.Rail:
                     if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain || OwnGear(company.Book) ||
                         (TwoBoats(company.Book)?order.Seat!=(int)RailKit.None && order.Seat!=(int)RailKit.Drum:
-                            company.Book.Continue || order.Seat!=(int)RailKit.Net && order.Seat!=(int)RailKit.Longline))return;
+                            company.Book.Continue || company.Book.Trade?.Kits.Contains((RailKit)order.Seat)!=true))return;
                     railChoice=(RailKit)order.Seat;break;
                 case PortAction.Depart:
                     if(company.Book.Continue && !TwoBoats(company.Book))railChoice=RailKit.None; // The new contract may need the other kit.
@@ -278,7 +278,7 @@ namespace Minnow
                             if(!company.Book.Tied || order.Trip!=company.Book.Generation || order.Lines!=company.Book.Lines ||
                                 !Harbor.Safe(vessel.Pose,sim.DockRank))break;
                             StowLast();
-                            if(kit!=null && kit.Iced.Count>0 || haul!=null && haul.Count(Berth.Iced)>0 || squid!=null && squid.Count(Berth.Iced)>0 || tuna!=null && tuna.Waiting>0)break; // A box was refused. Selling now would lose its fish.
+                            if(kit!=null && kit.Iced.Count>0 || haul!=null && haul.Count(Berth.Iced)>0 || squid!=null && squid.Count(Berth.Iced)>0 || tuna!=null && tuna.Waiting>0 || gill!=null && gill.Tally(Berth.Iced)>0)break; // A box was refused. Selling now would lose its fish.
                             company.Bell(sender,order.Trip,order.Lines,vessel.Pose,sim.Fishing,sim.DockRank);
                         }
                         else if(company.SetLines(sender,order.Trip,order.Lines,vessel.Pose,order.Action==PortAction.Tie,sim.DockRank))

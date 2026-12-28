@@ -39,7 +39,7 @@ A card on screen tells a new crew what to do next. See [main menu, keys and the 
 3. You have 21 minutes at sea each day, and three days to reach the first target. Look for diving gulls, or press **N** at the chart table left of the wheel to scan.
 4. Come back inside the four lamps below 2 knots and press **M** to tie up. Hold **H** until the sale confirms.
 5. The captain enters every wage, including $0, then reviews and signs. Training and gear are available again before the next day.
-6. When a contract is cleared, the captain signs one of three new ones. They differ in fish, days, weather and target, and get harder. The shop opens too, with a net, a longline kit and later the Blue Heron. See [how contracts are made](Docs/Contracts.md).
+6. When a contract is cleared, the captain signs one of three new ones. They differ in fish, days, weather and target, and get harder. The shop opens too, with a net, a longline kit, a [gillnet](Docs/Gillnets.md) and later the Blue Heron. See [how contracts are made](Docs/Contracts.md).
 
 Every region has the sea birds of the real place it stands for: see [birds](Docs/Birds.md).
 
@@ -53,7 +53,7 @@ Between trips, press **Esc** at the desk to [walk around the harbor](Docs/Harbor
 
 ## Practice trials
 
-The first eight are in the main menu: fixed schools are **Learn to fish**, the rest are under **Practice**, and the net rig without fish is under **More**. The others each have their own scene, and a build with every trial lists them under **Practice → More**. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests open the same practice page and choose **Join a friend's practice**.
+The first nine are in the main menu: fixed schools are **Learn to fish**, the rest are under **Practice**, and the net rig without fish is under **More**. The others each have their own scene, and a build with every trial lists them under **Practice → More**. The menu command creates that scene in Unity. Every trial except Bell Bank can be hosted on a local network at the UDP port shown. Guests open the same practice page and choose **Join a friend's practice**.
 
 | Trial | What you practice | Players | UDP port | Unity menu command, under **Minnow** |
 | --- | --- | --- | --- | --- |
@@ -62,6 +62,7 @@ The first eight are in the main menu: fixed schools are **Learn to fish**, the r
 | [Net rig](Docs/Commercial-Net-Fishing-1.1.md) | Paying out and recovering an empty net. For fish, use net fishing below. | 1–6 | 7777 | 1  Generate and open Sea Trial |
 | [Net fishing](Docs/TinMinnow-Net.md) | Ringing a school, scooping it aboard and icing it. Needs two. Scripted Unity tests pass. Not yet tried by hand or on two separate PCs. | 2–6 | 7777 | 1  Generate and open Sea Trial |
 | [Tin Minnow longline kit](Docs/Longline/TinMinnow-Kit.md) | Baiting, setting and hauling eight hooks, and icing cod and halibut. | 1–6 | 7777 | 1  Generate and open Sea Trial |
+| [Gillnet](Docs/Gillnets.md) | Setting a net on the bottom, leaving it, hauling it and picking out cod and pollock. Not yet run in Unity. | 1–6 | 7777 | 1  Generate and open Sea Trial |
 | [Blue Heron at sea](Docs/BlueHeron-Working-Boat.md) | Driving the bigger boat, netting or trawling real schools, pushing the catch into the hatch, [pole fishing for skipjack](Docs/Poles.md) in a bay that is not open yet, packing, stowing and keeping the power on. Scripted players only so far. | 1–6 | 7777 | 1  Generate and open Sea Trial |
 | [Ice Strait](Docs/Ice-Strait.md) | Sailing in freezing spray on any boat, breaking the ice off and pushing it over the side. Also a contract region. | 1–6 | 7777 | 1  Generate and open Sea Trial |
 | [Northbound at sea](Docs/Northbound-Working-Boat.md) | Steering the 34 m ship, setting and lifting crab pots, and keeping crab alive in four wells. Not yet played by people. | 1–6 | 7777 | Minnow → Northbound → Generate and open walkable ship, once, then 1  Generate and open Sea Trial |
@@ -229,17 +230,18 @@ These are the names and values you are most likely to meet:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Protocol` = 519 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. Joined playtest builds use 200 and up, with a new block of eleven for each build given to friends. |
-| `NetPracticeProtocol` = 521 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
-| `LinePracticeProtocol` = 522 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
-| `NetFishingProtocol` = 524 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
-| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 520 and uses separate saves. |
-| `TestProtocol` = 523 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
-| `HeronPracticeProtocol` = 525 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
-| `IcePracticeProtocol` = 527 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
-| `NorthboundPracticeProtocol` = 526 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
-| `SquidPracticeProtocol` = 528 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for squid jigging practice. |
-| `TunaPracticeProtocol` = 529 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for tuna practice. |
+| `Protocol` = 534 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. Joined playtest builds use 200 and up, with a new block of eleven for each build given to friends. |
+| `NetPracticeProtocol` = 536 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
+| `LinePracticeProtocol` = 537 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
+| `NetFishingProtocol` = 539 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
+| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 535 and uses separate saves. |
+| `TestProtocol` = 538 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
+| `HeronPracticeProtocol` = 540 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
+| `IcePracticeProtocol` = 542 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
+| `NorthboundPracticeProtocol` = 541 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
+| `SquidPracticeProtocol` = 543 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for squid jigging practice. |
+| `TunaPracticeProtocol` = 544 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for tuna practice. |
+| `GillPracticeProtocol` = 545 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for gillnet practice. |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the [test menu](Docs/Test-Menu.md) out of a build. |
 | `-Project` | `Tools/Install.ps1` | Path of the Unity project to install into. |
 | `-trial` | All-trials `Minnow.exe` | Opens a trial instead of the main menu, by number or title, such as `-trial 3`. |

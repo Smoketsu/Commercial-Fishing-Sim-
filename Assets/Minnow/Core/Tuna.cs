@@ -36,7 +36,7 @@ namespace Minnow
         // Returns false on a bigger boat, or when other gear has the rail.
         public bool FitTuna(bool fitted)
         {
-            if(fitted && (Deck.Big || NetRig!=null || lineFitted || squidFitted))return false;
+            if(fitted && (Deck.Big || NetRig!=null || lineFitted || squidFitted || gillFitted))return false;
             tunaFitted=fitted;return true;
         }
     }

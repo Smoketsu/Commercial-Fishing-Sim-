@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using V=System.Numerics.Vector3;
 
@@ -109,20 +110,7 @@ namespace Minnow
                 Region.Use(RegionId.BellBank);
                 foreach(var ground in HerringGround.All)
                 {
-                    int days=0,wet=0,struck=0;             // Days tried, days with real rain on this ground, and days with the big wave.
-                    for(int raw=0;raw<300;raw++,days++)
-                    {
-                        int seed=Contracts.DaySeed(raw*7919,TripWeather.Rough);
-                        int until=Danger.Start(seed).Until; // Ticks from casting off until the middle passes Region.Squalls.
-                        float rain=0;bool wave=false;      // The most rain so far, 0 to 1, and whether the wave has struck.
-                        for(int tick=9000;tick<54000;tick+=100) // From minute 3 to 18. The rest of the day goes on the way out and home.
-                        {
-                            var cell=new StormFront(seed,until-tick);
-                            rain=MathF.Max(rain,cell.Rain(ground.Point));wave|=cell.Dangerous(ground.Point);
-                        }
-                        if(rain>.3f)wet++;
-                        if(wave)struck++;
-                    }
+                    var (days,wet,struck)=RoughDays(ground.Point);
                     Check(wet>=days*.95f && struck>=days/2,$"{ground.Name}: rain on {wet} and a wave on {struck} of {days} rough days");
                 }
                 // The warning allows for the path's slant. Both ways, for a boat lying still.
@@ -136,34 +124,108 @@ namespace Minnow
                     float early=new StormFront(seed,until+1000).Eta(boat); // Foreseen 20 seconds ahead.
                     Check(until>-45000 && MathF.Abs(early-20)<.1f,$"Slanted path foreseen {early} s ahead, not 20");
                 }
-                // The drawn wave rolls up to the boat and is there when it strikes, on any steady course and whichever side of the storm she meets.
-                int strikes=0;
-                foreach(var ground in HerringGround.All)
-                    for(int seed=0;seed<40;seed++)
-                        foreach(float speed in new[]{0,2.5f,5,7}) // Metres a second.
-                            for(int side=0;side<(speed==0?1:8);side++)
-                            {
-                                var v=new V(MathF.Sin(side*MathF.PI/4),0,MathF.Cos(side*MathF.PI/4))*speed;
-                                float pace=new StormFront(seed,0).Speed; // East or west, metres a second.
-                                int pass=(int)((Region.Now.Squalls.X-ground.Point.X)/(pace*Motor.Dt)); // Danger.Until when the storm's middle passes the ground. The boat is on the ground then.
-                                Frame At(int until)=>Course(ground.Point+v*((pass-until)*Motor.Dt),v);
-                                int hit=pass+3000;         // The strike, sought from a minute before to a minute after.
-                                while(hit>pass-3000 && !new StormFront(seed,hit).Dangerous(At(hit).Origin))hit-=5;
-                                if(hit==pass+3000 || hit<=pass-3000)continue;
-                                strikes++;
-                                for(int left=1;left<=5;left++) // Seconds before the strike. The wave shows for about that long.
-                                {
-                                    float crest=-MathF.Sign(pace)*new StormFront(seed,hit+50*left).Crest(At(hit+50*left)); // Metres still to roll.
-                                    float least=MathF.Abs(pace)*left,most=least+speed*left;
-                                    Check(crest>least-1 && crest<most+1,$"{ground.Name}, seed {seed}, course {side*45} at {speed} m/s: the wave is drawn {crest} m off, {left} s before it strikes");
-                                }
-                            }
-                Check(strikes>2000,"Strikes "+strikes);
+                WaveArrives(2000);
                 var risk=default(Danger);
                 risk.Practice(true,boat.Origin);
                 Check(MathF.Abs(risk.Plan(0).Center.X-boat.Origin.X-440)<1,"Practice squall starts away from the boat");
             }
             finally{Region.Use(RegionId.GullInlet);}
+        }
+        // The drawn wave rolls up to the boat and is there when it strikes, on any steady course and whichever side of the storm she meets.
+        // Tries every net ground of the region the game is in. enough: more strikes than this must come on its last path, or too little was tried.
+        static void WaveArrives(int enough)
+        {
+            int strikes=0,steep=Region.Now.Squalls.Length-1; // Strikes on the last path, and its index. It is the steepest where there are several.
+            foreach(var ground in HerringGround.All)
+                for(int seed=0;seed<40;seed++)
+                    foreach(float speed in new[]{0,2.5f,5,7}) // Metres a second.
+                        for(int side=0;side<(speed==0?1:8);side++)
+                        {
+                            var v=new V(MathF.Sin(side*MathF.PI/4),0,MathF.Cos(side*MathF.PI/4))*speed;
+                            float pace=new StormFront(seed,0).Speed; // East or west, metres a second.
+                            int pass=(int)((Region.Now.Squalls[0].Point.X-ground.Point.X)/(pace*Motor.Dt)); // Danger.Until when the storm's middle passes the ground. The boat is on the ground then.
+                            Frame At(int until)=>Course(ground.Point+v*((pass-until)*Motor.Dt),v);
+                            int hit=pass+3000;         // The strike, sought from a minute before to a minute after.
+                            while(hit>pass-3000 && !new StormFront(seed,hit).Dangerous(At(hit).Origin))hit-=5;
+                            if(hit==pass+3000 || hit<=pass-3000)continue;
+                            if(PathOf(seed)==steep)strikes++;
+                            for(int left=1;left<=5;left++) // Seconds before the strike. The wave shows for about that long.
+                            {
+                                float crest=-MathF.Sign(pace)*new StormFront(seed,hit+50*left).Crest(At(hit+50*left)); // Metres still to roll.
+                                float least=MathF.Abs(pace)*left,most=least+speed*left;
+                                Check(crest>least-1 && crest<most+1,$"{ground.Name}, seed {seed}, course {side*45} at {speed} m/s: the wave is drawn {crest} m off, {left} s before it strikes");
+                            }
+                        }
+            Check(strikes>enough,"Strikes "+strikes);
+        }
+        // Which of the region's paths this day's squall takes, as an index into Region.Squalls. They lie more than 130 m apart, and the day moves it 55 m south to 75 m north.
+        static int PathOf(int seed)
+        {
+            float z=new StormFront(seed,0).Center.Z;
+            return Array.FindIndex(Region.Now.Squalls,q=>z>q.Point.Z-56 && z<q.Point.Z+76);
+        }
+        // Four regions once had Gull Inlet's path, and their far grounds never got a squall.
+        static void FarSqualls()
+        {
+            try
+            {
+                foreach(var id in new[]{RegionId.NeedleSound,RegionId.IceStrait,RegionId.WhiteShelf,RegionId.TheSounding})
+                {
+                    Region.Use(id);
+                    var grounds=new List<(string name,V p,bool rods)>(); // rods: a rod school only. It lies off the paths more often.
+                    foreach(var g in Region.Water.Bottom)grounds.Add((g.Name,g.Point,false));
+                    foreach(var g in Region.Water.Herring)grounds.Add((g.Name,g.Point,false));
+                    if(Region.Crab!=null)foreach(var g in Region.Crab)grounds.Add((g.Name,g.Point,false));
+                    if(id==RegionId.TheSounding)foreach(var g in SalmonRun.Spots)grounds.Add((g.Name,g.Point,false));
+                    foreach(var g in Region.Water.Banks)grounds.Add((g.Name,g.Point,true));
+                    foreach(var g in grounds)
+                    {
+                        var (days,wet,struck)=RoughDays(g.p);
+                        Check(wet>=days*(g.rods?.2f:.25f) && (g.rods || struck>=days*.15f),$"{id}, {g.name}: rain on {wet} and a wave on {struck} of {days} rough days");
+                        Check(wet<=days*.8f,$"{id}, {g.name}: rain on {wet} of {days} rough days. The other paths are never taken");
+                    }
+                    if(id==RegionId.IceStrait)WaveArrives(400); // It has the steepest path.
+                    // The paths come about equally often, and a day's path says nothing about the next day's.
+                    const int span=3000;                   // Days tried, of seeds as far apart as a company's.
+                    int ways=Region.Now.Squalls.Length,same=0; // Paths here, and days that took the path of the day before.
+                    var taken=new int[ways];               // Days each path was taken.
+                    for(int raw=0,last=-1;raw<span;raw++)  // last: path of the day before.
+                    {
+                        int way=PathOf(Contracts.DaySeed(raw*7919,id==RegionId.IceStrait?TripWeather.Freezing:TripWeather.Rough));
+                        taken[way]++;if(way==last)same++;
+                        last=way;
+                    }
+                    foreach(int n in taken)Check(MathF.Abs(n*ways/(float)span-1)<.1f,$"{id}: paths taken {string.Join(", ",taken)}");
+                    Check(MathF.Abs(same*ways/(float)span-1)<.1f,$"{id}: the same path as the day before on {same} of {span} days");
+                }
+                // These three keep the one path they had.
+                foreach(var (id,point,slant) in new[]{(RegionId.GullInlet,V.Zero,0f),(RegionId.BellBank,new V(650,0,364),.4f),(RegionId.NoioBay,V.Zero,0f)})
+                {
+                    var paths=Region.Of(id).Squalls;
+                    Check(paths.Length==1 && paths[0].Point==point && paths[0].Slant==slant,"Squalls moved at "+id);
+                }
+            }
+            finally{Region.Use(RegionId.GullInlet);}
+        }
+        // Lies at p from minute 3 to 18 of 300 rough days. The rest of a day goes on the way out and home.
+        // days: days tried. wet: days with real rain there. struck: days with the big wave.
+        static (int days,int wet,int struck) RoughDays(V p)
+        {
+            int days=0,wet=0,struck=0;
+            for(int raw=0;raw<300;raw++,days++)
+            {
+                int seed=Contracts.DaySeed(raw*7919,TripWeather.Rough);
+                int until=Danger.Start(seed).Until; // Ticks from casting off until the middle passes its path's Point.
+                float rain=0;bool wave=false;      // The most rain so far, 0 to 1, and whether the wave has struck.
+                for(int tick=9000;tick<54000;tick+=100)
+                {
+                    var cell=new StormFront(seed,until-tick);
+                    rain=MathF.Max(rain,cell.Rain(p));wave|=cell.Dangerous(p);
+                }
+                if(rain>.3f)wet++;
+                if(wave)struck++;
+            }
+            return (days,wet,struck);
         }
         static void FrontShelter()
         {

@@ -94,7 +94,7 @@ namespace Minnow
         bool CanTune(Sailor s)
         {
             var p=latest.Panel;var water=latest.Risk.Water;
-            if(latest.Hatch==0 || p.Blocked!=0 || water.Total!=0 || water.Holes!=0 || !Danger.AtLocker(s.Pos) || !RepairFree(s))return false;
+            if(latest.Hatch==0 || p.Blocked!=0 || water.Total!=0 || water.Holes!=0 || !Danger.AtLocker(s.Pos) || !RepairFree(s) || HarpoonMine)return false;
             return TuneNow.Second==0 || TuneNow.Has(MyPlace);
         }
         // Every frame. True while this player is at it, so the view stays on the engine.

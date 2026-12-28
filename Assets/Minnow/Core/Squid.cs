@@ -38,7 +38,7 @@ namespace Minnow
         // Returns false on a bigger boat, or when the net or the longline has the rail.
         public bool FitSquid(bool fitted)
         {
-            if(fitted && (Deck.Big || NetRig!=null || lineFitted || tunaFitted))return false;
+            if(fitted && (Deck.Big || NetRig!=null || lineFitted || tunaFitted || gillFitted))return false;
             squidFitted=fitted;return true;
         }
     }
@@ -331,11 +331,17 @@ namespace Minnow
 
         public static bool AtBox(V at){V d=at-BoxFeet;d.Y=0;return d.Length()<=1.1f;}
         int LineOf(ulong id)=>Array.FindIndex(lines,l=>l.Owner==id); // Socket of the line this player has, -1 for none.
+        /// <summary>An order for the shark harpoon, see Watch.Harpoon. It needs both hands, so nobody takes it with a line, the lamps or squid in them.</summary>
+        public bool Harpoon(ulong id,HarpoonAct act,int shark)
+        {
+            int slot=watch.Find(id);
+            return slot>=0 && LampHand!=id && LineOf(id)<0 && Held(slot)==0 && watch.Harpoon(id,act,shark);
+        }
         /// <summary>A crew order. id: sender. n: rod socket for Line and Take. False, and nothing changes, when it does not apply any more.</summary>
         public bool Request(ulong id,SquidAct act,int n)
         {
             int slot=watch.Find(id);
-            if(id==0 || slot<0 || !watch.FreeForLine(slot))return false;
+            if(id==0 || slot<0 || !watch.FreeForLine(slot) || watch.Threat.Harpooner==slot+1)return false;
             V at=watch.Crew[slot].Pos;
             int held=Held(slot),mine=LineOf(id);
             switch(act)

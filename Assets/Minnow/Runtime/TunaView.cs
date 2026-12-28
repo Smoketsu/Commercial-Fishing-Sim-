@@ -39,8 +39,8 @@ namespace Minnow
         readonly float[] crank=new float[2]; // Angle each rod's crank is drawn at, degrees. Eased, because turns are counted in whole quarters.
         Vector3 place;                      // Where the fish is on screen, hull metres. Eased, because guests hear of it ten times a second.
         TunaStage shown;                    // Stage drawn last.
-        const float Throw=10;               // How fast the harpoon flies, metres a second. Trial.
-        const float Pole=.95f;              // Half its length, metres.
+        internal const float Throw=10;      // How fast the harpoon flies, metres a second. Trial.
+        internal const float Pole=.95f;     // Half its length, metres.
         bool fresh=true;                    // Nothing shown yet, so older throws are no news.
         byte throws,hits;                   // Counters shown last. A change starts a flight.
         bool hit;                           // The last throw held.
@@ -91,10 +91,8 @@ namespace Minnow
             }
             if(ship.HasGear("TunaHarpoon"))
             {
-                harpoon=NetRigView.Group(root,"Harpoon",Vector3.zero);harpoon.localScale=new Vector3(1,Pole,1); // As Lay leaves it, for a guest who first sees it in the fish.
-                var model=ship.AddGear("TunaHarpoon",harpoon,-Y*(.25f/Pole)); // Its origin is the after hand, .25 m behind the middle, and its line runs along the lower side.
-                model.localRotation=Quaternion.FromToRotation(Z,Y);model.localScale=new Vector3(1,1,1/Pole); // Lay makes a pole Pole times as long as it is.
-                dart=model.Find("Dart");seat=dart.localPosition;
+                harpoon=Harpoon(ship,root);
+                dart=harpoon.GetChild(0).Find("Dart");seat=dart.localPosition;
             }
             else harpoon=NetRigView.Pipe(root,steel,-Z,Z,.016f);
             if(ship.HasGear("Gaff"))
@@ -113,6 +111,14 @@ namespace Minnow
             for(int i=0;i<bits.Length;i++)bits[i]=NetRigView.Part(root,PrimitiveType.Cube,bait,Vector3.zero,new Vector3(.07f,.03f,.05f));
             for(int i=0;i<lumps.Length;i++){lumps[i]=BoatIceView.Shape(root,heaps[i%2],ice);lumps[i].localPosition=TunaRig.Bed.U()+new Vector3(0,.3f,-.7f+.45f*i);}
             for(int i=0;i<6;i++)loads[i]=IceTray();
+        }
+        // The harpoon's model in a frame that Lay can place. Only when the scene has the model.
+        internal static Transform Harpoon(ShipView ship,Transform root)
+        {
+            var frame=NetRigView.Group(root,"Harpoon",Vector3.zero);frame.localScale=new Vector3(1,Pole,1); // As Lay leaves it, for a guest who first sees it in the fish.
+            var model=ship.AddGear("TunaHarpoon",frame,-Y*(.25f/Pole)); // Its origin is the after hand, .25 m behind the middle, and its line runs along the lower side.
+            model.localRotation=Quaternion.FromToRotation(Z,Y);model.localScale=new Vector3(1,1,1/Pole); // Lay makes a pole Pole times as long as it is.
+            return frame;
         }
         // A copy of the fish tray with its ice, without its lid and its fish.
         Transform IceTray()
@@ -367,7 +373,14 @@ namespace Minnow
         // target: what the point must be at, world metres, or null for whatever they look at.
         bool Hand(in Snapshot world,int slot,ulong me,Transform eye,Vector3? target,out Vector3 at,out Vector3 aim)
         {
-            var who=world.At(slot);at=aim=default;
+            if(!Hold(view,world,slot,me,eye,target,grips,out at,out aim))return false;
+            if(world.At(slot).Id==me){Bar=true;BarWay=aim;}
+            return true;
+        }
+        // The same for any pole. ship: whose crew it is. grips: gets the left and the right hand when it is this player, world metres.
+        internal static bool Hold(ShipView ship,in Snapshot world,int slot,ulong me,Transform eye,Vector3? target,Vector3[] grips,out Vector3 at,out Vector3 aim)
+        {
+            var who=world.At(slot);var hull=ship.hull;at=aim=default;
             if(who.Id==0)return false;
             bool mine=who.Id==me;
             var from=mine?eye.position:hull.TransformPoint(who.Pos.U()+Y*1.3f); // Their eyes, or a crewmate's chest.
@@ -377,12 +390,12 @@ namespace Minnow
             at+=hull.up*TunaRig.Lift(hull.InverseTransformPoint(at).N(),hull.InverseTransformDirection(aim).N(),target.HasValue?5:1.2f);
             aim=(to-at).normalized;
             var front=at+aim*.32f;                              // The left hand.
-            if(mine){Bar=true;BarWay=aim;grips[0]=front;grips[1]=at;}
-            else view.HoldRope(slot,front,at,aim);
+            if(mine){grips[0]=front;grips[1]=at;}
+            else ship.HoldRope(slot,front,at,aim);
             return true;
         }
         // Puts a pole between two world points, butt and point, and keeps its width. up: the way its upper side faces.
-        static void Lay(Transform t,Vector3 a,Vector3 b,Vector3 up)
+        internal static void Lay(Transform t,Vector3 a,Vector3 b,Vector3 up)
         {
             var size=t.localScale;
             t.position=(a+b)*.5f;t.rotation=Quaternion.LookRotation(b-a,up)*Quaternion.FromToRotation(Y,Z);t.localScale=new Vector3(size.x,(b-a).magnitude*.5f,size.z);

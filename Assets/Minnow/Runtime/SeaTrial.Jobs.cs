@@ -245,18 +245,22 @@ namespace Minnow
             NextBoat(b);
             if(SailButton(b,replay || b.Days.Count>0?$"START DAY {(replay?b.Last.Day:b.Days.Count+1)}":"SET SAIL"))Request(PortAction.Depart);
         }
+        // A kit for Tin Minnow's port rail, in the words of the desk and the shop.
+        static string KitName(RailKit kit)=>kit==RailKit.Net?"ring net":kit==RailKit.Longline?"longline":"gillnet";
         // The captain picks what goes out next when the company owns more than fits at once. It lies between the large card and the button.
         void NextBoat(Company b)
         {
             if(b.Trade==null || b.Seat(Me)!=b.Captain)return;
-            bool boats=TwoBoats(b),kits=!b.Continue && !OwnGear(b) && b.Trade.Owns(Installation.Net) && b.Trade.Owns(Installation.LineKit) && BoatFor(b,b.Rail)==Boat.TinMinnow;
+            bool boats=TwoBoats(b),kits=!b.Continue && !OwnGear(b) && b.Trade.Kits.Count()>1 && BoatFor(b,b.Rail)==Boat.TinMinnow;
             if(!boats && !kits)return;
-            int now=boats?BoatFor(b,b.Rail)==Boat.BlueHeron?0:1:b.Trade.Fit(b.Rail)==RailKit.Net?0:1; // What goes out as things stand.
-            for(int i=0;i<2;i++)
+            var picks=boats?new[]{RailKit.Drum,RailKit.None}:b.Trade.Kits.OrderBy(k=>k).ToArray(); // What each button asks for. Drum is the Blue Heron and None the Northbound.
+            int now=boats?BoatFor(b,b.Rail)==Boat.BlueHeron?0:1:System.Array.IndexOf(picks,b.Trade.Fit(b.Rail)); // What goes out as things stand.
+            float step=390f/picks.Length;                                 // From one button to the next, page units.
+            for(int i=0;i<picks.Length;i++)
             {
-                string name=boats?i==0?"BLUE HERON":"NORTHBOUND":i==0?"RING NET":"LONGLINE";
-                if(PaperLook.Button(new Rect(left+780+i*195,pageHigh-62,189,48),name,28,i==now?PaperLook.Ink:(Color?)null) && i!=now)
-                    Request(PortAction.Rail,(int)(boats?i==0?RailKit.Drum:RailKit.None:i==0?RailKit.Net:RailKit.Longline));
+                string name=boats?i==0?"BLUE HERON":"NORTHBOUND":Loud(KitName(picks[i]));
+                if(PaperLook.Button(new Rect(left+780+i*step,pageHigh-62,step-6,48),name,picks.Length>2?22:28,i==now?PaperLook.Ink:(Color?)null) && i!=now)
+                    Request(PortAction.Rail,(int)picks[i]);
             }
             string bare=boats && now==1?NoCrab(b):"";
             if(bare=="")return;

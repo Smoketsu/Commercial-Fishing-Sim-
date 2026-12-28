@@ -314,6 +314,13 @@ namespace Minnow
             InRing=s.InRing;Aboard=s.Aboard;Booked=s.Booked;Tripped=s.Tripped;Escaped=s.Escaped;
             SchoolRange=s.SchoolRange;SchoolBearing=s.SchoolBearing;
         }
+        // Guest: runs the plant on by one tick until the next packet. Only the host ends a haul, because only the host knows what it
+        // brings and whether the stern is clear for the trawl.
+        public void Predict()
+        {
+            if(Plant.NetPhase==3)Plant.NetTime=MathF.Max(Plant.NetTime,.1f);
+            Plant.Step();
+        }
         public static byte[] Write(HeronShip s,int epoch)
         {
             var trawl=new MemoryStream();

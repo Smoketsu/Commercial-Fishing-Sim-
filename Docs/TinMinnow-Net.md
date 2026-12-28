@@ -14,11 +14,11 @@ Host and guests must use the same build.
 
 | Mode | Network version |
 | --- | --- |
-| Normal company and rod practice | 519 |
-| Net rig practice (winch only, no fish) | 521 |
-| Longline practice | 522 |
-| Commercial test build | 520 |
-| Net fishing practice | 524 |
+| Normal company and rod practice | 534 |
+| Net rig practice (winch only, no fish) | 536 |
+| Longline practice | 537 |
+| Commercial test build | 535 |
+| Net fishing practice | 539 |
 
 ## One set, step by step
 
@@ -152,7 +152,7 @@ When the scoop is tipped, its fish fall out of the bottom from where they hung. 
 
 1. In a commercial test build, press **New test company / First contract already cleared**. The button exists only in development builds.
 2. As captain, press **Review Net $600**, then **Confirm**.
-3. If the company also owns the longline kit, the captain picks which one is fitted next, at the same counter. Only one fits on the rail. Without a pick, the newest purchase is fitted. The pick is not saved with the company.
+3. If the company also owns the longline kit or the [gillnet](Gillnets.md), the captain picks which one is fitted next, at the same counter. Only one fits on the rail. Without a pick, the newest purchase is fitted. The pick is not saved with the company.
 4. Depart, fish, tie up with **M** and hold **H** to sell.
 
 Mackerel pay $25 each and herring $37.50, or $150 for a full box of four. These are the prices the buyer already had. Old saves load as before. An older build cannot open a company that owns the net.

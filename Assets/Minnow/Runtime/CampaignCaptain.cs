@@ -19,7 +19,12 @@ namespace Minnow
         {
             bool Owns(Installation item)=>b.Trade?.Owns(item)==true;   // An ordinary company has no shop until contract one is cleared.
             var plan=Contracts.PlanFor(c,b.Period,b.Cash,Owns);        // The best way, which may still need a purchase.
-            return plan!=null && plan.Ready(Owns)?plan:null;
+            if(plan==null || !plan.Ready(Owns))return null;
+            // Tin Minnow sails with the kit that KitFor picks for the fish. Two kits catch cod, and pollock come to a rod too, so go by that kit.
+            // Cod then goes to the kit that was bought last. The longline still gets its job from halibut.
+            var kit=b.Trade?.KitFor(c.Fish,RailKit.None)??RailKit.None;
+            return CatchPlan.All.FirstOrDefault(p=>p.Fish==c.Fish && kit!=RailKit.None && Commercial.KitOf(p.Buy)==kit && p.Ready(Owns) &&
+                c.Target<=Contracts.Most(Region.Of(c.Region),p,c.Days))??plan;
         }
         public static Boat BoatOf(CatchPlan plan)=>plan.Heron?Boat.BlueHeron:plan.Buy==Installation.Northbound?Boat.Northbound:Boat.TinMinnow;
         public void Cleared(Contract c,CatchPlan plan){Gear.Add(plan.Gear);Places.Add(c.Region);Boats.Add(BoatOf(plan));}
@@ -30,9 +35,9 @@ namespace Minnow
         {
             if(b.Trade==null)return null;
             bool small=CatchPlan.All.Where(p=>BoatOf(p)==Boat.TinMinnow).All(p=>Gear.Contains(p.Gear)); // Nothing left to do in Tin Minnow.
-            foreach(var item in new[]{Installation.Net,Installation.LineKit,Installation.Heron,Installation.Northbound})
+            foreach(var item in new[]{Installation.Net,Installation.LineKit,Installation.Gillnet,Installation.Heron,Installation.Northbound})
                 if(b.Trade.Offered(b,item) && b.Cash>=Commercial.Cost(item) &&
-                    (small || item==Installation.Net || item==Installation.LineKit) && (item!=Installation.Northbound || b.Trade.Owns(Installation.Heron)))return item;
+                    (small || item==Installation.Net || item is Installation.LineKit or Installation.Gillnet) && (item!=Installation.Northbound || b.Trade.Owns(Installation.Heron)))return item;
             return null;
         }
         // The offer to sign: new gear first, then a new region, then a new boat.

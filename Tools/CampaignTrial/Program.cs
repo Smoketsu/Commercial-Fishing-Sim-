@@ -7,6 +7,7 @@ namespace Minnow
 {
     // Measures the campaign without Unity. No argument: every boat sails to every ground and home, and only trips with trouble are printed.
     // "day": the table of what two scripted players earn in each job's day. "day 6": the same with four more people standing on the deck of the rods, ring net and pots. "GullInlet/TinMinnow/Pollock": prints one trip as it is sailed.
+    // "captain": the shopping and signing of CampaignSmoke without the sailing. It fails when the scripted captain cannot work every kind of job.
     public static class CampaignTrial { public static void Main(string[] args)=>Scenarios.CampaignTrialMain(args); }
     public static partial class Scenarios
     {
@@ -19,9 +20,53 @@ namespace Minnow
             while(t<40000 && !helm.Arrived && !helm.Lost){helm.Step(b.Hull,b.W.Bottom,ref b.W.Throttle,ref b.W.Rudder);b.Step();t++;if(trace && t%100==0)Console.WriteLine($"{t/50}s {b.Hull.Origin.X:F0},{b.Hull.Origin.Z:F0} hdg {b.Hull.Heading:F0} v {b.Hull.Velocity.Length():F1} thr {b.W.Throttle:F2} rud {b.W.Rudder:F2} deep {b.W.Bottom(b.Hull.Origin):F1} stops {helm.Stops}");}
             return t;
         }
+        // Plays the books of one test company with the scripted captain, and returns the contracts it took until everything was worked, or 0 when it never was.
+        // first: first number of the company's id, which decides the offers. most: the last contract that may complete it. say: print each contract.
+        static int Captained(int first,int most,bool say)
+        {
+            var p=Tester();var captain=new CampaignCaptain();
+            typeof(Commercial).GetField("Id").SetValue(p.Book.Trade,new Guid(first,7,9,1,2,3,4,5,6,7,8)); // As in CampaignSmoke.
+            var rods=RodLoad(6);                  // A full chest of rod fish.
+            for(;p.Book.Period<most;)
+            {
+                while(captain.Buy(p.Book) is Installation item)
+                    Check(p.PurchaseFit(1,p.Book.Revision,p.Book.Generation,item,Commercial.Cost(item),x=>true),"cannot buy "+item);
+                bool signing=p.Book.Continue;     // False only for contract one.
+                int offer=signing?captain.Sign(p.Book):0;
+                var c=signing?p.Book.Offers()[offer]:p.Book.Contract;var plan=CampaignCaptain.Plan(p.Book,c);
+                var kit=p.Book.Trade.KitFor(c.Fish,RailKit.None); // What Tin Minnow sails with.
+                Check(BoatOf(plan)!=Boat.TinMinnow || Commercial.KitOf(plan.Buy)==(kit is RailKit.Squid or RailKit.Tuna?RailKit.None:kit),$"{plan.Gear} planned for {c.Fish}, but {kit} is fitted");
+                for(int day=1;day<=c.Days;day++)
+                {
+                    Check(p.Depart(1,p.Book.Revision,offer),"depart");
+                    var state=plan.Gear=="Rods"?rods:default;
+                    if(plan.Gear!="Rods")
+                        foreach(var box in CampaignCaptain.Catch(c,plan,0,p.Book.Trade.Capacity))
+                            Check(p.TransferCargo(p.Book.Generation,p.Book.CargoRevision,ref state,box),$"box {box[0].Slot} of {c.Fish}");
+                    ReturnToBuyer(p);
+                    Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),state) && p.Pay(1,p.Book.Revision,new[]{25}),"sold and paid");
+                }
+                Check(p.Book.Stage==TripStage.Cleared,$"${p.Book.Banked} of ${c.Target} for {c.Fish} in {c.Region} with {plan.Gear}");
+                captain.Cleared(c,plan);
+                if(say)Console.WriteLine($"{p.Book.Period,2} {c.Region} {c.Fish} with {plan.Gear}, {c.Days} days, cash ${p.Book.Cash}");
+                if(captain.Everything)return p.Book.Period;
+            }
+            if(say)Console.WriteLine("never worked: "+string.Join(", ",CatchPlan.All.Select(x=>x.Gear).Distinct().Where(g=>!captain.Gear.Contains(g))));
+            return 0;
+        }
+        static void CaptainMain()
+        {
+            int took=Captained(Smoke,17,true);    // Most less Beyond in CampaignSmoke, which plays three contracts more before contract 20.
+            var all=Enumerable.Range(0,61).Select(n=>n==Smoke?0:Captained(n,40,false)).ToArray(); // 40 is CampaignMost in SeaTrial.TestCampaign.
+            Console.WriteLine($"CampaignSmoke works everything in {took} contracts. Of 60 other companies {all.Count(n=>n>0)} do within 40, the quickest: "+
+                string.Join(", ",Enumerable.Range(0,all.Length).Where(n=>all[n]>0).OrderBy(n=>all[n]).Take(5).Select(n=>$"{n} in {all[n]}")));
+            Check(took>0 && all.Count(n=>n>0)>30,"the scripted captain does not get through the campaign");
+        }
+        const int Smoke=29;                       // First number of the company's id in CampaignSmoke.
         public static void CampaignTrialMain(string[] args)
         {
             if(args.Length>0 && args[0]=="day"){if(args.Length>1)hands=int.Parse(args[1]);DayMain();return;}
+            if(args.Length>0 && args[0]=="captain"){CaptainMain();return;}
             trace=args.Length>0;
             foreach(var place in Region.All)foreach(Boat boat in Enum.GetValues(typeof(Boat)))
             {

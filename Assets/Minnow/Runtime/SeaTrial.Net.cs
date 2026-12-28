@@ -137,16 +137,23 @@ namespace Minnow
             }
         }
 
+        // X beside a running winch stops it, whatever this player has in their hands. True when it did.
+        bool NetStop(Sailor self,Keyboard k)
+        {
+            if(!NetAboard || netNow.Tick==0 || netNow.Epoch!=latest.Epoch || !Application.isFocused || !k.xKey.wasPressedThisFrame ||
+               netNow.Drive==NetDrive.Stopped || netNow.Drive==NetDrive.Cut || !NetGear.Reach(self,false))return false;
+            local.NetOrderRpc(NetOrder.Stop,netNow.Revision,latest.Epoch);
+            return true;
+        }
         bool NetInput(Sailor self,Keyboard k,Mouse mouse)
         {
             if(!NetAboard || netNow.Tick==0 || netNow.Epoch!=latest.Epoch || !Application.isFocused)return false;
             void Send(NetOrder order)=>local.NetOrderRpc(order,netNow.Revision,latest.Epoch);
             bool near=NetGear.Reach(self,false);
             bool aimed=near && NetGear.Reach(self,true);
-            if(near && k.xKey.wasPressedThisFrame && netNow.Drive!=NetDrive.Cut)
+            if(near && k.xKey.wasPressedThisFrame && netNow.Drive==NetDrive.Stopped) // NetStop has stopped a running one.
             {
-                if(netNow.Drive!=NetDrive.Stopped)Send(NetOrder.Stop);
-                else if(aimed && k.leftShiftKey.isPressed)Send(NetOrder.Cut);
+                if(aimed && k.leftShiftKey.isPressed)Send(NetOrder.Cut);
                 return true;
             }
             if(AtNetControl)

@@ -82,7 +82,7 @@ In the company game the contract picks the region. The host switches as the trip
 
 The herring grounds of Gull Inlet are stocked on trips with Tin Minnow's net and on every trip of the Blue Heron.
 
-Signing a contract fits the kit its fish needs, when the company owns it: the net for herring, the longline for cod and halibut. The captain can change it at the desk between days, and that pick lasts until the contract ends. A reload forgets the pick, so the desk also offers the change before a day is replayed.
+Signing a contract fits the kit its fish needs, when the company owns it: the net for herring, the longline for halibut, the [gillnet](Gillnets.md) for pollock, and for cod the gillnet or the longline, whichever was bought last. The captain can change it at the desk between days, and that pick lasts until the contract ends. A reload forgets the pick, so the desk also offers the change before a day is replayed.
 
 A [squid](Squid.md) contract always goes out at night on Tin Minnow with the jigging gear, and a [tuna](Tuna.md) contract by day with the heavy rods, so there is no kit to pick (`OwnGear`). Neither is offered to a company with a bigger boat. [Skipjack](Poles.md) is for the Blue Heron only, which brings her poles. No desk offers it until Noio Bay opens.
 
@@ -196,6 +196,8 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Rods, pollock | 600 | The same boxes and price as mackerel. An estimate, because a pollock takes longer |
 | Net, herring | 900 | Two full sets of 12 at $37.50 |
 | Longline kit, cod or halibut | 640 | An estimate. The scripted crew landed 15 fish in six sets, so two boxes of cod and four of rod fish |
+| Gillnet, cod | 640 | The longline's number, until prices are balanced. One scripted person lands $520 to $880 a day in Gull Inlet |
+| Gillnet, pollock | 600 | The rods' number. The net alone lands $75 to $350 a day in Gull Inlet, so the rods make up for it |
 | Blue Heron, mackerel | 1,200 | Twelve boxes |
 | Blue Heron, pollock | 1,200 | Twelve boxes |
 | Blue Heron, herring | 1,800 | Twelve boxes |
@@ -234,11 +236,11 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | --- | --- | --- |
 | `Wage`, `Most`, `Beyond` | CampaignSmoke.cs | Dollars paid a day (25), contracts before the test gives up (20), and contracts after everything has been worked (3) |
 | `Outside` | CampaignSmoke.cs | From the berth to open water, 100 m east, clear of the shore in every region |
-| `38` in the company's id | CampaignSmoke.cs | Decides the offers. With it everything is worked in ten contracts and the test ends after thirteen |
+| `29` in the company's id | CampaignSmoke.cs | Decides the offers. With it everything is worked in fourteen contracts and the test ends after seventeen. `dotnet run -c Release --project Tools/CampaignTrial -- captain` checks that without Unity, and names other good numbers |
 | `took` | CampaignSmoke.cs | How long the game stood still when the boat left, seconds. In the log as `departure` |
 | `Gear`, `Places`, `Boats` | CampaignCaptain.cs | Kinds of job, regions and boats finished so far |
 | `Everything` | CampaignCaptain.cs | All of them are done |
-| `Plan`, `BoatOf` | CampaignCaptain.cs | How the company fishes a job with the gear it owns, and in which boat |
+| `Plan`, `BoatOf` | CampaignCaptain.cs | How the company fishes a job with the gear it owns, and in which boat. On Tin Minnow it is the kit that `Commercial.KitFor` fits. So cod is for the gillnet or the longline, whichever was bought last, and halibut keeps the longline in the test |
 | `Buy`, `Sign` | CampaignCaptain.cs | The next thing to buy, and which offer to take: new gear first, then a new region, then a new boat |
 | `small` in `Buy` | CampaignCaptain.cs | Tin Minnow has done every kind of job she can, so a bigger boat may be bought |
 | `Catch` | CampaignCaptain.cs | The day's boxes or baskets: seven eighths of a good day. `goal` and `price` are cents, `left` the animals still to stow |

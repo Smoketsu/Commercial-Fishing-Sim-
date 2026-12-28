@@ -46,7 +46,7 @@ namespace Minnow
         void ResetTuning(){Valves=default;tune=0;}
         // Can this crew member work at the open engine now? A leak comes first, and so does the weed when the intake is fouled.
         bool AtEngine(int i,Command c)=>i>=0 && i<Crew.Length && Crew[i].Id!=0 && c.Panel==Tuning.Panel && HatchOpen && Readings.Blocked==0 && Risk.Water.Total==0 && Risk.Water.Holes==0 &&
-            Danger.AtLocker(Crew[i].Pos) && CrewRules.Available(Crew[i],Box.Owner,Line.User) && !Fishing.Busy(Crew[i].Id);
+            Danger.AtLocker(Crew[i].Pos) && EmptyHands(Crew[i]) && !Fishing.Busy(Crew[i].Id);
         void StepTuning(Command[] input)
         {
             ref var e=ref Valves;

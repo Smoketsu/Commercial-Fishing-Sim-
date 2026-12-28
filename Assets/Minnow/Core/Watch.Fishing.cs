@@ -80,7 +80,7 @@ namespace Minnow
             }
             if(Fishing.Hold.Carrier==id) {Fishing.Hold.Carrier=0;Fishing.Hold.Revision++;}
         }
-        bool CanTake(int i,int n)=>i>=0 && CrewRules.Available(Crew[i],Box.Owner,Line.User) &&
+        bool CanTake(int i,int n)=>i>=0 && EmptyHands(Crew[i]) &&
             !Fishing.Busy(Crew[i].Id) && Fishery.Reach(Crew[i].Pos,n);
 
         // Reliable intents carry only a rail and the version the sender saw.
@@ -88,7 +88,7 @@ namespace Minnow
         public bool FishRequest(ulong id,FishAction action,int n,int revision,Frame hull)
         {
             int i=Find(id);
-            if(i<0 || !CrewRules.Available(Crew[i],Box.Owner,Line.User)) return false;
+            if(i<0 || !EmptyHands(Crew[i])) return false;
             var s=Crew[i];
             if(n==-1) return PackRequest(s,action,revision);
             if(n<0 || n>=6 || Rigging.Masked(Fitted,n) || Fishing.Hold.Carrier==id) return false;
