@@ -322,7 +322,8 @@ namespace Minnow
             p.Power=false;b.Until(()=>p.Power,3000,"the breaker, crate in hand");
             // A crate lies at the foot of the forward ladder when somebody takes a pole. E would pick it up. The other ladder has no room for one.
             // early: the pole goes back as soon as the deckhand is up. The crate then blocks the way down, so it takes the other ladder.
-            foreach(bool early in new[]{false,true})
+            // aside: it asks for the way down from as far off the ladder as it ever does.
+            foreach(var (early,aside) in new[]{(false,false),(true,false),(true,true)})
             {
                 if(early)Fish(4,0,hatch);
                 b.Until(()=>Holds(true),6000,"a crate below");
@@ -333,8 +334,9 @@ namespace Minnow
                 w.Crew[0].Board(new V(PoleRig.Rail[1].X,0,PoleRig.Rail[1].Y-HeronHull.Mid));b.Run();
                 Check(w.ShipRequest(1,1000000+b.Tick,Chore.TakePole,false,b.Hull),"takes a pole");
                 int thrown=rig.Throws;b.Until(()=>early?!Low():rig.Throws>thrown,3000,"bait with a crate at the ladder");
+                if(aside)w.Crew[slot].Board(new V(-.98f,1.08f,13.5f-HeronHull.Mid));
                 w.ShipRequest(1,1000000+b.Tick,Chore.HangPole,false,b.Hull);b.Hull=HandBoat.Still(Harbor.Berth);
-                b.Until(()=>!p.Loose.Any(c=>c.On) && ship.Aboard==p.Count.Sum() && !p.Shut.Contains(false),9000,"the crate is stowed after all, early "+early);
+                b.Until(()=>!p.Loose.Any(c=>c.On) && ship.Aboard==p.Count.Sum() && !p.Shut.Contains(false),9000,$"the crate is stowed after all, early {early}, aside {aside}");
             }
             // A fish lies on deck right above it.
             Fish(1,.3f,9);while(ship.Trawl.Loose.Count==0 || ship.Trawl.Loose[0].Fall>0)b.Run();
