@@ -108,8 +108,9 @@ namespace Minnow
             float far=sum.Length();
             if(far>most)sum*=most/far;
             V move=sum-school.driven;       // The part of the step that it takes.
+            school.Center=before;           // Clear counts from here.
             if(!Clear(school,move))move=V.Zero;
-            school.driven+=move;school.den+=move;school.Center=before+move;
+            school.driven+=move;school.den+=move;school.Center+=move;
         }
         // The rest of the school's day stays in fit water when its den moves by move, metres.
         static bool Clear(Population.School school,V move)

@@ -150,8 +150,8 @@ What [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) keeps for the f
 | `open`, `room`, `spread` | | In `Catch`: 1 with the net all the way out and 0 when it is in, the radius of the ball of fish, and the size of their leaps and splashes |
 | `NetBall.Fit(half,open)` | | In Core/HaulGuide.cs: that radius for a net drawn `half` metres wide to each side. The ball fills at most 80 percent of it. 0 when no fish fit any more, so they leave the water just before the ring is all the way in |
 | `fell`, `tipped` | | When the fish in each deck slot left the cod end, and when the ring net was last emptied on the table, seconds |
-| `left` | | When a fresh fish slid out, worked out from its `Out`. A slot whose `fell` differs by more than .3 s holds another fish than before |
-| `ringed` | | The ring net was coming in with fish for the table in the last frame. Only its end lets fish drop there |
+| `left`, `wet` | | Ticks that a fish still counts as fresh, now and in the last frame. When they go up, the slot holds another fish than before and its fall starts. Then the fall runs by itself, also when no packet comes |
+| `ringed` | | The ring net was coming in with fish for the table in the last frame, and the table was empty. Only its end lets fish drop there |
 | `NetBall.Drop(age)` | .6 m, .35 s | In Core/HaulGuide.cs: how far above its place a falling fish still is, and how far it still turns, `age` seconds after it fell |
 | `HeronView.Rod` | | The rod whose splashes are copied |
 
