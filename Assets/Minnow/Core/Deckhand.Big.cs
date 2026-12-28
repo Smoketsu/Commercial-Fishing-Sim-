@@ -15,6 +15,8 @@ namespace Minnow
         const int patience=1500;                  // Ticks the ring net waits in the water for more fish, 30 seconds.
         public MarketFish Target;                 // What the contract asks for, so that it can fit the shrimp net or the dredge.
         int inWater;                              // Ticks the net has lain in the water.
+        int neutral;                              // Ticks the engine has been in neutral while nothing holds the dredge.
+        const int stopped=250;                    // So many of those mean that the skipper wants the dredge up, 5 seconds. Less is the pause that frees it from a boulder.
         bool jammed;                              // It locked the chute to free a jam, so it unlocks it again.
 
         // ---- The Blue Heron ----
@@ -27,6 +29,7 @@ namespace Minnow
             var ship=w.Ship;var p=ship.Plant;var t=ship.Trawl;
             bool low=Self.Pos.Y<-1,box=Self.Hands==HandPose.Crate; // low: in the hold. box: a crate in its arms.
             inWater=p.NetPhase==2?inWater+1:0;
+            neutral=p.NetPhase==2 && !t.Fast && MathF.Abs(p.Throttle)<=.1f?neutral+1:0;
             if(Self.Hands==HandPose.Pusher){w.Act(slot,ActionKey.Drop,hull);return;}
             var chute=Spot(.4f,8.67f,true);       // Below, where the crates come down.
             int bay=Rack(p);                      // The rack it fills now, or -1 when all are full.
@@ -142,8 +145,8 @@ namespace Minnow
         bool Haul(HeronShip ship)
         {
             var p=ship.Plant;var t=ship.Trawl;float knots=MathF.Abs(p.Knots);
-            // The trawl comes in once the skipper stops, or when it holds all that there is room for.
-            if(t.Dredging)return knots<3 && (t.Broke || !t.Fast && t.Bag>0 && (knots<1 || t.Stuffed || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())));
+            // The trawl comes in once the skipper stops, or when it holds all that there is room for. The dredge is towed so slowly that its speed says nothing.
+            if(t.Dredging)return knots<3 && (t.Broke || !t.Fast && t.Bag>0 && (neutral>=stopped || t.Stuffed || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())));
             if(t.On)return t.Bag>0 && (knots<1 || t.Stuffed || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())) && knots<3;
             return knots<3 && (inWater>150 && ship.InRing>=Enough || inWater>patience);
         }
@@ -151,7 +154,7 @@ namespace Minnow
         {
             var p=ship.Plant;var t=ship.Trawl;var at=Spot(.3f,1.45f); // Beside the winch controls.
             bool fast=MathF.Abs(p.Knots)>=3;     // It does not work the winch at this speed. The winch itself starts at up to 3 knots.
-            if(p.NetPhase==2){Doing=Haul(ship)?"Hauling the net":t.Fast?"Fast on a boulder. Engine to neutral":t.Dredging?"Tow the dredge slowly, then stop":t.On?"Tow the net, then stop":fast && (ship.InRing>=Enough || inWater>patience)?"Slow down to haul the net":"Waiting for fish in the ring";if(Haul(ship))Do(ref cmd,at,Chore.Net);return;}
+            if(p.NetPhase==2){Doing=Haul(ship)?"Hauling the net":t.Fast?"Fast on a boulder. Engine to neutral":t.Dredging?"Tow the dredge slowly. Engine to neutral to haul":t.On?"Tow the net, then stop":fast && (ship.InRing>=Enough || inWater>patience)?"Slow down to haul the net":"Waiting for fish in the ring";if(Haul(ship))Do(ref cmd,at,Chore.Net);return;}
             if(p.NetPhase!=0){Doing="At the net";return;}
             if(ship.Full){Doing="The hold is full";return;}
             if(p.Poles?.Bait>0 && p.Poles.School>0){Doing="Take a pole and fish";return;}

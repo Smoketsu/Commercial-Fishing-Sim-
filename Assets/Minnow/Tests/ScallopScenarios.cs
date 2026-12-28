@@ -130,12 +130,28 @@ namespace Minnow
             Check(!trawl.Fast && !trawl.Broke && trawl.Keep>0 && held<100,"slacking off frees it and keeps the catch");
             // The same boulder is behind it now.
             var from=t.Hull.Origin;for(int n=0;n<500;n++){t.W.Throttle=.4f;t.Hull=Hull(from+V.UnitZ*(n*.02f),1);t.Run(1);Check(!trawl.Fast,"it holds twice");}
-            t=Dredging();trawl=t.Ship.Trawl;int free=t.W.Grounds.Groups.Sum(g=>g==null?0:Count32(g.Free));
+            // Past the next one and back to the first: that one has had its turn on this tow.
+            var others=ScallopGround.All[bed];
+            void Over(V to,bool holds) // Turns round the dredge, tows it straight over that place, and slacks off for whatever holds it.
+            {
+                var way=Fishery.Flat(to)-trawl.Mouth;bool fast=false;V at=trawl.Mouth+V.Normalize(way)*HeronTrawl.Warp;at.Y=t.Hull.Origin.Y;
+                for(float gone=0;gone<way.Length()+8;)
+                {
+                    fast|=trawl.Fast;t.W.Throttle=trawl.Fast?0:.4f;
+                    if(!trawl.Fast){at+=V.Normalize(way)*.024f;gone+=.024f;}
+                    t.Hull=Hull(at,trawl.Fast?0:1.2f);t.Run(1);
+                }
+                Check(fast==holds,$"held {fast}, expected {holds}");
+            }
+            Over(others.Boulder(2),true);Over(others.Boulder(1),false);
+            V[] Lie(HeronTrip x)=>x.W.Grounds.Groups.Where(g=>g!=null && g.Species==ScallopGround.Kind).SelectMany(g=>Enumerable.Range(0,g.Capacity).Select(i=>g.Sample(i,x.W.Grounds.Tick).Point)).ToArray(); // Where every scallop lies.
+            t=Dredging();trawl=t.Ship.Trawl;var lay=Lie(t);int free=t.W.Grounds.Groups.Sum(g=>g==null?0:Count32(g.Free));
             (stretch,slow,held)=Ram(t,.45f,false);
             Console.WriteLine($"      pulled on: broke after {held*Motor.Dt:F1} s, wire stretched {stretch:F1} m, slowest {slow:F1} m/s");
             Check(slow<.4f && stretch<5,$"the boat is stopped, {slow:F1} m/s and {stretch:F1} m");
             Check(trawl.Broke && trawl.Bag==0 && held>=200 && held<500,"the weak link parts");
             Check(t.W.Grounds.Groups.Sum(g=>g==null?0:Count32(g.Free))==free,"the scallops lie on the bed again");
+            Check(lay.SequenceEqual(Lie(t)),"each where it lay before");
             Check(ShipGuide.Net(Seen(t)).StartsWith("Weak link broke"),"the screen says so");
             t.Hull=Hull(t.Hull.Origin);t.W.Throttle=0;t.Must(1,Chore.Net);t.Run(720);
             Check(t.Ship.Plant.NetPhase==0 && !trawl.Landed && !trawl.Broke,"hauled empty and mended");
@@ -275,7 +291,9 @@ namespace Minnow
                 if(trawl.Stuffed)Check(ShipGuide.Net(Seen(t)).EndsWith("Clear the deck first"),"the screen says why nothing more comes in: "+ShipGuide.Net(Seen(t)));
                 Aboard();
                 Check(!trawl.Landed && trawl.Loose.Count<=HeronTrawl.Heap && most<1000,$"{trawl.Loose.Count} pieces on deck, packet of {most} bytes");
-                Console.WriteLine($"      {rocks} rocks left on deck, then the {(shrimp?"shrimp net":"trawl")} takes {first}: {trawl.Loose.Count} pieces, packet up to {most} bytes");
+                int kept=trawl.Loose.Count(f=>f.Kind==ScallopGround.Kind),rest=trawl.Loose.Count(f=>f.Kind==Rubble.Kind);string pile=ShipGuide.Pile(trawl); // Scallops and rocks there now, and what the screen says.
+                Check(pile.EndsWith(rest+" rocks on deck") && pile.Contains(" scallops")==kept>0 && pile.Contains(shrimp?" scoops":" fish")==trawl.Loose.Count>kept+rest,"each kind by its own name: "+pile);
+                Console.WriteLine($"      {pile}. {rocks} rocks left on deck, then the {(shrimp?"shrimp net":"trawl")} takes {first}: {trawl.Loose.Count} pieces, packet up to {most} bytes");
             }
         });
 
@@ -313,12 +331,16 @@ namespace Minnow
             Check(ShipGuide.Hint(Seen(t),0).StartsWith("Cut your glove"),ShipGuide.Hint(Seen(t),0));Look(mid,false,80);
             Take(0);Slide(mid,mid+side,.6f);Check(table.Shells[0].Stage==Shell.Slit && !table.Hurt(0),"a slow slide cuts it");
             Look(mid+side,true,60);Check(table.Shells[0].Stage==Shell.Slit,"it opens only with a flick");
-            Slide(mid+side,mid+side*2,2.5f);Check(table.Shells[0].Stage==Shell.Open,"flicked open");
+            // A slow screen sends a whole turn at once. drawn: milliseconds its frames took so far.
+            ushort drawn=0;void Jump(F at,int frame){var cmd=LookAt(feet,at,++seq,true);cmd.Drawn=drawn+=(ushort)frame;t.Inputs[0]=cmd;t.Run(1);for(int n=0;n<15;n++){cmd.Seq=++seq;cmd.Drawn=drawn;t.Inputs[0]=cmd;t.Run(1);}}
+            Jump(mid+side*3,20);Check(table.Shells[0].Stage==Shell.Slit && table.Held(0)<0,"too wide a flick opens nothing");
+            Take(0);Slide(mid,mid+side,2.5f);Check(table.Shells[0].Stage==Shell.Open,"flicked open");
             // Too fast under the meat tears it. The second time it is gone.
             Take(0);Check(table.Held(0)==0,"the knife under the meat");Slide(mid,mid+side,2.5f);Check(table.Shells[0].On && table.Shells[0].Torn && !table.Hurt(0),"torn");
             Take(0);Check(ShipGuide.Hint(Seen(t),0).StartsWith("Meat is torn"),ShipGuide.Hint(Seen(t),0));
             Slide(mid,mid+side,.6f);Check(!table.Shells[0].On && table.Lost==0,"scooped out in one piece after all");
-            mid=table.Shells[1].At;Take(1);Slide(mid,mid+side,.6f);Slide(mid+side,mid+side*2,2.5f);
+            mid=table.Shells[1].At;Take(1);Jump(mid+new F(0,.24f),300);Check(table.Shells[1].Stage==Shell.Slit,"24 cm in one frame of .3 s cut it, though "+table.Shells[1].Cut);
+            Slide(mid+new F(0,.24f),mid+side,.6f);Slide(mid+side,mid+side*2,2.5f);
             for(int n=0;n<2;n++){Take(1);Slide(mid,mid+side,2.5f);Look(mid,false,20);}
             Check(!table.Shells[1].On && table.Lost==2,"cut to pieces");
             // Sweeping across with the button down takes nothing, and nobody can take the shell another person has.

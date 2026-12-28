@@ -49,6 +49,7 @@ namespace Minnow
         // Seconds each player's screen took to draw the turn in trail, by the same clock. A frame longer than the span brings all of its turn
         // at once, so the speed is measured over the longer of the two.
         readonly float[,] drawn=new float[6,span];
+        readonly float[] slide=new float[6];           // Metres that each hand's turn counts for in this tick, see HandSlide.
         readonly ushort[] told=new ushort[6];          // Running total each player last sent, milliseconds.
         readonly F[] speed=new F[6];                   // Speed of each hand over those ticks, metres a second.
         readonly bool[] pressed=new bool[6];           // The button was down in the last tick, so holding it does not grab again.
@@ -92,7 +93,7 @@ namespace Minnow
         // Somebody else takes this crew slot, so its hand starts afresh and lets go.
         internal virtual void Leave(int seat)
         {
-            nip[seat]=0;hand[seat]=null;speed[seat]=F.Zero;pressed[seat]=false;
+            nip[seat]=0;hand[seat]=null;speed[seat]=F.Zero;slide[seat]=0;pressed[seat]=false;
             for(int n=0;n<span;n++)trail[seat,n]=null;
             for(int k=0;k<Strays.Length;k++)if(Strays[k].On && Strays[k].Seat==seat){Strays[k].Seat=-1;Strays[k].At=Inside(Strays[k].At);}
         }
@@ -111,7 +112,8 @@ namespace Minnow
             F? from=old!=null?Aim(feet,old.Value.X+input.HandYaw,old.Value.Y+input.HandPitch,Height):null;
             drawn[i,clock%span]=(ushort)(input.Drawn-told[i])*.001f;told[i]=input.Drawn; // Right across the start-over too.
             float took=0;for(int n=0;n<span;n++)took+=drawn[i,n]; // Seconds the turn since then really took.
-            speed[i]=now!=null && from!=null?(now.Value-from.Value)/MathF.Max(span*dt,took):F.Zero;
+            var way=now!=null && from!=null?now.Value-from.Value:F.Zero; // How far the turn moved the hand since then, metres.
+            speed[i]=way/MathF.Max(span*dt,took);slide[i]=way.Length()/span;
             old=here?look:null;
             hand[i]=now;
             if(Act(i,down,down && !pressed[i]))for(int n=0;n<span;n++){trail[i,n]=look;drawn[i,n]=0;} // Reaching for it is no part of a flick.
@@ -128,6 +130,7 @@ namespace Minnow
         }
         protected F? HandAt(int seat)=>hand[seat];               // Where that hand is, or null away from the table.
         protected float HandSpeed(int seat)=>speed[seat].Length(); // How fast it turns, metres a second.
+        protected float HandSlide(int seat)=>slide[seat]; // Metres it slid, spread over span ticks, so a turn that arrives in one long frame still counts in full.
         protected void Sting(int seat,int ticks)=>nip[seat]=ticks; // That hand hurts for so long.
         // Moves what nobody holds. slope: pull of the roll and pitch along the table, metres a second squared.
         protected void Settle(F slope){for(int k=0;k<Strays.Length;k++)if(Strays[k].On && Strays[k].Seat<0)Slide(ref Strays[k],k,slope);}

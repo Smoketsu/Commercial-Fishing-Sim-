@@ -431,6 +431,15 @@ namespace Minnow
             if(w.NetPhase==2)return $"Set   {p.InRing} fish in the ring";
             return p.Escaped?"Too fast   Catch lost":"On the drum";
         }
+        // What lies loose on deck, each kind by its own name whatever gear is on the winch now. Null for a clear deck.
+        public static string Pile(HeronTrawl t)
+        {
+            int rocks=0,shells=0,scoops=0; // Rubble, scallops and scoops of shrimp.
+            foreach(var f in t.Loose)if(f.Kind==Rubble.Kind)rocks++;else if(f.Kind==ScallopGround.Kind)shells++;else if(f.Kind==ShrimpGround.Kind)scoops++;
+            int fish=t.Loose.Count-rocks-shells-scoops;
+            string text=(shells>0?", "+shells+" scallops":"")+(scoops>0?", "+scoops+" scoops":"")+(fish>0?", "+fish+" fish":"")+(rocks>0?", "+rocks+" rocks":"");
+            return text==""?null:text.Substring(2)+" on deck";
+        }
         // Whether there are scallops in the dredge, on a line of its own from the tow until it is empty. gained: how many came in just now. Null when there is nothing to tell.
         public static string Catch(ShipPacket p,int gained)
         {

@@ -483,7 +483,7 @@ namespace Minnow
             s.held&=~c.Bits;
             int n=Count(c.Bits);
             if(capture){s.alive&=~c.Bits;Captured+=n;}
-            else {Releases+=n;s.Alarm=Max(s.Alarm,.2f);}
+            else {Releases+=n;if(s.Species!=ScallopGround.Kind)s.Alarm=Max(s.Alarm,.2f);} // Nothing frightens scallops, or they would lie elsewhere from then on.
             return n;
         }
         public int Dip(V point,int rail,int revision,long op)

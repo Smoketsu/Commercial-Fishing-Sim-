@@ -216,9 +216,7 @@ namespace Minnow
                 if(poles.Bait<=4 && poles.School==0 && shipSeen.SchoolRange==0)
                     Row($"Bait   {spot.Name}   {Inlet.Range(here,spot.Point):F0} m   {Soundings.Bearing(spot.Point-here):000}°",false);
             }
-            int rocks=trawl.Loose.Count(f=>f.Kind==Rubble.Kind); // Rubble that still has to go over the side.
-            if(rocks>0)Row($"{trawl.Loose.Count-rocks} scallops, {rocks} rocks on deck",false);
-            else if(trawl.Loose.Count>0)Row(trawl.Loose.Count+(trawl.Dredging?" scallops":trawl.Shrimping?" scoops":" fish")+" loose on deck",false);
+            if(ShipGuide.Pile(trawl) is string pile)Row(pile,false);
             if(Plant.Raw+Plant.Sorted+Plant.Cut>0)
                 Row($"{(trawl.Shuck.Busy?"Shuck":"Sort")} {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
             Row($"Hold {shipSeen.Booked}/{HeronShip.MaxBoxes}    Chute {ShipGuide.Chute(Plant)}",Plant.Fault!=0 || Plant.Damage);

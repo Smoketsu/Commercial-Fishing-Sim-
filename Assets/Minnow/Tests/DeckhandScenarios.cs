@@ -262,23 +262,35 @@ namespace Minnow
         static void SoloScallop()=>OnBed(RegionId.BellBank,()=>
         {
             var b=new HandBoat();b.Hand.Target=MarketFish.Scallop;var trawl=b.W.Ship.Trawl;var plant=b.W.Ship.Plant;
+            int slowRock=0,slowFree=0; // Ticks below a knot with only rock in the dredge, and after a boulder let go.
             for(int tow=0;tow<9 && b.W.Ship.Booked<7 && b.Tick<60000;tow++)
             {
-                var bed=ScallopGround.All[tow/3].Point;V at=bed+new V(tow%3*8-8,0,-52);
+                var bed=ScallopGround.All[tow/3].Point;V at=bed-V.UnitZ*52;at.X=ScallopGround.All[tow/3].Boulder(tow%3).X; // Straight at a boulder.
                 b.Hull=HandBoat.Still(at);b.Until(()=>trawl.Dredging && plant.NetPhase==2,9000,"dredge in the water");
+                float v=0;int slack=0; // Her speed, metres a second, and ticks until the skipper gives power again after a boulder, two seconds after it let go.
+                void Sail(float push)
+                {
+                    b.W.Throttle=push;
+                    v+=(HeronHull.Thrust*push/HeronHull.DryKg+Hydro.Drag(v)*HeronHull.DragScale-v*MathF.Abs(v)*HeronHull.NetDrag+trawl.Hold.Z/HeronHull.DryKg)*Motor.Dt;
+                    at.Z+=v*Motor.Dt;b.Hull=Hull(at,v);b.Run();
+                }
                 while(at.Z<bed.Z+55)
                 {
-                    b.W.Throttle=trawl.Fast?0:.4f;float speed=trawl.Fast?0:1.2f;
-                    if(trawl.Fast && plant.Crew[1].Active)Check(plant.NetPhase==2,"it hauls while the boulder holds it");
-                    at.Z+=speed*Motor.Dt;b.Hull=Hull(at,speed);b.Run();
+                    slack=trawl.Fast?100:slack-1;
+                    float pace=trawl.Keep==0?.45f:1.2f;    // Below a knot until the first scallop, with only rock in the dredge.
+                    Sail(slack>0?0:v<pace?.4f:0);
+                    slowRock+=trawl.Keep==0 && trawl.Bag>0 && v<.5f?1:0;slowFree+=slack>0 && !trawl.Fast && v<.5f?1:0;
+                    Check(plant.NetPhase==2,$"it hauls in the middle of a tow, with {trawl.Keep} scallops at {v:F1} m/s");
                 }
-                Check(trawl.Keep>=3,"scallops from the tow, "+trawl.Keep);
-                b.W.Throttle=0;b.Hull=Hull(at);
+                Check(trawl.Keep>0,"scallops from the tow, "+trawl.Keep);
+                for(int n=0;n<1500 && plant.NetPhase==2;n++)Sail(0);
+                Check(plant.NetPhase==3,"it hauls once the skipper stops");b.Hull=Hull(at);
                 b.Until(()=>plant.NetPhase==0 && !trawl.Landed && trawl.Loose.Count==0 && plant.Raw+plant.Sorted+plant.Cut+plant.Waiting==0 && !trawl.Shuck.Busy
                     && !Array.Exists(plant.Crew,h=>h.Box) && !Array.Exists(plant.Shut,x=>!x),20000,"catch stowed");
                 b.Run(60);b.W.Ship.Stow(null);
             }
             Console.WriteLine($"      {b.W.Ship.Booked} boxes after {b.Tick/3000f:F1} min");
+            Check(slowRock>100 && slowFree>50,$"both pauses were played, {slowRock} and {slowFree} ticks");
             Check(b.W.Ship.Booked>=7,"scallop boxes "+b.W.Ship.Booked+": "+b.Log.Tail);
         });
         static void SoloCrab()=>OnNorthbound(()=>

@@ -26,7 +26,7 @@ A fourth gear on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch, at Bell Ba
 - **Slow is always right.** Faster than about 3.9 knots in 20 m of water, or 2.9 in 30 m, the dredge lifts off the bottom and catches nothing.
 - **A boulder** stops the dredge, and the tight wire holds the boat back. Put the engine in neutral for a second and it rolls off. Pull on for four seconds and the weak link breaks: what was in the dredge is lost, and it has to be hauled and shot again. Each bed has three boulders, in the same places every day, so a crew can learn them.
 - **In a swell** the hanging dredge swings with the roll and knocks down anyone it hits. The winch controls are within its reach when it swings far.
-- **Rock left on deck** slides with the boat, and the next haul lands on top of it. What lies there also takes the room of the next haul, whichever net brings it: with 60 pieces in the net and on deck together, no net takes more, and the panel says "Clear the deck first".
+- **Rock left on deck** slides with the boat, and the next haul lands on top of it. What lies there also takes the room of the next haul, whether the dredge, the trawl or the shrimp net brings it: with 60 pieces in the net and on deck together, none of them takes more, and the panel says "Clear the deck first". The ring net still fishes, because its catch goes straight to the sorting table.
 - **Too fast with the knife** and it slips: into your glove while the shell is shut, which stops that hand for just over a second, or into the meat once it is open. Torn meat still sells. Tear the same one twice and it is lost.
 - **Several people** can shuck at the same table, each with a knife, and one can push rock while another shucks. One person can do it all, more slowly, and the [deckhand](Deckhand.md) does everything but the steering.
 - **Now and then** the pile holds somebody's boot, underpants or a beer can.
@@ -78,14 +78,14 @@ The dredge, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs):
 | `steel`, `rises` | 60, 20 | It hangs at 60 − 20 × pace metres, with pace in metres a second. Trial |
 | `plunge`, `touch` | 1.5 s, .5 m | Time it takes to follow a new pace, and how near the bottom it digs. Trial |
 | `bump` | 2.5 | A boulder this close stops it, metres. Trial |
-| `Fast`, `stuck` | | A boulder holds it, and which one held it last on this tow, −1 for none. The same one does not hold it twice |
+| `Fast`, `stuck` | | A boulder holds it, and which ones have held it on this tow, a bit each. None holds it twice |
 | `spring`, `strain`, `Hold` | 60,000 N/m, 200,000 N | Pull of the wire for each metre it is stretched, the most it pulls, and the force on the boat now. `Vessel` puts it on the stern, on the host only. Trial |
 | `idle`, `slackTicks` | 50 | Ticks with the engine in neutral, and how many free it. Trial |
 | `pull`, `weakTicks`, `Broke` | 200 | Ticks of pulling on, how many break the weak link, and that it is broken. Trial |
 | `past`, `way` | | In `Heave`: metres the wire is stretched, and the direction from the dredge to the boat |
 | `dragged`, `pieces` | | Metres since the last piece of rubble, and pieces this trip |
 | `Keep`, `Bag` | | Scallops in the dredge, and everything in it |
-| `Heap`, `Stuffed`, `Pieces` | 60 | Most pieces in any net and on deck together, whether that many are there, and how many there are. A full hold is 48 fish, so only what was left on deck brings it to 60. The bed for loose fish holds 96, and the deck packet may have 1,200 bytes |
+| `Heap`, `Stuffed`, `Pieces` | 60 | Most pieces in a towed net and on deck together, not counting the ring net, whose fish never lie on deck, whether that many are there, and how many there are. A full hold is 48 fish, so only what was left on deck brings it to 60. The bed for loose fish holds 96, and the deck packet may have 1,200 bytes |
 | `PortAft`, `PortFore` | 2.6, 5.4 | Ends of the port in the starboard bulwark |
 | `Hang`, `wire`, `calm` | 4 s, 3.2 m, .35 /s | How long it hangs at the end of a haul, the wire it swings on, and how fast a swing dies out. Trial |
 | `Sway`, `swing` | at most 1.2 m | How far it has swung to starboard, and how fast it moves |
@@ -102,12 +102,12 @@ Shucking, `ShuckTable` in Scallops.cs. The hands are those of [the shrimp table]
 | `Most` | 4 | Scallops in a box |
 | `Across` | .2 | Metres the knife slides through a shell, or under its meat. Trial |
 | `Slip` | 1.2 | Fastest slide that does not slip, and slowest flick that opens the shell, metres a second. Trial |
-| `reach`, `leave`, `wide` | .15, .32, .8 | How close the hand must be to put the knife in, how far from the middle it comes out, and how wide a flick may go, metres. Trial |
+| `reach`, `leave`, `wide` | .15, .32, .8 | How close the hand must be to put the knife in, how far from the middle it comes out, and how wide a flick may go before the knife comes out, metres. Trial |
 | `sting`, `rest`, `wait` | 60, 25 | Ticks a cut glove hurts, ticks before a finished box moves on, and ticks left of those |
 | `Busy`, `Left`, `Clean`, `Lost` | | A box lies there, shells still to do, ready to move on, and which meats were cut to pieces |
 | `Load`, `Clear`, `Leave`, `Held`, `Step`, `Write`, `Read` | | Put a box on, empty it, let go for a crew slot that changes hands, the shell a crew slot works on, run one tick, and the packet |
 | `Act(seat, down, fresh)` | | One tick of one hand. `down`: the button is held. `fresh`: since this tick. SortTable calls it, and its own version sorts shrimp and crab as before |
-| `HandAt`, `HandSpeed`, `Sting` | | In SortTable.cs: where a hand is, how fast it turns, and hurt it |
+| `HandAt`, `HandSpeed`, `HandSlide`, `slide`, `Sting` | | In SortTable.cs: where a hand is, how fast it turns, how far it cuts in this tick, those metres for each crew slot, and hurt it. The cut is the way of the last six ticks shared out over six, so a turn that arrives in one long frame counts in full |
 
 The rest:
 
@@ -116,11 +116,13 @@ The rest:
 | `Job.FitDredge` | HeronWatch.cs | Fits the dredge. At the end of the list, because the number goes over the network |
 | `layout` = 150 | HeronShip.cs | Version of the deck packet: 3 bytes more for the dredge, and the shucking table |
 | `Some(t)` | HeronShip.cs | Words for what is in the net |
+| `Pile(t)` | HeronShip.cs | The panel's line on what lies loose on deck, each kind by its own name. `t`: the trawl gear, which holds the pile. Null for a clear deck |
 | `Catch(p, gained)` | HeronShip.cs | The panel's line on what is in the dredge, from the tow until the last scallop has slid out. `p`: the ship as this screen sees it. `gained`: scallops that came in just now, 0 for none. Null when there is nothing to tell |
 | `Population.WithScallops` | Grounds.cs | Stocks the beds, on trips of the Blue Heron only. Scallops stay where they lie and nothing frightens them |
 | `ScallopGrams` = 35 | NetHaul.cs | Weight of one meat, which is all that goes in the box |
 | 13 cm | FishMark.cs | Usual width of a shell. Each has its own size, see [Fish size](Fish-Size.md) |
 | `CatchPlan` row | Contracts.cs | Scallop contracts, for the Blue Heron only. $1,200 a day |
+| `neutral`, `stopped` | Deckhand.Big.cs | Ticks the engine has been in neutral with no boulder holding the dredge, and how many tell the deckhand to haul: 250, which is 5 seconds |
 | `Target`, `Point`, `Open`, `stage` | Deckhand.Big.cs | The contract's catch, look at a place on a table, shuck one shell, and the stage of the one in its hand in the last tick |
 | `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | Not raised here. Whoever joins the next version raises them. Everybody needs the same build |
 
@@ -136,7 +138,7 @@ What the screen shows, in [ScallopView.cs](../Assets/Minnow/Runtime/Heron/Scallo
 | `kept`, `full` | 12 | The scallops drawn between its rings: as many as are really in it, up to `HeronTrawl.Shown`. `full` is how high the catch stands, .35 to 1 |
 | `Skin(u, v)` | | The top of the bag, to lay those scallops on. `u`: −1 to 1 across. `v`: 0 at the mouth to 1 at the tail |
 | `Shake(t)`, `shook`, `jolt`, `steady` | .5 m, .2 m, 5 /s | How far the end of the wire shakes: when something last went in, how far that shakes it for scallops and for rock, and how fast it comes to rest. It hums .12 m wide on a boulder. Trial |
-| `hadKeep`, `hadRock` | | Most scallops and rubble so far on this tow, so that each shakes the wire once |
+| `hadKeep`, `hadRock` | | Most scallops and rubble so far on this tow, so that each shakes the wire once. `hadKeep` is −1 before the first tow is seen, so whoever joins during one sees no false catch |
 | `Aloft(left, sway)` | 2.4 m, 1 m | Where the dredge hangs on its way aboard: its highest point, and where the winch lets go. `left`: seconds to the end of the haul |
 | `lay`, `landed`, `high`, `drop` | | It lay on deck in the last frame, when it was let go, from what height, and the height of the fall that `NetBall.Drop` describes, which is made larger and slower for the dredge |
 | `Roll(slot, one, moved)`, `rolled`, `round`, `low` | .07 m, .058 m | Turns a rock as it slides over the deck. `slot`: its place in the pile. `one`: its model. `moved`: its way in this frame. The others: how each has rolled, a rock's radius, and the height of its middle. Each screen rolls its own, because it changes nothing in the game |

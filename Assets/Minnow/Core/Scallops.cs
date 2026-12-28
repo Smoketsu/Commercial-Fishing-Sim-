@@ -137,8 +137,8 @@ namespace Minnow.Heron
             float speed=HandSpeed(seat),off=down?(HandAt(seat).Value-s.At).Length():99; // Metres a second, and metres from its middle.
             if(s.Stage==Shell.Slit)
             {
-                if(down && speed>=Slip){s.Stage=Shell.Open;s.Cut=0;s.Seat=-1;}
-                else if(off>wide)s.Seat=-1;
+                if(off>wide)s.Seat=-1;
+                else if(speed>=Slip){s.Stage=Shell.Open;s.Cut=0;s.Seat=-1;}
                 return false;
             }
             if(down && speed>Slip)
@@ -150,7 +150,7 @@ namespace Minnow.Heron
                 return false;
             }
             if(off>leave){s.Seat=-1;return false;}
-            s.Cut+=speed*.02f;
+            s.Cut+=HandSlide(seat);
             if(s.Cut<Across)return false;
             s.Cut=0;
             if(s.Stage==Shell.Shut)s.Stage=Shell.Slit;else {s.On=false;s.Seat=-1;}

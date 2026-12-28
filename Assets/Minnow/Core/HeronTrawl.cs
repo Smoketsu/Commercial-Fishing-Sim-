@@ -63,7 +63,7 @@ namespace Minnow.Heron
         const float bump=2.5f;                  // A boulder this close to it stops it, metres. Trial.
         const float spring=60000,strain=200000; // The tight wire holds the boat back with spring newtons for each metre past Warp, at most strain. Trial.
         const int slackTicks=50,weakTicks=200;  // Ticks with the engine idle that free it, and ticks of pulling on that part its weak link. Trial.
-        public const int Heap=60;               // Most pieces in any net and on deck together. A full hold is 48 fish, so only what was left on deck brings it here. SpillBed and the deck packet have no room for many more.
+        public const int Heap=60;               // Most pieces in a net that is towed and on deck together. A full hold is 48 fish, so only what was left on deck brings it here. SpillBed and the deck packet have no room for many more.
         public const float PortAft=2.6f,PortFore=5.4f; // The freeing port in the starboard bulwark, model metres.
         public const float Hang=4;              // Seconds before the end of a haul when the dredge comes over the transom. Trial.
         const float wire=3.2f,calm=.35f;        // Metres of wire it swings on, and how fast a swing dies out, 1/s. Trial.
@@ -109,7 +109,7 @@ namespace Minnow.Heron
         float dragged;                                 // Metres over the bottom since the last piece of rubble.
         int pieces;                                    // Pieces of rubble this trip.
         int idle,pull;                                 // Ticks with the engine idle, and of pulling, while Fast.
-        int stuck=-1;                                  // The boulder that holds it, or that held it last on this tow: bed*Boulders+k. -1 for none. It does not hold it twice.
+        uint stuck;                                    // The boulders that have held it on this tow, a bit each: bed*Boulders+k. None holds it twice.
         bool taut;                                     // The boat has pulled the whole warp tight since the net was shot. Until then it hangs near the surface.
         int mud;                                       // Ticks digging into the bottom without a break.
         public float Above=>MathF.Max(0,Soundings.Depth(Mouth)-Deep); // Metres from the shrimp net to the bottom.
@@ -205,7 +205,7 @@ namespace Minnow.Heron
             kind!=StockKind.Cod && kind!=StockKind.Halibut && kind!=PoleRig.Skipjack && kind!=ShrimpGround.Kind && kind!=ScallopGround.Kind;
 
         // Lets the mouth go at the stern of hull. Public so that a scripted run that moves the boat can move the net with her.
-        public void Shoot(Frame hull){Mouth=Fishery.Flat(hull.World(Stern));Pace=Deep=0;mud=0;Snagged=taut=Fast=Broke=false;stuck=-1;dragged=0;Hold=V.Zero;}
+        public void Shoot(Frame hull){Mouth=Fishery.Flat(hull.World(Stern));Pace=Deep=0;mud=0;Snagged=taut=Fast=Broke=false;stuck=0;dragged=0;Hold=V.Zero;}
         // One tick of towing. room: boxes free for everything here, including what is already caught.
         internal void Tow(HeronWatch w,Population grounds,Frame hull,int room)
         {
@@ -273,7 +273,7 @@ namespace Minnow.Heron
             }
             var beds=ScallopGround.All;
             for(int n=0;n<beds.Length*ScallopGround.Boulders;n++)
-                if(n!=stuck && Inlet.Range(beds[n/ScallopGround.Boulders].Boulder(n%ScallopGround.Boulders),Mouth)<bump){stuck=n;Fast=true;idle=pull=0;}
+                if((stuck&1u<<n)==0 && Inlet.Range(beds[n/ScallopGround.Boulders].Boulder(n%ScallopGround.Boulders),Mouth)<bump){stuck|=1u<<n;Fast=true;idle=pull=0;}
         }
         // Middle of the hanging dredge in model metres, over the transom and forward to where it is put down. left: seconds to the end of the haul.
         public static F Hung(float left,float sway)=>new F(Knot.X+sway,1.45f-3*Math.Clamp(left/Hang,0,1));
