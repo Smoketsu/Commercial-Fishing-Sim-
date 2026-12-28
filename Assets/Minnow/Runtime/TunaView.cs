@@ -383,7 +383,10 @@ namespace Minnow
             var who=world.At(slot);var hull=ship.hull;at=aim=default;
             if(who.Id==0)return false;
             bool mine=who.Id==me;
-            var from=mine?eye.position:hull.TransformPoint(who.Pos.U()+Y*1.3f); // Their eyes, or a crewmate's chest.
+            var figure=ship.Figure(slot);
+            // Height of a crewmate's hands, metres: just below their own shoulders, so that the pole is not in a short body's face. The same limits as on a rod, and lower in a crouch.
+            float chest=(figure?Mathf.Clamp(figure.Shoulder-.05f,1.02f,1.22f):1.22f)*who.Height/1.78f;
+            var from=mine?eye.position:hull.TransformPoint(who.Pos.U()+Y*chest); // Their eyes, or a crewmate's chest.
             var facing=target.HasValue?Quaternion.LookRotation(target.Value-from,hull.up):mine?eye.rotation:hull.rotation*Quaternion.Euler(who.Pitch,who.Yaw,0);
             var to=target??from+facing*Z*5;                     // Where the pole points. 5 m is about how far off the fish is.
             at=from+facing*(mine?new Vector3(.27f,-.2f,.3f):new Vector3(.3f,0,.3f));aim=(to-at).normalized;

@@ -16,7 +16,19 @@ namespace Minnow
         public const int Retrieve=200;          // Time from a throw until it is back in hand, ticks. Trial.
         // Where it hangs, by the left corner of the wheelhouse, and where to stand for it. The right corner has the squid lamps.
         public static readonly V Rack=new V(-1.45f,1.25f,.78f),RackFeet=new V(-1.01f,0,.25f);
-        static readonly V low=new V(-1.42f,0,.84f),high=new V(1.42f,2.58f,4.56f); // Opposite corners of the wheelhouse.
+        const float Side=.6f;                   // Top of the solid part of the sides, metres. The top rail at 1.02 m stands on open posts, so a throw goes between them.
+        // What stops a throw: opposite corners of each solid box. The wheelhouse comes first, see Indoors.
+        // shortcut: boxes, without the gear on deck and the rise of the sides toward the bow, until somebody throws through one of those.
+        static readonly (V Low,V High)[] solid=
+        {
+            (new V(-1.42f,0,.84f),new V(1.42f,2.58f,4.56f)),          // Wheelhouse.
+            (new V(-2.35f,-2,-5.5f),new V(2.35f,0,5.5f)),             // Hull below the deck.
+            (new V(-2.35f,0,-5.5f),new V(-2.2f,Side,5.5f)),           // Port side.
+            (new V(2.2f,0,-5.5f),new V(2.35f,Side,5.5f)),             // Starboard side.
+            (new V(-2.3f,0,-5.5f),new V(-.6f,Side,-5.4f)),            // Stern, left and right of the ladder.
+            (new V(.6f,0,-5.5f),new V(2.3f,Side,-5.4f)),
+            (new V(-1.98f,-2,5.45f),new V(1.98f,.82f,6.3f)),          // Bow.
+        };
 
         /// <summary>At the rack and looking at it. The ice chest is as near, but behind.</summary>
         public static bool AtRack(Sailor s)
@@ -29,10 +41,20 @@ namespace Minnow
         public static bool Hits(V fin,V eye,V look)
         {
             float along=V.Dot(look,fin-eye);    // Metres to where the harpoon passes closest.
-            return along>0 && along<=Reach && (fin-eye-look*along).Length()<=Aim && !Walled(eye,look*along);
+            return along>0 && along<=Reach && (fin-eye-look*along).Length()<=Aim && !Indoors(eye) && Clear(eye,look*along)>=1;
         }
-        // The wheelhouse is in the way, or the thrower is inside it. way: from the eye to the end of the throw.
-        static bool Walled(V from,V way)
+        // Inside the wheelhouse, where nobody throws.
+        static bool Indoors(V eye)=>V.Clamp(eye,solid[0].Low,solid[0].High)==eye;
+        /// <summary>How much of a straight way the boat leaves open, 0 to 1. Below 1 it ends on the boat. A box that it starts in does not count, so
+        /// somebody in the wheelhouse sees out. from: its start, deck metres. way: from there to its end.</summary>
+        public static float Clear(V from,V way)
+        {
+            float open=1;
+            foreach(var box in solid)open=MathF.Min(open,Enter(from,way,box.Low,box.High));
+            return open;
+        }
+        // Where the way enters a box, 0 to 1, or 1 when it does not or starts inside. low, high: opposite corners.
+        static float Enter(V from,V way,V low,V high)
         {
             float first=0,last=1;               // Part of the way that lies inside the walls checked so far.
             void Cut(float at,float step,float least,float most) // One direction: start, change over the way, and the two walls.
@@ -42,7 +64,7 @@ namespace Minnow
                 first=MathF.Max(first,MathF.Min(a,b));last=MathF.Min(last,MathF.Max(a,b));
             }
             Cut(from.X,way.X,low.X,high.X);Cut(from.Y,way.Y,low.Y,high.Y);Cut(from.Z,way.Z,low.Z,high.Z);
-            return first<=last;
+            return first>0 && first<=last?first:1;
         }
         /// <summary>Words for the middle of the screen, or null away from the harpoon. near: the crewmate in front of them, who comes first when in trouble. slot: this player's crew slot. free: nothing is in their hands. use: what E does.</summary>
         public static string Find(Sailor self,Sailor near,Threat t,int slot,bool free,out HarpoonAct use)

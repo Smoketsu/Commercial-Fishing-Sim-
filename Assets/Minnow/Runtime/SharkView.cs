@@ -93,16 +93,17 @@ namespace Minnow
                 }
             }
         }
-        // Place for the label: the showing fin nearest the middle of the view, world metres. False when none shows.
+        // Place for the label: the showing fin nearest the middle of the view that the boat does not hide, world metres. False when there is none.
         public bool Spot(Transform eye,out Vector3 point)
         {
             point=default;
             float best=-2; // Cosine of the angle from the middle of the view. Higher is nearer to it.
             if(!root.gameObject.activeSelf)return false;
+            V from=hull.InverseTransformPoint(eye.position).N();  // The eye, deck metres.
             for(int i=0;i<Pack;i++)
             {
                 float facing=Vector3.Dot(eye.forward,(fins[i]-eye.position).normalized);
-                if(depth[i]>=Cut || facing<=best)continue;
+                if(depth[i]>=Cut || facing<=best || SharkHarpoon.Clear(from,hull.InverseTransformPoint(fins[i]).N()-from)<1)continue;
                 best=facing;point=fins[i]+Vector3.up*.6f;
             }
             return best>-2;

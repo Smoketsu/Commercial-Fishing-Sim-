@@ -76,7 +76,8 @@ namespace Minnow
             if((byte)(t.Throws-throwsHeard)==1)landing=t.Struck==0?"Missed":t.Sharks==0?"The last shark is driven off":"A shark turns away";
             throwsHeard=t.Throws;
             if(landing==null || harpoonView.Aloft)return;
-            Spot("Splash",harpoonView.End,.8f,Bus.Gear,landing);landing=null; // Heard when it lands.
+            bool thud=harpoonView.Aboard;                         // It hit the boat, not the sea.
+            Spot(thud?"Thud":"Splash",harpoonView.End,.8f,Bus.Gear,thud?"The boat was in the way":landing);landing=null; // Heard when it lands.
         }
     }
 }

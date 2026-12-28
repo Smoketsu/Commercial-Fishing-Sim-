@@ -351,6 +351,27 @@ namespace Minnow
                 var past=new V(-6,-.7f,2.5f);
                 Check(!SharkHarpoon.Hits(past,from,V.Normalize(past-from)),"the wheelhouse is in the way");
             }
+            // The rest of the boat stops a throw too. Between the posts of the rail it goes through.
+            bool Over(float x,float eyes,V to)
+            {
+                V hand=new V(x,eyes,-2);
+                bool hit=SharkHarpoon.Hits(to,hand,V.Normalize(to-hand));
+                Check(hit==SharkHarpoon.Clear(hand,to-hand)>=1,"the label shows only what a throw can reach");
+                return hit;
+            }
+            foreach(float side in new[]{-1f,1f})foreach(int preset in new[]{0,1,2})
+            {
+                float eyes=Deck.Eye(preset);
+                Check(Over(side*1.9f,eyes,new V(side*4,-.7f,-3)) && Over(side*1.6f,eyes,new V(side*9,-.7f,-6)),"over the near side");
+                Check(!Over(-side*1.6f,eyes,new V(side*4,-.7f,-3)),"not through the deck");
+                Check(!Over(side*.6f,eyes,new V(side*4,-.7f,-3)),"not through the side");
+                Check(!Over(side*1.9f,.6f,new V(side*5,-.7f,-3)),"not through the side from a crouch");
+                Check(Over(0,eyes,new V(0,-.7f,-10)) && !Over(side*1.2f,eyes,new V(side*1.2f,-.7f,-7.5f)),"astern through the gap at the ladder, not through the stern");
+            }
+            // A pole aimed at the plates stops on them.
+            V down=new V(3,-3,0);float open=SharkHarpoon.Clear(new V(0,1.5f,-2),down);
+            Check(MathF.Abs(1.5f+down.Y*open)<.01f,"it stops on the deck");
+            Check(SharkHarpoon.Clear(new V(0,1.65f,2.5f),new V(-9,-1.5f,0))>=1,"the skipper sees out of the wheelhouse");
         }
     }
 }
