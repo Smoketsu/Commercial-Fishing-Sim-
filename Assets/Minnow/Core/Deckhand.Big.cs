@@ -29,10 +29,11 @@ namespace Minnow
             if(Self.Hands==HandPose.Pusher){w.Act(slot,ActionKey.Drop,hull);return;}
             var chute=Spot(.4f,8.67f,true);       // Below, where the crates come down.
             int bay=Rack(p);                      // The rack it fills now, or -1 when all are full.
-            if(!p.Power && w.Readings.Red==0 && !(box && !low)) // No crate goes down the ladder in anybody's arms.
+            if(!p.Power && w.Readings.Red==0)
             {
                 Doing="Resetting the breaker";
-                if(box)w.Act(slot,ActionKey.Drop,hull);else Do(ref cmd,Spot(1.36f,5.4f,true),Chore.Power);
+                if(box && !low)Do(ref cmd,Spot(-1.3f,8.17f),Chore.Return); // No crate goes down the ladder in anybody's arms.
+                else if(box)w.Act(slot,ActionKey.Drop,hull);else Do(ref cmd,Spot(1.36f,5.4f,true),Chore.Power);
                 return;
             }
             if(p.Fault!=0 || jammed)
@@ -157,7 +158,7 @@ namespace Minnow
         {
             Doing="Clearing the deck";
             var here=Self.Pos+V.UnitZ*HeronHull.Mid;
-            if(t.Nearest(here)>=0){if(wait==0 && w.ShipRequest(Id,++click,Chore.Toss,true,hull))wait=76;return;}
+            if(Self.Pos.Y>=-1 && t.Nearest(here)>=0){if(wait==0 && w.ShipRequest(Id,++click,Chore.Toss,true,hull))wait=76;return;}
             V best=Self.Pos;float near=99;        // The closest place from which one can be reached.
             foreach(var f in t.Loose)
             {

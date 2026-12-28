@@ -29,7 +29,7 @@ The main job of [Noio Bay](Noio-Bay.md): skipjack, swung aboard one by one with 
 
 In a check with scripted players, three poles land 45 fish in 83 seconds of feeding, which is a full hold. One pole gets 11 from a school. Real players will be slower.
 
-A good day counts as six boxes (`Day=900` in [Contracts.cs](../Assets/Minnow/Core/Contracts.cs)). Two scripted players, one on the bait and one on a pole, bring home 18 to 25 fish, $675 to $937, and the most a contract asks is $630 a day. The last box of a school is often part full, so boxes say little about the money. The bait runs out before the day does, so they never need a third school. Measured with `dotnet run -c Release --project Tools/CampaignTrial -- day`.
+A good day counts as six boxes (`Day=900` in [Contracts.cs](../Assets/Minnow/Core/Contracts.cs)). Two scripted players, one on the bait and one on a pole, bring home 18 to 25 fish, $676 to $938, and the most a contract asks is $630 a day. The last box of a school is often part full, so boxes say little about the money. The bait runs out before the day does, so they never need a third school. Measured with `dotnet run -c Release --project Tools/CampaignTrial -- day`.
 
 **Learn it alone:** the tutorial **Pole fishing** on the Blue Heron's practice page, which shows once the bay is open. The tank is full, the boat lies beside a school, and the school stays put and hungry. See [Tutorials.md](Tutorials.md).
 
@@ -100,7 +100,7 @@ The model is the game's bluefin at 60 cm, a close relative of nearly the same sh
 | Check | What it proves |
 | --- | --- |
 | `PoleGrounds` | Every ground is deep enough and can be reached, and birds show skipjack but never bait |
-| `PoleBait` | Hauls fill the tank and never a box, and bait dies only after a minute without power. Two players who both turn on the spray leave it on, and no trawl can be fitted |
+| `PoleBait` | Hauls fill the tank and never a box, and bait dies only after a minute without power. Two players who both turn on the spray leave it on, and R at the winch neither fits a trawl nor lets the net go |
 | `PoleFrenzy` | No bait, no bites. A school goes down, its birds leave, and it comes back |
 | `PoleSwing` | Late and early swings catch nothing, a fish knocks down whoever stands behind, and one in the air lands even when its pole is hung up |
 | `PoleLastBox` | At a full hold, the last box waits for a fish in the air, also when the school is gone |
@@ -108,6 +108,7 @@ The model is the game's bluefin at 60 cm, a close relative of nearly the same sh
 | `PoleWire` | A damaged packet is refused |
 | `TutorialPoles` | One player finishes the tutorial, however long they wait. Hanging the pole up too soon leads back, and the lesson waits for a fish in the air |
 | `CareerNoio` | A company with the bay open plays until it has cleared a skipjack contract there |
+| `SoloUnstuck` | The deckhand gets on with a crate in its arms and no power, with a crate beside the ladder, and with a fish on the deck above it |
 | `SoloPoles` | One player with the deckhand fills the tank, fishes and books the catch. The deckhand comes up from the hold to throw bait at each new school |
 
 `dotnet run -c Release --project Tools/Checks -- only Pole` runs those that start with that word.

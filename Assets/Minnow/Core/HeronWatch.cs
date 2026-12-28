@@ -141,7 +141,7 @@ namespace Minnow.Heron
                 if(!Fitted&&Near(.931f,14.81f,1.06f))return Job.Chart;
                 if(Near(-1.442f,13.37f,.77f))return Job.Escape;
                 if(Near(1.58f,3.45f,1.09f))return Job.Ladder;
-                if(Near(-.48f,1.45f,1.47f))return Job.Net;
+                if(Near(-.48f,1.45f,1.47f))return alternate&&Poles!=null?Job.None:Job.Net; // R changes the net, and in Noio Bay there is no other.
                 if(Near(1.13f,8.67f,1.17f))return Locked?Job.Unlock:Job.Lock;
                 if(Near(-1.77f,5.17f,1.15f))return Trawl!=null&&Trawl.Table.Busy?Job.None:Job.Sort; // Shrimp is sorted with the mouse, see ShrimpTable.
                 if(Near(-1.77f,6.67f,1.15f))return Job.Cut;

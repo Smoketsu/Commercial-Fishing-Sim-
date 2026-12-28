@@ -77,7 +77,7 @@ namespace Minnow
         // Uses the inside ladder it stands at. foot: its standing place there.
         void Climb(ref Command cmd,V foot)
         {
-            if(w.Ship!=null){if(Ready())w.ShipRequest(Id,++click,foot.Z>0?Minnow.Heron.Job.Escape:Minnow.Heron.Job.Ladder,false,hull);}
+            if(w.Ship!=null){if(Ready())w.ShipRequest(Id,++click,foot.Z>0?Minnow.Heron.Job.Escape:Minnow.Heron.Job.Ladder,Self.Pos.Y<-1,hull);} // Below with R, because E picks up a crate that lies near.
             else if(w.Crab!=null && Ready())w.CrabRequest(Id,++click,CrabJob.Ladder,hull);
         }
         // Looks at a point on the deck. at: deck metres.

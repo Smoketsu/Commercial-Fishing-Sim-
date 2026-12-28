@@ -153,8 +153,8 @@ namespace Minnow
         {
             const int detour=3000,between=2500; // Ticks to steer to the bait and off again, and from one school to the next, 230 m.
             var t=new HeronTrip(hands,seed);t.Run(1);Net(t);Net(t);t.Run(detour);
-            var rig=t.Ship.Plant.Poles;int landed=0,schools=0,sold=0;note=""; // sold: fish booked in time.
-            bool Book(CargoItem[] box){if(t.W.Fishing.Hold.Clock<=ticks)sold+=box.Length;return true;}
+            var rig=t.Ship.Plant.Poles;int landed=0,schools=0,sold=0,sale=0;note=""; // sold: fish booked in time. sale: what they bring, dollars, each box rounded as at the pier.
+            bool Book(CargoItem[] box){if(t.W.Fishing.Hold.Clock<=ticks){sold+=box.Length;sale+=Harbor.Price(CommercialHold.Price(MarketFish.Skipjack)*box.Length,false);}return true;}
             foreach(int school in Enumerable.Range(1,t.W.Grounds.Groups.Length-1).Where(g=>t.W.Grounds.Groups[g].Species==PoleRig.Skipjack))
             {
                 int left=ticks-t.W.Fishing.Hold.Clock,before=t.Ship.Booked; // Ticks left at the ground, and boxes stowed so far.
@@ -164,7 +164,7 @@ namespace Minnow
                 t.Run(between);
             }
             note+=$"{sold} of {landed} fish from {schools} schools, {rig.Bait} scoops left";
-            return Money(MarketFish.Skipjack,sold);
+            return sale;
         }
         // Every job of the desk at every ground it can name: the way there and home is sailed, and the rest of the day two scripted players fish.
         // "ok" means all three seeds made the most a contract asks for a day, "mean" only their average, "SHORT" neither.

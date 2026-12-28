@@ -88,6 +88,7 @@ namespace Minnow
             plant.Power=true;t.Run(1);Check(rig.Dry>250 && !rig.Line(plant).StartsWith("No water"),"no warning once the water runs");
             // The trawl takes neither the bait nor skipjack, so it stays ashore.
             t.Stand(1,.3f,1.45f);Check(!t.Do(1,Chore.FitTrawl,true),"a trawl in Noio Bay");
+            Check(!t.Do(1,Chore.Net,true) && plant.NetPhase==0,"R lets the ring net go");t.Must(1,Chore.Net);
             // Elsewhere there are no poles, and the packet stays as it was.
             Region.Use(RegionId.GullInlet);t=new HeronTrip(1);t.Run(1);Check(t.Ship.Plant.Poles==null && Seen(t).Plant.Poles==null,"poles outside Noio Bay");
         });
@@ -304,6 +305,36 @@ namespace Minnow
             b.Run(60);ship.Stow(null);
             Console.WriteLine($"      Tank full after {filled/3000f:F1} min, {landed} fish by {fished/3000f:F1} min, {ship.Booked} boxes booked by {b.Tick/3000f:F1} min");
             Check(b.Log.Saw("Throwing bait") && landed>=12 && ship.Booked>=landed/4,"catch booked, "+landed+" fish and "+ship.Booked+" boxes: "+b.Log.Tail);
+        });
+        // Three places where the deckhand stood for ever: with a crate on deck and no power, at a ladder with a crate in reach, and below a fish.
+        static void SoloUnstuck()=>OnNoio(()=>
+        {
+            var b=new HandBoat();var w=b.W;b.Run();int slot=w.Find(Deckhand.Id),bait=First(PoleRig.Skipjack); // bait: a skipjack school to throw it to.
+            var ship=w.Ship;var p=ship.Plant;var rig=p.Poles;
+            int First(StockKind kind)=>Array.FindIndex(w.Grounds.Groups,g=>g.Species==kind);
+            bool Low()=>w.Crew[slot].Pos.Y<-1;
+            bool Holds(bool low)=>w.Crew[slot].Hands==HandPose.Crate && Low()==low; // A crate in its arms, below or on deck.
+            // Drops n fish on deck. x, z: model metres.
+            void Fish(int n,float x,float z){for(;n>0;n--)ship.Trawl.Swing(bait,b.Tick%28+n,new System.Numerics.Vector2(x,z),default,0,0);}
+            float hatch=(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2;
+            // The power goes while it carries a crate on deck. The crate goes back on the bench and the breaker comes first.
+            Fish(4,0,hatch);b.Until(()=>Holds(false),4000,"a crate on deck");
+            p.Power=false;b.Until(()=>p.Power,3000,"the breaker, crate in hand");
+            // A crate lies at the foot of the forward ladder when somebody takes a pole. E would pick it up. The other ladder has no room for one.
+            b.Until(()=>Holds(true),6000,"a crate below");
+            w.Crew[slot].Board(new V(-1.22f,HeronHull.Low,13.2f-HeronHull.Mid));b.Run();ship.Drop(slot);b.Run(2);
+            Check(p.Loose.Any(c=>c.On) && Low(),"a crate at the ladder");
+            b.Hull=HandBoat.Still(w.Grounds.Groups[bait].Center+V.UnitX*8);rig.Fill(PoleRig.Tank);
+            w.Crew[0].Board(new V(PoleRig.Rail[1].X,0,PoleRig.Rail[1].Y-HeronHull.Mid));b.Run(2);
+            Check(w.ShipRequest(1,1000000+b.Tick,Chore.TakePole,false,b.Hull),"takes a pole");
+            int thrown=rig.Throws;b.Until(()=>rig.Throws>thrown,3000,"bait with a crate at the ladder");
+            w.ShipRequest(1,1000000+b.Tick,Chore.HangPole,false,b.Hull);b.Hull=HandBoat.Still(Harbor.Berth);
+            b.Until(()=>!p.Loose.Any(c=>c.On) && ship.Aboard==p.Count.Sum() && !p.Shut.Contains(false),9000,"the crate is stowed after all");
+            // A fish lies on deck right above it.
+            Fish(1,.3f,9);while(ship.Trawl.Loose.Count==0 || ship.Trawl.Loose[0].Fall>0)b.Run();
+            var over=ship.Trawl.Loose[0].At;w.Crew[slot].Board(new V(over.X,HeronHull.Low,over.Y-HeronHull.Mid));b.Run();
+            Check(Low() && ship.Trawl.Loose.Count==1,"below, with a fish overhead");
+            b.Until(()=>ship.Trawl.Loose.Count==0,3000,"the fish overhead");
         });
         // A damaged packet is refused.
         static void PoleWire()
