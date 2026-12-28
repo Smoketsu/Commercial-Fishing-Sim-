@@ -135,7 +135,7 @@ namespace Minnow
             var target=rod.Point.U()+Vector3.up*(.76f*rod.Depth);
             fightCamera.Step(eye.InverseTransformPoint(target).N(),active,Time.deltaTime);
             eye.rotation*=fightCamera.Rotation.U();
-            if(active) eye.rotation*=FightFraming.Dip(view.fish.rods[rail].playback.Tug).U(); // As drawn in the last frame.
+            if(active) eye.rotation*=FightFraming.Drawn(eye.InverseTransformPoint(target).N(),view.fish.rods[rail].playback.Tug).U(); // The pull as drawn in the last frame.
             eyes.fieldOfView=fightCamera.VerticalFov(fov);
         }
 

@@ -14,8 +14,11 @@ namespace Minnow
         public float VerticalFov(float setting)=>setting-zoom*Min(16,Max(0,setting-55));
         public Q Rotation=>Q.CreateFromYawPitchRoll(yaw*Rad,pitch*Rad,0);
 
-        // How far a pull of the fish takes the view down. tug: see RailPlayback.Tug. 1.6: the most, in degrees.
-        public static Q Dip(float tug)=>Q.CreateFromAxisAngle(V.UnitX,1.6f*tug*Rad);
+        // How much of the way a pull takes the rod and the view to the fish, 0 to 1. tug: see RailPlayback.Tug.
+        static float Give(float tug)=>Min(1,2*tug);
+        // How a pull turns the view: down by up to 1.6 degrees, and to the side the fish is on by up to 3. fish: its place from the eye, metres.
+        public static Q Drawn(V fish,float tug)=>Q.CreateFromYawPitchRoll(
+            Give(tug)*Math.Clamp(.15f*Atan2(fish.X,fish.Z),-3*Rad,3*Rad),1.6f*tug*Rad,0);
 
         // The surface disturbance is visible through a dive. Aim partway down
         // the leader, avoiding a hard lock on the moving mouth under a wave.
@@ -40,7 +43,8 @@ namespace Minnow
 
         // Compose the local grip and shaft independently of the lens. Protect
         // the high tip at narrow FOV while retaining the player's lift stroke.
-        public static void Rig(RodMotion rod,float fov,float aspect,bool fighting,out V grip,out Q aim)
+        // fish: the hooked fish's place from the eye, metres. The rod swings to the side it runs to, as far as it pulls.
+        public static void Rig(RodMotion rod,float fov,float aspect,bool fighting,V fish,out V grip,out Q aim)
         {
             float half=Tan(fov*Rad*.5f);
             grip=rod.Grip;
@@ -50,6 +54,10 @@ namespace Minnow
             grip.X+=.032f;
             grip.Z+=Max(0,.67f-half)*.55f;
             aim=Q.CreateFromAxisAngle(V.UnitY,.09f)*aim;
+            // toward: angle to the fish from the hands, radians. Not past .7, so a fish behind the player does not spin the rod.
+            float toward=Math.Clamp(Atan2(fish.X-grip.X,fish.Z-grip.Z),-.7f,.7f);
+            var shaft=V.Transform(V.UnitZ,aim);
+            aim=Q.CreateFromAxisAngle(V.UnitY,.9f*Give(rod.Tug)*(toward-Atan2(shaft.X,shaft.Z)))*aim;
             // Bound the whole bent shaft, including the hook-set peak. A small
             // downward cant keeps the tip below the top edge even at 55 degrees.
             float limit=Atan(half*.83f);
@@ -67,6 +75,21 @@ namespace Minnow
             }
             aim=Q.CreateFromAxisAngle(V.UnitX,cant)*aim;
             grip.X=Min(grip.X,grip.Z*half*aspect*.68f);
+            // The same to the sides, for a fish that swings the rod in a narrow window. edge: angle from the middle of the view to
+            // nearly its side. left, right: how far the shaft must turn back from each, radians.
+            float edge=Atan(half*aspect*.92f),left=0,right=0;
+            p=V.UnitZ*RodMotion.Fore;joint=Q.Identity;
+            for(int i=0;i<RodMotion.Sections;i++)
+            {
+                joint*=rod.Joint(i);
+                p+=V.Transform(V.UnitZ*RodMotion.Section,joint);
+                var offset=V.Transform(p,aim);
+                float radius=Max(.01f,Sqrt(offset.X*offset.X+offset.Z*offset.Z)),angle=Atan2(offset.X,offset.Z);
+                float Room(float x,float z)=>Asin(Math.Clamp((x*Cos(edge)+z*Sin(edge))/radius,0,1)); // How far past the edge angle this point may turn, because the grip is nearer the middle.
+                left=Max(left,-edge-Room(grip.X,grip.Z)-angle);
+                right=Max(right,angle-edge-Room(-grip.X,grip.Z));
+            }
+            aim=Q.CreateFromAxisAngle(V.UnitY,left-right)*aim;
         }
     }
 }

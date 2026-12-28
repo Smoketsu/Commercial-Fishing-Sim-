@@ -88,6 +88,8 @@ The rod, the view and the reel sound follow one number, `RailPlayback.Tug`: how 
 
 A running fish jerks the rod about four times a second, and the first jerk is the hardest. Two light taps come just before a run, and a light nod every 0.6 s at other times. A loose line passes no pull on.
 
+The pull has a direction. The rod in your hands swings toward the fish, so it goes left, right or straight ahead with it, and the view turns a little the same way. Turn after the fish and the rod comes back in front of you. Aim still belongs to the mouse: the view goes back when the pull ends. Crewmates' rods already point at their fish.
+
 An eased reel gives a running fish more line than it takes. The game counts that as slack, so until now the rod went straight and the reel ticked slowly in the middle of a run, for a player who did what the hint says. Now the first 0.9 m of it look and sound tight during a run. The tension gauge, the fight and the **SLACK** hint still use the real slack.
 
 | Value | Now | Meaning |
@@ -100,8 +102,15 @@ An eased reel gives a running fish more line than it takes. The game counts that
 | 0.35 and 0.22 in `RailPlayback.Jerks` | | Strength of a tap before a run, and of a nod |
 | `RunSlack` in `RailPlayback` | 0.9 m | Loose line that still looks and sounds tight during a run |
 | `Slack` in `RailPlayback` | metres | Loose line as shown and heard. `Rod.Slack` is the real one |
-| `tug` in `RodMotion` | 0 to 1 | At 1 it takes the rod down 13°, bends it 12° more and draws the hands 4 cm toward the fish |
-| `FightFraming.Dip` | 1.6° | The farthest a pull dips the view. Off when **Zoom and tug the view while fishing** is off in the settings |
+| `tug` in `RodMotion` | 0 to 1 | At 1 it takes the rod down 13° and draws the hands 5 cm toward the fish and 0.6 cm up, which keeps the crank in view |
+| `Tug` in `RodMotion` | 0 to 1 | The same number, kept for `FightFraming.Rig`. 0 outside a fight |
+| 0.6 in `SideLoad` in `RodMotion` | | Share of the sideways bend that goes once the rod itself has turned to the fish |
+| `fish` in `FightFraming.Rig` and `Drawn` | metres | Place of the fish from the eye: to the right, up and ahead |
+| `toward` in `FightFraming.Rig` | up to 0.7 rad | Angle from the hands to the fish, 40° at most to either side |
+| `shaft` in `FightFraming.Rig` | | Where the rod points before the pull turns it |
+| `Give` in `FightFraming` | 0 to 1 | Share of the way the rod turns to the fish: twice `Tug`, 1 at most. 0.9 of that is used |
+| `edge`, `left`, `right`, `Room` in `FightFraming.Rig` | radians | Keep the swung rod inside a narrow window: angle to nearly the side of the view, how far the rod must turn back from each side, and how far past that angle a point of the rod may go |
+| `FightFraming.Drawn` | 1.6° and 3° | The farthest a pull turns the view down and to the side. Off when **Zoom and tug the view while fishing** is off in the settings |
 | Reel sound in `ReelSound` | 0.1 to 0.04 s | Time between two clicks while line runs out: shorter and louder in a jerk |
 
 ### Reproduce the previews

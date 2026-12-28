@@ -49,7 +49,7 @@ namespace Minnow
                 float time=step*.02f;
                 var rod=new RodMotion(RodPhase.Fighting,time,time,load,time*1.4f,
                     load>.5f,side,0,height,false,tug);
-                FightFraming.Rig(rod,fov,aspect,true,out var grip,out var aim);
+                FightFraming.Rig(rod,fov,aspect,true,new V(9*side,-2,2),out var grip,out var aim);
                 float half=MathF.Tan(fov*MathF.PI/360);
                 void Visible(V pt,string part)
                 {

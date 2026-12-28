@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using V=System.Numerics.Vector3;
+using Q=System.Numerics.Quaternion;
 namespace Minnow
 {
     public static partial class Scenarios
@@ -58,6 +59,15 @@ namespace Minnow
             V Tip(RodMotion m)=>m.Grip+V.Transform(m.Tip(),m.Aim);
             Check(Tip(pulled).Y<Tip(still).Y-.35f && pulled.Grip.Z>still.Grip.Z,"The pull did not take the rod down");
             Check(pulled.Tip().Z>1.1f,"The pull folded the rod");
+            // It also swings to the side the fish is on, only while it pulls, and not round behind the player.
+            float Side(float x,float z,float tug) // x, z: metres to the right of the eye and ahead of it. Gives how far right the tip is.
+            {
+                FightFraming.Rig(new RodMotion(RodPhase.Fighting,1,1,.4f,0,tug:tug),62,16f/9,true,new V(x,-2,z),out var grip,out var aim);
+                return grip.X+V.Transform(pulled.Tip(),aim).X;
+            }
+            float left=Side(-4,6,1),ahead=Side(0,6,1),right=Side(4,6,1);
+            Check(left<ahead-.6f && right>ahead+.6f && Math.Abs(Side(4,6,0)-Side(-4,6,0))<.001f && Math.Abs(Side(1,-6,1))<2,$"Tip at {left}, {ahead} and {right} m for a fish to the left, ahead and right");
+            Check(FightFraming.Drawn(new V(4,-2,6),0)==Q.Identity && V.Transform(V.UnitZ,FightFraming.Drawn(new V(4,-2,6),1)).X>.03f,"The view did not follow the pull");
         }
         static void CastTimeline()
         {

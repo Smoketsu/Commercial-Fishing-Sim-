@@ -18,7 +18,7 @@ namespace Minnow
         public static V Eye(int n)=>new V(0,-Guide(n+1),Section);
         public readonly V Grip,Left;
         public readonly Q Aim,Crank,Rotor,Rear,Fin;
-        public readonly float Bend,Flight,Roll,Pitch,Whip,Surface,SideLoad;
+        public readonly float Bend,Flight,Roll,Pitch,Whip,Surface,SideLoad,Tug;
         public static float Ramp(float t)
         {
             t=Math.Clamp(t,0,1);
@@ -47,10 +47,11 @@ namespace Minnow
             float pull=fight ? Ramp(age/.18f):hanging ? 1-lift:0;
             float shake=Sin(23*time)+.4f*Sin(41*time);
             float taut=1-Ramp(slack/.45f);
-            SideLoad=pullSide*taut;
+            if(!fight) tug=0;
+            Tug=tug;
+            SideLoad=pullSide*taut*(1-.6f*Math.Min(1,2*tug)); // A pull has already turned the rod to the fish, see FightFraming.Rig, so less sideways bend is left.
             pull*=taut;
 
-            if(!fight) tug=0;
 
             float effort=load*pull;
             Pitch=14+.9f*Sin(2.3f*time)+54*back-10*release+24*strike+12*pump+
@@ -58,12 +59,12 @@ namespace Minnow
             Roll=-9+4*back+2*Sin(reel)+5*effort-11*SideLoad;
             Aim=Q.CreateFromYawPitchRoll(( -17+11*back-4*pump+10*SideLoad)*PI/180,-Pitch*PI/180,Roll*PI/180);
             Grip=new V(.157f+.035f*back+.009f*Sin(reel),-.166f+.087f*back+.026f*strike+
-                .014f*pump+.005f*Sin(time*2.3f),.401f-.087f*back+.045f*release-.025f*pump+.04f*tug);
+                .014f*pump+.005f*Sin(time*2.3f)+.006f*tug,.401f-.087f*back+.045f*release-.025f*pump+.05f*tug);
             Crank=Q.CreateFromAxisAngle(V.UnitX,reel);
             Rotor=Q.CreateFromAxisAngle(V.UnitZ,-reel*4);
             Left=Axle+V.Transform(Handle,Crank);
             // Whip reverses on release. Under load the last third takes most of the bend.
-            Bend=(5+39*dip+12*tug+28*pull+55*effort+17*lift+11*strike+
+            Bend=(5+39*dip+28*pull+55*effort+17*lift+11*strike+
                 (surge ? 9:warning ? 5:0)*taut+shake*(pull*3+lift*4)-24*back+26*release)*PI/180;
             // Keep tail phase continuous across changes of pace.
             float beat=19*time;
