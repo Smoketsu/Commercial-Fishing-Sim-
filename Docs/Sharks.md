@@ -2,7 +2,7 @@
 
 Sharks also come on some [squid](Squid.md) nights. There they foul lines instead of taking fish, and leave when the lamps go out. The rest of this page is about the net.
 
-Sharks are the game's first threat. They follow a net that stays in the water and take fish out of it, one at a time. They never touch the boat, the crew or fish already aboard, and nobody is paid for dealing with them.
+Sharks are the game's first threat. They follow a net that stays in the water and take fish out of it, one at a time. They never touch the boat, the crew or fish already aboard, and nobody is paid for dealing with them. The crew can feed them or drive them off with a [harpoon](#the-harpoon).
 
 **Where they appear:** on every day of a Bell Bank herring contract whose offer says **Sharks reported**, when Tin Minnow sails with the net. About half of the Bell Bank offers for her net say so. Contract one never has them. The host of a test company can also call them with **Sharks** in the [test menu](Test-Menu.md) at sea.
 
@@ -19,8 +19,21 @@ Sharks are the game's first threat. They follow a net that stays in the water an
 | Bring the net home during the warning | Nothing |
 | Scoop faster. Fish in the scoop, the well or on deck are safe | A fish for every 8 seconds |
 | Stand by the well with a fish in hand and press **G** | That fish. The sharks leave the net alone for 16 seconds. The next throw counts 8 seconds after that one, and only while the net holds fish and another bite is still to come |
+| Drive them off with the [harpoon](#the-harpoon) | One person's hands, and the fish they take meanwhile |
 | Stop the winch and cut the net (**X**, then **Shift + X**) | The fish still in it, and 30 seconds to rig the spare |
 | Wait | At most 7 fish of 12 |
+
+## The harpoon
+
+It hangs by the left corner of the wheelhouse on every net and squid trip. A **Harpoon** label marks it while sharks are about and your hands are free.
+
+1. Look at it from beside the wheelhouse door and press **E**. It needs both hands, so put fish, a squid line or the winch down first.
+2. Aim at a fin and click **LMB**. It reaches 12 m. Trailing sharks come that close only at the end of the warning.
+3. A hit drives that shark off for the day. It is not killed or brought aboard. Two sharks bite every 12 seconds instead of 8, and one every 24. The third hit ends the visit.
+4. The harpoon comes back on its line in 4 seconds, after a hit or a miss.
+5. **E** hangs it up from anywhere. It also goes back by itself when you fall in, or when the sharks have gone.
+
+The wheelhouse blocks a throw. Only one player can have the harpoon, and the hired deckhand never takes it, so alone you throw while the deckhand scoops. Feeding them with **G** still works, also for a crewmate while you throw.
 
 ## When they come
 
@@ -38,6 +51,8 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | --- | --- |
 | `Core/Threat.cs` | Warning and pacing for any threat, and `Watch.StepThreat`, which knows about squalls, leaks and swimmers |
 | `Core/NetHaul.cs` | `StepSharks`: what draws them and what a bite takes. `HaulAct.Feed`: throwing them a fish |
+| `Core/SharkHarpoon.cs` | The harpoon: what a throw hits, its prompt, and `Watch.Harpoon`, which takes the orders. `NetHaul.Harpoon` and `SquidRig.Harpoon` first check that the hands are empty |
+| `Runtime/SeaTrial.Harpoon.cs`, `Runtime/HarpoonView.cs` | Its keys and sounds, and its picture on the rack, in the hands, in the air and on its line. It uses the tuna gear's `TunaHarpoon` model |
 | `Core/HaulGuide.cs` | The **G** prompt while they are at the net |
 | `Runtime/SeaTrial.Threat.cs` | Sends the threat to guests. Notice, alarm, splashes and captions |
 | `Runtime/SharkView.cs` | The fins and the foam round them, and `Spot`, the place for the label. Each shark is a copy of the `Porbeagle` model, which **Generate Sea Trial** puts in the scene. The white water uses the boat's own foam, drawn by `Runtime/HullContact.cs` |
@@ -59,6 +74,16 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Threat.Losses` | count | Fish taken so far |
 | `Threat.Bait` | yes or no | The net holds fish they can reach |
 | `Threat.Hungry` | yes or no | A thrown fish would draw them off now. Decides the **G** prompt |
+| `Threat.Pack` | 3 | Sharks in a visit |
+| `Threat.Gone` | one bit a shark | Those a harpoon drove off. `Driven(i)` reads one, and `Sharks` counts the rest. The time between bites is `SharkBite` x 3 / `Sharks` |
+| `Threat.Harpooner` | crew slot from 1 | Who has the harpoon, 0 while it hangs |
+| `Threat.Flight` | ticks | Time until a thrown harpoon is back in hand |
+| `Threat.Throws`, `Struck` | count, shark from 1 | Throws so far, and what the last one hit, 0 for a miss. A new throw starts the picture and the sound on every screen |
+| `SharkHarpoon.Reach`, `Aim` | 12, 0.6 m | Longest throw from the eye, and how near the fin it must pass |
+| `SharkHarpoon.Retrieve` | 200 | Ticks until it is back |
+| `SharkHarpoon.Rack`, `RackFeet` | deck metres | Where it hangs, and where to stand for it |
+| `SharkView.fled` | metres | How far a driven shark has swum out from the circle |
+| `HarpoonView.flown`, `back` | 0 to 1 | How far the throw has flown, and how far it is pulled back |
 | `Contract.Threat` | none or sharks | What the crew signed for. Set by `Contracts.Offers`, and read at each departure in `Runtime/SeaTrial.Payday.cs` |
 | `Protocol`, `TestProtocol` | 519, 520 with `MINNOW_COMMERCIAL`, 523 for test companies | Network versions. New numbers, because host and guest each work out the offers, and these now name sharks |
 
@@ -76,4 +101,6 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 
 - Tin Minnow's net only. The Blue Heron's net does not draw them yet, so her offers never name them. Buying a bigger boat takes an unsigned shark job off the desk. A crew that signs for sharks and then sails with other gear or a bigger boat meets none, although the contract still says **Sharks reported**.
 - They ignore swimmers.
+- The thrower's own screen decides whether a throw hits, because every screen shows the sharks at a slightly different place.
+- Reach, aim and the 4 seconds are first guesses. Nobody has played with the harpoon yet.
 - A scripted deckhand who never throws a fish lost 0 to 2 of 12 when the sharks came at their usual time. People are slower. Nobody has judged the balance by hand.

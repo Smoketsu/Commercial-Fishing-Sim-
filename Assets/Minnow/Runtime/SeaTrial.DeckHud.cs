@@ -109,6 +109,7 @@ namespace Minnow
                     if(NetAboard && !rescue && !sealing)hint=NetHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=HaulHint(self,hint);
                     if((dock==null || saleHeld==0 && TunaNow?.Stage>TunaStage.None) && !rescue && !sealing)hint=TunaHint(self,SquidHint(self,hint));
+                    if(dock==null && !rescue && !sealing)hint=HarpoonHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=LineHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=ShipHint(self,hint);
                     if(dock==null && !rescue && !sealing)hint=IceHint(self,hint);

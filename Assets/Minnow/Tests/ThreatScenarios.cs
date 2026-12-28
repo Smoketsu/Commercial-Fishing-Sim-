@@ -168,5 +168,63 @@ namespace Minnow
                 $"iced {iced}, lost {b.W.Threat.Losses}, caught {b.W.Grounds.Captured}");
             Console.WriteLine($"      Sharks: {iced} iced, {b.W.Threat.Losses} lost of {b.W.Grounds.Captured} caught");
         }
+
+        // Three hits end the visit. Until then the harpoon keeps its owner from the fish, and fewer sharks bite less often.
+        static void SharksHarpooned()
+        {
+            var b=SharkBoat();b.W.Threat.Interest=1<<20;b.Ring();b.Haul();b.Order(NetOrder.Release);
+            void AtRack(){b.W.Crew[1].Board(SharkHarpoon.RackFeet);b.W.Crew[1].Yaw=320;b.W.Crew[1].Pitch=5;}
+            bool Ask(HarpoonAct act,int shark=-1)=>b.Kit.Harpoon(2,act,shark);
+            AtRack();
+            Check(SharkHarpoon.AtRack(b.W.Crew[1]) && !Ask(HarpoonAct.Take),"nothing to throw at yet");
+            b.W.Threat.Interest=0;b.Step(2);Check(b.W.Threat.Stage==ThreatStage.Warning,"warned");
+            AtRack();
+            Check(SharkHarpoon.Find(b.W.Crew[1],b.W.Threat,1,true,out var use)=="E  Take the harpoon" && use==HarpoonAct.Take,"prompt at the rack");
+            Check(SharkHarpoon.Find(b.W.Crew[1],b.W.Threat,1,false,out use)==null,"not with full hands");
+            Check(!Ask(HarpoonAct.Throw,0) && Ask(HarpoonAct.Take) && !Ask(HarpoonAct.Take),"taken once");
+            b.W.Crew[1].Board(WellFeet);
+            Check(!b.Kit.Request(2,HaulAct.Scoop),"both hands are on the harpoon");
+            b.Until(()=>b.W.Threat.Stage==ThreatStage.Attack,Threat.Warning+5,"attack follows");
+            Check(Ask(HarpoonAct.Throw) && b.W.Threat.Struck==0 && b.W.Threat.Sharks==3,"a miss drives nobody off");
+            Check(!Ask(HarpoonAct.Throw,0),"one throw at a time");
+            b.Step(SharkHarpoon.Retrieve-1);Check(!Ask(HarpoonAct.Throw,0),"still on its way back");
+            b.Step();Check(Ask(HarpoonAct.Throw,1) && b.W.Threat.Struck==2 && b.W.Threat.Sharks==2 && b.W.Threat.Driven(1),"a hit drives one off");
+            b.Step(SharkHarpoon.Retrieve);Check(Ask(HarpoonAct.Throw,1) && b.W.Threat.Sharks==2,"the same shark is not there twice");
+            int lost=b.W.Threat.Losses;
+            b.Until(()=>b.W.Threat.Losses>lost,Threat.SharkBite*3,"a bite");
+            Check(b.W.Threat.Next==Threat.SharkBite*3/2,"two sharks bite less often, "+b.W.Threat.Next);
+            Check(Ask(HarpoonAct.Hang) && b.W.Threat.Harpooner==0 && b.Kit.Request(2,HaulAct.Scoop),"hung up, hands free again");
+            AtRack();Check(Ask(HarpoonAct.Take),"taken again");
+            Check(Ask(HarpoonAct.Throw,0),"second hit");b.Step(SharkHarpoon.Retrieve);lost=b.W.Threat.Losses;
+            Check(b.W.Threat.About && Ask(HarpoonAct.Throw,2) && b.W.Threat.Stage==ThreatStage.Over && b.W.Threat.Sharks==0,"the last one ends the visit");
+            b.Step(SharkHarpoon.Retrieve+1);Check(b.W.Threat.Harpooner==0,"back on its rack");
+            b.Step(3000);Check(b.W.Threat.Losses==lost,"no more bites today");
+
+            // Whoever falls, leaves or carries fish has no harpoon.
+            b.W.Threat=new Threat{Kind=ThreatKind.Sharks,Stage=ThreatStage.Warning,Left=Threat.Warning};
+            AtRack();b.Kit.All[0].At=Berth.Held;b.Kit.All[0].Seat=1;Check(!Ask(HarpoonAct.Take),"not with fish in the arms");
+            b.Kit.SetDown(1);Check(Ask(HarpoonAct.Take),"taken");
+            b.W.Crew[1].Mode=Mode.Swim;b.W.StepThreat(b.Hull,1,true,Threat.SharkBite);
+            Check(b.W.Threat.Harpooner==0,"dropped on falling in");
+            // The jigging gear has the same harpoon.
+            var s=new SquidBoat(2);s.W.Threat=new Threat{Kind=ThreatKind.Sharks,Stage=ThreatStage.Warning,Left=Threat.Warning};
+            s.W.Crew[1].Board(SharkHarpoon.RackFeet);s.W.Crew[1].Yaw=320;s.W.Crew[1].Pitch=5;
+            Check(s.Rig.Harpoon(2,HarpoonAct.Take,-1) && !s.Rig.Request(2,SquidAct.Line,1) && s.Rig.Harpoon(2,HarpoonAct.Throw,2) && s.W.Threat.Sharks==2,"squid trip");
+        }
+        // What a throw hits, in deck metres.
+        static void HarpoonAim()
+        {
+            V eye=new V(-1.6f,1.65f,-2),fin=new V(-7,-.7f,-3),look=V.Normalize(fin-eye);
+            Check(SharkHarpoon.Hits(fin,eye,look),"straight at the fin");
+            Check(SharkHarpoon.Hits(fin+new V(0,0,.5f),eye,look) && !SharkHarpoon.Hits(fin+new V(0,0,.8f),eye,look),"near is enough, but not farther");
+            Check(!SharkHarpoon.Hits(fin,eye,-look),"not behind");
+            var far=eye+look*(SharkHarpoon.Reach+.5f);Check(!SharkHarpoon.Hits(far,eye,look),"out of reach");
+            // From the right side over the wheelhouse to the left, and from inside it.
+            foreach(var from in new[]{new V(1.8f,1.65f,2.5f),new V(0,1.65f,2.5f)})
+            {
+                var past=new V(-6,-.7f,2.5f);
+                Check(!SharkHarpoon.Hits(past,from,V.Normalize(past-from)),"the wheelhouse is in the way");
+            }
+        }
     }
 }

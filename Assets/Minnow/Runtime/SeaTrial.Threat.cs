@@ -26,7 +26,7 @@ namespace Minnow
 
         void RemoveThreat()
         {
-            sharks?.Dispose();sharks=null;threatSeen=default;
+            sharks?.Dispose();sharks=null;threatSeen=default;DropHarpoon();
         }
         // Practice and test companies only, like Drill. Sharks come as soon as a net or a squid line is out and no other danger is near.
         // Refused while sharks are already about.
@@ -42,7 +42,8 @@ namespace Minnow
         {
             if(sim.Threat.Kind==ThreatKind.None && Menace.Kind==ThreatKind.None)return;
             var was=Menace; // What everybody last heard.
-            bool change=was.Stage!=sim.Threat.Stage || was.Losses!=sim.Threat.Losses || was.Hungry!=sim.Threat.Hungry;
+            bool change=was.Stage!=sim.Threat.Stage || was.Losses!=sim.Threat.Losses || was.Hungry!=sim.Threat.Hungry ||
+                was.Harpooner!=sim.Threat.Harpooner || was.Throws!=sim.Threat.Throws || was.Flight>0!=sim.Threat.Flight>0;
             if(!change && tick%50!=4)return; // Once a second is enough in between.
             var next=new ThreatImage{Tick=tick,Epoch=epoch,State=sim.Threat};
             ReadThreat(next);
@@ -57,7 +58,7 @@ namespace Minnow
             var now=next.State;
             if(now.Stage!=was.Stage)
             {
-                if(now.Stage==ThreatStage.Over){if(!first)Caption("Sharks moved off",3);}
+                if(now.Stage==ThreatStage.Over){if(!first && now.Sharks>0)Caption("Sharks moved off",3);} // The harpoon says it when it drove off the last one, see ShowHarpoon.
                 else if(now.Stage!=ThreatStage.Quiet)
                 {
                     PrepareDangerAudio();
@@ -86,15 +87,16 @@ namespace Minnow
             var t=Menace;
             if(t.Kind!=ThreatKind.Sharks || t.Stage==ThreatStage.Quiet || t.Stage==ThreatStage.Over)return null;
             int seconds=Mathf.CeilToInt(MenaceLeft*Motor.Dt);
+            string pack=t.Sharks==1?"One shark":t.Sharks==2?"Two sharks":"Sharks"; // Those that no harpoon has driven off.
             if(t.Stage==ThreatStage.Warning)
             {
-                if(seconds==0)return Jigging?"Sharks about: lamps out or lines up":"Sharks behind: haul or cut the net";
+                if(seconds==0)return pack+(Jigging?" about: lamps out or lines up":" behind: haul or cut the net");
                 fill=MenaceLeft/Threat.Warning;
-                return $"Sharks in {seconds}s: "+(Jigging?"lamps out or lines up":"get the net aboard");
+                return $"{pack} in {seconds}s: "+(Jigging?"lamps out or lines up":"get the net aboard");
             }
             fill=MenaceLeft/Threat.Longest;
-            if(Jigging)return "Sharks at the lines: put the lamps out"+(t.Losses>0?$"  {t.Losses} fouled":"");
-            return "Sharks at the net: "+(t.Hungry?"throw them a fish":"scoop fast")+(t.Losses>0?$"  {t.Losses} lost":"");
+            if(Jigging)return pack+" at the lines: put the lamps out"+(t.Losses>0?$"  {t.Losses} fouled":"");
+            return pack+" at the net: "+(t.Hungry?"throw them a fish":"scoop fast")+(t.Losses>0?$"  {t.Losses} lost":"");
         }
         void ShowThreat()
         {
@@ -103,7 +105,7 @@ namespace Minnow
             if(sharks==null)sharks=new SharkView(view,ocean);
             bool wet=netNow.Count>0;              // Something hangs in the water for them to circle.
             var middle=Jigging?JigMiddle(out wet):NetMiddle();
-            sharks.Show(t,MenaceLeft,middle.U(),wet,ocean);
+            sharks.Show(t,MenaceLeft,middle.U(),wet,ocean,harpoonView!=null && harpoonView.Aloft?t.Struck-1:-1);
         }
     }
 }

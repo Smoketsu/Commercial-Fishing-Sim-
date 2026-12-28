@@ -17,6 +17,7 @@ namespace Minnow
         public const int Calm=4500;     // Quiet time kept between two dangers, 90 seconds.
         public const int SharkBite=400; // Sharks take one fish this often, every 8 seconds.
         public const int SharkMeal=800; // One fish thrown to the sharks keeps them off the net this long, 16 seconds.
+        public const int Pack=3;        // Sharks in a visit. Each one that the harpoon drives off makes the bites rarer.
 
         public ThreatKind Kind;
         public ThreatStage Stage;
@@ -25,7 +26,18 @@ namespace Minnow
         public int Left;                // Time left in this stage. A warning can stay at 0 while there is nothing to attack.
         public int Next;                // Time until the next strike.
         public int Interest;            // How much more lure it takes before this threat notices the boat.
+        public byte Harpooner;          // Crew slot with the harpoon in hand, counted from 1. 0 while it hangs on its rack.
+        public short Flight;            // Ticks until a thrown harpoon is back in hand.
+        public byte Throws;             // Throws so far. Only goes up, so every screen sees each one.
+        public byte Struck;             // Shark that the last throw hit, counted from 1. 0 for a miss.
+        public byte Gone;               // One bit for each shark that was driven off.
         int rest;                       // Quiet time still owed after another danger.
+        // They are here, trailing or biting.
+        public bool About=>Stage==ThreatStage.Warning || Stage==ThreatStage.Attack;
+        // i: shark 0 to Pack-1. True once a harpoon has driven it off.
+        public bool Driven(int i)=>(Gone>>i&1)!=0;
+        // Sharks that are still in the visit.
+        public int Sharks{get{int n=0;for(int i=0;i<Pack;i++)if(!Driven(i))n++;return n;}}
         // Sharks want a fish now: they are at a net that still holds some, are not busy with the last one
         // thrown, and will bite again before they leave.
         public bool Hungry=>Stage==ThreatStage.Attack && Bait && Next<=SharkBite && Next<Left;
@@ -81,7 +93,9 @@ namespace Minnow
             var still=new Frame(hull.Origin,hull.Rotation,V.Zero,V.Zero,hull.Centre);
             bool due=Risk.Enabled!=0 && (Risk.Spatial ? !Risk.Spent && Risk.Plan(Fishing.TripSeed).Eta(still)<span*Motor.Dt :
                 Risk.Until>0 && Risk.Until<span); // A squall would arrive before that is over.
-            return Threat.Step(busy,!due && !swimmer,lure,bait,every);
+            bool strike=Threat.Step(busy,!due && !swimmer,lure,bait,every*Threat.Pack/Math.Max(1,Threat.Sharks));
+            StepHarpoon();
+            return strike;
         }
     }
 }
