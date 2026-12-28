@@ -111,7 +111,7 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `Swim`, `Rest`, `Pace` | SoundingSalmon.cs | 100 s, 100 s, 1.1 m/s | One swim, one rest, and the speed of a swim |
 | `Waves`, `Stock` | SoundingSalmon.cs | 6, 28 | Schools in a day, and fish in each |
 | `Near`, `Apart`, `Loose` | SoundingSalmon.cs | 300, 150, 20 m | From the closed water to the first school at the start, from one to the next, and how much each may differ |
-| `Aside` | SoundingSalmon.cs | 20 m | Farthest that nets may draw a school off its way. `School.den` holds how far they have. `NetHaul.Clear` also stops them at the closed water |
+| `Aside` | SoundingSalmon.cs | 20 m | Farthest that nets may draw a school off its way. `School.den` holds how far they have. `NetHaul.Clear` also stops them at the closed water, by the place where the step really ends |
 | `lane`, `line`, `Wide` | SoundingSalmon.cs | 30 m for `Wide` | Turns of the salmon's way, metres of its last leg that are open, and how close to it a school counts as salmon |
 | `At(left)`, `On(p)`, `Move(s,tick)` | SoundingSalmon.cs | | A place on the way, whether a place is on it, and one tick of a school |
 | `Spots` | SoundingSalmon.cs | Flats run, Middle run, Outer run | Places a salmon job names |

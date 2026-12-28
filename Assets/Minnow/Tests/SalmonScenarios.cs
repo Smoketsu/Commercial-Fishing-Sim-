@@ -128,6 +128,19 @@ namespace Minnow
             }
             for(int n=0;n<Harbor.DayTicks && run.Available>0;n++)day.Advance(Away,0,0);
             Check(run.Available==0,"a school held at the line never ends");
+            // Nor one that is already as far off its way as it may go, whichever way it is pulled along that limit.
+            V back=V.Normalize(ChartedWater.P(1050,1000)-SalmonRun.Stream),side=new V(-back.Z,0,back.X); // Back along the last leg of the way, and across it.
+            for(int turn=0;turn<720;turn++) // Half degrees: the way it is pulled.
+            {
+                day=SoundingMap.Map.Open(3);run=day.Groups.First(g=>g.Species==SalmonRun.Kind);
+                run.den=run.driven=back*16+side*12;run.Center=SalmonRun.Stream+back*456.8441f+side*12;run.penned=day.Tick; // 20 m off, and a millimetre or two outside the line.
+                for(int n=0;n<20;n++)
+                {
+                    day.Advance(Away,0,0);NetHaul.Draw(day,run.Id,Soundings.Unit(turn*.5f)*15);
+                    float range=Inlet.Range(run.Center,SalmonRun.Stream); // Metres from the stream.
+                    Check(range>SalmonRun.Closed && run.driven.Length()<SalmonRun.Aside+.001f,$"pulled {turn/2f} degrees, {range} m from the stream and {run.driven.Length()} m off its way");
+                }
+            }
         });
         // The Blue Heron's ring net takes them.
         static void SalmonHeron()=>InSounding(()=>OnHeron(()=>
