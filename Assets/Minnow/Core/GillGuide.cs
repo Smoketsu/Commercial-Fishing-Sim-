@@ -29,7 +29,7 @@ namespace Minnow
         public sbyte Touch;                    // First node that still lies on the bottom, or -1.
         public float Load;                     // Pull of the net on the boat, newtons, to 20.
         public float Speed;                    // Of the hauler, metres a second, to a hundredth.
-        public bool Jammed,Rushed,Seal,Overboard,Powered; // As in GillRig.
+        public bool Jammed,Rushed,Seal,Overboard,Powered,Turned; // As in GillRig.
         public byte Struck,Bitten;             // Counters of fish that swam into the net and of fish a seal took. A change makes a splash.
         public float Last;                     // Where along the net the last of those happened, metres.
         public byte Boxes;                     // Closed boxes.
@@ -41,9 +41,15 @@ namespace Minnow
         public int InNet{get{int n=0;foreach(var f in Caught)if(f.At==Berth.Pocket && !f.Head)n++;return n;}}
         /// <summary>Heads a seal left in the net outside the boat.</summary>
         public int Heads{get{int n=0;foreach(var f in Caught)if(f.At==Berth.Pocket && f.Head)n++;return n;}}
+        /// <summary>Nothing more can swim in. A head takes up a place like a whole fish.</summary>
+        public bool NetFull=>Count(Berth.Pocket)>=GillRig.MostFish;
+        /// <summary>As GillRig.PenFull: carried fish keep their place in the pen.</summary>
+        public bool PenFull=>Count(Berth.Well)+Count(Berth.Held)>=GillRig.PenHolds;
         /// <summary>Fish in a crew slot's arms, and their kind.</summary>
         public int Held(int slot,out MarketFish kind){int n=0;kind=0;foreach(var f in Caught)if(f.At==Berth.Held && f.Seat==slot){n++;kind=f.Kind;}return n;}
         public int RoomFor(MarketFish kind)=>Room[kind==GillRig.Kinds[0]?0:1];
+        /// <summary>A marker is in reach, but the boat goes too fast to hook it.</summary>
+        public bool TooFast(Frame hull)=>Stage==GillStage.Fishing && Nodes.Length>1 && Hookable(hull)<0 && GillRig.Beside(Nodes[0],Nodes[^1],hull)>=0;
         /// <summary>The marker that can be hooked now, 0 or 1, or -1.</summary>
         public int Hookable(Frame hull)=>Stage!=GillStage.Fishing || Nodes.Length<2?-1:GillRig.Hookable(Nodes[0],Nodes[^1],hull);
 
@@ -75,7 +81,7 @@ namespace Minnow
         public static GillState From(GillRig r,int tick,int sea)
         {
             var s=new GillState{Tick=tick,Sea=sea,Stage=r.Stage,Nodes=new V[r.Count],Lead=r.Lead,Hauled=r.Hauled,Touch=(sbyte)r.Touch,
-                Load=r.Pull.Length(),Speed=r.Speed,Jammed=r.Jammed,Rushed=r.Rushed,Seal=r.Seal,Overboard=r.Overboard,Powered=r.Powered,
+                Load=r.Pull.Length(),Speed=r.Speed,Jammed=r.Jammed,Rushed=r.Rushed,Seal=r.Seal,Overboard=r.Overboard,Powered=r.Powered,Turned=r.Turned,
                 Struck=r.Struck,Bitten=r.Bitten,Last=r.Last,Boxes=(byte)r.Boxes};
             for(int i=0;i<r.Count;i++)s.Nodes[i]=r.Node(i);
             for(int k=0;k<2;k++){s.Iced[k]=(byte)r.Iced(k);s.Room[k]=(byte)r.Room(GillRig.Kinds[k]);}
@@ -89,7 +95,7 @@ namespace Minnow
             using var buffer=new MemoryStream(512);using var w=new BinaryWriter(buffer);
             w.Write(Tick);w.Write(Sea);w.Write((byte)Stage);w.Write(Lead);w.Write(Hauled);w.Write(Touch);
             w.Write((byte)Math.Clamp((int)MathF.Round(Load/20),0,255));w.Write((byte)MathF.Round(Speed*100));
-            w.Write((byte)((Jammed?1:0)|(Rushed?2:0)|(Seal?4:0)|(Overboard?8:0)|(Powered?16:0)));
+            w.Write((byte)((Jammed?1:0)|(Rushed?2:0)|(Seal?4:0)|(Overboard?8:0)|(Powered?16:0)|(Turned?32:0)));
             w.Write(Struck);w.Write(Bitten);w.Write((byte)MathF.Round(Last*4));w.Write(Boxes);
             for(int k=0;k<2;k++){w.Write(Iced[k]);w.Write(Room[k]);}
             w.Write((byte)Nodes.Length);
@@ -107,8 +113,8 @@ namespace Minnow
             using var r=new BinaryReader(new MemoryStream(data));
             var s=new GillState{Tick=r.ReadInt32(),Sea=r.ReadInt32(),Stage=(GillStage)r.ReadByte(),Lead=r.ReadSingle(),Hauled=r.ReadSingle(),Touch=r.ReadSByte(),
                 Load=r.ReadByte()*20,Speed=r.ReadByte()*.01f};
-            int flags=r.ReadByte();            // The five switches, in the order Write packs them.
-            s.Jammed=(flags&1)!=0;s.Rushed=(flags&2)!=0;s.Seal=(flags&4)!=0;s.Overboard=(flags&8)!=0;s.Powered=(flags&16)!=0;
+            int flags=r.ReadByte();            // The six switches, in the order Write packs them.
+            s.Jammed=(flags&1)!=0;s.Rushed=(flags&2)!=0;s.Seal=(flags&4)!=0;s.Overboard=(flags&8)!=0;s.Powered=(flags&16)!=0;s.Turned=(flags&32)!=0;
             s.Struck=r.ReadByte();s.Bitten=r.ReadByte();s.Last=r.ReadByte()*.25f;s.Boxes=r.ReadByte();
             for(int k=0;k<2;k++){s.Iced[k]=r.ReadByte();s.Room[k]=r.ReadByte();}
             s.Nodes=new V[r.ReadByte()];
@@ -138,7 +144,7 @@ namespace Minnow
                 string load=$"{held} {MenuWords.Fish(kind).ToLowerInvariant()}"; // What the arms hold.
                 if(!Fishery.AtIce(self.Pos,cargo))return $"Carry {load} to the ice chest     G  Put down";
                 if(!iceOpen)return "E  Open ice chest     G  Put down";
-                if(s.RoomFor(kind)==0)return $"No box left for {load}     G  Throw back";
+                if(s.RoomFor(kind)==0){drop=GillAct.Toss;return $"No box left for {load}     G  Throw back";}
                 use=GillAct.Ice;return $"E  Ice {load}     G  Put down";
             }
             bool rail=GillGear.AtRail(self.Pos),well=GillGear.AtPen(self.Pos);
@@ -150,7 +156,7 @@ namespace Minnow
                 bool head=false,whole=false;   // What hangs there.
                 int first=99;                  // Lowest place over the pen. That fish is pulled first.
                 foreach(var f in s.Caught)if(f.At==Berth.Scoop && f.Seat<first){first=f.Seat;head=f.Head;whole=!f.Head;}
-                if(whole && inWell>=GillRig.PenHolds)pick="The pen is full";
+                if(whole && s.PenFull)pick=inWell>=GillRig.PenHolds?"The pen is full":"Ice the carried fish first";
                 else if(head || whole){use=GillAct.Pull;pick=head?"E  Throw the head away":"E  Pull the fish free";}
             }
             string tray=take==GillAct.None?null:"R  Take fish from the pen",work=null; // Words for the pen, and for the hauler.
@@ -198,11 +204,13 @@ namespace Minnow
                 case GillStage.Fishing:
                     if(s.Hookable(hull)>=0)return pilot?"Marker in reach. Stop here":"Hook the marker at the hauler";
                     if(s.Seal)return "A seal eats your fish. Go to the net";
-                    if(s.InNet>=GillRig.MostFish)return pilot?"Net is full. Bring a marker alongside":"Net is full. Haul it in";
+                    if(s.InNet>0 && s.TooFast(hull))return "Slow down to hook the marker";
+                    if(s.NetFull)return pilot?"Net is full. Bring a marker alongside":"Net is full. Haul it in";
                     if(well>0 && !pilot)return "Ice the fish in the pen";
                     return s.InNet==0?"Leave the net. Fish with the rods":"Go back to a marker to haul";
                 case GillStage.Hauling:
                     if(!pilot && well>=GillRig.PenHolds)return "The pen is full. Ice the fish";
+                    if(!pilot && rail>0 && s.PenFull)return "Ice the carried fish first";
                     if(s.Jammed)return "Pull a fish free, or the net waits";
                     if(pilot)return s.Load>2500?"Steer toward the net":"Keep the net at the left rail";
                     return rail>0?"Haul, and pull the fish free":"Run the hauler at the left rail";

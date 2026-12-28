@@ -112,12 +112,14 @@ The first runs the same scripted players against the real crew and fishing rules
 ```powershell
 dotnet run -c Release --project Tools/CampaignTrial
 dotnet run -c Release --project Tools/CampaignTrial -- day
+dotnet run -c Release --project Tools/CampaignTrial -- captain
 ```
 
-The first sails every boat to every ground and back and prints only the trips with trouble. The second, two and a half minutes, prints what two scripted players earn in a day at each ground after the time it takes to sail there. `ok` means three days out of three made the most a contract asks for, `mean` only their average, and `SHORT` neither. The boat is put beside the fish, so looking for them is not counted. Every job can be done, but a longline alone earns $40 to $275 of the $448 to $560 it needs. The crew has to fish with rods on the same day. `day 6` puts four more people on deck who only stand there. It makes no difference.
+The first sails every boat to every ground and back and prints only the trips with trouble. The second, two and a half minutes, prints what two scripted players earn in a day at each ground after the time it takes to sail there. `ok` means three days out of three made the most a contract asks for, `mean` only their average, and `SHORT` neither. The boat is put beside the fish, so looking for them is not counted. Every job can be done, but a longline alone earns $40 to $275 of the $448 to $560 it needs. The crew has to fish with rods on the same day. `day 6` puts four more people on deck who only stand there. It makes no difference. The third, ten seconds, plays only the books: what the scripted captain buys and signs, until every kind of job, boat and region has been worked. It fails when the test company of `CampaignSmoke` cannot get there, or when the captain plans for gear that is not the kit aboard.
 
 | Name in `Tools/CampaignTrial` | Meaning |
 | --- | --- |
 | `hands` | Players aboard. Only the first two work. |
 | `trace` | Prints one voyage as it is sailed. |
+| `Smoke` | First number of the id of the company in `CampaignSmoke`. |
 | `sail`, `left`, `need`, `got` | Ticks sailed there and back, ticks left to fish, dollars a contract asks for that day, and dollars earned. |

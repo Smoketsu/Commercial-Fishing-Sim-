@@ -42,7 +42,8 @@ namespace Minnow
     // Hauling: one end is hooked and comes in.
     public enum GillStage : byte { Aboard, Running, Fishing, Hauling }
     // What a deckhand can ask for. Hauling is not here: the host reads the held mouse button from Command.
-    public enum GillAct : byte { None, Throw, Anchor, Hook, Unhook, Pull, Take, Ice, Drop }
+    // Drop puts fish back in the pen and never loses one. Toss throws them over the side at the open chest when no box has room.
+    public enum GillAct : byte { None, Throw, Anchor, Hook, Unhook, Pull, Take, Ice, Drop, Toss }
 
     /// <summary>
     /// Host side of fishing with a gillnet from Tin Minnow: a wall of thin mesh that stands on the bottom while the crew does something else.
@@ -63,6 +64,7 @@ namespace Minnow
         public const float Run=3.1f;          // Fastest the net runs out, metres a second. This is 6 knots.
         public const float LinePace=1.5f;     // Speed of the hauler on the marker's line, metres a second. Trial.
         public const float NetPace=.6f;       // And on the net. Trial.
+        public const float HookPace=3;        // Fastest the boat may pass a marker to hook it, knots. The same as at the longline.
         public const float MostPull=4000;     // Most the net pulls on the boat, newtons. Harder, and it slips on the hauler. Trial.
         const float Slow=1500;                // Pull at which the hauler starts to slow down, newtons.
         const float Hang=300,Stretch=130;     // Pull of a net that hangs straight down, newtons, and how much more for each metre it leads away.
@@ -99,7 +101,7 @@ namespace Minnow
         readonly V[] nodes=new V[Panels+1];   // Weights along the bottom of the net, world metres. The first Count are in the water.
         readonly float[] floor=new float[Panels+1]; // Height of the bottom under each, metres. Below 0.
         readonly V[] feet=new V[6];           // Last place each crew slot stood on deck.
-        readonly Buttons[] keys=new Buttons[6]; // Mouse buttons of each crew slot, for a tick without news from them.
+        readonly ulong[] ids=new ulong[6];    // Player in each crew slot at the last tick, so that a new one inherits nothing.
         readonly FishSample[] scan=new FishSample[32]; // Reused list of one school's fish.
         readonly V[] was;                     // Where each fish of each school was at the last look, 32 for each school.
         readonly int[] seen;                  // Tick of that look.
@@ -113,6 +115,7 @@ namespace Minnow
         public float Lead {get;private set;}  // Line between the hooked marker and the net, metres.
         public float Hauled {get;private set;}// Metres of that line, and then of the net, that have come in.
         public int Touch {get;private set;}   // First node that still lies on the bottom while the net comes in, or -1.
+        public bool Turned {get;private set;} // The nodes now count from the marker that was thrown second.
         public V Pull {get;private set;}      // Force of the net on the boat at the guide, newtons, level with the sea.
         public float Speed {get;private set;} // Of the hauler now, metres a second.
         public bool Jammed {get;private set;} // Too many fish over the pen, so the hauler waits.
@@ -131,6 +134,8 @@ namespace Minnow
         public int Tally(Berth at){int n=0;foreach(var f in fish)if(f.At==at)n++;return n;}
         int Tally(Berth at,MarketFish kind){int n=0;foreach(var f in fish)if(f.At==at && f.Kind==kind)n++;return n;}
         int Live{get{int n=0;foreach(var f in fish)if(f.At==Berth.Pocket && !f.Head)n++;return n;}} // Whole fish in the net.
+        /// <summary>No place is free in the pen. The carried fish keep theirs, because whoever falls or puts them down brings them back.</summary>
+        public bool PenFull=>Tally(Berth.Well)+Tally(Berth.Held)>=PenHolds;
         public int Held(int slot){int n=0;foreach(var f in fish)if(f.At==Berth.Held && f.Seat==slot)n++;return n;}
         public MarketFish HeldKind(int slot){foreach(var f in fish)if(f.At==Berth.Held && f.Seat==slot)return f.Kind;return 0;}
         /// <summary>Size and freshness of a caught fish, for the screens.</summary>
@@ -157,15 +162,16 @@ namespace Minnow
             for(int i=0;i<6;i++)
             {
                 var s=watch.Crew[i];
+                if(s.Id!=ids[i])PutBack(i);          // Someone else has this slot now.
+                ids[i]=s.Id;
                 if(s.Id!=0)
                 {
                     Overboard|=Danger.Wet(s.Mode);
                     if(s.Mode==Mode.Deck)feet[i]=s.Pos;
-                    if(inputs[i].Seq!=0)keys[i]=inputs[i].Keys;
                 }
-                else keys[i]=0;
                 if(s.Id==0 || !watch.FreeForLine(i)){PutBack(i);continue;} // Anyone who leaves, falls or grabs other gear drops their fish in the pen.
-                work|=(keys[i]&Buttons.Reel)!=0 && GillGear.AtRail(s.Pos) && Held(i)==0;
+                // Number 0 means that nothing came from this player for a tenth of a second, see InputWindow. Then the hauler stops.
+                work|=inputs[i].Seq>0 && inputs[i].Has(Buttons.Reel) && GillGear.AtRail(s.Pos) && Held(i)==0;
             }
             V guide=hull.World(GillGear.Guide);
             for(int i=0;i<Count;i++)nodes[i].Y=MathF.Max(floor[i],nodes[i].Y-Sink*Motor.Dt);
@@ -288,23 +294,26 @@ namespace Minnow
                 if(Jammed)Speed=0;
                 Hauled=MathF.Max(Hauled,to);
             }
-            if(Hauled>=Lead+(Count-1)*Pitch){Stage=GillStage.Aboard;Count=0;Hauled=Lead=0;Pull=V.Zero;} // Net, anchors and markers are home.
+            // Net, anchors and markers are home. A fish at the very end that waits for a free place at the rail comes in first.
+            if(Hauled>=Lead+(Count-1)*Pitch && Tally(Berth.Pocket)==0){Stage=GillStage.Aboard;Count=0;Hauled=Lead=0;Turned=false;Pull=V.Zero;}
         }
         void Release(){Stage=GillStage.Fishing;Hauled=Lead=0;Touch=-1;Pull=V.Zero;hunger=0;}
-        /// <summary>The marker that can be hooked now: 0 for the first one, 1 for the second, or -1. Everyone's screen asks the same.</summary>
+        /// <summary>The marker in reach of the hauler: 0 for the first one, 1 for the second, or -1.</summary>
         // first, second: the markers. hull: the boat.
-        public static int Hookable(V first,V second,Frame hull)
+        public static int Beside(V first,V second,Frame hull)
         {
             V guide=hull.World(GillGear.Guide);
             float a=Inlet.Range(first,guide),b=Inlet.Range(second,guide);
-            return Harbor.Speed(hull)>NetGear.HookPace*1.9438f || MathF.Min(a,b)>NetGear.HookNear?-1:a<=b?0:1;
+            return MathF.Min(a,b)>NetGear.HookNear?-1:a<=b?0:1;
         }
+        /// <summary>The marker that can be hooked now, or -1. The boat also has to be slow enough. Everyone's screen asks the same.</summary>
+        public static int Hookable(V first,V second,Frame hull)=>Harbor.Speed(hull)>HookPace?-1:Beside(first,second,hull);
 
         /// <summary>A crew order. id: sender. hull: the boat now. False, and nothing changes, when it does not apply any more.</summary>
         public bool Request(ulong id,GillAct act,Frame hull)
         {
             int slot=watch.Find(id);
-            if(id==0 || slot<0 || !watch.FreeForLine(slot))return false;
+            if(id==0 || slot<0 || ids[slot]!=id || !watch.FreeForLine(slot))return false;
             V at=watch.Crew[slot].Pos,guide=hull.World(GillGear.Guide);
             int held=Held(slot),clock=watch.Fishing.Hold.Clock;
             bool rail=held==0 && GillGear.AtRail(at),chest=Fishery.AtIce(at,watch.Cargo);
@@ -322,7 +331,7 @@ namespace Minnow
                     if(marker<0)return false;
                     if(marker==1)                    // From here on everything is measured from the hooked end.
                     {
-                        Array.Reverse(nodes,0,Count);Array.Reverse(floor,0,Count);
+                        Array.Reverse(nodes,0,Count);Array.Reverse(floor,0,Count);Turned=!Turned;
                         foreach(var f in fish)if(f.At==Berth.Pocket)f.Arc=(Count-1)*Pitch-f.Arc;
                     }
                     Stage=GillStage.Hauling;Hauled=0;Touch=0;
@@ -334,7 +343,7 @@ namespace Minnow
                 case GillAct.Pull:
                     if(held>0 || !GillGear.AtPen(at))return false;
                     var stuck=fish.Where(f=>f.At==Berth.Scoop && day.Tick-f.Tugged>=TugGap).OrderBy(f=>f.Seat).FirstOrDefault(); // The one it pulls at.
-                    if(stuck==null || !stuck.Head && Tally(Berth.Well)>=PenHolds)return false;
+                    if(stuck==null || !stuck.Head && PenFull)return false;
                     stuck.Tugged=day.Tick;
                     if(--stuck.Tugs>0)return true;
                     if(stuck.Head)fish.Remove(stuck); // Over the side.
@@ -356,9 +365,10 @@ namespace Minnow
                     Reserve();return true;
                 case GillAct.Drop:
                     if(held==0)return false;
-                    if(chest && Room(HeldKind(slot))==0)fish.RemoveAll(f=>f.At==Berth.Held && f.Seat==slot); // No box left for them: over the side.
-                    else PutBack(slot);
-                    return true;
+                    PutBack(slot);return true;
+                case GillAct.Toss:
+                    if(held==0 || !chest || !watch.IceOpen || Room(HeldKind(slot))>0)return false;
+                    fish.RemoveAll(f=>f.At==Berth.Held && f.Seat==slot);return true;
                 default:return false;
             }
         }

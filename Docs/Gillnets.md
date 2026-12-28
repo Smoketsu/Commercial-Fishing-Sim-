@@ -15,18 +15,20 @@ A wall of thin mesh that stands on the bottom and fishes by itself. The crew set
 | Steer straight ahead at 3 to 5 knots. The net runs out by itself, 60 m of it, and takes the second anchor along | Wheel | W |
 | After half the net you may drop the second anchor early | At the hauler | E |
 | Leave it. Fish with the rods, or drive around. Both markers stay on the screen with their distance | Anywhere | |
-| Come back beside either marker, slower than 2 knots, and hook it | At the hauler | E |
+| Come back beside either marker, slower than 3 knots, and hook it | At the hauler | E |
 | Haul. The net pulls the boat along itself, so nobody has to steer in calm water | At the hauler | Hold the left mouse button |
 | Pull the fish out of the mesh. Each takes two to four pulls | At the fish pen | E |
 | Take up to four from the pen, open the ice chest and ice them | Pen, then chest | R, then E |
 | Let the marker go again, before any net is in | At the hauler | X |
 
 - **Four fish fit over the pen.** With four still in the mesh the hauler waits for the next one, so one person hauls and another picks. Alone it works too, one after the other.
-- **The pen holds eight.** Then somebody has to ice fish.
+- **The pen holds eight**, together with the fish in everybody's arms, because those come back when someone falls or puts them down. Then somebody has to ice fish.
+- **G puts fish back in the pen** and never loses any. Only at the open ice chest, when no box has room, does it say "Throw back" and throw them over the side.
 - **Pull away with the engine** while the net comes in and it runs out again, until it comes off the hook. Fish that are already aboard stay.
 - **Too fast while setting** and the net holds the boat back. The panel says "Too fast for the net".
 - **A seal** comes to a net with two or more fish that lies alone. You see it swim there for 15 seconds. After 90 seconds it eats the first fish and leaves the head, then one more every 45 seconds. It leaves when the boat comes within 20 m.
-- **The net holds 16 fish.** After that it catches no more.
+- **The net holds 16 fish.** After that it catches no more. Heads that a seal left count too.
+- **While you fish with a rod** the count, the markers and warnings such as the seal stay on the screen.
 - **Two rods** at the left rail are put away while the net is aboard. The other four work.
 
 ## How you know that you caught something
@@ -103,6 +105,7 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `Run` | 3.1 m/s | Fastest the net runs out, 6 knots |
 | `LinePace`, `NetPace` | 1.5, 0.6 m/s | Hauler on the marker's line and on the net. Trial |
 | `MostPull`, `Slow`, `Hang`, `Stretch` | 4000 N, 1500 N, 300 N, 130 N/m | Most it pulls on the boat, where the hauler slows down, a net hanging straight down, and more for each metre it leads away. Trial |
+| `HookPace` | 3 knots | Fastest the boat may pass a marker to hook it, as at the longline |
 | `Sink` | 0.9 m/s | How fast it sinks |
 | `Snag(kind)` | cod 0.05, pollock 0.15 | Chance that a fish which swims through is caught. Cod circle and meet the net again and again. Trial |
 | `Look` | 10 ticks | Time between two looks at where the fish swim |
@@ -117,11 +120,15 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `Pull`, `Speed` | newtons, m/s | Force on the boat at the roller, and the hauler |
 | `Jammed`, `Rushed`, `Seal`, `Overboard`, `Powered` | switches | Hauler waits for a pick, boat too fast, seal there, someone in the water, hauler has power |
 | `Struck`, `Bitten`, `Last` | counters, metres | Fish that swam in, fish a seal took, and where along the net the last of those was |
+| `Turned` | switch | The second marker was hooked, so everything is measured from there. It keeps the two markers' colours right on every screen |
+| `ids` | six players | Who had each crew slot at the last tick. A new player there inherits nothing |
+| `PenFull` | switch | Fish in the pen and in arms fill its eight places |
+| `Beside`, `Hookable` | 0, 1 or -1 | The marker in reach, and the same when the boat is also slow enough |
 | `Boxes`, `Iced(kind)`, `Room(kind)` | counts | Closed boxes, fish iced this trip, and how many more fit |
 | `SwitchedOff` | false | Practice switch for the hauler's power (Delete) |
 | `Fish` | class | One caught fish: `Group` and `Sample` say which, `Lot` is its stock claim, `Kind`, `At` and `Seat` where it is, `Arc` its place in the net, `Tugs` and `Tugged` the pulls, `Head` only a head is left, `Air` and `Ice` the times for freshness |
 
-`Core/GillGuide.cs`: `GillState` is the message to every screen, with the same names as above. `Nodes` are the weights, `Caught` the fish, `InNet` and `Heads` count them, `Held` those in someone's arms, `MostSent` = 80 fish and `MostBytes` = 906 are its limits. `GillGuide.Find` gives the prompt and what E, R, G and X do. `Step` gives the tip and `Inside` the count.
+`Core/GillGuide.cs`: `GillState` is the message to every screen, with the same names as above. `Nodes` are the weights, `Caught` the fish, `InNet` and `Heads` count them, `Held` those in someone's arms, `MostSent` = 80 fish and `MostBytes` = 906 are its limits. `GillGuide.Find` gives the prompt and what E, R, G and X do. `Step` gives the tip and `Inside` the count. `NetFull` counts whole fish and heads, `PenFull` is as above, and `TooFast` means that a marker is in reach but the boat is too fast. `GillAct.Drop` puts fish back in the pen and `GillAct.Toss` throws them away.
 
 `Runtime/SeaTrial.Gill.cs`:
 
@@ -137,7 +144,7 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `gillGrounds`, `gillGroundsOf` | | Charted grounds of cod and pollock, and their region |
 | `idleGill` | | A stowed net to draw in port |
 
-`Runtime/GillView.cs` draws it. `Sight` = -6 m is how deep net and fish are drawn, `Across` and `Down` the diamonds in one piece of net, `hit` the time each marker last dipped, `home` the smoothed length that has come in, `shaken` the last pull at each fish, `swapped` that the second marker was hooked, and `pile` the fish in the pen. `Runtime/StrandMesh.cs` holds the twine mesh, taken out of `NetRigView.cs` so both nets share it.
+`Runtime/GillView.cs` draws it. `Sight` = -6 m is how deep net and fish are drawn, `Across` and `Down` the diamonds in one piece of net, `hit` the time each marker last dipped, `home` the smoothed length that has come in, `shaken` the last pull at each fish, and `pile` the fish in the pen. `Runtime/StrandMesh.cs` holds the twine mesh, taken out of `NetRigView.cs` so both nets share it.
 
 `Core/WellPile.cs`: `new WellPile(true)` is the pen. `Wide` 0.33 and `Long` 0.53 m are its inside half sizes, and `Half(kind)` is half the thickness of each fish.
 
@@ -165,6 +172,7 @@ dotnet run -c Release --project Tools/Checks -- only SoloGill
 - `GillAlone`: one person sets, hauls, picks and ices.
 - `GillRail`: four at the rail stop the hauler, power, pulling away, and letting go.
 - `GillSeal`: seen first, heads left, gone when the boat comes.
+- `GillLoss`: no fish is lost at a shut or suddenly full ice chest, the pen never holds more than eight, a new player inherits nothing, a guest who drops out stops the hauler, and a fish at the very end of the net comes in.
 - `GillWords`: every prompt names a key that works, and every message survives the trip.
 - `GillPurchase`: shop, choice of kit, save and sale.
 - `GillPen`: fish fall into the pen and stay in it.

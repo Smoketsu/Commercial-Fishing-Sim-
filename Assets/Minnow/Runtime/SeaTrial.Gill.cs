@@ -161,14 +161,15 @@ namespace Minnow
         void GillHud(float w,bool summary)
         {
             var s=GillNow;int seat=LineSeat();
-            if(s==null || seat==0 || chartOpen || wheel || latest.Fishing.Busy(Me))return;
+            if(s==null || seat==0 || chartOpen || wheel)return;
+            bool rod=latest.Fishing.Busy(Me); // Fishing with a rod while the net lies. Then only trouble gives a tip, but the counts and markers stay.
             const float width=316;            // Same column width as the voice and caption tiles.
             float x=w-width-18,y=ColumnTop;
             void Row(string text,Color tint,DeckIcon icon){Tile(x,y,width,32,text,tint,icon,16);y+=37;}
             var self=latest.Get(Me);V at=latest.Hull.Origin;
             bool ground=GillRig.Kinds.Any(f=>NearestGill(f,at,out _,out float far) && far<=OnGround(f)); // On a charted ground of a fish it catches.
             bool alarm=s.Overboard || s.Seal || s.Rushed || s.Jammed || s.Stage==GillStage.Hauling && !s.Powered; // Something needs doing at once.
-            if((alarm || !TipHidden) && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && LineHandsFree(self)))
+            if((alarm || !TipHidden && !rod) && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (rod || LineHandsFree(self))))
                 Row(GillGuide.Step(s,seat-1,latest.Pilot==Me,latest.Pilot!=0,latest.Hull,ground),alarm?honey:seaGlass,DeckIcon.Net);
             bool more=fresh>0 && Time.unscaledTime<freshUntil; // Fish have just swum in.
             string inside=GillGuide.Inside(s);

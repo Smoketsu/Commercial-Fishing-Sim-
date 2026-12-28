@@ -45,8 +45,6 @@ namespace Minnow
         int epoch;                            // Trial that was drawn last. A new one snaps into place.
         byte struck,bitten;                   // Counters already shown.
         float home,turn;                      // Smoothed length that has come in, and wheel travel, metres.
-        bool swapped;                         // The second marker was hooked, so the host now counts from there.
-        V first;                              // Node 0 in the last frame, to notice that.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
 
         // ship: the boat it is drawn on. surface: height of the drawn sea at a world point.
@@ -208,13 +206,10 @@ namespace Minnow
             used[0]=used[1]=0;
             bool fresh=epoch!=s.Sea+1;                                        // First frame of this trip.
             float now=Time.time;
-            if(fresh){epoch=s.Sea+1;struck=s.Struck;bitten=s.Bitten;home=s.Hauled;swapped=false;hit[0]=hit[1]=-99;}
+            if(fresh){epoch=s.Sea+1;struck=s.Struck;bitten=s.Bitten;home=s.Hauled;hit[0]=hit[1]=-99;}
             int nodes=s.Nodes.Length;
             bool hauls=s.Stage==GillStage.Hauling,runs=s.Stage==GillStage.Running;
             home=fresh || !hauls || Mathf.Abs(s.Hauled-home)>1.5f?s.Hauled:Mathf.Lerp(home,s.Hauled,1-Mathf.Exp(-12*Time.deltaTime));
-            // Hooking the second marker makes that end the first. The two markers keep their colours.
-            if(nodes>1 && hauls && V.Distance(first,s.Nodes[0])>1 && V.Distance(first,s.Nodes[nodes-1])<1)swapped=!swapped;
-            if(nodes==0)swapped=false;else first=s.Nodes[0];
 
             // Hauler.
             bool moving=hauls && s.Speed>0;
@@ -246,7 +241,7 @@ namespace Minnow
             var upright=Quaternion.Euler(0,hull.eulerAngles.y,0);
             for(int end=0;end<2;end++)                                        // Ends of the net as the host counts them.
             {
-                int m=swapped?1-end:end;                                      // The marker that is there.
+                int m=s.Turned?1-end:end;                                     // The marker that is there. Both keep their colours when the second one is hooked.
                 bool afloat=nodes>0 && (end==0?!hauls:!runs);                   // In the water. The hooked one is aboard, and the last one goes over with the end of the net.
                 float age=now-hit[end];                                       // Seconds since it was last pulled.
                 if(!afloat)

@@ -17,6 +17,7 @@ namespace Minnow
             public Frame Hull;
             public readonly Command[] Keys=new Command[6];
             public int Tick;
+            public int Silent=-1;                            // Crew slot whose commands do not arrive, or -1.
             public Action Script;                            // Runs before every tick when set.
             V speed;                                         // Metres a second.
             float heading,turn;                              // Radians, and radians a second.
@@ -37,7 +38,7 @@ namespace Minnow
                 while(ticks-->0)
                 {
                     Tick++;Script?.Invoke();
-                    for(int i=0;i<6;i++)Keys[i].Seq=Tick;
+                    for(int i=0;i<6;i++)Keys[i].Seq=i==Silent?0:Tick;
                     const float dt=Motor.Dt,mass=6400;
                     var way=Q.CreateFromAxisAngle(V.UnitY,heading);
                     V ahead=V.Transform(V.UnitZ,way),right=V.Transform(V.UnitX,way);
@@ -179,6 +180,60 @@ namespace Minnow
             // The hook is let go before any net is in.
             b=Soaked();b.Do(1,GillAct.Hook);b.Keys[1].Keys=Buttons.Reel;b.Run(50);Check(b.Rig.Hauled>0 && b.Do(1,GillAct.Unhook) && b.Rig.Stage==GillStage.Fishing,"let go");
         }
+        // What must never happen to a catch when two people work at once, one of them drops out, or the chest is shut.
+        static void GillLoss()
+        {
+            var b=new GillBoat(3);
+            // Puts fish straight into the rig. n: how many. at, seat, arc: as in GillRig.Fish.
+            var all=(System.Collections.Generic.List<GillRig.Fish>)typeof(GillRig).GetField("fish",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(b.Rig);
+            int made=0;                              // Fish made so far, so that each is another one.
+            void Put(int n,Berth at,int seat=0,float arc=0){for(int i=0;i<n;i++,made++)all.Add(new GillRig.Fish{Group=1+made/32,Sample=made%32,Lot=made+1,Kind=MarketFish.Cod,At=at,Seat=at==Berth.Scoop?i:seat,Arc=arc,Tugs=1,Air=0});}
+
+            // A shut chest, or one that filled up after the words were read: putting down keeps the fish. Only throwing back loses them.
+            ref var hold=ref b.W.Fishing.Hold;
+            Put(4,Berth.Held);b.Stand(0,ChestFeet);b.W.IceOpen=false;hold.Slots=GillRig.MaxBoxes;b.Run(1);
+            Check(b.Rig.Room(MarketFish.Cod)==0 && b.Rig.Held(0)==4,"no box left");
+            Check(!b.Do(0,GillAct.Toss) && b.Do(0,GillAct.Drop) && b.Rig.Tally(Berth.Well)==4,"nothing is thrown away at a shut chest");
+            b.Stand(0,GillFeet);b.Do(0,GillAct.Take);b.Stand(0,ChestFeet);b.W.IceOpen=true;
+            Check(b.Do(0,GillAct.Drop) && b.Rig.Tally(Berth.Well)==4,"nor at an open one by putting it down");
+            b.Stand(0,GillFeet);b.Do(0,GillAct.Take);b.Stand(0,ChestFeet);hold.Slots=0;
+            Check(!b.Do(0,GillAct.Toss) && b.Rig.Held(0)==4,"nor while there is room");hold.Slots=GillRig.MaxBoxes;
+            GillGuide.Find(b.W.Crew[0],b.Seen,0,b.Hull,b.W.Cargo,true,out _,out _,out var drop,out _);
+            Check(drop==GillAct.Toss && b.Do(0,drop) && all.Count==0,"thrown back when the words say so");hold.Slots=0;
+
+            // One carries four while another fills the pen again. Whoever then falls in finds a place for the fish.
+            Put(8,Berth.Well);Put(4,Berth.Scoop);b.Stand(0,GillFeet);b.Stand(1,GillFeet);b.Run(1);
+            Check(b.Do(0,GillAct.Take) && !b.Do(1,GillAct.Pull) && b.Rig.PenFull && b.Seen.PenFull,"carried fish keep their place");
+            GillGuide.Find(b.W.Crew[1],b.Seen,1,b.Hull,b.W.Cargo,true,out var use,out _,out _,out _);Check(use==GillAct.None,"and the words agree");
+            b.W.Leave(1);b.Run(1);Check(b.Rig.Tally(Berth.Well)==GillRig.PenHolds && b.Rig.Tally(Berth.Scoop)==4,"the pen never overflows");
+
+            // Another player takes the slot between two ticks.
+            Check(b.W.Join(1)==0,"back again");b.Stand(0,GillFeet);b.Run(1);b.Do(0,GillAct.Take);Check(b.Rig.Held(0)==4,"an armful");
+            b.W.Leave(1);Check(b.W.Join(9)==0,"the same slot");b.Stand(0,GillFeet);
+            Check(!b.Rig.Request(9,GillAct.Drop,b.Hull),"no order with another's fish");b.Run(1);
+            Check(b.Rig.Held(0)==0 && b.Rig.Tally(Berth.Well)==GillRig.PenHolds,"a new player starts with empty arms");
+            all.Clear();b.W.Leave(9);b.W.Join(1);b.Run(1);
+
+            // A guest whose commands stop coming lets go of the hauler.
+            b.Set();b.Script=()=>b.Go(0,0);b.Until(()=>Harbor.Speed(b.Hull)<1,2000,"stopped");b.Stand(1,GillFeet);all.Clear();
+            Check(b.Do(1,GillAct.Hook) && b.Rig.Turned && b.Seen.Turned,"the second marker, and every screen knows it");
+            b.Keys[1].Keys=Buttons.Reel;b.Run(50);float stop=b.Rig.Hauled;Check(stop>0,"hauling");
+            b.Silent=1;b.Run(50);Check(b.Rig.Hauled<=stop && b.Rig.Speed==0,"no news, no hauling");b.Silent=-1;b.Run(5);Check(b.Rig.Speed>0,"and on again");
+
+            // A fish at the very end of the net, while the rail is full.
+            all.Clear();Put(4,Berth.Scoop);Put(1,Berth.Pocket,0,GillRig.Length);
+            b.Until(()=>b.Rig.Jammed,30000,"it waits");b.Run(10);
+            Check(b.Rig.Stage==GillStage.Hauling && b.Rig.Tally(Berth.Pocket)==1,"the net is not home without it");
+            Check(b.Do(1,GillAct.Pull),"a place");b.Until(()=>b.Rig.Stage==GillStage.Aboard,50,"home");
+            Check(b.Rig.Tally(Berth.Scoop)==4 && b.Rig.Tally(Berth.Pocket)==0 && !b.Rig.Turned,"with every fish");
+
+            // Sixteen heads fill the net too, and a marker is hooked at walking pace.
+            b=new GillBoat(1);b.Set();
+            var full=b.Seen;full.Caught.Clear();for(int i=0;i<GillRig.MostFish;i++)full.Caught.Add(new GillState.Fish{Kind=MarketFish.Cod,At=Berth.Pocket,Head=i>3});
+            Check(full.NetFull && full.InNet==4 && GillGuide.Step(full,0,true,true,new Frame(b.Hull.Origin+V.UnitX*90,Q.Identity,V.Zero,V.Zero,V.Zero),true).StartsWith("Net is full"),"heads take up places");
+            Frame Passing(float knots)=>new Frame(b.Rig.Node(0)+new V(3,.8f,0),Q.Identity,V.UnitZ*(knots/1.9438f),V.Zero,V.Zero); // She passes the first marker.
+            Check(full.Hookable(Passing(2.8f))==0 && full.Hookable(Passing(3.2f))<0 && full.TooFast(Passing(3.2f)) && !full.TooFast(Passing(2.8f)),"three knots");
+        }
         // Left alone, a seal eats the catch and leaves heads. It goes when the boat comes.
         static void GillSeal()
         {
@@ -209,7 +264,7 @@ namespace Minnow
                         Check(parts.Count<=2 && parts.All(p=>p.Words.Split(' ').Length<=(p.Keys.Length>0?5:8)),"too long: "+words);
                         Check(!words.Contains("E  ") || use!=GillAct.None || words.Contains("ice chest"),"E does nothing: "+words);
                         Check(!words.Contains("R  ") || take==GillAct.Take,"R does nothing: "+words);
-                        Check(!words.Contains("G  ") || drop==GillAct.Drop,"G does nothing: "+words);
+                        Check(!words.Contains("G  ") || drop==(words.Contains("back")?GillAct.Toss:GillAct.Drop),"G does nothing: "+words);
                         Check(!words.Contains("X  ") || cut==GillAct.Unhook,"X does nothing: "+words);
                     }
                     foreach(bool ground in new[]{true,false})

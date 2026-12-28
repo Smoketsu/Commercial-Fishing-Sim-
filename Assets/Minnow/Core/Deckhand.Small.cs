@@ -43,7 +43,7 @@ namespace Minnow
         {
             if(w.NetRig?.Owner==Id){if(Ready())w.NetRequest(Id,NetOrder.Release,w.NetRig.Revision);return w.NetRig.Owner!=Id;}
             Net?.SetDown(slot);                   // Never HaulAct.Drop: at the open chest that can throw the fish overboard.
-            Gill?.PutBack(slot);                  // Nor GillAct.Drop.
+            Gill?.PutBack(slot);
             if(Squid!=null)
             {
                 int n=JigLine();                  // The line it has in hand, or -1.
@@ -208,7 +208,7 @@ namespace Minnow
                 bool room=Gill.Room(Gill.HeldKind(slot))>0;
                 Doing=room?"Icing fish":"Letting extra fish go";
                 if(!room && w.Fishing.Pending>0 && w.Fishing.Hold.Count==0){Doing="Waiting for the rod fish";return true;} // It gives its pad back if it gets away.
-                if(AtChest(ref cmd) && Ready())Gill.Request(Id,room?GillAct.Ice:GillAct.Drop,hull);
+                if(AtChest(ref cmd) && Ready())Gill.Request(Id,room?GillAct.Ice:GillAct.Toss,hull);
                 return true;
             }
             Doing="Working the net";

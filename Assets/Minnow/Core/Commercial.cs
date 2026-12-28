@@ -37,6 +37,8 @@ namespace Minnow
             (fish==MarketFish.Cod || fish==MarketFish.Halibut) && Owns(Installation.LineKit)?RailKit.Longline:choice;
         // The kits that the shop sells for Tin Minnow's port rail, and what each is once it is fitted.
         static readonly (Installation Item,RailKit Kit)[] rail={(Installation.Net,RailKit.Net),(Installation.LineKit,RailKit.Longline),(Installation.Gillnet,RailKit.Gill)};
+        /// <summary>The kit that an item from the shop puts on the port rail. None for anything else.</summary>
+        public static RailKit KitOf(Installation? item)=>rail.FirstOrDefault(r=>r.Item==item).Kit;
         /// <summary>The kits for the port rail that the company owns, in the order they were bought.</summary>
         public IEnumerable<RailKit> Kits=>purchases.Where(p=>rail.Any(r=>r.Item==p.Item)).Select(p=>rail.First(r=>r.Item==p.Item).Kit);
         // The kit on Tin Minnow's port rail, where only one fits. choice: the captain's pick, used when the company owns it.
