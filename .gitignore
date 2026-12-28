@@ -17,3 +17,6 @@ __pycache__/
 *.user
 *.log
 .DS_Store
+# The key that signs updates never belongs here. See Docs/Updates.md.
+.minnow/
+update-key.xml
