@@ -6,13 +6,13 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // What one screen knows about the net's catch. The net's shape travels separately in NetImage.
-    // Guests are not told how many fish are in the ring until the pocket is alongside.
+    // Netted is a count that every screen shows from the turn round the school on. The kinds and sizes follow once the pocket is alongside.
     public sealed class HaulState
     {
         public struct Loose{public MarketFish Kind;public FishMark Mark;public V Spot;} // A fish lying on deck. Mark: its size and freshness.
         public const int MostLoose=60;                 // Loose fish one message can list. Later ones appear as earlier ones are picked up.
         public const int MostMarks=NetHaul.MostFish+NetHaul.ScoopFish+NetHaul.WellFish+6*NetHaul.ScoopFish; // Fish in every other place at once.
-        public const int MostBytes=44+2*MostMarks+15*MostLoose; // Largest message: 44 bytes, 15 for each loose fish and two for each other. Fits one network packet.
+        public const int MostBytes=45+2*MostMarks+15*MostLoose; // Largest message: 45 bytes, 15 for each loose fish and two for each other. Fits one network packet.
         public int Tick;                    // Host tick when this was written. Zero means nothing received.
         public int Sea;                     // Trial epoch this belongs to. Older than the world means ignore it.
         public HaulPhase Phase;
@@ -24,6 +24,7 @@ namespace Minnow
         public byte Boxes,IcedBig,IcedHerring;
         public byte RoomBig,RoomHerring; // Fish of each kind the boxes still have room for.
         public byte Escaped;                // Fish that got out before the bottom shut.
+        public byte Netted;                 // Fish the net has round it, see NetHaul.Netted.
         public bool Powered,Overboard;
         public short Spare;                 // Ticks until the spare net is ready.
         public readonly byte[] Held=new byte[6];                 // Fish in each crew slot's arms.
@@ -51,7 +52,7 @@ namespace Minnow
                 ScoopHerring=(byte)h.Count(Berth.Scoop,MarketFish.Herring),Lift=(byte)h.Lift,Sway=h.Sway,Boxes=(byte)h.Boxes,IcedBig=(byte)h.Big,IcedHerring=(byte)h.Herring,
                 RoomBig=(byte)h.Room(NetHaul.Large),RoomHerring=(byte)h.Room(MarketFish.Herring),
                 Escaped=(byte)(phase>=HaulPhase.Gathering?Math.Min(255,h.Escaped):0),
-                Powered=h.Powered,Overboard=h.Overboard,Spare=(short)h.Spare};
+                Powered=h.Powered,Overboard=h.Overboard,Spare=(short)h.Spare,Netted=(byte)h.Netted};
             for(int i=0;i<6;i++){s.Held[i]=(byte)h.Held(i);s.HeldKind[i]=h.HeldKind(i);}
             foreach(var f in h.All)if(f.At==Berth.Deck && s.OnDeck.Count<MostLoose)s.OnDeck.Add(new Loose{Kind=f.Kind,Mark=h.Mark(f),Spot=f.Spot});
             void Note(Berth at,int seat=0) // Adds the marks of one place, herring first.
@@ -74,6 +75,7 @@ namespace Minnow
             foreach(var m in marks)w.Write(m.Bits); // The counts above say how many.
             w.Write((byte)OnDeck.Count);
             foreach(var f in OnDeck){w.Write((byte)f.Kind);w.Write(f.Mark.Bits);w.Write(f.Spot.X);w.Write(f.Spot.Y);w.Write(f.Spot.Z);}
+            w.Write(Netted); // Last, so a build from before it reads the rest.
             return buffer.ToArray();
         }
         public static HaulState Read(byte[] data)
@@ -89,6 +91,7 @@ namespace Minnow
             for(;count>0;count--)s.marks.Add(new FishMark(r.ReadUInt16()));
             for(int n=r.ReadByte();n>0;n--)
                 s.OnDeck.Add(new Loose{Kind=(MarketFish)r.ReadByte(),Mark=new FishMark(r.ReadUInt16()),Spot=new V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle())});
+            if(r.BaseStream.Position<data.Length)s.Netted=r.ReadByte(); // Missing from a host of an older build.
             return s;
         }
     }
@@ -204,6 +207,14 @@ namespace Minnow
             string Pay(string job)=>n.Stuck?"Let go, then hold LMB":"LMB  "+job;
             string Wind(string job,string going="net coming in")=>n.Drive==NetDrive.Recovering?"Keep holding, "+going:
                 n.Load>Strain?"Let go until the load drops":n.Stuck?"Let go, then Shift + LMB":"Shift + LMB  "+job;
+        }
+        /// <summary>Whether there are fish in the net, for every screen, or null while there is nothing to tell. s: the catch. metres: net out.</summary>
+        public static string Inside(HaulState s,float metres)
+        {
+            bool open=s.Phase==HaulPhase.Setting; // The ring still has a gap, so fish can swim in or out.
+            if(s.Phase==HaulPhase.Ready || s.Phase==HaulPhase.Spare || open && metres<NetGear.HookNet)return null;
+            if(s.Netted==0)return open?"No fish in the ring yet":s.Phase==HaulPhase.Pocket?null:"No fish in the net"; // An empty pocket is one they have just emptied.
+            return $"Fish in the {(open?"ring":"net")}   {s.Netted} of {NetHaul.MostFish}";
         }
         const float TurnBack=60;           // Metres of net out when the skipper leaves the circle for the marker.
         const float Approach=15;           // Metres from the marker where the hook's limits start to matter.

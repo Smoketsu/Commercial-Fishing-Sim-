@@ -152,6 +152,8 @@ namespace Minnow
             bool known=netNow.Tick!=0 && netNow.Epoch==latest.Epoch && !NetStale;
             if(known && (!TipHidden || s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare) && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (AtNetControl || LineHandsFree(self))))Row(HaulGuide.Step(s,Sight(s)),
                 s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass,DeckIcon.Net);
+            string inside=known?HaulGuide.Inside(s,netNow.Length):null; // Whether there are fish in the net.
+            if(inside!=null)Row(inside,s.Netted==0?honey:seaGlass,DeckIcon.Fish);
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
             if(summary && s.IcedBig+s.IcedHerring>0) // A count, only while Tab is held.
                 Row($"Iced  {s.IcedBig} {MenuWords.Fish(NetHaul.Large).ToLowerInvariant()}  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);

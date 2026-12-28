@@ -12,7 +12,7 @@ namespace Minnow
     {
         public const float Capacity=110, Pitch=3, Drop=5;
         // What it takes to hook the marker of a net that catches fish. The tips on screen name the same numbers.
-        public const float HookNear=9;            // Farthest the marker may be from the roller, metres.
+        public const float HookNear=14;           // Farthest the marker may be from the roller, metres.
         public const float HookPace=3.09f;        // Fastest the boat may pass it, metres per second. This is 6 knots.
         public const float HookNet=Capacity*.3f;  // Least net that must be out, metres.
         public const float HookSide=2.4f;         // Farthest the marker may be to starboard of the roller, metres. This is the middle of the stern.

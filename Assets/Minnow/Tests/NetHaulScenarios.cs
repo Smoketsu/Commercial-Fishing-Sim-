@@ -26,12 +26,12 @@ namespace Minnow
             readonly Command[] keys=new Command[6];
             float speed,heading;            // Metres per second, radians.
             int tick;
-            public NetBoat(int seed=83,int group=0,StockKind kind=StockKind.Herring) // group: school to ring, or 0 for the first one of its kind.
+            public NetBoat(int seed=83,int group=0,StockKind kind=StockKind.Herring,float beside=19) // group: school to ring, or 0 for the first one of its kind. beside: metres from the boat to its middle.
             {
                 W.Join(1);W.Join(2);Check(W.FitNet(true,true),"net fits");W.EnableGrounds(seed);
                 var school=W.Grounds.Groups.First(g=>g.Species==kind && (group==0 || g.Id==group));
                 if(kind==SalmonRun.Kind)NextRest(W.Grounds,school); // They swim too fast to set round, so the crew waits.
-                Hull=new Frame(school.Center+new V(19,.8f,0),Quaternion.Identity,V.Zero,V.Zero,school.Center);
+                Hull=new Frame(school.Center+new V(beside,.8f,0),Quaternion.Identity,V.Zero,V.Zero,school.Center);
                 Kit=new NetHaul(W);
                 W.Crew[0].Board(Deck.Pilot);W.Act(0,ActionKey.Use,Hull);Stand(1,NetDrill.Feet);
             }
@@ -197,7 +197,7 @@ namespace Minnow
             {n.Drive=drive;n.Stuck=stuck;n.Steered=steered;n.Held=held;n.HeldKind=MarketFish.Herring;return n;}
             var steer=new NetSight{Job=NetJob.Skipper,Steered=true,Manned=true,Metres=70,Range=8,Pace=2}; // At the wheel, close enough and slow enough to hook.
             Says("Hold still beside the marker",HaulPhase.Setting,steer);
-            steer.Range=12;Says("Closer to the marker: 12 of 9 m",HaulPhase.Setting,steer);
+            steer.Range=15;Says("Closer to the marker: 15 of 14 m",HaulPhase.Setting,steer);
             steer.Inside=true;Says("Keep the marker on your left",HaulPhase.Setting,steer);
             steer.Pace=4;Says("Slow down: 7.8 of 6 kn",HaulPhase.Setting,steer);
             Says("Reset the winch, left rear corner",HaulPhase.Setting,With(free,NetDrive.Stopped));
@@ -298,16 +298,55 @@ namespace Minnow
             }
             float start=Away(),far=0; // Distance when hooked, and the farthest it gets in the next half second.
             for(int i=0;i<25;i++){Run(1);far=MathF.Max(far,Away());}
-            float held=Away(); // Distance when the emergency stop is pressed.
-            Check(b.Order(NetOrder.Stop),"stop");Run(100);
-            float still=Away(); // Distance after two seconds stopped.
+            V held=b.Rig.Top(0); // Where the marker is when the emergency stop is pressed. The boat may still coast toward it.
+            Check(b.Order(NetOrder.Stop),"stop");Run(300);
+            float still=V.Distance(held,b.Rig.Top(0)); // How far it has moved after six seconds stopped, metres.
             Check(b.Order(NetOrder.ResetStop),"reset stop");Run(400);
             Check(far<=start,$"the marker never drifts away, {start:F1} to {far:F1}");
-            Check(still>held-2,$"the stop holds the marker, which only coasts, {held:F1} to {still:F1}"); // Drawn in, it would come 4 m.
+            Check(still<2,$"the stop holds the marker, which only coasts, {still:F1} m"); // Drawn in, it would come more than 5 m.
             Check(jump<.25f,"the marker comes in smoothly, "+jump);
             Check(low<.25f,"so does the bottom line, "+low);
             b.Haul();b.Same(0);
             Check(b.Kit.Count(Berth.Pocket)>=8,"a rough set still pays, "+b.Kit.Count(Berth.Pocket));
+        }
+
+        // Every screen shows how many fish the net has round it, from the turn until the pocket is empty.
+        static void NetFishCount()
+        {
+            var b=new NetBoat();
+            HaulState Seen()=>HaulState.Read(HaulState.From(b.Kit,1,0).Write()); // What a guest gets.
+            string Words()=>HaulGuide.Inside(Seen(),b.Rig.Length);
+            Check(Words()==null,"nothing to count before the net is out");
+            Check(b.Order(NetOrder.Claim),"take winch");b.Pull=true;
+            b.Until(()=>b.Rig.Length>NetGear.HookNet-3,3000,"net going out");
+            Check(Words()==null && b.Kit.Netted==0,"no count while the net is too short to close");
+            b.Until(()=>b.Rig.MarkerReady,5000,"back to the marker");
+            int open=Seen().Netted; // Fish counted just before the hook.
+            Check(open>=8 && Words()==$"Fish in the ring   {open} of 12","counted while the ring is open: "+Words());
+            b.Pull=false;Check(b.Order(NetOrder.Hook),"hook");b.Step();
+            Check(Math.Abs(Seen().Netted-open)<=1 && Words().StartsWith("Fish in the net"),$"the hook keeps the fish that were counted, {open} then {Seen().Netted}");
+            b.Haul();
+            Check(Seen().Netted==b.Kit.Count(Berth.Pocket) && Seen().Netted==Seen().Pocket,"the pocket holds what the count says");
+            byte[] old=HaulState.From(b.Kit,1,0).Write();Array.Resize(ref old,old.Length-1); // As a build without the count sends it.
+            Check(HaulState.Read(old).Netted==0,"a message without the count still reads");
+            foreach(var phase in new[]{HaulPhase.Pursing,HaulPhase.Gathering})
+                Check(HaulGuide.Inside(new HaulState{Phase=phase},70)=="No fish in the net","an empty net says so");
+            Check(HaulGuide.Inside(new HaulState{Phase=HaulPhase.Setting},70)=="No fish in the ring yet" &&
+                HaulGuide.Inside(new HaulState{Phase=HaulPhase.Pocket},9)==null,"an open ring, and an emptied pocket");
+        }
+
+        // The school gathers in the middle of the net, so a turn begun much too close or too far still closes round it.
+        static void NetForgivingTurn()
+        {
+            foreach(float beside in new[]{8f,32f})
+            {
+                int least=99; // Fewest fish of six sets.
+                for(int seed=1;seed<=6;seed++)
+                {
+                    var b=new NetBoat(seed,beside:beside);b.Ring();b.Step();least=Math.Min(least,b.Kit.Netted);
+                }
+                Check(least>=8,$"a turn begun {beside} m from the fish holds {least}");
+            }
         }
 
         // Waiting before closing the bottom costs fish, and none of them leave the stock.

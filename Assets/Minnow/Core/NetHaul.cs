@@ -27,6 +27,8 @@ namespace Minnow
         public const float Mass=150;      // Dry kit weight in kilograms: winch, davit, well and net.
         const float Grace=10;             // Seconds after the ring closes before the first fish starts to dive.
         const float Rope=.8f;             // Length the scoop swings on, metres.
+        const float HerdPace=.5f;         // Speed at which the netting drives a school toward the middle of the ring, metres per second.
+        const float HerdReach=20;         // Farthest a school's middle may be from the middle of the ring to be driven, metres. The whole net makes a ring of 17.5 m.
 
         public sealed class Fish
         {
@@ -72,6 +74,11 @@ namespace Minnow
         public int Herring {get;private set;}  // Herring iced this trip.
         public int Escaped {get;private set;}  // Fish that dived out of the last ring.
         public int InRing=>ring.Count;
+        // Fish the net has round it, at most the MostFish it can hold. While the ring is open: those it would hold if the marker were hooked now.
+        public int Netted=>Math.Min(MostFish,gear.Pinned?ring.Count+Count(Berth.Pocket):round);
+        int round;                          // Fish inside the open ring at the last count, see Step.
+        // The net is long enough to close, so the count means something and the fish shy from it.
+        bool Rounding=>Phase==HaulPhase.Setting && gear.Length>=gear.Shortest;
         public bool Overboard {get;private set;}
         public bool SwitchedOff;            // Practice switch that cuts the winch's power.
         // The winch runs off the engine: an overheated or half-flooded engine cannot drive it.
@@ -141,10 +148,19 @@ namespace Minnow
                 return;
             }
             Spare=0;
-            if(gear.Count==0 || !gear.Pinned){closed=0;ring.Clear();}
+            if(gear.Count==0 || !gear.Pinned)
+            {
+                closed=0;ring.Clear();
+                if(!Rounding)round=0;
+                else
+                {
+                    Herd();
+                    if(day.Tick%10==0){Encircle();round=ring.Count;ring.Clear();} // Five times a second is enough for a count.
+                }
+            }
             else if(gear.Purse<1)
             {
-                if(closed==0)Encircle();
+                if(closed==0){closed=Motor.Dt;Escaped=0;Encircle();}
                 Escape();
             }
             else if(closed>0){Catch();closed=0;ring.Clear();}
@@ -152,14 +168,35 @@ namespace Minnow
             SwingScoop(hull);
         }
 
-        // Which fish the closed ring holds: inside the floats seen from above, and above the weights.
+        // Only these swim high enough for the net. Other kinds stay on the bottom, and pollock dive out under it.
+        static bool Ringable(MarketFish kind)=>kind==MarketFish.Mackerel || kind==MarketFish.Herring || kind==MarketFish.Salmon;
+        // Fish shy from netting, so a school that the net goes round gathers in the middle. A turn that is too wide, too tight or
+        // off to one side then still closes round them.
+        void Herd()
+        {
+            V middle=V.Zero;                // Middle of the floats, on flat water.
+            for(int i=0;i<gear.Count;i++)middle+=gear.Top(i)/gear.Count;
+            middle.Y=0;
+            for(int g=1;g<day.Groups.Length;g++)
+            {
+                var school=day.Groups[g];
+                V way=middle-school.Center;way.Y=0; // From the school to that middle.
+                float far=way.Length();     // The same, metres.
+                if(far>HerdReach || !Ringable((MarketFish)(byte)school.Species))continue;
+                Pen(day,g);                 // Salmon have their own way of moving, so they only wait.
+                if(school.Species==(StockKind)(byte)MarketFish.Salmon || far<1)continue;
+                V next=school.Center+way*(HerdPace*Motor.Dt/far); // Where it is a tick later.
+                if(Soundings.Suitable(next,school.Radius*1.5f))school.Center=next;
+            }
+        }
+        // Which fish the ring holds: inside the floats seen from above, and above the weights. An open ring is closed with a straight line.
         void Encircle()
         {
-            closed=Motor.Dt;Escaped=0;ring.Clear();
+            ring.Clear();
             for(int g=1;g<day.Groups.Length;g++)
             {
                 var kind=(MarketFish)(byte)day.Groups[g].Species; // Both enums number these fish alike.
-                if(kind!=MarketFish.Mackerel && kind!=MarketFish.Herring && kind!=MarketFish.Salmon)continue; // Other kinds stay on the bottom, and pollock dive out under the net.
+                if(!Ringable(kind))continue;
                 int n=day.Query(g,day.Tick,scan,out _); // n: free fish in this school.
                 for(int i=0;i<n;i++)
                 {
