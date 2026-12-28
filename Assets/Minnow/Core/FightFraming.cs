@@ -24,16 +24,22 @@ namespace Minnow
             return Q.CreateFromYawPitchRoll(RodMotion.Give(tug)*Beside(angle)*Math.Clamp(.15f*angle,-3*Rad,3*Rad),1.6f*tug*Rad,0);
         }
 
+        // Angles to a point seen from the eye, degrees: to the right, and down.
+        static (float right,float down) Angles(V p)=>(Atan2(p.X,p.Z)/Rad,Atan2(-p.Y,Sqrt(p.X*p.X+p.Z*p.Z))/Rad);
+        // Share of the zoom and turn for a target there, 0 to 1: none far to the side, almost straight down or behind.
+        static float Share(V p)
+        {
+            var (right,down)=Angles(p);
+            return p.Z>.01f ? (1-RodMotion.Ramp((Abs(right)-30)/32))*(1-RodMotion.Ramp((Abs(down)-68)/18)):0;
+        }
         // The surface disturbance is visible through a dive. Aim partway down
         // the leader, avoiding a hard lock on the moving mouth under a wave.
-        public void Step(V localTarget,bool active,float dt)
+        // localTarget: the target from the eye, metres. levelTarget: the same for an eye that looks the same way but level. For a player who
+        // looks down, a fish under or just behind their feet counts as ahead in the first, never in the second. The smaller share of the two counts.
+        public void Step(V localTarget,V levelTarget,bool active,float dt)
         {
-            float horizontal=Atan2(localTarget.X,localTarget.Z)/Rad;
-            float vertical=Atan2(-localTarget.Y,Sqrt(localTarget.X*localTarget.X+
-                localTarget.Z*localTarget.Z))/Rad;
-            float weight=active && localTarget.Z>.01f ?
-                (1-RodMotion.Ramp((Abs(horizontal)-30)/32))*
-                (1-RodMotion.Ramp((Abs(vertical)-68)/18)):0;
+            var (horizontal,vertical)=Angles(localTarget);
+            float weight=active ? Min(Share(localTarget),Share(levelTarget)):0;
             dt=Math.Clamp(dt,0,.1f);
             float Approach(float current,float desired,float speed)
             {

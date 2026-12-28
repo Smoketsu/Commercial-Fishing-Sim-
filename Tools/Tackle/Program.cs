@@ -186,7 +186,7 @@ for(int i=feeding ? -72:0;i<480;i++)
     if(hybrid)
     {
         var target=Relative(r.Point)+V.UnitY*(r.Depth*.76f);
-        focus.Step(V.Transform(target,Q.Inverse(eye)),r.Phase==RodPhase.Fighting,1/24f);
+        focus.Step(V.Transform(target,Q.Inverse(eye)),V.Transform(target,Q.CreateFromAxisAngle(V.UnitY,-(keys[0].Yaw+90)*PI/180)),r.Phase==RodPhase.Fighting,1/24f);
         eye*=focus.Rotation*FightFraming.Drawn(V.Transform(target,Q.Inverse(eye*focus.Rotation)),view.Tug);
         field=focus.VerticalFov(78);
         FightFraming.Rig(m,field,16f/9,r.Phase==RodPhase.Fighting,V.Transform(Relative(view.Point),Q.Inverse(eye)),out grip,out aim);
