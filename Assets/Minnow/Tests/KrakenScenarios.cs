@@ -27,6 +27,12 @@ namespace Minnow
         {
             for(int t=0;t<ticks;t++)w.Tick(inputs ?? new Command[6],f,f,sea);
         }
+        // The hull where the kraken has it now, as Vessel.Carry makes it.
+        static Frame OnPath(Kraken k)
+        {
+            var (place,turn)=k.Path(k.Aloft);
+            return new Frame(place,turn,k.Speed(k.Aloft),V.Zero,place);
+        }
         static void KrakenPlaces()=>OnHeron(()=>
         {
             var deck=Walk(Deck.Landing,false);
@@ -161,7 +167,7 @@ namespace Minnow
             for(int t=0;t<Kraken.Warning+Kraken.Hold+Kraken.Lift+Kraken.Flight+1+Kraken.Calm;t++)
             {
                 var next=f;                                    // The hull after this tick. It follows the path, as Vessel.Carry makes it.
-                if(w.Kraken.Carries){var (place,turn)=w.Kraken.Path(w.Kraken.Aloft);next=new Frame(place,turn,w.Kraken.Speed(w.Kraken.Aloft),V.Zero,place);}
+                if(w.Kraken.Carries)next=OnPath(w.Kraken);
                 else if(f.Velocity!=V.Zero)next=Hull(f.Origin); // Down again, and still.
                 w.Tick(new Command[6],f,next,sea);f=next;
                 flew|=w.Crew[0].Mode==Mode.Air;swam|=flew && w.Crew[0].Mode==Mode.Swim;
@@ -242,6 +248,29 @@ namespace Minnow
                 Lie(w,f,1);
                 Check(w.Kraken.Stage==KrakenStage.Leaving,(tow?"On the line":"Dug in")+", and it is "+w.Kraken.Stage);
             }
+            // She only rests on a shoal, and it lifts her in the tick before the launch would begin to tie on. The launch goes home.
+            w=Grabbed(1,out f);Lie(w,f,Kraken.Warning);
+            V shoal=f.Origin;w.Bed=p=>Inlet.Range(p,shoal)<30?1:open; // One metre of water within 30 m of her.
+            Lie(w,f,300);
+            Check(w.Stuck==250 && !w.Held && w.Kraken.Stage==KrakenStage.Grip,"She doesn't rest on the shoal");
+            Check(w.Safety(1,SafetyAction.CallTow,w.Crew[0].Revision,f),"No launch comes");
+            bool near=false;                                   // The launch ties on in the second tick from now, if she still lies there.
+            for(int t=0;t<6000 && !near;t++)
+            {
+                w.Kraken.Left=100;Lie(w,f,1);                  // It holds her as long as the launch needs.
+                var ahead=w.Tug;                               // A copy that runs two ticks ahead.
+                ahead.Step(f,false,w.Bottom);near=ahead.Stage==TowStage.Backing;
+                ahead.Step(f,false,w.Bottom);near&=ahead.Stage==TowStage.Tying;
+            }
+            w.Kraken.Left=1;Lie(w,f,1);
+            Check(near && w.Kraken.Stage==KrakenStage.Lift && w.Tug.Stage==TowStage.Backing && w.Stuck>0,"The launch is "+w.Tug.Stage+", the kraken "+w.Kraken.Stage);
+            for(int t=0;t<Kraken.Lift+Kraken.Flight+500;t++)
+            {
+                var next=w.Kraken.Carries?OnPath(w.Kraken):Hull(f.Origin);
+                w.Tick(new Command[6],f,next,sea);f=next;
+                Check(w.Tug.Stage is TowStage.Leaving or TowStage.None && w.Tug.Pull(f)==V.Zero && !w.Held,"The launch is "+w.Tug.Stage+" after "+t+" ticks");
+            }
+            Check(w.Kraken.Stage==KrakenStage.Over && Inlet.Range(f.Origin,shoal)>400,"Not thrown");
         });
         // The junk hook and the lure don't stay in the sea when she is lifted. Junk that is aboard stays.
         static void KrakenLines()=>OnHeron(()=>

@@ -35,7 +35,7 @@ It is refused on the other boats, while she is aground, tied up, towed, leaking 
 Five things that are easy to miss:
 
 - **She can't sink while it holds her, nor in the 90 quiet seconds after it.** The water stops rising at half of what sinks her, and all of it runs out when she is lifted. The seams open again on landing. Without the limit she would go down before the throw, or 35 seconds after the landing, just before those who were thrown are back to patch her. When the quiet time is over she has another 22 seconds.
-- **Where no deep water is in reach it lets her go.** She may drift somewhere shallow in the warning. The arms then slide off when the time is up, and she isn't thrown. Dug hard into the bottom or on the launch's line, she isn't grabbed at all, or it lets go at once.
+- **Where no deep water is in reach it lets her go.** She may drift somewhere shallow in the warning. The arms then slide off when the time is up, and she isn't thrown. Dug hard into the bottom or on the launch's line, she isn't grabbed at all, or it lets go at once. A launch that is still on its way when she is lifted goes home.
 - **A squall can't hit her in the air.** The throw may still carry her through one. Its wave then passes below her and doesn't come back.
 - **The new net is free** and on the drum at once. Charging for it can wait until the kraken comes in contracts.
 - **The dents are only drawn.** They never slow her down, and they are gone after the trip.
