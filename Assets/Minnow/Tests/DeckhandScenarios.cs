@@ -236,7 +236,7 @@ namespace Minnow
         {
             var b=new HandBoat();b.Hand.Target=MarketFish.Shrimp;var trawl=b.W.Ship.Trawl;var plant=b.W.Ship.Plant;
             int first=Array.FindIndex(b.W.Grounds.Groups,g=>g.Species==ShrimpGround.Kind);
-            for(int patch=first;patch<b.W.Grounds.Groups.Length && b.W.Ship.Booked<7 && b.Tick<48000;patch++)
+            for(int patch=first;patch<first+ShrimpGround.All.Length && b.W.Ship.Booked<7 && b.Tick<48000;patch++)
             {
                 var mud=b.W.Grounds.Groups[patch].Center;V at=mud-V.UnitZ*70;float speed=0;
                 if(patch==first)                 // Too fast for the winch: the deckhand says so and waits.
@@ -257,6 +257,29 @@ namespace Minnow
                 b.Run(60);b.W.Ship.Stow(null);Console.WriteLine($"      {b.W.Ship.Booked} boxes after {b.Tick/3000f:F1} min");
             }
             Check(b.W.Ship.Booked>=7,"shrimp boxes "+b.W.Ship.Booked+": "+b.Log.Tail);
+        });
+        // Scallops: the captain tows slowly over two beds, stops the engine when a boulder holds the dredge, and stops for the haul. The deckhand does the rest.
+        static void SoloScallop()=>OnBed(RegionId.BellBank,()=>
+        {
+            var b=new HandBoat();b.Hand.Target=MarketFish.Scallop;var trawl=b.W.Ship.Trawl;var plant=b.W.Ship.Plant;
+            for(int tow=0;tow<9 && b.W.Ship.Booked<7 && b.Tick<60000;tow++)
+            {
+                var bed=ScallopGround.All[tow/3].Point;V at=bed+new V(tow%3*8-8,0,-52);
+                b.Hull=HandBoat.Still(at);b.Until(()=>trawl.Dredging && plant.NetPhase==2,9000,"dredge in the water");
+                while(at.Z<bed.Z+55)
+                {
+                    b.W.Throttle=trawl.Fast?0:.4f;float speed=trawl.Fast?0:1.2f;
+                    if(trawl.Fast && plant.Crew[1].Active)Check(plant.NetPhase==2,"it hauls while the boulder holds it");
+                    at.Z+=speed*Motor.Dt;b.Hull=Hull(at,speed);b.Run();
+                }
+                Check(trawl.Keep>=3,"scallops from the tow, "+trawl.Keep);
+                b.W.Throttle=0;b.Hull=Hull(at);
+                b.Until(()=>plant.NetPhase==0 && !trawl.Landed && trawl.Loose.Count==0 && plant.Raw+plant.Sorted+plant.Cut+plant.Waiting==0 && !trawl.Shuck.Busy
+                    && !Array.Exists(plant.Crew,h=>h.Box) && !Array.Exists(plant.Shut,x=>!x),20000,"catch stowed");
+                b.Run(60);b.W.Ship.Stow(null);
+            }
+            Console.WriteLine($"      {b.W.Ship.Booked} boxes after {b.Tick/3000f:F1} min");
+            Check(b.W.Ship.Booked>=7,"scallop boxes "+b.W.Ship.Booked+": "+b.Log.Tail);
         });
         static void SoloCrab()=>OnNorthbound(()=>
         {

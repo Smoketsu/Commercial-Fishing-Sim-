@@ -147,6 +147,12 @@ namespace Minnow
             note=$"one landing of {t.Ship.Booked} boxes took {used/3000f:F1} min, walking not counted";
             return used<=ticks?Money(MarketFish.Shrimp,t.Ship.Booked*4):0;
         }
+        static int ScallopDay(int ticks,int seed,out string note)
+        {
+            var t=Dredging(seed);int sold=LandScallops(t,2,null),used=t.W.Fishing.Hold.Clock; // Two beds are one load. sold: scallops.
+            note=$"one landing of {t.Ship.Booked} boxes took {used/3000f:F1} min, walking not counted";
+            return used<=ticks?Money(MarketFish.Scallop,sold):0;
+        }
         // Two hauls of bait on the way out, then one player on a pole and one on the bait, from school to school. Boxes are stowed before moving on.
         // The sale counts the fish in each box, because the last box of a school is often part full, and only boxes stowed in time.
         static int PoleDay(int ticks,int seed,out string note)
@@ -193,7 +199,7 @@ namespace Minnow
                                 "Rods"=>RodDay(left,kind,seed*83,out note),"Net"=>NetDay(left,kind,seed*83,out note),
                                 "Longline kit"=>LineDay(left,s.Point,seed*83,out note),"Northbound crab pots"=>CrabDay(left,s.Point,seed*83,out note),
                                 "Jig lines at night"=>SquidDay(left,seed*83,out note),"Tuna rods and harpoon"=>TunaDay(left,seed*83,out note),
-                                "Blue Heron shrimp net"=>ShrimpDay(left,seed*83,out note),"Blue Heron poles"=>PoleDay(left,seed*83,out note),_=>RingDay(left,kind,fish,seed*83,out note)
+                                "Blue Heron shrimp net"=>ShrimpDay(left,seed*83,out note),"Blue Heron dredge"=>ScallopDay(left,seed*83,out note),"Blue Heron poles"=>PoleDay(left,seed*83,out note),_=>RingDay(left,kind,fish,seed*83,out note)
                             };
                         }
                         catch(Exception e){note="FAILED "+e.Message;got=0;}

@@ -25,6 +25,9 @@ namespace Minnow
         int heardLost;                    // Spilled crate count already heard.
         int heardFalling;                 // Fish dropping through the hatch in the last frame.
         bool heardOpen;                   // The cod end was open in the last frame.
+        bool heardFast,heardBroke;        // A boulder held the dredge, and its weak link had parted, in the last frame.
+        int heardOver;                    // Pieces of rubble going over the side in the last frame.
+        int heardShells;                  // Work left on the shucking table in the last frame: 3 for a shut shell, 2 for a cut one, 1 for an open one.
         int heardStrays;                  // Crabs and fish on the sorting table in the last frame.
         int heardThrows,heardLanded,heardShaken,heardBites; // Scoops of bait thrown, fish swung aboard, fish that got off and hooks with a fish on, for all poles together.
         bool heardNip;                    // This player's hand was pinched in the last frame.
@@ -196,11 +199,11 @@ namespace Minnow
             float y=ColumnTop;
             void Row(string text,bool alarm)=>ShipRow(ref y,text,alarm);
             string gear=stale?"Link lost":ShipGuide.Net(shipSeen);
-            Row("NET   "+gear,stale || shipSeen.Escaped || Plant.NetTime>0 && (!Plant.Power || Mathf.Abs(Plant.Knots)>=3.5f));
+            Row((Plant.Trawl.Dredging?"DREDGE   ":"NET   ")+gear,stale || Plant.Trawl.Fast || Plant.Trawl.Broke || shipSeen.Escaped || Plant.NetTime>0 && (!Plant.Power || Mathf.Abs(Plant.Knots)>=3.5f));
             var trawl=Plant.Trawl;
             if(Plant.NetPhase!=1 && Plant.NetPhase!=3 && !shipSeen.Full && !trawl.Landed)
                 Row(shipSeen.InRing>0 && !trawl.On?$"{shipSeen.InRing} fish beside the port rail":shipSeen.SchoolRange>0?
-                    (trawl.Shrimping?"Shrimp":Plant.Poles!=null?"Bait fish":"School")+$"   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":trawl.Shrimping?"No shrimp here":"No school in net range",false);
+                    (trawl.Shrimping?"Shrimp":trawl.Dredging?"Scallops":Plant.Poles!=null?"Bait fish":"School")+$"   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":trawl.Shrimping?"No shrimp here":trawl.Dredging?"No scallops left":"No school in net range",false);
             if(Plant.Poles is PoleRig poles)
             {
                 Row("POLES   "+poles.Line(Plant),poles.Dry>250 && !Plant.Power);
@@ -208,9 +211,11 @@ namespace Minnow
                 if(poles.Bait<=4 && poles.School==0 && shipSeen.SchoolRange==0)
                     Row($"Bait   {spot.Name}   {Inlet.Range(here,spot.Point):F0} m   {Soundings.Bearing(spot.Point-here):000}°",false);
             }
-            if(trawl.Loose.Count>0)Row(trawl.Loose.Count+(trawl.Shrimping?" scoops":" fish")+" loose on deck",false);
+            int rocks=trawl.Loose.Count(f=>f.Kind==Rubble.Kind); // Rubble that still has to go over the side.
+            if(rocks>0)Row($"{trawl.Loose.Count-rocks} scallops, {rocks} rocks on deck",false);
+            else if(trawl.Loose.Count>0)Row(trawl.Loose.Count+(trawl.Dredging?" scallops":trawl.Shrimping?" scoops":" fish")+" loose on deck",false);
             if(Plant.Raw+Plant.Sorted+Plant.Cut>0)
-                Row($"Sort {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
+                Row($"{(trawl.Shuck.Busy?"Shuck":"Sort")} {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
             Row($"Hold {shipSeen.Booked}/{HeronShip.MaxBoxes}    Chute {ShipGuide.Chute(Plant)}",Plant.Fault!=0 || Plant.Damage);
             int open=shipSeen.Aboard-shipSeen.Booked; // Crates the buyer would not count.
             if(open>0 && board!=null && board.Tied)Row($"{open} not latched   Will not sell",true);
@@ -258,14 +263,25 @@ namespace Minnow
             else if(w.Revision>heardRevision)Spot("Latch",self.Pos+V.UnitY,.3f);
             heardLost=w.LostToDeck;heardRevision=w.Revision;
             int falling=0; // Fish dropping through the hatch now.
-            foreach(var f in w.Trawl.Loose)if(f.Fall>0)falling++;
+            int over=0;    // Rubble going over the side now.
+            foreach(var f in w.Trawl.Loose)if(f.Fall>0){if(f.Kind==Rubble.Kind)over++;else falling++;}
             if(first){}
-            else if(w.Trawl.Open && !heardOpen)Spot("Fish1",new V(HeronTrawl.Knot.X,.2f,HeronTrawl.Knot.Y-HeronHull.Mid),1,Bus.Gear,"Fish spill out on deck");
+            else if(w.Trawl.Open && !heardOpen)Spot("Fish1",new V(HeronTrawl.Knot.X,.2f,HeronTrawl.Knot.Y-HeronHull.Mid),1,Bus.Gear,w.Trawl.Dredging?"Rock and shell spill out on deck":"Fish spill out on deck");
             else if(falling>heardFalling)Spot("Fish1",new V(0,0,HeronTrawl.HatchAft-HeronHull.Mid),.35f,Bus.Gear);
+            var stern=new V(0,1,-HeronHull.Mid);       // Where the dredge's wire leaves the boat, deck metres.
+            var shuck=w.Trawl.Shuck;int shells=0;foreach(var s in shuck.Shells)if(s.On)shells+=3-s.Stage;
+            if(!first)
+            {
+                if(w.Trawl.Fast && !heardFast)Spot("Thud",stern,1,Bus.Gear,"The dredge is fast on a boulder");
+                if(w.Trawl.Broke && !heardBroke)Spot("Snap",stern,1,Bus.Gear,"The weak link snaps");
+                if(over>heardOver)Spot("Splash",new V(4,-1.2f,3.5f-HeronHull.Mid),.4f);
+                if(shuck.Busy && shells<heardShells)Spot("Latch",new V(-2.3f,1,5.1f-HeronHull.Mid),.4f);
+            }
+            heardFast=w.Trawl.Fast;heardBroke=w.Trawl.Broke;heardOver=over;heardShells=shuck.Busy?shells:0;
             var table=w.Trawl.Table;int seat=LineSeat()-1;
-            bool nip=seat>=0 && table.Hurt(seat);
+            bool nip=seat>=0 && (table.Hurt(seat) || shuck.Hurt(seat)); // By a crab, or by the knife.
             if(!first && table.Busy && table.Count<heardStrays)Spot("Splash",new V(-4,-1.2f,5.1f-HeronHull.Mid),.35f);
-            if(nip && !heardNip)Spot("Slap1",self.Pos+V.UnitY,.5f,Bus.Gear,"A crab pinches you");
+            if(nip && !heardNip)Spot("Slap1",self.Pos+V.UnitY,.5f,Bus.Gear,shuck.Busy?"The knife slips into your glove":"A crab pinches you");
             heardStrays=table.Busy?table.Count:0;heardNip=nip;
             HearPoles(w.Poles,first);
             heardOpen=w.Trawl.Open;heardFalling=falling;

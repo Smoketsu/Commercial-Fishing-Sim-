@@ -61,6 +61,8 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.JonahCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
             // Six boxes of four at $37.50. Two scripted players, one of them on the bait, bring 18 to 25 fish home from two schools. More poles fill the twelve boxes.
             new CatchPlan{Fish=MarketFish.Skipjack,Gear="Blue Heron poles",Day=900,Buy=Installation.Heron,Heron=true},
+            // Eight boxes of four at $37.50. Fewer than herring, because every shell is opened by hand and the rock has to go back. An estimate.
+            new CatchPlan{Fish=MarketFish.Scallop,Gear="Blue Heron dredge",Day=1200,Buy=Installation.Heron,Heron=true},
         }; // Add new ones at the end. The shuffle of the offers goes by their place here.
     }
 

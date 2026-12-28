@@ -12,7 +12,7 @@ namespace Minnow
     {
         const int enough=4;                       // Fish in the ring worth a haul: one box.
         const int patience=1500;                  // Ticks the ring net waits in the water for more fish, 30 seconds.
-        public MarketFish Target;                 // What the contract asks for, so that it can fit the shrimp net.
+        public MarketFish Target;                 // What the contract asks for, so that it can fit the shrimp net or the dredge.
         int inWater;                              // Ticks the net has lain in the water.
         bool jammed;                              // It locked the chute to free a jam, so it unlocks it again.
 
@@ -77,13 +77,19 @@ namespace Minnow
             Doing="Working the catch";
             if(box){if(Go(ref cmd,Spot(.6f,8.67f)) && p.CanFeed && Ready())w.ShipRequest(Id,++click,Chore.Load,false,hull);return;}
             if(p.NetPhase==2 && Haul(ship)){Winch(ref cmd,ship);return;}
-            if(p.NetPhase==3 && t.On){Doing="Clear of the cod end";Go(ref cmd,Spot(2.6f,3.2f));return;}
-            if(t.Landed && !t.Open){Doing="Untying the cod end";Do(ref cmd,Spot(Minnow.Heron.HeronTrawl.Knot.X,Minnow.Heron.HeronTrawl.Knot.Y),Chore.Untie);return;}
+            if(p.NetPhase==3 && t.On){Doing=t.Dredging?"Clear of the dredge":"Clear of the cod end";Go(ref cmd,Spot(2.6f,3.2f));return;}
+            if(t.Landed && !t.Open){Doing=t.Dredging?"Dumping the dredge":"Untying the cod end";Do(ref cmd,Spot(Minnow.Heron.HeronTrawl.Knot.X,Minnow.Heron.HeronTrawl.Knot.Y),Chore.Untie);return;}
             if(t.Landed || t.Loose.Exists(f=>f.Fall==0)){Toss(ref cmd,t);return;}
             if(t.Table.Busy)
             {
                 Doing="Sorting shrimp";
                 if(Go(ref cmd,Spot(-1.4f,5.17f)))Pick(ref cmd,t.Table,HeronHull.Mid,ShrimpTable.Top,ShrimpTable.Left-.15f);
+                return;
+            }
+            if(t.Shuck.Busy)
+            {
+                Doing="Shucking scallops";
+                if(Go(ref cmd,Spot(-1.4f,5.17f)))Open(ref cmd,t.Shuck);
                 return;
             }
             if(p.Raw>0){Do(ref cmd,Spot(-1.3f,5.17f),Chore.Sort);return;}
@@ -136,6 +142,7 @@ namespace Minnow
         {
             var p=ship.Plant;var t=ship.Trawl;float knots=MathF.Abs(p.Knots);
             // The trawl comes in once the skipper stops, or when it holds all that there is room for.
+            if(t.Dredging)return knots<3 && (t.Broke || !t.Fast && t.Bag>0 && (knots<1 || t.Stuffed || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())));
             if(t.On)return t.Bag>0 && (knots<1 || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())) && knots<3;
             return knots<3 && (inWater>150 && ship.InRing>=enough || inWater>patience);
         }
@@ -143,12 +150,13 @@ namespace Minnow
         {
             var p=ship.Plant;var t=ship.Trawl;var at=Spot(.3f,1.45f); // Beside the winch controls.
             bool fast=MathF.Abs(p.Knots)>=3;     // It does not work the winch at this speed. The winch itself starts at up to 3 knots.
-            if(p.NetPhase==2){Doing=Haul(ship)?"Hauling the net":t.On?"Tow the net, then stop":fast && (ship.InRing>=enough || inWater>patience)?"Slow down to haul the net":"Waiting for fish in the ring";if(Haul(ship))Do(ref cmd,at,Chore.Net);return;}
+            if(p.NetPhase==2){Doing=Haul(ship)?"Hauling the net":t.Fast?"Fast on a boulder. Engine to neutral":t.Dredging?"Tow the dredge slowly, then stop":t.On?"Tow the net, then stop":fast && (ship.InRing>=enough || inWater>patience)?"Slow down to haul the net":"Waiting for fish in the ring";if(Haul(ship))Do(ref cmd,at,Chore.Net);return;}
             if(p.NetPhase!=0){Doing="At the net";return;}
             if(ship.Full){Doing="The hold is full";return;}
             if(p.Poles?.Bait>0 && p.Poles.School>0){Doing="Take a pole and fish";return;}
             if(p.Poles?.Bait==PoleRig.Tank){Doing="The bait tank is full";return;}
-            if(Target==MarketFish.Shrimp && !t.Shrimping && ShrimpGround.Here){Doing="Fitting the shrimp net";Do(ref cmd,at,t.On?Chore.FitShrimp:Chore.FitTrawl,true);return;}
+            bool shrimp=Target==MarketFish.Shrimp && !t.Shrimping && ShrimpGround.Here;
+            if(shrimp || Target==MarketFish.Scallop && !t.Dredging && ScallopGround.Here){Doing=shrimp?"Fitting the shrimp net":"Fitting the dredge";Do(ref cmd,at,t.Next,true);return;}
             bool there=t.On?ship.SchoolRange>0 && ship.SchoolRange<80:ship.InRing>=enough; // Fish are where the net can take them.
             Doing=!there?"Waiting for a school":fast?"Slow down to shoot the net":"Shooting the net";
             if(there && !fast)Do(ref cmd,at,Chore.Net);
@@ -185,10 +193,29 @@ namespace Minnow
             if(k<0)k=Array.FindIndex(table.Strays,c=>c.On && c.Seat<0 && c.Air==0);
             if(k<0)return;
             var s=table.Strays[k];
-            var to=(holding?new F(over,s.At.Y):s.At-SortTable.Way(s.Yaw)*.08f)-new F(Self.Pos.X,Self.Pos.Z+mid); // Where the hand goes.
+            Point(ref cmd,holding?new F(over,s.At.Y):s.At-SortTable.Way(s.Yaw)*.08f,mid,top);
+            if(holding?beat<15:beat%40>=20)cmd.Keys=Buttons.Reel; // Every grab is a new press.
+        }
+
+        // Looks at a place on a table, which puts the hand there. spot: that place. mid, top: as in Pick.
+        void Point(ref Command cmd,F spot,float mid,float top)
+        {
+            var to=spot-new F(Self.Pos.X,Self.Pos.Z+mid); // From the feet to it.
             cmd.Yaw=MathF.Atan2(to.X,to.Y)*57.29578f;
             cmd.Pitch=MathF.Atan2(SortTable.Eye-top-SortTable.Over,to.Length())*57.29578f;
-            if(holding?beat<15:beat%40>=20)cmd.Keys=Buttons.Reel; // Every grab is a new press.
+        }
+        int stage;                                // Of the scallop in its hand in the last tick, -1 without one.
+        // Shucks one scallop after the other: slides the knife to and fro at a safe .6 metres a second, and flicks at 2 to open the shell.
+        void Open(ref Command cmd,ShuckTable table)
+        {
+            int k=table.Held(slot),now=k<0?-1:table.Shells[k].Stage;
+            if(now!=stage){stage=now;beat=0;}
+            beat++;
+            if(k<0)k=Array.FindIndex(table.Shells,s=>s.On && s.Seat<0);
+            if(k<0)return;
+            float along=now<0?0:now==Shell.Slit?beat*.04f:.12f*MathF.Sin(beat*.1f); // Metres from the middle of the shell.
+            Point(ref cmd,table.Shells[k].At+new F(0,along),HeronHull.Mid,ShrimpTable.Top);
+            if(now>=0 || beat%40>=20)cmd.Keys=Buttons.Reel;
         }
 
         // ---- The Northbound ----

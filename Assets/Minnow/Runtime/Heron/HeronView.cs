@@ -210,7 +210,7 @@ namespace Minnow.Heron
                 net.rotation=Quaternion.LookRotation(fore-aft,Vector3.Cross(fore-aft,right-left));
             }
             net.localScale=Vector3.one*(w.NetPhase==1?1-w.NetTime/shoot:w.NetPhase==3?w.NetTime/haul:1);
-            bool raw=w.Raw>0&&!(w.Trawl!=null&&w.Trawl.Table.Busy); // Fish waits on the sorting table. TrawlView draws shrimp there.
+            bool raw=w.Raw>0&&!(w.Trawl!=null&&(w.Trawl.Table.Busy||w.Trawl.Shuck.Busy)); // Fish waits on the sorting table. TrawlView draws shrimp and scallops there.
             Set(parts["shoal"],raw?-2.38f:-2.08f,1.008f,raw?5.17f:w.Sorted>0?6.67f:8.17f);
             Visible("shoal",(w.Trawl==null||w.Trawl.Bench.Count==0||w.Trawl.BenchKind==(MarketFish)(byte)ShrimpGround.Kind)&&(raw||w.Sorted+w.Cut>0&&!(w.Trawl!=null&&w.Trawl.ShrimpNext))); // TrawlView draws the real fish and the shrimp of a box.
             bool stop=w.Locked||w.Damage||w.Fault!=0||!w.Power;

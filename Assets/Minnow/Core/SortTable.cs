@@ -18,6 +18,7 @@ namespace Minnow
     }
 
     // A table where the crew grabs strays with the mouse and flicks them over the side. ShrimpTable and CrabTable say what is on it.
+    // ShuckTable uses the same hands for a knife.
     // The hand is where the player looks, so this needs no messages of its own. Only the host moves anything.
     // Every number marked "trial" is an assumption.
     public abstract class SortTable
@@ -89,7 +90,7 @@ namespace Minnow
             return new F(feet.X+far*MathF.Sin(way),feet.Z+far*MathF.Cos(way));
         }
         // Somebody else takes this crew slot, so its hand starts afresh and lets go.
-        public void Leave(int seat)
+        internal virtual void Leave(int seat)
         {
             nip[seat]=0;hand[seat]=null;speed[seat]=F.Zero;pressed[seat]=false;
             for(int n=0;n<span;n++)trail[seat,n]=null;
@@ -113,15 +114,21 @@ namespace Minnow
             speed[i]=now!=null && from!=null?(now.Value-from.Value)/MathF.Max(span*dt,took):F.Zero;
             old=here?look:null;
             hand[i]=now;
-            int mine=Array.FindIndex(Strays,s=>s.On && s.Seat==i);
-            if(mine>=0)Carry(ref Strays[mine],i,down);
-            else if(down && !pressed[i])
-            {
-                Grab(i,now.Value);
-                if(Array.Exists(Strays,s=>s.On && s.Seat==i))for(int n=0;n<span;n++){trail[i,n]=look;drawn[i,n]=0;} // Reaching for it is no part of a flick.
-            }
+            if(Act(i,down,down && !pressed[i]))for(int n=0;n<span;n++){trail[i,n]=look;drawn[i,n]=0;} // Reaching for it is no part of a flick.
             pressed[i]=input.Has(Buttons.Reel);
         }
+        // What the hand of crew slot i does in this tick. down: the button is held, over the table. fresh: since this tick. True when it has just taken something.
+        protected virtual bool Act(int i,bool down,bool fresh)
+        {
+            int mine=Array.FindIndex(Strays,s=>s.On && s.Seat==i);
+            if(mine>=0){Carry(ref Strays[mine],i,down);return false;}
+            if(!fresh)return false;
+            Grab(i,hand[i].Value);
+            return Array.Exists(Strays,s=>s.On && s.Seat==i);
+        }
+        protected F? HandAt(int seat)=>hand[seat];               // Where that hand is, or null away from the table.
+        protected float HandSpeed(int seat)=>speed[seat].Length(); // How fast it turns, metres a second.
+        protected void Sting(int seat,int ticks)=>nip[seat]=ticks; // That hand hurts for so long.
         // Moves what nobody holds. slope: pull of the roll and pitch along the table, metres a second squared.
         protected void Settle(F slope){for(int k=0;k<Strays.Length;k++)if(Strays[k].On && Strays[k].Seat<0)Slide(ref Strays[k],k,slope);}
         void Grab(int seat,F at)

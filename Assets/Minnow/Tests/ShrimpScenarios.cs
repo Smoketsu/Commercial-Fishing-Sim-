@@ -73,7 +73,7 @@ namespace Minnow
         static void ShrimpTow()=>OnHeron(()=>
         {
             var t=Shrimping();var trawl=t.Ship.Trawl;int first=FirstShrimp(t);
-            Check(t.W.Grounds.Groups.Length-first==ShrimpGround.All.Length && t.Ship.SchoolRange>0,"grounds are stocked and shown");
+            Check(t.W.Grounds.Groups.Count(g=>g!=null && g.Species==ShrimpGround.Kind)==ShrimpGround.All.Length && t.Ship.SchoolRange>0,"grounds are stocked and shown");
             foreach(var g in ShrimpGround.All)
             {
                 for(int a=0;a<360;a+=30)
@@ -90,7 +90,7 @@ namespace Minnow
             TowMud(t,first,_=>.7f);
             Check(trawl.Bag==0 && trawl.Snagged && ShipGuide.Net(Seen(t)).StartsWith("Snagged"),"too slow, stuck in the mud");
             var caught=new List<int>(); // Scoops from each patch.
-            for(int k=first;k<t.W.Grounds.Groups.Length;k++){var day=Shrimping();TowMud(day,k,null);caught.Add(day.Ship.Trawl.Bag);}
+            for(int k=first;k<first+ShrimpGround.All.Length;k++){var day=Shrimping();TowMud(day,k,null);caught.Add(day.Ship.Trawl.Bag);}
             Console.WriteLine("      scoops from one tow of each patch: "+string.Join(", ",caught));
             Check(caught.All(n=>n>=6),"a careful skipper catches on every patch");
             Check(t.W.Grounds.Captured==0,"they still belong to the sea");

@@ -219,6 +219,7 @@ namespace Minnow
             {
                 var s=sea.Groups[i];
                 s.clock=sea.Tick;
+                if(s.Species==ScallopGround.Kind)continue; // They stay where they lie.
                 var next=Position(s,sea.Tick);
                 s.Velocity=(next-s.Center)/Motor.Dt;s.Center=next;
                 bool loud=(Abs(throttle)>.55f||speed>5)&&Inlet.Range(next,boat)<32;
