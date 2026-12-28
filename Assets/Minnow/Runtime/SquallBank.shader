@@ -28,8 +28,8 @@ Shader "Minnow/Squall bank"
             }
 
             // Begin portable weather pass. Inputs are camera and ray in absolute
-            // metres, distance to the first opaque surface, and screen pixel.
-            float4 _Storm; // signed seconds, velocity, power with range fade, flash
+            // metres, and distance to the first opaque surface.
+            float4 _Storm; // signed seconds, velocity, fade with distance, flash
             float4 _Track; // centre XZ, rain radii XZ
             Texture3D<float> _SquallNoise;
             SamplerState sampler_SquallNoise;
@@ -46,33 +46,30 @@ Shader "Minnow/Squall bank"
                 return float2(max(0,max(nearHit.x,max(nearHit.y,nearHit.z))),
                               min(stop,min(farHit.x,min(farHit.y,farHit.z))));
             }
-            // Clip a view ray to the upright oval column that holds all the rain. eye: from the storm's middle, metres.
-            // The rain's samples divide the clipped ray, so the column must have no corners. A box shows each one as a hard edge in the rain.
-            float2 Column(float3 eye,float3 d,float stop)
+            // Clip a view ray to an upright oval column round the storm. eye: from the storm's middle, metres. k: one over its half widths, X and Z.
+            // The samples divide the clipped ray, so the column must have no corners. A box shows each one as a hard edge or as stripes.
+            float2 Column(float3 eye,float3 d,float2 k)
             {
-                float2 k=float2(.64,.31)/_Track.zw;     // One over the column's half widths. The veil below is gone inside it.
                 float2 e=eye.xz*k,v=d.xz*k;             // Eye and ray where the column is a circle of radius 1.
                 float a=max(dot(v,v),1e-9),b=dot(e,v);
                 float q=b*b-a*(dot(e,e)-1);             // Below 0 when the ray misses the column.
                 if(q<=0)return 0;
                 q=sqrt(q);
-                float far=(q-b)/a;
-                // Bend the far end down to 1000 m up for steep rays, or their samples all lie above the rain and leave a hole overhead. Smoothly, so no edge shows.
-                float up=far*max(0,d.y)/1000;           // Height of that end, in kilometres. Below 0 when the storm lies behind, so no pow here.
-                far/=sqrt(1+up*up);
-                return float2(max(0,(-b-q)/a),min(stop,far));
+                return float2(max(0,(-b-q)/a),(q-b)/a);
             }
-            float4 WeatherRay(float3 camera,float3 d,float stop,float2 pixel)
+            float4 WeatherRay(float3 camera,float3 d,float stop)
             {
                 float3 eye=camera-float3(_Track.x,0,_Track.y);
                 float3 inv=(step(0,d)*2-1)/max(abs(d),.00001);
                 float2 r=_Track.zw;
                 float t=_Storm.x;
-                float jitter=frac(52.982*frac(dot(floor(pixel),float2(.06711056,.00583715))));
                 float4 sum=0;
                 // Sample along horizontal chords. Clamping the sample interval
                 // to the top of the rain layer makes vertical bands fan apart.
-                float2 rain=Column(eye,d,stop);
+                float2 rain=Column(eye,d,float2(.64,.31)/r); // The veil below is gone inside it.
+                // Bend the far end down to 1000 m up for steep rays, or their samples all lie above the rain and leave a hole overhead. Smoothly, so no edge shows.
+                float up=rain.y*max(0,d.y)/1000;        // Height of that end, in kilometres. Below 0 when the storm lies behind, so no pow here.
+                rain.y=min(stop,rain.y/sqrt(1+up*up));
                 if(rain.y>rain.x && min(eye.y+d.y*rain.x,eye.y+d.y*rain.y)<94 && max(eye.y+d.y*rain.x,eye.y+d.y*rain.y)>0)
                 {
                     float span=rain.y-rain.x;
@@ -106,12 +103,14 @@ Shader "Minnow/Squall bank"
                     }
                 }
                 float2 cloud=Span(eye,inv,float3(-2*r.x,14,-3.3*r.y),float3(2*r.x,190,3.3*r.y),stop);
+                float2 oval=Column(eye,d,float2(.49,.295)/r); // The cloud thins out inside it, see cover.
+                cloud=float2(max(cloud.x,oval.x),min(cloud.y,oval.y));
                 if(cloud.y>cloud.x && sum.a<.995)
                 {
                     float ds=(cloud.y-cloud.x)/20;
                     [loop] for(int j=0;j<20;j++)
                     {
-                        float3 p=eye+d*(cloud.x+(j+.35+.3*jitter)*ds);
+                        float3 p=eye+d*(cloud.x+(j+.5)*ds);
                         float3 q=(p+float3(-.28*t*_Storm.y,0,.44*t))*float3(.017,.034,.013);
                         float broad=Field(q);
                         float n=.57*broad+.28*Field(q*2.27+7)+.15*Field(q*5.87);
@@ -132,7 +131,8 @@ Shader "Minnow/Squall bank"
                 // Feather distant layers into the horizon. RGB is premultiplied.
                 float haze=.56*smoothstep(320,1450,length(eye.xz));
                 sum.rgb=lerp(sum.rgb,sum.a*float3(.23,.296,.355),haze);
-                return sum*_Storm.z;
+                // What is nearly closed closes all the way. The sun's disc is so bright that a hundredth of it still shows white.
+                return sum*min(1.06,1/max(sum.a,.01))*_Storm.z;
             }
             // End portable weather pass.
             float4 Frag(Out i):SV_Target
@@ -141,7 +141,7 @@ Shader "Minnow/Squall bank"
                 float depth=LoadCameraDepth(uint2(i.clip.xy));
                 float forward=max(.001,abs(mul((float3x3)UNITY_MATRIX_V,d).z));
                 float stop=LinearEyeDepth(depth,_ZBufferParams)/forward;
-                return WeatherRay(_WorldSpaceCameraPos,d,stop,i.clip.xy);
+                return WeatherRay(_WorldSpaceCameraPos,d,stop);
             }
             ENDHLSL
         }

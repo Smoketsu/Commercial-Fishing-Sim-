@@ -95,14 +95,30 @@ Now the shafts are wider and the same both ways, the samples are spread through 
 
 | Name | Meaning |
 | --- | --- |
-| `Column(eye, d, stop)` | Where a line of sight enters and leaves the column that holds the rain, metres from the eye. `eye` is the eye from the storm's middle, `d` the direction, `stop` the distance to the first solid thing. |
-| `k` = (0.64, 0.31) over the rain's radii | One over the column's half widths, 345 m east to west and 606 m north to south for the practice storm. The rain has faded out before it. |
+| `Column(eye, d, k)` | Where a line of sight enters and leaves an upright oval column round the storm, metres from the eye. `eye` is the eye from the storm's middle, `d` the direction, `k` one over the column's half widths, X and Z. |
+| `rain` | The part of the line in the rain's column. `k` = (0.64, 0.31) over the rain's radii, so the column reaches 345 m east to west and 606 m north to south for the practice storm. The rain has faded out before it. |
+| `stop` | Distance to the first solid thing, metres. |
 | `e`, `v` | Eye and direction, scaled so that the column is a circle of radius 1. |
 | `a`, `b`, `q` | The terms of the equation for where the line meets that circle. `q` below 0 means a miss. |
-| `far` | Where the line leaves the column, metres. Steep lines end about 1,000 m up instead, or no sample would lie in the rain straight overhead. |
+| `rain.y` | Where the line leaves the rain's column, metres. Steep lines end about 1,000 m up instead, or no sample would lie in the rain straight overhead. |
 | `up` | Height of that point above the eye, kilometres. |
 | `st` | Where the rain at a point left the cloud. Per metre of height it lies 0.084 times the storm's speed (0.37 m) along its way, and 0.2 m across it. |
 | `streak` | The shafts, 0 to 1. The 0.07 makes them about 14 m wide, and the 0.007 about 140 m tall. |
+
+### The cloud's edge, and the sun behind it
+
+The cloud gets twenty samples along each line of sight. Three things in it looked wrong in version 38, and none of them needs more samples:
+
+- **Upright stripes at the side edge.** These samples were still spread through a box. They now use an oval column too, so they lie closer together towards the edge.
+- **A fine pattern of dots.** Every pixel shifted its samples by up to 0.3 of a step, in a fixed pattern (`jitter`). The shift is gone. It hid no stripes that the column has not removed.
+- **The sun as a sharp white disc.** One to three hundredths of the light came through the thickest cloud, and the sun is bright enough for that to show white. Light below 6 hundredths is now shut out completely. The sun can still show through a real gap or a thin edge.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `oval` | `SquallBank.shader` | The part of a line of sight in the cloud's column. Its `k` = (0.49, 0.295) over the rain's radii. The cloud has thinned out before it. |
+| `cloud` | `SquallBank.shader` | The part of the line the samples divide: in `oval`, between 14 and 190 m up, and nearer than `stop`. |
+| 1.06 in the last line of `WeatherRay` | `SquallBank.shader` | How much thicker cloud and rain are drawn than the samples add up to, up to fully closed. |
+| `_Storm.z` | `SquallBank.cs` | Fade with distance: 1 up to 1,120 m from the boat, 0 at 1,680 m. The storm's strength, 0.85 to 1, used to be in it, which left even the thickest cloud up to 15% clear. |
 
 ## Somebody who is stuck
 
