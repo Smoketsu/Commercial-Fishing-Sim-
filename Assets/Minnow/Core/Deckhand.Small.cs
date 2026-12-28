@@ -172,6 +172,12 @@ namespace Minnow
         {
             Doing="Working the net";
             var rig=w.NetRig;
+            if(Net.Full)                          // No fish of any kind has a box any more.
+            {
+                bool fish=Net.Count(Berth.Pocket)+Net.Count(Berth.Scoop)+Net.Count(Berth.Well)+Net.Count(Berth.Deck)+Net.Held(slot)>0; // Some still wait for one.
+                if(!fish && rig.Count==0 && netCrew.Fresh){Doing="Every box is full";FreeGear(ref cmd);return;}
+                if(fish)Doing="Letting extra fish go";
+            }
             if(rig.Owner!=0 && rig.Owner!=Id && Net.Count(Berth.Well)+Net.Count(Berth.Deck)+Net.Held(slot)==0){Doing="You have the winch";return;}
             cmd=netCrew.Deckhand(seq,Self,slot,rig.Drive,rig.Load,rig.Owner==Id,rig.MarkerReady,HaulState.From(Net,seq,0),w.Cargo,w.IceOpen,
                 out var order,out var act,out bool ice);

@@ -72,13 +72,14 @@ namespace Minnow
     }
 
     // Scripted deckhand for a whole net set: works the winch, hooks the marker, scoops, carries and ices.
-    // Used by the net tests and the two-window drill in development builds. Never used in normal play.
+    // Used by the hired deckhand, the net tests and the two-window drill in development builds.
     // It sees only what a player's screen shows, so a stuck script means a missing prompt or lost state.
     public sealed class NetCrew
     {
         public static readonly V Well=new V(-.75f,0,-3.4f),Chest=new V(-.8f,0,-.35f); // Places to stand, deck metres.
         public bool Done {get;private set;} // The set is over: net home and every fish iced.
         bool set;   // The ring has been closed in this set.
+        public bool Fresh=>!set;            // No ring has been closed yet.
         int wait;   // Ticks before the next action, about the pace of a careful player.
 
         // Next movement and winch keys for the deckhand, and at most one order.
@@ -119,8 +120,10 @@ namespace Minnow
                 if(order!=null)wait=25;
                 return cmd;
             }
-            HaulGuide.Find(self,s,slot,cargo,ice,out act,out var take,out _);
+            HaulGuide.Find(self,s,slot,cargo,ice,out act,out var take,out var drop);
             openIce=carry && !ice;
+            // No box left: the fish in hand go over the side at the open chest, and the ones still in the net swim off, so the set can end.
+            if(drop==HaulAct.Open || drop==HaulAct.Drop && ice && Fishery.AtIce(self.Pos,cargo) && s.Room(s.HeldKind[slot])==0)act=drop;
             // At the well: tip only a steady scoop, and carry fish away while waiting for it.
             if(act==HaulAct.Tip && MathF.Abs(s.Sway)>NetHaul.Steady || act==HaulAct.Scoop && s.InWell>NetHaul.WellFish-NetHaul.ScoopFish)act=HaulAct.None;
             if(act==HaulAct.None && !carry && s.Scoop==0)act=take;
