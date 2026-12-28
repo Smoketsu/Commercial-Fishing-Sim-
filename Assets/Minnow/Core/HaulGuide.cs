@@ -234,18 +234,19 @@ namespace Minnow
     public static class NetBall
     {
         public const float Tight=.61f,Wide=2.4f; // Radius of the ball in the pocket alongside, and with plenty of net round it, metres.
-        const float Clear=.8f;              // Share of the net's own size that the fish use.
-        /// <summary>Radius of the ball, metres. floats: the top of the closed net, world metres. middle: their middle.</summary>
+        const float Clear=.8f;              // Share of the open water between the middle and the nearest netting that the fish use.
+        /// <summary>Radius of the ball, metres. floats: the top of the closed net in order, world metres. middle: their middle.</summary>
         public static float Room(ReadOnlySpan<V> floats,V middle)
         {
-            float least=float.MaxValue;     // How far the net reaches from the middle on its narrowest side, metres. Shutting the bottom folds it up, so the nearest float says little.
-            for(int k=0;k<12;k++)
+            // shortcut: a ring bent so far that its middle lies outside it would hold the ball wrongly. No simulated set did that. Pick another middle if one ever does.
+            float near=float.MaxValue;      // Level distance from the middle to the nearest netting, metres.
+            for(int i=0,j=floats.Length-1;i<floats.Length;j=i++)
             {
-                float a=k*MathF.PI/6,reach=0; // One of twelve directions in radians, and how far the net reaches that way.
-                foreach(V p in floats)reach=MathF.Max(reach,(p.X-middle.X)*MathF.Sin(a)+(p.Z-middle.Z)*MathF.Cos(a));
-                least=MathF.Min(least,reach);
+                V a=floats[j]-middle,way=floats[i]-floats[j];a.Y=way.Y=0; // One panel: its start from the middle, and its length and direction.
+                float along=way.LengthSquared()<1e-6f?0:Math.Clamp(-V.Dot(a,way)/way.LengthSquared(),0,1); // Share of the panel up to its nearest point.
+                near=MathF.Min(near,(a+way*along).Length());
             }
-            return Math.Clamp(least*Clear,Tight,Wide);
+            return Math.Clamp(near*Clear,Tight,Wide);
         }
         /// <summary>Place of fish i from the middle of the net at the water, metres. turn: its way round the ball, degrees. room: see Room.</summary>
         public static V Place(int i,float turn,float room)

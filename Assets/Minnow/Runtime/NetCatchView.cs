@@ -23,7 +23,7 @@ namespace Minnow
         float open;                         // Until this time the emptied scoop still hangs over the well, seconds.
         readonly WellPile pile=new WellPile(); // The fish in the well.
         readonly List<(MarketFish Kind,FishMark Mark)> well=new List<(MarketFish,FishMark)>(); // The fish the host says are in it.
-        readonly List<(MarketFish Kind,FishMark Mark,System.Numerics.Vector3 Nose,System.Numerics.Vector3 Tail)> hung=new List<(MarketFish,FishMark,System.Numerics.Vector3,System.Numerics.Vector3)>(); // The fish last seen in the scoop, deck metres.
+        readonly List<(MarketFish Kind,FishMark Mark,System.Numerics.Vector3 Middle,System.Numerics.Quaternion Turn)> hung=new List<(MarketFish,FishMark,System.Numerics.Vector3,System.Numerics.Quaternion)>(); // The fish seen in the scoop in the last frame: where the middle of each was and how it was turned, on deck.
         const float Ring=.35f;               // Top of the scoop's lifting ring above its hoop, metres.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         static readonly Vector3 Tip=new Vector3(-1.78f,2.05f,-3.49f);    // Bottom of the davit's hook, deck metres.
@@ -103,13 +103,20 @@ namespace Minnow
                 var way=Quaternion.Euler(0,turn+7*Mathf.Sin(Time.time*13+i*2),0); // The nose swings a little with each beat of the tail.
                 Put(i<s.PocketHerring?MarketFish.Herring:drawn,s.Mark(Berth.Pocket,i),net+NetBall.Place(i,turn,room).U(),way,read:false);
             }
+            // Fish in the well tumble in from the scoop and come to rest on each other. See WellPile.
+            well.Clear();
+            for(int i=0;i<s.InWell;i++)well.Add((i<s.Herring?MarketFish.Herring:drawn,s.Mark(Berth.Well,i)));
+            pile.Hold(well,hung); // Before the scoop is drawn below, because the next load may already be in it.
+            pile.Move(hull.InverseTransformDirection(Vector3.down).N(),Time.deltaTime);
+            for(int i=0;i<pile.Count;i++)
+                Put(pile[i].Kind,pile[i].Mark,hull.TransformPoint(pile[i].Middle.U()),hull.rotation*pile[i].Turn.U());
+            hung.Clear();
             // The scoop rises from the water, then swings inboard over the well.
             if(s.Scoop>0)
             {
-                lift=s.Lift<lift-20?s.Lift:Mathf.MoveTowards(lift,s.Lift,Time.deltaTime*70);
+                lift=Mathf.Abs(s.Lift-lift)>20?s.Lift:Mathf.MoveTowards(lift,s.Lift,Time.deltaTime*70); // Far off means another scoop, or that this player just joined.
                 sway=s.Lift>=NetHaul.LiftTicks?s.Sway:0;
                 open=s.Lift>=NetHaul.LiftTicks?Time.time+.8f:0;
-                hung.Clear();
             }
             bool working=s.Scoop>0 || Time.time<open; // It opens at the bottom, so it hangs there a moment longer while the fish fall.
             scoop.gameObject.SetActive(working);fall.gameObject.SetActive(working);
@@ -130,16 +137,9 @@ namespace Minnow
                     var at=new Vector3(.05f*(i%2)-.02f,stands?-.4f+length*.47f:-.33f+.055f*i,.06f*(i%3)-.05f); // Its middle, from the middle of the hoop.
                     var way=stands?Quaternion.Euler(0,95*i,-72):Quaternion.Euler(20*i,75*i,40);
                     Put(kind,mark,scoop.TransformPoint(at),scoop.rotation*way);
-                    at+=scoop.localPosition;hung.Add((kind,mark,(at+way*X*(length*.5f)).N(),(at-way*X*(length*.5f)).N()));
+                    hung.Add((kind,mark,(scoop.localPosition+at).N(),new System.Numerics.Quaternion(way.x,way.y,way.z,way.w)));
                 }
             }
-            // Fish in the well tumble in from the scoop and come to rest on each other. See WellPile.
-            well.Clear();
-            for(int i=0;i<s.InWell;i++)well.Add((i<s.Herring?MarketFish.Herring:drawn,s.Mark(Berth.Well,i)));
-            pile.Hold(well,hung);
-            pile.Move(hull.InverseTransformDirection(Vector3.down).N(),Time.deltaTime);
-            for(int i=0;i<pile.Count;i++)
-                Put(pile[i].Kind,pile[i].Mark,hull.TransformPoint(pile[i].Middle.U()),hull.rotation*pile[i].Turn.U());
             for(int i=0;i<s.OnDeck.Count;i++)
                 Put(s.OnDeck[i].Kind,s.OnDeck[i].Mark,hull.TransformPoint(s.OnDeck[i].Spot.U()+Y*.04f),flat*Quaternion.Euler(0,0,71*i),true);
             for(int seat=0;seat<6;seat++)

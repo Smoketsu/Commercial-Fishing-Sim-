@@ -27,7 +27,8 @@ namespace Minnow
         [System.NonSerialized] public Vector3 netMiddle;
         [System.NonSerialized] public float netRoom;
         const float NetReach=25;                        // A school this close to the middle of the net is the one in it, metres. The whole net makes a ring of 17.5 m.
-        readonly float[] netted=new float[3];           // How far each school has gone over into the net: 0 swims free, 1 is in it.
+        readonly float[] netted=new float[3];           // How far the school in each place of groups has gone over into the net: 0 swims free, 1 is in it.
+        readonly System.Numerics.Vector3[] swam=new System.Numerics.Vector3[3]; // Where that school really was in the last frame, metres.
 
         // Salmon jump clear of the water now and then, which is how a crew spots them. j: one of the leaders. point: its nose, from the middle of the
         // school, metres. Moves it along the jump, and returns how far its nose tips up or down.
@@ -47,12 +48,16 @@ namespace Minnow
             {
                 Transform root=schools[i];
                 root.gameObject.SetActive(i<state.SchoolCount);
-                if(i>=state.SchoolCount) continue;
+                if(i>=state.SchoolCount){swam[i]=default;continue;}
                 var group=groups[i];
                 var shoal=state.Group(i);
                 var centre=state.Centre(i);
                 // The school the net has caught is no longer drawn where it swam. Its splashes and gulls stay with the net until that is empty, then the rest swims back.
-                netted[i]=Mathf.MoveTowards(netted[i],netRoom>0 && Inlet.Range(centre,netMiddle.N())<NetReach?1:0,Time.deltaTime*.7f);
+                bool other=Inlet.Range(centre,swam[i])>6; // Another school has taken this place, or a new trip began. No school swims 6 m in a frame.
+                swam[i]=centre;if(other)netted[i]=0;
+                bool held=netRoom>0 && (netted[i]>0 || Inlet.Range(centre,netMiddle.N())<NetReach); // It stays the one in the net however far that drifts.
+                if(other && held)netted[i]=1;
+                netted[i]=Mathf.MoveTowards(netted[i],held?1:0,Time.deltaTime*.7f);
                 centre=System.Numerics.Vector3.Lerp(centre,new System.Numerics.Vector3(netMiddle.x,centre.Y,netMiddle.z),netted[i]);
                 float squeeze=Mathf.Lerp(1,Mathf.Max(netRoom,NetBall.Tight)/NetBall.Wide,netted[i]); // Width of its splashes against a free school's.
                 Vector3 sea=centre.U()+Vector3.up*ocean.DisplayHeight(centre);

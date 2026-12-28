@@ -29,7 +29,7 @@ namespace Minnow
             public NetBoat(int seed=83,int group=0,StockKind kind=StockKind.Herring,float beside=19) // group: school to ring, or 0 for the first one of its kind. beside: metres from the boat to its middle.
             {
                 W.Join(1);W.Join(2);Check(W.FitNet(true,true),"net fits");W.EnableGrounds(seed);
-                var school=W.Grounds.Groups.First(g=>g.Species==kind && (group==0 || g.Id==group));
+                var school=W.Grounds.Groups.First(g=>g.Id>0 && g.Species==kind && (group==0 || g.Id==group));
                 if(kind==SalmonRun.Kind)NextRest(W.Grounds,school); // They swim too fast to set round, so the crew waits.
                 Hull=new Frame(school.Center+new V(beside,.8f,0),Quaternion.Identity,V.Zero,V.Zero,school.Center);
                 Kit=new NetHaul(W);
@@ -355,21 +355,57 @@ namespace Minnow
                 var floats=Enumerable.Range(0,b.Rig.Count).Select(b.Rig.Top).ToArray();
                 V middle=floats.Aggregate(V.Zero,(sum,p)=>sum+p/floats.Length);
                 room=NetBall.Room(floats,middle);if(n==0)first=room;
-                float slack=b.Kit.Phase==HaulPhase.Pursing?0:.5f; // The shut net is folded into a narrow bundle, and the tight ball may stick out a little.
                 for(int i=0;i<s.Pocket;i++)
-                    for(int turn=0;turn<360;turn+=30)
-                    {
-                        V fish=middle+NetBall.Place(i,n*2+i*137,room),way=V.Transform(V.UnitZ,Quaternion.CreateFromAxisAngle(V.UnitY,turn*MathF.PI/180));
-                        Check(floats.Max(f=>V.Dot(f-fish,way))>-slack,$"fish {i} is drawn outside the net with {b.Rig.Length:F0} m out");
-                    }
+                {
+                    V fish=middle+NetBall.Place(i,n*2+i*137,room);
+                    // Shutting the bottom folds the net into a narrow bundle without an inside. The tight ball may stick out of that a little.
+                    if(b.Rig.Purse<.6f)Check(Rounds(floats,fish),$"fish {i} is drawn outside the net, {b.Rig.Purse:P0} shut");
+                    else for(int turn=0;turn<360;turn+=30)
+                        Check(floats.Max(f=>V.Dot(f-fish,V.Transform(V.UnitZ,Quaternion.CreateFromAxisAngle(V.UnitY,turn*MathF.PI/180))))>-.5f,$"fish {i} is drawn beside the net with {b.Rig.Length:F0} m out");
+                }
             }
             Check(first==NetBall.Wide && room==NetBall.Tight,$"the ball shrinks with the net, {first} to {room} m");
+
+            // Rings a crew could also make: long and narrow, and dented on one side.
+            var narrow=Enumerable.Range(0,16).Select(i=>new V(i<8?-10.5f+3*i:10.5f-3*(i-8),0,i<8?-1.5f:1.5f)).ToArray();
+            var dented=Enumerable.Range(0,36).Select(i=>new V(MathF.Sin(i*MathF.PI/18),0,MathF.Cos(i*MathF.PI/18))*(i<5?2+i:9)).ToArray();
+            foreach(var ring in new[]{narrow,dented})
+                for(int turn=0;turn<180;turn+=5)
+                {
+                    var floats=ring.Select(p=>V.Transform(p,Quaternion.CreateFromAxisAngle(V.UnitY,turn*MathF.PI/180))).ToArray();
+                    V middle=floats.Aggregate(V.Zero,(sum,p)=>sum+p/floats.Length);
+                    for(int i=0;i<360;i++)Check(Rounds(floats,middle+NetBall.Place(4,i,NetBall.Room(floats,middle))),$"a fish is drawn outside a ring turned {turn} degrees"); // Fish 4 swims farthest out.
+                }
+        }
+        // Whether p lies inside the floats, seen from above.
+        static bool Rounds(V[] floats,V p)
+        {
+            bool odd=false; // Crossings of a line from p to the east.
+            for(int i=0,j=floats.Length-1;i<floats.Length;j=i++)
+                if((floats[i].Z>p.Z)!=(floats[j].Z>p.Z) && p.X<(floats[j].X-floats[i].X)*(p.Z-floats[i].Z)/(floats[j].Z-floats[i].Z)+floats[i].X)odd=!odd;
+            return odd;
+        }
+
+        // Two schools in one ring, more fish than the net holds. The fish on screen are the ones it keeps when the bottom shuts.
+        static void NetMixedRing()
+        {
+            var b=new NetBoat();
+            var fish=b.W.Grounds.Groups.First(g=>g.Species==StockKind.Herring);var few=b.W.Grounds.Groups.First(g=>g.Id>0 && g.Species==StockKind.Mackerel); // The large school, and a small one that is counted first.
+            Check(few.Id<fish.Id,"the small school comes first");
+            few.Start(4,4);b.Ring();few.Center=few.den=fish.Center;few.Alarm=0;b.Step();
+            var ring=b.Kit.Within.ToArray();
+            Check(b.Kit.InRing>NetHaul.MostFish && ring.Length==NetHaul.MostFish,$"more fish than the net holds, {b.Kit.InRing}");
+            int before=ring.Count(f=>f.Kind==MarketFish.Herring);
+            b.Pull=true;b.Until(()=>b.Rig.Purse>.97f,3000,"nearly shut");
+            var last=b.Kit.Within.Select(f=>(f.Kind,f.Mark.Size)).ToArray();
+            b.Until(()=>b.Kit.Phase==HaulPhase.Gathering,3000,"shut");b.Step();
+            Check(b.Kit.Within.Select(f=>(f.Kind,f.Mark.Size)).SequenceEqual(last),$"the fish on screen stay the same when the bottom shuts, {before} herring at first");
         }
 
         // Fish tipped into the well fall, land on each other and come to rest inside it. Two screens with other frame rates show the same fish.
         static void NetWellPile()
         {
-            var nobody=Array.Empty<(MarketFish,FishMark,V,V)>(); // No scoop to fall from.
+            var nobody=Array.Empty<(MarketFish,FishMark,V,Quaternion)>(); // No scoop to fall from.
             foreach(var kind in new[]{MarketFish.Herring,MarketFish.Mackerel,MarketFish.Salmon})
                 for(int group=1;group<=6;group++)
                 {
@@ -377,15 +413,18 @@ namespace Minnow
                     var well=new List<(MarketFish Kind,FishMark Mark)>();
                     for(int load=0;load<2;load++)
                     {
-                        var scoop=new List<(MarketFish,FishMark,V,V)>();
+                        var scoop=new List<(MarketFish,FishMark,V,Quaternion)>();
                         for(int i=0;i<NetHaul.ScoopFish;i++)
                         {
                             var mark=new FishMark(FishMark.Roll(group,4*load+i),100);well.Add((kind,mark));
-                            V middle=NetHaul.Well+new V(.05f*(i%2)-.2f,.35f+.05f*i,0),half=V.Normalize(new V(MathF.Sin(i),-3,MathF.Cos(i)))*(FishMark.Length(kind)*.005f*mark.Scale); // Hanging nose down in the scoop, at the worst steady swing.
-                            scoop.Add((kind,mark,middle+half,middle-half));
+                            // Hanging nose down in the scoop as NetCatchView draws a long fish, at the worst steady swing.
+                            scoop.Add((kind,mark,NetHaul.Well+new V(.05f*(i%2)-.2f,.35f+.05f*i,0),Quaternion.CreateFromYawPitchRoll(95*i*MathF.PI/180,0,-72*MathF.PI/180)));
                         }
                         fast.Hold(well,scoop);slow.Hold(well,scoop);
                         float high=fast[4*load+3].Middle.Y;
+                        fast.Move(-V.UnitY,1/144f);
+                        for(int i=0;i<NetHaul.ScoopFish;i++)
+                            Check(MathF.Abs(Quaternion.Dot(fast[4*load+i].Turn,scoop[i].Item4))>.995f,$"{kind} {i} leaves the scoop turned as it hung there"); // Within 11 degrees.
                         for(int n=0;n<1440 && !fast.Asleep;n++)fast.Move(-V.UnitY,1/144f);
                         for(int n=0;n<250 && !slow.Asleep;n++)slow.Move(-V.UnitY,.04f);
                         Check(fast[4*load+3].Middle.Y<high-.2f,"the fish fall");Rests(fast);Rests(slow);
@@ -394,6 +433,7 @@ namespace Minnow
                     for(int n=0;n<1000 && !fast.Asleep;n++)fast.Move(-V.UnitY,.02f);
                     Rests(fast);
                     fast.Move(V.Normalize(new V(.5f,-1,0)),.02f);Check(!fast.Asleep,"they slide when the boat rolls");
+                    var astray=new WellPile();astray.Hold(well,well.Select(f=>(f.Kind,f.Mark,NetHaul.Well+new V(-1.2f,-.75f,-1),Quaternion.Identity)).ToArray());Rests(astray,false); // As if the scoop still hung at the water.
                     var late=new WellPile();late.Hold(well,nobody);Rests(late,false); // Somebody joins later.
 
                     void Rests(WellPile p,bool asleep=true)
@@ -431,6 +471,14 @@ namespace Minnow
                         Check(least>=10,$"a turn begun {beside} m from the fish in {region} holds {least}");
                     }
                 }
+                // Bell Bank's mackerel have a course of their own instead of a place they keep to.
+                Region.Use(RegionId.BellBank);
+                for(int seed=1;seed<=6;seed++)
+                    foreach(float beside in new[]{8f,19f}) // From farther off they swim out of the net's reach first.
+                    {
+                        var b=new NetBoat(seed,kind:StockKind.Mackerel,beside:beside);b.Ring();b.Step();
+                        Check(b.Kit.Netted>=10,$"a turn begun {beside} m from Bell Bank's mackerel holds {b.Kit.Netted}");
+                    }
             }
             finally{Region.Use(RegionId.GullInlet);}
         }

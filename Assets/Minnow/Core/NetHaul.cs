@@ -80,7 +80,9 @@ namespace Minnow
         public int Netted=>Math.Min(MostFish,closed==0 && gear.Purse<1?round:ring.Count+Count(Berth.Pocket));
         // Kind, size and freshness of each fish in the closed net, for the screens. Until the bottom is shut the last of them may still get out.
         public IEnumerable<(MarketFish Kind,FishMark Mark)> Within=>closed>0?
-            ring.Take(MostFish).Select(f=>(f.Kind,new FishMark(FishMark.Roll(f.Group,f.Sample),100))):fish.Where(f=>f.At==Berth.Pocket).Select(f=>(f.Kind,Mark(f)));
+            Schools.SelectMany(g=>g).Take(MostFish).Select(f=>(f.Kind,new FishMark(FishMark.Roll(f.Group,f.Sample),100))):fish.Where(f=>f.At==Berth.Pocket).Select(f=>(f.Kind,Mark(f)));
+        // The fish in the ring by school, in the order the net takes them when it has room for only MostFish.
+        IEnumerable<IGrouping<int,Swimmer>> Schools=>ring.GroupBy(f=>f.Group).OrderByDescending(g=>g.Count());
         int round;                          // Fish inside the open ring at the last count, see Step. Still used in the moment between the hook and the next tick.
         // The net is long enough to close, so the count means something and the fish shy from it.
         bool Rounding=>Phase==HaulPhase.Setting && gear.Length>=gear.Shortest;
@@ -190,7 +192,7 @@ namespace Minnow
                 if(far>HerdReach || !Ringable((MarketFish)(byte)school.Species))continue;
                 Pen(day,g);                 // Salmon have their own way of moving, so they only wait.
                 if(school.Species==(StockKind)(byte)MarketFish.Salmon || far<1)continue;
-                V step=way*(HerdPace*Motor.Dt/far); // Its move in this tick.
+                V step=way*(HerdPace*Motor.Dt/far)-Fishery.Flat(school.Velocity)*Motor.Dt; // Its move in this tick. The netting turns it back from its own course too, which can be as fast.
                 if(!Soundings.Suitable(school.Center+step,school.Radius*1.5f))continue;
                 // The place it keeps to moves along for the rest of the day. Most regions work out the middle from that place again each tick.
                 school.Center+=step;Shift(day,g,step);
@@ -256,7 +258,7 @@ namespace Minnow
         void Catch()
         {
             int left=MostFish-Count(Berth.Pocket);
-            foreach(var school in ring.GroupBy(f=>f.Group).OrderByDescending(g=>g.Count()))
+            foreach(var school in Schools)
             {
                 if(left<=0)break;
                 uint wanted=0; // One bit for each fish of this school still in the ring.
