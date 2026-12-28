@@ -4,12 +4,13 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // Tin Minnow's gear: rods, the net, squid and tuna. The longline lives in its own assembly, so it works that one through Line, see LineHand.
+    // Tin Minnow's gear: rods, the net, squid, tuna and the gillnet. The longline lives in its own assembly, so it works that one through Line, see LineHand.
     public sealed partial class Deckhand
     {
         public NetHaul Net;                       // The net's catch while the net is fitted, else null.
         public SquidRig Squid;                    // The jigging gear while it is fitted, else null.
         public TunaRig Tuna;                      // The tuna gear while it is fitted, else null.
+        public GillRig Gill;                      // The gillnet while it is fitted, else null.
         public ILine Line;                        // The longline while it is fitted, else null.
         NetCrew netCrew=new NetCrew();            // Works through one set of the net. A new one for each set.
 
@@ -27,6 +28,7 @@ namespace Minnow
             if(Net!=null)NetSet(ref cmd);
             else if(Squid!=null)Jig(ref cmd);
             else if(Tuna!=null)BigFish(ref cmd);
+            else if(Gill!=null){if(!Gillnet(ref cmd))Rods(ref cmd);}
             else if(Line!=null && onLine)LongLine(ref cmd);
             else if(Line==null || Line.Free(slot,w))Rods(ref cmd);
         }
@@ -41,6 +43,7 @@ namespace Minnow
         {
             if(w.NetRig?.Owner==Id){if(Ready())w.NetRequest(Id,NetOrder.Release,w.NetRig.Revision);return w.NetRig.Owner!=Id;}
             Net?.SetDown(slot);                   // Never HaulAct.Drop: at the open chest that can throw the fish overboard.
+            Gill?.PutBack(slot);                  // Nor GillAct.Drop.
             if(Squid!=null)
             {
                 int n=JigLine();                  // The line it has in hand, or -1.
@@ -190,6 +193,39 @@ namespace Minnow
             if(!netCrew.Done)return;
             netCrew=new NetCrew();Working=false;  // The net is home. The player says when to shoot it again.
         }
+
+        // The gillnet. It picks and ices fish whenever they come over the rail. Told to haul the net, it also hooks a marker and runs the hauler while
+        // the player steers. False when there is nothing to do at the net, so it can fish with a rod.
+        bool Gillnet(ref Command cmd)
+        {
+            int held=Gill.Held(slot),stuck=Gill.Tally(Berth.Scoop),well=Gill.Tally(Berth.Well); // Fish in its arms, in the mesh over the pen, and in the pen.
+            bool hauls=Gill.Stage==GillStage.Hauling;
+            if(onLine && !hauls && held+stuck+well==0 && Gill.Stage==GillStage.Aboard)onLine=false; // The net is home and every fish iced.
+            if(!onLine && !hauls && held+stuck+well==0)return false;
+            if(w.Fishing.Owned(Id)>=0 || w.Fishing.Hold.Carrier==Id){FreeHands(ref cmd);return true;} // The rod first.
+            if(held>0)
+            {
+                bool room=Gill.Room(Gill.HeldKind(slot))>0;
+                Doing=room?"Icing fish":"Letting extra fish go";
+                if(!room && w.Fishing.Pending>0 && w.Fishing.Hold.Count==0){Doing="Waiting for the rod fish";return true;} // It gives its pad back if it gets away.
+                if(AtChest(ref cmd) && Ready())Gill.Request(Id,room?GillAct.Ice:GillAct.Drop,hull);
+                return true;
+            }
+            Doing="Working the net";
+            if(!Go(ref cmd,NetFeet))return true;
+            Look(ref cmd,GillGear.Mesh);
+            if(well>=GillRig.Armful || well>0 && stuck==0 && !hauls){if(Ready())Gill.Request(Id,GillAct.Take,hull);return true;}
+            if(stuck>0 && Ready())Gill.Request(Id,GillAct.Pull,hull);
+            if(!onLine)return true;
+            if(hauls){if(!Gill.Jammed)cmd.Keys=Buttons.Reel;}
+            else if(Gill.Stage==GillStage.Fishing)
+            {
+                Doing="Waiting for a marker";
+                if(GillRig.Hookable(Gill.Node(0),Gill.Node(Gill.Count-1),hull)>=0 && Ready())Gill.Request(Id,GillAct.Hook,hull);
+            }
+            return true;
+        }
+        public static readonly V NetFeet=new V(-1.05f,0,-3.1f); // Between the hauler and the fish pen, in reach of both. Deck metres.
 
         // Squid. Gathers them under the lamps, then jigs, and ices what it lands.
         int JigLine(){for(int n=0;n<6;n++)if(Squid.Lines[n].Owner==Id)return n;return -1;}

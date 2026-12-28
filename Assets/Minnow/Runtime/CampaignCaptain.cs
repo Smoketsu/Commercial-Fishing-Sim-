@@ -30,9 +30,9 @@ namespace Minnow
         {
             if(b.Trade==null)return null;
             bool small=CatchPlan.All.Where(p=>BoatOf(p)==Boat.TinMinnow).All(p=>Gear.Contains(p.Gear)); // Nothing left to do in Tin Minnow.
-            foreach(var item in new[]{Installation.Net,Installation.LineKit,Installation.Heron,Installation.Northbound})
+            foreach(var item in new[]{Installation.Net,Installation.LineKit,Installation.Gillnet,Installation.Heron,Installation.Northbound})
                 if(b.Trade.Offered(b,item) && b.Cash>=Commercial.Cost(item) &&
-                    (small || item==Installation.Net || item==Installation.LineKit) && (item!=Installation.Northbound || b.Trade.Owns(Installation.Heron)))return item;
+                    (small || item==Installation.Net || item is Installation.LineKit or Installation.Gillnet) && (item!=Installation.Northbound || b.Trade.Owns(Installation.Heron)))return item;
             return null;
         }
         // The offer to sign: new gear first, then a new region, then a new boat.

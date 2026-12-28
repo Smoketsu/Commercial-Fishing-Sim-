@@ -53,11 +53,11 @@ A company is only offered what the desk happens to draw for it. In a trial of ra
 | Port | Every order for gear, contracts, sailing, tying up, selling and wages, sent as the desk sends it | Keys and menus |
 | Sailing | The way out and home, steered on real water, once for every region and boat | The other days, when the boat is put at the ground and back at the pier |
 | Fishing | The first day of every new region, boat and kind of job, until the first catch is booked. The host and the first guest work rods, net, longline, the Blue Heron's nets and the crab pots. The boat is put beside the fish. | The rest of that day and all other days, when a good day's catch is put in the hold. Crab pots don't have to soak. |
-| Squid, tuna, shrimp and scallops | Sailing there, selling and pay | All of the fishing. No script plays these in the real game yet. |
+| Squid, tuna, shrimp, scallops and the gillnet | Sailing there, selling and pay | All of the fishing. No script plays these in the real game yet. |
 | The day clock | It runs the whole time | No day is played for its full 21 minutes |
 | Larger crews | Everybody joins, sails, is paid and joins again, and the quota is the one for that crew | Only two of them work |
 
-So a person still has to try whole days, squid, tuna, shrimp and scallops, bad weather and other hazards, and how it all feels.
+So a person still has to try whole days, squid, tuna, shrimp, scallops and the gillnet, bad weather and other hazards, and how it all feels.
 
 ## Names and values
 

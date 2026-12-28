@@ -58,6 +58,23 @@ namespace Minnow
             }
             return Money(kind==SalmonRun.Kind?MarketFish.Salmon:MarketFish.Herring,Math.Min(24,fish));
         }
+        // One set after another on a fresh school. The net lies for four minutes, then one person hauls it and ices the fish.
+        static int GillDay(int ticks,StockKind kind,int seed,out string note)
+        {
+            int left=ticks,fish=0;note="";  // left: ticks still to fish. fish: iced so far, at most the 24 that six boxes hold.
+            for(int set=0;left>GillSoak && fish<24;set++)
+            {
+                var b=new GillBoat(hands,kind,33,seed+set);
+                b.Set();b.Script=()=>b.Go(0,0);b.Run(GillSoak); // She waits beside it with the engine idling.
+                b.Hull=new Frame(b.Rig.Node(GillRig.Panels)+new V(3,.8f,3),b.Hull.Rotation,V.Zero,V.Zero,b.Hull.Origin); // Back at the last marker.
+                b.HaulAlone(0);
+                left-=b.Tick+1500;          // Half a minute to go round to the marker and on to the next school.
+                int got=b.Rig.Iced(0)+b.Rig.Iced(1)+b.Rig.Tally(Berth.Well); // The last few in the pen are iced on the way.
+                if(left>=0)fish+=got;note+=$"{got} in {b.Tick/3000f:F1} min, ";
+            }
+            return Money((MarketFish)(byte)kind,Math.Min(24,fish)); // Both enums number these fish alike.
+        }
+        const int GillSoak=12000;           // Ticks that a net lies in a scripted day.
         static int LineDay(int ticks,V ground,int seed,out string note)
         {
             var b=new DeckKitScenarios.Boat(ground-Soundings.Unit(40)*24,40,seed);b.Helm(1);
@@ -197,7 +214,7 @@ namespace Minnow
                             got=plan.Gear switch
                             {
                                 "Rods"=>RodDay(left,kind,seed*83,out note),"Net"=>NetDay(left,kind,seed*83,out note),
-                                "Longline kit"=>LineDay(left,s.Point,seed*83,out note),"Northbound crab pots"=>CrabDay(left,s.Point,seed*83,out note),
+                                "Gillnet"=>GillDay(left,kind,seed*83,out note),"Longline kit"=>LineDay(left,s.Point,seed*83,out note),"Northbound crab pots"=>CrabDay(left,s.Point,seed*83,out note),
                                 "Jig lines at night"=>SquidDay(left,seed*83,out note),"Tuna rods and harpoon"=>TunaDay(left,seed*83,out note),
                                 "Blue Heron shrimp net"=>ShrimpDay(left,seed*83,out note),"Blue Heron dredge"=>ScallopDay(left,seed*83,out note),"Blue Heron poles"=>PoleDay(left,seed*83,out note),_=>RingDay(left,kind,fish,seed*83,out note)
                             };

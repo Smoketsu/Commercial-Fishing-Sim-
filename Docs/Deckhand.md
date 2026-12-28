@@ -17,6 +17,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | Rods | Stop beside a feeding school | Casts, fights, ices, and packs and stows each box of four |
 | Ring net | Press V, sail the ring and come back to the marker | Works the winch, brails, and ices every fish. With no box left, it throws back what it holds, lets the rest of the net go and brings the net home. While a rod fish is still loose or in someone's hands, it may hold the last box, so the deckhand waits before throwing anything away. Called away with an armful, it puts the fish on deck and picks them up again later. Stands by after each set |
 | Longline | Press V, steer for setting and pick up the marker | Baits, sets, hauls, unhooks and ices one line. Fishes with a rod until then and afterwards |
+| [Gillnet](Gillnets.md) | Throw the marker and set the net. Later press V and bring a marker to the hauler | Hooks it, hauls, pulls the fish free and ices them. Fishes with a rod until then and afterwards |
 | Squid | Anchor on the ground. Take the lamps, which pays best | Jigs and ices. Works the lamps too when you do not |
 | Tuna | Stop on the ground. Once one is on, follow it, and tow it at 1 to 6 knots while it bleeds | Baits, chums, and does every job of the fight that you leave open |
 | Blue Heron, ring net | Hold her with the school in the ring | Shoots and hauls the net, cuts, packs, and latches the boxes in the racks |
@@ -40,6 +41,7 @@ Scripted: the boat is held beside the fish, and the player does nothing but stee
 | Rods | $600, 24 fish | 9.6 min | $525 |
 | Ring net, one set | 12 herring, half of six boxes | 1.7 min | $787, two sets |
 | Longline, one line | 4 cod | 5.4 min | See below |
+| Gillnet, one net of 12 cod | $480 | 5.5 min to haul and ice | $560 |
 | Squid | $525 | 18 min | $525 |
 | Tuna, boat lying still | 1 tuna, $480 | 5.5 min | $525, so land two |
 | Tuna, boat following it | 1 tuna, $600 | 4.5 min | $525 |
@@ -62,7 +64,7 @@ The longline earns less than its quota with two players as well. The rods make u
 | `Pause` | 25 ticks, 0.5 s | Time between two presses of a key |
 | `Chest` | (-0.81, 0, -0.35) m | Where it stands to use Tin Minnow's ice chest |
 | `Working` | true | The player wants it to work the gear |
-| `onLine` | false | It works the longline and not a rod |
+| `onLine` | false | It works the longline or hauls the gillnet, and not a rod |
 | `Doing` | text | What it is doing, for the panel |
 | `Next` | text | What the order would do now, for the panel |
 | `wait` | 0 to 25 ticks, more at the lamps and the tub | Time until its next press |
@@ -80,7 +82,7 @@ The longline earns less than its quota with two players as well. The rods make u
 
 | Name | Value | Meaning |
 | --- | --- | --- |
-| `Net`, `Squid`, `Tuna`, `Line` | null when not fitted | The gear of this trip |
+| `Net`, `Squid`, `Tuna`, `Gill`, `Line` | null when not fitted | The gear of this trip |
 | `netCrew` | one per set | The script that works the net |
 | `netCrew.Fresh` | true until the ring is closed | With every box full, a fresh set is not started and the panel says "Every box is full" |
 | `unsettled` | true or false | A rod fish that is not iced yet holds the pad of its box. The panel says "Waiting for the rod fish" when that leaves the net's fish no box |

@@ -20,6 +20,7 @@ namespace Minnow
         {
             Installation.Net=>new AdPaint(0x4A1710,0xF3BB45,0xFFF0CF,0xF3BB45,0xC4481F),
             Installation.LineKit=>new AdPaint(0x0A1212,0xFF6A2C,0xF2F6E6,0xE4F58A,0xD8420F),
+            Installation.Gillnet=>new AdPaint(0x12332E,0x9FD9C4,0xEFF7EE,0xF6D35F,0x2F7F6B),
             Installation.Heron=>new AdPaint(0x0D2A45,0xF7E6B5,0xF7E6B5,0xF6C65B,0xC24A2C),
             Installation.Northbound=>new AdPaint(0x17130F,0xEFE2C6,0xEFE2C6,0xFFFFFF,0xD9281E),
             _=>new AdPaint(0xFFFDF3,0x2C2A27,0x2C2A27,0xB5264F,0xB5264F)
@@ -28,7 +29,7 @@ namespace Minnow
 
         // What the shop lists. The Northbound is left out of a build without her model, and gear without a model shows only while it can be bought.
         // b: the company on screen.
-        Installation[] Shelf(Company b)=>new[]{Installation.Net,Installation.LineKit,Installation.Heron,Installation.Northbound,Installation.Rack,Installation.Icer}
+        Installation[] Shelf(Company b)=>new[]{Installation.Net,Installation.LineKit,Installation.Gillnet,Installation.Heron,Installation.Northbound,Installation.Rack,Installation.Icer}
             .Where(item=>RealFit(item) || item!=Installation.Northbound && b.CounterReady && b.Trade.Offered(b,item)).ToArray();
         void ShopPage(Company b)
         {
@@ -115,12 +116,12 @@ namespace Minnow
             {
                 Slip("No refunds");
                 // Neither big boat ever carries Tin Minnow's kits, which matters only to a company that has one.
-                bool net=b.Trade.Owns(Installation.Net),line=b.Trade.Owns(Installation.LineKit);
-                if(item is Installation.Heron or Installation.Northbound && (net || line))Slip($"Your {(net && line?"net and longline":net?"net":"longline")} won't fit her");
+                var kits=b.Trade.Kits.ToArray();
+                if(item is Installation.Heron or Installation.Northbound && kits.Length>0)Slip($"Your {(kits.Length>1?"nets and lines":KitName(kits[0]))} won't fit her");
             }
             if(item==Installation.Northbound && shut==null && NoCrab(b) is var bare && bare!="")Slip(bare); // Without the Heron she sails on the very next trip.
             // Looking costs nothing and changes nothing for the others. The desk closes so the player sees the boat.
-            var kit=item==Installation.Net?RailKit.Net:item==Installation.LineKit?RailKit.Longline:RailKit.None;
+            var kit=item==Installation.Net?RailKit.Net:item==Installation.LineKit?RailKit.Longline:item==Installation.Gillnet?RailKit.Gill:RailKit.None;
             if(kit==RailKit.None || Deck.Big || !PaperLook.Button(new Rect(box.x,y,box.width,48),tryKit==kit?"TAKE IT OFF THE BOAT":"TRY IT ON THE BOAT",28))return;
             tryKit=tryKit==kit?RailKit.None:kit;
             if(tryKit!=RailKit.None)OpenDesk(Stop.None);

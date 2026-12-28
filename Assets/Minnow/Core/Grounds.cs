@@ -516,12 +516,12 @@ namespace Minnow
             done=true;
             FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,lightTouch,StockKind.Pollock,atlantic:Region.Now.Rod==MarketFish.Mackerel,demanding:true,company:true);
         }
-        // Adds the cod and halibut grounds for the longline kit, the squid for the jigging gear, the tuna for their rods, or the herring for a net that can catch. seed is the trip seed, so the
+        // Adds the cod and halibut grounds for the longline kit and the gillnet, the squid for the jigging gear, the tuna for their rods, or the herring for a net that can catch. seed is the trip seed, so the
         // mackerel stay the same as without the kit.
         partial void StockBottom(int seed)
         {
             if(Region.Water!=null)Grounds=Region.Water.Open(seed);
-            else if(Fitted==RailKit.Longline)Grounds=new Population(seed,true);
+            else if(Fitted is RailKit.Longline or RailKit.Gill)Grounds=new Population(seed,true);
             else if(Fitted==RailKit.Squid)Grounds=new Population(seed).WithSquid();
             else if(Fitted==RailKit.Tuna)Grounds=new Population(seed).WithTuna();
             else if(Deck.Boat==Boat.BlueHeron)Grounds=Population.WithHerring(seed).WithShrimp();
