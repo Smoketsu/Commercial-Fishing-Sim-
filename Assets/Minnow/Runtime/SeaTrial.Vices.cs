@@ -95,7 +95,8 @@ namespace Minnow
             if(s.Id!=0)Spot(clip,latest.Hull.Local(s.World(latest.Hull))+V.UnitY,gain);
         }
 
-        Sailor DicePartner(Sailor self)=>Vices.Facing(self,new[]{latest.A,latest.B,latest.C,latest.D,latest.E,latest.F},latest.Hull);
+        // Whoever has the harpoon has no hand for the dice.
+        Sailor DicePartner(Sailor self)=>Vices.Facing(self,System.Array.FindAll(new[]{latest.A,latest.B,latest.C,latest.D,latest.E,latest.F},s=>!Harpooning(s.Id)),latest.Hull);
         // Can this stake be offered to partner? The host checks again.
         bool Affordable(int stake,ulong partner)=>stake==0 || board!=null && (board.Stage==TripStage.Sailing || board.LockerOpen) &&
             Vice.Get(Me).Cash>=stake && Vice.Get(partner).Cash>=stake;

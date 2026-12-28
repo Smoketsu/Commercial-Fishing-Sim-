@@ -225,7 +225,7 @@ namespace Minnow
                 if (jump) cmd.Keys|=Buttons.Jump;
                 if (grab) cmd.Keys|=Buttons.Reel;
                 if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
-                if (!raised && !HarpoonMine && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && latest.Get(Me).Mode!=Mode.Ski && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
+                if (!raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && latest.Get(Me).Mode!=Mode.Ski && Mouse.current!=null && Mouse.current.leftButton.isPressed) cmd.Keys|=Buttons.Reel;
                 RepairCommand(latest.Get(Me),ref cmd);
             }
             jump=grab=false;

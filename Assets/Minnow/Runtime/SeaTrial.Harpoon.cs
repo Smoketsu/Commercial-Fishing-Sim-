@@ -15,7 +15,9 @@ namespace Minnow
         // Sharks can come to the gear of this trip, so the harpoon is aboard.
         bool HarpoonKit=>NetFishing || Rigged==RailKit.Squid;
         // This player has it, as far as this screen knows.
-        bool HarpoonMine=>Menace.Harpooner!=0 && Menace.Harpooner==LineSeat();
+        bool HarpoonMine=>Harpooning(Me);
+        // That crew member has it. id: their player id.
+        bool Harpooning(ulong id)=>Menace.Harpooner!=0 && latest.At(Menace.Harpooner-1).Id==id;
         // This player could take it: on deck with nothing in their hands.
         bool HarpoonHands(Sailor self)
         {
@@ -36,10 +38,15 @@ namespace Minnow
             int seat=LineSeat();
             if(!HarpoonKit || seat==0 || !Application.isFocused || self.Mode!=Mode.Deck || !LineHandsFree(self))return false;
             bool mine=Menace.Harpooner==seat;
-            var person=k.eKey.isPressed?Focus(self):default; // Somebody in trouble always comes before the sharks, also at the rack.
+            // Somebody in trouble always comes before the sharks, also at the rack. A short tap can be over within its own frame.
+            var person=k.eKey.isPressed || k.eKey.wasPressedThisFrame?Focus(self):default;
             string words=SharkHarpoon.Find(self,person,Menace,seat-1,HarpoonHands(self),out var use);
-            if(mine && CrewRules.Rescue(person)){StartGrip(self,person);return true;}
-            if(!mine && Menace.Harpooner==0 && Time.unscaledTime<takeUntil && !k.eKey.isPressed)return true; // A click now would raise the hands and lose it again.
+            if(CrewRules.Rescue(person))
+            {
+                if(mine)StartGrip(self,person);
+                return mine;
+            }
+            if(!mine && Menace.Harpooner==0 && Time.unscaledTime<takeUntil)return true; // A click now would raise the hands and lose it again, or shove somebody.
             if(words==null)return false;
             if(mine && raised)CancelPass();
             if(k.eKey.wasPressedThisFrame){local.HarpoonRpc(use,-1,latest.Epoch);takeUntil=mine?0:Time.unscaledTime+.5f;}

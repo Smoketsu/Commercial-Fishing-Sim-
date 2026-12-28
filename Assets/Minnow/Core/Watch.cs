@@ -269,6 +269,7 @@ namespace Minnow
         // so their click would haul the ring straight back. Kept while the ring flies, because a guest's throw can
         // arrive before the button that made it.
         ulong thrower;
+        byte harpoonClick;              // One bit for each crew slot that had the harpoon and hasn't let go of that same button since. That click must not haul the ring either.
         internal static void BeginClimb(ref Sailor s)
         {
             s.Mode=Mode.Climbing; s.Progress=0; s.Velocity=V.Zero; s.Pos=Deck.Ladder-V.UnitY;
@@ -309,7 +310,9 @@ namespace Minnow
                     else Box.Release(old,V.Zero); // From old, like everybody's feet: Box.Step below takes it from there to f.
                 }
                 if (s.Id==thrower && Line.State!=RingMode.Flying && input.Seq>0 && !input.Has(Buttons.Reel)) thrower=0; // Seq 0: no packet came, which isn't letting go.
-                if (s.Id!=thrower && !carrying && !Fishing.Busy(s.Id) && !Harpooning(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
+                if (Harpooning(s.Id)) harpoonClick|=(byte)(1<<i);
+                else if (input.Seq>0 && !input.Has(Buttons.Reel)) harpoonClick&=(byte)~(1<<i);
+                if (s.Id!=thrower && (harpoonClick>>i&1)==0 && !carrying && !Fishing.Busy(s.Id) && !s.Holding && s.Mode==Mode.Deck && s.Hands<HandPose.Crate && input.Has(Buttons.Reel) &&
                     Deck.Nearby(s.Pos,s.Mode,Cargo)==Fixture.Ring) pull=true;
             }
             StepAnchor(inputs,f);

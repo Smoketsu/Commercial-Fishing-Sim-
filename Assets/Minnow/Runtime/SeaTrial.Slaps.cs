@@ -76,7 +76,7 @@ namespace Minnow
             for(int i=0;i<6;i++)
             {
                 var s=latest.At(i);float score=SlapRound.Score(self,s);
-                if(score<best && SlapRound.Free(s,latest.Fishing,latest.Box.Owner,latest.Line.User)){best=score;found=s.Id;}
+                if(score<best && !Harpooning(s.Id) && SlapRound.Free(s,latest.Fishing,latest.Box.Owner,latest.Line.User)){best=score;found=s.Id;}
             }
             return found;
         }

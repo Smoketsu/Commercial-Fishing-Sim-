@@ -29,10 +29,10 @@ It hangs by the left corner of the wheelhouse on every net and squid trip. A **H
 
 1. Look at it from beside the wheelhouse door and press **E**. It needs both hands, so put fish, a squid line or the winch down first.
 2. Aim at a fin and click **LMB**. It reaches 12 m. Trailing sharks come that close only at the end of the warning.
-3. A hit drives that shark off for the day. It is not killed or brought aboard. Two sharks bite every 12 seconds instead of 8, and one every 24. The bite that is already due comes later too, by the same share. The third hit ends the visit.
+3. A hit drives that shark off for the day. It is not killed or brought aboard. Two sharks bite every 12 seconds instead of 8, and one every 24. The bite that is already due comes later too, unless a thrown fish keeps them away longer anyway. The third hit ends the visit.
 4. The harpoon comes back on its line in 4 seconds, after a hit or a miss.
 5. **E** hangs it up from anywhere. It also goes back by itself when you fall in, leave the crew, catch a crewmate, take a patch or other gear, or when the sharks have gone.
-6. With it in your hands you can do no other work: no winch, no engine, no life ring rope, no catching fish, no beer and no games. Two things always work: **E** to help a crewmate in trouble, and **X** beside a running winch to stop it.
+6. With it in your hands you can do no other work: no winch, no engine, no life ring rope, no catching fish, no grabbing or shoving, no beer and no games. After it is gone, let go of **LMB** once before you haul the ring. Two things always work: **E** to help a crewmate in trouble, and **X** beside a running winch to stop it.
 
 The wheelhouse blocks a throw. Only one player can have the harpoon, and the hired deckhand never takes it, so alone you throw while the deckhand scoops. Feeding them with **G** still works, also for a crewmate while you throw.
 
@@ -81,12 +81,13 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Threat.Flight` | ticks | Time until a thrown harpoon is back in hand |
 | `Threat.Throws`, `Struck` | count, shark from 1 | Throws so far, and what the last one hit, 0 for a miss. A new throw starts the picture and the sound on every screen |
 | `Watch.Harpooning(id)` | yes or no | Whether that player has the harpoon now |
-| `Watch.EmptyHands(s)` | yes or no | On deck with nothing in either hand, the harpoon included. Rescues, leaks and the winch's emergency stop don't ask it |
+| `Watch.EmptyHands(s)` | yes or no | On deck without a tote, ring, crate, crewmate or harpoon in the hands. Callers check rods, patches and raised hands themselves. Rescues, leaks and the emergency stops of the winch and the practice switchboard don't ask it |
+| `Watch.harpoonClick` | one bit a crew slot | Who had the harpoon and hasn't let go of the button since. That click doesn't haul the ring |
 | `Watch.biteEvery`, `BiteEvery` | ticks | Time between bites of a whole pack at the gear in use, and of the sharks that are left |
 | `Watch.StretchBite(before)` | `before`: sharks before the hit | Puts off the bite already due when a shark goes. `Next` grows by `before` / `Sharks`, up to one whole `BiteEvery`. A longer wait after a thrown fish stays as it is |
 | `SharkHarpoon.Find(self, near, t, slot, free, use)` | `near`: the crewmate in front | The words on screen and what **E** does. Nothing while `near` is in trouble |
-| `SeaTrial.HarpoonMine` | yes or no | This player has it, as far as their screen knows |
-| `SeaTrial.takeUntil` | seconds | Until then a pickup waits for the host's answer, at most half a second. A click in that time does nothing |
+| `SeaTrial.Harpooning(id)`, `HarpoonMine` | yes or no | That crew member, or this player, has it, as far as this screen knows. Nobody is offered a game with them |
+| `SeaTrial.takeUntil` | seconds | Until then a pickup waits for the host's answer, at most half a second. Clicks and gear keys in that time do nothing. A rescue and **X** still work |
 | `SeaTrial.throwsHeard`, `HarpoonView.throws`, `fresh` | count, count, yes or no | Throws already heard and shown. The first state after joining sets them, so an old throw is not played |
 | `SharkHarpoon.Reach`, `Aim` | 12, 0.6 m | Longest throw from the eye, and how near the fin it must pass |
 | `SharkHarpoon.Retrieve` | 200 | Ticks until it is back |

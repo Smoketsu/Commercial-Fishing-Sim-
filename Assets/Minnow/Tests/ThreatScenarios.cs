@@ -242,8 +242,12 @@ namespace Minnow
             Run(150,0);Check(w.Line.State==RingMode.Floating,"ring in the water");
             w.Threat=Biting(1);Run(20,Buttons.Reel);
             Check(w.Line.State==RingMode.Floating,"the harpooner's click leaves the ring");
-            w.Threat.Harpooner=0;Run(1,Buttons.Reel);
-            Check(w.Line.State==RingMode.Returning,"free hands haul it");
+            w.Threat.Harpooner=0;Run(20,Buttons.Reel);
+            Check(w.Line.State==RingMode.Floating,"nor does the same click once the harpoon is gone");
+            keys[1]=default;w.Tick(keys,f,f,sea);Run(5,Buttons.Reel);
+            Check(w.Line.State==RingMode.Floating,"a lost packet isn't letting go");
+            Run(1,0);Run(1,Buttons.Reel);
+            Check(w.Line.State==RingMode.Returning,"a new press with free hands hauls it");
         }
         // Nobody works the winch with the harpoon in their hands, but anybody can stop it.
         static void HarpoonAndWinch()
@@ -312,8 +316,17 @@ namespace Minnow
             Check(Words()==null && act==HarpoonAct.None,"E is for the rescue at the rack");
             w.Threat.Harpooner=1;Check(Words()==null && act==HarpoonAct.None,"and with the harpoon");
             w.Crew[0].Board(new V(0,0,0));w.Crew[0].Yaw=180;w.Crew[1].Board(new V(0,0,-1));w.Crew[1].Mode=Mode.Stagger;
+            Check(!Do(w,CrewAction.Shove) && w.Threat.Harpooner==1,"no shoving with it");
             Check(Do(w,CrewAction.Grab),"the harpooner catches them");
             w.StepThreat(Level,1,true,Threat.SharkBite);Check(w.Threat.Harpooner==0,"and the harpoon hangs again");
+            // Nobody grabs or shoves a crewmate who is well.
+            foreach(var prank in new[]{CrewAction.Grab,CrewAction.Shove})
+            {
+                w=new Watch();w.Join(1);w.Join(2);
+                w.Crew[0].Board(new V(0,0,0));w.Crew[0].Yaw=180;w.Crew[1].Board(new V(0,0,-1));
+                w.Threat=Biting(0);Check(!Do(w,prank) && w.Crew[1].Mode==Mode.Deck,"no "+prank+" with the harpoon");
+                w.Threat.Harpooner=0;Check(Do(w,prank),prank+" with free hands");
+            }
         }
         // What a throw hits, in deck metres.
         static void HarpoonAim()
