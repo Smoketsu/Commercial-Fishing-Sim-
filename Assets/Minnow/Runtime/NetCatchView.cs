@@ -13,6 +13,8 @@ namespace Minnow
         readonly Transform scoop,fall;      // Middle of the hoop with its bag, and the rope from the davit.
         readonly List<Transform> big=new List<Transform>(),herring=new List<Transform>(); // Reused fish models of each kind. big: NetHaul.Large, mackerel or salmon.
         readonly Transform[] boxes=new Transform[NetHaul.MaxBoxes]; // Closed boxes on the deck pads.
+        const int Beads=5;                   // Drops that one splash throws up.
+        readonly Transform[] froth=new Transform[NetHaul.MostFish],beads=new Transform[NetHaul.MostFish*Beads]; // White water where each fish in the net last broke the surface, and its drops.
         readonly List<Material> paints=new List<Material>();        // Destroyed with the view.
         readonly Material twine;
         int usedBig,usedHerring;            // Fish models placed this frame.
@@ -45,15 +47,24 @@ namespace Minnow
                 boxes[i]=NetRigView.Group(root,"Net box "+(i+1),Deck.Pad(5-i).U());
                 view.AddGear("FishBox",boxes[i],Vector3.zero);
             }
+            var white=Paint("White water",new Color(.86f,.93f,.92f),0);
+            white.SetFloat("_EmissiveExposureWeight",0);white.SetVector("_EmissiveColor",new Vector4(.22f,.25f,.25f,1)); // Always this bright, so that it shows at night too.
+            Transform Drop() // One blob of it.
+            {
+                var t=NetRigView.Part(root,PrimitiveType.Sphere,white,Vector3.zero,Vector3.one);
+                t.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;return t;
+            }
+            for(int i=0;i<froth.Length;i++)froth[i]=Drop();
+            for(int i=0;i<beads.Length;i++)beads[i]=Drop();
         }
         // Places one fish. mark: its size and freshness. at, way: its middle and how it is turned, in the world. mine: this player holds it.
-        // lies: it rests on something below at. at is right for a fish of the usual size, so a thicker one moves up.
-        void Put(MarketFish kind,FishMark mark,Vector3 at,Quaternion way,bool lies=false,bool mine=false,bool read=true)
+        // lies: it rests on something below at. at is right for a fish of the usual size, so a thicker one moves up. read: looking at it shows its size. grow: how many times larger than life it is drawn.
+        void Put(MarketFish kind,FishMark mark,Vector3 at,Quaternion way,bool lies=false,bool mine=false,bool read=true,float grow=1)
         {
             var t=Next(kind);
             float half=FishMark.Length(kind)*.005f*mark.Scale; // Half its length, metres.
             if(lies)at+=hull.up*((kind==MarketFish.Herring?.013f:kind==MarketFish.Salmon?.045f:.0235f)*(mark.Scale-1));
-            t.SetPositionAndRotation(at,way);t.localScale=Vector3.one*mark.Scale;
+            t.SetPositionAndRotation(at,way);t.localScale=Vector3.one*(mark.Scale*grow);
             if(read)view.Sights.Add(at+way*X*half,at-way*X*half,kind,mark,mine);
         }
         // Nose points along +X. Mackerel are longer than herring, and salmon longer still.
@@ -75,6 +86,27 @@ namespace Minnow
             pool[n].gameObject.SetActive(true);
             return pool[n];
         }
+        // Splash i in the net. at: where the fish broke the surface, in the world. age: seconds ago. spread: see NetBall.Open.
+        void Splash(int i,Vector3 at,float age,float spread)
+        {
+            const float last=1.1f,fly=.6f;   // How long the white water and its drops can be seen, seconds.
+            float big=.45f+.55f*spread;        // Size against that of a splash far off.
+            froth[i].gameObject.SetActive(age<last);
+            if(age<last)
+            {
+                float wide=(.3f+.8f*Mathf.Sqrt(age/last))*big,thick=.12f*big*(1-age/last); // Metres. It spreads and sinks away.
+                froth[i].SetPositionAndRotation(at,Quaternion.Euler(0,i*77,0));froth[i].localScale=new Vector3(wide,thick,wide*.7f);
+            }
+            for(int k=0;k<Beads;k++)
+            {
+                var bead=beads[i*Beads+k];
+                bead.gameObject.SetActive(age<fly);
+                if(age>=fly)continue;
+                var side=Quaternion.Euler(0,72*k+50*i,0)*Z; // The way it flies off.
+                bead.position=at+(side*(.7f*age)+Y*((2.3f+.35f*(k%3))*age-4.9f*age*age))*big;
+                bead.localScale=Vector3.one*(.15f*big*(1-.6f*age/fly));
+            }
+        }
         public void Hide(){if(root)root.gameObject.SetActive(false);}
         public void Dispose()
         {
@@ -83,8 +115,8 @@ namespace Minnow
             foreach(var m in paints)Object.Destroy(m);
         }
 
-        // s: catch state. world: blended crew. me: this player's id. eye: their camera. net, room: middle of the closed net in world metres, and the radius of its ball of fish. See NetBall. No fish are drawn there while room is 0.
-        public void Show(HaulState s,in Snapshot world,ulong me,Transform eye,Vector3 net,float room)
+        // s: catch state. world: blended crew. me: this player's id. eye: their camera. ocean: for the height of the water. net, room: middle of the closed net in world metres, and the radius of its ball of fish. See NetBall. No fish are drawn there while room is 0.
+        public void Show(HaulState s,in Snapshot world,ulong me,Transform eye,Ocean ocean,Vector3 net,float room)
         {
             root.gameObject.SetActive(true);
             usedBig=usedHerring=0;
@@ -95,14 +127,25 @@ namespace Minnow
                 big.Clear();
             }
             var flat=hull.rotation*Quaternion.Euler(90,0,0); // A fish lying on its side.
-            // Fish circling in the closed net, just under the surface. The circles get tighter as the net comes in.
+            // Fish circling in the closed net, at the surface. The circles get tighter as the net comes in.
+            float spread=NetBall.Open(room);
             if(room>0)swum+=Time.deltaTime*NetBall.Tight/room;
-            for(int i=0;i<s.Pocket && room>0;i++)
+            int inside=room>0?Mathf.Min(s.Pocket,froth.Length):0; // Fish to draw there.
+            for(int i=0;i<inside;i++)
             {
-                float turn=swum*(70+i%3*22)+i*137;           // Degrees round the net.
-                var way=Quaternion.Euler(0,turn+7*Mathf.Sin(Time.time*13+i*2),0); // The nose swings a little with each beat of the tail.
-                Put(i<s.PocketHerring?MarketFish.Herring:drawn,s.Mark(Berth.Pocket,i),net+NetBall.Place(i,turn,room).U(),way,read:false);
+                float pace=70+i%3*22,turn=swum*pace+i*137;   // Degrees it circles in a second of swum, and its way round the net.
+                var leap=NetBall.Leap(i,Time.time,spread);
+                Vector3 Sea(float round) // The water where fish i is that many degrees round the net.
+                {
+                    var p=net+NetBall.Place(i,round,room).U();p.y=ocean.DisplayHeight(p.N());return p;
+                }
+                var kind=i<s.PocketHerring?MarketFish.Herring:drawn;
+                // The nose swings a little with each beat of the tail, and the fish rolls so that its silver side flashes.
+                var way=Quaternion.Euler(0,turn+7*Mathf.Sin(Time.time*13+i*2),0)*Quaternion.AngleAxis(leap.Nose,Z)*Quaternion.AngleAxis(55*Mathf.Sin(Time.time*4+i*2),X);
+                Put(kind,s.Mark(Berth.Pocket,i),Sea(turn)+Y*leap.Height,way,read:false,grow:kind==MarketFish.Salmon?1.1f:1.25f+1.05f*spread); // Herring and mackerel are small to see from 15 m away.
+                Splash(i,Sea(turn-pace*leap.Splash*NetBall.Tight/room),leap.Splash,spread);
             }
+            for(int i=inside;i<froth.Length;i++)Splash(i,default,99,0); // None.
             // Fish in the well tumble in from the scoop and come to rest on each other. See WellPile.
             well.Clear();
             for(int i=0;i<s.InWell;i++)well.Add((i<s.Herring?MarketFish.Herring:drawn,s.Mark(Berth.Well,i)));
