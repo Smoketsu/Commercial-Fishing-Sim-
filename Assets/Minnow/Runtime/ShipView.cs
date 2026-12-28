@@ -41,7 +41,7 @@ namespace Minnow
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
             "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump","CatchBucket","TunaRod","Gaff","TailRope","JonahCrab","JonahCrabFar","JonahCrabEggs","TunaHarpoon",
-            "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp",
+            "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp","ScallopDredge","Scallop","DeckRock","FreeingPort","FilletKnife",
             "HeronHull","HeronHullSigns","HeronHold","HeronEngine","HeronSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm","HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
             "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel",

@@ -40,6 +40,8 @@ Her bridge has five other models of its own. `BridgeLining` is the panelling, ce
 
 What the harbor workers use: `QuayFairlead` (the roller Mac hauls over) and `QuayBoxFull` (Sol's iced herring) stand in `InletArt.Crew.cs`. Bell Bank's yard gear (`FishTub…`, `DunnageBed`, `PalletPile`, `HoseCoil`, `YardLight`, `WallLight`, `BellCrane`, `BellSteps`, `BellSpout`) stands where `BellBuilder.Yard` puts it. `BellPort` still draws the glowing glass of the lamps, so keep the housings where they are. `FishTubSling` hangs on the crane and `BellYard` moves it; `BellCrane`'s wire must end above it. `tub`, `fish` and `icebed` make more of the same.
 
+The Blue Heron's scallop gear is `ScallopDredge`, `Scallop`, `DeckRock` and `FreeingPort`. `ScallopView.cs` places all of them. The first two have parts that the game moves: `Load`, the catch between the rings, which sinks, and `Top` and `Meat`, the upper shell and what is under it. `loose` with `home=True` bakes such a part apart from the rest and puts it back at the model's origin. `ribs` and `valve` make a shell, `rockface` and `stone` a rock, `shackle` a small bent bar. See [Docs/Scallops.md](../../Docs/Scallops.md).
+
 `rope.py` makes `LaidRope`, the repeating rope surface that `RopeTube.cs` wraps round ropes that move: Mac's line, the boat's mooring lines and her anchor rope.
 
 Letters, bands, stripes and dial marks are always flat paint in the texture, never shapes. Use `words` for letters, `striped` for level bands, and `hazard` and `dialface` as patterns for anything else.

@@ -25,6 +25,13 @@ namespace Minnow
         int heardLost;                    // Spilled crate count already heard.
         int heardFalling;                 // Fish dropping through the hatch in the last frame.
         bool heardOpen;                   // The cod end was open in the last frame.
+        bool heardFast,heardBroke;        // A boulder held the dredge, and its weak link had parted, in the last frame.
+        int heardOver;                    // Pieces of rubble going over the side in the last frame.
+        int heardKeep,heardRock;          // Most scallops and most rubble in the dredge so far on this tow.
+        int heardPile;                    // Pieces loose on deck in the last frame.
+        bool heardDredge;                 // The dredge lay on deck in the last frame.
+        int gained;float gainEnd;         // Scallops that came into the dredge just now, and until when the screen shows them, seconds.
+        int heardShells;                  // Work left on the shucking table in the last frame: 3 for a shut shell, 2 for a cut one, 1 for an open one.
         int heardStrays;                  // Crabs and fish on the sorting table in the last frame.
         int heardThrows,heardLanded,heardShaken,heardBites; // Scoops of bait thrown, fish swung aboard, fish that got off and hooks with a fish on, for all poles together.
         bool heardNip;                    // This player's hand was pinched in the last frame.
@@ -196,11 +203,12 @@ namespace Minnow
             float y=ColumnTop;
             void Row(string text,bool alarm)=>ShipRow(ref y,text,alarm);
             string gear=stale?"Link lost":ShipGuide.Net(shipSeen);
-            Row("NET   "+gear,stale || shipSeen.Escaped || Plant.NetTime>0 && (!Plant.Power || Mathf.Abs(Plant.Knots)>=3.5f));
+            Row((Plant.Trawl.Dredging?"DREDGE   ":"NET   ")+gear,stale || Plant.Trawl.Fast || Plant.Trawl.Broke || shipSeen.Escaped || Plant.NetTime>0 && (!Plant.Power || Mathf.Abs(Plant.Knots)>=3.5f));
             var trawl=Plant.Trawl;
+            if(ShipGuide.Catch(shipSeen,Time.time<gainEnd?gained:0) is string kept)Row(kept,false);
             if(Plant.NetPhase!=1 && Plant.NetPhase!=3 && !shipSeen.Full && !trawl.Landed)
                 Row(shipSeen.InRing>0 && !trawl.On?$"{shipSeen.InRing} fish beside the port rail":shipSeen.SchoolRange>0?
-                    (trawl.Shrimping?"Shrimp":Plant.Poles!=null?"Bait fish":"School")+$"   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":trawl.Shrimping?"No shrimp here":"No school in net range",false);
+                    (trawl.Shrimping?"Shrimp":trawl.Dredging?"Scallops":Plant.Poles!=null?"Bait fish":"School")+$"   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":trawl.Shrimping?"No shrimp here":trawl.Dredging?"No scallops left":"No school in net range",false);
             if(Plant.Poles is PoleRig poles)
             {
                 Row("POLES   "+poles.Line(Plant),poles.Dry>250 && !Plant.Power);
@@ -208,9 +216,9 @@ namespace Minnow
                 if(poles.Bait<=4 && poles.School==0 && shipSeen.SchoolRange==0)
                     Row($"Bait   {spot.Name}   {Inlet.Range(here,spot.Point):F0} m   {Soundings.Bearing(spot.Point-here):000}°",false);
             }
-            if(trawl.Loose.Count>0)Row(trawl.Loose.Count+(trawl.Shrimping?" scoops":" fish")+" loose on deck",false);
+            if(ShipGuide.Pile(trawl) is string pile)Row(pile,false);
             if(Plant.Raw+Plant.Sorted+Plant.Cut>0)
-                Row($"Sort {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
+                Row($"{(trawl.Shuck.Busy?"Shuck":"Sort")} {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
             Row($"Hold {shipSeen.Booked}/{HeronShip.MaxBoxes}    Chute {ShipGuide.Chute(Plant)}",Plant.Fault!=0 || Plant.Damage);
             int open=shipSeen.Aboard-shipSeen.Booked; // Crates the buyer would not count.
             if(open>0 && board!=null && board.Tied)Row($"{open} not latched   Will not sell",true);
@@ -258,14 +266,42 @@ namespace Minnow
             else if(w.Revision>heardRevision)Spot("Latch",self.Pos+V.UnitY,.3f);
             heardLost=w.LostToDeck;heardRevision=w.Revision;
             int falling=0; // Fish dropping through the hatch now.
-            foreach(var f in w.Trawl.Loose)if(f.Fall>0)falling++;
+            int over=0;    // Rubble going over the side now.
+            foreach(var f in w.Trawl.Loose)if(f.Fall>0){if(f.Kind==Rubble.Kind)over++;else falling++;}
             if(first){}
-            else if(w.Trawl.Open && !heardOpen)Spot("Fish1",new V(HeronTrawl.Knot.X,.2f,HeronTrawl.Knot.Y-HeronHull.Mid),1,Bus.Gear,"Fish spill out on deck");
+            else if(w.Trawl.Open && !heardOpen)Spot("Fish1",new V(HeronTrawl.Knot.X,.2f,HeronTrawl.Knot.Y-HeronHull.Mid),1,Bus.Gear,w.Trawl.Dredging?"Rock and shell spill out on deck":"Fish spill out on deck");
             else if(falling>heardFalling)Spot("Fish1",new V(0,0,HeronTrawl.HatchAft-HeronHull.Mid),.35f,Bus.Gear);
+            var stern=new V(0,1,-HeronHull.Mid);       // Where the dredge's wire leaves the boat, deck metres.
+            var shuck=w.Trawl.Shuck;int shells=0;foreach(var s in shuck.Shells)if(s.On)shells+=3-s.Stage;
+            if(!first)
+            {
+                if(w.Trawl.Fast && !heardFast)Spot("Thud",stern,1,Bus.Gear,"The dredge is fast on a boulder");
+                if(w.Trawl.Broke && !heardBroke)Spot("Snap",stern,1,Bus.Gear,"The weak link snaps");
+                if(over>heardOver)Spot("Splash",new V(4,-1.2f,3.5f-HeronHull.Mid),.4f);
+                if(shuck.Busy && shells<heardShells)Spot("Latch",new V(-2.3f,1,5.1f-HeronHull.Mid),.4f);
+                // What goes into the dredge is felt and heard along the wire: a knock for rock, a rattle for scallops.
+                if(w.Trawl.Dredging && w.NetPhase==2)
+                {
+                    int more=w.Trawl.Keep-heardKeep; // Scallops since the last frame.
+                    if(more>0)
+                    {
+                        bool fresh=Time.time>=gainEnd; // The last ones are no longer on the screen.
+                        gained=(fresh?0:gained)+more;gainEnd=Time.time+3;
+                        Spot("Dice",stern,.9f,Bus.Gear,fresh?"Scallops rattle into the dredge":null);
+                    }
+                    else if(w.Trawl.Bag-w.Trawl.Keep>heardRock)Spot("Thud",stern,.3f);
+                }
+                else gainEnd=0;
+                if(w.Trawl.Dredging && w.Trawl.Landed && !heardDredge)Spot("Clunk",new V(HeronTrawl.Knot.X,.3f,1.4f-HeronHull.Mid),1,Bus.Gear,"The dredge drops on deck");
+                if(w.Trawl.Dredging && w.Trawl.Open && w.Trawl.Loose.Count>heardPile)Spot("Thud",new V(HeronTrawl.Knot.X,.1f,3.2f-HeronHull.Mid),.45f); // The next lot of rock lands.
+            }
+            bool empty=w.Trawl.Bag==0;     // A new tow. Otherwise the counts never go down, because a guest's run ahead and are then put back.
+            heardKeep=empty?0:Mathf.Max(heardKeep,w.Trawl.Keep);heardRock=empty?0:Mathf.Max(heardRock,w.Trawl.Bag-w.Trawl.Keep);heardPile=w.Trawl.Loose.Count;heardDredge=w.Trawl.Landed;
+            heardFast=w.Trawl.Fast;heardBroke=w.Trawl.Broke;heardOver=over;heardShells=shuck.Busy?shells:0;
             var table=w.Trawl.Table;int seat=LineSeat()-1;
-            bool nip=seat>=0 && table.Hurt(seat);
+            bool nip=seat>=0 && (table.Hurt(seat) || shuck.Hurt(seat)); // By a crab, or by the knife.
             if(!first && table.Busy && table.Count<heardStrays)Spot("Splash",new V(-4,-1.2f,5.1f-HeronHull.Mid),.35f);
-            if(nip && !heardNip)Spot("Slap1",self.Pos+V.UnitY,.5f,Bus.Gear,"A crab pinches you");
+            if(nip && !heardNip)Spot("Slap1",self.Pos+V.UnitY,.5f,Bus.Gear,shuck.Busy?"The knife slips into your glove":"A crab pinches you");
             heardStrays=table.Busy?table.Count:0;heardNip=nip;
             HearPoles(w.Poles,first);
             heardOpen=w.Trawl.Open;heardFalling=falling;
@@ -327,6 +363,35 @@ namespace Minnow
                 top.y=ocean.DisplayHeight(top.N());
                 Boil(top,force);
                 if(ocean.contact)ocean.contact.Boils.Add(new Vector4(top.x,force,top.z,1+.6f*force));
+            }
+        }
+        const int DredgeDrops=70;                      // Drops falling from the dredge at the same time while it is full of water.
+        // White water where the dredge breaks the surface, and the water that runs out of its rings on the way aboard. Runs while the spray mesh is filled.
+        void DredgeWater()
+        {
+            if(Plant==null || !Plant.Trawl.Dredging || Plant.NetPhase!=3 || Plant.NetTime>HeronTrawl.Hang+2)return;
+            float left=Plant.NetTime,now=Time.time;    // left: seconds to the end of the haul.
+            var hull=display.Hull;
+            var at=Heron.ScallopView.Aloft(Mathf.Min(left,HeronTrawl.Hang),Plant.Trawl.Sway); // The dredge, model metres.
+            Vector3 World(Vector3 p)=>hull.World(new V(p.x,p.y,p.z-HeronHull.Mid)).U();        // p: model metres.
+            const float breaks=3.7f;                   // It breaks the surface this long before the end of the haul, seconds.
+            float force=Mathf.Clamp01(1-Mathf.Abs(left-breaks)/1.8f); // Of the white water, 0 to 1.
+            var top=World(at);top.y=ocean.DisplayHeight(top.N());
+            if(force>0)
+            {
+                Boil(top,force);
+                if(ocean.contact)ocean.contact.Boils.Add(new Vector4(top.x,force,top.z,1+.6f*force));
+            }
+            if(left>breaks)return;
+            for(int d=0;d<DredgeDrops*(.2f+.8f*left/breaks);d++) // It runs dry on the way.
+            {
+                float beat=now*1.4f+Chance(d,5),age=(beat-Mathf.Floor(beat))*.7f; // age: seconds since this drop left the rings.
+                int n=d+DredgeDrops*((int)beat%997);   // A new drop on every fall.
+                var from=at+new Vector3(1.4f*Chance(n,6)-.7f,-.9f*Chance(n,7),.4f*Chance(n,8)-.2f); // The bag hangs below the mouth.
+                var p=from+Vector3.down*(4.905f*age*age);
+                if(p.z>0 && p.y<0)continue;            // It has hit the deck.
+                var drop=World(p);
+                if(drop.y>top.y)FlyingDrop(drop,Vector3.down*(9.81f*age+.5f),.004f+.006f*Chance(n,9));
             }
         }
         // The winch loop of either big boat. at: where the winch stands, deck metres.

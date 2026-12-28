@@ -16,7 +16,7 @@ namespace Minnow
             BiteEdge,PumpBudget,PauseAndRegrip,LooseHookRecovery,GuidedSix,
             FocusAndRelease,RodInFrame,DialSweep,ScaledDial,FishRoll,
             QuietApproach,BaitPlans,FalseTap,SchoolPressure,FeedingCues,LooseCatch,PendingBatch,EscapeGate,
-            SoloRods,SoloNet,SoloNetFull,SoloNetWaits,SoloNetCalledAway,SoloNetTakesOver,SoloSquid,SoloTuna,SoloTunaChase,SoloHeron,SoloShrimp,SoloCrab,SoloBreaker,SoloRepairs,SoloContract,TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,DiceAndDrinks,SkiRide,SkiDuck,SkiFish,SkiPrediction,SkiAshore,JunkAboard,JunkPulls,GnomeThrown,DiscoParty,TrophyWon,LookoutRoof,LookoutBirds,TuneEngine,TuneNotes,TrailLure,TrailSlow,TrailFlamingo,JoinCodeText,GraphicsLevels,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
+            SoloRods,SoloNet,SoloNetFull,SoloNetWaits,SoloNetCalledAway,SoloNetTakesOver,SoloSquid,SoloTuna,SoloTunaChase,SoloHeron,SoloShrimp,SoloScallop,SoloCrab,SoloBreaker,SoloRepairs,SoloContract,TestCompanyLedger,TestCompanyDays,TestCompanySaves,TestCompanyTrip,TestCompanyNet,DiceAndDrinks,SkiRide,SkiDuck,SkiFish,SkiPrediction,SkiAshore,JunkAboard,JunkPulls,GnomeThrown,DiscoParty,TrophyWon,LookoutRoof,LookoutBirds,TuneEngine,TuneNotes,TrailLure,TrailSlow,TrailFlamingo,JoinCodeText,GraphicsLevels,ReceiptMath,BellSafety,ReplayRelief,BuyerTrip,TowAndDeadline,CaptainRelief,FrozenWrite,
             FloodRates,SquallResponse,FrontPassage,FrontForecast,FrontShelter,HardStopAndAnchor,AnchorRules,ShoreDepths,RunningAground,StaysAground,GroundingRules,RescueTow,OddCorners,TowRules,LaunchKeepsClear,PatchRace,ExposureRescue,LooseLoad,SwimmerReturns,SwimmerRejoins,SoloCourse,SavedButReportedFailed,WreckLedger,ReturnRules,TowGeometry,JobRules,MateIntoCaptain,LockerTransactions,ReportOrdering,StationJobs,VoiceRoutes,ChartOrders,OperatorBonuses,
             InputAfterOutage,InputAfterFreeze,LateMoves,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
@@ -28,7 +28,7 @@ namespace Minnow
             VoiceDevices,VoiceContinuity,BellBankSqualls,SeaUnderCloud,
             LaunchControl,RudderBurst,PropWash,WakeContinuity,WetShoulder,NightFoam,RegionWater,SurfLines,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
-            HeronWalk,HeronOverboard,ToteUnderWay,HeronFishing,HeronTrouble,HeronDrill,HeronTrawling,HeronDeckFish,ShrimpTow,ShrimpSorting,ShrimpTrip,HeronStability,HeronPurchase,HeronLastTick,QuayWalk,QuayEdge,DisplayWalk,
+            HeronWalk,HeronOverboard,ToteUnderWay,HeronFishing,HeronTrouble,HeronDrill,HeronTrawling,HeronDeckFish,ShrimpTow,ShrimpSorting,ShrimpTrip,ScallopBeds,ScallopTow,ScallopBoulder,ScallopDeck,ScallopLeftRock,ScallopShucking,ScallopTrip,HeronStability,HeronPurchase,HeronLastTick,QuayWalk,QuayEdge,DisplayWalk,
             IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,SoundingChart,SoundingRegion,SoundingScenery,NoioChart,NoioRegion,NoioJobs,PoleGrounds,PoleBait,PoleFrenzy,PoleSwing,PoleLastBox,PoleTrip,PoleWire,SoloPoles,SoloPolesFull,SoloUnstuck,CareerNoio,NoioGround,
             BoatIceDeck,BoatIceDavit,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,

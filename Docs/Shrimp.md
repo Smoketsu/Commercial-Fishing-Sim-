@@ -8,7 +8,7 @@ A third net on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch. It is towed 
 
 | Step | Where | Key |
 | --- | --- | --- |
-| Fit the shrimp net. R changes ring net, trawl, shrimp net and back, with the net on the drum | Winch controls at the stern | R |
+| Fit the shrimp net. R changes ring net, trawl, shrimp net, [scallop dredge](Scallops.md) and back, with the net on the drum | Winch controls at the stern | R |
 | Go to the shrimp. The panel at the top right shows distance and bearing to the nearest ground | Wheel | W and S, A and D |
 | Shoot the net and tow it across the ground | Winch controls, then wheel | E |
 | Keep it just above the mud. Slower sinks it, faster lifts it, and it follows about 3 seconds late | Wheel | W and S |
@@ -84,7 +84,7 @@ The rest:
 | `Job.FitShrimp` | HeronWatch.cs | Fits the shrimp net. At the end of the list, because the number goes over the network |
 | `FishLot.Crabs`, `Strays` | HeronShip.cs | Crabs and small fish still in a box |
 | `shrimpRange` = 5000 | HeronShip.cs | The nearest ground is always shown, metres. Other schools show at 150 |
-| `layout` = 149 | HeronShip.cs | Version of the deck packet |
+| `layout` = 150 | HeronShip.cs | Version of the deck packet |
 | `Population.WithShrimp` | Grounds.cs | Stocks the grounds, on trips of the Blue Heron only |
 | `Hand.Engaged` | HeronWatch.cs | The player is busy with a crewmate, a patch, the tote or the life ring, so their hand stays off the table |
 | `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,200 a day is an estimate |

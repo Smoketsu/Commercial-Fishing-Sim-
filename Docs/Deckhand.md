@@ -21,6 +21,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | Tuna | Stop on the ground. Once one is on, follow it, and tow it at 1 to 6 knots while it bleeds | Baits, chums, and does every job of the fight that you leave open |
 | Blue Heron, ring net | Hold her with the school in the ring | Shoots and hauls the net, cuts, packs, and latches the boxes in the racks |
 | Blue Heron, shrimp | Tow across the mud, then stop | Fits the shrimp net, shoots, hauls, clears the deck, sorts and stows |
+| Blue Heron, scallops | Tow slowly across the bed, then leave the engine in neutral for 5 seconds to have it hauled. When a boulder holds the dredge, neutral for a second or two frees it and the tow goes on | Fits the dredge, shoots, hauls, clears the deck, shucks and stows |
 | Blue Heron, poles | Stop beside the school and take a [pole](Poles.md) | Nets bait, throws it, runs the spray while you hold a pole, clears the deck and stows |
 | Northbound | Stop on crab ground, move 15 m between pots, come back to the buoys | Sets and lifts the pots, sorts, and carries the baskets to the wells |
 
@@ -44,6 +45,7 @@ Scripted: the boat is held beside the fish, and the player does nothing but stee
 | Tuna, boat following it | 1 tuna, $600 | 4.5 min | $525 |
 | Blue Heron, ring net | 11 of 12 boxes | 2.5 min | $1,050 for mackerel, which is 11 boxes |
 | Blue Heron, shrimp | 9 boxes, $1,350 | 6 min | $1,050 |
+| Blue Heron, scallops | 8 boxes, $1,200 | 9.3 min | $1,050 |
 | Northbound | 80 crab, $1,000 | 8.4 min | $875 |
 
 The longline earns less than its quota with two players as well. The rods make up for it on the same day.
@@ -92,7 +94,7 @@ The longline earns less than its quota with two players as well. The rods make u
 | --- | --- | --- |
 | `Enough` | 4 fish | Fish in the ring that are worth a haul. Fewer when the bait tank has room for only one to three more |
 | `patience` | 1,500 ticks, 30 s | Longest wait with the ring net in the water |
-| `Target` | the contract's fish | Tells it to fit the shrimp net |
+| `Target` | the contract's fish | Tells it to fit the shrimp net or the [dredge](Scallops.md) |
 | `inWater` | ticks | Time the net has been in the water |
 | `jammed` | false | It locked the chute to free a jam, so it unlocks it again |
 | `beat`, `holding` | ticks, false | Time spent on one stray on the sorting table, and whether it is in the hand |

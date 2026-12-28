@@ -82,13 +82,13 @@ namespace Minnow
         }
         // Gear that may land this species: longline gear of either size for cod and halibut, a net for the rest.
         // The Blue Heron comes with her own stern net.
-        // Only the Blue Heron tows a net along the bottom for shrimp, or carries the poles and the bait tank for skipjack.
+        // Only the Blue Heron tows a net along the bottom for shrimp or a dredge for scallops, or carries the poles and the bait tank for skipjack.
         // Only the Northbound carries pots and live wells.
         // Jig lines for squid and heavy rods for tuna come with Tin Minnow.
         public static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
             kind==MarketFish.Squid || kind==MarketFish.Tuna ||
             (CommercialHold.Live(kind) ? owns(Installation.Northbound) :
-            kind==MarketFish.Shrimp || kind==MarketFish.Skipjack ? owns(Installation.Heron) :
+            kind==MarketFish.Shrimp || kind==MarketFish.Skipjack || kind==MarketFish.Scallop ? owns(Installation.Heron) :
             kind==MarketFish.Cod || kind==MarketFish.Halibut ?
                 owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net) || owns(Installation.Heron));
         internal int Cash(Company b)
