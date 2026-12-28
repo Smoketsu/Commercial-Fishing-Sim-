@@ -323,7 +323,7 @@ namespace Minnow
             b.Until(()=>b.Rig.MarkerReady,5000,"back to the marker");
             int open=Seen().Netted; // Fish counted just before the hook.
             Check(open>=8 && Words()==$"Fish in the ring   {open} of 12","counted while the ring is open: "+Words());
-            b.Pull=false;Check(b.Order(NetOrder.Hook),"hook");b.Step();
+            b.Pull=false;Check(b.Order(NetOrder.Hook) && Seen().Netted==open,"the count stays while the hook takes hold");b.Step();
             Check(Math.Abs(Seen().Netted-open)<=1 && Words().StartsWith("Fish in the net"),$"the hook keeps the fish that were counted, {open} then {Seen().Netted}");
             b.Haul();
             Check(Seen().Netted==b.Kit.Count(Berth.Pocket) && Seen().Netted==Seen().Pocket,"the pocket holds what the count says");
@@ -338,15 +338,23 @@ namespace Minnow
         // The school gathers in the middle of the net, so a turn begun much too close or too far still closes round it.
         static void NetForgivingTurn()
         {
-            foreach(float beside in new[]{8f,32f})
+            try
             {
-                int least=99; // Fewest fish of six sets.
-                for(int seed=1;seed<=6;seed++)
+                foreach(var region in new[]{RegionId.GullInlet,RegionId.BellBank,RegionId.IceStrait,RegionId.TheSounding}) // Each moves its schools in its own way.
                 {
-                    var b=new NetBoat(seed,beside:beside);b.Ring();b.Step();least=Math.Min(least,b.Kit.Netted);
+                    Region.Use(region);
+                    foreach(float beside in new[]{8f,19f,32f})
+                    {
+                        int least=99; // Fewest fish of six sets.
+                        for(int seed=1;seed<=6;seed++)
+                        {
+                            var b=new NetBoat(seed,beside:beside);b.Ring();b.Step();least=Math.Min(least,b.Kit.Netted);
+                        }
+                        Check(least>=10,$"a turn begun {beside} m from the fish in {region} holds {least}");
+                    }
                 }
-                Check(least>=8,$"a turn begun {beside} m from the fish holds {least}");
             }
+            finally{Region.Use(RegionId.GullInlet);}
         }
 
         // Waiting before closing the bottom costs fish, and none of them leave the stock.

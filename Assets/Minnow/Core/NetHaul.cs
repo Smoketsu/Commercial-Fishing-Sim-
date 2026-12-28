@@ -70,13 +70,15 @@ namespace Minnow
         public static MarketFish Large=>Array.IndexOf(Region.Now.Fish,MarketFish.Salmon)>=0?MarketFish.Salmon:MarketFish.Mackerel;
         // Keeps a school where it is while the net shuts round it. In SoundingSalmon.cs, because only salmon travel.
         static partial void Pen(Population day,int group);
+        // Moves the place a school keeps to by step, metres. There too, because Tools/Operations builds without that file and with schools that have no such place.
+        static partial void Shift(Population day,int group,V step);
         public int Big {get;private set;}      // Mackerel or salmon iced this trip, see Large.
         public int Herring {get;private set;}  // Herring iced this trip.
         public int Escaped {get;private set;}  // Fish that dived out of the last ring.
         public int InRing=>ring.Count;
         // Fish the net has round it, at most the MostFish it can hold. While the ring is open: those it would hold if the marker were hooked now.
-        public int Netted=>Math.Min(MostFish,gear.Pinned?ring.Count+Count(Berth.Pocket):round);
-        int round;                          // Fish inside the open ring at the last count, see Step.
+        public int Netted=>Math.Min(MostFish,closed==0 && gear.Purse<1?round:ring.Count+Count(Berth.Pocket));
+        int round;                          // Fish inside the open ring at the last count, see Step. Still used in the moment between the hook and the next tick.
         // The net is long enough to close, so the count means something and the fish shy from it.
         bool Rounding=>Phase==HaulPhase.Setting && gear.Length>=gear.Shortest;
         public bool Overboard {get;private set;}
@@ -160,7 +162,7 @@ namespace Minnow
             }
             else if(gear.Purse<1)
             {
-                if(closed==0){closed=Motor.Dt;Escaped=0;Encircle();}
+                if(closed==0){closed=Motor.Dt;Escaped=round=0;Encircle();}
                 Escape();
             }
             else if(closed>0){Catch();closed=0;ring.Clear();}
@@ -185,8 +187,10 @@ namespace Minnow
                 if(far>HerdReach || !Ringable((MarketFish)(byte)school.Species))continue;
                 Pen(day,g);                 // Salmon have their own way of moving, so they only wait.
                 if(school.Species==(StockKind)(byte)MarketFish.Salmon || far<1)continue;
-                V next=school.Center+way*(HerdPace*Motor.Dt/far); // Where it is a tick later.
-                if(Soundings.Suitable(next,school.Radius*1.5f))school.Center=next;
+                V step=way*(HerdPace*Motor.Dt/far); // Its move in this tick.
+                if(!Soundings.Suitable(school.Center+step,school.Radius*1.5f))continue;
+                // The place it keeps to moves along for the rest of the day. Most regions work out the middle from that place again each tick.
+                school.Center+=step;Shift(day,g,step);
             }
         }
         // Which fish the ring holds: inside the floats seen from above, and above the weights. An open ring is closed with a straight line.
