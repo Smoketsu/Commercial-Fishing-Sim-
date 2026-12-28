@@ -50,7 +50,7 @@ namespace Minnow
         Dictionary<string,(string path,long at)> here=new Dictionary<string,(string,long)>(); // Where this copy has each piece, by its hash.
         readonly Dictionary<string,long> got=new Dictionary<string,long>(); // Place in the parts file of each piece fetched.
         readonly Dictionary<string,string> whole=new Dictionary<string,string>(); // Hash of each file of the new version as it was built, by its path.
-        HashSet<string> mine;                               // Every file of the version this copy is, or null when its list could not be read.
+        HashSet<string> mine;                               // Every file of the version this copy is.
         FileStream hold;                                    // The file "lock", kept open while this window updates, so another window of the game cannot.
 
         public Step Now=>now;
@@ -102,7 +102,7 @@ namespace Minnow
                     byte[] file=Get(site+"latest/download/"+UpdateList.Name);
                     var list=file==null?null:UpdateList.Open(file,key);
                     if(list==null || list.Version<=version){now=Step.None;return;}
-                    next=list;Compare();now=Step.Found;
+                    next=list;if(Compare())now=Step.Found;
                 }
                 catch(Exception e){log("No update: "+e);now=Step.None;}
             });
@@ -199,27 +199,34 @@ namespace Minnow
         /// <summary>Stops the work and lets another window of the game update.</summary>
         public void Dispose(){stop=true;Unlock();}
 
-        // Works out which pieces to fetch, from the published list of the version this copy is. Without that list it is all of them.
-        void Compare()
+        // Works out which pieces to fetch, from the published list of the version this copy is. False when that list is missing or wrong.
+        // Without it nobody could tell the player's own files from the game's.
+        bool Compare()
         {
-            here.Clear();mine=null;
+            UpdateList list;                                // Of the version this copy is.
             try
             {
                 byte[] file=Get(site+"download/v"+version+"/"+UpdateList.Name);
-                if(file==null)throw new InvalidDataException("It was never published");
-                var list=UpdateList.Open(file,key);
+                if(file==null)throw new InvalidDataException("It is not published");
+                list=UpdateList.Open(file,key);
                 if(list.Version!=version)throw new InvalidDataException("It is the list of version "+list.Version);
-                foreach(var item in list.Files)
-                {
-                    long at=0;
-                    foreach(int number in item.Pieces){var p=list.Pieces[number];here[UpdateList.Key(p.Hash)]=(item.Path,at);at+=p.Size;}
-                }
-                mine=new HashSet<string>(list.Files.Select(f=>f.Path),StringComparer.OrdinalIgnoreCase);
             }
-            catch(Exception e){log("Everything has to be fetched, because the list of this version cannot be used: "+e.Message);}
+            catch(InvalidDataException e)
+            {
+                next=null;Fail("This version cannot update itself. Download the whole game again, into a new folder.","The list of this version cannot be used: "+e.Message);
+                return false;
+            }
+            here.Clear();
+            foreach(var item in list.Files)
+            {
+                long at=0;
+                foreach(int number in item.Pieces){var p=list.Pieces[number];here[UpdateList.Key(p.Hash)]=(item.Path,at);at+=p.Size;}
+            }
+            mine=new HashSet<string>(list.Files.Select(f=>f.Path),StringComparer.OrdinalIgnoreCase);
             missing=Enumerable.Range(0,next.Pieces.Count).Where(i=>!here.ContainsKey(UpdateList.Key(next.Pieces[i].Hash)))
                 .OrderBy(i=>next.Pieces[i].Pack).ThenBy(i=>next.Pieces[i].At).ToList();
             Download=missing.Sum(i=>(long)next.Pieces[i].Packed);
+            return true;
         }
 
         /// <summary>Downloads and builds the new version. It ends in Ready, Found when cancelled, or Failed. Pieces fetched before are not fetched again.</summary>
@@ -402,10 +409,11 @@ namespace Minnow
         // What the script has to do, one step a line. All paths start at the folder of the game. For a move, the disk shows whether it is done.
         // id: ties the plan to one start of the script. file: length, hash and path of a file of the new version. The others are moves, from|to.
         // A new version can have to finish a plan that the one before it wrote. So every later Swap must still understand this format.
-        // was: the same for a file of the old version, to tell whether an undo brought it back. Those beside Minnow.exe have a hash, others a dash.
-        // The game's data moves as one folder. So the hash of the version number in it is enough to tell the old folder from the new one.
+        // was: the same for a file of the old version, to tell whether an undo brought it back. It has a dash for a hash inside the game's data.
+        // That moves as one folder, so the hash of the version number in it is enough to tell the old folder from the new one.
         // end: the last line, with the hash of all lines above it, so that no damaged plan is ever followed. aside: the old version's. in: the new version's.
         // keep: a file the player put into one of the game's folders.
+        // If something else lies in its place by then, it goes to "Your files" too.
         string Plan(string id)
         {
             const string Old=Work+"/old/",New=Work+"/new/";
@@ -420,7 +428,7 @@ namespace Minnow
             }
             string spare="Your files";                      // Where the player's files go whose place the new version needs.
             for(int n=2;Directory.Exists(Path.Combine(folder,spare)) || File.Exists(Path.Combine(folder,spare));n++)spare="Your files "+n;
-            bool Theirs(string file)=>!(mine??fresh).Contains(file); // The player's own. Without the list of the old version, that is what the new one does not have.
+            bool Theirs(string file)=>!mine.Contains(file); // The player's own.
             bool Taken(string file)                         // The new version has something there, or a file where one of its folders would be.
             {
                 if(fresh.Contains(file) || folders.Contains(file))return true;
@@ -428,13 +436,13 @@ namespace Minnow
                 return false;
             }
             var into=new HashSet<string>(fresh.Select(Top),StringComparer.OrdinalIgnoreCase); // What lies beside Minnow.exe in the new version.
-            var all=into.Union((mine??new HashSet<string>()).Select(Top),StringComparer.OrdinalIgnoreCase).ToList(); // And in either of them.
+            var all=into.Union(mine.Select(Top),StringComparer.OrdinalIgnoreCase).ToList(); // And in either of them.
             var keep=new List<string>();
             void Was(string file)                           // Notes a file of the old version. The player's own may still change, so they are not noted.
             {
                 string path=Path.Combine(folder,file),hash="-";
                 if(!File.Exists(path) || Theirs(file))return;
-                if(!file.Contains("/") || file.EndsWith("_Data/"+StampName))hash=Hash(File.ReadAllBytes(path));
+                if(!Top(file).EndsWith("_Data") || file.EndsWith("_Data/"+StampName))using(var from=File.OpenRead(path))hash=Hash(from);
                 lines.Add($"was {new FileInfo(path).Length} {hash} {file}");
             }
             // Moves whole folders where it can, so there are few steps. The game's data comes last, because it holds the version number.
@@ -455,9 +463,9 @@ namespace Minnow
             }
             lines.AddRange(keep);
             string text=string.Join("\n",lines);
-            return text+"\nend "+Hash(System.Text.Encoding.UTF8.GetBytes(text))+"\n";
+            return text+"\nend "+Hash(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)))+"\n";
         }
-        static string Hash(byte[] bytes){using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","");}
+        static string Hash(Stream bytes){using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","");}
         static bool Same(byte[] a,byte[] b){for(int i=0;i<32;i++)if(a[i]!=b[i])return false;return true;}
 
         // The contents behind an address, or null when there is nothing there.
@@ -551,8 +559,8 @@ $again=[IO.File]::Exists(""$work/plan"")
 $draft=if($again){""$work/plan""}else{""$work/draft""}
 if(![IO.File]::Exists($draft)){exit}
 $files=@();$was=@();$steps=@();$asides=@{};$ins=@{}
-$sha=New-Object Security.Cryptography.SHA256CryptoServiceProvider
-function Get-Hash($data){[BitConverter]::ToString($sha.ComputeHash($data)).Replace('-','')}
+# A new one each time, because it gives wrong answers after a read that failed.
+function Get-Hash($data){[BitConverter]::ToString((New-Object Security.Cryptography.SHA256CryptoServiceProvider).ComputeHash($data)).Replace('-','')}
 $lines=[IO.File]::ReadAllLines($draft)
 $text=($lines|Select-Object -First ([Math]::Max(0,$lines.Length-1))) -join ""`n""
 if($lines[-1] -ne ""end $(Get-Hash ([Text.Encoding]::UTF8.GetBytes($text)))"" -or !($lines -like 'file * Minnow.exe') -or !($lines -like 'was * Minnow.exe'))
@@ -632,7 +640,11 @@ try
         {
             'aside'{if($there -and !(Test-Any $to) -and (!$ins[$from] -or (Test-Any $ins[$from]))){Move-Soon $from $to}}
             'in'{if($there){Move-Soon $from $to}elseif(!$again -or !(Test-Any $to)){throw ""$to is missing""}}
-            'keep'{if($there -and !(Test-Any $to)){Move-Soon $from $to}}
+            'keep'
+            {
+                for($n=1;$there -and (Test-Any $to);$n++){$to=""Your files $n/$($from.Substring('MinnowUpdate/old/'.Length))""}
+                if($there){Move-Soon $from $to}
+            }
         }
     }
     if($script:moves+1 -eq $Cut){exit}
