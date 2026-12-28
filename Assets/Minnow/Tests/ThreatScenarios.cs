@@ -248,6 +248,15 @@ namespace Minnow
             Check(w.Line.State==RingMode.Floating,"a lost packet isn't letting go");
             Run(1,0);Run(1,Buttons.Reel);
             Check(w.Line.State==RingMode.Returning,"a new press with free hands hauls it");
+            // Whoever takes over the place, or starts over, can haul with their first press.
+            foreach(bool reset in new[]{false,true})
+            {
+                w.Threat=Biting(1);Run(1,Buttons.Reel);
+                if(reset)w.Reset();else {w.Leave(2);w.Join(3);}
+                foreach(int i in new[]{0,1}){w.Crew[i].Board(Deck.Rack-V.UnitY*1.08f);w.Crew[i].Yaw=180;}
+                w.Line=new Ring{State=RingMode.Floating,Point=f.World(new V(0,-.8f,-20))};Run(1,Buttons.Reel);
+                Check(w.Line.State==RingMode.Returning,"hauls at once, reset "+reset);
+            }
         }
         // Nobody works the winch with the harpoon in their hands, but anybody can stop it.
         static void HarpoonAndWinch()

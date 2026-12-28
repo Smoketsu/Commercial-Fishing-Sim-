@@ -48,7 +48,7 @@ namespace Minnow
         {
             int i=Find(0);
             if (id==0 || i<0 || Find(id)>=0) return -1;
-            hand[i]=default;deckMotion[i]=V.Zero;stuck[i]=0;crabClicks[i]=0;flocksFound[i]=0;cameDown[i]=-99;
+            hand[i]=default;deckMotion[i]=V.Zero;stuck[i]=0;crabClicks[i]=0;flocksFound[i]=0;cameDown[i]=-99;harpoonClick&=(byte)~(1<<i);
             Crew[i]=new Sailor{Id=id};
             Crew[i].Board(Deck.Spawn(i));
             return i;
@@ -97,7 +97,7 @@ namespace Minnow
         public void Leave(ulong id)=>ReleaseSeat(id);
         public void Reset()
         {
-            Gnome=default;Risk=default;Threat=default;Slap=default;RaiseAnchor();Path=null;PathOver=PathEnd.None;Blocked=false;
+            Gnome=default;Risk=default;Threat=default;harpoonClick=0;Slap=default;RaiseAnchor();Path=null;PathOver=PathEnd.None;Blocked=false;
             NetRig?.Reset();
             ResetWork();ResetGround();
             ResetFishing();

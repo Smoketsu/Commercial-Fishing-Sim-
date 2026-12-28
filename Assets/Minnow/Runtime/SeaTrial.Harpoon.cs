@@ -10,6 +10,7 @@ namespace Minnow
         HarpoonView harpoonView;    // Built the first time the gear is seen.
         byte throwsHeard;           // Throws that this screen has made a sound for.
         float takeUntil;            // Unscaled time in seconds until which a pickup waits for the host's answer.
+        bool harpoonPress;          // The left button was down with the harpoon in hand, and has not come up since. Nothing else gets that press.
         string landing;             // Caption for the harpoon in the air, or null.
 
         // Sharks can come to the gear of this trip, so the harpoon is aboard.
@@ -38,6 +39,7 @@ namespace Minnow
             int seat=LineSeat();
             if(!HarpoonKit || seat==0 || !Application.isFocused || self.Mode!=Mode.Deck || !LineHandsFree(self))return false;
             bool mine=Menace.Harpooner==seat;
+            if(mine && mouse!=null && mouse.leftButton.isPressed)harpoonPress=true; // The harpoon can be gone before the next ReadCommand.
             // Somebody in trouble always comes before the sharks, also at the rack. A short tap can be over within its own frame.
             var person=k.eKey.isPressed || k.eKey.wasPressedThisFrame?Focus(self):default;
             string words=SharkHarpoon.Find(self,person,Menace,seat-1,HarpoonHands(self),out var use);

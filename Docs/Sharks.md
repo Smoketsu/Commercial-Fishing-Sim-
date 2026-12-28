@@ -82,12 +82,13 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `Threat.Throws`, `Struck` | count, shark from 1 | Throws so far, and what the last one hit, 0 for a miss. A new throw starts the picture and the sound on every screen |
 | `Watch.Harpooning(id)` | yes or no | Whether that player has the harpoon now |
 | `Watch.EmptyHands(s)` | yes or no | On deck without a tote, ring, crate, crewmate or harpoon in the hands. Callers check rods, patches and raised hands themselves. Rescues, leaks and the emergency stops of the winch and the practice switchboard don't ask it |
-| `Watch.harpoonClick` | one bit a crew slot | Who had the harpoon and hasn't let go of the button since. That click doesn't haul the ring |
+| `Watch.harpoonClick` | one bit a crew slot | Who had the harpoon and hasn't let go of the button since. That click doesn't haul the ring. For a click made before the player's screen shows the pickup. Cleared for a new player and at a reset |
 | `Watch.biteEvery`, `BiteEvery` | ticks | Time between bites of a whole pack at the gear in use, and of the sharks that are left |
 | `Watch.StretchBite(before)` | `before`: sharks before the hit | Puts off the bite already due when a shark goes. `Next` grows by `before` / `Sharks`, up to one whole `BiteEvery`. A longer wait after a thrown fish stays as it is |
 | `SharkHarpoon.Find(self, near, t, slot, free, use)` | `near`: the crewmate in front | The words on screen and what **E** does. Nothing while `near` is in trouble |
 | `SeaTrial.Harpooning(id)`, `HarpoonMine` | yes or no | That crew member, or this player, has it, as far as this screen knows. Nobody is offered a game with them |
-| `SeaTrial.takeUntil` | seconds | Until then a pickup waits for the host's answer, at most half a second. Clicks and gear keys in that time do nothing. A rescue and **X** still work |
+| `SeaTrial.takeUntil` | seconds | Until then a pickup waits for the host's answer, at most half a second. The harpoon keeps the gear keys and the click from most other work meanwhile. A rescue, **X** and the keys that `SeaTrial.Controls.cs` reads before it, such as those for the menu, chart, engine, pump and break, still work |
+| `SeaTrial.harpoonPress` | yes or no | The left button was down with the harpoon in hand and has not come up since. `ReadCommand` sends no `Reel` for that press, so it hauls nothing |
 | `SeaTrial.throwsHeard`, `HarpoonView.throws`, `fresh` | count, count, yes or no | Throws already heard and shown. The first state after joining sets them, so an old throw is not played |
 | `SharkHarpoon.Reach`, `Aim` | 12, 0.6 m | Longest throw from the eye, and how near the fin it must pass |
 | `SharkHarpoon.Retrieve` | 200 | Ticks until it is back |
