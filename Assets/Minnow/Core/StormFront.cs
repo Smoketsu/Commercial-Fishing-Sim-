@@ -95,12 +95,12 @@ namespace Minnow
             float u=(f.Velocity.X-Speed)/X,v=(f.Velocity.Z-Climb)/Z;
             float a=u*u+v*v,b=x*u+z*v,c=x*x+z*z-Core*Core;
             float disc=b*b-a*c;
-            if(c>0 && (disc<0 || a<1e-10f || b>=0))return float.PositiveInfinity;
+            if(c>0 && (disc<0 || b>=0))return float.PositiveInfinity; // b is 0 for a boat that keeps pace with the storm.
             float t=c<=0 ? 0:c/(-b+Sqrt(disc));
             if(Exposure(f.Origin+f.Velocity*t)>.45f)return t;
             // Entering under cover can still lead out of the lee before the
             // core passes. Sample only this case inside the warning horizon.
-            float end=a<1e-10f ? Danger.Warning*Motor.Dt:Min(Danger.Warning*Motor.Dt,(-b+Sqrt(Max(0,disc)))/a);
+            float end=a==0 ? Danger.Warning*Motor.Dt:Min(Danger.Warning*Motor.Dt,(-b+Sqrt(Max(0,disc)))/a);
             if(f.Velocity.X*f.Velocity.X+f.Velocity.Z*f.Velocity.Z>.001f)
                 for(float next=t+.25f;next<=end;next+=.25f)
                     if(Exposure(f.Origin+f.Velocity*next)>.45f)return next;

@@ -82,6 +82,15 @@ namespace Minnow
                     Check(MathF.Abs(crest-4.4f*(now-hit)*Motor.Dt)<.25f,$"Overtaking at {speed} m/s: the wave is drawn {crest} m off, {(now-hit)*Motor.Dt} s before it strikes");
                 }
             }
+            // A boat 4 mm before the core is struck in 4 s when the storm gains a millimetre a second, and never when she keeps pace with it.
+            foreach(int until in new[]{0,-2000,3000})      // The storm's middle 0, 176 and 264 m from the path's middle.
+            {
+                var front=new StormFront(StormFront.PracticeSeed,until);
+                var bow=front.Center-V.UnitX*(front.X*StormFront.Core+.004f);
+                Frame slow=Course(bow,-V.UnitX*4.399f),even=Course(bow,-V.UnitX*4.4f);
+                Check(MathF.Abs(front.Eta(slow)-4)<.2f && front.Crest(slow)<20,$"Storm gaining 1 mm/s strikes in {front.Eta(slow)} s, wave {front.Crest(slow)} m off");
+                Check(float.IsPositiveInfinity(front.Eta(even)) && front.Crest(even)==1000,$"Boat that keeps pace: strike in {front.Eta(even)} s");
+            }
             var cell=new StormFront(StormFront.PracticeSeed,0);
             for(float side=0;side<=420;side+=20)           // Metres north of the squall's middle. The cloud covers the sky up to about 450.
             {
