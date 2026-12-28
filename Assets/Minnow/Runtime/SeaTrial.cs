@@ -417,14 +417,16 @@ namespace Minnow
             playback.Arrive(snap.Tick,snap,Time.unscaledTimeAsDouble,older.Tick==0 || older.Epoch!=snap.Epoch ||
                 older.RecoveryClock.Active!=snap.RecoveryClock.Active || V.Distance(older.Hull.Origin,snap.Hull.Origin)>reach);
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
-            if(snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)
+            bool charted=Charted; // Until then the host's rough sea state above has to do.
+            if(charted && snap.Risk.Spatial && !snap.RecoveryClock.Active && snap.DayClock>=0)
             {
                 var cell=snap.Risk.Plan(snap.Fishing.TripSeed);
                 var location=snap.Hull.Origin;
                 ocean.LocalSea(cell.Sea(location),cell.Wind(location));
             }
             if(older.Tick==0 || older.Epoch!=snap.Epoch)ocean.Follow(snap.OceanTime,true);
-            if(older.Epoch!=snap.Epoch || older.RecoveryClock.Active && !snap.RecoveryClock.Active)ocean.Settle();
+            if(older.Epoch!=snap.Epoch || older.RecoveryClock.Active && !snap.RecoveryClock.Active || charted && !wasCharted)ocean.Settle();
+            wasCharted=charted;
             ObservePresence(snap);
             var old=predicted;
             predicted=snap.Get(Me); predictionHull=snap.Hull;

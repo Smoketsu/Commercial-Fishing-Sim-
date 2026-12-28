@@ -67,14 +67,17 @@ namespace Minnow
         float Under(V p)
         {
             if(!Active)return 0;
-            float x=.54f*(p.X-Center.X)/X,z=.325f*(p.Z-Center.Z)/Z; // Place under the cloud, 1 at its edge. The same two numbers as cover in SquallBank.shader.
-            return Gust*Power*Fade((.95f-Sqrt(x*x+z*z))/.3f);
+            float x=.54f*(p.X-Center.X)/X,z=.325f*(p.Z-Center.Z)/Z; // Place under the cloud, 1 at its edge. It thins out from .7, and so does the sea. The same two numbers as cover in SquallBank.shader.
+            return Gust*Power*Fade((1-Sqrt(x*x+z*z))/.3f);
         }
         // The swell to draw and float on: the squall's, the one under its cloud, or the region's steady wind, whichever is highest.
         public float Sea(V p)=>Max(Max(Swell(p),Under(p)*Exposure(p)),Region.Breeze?.Invoke(p)??0);
         // The wind that raises short waves and whitecaps, 0 to 1.
         public float Wind(V p)=>Max(Rain(p),Under(p))*Exposure(p);
         public bool Dangerous(V p)=>Active && Radius(p)<=Core && Exposure(p)>.45f;
+
+        // Metres along X from a boat lying still at p to the big wave, which reaches it just as the storm's core does. Endless when it never will.
+        public float Crest(V p)=>-Speed*Eta(new Frame(p,System.Numerics.Quaternion.Identity,V.Zero,V.Zero,p));
 
         // Intersection with the moving ellipse under constant ground velocity.
         // Projection is advisory only. Recalculate after every course change.

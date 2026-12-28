@@ -50,6 +50,8 @@ One squall crosses the region each day, unless the day's seed gives none. It use
 | `Region.Slant` | `Core/Region.cs` | Metres the path runs north for every metre east. 0 in every region but Bell Bank, which has 0.4. |
 | `StormFront.Center` | `Core/StormFront.cs` | Middle of the squall now, world metres. The day's seed puts it 55 m south to 75 m north of the path. |
 | `StormFront.Speed`, `Climb` | `Core/StormFront.cs` | Its speed east and north, metres a second. `Climb` is `Speed` times `Slant`. |
+| `StormFront.Crest(p)` | `Core/StormFront.cs` | Metres along X from a boat lying still at `p` to the drawn big wave. On a slanted path the storm's side can meet the boat first, so this comes from the time left and not from the storm's front edge. |
+| `Charted`, `wasCharted` | `Runtime/SeaTrial.Danger.cs` | Whether the trip's region is known, now and at the guest's last update. A guest who rejoins can get the boat's place before the company's report. Until the report the storm is not drawn and the sea follows the host's rough state, and then it settles at once. |
 | `Danger.Until` | `Core/Danger.cs` | Ticks, 50 a second, until its middle passes `Squalls`. Below 0 afterwards. |
 | `boat` in `Danger.Practice` | `Core/Danger.cs` | Where the boat is, world metres. The practice squall starts 440 m east of it, so **Moving storm** in the test tools works far from the pier too. |
 
@@ -70,7 +72,7 @@ Needle Sound, Ice Strait, White Shelf and The Sounding still use Gull Inlet's pa
 
 ### The sea under the cloud
 
-The drawn cloud covers the sky up to about 450 m to either side of the squall's middle. The waves used to answer only within about 250 m, so a crew could lie under a black sky on a flat sea. Middle sound at Bell Bank had over a minute of that on 41% of rough days, and Inside bells on 76%. Now the sea and the wind rise under all of the cloud, in every region. The rain, the big wave, the warning and the light on deck are as before.
+The drawn cloud covers the sky up to about 450 m to either side of the squall's middle. The waves used to answer only within about 250 m, so a crew could lie under a black sky on a flat sea. Middle sound at Bell Bank had over a minute of that on 41% of rough days, and Inside bells on 76%. Now the sea and the wind rise under all of the cloud, in every region. Towards its edge, from 0.7 of the way out, both ease off as the drawn cloud thins. The rain, the big wave, the warning and the light on deck are as before.
 
 | Name | Where | Meaning |
 | --- | --- | --- |

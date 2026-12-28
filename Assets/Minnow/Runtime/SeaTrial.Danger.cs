@@ -27,6 +27,9 @@ namespace Minnow
             else if(!moving)ocean.Set(1,1,1);
             return true;
         }
+        // The region of this trip is known. A guest learns it from the company's report, and the boat's place can arrive before that.
+        bool Charted=>latest.BookRevision==0 || board!=null && board.Stage==TripStage.Sailing; // Book revision 0 is a practice.
+        bool wasCharted; // Charted at the guest's last update.
         void SetFront()
         {
             var risk=sim.Risk;

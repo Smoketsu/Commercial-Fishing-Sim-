@@ -59,6 +59,13 @@ namespace Minnow
         // The cloud is drawn far beyond the rain. A crew under it once lay on a flat sea.
         static void SeaUnderCloud()
         {
+            // Along Gull Inlet's straight path the wave is drawn where it always was: on the leading edge of the core.
+            foreach(int seed in new[]{2,StormFront.PracticeSeed})
+            {
+                var front=new StormFront(seed,3000);var boat=front.Center+new V(200*MathF.Sign(front.Speed),0,40); // In its way, about 95 m ahead of the core.
+                float z=40/front.Z,edge=front.Center.X-boat.X+MathF.Sign(front.Speed)*front.X*MathF.Sqrt(StormFront.Core*StormFront.Core-z*z);
+                Check(front.Active && MathF.Abs(front.Crest(boat)-edge)<.1f,$"Seed {seed}: wave {front.Crest(boat)}, edge {edge}");
+            }
             var cell=new StormFront(StormFront.PracticeSeed,0);
             for(float side=0;side<=420;side+=20)           // Metres north of the squall's middle. The cloud covers the sky up to about 450.
             {
@@ -95,13 +102,29 @@ namespace Minnow
                 }
                 // The warning allows for the path's slant. Both ways, for a boat lying still.
                 var boat=Course(HerringGround.All[4].Point,V.Zero);
-                foreach(int seed in new[]{Contracts.DaySeed(1,TripWeather.Rough),StormFront.PracticeSeed})
+                int east=Contracts.DaySeed(2,TripWeather.Rough); // A squall that comes from the west. The practice one comes from the east.
+                Check(new StormFront(east,0).Speed>0 && new StormFront(StormFront.PracticeSeed,0).Speed<0,"Both ways");
+                foreach(int seed in new[]{east,StormFront.PracticeSeed})
                 {
                     int until=45000;                       // Counts down like Danger.Until until the wave strikes.
                     while(until>-45000 && !new StormFront(seed,until).Dangerous(boat.Origin))until--;
                     float early=new StormFront(seed,until+1000).Eta(boat); // Foreseen 20 seconds ahead.
                     Check(until>-45000 && MathF.Abs(early-20)<.1f,$"Slanted path foreseen {early} s ahead, not 20");
                 }
+                // The drawn wave is at the boat when it strikes, also when the storm's side meets the boat first.
+                int strikes=0;
+                foreach(var ground in HerringGround.All)
+                    for(int seed=0;seed<200;seed++)
+                    {
+                        int until=45000;                   // As above, in steps of a fifth of a second.
+                        while(until>-45000 && !new StormFront(seed,until).Dangerous(ground.Point))until-=10;
+                        if(until<=-45000)continue;
+                        strikes++;
+                        var cell=new StormFront(seed,until+60); // About a second before.
+                        float crest=cell.Crest(ground.Point);
+                        Check(MathF.Abs(crest)<7 && crest*cell.Speed<0,$"{ground.Name}, seed {seed}: the wave is drawn {crest} m from the boat a second before it strikes");
+                    }
+                Check(strikes>500,"Strikes "+strikes);
                 var risk=default(Danger);
                 risk.Practice(true,boat.Origin);
                 Check(MathF.Abs(risk.Plan(0).Center.X-boat.Origin.X-440)<1,"Practice squall starts away from the boat");
