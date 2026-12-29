@@ -41,6 +41,13 @@ namespace Minnow
         TunaStage shown;                    // Stage drawn last.
         internal const float Throw=10;      // How fast the harpoon flies, metres a second. Trial.
         internal const float Pole=.95f;     // Half its length, metres.
+        // How much of it sticks out behind the right hand, metres. mine: this player's own, which runs back past the camera. A crewmate holds
+        // it near its end, or it would come out of their back or their hair.
+        internal static float Behind(bool mine)=>mine?.7f:.2f;
+        // How far its middle is ahead of whoever holds it, metres. .3: their right hand, see Hold.
+        internal static float Ahead(bool mine)=>.3f+Pole-Behind(mine);
+        // Draws a whole pole in the hands from Hold. hand: the right one. look: the way it points. up: the boat's. All in the world.
+        internal static void Carry(Transform pole,Vector3 hand,Vector3 look,Vector3 up,bool mine)=>Lay(pole,hand-look*Behind(mine),hand+look*(2*Pole-Behind(mine)),up);
         bool fresh=true;                    // Nothing shown yet, so older throws are no news.
         byte throws,hits;                   // Counters shown last. A change starts a flight.
         bool hit;                           // The last throw held.
@@ -294,13 +301,13 @@ namespace Minnow
                 Lay(harpoon,w-hull.right*side*Pole,w+hull.right*side*Pole,hull.up);
             }
             else if(s.Harpooner==0)Lay(harpoon,hull.TransformPoint(TunaRig.Rack.U()+Y*.95f),hull.TransformPoint(TunaRig.Rack.U()-Y*.95f),hull.forward); // Its line is on the side away from the wall. Clear of the spare line and the gaff.
-            else if(Hand(world,s.Harpooner-1,me,eye,null,out hand,out look))Lay(harpoon,hand-look*.7f,hand+look*1.2f,hull.up);
+            else if(Hand(world,s.Harpooner-1,me,eye,null,out hand,out look))Carry(harpoon,hand,look,hull.up,world.At(s.Harpooner-1).Id==me);
             On(gaff,s.Gaffer!=0 || hook);
             var head=fish.TransformPoint(new Vector3(0,0,.95f))+(hook?hull.up*.16f:Vector3.zero); // Where the gaff ends. The model's hook hangs .1 m lower, in the head.
             if(s.Gaffer!=0 && Hand(world,s.Gaffer-1,me,eye,head,out hand,out look))
             {
                 if(hook){gaff.SetPositionAndRotation(hand,Quaternion.LookRotation(look,hull.up));hook.localPosition=Z*(Vector3.Distance(hand,head)-Hook);}
-                else Lay(gaff,hand-look*.4f,head,hull.up);
+                else Lay(gaff,hand-look*Mathf.Min(.4f,Behind(world.At(s.Gaffer-1).Id==me)),head,hull.up);
             }
             else if(hook)                                             // It stands beside the harpoon, with its hook up.
             {
@@ -390,7 +397,10 @@ namespace Minnow
             var facing=target.HasValue?Quaternion.LookRotation(target.Value-from,hull.up):mine?eye.rotation:hull.rotation*Quaternion.Euler(who.Pitch,who.Yaw,0);
             var to=target??from+facing*Z*5;                     // Where the pole points. 5 m is about how far off the fish is.
             at=from+facing*(mine?new Vector3(.27f,-.2f,.3f):new Vector3(.3f,0,.3f));aim=(to-at).normalized;
-            at+=hull.up*TunaRig.Lift(hull.InverseTransformPoint(at).N(),hull.InverseTransformDirection(aim).N(),target.HasValue?5:1.2f);
+            float reach=target.HasValue?5:2*Pole-Behind(mine);  // Metres of pole ahead of the right hand.
+            if(!mine && !target.HasValue)to=at+hull.TransformDirection(TunaRig.Shallow(hull.InverseTransformPoint(at).N(),hull.InverseTransformDirection(aim).N(),reach).U())*5; // Its point would be in the deck.
+            aim=(to-at).normalized;
+            at+=hull.up*TunaRig.Lift(hull.InverseTransformPoint(at).N(),hull.InverseTransformDirection(aim).N(),reach);
             aim=(to-at).normalized;
             var front=at+aim*.32f;                              // The left hand.
             if(mine){grips[0]=front;grips[1]=at;}
