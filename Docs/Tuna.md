@@ -145,6 +145,7 @@ Screen and network:
 | `wait`, `sudden`, `ease` | TunaView.cs | The fish stays put until the harpoon lands, it was not on screen before, and the share of the way it moves in this frame |
 | `links`, `HaulRope`, `heave` | TunaView.cs | The straight pieces of the tail rope, drawing it through every hand on it, and whose turn it is: 0 the left hand in front, 1 the right |
 | `Bar`, `BarWay` | TunaView.cs | Whether this player's hands are round the tail rope, the harpoon or the gaff, and the way it runs from them |
+| `Behind(mine)`, `Ahead(mine)`, `Carry(pole, hand, look, up, mine)` | TunaView.cs | Metres of a pole behind the right hand: .7 for this player (`mine`), .2 for a crewmate, so that it stays out of their back. How far its middle is ahead of its holder. Draws a whole pole that way |
 | `Hand(slot, target)`: `from`, `facing`, `to`, `front` | TunaView.cs | Puts a pole in both hands of a crew slot. Their eyes or a crewmate's chest (`chest`, just below the shoulders of their own `figure`), the way they face, what the pole points at, and the left hand |
 | `head`, `look` | TunaView.cs | Where the gaff holds, and the way a pole points |
 | `RopeFingers(side, up, way)`, `HoldRope` | ShipView.cs | Which way fingers reach across the rope, and putting both hands of a crewmate round it |
