@@ -86,6 +86,7 @@ Times are ticks, 50 a second.
 | `Groove` | 1.7 m | Half the length of the groove up and down the side |
 | `Flee` | 60 m | Distance at which it loses her during the warning |
 | `High` | 7 m | How far it lifts her |
+| `Sight` | 25000 m | How far the camera sees during the flight. At the top, 130 m up, the flat sea must be drawn 20.6 km out to hide the brown ground of the sky behind it. The rest of the time it is 3500 m, or 16000 m at The Sounding and Noio Bay |
 | `Farthest`, `Step` | 450, 50 m | Longest throw, and how much shorter it tries where no water is deep enough |
 | `Room`, `Deep` | 40, 12 m | Water this far round the landing place must be this deep |
 | `Berth` | 150 m | Least distance from the pier at landing |
@@ -142,6 +143,11 @@ Kept by the host only, one for each crew slot, in `Watch`:
 | `Give` | 0.4 m | How far it follows the side that it presses in |
 | `Free` | 0.8 m | How far it rises off a rail without suckers |
 | `Hook` | 2.15 m | From the gaff's after grip to its hook |
+| `Steep` | 40 degrees | The most the hands on the gaff are held above or below level. Only the pole gets steeper. Without it your own sleeve filled up to 45 % of the picture when the sucker was overhead, now at most about 15 % |
+| `level`, `facing` | | The way to the sucker without its height, and the way the hands are held out |
+| `hand`, `front` | (0.27, -0.2, 0.3) and 0.32 m for your own, (0.36, 0.05, 0.3) and 0.25 m for a crewmate | The right hand, metres to the right, up and ahead of your eyes or a crewmate's chest, and how much further along the pole the left one is |
+| `far`, `reach` | 0.45 to 1.5 for your own, 1 to 1.5 for a crewmate | Metres from the right hand to the sucker, and the pole's length as a share of the model's |
+| `behind` | 0 for your own | How far the end of a crewmate's pole sticks out behind their right hand, past their right side, metres |
 | `Way`, `Rail`, `Port` | 22 points, 3, 9 | The way of the arm round the boat, and which points lie beside the right and the left rail |
 | `grown`, `loose`, `ends` | | How much of it is out, how far it has risen off each rail, and where on it the suckers begin and end |
 | `next`, `ready` | one for each patch | Where the sucker to pry is, and whether that is known yet |
@@ -159,10 +165,27 @@ Kept by the host only, one for each crew slot, in `Watch`:
 
 The version that takes this in must raise the network numbers, because `KrakenRpc` is new and each dent takes 32 bytes instead of 28.
 
+### The flood in the hold: `Runtime/SeaTrial.DangerView.cs`
+
+This is for every flood on the Blue Heron and the Northbound, not only the kraken's. A landing dents the bottom from below, so the hold floor has two humps in the middle that stand out of the first centimetres of water. They used to look like dry holes in a flat blue sheet. Now the floor shows through everywhere while the water is thin.
+
+| Value | Setting | Meaning |
+| --- | --- | --- |
+| `holdWater` | color (0.12, 0.34, 0.38), opacity 0.4 to 0.93 | The paint of the water: the puddles' own without their picture. Its opacity is full from 25 points on, when it stands 15 cm deep |
+| `bilgePaint` | | The plain paint that the Tin Minnow's bilge keeps |
+
+### How far you see: `Runtime/SeaTrial.Region.cs`
+
+| Value | Meaning |
+| --- | --- |
+| `sight` | How far the camera sees in most regions, as the scene has it, metres |
+| `shoreSight` | The same for the region on show |
+| `now` | What it should be in this frame: `Kraken.Sight` in the flight, otherwise `shoreSight` |
+
 ## Limits
 
 - The models of the Blue Heron's hull, hold, rails and lettering are now readable in Unity, so that they can bend. Unity imports them again once.
-- The arm is a plain tube and people pass through it. There is room to walk under its middle, but not at the rails. The gaff appears in your hands when you pry, and is stretched or squeezed to reach the sucker.
+- The arm is a plain tube and people pass through it. There is room to walk under its middle, but not at the rails. The gaff appears in your hands when you pry, and your own is stretched or squeezed to reach the sucker. A crewmate's keeps its length.
 - The hired deckhand does not help yet.
 - Ice, piers and the bottom still leave no dents on the Blue Heron, as before.
 - The throw goes in one of 16 directions. In our tests from every 250 m of all regions it was at least 150 m long, and at least three quarters of the throws went the full 450 m.

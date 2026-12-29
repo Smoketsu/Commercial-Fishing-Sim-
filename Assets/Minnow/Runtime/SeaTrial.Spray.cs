@@ -173,7 +173,7 @@ namespace Minnow
             DisposeArms();
             strikeWave?.Dispose();strikeWave=null;
             returnFoam?.Dispose();returnFoam=null;surfView?.Dispose();surfView=null;
-            spray?.Dispose();soles?.Dispose();leakSpray?.Dispose();leakSpray=null;
+            spray?.Dispose();soles?.Dispose();leakSpray?.Dispose();leakSpray=null;if(holdWater)Destroy(holdWater);
             if(wetPaint) Destroy(wetPaint);
             if(bead) Destroy(bead);
             foreach(var frame in film) if(frame) Destroy(frame);

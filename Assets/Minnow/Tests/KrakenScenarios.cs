@@ -153,6 +153,7 @@ namespace Minnow
             Check(ticks==Kraken.Lift+Kraken.Flight+1,"Took "+ticks+" ticks");
             end=f.Origin;
             Check(MathF.Abs(Inlet.Range(from,end)-Kraken.Farthest)<.1f && highest>80 && highest<150 && fastest<75,"Flew "+Inlet.Range(from,end)+" m, "+highest+" m high, at "+fastest+" m/s");
+            Check(Kraken.Sight>MathF.Sqrt((highest+6)*6378100/2),"The sea ends below the horizon"); // 6: the highest eyes on deck. 6378100: radius of the sky's round earth. Both in metres.
             Check(f.Direction(V.UnitY).Y>.999f && MathF.Abs(end.Y-HeronHull.Float)<.05f,"Landed at "+end.Y+" m, leaning "+f.Direction(V.UnitY).Y);
             Check(w.Crew[0].Mode==Mode.Deck && w.Crew[2].Mode==Mode.Helm && w.Pilot==3 && w.Crew[3].Mode==Mode.Down,"Those who held on are "+w.Crew[0].Mode+", "+w.Crew[2].Mode+" and "+w.Crew[3].Mode);
             Check(w.Crew[1].Mode is Mode.Air or Mode.Swim,"Who let go is "+w.Crew[1].Mode);

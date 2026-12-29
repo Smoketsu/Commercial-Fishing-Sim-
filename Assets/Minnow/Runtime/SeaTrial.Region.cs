@@ -14,7 +14,8 @@ namespace Minnow
         ShelfView shelf;               // The White Shelf's coast, kept the same way.
         SoundingView sounding;          // The Sounding's coast, kept the same way.
         NoioView noio;                  // Noio Bay's coast, kept the same way.
-        float sight;                    // How far the camera sees in every other region, metres. 0 until The Sounding is first shown.
+        float sight;                    // How far the camera sees in every other region, metres. 0 until the first region is shown.
+        float shoreSight;               // The same for the region that is shown.
         SurfView surfView;              // White water along that coast. Built at the first frame.
         RegionId coastOf;               // Region that coast was built for. Gull Inlet when there is none.
         float coastRetry;               // Unscaled game time before which the next coast is not tried again, seconds. 0 unless building one failed.
@@ -76,11 +77,14 @@ namespace Minnow
                 };
                 // Seward's mountains stand up to 15 km off and the Koʻolau 5 to 10 km, so the camera sees farther there and the air is clearer in good weather.
                 bool far=Region.Now.Id is RegionId.TheSounding or RegionId.NoioBay;
-                if(far && sight==0)sight=eyes.farClipPlane;
-                if(sight>0)eyes.farClipPlane=far?SoundingView.Sight:sight;
+                if(sight==0)sight=eyes.farClipPlane;
+                shoreSight=far?SoundingView.Sight:sight;
                 ocean.Clear(far?4:1);
                 coastOf=Region.Now.Id;coastRetry=0;
             }
+            // The sea ends where the camera's sight ends. From the kraken's throw the brown ground of the sky would show below that edge.
+            float now=KrakenNow.Stage==KrakenStage.Flight?Kraken.Sight:shoreSight; // How far it should see in this frame, metres.
+            if(now>0 && eyes.farClipPlane!=now)eyes.farClipPlane=now;
             if(coast is BellPractice bell && bell)bell.Present(latest.Tick*Motor.Dt,latest.Hull.Origin,EnvironmentGain,inlet && inlet.lowDetail);
             ShowBirds();
         }
