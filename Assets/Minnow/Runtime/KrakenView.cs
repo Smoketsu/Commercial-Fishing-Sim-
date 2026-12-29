@@ -20,7 +20,7 @@ namespace Minnow
         const float Free=.8f;           // How far it rises off a rail without suckers, metres.
         const float Low=5,High=60;      // Its two rows of suckers: turned this far from straight inward toward the bow, degrees.
         const float Hook=2.15f;         // From the gaff's after grip to the bend of its hook, metres.
-        const float Steep=40;          // The hands are never higher or lower than this from level, degrees, however steep the pole is. Straight above the eyes, your own sleeve would fill a third of the screen.
+        const float Steep=30;          // The right hand is held out no higher or lower than this from level, degrees, however steep the pole is. Otherwise your own sleeve fills a third of the screen under a sucker overhead.
         const int Rail=3,Port=9;        // The points of Way beside the starboard and the port rail. The arch is between them.
         // Its way, deck metres: x to starboard, y up, z ahead of where it crosses the deck. The first point hangs in the sea.
         // The hull's side is at x 3.45, the rail's top at y .94 and her bottom at y -2.69.
@@ -205,7 +205,7 @@ namespace Minnow
             var facing=Quaternion.LookRotation(Vector3.RotateTowards(level,toward,Steep*Mathf.Deg2Rad,0),up); // The way the hands are held out.
             var hand=from+facing*(mine?new Vector3(.27f,-.2f,.3f):new Vector3(.36f,.05f,.3f)); // The right hand. A crewmate's is out past the shoulder, so that their body doesn't hide the pole.
             hand+=facing*Vector3.forward*(.05f*Mathf.Sin(Time.time*9)); // They work it back and forth.
-            Vector3 look=(next[patch]-hand).normalized,front=hand+look*(mine?.32f:.25f); // The way it points, and the left hand.
+            Vector3 look=(next[patch]-hand).normalized,front=hand+look*.25f; // The way it points, and the left hand. Further up a steep pole its sleeve would come across your eyes.
             float far=Vector3.Distance(hand,next[patch]);                 // From the right hand to the sucker, metres.
             // A crewmate's pole keeps its length and sticks out behind their hand, where people behind them see it.
             // shortcut: your own is squeezed to reach, because its end would go through your face. Draw one that slides if it looks wrong

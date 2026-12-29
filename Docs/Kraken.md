@@ -143,9 +143,9 @@ Kept by the host only, one for each crew slot, in `Watch`:
 | `Give` | 0.4 m | How far it follows the side that it presses in |
 | `Free` | 0.8 m | How far it rises off a rail without suckers |
 | `Hook` | 2.15 m | From the gaff's after grip to its hook |
-| `Steep` | 40 degrees | The most the hands on the gaff are held above or below level. Only the pole gets steeper. Without it your own sleeve filled up to 45 % of the picture when the sucker was overhead, now at most about 15 % |
+| `Steep` | 30 degrees | The most the right hand on the gaff is held out above or below level. Only the pole gets steeper, and the left hand with it, about 31 degrees at most. By a rough model of the arms your own sleeves filled up to half the picture when the sucker was overhead, and all of it when you looked 40 degrees to the left. Now it is at most about 13 % |
 | `level`, `facing` | | The way to the sucker without its height, and the way the hands are held out |
-| `hand`, `front` | (0.27, -0.2, 0.3) and 0.32 m for your own, (0.36, 0.05, 0.3) and 0.25 m for a crewmate | The right hand, metres to the right, up and ahead of your eyes or a crewmate's chest, and how much further along the pole the left one is |
+| `hand`, `front` | (0.27, -0.2, 0.3) for your own, (0.36, 0.05, 0.3) for a crewmate, and 0.25 m | The right hand, metres to the right, up and ahead of your eyes or a crewmate's chest, and how much further along the pole the left one is |
 | `far`, `reach` | 0.45 to 1.5 for your own, 1 to 1.5 for a crewmate | Metres from the right hand to the sucker, and the pole's length as a share of the model's |
 | `behind` | 0 for your own | How far the end of a crewmate's pole sticks out behind their right hand, past their right side, metres |
 | `Way`, `Rail`, `Port` | 22 points, 3, 9 | The way of the arm round the boat, and which points lie beside the right and the left rail |
