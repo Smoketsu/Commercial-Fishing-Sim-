@@ -20,9 +20,10 @@ namespace Minnow
         public const byte OnBoat=255;           // The same in Threat.Struck, for every screen.
         public const float Low=.15f;            // Height of the usual flight in the middle of its way, metres. Also the step when it has to go higher.
         const float Side=.6f;                   // Top of the solid part of the sides, metres. The top rail at 1.02 m stands on open posts, so a throw goes between them.
-        const float Lintel=2.2f;                // Top of the open wheelhouse door, metres.
-        // Opposite corners of the wheelhouse, and of the room in it from the doorway to the inside of its walls.
-        static readonly (V Low,V High) house=(new V(-1.42f,0,.84f),new V(1.42f,2.58f,4.56f)),room=(new V(-1.3f,0,.84f),new V(1.3f,2.4f,4.4f));
+        const float Lintel=2.2f,Sill=1.07f;     // Top of the open wheelhouse door, and of the solid walls under the windows, metres.
+        // Opposite corners of the wheelhouse, of the room in it between the solid walls, and of the same between the windows, whose forward ones slope.
+        static readonly (V Low,V High) house=(new V(-1.42f,0,.84f),new V(1.42f,2.58f,4.56f)),
+            room=(new V(-1.3f,0,.84f),new V(1.3f,2.4f,4.26f)),panes=(new V(-1.385f,0,.84f),new V(1.385f,2.4f,5));
         // What else stops a throw: opposite corners of each solid box.
         // shortcut: boxes, without the gear on deck and in the wheelhouse, the rise of the sides toward the bow and the openings low in them, until somebody throws through one of those.
         static readonly (V Low,V High)[] solid=
@@ -61,13 +62,18 @@ namespace Minnow
             foreach(var box in solid)open=MathF.Min(open,Enter(from,way,box.Low,box.High));
             return open;
         }
-        // The same for the wheelhouse alone. A way in through its open door ends at the wall behind that.
+        // The same for the wheelhouse alone. A way in through its open door ends at the wall, the window or the sill behind that.
         static float House(V from,V way)
         {
             float enter=Enter(from,way,house.Low,house.High);
             V at=from+way*enter;                // Where it meets the outside.
             if(enter>=1 || MathF.Abs(at.Z-house.Low.Z)>.01f || MathF.Abs(at.X)>Deck.DoorHalf || at.Y>Lintel)return enter;
             Cross(from,way,room.Low,room.High,out _,out float leave);
+            if(from.Y+way.Y*leave<=Sill)return leave;
+            Cross(from,way,panes.Low,panes.High,out _,out leave);
+            float gap=4.505f+.278f*(from.Y-1.645f)-from.Z,gain=way.Z-.278f*way.Y; // Metres aft of the windscreen at the start, and how many of them the way covers. It leans forward .278 m a metre.
+            if(gain>0)leave=MathF.Min(leave,gap/gain);
+            if(way.Y<0)leave=MathF.Min(leave,(Sill-from.Y)/way.Y);
             return leave;
         }
         /// <summary>Where a throw that the boat stopped meets it, deck metres. Every screen draws the pole a little differently, so where this one would

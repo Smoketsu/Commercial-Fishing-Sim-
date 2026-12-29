@@ -381,8 +381,9 @@ namespace Minnow
                 float turn=yaw*MathF.PI/180,tip=pitch*MathF.PI/180;
                 way=new V(MathF.Sin(turn)*MathF.Cos(tip),-MathF.Sin(tip),MathF.Cos(turn)*MathF.Cos(tip));V right=new V(MathF.Cos(turn),0,-MathF.Sin(turn));
                 eyes=feet+V.UnitY*(tall-.15f);V chest=feet+V.UnitY*(1.077f*tall/1.78f),to=chest+way*5; // A middle body's hands, and what the pole points at.
-                V hand=chest+right*.3f+way*.3f;hand.Y+=TunaRig.Lift(hand,V.Normalize(to-hand),1.7f);
+                V hand=chest+right*.3f+way*.3f;to=hand+TunaRig.Shallow(hand,V.Normalize(to-hand),1.7f)*5;hand.Y+=TunaRig.Lift(hand,V.Normalize(to-hand),1.7f);
                 pole=V.Normalize(to-hand);middle=hand+pole*.75f; // .2 m of it is behind the hand.
+                Check(hand.Y+pole.Y*1.7f>0,$"the pole is in the deck, held at {feet}, {yaw} round and {pitch} down");
             }
             // Where its point comes to rest, as HarpoonView.Show has it.
             V Land(V feet,float tall,V middle,ref V pole)=>SharkHarpoon.Contact(SharkHarpoon.Beside(feet+V.UnitY*(.62f*tall),middle-pole*1.05f,pole),ref pole);
@@ -457,9 +458,13 @@ namespace Minnow
             // In at the open wheelhouse door it flies on to the wall or the floor behind. Beside the door and over it the wall stops it.
             V deck=new V(0,1.4f,-2),corner=new V(-1.5f,1.4f,-1); // Eyes behind the door, and off to its left.
             float Ends(V from,V to)=>(from+(to-from)*SharkHarpoon.Clear(from,to-from)).Z; // How far forward a throw at that place ends, metres.
-            Check(MathF.Abs(Ends(deck,new V(0,1.4f,9))-4.4f)<.01f,"through the door to the windscreen");
+            Check(MathF.Abs(Ends(deck,new V(0,1.4f,9))-4.437f)<.01f,"through the door to the windscreen");
+            Check(MathF.Abs(Ends(deck,new V(0,1.9f,4.576f))-4.576f)<.05f,"higher up it is farther forward");
+            Check(MathF.Abs(Ends(deck,new V(0,.8f,4.26f+.4f))-4.26f)<.01f,"through the door to the wall under it");
+            V sill=deck+(new V(0,.98f,4.7f)-deck)*SharkHarpoon.Clear(deck,new V(0,.98f,4.7f)-deck);
+            Check(MathF.Abs(sill.Y-1.07f)<.01f || MathF.Abs(sill.Z-4.26f)<.01f,$"or to its sill: {sill}");
             Check(Ends(deck,new V(0,-1,4))>1.4f && Ends(deck,new V(0,-1,4))<4,"through the door to the floor");
-            Check(MathF.Abs(Ends(corner,new V(4.5f,1.4f,5))-1.8f)<.01f,"through the door to the wall on the right");
+            Check(MathF.Abs(Ends(corner,new V(4.5f,1.4f,5))-1.885f)<.01f,"through the door to the wall on the right");
             Check(MathF.Abs(Ends(deck,new V(1.6f,1.4f,1.6f))-.84f)<.01f && MathF.Abs(Ends(deck,new V(0,2.7f,1.6f))-.84f)<.01f,"not beside or over the door");
             // A pole aimed at the plates stops on them.
             V down=new V(3,-3,0);float open=SharkHarpoon.Clear(new V(0,1.5f,-2),down);
