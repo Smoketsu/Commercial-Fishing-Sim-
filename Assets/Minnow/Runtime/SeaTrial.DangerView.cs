@@ -160,6 +160,7 @@ namespace Minnow
                     holdWater.renderQueue++;                // Drawn over the puddles, which lie under it.
                 }
                 sheet.sharedMaterial=Deck.Big?holdWater:bilgePaint;
+                sheet.shadowCastingMode=Deck.Big?UnityEngine.Rendering.ShadowCastingMode.Off:UnityEngine.Rendering.ShadowCastingMode.On; // The floor under see-through water would lie in the dark.
                 // The floor shows through a thin layer, also where a blow from below has bent it up out of the water. 25 points stand 15 cm deep.
                 holdWater.SetColor("_BaseColor",new Color(.12f,.34f,.38f,Mathf.Lerp(.4f,.93f,water.Points/25)));
             }
