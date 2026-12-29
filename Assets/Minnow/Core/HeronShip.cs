@@ -166,6 +166,17 @@ namespace Minnow
             if(claim!=0)grounds?.Close(claim,false);
             claim=0;haul=default;Plant.Haul=0;
         }
+        // The boat is picked up and thrown: a net in the water goes with its catch, and so does every crate that isn't behind a closed gate or in somebody's arms.
+        // shortcut: a new net is on the drum at once and costs nothing, charge for it when the kraken comes in contracts
+        internal void Shaken(Population grounds)
+        {
+            if(Plant.NetPhase!=0){Release(grounds);if(Trawl.On)Trawl.Lose(grounds);Plant.NetPhase=0;Plant.NetTime=0;}
+            Array.Clear(Plant.Loose,0,96);Array.Clear(loose,0,96);
+            for(int b=0;b<12;b++)
+                while(!Plant.Shut[b] && Plant.Count[b]>Plant.Strapped[b]){Plant.Count[b]--;racks[b].RemoveAt(racks[b].Count-1);}
+            for(int i=0;i<6;i++)Plant.Poles?.PutBack(i);
+            Plant.Revision++;
+        }
         // Crew slot i has a pusher or a fishing pole in both hands.
         internal bool Holds(int i)=>Trawl.Holds(i) || Plant.Poles?.Held(i)>=0;
         // Crew slot i drops the crate, pusher or pole in their arms.
@@ -233,7 +244,8 @@ namespace Minnow
             }
             if(!shuck.Busy && raw.Count>0 && raw[0].Kind==ScallopGround.Kind){shuck.Load(Count(raw[0].Fish));Plant.Revision++;}
             Trawl.ShrimpNext=(sorted.Count>0?sorted[0].Kind:iced.Count>0?iced[0].Kind:default)==ShrimpGround.Kind;
-            var front=raw.Count>0?raw[0]:sorted.Count>0?sorted[0]:iced.Count>0?iced[0]:default; // The box HeronView shows on the benches.
+            // The box HeronView shows on the benches. The shucking table draws its own shells, so then it is the one after them.
+            var front=raw.Count>0 && !(shuck.Busy && sorted.Count+iced.Count>0)?raw[0]:sorted.Count>0?sorted[0]:iced.Count>0?iced[0]:default;
             Trawl.BenchKind=(MarketFish)(byte)front.Kind;Trawl.Bench.Clear();
             for(int n=0;n<32;n++)
                 if((front.Fish&(1u<<n))!=0)Trawl.Bench.Add(new FishMark(FishMark.Roll(front.School,n),FishMark.FreshAt(front.Air,front.Ice,clock)));
@@ -407,7 +419,7 @@ namespace Minnow
                     $"E  Haul {gear}   /   "+(t.Dredging?some:$"{p.InRing} {(t.Shrimping?"scoops":"fish")} in the {(t.On?"net":"ring")}");
             }
             if(job==Chore.Power && !w.Power)return p.Tripped?"E  Reset breaker":"E  Restore power";
-            if(job==Chore.Cut && t.BenchKind==MarketFish.Scallop && w.Raw==0)return "E  Bag the meat  /  "+w.Sorted+" waiting";
+            if(job==Chore.Cut && t.BenchKind==MarketFish.Scallop && w.Sorted>0 && (w.Raw==0 || t.Shuck.Busy))return "E  Bag the meat  /  "+w.Sorted+" waiting";
             string text=HeronUI.Prompt(w,seat);
             return h.Box?text+"     G  Put down":text;
         }
@@ -479,6 +491,7 @@ namespace Minnow
         {
             int i=Find(id);
             if(Ship==null || i<0 || id==0)return false;
+            if(Kraken.Carries && job is Chore.Net or Chore.TakePole or Chore.Chum)return false; // No net, line or bait into the sea from a boat in the air.
             ref var s=ref Crew[i];
             bool crate=s.Hands>=HandPose.Crate; // Or a pusher.
             if(s.Hands==HandPose.Gnome || s.Mode!=Mode.Deck || s.Partner!=0 || s.Patch!=0 && job!=Chore.Ladder && job!=Chore.Escape && job!=Chore.Power ||

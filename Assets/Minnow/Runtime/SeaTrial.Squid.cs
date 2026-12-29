@@ -139,7 +139,8 @@ namespace Minnow
             float x=w-width-18,y=ColumnTop;
             void Row(string text,Color tint,DeckIcon icon){Tile(x,y,width,32,text,tint,icon,16);y+=37;}
             var self=latest.Get(Me);var at=latest.Hull.Origin;
-            if((self.Mode==Mode.Helm || self.Mode==Mode.Deck) && (!TipHidden || s.Scared || !s.Powered))
+            // With the harpoon in both hands, only that the power is gone.
+            if((self.Mode==Mode.Helm || self.Mode==Mode.Deck) && (!s.Powered || !HarpoonMine && (!TipHidden || s.Scared)))
                 Row(SquidGuide.Step(s,seat-1,latest.Pilot==Me,Harbor.Speed(latest.Hull),latest.Anchored==AnchorState.Holding),
                     s.Scared || !s.Powered?honey:seaGlass,DeckIcon.Fish);
             if(summary){Row($"Iced  {s.Iced*SquidRig.Ten} squid    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);return;}
@@ -205,10 +206,11 @@ namespace Minnow
             int n=SquidNow?.LineOf(LineSeat()-1)??-1;           // Rod socket of the line.
             bool rod=tunaView!=null && tunaView.Held && TunaNow?.Winds(LineSeat()-1)==true;
             bool spear=harpoonView!=null && harpoonView.Bar;    // The harpoon against sharks. The tuna gear has one of its own.
-            bool tray=tunaView!=null && tunaView.Tray,rope=spear || tunaView!=null && tunaView.Bar,tuna=rod || tray || rope; // rope: or a pole, which the hands hold the same way.
+            bool gaff=krakenView!=null && krakenView.Bar;       // The gaff against the kraken. The tuna gear has one of its own.
+            bool tray=tunaView!=null && tunaView.Tray,rope=gaff || spear || tunaView!=null && tunaView.Bar,tuna=rod || tray || rope; // rope: or a pole, which the hands hold the same way.
             if(!tuna && (n<0 || squidView==null || !squidView.Held(n)))return false;
-            Vector3 left=spear?harpoonView.Grip(0):tuna?tunaView.Grip(0):squidView.Grip(n,0),right=spear?harpoonView.Grip(1):tuna?tunaView.Grip(1):squidView.Grip(n,1); // What each hand holds, world metres.
-            var way=spear?harpoonView.BarWay:rope?tunaView.BarWay:default; // Way the rope or the pole runs.
+            Vector3 left=gaff?krakenView.Grip(0):spear?harpoonView.Grip(0):tuna?tunaView.Grip(0):squidView.Grip(n,0),right=gaff?krakenView.Grip(1):spear?harpoonView.Grip(1):tuna?tunaView.Grip(1):squidView.Grip(n,1); // What each hand holds, world metres.
+            var way=gaff?krakenView.BarWay:spear?harpoonView.BarWay:rope?tunaView.BarWay:default; // Way the rope or the pole runs.
             Vector3 up=view.hull.up,ahead=Vector3.ProjectOnPlane(tray || rope?left+right-2*eye:rod?tunaView.Holder-eye:left-eye,up); // The body faces the line, wherever the head looks. On the rod it faces the holder, because the crank goes round.
             // On the rod, the rope and a pole the body turns with the head, up to 90 degrees. Otherwise a shoulder stands in the middle of the view.
             if(rod || rope)ahead=Vector3.RotateTowards(ahead.normalized,Vector3.Cross(eyes.transform.right,up).normalized,90*Mathf.Deg2Rad,0);

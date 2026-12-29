@@ -46,19 +46,19 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=535;
+        public const ushort Protocol=547;
 #else
-        public const ushort Protocol=534;
+        public const ushort Protocol=546;
 #endif
-        public const ushort NetPracticeProtocol=536;
-        public const ushort LinePracticeProtocol=537;
-        public const ushort TestProtocol=538; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=539;
-        public const ushort HeronPracticeProtocol=540;
-        public const ushort NorthboundPracticeProtocol=541;
-        public const ushort SquidPracticeProtocol=543;
-        public const ushort TunaPracticeProtocol=544;
-        public const ushort GillPracticeProtocol=545;
+        public const ushort NetPracticeProtocol=548;
+        public const ushort LinePracticeProtocol=549;
+        public const ushort TestProtocol=550; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=551;
+        public const ushort HeronPracticeProtocol=552;
+        public const ushort NorthboundPracticeProtocol=553;
+        public const ushort SquidPracticeProtocol=555;
+        public const ushort TunaPracticeProtocol=556;
+        public const ushort GillPracticeProtocol=557;
 
         void Awake()
         {
@@ -342,10 +342,19 @@ namespace Minnow
                         sim.RaiseAnchor();sim.Risk.Auto=0;sim.Throttle=sim.Rudder=0;
                         vessel.HoldLines(company.TiePoint);
                     }
-                    vessel.Drive(sim,ocean);KeepOffShoals(pose);
-                    if(sim.NetRig!=null && sim.NetRig.Count>0)
-                        vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
-                    LoadLine(pose);LoadHaul(pose);LoadSquid(pose);LoadTuna(pose);LoadGill(pose);PullTow(pose);
+                    if(sim.Kraken.Carries)
+                    {
+                        var (place,turn)=sim.Kraken.Path(sim.Kraken.Aloft); // Where the kraken has her after this tick.
+                        vessel.Carry(place,turn);
+                    }
+                    else
+                    {
+                        vessel.Drive(sim,ocean);KeepOffShoals(pose);
+                        if(sim.Kraken.Stage==KrakenStage.Grip)vessel.HoldLines(Fishery.Flat(sim.Kraken.From));
+                        if(sim.NetRig!=null && sim.NetRig.Count>0)
+                            vessel.body.AddForceAtPosition(sim.NetRig.Reaction.U(),pose.World(NetGear.Roller).U());
+                        LoadLine(pose);LoadHaul(pose);LoadSquid(pose);LoadTuna(pose);LoadGill(pose);PullTow(pose);
+                    }
                 }
                 else if(company.Frozen) vessel.body.isKinematic=true;
             }
@@ -372,6 +381,7 @@ namespace Minnow
             ShareTuna();
             ShareGill();
             ShareThreat();
+            ShareKraken();
             ShareShip();
             ShareBlows();
             ShareIce();
@@ -415,7 +425,8 @@ namespace Minnow
 #endif
             if (net.IsServer) {ObservePresence(snap);return;}
             // Start afresh after a new trip, a rescue scene, or a boat put down elsewhere: farther than she could sail since the last update.
-            float reach=3+15*(snap.Tick-older.Tick)*Motor.Dt; // Metres.
+            // She sails slower than 15 m/s, but the kraken throws her faster than that.
+            float reach=3+Mathf.Max(15,1.2f*Mathf.Max(older.Hull.Velocity.Length(),snap.Hull.Velocity.Length()))*(snap.Tick-older.Tick)*Motor.Dt; // Metres.
             playback.Arrive(snap.Tick,snap,Time.unscaledTimeAsDouble,older.Tick==0 || older.Epoch!=snap.Epoch ||
                 older.RecoveryClock.Active!=snap.RecoveryClock.Active || V.Distance(older.Hull.Origin,snap.Hull.Origin)>reach);
             ocean.Set(snap.Sea,snap.Gain,snap.Weather);
@@ -496,6 +507,7 @@ namespace Minnow
             if(tunaView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0)){tunaView.Dispose();tunaView=null;}
             if(sharks!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))sharks.Hide();
             if(harpoonView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))DropHarpoon();
+            if(krakenView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))krakenView.Hide();
             if(iceView!=null && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))iceView.Hide();
             ShowIceCoast();
             if(launchDrawn && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))HideLaunch();
@@ -569,7 +581,8 @@ namespace Minnow
             var contactFrame=new Frame(display.Hull.Origin,display.Hull.Rotation,
                 V.Lerp(a.Velocity,b.Velocity,known),V.Lerp(a.Angular,b.Angular,known),
                 V.Lerp(a.Centre,b.Centre,known));
-            if(ocean.contact && display.DayClock>=0 && !stalled)
+            if(ocean.contact && KrakenNow.Carries)ocean.contact.Clear(); // No wake from a boat in the air.
+            else if(ocean.contact && display.DayClock>=0 && !stalled)
             {
                 float clock=(shownFrom.Tick+(to.Tick-shownFrom.Tick)*alpha)*Motor.Dt;
                 float gas=Mathf.Lerp(shownFrom.Throttle,to.Throttle,alpha);
@@ -626,6 +639,7 @@ namespace Minnow
             ShowGill();
             ShowThreat();
             ShowHarpoon();
+            ShowKraken();
             ShowLine();
             ShowIce(self);
             ShowLaunch();

@@ -21,7 +21,7 @@ namespace Minnow
             InputAfterOutage,InputAfterFreeze,LateMoves,SharedStationTime,VacatedChart,OffManifestRelief,WalkingCredit,DeckContact,TurningLaunch,WetContacts,CameraComfort,
 
             WinchRescue,NetHelmRelease,NetMarkerReturn,WinchFeedback,NetPairCycle,NetCatchTrip,NetScriptedSet,NetTips,NetBellBank,NetIceStrait,NetSlowClose,NetFishCount,NetFishDrawn,NetSchoolDrawn,NetMixedRing,NetWellPile,NetForgivingTurn,NetReefClear,NetOwnWater,NetCutAndSpare,NetHands,NetMessyDeck,NetFullBoxes,NetIceRush,NetLastTick,NetHerringStock,NetPurchase,
-            ThreatPacing,ThreatWaitsForSquall,ThreatAndSquall,SharksAtTheNet,SharksEvaded,SharksScriptedSet,SharksHarpooned,HarpoonAim,HarpoonBuysTime,HarpoonAndRing,HarpoonAndWinch,HarpoonNotInherited,HarpoonFillsHands,
+            ThreatPacing,ThreatWaitsForSquall,ThreatAndSquall,SharksAtTheNet,SharksEvaded,SharksScriptedSet,SharksHarpooned,HarpoonAim,HarpoonFlight,HarpoonBuysTime,HarpoonAndRing,HarpoonAndWinch,HarpoonNotInherited,HarpoonFillsHands,
             TunaGrounds,TunaSlick,TunaLost,TunaSide,TunaDay,TunaWords,TunaContract,
             SquidGrounds,SquidLamps,SquidJigging,SquidIcing,SquidNight,SquidSharks,SquidWords,SquidContract,
             PathFollow,PathToTheSide,PathStartsBehind,PathShortNet,PathRules,PathNearLand,PathNetAlone,
@@ -33,6 +33,7 @@ namespace Minnow
             BoatIceDeck,BoatIceDavit,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,
             NorthboundWalk,NorthboundOverboard,NorthboundTote,NorthboundCrab,NorthboundPrompts,NorthboundSorting,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,HullDents,HullStrikes,
+            KrakenPlaces,KrakenLetsGo,KrakenSuckers,KrakenThrow,KrakenAlone,KrakenButton,KrakenAloft,KrakenGrounded,KrakenLines,KrakenSquall,KrakenNewcomers,KrakenLandings,KrakenCrates,KrakenGrooves,KrakenWords,
             TutorialWords,TutorialRods,TutorialNet,TutorialSquid,TutorialRing,TutorialTrawl,TutorialDrawnPath,TutorialShrimp,TutorialPoles,TutorialTowByLand,TutorialCrab,TutorialTuna,TutorialIce,TutorialRepairs,
             LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow,
             HudBounds,PanelIcons,ServicePriority,BuyerApproach,CargoForecast,SwimmerArrows,TakeAudience,VoiceEnvelope,DeckLifecycle,WiperSweep,DieselAndHull,SquallAudio,ResidentGulls,

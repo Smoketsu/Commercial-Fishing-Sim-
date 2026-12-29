@@ -3,7 +3,7 @@ using System;
 namespace Minnow
 {
     /// <summary>What a line at the top of the view is about, worst first. Two lines equally urgent are shown in this order.</summary>
-    public enum DangerKind : byte {Swim,Sinking,Overboard,Squall,Ground,Flood,Sharks,Power,Engine,Shore,Launch,Status}
+    public enum DangerKind : byte {Swim,Sinking,Overboard,Kraken,Squall,Ground,Flood,Sharks,Power,Engine,Shore,Launch,Status}
     /// <summary>How soon to act. Calm: good to know, teal. Soon: orange. Now: red.</summary>
     public enum Urgency : byte {Calm,Soon,Now}
 
@@ -66,6 +66,19 @@ namespace Minnow
             bool ready=helm?steady:safe;                      // Nothing more to do.
             string when=float.IsInfinity(seconds)?"Squall close":$"Squall in {(int)MathF.Ceiling(seconds)}s";
             Add(DangerKind.Squall,!ready && seconds<=10?Urgency.Now:Urgency.Soon,act!=null?$"{when}: {act}":when+"    Hold Q  Brace",fill);
+        }
+        /// <summary>
+        /// The line about the kraken. seconds: left of this stage. suckers: still stuck. safe: at the wheel, indoors, or holding on.
+        /// fill: share of the stage still left.
+        /// </summary>
+        public void Kraken(KrakenStage stage,float seconds,int suckers,bool safe,float fill)
+        {
+            int s=(int)MathF.Ceiling(seconds);
+            if(stage==KrakenStage.Warning)Add(DangerKind.Kraken,s<=10?Urgency.Now:Urgency.Soon,$"Something below in {s}s: move away",fill);
+            else if(stage==KrakenStage.Grip)Add(DangerKind.Kraken,Urgency.Now,$"Kraken: pop {(suckers==1?"one sucker":suckers+" suckers")} in {s}s",fill);
+            else if(stage==KrakenStage.Leaving)Add(DangerKind.Kraken,Urgency.Calm,"The kraken lets go");
+            else if(stage==KrakenStage.Lift || stage==KrakenStage.Flight)
+                Add(DangerKind.Kraken,safe?Urgency.Soon:Urgency.Now,safe?"The kraken throws the boat: hold on":"The kraken throws the boat    Hold Q  Brace",fill);
         }
         /// <summary>
         /// The line about weed in the intake: the next thing to do. open: the hatch is open. busy: somebody has the hook,

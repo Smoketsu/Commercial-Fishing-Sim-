@@ -27,7 +27,7 @@ A wall of thin mesh that stands on the bottom and fishes by itself. The crew set
 - **G puts fish back in the pen** and never loses any. Throwing them over the side is on X, and works only at the open ice chest when no box has room.
 - **Pull away with the engine** while the net comes in and it runs out again, until it comes off the hook. Fish that are already aboard stay.
 - **Too fast while setting** and the net holds the boat back. The panel says "Too fast for the net".
-- **A seal** comes to a net with two or more fish that lies alone. You see it swim there for 15 seconds. After 90 seconds it eats the first fish and leaves the head, then one more every 45 seconds. It leaves when the boat comes within 20 m.
+- **A seal** comes to a net with two or more fish that lies alone. You see its head and the top of its back there for 15 seconds, with small rings of foam round it. After 90 seconds it eats the first fish and leaves the head, then one more every 45 seconds. It leaves when the boat comes within 20 m.
 - **The net holds 16 fish.** After that it catches no more. Heads that a seal left count too.
 - **While you fish with a rod** the count, the markers and warnings such as the seal stay on the screen.
 - **Two rods** at the left rail are put away while the net is aboard. The other four work.
@@ -129,7 +129,7 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `SwitchedOff` | false | Practice switch for the hauler's power (Delete) |
 | `Fish` | class | One caught fish: `Group` and `Sample` say which, `Lot` is its stock claim, `Kind`, `At` and `Seat` where it is, `Arc` its place in the net, `Tugs` and `Tugged` the pulls, `Head` only a head is left, `Air` and `Ice` the times for freshness |
 
-`Core/GillGuide.cs`: `GillState` is the message to every screen, with the same names as above. `Nodes` are the weights, `Caught` the fish, `InNet` and `Heads` count them, `Held` those in someone's arms, `MostSent` = 80 fish and `MostBytes` = 906 are its limits. `GillGuide.Find` gives the prompt and what E, R, G and X do. `Step` gives the tip and `Inside` the count. `NetFull` counts whole fish and heads, `Hangs` says whether something waits over the pen and whether it is only a head, `PenFull` is as above, and `TooFast` means that a marker is in reach but the boat is too fast. `GillAct.Drop` puts fish back in the pen and `GillAct.Toss` throws them away.
+`Core/GillGuide.cs`: `GillState` is the message to every screen, with the same names as above. `Nodes` are the weights, `Caught` the fish, `InNet` and `Heads` count them, `Held` those in someone's arms, `MostSent` = 80 fish and `MostBytes` = 906 are its limits. `GillGuide.Find` gives the prompt and what E, R, G and X do. `Step` gives the tip and `Inside` the count. `Holds` is true where E would move the ballast beside a net that runs out: there E does nothing and `RunsOut` is the prompt, in place of `Watch.Shifting`. A loose fish, the hatch, the ice chest and a crewmate keep their keys. `NetFull` counts whole fish and heads, `Hangs` says whether something waits over the pen and whether it is only a head, `PenFull` is as above, and `TooFast` means that a marker is in reach but the boat is too fast. `GillAct.Drop` puts fish back in the pen and `GillAct.Toss` throws them away.
 
 `Runtime/SeaTrial.Gill.cs`:
 
@@ -138,18 +138,18 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `NewFish` | 4 s | How long a fresh catch stays marked |
 | `OnCod`, `OnPollock` | 30, 60 m | Distance from the middle of a ground at which the tip says to set the net |
 | `gill`, `gillSeen`, `gillView` | | The host's rules, the last message, and the picture |
-| `gillPractice`, `GillPracticeProtocol` = 545 | | The practice and its network version |
+| `gillPractice`, `GillPracticeProtocol` = 557 | | The practice and its network version |
 | `gillChanged`, `sentGill` | | Something has to be sent at once, and the last stage sent |
 | `fresh`, `freshUntil` | | The number after the +, and until when it shows |
 | `heard...` | | What this screen has already made a sound for |
 | `gillGrounds`, `gillGroundsOf` | | Charted grounds of cod and pollock, and their region |
 | `idleGill` | | A stowed net to draw in port |
 
-`Runtime/GillView.cs` draws it. `Sight` = -6 m is how deep net and fish are drawn, `Across` and `Down` the diamonds in one piece of net, `hit` the time each marker last dipped, `home` the smoothed length that has come in, `shaken` the last pull at each fish, and `pile` the fish in the pen. `Runtime/StrandMesh.cs` holds the twine mesh, taken out of `NetRigView.cs` so both nets share it.
+`Runtime/GillView.cs` draws it. `Sight` = -6 m is how deep net and fish are drawn, `Across` and `Down` the diamonds in one piece of net, `hit` the time each marker last dipped, `home` the smoothed length that has come in, `shaken` the last pull at each fish, and `pile` the fish in the pen. For the seal, `spot` is the place of its belly, 0.47 m under the sea, `ahead` the way it swims, `neck` where the water goes round it, and `dark` the color of water that its body wears so that only the head stands out. `NettedFish.Splash` draws the rings of foam, and `drip` = false leaves out the drops. `Runtime/StrandMesh.cs` holds the twine mesh, taken out of `NetRigView.cs` so both nets share it.
 
 `Core/WellPile.cs`: `new WellPile(true)` is the pen. `Wide` 0.33 and `Long` 0.53 m are its inside half sizes, and `Half(kind)` is half the thickness of each fish.
 
-Elsewhere: `Installation.Gillnet` and `RailKit.Gill` are new at the end of their lists. `Commercial.Kits` lists the owned kits for the left rail in the order they were bought, and the desk offers all of them. `Protocol` is 534, commercial 535 and test companies 538, because offers and shop changed.
+Elsewhere: `Installation.Gillnet` and `RailKit.Gill` are new at the end of their lists. `Commercial.Kits` lists the owned kits for the left rail in the order they were bought, and the desk offers all of them. `Protocol` is 546, commercial 547 and test companies 550, because offers and shop changed.
 
 ## Known limits
 
@@ -177,7 +177,7 @@ dotnet run -c Release --project Tools/Checks -- only SoloGill
 - `GillWords`: every prompt names a key that works, and every message survives the trip.
 - `GillPurchase`: shop, choice of kit, save and sale.
 - `GillPen`: fish fall into the pen and stay in it.
-- `SoloGill`: the deckhand hauls it and ices everything.
+- `SoloGill`: the deckhand hauls it, ices everything and shuts the ice chest.
 - `PlayTests/GillSmoke.cs` hosts the practice in Unity, sets and hooks the net, and checks the fish that are drawn. It has not run yet.
 
 In Unity, still to look at: the marker's dip and splash from the wheel, the net between roller and water, fish in it under water, fish turned the right way in the pen, and how the boat follows the net.

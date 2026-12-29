@@ -93,16 +93,17 @@ namespace Minnow
                 }
             }
         }
-        // Place for the label: the showing fin nearest the middle of the view, world metres. False when none shows.
+        // Place for the label: the showing fin nearest the middle of the view that the boat does not hide, world metres. False when there is none.
         public bool Spot(Transform eye,out Vector3 point)
         {
             point=default;
             float best=-2; // Cosine of the angle from the middle of the view. Higher is nearer to it.
             if(!root.gameObject.activeSelf)return false;
+            V from=hull.InverseTransformPoint(eye.position).N();  // The eye, deck metres.
             for(int i=0;i<Pack;i++)
             {
                 float facing=Vector3.Dot(eye.forward,(fins[i]-eye.position).normalized);
-                if(depth[i]>=Cut || facing<=best)continue;
+                if(depth[i]>=Cut || facing<=best || SharkHarpoon.Clear(from,hull.InverseTransformPoint(fins[i]+Vector3.up*.26f).N()-from)<1)continue; // .26: the fin's top, metres above the water.
                 best=facing;point=fins[i]+Vector3.up*.6f;
             }
             return best>-2;
@@ -127,7 +128,7 @@ namespace Minnow
             radius=Far;lunge=0;
             for(int i=0;i<Pack;i++){depth[i]=Deep;fled[i]=0;}
         }
-        // The shark a throw hits, or -1. eye: the thrower's camera. t: today's threat.
+        // The shark a throw hits, -1 for a miss, or SharkHarpoon.Blocked when the boat stops it. eye: the thrower's camera. t: today's threat.
         public int Hit(Threat t,Transform eye)
         {
             int best=-1;float least=float.MaxValue; // The nearest one, and how far off, metres.
@@ -138,7 +139,7 @@ namespace Minnow
                 if(!root.gameObject.activeSelf || t.Driven(i) || depth[i]>=Cut || far>=least || !SharkHarpoon.Hits(fin,from,look))continue;
                 best=i;least=far;
             }
-            return best;
+            return best<0 && SharkHarpoon.Clear(from,look*SharkHarpoon.Reach)<1?SharkHarpoon.Blocked:best;
         }
         // Where the fin of shark i meets the water, world metres.
         public Vector3 Fin(int i)=>fins[i];

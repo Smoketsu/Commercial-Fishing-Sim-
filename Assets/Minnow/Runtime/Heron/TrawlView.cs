@@ -36,12 +36,13 @@ namespace Minnow.Heron
         readonly System.Func<string,Transform,Vector3,float,Transform> add; // ShipView.AddGear. Null, or a null answer, leaves that piece out.
         readonly float[] turn=new float[2]; // Way each held pusher faces now, degrees.
         readonly bool[] held=new bool[2];   // It was in somebody's hands in the last frame.
+        readonly Transform telltale;        // The orange float on the dredge's wire. It jumps when something goes in, and the skipper sees it from the wheel.
         Vector3 mouth;                      // Smoothed mouth of the net in the world.
         bool towing,hauled;                 // The net, and the cod end, were drawn in the last frame.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         static readonly Vector3 rest=HeronHull.CodEnd.Centre.U()+Z*HeronHull.Mid-Y*(HeronHull.CodEnd.Size.Y/2); // Middle of the cod end on deck.
 
-        static readonly Vector3[] hoists={new Vector3(-2.95f,3.55f,1.85f),new Vector3(3.15f,4.1f,1.16f)}; // Where the lifting ropes leave the port power block and the starboard post.
+        static readonly Vector3[] hoists={new Vector3(-2.95f,3.55f,1.85f),new Vector3(3.15f,4.1f,1.16f)}; // Where the lifting ropes leave the port power block and the starboard post. The dredge is towed from the post.
 
         // sights: where drawn fish are listed for the label over them, or null. rod: see water. sea: height of the drawn sea at a world point, or null. add: copies a detailed model by name, see ShipView.AddGear. deck: parent, the boat model. look: any lit material, for its shader when HDRP/Lit is missing.
         public TrawlView(Transform deck,Material look,System.Func<string,Transform,Vector3,float,Transform> add,FishSights sights=null,FishView.Rig rod=null,System.Func<Vector3,float> sea=null)
@@ -81,6 +82,7 @@ namespace Minnow.Heron
             NetRigView.Part(astern,PrimitiveType.Sphere,orange,Z*-tail,Vector3.one*.55f);
             if(rod!=null && sea!=null)water=new NettedFish(root,rod,paints,lit,HeronTrawl.Shown,sea);
             for(int n=0;n<2;n++)warps[n]=NetRigView.Part(root,PrimitiveType.Cylinder,rope,Vector3.zero,Vector3.one);
+            telltale=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.36f);
             shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);
         }
         public void Dispose(){shrimp.Dispose();scallops.Dispose();foreach(var m in paints)Object.Destroy(m);} // The boat model destroys the rest.
@@ -129,8 +131,9 @@ namespace Minnow.Heron
             bool show=t.On && w.NetPhase!=0 && !(w.NetPhase==3 && w.NetTime<=rise); // At the end the cod end takes its place.
             astern.gameObject.SetActive(show);
             foreach(var rod in warps)rod.gameObject.SetActive(show);
+            telltale.gameObject.SetActive(show && t.Dredging);
             if(!show){towing=false;return;}
-            astern.gameObject.SetActive(!t.Dredging);warps[1].gameObject.SetActive(!t.Dredging); // The dredge works out of sight on one wire.
+            astern.gameObject.SetActive(!t.Dredging); // The dredge works out of sight.
             var at=t.Mouth.U();
             mouth=towing && (mouth-at).magnitude<8?Vector3.Lerp(mouth,at,1-Mathf.Exp(-6*Time.deltaTime)):at;
             towing=true;
@@ -140,7 +143,15 @@ namespace Minnow.Heron
             Vector3 Afloat(Vector3 p){p.y=(sea!=null?sea(p):0)-(t.Shrimping || t.Dredging?t.Deep:0);return p;} // The shrimp net and the dredge sink out of sight.
             var middle=Afloat(mouth);
             astern.position=middle;astern.rotation=Quaternion.LookRotation(middle-Afloat(mouth-pull.normalized*tail)); // It lies on the swell.
-            if(t.Dredging){Stretch(warps[0],new Vector3(HeronTrawl.Knot.X,3.6f,.1f),root.InverseTransformPoint(middle)+scallops.Shake(t),.016f);return;} // From the block in the gantry. It shakes when something goes in.
+            if(t.Dredging)
+            {
+                // One wire, from the starboard post, where neither the frame between the after windows nor the canopy hides it from the wheel. It bends at the float.
+                const float along=3.1f;          // Metres of wire from the post to the float, which is then behind the transom at the height of the horizon.
+                Vector3 end=root.InverseTransformPoint(middle),knee=Vector3.MoveTowards(hoists[1],end,along)+scallops.Shake(t);
+                Stretch(warps[0],hoists[1],knee,.016f);Stretch(warps[1],knee,end,.016f);
+                telltale.localPosition=knee;
+                return;
+            }
             for(int n=0;n<2;n++)
                 Stretch(warps[n],new Vector3(n==0?-.5f:.5f,.85f,.05f),
                     root.InverseTransformPoint(astern.TransformPoint((n==0?-1:1)*HeronTrawl.HalfMouth,0,0)),.018f);
@@ -240,15 +251,18 @@ namespace Minnow.Heron
                 bool scallop=kind==ScallopGround.Kind;   // On the table ScallopView draws them. On the benches only the meat is left.
                 if(fresh && !scallop)Shape(one,kind);
                 else if(fresh){foreach(Transform old in one)Object.Destroy(old.gameObject);scallops.Meat(one);}
-                bool show=i<t.Bench.Count && kind!=ShrimpGround.Kind && !(scallop && w.Raw>0);
+                bool sort=w.Raw>0 && !t.Shuck.Busy; // They lie on the sorting table. While ScallopView has shells there, these are the next box on the benches.
+                bool show=i<t.Bench.Count && kind!=ShrimpGround.Kind && (!t.Shuck.Busy || w.Sorted+w.Cut>0);
                 one.gameObject.SetActive(show);
                 if(!show)continue;
                 float size=t.Bench[i].Scale,up=Thick(kind)*size; // up: from the plate to its middle, metres.
-                // Side by side on the wide table. On the narrow edge of a bench two lie on two.
-                one.localPosition=w.Raw>0?new Vector3(-2.6f+.15f*i,.95f+up,5.1f+.03f*(i%2)):
-                    new Vector3(-2.15f+.14f*(i%2),.92f+up+(i<2?0:scallop?.03f:Thick(kind)*(t.Bench[i-2].Scale+.3f)),(w.Sorted>0?6.67f:8.17f)+(i<2?-.12f:.12f));
+                float bed=w.Sorted>0?6.67f:8.17f;       // Middle of the gutting bench, or of the icing bench.
+                // Side by side on the wide table. On the narrow edge of a bench two lie on two, and round scallop meat lies in one row, clear of the front edge.
+                one.localPosition=sort?new Vector3(-2.6f+.15f*i,.95f+up,5.1f+.03f*(i%2)):
+                    scallop?new Vector3(-2.08f,.92f,bed+.18f*(i-1.5f)):
+                    new Vector3(-2.15f+.14f*(i%2),.92f+up+(i<2?0:Thick(kind)*(t.Bench[i-2].Scale+.3f)),bed+(i<2?-.12f:.12f));
                 one.localRotation=Quaternion.Euler(0,i%2*8-4,0);one.localScale=Vector3.one*size;
-                if(w.Raw>0)Tumble(one,i,Time.time-tipped-.09f*i);
+                if(sort)Tumble(one,i,Time.time-tipped-.09f*i);
                 Note(one,kind,t.Bench[i]);
             }
         }

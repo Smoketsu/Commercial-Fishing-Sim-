@@ -53,7 +53,8 @@ namespace Minnow.Editor
         {
             if(!assetPath.StartsWith(Source))return;
             var importer=(ModelImporter)assetImporter;           // settings of the FBX being imported
-            if(System.Array.Exists(NorthboundDents.Detailed,n=>assetPath.StartsWith(Source+n+"/")))importer.isReadable=true; // plating that ice bends in the game
+            if(System.Array.Exists(NorthboundDents.Detailed,n=>assetPath.StartsWith(Source+n+"/")) || System.Array.Exists(NorthboundDents.Heron,n=>assetPath.StartsWith(Source+n+"/")))
+                importer.isReadable=true;                        // plating that ice or the kraken bends in the game
             importer.materialImportMode=ModelImporterMaterialImportMode.None;
             bool bones=assetPath.EndsWith("/WorkGlove.fbx");     // the only model with a skeleton; GloveHand bends it
             importer.animationType=bones?ModelImporterAnimationType.Generic:ModelImporterAnimationType.None;

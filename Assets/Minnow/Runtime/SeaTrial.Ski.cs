@@ -190,7 +190,7 @@ namespace Minnow
             }
         }
         // White water boils up at top, world metres. force: 0 to 1, how high and wide.
-        void Boil(Vector3 top,float force)
+        void Boil(Vector3 top,float force,float size=1)
         {
             for(int k=0;k<BoilDrops;k++)
             {
@@ -199,18 +199,18 @@ namespace Minnow
                 float turn=Chance(n,2)*6.2832f,age=t*.6f,up=(1.4f+1.7f*Chance(n,3))*(.4f+.6f*force),high=age*(up-4.905f*age); // Its bearing, seconds in the air, first speed and height.
                 if(high<0)continue;
                 var way=new Vector3(Mathf.Cos(turn),0,Mathf.Sin(turn));
-                FlyingDrop(top+way*((.2f+.5f*Chance(n,4))*(.4f+.6f*force)+.5f*age)+Vector3.up*high,way*.5f+Vector3.up*(up-9.81f*age),(.015f+.035f*Chance(n,5))*(1-t));
+                FlyingDrop(top+way*((.2f+.5f*Chance(n,4))*(.4f+.6f*force)+.5f*age)+Vector3.up*high,way*.5f+Vector3.up*(up-9.81f*age),(.015f+.035f*Chance(n,5))*size*(1-t));
             }
         }
-        // One drop at p, world metres, drawn out along its speed v. r: its radius in metres.
-        void FlyingDrop(Vector3 p,Vector3 v,float r)
+        // One drop at p, world metres, drawn out along its speed v. r: its radius in metres. stretch: half its length, in radii.
+        void FlyingDrop(Vector3 p,Vector3 v,float r,float stretch=2.6f)
         {
             float far=(p-eyes.transform.position).magnitude;
             r=Mathf.Min(far*.0035f,r)*Mathf.Clamp01((far-.3f)*3); // Never a big blot near the eyes.
             if(r<.0004f)return;
             var along=v.normalized;
             var across=Vector3.Cross(along,Mathf.Abs(along.y)>.9f?Vector3.right:Vector3.up).normalized;
-            spray.Drop(p,across*r,Vector3.Cross(along,across)*r,along*(r*2.6f));
+            spray.Drop(p,across*r,Vector3.Cross(along,across)*r,along*(r*stretch));
         }
         // The same number from 0 to 1 every time for drop n and use k.
         static float Chance(int n,int k)=>Mathf.Repeat(Mathf.Sin(n*12.9898f+k*78.233f)*43758.547f,1);

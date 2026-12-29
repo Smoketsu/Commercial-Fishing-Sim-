@@ -29,13 +29,15 @@ namespace Minnow
         public byte Harpooner;          // Crew slot with the harpoon in hand, counted from 1. 0 while it hangs on its rack.
         public short Flight;            // Ticks until a thrown harpoon is back in hand.
         public byte Throws;             // Throws so far. Only goes up, so every screen sees each one.
-        public byte Struck;             // Shark that the last throw hit, counted from 1. 0 for a miss.
+        public byte Struck;             // Shark that the last throw hit, counted from 1. 0 for a miss, SharkHarpoon.OnBoat for a throw into the boat.
         public byte Gone;               // One bit for each shark that was driven off.
         int rest;                       // Quiet time still owed after another danger.
         // They are here, trailing or biting.
         public bool About=>Stage==ThreatStage.Warning || Stage==ThreatStage.Attack;
         // i: shark 0 to Pack-1. True once a harpoon has driven it off.
         public bool Driven(int i)=>(Gone>>i&1)!=0;
+        // Shark that the last throw hit, from 0, or -1.
+        public int Hit=>Struck<=Pack?Struck-1:-1;
         // Sharks that are still in the visit.
         public int Sharks{get{int n=0;for(int i=0;i<Pack;i++)if(!Driven(i))n++;return n;}}
         // Sharks want a fish now: they are at a net that still holds some, are not busy with the last one
@@ -87,20 +89,24 @@ namespace Minnow
         // A shark has just gone, so the bite already due comes later too. before: how many there were. The wait still to go grows as the time
         // between bites does, up to one whole wait of the smaller pack. A longer wait, after a thrown fish, stays as it is.
         void StretchBite(int before)=>Threat.Distract(Math.Min(Threat.Next*before/Math.Max(1,Threat.Sharks),BiteEvery));
+        // Whether a squall would arrive in this many ticks. hull: the boat now.
+        bool SquallDue(Frame hull,int span)
+        {
+            // As if the boat lay still, because its course swings right round while it sets a net.
+            var still=new Frame(hull.Origin,hull.Rotation,V.Zero,V.Zero,hull.Centre);
+            return Risk.Enabled!=0 && (Risk.Spatial ? !Risk.Spent && Risk.Plan(Fishing.TripSeed).Eta(still)<span*Motor.Dt :
+                Risk.Until>0 && Risk.Until<span);
+        }
         // hull: the boat now. The other values are explained at Threat.Step.
         public bool StepThreat(Frame hull,int lure,bool bait,int every)
         {
             biteEvery=every;
             bool swimmer=false; // Someone is in the water. That is enough trouble to start with.
             foreach(var s in Crew)swimmer|=s.Id!=0 && Danger.Wet(s.Mode);
-            bool busy=Risk.Alert || Risk.Storm || Risk.Easing || Risk.Water.Holes!=0 || Risk.Water.Alarm;
+            bool busy=Kraken.Busy || Risk.Alert || Risk.Storm || Risk.Easing || Risk.Water.Holes!=0 || Risk.Water.Alarm;
             // What is left of the visit, and the calm after it. A long wait for bait uses up the time before a squall.
             int span=(Threat.Stage==ThreatStage.Warning?Threat.Left:Threat.Warning)+Threat.Longest+Threat.Calm;
-            // As if the boat lay still, because its course swings right round while it sets a net.
-            var still=new Frame(hull.Origin,hull.Rotation,V.Zero,V.Zero,hull.Centre);
-            bool due=Risk.Enabled!=0 && (Risk.Spatial ? !Risk.Spent && Risk.Plan(Fishing.TripSeed).Eta(still)<span*Motor.Dt :
-                Risk.Until>0 && Risk.Until<span); // A squall would arrive before that is over.
-            bool strike=Threat.Step(busy,!due && !swimmer,lure,bait,BiteEvery);
+            bool strike=Threat.Step(busy,!SquallDue(hull,span) && !swimmer,lure,bait,BiteEvery);
             StepHarpoon();
             return strike;
         }

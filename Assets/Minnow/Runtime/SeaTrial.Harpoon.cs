@@ -73,10 +73,10 @@ namespace Minnow
             var t=Menace;
             if(harpoonView==null){harpoonView=new HarpoonView(view);throwsHeard=t.Throws;} // Earlier throws are no news.
             harpoonView.Show(t,display,Me,eyes.transform,sharks,ocean);
-            if((byte)(t.Throws-throwsHeard)==1)landing=t.Struck==0?"Missed":t.Sharks==0?"The last shark is driven off":"A shark turns away";
+            if((byte)(t.Throws-throwsHeard)==1)landing=t.Struck==SharkHarpoon.OnBoat?"The boat was in the way":t.Struck==0?"Missed":t.Sharks==0?"The last shark is driven off":"A shark turns away";
             throwsHeard=t.Throws;
             if(landing==null || harpoonView.Aloft)return;
-            Spot("Splash",harpoonView.End,.8f,Bus.Gear,landing);landing=null; // Heard when it lands.
+            Spot(harpoonView.Aboard?"Thud":"Splash",harpoonView.End,.8f,Bus.Gear,landing);landing=null; // Heard when it lands.
         }
     }
 }

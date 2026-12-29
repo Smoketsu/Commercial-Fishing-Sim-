@@ -370,9 +370,11 @@ namespace Minnow
             Check(trawl.Landed && t.W.Grounds.Captured==before+keep,"dredge on deck");
             float clear=ClearDeck(t,2,false,out int most);int boxes=plant.Raw;
             Check(Raw(t.Ship)==keep && !t.Do(1,Chore.Sort) && plant.Sorted==0,"all in boxes, and a key press shucks none of them");
-            float seconds=Shuck(t);
+            float[] meat=null;t.Each=()=>{if(meat==null && plant.Sorted==1 && plant.Raw>0)meat=trawl.Bench.Select(m=>m.Scale).ToArray();}; // The sizes on the bench when the first box is done and the second lies on the table.
+            float seconds=Shuck(t);t.Each=null;
             Console.WriteLine($"      {keep} scallops in {boxes} boxes, pile cleared by hand in {clear:F0} s, shucked in {seconds:F0} s, packet up to {most} bytes");
             Check(plant.Sorted==boxes,"every box is shucked");
+            Check(meat!=null && meat.SequenceEqual(trawl.Bench.Select(m=>m.Scale)),"its meat lies on the bench while the next box is shucked, and stays the same");
             t.Stand(1,-1.3f,6.67f);t.Run(1);Check(ShipGuide.Hint(Seen(t),0).StartsWith("E  Bag the meat"),"bagged at the next bench: "+ShipGuide.Hint(Seen(t),0));
             for(int n=0;n<boxes;n++)
             {

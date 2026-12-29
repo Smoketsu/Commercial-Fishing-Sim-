@@ -191,7 +191,7 @@ The cloud gets twenty samples along each line of sight. Three things in it looke
 | --- | --- | --- |
 | `oval` | `SquallBank.shader` | The part of a line of sight in the cloud's column. Its `k` = (0.49, 0.295) over the rain's radii. The cloud has thinned out before it. |
 | `cloud` | `SquallBank.shader` | The part of the line the samples divide: in `oval`, between 14 and 190 m up, and nearer than `stop`. The box that sets the height is wider than the oval, so no flat side is left. |
-| 1.06 in the last line of `WeatherRay` | `SquallBank.shader` | How much thicker cloud and rain are drawn than the samples add up to, up to fully closed. |
+| `closed` | `SquallBank.shader` | How much of what lies behind is hidden, 0 to 1: 1.06 times what the samples of cloud and rain add up to. It must be exactly 1 where the cloud is closed. Version 40 first worked it out as a number times one over itself, which comes out a hair below 1 on a quarter of the pixels. The sun showed there as white dots, most likely because the picture's 16 bits round such an alpha down to 2047/2048. |
 | `_Storm.z` | `SquallBank.cs` | Fade with distance: 1 up to 1,120 m from the boat, 0 at 1,680 m. The storm's strength, 0.85 to 1, used to be in it, which left even the thickest cloud up to 15% clear. |
 
 ## Somebody who is stuck

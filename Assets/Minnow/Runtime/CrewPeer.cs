@@ -225,14 +225,21 @@ namespace Minnow
             if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
                 SeaTrial.Active.ReadThreat(image);
         }
-        // The harpoon against sharks. act: what they asked for. shark: the one that a throw hit on their screen, from 0, or -1 for none. epoch: trial the player sees.
+        // The harpoon against sharks. act: what they asked for. shark: the one that a throw hit on their screen, from 0, -1 for none, or SharkHarpoon.Blocked. epoch: trial the player sees.
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void HarpoonRpc(HarpoonAct act,sbyte shark,int epoch,RpcParams info=default)
         {
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.HandleHarpoon(Key,act,shark,epoch);
         }
-        // Dents in the hull. data: a HullBlows, at most 357 bytes and always complete. fresh: a hit just happened.
+        // The kraken, at each change and ten times a second while it is about.
+        [Rpc(SendTo.NotServer,RequireOwnership=true)]
+        public void KrakenRpc(KrakenImage image,RpcParams info=default)
+        {
+            if(!IsServer && IsOwnedByServer && info.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)
+                SeaTrial.Active.ReadKraken(image);
+        }
+        // Dents in the hull. data: a HullBlows, at most 405 bytes and always complete. fresh: a hit just happened.
         [Rpc(SendTo.NotServer,RequireOwnership=true)]
         public void HullRpc(byte[] data,bool fresh,RpcParams info=default)
         {

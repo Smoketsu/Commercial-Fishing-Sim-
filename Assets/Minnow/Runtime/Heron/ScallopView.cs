@@ -18,9 +18,9 @@ namespace Minnow.Heron
         readonly Transform dredge,load;          // The dredge, and the rock that shows between its rings. load is null in an older scene.
         readonly Transform[] kept=new Transform[HeronTrawl.Shown]; // The first scallops in the dredge, on top of the rock.
         readonly Quaternion[] rolled=new Quaternion[Minnow.Spill.SpillBed.Capacity]; // How the rock in each place on deck has rolled.
-        const float steady=5;                    // How fast a shaking wire comes to rest, 1/s.
+        const float steady=2.5f;                 // How fast a shaking wire comes to rest, 1/s.
         int hadKeep=-1,hadRock;                  // Most scallops and most rubble in the dredge so far on this tow. -1 before the first tow is seen, because what is in it then is not news.
-        float shook=-9,jolt;                     // When something last hit the dredge, seconds, and how far that shakes the wire, metres.
+        float shook=-9,jolt;                     // When something last hit the dredge, seconds, and how far that throws the float on the wire, metres.
         float landed=-9,high;                    // When the winch let the dredge down on deck, seconds, and how high it hung then, metres.
         bool lay;                                // It lay on deck in the last frame.
         readonly Transform table;                // Everything on the shucking table.
@@ -124,15 +124,15 @@ namespace Minnow.Heron
             var rock=one.GetChild(0);
             rock.localRotation=turn;rock.localPosition=Vector3.up*low-turn*Vector3.up*low; // About its middle.
         }
-        // How far the lower end of the wire shakes now, metres. Rock only twitches it. Scallops make it whip, so a skipper who looks astern can tell them apart.
+        // How far the float on the wire is thrown now, metres. Rock only twitches it. Scallops make it jump for over a second, so a skipper who looks astern can tell them apart.
         public Vector3 Shake(HeronTrawl t)
         {
             int rock=t.Bag-t.Keep;
-            if(hadKeep>=0 && (t.Keep>hadKeep || rock>hadRock)){shook=Time.time;jolt=t.Keep>hadKeep?.5f:.2f;}
+            if(hadKeep>=0 && (t.Keep>hadKeep || rock>hadRock)){shook=Time.time;jolt=t.Keep>hadKeep?.4f:.1f;}
             bool empty=t.Bag==0;                 // A new tow.
             hadKeep=empty?0:Mathf.Max(hadKeep,t.Keep);hadRock=empty?0:Mathf.Max(hadRock,rock); // Never down: a guest's count runs ahead and is then put back.
-            float age=Time.time-shook,far=t.Fast?.12f:jolt*Mathf.Exp(-steady*(t.Fast?0:age)); // A boulder makes the tight wire hum.
-            return new Vector3(Mathf.Sin(Time.time*47),0,.4f*Mathf.Sin(Time.time*61))*far;
+            float age=Time.time-shook,far=t.Fast?.06f:jolt*Mathf.Exp(-steady*(t.Fast?0:age)); // A boulder makes the tight wire hum.
+            return new Vector3(Mathf.Sin(Time.time*31),.7f*Mathf.Sin(Time.time*43),0)*far; // Across and up and down, as seen from the wheel.
         }
         // Where the dredge hangs on its way aboard, model metres: up behind the transom, then forward over it. left: seconds to the end of the haul, at most HeronTrawl.Hang.
         public static Vector3 Aloft(float left,float sway)

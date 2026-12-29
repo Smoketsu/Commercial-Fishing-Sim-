@@ -80,6 +80,7 @@ namespace Minnow
             if (!body.isKinematic) {body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
             Encounter.Clear();
             PropWet=1;strikes.Clear();
+            carried=false;body.useGravity=body.detectCollisions=true;
             body.isKinematic=!host;
             body.position=new Vector3(0,FloatHeight,0);body.rotation=Quaternion.identity;
             body.maxAngularVelocity=1.65f;
@@ -132,8 +133,29 @@ namespace Minnow
             body.AddTorque(-Vector3.up*body.angularVelocity.y*body.mass*28);
         }
 
+        bool carried; // The kraken has her in the air. Neither weight nor water moves her then, and she can't hit anything.
+        // Instead of Drive while the kraken carries her: she is at this place and lies this way after the next physics step.
+        // place: the deck's middle, world metres. turn: how she lies there.
+        public void Carry(V place,Q turn)
+        {
+            if(!carried){carried=true;body.useGravity=body.detectCollisions=false;Encounter.Clear();}
+            Support=0;PropWet=0;
+            var centre=place.U()+turn.U()*body.centerOfMass; // Her centre of mass there. Unity's speeds are measured at it.
+            body.linearVelocity=(centre-body.worldCenterOfMass)/Motor.Dt;
+            (turn.U()*Quaternion.Inverse(body.rotation)).ToAngleAxis(out float angle,out var axis); // Degrees still to turn, and round what.
+            if(angle>180)angle-=360; // The short way round.
+            body.angularVelocity=Mathf.Abs(angle)<.001f?Vector3.zero:axis*(angle*Mathf.Deg2Rad/Motor.Dt);
+        }
         public void Drive(Watch watch,ISea sea)
         {
+            if(carried)
+            {
+                // Down in the sea again. The splash takes most of her speed.
+                carried=false;body.useGravity=body.detectCollisions=true;
+                var ahead=Vector3.ProjectOnPlane(body.linearVelocity,Vector3.up);
+                body.linearVelocity=Vector3.ClampMagnitude(ahead,Kraken.Glide)+Vector3.down*Kraken.Splash;
+                body.angularVelocity=Vector3.zero;
+            }
             var tuning=Tuning;
             var water=watch.Risk.Water;
             if(watch.Cargo!=lastSlot || leftWater!=water.Left || rightWater!=water.Right)

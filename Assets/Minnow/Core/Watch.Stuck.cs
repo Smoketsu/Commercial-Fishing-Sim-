@@ -17,6 +17,7 @@ namespace Minnow
         bool Unstick(int i,Frame f)
         {
             ref var s=ref Crew[i];
+            if(s.Mode==Mode.Air && Kraken.Stage==KrakenStage.Flight){stuck[i]=0;return false;} // Thrown by the kraken, everybody is in the air for up to 10 s.
             bool air=s.Mode==Mode.Air;               // Otherwise on their feet, or something else that ends by itself.
             if(!Overdue(i,air,s.Mode==Mode.Deck && Motor.Wedged(s.Pos,Cargo,Fitted)))return false;
             V from=air?f.Local(s.Pos):s.Pos,to=from; // Deck metres.

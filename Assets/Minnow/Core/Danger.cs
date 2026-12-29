@@ -203,7 +203,7 @@ namespace Minnow
                 if(s.Id==0) continue;
                 if(!Danger.Wet(s.Mode)) {s.Exposed=0;continue;}
                 if(s.Mode==Mode.Towed && Risk.Hauling!=0 && Line.User==s.Id) continue; // A crewmate is pulling them in.
-                if(++s.Exposed<ExposureLimit(i)) continue;
+                if(++s.Exposed<ExposureLimit(i) || Kraken.Carries) continue; // Not while she is thrown, or the throw would take them again.
                 Release(s.Id);
                 s.Board(Deck.Spawn(i));s.Patch=s.Repair=0;s.Exposed=0;
             }
@@ -215,7 +215,7 @@ namespace Minnow
             if(Risk.Enabled==0 || Risk.End!=Loss.None) return;
             CheckLoad();
             Risk.Advance(Fishing.TripSeed,frame);
-            if(Risk.HitNow) Impact(frame);
+            if(Risk.HitNow && !Kraken.Carries) Impact(frame); // Thrown through a squall, she flies over its wave. That squall is spent.
             for(int i=0;i<Crew.Length;i++)
             {
                 ref var s=ref Crew[i];
