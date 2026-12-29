@@ -43,6 +43,7 @@ namespace Minnow
         public const float Groove=1.7f; // Half the length of the groove the arm leaves up and down the side, metres.
         public const float Flee=60;     // Get this far from where the warning came and it loses her, metres.
         public const float High=7;      // How far it lifts her, metres.
+        public const float Sight=25000; // How far everybody sees in the flight, metres. From its top, 130 m up, the flat sea needs 20.6 km to reach the horizon of the round sky behind it.
         public const float Farthest=450,Step=50; // Longest throw, and how much shorter it tries when no water there is deep enough, metres.
         public const float Room=40;     // Water this far round the landing place must be deep too, metres.
         public const float Deep=12;     // Depth she needs to land in, metres.
