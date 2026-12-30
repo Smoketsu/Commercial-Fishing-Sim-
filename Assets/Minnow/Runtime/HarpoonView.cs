@@ -60,7 +60,8 @@ namespace Minnow
             {
                 flown=back=0;start=harpoon.localPosition;aim=harpoon.localRotation;
                 Vector3 o=harpoon.position,d=harpoon.up; // Its middle and its way.
-                end=hull.InverseTransformPoint(o+d*(d.y<-.05f?Mathf.Clamp((ocean.DisplayHeight((o+d*6).N())-o.y)/d.y,2,SharkHarpoon.Reach):SharkHarpoon.Reach));
+                var fall=o+d*(d.y<-.05f?Mathf.Clamp((ocean.DisplayHeight((o+d*6).N())-o.y)/d.y,2,SharkHarpoon.Reach):SharkHarpoon.Reach); // Where a miss comes down, in the world. A level pole gets there too.
+                fall.y=ocean.DisplayHeight(fall.N());end=hull.InverseTransformPoint(fall);
                 Aboard=t.Struck==SharkHarpoon.OnBoat;           // The thrower's screen decided that, for everybody.
                 if(Aboard)
                 {

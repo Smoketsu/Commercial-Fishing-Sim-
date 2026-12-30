@@ -201,7 +201,8 @@ namespace Minnow
             {
                 flown=back=0;hit=s.Hits!=hits;start=harpoon.localPosition;aim=harpoon.localRotation;
                 Vector3 o=harpoon.position,d=harpoon.up;
-                splash=hull.InverseTransformPoint(o+d*(d.y<-.05f?Mathf.Clamp((Sea(o+d*4)-o.y)/d.y,2,8):8));
+                var fall=o+d*(d.y<-.05f?Mathf.Clamp((Sea(o+d*4)-o.y)/d.y,2,8):8); // Where a miss comes down, in the world. A level pole gets there too.
+                fall.y=Sea(fall);splash=hull.InverseTransformPoint(fall);
             }
             fresh=false;throws=s.Throws;hits=s.Hits;
             bool wait=Aloft && hit;                             // The fish stays where it was until the harpoon is there.
@@ -391,17 +392,18 @@ namespace Minnow
             if(who.Id==0)return false;
             bool mine=who.Id==me;
             var figure=ship.Figure(slot);
-            // Height of a crewmate's hands, metres: just below their own shoulders, so that the pole is not in a short body's face. The same limits as on a rod, and lower in a crouch.
-            float chest=(figure?Mathf.Clamp(figure.Shoulder-.05f,1.02f,1.22f):1.22f)*who.Height/1.78f;
+            float low=figure?figure.Crouch:who.Height<1.5f?1:0; // How far down a crewmate is drawn in a crouch, 0 to 1.
+            // Height of a crewmate's hands, metres: just below their own shoulders, so that the pole is not in a short body's face. The same limits as on a rod, and lower in a crouch, with the body.
+            float chest=(figure?Mathf.Clamp(figure.Shoulder-.05f,1.02f,1.22f):1.22f)*Mathf.Lerp(1,1.16f/1.78f,low);
             var from=mine?eye.position:hull.TransformPoint(who.Pos.U()+Y*chest); // Their eyes, or a crewmate's chest.
             var facing=target.HasValue?Quaternion.LookRotation(target.Value-from,hull.up):mine?eye.rotation:hull.rotation*Quaternion.Euler(who.Pitch,who.Yaw,0);
             var to=target??from+facing*Z*5;                     // Where the pole points. 5 m is about how far off the fish is.
-            at=from+facing*(mine?new Vector3(.27f,-.2f,.3f):new Vector3(.3f,0,.3f));aim=(to-at).normalized;
-            float reach=target.HasValue?5:2*Pole-Behind(mine);  // Metres of pole ahead of the right hand.
-            if(!mine && !target.HasValue)to=at+hull.TransformDirection(TunaRig.Shallow(hull.InverseTransformPoint(at).N(),hull.InverseTransformDirection(aim).N(),reach).U())*5; // Its point would be in the deck.
-            aim=(to-at).normalized;
-            at+=hull.up*TunaRig.Lift(hull.InverseTransformPoint(at).N(),hull.InverseTransformDirection(aim).N(),reach);
-            aim=(to-at).normalized;
+            float ahead=.3f,reach=target.HasValue?5:2*Pole-Behind(mine); // How far the right hand is before them, and how much of the pole is ahead of it, metres.
+            bool tip=!mine && !target.HasValue;                 // A crewmate's pole tips to clear the boat, and their hands go with it.
+            at=from+facing*(mine?new Vector3(.27f,-.2f,ahead):new Vector3(.3f,0,tip?0:ahead));aim=(to-at).normalized;
+            var spot=hull.InverseTransformPoint(at).N();var way=hull.InverseTransformDirection(aim).N(); // Both in the hull.
+            if(tip){aim=hull.TransformDirection(TunaRig.Shallow(ref spot,way,ahead+reach,low).U());at=hull.TransformPoint(spot.U())+aim*ahead;}
+            else{at+=hull.up*TunaRig.Lift(spot,way,reach);aim=(to-at).normalized;}
             var front=at+aim*.32f;                              // The left hand.
             if(mine){grips[0]=front;grips[1]=at;}
             else ship.HoldRope(slot,front,at,aim);

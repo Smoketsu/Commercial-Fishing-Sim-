@@ -23,6 +23,8 @@ namespace Minnow
         readonly Transform[] boots=new Transform[2],shoulders=new Transform[2]; // Boxes to follow, left then right.
         /// <summary>How high this body's shoulders are when it stands, in the box crew member's metres.</summary>
         public float Shoulder {get;private set;}
+        /// <summary>How far down it is drawn in a crouch, 0 to 1. Changes over a sixth of a second.</summary>
+        public float Crouch=>crouch;
         float size;                                              // Drawn size against the model file.
 
         const float FinTilt=.3f;                                 // Share of a boot's tilt that a flipper takes. More and the leg folds to keep its tip out of the deck.
