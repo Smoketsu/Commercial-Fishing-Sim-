@@ -221,6 +221,15 @@ namespace Minnow
             if(gap<0 || along*reach<gap)return 0;
             return Math.Clamp(1.08f-(at.Y+aim.Y*gap/along),0,.45f); // The rail's top is at 1.02 m.
         }
+        /// <summary>The way to draw a pole in a crewmate's hands so that its point stays over the deck, however far down they look. at: a point on the
+        /// pole, hull metres. aim: the way they look, length 1. reach: metres of pole beyond at.</summary>
+        public static V Shallow(V at,V aim,float reach)
+        {
+            float least=Math.Clamp((.03f-at.Y)/reach,-1,0); // How far down it may point, as the height of aim. .03: clear of the plates, metres.
+            if(aim.Y>=least)return aim;
+            V flat=new V(aim.X,0,aim.Z);
+            return flat.LengthSquared()<1e-6f?aim:V.Normalize(flat)*MathF.Sqrt(1-least*least)+V.UnitY*least;
+        }
         /// <summary>Whether the line leads across or under the hull. n: socket. to: the fish, hull metres.</summary>
         public static bool Crossed(int n,V to)
         {

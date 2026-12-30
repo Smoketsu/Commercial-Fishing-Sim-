@@ -62,6 +62,7 @@ namespace Minnow
             yield return new WaitForSecondsRealtime(5);
             Assert.That(watch.Kraken.Stage,Is.EqualTo(KrakenStage.Flight));
             Assert.That(trial.vessel.Pose.Origin.Y,Is.GreaterThan(60),"high in the air");
+            Assert.That(trial.eyes.farClipPlane,Is.EqualTo(Kraken.Sight),"the sea reaches the horizon");
             yield return Picture("Flight");
             var from=watch.Kraken.From;float far=watch.Kraken.Far; // Where the lift began, and how far it throws her.
             for(float end=Time.realtimeSinceStartup+15;watch.Kraken.Carries && Time.realtimeSinceStartup<end;)yield return null;
@@ -74,6 +75,8 @@ namespace Minnow
             Assert.That(pose.Origin.Y,Is.InRange(-1.5f,4),"afloat");
             Assert.That(trial.vessel.body.useGravity && trial.vessel.body.detectCollisions,Is.True,"weight and collisions are back");
             Assert.That(watch.Risk.Water.Holes,Is.EqualTo((byte)3),"both seams leak");
+            Assert.That(trial.eyes.farClipPlane,Is.LessThan(Kraken.Sight),"sees as far as before");
+            Assert.That(trial.view.bilgeLevel.GetComponent<Renderer>().sharedMaterial.name,Is.EqualTo("Hold water"),"see-through water in the hold");
             trial.net.Shutdown();
             yield return new WaitForSecondsRealtime(1);
         }

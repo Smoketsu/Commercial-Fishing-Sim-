@@ -77,6 +77,7 @@ namespace Minnow
             strikeWave?.Hide();
             view.bilgeLevel.gameObject.SetActive(false);
         }
+        Material holdWater,bilgePaint; // The flood below deck on the two big boats, dark, shiny and see-through, made at the first flood. And the plain paint of the Tin Minnow's bilge.
         Batch leakSpray;           // Streams and drops of both leaks, on the hull. Built at the first leak.
         readonly Vector3[] stream=new Vector3[LeakWater.Links]; // Points along one stream, hull metres.
         readonly float[] girth=new float[LeakWater.Links];      // Half the stream's thickness at each of them, metres.
@@ -147,6 +148,22 @@ namespace Minnow
             }
             leakSpray?.Flush();
             view.bilgeLevel.gameObject.SetActive(water.Total>0 && display.Hatch!=0);
+            if(view.bilgeLevel.gameObject.activeSelf)
+            {
+                var sheet=view.bilgeLevel.GetComponent<Renderer>();
+                if(!holdWater)
+                {
+                    bilgePaint=sheet.sharedMaterial;
+                    // The puddle's own paint without its picture, so the build surely has the shader for it.
+                    holdWater=new Material(view.seams[0].GetChild(0).GetComponent<Renderer>().sharedMaterial){name="Hold water"};
+                    holdWater.SetTexture("_BaseColorMap",null);
+                    holdWater.renderQueue++;                // Drawn over the puddles, which lie under it.
+                }
+                sheet.sharedMaterial=Deck.Big?holdWater:bilgePaint;
+                sheet.shadowCastingMode=Deck.Big?UnityEngine.Rendering.ShadowCastingMode.Off:UnityEngine.Rendering.ShadowCastingMode.On; // The floor under see-through water would lie in the dark.
+                // The floor shows through a thin layer, also where a blow from below has bent it up out of the water. 25 points stand 15 cm deep.
+                holdWater.SetColor("_BaseColor",new Color(.12f,.34f,.38f,Mathf.Lerp(.4f,.93f,water.Points/25)));
+            }
             view.bilgeLevel.localPosition=Deck.Boat==Boat.Northbound?
                 // Her engine room floor. A bulkhead keeps the hold dry.
                 new Vector3(0,NorthboundHull.Low+Mathf.Lerp(.01f,.55f,water.Points/100),-11.3f):Deck.Big?

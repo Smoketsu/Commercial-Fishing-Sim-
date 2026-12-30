@@ -66,8 +66,8 @@ namespace Minnow
                 {
                     var look=(aim*Y).N();                       // The way it goes, in the hull.
                     var who=t.Harpooner==0?default:world.At(t.Harpooner-1);
-                    // From beside the thrower, .55 m behind the pole's middle, because its point can be through a near wall already.
-                    var from=who.Id==0?SharkHarpoon.Rack:SharkHarpoon.Beside(who.Pos+System.Numerics.Vector3.UnitY*(.62f*who.Height),start.N()-look*.55f,look);
+                    // From beside the thrower and not from the pole, because its point can be through a near wall already.
+                    var from=who.Id==0?SharkHarpoon.Rack:SharkHarpoon.Beside(who.Pos+System.Numerics.Vector3.UnitY*(.62f*who.Height),start.N()-look*TunaView.Ahead(who.Id==me),look);
                     var point=SharkHarpoon.Contact(from,ref look).U();
                     aim=Quaternion.FromToRotation(aim*Y,look.U())*aim;end=point-look.U()*TunaView.Pole; // Its point stays at the surface.
                 }
@@ -104,8 +104,9 @@ namespace Minnow
         {
             if(t.Harpooner!=0 && TunaView.Hold(view,world,t.Harpooner-1,me,eye,null,grips,out var hand,out var look)) // hand: the right hand. look: the way it points. World.
             {
-                TunaView.Lay(harpoon,hand-look*.7f,hand+look*1.2f,hull.up);
-                if(world.At(t.Harpooner-1).Id==me){Bar=true;BarWay=look;}
+                bool mine=world.At(t.Harpooner-1).Id==me;
+                TunaView.Carry(harpoon,hand,look,hull.up,mine);
+                if(mine){Bar=true;BarWay=look;}
                 return;
             }
             var rack=hull.TransformPoint(SharkHarpoon.Rack.U());
