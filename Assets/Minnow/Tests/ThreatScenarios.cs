@@ -381,9 +381,8 @@ namespace Minnow
                 float turn=yaw*MathF.PI/180,tip=pitch*MathF.PI/180;
                 way=new V(MathF.Sin(turn)*MathF.Cos(tip),-MathF.Sin(tip),MathF.Cos(turn)*MathF.Cos(tip));V right=new V(MathF.Cos(turn),0,-MathF.Sin(turn));
                 eyes=feet+V.UnitY*(tall-.15f);V chest=feet+V.UnitY*(1.077f*tall/1.78f),to=chest+way*5; // A middle body's hands, and what the pole points at.
-                V hand=chest+right*.3f+way*.3f;to=hand+TunaRig.Shallow(hand,V.Normalize(to-hand),1.7f)*5;hand.Y+=TunaRig.Lift(hand,V.Normalize(to-hand),1.7f);
-                pole=V.Normalize(to-hand);middle=hand+pole*.75f; // .2 m of it is behind the hand.
-                Check(hand.Y+pole.Y*1.7f>0,$"the pole is in the deck, held at {feet}, {yaw} round and {pitch} down");
+                V side=chest+right*.3f;pole=TunaRig.Shallow(ref side,V.Normalize(to-side),2);middle=side+pole*1.05f; // The right hand is .3 m along it, with .2 m of the pole behind.
+                Check(side.Y+pole.Y*2>0,$"the pole is in the deck, held at {feet}, {yaw} round and {pitch} down");
             }
             // Where its point comes to rest, as HarpoonView.Show has it.
             V Land(V feet,float tall,V middle,ref V pole)=>SharkHarpoon.Contact(SharkHarpoon.Beside(feet+V.UnitY*(.62f*tall),middle-pole*1.05f,pole),ref pole);
@@ -421,6 +420,32 @@ namespace Minnow
             Console.WriteLine($"      {through} of {clear} clear throws are drawn through the boat, {walled} of {stopped} stopped ones touch the wheelhouse");
             Check(walled*20<stopped,$"{walled} of {stopped} stopped poles touch the wheelhouse");
             Check(clear>1000 && through*33<clear,$"{through} of {clear} clear throws are drawn through the boat");
+        }
+        // A crewmate turns all the way round with a harpoon, all over the deck: hands stay low, and nothing jumps.
+        static void HarpoonTurn()
+        {
+            foreach(float high in new[]{1.02f,1.077f,1.22f})   // Hands of the shortest, a middle and the tallest body, standing, metres.
+                foreach(bool low in new[]{false,true})         // Crouched.
+                    for(float x=-1.9f;x<=1.91f;x+=.19f)foreach(int pitch in new[]{-20,0,20,35,60,75})
+                    {
+                        float chest=low?high*1.16f/1.78f:high,tip=pitch*MathF.PI/180;V hand=default,point=default; // The right hand and the point a degree ago.
+                        for(int yaw=0;yaw<=360;yaw++)
+                        {
+                            float turn=yaw*MathF.PI/180;       // Radians round.
+                            V way=new V(MathF.Sin(turn)*MathF.Cos(tip),-MathF.Sin(tip),MathF.Cos(turn)*MathF.Cos(tip)),side=new V(x+.3f*MathF.Cos(turn),chest,-2-.3f*MathF.Sin(turn));
+                            V aim=TunaRig.Shallow(ref side,V.Normalize(new V(x,chest,-2)+way*5-side),2);
+                            V a=side+aim*.3f,b=side+aim*2;     // The right hand and the point now.
+                            string words=$"hands at {chest:F2}, {x:F2} m out, {pitch} down, {yaw} round"; // For a failure.
+                            Check(side.Y<=chest+.061f && (pitch<0 || a.Y<=MathF.Max(chest,1.08f)+.001f),"hands too high: "+words);
+                            Check(b.Y>.02f,"in the deck: "+words);
+                            if(yaw>0)Check((a-hand).Length()<.03f && (b-point).Length()<.16f,$"jumps {(a-hand).Length():F2} and {(b-point).Length():F2} m: {words}");
+                            hand=a;point=b;
+                            float gap=2.25f-side.X*MathF.Sign(b.X),along=aim.X*MathF.Sign(b.X); // Metres out to the rail, and how much of that a metre of pole covers.
+                            if(gap<.05f || along*2<gap)continue;
+                            float over=side.Y+aim.Y*gap/along; // Height of the pole at the rail.
+                            Check(over>(low?.63f:1.07f),$"through the side at {over:F2} m: {words}");
+                        }
+                    }
         }
         // What a throw hits, in deck metres.
         static void HarpoonAim()
@@ -461,8 +486,8 @@ namespace Minnow
             Check(MathF.Abs(Ends(deck,new V(0,1.4f,9))-4.437f)<.01f,"through the door to the windscreen");
             Check(MathF.Abs(Ends(deck,new V(0,1.9f,4.576f))-4.576f)<.05f,"higher up it is farther forward");
             Check(MathF.Abs(Ends(deck,new V(0,.8f,4.26f+.4f))-4.26f)<.01f,"through the door to the wall under it");
-            V sill=deck+(new V(0,.98f,4.7f)-deck)*SharkHarpoon.Clear(deck,new V(0,.98f,4.7f)-deck);
-            Check(MathF.Abs(sill.Y-1.07f)<.01f || MathF.Abs(sill.Z-4.26f)<.01f,$"or to its sill: {sill}");
+            V last=new V(0,1.049f,4.7f)-deck,sill=deck+last*SharkHarpoon.Clear(deck,last);
+            Check(MathF.Abs(sill.Y-1.07f)<.002f && MathF.Abs(sill.Z-4.299f)<.01f,$"or to its sill: {sill}");
             Check(Ends(deck,new V(0,-1,4))>1.4f && Ends(deck,new V(0,-1,4))<4,"through the door to the floor");
             Check(MathF.Abs(Ends(corner,new V(4.5f,1.4f,5))-1.885f)<.01f,"through the door to the wall on the right");
             Check(MathF.Abs(Ends(deck,new V(1.6f,1.4f,1.6f))-.84f)<.01f && MathF.Abs(Ends(deck,new V(0,2.7f,1.6f))-.84f)<.01f,"not beside or over the door");

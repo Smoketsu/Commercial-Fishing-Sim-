@@ -396,12 +396,12 @@ namespace Minnow
             var from=mine?eye.position:hull.TransformPoint(who.Pos.U()+Y*chest); // Their eyes, or a crewmate's chest.
             var facing=target.HasValue?Quaternion.LookRotation(target.Value-from,hull.up):mine?eye.rotation:hull.rotation*Quaternion.Euler(who.Pitch,who.Yaw,0);
             var to=target??from+facing*Z*5;                     // Where the pole points. 5 m is about how far off the fish is.
-            at=from+facing*(mine?new Vector3(.27f,-.2f,.3f):new Vector3(.3f,0,.3f));aim=(to-at).normalized;
-            float reach=target.HasValue?5:2*Pole-Behind(mine);  // Metres of pole ahead of the right hand.
-            if(!mine && !target.HasValue)to=at+hull.TransformDirection(TunaRig.Shallow(hull.InverseTransformPoint(at).N(),hull.InverseTransformDirection(aim).N(),reach).U())*5; // Its point would be in the deck.
-            aim=(to-at).normalized;
-            at+=hull.up*TunaRig.Lift(hull.InverseTransformPoint(at).N(),hull.InverseTransformDirection(aim).N(),reach);
-            aim=(to-at).normalized;
+            float ahead=.3f,reach=target.HasValue?5:2*Pole-Behind(mine); // How far the right hand is before them, and how much of the pole is ahead of it, metres.
+            bool tip=!mine && !target.HasValue;                 // A crewmate's pole tips to clear the boat, and their hands go with it.
+            at=from+facing*(mine?new Vector3(.27f,-.2f,ahead):new Vector3(.3f,0,tip?0:ahead));aim=(to-at).normalized;
+            var spot=hull.InverseTransformPoint(at).N();var way=hull.InverseTransformDirection(aim).N(); // Both in the hull.
+            if(tip){aim=hull.TransformDirection(TunaRig.Shallow(ref spot,way,ahead+reach).U());at=hull.TransformPoint(spot.U())+aim*ahead;}
+            else{at+=hull.up*TunaRig.Lift(spot,way,reach);aim=(to-at).normalized;}
             var front=at+aim*.32f;                              // The left hand.
             if(mine){grips[0]=front;grips[1]=at;}
             else ship.HoldRope(slot,front,at,aim);

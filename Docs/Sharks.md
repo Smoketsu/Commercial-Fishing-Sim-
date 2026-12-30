@@ -107,7 +107,7 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `SharkHarpoon.Enter(from, way, low, high)` | 0 to 1 | Where the way enters one box. It asks `Cross`, which gives `first` and `last`, the ends of the part inside. `inside` and `outside` are the same while its walls are still being checked |
 | `SharkHarpoon.Indoors(eye)` | yes or no | The eye is in the wheelhouse, where nobody throws |
 | `HarpoonView.Aboard` | yes or no | The last throw came down on the boat. No line is drawn then. `late` in `Show`: joined after such a throw, so it lies there at once. `point`: where its point stays. `Rest` draws it in hand or on the rack |
-| `chest`, `figure` in `TunaView.Hold` | metres, the crew model | Height of a crewmate's hands on a pole: .05 m below their own shoulders, from 1.02 to 1.22 m, and lower in a crouch |
+| `chest`, `figure` in `TunaView.Hold` | metres, the crew model | Height of a crewmate's hands on a pole: .05 m below their own shoulders, from 1.02 to 1.22 m, and lower in a crouch. At the rail the pole tips to pass it and the hands stay there, see `TunaRig.Shallow` in Docs/Tuna.md |
 | `SharkHarpoon.Retrieve` | 200 | Ticks until it is back |
 | `SharkHarpoon.Rack`, `RackFeet` | deck metres | Where it hangs, and where to stand for it |
 | `SharkView.fled` | metres | How far a driven shark has swum out from the circle. 0 again when a new visit starts |
