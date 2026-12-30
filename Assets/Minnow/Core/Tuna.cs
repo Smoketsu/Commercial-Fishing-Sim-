@@ -224,15 +224,17 @@ namespace Minnow
         /// <summary>The way to draw a pole in a crewmate's hands, however far down they look: its point stays over the deck, and it passes over the side
         /// rail, or under the top rail for somebody crouching. It tips, because hands above the shoulders fold the arms. It comes up over the last
         /// half metre, so that it does not jump while they turn. at: beside their shoulder, on the line of the pole, hull metres. Raised for the lowest. aim: the way
-        /// they look, length 1. reach: metres from at to the point.</summary>
-        public static V Shallow(ref V at,V aim,float reach)
+        /// they look, length 1. reach: metres from at to the point. low: how far down they crouch, 0 to 1.</summary>
+        public static V Shallow(ref V at,V aim,float reach,float low)
         {
             float flat=MathF.Sqrt(aim.X*aim.X+aim.Z*aim.Z);    // How much of the way is level.
             if(flat<1e-3f)return aim;
-            float pass=at.Y<.9f?.64f:1.08f;                    // Height to pass the side at, metres. The bulwark ends at .6 m, and the top rail lies from .94 to 1.02 m.
             float end=at.X+aim.X/flat*reach;                   // Where a level pole ends, metres to starboard.
             float near=Math.Clamp(1-(2.25f-MathF.Abs(end))/.5f,0,1); // 0 half a metre short of the rail on that side, 1 when it gets there.
-            float far=near<1?reach:MathF.Max(.05f,2.25f-at.X*MathF.Sign(end))*flat/MathF.Abs(aim.X); // Level metres to the rail, or to its end.
+            float far=near<1?reach:MathF.Min(reach,MathF.Max(.05f,2.25f-at.X*MathF.Sign(end))*flat/MathF.Abs(aim.X)); // Level metres to the rail, or to its end.
+            float cap=.64f+.39f*Math.Clamp((at.Z+MathF.Max(0,aim.Z/flat)*reach-1)/6.32f,0,.36f); // Just over the bulwark there, metres. It rises toward the bow, see Loft.Shell.
+            // shortcut: .78 m at most, or short arms go up again. Forward of 3.3 m the pole can cut the bulwark's edge by some centimetres.
+            float pass=1.08f+(cap-1.08f)*low;                  // Height to pass the side at, metres. The top rail lies from .94 to 1.02 m.
             at.Y+=near*MathF.Max(0,pass-at.Y);
             float down=Math.Clamp((.03f-at.Y)/reach,-.99f,0),deck=down/MathF.Sqrt(1-down*down); // Steepest way with the point .03 m over the plates: per metre of pole, and per level metre.
             float rail=(pass-at.Y)/far;                        // The same with the pole at that height over the rail.
