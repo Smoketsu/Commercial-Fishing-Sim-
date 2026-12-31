@@ -31,7 +31,7 @@ namespace Minnow
     public sealed partial class Watch
     {
         public readonly Duty[] Duties=new Duty[6];
-        public Refit Refit;              // The better winch, engine, pump and sonar aboard. The host sets it as a trip begins, and Reset keeps it.
+        public Refit Refit;              // The better winch, engine, pump and sonar aboard. The host sets it right after StartTrip. Reset clears it, so practice never has it.
         public Instruments Readings;
         float heat;
         int soundTicks;

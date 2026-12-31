@@ -82,7 +82,7 @@ namespace Minnow
                 {
                     var t=m.Training;
                     t.Focus=(Job)r.ReadByte();t.Kit=(Gear)r.ReadByte();
-                    Check((byte)t.Focus<4 && (byte)t.Kit<64);
+                    Check((byte)t.Focus<4 && (byte)t.Kit<64 && Array.TrueForAll(CrewGear.All,g=>!t.Has(g.Item) || g.After==0 || t.Has(g.After))); // No better gear without the first step.
                     for(int j=0;j<4;j++)
                     {
                         t.XP[j]=r.ReadUInt16();t.Best[j]=r.ReadByte();t.Pick[j]=r.ReadByte();t.Rank[j]=r.ReadByte();

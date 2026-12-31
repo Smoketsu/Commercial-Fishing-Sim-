@@ -114,12 +114,13 @@ namespace Minnow
         public bool NewerThan(PlotState prior,int epoch)=>epoch==Epoch && Tick>0 &&
             (prior.Epoch!=Epoch || Tick>prior.Tick && Revision>=prior.Revision);
         public int Bin(int i,ulong lo,ulong hi)=>(int)(((i<16?lo:hi)>>(4*(i%16)))&15);
+        // depth: metres of water under the boat. Each mark has four bits, so 15 is the deepest it can hold. The best sonar sees fish at 17 m.
         internal void Record(float depth)
         {
             void Push(ref ulong current,ref ulong past,int value)
             {past=(past<<4)|(current>>60);current=(current<<4)|(uint)value;}
-            Push(ref Recent,ref Previous,Focus.Live?(Focus.Layer+9)/10:0);
-            Push(ref Deep,ref OldDeep,Focus.Live?(Focus.Lower+9)/10:0);
+            Push(ref Recent,ref Previous,Focus.Live?Math.Min(15,(Focus.Layer+9)/10):0);
+            Push(ref Deep,ref OldDeep,Focus.Live?Math.Min(15,(Focus.Lower+9)/10):0);
             Push(ref Bottom,ref OldBottom,(int)Min(15,Round(depth/2)));
         }
     }

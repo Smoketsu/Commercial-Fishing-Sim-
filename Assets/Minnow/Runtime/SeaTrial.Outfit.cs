@@ -60,7 +60,7 @@ namespace Minnow
                 PaperLook.Say(new Rect(at,y+72,405,32),gear.Effect,25,PaperLook.Ink);
                 var spot=new Rect(at+265,y+10,140,54);
                 if(t.Has(gear.Item))PaperLook.Stamp(spot.center,"YOURS",30,PaperLook.Crimson,-4);
-                else if(PaperLook.Button(spot,Money(gear.Price),34,PaperLook.Crimson,open && me.Wallet>=gear.Price))Send(PortAction.Buy,(int)gear.Item);
+                else if(Apart(PaperLook.Button(spot,Money(gear.Price),34,PaperLook.Crimson,open && me.Wallet>=gear.Price)))Send(PortAction.Buy,(int)gear.Item);
             }
             float place=strip.x+250;            // Left edge of the next kind.
             foreach(var first in CrewGear.All)

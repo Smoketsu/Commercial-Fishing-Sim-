@@ -27,7 +27,7 @@ namespace Minnow
         bool inDesk;                            // The crew is in port, as of the last frame.
         Vector2 scroll;                         // Of the list of boxes.
         float pageWide,pageHigh,left;           // Size of the screen in page units, and where the middle 1600 of it start.
-        const float ClickGap=.5f;                  // Seconds after a press before a button that ends or buys something takes another one.
+        const float ClickGap=.5f;                  // Seconds after a press before a button that ends or buys something takes another one. After a purchase the dearer gear is on the same button.
         float finalAt=-9;                     // When such a button last took a press.
         float leaveAsked=-9;                    // When the leave button was pressed once. It asks again before it leaves.
         void ResetDesk()

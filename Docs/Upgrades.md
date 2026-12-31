@@ -44,6 +44,7 @@ By the scripted crews in the checks. A haul also has steps by hand, which a bett
 - The money is spent for good. **Buy** asks once more, as for all boat gear.
 - The Blue Heron's winch clock still starts at the same number of seconds. It counts down faster.
 - A save with better gear in it does not open in an older version of the game. Older saves open as before.
+- The sonar's history shows fish deeper than 15 m at 15 m.
 - The parts look the same on the boat, and the reel looks the same on the rod.
 
 ## For developers
@@ -59,7 +60,7 @@ By the scripted crews in the checks. A haul also has steps by hand, which a bett
 | `Refit.Drain` | `Core/Refit.cs` | Units of water the pump takes out in a tick: 3, 4 or 5. One open seam lets in 2 |
 | `Refit.Sight` | `Core/Refit.cs` | Ranks added to each of the captain's three sonar skills: 0, 2 or 4 |
 | `Trade.Refit` | `Core/Commercial.cs` | The same, for the company in the books |
-| `Watch.Refit` | `Core/ShipWork.cs` | The same, for the trip that is under way. The host sets it on departure |
+| `Watch.Refit` | `Core/ShipWork.cs` | The same, for the trip that is under way. The host sets it on departure. `Watch.Reset` clears it, so practice has the boat as she was built. Guests read it from the company's report, to run the Blue Heron's winch clock at the right speed |
 | `Watch.Boost` | `Core/Tuning.cs` | `Refit.Push` times the tuning. An overheated engine loses only the tuning. `Vessel.cs` multiplies the thrust by it |
 | `NetGear.Haul`, `HeronWatch.WinchPace`, `NorthboundShip.Haul`, `CrabHaulHost.Haul`, `Pickup.haul` | `Core` | `Refit.Haul`, handed to each kind of gear |
 | `Fitting.Small(refit)` | `Longline/Core/Fitting.cs` | Tin Minnow's line kit with the running speeds `Run`, `Boost` and `WeightRun` multiplied by `Refit.Haul` |

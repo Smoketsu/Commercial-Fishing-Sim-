@@ -54,6 +54,13 @@ namespace Minnow
             Check(MathF.Abs(Mine().Shove-.8f)<1e-5f && Mine().Warmth==250 && MathF.Abs(Mine().Crank-1.1f)<1e-5f && Mine().LineRank==2,"first step");
             Check(Buy(Gear.DeckBoots) && Buy(Gear.Suit) && Buy(Gear.BigReel) && Wallet()==0,"and the better ones");
             Check(MathF.Abs(Mine().Shove-.6f)<1e-5f && Mine().Warmth==500 && MathF.Abs(Mine().Crank-1.2f)<1e-5f && Mine().LineRank==4,"second step");
+            // Better gear without its first step cannot be bought, so a save or report with it is damaged.
+            foreach(var g in new[]{Gear.DeckBoots,Gear.Suit,Gear.BigReel})
+            {
+                var odd=PortCodec.Copy(p.Book);odd.Members[0].Training.Kit=g;bool refused=false;
+                try{PortCodec.ReadReport(PortCodec.Report(odd));}catch(IOException){refused=true;}catch(InvalidDataException){refused=true;}
+                Check(refused,g+" alone");
+            }
             var seen=PortCodec.ReadReport(PortCodec.Report(p.Book)).Members[0].Training;
             Check(seen.Kit==Mine().Kit && seen.LineRank==4,"a guest's gauge knows the line");
             var w=new Watch();w.Join(1);w.Duties[0]=new Duty(Mine());
@@ -148,7 +155,7 @@ namespace Minnow
             }
         }
 
-        // What the engine, the pump and the sonar do, and that a new trip keeps them.
+        // What the engine, the pump and the sonar do, and that a new game starts without them.
         static void UpgradeEffects()
         {
             // Her top speed is where drag equals push. Tin Minnow's is 7.2 m/s with the engine she comes with, see Hydro.RudderFlow.
@@ -157,7 +164,7 @@ namespace Minnow
             Check(one is >.09f and <.11f && two is >.18f and <.21f,$"speed {one:P1} and {two:P1}");
             var w=new Watch{Refit=new Refit(2,2,2,2)};w.Join(1);
             Check(MathF.Abs(w.Boost-1.36f)<.001f,"push");w.Readings.Red=1;Check(MathF.Abs(w.Boost-1.36f)<.001f,"an overheated engine loses its tuning only");
-            w.Reset();w.StartTrip(83);Check(w.Refit.Equals(new Refit(2,2,2,2)),"a new trip keeps them");
+            w.Reset();Check(w.Refit.Equals(default(Refit)),"practice after a trip has none of it");
             // Both seams open for a minute, with the pump on.
             int Water(int step)
             {
@@ -174,6 +181,12 @@ namespace Minnow
                 s.Act(0,ActionKey.Use,f);s.Tick(new Command[6],f,f,sea);
                 return (s.Mate.Display.Cone,s.Mate.Display.Reach);
             }
+            // The marks of the sonar's history: a school at 15.1 to 16.8 m stays the deepest mark, and the marks before it stay as they were.
+            var plot=new PlotState();
+            foreach(byte tenths in new byte[]{80,150,151,160,168}) // Depth of the top and the bottom of the school.
+            {plot.A=new Echo{Number=1,Progress=100,Seen=plot.Tick,Layer=tenths,Lower=tenths};plot.Record(20);}
+            for(int i=0;i<5;i++)
+                Check(plot.Bin(i,plot.Recent,plot.Previous)==(i<4?15:8) && plot.Bin(i,plot.Deep,plot.OldDeep)==(i<4?15:8),"mark "+i);
             Check(Sees(0)==(64,120) && Sees(1)==(74,132) && Sees(2)==(84,144),$"sonar {Sees(0)} {Sees(1)} {Sees(2)}");
         }
     }
