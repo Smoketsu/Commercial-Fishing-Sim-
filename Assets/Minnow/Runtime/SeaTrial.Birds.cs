@@ -28,6 +28,7 @@ namespace Minnow
                 for(int g=1;g<NoioFish.Sea.Length;g++)if(V.Distance(at,NoioFish.Sea[g].Point)<V.Distance(at,NoioFish.Sea[ground].Point))ground=g;
                 birdView.Schools.Add((ground,at));
             }
+            FlyRaiders();
             birdView.Show(birdLife,birdTime,eyes.transform.position,latest.Hull.Origin,ocean,inlet && inlet.lowDetail);
         }
     }

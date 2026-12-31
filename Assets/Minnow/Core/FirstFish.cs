@@ -162,6 +162,21 @@ namespace Minnow
         }
         /// <summary>An empty tub stands in the chest.</summary>
         public void Clear(){Packed&=BoxBits;Count=0;FrozenCents=0;Stage=Pack.Filling;Carrier=0;Revision++;}
+        /// <summary>Fish in the latched boxes that pelicans could carry off. They leave one in each, see CommercialHold.Loot.</summary>
+        public int Loot {get{int n=0;for(int i=0;i<Slots;i++)n+=InSlot(i)-1;return n;}}
+        /// <summary>Takes an average fish out of the last latched box that has two. False when there is none.</summary>
+        public bool Steal()
+        {
+            int box=Slots-1;                     // The box it comes from.
+            while(box>=0 && InSlot(box)<2)box--;
+            if(box<0)return false;
+            int cents=BatchCents(box),left=InSlot(box)-1; // What the box is worth, and how many fish stay in it.
+            int price=cents/InSlot(box)/50*50;   // Cents the bird takes: the average fish in the box, in steps of 50. The box doesn't know what each one is worth.
+            Spoiled=(int)((long)Spoiled*(StoredCents-price)/StoredCents)/50*50; // The loss of warm fish shrinks with the theft. Set before StoredCents changes.
+            batches=batches&~(1023UL<<10*box)|(ulong)((cents-price)/50)<<10*box;
+            StoredCents-=price;Packed=Packed&~(7<<3*box)|left<<3*box;
+            Revision++;return true;
+        }
     }
 
     // Unmanaged layout is shared with the unreliable world snapshot. No per-fish GameObjects on the wire.

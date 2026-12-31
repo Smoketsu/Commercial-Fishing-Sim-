@@ -4607,6 +4607,32 @@ def Scallop():
     loose("Meat", 1, meat, home=True)
 
 
+def RaveButton():
+    """Wedge-shaped box with one big red button, 20 cm square. Origin: middle of its foot on the counter. It slopes toward +x, where the reader stands.
+    The game pushes the part Cap down along the slope's normal, see NorthboundView.PressRave."""
+    case, zinc, black = steel(0x3a4247, .5, .3, name="rave case"), steel(None, .3, .3, True), plain(0x15191b, .5, 30, .0003, .3)
+    right, up, out = Vector((0, 0, 1)), Vector((-.928, .371, 0)), Vector((.371, .928, 0))    # of the sloping face, as the reader sees it
+    middle = Vector((0, .07, 0))                             # of that face
+
+    def upright(material, x, profile, n):                    # lathe work that stands on the face. x: where a loose part is baked. The rest as in turned
+        turned(material, (0, 0, 0), profile, n).matrix_world = Matrix.Translation(at(*(middle + Vector((x, 0, 0))))) @ at(*out).to_track_quat("Z", "Y").to_matrix().to_4x4()
+    slab(case, [(-.1, 0, -.1), (.1, 0, -.1), (.1, .03, -.1), (-.1, .11, -.1)], (0, 0, .2))
+    corner = middle - right * .095 - up * .1 + out * .0015
+    picture("rave.png", tuple(corner), tuple(right * .19), tuple(up * .2), rough=.45, thick=.002, back=black)
+    for a in (-1, 1):
+        for b in (-1, 1):                                    # a screw in each corner
+            q = middle + right * (a * .0885) + up * (b * .0935)
+            rod(zinc, tuple(q), tuple(q + out * .0035), .0042, .0036, 10)
+    upright(black, 0, [(.036, 0), (.036, .004), (.0345, .006)], 32)                               # rubber seal, metal collar and the stem in it
+    upright(zinc, 0, [(.0325, .003), (.0325, .011), (.0312, .013), (.0272, .013), (.0272, .007)], 32)
+    upright(black, 0, [(.019, .005), (.019, .017)], 20)
+
+    def mushroom(x, y, z):
+        upright(plain(0xc41f16, .22, 10, .0002, .12, "rave red"), x,
+                [(.02, .016), (.026, .0165), (.0315, .02), (.033, .025), (.0312, .03), (.0262, .0337), (.017, .0362), (.0068, .0372), (0, .0375)], 32)
+    loose("Cap", .5, mushroom, home=True)
+
+
 def FreeingPort():
     """Slot at the foot of the starboard bulwark where rock is pushed over the side, 2.9 m long and .4 high. Origin: deck under its middle, sea to +x."""
     frame, dark, yellow = steel(None, .35, .7, True), plain(0x07090a, .9, 20, .0002, .2, "night"), steel(0xd9a21b, .5, .6, name="port edge")
@@ -4793,7 +4819,7 @@ BUDGET = {                                                   # texture width in 
     "CrabBasket": (512, 5000), "WellLatch": (256, 1000), "ReturnHandle": (256, 1000),
     "CircBox": (1024, 4500), "CraneStand": (1024, 5000), "HaulerBrake": (1024, 5000), "IntakePanel": (1024, 5000), "SortButtons": (512, 2000),
     "BreakerSet": (512, 2000), "ReturnPipe": (256, 1500), "HelmThrottle": (512, 2000), "HelmClutch": (512, 2000), "HelmDash": (2048, 14000),
-    "HelmWheel": (1024, 12000), "HelmOverhead": (2048, 24000),
+    "HelmWheel": (1024, 12000), "HelmOverhead": (2048, 24000), "RaveButton": (1024, 3000),
     "ShipCrane": (2048, 26000), "ShipHauler": (2048, 20000), "ShipLanding": (1024, 12000), "ShipRack": (2048, 16000),
     "ShipDinette": (2048, 24000), "ShipGalley": (2048, 24000), "ShipChair": (1024, 14000), "ShipSettee": (1024, 9000), "ShipChartTable": (2048, 14000), "ShipEngineEnd": (2048, 24000),
     "BridgeLining": (2048, 16000), "BridgeFloor": (2048, 2000), "BridgeConsole": (2048, 24000), "BridgeOutfit": (2048, 24000), "BridgeGlow": (2048, 1200), "BridgeGauges": (2048, 9000), "EngineBoard": (2048, 9000), "BilgeLines": (512, 3000),

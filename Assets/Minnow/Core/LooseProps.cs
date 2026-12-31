@@ -266,6 +266,7 @@ namespace Minnow
                 new[]{2.71f,3.35f,6.69f-m,9.45f-m,b,b+.82f,.011f},                    // Wing console along the starboard wall,
                 new[]{2.978f,3.35f,6.74f-m,9.09f-m,b+.82f,b+1.19f},                  // and its raised back.
                 new[]{2.87f,2.99f,8.86f-m,9.04f-m,b+.82f,b+1.12f},                   // Charger of the hand radios.
+                new[]{2.76f,2.96f,7-m,7.2f-m,b+.82f,b+.93f},                         // The button marked DO NOT PRESS.
                 new[]{-.16f,.37f,7.94f-m,8.46f-m,b,b+1.5f},                          // Captain's chair,
                 new[]{1.96f,3.14f,3.43f-m,5.93f-m,b,b+.955f},                        // chart table
                 new[]{-2.6f,-1.8f,3.28f-m,5.22f-m,b,b+.62f}};                        // and settee.

@@ -117,7 +117,7 @@ namespace Minnow
                     if(dock==null && !rescue && !sealing)hint=JunkHint(self,hint);
                     if(self.Mode==Mode.Ski)hint=SkiHint(self,w);
                     TuneHud(w,h);hint=LookoutHint(self,hint);hint=TrailHint(self,hint,w);
-                    if(!rescue && !sealing)hint=KrakenHint(self,hint,ref progress);
+                    if(!rescue && !sealing)hint=PelicanHint(self,KrakenHint(self,hint,ref progress));
                     if(sealing && !rescue)DrawRepairs(self,w,h);
                     int mine=fish.Owned(Me);        // Rod whose fish this player may hold, -1 for none.
                     // A held fish lies where the keys usually are, so they go under the hands. Drawn back for a throw, it is lower and leaves that place free.
@@ -235,7 +235,7 @@ namespace Minnow
                     Row($"Larger school  {d.magnitude:F0} m  {Mathf.Repeat(Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg,360):000}°",paper);
                 }
             }
-            if(board.Lines==0 || KrakenNow.Here || !inside || !Harbor.Safe(f,DockSkill))return null;
+            if(board.Lines==0 || KrakenNow.Here || RaidNow.Busy || !inside || !Harbor.Safe(f,DockSkill))return null;
             if(!board.Tied)return "M  Tie up";
             string fish=TunaNow is {} t?TunaGuide.Sale(t.Stage):null; // What the sale does with a tuna that isn't packed.
             if(saleHeld>0)return $"Hold H  Sell ${DeckDisplay.Estimate(h)+board.CargoValue(false)+board.CargoValue(true)}{fish}     Let go to stop";

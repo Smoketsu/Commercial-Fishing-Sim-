@@ -8,7 +8,7 @@ namespace Minnow
     public enum JunkKind : byte { Crate, Barrel, Suitcase, Bathtub }
     // The first five stay on the wheelhouse roof. The last three are gone once everybody has had a look.
     public enum JunkPrize : byte { Duck, Gnome, Disco, Flamingo, Trophy, Seal, Glove, Smaller }
-    public enum JunkAct : byte { Throw, Tug, Pry, Take, Toss, Party, Dance } // Take and Toss are for the gnome, see Gnome.cs, and the last two for the disco ball, see Party.cs.
+    public enum JunkAct : byte { Throw, Tug, Pry, Take, Toss, Party, Dance, Rave } // Take and Toss are for the gnome, see Gnome.cs, Party and Dance for the disco ball, see Party.cs, and Rave for the button on the Northbound's bridge, see Rave.cs.
 
     // One piece of sea junk, and what the crew has kept so far. The host owns it. Guide: Docs/Sea-Junk.md.
     public struct Junk

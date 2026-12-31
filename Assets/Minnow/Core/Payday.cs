@@ -260,6 +260,8 @@ namespace Minnow
         }
 
         public V TiePoint {get;private set;}
+        /// <summary>Tied up and lying still enough to sell. pose: the boat now. rank: the crew's docking skill.</summary>
+        public bool Moored(Frame pose,int rank=0)=>Book.Tied && Harbor.Safe(pose,rank);
         public void Observe(Frame pose,int rank=0)
         {
             if(Frozen || Book.Stage!=TripStage.Sailing) return;
@@ -278,7 +280,7 @@ namespace Minnow
         }
         public bool Bell(ulong actor,int trip,int lines,Frame pose,Fishery state,int rank=0)
         {
-            if(!Live(actor,trip,lines) || !Book.Tied || !Harbor.Safe(pose,rank)) return false;
+            if(!Live(actor,trip,lines) || !Moored(pose,rank)) return false;
             return Settle(state,false,Loss.None);
         }
         // One tick at sea. True when the day has just ended. state: the rod fish aboard. disaster: how the trip was lost, or None.

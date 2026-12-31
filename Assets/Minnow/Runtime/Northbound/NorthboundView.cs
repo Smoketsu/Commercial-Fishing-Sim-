@@ -30,6 +30,7 @@ namespace Minnow
         readonly LineRenderer fall;       // Rope from the crane to the hook.
         readonly Transform[] palms=new Transform[2],elbows=new Transform[2]; // Where this player's gloves and elbows go on a carried basket, left then right.
         readonly Transform valve;         // Handle on the return pipe. It stands across the pipe while blocked.
+        readonly Transform cap;           // Red cap of the button marked DO NOT PRESS. Null in an older scene.
         readonly Transform[] buoys=new Transform[NorthboundShip.PotCount];
         readonly Transform[] baskets=new Transform[NorthboundShip.Baskets];
         readonly Transform[] bars=new Transform[NorthboundShip.Baskets]; // Latch across each live well.
@@ -136,6 +137,8 @@ namespace Minnow
             if(detailed)
             {
                 NorthboundFit.Place(gear.AddGear,model);
+                var box=gear.AddGear("RaveButton",model,NorthboundHull.RaveBox.U()+Vector3.forward*NorthboundHull.Mid,180); // It faces port, toward the captain.
+                if(box)cap=box.Find("Cap");
                 var bridge=Array.Find(model.GetComponentsInChildren<MeshRenderer>(true),r=>r.name=="Glass - bridge"); // Her own window glass.
                 if(bridge)Solid("Glass - house",panes=Panes(),bridge.sharedMaterial,Vector3.zero).GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 if(Charts.Count>0)OverheadChart(Charts[0]);
@@ -282,6 +285,8 @@ namespace Minnow
             }
             filter.sharedMesh=mesh;
         }
+        // on: the cap stays 9 mm down, along the slope of Tools/Quay/models.py RaveButton, until the next press.
+        public void PressRave(bool on){if(cap)cap.localPosition=on?new Vector3(-.0033f,-.0084f,0):Vector3.zero;}
         // This player carries a basket in the last frame drawn. The main game puts its gloves there, see FishView.HoldLoad.
         public bool Carrying {get;private set;}
         public Transform Palm(int side)=>palms[side];   // side: 0 left, 1 right.

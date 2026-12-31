@@ -211,11 +211,14 @@ namespace Minnow.Longline
                 b.Do(2,Act.PickB);b.Step(30);
                 for(int i=0;i<40 && s.Recovery==RecoveryPhase.Hooked;i++){b.Do(2,Act.Draw);b.Step(30);}
                 b.Do(2,Act.Belay);b.Do(2,Act.Thread);
+                bool drove=false;                    // Seen at the hauler.
                 for(int i=0;i<9000 && s.Recovery==RecoveryPhase.Threaded;i++)
                 {
                     if(s.Driver==0 && !b.Try(2,Act.Run)){b.Step(10);continue;}
                     b.Step();
+                    if(s.Driver==2){drove=true;Check(s.Working(2) && !s.Working(1),"only whoever runs the hauler has their hands full");}
                 }
+                Check(drove,"nobody ran the hauler");
                 b.Do(2,Act.StowWeight);
                 Bring(b);
                 Check(s.Stage==Stage.Tail && s.Returned+s.Lost==DeckKit.HookCount,"every hook back or lost");

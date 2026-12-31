@@ -108,6 +108,97 @@ namespace Minnow
             Climb(new V(-1.6f,NorthboundHull.Low,30-17),new V(-1.6f,0,26.7f-17));
         });
 
+        // Jump into the open chute of the basket hatch and stand in the sorting room.
+        static void NorthboundChute()=>OnNorthbound(()=>
+        {
+            var still=Ship(V.Zero);
+            Frame Lying(int t)=>still;
+            Frame Moored(int t)=>Docked();
+            // Making 4 m/s in a swell that lifts her .8 m and drops her again every 4.8 s, so the deck falls away under a jump at up to 1.4 m/s2, while she
+            // rolls 7 degrees to each side. t: tick. phase: how far into the swell tick 0 is, radians.
+            Func<int,Frame> Waves(float phase)=>t=>
+            {
+                const float swell=1.31f,sway=1.05f;        // Radians a second of the swell and of her roll.
+                float time=t*Motor.Dt,lift=swell*time+phase,roll=sway*time+phase*1.7f; // Seconds, then where she is in the swell and in her roll, radians.
+                var at=still.Origin+new V(0,.8f*MathF.Sin(lift),4*time);
+                return new Frame(at,Quaternion.CreateFromAxisAngle(V.UnitZ,.12f*MathF.Sin(roll)),new V(0,.8f*swell*MathF.Cos(lift),4),V.UnitZ*(.12f*sway*MathF.Cos(roll)),at);
+            };
+            var rim=NorthboundHull.Rollers;                // Middle of the opening. Its rim is .98 high.
+            // hull: how the boat lies on each tick. port: in the harbor. side: the way they jump. run: sprinting. Returns where they end up, deck metres.
+            // back: how far from the rim they start, metres.
+            V Jump(Func<int,Frame> hull,bool port,V side,bool run,bool jump,float back,out Mode mode)
+            {
+                var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(rim.X,0,rim.Z)-side*1.8f};
+                for(int t=0;t<100 && !Deck.Blocked(s.Pos+side*.02f,1.78f,0);t++)s.Pos+=side*.02f; // Right up to the rim.
+                s.Pos-=side*back;
+                Check(!Deck.Blocked(s.Pos,1.78f,0),"room in front of the chute at "+s.Pos);
+                if(port)Quayside.Place(ref s,hull(0).World(s.Pos));
+                bool landed=false;                         // They are below the rollers.
+                for(int t=0;t<200;t++)
+                {
+                    var keys=(run?Buttons.Sprint:0)|(jump && t==0?Buttons.Jump:0);
+                    var cmd=new Command{X=t<60?side.X:0,Z=t<60?side.Z:0,Keys=keys}; // They let go of the keys after 1.2 s.
+                    if(port)Quayside.Step(ref s,cmd,hull(t+1),sea,false);else Motor.Step(ref s,cmd,hull(t),hull(t+1),sea,0);
+                    Check(s.Mode!=Mode.Swim,"swims in the chute");
+                    V feet=s.Mode==Mode.Deck?s.Pos:hull(t+1).Local(s.Pos);
+                    if(landed || feet.Y>rim.Y-.1f)continue;
+                    landed=true;
+                    Check(V.Distance(feet,NorthboundHull.Receiver)<.01f,"comes out of the chute at "+feet);
+                }
+                mode=s.Mode;
+                return port?hull(200).Local(s.Pos):s.Pos;
+            }
+            bool Below(V end)=>MathF.Abs(end.Y-NorthboundHull.Low)<.01f && !Deck.Blocked(end,1.78f,0); // On the floor of the sorting room, with room to stand.
+            // From her port side, from aft, and from the corner between them.
+            foreach(var side in new[]{V.UnitX,V.UnitZ,V.Normalize(new V(1,0,1))})foreach(bool run in new[]{false,true})
+            {
+                string way=side+(run?" running":" walking");
+                foreach(float back in new[]{0,.5f,1,1.5f})
+                {
+                    var end=Jump(Lying,false,side,run,true,back,out var mode);
+                    Check(mode==Mode.Deck && Below(end),$"jump down the chute {way} from {back} ends at {end} {mode}");
+                    end=Jump(Moored,true,side,run,true,back,out mode);
+                    Check(mode==Mode.Ashore && Below(end),$"jump down the chute in port {way} from {back} ends at {end} {mode}");
+                }
+                for(float phase=0;phase<6.28f;phase+=.2f)
+                {
+                    foreach(float back in new[]{0,.5f,1,1.5f})
+                    {
+                        if(back>1 && !run)continue;        // Too far to walk: off a deck that heaves up, they fall short of the corner.
+                        var end=Jump(Waves(phase),false,side,run,true,back,out var mode);
+                        Check(mode==Mode.Deck && Below(end),$"jump down the chute in waves at {phase:F1} {way} from {back} ends at {end} {mode}");
+                    }
+                    Check(Jump(Waves(phase),false,side,run,false,0,out _).Y>-.1f,"walks into the chute in waves without a jump "+way);
+                }
+                Check(Jump(Lying,false,side,run,false,1,out _).Y>-.1f,"walks into the chute without a jump "+way);
+                Check(Jump(Moored,true,side,run,false,1,out _).Y>-.1f,"walks into the chute in port without a jump "+way);
+            }
+            // A running jump just aft of the hatch stays on deck, and somebody thrown flat across it flies on.
+            var past=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(rim.X-2,0,rim.Z-1.2f)};
+            for(int t=0;t<100;t++)
+            {
+                Motor.Step(ref past,new Command{X=t<30?1:0,Keys=Buttons.Sprint|(t==0?Buttons.Jump:0)},still,still,sea,0);
+                Check(t!=10 || past.Velocity.X>5.5f,"a jump past the chute keeps its speed "+past.Velocity);
+            }
+            Check(past.Mode==Mode.Deck && past.Pos.Y>-.1f,"a jump past the chute ends at "+past.Pos);
+            var over=new Sailor{Id=1,Mode=Mode.Air,Thrown=1,Pos=still.World(rim+new V(-.4f,1.1f-rim.Y,0)),Velocity=new V(6,3,0)};
+            for(int t=0;t<200 && over.Mode==Mode.Air;t++)Motor.Step(ref over,default,still,still,sea,0);
+            Check(over.Mode!=Mode.Air && V.Distance(over.Pos,NorthboundHull.Receiver)>1,"thrown across the chute ends at "+over.Pos);
+            // Thrown in by a crewmate 2.2 m to port, 3.8 m/s sideways and 4.2 m/s up: down, but not in the sea.
+            V from=new V(rim.X-2.2f,.48f,rim.Z),speed=new V(3.8f,4.2f,0);
+            for(float phase=0;phase<6.28f;phase+=.5f)
+            {
+                var hull=Waves(phase);
+                var body=new Sailor{Id=1,Mode=Mode.Air,Thrown=1,Pos=hull(0).World(from),Velocity=hull(0).At(hull(0).World(from))+hull(0).Direction(speed)};
+                for(int t=0;t<200 && body.Mode==Mode.Air;t++)Motor.Step(ref body,default,hull(t),hull(t+1),sea,0);
+                Check(body.Mode==Mode.Down && V.Distance(body.Pos,NorthboundHull.Receiver)<.01f,$"thrown down the chute at {phase:F1} {body.Mode} {body.Pos}");
+            }
+            // In port nobody lies down after a throw, on the quay or here.
+            var guest=new Sailor{Id=1,Mode=Mode.Ashore,Thrown=1,Pos=Docked().World(from),Velocity=speed};
+            for(int t=0;t<200;t++)Quayside.Step(ref guest,default,Docked(),sea,false);
+            Check(guest.Mode==Mode.Ashore && guest.Thrown==0 && V.Distance(Docked().Local(guest.Pos),NorthboundHull.Receiver)<.01f,"thrown down the chute in port "+guest.Mode+" "+Docked().Local(guest.Pos));
+        });
+
         static void NorthboundOverboard()=>OnNorthbound(()=>
         {
             var still=Ship(V.Zero);
@@ -147,9 +238,14 @@ namespace Minnow
             {
                 var walker=new Sailor{Id=1,Mode=Mode.Deck,Pos=new V(x,NorthboundHull.Fore,27.2f-NorthboundHull.Mid)};
                 if(Deck.Blocked(walker.Pos,1.78f,0))continue;
-                for(int t=0;t<150;t++)Motor.Step(ref walker,new Command{Z=-1,Keys=(run?Buttons.Sprint:0)|(t==leap?Buttons.Jump:0)},still,still,sea,0);
+                bool chute=false;                                                                                 // They fell into the crab chute under the foredeck's edge.
+                for(int t=0;t<150;t++)
+                {
+                    Motor.Step(ref walker,new Command{Z=-1,Keys=(run?Buttons.Sprint:0)|(t==leap?Buttons.Jump:0)},still,still,sea,0);
+                    chute|=walker.Mode==Mode.Air && NorthboundHull.Chute(still.Local(walker.Pos)) && still.Local(walker.Pos).Y<0;
+                }
                 var end=walker.Mode==Mode.Air || walker.Mode==Mode.Swim?still.Local(walker.Pos):walker.Pos;
-                bool over=leap>=0 && (leap<4 || MathF.Abs(x+3)<.5f) && MathF.Abs(end.Y)<.01f && end.Z<26.4f-NorthboundHull.Mid; // Leapt it and landed.
+                bool over=leap>=0 && (leap<4 || MathF.Abs(x+3)<.5f) && MathF.Abs(end.Y-(chute?NorthboundHull.Low:0))<.01f && end.Z<26.4f-NorthboundHull.Mid; // Leapt it and landed, below only through the chute.
                 Check(walker.Mode!=Mode.Air && walker.Mode!=Mode.Swim && (end.Y>2 || over),"foredeck rail at "+x+(run?" running":" walking")+", jump on tick "+leap+", ends at "+end+" "+walker.Mode);
             }
             // Over the edge of the foredeck, on a ship that lies still, level or heeled. Rounding between world and deck used to hold a few of them on the edge for good.

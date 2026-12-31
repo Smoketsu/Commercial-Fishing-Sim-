@@ -46,19 +46,19 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=583;
+        public const ushort Protocol=595;
 #else
-        public const ushort Protocol=582;
+        public const ushort Protocol=594;
 #endif
-        public const ushort NetPracticeProtocol=584;
-        public const ushort LinePracticeProtocol=585;
-        public const ushort TestProtocol=586; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=587;
-        public const ushort HeronPracticeProtocol=588;
-        public const ushort NorthboundPracticeProtocol=589;
-        public const ushort SquidPracticeProtocol=591;
-        public const ushort TunaPracticeProtocol=592;
-        public const ushort GillPracticeProtocol=593;
+        public const ushort NetPracticeProtocol=596;
+        public const ushort LinePracticeProtocol=597;
+        public const ushort TestProtocol=598; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=599;
+        public const ushort HeronPracticeProtocol=600;
+        public const ushort NorthboundPracticeProtocol=601;
+        public const ushort SquidPracticeProtocol=603;
+        public const ushort TunaPracticeProtocol=604;
+        public const ushort GillPracticeProtocol=605;
 
         void Awake()
         {
@@ -257,6 +257,7 @@ namespace Minnow
         public void Use(ulong id,ActionKey action)
         {
             if(AtQuay){QuayAction(id,action);return;}
+            if(action==ActionKey.Shoo){Shoo(id);return;}
             if(action==ActionKey.DropAnchor && company!=null && company.Book.Tied)return;
             if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,previous);
         }
@@ -299,6 +300,7 @@ namespace Minnow
             }
 
             for(int i=0;i<6;i++) commands[i]=sim.Crew[i].Id!=0 ? streams[i].Take() : default;
+            StepRaid(); // May end the day, which moves the hull.
             Frame pose=vessel.Pose;
             StepSlap(previous); // The crew still stand where the hull was last tick.
             if(returnClock.Active)
@@ -382,6 +384,7 @@ namespace Minnow
             ShareGill();
             ShareThreat();
             ShareKraken();
+            ShareRaid();
             ShareShip();
             ShareBlows();
             ShareIce();
@@ -486,6 +489,7 @@ namespace Minnow
             }
             if(local!=null && local.IsSpawned) VoiceFrame();
             if(underway && (local==null || latest.Get(Me).Id==0 || latest.DayClock<0 || latest.RecoveryClock.Active))StopDeckSound();
+            partyGate.Step(underway,Time.unscaledDeltaTime); // Here, so that no frame is left out.
             warning.volume=Level(Bus.Alerts);
             if(reelAudio)reelAudio.volume=Level(Bus.Gear);
             if(bellSource)bellSource.volume=Level(Bus.Alerts);

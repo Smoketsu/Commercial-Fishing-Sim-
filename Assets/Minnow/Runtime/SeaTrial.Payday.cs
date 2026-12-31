@@ -246,6 +246,16 @@ namespace Minnow
         bool RealFit(Installation fit)=>fit is Installation.LineKit or Installation.Net or Installation.Gillnet or Installation.Heron ||
             fit==Installation.Northbound && HasNorthbound || Upgrade.Of(fit)!=null;
         bool FitsTrial(Installation fit)=>RealFit(fit) || fit!=Installation.Northbound && (CanInstall!=null?CanInstall(fit):Simulated);
+        // Host. Sells the catch and ends the day, unless pelicans come for it first. sender: who asked. trip, lines: the trip and the tie-up they saw.
+        void Sell(ulong sender,int trip,int lines)
+        {
+            // Close part-full boxes only when the sale can go ahead, so every iced fish is in it.
+            if(trip!=company.Book.Generation || lines!=company.Book.Lines || !company.Moored(vessel.Pose,sim.DockRank))return;
+            StowLast();
+            if(kit!=null && kit.Iced.Count>0 || haul!=null && haul.Count(Berth.Iced)>0 || squid!=null && squid.Count(Berth.Iced)>0 || tuna!=null && tuna.Waiting>0 || gill!=null && gill.Tally(Berth.Iced)>0)return; // A box was refused. Selling now would lose its fish.
+            if(RaidFirst())return;
+            company.Bell(sender,trip,lines,vessel.Pose,sim.Fishing,sim.DockRank);
+        }
         public void PortRequest(ulong sender,PortOrder order)
         {
             if(!net.IsServer || returnClock.Active || company==null || company.Book.Seat(sender)<0) return;
@@ -273,17 +283,10 @@ namespace Minnow
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);
                     if(sim.Kraken.Here && order.Action!=PortAction.CastOff)break; // She can't be tied up or sell her catch in its arm.
+                    if(sim.Raid.Busy)break; // The sale has begun. It goes through when the pelicans are gone.
                     if(i>=0 && (sim.Crew[i].Mode==Mode.Helm || sim.Crew[i].Mode==Mode.Deck))
                     {
-                        if(order.Action==PortAction.Bell)
-                        {
-                            // Close part-full boxes only when the sale can go ahead, so every iced fish is in it.
-                            if(!company.Book.Tied || order.Trip!=company.Book.Generation || order.Lines!=company.Book.Lines ||
-                                !Harbor.Safe(vessel.Pose,sim.DockRank))break;
-                            StowLast();
-                            if(kit!=null && kit.Iced.Count>0 || haul!=null && haul.Count(Berth.Iced)>0 || squid!=null && squid.Count(Berth.Iced)>0 || tuna!=null && tuna.Waiting>0 || gill!=null && gill.Tally(Berth.Iced)>0)break; // A box was refused. Selling now would lose its fish.
-                            company.Bell(sender,order.Trip,order.Lines,vessel.Pose,sim.Fishing,sim.DockRank);
-                        }
+                        if(order.Action==PortAction.Bell)Sell(sender,order.Trip,order.Lines);
                         else if(company.SetLines(sender,order.Trip,order.Lines,vessel.Pose,order.Action==PortAction.Tie,sim.DockRank))
                             sim.Throttle=sim.Rudder=0;
                     }
