@@ -135,7 +135,7 @@ namespace Minnow
                 else if(NetGear.Reach(self,true) || AtNetControl)
                 {
                     var order=netRun.Operate(ref c,now,AtNetControl,netNow.Drive,netNow.Load,netNow.Relief!=0);
-                    if(order.HasValue)local.NetOrderRpc(order.Value,netNow.Revision,latest.Epoch);
+                    if(order.HasValue)local.NetOrderRpc(order.Value,netNow.Revision,latest.Epoch,sequence);
                 }
             }
             if(netRescue && latest.A.Mode==Mode.Held && latest.B.Holding && latest.B.Rescue!=0 &&

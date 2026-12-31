@@ -53,6 +53,8 @@ The winch brakes by itself when someone is in the water, the engine is overheate
 | `hold` | `None`, `Haul`, `Any` | What the held button may start by itself. `None` after RMB, a reset or taking the winch: let go first. `Haul` once it has hauled, so that letting go of Shift before the button never pays the net back out. `Any` after the button was up, or after paying out |
 | `Ease` | right button | Sets `hold` to `None`, and so does the brake order, also while a swimmer, a power cut or missing packets already hold the winch |
 | `taken` | revision | When the present owner took the winch. A brake order counts from then on, however late it is, but not one from an earlier turn |
+| `input`, `press`, `braked` | input numbers | Every order carries its sender's newest input number, because inputs and orders arrive apart. `press`: when the button last went down. A brake order with an older number is ignored, as a newer press has replaced it. `braked`: the number of the last brake order. Inputs up to that number can't start the winch again |
+| `was` | true or false | The button was down in the last input |
 | `down` | | The button is held in the newest input. Input number 0 means that nothing came from that player for a tenth of a second, which is not letting go |
 | `Start` | | Starts the motor one way, for a press as well as for a held button |
 

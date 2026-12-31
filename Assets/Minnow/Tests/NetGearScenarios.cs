@@ -116,11 +116,21 @@ namespace Minnow
             // A guest orders the haul and brakes before seeing that it began. A power cut comes in between, so the brake is two revisions late.
             Run(up,1);int old=rig.Revision;          // old: what the guest saw last.
             Check(rig.Request(s,true,NetOrder.Recover,old),"order");rig.Lock(true);Check(rig.Revision==old+2,"two steps on");
-            Check(rig.Request(s,true,NetOrder.Brake,old),"the late brake is heard");rig.Lock(false);Run(haul,20);Check(rig.Drive==NetDrive.Brake,"and stays on");
+            Check(rig.Request(s,true,NetOrder.Brake,old,1),"the late brake is heard");rig.Lock(false);Run(haul,20);Check(rig.Drive==NetDrive.Brake,"and stays on");
             Check(Order(NetOrder.Release) && Order(NetOrder.Claim) && !rig.Request(s,true,NetOrder.Brake,old),"but not one from an earlier turn at the winch");
             // The order to haul can overtake the keys it belongs to. Letting go of Shift alone still never pays out.
             Run(up,1);Check(Order(NetOrder.Recover),"order");Run(up,2);Run(haul,20);Check(rig.Drive==NetDrive.Recovering,"hauling after late keys");
             Run(pay,20);Check(rig.Drive==NetDrive.Brake,"late keys never pay out");
+            // Inputs and orders reach the host apart, so each order carries the guest's newest input number.
+            void Send(Command c,int n,int ticks=2){c.Seq=n;Run(c,ticks);} // n: number of this input.
+            bool Late(int revision,int n)=>rig.Request(s,true,NetOrder.Brake,revision,n);
+            // The guest lets go and presses again. Both inputs overtake the brake order, which must not end the new press.
+            Send(up,100);Send(haul,101,20);old=rig.Revision;Send(up,103);Send(haul,104);Check(rig.Drive==NetDrive.Recovering,"the new press hauls");
+            Check(!Late(old,102),"the old brake is too late");Send(haul,105,20);Check(rig.Drive==NetDrive.Recovering,"and hauls on");
+            // The other way round: the brake order overtakes the inputs before it, with a button that was up and went down again.
+            Send(up,120);Send(haul,121);Check(rig.Drive==NetDrive.Recovering && Late(rig.Revision,125),"the brake comes first");
+            Send(up,122);Send(haul,123,20);Check(rig.Drive==NetDrive.Brake,"inputs from before the brake start nothing");
+            Send(up,125,1);Send(haul,126);Check(rig.Drive==NetDrive.Recovering,"the next press does");
             // Raising the hands for a pass uses the same button, so it can't take the winch away.
             var w=new Watch();int slot=w.Join(1);w.FitNet(true);w.Crew[slot]=AtWinch(1);
             Check(w.NetRequest(1,NetOrder.Claim,0) && !w.HandRequest(1,HandAction.Raise,1,w.Crew[slot].Revision,0,0,0,Level) && w.Crew[slot].Hands==HandPose.Idle,"hands stay on the winch");

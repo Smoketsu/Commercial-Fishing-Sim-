@@ -100,10 +100,13 @@ namespace Minnow
             ClearApproach();Count=clock=0;Length=Keep=0;Locked=false;Reaction=V.Zero;Relief=false;
             Set(NetDrive.Brake,0);
         }
-        int taken; // Revision at which the present owner took the winch.
+        int taken;     // Revision at which the present owner took the winch.
+        int press;     // Their input number (Command.Seq) at which the button last went down. 0: they have not pressed it since they took the winch.
+        int braked;    // Their newest input number when they sent the last brake order.
+        bool was=true; // The button was down in their last input. True at first, so that a button held since before they took the winch is no press.
         void Set(NetDrive drive,ulong owner)
         {
-            Revision++;if(owner!=Owner)taken=Revision;
+            Revision++;if(owner!=Owner){taken=Revision;press=braked=0;was=true;}
             Drive=drive;Owner=owner;Speed=0;wait=0;
         }
         // Starts the motor for whoever has the winch. False when the net cannot go that way now.
@@ -120,7 +123,8 @@ namespace Minnow
         {
             if(id!=0 && Owner==id)Set(NetDrive.Brake,0);
         }
-        public bool Request(Sailor s,bool free,NetOrder order,int revision)
+        // input: the sender's newest input number when they gave the order, or 0 for an order that always counts.
+        public bool Request(Sailor s,bool free,NetOrder order,int revision,int input=0)
         {
             if(s.Id==0 || Drive==NetDrive.Cut)return false;
             if(order==NetOrder.Stop && Reach(s,false) && Drive!=NetDrive.Stopped)
@@ -131,9 +135,10 @@ namespace Minnow
             // released before the client receives the new running revision.
             // It also counts while a swimmer, a power cut or missing packets already brake the winch, so that it doesn't go on by itself afterwards.
             // Such a stop can come between the order to haul and this one, so any revision counts from when they took the winch.
+            // Inputs can overtake it. When the host has seen a newer press than the one it ends, it is too late.
             if(order==NetOrder.Brake && s.Id==Owner && (Moving || Drive==NetDrive.Brake) &&
-               revision>=taken && revision<=Revision)
-            {if(Moving)Set(NetDrive.Brake,Owner);hold=Hold.None;return true;}
+               revision>=taken && revision<=Revision && (input==0 || input>=press))
+            {if(Moving)Set(NetDrive.Brake,Owner);hold=Hold.None;braked=input;return true;}
             if(order==NetOrder.Release && s.Id==Owner &&
                (revision==Revision || (Moving && revision==Revision-1)))
             {Leave(s.Id);return true;}
@@ -185,7 +190,12 @@ namespace Minnow
             clock++;
             if(Owner!=0 && (operatorState.Id!=Owner || !free || !Reach(operatorState,false)))Leave(Owner);
             bool down=input.Seq>0 && input.Has(Buttons.Reel); // The button is held. Number 0 means that no packet came, which isn't letting go.
-            if(input.Seq>0 && !down)hold=Hold.Any;
+            if(input.Seq>0)
+            {
+                if(input.Seq>braked && !(down && was))hold=Hold.Any; // Let go, or a fresh press. Inputs from before a brake order can come after it and don't count.
+                if(down && !was)press=input.Seq;
+                was=down;
+            }
             if(input.Has(Buttons.Ease))hold=Hold.None;
             // A late packet, a swimmer or a power cut also brakes the winch. It goes on by itself while the button is still held.
             if(Drive==NetDrive.Brake && Owner!=0 && down && !input.Has(Buttons.Ease))
@@ -320,10 +330,10 @@ namespace Minnow
         }
         bool FreeForNet(Sailor s)=>EmptyHands(s) && !Fishing.Busy(s.Id) &&
             s.Patch==0 && s.Hands==HandPose.Idle;
-        public bool NetRequest(ulong id,NetOrder order,int revision)
+        public bool NetRequest(ulong id,NetOrder order,int revision,int input=0) // input: see NetGear.Request.
         {
             int slot=Find(id);
-            return id!=0 && slot>=0 && NetRig!=null && NetRig.Request(Crew[slot],FreeForNet(Crew[slot]),order,revision);
+            return id!=0 && slot>=0 && NetRig!=null && NetRig.Request(Crew[slot],FreeForNet(Crew[slot]),order,revision,input);
         }
         void StepNet(Command[] inputs,Frame f,ISea sea)
         {

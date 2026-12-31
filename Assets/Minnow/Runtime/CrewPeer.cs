@@ -87,10 +87,10 @@ namespace Minnow
             if (SeaTrial.Active!=null) SeaTrial.Active.Unregister(this);
         }
         [Rpc(SendTo.Server,RequireOwnership=true)]
-        public void NetOrderRpc(NetOrder order,int revision,int epoch,RpcParams info=default)
+        public void NetOrderRpc(NetOrder order,int revision,int epoch,int input,RpcParams info=default)
         {
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
-                SeaTrial.Active.HandleNet(Key,order,revision,epoch);
+                SeaTrial.Active.HandleNet(Key,order,revision,epoch,input);
         }
         [Rpc(SendTo.NotServer,RequireOwnership=true)]
         public void NetChangeRpc(NetImage image,RpcParams info=default)
