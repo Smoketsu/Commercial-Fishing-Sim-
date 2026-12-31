@@ -119,7 +119,7 @@ namespace Minnow
             Check(tub.NextGradeTicks==12000 && tub.CurrentCents==2000,"Second grade");
             tub.Clock+=12000;
             Check(tub.NextGradeTicks<0 && tub.CurrentCents==1250,"Lowest grade");
-            var d=new Receipt{Boxes=new[]{10000,5750},Packed=4|(3<<3),LooseCount=1,LooseCents=1250};
+            var d=new Receipt{Boxes=new[]{10000,5750},Packed=4|(3<<3)|(60<<18),LooseCount=1,LooseCents=1250};
             Check(d.Deposited==8 && d.GradeLossCents==3000 && d.OnTimeValue==171 &&
                 d.Gross==171 && d.Credit==171,"Grade and batch rounding");
             d.Late=true;

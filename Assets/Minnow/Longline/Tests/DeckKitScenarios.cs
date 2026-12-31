@@ -459,7 +459,7 @@ namespace Minnow.Longline
         static void Table(Boat b,Species kind,int index,int group)
         {
             var h=b.Kit.Gear.Hooks[0];
-            h.Sample=new Sample{Group=group,Index=index,Tick=b.W.Grounds.Tick,Kind=kind,Operation=1000+index+group*40};
+            h.Sample=new Sample{Group=group,Index=index,Tick=b.W.Grounds.Tick,Kind=kind,Size=FishMark.Usual,Operation=1000+index+group*40};
             h.Cargo=Cargo.Table;h.Air=b.W.Grounds.Tick;h.Frozen=0;
         }
         static void IceNeedsRoom()

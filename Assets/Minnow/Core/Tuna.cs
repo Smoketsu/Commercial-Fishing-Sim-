@@ -121,6 +121,7 @@ namespace Minnow
             public int Pulls,Guts,Packs;      // Pulls it has come up, strokes made, and loads of ice packed.
             public int Since;                 // Ticks since the bite.
             public int Grams=>Weigh(Group,Sample);
+            public int Size=>Grams*FishMark.Steps/240000-FishMark.Usual; // Size number for its price, which goes by its weight here. The usual one weighs 240 kg.
             public int Need=>Grams/1000/KilosAPull; // Pulls that bring it aboard.
             public bool Lifting=>Stage==TunaStage.Circle && Turn>.05f && Turn<.5f; // It swings up toward the rod.
         }
@@ -540,7 +541,7 @@ namespace Minnow
             while(iced.Count>0)
             {
                 var f=iced[0];
-                if(commit!=null && !commit(new[]{new CargoItem(f.Lot,0,f.Group,f.Sample,MarketFish.Tuna,f.Air,f.Grams,Custody.Box,Boxes,f.Ice)}))return;
+                if(commit!=null && !commit(new[]{new CargoItem(f.Lot,0,f.Group,f.Sample,MarketFish.Tuna,f.Air,f.Grams,Custody.Box,Boxes,f.Ice,size:f.Size)}))return;
                 iced.RemoveAt(0);Boxes++;Reserve();
             }
         }

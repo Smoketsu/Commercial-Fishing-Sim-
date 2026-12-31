@@ -127,7 +127,8 @@ namespace Minnow
                     int n=b.Rig.All.Count;
                     Console.WriteLine($"      {place} {kind} {miss} m off: {n} fish in four minutes, {Soundings.Depth(b.Rig.Node(10)):F0} m deep");
                     Check(n>=least && n<=most && n==b.Rig.Struck && n==b.W.Grounds.Captured,$"{n} {kind} at {place}");
-                    Check(b.Rig.All.All(f=>f.Kind==(MarketFish)(byte)kind && f.At==Berth.Pocket && f.Arc>=0 && f.Arc<=GillRig.Length) &&
+                    int other=b.Rig.All.Count(f=>f.Kind!=(MarketFish)(byte)kind);        // Cod that live near the pollock.
+                    Check(n-other>=least && (other==0 || kind==StockKind.Pollock) && b.Rig.All.All(f=>f.At==Berth.Pocket && f.Arc>=0 && f.Arc<=GillRig.Length) &&
                         b.Rig.All.Select(f=>(f.Group,f.Sample)).Distinct().Count()==n,"every fish once");
                 }
                 finally{Region.Use(RegionId.GullInlet);}
@@ -366,7 +367,8 @@ namespace Minnow
             for(int t=0;t<3000 && rig.Stage!=GillStage.Fishing;t++){b.Hull=new Frame(b.Hull.Origin+V.UnitZ*.04f,b.Hull.Rotation,V.UnitZ*2,V.Zero,b.Hull.Origin);b.Run();}
             Check(rig.Stage==GillStage.Fishing,"set");b.Hull=HandBoat.Still(b.Hull.Origin);
             b.Run(12000);Check(rig.Stage==GillStage.Fishing && !b.Hand.Doing.Contains("net"),"it leaves the net alone until told, "+b.Hand.Doing);
-            Check(b.Hand.Next=="Haul the net","the order");b.Hand.Order();int from=b.Tick,caught=rig.All.Count;
+            Check(b.Hand.Next=="Haul the net","the order");b.W.IceOpen=false;b.Hand.Order(); // Shut, since it may have iced a rod fish while it waited.
+            int from=b.Tick,caught=rig.All.Count;
             for(int t=0;t<18000 && !(rig.Stage==GillStage.Aboard && rig.All.All(f=>f.At==Berth.Iced));t++)
             {
                 V pull=rig.Pull/6400*Motor.Dt*20;    // The boat follows the net. A stand-in for the drag of the hull.

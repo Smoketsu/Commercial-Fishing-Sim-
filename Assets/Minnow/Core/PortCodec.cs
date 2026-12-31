@@ -126,8 +126,8 @@ namespace Minnow
                 Check(d.Day==order[i] && (trade || d.Opening==b.Cash) && d.Crew.Length>=1 &&
                     d.Crew.Distinct().Count()==d.Crew.Length && d.Crew.All(k=>k>=0 && k<count));
                 Check(d.Signer>=-1 && d.Signer<count && d.Wages.Length==(d.Signer==-1 ? 0:d.Crew.Length) &&
-                    d.Wages.All(v=>v>=0 && v<=Payday.MaxWage) && d.Boxes.All(v=>v>0 && v<=10000) &&
-                    d.LooseCount>=0 && d.LooseCount<=4 && d.LooseCents>=0 && d.LooseCents<=10000 && d.Closing>=0);
+                    d.Wages.All(v=>v>=0 && v<=Payday.MaxWage) && d.Boxes.All(v=>v>0 && v<=4*TopRod) &&
+                    d.LooseCount>=0 && d.LooseCount<=4 && d.LooseCents>=0 && d.LooseCents<=4*TopRod && d.Closing>=0);
                 if(i<archived)b.Trade.history.Add(d);else b.Days.Add(d);
             }
             if(format==Format.Public) b.Lines=r.ReadInt32();

@@ -13,18 +13,19 @@ namespace Minnow
     {
         public readonly long Lot;
         public readonly int Offset, School, Sample, Air, Ice, Slot, Grams;
+        public readonly int Size;    // Size number, see FishMark. -1 for what is sold at one price, and for all fish sold before price went by size.
         public readonly MarketFish Kind;
         public readonly bool Prepared, Supported;
         public readonly Custody Place;
         public CargoItem(long lot,int offset,int school,int sample,MarketFish kind,int air,int grams,
-            Custody place,int slot=-1,int ice=-1,bool prepared=false,bool supported=false)
+            Custody place,int slot=-1,int ice=-1,bool prepared=false,bool supported=false,int size=-1)
         {
             Lot=lot;Offset=offset;School=school;Sample=sample;Kind=kind;Air=air;Grams=grams;
-            Place=place;Slot=slot;Ice=ice;Prepared=prepared;Supported=supported;
+            Place=place;Slot=slot;Ice=ice;Prepared=prepared;Supported=supported;Size=size;
         }
         public CargoItem Move(Custody place,int slot=-1,int ice=-1,bool prepare=false,bool support=false)=>
-            new CargoItem(Lot,Offset,School,Sample,Kind,Air,Grams,place,slot,ice<0?Ice:ice,Prepared||prepare,Supported||support);
-        public int Fresh=>Kind==MarketFish.Cod && Prepared?5000:CommercialHold.Price(Kind);
+            new CargoItem(Lot,Offset,School,Sample,Kind,Air,Grams,place,slot,ice<0?Ice:ice,Prepared||prepare,Supported||support,Size);
+        public int Fresh=>FishMark.Worth(Kind==MarketFish.Cod && Prepared?CommercialHold.CutCod:CommercialHold.Price(Kind),Size);
         // Crab is sold alive. Its Ice is the tick it went too long without water, and then it is worth half.
         public int Cents(int tick)
         {
@@ -37,7 +38,7 @@ namespace Minnow
             return Lot>0 && Offset>=0 && Offset<(crab?CommercialHold.LiveCount:16) && School>=0 && Sample>=0 && Sample<64 &&
                 (byte)Kind>=1 && (byte)Kind<=(byte)MarketFish.Scallop && (!Prepared || Kind==MarketFish.Cod) &&
                 Air>=0 && Air<=tick && (Ice==-1 || Ice>=Air && Ice<=tick) &&
-                Grams>0 && Grams<=500000 && (byte)Place<=(byte)Custody.Lost &&
+                Grams>0 && Grams<=500000 && Size>=-1 && Size<=FishMark.Steps && (Size<0 || CommercialHold.Sized(Kind)) && (byte)Place<=(byte)Custody.Lost &&
                 (crab ? Place==Custody.Well && Slot>=CommercialHold.LiveSlot && Slot<CommercialHold.LiveSlot+CommercialHold.LiveSlots :
                     Place==Custody.Box ? Slot>=0 && Slot<slots && Ice>=0 : Slot==-1) &&
                 (Kind!=MarketFish.Halibut || Supported || Place==Custody.Wet || Place==Custody.Lost) &&
@@ -45,7 +46,7 @@ namespace Minnow
         }
         internal bool Follows(CargoItem p)
         {
-            if(School!=p.School || Sample!=p.Sample || Kind!=p.Kind || Air!=p.Air || Grams!=p.Grams ||
+            if(School!=p.School || Sample!=p.Sample || Kind!=p.Kind || Air!=p.Air || Grams!=p.Grams || Size!=p.Size ||
                 p.Supported&&!Supported || p.Prepared&&!Prepared || p.Ice>=0 && (Ice!=p.Ice || Prepared!=p.Prepared) ||
                 p.Place==Custody.Box || p.Place==Custody.Bait || p.Place==Custody.Lost) return false;
             if(Place==Custody.Lost)return true;
@@ -79,7 +80,10 @@ namespace Minnow
         public const int LiveSlot=20,LiveSlots=4,LiveCount=20; // Number of the first well, wells, and crab in a full one.
         /// <summary>Crab, which are kept and sold alive.</summary>
         public static bool Live(MarketFish kind)=>kind==MarketFish.KingCrab || kind==MarketFish.JonahCrab;
-        /// <summary>What one fresh fish sells for, cents.</summary>
+        /// <summary>Fish whose size varies, and with it their price.</summary>
+        public static bool Sized(MarketFish kind)=>FishMark.Length(kind)>0 || kind==MarketFish.Tuna;
+        public const int CutCod=5000; // Cents for a gutted cod of the usual size.
+        /// <summary>What one fresh fish of the usual size sells for, cents. See FishMark.Worth for the others.</summary>
         public static int Price(MarketFish fish)=>fish switch {
             MarketFish.Mackerel=>2500, MarketFish.Herring=>3750, MarketFish.Cod=>4000, MarketFish.Halibut=>5500,
             MarketFish.KingCrab=>1250, MarketFish.Shrimp=>3750, // A scoop of shrimp. The same as a herring until prices are balanced.

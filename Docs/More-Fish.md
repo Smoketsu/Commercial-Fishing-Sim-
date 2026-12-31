@@ -18,7 +18,7 @@ Twelve more kinds live in the six open regions. They take a rod's hook beside th
 The number is how many of 100 rod fish are of that kind, on average. The rest are the mackerel or pollock of the school.
 
 - The first four fish of a trip are always of the school. They fill the first box, and the first trip's tips are about them.
-- A kind that sells pays what a mackerel of the same freshness does. It goes in the ice chest and in the same boxes. The pay sheet calls all of them "fish", because the books count fish and not kinds.
+- A kind that sells pays what a mackerel does, by [size](Fish-Size.md#what-size-pays) and freshness: $25 for a fresh one of its usual length, and double for a trophy. The label over it shows the dollars. Over a fish nobody buys it shows none. It goes in the ice chest and in the same boxes. The pay sheet calls all of them "fish", because the books count fish and not kinds.
 - The ice chest refuses a fish nobody buys, also when it is thrown in. With one in your hands the prompt says **R  Throw it back**, anywhere on deck. It flies over the nearer side. Inside the wheelhouse it lands on the floor. It does not count under "Got away" on the pay sheet. The hired deckhand throws them back too.
 - Haddock, redfish, black sea bass, wolffish, black rockfish, lingcod and the two sculpins dive on the hook, so the rod has to be pumped as for a [pollock](Fish-Places.md#pollock-on-the-rods). Striped bass, cuckoo wrasse and Atka mackerel run across, as mackerel do. In Alaska every rod fish dives, as before.
 - Contracts, nets, the longline and the gillnet do not know these kinds. No fishing ground is new.
@@ -57,7 +57,7 @@ Each kind has four files in `Assets/Minnow/Marine/Art`: `<Name>.bytes` (about 4,
 
 ## How everybody sees the same
 
-Nothing is sent. The kind of a fish follows from the region, the trip's seed, the fish's number and whether it bit in a school of pollock, as its size does (see [Fish size](Fish-Size.md)). Only the ice chest's tub needs its own record: three bits for each of its four fish, in bits of `CatchHold.Packed` that already travelled.
+Nothing is sent. The kind of a fish follows from the region, the trip's seed, the fish's number and whether it bit in a school of pollock. Only the ice chest's tub needs its own record: three bits for each of its four fish, in bits of `CatchHold.Packed` that already travelled.
 
 ## Names and values
 
@@ -81,6 +81,7 @@ Nothing is sent. The kind of a fish follows from the region, the trip's seed, th
 | `Lose` | DeckCatch.cs | | A fish is back in the sea. Counts it as lost only if it sells |
 | `sells` in `Surfaces` | FishFlight.cs | true | False makes the ice chest's opening solid for this fish |
 | `FishMark.Length` | FishMark.cs | 28 to 55 cm | Usual lengths of the new kinds |
+| `price`, `worth` in `FishMark.Label` | FishMark.cs | 2500 | Cents for a fresh one of the usual size, and the dollars at the end of the label, empty for a kind nobody buys. `CommercialHold.Price` still refuses the new kinds, so no box can hold one |
 | `Look(kind)`, `Long(look)` | FishView.cs | | Place of a kind in `near` and `light`, and its usual length against a mackerel's |
 | `stray`, `own` | FishView.Feeding.cs | | The kind a school member would be by the same draw, and what it is drawn as. The three leaders at the top are always of the school |
 | `100000+i*Members+j` | FishView.Feeding.cs | | The number that member `j` of the drawn school `i` uses for that draw, far above any number on a rod |
@@ -91,6 +92,6 @@ The measurements and painters of `Tools/Fish` are explained in its files.
 
 ## Tests
 
-`RodFishTable`: three to six kinds in each open region, their shares over 20,000 fish, the first four fish, and that each kind has a size, a place and no contract. `RodFishThrownBack`: a sculpin goes over the side from every free spot tried on the open deck, the chest keeps a haddock, and the hired deckhand throws a sculpin back. `PollockTub`: the tub keeps the sort of each fish and the books do not.
+`RodFishTable`: three to six kinds in each open region, their shares over 20,000 fish, the first four fish, and that each kind has a size, a place, no contract, and a price on its label only if it sells. `RodFishThrownBack`: a sculpin goes over the side from every free spot tried on the open deck, the chest keeps a haddock, and the hired deckhand throws a sculpin back. `PollockTub`: the tub keeps the sort of each fish and the books do not.
 
 Not checked: the fish in Unity, and a day played by hand.

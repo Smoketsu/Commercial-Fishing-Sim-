@@ -72,10 +72,10 @@ namespace Minnow
         public static Bank[] All=>Region.Water?.Banks??Gull; // In the region the game is in.
         // Public habitat, not spawn coordinates. The first bank covers the harbor approach.
         public static readonly Bank[] Gull={
-            new Bank("Lamp run",Habitat.Cove,1,26,53),
+            new Bank("Lamp run",Habitat.Cove,8,90,53),
             new Bank("North hook",Habitat.Headland,-55,126,52),
-            new Bank("Stack race",Habitat.Channel,127,-72,55),
-            new Bank("South bight",Habitat.Cove,-34,-244,47),
+            new Bank("Stack race",Habitat.Channel,190,-62,55),
+            new Bank("South bight",Habitat.Cove,-18,-288,47),
             new Bank("Long ledge",Habitat.Headland,-71,350,112),
             new Bank("East bank",Habitat.Offshore,294,103,118),
             new Bank("South drift",Habitat.Channel,119,-433,120),
@@ -115,7 +115,7 @@ namespace Minnow
         public const float Width=26;       // Metres the school may wander from the middle.
         public static BottomGround[] All=>Region.Water?.Bottom??Gull; // In the region the game is in.
         internal static readonly BottomGround[] Gull={
-            new BottomGround("Stack race",StockKind.Cod,155,-72,24),
+            new BottomGround("Stack race",StockKind.Cod,213,-78,24),
             new BottomGround("Long ledge",StockKind.Cod,-23,398,28),
             new BottomGround("East bank",StockKind.Cod,244,53,26),
             new BottomGround("South drift",StockKind.Halibut,119,-361,14),
@@ -138,12 +138,12 @@ namespace Minnow
         public const float Width=30; // Metres the school may wander from the middle.
         public static HerringGround[] All=>Region.Water?.Herring??Gull; // In the region the game is in.
         internal static readonly HerringGround[] Gull={
-            new HerringGround("Lamp run",40,95,32),
-            new HerringGround("Stack race",150,-20,32),
+            new HerringGround("Lamp run",86,104,32),
+            new HerringGround("Stack race",185,-10,32),
             new HerringGround("Long ledge",20,300,32),
             new HerringGround("South drift",110,-300,32),
             new HerringGround("East bank",300,150,32),
-            new HerringGround("Harbor run",120,-180,32),
+            new HerringGround("Harbor run",150,-215,32),
             new HerringGround("Hook water",-20,190,32),
             new HerringGround("Middle ground",170,130,32),
             new HerringGround("Drift edge",230,-260,32)};
@@ -173,6 +173,10 @@ namespace Minnow
     {
         public const int MaxFish=32;
         internal const int PerDay=32;           // Mackerel and pollock schools in Gull Inlet each day.
+        public const float Quay=170;            // Metres from the berth that every school in Gull Inlet starts the day beyond.
+        const float Shy=20;                     // Metres nearer than that which one may stray later.
+        // Whether a school may swim at p. radius: water it needs around it, metres.
+        static bool Room(V p,float radius)=>Soundings.Suitable(p,radius) && Inlet.Range(p,Harbor.Berth)>Quay-Shy;
         public sealed class School
         {
             public int Id,Capacity,Home,Feeders;
@@ -206,6 +210,13 @@ namespace Minnow
                     for(int i=0;i<Feeders;i++)if((Free&(1u<<i))!=0 && Sample(i,clock).Depth<=2.5f)n++;
                     return n;
                 }
+            }
+            float home=-1; // Metres from the berth to the water it keeps to. Below 0 until the first fish is measured.
+            /// <summary>Size number of fish i of this school, see FishMark. It never changes, wherever the school goes later.</summary>
+            public int Size(int i)
+            {
+                if(home<0)home=Inlet.Range(Center,Harbor.Berth);
+                return FishMark.Grown(FishMark.Roll(Id,i),home);
             }
             internal int clock;
             public float Spread=>Radius*(1+.42f*Alarm);
@@ -348,7 +359,7 @@ namespace Minnow
                 for(int attempt=0;attempt<64;attempt++)
                 {
                     V q=bank.Point+Soundings.Unit(360*Roll())*(bank.Width*Sqrt(Roll()));
-                    if(!Soundings.Suitable(q,16) || Soundings.Depth(q)<habitat.MinDepth || Soundings.Depth(q)>habitat.MaxDepth)continue;
+                    if(!Soundings.Suitable(q,16) || Inlet.Range(q,Harbor.Berth)<Quay || Soundings.Depth(q)<habitat.MinDepth || Soundings.Depth(q)>habitat.MaxDepth)continue;
                     if(i==1 && (q.Z<5 || Abs(q.X)>32 || !Soundings.Leg(Harbor.Berth,q) ||
                         !Soundings.Leg(q,q-V.UnitX*13)))continue;
                     bool apart=true;
@@ -412,11 +423,11 @@ namespace Minnow
                     if(d>.01f)desired+=away/d*(threat*1.7f);
                     if(s.netOnly)desired*=.4f; // Slow enough to put a net round.
                     s.Velocity=V.Lerp(s.Velocity,desired,.14f);
-                    if(!Soundings.Suitable(s.Center+s.Velocity*5,s.Radius*1.5f+1))
+                    if(!Room(s.Center+s.Velocity*5,s.Radius*1.5f+1))
                     {s.course+=131;s.Velocity*=-.45f;}
                 }
                 V next=s.Center+s.Velocity*Motor.Dt;
-                if(Soundings.Suitable(next,s.Radius*1.5f))s.Center=next;
+                if(Room(next,s.Radius*1.5f))s.Center=next;
                 else {s.course+=92;s.Velocity*=-.5f;}
             }
         }
@@ -514,7 +525,7 @@ namespace Minnow
         {
             if(!r.Pollock && !RodFish.Dives(Fishing.Kind(r)))return;
             done=true;
-            FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,lightTouch,StockKind.Pollock,atlantic:Region.Now.Rod==MarketFish.Mackerel,demanding:true,company:true);
+            FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,lightTouch,StockKind.Pollock,Fishing.Mark(r).Scale,atlantic:Region.Now.Rod==MarketFish.Mackerel,demanding:true,company:true);
         }
         // Adds the cod and halibut grounds for the longline kit and the gillnet, the squid for the jigging gear, the tuna for their rods, or the herring for a net that can catch. seed is the trip seed, so the
         // mackerel stay the same as without the kit.

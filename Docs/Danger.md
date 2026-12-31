@@ -87,7 +87,7 @@ How often a boat that lies on a Bell Bank ground from minute 3 to 18 meets it, f
 | Outer rib | 0%, 0% | 100%, 64% | 77%, 49% |
 | Inside bells, rods only | 0%, 0% | 82%, 37% | 62%, 29% |
 
-The same count for the four regions with several paths. White Shelf has only rough days. Ice Strait has only freezing ones, which bring a squall as often as unsettled days do.
+The same count for the four regions with several paths. White Shelf has only rough days. The rows for **Pier head** were counted when it lay about 100 m from the berth. It is at 190 m now, and they have not been counted again. Ice Strait has only freezing ones, which bring a squall as often as unsettled days do.
 
 | Region | Ground | Before, rough day: rain, wave | Now, rough day: rain, wave | Before, unsettled or freezing day | Now, unsettled or freezing day |
 | --- | --- | --- | --- | --- | --- |

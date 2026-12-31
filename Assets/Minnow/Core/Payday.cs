@@ -51,7 +51,8 @@ namespace Minnow
         internal CargoItem[] Items=Array.Empty<CargoItem>();
         public CargoBatch[] Cargo {get;internal set;}=Array.Empty<CargoBatch>();
         public IReadOnlyList<CargoItem> Audit=>Array.AsReadOnly(Items);
-        public int FreshCents=>(Deposited-Cargo.Sum(c=>c.Count))*2500+Cargo.Sum(c=>c.Fresh);
+        public int RodLoss=>(Packed>>18)*50; // Cents the rod fish lost by lying warm, in the bits of Packed above the boxes. 0 in receipts from before price went by size.
+        public int FreshCents=>Boxes.Sum()+LooseCents+RodLoss+Cargo.Sum(c=>c.Fresh);
         public int InBox(int i)=>(Packed>>(3*i))&7;
         public int[] Awards=Array.Empty<int>();
         public int[] Crew=Array.Empty<int>(),Wages=Array.Empty<int>(),Boxes=Array.Empty<int>();
@@ -301,7 +302,7 @@ namespace Minnow
             for(int i=0;i<h.Slots;i++) d.Boxes[i]=h.BatchCents(i);
             d.LooseCount=h.Count;
             d.LooseCents=h.CurrentCents;
-            d.Escaped=h.Escaped;d.Packed=h.Packed&CatchHold.BoxBits;d.Uncollected=state.Pending;
+            d.Escaped=h.Escaped;d.Packed=h.Packed&CatchHold.BoxBits|h.Lost/50<<18;d.Uncollected=state.Pending;
             RecordCargo(d);
             SettleTraining(next);
             next.Stage=TripStage.Settlement;

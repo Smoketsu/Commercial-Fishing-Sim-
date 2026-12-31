@@ -18,7 +18,7 @@ Every region holds the fish of the real place it is modelled on. Beside the rod 
 - Red king crab live off Alaska and northern British Columbia. Jonah crab are caught in traps from Maine to Virginia, must be at least 4¾ inches across, and weigh one to two pounds. Females with eggs go back, and so do small ones, by the same sorting as with king crab.
 - Iceland closed its halibut fishery in 2012, and a live halibut must go back in the sea. Needle Sound has a few among the cod. They come up on the longline, and the crew lets them go at the rail.
 - Seward's boats catch sockeye salmon in Resurrection Bay with a ring net, in the first weeks of summer. No net may be set within 500 yards of a salmon stream.
-- Prices, quotas and catches are not from real life. A pollock pays what a mackerel does a Jonah crab what a king crab does, and a salmon what a herring does, until prices are balanced.
+- Prices, quotas and catches are not from real life. [Size changes the price](Fish-Size.md) and distance the size. A usual pollock pays what a mackerel does, a Jonah crab what a king crab does, and a salmon what a herring does, until prices are balanced.
 
 Sources: NOAA Fisheries on [Atlantic mackerel](https://www.fisheries.noaa.gov/species/atlantic-mackerel), [Alaska pollock](https://www.fisheries.noaa.gov/species/alaska-pollock), [Atlantic pollock](https://www.fisheries.noaa.gov/species/atlantic-pollock), [red king crab](https://www.fisheries.noaa.gov/species/red-king-crab) and [Jonah crab](https://www.fisheries.noaa.gov/species/jonah-crab). Iceland's Marine and Freshwater Research Institute, hafogvatn.is, on halibut.
 
