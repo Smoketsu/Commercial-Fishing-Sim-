@@ -123,14 +123,15 @@ namespace Minnow
                 if(!Commercial.Permits(c.Kind,b.Trade.Owns))return false;
             int rods=fishing.Hold.Slots+(fishing.Hold.Count+fishing.Pending>0?1:0);
             if(!hold.Transfer(generation,revision,fishing.Hold.Clock,rods,changes))return false;
+            fishing.Hold.ReservedSlots=(byte)Math.Max(0,6-hold.Capacity+hold.Used);
             Restow(ref fishing);
             return true;
         }
-        // The commercial hold has just changed. Brings the rods' boxes, which share its room, and the books in line with it.
+        // The commercial hold has just changed. Brings the books in line with it. A theft empties no box, so the pads stay as they are:
+        // the gear also keeps some for iced fish that are in no box yet, which this hold doesn't know.
         void Restow(ref Fishery fishing)
         {
             var b=Book;
-            fishing.Hold.ReservedSlots=(byte)Math.Max(0,6-hold.Capacity+hold.Used);
             b.LoadCount=hold.Aboard;b.LoadGrams=hold.LoadGrams;b.CargoRevision=hold.Revision;
             b.Freight=Inventory();
             fishing.Hold.Revision++;

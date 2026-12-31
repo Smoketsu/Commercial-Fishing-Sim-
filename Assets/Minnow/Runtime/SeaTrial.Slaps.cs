@@ -145,7 +145,7 @@ namespace Minnow
         void SlapHud(float w,float h)
         {
             var r=slapSeen;
-            if(!r.Has(Me))return;
+            if(!r.Has(Me) || r.Phase==SlapPhase.Asked && PelicanBy(latest.Get(Me))>=0)return; // L is for the pelican then.
             string other=NameOf(r.A==Me ? r.B:r.A);
             float y=h*.24f;
             void Say(string text,Color tint,HandSign sign=HandSign.None,float fill=-1,int size=22)

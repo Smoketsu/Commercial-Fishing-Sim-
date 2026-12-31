@@ -249,8 +249,7 @@ namespace Minnow
         void Sell(ulong sender,int trip,int lines)
         {
             // Close part-full boxes only when the sale can go ahead, so every iced fish is in it.
-            if(!company.Book.Tied || trip!=company.Book.Generation || lines!=company.Book.Lines ||
-                !Harbor.Safe(vessel.Pose,sim.DockRank))return;
+            if(trip!=company.Book.Generation || lines!=company.Book.Lines || !company.Moored(vessel.Pose,sim.DockRank))return;
             StowLast();
             if(kit!=null && kit.Iced.Count>0 || haul!=null && haul.Count(Berth.Iced)>0 || squid!=null && squid.Count(Berth.Iced)>0 || tuna!=null && tuna.Waiting>0 || gill!=null && gill.Tally(Berth.Iced)>0)return; // A box was refused. Selling now would lose its fish.
             if(RaidFirst())return;

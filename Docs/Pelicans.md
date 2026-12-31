@@ -18,7 +18,10 @@ Pelicans are here because Nate asked for them. Brown pelicans only stray to Main
 - One player meets three pelicans, two meet four, three meet five, and bigger crews six. The hired deckhand does not count and does not slap.
 - They take at most one in five of the fish they could take. They leave one fish in every box, and never touch tuna, halibut, live crab or fish that are not in a closed box.
 - There is no raid on a company's first day, or when less than about 75 seconds of the day are left. No sale becomes late because of one.
-- If the boat drifts off her lines, the pelicans go home. The next sale of that trip has none.
+- There is no raid while the boat has a leak or water in her, or when a squall is about to hit. If that starts during a raid, the sale goes through at once, because a boat that sinks is paid nothing.
+- If the boat drifts off her lines, the pelicans go home and take nothing more. The next sale of that trip has none.
+- If the sale does not go through after a raid, the warning strip says so for 8 seconds, and the crew sells again.
+- Only free hands slap: not while holding fish, a rod, a line, a harpoon, the net's winch, a tote or a patch.
 - **L** goes to the pelican when one is in reach, and to [rock paper scissors](Rock-Paper-Scissors.md) otherwise.
 - To try it, host a test session, get at least 11 fish into boxes, press **Pelicans** in the [test menu](Test-Menu.md) and sell.
 
@@ -52,7 +55,7 @@ All in `PelicanRaid`. Times are ticks, 50 a second.
 | `Grabbing` | 100 | Time on deck until it has a fish |
 | `Rising` | 125 | Way back up |
 | `Soonest`, `Latest` | 50, 200 | Shortest and longest time over the boat between two dives |
-| `Pause` | 75 | Time between the end and the receipt, so that everybody can read what they took |
+| `Pause` | 150 | Time between the end and the receipt. The last bird gets home in it, and everybody can read what they took |
 | `Late` | 20 | Ticks before it lands in which a slap already hits it |
 | `Nerves` | 3 | Slaps until one gives up |
 | `Spare` | 3750 | Ticks the day must still have for a raid to begin |
@@ -63,7 +66,7 @@ All in `PelicanRaid`. Times are ticks, 50 a second.
 
 | Variable | Meaning |
 | --- | --- |
-| `PelicanRaid.Stage` | `None`: nothing yet on this trip. `Called`: the test menu wants one at the next sale. `Here`: it goes on. `Over`: done for this trip |
+| `PelicanRaid.Stage` | `None`: nothing yet on this trip. `Called`: the test menu wants one at the next sale. `Here`: it goes on. `Over`: done for this trip. `Refused`: done too, but the sale did not go through |
 | `Left`, `Age` | Ticks in which new dives can still come, or until the sale once it is over, and ticks since it began |
 | `Stolen`, `Limit` | Fish they have, and the most they take |
 | `A` to `F` | The birds, in the order of `BirdLife.Roost` |
@@ -76,6 +79,10 @@ All in `PelicanRaid`. Times are ticks, 50 a second.
 | `BirdLife.pelicans`, `pod` | The ones on posts, and the ones on the water |
 | `BirdLife.Flown` | Which of them are away on a raid, a bit each |
 | `BirdRoll.Pod` | Where they float at The Sounding, whose harbor is too narrow to search for room |
+| `Watch.Threatened` | The boat has a leak, water in her or a squall about to hit, so the sale must not wait |
+| `Watch.GearInHand`, `Set.Working`, `SwatFree` | Whether somebody holds something of the gear or of the longline, and the one rule for the host, the key and the prompt |
+| `Payday.Moored` | Tied up and lying still enough to sell |
+| `notSoldUntil`, `DangerLines.NotSold` | How long this screen says that the sale did not go through, and the words |
 | `raidSeen`, `raidReceived` | The raid as this screen last heard it, and when |
 | `steal` | What takes a fish out of the hold for a pelican |
 | `swatAt`, `SwatFrom`, `SwatFor` | When each crew slot last slapped one, and the part of the slap's motion that is shown, seconds |
@@ -84,4 +91,4 @@ All in `PelicanRaid`. Times are ticks, 50 a second.
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks -- only Pelican` checks where they wait in every region, that every landing place on all three boats is open and can be reached, a raid with nobody slapping and one with every bird slapped, how they fly, and that stolen fish are missing from both holds and from the receipt while the books stay valid. `PelicanSmoke` in PlayTests plays one raid in Unity and saves pictures. It has not been run yet.
+`dotnet run -c Release --project Tools/Checks -- only Pelican` checks where they wait in every region, that every landing place on all three boats is open and can be reached, a raid with nobody slapping and one with every bird slapped, how they fly, that stolen fish are missing from both holds and from the receipt while the books stay valid, that no raid holds up the sale of a boat in danger, and whose hands are free. `PelicanSmoke` in PlayTests plays one raid in Unity and saves pictures. It has not been run yet.

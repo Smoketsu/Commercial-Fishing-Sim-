@@ -52,7 +52,7 @@ namespace Minnow
                 Assert.That(watch.Raid.Here && company.Book.Stage==TripStage.Sailing,Is.True,"the pelicans come first");
                 yield return new WaitForSecondsRealtime(2);
                 yield return Picture("Coming");
-                bool slapped=false,seen=false;                        // One got a slap. One was drawn on deck.
+                bool slapped=false,seen=false;int stolen=0;           // One got a slap. One was drawn on deck. Fish they took.
                 for(float end=Time.realtimeSinceStartup+70;watch.Raid.Busy && Time.realtimeSinceStartup<end;)
                 {
                     for(int i=0;i<PelicanRaid.Most && !slapped && watch.Raid.Stolen>0;i++)
@@ -63,18 +63,20 @@ namespace Minnow
                         yield return new WaitForSecondsRealtime(.2f);
                         foreach(var bird in ((BirdView)Field("birdView").GetValue(trial)).Seen)seen|=bird.Kind==BirdKind.BrownPelican && bird.Perched && bird.Id>=1<<30;
                         yield return Picture("OnDeck");
+                        int nerve=watch.Raid[i].Nerve;                // Slaps it still takes. A theft leaves that alone.
                         trial.Use(1,ActionKey.Shoo);
-                        slapped=watch.Raid[i].Act==PelicanAct.Rise;
+                        slapped=watch.Raid[i].Nerve==nerve-1;
                         yield return new WaitForSecondsRealtime(.2f);
                         yield return Picture("Slap");
                     }
+                    stolen=watch.Raid.Stolen;
                     yield return null;
                 }
                 Assert.That(slapped && seen,Is.True,"one stood on deck and was slapped");
                 Assert.That(watch.Raid.Busy,Is.False,"it ends by itself");
                 yield return new WaitForSecondsRealtime(1);
                 Assert.That(company.Book.Stage,Is.EqualTo(TripStage.Settlement),"the sale goes through");
-                Assert.That(company.Book.Last.Deposited,Is.InRange(before-before/PelicanRaid.Share,before-1),"stolen fish are not paid for");
+                Assert.That(stolen>0 && company.Book.Last.Deposited==before-stolen,Is.True,$"{stolen} of {before} stolen, {company.Book.Last.Deposited} paid for");
             }
             finally
             {

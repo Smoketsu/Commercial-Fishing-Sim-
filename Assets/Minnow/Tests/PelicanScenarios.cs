@@ -79,6 +79,7 @@ namespace Minnow
                     Check(w.Raid[i].Act==PelicanAct.Rise && w.Raid[i].Nerve==nerve-1 && w.Raid[i].By==1,"a slap sends it up");
                 }
                 Check(w.Raid.Stolen==0 && Enumerable.Range(0,PelicanRaid.Most).All(i=>w.Raid[i].Nerve==0),$"{w.Raid.Stolen} stolen, or a bird left without its three slaps");
+                Check(Enumerable.Range(0,PelicanRaid.Most).All(i=>w.Raid[i].Act==PelicanAct.Away && idle.Raid[i].Act==PelicanAct.Away),"a bird is still in the air at the sale");
                 Check(w.Raid.Age<PelicanRaid.Long,"beaten early, so the sale goes on early");
                 w.Reset();Check(w.Raid.Stage==RaidStage.None,"new trip");
             }
@@ -119,6 +120,21 @@ namespace Minnow
             }
             Check(p.Steal(ref f,MarketFish.Mackerel)==0 && f.Hold.Total==2 && f.Hold.StoredCents==f.Hold.BatchCents(0)+f.Hold.BatchCents(1),"one left in each box");
             Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref f,new CargoItem(99,0,9,9,MarketFish.Herring,0,500,Custody.Box,3,0)),"the net's next box still fits");
+            // A theft while the sixth pad is kept for net fish that are iced but in no box yet. After it the crew sells, and the save opens again.
+            string dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")),file=Path.Combine(dir,"company"); // Throwaway save.
+            try
+            {
+                p=Tester(1,b=>PortCodec.Save(file,b));f=default;
+                Check(p.TestGear(Installation.Net,true) && p.Depart(1,p.Book.Revision) && p.TransferCargo(p.Book.Generation,0,ref f,LoadBoxes(5,MarketFish.Herring)),"five boxes");
+                f.Hold.ReservedSlots=6;             // As the net's Reserve leaves it.
+                Check(p.Steal(ref f,MarketFish.Mackerel)==MarketFish.Herring && f.Hold.ReservedSlots==6 && f.Hold.Full,"a theft gives away a pad that iced fish need");
+                Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref f,new CargoItem(98,0,9,8,MarketFish.Herring,0,500,Custody.Box,5,0)) && p.Book.LoadCount==20,"the sixth box");
+                ReturnToBuyer(p);
+                Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f) && p.Book.Last.Deposited==20,"sold without the stolen herring");
+                var back=PortCodec.Load(file);
+                Check(back.Last.Deposited==20 && back.Last.Gross==p.Book.Last.Gross,"the receipt opens again");
+            }
+            finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
 
             // Sold with one rod fish gone, out of a box with a mix of prices.
             p=Tester(1,b=>{saved=b;PortCodec.ReadReport(PortCodec.Report(b));});
@@ -134,6 +150,49 @@ namespace Minnow
 
             var heavy=new CommercialHold(3,6);
             Check(heavy.Transfer(3,0,0,0,LoadBoxes(2,MarketFish.Halibut)) && heavy.Loot==0 && heavy.Steal()==0 && heavy.Count==8,"a halibut is too heavy");
+        }
+        // The sale never waits while the boat could be lost, and nothing is taken from a boat that is off her lines.
+        static void PelicanSafety()
+        {
+            Watch Crewed(){var w=new Watch();w.Join(1);w.Reset();return w;}
+            foreach(var harm in new Action<Watch>[]{w=>w.Risk.Water.Holes=Bilge.Port,w=>w.Risk.Water.Left=1,w=>w.Risk.Practice(false),w=>w.Risk.End=Loss.Flood}) // Leak, water, squall, lost.
+            {
+                var w=Crewed();harm(w);
+                Check(!w.StartRaid(40) && w.Raid.Stage==RaidStage.None,"a raid holds up the sale of a boat in danger");
+                w=Crewed();Check(w.StartRaid(40),"start");
+                while(w.Raid.A.Act!=PelicanAct.Grab || w.Raid.A.Left>1)Check(!w.StepRaid(()=>MarketFish.Cod),"it goes on");
+                harm(w);Check(w.StepRaid(()=>{Check(false,"stolen from a boat in danger");return 0;}) && !w.Raid.Busy,"she sells at once");
+                Check(!w.StepRaid(()=>MarketFish.Cod),"only once");
+            }
+            var p=Tester();Check(p.Depart(1,p.Book.Revision) && !p.Moored(Dock()),"not tied up yet");
+            ReturnToBuyer(p);
+            Check(p.Moored(Dock()) && !p.Moored(Dock(99)) && !p.Moored(Dock(0,9)) && p.Book.Tied,"off her lines, before the books have noticed");
+            foreach(bool tied in new[]{true,false})
+            {
+                var lines=new DangerLines();lines.NotSold(tied);
+                Check(lines.Count==1 && lines.At(0).Text.Split(' ').Length<=8,"what to do after a refused sale");
+            }
+        }
+        // Whoever holds gear, a patch or the shark harpoon slaps nothing.
+        static void PelicanHands()
+        {
+            var tuna=new TunaState();Check(!Watch.GearInHand(0,null,null,null,null) && !Watch.GearInHand(0,new HaulState(),new SquidState(),tuna,new GillState()),"empty hands");
+            var haul=new HaulState();haul.Held[2]=1;
+            var tens=new SquidState();tens.Held[2]=1;var lamp=new SquidState{LampHand=3};var jig=new SquidState();jig.Lines[4].Owner=3;
+            var gill=new GillState();gill.Caught.Add(new GillState.Fish{Kind=MarketFish.Cod,At=Berth.Held,Seat=2});
+            var rod=new TunaState();rod.Owner[1]=3;
+            Check(new Func<int,bool>[]{i=>Watch.GearInHand(i,haul,null,null,null),i=>Watch.GearInHand(i,null,tens,null,null),i=>Watch.GearInHand(i,null,lamp,null,null),
+                i=>Watch.GearInHand(i,null,jig,null,null),i=>Watch.GearInHand(i,null,null,null,gill),i=>Watch.GearInHand(i,null,null,rod,null),
+                i=>Watch.GearInHand(i,null,null,new TunaState{Harpooner=3},null),i=>Watch.GearInHand(i,null,null,new TunaState{Gaffer=3},null),
+                i=>Watch.GearInHand(i,null,null,new TunaState{Haulers=4},null),i=>Watch.GearInHand(i,null,null,new TunaState{Ice=4},null)}
+                .All(busy=>Enumerable.Range(0,6).All(i=>busy(i)==(i==2))),"whose hands are full"); // The third crew slot has it each time.
+            var w=new Watch();w.Join(1);w.Reset();w.StartRaid(40);
+            while(w.Raid.A.Act!=PelicanAct.Grab)w.StepRaid(()=>MarketFish.Cod);
+            w.Crew[0].Pos=w.Raid.A.Spot+V.UnitZ;
+            Check(!Watch.CanSwat(w.Crew[0],w.Fishing,0,0,true),"gear in hand");
+            w.Threat.Harpooner=1;Check(!w.Swat(0),"slapped with the harpoon in hand");w.Threat.Harpooner=0;
+            w.Crew[0].Patch=1;Check(!w.Swat(0),"slapped with a patch in hand");w.Crew[0].Patch=0;
+            Check(w.Swat(0),"free hands");
         }
     }
 }

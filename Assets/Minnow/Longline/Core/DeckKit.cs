@@ -78,12 +78,10 @@ namespace Minnow.Longline
                 // Keep the last place on deck, so a fish dropped in a fall stays on the boat.
                 if(s.Mode==Mode.Deck)hand.Pos=s.Pos;
                 hand.Yaw=s.Yaw;hand.Pitch=s.Pitch;hand.Duck=s.Duck!=0;
-                if(!watch.FreeForLine(slot) && Working(seat))Gear.StandDown(seat);
+                if(!watch.FreeForLine(slot) && Gear.Working(seat))Gear.StandDown(seat);
             }
             if(Overboard)Gear.Halt(Call.Rescue);
         }
-        bool Working(int seat)=>Gear.Driver==seat || Gear.Handler==seat || Gear.Steadier==seat ||
-            Gear.Crew[seat].Portion || Gear.Crew[seat].Target!=0 || Gear.Carry(seat)!=null;
 
         // Call once after every Watch.Tick, on the same hull pose.
         public void Step(Frame hull,ISea sea)

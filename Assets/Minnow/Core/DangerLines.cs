@@ -86,6 +86,8 @@ namespace Minnow
             int s=(int)MathF.Ceiling(seconds);
             Add(DangerKind.Pelicans,s>0?Urgency.Soon:Urgency.Calm,s>0?$"Pelicans after the catch: {s}s, {stolen} stolen":$"The pelicans leave, {stolen} stolen",s>0?fill:-1);
         }
+        /// <summary>The pelicans are gone, but the sale did not go through. tied: the boat still lies on her lines.</summary>
+        public void NotSold(bool tied)=>Add(DangerKind.Pelicans,Urgency.Soon,tied?"Not sold: hold H to try again":"Not sold: tie up again, then sell");
         /// <summary>
         /// The line about weed in the intake: the next thing to do. open: the hatch is open. busy: somebody has the hook,
         /// you or a crewmate. left: strands still in the strainer. The bigger boats have no hatch.
