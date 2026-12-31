@@ -101,7 +101,7 @@ namespace Minnow
         int Age(int i)=>Clock-(Of(i)&((1<<StampBits)-1));
         public FishMark Mark(int i)=>new FishMark(Of(i)>>StampBits,Stage==Pack.Filling ? FishMark.FreshOf(Age(i)):Of(i)&127); // Size and freshness of fish i in the tub, 0 to 3.
         int Whole(int i)=>i>=Count ? 0:FishMark.Worth(Usual,Of(i)>>StampBits); // Cents for fish i in the tub while it is fresh.
-        int Price(int i)=>i>=Count ? 0:(Whole(i)*FishMark.Percent(FishMark.GradeOf(Age(i)))/100+25)/50*50;
+        int Price(int i)=>i>=Count ? 0:FishMark.Pay(Usual,Of(i)>>StampBits,FishMark.GradeOf(Age(i)));
         /// <summary>Cents that all rod fish aboard have lost by lying warm.</summary>
         public int Lost=>Spoiled+Whole(0)+Whole(1)+Whole(2)+Whole(3)-CurrentCents;
         public int NextGradeTicks

@@ -211,7 +211,7 @@ namespace Minnow
                     return n;
                 }
             }
-            float home=-1; // Metres from the berth to the water it keeps to. Below 0 until the first fish is measured.
+            float home=-1; // Metres from the berth to where it starts the day. Below 0 until it is measured, which Advance does before anything moves.
             /// <summary>Size number of fish i of this school, see FishMark. It never changes, wherever the school goes later.</summary>
             public int Size(int i)
             {
@@ -388,6 +388,7 @@ namespace Minnow
         }
         public void Advance(V boat,float throttle,float speed)
         {
+            if(Tick==0)foreach(var s in Groups)s.Size(0); // Measures where each one starts.
             Tick++;
             if(practice!=null){practice.Move(this,boat,throttle,speed);return;}
             float noise=Math.Clamp(Max((Abs(throttle)-Fishery.Quiet)/(1-Fishery.Quiet),(speed-8)/6),0,1); // speed: knots.

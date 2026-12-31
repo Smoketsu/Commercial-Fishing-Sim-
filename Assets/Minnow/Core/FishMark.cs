@@ -50,6 +50,12 @@ namespace Minnow
         public static int GradeOf(int age)=>age>=2*GradeTicks?2:age>=GradeTicks?1:0;
         /// <summary>Share of the full price that a grade pays, percent.</summary>
         public static int Percent(int grade)=>grade==0?100:grade==1?80:50;
+        // What a fish of this size and grade sells for, cents. One with a size goes to the nearest 50, the unit a box of rod fish is stored in. price, size: as in Worth.
+        public static int Pay(int price,int size,int grade)
+        {
+            int cents=Worth(price,size)*Percent(grade)/100;
+            return size<0?cents:(cents+25)/50*50;
+        }
         // Freshness after so many ticks out of the water and not on ice, percent. It reaches 50 and 0 exactly when the grade, and so the pay, drops.
         public static int FreshOf(int age)=>Math.Clamp(100-age/(GradeTicks/50),0,100);
         // The same between two ticks, see GradeAt.
@@ -77,7 +83,7 @@ namespace Minnow
         }
 
         /// <summary>What stands over a fish: its name, its length, its freshness and what it brings today. Gutting a cod adds to that.</summary>
-        public string Label(MarketFish kind)=>$"{(Size>=Trophy?"Trophy "+MenuWords.Fish(kind).ToLowerInvariant():MenuWords.Fish(kind))} · {MathF.Round(Length(kind)*Scale):F0} cm · {Fresh}% · ${Harbor.Price(Worth(CommercialHold.Price(kind),Size)*Percent(Grade)/100,false)}";
+        public string Label(MarketFish kind)=>$"{(Size>=Trophy?"Trophy "+MenuWords.Fish(kind).ToLowerInvariant():MenuWords.Fish(kind))} · {MathF.Round(Length(kind)*Scale):F0} cm · {Fresh}% · ${Harbor.Price(Pay(CommercialHold.Price(kind),Size,Grade),false)}";
         // The same for an armful of one kind: how many, from the shortest to the longest, and the lowest freshness.
         public static string Label(MarketFish kind,IReadOnlyList<FishMark> marks)
         {

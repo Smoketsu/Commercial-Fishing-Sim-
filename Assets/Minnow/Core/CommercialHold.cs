@@ -24,12 +24,13 @@ namespace Minnow
         }
         public CargoItem Move(Custody place,int slot=-1,int ice=-1,bool prepare=false,bool support=false)=>
             new CargoItem(Lot,Offset,School,Sample,Kind,Air,Grams,place,slot,ice<0?Ice:ice,Prepared||prepare,Supported||support,Size);
-        public int Fresh=>FishMark.Worth(Kind==MarketFish.Cod && Prepared?CommercialHold.CutCod:CommercialHold.Price(Kind),Size);
+        int Price=>Kind==MarketFish.Cod && Prepared?CommercialHold.CutCod:CommercialHold.Price(Kind); // Cents for a fresh one of the usual size.
+        public int Fresh=>FishMark.Worth(Price,Size);
         // Crab is sold alive. Its Ice is the tick it went too long without water, and then it is worth half.
         public int Cents(int tick)
         {
             if(CommercialHold.Live(Kind))return Ice<0?Fresh:Fresh/2;
-            return Fresh*FishMark.Percent(FishMark.GradeAt(Air,Ice,tick))/100;
+            return FishMark.Pay(Price,Size,FishMark.GradeAt(Air,Ice,tick));
         }
         internal bool Valid(int tick,int slots)
         {
