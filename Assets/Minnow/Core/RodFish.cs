@@ -14,7 +14,7 @@ namespace Minnow
         // Region and depth of each have a source in Docs/More-Fish.md. The shares are choices.
         static readonly (MarketFish Kind,int Share,float Least,float Most)[]
             gull={(MarketFish.Haddock,20,30,Any),(MarketFish.StripedBass,6,0,25),(MarketFish.Sculpin,5,0,Any)},
-            bell={(MarketFish.Haddock,16,30,Any),(MarketFish.BlackSeaBass,12,0,37),(MarketFish.StripedBass,5,0,25),(MarketFish.Sculpin,4,0,Any)},
+            bell={(MarketFish.Haddock,18,10,Any),(MarketFish.Wolffish,9,0,Any),(MarketFish.ArcticChar,6,0,25),(MarketFish.ShorthornSculpin,4,0,Any)},
             needle={(MarketFish.Haddock,14,10,Any),(MarketFish.Redfish,8,30,Any),(MarketFish.Wolffish,5,0,Any),(MarketFish.ShorthornSculpin,6,0,Any)},
             strait={(MarketFish.BlackRockfish,18,0,Any),(MarketFish.KelpGreenling,7,0,46),(MarketFish.IrishLord,5,0,Any)},
             shelf={(MarketFish.AtkaMackerel,16,15,Any),(MarketFish.BlackRockfish,8,0,Any),(MarketFish.IrishLord,5,0,Any)},
@@ -44,11 +44,11 @@ namespace Minnow
             return sort<2 || sort-2>=kinds.Length?sort==1?MarketFish.Pollock:MarketFish.Mackerel:kinds[sort-2].Kind;
         }
         /// <summary>False for a kind that no buyer takes. The ice chest refuses it, and the crew throws it back.</summary>
-        public static bool Sells(MarketFish kind)=>!(kind is MarketFish.StripedBass or MarketFish.Sculpin or MarketFish.ShorthornSculpin or MarketFish.KelpGreenling or MarketFish.Lingcod or MarketFish.IrishLord);
+        public static bool Sells(MarketFish kind)=>!(kind is MarketFish.StripedBass or MarketFish.ArcticChar or MarketFish.Sculpin or MarketFish.ShorthornSculpin or MarketFish.KelpGreenling or MarketFish.Lingcod or MarketFish.IrishLord);
         /// <summary>It runs down on the hook and has to be pumped up. The rest run across, as mackerel do. In Alaska every rod fish dives, see PollockFight.</summary>
-        public static bool Dives(MarketFish kind)=>kind==MarketFish.Pollock || kind>MarketFish.Scallop && !(kind is MarketFish.StripedBass or MarketFish.AtkaMackerel);
+        public static bool Dives(MarketFish kind)=>kind==MarketFish.Pollock || kind>MarketFish.Scallop && !(kind is MarketFish.StripedBass or MarketFish.ArcticChar or MarketFish.AtkaMackerel);
         /// <summary>It swims in schools off the bottom, so it is drawn among those near the top. The others live on the bottom and are first seen on the hook.</summary>
-        public static bool Mingles(MarketFish kind)=>kind is MarketFish.StripedBass or MarketFish.BlackRockfish or MarketFish.AtkaMackerel;
+        public static bool Mingles(MarketFish kind)=>kind is MarketFish.StripedBass or MarketFish.ArcticChar or MarketFish.BlackRockfish or MarketFish.AtkaMackerel;
     }
 
     public partial struct Fishery

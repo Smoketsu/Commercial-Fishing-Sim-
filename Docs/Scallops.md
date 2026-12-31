@@ -35,7 +35,7 @@ A scallop sells for $37.50, the same as a herring until prices are balanced. Fou
 
 ## What is true and what is chosen
 
-NOAA Fisheries describes the dredge as a [mouth frame with a collection bag, towed at about 2.5 knots](https://www.fisheries.noaa.gov/national/bycatch/fishing-gear-dredges), and says that [most boats land shucked meats, and that crews use 4-inch rings so that small scallops fall through](https://www.fisheries.noaa.gov/species/atlantic-sea-scallop). The game leaves out the turtle deflector and the size limit. The beds, speeds, boulders and share of rock are made up for play. About ten scallops a tow is far fewer than a real one, because every shell is opened by hand.
+NOAA Fisheries describes the dredge as a [mouth frame with a collection bag, towed at about 2.5 knots](https://www.fisheries.noaa.gov/national/bycatch/fishing-gear-dredges), and says that [most boats land shucked meats, and that crews use 4-inch rings so that small scallops fall through](https://www.fisheries.noaa.gov/species/atlantic-sea-scallop). The game leaves out the turtle deflector and the size limit. The beds, speeds, boulders and share of rock are made up for play. Bell Bank stands for north Iceland. The scallop there is the Iceland scallop, which lives [in bays and fjords at less than 80 m](https://www.hafogvatn.is/static/extras/images/scallop_2025_techreport_en.html). Húnaflói on the north coast gave 18,000 tonnes from 1970 to 2003. The fishery closed in 2003, and only a small one is left in the west, so dredging at Bell Bank is the game's own idea. Both regions use the model of the American sea scallop. About ten scallops a tow is far fewer than a real one, because every shell is opened by hand.
 
 ## What a script lands
 

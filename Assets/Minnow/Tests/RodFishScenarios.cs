@@ -40,7 +40,7 @@ namespace Minnow
             }
             finally{Region.Use(before);}
             // Sources in Docs/More-Fish.md: none of these lives there.
-            Check(!Lives(RegionId.GullInlet,MarketFish.Redfish) && !Lives(RegionId.NeedleSound,MarketFish.StripedBass) && !Lives(RegionId.WhiteShelf,MarketFish.Lingcod),"a fish far from home");
+            Check(!Lives(RegionId.GullInlet,MarketFish.Redfish) && !Lives(RegionId.NeedleSound,MarketFish.StripedBass) && !Lives(RegionId.BellBank,MarketFish.StripedBass) && !Lives(RegionId.BellBank,MarketFish.Sculpin) && !Lives(RegionId.WhiteShelf,MarketFish.Lingcod),"a fish far from home");
             var rod=new Rod{Size=62,Fish=0x1fffff,Sort=7};
             Check(rod.Size==62 && rod.Fish==0x1fffff && rod.Sort==7,"number, sort and size share one field");
             rod.Sort=2;rod.Fish=9;Check(rod.Size==62 && rod.Fish==9 && rod.Sort==2,"each can change alone");
@@ -50,7 +50,7 @@ namespace Minnow
                 else Check(RodFish.Sells(kind),kind+" is not sold");
             var mark=new FishMark(FishMark.Usual,100); // A fresh fish of the usual size.
             Check(mark.Label(MarketFish.Haddock)=="Haddock · 48 cm · 100% · $25" && mark.Label(MarketFish.Sculpin)=="Sculpin · 28 cm · 100%","labels");
-            Check(MenuWords.Fish(MarketFish.BlackSeaBass)=="Black sea bass" && MenuWords.Fish(MarketFish.KingCrab)=="King crab" && MenuWords.Fish(MarketFish.Cod)=="Cod","names");
+            Check(MenuWords.Fish(MarketFish.ArcticChar)=="Arctic char" && MenuWords.Fish(MarketFish.KingCrab)=="King crab" && MenuWords.Fish(MarketFish.Cod)=="Cod","names");
         }
         // Sort of Gull Inlet's first kind that sells, or that nobody buys.
         static int Stranger(bool sells)=>Array.FindIndex(RodFish.In(RegionId.GullInlet),k=>RodFish.Sells(k.Kind)==sells)+2;
