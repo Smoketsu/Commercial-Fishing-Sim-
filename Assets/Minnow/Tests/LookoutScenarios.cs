@@ -38,6 +38,7 @@ namespace Minnow
                 {
                     var was=s.Pos;bool walk=s.Progress>Lookout.Ladder; // Where they were, and past the ladder.
                     Lookout.Step(ref s);
+                    Check(walk || Deck.Boat!=Boat.Northbound || s.Pos.Y>Lookout.Top-.01f || MathF.Abs(s.Pos.Z-Lookout.Foot.Z)<.001f,"straight up, clear of the edge of her roof");
                     Check(!walk || V.Distance(was,s.Pos)<.6f,$"no jump on the roof, {Deck.Boat} seat {seat}");
                     for(int k=0;k<SeaJunk.Keepers;k++)Check(V.Distance(s.Pos,SeaJunk.Shelf(k))>.42f,$"find {k} in the way, {Deck.Boat} seat {seat}");
                 }

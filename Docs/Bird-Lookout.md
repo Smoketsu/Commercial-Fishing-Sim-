@@ -40,7 +40,8 @@ A quick count over a grid of open water put gulls in view in 32 to 74 percent of
 | `Aim`, `Slack` | 1.8, 6 | Degrees from the middle of the view that count as looking at a flock, and what the host allows on top because a click arrives late |
 | `Width` | worked out | `Aim`, or more for a flock so close that its gulls circle wider than that |
 | `Top` | 2.61, 3.63, 5.93 | Height of the roof of Tin Minnow, the Blue Heron and the Northbound, metres above the deck. |
-| `Foot`, `Edge`, `Seat` | per boat | Where the ladder stands, where it meets the roof, and the two seats, deck metres. The Northbound's seats are at the sides of her roof, where the mast and its boards cover about a quarter of the view ahead instead of nearly all of it |
+| `Foot`, `Edge`, `Seat` | per boat | Where the ladder stands, where whoever climbs it steps onto the roof, and the two seats, deck metres. The Northbound's seats are at the sides of her roof, where the mast and its boards cover about a quarter of the view ahead instead of nearly all of it |
+| `Upright` | .85 | Share of the Northbound's ladder that goes straight up. Her roof hangs out 0.2 m over her deck, so the ladder stands in front of its edge, and the rest is the step forward onto the roof |
 | `bend` | (-0.4, 5.93, -14.75) | The turn on the way to the Northbound's port seat, between her searchlight and her funnel |
 | `Prompt` | text | What the ladder offers |
 
