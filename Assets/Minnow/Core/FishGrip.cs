@@ -40,7 +40,7 @@ namespace Minnow
             bool running=Fishery.Flat(deckMotion[i]).LengthSquared()>3.4f*3.4f;
             int seed=unchecked(Fishing.TripSeed*7919+r.Fish*104729+r.Revision*397+Now);
             var roll=new Random(seed);
-            if(roll.Next(100)>=(running ? 25:15)) return;
+            if(roll.Next(100)>=(running ? 25:15)*Fishing.Mark(r).Scale) return; // A long fish gets away more often than a short one.
 
             // A short wriggle away from the wrists. Never aim at a receiver or a tray.
             V forward=Forward(sailor);

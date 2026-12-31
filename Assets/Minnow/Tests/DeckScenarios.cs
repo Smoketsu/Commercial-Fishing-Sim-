@@ -172,13 +172,13 @@ namespace Minnow
             for(int k=0;k<4;k++)
             {
                 t.Stand(0,0);t.Land();
-                t.w.Fishing.Hold.Count=4;
+                while(t.w.Fishing.Hold.Count<4)t.w.Fishing.Hold.Land();
                 t.PackBox(0);t.w.Crew[0].Board(Deck.Pad(k));
                 Check(t.Ask(0,FishAction.Stow,-1),"Stow estimate");
             }
             var h=t.w.Fishing.Hold;
             Check(DeckDisplay.Estimate(h)==400 && Harbor.Secured(h,true)==200 && book.Banked==850 && book.Owed==350,"Credit before sale");
-            h.Count=1;
+            h.Land();
             Check(DeckDisplay.Estimate(h)==425 && Harbor.Secured(h)==400 && book.Owed==350,"Loose estimate");
         }
         static void SwimmerArrows()

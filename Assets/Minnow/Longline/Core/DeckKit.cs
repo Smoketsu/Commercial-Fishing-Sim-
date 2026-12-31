@@ -57,8 +57,8 @@ namespace Minnow.Longline
         static MarketFish Market(Species kind)=>kind switch {
             Species.Cod=>MarketFish.Cod,Species.Halibut=>MarketFish.Halibut,
             _=>throw new ArgumentOutOfRangeException(nameof(kind))};
-        // Weight in grams. Typical 72 cm cod of 3.55 kg and 110 cm halibut of 16.3 kg, from FishBase's length-weight curves and as long as the models. The size is the one FishMark gives this fish.
-        public static int Grams(Species kind,int group,int index)=>FishMark.Grams(kind==Species.Halibut?16300:3550,FishMark.Roll(group,index));
+        // Weight in grams. Typical 72 cm cod of 3.55 kg and 110 cm halibut of 16.3 kg, from FishBase's length-weight curves and as long as the models. size: size number, see FishMark.
+        public static int Grams(Species kind,int size)=>FishMark.Grams(kind==Species.Halibut?16300:3550,size);
 
         void Sync()
         {
@@ -148,7 +148,7 @@ namespace Minnow.Longline
         void Pack(Hook h)
         {
             iced.Add(new CargoItem(h.Sample.Operation,0,h.Sample.Group,h.Sample.Index,Market(h.Kind),h.Air,
-                Grams(h.Kind,h.Sample.Group,h.Sample.Index),Custody.Table,ice:Gear.Tick,supported:true));
+                Grams(h.Kind,h.Sample.Size),Custody.Table,ice:Gear.Tick,supported:true,size:h.Sample.Size));
             if(h.Kind==Species.Halibut)Halibut++;else Cod++;
             Reserve();
         }
@@ -186,7 +186,7 @@ namespace Minnow.Longline
                 V at=h.Cargo switch {
                     Cargo.Cradle=>LineRig.Guide,Cargo.Tray=>LineRig.Control,Cargo.Table=>IceStation.Tray,
                     Cargo.Dropped=>h.Drop,_=>Gear.Crew[h.HeldBy].Pos};
-                add(at,Grams(h.Kind,h.Sample.Group,h.Sample.Index)*.001f);
+                add(at,Grams(h.Kind,h.Sample.Size)*.001f);
             }
             float loose=0; // Kilograms of iced fish still in the chest.
             foreach(var f in iced)loose+=f.Grams*.001f;

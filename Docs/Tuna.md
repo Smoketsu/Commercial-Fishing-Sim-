@@ -30,7 +30,7 @@ A day trip in Gull Inlet on Tin Minnow. The crew baits the water, hooks one gian
 - **Get it aboard first.** A tuna still on the line or beside the boat is lost when you sell or the day ends. A warning comes up at the dock and in the last five minutes, and the sell prompt says so.
 - **Alone,** one person does it all: the rod waits in its holder while you steer or fetch the harpoon.
 
-One tuna sells for $600, a day's work, until prices are balanced. In practice: **Practice → TUNA**. It starts on a ground.
+A tuna of 240 kg sells for $600, a day's work, and others by their weight, from about $370 to $820. In practice: **Practice → TUNA**. It starts on a ground.
 
 ## Where the ideas come from
 

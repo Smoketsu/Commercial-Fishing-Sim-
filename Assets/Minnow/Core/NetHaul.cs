@@ -33,13 +33,14 @@ namespace Minnow
         public sealed class Fish
         {
             public int Group,Sample,Offset;  // School, fish in that school, and place in its claim. Together its identity.
+            public int Size;                 // Size number, see FishMark.
             public long Lot;                 // Stock claim it was caught under.
             public MarketFish Kind;
             public Berth At;
             public int Seat;                 // Crew slot 0-5 when Held.
             public int Air=-1,Ice=-1;        // Trip ticks when it left the water and when it was iced.
             public V Spot;                   // Deck position when lying on Deck.
-            public int Grams=>Weigh(Kind,Group,Sample);
+            public int Grams=>Weigh(Kind,Size);
         }
         // A fish inside the ring that has not been caught yet. It may still dive out under the net.
         struct Swimmer
@@ -80,7 +81,7 @@ namespace Minnow
         public int Netted=>Math.Min(MostFish,closed==0 && gear.Purse<1?round:ring.Count+Count(Berth.Pocket));
         // Kind, size and freshness of each fish in the closed net, for the screens. Until the bottom is shut the last of them may still get out.
         public IEnumerable<(MarketFish Kind,FishMark Mark)> Within=>closed>0?
-            Schools.SelectMany(g=>g).Take(MostFish).Select(f=>(f.Kind,new FishMark(FishMark.Roll(f.Group,f.Sample),100))):fish.Where(f=>f.At==Berth.Pocket).Select(f=>(f.Kind,Mark(f)));
+            Schools.SelectMany(g=>g).Take(MostFish).Select(f=>(f.Kind,new FishMark(day.Groups[f.Group].Size(f.Sample),100))):fish.Where(f=>f.At==Berth.Pocket).Select(f=>(f.Kind,Mark(f)));
         // The fish in the ring by school, in the order the net takes them when it has room for only MostFish.
         IEnumerable<IGrouping<int,Swimmer>> Schools=>ring.GroupBy(f=>f.Group).OrderByDescending(g=>g.Count());
         int round;                          // Fish inside the open ring at the last count, see Step. Still used in the moment between the hook and the next tick.
@@ -108,18 +109,18 @@ namespace Minnow
             day=watch.Grounds??throw new InvalidOperationException("Start the trip first");
         }
         /// <summary>Size and freshness of a caught fish, for the screens. Fish still in the water are fresh.</summary>
-        public FishMark Mark(Fish f)=>new FishMark(FishMark.Roll(f.Group,f.Sample),FishMark.FreshAt(f.Air,f.Ice,watch.Fishing.Hold.Clock));
+        public FishMark Mark(Fish f)=>new FishMark(f.Size,FishMark.FreshAt(f.Air,f.Ice,watch.Fishing.Hold.Clock));
         // Typical weights in grams, from FishBase's length-weight curves: 36 cm mackerel and 26 cm herring, as long as the models.
         public const int MackerelGrams=380,HerringGrams=135;
         public const int PollockGrams=1100; // A fish of about half a metre. Pollock grow heavier, but this is what a day's school holds.
         public const int SalmonGrams=2700; // A usual sockeye.
         public const int SkipjackGrams=4500; // A fish of about 60 cm.
         public const int ScallopGrams=35; // Only the meat goes in the box.
-        // Weight in grams, from the size FishMark gives this fish. A scoop of shrimp always weighs the same. kind: its species. group: its school. index: its place there.
-        public static int Weigh(MarketFish kind,int group,int index)
+        // Weight in grams, by its size number. A scoop of shrimp always weighs the same. kind: its species. size: see FishMark.
+        public static int Weigh(MarketFish kind,int size)
         {
             int usual=kind==MarketFish.Herring?HerringGrams:kind==MarketFish.Pollock?PollockGrams:kind==MarketFish.Salmon?SalmonGrams:kind==MarketFish.Skipjack?SkipjackGrams:kind==MarketFish.Scallop?ScallopGrams:MackerelGrams;
-            return FishMark.Length(kind)==0?usual:FishMark.Grams(usual,FishMark.Roll(group,index));
+            return FishMark.Length(kind)==0?usual:FishMark.Grams(usual,size);
         }
         // Repeatable 0 to 1 value for one fish in one set, so the host never rolls dice twice.
         float Chance(int group,int sample,int salt)
@@ -278,7 +279,7 @@ namespace Minnow
                 for(int i=0;i<32;i++)
                 {
                     if((got&(1u<<i))==0)continue;
-                    fish.Add(new Fish{Group=school.Key,Sample=i,Offset=offset++,Lot=lot,Kind=school.First().Kind,At=Berth.Pocket});
+                    fish.Add(new Fish{Group=school.Key,Sample=i,Size=day.Groups[school.Key].Size(i),Offset=offset++,Lot=lot,Kind=school.First().Kind,At=Berth.Pocket});
                     left--;
                 }
             }
@@ -426,7 +427,7 @@ namespace Minnow
                 {
                     var box=fish.Where(f=>f.At==Berth.Iced && f.Kind==kind).Take(ScoopFish).ToArray();
                     if(commit!=null && !commit(box.Select(f=>new CargoItem(f.Lot,f.Offset,f.Group,f.Sample,f.Kind,
-                        f.Air,f.Grams,Custody.Box,Boxes,f.Ice)).ToArray()))return;
+                        f.Air,f.Grams,Custody.Box,Boxes,f.Ice,size:f.Size)).ToArray()))return;
                     foreach(var f in box)f.At=Berth.Boxed;
                     Sweep();Boxes++;Reserve();
                 }

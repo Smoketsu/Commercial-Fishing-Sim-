@@ -137,7 +137,7 @@ namespace Minnow
             contents.gameObject.SetActive(h.Stage==Pack.Closed);
             ice.gameObject.SetActive(h.Stage==Pack.Iced);
             // Length of fish k in the tub, metres. An empty place counts as a usual mackerel.
-            float Span(int k)=>Mackerel*(k<h.Count?Long(Look(h.Pollock(k)))*h.Mark(k).Scale:1);
+            float Span(int k)=>Mackerel*(k<h.Count?Long(Look(h.Sort(k)==1))*h.Mark(k).Scale:1);
             float l0=Span(0),l1=Span(1),l2=Span(2),l3=Span(3);
             bool open=world.Ice!=0 || h.Carrier!=0; // Nobody can read a fish through the lid.
             for(int k=0;k<4;k++)
@@ -148,9 +148,9 @@ namespace Minnow
                 var bed=IceStation.Fish(k,l0,l1,l2,l3).U(); // The others make room for a big one.
                 batch[k].localPosition=came?bed:Vector3.Lerp(batch[k].localPosition,bed,1-Mathf.Exp(-8*Time.deltaTime));
                 var rear=batch[k].Find("Peduncle");
-                Wear(near,batch[k],rear,rear.Find("Fork"),ref tubLook[k],Look(h.Pollock(k)));
+                Wear(near,batch[k],rear,rear.Find("Fork"),ref tubLook[k],Look(h.Sort(k)==1));
                 batch[k].localScale=Vector3.one*(Span(k)/Mackerel);
-                if(open)view.Sights.Add(batch[k].position,batch[k].TransformPoint(Vector3.back*Mackerel),Kind(h.Pollock(k)),h.Mark(k));
+                if(open)view.Sights.Add(batch[k].position,batch[k].TransformPoint(Vector3.back*Mackerel),Kind(h.Sort(k)==1),h.Mark(k));
             }
         }
 

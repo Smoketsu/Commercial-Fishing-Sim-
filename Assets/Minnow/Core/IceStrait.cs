@@ -110,7 +110,7 @@ namespace Minnow
             Net("East mouth",P(1700,980),32)};
         // The pollock keep out of the wind, so rods have fish to work beside every calm stretch.
         public Bank[] Banks {get;}={
-            Rod("Pier head",Habitat.Cove,P(262,390)),Rod("Anvil lee",Habitat.Cove,P(540,430)),
+            Rod("Pier head",Habitat.Cove,P(290,480)),Rod("Anvil lee",Habitat.Cove,P(540,430)),
             Rod("South channel",Habitat.Channel,P(740,280)),Rod("Stillwater",Habitat.Cove,P(985,190)),
             Rod("Cape lee",Habitat.Headland,P(1240,360)),Rod("West bay",Habitat.Cove,P(300,830))};
         const int RodFish=24; // Fish in each rod school on a new day.
