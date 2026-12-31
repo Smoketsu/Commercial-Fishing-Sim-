@@ -80,7 +80,8 @@ namespace Minnow
                 return;
             }
             int loose=fish.ClosestFish(Self.Pos,w.Cargo);  // A fish flapping on the deck.
-            if(loose<0)for(int n=0;n<6 && loose<0;n++)if(fish.At(n).Phase is RodPhase.Loose or RodPhase.Swing)loose=n; // Or one still swinging aboard. With another rod in hand it would slip out at the stern.
+            for(int n=0;n<6 && loose<0;n++)if(fish.At(n).Phase==RodPhase.Loose)loose=n;
+            for(int n=0;n<6 && loose<0;n++)if(fish.At(n).Phase==RodPhase.Swing)loose=n; // Or one still swinging aboard. With another rod in hand it would slip out at the stern.
             if(loose>=0 && box.Room)
             {
                 Doing="Picking up a fish";var f=fish.At(loose);

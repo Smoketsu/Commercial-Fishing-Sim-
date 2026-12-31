@@ -81,6 +81,8 @@ namespace Minnow
         public readonly List<Account> Members=new List<Account>();
         public readonly List<Receipt> Days=new List<Receipt>();
         public Receipt Last=>Days.Count==0 ? null:Days[Days.Count-1];
+        // Whoever was hired last, or None. A day with a crew in between does not count. Host only, because guests do not get finished contracts.
+        public Hire LastHire=>(Trade?.history??new List<Receipt>()).Concat(Days).LastOrDefault(d=>d.Hand!=Hire.None)?.Hand??Hire.None;
         public Commercial Trade {get;internal set;}
         public static Company Trial()=>new Company{Trade=new Commercial()};
         public static Company Test()=>new Company{Trade=new Commercial(),Testing=true};

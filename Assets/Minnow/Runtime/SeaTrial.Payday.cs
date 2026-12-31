@@ -266,6 +266,7 @@ namespace Minnow
                             company.Book.Continue || company.Book.Trade?.Kits.Contains((RailKit)order.Seat)!=true))return;
                     railChoice=(RailKit)order.Seat;break;
                 case PortAction.Depart:
+                    if(order.A<0 || order.A>(int)Hire.OldHand)return; // Before it becomes a byte, where 257 would be a greenhorn.
                     if(company.Book.Continue && !TwoBoats(company.Book))railChoice=RailKit.None; // The new contract may need the other kit.
                     company.Depart(sender,rev,order.Seat,(Hire)order.A);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:

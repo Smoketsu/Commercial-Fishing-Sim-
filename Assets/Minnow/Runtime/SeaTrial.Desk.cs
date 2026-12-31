@@ -180,7 +180,7 @@ namespace Minnow
                 {
                     PaperLook.Sheet(card,PaperLook.Card);
                     if(k<aboard.Length)CrewCard(b,aboard[k],card);
-                    else if(k<aboard.Length+hands)HireCard(b,Deckhand.ForHire[k-aboard.Length],card,!voiceSettings);
+                    else if(k<aboard.Length+hands)HireCard(Deckhand.ForHire[k-aboard.Length],card,!voiceSettings);
                     else
                     {
                         PaperLook.Frame(new Rect(card.x+18,card.y+18,314,554),PaperLook.Faint,3);
