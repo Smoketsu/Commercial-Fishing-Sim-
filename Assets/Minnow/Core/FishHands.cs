@@ -100,6 +100,7 @@ namespace Minnow
                 return true;
             }
             if(!Free(i,hull)) return false;
+            if(action==HandAction.Raise && NetRig?.Owner==id) return false; // At the net winch the same button hauls. A guest's click can arrive before they know they have it.
             if(action==HandAction.Equip || action==HandAction.Return)
             {
                 byte desired=(byte)(action==HandAction.Equip ? 1:0);

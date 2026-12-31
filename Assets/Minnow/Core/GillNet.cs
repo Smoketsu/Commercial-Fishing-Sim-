@@ -134,6 +134,8 @@ namespace Minnow
         public bool For(Population grounds)=>ReferenceEquals(day,grounds);
         public int Tally(Berth at){int n=0;foreach(var f in fish)if(f.At==at)n++;return n;}
         int Tally(Berth at,MarketFish kind){int n=0;foreach(var f in fish)if(f.At==at && f.Kind==kind)n++;return n;}
+        /// <summary>A fish at this place would still go into the box that stands in the ice chest.</summary>
+        public bool Goes(Berth at)=>Tub>0 && Space(watch.Fishing.Hold.Net)>0 && fish.Any(f=>f.At==at && !f.Head && f.Kind==watch.Fishing.Hold.Net);
         int Live{get{int n=0;foreach(var f in fish)if(f.At==Berth.Pocket && !f.Head)n++;return n;}} // Whole fish in the net.
         /// <summary>No place is free in the pen. The carried fish keep theirs, because whoever falls or puts them down brings them back.</summary>
         public bool PenFull=>Tally(Berth.Well)+Tally(Berth.Held)>=PenHolds;
@@ -159,6 +161,7 @@ namespace Minnow
         /// <summary>Call once after every Watch.Tick. hull: the boat now. inputs: the same commands that tick used, by crew slot.</summary>
         public void Step(Frame hull,Command[] inputs)
         {
+            if(watch.Fishing.Hold.Stage!=Pack.Filling)foreach(var f in fish)if(f.At==Berth.Iced && f.Ice<0)f.Ice=watch.Fishing.Hold.Clock; // The crew has added ice.
             Overboard=false;bool work=false;         // work: somebody holds the haul button at the rail.
             for(int i=0;i<6;i++)
             {
@@ -316,7 +319,7 @@ namespace Minnow
             int slot=watch.Find(id);
             if(id==0 || slot<0 || ids[slot]!=id || !watch.FreeForLine(slot))return false;
             V at=watch.Crew[slot].Pos,guide=hull.World(GillGear.Guide);
-            int held=Held(slot),clock=watch.Fishing.Hold.Clock;
+            int held=Held(slot);
             bool rail=held==0 && GillGear.AtRail(at),chest=Fishery.AtIce(at,watch.Cargo);
             switch(act)
             {
@@ -352,18 +355,17 @@ namespace Minnow
                     return true;
                 case GillAct.Take:
                     if(held>0 || !GillGear.AtPen(at))return false;
-                    var first=fish.Find(f=>f.At==Berth.Well);
+                    var first=fish.Find(f=>f.At==Berth.Well && f.Kind==watch.Fishing.Hold.Net)??fish.Find(f=>f.At==Berth.Well); // Those that go with the fish in the tub come first.
                     if(first==null)return false;
                     foreach(var f in fish.Where(f=>f.At==Berth.Well && f.Kind==first.Kind).Take(Armful)){f.At=Berth.Held;f.Seat=slot;}
                     return true;
                 case GillAct.Ice:
                     if(held==0 || !chest || !watch.IceOpen)return false;
-                    var kind=HeldKind(slot);int room=Math.Min(held,Room(kind));
+                    var kind=HeldKind(slot);int room=Math.Min(held,watch.Fishing.NetSpace(kind));
                     if(room==0)return false;
-                    foreach(var f in fish.Where(f=>f.At==Berth.Held && f.Seat==slot).Take(room)){f.At=Berth.Iced;f.Ice=clock;}
+                    foreach(var f in fish.Where(f=>f.At==Berth.Held && f.Seat==slot).Take(room)){f.At=Berth.Iced;watch.Fishing.Hold.Fill(kind,f.Air,f.Size);} // The ice comes with the crew's next step.
                     iced[Array.IndexOf(Kinds,kind)]+=room;
-                    watch.Duties[slot]?.Credit(Contribution.Box);
-                    Reserve();return true;
+                    return true;
                 case GillAct.Drop:
                     if(held==0)return false;
                     PutBack(slot);return true;
@@ -375,43 +377,31 @@ namespace Minnow
         }
         internal void PutBack(int slot){foreach(var f in fish)if(f.At==Berth.Held && f.Seat==slot)f.At=Berth.Well;}
 
-        // Box rules are the net kit's, see NetHaul. Pads promised: closed boxes, and enough for all loose iced fish of each kind.
-        int Reserved=>Boxes+Kinds.Sum(k=>(Tally(Berth.Iced,k)+BoxHolds-1)/BoxHolds);
-        /// <summary>How many more fish of this kind the boxes can take.</summary>
-        public int Room(MarketFish kind)
-        {
-            var hold=watch.Fishing.Hold;
-            int rods=hold.Slots+(hold.Count+watch.Fishing.Pending>0?1:0); // Pads used or promised to rod fish.
-            int part=Tally(Berth.Iced,kind)%BoxHolds;                      // Fish in this kind's open box.
-            return (part>0?BoxHolds-part:0)+BoxHolds*Math.Max(0,MaxBoxes-Reserved-rods);
-        }
-        void Reserve()
-        {
-            ref var hold=ref watch.Fishing.Hold;
-            if(hold.ReservedSlots==Reserved)return;
-            hold.ReservedSlots=(byte)Reserved;hold.Revision++;
-        }
+        /// <summary>How many more fish of this kind the boxes can take. They are packed as the ring net's are, see NetHaul.Room.</summary>
+        public int Room(MarketFish kind)=>watch.Fishing.NetRoom(kind);
+        public int Space(MarketFish kind)=>watch.Fishing.NetSpace(kind); // Of those, the fish that fit in the tub now.
+        /// <summary>Net fish in the tub while it stands in the ice chest, and whether that box has its ice and takes no more.</summary>
+        public int Tub=>watch.Fishing.NetTub;
+        public bool Packing=>Tub>0 && watch.Fishing.Hold.Stage!=Pack.Filling;
         /// <summary>
-        /// Closes every full box, and part-full ones too when sealAll is set, just before a sale or the deadline. commit records one box
+        /// Books the box that stands latched on its pad. sealAll takes the one still being packed too, just before a sale or the deadline. commit records one box
         /// in the company's books and returns false to try again later. In practice it is null and boxes are only counted.
         /// </summary>
         public void Stow(Func<CargoItem[],bool> commit,bool sealAll)
         {
-            foreach(var kind in Kinds)
-                while(Tally(Berth.Iced,kind)>=BoxHolds || sealAll && Tally(Berth.Iced,kind)>0)
-                {
-                    var box=fish.Where(f=>f.At==Berth.Iced && f.Kind==kind).Take(BoxHolds).ToArray();
-                    if(commit!=null && !commit(box.Select(f=>new CargoItem(f.Lot,0,f.Group,f.Sample,f.Kind,
-                        f.Air,f.Grams,Custody.Box,Boxes,f.Ice,size:f.Size)).ToArray()))return;
-                    fish.RemoveAll(f=>Array.IndexOf(box,f)>=0);Boxes++;Reserve();
-                }
+            ref var hold=ref watch.Fishing.Hold;
+            if(!hold.Netted || hold.Stage!=Pack.Latched && !sealAll)return;
+            var box=fish.Where(f=>f.At==Berth.Iced).ToArray();int now=hold.Clock;
+            if(commit!=null && !commit(box.Select(f=>new CargoItem(f.Lot,0,f.Group,f.Sample,f.Kind,
+                f.Air,f.Grams,Custody.Box,Boxes,f.Ice<0?now:f.Ice,size:f.Size)).ToArray()))return;
+            fish.RemoveAll(f=>f.At==Berth.Iced);Boxes++;hold.Clear();
         }
         /// <summary>Weights to hang on the hull, as deck position and kilograms. booked: the company's books already weigh the boxes.</summary>
         public void Loads(Action<V,float> add,bool booked)
         {
             add(GillGear.Bin.Centre,GillGear.Mass);
             foreach(var f in fish)
-                if(f.At!=Berth.Pocket)add(f.At==Berth.Held?feet[f.Seat]:f.At==Berth.Iced?IceStation.Tray:GillGear.Pen.Centre,f.Grams*.001f);
+                if(f.At!=Berth.Pocket)add(f.At==Berth.Held?feet[f.Seat]:f.At==Berth.Iced?watch.Tray:GillGear.Pen.Centre,f.Grams*.001f);
             if(!booked)for(int i=0;i<Boxes;i++)add(Deck.Pad(5-i),12);
         }
     }

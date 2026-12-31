@@ -15,7 +15,7 @@ namespace Minnow
         NetCatchView haulView;                // Fish, scoop and boxes. Built the first time the catch is seen.
         bool haulChanged;                     // An order was accepted since the last packet.
         HaulPhase sentPhase,heardPhase;       // Phase in the last reliable packet, and the last one this screen made a sound for.
-        int heardScoop,heardIced;             // Fish in the scoop and iced when this screen last made a sound.
+        int heardScoop,heardIced,heardBoxes;  // Fish in the scoop, fish iced and boxes latched when this screen last made a sound.
 
         // A net that catches fish is aboard. The plain winch practice has its own network version and no fish.
         bool NetFishing=>NetAboard && net.NetworkConfig.ProtocolVersion!=NetPracticeProtocol;
@@ -37,7 +37,7 @@ namespace Minnow
             haulView?.Dispose();haulView=null;
             if(view && view.fish)view.fish.DropNet();
             haul=null;haulSeen=new HaulState();haulChanged=false;
-            sentPhase=heardPhase=HaulPhase.Ready;heardScoop=heardIced=0;
+            sentPhase=heardPhase=HaulPhase.Ready;heardScoop=heardIced=heardBoxes=0;
         }
 
         // Host, before the crew and stock clocks move on. Puts finished boxes in the company's books.
@@ -135,7 +135,7 @@ namespace Minnow
             for(int i=0;i<6;i++){var c=latest.At(i);if(!c.Player)continue;crew++;if(c.Mode!=Mode.Ghost)living++;}
             bool auto=net.IsServer && sim.Path!=null; // The autopilot steers. Only a lone host has one.
             var n=new NetSight{Job=latest.Pilot==Me && !auto?NetJob.Skipper:AtNetControl?NetJob.Winch:NetJob.Deck,Held=seat==0?0:s.Held[seat-1],
-                HeldKind=seat==0?default:s.HeldKind[seat-1],Crew=crew,Living=living,Steered=latest.Pilot!=0 || auto || Teaching,Stuck=WinchHeld,Manned=netNow.Owner!=0,Drive=netNow.Drive,Load=netNow.Load,Metres=netNow.Length,Throttle=Mathf.Abs(latest.Throttle),
+                HeldKind=seat==0?default:s.HeldKind[seat-1],Crew=crew,Living=living,Steered=latest.Pilot!=0 || auto || Teaching,Stuck=WinchHeld,Manned=netNow.Owner!=0,Drive=netNow.Drive,Metres=netNow.Length,Throttle=Mathf.Abs(latest.Throttle),
                 Ready=CanHook,Piled=netNow.Slack!=0};
             if(netNow.Count>0)n.Aim(latest.Hull,netNow.At(0).Top);
             return n;
@@ -158,7 +158,7 @@ namespace Minnow
             if(inside!=null)Row(inside,s.Netted==0?honey:seaGlass,DeckIcon.Fish);
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
             if(summary && s.IcedBig+s.IcedHerring>0) // A count, only while Tab is held.
-                Row($"Iced  {s.IcedBig} {MenuWords.Fish(NetHaul.Large).ToLowerInvariant()}  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
+                Row($"Kept  {s.IcedBig} {MenuWords.Fish(NetHaul.Large).ToLowerInvariant()}  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
             if(s.Phase==HaulPhase.Ready && board?.Contract.Fish==MarketFish.Salmon && Region.Water is SoundingMap)
             {
                 var at=latest.Hull.Origin;var spot=SalmonRun.Spots.OrderBy(p=>Inlet.Range(at,p.Point)).First(); // Closest charted place on the salmon's way.
@@ -205,8 +205,9 @@ namespace Minnow
             }
             if(s.Scoop>heardScoop)Spot("Splash",new V(-2.4f,.5f,-4.4f),.35f);
             else if(s.Scoop<heardScoop && s.Phase!=HaulPhase.Spare)Spot("Slap1",NetHaul.Well,.8f);
-            if(iced>heardIced)Spot("Ice",IceStation.Opening,.7f);
-            heardPhase=s.Phase;heardScoop=s.Scoop;heardIced=iced;
+            if(iced>heardIced)Spot("Slap1",IceStation.Opening,.5f); // Into the tub. DeckSound plays the ice when it is added.
+            if(s.Boxes==heardBoxes+1)Spot("Latch",Deck.Pad(6-s.Boxes),.8f,Bus.Gear,"Box secured");
+            heardBoxes=s.Boxes;heardPhase=s.Phase;heardScoop=s.Scoop;heardIced=iced;
         }
     }
 }

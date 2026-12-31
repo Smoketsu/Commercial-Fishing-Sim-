@@ -120,11 +120,12 @@ namespace Minnow
                 if(stored)
                     lids[i].SetPositionAndRotation(hull.TransformPoint(Deck.Pad(i).U()+Vector3.up*(i==seenSlots-1 ? .13f*Mathf.Clamp01(1-5*(Time.time-seatTime)):0)),hull.rotation);
             }
-            marker.gameObject.SetActive(h.Carrier!=0 && h.Slots<6);
+            marker.gameObject.SetActive(h.Carrier!=0 && h.Pad<6);
             if(marker.gameObject.activeSelf)
-                marker.SetPositionAndRotation(hull.TransformPoint(Deck.Pad(h.Slots).U()+Vector3.up*.045f),hull.rotation);
-            crate.gameObject.SetActive(h.Count>0);
-            if(h.Count==0) return;
+                marker.SetPositionAndRotation(hull.TransformPoint(Deck.Pad(h.Pad).U()+Vector3.up*.045f),hull.rotation);
+            bool tub=h.Count>0 && h.Stage!=Pack.Latched; // A latched net box is already drawn on its pad.
+            crate.gameObject.SetActive(tub);
+            if(!tub) return;
             Vector3 pos=IceStation.Tray.U();
             Quaternion rot=Quaternion.identity;
             if(h.Carrier!=0)
@@ -143,7 +144,7 @@ namespace Minnow
             bool open=world.Ice!=0 || h.Carrier!=0; // Nobody can read a fish through the lid.
             for(int k=0;k<4;k++)
             {
-                bool lies=k<h.Count && h.Stage!=Pack.Closed,came=!batch[k].gameObject.activeSelf; // came: it was not there in the last frame.
+                bool lies=k<h.Count && !h.Netted && h.Stage!=Pack.Closed,came=!batch[k].gameObject.activeSelf; // came: it was not there in the last frame.
                 batch[k].gameObject.SetActive(lies);
                 if(!lies)continue;
                 var bed=IceStation.Fish(k,l0,l1,l2,l3).U(); // The others make room for a big one.
@@ -152,6 +153,27 @@ namespace Minnow
                 Wear(near,batch[k],rear,rear.Find("Fork"),ref tubLook[k],Look(Kind(h,k)));
                 batch[k].localScale=Vector3.one*(Span(k)/Mackerel);
                 if(open)view.Sights.Add(batch[k].position,batch[k].TransformPoint(Vector3.back*Mackerel),Kind(h,k),h.Mark(k));
+            }
+        }
+
+        /// <summary>Net fish in the tub that can be seen: none once its lid is on. NetCatchView and GillView draw them. Call after Draw.</summary>
+        public static int NetFish(in CatchHold h)=>h.Netted && h.Stage<Pack.Closed?h.Count:0;
+        /// <summary>Middle of net fish k in the tub, in the world. h: the tub. way: how it is turned, nose to +X and back to +Y. grow: see IceStation.NetFish.</summary>
+        public Vector3 NetFish(in CatchHold h,int k,out Quaternion way,out float grow)
+        {
+            float longest=0;                  // Length of the longest fish in the tub, metres.
+            for(int i=0;i<h.Count;i++)longest=Mathf.Max(longest,FishMark.Length(h.Net)*.01f*h.Mark(i).Scale);
+            var at=IceStation.NetFish(k,h.Net,longest,h.Mark(k).Scale,h.Stage!=Pack.Filling,out grow).U();
+            way=crate.rotation*Quaternion.Euler(0,k%2*180,0)*Quaternion.Euler(0,-90,0)*Quaternion.Euler(-90,0,0); // Nose along the tray, lying on its side.
+            return crate.TransformPoint(at);
+        }
+        /// <summary>Shows this many net boxes on the pads, from the last pad up. They look like the rod boxes. Call after Draw, which hides them again.</summary>
+        public void NetBoxes(int count,Transform hull)
+        {
+            for(int i=0;i<count && i<6;i++)
+            {
+                var box=lids[5-i];box.gameObject.SetActive(true);
+                box.SetPositionAndRotation(hull.TransformPoint(Deck.Pad(5-i).U()),hull.rotation);
             }
         }
 

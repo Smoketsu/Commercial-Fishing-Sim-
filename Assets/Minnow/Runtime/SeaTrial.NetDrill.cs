@@ -33,10 +33,11 @@ namespace Minnow
                 yaw=205;pitch=12;cmd.Yaw=yaw;cmd.Pitch=pitch; // Look aft over the port rail.
                 return cmd;
             }
-            cmd=netCrew.Deckhand(seq,self,LineSeat()-1,netNow.Drive,netNow.Load,AtNetControl,CanHook,s,latest.Cargo,latest.Ice!=0,
-                out var order,out var act,out bool openIce);
+            cmd=netCrew.Deckhand(seq,self,LineSeat()-1,netNow.Drive,netNow.Load,AtNetControl,CanHook,s,latest.Fishing,latest.Cargo,latest.Ice!=0,
+                out var order,out var act,out var pack,out bool openIce);
             yaw=cmd.Yaw;pitch=cmd.Pitch;
-            if(order!=null)local.NetOrderRpc(order.Value,netNow.Revision,latest.Epoch);
+            if(order!=null)local.NetOrderRpc(order.Value,netNow.Revision,latest.Epoch,0);
+            if(pack!=null)local.FishRpc(pack.Value,-1,latest.Fishing.Hold.Revision);
             if(openIce)local.UseRpc(ActionKey.OpenIce);
             else if(act!=HaulAct.None)local.HaulOrderRpc(act,latest.Epoch);
             return cmd;
@@ -126,7 +127,7 @@ namespace Minnow
                 if(s==null){yield return null;continue;}
                 set|=s.Phase>=HaulPhase.Pursing;
                 if(drillHost)ring=Math.Max(ring,haul.InRing);
-                if(drillHost?set && s.Phase==HaulPhase.Ready && s.InWell+s.OnDeck.Count+s.Held.Sum(n=>n)==0:netCrew.Done)break;
+                if(drillHost?set && s.Phase==HaulPhase.Ready && s.Waiting==0 && !latest.Fishing.Hold.Netted:netCrew.Done)break;
                 string step=$"{s.Phase}-{(s.Scoop>0?"scoop":s.InWell>0?"well":"net")}{(hunted?"-"+Menace.Stage:"")}";
                 if(step!=shown && !File.Exists(Path.Combine(drillDir,step+".png")))
                 {

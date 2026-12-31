@@ -120,12 +120,8 @@ namespace Minnow
                 if(!p.TransferCargo(p.Book.Generation,p.HoldRevision,ref b.W.Fishing,box))return false;
                 landed+=box.Length;worth+=box.Sum(f=>f.Cents(b.W.Fishing.Hold.Clock));return true;
             }
-            for(int i=0;i<12000 && !b.Script.Done;i++)
-            {
-                b.Kit.Stow(Commit,false);
-                b.Step();p.Tick(b.W.Fishing);
-            }
-            b.Kit.Stow(Commit,true);
+            b.Commit=Commit;
+            for(int i=0;i<12000 && !b.Script.Done;i++){b.Step();p.Tick(b.W.Fishing);}
             Check(b.Script.Done && landed>=6 && landed==b.W.Grounds.Captured && b.Kit.All.Count==0,"every net fish booked "+landed);
             ReturnToBuyer(p);
             Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),b.W.Fishing) && p.Book.Last.Deposited==landed &&

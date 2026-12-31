@@ -42,7 +42,7 @@ namespace Minnow
         bool FreeGear(ref Command cmd)
         {
             if(w.NetRig?.Owner==Id){if(Ready())w.NetRequest(Id,NetOrder.Release,w.NetRig.Revision);return w.NetRig.Owner!=Id;}
-            Net?.SetDown(slot);                   // Never HaulAct.Drop: at the open chest that can throw the fish overboard.
+            Net?.SetDown(slot);                   
             Gill?.PutBack(slot);
             if(Squid!=null)
             {
@@ -76,9 +76,7 @@ namespace Minnow
             if(mine>=0){Fight(ref cmd,mine,rod);return;}
             if(box.Carrier==Id)
             {
-                Doing="Stowing a box";
-                if(Go(ref cmd,Aside(Deck.Pad(box.Slots))) && Ready())w.FishRequest(Id,FishAction.Stow,-1,box.Revision,hull);
-                return;
+                Latch(ref cmd);return;
             }
             int loose=fish.ClosestFish(Self.Pos,w.Cargo);  // A fish flapping on the deck.
             for(int n=0;n<6 && loose<0;n++)if(fish.At(n).Phase==RodPhase.Loose)loose=n;
@@ -92,10 +90,7 @@ namespace Minnow
             }
             if(box.Carrier==0 && box.Count>0 && (box.Stage!=Pack.Filling || box.Count>=4 && fish.Pending==0))
             {
-                Doing="Packing a box";
-                if(!AtChest(ref cmd) || !Ready())return;
-                w.FishRequest(Id,box.Stage==Pack.Filling?FishAction.Ice:box.Stage==Pack.Iced?FishAction.Seal:FishAction.Carry,-1,box.Revision,hull);
-                return;
+                PackBox(ref cmd);return;
             }
             if(box.Full){Doing="Every box is full";return;}
             if(Harbor.Speed(hull)>3 || !Aim(fish,-1,out int best,out _,out _)){Doing="Waiting for feeding fish";return;}
@@ -103,6 +98,18 @@ namespace Minnow
             if(Go(ref cmd,Deck.Casting(best)) && Ready())w.FishRequest(Id,FishAction.Take,best,fish.At(best).Revision,hull);
         }
         static readonly V AftDeck=new V(.6f,0,-1); // On the open deck behind the wheelhouse, whose walls would stop a fish thrown from inside.
+        // Carries the box in its arms to the pad.
+        void Latch(ref Command cmd)
+        {
+            var box=w.Fishing.Hold;Doing="Stowing a box";
+            if(Go(ref cmd,Aside(Deck.Pad(box.Pad))) && Ready())w.FishRequest(Id,FishAction.Stow,-1,box.Revision,hull);
+        }
+        // The next step for the box in the ice chest: ice, lid, and into its arms.
+        void PackBox(ref Command cmd)
+        {
+            var box=w.Fishing.Hold;Doing="Packing a box";
+            if(AtChest(ref cmd) && Ready())w.FishRequest(Id,box.Next,-1,box.Revision,hull);
+        }
         // Stands beside a pad rather than on a box that may lie there. pad: deck metres.
         static V Aside(V pad)=>new V(MathF.Sign(pad.X)*.3f,0,pad.Z);
         // At the ice chest with the lid open. Walks there and opens it first.
@@ -185,29 +192,48 @@ namespace Minnow
             if(Net.Full)                          // No fish of any kind has a box any more.
             {
                 bool fish=Net.Count(Berth.Pocket)+Net.Count(Berth.Scoop)+Net.Count(Berth.Well)+Net.Count(Berth.Deck)+Net.Held(slot)>0; // Some still wait for one.
+                fish|=w.Fishing.Hold.Netted;      // The last box is not on its pad yet.
                 if(!fish && rig.Count==0 && netCrew.Fresh){Doing=unsettled?"Waiting for the rod fish":"Every box is full";FreeGear(ref cmd);return;}
-                if(fish)Doing=unsettled?"Waiting for the rod fish":"Letting extra fish go";
+                if(fish)Doing=unsettled?"Waiting for the rod fish":w.Fishing.Hold.Netted?"Packing a box":"Letting extra fish go";
             }
             if(unsettled && Net.Held(slot)>0 && Net.Room(Net.HeldKind(slot))==0)Doing="Waiting for the rod fish"; // Only the kind in its arms has no box.
-            if(rig.Owner!=0 && rig.Owner!=Id && Net.Count(Berth.Well)+Net.Count(Berth.Deck)+Net.Held(slot)==0){Doing="You have the winch";return;}
-            cmd=netCrew.Deckhand(seq,Self,slot,rig.Drive,rig.Load,rig.Owner==Id,rig.MarkerReady,HaulState.From(Net,seq,0),w.Cargo,w.IceOpen,
-                out var order,out var act,out bool ice);
+            if(rig.Owner!=0 && rig.Owner!=Id && Net.Count(Berth.Well)+Net.Count(Berth.Deck)+Net.Held(slot)==0 && w.Fishing.Hold.Carrier!=Id && (Net.Tub==0 || Net.Tub<4 && !Net.Packing)){Doing="You have the winch";return;}
+            var next=netCrew.Deckhand(seq,Self,slot,rig.Drive,rig.Load,rig.Owner==Id,rig.MarkerReady,HaulState.From(Net,seq,0),w.Fishing,w.Cargo,w.IceOpen,
+                out var order,out var act,out var pack,out bool ice);
+            if(netCrew.Waits)Doing="Waiting for your fish";
+            if(netCrew.AtWinch && !netCrew.Waits && !netCrew.Done && rig.Owner!=0 && rig.Owner!=Id){Doing="You have the winch";return;} // The other kind of fish stays where it is until those for the box are in.
+            cmd=next;
             if(order!=null)w.NetRequest(Id,order.Value,rig.Revision);
-            if(act!=HaulAct.None && !(unsettled && act is HaulAct.Open or HaulAct.Drop))Net.Request(Id,act);
+            if(act!=HaulAct.None && !(unsettled && act is HaulAct.Open or HaulAct.Toss))Net.Request(Id,act);
+            if(pack!=null)w.FishRequest(Id,pack.Value,-1,w.Fishing.Hold.Revision,hull);
             if(ice)w.Act(slot,ActionKey.OpenIce,hull);
             if(!netCrew.Done)return;
             netCrew=new NetCrew{Pause=Pause};Working=false;  // The net is home. The player says when to shoot it again.
         }
 
         bool lid;                                 // It opened the ice chest for the net's fish, so it shuts it again after the last one.
+        (int,MarketFish)? shut;                   // The box it closes part-full, see CatchHold.Box: the fish it carried did not go in, and nothing more was coming for it.
         // The gillnet. It picks and ices fish whenever they come over the rail. Told to haul the net, it also hooks a marker and runs the hauler while
         // the player steers. False when there is nothing to do at the net, so it can fish with a rod.
         bool Gillnet(ref Command cmd)
         {
             int held=Gill.Held(slot),stuck=Gill.Tally(Berth.Scoop),well=Gill.Tally(Berth.Well); // Fish in its arms, in the mesh over the pen, and in the pen.
             bool hauls=Gill.Stage==GillStage.Hauling;
-            if(onLine && !hauls && held+stuck+well==0 && Gill.Stage==GillStage.Aboard)onLine=false; // The net is home and every fish iced.
-            if(lid && !hauls && held+stuck+well==0)
+            var box=w.Fishing.Hold;
+            // Fish for the box in the chest are still on their way: mate: in a crewmate's arms. more: there, in the pen, in the mesh or farther along the net. They go first, because a box closed early may cost the others their pad.
+            // surplus: the pen is full of the other kind, which has no box left. Those go over the side to make room.
+            // shortcut: with a box left for the other kind, a full pen closes the box in the chest, because fish can't be put down anywhere else. Lay them on deck, as at the ring net, if that costs too much.
+            bool surplus=Gill.PenFull && Gill.Tub>0 && Gill.Room(box.Net==MarketFish.Cod?MarketFish.Pollock:MarketFish.Cod)==0;
+            bool comes=hauls || onLine && Gill.Stage==GillStage.Fishing; // comes: the net comes in, or will once the marker is hooked again.
+            bool mate=Gill.Goes(Berth.Held),more=mate || Gill.Goes(Berth.Well) || (Gill.Goes(Berth.Scoop) || comes && Gill.Goes(Berth.Pocket)) && (!Gill.PenFull || surplus);
+            if(onLine && !hauls && held+stuck+well==0 && Gill.Stage==GillStage.Aboard)onLine=false; // The net is home and every fish is in the tub or boxed. It packs the last box without an order.
+            if(box.Carrier==Id){Latch(ref cmd);return true;}
+            // A net box is packed when it is full, begun, or no more fish are coming. AtChest may have to open the lid for it.
+            if(held==0 && w.Fishing.Owned(Id)<0 && box.Carrier==0 && box.Count>0 && (shut==box.Box && !more || Gill.Tub==4 || Gill.Packing || Gill.Tub>0 && !hauls && !more))
+            {
+                bool closed=!w.IceOpen;PackBox(ref cmd);lid|=closed && w.IceOpen;return true;
+            }
+            if(lid && !hauls && held+stuck+well==0 && !box.Netted)
             {
                 bool shared=w.Fishing.Pending>0;  // Someone else stands at the chest or has a rod fish for it.
                 for(int i=0;i<6;i++)shared|=i!=slot && w.Crew[i].Id!=0 && w.Crew[i].Mode==Mode.Deck && Fishery.AtIce(w.Crew[i].Pos,w.Cargo);
@@ -219,21 +245,27 @@ namespace Minnow
                     return true;
                 }
             }
+            if(mate && !hauls && held+stuck+well==0 && w.Fishing.Owned(Id)<0){Doing="Waiting for your fish";return true;}
             if(!onLine && !hauls && held+stuck+well==0)return false;
-            if(w.Fishing.Owned(Id)>=0 || w.Fishing.Hold.Carrier==Id){FreeHands(ref cmd);return true;} // The rod first.
+            if(w.Fishing.Owned(Id)>=0){FreeHands(ref cmd);return true;} // The rod first.
             if(held>0)
             {
-                bool room=Gill.Room(Gill.HeldKind(slot))>0;
+                bool room=Gill.Room(Gill.HeldKind(slot))>0,fits=Gill.Space(Gill.HeldKind(slot))>0; // room: a box is left for them. fits: they go in the tub now.
                 Doing=room?"Icing fish":"Letting extra fish go";
                 if(!room && w.Fishing.Pending>0 && w.Fishing.Hold.Count==0){Doing="Waiting for the rod fish";return true;} // It gives its pad back if it gets away.
-                bool shut=!w.IceOpen,there=AtChest(ref cmd);lid|=shut && w.IceOpen;
-                if(there && Ready())Gill.Request(Id,room?GillAct.Ice:GillAct.Toss,hull);
+                bool closed=!w.IceOpen,there=AtChest(ref cmd);lid|=closed && w.IceOpen; // closed: the lid was shut before this tick.
+                if(room && !fits && (w.Fishing.Pending>0 || box.Carrier!=0 || box.Count==0)){Doing="Waiting for the tub";return true;} // Rod fish are on their way to it, or a crewmate carries it.
+                if(there && Ready())
+                {
+                    if(room && !fits && !more)shut=box.Box; // Another kind is in the tub, and nothing more is coming for it. That box is packed first.
+                    Gill.Request(Id,!room?GillAct.Toss:fits?GillAct.Ice:GillAct.Drop,hull);
+                }
                 return true;
             }
             Doing="Working the net";
             if(!Go(ref cmd,NetFeet))return true;
             Look(ref cmd,GillGear.Mesh);
-            if(well>=GillRig.Armful || well>0 && stuck==0 && !hauls){if(Ready())Gill.Request(Id,GillAct.Take,hull);return true;}
+            if((well>=GillRig.Armful || well>0 && stuck==0 && !hauls) && (!more || surplus || Gill.Goes(Berth.Well))){if(Ready())Gill.Request(Id,GillAct.Take,hull);return true;}
             if(stuck>0 && Ready())Gill.Request(Id,GillAct.Pull,hull);
             if(!onLine)return true;
             if(hauls){if(!Gill.Jammed)cmd.Keys=Buttons.Reel;}

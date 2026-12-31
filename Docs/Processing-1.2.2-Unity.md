@@ -5,7 +5,7 @@
 ## Run from the repository root
 
 1. Pull feature/1.2-processing into a disposable worktree and import the changed Minnow sources, including the two new .cs files and their metas. Record the SHA. Keep company saves and production scenes untouched. Run Tools/Checks and Tools/Processing. Run the Edit Mode suite and ProcessingSmoke.BothPracticeDecks after generating.
-2. In Unity, generate Sea Trial if needed. Use **Minnow → Processing 1.2 → Generate both practice decks** and **Build both Windows trials**. Verify Heron protocol 1212 and use its new development build. Close old Heron trials using UDP 7792. Use a logged-in graphics session. Keep the player windows rendered. No batch mode or headless graphics flags.
+2. In Unity, generate Sea Trial if needed. Use **Minnow → Processing 1.2 → Generate both practice decks** and **Build both Windows trials**. Verify Heron protocol 1214 and use its new development build. Close old Heron trials using UDP 7792. Use a logged-in graphics session. Keep the player windows rendered. No batch mode or headless graphics flags.
 3. Use Python 3.9+ and a new output directory. Reserve several GB. The launcher creates separate directories for each route, waits for each ready signal, verifies the six manifests, then releases the six processes before starting the next route. It manages only processes it launched.
 
 ```powershell

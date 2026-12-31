@@ -195,8 +195,9 @@ namespace Minnow
                 }
                 else if(boat==Boat.TinMinnow)
                 {
-                    var b=new NetBoat(seed,kind:(StockKind)(byte)fish){Script=new NetCrew()};w=b.W;
-                    b.Until(()=>b.Script.Done,12000,"net set");b.Kit.Stow(Commit,true);
+                    var b=new NetBoat(seed,kind:(StockKind)(byte)fish){Script=new NetCrew(),Commit=Commit};w=b.W;
+                    b.Until(()=>b.Script.Done,12000,"net set");
+                    while(Harbor.DayTicks-P.Left<w.Fishing.Hold.Clock)Check(!P.Tick(w.Fishing),"the day ran out"); // Same clock as the boat.
                 }
                 else if(fish==MarketFish.Shrimp){var t=Shrimping(seed);w=t.W;LandShrimp(t,1,Commit);}
                 else if(fish==MarketFish.Scallop){var t=Dredging(seed);w=t.W;LandScallops(t,1,Commit);}

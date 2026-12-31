@@ -81,6 +81,16 @@ namespace Minnow
         // The net is on the port rail, in practice or because the company fitted it.
         bool NetAboard=>Rigged==RailKit.Net;
         bool AtNetControl=>NetAboard && netNow.Owner==Me && netNow.Epoch==latest.Epoch;
+        int askedNet=-1; // Revision on this player's screen when they last ordered to take the winch.
+        // The order has gone out and no answer is on the screen yet. The host may obey this player's keys already.
+        bool AskedNet
+        {
+            get
+            {
+                if(!NetAboard || netNow.Owner!=0 || netNow.Revision!=askedNet || netNow.Epoch!=latest.Epoch)return false;
+                var self=latest.Get(Me);return NetGear.Reach(self,false) && NetHandsFree(self);
+            }
+        }
         public NetImage LatestNet=>netNow;
         public void HostNetTrial()
         {
@@ -95,10 +105,11 @@ namespace Minnow
             netLast=netNow=default;netPractice=false;
             sim.FitNet(false);
         }
-        public void HandleNet(ulong id,NetOrder order,int revision,int seenEpoch)
+        // by: how often the sender has pressed the left button, see NetGear.Request.
+        public void HandleNet(ulong id,NetOrder order,int revision,int seenEpoch,int by=0)
         {
             if(!NetAboard || !net.IsServer || !Sailing || returnClock.Active || seenEpoch!=epoch)return;
-            sim.NetRequest(id,order,revision);
+            sim.NetRequest(id,order,revision,by);
         }
         void ShareNet()
         {
@@ -142,13 +153,13 @@ namespace Minnow
         {
             if(!NetAboard || netNow.Tick==0 || netNow.Epoch!=latest.Epoch || !Application.isFocused || !k.xKey.wasPressedThisFrame ||
                netNow.Drive==NetDrive.Stopped || netNow.Drive==NetDrive.Cut || !NetGear.Reach(self,false))return false;
-            local.NetOrderRpc(NetOrder.Stop,netNow.Revision,latest.Epoch);
+            local.NetOrderRpc(NetOrder.Stop,netNow.Revision,latest.Epoch,winch.Presses);
             return true;
         }
         bool NetInput(Sailor self,Keyboard k,Mouse mouse)
         {
             if(!NetAboard || netNow.Tick==0 || netNow.Epoch!=latest.Epoch || !Application.isFocused)return false;
-            void Send(NetOrder order)=>local.NetOrderRpc(order,netNow.Revision,latest.Epoch);
+            void Send(NetOrder order)=>local.NetOrderRpc(order,netNow.Revision,latest.Epoch,winch.Presses);
             bool near=NetGear.Reach(self,false);
             bool aimed=near && NetGear.Reach(self,true);
             if(near && k.xKey.wasPressedThisFrame && netNow.Drive==NetDrive.Stopped) // NetStop has stopped a running one.
@@ -158,6 +169,7 @@ namespace Minnow
             }
             if(AtNetControl)
             {
+                if(raised)CancelPass(); // Raised hands would keep the left button from the host.
                 if(mouse!=null && mouse.leftButton.wasPressedThisFrame)winchPress=Time.unscaledTime;
                 // While the guest still sees the old owner image, keep routing
                 // grip release to the crew handler and suppress new motor orders.
@@ -178,10 +190,8 @@ namespace Minnow
                 }
                 if(mouse!=null)
                 {
-                    if(mouse.rightButton.wasPressedThisFrame || mouse.leftButton.wasReleasedThisFrame)
-                        Send(NetOrder.Brake);
-                    else if(!mouse.rightButton.isPressed && mouse.leftButton.wasPressedThisFrame && netNow.Drive==NetDrive.Brake)
-                        Send(k.leftShiftKey.isPressed ? NetOrder.Recover : NetOrder.Pay);
+                    var order=winch.Order(netNow.Drive,out int by);
+                    if(order!=null)local.NetOrderRpc(order.Value,netNow.Revision,latest.Epoch,by);
                 }
                 return true;
             }
@@ -190,7 +200,7 @@ namespace Minnow
             {
                 EndGrip();CancelPass();
                 if(CanHook)Send(NetOrder.Hook);
-                else if(netNow.Owner==0)Send(netNow.Drive==NetDrive.Stopped ? NetOrder.ResetStop : NetOrder.Claim);
+                else if(netNow.Owner==0){askedNet=netNow.Revision;Send(netNow.Drive==NetDrive.Stopped ? NetOrder.ResetStop : NetOrder.Claim);}
                 return true;
             }
             return false;

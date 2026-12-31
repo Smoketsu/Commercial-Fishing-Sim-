@@ -77,7 +77,7 @@ namespace Minnow
                 new TutorialStep("Put it in the chest",Fresh,chest,"It loses value after four minutes"),
                 new TutorialStep("Add ice",()=>Hold().Stage!=Pack.Filling || Boxed(),chest,fact:""),
                 new TutorialStep("Seal the box",()=>Hold().Stage==Pack.Closed || Boxed(),chest,fact:""),
-                new TutorialStep("Carry it to a pad",Boxed,()=>Hold().Carrier!=0?Deck.Pad(Hold().Slots)+V.UnitY*.3f:IceStation.Opening,"Only latched boxes are safe")},
+                new TutorialStep("Carry it to a pad",Boxed,()=>Hold().Carrier!=0?Deck.Pad(Hold().Pad)+V.UnitY*.3f:IceStation.Opening,"Only latched boxes are safe")},
                 back:at=>at>0 && at<6 && !Landed() && Has(RodPhase.Broken,RodPhase.Missed,RodPhase.EmptyWater,RodPhase.Escaped)?1:at);
         }
 
@@ -105,7 +105,10 @@ namespace Minnow
                 new TutorialStep("Close the bottom",()=>From(HaulPhase.Gathering),winch),
                 new TutorialStep("Haul in",()=>Phase()==HaulPhase.Pocket,winch),
                 new TutorialStep("Scoop at the well",()=>Aboard()+Iced()>0,well,Salmon),
-                new TutorialStep("Carry fish to the ice",()=>Iced()>0,()=>kit().Count(Berth.Held)>0?IceStation.Opening:NetHaul.Well,"They lose value after four minutes")},
+                new TutorialStep("Carry fish to the ice",()=>Iced()>0,()=>kit().Count(Berth.Held)>0?IceStation.Opening:NetHaul.Well,"They lose value after four minutes"),
+                new TutorialStep("Add ice",()=>w.Fishing.Hold.Stage!=Pack.Filling || kit().Boxes>0,()=>IceStation.Opening,fact:"Four fish fill a box"),
+                new TutorialStep("Seal the box",()=>w.Fishing.Hold.Stage>=Pack.Closed || kit().Boxes>0,()=>IceStation.Opening,fact:""),
+                new TutorialStep("Carry it to a pad",()=>kit().Boxes>0,()=>w.Fishing.Hold.Carrier!=0?Deck.Pad(w.Fishing.Hold.Pad)+V.UnitY*.3f:IceStation.Opening,"Only latched boxes are safe")},
                 // The net was cut, or came home empty.
                 Help,at=>at>1 && Iced()+Aboard()==0 && !From(HaulPhase.Setting)?0:at,pen-side);
         }
