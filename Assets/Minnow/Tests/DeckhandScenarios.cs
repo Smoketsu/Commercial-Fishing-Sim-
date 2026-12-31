@@ -175,9 +175,11 @@ namespace Minnow
             Check(rig.Hooked==null && rig.Lost==0 && b.Tick-bite<TunaRig.Grade,"iced in time: "+b.Log.Tail);
         }
         // Net: the captain sails the ring, the deckhand works the winch and ices every fish. It then stands by.
-        static void SoloNet()
+        static void SoloNet(){SoloNet(0);SoloNet(2);}
+        // rods: rod fish in the tub before the set. They have to be packed first.
+        static void SoloNet(int rods)
         {
-            var w=new Watch();w.Join(1);w.Join(Deckhand.Id);Check(w.FitNet(true,true),"net fits");w.EnableGrounds(83);
+            var w=new Watch();w.Join(1);w.Join(Deckhand.Id);Check(w.FitNet(true,true),"net fits");w.EnableGrounds(83);for(int i=0;i<rods;i++)w.Fishing.Hold.Land();
             var school=w.Grounds.Groups.First(g=>g.Species==StockKind.Herring);
             var hull=HandBoat.Still(school.Center+new V(19,0,0));var kit=new NetHaul(w);var hand=new Deckhand(w,1){Net=kit};var log=new HandLog();
             w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,hull);
@@ -192,8 +194,8 @@ namespace Minnow
                 var next=new Frame(hull.Origin+v*Motor.Dt,turn,v,V.UnitY*rate,hull.Origin);
                 w.Tick(keys,hull,next,sea);hull=next;kit.Step(next);kit.Stow(null,false); // As the host does every tick.
             }
-            Console.WriteLine($"      {kit.Herring} herring iced in {tick/3000f:F1} min");
-            Check(!hand.Working && kit.Herring>=12 && kit.Boxes>=3 && kit.Tub==0,$"one set, {kit.Herring} iced, {kit.Boxes} boxes on their pads: "+log.Tail);
+            Console.WriteLine($"      {kit.Herring} herring iced, {rods} rod fish in the tub first, in {tick/3000f:F1} min");
+            Check(!hand.Working && kit.Herring>=12 && kit.Boxes>=3 && kit.Tub==0 && w.Fishing.Hold.Slots==(rods>0?1:0),$"one set, {kit.Herring} iced, {kit.Boxes} boxes on their pads: "+log.Tail);
             int quiet=w.NetRig.Count;for(int n=0;n<500;n++){keys[1]=hand.Step(++tick,hull);w.Tick(keys,hull,hull,sea);kit.Step(hull);}
             Check(w.NetRig.Count==quiet && w.NetRig.Owner==0 && hand.Doing=="Standing by","it does not shoot the net again unasked");
         }

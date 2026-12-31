@@ -362,9 +362,10 @@ namespace Minnow
                 }
         }
         // One player who sets and steers, with the hired deckhand at the rail.
-        static void SoloGill(){SoloGill(false);SoloGill(true);}
+        static void SoloGill(){SoloGill(false,0,0);SoloGill(true,0,0);SoloGill(false,1,0);SoloGill(false,3,1);}
         // carries: the player has a rod fish in their arms when the last fish of the net is iced.
-        static void SoloGill(bool carries)
+        // rods: rod fish in the tub when the haul begins. They have to be packed first. fewer: fish taken off the net, so that its last box is part-full.
+        static void SoloGill(bool carries,int rods,int fewer)
         {
             var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"));
             var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>{rig.Step(b.Hull,b.Keys);rig.Stow(null,false);};
@@ -374,17 +375,23 @@ namespace Minnow
             for(int t=0;t<3000 && rig.Stage!=GillStage.Fishing;t++){b.Hull=new Frame(b.Hull.Origin+V.UnitZ*.04f,b.Hull.Rotation,V.UnitZ*2,V.Zero,b.Hull.Origin);b.Run();}
             Check(rig.Stage==GillStage.Fishing,"set");b.Hull=HandBoat.Still(b.Hull.Origin);
             b.Run(12000);Check(rig.Stage==GillStage.Fishing && !b.Hand.Doing.Contains("net"),"it leaves the net alone until told, "+b.Hand.Doing);
-            Check(b.Hand.Next=="Haul the net","the order");b.Hand.Order();int from=b.Tick,caught=rig.All.Count;
+            Check(b.Hand.Next=="Haul the net","the order");
+            b.Until(()=>b.W.Fishing.Owned(Deckhand.Id)<0 && b.W.Fishing.Pending==0 && b.W.Fishing.Hold.Carrier==0,3000,"empty hands");
+            b.W.Fishing.Hold=new CatchHold{Clock=b.W.Fishing.Hold.Clock,Revision=b.W.Fishing.Hold.Revision+1};for(int i=0;i<rods;i++)b.W.Fishing.Hold.Land();
+            ((System.Collections.Generic.List<GillRig.Fish>)rig.All).RemoveRange(0,fewer);
+            b.Hand.Order();int from=b.Tick,caught=rig.All.Count;
             for(int t=0;t<18000 && !(rig.Stage==GillStage.Aboard && rig.All.All(f=>f.At==Berth.Iced));t++)
             {
                 V pull=rig.Pull/6400*Motor.Dt*20;    // The boat follows the net. A stand-in for the drag of the hull.
                 b.Hull=new Frame(b.Hull.Origin+pull*Motor.Dt,b.Hull.Rotation,pull,V.Zero,b.Hull.Origin);b.Run();
             }
-            Console.WriteLine($"      {rig.Iced(0)} of {caught} cod iced by the deckhand, {(b.Tick-from)*Motor.Dt:F0} s after the order");
+            Console.WriteLine($"      {rig.Iced(0)} of {caught} cod iced by the deckhand, {rods} rod fish in the tub first, {(b.Tick-from)*Motor.Dt:F0} s after the order");
             Check(caught>=5 && rig.Iced(0)==caught,"every fish iced: "+b.Log.Tail);
+            Check(b.W.Fishing.Hold.Slots==(rods>0?1:0),"the rod fish have their own box");
             Check(b.W.IceOpen,"the chest is open for the last fish");
             if(carries)b.W.Fishing.A=new Rod{Phase=RodPhase.Held,Owner=1,Fish=310,Revision=6};
             b.Run();Check(b.Hand.Next=="Haul the net" && rig.Stage==GillStage.Aboard,"and then it waits for the next order, also for a net set at once");
+            b.Until(()=>rig.All.Count==0,1500,"the last box is on its pad");Check(rig.Boxes==(caught+3)/4,"boxes "+rig.Boxes);
             b.Run(200);Check(b.W.IceOpen==carries,"it shuts the ice chest that it opened, but not before a rod fish");
         }
     }

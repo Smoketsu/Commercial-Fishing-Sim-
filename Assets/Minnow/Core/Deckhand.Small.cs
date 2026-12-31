@@ -215,13 +215,13 @@ namespace Minnow
             bool hauls=Gill.Stage==GillStage.Hauling;
             var box=w.Fishing.Hold;
             shut&=box.Count>0;
+            if(onLine && !hauls && held+stuck+well==0 && Gill.Stage==GillStage.Aboard)onLine=false; // The net is home and every fish is in the tub or boxed. It packs the last box without an order.
             if(box.Carrier==Id){Latch(ref cmd);return true;}
             // A net box is packed when it is full, begun, or no more fish are coming. AtChest may have to open the lid for it.
             if(held==0 && w.Fishing.Owned(Id)<0 && box.Carrier==0 && box.Count>0 && (shut || Gill.Tub==4 || Gill.Packing || Gill.Tub>0 && !hauls && stuck+well==0))
             {
-                bool shutLid=!w.IceOpen;PackBox(ref cmd);lid|=shutLid && w.IceOpen;return true;
+                bool closed=!w.IceOpen;PackBox(ref cmd);lid|=closed && w.IceOpen;return true;
             }
-            if(onLine && !hauls && held+stuck+well==0 && Gill.Stage==GillStage.Aboard)onLine=false; // The net is home and every fish iced.
             if(lid && !hauls && held+stuck+well==0 && !box.Netted)
             {
                 bool shared=w.Fishing.Pending>0;  // Someone else stands at the chest or has a rod fish for it.
@@ -241,7 +241,7 @@ namespace Minnow
                 bool room=Gill.Room(Gill.HeldKind(slot))>0,fits=Gill.Space(Gill.HeldKind(slot))>0; // room: a box is left for them. fits: they go in the tub now.
                 Doing=room?"Icing fish":"Letting extra fish go";
                 if(!room && w.Fishing.Pending>0 && w.Fishing.Hold.Count==0){Doing="Waiting for the rod fish";return true;} // It gives its pad back if it gets away.
-                bool shut=!w.IceOpen,there=AtChest(ref cmd);lid|=shut && w.IceOpen;
+                bool closed=!w.IceOpen,there=AtChest(ref cmd);lid|=closed && w.IceOpen; // closed: the lid was shut before this tick.
                 if(room && !fits && (w.Fishing.Pending>0 || box.Carrier!=0 || box.Count==0)){Doing="Waiting for the tub";return true;} // Rod fish are on their way to it, or a crewmate carries it.
                 if(there && Ready())
                 {
