@@ -6,6 +6,7 @@ namespace Minnow.Longline
     public struct Sample
     {
         public int Group, Index, Tick;
+        public int Size;       // Size number, see FishMark.
         public Species Kind;
         public long Operation;
     }
@@ -46,7 +47,7 @@ namespace Minnow.Longline
                     float d=V.DistanceSquared(point,p);
                     if(Math.Abs(point.Y-p.Y)>1.2f || d>=best)continue;
                     best=d;
-                    result=new Sample{Group=group,Index=fish[i].Index,Tick=tick,Kind=kind};
+                    result=new Sample{Group=group,Index=fish[i].Index,Size=day.Groups[group].Size(fish[i].Index),Tick=tick,Kind=kind};
                 }
             }
             return result.Kind!=Species.None;
@@ -77,7 +78,7 @@ namespace Minnow.Longline
                 p.Y=-Set.Depth(p)+.45f;
                 float d=V.DistanceSquared(point,p);
                 if(Math.Abs(point.Y-p.Y)>1.4f || d>=best)continue;
-                best=d;s=new Sample{Index=i,Group=1,Tick=tick,Kind=i%3==0?Species.Halibut:Species.Cod};
+                best=d;s=new Sample{Index=i,Group=1,Size=FishMark.Roll(1,i),Tick=tick,Kind=i%3==0?Species.Halibut:Species.Cod};
             }
             return s.Kind!=0;
         }

@@ -43,7 +43,7 @@ namespace Minnow
             }
             return Commit(next);
         }
-        // Boots, coat and full training in every job for everyone connected.
+        // All personal gear and full training in every job for everyone connected.
         public bool TestCrew()
         {
             if(!TestPort)return false;
@@ -105,7 +105,7 @@ namespace Minnow
         public bool TestFill()
         {
             ref CatchHold h=ref Fishing.Hold;
-            if(h.Full || h.Carrier!=0 || h.Stage!=Pack.Filling || Fishing.Pending>0)return false;
+            if(h.Full || h.Carrier!=0 || h.Stage!=Pack.Filling || h.Netted || Fishing.Pending>0)return false;
             while(!h.Full)
             {
                 while(h.Count<4)h.Land();

@@ -87,6 +87,10 @@ namespace Minnow.Heron
         int bags,opened;                               // Bags opened so far, and the plant tick of the last untying.
         int now;                                       // Trip tick of the last step, for the age of the fish on deck.
 
+        internal Population Stock;                     // The day's fish. Null in practice without any.
+        // Size number of one fish. school, index: as in Catch.
+        internal int Size(int school,int index)=>Stock==null?FishMark.Roll(school,index):Stock.Groups[school].Size(index);
+
         public bool On;                                // The trawl is on the drum. Otherwise the ring net is.
         public bool ShrimpNext;                        // The next box to gut, or to ice when none is left to gut, holds shrimp. For drawing the benches.
         public MarketFish BenchKind;                   // The fish of the next box to sort, gut or ice, for drawing the benches. 0 when there is none.
@@ -371,7 +375,7 @@ namespace Minnow.Heron
                     net.RemoveAt(0);
                 }
             Bag=net.Count;Keep=net.FindAll(f=>f.Kind==ScallopGround.Kind).Count;Within.Clear();
-            for(int i=0;i<Bag && i<Shown && On && !Shrimping && !Dredging && !Landed;i++)Within.Add(((MarketFish)(byte)net[i].Kind,new FishMark(FishMark.Roll(net[i].School,net[i].Index),100)));
+            for(int i=0;i<Bag && i<Shown && On && !Shrimping && !Dredging && !Landed;i++)Within.Add(((MarketFish)(byte)net[i].Kind,new FishMark(Size(net[i].School,net[i].Index),100)));
             if(Open && Bag==0)Open=Landed=false; // The empty net goes back on the drum.
             var blades=new Blade[2];
             for(int n=0;n<2;n++)
@@ -413,7 +417,7 @@ namespace Minnow.Heron
                 if(!deck[i].Gone)
                     Loose.Add(new DeckFish{Slot=i,At=f.Center,Yaw=MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y),Fall=f.FallTicks,Kind=deck[i].Kind,
                         Out=f.FallTicks>0 || deck[i].Spilled==0?DeckFish.Fresh:Math.Min(now-deck[i].Spilled,DeckFish.Fresh),
-                        Mark=deck[i].Kind==Rubble.Kind?Rubble.Piece(deck[i].Index):new FishMark(FishMark.Roll(deck[i].School,deck[i].Index),FishMark.FreshAt(deck[i].Air,-1,now))});
+                        Mark=deck[i].Kind==Rubble.Kind?Rubble.Piece(deck[i].Index):new FishMark(Size(deck[i].School,deck[i].Index),FishMark.FreshAt(deck[i].Air,-1,now))});
             }
         }
         // A fish swung aboard with a pole joins the ones on deck. at, speed, yaw: as in the bed. clock: trip tick.

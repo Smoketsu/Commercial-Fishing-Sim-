@@ -21,7 +21,7 @@ namespace Minnow
                 Assert.AreEqual(1,all.Length);
                 var test=all[0];
                 Assert.AreEqual(deck=="Heron",test.heron);
-                Assert.AreEqual(test.heron ? 1212 : 1211, (int)test.net.NetworkConfig.ProtocolVersion);
+                Assert.AreEqual(test.heron ? 1214 : 1213, (int)test.net.NetworkConfig.ProtocolVersion);
                 // Both catch templates must carry the detailed fish and its simple far version.
                 foreach(string fish in new[]{"silver","cod"}){
                     var levels=test.templates.Find(fish).GetComponentsInChildren<MeshFilter>(true);

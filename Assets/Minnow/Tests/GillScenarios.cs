@@ -18,6 +18,8 @@ namespace Minnow
             public readonly Command[] Keys=new Command[6];
             public int Tick;
             public int Silent=-1;                            // Crew slot whose commands do not arrive, or -1.
+            public Func<CargoItem[],bool> Commit;            // Books a latched box. Without it boxes are only counted.
+            public void Pack(int slot)=>PackNet(W,slot,()=>{Rig.Step(Hull,Keys);Rig.Stow(Commit,false);});
             public Action Script;                            // Runs before every tick when set.
             V speed;                                         // Metres a second.
             float heading,turn;                              // Radians, and radians a second.
@@ -48,6 +50,7 @@ namespace Minnow
                     float moment=(arm.Z*Rig.Pull.X-arm.X*Rig.Pull.Z)/mass/11.9f; // The net turns her too.
                     turn+=(W.Rudder*surge/14.3f*.6f+moment-(.6f+.5f)*turn)*dt;heading+=turn*dt;
                     var next=new Frame(Hull.Origin+speed*dt,Q.CreateFromAxisAngle(V.UnitY,heading),speed,V.UnitY*turn,Hull.Origin);
+                    Rig.Stow(Commit,false); // As the host does every tick, before the clocks move on.
                     W.Tick(Keys,Hull,next,sea);Hull=next;Rig.Step(Hull,Keys);
                 }
             }
@@ -71,7 +74,7 @@ namespace Minnow
                 Script=()=>
                 {
                     var s=Seen;
-                    if(s.Held(slot,out _)>0){W.Crew[slot].Board(ChestFeet);Keys[slot].Keys=0;if(Tick%25==0){Do(slot,GillAct.Ice);W.Crew[slot].Board(GillFeet);}return;}
+                    if(s.Held(slot,out _)>0){W.Crew[slot].Board(ChestFeet);Keys[slot].Keys=0;if(Tick%25==0){Do(slot,GillAct.Ice);if(Rig.Held(slot)>0 || Rig.Tub==4)Pack(slot);if(Rig.Held(slot)==0)W.Crew[slot].Board(GillFeet);}return;}
                     string words=GillGuide.Find(W.Crew[slot],s,slot,Hull,W.Cargo,true,out var use,out var take,out _,out _);
                     Keys[slot].Keys=words!=null && words.Contains("LMB")?Buttons.Reel:0;
                     if(Tick%15!=0)return;
@@ -127,7 +130,8 @@ namespace Minnow
                     int n=b.Rig.All.Count;
                     Console.WriteLine($"      {place} {kind} {miss} m off: {n} fish in four minutes, {Soundings.Depth(b.Rig.Node(10)):F0} m deep");
                     Check(n>=least && n<=most && n==b.Rig.Struck && n==b.W.Grounds.Captured,$"{n} {kind} at {place}");
-                    Check(b.Rig.All.All(f=>f.Kind==(MarketFish)(byte)kind && f.At==Berth.Pocket && f.Arc>=0 && f.Arc<=GillRig.Length) &&
+                    int other=b.Rig.All.Count(f=>f.Kind!=(MarketFish)(byte)kind);        // Cod that live near the pollock.
+                    Check(n-other>=least && (other==0 || kind==StockKind.Pollock) && b.Rig.All.All(f=>f.At==Berth.Pocket && f.Arc>=0 && f.Arc<=GillRig.Length) &&
                         b.Rig.All.Select(f=>(f.Group,f.Sample)).Distinct().Count()==n,"every fish once");
                 }
                 finally{Region.Use(RegionId.GullInlet);}
@@ -143,16 +147,21 @@ namespace Minnow
             var b=new GillBoat(1);b.Set();b.Script=()=>b.Go(0,0);b.Run(12000);
             b.Until(()=>Harbor.Speed(b.Hull)<1,1000,"stopped");b.Script=null;
             Check(b.Seen.Hookable(b.Hull)==1,"the second marker is beside her");
-            int caught=b.Rig.All.Count,from=b.Tick;b.HaulAlone(0);
+            int caught=b.Rig.All.Count,from=b.Tick;
+            var books=new CommercialHold(1,6);       // The company's books.
+            b.Commit=box=>books.Transfer(1,books.Revision,b.W.Fishing.Hold.Clock,0,box);b.HaulAlone(0);
             float took=(b.Tick-from)*Motor.Dt;       // Seconds.
             Console.WriteLine($"      {caught} fish hauled and picked by one person in {took:F0} s");
             Check(took>70 && took<240,"a haul takes a few minutes at most");
-            while(b.Rig.Tally(Berth.Well)>0){b.Stand(0,GillFeet);Check(b.Do(0,GillAct.Take) && !b.Do(0,GillAct.Take),"an armful");b.Stand(0,ChestFeet);Check(b.Do(0,GillAct.Ice),"ice");}
-            Check(b.Rig.Iced(0)==caught && b.Rig.Tally(Berth.Iced)==caught,"every fish iced");
-            var books=new CommercialHold(1,6);       // The company's books.
-            b.Rig.Stow(box=>books.Transfer(1,books.Revision,b.W.Fishing.Hold.Clock,0,box),false);
-            Check(b.Rig.Boxes==caught/4 && books.Aboard==caught/4*4,"full boxes only");
-            b.Rig.Stow(box=>books.Transfer(1,books.Revision,b.W.Fishing.Hold.Clock,0,box),true);
+            while(b.Rig.Tally(Berth.Well)>0)
+            {
+                b.Stand(0,GillFeet);Check(b.Do(0,GillAct.Take) && !b.Do(0,GillAct.Take),"an armful");
+                b.Stand(0,ChestFeet);Check(b.Do(0,GillAct.Ice),"in the tub");
+                if(b.Rig.Held(0)>0){Check(!b.Do(0,GillAct.Ice) && b.Do(0,GillAct.Drop),"no fifth fish");}
+                if(b.Rig.Tub==4)b.Pack(0);
+            }
+            Check(b.Rig.Iced(0)==caught && b.Rig.Boxes==caught/4 && books.Aboard==caught/4*4,"full boxes only");
+            b.Rig.Stow(b.Commit,true);
             Check(books.Aboard==caught && b.Rig.All.Count==0 && b.Rig.Boxes==(caught+3)/4 && b.W.Fishing.Hold.ReservedSlots==b.Rig.Boxes,"every fish in the books");
             b.Stand(0,GillFeet);b.Hull=new Frame(b.School(StockKind.Cod).Center+V.UnitY*.8f,Q.Identity,V.Zero,V.Zero,b.Hull.Origin);Check(b.Do(0,GillAct.Throw),"set it again");
         }
@@ -353,30 +362,104 @@ namespace Minnow
                     pen.RemoveRange(0,4);Check(!pile.Hold(pen,nobody,0) && pile.Count==4 && !pile.Asleep,"the rest slide when some are taken");
                 }
         }
-        // One player who sets and steers, with the hired deckhand at the rail.
-        static void SoloGill(){SoloGill(false);SoloGill(true);}
-        // carries: the player has a rod fish in their arms when the last fish of the net is iced.
-        static void SoloGill(bool carries)
+        // Two boxes left and one cod in the tub. Three more cod are in the player's arms or in the mesh, and four pollock in the pen. All eight fit, if the cod come first.
+        static void SoloGillMixed(){foreach(var who in new[]{Hire.Greenhorn,Hire.Deckhand,Hire.OldHand}){SoloGillMixed(false,who);SoloGillMixed(true,who);}}
+        static void SoloGillMixed(bool mate,Hire who)
         {
-            var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"));
-            var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>rig.Step(b.Hull,b.Keys);
+            var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"),who);
+            var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>{rig.Step(b.Hull,b.Keys);rig.Stow(null,false);};
+            b.Run();b.W.Fishing.Hold.Slots=4;b.W.IceOpen=true;b.W.Crew[0].Board(ChestFeet);
+            var fish=(System.Collections.Generic.List<GillRig.Fish>)rig.All;
+            for(int i=0;i<8;i++)fish.Add(new GillRig.Fish{Sample=i,Kind=i<4?MarketFish.Cod:MarketFish.Pollock,At=i==0?Berth.Held:i>3?Berth.Well:mate?Berth.Held:Berth.Scoop,Seat=i==0 || mate?0:i,Tugs=2,Air=b.W.Fishing.Hold.Clock});
+            // The first cod goes into the tub alone.
+            for(int i=1;i<4;i++)if(mate)fish[i].At=Berth.Well;
+            Check(rig.Request(1,GillAct.Ice,b.Hull),"one cod in the tub");
+            for(int i=1;i<4;i++)if(mate)fish[i].At=Berth.Held;
+            b.Run(1500);
+            if(mate)
+            {
+                Check(b.W.Fishing.NetTub==1 && !rig.Packing,"the tub waits for the player's fish: "+b.Hand.Doing);
+                Check(rig.Request(1,GillAct.Ice,b.Hull),"the player puts them in");
+            }
+            b.Until(()=>rig.All.Count==0,6000,$"all of it leaves the deck, mate {mate}");
+            Check(rig.Boxes==2 && rig.Iced(0)==4 && rig.Iced(1)==4,$"{rig.Iced(0)} cod and {rig.Iced(1)} pollock in {rig.Boxes} boxes, mate {mate}, {who}");
+        }
+        // A real haul with one cod in the tub. Pollock come aboard first, and the three cod that fill the box hang farther along the net.
+        // full: only the last pad is left, and eight pollock fill the pen. They go over the side to make room for the cod. Otherwise two boxes are left for four of each.
+        // slip: no pollock and one pad, and the boat pulls the net off the hauler before the fish are in. The box stays open until the marker is hooked again, or until the order is taken back.
+        static void SoloGillFar(){SoloGillFar(false,false,false);SoloGillFar(true,false,false);SoloGillFar(false,true,false);SoloGillFar(false,true,true);}
+        // back: the player takes the order back while the net stands there.
+        static void SoloGillFar(bool full,bool slip,bool back)
+        {
+            {
+                var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"));
+                var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>{rig.Step(b.Hull,b.Keys);rig.Stow(null,false);};
+                V school=b.W.Grounds.Groups.First(g=>g.Species==StockKind.Cod).Center;
+                b.Hull=HandBoat.Still(school-V.UnitZ*33);b.W.Crew[0].Board(GillFeet);b.Hand.Working=false;b.Run();
+                Check(rig.Request(1,GillAct.Throw,b.Hull),"the player throws the marker");
+                for(int t=0;t<3000 && rig.Stage!=GillStage.Fishing;t++){b.Hull=new Frame(b.Hull.Origin+V.UnitZ*.04f,b.Hull.Rotation,V.UnitZ*2,V.Zero,b.Hull.Origin);b.Run();}
+                b.Hull=HandBoat.Still(b.Hull.Origin);b.W.Crew[0].Board(ChestFeet);b.W.IceOpen=true;b.Run();
+                b.W.Fishing.Hold.Slots=(byte)(full || slip?5:4);
+                var fish=(System.Collections.Generic.List<GillRig.Fish>)rig.All;
+                b.Hand.Working=true;b.Hand.Order();b.Until(()=>rig.Stage==GillStage.Hauling,3000,"hooks a marker");
+                fish.Clear();
+                fish.Add(new GillRig.Fish{Kind=MarketFish.Cod,At=Berth.Held,Air=b.W.Fishing.Hold.Clock});Check(rig.Request(1,GillAct.Ice,b.Hull),"one cod in the tub");
+                int pollock=full?8:slip?0:4;
+                for(int i=0;i<pollock+3;i++)fish.Add(new GillRig.Fish{Sample=i+1,Kind=i<pollock?MarketFish.Pollock:MarketFish.Cod,At=Berth.Pocket,Arc=(i<pollock?6:35)+i,Tugs=2});
+                if(slip)
+                {
+                    var there=b.Hull;                    // Beside the marker.
+                    for(int t=0;t<3000 && rig.Stage==GillStage.Hauling;t++){b.Hull=new Frame(b.Hull.Origin+V.UnitZ*.06f,b.Hull.Rotation,V.UnitZ*3,V.Zero,b.Hull.Origin);b.Run();}
+                    Check(rig.Stage==GillStage.Fishing,"pulled off the hauler");b.Hull=HandBoat.Still(b.Hull.Origin);b.Run(1000);
+                    Check(b.W.Fishing.NetTub==1 && !rig.Packing && b.Hand.Doing=="Waiting for a marker","the box waits for the net: "+b.Hand.Doing);
+                    if(back)
+                    {
+                        b.Hand.Order();b.Hand.Order();b.Until(()=>rig.Boxes==1,1500,"the box is closed without the order");
+                        return;
+                    }
+                    b.Hull=HandBoat.Still(there.Origin);b.Until(()=>rig.Stage==GillStage.Hauling,3000,"hooks it again");
+                }
+                for(int t=0;t<18000 && (fish.Count>0 || rig.Stage!=GillStage.Aboard);t++)
+                {
+                    V pull=rig.Pull/6400*Motor.Dt*20;    // As in SoloGill.
+                    b.Hull=new Frame(b.Hull.Origin+pull*Motor.Dt,b.Hull.Rotation,pull,V.Zero,b.Hull.Origin);b.Run();
+                }
+                Check(fish.Count==0 && rig.Stage==GillStage.Aboard,$"the haul ends, full {full}: {rig.Stage}, {fish.Count} fish left, "+b.Log.Tail);
+                Check(rig.Iced(0)==4 && rig.Iced(1)==(full || slip?0:4) && rig.Boxes==(full || slip?1:2),$"{rig.Iced(0)} cod and {rig.Iced(1)} pollock in {rig.Boxes} boxes, full {full}, slip {slip}");
+            }
+        }
+        // One player who sets and steers, with the hired deckhand at the rail.
+        static void SoloGill(){SoloGill(false,0,0);SoloGill(true,0,0);SoloGill(false,1,0,Hire.Greenhorn);SoloGill(false,3,1,Hire.OldHand);}
+        // carries: the player has a rod fish in their arms when the last fish of the net is iced.
+        // rods: rod fish in the tub when the haul begins. They have to be packed first. fewer: fish taken off the net, so that its last box is part-full. who: how skilled the deckhand is.
+        static void SoloGill(bool carries,int rods,int fewer,Hire who=Hire.Deckhand)
+        {
+            var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"),who);
+            var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>{rig.Step(b.Hull,b.Keys);rig.Stow(null,false);};
             V school=b.W.Grounds.Groups.First(g=>g.Species==StockKind.Cod).Center;
             b.Hull=HandBoat.Still(school-V.UnitZ*33);b.W.Crew[0].Board(GillFeet);b.Run();
             Check(rig.Request(1,GillAct.Throw,b.Hull),"the player throws the marker");b.W.Crew[0].Board(new V(0,0,1.5f));
             for(int t=0;t<3000 && rig.Stage!=GillStage.Fishing;t++){b.Hull=new Frame(b.Hull.Origin+V.UnitZ*.04f,b.Hull.Rotation,V.UnitZ*2,V.Zero,b.Hull.Origin);b.Run();}
             Check(rig.Stage==GillStage.Fishing,"set");b.Hull=HandBoat.Still(b.Hull.Origin);
             b.Run(12000);Check(rig.Stage==GillStage.Fishing && !b.Hand.Doing.Contains("net"),"it leaves the net alone until told, "+b.Hand.Doing);
-            Check(b.Hand.Next=="Haul the net","the order");b.Hand.Order();int from=b.Tick,caught=rig.All.Count;
+            Check(b.Hand.Next=="Haul the net","the order");
+            b.Until(()=>b.W.Fishing.Owned(Deckhand.Id)<0 && b.W.Fishing.Pending==0 && b.W.Fishing.Hold.Carrier==0,3000,"empty hands");
+            b.W.Fishing.Hold=new CatchHold{Clock=b.W.Fishing.Hold.Clock,Revision=b.W.Fishing.Hold.Revision+1};for(int i=0;i<rods;i++)b.W.Fishing.Hold.Land();
+            ((System.Collections.Generic.List<GillRig.Fish>)rig.All).RemoveRange(0,fewer);
+            b.W.IceOpen=false;b.Hand.Order(); // Shut, since it may have iced a rod fish while it waited.
+            int from=b.Tick,caught=rig.All.Count;
             for(int t=0;t<18000 && !(rig.Stage==GillStage.Aboard && rig.All.All(f=>f.At==Berth.Iced));t++)
             {
                 V pull=rig.Pull/6400*Motor.Dt*20;    // The boat follows the net. A stand-in for the drag of the hull.
                 b.Hull=new Frame(b.Hull.Origin+pull*Motor.Dt,b.Hull.Rotation,pull,V.Zero,b.Hull.Origin);b.Run();
             }
-            Console.WriteLine($"      {rig.Iced(0)} of {caught} cod iced by the deckhand, {(b.Tick-from)*Motor.Dt:F0} s after the order");
+            Console.WriteLine($"      {rig.Iced(0)} of {caught} cod iced by the {who}, {rods} rod fish in the tub first, {(b.Tick-from)*Motor.Dt:F0} s after the order");
             Check(caught>=5 && rig.Iced(0)==caught,"every fish iced: "+b.Log.Tail);
+            Check(b.W.Fishing.Hold.Slots==(rods>0?1:0),"the rod fish have their own box");
             Check(b.W.IceOpen,"the chest is open for the last fish");
             if(carries)b.W.Fishing.A=new Rod{Phase=RodPhase.Held,Owner=1,Fish=310,Revision=6};
             b.Run();Check(b.Hand.Next=="Haul the net" && rig.Stage==GillStage.Aboard,"and then it waits for the next order, also for a net set at once");
+            b.Until(()=>rig.All.Count==0,1500,"the last box is on its pad");Check(rig.Boxes==(caught+3)/4,"boxes "+rig.Boxes);
             b.Run(200);Check(b.W.IceOpen==carries,"it shuts the ice chest that it opened, but not before a rod fish");
         }
     }

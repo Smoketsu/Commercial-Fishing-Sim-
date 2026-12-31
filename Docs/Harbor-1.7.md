@@ -12,8 +12,8 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 | Stop | What opens |
 | --- | --- |
 | Buyer and crew desk | The whole desk: receipts, payroll, officers, chart and departure. |
-| Outfitter | Training, boots and coat, paid from your own wallet. |
-| Boat gear | The net and the line kit, paid by the company. **Look at the net** or **line kit** draws it on Tin Minnow's rail first. |
+| Outfitter | Training, boots, coat and reel, and later the [better ones](Upgrades.md), paid from your own wallet. |
+| Boat gear | The net, the line kit and [better parts for every boat](Upgrades.md), paid by the company. **Look at the net** or **line kit** draws it on Tin Minnow's rail first. |
 | Boats for sale | The Blue Heron and the Northbound, paid by the company. A captain who owns both picks the next one here. The Northbound is on offer only in a game built with her model. |
 
 - Until the crew owns a Blue Heron, one lies at the south end of the quay in commercial and test companies. Walk past the boats board, up the platform and over her stern. **E** at a ladder goes down to the hold and back up.
@@ -44,7 +44,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Mode.Ashore` | `Motor.cs` | On foot in port, on the quay or on the moored boat. Added last, so older numbers keep their meaning. |
-| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 570 for ordinary builds, 571 for commercial builds, 574 for test companies. Practice modes have no port and their own numbers. |
+| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 582 for ordinary builds, 583 for commercial builds, 586 for test companies. Practice modes have no port and their own numbers. |
 | `Sailor.Afoot` | `Motor.cs` | Walking, at sea or in port. Used for steps, arms and eye height. |
 | `Stop` | `Quayside.cs` | The places that open part of the desk. |
 | `Top`, `Landing` | `Quayside.cs` | Height of the quay and gangway planks above flat water, 0.702 and 0.75 m. |

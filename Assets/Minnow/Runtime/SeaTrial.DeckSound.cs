@@ -164,7 +164,7 @@ namespace Minnow
             var old=latest.Fishing.Hold;var h=n.Fishing.Hold;
             if(n.Ice!=latest.Ice)Spot("Latch",chest,.6f);
             if(h.Slots>old.Slots)Spot("Latch",Deck.Pad(h.Slots-1),.8f,Bus.Gear,"Box secured");
-            else if(h.Stage!=old.Stage && h.Stage!=Pack.Filling)
+            else if(h.Stage!=old.Stage && h.Stage is Pack.Iced or Pack.Closed)
                 Spot(h.Stage==Pack.Iced?"Ice":"Latch",chest,.66f,Bus.Gear,h.Stage==Pack.Iced?"Ice added":"Box sealed");
             bool landed=false;
             for(int i=0;i<6;i++)

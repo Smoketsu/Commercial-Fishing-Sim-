@@ -74,7 +74,7 @@ namespace Minnow
         }
 
         // Preserve tension timing and pitch with a single recorded tooth per pulse.
-        float LoadRatio(Rod r)=>r.Tension/(1+.05f*(SkillsOf(r.Owner)?.Bonus(Talent.LightTouch)??0));
+        float LoadRatio(Rod r)=>r.Tension/(1+.05f*(SkillsOf(r.Owner)?.LineRank??0));
         void PrepareReel()
         {
             if(!reelAudio)
@@ -280,8 +280,8 @@ namespace Minnow
                     $"Depth {trace.Depth:F2} m     Slack {trace.Slack:F2} m     Pull {trace.Pull:+0.00;-0.00;0}\n"+
                     $"Load {LoadRatio(trace):P0}    Payout {trace.Payout:F1} m    Pitch {pitch:F0}");
             }
-            if(h.Carrier==Me) return Fishery.AtPad(self.Pos,h.Slots) ?
-                "R  Latch the box here" : $"Carry to pad {h.Slots+1}     G  Put down";
+            if(h.Carrier==Me) return Fishery.AtPad(self.Pos,h.Pad) ?
+                "R  Latch the box here" : $"Carry to pad {h.Pad+1}     G  Put down";
             if(n<0)
             {
                 if(!CrewRules.Available(self,latest.Box.Owner,latest.Line.User) || CrewRules.Rescue(Focus(self))) return fallback;
@@ -302,14 +302,14 @@ namespace Minnow
                         "E  Open ice chest" : "Go to the ice chest on the left";
                     if(h.Stage==Pack.Closed) return "R  Pick up sealed box";
                     if(h.Stage==Pack.Iced) return "R  Seal the iced box";
-                    if(fish.Pending>0) return "Hold LMB  Catch     E  Close ice chest";
+                    if(fish.Pending>0 && !h.Netted) return "Hold LMB  Catch     E  Close ice chest";
                     return "R  Add ice to this batch";
                 }
                 n=Fishery.Nearest(self.Pos);
                 if(n<0) return string.IsNullOrEmpty(fallback) && CanReceive(self) ? "Hold LMB   Catch":fallback;
                 if(Rigging.Masked(Rigged,n))return fallback;
                 var nearby=fish.At(n);
-                if(nearby.Phase==RodPhase.Escaped && nearby.Owner==0) return "Fish escaped    R  Take rod again";
+                if(nearby.Phase==RodPhase.Escaped && nearby.Owner==0) return "The fish is back in the sea    R  Take rod again";
                 if(nearby.Phase==RodPhase.Held) return "Crew carrying this catch to the chest";
                 if(nearby.Handling) return "Move closer to the loose fish";
                 if(nearby.Challenger==Me) return "Wait for the angler to let go";
@@ -333,12 +333,14 @@ namespace Minnow
             switch(r.Phase)
             {
                 case RodPhase.Held:
+                    var kind=fish.Kind(r);
+                    if(!RodFish.Sells(kind))return MenuWords.Fish(kind)+"  Nobody buys it     R  Throw it back";
                     if(!Fishery.AtIce(self.Pos,latest.Cargo))
                     {
                         if(self.Gloves==0 && FishGrip.Strength(r)>.15f)return windRail==n?"Release LMB  Throw · Fish thrashing":"Hold LMB  Throw · Fish thrashing";
                         return windRail==n?"Release LMB  Throw     RMB  Cancel":"Hold LMB  Throw fish     G  Put down";
                     }
-                    return latest.Ice==0 ? "E  Open ice chest" : "R  Ice the fish    E  Close ice chest";
+                    return latest.Ice==0 ? "E  Open ice chest" : h.Netted ? "Pack the net fish first     G  Put down" : "R  Ice the fish    E  Close ice chest";
                 case RodPhase.Waiting:
                     if(r.Wary && r.Source>=0) return "Fish are spooked. Wait for a dip";
                     return "Wait for a full dip     X  Reel in";

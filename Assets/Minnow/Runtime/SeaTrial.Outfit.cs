@@ -50,22 +50,28 @@ namespace Minnow
             }
             // Gear from the player's own wallet.
             float y=TopBar+616;
-            var strip=new Rect(left+40,y,1520,96);
+            var strip=new Rect(left+40,y,1520,116);
             PaperLook.Sheet(strip,PaperLook.White);
-            PaperLook.Say(new Rect(strip.x+20,y,250,96),"Wallet "+Money(me.Wallet),36,PaperLook.Green);
-            void Buy(float at,Gear item,int price,string name,string effect)
+            PaperLook.Say(new Rect(strip.x+20,y,220,116),"Wallet "+Money(me.Wallet),36,PaperLook.Green);
+            // One place for each kind. at: its left edge. gear: what it sells now.
+            void Buy(float at,CrewGear gear)
             {
-                PaperLook.Say(new Rect(at,y+10,370,42),name,34,PaperLook.Ink);
-                PaperLook.Say(new Rect(at,y+50,370,32),effect,25,PaperLook.Ink);
-                var spot=new Rect(at+390,y+20,150,56);
-                if(t.Has(item))PaperLook.Stamp(spot.center,"YOURS",30,PaperLook.Crimson,-4);
-                else if(PaperLook.Button(spot,Money(price),34,PaperLook.Crimson,open && me.Wallet>=price))Send(PortAction.Buy,(int)item);
+                PaperLook.Say(new Rect(at,y+14,250,44),gear.Name,34,PaperLook.Ink);
+                PaperLook.Say(new Rect(at,y+72,405,32),gear.Effect,25,PaperLook.Ink);
+                var spot=new Rect(at+265,y+10,140,54);
+                if(t.Has(gear.Item))PaperLook.Stamp(spot.center,"YOURS",30,PaperLook.Crimson,-4);
+                else if(Apart(PaperLook.Button(spot,Money(gear.Price),34,PaperLook.Crimson,open && me.Wallet>=gear.Price)))Send(PortAction.Buy,(int)gear.Item);
             }
-            Buy(strip.x+310,Gear.Boots,50,"Grip boots","20% less shove in a severe squall");
-            Buy(strip.x+930,Gear.Coat,75,"Insulated coat","Back on deck 5 seconds sooner");
+            float place=strip.x+250;            // Left edge of the next kind.
+            foreach(var first in CrewGear.All)
+            {
+                if(first.After!=0)continue;     // It takes the place of the one before it, once that is bought.
+                Buy(place,t.Has(first.Item)?System.Array.Find(CrewGear.All,g=>g.After==first.Item):first);
+                place+=425;
+            }
             if(open)return;
-            PaperLook.Fill(new Rect(left+40,y+108,520,44),PaperLook.Note);
-            PaperLook.Say(new Rect(left+56,y+108,490,44),"Locked until the captain signs the wages",28,PaperLook.Ink);
+            PaperLook.Fill(new Rect(left+40,y+128,520,44),PaperLook.Note);
+            PaperLook.Say(new Rect(left+56,y+128,490,44),"Locked until the captain signs the wages",28,PaperLook.Ink);
         }
         // One skill. Pressing it learns it or adds a rank. Another skill of the same row takes its place at the same rank, for free.
         // row, col: which skill. set: sends a new rank and column for the row.

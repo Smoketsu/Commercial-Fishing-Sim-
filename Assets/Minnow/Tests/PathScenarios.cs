@@ -60,9 +60,10 @@ namespace Minnow
                     {
                         var rig=W.NetRig;
                         keys[0]=Script.Deckhand(Tick,W.Crew[0],0,rig.Drive,rig.Load,rig.Owner==1,rig.MarkerReady,
-                            HaulState.From(Kit,Tick,0),W.Cargo,W.IceOpen,out var order,out var act,out bool ice);
+                            HaulState.From(Kit,Tick,0),W.Fishing,W.Cargo,W.IceOpen,out var order,out var act,out var pack,out bool ice);
                         if(order!=null)W.NetRequest(1,order.Value,rig.Revision);
                         if(act!=HaulAct.None)Kit.Request(1,act);
+                        if(pack!=null)W.FishRequest(1,pack.Value,-1,W.Fishing.Hold.Revision,Hull);
                         if(ice)W.Act(0,ActionKey.OpenIce,Hull);
                     }
                     // Per kilogram: engine, drag, rudder, its distance from the middle, turning resistance and inertia.
@@ -80,7 +81,7 @@ namespace Minnow
                     heading+=yaw*Motor.Dt;
                     var next=Place(Hull.Origin+Hull.Velocity*Motor.Dt);
                     Hands?.Invoke(keys);
-                    W.Tick(keys,Hull,next,sea);Hull=next;Kit?.Step(next);
+                    W.Tick(keys,Hull,next,sea);Hull=next;Kit?.Step(next);Kit?.Stow(null,false);
                     Wheel=MathF.Max(Wheel,MathF.Abs(W.Rudder));
                 }
             }

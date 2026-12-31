@@ -14,7 +14,7 @@ namespace Minnow
         public static string Name(Installation item)=>item switch
         {
             Installation.Net=>"Ring net",Installation.LineKit=>"Longline",Installation.Heron=>"Blue Heron",
-            Installation.Northbound=>"Northbound",Installation.Rack=>"Longline rack",Installation.Icer=>"Ice machine",_=>item.ToString()
+            Installation.Northbound=>"Northbound",Installation.Rack=>"Longline rack",Installation.Icer=>"Ice machine",_=>Upgrade.Of(item)?.Name??item.ToString()
         };
         /// <summary>The same in a sentence, such as "a ring net".</summary>
         public static string One(Installation item)=>item is Installation.Heron or Installation.Northbound?"the "+Name(item):
@@ -34,16 +34,12 @@ namespace Minnow
             if(b.Trade.Offered(b,item))return null;
             int cleared=b.Period-(b.Stage==TripStage.Cleared?0:1); // Contracts finished so far.
             if(cleared<Commercial.Opens(item))return $"After contract {Commercial.Opens(item)}";
+            if(Upgrade.Of(item)?.Before is Upgrade first && !b.Trade.Owns(first.Item))return "Needs the "+first.Name.ToLowerInvariant();
             if(!Commercial.Allowed(item,cleared,b.Trade.Owns))return item is Installation.Net or Installation.LineKit or Installation.Gillnet?"Only fits Tin Minnow":"Needs the Blue Heron";
             if(b.Trade.Strands(b,item))return "Finish this contract first";
             return "After the next payday";
         }
-        public static string Fish(MarketFish fish)=>fish==MarketFish.KingCrab?"King crab":fish==MarketFish.JonahCrab?"Jonah crab":fish.ToString();
-        /// <summary>
-        /// What a box of rod fish is called on the pay sheet. The books count the fish in a box and not their kinds, and Gull Inlet
-        /// has two. place: where the day was fished.
-        /// </summary>
-        public static string RodFish(RegionId place)=>place==RegionId.GullInlet?"fish":Fish(Region.Of(place).Rod).ToLowerInvariant();
+        public static string Fish(MarketFish fish)=>System.Text.RegularExpressions.Regex.Replace(fish.ToString(),"(?<=[a-z])[A-Z]",m=>" "+m.Value.ToLowerInvariant()); // KingCrab: King crab.
         public static string Weather(TripWeather sky)=>sky switch
         {
             TripWeather.Fair=>"Fair weather",TripWeather.Rough=>"A strong squall every day",TripWeather.Freezing=>"Freezing spray",_=>"Changing weather"

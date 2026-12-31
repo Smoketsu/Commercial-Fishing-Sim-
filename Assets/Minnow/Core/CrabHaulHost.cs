@@ -20,6 +20,7 @@ namespace Minnow.Pots
         readonly CrabSet cycle;
         int transfer=-1;
         readonly Pickup pickup = new Pickup();
+        public double Haul{set=>pickup.haul=value;} // What the winch's speed is multiplied by, see Refit.
         Landing landing;
         bool braked, lowering;
         int brakeTick=-1, lowerTick=-1;

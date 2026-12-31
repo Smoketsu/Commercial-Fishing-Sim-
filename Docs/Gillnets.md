@@ -18,7 +18,8 @@ A wall of thin mesh that stands on the bottom and fishes by itself. The crew set
 | Come back beside either marker, slower than 3 knots, and hook it | At the hauler | E |
 | Haul. The net pulls the boat along itself, so nobody has to steer in calm water | At the hauler | Hold the left mouse button |
 | Pull the fish out of the mesh. Each takes two to four pulls | At the fish pen | E |
-| Take up to four from the pen, open the ice chest and ice them | Pen, then chest | R, then E |
+| Take up to four from the pen, open the ice chest and put them in the tub | Pen, then chest | R, then E |
+| Pack each box as with the rods: add ice, seal it, pick it up, latch it. One kind of fish in a box | Ice chest, then the marked pad | R, four times |
 | Let the marker go again, before any net is in | At the hauler | X |
 | Throw fish back that no box has room for | Open ice chest | X |
 
@@ -125,11 +126,12 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `ids` | six players | Who had each crew slot at the last tick. A new player there inherits nothing |
 | `PenFull` | switch | Fish in the pen and in arms fill its eight places |
 | `Beside`, `Hookable` | 0, 1 or -1 | The marker in reach, and the same when the boat is also slow enough |
-| `Boxes`, `Iced(kind)`, `Room(kind)` | counts | Closed boxes, fish iced this trip, and how many more fit |
+| `Boxes`, `Iced(kind)`, `Room(kind)` | counts | Latched boxes, fish iced this trip, and how many more fit |
+| `Space(kind)`, `Tub`, `Packing` | counts, switch | Of those, the fish that fit in the tub now, the net fish in it, and whether that box has its ice. See [the ice chest](TinMinnow-Net.md#the-ice-chest) |
 | `SwitchedOff` | false | Practice switch for the hauler's power (Delete) |
 | `Fish` | class | One caught fish: `Group` and `Sample` say which, `Lot` is its stock claim, `Kind`, `At` and `Seat` where it is, `Arc` its place in the net, `Tugs` and `Tugged` the pulls, `Head` only a head is left, `Air` and `Ice` the times for freshness |
 
-`Core/GillGuide.cs`: `GillState` is the message to every screen, with the same names as above. `Nodes` are the weights, `Caught` the fish, `InNet` and `Heads` count them, `Held` those in someone's arms, `MostSent` = 80 fish and `MostBytes` = 906 are its limits. `GillGuide.Find` gives the prompt and what E, R, G and X do. `Step` gives the tip and `Inside` the count. `Holds` is true where E would move the ballast beside a net that runs out: there E does nothing and `RunsOut` is the prompt, in place of `Watch.Shifting`. A loose fish, the hatch, the ice chest and a crewmate keep their keys. `NetFull` counts whole fish and heads, `Hangs` says whether something waits over the pen and whether it is only a head, `PenFull` is as above, and `TooFast` means that a marker is in reach but the boat is too fast. `GillAct.Drop` puts fish back in the pen and `GillAct.Toss` throws them away.
+`Core/GillGuide.cs`: `GillState` is the message to every screen, with the same names as above. `Nodes` are the weights, `Caught` the fish, `InNet` and `Heads` count them, `Held` those in someone's arms, `MostSent` = 80 fish and `MostBytes` = 910 are its limits. `GillGuide.Find` gives the prompt and what E, R, G and X do. `Step` gives the tip and `Inside` the count. `Holds` is true where E would move the ballast beside a net that runs out: there E does nothing and `RunsOut` is the prompt, in place of `Watch.Shifting`. A loose fish, the hatch, the ice chest and a crewmate keep their keys. `NetFull` counts whole fish and heads, `Hangs` says whether something waits over the pen and whether it is only a head, `PenFull` is as above, and `TooFast` means that a marker is in reach but the boat is too fast. `GillAct.Drop` puts fish back in the pen and `GillAct.Toss` throws them away.
 
 `Runtime/SeaTrial.Gill.cs`:
 
@@ -138,7 +140,7 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `NewFish` | 4 s | How long a fresh catch stays marked |
 | `OnCod`, `OnPollock` | 30, 60 m | Distance from the middle of a ground at which the tip says to set the net |
 | `gill`, `gillSeen`, `gillView` | | The host's rules, the last message, and the picture |
-| `gillPractice`, `GillPracticeProtocol` = 581 | | The practice and its network version |
+| `gillPractice`, `GillPracticeProtocol` = 593 | | The practice and its network version |
 | `gillChanged`, `sentGill` | | Something has to be sent at once, and the last stage sent |
 | `fresh`, `freshUntil` | | The number after the +, and until when it shows |
 | `heard...` | | What this screen has already made a sound for |
@@ -149,7 +151,7 @@ The rods fill the time while the net lies. For pollock they are needed.
 
 `Core/WellPile.cs`: `new WellPile(true)` is the pen. `Wide` 0.33 and `Long` 0.53 m are its inside half sizes, and `Half(kind)` is half the thickness of each fish.
 
-Elsewhere: `Installation.Gillnet` and `RailKit.Gill` are new at the end of their lists. `Commercial.Kits` lists the owned kits for the left rail in the order they were bought, and the desk offers all of them. `Protocol` is 570, commercial 571 and test companies 574, because offers and shop changed.
+Elsewhere: `Installation.Gillnet` and `RailKit.Gill` are new at the end of their lists. `Commercial.Kits` lists the owned kits for the left rail in the order they were bought, and the desk offers all of them. `Protocol` is 582, commercial 583 and test companies 586, because offers and shop changed.
 
 ## Known limits
 
@@ -177,7 +179,7 @@ dotnet run -c Release --project Tools/Checks -- only SoloGill
 - `GillWords`: every prompt names a key that works, and every message survives the trip.
 - `GillPurchase`: shop, choice of kit, save and sale.
 - `GillPen`: fish fall into the pen and stay in it.
-- `SoloGill`: the deckhand hauls it, ices everything and shuts the ice chest.
+- `SoloGill`: the deckhand hauls it, ices everything, packs every box and shuts the ice chest. Also with one or three rod fish (`rods`) already in the tub, and with one fish less (`fewer`), so that the last box is part-full.
 - `PlayTests/GillSmoke.cs` hosts the practice in Unity, sets and hooks the net, and checks the fish that are drawn. It has not run yet.
 
 In Unity, still to look at: the marker's dip and splash from the wheel, the net between roller and water, fish in it under water, fish turned the right way in the pen, and how the boat follows the net.

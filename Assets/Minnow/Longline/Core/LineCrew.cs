@@ -13,7 +13,8 @@ namespace Minnow.Longline
         public static readonly V Rail=new V(-1.2f,0,-2.5f),TubA=new V(-1.25f,0,-3.4f),
             TubB=new V(-1.25f,0,-3.8f),Chest=new V(-.8f,0,-.35f);
         public float Soak=45; // Seconds to leave the line down before going back for it.
-        int wait;   // Ticks before the next action, about the pace of a careful player.
+        public int Pause=12; // Ticks between two actions, about the pace of a careful player.
+        int wait;   // Ticks before the next action.
         bool away;  // Helm: opening the range because the marker is inside the turning circle.
 
         // Next movement keys for the deckhand, and the action to send. act is None while walking or waiting.
@@ -49,7 +50,7 @@ namespace Minnow.Longline
             openIce=spot==KitSpot.Chest && !ice;
             act=KitGuide.Next(s,seat,spot,slot,ice,full);
             if(s.Stage==Stage.Soak && s.SoakTime<Soak)act=Act.None;
-            if(openIce || act!=Act.None)wait=12;
+            if(openIce || act!=Act.None)wait=Pause;
             return cmd;
         }
 

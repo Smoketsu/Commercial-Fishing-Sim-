@@ -35,6 +35,17 @@ namespace Minnow
             "AAAAAAAAAAAAAAAAJEkCAAAAAAAAAAIAAAAAAQAAAAJkAAAAMgAAAAYQJwAAECcAABAnAAAQJwAAECcAABAnAAACAAAAAAAAAAAAAAEAAADOXAAAtgMAAAAAAAAAAAAAAA"+
             "AAAAAAAAAAAAAAJEkCAAAAAAAAAAIAAAAAAQAAAAJkAAAAMgAAAAYQJwAAECcAABAnAAAQJwAAECcAABAnAAACAAAAAAAAAAAAAKFYGdafKki8+NuEZgUE5tvvD9hBfTno"+
             "Q5gaNH5ju69n";
+        // Two more, written by commit beed9c96 before price went by size. Day one is sold and not paid out: a box of four fresh mackerel, one with a
+        // fresh, a cooling and a spoiled one, and a spoiled one in the tub. The rod fish lost $30 of $200.
+        const string WarmSave= // Ordinary company.
+            "Q0ZZNAEDAgAAAAYAAABIAwAAAAAAAP////8CAQAAAAIAAwAEBQYHCAkKCwdTa2lwcGVyAAAAAAAAAAABAAAAAAEAAAAAAQAAAAABAAACAAAAAgADAAQFBgcICQoLBE1hdGUAAAAAAAAA"+
+            "AAEAAAAAAQAAAAABAAAAAAEAAAEBAAAAAQAAAMgAAAD/////MHUAAAEAAADiBAAAAAAAABwAAAAAAAAAAAACAAAAAAEAAAAAAhAnAAB2FgAAAgAAAAAAAAAAYYAOo0jf7UzYSGKInrKj"+
+            "aoyhFixDVHBI5ANnOa7beGE=";
+        const string WarmTestSave= // Test company with the longline, and a spoiled gutted cod and a fresh whole one besides.
+            "Q0ZZVQEDAwAAAAgAAABIAwAAAAAAAP////8CAQAAAAIAAwAEBQYHCAkKCwdTa2lwcGVyAAAAAAAAAAABAAAAAAEAAAAAAQAAAAABAAACAAAAAgADAAQFBgcICQoLBE1hdGUAAAAAAAAA"+
+            "AAEAAAAAAQAAAAABAAAAAAEAAHY809kQRbFCn1x2li6iw9G9+kgrOogvRJByLs1PwXwCAQABA0gDAAAAAAEAAAABAAAABAAAAADIAAAAAQEAAAABAAAAyAAAAP////8wdQAAAQAAAOIE"+
+            "AAAAAAAAHAAAAAAAAAAAAAIAAAAAAQAAAAACECcAAHYWAAACAAAAAAAAAAACAAEAAAAAAAAAAAUAAAAABAAAAADeDQAABQEwdQAAAQABAAAAAAAAAAEFAAAAAQQwdQAA3g0AAAUBMHUA"+
+            "AAAAlFPystqNJdRTc0JIwz5jwRgZV7An0EQIBhBKeLljEos=";
         static readonly Guid OldHost=new Guid(1,2,3,4,5,6,7,8,9,10,11),OldMate=new Guid(2,2,3,4,5,6,7,8,9,10,11);
 
         // Opens a save with both players aboard. seed: for the days still to come.
@@ -101,6 +112,28 @@ namespace Minnow
                 Put(TestSave);
                 p=Open(path);
                 Check(p.Book.Testing && p.Book.Period==2 && p.Book.Cash==1400 && p.TestMoney(10,0) && Open(path).Book.Cash==1410,"test save");
+
+                // The books of a day sold before price went by size stay as they were, also once this version has written them.
+                foreach(var (save,gross,fresh,warm) in new[]{(WarmSave,171,20000,3000),(WarmTestSave,236,29000,5500)})
+                {
+                    Put(save);string mark=File.ReadAllText(path)[..4];p=Open(path);
+                    for(int pass=0;pass<2;pass++)
+                    {
+                        var d=p.Book.Last;
+                        Check((d.Gross,d.FreshCents,d.GradeLossCents,p.Book.Cash)==(gross,fresh,warm,200+gross),$"{mark} {pass}: ${d.Gross}, {d.FreshCents} fresh, {d.GradeLossCents} lost");
+                        Check(d.Items.All(f=>f.Size<0),"no sizes");
+                        if(pass==0){Check(p.Pay(1,p.Book.Revision,new[]{0,0}),"wages "+p.Error);p=Open(path);}
+                    }
+                    string now=File.ReadAllText(path)[..4];
+                    Check(new[]{"CFYC","CFY9","CFYX"}.Contains(now) && now!=mark,"an older build refuses "+now);
+                    // Marks of two test versions that kept only the deckhand or only the sizes. Nobody outside had them, so they are refused, never guessed at.
+                    foreach(string odd in new[]{"CFYA","CFY7","CFYV","CFYB","CFY8","CFYW"})
+                    {
+                        var report=PortCodec.Report(p.Book);            // The books as a guest gets them, with their mark in the first four bytes.
+                        System.Text.Encoding.ASCII.GetBytes(odd).CopyTo(report,0);
+                        Check(Throws<Exception>(()=>PortCodec.ReadReport(report)),"refuses "+odd);
+                    }
+                }
 
                 // An ordinary company may not be replaced by a different one, even at the right step.
                 Put(ClearedSave);

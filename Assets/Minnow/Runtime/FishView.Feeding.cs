@@ -63,7 +63,8 @@ namespace Minnow
                 root.position=sea;
                 float distance=(observer-sea).sqrMagnitude;
                 var kind=Banks.Kind(centre);
-                int look=kind==SalmonRun.Kind?Salmon:kind==Heron.PoleRig.Skipjack?Skipjack:Look(kind==StockKind.Pollock); // What this school is.
+                int look=kind==SalmonRun.Kind?Salmon:kind==Heron.PoleRig.Skipjack?Skipjack:Look(kind==StockKind.Pollock?MarketFish.Pollock:MarketFish.Mackerel); // What this school is.
+                float depth=Soundings.Depth(centre);  // Of the water under it, metres. It decides which other kinds swim along.
                 int visible=distance>65*65 ? 0 : distance>36*36 ? FeedingMotion.Leaders:shoal.Count(i);
                 visible=Mathf.RoundToInt(visible*(1-netted));
                 for(int j=0;j<group.members.Length;j++)
@@ -71,7 +72,13 @@ namespace Minnow
                     var member=group.members[j];
                     member.body.gameObject.SetActive(j<visible);
                     if(j>=visible) continue;
-                    Wear(light,member.body,member.rear,member.fin,ref member.look,look);
+                    int own=look;                        // What this one is. The leaders at the top are always of the school.
+                    if(look<Salmon && j>=FeedingMotion.Leaders)
+                    {
+                        var stray=RodFish.Kind(Region.Now.Id,RodFish.Sort(Region.Now.Id,state.TripSeed,100000+i*FeedingMotion.Members+j,look>0,depth));
+                        if(RodFish.Mingles(stray))own=Look(stray);
+                    }
+                    Wear(light,member.body,member.rear,member.fin,ref member.look,own);
                     var fish=FeedingMotion.Member(schoolTime,i,j,shoal);
                     Vector3 point=fish.Mouth.U();
                     // Most fish stay submerged. Only the three leaders need a local

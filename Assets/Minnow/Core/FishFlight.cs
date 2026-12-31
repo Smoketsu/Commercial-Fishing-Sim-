@@ -54,7 +54,8 @@ namespace Minnow
             h.Offer(t,kind==FishImpact.Lid ? V.Transform(n,orientation):n,kind);
         }
         static Q Hinge(byte step)=>Q.CreateFromAxisAngle(V.UnitZ,step*(IceStation.OpenAngle*PI/180/IceAccess.Travel));
-        void Surfaces(ref Hit h,V a,V b,bool flight)
+        // flight: a thrown fish. sells: the ice chest takes it.
+        void Surfaces(ref Hit h,V a,V b,bool flight,bool sells=true)
         {
             var skin=new V(Skin);
             foreach(var block in Deck.Blocks)
@@ -82,7 +83,7 @@ namespace Minnow
             if(body.T<=1)
             {
                 V p=V.Lerp(a,b,body.T)-c;
-                bool score=flight && body.Normal.Y>.99f && b.Y<a.Y && a.Y>=IceStation.Rim &&
+                bool score=flight && sells && body.Normal.Y>.99f && b.Y<a.Y && a.Y>=IceStation.Rim &&
                     Abs(p.X)<=IceAccess.ClearX-Skin && Abs(p.Z)<=IceAccess.ClearZ-Skin &&
                     IceOpen && previousLid>=19 && Fishing.Hold.Room && Fishing.Hold.Carrier==0;
                 h.Offer(body.T,body.Normal,score ? FishImpact.Ice:FishImpact.Rim);
@@ -169,7 +170,7 @@ namespace Minnow
             v.Y-=9.81f*Motor.Dt;
             V next=r.Point+v*Motor.Dt,b=hull.Local(next);
             var hit=new Hit{T=2};
-            Surfaces(ref hit,a,b,true);
+            Surfaces(ref hit,a,b,true,RodFish.Sells(Fishing.Kind(r)));
             if(a.Y>=Skin && b.Y<Skin)
             {
                 float t=(a.Y-Skin)/(a.Y-b.Y);
@@ -187,8 +188,7 @@ namespace Minnow
             Fishing.Sound(n,hit.Kind);
             if(hit.Kind==FishImpact.Sea)
             {
-                Miss(n,r.Source);
-                Fishing.Hold.Escaped++;
+                Lose(n,r);
                 r.Clear(RodPhase.Escaped);
                 return;
             }

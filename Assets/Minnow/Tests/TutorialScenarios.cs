@@ -221,7 +221,7 @@ namespace Minnow
         // The run through the school is blocked by land from here. She waits for the player to steer clear, and the tutorial still ends.
         static void TutorialTowByLand()
         {
-            V at=default;bool found=false;            // The closest such place she floats in.
+            V at=default;bool found=false;            // The closest such place with 15 m of water round her, so that she does not drift aground.
             OnHeron(()=>
             {
                 var w=new HeronTrip(1).W;var plan=Tutorial.Tow(w,false);
@@ -229,7 +229,7 @@ namespace Minnow
                 for(int far=60;far<900 && !found;far+=20)for(int a=0;a<360 && !found;a+=15)
                 {
                     at=pen+Soundings.Unit(a)*far;
-                    found=Autopilot.Clear(at,at,w.Bottom) && !Autopilot.Clear(at,pen-Soundings.Unit(a)*75,w.Bottom);
+                    found=Autopilot.Clear(at,at,w.Bottom,15) && !Autopilot.Clear(at,pen-Soundings.Unit(a)*75,w.Bottom);
                 }
             });
             Check(found,"no place with land in the way");Towed(false,at);

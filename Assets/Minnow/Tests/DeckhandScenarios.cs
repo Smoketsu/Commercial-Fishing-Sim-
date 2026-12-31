@@ -31,10 +31,11 @@ namespace Minnow
             public int Tick;
             public Action After;                                 // Steps the fitted gear after every tick when set.
             // seed: chooses where the schools are. fit: fits gear before the grounds open.
-            public HandBoat(int seed=83,Action<Watch> fit=null)
+            // who: how skilled the deckhand is.
+            public HandBoat(int seed=83,Action<Watch> fit=null,Hire who=Hire.Deckhand)
             {
                 W.Join(1);W.Join(Deckhand.Id);fit?.Invoke(W);W.StartTrip(seed);W.EnableGrounds(seed);
-                Hand=new Deckhand(W,W.Find(Deckhand.Id));Hull=Still(Harbor.Berth);
+                Hand=new Deckhand(W,W.Find(Deckhand.Id),who);Hull=Still(Harbor.Berth);
             }
             // A level boat at rest. at: world metres.
             public static Frame Still(V at)
@@ -52,24 +53,94 @@ namespace Minnow
             public void Until(Func<bool> done,int limit,string what){for(int i=0;i<limit && !done();i++)Run();Check(done(),what+": "+Log.Tail);}
         }
 
-        // Rods: the captain moves her beside a feeding school whenever the last one is fished out.
+        // Rods: the captain moves her beside a feeding school whenever the last one is fished out. A better deckhand fills the boat sooner, and none loses a fish.
         static void SoloRods()
         {
-            var b=new HandBoat();
-            for(int t=0;t<54000 && !(b.W.Fishing.Hold.Full && b.W.Fishing.Hold.Carrier==0);t++)
+            int before=int.MaxValue;                 // Ticks the one before needed.
+            foreach(var one in Deckhand.ForHire)
             {
-                if(t%50==0 && b.W.Fishing.Owned(Deckhand.Id)<0)
+                var b=new HandBoat(83,null,one.Who);
+                for(int t=0;t<54000 && !(b.W.Fishing.Hold.Full && b.W.Fishing.Hold.Carrier==0);t++)
                 {
-                    var school=b.W.Grounds.Groups.Where(g=>g.Species==StockKind.Mackerel).OrderByDescending(g=>g.Feeding).First();
-                    var to=school.Center-Fishery.Flat(Deck.Socket(3)+V.UnitX*11);
-                    if(Inlet.Range(b.Hull.Origin,to)>6 && b.Log.For(b.Tick)>50)b.Hull=HandBoat.Still(to);
+                    if(t%50==0 && b.W.Fishing.Owned(Deckhand.Id)<0)
+                    {
+                        var school=b.W.Grounds.Groups.Where(g=>g.Species==StockKind.Mackerel).OrderByDescending(g=>g.Feeding).First();
+                        var to=school.Center-Fishery.Flat(Deck.Socket(3)+V.UnitX*11);
+                        if(Inlet.Range(b.Hull.Origin,to)>6 && b.Log.For(b.Tick)>50)b.Hull=HandBoat.Still(to);
+                    }
+                    b.Run();
                 }
-                b.Run();
+                int cents=Harbor.Secured(b.W.Fishing.Hold)+Harbor.Price(b.W.Fishing.Hold.CurrentCents,false);
+                Console.WriteLine($"      {one.Name}: ${cents} in {b.Tick/3000f:F1} min, {b.W.Fishing.Hold.Total} fish");
+                Check(b.W.Fishing.Hold.Full && b.W.Fishing.Hold.Carrier==0 && cents>=525,$"{one.Name} fills every box, {b.W.Fishing.Hold.Total} fish, ${cents}: "+b.Log.Tail);
+                Check(b.W.Fishing.Hold.Escaped==0,$"{one.Name} lets {b.W.Fishing.Hold.Escaped} fish slip off the deck");
+                Check(b.Tick<before,$"{one.Name} is no faster than the one before");before=b.Tick;
             }
-            int cents=Harbor.Secured(b.W.Fishing.Hold)+Harbor.Price(b.W.Fishing.Hold.CurrentCents,false);
-            Console.WriteLine($"      ${cents} in {b.Tick/3000f:F1} min, {b.W.Fishing.Hold.Total} fish");
-            Check(cents>=525,$"alone it fills the most a day asks, ${cents}: "+b.Log.Tail);
         }
+        // The player's fish swings aboard at the first rod while another flaps out of reach. The deckhand goes for the loose one, which could slip out at the stern.
+        static void SoloLooseFirst()
+        {
+            var b=new HandBoat();b.Run();int slot=b.W.Find(Deckhand.Id);
+            b.W.Crew[slot].Board(new V(.9f,0,0));
+            b.W.Fishing.A=new Rod{Phase=RodPhase.Swing,Fish=310,Revision=6,Point=Deck.Socket(0)-V.UnitX*.66f+V.UnitY*.49f};
+            b.W.Fishing.F=new Rod{Phase=RodPhase.Loose,Fish=311,Revision=6,Point=new V(.9f,.1f,-2.2f)};
+            float Off()=>Footpath.Range(b.W.Crew[slot].Pos,b.W.Fishing.F.Point); // Metres to the loose fish.
+            float far=Off();b.Run(10);
+            Check(b.W.Fishing.A.Phase==RodPhase.Swing && far>1.5f && Off()<far-.4f,$"goes for the loose fish, {far:F2} to {Off():F2} m");
+            b.Until(()=>b.W.Fishing.F.Phase==RodPhase.Held,200,"picks it up");
+        }
+        // What a hired deckhand costs: a share of the sale, taken before wages, and nothing for a day that sold nothing or was sailed by a crew.
+        static void SoloShare()
+        {
+            var full=default(Fishery);               // Six boxes of fresh mackerel, $600.
+            for(int box=0;box<6;box++)
+            {
+                for(int i=0;i<4;i++)full.Hold.Land();
+                full.Hold.FrozenCents=full.Hold.CurrentCents;full.Hold.Latch();
+            }
+            void Sell(Payday p){ReturnToBuyer(p);Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),full),"sale");}
+            foreach(var one in Deckhand.ForHire)
+            {
+                var p=Staff(1);
+                Check(!p.Depart(1,p.Book.Revision,0,(Hire)9) && p.Depart(1,p.Book.Revision,0,one.Who) && p.Book.Last.Hand==one.Who,"hires "+one.Name);
+                Sell(p);int share=600*one.Share/100;
+                Check(p.Book.Last.HandPay==share && p.Book.Cash==800-share && p.Book.Banked==600,$"{one.Name} takes ${share}, the target counts the whole sale");
+                Check(!p.Pay(1,p.Book.Revision,new[]{801-share}) && p.Pay(1,p.Book.Revision,new[]{800-share}) && p.Book.Cash==0,"wages come from what is left");
+                var sent=PortCodec.ReadReport(PortCodec.Report(p.Book));
+                Check(sent.Last.Hand==one.Who && sent.Cash==0,"a report says who was hired");
+                // With no money at all the player can still sail with anybody, and a wreck costs no share.
+                Check(p.Depart(1,p.Book.Revision,0,Hire.OldHand) && p.Tick(default,Loss.Flood) && p.Book.Last.HandPay==0 && p.Book.Cash==0,"nothing sold, nothing owed");
+            }
+            var crew=Staff(2);
+            Check(crew.Depart(1,crew.Book.Revision,0,Hire.OldHand) && crew.Book.Last.Hand==Hire.None,"no deckhand for a crew");
+            Sell(crew);Check(crew.Book.Cash==800,"a crew pays no share");
+            // A day with friends does not make the player pick again, in the same contract or a later one.
+            foreach(var past in new[]{new Company(),Company.Trial()})
+            {
+                Check(past.LastHire==Hire.None,"nobody hired yet");
+                (past.Trade?.history??past.Days).Add(new Receipt{Hand=Hire.OldHand});past.Days.Add(new Receipt());
+                Check(past.LastHire==Hire.OldHand,"remembers the old hand");
+            }
+            // Saves of one player from before deckhands were paid: after day one, and after contract one.
+            string folder=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N")),save=Path.Combine(folder,"company");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                foreach(var (text,cash) in new[]{(oldDay,775),(oldContract,1925)})
+                {
+                    File.Delete(save);File.WriteAllBytes(save,Convert.FromBase64String(text));
+                    var p=new Payday(PortCodec.Load(save),b=>PortCodec.Save(save,b),5);
+                    Check(p.Book.Cash==cash && p.Book.Days.All(d=>d.Hand==Hire.None && d.HandPay==0),"old days stay free");
+                    Check(p.Join(p.Book.Members[0].Profile,"Mate 1",1)==0 && p.Depart(1,p.Book.Revision,0,Hire.Greenhorn),"sails on "+p.Error);
+                    Sell(p);var again=PortCodec.Load(save);
+                    Check(again.Last.Hand==Hire.Greenhorn && again.Cash==cash+540,"the new day is paid for, and saved");
+                }
+            }
+            finally{Directory.Delete(folder,true);}
+        }
+        // Written by the game at commit beed9c96.
+        const string oldDay="Q0ZZNAEEAwAAAAYAAABIAwAAAAAAAP////8B3wYD2OCMikeiT3ihx0JVJgZNYXRlIDEZAAAAAAAAAAEAAAAAAQAAAAABAAAAAAEAAAEBAAAAewAAAMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACRJAgAAAAAAAAABAAAAAAEZAAAABhAnAAAQJwAAECcAABAnAAAQJwAAECcAAAEAAAAA4Xskke1U68zTj+Nk4snUQnyg8L27+ec7q7r5K8pzVdc=",
+            oldContract="Q0ZZNgEFCQAAABAAAABIAwAAAAAAAP////8B3wYD2OCMikeiT3ihx0JVJgZNYXRlIDFLAAAAAAAAAAEAAAAAAQAAAAABAAAAAAEAAOfN5CCgYYupwhtjemhurKb58IEbOPVpTbS+18hck9j0AQABA0gDAAAAAAADAQAAAHsAAADIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkSQIAAAAAAAAAAQAAAAABGQAAAAYQJwAAECcAABAnAAAQJwAAECcAABAnAAABAAAAAAAAAgAAAGofAAAHAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkSQIAAAAAAAAAAQAAAAABGQAAAAYQJwAAECcAABAnAAAQJwAAECcAABAnAAABAAAAAAAAAwAAAFk+AABGBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkSQIAAAAAAAAAAQAAAAABGQAAAAYQJwAAECcAABAnAAAQJwAAECcAABAnAAABAAAAAAAAtAS0T7GhCgIrcMEs52tIUm/CGL0Z1Ox+SubajqNPVbU=";
         // Squid: alone on deck it makes most of a day. The captain, who has nothing to steer here, takes the lamps.
         static void SoloSquid()
         {
@@ -97,6 +168,29 @@ namespace Minnow
             Console.WriteLine($"      {rig.Boxes} tuna iced in {b.Tick/3000f:F1} min");
             Check(rig.Boxes>=1,"no tuna iced: "+b.Log.Tail);
         }
+        // An old hand comes at either rail from every distance and still reaches the spot beside the tuna. A running step from 1.81 m would end past the rail, which refuses it.
+        static void SoloTunaRail()
+        {
+            var sides=new HashSet<int>();            // Rails a tuna came alongside at, -1 and 1.
+            for(int seed=83;sides.Count<2 && seed<95;seed++)
+            {
+                var b=new HandBoat(seed,w=>Check(w.FitTuna(true),"gear fits"),Hire.OldHand);int slot=b.W.Find(Deckhand.Id);
+                var rig=new TunaRig(b.W);b.Hand.Tuna=rig;b.After=()=>rig.Step(b.Hull,b.Keys,sea);
+                b.Hull=HandBoat.Still(b.W.Grounds.Groups.First(g=>g.Species==TunaGround.Kind).Center+new V(8,0,0));
+                for(int t=0;t<45000 && rig.Hooked?.Stage!=TunaStage.Dart;t++)b.Run();
+                if(rig.Hooked==null)continue;
+                V spot=TunaRig.Held(rig.Hooked.Rod);int side=MathF.Sign(spot.X); // spot: where the fish is held. side: its rail.
+                if(!sides.Add(side))continue;
+                for(int n=0;n<40;n++)                // Boarded again before it can do the job, so the fish stays as it is.
+                {
+                    float from=1.7f+n*.005f;b.W.Crew[slot].Board(new V(side*from,0,spot.Z));
+                    float Off()=>MathF.Abs(b.W.Crew[slot].Pos.X-side*1.88f);
+                    int ticks=0;while(Off()>.06f && ticks<20){b.Run();ticks++;}
+                    Check(Off()<=.06f,$"stuck at {b.W.Crew[slot].Pos.X:F3} m, from {side*from:F3}: "+b.Log.Tail);
+                }
+            }
+            Check(sides.Count==2,"a tuna at each rail");
+        }
         // The same with a captain who follows the fish and tows it slowly to bleed: it is on ice before it loses a grade.
         static void SoloTunaChase()
         {
@@ -123,9 +217,11 @@ namespace Minnow
             Check(rig.Hooked==null && rig.Lost==0 && b.Tick-bite<TunaRig.Grade,"iced in time: "+b.Log.Tail);
         }
         // Net: the captain sails the ring, the deckhand works the winch and ices every fish. It then stands by.
-        static void SoloNet()
+        static void SoloNet(){SoloNet(0);SoloNet(2);}
+        // rods: rod fish in the tub before the set. They have to be packed first.
+        static void SoloNet(int rods)
         {
-            var w=new Watch();w.Join(1);w.Join(Deckhand.Id);Check(w.FitNet(true,true),"net fits");w.EnableGrounds(83);
+            var w=new Watch();w.Join(1);w.Join(Deckhand.Id);Check(w.FitNet(true,true),"net fits");w.EnableGrounds(83);for(int i=0;i<rods;i++)w.Fishing.Hold.Land();
             var school=w.Grounds.Groups.First(g=>g.Species==StockKind.Herring);
             var hull=HandBoat.Still(school.Center+new V(19,0,0));var kit=new NetHaul(w);var hand=new Deckhand(w,1){Net=kit};var log=new HandLog();
             w.Crew[0].Board(Deck.Pilot);w.Act(0,ActionKey.Use,hull);
@@ -138,10 +234,10 @@ namespace Minnow
                 speed+=(w.Throttle*13900/6400+Hydro.Drag(speed))*Motor.Dt;float rate=w.Rudder*speed/14.3f;heading+=rate*Motor.Dt;
                 var turn=System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitY,heading);var v=V.Transform(V.UnitZ*speed,turn);
                 var next=new Frame(hull.Origin+v*Motor.Dt,turn,v,V.UnitY*rate,hull.Origin);
-                w.Tick(keys,hull,next,sea);hull=next;kit.Step(next);
+                w.Tick(keys,hull,next,sea);hull=next;kit.Step(next);kit.Stow(null,false); // As the host does every tick.
             }
-            Console.WriteLine($"      {kit.Herring} herring iced in {tick/3000f:F1} min");
-            Check(!hand.Working && kit.Herring>=12,$"one set, {kit.Herring} iced: "+log.Tail);
+            Console.WriteLine($"      {kit.Herring} herring iced, {rods} rod fish in the tub first, in {tick/3000f:F1} min");
+            Check(!hand.Working && kit.Herring>=12 && kit.Boxes>=3 && kit.Tub==0 && w.Fishing.Hold.Slots==(rods>0?1:0),$"one set, {kit.Herring} iced, {kit.Boxes} boxes on their pads: "+log.Tail);
             int quiet=w.NetRig.Count;for(int n=0;n<500;n++){keys[1]=hand.Step(++tick,hull);w.Tick(keys,hull,hull,sea);kit.Step(hull);}
             Check(w.NetRig.Count==quiet && w.NetRig.Owner==0 && hand.Doing=="Standing by","it does not shoot the net again unasked");
         }
@@ -156,13 +252,123 @@ namespace Minnow
                 Check(caught>4,"more than one box of fish, "+caught);
                 if(mixed)for(int i=0;i<caught;i+=2)b.Kit.All[i].Kind=NetHaul.Large;
                 b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return b.Script.Done;},15000,$"the set ends with a full hold, mixed {mixed}");
-                Check(iced==4 && b.Kit.All.Count==iced && b.Rig.Count==0,$"{iced} of {caught} iced, {b.Kit.All.Count} left, mixed {mixed}");
+                Check(iced==4 && b.Kit.Boxes==1 && b.Kit.All.Count==0 && b.Rig.Count==0,$"{iced} of {caught} iced, {b.Kit.All.Count} left, mixed {mixed}");
                 b.Script=null;Check(b.Order(NetOrder.Release),"leaves the winch");
                 // Asked to work the net again, the deckhand leaves it alone while no box is free.
                 Check(b.Kit.Full,"four fish fill the last box");
                 b.Hire();b.Step(500);
                 Check(b.Hand.Doing=="Every box is full" && b.Rig.Owner==0 && b.Rig.Count==0,"no set without a box: "+b.Hand.Doing);
             }
+        }
+        // Two boxes left, one herring in the tub and a mackerel spilled on deck. The eight fish fit only if the other herring come first.
+        // mate: the player holds those herring for a while. Otherwise they are in the well.
+        static void SoloNetMixed(){foreach(var who in new[]{Hire.Greenhorn,Hire.Deckhand,Hire.OldHand}){SoloNetMixed(false,who);SoloNetMixed(true,who);}}
+        static void SoloNetMixed(bool mate,Hire who)
+        {
+            var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();b.Order(NetOrder.Release);b.W.Fishing.Hold.Slots=4;
+            var fish=(System.Collections.Generic.List<NetHaul.Fish>)b.Kit.All;fish.RemoveRange(8,fish.Count-8);
+            for(int i=0;i<8;i++){fish[i].Kind=i<4?NetHaul.Large:MarketFish.Herring;fish[i].At=Berth.Well;fish[i].Air=b.W.Fishing.Hold.Clock;}
+            fish[0].At=Berth.Deck;fish[0].Spot=NetHaul.Floor;
+            b.Stand(1,ChestFeet);fish[7].At=Berth.Held;fish[7].Seat=1;Check(b.Kit.Request(2,HaulAct.Ice),"one herring in the tub");
+            if(mate){b.Stand(0,ChestFeet);b.Step();for(int i=4;i<7;i++){fish[i].At=Berth.Held;fish[i].Seat=0;}}
+            b.Hire(who);b.Step(1500);
+            if(mate)
+            {
+                Check(b.W.Fishing.NetTub==1 && !b.Kit.Packing,"the tub waits for the player's fish: "+b.Hand.Doing);
+                b.Stand(0,ChestFeet);Check(b.Kit.Request(1,HaulAct.Ice),"the player puts them in");
+            }
+            b.Until(()=>b.Kit.All.Count==0,6000,$"all of it leaves the deck, mate {mate}, {b.Hand.Doing}");
+            Check(b.Kit.Boxes==2 && b.Kit.Herring==4 && b.Kit.Big==4,$"{b.Kit.Herring} herring and {b.Kit.Big} mackerel in {b.Kit.Boxes} boxes, mate {mate}, {who}");
+        }
+        // One herring in the tub and the last one in the player's arms. The net comes home and stays there until that one is in the box.
+        // other: a mackerel lies in the well too, and needs a box of its own.
+        static void SoloNetLastFish()
+        {
+            foreach(bool other in new[]{false,true})
+            {
+                var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();b.Order(NetOrder.Release);
+                var fish=(System.Collections.Generic.List<NetHaul.Fish>)b.Kit.All;fish.RemoveRange(3,fish.Count-3);if(!other)fish.RemoveAt(2);
+                for(int i=0;i<fish.Count;i++){fish[i].Kind=i<2?MarketFish.Herring:NetHaul.Large;fish[i].At=Berth.Well;fish[i].Air=b.W.Fishing.Hold.Clock;}
+                b.Stand(1,ChestFeet);fish[1].At=Berth.Held;fish[1].Seat=1;Check(b.Kit.Request(2,HaulAct.Ice),"one herring in the tub");
+                b.Stand(0,ChestFeet);b.Step();fish[0].At=Berth.Held;fish[0].Seat=0;
+                b.Hire();b.Step(1000);
+                if(!other)
+                {
+                    Check(b.Rig.Count==0,"the net is home");
+                    for(int again=0;again<2;again++) // again: the second time with a new deckhand, who has not closed a ring yet.
+                    {
+                        for(int i=0;i<1500;i++){b.Step();Check(b.Rig.Count==0,"the net is not set again: "+b.Hand.Doing);}
+                        Check(b.Rig.Owner!=Deckhand.Id,"lets go of the winch");
+                        Check(b.Hand.Working && b.Hand.Doing=="Waiting for your fish",b.Hand.Doing);
+                        if(again==0){b.W.Leave(Deckhand.Id);b.Hire();}
+                    }
+                }
+                Check(b.W.Fishing.NetTub==1 && b.Hand.Doing=="Waiting for your fish",$"the box stays open, other {other}: "+b.Hand.Doing);
+                b.Stand(0,ChestFeet);Check(b.Kit.Request(1,HaulAct.Ice),"the player puts it in");
+                b.Until(()=>b.Kit.All.Count==0,6000,$"all of it leaves the deck, other {other}, {b.Hand.Doing}");
+                Check(b.Kit.Herring==2 && b.Kit.Boxes==(other?2:1),$"{b.Kit.Herring} herring in {b.Kit.Boxes} boxes, other {other}");
+                if(other){b.Until(()=>!b.Hand.Working,6000,"the set ends");Check(b.Rig.Count==0,"with the net home");}
+            }
+        }
+        // One herring in the tub, spilled mackerel on deck and three herring still in the net. Everything fits in the boxes left, if the herring come first.
+        // far: the net is still coming in. Otherwise seven mackerel in the well leave no room to scoop the herring.
+        static void SoloNetCrowded()
+        {
+            foreach(bool far in new[]{false,true})
+            {
+                var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Pull=true;b.Until(()=>b.Kit.Phase==(far?HaulPhase.Gathering:HaulPhase.Pocket),6000,"the ring is shut");b.Pull=false;b.Step();b.Order(NetOrder.Release);
+                b.W.Fishing.Hold.Slots=(byte)(far?4:3);
+                var fish=(System.Collections.Generic.List<NetHaul.Fish>)b.Kit.All;Check(fish.Count==12,"a full net");
+                if(far)fish.RemoveRange(4,4);
+                int big=fish.Count-4;                    // Mackerel. The four herring come after them.
+                for(int i=0;i<fish.Count;i++){fish[i].Kind=i<big?NetHaul.Large:MarketFish.Herring;fish[i].Spot=NetHaul.Floor;if(i<big){fish[i].At=far || i==0?Berth.Deck:Berth.Well;fish[i].Air=b.W.Fishing.Hold.Clock;}}
+                b.Stand(1,ChestFeet);fish[big].At=Berth.Held;fish[big].Seat=1;fish[big].Air=b.W.Fishing.Hold.Clock;Check(b.Kit.Request(2,HaulAct.Ice),"one herring in the tub");
+                b.Hire();b.Until(()=>!b.Hand.Working,15000,$"the set ends, far {far}");
+                Check(b.Kit.Herring==4 && b.Kit.Big==big && b.Kit.All.Count==0,$"{b.Kit.Herring} herring and {b.Kit.Big} of {big} mackerel in {b.Kit.Boxes} boxes, far {far}");
+            }
+        }
+        // The player puts the last herring down where the deckhand can reach it without leaving the winch. It lets go of the winch first.
+        static void SoloNetBesideWinch()
+        {
+            var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();b.Order(NetOrder.Release);
+            var fish=(System.Collections.Generic.List<NetHaul.Fish>)b.Kit.All;fish.RemoveRange(2,fish.Count-2);
+            foreach(var f in fish){f.Kind=MarketFish.Herring;f.Air=b.W.Fishing.Hold.Clock;f.At=Berth.Held;f.Seat=1;}
+            fish[0].Seat=0;b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"one herring in the tub");
+            b.Stand(0,ChestFeet);b.Step();fish[0].At=Berth.Held;b.Hire();
+            b.Until(()=>b.Rig.Owner==Deckhand.Id && b.Rig.Drive==NetDrive.Recovering,1500,"the last of the net comes in");
+            fish[0].At=Berth.Deck;fish[0].Spot=new V(-.9f,0,-3.8f);
+            b.Until(()=>!b.Hand.Working,6000,"the deckhand finishes: "+b.Hand.Doing);
+            Check(b.Kit.Herring==2 && b.Kit.Boxes==1 && b.Rig.Count==0,$"{b.Kit.Herring} herring in {b.Kit.Boxes} boxes");
+        }
+        // The deckhand decides to close a part-full box and is called away. The player stows that box and starts another, which stays open.
+        static void SoloNetOtherBox()
+        {
+            var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();b.Order(NetOrder.Release);
+            var fish=(System.Collections.Generic.List<NetHaul.Fish>)b.Kit.All;fish.RemoveRange(9,fish.Count-9);var later=fish.GetRange(5,4);fish.RemoveRange(5,4); // later: herring for the second box.
+            for(int i=0;i<5;i++){fish[i].Kind=i<4?NetHaul.Large:MarketFish.Herring;fish[i].At=i<4?Berth.Well:Berth.Held;fish[i].Seat=1;fish[i].Air=b.W.Fishing.Hold.Clock;}
+            b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"one herring in the tub");
+            b.Hire();b.Until(()=>b.Kit.Count(Berth.Deck)==4,3000,"puts the mackerel down to close that box");
+            b.Hand.Order();Check(!b.Hand.Working,"stands by");
+            b.W.Fishing.Hold.Stage=Pack.Latched;b.Step();Check(b.Kit.Boxes==1 && b.W.Fishing.Hold.Count==0,"the player stows it");
+            b.Stand(0,ChestFeet);b.Step();
+            foreach(var f in later){f.Kind=MarketFish.Herring;f.Air=b.W.Fishing.Hold.Clock;f.At=Berth.Held;f.Seat=0;}
+            fish.Add(later[0]);Check(b.Kit.Request(1,HaulAct.Ice),"and starts another");fish.AddRange(later.GetRange(1,3));
+            b.Hand.Order();b.Step(1000);
+            Check(b.W.Fishing.NetTub==1 && !b.Kit.Packing,"the new box stays open: "+b.Hand.Doing);
+            Check(b.Kit.Request(1,HaulAct.Ice),"the player fills it");b.Until(()=>b.Kit.All.Count==0,6000,"all of it is boxed");
+            Check(b.Kit.Boxes==3 && b.Kit.Herring==5 && b.Kit.Big==4,$"{b.Kit.Boxes} boxes");
+        }
+        // The player hauls the net with herring for the open box in it, and mackerel lie on deck. The deckhand says who has the winch and stays away from it.
+        static void SoloNetYourWinch()
+        {
+            var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Pull=true;b.Until(()=>b.Kit.Phase==HaulPhase.Gathering,6000,"the ring is shut");b.Pull=false;b.Step();b.Order(NetOrder.Release);
+            var fish=(System.Collections.Generic.List<NetHaul.Fish>)b.Kit.All;
+            for(int i=0;i<fish.Count;i++){fish[i].Kind=i<4?NetHaul.Large:MarketFish.Herring;if(i<4)fish[i].At=Berth.Deck;fish[i].Spot=NetHaul.Floor;fish[i].Air=b.W.Fishing.Hold.Clock;}
+            b.Stand(1,ChestFeet);fish[4].At=Berth.Held;fish[4].Seat=1;Check(b.Kit.Request(2,HaulAct.Ice),"one herring in the tub");
+            b.Hire();b.Stand(1,ChestFeet);b.Stand(0,NetDrill.Feet);Check(b.W.NetRequest(1,NetOrder.Claim,b.Rig.Revision),"the player has the winch");
+            V at=b.W.Crew[1].Pos;
+            for(int i=0;i<500;i++){b.Step();Check(b.Rig.Owner==1 && b.Hand.Doing=="You have the winch",b.Hand.Doing);}
+            Check(V.Distance(b.W.Crew[1].Pos,at)<.5f && b.W.Fishing.NetTub==1 && !b.Kit.Packing,"stays there, and the box stays open");
         }
         // Five boxes are used and a rod fish lies on deck, so it holds the last pad. The deckhand keeps the net's fish until the rod fish is gone.
         static void SoloNetWaits()
@@ -178,7 +384,7 @@ namespace Minnow
                 b.Until(()=>b.W.Fishing.Pending==0,2000,"the rod fish slips out at the stern");
                 Check(b.W.Fishing.Hold.Escaped==1 && b.Kit.All.Count==all,"nothing thrown away before that");
                 b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return !b.Hand.Working;},15000,$"the set ends, held {held}");
-                Check(iced==4 && b.Kit.All.Count==4 && b.Rig.Count==0,$"{iced} iced, held {held}");
+                Check(iced==4 && b.Kit.Boxes==1 && b.Kit.All.Count==0 && b.Rig.Count==0,$"{iced} iced, {b.Kit.Boxes} boxes, held {held}");
             }
         }
         // The deckhand waits at the open chest with an armful, because a rod fish holds the last pad. Then it is called away, and no fish is lost.
@@ -201,7 +407,7 @@ namespace Minnow
                 Check(b.Kit.All.Count==all,$"nothing lost while called away, leak {leak}");
                 if(!leak)b.Hand.Order();
                 b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return !b.Hand.Working;},15000,$"the set ends, leak {leak}: "+b.Hand.Doing);
-                Check(iced==4 && b.Kit.All.Count==4 && b.Rig.Count==0,$"{iced} iced, leak {leak}");
+                Check(iced==4 && b.Kit.Boxes==1 && b.Kit.All.Count==0 && b.Rig.Count==0,$"{iced} iced, {b.Kit.Boxes} boxes, leak {leak}");
             }
         }
         // The player leaves a full well and a full scoop. The deckhand empties the well first, then tips.

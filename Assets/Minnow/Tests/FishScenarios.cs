@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using V=System.Numerics.Vector3;
 namespace Minnow
 {
@@ -216,6 +217,7 @@ namespace Minnow
         static void IceAndStow()
         {
             var t=new Trip();var w=t.w;
+            while(Enumerable.Range(1,7).Any(n=>new[]{20f,40f}.Any(d=>RodFish.Sort(Region.Now.Id,w.Fishing.TripSeed,n,false,d)>1)))w.Fishing.TripSeed++; // Seven mackerel, because Reel does not pump.
             t.Land();t.Wait(12000);t.Land();
             Check(w.Fishing.Hold.CurrentCents==4500,"Separate ages");
             w.Crew[1].Board(new V(-.81f,0,-.35f));

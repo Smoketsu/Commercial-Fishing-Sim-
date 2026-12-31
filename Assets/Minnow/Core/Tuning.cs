@@ -6,7 +6,7 @@ namespace Minnow
     // Tuning the engine, as everybody sees it. One or two players hit the notes of EngineBeat in time. The host decides what it is worth.
     public struct Tuning
     {
-        public byte Tune;           // How well she runs, 0 to Full.
+        public byte Tune;           // How well she runs, 0 to Full. It is Full only while the job is done, see Hold.
         public byte First,Second;   // Crew places at the engine, 1 to 6, or 0.
         public byte Bangs;          // Backfires so far. It wraps round.
 
@@ -14,7 +14,8 @@ namespace Minnow
         public const byte Full=200;         // Tune of an engine that runs perfectly.
         public const float Good=1/32f;      // Share of a perfect tune for a note that was hit. 32 of them take a quarter of a minute.
         public const float Bad=1/50f;       // The same lost for a missed note or a wrong button.
-        public const float Rest=180;        // Seconds that a perfect tune takes to go with nobody at the engine.
+        public const float Hold=180;        // Seconds that a perfect tune stays perfect. The game is over until then.
+        public const float Rest=180;        // Seconds that a perfect tune takes to go after that, with nobody at the engine.
         public const float Gain=.12f;       // Extra push of a perfectly tuned engine, as a share of the usual.
         public const int Patience=4;        // Bad ones in a row before she backfires.
         public const float Loss=.2f;        // Share of a perfect tune that a backfire costs.
@@ -22,6 +23,7 @@ namespace Minnow
 
         public float Share=>Tune/(float)Full;                       // 0 to 1.
         public float Boost=>1+Gain*Share;                           // What the engine's push is multiplied by.
+        public bool Done=>Tune==Full;                               // Perfect, so there is nothing to do at the engine for now.
         public bool Has(int place)=>place>0 && (First==place || Second==place);
 
         // The counts travel in the two fields for a hand on the sorting table, which nobody at the engine needs. They are totals,
@@ -42,14 +44,21 @@ namespace Minnow
     {
         public Tuning Valves;                    // The tuning of this boat's engine.
         float tune;                              // Its Tune as a share, without the rounding.
+        float holding;                           // Seconds until a perfect tune starts to wear off, or 0.
         readonly int[] goods=new int[6],bads=new int[6],rows=new int[6]; // For each crew place at the engine: the last two counts, and bad ones in a row.
-        void ResetTuning(){Valves=default;tune=0;}
+        void ResetTuning(){Valves=default;tune=holding=0;}
         // Can this crew member work at the open engine now? A leak comes first, and so does the weed when the intake is fouled.
         bool AtEngine(int i,Command c)=>i>=0 && i<Crew.Length && Crew[i].Id!=0 && c.Panel==Tuning.Panel && HatchOpen && Readings.Blocked==0 && Risk.Water.Total==0 && Risk.Water.Holes==0 &&
             Danger.AtLocker(Crew[i].Pos) && EmptyHands(Crew[i]) && !Fishing.Busy(Crew[i].Id);
         void StepTuning(Command[] input)
         {
             ref var e=ref Valves;
+            if(holding>0)
+            {
+                holding-=Motor.Dt;
+                if(holding>0)return;
+                tune-=Motor.Dt/Tuning.Rest;                         // Just below perfect, so that whoever starts now has to earn the next hold.
+            }
             if(e.First>0 && !AtEngine(e.First-1,input[e.First-1]))e.First=0;
             if(e.Second>0 && !AtEngine(e.Second-1,input[e.Second-1]))e.Second=0;
             if(e.First==0){e.First=e.Second;e.Second=0;}
@@ -72,9 +81,10 @@ namespace Minnow
                 if(rows[i]>=Tuning.Patience){rows[i]=0;e.Bangs++;tune-=Tuning.Loss;}
             }
             tune=Math.Clamp(tune,0,1);
-            e.Tune=(byte)Round(tune*Tuning.Full);
+            e.Tune=(byte)(tune*Tuning.Full);     // Rounded down, so that only a perfect tune is Full.
+            if(e.Done){holding=Tuning.Hold;e.First=e.Second=0;} // The job is done: everybody lets go.
         }
-        // What tuning does for the engine now. A choked engine gets nothing from it.
-        public float Boost=>Readings.Red!=0?1:Valves.Boost;
+        // What the engine's push is multiplied by now: the engine the company bought, and the tuning, which a choked engine gets nothing from.
+        public float Boost=>Refit.Push*(Readings.Red!=0?1:Valves.Boost);
     }
 }

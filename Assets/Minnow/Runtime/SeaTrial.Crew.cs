@@ -17,7 +17,7 @@ namespace Minnow
             int i=board?.Seat(key)??-1;
             if(i>=0)return board.Members[i].Name;
             if(key==Me)return "You";
-            if(key==PracticeId)return board==null?"Mate":"Deckhand";
+            if(key==PracticeId)return board?.Last==null?"Mate":Deckhand.Terms(board.Last.Hand).Name;
             for(int slot=0;slot<6;slot++)if(key!=0 && latest.At(slot).Id==key)return "Crew "+(slot+1);
             return "Crew";
         }
@@ -174,7 +174,7 @@ namespace Minnow
                 if (carrying) AskTote(ToteAction.Throw);
                 else if (latest.Line.State==RingMode.Held && latest.Line.User==Me) local.UseRpc(ActionKey.Throw);
             }
-            if (k.fKey.wasPressedThisFrame && latest.Box.CanTake(self,latest.Cargo,latest.Line) &&
+            if (k.fKey.wasPressedThisFrame && Time.unscaledTime>=settled && latest.Box.CanTake(self,latest.Cargo,latest.Line) &&
                 !CrewRules.Rescue(target)) AskTote(ToteAction.Take);
             if (k.gKey.wasPressedThisFrame)
             {

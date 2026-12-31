@@ -6,7 +6,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 
 ## How to play it
 
-1. Start or continue a company, and sign and leave the pier as usual. Nobody has to join.
+1. Start or continue a company. On the **CREW** tab, pick who to [hire](#who-you-can-hire). Then sign and leave the pier as usual. Nobody has to join.
 2. Bring the boat to the fish and stop. The panel at the bottom right says what the deckhand is doing. On the bigger boats it also tells you to slow down for the net or a pot, or to move on for the next pot.
 3. Press **V** to give them the one order there is: work, or stand by. The panel says what V does next.
 4. Fish yourself as well if you like. The deckhand takes another rod, line or station and leaves yours alone.
@@ -15,7 +15,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | Gear | What you do | What the deckhand does |
 | --- | --- | --- |
 | Rods | Stop beside a feeding school | Casts, fights, ices, and packs and stows each box of four |
-| Ring net | Press V, sail the ring and come back to the marker | Works the winch, brails, and ices every fish. With no box left, it throws back what it holds, lets the rest of the net go and brings the net home. While a rod fish is still loose or in someone's hands, it may hold the last box, so the deckhand waits before throwing anything away. Called away with an armful, it puts the fish on deck and picks them up again later. Stands by after each set |
+| Ring net | Press V, sail the ring and come back to the marker | Works the winch, brails, and packs every box by hand: ice, lid, and onto its pad. With no box left, it throws back what it holds, lets the rest of the net go and brings the net home. While a rod fish is still loose or in someone's hands, it may hold the last box, so the deckhand waits before throwing anything away. Called away with an armful, it puts the fish on deck and picks them up again later. Stands by after each set |
 | Longline | Press V, steer for setting and pick up the marker | Baits, sets, hauls, unhooks and ices one line. Fishes with a rod until then and afterwards |
 | [Gillnet](Gillnets.md) | Throw the marker and set the net. Later press V and bring a marker to the hauler | Hooks it, hauls, pulls the fish free and ices them. Fishes with a rod until then and afterwards |
 | Squid | Anchor on the ground. Take the lamps, which pays best | Jigs and ices. Works the lamps too when you do not |
@@ -28,7 +28,34 @@ One player can play the ordinary campaign alone. When only one player is connect
 
 Leaks and a fouled intake come before any other work, also while the deckhand stands by. They hold on when a squall is about to strike.
 
-The quota is the one for a crew of two. The deckhand costs nothing and is not in the company's books, so wages, training and prices are unchanged.
+The quota is the one for a crew of two. The deckhand is not one of the crew in the books, so wages, training and prices are unchanged.
+
+## Who you can hire
+
+You can pick somebody else before every trip, also when a day that was cut off starts again. The game keeps whoever you hired last, also after days with friends and in later contracts, and begins with the plain deckhand.
+
+| | Takes | On deck | With a rod |
+| --- | --- | --- | --- |
+| Greenhorn | 10% of the day's sale | Walks slowly, a bit over a second between two jobs | Only winds |
+| Deckhand | 15% | Walks, half a second | Also pumps the rod |
+| Old hand | 25% | Runs, a quarter of a second. Walks the last 20 cm | Also keeps the rod pointed at the fish |
+
+The share comes off the sale before you set wages. The PAY tab shows it under what was sold. The contract's target still counts the whole sale. A day that sells nothing costs nothing, so a company without money can always sail. Days sailed before deckhands were paid stay free.
+
+A Tin Minnow full of rod fish and the other gear, scripted as in the table further down:
+
+| | Greenhorn | Deckhand | Old hand |
+| --- | --- | --- | --- |
+| Rods, 24 mackerel, mean of 12 days | 8.1 min | 6.3 min | 5.4 min |
+| Rods, pollock, mean of 12 days | 15 fish in 18 min | 21 fish in 16 min | 24 fish in 7.4 min |
+| Blue Heron, ring net, 11 boxes | 3.7 min | 2.5 min | 1.9 min |
+| Northbound, 80 crab | 9.6 min | 8.6 min | 8.2 min |
+| Squid in 18 min | $450 | $525 | $525 |
+| A leak on Tin Minnow | 37 s | 31 s | 27 s |
+
+Pollock have to be fought with the rod pointed at them. The other two do not aim, so they break about one line a day (greenhorn) or three (deckhand), and it is worth taking the pollock rods yourself.
+
+The ring net on Tin Minnow, the gillnet, tuna and scallops hardly differ, because there the gear or the fish sets the pace.
 
 **With friends nothing changes.** Two or more players who leave the pier together never get a deckhand. A friend cannot join in the middle of a day that began alone. The menu tells them why. They can join once you are back at the pier, and the deckhand stays ashore on the next day you sail together. Everybody needs version 25 or later, because an older game cannot read a company with a day sailed alone.
 
@@ -38,7 +65,7 @@ Scripted: the boat is held beside the fish, and the player does nothing but stee
 
 | Gear | Landed | In | Most asked |
 | --- | --- | --- | --- |
-| Rods | $600, 24 fish | 9.6 min | $525 |
+| Rods | $600, 24 fish | 6.3 min | $525 |
 | Ring net, one set | 12 herring, half of six boxes | 1.7 min | $787, two sets |
 | Longline, one line | 4 cod | 5.4 min | See below |
 | Gillnet, one net of 12 cod | $480 | 5.5 min to haul and ice | $560 |
@@ -61,13 +88,19 @@ The longline earns less than its quota with two players as well. The rods make u
 | Name | Value | Meaning |
 | --- | --- | --- |
 | `Deckhand.Id` | largest number there is | Its crew id. The mate of practice has the same one, so a real player who joins takes its place |
-| `Pause` | 25 ticks, 0.5 s | Time between two presses of a key |
+| `Hire` | None, Greenhorn, Deckhand, OldHand | Who was hired for a day. Saved by number. None is a day with a crew, or from before deckhands were paid |
+| `ForHire` | three rows | Who can be hired: `Who`, `Name`, `Share` in percent, `Pause`, `Pace`, and `Note`, the words on their card. Change skill here. **Do not simply change a `Share`:** a receipt keeps who was hired and not what they were paid, so a new share changes old days too, and a save whose books no longer add up will not open. Save the share with each receipt first |
+| `Terms(who)` | a row of `ForHire` | The plain deckhand's for None |
+| `who` | Deckhand | How skilled this one is |
+| `Pause` | 60, 25 or 12 ticks | Time between two presses of a key |
+| `pace` | 0.6, 1 or 1.5 | Part of a full walking pace. Over 1 runs |
 | `Chest` | (-0.81, 0, -0.35) m | Where it stands to use Tin Minnow's ice chest |
 | `Working` | true | The player wants it to work the gear |
 | `onLine` | false | It works the longline or hauls the gillnet, and not a rod |
 | `lid` | false | It opened the ice chest for the gillnet's fish, so it shuts it after the last one. It leaves it open when someone else stands at the chest or has a rod fish out of the water (`shared`) |
 | `Doing` | text | What it is doing, for the panel |
 | `Next` | text | What the order would do now, for the panel |
+| `left` | metres | How far the place is that it walks to in this tick. An old hand runs only above 0.2 |
 | `wait` | 0 to 25 ticks, more at the lamps and the tub | Time until its next press |
 | `click` | counter | Number of its last press on the bigger boats, which ignore one they have seen |
 | `pumping` | false | It started the bilge pump, so it stops it again |
@@ -84,9 +117,17 @@ The longline earns less than its quota with two players as well. The rods make u
 | Name | Value | Meaning |
 | --- | --- | --- |
 | `Net`, `Squid`, `Tuna`, `Gill`, `Line` | null when not fitted | The gear of this trip |
-| `netCrew` | one per set | The script that works the net |
+| `netCrew` | one per set | The script that works the net. Its `Pause` is the deckhand's |
 | `netCrew.Fresh` | true until the ring is closed | With every box full, a fresh set is not started and the panel says "Every box is full" |
 | `unsettled` | true or false | A rod fish that is not iced yet holds the pad of its box. The panel says "Waiting for the rod fish" when that leaves the net's fish no box |
+| `mate`, `more` | true or false | Fish for the box in the chest are in a crewmate's arms, or anywhere on their way. They go first, and until then the box stays open. The panel says "Waiting for your fish" when only yours are missing |
+| `netCrew.Waits` | true or false | The same for the ring net. It brings a ring that is still out home first. Then it lets go of the winch and does not set the net again until your fish are in the box |
+| `netCrew.AtWinch` | true or false | Its next job is at the winch. While you have that, the panel says "You have the winch" and it stays where it is |
+| `comes` | true or false | The gillnet comes in, or will once its marker is hooked again. Until the order is taken back, fish in it keep the box open |
+| `scoops`, `blocked` | true or false | At the ring net: fish lie alongside, and the well has no room for the next scoop. While more fish for the box are coming, the other kind stays in the well and on deck, unless it blocks the well |
+| `surplus` | true or false | At the gillnet: the pen is full of the other kind, which has no box left. The deckhand throws an armful back to make room. With a box left for them, a full pen still closes the box in the chest |
+| `shut` | a box, or none | See `CatchHold.Box`. The fish it carried did not go with those in the tub and nothing more was coming for it, so it put them down and packs that box first, unless a fish for it turns up. A later box stays open. `NetCrew.shut` is the same for the ring net |
+| `Latch`, `PackBox` | | Carries the box in its arms to `CatchHold.Pad`, and does the next step for the box in the chest. For rod boxes and gillnet boxes. `NetCrew` does both for the ring net |
 | `gathered` | true above 0.9, false below 0.3 | Enough squid are under the boat to go from four lamps to two |
 | `pull`, `leftArm` | 20 ticks | Pace of hauling a jig line, and the arm that pulled last |
 | `lastPull`, `pressed` | per tick | Buttons of the tuna work, where every press counts |
@@ -104,20 +145,23 @@ The longline earns less than its quota with two players as well. The rods make u
 | `beat`, `holding` | ticks, false | Time spent on one stray on the sorting table, and whether it is in the hand |
 | `apart` | 15 m | Distance between two pots |
 
-`Longline/Core/LineHand.cs`: `Kit` is the kit of this trip, `crew` the script for one line, and `epoch` the number of the line it began, or 0.
+`Longline/Core/LineHand.cs`: `Kit` is the kit of this trip, `crew` the script for one line, `pause` the ticks between two of its actions (28, 12 or 5), and `epoch` the number of the line it began, or 0.
 
-`Runtime/SeaTrial.Deckhand.cs`: `hand` is the deckhand of this trip, on the host only, or null.
+`Runtime/SeaTrial.Deckhand.cs`: `hand` is the deckhand of this trip, on the host only, or null. `hire` is who the player picked since the game was opened, or None. `Hiring` is who comes along next: that pick, else `LastHire`, else the plain deckhand. `HireCard` draws one of them on the CREW tab, and `HireNote` in `SeaTrial.Jobs.cs` the words above the sail button.
 
-`Core/Payday.cs`: `Refusal` is what a guest reads when the host turns them away, `Full` is that text for a full crew, and `NoAnswer` is what they read when no reason arrived. `Crewed` is one player or more, `Alone` is exactly one outside a test company, and `Hired` is a day at sea that one player began.
+`Core/Payday.cs`: `Refusal` is what a guest reads when the host turns them away, `Full` is that text for a full crew, and `NoAnswer` is what they read when no reason arrived. `Crewed` is one player or more, `Alone` is exactly one outside a test company, and `Hired` is a day at sea that one player began. `Receipt.Hand` is who was hired for that day and `Receipt.HandPay` their share in dollars, rounded down. In `Depart`, `hand` is who to hire, and None means the plain deckhand. `Company.LastHire` is whoever was hired last in any contract, or None. Only the host has all the books for it.
+
+`Core/PortCodec.Commercial.cs`: `CFYC`, `CFY9` and `CFYX` mark saves and reports that say who was hired and [how large each fish was](Fish-Size.md): a company without commercial books, one with them, and a test company. All older saves still open.
 
 `Core/NorthboundHull.cs`: `mount`, 0.52 m, is the tallest ledge that feet follow below the engine stair, and `Reach` says where it holds. Someone who stepped off the engine stair while running used to be shut in the port passage for good.
 
 ## Limits
 
-- An older version of the game cannot open a save in which a day was sailed alone, or join that company.
+- An older version of the game cannot open a company once this one has saved it, or join it.
+- Only a player alone can hire, and only one deckhand. A test company never has one.
 - The deckhand does not knock ice off the boat, free a net from a rock, throw the life ring or drive off sharks.
 - They do not talk or shout.
 
 ## Tests
 
-`dotnet run -c Release --project Tools/Checks only Solo` runs the days above, `SoloHandwheel` (a crate breaks the Blue Heron's handwheel, with and without a crate in the deckhand's arms), `SoloNetFull` (a net set with one box left, for herring and for a mixed catch), `SoloNetWaits` (the last box is held by a loose rod fish), `SoloNetCalledAway` (told to stand by, or a leak, during that wait), `SoloNetTakesOver` (the player leaves the well and the scoop full), `SoloBreaker`, `SoloRepairs` and `SoloContract`. `dotnet run -c Release --project Tools/Longline only HiredHand` runs the longline.
+`dotnet run -c Release --project Tools/Checks only Solo` runs the days above, `SoloRods` with all three deckhands (each must be faster than the one before, fill every box and lose no fish off the deck), `SoloLooseFirst` (a loose fish comes before one still swinging aboard), `SoloTunaRail` (an old hand reaches the spot beside a tuna from everywhere, at both rails), `SoloShare` (what they are paid, and two saves from before), `SoloHandwheel` (a crate breaks the Blue Heron's handwheel, with and without a crate in the deckhand's arms), `SoloNetFull` (a net set with one box left, for herring and for a mixed catch), `SoloNetMixed` and `SoloGillMixed` (two boxes left for two kinds of fish, which fit only when no box is closed too early, with all three deckhands), `SoloNetLastFish` (the net stays home while the player holds the last fish for a box), `SoloNetCrowded` (fish for the open box are still in the net, behind a full well or far out), `SoloNetBesideWinch` (a fish lies in reach of the winch), `SoloNetOtherBox` (the player swaps the box while the deckhand is away), `SoloGillFar` (a real haul with fish for the open box far along the net, once with a full pen and one pad, and once pulled off the hauler on the way), `SoloNetYourWinch` (the player hauls while other fish lie on deck), `SoloNetWaits` (the last box is held by a loose rod fish), `SoloNetCalledAway` (told to stand by, or a leak, during that wait), `SoloNetTakesOver` (the player leaves the well and the scoop full), `SoloBreaker`, `SoloRepairs` and `SoloContract`. `dotnet run -c Release --project Tools/Longline only HiredHand` runs the longline.

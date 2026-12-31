@@ -79,7 +79,7 @@ namespace Minnow
                 (p.Before+" "+string.Concat(Array.ConvertAll(p.Keys,k=>"["+k+"]"))+" "+p.Words).Trim()));
             foreach(var (text,want) in new[]{("E  Take wheel","[E] Take wheel"),("LMB   Strike now","[LMB] Strike now"),("Hold LMB + RMB  Tip the pot","Hold [LMB][RMB] Tip the pot"),
                 ("Hold Q+T  Seal seam","Hold [Q][T] Seal seam"),(Watch.Steering,"[W][A][S][D] Engine and steering|[E] Leave"),("Carry to pad 3     G  Put down","Carry to pad 3|[G] Put down"),
-                ("Fish escaped    R  Take rod again","Fish escaped|[R] Take rod again"),("Rescues only   ·   F1  Controls","Rescues only|[F1] Controls"),("     F  Take tote","[F] Take tote"),
+                ("The fish is back in the sea    R  Take rod again","The fish is back in the sea|[R] Take rod again"),("Rescues only   ·   F1  Controls","Rescues only|[F1] Controls"),("     F  Take tote","[F] Take tote"),
                 ("Hands up    /    Grip gloves","Hands up|Grip gloves"),("A strong squall","A strong squall"),("LINE   Link lost","LINE   Link lost"),("",""),(null,"")})
                 Check(Show(PromptLine.Read(text))==want,text+" gave "+Show(PromptLine.Read(text)));
             Check(Show(PromptLine.Middle("Full    E  Take wheel     Hold E  Grab Mate 1    RMB  Shove"))=="Full|[E] Take wheel|Hold [E] Grab Mate 1","two actions at most");
@@ -172,13 +172,13 @@ namespace Minnow
             for(int k=0;k<4;k++)
             {
                 t.Stand(0,0);t.Land();
-                t.w.Fishing.Hold.Count=4;
+                while(t.w.Fishing.Hold.Count<4)t.w.Fishing.Hold.Land();
                 t.PackBox(0);t.w.Crew[0].Board(Deck.Pad(k));
                 Check(t.Ask(0,FishAction.Stow,-1),"Stow estimate");
             }
             var h=t.w.Fishing.Hold;
             Check(DeckDisplay.Estimate(h)==400 && Harbor.Secured(h,true)==200 && book.Banked==850 && book.Owed==350,"Credit before sale");
-            h.Count=1;
+            h.Land();
             Check(DeckDisplay.Estimate(h)==425 && Harbor.Secured(h)==400 && book.Owed==350,"Loose estimate");
         }
         static void SwimmerArrows()

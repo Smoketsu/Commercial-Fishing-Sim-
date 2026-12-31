@@ -10,7 +10,7 @@ namespace Minnow.Longline
     // They use the real crew, stock and line rules. Only the hull is a stand-in for the Unity Rigidbody.
     public static class DeckKitScenarios
     {
-        public static readonly Action[] All={ItemNumbers,WholeTrip,NeedleTrip,HalibutGoBack,SoundingTrip,NoGround,Trouble,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets,Lesson,HiredHand};
+        public static readonly Action[] All={ItemNumbers,WholeTrip,BetterWinch,NeedleTrip,HalibutGoBack,SoundingTrip,NoGround,Trouble,LeavingAndPower,GiveUpLine,Overboard,IceNeedsRoom,PartBoxes,GuestByPackets,Lesson,HiredHand};
         public static Action<string> Log=_=>{}; // Optional sink for measured numbers.
         static void Check(bool ok,string what){if(!ok)throw new Exception("Deck kit: "+what);}
 
@@ -56,6 +56,8 @@ namespace Minnow.Longline
             }
         }
 
+        static Refit fitted;    // What the company bought for the next Boat.
+        static float hauled;    // Seconds spent hauling, added up over the trips of WholeTrip.
         // One boat with a helmsman (crew 1) and a deckhand (crew 2).
         public sealed class Boat
         {
@@ -72,7 +74,7 @@ namespace Minnow.Longline
                 W.Join(1);W.Join(2);
                 Check(W.FitLine(true),"kit fits");
                 W.EnableGrounds(seed);
-                Kit=new DeckKit(W,1,seed);
+                W.Refit=fitted;Kit=new DeckKit(W,1,seed);
                 for(int i=0;i<100;i++)H.Step(0,0);
                 old=H.Pose;Step();
             }
@@ -219,7 +221,7 @@ namespace Minnow.Longline
                 Check(s.Stage==Stage.Tail && s.Returned+s.Lost==DeckKit.HookCount,"every hook back or lost");
                 b.Stand(2,Boat.Rail);b.Step();b.Do(2,Act.Stow);
                 Check(KitGuide.Finished(Stage.Tail,s.Stage),"a coiled line counts as a set");
-                int fish=b.Kit.Cod+b.Kit.Halibut;total+=fish;
+                int fish=b.Kit.Cod+b.Kit.Halibut;total+=fish;hauled+=(day.Tick-start)*.02f;
                 Check(day.Captured==fish && s.Count(Cargo.Iced)==fish && s.Spent+s.Baited==DeckKit.HookCount,"stock, ice and bait agree");
                 int free=0,stock=0;foreach(var school in day.Groups){free+=school.Available;stock+=school.Stock;}
                 Check(free==stock,"no fish left claimed");
@@ -233,6 +235,15 @@ namespace Minnow.Longline
                 b.Do(2,Act.Take);
             }
             Check(total>0,"the grounds hold fish");
+        }
+        // With the best winch the same lines are up sooner, and nothing else goes wrong.
+        static void BetterWinch()
+        {
+            hauled=0;WholeTrip();float plain=hauled; // Seconds with the winch she comes with.
+            try{fitted=new Refit(2,0,0,0);hauled=0;WholeTrip();}
+            finally{fitted=default;}
+            Log($"all lines: {plain:F0} s, twin-pump winch {hauled:F0} s");
+            Check(hauled<plain,"the better winch is quicker");
         }
         // The same trip on every ground of Needle Sound.
         static void NeedleTrip()
@@ -459,7 +470,7 @@ namespace Minnow.Longline
         static void Table(Boat b,Species kind,int index,int group)
         {
             var h=b.Kit.Gear.Hooks[0];
-            h.Sample=new Sample{Group=group,Index=index,Tick=b.W.Grounds.Tick,Kind=kind,Operation=1000+index+group*40};
+            h.Sample=new Sample{Group=group,Index=index,Tick=b.W.Grounds.Tick,Kind=kind,Size=FishMark.Usual,Operation=1000+index+group*40};
             h.Cargo=Cargo.Table;h.Air=b.W.Grounds.Tick;h.Frozen=0;
         }
         static void IceNeedsRoom()

@@ -1,6 +1,6 @@
 # Fish size and freshness
 
-Every caught fish has its own size, from half to one and a half times the usual length of its kind. Look at a fish to read it: **Mackerel · 45 cm · 76%**. The percentage is its freshness.
+Every caught fish has its own size, from half to one and a half times the usual length of its kind. Look at a fish to read it: **Mackerel · 45 cm · 76% · $31**. The percentage is its freshness, and the dollars are what it brings today. A longer fish brings more, and longer fish live farther from the dock.
 
 ## In the game
 
@@ -10,12 +10,20 @@ Every caught fish has its own size, from half to one and a half times the usual 
 | Herring | 26 cm | 13 cm | 39 cm | 0.135 kg |
 | Pollock | 48 cm | 24 cm | 72 cm | 1.1 kg |
 | Salmon | 60 cm | 30 cm | 90 cm | 2.7 kg |
+| [Haddock, wolffish](More-Fish.md) | 48 cm | 24 cm | 72 cm | none, only on the rods |
+| [Striped bass, lingcod](More-Fish.md) | 55 cm | 27.5 cm | 82.5 cm | none, only on the rods |
+| [Black rockfish](More-Fish.md) | 42 cm | 21 cm | 63 cm | none, only on the rods |
+| [Atka mackerel](More-Fish.md) | 40 cm | 20 cm | 60 cm | none, only on the rods |
+| [Kelp greenling](More-Fish.md) | 38 cm | 19 cm | 57 cm | none, only on the rods |
+| [Black sea bass](More-Fish.md) | 35 cm | 17.5 cm | 52.5 cm | none, only on the rods |
+| [Irish lord](More-Fish.md) | 34 cm | 17 cm | 51 cm | none, only on the rods |
+| [Sculpin](More-Fish.md) | 28 cm | 14 cm | 42 cm | none, only on the rods |
+| [Redfish, shorthorn sculpin](More-Fish.md) | 25 cm | 12.5 cm | 37.5 cm | none, only on the rods |
 | Cod | 72 cm | 36 cm | 108 cm | 3.55 kg |
 | Halibut | 110 cm | 55 cm | 165 cm | 16.3 kg |
 | Scallop, across its shell | 13 cm | 6.5 cm | 19.5 cm | 0.035 kg of meat |
 
 - Most fish are near the usual length. Almost two in three are within a fifth of it, and one in twenty is under 0.6 or over 1.4.
-- **Size does not change the pay.** A small mackerel sells for what a large one does. Freshness does.
 - **Freshness** counts down from 100% to 0% in eight minutes out of the water. Ice stops it.
 
 | Freshness | Colour | Pays | After |
@@ -24,10 +32,46 @@ Every caught fish has its own size, from half to one and a half times the usual 
 | 50% and below: starting to spoil | Yellow | 80% | 4 minutes |
 | 0%: spoiled | Red | 50% | 8 minutes |
 
+### What size pays
+
+| Length against the usual one | Mackerel, pollock, and the [others on the rods](More-Fish.md) that sell | Herring, salmon, skipjack, scallop | Cod | Halibut |
+| --- | --- | --- | --- | --- |
+| Half, the smallest | $12.50 | $19 | $20 | $27.50 |
+| The usual one | $25 | $37.50 | $40 | $55 |
+| Just under a trophy | $34.50 | $52 | $55.50 | $76.50 |
+| **Trophy**, from 1.4 times up | $70 | $105 | $112.50 | $154.50 |
+| One and a half times, the largest | $75 | $112.50 | $120 | $165 |
+
+- The pay goes by length, and a **trophy** pays double. Its name says so: **Trophy mackerel · 52 cm · 100% · $72**. About one fish in forty is one by the dock and one in eleven far out.
+- The price of a usual fish is what it was, and near the dock a catch brings the same on average. Contracts ask for the same money and give the same days.
+- Freshness takes its share after that. Gutting a usual cod still adds $10, and more to a larger one. The label leaves that out.
+- A giant tuna goes by weight: $600 for one of 240 kg, from about $370 to $820. Crab, shrimp and squid keep one price each.
+- Fish sold before this change keep the price they were sold for.
+
+### Where the big ones are
+
+| Metres from the berth | Mean length | Trophies | A mean mackerel, fresh |
+| --- | --- | --- | --- |
+| Up to 200 | 1.00 | 2.7% | $26 |
+| 400 | 1.07 | 4.2% | $28 |
+| 700 | 1.14 | 6.3% | $31 |
+| 1,000 and more | 1.19 | 8.9% | $33 |
+
+- It goes for every kind with a size, on every gear and in every region. The largest fish are no larger out there. There are only more of them and fewer small ones.
+- A school's fish grow by the place where the school starts the day. A rod fish grows by where it bites.
+- In Gull Inlet every rod school starts the day at least 170 m from the berth, before 75 m, and does not come nearer than 150 m. The nearest cod and herring grounds lie farther out too, and so does **Pier head** in Needle Sound, Ice Strait and White Shelf, at 190 m instead of about 100.
+
+### What size does on the rod
+
+- A longer fish swims harder and tires more slowly. A scripted player who follows the prompt lands the smallest mackerel in 5.4 s and the largest in 6.3 s, and pollock in 10.8 and 13.6 s.
+- A long fish wriggles out of bare hands more often: the chance is multiplied by its length against the usual one.
+
+### Weight and labels
+
 - Weight grows with the cube of the length, so a boat with big halibut sits a little deeper.
 - The numbers show over the fish at the crosshair, up to 3 m away. When the crosshair is on none, they show the fish that **R** would pick up, and then the ones in your own hands. An armful shows how many, the shortest, the longest and the lowest freshness: **3 mackerel · 28-41 cm · 60%**.
 - A fish in the water has no numbers, so nobody can choose it by size before it is landed. In the closed ice chest it has none either.
-- Not scaled: crab, because a legal crab has a set least width, and scoops of shrimp and bundles of squid, which are many animals. A giant tuna already weighs 150 to 330 kg, and its model keeps one length.
+- Not scaled: crab, because a legal crab has a set least width, and scoops of shrimp and bundles of squid, which are many animals. A giant tuna weighs 150 to 330 kg, and its model keeps one length.
 
 The ice chest's tray is larger to hold four of the largest pollock under its cover: 0.64 by 0.84 m and 17 cm deep, before 0.56 by 0.68 m and 9 cm. The ice under it lies 8 cm lower, so the lid still shuts. Fish in it move up for a big neighbour. Four fish still make a box.
 
@@ -39,7 +83,7 @@ The ice chest's tray is larger to hold four of the largest pollock under its cov
 | Cod | Ice Strait, The Sounding | Darker and greyer. These are Pacific cod | [FDA list](https://corpora.tika.apache.org/base/docs/govdocs1/003/003489.html), [Wikipedia](https://en.wikipedia.org/wiki/Cod) |
 | Halibut | Everywhere | Dark to pale brown | The upper side takes the colour of the sea bottom ([Alaska Department of Fish and Game](https://www.adfg.alaska.gov/static/education/wns/pacific_halibut.pdf)) |
 
-A fish's colour follows from its size number and the region, so nothing more is sent or saved. It changes neither the pay nor the numbers.
+A fish's colour follows from its size number and the region, so nothing more is sent or saved. The colour changes neither the pay nor the numbers.
 
 **Males and females look alike here, because they do in life:**
 - Halibut can be told apart only by the vent or by cutting them open ([IPHC](https://www.iphc.int/uploads/pdf/tr/IPHC-1993-TR029.pdf)). Females grow larger, but no size proves the sex.
@@ -50,11 +94,13 @@ A fish's colour follows from its size number and the region, so nothing more is 
 
 ## How everybody sees the same
 
-The size of a fish comes from which fish it is: its school and its place there, or for a rod the trip and the fish's number. Nothing is rolled and nothing new is saved, so old saves load as before. Freshness comes from the host.
+The size of a fish comes from which fish it is, its school and its place there, or for a rod the trip and the fish's number, and from how far from the berth it lived. The host works it out once and sends it. The books keep the size number of each fish, because the pay follows from it. They hold it in the byte that said whether a fish was gutted. A save has a new mark for this and for the [hired deckhand](Deckhand.md) (`CFYC`, `CFY9` and `CFYX`), so an older build refuses it instead of reading a size as a gutted fish. Older saves open as before: their fish have no size and the usual price, and what their rod fish lost by lying warm is worked out from how many there were. Freshness comes from the host too.
+
+**An older build cannot open a save that this version has written, and cannot join a newer one.**
 
 | Where the fish is | What travels |
 | --- | --- |
-| On a rod, on deck or in hands | Size: nothing, every screen works it out. Freshness: `SwimYaw`, which is unused out of the water and then holds 100 minus the freshness |
+| On a rod, on deck or in hands | Size: the top byte of the number the fish already had. Freshness: `SwimYaw`, which is unused out of the water and then holds 100 minus the freshness |
 | In the tray | Size in the top bits of the four stamps the snapshot already had. The snapshot is as long as before |
 | Tin Minnow's net | Two bytes for each fish in `HaulState`. The largest message is 1,040 bytes |
 | Longline | Two bytes for each hook |
@@ -66,6 +112,27 @@ The size of a fish comes from which fish it is: its school and its place there, 
 | --- | --- | --- | --- |
 | `Least`, `Most` | FishMark.cs | 0.5, 1.5 | Smallest and largest length against the usual one |
 | `Steps`, `Usual` | FishMark.cs | 62, 31 | Number of the largest size, and of the usual one |
+| `Near`, `Remote` | FishMark.cs | 200, 1000 | Metres from the berth where fish start to grow larger, and where they stop |
+| `Grown(size,metres)`, `far` | FishMark.cs | | Size number of a fish that lives so far out, and that distance as 0 near to 1 remote |
+| `Trophy` | FishMark.cs | 56 | Smallest size number of a trophy, 1.4 times the usual length |
+| `Worth(price,size)` | FishMark.cs | | Cents for a fresh fish, to the nearest 50. `price` is for the usual size. A size below 0 has none and brings `price` |
+| `Pay(price,size,grade)` | FishMark.cs | | Cents for a fish of that size and freshness, the same on its label, in the tray and in the books. To the nearest 50 when it has a size |
+| `CommercialHold.Sized(kind)`, `CutCod` | CommercialHold.cs | , 5000 | Whether a kind pays by size, and cents for a gutted cod of the usual size |
+| `CargoItem.Size` | CommercialHold.cs | -1 to 62 | Size number of a fish in the books, -1 for none |
+| `CFYC`, `CFY9`, `CFYX` | PortCodec.Commercial.cs | | Marks at the start of a save with sizes and with who was hired: a company in contract one, one after it, and a test company |
+| `sized`, `loss` | PortCodec.cs | | Whether a save has such a mark, and the cents its rod fish lost when it has not |
+| `look` | PortCodec.Commercial.cs | | Saved byte of a fish: bit 0 for gutted, and the size number plus one above it |
+| `least`, `most` | PortCodec.Commercial.cs | | Cents for the smallest and the largest fish of a kind, which a saved box must lie between |
+| `TopRod`, `ValidRod` | PortCodec.Commercial.cs | $75 | The largest rod fish, and whether so many of them can bring that much |
+| `School.Size(i)`, `home` | Grounds.cs | | Size number of fish `i` of a school, and the metres from the berth to where the school starts the day |
+| `Quay`, `Shy` | Grounds.cs | 170, 20 | Metres from the berth that every rod school in Gull Inlet starts beyond, and how much nearer one may stray later |
+| `Room(p,radius)` | Grounds.cs | | Whether a school may swim there |
+| `Rod.Size`, `hook` | FirstFish.cs | | Size number of the fish on a rod, -1 for the usual one, and the field that holds it above `Rod.Fish` |
+| `Usual` | FirstFish.cs (`CatchHold`) | 2500 | Cents for a usual rod fish, whatever its kind |
+| `Whole(i)`, `Price(i)` | FirstFish.cs | | Cents for fish `i` in the tray while it is fresh, and now |
+| `Spoiled`, `Lost` | FirstFish.cs | | Cents that the fish in latched boxes lost by lying warm, and that all rod fish aboard did |
+| `Receipt.RodLoss` | Payday.cs | | The same in the day's receipt, in the bits of `Packed` above the boxes |
+| `Stock`, `Trawl.Size` | HeronTrawl.cs | | The day's schools, and the size number of one fish the Blue Heron caught |
 | `GradeTicks` | FishMark.cs | 12000 | Ticks out of the water that cost one grade, 50 a second |
 | `Bits` | FishMark.cs | | The two bytes that are sent: size number in the low one, freshness in the high one |
 | `Fresh`, `Grade` | FishMark.cs | 100 to 0, 0 to 2 | Freshness in percent, and the grade it means: 0 above 50%, 1 from 50% down, 2 at 0% |
@@ -98,6 +165,6 @@ The size of a fish comes from which fish it is: its school and its place there, 
 
 ## Checks
 
-`FishSizes`, `FishFreshness`, `FishTub`, `FishColours`, `FishAirborne` and `FishLook` in Tests/FishMarkScenarios.cs, and `NetHands` for the guest's copy. `Tools/Loft` lays four of the painted mackerel, with the reach of a pollock, in the tray, in five mixes of sizes up to the largest, and closes the lid over them.
+`FishSizes`, `FishPrices`, `FishDistance`, `FishFreshness`, `FishTub`, `FishColours`, `FishAirborne` and `FishLook` in Tests/FishMarkScenarios.cs, and `NetHands` for the guest's copy. `Tools/Loft` lays four of the painted mackerel, with the reach of a pollock, in the tray, in five mixes of sizes up to the largest, and closes the lid over them.
 
 **Generate Sea Trial again**, because the tray and the ice chest are new.

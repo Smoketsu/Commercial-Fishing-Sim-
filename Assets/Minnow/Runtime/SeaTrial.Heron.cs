@@ -144,6 +144,7 @@ namespace Minnow
         void PredictShip()
         {
             if(Plant==null || Time.unscaledTime-shipReceived>=.5f)return;
+            Plant.WinchPace=board?.Trade?.Refit.Haul??1; // Every packet brings a new plant, which does not know the company's winch.
             shipSeen.Predict();
         }
 

@@ -7,9 +7,10 @@ namespace Minnow
 {
     public partial struct Fishery
     {
+        /// <summary>Fish on their way to the ice chest: swung aboard, loose, in hands or in the air. Each has a place in the tub promised to it. One nobody buys never goes there, so it is left out.</summary>
         public int Pending
         {
-            get {int count=0;for(int i=0;i<6;i++) if(At(i).Handling) count++;return count;}
+            get {int count=0;for(int i=0;i<6;i++) if(At(i).Handling && RodFish.Sells(Kind(At(i)))) count++;return count;}
         }
         public bool CanLift=>Hold.Room && Hold.Count+Pending<4;
         public static bool CanGrab(V feet,Rod r,int cargo)
@@ -60,7 +61,7 @@ namespace Minnow
             deckSpeed[n]=V.Zero;
         }
 
-        bool HandleCatch(ref Rod r,int n,Sailor who,FishAction action)
+        bool HandleCatch(ref Rod r,int n,Sailor who,FishAction action,Frame hull)
         {
             if(action==FishAction.GrabFish && !Fishing.Busy(who.Id) && Fishery.CanGrab(who.Pos,r,Cargo))
             {
@@ -75,11 +76,23 @@ namespace Minnow
             if(r.Phase!=RodPhase.Held || r.Owner!=who.Id) return false;
             if(action==FishAction.DropFish || action==FishAction.Deposit) CancelHands(Find(who.Id));
             if(action==FishAction.DropFish) {DropCatch(ref r,n);return true;}
+            if(action==FishAction.Deposit && !RodFish.Sells(Fishing.Kind(r)))return ThrowBack(ref r,n,who,hull);
             if(action!=FishAction.Deposit || !Fishing.Hold.Room || !IceOpen || !Fishery.AtIce(who.Pos,Cargo)) return false;
             LandFish(ref r,n);
             return true;
         }
 
+        // A fish nobody buys goes over the nearer side, or over the other one when a wall is in the way. Between two walls it lands on deck.
+        bool ThrowBack(ref Rod r,int n,Sailor who,Frame hull)
+        {
+            int i=Find(who.Id);
+            V from=who.Pos+V.UnitY*(who.Height-.46f),over=V.UnitX*(who.Pos.X<0 && !Fishery.AtIce(who.Pos,Cargo)?-1:1); // over: toward the nearer side, but away from the ice chest, whose open lid is in the way.
+            if(!TakeFlight(ref r,i,n,hull,from,from+over*.3f,over*5+V.UnitY*2.5f) && !TakeFlight(ref r,i,n,hull,from,from-over*.3f,over*-5+V.UnitY*2.5f))DropCatch(ref r,n);
+            return true;
+        }
+
+        // It is back in the sea. The day's sheet counts only those that were worth something.
+        void Lose(int n,Rod r){Miss(n,r.Source);if(RodFish.Sells(Fishing.Kind(r)))Fishing.Hold.Escaped++;}
         // Tells every screen how spoiled the fish is, percent, with the age that LandFish would record now.
         void Age(ref Rod r,int n){if(firstAir[n]!=0)r.SwimYaw=(byte)(100-FishMark.FreshOf(Fishing.Hold.Clock-firstAir[n]+1));}
         void LandFish(ref Rod r,int n)
@@ -93,7 +106,7 @@ namespace Minnow
                 if(Grounds.Close(claimsByRail[n],true)!=1)return;
                 claimsByRail[n]=0;
             }
-            Fishing.Hold.Land(firstAir[n]==0 ? Fishing.Hold.Clock : firstAir[n]-1,r.Pollock,Fishing.Mark(r).Size);
+            Fishing.Hold.Land(firstAir[n]==0 ? Fishing.Hold.Clock : firstAir[n]-1,r.Sort,Fishing.Mark(r).Size);
             firstAir[n]=0;
             if(markedBy!=null && Fishing.Hold.Clock<=markUntil && source==markedSchool)
                 markedBy.Credit(Contribution.Mark);
@@ -161,8 +174,7 @@ namespace Minnow
             r.Point=p;
             if(p.Z<-Deck.Length*.5f && Abs(p.X)<.36f)
             {
-                Miss(n,r.Source);
-                Fishing.Hold.Escaped++;
+                Lose(n,r);
                 r.Clear(RodPhase.Escaped);
             }
         }

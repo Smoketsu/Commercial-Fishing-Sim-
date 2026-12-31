@@ -84,6 +84,7 @@ namespace Minnow
         public int Rail {get;private set;}=-1;        // Pot on the launcher or its line, -1 when the rail is clear.
         public int Table {get;private set;}           // Keepers waiting on the sorting table.
         public readonly CrabTable Back=new CrabTable(); // Small crab and females among them. They go over the side before the keepers can be packed.
+        public float Haul=1;                         // What the winch's speed is multiplied by, see Refit.
         public bool Power {get;private set;}=true;    // Winch and tank pump have electricity.
         public bool Blocked {get;private set;}        // The return pipe of the live wells is blocked.
         public bool Winding {get;private set;}        // The winch pulled during the last tick.
@@ -265,6 +266,7 @@ namespace Minnow
             if(!h.Input(PotStation.Guide,2,h.Generation,seats[Rail*2+1],sequence,true,pull,latch))
                 h.Input(PotStation.Guide,2,h.Generation,seats[Rail*2+1],sequence,true,pull);
             if(latch)lead=false;
+            h.Haul=Haul;
             h.Advance();
             var was=Pose.Phase;Pose=h.Read();
             if(Pose.Phase==SetPhase.Landing && !Pose.Seated && Pose.Tick-Pose.TransferAt>missTicks){h.Relift();Pose=h.Read();Revision++;}
@@ -507,6 +509,7 @@ namespace Minnow
         void StepCrab(Command[] inputs,Frame hull)
         {
             if(Crab==null)return;
+            Crab.Haul=Refit.Haul;
             for(int i=0;i<6;i++) // A basket falls when its carrier is knocked down, grabbed or washed away.
                 if(Crab.Held(i)>=0 && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0))DropBasket(i);
             Crab.Step(Crew,inputs,hull,Risk.Water.Pump!=0,Readings.Red!=0,Fishing.Hold.Clock,Fishing.TripSeed,Box.Owner,Line.User);

@@ -9,13 +9,13 @@ A crew of two or three can bait, set and haul an eight-hook line from Tin Minnow
 3. Choose **Minnow → 2 Build Windows test player**. Copy the same build to every PC.
 4. A company can buy the kit once it has cleared its first contract. No special build is needed.
 
-Host and guests must use the same build. The kit practice uses network version 573. Normal play uses 570 and the commercial test build 571. The net practice uses 572.
+Host and guests must use the same build. The kit practice uses network version 585. Normal play uses 582 and the commercial test build 583. The net practice uses 584.
 
 ## Practice trip
 
 1. Host presses **Practice / Host longline kit**. Guest enters the host's address and presses **Join longline kit**.
 2. Stand at the two tubs behind the hauler on the port side. Look at a hook and hold **LMB** until it is baited and hung. Do all eight.
-3. Steer to a ground. The top right shows the nearest cod and halibut grounds. Stack race is about 160 m from the berth.
+3. Steer to a ground. The top right shows the nearest cod and halibut grounds. Stack race is about 215 m from the berth.
 4. At the hauler press **E** to pick up the first marker. Press and release **LMB** to throw it. Press **E** to drop the first weight.
 5. Press **LMB** to pay out. The helm holds about 3 kn. When all eight hooks are out, stop the boat.
 6. Press **E** to drop the end weight, **E** for the second marker, then **LMB** to throw it.

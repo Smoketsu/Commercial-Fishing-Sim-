@@ -20,7 +20,7 @@ namespace Minnow
             public bool Head;                  // A seal ate the rest.
         }
         public const int MostSent=80;          // Fish one message can list. More than the net, the pen and six pairs of arms hold.
-        public const int MostBytes=56+10*(GillRig.Panels+1)+8*MostSent; // Largest message. Fits one network packet.
+        public const int MostBytes=60+10*(GillRig.Panels+1)+8*MostSent; // Largest message. Fits one network packet.
         public int Tick;                       // Host tick when this was written. Zero means nothing received.
         public int Sea;                        // Trial epoch this belongs to. Older than the world means ignore it.
         public GillStage Stage;
@@ -34,6 +34,9 @@ namespace Minnow
         public float Last;                     // Where along the net the last of those happened, metres.
         public byte Boxes;                     // Closed boxes.
         public readonly byte[] Iced=new byte[2],Room=new byte[2]; // Fish of each of GillRig.Kinds iced this trip, and how many more the boxes take.
+        public readonly byte[] Space=new byte[2]; // Of those, the fish that fit in the tub in the ice chest now.
+        public byte Tub;                       // Net fish in the tub while it stands in the chest.
+        public bool Packing;                   // That box has its ice and takes no more fish.
         public readonly List<Fish> Caught=new List<Fish>();
 
         public int Count(Berth at){int n=0;foreach(var f in Caught)if(f.At==at)n++;return n;}
@@ -55,6 +58,9 @@ namespace Minnow
         /// <summary>Fish in a crew slot's arms, and their kind.</summary>
         public int Held(int slot,out MarketFish kind){int n=0;kind=0;foreach(var f in Caught)if(f.At==Berth.Held && f.Seat==slot){n++;kind=f.Kind;}return n;}
         public int RoomFor(MarketFish kind)=>Room[kind==GillRig.Kinds[0]?0:1];
+        public int SpaceFor(MarketFish kind)=>Space[kind==GillRig.Kinds[0]?0:1];
+        /// <summary>The box in the ice chest has to be packed now: it is full, begun, or the last one.</summary>
+        public bool Pack=>Packing || Tub==4 || Tub>0 && Stage==GillStage.Aboard && Caught.Count==0;
         /// <summary>A marker is in reach, but the boat goes too fast to hook it.</summary>
         public bool TooFast(Frame hull)=>Stage==GillStage.Fishing && Nodes.Length>1 && Hookable(hull)<0 && GillRig.Beside(Nodes[0],Nodes[^1],hull)>=0;
         /// <summary>The marker that can be hooked now, 0 or 1, or -1.</summary>
@@ -89,9 +95,9 @@ namespace Minnow
         {
             var s=new GillState{Tick=tick,Sea=sea,Stage=r.Stage,Nodes=new V[r.Count],Lead=r.Lead,Hauled=r.Hauled,Touch=(sbyte)r.Touch,
                 Load=r.Pull.Length(),Speed=r.Speed,Jammed=r.Jammed,Rushed=r.Rushed,Seal=r.Seal,Overboard=r.Overboard,Powered=r.Powered,Turned=r.Turned,
-                Struck=r.Struck,Bitten=r.Bitten,Last=r.Last,Boxes=(byte)r.Boxes};
+                Struck=r.Struck,Bitten=r.Bitten,Last=r.Last,Boxes=(byte)r.Boxes,Tub=(byte)r.Tub,Packing=r.Packing};
             for(int i=0;i<r.Count;i++)s.Nodes[i]=r.Node(i);
-            for(int k=0;k<2;k++){s.Iced[k]=(byte)r.Iced(k);s.Room[k]=(byte)r.Room(GillRig.Kinds[k]);}
+            for(int k=0;k<2;k++){s.Iced[k]=(byte)r.Iced(k);s.Room[k]=(byte)r.Room(GillRig.Kinds[k]);s.Space[k]=(byte)r.Space(GillRig.Kinds[k]);}
             foreach(var f in r.All)
                 if(f.At!=Berth.Iced && s.Caught.Count<MostSent)
                     s.Caught.Add(new Fish{Kind=f.Kind,Mark=r.Mark(f),At=f.At,Seat=(byte)f.Seat,Arc=f.Arc,Tugs=(byte)f.Tugs,Head=f.Head});
@@ -104,7 +110,8 @@ namespace Minnow
             w.Write((byte)Math.Clamp((int)MathF.Round(Load/20),0,255));w.Write((byte)MathF.Round(Speed*100));
             w.Write((byte)((Jammed?1:0)|(Rushed?2:0)|(Seal?4:0)|(Overboard?8:0)|(Powered?16:0)|(Turned?32:0)));
             w.Write(Struck);w.Write(Bitten);w.Write((byte)MathF.Round(Last*4));w.Write(Boxes);
-            for(int k=0;k<2;k++){w.Write(Iced[k]);w.Write(Room[k]);}
+            for(int k=0;k<2;k++){w.Write(Iced[k]);w.Write(Room[k]);w.Write(Space[k]);}
+            w.Write(Tub);w.Write(Packing);
             w.Write((byte)Nodes.Length);
             foreach(var p in Nodes){w.Write(p.X);w.Write(p.Z);w.Write((short)MathF.Round(p.Y*100));}
             w.Write((byte)Caught.Count);
@@ -123,7 +130,8 @@ namespace Minnow
             int flags=r.ReadByte();            // The six switches, in the order Write packs them.
             s.Jammed=(flags&1)!=0;s.Rushed=(flags&2)!=0;s.Seal=(flags&4)!=0;s.Overboard=(flags&8)!=0;s.Powered=(flags&16)!=0;s.Turned=(flags&32)!=0;
             s.Struck=r.ReadByte();s.Bitten=r.ReadByte();s.Last=r.ReadByte()*.25f;s.Boxes=r.ReadByte();
-            for(int k=0;k<2;k++){s.Iced[k]=r.ReadByte();s.Room[k]=r.ReadByte();}
+            for(int k=0;k<2;k++){s.Iced[k]=r.ReadByte();s.Room[k]=r.ReadByte();s.Space[k]=r.ReadByte();}
+            s.Tub=r.ReadByte();s.Packing=r.ReadBoolean();
             s.Nodes=new V[r.ReadByte()];
             for(int i=0;i<s.Nodes.Length;i++){float x=r.ReadSingle(),z=r.ReadSingle();s.Nodes[i]=new V(x,r.ReadInt16()*.01f,z);}
             for(int n=r.ReadByte();n>0;n--)
@@ -152,7 +160,8 @@ namespace Minnow
                 if(!Fishery.AtIce(self.Pos,cargo))return $"Carry {load} to the ice chest     G  Put down";
                 if(!iceOpen)return "E  Open ice chest     G  Put down";
                 if(s.RoomFor(kind)==0){cut=GillAct.Toss;return $"No box left for {load}     X  Throw back";} // Not on G: a crewmate may take the last room after this player has read "Put down".
-                use=GillAct.Ice;return $"E  Ice {load}     G  Put down";
+                if(s.SpaceFor(kind)==0)return HaulGuide.NoTub+"     G  Put down";
+                use=GillAct.Ice;return $"E  Box {load}     G  Put down";
             }
             bool rail=GillGear.AtRail(self.Pos),well=GillGear.AtPen(self.Pos);
             int inWell=s.Count(Berth.Well);
@@ -207,6 +216,7 @@ namespace Minnow
             if(s.Stage==GillStage.Hauling && !s.Powered)return "No power for the hauler";
             var kind=default(MarketFish);int held=slot<0?0:s.Held(slot,out kind); // This player's own armful.
             if(held>0)return s.RoomFor(kind)>0?"Take the fish to the ice chest":"Throw them back at the open chest";
+            if(s.Pack && !pilot && slot>=0)return s.Packing?"Seal the box and carry it to its pad":"Add ice to the box in the chest";
             int rail=s.Count(Berth.Scoop),well=s.Count(Berth.Well); // Fish in the mesh over the pen, and in it.
             bool hangs=s.Hangs(out bool head),full=hangs?!head && s.PenFull:well>=GillRig.PenHolds; // full: the pen has to be emptied before anything else can come free.
             string ice=well>=GillRig.PenHolds?"The pen is full. Ice the fish":"Ice the carried fish first"; // What to do then.

@@ -27,7 +27,7 @@ namespace Minnow
         bool inDesk;                            // The crew is in port, as of the last frame.
         Vector2 scroll;                         // Of the list of boxes.
         float pageWide,pageHigh,left;           // Size of the screen in page units, and where the middle 1600 of it start.
-        const float ClickGap=.5f;                  // Seconds after a press before a button that ends or buys something takes another one.
+        const float ClickGap=.5f;                  // Seconds after a press before a button that ends or buys something takes another one. After a purchase the dearer gear is on the same button.
         float finalAt=-9;                     // When such a button last took a press.
         float leaveAsked=-9;                    // When the leave button was pressed once. It asks again before it leaves.
         void ResetDesk()
@@ -44,9 +44,9 @@ namespace Minnow
         }
         // The name of a crew member, with their seat when somebody else has the same one. seat: in the company.
         static string CrewName(Company b,int seat)=>b.Members.Count(m=>m.Name==b.Members[seat].Name)>1?b.Label(seat):b.Members[seat].Name;
-        void Request(PortAction action,int target=-1)
+        void Request(PortAction action,int target=-1,int a=0)
         {
-            local.PortRpc(new PortOrder{Action=action,Seat=target,Revision=board.Revision,Trip=board.Generation,Lines=board.Lines});
+            local.PortRpc(new PortOrder{Action=action,Seat=target,A=a,Revision=board.Revision,Trip=board.Generation,Lines=board.Lines});
         }
 
         bool DeskInput()
@@ -164,12 +164,13 @@ namespace Minnow
             if(net.IsHost && MainButton("TRY AGAIN"))Request(PortAction.Retry);
         }
 
-        // One card for each of the crew: their picture, their wallet and their rank.
+        // One card for each of the crew: their picture, their wallet and their rank. A player alone also picks a deckhand here, see HireCard.
         void CrewPage(Company b)
         {
             var aboard=Enumerable.Range(0,b.Members.Count).Where(b.Connected).ToArray(); // Seats with a player in them.
             bool code=b.Online<6 && joinCode!="" && net.IsHost; // Room for a card with the join code.
-            int cards=aboard.Length+(code?1:0);
+            int hands=b.Alone && (b.Planning || b.Continue)?Deckhand.ForHire.Length:0; // Cards of those who can be hired, for a player alone.
+            int cards=aboard.Length+hands+(code?1:0);
             float step=Mathf.Min(384,1540f/Mathf.Max(1,cards)),scale=Mathf.Min(1,step/372); // From one card to the next, and the size of a card.
             float x=left+800-step*cards/2+(step-350*scale)/2;
             for(int k=0;k<cards;k++,x+=step)
@@ -179,6 +180,7 @@ namespace Minnow
                 {
                     PaperLook.Sheet(card,PaperLook.Card);
                     if(k<aboard.Length)CrewCard(b,aboard[k],card);
+                    else if(k<aboard.Length+hands)HireCard(Deckhand.ForHire[k-aboard.Length],card,!voiceSettings);
                     else
                     {
                         PaperLook.Frame(new Rect(card.x+18,card.y+18,314,554),PaperLook.Faint,3);

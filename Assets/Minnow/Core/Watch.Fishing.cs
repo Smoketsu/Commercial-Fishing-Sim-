@@ -19,7 +19,7 @@ namespace Minnow
         }
         // Written in Grounds.cs. Tools/Operations builds with an older Grounds.cs, where this call drops out.
         partial void StockBottom(int seed);
-        partial void PollockFight(ref Rod r,int n,Frame hull,Command cmd,ISea sea,int lightTouch,ref bool done);
+        partial void PollockFight(ref Rod r,int n,Frame hull,Command cmd,ISea sea,int lightTouch,float crank,ref bool done);
         void ReleaseFish(int n)
         {
             if(claimsByRail[n]!=0)Grounds.Close(claimsByRail[n],false);
@@ -94,7 +94,7 @@ namespace Minnow
             if(n<0 || n>=6 || Rigging.Masked(Fitted,n) || Fishing.Hold.Carrier==id) return false;
             ref Rod r=ref Rail(n);
             if(r.Revision!=revision) return false;
-            if(r.Handling) return HandleCatch(ref r,n,s,action);
+            if(r.Handling) return HandleCatch(ref r,n,s,action,hull);
             if(!Fishery.Reach(s.Pos,n)) return false;
             if(action==FishAction.Take)
             {
@@ -143,7 +143,9 @@ namespace Minnow
                     if(r.Phase!=RodPhase.Dip) return false;
                     fights[n]=default;
                     r.Fish=++serial; r.Phase=RodPhase.Fighting;
+                    if(Grounds!=null)r.Size=FishMark.Grown(FishMark.Roll(Fishing.TripSeed,r.Fish),Inlet.Range(r.Point,Harbor.Berth));
                     r.Pollock=Grounds!=null && sourceId[n]>0 && Grounds.Groups[sourceId[n]].Species==StockKind.Pollock;
+                    r.Sort=RodFish.Sort(Region.Now.Id,Fishing.TripSeed,r.Fish,r.Pollock,Soundings.Depth(r.Point));
                     r.DepthMm=(short)MathF.Round((r.LeaderLength+.145f)*1000);
                     r.Point.Y-=r.Depth;
                     r.Payout=V.Distance(hull.World(Deck.Socket(n)),r.Point);
@@ -155,6 +157,8 @@ namespace Minnow
             }
         }
 
+        // Where the box of fish is now, for its weight. Deck metres.
+        public V Tray{get{int i=Find(Fishing.Hold.Carrier);return i<0?IceStation.Tray:Crew[i].Pos;}}
         bool PackRequest(Sailor s,FishAction action,int revision)
         {
             ref CatchHold h=ref Fishing.Hold;
@@ -163,11 +167,11 @@ namespace Minnow
             {
                 if(h.Carrier!=s.Id) return false;
                 if(action==FishAction.Return) {h.Carrier=0;h.Revision++;return true;}
-                if(action!=FishAction.Stow || !Fishery.AtPad(s.Pos,h.Slots)) return false;
-                h.Latch();Duties[Find(s.Id)]?.Credit(Contribution.Box);return true;
+                if(action!=FishAction.Stow || !Fishery.AtPad(s.Pos,h.Pad)) return false;
+                if(h.Netted){h.Stage=Pack.Latched;h.Carrier=0;h.Revision++;}else h.Latch();Duties[Find(s.Id)]?.Credit(Contribution.Box);return true;
             }
             if(!IceOpen || !Fishery.AtIce(s.Pos,Cargo)) return false;
-            if(action==FishAction.Ice && Fishing.Pending==0 && h.Stage==Pack.Filling)
+            if(action==FishAction.Ice && (Fishing.Pending==0 || h.Netted) && h.Stage==Pack.Filling)
             {
                 h.Freeze();
             }
@@ -245,9 +249,11 @@ namespace Minnow
                 else if(r.Phase==RodPhase.Fighting)
                 {
                     var cmd=i<0 ? default:inputs[i];
-                    int touch=Rank(i,Talent.LightTouch);bool done=false; // done: PollockFight took this tick.
-                    PollockFight(ref r,n,hull,cmd,sea,touch,ref done);
-                    if(!done)FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,touch);
+                    var skills=i<0?null:Duties[i]?.Skills;
+                    int touch=skills?.LineRank??0;float crank=skills?.Crank??1; // How much more the line takes, in ranks, and the reel's winding speed.
+                    bool done=false; // PollockFight took this tick.
+                    PollockFight(ref r,n,hull,cmd,sea,touch,crank,ref done);
+                    if(!done)FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,touch,size:Fishing.Mark(r).Scale,crank:crank);
                     if(!r.Fishing)ReleaseFish(n);
                     if(r.Phase!=RodPhase.Alongside) continue;
                 }

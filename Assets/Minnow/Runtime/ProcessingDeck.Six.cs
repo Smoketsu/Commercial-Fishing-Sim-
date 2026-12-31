@@ -33,7 +33,7 @@ namespace Minnow.Processing
                 !int.TryParse(Option("-procSeat"), out requested) || requested < 1 || requested > 6 ||
                 !int.TryParse(Option("-procFps"), out cadence) || cadence < 0 || cadence > 30 ||
                 (route != "manual" && route != "powered" && route != "recovery") ||
-                net.NetworkConfig.ProtocolVersion != 1212)
+                net.NetworkConfig.ProtocolVersion != 1214)
             {
                 Debug.LogError("[ProcSix] FAIL invalid launcher options, protocol or scene");
                 Application.Quit(2);

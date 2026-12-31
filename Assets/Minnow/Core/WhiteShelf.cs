@@ -37,7 +37,7 @@ namespace Minnow
         static Bank Rod(string name,Habitat zone,V p)=>new Bank(name,zone,p.X,p.Z,30);
         // Pollock for a crew that waits while pots soak: one school at the quay and one beside each crab ground.
         public override Bank[] Banks {get;}={
-            Rod("Pier head",Habitat.Cove,P(270,400)),Rod("Spit lee",Habitat.Channel,P(820,560)),
+            Rod("Pier head",Habitat.Cove,P(290,480)),Rod("Spit lee",Habitat.Channel,P(820,560)),
             Rod("Priest bank",Habitat.Headland,P(1110,1110)),Rod("Outer shelf",Habitat.Offshore,P(1530,960))};
         // c: chart metres. A shallow harbor, then a wide shelf that drops towards the east.
         protected override float Floor(V c)=>22+2*Sin(c.X*.009f+c.Z*.007f)+16/(1+Exp((1050-c.X)/110));

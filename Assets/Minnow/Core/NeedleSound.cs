@@ -40,7 +40,7 @@ namespace Minnow
         public override HerringGround[] Herring {get;}={};
         // Mackerel shelter beside every longline ground, so nobody waits with idle rods while a line soaks.
         public override Bank[] Banks {get;}={
-            Rod("Pier head",Habitat.Cove,P(262,400)),Rod("First needle",Habitat.Channel,P(450,460)),
+            Rod("Pier head",Habitat.Cove,P(290,480)),Rod("First needle",Habitat.Channel,P(450,460)),
             Rod("West bay",Habitat.Cove,P(330,760)),Rod("South wall",Habitat.Headland,P(700,260)),
             Rod("Island lee",Habitat.Headland,P(850,480)),Rod("North race",Habitat.Channel,P(1010,820))};
         // Deep in the middle, deeper to the east.

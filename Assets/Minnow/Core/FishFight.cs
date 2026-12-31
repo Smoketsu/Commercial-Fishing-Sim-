@@ -56,8 +56,10 @@ namespace Minnow
 
         // demanding: the reel alone barely moves a tight line, so the player has to pump and aim.
         // Off by default. The main game turns it on for pollock, and the species practice for every fish but mackerel.
+        // size: length against the usual one of its kind. A longer fish swims harder.
         // species: 0 is the main game's mackerel. company: the line forgives as much as it does with that mackerel. The main game sets it for pollock.
-        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1,bool atlantic=false,bool demanding=false,bool company=false)
+        // crank: what the winding speed is multiplied by, more than 1 with a better reel.
+        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1,bool atlantic=false,bool demanding=false,bool company=false,float crank=1)
         {
             company|=species==0;
             V socket=hull.World(Deck.Socket(rail));
@@ -75,7 +77,7 @@ namespace Minnow
             float cross=move.Side*(1-2*RodMotion.Ramp((t-move.Turn)/27)
                 +2*RodMotion.Ramp((t-move.Start+21)/24)-RodMotion.Ramp((t-move.End)/24));
             float pace=move.Power*strength;
-            if(species!=0)pace*=Math.Clamp(.75f+.25f*size,.82f,1.22f);
+            pace*=Math.Clamp(.75f+.25f*size,.82f,1.22f);
             float sideways=cross*(move.Running ? 2.75f:1.76f)*pace*(.38f+.62f*room);
             float approach=RodMotion.Ramp((t-move.Turn)/15)-RodMotion.Ramp((t-move.Start+32)/15);
             float sprint=move.Running ? 1.72f*pace:(.28f-1.52f*approach)*strength;
@@ -124,6 +126,7 @@ namespace Minnow
             state.Stroke+=gain-lower;
             float rate=wind ? (rod.Slack>.08f ? -3.1f:-2.22f+.87f*opposition-.36f*state.Fatigue):
                 ease ? 1.18f:0;
+            if(wind) rate*=crank;
             if(demanding && wind && rod.Slack<=.08f) rate*=CrankShare*tracked;
             if(move.Running) rate+=1.05f*pace;
             rod.Payout=Math.Clamp(rod.Payout+rate*Dt-gain+Max(0,lower-(wind ? .087f:0)),.85f,32);
@@ -143,7 +146,7 @@ namespace Minnow
             rod.Tension=Max(.025f,rod.Tension+stress*Dt+gain*.105f);
             if(rod.Tension>=1+.05f*lightTouch) {rod.Clear(RodPhase.Broken);return;}
             float work=excess<-.02f ? -.035f:move.Running ? .16f:wind ? .055f*tracked:0;
-            state.Fatigue=Clamp(state.Fatigue+work*Dt+gain*.08f);
+            state.Fatigue=Clamp(state.Fatigue+(work*Dt+gain*.08f)/(company || species==0?size:1)); // In the main game a big fish takes longer to tire.
 
             // A taut line pulls on the swimmer. Keep the mouth outside the gunwale
             // and avoid a negative square root when heave lifts the rail above payout.

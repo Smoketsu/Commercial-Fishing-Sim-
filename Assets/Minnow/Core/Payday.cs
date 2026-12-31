@@ -51,12 +51,15 @@ namespace Minnow
         internal CargoItem[] Items=Array.Empty<CargoItem>();
         public CargoBatch[] Cargo {get;internal set;}=Array.Empty<CargoBatch>();
         public IReadOnlyList<CargoItem> Audit=>Array.AsReadOnly(Items);
-        public int FreshCents=>(Deposited-Cargo.Sum(c=>c.Count))*2500+Cargo.Sum(c=>c.Fresh);
+        public int RodLoss=>(Packed>>18)*50; // Cents the rod fish lost by lying warm, in the bits of Packed above the boxes. PortCodec works it out for receipts from before price went by size.
+        public int FreshCents=>Boxes.Sum()+LooseCents+RodLoss+Cargo.Sum(c=>c.Fresh);
         public int InBox(int i)=>(Packed>>(3*i))&7;
         public int[] Awards=Array.Empty<int>();
         public int[] Crew=Array.Empty<int>(),Wages=Array.Empty<int>(),Boxes=Array.Empty<int>();
         public bool Late;
         public Loss Disaster;
+        public Hire Hand;                       // The deckhand hired for this day, or None.
+        public int HandPay=>Hand==Hire.None?0:Gross*Deckhand.Terms(Hand).Share/100; // Their share of the sale, in dollars. Never more than the day brought in.
         public int Deposited
         {
             get {int n=LooseCount+Cargo.Sum(c=>c.Count);for(int i=0;i<Boxes.Length;i++) n+=InBox(i);return n;}
@@ -65,7 +68,7 @@ namespace Minnow
         public int OnTimeValue=>Cargo.Sum(c=>Harbor.Price(c.Cents,false))+Boxes.Sum(c=>Harbor.Price(c,false))+Harbor.Price(LooseCents,false);
         public int Gross=>Disaster!=Loss.None ? 0:Cargo.Sum(c=>Late && c.Loose?0:Harbor.Price(c.Cents,Late))+Boxes.Sum(c=>Harbor.Price(c,Late))+(Late ? 0:Harbor.Price(LooseCents,false));
         public int Credit=>Late ? 0:Gross;
-        public int Closing=>Opening+Gross-Wages.Sum();
+        public int Closing=>Opening+Gross-HandPay-Wages.Sum();
     }
 
     public sealed class Company
@@ -79,6 +82,8 @@ namespace Minnow
         public readonly List<Account> Members=new List<Account>();
         public readonly List<Receipt> Days=new List<Receipt>();
         public Receipt Last=>Days.Count==0 ? null:Days[Days.Count-1];
+        // Whoever was hired last, or None. A day with a crew in between does not count. Host only, because guests do not get finished contracts.
+        public Hire LastHire=>(Trade?.history??new List<Receipt>()).Concat(Days).LastOrDefault(d=>d.Hand!=Hire.None)?.Hand??Hire.None;
         public Commercial Trade {get;internal set;}
         public static Company Trial()=>new Company{Trade=new Commercial()};
         public static Company Test()=>new Company{Trade=new Commercial(),Testing=true};
@@ -87,7 +92,7 @@ namespace Minnow
         public int Start=200;                   // Dollars the company began with. Only a test company may differ.
         public bool Crewed=>Online>=1;                 // Enough players to leave the pier. One alone takes a deckhand, see Alone.
         public bool Alone=>!Testing && Online==1;      // One player is connected, so a hired deckhand would come along on the next trip.
-        // The hired deckhand is on this trip: its manifest names one player. Every screen can work this out, so nothing about it is saved or sent.
+        // The hired deckhand is on this trip: its manifest names one player. Every screen can work this out, and who was hired is on the receipt.
         public bool Hired=>!Testing && Stage==TripStage.Sailing && Last.Crew.Length==1;
         public int Seats=>Math.Max(2,Online);      // Crew size used for the sales target. One tester gets the two-player target.
         public int Period=>Trade?.Period??1;
@@ -220,8 +225,10 @@ namespace Minnow
         bool Captain(ulong actor,int revision)=>!Frozen && revision==Book.Revision &&
             Book.Captain>=0 && Book.Seat(actor)==Book.Captain;
         // offer: which of Offers to sign. Only read when the last contract is cleared.
-        public bool Depart(ulong actor,int revision,int offer=0)
+        // hand: who to hire when one player sails alone, None for the plain deckhand. Not read otherwise.
+        public bool Depart(ulong actor,int revision,int offer=0,Hire hand=Hire.None)
         {
+            if(hand>Hire.OldHand)return false;
             if(!Captain(actor,revision) || !Book.Crewed || !Book.Planning && !Book.Continue) return false;
             var desk=Book.Offers();
             if(Book.Continue && (offer<0 || offer>=desk.Length || !Book.Equipped(desk[offer])))return false;
@@ -247,6 +254,7 @@ namespace Minnow
             // The previous day's mate may be offline on a restored Paid save.
             // They must sail on this manifest to inherit the signing authority.
             if(!next.Connected(next.Mate)) next.Mate=-1;
+            next.Last.Hand=!Book.Alone?Hire.None:hand==Hire.None?Hire.Deckhand:hand;
             next.Stage=TripStage.Sailing;
             return Commit(next);
         }
@@ -299,9 +307,9 @@ namespace Minnow
             var h=state.Hold;
             d.Boxes=new int[h.Slots];
             for(int i=0;i<h.Slots;i++) d.Boxes[i]=h.BatchCents(i);
-            d.LooseCount=h.Count;
+            d.LooseCount=h.Netted?0:h.Count; // Net fish are in the books or nowhere.
             d.LooseCents=h.CurrentCents;
-            d.Escaped=h.Escaped;d.Packed=h.Packed&CatchHold.BoxBits;d.Uncollected=state.Pending;
+            d.Escaped=h.Escaped;d.Packed=h.Packed&CatchHold.BoxBits|h.Lost/50<<18;d.Uncollected=state.Pending;
             RecordCargo(d);
             SettleTraining(next);
             next.Stage=TripStage.Settlement;

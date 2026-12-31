@@ -54,7 +54,7 @@ namespace Minnow
             return null;
         }
         int DockSkill=>SkillsOf(latest.Pilot)?.Bonus(Talent.SoftDock)??0;
-        int ExposureFor(ulong id)=>Danger.Exposure-(SkillsOf(id)?.Has(Gear.Coat)==true ? 250:0);
+        int ExposureFor(ulong id)=>Danger.Exposure-(SkillsOf(id)?.Warmth??0);
         public Company Ledger=>board;
 
         void PrepareProfile()
@@ -75,7 +75,7 @@ namespace Minnow
             PlayerPrefs.SetString(Application.isEditor ? "minnow.editor":"minnow.name",skipper);
             PlayerPrefs.Save();
             net.NetworkConfig.ConnectionData=Encoding.ASCII.GetBytes(profile.ToString("N")+skipper);
-            company=null;board=null;railChoice=RailKit.None;nextReportRequest=0;inDesk=false;PutAwayDesk();publish=false;boarding.Clear();reserved.Clear();ResetDesk();
+            company=null;board=null;railChoice=RailKit.None;hire=Hire.None;nextReportRequest=0;inDesk=false;PutAwayDesk();publish=false;boarding.Clear();reserved.Clear();ResetDesk();
             if(host && payday)
             {
                 if(string.IsNullOrWhiteSpace(slotName) || slotName.Length>16 ||
@@ -181,6 +181,7 @@ namespace Minnow
                     FitBoat(BoatFor(company.Book,railChoice));
                     Region.Use(Waters(company.Book)); // Before the trip, whose storm and schools depend on it.
                     sim.StartTrip(company.Book.Last.Seed);
+                    sim.Refit=company.Book.Trade?.Refit??default; // What the shop has made better on this boat.
                     // Before the grounds open, because each kit also places its own fish. Clear the last trip's kit first.
                     var rail=Fitting(company.Book,NextRail);
                     sim.FitNet(false);sim.FitLine(false);sim.FitSquid(false);sim.FitTuna(false);sim.FitGill(false);
@@ -243,7 +244,7 @@ namespace Minnow
         bool Simulated=>ledgerOnly || company?.Book.Testing==true; // Gear without a model may still be bought on paper.
         // Tin Minnow's kits and the bigger boats are really in the game, so buying them needs no simulated fitting.
         bool RealFit(Installation fit)=>fit is Installation.LineKit or Installation.Net or Installation.Gillnet or Installation.Heron ||
-            fit==Installation.Northbound && HasNorthbound;
+            fit==Installation.Northbound && HasNorthbound || Upgrade.Of(fit)!=null;
         bool FitsTrial(Installation fit)=>RealFit(fit) || fit!=Installation.Northbound && (CanInstall!=null?CanInstall(fit):Simulated);
         public void PortRequest(ulong sender,PortOrder order)
         {
@@ -266,8 +267,9 @@ namespace Minnow
                             company.Book.Continue || company.Book.Trade?.Kits.Contains((RailKit)order.Seat)!=true))return;
                     railChoice=(RailKit)order.Seat;break;
                 case PortAction.Depart:
+                    if(order.A<0 || order.A>(int)Hire.OldHand)return; // Before it becomes a byte, where 257 would be a greenhorn.
                     if(company.Book.Continue && !TwoBoats(company.Book))railChoice=RailKit.None; // The new contract may need the other kit.
-                    company.Depart(sender,rev,order.Seat);break;
+                    company.Depart(sender,rev,order.Seat,(Hire)order.A);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);
                     if(sim.Kraken.Here && order.Action!=PortAction.CastOff)break; // She can't be tied up or sell her catch in its arm.
