@@ -193,7 +193,7 @@ namespace Minnow
         {
             Rods(false);Held=Tray=Bar=false;
             float Sea(Vector3 at)=>ocean.DisplayHeight(at.N()); // Height of the water at a world place.
-            Vector3 Afloat(Vector3 at){var w=hull.TransformPoint(at);w.y=Sea(w)-TunaRig.Under;return hull.InverseTransformPoint(w);} // Just below the drawn surface, as the host has it. at: hull metres.
+            Vector3 Afloat(Vector3 at,float under=TunaRig.Under){var w=hull.TransformPoint(at);w.y=Sea(w)-under;return hull.InverseTransformPoint(w);} // Just below the drawn surface, as the host has it. at: hull metres. under: metres below it.
             float side=s.Corner==0?-1:1;                        // Side of the boat the fish is on.
             bool alongside=s.Stage>TunaStage.Circle;
             // A new throw starts where the harpoon was drawn last. A miss flies on to the water.
@@ -201,8 +201,7 @@ namespace Minnow
             {
                 flown=back=0;hit=s.Hits!=hits;start=harpoon.localPosition;aim=harpoon.localRotation;
                 Vector3 o=harpoon.position,d=harpoon.up;
-                var fall=o+d*(d.y<-.05f?Mathf.Clamp((Sea(o+d*4)-o.y)/d.y,2,8):8); // Where a miss comes down, in the world. A level pole gets there too.
-                fall.y=Sea(fall);splash=hull.InverseTransformPoint(fall);
+                splash=hull.InverseTransformPoint(o+d*(d.y<-.05f?Mathf.Clamp((Sea(o+d*4)-o.y)/d.y,2,8):8)); // Afloat below puts it on the water, also for a level pole.
             }
             fresh=false;throws=s.Throws;hits=s.Hits;
             bool wait=Aloft && hit;                             // The fish stays where it was until the harpoon is there.
@@ -290,6 +289,7 @@ namespace Minnow
             Vector3 stuck=tip-aim*Y*(Pole-.1f);                       // Middle of the harpoon in the fish, .1 m deep.
             if(Aloft)
             {
+                if(!hit)splash=Afloat(splash,0);                      // The boat rolls and the waves move while it flies.
                 var end=hit?stuck:splash;
                 flown=Mathf.Min(1,flown+Time.deltaTime*Throw/Mathf.Max(1,Vector3.Distance(start,end)));
                 harpoon.localPosition=Vector3.Lerp(start,end,flown)+Y*(.15f*Mathf.Sin(flown*Mathf.PI));harpoon.localRotation=aim;
