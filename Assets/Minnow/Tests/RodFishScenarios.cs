@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using V=System.Numerics.Vector3;
 
@@ -33,7 +34,49 @@ namespace Minnow
         }
         // Number of the first fish on trip 0 in Gull Inlet that sells, or that nobody buys.
         static int StrangerNumber(bool sells)=>Enumerable.Range(5,500).First(n=>RodFish.Sort(RegionId.GullInlet,0,n,false) is var s && s>1 && RodFish.Sells(RodFish.Kind(RegionId.GullInlet,s))==sells);
-        // The ice chest takes a haddock and keeps its kind. It refuses a sculpin, which goes over the side from anywhere on the open deck and is not counted as lost.
+        // A fish nobody buys takes no place from one that sells: not in the tub, not from the net's boxes and not on the pay sheet.
+        static void RodFishReserves()
+        {
+            int unsold=StrangerNumber(false),sold=StrangerNumber(true); // Fish numbers.
+            Rod Held(int fish)=>new Rod{Phase=RodPhase.Held,Owner=1,Fish=fish,Revision=8};
+            foreach(bool idle in new[]{true,false})             // idle: crewmate 1 holds the fish nobody buys, or else one that sells.
+            {
+                var t=ToIce();var w=t.w;w.Crew[0].Board(new V(0,0,-3));w.Fishing.A=default;
+                SeedTray(t,3);w.Fishing.B=Held(idle?unsold:sold);
+                w.Fishing.D=new Rod{Phase=RodPhase.Alongside,Fish=sold,Owner=3};t.Stand(2,3);
+                Check(w.Fishing.CanLift==idle && w.Fishing.Pending==(idle?0:1),"a place in the tub, unsold "+idle);
+                Check(t.Ask(2,FishAction.Lift,3)==idle,"a fourth fish comes aboard, unsold "+idle);
+                w.Fishing.D=default;
+                Check(t.Ask(1,FishAction.Ice,-1)==idle,"three fish are iced, unsold "+idle);
+            }
+            string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N")); // Throwaway save.
+            void Tidy(){foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
+            try
+            {
+                var p=Open(file);
+                while(p.Book.Trade==null || !p.Book.Continue)Work(p);
+                Check(p.Depart(1,p.Book.Revision),"sails "+p.Error);
+                var f=new Fishery{A=Held(sold)};
+                Check(!p.TransferCargo(p.Book.Generation,0,ref f,LoadBoxes(6,MarketFish.Squid)),"a good fish keeps a pad");
+                f.A=Held(unsold);
+                Check(p.TransferCargo(p.Book.Generation,0,ref f,LoadBoxes(6,MarketFish.Squid)),"six boxes of squid");
+                Check(p.Tick(f,Loss.Flood) && p.Book.Last.Uncollected==0,"left on deck");
+                // No save, copy or guest's report brings a job for a kind that only a rod takes.
+                bool Reads(Action read){try{read();return true;}catch(InvalidDataException){return false;}}
+                Tidy();p=Open(file);
+                while(p.Book.Trade==null || !p.Book.Continue)Work(p);
+                Check(p.Depart(1,p.Book.Revision),"sails again "+p.Error);
+                foreach(MarketFish kind in Enum.GetValues(typeof(MarketFish)))
+                {
+                    var c=p.Book.Contract;bool fine=kind<=MarketFish.Scallop; // The job, and whether anybody may ask for this kind.
+                    p.Book.signed=new Contract(c.Region,kind,c.Days,c.Target,c.Weather,c.Threat);
+                    Check(Reads(()=>PortCodec.ReadReport(PortCodec.Report(p.Book)))==fine && Reads(()=>PortCodec.Copy(p.Book))==fine,"a job for "+kind);
+                    Check(fine || !Commercial.Permits(kind,x=>true),"a hold takes "+kind);
+                }
+            }
+            finally{Tidy();}
+        }
+        // The ice chest takes a haddock and keeps its kind. It refuses a striped bass, which goes over the side from anywhere on the open deck and is not counted as lost.
         static void RodFishThrownBack()
         {
             int unsold=StrangerNumber(false),sold=StrangerNumber(true),overboard=0,spots=0; // Fish numbers, and how many throws reached the sea.

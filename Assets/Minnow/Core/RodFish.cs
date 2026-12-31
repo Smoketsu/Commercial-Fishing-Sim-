@@ -8,7 +8,7 @@ namespace Minnow
     /// </summary>
     public static class RodFish
     {
-        public const int Lesson=4;                  // The first fish of a trip are always of the school: a full box, and what the first trip teaches.
+        public const int Lesson=4;                  // The first fish hooked on a trip are always of the school, because the first trip's tips are about them.
         // Kinds of each region and how many of 100 fish they are, on average. At most six, because a fish in the tub has three bits, see CatchHold.Sort.
         static readonly (MarketFish Kind,int Share)[]
             gull={(MarketFish.Haddock,14),(MarketFish.Redfish,8),(MarketFish.StripedBass,5),(MarketFish.Sculpin,5)},
@@ -43,8 +43,8 @@ namespace Minnow
         }
         /// <summary>False for a kind that no buyer takes. The ice chest refuses it, and the crew throws it back.</summary>
         public static bool Sells(MarketFish kind)=>!(kind is MarketFish.StripedBass or MarketFish.Sculpin or MarketFish.CuckooWrasse or MarketFish.KelpGreenling or MarketFish.Lingcod or MarketFish.IrishLord);
-        /// <summary>It runs down on the hook and has to be pumped up, as a pollock does. The rest run across, as mackerel do.</summary>
-        public static bool Dives(MarketFish kind)=>kind>MarketFish.Scallop && !(kind is MarketFish.StripedBass or MarketFish.AtkaMackerel or MarketFish.CuckooWrasse);
+        /// <summary>It runs down on the hook and has to be pumped up. The rest run across, as mackerel do. In Alaska every rod fish dives, see PollockFight.</summary>
+        public static bool Dives(MarketFish kind)=>kind==MarketFish.Pollock || kind>MarketFish.Scallop && !(kind is MarketFish.StripedBass or MarketFish.AtkaMackerel or MarketFish.CuckooWrasse);
         /// <summary>It is drawn among the schools near the top. The others keep to the bottom and are first seen on the hook.</summary>
         public static bool Mingles(MarketFish kind)=>!(kind is MarketFish.Sculpin or MarketFish.IrishLord or MarketFish.Wolffish or MarketFish.Lingcod);
     }

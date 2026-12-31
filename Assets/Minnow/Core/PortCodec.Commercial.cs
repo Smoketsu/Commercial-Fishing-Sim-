@@ -91,7 +91,8 @@ namespace Minnow
         static Contract ReadContract(BinaryReader r)
         {
             var c=new Contract((RegionId)r.ReadByte(),(MarketFish)r.ReadByte(),r.ReadByte(),r.ReadInt32(),(TripWeather)r.ReadByte(),(ThreatKind)r.ReadByte());
-            Check(Region.Of(c.Region)?.Fish.Length>0 && Enum.IsDefined(typeof(MarketFish),c.Fish) && c.Days>=Contracts.Shortest && c.Days<=Contracts.Longest &&
+            Check(Region.Of(c.Region)?.Fish.Length>0 && Enum.IsDefined(typeof(MarketFish),c.Fish) && c.Fish<=MarketFish.Scallop && // No job asks for the kinds that only a rod takes.
+                c.Days>=Contracts.Shortest && c.Days<=Contracts.Longest &&
                 Enum.IsDefined(typeof(TripWeather),c.Weather) && Enum.IsDefined(typeof(ThreatKind),c.Threat));
             return Moved(c);
         }

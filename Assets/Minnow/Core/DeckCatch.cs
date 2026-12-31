@@ -7,9 +7,10 @@ namespace Minnow
 {
     public partial struct Fishery
     {
+        /// <summary>Fish on their way to the ice chest: swung aboard, loose, in hands or in the air. Each has a place in the tub promised to it. One nobody buys never goes there, so it is left out.</summary>
         public int Pending
         {
-            get {int count=0;for(int i=0;i<6;i++) if(At(i).Handling) count++;return count;}
+            get {int count=0;for(int i=0;i<6;i++) if(At(i).Handling && RodFish.Sells(Kind(At(i)))) count++;return count;}
         }
         public bool CanLift=>Hold.Room && Hold.Count+Pending<4;
         public static bool CanGrab(V feet,Rod r,int cargo)

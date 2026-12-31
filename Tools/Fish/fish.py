@@ -167,6 +167,9 @@ def build(fish, light):
     right = n[..., 2].mean() > 0                    # The right side must look toward +z.
     n = n if right else -n
     mirror = np.array([1, 1, -1.])
+    # The first and last ring once more, pulled to the middle: they close the nose and the end of the stalk.
+    p = np.concatenate([p[:1] * [1, 1, 0], p, p[-1:] * [1, 1, 0]])
+    n, uv = (np.concatenate([k[:1], k, k[-1:]]) for k in (n, uv))
     m.sheet(p, uv, flip=False, normals=n)
     m.sheet(p * mirror, uv, flip=True, normals=n * mirror)
 

@@ -523,7 +523,7 @@ namespace Minnow
         // pumped. done: set, so that StepFishing leaves out the mackerel's fight. The rest: see FishFight.Step.
         partial void PollockFight(ref Rod r,int n,Frame hull,Command cmd,ISea sea,int lightTouch,ref bool done)
         {
-            if(!r.Pollock && !RodFish.Dives(Fishing.Kind(r)))return;
+            if(!RodFish.Dives(Fishing.Kind(r)) && !(r.Pollock && Region.Now.Rod==MarketFish.Pollock))return; // Rods meet only divers where pollock is the region's rod fish.
             done=true;
             FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,lightTouch,StockKind.Pollock,Fishing.Mark(r).Scale,atlantic:Region.Now.Rod==MarketFish.Mackerel,demanding:true,company:true);
         }
