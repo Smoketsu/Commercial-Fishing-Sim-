@@ -65,7 +65,9 @@ namespace Minnow
 
         /// <summary>Usual length in centimetres from snout to tail, or 0 for a kind whose size does not vary.</summary>
         public static int Length(MarketFish kind)=>kind switch {
-            MarketFish.Mackerel=>36,MarketFish.Herring=>26,MarketFish.Pollock=>48,MarketFish.Salmon=>60,MarketFish.Cod=>72,MarketFish.Halibut=>110,MarketFish.Skipjack=>60,MarketFish.Scallop=>13,_=>0}; // A scallop across its shell.
+            MarketFish.Mackerel=>36,MarketFish.Herring=>26,MarketFish.Pollock=>48,MarketFish.Salmon=>60,MarketFish.Cod=>72,MarketFish.Halibut=>110,MarketFish.Skipjack=>60,MarketFish.Scallop=>13, // A scallop across its shell.
+            MarketFish.Haddock=>48,MarketFish.StripedBass=>55,MarketFish.BlackSeaBass=>35,MarketFish.Redfish=>25,MarketFish.Sculpin=>28,MarketFish.Wolffish=>48, // Those that sell are 48 at most, or four large ones don't fit the ice chest's tray.
+            MarketFish.ShorthornSculpin=>25,MarketFish.BlackRockfish=>42,MarketFish.KelpGreenling=>38,MarketFish.AtkaMackerel=>40,MarketFish.Lingcod=>55,MarketFish.IrishLord=>34,_=>0};
         // Weight in grams of a fish of this size. usual: weight at the usual length. A fish twice as long is eight times as heavy.
         public static int Grams(int usual,int size){float s=ScaleOf(size);return (int)MathF.Round(usual*s*s*s);}
 
@@ -82,8 +84,13 @@ namespace Minnow
             return red?new V(1,.7f,.55f):V.One;                  // The model is painted as an olive one.
         }
 
-        /// <summary>What stands over a fish: its name, its length, its freshness and what it brings today. Gutting a cod adds to that.</summary>
-        public string Label(MarketFish kind)=>$"{(Size>=Trophy?"Trophy "+MenuWords.Fish(kind).ToLowerInvariant():MenuWords.Fish(kind))} · {MathF.Round(Length(kind)*Scale):F0} cm · {Fresh}% · ${Harbor.Price(Pay(CommercialHold.Price(kind),Size,Grade),false)}";
+        /// <summary>What stands over a fish: its name, its length, its freshness and what it brings today. Gutting a cod adds to that. A kind nobody buys has no price.</summary>
+        public string Label(MarketFish kind)
+        {
+            int price=kind>MarketFish.Scallop?CatchHold.Usual:CommercialHold.Price(kind); // Cents for a fresh one of the usual size. The kinds only a rod takes all pay alike.
+            string worth=RodFish.Sells(kind)?$" · ${Harbor.Price(Pay(price,Size,Grade),false)}":"";
+            return $"{(Size>=Trophy?"Trophy "+MenuWords.Fish(kind).ToLowerInvariant():MenuWords.Fish(kind))} · {MathF.Round(Length(kind)*Scale):F0} cm · {Fresh}%{worth}";
+        }
         // The same for an armful of one kind: how many, from the shortest to the longest, and the lowest freshness.
         public static string Label(MarketFish kind,IReadOnlyList<FishMark> marks)
         {

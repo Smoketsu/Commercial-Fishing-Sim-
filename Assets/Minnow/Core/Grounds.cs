@@ -520,11 +520,11 @@ namespace Minnow
     }
     public sealed partial class Watch
     {
-        // One tick of a pollock's fight. A pollock runs down instead of across, and the reel alone hardly moves it: the rod has to be
+        // One tick of the fight of a pollock, or of another fish that dives. It runs down instead of across, and the reel alone hardly moves it: the rod has to be
         // pumped. done: set, so that StepFishing leaves out the mackerel's fight. The rest: see FishFight.Step.
         partial void PollockFight(ref Rod r,int n,Frame hull,Command cmd,ISea sea,int lightTouch,float crank,ref bool done)
         {
-            if(!r.Pollock)return;
+            if(!RodFish.Dives(Fishing.Kind(r)) && !(r.Pollock && Region.Now.Rod==MarketFish.Pollock))return; // Rods meet only divers where pollock is the region's rod fish.
             done=true;
             FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,lightTouch,StockKind.Pollock,Fishing.Mark(r).Scale,atlantic:Region.Now.Rod==MarketFish.Mackerel,demanding:true,company:true,crank:crank);
         }

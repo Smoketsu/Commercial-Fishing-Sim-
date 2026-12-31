@@ -6,7 +6,8 @@ using System.IO;
 namespace Minnow
 {
     // Stable across gear assemblies. Translate their local enums explicitly.
-    public enum MarketFish : byte { Mackerel=1, Herring, Pollock, Cod, Halibut, KingCrab, Shrimp, Squid, JonahCrab, Salmon, Tuna, Skipjack, Scallop } // Saved by number. Add new ones at the end.
+    public enum MarketFish : byte { Mackerel=1, Herring, Pollock, Cod, Halibut, KingCrab, Shrimp, Squid, JonahCrab, Salmon, Tuna, Skipjack, Scallop,
+        Haddock, StripedBass, BlackSeaBass, Redfish, Sculpin, Wolffish, ShorthornSculpin, BlackRockfish, KelpGreenling, AtkaMackerel, Lingcod, IrishLord } // From Haddock on: only on the rods, see RodFish. Never in a contract or a commercial hold. // Saved by number. Add new ones at the end.
     public enum Custody : byte { Wet, Well, Table, Cradle, Tub, Box, Bait, Lost }
     public readonly struct CargoItem
     {

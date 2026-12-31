@@ -10,7 +10,7 @@ namespace Minnow.Editor
     /// <summary>
     /// Makes still and swimming fish from the painted species in Marine/Art. A file there has the nose at x = 0 and the tail at x = 1,
     /// its back toward +y and its sides along z.
-    /// Both pollock, the sockeye and the bluefin are Astra models, brought into the same place and size, so that everything else treats it the same.
+    /// The rod's other species, from Haddock on, come from Tools/Fish. Both pollock, the sockeye and the bluefin are Astra models, brought into the same place and size, so that everything else treats it the same.
     /// </summary>
     static class FishBake
     {
@@ -104,6 +104,8 @@ namespace Minnow.Editor
             var skin=AssetDatabase.LoadAssetAtPath<Texture2D>(Art+species+".png");
             if(!skin)throw new InvalidOperationException("Missing fish skin "+species);
             paint.SetTexture("_BaseColorMap",skin);
+            var bumps=AssetDatabase.LoadAssetAtPath<Texture2D>(Art+species+"-Normal.png"); // Scales, gill covers and fin rays, for the species that have them.
+            if(bumps)paint.SetTexture("_NormalMap",bumps);
             paint.SetFloat("_Smoothness",.6f);          // Wet skin.
             paint.SetFloat("_DoubleSidedEnable",1);     // Fins are single sheets seen from both sides.
             HDMaterial.ValidateMaterial(paint);

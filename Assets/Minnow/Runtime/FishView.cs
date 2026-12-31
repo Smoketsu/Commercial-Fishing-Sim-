@@ -45,7 +45,7 @@ namespace Minnow
             public Mesh body,stalk,fin;
             public Material paint;
         }
-        public Skin[] near,light;               // Mackerel, Atlantic pollock, Alaska pollock, salmon and skipjack: close by, and the simple ones of a school. Null in an older scene.
+        public Skin[] near,light;               // Mackerel, Atlantic pollock, Alaska pollock, salmon, skipjack and then the kinds of MarketFish from Haddock on: close by, and the simple ones of a school. Null in an older scene.
         public const float Mackerel=.42f;      // Length of the mackerel model from nose to tail, metres.
         public const float PollockSize=1.15f;   // A pollock's length against a mackerel's. Makes it 48 cm.
         const float SalmonSize=1.43f;           // The same for a salmon and a skipjack. Makes them 60 cm.
@@ -53,7 +53,7 @@ namespace Minnow
         const int Salmon=3,Skipjack=4;          // Their places in near and light.
         readonly int[] tubLook=new int[4];      // Which species each fish in the tub shows now.
         // Place in near and light. The Alaskan regions have their own pollock.
-        static int Look(bool pollock)=>!pollock?0:Region.Now.Rod==MarketFish.Pollock?2:1;
+        static int Look(MarketFish kind)=>kind==MarketFish.Mackerel?0:kind==MarketFish.Pollock?Region.Now.Rod==MarketFish.Pollock?2:1:Skipjack+(kind-MarketFish.Scallop);
         // The mesh of the front half of a fish. The model has it on the fish itself or beside its tail stalk, rear.
         public static MeshFilter Trunk(Transform fish,Transform rear)
         {
@@ -72,8 +72,9 @@ namespace Minnow
             Put(Trunk(fish,rear),skin.body);Put(rear.GetComponent<MeshFilter>(),skin.stalk);Put(fork.GetComponent<MeshFilter>(),skin.fin);
             fish.localScale=Vector3.one*Long(look);
         }
-        static float Long(int look)=>look==0?1:look>=Salmon?SalmonSize:PollockSize; // Length of a usual fish of this species against a mackerel's.
-        static MarketFish Kind(bool pollock)=>pollock?MarketFish.Pollock:MarketFish.Mackerel;
+        // Length of a usual fish of this species against a mackerel's.
+        static float Long(int look)=>look==0?1:look<Salmon?PollockSize:look<=Skipjack?SalmonSize:FishMark.Length((MarketFish)((int)MarketFish.Scallop+look-Skipjack))*.01f/Mackerel;
+        static MarketFish Kind(CatchHold h,int k)=>RodFish.Kind(Region.Now.Id,h.Sort(k)); // Fish k in the tub.
         public Rig[] rods=new Rig[6];
         public Transform[] schools=new Transform[3];
         public Transform[] lids=new Transform[6],batch=new Transform[4];
@@ -137,7 +138,7 @@ namespace Minnow
             contents.gameObject.SetActive(h.Stage==Pack.Closed);
             ice.gameObject.SetActive(h.Stage==Pack.Iced);
             // Length of fish k in the tub, metres. An empty place counts as a usual mackerel.
-            float Span(int k)=>Mackerel*(k<h.Count?Long(Look(h.Sort(k)==1))*h.Mark(k).Scale:1);
+            float Span(int k)=>Mackerel*(k<h.Count?Long(Look(Kind(h,k)))*h.Mark(k).Scale:1);
             float l0=Span(0),l1=Span(1),l2=Span(2),l3=Span(3);
             bool open=world.Ice!=0 || h.Carrier!=0; // Nobody can read a fish through the lid.
             for(int k=0;k<4;k++)
@@ -148,9 +149,9 @@ namespace Minnow
                 var bed=IceStation.Fish(k,l0,l1,l2,l3).U(); // The others make room for a big one.
                 batch[k].localPosition=came?bed:Vector3.Lerp(batch[k].localPosition,bed,1-Mathf.Exp(-8*Time.deltaTime));
                 var rear=batch[k].Find("Peduncle");
-                Wear(near,batch[k],rear,rear.Find("Fork"),ref tubLook[k],Look(h.Sort(k)==1));
+                Wear(near,batch[k],rear,rear.Find("Fork"),ref tubLook[k],Look(Kind(h,k)));
                 batch[k].localScale=Vector3.one*(Span(k)/Mackerel);
-                if(open)view.Sights.Add(batch[k].position,batch[k].TransformPoint(Vector3.back*Mackerel),Kind(h.Sort(k)==1),h.Mark(k));
+                if(open)view.Sights.Add(batch[k].position,batch[k].TransformPoint(Vector3.back*Mackerel),Kind(h,k),h.Mark(k));
             }
         }
 
@@ -224,8 +225,8 @@ namespace Minnow
             var tip=rig.blank[last].TransformPoint(RodMotion.Eye(last).U());
             Vector3 point=water;
             // A fish on the hook knows what it is. One that only looks at the bait is of the school it came from.
-            Wear(near,rig.fish,rig.rear,rig.fork,ref rig.look,Look(catchState.Fish!=0 ? catchState.Pollock:
-                catchState.Source>=0 && Banks.Kind(world.Fishing.Centre(catchState.Source))==StockKind.Pollock));
+            Wear(near,rig.fish,rig.rear,rig.fork,ref rig.look,Look(catchState.Fish!=0 ? world.Fishing.Kind(catchState):
+                catchState.Source>=0 && Banks.Kind(world.Fishing.Centre(catchState.Source))==StockKind.Pollock ? MarketFish.Pollock:MarketFish.Mackerel));
             rig.size=catchState.Fish==0 ? 1:Mathf.MoveTowards(rig.size,world.Fishing.Mark(catchState).Scale,Time.deltaTime);
             float whole=Long(rig.look)*rig.size;                   // Its length against a usual mackerel's.
             rig.fish.localScale=Vector3.one*whole;
@@ -320,7 +321,7 @@ namespace Minnow
             }
             rig.rear.localRotation=pose.Rear.U();
             rig.fork.localRotation=pose.Fin.U();
-            view.Sights.Add(rig.fish.position,rig.fish.TransformPoint(Vector3.back*Mackerel),Kind(r.Pollock),world.Fishing.Mark(r),r.Phase==RodPhase.Held && r.Owner==me);
+            view.Sights.Add(rig.fish.position,rig.fish.TransformPoint(Vector3.back*Mackerel),world.Fishing.Kind(r),world.Fishing.Mark(r),r.Phase==RodPhase.Held && r.Owner==me);
         }
 
         // Closes one of your own hands round at. side: 0 left, 1 right. forward, thumb: see GloveHand.Grasp, but in at's own frame.

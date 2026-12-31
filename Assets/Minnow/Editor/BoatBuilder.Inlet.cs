@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 namespace Minnow.Editor
 {
@@ -75,12 +76,13 @@ namespace Minnow.Editor
                 var fish=v.batch[i]=kit.Fish(v.crate,IceStation.Fish(i,FishView.Mackerel,FishView.Mackerel,FishView.Mackerel,FishView.Mackerel).U(),false,out _,out _);
                 fish.localRotation=Quaternion.Euler(0,0,-90);
             }
-            // The five species a fish can be drawn as, in the order of FishView.Look.
+            // The species a fish can be drawn as, in the order of FishView.Look.
             var rod=v.rods[0];var one=v.groups[0].members[0]; // A close fish and a school fish, at rest.
+            var more=System.Enum.GetValues(typeof(MarketFish)).Cast<MarketFish>().Where(kind=>kind>MarketFish.Scallop).Select(kind=>kind.ToString()); // Their files in Marine/Art, from Tools/Fish.
             v.near=new[]{FishBake.Worn(rod.fish,rod.rear,rod.fork),FishBake.Live("AtlanticPollock",false,rod.fish,rod.rear,rod.fork),FishBake.Live("AlaskaPollock",false,rod.fish,rod.rear,rod.fork),
-                FishBake.Live("Sockeye",false,rod.fish,rod.rear,rod.fork),FishBake.Live("Skipjack",false,rod.fish,rod.rear,rod.fork)};
+                FishBake.Live("Sockeye",false,rod.fish,rod.rear,rod.fork),FishBake.Live("Skipjack",false,rod.fish,rod.rear,rod.fork)}.Concat(more.Select(name=>FishBake.Live(name,false,rod.fish,rod.rear,rod.fork))).ToArray();
             v.light=new[]{FishBake.Worn(one.body,one.rear,one.fin),FishBake.Live("AtlanticPollock",true,one.body,one.rear,one.fin),FishBake.Live("AlaskaPollock",true,one.body,one.rear,one.fin),
-                FishBake.Live("Sockeye",true,one.body,one.rear,one.fin),FishBake.Live("Skipjack",true,one.body,one.rear,one.fin)};
+                FishBake.Live("Sockeye",true,one.body,one.rear,one.fin),FishBake.Live("Skipjack",true,one.body,one.rear,one.fin)}.Concat(more.Select(name=>FishBake.Live(name,true,one.body,one.rear,one.fin))).ToArray();
             kit.Finish();
             v.Hide();
             return v;

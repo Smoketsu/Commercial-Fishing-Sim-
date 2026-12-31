@@ -93,13 +93,14 @@ namespace Minnow
         // Only the Blue Heron tows a net along the bottom for shrimp or a dredge for scallops, or carries the poles and the bait tank for skipjack.
         // Only the Northbound carries pots and live wells.
         // Jig lines for squid and heavy rods for tuna come with Tin Minnow.
-        public static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>
-            kind==MarketFish.Squid || kind==MarketFish.Tuna ||
+        // The kinds after Scallop are never commercial cargo, see RodFish.
+        public static bool Permits(MarketFish kind,Func<Installation,bool> owns)=>kind<=MarketFish.Scallop &&
+            (kind==MarketFish.Squid || kind==MarketFish.Tuna ||
             (CommercialHold.Live(kind) ? owns(Installation.Northbound) :
             kind==MarketFish.Shrimp || kind==MarketFish.Skipjack || kind==MarketFish.Scallop ? owns(Installation.Heron) :
             (kind==MarketFish.Cod || kind==MarketFish.Pollock) && owns(Installation.Gillnet) ? true :
             kind==MarketFish.Cod || kind==MarketFish.Halibut ?
-                owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net) || owns(Installation.Heron));
+                owns(Installation.Rack) || owns(Installation.LineKit) : owns(Installation.Net) || owns(Installation.Heron)));
         internal int Cash(Company b)
         {
             int day=Archived+b.Days.Count;

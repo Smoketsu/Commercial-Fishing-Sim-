@@ -10,6 +10,15 @@ Every caught fish has its own size, from half to one and a half times the usual 
 | Herring | 26 cm | 13 cm | 39 cm | 0.135 kg |
 | Pollock | 48 cm | 24 cm | 72 cm | 1.1 kg |
 | Salmon | 60 cm | 30 cm | 90 cm | 2.7 kg |
+| [Haddock, wolffish](More-Fish.md) | 48 cm | 24 cm | 72 cm | none, only on the rods |
+| [Striped bass, lingcod](More-Fish.md) | 55 cm | 27.5 cm | 82.5 cm | none, only on the rods |
+| [Black rockfish](More-Fish.md) | 42 cm | 21 cm | 63 cm | none, only on the rods |
+| [Atka mackerel](More-Fish.md) | 40 cm | 20 cm | 60 cm | none, only on the rods |
+| [Kelp greenling](More-Fish.md) | 38 cm | 19 cm | 57 cm | none, only on the rods |
+| [Black sea bass](More-Fish.md) | 35 cm | 17.5 cm | 52.5 cm | none, only on the rods |
+| [Irish lord](More-Fish.md) | 34 cm | 17 cm | 51 cm | none, only on the rods |
+| [Sculpin](More-Fish.md) | 28 cm | 14 cm | 42 cm | none, only on the rods |
+| [Redfish, shorthorn sculpin](More-Fish.md) | 25 cm | 12.5 cm | 37.5 cm | none, only on the rods |
 | Cod | 72 cm | 36 cm | 108 cm | 3.55 kg |
 | Halibut | 110 cm | 55 cm | 165 cm | 16.3 kg |
 | Scallop, across its shell | 13 cm | 6.5 cm | 19.5 cm | 0.035 kg of meat |
@@ -25,7 +34,7 @@ Every caught fish has its own size, from half to one and a half times the usual 
 
 ### What size pays
 
-| Length against the usual one | Mackerel, pollock | Herring, salmon, skipjack, scallop | Cod | Halibut |
+| Length against the usual one | Mackerel, pollock, and the [others on the rods](More-Fish.md) that sell | Herring, salmon, skipjack, scallop | Cod | Halibut |
 | --- | --- | --- | --- | --- |
 | Half, the smallest | $12.50 | $19 | $20 | $27.50 |
 | The usual one | $25 | $37.50 | $40 | $55 |

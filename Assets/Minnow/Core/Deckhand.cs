@@ -124,6 +124,7 @@ namespace Minnow
             {
                 var rod=fish.At(rail);
                 if(rod.Phase!=RodPhase.Held)w.FishRequest(Id,FishAction.Rack,rail,rod.Revision,hull);
+                else if(!RodFish.Sells(fish.Kind(rod)))w.FishRequest(Id,FishAction.Deposit,rail,rod.Revision,hull); // Over the side.
                 else if(fish.Hold.Room)Deposit(ref cmd,rail,rod);      // A fish in its arms goes in the ice first.
                 else w.FishRequest(Id,FishAction.DropFish,rail,rod.Revision,hull);
                 return false;

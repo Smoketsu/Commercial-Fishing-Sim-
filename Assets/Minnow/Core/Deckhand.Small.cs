@@ -68,7 +68,8 @@ namespace Minnow
             int mine=fish.Owned(Id);var rod=fish.At(mine); // The rod or fish it has, or -1.
             if(rod.Phase==RodPhase.Held)
             {
-                if(box.Room){Doing="Icing a fish";Deposit(ref cmd,mine,rod);}
+                if(!RodFish.Sells(fish.Kind(rod))){Doing="Throwing a fish back";if((Self.Pos.Z<.5f || Go(ref cmd,AftDeck,.4f)) && Ready())w.FishRequest(Id,FishAction.Deposit,mine,rod.Revision,hull);}
+                else if(box.Room){Doing="Icing a fish";Deposit(ref cmd,mine,rod);}
                 else if(Ready())w.FishRequest(Id,FishAction.DropFish,mine,rod.Revision,hull);
                 return;
             }
@@ -101,6 +102,7 @@ namespace Minnow
             Doing="Taking a rod";
             if(Go(ref cmd,Deck.Casting(best)) && Ready())w.FishRequest(Id,FishAction.Take,best,fish.At(best).Revision,hull);
         }
+        static readonly V AftDeck=new V(.6f,0,-1); // On the open deck behind the wheelhouse, whose walls would stop a fish thrown from inside.
         // Stands beside a pad rather than on a box that may lie there. pad: deck metres.
         static V Aside(V pad)=>new V(MathF.Sign(pad.X)*.3f,0,pad.Z);
         // At the ice chest with the lid open. Walks there and opens it first.
