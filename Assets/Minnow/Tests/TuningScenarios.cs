@@ -37,13 +37,18 @@ namespace Minnow
             Run(500,true,0);
             Check(w.Valves.First==1 && w.Valves.Second==0 && hands[0].Bad==0 && w.Valves.Share is >.3f and <.8f,$"alone {w.Valves.Share} after {hands[0].Good}");
             // A second one makes it quicker. There is no place for a third.
-            Run(400,true,0,1,2);
+            Run(50,true,0,1,2);
             Check(w.Valves.Second==2 && !w.Valves.Has(3),"two at the most");
-            Check(w.Valves.Tune==Tuning.Full && MathF.Abs(w.Boost-1-Tuning.Gain)<.001f && w.Valves.Bangs==0,"perfect");
-            // Left alone it goes slowly.
-            keys[0]=keys[2]=default;Run(50,true,1);
-            Check(w.Valves.First==2 && w.Valves.Second==0 && w.Valves.Tune==Tuning.Full,"the other one stays");
-            keys[1]=default;Run(3000,true);
+            keys[0]=keys[2]=default;Run(1,true,1);Check(w.Valves.First==2 && w.Valves.Second==0 && !w.Valves.Done,"the other one stays");
+            Run(350,true,0,1);
+            void Perfect()=>Check(w.Valves.Done && MathF.Abs(w.Boost-1-Tuning.Gain)<.001f && w.Valves.First==0 && w.Valves.Second==0,"perfect, and nobody at it");
+            Check(w.Valves.Bangs==0,"no backfire");Perfect();
+            // That is the end for now: whoever plays on is not let in, and she stays perfect.
+            Run((int)(Tuning.Hold/Motor.Dt)-450,true,0,1,2);Perfect();
+            // Then it wears off and there is work again.
+            Array.Clear(keys,0,6);Run(500,true);
+            Check(!w.Valves.Done && w.Valves.Share>.9f,"work again "+w.Valves.Share);
+            Run(3000,true);
             Check(w.Valves.First==0 && w.Valves.Share is >.6f and <.7f,"rests "+w.Valves.Share);
             // Whoever comes back starts afresh, and missing everything makes her backfire.
             int before=w.Valves.Tune;Run(1,false,0);Check(w.Valves.Tune==before,"old notes are not news");
@@ -55,7 +60,10 @@ namespace Minnow
             w.Risk.Water.Holes=1;Run(1,true,0);Check(w.Valves.First==0,"a leak comes first");w.Risk.Water=default;
             Run(1,true,0);w.Leave(1);Check(w.Valves.First==0,"gone with the player");
             w.Readings.Red=1;Check(w.Boost==1,"choked");
-            w.Reset();Check(w.Valves.Tune==0,"a new day");
+            // A new day ends it early.
+            w.Readings.Red=0;w.Join(1);Place(0);keys[0]=default;Run(900,true,0);Check(w.Valves.Done,"tuned alone");
+            w.Reset();Check(w.Valves.Tune==0,"a new day");w.HatchOpen=true;Place(0);keys[0]=default;
+            Run(1,true,0);Check(w.Valves.First==1,"and work at once");
         });
         // The notes can be played, and only by someone who hits the right button in time.
         static void TuneNotes()

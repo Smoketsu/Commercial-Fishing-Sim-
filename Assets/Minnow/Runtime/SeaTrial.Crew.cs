@@ -174,7 +174,7 @@ namespace Minnow
                 if (carrying) AskTote(ToteAction.Throw);
                 else if (latest.Line.State==RingMode.Held && latest.Line.User==Me) local.UseRpc(ActionKey.Throw);
             }
-            if (k.fKey.wasPressedThisFrame && latest.Box.CanTake(self,latest.Cargo,latest.Line) &&
+            if (k.fKey.wasPressedThisFrame && Time.unscaledTime>=settled && latest.Box.CanTake(self,latest.Cargo,latest.Line) &&
                 !CrewRules.Rescue(target)) AskTote(ToteAction.Take);
             if (k.gKey.wasPressedThisFrame)
             {

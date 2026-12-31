@@ -17,7 +17,8 @@ namespace Minnow
     {
         const float Ahead=80;           // Ticks before its time that a note appears at the far end of the road.
         const int GiveUp=8;             // Bad notes in a row after which the player lets go.
-        const float Settle=1;           // Seconds without a tap, after the game ends by itself, until A, S and D walk again: they may still be hitting notes.
+        const float Settle=1;           // Seconds without a tap, after the game ends by itself, until A, S and D walk again and F takes a tote: they may still be hitting notes.
+        const float Finish=1.2f;        // Seconds that she revs when the tune is perfect and the game ends.
         const float PuffTime=1.6f;      // Seconds that the smoke of a backfire stays.
         const int Puffs=7;              // Soft balls of smoke.
         TuneImage tuneSeen;             // Last state this screen received.
@@ -77,7 +78,7 @@ namespace Minnow
             if(first || !presenceActive)return;
             if(next.State.Bangs!=was.Bangs){bangAt=Time.unscaledTime;PlaceSmoke();Spot("Thud",Deck.Hatch,1,Bus.Machinery,"Backfire!");}
             if(!tuning && next.State.Tune>was.Tune)Rev();            // Somebody else hit a note.
-            if(next.State.Tune==Tuning.Full && was.Tune<Tuning.Full && next.State.First!=0)Caption("Engine tuned, full speed");
+            if(next.State.Done && !was.Done){revUntil=Time.unscaledTime+Finish;Caption("Engine tuned, full speed",3);}
         }
 
         // In the face of whoever plays on a bigger boat, across their view, so it shows on both sides of the notes. Else at the engine.
@@ -90,13 +91,14 @@ namespace Minnow
             bangPale=face || Deck.Pick(false,false,true)?.55f:0; // Pale where it is seen against a dark engine room, black against white water or the Blue Heron's pale walls.
         }
 
-        // Whether this player could tune the engine now.
-        bool CanTune(Sailor s)
+        // Whether this player has the open engine in front of them, with nothing that comes before its tune.
+        bool AtValves(Sailor s)
         {
             var p=latest.Panel;var water=latest.Risk.Water;
-            if(latest.Hatch==0 || p.Blocked!=0 || water.Total!=0 || water.Holes!=0 || !Danger.AtLocker(s.Pos) || !RepairFree(s) || HarpoonMine)return false;
-            return TuneNow.Second==0 || TuneNow.Has(MyPlace);
+            return latest.Hatch!=0 && p.Blocked==0 && water.Total==0 && water.Holes==0 && Danger.AtLocker(s.Pos) && RepairFree(s) && !HarpoonMine;
         }
+        // Whether this player could tune the engine now. Not when both places are taken, nor while a perfect tune holds.
+        bool CanTune(Sailor s)=>AtValves(s) && !TuneNow.Done && (TuneNow.Second==0 || TuneNow.Has(MyPlace));
         // Every frame. True while this player is at it, so the view stays on the engine.
         bool TuneInput(Sailor self,Keyboard k,Mouse mouse)
         {
@@ -159,9 +161,11 @@ namespace Minnow
         string TuneHint(Sailor self,string hint)
         {
             if(tuning)return "Hit the wheels in time     B  Leave";
-            if(!CanTune(self) || latest.Fishing.Busy(Me))return hint;
-            if(Deck.Big && PromptLine.HasKeys(PromptLine.Read(hint)))return hint+"     B  Tune for more speed"; // The Northbound's breaker is there too.
-            return "B  Tune for more speed"+(Deck.Big?"":"     E  Close hatch");
+            bool done=TuneNow.Done;     // Nothing to do here for now, and the prompt says so.
+            if(!(done?AtValves(self):CanTune(self)) || latest.Fishing.Busy(Me))return hint;
+            string words=done?"Engine tuned":"B  Tune for more speed";
+            if(Deck.Big && PromptLine.HasKeys(PromptLine.Read(hint)))return hint+"     "+words; // The Northbound's breaker is there too.
+            return words+(Deck.Big?"":"     E  Close hatch");
         }
         // The road with its notes, the buttons and the gauge. w, h: screen size in readout units.
         void TuneHud(float w,float h)
