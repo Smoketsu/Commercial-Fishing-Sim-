@@ -37,6 +37,7 @@ namespace Minnow
         static V At(float s,float u,float f)=>new V(s,u,f-Mid);
         public static readonly V Pilot=At(.95f,Bridge,8.8f);    // Beside the captain's chair, where a person can stand.
         public static readonly V Wheel=At(.105f,4.023f,9.066f); // Middle of the ring of Art/Astra/HelmWheel, measured on the model. See Deck.Wheel.
+        public static readonly V RaveBox=At(2.86f,Bridge+.82f,7.1f); // Foot of the button marked DO NOT PRESS, on the wing console beside the red mug. See Rave.
         public static readonly V Ladder=At(-2,-1.01f,-.3f);     // Waterline middle of the recovery ladder.
         public static readonly V Landing=At(-2,0,.8f);
         public static readonly V Sill=At(-2,.15f,-.37f);

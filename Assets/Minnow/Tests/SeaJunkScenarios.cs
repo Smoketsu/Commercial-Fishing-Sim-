@@ -116,6 +116,75 @@ namespace Minnow
             Check(Disco.OnBeat(0) && Disco.OnBeat(3.6f) && Disco.OnBeat(15.95f) && !Disco.OnBeat(.25f) && !Disco.OnBeat(7.75f),"the beat");
             Check(Disco.Next(1)==DanceMove.Clap && Disco.Next(7)==DanceMove.Flip && Disco.Next(8)==DanceMove.Clap,"the routine");
         });
+        // The button marked DO NOT PRESS on the Northbound's bridge.
+        static void RavePressed()
+        {
+            // The lamps brighten at most twice in any second, also where the tune starts over, and with fewer flashes never.
+            float Turn(float a,float b){float d=MathF.Abs(a-b);return MathF.Min(d,1-d);} // Between two places on the wheel of colours.
+            float At(int n)=>n%(16*50)/50f;            // Seconds into the tune at step n, of which there are 50 a second.
+            var flashes=new System.Collections.Generic.Queue<int>(); // Steps of the last second in which the light grew or the colour jumped.
+            int most=0;                                  // Most of them in one second.
+            for(int n=1;n<=2*16*50;n++)                  // Twice through the tune.
+            {
+                float now=At(n),was=At(n-1);
+                if(Rave.Glow(now,false)>Rave.Glow(was,false)+.01f || Rave.Shade(now,false)!=Rave.Shade(was,false))flashes.Enqueue(n);
+                while(flashes.Count>0 && flashes.Peek()<=n-50)flashes.Dequeue();
+                most=Math.Max(most,flashes.Count);
+                Check(Rave.Glow(now,false) is >=Rave.Low and <=1 && Rave.Glow(now,true)==Rave.Glow(was,true) && Turn(Rave.Shade(now,true),Rave.Shade(was,true))<.01f,"steady at "+now);
+            }
+            Check(most==2,most+" flashes in one second");
+            OnNorthbound(()=>
+            {
+                var w=new Watch();w.Join(1);w.Join(2);var f=OpenSea;
+                // feet: where to stand, looking at the button from there. turn: degrees that they look past it.
+                void Face(V feet,float turn=0)
+                {
+                    V d=Rave.Button-feet;w.Crew[0].Board(feet);
+                    w.Crew[0].Yaw=MathF.Atan2(d.X,d.Z)*57.29578f+turn;w.Crew[0].Pitch=-MathF.Atan2(d.Y-1.6f,Fishery.Flat(d).Length())*57.29578f;
+                }
+                V beside=new V(2.35f,NorthboundHull.RaveBox.Y-.82f,NorthboundHull.RaveBox.Z);
+                Check(Deck.Supported(beside) && !Deck.Blocked(beside,1.78f,0),"room to stand");
+                foreach(var (feet,turn,why) in new[]{(beside,60f,"looking away"),(beside-V.UnitX*1.6f,0f,"across the bridge"),(beside-V.UnitY*NorthboundHull.RaveBox.Y,0f,"the deck below")})
+                {
+                    Face(feet,turn);Check(!w.PressRave(1,f),why);
+                }
+                Face(beside);w.StartJunk(0,1); // Nothing on the roof yet, so there is no disco ball.
+                Check(!w.PressRave(3,f) && w.PressRave(1,f) && w.Party.On==Rave.On && w.Party.User==1,"pressed");
+                Check(!w.PressRave(1,f),"the button does not chatter");
+                Drift(w,ref f,5,50);Check(w.Party.On==Rave.On && w.Party.Since==50 && w.Dance(2,1),"everybody dances "+w.Party.Since);
+                Check(w.PressRave(1,f) && w.Party.On==0 && !w.Dance(1,1),"and stops");
+                w.StartJunk(1<<Disco.Roof,1);w.Party=new Party{On=1};Drift(w,ref f,5,50);
+                Check(w.PressRave(1,f) && w.Party.On==Rave.On && w.Party.Since==0,"it takes over from the disco ball");
+                w.Crew[0].KnockDown();Drift(w,ref f,5,50);Check(!w.PressRave(1,f),"not flat on their back");
+            });
+            var other=new Watch();other.Join(1);other.Crew[0].Board(Rave.Button-V.UnitY*1.6f-V.UnitX*.5f);other.Crew[0].Yaw=90;
+            Check(!other.PressRave(1,OpenSea),"only on the Northbound");
+        }
+        // On a guest's screen a bad connection must not blink the party on and off.
+        static void PartyStalls()
+        {
+            var gate=new PartyGate();var on=new Party{On=Rave.On};
+            bool shown=false;int starts=0;               // Whether it showed in the last frame, and how often it came on.
+            // seconds: how long. fresh: whether news from the host comes in. At 50 frames a second.
+            void Run(float seconds,bool fresh)
+            {
+                for(int n=0;n<seconds*50;n++)
+                {
+                    gate.Step(fresh,.02f);bool now=gate.Show(on).On!=0;
+                    Check(fresh || !now,"off at once in a break");
+                    if(now && !shown)starts++;
+                    shown=now;
+                }
+            }
+            Run(3,true);Check(shown && starts==1,"on after steady news");
+            for(int k=0;k<40;k++){Run(.1f,false);Run(.4f,true);}
+            Check(!shown && starts==1,"a stall every half second keeps it off, "+starts);
+            Run(PartyGate.Settle-.6f,true);Check(!shown,"not back too early");
+            Run(.5f,true);Check(shown && starts==2,"back once the news is steady");
+            for(int k=0;k<10;k++){Run(.1f,false);Run(2.5f,true);}
+            Check(starts==12,"and never twice in two seconds, "+starts);
+            Run(.1f,false);on=default;Run(3,true);Check(!shown && starts==12,"somebody stopped it during the break");
+        }
         // The trophy goes to the heaviest catch of the day, from a rod, the ski, the lure or the flamingo.
         static void TrophyWon()
         {

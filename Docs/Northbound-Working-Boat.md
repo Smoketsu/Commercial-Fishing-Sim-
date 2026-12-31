@@ -16,6 +16,8 @@ A company that owns both the Blue Heron and the Northbound picks one for each tr
 
 In port she lies at the quay with her stern at the gangway. The crew boards through the gap in her stern rail. [Harbor on foot](Harbor-1.7.md) explains walking there.
 
+On the bridge, beside the red mug, is [a button that nobody should press](Rave.md).
+
 ## One catch, start to finish
 
 | Step | Where | Key |

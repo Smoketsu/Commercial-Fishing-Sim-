@@ -23,7 +23,7 @@ namespace Minnow.Editor
 
         // Models with words or numbered dials painted on them, besides those named ...Signs or QuaySign... Their colours keep full size on Low graphics.
         static readonly string[] Words={"IntakePanel","PowerBoard","EngineBoard","BridgeGauges","HeronControls","QuayScale","QuayNameBoard","QuayBoatBoard","CircBox","HeronLine","BeerCan","Cigarette",
-            "BridgeGlow","BridgeOutfit","LooseGear","ShipChartTable","MossBoat","MinnowRing","QuayCrane","HaulerBrake","ShipCrane","CraneStand"};
+            "BridgeGlow","BridgeOutfit","RaveButton","LooseGear","ShipChartTable","MossBoat","MinnowRing","QuayCrane","HaulerBrake","ShipCrane","CraneStand"};
 
         void OnPreprocessTexture()
         {

@@ -486,6 +486,7 @@ namespace Minnow
             }
             if(local!=null && local.IsSpawned) VoiceFrame();
             if(underway && (local==null || latest.Get(Me).Id==0 || latest.DayClock<0 || latest.RecoveryClock.Active))StopDeckSound();
+            partyGate.Step(underway,Time.unscaledDeltaTime); // Here, so that no frame is left out.
             warning.volume=Level(Bus.Alerts);
             if(reelAudio)reelAudio.volume=Level(Bus.Gear);
             if(bellSource)bellSource.volume=Level(Bus.Alerts);

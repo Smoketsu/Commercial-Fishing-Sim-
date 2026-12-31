@@ -34,6 +34,11 @@ Look up at it from the open deck and press **E**: music, and spots of coloured l
 - It works anywhere on deck, unless another job wants the click.
 - Beside a job that also uses **E**, look right at the ball or the gnome and **E** is for that.
 - Two mates who hit the same beat light up the whole deck.
+- With **Fewer flashes** in the settings the spots of light stand still, and moves do not make them flare up.
+- The music goes quiet under an alarm or a radio call.
+- If your connection breaks off for a moment, the party stops on your screen and comes back after two steady seconds, so that it never blinks.
+
+The Northbound has a second party of her own: [a button on the bridge](Rave.md) that should not be pressed.
 
 ### The trophy
 
@@ -123,7 +128,7 @@ The host decides everything and sends the piece at each change, once a second, a
 
 | Variable | Value | Meaning |
 | --- | --- | --- |
-| `On`, `User` | | 1 while the music plays, and who switched it last |
+| `On`, `User` | | 1 while the disco ball plays, 2 while [the rave](Rave.md) does, and who switched it last |
 | `Since` | | Ticks since the music began, so everybody hears the same beat |
 | `Moves` | | One byte for each crew place: the last `DanceMove` in the low 3 bits, and a count above that |
 | `Roof` | 2 | Its place on the roof, and its bit in `Kept` |
@@ -136,7 +141,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | `Watch.partySwitch`, `Watch.danced` | | Host: tick of the last use of the switch, and of each crew place's last move |
 | `SeaJunk.Aim`, `SeaJunk.Facing` | 0.95 | How straight somebody must look at a find on the roof (within 18 degrees), and how straight they do |
 | `SeaJunk.Sure`, `GnomeToss.Meant` | 0.985 | Looking right at a find (within 10 degrees), or down at the gnome on deck. Then E is for it, whatever job they stand at |
-| `JunkAct.Party`, `JunkAct.Dance` | | What a guest asks the host for |
+| `JunkAct.Party`, `JunkAct.Dance` | | What a guest asks the host for. `JunkAct.Rave` is for [the button](Rave.md) |
 
 ### The trophy, in `Cup`
 
@@ -173,11 +178,15 @@ The host decides everything and sends the piece at each change, once a second, a
 | `music`, `MusicTime` | The music as this screen plays it, and seconds into it |
 | `danceOffer`, `danceRow` | A click is a dance move now, and beats in a row that this player has hit |
 | `danceMove`, `danceAt`, `danceSide` | Each crew place's last move, when it began, and which arm leads |
-| `flash` | 0 to 1: how much the last moves still light up the ball |
-| `Twirl`, `spin` | How fast the ball turns, degrees a second, and how far it has turned |
+| `flash` | 0 to 1: how much the last moves still light up the ball. Stays 0 with "Fewer flashes" |
+| `PartyNow`, `PartyShown` | The party as last heard of, and as this screen plays it |
+| `partyGate`, `PartyGate.Settle`, `steady` | Holds the party back after a break in the news from the host, the seconds of steady news it waits for (2), and the seconds since the last break |
+| `Hush`, `loud` | Share of the music left under an alarm or a radio call (.2), and the share now. It falls in a tenth of a second and comes back in one |
+| `Twirl`, `spin` | How fast the ball turns, degrees a second, and how far it has turned. 40 with no party or with "Fewer flashes" |
 | `PartyView.Size`, `Dots` | Pixels across the picture of dots (512), and dots in it (160) |
 | `PartyView.Cone`, `Reach` | Degrees across the light (150), and metres at which it ends (26) |
 | `PartyView.Day`, `Dark` | Light of a dot 4 m away: times the daylight (1.1), and what it adds to that, lux (7000) |
+| `calm`, `share` in `PartyView.Show` | With `calm` the spots stand still. `share` of that light: 1 for the ball and less inside the Northbound's bridge |
 | `Champion`, `cup` | Who wears the trophy as this player knows it, and its model off the roof |
 | `CrewFigure.Tops`, `crownAt` | How high each hat reaches above the middle of the head, metres, and that point in the head bone's frame |
 | `CrewFigure.crown`, `crownTilt` | What stands on that head for one frame, and how it leans |

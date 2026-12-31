@@ -739,6 +739,18 @@
       "samples": 16080,
       "sha256": "c1b0672c61fc76ac46ad2dd54a16ea823ab188d1d45d948dd97a15d6cdcc059e"
     },
+    "Rave": {
+      "inputs": [
+        [
+          252866,
+          0.77,
+          1.75
+        ]
+      ],
+      "loop": true,
+      "samples": 384000,
+      "sha256": "955c0c5426b8e4ef93abfe262787a463b1db5055bf4c9ad0d91c00019552964b"
+    },
     "ReelClick": {
       "inputs": [
         [
