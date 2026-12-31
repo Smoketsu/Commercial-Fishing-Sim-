@@ -190,6 +190,15 @@ namespace Minnow
             }
             if(s.Mode!=Mode.Ashore)return;
             s.Yaw=input.Yaw;s.Pitch=input.Pitch;
+            V own=hull.Local(s.Pos);                      // Their feet in the crewed boat's deck metres, for the Northbound's crab chute.
+            float speed=s.Velocity.Y-9.81f*Motor.Dt;      // Up, m/s, after this tick's pull of gravity.
+            if(NorthboundHull.Slide(ref own,speed*Motor.Dt,Motor.ChutePull*Motor.Dt,s.Thrown!=0))
+            {
+                bool down=own==NorthboundHull.Receiver;   // They reached the bottom.
+                s.Pos=hull.World(own);s.Velocity=down?V.Zero:V.UnitY*speed;
+                if(down)s.Thrown=0;
+                return;
+            }
             s.Duck=(byte)(input.Has(Buttons.Duck) || Blocked(s.Pos,1.78f,hull,show)?1:0);
             V from=s.Pos;                                 // Where this tick started.
             // This tick's move. Slapped into the air, a person flies on and cannot steer until they come down.
