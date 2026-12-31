@@ -173,8 +173,8 @@ namespace Minnow
             Check(!p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(99),default) && p.Book.Stage==TripStage.Sailing,"sold off her lines");
             crew.RefuseSale();
             Check(!crew.Raid.Busy && crew.Raid.Left==PelicanRaid.Told && !crew.StartRaid(40),"a second raid on one trip");
-            for(int i=0;i<=PelicanRaid.Told;i++)Check(!crew.StepRaid(null),"no sale by itself");
-            Check(crew.Raid.Stage==RaidStage.Refused && crew.Raid.Left==0,"told long enough");
+            for(int i=1;i<=PelicanRaid.Told+1;i++)Check(!crew.StepRaid(null) && crew.Raid.Left==Math.Max(0,PelicanRaid.Told-i),"told for 400 ticks, and no sale by itself");
+            Check(crew.Raid.Stage==RaidStage.Refused,"still refused");
             Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),default) && p.Book.Stage==TripStage.Settlement,"the second try");
             foreach(bool tied in new[]{true,false})
             {

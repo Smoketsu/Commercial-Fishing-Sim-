@@ -65,7 +65,7 @@ namespace Minnow
         void ShareRaid()
         {
             var now=sim.Raid;var was=RaidNow; // was: what everybody last heard.
-            bool change=was.Stage!=now.Stage;
+            bool change=was.Stage!=now.Stage || now.Stage==RaidStage.Refused && was.Left>0 && now.Left==0; // The second: a refused sale has been told long enough.
             for(int i=0;i<PelicanRaid.Most && !change;i++)change=was[i].Act!=now[i].Act;
             if(!change && !(now.Busy && tick%5==3) && !(now.Stage!=RaidStage.None && tick%50==3))return; // Ten times a second while it goes on. Once a second otherwise, for late joiners.
             var next=new RaidImage{Tick=tick,Epoch=epoch,State=now};
