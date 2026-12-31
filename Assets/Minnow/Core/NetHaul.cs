@@ -8,7 +8,7 @@ namespace Minnow
     // Where one set has got to. Read from the winch and the fish, never stored.
     public enum HaulPhase : byte { Ready, Setting, Pursing, Gathering, Pocket, Spare }
     // What a deckhand can ask for away from the winch lever.
-    public enum HaulAct : byte { None, Scoop, Tip, Take, Pick, Ice, Drop, Open, Feed }
+    public enum HaulAct : byte { None, Scoop, Tip, Take, Pick, Ice, Drop, Open, Feed, Toss } // Drop: put the armful down. Toss: over the side at the open chest, when no box is left for it.
     // Where one caught fish is. Every fish is in exactly one place.
     public enum Berth : byte { Pocket, Scoop, Well, Held, Deck, Iced, Boxed, Lost }
 
@@ -350,7 +350,7 @@ namespace Minnow
                     if(!well || held>0)return false;
                     return Gather(slot,fish.Where(f=>f.At==Berth.Well).OrderBy(f=>f.Kind!=watch.Fishing.Hold.Net)); // First those that go with the fish in the tub.
                 case HaulAct.Pick:
-                    return held<ScoopFish && Gather(slot,fish.Where(f=>f.At==Berth.Deck && AtFish(at,f.Spot)));
+                    return held<ScoopFish && Gather(slot,fish.Where(f=>f.At==Berth.Deck && AtFish(at,f.Spot)).OrderBy(f=>f.Kind!=watch.Fishing.Hold.Net));
                 case HaulAct.Ice:
                     if(held==0 || !chest || !watch.IceOpen)return false;
                     int room=Math.Min(held,watch.Fishing.NetSpace(HeldKind(slot)));
@@ -363,13 +363,11 @@ namespace Minnow
                     return true;
                 case HaulAct.Drop:
                     if(held==0)return false;
-                    if(chest && watch.IceOpen && Room(HeldKind(slot))==0) // No box left for it: over the side.
-                    {
-                        foreach(var f in fish)if(f.At==Berth.Held && f.Seat==slot)f.At=Berth.Lost;
-                        Sweep();
-                    }
-                    else SetDown(slot);
-                    return true;
+                    SetDown(slot);return true;
+                case HaulAct.Toss:
+                    if(held==0 || !chest || !watch.IceOpen || Room(HeldKind(slot))>0)return false;
+                    foreach(var f in fish)if(f.At==Berth.Held && f.Seat==slot)f.At=Berth.Lost;
+                    Sweep();return true;
                 case HaulAct.Open: // Let the last fish go when no box could take them, so the net can come home.
                     if(!well || held>0 || !Full || Count(Berth.Pocket)==0)return false;
                     Lose(Berth.Pocket);return true;

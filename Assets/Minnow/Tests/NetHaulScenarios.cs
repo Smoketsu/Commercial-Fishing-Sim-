@@ -738,7 +738,7 @@ namespace Minnow
             {
                 b.Until(()=>b.Kit.Lift==NetHaul.LiftTicks && MathF.Abs(b.Kit.Sway)<=NetHaul.Steady,900,"steady");
                 Check(b.Kit.Request(2,HaulAct.Tip) && b.Kit.Request(2,HaulAct.Take),"tip and take");
-                b.Stand(1,ChestFeet);Check(!b.Kit.Request(2,HaulAct.Ice) && b.Kit.Request(2,HaulAct.Drop),"throw back");
+                b.Stand(1,ChestFeet);Check(!b.Kit.Request(2,HaulAct.Ice) && b.Kit.Request(2,HaulAct.Toss),"throw back");
             }
             b.Stand(1,WellFeet);
             if(b.Kit.Count(Berth.Pocket)>0)Check(b.Kit.Request(2,HaulAct.Open),"let the rest go");

@@ -127,9 +127,10 @@ namespace Minnow
             }
             // Reliable edges share one ordered channel. A very short click can be
             // released before the client receives the new running revision.
-            if(order==NetOrder.Brake && s.Id==Owner && Moving &&
+            // It also counts while a swimmer, a power cut or missing packets already brake the winch, so that it doesn't go on by itself afterwards.
+            if(order==NetOrder.Brake && s.Id==Owner && (Moving || Drive==NetDrive.Brake) &&
                (revision==Revision || revision==Revision-1))
-            {Set(NetDrive.Brake,Owner);hold=Hold.None;return true;}
+            {if(Moving)Set(NetDrive.Brake,Owner);hold=Hold.None;return true;}
             if(order==NetOrder.Release && s.Id==Owner &&
                (revision==Revision || (Moving && revision==Revision-1)))
             {Leave(s.Id);return true;}
@@ -182,6 +183,7 @@ namespace Minnow
             if(Owner!=0 && (operatorState.Id!=Owner || !free || !Reach(operatorState,false)))Leave(Owner);
             bool down=input.Seq>0 && input.Has(Buttons.Reel); // The button is held. Number 0 means that no packet came, which isn't letting go.
             if(input.Seq>0 && !down)hold=Hold.Any;
+            if(input.Has(Buttons.Ease))hold=Hold.None;
             // A late packet, a swimmer or a power cut also brakes the winch. It goes on by itself while the button is still held.
             if(Drive==NetDrive.Brake && Owner!=0 && down && !input.Has(Buttons.Ease))
             {
@@ -191,11 +193,12 @@ namespace Minnow
             if(Moving)
             {
                 bool held=down && input.Has(Buttons.Sprint)==(Drive==NetDrive.Recovering); // And Shift fits the way it runs.
-                if(input.Has(Buttons.Ease)){Set(NetDrive.Brake,Owner);hold=Hold.None;}
+                if(input.Has(Buttons.Ease))Set(NetDrive.Brake,Owner);
                 else if(!held && wait==0)Set(NetDrive.Brake,Owner);
                 else if(held)
                 {
                     wait=0;
+                    if(Drive==NetDrive.Recovering)hold=Hold.Haul; // Again, because late keys from before the order may have changed it.
                     float target=Drive==NetDrive.Paying ? 2.55f : -1.75f*Math.Clamp(1-Load/5600,.15f,1);
                     Speed+=Math.Clamp(target-Speed,-dt*4,dt*4);
                 }

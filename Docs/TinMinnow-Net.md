@@ -51,6 +51,7 @@ The winch brakes by itself when someone is in the water, the engine is overheate
 | Value in `NetGear` | Now | Meaning |
 | --- | --- | --- |
 | `hold` | `None`, `Haul`, `Any` | What the held button may start by itself. `None` after RMB, a reset or taking the winch: let go first. `Haul` once it has hauled, so that letting go of Shift before the button never pays the net back out. `Any` after the button was up, or after paying out |
+| `Ease` | right button | Sets `hold` to `None`, and so does the brake order, also while a swimmer, a power cut or missing packets already hold the winch |
 | `down` | | The button is held in the newest input. Input number 0 means that nothing came from that player for a tenth of a second, which is not letting go |
 | `Start` | | Starts the motor one way, for a press as well as for a held button |
 
@@ -225,6 +226,10 @@ The host keeps each net fish in `NetHaul` or `GillRig` as before, so prices, wei
 | `Space(kind)`, `Tub`, `Packing` | NetHaul.cs, GillNet.cs | `NetSpace`, `NetTub`, and whether the box in the chest already has its ice |
 | `HaulState.SpaceBig`, `SpaceHerring`, `Tub`, `Packing` | HaulGuide.cs | The same for guests |
 | `HaulState.Waiting`, `Pack` | HaulGuide.cs | Fish still on their way to the chest, and whether the box there has to be packed now: it is full, begun, or the last one |
+| `HaulState.More(kind,slot,spot)`, `Well(kind)` | HaulGuide.cs | More fish for the box in the chest are aboard or alongside, not counting those of crew slot `slot`. `spot`: such a fish on deck, or -1. `Well`: fish of a kind in the well |
+| `GillRig.Goes(at)` | GillNet.cs | A fish at this place would still go into that box |
+| `mate`, `more` | NetDrill.cs, Deckhand.Small.cs | The deckhand brings those fish first and waits for the ones a crewmate carries, before it closes a part-full box |
+| `HaulAct.Drop`, `Toss` | NetHaul.cs | Put the armful down, which never loses it, and throw it over the side, which works only when no box is left |
 | `HaulGuide.NoTub` | HaulGuide.cs | The prompt when the fish in hand don't fit in the tub |
 | `IceStation.NetFish(...)` | IceStation.cs | Place of a net fish in the tray. `longest`: length of the longest one, metres. `grow`: drawn size against life, below 1 only for fish longer than the tray (0.80 m) |
 | `Flakes`, `tall` | IceStation.cs | 0.04 m, top of the ice in the tray, and 0.29, height of a fish against its length |

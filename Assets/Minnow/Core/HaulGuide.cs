@@ -46,6 +46,20 @@ namespace Minnow
         public int Room(MarketFish kind)=>kind==MarketFish.Herring?RoomHerring:RoomBig;
         public int Space(MarketFish kind)=>kind==MarketFish.Herring?SpaceHerring:SpaceBig;
         public int InWell=>Big+Herring;
+        /// <summary>Fish of this kind in the well.</summary>
+        public int Well(MarketFish kind)=>kind==MarketFish.Herring?Herring:Big;
+        /// <summary>Fish that still fit in the box in the ice chest are aboard or alongside, and can be brought. kind: what is in that box. slot: who asks, whose own fish don't count. spot: place in OnDeck of such a fish, or -1.</summary>
+        public bool More(MarketFish kind,int slot,out int spot)
+        {
+            spot=-1;
+            if(Tub is 0 or 4 || Packing)return false;
+            spot=OnDeck.FindIndex(f=>f.Kind==kind);
+            int Of(int all,int herring)=>kind==MarketFish.Herring?herring:all-herring;
+            bool more=spot>=0 || Well(kind)>0 || Of(Scoop,ScoopHerring)>0 && InWell+Scoop<=NetHaul.WellFish ||
+                Phase==HaulPhase.Pocket && Of(Pocket,PocketHerring)>0 && InWell<=NetHaul.WellFish-NetHaul.ScoopFish; // The well has to have room for them first.
+            for(int i=0;i<Held.Length;i++)more|=i!=slot && Held[i]>0 && HeldKind[i]==kind;
+            return more;
+        }
         /// <summary>Fish between the net and the ice chest.</summary>
         public int Waiting=>Pocket+Scoop+InWell+OnDeck.Count+Held.Sum(n=>n);
         /// <summary>The box in the ice chest has to be packed now: it is full, begun, or the last one.</summary>
@@ -138,7 +152,7 @@ namespace Minnow
                 if(Fishery.AtIce(self.Pos,cargo))
                 {
                     if(!iceOpen)return "E  Open ice chest     G  Put down";
-                    if(s.Room(s.HeldKind[slot])==0)return $"No box left for {load}     G  Throw back";
+                    if(s.Room(s.HeldKind[slot])==0){drop=HaulAct.Toss;return $"No box left for {load}     G  Throw back";} // An act of its own, because a crewmate may take the last room after this player has read "Put down".
                     if(s.Space(s.HeldKind[slot])==0)return NoTub+"     G  Put down";
                     use=HaulAct.Ice;return $"E  Box {load}     G  Put down";
                 }

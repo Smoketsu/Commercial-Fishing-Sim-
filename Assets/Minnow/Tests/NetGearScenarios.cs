@@ -104,6 +104,18 @@ namespace Minnow
             Run(haul,20);Check(rig.Drive==NetDrive.Brake,"a brake by hand needs a fresh press");
             Run(up,1);Run(haul,5);Check(rig.Drive==NetDrive.Recovering,"fresh press");
             rig.Step(Level,sea,s,true,new Command{Seq=1,Keys=haul.Keys|Buttons.Ease});Run(haul,20);Check(rig.Drive==NetDrive.Brake,"right button brakes too");
+            // A brake by hand counts too while something else holds the winch: a swimmer or a power cut, or packets that stay away.
+            foreach(bool lost in new[]{false,true})foreach(bool mouse in new[]{false,true}) // lost: packets. mouse: the brake comes with the held keys. Otherwise as an order.
+            {
+                if(lost && mouse)continue; // Nothing arrives then.
+                Run(up,1);Run(haul,5);Check(rig.Drive==NetDrive.Recovering,"hauling");
+                rig.Lock(!lost);Run(lost?default:haul,10);Check(rig.Drive==NetDrive.Brake,"held up");
+                if(mouse)Run(new Command{Seq=1,Keys=haul.Keys|Buttons.Ease},3);else Check(Order(NetOrder.Brake),"the brake is heard");
+                rig.Lock(false);Run(haul,20);Check(rig.Drive==NetDrive.Brake,$"stays braked, lost {lost}, mouse {mouse}");
+            }
+            // The order to haul can overtake the keys it belongs to. Letting go of Shift alone still never pays out.
+            Run(up,1);Check(Order(NetOrder.Recover),"order");Run(up,2);Run(haul,20);Check(rig.Drive==NetDrive.Recovering,"hauling after late keys");
+            Run(pay,20);Check(rig.Drive==NetDrive.Brake,"late keys never pay out");
             // Raising the hands for a pass uses the same button, so it can't take the winch away.
             var w=new Watch();int slot=w.Join(1);w.FitNet(true);w.Crew[slot]=AtWinch(1);
             Check(w.NetRequest(1,NetOrder.Claim,0) && !w.HandRequest(1,HandAction.Raise,1,w.Crew[slot].Revision,0,0,0,Level) && w.Crew[slot].Hands==HandPose.Idle,"hands stay on the winch");

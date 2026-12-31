@@ -361,6 +361,28 @@ namespace Minnow
                     pen.RemoveRange(0,4);Check(!pile.Hold(pen,nobody,0) && pile.Count==4 && !pile.Asleep,"the rest slide when some are taken");
                 }
         }
+        // Two boxes left and one cod in the tub. Three more cod are in the player's arms or in the mesh, and four pollock in the pen. All eight fit, if the cod come first.
+        static void SoloGillMixed(){SoloGillMixed(false);SoloGillMixed(true);}
+        static void SoloGillMixed(bool mate)
+        {
+            var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"));
+            var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>{rig.Step(b.Hull,b.Keys);rig.Stow(null,false);};
+            b.Run();b.W.Fishing.Hold.Slots=4;b.W.IceOpen=true;b.W.Crew[0].Board(ChestFeet);
+            var fish=(System.Collections.Generic.List<GillRig.Fish>)rig.All;
+            for(int i=0;i<8;i++)fish.Add(new GillRig.Fish{Sample=i,Kind=i<4?MarketFish.Cod:MarketFish.Pollock,At=i==0?Berth.Held:i>3?Berth.Well:mate?Berth.Held:Berth.Scoop,Seat=i==0 || mate?0:i,Tugs=2,Air=b.W.Fishing.Hold.Clock});
+            // The first cod goes into the tub alone.
+            for(int i=1;i<4;i++)if(mate)fish[i].At=Berth.Well;
+            Check(rig.Request(1,GillAct.Ice,b.Hull),"one cod in the tub");
+            for(int i=1;i<4;i++)if(mate)fish[i].At=Berth.Held;
+            b.Run(1500);
+            if(mate)
+            {
+                Check(b.W.Fishing.NetTub==1 && !rig.Packing,"the tub waits for the player's fish: "+b.Hand.Doing);
+                Check(rig.Request(1,GillAct.Ice,b.Hull),"the player puts them in");
+            }
+            b.Until(()=>rig.All.Count==0,6000,$"all of it leaves the deck, mate {mate}");
+            Check(rig.Boxes==2 && rig.Iced(0)==4 && rig.Iced(1)==4,$"{rig.Iced(0)} cod and {rig.Iced(1)} pollock in {rig.Boxes} boxes, mate {mate}");
+        }
         // One player who sets and steers, with the hired deckhand at the rail.
         static void SoloGill(){SoloGill(false,0,0);SoloGill(true,0,0);SoloGill(false,1,0);SoloGill(false,3,1);}
         // carries: the player has a rod fish in their arms when the last fish of the net is iced.

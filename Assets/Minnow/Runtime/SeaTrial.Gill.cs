@@ -175,7 +175,7 @@ namespace Minnow
             bool more=fresh>0 && Time.unscaledTime<freshUntil; // Fish have just swum in.
             string inside=GillGuide.Inside(s);
             if(inside!=null)Row(more?$"{inside}    +{fresh}":inside,more?honey:seaGlass,DeckIcon.Fish);
-            if(summary)Row($"Iced  {s.Iced[0]} cod  {s.Iced[1]} pollock    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
+            if(summary)Row($"Kept  {s.Iced[0]} cod  {s.Iced[1]} pollock    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
             if(s.Stage==GillStage.Aboard)
                 foreach(var fish in GillRig.Kinds)
                 {
@@ -245,7 +245,7 @@ namespace Minnow
                 }
                 if(hang>heardHang)Spot("Fish0",GillGear.Mesh,.45f,Bus.Gear,"Fish at the rail");
                 if(pen>heardPen)Spot("Slap1",GillGear.Pen.Centre,.8f);
-                if(iced>heardGillIced)Spot("Ice",IceStation.Opening,.7f);
+                if(iced>heardGillIced)Spot("Slap1",IceStation.Opening,.5f); // Into the tub. DeckSound plays the ice when it is added.
                 if(s.Boxes>heardGillBoxes)Spot("Latch",Deck.Pad(6-s.Boxes),.8f,Bus.Gear,"Box secured");
             }
             heardStruck=s.Struck;heardBitten=s.Bitten;heardGill=s.Stage;heardHang=hang;heardPen=pen;heardGillIced=iced;heardGillBoxes=s.Boxes;heardSeal=s.Seal;

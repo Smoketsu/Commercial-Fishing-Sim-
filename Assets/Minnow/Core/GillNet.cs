@@ -133,6 +133,8 @@ namespace Minnow
         public bool For(Population grounds)=>ReferenceEquals(day,grounds);
         public int Tally(Berth at){int n=0;foreach(var f in fish)if(f.At==at)n++;return n;}
         int Tally(Berth at,MarketFish kind){int n=0;foreach(var f in fish)if(f.At==at && f.Kind==kind)n++;return n;}
+        /// <summary>A fish at this place would still go into the box that stands in the ice chest.</summary>
+        public bool Goes(Berth at)=>Tub>0 && Space(watch.Fishing.Hold.Net)>0 && fish.Any(f=>f.At==at && !f.Head && f.Kind==watch.Fishing.Hold.Net);
         int Live{get{int n=0;foreach(var f in fish)if(f.At==Berth.Pocket && !f.Head)n++;return n;}} // Whole fish in the net.
         /// <summary>No place is free in the pen. The carried fish keep theirs, because whoever falls or puts them down brings them back.</summary>
         public bool PenFull=>Tally(Berth.Well)+Tally(Berth.Held)>=PenHolds;

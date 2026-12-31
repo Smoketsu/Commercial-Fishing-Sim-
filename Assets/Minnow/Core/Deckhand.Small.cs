@@ -42,7 +42,7 @@ namespace Minnow
         bool FreeGear(ref Command cmd)
         {
             if(w.NetRig?.Owner==Id){if(Ready())w.NetRequest(Id,NetOrder.Release,w.NetRig.Revision);return w.NetRig.Owner!=Id;}
-            Net?.SetDown(slot);                   // Never HaulAct.Drop: at the open chest that can throw the fish overboard.
+            Net?.SetDown(slot);                   
             Gill?.PutBack(slot);
             if(Squid!=null)
             {
@@ -198,7 +198,7 @@ namespace Minnow
             cmd=netCrew.Deckhand(seq,Self,slot,rig.Drive,rig.Load,rig.Owner==Id,rig.MarkerReady,HaulState.From(Net,seq,0),w.Fishing,w.Cargo,w.IceOpen,
                 out var order,out var act,out var pack,out bool ice);
             if(order!=null)w.NetRequest(Id,order.Value,rig.Revision);
-            if(act!=HaulAct.None && !(unsettled && act is HaulAct.Open or HaulAct.Drop))Net.Request(Id,act);
+            if(act!=HaulAct.None && !(unsettled && act is HaulAct.Open or HaulAct.Toss))Net.Request(Id,act);
             if(pack!=null)w.FishRequest(Id,pack.Value,-1,w.Fishing.Hold.Revision,hull);
             if(ice)w.Act(slot,ActionKey.OpenIce,hull);
             if(!netCrew.Done)return;
@@ -215,10 +215,12 @@ namespace Minnow
             bool hauls=Gill.Stage==GillStage.Hauling;
             var box=w.Fishing.Hold;
             shut&=box.Count>0;
+            // Fish for the box in the chest are still on their way: mate: in a crewmate's arms. more: there, in the pen or in the mesh. They go first, because a box closed early may cost the others their pad.
+            bool mate=Gill.Goes(Berth.Held),more=mate || Gill.Goes(Berth.Well) || Gill.Goes(Berth.Scoop) && !Gill.PenFull;
             if(onLine && !hauls && held+stuck+well==0 && Gill.Stage==GillStage.Aboard)onLine=false; // The net is home and every fish is in the tub or boxed. It packs the last box without an order.
             if(box.Carrier==Id){Latch(ref cmd);return true;}
             // A net box is packed when it is full, begun, or no more fish are coming. AtChest may have to open the lid for it.
-            if(held==0 && w.Fishing.Owned(Id)<0 && box.Carrier==0 && box.Count>0 && (shut || Gill.Tub==4 || Gill.Packing || Gill.Tub>0 && !hauls && stuck+well==0))
+            if(held==0 && w.Fishing.Owned(Id)<0 && box.Carrier==0 && box.Count>0 && (shut || Gill.Tub==4 || Gill.Packing || Gill.Tub>0 && !hauls && !more))
             {
                 bool closed=!w.IceOpen;PackBox(ref cmd);lid|=closed && w.IceOpen;return true;
             }
@@ -234,6 +236,7 @@ namespace Minnow
                     return true;
                 }
             }
+            if(mate && !hauls && held+stuck+well==0 && w.Fishing.Owned(Id)<0){Doing="Waiting for your fish";return true;}
             if(!onLine && !hauls && held+stuck+well==0)return false;
             if(w.Fishing.Owned(Id)>=0){FreeHands(ref cmd);return true;} // The rod first.
             if(held>0)
@@ -245,7 +248,7 @@ namespace Minnow
                 if(room && !fits && (w.Fishing.Pending>0 || box.Carrier!=0 || box.Count==0)){Doing="Waiting for the tub";return true;} // Rod fish are on their way to it, or a crewmate carries it.
                 if(there && Ready())
                 {
-                    shut=room && !fits;               // Another kind is in the tub, or too many to go with these. That box is packed first.
+                    shut=room && !fits && !more;      // Another kind is in the tub, and nothing more is coming for it. That box is packed first.
                     Gill.Request(Id,!room?GillAct.Toss:fits?GillAct.Ice:GillAct.Drop,hull);
                 }
                 return true;
@@ -253,7 +256,7 @@ namespace Minnow
             Doing="Working the net";
             if(!Go(ref cmd,NetFeet))return true;
             Look(ref cmd,GillGear.Mesh);
-            if(well>=GillRig.Armful || well>0 && stuck==0 && !hauls){if(Ready())Gill.Request(Id,GillAct.Take,hull);return true;}
+            if((well>=GillRig.Armful || well>0 && stuck==0 && !hauls) && (!more || Gill.Goes(Berth.Well))){if(Ready())Gill.Request(Id,GillAct.Take,hull);return true;}
             if(stuck>0 && Ready())Gill.Request(Id,GillAct.Pull,hull);
             if(!onLine)return true;
             if(hauls){if(!Gill.Jammed)cmd.Keys=Buttons.Reel;}

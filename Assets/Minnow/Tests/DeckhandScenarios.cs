@@ -218,6 +218,26 @@ namespace Minnow
                 Check(b.Hand.Doing=="Every box is full" && b.Rig.Owner==0 && b.Rig.Count==0,"no set without a box: "+b.Hand.Doing);
             }
         }
+        // Two boxes left, one herring in the tub and a mackerel spilled on deck. The eight fish fit only if the other herring come first.
+        // mate: the player holds those herring for a while. Otherwise they are in the well.
+        static void SoloNetMixed(){SoloNetMixed(false);SoloNetMixed(true);}
+        static void SoloNetMixed(bool mate)
+        {
+            var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();b.Order(NetOrder.Release);b.W.Fishing.Hold.Slots=4;
+            var fish=(System.Collections.Generic.List<NetHaul.Fish>)b.Kit.All;fish.RemoveRange(8,fish.Count-8);
+            for(int i=0;i<8;i++){fish[i].Kind=i<4?NetHaul.Large:MarketFish.Herring;fish[i].At=Berth.Well;fish[i].Air=b.W.Fishing.Hold.Clock;}
+            fish[0].At=Berth.Deck;fish[0].Spot=NetHaul.Floor;
+            b.Stand(1,ChestFeet);fish[7].At=Berth.Held;fish[7].Seat=1;Check(b.Kit.Request(2,HaulAct.Ice),"one herring in the tub");
+            if(mate){b.Stand(0,ChestFeet);b.Step();for(int i=4;i<7;i++){fish[i].At=Berth.Held;fish[i].Seat=0;}}
+            b.Hire();b.Step(1500);
+            if(mate)
+            {
+                Check(b.W.Fishing.NetTub==1 && !b.Kit.Packing,"the tub waits for the player's fish: "+b.Hand.Doing);
+                b.Stand(0,ChestFeet);Check(b.Kit.Request(1,HaulAct.Ice),"the player puts them in");
+            }
+            b.Until(()=>b.Kit.All.Count==0,6000,$"all of it leaves the deck, mate {mate}, {b.Hand.Doing}");
+            Check(b.Kit.Boxes==2 && b.Kit.Herring==4 && b.Kit.Big==4,$"{b.Kit.Herring} herring and {b.Kit.Big} mackerel in {b.Kit.Boxes} boxes, mate {mate}");
+        }
         // Five boxes are used and a rod fish lies on deck, so it holds the last pad. The deckhand keeps the net's fish until the rod fish is gone.
         static void SoloNetWaits()
         {

@@ -158,7 +158,7 @@ namespace Minnow
             if(inside!=null)Row(inside,s.Netted==0?honey:seaGlass,DeckIcon.Fish);
             if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
             if(summary && s.IcedBig+s.IcedHerring>0) // A count, only while Tab is held.
-                Row($"Iced  {s.IcedBig} {MenuWords.Fish(NetHaul.Large).ToLowerInvariant()}  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
+                Row($"Kept  {s.IcedBig} {MenuWords.Fish(NetHaul.Large).ToLowerInvariant()}  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
             if(s.Phase==HaulPhase.Ready && board?.Contract.Fish==MarketFish.Salmon && Region.Water is SoundingMap)
             {
                 var at=latest.Hull.Origin;var spot=SalmonRun.Spots.OrderBy(p=>Inlet.Range(at,p.Point)).First(); // Closest charted place on the salmon's way.
@@ -205,7 +205,7 @@ namespace Minnow
             }
             if(s.Scoop>heardScoop)Spot("Splash",new V(-2.4f,.5f,-4.4f),.35f);
             else if(s.Scoop<heardScoop && s.Phase!=HaulPhase.Spare)Spot("Slap1",NetHaul.Well,.8f);
-            if(iced>heardIced)Spot("Ice",IceStation.Opening,.7f);
+            if(iced>heardIced)Spot("Slap1",IceStation.Opening,.5f); // Into the tub. DeckSound plays the ice when it is added.
             if(s.Boxes==heardBoxes+1)Spot("Latch",Deck.Pad(6-s.Boxes),.8f,Bus.Gear,"Box secured");
             heardBoxes=s.Boxes;heardPhase=s.Phase;heardScoop=s.Scoop;heardIced=iced;
         }
