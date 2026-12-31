@@ -157,6 +157,8 @@ namespace Minnow
             }
         }
 
+        // Where the box of fish is now, for its weight. Deck metres.
+        public V Tray{get{int i=Find(Fishing.Hold.Carrier);return i<0?IceStation.Tray:Crew[i].Pos;}}
         bool PackRequest(Sailor s,FishAction action,int revision)
         {
             ref CatchHold h=ref Fishing.Hold;
@@ -165,11 +167,11 @@ namespace Minnow
             {
                 if(h.Carrier!=s.Id) return false;
                 if(action==FishAction.Return) {h.Carrier=0;h.Revision++;return true;}
-                if(action!=FishAction.Stow || !Fishery.AtPad(s.Pos,h.Slots)) return false;
-                h.Latch();Duties[Find(s.Id)]?.Credit(Contribution.Box);return true;
+                if(action!=FishAction.Stow || !Fishery.AtPad(s.Pos,h.Pad)) return false;
+                if(h.Netted){h.Stage=Pack.Latched;h.Carrier=0;h.Revision++;}else h.Latch();Duties[Find(s.Id)]?.Credit(Contribution.Box);return true;
             }
             if(!IceOpen || !Fishery.AtIce(s.Pos,Cargo)) return false;
-            if(action==FishAction.Ice && Fishing.Pending==0 && h.Stage==Pack.Filling)
+            if(action==FishAction.Ice && (Fishing.Pending==0 || h.Netted) && h.Stage==Pack.Filling)
             {
                 h.Freeze();
             }

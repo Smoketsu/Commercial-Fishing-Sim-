@@ -95,8 +95,8 @@ namespace Minnow
             {
                 if(b.Kit.Count(Berth.Pocket)>0 && b.Kit.Count(Berth.Well)<=4)b.ScoopOne();
                 b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Take),"an armful");b.Step();
-                b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"ice");
-                b.Kit.Stow(box=>books.Transfer(1,books.Revision,b.W.Fishing.Hold.Clock,0,box),b.Kit.Count(Berth.Pocket)+b.Kit.Count(Berth.Well)+b.Kit.Count(Berth.Scoop)==0);
+                b.Commit=box=>books.Transfer(1,books.Revision,b.W.Fishing.Hold.Clock,0,box);
+                b.Box();if(b.Kit.Count(Berth.Iced)==b.Kit.All.Count && b.Kit.Tub>0)b.Pack();
             }
             Check(b.Kit.Big==caught && b.Kit.Herring==0 && books.Aboard==caught && books.Items.All(f=>f.Kind==MarketFish.Salmon && f.Grams==NetHaul.Weigh(f.Kind,f.Size)),"every salmon boxed");
             Check(books.Batches(b.W.Fishing.Hold.Clock).Sum(x=>x.Cents)==books.Items.Sum(f=>FishMark.Worth(CommercialHold.Price(MarketFish.Salmon),f.Size)),"price");

@@ -307,7 +307,7 @@ namespace Minnow
             var h=state.Hold;
             d.Boxes=new int[h.Slots];
             for(int i=0;i<h.Slots;i++) d.Boxes[i]=h.BatchCents(i);
-            d.LooseCount=h.Count;
+            d.LooseCount=h.Netted?0:h.Count; // Net fish are in the books or nowhere.
             d.LooseCents=h.CurrentCents;
             d.Escaped=h.Escaped;d.Packed=h.Packed&CatchHold.BoxBits|h.Lost/50<<18;d.Uncollected=state.Pending;
             RecordCargo(d);

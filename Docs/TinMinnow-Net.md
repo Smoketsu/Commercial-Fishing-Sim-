@@ -30,8 +30,9 @@ Host and guests must use the same build.
 6. Let go of the mouse, then hold **Shift + LMB** to shut the bottom, about 8 seconds. There is no rush: no fish starts to dive for the first ten seconds after the marker is hooked. After that they go one by one until the bottom is shut. More than 36% engine makes them dive sooner.
 7. Keep holding **Shift + LMB** to haul. The winch stops by itself with the last 9 m and the fish alongside.
 8. Press **E** to leave the winch, then go to the well beside the davit. **E** dips the scoop. When it hangs over the well, wait until it is steady and press **E** to tip it. Tip while it swings and one or two fish land on deck. **E** picks them up.
-9. **R** takes up to four fish of one kind from the well. Carry them to the ice chest and press **E**. If the chest is closed, **E** opens it first.
-10. When the pocket is empty, go back to the lever and haul in the rest.
+9. **R** takes up to four fish of one kind from the well. Carry them to the ice chest and press **E** to put them in the tub. If the chest is closed, **E** opens it first.
+10. Pack each box by hand, as with the rods: **R** adds ice, **R** seals it, **R** picks it up, and **R** latches it on the pad that the marker shows. One box holds four fish of one kind, so a box that is full or holds the other kind has to go first. The last box of a set may have fewer than four.
+11. When the pocket is empty, go back to the lever and haul in the rest.
 
 | Key | Action |
 | --- | --- |
@@ -40,10 +41,35 @@ Host and guests must use the same build.
 | RMB, X | Brake, or emergency stop |
 | Shift + X after a stop | Cut the net away. A spare is ready in 30 seconds |
 | E, R, G at the well | Scoop or tip, take fish, let the last fish go when no box is left |
+| R at the ice chest, hands empty | Add ice, seal, pick up. At its pad: latch |
+| G with a box in hand | Put it back in the chest |
 | G with fish in hand | Put them down. At the chest with no box left, throw them back |
 | Delete | Practice host only: winch power off or on |
 
-The winch brakes by itself when someone is in the water, the engine is overheated or half flooded, or the operator lets go.
+The winch brakes by itself when someone is in the water, the engine is overheated or half flooded, or the operator lets go. When the cause is gone and the button is still held, it goes on by itself. A hard pull, for example from a wave, only makes it wait. After RMB or an emergency stop it needs a fresh press.
+
+| Value in `NetGear` | Now | Meaning |
+| --- | --- | --- |
+| `Command.Press`, `Presses`, `by` | count | How often this player has pressed the left button since their game started, plus 1. Every input and every winch order carries it, because they arrive apart and inputs can be lost. The host compares only these counts, never input numbers. Scripts and the hired deckhand have no mouse and send 0: their orders always count, and their held button only keeps a running winch going |
+| `press` | count | The newest press of the present owner that the host has heard of. Anything from an older press is ignored |
+| `spent` | count | This press and those before it start nothing any more. A brake by hand sets it, also while a swimmer, a power cut or missing packets already hold the winch. So do taking the winch and a reset, for a press from before. `press` and `spent` never go down before the winch changes hands |
+| `taken` | revision | When the present owner took the winch. A brake order counts from then on, however late it is, but not one from an earlier turn. A new owner starts with both counts at 0, so a guest who joins again is no trouble |
+| `now`, `down`, `ease` | | The input belongs to the newest press, and has the left or the right button down. Input number 0 means that nothing came from that player for a tenth of a second, which is not letting go |
+| `Start` | | Starts the motor one way, for a press as well as for a held button |
+
+`WinchMouse` in the same file runs on the player's own PC and turns the mouse into orders and keys, one drawn frame at a time. `NetMouse` in the checks plays it without a mouse.
+
+| Value in `WinchMouse` | Meaning |
+| --- | --- |
+| `pressed`, `held`, `released` | The left button went down in this frame, is down at its end, or was let go in it. All three can be true on a slow frame. The brake order then belongs to the press before the new one |
+| `clicked`, `right`, `braked` | The right button went down in this frame, is down, or was down in this frame or the last one |
+| `spent` | The present press met the right button. It gives a brake order, and `Keys` leaves the left button out of what is sent until the next press. So nothing starts when the right button is let go, or when the inputs arrive before the order |
+| `shift`, `hauls` | Shift is down, or was at some time during this press. While `hauls` is on and Shift is up, `Keys` leaves the left button out. So Shift can be let go first and the net never pays back out |
+| `drive` | What the winch does on this player's screen |
+
+The mouse is read once a frame. When two buttons change within one frame, the game can't tell which came first and leaves the winch still, so the player presses again. Only a tap of Shift shorter than a frame can still be missed.
+
+`AskedNet` and `askedNet` in `SeaTrial.Net.cs`: the same rules hold from the moment this player asks for the winch, because the host can obey them before their screen shows the winch as theirs. `askedNet` is the revision on their screen when they asked. It ends when the revision changes, or when they leave the lever or fill their hands.
 
 ## Tips on screen
 
@@ -136,9 +162,9 @@ When the scoop is tipped, its fish fall out of the bottom from where they hung. 
 | `Crew` | | Players aboard, you included. The autopilot works only for one |
 | `Living` | | Those of them who are not ghosts. With one left and a ghost aboard, the tip says that a set needs two |
 | `Steered` | | Someone has the wheel, or the autopilot steers |
-| `Stuck` | | The winch button has been down for half a second. The winch starts only on a fresh press, so holding it does nothing while the winch brakes |
+| `Stuck` | | The winch button has been down for half a second. After a brake by hand the winch starts only on a fresh press, so holding it does nothing |
 | `winchPress` | | When this player last pressed the winch button, seconds |
-| `Manned`, `Drive`, `Load` | | Whether someone holds the winch, what it is doing, and its pull in newtons |
+| `Manned`, `Drive` | | Whether someone holds the winch, and what it is doing |
 | `Metres`, `Range` | | Net out, and distance from the roller to the marker, metres |
 | `Inside` | | The marker is on the boat's side of the roller, where it cannot be hooked |
 | `Pace` | | The boat's speed at the roller, metres per second. The marker's own drift is left out |
@@ -146,7 +172,6 @@ When the scoop is tipped, its fish fall out of the bottom from where they hung. 
 | `Ready`, `Piled` | | The marker can be hooked now, and slack net is piling up |
 | `TurnBack` | 60 | Metres of net out when the skipper is sent back to the marker |
 | `Approach` | 15 | Metres from the marker where the hook's rules start to show |
-| `Strain` | 3500 | Pull in newtons above which the tip says to let the load drop |
 
 ## Company trip
 
@@ -188,11 +213,45 @@ Not tested yet:
 - One player cannot steer and work the winch at the same time. Alone, draw a path on the chart and the boat steers and comes back to the marker. See [the navigator guide](Navigator-Guide.md#sailing-alone-draw-a-path).
 - One set holds 12 fish. The well holds 8 and the scoop 4.
 - Net boxes share the six deck pads with rod boxes. Mackerel and herring need separate boxes.
+- Net fish and rod fish share one tub, but never at the same time. Pack the one before starting the other.
+- A box that nobody packed is still sold at the end of the trip, as before.
 - Fish thrown back or lost with a cut net are dead and do not return to the stock.
 - Sharks can take fish from a net left in the water. They come on Bell Bank contracts that report them. See [Sharks](Sharks.md).
 - The net cannot foul the propeller or tear on rocks, seals do not raid it, and there is no upkeep cost.
 - In the shut net the ball of fish can stick out up to half a metre, because the net is then folded into a narrow bundle.
 - Herring live only in trips with the net, or aboard the Blue Heron. Rods cannot catch them, and rod fishing is unchanged.
+
+## The ice chest
+
+Since 31 December 2026 the ring net and the [gillnet](Gillnets.md) use the same tub and the same latched boxes as the rods. Before that, their fish vanished when they were iced, and boxes appeared on deck by themselves. The longline, the squid jigs, the tuna and the Blue Heron still work in their own way.
+
+The host keeps each net fish in `NetHaul` or `GillRig` as before, so prices, weights and stock are unchanged. The tub, `CatchHold`, holds a copy of its size and freshness, which every screen already receives.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `CatchHold.Net`, `Netted` | FirstFish.cs | The kind of net fish in the tub, kept in bits 22 to 26 of `Packed`. 0 means rod fish |
+| `CatchHold.Pad` | FirstFish.cs | Pad for this box, 0 to 5. Rod boxes start at the first pad, net boxes at the last |
+| `CatchHold.Next` | FirstFish.cs | What the box needs next: ice, seal or carry |
+| `CatchHold.Fill(kind,air,size)` | FirstFish.cs | Adds one net fish. `air`: tick it left the water. `size`: its size number. The first one reserves the pad (`ReservedSlots`) |
+| `CatchHold.Clear()` | FirstFish.cs | Puts an empty tub in the chest |
+| `Pack.Latched` | FirstFish.cs | A net box is on its pad and waits a tick for the company's books. If they refuse it, it stays there and is tried again |
+| `Fishery.NetSpace(kind)` | FirstFish.cs | Net fish of this kind that fit in the tub now |
+| `Fishery.NetRoom(kind)` | FirstFish.cs | Those that the tub and all free pads still take. 0 means that fish must be thrown back |
+| `Fishery.NetTub` | FirstFish.cs | Net fish in the tub while it stands in the chest |
+| `Watch.Tray` | Watch.Fishing.cs | Where the tub is, for its weight: the chest or the feet of whoever carries it |
+| `Space(kind)`, `Tub`, `Packing` | NetHaul.cs, GillNet.cs | `NetSpace`, `NetTub`, and whether the box in the chest already has its ice |
+| `HaulState.SpaceBig`, `SpaceHerring`, `Tub`, `Packing` | HaulGuide.cs | The same for guests |
+| `HaulState.Waiting`, `Pack` | HaulGuide.cs | Fish still on their way to the chest, and whether the box there has to be packed now: it is full, begun, or the last one |
+| `CatchHold.Box` | FirstFish.cs | Tells one box in the chest from the next: pads taken, and the kind of net fish |
+| `HaulState.More(kind,slot,spot)`, `Well(kind)` | HaulGuide.cs | More fish for the box in the chest are aboard or in the closed net, also when the well has no room for them yet, not counting those of crew slot `slot`. `spot`: such a fish on deck, or -1. `Well`: fish of a kind in the well |
+| `GillRig.Goes(at)` | GillNet.cs | A fish at this place would still go into that box |
+| `mate`, `more` | NetDrill.cs, Deckhand.Small.cs | The deckhand brings those fish first and waits for the ones a crewmate carries, before it closes a part-full box |
+| `HaulAct.Drop`, `Toss` | NetHaul.cs | Put the armful down, which never loses it, and throw it over the side, which works only when no box is left |
+| `HaulGuide.NoTub` | HaulGuide.cs | The prompt when the fish in hand don't fit in the tub |
+| `IceStation.NetFish(...)` | IceStation.cs | Place of a net fish in the tray. `longest`: length of the longest one, metres. `grow`: drawn size against life, below 1 only for fish longer than the tray (0.80 m) |
+| `Flakes`, `tall` | IceStation.cs | 0.04 m, top of the ice in the tray, and 0.29, height of a fish against its length |
+| `FishView.NetFish`, `NetBoxes(count,hull)` | FishView.cs | Net fish to draw and where, and the net boxes on the pads |
+| `heardBoxes` | SeaTrial.NetHaul.cs | Net boxes at the last frame, for the sound of the latch |
 
 ## Where the code is, and what each value means
 
@@ -202,12 +261,14 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | --- | --- |
 | `Core/NetGear.cs` | The net and winch. New here: hooking the marker, shutting the bottom, and the last metres that stay out |
 | `Core/NetHaul.cs` | Host: which fish are caught, and each one's way to a box |
-| `Core/HaulGuide.cs` | What guests receive (`HaulState`, at most 1,041 bytes), and the prompts made from it |
+| `Core/HaulGuide.cs` | What guests receive (`HaulState`, at most 1,045 bytes), and the prompts made from it |
 | `Core/Grounds.cs` | `HerringGround`: the nine herring grounds |
 | `Core/WellPile.cs` | How the fish in the well fall and lie |
 | `Core/NetDrill.cs` | Scripted skipper (`Return`) and deckhand (`NetCrew`) for tests |
 | `Runtime/SeaTrial.NetHaul.cs` | Keys, messages, weights, readout and sound |
-| `Runtime/NetCatchView.cs` | Fish, scoop and boxes |
+| `Runtime/NetCatchView.cs` | Fish and scoop |
+| `Core/FirstFish.cs`, `Core/Watch.Fishing.cs` | The tub that rods and nets share, and how it is packed |
+| `Runtime/FishView.cs` | The tub, the net fish's places in it, and all latched boxes |
 | `Runtime/NettedFish.cs` | How the fish in a net swim, leap and splash |
 | `Runtime/SeaTrial.NetDrill.cs` | Two-window drill. Development builds only |
 | `Tests/NetHaulScenarios.cs`, `PlayTests/NetHaulSmoke.cs` | Tests outside and inside Unity |

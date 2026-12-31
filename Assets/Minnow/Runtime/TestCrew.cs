@@ -80,12 +80,12 @@ namespace Minnow
             {
                 // A full box: cover it with ice, shut it, and carry it to its place on deck. The one at rod 3 does it.
                 bool carry=box.Carrier==self.Id;
-                Walk(ref cmd,self,carry?Fishery.Flat(Deck.Pad(box.Slots)):Chest);
+                Walk(ref cmd,self,carry?Fishery.Flat(Deck.Pad(box.Pad)):Chest);
                 if(seq<next)return cmd;
-                if(carry){if(Fishery.AtPad(self.Pos,box.Slots))Ask(seq,FishAction.Stow,-1,box.Revision);}
+                if(carry){if(Fishery.AtPad(self.Pos,box.Pad))Ask(seq,FishAction.Stow,-1,box.Revision);}
                 else if(Fishery.AtIce(self.Pos,cargo))
                 {
-                    if(ice)Ask(seq,box.Stage==Pack.Filling?FishAction.Ice:box.Stage==Pack.Iced?FishAction.Seal:FishAction.Carry,-1,box.Revision);
+                    if(ice)Ask(seq,box.Next,-1,box.Revision);
                     else {OpenIce=true;next=seq+Pause;}
                 }
                 return cmd;

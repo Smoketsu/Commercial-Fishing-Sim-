@@ -30,5 +30,19 @@ namespace Minnow
             x-=.011f*mine;                                 // The back fin reaches further out than the belly.
             return new V(x,floor+thick*mine,mine/2+stagger);
         }
+        /// <summary>
+        /// Where the middle of net fish i goes in the tray, from the tray's origin. It lies on its side along Z, and every other one head to tail.
+        /// kind: of all of them. longest: length of the longest one, metres. size: of this one against its usual length. iced: the crew has added ice, and small fish lie on top of it.
+        /// grow: how much larger than life it is drawn, below 1 for fish that are longer than the tray.
+        /// </summary>
+        public static V NetFish(int i,MarketFish kind,float longest,float size,bool iced,out float grow)
+        {
+            grow=System.MathF.Min(1,deep/longest);
+            float half=WellPile.Half(kind)*size*grow;                                 // Half its thickness, metres.
+            float gap=System.MathF.Min(Inside/4,(Inside-tall*longest*grow)/3);        // Between two fish. Large ones overlap.
+            return new V((i-1.5f)*gap,System.MathF.Max(floor+half,iced?Flakes:floor),0);
+        }
+        const float tall=.29f;                 // Height of a net fish from back to belly as a share of its length, fins included. See WellPile.
+        public const float Flakes=.04f;        // Top of the ice in the tray above its origin, metres. Measured on the model.
     }
 }

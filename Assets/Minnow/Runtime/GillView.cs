@@ -21,7 +21,6 @@ namespace Minnow
         readonly StrandMesh sea,over;         // Twine of those two.
         readonly Transform[] markers=new Transform[2],anchors=new Transform[2]; // Flag buoys and end weights, first and second.
         readonly Transform[] corks=new Transform[GillRig.Panels+1]; // One float on the top rope at each node.
-        readonly Transform[] boxes=new Transform[GillRig.MaxBoxes]; // Closed boxes on the deck pads.
         readonly LineRenderer[] ropes=new LineRenderer[2]; // From the hauler to the net, and from the far marker to its anchor.
         readonly Transform seal;              // Shown while one is at the net. Null in a scene without the model.
         readonly NettedFish water;            // Splashes at the two markers and at the net, and the bright look of fish in the sea.
@@ -96,11 +95,6 @@ namespace Minnow
             dry=NetRigView.Group(root,"Net over the pen",Vector3.zero);over=new StrandMesh(dry,twine,"Gillnet aboard",3*Strands);
             for(int i=0;i<corks.Length;i++)
                 corks[i]=view.AddGear("NetFloat",wet,Vector3.zero) ?? NetRigView.Part(wet,PrimitiveType.Sphere,gold,Vector3.zero,new Vector3(.12f,.12f,.18f));
-            for(int i=0;i<boxes.Length;i++)
-            {
-                boxes[i]=NetRigView.Group(root,"Gillnet box "+(i+1),Deck.Pad(5-i).U());
-                view.AddGear("FishBox",boxes[i],Vector3.zero);
-            }
             if(view.HasGear("HarbourSeal"))
             {
                 seal=view.AddGear("HarbourSeal",root,Vector3.zero);
@@ -233,8 +227,14 @@ namespace Minnow
             Vector3 guide=hull.TransformPoint(GillGear.Guide.U());
             Net(s,nodes,guide,now);
             Aboard(s,world,me,eye,now,runs || hauls && home>s.Lead);
+            var tub=world.Fishing.Hold;       // The tub in the ice chest or in somebody's arms, shared with the rods.
+            for(int k=0;k<FishView.NetFish(tub);k++)
+            {
+                var at=view.fish.NetFish(tub,k,out var way,out float grow);
+                Put(tub.Net,tub.Mark(k),at,way,read:world.Ice!=0 || tub.Carrier!=0,grow:grow); // Nobody can read a fish through the lid.
+            }
+            view.fish.NetBoxes(s.Boxes,hull);
             for(int k=0;k<2;k++)for(int i=used[k];i<pools[k].Count;i++)pools[k][i].At.gameObject.SetActive(false);
-            for(int i=0;i<boxes.Length;i++)boxes[i].gameObject.SetActive(i<s.Boxes);
         }
         // Both markers. In the water they show what the net does: the nearer one dips and splashes for each fish that swims into it, and a net with fish in it keeps them restless.
         void Markers(GillState s,int nodes,bool runs,bool hauls,float now)
