@@ -53,7 +53,12 @@ namespace Minnow
         void StepTuning(Command[] input)
         {
             ref var e=ref Valves;
-            if(holding>0){holding-=Motor.Dt;return;}
+            if(holding>0)
+            {
+                holding-=Motor.Dt;
+                if(holding>0)return;
+                tune-=Motor.Dt/Tuning.Rest;                         // Just below perfect, so that whoever starts now has to earn the next hold.
+            }
             if(e.First>0 && !AtEngine(e.First-1,input[e.First-1]))e.First=0;
             if(e.Second>0 && !AtEngine(e.Second-1,input[e.Second-1]))e.Second=0;
             if(e.First==0){e.First=e.Second;e.Second=0;}

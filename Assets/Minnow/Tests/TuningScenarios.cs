@@ -45,10 +45,10 @@ namespace Minnow
             Check(w.Valves.Bangs==0,"no backfire");Perfect();
             // That is the end for now: whoever plays on is not let in, and she stays perfect.
             Run((int)(Tuning.Hold/Motor.Dt)-450,true,0,1,2);Perfect();
-            // Then it wears off and there is work again.
-            Array.Clear(keys,0,6);Run(500,true);
-            Check(!w.Valves.Done && w.Valves.Share>.9f,"work again "+w.Valves.Share);
-            Run(3000,true);
+            // Then there is work again. Whoever still held on across the end gets in, but no second hold without a note.
+            Run(500,true);
+            Check(!w.Valves.Done && w.Valves.First!=0 && w.Valves.Share>.98f,"work again "+w.Valves.Share);
+            Array.Clear(keys,0,6);Run(3000,true);
             Check(w.Valves.First==0 && w.Valves.Share is >.6f and <.7f,"rests "+w.Valves.Share);
             // Whoever comes back starts afresh, and missing everything makes her backfire.
             int before=w.Valves.Tune;Run(1,false,0);Check(w.Valves.Tune==before,"old notes are not news");

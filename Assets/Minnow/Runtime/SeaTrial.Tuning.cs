@@ -63,7 +63,7 @@ namespace Minnow
         void ShareTuning()
         {
             var e=sim.Valves;
-            bool news=tuneSeen.Epoch!=epoch || e.First!=tuneShared.First || e.Second!=tuneShared.Second || e.Bangs!=tuneShared.Bangs;
+            bool news=tuneSeen.Epoch!=epoch || e.First!=tuneShared.First || e.Second!=tuneShared.Second || e.Bangs!=tuneShared.Bangs || e.Done!=tuneShared.Done;
             if(!Sailing || !news && tick%(e.First!=0?10:50)!=3)return; // Five times a second while somebody tunes, or else once.
             tuneShared=e;
             var next=new TuneImage{Tick=tick,Epoch=epoch,State=e};

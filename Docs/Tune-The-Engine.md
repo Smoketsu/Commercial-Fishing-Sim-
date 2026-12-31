@@ -20,7 +20,7 @@ On the way out, one or two of the crew play the engine like a guitar game: hit t
 
 ## How it works
 
-The notes follow the host's clock, smoothed on each screen. A player's own screen judges the timing, so a slow connection never causes a miss. Guests send two running totals, notes hit and notes missed, with their normal input, and the host adds what is new. It sends the result at each change of hands, five times a second while somebody is tuning, and otherwise once a second.
+The notes follow the host's clock, smoothed on each screen. A player's own screen judges the timing, so a slow connection never causes a miss. Guests send two running totals, notes hit and notes missed, with their normal input, and the host adds what is new. It sends the result at each change of hands, when a perfect tune starts or stops holding, five times a second while somebody is tuning, and otherwise once a second.
 
 | File | What it does |
 | --- | --- |
