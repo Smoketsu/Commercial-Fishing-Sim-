@@ -78,6 +78,7 @@ namespace Minnow
         public MarketFish Net=>(MarketFish)(Packed>>22&31); // The kind of net fish in the tub, which is one kind in every net box, or 0 for rod fish.
         public bool Netted=>Net!=0;
         public int Pad=>Netted?6-ReservedSlots:Slots;       // Where this box goes. Rod boxes fill the pads from the first one, and net boxes from the last.
+        public (int,MarketFish) Box=>(Slots+ReservedSlots,Net); // Tells one box from the next: pads taken, and the kind of net fish.
         public FishAction Next=>Stage==Pack.Filling?FishAction.Ice:Stage==Pack.Iced?FishAction.Seal:FishAction.Carry; // What the box in the chest needs next.
         public int Total
         {

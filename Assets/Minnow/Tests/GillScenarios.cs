@@ -383,6 +383,35 @@ namespace Minnow
             b.Until(()=>rig.All.Count==0,6000,$"all of it leaves the deck, mate {mate}");
             Check(rig.Boxes==2 && rig.Iced(0)==4 && rig.Iced(1)==4,$"{rig.Iced(0)} cod and {rig.Iced(1)} pollock in {rig.Boxes} boxes, mate {mate}, {who}");
         }
+        // A real haul with one cod in the tub. Pollock come aboard first, and the three cod that fill the box hang farther along the net.
+        // full: only the last pad is left, and eight pollock fill the pen. They go over the side to make room for the cod. Otherwise two boxes are left for four of each.
+        static void SoloGillFar()
+        {
+            foreach(bool full in new[]{false,true})
+            {
+                var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"));
+                var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>{rig.Step(b.Hull,b.Keys);rig.Stow(null,false);};
+                V school=b.W.Grounds.Groups.First(g=>g.Species==StockKind.Cod).Center;
+                b.Hull=HandBoat.Still(school-V.UnitZ*33);b.W.Crew[0].Board(GillFeet);b.Hand.Working=false;b.Run();
+                Check(rig.Request(1,GillAct.Throw,b.Hull),"the player throws the marker");
+                for(int t=0;t<3000 && rig.Stage!=GillStage.Fishing;t++){b.Hull=new Frame(b.Hull.Origin+V.UnitZ*.04f,b.Hull.Rotation,V.UnitZ*2,V.Zero,b.Hull.Origin);b.Run();}
+                b.Hull=HandBoat.Still(b.Hull.Origin);b.W.Crew[0].Board(ChestFeet);b.W.IceOpen=true;b.Run();
+                b.W.Fishing.Hold.Slots=(byte)(full?5:4);
+                var fish=(System.Collections.Generic.List<GillRig.Fish>)rig.All;
+                b.Hand.Working=true;b.Hand.Order();b.Until(()=>rig.Stage==GillStage.Hauling,3000,"hooks a marker");
+                fish.Clear();
+                fish.Add(new GillRig.Fish{Kind=MarketFish.Cod,At=Berth.Held,Air=b.W.Fishing.Hold.Clock});Check(rig.Request(1,GillAct.Ice,b.Hull),"one cod in the tub");
+                int pollock=full?8:4;
+                for(int i=0;i<pollock+3;i++)fish.Add(new GillRig.Fish{Sample=i+1,Kind=i<pollock?MarketFish.Pollock:MarketFish.Cod,At=Berth.Pocket,Arc=(i<pollock?6:35)+i,Tugs=2});
+                for(int t=0;t<18000 && (fish.Count>0 || rig.Stage!=GillStage.Aboard);t++)
+                {
+                    V pull=rig.Pull/6400*Motor.Dt*20;    // As in SoloGill.
+                    b.Hull=new Frame(b.Hull.Origin+pull*Motor.Dt,b.Hull.Rotation,pull,V.Zero,b.Hull.Origin);b.Run();
+                }
+                Check(fish.Count==0 && rig.Stage==GillStage.Aboard,$"the haul ends, full {full}: {rig.Stage}, {fish.Count} fish left, "+b.Log.Tail);
+                Check(rig.Iced(0)==4 && rig.Iced(1)==(full?0:4) && rig.Boxes==(full?1:2),$"{rig.Iced(0)} cod and {rig.Iced(1)} pollock in {rig.Boxes} boxes, full {full}");
+            }
+        }
         // One player who sets and steers, with the hired deckhand at the rail.
         static void SoloGill(){SoloGill(false,0,0);SoloGill(true,0,0);SoloGill(false,1,0,Hire.Greenhorn);SoloGill(false,3,1,Hire.OldHand);}
         // carries: the player has a rod fish in their arms when the last fish of the net is iced.

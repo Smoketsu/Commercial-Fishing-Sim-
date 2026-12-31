@@ -226,7 +226,8 @@ The host keeps each net fish in `NetHaul` or `GillRig` as before, so prices, wei
 | `Space(kind)`, `Tub`, `Packing` | NetHaul.cs, GillNet.cs | `NetSpace`, `NetTub`, and whether the box in the chest already has its ice |
 | `HaulState.SpaceBig`, `SpaceHerring`, `Tub`, `Packing` | HaulGuide.cs | The same for guests |
 | `HaulState.Waiting`, `Pack` | HaulGuide.cs | Fish still on their way to the chest, and whether the box there has to be packed now: it is full, begun, or the last one |
-| `HaulState.More(kind,slot,spot)`, `Well(kind)` | HaulGuide.cs | More fish for the box in the chest are aboard or alongside, not counting those of crew slot `slot`. `spot`: such a fish on deck, or -1. `Well`: fish of a kind in the well |
+| `CatchHold.Box` | FirstFish.cs | Tells one box in the chest from the next: pads taken, and the kind of net fish |
+| `HaulState.More(kind,slot,spot)`, `Well(kind)` | HaulGuide.cs | More fish for the box in the chest are aboard or in the closed net, also when the well has no room for them yet, not counting those of crew slot `slot`. `spot`: such a fish on deck, or -1. `Well`: fish of a kind in the well |
 | `GillRig.Goes(at)` | GillNet.cs | A fish at this place would still go into that box |
 | `mate`, `more` | NetDrill.cs, Deckhand.Small.cs | The deckhand brings those fish first and waits for the ones a crewmate carries, before it closes a part-full box |
 | `HaulAct.Drop`, `Toss` | NetHaul.cs | Put the armful down, which never loses it, and throw it over the side, which works only when no box is left |

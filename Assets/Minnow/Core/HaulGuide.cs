@@ -48,15 +48,14 @@ namespace Minnow
         public int InWell=>Big+Herring;
         /// <summary>Fish of this kind in the well.</summary>
         public int Well(MarketFish kind)=>kind==MarketFish.Herring?Herring:Big;
-        /// <summary>Fish that still fit in the box in the ice chest are aboard or alongside, and can be brought. kind: what is in that box. slot: who asks, whose own fish don't count. spot: place in OnDeck of such a fish, or -1.</summary>
+        /// <summary>Fish that still fit in the box in the ice chest are aboard or in the closed net, also when the well has no room for them yet. kind: what is in that box. slot: who asks, whose own fish don't count. spot: place in OnDeck of such a fish, or -1.</summary>
         public bool More(MarketFish kind,int slot,out int spot)
         {
             spot=-1;
             if(Tub is 0 or 4 || Packing)return false;
             spot=OnDeck.FindIndex(f=>f.Kind==kind);
             int Of(int all,int herring)=>kind==MarketFish.Herring?herring:all-herring;
-            bool more=spot>=0 || Well(kind)>0 || Of(Scoop,ScoopHerring)>0 && InWell+Scoop<=NetHaul.WellFish ||
-                Phase==HaulPhase.Pocket && Of(Pocket,PocketHerring)>0 && InWell<=NetHaul.WellFish-NetHaul.ScoopFish; // The well has to have room for them first.
+            bool more=spot>=0 || Well(kind)+Of(Scoop,ScoopHerring)+Of(Pocket,PocketHerring)>0;
             for(int i=0;i<Held.Length;i++)more|=i!=slot && Held[i]>0 && HeldKind[i]==kind;
             return more;
         }

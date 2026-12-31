@@ -208,7 +208,7 @@ namespace Minnow
         }
 
         bool lid;                                 // It opened the ice chest for the net's fish, so it shuts it again after the last one.
-        bool shut;                                // The fish it carried did not go with those in the tub, so that box is packed as it is.
+        (int,MarketFish)? shut;                   // The box it closes part-full, see CatchHold.Box: the fish it carried did not go in, and nothing more was coming for it.
         // The gillnet. It picks and ices fish whenever they come over the rail. Told to haul the net, it also hooks a marker and runs the hauler while
         // the player steers. False when there is nothing to do at the net, so it can fish with a rod.
         bool Gillnet(ref Command cmd)
@@ -216,13 +216,15 @@ namespace Minnow
             int held=Gill.Held(slot),stuck=Gill.Tally(Berth.Scoop),well=Gill.Tally(Berth.Well); // Fish in its arms, in the mesh over the pen, and in the pen.
             bool hauls=Gill.Stage==GillStage.Hauling;
             var box=w.Fishing.Hold;
-            shut&=box.Count>0;
-            // Fish for the box in the chest are still on their way: mate: in a crewmate's arms. more: there, in the pen or in the mesh. They go first, because a box closed early may cost the others their pad.
-            bool mate=Gill.Goes(Berth.Held),more=mate || Gill.Goes(Berth.Well) || Gill.Goes(Berth.Scoop) && !Gill.PenFull;
+            // Fish for the box in the chest are still on their way: mate: in a crewmate's arms. more: there, in the pen, in the mesh or farther along the net. They go first, because a box closed early may cost the others their pad.
+            // surplus: the pen is full of the other kind, which has no box left. Those go over the side to make room.
+            // shortcut: with a box left for the other kind, a full pen closes the box in the chest, because fish can't be put down anywhere else. Lay them on deck, as at the ring net, if that costs too much.
+            bool surplus=Gill.PenFull && Gill.Tub>0 && Gill.Room(box.Net==MarketFish.Cod?MarketFish.Pollock:MarketFish.Cod)==0;
+            bool mate=Gill.Goes(Berth.Held),more=mate || Gill.Goes(Berth.Well) || (Gill.Goes(Berth.Scoop) || hauls && Gill.Goes(Berth.Pocket)) && (!Gill.PenFull || surplus);
             if(onLine && !hauls && held+stuck+well==0 && Gill.Stage==GillStage.Aboard)onLine=false; // The net is home and every fish is in the tub or boxed. It packs the last box without an order.
             if(box.Carrier==Id){Latch(ref cmd);return true;}
             // A net box is packed when it is full, begun, or no more fish are coming. AtChest may have to open the lid for it.
-            if(held==0 && w.Fishing.Owned(Id)<0 && box.Carrier==0 && box.Count>0 && (shut || Gill.Tub==4 || Gill.Packing || Gill.Tub>0 && !hauls && !more))
+            if(held==0 && w.Fishing.Owned(Id)<0 && box.Carrier==0 && box.Count>0 && (shut==box.Box && !more || Gill.Tub==4 || Gill.Packing || Gill.Tub>0 && !hauls && !more))
             {
                 bool closed=!w.IceOpen;PackBox(ref cmd);lid|=closed && w.IceOpen;return true;
             }
@@ -250,7 +252,7 @@ namespace Minnow
                 if(room && !fits && (w.Fishing.Pending>0 || box.Carrier!=0 || box.Count==0)){Doing="Waiting for the tub";return true;} // Rod fish are on their way to it, or a crewmate carries it.
                 if(there && Ready())
                 {
-                    shut=room && !fits && !more;      // Another kind is in the tub, and nothing more is coming for it. That box is packed first.
+                    if(room && !fits && !more)shut=box.Box; // Another kind is in the tub, and nothing more is coming for it. That box is packed first.
                     Gill.Request(Id,!room?GillAct.Toss:fits?GillAct.Ice:GillAct.Drop,hull);
                 }
                 return true;
@@ -258,7 +260,7 @@ namespace Minnow
             Doing="Working the net";
             if(!Go(ref cmd,NetFeet))return true;
             Look(ref cmd,GillGear.Mesh);
-            if((well>=GillRig.Armful || well>0 && stuck==0 && !hauls) && (!more || Gill.Goes(Berth.Well))){if(Ready())Gill.Request(Id,GillAct.Take,hull);return true;}
+            if((well>=GillRig.Armful || well>0 && stuck==0 && !hauls) && (!more || surplus || Gill.Goes(Berth.Well))){if(Ready())Gill.Request(Id,GillAct.Take,hull);return true;}
             if(stuck>0 && Ready())Gill.Request(Id,GillAct.Pull,hull);
             if(!onLine)return true;
             if(hauls){if(!Gill.Jammed)cmd.Keys=Buttons.Reel;}
