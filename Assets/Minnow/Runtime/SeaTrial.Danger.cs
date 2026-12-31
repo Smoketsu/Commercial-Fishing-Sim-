@@ -129,7 +129,7 @@ namespace Minnow
                 dangers.Squall(eta,self.Mode==Mode.Helm,self.Braced!=0 || Danger.InCabin(self.Pos),Harbor.Speed(latest.Hull),
                     Danger.Delta(r.Bearing,latest.Hull.Heading),eta/(Motor.Dt*Danger.Warning));
             }
-            KrakenNotice(self);
+            KrakenNotice(self);PelicanNotice();
             string menace=ThreatNotice(out float remains);
             dangers.Add(DangerKind.Sharks,Urgency.Soon,menace,remains);
             if(Powered)

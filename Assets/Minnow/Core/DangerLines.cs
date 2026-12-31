@@ -3,7 +3,7 @@ using System;
 namespace Minnow
 {
     /// <summary>What a line at the top of the view is about, worst first. Two lines equally urgent are shown in this order.</summary>
-    public enum DangerKind : byte {Swim,Sinking,Overboard,Kraken,Squall,Ground,Flood,Sharks,Power,Engine,Shore,Launch,Status}
+    public enum DangerKind : byte {Swim,Sinking,Overboard,Kraken,Squall,Ground,Flood,Sharks,Pelicans,Power,Engine,Shore,Launch,Status}
     /// <summary>How soon to act. Calm: good to know, teal. Soon: orange. Now: red.</summary>
     public enum Urgency : byte {Calm,Soon,Now}
 
@@ -80,6 +80,14 @@ namespace Minnow
             else if(stage==KrakenStage.Lift || stage==KrakenStage.Flight)
                 Add(DangerKind.Kraken,safe?Urgency.Soon:Urgency.Now,safe?"The kraken throws the boat: hold on":"The kraken throws the boat    Hold Q  Brace",fill);
         }
+        /// <summary>The line about pelicans that steal from the catch. seconds: in which more can come down. stolen: fish they have. fill: share of the time still left.</summary>
+        public void Pelicans(float seconds,int stolen,float fill)
+        {
+            int s=(int)MathF.Ceiling(seconds);
+            Add(DangerKind.Pelicans,s>0?Urgency.Soon:Urgency.Calm,s>0?$"Pelicans after the catch: {s}s, {stolen} stolen":$"The pelicans leave, {stolen} stolen",s>0?fill:-1);
+        }
+        /// <summary>The pelicans are gone, but the sale did not go through. tied: the boat still lies on her lines.</summary>
+        public void NotSold(bool tied)=>Add(DangerKind.Pelicans,Urgency.Soon,tied?"Not sold: hold H to try again":"Not sold: tie up again, then sell");
         /// <summary>
         /// The line about weed in the intake: the next thing to do. open: the hatch is open. busy: somebody has the hook,
         /// you or a crewmate. left: strands still in the strainer. The bigger boats have no hatch.

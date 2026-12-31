@@ -257,6 +257,7 @@ namespace Minnow
         public void Use(ulong id,ActionKey action)
         {
             if(AtQuay){QuayAction(id,action);return;}
+            if(action==ActionKey.Shoo){Shoo(id);return;}
             if(action==ActionKey.DropAnchor && company!=null && company.Book.Tied)return;
             if (net.IsServer && Sailing && (company==null || (action!=ActionKey.Respawn && action!=ActionKey.Overboard))) sim.Act(sim.Find(id),action,previous);
         }
@@ -299,6 +300,7 @@ namespace Minnow
             }
 
             for(int i=0;i<6;i++) commands[i]=sim.Crew[i].Id!=0 ? streams[i].Take() : default;
+            StepRaid(); // May end the day, which moves the hull.
             Frame pose=vessel.Pose;
             StepSlap(previous); // The crew still stand where the hull was last tick.
             if(returnClock.Active)
@@ -382,6 +384,7 @@ namespace Minnow
             ShareGill();
             ShareThreat();
             ShareKraken();
+            ShareRaid();
             ShareShip();
             ShareBlows();
             ShareIce();

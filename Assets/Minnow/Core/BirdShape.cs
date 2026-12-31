@@ -47,6 +47,18 @@ namespace Minnow
             // The bill: four sides to a point that hangs a little.
             float b=head+.045f*l,d=type.Depth*l*.5f,m=level-fat*.08f;
             V tip=new V(0,m-d*.4f,head+.065f*l+type.Bill*l),up=new V(0,m+d,b),low=new V(0,m-d,b),right=new V(d*.5f+.002f,m,b),left=new V(-d*.5f-.002f,m,b);
+            if(type.Kind==BirdKind.BrownPelican)                                         // The pouch: skin that hangs under the bill from the throat to near the tip.
+            {
+                if(sitting)tip+=new V(0,-.16f*l,-.05f*l);                                // It rests its long bill on its neck.
+                V Along(float t,float drop)=>V.Lerp(low,tip,t)-drop*l*V.UnitY;            // A place t of the way along the bill's lower edge, and drop of its length below that.
+                V sag=Along(.4f,.085f),front=Along(.9f,0);                                // Its lowest point, and where it meets the bill again.
+                foreach(var edge in new[]{right,left})                                   // edge: the side of the bill it hangs from.
+                    foreach(var (p,q) in new[]{(low,edge),(edge,front),(front,sag),(sag,low)}) // One closed side, as a fan round a point that bulges out.
+                    {
+                        float x=Sign(edge.X);V bulge=Along(.35f,.04f)+x*(d*.5f+.02f)*V.UnitX;
+                        if(x>0)Tri(Body,BodyPaint,Paint.Bill,q,bulge,p);else Tri(Body,BodyPaint,Paint.Bill,p,bulge,q);
+                    }
+            }
             foreach(var (p,q) in new[]{(up,right),(right,low),(low,left),(left,up)})Tri(Body,BodyPaint,Paint.Bill,q,p,tip);
 
             Shoulder=new V(fat*.7f,fat*.45f,.08f*l);

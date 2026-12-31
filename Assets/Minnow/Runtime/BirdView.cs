@@ -20,6 +20,8 @@ namespace Minnow
         // Schools with a flock diving over them: a number that stays with the school, and its middle. ShowBirds fills it with the skipjack of
         // Noio Bay. Leave out other schools, which FishView gives three gulls of their own.
         public readonly List<(int Number,V Point)> Schools=new List<(int Number,V Point)>();
+        // Pelicans that raid the boat. FlyRaiders fills it.
+        public readonly List<Sighting> Raiders=new List<Sighting>();
         // What was drawn last, for finding the bird a player looks at.
         public IReadOnlyList<Sighting> Seen=>seen;
         readonly List<Sighting> seen=new List<Sighting>();
@@ -50,6 +52,7 @@ namespace Minnow
             }
             seen.Clear();
             life.Near(eye.N(),low?FarLow:Far,time,boat,seen);
+            seen.AddRange(Raiders);
             foreach(var school in Schools)life.Feed(school.Number,school.Point,time,seen,Flock);
             float fine=low?FineLow:Fine;
             foreach(var bird in seen)

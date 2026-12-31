@@ -134,6 +134,8 @@ namespace Minnow.Longline
             if(NetIsolated==isolated)return;
             NetIsolated=isolated;Brake(Call.Stop);
         }
+        /// <summary>This seat, 1 to 6, holds a line, a fish or bait.</summary>
+        public bool Working(int seat)=>Driver==seat || Handler==seat || Steadier==seat || Crew[seat].Portion || Crew[seat].Target!=0 || Carry(seat)!=null;
         public Hook Carry(int id){foreach(var h in Hooks)if(h.HeldBy==id)return h;return null;}
         public Hook At(Cargo c){foreach(var h in Hooks)if(h.Cargo==c)return h;return null;}
         static float Range(V a,V b){a.Y=b.Y=0;return V.Distance(a,b);}

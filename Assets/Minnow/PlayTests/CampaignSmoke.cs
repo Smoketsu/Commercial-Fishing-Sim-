@@ -107,6 +107,7 @@ namespace Minnow
                 Order(PortAction.Tie);
             }
             Assert.That(Company.Book.Tied,Is.True,"cannot tie up in "+Region.Now.Name);
+            Trip.Raid=new PelicanRaid{Stage=RaidStage.Over}; // No pelicans: they would hold up the sale and take some of the day's money.
             int cash=Company.Book.Cash; // Dollars before the sale.
             for(float end=Time.realtimeSinceStartup+15;Company.Book.Stage==TripStage.Sailing && Time.realtimeSinceStartup<end;)
             {

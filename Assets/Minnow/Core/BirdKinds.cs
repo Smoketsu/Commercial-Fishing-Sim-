@@ -4,6 +4,22 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
+    // One bird at one moment.
+    public readonly struct Sighting
+    {
+        public readonly int Id;         // The same bird has the same number all trip, on every computer.
+        public readonly BirdKind Kind;  // Which bird.
+        public readonly bool Rare;      // One of the trip's few rarities.
+        public readonly bool Afloat;    // Sits on the water. Point.Y is then measured from the surface of the sea.
+        public readonly V Point;        // Middle of the body, world metres.
+        public readonly V Heading;      // Where the bill points, one metre long.
+        public readonly float Bank;     // Lean to its right, radians.
+        public readonly float Wing;     // Wings above level, radians. Negative on the downstroke.
+        public readonly bool Perched;   // Sits on a pile or a roof, wings folded.
+        public Sighting(int id,BirdKind kind,bool rare,bool afloat,V point,V heading,float bank,float wing,bool perched=false)
+        {Perched=perched;Id=id;Kind=kind;Rare=rare;Afloat=afloat;Point=point;Heading=heading;Bank=bank;Wing=wing;}
+    }
+
     // Add new ones at the end: a kind's number is also its row in the birds' color picture.
     public enum BirdKind : byte
     {
@@ -11,7 +27,8 @@ namespace Minnow
         Puffin, TuftedPuffin, HornedPuffin, Murre, Razorbill, BlackGuillemot, CrestedAuklet, KittlitzsMurrelet,
         DoubleCrestedCormorant, PelagicCormorant, Eider, StellersEider, BlackScoter, LongTailedDuck, Harlequin, EmperorGoose, BaldEagle,
         MarbledMurrelet, PigeonGuillemot,
-        BlackNoddy, SootyTern, WedgeTailedShearwater, RedFootedBooby, BrownBooby, MaskedBooby, GreatFrigatebird
+        BlackNoddy, SootyTern, WedgeTailedShearwater, RedFootedBooby, BrownBooby, MaskedBooby, GreatFrigatebird,
+        BrownPelican
     }
     // How a bird gets about. Soar: circles high up. Skim: long glides low over the waves. Line: fast, straight and low, in a string.
     public enum BirdWay : byte { Soar, Skim, Line }
@@ -79,6 +96,7 @@ namespace Minnow
             new BirdType(BrownBooby,"Brown booby",.73f,1.45f,3.0f,14,BirdWay.Skim,5,false,1,3,.16f,.12f,.04f,0x46382e,0xf0efe9,0x43362c,0x43362c,0x46382e,0x2a221c,0xc9c5bc,0xd8cf9a),
             new BirdType(MaskedBooby,"Masked booby",.83f,1.60f,2.9f,14,BirdWay.Skim,5,false,1,2,.16f,.11f,.04f,0xf4f3ee,0xf4f3ee,0xf4f3ee,0x1d1d1f,0xf2f1ec,0x18181a,0xeeede8,0xd9bf52),
             new BirdType(GreatFrigatebird,"Great frigatebird",.93f,2.15f,1.6f,10,BirdWay.Soar,0,false,1,3,.08f,.12f,.022f,0x17191a,0x1a1b1c,0x15181a,0x15181a,0x1b1a19,0x121213,0x1e1f20,0x6f7478),
+            new BirdType(BrownPelican,"Brown pelican",1.26f,2.10f,2.0f,10,BirdWay.Soar,100,false,6,6,.12f,.27f,.045f,0x6e6a66,0x4a3f38,0xf0e9d2,0xe9d9a4,0x77736e,0x232122,0x6f6b68,0xb88f58), // In no region's roll: BirdLife puts them near every berth.
         };
     }
 
@@ -94,6 +112,7 @@ namespace Minnow
         BirdRoll(BirdKind rare,BirdKind[] feeders,BirdKind[] colony,params BirdKind[] common){Rare=rare;Feeders=feeders;Colony=colony;Common=common;}
         public V[] Perches=nowhere;        // Places near the berth where one of the harbor's kinds can sit, metres east, up and north of it. Some are taken each trip.
         public V[] Rafts=nowhere;          // Open water where a few of them float, measured the same way.
+        public V? Pod;                     // Open water where the pelicans float, measured the same way. Null where BirdLife finds deep water for them itself.
         static readonly V[] nowhere=Array.Empty<V>();
         static readonly BirdKind[] none=Array.Empty<BirdKind>();
         // Seward's places. BirdsPerched checks them against the scenery of SoundingArt.
@@ -128,7 +147,7 @@ namespace Minnow
                 GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,GlaucousWingedGull,Kittiwake,Kittiwake,Kittiwake,
                 MarbledMurrelet,MarbledMurrelet,MarbledMurrelet,PigeonGuillemot,PigeonGuillemot,
                 Murre,TuftedPuffin,HornedPuffin,PelagicCormorant,ArcticTern,BaldEagle){Tries=4,Harbor=new[]{GlaucousWingedGull,Kittiwake,GlaucousWingedGull}, // The bay is narrow, so many flocks find no room.
-                Perches=sewardPerches,Rafts=sewardRafts},
+                Perches=sewardPerches,Rafts=sewardRafts,Pod=new V(48,0,8)},
             // Noio Bay: Kaneohe Bay and Moku Manu, Oahu, Hawaii, in summer.
             // Every three of its feeders in a row, as over one school, have two big dark kinds, so that a crew sees the flock from afar.
             new BirdRoll(MaskedBooby,new[]{BrownBooby,BlackNoddy,GreatFrigatebird,BrownBooby,SootyTern,GreatFrigatebird},none,
