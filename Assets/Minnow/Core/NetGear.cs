@@ -6,6 +6,39 @@ namespace Minnow
     public enum NetOrder : byte { Claim, Release, Pay, Recover, Brake, Stop, ResetStop, Cut, Hook }
     public enum NetDrive : byte { Brake, Paying, Recovering, Stopped, Cut }
 
+    // What a player's mouse asks of the ring net's winch, one drawn frame at a time. It runs on their own PC, because the host can miss any of it.
+    public sealed class WinchMouse
+    {
+        public int Presses {get;private set;}=1; // One more than the presses of the left button since the game started, see Command.Press. 0 would mean a script.
+        bool pressed,held; // The left button went down in this frame, and is down at its end.
+        bool shift;        // Shift is down.
+        bool hauls;        // Shift was down at some time during the present press. Such a press never pays the net out, so Shift can be let go first.
+        // Every frame, wherever the player is, before Order.
+        public void Frame(bool pressed,bool held,bool shift)
+        {
+            if(pressed)Presses++;
+            hauls=held && (shift || hauls && !pressed);
+            this.pressed=pressed;this.held=held;this.shift=shift;
+        }
+        // The keys to send while this player has the winch.
+        public Buttons Keys(Buttons keys)=>hauls && (keys&Buttons.Sprint)==0 ? keys&~Buttons.Reel : keys;
+        // The order this frame gives while this player has the winch, or null. by: the press it belongs to.
+        // released: the left button was let go in this frame. It can be down again. clicked, right: the right button went down in this frame, and is down.
+        // drive: what the winch does on this player's screen.
+        public NetOrder? Order(bool released,bool clicked,bool right,NetDrive drive,out int by)
+        {
+            by=Presses;
+            if(clicked || right && pressed)return NetOrder.Brake; // A press that begins under the right button is spent too.
+            if(released)
+            {
+                if(held)by--; // It ends the press before the new one.
+                return NetOrder.Brake;
+            }
+            if(pressed && drive==NetDrive.Brake)return shift ? NetOrder.Recover : NetOrder.Pay;
+            return null;
+        }
+    }
+
     // One per Watch with a net fitted. Positions are world metres, lengths are wet headline metres.
     // The stowed tail between the roller and the water is outside the length counter.
     public sealed class NetGear
@@ -99,11 +132,10 @@ namespace Minnow
         int taken; // Revision at which the present owner took the winch.
         // The owner's presses of the button, by their own count, see Command.Press. Inputs can be lost and can overtake orders, and this still tells one press from the next.
         int press;  // The newest one the host has heard of.
-        int spent;  // This one and those before it start nothing any more: it was braked by hand, or began before they took the winch.
-        int hauled; // The newest one that has hauled. Letting go of Shift before the button never makes it pay the net back out.
+        int spent;  // Never more than press, and neither goes down before the winch changes hands. This one and those before it start nothing any more: it was braked by hand, or began before they took the winch.
         void Set(NetDrive drive,ulong owner)
         {
-            Revision++;if(owner!=Owner){taken=Revision;press=spent=hauled=0;}
+            Revision++;if(owner!=Owner){taken=Revision;press=spent=0;}
             Drive=drive;Owner=owner;Speed=0;wait=0;
         }
         // Starts the motor for whoever has the winch. False when the net cannot go that way now.
@@ -115,7 +147,6 @@ namespace Minnow
             else if(order==NetOrder.Recover && Length>Keep)Set(NetDrive.Recovering,Owner);
             else return false;
             press=Math.Max(press,by);wait=6;
-            if(order==NetOrder.Recover)hauled=Math.Max(hauled,by);
             return true;
         }
         public void Leave(ulong id)
@@ -137,7 +168,7 @@ namespace Minnow
             // It ends its own press. When the host has heard of a newer one, it is too late.
             if(order==NetOrder.Brake && s.Id==Owner && (Moving || Drive==NetDrive.Brake) &&
                revision>=taken && revision<=Revision && (by==0 || by>=press))
-            {if(Moving)Set(NetDrive.Brake,Owner);spent=Math.Max(press,by);return true;}
+            {if(Moving)Set(NetDrive.Brake,Owner);spent=press=Math.Max(press,by);return true;}
             if(order==NetOrder.Release && s.Id==Owner &&
                (revision==Revision || (Moving && revision==Revision-1)))
             {Leave(s.Id);return true;}
@@ -149,7 +180,7 @@ namespace Minnow
                     Reset();Set(NetDrive.Cut,0);return true;
                 }
                 if(order!=NetOrder.ResetStop)return false;
-                Set(NetDrive.Brake,s.Id);spent=by;return true;
+                Set(NetDrive.Brake,s.Id);spent=press=by;return true;
             }
             // The operator or a free deckhand beside them can hook the marker. The drum brakes as the ring closes.
             if(order==NetOrder.Hook)
@@ -157,7 +188,7 @@ namespace Minnow
                 if(!Catching || Pinned || !MarkerReady)return false;
                 gap=-1;Pinned=true;ReturnTicks=0;Piled=false;Set(NetDrive.Brake,Owner);return true;
             }
-            if(order==NetOrder.Claim && Owner==0){Set(NetDrive.Brake,s.Id);spent=by;return true;}
+            if(order==NetOrder.Claim && Owner==0){Set(NetDrive.Brake,s.Id);spent=press=by;return true;}
             return s.Id==Owner && (by==0 || by>spent) && Start(order,by);
         }
 
@@ -188,25 +219,21 @@ namespace Minnow
             const float dt=Motor.Dt;
             clock++;
             if(Owner!=0 && (operatorState.Id!=Owner || !free || !Reach(operatorState,false)))Leave(Owner);
-            bool down=input.Seq>0 && input.Has(Buttons.Reel); // The button is held. Number 0 means that no packet came, which isn't letting go.
             press=Math.Max(press,input.Press);
-            bool late=input.Press<press,ease=input.Has(Buttons.Ease) && !late; // late: from before a press the host has already heard of by an order.
+            bool now=input.Seq>0 && input.Press==press; // Not a late input, from before a press the host has already heard of. Number 0 means that no packet came.
+            bool down=now && input.Has(Buttons.Reel),ease=now && input.Has(Buttons.Ease);
             if(ease)spent=press;
             // A late packet, a swimmer or a power cut also brakes the winch. It goes on by itself while the button is still held.
-            if(Drive==NetDrive.Brake && Owner!=0 && input.Press>spent && down && !ease)
-            {
-                if(input.Has(Buttons.Sprint))Start(NetOrder.Recover,input.Press);
-                else if(input.Press>hauled)Start(NetOrder.Pay,input.Press);
-            }
+            if(Drive==NetDrive.Brake && Owner!=0 && press>spent && down)
+                Start(input.Has(Buttons.Sprint)?NetOrder.Recover:NetOrder.Pay,press);
             if(Moving)
             {
-                bool held=down && !late && input.Has(Buttons.Sprint)==(Drive==NetDrive.Recovering); // And Shift fits the way it runs.
+                bool held=down && input.Has(Buttons.Sprint)==(Drive==NetDrive.Recovering); // And Shift fits the way it runs.
                 if(ease)Set(NetDrive.Brake,Owner);
                 else if(!held && wait==0)Set(NetDrive.Brake,Owner);
                 else if(held)
                 {
                     wait=0;
-                    if(Drive==NetDrive.Recovering)hauled=Math.Max(hauled,input.Press); // A new press can take over a running haul.
                     float target=Drive==NetDrive.Paying ? 2.55f : -1.75f*Math.Clamp(1-Load/5600,.15f,1);
                     Speed+=Math.Clamp(target-Speed,-dt*4,dt*4);
                 }

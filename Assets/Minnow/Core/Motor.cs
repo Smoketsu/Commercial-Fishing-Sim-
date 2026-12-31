@@ -16,7 +16,7 @@ namespace Minnow
         // Running total of the time the player's screen took to draw the turns of Yaw and Pitch, milliseconds. Starts over at 65,536.
         // A total, so a command that is lost or skipped loses no time. Only SortTable uses it.
         public ushort Drawn;
-        // How often this player has pressed the left button since their game started. The winch tells one press from the next by it, also when the inputs
+        // How often this player has pressed the left button since their game started, plus 1, see WinchMouse. The winch tells one press from the next by it, also when the inputs
         // between them were lost, see NetGear. 0 for a script, which sets Keys without a mouse.
         public int Press;
         public bool Has(Buttons key) => (Keys & key)!=0;

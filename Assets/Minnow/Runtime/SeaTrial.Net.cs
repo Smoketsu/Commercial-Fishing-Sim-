@@ -143,13 +143,13 @@ namespace Minnow
         {
             if(!NetAboard || netNow.Tick==0 || netNow.Epoch!=latest.Epoch || !Application.isFocused || !k.xKey.wasPressedThisFrame ||
                netNow.Drive==NetDrive.Stopped || netNow.Drive==NetDrive.Cut || !NetGear.Reach(self,false))return false;
-            local.NetOrderRpc(NetOrder.Stop,netNow.Revision,latest.Epoch,presses);
+            local.NetOrderRpc(NetOrder.Stop,netNow.Revision,latest.Epoch,winch.Presses);
             return true;
         }
         bool NetInput(Sailor self,Keyboard k,Mouse mouse)
         {
             if(!NetAboard || netNow.Tick==0 || netNow.Epoch!=latest.Epoch || !Application.isFocused)return false;
-            void Send(NetOrder order)=>local.NetOrderRpc(order,netNow.Revision,latest.Epoch,presses);
+            void Send(NetOrder order)=>local.NetOrderRpc(order,netNow.Revision,latest.Epoch,winch.Presses);
             bool near=NetGear.Reach(self,false);
             bool aimed=near && NetGear.Reach(self,true);
             if(near && k.xKey.wasPressedThisFrame && netNow.Drive==NetDrive.Stopped) // NetStop has stopped a running one.
@@ -180,13 +180,8 @@ namespace Minnow
                 }
                 if(mouse!=null)
                 {
-                    // On a slow frame the left button can be let go and be down again. The brake then ends the press before this one.
-                    if(!mouse.rightButton.wasPressedThisFrame && mouse.leftButton.wasReleasedThisFrame && mouse.leftButton.isPressed)
-                        local.NetOrderRpc(NetOrder.Brake,netNow.Revision,latest.Epoch,presses-1);
-                    else if(mouse.rightButton.wasPressedThisFrame || mouse.leftButton.wasReleasedThisFrame)
-                        Send(NetOrder.Brake);
-                    else if(!mouse.rightButton.isPressed && mouse.leftButton.wasPressedThisFrame && netNow.Drive==NetDrive.Brake)
-                        Send(k.leftShiftKey.isPressed ? NetOrder.Recover : NetOrder.Pay);
+                    var order=winch.Order(mouse.leftButton.wasReleasedThisFrame,mouse.rightButton.wasPressedThisFrame,mouse.rightButton.isPressed,netNow.Drive,out int by);
+                    if(order!=null)local.NetOrderRpc(order.Value,netNow.Revision,latest.Epoch,by);
                 }
                 return true;
             }

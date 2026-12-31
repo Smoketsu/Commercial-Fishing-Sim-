@@ -73,7 +73,7 @@ namespace Minnow
             if(UpdateNetTrial())return;
 #endif
             var k=Keyboard.current;var mouse=Mouse.current;
-            if(mouse!=null && mouse.leftButton.wasPressedThisFrame)presses++; // Before any order of this frame, which carries it.
+            if(mouse!=null)winch.Frame(mouse.leftButton.wasPressedThisFrame,mouse.leftButton.isPressed,k!=null && k.leftShiftKey.isPressed);
             if (k==null || local==null || !local.IsSpawned) return;
             if(ScreenState!=PortView.Sailing || menu || latest.RecoveryClock.Active || !Application.isFocused)
                 CancelPass();
@@ -182,7 +182,7 @@ namespace Minnow
             if (k.f10Key.wasPressedThisFrame) Practice(false);
             if (k.f11Key.wasPressedThisFrame) Practice(true);
         }
-        int presses;   // How often the left button was pressed since the game started, see Command.Press.
+        readonly WinchMouse winch=new WinchMouse(); // This player's mouse at the ring net's winch. It counts their presses for every input.
         double turned; // Running total of the frames that read the mouse, seconds. Commands carry it in milliseconds, starting over at 65,536.
         Command ReadCommand(int seq)
         {
@@ -201,7 +201,7 @@ namespace Minnow
             if(testCrew!=null)return TestInput(seq);
 #endif
             var aim=TableAim(); // Correction for their hand on a sorting table, degrees.
-            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch,Drawn=(ushort)(long)(turned*1000),Press=presses};
+            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch,Drawn=(ushort)(long)(turned*1000),Press=winch.Presses};
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(netScript){DriveNetTrial(ref cmd);return cmd;}
 #endif
@@ -230,6 +230,7 @@ namespace Minnow
                 bool click=Mouse.current!=null && Mouse.current.leftButton.isPressed;
                 harpoonPress=click && (harpoonPress || HarpoonMine);
                 if (click && !harpoonPress && !raised && windRail<0 && activeGesture==0 && latest.Box.Owner!=Me && latest.Get(Me).Mode!=Mode.Ski) cmd.Keys|=Buttons.Reel;
+                if(AtNetControl)cmd.Keys=winch.Keys(cmd.Keys);
                 RepairCommand(latest.Get(Me),ref cmd);
             }
             jump=grab=false;
