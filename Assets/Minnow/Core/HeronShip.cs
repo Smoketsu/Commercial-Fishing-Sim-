@@ -194,6 +194,7 @@ namespace Minnow
         // One 50 Hz tick after the crew has moved. pumping: the bilge pump runs. red: the engine is overheated.
         internal void Step(Population grounds,Frame hull,float throttle,bool pumping,bool red,int clock)
         {
+            Trawl.Stock=grounds;
             V ahead=hull.Direction(V.UnitZ),right=hull.Direction(V.UnitX);
             Plant.Speed=V.Dot(hull.Velocity,ahead);
             Plant.Throttle=throttle;Plant.Heading=hull.Heading;
@@ -226,7 +227,7 @@ namespace Minnow
                 (school,index,at,speed,yaw)=>Trawl.Swing(school,index,at,speed,yaw,clock));
             Trawl.Step(Plant,lot=>{lot.Id=++lastLot;raw.Add(lot);Plant.Raw++;Plant.Made++;Plant.Revision++;},clock);
             for(int n=0;n<32 && Plant.NetPhase==3;n++) // The ring net's catch. A claim is at most as many as are shown.
-                if((haul.Fish&(1u<<n))!=0)Trawl.Within.Add(((MarketFish)(byte)haul.Kind,new FishMark(FishMark.Roll(haul.School,n),100)));
+                if((haul.Fish&(1u<<n))!=0)Trawl.Within.Add(((MarketFish)(byte)haul.Kind,new FishMark(Trawl.Size(haul.School,n),100)));
             var table=Trawl.Table;
             if(table.Clean){table.Clear();sorted.Add(Take(raw));Plant.Raw--;Plant.Sorted++;Plant.Revision++;}
             if(!table.Busy && raw.Count>0 && raw[0].Kind==ShrimpGround.Kind)
@@ -248,7 +249,7 @@ namespace Minnow
             var front=raw.Count>0 && !(shuck.Busy && sorted.Count+iced.Count>0)?raw[0]:sorted.Count>0?sorted[0]:iced.Count>0?iced[0]:default;
             Trawl.BenchKind=(MarketFish)(byte)front.Kind;Trawl.Bench.Clear();
             for(int n=0;n<32;n++)
-                if((front.Fish&(1u<<n))!=0)Trawl.Bench.Add(new FishMark(FishMark.Roll(front.School,n),FishMark.FreshAt(front.Air,front.Ice,clock)));
+                if((front.Fish&(1u<<n))!=0)Trawl.Bench.Add(new FishMark(Trawl.Size(front.School,n),FishMark.FreshAt(front.Air,front.Ice,clock)));
             HeronHull.Bagged=Trawl.Landed;
             int next=0; // Crates falling from racks this tick took free places in the same order as the racks.
             for(int b=0;b<12;b++)
@@ -295,10 +296,14 @@ namespace Minnow
                     var lot=racks[b][Plant.Strapped[b]];
                     var box=new CargoItem[Count(lot.Fish)];
                     int offset=0; // Position of the fish inside its lot.
+                    var kind=(MarketFish)(byte)lot.Kind;
                     for(int n=0;n<32;n++)
                         if((lot.Fish&(1u<<n))!=0)
-                            box[offset]=new CargoItem(lot.Id,offset++,lot.School,n,(MarketFish)(byte)lot.Kind,lot.Air,
-                                NetHaul.Weigh((MarketFish)(byte)lot.Kind,lot.School,n),Custody.Box,booked,lot.Ice);
+                        {
+                            int size=CommercialHold.Sized(kind)?Trawl.Size(lot.School,n):-1; // Size number of fish n.
+                            box[offset]=new CargoItem(lot.Id,offset++,lot.School,n,kind,lot.Air,
+                                NetHaul.Weigh(kind,size),Custody.Box,booked,lot.Ice,size:size);
+                        }
                     if(commit!=null && !commit(box))return changed;
                     booked++;Plant.Strapped[b]++;Plant.Revision++;changed=true;
                 }

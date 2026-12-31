@@ -18,7 +18,7 @@ Every region holds the fish of the real place it is modelled on.
 - Red king crab live off Alaska and northern British Columbia. Jonah crab are caught in traps from Maine to Virginia, must be at least 4¾ inches across, and weigh one to two pounds. Females with eggs go back, and so do small ones, by the same sorting as with king crab.
 - Iceland closed its halibut fishery in 2012, and a live halibut must go back in the sea. Needle Sound has a few among the cod. They come up on the longline, and the crew lets them go at the rail.
 - Seward's boats catch sockeye salmon in Resurrection Bay with a ring net, in the first weeks of summer. No net may be set within 500 yards of a salmon stream.
-- Prices, quotas and catches are not from real life. A pollock pays what a mackerel does a Jonah crab what a king crab does, and a salmon what a herring does, until prices are balanced.
+- Prices, quotas and catches are not from real life. [Size changes the price](Fish-Size.md) and distance the size. A usual pollock pays what a mackerel does, a Jonah crab what a king crab does, and a salmon what a herring does, until prices are balanced.
 
 Sources: NOAA Fisheries on [Atlantic mackerel](https://www.fisheries.noaa.gov/species/atlantic-mackerel), [Alaska pollock](https://www.fisheries.noaa.gov/species/alaska-pollock), [Atlantic pollock](https://www.fisheries.noaa.gov/species/atlantic-pollock), [red king crab](https://www.fisheries.noaa.gov/species/red-king-crab) and [Jonah crab](https://www.fisheries.noaa.gov/species/jonah-crab). Iceland's Marine and Freshwater Research Institute, hafogvatn.is, on halibut.
 
@@ -78,8 +78,8 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `best`, `near` | `Banks.Kind` | | The closest bank so far, and its distance in widths of that bank |
 | `RodFish` | ChartedWater.cs, IceStrait.cs | 24 | Fish in a rod school on a new day |
 | `Rod.Pollock` | FirstFish.cs | bit 128 of `signals` | The fish on this hook is a pollock |
-| `CatchHold.Packed`, `BoxBits` | FirstFish.cs | 18 bits, then 4 | Fish in each of six boxes, then one bit for each fish in the tub that is a pollock |
-| `CatchHold.Pollock(i)` | FirstFish.cs | | Reads that bit |
+| `CatchHold.Packed`, `BoxBits` | FirstFish.cs | 18 bits, then 12 | Fish in each of six boxes, then three bits for the kind of each fish in the tub |
+| `CatchHold.Sort(i)` | FirstFish.cs | 0 or 1 | Reads those bits: 0 is a mackerel and 1 a pollock |
 | `PollockFight` | Grounds.cs | | One tick of its fight. `atlantic` picks the Atlantic fish, `demanding` turns on the pumping, `company` keeps the main game's forgiving line |
 | `done`, `touch` | Watch.Fishing.cs | | That tick was a pollock's, and the player's Light touch rank |
 | `MarketFish.JonahCrab` | CommercialHold.cs | 9 | New kind, saved by number |

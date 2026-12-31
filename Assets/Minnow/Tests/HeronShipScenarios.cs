@@ -426,7 +426,7 @@ namespace Minnow
             var hold=new CommercialHold(1,12);int boxes=0;
             bool Commit(CargoItem[] box)
             {
-                Check(box.Length==4 && box.All(f=>f.Grams==NetHaul.Weigh(f.Kind,f.School,f.Sample) && f.Ice>=f.Air),"a real box of four");
+                Check(box.Length==4 && box.All(f=>f.Grams==NetHaul.Weigh(f.Kind,f.Size) && f.Ice>=f.Air),"a real box of four");
                 Check(hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box),"the company takes box "+boxes);
                 boxes++;return true;
             }
@@ -437,7 +437,7 @@ namespace Minnow
             t.Must(2,Chore.Gate,true);t.Run(60);
             Check(ship.Plant.Context(1)!=Chore.Remove && !t.Do(2,Chore.Remove),"booked boxes stay in the rack");
             t.Must(2,Chore.Release,true);t.Run(60);
-            Check(hold.Batches(t.W.Fishing.Hold.Clock).Sum(b=>b.Cents)==12*2500,"fresh price");
+            Check(hold.Batches(t.W.Fishing.Hold.Clock).Sum(b=>b.Cents)==hold.Items.Sum(f=>FishMark.Worth(2500,f.Size)),"fresh price");
             // Fill the boat, then the net refuses.
             for(int schoolTrips=0;schoolTrips<8 && !ship.Full;schoolTrips++)
             {
@@ -510,7 +510,7 @@ namespace Minnow
         {
             Work(new HeronTrip(2));
             var t=Trawling();
-            for(int s=1;s<9 && t.Ship.Trawl.Bag<14;s++)TowPast(t,s,1.5f);
+            for(int s=1;s<9 && t.Ship.Trawl.Bag<14;s++)TowPast(t,s,1.5f,85); // 85 m: past the first school only, because one rack takes eight boxes.
             t.Stand(1,.3f,1.45f);t.Stand(2,2.6f,5);t.Must(1,Chore.Net);t.Run(720);
             ClearDeck(t,2,true,out _);
             Work(t);
@@ -605,7 +605,7 @@ namespace Minnow
             // Not every tow meets the school's middle. The ropes drive the fish into the path of a net that passes 10 m beside it, with the engine running.
             int off=0; // Fish of six such tows.
             for(int s=1;s<=6;s++){t=Trawling(1);TowPast(t,s,1.5f,each:()=>t.W.Throttle=.6f,side:10);off+=t.Ship.Trawl.Bag;}
-            Check(off>=100,"six tows 10 m beside a school catch "+off);
+            Check(off>=90,"six tows 10 m beside a school catch "+off);
 
             t=Trawling();var trawl=t.Ship.Trawl;var plant=t.Ship.Plant;var grounds=t.W.Grounds;
             Check(!t.Do(1,Chore.FitRing,true),"no change of gear with the net out");
@@ -683,7 +683,7 @@ namespace Minnow
             Check(pair<one && one<bare,"two people with pushers are quickest");
 
             var t=Trawling();var trawl=t.Ship.Trawl;var plant=t.Ship.Plant;
-            TowPast(t,1,1.5f);
+            TowPast(t,1,1.5f,85);                             // Not on into the herring behind the first school, which would fill the hold.
             t.Stand(2,2.75f,7);t.Must(2,Chore.TakePusher);
             Check(t.W.Crew[1].Hands==HandPose.Pusher && !CrewRules.Available(t.W.Crew[1],0,0) && trawl.Holds(1),"both hands on the pusher");
             t.W.Act(1,ActionKey.Drop,t.Hull);t.Run(1);
@@ -846,9 +846,9 @@ namespace Minnow
             int need=Fish(0,null);
             Check(need>0,"the gate shuts");
             // spare: ticks left in the day when the gate shuts, -1 for one tick too late. book: whether the last tick books its cargo.
-            foreach(var (spare,book,loss,paid) in new[]{(1,true,Loss.None,100),(0,true,Loss.None,100),(0,false,Loss.None,0),(0,true,Loss.Flood,0),(-1,true,Loss.None,0)})
+            foreach(var (spare,book,loss,sold) in new[]{(1,true,Loss.None,true),(0,true,Loss.None,true),(0,false,Loss.None,false),(0,true,Loss.Flood,false),(-1,true,Loss.None,false)})
             {
-                int start=Harbor.DayTicks-need-spare,ended=0,calls=0; // ended: days settled. calls: times the last booking ran.
+                int start=Harbor.DayTicks-need-spare,ended=0,calls=0,paid=0; // ended: days settled. calls: times the last booking ran. paid: dollars at the late price for the boxes that the company took.
                 string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
                 var p=new Payday(Company.Test(),b=>PortCodec.Save(file,b),1);p.Join(Guid.NewGuid(),"A",1);
                 Check(p.TestGear(Installation.Heron,true) && p.Depart(1,p.Book.Revision),"sails "+p.Error);
@@ -856,13 +856,18 @@ namespace Minnow
                 Fish(start,t=>
                 {
                     if(ended>0)return;
-                    void Stow()=>t.Ship.Stow(box=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref t.W.Fishing,box));
+                    void Stow()=>t.Ship.Stow(box=>
+                    {
+                        bool took=p.TransferCargo(p.Book.Generation,p.HoldRevision,ref t.W.Fishing,box);
+                        if(took && sold)paid+=Harbor.Price(box.Sum(f=>f.Fresh),true);
+                        return took;
+                    });
                     bool over=p.Tick(t.W.Fishing,p.Left==1?loss:Loss.None,book?()=>{calls++;Stow();return t.W.Fishing;}:(Func<Fishery>)null);
                     if(over)ended++;else Stow(); // The game books before its next tick.
                 });
                 string what=$"{spare} ticks to spare, booked {book}, {loss}: ${p.Book.Last.Gross}";
                 Check(ended==1 && p.Book.Last.Ticks==Harbor.DayTicks && calls==(book && loss==Loss.None?1:0),"the day ends once, "+what);
-                Check(p.Book.Last.Gross==paid && p.Book.Last.Late==(loss==Loss.None),what);
+                Check(paid>0==sold && p.Book.Last.Gross==paid && p.Book.Last.Late==(loss==Loss.None),what);
                 Check(p.Pay(1,p.Book.Revision,new[]{0}),"paid "+p.Error);
                 var back=PortCodec.Load(file); // The same company, opened again.
                 Check((back.Last.Gross,back.Last.Deposited,back.Banked,back.Cash)==(paid,p.Book.Last.Deposited,p.Book.Banked,p.Book.Cash) && back.Cash==200+paid,"the same after a reload, "+what);

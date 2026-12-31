@@ -755,6 +755,8 @@ namespace Minnow
                     Check(b.Kit.Request(2,HaulAct.Tip) && b.Kit.Count(Berth.Deck)==1 && b.Kit.Request(2,HaulAct.Take) && b.Kit.Held(1)==3,"three in hand, one on deck");
                     b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"three iced");
                     b.Stand(1,b.Kit.All.First(f=>f.At==Berth.Deck).Spot);Check(b.Kit.Request(2,HaulAct.Pick),"the fourth");
+                    int Worth(Berth at)=>b.Kit.All.Where(f=>f.At==at).Sum(f=>FishMark.Worth(CommercialHold.Price(f.Kind),f.Size)); // Cents for the fish there.
+                    int four=Harbor.Price(Worth(Berth.Iced)+Worth(Berth.Held),true),three=Harbor.Price(Worth(Berth.Iced),true); // Dollars for the box at the late price, with and without the fourth.
                     b.Stand(1,ChestFeet);
                     while(Harbor.DayTicks-p.Left<b.W.Fishing.Hold.Clock)p.Tick(default);
                     void Stow(bool seal)=>b.Kit.Stow(box=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref b.W.Fishing,box),seal);
@@ -770,7 +772,7 @@ namespace Minnow
                     int box=p.Book.Last.Gross-Harbor.Secured(b.W.Fishing.Hold,true); // Dollars for the sixth box.
                     string what=$"iced inside the tick {inside}, closed early {early}: ${box}";
                     Check(p.Book.Last.Ticks==Harbor.DayTicks && p.Book.Last.Late && b.Kit.Boxes==1 && iced==!early,"one sixth box, "+what);
-                    Check(early?box<75:box==75,what); // $150 at the late price.
+                    Check(box==(early?three:four),what+$" of {three} or {four}");
                     Check(p.Pay(1,p.Book.Revision,new[]{0}),"paid "+p.Error);
                     var back=PortCodec.Load(file); // The same company, opened again.
                     Check((back.Last.Gross,back.Banked,back.Cash)==(p.Book.Last.Gross,p.Book.Banked,p.Book.Cash) && back.Cash==200+back.Last.Gross,"the same after a reload, "+what);

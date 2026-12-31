@@ -15,7 +15,7 @@ Host and guests must use the same build. The kit practice uses network version 5
 
 1. Host presses **Practice / Host longline kit**. Guest enters the host's address and presses **Join longline kit**.
 2. Stand at the two tubs behind the hauler on the port side. Look at a hook and hold **LMB** until it is baited and hung. Do all eight.
-3. Steer to a ground. The top right shows the nearest cod and halibut grounds. Stack race is about 160 m from the berth.
+3. Steer to a ground. The top right shows the nearest cod and halibut grounds. Stack race is about 215 m from the berth.
 4. At the hauler press **E** to pick up the first marker. Press and release **LMB** to throw it. Press **E** to drop the first weight.
 5. Press **LMB** to pay out. The helm holds about 3 kn. When all eight hooks are out, stop the boat.
 6. Press **E** to drop the end weight, **E** for the second marker, then **LMB** to throw it.

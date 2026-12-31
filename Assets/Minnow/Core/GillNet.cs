@@ -81,6 +81,7 @@ namespace Minnow
         public sealed class Fish
         {
             public int Group,Sample;          // School and place in it. Together its identity.
+            public int Size;                  // Size number, see FishMark.
             public long Lot;                  // Stock claim it was caught under.
             public MarketFish Kind;
             public Berth At;                  // Pocket: in the net outside the boat. Scoop: in the mesh over the pen.
@@ -91,7 +92,7 @@ namespace Minnow
             public bool Head;                 // A seal ate the rest. Worth nothing.
             public int Air=-1,Ice=-1;         // Trip ticks when it came aboard and when it was iced.
             // Cod weigh the same here as on the longline, see DeckKit.Grams.
-            public int Grams=>Kind==MarketFish.Cod?FishMark.Grams(CodGrams,FishMark.Roll(Group,Sample)):NetHaul.Weigh(Kind,Group,Sample);
+            public int Grams=>Kind==MarketFish.Cod?FishMark.Grams(CodGrams,Size):NetHaul.Weigh(Kind,Size);
         }
         public const int CodGrams=3550;       // A cod of the usual 72 cm.
 
@@ -139,7 +140,7 @@ namespace Minnow
         public int Held(int slot){int n=0;foreach(var f in fish)if(f.At==Berth.Held && f.Seat==slot)n++;return n;}
         public MarketFish HeldKind(int slot){foreach(var f in fish)if(f.At==Berth.Held && f.Seat==slot)return f.Kind;return 0;}
         /// <summary>Size and freshness of a caught fish, for the screens.</summary>
-        public FishMark Mark(Fish f)=>new FishMark(FishMark.Roll(f.Group,f.Sample),FishMark.FreshAt(f.Air,f.Ice,watch.Fishing.Hold.Clock));
+        public FishMark Mark(Fish f)=>new FishMark(f.Size,FishMark.FreshAt(f.Air,f.Ice,watch.Fishing.Hold.Clock));
 
         public GillRig(Watch watch)
         {
@@ -222,7 +223,7 @@ namespace Minnow
                     long lot=++operation;
                     if(day.Reserve(lot,g,day.Tick,1u<<scan[i].Index,1)==0)continue;
                     day.Close(lot,true);
-                    fish.Add(new Fish{Group=g,Sample=scan[i].Index,Lot=lot,Kind=kind,At=Berth.Pocket,Arc=arc,Tugs=2+(int)(Chance(g,scan[i].Index,1)*3)});
+                    fish.Add(new Fish{Group=g,Sample=scan[i].Index,Size=school.Size(scan[i].Index),Lot=lot,Kind=kind,At=Berth.Pocket,Arc=arc,Tugs=2+(int)(Chance(g,scan[i].Index,1)*3)});
                     Struck++;Last=arc;
                 }
             }
@@ -401,7 +402,7 @@ namespace Minnow
                 {
                     var box=fish.Where(f=>f.At==Berth.Iced && f.Kind==kind).Take(BoxHolds).ToArray();
                     if(commit!=null && !commit(box.Select(f=>new CargoItem(f.Lot,0,f.Group,f.Sample,f.Kind,
-                        f.Air,f.Grams,Custody.Box,Boxes,f.Ice)).ToArray()))return;
+                        f.Air,f.Grams,Custody.Box,Boxes,f.Ice,size:f.Size)).ToArray()))return;
                     fish.RemoveAll(f=>Array.IndexOf(box,f)>=0);Boxes++;Reserve();
                 }
         }

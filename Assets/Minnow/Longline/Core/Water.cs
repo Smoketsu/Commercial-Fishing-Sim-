@@ -75,7 +75,7 @@ namespace Minnow.Longline
                 h.Snag=i==7;
                 if(i==4||i==7||i==9)return;
                 if(i==1||i==5||i==12){Strip(h);return;}
-                h.Sample=new Sample{Group=1,Index=i,Tick=Tick,Kind=i==6||i==11?Species.Halibut:Species.Cod};
+                h.Sample=new Sample{Group=1,Index=i,Size=FishMark.Roll(1,i),Tick=Tick,Kind=i==6||i==11?Species.Halibut:Species.Cod};
             }
             else
             {
@@ -183,7 +183,7 @@ namespace Minnow.Longline
                 else
                 {
                     h.Snag=false;
-                    h.Sample=new Sample{Group=1,Index=h.Id,Tick=Tick,Kind=draw==0?Species.Cod:Species.Halibut};
+                    h.Sample=new Sample{Group=1,Index=h.Id,Size=FishMark.Roll(1,h.Id),Tick=Tick,Kind=draw==0?Species.Cod:Species.Halibut};
                     if(!Stock.Reserve(ref h.Sample))throw new InvalidOperationException("07 reservation");
                     h.Reserved=true;h.Bait=false;Spent++;
                 }

@@ -34,10 +34,28 @@ namespace Minnow
             n^=n>>16;n*=0x7feb352d;n^=n>>15;
             return (int)(n&31)+(int)(n>>8&31);
         }
+        public const float Near=200,Remote=1000;      // Metres from the berth where fish start to grow larger, and where they stop.
+        // Fish that live far from the dock are larger: few small ones are left out there. The limits stay the same.
+        // size: from Roll. metres: from the berth to the water the fish keeps to.
+        public static int Grown(int size,float metres)
+        {
+            float far=Math.Clamp((metres-Near)/(Remote-Near),0,1); // 0 by the dock, 1 far out. There a fish of the usual size is a fifth longer.
+            return (int)MathF.Round(Steps*MathF.Pow(size/(float)Steps,1/(1+far)));
+        }
+        public const int Trophy=56;                   // Smallest size number of a trophy, 1.4 times the usual length. One fish in forty near the dock and one in eleven far out.
+        // What a fresh fish of this size sells for, cents, to the nearest 50. It goes by length, and a trophy pays double.
+        // price: for the usual size. size: 0 to Steps, or below 0 for what is sold at one price.
+        public static int Worth(int price,int size)=>size<0?price:(int)MathF.Round(price*ScaleOf(size)*(size>=Trophy?2:1)/50)*50;
         // Grade after so many ticks out of the water and not on ice.
         public static int GradeOf(int age)=>age>=2*GradeTicks?2:age>=GradeTicks?1:0;
         /// <summary>Share of the full price that a grade pays, percent.</summary>
         public static int Percent(int grade)=>grade==0?100:grade==1?80:50;
+        // What a fish of this size and grade sells for, cents. One with a size goes to the nearest 50, the unit a box of rod fish is stored in. price, size: as in Worth.
+        public static int Pay(int price,int size,int grade)
+        {
+            int cents=Worth(price,size)*Percent(grade)/100;
+            return size<0?cents:(cents+25)/50*50;
+        }
         // Freshness after so many ticks out of the water and not on ice, percent. It reaches 50 and 0 exactly when the grade, and so the pay, drops.
         public static int FreshOf(int age)=>Math.Clamp(100-age/(GradeTicks/50),0,100);
         // The same between two ticks, see GradeAt.
@@ -64,8 +82,8 @@ namespace Minnow
             return red?new V(1,.7f,.55f):V.One;                  // The model is painted as an olive one.
         }
 
-        /// <summary>What stands over a fish: its name, its length and its freshness.</summary>
-        public string Label(MarketFish kind)=>$"{MenuWords.Fish(kind)} · {MathF.Round(Length(kind)*Scale):F0} cm · {Fresh}%";
+        /// <summary>What stands over a fish: its name, its length, its freshness and what it brings today. Gutting a cod adds to that.</summary>
+        public string Label(MarketFish kind)=>$"{(Size>=Trophy?"Trophy "+MenuWords.Fish(kind).ToLowerInvariant():MenuWords.Fish(kind))} · {MathF.Round(Length(kind)*Scale):F0} cm · {Fresh}% · ${Harbor.Price(Pay(CommercialHold.Price(kind),Size,Grade),false)}";
         // The same for an armful of one kind: how many, from the shortest to the longest, and the lowest freshness.
         public static string Label(MarketFish kind,IReadOnlyList<FishMark> marks)
         {

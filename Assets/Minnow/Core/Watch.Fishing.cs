@@ -143,6 +143,7 @@ namespace Minnow
                     if(r.Phase!=RodPhase.Dip) return false;
                     fights[n]=default;
                     r.Fish=++serial; r.Phase=RodPhase.Fighting;
+                    if(Grounds!=null)r.Size=FishMark.Grown(FishMark.Roll(Fishing.TripSeed,r.Fish),Inlet.Range(r.Point,Harbor.Berth));
                     r.Pollock=Grounds!=null && sourceId[n]>0 && Grounds.Groups[sourceId[n]].Species==StockKind.Pollock;
                     r.DepthMm=(short)MathF.Round((r.LeaderLength+.145f)*1000);
                     r.Point.Y-=r.Depth;
@@ -249,7 +250,7 @@ namespace Minnow
                     int touch=skills?.LineRank??0;float crank=skills?.Crank??1; // How much more the line takes, in ranks, and the reel's winding speed.
                     bool done=false; // PollockFight took this tick.
                     PollockFight(ref r,n,hull,cmd,sea,touch,crank,ref done);
-                    if(!done)FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,touch,crank:crank);
+                    if(!done)FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,touch,size:Fishing.Mark(r).Scale,crank:crank);
                     if(!r.Fishing)ReleaseFish(n);
                     if(r.Phase!=RodPhase.Alongside) continue;
                 }

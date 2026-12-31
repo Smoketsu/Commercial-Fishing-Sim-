@@ -391,7 +391,7 @@ namespace Minnow
             {
                 var t=Dredging();var hold=new CommercialHold(1,12); // The company's own strict hold.
                 int sold=LandScallops(t,2,box=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box));
-                Check(hold.Aboard==sold && hold.Items.All(p=>p.Kind==MarketFish.Scallop && p.Fresh==3750),"all of it is sold as scallops, "+hold.Aboard);
+                Check(hold.Aboard==sold && hold.Items.All(p=>p.Kind==MarketFish.Scallop && p.Fresh==FishMark.Worth(3750,p.Size)),"all of it is sold as scallops, "+hold.Aboard);
                 // A box from which two were cut to pieces goes on with the other two, and an empty one does not go on at all.
                 foreach(int lost in new[]{2,4})
                 {

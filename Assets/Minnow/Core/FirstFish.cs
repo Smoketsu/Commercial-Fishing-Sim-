@@ -13,7 +13,11 @@ namespace Minnow
         public ulong Owner, Challenger;
         public V Point;
         public float Payout, Tension;
-        public int Revision, Fish;
+        public int Revision;
+        int hook; // The fish's number in the low 24 bits. Its size number plus one above them, or 0 for the usual size.
+        public int Fish { get=>hook&0xffffff; set=>hook=hook&~0xffffff|value; }
+        /// <summary>Size number of a fish from charted water, see FishMark. Below 0 without one.</summary>
+        public int Size { get=>(hook>>24)-1; set=>hook=hook&0xffffff|(value+1)<<24; }
         // Millimetres keep six live fish inside the existing snapshot budget.
         public ushort Timer,SlackMm;
         public short DepthMm; // Negative when the mouth breaks the surface.
@@ -63,18 +67,20 @@ namespace Minnow
     public struct CatchHold
     {
         public ulong Carrier;
-        // Packed: three bits for the fish in each latched box, 18 in all, and then one bit for each fish in the tub that is a pollock.
+        // Packed: three bits for the fish in each latched box, 18 in all, and then three for the kind of each fish in the tub, see Sort.
         public int Revision,Clock,Packed,StoredCents,FrozenCents,FirstLanding;
         int a,b,c,d; // One fish in the tub each: the tick it left the water, and its size number from bit StampBits up. See Age and Mark.
         public int Escaped;
-        // Six exact amounts in half-dollar units (the smallest grade step).
+        public int Spoiled;            // Cents that the fish in the latched boxes lost before they were iced.
+        // Six exact amounts in half-dollar units (the smallest grade step), ten bits each. Four of the largest trophies make 600.
         ulong batches;
-        public int BatchCents(int i)=>i>=0 && i<Slots ? (int)((batches>>(8*i))&255)*50:0;
+        public int BatchCents(int i)=>i>=0 && i<Slots ? (int)((batches>>(10*i))&1023)*50:0;
         public byte Count,Slots;
         public Pack Stage;
         public const int BoxBits=(1<<18)-1; // The part of Packed that counts boxed fish.
+        public const int Usual=2500;        // Cents for a fresh rod fish of the usual size, whatever its kind.
         public int InSlot(int i)=>(Packed>>(3*i))&7;
-        public bool Pollock(int i)=>(Packed>>(18+i)&1)!=0; // Fish i in the tub, 0 to 3, is a pollock.
+        public int Sort(int i)=>Packed>>(18+3*i)&7; // Kind of fish i in the tub, 0 to 3. 0 is a mackerel and 1 a pollock.
         public int Total
         {
             get {int n=Count;for(int i=0;i<Slots;i++) n+=InSlot(i);return n;}
@@ -94,7 +100,10 @@ namespace Minnow
         int Of(int i)=>i==0 ? a:i==1 ? b:i==2 ? c:d;
         int Age(int i)=>Clock-(Of(i)&((1<<StampBits)-1));
         public FishMark Mark(int i)=>new FishMark(Of(i)>>StampBits,Stage==Pack.Filling ? FishMark.FreshOf(Age(i)):Of(i)&127); // Size and freshness of fish i in the tub, 0 to 3.
-        int Price(int i)=>i>=Count ? 0:25*FishMark.Percent(FishMark.GradeOf(Age(i)));
+        int Whole(int i)=>i>=Count ? 0:FishMark.Worth(Usual,Of(i)>>StampBits); // Cents for fish i in the tub while it is fresh.
+        int Price(int i)=>i>=Count ? 0:FishMark.Pay(Usual,Of(i)>>StampBits,FishMark.GradeOf(Age(i)));
+        /// <summary>Cents that all rod fish aboard have lost by lying warm.</summary>
+        public int Lost=>Spoiled+Whole(0)+Whole(1)+Whole(2)+Whole(3)-CurrentCents;
         public int NextGradeTicks
         {
             get
@@ -111,24 +120,25 @@ namespace Minnow
         }
         public int CurrentCents=>Stage!=Pack.Filling ? FrozenCents :
             Price(0)+Price(1)+Price(2)+Price(3);
-        public void Land() => RecordLanding(Clock,false,FishMark.Usual);
-        // Capture an already exposed net fish. Rod landings still stamp the current clock. size: its size number, see FishMark.
-        public void Land(int exposure,bool pollock=false,int size=FishMark.Usual)
+        public void Land() => RecordLanding(Clock,0,FishMark.Usual);
+        // Capture an already exposed net fish. Rod landings still stamp the current clock. sort: its kind, see Sort. size: its size number, see FishMark.
+        public void Land(int exposure,int sort=0,int size=FishMark.Usual)
         {
             if(!Room || exposure<0 || exposure>Clock) throw new ArgumentOutOfRangeException(nameof(exposure));
-            RecordLanding(exposure,pollock,size);
+            RecordLanding(exposure,sort,size);
         }
-        void RecordLanding(int exposure,bool pollock,int size)
+        void RecordLanding(int exposure,int sort,int size)
         {
             exposure|=size<<StampBits;
-            if(pollock) Packed|=1<<(18+Count);
+            Packed|=sort<<(18+3*Count);
             if(FirstLanding==0) FirstLanding=Math.Max(1,Clock);
             switch(Count) {case 0:a=exposure;break;case 1:b=exposure;break;case 2:c=exposure;break;case 3:d=exposure;break;}
             Count++; Revision++;
         }
         public void Latch()
         {
-            batches|=(ulong)(FrozenCents/50)<<(8*Slots);
+            Spoiled=Lost;
+            batches|=(ulong)(FrozenCents/50)<<(10*Slots);
             StoredCents+=FrozenCents;
             Packed=Packed&BoxBits|Count<<(3*Slots);
             Slots++;Count=0;FrozenCents=0;Stage=Pack.Filling;Carrier=0;Revision++;
@@ -143,8 +153,8 @@ namespace Minnow
         public Shoal Port,Starboard,Outer;
         public int TripSeed;
         public ulong Impacts;
-        // Size and freshness of the fish on rod or in hands r. Everybody works out the same size from the trip and the fish's number.
-        public FishMark Mark(Rod r)=>new FishMark(r.Fish==0 ? FishMark.Usual:FishMark.Roll(TripSeed,r.Fish),r.Fresh);
+        // Size and freshness of the fish on rod or in hands r. The host rolls the size at the bite. In practice without charted water all have the usual one.
+        public FishMark Mark(Rod r)=>new FishMark(r.Size<0 ? FishMark.Usual:r.Size,r.Fresh);
         public Rod At(int n)=>n switch {0=>A,1=>B,2=>C,3=>D,4=>E,5=>F,_=>default};
         public int Owned(ulong id)
         {

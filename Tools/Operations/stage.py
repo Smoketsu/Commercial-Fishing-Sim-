@@ -16,6 +16,7 @@ stage('ba8f073e1e0ec24c4cc05e60ac1de7ac3189b0ce','Tools/Underwater','Net')
 p=out/'Grounds.cs'
 s=p.read_text().replace('Mackerel=1 }','Mackerel=1, Herring=2, Pollock=3, Cod=4, Halibut=5 }')
 s=s.replace('internal Func<V,float> floor;', '''internal Func<V,float> floor;
+            public int Size(int i)=>FishMark.Roll(Id,i); // Size number of fish i, which the current nets ask for.
             public Func<School,FishSample,int,FishSample> SampleProfile;''')
 s=s.replace('return new FishSample(i,p,Min((floor','var sample=new FishSample(i,p,Min((floor').replace('z+Alarm*6.5f));','''z+Alarm*6.5f));
                 return SampleProfile==null ? sample : SampleProfile(this,sample,tick);''')
