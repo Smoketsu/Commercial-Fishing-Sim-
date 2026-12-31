@@ -26,7 +26,7 @@ The music goes quiet while an alarm sounds or somebody calls on the radio. In a 
 | [SeaTrial.Party.cs](../Assets/Minnow/Runtime/SeaTrial.Party.cs), [SeaTrial.Junk.cs](../Assets/Minnow/Runtime/SeaTrial.Junk.cs) | Music and dancing, and the hint and the key |
 | `RaveButton` in [models.py](../Tools/Quay/models.py) | The button. `rave` in [screens.py](../Tools/Quay/screens.py) draws its sign |
 | [rave.py](../Tools/Sound/rave.py) | Writes the music, `DeckAudio/Rave.wav`. All of it is made there except the horn, the game's own CC0 recording `TugHorn` |
-| `RavePressed` in [SeaJunkScenarios.cs](../Assets/Minnow/Tests/SeaJunkScenarios.cs) | The check: who can press it, stopping, taking over, and how often the lamps brighten |
+| `RavePressed` in [SeaJunkScenarios.cs](../Assets/Minnow/Tests/SeaJunkScenarios.cs) | The check: who can press it, stopping, taking over, and how often the lamps brighten. `PartyStalls` checks that a bad connection does not blink the party |
 
 After a change to the model, generate Sea Trial again. A scene generated before the button existed does not start at all, because `ShipView.GearNames` requires `RaveButton`.
 

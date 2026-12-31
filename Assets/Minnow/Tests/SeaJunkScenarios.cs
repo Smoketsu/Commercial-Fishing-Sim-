@@ -160,6 +160,31 @@ namespace Minnow
             var other=new Watch();other.Join(1);other.Crew[0].Board(Rave.Button-V.UnitY*1.6f-V.UnitX*.5f);other.Crew[0].Yaw=90;
             Check(!other.PressRave(1,OpenSea),"only on the Northbound");
         }
+        // On a guest's screen a bad connection must not blink the party on and off.
+        static void PartyStalls()
+        {
+            var gate=new PartyGate();var on=new Party{On=Rave.On};
+            bool shown=false;int starts=0;               // Whether it showed in the last frame, and how often it came on.
+            // seconds: how long. fresh: whether news from the host comes in. At 50 frames a second.
+            void Run(float seconds,bool fresh)
+            {
+                for(int n=0;n<seconds*50;n++)
+                {
+                    gate.Step(fresh,.02f);bool now=gate.Show(on).On!=0;
+                    Check(fresh || !now,"off at once in a break");
+                    if(now && !shown)starts++;
+                    shown=now;
+                }
+            }
+            Run(3,true);Check(shown && starts==1,"on after steady news");
+            for(int k=0;k<40;k++){Run(.1f,false);Run(.4f,true);}
+            Check(!shown && starts==1,"a stall every half second keeps it off, "+starts);
+            Run(PartyGate.Settle-.6f,true);Check(!shown,"not back too early");
+            Run(.5f,true);Check(shown && starts==2,"back once the news is steady");
+            for(int k=0;k<10;k++){Run(.1f,false);Run(2.5f,true);}
+            Check(starts==12,"and never twice in two seconds, "+starts);
+            Run(.1f,false);on=default;Run(3,true);Check(!shown && starts==12,"somebody stopped it during the break");
+        }
         // The trophy goes to the heaviest catch of the day, from a rod, the ski, the lure or the flamingo.
         static void TrophyWon()
         {

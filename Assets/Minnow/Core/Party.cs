@@ -37,6 +37,18 @@ namespace Minnow
         public static bool CanDance(Party p,Sailor s,bool free)=>p.On!=0 && free && s.Mode==Mode.Deck;
     }
 
+    // Keeps the party off one player's screen after a break in the news from the host. If it came straight back,
+    // a bad connection would blink the whole lighting. The wait also leaves time to hear that somebody stopped it.
+    public struct PartyGate
+    {
+        public const float Settle=2;                 // Seconds of steady news before the party shows.
+        float steady;                                // Seconds since the last break, no more than Settle.
+        // Every frame. fresh: on a trip, with news from the host. dt: seconds since the last frame.
+        public void Step(bool fresh,float dt)=>steady=fresh?MathF.Min(steady+dt,Settle):0;
+        // now: the party as last heard of. Nothing plays until the news is steady.
+        public Party Show(Party now)=>steady>=Settle?now:default;
+    }
+
     public sealed partial class Watch
     {
         public Party Party;

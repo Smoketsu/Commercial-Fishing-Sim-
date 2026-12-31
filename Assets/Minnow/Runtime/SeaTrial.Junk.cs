@@ -207,9 +207,9 @@ namespace Minnow
         void ShowJunk()
         {
             var j=JunkNow;
-            if(j.Phase==JunkPhase.None && j.Kept==0 && PartyNow.On==0){junkView?.Hide();EndParty();return;}
+            if(j.Phase==JunkPhase.None && j.Kept==0 && PartyShown.On==0){junkView?.Hide();EndParty();return;}
             junkView??=new JunkView(view);
-            junkView.Twirl=PartyNow.On!=0 && !reducedFlashes?120+400*flash:40;
+            junkView.Twirl=PartyShown.On!=0 && !reducedFlashes?120+400*flash:40;
             junkView.Show(j,JunkAge,display,ocean,eyes.transform.position);
             junkView.ShowGnome(GnomeNow,Time.unscaledTime-gnomeSince,latest.Hull,display,ocean,eyes.transform,exterior?0:Me);
             ShowParty();

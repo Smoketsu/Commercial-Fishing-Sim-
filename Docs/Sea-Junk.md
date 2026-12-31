@@ -36,6 +36,7 @@ Look up at it from the open deck and press **E**: music, and spots of coloured l
 - Two mates who hit the same beat light up the whole deck.
 - With **Fewer flashes** in the settings the spots of light stand still, and moves do not make them flare up.
 - The music goes quiet under an alarm or a radio call.
+- If your connection breaks off for a moment, the party stops on your screen and comes back after two steady seconds, so that it never blinks.
 
 The Northbound has a second party of her own: [a button on the bridge](Rave.md) that should not be pressed.
 
@@ -178,6 +179,8 @@ The host decides everything and sends the piece at each change, once a second, a
 | `danceOffer`, `danceRow` | A click is a dance move now, and beats in a row that this player has hit |
 | `danceMove`, `danceAt`, `danceSide` | Each crew place's last move, when it began, and which arm leads |
 | `flash` | 0 to 1: how much the last moves still light up the ball. Stays 0 with "Fewer flashes" |
+| `PartyNow`, `PartyShown` | The party as last heard of, and as this screen plays it |
+| `partyGate`, `PartyGate.Settle`, `steady` | Holds the party back after a break in the news from the host, the seconds of steady news it waits for (2), and the seconds since the last break |
 | `Hush`, `loud` | Share of the music left under an alarm or a radio call (.2), and the share now. It falls in a tenth of a second and comes back in one |
 | `Twirl`, `spin` | How fast the ball turns, degrees a second, and how far it has turned. 40 with no party or with "Fewer flashes" |
 | `PartyView.Size`, `Dots` | Pixels across the picture of dots (512), and dots in it (160) |
