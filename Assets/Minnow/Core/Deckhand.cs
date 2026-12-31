@@ -9,10 +9,19 @@ namespace Minnow
     // and it asks for the same things through the same requests, so it can do nothing that a player could not. It runs on the host only,
     // never takes the wheel, and is not in the company's books. SeaTrial.Deckhand.cs brings it aboard. Guide: Docs/Deckhand.md.
     // This file holds what it does on every boat. Deckhand.Small.cs works Tin Minnow's gear and Deckhand.Big.cs the two bigger boats.
+    public enum Hire : byte { None, Greenhorn, Deckhand, OldHand } // Who was hired for a day. Saved by number. None: a crew sailed, or the day is from before they were paid.
     public sealed partial class Deckhand
     {
+        // Who can be hired, best last. Share: percent of the day's sale they are paid. Pause: ticks between two presses. Pace: part of a full walking pace, over 1 for one who runs.
+        // Note: what the desk says of them. Skill also shows with a rod in hand, see Fight.
+        public static readonly (Hire Who,string Name,int Share,int Pause,float Pace,string Note)[] ForHire={
+            (Hire.Greenhorn,"Greenhorn",10,60,.6f,"Slow on deck and slow to land a fish"),(Hire.Deckhand,"Deckhand",15,25,1,"Works at a steady pace"),(Hire.OldHand,"Old hand",25,12,1.5f,"Runs, mends fast and lands fish fastest")};
+        // Their row of ForHire. Someone from a day before they were paid works like the plain deckhand.
+        public static (Hire Who,string Name,int Share,int Pause,float Pace,string Note) Terms(Hire who)=>ForHire[(who==Hire.None?Hire.Deckhand:who)-Hire.Greenhorn];
         public const ulong Id=ulong.MaxValue;     // Its crew id, the same as the mate of practice. A real player who joins takes its place.
-        const int Pause=25;                       // Ticks between two presses, half a second.
+        readonly int Pause;                       // Ticks between two presses. Half a second for the plain deckhand.
+        readonly float pace;                      // Part of a full walking pace, over 1 for one who runs.
+        readonly Hire who;                        // How skilled it is.
         public static readonly V Chest=new V(-.81f,0,-.35f); // Where to stand to use Tin Minnow's ice chest, deck metres.
 
         readonly Watch w;                         // The boat it works on.
@@ -27,8 +36,12 @@ namespace Minnow
         int seq;                                  // Input number of this tick.
         Frame hull;                               // The boat this tick.
 
-        // w: the boat. slot: the crew slot that Watch.Join gave it.
-        public Deckhand(Watch w,int slot){this.w=w;this.slot=slot;path=new Footpath(w);}
+        // w: the boat. slot: the crew slot that Watch.Join gave it. who: how skilled it is.
+        public Deckhand(Watch w,int slot,Hire who=Hire.Deckhand)
+        {
+            this.w=w;this.slot=slot;this.who=who;path=new Footpath(w);
+            (_,_,_,Pause,pace,_)=Terms(who);netCrew=new NetCrew{Pause=Pause};
+        }
         Sailor Self=>w.Crew[slot];
 
         // The player's one order. It switches between work and standing by. With the longline or the gillnet aboard there is one more step: rods, then that.
@@ -43,6 +56,14 @@ namespace Minnow
 
         // One tick of input for its crew slot. Call before Watch.Tick. seq: input number. hull: the boat now.
         public Command Step(int seq,Frame hull)
+        {
+            var cmd=Work(seq,hull);
+            if(Self.Mode!=Mode.Deck)return cmd;    // Everybody swims as fast as they can.
+            if(pace>1 && cmd.Z>.95f)cmd.Keys|=Buttons.Sprint;
+            cmd.Z=MathF.Min(cmd.Z,pace);
+            return cmd;
+        }
+        Command Work(int seq,Frame hull)
         {
             this.seq=seq;this.hull=hull;
             var self=Self;

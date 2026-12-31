@@ -80,7 +80,8 @@ namespace Minnow
         public bool Done {get;private set;} // The set is over: net home and every fish iced.
         bool set;   // The ring has been closed in this set.
         public bool Fresh=>!set;            // No ring has been closed yet.
-        int wait;   // Ticks before the next action, about the pace of a careful player.
+        public int Pause=25; // Ticks between two actions, about the pace of a careful player.
+        int wait;   // Ticks before the next action.
 
         // Next movement and winch keys for the deckhand, and at most one order.
         // self: the deckhand. slot: their crew slot, 0-5. drive, load, mine: winch state, pull in newtons, and whether they hold it.
@@ -117,7 +118,7 @@ namespace Minnow
                 if(!mine)order=drive==NetDrive.Stopped?NetOrder.ResetStop:NetOrder.Claim;
                 else if(ready && s.Phase==HaulPhase.Setting)order=NetOrder.Hook;
                 else if(drive==NetDrive.Brake && load<3200 && s.Powered && !s.Overboard)order=s.Phase>=HaulPhase.Pursing?NetOrder.Recover:NetOrder.Pay;
-                if(order!=null)wait=25;
+                if(order!=null)wait=Pause;
                 return cmd;
             }
             HaulGuide.Find(self,s,slot,cargo,ice,out act,out var take,out var drop);
@@ -127,7 +128,7 @@ namespace Minnow
             // At the well: tip only a steady scoop, and carry fish away while waiting for it.
             if(act==HaulAct.Tip && MathF.Abs(s.Sway)>NetHaul.Steady || act==HaulAct.Scoop && s.InWell>NetHaul.WellFish-NetHaul.ScoopFish)act=HaulAct.None;
             if(act==HaulAct.None && !carry && (s.Scoop==0 || s.InWell+s.Scoop>NetHaul.WellFish))act=take; // A full scoop can't tip into a full well.
-            if(openIce || act!=HaulAct.None)wait=25;
+            if(openIce || act!=HaulAct.None)wait=Pause;
             return cmd;
         }
     }
