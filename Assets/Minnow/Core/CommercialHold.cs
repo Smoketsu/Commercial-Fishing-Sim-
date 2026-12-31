@@ -147,6 +147,22 @@ namespace Minnow
             foreach(var p in changes)items[(p.Lot,p.Offset)]=p;
             Used=bins.Count;LoadGrams=grams;Aboard=aboard;Clock=tick;Revision++;return true;
         }
+        // Closed boxes that a pelican can take from. A tuna and a halibut are too heavy for it. It leaves one fish in each box, because the
+        // gear that filled the boxes numbers the next one by how many there are.
+        IEnumerable<IGrouping<int,CargoItem>> Pecked=>items.Values.Where(p=>p.Place==Custody.Box && p.Kind!=MarketFish.Tuna && p.Kind!=MarketFish.Halibut)
+            .GroupBy(p=>p.Slot).Where(g=>g.Count()>1);
+        /// <summary>How many fish pelicans could carry off.</summary>
+        public int Loot=>Pecked.Sum(g=>g.Count()-1);
+        /// <summary>Takes one fish out of the last such box. Returns its kind, 0 when there is none.</summary>
+        public MarketFish Steal()
+        {
+            var box=Pecked.OrderBy(g=>g.Key).LastOrDefault();
+            if(box==null)return 0;
+            var p=box.First();
+            items.Remove((p.Lot,p.Offset));
+            LoadGrams-=p.Grams;Aboard--;Revision++;
+            return p.Kind;
+        }
         public CargoBatch[] Batches(int tick)
         {
             if(tick<Clock || tick>Harbor.DayTicks)throw new InvalidDataException("Cargo clock");

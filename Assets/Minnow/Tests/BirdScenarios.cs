@@ -46,6 +46,7 @@ namespace Minnow
                         looks++;most=Math.Max(most,seen.Count);if(seen.Count==0)none++;
                         foreach(var bird in seen)
                         {
+                            if(bird.Kind==BirdKind.BrownPelican && V.Distance(bird.Point,Harbor.Berth)<300)continue; // See PelicansWait.
                             Check(bird.Rare?bird.Kind==roll.Rare:roll.Common.Contains(bird.Kind) || roll.Colony.Contains(bird.Kind),$"{place}: a {bird.Kind} does not live here");
                             Check(MathF.Abs(bird.Heading.Length()-1)<.001f,"heading");
                             V flat=Fishery.Flat(bird.Point);
@@ -96,7 +97,7 @@ namespace Minnow
                 {
                     V a=points[t]-Harbor.Berth,b=points[t+1]-Harbor.Berth,c=points[t+2]-Harbor.Berth;
                     float x0=MathF.Min(a.X,MathF.Min(b.X,c.X)),x1=MathF.Max(a.X,MathF.Max(b.X,c.X)),z0=MathF.Min(a.Z,MathF.Min(b.Z,c.Z)),z1=MathF.Max(a.Z,MathF.Max(b.Z,c.Z));
-                    foreach(var raft in roll.Rafts)
+                    foreach(var raft in roll.Rafts.Append(roll.Pod.Value))
                         Check(MathF.Max(a.Y,MathF.Max(b.Y,c.Y))<-1 || x0>raft.X+7 || x1<raft.X-7 || z0>raft.Z+7 || z1<raft.Z-7,"something is built where gulls float at "+raft);
                     float area=(b.X-a.X)*(c.Z-a.Z)-(c.X-a.X)*(b.Z-a.Z);        // Twice the triangle's, seen from above.
                     if(MathF.Abs(area)<1e-7f)continue;
@@ -123,7 +124,7 @@ namespace Minnow
             for(int seed=0;seed<40;seed++)
             {
                 var near=BirdsNear(new BirdLife(RegionId.TheSounding,seed),Harbor.Berth,130,5,Harbor.Berth).Where(b=>(b.Id>>28&1)==1 && !b.Rare).ToList();
-                int perched=near.Count(b=>b.Perched),afloat=near.Count(b=>b.Afloat); // How many sit, on something or on the water.
+                int perched=near.Count(b=>b.Perched),afloat=near.Count(b=>b.Afloat && b.Kind!=BirdKind.BrownPelican); // How many sit, on something or on the water.
                 Check(perched>=5 && afloat>=2*roll.Rafts.Length,$"seed {seed}: {perched} perched and {afloat} afloat");
                 Check(near.Select(b=>b.Id).Distinct().Count()==near.Count,"two birds share a number");
             }

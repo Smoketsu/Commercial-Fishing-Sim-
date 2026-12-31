@@ -1,10 +1,10 @@
 # Birds
 
-Every fishing region has the birds of the real place it stands for, at their real size, in the season its scenery shows. There are 35 kinds.
+Every fishing region has the birds of the real place it stands for, at their real size, in the season its scenery shows. There are 36 kinds. The [brown pelican](Pelicans.md) is the exception: it waits near every berth because Nate asked for pelicans, not because it lives there.
 
 **Status:** the first 28 kinds have run in Unity, and all of those have detailed models, listed in `ShipView.GearNames`. No look in the game is recorded yet for the great skua, crested auklet, Steller's eider, marbled murrelet and pigeon guillemot models. After pulling a new model, run **Minnow → Import Astra models** and generate Sea Trial again. A scene without them shows the simple shapes drawn in code.
 
-Noio Bay's seven kinds are new. They have only the simple shapes drawn in code, and nobody has seen them in Unity yet.
+Noio Bay's seven kinds are new. They have only the simple shapes drawn in code, and nobody has seen them in Unity yet. The same goes for the brown pelican.
 
 ![The first 28 kinds as drawn in code, in flight and on the water](Birds.jpg)
 
@@ -39,6 +39,7 @@ Sizes, colors, wingbeats and flying speeds are from general knowledge of these b
 - **Only birds over fish dive or circle low.** So a diving flock still always marks a school, as the first trip tells a new crew.
 - The Sounding has room for up to four flocks in each square of sea, and other regions for two. Its bay is narrow, so many flocks there find no room. Three flocks of 14 gulls or kittiwakes also circle over its harbor, within 130 m of the berth and from 18 m up, and may cross docks and low shore.
 - In that harbor about 16 gulls and kittiwakes sit on the tarred piles and roof ridges near the berth, on other places each trip, and about 12 float in three small groups 48 to 57 m from the berth. Those on piles and roofs stay all trip and all face much the same way.
+- Two pelicans, or six when they are after the catch, sit on the quay's posts in Gull Inlet and float near the berth elsewhere. See [Pelicans](Pelicans.md).
 - Three rare flocks are hidden between 200 and 900 m from the berth on every trip.
 
 Not in yet: the new birds have no calls, birds sit on piles and roofs only at The Sounding, they don't land or take off, and they don't shelter from storms or roost at night. Winter plumage is only right for the ducks. Bell Bank's separate practice scene keeps its own gulls.
@@ -51,9 +52,10 @@ Nothing is sent over the network. Every bird follows from the region, the trip's
 | --- | --- | --- |
 | `BirdKind` | BirdKinds.cs | Number of each kind. Add new ones at the end |
 | `BirdType.All` | BirdKinds.cs | Size, wingbeat, speed, way of flying, flock size and colors of each kind |
-| `BirdRoll.Of(region)` | BirdKinds.cs | `Common`, `Colony`, `Feeders` and `Rare` kinds of a region, and `Tries`, the flocks each square of sea has room for: at most 4, or 2 where there are colonies. `Harbor` lists the kinds that circle near the berth, one flock of 14 for each entry. `Perches` lists places where one of those kinds can sit, and `Rafts` open water where 2 to 6 float, both in metres east, up and north of the berth |
+| `BirdRoll.Of(region)` | BirdKinds.cs | `Common`, `Colony`, `Feeders` and `Rare` kinds of a region, and `Tries`, the flocks each square of sea has room for: at most 4, or 2 where there are colonies. `Harbor` lists the kinds that circle near the berth, one flock of 14 for each entry. `Perches` lists places where one of those kinds can sit, and `Rafts` open water where 2 to 6 float, both in metres east, up and north of the berth. `Pod` is where the pelicans float, where deep water can't be searched for |
 | `BirdLife(region, seed)` | BirdLife.cs | All birds of one trip |
 | `BirdLife.Near(p, range, time, boat, found)` | BirdLife.cs | Adds each bird within `range` metres of `p` to `found`. `time` is the trip's time in seconds, `boat` the middle of the crew's boat |
+| `BirdLife.Roost(i, time, boat)`, `Flown` | BirdLife.cs | Where pelican `i` waits, and which pelicans are away on a raid, a bit each |
 | `BirdLife.Depth(p)` | BirdLife.cs | Metres of water at `p` in the trip's region, 0 on land |
 | `BirdLife.Feed(number, school, time, found)` | BirdLife.cs | Adds ten birds diving over a school. `number` must stay with the school |
 | `Sighting` | BirdLife.cs | One bird: `Id`, `Kind`, `Rare`, `Afloat` (sits on the water), `Perched` (sits on a pile or a roof), `Point`, `Heading`, `Bank`, `Wing`. `Id` stays the same all trip on every computer |
@@ -64,6 +66,7 @@ Nothing is sent over the network. Every bird follows from the region, the trip's
 | `BirdView.Fine`, `FineLow` | BirdView.cs | Birds nearer than this get the full model, the rest its light copy: 25 m, or 12 m on low graphics |
 | `BirdView.Ship` | BirdView.cs | The boat's view, which holds the models. If a scene lacks them, every bird is drawn in code |
 | `BirdView.Schools` | BirdView.cs | Schools to draw feeding birds over. Empty until another feature fills it |
+| `BirdView.Raiders` | BirdView.cs | Pelicans that raid the boat, drawn as they are |
 | `BirdView.Seen` | BirdView.cs | The birds drawn in the last frame |
 | `birdLife`, `birdView`, `birdTime` | SeaTrial.Birds.cs | This trip's birds, what draws them, and their clock in seconds |
 

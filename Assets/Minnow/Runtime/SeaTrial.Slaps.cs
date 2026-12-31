@@ -71,6 +71,7 @@ namespace Minnow
         {
             if(slapSeen.Phase!=SlapPhase.None || latest.Pranks==0 || HarpoonMine)return 0;
             var self=latest.Get(Me);self.Yaw=yaw;
+            if(PelicanBy(self)>=0)return 0; // L is for the pelican then.
             if(!SlapRound.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User))return 0;
             ulong found=0;float best=float.MaxValue; // The best placed so far, and how well.
             for(int i=0;i<6;i++)
@@ -104,6 +105,8 @@ namespace Minnow
             var r=slapSeen;
             // Until the hands are out everybody shows a fist. The slap itself is an open hand.
             sign=r.Phase==SlapPhase.Counting ? HandSign.Rock:r.Phase==SlapPhase.Slapping ? HandSign.Paper:r.Sign(id);
+            float swat=SwatTime(id); // Slapping a pelican.
+            if(swat>=0){sign=HandSign.Paper;return SlapMotion.Arm(SlapPhase.Slapping,true,swat,out reach,out way,out palm);}
             reach=way=palm=default;
             return r.Has(id) && SlapMotion.Arm(r.Phase,r.Winner==id,SlapAge,out reach,out way,out palm);
         }
@@ -115,7 +118,7 @@ namespace Minnow
                 ulong id=display.At(i).Id;
                 if(!view.sailors[i].gameObject.activeInHierarchy)continue; // This player's own hidden body would never put the hand down again.
                 if(SlapArm(id,out var sign,out var reach,out var way,out var palm))
-                    view.Figure(i)?.Play(sign,reach.U(),way.U(),palm.U(),slapSeen.Phase==SlapPhase.Slapping);
+                    view.Figure(i)?.Play(sign,reach.U(),way.U(),palm.U(),slapSeen.Phase==SlapPhase.Slapping || SwatTime(id)>=0);
             }
             if(slapHeard || slapSeen.Phase!=SlapPhase.Slapping || SlapAge<(SlapRound.Slap-SlapRound.After)*Motor.Dt)return;
             slapHeard=true;

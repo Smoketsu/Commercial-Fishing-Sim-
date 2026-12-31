@@ -54,6 +54,15 @@ namespace Minnow
         readonly Dictionary<(int,int),Flock[]> cells=new Dictionary<(int,int),Flock[]>(); // Squares worked out so far.
         readonly List<Flock> rare=new List<Flock>(); // The trip's rarities, then its harbor flocks, in the air and afloat.
         readonly List<Sighting> perched=new List<Sighting>(); // Birds that sit on piles and roofs all trip.
+        // Pelicans wait near every berth: on the quay's posts in Gull Inlet, on the water elsewhere. More of them than usual means that they are
+        // after the catch, see PelicanRaid.
+        const int Pod=6;                   // Pelicans there on a day of a raid.
+        const float PostX=-11.76f,PostTop=1.414f; // The quay's edge posts: metres east of the berth, and the height of their tops.
+        static readonly float[] posts={0,5.02f,7.53f,10.04f,12.55f,-12.55f}; // Posts that no gull, rope or gangway uses, metres north of the berth.
+        readonly List<Sighting> pelicans=new List<Sighting>(); // Those on posts.
+        Flock pod;                         // Those on the water. Null in Gull Inlet.
+        /// <summary>Pelicans that have left their places to raid the boat, a bit each. The raid draws them, so Near leaves them out.</summary>
+        public int Flown;
 
         public BirdLife(RegionId region,int seed)
         {
@@ -89,6 +98,39 @@ namespace Minnow
                 perched.Add(new Sighting((RareId|rare.Count<<5)+i,type.Kind,false,false,Harbor.Berth+roll.Perches[i]+V.UnitY*(.13f*type.Length), // The belly rests on the pile.
                     new V(Sin(h),0,Cos(h)),0,0,true));
             }
+            Gather();
+        }
+        // Puts the pelicans in their places. Their dice are their own, so the other birds of a trip don't depend on them.
+        void Gather()
+        {
+            var type=BirdType.Of(BirdKind.BrownPelican);var dice=new Dice(seed,(int)region,4241);
+            int count=PelicanRaid.Due(seed)?Pod:2,id=RareId|rare.Count+1<<5;   // How many, and the number of the first.
+            if(region==RegionId.GullInlet)
+            {
+                int first=dice.Below(Pod);                                    // The post of the first one.
+                for(int i=0;i<count;i++)
+                {
+                    float h=PI/2+dice.Next(-.7f,.7f);                         // Where it looks, radians. Out over the water.
+                    pelicans.Add(new Sighting(id+i,type.Kind,false,false,Harbor.Berth+new V(PostX,PostTop+.13f*type.Length,posts[(first+i)%Pod]),
+                        new V(Sin(h),0,Cos(h)),0,0,true));
+                }
+                return;
+            }
+            if(roll.Pod is V open)pod=new Flock{Id=id,Type=type,Afloat=true,Middle=Fishery.Flat(Harbor.Berth+open),Radius=5,Phase=dice.Next(0,2*PI)}; // open: its place from the berth.
+            for(int i=0;i<400 && pod==null;i++)
+            {
+                float a=dice.Next(0,2*PI),d=dice.Next(45,45+i*.4f);            // Bearing and distance from the berth. It looks farther out as it goes.
+                pod=Settle(ref dice,type,Harbor.Berth+new V(d*Sin(a),0,d*Cos(a)),id);
+            }
+            if(pod!=null)pod.Count=count;
+        }
+        /// <summary>Where pelican i, 0 to 5, waits when it isn't raiding. A far place in the air when this trip has fewer. time and boat: as in Near.</summary>
+        public V Roost(int i,float time,V boat)
+        {
+            boat.Y=0;
+            if(i<pelicans.Count)return pelicans[i].Point;
+            if(pod!=null && i<pod.Count)return Sitting(pod,i,time,boat).Point;
+            return Harbor.Berth+new V(95+4*i,24+i,45-7*i);
         }
         public bool Matches(RegionId region,int seed)=>this.region==region && this.seed==seed;
 
@@ -102,6 +144,12 @@ namespace Minnow
                 foreach(var flock in At(x,z))Add(flock,p,range,time,boat,found);
             foreach(var flock in rare)Add(flock,p,range,time,boat,found);
             foreach(var bird in perched)if(V.Distance(p,Fishery.Flat(bird.Point))<=range)found.Add(bird);
+            for(int i=0;i<Pod;i++)
+            {
+                if((Flown>>i&1)!=0 || i>=(pod?.Count??pelicans.Count))continue;
+                var bird=pod!=null?Sitting(pod,i,time,boat):pelicans[i];
+                if(V.Distance(p,Fishery.Flat(bird.Point))<=range)found.Add(bird);
+            }
         }
         // Adds the birds that dive over one school. number: stays with the school, 0 to 65535. school: its middle. birds: how many, at most 32.
         // Every ten more are of the roll's next kind and fly in a wider ring above the others.

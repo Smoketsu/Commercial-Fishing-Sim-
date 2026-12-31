@@ -155,6 +155,7 @@ namespace Minnow
                 if(Deck.Boat==Boat.BlueHeron && GUILayout.Button("Kraken"))Say(trial.KrakenDrill(),"The kraken takes hold in 25 seconds",
                     "It needs deep water in reach, no squall within 190 seconds, a dry boat that floats free, and no other danger");
 
+                if(GUILayout.Button("Pelicans"))Say(trial.PelicanDrill(),"Pelicans come when you sell at least 8 boxed fish","They are here already");
                 if(GUILayout.Button("Sea junk ahead"))Say(trial.JunkDrill(),"A piece of sea junk appears ahead once she sails above 5 knots","Finish the one that is here first");
                 if(GUILayout.Button("All the finds on the roof"))Say(trial.RoofDrill(),"The duck, gnome, disco ball, flamingo and trophy are on the wheelhouse roof","They are all there already");
 

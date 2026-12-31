@@ -13,6 +13,7 @@ Two crewmates play a round, and the winner slaps the loser off their feet. Statu
 - **A draw goes again** at once, until somebody wins.
 - **Nobody is slapped** if one of them does not pick in time, walks more than 3 m away before the count, or is grabbed or knocked down.
 - Nobody can be asked at the wheel, with a rod, tote, ring or crate, or while down. It works at sea and on the quay.
+- A [pelican](Pelicans.md) in reach gets the slap instead. That needs no pranks switch.
 - The host's **Allow crew pranks** switch turns it off too.
 - The [break menu](Breaks.md) closes when a round starts, because both use the number keys. A repair is put down when the count starts.
 - The whole crew plays one round at a time.

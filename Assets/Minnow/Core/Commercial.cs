@@ -123,12 +123,18 @@ namespace Minnow
                 if(!Commercial.Permits(c.Kind,b.Trade.Owns))return false;
             int rods=fishing.Hold.Slots+(fishing.Hold.Count+fishing.Pending>0?1:0);
             if(!hold.Transfer(generation,revision,fishing.Hold.Clock,rods,changes))return false;
+            Restow(ref fishing);
+            return true;
+        }
+        // The commercial hold has just changed. Brings the rods' boxes, which share its room, and the books in line with it.
+        void Restow(ref Fishery fishing)
+        {
+            var b=Book;
             fishing.Hold.ReservedSlots=(byte)Math.Max(0,6-hold.Capacity+hold.Used);
             b.LoadCount=hold.Aboard;b.LoadGrams=hold.LoadGrams;b.CargoRevision=hold.Revision;
             b.Freight=Inventory();
             fishing.Hold.Revision++;
             b.Revision++;
-            return true;
         }
         public bool PurchaseFit(ulong actor,int revision,int generation,Installation item,int quoted,
             Func<Installation,bool> fits)

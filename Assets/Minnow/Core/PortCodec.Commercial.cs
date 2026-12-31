@@ -249,7 +249,7 @@ namespace Minnow
             }
             Check(order==t.purchases.Count && b.Cash==cash);
         }
-        static bool ValidRod(int count,int cents)
+        internal static bool ValidRod(int count,int cents)
         {
             if(count<0 || count>4)return false;
             for(int fresh=0;fresh<=count;fresh++)

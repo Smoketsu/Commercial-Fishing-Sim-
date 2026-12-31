@@ -133,6 +133,24 @@ namespace Minnow
             Packed=Packed&BoxBits|Count<<(3*Slots);
             Slots++;Count=0;FrozenCents=0;Stage=Pack.Filling;Carrier=0;Revision++;
         }
+        /// <summary>Fish in the latched boxes that pelicans could carry off. They leave one in each, see CommercialHold.Loot.</summary>
+        public int Loot {get{int n=0;for(int i=0;i<Slots;i++)n+=InSlot(i)-1;return n;}}
+        /// <summary>Takes the cheapest fish out of the last latched box that has two. False when there is none.</summary>
+        public bool Steal()
+        {
+            int box=Slots-1;                     // The box it comes from.
+            while(box>=0 && InSlot(box)<2)box--;
+            if(box<0)return false;
+            int cents=BatchCents(box),left=InSlot(box)-1; // What the box is worth, and how many fish stay in it.
+            foreach(int price in new[]{1250,2000,2500}) // What one fish can be worth, by its freshness. The rest must still add up.
+            {
+                if(!PortCodec.ValidRod(left,cents-price))continue;
+                batches=batches&~(255UL<<8*box)|(ulong)((cents-price)/50)<<8*box;
+                StoredCents-=price;Packed=Packed&~(7<<3*box)|left<<3*box;
+                Revision++;return true;
+            }
+            return false;
+        }
     }
 
     // Unmanaged layout is shared with the unreliable world snapshot. No per-fish GameObjects on the wire.

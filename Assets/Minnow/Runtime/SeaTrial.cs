@@ -299,6 +299,7 @@ namespace Minnow
             }
 
             for(int i=0;i<6;i++) commands[i]=sim.Crew[i].Id!=0 ? streams[i].Take() : default;
+            StepRaid(); // May end the day, which moves the hull.
             Frame pose=vessel.Pose;
             StepSlap(previous); // The crew still stand where the hull was last tick.
             if(returnClock.Active)
@@ -382,6 +383,7 @@ namespace Minnow
             ShareGill();
             ShareThreat();
             ShareKraken();
+            ShareRaid();
             ShareShip();
             ShareBlows();
             ShareIce();
