@@ -47,7 +47,7 @@ namespace Minnow
         // Pitch is positive down. The working sweep stays between level and the water.
         public static float Height(float pitch)=>Clamp(1-pitch/16);
 
-        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1)
+        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1,float crank=1)
         {
             V socket=hull.World(Deck.Socket(rail));
             V outside=Unit(Flat(hull.Direction(rail<3 ? -V.UnitX:V.UnitX)),V.UnitX);

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Minnow
 {
-    // The shop tab of the desk: a catalogue with one full-screen ad for each item. The gear stand and the boats for sale on the quay open
+    // The shop tab of the desk: a catalogue with one page of upgrades, and one full-screen ad for each other item. The gear stand and the boats for sale on the quay open
     // it too. The pictures are drawn without a price, so the prices and the button are always the game's own.
     // Core/MenuWords.cs has the words, Core/Commercial.cs the rules. Guide: Docs/Menus.md.
     public sealed partial class SeaTrial
@@ -27,9 +27,10 @@ namespace Minnow
         };
         const float AdWide=2240,AdHigh=1136;    // Size of an ad's picture, page units. Its middle 1600 by 834 is the part every screen shows.
 
+        const Installation Upgrades=Installation.Winch2; // Stands for the page of upgrades, which has all of them.
         // What the shop lists. The Northbound is left out of a build without her model, and gear without a model shows only while it can be bought.
         // b: the company on screen.
-        Installation[] Shelf(Company b)=>new[]{Installation.Net,Installation.LineKit,Installation.Gillnet,Installation.Heron,Installation.Northbound,Installation.Rack,Installation.Icer}
+        Installation[] Shelf(Company b)=>new[]{Upgrades,Installation.Net,Installation.LineKit,Installation.Gillnet,Installation.Heron,Installation.Northbound,Installation.Rack,Installation.Icer}
             .Where(item=>RealFit(item) || item!=Installation.Northbound && b.CounterReady && b.Trade.Offered(b,item)).ToArray();
         void ShopPage(Company b)
         {
@@ -41,9 +42,9 @@ namespace Minnow
                 return;
             }
             var shelf=Shelf(b);
-            int at=Array.IndexOf(shelf,quoted); // The open page.
+            int at=Array.IndexOf(shelf,Upgrade.Of(quoted)==null?quoted:Upgrades); // The open page.
             if(at<0){quoted=shelf[at=0];quoteRevision=-1;}
-            Ad(b,quoted);
+            if(shelf[at]==Upgrades)UpgradePage(b);else Ad(b,quoted);
             // Turns the page. step: -1 back, 1 on.
             void Turn(int step,string mark,float x)
             {
@@ -55,6 +56,23 @@ namespace Minnow
                 quoted=shelf[at+step];quoteRevision=-1;
             }
             Turn(-1,"<",0);Turn(1,">",pageWide-60);
+        }
+        // A sheet for each upgrade. The first step of every part is above its second. b: the company.
+        void UpgradePage(Company b)
+        {
+            PaperLook.Fill(new Rect(0,0,pageWide,pageHigh),PaperLook.Kraft);
+            PaperLook.Say(new Rect(left+76,TopBar+20,1448,80),"Better gear for every boat",60,PaperLook.Ink,PaperLook.Type.Slab,TextAnchor.MiddleCenter);
+            foreach(var u in Upgrade.All)
+            {
+                var sheet=new Rect(left+76+(int)u.Part*366,TopBar+114+(u.Step-1)*350,350,330);
+                var paint=PaintOf(u.Item);
+                PaperLook.Sheet(sheet,paint.Ground);
+                PaperLook.Say(new Rect(sheet.x+20,sheet.y+16,310,52),u.Name,31,paint.Words,PaperLook.Type.Slab);
+                PaperLook.Lines(new Rect(sheet.x+20,sheet.y+80,310,100),u.Effect,30,paint.Words);
+                PaperLook.Say(new Rect(sheet.x+20,sheet.y+180,310,56),Money(u.Price),46,PaperLook.Green,PaperLook.Type.Slab);
+                if(BuyButton(b,u.Item,new Rect(sheet.x+20,sheet.y+244,310,70),paint))
+                    PaperLook.Say(new Rect(sheet.x+20,sheet.y+180,310,56),"No refunds",28,paint.Words,PaperLook.Type.Plain,TextAnchor.MiddleRight);
+            }
         }
         void Ad(Company b,Installation item)
         {
@@ -87,32 +105,39 @@ namespace Minnow
             }
             Till(b,item,paint);
         }
-        // The price and the button, or why the item is not on sale. The captain presses twice, as a purchase is final.
-        void Till(Company b,Installation item,AdPaint paint)
+        // The button that buys an item, or why it is not on sale. The captain presses twice, as a purchase is final.
+        // spot: where it goes. Returns whether it was pressed once and now asks.
+        bool BuyButton(Company b,Installation item,Rect spot,AdPaint paint)
         {
             int cost=Commercial.Cost(item);
-            string price=Money(cost),shut=MenuWords.Closed(b,item);  // shut: why it is not on sale, or null.
-            bool captain=b.Seat(Me)==b.Captain,asked=shut==null && quoteRevision==b.Revision; // asked: pressed once.
-            float room=PaperLook.Width(price,82,PaperLook.Type.Slab); // Width of the price.
-            var box=new Rect(left+1600-76-room-316,pageHigh-164,room+316,128);
-            PaperLook.Fill(box,paint.Ground);PaperLook.Frame(box,paint.Edge,6);
-            PaperLook.Say(new Rect(box.x+30,box.y,room+4,128),price,82,paint.Price,PaperLook.Type.Slab);
-            var spot=new Rect(box.xMax-252,box.y+22,228,84);        // The button, or the words in its place.
+            string shut=MenuWords.Closed(b,item);  // Why it is not on sale, or null.
+            bool captain=b.Seat(Me)==b.Captain,asked=shut==null && quoted==item && quoteRevision==b.Revision; // asked: pressed once.
             string why=shut??(cost>b.Cash?Money(cost-b.Cash)+" short":captain?null:b.Members[b.Captain].Name+" buys");
             if(b.Trade.Owns(item))PaperLook.Stamp(spot.center,"YOURS",44,paint.Edge);
             else if(why!=null)PaperLook.Lines(spot,why,34,paint.Words,TextAnchor.MiddleCenter);
             else if(Apart(PaperLook.Button(spot,asked?"SURE?":"BUY",52,paint.Button)))
             {
                 if(asked)local.PortRpc(new PortOrder{Action=PortAction.Install,Revision=quoteRevision,Trip=b.Generation,Seat=(int)item,A=cost});
-                quoteRevision=asked?-1:b.Revision;
+                quoted=item;quoteRevision=asked?-1:b.Revision;
             }
+            return asked && why==null;
+        }
+        // The price and the button of an ad.
+        void Till(Company b,Installation item,AdPaint paint)
+        {
+            string price=Money(Commercial.Cost(item)),shut=MenuWords.Closed(b,item);  // shut: why it is not on sale, or null.
+            float room=PaperLook.Width(price,82,PaperLook.Type.Slab); // Width of the price.
+            var box=new Rect(left+1600-76-room-316,pageHigh-164,room+316,128);
+            PaperLook.Fill(box,paint.Ground);PaperLook.Frame(box,paint.Edge,6);
+            PaperLook.Say(new Rect(box.x+30,box.y,room+4,128),price,82,paint.Price,PaperLook.Type.Slab);
+            bool asked=BuyButton(b,item,new Rect(box.xMax-252,box.y+22,228,84),paint);
             float y=box.y-60;                   // Where the next thing over the price goes.
             void Slip(string text)
             {
                 var at=new Rect(box.x,y,box.width,48);y-=56;
                 PaperLook.Fill(at,PaperLook.Note);PaperLook.Say(new Rect(at.x+14,y+56,at.width-28,48),text,28,PaperLook.Ink,PaperLook.Type.Plain,TextAnchor.MiddleCenter);
             }
-            if(asked && why==null)
+            if(asked)
             {
                 Slip("No refunds");
                 // Neither big boat ever carries Tin Minnow's kits, which matters only to a company that has one.

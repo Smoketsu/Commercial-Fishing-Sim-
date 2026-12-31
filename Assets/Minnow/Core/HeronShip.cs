@@ -513,6 +513,7 @@ namespace Minnow
             for(int i=0;i<6;i++) // A crate falls when its carrier is knocked down, grabbed or washed away.
                 if((Ship.Plant.Crew[i].Box || Ship.Holds(i)) && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0))DropCrate(Crew[i].Id);
             Ship.Mirror(Crew,inputs,hull,Box.Owner,Line.User);
+            Ship.Plant.WinchPace=Refit.Haul;
             Ship.Step(Grounds,hull,Throttle,Risk.Water.Pump!=0,Readings.Red!=0,Fishing.Hold.Clock);
             for(int i=0;i<6;i++)
             {

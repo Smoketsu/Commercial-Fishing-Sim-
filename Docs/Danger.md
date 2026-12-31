@@ -23,7 +23,7 @@ The original `feature/0.8-danger` branch builds on [Payday 0.7.1](https://github
 | Hiss, spray and rising bilge | Stand within 0.88 m of the central stern hatch. With free hands tap E to open it and P to run the pump. T takes one patch from the locker. |
 | Port or starboard seam | Walk to the visible leak by the forward casting rail on that side. Left click hangs the plate, then [tighten its four bolts](Repairs.md). Get another patch for a second hole. Leave the pump running to remove residual weight. |
 | Swimmer callout, bearing and distance | Turn back. At the stern rack use E, throw with left click, have the swimmer catch with E and hold left click at the rack to haul. The click that throws the ring never hauls it: let go once after it lands (`thrower` in `Core/Watch.cs`). A ring that comes down on a pier, shore or island (`fell`) is drawn toward the boat to the first open water. One that comes down in open water stays there, and one just in over an edge slips into the water beside it. A swimmer can also climb the orange stern ladder with E. The count to the automatic return pauses only during an attached, active haul. |
-| 35 seconds in the water | The game puts the swimmer back on deck, also when alone or when the boat has sailed off. The top of the screen counts down to it. With the coat it takes 30 seconds. Nobody dies. |
+| 35 seconds in the water | The game puts the swimmer back on deck, also when alone or when the boat has sailed off. The top of the screen counts down to it. With the coat it takes 30 seconds, with the survival suit 25. Nobody dies. |
 | Alone aboard | At the wheel press P to hold the current course, then E to step away. The rudder needs forward motion. Steering manually, tying up or a crewmate joining cancels heading hold. One player can dock and sell alone. |
 | Tug receipt | A sinking loses every unsold fish. A normal late tow still pays half for latched boxes only. Both spend one day. Everyone stays eligible for that day's wages. |
 
@@ -34,7 +34,7 @@ A player can no longer die, and the crew cannot be lost. A trip ends early only 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Danger.Exposure` = 1750 | `Core/Danger.cs` | Ticks in the water before the return, 35 seconds at 50 a second. |
-| `ExposureLimit(i)` | `Core/ShipWork.cs` | The same for crew slot `i`, 250 ticks less with the coat. `ExposureFor` in `SeaTrial.Payday.cs` is the copy for the screen. |
+| `ExposureLimit(i)` | `Core/ShipWork.cs` | The same for crew slot `i`, 250 ticks less with the coat and 500 with the survival suit. `ExposureFor` in `SeaTrial.Payday.cs` is the copy for the screen. |
 | `Sailor.Exposed` | `Core/Motor.cs` | Ticks this player has been in the water. Back to 0 on deck. |
 | `StepOverboard(pull)` | `Core/Danger.cs` | Counts and does the return, every tick on every trip. `pull` is true while someone hauls the ring line. |
 | `Loss.Wipe`, `ReturnKind.Wipe` | `Core/Danger.cs`, `Core/Recovery.cs` | The old lost-crew ending. Nothing causes it now. Older saves can still hold a receipt with it. |

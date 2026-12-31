@@ -510,11 +510,11 @@ namespace Minnow
     {
         // One tick of a pollock's fight. A pollock runs down instead of across, and the reel alone hardly moves it: the rod has to be
         // pumped. done: set, so that StepFishing leaves out the mackerel's fight. The rest: see FishFight.Step.
-        partial void PollockFight(ref Rod r,int n,Frame hull,Command cmd,ISea sea,int lightTouch,ref bool done)
+        partial void PollockFight(ref Rod r,int n,Frame hull,Command cmd,ISea sea,int lightTouch,float crank,ref bool done)
         {
             if(!r.Pollock)return;
             done=true;
-            FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,lightTouch,StockKind.Pollock,atlantic:Region.Now.Rod==MarketFish.Mackerel,demanding:true,company:true);
+            FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,lightTouch,StockKind.Pollock,atlantic:Region.Now.Rod==MarketFish.Mackerel,demanding:true,company:true,crank:crank);
         }
         // Adds the cod and halibut grounds for the longline kit and the gillnet, the squid for the jigging gear, the tuna for their rods, or the herring for a net that can catch. seed is the trip seed, so the
         // mackerel stay the same as without the kit.

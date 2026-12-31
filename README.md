@@ -255,6 +255,7 @@ Further reading:
 - [Two-PC test procedure](Docs/Testing.md)
 - [Scripted two-player company tests](Docs/CrewTests.md)
 - [Full Loop playtest guide](Docs/FullLoop.md) and [0.9.1 fixes](Docs/Stabilization.md)
+- [Better gear to buy](Docs/Upgrades.md) for the boat and for yourself
 - [Danger mechanics](Docs/Danger.md) and the [two repair games](Docs/Repairs.md)
 - [Quota results for two to six players](Docs/Payday-Economy.md)
 - [Tin Minnow model and surfaces](Docs/TinMinnow.md)

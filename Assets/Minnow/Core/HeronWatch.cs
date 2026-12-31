@@ -40,6 +40,7 @@ namespace Minnow.Heron
         public HeronTrawl Trawl;                       // The trawl and the fish on deck. Null in the practice scene.
         public PoleRig Poles;                          // The poles and the bait tank. Null outside Noio Bay.
         public int Haul=4;                             // Boxes of fish the next haul brings aboard. Practice always gets 4.
+        public float WinchPace=1;                      // How fast the winch brings the net in, see Refit. Its seconds on screen then count down faster too.
         public readonly int[] Strapped=new int[12];    // Boxes per rack already in the company's books. They stay put.
         public int Mark,DrillStart;
         public int Tick,Revision,Pilot=-1,Storm,NetPhase,Raw,Sorted,Cut,Waiting,Fault,Made,Hit,LostToDeck;
@@ -303,7 +304,7 @@ namespace Minnow.Heron
             }
             if(winding&&(Wind=Min(1,Wind+Dt*.29f))>=1){Fault=2;Revision++;}
             if(Power&&NetTime>0&&Abs(Knots)<3.5f){
-                NetTime=Max(0,NetTime-Dt);
+                NetTime=Max(0,NetTime-Dt*(NetPhase==3?WinchPace:1));
                 if(NetTime==0){
                     if(NetPhase==1)NetPhase=2;
                     else {NetPhase=0;Raw+=Haul;Made+=Haul;}

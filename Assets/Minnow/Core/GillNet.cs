@@ -282,7 +282,7 @@ namespace Minnow
             if(far>.01f)Pull=way*(pull/far);
             if(work)
             {
-                Speed=(Hauled<Lead?LinePace:NetPace)*Math.Clamp(1-(pull-Slow)/(MostPull-Slow),.15f,1);
+                Speed=watch.Refit.Haul*(Hauled<Lead?LinePace:NetPace)*Math.Clamp(1-(pull-Slow)/(MostPull-Slow),.15f,1);
                 float to=Hauled+Speed*Motor.Dt;      // Where the hauler wants to be.
                 foreach(var f in fish.Where(f=>f.At==Berth.Pocket).OrderBy(f=>f.Arc).ToArray())
                 {

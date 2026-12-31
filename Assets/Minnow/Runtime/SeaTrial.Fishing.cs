@@ -74,7 +74,7 @@ namespace Minnow
         }
 
         // Preserve tension timing and pitch with a single recorded tooth per pulse.
-        float LoadRatio(Rod r)=>r.Tension/(1+.05f*(SkillsOf(r.Owner)?.Bonus(Talent.LightTouch)??0));
+        float LoadRatio(Rod r)=>r.Tension/(1+.05f*(SkillsOf(r.Owner)?.LineRank??0));
         void PrepareReel()
         {
             if(!reelAudio)

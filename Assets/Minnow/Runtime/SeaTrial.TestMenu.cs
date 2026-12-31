@@ -104,13 +104,13 @@ namespace Minnow
                 {
                     if(item==Installation.Northbound && !trial.HasNorthbound)continue; // A company with her cannot open without her model.
                     bool has=trial.company.Book.Trade.Owns(item);
-                    if(GUILayout.Toggle(has,$" {item}{(Aboard(item)?"":"    (books only)")}")!=has)
+                    if(GUILayout.Toggle(has,$" {MenuWords.Name(item)}{(Aboard(item)?"":"    (books only)")}")!=has)
                         Book(p=>p.TestGear(item,!has),has?$"{item} removed":$"{item} added");
                 }
                 GUILayout.Label("Books only: the company owns it, but the boat has nothing to show or use for it yet.");
 
                 GUILayout.Space(8);GUILayout.Label("<b>Crew</b>");
-                if(GUILayout.Button("Boots, coat and full training for all"))Book(p=>p.TestCrew(),"Crew equipped and trained");
+                if(GUILayout.Button("All personal gear and full training for all"))Book(p=>p.TestCrew(),"Crew equipped and trained");
 
                 GUILayout.Space(8);GUILayout.Label("<b>Day</b>    Money, gear and crew carry over.");
                 contract=1+GUILayout.Toolbar(contract-1,new[]{"Contract 1","2","3","4","5","6"}); // As many as Payday.TestContracts.

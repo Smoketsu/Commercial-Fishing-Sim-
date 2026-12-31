@@ -14,6 +14,7 @@ namespace Minnow.Pots
   public double px=3.36,pz=.45,angle,vx,vz,w,eyeX=3.36,eyeZ=1.06,ex,ez;
   public double anchorX,anchorZ,paid=15.95,rate,tension,stretch,legL,legR,work;
   public double hit=-1,breakout=-1,liftL=-1,liftR=-1,clear=-1;
+  public double haul=1; // What the winch's speed is multiplied by.
   public bool stopped,stalled,brokenL,brokenR;
   public Stage stage;
   public const double deck=11.5;
@@ -82,7 +83,7 @@ namespace Minnow.Pots
    double ax=(anchorX-preX)/h,az=(anchorZ-preZ)/h;preX=anchorX;preZ=anchorZ;
    double drive=stage==Stage.Haul&&!stopped?Clip(o.drive,-.65,1):0;
    stalled=drive>0&&tension>=6900;
-   double wish=drive>0?drive*1.12*Clip((7000-tension)/2800):drive*1.12;
+   double wish=drive>0?drive*1.12*haul*Clip((7000-tension)/2800):drive*1.12;
    rate+=Clip(wish-rate,-h*3.2,h*1.72);
    if(stopped||stage==Stage.Transfer)rate=0;
    paid=Clip(paid-h*rate,1.65,Bottom==deck?20:32);

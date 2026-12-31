@@ -84,7 +84,7 @@ namespace Minnow
             e.Tune=(byte)(tune*Tuning.Full);     // Rounded down, so that only a perfect tune is Full.
             if(e.Done){holding=Tuning.Hold;e.First=e.Second=0;} // The job is done: everybody lets go.
         }
-        // What tuning does for the engine now. A choked engine gets nothing from it.
-        public float Boost=>Readings.Red!=0?1:Valves.Boost;
+        // What the engine's push is multiplied by now: the engine the company bought, and the tuning, which a choked engine gets nothing from.
+        public float Boost=>Refit.Push*(Readings.Red!=0?1:Valves.Boost);
     }
 }
