@@ -158,6 +158,7 @@ namespace Minnow
             }
             if(AtNetControl)
             {
+                if(raised)CancelPass(); // Raised hands would keep the left button from the host.
                 if(mouse!=null && mouse.leftButton.wasPressedThisFrame)winchPress=Time.unscaledTime;
                 // While the guest still sees the old owner image, keep routing
                 // grip release to the crew handler and suppress new motor orders.

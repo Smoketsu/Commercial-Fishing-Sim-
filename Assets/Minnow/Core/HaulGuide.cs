@@ -204,10 +204,10 @@ namespace Minnow
                     if(s.Scoop==0 && s.InWell+NetHaul.ScoopFish<=NetHaul.WellFish)return $"Scoop fish at the well, {s.Pocket} left";
                     return "Take fish from the well to the ice"; // With no box for them, the chest is also where they go over the side.
             }
-            // The winch starts only on a fresh press, and its clutch slips while the pull is too high.
+            // After a brake by hand the winch starts only on a fresh press.
             string Pay(string job)=>n.Stuck?"Let go, then hold LMB":"LMB  "+job;
             string Wind(string job,string going="net coming in")=>n.Drive==NetDrive.Recovering?"Keep holding, "+going:
-                n.Load>Strain?"Let go until the load drops":n.Stuck?"Let go, then Shift + LMB":"Shift + LMB  "+job;
+                n.Stuck?"Let go, then Shift + LMB":"Shift + LMB  "+job;
         }
         /// <summary>Whether there are fish in the net, for every screen, or null while there is nothing to tell. s: the catch. metres: net out.</summary>
         public static string Inside(HaulState s,float metres)
@@ -219,7 +219,6 @@ namespace Minnow
         }
         const float TurnBack=60;           // Metres of net out when the skipper leaves the circle for the marker.
         const float Approach=15;           // Metres from the marker where the hook's limits start to matter.
-        const float Strain=3500;           // Newtons. The clutch slips just above this.
         // The first limit that keeps the marker from being hooked. Shows a number only for that one. Enough net is always out by TurnBack.
         static string Failing(NetSight n)
         {
@@ -334,9 +333,8 @@ namespace Minnow
         public int Living;       // Those of them who are not ghosts.
         public bool Steered;     // Someone has the wheel, or the autopilot steers.
         public bool Manned;      // Someone holds the winch.
-        public bool Stuck;       // The winch button is still down from an earlier press, so holding it does nothing.
+        public bool Stuck;       // The winch button is still down from before the winch was braked by hand, so holding it does nothing.
         public NetDrive Drive;   // What the winch is doing.
-        public float Load;       // Pull on the winch, newtons.
         public float Metres;     // Net out, metres.
         public float Range;      // Level distance from the roller to the net marker, metres.
         public bool Inside;      // The marker lies more than NetGear.HookSide to the right of the roller, where it can't be hooked.

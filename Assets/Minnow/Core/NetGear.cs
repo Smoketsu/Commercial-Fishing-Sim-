@@ -90,6 +90,10 @@ namespace Minnow
             bottomVelocity=new V[MaxNodes],before=new V[MaxNodes],bottomBefore=new V[MaxNodes];
         readonly int[] released=new int[MaxNodes];
         int clock,wait;
+        // What the held button may start by itself. None: it has to be let go first. Haul: only hauling, so that letting go of Shift before the
+        // button never pays the net back out. Any: both ways.
+        enum Hold : byte { None, Haul, Any }
+        Hold hold;
         bool Moving=>Drive==NetDrive.Paying || Drive==NetDrive.Recovering;
         public void Reset()
         {
@@ -99,6 +103,16 @@ namespace Minnow
         void Set(NetDrive drive,ulong owner)
         {
             Drive=drive;Owner=owner;Revision++;Speed=0;wait=0;
+        }
+        // Starts the motor for whoever has the winch. False when the net cannot go that way now.
+        bool Start(NetOrder order)
+        {
+            if(Moving || Locked)return false;
+            if(order==NetOrder.Pay && Length<Capacity && !Pinned)Set(NetDrive.Paying,Owner);
+            else if(order==NetOrder.Recover && Length>Keep)Set(NetDrive.Recovering,Owner);
+            else return false;
+            hold=order==NetOrder.Pay?Hold.Any:Hold.Haul;wait=6;
+            return true;
         }
         public void Leave(ulong id)
         {
@@ -115,7 +129,7 @@ namespace Minnow
             // released before the client receives the new running revision.
             if(order==NetOrder.Brake && s.Id==Owner && Moving &&
                (revision==Revision || revision==Revision-1))
-            {Set(NetDrive.Brake,Owner);return true;}
+            {Set(NetDrive.Brake,Owner);hold=Hold.None;return true;}
             if(order==NetOrder.Release && s.Id==Owner &&
                (revision==Revision || (Moving && revision==Revision-1)))
             {Leave(s.Id);return true;}
@@ -127,7 +141,7 @@ namespace Minnow
                     Reset();Set(NetDrive.Cut,0);return true;
                 }
                 if(order!=NetOrder.ResetStop)return false;
-                Set(NetDrive.Brake,s.Id);return true;
+                Set(NetDrive.Brake,s.Id);hold=Hold.None;return true;
             }
             // The operator or a free deckhand beside them can hook the marker. The drum brakes as the ring closes.
             if(order==NetOrder.Hook)
@@ -135,13 +149,8 @@ namespace Minnow
                 if(!Catching || Pinned || !MarkerReady)return false;
                 gap=-1;Pinned=true;ReturnTicks=0;Piled=false;Set(NetDrive.Brake,Owner);return true;
             }
-            if(order==NetOrder.Claim && Owner==0){Set(NetDrive.Brake,s.Id);return true;}
-            if(s.Id!=Owner || Moving || Locked)return false;
-            if(order==NetOrder.Pay && Length<Capacity && !Pinned)Set(NetDrive.Paying,Owner);
-            else if(order==NetOrder.Recover && Length>Keep)Set(NetDrive.Recovering,Owner);
-            else return false;
-            wait=6;
-            return true;
+            if(order==NetOrder.Claim && Owner==0){Set(NetDrive.Brake,s.Id);hold=Hold.None;return true;}
+            return s.Id==Owner && Start(order);
         }
 
         static V Limit(V v,float limit)
@@ -171,11 +180,19 @@ namespace Minnow
             const float dt=Motor.Dt;
             clock++;
             if(Owner!=0 && (operatorState.Id!=Owner || !free || !Reach(operatorState,false)))Leave(Owner);
+            bool down=input.Seq>0 && input.Has(Buttons.Reel); // The button is held. Number 0 means that no packet came, which isn't letting go.
+            if(input.Seq>0 && !down)hold=Hold.Any;
+            // A late packet, a swimmer or a power cut also brakes the winch. It goes on by itself while the button is still held.
+            if(Drive==NetDrive.Brake && Owner!=0 && down && !input.Has(Buttons.Ease))
+            {
+                if(input.Has(Buttons.Sprint) && hold!=Hold.None)Start(NetOrder.Recover);
+                else if(!input.Has(Buttons.Sprint) && hold==Hold.Any)Start(NetOrder.Pay);
+            }
             if(Moving)
             {
-                bool held=input.Seq>0 && input.Has(Buttons.Reel) &&
-                    input.Has(Buttons.Sprint)==(Drive==NetDrive.Recovering);
-                if(input.Has(Buttons.Ease) || (!held && wait==0)) Set(NetDrive.Brake,Owner);
+                bool held=down && input.Has(Buttons.Sprint)==(Drive==NetDrive.Recovering); // And Shift fits the way it runs.
+                if(input.Has(Buttons.Ease)){Set(NetDrive.Brake,Owner);hold=Hold.None;}
+                else if(!held && wait==0)Set(NetDrive.Brake,Owner);
                 else if(held)
                 {
                     wait=0;
@@ -186,7 +203,7 @@ namespace Minnow
             }
             // Passive clutch can yield under strain even when the motor is stopped.
             Relief=Load>3600 && Length<Capacity && Count>0;
-            if(Relief && Drive==NetDrive.Recovering)Set(NetDrive.Brake,Owner);
+            if(Relief && Drive==NetDrive.Recovering)Speed=0; // The motor waits for the pull to drop, then hauls on.
             float slip=Relief ? Math.Clamp((Load-3600)/900,0,1.4f):0;
             float feed=Speed; // Net leaving the drum, metres per second. Negative while hauling.
             if(Pinned && Drive==NetDrive.Recovering)

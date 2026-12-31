@@ -74,6 +74,40 @@ namespace Minnow
             rig.Step(f,sea,s,true,cmd);
             Check(rig.Owner==0,"left console");
         }
+        // One press, then the button stays down through waves, lost packets and a swimmer. The haul has to go on each time.
+        static void NetHeldButton()
+        {
+            var s=AtWinch(1);var rig=new NetGear();
+            var pay=new Command{Seq=1,Keys=Buttons.Reel};var haul=new Command{Seq=1,Keys=Buttons.Reel|Buttons.Sprint};var up=new Command{Seq=1};
+            void Run(Command c,int ticks){while(ticks-->0)rig.Step(Level,sea,s,true,c);}
+            bool Order(NetOrder o)=>rig.Request(s,true,o,rig.Revision);
+            Check(Order(NetOrder.Claim),"claim");
+            Run(pay,20);Check(rig.Drive==NetDrive.Brake,"a button held since before the claim starts nothing");
+            Run(up,1);Run(pay,600);Check(rig.Drive==NetDrive.Paying && rig.Length>20,"held button pays out");
+            Run(haul,2);Check(rig.Drive==NetDrive.Recovering,"Shift added later hauls");
+            Run(default,10);Check(rig.Drive==NetDrive.Brake,"no packets, no power");
+            Run(haul,2);Check(rig.Drive==NetDrive.Recovering,"packets again");
+            rig.Lock(true);Run(haul,5);Check(rig.Drive==NetDrive.Brake,"brake for a swimmer");
+            rig.Lock(false);Run(haul,2);Check(rig.Drive==NetDrive.Recovering,"swimmer aboard");
+            // A surge pulls the net off the drum. The motor waits, and hauls on after it.
+            float speed=0;V at=Level.Origin;bool slipped=false;
+            for(int i=0;i<300;i++)
+            {
+                speed=i<150?6.25f:0;at+=new V(0,0,speed*Motor.Dt);
+                rig.Step(new Frame(at,Quaternion.Identity,new V(0,0,speed),V.Zero,at),sea,s,true,haul);
+                slipped|=rig.Relief;
+                Check(rig.Drive==NetDrive.Recovering && (!rig.Relief || rig.Speed==0),"hauling through a surge");
+            }
+            Check(slipped && rig.Speed<-.3f,"moving again after the surge");
+            Run(pay,20);Check(rig.Drive==NetDrive.Brake,"letting go of Shift first never pays out");
+            Run(up,1);Run(haul,5);Check(Order(NetOrder.Brake),"brake");
+            Run(haul,20);Check(rig.Drive==NetDrive.Brake,"a brake by hand needs a fresh press");
+            Run(up,1);Run(haul,5);Check(rig.Drive==NetDrive.Recovering,"fresh press");
+            rig.Step(Level,sea,s,true,new Command{Seq=1,Keys=haul.Keys|Buttons.Ease});Run(haul,20);Check(rig.Drive==NetDrive.Brake,"right button brakes too");
+            // Raising the hands for a pass uses the same button, so it can't take the winch away.
+            var w=new Watch();int slot=w.Join(1);w.FitNet(true);w.Crew[slot]=AtWinch(1);
+            Check(w.NetRequest(1,NetOrder.Claim,0) && !w.HandRequest(1,HandAction.Raise,1,w.Crew[slot].Revision,0,0,0,Level) && w.Crew[slot].Hands==HandPose.Idle,"hands stay on the winch");
+        }
         public static void NetBreakaway()
         {
             // Apply the same surge to a braked motor and an emergency-stopped one.

@@ -135,7 +135,7 @@ namespace Minnow
             for(int i=0;i<6;i++){var c=latest.At(i);if(!c.Player)continue;crew++;if(c.Mode!=Mode.Ghost)living++;}
             bool auto=net.IsServer && sim.Path!=null; // The autopilot steers. Only a lone host has one.
             var n=new NetSight{Job=latest.Pilot==Me && !auto?NetJob.Skipper:AtNetControl?NetJob.Winch:NetJob.Deck,Held=seat==0?0:s.Held[seat-1],
-                HeldKind=seat==0?default:s.HeldKind[seat-1],Crew=crew,Living=living,Steered=latest.Pilot!=0 || auto || Teaching,Stuck=WinchHeld,Manned=netNow.Owner!=0,Drive=netNow.Drive,Load=netNow.Load,Metres=netNow.Length,Throttle=Mathf.Abs(latest.Throttle),
+                HeldKind=seat==0?default:s.HeldKind[seat-1],Crew=crew,Living=living,Steered=latest.Pilot!=0 || auto || Teaching,Stuck=WinchHeld,Manned=netNow.Owner!=0,Drive=netNow.Drive,Metres=netNow.Length,Throttle=Mathf.Abs(latest.Throttle),
                 Ready=CanHook,Piled=netNow.Slack!=0};
             if(netNow.Count>0)n.Aim(latest.Hull,netNow.At(0).Top);
             return n;

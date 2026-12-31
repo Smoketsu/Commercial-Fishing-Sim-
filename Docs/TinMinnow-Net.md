@@ -43,7 +43,13 @@ Host and guests must use the same build.
 | G with fish in hand | Put them down. At the chest with no box left, throw them back |
 | Delete | Practice host only: winch power off or on |
 
-The winch brakes by itself when someone is in the water, the engine is overheated or half flooded, or the operator lets go.
+The winch brakes by itself when someone is in the water, the engine is overheated or half flooded, or the operator lets go. When the cause is gone and the button is still held, it goes on by itself. A hard pull, for example from a wave, only makes it wait. After RMB or an emergency stop it needs a fresh press.
+
+| Value in `NetGear` | Now | Meaning |
+| --- | --- | --- |
+| `hold` | `None`, `Haul`, `Any` | What the held button may start by itself. `None` after RMB, a reset or taking the winch: let go first. `Haul` once it has hauled, so that letting go of Shift before the button never pays the net back out. `Any` after the button was up, or after paying out |
+| `down` | | The button is held in the newest input. Input number 0 means that nothing came from that player for a tenth of a second, which is not letting go |
+| `Start` | | Starts the motor one way, for a press as well as for a held button |
 
 ## Tips on screen
 
@@ -136,9 +142,9 @@ When the scoop is tipped, its fish fall out of the bottom from where they hung. 
 | `Crew` | | Players aboard, you included. The autopilot works only for one |
 | `Living` | | Those of them who are not ghosts. With one left and a ghost aboard, the tip says that a set needs two |
 | `Steered` | | Someone has the wheel, or the autopilot steers |
-| `Stuck` | | The winch button has been down for half a second. The winch starts only on a fresh press, so holding it does nothing while the winch brakes |
+| `Stuck` | | The winch button has been down for half a second. After a brake by hand the winch starts only on a fresh press, so holding it does nothing |
 | `winchPress` | | When this player last pressed the winch button, seconds |
-| `Manned`, `Drive`, `Load` | | Whether someone holds the winch, what it is doing, and its pull in newtons |
+| `Manned`, `Drive` | | Whether someone holds the winch, and what it is doing |
 | `Metres`, `Range` | | Net out, and distance from the roller to the marker, metres |
 | `Inside` | | The marker is on the boat's side of the roller, where it cannot be hooked |
 | `Pace` | | The boat's speed at the roller, metres per second. The marker's own drift is left out |
@@ -146,7 +152,6 @@ When the scoop is tipped, its fish fall out of the bottom from where they hung. 
 | `Ready`, `Piled` | | The marker can be hooked now, and slack net is piling up |
 | `TurnBack` | 60 | Metres of net out when the skipper is sent back to the marker |
 | `Approach` | 15 | Metres from the marker where the hook's rules start to show |
-| `Strain` | 3500 | Pull in newtons above which the tip says to let the load drop |
 
 ## Company trip
 

@@ -159,7 +159,7 @@ namespace Minnow
             string Tip(int slot,int crew=2)
             {
                 var n=new NetSight{Job=b.W.Pilot==(ulong)slot+1?NetJob.Skipper:b.Rig.Owner==(ulong)slot+1?NetJob.Winch:NetJob.Deck,Held=b.Kit.Held(slot),HeldKind=b.Kit.HeldKind(slot),Crew=crew,
-                    Steered=b.W.Pilot!=0,Manned=b.Rig.Owner!=0,Drive=b.Rig.Drive,Load=b.Rig.Load,Metres=b.Rig.Length,Throttle=MathF.Abs(b.W.Throttle),Ready=b.Rig.MarkerReady,Piled=b.Rig.Piled};
+                    Steered=b.W.Pilot!=0,Manned=b.Rig.Owner!=0,Drive=b.Rig.Drive,Metres=b.Rig.Length,Throttle=MathF.Abs(b.W.Throttle),Ready=b.Rig.MarkerReady,Piled=b.Rig.Piled};
                 if(b.Rig.Count>0)n.Aim(b.Hull,b.Rig.Top(0));
                 return HaulGuide.Step(HaulState.From(b.Kit,1,0),n);
             }
