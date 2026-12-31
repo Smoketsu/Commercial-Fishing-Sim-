@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using V=System.Numerics.Vector3;
@@ -37,7 +38,7 @@ namespace Minnow
             var deck=Walk(Deck.Landing,false).Keys.Select(c=>new V(c.x*cell,0,c.z*cell)).ToList(); // Everywhere a person can go.
             foreach(var p in PelicanRaid.Landings)
             {
-                Check(!Deck.Blocked(p,1.78f,0) && Deck.Floor(p)==0,$"{Deck.Boat}: something stands at {p}");
+                Check(!Deck.Blocked(p,1.78f,0) && MathF.Abs(Deck.Floor(p))<.001f,$"{Deck.Boat}: something stands at {p}");
                 Check(!Deck.Blocked(p,4,0),$"{Deck.Boat}: something hangs over {p}");
                 Check(deck.Any(d=>V.Distance(d,p)<.8f),$"{Deck.Boat}: nobody gets to {p}");
                 if(Deck.Boat==Boat.TinMinnow)foreach(RailKit kit in Enum.GetValues(typeof(RailKit)))Check(!Rigging.Blocked(kit,p,1.78f),$"{kit} stands at {p}");
@@ -103,6 +104,37 @@ namespace Minnow
             }
             Check(landed && fastest*50<32,$"{Deck.Boat}: {fastest*50} m/s");
         });
+        // Rod fish in boxes, a net box on its pad and two net fish still in the tub, for the ring net and the gillnet. The pelicans take five, and the rest is sold.
+        static void PelicanMixed()
+        {
+            foreach(bool gill in new[]{false,true})
+            {
+                var p=Tester();var kind=gill?MarketFish.Cod:MarketFish.Herring; // kind: what the net has caught.
+                int seat=gill?0:1;         // Crew slot of whoever packs. The ring net's boat has her skipper at the wheel.
+                Check(p.TestGear(gill?Installation.Gillnet:Installation.Net,true) && p.Depart(1,p.Book.Revision),"depart");
+                var ring=gill?null:new NetBoat();var drift=gill?new GillBoat(1):null; // The boat, one or the other.
+                var net=ring?.Kit;var rig=drift?.Rig;var w=gill?drift.W:ring.W;   // Her gear and her watch.
+                w.Fishing=RodLoad(2);w.Fishing.Hold.Clock=0;w.IceOpen=true;
+                bool Book(CargoItem[] box)=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref w.Fishing,box);
+                void Ice(int first,int count) // Net fish go from the hands into the tub. first: number of the first one.
+                {
+                    for(int i=first;i<first+count;i++)
+                        if(gill)((List<GillRig.Fish>)rig.All).Add(new GillRig.Fish{Group=1,Sample=i,Lot=1+i,Size=FishMark.Usual,Kind=kind,At=Berth.Held,Seat=seat,Air=0});
+                        else ((List<NetHaul.Fish>)net.All).Add(new NetHaul.Fish{Group=1,Sample=i,Offset=i,Lot=1,Size=FishMark.Usual,Kind=kind,At=Berth.Held,Seat=seat,Air=0});
+                    w.Crew[seat].Board(ChestFeet);ulong id=w.Crew[seat].Id;
+                    Check(gill?rig.Request(id,GillAct.Ice,Dock()):net.Request(id,HaulAct.Ice),"into the tub");
+                }
+                void Stow(bool seal){if(gill)rig.Stow(Book,seal);else net.Stow(Book,seal);}
+                Ice(0,4);PackNet(w,seat,()=>Stow(false));Ice(4,2);
+                Check(p.Book.LoadCount==4 && w.Fishing.Hold.Netted && w.Fishing.Hold.Count==2 && p.Loot(w.Fishing)==9,"three of the box and six of the rods', not those in the tub: "+p.Loot(w.Fishing));
+                for(int n=0;n<5;n++)Check(p.Steal(ref w.Fishing,MarketFish.Mackerel)==(n<3?kind:MarketFish.Mackerel),"theft "+n);
+                Check(w.Fishing.Hold.Netted && w.Fishing.Hold.Net==kind && w.Fishing.Hold.Count==2 && w.Fishing.Hold.ReservedSlots==2,"the tub is as it was");
+                ReturnToBuyer(p);Stow(true);
+                Check(p.Book.LoadCount==3 && p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),w.Fishing),"sold "+p.Error);
+                var last=p.Book.Last;       // The receipt.
+                Check(last.Deposited==9 && last.Boxes.Sum()==6*CatchHold.Usual && last.RodLoss==0 && last.Cargo.Sum(c=>c.Count)==3,$"{last.Deposited} paid for");
+            }
+        }
         // What they take is missing from the sale and from both kinds of hold, and the books still open afterwards.
         static void PelicanLedger()
         {

@@ -55,9 +55,9 @@ namespace Minnow
                 bool slapped=false,seen=false;int stolen=0;           // One got a slap. One was drawn on deck. Fish they took.
                 for(float end=Time.realtimeSinceStartup+70;watch.Raid.Busy && Time.realtimeSinceStartup<end;)
                 {
-                    for(int i=0;i<PelicanRaid.Most && !slapped && watch.Raid.Stolen>0;i++)
+                    for(int i=0;i<PelicanRaid.Most && !slapped;i++)
                     {
-                        if(watch.Raid[i].Act!=PelicanAct.Grab)continue;
+                        if(watch.Raid[i].Act!=PelicanAct.Grab || watch.Raid[i].Left<PelicanRaid.Grabbing*3/4)continue; // One that has just landed. The picture and the walk below take half a second, and it stays for two.
                         var s=watch.Crew[0];s.Board(watch.Raid[i].Spot-V.UnitZ*1.2f);s.Yaw=0;s.Pitch=20;watch.Crew[0]=s;
                         Field("yaw").SetValue(trial,0f);Field("pitch").SetValue(trial,20f);
                         yield return new WaitForSecondsRealtime(.2f);
