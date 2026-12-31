@@ -11,7 +11,7 @@ namespace Minnow
         public int Tick,Epoch;          // Host tick when it was sent, and the trial it belongs to.
         public Junk State;              // See Junk in Core.
         public Gnome Gnome;             // The garden gnome when it is off the roof.
-        public Party Party;             // The disco ball when it is on.
+        public Party Party;             // The disco ball or the rave when it is on.
         public Cup Cup;                 // The day's best catch, and who wears the trophy for it.
     }
 
@@ -46,6 +46,7 @@ namespace Minnow
         {
             if(!net.IsServer || seen!=epoch || !Sailing)return;
             if(act==JunkAct.Party){sim.SwitchParty(id,vessel.Pose);return;}
+            if(act==JunkAct.Rave){sim.PressRave(id,vessel.Pose);return;}
             if(act==JunkAct.Dance){sim.Dance(id,number);return;}
             if(act>=JunkAct.Take){sim.ActGnome(id,act,previous);return;}
             sim.ActJunk(id,act,number,vessel.Pose);
@@ -171,6 +172,11 @@ namespace Minnow
                 if(GnomeNow.Body.Mode==ToteMode.Flight)line=words; // Catching comes before any other work.
                 if(line!=null){junkOffer=true;junkAct=JunkAct.Take;return line;}
             }
+            if(Rave.Offer(self,latest.Hull,free))
+            {
+                string line=SeaJunk.Join(PartyNow.On==Rave.On?"E  Make it stop":"E  Do not press",hint);
+                if(line!=null){junkOffer=true;junkAct=JunkAct.Rave;return line;}
+            }
             if(Disco.Offer(j,self,latest.Hull,free))
             {
                 string words=PartyNow.On==0?"E  Start the party":"E  Stop the party";
@@ -201,7 +207,7 @@ namespace Minnow
         void ShowJunk()
         {
             var j=JunkNow;
-            if(j.Phase==JunkPhase.None && j.Kept==0){junkView?.Hide();EndParty();return;}
+            if(j.Phase==JunkPhase.None && j.Kept==0 && PartyNow.On==0){junkView?.Hide();EndParty();return;}
             junkView??=new JunkView(view);
             junkView.Twirl=PartyNow.On!=0?120+400*flash:40;
             junkView.Show(j,JunkAge,display,ocean,eyes.transform.position);

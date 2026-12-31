@@ -28,6 +28,8 @@ namespace Minnow
         [Header("Northbound")]
         public GameObject northbound;                            // Ship prefab from NorthboundWalkBuilder. Null when her model was never generated.
         NorthboundView crabber;                                  // Built the first time she sails. Kept until the scene ends.
+        public Transform Crabber=>crabber?.Root;                 // The Northbound, in deck metres. Null before she is built.
+        public void PressRave(bool on)=>crabber?.PressRave(on);  // on: the rave's button is down.
         public List<Renderer> BridgeCharts=>crabber?.Charts;     // Chart screens on the Northbound's bridge. Null before she is built.
         Renderer[] small;                                        // Tin Minnow's own parts, hidden while a bigger boat sails.
         Light[] smallLamps;                                      // Tin Minnow's cabin light.
@@ -36,7 +38,7 @@ namespace Minnow
         // Every detailed model the holder must have. BoatBuilder fills it from this list.
         public static readonly string[] GearNames={"NetWinchFrame","NetDrum","NetRoller","NetControlStand","NetLever","NetBoom",
             "PackingCod","PackingMackerel","PackingHerring","FlagBuoy","FlagBuoyWhite","CrabPot",
-            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow","BridgeGauges","EngineBoard","BilgeLines","NorthboundCabins","LooseGear",
+            "HaulerBrake","CraneStand","IntakePanel","CircBox","SortButtons","ReturnPipe","BreakerSet","HelmWheel","HelmDash","HelmThrottle","HelmClutch","HelmOverhead","RaveButton","ShipCrane","ShipHauler","ShipLanding","ShipRack","ShipPotLine","ShipPorthole","ShipDinette","ShipGalley","ShipChair","ShipSettee","ShipChartTable","ShipEngineEnd","BridgeLining","BridgeFloor","BridgeConsole","BridgeOutfit","BridgeGlow","BridgeGauges","EngineBoard","BilgeLines","NorthboundCabins","LooseGear",
             "NorthboundHull","NorthboundHullSigns","NorthboundHouse","NorthboundForedeck","NorthboundDeck","NorthboundFloors","NorthboundRails","NorthboundMast","NorthboundEngine","NorthboundStairs","NorthboundWells","NorthboundColdHold","NorthboundSigns",
             "LandingWell","HaulerStand","HaulerSheave","LineTub","LineWeight","FishBox","DeckPusher","FishHatch","LooseMackerel","LooseHerring",
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",

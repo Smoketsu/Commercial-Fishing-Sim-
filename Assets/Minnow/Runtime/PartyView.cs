@@ -44,13 +44,14 @@ namespace Minnow
             data.volumetricDimmer=0;data.SetCookie(dots);
         }
         // at: the ball, deck metres. daylight: what the sun gives now, lux, 0 at night. flash: 0 to 1, how brightly the crew's last moves light it up.
-        public void Show(Vector3 at,float daylight,float flash)
+        // share: of the usual light, less for a lamp inside a room.
+        public void Show(Vector3 at,float daylight,float flash,float share=1)
         {
             lamp.gameObject.SetActive(true);
             turn+=Time.deltaTime*(25+90*flash);
             lamp.transform.localPosition=at;
             lamp.transform.localRotation=Quaternion.Euler(42,180,0)*Quaternion.Euler(0,0,turn); // Down onto the deck behind the house.
-            lamp.intensity=(daylight*Day+Dark)*16*(1+1.5f*flash); // At 4 m a lamp gives a sixteenth of its candela.
+            lamp.intensity=(daylight*Day+Dark)*16*(1+1.5f*flash)*share; // At 4 m a lamp gives a sixteenth of its candela.
         }
         public void Hide(){if(lamp)lamp.gameObject.SetActive(false);}
         public void Dispose(){if(lamp)Object.Destroy(lamp.gameObject);Object.Destroy(dots);}

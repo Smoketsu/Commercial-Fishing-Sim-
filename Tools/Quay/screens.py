@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Draw the pictures on the screens and papers of the Northbound's bridge into Tools/Quay/screens.
+"""Draw the pictures on the screens, papers and red button of the Northbound's bridge into Tools/Quay/screens.
 
     python Tools/Quay/screens.py [folder-with-camera-stills]
 
 folder-with-camera-stills: cam1.png to cam7.png, renders of the ship from her own deck cameras. Without it, cameras.png stays as it is.
-models.py lays the pictures flat on BridgeGlow, BridgeConsole and BridgeOutfit. Every number shown is made up, and none stands for a state of the game.
+models.py lays the pictures flat on BridgeGlow, BridgeConsole, BridgeOutfit and RaveButton. Every number shown is made up, and none stands for a state of the game.
 """
 import math
 import random
@@ -265,6 +265,17 @@ def gauges():
     image.save(HERE / "screens/gauges.png")
 
 
+def rave():
+    """Faceplate of the button that should not be pressed, 760 x 800: hazard stripes round the edge, the words above and below the button."""
+    image, pen = sheet(760, 800, "#17191a")
+    for x in range(-800, 760, 80):                           # slanted stripes, covered in the middle by the yellow field
+        pen.polygon(((x, 800), (x + 40, 800), (x + 840, 0), (x + 800, 0)), fill="#f0b52a")
+    pen.rounded_rectangle((44, 44, 716, 756), 18, fill="#f0b52a", outline="#17191a", width=8)
+    pen.text((380, 134), "DO NOT", "#17191a", font(184), anchor="mm", stroke_width=3)
+    pen.text((380, 662), "PRESS", "#17191a", font(184), anchor="mm", stroke_width=3)
+    image.save(HERE / "screens/rave.png")
+
+
 if __name__ == "__main__":
     (HERE / "screens").mkdir(exist_ok=True)
     if len(sys.argv) > 1:
@@ -277,3 +288,4 @@ if __name__ == "__main__":
     small()
     papers(random.Random(7))
     gauges()
+    rave()

@@ -116,6 +116,47 @@ namespace Minnow
             Check(Disco.OnBeat(0) && Disco.OnBeat(3.6f) && Disco.OnBeat(15.95f) && !Disco.OnBeat(.25f) && !Disco.OnBeat(7.75f),"the beat");
             Check(Disco.Next(1)==DanceMove.Clap && Disco.Next(7)==DanceMove.Flip && Disco.Next(8)==DanceMove.Clap,"the routine");
         });
+        // The button marked DO NOT PRESS on the Northbound's bridge.
+        static void RavePressed()
+        {
+            // No light flashes more than three times a second, and with fewer flashes it does not flash at all.
+            float Turn(float a,float b){float d=MathF.Abs(a-b);return MathF.Min(d,1-d);} // Between two places on the wheel of colours.
+            int flashes=0;
+            for(int n=1;n<16*50;n++) // The whole tune.
+            {
+                float now=n*.02f,was=now-.02f;
+                if(Rave.Glow(now,false)>Rave.Glow(was,false)+.1f)flashes++;
+                Check(Rave.Glow(now,false) is >=Rave.Low and <=1 && Rave.Glow(now,true)==Rave.Glow(was,true) && Turn(Rave.Shade(now,true),Rave.Shade(was,true))<.01f,"steady at "+now);
+            }
+            Check(flashes is >20 and <=16*3,flashes+" flashes in 16 seconds");
+            Check(Turn(Rave.Shade(15.99f,true),Rave.Shade(0,true))<.01f,"the colours meet where the tune starts over");
+            OnNorthbound(()=>
+            {
+                var w=new Watch();w.Join(1);w.Join(2);var f=OpenSea;
+                // feet: where to stand, looking at the button from there. turn: degrees that they look past it.
+                void Face(V feet,float turn=0)
+                {
+                    V d=Rave.Button-feet;w.Crew[0].Board(feet);
+                    w.Crew[0].Yaw=MathF.Atan2(d.X,d.Z)*57.29578f+turn;w.Crew[0].Pitch=-MathF.Atan2(d.Y-1.6f,Fishery.Flat(d).Length())*57.29578f;
+                }
+                V beside=new V(2.35f,NorthboundHull.RaveBox.Y-.82f,NorthboundHull.RaveBox.Z);
+                Check(Deck.Supported(beside) && !Deck.Blocked(beside,1.78f,0),"room to stand");
+                foreach(var (feet,turn,why) in new[]{(beside,60f,"looking away"),(beside-V.UnitX*1.6f,0f,"across the bridge"),(beside-V.UnitY*NorthboundHull.RaveBox.Y,0f,"the deck below")})
+                {
+                    Face(feet,turn);Check(!w.PressRave(1,f),why);
+                }
+                Face(beside);w.StartJunk(0,1); // Nothing on the roof yet, so there is no disco ball.
+                Check(!w.PressRave(3,f) && w.PressRave(1,f) && w.Party.On==Rave.On && w.Party.User==1,"pressed");
+                Check(!w.PressRave(1,f),"the button does not chatter");
+                Drift(w,ref f,5,50);Check(w.Party.On==Rave.On && w.Party.Since==50 && w.Dance(2,1),"everybody dances "+w.Party.Since);
+                Check(w.PressRave(1,f) && w.Party.On==0 && !w.Dance(1,1),"and stops");
+                w.StartJunk(1<<Disco.Roof,1);w.Party=new Party{On=1};Drift(w,ref f,5,50);
+                Check(w.PressRave(1,f) && w.Party.On==Rave.On && w.Party.Since==0,"it takes over from the disco ball");
+                w.Crew[0].KnockDown();Drift(w,ref f,5,50);Check(!w.PressRave(1,f),"not flat on their back");
+            });
+            var other=new Watch();other.Join(1);other.Crew[0].Board(Rave.Button-V.UnitY*1.6f-V.UnitX*.5f);other.Crew[0].Yaw=90;
+            Check(!other.PressRave(1,OpenSea),"only on the Northbound");
+        }
         // The trophy goes to the heaviest catch of the day, from a rod, the ski, the lure or the flamingo.
         static void TrophyWon()
         {

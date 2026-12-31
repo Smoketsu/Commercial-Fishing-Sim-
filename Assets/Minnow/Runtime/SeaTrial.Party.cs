@@ -4,10 +4,12 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     // The party under the disco ball on this screen: music, lights, and everybody's dancing. Core/Party.cs holds the rules.
+    // The rave of the Northbound's button, Core/Rave.cs, is the same party with another song and other lights.
     public sealed partial class SeaTrial
     {
-        AudioSource music;              // From the ball, a loop of eight bars.
+        AudioSource music;              // From the ball or the rave's loudspeakers, a loop of eight bars.
         PartyView partyView;            // The spots of light. Built at the first party.
+        RaveView raveView;              // Lamps and lasers of the rave. Built at the first one.
         bool danceOffer;                // A click is a dance move now.
         int danceRow;                   // Beats in a row that this player has hit.
         float flash;                    // 0 to 1: how much the last moves still light up the ball.
@@ -23,22 +25,23 @@ namespace Minnow
 
         void RemoveParty()
         {
-            partyView?.Dispose();partyView=null;
+            partyView?.Dispose();partyView=null;raveView?.Dispose();raveView=null;
             if(music)Destroy(music.gameObject);
             danceOffer=false;danceRow=0;flash=0;
         }
         void EndParty()
         {
             if(music && music.isPlaying)music.Stop();
-            partyView?.Hide();danceRow=0;flash=0;
+            partyView?.Hide();raveView?.Hide();view.PressRave(false);danceRow=0;flash=0;
         }
         // was, now: before and after the last message.
         void PartyNews(Party was,Party now)
         {
             if(was.On!=now.On)
             {
-                Spot("Latch",SeaJunk.Shelf(Disco.Roof),.7f);
-                if(now.User!=Me)Caption(NameOf(now.User)+(now.On!=0?" started the party":" stopped the party"));
+                bool button=was.On==Rave.On || now.On==Rave.On; // The rave began or ended.
+                Spot(button?"Shift":"Latch",button?Rave.Button:SeaJunk.Shelf(Disco.Roof),.7f);
+                if(now.User!=Me)Caption(NameOf(now.User)+(now.On==Rave.On?" pressed the button":now.On!=0?" started the party":" stopped the party"));
             }
             for(int i=0;i<6;i++)if(was.Step(i)!=now.Step(i) && latest.At(i).Id!=Me)StartMove(i,now.Move(i));
         }
@@ -72,8 +75,15 @@ namespace Minnow
         {
             var p=PartyNow;
             if(p.On==0){EndParty();return;}
-            V ball=SeaJunk.Shelf(Disco.Roof)+V.UnitY*.42f;   // Its middle, deck metres.
-            if(!music){music=Emitter("Disco",view.hull,ball,55);music.clip=library["Disco"];music.loop=true;music.minDistance=4;}
+            bool rave=p.On==Rave.On;                         // Otherwise the disco ball.
+            V ball=rave?Rave.Speaker:SeaJunk.Shelf(Disco.Roof)+V.UnitY*.42f; // The loudspeakers, or the ball's middle, deck metres.
+            var song=library[rave?"Rave":"Disco"];
+            if(!music){music=Emitter("Disco",view.hull,ball);music.loop=true;}
+            if(music.clip!=song)
+            {
+                music.Stop();music.clip=song;                // The rave blares over the whole 34 m of her.
+                music.minDistance=rave?18:4;music.maxDistance=rave?110:55;
+            }
             if(!music.isPlaying)
             {
                 float t=PartyNow.Since*Motor.Dt+Time.unscaledTime-gnomeSince; // Seconds since it began, on the host.
@@ -82,8 +92,10 @@ namespace Minnow
             music.transform.localPosition=ball.U();
             music.volume=.8f*Level(Bus.Gear);
             flash=Mathf.MoveTowards(flash,0,Time.deltaTime*1.8f);
-            partyView??=new PartyView(view.hull);
-            partyView.Show(ball.U(),ocean.Night?0:ocean.DayLux,flash);
+            float sun=ocean.Night?0:ocean.DayLux;            // Daylight now, lux.
+            view.PressRave(rave);
+            if(rave){partyView?.Hide();(raveView??=new RaveView(view.Crabber)).Show(MusicTime,sun,reducedFlashes);}
+            else{raveView?.Hide();(partyView??=new PartyView(view.hull)).Show(ball.U(),sun,flash);}
             for(int i=0;i<6;i++)
             {
                 var s=display.At(i);

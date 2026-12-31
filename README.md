@@ -101,6 +101,7 @@ These are the standard keys for the Tin Minnow. Change them under **Settings →
 | E near something floating | [Sea junk](Docs/Sea-Junk.md). Throw the hook, pull it in at the rail, then pry it open |
 | E looking up at the garden gnome | Take it off the roof, once you have found [the gnome](Docs/Sea-Junk.md#the-garden-gnome). Left click throws it at a crewmate, E catches it, G puts it down |
 | E looking up at the disco ball | Start or stop [the party](Docs/Sea-Junk.md#the-disco-ball), once you have found the ball. Left click on the beat dances |
+| E at the red button on the Northbound's bridge | [Do not press it](Docs/Rave.md) |
 | E at the wheelhouse ladder | [Bird lookout](Docs/Bird-Lookout.md) on the roof. Right click for binoculars, left click marks diving birds on the chart, E climbs down |
 | P at the wheel as last survivor | Hold or release the heading |
 

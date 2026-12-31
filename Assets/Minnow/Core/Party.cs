@@ -9,7 +9,7 @@ namespace Minnow
     // The disco ball from the sea junk, switched on. The host owns it. Guide: Docs/Sea-Junk.md.
     public struct Party
     {
-        public byte On;              // 1 while the music plays.
+        public byte On;              // 1 while the disco ball's music plays, Rave.On while the rave does, see Rave.cs.
         public int Since;            // Ticks since the music began, so everybody hears the same beat.
         public ulong User;           // Who switched it last.
         public ulong Moves;          // One byte for each crew place: their last DanceMove in the low 3 bits, and a count above that.
@@ -48,8 +48,13 @@ namespace Minnow
         {
             int i=id==0?-1:Find(id);
             if(!JunkFree(i) || junkTick-partySwitch<Disco.Switch || !Disco.Offer(Junk,Crew[i],hull,true))return false;
-            Party=new Party{On=(byte)(1-Party.On),User=id,Moves=Party.Moves};partySwitch=junkTick;JunkChange++;
+            StartParty(Party.On==0?(byte)1:(byte)0,id);
             return true;
+        }
+        // on: the new Party.On. id: who did it.
+        void StartParty(byte on,ulong id)
+        {
+            Party=new Party{On=on,User=id,Moves=Party.Moves};partySwitch=junkTick;JunkChange++;
         }
         // Their own computer has judged the beat, since only it knows when they heard it. Nothing is won by it but applause.
         public bool Dance(ulong id,int move)
