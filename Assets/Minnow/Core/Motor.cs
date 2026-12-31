@@ -70,6 +70,7 @@ namespace Minnow
     public static class Motor
     {
         public const float Dt = .02f;
+        public const float ChutePull=3;           // How fast the sides of the Northbound's crab chute bring a falling person to its middle, m/s.
         // Where to look for room when rounding has put something just inside a fitting: up, to the sides, then the corners.
         public static readonly V[] Out={V.UnitY,V.UnitX,-V.UnitX,V.UnitZ,-V.UnitZ,new V(1,0,1),new V(1,0,-1),new V(-1,0,1),new V(-1,0,-1)};
         public const int ClimbTicks=88; // 1.76 seconds for both manual and ring-assisted boarding.
@@ -156,6 +157,8 @@ namespace Minnow
                 bool jump = input.Has(Buttons.Jump) && s.Braced==0 && s.Duck==0 && !Deck.Indoors(s.Pos);
                 // Measure only the accepted deck-space displacement, even on a blocked step.
                 V relative = (s.Pos-before)/Dt;
+                // Against the rim of the crab chute that is nothing, and they would hop on the spot. Within .9 m and toward it, they jump at a walk.
+                if (jump && Deck.Boat==Boat.Northbound && NorthboundHull.Chute(before+wish*.9f)) relative=wish*3.35f;
                 if (!jump && Deck.Supported(s.Pos))
                 {
                     s.Velocity=relative;
@@ -189,6 +192,14 @@ namespace Minnow
             V p = from;
             for (int i=0;i<steps;i++)
             {
+                if (NorthboundHull.Slide(ref p,step.Y,ChutePull*Dt/steps)) // Down the Northbound's crab chute.
+                {
+                    if (p!=NorthboundHull.Receiver) continue;
+                    bool thrown=s.Thrown!=0;
+                    s.Board(p);
+                    if (thrown) s.KnockDown();            // Whoever jumped lands on their feet.
+                    return;
+                }
                 MoveXZ(ref p,step,s.Height,cargo,rig);
                 float floor=Deck.Floor(p);
                 // On the wheelhouse steps a sideways step can put the feet a little below the next tread.
@@ -220,7 +231,7 @@ namespace Minnow
                 else p = next;
             }
             s.Pos = now.World(p);
-            if ((!Deck.Supported(p) || p.Y<-.12f) && !Deck.InHold(p) && s.Pos.Y <= sea.Height(s.Pos)-.32f)
+            if ((!Deck.Supported(p) || p.Y<-.12f) && !Deck.InHold(p) && !(Deck.Boat==Boat.Northbound && NorthboundHull.Chute(p)) && s.Pos.Y <= sea.Height(s.Pos)-.32f)
             {
                 s.Mode=Mode.Swim; s.Duck=s.Thrown=0; s.Pos=OutsideHull(s.Pos,now);
                 s.Velocity*=.45f;

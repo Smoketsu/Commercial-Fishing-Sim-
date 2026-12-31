@@ -52,6 +52,7 @@ namespace Minnow
         public static readonly V Sorting=At(1.25f,0,20.2f);     // Inboard side of the sorting table.
         public static readonly V Intake=At(2.07f,0,22.9f);       // Hatch that lowers a basket to the hold.
         public static readonly V Receiver=At(.9f,Low,24.15f);     // Under that hatch.
+        public static readonly V Rollers=At(1.95f,-1.79f,24.15f); // Bottom of the open chute under the hatch, in its middle.
         public static readonly V Valve=At(-.75f,Low,19.55f);    // Return pipe of the live wells.
         public static V Well(int i)=>At(i<2?-.9f:.9f,Low,i%2==0?16.91f:18.83f); // Aisle beside live well i, 0-3.
         // Inside ladders as pairs of standing points, bottom first.
@@ -94,7 +95,8 @@ namespace Minnow
             Slab("Winch controls",1.27f,1.81f,18.19f,18.43f,0,1.23f),
             Slab("Hauler mast",4.16f,4.36f,18.08f,18.28f,0,3.3f),
             Slab("Davit",4.1f,5.1f,18.5f,19.7f,0,3.3f),
-            Slab("Intake hatch",1.75f,3.8f,22,24.8f,0,1.2f),
+            Slab("Intake hatch",1.36f,3.8f,23.5f,24.8f,0,.98f),   // Its rim, and the basket stand beside it.
+            Slab("Intake panel",1.38f,2.52f,24.65f,24.77f,.98f,1.99f),
             Slab("Forecastle aft",-4.4f,4.4f,26.4f,30,-.3f,Fore),
             Slab("Forecastle middle",-3.4f,3.4f,30,32,-.3f,Fore),
             Slab("Forecastle stem",-1.8f,1.8f,32,33.4f,-.3f,Fore),
@@ -221,6 +223,19 @@ namespace Minnow
         public static bool Supported(V p)=>MathF.Abs(p.X)<=MathF.Min(p.Y<2?Side(p.Z):Width/2,HalfBeam(p.Z)-.3f) && p.Z>=-Mid && p.Z<=33.4f-Mid;
         // Half width of the main deck and what is under it, to the outside of the three forecastle blocks. The foredeck reaches farther out, over the sea.
         static float Side(float z)=>z<26.4f-Mid?Width/2:z<30-Mid?4.4f:z<32-Mid?3.4f:1.8f;
+        // Are the feet, p, in the open chute of the intake hatch, or over it and no higher than a jump? The opening is 1 m wide and 1.08 m long.
+        public static bool Chute(V p)=>MathF.Abs(p.X-Rollers.X)<.5f && MathF.Abs(p.Z-Rollers.Z)<.54f && p.Y>Rollers.Y && p.Y<1.4f;
+        const float rim=.98f;                        // Top of that opening. Above it somebody can still be on the way up.
+        // Moves someone who falls into the chute one step down it. Its sides bring them to its middle, and the rollers at the bottom set them on
+        // the floor of the sorting room, at Receiver. p: their feet. drop: this step's change of height. pull: the most they go sideways in it.
+        // Metres. False when they are not falling there.
+        public static bool Slide(ref V p,float drop,float pull)
+        {
+            if(Deck.Boat!=Boat.Northbound || !Chute(p) || drop>=0 && p.Y>=rim)return false;
+            p+=new V(Math.Clamp(Rollers.X-p.X,-pull,pull),drop,Math.Clamp(Rollers.Z-p.Z,-pull,pull));
+            if(p.Y<=Rollers.Y)p=Receiver;
+            return true;
+        }
         public static bool InHold(V p)=>p.Y<-.2f && MathF.Abs(p.X)<3.6f && p.Z>1-Mid && p.Z<31-Mid;
         public static bool Indoors(V p)=>InHold(p) || House(p) || Bow(p) && p.Y<1.9f;
         // Is an eye at p inside a closed room above the main deck: the house, her bridge or the forecastle?

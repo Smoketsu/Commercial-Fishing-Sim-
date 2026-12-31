@@ -101,6 +101,7 @@ namespace Minnow.Editor
             }
             Village();
             Mainland();
+            Prune();
             Begin("Municipal tank",Inlet.Tank+Y*(Grade(24,-8)-.56f));
             for(int i=0;i<6;i++)
             {

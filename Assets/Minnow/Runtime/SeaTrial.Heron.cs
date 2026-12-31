@@ -20,6 +20,7 @@ namespace Minnow
         bool handwheel;                     // E is held at the jammed chute's handwheel.
         float priorLevel;                 // Own feet height last frame, metres: above the deck in Mode.Deck, above the sea in the air or in port.
         Mode priorMode;                   // Own mode last frame. priorLevel only compares with the height now while the mode is the same.
+        bool priorChute;                  // They were falling down the Northbound's crab chute in the last frame.
         float blinkEnd;                   // Unscaled time in seconds when the ladder blink is over.
         int heardRevision=-1;             // Working deck revision already heard, on either big boat. -1: nothing yet, so the first frame is silent.
         int heardLost;                    // Spilled crate count already heard.
@@ -240,14 +241,17 @@ namespace Minnow
         {
             view.ShowDents(Blows);
             bool port=latest.DayClock<0,show=port && Quayside.OnShow(board); // In port, and the Heron is on display.
-            bool below=!exterior && (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && (Deck.InHold(self.Pos) ||
-                Deck.Boat==Boat.Northbound && NorthboundHull.Room(display.Hull.Local(eyes.transform.position.N())))); // A storm wave over her deck must not show in her rooms.
+            var fall=display.Hull.Local(self.Pos);               // Own feet on her deck, while in the air.
+            bool chute=Deck.Boat==Boat.Northbound && self.Mode==Mode.Air && NorthboundHull.Chute(fall);
+            bool below=!exterior && (chute && fall.Y<-.7f || (port?self.Mode==Mode.Ashore && Quayside.Below(self.Pos,display.Hull,show):self.Local && (Deck.InHold(self.Pos) ||
+                Deck.Boat==Boat.Northbound && NorthboundHull.Room(display.Hull.Local(eyes.transform.position.N()))))); // A storm wave over her deck must not show in her rooms.
             if(Deck.Boat!=Boat.BlueHeron)view.Display(show,idlePlant,below,ocean);
             if(!Deck.Big && !show)return;
             // Landing from a jump changes the height from sea to deck metres, over 1 m on both big boats, and is no ladder. The tallest ladder is 3.41 m.
-            if(self.Afoot && self.Mode==priorMode && Mathf.Abs(self.Pos.Y-priorLevel)>1 && Mathf.Abs(self.Pos.Y-priorLevel)<3.5f)
+            // The bottom of the chute sets them 1 m to the side and 1 m down at once, like a ladder.
+            if(self.Afoot && self.Mode==priorMode && Mathf.Abs(self.Pos.Y-priorLevel)>1 && Mathf.Abs(self.Pos.Y-priorLevel)<3.5f || priorChute && self.Local && Deck.InHold(self.Pos))
                 blinkEnd=Time.unscaledTime+.45f;
-            priorLevel=self.Pos.Y;priorMode=self.Mode;
+            priorLevel=self.Pos.Y;priorMode=self.Mode;priorChute=chute;
             if(!Deck.Big)return;
             self.Yaw=yaw;self.Pitch=pitch; // The camera turns every frame, the sailor only every tick.
             if(Deck.Boat==Boat.Northbound){ShowCrab(self,below);return;}
