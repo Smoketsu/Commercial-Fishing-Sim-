@@ -106,7 +106,7 @@ namespace Minnow
                 if(Grounds.Close(claimsByRail[n],true)!=1)return;
                 claimsByRail[n]=0;
             }
-            Fishing.Hold.Land(firstAir[n]==0 ? Fishing.Hold.Clock : firstAir[n]-1,Fishing.Sort(r),Fishing.Mark(r).Size);
+            Fishing.Hold.Land(firstAir[n]==0 ? Fishing.Hold.Clock : firstAir[n]-1,r.Sort,Fishing.Mark(r).Size);
             firstAir[n]=0;
             if(markedBy!=null && Fishing.Hold.Clock<=markUntil && source==markedSchool)
                 markedBy.Credit(Contribution.Mark);

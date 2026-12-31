@@ -14,8 +14,10 @@ namespace Minnow
         public V Point;
         public float Payout, Tension;
         public int Revision;
-        int hook; // The fish's number in the low 24 bits. Its size number plus one above them, or 0 for the usual size.
-        public int Fish { get=>hook&0xffffff; set=>hook=hook&~0xffffff|value; }
+        int hook; // The fish's number in the low 21 bits, then three bits for its sort. Its size number plus one above them, or 0 for the usual size.
+        public int Fish { get=>hook&0x1fffff; set=>hook=hook&~0x1fffff|value; }
+        /// <summary>What the fish is, see RodFish.Kind. The host sets it at the strike.</summary>
+        public int Sort { get=>hook>>21&7; set=>hook=hook&~0xe00000|value<<21; }
         /// <summary>Size number of a fish from charted water, see FishMark. Below 0 without one.</summary>
         public int Size { get=>(hook>>24)-1; set=>hook=hook&0xffffff|(value+1)<<24; }
         // Millimetres keep six live fish inside the existing snapshot budget.

@@ -62,7 +62,7 @@ static class AnglingBench
         for(int run=0;run<20;run++)
         {
             host.Reset();
-            while(host.Fishing.Sort(new Rod{Fish=run+1})!=0)host.Fishing.TripSeed++; // A mackerel, because these players do not pump.
+            while(RodFish.Sort(Region.Now.Id,host.Fishing.TripSeed,run+1,false,20)!=0 || RodFish.Sort(Region.Now.Id,host.Fishing.TripSeed,run+1,false,40)!=0)host.Fishing.TripSeed++; // A mackerel, because these players do not pump.
             for(int i=0;i<size;i++) host.Crew[i].Board(Deck.Casting(0));
             Advance(360);
             Request(0,FishAction.Take);Advance(500);

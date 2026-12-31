@@ -54,16 +54,16 @@ def main():
         skin.inputs["Roughness"].default_value = .4
         shape.materials.append(paint)
         body = bpy.data.objects.new(name, shape)
-        body.location = (1.06 * (i % columns), 0, -.44 * (i // columns) - .04)     # Fins on the back are higher than those below.
+        body.location = (1.06 * (i % columns), 0, -.48 * (i // columns) - .04)     # Fins on the back are higher than those below.
         if close:
             body.rotation_euler = (math.radians(12), 0, math.radians(-38))
         scene.collection.objects.link(body)
     lens = bpy.data.cameras.new("Lens")
     lens.type = "ORTHO"
-    wide, tall = 1.06 * columns, .44 * rows
+    wide, tall = 1.06 * columns, .48 * rows
     lens.ortho_scale = max(wide, tall)
     eye = bpy.data.objects.new("Lens", lens)
-    eye.location, eye.rotation_euler = (1.06 * (columns - 1) / 2, -4, -.44 * (rows - 1) / 2), (math.pi / 2, 0, 0)
+    eye.location, eye.rotation_euler = (1.06 * (columns - 1) / 2, -4, -.48 * (rows - 1) / 2), (math.pi / 2, 0, 0)
     scene.collection.objects.link(eye)
     scene.camera = eye
     world = scene.world = bpy.data.worlds.new("Sky")

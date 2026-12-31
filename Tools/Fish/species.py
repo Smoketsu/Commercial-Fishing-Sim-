@@ -54,8 +54,10 @@ def black_sea_bass(c):
 
 
 def redfish(c):
-    skin = c.shade((-1, "efb7a2"), (-.45, "ea8a6c"), (.1, "de5437"), (.6, "c43a24"), (.95, "8f2a1e"))
-    skin = mix(skin, rgb("7f2a22"), .42 * step(.1, .6, c.up) * c.blot(np.sin(c.x * 34 + 1) + .9 * c.cloud, .75, .8))
+    skin = c.shade((-1, "f3cdbd"), (-.45, "f0a48c"), (.1, "e8745a"), (.6, "d65640"), (.95, "b03e2e"))
+    for middle in (.40, .56, .71):                  # Three brown-black marks on the back.
+        saddle = np.hypot((c.x - middle + .02 * (1 - c.up)) / .045, (c.up - .95) / .72)
+        skin = mix(skin, rgb("4a231d"), .72 * step(1.15, .55, saddle + .12 * c.spot + .10 * c.cloud))
     skin = mix(skin, rgb("f6c4ae"), .22 * c.blot(c.small + c.spot * .5, 1.0, .6))
     dark = np.hypot((c.x - .285) / .022, (c.up - .33) / .16)
     skin = mix(skin, rgb("5c2320"), step(1.2, .5, dark + .1 * c.spot) * .6)
@@ -98,26 +100,19 @@ def wolffish(c):
     return skin, ("59616b", "525a64", "3c434c"), marks, "b0a070", "4d545d"
 
 
-def cuckoo_wrasse(c):
-    skin = c.shade((-1, "f5a23c"), (-.35, "f47b1f"), (.25, "ee6a1c"), (.8, "c4561f"))
-    blue = np.zeros_like(c.x)                       # The male's blue: his head, and streaks from it to the tail.
-    for level, start, end in ((.78, .16, .86), (.46, .16, .97), (.12, .15, .90), (-.24, .14, .42)):
-        wander = level + .06 * np.sin(c.x * 15 + level * 9) + .035 * c.cloud
-        wide = .115 * step(end + .05, end - .3, c.x) + .035
-        blue = np.maximum(blue, step(1.25, .6, np.abs(c.up - wander) / wide + .16 * c.spot) * step(end + .02, end - .03, c.x))
-    face = step(.31, .20, c.x + .035 * np.sin(c.up * 13) + .012 * c.spot) * step(-.72, -.45, c.up + .1 * c.cloud)
-    veins = .5 + .5 * np.sin(c.x * 74 + c.up * 13 + 1.4 * c.spot)
-    blue = np.maximum(blue, face * (1 - .55 * step(.62, .9, veins)))
-    paint = mix(np.broadcast_to(rgb("1f49b8"), skin.shape), rgb("2f8fe0"), .5 + .4 * c.spot)
-    skin = skin + (paint - skin) * (blue * .93)[..., None]
-    skin = finish(c, skin, 46, None, gill="152a5c", lips="6a3020")
+def shorthorn_sculpin(c):
+    skin = c.shade((-1, "d9693a"), (-.62, "d08a52"), (-.38, "9a8a5c"), (0, "5f6240"), (.5, "444a30"), (.95, "2c3122"))
+    skin = mix(skin, rgb("f4ecd8"), .85 * c.blot(c.spot + .4 * c.small, .9, .25) * step(-.40, -.62, c.up))        # Milky spots on the belly.
+    bars = np.sin(c.x * 21 - .8 + .8 * c.cloud) + .7 * c.spot + .3 * c.small
+    skin = mix(skin, rgb("191a12"), .82 * c.blot(bars, .35, .5) * step(-.45, -.05, c.up + .1 * c.spot))           # Dark blotches.
+    skin = mix(skin, rgb("9a9468"), .45 * c.blot(c.small + .5 * c.cloud, 1.2, .5) * step(-.3, .1, c.up))
+    near = np.hypot((c.x - .34) / .075, (c.up + .20) / .20)
+    skin = mix(skin, rgb("f1ecdd"), .9 * step(1.1, .7, near) * c.blot(c.spot + .4 * c.small, .45, .25))           # And above the side fin.
+    skin = finish(c, skin, 0, lambda x: .045 + .02 * (1 - x), "a39a6c", .0030, "15150e", "2a2018")
 
-    def marks(kind, a, t, shade, cloud, noise):     # Orange fins with a blue edge, and a blue patch in front.
-        rim = step(.72, .88, t)
-        if kind == "notch":
-            rim = np.maximum(rim, step(.30, .16, a + .05 * cloud) * step(.15, .35, t))
-        return mix(shade, rgb("2a5fd0"), rim * (.9 if kind != "side" else .3))
-    return skin, ("ee7a26", "f28a2c", "f0a03a"), marks, "d6562c", "2b58b8"
+    def marks(kind, a, t, shade, cloud, noise):     # Dark bands across the fins.
+        return mix(shade, rgb("1f1f14"), step(.0, .5, np.sin(t * (15 if kind != "belly" else 8) + .8 + 1.4 * cloud)) * .85)
+    return skin, ("8a8052", "948a58", "a2925a"), marks, "b87a32", "3c3f2a"
 
 
 def black_rockfish(c):
@@ -227,12 +222,12 @@ SPECIES = {
         [("long", .160, .930, .066, .020, True, 0), ("long", .430, .925, .044, .016, False, 0)],
         (.920, .038, .0, .030), (.215, -.50, .027, .135, 14, 34), (.165, -.96, .003, .010, 40, 10),
         (.058, .62, .0135), wolffish, 61, mouth=(.075, -.22), gill=.205, lip=.0),
-    "CuckooWrasse": Fish(
-        [(0, .010, .010, .007), (.03, .031, .029, .018), (.09, .066, .056, .034), (.18, .102, .085, .049), (.29, .122, .107, .056),
-         (.42, .122, .110, .055), (.56, .104, .094, .046), (.69, .077, .070, .032), (.79, .055, .052, .018), (.86, .051, .050, .010)],
-        [("long", .270, .800, .070, .026, True, 17), ("long", .545, .795, .064, .026, False, 0)],
-        (.845, .083, .0, .030), (.262, -.18, .014, .120, 10, 16), (.275, -.92, .009, .090, 28, 14),
-        (.112, .52, .0150), cuckoo_wrasse, 71, mouth=(.052, -.20), gill=.240),
+    "ShorthornSculpin": Fish(
+        [(0, .014, .018, .018), (.03, .046, .042, .054), (.09, .090, .064, .096), (.17, .120, .084, .120), (.27, .128, .102, .116),
+         (.37, .114, .102, .090), (.50, .087, .078, .058), (.65, .059, .051, .035), (.78, .038, .033, .019), (.85, .034, .031, .010)],
+        [("arch", .290, .470, .074, .020, True, 9), ("long", .490, .770, .082, .032, True, 0), ("long", .530, .770, .062, .034, False, 0)],
+        (.835, .076, .0, .045), (.295, -.42, .036, .205, 12, 44), (.265, -.90, .009, .120, 26, 16),
+        (.110, .74, .0200), shorthorn_sculpin, 71, mouth=(.120, -.24), gill=.285, bulge=.8),
     "BlackRockfish": Fish(
         [(0, .008, .014, .008), (.03, .034, .038, .022), (.09, .079, .070, .043), (.18, .126, .103, .060), (.30, .150, .125, .068),
          (.43, .140, .124, .064), (.57, .106, .099, .049), (.70, .068, .065, .031), (.79, .046, .045, .017), (.86, .043, .042, .010)],

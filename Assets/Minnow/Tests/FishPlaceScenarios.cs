@@ -140,7 +140,7 @@ namespace Minnow
                     Check(t.Ask(0,FishAction.Take) && t.Ask(0,FishAction.Cast),"cast");
                     for(int k=0;k<400 && t.w.Fishing.A.Phase==RodPhase.Waiting;k++)t.Wait(1);
                     Check(t.w.Fishing.A.Phase==RodPhase.Dip && t.Ask(0,FishAction.Strike),"bite in "+place+" "+t.w.Fishing.A.Phase);
-                    Check(t.w.Fishing.A.Pollock==(place==RegionId.IceStrait),"wrong fish hooked in "+place);
+                    Check(t.w.Fishing.A.Pollock==(place==RegionId.IceStrait) && t.w.Fishing.A.Sort==(t.w.Fishing.A.Pollock?1:0),"wrong fish hooked in "+place);
                 }
                 finally{Region.Use(RegionId.GullInlet);}
         }

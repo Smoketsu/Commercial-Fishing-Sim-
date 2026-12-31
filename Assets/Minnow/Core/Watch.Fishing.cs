@@ -145,6 +145,7 @@ namespace Minnow
                     r.Fish=++serial; r.Phase=RodPhase.Fighting;
                     if(Grounds!=null)r.Size=FishMark.Grown(FishMark.Roll(Fishing.TripSeed,r.Fish),Inlet.Range(r.Point,Harbor.Berth));
                     r.Pollock=Grounds!=null && sourceId[n]>0 && Grounds.Groups[sourceId[n]].Species==StockKind.Pollock;
+                    r.Sort=RodFish.Sort(Region.Now.Id,Fishing.TripSeed,r.Fish,r.Pollock,Soundings.Depth(r.Point));
                     r.DepthMm=(short)MathF.Round((r.LeaderLength+.145f)*1000);
                     r.Point.Y-=r.Depth;
                     r.Payout=V.Distance(hull.World(Deck.Socket(n)),r.Point);
