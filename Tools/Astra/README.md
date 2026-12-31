@@ -82,6 +82,15 @@ The mask map is 1024 wide at most. The large pieces and the sleeve, which is alw
 - `python Tools/Astra/far_bird.py <folder of the bird> <folder of the light copy> [step]` makes a bird's light copy for the distance: about 500 triangles, one 256 texture, same part names and pivots. `step` is the fineness of the skin in bird lengths; leave it out, or give `.0018` when a thin tail breaks off, as for LongTailedDuck. No Astra request.
 - `python Tools/Astra/signs.py draw <Name> <rooms.py> <out>`, then the same with `place` and the folder of the finished models, makes warning signs, labels and names as flat cards that lie on the walls. `heron_signs.py` and `heron_hull_signs.py` list the Blue Heron's. A model whose name ends in `Signs` gets a see-through material without a shadow. No Astra request. `northbound_hull_signs.py` also lists the paint on the Northbound's working deck (line, arrows, dashes). `northbound_strip_marks.py` took out the raised blocks that Astra had modelled for it.
 - `python Tools/Astra/northbound_foredeck_edge.py Assets/Minnow/Art/Astra` added the rail across the back edge of the Northbound's foredeck and the pale plating beside it. It has run. Run it again only on a new NorthboundForedeck from Astra.
+- `python Tools/Astra/northbound_clear_stairs.py Assets/Minnow/Art/Astra` cleared the Northbound's stairs and her hold ladder. Astra had copied what stood across them in the R6 model. `cuts` in `Walk.json` leaves most of that out of the R6 model, but does not reach these files. It has run, and stops by itself on files it already changed. Run it again only on a new NorthboundHouse, NorthboundEngine, NorthboundRails or NorthboundStairs from Astra, then `far_minnow.py` for the same four. Its variables:
+
+  | Name | Meaning |
+  | --- | --- |
+  | `SIDES` | Starboard place of the rails on each side of them, and which way is away from the stairs (1 starboard, -1 port) |
+  | `OUT`, `IN` | How far the guard round the opening moved out, .048 m, and the handrails moved in, .04 m, so that they no longer run through each other |
+  | `DECKS` | Heights of the main deck and the bridge, which both have such a guard |
+  | `TREAD` | Middle of the highest step the engine stair had. The three steps above it are copies |
+  | `HATCH` | Where the pipe, conduit and cable tray under the deck now start, 11.62 m forward of the transom. The hatch of the hold ladder ends at 11.41 |
 - `python Tools/Astra/test_astra.py` checks the build, textures, FBX direction and isolation without contacting OpenAI.
 
 ## Limits
