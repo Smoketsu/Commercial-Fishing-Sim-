@@ -58,7 +58,7 @@ Nothing is sent over the network. Every bird follows from the region, the trip's
 | `BirdLife.Roost(i, time, boat)`, `Flown` | BirdLife.cs | Where pelican `i` waits, and which pelicans are away on a raid, a bit each |
 | `BirdLife.Depth(p)` | BirdLife.cs | Metres of water at `p` in the trip's region, 0 on land |
 | `BirdLife.Feed(number, school, time, found)` | BirdLife.cs | Adds ten birds diving over a school. `number` must stay with the school |
-| `Sighting` | BirdLife.cs | One bird: `Id`, `Kind`, `Rare`, `Afloat` (sits on the water), `Perched` (sits on a pile or a roof), `Point`, `Heading`, `Bank`, `Wing`. `Id` stays the same all trip on every computer |
+| `Sighting` | BirdKinds.cs | One bird: `Id`, `Kind`, `Rare`, `Afloat` (sits on the water), `Perched` (sits on a pile or a roof), `Point`, `Heading`, `Bank`, `Wing`. `Id` stays the same all trip on every computer |
 | `BirdLife.Cell`, `High`, `Rarities`, `Shy` | BirdLife.cs | Width of the squares flocks are dealt out in, lowest height of circling birds, rare flocks in a trip, and how close a boat may come |
 | `BirdShape(type, sitting)` | BirdShape.cs | Triangles and colors of one kind, in flight or sitting |
 | `BirdShape.Soft(points)` | BirdShape.cs | One shading direction for each corner in `points`, so that a body looks round and sharp edges stay sharp |

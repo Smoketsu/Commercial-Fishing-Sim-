@@ -5,22 +5,6 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // One bird at one moment.
-    public readonly struct Sighting
-    {
-        public readonly int Id;         // The same bird has the same number all trip, on every computer.
-        public readonly BirdKind Kind;  // Which bird.
-        public readonly bool Rare;      // One of the trip's few rarities.
-        public readonly bool Afloat;    // Sits on the water. Point.Y is then measured from the surface of the sea.
-        public readonly V Point;        // Middle of the body, world metres.
-        public readonly V Heading;      // Where the bill points, one metre long.
-        public readonly float Bank;     // Lean to its right, radians.
-        public readonly float Wing;     // Wings above level, radians. Negative on the downstroke.
-        public readonly bool Perched;   // Sits on a pile or a roof, wings folded.
-        public Sighting(int id,BirdKind kind,bool rare,bool afloat,V point,V heading,float bank,float wing,bool perched=false)
-        {Perched=perched;Id=id;Kind=kind;Rare=rare;Afloat=afloat;Point=point;Heading=heading;Bank=bank;Wing=wing;}
-    }
-
     // All birds of one trip. Places follow only from the region, the trip's seed and the trip's time, so nothing is sent between players.
     // None of these birds dives or circles low: a flock doing that always marks fish, see Feed.
     public sealed class BirdLife
