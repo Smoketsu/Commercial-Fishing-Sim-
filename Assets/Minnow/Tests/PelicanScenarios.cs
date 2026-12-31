@@ -43,6 +43,9 @@ namespace Minnow
                 Check(deck.Any(d=>V.Distance(d,p)<.8f),$"{Deck.Boat}: nobody gets to {p}");
                 if(Deck.Boat==Boat.TinMinnow)foreach(RailKit kit in Enum.GetValues(typeof(RailKit)))Check(!Rigging.Blocked(kit,p,1.78f),$"{kit} stands at {p}");
                 Check(PelicanRaid.Landings.All(q=>q==p || V.Distance(p,q)>1),"two landing places in one");
+                if(Deck.Boat!=Boat.TinMinnow)continue;
+                V feet=p+V.Normalize(new V(0,0,-2.2f)-p)*.5f; // Where PelicanSmoke stands for a slap, deck metres.
+                Check(Deck.Supported(feet) && !Deck.Blocked(feet,1.8f,0) && !Rigging.Blocked(RailKit.None,feet,1.8f),$"no room beside {p}");
             }
         });
         // A raid with nobody slapping, one where each bird is slapped as it lands, and what a slap needs.
@@ -104,7 +107,7 @@ namespace Minnow
             }
             Check(landed && fastest*50<32,$"{Deck.Boat}: {fastest*50} m/s");
         });
-        // Rod fish in boxes, a net box on its pad and two net fish still in the tub, for the ring net and the gillnet. The pelicans take five, and the rest is sold.
+        // Rod fish in boxes, a net box on its pad and two net fish still in the tub, for the ring net and the gillnet. The pelicans take five, and the rest is sold. A real raid takes one of nine fish at most, so this tries the books and not a raid.
         static void PelicanMixed()
         {
             foreach(bool gill in new[]{false,true})
@@ -128,11 +131,14 @@ namespace Minnow
                 Ice(0,4);PackNet(w,seat,()=>Stow(false));Ice(4,2);
                 Check(p.Book.LoadCount==4 && w.Fishing.Hold.Netted && w.Fishing.Hold.Count==2 && p.Loot(w.Fishing)==9,"three of the box and six of the rods', not those in the tub: "+p.Loot(w.Fishing));
                 for(int n=0;n<5;n++)Check(p.Steal(ref w.Fishing,MarketFish.Mackerel)==(n<3?kind:MarketFish.Mackerel),"theft "+n);
+                Check(p.Book.LoadCount==1,"the books after the thefts");
                 Check(w.Fishing.Hold.Netted && w.Fishing.Hold.Net==kind && w.Fishing.Hold.Count==2 && w.Fishing.Hold.ReservedSlots==2,"the tub is as it was");
                 ReturnToBuyer(p);Stow(true);
+                Check(w.Fishing.Hold.Count==0 && !w.Fishing.Hold.Netted && (gill?rig.Tally(Berth.Iced):net.Count(Berth.Iced))==0,"the tub is empty");
                 Check(p.Book.LoadCount==3 && p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),w.Fishing),"sold "+p.Error);
                 var last=p.Book.Last;       // The receipt.
-                Check(last.Deposited==9 && last.Boxes.Sum()==6*CatchHold.Usual && last.RodLoss==0 && last.Cargo.Sum(c=>c.Count)==3,$"{last.Deposited} paid for");
+                Check(last.Deposited==9 && last.Boxes.Sum()==6*CatchHold.Usual && last.RodLoss==0 && last.Cargo.All(c=>c.Kind==kind) && last.Cargo.Select(c=>c.Count).OrderBy(n=>n).SequenceEqual(new[]{1,2}),$"{last.Deposited} paid for");
+                Check(last.Gross==(gill?270:263),"$"+last.Gross); // Six rod fish at $25, and three cod at $40 or herring at $37.50 with the odd half dollars rounded up.
             }
         }
         // What they take is missing from the sale and from both kinds of hold, and the books still open afterwards.

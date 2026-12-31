@@ -523,6 +523,7 @@ namespace Minnow
                 trial.PortRequest(1,Order(PortAction.Tie));
                 yield return new WaitForSecondsRealtime(1);
                 Assert.That(company.Book.Tied,Is.True);
+                Assert.That((haul.Tub,company.HoldCount),Is.EqualTo((2,4)),"the half box waits for the sale");
                 trial.PortRequest(1,Order(PortAction.Bell));
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
@@ -572,6 +573,8 @@ namespace Minnow
                 int clock=watch.Fishing.Hold.Clock; // Trip tick when they were caught and iced.
                 var plant=watch.Ship.Plant;
                 racks[1].Add(new FishLot{Id=1,School=1,Fish=15,Kind=StockKind.Herring,Air=clock,Ice=clock}); // 15 is fish 0 to 3.
+                int cents=0; // What the four bring while fresh. Each is paid by its size, and those are larger when the day's school starts far out: $134 to $136 in most trips.
+                for(int i=0;i<4;i++)cents+=FishMark.Pay(CommercialHold.Price(MarketFish.Herring),watch.Grounds.Groups[1].Size(i),0);
                 plant.Count[1]=1;plant.Shut[1]=true;plant.Gate[1]=0;
                 yield return new WaitForSecondsRealtime(.3f);
                 Assert.That(company.HoldCount,Is.EqualTo(4),"the crate is in the company's books");
@@ -585,7 +588,7 @@ namespace Minnow
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
                 Assert.That(trial.Ledger.Last.Deposited,Is.EqualTo(4));
-                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(134)); // Four fresh herring, each paid by its size. At the usual size they would bring $150.
+                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(Harbor.Price(cents,false)));
             }
             finally
             {
