@@ -55,6 +55,7 @@ namespace Minnow
             if(rod.Phase==RodPhase.Held)
             {
                 if(Job==TestJob.Catch)return cmd;               // Caught. Stand still with it.
+                if(!RodFish.Sells(fish.Kind(rod))){if(seq>=next)Ask(seq,FishAction.Deposit,mine,rod);return cmd;} // Over the side.
                 Walk(ref cmd,self,Chest);
                 if(!Fishery.AtIce(self.Pos,cargo) || seq<next)return cmd;
                 if(ice)Ask(seq,FishAction.Deposit,mine,rod);

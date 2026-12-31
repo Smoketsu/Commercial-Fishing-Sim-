@@ -47,7 +47,9 @@ namespace Minnow
 
         /// <summary>Usual length in centimetres from snout to tail, or 0 for a kind whose size does not vary.</summary>
         public static int Length(MarketFish kind)=>kind switch {
-            MarketFish.Mackerel=>36,MarketFish.Herring=>26,MarketFish.Pollock=>48,MarketFish.Salmon=>60,MarketFish.Cod=>72,MarketFish.Halibut=>110,MarketFish.Skipjack=>60,MarketFish.Scallop=>13,_=>0}; // A scallop across its shell.
+            MarketFish.Mackerel=>36,MarketFish.Herring=>26,MarketFish.Pollock=>48,MarketFish.Salmon=>60,MarketFish.Cod=>72,MarketFish.Halibut=>110,MarketFish.Skipjack=>60,MarketFish.Scallop=>13, // A scallop across its shell.
+            MarketFish.Haddock=>48,MarketFish.StripedBass=>55,MarketFish.BlackSeaBass=>35,MarketFish.Redfish=>35,MarketFish.Sculpin=>28,MarketFish.Wolffish=>48, // Those that sell are 48 at most, or four large ones don't fit the ice chest's tray.
+            MarketFish.CuckooWrasse=>28,MarketFish.BlackRockfish=>42,MarketFish.KelpGreenling=>38,MarketFish.AtkaMackerel=>40,MarketFish.Lingcod=>55,MarketFish.IrishLord=>34,_=>0};
         // Weight in grams of a fish of this size. usual: weight at the usual length. A fish twice as long is eight times as heavy.
         public static int Grams(int usual,int size){float s=ScaleOf(size);return (int)MathF.Round(usual*s*s*s);}
 

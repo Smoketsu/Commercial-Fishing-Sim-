@@ -38,12 +38,7 @@ namespace Minnow
             if(b.Trade.Strands(b,item))return "Finish this contract first";
             return "After the next payday";
         }
-        public static string Fish(MarketFish fish)=>fish==MarketFish.KingCrab?"King crab":fish==MarketFish.JonahCrab?"Jonah crab":fish.ToString();
-        /// <summary>
-        /// What a box of rod fish is called on the pay sheet. The books count the fish in a box and not their kinds, and Gull Inlet
-        /// has two. place: where the day was fished.
-        /// </summary>
-        public static string RodFish(RegionId place)=>place==RegionId.GullInlet?"fish":Fish(Region.Of(place).Rod).ToLowerInvariant();
+        public static string Fish(MarketFish fish)=>System.Text.RegularExpressions.Regex.Replace(fish.ToString(),"(?<=[a-z])[A-Z]",m=>" "+m.Value.ToLowerInvariant()); // KingCrab: King crab.
         public static string Weather(TripWeather sky)=>sky switch
         {
             TripWeather.Fair=>"Fair weather",TripWeather.Rough=>"A strong squall every day",TripWeather.Freezing=>"Freezing spray",_=>"Changing weather"

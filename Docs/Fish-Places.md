@@ -1,6 +1,6 @@
 # Fish places
 
-Every region holds the fish of the real place it is modelled on.
+Every region holds the fish of the real place it is modelled on. Beside the rod fish in this table, twelve more kinds come up on the rods, see [More fish](More-Fish.md).
 
 | Region | Modelled on | Fish for contracts | On the rods |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ A pollock dives instead of running across, and reeling alone hardly moves it. Ra
 
 The ring net of Tin Minnow leaves pollock alone. The Blue Heron's net catches them.
 
-A box of rod fish may hold both kinds. The books count the fish in a box and not their kinds, so the pay sheet says "fish" in Gull Inlet and names the kind everywhere else.
+A box of rod fish may hold both kinds. The books count the fish in a box and not their kinds, so the pay sheet says "fish".
 
 ## Salmon
 
@@ -77,9 +77,9 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `Banks.Kind(p)` | Grounds.cs | | Fish of a rod school at a place. Guests are not told it, so every screen works it out |
 | `best`, `near` | `Banks.Kind` | | The closest bank so far, and its distance in widths of that bank |
 | `RodFish` | ChartedWater.cs, IceStrait.cs | 24 | Fish in a rod school on a new day |
-| `Rod.Pollock` | FirstFish.cs | bit 128 of `signals` | The fish on this hook is a pollock |
-| `CatchHold.Packed`, `BoxBits` | FirstFish.cs | 18 bits, then 4 | Fish in each of six boxes, then one bit for each fish in the tub that is a pollock |
-| `CatchHold.Pollock(i)` | FirstFish.cs | | Reads that bit |
+| `Rod.Pollock` | FirstFish.cs | bit 128 of `signals` | The fish on this hook bit in a school of pollock |
+| `CatchHold.Packed`, `BoxBits` | FirstFish.cs | 18 bits, then 12 | Fish in each of six boxes, then three bits for what each fish in the tub is |
+| `CatchHold.Sort(i)` | FirstFish.cs | | Reads those bits, see [More fish](More-Fish.md) |
 | `PollockFight` | Grounds.cs | | One tick of its fight. `atlantic` picks the Atlantic fish, `demanding` turns on the pumping, `company` keeps the main game's forgiving line |
 | `done`, `touch` | Watch.Fishing.cs | | That tick was a pollock's, and the player's Light touch rank |
 | `MarketFish.JonahCrab` | CommercialHold.cs | 9 | New kind, saved by number |

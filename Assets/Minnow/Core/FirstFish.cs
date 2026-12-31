@@ -26,7 +26,7 @@ namespace Minnow
         public int Source { get=>((signals>>3)&3)-1; set=>signals=(byte)((signals&~24)|((value+1)<<3)); }
         public bool Forgiving { get=>(signals&32)!=0; set=>signals=(byte)(value ? signals|32:signals&~32); }
         public bool Wary { get=>(signals&64)!=0; set=>signals=(byte)(value ? signals|64:signals&~64); }
-        public bool Pollock { get=>(signals&128)!=0; set=>signals=(byte)(value ? signals|128:signals&~128); } // The fish on this hook. Otherwise a mackerel.
+        public bool Pollock { get=>(signals&128)!=0; set=>signals=(byte)(value ? signals|128:signals&~128); } // It bit in a school of pollock. Otherwise of mackerel. What it is itself: Fishery.Kind.
         public int WaitTicks(int rail)
         {
             int baseWait=Bait==0 ? 150:95;
@@ -63,7 +63,7 @@ namespace Minnow
     public struct CatchHold
     {
         public ulong Carrier;
-        // Packed: three bits for the fish in each latched box, 18 in all, and then one bit for each fish in the tub that is a pollock.
+        // Packed: three bits for the fish in each latched box, 18 in all, and then three bits for the sort of each fish in the tub.
         public int Revision,Clock,Packed,StoredCents,FrozenCents,FirstLanding;
         int a,b,c,d; // One fish in the tub each: the tick it left the water, and its size number from bit StampBits up. See Age and Mark.
         public int Escaped;
@@ -74,7 +74,7 @@ namespace Minnow
         public Pack Stage;
         public const int BoxBits=(1<<18)-1; // The part of Packed that counts boxed fish.
         public int InSlot(int i)=>(Packed>>(3*i))&7;
-        public bool Pollock(int i)=>(Packed>>(18+i)&1)!=0; // Fish i in the tub, 0 to 3, is a pollock.
+        public int Sort(int i)=>Packed>>(18+3*i)&7; // What fish i in the tub is, 0 to 3. See RodFish.Kind.
         public int Total
         {
             get {int n=Count;for(int i=0;i<Slots;i++) n+=InSlot(i);return n;}
@@ -111,17 +111,17 @@ namespace Minnow
         }
         public int CurrentCents=>Stage!=Pack.Filling ? FrozenCents :
             Price(0)+Price(1)+Price(2)+Price(3);
-        public void Land() => RecordLanding(Clock,false,FishMark.Usual);
-        // Capture an already exposed net fish. Rod landings still stamp the current clock. size: its size number, see FishMark.
-        public void Land(int exposure,bool pollock=false,int size=FishMark.Usual)
+        public void Land() => RecordLanding(Clock,0,FishMark.Usual);
+        // Capture an already exposed net fish. Rod landings still stamp the current clock. sort: what it is, see RodFish. size: its size number, see FishMark.
+        public void Land(int exposure,int sort=0,int size=FishMark.Usual)
         {
             if(!Room || exposure<0 || exposure>Clock) throw new ArgumentOutOfRangeException(nameof(exposure));
-            RecordLanding(exposure,pollock,size);
+            RecordLanding(exposure,sort,size);
         }
-        void RecordLanding(int exposure,bool pollock,int size)
+        void RecordLanding(int exposure,int sort,int size)
         {
             exposure|=size<<StampBits;
-            if(pollock) Packed|=1<<(18+Count);
+            Packed|=sort<<(18+3*Count);
             if(FirstLanding==0) FirstLanding=Math.Max(1,Clock);
             switch(Count) {case 0:a=exposure;break;case 1:b=exposure;break;case 2:c=exposure;break;case 3:d=exposure;break;}
             Count++; Revision++;

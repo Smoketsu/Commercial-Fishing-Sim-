@@ -39,6 +39,7 @@ namespace Minnow
         void GuideCard(float w)
         {
             if(!(NextTip() is TripStep step) || TipHidden)return;
+            if(MyRod==RodPhase.Held && !RodFish.Sells(latest.Fishing.Kind(latest.Fishing.At(latest.Fishing.Owned(Me)))))return; // The prompt says to throw it back.
             string tip=FirstTrip.Tip(step,latest.Pilot==Me,latest.Pilot!=0,MyRod,
                 latest.Fishing.Hold,latest.Ice!=0,LooseFish,board!=null && board.Tied,latest.Fishing.Hold.Carrier==Me);
             if(tip!=null)Tile(w-334,ColumnTop,316,32,tip,seaGlass,step==TripStep.Ice?DeckIcon.Ice:step==TripStep.Home || step==TripStep.Sell?DeckIcon.Home:DeckIcon.Fish,16);

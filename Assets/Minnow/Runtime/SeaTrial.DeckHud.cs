@@ -169,7 +169,7 @@ namespace Minnow
             if(pick)
             {
                 var r=latest.Fishing.At(n);var mark=latest.Fishing.Mark(r);
-                words=mark.Label(r.Pollock?MarketFish.Pollock:MarketFish.Mackerel);grade=mark.Grade;
+                words=mark.Label(latest.Fishing.Kind(r));grade=mark.Grade;
                 at=display.Hull.World(r.Point).U()+Vector3.up*.17f;
             }
             if(words!=null)PinWorld(at,words,grade==0?seaGlass:grade==1?honey:signalRed,pick);

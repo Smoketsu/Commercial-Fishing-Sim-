@@ -123,10 +123,10 @@ namespace Minnow
             var h=default(CatchHold);h.Clock=9;
             for(int box=0;box<6;box++)
             {
-                h.Land(0,true);h.Land(0);h.Land(0,true);h.Land(0,true);
-                Check(h.Pollock(0) && !h.Pollock(1) && h.Pollock(2) && h.Pollock(3) && h.Count==4,"mixed tub");
+                h.Land(0,1);h.Land(0);h.Land(0,7);h.Land(0,2);
+                Check(h.Sort(0)==1 && h.Sort(1)==0 && h.Sort(2)==7 && h.Sort(3)==2 && h.Count==4,"mixed tub");
                 h.FrozenCents=h.CurrentCents;h.Latch();
-                Check(h.InSlot(box)==4 && !Enumerable.Range(0,4).Any(h.Pollock) && h.BatchCents(box)==10000,"box "+box);
+                Check(h.InSlot(box)==4 && Enumerable.Range(0,4).All(k=>h.Sort(k)==0) && h.BatchCents(box)==10000,"box "+box);
             }
             Check(h.Total==24 && h.Packed==(h.Packed&CatchHold.BoxBits),"six boxes");
             // The host learns the kind from the school the hook was taken in.

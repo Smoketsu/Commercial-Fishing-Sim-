@@ -94,7 +94,7 @@ namespace Minnow
             if(n<0 || n>=6 || Rigging.Masked(Fitted,n) || Fishing.Hold.Carrier==id) return false;
             ref Rod r=ref Rail(n);
             if(r.Revision!=revision) return false;
-            if(r.Handling) return HandleCatch(ref r,n,s,action);
+            if(r.Handling) return HandleCatch(ref r,n,s,action,hull);
             if(!Fishery.Reach(s.Pos,n)) return false;
             if(action==FishAction.Take)
             {

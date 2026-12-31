@@ -68,7 +68,8 @@ namespace Minnow
             int mine=fish.Owned(Id);var rod=fish.At(mine); // The rod or fish it has, or -1.
             if(rod.Phase==RodPhase.Held)
             {
-                if(box.Room){Doing="Icing a fish";Deposit(ref cmd,mine,rod);}
+                if(!RodFish.Sells(fish.Kind(rod))){Doing="Throwing a fish back";if(Ready())w.FishRequest(Id,FishAction.Deposit,mine,rod.Revision,hull);}
+                else if(box.Room){Doing="Icing a fish";Deposit(ref cmd,mine,rod);}
                 else if(Ready())w.FishRequest(Id,FishAction.DropFish,mine,rod.Revision,hull);
                 return;
             }

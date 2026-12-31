@@ -309,7 +309,7 @@ namespace Minnow
                 if(n<0) return string.IsNullOrEmpty(fallback) && CanReceive(self) ? "Hold LMB   Catch":fallback;
                 if(Rigging.Masked(Rigged,n))return fallback;
                 var nearby=fish.At(n);
-                if(nearby.Phase==RodPhase.Escaped && nearby.Owner==0) return "Fish escaped    R  Take rod again";
+                if(nearby.Phase==RodPhase.Escaped && nearby.Owner==0) return "The fish is back in the sea    R  Take rod again";
                 if(nearby.Phase==RodPhase.Held) return "Crew carrying this catch to the chest";
                 if(nearby.Handling) return "Move closer to the loose fish";
                 if(nearby.Challenger==Me) return "Wait for the angler to let go";
@@ -333,6 +333,8 @@ namespace Minnow
             switch(r.Phase)
             {
                 case RodPhase.Held:
+                    var kind=fish.Kind(r);
+                    if(!RodFish.Sells(kind))return MenuWords.Fish(kind)+"  Nobody buys it     R  Throw it back";
                     if(!Fishery.AtIce(self.Pos,latest.Cargo))
                     {
                         if(self.Gloves==0 && FishGrip.Strength(r)>.15f)return windRail==n?"Release LMB  Throw · Fish thrashing":"Hold LMB  Throw · Fish thrashing";

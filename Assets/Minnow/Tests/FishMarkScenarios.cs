@@ -38,7 +38,7 @@ namespace Minnow
         static void FishTub()
         {
             var hold=new CatchHold{Clock=30000};
-            hold.Land(30000-24000,false,0);hold.Land(30000-12000,true,FishMark.Steps);hold.Land(29000,false,40);
+            hold.Land(30000-24000,0,0);hold.Land(30000-12000,1,FishMark.Steps);hold.Land(29000,0,40);
             void Same(string when)=>Check(Enumerable.Range(0,3).Select(i=>(hold.Mark(i).Size,hold.Mark(i).Fresh)).SequenceEqual(new[]{(0,0),(FishMark.Steps,50),(40,96)}) && hold.CurrentCents==1250+2000+2500,when);
             Same("in the tub");
             hold.Freeze();hold.Clock+=60000;Same("on ice");
