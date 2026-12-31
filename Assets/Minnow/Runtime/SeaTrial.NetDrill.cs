@@ -36,7 +36,7 @@ namespace Minnow
             cmd=netCrew.Deckhand(seq,self,LineSeat()-1,netNow.Drive,netNow.Load,AtNetControl,CanHook,s,latest.Fishing,latest.Cargo,latest.Ice!=0,
                 out var order,out var act,out var pack,out bool openIce);
             yaw=cmd.Yaw;pitch=cmd.Pitch;
-            if(order!=null)local.NetOrderRpc(order.Value,netNow.Revision,latest.Epoch,sequence);
+            if(order!=null)local.NetOrderRpc(order.Value,netNow.Revision,latest.Epoch,0);
             if(pack!=null)local.FishRpc(pack.Value,-1,latest.Fishing.Hold.Revision);
             if(openIce)local.UseRpc(ActionKey.OpenIce);
             else if(act!=HaulAct.None)local.HaulOrderRpc(act,latest.Epoch);

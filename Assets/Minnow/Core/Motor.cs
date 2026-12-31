@@ -15,11 +15,13 @@ namespace Minnow
         public byte Panel;
         // Running total of the time the player's screen took to draw the turns of Yaw and Pitch, milliseconds. Starts over at 65,536.
         // A total, so a command that is lost or skipped loses no time. Only SortTable uses it.
-        // Fills the two spare bytes at the end, so a command stays 32 bytes.
         public ushort Drawn;
+        // How often this player has pressed the left button since their game started. The winch tells one press from the next by it, also when the inputs
+        // between them were lost, see NetGear. 0 for a script, which sets Keys without a mouse.
+        public int Press;
         public bool Has(Buttons key) => (Keys & key)!=0;
         // Panel: 0 nothing, 1 monitor, 2 pot hook, Plate.First on a bolt, Weed.Hook on the intake hook's angle, Tuning.Panel tuning the engine.
-        public bool Valid => (Panel<Plate.First+Plate.Bolts || Panel>=Weed.Hook && Panel<=Weed.Hook+Weed.Steps || Panel==Tuning.Panel) && Seq>0 && MathF.Abs(X)<=1 && MathF.Abs(Z)<=1
+        public bool Valid => (Panel<Plate.First+Plate.Bolts || Panel>=Weed.Hook && Panel<=Weed.Hook+Weed.Steps || Panel==Tuning.Panel) && Seq>0 && Press>=0 && MathF.Abs(X)<=1 && MathF.Abs(Z)<=1
             && MathF.Abs(Yaw)<=360 && MathF.Abs(Pitch)<=90 && MathF.Abs(HandYaw)<=360 && MathF.Abs(Pitch+HandPitch)<=90;
     }
 

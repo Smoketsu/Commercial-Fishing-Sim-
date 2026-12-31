@@ -50,11 +50,11 @@ The winch brakes by itself when someone is in the water, the engine is overheate
 
 | Value in `NetGear` | Now | Meaning |
 | --- | --- | --- |
-| `hold` | `None`, `Haul`, `Any` | What the held button may start by itself. `None` after RMB, a reset or taking the winch: let go first. `Haul` once it has hauled, so that letting go of Shift before the button never pays the net back out. `Any` after the button was up, or after paying out |
-| `Ease` | right button | Sets `hold` to `None`, and so does the brake order, also while a swimmer, a power cut or missing packets already hold the winch |
-| `taken` | revision | When the present owner took the winch. A brake order counts from then on, however late it is, but not one from an earlier turn |
-| `input`, `press`, `braked` | input numbers | Every order carries its sender's newest input number, because inputs and orders arrive apart. `press`: when the button last went down. A brake order with an older number is ignored, as a newer press has replaced it. `braked`: the number of the last brake order. Inputs up to that number can't start the winch again |
-| `was` | true or false | The button was down in the last input |
+| `Command.Press`, `presses`, `by` | count | How often this player has pressed the left button since their game started. Every input and every winch order carries it, because they arrive apart and inputs can be lost. The host compares only these counts, never input numbers. Scripts and the hired deckhand press no mouse and send 0: their orders always count, and their held button only keeps a running winch going |
+| `press` | count | The newest press of the present owner that the host has heard of. A brake order or right button from an older press is ignored |
+| `spent` | count | This press and those before it start nothing any more. A brake by hand sets it, also while a swimmer, a power cut or missing packets already hold the winch, and so do taking the winch and a reset, for a press from before |
+| `hauled` | count | The newest press that has hauled. It never pays the net back out, so Shift can be let go before the button |
+| `taken` | revision | When the present owner took the winch. A brake order counts from then on, however late it is, but not one from an earlier turn. A new owner starts with all counts at 0, so a guest who joins again is no trouble |
 | `down` | | The button is held in the newest input. Input number 0 means that nothing came from that player for a tenth of a second, which is not letting go |
 | `Start` | | Starts the motor one way, for a press as well as for a held button |
 

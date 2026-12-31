@@ -79,11 +79,13 @@ namespace Minnow
         {
             var s=AtWinch(1);var rig=new NetGear();
             var pay=new Command{Seq=1,Keys=Buttons.Reel};var haul=new Command{Seq=1,Keys=Buttons.Reel|Buttons.Sprint};var up=new Command{Seq=1};
-            void Run(Command c,int ticks){while(ticks-->0)rig.Step(Level,sea,s,true,c);}
-            bool Order(NetOrder o)=>rig.Request(s,true,o,rig.Revision);
+            int press=1; // How often the button was pressed so far, see Command.Press.
+            void Run(Command c,int ticks){if(c.Seq>0)c.Press=press;while(ticks-->0)rig.Step(Level,sea,s,true,c);}
+            bool Order(NetOrder o)=>rig.Request(s,true,o,rig.Revision,press);
+            void Fresh(){Run(up,1);press++;}         // Lets go. The next input is a new press.
             Check(Order(NetOrder.Claim),"claim");
             Run(pay,20);Check(rig.Drive==NetDrive.Brake,"a button held since before the claim starts nothing");
-            Run(up,1);Run(pay,600);Check(rig.Drive==NetDrive.Paying && rig.Length>20,"held button pays out");
+            Fresh();Run(pay,600);Check(rig.Drive==NetDrive.Paying && rig.Length>20,"held button pays out");
             Run(haul,2);Check(rig.Drive==NetDrive.Recovering,"Shift added later hauls");
             Run(default,10);Check(rig.Drive==NetDrive.Brake,"no packets, no power");
             Run(haul,2);Check(rig.Drive==NetDrive.Recovering,"packets again");
@@ -94,46 +96,117 @@ namespace Minnow
             for(int i=0;i<300;i++)
             {
                 speed=i<150?6.25f:0;at+=new V(0,0,speed*Motor.Dt);
-                rig.Step(new Frame(at,Quaternion.Identity,new V(0,0,speed),V.Zero,at),sea,s,true,haul);
+                rig.Step(new Frame(at,Quaternion.Identity,new V(0,0,speed),V.Zero,at),sea,s,true,new Command{Seq=1,Press=press,Keys=haul.Keys});
                 slipped|=rig.Relief;
                 Check(rig.Drive==NetDrive.Recovering && (!rig.Relief || rig.Speed==0),"hauling through a surge");
             }
             Check(slipped && rig.Speed<-.3f,"moving again after the surge");
             Run(pay,20);Check(rig.Drive==NetDrive.Brake,"letting go of Shift first never pays out");
-            Run(up,1);Run(haul,5);Check(Order(NetOrder.Brake),"brake");
+            Fresh();Run(haul,5);Check(Order(NetOrder.Brake),"brake");
             Run(haul,20);Check(rig.Drive==NetDrive.Brake,"a brake by hand needs a fresh press");
-            Run(up,1);Run(haul,5);Check(rig.Drive==NetDrive.Recovering,"fresh press");
-            rig.Step(Level,sea,s,true,new Command{Seq=1,Keys=haul.Keys|Buttons.Ease});Run(haul,20);Check(rig.Drive==NetDrive.Brake,"right button brakes too");
+            Fresh();Run(haul,5);Check(rig.Drive==NetDrive.Recovering,"fresh press");
+            rig.Step(Level,sea,s,true,new Command{Seq=1,Press=press,Keys=haul.Keys|Buttons.Ease});Run(haul,20);Check(rig.Drive==NetDrive.Brake,"right button brakes too");
             // A brake by hand counts too while something else holds the winch: a swimmer or a power cut, or packets that stay away.
             foreach(bool lost in new[]{false,true})foreach(bool mouse in new[]{false,true}) // lost: packets. mouse: the brake comes with the held keys. Otherwise as an order.
             {
                 if(lost && mouse)continue; // Nothing arrives then.
-                Run(up,1);Run(haul,5);Check(rig.Drive==NetDrive.Recovering,"hauling");
+                Fresh();Run(haul,5);Check(rig.Drive==NetDrive.Recovering,"hauling");
                 rig.Lock(!lost);Run(lost?default:haul,10);Check(rig.Drive==NetDrive.Brake,"held up");
                 if(mouse)Run(new Command{Seq=1,Keys=haul.Keys|Buttons.Ease},3);else Check(Order(NetOrder.Brake),"the brake is heard");
                 rig.Lock(false);Run(haul,20);Check(rig.Drive==NetDrive.Brake,$"stays braked, lost {lost}, mouse {mouse}");
             }
             // A guest orders the haul and brakes before seeing that it began. A power cut comes in between, so the brake is two revisions late.
-            Run(up,1);int old=rig.Revision;          // old: what the guest saw last.
-            Check(rig.Request(s,true,NetOrder.Recover,old),"order");rig.Lock(true);Check(rig.Revision==old+2,"two steps on");
-            Check(rig.Request(s,true,NetOrder.Brake,old,1),"the late brake is heard");rig.Lock(false);Run(haul,20);Check(rig.Drive==NetDrive.Brake,"and stays on");
-            Check(Order(NetOrder.Release) && Order(NetOrder.Claim) && !rig.Request(s,true,NetOrder.Brake,old),"but not one from an earlier turn at the winch");
+            Fresh();int old=rig.Revision;          // old: what the guest saw last.
+            Check(rig.Request(s,true,NetOrder.Recover,old,press),"order");rig.Lock(true);Check(rig.Revision==old+2,"two steps on");
+            Check(rig.Request(s,true,NetOrder.Brake,old,press),"the late brake is heard");rig.Lock(false);Run(haul,20);Check(rig.Drive==NetDrive.Brake,"and stays on");
+            Check(Order(NetOrder.Release) && Order(NetOrder.Claim) && !rig.Request(s,true,NetOrder.Brake,old,press),"but not one from an earlier turn at the winch");
             // The order to haul can overtake the keys it belongs to. Letting go of Shift alone still never pays out.
-            Run(up,1);Check(Order(NetOrder.Recover),"order");Run(up,2);Run(haul,20);Check(rig.Drive==NetDrive.Recovering,"hauling after late keys");
+            Fresh();Check(Order(NetOrder.Recover),"order");press--;Run(up,2);press++;Run(haul,20);Check(rig.Drive==NetDrive.Recovering,"hauling after late keys");
             Run(pay,20);Check(rig.Drive==NetDrive.Brake,"late keys never pay out");
-            // Inputs and orders reach the host apart, so each order carries the guest's newest input number.
-            void Send(Command c,int n,int ticks=2){c.Seq=n;Run(c,ticks);} // n: number of this input.
-            bool Late(int revision,int n)=>rig.Request(s,true,NetOrder.Brake,revision,n);
-            // The guest lets go and presses again. Both inputs overtake the brake order, which must not end the new press.
-            Send(up,100);Send(haul,101,20);old=rig.Revision;Send(up,103);Send(haul,104);Check(rig.Drive==NetDrive.Recovering,"the new press hauls");
-            Check(!Late(old,102),"the old brake is too late");Send(haul,105,20);Check(rig.Drive==NetDrive.Recovering,"and hauls on");
-            // The other way round: the brake order overtakes the inputs before it, with a button that was up and went down again.
-            Send(up,120);Send(haul,121);Check(rig.Drive==NetDrive.Recovering && Late(rig.Revision,125),"the brake comes first");
-            Send(up,122);Send(haul,123,20);Check(rig.Drive==NetDrive.Brake,"inputs from before the brake start nothing");
-            Send(up,125,1);Send(haul,126);Check(rig.Drive==NetDrive.Recovering,"the next press does");
             // Raising the hands for a pass uses the same button, so it can't take the winch away.
             var w=new Watch();int slot=w.Join(1);w.FitNet(true);w.Crew[slot]=AtWinch(1);
             Check(w.NetRequest(1,NetOrder.Claim,0) && !w.HandRequest(1,HandAction.Raise,1,w.Crew[slot].Revision,0,0,0,Level) && w.Crew[slot].Hands==HandPose.Idle,"hands stay on the winch");
+        }
+        // A guest at the winch. Inputs go through the host's InputWindow, each packet with the two before it, and orders come on their own.
+        sealed class WinchGuest
+        {
+            public readonly NetGear Rig=new NetGear();
+            readonly InputWindow window=new InputWindow();
+            readonly Sailor self=AtWinch(1);
+            Command a,b;                 // The two inputs before the newest.
+            int seq;
+            public int Press;            // The guest's own count, see Command.Press.
+            public const Buttons Left=Buttons.Reel|Buttons.Sprint; // Shift and the left button: haul.
+            // One tick of the guest for each of ticks. lost: the packet doesn't arrive. The host plays its own tick unless late, when the packet still lies there.
+            public void Tick(Buttons keys,int ticks=1,bool lost=false,bool late=false)
+            {
+                while(ticks-->0)
+                {
+                    var c=new Command{Seq=++seq,Keys=keys,Press=Press};
+                    if(!lost){if(a.Seq>0)window.Push(a);if(b.Seq>0)window.Push(b);window.Push(c);}
+                    a=b;b=c;
+                    if(!late)Rig.Step(Level,sea,self,true,window.Take());
+                }
+            }
+            // by: the count when the guest gave the order. seen: the revision they saw then.
+            public bool Order(NetOrder order,int seen,int by)=>Rig.Request(self,true,order,seen,by);
+            public bool Order(NetOrder order)=>Order(order,Rig.Revision,Press);
+            public static WinchGuest Hauling() // With 30 m of net out, after 20 ticks of hauling.
+            {
+                var g=new WinchGuest();g.Tick(0,5);
+                Check(g.Order(NetOrder.Claim),"claim");g.Press++;Check(g.Order(NetOrder.Pay),"pay");g.Tick(Buttons.Reel,700);
+                g.Order(NetOrder.Brake);g.Tick(0,10);g.Press++;Check(g.Order(NetOrder.Recover),"haul");g.Tick(Left,20);
+                Check(g.Rig.Drive==NetDrive.Recovering && g.Rig.Length>20,"hauling");return g;
+            }
+        }
+        // Inputs get lost, and an order can come before or after them. A brake still ends its own press and no other.
+        static void NetLostPresses()
+        {
+            const Buttons left=WinchGuest.Left,both=left|Buttons.Ease;
+            foreach(bool first in new[]{true,false})     // first: the brake order comes before the inputs that follow it. Otherwise after them.
+            {
+                // Let go and pressed again. No input with the button up arrives, or the guest was too quick for one.
+                foreach(bool quick in new[]{false,true})
+                {
+                    var g=WinchGuest.Hauling();int seen=g.Rig.Revision,by=g.Press;
+                    if(first)Check(g.Order(NetOrder.Brake,seen,by),"brake");
+                    if(!quick)g.Tick(0,2,true);
+                    g.Press++;if(!quick)g.Tick(left,3,true);
+                    g.Tick(left,10);
+                    if(!first)Check(!g.Order(NetOrder.Brake,seen,by),"too late");
+                    g.Tick(left,20);Check(g.Rig.Drive==NetDrive.Recovering,$"the new press hauls, first {first}, quick {quick}");
+                }
+                // Pressed, braked with the right button and kept the left one down. Neither the start of the press nor the right button arrives.
+                foreach(bool quick in new[]{false,true})foreach(bool cut in new[]{false,true}) // cut: the power fails meanwhile.
+                {
+                    var g=WinchGuest.Hauling();g.Order(NetOrder.Brake);g.Tick(0,10);
+                    int seen=g.Rig.Revision;g.Press++;Check(g.Order(NetOrder.Recover),"haul");
+                    if(!quick)g.Tick(left,2,true);
+                    if(first)Check(g.Order(NetOrder.Brake,seen,g.Press),"brake");
+                    g.Rig.Lock(cut);
+                    if(!quick){g.Tick(both,2,true);g.Tick(left,2,true);}
+                    g.Tick(left,10);
+                    if(!first)Check(g.Order(NetOrder.Brake,seen,g.Press),"brake after them");
+                    g.Rig.Lock(false);g.Tick(left,20);Check(g.Rig.Drive==NetDrive.Brake,$"stays braked, first {first}, quick {quick}, cut {cut}");
+                    g.Tick(0,3);g.Press++;g.Tick(left,3);Check(g.Rig.Drive==NetDrive.Recovering,"until the next press");
+                }
+            }
+            // Both buttons arrive, but the order stays away. Then the right one is let go.
+            var one=WinchGuest.Hauling();one.Tick(both,3);one.Tick(left,20);Check(one.Rig.Drive==NetDrive.Brake,"the right button brakes by itself");
+            // Pressed and let go in one frame.
+            one.Tick(0,3);one.Press++;one.Order(NetOrder.Brake);one.Tick(0,10);Check(one.Rig.Drive==NetDrive.Brake,"nothing starts");
+            // A right button from before the press comes after the order to haul.
+            one.Tick(Buttons.Ease,1,false,true);one.Press++;Check(one.Order(NetOrder.Recover),"haul");one.Tick(left,20);
+            Check(one.Rig.Drive==NetDrive.Recovering,"an old right button doesn't end a new press");
+            // The order to take the winch comes before inputs from earlier, in which the button went down. After an emergency stop too.
+            foreach(bool stop in new[]{false,true})
+            {
+                var g=WinchGuest.Hauling();Check(g.Order(stop?NetOrder.Stop:NetOrder.Release),"leaves the winch");g.Tick(0,10);
+                g.Tick(0,1,false,true);g.Press++;g.Tick(left,2,false,true);
+                Check(g.Order(stop?NetOrder.ResetStop:NetOrder.Claim),"takes it");
+                g.Tick(left,30);Check(g.Rig.Drive==NetDrive.Brake,$"a press from before starts nothing, stop {stop}");
+                g.Tick(0,3);g.Press++;g.Tick(left,10);Check(g.Rig.Drive==NetDrive.Recovering,"the next one does");
+            }
         }
         public static void NetBreakaway()
         {

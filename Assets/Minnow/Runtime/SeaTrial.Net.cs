@@ -95,11 +95,11 @@ namespace Minnow
             netLast=netNow=default;netPractice=false;
             sim.FitNet(false);
         }
-        // input: the sender's newest input number, see NetGear.Request.
-        public void HandleNet(ulong id,NetOrder order,int revision,int seenEpoch,int input=0)
+        // by: how often the sender has pressed the left button, see NetGear.Request.
+        public void HandleNet(ulong id,NetOrder order,int revision,int seenEpoch,int by=0)
         {
             if(!NetAboard || !net.IsServer || !Sailing || returnClock.Active || seenEpoch!=epoch)return;
-            sim.NetRequest(id,order,revision,input);
+            sim.NetRequest(id,order,revision,by);
         }
         void ShareNet()
         {
@@ -143,13 +143,13 @@ namespace Minnow
         {
             if(!NetAboard || netNow.Tick==0 || netNow.Epoch!=latest.Epoch || !Application.isFocused || !k.xKey.wasPressedThisFrame ||
                netNow.Drive==NetDrive.Stopped || netNow.Drive==NetDrive.Cut || !NetGear.Reach(self,false))return false;
-            local.NetOrderRpc(NetOrder.Stop,netNow.Revision,latest.Epoch,sequence);
+            local.NetOrderRpc(NetOrder.Stop,netNow.Revision,latest.Epoch,presses);
             return true;
         }
         bool NetInput(Sailor self,Keyboard k,Mouse mouse)
         {
             if(!NetAboard || netNow.Tick==0 || netNow.Epoch!=latest.Epoch || !Application.isFocused)return false;
-            void Send(NetOrder order)=>local.NetOrderRpc(order,netNow.Revision,latest.Epoch,sequence);
+            void Send(NetOrder order)=>local.NetOrderRpc(order,netNow.Revision,latest.Epoch,presses);
             bool near=NetGear.Reach(self,false);
             bool aimed=near && NetGear.Reach(self,true);
             if(near && k.xKey.wasPressedThisFrame && netNow.Drive==NetDrive.Stopped) // NetStop has stopped a running one.

@@ -73,6 +73,7 @@ namespace Minnow
             if(UpdateNetTrial())return;
 #endif
             var k=Keyboard.current;var mouse=Mouse.current;
+            if(mouse!=null && mouse.leftButton.wasPressedThisFrame)presses++; // Before any order of this frame, which carries it.
             if (k==null || local==null || !local.IsSpawned) return;
             if(ScreenState!=PortView.Sailing || menu || latest.RecoveryClock.Active || !Application.isFocused)
                 CancelPass();
@@ -181,6 +182,7 @@ namespace Minnow
             if (k.f10Key.wasPressedThisFrame) Practice(false);
             if (k.f11Key.wasPressedThisFrame) Practice(true);
         }
+        int presses;   // How often the left button was pressed since the game started, see Command.Press.
         double turned; // Running total of the frames that read the mouse, seconds. Commands carry it in milliseconds, starting over at 65,536.
         Command ReadCommand(int seq)
         {
@@ -199,7 +201,7 @@ namespace Minnow
             if(testCrew!=null)return TestInput(seq);
 #endif
             var aim=TableAim(); // Correction for their hand on a sorting table, degrees.
-            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch,Drawn=(ushort)(long)(turned*1000)};
+            var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch,Drawn=(ushort)(long)(turned*1000),Press=presses};
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if(netScript){DriveNetTrial(ref cmd);return cmd;}
 #endif
