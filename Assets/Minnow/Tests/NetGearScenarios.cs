@@ -113,6 +113,11 @@ namespace Minnow
                 if(mouse)Run(new Command{Seq=1,Keys=haul.Keys|Buttons.Ease},3);else Check(Order(NetOrder.Brake),"the brake is heard");
                 rig.Lock(false);Run(haul,20);Check(rig.Drive==NetDrive.Brake,$"stays braked, lost {lost}, mouse {mouse}");
             }
+            // A guest orders the haul and brakes before seeing that it began. A power cut comes in between, so the brake is two revisions late.
+            Run(up,1);int old=rig.Revision;          // old: what the guest saw last.
+            Check(rig.Request(s,true,NetOrder.Recover,old),"order");rig.Lock(true);Check(rig.Revision==old+2,"two steps on");
+            Check(rig.Request(s,true,NetOrder.Brake,old),"the late brake is heard");rig.Lock(false);Run(haul,20);Check(rig.Drive==NetDrive.Brake,"and stays on");
+            Check(Order(NetOrder.Release) && Order(NetOrder.Claim) && !rig.Request(s,true,NetOrder.Brake,old),"but not one from an earlier turn at the winch");
             // The order to haul can overtake the keys it belongs to. Letting go of Shift alone still never pays out.
             Run(up,1);Check(Order(NetOrder.Recover),"order");Run(up,2);Run(haul,20);Check(rig.Drive==NetDrive.Recovering,"hauling after late keys");
             Run(pay,20);Check(rig.Drive==NetDrive.Brake,"late keys never pay out");

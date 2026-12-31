@@ -358,6 +358,18 @@ namespace Minnow
             Check(b.Kit.Request(1,HaulAct.Ice),"the player fills it");b.Until(()=>b.Kit.All.Count==0,6000,"all of it is boxed");
             Check(b.Kit.Boxes==3 && b.Kit.Herring==5 && b.Kit.Big==4,$"{b.Kit.Boxes} boxes");
         }
+        // The player hauls the net with herring for the open box in it, and mackerel lie on deck. The deckhand says who has the winch and stays away from it.
+        static void SoloNetYourWinch()
+        {
+            var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Pull=true;b.Until(()=>b.Kit.Phase==HaulPhase.Gathering,6000,"the ring is shut");b.Pull=false;b.Step();b.Order(NetOrder.Release);
+            var fish=(System.Collections.Generic.List<NetHaul.Fish>)b.Kit.All;
+            for(int i=0;i<fish.Count;i++){fish[i].Kind=i<4?NetHaul.Large:MarketFish.Herring;if(i<4)fish[i].At=Berth.Deck;fish[i].Spot=NetHaul.Floor;fish[i].Air=b.W.Fishing.Hold.Clock;}
+            b.Stand(1,ChestFeet);fish[4].At=Berth.Held;fish[4].Seat=1;Check(b.Kit.Request(2,HaulAct.Ice),"one herring in the tub");
+            b.Hire();b.Stand(1,ChestFeet);b.Stand(0,NetDrill.Feet);Check(b.W.NetRequest(1,NetOrder.Claim,b.Rig.Revision),"the player has the winch");
+            V at=b.W.Crew[1].Pos;
+            for(int i=0;i<500;i++){b.Step();Check(b.Rig.Owner==1 && b.Hand.Doing=="You have the winch",b.Hand.Doing);}
+            Check(V.Distance(b.W.Crew[1].Pos,at)<.5f && b.W.Fishing.NetTub==1 && !b.Kit.Packing,"stays there, and the box stays open");
+        }
         // Five boxes are used and a rod fish lies on deck, so it holds the last pad. The deckhand keeps the net's fish until the rod fish is gone.
         static void SoloNetWaits()
         {

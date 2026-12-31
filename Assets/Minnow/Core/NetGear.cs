@@ -100,9 +100,11 @@ namespace Minnow
             ClearApproach();Count=clock=0;Length=Keep=0;Locked=false;Reaction=V.Zero;Relief=false;
             Set(NetDrive.Brake,0);
         }
+        int taken; // Revision at which the present owner took the winch.
         void Set(NetDrive drive,ulong owner)
         {
-            Drive=drive;Owner=owner;Revision++;Speed=0;wait=0;
+            Revision++;if(owner!=Owner)taken=Revision;
+            Drive=drive;Owner=owner;Speed=0;wait=0;
         }
         // Starts the motor for whoever has the winch. False when the net cannot go that way now.
         bool Start(NetOrder order)
@@ -128,8 +130,9 @@ namespace Minnow
             // Reliable edges share one ordered channel. A very short click can be
             // released before the client receives the new running revision.
             // It also counts while a swimmer, a power cut or missing packets already brake the winch, so that it doesn't go on by itself afterwards.
+            // Such a stop can come between the order to haul and this one, so any revision counts from when they took the winch.
             if(order==NetOrder.Brake && s.Id==Owner && (Moving || Drive==NetDrive.Brake) &&
-               (revision==Revision || revision==Revision-1))
+               revision>=taken && revision<=Revision)
             {if(Moving)Set(NetDrive.Brake,Owner);hold=Hold.None;return true;}
             if(order==NetOrder.Release && s.Id==Owner &&
                (revision==Revision || (Moving && revision==Revision-1)))

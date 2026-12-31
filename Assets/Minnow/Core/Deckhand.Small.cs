@@ -196,9 +196,11 @@ namespace Minnow
             }
             if(unsettled && Net.Held(slot)>0 && Net.Room(Net.HeldKind(slot))==0)Doing="Waiting for the rod fish"; // Only the kind in its arms has no box.
             if(rig.Owner!=0 && rig.Owner!=Id && Net.Count(Berth.Well)+Net.Count(Berth.Deck)+Net.Held(slot)==0 && w.Fishing.Hold.Carrier!=Id && (Net.Tub==0 || Net.Tub<4 && !Net.Packing)){Doing="You have the winch";return;}
-            cmd=netCrew.Deckhand(seq,Self,slot,rig.Drive,rig.Load,rig.Owner==Id,rig.MarkerReady,HaulState.From(Net,seq,0),w.Fishing,w.Cargo,w.IceOpen,
+            var next=netCrew.Deckhand(seq,Self,slot,rig.Drive,rig.Load,rig.Owner==Id,rig.MarkerReady,HaulState.From(Net,seq,0),w.Fishing,w.Cargo,w.IceOpen,
                 out var order,out var act,out var pack,out bool ice);
             if(netCrew.Waits)Doing="Waiting for your fish";
+            if(netCrew.AtWinch && !netCrew.Waits && !netCrew.Done && rig.Owner!=0 && rig.Owner!=Id){Doing="You have the winch";return;} // The other kind of fish stays where it is until those for the box are in.
+            cmd=next;
             if(order!=null)w.NetRequest(Id,order.Value,rig.Revision);
             if(act!=HaulAct.None && !(unsettled && act is HaulAct.Open or HaulAct.Toss))Net.Request(Id,act);
             if(pack!=null)w.FishRequest(Id,pack.Value,-1,w.Fishing.Hold.Revision,hull);
@@ -220,7 +222,8 @@ namespace Minnow
             // surplus: the pen is full of the other kind, which has no box left. Those go over the side to make room.
             // shortcut: with a box left for the other kind, a full pen closes the box in the chest, because fish can't be put down anywhere else. Lay them on deck, as at the ring net, if that costs too much.
             bool surplus=Gill.PenFull && Gill.Tub>0 && Gill.Room(box.Net==MarketFish.Cod?MarketFish.Pollock:MarketFish.Cod)==0;
-            bool mate=Gill.Goes(Berth.Held),more=mate || Gill.Goes(Berth.Well) || (Gill.Goes(Berth.Scoop) || hauls && Gill.Goes(Berth.Pocket)) && (!Gill.PenFull || surplus);
+            bool comes=hauls || onLine && Gill.Stage==GillStage.Fishing; // comes: the net comes in, or will once the marker is hooked again.
+            bool mate=Gill.Goes(Berth.Held),more=mate || Gill.Goes(Berth.Well) || (Gill.Goes(Berth.Scoop) || comes && Gill.Goes(Berth.Pocket)) && (!Gill.PenFull || surplus);
             if(onLine && !hauls && held+stuck+well==0 && Gill.Stage==GillStage.Aboard)onLine=false; // The net is home and every fish is in the tub or boxed. It packs the last box without an order.
             if(box.Carrier==Id){Latch(ref cmd);return true;}
             // A net box is packed when it is full, begun, or no more fish are coming. AtChest may have to open the lid for it.

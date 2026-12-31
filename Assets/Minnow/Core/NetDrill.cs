@@ -81,6 +81,7 @@ namespace Minnow
         bool set;   // The ring has been closed in this set.
         public bool Fresh=>!set;            // No ring has been closed yet.
         public bool Waits {get;private set;} // Only fish in a crewmate's arms are missing in the box in the chest. It leaves the net alone until they are in.
+        public bool AtWinch {get;private set;} // Its next job is at the winch.
         public int Pause=25; // Ticks between two actions, about the pace of a careful player.
         int wait;   // Ticks before the next action.
         (int,MarketFish)? shut; // The box it closes part-full, see CatchHold.Box: the fish it carried did not go in, and nothing more was coming for it.
@@ -110,6 +111,7 @@ namespace Minnow
             else if(s.OnDeck.Count>0 && (!more || spot>=0)){look=s.OnDeck[Math.Max(0,spot)].Spot;stand=look+V.UnitX*.5f;}
             else if((more?s.Well(box.Net):s.InWell)>0 || s.Scoop>0 || scoops){stand=Well;look=NetHaul.Well;}
             else {winch=true;stand=NetDrill.Feet;look=NetGear.Lever;Done=set && s.Phase==HaulPhase.Ready && s.Tub==0;}
+            AtWinch=winch;
             Waits=winch && more && s.Phase==HaulPhase.Ready; // With the ring still out it brings that home first.
             V step=stand-self.Pos;step.Y=0; // Way still to walk.
             if(step.Length()>.12f)
