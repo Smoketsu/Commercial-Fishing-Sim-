@@ -198,6 +198,7 @@ namespace Minnow
             if(rig.Owner!=0 && rig.Owner!=Id && Net.Count(Berth.Well)+Net.Count(Berth.Deck)+Net.Held(slot)==0 && w.Fishing.Hold.Carrier!=Id && (Net.Tub==0 || Net.Tub<4 && !Net.Packing)){Doing="You have the winch";return;}
             cmd=netCrew.Deckhand(seq,Self,slot,rig.Drive,rig.Load,rig.Owner==Id,rig.MarkerReady,HaulState.From(Net,seq,0),w.Fishing,w.Cargo,w.IceOpen,
                 out var order,out var act,out var pack,out bool ice);
+            if(netCrew.Waits)Doing="Waiting for your fish";
             if(order!=null)w.NetRequest(Id,order.Value,rig.Revision);
             if(act!=HaulAct.None && !(unsettled && act is HaulAct.Open or HaulAct.Toss))Net.Request(Id,act);
             if(pack!=null)w.FishRequest(Id,pack.Value,-1,w.Fishing.Hold.Revision,hull);

@@ -80,6 +80,7 @@ namespace Minnow
         public bool Done {get;private set;} // The set is over: net home and every fish iced.
         bool set;   // The ring has been closed in this set.
         public bool Fresh=>!set;            // No ring has been closed yet.
+        public bool Waits {get;private set;} // Only fish in a crewmate's arms are missing in the box in the chest. It leaves the net alone until they are in.
         public int Pause=25; // Ticks between two actions, about the pace of a careful player.
         int wait;   // Ticks before the next action.
         bool shut;  // The fish it carried did not go with those in the tub, so that box is packed as it is.
@@ -93,6 +94,7 @@ namespace Minnow
         {
             order=null;act=HaulAct.None;pack=null;openIce=false;
             var cmd=new Command{Seq=seq,Yaw=self.Yaw,Pitch=self.Pitch};
+            Waits=false;
             if(wait>0)wait--;
             if(self.Mode!=Mode.Deck || s==null || Done)return cmd;
             set|=s.Phase>=HaulPhase.Pursing;
@@ -108,6 +110,7 @@ namespace Minnow
             else if(s.OnDeck.Count>0 && (!more || spot>=0)){look=s.OnDeck[Math.Max(0,spot)].Spot;stand=look+V.UnitX*.5f;}
             else if(s.InWell>0 || s.Scoop>0 || s.Phase==HaulPhase.Pocket && s.Pocket>0){stand=Well;look=NetHaul.Well;}
             else {winch=true;stand=NetDrill.Feet;look=NetGear.Lever;Done=set && s.Phase==HaulPhase.Ready && s.Tub==0;}
+            Waits=more && !brings && !packs && !carry && spot<0 && s.Scoop+s.Pocket+s.Well(box.Net)==0 && (!winch || s.Phase==HaulPhase.Ready); // With the ring still out it brings that home first.
             V step=stand-self.Pos;step.Y=0; // Way still to walk.
             if(step.Length()>.12f)
             {
@@ -117,12 +120,13 @@ namespace Minnow
             cmd.Yaw=Soundings.Bearing(d);
             cmd.Pitch=Math.Clamp(-MathF.Atan2(d.Y,MathF.Sqrt(d.X*d.X+d.Z*d.Z))*180/MathF.PI,-83,83);
             // Holding the lever over. Shift hauls once the ring is closed.
-            if(winch && mine && !ready)cmd.Keys=s.Phase>=HaulPhase.Pursing?Buttons.Reel|Buttons.Sprint:Buttons.Reel;
+            if(winch && mine && !ready && !Waits)cmd.Keys=s.Phase>=HaulPhase.Pursing?Buttons.Reel|Buttons.Sprint:Buttons.Reel;
             // Act on the view already sent, as the host checks the same direction.
             if(Done || wait>0 || MathF.Abs(Danger.Delta(cmd.Yaw,self.Yaw))>3 || MathF.Abs(cmd.Pitch-self.Pitch)>3)return cmd;
             if(winch)
             {
-                if(!mine)order=drive==NetDrive.Stopped?NetOrder.ResetStop:NetOrder.Claim;
+                if(Waits)order=mine?NetOrder.Release:null; // Not another set while the box is open.
+                else if(!mine)order=drive==NetDrive.Stopped?NetOrder.ResetStop:NetOrder.Claim;
                 else if(ready && s.Phase==HaulPhase.Setting)order=NetOrder.Hook;
                 else if(drive==NetDrive.Brake && load<3200 && s.Powered && !s.Overboard)order=s.Phase>=HaulPhase.Pursing?NetOrder.Recover:NetOrder.Pay;
                 if(order!=null)wait=Pause;
