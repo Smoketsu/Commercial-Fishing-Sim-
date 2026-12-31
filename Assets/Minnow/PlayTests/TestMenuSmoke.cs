@@ -489,21 +489,41 @@ namespace Minnow
                 Place(Harbor.Berth+System.Numerics.Vector3.UnitX*100);
                 yield return new WaitForSecondsRealtime(.5f);
 
-                // Six iced herring, put straight on the ice because working a real set takes minutes.
+                // Six herring of the usual size, put straight into the hands because working a real set takes minutes. An armful is four.
                 var haul=(NetHaul)Field("haul").GetValue(trial);
                 var fish=(List<NetHaul.Fish>)haul.All;
-                int clock=watch.Fishing.Hold.Clock; // Trip tick when they were caught and iced.
-                for(int i=0;i<6;i++)
-                    fish.Add(new NetHaul.Fish{Group=1,Sample=i,Offset=i,Lot=1,Kind=MarketFish.Herring,At=Berth.Iced,Air=clock,Ice=clock});
+                void Stand(System.Numerics.Vector3 at){var s=watch.Crew[0];s.Board(at);watch.Crew[0]=s;} // Puts the player at a place on deck, metres.
+                void Ice(int first,int count) // Puts this many herring from the hands into the tub in the ice chest. first: number of the first one.
+                {
+                    for(int i=first;i<first+count;i++)
+                        fish.Add(new NetHaul.Fish{Group=1,Sample=i,Offset=i,Lot=1,Size=FishMark.Usual,Kind=MarketFish.Herring,At=Berth.Held,Seat=0,Air=watch.Fishing.Hold.Clock});
+                    Stand(new System.Numerics.Vector3(-.8f,0,-.35f));watch.IceOpen=true; // Beside the ice chest.
+                    trial.HandleHaul(1,HaulAct.Ice,trial.Latest.Epoch);
+                    Assert.That(haul.Tub,Is.EqualTo(count),"herring in the tub");
+                }
+                void Pack(FishAction act)
+                {
+                    int revision=watch.Fishing.Hold.Revision; // Goes up with every step that the host accepts.
+                    trial.HandleFish(1,act,-1,revision);
+                    Assert.That(watch.Fishing.Hold.Revision,Is.GreaterThan(revision),act.ToString());
+                }
+                Ice(0,4);
                 yield return new WaitForSecondsRealtime(.3f);
-                Assert.That(haul.Boxes,Is.EqualTo(1),"a full box closes by itself");
+                Assert.That(haul.Boxes,Is.EqualTo(0),"a full box waits for the crew");
+                Pack(FishAction.Ice);Pack(FishAction.Seal);Pack(FishAction.Carry);
+                Stand(Deck.Pad(watch.Fishing.Hold.Pad));
+                Pack(FishAction.Stow);
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(haul.Boxes,Is.EqualTo(1),"the box stands on its pad");
                 Assert.That(company.HoldCount,Is.EqualTo(4),"and is in the company's books");
+                Ice(4,2); // Stay in the tub. The sale takes them as they are.
 
                 Place(Harbor.Berth);
                 yield return new WaitForSecondsRealtime(4);
                 trial.PortRequest(1,Order(PortAction.Tie));
                 yield return new WaitForSecondsRealtime(1);
                 Assert.That(company.Book.Tied,Is.True);
+                Assert.That((haul.Tub,company.HoldCount),Is.EqualTo((2,4)),"the half box waits for the sale");
                 trial.PortRequest(1,Order(PortAction.Bell));
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
@@ -553,6 +573,8 @@ namespace Minnow
                 int clock=watch.Fishing.Hold.Clock; // Trip tick when they were caught and iced.
                 var plant=watch.Ship.Plant;
                 racks[1].Add(new FishLot{Id=1,School=1,Fish=15,Kind=StockKind.Herring,Air=clock,Ice=clock}); // 15 is fish 0 to 3.
+                int cents=0; // What the four bring while fresh. Each is paid by its size, and those are larger when the day's school starts far out: $134 to $136 in most trips.
+                for(int i=0;i<4;i++)cents+=FishMark.Pay(CommercialHold.Price(MarketFish.Herring),watch.Grounds.Groups[1].Size(i),0);
                 plant.Count[1]=1;plant.Shut[1]=true;plant.Gate[1]=0;
                 yield return new WaitForSecondsRealtime(.3f);
                 Assert.That(company.HoldCount,Is.EqualTo(4),"the crate is in the company's books");
@@ -566,7 +588,7 @@ namespace Minnow
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
                 Assert.That(trial.Ledger.Last.Deposited,Is.EqualTo(4));
-                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(150)); // Four fresh herring at $37.50.
+                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(Harbor.Price(cents,false)));
             }
             finally
             {
