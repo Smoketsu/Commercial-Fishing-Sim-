@@ -135,13 +135,13 @@ namespace Minnow
             int seq;
             public int Press=1;          // The guest's own count, see Command.Press.
             readonly WinchMouse mouse=new WinchMouse(); // For Hand. It counts for itself.
-            bool left,right;                            // The buttons in the last frame.
+            bool left,right;             // The buttons in the last frame of Hand.
             // One frame of the real mouse, then ticks as in Tick. again: the left button was let go and pressed again within the frame.
             // Returns the order that it gives, for the host to hear sooner or later.
             public (NetOrder? Order,int By) Hand(bool left,bool shift,bool right=false,int ticks=1,bool lost=false,bool again=false)
             {
-                mouse.Frame(left && (!this.left || again),left,shift);
-                var order=mouse.Order(this.left && (!left || again),right && !this.right,right,Rig.Drive,out int by);
+                mouse.Frame(left && (!this.left || again),this.left && (!left || again),left,right && !this.right,right,shift);
+                var order=mouse.Order(Rig.Drive,out int by);
                 this.left=left;this.right=right;Press=mouse.Presses;
                 Tick(mouse.Keys((left?Buttons.Reel:0)|(shift?Buttons.Sprint:0)|(right?Buttons.Ease:0)),ticks,lost);
                 return (order,by);
@@ -241,13 +241,27 @@ namespace Minnow
             }
             var m=Haul();Check(m.Hand(true,true,false,1,false,true)==(NetOrder.Brake,3),"let go and pressed in one frame: the brake ends the old press");
             Check(m.Hand(true,true,true)==(NetOrder.Brake,4),"right click");Check(m.Hand(true,true,true).Order==null,"once");
-            m=Haul();m.Hand(true,false,false,20,false,true);Check(m.Rig.Drive==NetDrive.Paying,"a new press without Shift pays out, however quick");
+            m=Haul();m.Hand(true,false,false,0);m.Hand(true,false,false,20,false,true);Check(m.Rig.Drive==NetDrive.Paying,"a new press without Shift pays out, however quick");
+            // Two buttons change within one frame, so nobody knows which came first. The winch stays still.
+            m=Haul();m.Order(NetOrder.Brake);m.Hand(false,true);Check(m.Hand(true,false).Order==null,"Shift let go, button pressed");
+            m.Hand(true,false,false,20);Check(m.Rig.Drive==NetDrive.Brake,"no pay");
+            m.Hand(false,false,true);var under=m.Hand(true,false);Check(under.Order==NetOrder.Brake,"right button let go, left one pressed");
+            m.Hand(true,false,false,20);Check(m.Rig.Drive==NetDrive.Brake,"still braked");
+            m.Hand(false,false);m.Hand(true,false,false,20);Check(m.Rig.Drive==NetDrive.Paying,"the next press pays out");
+            // An order that comes after inputs of a newer press is too late.
+            m=Haul();m.Order(NetOrder.Brake);m.Hand(false,true,false,3);m.Hand(true,true,false,0);m.Hand(false,true,false,0);m.Hand(true,true,false,0);m.Hand(false,true,false,3);
+            Check(!m.Order(NetOrder.Recover,m.Rig.Revision,m.Press-1) && m.Rig.Drive==NetDrive.Brake,"an old order to haul");
+            // The left button goes down under the right one, which is let go before the next input. The inputs overtake the brake order.
+            m=Haul();var old=m.Hand(false,true,true);Check(m.Order(NetOrder.Brake,m.Rig.Revision,old.By),"right button");
+            int then=m.Rig.Revision;var fresh=m.Hand(true,true,true,0);Check(fresh==(NetOrder.Brake,old.By+1),"it brakes too");
+            for(int i=0;i<10;i++){m.Hand(true,true);Check(m.Rig.Drive==NetDrive.Brake && m.Rig.Speed==0,"nothing moves before the order");}
+            Check(m.Order(NetOrder.Brake,then,fresh.By),"the order");
             foreach(bool cut in new[]{false,true})foreach(bool first in new[]{true,false}) // cut: the power fails before the press. first: the brake order arrives before the inputs after it.
             {
-                // Hauls again, but no input with Shift down arrives. Then Shift is let go before the button.
+                // Hauls again, but no input with Shift down arrives. Then Shift is let go before the button. Each packet repeats two inputs, so two more get lost.
                 var g=Haul();int seen=g.Rig.Revision;
                 var brake=g.Hand(false,true,false,2,true);if(first)Check(g.Order(brake.Order.Value,seen,brake.By),"brake");
-                g.Rig.Lock(cut);g.Hand(true,true,false,3,true);
+                g.Rig.Lock(cut);g.Hand(true,true,false,3,true);g.Hand(true,false,false,2,true);
                 void Still(string what,bool shift=false){for(int i=0;i<20;i++){g.Hand(true,shift);Check(g.Rig.Drive!=NetDrive.Paying && g.Rig.Speed<=0,$"{what}, cut {cut}, first {first}");}}
                 Still("no Shift, no pay");g.Rig.Lock(false);Still("nor with power");
                 if(!first)g.Order(brake.Order.Value,seen,brake.By);
@@ -256,11 +270,11 @@ namespace Minnow
                 // The left button goes down while the right one already is, and no input with both arrives.
                 g=Haul();seen=g.Rig.Revision;
                 var one=g.Hand(false,true,true,2,true);var two=g.Hand(true,true,true,2,true);Check(two==(NetOrder.Brake,one.By+1),"it brakes too");
-                g.Rig.Lock(cut);
-                if(!first)g.Hand(true,true,false,10);
+                g.Rig.Lock(cut);g.Hand(true,true,false,2,true);
+                void Rest(int ticks){while(ticks-->0){g.Hand(true,true);Check(g.Rig.Drive==NetDrive.Brake && g.Rig.Speed==0,$"letting go of the right button starts nothing, cut {cut}, first {first}");}}
+                if(!first)Rest(10);
                 g.Order(one.Order.Value,seen,one.By);Check(g.Order(two.Order.Value,seen,two.By),"brake");
-                g.Hand(true,true,false,5);g.Rig.Lock(false);
-                for(int i=0;i<20;i++){g.Hand(true,true);Check(g.Rig.Drive==NetDrive.Brake && g.Rig.Speed==0,$"letting go of the right button starts nothing, cut {cut}, first {first}");}
+                Rest(5);g.Rig.Lock(false);Rest(20);
                 g.Hand(false,true,false,3);g.Hand(true,true,false,3);Check(g.Rig.Drive==NetDrive.Recovering,"the next press does");
             }
         }

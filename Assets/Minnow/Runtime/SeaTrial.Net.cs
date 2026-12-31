@@ -81,6 +81,16 @@ namespace Minnow
         // The net is on the port rail, in practice or because the company fitted it.
         bool NetAboard=>Rigged==RailKit.Net;
         bool AtNetControl=>NetAboard && netNow.Owner==Me && netNow.Epoch==latest.Epoch;
+        int askedNet=-1; // Revision on this player's screen when they last ordered to take the winch.
+        // The order has gone out and no answer is on the screen yet. The host may obey this player's keys already.
+        bool AskedNet
+        {
+            get
+            {
+                if(!NetAboard || netNow.Owner!=0 || netNow.Revision!=askedNet || netNow.Epoch!=latest.Epoch)return false;
+                var self=latest.Get(Me);return NetGear.Reach(self,false) && NetHandsFree(self);
+            }
+        }
         public NetImage LatestNet=>netNow;
         public void HostNetTrial()
         {
@@ -180,7 +190,7 @@ namespace Minnow
                 }
                 if(mouse!=null)
                 {
-                    var order=winch.Order(mouse.leftButton.wasReleasedThisFrame,mouse.rightButton.wasPressedThisFrame,mouse.rightButton.isPressed,netNow.Drive,out int by);
+                    var order=winch.Order(netNow.Drive,out int by);
                     if(order!=null)local.NetOrderRpc(order.Value,netNow.Revision,latest.Epoch,by);
                 }
                 return true;
@@ -190,7 +200,7 @@ namespace Minnow
             {
                 EndGrip();CancelPass();
                 if(CanHook)Send(NetOrder.Hook);
-                else if(netNow.Owner==0)Send(netNow.Drive==NetDrive.Stopped ? NetOrder.ResetStop : NetOrder.Claim);
+                else if(netNow.Owner==0){askedNet=netNow.Revision;Send(netNow.Drive==NetDrive.Stopped ? NetOrder.ResetStop : NetOrder.Claim);}
                 return true;
             }
             return false;

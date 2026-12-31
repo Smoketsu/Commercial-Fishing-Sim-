@@ -10,32 +10,36 @@ namespace Minnow
     public sealed class WinchMouse
     {
         public int Presses {get;private set;}=1; // One more than the presses of the left button since the game started, see Command.Press. 0 would mean a script.
-        bool pressed,held; // The left button went down in this frame, and is down at its end.
-        bool shift;        // Shift is down.
-        bool hauls;        // Shift was down at some time during the present press. Such a press never pays the net out, so Shift can be let go first.
+        bool pressed,released,held; // The left button went down in this frame, was let go in it, and is down at its end. All three can be true on a slow frame.
+        bool braked;                // The right button is down, or was in the last frame, or was clicked in this one.
+        bool clicked,right,shift;   // The right button went down in this frame. It is down. Shift is down.
+        bool spent;                 // This press met the right button. It runs nothing any more, even when its inputs arrive before the brake order.
+        bool hauls;                 // This press met Shift. It never pays the net out, so Shift can be let go first.
         // Every frame, wherever the player is, before Order.
-        public void Frame(bool pressed,bool held,bool shift)
+        // Which of two buttons changed first within a frame is unknown. It then takes the choice that leaves the winch still.
+        public void Frame(bool pressed,bool released,bool held,bool clicked,bool right,bool shift)
         {
             if(pressed)Presses++;
-            hauls=held && (shift || hauls && !pressed);
-            this.pressed=pressed;this.held=held;this.shift=shift;
+            braked=clicked || right || this.right;
+            spent=held && (braked || spent && !pressed);
+            hauls=held && (shift || this.shift || hauls && !pressed);
+            this.pressed=pressed;this.released=released;this.held=held;this.clicked=clicked;this.right=right;this.shift=shift;
         }
-        // The keys to send while this player has the winch.
-        public Buttons Keys(Buttons keys)=>hauls && (keys&Buttons.Sprint)==0 ? keys&~Buttons.Reel : keys;
+        // The keys to send while this player has the winch, or may have it already. The left button only counts once Frame has seen it go down.
+        public Buttons Keys(Buttons keys)=>held && !spent && (!hauls || (keys&Buttons.Sprint)!=0) ? keys : keys&~Buttons.Reel;
         // The order this frame gives while this player has the winch, or null. by: the press it belongs to.
-        // released: the left button was let go in this frame. It can be down again. clicked, right: the right button went down in this frame, and is down.
         // drive: what the winch does on this player's screen.
-        public NetOrder? Order(bool released,bool clicked,bool right,NetDrive drive,out int by)
+        public NetOrder? Order(NetDrive drive,out int by)
         {
             by=Presses;
-            if(clicked || right && pressed)return NetOrder.Brake; // A press that begins under the right button is spent too.
+            if(clicked || braked && pressed)return NetOrder.Brake;
             if(released)
             {
                 if(held)by--; // It ends the press before the new one.
                 return NetOrder.Brake;
             }
-            if(pressed && drive==NetDrive.Brake)return shift ? NetOrder.Recover : NetOrder.Pay;
-            return null;
+            if(!pressed || drive!=NetDrive.Brake || hauls && !shift)return null;
+            return shift ? NetOrder.Recover : NetOrder.Pay;
         }
     }
 
@@ -189,7 +193,7 @@ namespace Minnow
                 gap=-1;Pinned=true;ReturnTicks=0;Piled=false;Set(NetDrive.Brake,Owner);return true;
             }
             if(order==NetOrder.Claim && Owner==0){Set(NetDrive.Brake,s.Id);spent=press=by;return true;}
-            return s.Id==Owner && (by==0 || by>spent) && Start(order,by);
+            return s.Id==Owner && (by==0 || by>spent && by>=press) && Start(order,by);
         }
 
         static V Limit(V v,float limit)

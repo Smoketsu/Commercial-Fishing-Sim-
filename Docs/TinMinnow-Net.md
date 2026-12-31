@@ -62,9 +62,14 @@ The winch brakes by itself when someone is in the water, the engine is overheate
 | Value in `WinchMouse` | Meaning |
 | --- | --- |
 | `pressed`, `held`, `released` | The left button went down in this frame, is down at its end, or was let go in it. All three can be true on a slow frame. The brake order then belongs to the press before the new one |
-| `clicked`, `right` | The right button went down in this frame, or is down. A left press that begins while it is down brakes too, so letting go of the right button starts nothing |
-| `shift`, `hauls` | Shift is down, or was at some time during this press. While `hauls` is on and Shift is up, `Keys` leaves the left button out of what is sent. So Shift can be let go first and the net never pays back out |
+| `clicked`, `right`, `braked` | The right button went down in this frame, is down, or was down in this frame or the last one |
+| `spent` | The present press met the right button. It gives a brake order, and `Keys` leaves the left button out of what is sent until the next press. So nothing starts when the right button is let go, or when the inputs arrive before the order |
+| `shift`, `hauls` | Shift is down, or was at some time during this press. While `hauls` is on and Shift is up, `Keys` leaves the left button out. So Shift can be let go first and the net never pays back out |
 | `drive` | What the winch does on this player's screen |
+
+The mouse is read once a frame. When two buttons change within one frame, the game can't tell which came first and leaves the winch still, so the player presses again. Only a tap of Shift shorter than a frame can still be missed.
+
+`AskedNet` and `askedNet` in `SeaTrial.Net.cs`: the same rules hold from the moment this player asks for the winch, because the host can obey them before their screen shows the winch as theirs. `askedNet` is the revision on their screen when they asked. It ends when the revision changes, or when they leave the lever or fill their hands.
 
 ## Tips on screen
 
