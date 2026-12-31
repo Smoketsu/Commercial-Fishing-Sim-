@@ -36,7 +36,7 @@ In port she lies at the quay with her stern at the gangway. The crew boards thro
 
 **G** puts a basket down. If nobody stands at one of the two pot stations, the person at the other works both, so one player can do it all.
 
-The intake hatch is also a way down. Jump at it from the deck, from up to 1.5 m away, and you drop through its chute and land on your feet in the sorting room. It works at sea and in port. The ladder is the way back up.
+The intake hatch is also a way down. Jump at it from the deck, from up to 1.5 m away, and you drop through its chute and land on your feet in the sorting room. It works at sea, also when the deck drops away on a wave, and in port. Somebody thrown in at sea lands lying down. In port nobody lies down after a throw, on the quay or here, so there they land on their feet too. The ladder is the way back up.
 
 What can go wrong:
 
@@ -128,7 +128,7 @@ The names a change is most likely to need:
 | `BoatFor(company, choice)` | The boat that sails next. `choice` is the captain's pick at the desk |
 | `NorthboundHull.Rollers` | The bottom of the open chute, 1.79 m below the main deck, in its middle |
 | `NorthboundHull.Receiver` | The floor beside it, where somebody who came down the chute ends up |
-| `NorthboundHull.Chute(p)` | Whether feet at `p` are in the chute, or over it and no higher than a jump |
+| `NorthboundHull.Chute(p)` | Whether feet at `p` are in the chute, or at most 1.7 m above the deck over it. A jump goes 1.3 m up, and higher on a wave |
 | `NorthboundHull.Slide(ref p, drop, pull)` | Takes a falling person one step down the chute. `p` is their feet, `drop` the step's change of height and `pull` the most they move sideways in it, all in metres |
 | `priorChute` | The player was falling down the chute in the last frame, so the screen blinks once when they land, as on the ladders |
 | `HasNorthbound` | Her model was generated with this scene |
@@ -179,6 +179,6 @@ The shape of a dent has its own values, listed in [Tools/HullDamage](../Tools/Hu
 
 `dotnet run -c Release --project Tools/Checks -- only Northbound`
 
-`NorthboundCrew` there works one pot from the launcher to a live well with two scripted players, one of them seeing late packets. `NorthboundChute` jumps, runs and falls into the chute from the deck, at sea and in port, and checks that nobody gets in without a jump.
+`NorthboundCrew` there works one pot from the launcher to a live well with two scripted players, one of them seeing late packets. `NorthboundChute` jumps into the chute from three sides, lying still, in waves and in port, throws people in, and checks that nobody gets in without a jump.
 
 For Unity, build the Windows development player and run `python Tools/HeronTrip/pair.py --boat northbound --exe Build/SeaTrial/Minnow.exe`. Two windows do the same trip over the network, then the script compares them and saves pictures in `Build/HeronTrip`. It places the boat on the ground and presses no keys, so the keyboard still needs a person. In Play Mode, `TestMenuSmoke.NorthboundSailsAndSellsInTestCompany` checks the change of boat at the dock, how she floats, and the sale of a basket.

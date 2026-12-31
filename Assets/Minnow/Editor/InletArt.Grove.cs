@@ -96,7 +96,7 @@ namespace Minnow.Editor
                 return x>0 && z>0?Sqrt(x*x+z*z):Max(x,z);
             }
             const float eaves=.6f;                // How far a roof stands out, both sides together, metres.
-            float near=Math.Min(Gap(Inlet.Tank,0,6.9f,6.9f),Math.Min(Gap(Inlet.Light+P(-2,0,5.35f),0,7+eaves,5.3f+eaves), // The light's store,
+            float near=Math.Min(Gap(Inlet.Tank,0,6.92f,6.92f),Math.Min(Gap(Inlet.Light+P(-2,0,5.35f),0,7+eaves,5.3f+eaves), // The light's store,
                 Gap(Bank+P(-47,0,5.1f),0,4.05f,4.05f)));                                                                  // and the chapel's tower.
             foreach(var house in Parts[homes].Models)near=Math.Min(near,Gap(Bank+house.At,house.Yaw,9*house.Size.X+eaves,8*house.Size.Z+eaves,2));
             return near;

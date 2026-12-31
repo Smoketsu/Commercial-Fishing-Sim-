@@ -224,7 +224,8 @@ namespace Minnow
         // Half width of the main deck and what is under it, to the outside of the three forecastle blocks. The foredeck reaches farther out, over the sea.
         static float Side(float z)=>z<26.4f-Mid?Width/2:z<30-Mid?4.4f:z<32-Mid?3.4f:1.8f;
         // Are the feet, p, in the open chute of the intake hatch, or over it and no higher than a jump? The opening is 1 m wide and 1.08 m long.
-        public static bool Chute(V p)=>MathF.Abs(p.X-Rollers.X)<.5f && MathF.Abs(p.Z-Rollers.Z)<.54f && p.Y>Rollers.Y && p.Y<1.4f;
+        // A jump goes 1.3 m up, and higher above a deck that drops away on a wave.
+        public static bool Chute(V p)=>MathF.Abs(p.X-Rollers.X)<.5f && MathF.Abs(p.Z-Rollers.Z)<.54f && p.Y>Rollers.Y && p.Y<1.7f;
         const float rim=.98f;                        // Top of that opening. Above it somebody can still be on the way up.
         // Moves someone who falls into the chute one step down it. Its sides bring them to its middle, and the rollers at the bottom set them on
         // the floor of the sorting room, at Receiver. p: their feet. drop: this step's change of height. pull: the most they go sideways in it.
