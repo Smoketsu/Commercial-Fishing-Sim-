@@ -25,7 +25,7 @@ namespace Minnow
             public NetCrew Script;          // Works the deck instead of the test when set.
             public Func<CargoItem[],bool> Commit; // Books a latched box. Without it boxes are only counted.
             public Deckhand Hand;           // The hired deckhand, who does the same when set.
-            public void Hire(){W.Leave(2);Hand=new Deckhand(W,W.Join(Deckhand.Id)){Net=Kit};Stand(1,WellFeet);} // The hired deckhand takes crew 2's place.
+            public void Hire(Hire who=Minnow.Hire.Deckhand){W.Leave(2);Hand=new Deckhand(W,W.Join(Deckhand.Id),who){Net=Kit};Stand(1,WellFeet);} // The hired deckhand takes crew 2's place.
             readonly Command[] keys=new Command[6];
             float speed,heading;            // Metres per second, radians.
             int tick;

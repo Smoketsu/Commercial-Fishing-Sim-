@@ -9,16 +9,16 @@ namespace Minnow
     {
         Deckhand hand;                            // The deckhand of this trip, or null when a crew sails together.
         Hire hire;                                // Who the player picked on the crew tab since the game was opened, or None.
-        // Who comes along on the next trip alone: the pick, else whoever came last time, else the plain deckhand. b: the company.
-        Hire Hiring(Company b)=>hire!=Hire.None?hire:b.Last!=null && b.Last.Hand!=Hire.None?b.Last.Hand:Hire.Deckhand;
-        // One of those for hire, on the crew tab. b: the company. one: a row of Deckhand.ForHire. card: where, at full size. free: its button can be pressed.
-        void HireCard(Company b,(Hire Who,string Name,int Share,int Pause,float Pace,string Note) one,Rect card,bool free)
+        // Who comes along on the next trip alone: the pick, else whoever was hired last, else the plain deckhand. A player alone is the host, so the full books are here.
+        Hire Hiring=>hire!=Hire.None?hire:company!=null && company.Book.LastHire!=Hire.None?company.Book.LastHire:Hire.Deckhand;
+        // One of those for hire, on the crew tab. one: a row of Deckhand.ForHire. card: where, at full size. free: its button can be pressed.
+        void HireCard((Hire Who,string Name,int Share,int Pause,float Pace,string Note) one,Rect card,bool free)
         {
             PaperLook.Say(new Rect(card.x+22,card.y+26,306,60),Loud(one.Name),46,PaperLook.Ink,PaperLook.Type.Slab,TextAnchor.MiddleCenter);
             PaperLook.Say(new Rect(card.x+22,card.y+120,306,120),one.Share+"%",110,PaperLook.Green,PaperLook.Type.Slab,TextAnchor.MiddleCenter);
             PaperLook.Say(new Rect(card.x+22,card.y+240,306,44),"of each day's sale",32,PaperLook.Ink,PaperLook.Type.Plain,TextAnchor.MiddleCenter);
             PaperLook.Lines(new Rect(card.x+30,card.y+310,290,100),one.Note,30,PaperLook.Ink,TextAnchor.UpperCenter);
-            if(Hiring(b)==one.Who)PaperLook.Stamp(new Vector2(card.x+175,card.y+500),"HIRED",38,PaperLook.Crimson);
+            if(Hiring==one.Who)PaperLook.Stamp(new Vector2(card.x+175,card.y+500),"HIRED",38,PaperLook.Crimson);
             else if(PaperLook.Button(new Rect(card.x+22,card.y+482,306,58),"HIRE",30,on:free))hire=one.Who;
         }
 

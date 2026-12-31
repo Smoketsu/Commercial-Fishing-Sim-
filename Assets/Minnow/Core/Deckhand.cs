@@ -35,6 +35,7 @@ namespace Minnow
         bool pumping;                             // It started the bilge pump, so it stops it again.
         int seq;                                  // Input number of this tick.
         Frame hull;                               // The boat this tick.
+        float left;                               // Metres to the place Go walks to in this tick, or a lot when nothing asked it to walk.
 
         // w: the boat. slot: the crew slot that Watch.Join gave it. who: how skilled it is.
         public Deckhand(Watch w,int slot,Hire who=Hire.Deckhand)
@@ -57,9 +58,10 @@ namespace Minnow
         // One tick of input for its crew slot. Call before Watch.Tick. seq: input number. hull: the boat now.
         public Command Step(int seq,Frame hull)
         {
-            var cmd=Work(seq,hull);
+            left=99;var cmd=Work(seq,hull);
             if(Self.Mode!=Mode.Deck)return cmd;    // Everybody swims as fast as they can.
-            if(pace>1 && cmd.Z>.95f)cmd.Keys|=Buttons.Sprint;
+            // Walks the last bit. A running step is 11 cm, which overshoots the spot beside a tuna and is refused at the rail.
+            if(pace>1 && cmd.Z>.95f && left>.2f)cmd.Keys|=Buttons.Sprint;
             cmd.Z=MathF.Min(cmd.Z,pace);
             return cmd;
         }
@@ -94,6 +96,7 @@ namespace Minnow
         {
             var self=Self;
             if(MathF.Abs(self.Pos.Y-at.Y)<.6f && Footpath.Range(self.Pos,at)<=near)return true;
+            left=Footpath.Range(self.Pos,at);
             if(path.Step(ref cmd,self,at,near) is V foot)Climb(ref cmd,foot);
             return false;
         }

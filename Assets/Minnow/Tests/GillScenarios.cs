@@ -362,10 +362,10 @@ namespace Minnow
                 }
         }
         // Two boxes left and one cod in the tub. Three more cod are in the player's arms or in the mesh, and four pollock in the pen. All eight fit, if the cod come first.
-        static void SoloGillMixed(){SoloGillMixed(false);SoloGillMixed(true);}
-        static void SoloGillMixed(bool mate)
+        static void SoloGillMixed(){foreach(var who in new[]{Hire.Greenhorn,Hire.Deckhand,Hire.OldHand}){SoloGillMixed(false,who);SoloGillMixed(true,who);}}
+        static void SoloGillMixed(bool mate,Hire who)
         {
-            var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"));
+            var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"),who);
             var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>{rig.Step(b.Hull,b.Keys);rig.Stow(null,false);};
             b.Run();b.W.Fishing.Hold.Slots=4;b.W.IceOpen=true;b.W.Crew[0].Board(ChestFeet);
             var fish=(System.Collections.Generic.List<GillRig.Fish>)rig.All;
@@ -381,15 +381,15 @@ namespace Minnow
                 Check(rig.Request(1,GillAct.Ice,b.Hull),"the player puts them in");
             }
             b.Until(()=>rig.All.Count==0,6000,$"all of it leaves the deck, mate {mate}");
-            Check(rig.Boxes==2 && rig.Iced(0)==4 && rig.Iced(1)==4,$"{rig.Iced(0)} cod and {rig.Iced(1)} pollock in {rig.Boxes} boxes, mate {mate}");
+            Check(rig.Boxes==2 && rig.Iced(0)==4 && rig.Iced(1)==4,$"{rig.Iced(0)} cod and {rig.Iced(1)} pollock in {rig.Boxes} boxes, mate {mate}, {who}");
         }
         // One player who sets and steers, with the hired deckhand at the rail.
-        static void SoloGill(){SoloGill(false,0,0);SoloGill(true,0,0);SoloGill(false,1,0);SoloGill(false,3,1);}
+        static void SoloGill(){SoloGill(false,0,0);SoloGill(true,0,0);SoloGill(false,1,0,Hire.Greenhorn);SoloGill(false,3,1,Hire.OldHand);}
         // carries: the player has a rod fish in their arms when the last fish of the net is iced.
-        // rods: rod fish in the tub when the haul begins. They have to be packed first. fewer: fish taken off the net, so that its last box is part-full.
-        static void SoloGill(bool carries,int rods,int fewer)
+        // rods: rod fish in the tub when the haul begins. They have to be packed first. fewer: fish taken off the net, so that its last box is part-full. who: how skilled the deckhand is.
+        static void SoloGill(bool carries,int rods,int fewer,Hire who=Hire.Deckhand)
         {
-            var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"));
+            var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"),who);
             var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>{rig.Step(b.Hull,b.Keys);rig.Stow(null,false);};
             V school=b.W.Grounds.Groups.First(g=>g.Species==StockKind.Cod).Center;
             b.Hull=HandBoat.Still(school-V.UnitZ*33);b.W.Crew[0].Board(GillFeet);b.Run();
@@ -407,7 +407,7 @@ namespace Minnow
                 V pull=rig.Pull/6400*Motor.Dt*20;    // The boat follows the net. A stand-in for the drag of the hull.
                 b.Hull=new Frame(b.Hull.Origin+pull*Motor.Dt,b.Hull.Rotation,pull,V.Zero,b.Hull.Origin);b.Run();
             }
-            Console.WriteLine($"      {rig.Iced(0)} of {caught} cod iced by the deckhand, {rods} rod fish in the tub first, {(b.Tick-from)*Motor.Dt:F0} s after the order");
+            Console.WriteLine($"      {rig.Iced(0)} of {caught} cod iced by the {who}, {rods} rod fish in the tub first, {(b.Tick-from)*Motor.Dt:F0} s after the order");
             Check(caught>=5 && rig.Iced(0)==caught,"every fish iced: "+b.Log.Tail);
             Check(b.W.Fishing.Hold.Slots==(rods>0?1:0),"the rod fish have their own box");
             Check(b.W.IceOpen,"the chest is open for the last fish");
