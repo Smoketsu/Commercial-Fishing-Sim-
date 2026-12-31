@@ -5,7 +5,7 @@ Every region holds the fish of the real place it is modelled on. Beside the rod 
 | Region | Modelled on | Fish for contracts | On the rods |
 | --- | --- | --- | --- |
 | Gull Inlet | Maine | Mackerel, pollock, herring, cod, halibut, Jonah crab, shrimp, squid, [giant tuna](Tuna.md), [scallops](Scallops.md) | Mackerel near the harbor, pollock farther out |
-| Bell Bank | New England | Herring, [scallops](Scallops.md) | Mackerel |
+| Bell Bank | North Iceland (Siglufjörður) | Herring, [scallops](Scallops.md) | Mackerel |
 | Needle Sound | Iceland and Scotland | Cod | Mackerel |
 | Ice Strait | Kodiak, Alaska | Pollock, herring, cod, halibut | Pollock |
 | White Shelf | Unalaska, Alaska | King crab | Pollock |
@@ -17,6 +17,7 @@ Every region holds the fish of the real place it is modelled on. Beside the rod 
 - Atlantic mackerel live on both sides of the North Atlantic and not off Alaska. Walleye pollock are the common schooling fish there. The Atlantic has a pollock of its own, a different and greener fish, and the game draws the two apart.
 - Red king crab live off Alaska and northern British Columbia. Jonah crab are caught in traps from Maine to Virginia, must be at least 4¾ inches across, and weigh one to two pounds. Females with eggs go back, and so do small ones, by the same sorting as with king crab.
 - Iceland closed its halibut fishery in 2012, and a live halibut must go back in the sea. Needle Sound has a few among the cod. They come up on the longline, and the crew lets them go at the rail.
+- Bell Bank has what lives off north Iceland. Siglufjörður grew on a [booming herring fishery](https://www.fjallabyggd.is/port/siglufjardarhofn/welcome-to-sigufjordur), and Atlantic mackerel come to [north Iceland in summer](https://pmc.ncbi.nlm.nih.gov/articles/PMC6937200). Its scallops are Iceland scallops, see [Scallops](Scallops.md#what-is-true-and-what-is-chosen). Gull Inlet is the only New England port.
 - Seward's boats catch sockeye salmon in Resurrection Bay with a ring net, in the first weeks of summer. No net may be set within 500 yards of a salmon stream.
 - Prices, quotas and catches are not from real life. [Size changes the price](Fish-Size.md) and distance the size. A usual pollock pays what a mackerel does, a Jonah crab what a king crab does, and a salmon what a herring does, until prices are balanced.
 

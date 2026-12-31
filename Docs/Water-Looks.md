@@ -7,7 +7,7 @@ Each region has water of its own. [SeaLook.cs](../Assets/Minnow/Core/SeaLook.cs)
 | Region | Look | How far you see down | Why |
 | --- | --- | --- | --- |
 | Gull Inlet | Blue-green, with light in it | About 5 m | The sea players start on |
-| Bell Bank | Bottle green, bright on the crests | About 3 m | A rich New England fishing bank |
+| Bell Bank | Bottle green, bright on the crests | About 3 m | A rich herring bank off north Iceland |
 | Needle Sound | Clear and dark blue, sharp ripples | Past 5 m | Deep, cold water beside black rock |
 | Ice Strait | Pale steel blue, few ripples | 2 to 3 m | Water close to freezing should look heavy |
 | White Shelf | Dark slate with half again as many whitecaps | About 2 m | Rough every day |

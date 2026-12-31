@@ -35,22 +35,19 @@ def striped_bass(c):
     return skin, ("8d9692", "68736f", "4a5450"), None, "cbbf8d", "8f9a94"
 
 
-def black_sea_bass(c):
-    skin = c.shade((-1, "4c4f55"), (-.3, "3b4048"), (.2, "2a3038"), (.8, "1a1e25"))
-    row = (c.turn / np.pi + .5) * 40 * .36
+def arctic_char(c):
+    skin = c.shade((-1, "f3f1ea"), (-.35, "e3e6e4"), (.1, "b9c3c4"), (.5, "71858a"), (.92, "37494c"))
+    row = (c.turn / np.pi + .5) * 17                # Pale pink spots, one in most places of a loose grid.
     part = c.x * 40 + .5 * (np.floor(row) % 2)
-    pale = np.exp(-(np.hypot((part % 1 - .5) * .75, (row % 1 - .5) * 1.5) / .30) ** 2)      # Each scale has a pale middle, which draws faint lines.
-    skin = mix(skin, rgb("8f9fae"), pale * (.30 + .16 * np.clip(c.spot + .6 * c.cloud, -1, 1)) * step(.24, .30, c.x) * step(1, .55, np.abs(c.up)))
-    skin = mix(skin, rgb("3d5f86"), .5 * step(.24, .1, c.x) * c.blot(c.spot, .5, .7))
-    skin = mix(skin, rgb("11141a"), .35 * c.blot(np.sin(c.x * 40) + .8 * c.cloud, .7, .9))
-    skin = finish(c, skin, 40)
+    drift = .22 * np.sin(np.floor(row) * 5.1 + np.floor(part) * 2.7)
+    spot = np.hypot((part % 1 - .5 + drift) / .27, (row % 1 - .5 - drift) / .30)
+    there = np.sin(np.floor(part) * 12.9 + np.floor(row) * 78.2) > -.35
+    skin = mix(skin, rgb("f0c9bd"), .85 * there * step(1.1, .6, spot) * step(.235, .27, c.x) * step(.87, .82, c.x) * step(-.38, -.12, c.up) * step(.93, .80, c.up))
+    skin = finish(c, skin, 110, lambda x: .06 - .05 * x, "8b9a9c", .0022)
 
-    def marks(kind, a, t, shade, cloud, noise):     # Rows of pale dashes along the back fin.
-        if kind not in ("notch", "long"):
-            return shade
-        rows = np.exp(-(((t * 4.6) % 1 - .5) / .15) ** 2) * step(-.4, .3, np.sin(a * 110 + np.floor(t * 4.6) * 2))
-        return mix(shade, rgb("a9b6bf"), rows * .75)
-    return skin, ("2a2e35", "23272e", "5d6973"), marks, "9c5a34", "2c3138"
+    def marks(kind, a, t, shade, cloud, noise):     # White front edges on the fins below.
+        return mix(shade, rgb("f4f3ee"), .9 * step(.14, .07, a)) if kind in ("side", "belly") else shade
+    return skin, ("8a9390", "6f7a78", "55605f"), marks, "c9b67c", "8d9794"
 
 
 def redfish(c):
@@ -198,12 +195,12 @@ SPECIES = {
         [("arch", .330, .500, .082, .030, True, 9), ("triangle", .525, .690, .078, .050, True, 0), ("triangle", .585, .710, .076, .050, False, 0)],
         (.868, .118, .055, .0), (.262, -.18, .011, .105, 14, 16), (.285, -.93, .009, .085, 32, 14),
         (.092, .36, .0150), striped_bass, 23, mouth=(.092, -.30), gill=.245, lip=.010),
-    "BlackSeaBass": Fish(
-        [(0, .008, .012, .007), (.03, .035, .034, .020), (.09, .083, .066, .040), (.18, .135, .097, .057), (.28, .163, .121, .064),
-         (.40, .154, .125, .061), (.54, .120, .104, .048), (.67, .082, .075, .032), (.77, .056, .054, .018), (.83, .053, .052, .011)],
-        [("notch", .265, .725, .092, .050, True, 10), ("triangle", .525, .690, .085, .060, False, 0)],
-        (.815, .100, .0, .035), (.290, -.12, .014, .165, 12, 15), (.290, -.93, .011, .125, 30, 15),
-        (.105, .47, .0200), black_sea_bass, 31, mouth=(.100, -.26), gill=.285, lip=.008),
+    "ArcticChar": Fish(
+        [(0, .006, .009, .006), (.03, .022, .024, .016), (.09, .046, .044, .032), (.18, .074, .072, .045), (.30, .095, .096, .052),
+         (.42, .097, .099, .052), (.56, .080, .083, .043), (.70, .054, .055, .029), (.82, .034, .033, .015), (.885, .031, .030, .009)],
+        [("triangle", .420, .555, .080, .034, True, 0), ("arch", .735, .775, .026, .026, True, 0), ("triangle", .660, .765, .070, .036, False, 0)],
+        (.868, .098, .032, .0), (.225, -.55, .012, .118, 14, 18), (.500, -.93, .009, .085, 32, 14),
+        (.078, .34, .0135), arctic_char, 31, mouth=(.095, -.22), gill=.215),
     "Redfish": Fish(
         [(0, .008, .016, .008), (.03, .038, .044, .022), (.09, .088, .080, .042), (.18, .138, .112, .058), (.29, .160, .133, .064),
          (.41, .146, .130, .060), (.55, .108, .102, .046), (.68, .070, .068, .030), (.78, .045, .044, .016), (.85, .041, .040, .010)],
