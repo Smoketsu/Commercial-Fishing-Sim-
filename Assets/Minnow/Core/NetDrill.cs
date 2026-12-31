@@ -82,22 +82,28 @@ namespace Minnow
         public bool Fresh=>!set;            // No ring has been closed yet.
         public int Pause=25; // Ticks between two actions, about the pace of a careful player.
         int wait;   // Ticks before the next action.
+        bool shut;  // The fish it carried did not go with those in the tub, so that box is packed as it is.
 
         // Next movement and winch keys for the deckhand, and at most one order.
         // self: the deckhand. slot: their crew slot, 0-5. drive, load, mine: winch state, pull in newtons, and whether they hold it.
         // ready: marker close enough to hook. s: last received catch. cargo: totes on deck. ice: chest open.
-        // order: winch order to send, if any. act: catch order, or None. openIce: press E on the closed chest instead.
-        public Command Deckhand(int seq,Sailor self,int slot,NetDrive drive,float load,bool mine,bool ready,HaulState s,int cargo,bool ice,
-            out NetOrder? order,out HaulAct act,out bool openIce)
+        // fish: rods and the ice chest. order: winch order to send, if any. act: catch order, or None. pack: next step for the box in the chest or in its arms, if any. openIce: press E on the closed chest instead.
+        public Command Deckhand(int seq,Sailor self,int slot,NetDrive drive,float load,bool mine,bool ready,HaulState s,Fishery fish,int cargo,bool ice,
+            out NetOrder? order,out HaulAct act,out FishAction? pack,out bool openIce)
         {
-            order=null;act=HaulAct.None;openIce=false;
+            order=null;act=HaulAct.None;pack=null;openIce=false;
             var cmd=new Command{Seq=seq,Yaw=self.Yaw,Pitch=self.Pitch};
             if(wait>0)wait--;
             if(self.Mode!=Mode.Deck || s==null || Done)return cmd;
             set|=s.Phase>=HaulPhase.Pursing;
+            var box=fish.Hold;
             bool carry=s.Held[slot]>0,winch=false; // carry: fish in hand. winch: the next job is at the lever.
+            bool brings=box.Carrier==self.Id,packs=!carry && box.Carrier==0 && box.Count>0 && (s.Pack || shut); // brings: the sealed box in its arms. packs: the box in the chest comes first.
+            shut&=box.Count>0;
             V stand,look;
-            if(carry){stand=Chest;look=IceStation.Opening;}
+            if(brings){look=Deck.Pad(box.Pad);stand=new V(MathF.Sign(look.X)*.3f,0,look.Z);}
+            else if(packs){stand=Chest;look=IceStation.Opening;}
+            else if(carry){stand=Chest;look=IceStation.Opening;}
             else if(s.OnDeck.Count>0){look=s.OnDeck[0].Spot;stand=look+V.UnitX*.5f;}
             else if(s.InWell>0 || s.Scoop>0 || s.Phase==HaulPhase.Pocket && s.Pocket>0){stand=Well;look=NetHaul.Well;}
             else {winch=true;stand=NetDrill.Feet;look=NetGear.Lever;Done=set && s.Phase==HaulPhase.Ready;}
@@ -121,10 +127,18 @@ namespace Minnow
                 if(order!=null)wait=Pause;
                 return cmd;
             }
+            if(brings || packs)
+            {
+                openIce=packs && !ice;
+                if(!openIce)pack=brings?FishAction.Stow:box.Next;
+                wait=Pause;return cmd;
+            }
             HaulGuide.Find(self,s,slot,cargo,ice,out act,out var take,out var drop);
             openIce=carry && !ice;
             // No box left: the fish in hand go over the side at the open chest, and the ones still in the net swim off, so the set can end.
             if(drop==HaulAct.Open || drop==HaulAct.Drop && ice && Fishery.AtIce(self.Pos,cargo) && s.Room(s.HeldKind[slot])==0)act=drop;
+            // Another kind of fish is in the tub, or too many to go with these. Put them down and pack that box. Rod fish on their way there settle first.
+            else if(carry && ice && box.Carrier==0 && box.Count>0 && s.Space(s.HeldKind[slot])==0 && fish.Pending==0){act=drop;shut=true;}
             // At the well: tip only a steady scoop, and carry fish away while waiting for it.
             if(act==HaulAct.Tip && MathF.Abs(s.Sway)>NetHaul.Steady || act==HaulAct.Scoop && s.InWell>NetHaul.WellFish-NetHaul.ScoopFish)act=HaulAct.None;
             if(act==HaulAct.None && !carry && (s.Scoop==0 || s.InWell+s.Scoop>NetHaul.WellFish))act=take; // A full scoop can't tip into a full well.

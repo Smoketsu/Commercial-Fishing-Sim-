@@ -18,6 +18,8 @@ namespace Minnow
             public readonly Command[] Keys=new Command[6];
             public int Tick;
             public int Silent=-1;                            // Crew slot whose commands do not arrive, or -1.
+            public Func<CargoItem[],bool> Commit;            // Books a latched box. Without it boxes are only counted.
+            public void Pack(int slot)=>PackNet(W,slot,()=>{Rig.Step(Hull,Keys);Rig.Stow(Commit,false);});
             public Action Script;                            // Runs before every tick when set.
             V speed;                                         // Metres a second.
             float heading,turn;                              // Radians, and radians a second.
@@ -48,6 +50,7 @@ namespace Minnow
                     float moment=(arm.Z*Rig.Pull.X-arm.X*Rig.Pull.Z)/mass/11.9f; // The net turns her too.
                     turn+=(W.Rudder*surge/14.3f*.6f+moment-(.6f+.5f)*turn)*dt;heading+=turn*dt;
                     var next=new Frame(Hull.Origin+speed*dt,Q.CreateFromAxisAngle(V.UnitY,heading),speed,V.UnitY*turn,Hull.Origin);
+                    Rig.Stow(Commit,false); // As the host does every tick, before the clocks move on.
                     W.Tick(Keys,Hull,next,sea);Hull=next;Rig.Step(Hull,Keys);
                 }
             }
@@ -71,7 +74,7 @@ namespace Minnow
                 Script=()=>
                 {
                     var s=Seen;
-                    if(s.Held(slot,out _)>0){W.Crew[slot].Board(ChestFeet);Keys[slot].Keys=0;if(Tick%25==0){Do(slot,GillAct.Ice);W.Crew[slot].Board(GillFeet);}return;}
+                    if(s.Held(slot,out _)>0){W.Crew[slot].Board(ChestFeet);Keys[slot].Keys=0;if(Tick%25==0){Do(slot,GillAct.Ice);if(Rig.Held(slot)>0 || Rig.Tub==4)Pack(slot);if(Rig.Held(slot)==0)W.Crew[slot].Board(GillFeet);}return;}
                     string words=GillGuide.Find(W.Crew[slot],s,slot,Hull,W.Cargo,true,out var use,out var take,out _,out _);
                     Keys[slot].Keys=words!=null && words.Contains("LMB")?Buttons.Reel:0;
                     if(Tick%15!=0)return;
@@ -143,16 +146,21 @@ namespace Minnow
             var b=new GillBoat(1);b.Set();b.Script=()=>b.Go(0,0);b.Run(12000);
             b.Until(()=>Harbor.Speed(b.Hull)<1,1000,"stopped");b.Script=null;
             Check(b.Seen.Hookable(b.Hull)==1,"the second marker is beside her");
-            int caught=b.Rig.All.Count,from=b.Tick;b.HaulAlone(0);
+            int caught=b.Rig.All.Count,from=b.Tick;
+            var books=new CommercialHold(1,6);       // The company's books.
+            b.Commit=box=>books.Transfer(1,books.Revision,b.W.Fishing.Hold.Clock,0,box);b.HaulAlone(0);
             float took=(b.Tick-from)*Motor.Dt;       // Seconds.
             Console.WriteLine($"      {caught} fish hauled and picked by one person in {took:F0} s");
             Check(took>70 && took<240,"a haul takes a few minutes at most");
-            while(b.Rig.Tally(Berth.Well)>0){b.Stand(0,GillFeet);Check(b.Do(0,GillAct.Take) && !b.Do(0,GillAct.Take),"an armful");b.Stand(0,ChestFeet);Check(b.Do(0,GillAct.Ice),"ice");}
-            Check(b.Rig.Iced(0)==caught && b.Rig.Tally(Berth.Iced)==caught,"every fish iced");
-            var books=new CommercialHold(1,6);       // The company's books.
-            b.Rig.Stow(box=>books.Transfer(1,books.Revision,b.W.Fishing.Hold.Clock,0,box),false);
-            Check(b.Rig.Boxes==caught/4 && books.Aboard==caught/4*4,"full boxes only");
-            b.Rig.Stow(box=>books.Transfer(1,books.Revision,b.W.Fishing.Hold.Clock,0,box),true);
+            while(b.Rig.Tally(Berth.Well)>0)
+            {
+                b.Stand(0,GillFeet);Check(b.Do(0,GillAct.Take) && !b.Do(0,GillAct.Take),"an armful");
+                b.Stand(0,ChestFeet);Check(b.Do(0,GillAct.Ice),"in the tub");
+                if(b.Rig.Held(0)>0){Check(!b.Do(0,GillAct.Ice) && b.Do(0,GillAct.Drop),"no fifth fish");}
+                if(b.Rig.Tub==4)b.Pack(0);
+            }
+            Check(b.Rig.Iced(0)==caught && b.Rig.Boxes==caught/4 && books.Aboard==caught/4*4,"full boxes only");
+            b.Rig.Stow(b.Commit,true);
             Check(books.Aboard==caught && b.Rig.All.Count==0 && b.Rig.Boxes==(caught+3)/4 && b.W.Fishing.Hold.ReservedSlots==b.Rig.Boxes,"every fish in the books");
             b.Stand(0,GillFeet);b.Hull=new Frame(b.School(StockKind.Cod).Center+V.UnitY*.8f,Q.Identity,V.Zero,V.Zero,b.Hull.Origin);Check(b.Do(0,GillAct.Throw),"set it again");
         }
@@ -359,7 +367,7 @@ namespace Minnow
         static void SoloGill(bool carries)
         {
             var b=new HandBoat(83,w=>Check(w.FitGill(true),"gear fits"));
-            var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>rig.Step(b.Hull,b.Keys);
+            var rig=new GillRig(b.W);b.Hand.Gill=rig;b.After=()=>{rig.Step(b.Hull,b.Keys);rig.Stow(null,false);};
             V school=b.W.Grounds.Groups.First(g=>g.Species==StockKind.Cod).Center;
             b.Hull=HandBoat.Still(school-V.UnitZ*33);b.W.Crew[0].Board(GillFeet);b.Run();
             Check(rig.Request(1,GillAct.Throw,b.Hull),"the player throws the marker");b.W.Crew[0].Board(new V(0,0,1.5f));

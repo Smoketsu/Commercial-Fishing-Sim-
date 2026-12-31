@@ -189,7 +189,8 @@ namespace Minnow
             {
                 int hand=hold.Carrier==0 ? -1:watch.Find(hold.Carrier);
                 V point=hand<0 ? new V(-1.64f,.642f,-.35f) : watch.Crew[hand].Pos;
-                float kg=hold.Count*mackerelKg+(hold.Stage==Pack.Filling ? 1:3);
+                // The net weighs its own fish, see NetHaul.Loads.
+                float kg=(hold.Netted ? 0:hold.Count*mackerelKg)+(hold.Stage==Pack.Filling ? 1:3);
                 body.AddForceAtPosition(Physics.gravity*kg,f.World(point).U());
             }
             // The Tin Minnow trial has no Heron transform. Apply commercial cargo once, using a

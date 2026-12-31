@@ -190,10 +190,10 @@ namespace Minnow
                 speed+=(w.Throttle*13900/6400+Hydro.Drag(speed))*Motor.Dt;float rate=w.Rudder*speed/14.3f;heading+=rate*Motor.Dt;
                 var turn=System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitY,heading);var v=V.Transform(V.UnitZ*speed,turn);
                 var next=new Frame(hull.Origin+v*Motor.Dt,turn,v,V.UnitY*rate,hull.Origin);
-                w.Tick(keys,hull,next,sea);hull=next;kit.Step(next);
+                w.Tick(keys,hull,next,sea);hull=next;kit.Step(next);kit.Stow(null,false); // As the host does every tick.
             }
             Console.WriteLine($"      {kit.Herring} herring iced in {tick/3000f:F1} min");
-            Check(!hand.Working && kit.Herring>=12,$"one set, {kit.Herring} iced: "+log.Tail);
+            Check(!hand.Working && kit.Herring>=12 && kit.Boxes>=3 && kit.Tub==0,$"one set, {kit.Herring} iced, {kit.Boxes} boxes on their pads: "+log.Tail);
             int quiet=w.NetRig.Count;for(int n=0;n<500;n++){keys[1]=hand.Step(++tick,hull);w.Tick(keys,hull,hull,sea);kit.Step(hull);}
             Check(w.NetRig.Count==quiet && w.NetRig.Owner==0 && hand.Doing=="Standing by","it does not shoot the net again unasked");
         }
@@ -208,7 +208,7 @@ namespace Minnow
                 Check(caught>4,"more than one box of fish, "+caught);
                 if(mixed)for(int i=0;i<caught;i+=2)b.Kit.All[i].Kind=NetHaul.Large;
                 b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return b.Script.Done;},15000,$"the set ends with a full hold, mixed {mixed}");
-                Check(iced==4 && b.Kit.All.Count==iced && b.Rig.Count==0,$"{iced} of {caught} iced, {b.Kit.All.Count} left, mixed {mixed}");
+                Check(iced==4 && b.Kit.Boxes==1 && b.Kit.All.Count==0 && b.Rig.Count==0,$"{iced} of {caught} iced, {b.Kit.All.Count} left, mixed {mixed}");
                 b.Script=null;Check(b.Order(NetOrder.Release),"leaves the winch");
                 // Asked to work the net again, the deckhand leaves it alone while no box is free.
                 Check(b.Kit.Full,"four fish fill the last box");
@@ -230,7 +230,7 @@ namespace Minnow
                 b.Until(()=>b.W.Fishing.Pending==0,2000,"the rod fish slips out at the stern");
                 Check(b.W.Fishing.Hold.Escaped==1 && b.Kit.All.Count==all,"nothing thrown away before that");
                 b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return !b.Hand.Working;},15000,$"the set ends, held {held}");
-                Check(iced==4 && b.Kit.All.Count==4 && b.Rig.Count==0,$"{iced} iced, held {held}");
+                Check(iced==4 && b.Kit.Boxes==1 && b.Kit.All.Count==0 && b.Rig.Count==0,$"{iced} iced, {b.Kit.Boxes} boxes, held {held}");
             }
         }
         // The deckhand waits at the open chest with an armful, because a rod fish holds the last pad. Then it is called away, and no fish is lost.
@@ -253,7 +253,7 @@ namespace Minnow
                 Check(b.Kit.All.Count==all,$"nothing lost while called away, leak {leak}");
                 if(!leak)b.Hand.Order();
                 b.Until(()=>{iced=Math.Max(iced,b.Kit.Count(Berth.Iced));return !b.Hand.Working;},15000,$"the set ends, leak {leak}: "+b.Hand.Doing);
-                Check(iced==4 && b.Kit.All.Count==4 && b.Rig.Count==0,$"{iced} iced, leak {leak}");
+                Check(iced==4 && b.Kit.Boxes==1 && b.Kit.All.Count==0 && b.Rig.Count==0,$"{iced} iced, {b.Kit.Boxes} boxes, leak {leak}");
             }
         }
         // The player leaves a full well and a full scoop. The deckhand empties the well first, then tips.

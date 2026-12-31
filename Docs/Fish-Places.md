@@ -78,7 +78,7 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `best`, `near` | `Banks.Kind` | | The closest bank so far, and its distance in widths of that bank |
 | `RodFish` | ChartedWater.cs, IceStrait.cs | 24 | Fish in a rod school on a new day |
 | `Rod.Pollock` | FirstFish.cs | bit 128 of `signals` | The fish on this hook is a pollock |
-| `CatchHold.Packed`, `BoxBits` | FirstFish.cs | 18 bits, then 4 | Fish in each of six boxes, then one bit for each fish in the tub that is a pollock |
+| `CatchHold.Packed`, `BoxBits` | FirstFish.cs | 18 bits, 4, then 5 | Fish in each of six boxes, then one bit for each rod fish in the tub that is a pollock, then the kind of net fish in it |
 | `CatchHold.Pollock(i)` | FirstFish.cs | | Reads that bit |
 | `PollockFight` | Grounds.cs | | One tick of its fight. `atlantic` picks the Atlantic fish, `demanding` turns on the pumping, `company` keeps the main game's forgiving line |
 | `done`, `touch` | Watch.Fishing.cs | | That tick was a pollock's, and the player's Light touch rank |

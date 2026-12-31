@@ -121,7 +121,7 @@ namespace Minnow
                 changes==null || fishing.Hold.Clock!=Harbor.DayTicks-Left)return false;
             foreach(var c in changes)
                 if(!Commercial.Permits(c.Kind,b.Trade.Owns))return false;
-            int rods=fishing.Hold.Slots+(fishing.Hold.Count+fishing.Pending>0?1:0);
+            int rods=fishing.Hold.Slots+(!fishing.Hold.Netted && fishing.Hold.Count>0 || fishing.Pending>0?1:0);
             if(!hold.Transfer(generation,revision,fishing.Hold.Clock,rods,changes))return false;
             fishing.Hold.ReservedSlots=(byte)Math.Max(0,6-hold.Capacity+hold.Used);
             b.LoadCount=hold.Aboard;b.LoadGrams=hold.LoadGrams;b.CargoRevision=hold.Revision;

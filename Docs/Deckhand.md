@@ -15,7 +15,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | Gear | What you do | What the deckhand does |
 | --- | --- | --- |
 | Rods | Stop beside a feeding school | Casts, fights, ices, and packs and stows each box of four |
-| Ring net | Press V, sail the ring and come back to the marker | Works the winch, brails, and ices every fish. With no box left, it throws back what it holds, lets the rest of the net go and brings the net home. While a rod fish is still loose or in someone's hands, it may hold the last box, so the deckhand waits before throwing anything away. Called away with an armful, it puts the fish on deck and picks them up again later. Stands by after each set |
+| Ring net | Press V, sail the ring and come back to the marker | Works the winch, brails, and packs every box by hand: ice, lid, and onto its pad. With no box left, it throws back what it holds, lets the rest of the net go and brings the net home. While a rod fish is still loose or in someone's hands, it may hold the last box, so the deckhand waits before throwing anything away. Called away with an armful, it puts the fish on deck and picks them up again later. Stands by after each set |
 | Longline | Press V, steer for setting and pick up the marker | Baits, sets, hauls, unhooks and ices one line. Fishes with a rod until then and afterwards |
 | [Gillnet](Gillnets.md) | Throw the marker and set the net. Later press V and bring a marker to the hauler | Hooks it, hauls, pulls the fish free and ices them. Fishes with a rod until then and afterwards |
 | Squid | Anchor on the ground. Take the lamps, which pays best | Jigs and ices. Works the lamps too when you do not |
@@ -116,6 +116,8 @@ The longline earns less than its quota with two players as well. The rods make u
 | `netCrew` | one per set | The script that works the net. Its `Pause` is the deckhand's |
 | `netCrew.Fresh` | true until the ring is closed | With every box full, a fresh set is not started and the panel says "Every box is full" |
 | `unsettled` | true or false | A rod fish that is not iced yet holds the pad of its box. The panel says "Waiting for the rod fish" when that leaves the net's fish no box |
+| `shut` | true or false | The fish it carried did not go with those in the tub, so it put them down and packs that box first. `NetCrew.shut` is the same for the ring net |
+| `Latch`, `PackBox` | | Carries the box in its arms to `CatchHold.Pad`, and does the next step for the box in the chest. For rod boxes and gillnet boxes. `NetCrew` does both for the ring net |
 | `gathered` | true above 0.9, false below 0.3 | Enough squid are under the boat to go from four lamps to two |
 | `pull`, `leftArm` | 20 ticks | Pace of hauling a jig line, and the arm that pulled last |
 | `lastPull`, `pressed` | per tick | Buttons of the tuna work, where every press counts |

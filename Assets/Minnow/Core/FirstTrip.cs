@@ -68,7 +68,7 @@ namespace Minnow
                 _=>"Face the gulls and cast"
             },
             TripStep.Ice=>pilot?null:
-                hold.Carrier!=0?mine?$"Latch the box on pad {hold.Slots+1}":null:
+                hold.Carrier!=0?mine?$"Latch the box on pad {hold.Pad+1}":null:
                 hold.Stage==Pack.Closed?"Carry the sealed box to a pad":
                 hold.Stage==Pack.Iced?"Seal the box at the ice chest":
                 rod==RodPhase.Held?"Put the fish in the ice chest":

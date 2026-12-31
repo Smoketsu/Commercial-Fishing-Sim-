@@ -18,7 +18,8 @@ A wall of thin mesh that stands on the bottom and fishes by itself. The crew set
 | Come back beside either marker, slower than 3 knots, and hook it | At the hauler | E |
 | Haul. The net pulls the boat along itself, so nobody has to steer in calm water | At the hauler | Hold the left mouse button |
 | Pull the fish out of the mesh. Each takes two to four pulls | At the fish pen | E |
-| Take up to four from the pen, open the ice chest and ice them | Pen, then chest | R, then E |
+| Take up to four from the pen, open the ice chest and put them in the tub | Pen, then chest | R, then E |
+| Pack each box as with the rods: add ice, seal it, pick it up, latch it. One kind of fish in a box | Ice chest, then the marked pad | R, four times |
 | Let the marker go again, before any net is in | At the hauler | X |
 | Throw fish back that no box has room for | Open ice chest | X |
 
@@ -125,11 +126,12 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `ids` | six players | Who had each crew slot at the last tick. A new player there inherits nothing |
 | `PenFull` | switch | Fish in the pen and in arms fill its eight places |
 | `Beside`, `Hookable` | 0, 1 or -1 | The marker in reach, and the same when the boat is also slow enough |
-| `Boxes`, `Iced(kind)`, `Room(kind)` | counts | Closed boxes, fish iced this trip, and how many more fit |
+| `Boxes`, `Iced(kind)`, `Room(kind)` | counts | Latched boxes, fish iced this trip, and how many more fit |
+| `Space(kind)`, `Tub`, `Packing` | counts, switch | Of those, the fish that fit in the tub now, the net fish in it, and whether that box has its ice. See [the ice chest](TinMinnow-Net.md#the-ice-chest) |
 | `SwitchedOff` | false | Practice switch for the hauler's power (Delete) |
 | `Fish` | class | One caught fish: `Group` and `Sample` say which, `Lot` is its stock claim, `Kind`, `At` and `Seat` where it is, `Arc` its place in the net, `Tugs` and `Tugged` the pulls, `Head` only a head is left, `Air` and `Ice` the times for freshness |
 
-`Core/GillGuide.cs`: `GillState` is the message to every screen, with the same names as above. `Nodes` are the weights, `Caught` the fish, `InNet` and `Heads` count them, `Held` those in someone's arms, `MostSent` = 80 fish and `MostBytes` = 906 are its limits. `GillGuide.Find` gives the prompt and what E, R, G and X do. `Step` gives the tip and `Inside` the count. `Holds` is true where E would move the ballast beside a net that runs out: there E does nothing and `RunsOut` is the prompt, in place of `Watch.Shifting`. A loose fish, the hatch, the ice chest and a crewmate keep their keys. `NetFull` counts whole fish and heads, `Hangs` says whether something waits over the pen and whether it is only a head, `PenFull` is as above, and `TooFast` means that a marker is in reach but the boat is too fast. `GillAct.Drop` puts fish back in the pen and `GillAct.Toss` throws them away.
+`Core/GillGuide.cs`: `GillState` is the message to every screen, with the same names as above. `Nodes` are the weights, `Caught` the fish, `InNet` and `Heads` count them, `Held` those in someone's arms, `MostSent` = 80 fish and `MostBytes` = 910 are its limits. `GillGuide.Find` gives the prompt and what E, R, G and X do. `Step` gives the tip and `Inside` the count. `Holds` is true where E would move the ballast beside a net that runs out: there E does nothing and `RunsOut` is the prompt, in place of `Watch.Shifting`. A loose fish, the hatch, the ice chest and a crewmate keep their keys. `NetFull` counts whole fish and heads, `Hangs` says whether something waits over the pen and whether it is only a head, `PenFull` is as above, and `TooFast` means that a marker is in reach but the boat is too fast. `GillAct.Drop` puts fish back in the pen and `GillAct.Toss` throws them away.
 
 `Runtime/SeaTrial.Gill.cs`:
 

@@ -23,6 +23,7 @@ namespace Minnow
             public bool Pull;               // The deckhand holds the haul control.
             public bool Rough;              // The skipper passes the marker wide and too fast.
             public NetCrew Script;          // Works the deck instead of the test when set.
+            public Func<CargoItem[],bool> Commit; // Books a latched box. Without it boxes are only counted.
             public Deckhand Hand;           // The hired deckhand, who does the same when set.
             public void Hire(){W.Leave(2);Hand=new Deckhand(W,W.Join(Deckhand.Id)){Net=Kit};Stand(1,WellFeet);} // The hired deckhand takes crew 2's place.
             readonly Command[] keys=new Command[6];
@@ -57,9 +58,10 @@ namespace Minnow
                     if(Script!=null)
                     {
                         keys[1]=Script.Deckhand(tick,W.Crew[1],1,Rig.Drive,Rig.Load,Rig.Owner==2,Rig.MarkerReady,
-                            HaulState.Read(HaulState.From(Kit,tick,0).Write()),W.Cargo,W.IceOpen,out var order,out var act,out bool openIce);
+                            HaulState.Read(HaulState.From(Kit,tick,0).Write()),W.Fishing,W.Cargo,W.IceOpen,out var order,out var act,out var pack,out bool openIce);
                         if(order!=null)Order(order.Value);
                         if(act!=HaulAct.None)Kit.Request(2,act);
+                        if(pack!=null)W.FishRequest(2,pack.Value,-1,W.Fishing.Hold.Revision,Hull);
                         if(openIce)W.Act(1,ActionKey.OpenIce,Hull);
                     }
                     if(Hand!=null)keys[1]=Hand.Step(tick,Hull);
@@ -67,9 +69,22 @@ namespace Minnow
                     float rate=W.Rudder*speed/14.3f;heading+=rate*Motor.Dt;
                     var turn=Quaternion.CreateFromAxisAngle(V.UnitY,heading);var v=V.Transform(V.UnitZ*speed,turn);
                     var next=new Frame(Hull.Origin+v*Motor.Dt,turn,v,V.UnitY*rate,Hull.Origin);
+                    Kit.Stow(Commit,false); // As the host does every tick, before the clocks move on.
                     W.Tick(keys,Hull,next,sea);Hull=next;Kit.Step(next);
                 }
             }
+            // Boxes the armful, and packs each box that is full or in the way.
+            public void Box()
+            {
+                for(int n=0;Kit.Held(1)>0 && n<4;n++)
+                {
+                    Stand(1,ChestFeet);
+                    if(Kit.Space(Kit.HeldKind(1))==0)Pack();
+                    Stand(1,ChestFeet);Check(Kit.Request(2,HaulAct.Ice),"in the tub");
+                    if(Kit.Tub==4)Pack();
+                }
+            }
+            public void Pack()=>PackNet(W,1,()=>{Kit.Step(Hull);Kit.Stow(Commit,false);});
             public bool Order(NetOrder o)=>W.NetRequest(2,o,Rig.Revision);
             public void Until(Func<bool> done,int limit,string what)
             {
@@ -105,6 +120,18 @@ namespace Minnow
             }
         }
 
+        // Packs the net box in the ice chest by hand, as a rod box: ice, lid, into the arms and onto its pad. slot: who does it. tick: steps the gear.
+        static void PackNet(Watch w,int slot,Action tick)
+        {
+            ulong id=w.Crew[slot].Id;int pad=w.Fishing.Hold.Pad;
+            bool Ask(FishAction act)=>w.FishRequest(id,act,-1,w.Fishing.Hold.Revision,default);
+            w.Crew[slot].Board(ChestFeet);
+            Check(!Ask(FishAction.Seal) && Ask(FishAction.Ice) && !Ask(FishAction.Carry) && Ask(FishAction.Seal) && Ask(FishAction.Carry),"ice, lid, lift");
+            Check(!Ask(FishAction.Stow),"not at the chest");w.Crew[slot].Board(new V(MathF.Sign(Deck.Pad(pad).X)*.3f,0,Deck.Pad(pad).Z));
+            Check(Ask(FishAction.Stow),"latched");tick();
+            Check(!w.Fishing.Hold.Netted && w.Fishing.Hold.Stage==Minnow.Pack.Filling && w.Fishing.Hold.Count==0,"an empty tub");
+        }
+
         // One whole set: ring, purse, pocket, scoops, chest, boxes and the empty net home. Guests see the same.
         static void NetCatchTrip()
         {
@@ -124,14 +151,14 @@ namespace Minnow
                 if(!books.Transfer(1,books.Revision,b.W.Fishing.Hold.Clock,0,box))return false;
                 boxed+=box.Length;return true;
             }
+            b.Commit=Commit;
             for(int guard=0;b.Kit.All.Count>0 && guard<40;guard++)
             {
                 if(b.Kit.Count(Berth.Pocket)>0 && b.Kit.Count(Berth.Well)<=4)b.ScoopOne();
                 b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Take) && !b.Kit.Request(2,HaulAct.Take),"one armful");
                 Check(!b.Kit.Request(2,HaulAct.Ice),"ice only at the chest");
                 b.Step();b.Same(boxed);
-                b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"ice");
-                b.Kit.Stow(Commit,b.Kit.Count(Berth.Pocket)+b.Kit.Count(Berth.Well)+b.Kit.Count(Berth.Scoop)==0);
+                b.Box();if(b.Kit.Count(Berth.Iced)==b.Kit.All.Count && b.Kit.Tub>0)b.Pack(); // The last box may have less than four.
                 b.Same(boxed);
             }
             Check(b.Kit.All.Count==0 && boxed==caught && books.Aboard==caught && b.W.Fishing.Hold.ReservedSlots==b.Kit.Boxes,"every fish boxed "+boxed);
@@ -704,7 +731,7 @@ namespace Minnow
             b.ScoopOne();b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Take),"take");
             int first=b.Kit.Held(1);
             b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"ice");
-            b.Kit.Stow(null,true);
+            b.Pack();
             Check(b.Kit.Full && b.Kit.Boxes==1,"boxes full");
             b.Stand(1,WellFeet);b.Kit.Request(2,HaulAct.Scoop); // The host allows it. The prompt offers to let the fish go instead.
             while(b.Kit.Count(Berth.Scoop)>0)
@@ -719,20 +746,38 @@ namespace Minnow
             Check(start>=first && b.Kit.All.Count==0 && b.Rig.Keep==0,"net can come home");
         }
 
-        // Four pads hold rod boxes. Fish iced by several people between two ticks still never take more than the other two, or the buyer would refuse the catch.
+        // Net fish of every size lie inside the tray and under its cover, and the crew's ice does not hide them.
+        static void NetTray()
+        {
+            foreach(var kind in new[]{MarketFish.Herring,MarketFish.Mackerel,MarketFish.Pollock,MarketFish.Salmon,MarketFish.Cod})
+                foreach(float size in new[]{FishMark.Least,1,FishMark.Most})foreach(bool iced in new[]{false,true})for(int i=0;i<4;i++)
+                {
+                    float length=FishMark.Length(kind)*.01f*size;string what=$"{kind} {size}, iced {iced}, {i}";
+                    V at=IceStation.NetFish(i,kind,length,size,iced,out float grow);
+                    float half=WellPile.Half(kind)*size*grow; // Half its thickness as drawn, metres.
+                    Check(length*grow<=.801f && MathF.Abs(at.X)+.145f*length*grow<=IceStation.Inside/2+.001f,"inside the walls: "+what);
+                    Check(at.Y-half>=-.042f && at.Y+half<.121f && (!iced || at.Y+half>IceStation.Flakes),"between bottom and cover: "+what);
+                }
+        }
+        // Four pads hold rod boxes. The net takes only the other two, or the buyer would refuse the catch. A box in the chest takes no fifth fish and no other kind.
         static void NetIceRush()
         {
             var b=new NetBoat();b.W.IceOpen=true;b.Ring();b.Haul();b.Order(NetOrder.Release);b.W.Fishing.Hold.Slots=4;
-            var hold=new CommercialHold(1,6);bool full=false; // full: the chest refused an armful, or took only a part.
-            for(int n=0;n<6 && !full;n++) // Armfuls. Nothing is boxed in between.
+            var hold=new CommercialHold(1,6);b.Commit=box=>hold.Transfer(1,hold.Revision,b.W.Fishing.Hold.Clock,4,box);
+            CatchHold Tub()=>b.W.Fishing.Hold;
+            for(int n=0;n<6 && !b.Kit.Full;n++) // Armfuls.
             {
                 b.ScoopOne();b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Take),"take");
-                b.Stand(1,ChestFeet);b.Kit.Request(2,HaulAct.Ice);full=b.Kit.Held(1)>0;
-                Check(b.Kit.Count(Berth.Iced)<=2*NetHaul.ScoopFish,b.Kit.Count(Berth.Iced)+" fish iced for two boxes");
+                b.Stand(1,ChestFeet);b.Kit.Request(2,HaulAct.Ice);
+                Check(b.Kit.Tub<=4 && b.Kit.Tub==b.Kit.Count(Berth.Iced) && b.Kit.All.Where(f=>f.At==Berth.Iced).All(f=>f.Kind==Tub().Net && f.Ice<0),"one kind in the tub, without ice yet");
+                Check(!Tub().Room && !b.W.Fishing.CanLift && Tub().CurrentCents==0,"no rod fish among them, and the net's fish are paid by weight only once");
+                if(b.Kit.Held(1)>0)Check(!b.Kit.Request(2,HaulAct.Ice),"no fifth fish");
+                var fresh=Enumerable.Range(0,Tub().Count).Select(k=>Tub().Mark(k).Bits).OrderBy(x=>x).ToArray(); // What every screen draws in the tub.
+                Check(fresh.SequenceEqual(b.Kit.All.Where(f=>f.At==Berth.Iced).Select(f=>b.Kit.Mark(f).Bits).OrderBy(x=>x)),"each at its size");
+                b.Kit.SetDown(1);b.Pack();
             }
-            Check(full && b.Kit.Count(Berth.Iced)>NetHaul.ScoopFish,"ices "+b.Kit.Count(Berth.Iced)+" fish, then no more");
-            b.Kit.Stow(box=>hold.Transfer(1,hold.Revision,b.W.Fishing.Hold.Clock,4,box),true);
-            Check(b.Kit.Count(Berth.Iced)==0 && hold.Used<=2,"all of it can be sold");
+            Check(b.Kit.Full && b.Kit.Boxes==2 && Tub().Slots==4 && Tub().ReservedSlots==2,"two boxes, then no more");
+            Check(b.Kit.Count(Berth.Iced)==0 && hold.Used==2,"all of it can be sold");
         }
 
         // Five places taken, three herring in the sixth box and a fourth iced in the day's last tick. The full box is paid once.
@@ -753,7 +798,7 @@ namespace Minnow
                     b.Stand(1,WellFeet);Check(b.Kit.Request(2,HaulAct.Scoop),"scoop");
                     b.Until(()=>b.Kit.Lift==NetHaul.LiftTicks && MathF.Abs(b.Kit.Sway)>NetHaul.Steady && MathF.Abs(b.Kit.Sway)<=.3f,900,"swinging a little");
                     Check(b.Kit.Request(2,HaulAct.Tip) && b.Kit.Count(Berth.Deck)==1 && b.Kit.Request(2,HaulAct.Take) && b.Kit.Held(1)==3,"three in hand, one on deck");
-                    b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"three iced");
+                    b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"three in the tub");
                     b.Stand(1,b.Kit.All.First(f=>f.At==Berth.Deck).Spot);Check(b.Kit.Request(2,HaulAct.Pick),"the fourth");
                     b.Stand(1,ChestFeet);
                     while(Harbor.DayTicks-p.Left<b.W.Fishing.Hold.Clock)p.Tick(default);

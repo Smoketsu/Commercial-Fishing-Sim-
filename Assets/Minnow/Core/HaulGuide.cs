@@ -13,7 +13,7 @@ namespace Minnow
         public struct Loose{public MarketFish Kind;public FishMark Mark;public V Spot;} // A fish lying on deck. Mark: its size and freshness.
         public const int MostLoose=60;                 // Loose fish one message can list. Later ones appear as earlier ones are picked up.
         public const int MostMarks=NetHaul.MostFish+NetHaul.ScoopFish+NetHaul.WellFish+6*NetHaul.ScoopFish; // Fish in every other place at once.
-        public const int MostBytes=45+2*MostMarks+15*MostLoose; // Largest message: 45 bytes, 15 for each loose fish and two for each other. Fits one network packet.
+        public const int MostBytes=49+2*MostMarks+15*MostLoose; // Largest message: 49 bytes, 15 for each loose fish and two for each other. Fits one network packet.
         public int Tick;                    // Host tick when this was written. Zero means nothing received.
         public int Sea;                     // Trial epoch this belongs to. Older than the world means ignore it.
         public HaulPhase Phase;
@@ -24,6 +24,9 @@ namespace Minnow
         public float Sway;                  // Scoop's distance from the middle of the well, metres.
         public byte Boxes,IcedBig,IcedHerring;
         public byte RoomBig,RoomHerring; // Fish of each kind the boxes still have room for.
+        public byte SpaceBig,SpaceHerring; // Those of them that fit in the tub in the ice chest now.
+        public byte Tub;                    // Net fish in the tub while it stands in the chest.
+        public bool Packing;                // That box has its ice and takes no more fish.
         public byte Escaped;                // Fish that got out before the bottom shut.
         public byte Netted;                 // Fish the net has round it, see NetHaul.Netted.
         public bool Powered,Overboard;
@@ -41,7 +44,12 @@ namespace Minnow
             return i<marks.Count?marks[i]:new FishMark(FishMark.Usual,100);
         }
         public int Room(MarketFish kind)=>kind==MarketFish.Herring?RoomHerring:RoomBig;
+        public int Space(MarketFish kind)=>kind==MarketFish.Herring?SpaceHerring:SpaceBig;
         public int InWell=>Big+Herring;
+        /// <summary>Fish between the net and the ice chest.</summary>
+        public int Waiting=>Pocket+Scoop+InWell+OnDeck.Count+Held.Sum(n=>n);
+        /// <summary>The box in the ice chest has to be packed now: it is full, begun, or the last one.</summary>
+        public bool Pack=>Packing || Tub==4 || Tub>0 && Waiting==0;
 
         public static HaulState From(NetHaul h,int tick,int sea)
         {
@@ -52,6 +60,7 @@ namespace Minnow
                 Big=(byte)h.Count(Berth.Well,NetHaul.Large),Herring=(byte)h.Count(Berth.Well,MarketFish.Herring),
                 ScoopHerring=(byte)h.Count(Berth.Scoop,MarketFish.Herring),Lift=(byte)h.Lift,Sway=h.Sway,Boxes=(byte)h.Boxes,IcedBig=(byte)h.Big,IcedHerring=(byte)h.Herring,
                 RoomBig=(byte)h.Room(NetHaul.Large),RoomHerring=(byte)h.Room(MarketFish.Herring),
+                SpaceBig=(byte)h.Space(NetHaul.Large),SpaceHerring=(byte)h.Space(MarketFish.Herring),Tub=(byte)h.Tub,Packing=h.Packing,
                 Escaped=(byte)(phase>=HaulPhase.Gathering?Math.Min(255,h.Escaped):0),
                 Powered=h.Powered,Overboard=h.Overboard,Spare=(short)h.Spare,Netted=(byte)h.Netted};
             for(int i=0;i<6;i++){s.Held[i]=(byte)h.Held(i);s.HeldKind[i]=h.HeldKind(i);}
@@ -71,6 +80,7 @@ namespace Minnow
             using var buffer=new MemoryStream(256);using var w=new BinaryWriter(buffer);
             w.Write(Tick);w.Write(Sea);w.Write((byte)Phase);w.Write(Purse);w.Write(Pocket);w.Write(Scoop);w.Write(Big);w.Write(Herring);
             w.Write(PocketHerring);w.Write(ScoopHerring);w.Write(Lift);w.Write(Sway);w.Write(Boxes);w.Write(IcedBig);w.Write(IcedHerring);w.Write(RoomBig);w.Write(RoomHerring);
+            w.Write(SpaceBig);w.Write(SpaceHerring);w.Write(Tub);w.Write(Packing);
             w.Write(Escaped);w.Write(Powered);w.Write(Overboard);w.Write(Spare);
             for(int i=0;i<6;i++){w.Write(Held[i]);w.Write((byte)HeldKind[i]);}
             foreach(var m in marks)w.Write(m.Bits); // The counts above say how many.
@@ -85,6 +95,7 @@ namespace Minnow
             var s=new HaulState{Tick=r.ReadInt32(),Sea=r.ReadInt32(),Phase=(HaulPhase)r.ReadByte(),Purse=r.ReadByte(),Pocket=r.ReadByte(),
                 Scoop=r.ReadByte(),Big=r.ReadByte(),Herring=r.ReadByte(),PocketHerring=r.ReadByte(),ScoopHerring=r.ReadByte(),Lift=r.ReadByte(),Sway=r.ReadSingle(),Boxes=r.ReadByte(),
                 IcedBig=r.ReadByte(),IcedHerring=r.ReadByte(),RoomBig=r.ReadByte(),RoomHerring=r.ReadByte(),
+                SpaceBig=r.ReadByte(),SpaceHerring=r.ReadByte(),Tub=r.ReadByte(),Packing=r.ReadBoolean(),
                 Escaped=r.ReadByte(),Powered=r.ReadBoolean(),Overboard=r.ReadBoolean(),Spare=r.ReadInt16()};
             for(int i=0;i<6;i++){s.Held[i]=r.ReadByte();s.HeldKind[i]=(MarketFish)r.ReadByte();}
             int count=s.Pocket+s.Scoop+s.InWell; // Fish that are not on deck.
@@ -108,6 +119,7 @@ namespace Minnow
             V view=Motor.Wish(new Command{Yaw=s.Yaw,Z=1})*MathF.Cos(pitch)-V.UnitY*MathF.Sin(pitch);
             return V.Dot(view,d)/MathF.Max(.01f,d.Length());
         }
+        public const string NoTub="Pack the box in the chest first"; // The fish in hand can't go in the tub now, see Fishery.NetSpace.
         // Actions for the E, R and G keys. Any of them may be None. slot: this player's crew slot.
         // use: what E does. take: what R does. drop: what G does. The returned words are null away from the net's work places.
         // sharks: Threat.Hungry, so a fish thrown from beside the well draws them off.
@@ -127,7 +139,8 @@ namespace Minnow
                 {
                     if(!iceOpen)return "E  Open ice chest     G  Put down";
                     if(s.Room(s.HeldKind[slot])==0)return $"No box left for {load}     G  Throw back";
-                    use=HaulAct.Ice;return $"E  Ice {load}     G  Put down";
+                    if(s.Space(s.HeldKind[slot])==0)return NoTub+"     G  Put down";
+                    use=HaulAct.Ice;return $"E  Box {load}     G  Put down";
                 }
                 string down="G  Put down"; // Words for the G key.
                 if(sharks && NetHaul.AtWell(self.Pos)){drop=HaulAct.Feed;down="G  Throw one to the sharks";}
@@ -164,6 +177,7 @@ namespace Minnow
             if(s.Overboard)return "Get the swimmer aboard first";
             if(!s.Powered)return "No power to the winch";
             if(n.Held>0)return s.Room(n.HeldKind)>0?"Take the fish to the ice chest":"Throw them back at the open ice chest";
+            if(n.Job==NetJob.Deck && s.Pack)return s.Packing?"Seal the box and carry it to its pad":"Add ice to the box in the chest";
             // A lone player who took the wheel back still has to stop the engine before leaving it for the winch.
             if(s.Phase>=HaulPhase.Pursing && s.Phase<=HaulPhase.Gathering && (steers || n.Job==NetJob.Skipper && n.Throttle>.05f))
                 return n.Throttle>.05f?"Put the engine in neutral":"Stay still while the net comes in";

@@ -4,7 +4,7 @@ using Object=UnityEngine.Object;
 
 namespace Minnow
 {
-    // Local presentation of the net's catch: fish alongside, the scoop, the well, fish in hands and closed boxes.
+    // Local presentation of the net's catch: fish alongside, the scoop, the well, fish in hands and in the ice chest.
     // NetRigView draws the winch, davit, well and net. No colliders, like the rest of the presentation hull.
     sealed class NetCatchView
     {
@@ -12,7 +12,6 @@ namespace Minnow
         readonly Transform hull,root;       // Drawn hull, and the parent of everything here.
         readonly Transform scoop,fall;      // Middle of the hoop with its bag, and the rope from the davit.
         readonly List<Transform> big=new List<Transform>(),herring=new List<Transform>(); // Reused fish models of each kind. big: NetHaul.Large, mackerel or salmon.
-        readonly Transform[] boxes=new Transform[NetHaul.MaxBoxes]; // Closed boxes on the deck pads.
         readonly NettedFish water;          // Moves the fish that are still in the net, with their splashes.
         readonly List<Material> paints=new List<Material>();        // Destroyed with the view.
         readonly Material twine;
@@ -41,11 +40,6 @@ namespace Minnow
             scoop=NetRigView.Group(root,"Scoop",Dip);
             view.AddGear("BrailScoop",scoop,-Y*.42f);          // Its hoop is this far above the bottom of the bag.
             fall=NetRigView.Part(root,PrimitiveType.Cylinder,twine,Tip,Vector3.one);
-            for(int i=0;i<boxes.Length;i++)
-            {
-                boxes[i]=NetRigView.Group(root,"Net box "+(i+1),Deck.Pad(5-i).U());
-                view.AddGear("FishBox",boxes[i],Vector3.zero);
-            }
             water=new NettedFish(root,ship.fish.rods[0],paints,lit,NetHaul.MostFish,sea);
         }
         // Places one fish. mark: its size and freshness. at, way: its middle and how it is turned, in the world. mine: this player holds it.
@@ -164,9 +158,15 @@ namespace Minnow
                     else Put(s.HeldKind[seat],mark,hull.TransformPoint(who.Pos.U())+facing*(new Vector3(0,1.02f,.42f)+stack),facing*Quaternion.Euler(0,6*i,0));
                 }
             }
+            var tub=world.Fishing.Hold;       // The tub in the ice chest or in somebody's arms, shared with the rods.
+            for(int k=0;k<FishView.NetFish(tub);k++)
+            {
+                var at=view.fish.NetFish(tub,k,out var way,out float grow);
+                Put(tub.Net,tub.Mark(k),at,way,read:world.Ice!=0 || tub.Carrier!=0,grow:grow); // Nobody can read a fish through the lid.
+            }
+            view.fish.NetBoxes(s.Boxes,hull);
             for(int i=usedBig;i<big.Count;i++)big[i].gameObject.SetActive(false);
             for(int i=usedHerring;i<herring.Count;i++)herring[i].gameObject.SetActive(false);
-            for(int i=0;i<boxes.Length;i++)boxes[i].gameObject.SetActive(i<s.Boxes);
         }
     }
 }

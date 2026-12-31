@@ -146,8 +146,8 @@ namespace Minnow
                 DangerPins(self,swimmers);KrakenPins();BirdPins();JunkHud(w,h);
                 if(showBuyer)PinWorld(Harbor.Berth.U()+Vector3.up*5,
                     Harbor.Speed(latest.Hull)<Harbor.DockLimit(DockSkill)?"Buyer":$"Buyer, below {Harbor.DockLimit(DockSkill):0.#} kn",honey);
-                if(fish.Hold.Carrier==Me && fish.Hold.Slots<6)
-                    PinWorld(display.Hull.World(Deck.Pad(fish.Hold.Slots)).U(),"Pad "+(fish.Hold.Slots+1),seaGlass);
+                if(fish.Hold.Carrier==Me && fish.Hold.Pad<6)
+                    PinWorld(display.Hull.World(Deck.Pad(fish.Hold.Pad)).U(),"Pad "+(fish.Hold.Pad+1),seaGlass);
                 FishTip();
                 OrderHud(w,h);if(!summary)HandHud(w,h,sonar);
                 if(captions && Time.unscaledTime<captionEnd)

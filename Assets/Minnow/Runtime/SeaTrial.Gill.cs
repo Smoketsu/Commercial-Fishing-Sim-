@@ -18,7 +18,7 @@ namespace Minnow
         GillView gillView;                    // Hauler, pen, net, markers and fish. Built the first time the gear is seen.
         bool gillChanged;                     // An order was accepted since the last packet.
         GillStage sentGill,heardGill;         // Stage in the last packet that went reliably, and the last one this screen made a sound for.
-        int heardGillSea,heardHang,heardPen,heardGillIced; // Trip from 1, and the fish in the mesh, in the pen and iced, when this screen last made a sound.
+        int heardGillSea,heardHang,heardPen,heardGillIced,heardGillBoxes; // Trip from 1, the fish in the mesh, in the pen and iced, and the boxes latched, when this screen last made a sound.
         byte heardStruck,heardBitten;         // The net's two counters then.
         int fresh;                            // Fish that swam into the net in the last few seconds.
         float freshUntil;                     // Unscaled time in seconds until which they count as new.
@@ -246,8 +246,9 @@ namespace Minnow
                 if(hang>heardHang)Spot("Fish0",GillGear.Mesh,.45f,Bus.Gear,"Fish at the rail");
                 if(pen>heardPen)Spot("Slap1",GillGear.Pen.Centre,.8f);
                 if(iced>heardGillIced)Spot("Ice",IceStation.Opening,.7f);
+                if(s.Boxes>heardGillBoxes)Spot("Latch",Deck.Pad(6-s.Boxes),.8f,Bus.Gear,"Box secured");
             }
-            heardStruck=s.Struck;heardBitten=s.Bitten;heardGill=s.Stage;heardHang=hang;heardPen=pen;heardGillIced=iced;heardSeal=s.Seal;
+            heardStruck=s.Struck;heardBitten=s.Bitten;heardGill=s.Stage;heardHang=hang;heardPen=pen;heardGillIced=iced;heardGillBoxes=s.Boxes;heardSeal=s.Seal;
         }
     }
 }

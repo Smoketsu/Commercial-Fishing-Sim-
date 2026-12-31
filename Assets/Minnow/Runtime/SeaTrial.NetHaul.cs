@@ -15,7 +15,7 @@ namespace Minnow
         NetCatchView haulView;                // Fish, scoop and boxes. Built the first time the catch is seen.
         bool haulChanged;                     // An order was accepted since the last packet.
         HaulPhase sentPhase,heardPhase;       // Phase in the last reliable packet, and the last one this screen made a sound for.
-        int heardScoop,heardIced;             // Fish in the scoop and iced when this screen last made a sound.
+        int heardScoop,heardIced,heardBoxes;  // Fish in the scoop, fish iced and boxes latched when this screen last made a sound.
 
         // A net that catches fish is aboard. The plain winch practice has its own network version and no fish.
         bool NetFishing=>NetAboard && net.NetworkConfig.ProtocolVersion!=NetPracticeProtocol;
@@ -37,7 +37,7 @@ namespace Minnow
             haulView?.Dispose();haulView=null;
             if(view && view.fish)view.fish.DropNet();
             haul=null;haulSeen=new HaulState();haulChanged=false;
-            sentPhase=heardPhase=HaulPhase.Ready;heardScoop=heardIced=0;
+            sentPhase=heardPhase=HaulPhase.Ready;heardScoop=heardIced=heardBoxes=0;
         }
 
         // Host, before the crew and stock clocks move on. Puts finished boxes in the company's books.
@@ -206,7 +206,8 @@ namespace Minnow
             if(s.Scoop>heardScoop)Spot("Splash",new V(-2.4f,.5f,-4.4f),.35f);
             else if(s.Scoop<heardScoop && s.Phase!=HaulPhase.Spare)Spot("Slap1",NetHaul.Well,.8f);
             if(iced>heardIced)Spot("Ice",IceStation.Opening,.7f);
-            heardPhase=s.Phase;heardScoop=s.Scoop;heardIced=iced;
+            if(s.Boxes==heardBoxes+1)Spot("Latch",Deck.Pad(6-s.Boxes),.8f,Bus.Gear,"Box secured");
+            heardBoxes=s.Boxes;heardPhase=s.Phase;heardScoop=s.Scoop;heardIced=iced;
         }
     }
 }

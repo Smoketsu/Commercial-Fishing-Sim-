@@ -5,7 +5,7 @@ namespace Minnow
 {
     public enum FishAction : byte { Take, Bait, Cast, Strike, Lift, Rack, Accept, Ice, Seal, Carry, Stow, Return, Cut, GrabFish, DropFish, Deposit }
     public enum RodPhase : byte { Ready, Waiting, Dip, Fighting, Alongside, Missed, Broken, EmptyWater, Swing, Loose, Held, Escaped, Thrown }
-    public enum Pack : byte { Filling, Iced, Closed }
+    public enum Pack : byte { Filling, Iced, Closed, Latched } // Latched: a net box stands on its pad and waits a tick for the company's books, see NetHaul.Stow.
 
     // One identity per hook. Changing hands never constructs another fish or restarts its fight.
     public struct Rod
@@ -63,7 +63,7 @@ namespace Minnow
     public struct CatchHold
     {
         public ulong Carrier;
-        // Packed: three bits for the fish in each latched box, 18 in all, and then one bit for each fish in the tub that is a pollock.
+        // Packed: three bits for the fish in each latched box, 18 in all, then one bit for each fish in the tub that is a pollock, and from bit 22 five bits for the kind of net fish in the tub, 0 for rod fish.
         public int Revision,Clock,Packed,StoredCents,FrozenCents,FirstLanding;
         int a,b,c,d; // One fish in the tub each: the tick it left the water, and its size number from bit StampBits up. See Age and Mark.
         public int Escaped;
@@ -74,14 +74,18 @@ namespace Minnow
         public Pack Stage;
         public const int BoxBits=(1<<18)-1; // The part of Packed that counts boxed fish.
         public int InSlot(int i)=>(Packed>>(3*i))&7;
-        public bool Pollock(int i)=>(Packed>>(18+i)&1)!=0; // Fish i in the tub, 0 to 3, is a pollock.
+        public bool Pollock(int i)=>(Packed>>(18+i)&1)!=0; // Rod fish i in the tub, 0 to 3, is a pollock.
+        public MarketFish Net=>(MarketFish)(Packed>>22&31); // The kind of net fish in the tub, which is one kind in every net box, or 0 for rod fish.
+        public bool Netted=>Net!=0;
+        public int Pad=>Netted?6-ReservedSlots:Slots;       // Where this box goes. Rod boxes fill the pads from the first one, and net boxes from the last.
+        public FishAction Next=>Stage==Pack.Filling?FishAction.Ice:Stage==Pack.Iced?FishAction.Seal:FishAction.Carry; // What the box in the chest needs next.
         public int Total
         {
             get {int n=Count;for(int i=0;i<Slots;i++) n+=InSlot(i);return n;}
         }
         public byte ReservedSlots;
         public bool Full=>Slots+ReservedSlots>=6;
-        public bool Room=>!Full && Count<4 && Stage==Pack.Filling;
+        public bool Room=>!Full && Count<4 && Stage==Pack.Filling && !Netted; // For one more rod fish.
         const int GradeTicks=FishMark.GradeTicks;
         const int StampBits=25;        // A stamp below this many bits leaves six for the size. That is a week of ticks.
         // Ices the tub. From then on the stamps hold the freshness instead of the tick, because it can't change any more.
@@ -94,7 +98,7 @@ namespace Minnow
         int Of(int i)=>i==0 ? a:i==1 ? b:i==2 ? c:d;
         int Age(int i)=>Clock-(Of(i)&((1<<StampBits)-1));
         public FishMark Mark(int i)=>new FishMark(Of(i)>>StampBits,Stage==Pack.Filling ? FishMark.FreshOf(Age(i)):Of(i)&127); // Size and freshness of fish i in the tub, 0 to 3.
-        int Price(int i)=>i>=Count ? 0:25*FishMark.Percent(FishMark.GradeOf(Age(i)));
+        int Price(int i)=>i>=Count || Netted ? 0:25*FishMark.Percent(FishMark.GradeOf(Age(i)));
         public int NextGradeTicks
         {
             get
@@ -118,11 +122,20 @@ namespace Minnow
             if(!Room || exposure<0 || exposure>Clock) throw new ArgumentOutOfRangeException(nameof(exposure));
             RecordLanding(exposure,pollock,size);
         }
+        // Puts one net fish in the tub. The net keeps the fish itself for the company's books. kind: its species. air: tick it left the water. size: its size number.
+        public void Fill(MarketFish kind,int air,int size)
+        {
+            if(Count==0){ReservedSlots++;Packed|=(int)kind<<22;} // Its pad stays reserved when the box stands on it.
+            Put(air|size<<StampBits);
+        }
         void RecordLanding(int exposure,bool pollock,int size)
         {
-            exposure|=size<<StampBits;
             if(pollock) Packed|=1<<(18+Count);
             if(FirstLanding==0) FirstLanding=Math.Max(1,Clock);
+            Put(exposure|size<<StampBits);
+        }
+        void Put(int exposure)       // exposure: tick and size as in a, b, c and d.
+        {
             switch(Count) {case 0:a=exposure;break;case 1:b=exposure;break;case 2:c=exposure;break;case 3:d=exposure;break;}
             Count++; Revision++;
         }
@@ -130,9 +143,11 @@ namespace Minnow
         {
             batches|=(ulong)(FrozenCents/50)<<(8*Slots);
             StoredCents+=FrozenCents;
-            Packed=Packed&BoxBits|Count<<(3*Slots);
-            Slots++;Count=0;FrozenCents=0;Stage=Pack.Filling;Carrier=0;Revision++;
+            int box=Count<<(3*Slots); // Its count, in place in Packed.
+            Slots++;Clear();Packed|=box;
         }
+        /// <summary>An empty tub stands in the chest.</summary>
+        public void Clear(){Packed&=BoxBits;Count=0;FrozenCents=0;Stage=Pack.Filling;Carrier=0;Revision++;}
     }
 
     // Unmanaged layout is shared with the unreliable world snapshot. No per-fish GameObjects on the wire.
@@ -151,6 +166,14 @@ namespace Minnow
             if(id!=0) for(int n=0;n<6;n++) if(At(n).Owner==id) return n;
             return -1;
         }
+        /// <summary>Net fish of this kind that fit in the tub now. None while it is being packed, or while rod fish are in it or on their way to it.</summary>
+        public int NetSpace(MarketFish kind)=>Hold.Carrier!=0 || Hold.Stage!=Pack.Filling ? 0 :
+            Hold.Netted ? (Hold.Net==kind ? 4-Hold.Count:0) : Hold.Count+Pending>0 || Hold.Full ? 0:4;
+        /// <summary>Net fish of this kind that the tub and all free pads still take, once the boxes before them are packed.</summary>
+        public int NetRoom(MarketFish kind)=>(Hold.Net==kind && Hold.Stage==Pack.Filling ? 4-Hold.Count:0)+
+            4*Math.Max(0,6-Hold.Slots-Hold.ReservedSlots-(!Hold.Netted && Hold.Count>0 || Pending>0 ? 1:0)); // Rod fish need a pad of their own.
+        /// <summary>Net fish in the tub while it stands in the ice chest.</summary>
+        public int NetTub=>Hold.Netted && Hold.Carrier==0 && Hold.Stage!=Pack.Latched ? Hold.Count:0;
         public bool Busy(ulong id)=>id!=0 && (Hold.Carrier==id || Owned(id)>=0);
         public static bool Reach(V feet,int n)=>n>=0 && n<6 && V.DistanceSquared(feet,Deck.Casting(n))<=.95f*.95f;
         public static int Nearest(V feet)
