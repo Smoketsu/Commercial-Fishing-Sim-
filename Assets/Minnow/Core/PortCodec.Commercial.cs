@@ -11,6 +11,9 @@ namespace Minnow
         const int CFY5=0x35594643;
         const int CFY6=0x36594643; // Adds the contracts themselves. CFY5 only kept each quota.
         const int CFYU=0x55594643; // The same step for test companies.
+        const int CFYB=0x42594643; // These three add the size of every fish sold and what the rod fish lost by lying warm: a company without commercial books,
+        const int CFY8=0x38594643; // one with them,
+        const int CFYW=0x57594643; // and a test company. An older build must not open them, because it would read a size as a gutted fish.
         const int Largest=8388608; // Most bytes in a save. The Northbound full every day for 255 contracts comes to about five million.
         const int CFYT=0x54594643; // A test company. Ordinary companies never carry it, so neither kind opens as the other.
 
@@ -165,10 +168,11 @@ namespace Minnow
             {
                 w.Write(p.Lot);w.Write((byte)p.Offset);w.Write(p.School);w.Write((byte)p.Sample);w.Write((byte)p.Kind);
                 w.Write(p.Air);w.Write(p.Grams);w.Write((byte)p.Place);w.Write((byte)(p.Slot+1));w.Write(p.Ice);
-                w.Write((byte)(p.Prepared?1|p.Size+1<<1:p.Size+1<<1));w.Write(p.Supported); // Bit 0: prepared. Above it the size number plus one, which was 0 before price went by size.
+                w.Write((byte)(p.Prepared?1|p.Size+1<<1:p.Size+1<<1));w.Write(p.Supported); // Bit 0: prepared. Above it the size number plus one, which is 0 for a fish without one.
             }
         }
-        static void ReadCargo(BinaryReader r,Receipt d,Format format)
+        // sized: the save has the size of every fish.
+        static void ReadCargo(BinaryReader r,Receipt d,Format format,bool sized)
         {
             if(format==Format.Public){d.Cargo=ReadBatches(r);return;}
             int n=r.ReadUInt16();Check(n<=512);
@@ -179,6 +183,7 @@ namespace Minnow
                 var (lot,offset,school,sample)=(r.ReadInt64(),r.ReadByte(),r.ReadInt32(),r.ReadByte());
                 var (kind,air,grams,place)=((MarketFish)r.ReadByte(),r.ReadInt32(),r.ReadInt32(),(Custody)r.ReadByte());
                 var (slot,ice,look,supported)=(r.ReadByte()-1,r.ReadInt32(),r.ReadByte(),r.ReadBoolean()); // look: see WriteCargo.
+                Check(sized || look<=1);
                 d.Items[i]=new CargoItem(lot,offset,school,sample,kind,air,grams,place,slot,ice,(look&1)!=0,supported,(look>>1)-1);
             }
             var hold=new CommercialHold(1,20);

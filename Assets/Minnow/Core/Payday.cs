@@ -51,7 +51,7 @@ namespace Minnow
         internal CargoItem[] Items=Array.Empty<CargoItem>();
         public CargoBatch[] Cargo {get;internal set;}=Array.Empty<CargoBatch>();
         public IReadOnlyList<CargoItem> Audit=>Array.AsReadOnly(Items);
-        public int RodLoss=>(Packed>>18)*50; // Cents the rod fish lost by lying warm, in the bits of Packed above the boxes. 0 in receipts from before price went by size.
+        public int RodLoss=>(Packed>>18)*50; // Cents the rod fish lost by lying warm, in the bits of Packed above the boxes. PortCodec works it out for receipts from before price went by size.
         public int FreshCents=>Boxes.Sum()+LooseCents+RodLoss+Cargo.Sum(c=>c.Fresh);
         public int InBox(int i)=>(Packed>>(3*i))&7;
         public int[] Awards=Array.Empty<int>();

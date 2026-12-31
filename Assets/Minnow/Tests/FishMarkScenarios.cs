@@ -44,6 +44,13 @@ namespace Minnow
                 FishMark.Worth(usual,FishMark.Trophy)>FishMark.Worth(usual,FishMark.Trophy-1)*19/10,"never less for a longer one");
             var near=Enumerable.Range(0,20000).Select(i=>FishMark.Grown(FishMark.Roll(i/32,i%32),FishMark.Near)).ToArray(); // Size numbers of fish by the dock.
             Check(Math.Abs(near.Average(n=>FishMark.Worth(usual,n))-usual)<150,$"the usual price by the dock on average, {near.Average(n=>FishMark.Worth(usual,n)):F0} cents");
+            // The label, the tub and the books agree on every size and freshness.
+            for(int size=0;size<=FishMark.Steps;size++)foreach(int age in new[]{0,FishMark.GradeTicks,2*FishMark.GradeTicks})
+            {
+                var tub=new CatchHold{Clock=age};tub.Land(0,1,size);
+                int cents=new CargoItem(1,0,5,0,MarketFish.Pollock,0,1100,Custody.Table,size:size).Cents(age);
+                Check(tub.CurrentCents==cents && new FishMark(size,FishMark.FreshOf(age)).Label(MarketFish.Pollock).EndsWith("$"+Harbor.Price(cents,false)),$"size {size} after {age}: {tub.CurrentCents} and {cents} cents");
+            }
 
             // Through the hold and a saved company. A cod sold before had no size.
             var box=new[]{0,FishMark.Usual,FishMark.Steps,-1}.Select((size,i)=>new CargoItem(1,i,5,i,MarketFish.Cod,0,NetHaul.Weigh(MarketFish.Cod,Math.Max(0,size)),Custody.Box,0,0,i==1,false,size)).ToArray();
@@ -75,6 +82,9 @@ namespace Minnow
                 foreach(var s in new Population(seed,true).Groups.Skip(1))Check(Inlet.Range(s.Center,Harbor.Berth)>=Population.Quay-(s.Bottom?BottomGround.Width:0),$"{s.Species} {Inlet.Range(s.Center,Harbor.Berth):F0} m from the dock on day {seed}");
             var sea=new Population(83);for(int t=0;t<20000;t++)sea.Advance(Harbor.Berth,0,0);
             Check(sea.Groups.Skip(1).All(s=>Inlet.Range(s.Center,Harbor.Berth)>Population.Quay-25),"they stay out there");
+            var moved=new Population(83);moved.Advance(Harbor.Berth,0,0);var still=new Population(83); // One day under way, and the same one before it starts.
+            foreach(var s in moved.Groups.Skip(1))s.Center+=V.UnitX*400;
+            Check(moved.Groups.Skip(1).All(s=>Enumerable.Range(0,s.Capacity).All(i=>s.Size(i)==still.Groups[s.Id].Size(i))),"size goes by where a school starts, not by where it is first seen");
             float Mean(float metres)=>Enumerable.Range(0,20000).Average(i=>FishMark.ScaleOf(FishMark.Grown(FishMark.Roll(i/32,i%32),metres))); // Mean length against the usual one.
             Check(Math.Abs(Mean(FishMark.Near)-1)<.01 && Mean(600)>1.08f && Mean(FishMark.Remote)>1.15f && Mean(3000)==Mean(FishMark.Remote),$"larger far out: {Mean(200):F2} {Mean(600):F2} {Mean(1000):F2}");
             Check(Enumerable.Range(0,FishMark.Steps+1).All(n=>FishMark.Grown(n,200)==n && FishMark.Grown(n,900)>=n && FishMark.Grown(n,900)<=FishMark.Steps),"never smaller, never past the largest");

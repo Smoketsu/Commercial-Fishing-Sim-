@@ -93,9 +93,9 @@ A fish's colour follows from its size number and the region, so nothing more is 
 
 ## How everybody sees the same
 
-The size of a fish comes from which fish it is, its school and its place there, or for a rod the trip and the fish's number, and from how far from the berth it lived. The host works it out once and sends it. The books keep the size number of each fish, because the pay follows from it. They hold it in the byte that said whether a fish was gutted, so an old save loads as before and its fish have no size and the usual price. Freshness comes from the host too.
+The size of a fish comes from which fish it is, its school and its place there, or for a rod the trip and the fish's number, and from how far from the berth it lived. The host works it out once and sends it. The books keep the size number of each fish, because the pay follows from it. They hold it in the byte that said whether a fish was gutted. A save has a new mark for this (`CFYB`, `CFY8` and `CFYW`), so an older build refuses it instead of reading a size as a gutted fish. Older saves open as before: their fish have no size and the usual price, and what their rod fish lost by lying warm is worked out from how many there were. Freshness comes from the host too.
 
-**An older build cannot open a save with sized fish in it, and cannot join a newer one.**
+**An older build cannot open a save that this version has written, and cannot join a newer one.**
 
 | Where the fish is | What travels |
 | --- | --- |
@@ -115,12 +115,15 @@ The size of a fish comes from which fish it is, its school and its place there, 
 | `Grown(size,metres)`, `far` | FishMark.cs | | Size number of a fish that lives so far out, and that distance as 0 near to 1 remote |
 | `Trophy` | FishMark.cs | 56 | Smallest size number of a trophy, 1.4 times the usual length |
 | `Worth(price,size)` | FishMark.cs | | Cents for a fresh fish, to the nearest 50. `price` is for the usual size. A size below 0 has none and brings `price` |
+| `Pay(price,size,grade)` | FishMark.cs | | Cents for a fish of that size and freshness, the same on its label, in the tray and in the books. To the nearest 50 when it has a size |
 | `CommercialHold.Sized(kind)`, `CutCod` | CommercialHold.cs | , 5000 | Whether a kind pays by size, and cents for a gutted cod of the usual size |
 | `CargoItem.Size` | CommercialHold.cs | -1 to 62 | Size number of a fish in the books, -1 for none |
+| `CFYB`, `CFY8`, `CFYW` | PortCodec.Commercial.cs | | Marks at the start of a save with sizes: a company in contract one, one after it, and a test company |
+| `sized`, `loss` | PortCodec.cs | | Whether a save has such a mark, and the cents its rod fish lost when it has not |
 | `look` | PortCodec.Commercial.cs | | Saved byte of a fish: bit 0 for gutted, and the size number plus one above it |
 | `least`, `most` | PortCodec.Commercial.cs | | Cents for the smallest and the largest fish of a kind, which a saved box must lie between |
 | `TopRod`, `ValidRod` | PortCodec.Commercial.cs | $75 | The largest rod fish, and whether so many of them can bring that much |
-| `School.Size(i)`, `home` | Grounds.cs | | Size number of fish `i` of a school, and the metres from the berth it goes by, measured once |
+| `School.Size(i)`, `home` | Grounds.cs | | Size number of fish `i` of a school, and the metres from the berth to where the school starts the day |
 | `Quay`, `Shy` | Grounds.cs | 170, 20 | Metres from the berth that every rod school in Gull Inlet starts beyond, and how much nearer one may stray later |
 | `Room(p,radius)` | Grounds.cs | | Whether a school may swim there |
 | `Rod.Size`, `hook` | FirstFish.cs | | Size number of the fish on a rod, -1 for the usual one, and the field that holds it above `Rod.Fish` |
