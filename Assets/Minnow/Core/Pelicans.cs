@@ -36,6 +36,7 @@ namespace Minnow
         public const int Rising=125;    // Way back up, 2.5 seconds.
         public const int Soonest=50,Latest=200; // Shortest and longest time over the boat between two dives, 1 to 4 seconds.
         public const int Pause=Coming;  // Time between the end and the receipt, so that the last bird gets home and everybody can read what they took.
+        public const int Told=400;      // Time for which the crew reads that the sale did not go through, 8 seconds.
         public const int Late=20;       // Ticks before it lands in which a slap already hits it.
         public const int Nerves=3;      // Slaps one pelican takes before it gives up.
         public const int Share=5;       // They never take more than one in this many of the fish they could take.
@@ -46,7 +47,7 @@ namespace Minnow
         public const float Room=2.2f;   // They land at least this far from everybody where they can, metres.
 
         public RaidStage Stage;
-        public int Left;                // Ticks in which new dives can still come. When it is over: ticks until the sale goes through.
+        public int Left;                // Ticks in which new dives can still come. When it is over: ticks until the sale goes through. Refused: ticks for which the crew is still told.
         public int Age;                 // Ticks since it began. Turns the birds round the boat.
         public int Stolen,Limit;        // Fish they have, and the most they take.
         public Pelican A,B,C,D,E,F;     // The birds, in the order of BirdLife.Roost.
@@ -131,10 +132,12 @@ namespace Minnow
 
         // A leak, water in the boat or a squall about to hit. The sale must not wait then, because a boat that sinks is paid nothing.
         bool Threatened=>Risk.End!=Loss.None || Risk.Water.Holes!=0 || Risk.Water.Total>0 || Risk.Alert;
-        // The crew starts to sell. fish: how many of those aboard a pelican could take. False: no raid, so the sale goes on.
+        // The sale did not go through after the raid.
+        public void RefuseSale(){Raid.Stage=RaidStage.Refused;Raid.Left=PelicanRaid.Told;}
+        // The crew starts to sell. fish: how many of those aboard a pelican could take. False: no raid, so the sale goes on. One raid a trip.
         public bool StartRaid(int fish)
         {
-            if(Raid.Busy || Threatened || fish<PelicanRaid.Least)return false;
+            if(Raid.Stage>RaidStage.Called || Threatened || fish<PelicanRaid.Least)return false;
             int players=0;                  // People aboard. The hired deckhand doesn't slap pelicans.
             foreach(var s in Crew)if(s.Player && s.Mode!=Mode.Ghost)players++;
             raidDice=new Random(Fishing.TripSeed);
@@ -146,6 +149,7 @@ namespace Minnow
         // Once per tick. steal: takes one fish out of the boat and says which, 0 when there is none to take. True once, when the sale may go through.
         public bool StepRaid(Func<MarketFish> steal)
         {
+            if(Raid.Stage==RaidStage.Refused && Raid.Left>0)Raid.Left--;
             if(!Raid.Busy)return false;
             if(Threatened){Raid.Stage=RaidStage.Over;Raid.Left=0;return true;}
             Raid.Age++;if(Raid.Left>0)Raid.Left--;
@@ -193,10 +197,16 @@ namespace Minnow
             }
             return best;
         }
-        /// <summary>Whether this person's hands are free for a slap. fish, tote, ring: the rods, and who has the tote and the life ring.
-        /// gear: they hold something of the fishing gear, see GearInHand.</summary>
-        public static bool CanSwat(Sailor s,Fishery fish,ulong tote,ulong ring,bool gear)=>
-            !gear && s.Mode==Mode.Deck && s.Thrown==0 && s.Patch==0 && SlapRound.Free(s,fish,tote,ring);
+        // Held down for work: hauling at a rail, scooping, the intake's hook and more. Whoever holds one has no hand free, even with nothing in it.
+        const Buttons Working=Buttons.Reel|Buttons.Ease|Buttons.Work;
+        /// <summary>Whether person s in crew slot i has a hand free for a slap. The host asks with the game as it is, the key and the prompt with what
+        /// their computer last heard. input: their last command. fish, tote, ring: the rods, and who has the tote and the life ring. slap: the round of
+        /// rock paper scissors. harpooner: crew slot with the shark harpoon, counted from 1. winch: who works the net's winch. line: they work the
+        /// longline, see Set.Working. haul to gill: see GearInHand.</summary>
+        public static bool CanSwat(Sailor s,int i,Command input,Fishery fish,ulong tote,ulong ring,SlapRound slap,byte harpooner,ulong winch,bool line,
+            HaulState haul,SquidState squid,TunaState tuna,GillState gill)=>
+            s.Id!=0 && s.Mode==Mode.Deck && s.Thrown==0 && s.Patch==0 && SlapRound.Free(s,fish,tote,ring) && !(slap.Planted && slap.Has(s.Id)) &&
+            (input.Keys&Working)==0 && input.Panel==0 && harpooner!=i+1 && winch!=s.Id && !line && !GearInHand(i,haul,squid,tuna,gill);
         /// <summary>Whether crew slot i holds something of Tin Minnow's gear: fish, a line, a lamp or a harpoon. haul to gill: the kits as every
         /// computer knows them, null when not aboard. The longline answers for itself, see Set.Working.</summary>
         public static bool GearInHand(int i,HaulState haul,SquidState squid,TunaState tuna,GillState gill)=>
@@ -204,10 +214,10 @@ namespace Minnow
             squid!=null && (squid.Held[i]>0 || squid.LampHand==i+1 || squid.LineOf(i)>=0) ||
             tuna!=null && (tuna.Winds(i) || tuna.Hauls(i) || tuna.HasIce(i) || tuna.Harpooner==i+1 || tuna.Gaffer==i+1) ||
             gill!=null && gill.Held(i,out _)>0;
-        // The person in crew slot i slaps the pelican beside them. False when there is none. The caller has already asked GearInHand.
-        public bool Swat(int i)
+        // The person in crew slot i slaps the pelican beside them. False when there is none, or no hand is free. The rest as in CanSwat.
+        public bool Swat(int i,Command input=default,bool line=false,HaulState haul=null,SquidState squid=null,TunaState tuna=null,GillState gill=null)
         {
-            int n=i<0 || !CanSwat(Crew[i],Fishing,Box.Owner,Line.User,Harpooning(Crew[i].Id))?-1:Raid.At(Crew[i].Pos);
+            int n=i<0 || !CanSwat(Crew[i],i,input,Fishing,Box.Owner,Line.User,Slap,Threat.Harpooner,NetRig?.Owner??0,line,haul,squid,tuna,gill)?-1:Raid.At(Crew[i].Pos);
             if(n<0)return false;
             var b=Raid[n];
             b.Act=PelicanAct.Rise;b.Left=PelicanRaid.Rising;b.Nerve--;b.By=(byte)(i+1);

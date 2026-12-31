@@ -72,10 +72,10 @@ namespace Minnow
                 while(!w.StepRaid(()=>MarketFish.Cod))for(int i=0;i<PelicanRaid.Most;i++)
                 {
                     if(w.Raid[i].Act!=PelicanAct.Grab)continue;
-                    w.Crew[0].Pos=w.Raid[i].Spot+V.UnitZ*3;w.Act(0,ActionKey.Shoo,default);Check(w.Raid[i].Act==PelicanAct.Grab,"slapped from 3 m away");
+                    w.Crew[0].Pos=w.Raid[i].Spot+V.UnitZ*3;w.Swat(0);Check(w.Raid[i].Act==PelicanAct.Grab,"slapped from 3 m away");
                     w.Crew[0].Pos=w.Raid[i].Spot+V.UnitZ;
-                    w.Box.Owner=w.Crew[0].Id;w.Act(0,ActionKey.Shoo,default);Check(w.Raid[i].Act==PelicanAct.Grab,"slapped with a tote in the arms");w.Box.Owner=0;
-                    int nerve=w.Raid[i].Nerve;w.Act(0,ActionKey.Shoo,default);
+                    w.Box.Owner=w.Crew[0].Id;w.Swat(0);Check(w.Raid[i].Act==PelicanAct.Grab,"slapped with a tote in the arms");w.Box.Owner=0;
+                    int nerve=w.Raid[i].Nerve;w.Swat(0);
                     Check(w.Raid[i].Act==PelicanAct.Rise && w.Raid[i].Nerve==nerve-1 && w.Raid[i].By==1,"a slap sends it up");
                 }
                 Check(w.Raid.Stolen==0 && Enumerable.Range(0,PelicanRaid.Most).All(i=>w.Raid[i].Nerve==0),$"{w.Raid.Stolen} stolen, or a bird left without its three slaps");
@@ -167,6 +167,15 @@ namespace Minnow
             var p=Tester();Check(p.Depart(1,p.Book.Revision) && !p.Moored(Dock()),"not tied up yet");
             ReturnToBuyer(p);
             Check(p.Moored(Dock()) && !p.Moored(Dock(99)) && !p.Moored(Dock(0,9)) && p.Book.Tied,"off her lines, before the books have noticed");
+            // Refused after a raid: the crew is told for a while, nothing holds up the second try, and that one goes through.
+            var crew=Crewed();crew.StartRaid(40);
+            while(!crew.StepRaid(()=>MarketFish.Cod)){}
+            Check(!p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(99),default) && p.Book.Stage==TripStage.Sailing,"sold off her lines");
+            crew.RefuseSale();
+            Check(!crew.Raid.Busy && crew.Raid.Left==PelicanRaid.Told && !crew.StartRaid(40),"a second raid on one trip");
+            for(int i=0;i<=PelicanRaid.Told;i++)Check(!crew.StepRaid(null),"no sale by itself");
+            Check(crew.Raid.Stage==RaidStage.Refused && crew.Raid.Left==0,"told long enough");
+            Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),default) && p.Book.Stage==TripStage.Settlement,"the second try");
             foreach(bool tied in new[]{true,false})
             {
                 var lines=new DangerLines();lines.NotSold(tied);
@@ -189,10 +198,20 @@ namespace Minnow
             var w=new Watch();w.Join(1);w.Reset();w.StartRaid(40);
             while(w.Raid.A.Act!=PelicanAct.Grab)w.StepRaid(()=>MarketFish.Cod);
             w.Crew[0].Pos=w.Raid.A.Spot+V.UnitZ;
-            Check(!Watch.CanSwat(w.Crew[0],w.Fishing,0,0,true),"gear in hand");
+            Check(!w.Swat(0,line:true) && !w.Swat(0,haul:new HaulState{Held={[0]=1}}),"gear in hand");
+            foreach(var held in new[]{new Command{Keys=Buttons.Reel},new Command{Keys=Buttons.Ease},new Command{Keys=Buttons.Work},new Command{Panel=1}})Check(!w.Swat(0,held),"slapped while working");
+            w.Slap=new SlapRound{A=1,B=2,Phase=SlapPhase.Asked};
+            foreach(var phase in new[]{SlapPhase.Counting,SlapPhase.Shown,SlapPhase.Slapping}){w.Slap.Phase=phase;Check(!w.Swat(0),"slapped in the middle of rock paper scissors");}
+            w.Slap.Phase=SlapPhase.Asked;
             w.Threat.Harpooner=1;Check(!w.Swat(0),"slapped with the harpoon in hand");w.Threat.Harpooner=0;
             w.Crew[0].Patch=1;Check(!w.Swat(0),"slapped with a patch in hand");w.Crew[0].Patch=0;
-            Check(w.Swat(0),"free hands");
+            Check(w.Swat(0,new Command{Keys=Buttons.Sprint|Buttons.Duck}),"free hands, with an invitation waiting");
+            // Whoever hauls the gillnet has empty hands and still no hand free.
+            var b=new GillBoat(1);b.W.StartRaid(40);
+            while(b.W.Raid.A.Act!=PelicanAct.Grab)b.W.StepRaid(()=>MarketFish.Cod);
+            b.Stand(0,b.W.Raid.A.Spot);b.Keys[0].Keys=Buttons.Reel;
+            Check(!Watch.GearInHand(0,null,null,null,b.Seen) && !b.W.Swat(0,b.Keys[0],gill:b.Seen),"slapped while hauling the gillnet");
+            b.Keys[0].Keys=0;Check(b.W.Swat(0,b.Keys[0],gill:b.Seen),"let go of the hauler");
         }
     }
 }

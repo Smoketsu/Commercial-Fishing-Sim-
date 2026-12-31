@@ -21,7 +21,7 @@ Pelicans are here because Nate asked for them. Brown pelicans only stray to Main
 - There is no raid while the boat has a leak or water in her, or when a squall is about to hit. If that starts during a raid, the sale goes through at once, because a boat that sinks is paid nothing.
 - If the boat drifts off her lines, the pelicans go home and take nothing more. The next sale of that trip has none.
 - If the sale does not go through after a raid, the warning strip says so for 8 seconds, and the crew sells again.
-- Only free hands slap: not while holding fish, a rod, a line, a harpoon, the net's winch, a tote or a patch.
+- Only free hands slap: not while holding fish, a rod, a line, a harpoon, the net's winch, a tote or a patch, and not while a work button is held down, for example to haul the gillnet. A slap stops no other key, so an emergency stop pressed with it still works.
 - **L** goes to the pelican when one is in reach, and to [rock paper scissors](Rock-Paper-Scissors.md) otherwise.
 - To try it, host a test session, get at least 11 fish into boxes, press **Pelicans** in the [test menu](Test-Menu.md) and sell.
 
@@ -56,6 +56,7 @@ All in `PelicanRaid`. Times are ticks, 50 a second.
 | `Rising` | 125 | Way back up |
 | `Soonest`, `Latest` | 50, 200 | Shortest and longest time over the boat between two dives |
 | `Pause` | 150 | Time between the end and the receipt. The last bird gets home in it, and everybody can read what they took |
+| `Told` | 400 | Time for which the crew reads that the sale did not go through |
 | `Late` | 20 | Ticks before it lands in which a slap already hits it |
 | `Nerves` | 3 | Slaps until one gives up |
 | `Spare` | 3750 | Ticks the day must still have for a raid to begin |
@@ -67,7 +68,7 @@ All in `PelicanRaid`. Times are ticks, 50 a second.
 | Variable | Meaning |
 | --- | --- |
 | `PelicanRaid.Stage` | `None`: nothing yet on this trip. `Called`: the test menu wants one at the next sale. `Here`: it goes on. `Over`: done for this trip. `Refused`: done too, but the sale did not go through |
-| `Left`, `Age` | Ticks in which new dives can still come, or until the sale once it is over, and ticks since it began |
+| `Left`, `Age` | Ticks in which new dives can still come, or until the sale once it is over, or for which a refused sale is still told, and ticks since it began |
 | `Stolen`, `Limit` | Fish they have, and the most they take |
 | `A` to `F` | The birds, in the order of `BirdLife.Roost` |
 | `Pelican.Act` | `Away`, `Come`, `Circle`, `Dive`, `Grab`, `Rise` or `Home` |
@@ -80,9 +81,10 @@ All in `PelicanRaid`. Times are ticks, 50 a second.
 | `BirdLife.Flown` | Which of them are away on a raid, a bit each |
 | `BirdRoll.Pod` | Where they float at The Sounding, whose harbor is too narrow to search for room |
 | `Watch.Threatened` | The boat has a leak, water in her or a squall about to hit, so the sale must not wait |
-| `Watch.GearInHand`, `Set.Working`, `SwatFree` | Whether somebody holds something of the gear or of the longline, and the one rule for the host, the key and the prompt |
+| `Watch.CanSwat`, `Working` | The one rule for free hands, and the buttons that count as work. The host asks it with the live game (`Shoo`), the key and the prompt with what their computer last heard (`PelicanBy`) |
+| `Watch.GearInHand`, `Set.Working` | Whether somebody holds something of the gear or of the longline |
 | `Payday.Moored` | Tied up and lying still enough to sell |
-| `notSoldUntil`, `DangerLines.NotSold` | How long this screen says that the sale did not go through, and the words |
+| `Watch.RefuseSale`, `DangerLines.NotSold` | Ends the raid with a sale that did not go through, and the words for it |
 | `raidSeen`, `raidReceived` | The raid as this screen last heard it, and when |
 | `steal` | What takes a fish out of the hold for a pelican |
 | `swatAt`, `SwatFrom`, `SwatFor` | When each crew slot last slapped one, and the part of the slap's motion that is shown, seconds |

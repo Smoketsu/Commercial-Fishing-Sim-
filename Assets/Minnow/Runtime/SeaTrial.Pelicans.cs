@@ -21,7 +21,6 @@ namespace Minnow
         const float SwatFrom=.12f,SwatFor=.7f; // The part of the slap's motion that is shown: from the hand drawn back. Seconds.
         RaidImage raidSeen;         // Last state this screen received.
         float raidReceived;         // Unscaled time in seconds when it arrived.
-        float notSoldUntil;         // Unscaled time in seconds until which this screen says that the sale did not go through.
         Func<MarketFish> steal;     // Takes one fish for a pelican. Kept so that passing it on makes no new object every tick.
         readonly float[] swatAt={-9,-9,-9,-9,-9,-9}; // By crew slot: unscaled time in seconds of the last slap at a pelican.
         readonly Vector3[] raiderWay=new Vector3[PelicanRaid.Most]; // Where each drawn raider looks. Zero while it is not in the raid.
@@ -53,14 +52,14 @@ namespace Minnow
         // Host, once per tick before the crew move.
         void StepRaid()
         {
-            if(!sim.Raid.Busy)return;
+            if(!sim.Raid.Busy){sim.StepRaid(null);return;} // Only counts down how long a refused sale is told.
             if(!Sailing || company==null){sim.Raid.Stage=RaidStage.Over;sim.Raid.Left=0;return;} // The trip was lost.
-            if(!company.Moored(vessel.Pose,sim.DockRank)){sim.Raid.Stage=RaidStage.Refused;return;} // She drifted off. Asked of the hull itself: the books notice only later in this tick.
+            if(!company.Moored(vessel.Pose,sim.DockRank)){sim.RefuseSale();return;} // She drifted off. Asked of the hull itself: the books notice only later in this tick.
             if(!sim.StepRaid(steal??=()=>company.Steal(ref sim.Fishing,Region.Now.Rod)))return;
             var before=company.Book.Stage;
             Sell(1,company.Book.Generation,company.Book.Lines); // 1: the host, for the whole crew.
             PortTransition(before);
-            if(Sailing)sim.Raid.Stage=RaidStage.Refused; // A box found no room, for example. A save that failed is not Sailing, and has its own message.
+            if(Sailing)sim.RefuseSale(); // A box found no room, for example. A save that failed is not Sailing, and has its own message.
         }
         // Host, once per tick.
         void ShareRaid()
@@ -82,7 +81,6 @@ namespace Minnow
             var now=next.State;
             if(now.Here && !was.Here)Caption("Pelicans! They are after the catch",3);
             if(was.Here && !now.Here)Caption(now.Stolen==0?"The pelicans leave hungry":now.Stolen==1?"The pelicans got one fish":$"The pelicans got {now.Stolen} fish",3);
-            if(!first && now.Stage==RaidStage.Refused && was.Stage!=RaidStage.Refused)notSoldUntil=Time.unscaledTime+8;
             if(!was.Here || !now.Here)return;
             for(int i=0;i<PelicanRaid.Most;i++)
             {
@@ -97,17 +95,21 @@ namespace Minnow
                 else if(b.Act==PelicanAct.Dive && a.Act!=PelicanAct.Dive)Spot("Whoosh",at,.5f,Bus.Environment,null);
             }
         }
-        // Whether s could slap a pelican with the hands they have. The host, the key and the prompt all ask this.
-        bool SwatFree(Sailor s)
+        // Host. Player id slaps the pelican beside them. Asks the live game and gear, because the last pictures sent can be a moment old.
+        void Shoo(ulong id)
         {
-            int i=0;while(i<6 && latest.At(i).Id!=s.Id)i++; // Their crew slot.
-            if(s.Id==0 || i==6 || slapSeen.Planted && slapSeen.Has(s.Id))return false;
-            bool gear=Harpooning(s.Id) || NetAboard && netNow.Owner==s.Id && netNow.Epoch==latest.Epoch || Rope?.Working(i+1)==true ||
-                Watch.GearInHand(i,HaulNow,SquidNow,TunaNow,GillNow); // The shark harpoon, the net's winch, the longline and the other kits.
-            return Watch.CanSwat(s,latest.Fishing,latest.Box.Owner,latest.Line.User,gear);
+            int i=sim.Find(id);             // Their crew slot.
+            if(!net.IsServer || !Sailing || id==0 || i<0)return;
+            sim.Swat(i,commands[i],kit?.Gear.Working(i+1)==true,haul==null?null:HaulState.From(haul,tick,epoch),squid==null?null:SquidState.From(squid,sim,tick,epoch),
+                tuna==null?null:TunaState.From(tuna,sim,vessel.Pose,tick,epoch),gill==null?null:GillState.From(gill,tick,epoch));
         }
-        // The pelican this player can slap now, or -1.
-        int PelicanBy(Sailor self)=>RaidNow.Here && SwatFree(self)?RaidNow.At(self.Pos):-1;
+        // The pelican this player can slap now, or -1. The same rule as the host's, with what this computer last heard.
+        int PelicanBy(Sailor self)
+        {
+            int i=LineSeat()-1;             // Their crew slot, or -1.
+            return RaidNow.Here && i>=0 && Watch.CanSwat(self,i,history[sequence%128],latest.Fishing,latest.Box.Owner,latest.Line.User,slapSeen,Menace.Harpooner,
+                NetAboard && netNow.Epoch==latest.Epoch?netNow.Owner:0,Rope?.Working(i+1)==true,HaulNow,SquidNow,TunaNow,GillNow)?RaidNow.At(self.Pos):-1;
+        }
         // L goes to a pelican in reach before it asks a crewmate for rock paper scissors. True when it did.
         bool PelicanInput(Sailor self,Keyboard k)
         {
@@ -121,7 +123,7 @@ namespace Minnow
         {
             var r=RaidNow;
             if(r.Here)dangers.Pelicans(r.Left*Motor.Dt,r.Stolen,r.Left/(float)PelicanRaid.Long);
-            else if(r.Stage==RaidStage.Refused && Time.unscaledTime<notSoldUntil)dangers.NotSold(board?.Tied==true);
+            else if(r.Stage==RaidStage.Refused && r.Left>0)dangers.NotSold(board?.Tied==true);
         }
         // Seconds into the slap that player id gives a pelican, as SlapMotion counts them, or -1.
         float SwatTime(ulong id)

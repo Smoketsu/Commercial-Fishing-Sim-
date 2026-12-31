@@ -196,7 +196,6 @@ namespace Minnow
             if ((action==ActionKey.OpenIce || action==ActionKey.CloseIce) && rail>=0 && Fishing.At(rail).Phase==RodPhase.Held &&
                 s.Mode==Mode.Deck && Fishery.AtIce(s.Pos,Cargo)) {IceOpen=action==ActionKey.OpenIce;return;}
             if (action==ActionKey.Drop && s.Hands>=HandPose.Crate) {DropCrate(s.Id);DropBasket(i);PutGnome(i,f,V.Zero);return;}
-            if (action==ActionKey.Shoo) {Swat(i);return;}
             if (Fishing.Busy(s.Id) || s.Partner!=0 || Box.Owner==s.Id || s.Hands>=HandPose.Crate) return;
             if (action==ActionKey.Drop)
             {

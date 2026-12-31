@@ -124,7 +124,7 @@ namespace Minnow
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
-            if(PelicanInput(self,k) || SlapInput(k))return;
+            if(!PelicanInput(self,k) && SlapInput(k))return; // A slap at a pelican stops no other key of this frame, such as an emergency stop.
             PowerInput(k,self);
             DamageInput(k,self);
             if(returnClock.Active) return;
