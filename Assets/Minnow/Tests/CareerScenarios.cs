@@ -125,7 +125,14 @@ namespace Minnow
                         if(pass==0){Check(p.Pay(1,p.Book.Revision,new[]{0,0}),"wages "+p.Error);p=Open(path);}
                     }
                     string now=File.ReadAllText(path)[..4];
-                    Check(new[]{"CFYB","CFY8","CFYW"}.Contains(now) && now!=mark,"an older build refuses "+now);
+                    Check(new[]{"CFYC","CFY9","CFYX"}.Contains(now) && now!=mark,"an older build refuses "+now);
+                    // Marks of two test versions that kept only the deckhand or only the sizes. Nobody outside had them, so they are refused, never guessed at.
+                    foreach(string odd in new[]{"CFYA","CFY7","CFYV","CFYB","CFY8","CFYW"})
+                    {
+                        var report=PortCodec.Report(p.Book);            // The books as a guest gets them, with their mark in the first four bytes.
+                        System.Text.Encoding.ASCII.GetBytes(odd).CopyTo(report,0);
+                        Check(Throws<Exception>(()=>PortCodec.ReadReport(report)),"refuses "+odd);
+                    }
                 }
 
                 // An ordinary company may not be replaced by a different one, even at the right step.

@@ -12,7 +12,7 @@ namespace Minnow
         public TunaRig Tuna;                      // The tuna gear while it is fitted, else null.
         public GillRig Gill;                      // The gillnet while it is fitted, else null.
         public ILine Line;                        // The longline while it is fitted, else null.
-        NetCrew netCrew=new NetCrew();            // Works through one set of the net. A new one for each set.
+        NetCrew netCrew;                          // Works through one set of the net. A new one for each set.
 
         // The longline as the deckhand uses it.
         public interface ILine
@@ -80,7 +80,8 @@ namespace Minnow
                 return;
             }
             int loose=fish.ClosestFish(Self.Pos,w.Cargo);  // A fish flapping on the deck.
-            if(loose<0)for(int n=0;n<6 && loose<0;n++)if(fish.At(n).Phase==RodPhase.Loose)loose=n;
+            for(int n=0;n<6 && loose<0;n++)if(fish.At(n).Phase==RodPhase.Loose)loose=n;
+            for(int n=0;n<6 && loose<0;n++)if(fish.At(n).Phase==RodPhase.Swing)loose=n; // Or one still swinging aboard. With another rod in hand it would slip out at the stern.
             if(loose>=0 && box.Room)
             {
                 Doing="Picking up a fish";var f=fish.At(loose);
@@ -128,9 +129,11 @@ namespace Minnow
                 case RodPhase.Dip:Ask(FishAction.Strike);return;
                 case RodPhase.Fighting:
                     Doing="Fighting a fish";
-                    // Gives line while the fish runs. Otherwise winds, and pumps the rod: lifts it, then lowers it.
+                    // Gives line while the fish runs. Otherwise winds, and pumps the rod: lifts it, then lowers it. A greenhorn only winds.
+                    // An old hand also keeps the rod pointed at the fish, so every lift gains line.
                     cmd.Keys=rod.Surge?rod.Slack>.08f?0:Buttons.Ease:Buttons.Reel;
-                    cmd.Pitch=rod.Surge?Self.Pitch:7+7*MathF.Cos(seq*.08f);
+                    if(who!=Hire.Greenhorn)cmd.Pitch=rod.Surge?Self.Pitch:7+7*MathF.Cos(seq*.08f);
+                    if(who==Hire.OldHand){V to=rod.Point-hull.World(Deck.Socket(n));cmd.Yaw=MathF.Atan2(to.X,to.Z)*57.29578f-hull.Heading;} // to: from the rod to the fish.
                     return;
                 case RodPhase.Alongside:
                     Ask(fish.CanLift?FishAction.Lift:FishAction.Rack); // With no room in the box, the fish stays on the line until it is packed.
@@ -191,7 +194,7 @@ namespace Minnow
             if(act!=HaulAct.None && !(unsettled && act is HaulAct.Open or HaulAct.Drop))Net.Request(Id,act);
             if(ice)w.Act(slot,ActionKey.OpenIce,hull);
             if(!netCrew.Done)return;
-            netCrew=new NetCrew();Working=false;  // The net is home. The player says when to shoot it again.
+            netCrew=new NetCrew{Pause=Pause};Working=false;  // The net is home. The player says when to shoot it again.
         }
 
         bool lid;                                 // It opened the ice chest for the net's fish, so it shuts it again after the last one.

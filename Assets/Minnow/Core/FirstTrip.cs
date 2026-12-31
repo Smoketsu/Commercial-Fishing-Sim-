@@ -81,7 +81,7 @@ namespace Minnow
         /// <summary>What to do at the desk, in one or two sentences. captain: this player signs for the company. name: the captain.</summary>
         public static string Advice(TripStep step,bool captain,string name)=>step switch
         {
-            TripStep.Crew=>"Give a friend your join code, or sail alone with a hired deckhand.",
+            TripStep.Crew=>"Give a friend your join code, or sail alone with a hired deckhand. Pick one on CREW.",
             TripStep.Sign=>captain?"You are the captain. Sign with the orange button when everyone is ready.":name+" is the captain and signs. Look at Training while you wait.",
             TripStep.Pay=>captain?"Set a wage for everyone, then sign. The company keeps the rest.":name+" sets the wages and signs.",
             _=>null

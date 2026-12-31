@@ -85,7 +85,7 @@ A fish's colour follows from its size number and the region, so nothing more is 
 
 ## How everybody sees the same
 
-The size of a fish comes from which fish it is, its school and its place there, or for a rod the trip and the fish's number, and from how far from the berth it lived. The host works it out once and sends it. The books keep the size number of each fish, because the pay follows from it. They hold it in the byte that said whether a fish was gutted. A save has a new mark for this (`CFYB`, `CFY8` and `CFYW`), so an older build refuses it instead of reading a size as a gutted fish. Older saves open as before: their fish have no size and the usual price, and what their rod fish lost by lying warm is worked out from how many there were. Freshness comes from the host too.
+The size of a fish comes from which fish it is, its school and its place there, or for a rod the trip and the fish's number, and from how far from the berth it lived. The host works it out once and sends it. The books keep the size number of each fish, because the pay follows from it. They hold it in the byte that said whether a fish was gutted. A save has a new mark for this and for the [hired deckhand](Deckhand.md) (`CFYC`, `CFY9` and `CFYX`), so an older build refuses it instead of reading a size as a gutted fish. Older saves open as before: their fish have no size and the usual price, and what their rod fish lost by lying warm is worked out from how many there were. Freshness comes from the host too.
 
 **An older build cannot open a save that this version has written, and cannot join a newer one.**
 
@@ -110,7 +110,7 @@ The size of a fish comes from which fish it is, its school and its place there, 
 | `Pay(price,size,grade)` | FishMark.cs | | Cents for a fish of that size and freshness, the same on its label, in the tray and in the books. To the nearest 50 when it has a size |
 | `CommercialHold.Sized(kind)`, `CutCod` | CommercialHold.cs | , 5000 | Whether a kind pays by size, and cents for a gutted cod of the usual size |
 | `CargoItem.Size` | CommercialHold.cs | -1 to 62 | Size number of a fish in the books, -1 for none |
-| `CFYB`, `CFY8`, `CFYW` | PortCodec.Commercial.cs | | Marks at the start of a save with sizes: a company in contract one, one after it, and a test company |
+| `CFYC`, `CFY9`, `CFYX` | PortCodec.Commercial.cs | | Marks at the start of a save with sizes and with who was hired: a company in contract one, one after it, and a test company |
 | `sized`, `loss` | PortCodec.cs | | Whether a save has such a mark, and the cents its rod fish lost when it has not |
 | `look` | PortCodec.Commercial.cs | | Saved byte of a fish: bit 0 for gutted, and the size number plus one above it |
 | `least`, `most` | PortCodec.Commercial.cs | | Cents for the smallest and the largest fish of a kind, which a saved box must lie between |

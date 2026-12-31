@@ -11,9 +11,9 @@ namespace Minnow
         const int CFY5=0x35594643;
         const int CFY6=0x36594643; // Adds the contracts themselves. CFY5 only kept each quota.
         const int CFYU=0x55594643; // The same step for test companies.
-        const int CFYB=0x42594643; // These three add the size of every fish sold and what the rod fish lost by lying warm: a company without commercial books,
-        const int CFY8=0x38594643; // one with them,
-        const int CFYW=0x57594643; // and a test company. An older build must not open them, because it would read a size as a gutted fish.
+        const int CFYC=0x43594643; // These three add who was hired for each day, the size of every fish sold and what the rod fish lost by lying warm: a company without commercial books,
+        const int CFY9=0x39594643; // one with them,
+        const int CFYX=0x58594643; // and a test company. An older build must not open them, because it would read a size as a gutted fish.
         const int Largest=8388608; // Most bytes in a save. The Northbound full every day for 255 contracts comes to about five million.
         const int CFYT=0x54594643; // A test company. Ordinary companies never carry it, so neither kind opens as the other.
 

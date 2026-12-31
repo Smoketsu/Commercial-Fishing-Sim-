@@ -52,6 +52,7 @@ namespace Minnow
             if(lost>0)Sum(d.Disaster!=Loss.None?"Lost at sea":"Late",Money(-lost),PaperLook.Crimson);
             PaperLook.Fill(new Rect(a.x,y+4,a.width,3),PaperLook.Ink);y+=12;
             Sum("Sold",Money(d.Gross),PaperLook.Green,44);
+            if(d.Hand!=Hire.None)Sum($"{Deckhand.Terms(d.Hand).Name}, {Deckhand.Terms(d.Hand).Share}%",Money(-d.HandPay),PaperLook.Crimson);
             y+=30;
             PaperLook.Bar(new Rect(a.x,y,a.width,26),b.Target>0?b.Banked/(float)b.Target:1);y+=34;
             int days=b.Contract.Days-b.Days.Count; // Days still to fish.
@@ -135,7 +136,7 @@ namespace Minnow
                     Step(less,"-",-10);less.x+=134;Step(less,"+",10);
                 }
             }
-            int total=amounts.Sum(),before=paid?d.Opening+d.Gross:b.Cash,rest=before-total; // Wages together. The company's money before them, and after.
+            int total=amounts.Sum(),before=paid?d.Opening+d.Gross-d.HandPay:b.Cash,rest=before-total; // Wages together. The company's money before them, and after.
             var slip=new Rect(left+510,pageHigh-100,630,68);
             PaperLook.Sheet(slip,PaperLook.White);
             string cash=Money(before),minus=" - "+Money(total),equals=" = "+Money(rest); // The three parts of the sum.
