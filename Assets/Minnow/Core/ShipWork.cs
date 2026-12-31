@@ -31,15 +31,15 @@ namespace Minnow
     public sealed partial class Watch
     {
         public readonly Duty[] Duties=new Duty[6];
+        public Refit Refit;              // The better winch, engine, pump and sonar aboard. The host sets it as a trip begins, and Reset keeps it.
         public Instruments Readings;
         float heat;
         int soundTicks;
         ulong sounder,cleaner;
         int Rank(int i,Talent skill)=>i<0 ? 0:Duties[i]?.Skills.Bonus(skill)??0;
-        bool Equipped(int i,Gear item)=>i>=0 && Duties[i]?.Skills.Has(item)==true;
         public int DockRank=>Pilot==0 ? 0:Rank(Find(Pilot),Talent.SoftDock);
-        // Ticks in the water before crew slot i is put back on deck. The coat makes that 5 seconds sooner.
-        public int ExposureLimit(int i)=>Danger.Exposure-(Equipped(i,Gear.Coat) ? 250:0);
+        // Ticks in the water before crew slot i is put back on deck. A coat or a suit makes that sooner.
+        public int ExposureLimit(int i)=>Danger.Exposure-(Duties[i]?.Skills.Warmth??0);
         void ResetWork()
         {
             Array.Clear(Duties,0,6);
@@ -119,7 +119,7 @@ namespace Minnow
                 // The table stays free: Readings.Navigator is still 0.
                 if(i<0 && Pilot!=0)i=Find(Pilot);
                 sounder=i<0?0:Crew[i].Id;
-                Mate.Scan(Grounds,f,sounder,Rank(i,Talent.WideSweep),Rank(i,Talent.DeepScan),Rank(i,Talent.FishSign));
+                Mate.Scan(Grounds,f,sounder,Rank(i,Talent.WideSweep)+Refit.Sight,Rank(i,Talent.DeepScan)+Refit.Sight,Rank(i,Talent.FishSign)+Refit.Sight);
                 Readings.Contact=0; // Dynamic contacts use versioned plot commands only.
                 Readings.Confidence=Mate.Display.Focus.Progress;
                 return;

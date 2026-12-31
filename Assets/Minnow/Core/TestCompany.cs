@@ -43,7 +43,7 @@ namespace Minnow
             }
             return Commit(next);
         }
-        // Boots, coat and full training in every job for everyone connected.
+        // All personal gear and full training in every job for everyone connected.
         public bool TestCrew()
         {
             if(!TestPort)return false;

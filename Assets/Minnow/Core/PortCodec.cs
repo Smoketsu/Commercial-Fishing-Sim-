@@ -82,7 +82,7 @@ namespace Minnow
                 {
                     var t=m.Training;
                     t.Focus=(Job)r.ReadByte();t.Kit=(Gear)r.ReadByte();
-                    Check((byte)t.Focus<4 && (byte)t.Kit<4);
+                    Check((byte)t.Focus<4 && (byte)t.Kit<64);
                     for(int j=0;j<4;j++)
                     {
                         t.XP[j]=r.ReadUInt16();t.Best[j]=r.ReadByte();t.Pick[j]=r.ReadByte();t.Rank[j]=r.ReadByte();

@@ -57,7 +57,8 @@ namespace Minnow
         // demanding: the reel alone barely moves a tight line, so the player has to pump and aim.
         // Off by default. The main game turns it on for pollock, and the species practice for every fish but mackerel.
         // species: 0 is the main game's mackerel. company: the line forgives as much as it does with that mackerel. The main game sets it for pollock.
-        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1,bool atlantic=false,bool demanding=false,bool company=false)
+        // crank: what the winding speed is multiplied by, more than 1 with a better reel.
+        public static void Step(ref Rod rod,ref FightState state,int rail,Frame hull,Command cmd,ISea sea,int lightTouch=0,StockKind species=0,float size=1,bool atlantic=false,bool demanding=false,bool company=false,float crank=1)
         {
             company|=species==0;
             V socket=hull.World(Deck.Socket(rail));
@@ -124,6 +125,7 @@ namespace Minnow
             state.Stroke+=gain-lower;
             float rate=wind ? (rod.Slack>.08f ? -3.1f:-2.22f+.87f*opposition-.36f*state.Fatigue):
                 ease ? 1.18f:0;
+            if(wind) rate*=crank;
             if(demanding && wind && rod.Slack<=.08f) rate*=CrankShare*tracked;
             if(move.Running) rate+=1.05f*pace;
             rod.Payout=Math.Clamp(rod.Payout+rate*Dt-gain+Max(0,lower-(wind ? .087f:0)),.85f,32);

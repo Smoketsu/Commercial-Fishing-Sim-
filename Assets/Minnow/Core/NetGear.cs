@@ -56,6 +56,7 @@ namespace Minnow
         bool departed;
         // Set by NetHaul when this net can catch fish. Off in the plain winch practice, whose limits stay stricter.
         public bool Catching;
+        public float Haul=1;          // What the drum's hauling speed is multiplied by, see Refit.
         // The marker is hooked to the boat, so the net is a closed ring. Haul then draws the bottom shut first.
         public bool Pinned {get;private set;}
         // How far the bottom is drawn shut: 0 fully open, 1 shut.
@@ -179,7 +180,7 @@ namespace Minnow
                 else if(held)
                 {
                     wait=0;
-                    float target=Drive==NetDrive.Paying ? 2.55f : -1.75f*Math.Clamp(1-Load/5600,.15f,1);
+                    float target=Drive==NetDrive.Paying ? 2.55f : -1.75f*Haul*Math.Clamp(1-Load/5600,.15f,1);
                     Speed+=Math.Clamp(target-Speed,-dt*4,dt*4);
                 }
                 else wait--;
@@ -305,6 +306,7 @@ namespace Minnow
         void StepNet(Command[] inputs,Frame f,ISea sea)
         {
             if(NetRig==null)return;
+            NetRig.Haul=Refit.Haul;
             int i=NetRig.Owner==0 ? -1 : Find(NetRig.Owner);
             NetRig.Step(f,sea,i<0 ? default:Crew[i],i>=0 && FreeForNet(Crew[i]),i<0 ? default:inputs[i]);
         }

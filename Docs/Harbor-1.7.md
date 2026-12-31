@@ -12,8 +12,8 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 | Stop | What opens |
 | --- | --- |
 | Buyer and crew desk | The whole desk: receipts, payroll, officers, chart and departure. |
-| Outfitter | Training, boots and coat, paid from your own wallet. |
-| Boat gear | The net and the line kit, paid by the company. **Look at the net** or **line kit** draws it on Tin Minnow's rail first. |
+| Outfitter | Training, boots, coat and reel, and later the [better ones](Upgrades.md), paid from your own wallet. |
+| Boat gear | The net, the line kit and [better parts for every boat](Upgrades.md), paid by the company. **Look at the net** or **line kit** draws it on Tin Minnow's rail first. |
 | Boats for sale | The Blue Heron and the Northbound, paid by the company. A captain who owns both picks the next one here. The Northbound is on offer only in a game built with her model. |
 
 - Until the crew owns a Blue Heron, one lies at the south end of the quay in commercial and test companies. Walk past the boats board, up the platform and over her stern. **E** at a ladder goes down to the hold and back up.

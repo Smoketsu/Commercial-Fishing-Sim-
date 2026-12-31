@@ -86,6 +86,7 @@ namespace Minnow
             if(ashore)Lock();else Unlock();
             deskTab=place==Stop.Outfitter?Tab.Training:place==Stop.Gear || place==Stop.Boats?Tab.Shop:deskTab;
             if(place==Stop.Boats)quoted=Installation.Heron;
+            if(place==Stop.Gear)quoted=Upgrades;
         }
         // Every frame in port, except while the chart is open.
         void HarborInput(Keyboard k,Mouse mouse)

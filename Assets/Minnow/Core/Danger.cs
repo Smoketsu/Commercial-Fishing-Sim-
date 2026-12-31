@@ -22,7 +22,8 @@ namespace Minnow
         public bool Slow=>Total>=2500;
         public bool Sunk=>Critical>=Grace;
         public bool Open(int side)=>(Holes&side)!=0;
-        public void Step()
+        // drain: units the pump takes out in a tick. Refit.Drain has it for a better pump.
+        public void Step(int drain=3)
         {
             if(Sunk) return;
             if(Open(Port)) Left+=2;
@@ -30,7 +31,7 @@ namespace Minnow
             if(Pump!=0)
             {
                 // Draw from the heavier side first and alternate at equality.
-                for(int i=0;i<3 && Total>0;i++)
+                for(int i=0;i<drain && Total>0;i++)
                     if(Left>=Right) Left--;else Right--;
             }
             if(Total<5000) Critical=0;
@@ -168,7 +169,7 @@ namespace Minnow
                 Release(s.Id);
                 if(severe)
                 {
-                    s.Mode=Mode.Stagger;s.Velocity=impulse*(Equipped(i,Gear.Boots) ? 4.32f:5.4f);s.Revision++;
+                    s.Mode=Mode.Stagger;s.Velocity=impulse*(5.4f*(Duties[i]?.Skills.Shove??1));s.Revision++;
                 }
                 else s.KnockDown();
             }
@@ -232,7 +233,7 @@ namespace Minnow
             if(Living!=1 || (helm>=0 && MathF.Abs(inputs[helm].X)>.05f)) Risk.Auto=0;
             if(Risk.Auto!=0)
                 Rudder=Math.Clamp(Danger.Delta(Risk.Course,frame.Heading)*.045f-frame.Angular.Y*1.6f,-1,1);
-            Risk.Water.Step();
+            Risk.Water.Step(Refit.Drain);
             if(Risk.Water.Sunk) Risk.End=Loss.Flood;
         }
     }

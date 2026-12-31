@@ -42,7 +42,7 @@ namespace Minnow.Longline
         void Rack(int epoch)
         {
             Gear=new Set(epoch,unchecked(seed+epoch*7919),HookCount,
-                stock:new GroundsBridge(watch,Identify,()=>++operation),fit:Fitting.TinMinnow)
+                stock:new GroundsBridge(watch,Identify,()=>++operation),fit:Fitting.Small(watch.Refit))
             {
                 Protected=Protected,PhysicalRack=true,PhysicalDeployment=true,Bottom=Soundings.Depth,
                 Deadline=int.MaxValue,Tick=day.Tick // The trip clock ends the day, not the set.

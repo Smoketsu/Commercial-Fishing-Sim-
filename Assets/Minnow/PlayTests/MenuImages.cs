@@ -61,7 +61,7 @@ namespace Minnow
                 Assert.That(company.TestMoney(20000,300),Is.True);
                 Assert.That(company.TestDay(3,1),Is.True,"three jobs to pick from");
                 for(int i=0;i<3;i++){Set("deskTab","Trip");Set("offer",i);yield return Picture($"1 Trip, job {i+1}",4);}
-                foreach(string item in new[]{"Net","LineKit","Heron","Northbound"})
+                foreach(string item in new[]{"Winch2","Net","LineKit","Heron","Northbound"})
                 {
                     Set("deskTab","Shop");Set("quoted",item);yield return Picture("2 Shop "+item);
                 }

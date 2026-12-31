@@ -10,7 +10,27 @@ namespace Minnow
         SoftDock, SteadyTurn, FineThrottle, FishSign, WideSweep, DeepScan,
         ColdStart, ClearIntake, EarlyWarning, LightTouch, QuickStrike, BuoyHook
     }
-    [Flags] public enum Gear : byte { Boots=1, Coat=2 }
+    // What a player buys for themselves. Saved as bits, so new ones go at the end.
+    [Flags] public enum Gear : byte { Boots=1, Coat=2, DeckBoots=4, Suit=8, SteelReel=16, BigReel=32 }
+    /// <summary>One thing the outfitter sells to a player, paid from their own wallet.</summary>
+    public sealed class CrewGear
+    {
+        public readonly Gear Item;          // Its bit in Training.Kit.
+        public readonly Gear After;         // What the player must own first, or 0. The better one then works in its place.
+        public readonly int Price;          // Dollars.
+        public readonly string Name,Effect; // What the outfitter calls it, and what it does.
+        CrewGear(Gear item,Gear after,int price,string name,string effect){Item=item;After=after;Price=price;Name=name;Effect=effect;}
+        public static readonly CrewGear[] All={ // The numbers in Effect are worked out in Training. Change both together.
+            new CrewGear(Gear.Boots,0,50,"Grip boots","20% less shove in a severe squall"),
+            new CrewGear(Gear.DeckBoots,Gear.Boots,250,"Deck boots","40% less shove in a severe squall"),
+            new CrewGear(Gear.Coat,0,75,"Insulated coat","Back on deck 5 seconds sooner"),
+            new CrewGear(Gear.Suit,Gear.Coat,350,"Survival suit","Back on deck 10 seconds sooner"),
+            new CrewGear(Gear.SteelReel,0,100,"Steel reel","Rod winds 10% faster, line 10% stronger"),
+            new CrewGear(Gear.BigReel,Gear.SteelReel,500,"Big-game reel","Rod winds 20% faster, line 20% stronger"),
+        };
+        /// <summary>The gear with this bit, or null.</summary>
+        public static CrewGear Of(int item)=>Array.Find(All,o=>(int)o.Item==item);
+    }
     [Flags] public enum Contribution : byte { Fish=1, Mark=2, Repair=4, Signal=8, Intake=16, Box=32, Release=64 } // Release: let a protected fish go alive.
 
     public sealed class Training
@@ -49,6 +69,12 @@ namespace Minnow
             return Pick[j]==(int)t%3 ? Rank[j]:0;
         }
         public bool Has(Gear g)=>(Kit&g)!=0;
+        int Better(Gear first,Gear second)=>Has(second)?2:Has(first)?1:0; // 0 without either, 2 with the better one.
+        public int ReelStep=>Better(Gear.SteelReel,Gear.BigReel);
+        public int LineRank=>Bonus(Talent.LightTouch)+2*ReelStep;         // Each rank lets the rod line take 5% more.
+        public float Crank=>1+.1f*ReelStep;                               // What the winding speed of the rod is multiplied by.
+        public float Shove=>1-.2f*Better(Gear.Boots,Gear.DeckBoots);      // Share of a severe squall's shove that reaches the player.
+        public int Warmth=>250*Better(Gear.Coat,Gear.Suit);               // Ticks sooner that the player is back on deck from the water.
         public int Award(int value)
         {
             int j=(int)Focus;
@@ -147,10 +173,9 @@ namespace Minnow
             }
             else if(action==PortAction.Buy)
             {
-                if(j!=1 && j!=2) return false;
-                int price=j==1 ? 50:75;
-                if(t.Has((Gear)j) || member.Wallet<price) return false;
-                member.Wallet-=price;
+                var item=CrewGear.Of(j);
+                if(item==null || t.Has(item.Item) || item.After!=0 && !t.Has(item.After) || member.Wallet<item.Price) return false;
+                member.Wallet-=item.Price;
                 t.Kit|=(Gear)j;
             }
             else return false;

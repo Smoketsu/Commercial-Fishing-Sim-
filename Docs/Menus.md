@@ -15,9 +15,9 @@ It opens in port. The bar at the top has the tabs, **Walk the quay (Esc)**, the 
 | Tab | What it shows |
 | --- | --- |
 | Trip | Each job is a postcard of its place on a wooden table. The picked one is large. The line under it names the fish, the sales needed and the days. Its stamp is the real chart without depth numbers, with the dock and a ring around the ground where that fish gathers. A dashed line joins them when the boat can go straight there. Red labels warn of weather, sharks and missing gear. Click a small card to pick it |
-| Shop | One poster for each item, over the whole screen. The arrows at the sides turn the page. The poster has the fish it brings in with their prices, and the price of the item. **Buy** asks once more before it spends money |
+| Shop | A page with the [better gear for every boat](Upgrades.md), then one poster for each item, over the whole screen. The arrows at the sides turn the page. **<** on the first poster opens the page with better gear. The poster has the fish it brings in with their prices, and the price of the item. **Buy** asks once more before it spends money |
 | Crew | A card with a photo of each player, their wallet and their rank |
-| Training | Skills, boots and coat, paid from your own wallet |
+| Training | Skills, boots, coat and reel, paid from your own wallet. Once you own one, its place sells the [better one](Upgrades.md) |
 | Pay | The receipt of a day, and an envelope for each player. The captain writes the wages and both sign |
 
 ## The menu during a trip
@@ -73,6 +73,7 @@ The host also sees the join code at the bottom left. Closing the menu saves the 
 | `SlipSide` in `SeaTrial.Jobs.cs` | How much of the chart behind the crew, training and pay tabs is covered at the right, page units | 440 |
 | `seaChart`, `stampChart` in `SeaTrial.Jobs.cs` | The chart behind those tabs, and the one on the stamp. Both are drawn away from the main thread | |
 | `AdWide`, `AdHigh` in `SeaTrial.Shop.cs` | Size of a poster in page units. It is larger than the page, so every screen shape is covered | 2240 by 1136 |
+| `Upgrades` in `SeaTrial.Shop.cs` | The item that stands for the page with better gear in the list of pages | `Winch2` |
 | `PaintOf` in `SeaTrial.Shop.cs` | Colors and letters of the price boxes on each poster | |
 | Colors in `PaperLook` and `MenuLook` | Each has a comment that says where it is used | |
 | `columns`, `line`, `title`, `gap` in `KeysPage` | Columns of the key list, height of one key and of a heading, and the space between groups, page units | 3, 34, 46, 18 |

@@ -19,7 +19,7 @@ namespace Minnow
         }
         // Written in Grounds.cs. Tools/Operations builds with an older Grounds.cs, where this call drops out.
         partial void StockBottom(int seed);
-        partial void PollockFight(ref Rod r,int n,Frame hull,Command cmd,ISea sea,int lightTouch,ref bool done);
+        partial void PollockFight(ref Rod r,int n,Frame hull,Command cmd,ISea sea,int lightTouch,float crank,ref bool done);
         void ReleaseFish(int n)
         {
             if(claimsByRail[n]!=0)Grounds.Close(claimsByRail[n],false);
@@ -245,9 +245,11 @@ namespace Minnow
                 else if(r.Phase==RodPhase.Fighting)
                 {
                     var cmd=i<0 ? default:inputs[i];
-                    int touch=Rank(i,Talent.LightTouch);bool done=false; // done: PollockFight took this tick.
-                    PollockFight(ref r,n,hull,cmd,sea,touch,ref done);
-                    if(!done)FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,touch);
+                    var skills=i<0?null:Duties[i]?.Skills;
+                    int touch=skills?.LineRank??0;float crank=skills?.Crank??1; // How much more the line takes, in ranks, and the reel's winding speed.
+                    bool done=false; // PollockFight took this tick.
+                    PollockFight(ref r,n,hull,cmd,sea,touch,crank,ref done);
+                    if(!done)FishFight.Step(ref r,ref fights[n],n,hull,cmd,sea,touch,crank:crank);
                     if(!r.Fishing)ReleaseFish(n);
                     if(r.Phase!=RodPhase.Alongside) continue;
                 }

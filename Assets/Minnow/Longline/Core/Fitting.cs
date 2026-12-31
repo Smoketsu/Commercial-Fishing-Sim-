@@ -57,5 +57,15 @@ namespace Minnow.Longline
             Tubs=2,Counts=new[]{8},
             Slow=.6f,Run=1.35f,Boost=1.35f,WeightSlow=.6f,WeightRun=1.2f,Pull=4800,Hold=4800,
             Charted=true};
+        // The same kit with each step of a better winch, see Refit. Only the running speeds change, so guests can keep reading TinMinnow.
+        static readonly Fitting[] small={TinMinnow,TinMinnow.Faster(new Refit(1,0,0,0).Haul),TinMinnow.Faster(new Refit(2,0,0,0).Haul)};
+        /// <summary>Tin Minnow's kit with the winch of this refit.</summary>
+        public static Fitting Small(Refit refit)=>small[refit.Winch];
+        // haul: what the running speeds are multiplied by.
+        Fitting Faster(float haul)
+        {
+            var f=(Fitting)MemberwiseClone();
+            f.Run*=haul;f.Boost*=haul;f.WeightRun*=haul;return f;
+        }
     }
 }
