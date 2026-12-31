@@ -192,7 +192,7 @@ namespace Minnow
             s.Yaw=input.Yaw;s.Pitch=input.Pitch;
             V own=hull.Local(s.Pos);                      // Their feet in the crewed boat's deck metres, for the Northbound's crab chute.
             float speed=s.Velocity.Y-9.81f*Motor.Dt;      // Up, m/s, after this tick's pull of gravity.
-            if(NorthboundHull.Slide(ref own,speed*Motor.Dt,Motor.ChutePull*Motor.Dt))
+            if(NorthboundHull.Slide(ref own,speed*Motor.Dt,Motor.ChutePull*Motor.Dt,s.Thrown!=0))
             {
                 bool down=own==NorthboundHull.Receiver;   // They reached the bottom.
                 s.Pos=hull.World(own);s.Velocity=down?V.Zero:V.UnitY*speed;

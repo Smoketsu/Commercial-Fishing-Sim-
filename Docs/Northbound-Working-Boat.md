@@ -36,7 +36,7 @@ In port she lies at the quay with her stern at the gangway. The crew boards thro
 
 **G** puts a basket down. If nobody stands at one of the two pot stations, the person at the other works both, so one player can do it all.
 
-The intake hatch is also a way down. Jump at it from the deck, from up to 1.5 m away, and you drop through its chute and land on your feet in the sorting room. It works at sea, also when the deck drops away on a wave, and in port. Somebody thrown in at sea lands lying down. In port nobody lies down after a throw, on the quay or here, so there they land on their feet too. The ladder is the way back up.
+The intake hatch is also a way down. Jump at it from the deck, from up to 1 m away, or 1.5 m at a run, and you drop through its chute and land on your feet in the sorting room. It works at sea, also when the deck drops away on a wave, and in port. Somebody thrown in at sea lands lying down. In port nobody lies down after a throw, on the quay or here, so there they land on their feet too. The ladder is the way back up.
 
 What can go wrong:
 
@@ -96,7 +96,7 @@ The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs).
 | `CrabGround.Radius` | 45 m | Size of a ground. The panel at the top right shows the way to the nearest one, and to the best buoy |
 | `NorthboundHull.DryKg` | 380 t | Her weight. The model gives no displacement, so this comes from her size and waterline |
 | `NorthboundHull.Thrust`, `DragScale` | 150 kN, 0.35 | Together about 10 knots |
-| `NorthboundHull.rim` | 0.98 m | Top of the hatch opening above the deck, which is why it takes a jump |
+| `NorthboundHull.rim` | 0.98 m | Top of the hatch opening above the deck, which is why it takes a jump. Around the hatch it is also all that a jump has to clear, in place of the 1.1 m `Rail` elsewhere |
 | `Motor.ChutePull` | 3 m/s | How fast the sides of the chute bring a falling person to its middle |
 | `NorthboundHull.RudderForce`, `YawDamping`, `Inertia` | 45 kN, 45, (99, 102, 9.6) | How she turns, pitches and rolls |
 
@@ -129,7 +129,7 @@ The names a change is most likely to need:
 | `NorthboundHull.Rollers` | The bottom of the open chute, 1.79 m below the main deck, in its middle |
 | `NorthboundHull.Receiver` | The floor beside it, where somebody who came down the chute ends up |
 | `NorthboundHull.Chute(p)` | Whether feet at `p` are in the chute, or at most 1.7 m above the deck over it. A jump goes 1.3 m up, and higher on a wave |
-| `NorthboundHull.Slide(ref p, drop, pull)` | Takes a falling person one step down the chute. `p` is their feet, `drop` the step's change of height and `pull` the most they move sideways in it, all in metres |
+| `NorthboundHull.Slide(ref p, drop, pull, thrown)` | Holds whoever is in the chute or jumps over it, and takes them one step along it. `thrown` says that a crewmate threw them: they are only held on the way down. `p` is their feet, `drop` the step's change of height and `pull` the most they move sideways in it, all in metres |
 | `priorChute` | The player was falling down the chute in the last frame, so the screen blinks once when they land, as on the ladders |
 | `HasNorthbound` | Her model was generated with this scene |
 | `ShipView.northbound` | That model, saved by the walkable ship's generator |

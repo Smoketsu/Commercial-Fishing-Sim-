@@ -190,10 +190,12 @@ namespace Minnow
                 foreach(var way in Out)
                     if (!Obstructed(from+way*skin,s.Height,cargo,rig)) {from+=way*skin;break;}
             V p = from;
+            bool chute=false;                             // The crab chute holds them.
             for (int i=0;i<steps;i++)
             {
-                if (NorthboundHull.Slide(ref p,step.Y,ChutePull*Dt/steps)) // Down the Northbound's crab chute.
+                if (NorthboundHull.Slide(ref p,step.Y,ChutePull*Dt/steps,s.Thrown!=0)) // Down the Northbound's crab chute.
                 {
+                    chute=true;
                     if (p!=NorthboundHull.Receiver) continue;
                     bool thrown=s.Thrown!=0;
                     s.Board(p);
@@ -231,6 +233,8 @@ namespace Minnow
                 else p = next;
             }
             s.Pos = now.World(p);
+            // It takes their run, or a runner whom a falling deck leaves above it for a moment would fly on.
+            if (chute) {V mast=now.Direction(V.UnitY),drift=now.At(s.Pos);s.Velocity=drift+mast*V.Dot(s.Velocity-drift,mast);} // Only up and down her mast.
             if ((!Deck.Supported(p) || p.Y<-.12f) && !Deck.InHold(p) && !(Deck.Boat==Boat.Northbound && NorthboundHull.Chute(p)) && s.Pos.Y <= sea.Height(s.Pos)-.32f)
             {
                 s.Mode=Mode.Swim; s.Duck=s.Thrown=0; s.Pos=OutsideHull(s.Pos,now);

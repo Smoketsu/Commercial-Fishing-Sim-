@@ -226,13 +226,14 @@ namespace Minnow
         // Are the feet, p, in the open chute of the intake hatch, or over it and no higher than a jump? The opening is 1 m wide and 1.08 m long.
         // A jump goes 1.3 m up, and higher above a deck that drops away on a wave.
         public static bool Chute(V p)=>MathF.Abs(p.X-Rollers.X)<.5f && MathF.Abs(p.Z-Rollers.Z)<.54f && p.Y>Rollers.Y && p.Y<1.7f;
-        const float rim=.98f;                        // Top of that opening. Above it somebody can still be on the way up.
-        // Moves someone who falls into the chute one step down it. Its sides bring them to its middle, and the rollers at the bottom set them on
+        const float rim=.98f;                        // Top of that opening.
+        // Moves someone who jumps or falls into the chute one step along it. Its sides bring them to its middle, and the rollers at the bottom set them on
         // the floor of the sorting room, at Receiver. p: their feet. drop: this step's change of height. pull: the most they go sideways in it.
-        // Metres. False when they are not falling there.
-        public static bool Slide(ref V p,float drop,float pull)
+        // Metres. A jump over the opening always ends in it, even on a deck that rolls. thrown: a crewmate threw them, and on the way up they fly on over it.
+        // False when it does not hold them.
+        public static bool Slide(ref V p,float drop,float pull,bool thrown)
         {
-            if(Deck.Boat!=Boat.Northbound || !Chute(p) || drop>=0 && p.Y>=rim)return false;
+            if(Deck.Boat!=Boat.Northbound || !Chute(p) || thrown && drop>=0 && p.Y>=rim)return false;
             p+=new V(Math.Clamp(Rollers.X-p.X,-pull,pull),drop,Math.Clamp(Rollers.Z-p.Z,-pull,pull));
             if(p.Y<=Rollers.Y)p=Receiver;
             return true;
@@ -251,7 +252,9 @@ namespace Minnow
         public static bool Stops(V p)
         {
             float deck=Storey(p);bool inside=Indoors(p);
-            if(inside || p.Y<deck+Rail && Supported(p))
+            // Round the crab chute the rim is the only thing to clear, so a jump off a rising deck gets over it too.
+            float over=MathF.Abs(p.X-Rollers.X)<.9f && MathF.Abs(p.Z-Rollers.Z)<.95f?rim:Rail; // How high the feet must be to pass, above the deck.
+            if(inside || p.Y<deck+over && Supported(p))
             {
                 float h=Footing(p);
                 return float.IsNaN(h) || p.Y<h-Reach(p) || inside && p.Y>h+headroom;
