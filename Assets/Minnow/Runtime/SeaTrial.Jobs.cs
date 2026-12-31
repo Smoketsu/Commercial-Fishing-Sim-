@@ -216,11 +216,17 @@ namespace Minnow
                 if(plan?.Buy==Installation.Northbound && !HasNorthbound)MainButton("NOT IN THIS VERSION",false,"This game was built without the Northbound.",true);
                 else if(MainButton((captain?"BUY ":"SEE ")+Loud(plan==null?"GEAR":MenuWords.One(plan.Buy.Value)),plan!=null)){deskTab=Tab.Shop;quoted=plan.Buy.Value;}
             }
-            else if(SailButton(b,"SET SAIL",true))Request(PortAction.Depart,offer);
+            else if(SailButton(b,"SET SAIL",true))Request(PortAction.Depart,offer,(int)Hiring(b));
         }
         // The button that starts a day. It says who or what it is waiting for. beside: as in MainButton.
         bool SailButton(Company b,string text,bool beside=false)=>!b.Crewed?MainButton("NOBODY IS CONNECTED",false):
-            b.Seat(Me)!=b.Captain?MainButton($"{Loud(b.Members[b.Captain].Name)} DECIDES",false):MainButton(text,true,b.Alone?"A hired deckhand sails with you":Stragglers(),beside);
+            b.Seat(Me)!=b.Captain?MainButton($"{Loud(b.Members[b.Captain].Name)} DECIDES",false):MainButton(text,true,b.Alone?HireNote(b,beside):Stragglers(),beside);
+        // Who comes along with a player alone, and what they take. brief: there is only room for one line.
+        string HireNote(Company b,bool brief)
+        {
+            var who=Deckhand.Terms(Hiring(b));
+            return $"{who.Name} takes {who.Share}%"+(brief?"":" of the sale. Pick another on CREW.");
+        }
         // The contract being worked, before a day at sea.
         // tip: the next step for a new player, or null.
         void Planning(Company b,string tip)
@@ -243,7 +249,7 @@ namespace Minnow
             if(PaperLook.Button(new Rect(at.x,at.yMax+14,388,48),"WHOLE CHART",28)){reviewing=true;refreshChart=0;}
             Tip(tip,at.yMax+76);
             NextBoat(b);
-            if(SailButton(b,replay || b.Days.Count>0?$"START DAY {(replay?b.Last.Day:b.Days.Count+1)}":"SET SAIL"))Request(PortAction.Depart);
+            if(SailButton(b,replay || b.Days.Count>0?$"START DAY {(replay?b.Last.Day:b.Days.Count+1)}":"SET SAIL"))Request(PortAction.Depart,a:(int)Hiring(b));
         }
         // A kit for Tin Minnow's port rail, in the words of the desk and the shop.
         static string KitName(RailKit kit)=>kit==RailKit.Net?"ring net":kit==RailKit.Longline?"longline":"gillnet";

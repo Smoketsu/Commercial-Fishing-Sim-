@@ -34,7 +34,7 @@ A card on screen tells a new crew what to do next. See [main menu, keys and the 
 3. Turn inboard and press **R** near the flopping fish before it slides to the stern.
 4. At the port ice chest, press **E** to open the lid and **R** to put the fish in. Use **R** again to ice, seal, carry and latch the box at the highlighted pad.
 
-**With a crew, or alone with a hired deckhand.** One player can leave the pier. The game then sends a computer deckhand along, who works the gear while you steer. Press **V** to make them work or stand by. See the [deckhand guide](Docs/Deckhand.md).
+**With a crew, or alone with a hired deckhand.** One player can leave the pier. The game then sends a computer deckhand along, who works the gear while you steer. You pick who comes and pay them a share of the sale. Press **V** to make them work or stand by. See the [deckhand guide](Docs/Deckhand.md).
 
 1. One player chooses **Start a company**, enters a name and a company name, and gives friends the join code. The rest choose **Join a crew**. Later, **Continue** opens the newest company. Always use the same name.
 2. At the pier, choose the captain, pick a training job in the locker and turn on your microphone under **Crew voice** if you want voice. The game remembers that choice. The captain signs the sales target.

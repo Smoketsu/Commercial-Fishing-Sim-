@@ -31,10 +31,11 @@ namespace Minnow
             public int Tick;
             public Action After;                                 // Steps the fitted gear after every tick when set.
             // seed: chooses where the schools are. fit: fits gear before the grounds open.
-            public HandBoat(int seed=83,Action<Watch> fit=null)
+            // who: how skilled the deckhand is.
+            public HandBoat(int seed=83,Action<Watch> fit=null,Hire who=Hire.Deckhand)
             {
                 W.Join(1);W.Join(Deckhand.Id);fit?.Invoke(W);W.StartTrip(seed);W.EnableGrounds(seed);
-                Hand=new Deckhand(W,W.Find(Deckhand.Id));Hull=Still(Harbor.Berth);
+                Hand=new Deckhand(W,W.Find(Deckhand.Id),who);Hull=Still(Harbor.Berth);
             }
             // A level boat at rest. at: world metres.
             public static Frame Still(V at)
@@ -52,24 +53,75 @@ namespace Minnow
             public void Until(Func<bool> done,int limit,string what){for(int i=0;i<limit && !done();i++)Run();Check(done(),what+": "+Log.Tail);}
         }
 
-        // Rods: the captain moves her beside a feeding school whenever the last one is fished out.
+        // Rods: the captain moves her beside a feeding school whenever the last one is fished out. A better deckhand fills the boat sooner, and none loses a fish.
         static void SoloRods()
         {
-            var b=new HandBoat();
-            for(int t=0;t<54000 && !(b.W.Fishing.Hold.Full && b.W.Fishing.Hold.Carrier==0);t++)
+            int before=int.MaxValue;                 // Ticks the one before needed.
+            foreach(var one in Deckhand.ForHire)
             {
-                if(t%50==0 && b.W.Fishing.Owned(Deckhand.Id)<0)
+                var b=new HandBoat(83,null,one.Who);
+                for(int t=0;t<54000 && !(b.W.Fishing.Hold.Full && b.W.Fishing.Hold.Carrier==0);t++)
                 {
-                    var school=b.W.Grounds.Groups.Where(g=>g.Species==StockKind.Mackerel).OrderByDescending(g=>g.Feeding).First();
-                    var to=school.Center-Fishery.Flat(Deck.Socket(3)+V.UnitX*11);
-                    if(Inlet.Range(b.Hull.Origin,to)>6 && b.Log.For(b.Tick)>50)b.Hull=HandBoat.Still(to);
+                    if(t%50==0 && b.W.Fishing.Owned(Deckhand.Id)<0)
+                    {
+                        var school=b.W.Grounds.Groups.Where(g=>g.Species==StockKind.Mackerel).OrderByDescending(g=>g.Feeding).First();
+                        var to=school.Center-Fishery.Flat(Deck.Socket(3)+V.UnitX*11);
+                        if(Inlet.Range(b.Hull.Origin,to)>6 && b.Log.For(b.Tick)>50)b.Hull=HandBoat.Still(to);
+                    }
+                    b.Run();
                 }
-                b.Run();
+                int cents=Harbor.Secured(b.W.Fishing.Hold)+Harbor.Price(b.W.Fishing.Hold.CurrentCents,false);
+                Console.WriteLine($"      {one.Name}: ${cents} in {b.Tick/3000f:F1} min, {b.W.Fishing.Hold.Total} fish");
+                Check(cents>=525,$"alone it fills the most a day asks, ${cents}: "+b.Log.Tail);
+                Check(b.W.Fishing.Hold.Escaped==0,$"{one.Name} lets {b.W.Fishing.Hold.Escaped} fish slip off the deck");
+                Check(b.Tick<before,$"{one.Name} is no faster than the one before");before=b.Tick;
             }
-            int cents=Harbor.Secured(b.W.Fishing.Hold)+Harbor.Price(b.W.Fishing.Hold.CurrentCents,false);
-            Console.WriteLine($"      ${cents} in {b.Tick/3000f:F1} min, {b.W.Fishing.Hold.Total} fish");
-            Check(cents>=525,$"alone it fills the most a day asks, ${cents}: "+b.Log.Tail);
         }
+        // What a hired deckhand costs: a share of the sale, taken before wages, and nothing for a day that sold nothing or was sailed by a crew.
+        static void SoloShare()
+        {
+            var full=default(Fishery);               // Six boxes of fresh mackerel, $600.
+            for(int box=0;box<6;box++)
+            {
+                for(int i=0;i<4;i++)full.Hold.Land();
+                full.Hold.FrozenCents=full.Hold.CurrentCents;full.Hold.Latch();
+            }
+            void Sell(Payday p){ReturnToBuyer(p);Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),full),"sale");}
+            foreach(var one in Deckhand.ForHire)
+            {
+                var p=Staff(1);
+                Check(!p.Depart(1,p.Book.Revision,0,(Hire)9) && p.Depart(1,p.Book.Revision,0,one.Who) && p.Book.Last.Hand==one.Who,"hires "+one.Name);
+                Sell(p);int share=600*one.Share/100;
+                Check(p.Book.Last.HandPay==share && p.Book.Cash==800-share && p.Book.Banked==600,$"{one.Name} takes ${share}, the target counts the whole sale");
+                Check(!p.Pay(1,p.Book.Revision,new[]{801-share}) && p.Pay(1,p.Book.Revision,new[]{800-share}) && p.Book.Cash==0,"wages come from what is left");
+                var sent=PortCodec.ReadReport(PortCodec.Report(p.Book));
+                Check(sent.Last.Hand==one.Who && sent.Cash==0,"a report says who was hired");
+                // With no money at all the player can still sail with anybody, and a wreck costs no share.
+                Check(p.Depart(1,p.Book.Revision,0,Hire.OldHand) && p.Tick(default,Loss.Flood) && p.Book.Last.HandPay==0 && p.Book.Cash==0,"nothing sold, nothing owed");
+            }
+            var crew=Staff(2);
+            Check(crew.Depart(1,crew.Book.Revision,0,Hire.OldHand) && crew.Book.Last.Hand==Hire.None,"no deckhand for a crew");
+            Sell(crew);Check(crew.Book.Cash==800,"a crew pays no share");
+            // Saves of one player from before deckhands were paid: after day one, and after contract one.
+            string folder=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N")),save=Path.Combine(folder,"company");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                foreach(var (text,cash) in new[]{(oldDay,775),(oldContract,1925)})
+                {
+                    File.Delete(save);File.WriteAllBytes(save,Convert.FromBase64String(text));
+                    var p=new Payday(PortCodec.Load(save),b=>PortCodec.Save(save,b),5);
+                    Check(p.Book.Cash==cash && p.Book.Days.All(d=>d.Hand==Hire.None && d.HandPay==0),"old days stay free");
+                    Check(p.Join(p.Book.Members[0].Profile,"Mate 1",1)==0 && p.Depart(1,p.Book.Revision,0,Hire.Greenhorn),"sails on "+p.Error);
+                    Sell(p);var again=PortCodec.Load(save);
+                    Check(again.Last.Hand==Hire.Greenhorn && again.Cash==cash+540,"the new day is paid for, and saved");
+                }
+            }
+            finally{Directory.Delete(folder,true);}
+        }
+        // Written by the game at commit beed9c96.
+        const string oldDay="Q0ZZNAEEAwAAAAYAAABIAwAAAAAAAP////8B3wYD2OCMikeiT3ihx0JVJgZNYXRlIDEZAAAAAAAAAAEAAAAAAQAAAAABAAAAAAEAAAEBAAAAewAAAMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACRJAgAAAAAAAAABAAAAAAEZAAAABhAnAAAQJwAAECcAABAnAAAQJwAAECcAAAEAAAAA4Xskke1U68zTj+Nk4snUQnyg8L27+ec7q7r5K8pzVdc=",
+            oldContract="Q0ZZNgEFCQAAABAAAABIAwAAAAAAAP////8B3wYD2OCMikeiT3ihx0JVJgZNYXRlIDFLAAAAAAAAAAEAAAAAAQAAAAABAAAAAAEAAOfN5CCgYYupwhtjemhurKb58IEbOPVpTbS+18hck9j0AQABA0gDAAAAAAADAQAAAHsAAADIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkSQIAAAAAAAAAAQAAAAABGQAAAAYQJwAAECcAABAnAAAQJwAAECcAABAnAAABAAAAAAAAAgAAAGofAAAHAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkSQIAAAAAAAAAAQAAAAABGQAAAAYQJwAAECcAABAnAAAQJwAAECcAABAnAAABAAAAAAAAAwAAAFk+AABGBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkSQIAAAAAAAAAAQAAAAABGQAAAAYQJwAAECcAABAnAAAQJwAAECcAABAnAAABAAAAAAAAtAS0T7GhCgIrcMEs52tIUm/CGL0Z1Ox+SubajqNPVbU=";
         // Squid: alone on deck it makes most of a day. The captain, who has nothing to steer here, takes the lamps.
         static void SoloSquid()
         {

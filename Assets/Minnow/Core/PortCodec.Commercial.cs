@@ -11,6 +11,9 @@ namespace Minnow
         const int CFY5=0x35594643;
         const int CFY6=0x36594643; // Adds the contracts themselves. CFY5 only kept each quota.
         const int CFYU=0x55594643; // The same step for test companies.
+        const int CFYA=0x41594643; // These three add who was hired for each day: a company without commercial books,
+        const int CFY7=0x37594643; // one with them,
+        const int CFYV=0x56594643; // and a test company.
         const int Largest=8388608; // Most bytes in a save. The Northbound full every day for 255 contracts comes to about five million.
         const int CFYT=0x54594643; // A test company. Ordinary companies never carry it, so neither kind opens as the other.
 

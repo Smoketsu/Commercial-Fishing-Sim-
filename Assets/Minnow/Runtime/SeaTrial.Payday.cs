@@ -75,7 +75,7 @@ namespace Minnow
             PlayerPrefs.SetString(Application.isEditor ? "minnow.editor":"minnow.name",skipper);
             PlayerPrefs.Save();
             net.NetworkConfig.ConnectionData=Encoding.ASCII.GetBytes(profile.ToString("N")+skipper);
-            company=null;board=null;railChoice=RailKit.None;nextReportRequest=0;inDesk=false;PutAwayDesk();publish=false;boarding.Clear();reserved.Clear();ResetDesk();
+            company=null;board=null;railChoice=RailKit.None;hire=Hire.None;nextReportRequest=0;inDesk=false;PutAwayDesk();publish=false;boarding.Clear();reserved.Clear();ResetDesk();
             if(host && payday)
             {
                 if(string.IsNullOrWhiteSpace(slotName) || slotName.Length>16 ||
@@ -267,7 +267,7 @@ namespace Minnow
                     railChoice=(RailKit)order.Seat;break;
                 case PortAction.Depart:
                     if(company.Book.Continue && !TwoBoats(company.Book))railChoice=RailKit.None; // The new contract may need the other kit.
-                    company.Depart(sender,rev,order.Seat);break;
+                    company.Depart(sender,rev,order.Seat,(Hire)order.A);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);
                     if(sim.Kraken.Here && order.Action!=PortAction.CastOff)break; // She can't be tied up or sell her catch in its arm.
