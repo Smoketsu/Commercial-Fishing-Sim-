@@ -12,7 +12,9 @@ namespace Minnow
         RaveView raveView;              // Lamps and lasers of the rave. Built at the first one.
         bool danceOffer;                // A click is a dance move now.
         int danceRow;                   // Beats in a row that this player has hit.
-        float flash;                    // 0 to 1: how much the last moves still light up the ball.
+        float flash;                    // 0 to 1: how much the last moves still light up the ball. Stays 0 with fewer flashes.
+        const float Hush=.2f;           // Share of the music that is left under an alarm or a radio call.
+        float loud=1;                   // Hush to 1: the share now. It falls in a tenth of a second and comes back in one.
         readonly DanceMove[] danceMove=new DanceMove[6];           // Last move of each crew place,
         readonly float[] danceAt={-9,-9,-9,-9,-9,-9};              // when it began, unscaled time in seconds,
         readonly int[] danceSide={1,1,1,1,1,1};                    // and which arm leads: -1 left, 1 right. It changes with every move.
@@ -49,7 +51,7 @@ namespace Minnow
         {
             danceMove[i]=move;danceAt[i]=Time.unscaledTime;danceSide[i]=-danceSide[i];
             Spot(move==DanceMove.Miss?"Thud":move==DanceMove.Clap?"Smack0":"Whoosh",latest.At(i).Pos+V.UnitY,move==DanceMove.Miss?.35f:.45f);
-            if(move!=DanceMove.Miss)flash=Mathf.Min(1,flash+.2f+.15f*(int)move); // Two mates on one beat light up the whole deck.
+            if(move!=DanceMove.Miss && !reducedFlashes)flash=Mathf.Min(1,flash+.2f+.15f*(int)move); // Two mates on one beat light up the whole deck.
         }
         // This player clicked. On the beat it is the next move of the routine, and off it they trip.
         void DanceNow()
@@ -74,7 +76,7 @@ namespace Minnow
         void ShowParty()
         {
             var p=PartyNow;
-            if(p.On==0){EndParty();return;}
+            if(p.On==0 || !underway){EndParty();return;}     // Not underway: no trip, or no news from the host for a while. See DeckSound.
             bool rave=p.On==Rave.On;                         // Otherwise the disco ball.
             V ball=rave?Rave.Speaker:SeaJunk.Shelf(Disco.Roof)+V.UnitY*.42f; // The loudspeakers, or the ball's middle, deck metres.
             var song=library[rave?"Rave":"Disco"];
@@ -87,15 +89,17 @@ namespace Minnow
             if(!music.isPlaying)
             {
                 float t=PartyNow.Since*Motor.Dt+Time.unscaledTime-gnomeSince; // Seconds since it began, on the host.
-                music.timeSamples=(int)(Mathf.Repeat(t,music.clip.length-.01f)*music.clip.frequency);music.Play();
+                music.timeSamples=(int)(t*song.frequency%song.samples);music.Play(); // The true length, or whoever joins late is off the beat.
             }
             music.transform.localPosition=ball.U();
-            music.volume=.8f*Level(Bus.Gear);
+            bool hush=Radiocall || warning.isPlaying;
+            loud=Mathf.MoveTowards(loud,hush?Hush:1,Time.unscaledDeltaTime*(hush?8:.8f));
+            music.volume=.8f*loud*Level(Bus.Gear);
             flash=Mathf.MoveTowards(flash,0,Time.deltaTime*1.8f);
             float sun=ocean.Night?0:ocean.DayLux;            // Daylight now, lux.
             view.PressRave(rave);
             if(rave){partyView?.Hide();(raveView??=new RaveView(view.Crabber)).Show(MusicTime,sun,reducedFlashes);}
-            else{raveView?.Hide();(partyView??=new PartyView(view.hull)).Show(ball.U(),sun,flash);}
+            else{raveView?.Hide();(partyView??=new PartyView(view.hull)).Show(ball.U(),sun,flash,reducedFlashes);}
             for(int i=0;i<6;i++)
             {
                 var s=display.At(i);

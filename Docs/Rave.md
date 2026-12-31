@@ -12,7 +12,9 @@ Stand in front of it, look at it and press **E**:
 
 It costs nothing, changes nothing about the fishing, and works only at sea. If the disco ball is on, the button takes over from it.
 
-**Flashing light.** The light pulses softly once a beat, which is twice a second. More than three flashes a second can bring on a seizure, so do not raise it. With **Fewer flashes** in the settings nothing pulses: the light stays even, the colours drift around once in 16 seconds, and the beams sweep a quarter as fast.
+The music goes quiet while an alarm sounds or somebody calls on the radio. In a tutorial the button does nothing and is not offered.
+
+**Flashing light.** The lamps brighten once a beat, which is twice a second. More than three flashes a second can bring on a seizure, so do not raise it. With **Fewer flashes** in the settings the lamps, the beams and the spots of light stand still and do not pulse. Only the colours drift, once around in 16 seconds. `RavePressed` checks the lamps' brightness and colour in every second of the tune, also where it starts over. Nobody has measured the whole picture on screen, with everything moving at once.
 
 ## Where it is made
 
@@ -24,9 +26,9 @@ It costs nothing, changes nothing about the fishing, and works only at sea. If t
 | [SeaTrial.Party.cs](../Assets/Minnow/Runtime/SeaTrial.Party.cs), [SeaTrial.Junk.cs](../Assets/Minnow/Runtime/SeaTrial.Junk.cs) | Music and dancing, and the hint and the key |
 | `RaveButton` in [models.py](../Tools/Quay/models.py) | The button. `rave` in [screens.py](../Tools/Quay/screens.py) draws its sign |
 | [rave.py](../Tools/Sound/rave.py) | Writes the music, `DeckAudio/Rave.wav`. All of it is made there except the horn, the game's own CC0 recording `TugHorn` |
-| `RavePressed` in [SeaJunkScenarios.cs](../Assets/Minnow/Tests/SeaJunkScenarios.cs) | The check: who can press it, stopping, taking over, and no more than three flashes a second |
+| `RavePressed` in [SeaJunkScenarios.cs](../Assets/Minnow/Tests/SeaJunkScenarios.cs) | The check: who can press it, stopping, taking over, and how often the lamps brighten |
 
-After a change to the model, generate Sea Trial again. A scene generated before the button existed has no button to see, but the spot still works.
+After a change to the model, generate Sea Trial again. A scene generated before the button existed does not start at all, because `ShipView.GearNames` requires `RaveButton`.
 
 ## Values
 
@@ -46,7 +48,7 @@ After a change to the model, generate Sea Trial again. A scene generated before 
 | `Watch.StartParty` | | Changes the party for both the ball and the button |
 | `RaveView.Washes`, `Lasers` | 4, 10 | Coloured lamps over the deck, and laser beams |
 | `RaveView.Long`, `Wide` | 70, .045 | Length and width of a beam, metres |
-| `RaveView.Bar` | 45° | Turn of the sweep in one beat: there and back in two bars |
+| `RaveView.Bar` | 45° | Turn of the sweep in one beat: there and back in two bars. With fewer flashes nothing sweeps |
 | `RaveView.Day`, `Dark` | .6, 9000 | Light of a lamp on the deck: share of the daylight, and what it adds to that, lux |
 | `RaveView.LaserDay`, `LaserDark` | .5, 6000 | The same for how bright a beam is, nits |
 | `root`, `dots`, `washes`, `lasers`, `beams` | | Holder of all of it, spots of light, lamps, beams, and a material for each beam |
@@ -54,6 +56,7 @@ After a change to the model, generate Sea Trial again. A scene generated before 
 | `NorthboundView.cap`, `PressRave` | 9 mm | The red cap, and how far down it stays |
 | `ShipView.Crabber` | | The Northbound's own root, which the lights hang on |
 | `minDistance`, `maxDistance` in `ShowParty` | 18, 110 | Metres to which the music is at full strength, and at which it is gone. The disco ball has 4 and 55 |
+| `Hush`, `loud` | .2 | Share of the music left under an alarm or a radio call, and the share now |
 
 In `rave.py`:
 

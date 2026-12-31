@@ -119,17 +119,20 @@ namespace Minnow
         // The button marked DO NOT PRESS on the Northbound's bridge.
         static void RavePressed()
         {
-            // No light flashes more than three times a second, and with fewer flashes it does not flash at all.
+            // The lamps brighten at most twice in any second, also where the tune starts over, and with fewer flashes never.
             float Turn(float a,float b){float d=MathF.Abs(a-b);return MathF.Min(d,1-d);} // Between two places on the wheel of colours.
-            int flashes=0;
-            for(int n=1;n<16*50;n++) // The whole tune.
+            float At(int n)=>n%(16*50)/50f;            // Seconds into the tune at step n, of which there are 50 a second.
+            var flashes=new System.Collections.Generic.Queue<int>(); // Steps of the last second in which the light grew or the colour jumped.
+            int most=0;                                  // Most of them in one second.
+            for(int n=1;n<=2*16*50;n++)                  // Twice through the tune.
             {
-                float now=n*.02f,was=now-.02f;
-                if(Rave.Glow(now,false)>Rave.Glow(was,false)+.1f)flashes++;
+                float now=At(n),was=At(n-1);
+                if(Rave.Glow(now,false)>Rave.Glow(was,false)+.01f || Rave.Shade(now,false)!=Rave.Shade(was,false))flashes.Enqueue(n);
+                while(flashes.Count>0 && flashes.Peek()<=n-50)flashes.Dequeue();
+                most=Math.Max(most,flashes.Count);
                 Check(Rave.Glow(now,false) is >=Rave.Low and <=1 && Rave.Glow(now,true)==Rave.Glow(was,true) && Turn(Rave.Shade(now,true),Rave.Shade(was,true))<.01f,"steady at "+now);
             }
-            Check(flashes is >20 and <=16*3,flashes+" flashes in 16 seconds");
-            Check(Turn(Rave.Shade(15.99f,true),Rave.Shade(0,true))<.01f,"the colours meet where the tune starts over");
+            Check(most==2,most+" flashes in one second");
             OnNorthbound(()=>
             {
                 var w=new Watch();w.Join(1);w.Join(2);var f=OpenSea;

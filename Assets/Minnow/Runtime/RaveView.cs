@@ -38,14 +38,15 @@ namespace Minnow
                 line.sharedMaterial=beam;line.shadowCastingMode=ShadowCastingMode.Off;line.receiveShadows=false;
             }
         }
-        // time: seconds into the music. daylight: what the sun gives now, lux, 0 at night. calm: this player wants fewer flashes.
+        // time: seconds into the music. daylight: what the sun gives now, lux, 0 at night.
+        // calm: this player wants fewer flashes. Then nothing moves or pulses, and only the colours drift.
         public void Show(float time,float daylight,bool calm)
         {
             root.gameObject.SetActive(true);
             float glow=Rave.Glow(time,calm);                 // Share of the full light now.
-            float beat=time/Disco.Beat*(calm?.25f:1);        // Beats of the sweep, a quarter as fast when calm. Both come round with the music.
+            float beat=calm?0:time/Disco.Beat;               // Beats of the sweep. It stands still when calm.
             Color Tint(float far)=>Color.HSVToRGB(Mathf.Repeat(Rave.Shade(time,calm)+far,1),1,1); // far: round the wheel of colours, 0 to 1.
-            dots.Show(new Vector3(.35f,5.35f,-7.9f),daylight,0,.3f*glow); // Under the ceiling in front of the captain.
+            dots.Show(new Vector3(.35f,5.35f,-7.9f),daylight,0,calm,.3f*glow); // Under the ceiling in front of the captain.
             for(int i=0;i<Washes;i++)
             {
                 var lamp=washes[i];

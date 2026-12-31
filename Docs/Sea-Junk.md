@@ -34,6 +34,8 @@ Look up at it from the open deck and press **E**: music, and spots of coloured l
 - It works anywhere on deck, unless another job wants the click.
 - Beside a job that also uses **E**, look right at the ball or the gnome and **E** is for that.
 - Two mates who hit the same beat light up the whole deck.
+- With **Fewer flashes** in the settings the spots of light stand still, and moves do not make them flare up.
+- The music goes quiet under an alarm or a radio call.
 
 The Northbound has a second party of her own: [a button on the bridge](Rave.md) that should not be pressed.
 
@@ -175,12 +177,13 @@ The host decides everything and sends the piece at each change, once a second, a
 | `music`, `MusicTime` | The music as this screen plays it, and seconds into it |
 | `danceOffer`, `danceRow` | A click is a dance move now, and beats in a row that this player has hit |
 | `danceMove`, `danceAt`, `danceSide` | Each crew place's last move, when it began, and which arm leads |
-| `flash` | 0 to 1: how much the last moves still light up the ball |
-| `Twirl`, `spin` | How fast the ball turns, degrees a second, and how far it has turned |
+| `flash` | 0 to 1: how much the last moves still light up the ball. Stays 0 with "Fewer flashes" |
+| `Hush`, `loud` | Share of the music left under an alarm or a radio call (.2), and the share now. It falls in a tenth of a second and comes back in one |
+| `Twirl`, `spin` | How fast the ball turns, degrees a second, and how far it has turned. 40 with no party or with "Fewer flashes" |
 | `PartyView.Size`, `Dots` | Pixels across the picture of dots (512), and dots in it (160) |
 | `PartyView.Cone`, `Reach` | Degrees across the light (150), and metres at which it ends (26) |
 | `PartyView.Day`, `Dark` | Light of a dot 4 m away: times the daylight (1.1), and what it adds to that, lux (7000) |
-| `share` in `PartyView.Show` | Share of that light, 1 for the ball and less inside the Northbound's bridge |
+| `calm`, `share` in `PartyView.Show` | With `calm` the spots stand still. `share` of that light: 1 for the ball and less inside the Northbound's bridge |
 | `Champion`, `cup` | Who wears the trophy as this player knows it, and its model off the roof |
 | `CrewFigure.Tops`, `crownAt` | How high each hat reaches above the middle of the head, metres, and that point in the head bone's frame |
 | `CrewFigure.crown`, `crownTilt` | What stands on that head for one frame, and how it leans |

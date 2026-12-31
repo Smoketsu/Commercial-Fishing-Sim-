@@ -23,7 +23,7 @@ namespace Minnow
             V to=hull.World(Button)-hull.World(s.Pos+V.UnitY*1.6f);float d=to.Length();
             return d<Reach && V.Dot(to/d,SeaJunk.Look(s,hull))>Aim;
         }
-        // Brightness, Low to 1, at this time in the music, seconds. One soft flash on each beat is two a second. Above three a second
+        // Brightness, Low to 1, at this time in the music, seconds. One flash on each beat is two a second. Above three a second
         // can bring on a seizure, so never add more. calm: the player has chosen fewer flashes, and the light stays even.
         public static float Glow(float time,bool calm)=>calm?.75f:Low+(1-Low)*MathF.Exp(-(time-MathF.Floor(time/Disco.Beat)*Disco.Beat)/Fade);
         // Place on the wheel of colours, 0 to 1. It jumps with each beat, or drifts when calm.
