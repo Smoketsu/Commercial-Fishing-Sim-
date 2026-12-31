@@ -12,6 +12,7 @@ LONG, WIDE, SIDE = 684, 184, -4.6   # stored columns along F from 0, along S fro
 LAYERS = 3                          # most decks above one another in one column
 DECKS = [(-3.2, -2.7, -2.85), (-.35, .1, 0), (2.1, 2.5, 2.38), (2.9, 3.3, 3.15)]  # low, high, true deck height
 NONE, RAMP = 0, 250                 # stored byte for "no footing" and for the first stair ramp
+DROP = .8                           # a side step off a stair is stopped above this height, metres: NorthboundHull.headroom and a little more
 OUT = W.ROOT.parents[2] / 'Assets/Minnow/Core/NorthboundMap.cs'
 
 
@@ -26,8 +27,32 @@ def reachable():
     return seen
 
 
+def straighten(cells):
+    """Make every stair as wide over its whole length as where it is narrowest, and the passage to each end too.
+
+    cells[i, j]: {footing height: stored byte} of one column. A lane that starts wider than it goes on is a trap:
+    whoever keeps to that side walks into a dead end partway along the stair.
+    """
+    for n, ramp in enumerate(W.WALK['ramps']):
+        on = {c for c, found in cells.items() if RAMP + n in found.values()}       # columns with this stair
+        rows = sorted({i for i, _ in on}); lanes = {j for _, j in on}              # the stair's cells along and across
+        whole = {j for j in lanes if all((i, j) in on for i in rows)}              # lanes that run from end to end
+        for j in lanes - whole:
+            out = -1 if j < min(whole) else 1                                      # towards the stair's side wall
+            for i in rows:                                                         # the stair itself, and a deck so close under it that they would drop onto it
+                top = max([h for h, b in cells[i, j].items() if b == RAMP + n], default=np.inf)
+                cells[i, j] = {h: b for h, b in cells[i, j].items() if b != RAMP + n and not top - DROP < h < top}
+            for end, step in (ramp['low'], 1), (ramp['high'], -1):                 # past its foot forward, past its head aft
+                deck = round((end[1] - W.LOW[2]) / W.CELL)                         # stored byte of the deck there
+                i = rows[-1 if step > 0 else 0] + step
+                # Only as long as the wall goes on: up to where there is footing farther out.
+                while deck in cells[i, j].values() and deck not in cells[i, j + out].values():
+                    cells[i, j] = {h: b for h, b in cells[i, j].items() if b != deck}; i += step
+
+
 def main():
     seen = reachable()
+    cells = {}                                                    # column: {footing height: stored byte}
     out = np.zeros((LAYERS, LONG, WIDE), 'u1')                    # highest footing first
     f0, s0 = round(-W.LOW[0] / W.CELL), round((SIDE - W.LOW[1]) / W.CELL)  # first stored cell in WalkCheck's grid
     for i in range(LONG):
@@ -47,6 +72,11 @@ def main():
                     for low, high, deck in DECKS:                 # planks and seams count as one flat deck
                         if low <= h <= high: h = deck; byte = round((deck - W.LOW[2]) / W.CELL)
                 found[round(h, 3)] = byte
+            cells[i, j] = found
+    straighten(cells)
+    for i in range(LONG):
+        for j in range(WIDE):
+            found = cells[i, j]
             keep = []                                             # drop a lip just under a better footing
             for h in sorted(found, reverse=True):
                 if not keep or keep[-1] - h > W.BODY['step']: keep.append(h)

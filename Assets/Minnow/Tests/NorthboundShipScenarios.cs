@@ -106,6 +106,27 @@ namespace Minnow
             for(float z=6;z<9;z+=.1f)Check(!NorthboundHull.Stops(new V(1.7f,NorthboundHull.Bridge,z-17)),$"Clear beside the wing console at {z:F1}");
             Climb(new V(-1.68f,0,6.1f-17),new V(-1.68f,NorthboundHull.Low,9.2f-17));
             Climb(new V(-1.6f,NorthboundHull.Low,30-17),new V(-1.6f,0,26.7f-17));
+            // Whoever walks straight at a stair, anywhere across its width, gets to its other end or is stopped before it, never partway.
+            for(int k=0;k<NorthboundMap.Ramps.GetLength(0);k++)foreach(bool down in new[]{true,false})foreach(var keys in new[]{default(Buttons),Buttons.Sprint}) // keys: walking or running.
+            {
+                float foot=NorthboundMap.Ramps[k,0]-17,low=NorthboundMap.Ramps[k,1],head=NorthboundMap.Ramps[k,2]-17,high=NorthboundMap.Ramps[k,3]; // Its two ends: deck Z and height, metres.
+                int done=0;                                  // Tracks that lead all the way.
+                for(float x=-2.1f;x<-1.1f;x+=.01f)foreach(float aside in new[]{0,-.3f,.3f}) // Across the ship, metres, and how much they lean to a side on the way.
+                {
+                    var from=down?new V(x,high,head-.25f):new V(x,low,foot+.25f);
+                    if(Deck.Blocked(from,1.78f,0))continue;
+                    var s=new Sailor{Id=1,Mode=Mode.Deck,Pos=from};var hull=Ship(V.Zero);
+                    for(int t=0;t<150;t++)
+                    {
+                        float before=s.Pos.Y;
+                        Motor.Step(ref s,new Command{X=aside,Z=down?1:-1,Keys=keys},hull,hull,sea,0);
+                        Check(MathF.Abs(s.Pos.Y-before)<.2f,$"off the side of stair {k} at {s.Pos}, from {from}, leaning {aside}");
+                    }
+                    Check(s.Pos.Y<low+.12f || s.Pos.Y>high-.12f,$"stuck on stair {k} at {s.Pos}, from {from}, leaning {aside}");
+                    if(MathF.Abs(s.Pos.Y-(down?low:high))<.12f)done++;
+                }
+                Check(done>120,$"stair {k} is open across its width, {done} tracks lead along it");
+            }
         });
 
         // Jump into the open chute of the basket hatch and stand in the sorting room.
