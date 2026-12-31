@@ -180,7 +180,10 @@ namespace Minnow
                 }
                 if(mouse!=null)
                 {
-                    if(mouse.rightButton.wasPressedThisFrame || mouse.leftButton.wasReleasedThisFrame)
+                    // On a slow frame the left button can be let go and be down again. The brake then ends the press before this one.
+                    if(!mouse.rightButton.wasPressedThisFrame && mouse.leftButton.wasReleasedThisFrame && mouse.leftButton.isPressed)
+                        local.NetOrderRpc(NetOrder.Brake,netNow.Revision,latest.Epoch,presses-1);
+                    else if(mouse.rightButton.wasPressedThisFrame || mouse.leftButton.wasReleasedThisFrame)
                         Send(NetOrder.Brake);
                     else if(!mouse.rightButton.isPressed && mouse.leftButton.wasPressedThisFrame && netNow.Drive==NetDrive.Brake)
                         Send(k.leftShiftKey.isPressed ? NetOrder.Recover : NetOrder.Pay);

@@ -175,6 +175,7 @@ namespace Minnow
                     g.Tick(left,10);
                     if(!first)Check(!g.Order(NetOrder.Brake,seen,by),"too late");
                     g.Tick(left,20);Check(g.Rig.Drive==NetDrive.Recovering,$"the new press hauls, first {first}, quick {quick}");
+                    g.Tick(Buttons.Reel,20);Check(g.Rig.Drive==NetDrive.Brake,$"without Shift it doesn't pay out, first {first}, quick {quick}");
                 }
                 // Pressed, braked with the right button and kept the left one down. Neither the start of the press nor the right button arrives.
                 foreach(bool quick in new[]{false,true})foreach(bool cut in new[]{false,true}) // cut: the power fails meanwhile.

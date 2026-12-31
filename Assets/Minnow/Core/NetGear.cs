@@ -206,6 +206,7 @@ namespace Minnow
                 else if(held)
                 {
                     wait=0;
+                    if(Drive==NetDrive.Recovering)hauled=Math.Max(hauled,input.Press); // A new press can take over a running haul.
                     float target=Drive==NetDrive.Paying ? 2.55f : -1.75f*Math.Clamp(1-Load/5600,.15f,1);
                     Speed+=Math.Clamp(target-Speed,-dt*4,dt*4);
                 }
