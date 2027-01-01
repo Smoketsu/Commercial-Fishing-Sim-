@@ -170,6 +170,18 @@ namespace Minnow
                 b.Run(1500);
                 Check(ship.Live[0].LostAt==0 && ship.Open && b.Hand.Doing=="Waiting for the bait" && ship.Inside==(inside?0:-1),"waits on, and the crab keep their grade: "+b.Hand.Doing);
             }
+            // The wait ends just after it set a basket in a well, and a boat that is too fast holds the pot at the rail. It latches the well first.
+            b=new HandBoat();ship=b.W.Crab;click=0;b.Hull=HandBoat.Still(Harbor.Berth);
+            CarryJar(b,ref click);
+            b.Hull=HandBoat.Still(CrabGround.All[1].Point);
+            b.Until(()=>ship.Open,6000,"a pot to wait at once more");
+            ship.Live[0]=new Basket{Place=BasketPlace.Receiver,Count=5,Id=9};
+            b.Until(()=>ship.Live[0].Place==BasketPlace.Well,3000,"sets the basket in a well");
+            Check(!ship.Live[0].Latched && ship.Open,"not latched yet");
+            b.W.Act(0,ActionKey.Drop,b.Hull);
+            var still=b.Hull;b.Hull=new Frame(still.Origin,still.Rotation,V.UnitZ*3,V.Zero,still.Origin);
+            b.Run(CrabWater.Limit+500);
+            Check(!ship.AnyJar && ship.Rail>=0 && ship.Live[0].Latched && ship.Live[0].LostAt==0,"latched before it works the pot: "+b.Hand.Doing);
         });
 
         static void BaitOverboard()=>OnNorthbound(()=>

@@ -123,7 +123,7 @@ In `SeaTrial.Northbound.cs`:
 | `inPot` | true or false | You lay in the pot in the last frame |
 | `OnHook` | true or false | The hook is in your crosshair |
 | `chopAt` | 0.3 s after a blow | When your knife can come down again |
-| `grab` | true or false | You clicked. It goes out with the next command, so a very short click also chops. The water ski uses it too |
+| `grab` | true or false | You clicked. It goes out with the next command as `tap`, so a very short click also chops. The chart or a menu forgets it. The water ski uses it too |
 | `chop` | | Where your hand is over the bench |
 | `heardChops`, `heardInside` | | Blows, and who was in the pot, in the last frame. For the sounds and **went over with the pot!** |
 | `cut` | true or false | Your hand is hurt by a knife, not by a crab |
@@ -137,7 +137,7 @@ In `SeaTrial.Northbound.cs`:
 - Somebody who has just been helped up is protected, and a wave leaves the jar in their hands.
 - In a boat over 3 knots the pot stops where it is, even in the air, and E gets you out. Otherwise you could be stuck there.
 - Somebody who jumps on the bench is set down beside it.
-- A damaged network packet with impossible bait values is not refused. The next one puts it right, and the host's own state is never touched.
+- A damaged network packet with impossible bait values is not refused. The next valid packet that is accepted puts it right, and the host's own state is never touched.
 - There is no bait station on the Blue Heron or Tin Minnow.
 
 ## Checks
