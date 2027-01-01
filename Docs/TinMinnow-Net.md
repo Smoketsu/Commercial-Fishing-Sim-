@@ -14,11 +14,11 @@ Host and guests must use the same build.
 
 | Mode | Network version |
 | --- | --- |
-| Normal company and rod practice | 618 |
-| Net rig practice (winch only, no fish) | 620 |
-| Longline practice | 621 |
-| Commercial test build | 619 |
-| Net fishing practice | 623 |
+| Normal company and rod practice | 630 |
+| Net rig practice (winch only, no fish) | 632 |
+| Longline practice | 633 |
+| Commercial test build | 631 |
+| Net fishing practice | 635 |
 
 ## One set, step by step
 
