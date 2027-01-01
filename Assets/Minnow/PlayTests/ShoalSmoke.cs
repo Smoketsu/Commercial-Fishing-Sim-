@@ -87,7 +87,15 @@ namespace Minnow
             Assert.That(trial.CallTow(),Is.False,"No tow while afloat");
             body.position=new Vector3(east,trial.vessel.FloatHeight,-16);body.rotation=Quaternion.Euler(0,270,0);
             body.linearVelocity=Vector3.left*6;body.angularVelocity=Vector3.zero;
-            for(float t=0;t<10 && !trial.HardAground;t+=Time.deltaTime)yield return null;
+            const float least=Shoals.Hard+.5f; // Her speed at the beach, m/s. Left to coast she came in at 2.9 to 3.2, by the swell, and did not always dig in.
+            bool struck=false;                 // Her keel has met the bottom, which does the rest.
+            for(float t=0;t<10 && !trial.HardAground;t+=Time.fixedDeltaTime)
+            {
+                yield return new WaitForFixedUpdate();
+                struck|=Shoals.Touches(trial.vessel.Pose,Soundings.Depth,out _);
+                var v=body.linearVelocity;    // Her velocity now, m/s. West is the beach.
+                if(!struck && v.x>-least)body.linearVelocity=new Vector3(-least,v.y,v.z);
+            }
             Assert.That(trial.HardAground,Is.True,"Dug in");
             Assert.That(trial.CallTow(),Is.True,"Launch called");
             var seen=TowStage.None;  // Furthest stage so far.

@@ -35,6 +35,7 @@ namespace Minnow
         public V Point;         // Buoy in the world while the pot is down.
         public int Since;       // Trip clock when it reached the bottom.
         public byte Ground;     // Crab ground it stands on plus 1, 0 on poor bottom.
+        public bool Bait;       // A jar of bait hangs in it. It fills NorthboundShip.BaitRate times as fast until it is landed again.
     }
 
     public enum BasketPlace : byte { None, Hands, Deck, Receiver, Well }
@@ -55,7 +56,7 @@ namespace Minnow
     }
 
     // What E does at each working place of the Northbound.
-    public enum CrabJob : byte { None, Launch, Recover, Lead, Sort, Lower, Take, Seat, Latch, Pickup, Clear, Power, Ladder }
+    public enum CrabJob : byte { None, Launch, Recover, Lead, Sort, Lower, Take, Seat, Latch, Pickup, Clear, Power, Ladder, Jar, Climb }
 
     // The Northbound's working deck in the main game. CrabHaulHost moves the pot over the rail exactly as in the
     // practice scene. This class adds what the main game needs: many pots, soak time, crab, live wells and power.
@@ -70,6 +71,7 @@ namespace Minnow
         // One crab. King crab: from the design's 100 kg basket. Jonah crab: a male big enough to keep weighs 1 to 2 pounds.
         public static int CrabGrams=>Kind==MarketFish.JonahCrab?600:5000;
         public const int SoakTicks=4*60*50;   // A pot on a crab ground is full after four minutes. Trial value.
+        public const float BaitRate=1.5f;     // A pot with bait fills this many times faster: 2 minutes 40 seconds on a crab ground. Trial value.
         public const int PoorBottom=5;        // Away from the grounds a pot fills this many times slower. Trial value.
         public const float BuoyReach=12;      // The hook reaches a buoy this close to the launcher, metres.
         public const float WorkSpeed=1.6f;    // Pots are worked below this speed through the water, m/s (3 knots).
@@ -84,6 +86,12 @@ namespace Minnow
         public int Rail {get;private set;}=-1;        // Pot on the launcher or its line, -1 when the rail is clear.
         public int Table {get;private set;}           // Keepers waiting on the sorting table.
         public readonly CrabTable Back=new CrabTable(); // Small crab and females among them. They go over the side before the keepers can be packed.
+        public readonly BaitBench Bench=new BaitBench(); // Where the crew chops bait. Nobody has to: a pot without any works as it always did.
+        public int Jars {get;private set;}           // Full jars of bait on the bench.
+        int carry;                                   // One bit for each crew slot that has a jar.
+        public int Inside {get;private set;}=-1;     // Crew slot of whoever is in the pot at the rail, or -1.
+        public float Hang {get;private set;}         // How far they are with hanging the bait, 0 to 1.
+        int entered;                                 // Trip clock when they climbed in. Host only.
         public float Haul=1;                         // What the winch's speed is multiplied by, see Refit.
         public bool Power {get;private set;}=true;    // Winch and tank pump have electricity.
         public bool Blocked {get;private set;}        // The return pipe of the live wells is blocked.
@@ -108,6 +116,11 @@ namespace Minnow
 
         static bool Near(V a,V b,float reach)=>V.DistanceSquared(a,b)<=reach*reach;
         public int Held(int seat)=>At(BasketPlace.Hands,seat); // Basket carried by a crew slot, or -1.
+        public bool Jar(int seat)=>(carry>>seat&1)!=0; // That crew slot has a jar of bait.
+        public bool Loaded(int seat)=>Held(seat)>=0 || Jar(seat); // Both hands are full.
+        public bool AnyJar=>carry!=0;
+        // A pot stands on the launcher and has not begun to slide, so people can climb in and out.
+        public bool Open=>Rail>=0 && Pose.Phase is SetPhase.Ready or SetPhase.Tilting;
         public int InWell(int well)=>At(BasketPlace.Well,well);
         int At(BasketPlace place,int where)=>Array.FindIndex(Live,b=>b.Place==place && b.Where==where);
         int Free=>Array.FindIndex(Live,b=>b.Place==BasketPlace.None);
@@ -116,7 +129,7 @@ namespace Minnow
 
         // Crab in a pot after soaking until clock, before the stock of its ground is counted.
         static int Soaked(in CrabPot p,int clock)=>
-            Math.Min(PerBasket,(clock-p.Since)*PerBasket/(SoakTicks*(p.Ground==0?PoorBottom:1)));
+            Math.Min(PerBasket,(int)((clock-p.Since)*(p.Bait?BaitRate:1)*PerBasket/(SoakTicks*(p.Ground==0?PoorBottom:1))));
         int Crab(in CrabPot p,int clock)=>Math.Min(Soaked(p,clock),p.Ground==0?PerBasket:Stock[p.Ground-1]);
 
         // The pot in the water worth lifting next, or -1: the fullest, and the closest of equals.
@@ -146,17 +159,8 @@ namespace Minnow
                     if(InWell(w)<0 && Near(feet,NorthboundHull.Well(w),1)){arg=w;return CrabJob.Seat;}
                 return Near(feet,NorthboundHull.Intake,1.1f) && At(BasketPlace.Receiver,0)<0?CrabJob.Lower:CrabJob.None;
             }
+            if(Jar(seat))return Open && !Pots[Rail].Bait && Inside<0 && Near(feet,NorthboundHull.Sorting,1.3f)?CrabJob.Climb:CrabJob.None;
             for(int l=0;l<4;l++)if(Near(feet,NorthboundHull.Ladders[l],.8f)){arg=l;return CrabJob.Ladder;}
-            bool guide=Near(feet,NorthboundHull.Guide,1.1f);
-            if(guide || Near(feet,NorthboundHull.Brake,1.1f))
-            {
-                if(Rail>=0)return guide && (Pose.Phase==SetPhase.Feeding || Pose.Phase==SetPhase.Landing && Pose.Seated)?CrabJob.Lead:CrabJob.None;
-                if(buoy && Table==0)return Full?CrabJob.None:CrabJob.Recover; // A fifth catch would stay on the table for good.
-                return Stowed>=0?CrabJob.Launch:CrabJob.None;
-            }
-            if(Table>0 && Back.Count==0 && !Full && Near(feet,NorthboundHull.Sorting,1.3f))return CrabJob.Sort;
-            for(int i=0;i<Baskets;i++)
-                if(Live[i].Place==BasketPlace.Deck && Near(feet,Live[i].Point,1.2f)){arg=i;return CrabJob.Pickup;}
             if(At(BasketPlace.Receiver,0)>=0 && Near(feet,NorthboundHull.Receiver,1.2f))return CrabJob.Take;
             if(Blocked && Near(feet,NorthboundHull.Valve,.8f))return CrabJob.Clear;
             for(int w=0;w<Baskets;w++)
@@ -164,7 +168,19 @@ namespace Minnow
                 int b=InWell(w);
                 if(b>=0 && !Live[b].Latched && Near(feet,NorthboundHull.Well(w),1)){arg=w;return CrabJob.Latch;}
             }
-            return !Power && !red && Near(feet,NorthboundHull.Service,1.1f)?CrabJob.Power:CrabJob.None;
+            if(!Power && !red && Near(feet,NorthboundHull.Service,1.1f))return CrabJob.Power;
+            bool guide=Near(feet,NorthboundHull.Guide,1.1f),pots=guide || Near(feet,NorthboundHull.Brake,1.1f); // At the pot controls.
+            // A dropped basket comes after what one press settles and before what would hide it for good: bait, the next pot and the crab on the table.
+            for(int i=0;i<Baskets && (Rail<0 || !pots);i++)
+                if(Live[i].Place==BasketPlace.Deck && Near(feet,Live[i].Point,1.2f)){arg=i;return CrabJob.Pickup;}
+            if(Jars>0 && BaitBench.At(feet))return CrabJob.Jar;
+            if(pots)
+            {
+                if(Rail>=0)return guide && (Pose.Phase==SetPhase.Feeding || Pose.Phase==SetPhase.Landing && Pose.Seated)?CrabJob.Lead:CrabJob.None;
+                if(buoy && Table==0)return Full?CrabJob.None:CrabJob.Recover; // A fifth catch would stay on the table for good.
+                return Stowed>=0?CrabJob.Launch:CrabJob.None;
+            }
+            return Table>0 && Back.Count==0 && !Full && Near(feet,NorthboundHull.Sorting,1.3f)?CrabJob.Sort:CrabJob.None;
         }
 
         // One press by crew slot seat. expected: the job the player saw. clock: trip clock in ticks.
@@ -199,6 +215,8 @@ namespace Minnow
                 case CrabJob.Clear:Blocked=false;break;
                 case CrabJob.Power:Power=true;break;
                 case CrabJob.Ladder:moved=NorthboundHull.Ladders[arg^1];break;
+                case CrabJob.Jar:Jars--;carry|=1<<seat;break;
+                case CrabJob.Climb:Inside=seat;Hang=0;entered=clock;break;
             }
             Revision++;return true;
         }
@@ -210,9 +228,23 @@ namespace Minnow
             seats[pot*2]=h.Claim(PotStation.Brake,1,cycles,true);seats[pot*2+1]=h.Claim(PotStation.Guide,2,cycles,true);
             Pose=h.Read();
         }
-        // Crew slot seat puts the basket down at feet. Used by G, falls and players who leave.
+        // Whether whoever is in the pot can climb out now. Not once it slides, unless a boat that is too fast holds it there.
+        internal bool LetOut(int clock)
+        {
+            if(!Open && !TooFast || clock-entered<InPot.Rest)return false;
+            Out(false);return true;
+        }
+        // Nobody is in the pot any more. lost: they went down with it, and so did the jar they still had.
+        internal void Out(bool lost)
+        {
+            if(lost)carry&=~(1<<Inside);
+            Inside=-1;Hang=0;Revision++;
+        }
+        // Crew slot seat puts the basket down at feet, or the jar back on the bench. Used by G, falls and players who leave.
+        // shortcut: a dropped jar stands on the bench again at once, draw it on the deck when somebody misses it
         internal void Drop(int seat,V feet)
         {
+            if(Jar(seat)){carry&=~(1<<seat);Jars++;Revision++;return;}
             int b=Held(seat);
             if(b<0)return;
             Put(b,BasketPlace.Deck,0);Live[b].Point=feet;Revision++;
@@ -224,6 +256,9 @@ namespace Minnow
         {
             if(red && Power){Power=false;Revision++;}
             Back.Step(crew,inputs,tote,ring,hull);
+            int ready=Jars;for(int i=0;i<6;i++)if(Jar(i))ready++; // Jars on the bench and in hands.
+            if(Bench.Step(crew,inputs,ready,tote,ring)){Jars++;Revision++;}
+            StepHook(crew,inputs,clock);
             StepRail(crew,inputs,hull,clock);
             Units=(Power?TankUnits+(Winding?WinchUnits:0):0)+(pumping?PumpUnits:0);
             bool any=false;
@@ -238,6 +273,14 @@ namespace Minnow
             }
             if(any && ++water==BlockAt(seed)){Blocked=true;Revision++;}
             Search(hull,clock); // Every tick, so the readout always names the pot that E would lift.
+        }
+        // Whoever is in the pot ties the bait to the hook while they hold LMB and keep the hook in sight.
+        void StepHook(Sailor[] crew,Command[] inputs,int clock)
+        {
+            if(Inside<0 || Rail<0 || !Jar(Inside) || !inputs[Inside].Has(Buttons.Reel) || !InPot.On(crew[Inside].Yaw,crew[Inside].Pitch,clock,InPot.Aim+InPot.Slack))return;
+            Hang+=Motor.Dt/InPot.Time;
+            if(Hang<1)return;
+            Hang=0;Pots[Rail].Bait=true;carry&=~(1<<Inside);Revision++;
         }
         void StepRail(Sailor[] crew,Command[] inputs,Frame hull,int clock)
         {
@@ -275,7 +318,7 @@ namespace Minnow
             {
                 V at=Fishery.Flat(hull.World(NorthboundHull.Launcher));
                 int ground=CrabGround.Nearest(at);
-                Pots[Rail]=new CrabPot{State=CrabPotState.Down,Point=at,Since=clock,
+                Pots[Rail]=new CrabPot{State=CrabPotState.Down,Point=at,Since=clock,Bait=Pots[Rail].Bait,
                     Ground=(byte)(CrabGround.Here && Inlet.Range(at,CrabGround.All[ground].Point)<=CrabGround.Radius?ground+1:0)};
                 Rail=-1;Search(hull,clock);
             }
@@ -339,7 +382,7 @@ namespace Minnow
             w.Write((sbyte)Rail);w.Write((byte)Table);w.Write((byte)Units);
             w.Write((byte)((Power?1:0)|(Blocked?2:0)|(Winding?4:0)|(TooFast?8:0)));
             w.Write((short)BuoyRange);w.Write((short)BuoyBearing);w.Write((byte)BuoyCrab);
-            foreach(var p in Pots){w.Write((byte)p.State);Put(p.Point);w.Write(p.Since);w.Write(p.Ground);}
+            foreach(var p in Pots){w.Write((byte)((int)p.State|(p.Bait?4:0)));Put(p.Point);w.Write(p.Since);w.Write(p.Ground);}
             foreach(var b in Live)
             {
                 w.Write((byte)b.Place);w.Write(b.Where);w.Write(b.Count);
@@ -352,10 +395,11 @@ namespace Minnow
             w.Write((byte)((a.Clear?1:0)|(a.Power?2:0)|(a.Pulling?4:0)|(a.Braking?8:0)|(a.Seated?16:0)|(a.Secured?32:0)|(a.Paused?64:0)));
             foreach(double x in new[]{a.WaveTime,a.Tilt,a.BuoyS,a.BuoyU,a.BuoyF,a.GaffS,a.GaffU,a.GaffF,a.Feed,a.Gate,a.S,a.U,a.Angle,
                 a.EyeS,a.EyeU,a.HookS,a.HookU,a.Paid,a.Tension,a.GuideLoad,a.Roll,a.Heave,a.Immersion})w.Write((float)x);
+            w.Write((byte)Jars);w.Write((byte)carry);w.Write((sbyte)Inside);w.Write((byte)(Hang*250));Bench.Write(w);
             Back.Write(w);
             return data.ToArray();
         }
-        public const int Bytes=21+PotCount*18+Baskets*22+46+23*4+2; // Length of a packet with nothing to throw back. Each crab that is adds six.
+        public const int Bytes=21+PotCount*18+Baskets*22+46+23*4+4+BaitBench.Bytes+2; // Length of a packet with nothing to throw back. Each crab that is adds six.
         // Guest copy of the host's deck. seenEpoch, seenTick: the newest packet already shown. Null when this one is
         // damaged, late or from an earlier trial.
         public static NorthboundShip Read(byte[] data,ref int seenEpoch,ref int seenTick)
@@ -370,7 +414,8 @@ namespace Minnow
             s.BuoyRange=r.ReadInt16();s.BuoyBearing=r.ReadInt16();s.BuoyCrab=r.ReadByte();
             for(int i=0;i<PotCount;i++)
             {
-                s.Pots[i]=new CrabPot{State=(CrabPotState)r.ReadByte(),Point=Point(),Since=r.ReadInt32(),Ground=r.ReadByte()};
+                int state=r.ReadByte();
+                s.Pots[i]=new CrabPot{State=(CrabPotState)(state&3),Bait=(state&4)!=0,Point=Point(),Since=r.ReadInt32(),Ground=r.ReadByte()};
                 if(s.Pots[i].Ground>CrabGround.All.Length)return null;
             }
             for(int i=0;i<Baskets;i++)
@@ -392,6 +437,8 @@ namespace Minnow
             a.HookS=r.ReadSingle();a.HookU=r.ReadSingle();a.Paid=r.ReadSingle();a.Tension=r.ReadSingle();a.GuideLoad=r.ReadSingle();
             a.Roll=r.ReadSingle();a.Heave=r.ReadSingle();a.Immersion=r.ReadSingle();
             s.Pose=a;
+            s.Jars=r.ReadByte();s.carry=r.ReadByte();s.Inside=r.ReadSByte();s.Hang=r.ReadByte()/250f;s.Bench.Read(r);
+            if(s.Jars>BaitBench.Shelf || s.carry>63 || s.Inside<-1 || s.Inside>5)return null;
             try{s.Back.Read(r);}
             catch(Exception e) when(e is InvalidDataException || e is EndOfStreamException){return null;}
             if(r.BaseStream.Position!=data.Length)return null;
@@ -421,7 +468,10 @@ namespace Minnow
                 case CrabJob.Clear:return "E  Clear the return pipe";
                 case CrabJob.Power:return "E  Reset breaker";
                 case CrabJob.Ladder:return arg%2==0?"E  Climb up":"E  Climb down";
+                case CrabJob.Climb:return "E  Climb into the pot     G  Put the jar back";
+                case CrabJob.Jar:return "E  Take a jar of bait"+(!s.Bench.Busy?"":s.Bench.Hurt(seat)?"     Watch your fingers":"     LMB  Chop at the marks");
             }
+            if(s.Jar(seat))return (!s.Open?"Carry bait to the next pot on the launcher":s.Inside>=0?"Somebody is in the pot already":s.Pots[s.Rail].Bait?"This pot has bait":"Carry the bait to the pot")+"     G  Put the jar back";
             if(s.Held(seat)>=0)
             {
                 // The hatch is on deck and the wells are below. Name the one on this player's level.
@@ -430,9 +480,13 @@ namespace Minnow
             }
             if(s.Back.Count>0 && CrabTable.At(feet))
                 return s.Back.Hurt(seat)?"Pinched   Grab crabs from behind":"Hold LMB  Flick small crab and females overboard";
+            if(BaitBench.At(feet) && s.Bench.Busy)return s.Bench.Hurt(seat)?"Watch your fingers":"LMB  Chop each fish at both marks";
             if(NorthboundShip.AtPots(feet))return s.Rail>=0?Rail(s):s.Table>0?"Clear the sorting table first":hooks && s.Full?"All four baskets are in use":null;
             return null;
         }
+        // For whoever is in the pot. seat: their crew slot.
+        public static string Inside(NorthboundShip s,int seat)=>!s.Open && !s.TooFast?"Hold your breath":
+            (s.Pose.Phase==SetPhase.Tilting?"They are tipping the pot!     ":s.Jar(seat)?$"Hold LMB  Hang the bait on the hook{(s.Hang>0?$"  {s.Hang*100:0}%":"")}     ":"The bait hangs     ")+"E  Climb out";
         // What the pot at the rail needs next.
         public static string Rail(NorthboundShip s)
         {
@@ -440,7 +494,7 @@ namespace Minnow
             if(!s.Power && s.Pose.Phase!=SetPhase.Set)return "No power. Reset the breaker below";
             switch(s.Pose.Phase)
             {
-                case SetPhase.Ready:case SetPhase.Tilting:return "Hold LMB + RMB  Tip the pot";
+                case SetPhase.Ready:case SetPhase.Tilting:return s.Inside>=0?"Somebody is in the pot!     Hold LMB + RMB  Tip it anyway":"Hold LMB + RMB  Tip the pot";
                 case SetPhase.Rolling:case SetPhase.Released:case SetPhase.Sinking:case SetPhase.Settling:return "Stand clear, pot going down";
                 case SetPhase.Set:case SetPhase.Casting:return "Hold RMB  Hook the buoy line";
                 case SetPhase.Recovering:return "Hold RMB  Pull in the buoy line";
@@ -457,7 +511,7 @@ namespace Minnow
         }
         // What the pot is doing, short enough for the readout at the top right. Rail tells the two people at the stations what to do.
         public static string Pot(NorthboundShip s)=>s.TooFast?"Too fast, slow down":!s.Power && s.Pose.Phase!=SetPhase.Set?"No power":s.Pose.Phase switch{
-            SetPhase.Ready or SetPhase.Tilting=>"On the launcher",
+            SetPhase.Ready or SetPhase.Tilting=>s.Inside>=0?s.Pots[s.Rail].Bait?"Somebody is in it, with bait":"Somebody is in it":s.Pots[s.Rail].Bait?"On the launcher, with bait":"On the launcher",
             SetPhase.Rolling or SetPhase.Released or SetPhase.Sinking or SetPhase.Settling=>"Going down",
             SetPhase.Set=>"Buoy ready to hook",
             SetPhase.Casting or SetPhase.Recovering=>"Catching the buoy line",
@@ -494,14 +548,15 @@ namespace Minnow
             if(!Crab.Use(i,s.Pos,job,hull,Readings.Red!=0,Fishing.Hold.Clock,out V moved))return false;
             // shortcut: the inside ladders move a person at once, add a climb when there is an animation for it
             if(moved!=s.Pos)s.Board(moved);
-            s.Hands=Crab.Held(i)>=0?HandPose.Crate:HandPose.Idle;
+            if(job==CrabJob.Climb){s.Board(InPot.Body(Crab.Pose));s.Mode=Mode.InPot;}
+            s.Hands=Crab.Loaded(i) && s.Mode==Mode.Deck?HandPose.Crate:HandPose.Idle;
             return true;
         }
         readonly int[] crabClicks=new int[6];
         void DropBasket(ulong id)=>DropBasket(Find(id));
         void DropBasket(int i)
         {
-            if(Crab==null || i<0 || Crab.Held(i)<0)return;
+            if(Crab==null || i<0 || !Crab.Loaded(i))return;
             // Someone already over the side drops it where they last stood.
             Crab.Drop(i,Crew[i].Local?Crew[i].Pos:priorFeet[i]);
             if(Crew[i].Hands==HandPose.Crate)Crew[i].Hands=HandPose.Idle;
@@ -511,10 +566,22 @@ namespace Minnow
             if(Crab==null)return;
             Crab.Haul=Refit.Haul;
             for(int i=0;i<6;i++) // A basket falls when its carrier is knocked down, grabbed or washed away.
-                if(Crab.Held(i)>=0 && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0))DropBasket(i);
+                if(Crab.Loaded(i) && (Crew[i].Mode!=Mode.Deck || Crew[i].Partner!=0) && !(Crab.Inside==i && Crew[i].Mode==Mode.InPot))DropBasket(i);
+            if(Crab.Inside>=0 && Crew[Crab.Inside].Mode!=Mode.InPot)Crab.Out(false); // Something took them out of it, such as the kraken.
+            for(int i=0;i<6;i++)if(Crew[i].Mode==Mode.InPot && Crab.Inside!=i)Crew[i].Board(NorthboundHull.Sorting);
             Crab.Step(Crew,inputs,hull,Risk.Water.Pump!=0,Readings.Red!=0,Fishing.Hold.Clock,Fishing.TripSeed,Box.Owner,Line.User);
+            if(Crab.Inside>=0) // They go where the pot goes, and over the side with it.
+            {
+                ref var s=ref Crew[Crab.Inside];
+                s.Pos=InPot.Body(Crab.Pose);
+                if(Crab.Pose.Phase>SetPhase.Released)
+                {
+                    s.Pos=Motor.OutsideHull(hull.World(s.Pos),hull);s.Velocity=V.Zero;s.Mode=Mode.Swim;s.Revision++; // The pot sinks away from under them.
+                    Crab.Out(true);
+                }
+            }
             for(int i=0;i<6;i++)
-                if(Crab.Held(i)>=0)Crew[i].Hands=HandPose.Crate;
+                if(Crab.Loaded(i) && Crew[i].Mode==Mode.Deck)Crew[i].Hands=HandPose.Crate;
                 else if(Crew[i].Hands==HandPose.Crate)Crew[i].Hands=HandPose.Idle;
         }
     }

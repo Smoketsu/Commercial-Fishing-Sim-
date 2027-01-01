@@ -14,7 +14,7 @@ namespace Minnow
         const int BoilDrops=40;         // Drops in the air at once where water boils up.
         const float DuckEye=1.25f;      // Eyes of a rider on the rubber duck above their feet, metres. They look over its head.
         const float Trophy=1.5f;        // Seconds a grabbed fish is held up.
-        bool grab;                      // This player clicked to grab a fish. Goes out with the next command.
+        bool grab;                      // This player clicked to grab a fish, or to chop at the bait bench. Goes out with the next command.
         V skiFrom;                      // Guest only. Where the own rider was one tick before predicted.Pos.
         readonly float[] sunk=new float[7];    // How far each crew place has sunk, metres, eased. 6 is this player's own eyes.
         readonly bool[] skiing=new bool[6],skiDown=new bool[6],skiAir=new bool[6],skiDuck=new bool[6]; // What each place was doing in the last frame.

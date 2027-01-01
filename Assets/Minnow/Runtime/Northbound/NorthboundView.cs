@@ -41,6 +41,7 @@ namespace Minnow
         readonly ShipView gear;           // Copies the detailed models.
         readonly Material shell;          // Colour of a plain crab, in a scene without the models.
         readonly bool[] seen=new bool[CrabTable.Most];            // That one was drawn in the last frame.
+        readonly BaitView bait;           // The bait bench and everything that goes with it.
         readonly Transform ring;          // Where this player's hand is over the table.
         readonly Renderer ringLook;
         readonly Material free,hurt;      // Colours of that ring.
@@ -60,12 +61,12 @@ namespace Minnow
             var m=new Material(source);m.SetColor("_BaseColor",colour);
             paints.Add(m);return m;
         }
-        static Transform Node(Transform parent,string name,Vector3 at)
+        internal static Transform Node(Transform parent,string name,Vector3 at)
         {
             var t=new GameObject(name).transform;
             t.SetParent(parent,false);t.localPosition=at;return t;
         }
-        static Transform Part(Transform parent,Vector3 at,Vector3 size,Material paint,PrimitiveType shape=PrimitiveType.Cube)
+        internal static Transform Part(Transform parent,Vector3 at,Vector3 size,Material paint,PrimitiveType shape=PrimitiveType.Cube)
         {
             var go=GameObject.CreatePrimitive(shape);
             Object.Destroy(go.GetComponent<Collider>());
@@ -157,7 +158,7 @@ namespace Minnow
             pot=potRig.AddComponent<NorthboundPotTrial>();
             pot.external=true;pot.hull=potRig.transform;pot.paint=paint;
             pot.art=gear.AddGear("CrabPot",potRig.transform,Vector3.down*.45f); // Its base is at zero, and the pot turns about its middle.
-            pot.add=gear.AddGear;
+            pot.add=gear.AddGear;pot.bare=true;
             gear.AddGear("SignalLamp",model,NorthboundPotTrial.Lamp); // Stays when the rail is clear. The pot's rig lights it.
             potRig.SetActive(true);
 
@@ -195,6 +196,7 @@ namespace Minnow
                 bars[i]=gear.AddGear("WellLatch",model,Seat(i)+Vector3.up*.36f) ?? Part(model,Seat(i)+Vector3.up*.36f,new Vector3(.75f,.05f,.08f),amber);
             }
             circle=Minnow.Heron.ShrimpView.Shape.Ring();
+            bait=new BaitView(model,Root,pot.Cage,Paint,gear,circle);
             for(int i=0;i<loose.Length;i++)
             {
                 loose[i]=Node(model,"Keeper",new Vector3(2.3f+i%5*.36f,.91f,19.85f+i/5*.6f)); // A big male at full size, against .58 and .7 below.
@@ -287,7 +289,10 @@ namespace Minnow
         }
         // on: the cap stays 9 mm down, along the slope of Tools/Quay/models.py RaveButton, until the next press.
         public void PressRave(bool on){if(cap)cap.localPosition=on?new Vector3(-.0033f,-.0084f,0):Vector3.zero;}
-        // This player carries a basket in the last frame drawn. The main game puts its gloves there, see FishView.HoldLoad.
+        public CrabHaulHost.Pose Pose=>shown;           // The pot at the rail as the last frame drew it.
+        public float HookClock=>bait.Clock;             // See BaitView.Clock.
+        public void Strike(int seat)=>bait.Strike(seat); // seat: this player's crew slot.
+        // This player carries a basket or a jar of bait in the last frame drawn. The main game puts its gloves there, see FishView.HoldLoad.
         public bool Carrying {get;private set;}
         public Transform Palm(int side)=>palms[side];   // side: 0 left, 1 right.
         public Transform Elbow(int side)=>elbows[side];
@@ -295,7 +300,7 @@ namespace Minnow
         // Nothing loose aboard: before the first packet, and in the menu.
         public void Clear()
         {
-            Pot(null,false);Carrying=false;
+            Pot(null,false);Carrying=false;bait.Clear();
             foreach(var set in new[]{buoys,baskets,bars,loose,back})foreach(var t in set)t.gameObject.SetActive(false);
             ring.gameObject.SetActive(false);Array.Clear(seen,0,seen.Length);
         }
@@ -308,8 +313,9 @@ namespace Minnow
         }
         // s: the working deck now. smooth: s came in a packet, so ease the pot between two of them.
         // world, self, me: the crew on this screen. sea: the drawn water. seat: this player's crew slot, or -1.
-        // hand: where their hand is over the sorting table, model metres, or null away from it.
-        public void Show(NorthboundShip s,bool smooth,Snapshot world,Sailor self,ulong me,Ocean sea,int seat,System.Numerics.Vector2? hand)
+        // hand: where their hand is over the sorting table, model metres, or null away from it. chop: the same over the bait bench.
+        // aim: they lie in the pot with the hook in their crosshair.
+        public void Show(NorthboundShip s,bool smooth,Snapshot world,Sailor self,ulong me,Ocean sea,int seat,System.Numerics.Vector2? hand,System.Numerics.Vector2? chop,bool aim)
         {
             if(s==null){Clear();return;}
             Dress();
@@ -327,7 +333,7 @@ namespace Minnow
             Throwbacks(s.Back,seat,hand,world,self,me);
             valve.localRotation=Quaternion.Euler(0,s.Blocked?90:0,0);
             foreach(var bar in bars)bar.gameObject.SetActive(false);
-            Carrying=false;
+            Carrying=bait.Show(s,world,self,me,chop,shown,aim,palms,elbows);
             for(int i=0;i<baskets.Length;i++)
             {
                 var b=s.Live[i];var t=baskets[i];

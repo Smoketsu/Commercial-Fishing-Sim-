@@ -55,8 +55,8 @@ namespace Minnow
         // The working deck now, or null aboard another boat and before the first packet of this trial.
         HeronWatch Plant=>Deck.Boat==Boat.BlueHeron && shipSeen.Epoch==latest.Epoch ? shipSeen.Plant:null;
 
-        // This player works at the table with shrimp or shells on it. The usual place of the keys would hide what lies nearest to them.
-        bool AtTable=>Plant is HeronWatch w && LineSeat()>0 && (w.Trawl.Shuck.Busy || w.Trawl.Table.Busy) && ShrimpTable.At(w.Crew[LineSeat()-1]);
+        // This player works at the table with shrimp or shells on it, or at the Northbound's bait bench. The usual place of the keys would hide what lies nearest to them.
+        bool AtTable=>Crab!=null?Crab.Bench.Busy && LineSeat()>0 && BaitBench.At(CrabFeet(latest.Get(Me))):Plant is HeronWatch w && LineSeat()>0 && (w.Trawl.Shuck.Busy || w.Trawl.Table.Busy) && ShrimpTable.At(w.Crew[LineSeat()-1]);
 
         // The host works out a hand on a sorting table from an average eye height and in deck directions. These are the degrees
         // to add to the camera's yaw and pitch for a short or tall player and for a boat that leans more than the camera, so the hand is where the crosshair is.
@@ -70,7 +70,7 @@ namespace Minnow
             if(Plant==null && Crab==null && !throws || display.Tick==0)return default; // Neither a sorting table nor a harpoon, or nothing shown yet.
             var hull=display.Hull;
             var aim=SortTable.Turn(yaw,pitch,(Quaternion.Inverse(hull.Rotation.U())*Tilt(latest.Get(Me),hull)).N());
-            return (Mathf.DeltaAngle(yaw,aim.Yaw),Mathf.Clamp(SortTable.Level(aim.Pitch,Deck.Eye(view.heightTrial),throws?tuna.At.Y:Crab!=null?CrabTable.Top:ShrimpTable.Top),-89.9f,89.9f)-pitch); // The host refuses more than 90.
+            return (Mathf.DeltaAngle(yaw,aim.Yaw),Mathf.Clamp(SortTable.Level(aim.Pitch,Deck.Eye(view.heightTrial),throws?tuna.At.Y:Crab!=null?BaitBench.At(CrabFeet(latest.Get(Me)))?BaitBench.Top:CrabTable.Top:ShrimpTable.Top),-89.9f,89.9f)-pitch); // The host refuses more than 90.
         }
         public void HostHeronTrial()
         {

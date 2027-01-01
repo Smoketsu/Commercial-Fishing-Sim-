@@ -12,6 +12,8 @@ namespace Minnow.Pots
         public Material paint;   // Lit material to copy for every colour. Null keeps the unlit practice look.
         public Transform art;    // Detailed pot to show instead of the drawn frame. Null keeps the frame.
         public System.Func<string,Transform,Vector3,float,Transform> add; // Copies a detailed model by name, see ShipView.AddGear. Null keeps plain shapes.
+        internal bool bare;      // The main game hangs its own bait, see BaitView.
+        internal Transform Cage=>pot; // The pot itself, which turns about its middle. Null before Awake.
         internal static readonly Vector3 Lamp = At(1.72,1.02,18.62);      // Lens of the guide's signal lamp, on a post beside the table.
         Transform hook;          // Detailed hauling block. "block" is then only the coloured cap on it.
         Transform deck, pot, block, flag, cameraRig, catchLoad, bait;
@@ -209,7 +211,7 @@ namespace Minnow.Pots
             bool full=p.Phase!=SetPhase.HaulOnly;
             bool loaded=!full || p.Phase>=SetPhase.Power; // On its way up with a catch.
             catchLoad.gameObject.SetActive(loaded);
-            bait.gameObject.SetActive(!loaded);
+            bait.gameObject.SetActive(!loaded && !bare);
             mainLine.enabled=!full || p.Feed>=1;
             guideLine.enabled=!full || p.TransferAt>=0 && p.Tick-p.TransferAt>=150;
             mainLine.positionCount=13;

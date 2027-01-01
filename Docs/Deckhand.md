@@ -24,7 +24,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | Blue Heron, shrimp | Tow across the mud, then stop | Fits the shrimp net, shoots, hauls, clears the deck, sorts and stows |
 | Blue Heron, scallops | Tow slowly across the bed, then leave the engine in neutral for 5 seconds to have it hauled. When a boulder holds the dredge, neutral for a second or two frees it and the tow goes on | Fits the dredge, shoots, hauls, clears the deck, shucks and stows |
 | Blue Heron, poles | Stop beside the school and take a [pole](Poles.md) | Nets bait, throws it, runs the spray while you hold a pole, clears the deck and stows |
-| Northbound | Stop on crab ground, move 15 m between pots, come back to the buoys | Sets and lifts the pots, sorts, and carries the baskets to the wells |
+| Northbound | Stop on crab ground, move 15 m between pots, come back to the buoys | Sets and lifts the pots, sorts, and carries the baskets to the wells. It hangs no [bait](Bait.md), and waits with the pot while you do |
 
 Leaks and a fouled intake come before any other work, also while the deckhand stands by. They hold on when a squall is about to strike.
 
@@ -142,6 +142,7 @@ The longline earns less than its quota with two players as well. The rods make u
 | `inWater` | ticks | Time the net has been in the water |
 | `jammed` | false | It locked the chute to free a jam or mend the handwheel, so it unlocks it again |
 | `broken` | true or false | The chute is jammed, or a crate broke the handwheel below. The deckhand locks the feed on deck and frees or mends it below. The panel says "Freeing the chute" or "Mending the handwheel" |
+| `holds` | true or false | It leaves the pot on the launcher, because somebody lies in it or has a jar of [bait](Bait.md). Meanwhile it takes baskets below. A blocked return pipe and a well that is not latched come before any work on a pot |
 | `beat`, `holding` | ticks, false | Time spent on one stray on the sorting table, and whether it is in the hand |
 | `apart` | 15 m | Distance between two pots |
 
