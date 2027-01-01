@@ -28,7 +28,10 @@ namespace Minnow
             var s=watch.Crew[0];                                     // The host's own place.
             s.Board(System.Array.Find(Deck.Stations,x=>x.Kind==Fixture.Board).Point);watch.Crew[0]=s;
             Assert.That(trial.RoofDrill(),Is.True);                  // The flamingo, for the shark.
-            trial.Use(1,ActionKey.Trail);
+            // The host looks at the speed of this moment, which a wave can push below the limit again. So ask until the line is in hand.
+            end=Time.realtimeSinceStartup+20;
+            while(trial.Latest.A.Mode!=Mode.Trail && Time.realtimeSinceStartup<end){watch.Throttle=1;trial.Use(1,ActionKey.Trail);yield return null;}
+            Assert.That(trial.Latest.A.Mode,Is.EqualTo(Mode.Trail),"the line was never taken at the board");
             // Turning and lifting the view is the mouse's work. Here it follows the fish, and flicks up to cast and to yank.
             Transform root=null;                                     // What TrailView draws.
             foreach(Haul haul in System.Enum.GetValues(typeof(Haul)))// Everything that can come in, one after the other. An error in the log fails the test.
