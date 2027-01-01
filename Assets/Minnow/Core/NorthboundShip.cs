@@ -160,18 +160,7 @@ namespace Minnow
                 return Near(feet,NorthboundHull.Intake,1.1f) && At(BasketPlace.Receiver,0)<0?CrabJob.Lower:CrabJob.None;
             }
             if(Jar(seat))return Open && !Pots[Rail].Bait && Inside<0 && Near(feet,NorthboundHull.Sorting,1.3f)?CrabJob.Climb:CrabJob.None;
-            if(Jars>0 && BaitBench.At(feet))return CrabJob.Jar;
             for(int l=0;l<4;l++)if(Near(feet,NorthboundHull.Ladders[l],.8f)){arg=l;return CrabJob.Ladder;}
-            bool guide=Near(feet,NorthboundHull.Guide,1.1f);
-            if(guide || Near(feet,NorthboundHull.Brake,1.1f))
-            {
-                if(Rail>=0)return guide && (Pose.Phase==SetPhase.Feeding || Pose.Phase==SetPhase.Landing && Pose.Seated)?CrabJob.Lead:CrabJob.None;
-                if(buoy && Table==0)return Full?CrabJob.None:CrabJob.Recover; // A fifth catch would stay on the table for good.
-                return Stowed>=0?CrabJob.Launch:CrabJob.None;
-            }
-            if(Table>0 && Back.Count==0 && !Full && Near(feet,NorthboundHull.Sorting,1.3f))return CrabJob.Sort;
-            for(int i=0;i<Baskets;i++)
-                if(Live[i].Place==BasketPlace.Deck && Near(feet,Live[i].Point,1.2f)){arg=i;return CrabJob.Pickup;}
             if(At(BasketPlace.Receiver,0)>=0 && Near(feet,NorthboundHull.Receiver,1.2f))return CrabJob.Take;
             if(Blocked && Near(feet,NorthboundHull.Valve,.8f))return CrabJob.Clear;
             for(int w=0;w<Baskets;w++)
@@ -179,7 +168,19 @@ namespace Minnow
                 int b=InWell(w);
                 if(b>=0 && !Live[b].Latched && Near(feet,NorthboundHull.Well(w),1)){arg=w;return CrabJob.Latch;}
             }
-            return !Power && !red && Near(feet,NorthboundHull.Service,1.1f)?CrabJob.Power:CrabJob.None;
+            if(!Power && !red && Near(feet,NorthboundHull.Service,1.1f))return CrabJob.Power;
+            bool guide=Near(feet,NorthboundHull.Guide,1.1f),pots=guide || Near(feet,NorthboundHull.Brake,1.1f); // At the pot controls.
+            // A dropped basket comes after what one press settles and before what would hide it for good: bait, the next pot and the crab on the table.
+            for(int i=0;i<Baskets && (Rail<0 || !pots);i++)
+                if(Live[i].Place==BasketPlace.Deck && Near(feet,Live[i].Point,1.2f)){arg=i;return CrabJob.Pickup;}
+            if(Jars>0 && BaitBench.At(feet))return CrabJob.Jar;
+            if(pots)
+            {
+                if(Rail>=0)return guide && (Pose.Phase==SetPhase.Feeding || Pose.Phase==SetPhase.Landing && Pose.Seated)?CrabJob.Lead:CrabJob.None;
+                if(buoy && Table==0)return Full?CrabJob.None:CrabJob.Recover; // A fifth catch would stay on the table for good.
+                return Stowed>=0?CrabJob.Launch:CrabJob.None;
+            }
+            return Table>0 && Back.Count==0 && !Full && Near(feet,NorthboundHull.Sorting,1.3f)?CrabJob.Sort:CrabJob.None;
         }
 
         // One press by crew slot seat. expected: the job the player saw. clock: trip clock in ticks.

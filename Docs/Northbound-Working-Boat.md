@@ -37,7 +37,7 @@ On the bridge, beside the red mug, is [a button that nobody should press](Rave.m
 | Lower it through the intake hatch, and take it below | Hatch forward of the table, then the sorting room | E |
 | Set the basket in a live well and latch it. Only latched baskets are sold | Live wells | E, then E |
 
-**G** puts a basket down. If nobody stands at one of the two pot stations, the person at the other works both, so one player can do it all.
+**G** puts a basket down. **E** picks it up again, and comes before a new pot, the crab on the table or a jar of bait (`NorthboundShip.Context`). With a pot at the rail, E at the pot controls works the pot. If nobody stands at one of the two pot stations, the person at the other works both, so one player can do it all.
 
 The intake hatch is also a way down. Jump at it from the deck, from up to 1 m away, or 1.5 m at a run, and you drop through its chute and land on your feet in the sorting room. It works at sea, also when the deck drops away on a wave, and in port. Somebody thrown in at sea lands lying down. In port nobody lies down after a throw, on the quay or here, so there they land on their feet too. The ladder is the way back up.
 

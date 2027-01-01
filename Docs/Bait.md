@@ -9,7 +9,7 @@ Status: the rules are checked without Unity. Nobody has seen it in the game yet.
 1. Go to the bait bench at the port rail, across from the sorting table. Four frozen fish lie on it, each with two yellow marks.
 2. Look at a mark and press **LMB**. The knife comes down, the fish hops, and the mark turns red. A blow beside the marks spoils the cuts that fish already has. Keep your hand away from a crewmate's knife, or it hurts and can't chop for just over a second.
 3. When all four fish are cut at both marks, a full jar stands on the bench. Up to four can be ready, one for each pot. Two people can chop together.
-4. Press **E** to take a jar. **G** puts it back.
+4. Press **E** to take a jar. **G** puts it back. If a crab basket stands on the deck beside the bench, E picks up that first.
 5. When a pot stands on the launcher, go to the sorting table beside it and press **E  Climb into the pot**.
 6. Hold **LMB** and keep the swinging hook in your crosshair until the bait hangs, two and a half seconds in all. Looking away only pauses the work.
 7. Press **E** to climb out.

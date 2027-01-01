@@ -142,6 +142,13 @@ namespace Minnow
             b.W.Act(0,ActionKey.Use,b.Hull);b.Run();b.W.Act(0,ActionKey.Drop,b.Hull);b.Run();
             Check(ship.Jars==1 && ship.Inside<0,"out again, jar back");
             b.Until(()=>ship.Pots.Any(p=>p.State==CrabPotState.Down),3000,"then the pot goes down");
+            // A basket on the deck where E does something else too: a jar stands on the bench, a pot is ready to launch.
+            foreach(var at in new[]{BaitBench.Spot,NorthboundHull.Guide-V.UnitX*.8f,NorthboundHull.Brake,NorthboundHull.Sorting})
+            {
+                ship.Live[0]=new Basket{Place=BasketPlace.Deck,Point=at,Count=5,Id=9};
+                b.Until(()=>ship.Live[0].Place==BasketPlace.Well && ship.Live[0].Latched,6000,"a basket at "+at);
+                ship.Live[0]=default;
+            }
         });
 
         static void BaitOverboard()=>OnNorthbound(()=>
