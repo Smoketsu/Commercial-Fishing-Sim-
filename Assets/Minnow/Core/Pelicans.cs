@@ -67,7 +67,7 @@ namespace Minnow
         // Open, flat places on each deck with nothing overhead. PelicanLandings checks them.
         static readonly V[] tin={new V(1.3f,0,-4.6f),new V(0,0,-4.3f),new V(1.4f,0,-3.1f),new V(-.2f,0,-2.9f),new V(-1.3f,0,-1.5f),new V(.8f,0,-1.7f),new V(1.4f,0,-.3f),new V(-.4f,0,-.4f)};
         static readonly V[] heron={new V(1,0,-8.1f),new V(2.2f,0,-7.3f),new V(.2f,0,-6.4f),new V(1.6f,0,-6),new V(-2.5f,0,-5.7f),new V(.4f,0,-4.9f),new V(2.2f,0,-4.7f)};
-        static readonly V[] northbound={new V(-3.4f,0,3),new V(-1,0,3.1f),new V(.9f,0,3.5f),new V(-2.4f,0,4.8f),new V(.2f,0,5.4f),new V(-3.4f,0,6.6f),new V(-1.2f,0,7.3f),new V(.6f,0,7.8f)};
+        static readonly V[] northbound={new V(-2.6f,0,3),new V(-1,0,3.1f),new V(.9f,0,3.5f),new V(-2.4f,0,4.8f),new V(.2f,0,5.4f),new V(-3.4f,0,6.6f),new V(-1.2f,0,7.3f),new V(.6f,0,7.8f)};
         public static V[] Landings=>Deck.Pick(tin,heron,northbound);
 
         // The pelican that a person at p, deck metres, can slap now, or -1.

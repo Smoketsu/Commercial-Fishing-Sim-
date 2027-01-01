@@ -244,7 +244,15 @@ namespace Minnow
                 return;
             }
             if(!s.Power && w.Readings.Red==0){Doing="Resetting the breaker";Do(ref cmd,NorthboundHull.Service,CrabJob.Power);return;} // Before the pot, because the rail and the breaker are two places.
-            if(s.Rail>=0)
+            // Crab without water loses half its price in a minute, so these two come before the pot.
+            if(s.Blocked){Doing="Clearing the return pipe";Do(ref cmd,NorthboundHull.Valve,CrabJob.Clear);return;}
+            for(int n=0;n<NorthboundShip.Baskets;n++)
+            {
+                int b=s.InWell(n);
+                if(b>=0 && !s.Live[b].Latched){Doing="Latching a well";Do(ref cmd,NorthboundHull.Well(n),CrabJob.Latch);return;}
+            }
+            bool holds=s.Inside>=0 || s.Open && s.AnyJar && !s.Pots[s.Rail].Bait; // For a crewmate's bait. It looks after the crab below meanwhile, and never tips anybody over the side.
+            if(s.Rail>=0 && !holds)
             {
                 Doing="Working a pot";
                 if(!Go(ref cmd,NorthboundHull.Guide))return;
@@ -253,13 +261,8 @@ namespace Minnow
                 cmd.Keys=CrabCrew.Hold(s.Pose,true)|CrabCrew.Hold(s.Pose,false); // Alone at the rail it works both controls.
                 return;
             }
-            if(s.Blocked){Doing="Clearing the return pipe";Do(ref cmd,NorthboundHull.Valve,CrabJob.Clear);return;}
-            for(int n=0;n<NorthboundShip.Baskets;n++)
-            {
-                int b=s.InWell(n);
-                if(b>=0 && !s.Live[b].Latched){Doing="Latching a well";Do(ref cmd,NorthboundHull.Well(n),CrabJob.Latch);return;}
-            }
             if(At(BasketPlace.Receiver)>=0){Doing="Taking a basket below";Do(ref cmd,NorthboundHull.Receiver,CrabJob.Take);return;}
+            if(holds){Doing="Waiting for the bait";if(Go(ref cmd,NorthboundHull.Guide))Look(ref cmd,NorthboundHull.Launcher);return;}
             int dropped=At(BasketPlace.Deck);
             if(dropped>=0){Doing="Picking up a basket";if(Go(ref cmd,s.Live[dropped].Point,.6f) && Ready())w.CrabRequest(Id,++click,CrabJob.Pickup,hull);return;}
             if(s.Table>0 && !s.Full)

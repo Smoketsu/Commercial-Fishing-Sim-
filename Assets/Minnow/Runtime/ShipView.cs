@@ -45,7 +45,7 @@ namespace Minnow
             "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump","CatchBucket","TunaRod","Gaff","TailRope","JonahCrab","JonahCrabFar","JonahCrabEggs","TunaHarpoon",
             "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp","ScallopDredge","Scallop","DeckRock","FreeingPort","FilletKnife",
             "HeronHull","HeronHullSigns","HeronHold","HeronEngine","HeronSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm","HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
-            "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
+            "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","BaitTable","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
             "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel",
             "Puffin","PuffinFar","HerringGull","HerringGullFar","Eider","EiderFar","Gannet","GannetFar","BaldEagle","BaldEagleFar","ArcticTern","ArcticTernFar",
             "TuftedPuffin","TuftedPuffinFar","HornedPuffin","HornedPuffinFar","GlaucousWingedGull","GlaucousWingedGullFar","Kittiwake","KittiwakeFar","BlackBackedGull","BlackBackedGullFar","DoubleCrestedCormorant","PelagicCormorant",
@@ -213,16 +213,21 @@ namespace Minnow
         }
         // The Northbound's version of ShowHeron. deck: her working deck, or null before the first packet.
         // smooth: deck came in a packet, so ease the pot between two of them.
-        public void ShowNorthbound(NorthboundShip deck,bool smooth,Snapshot world,Sailor self,ulong me,bool below,Ocean sea,int seat,System.Numerics.Vector2? hand)
+        public void ShowNorthbound(NorthboundShip deck,bool smooth,Snapshot world,Sailor self,ulong me,bool below,Ocean sea,int seat,System.Numerics.Vector2? hand,System.Numerics.Vector2? chop,bool aim)
         {
             if(crabber==null)return;
             if(dryView && dryView.activeSelf!=below)dryView.SetActive(below);
             crabber.Openings.SetActive(below); // That sheet hides the sea in the whole view. These bring it back in her doors and windows.
             crabber.Dim(sea.RoomLight);
-            crabber.Show(deck,smooth,world,self,me,sea,seat,hand);
+            crabber.Show(deck,smooth,world,self,me,sea,seat,hand,chop,aim);
             for(int i=0;deck!=null && i<NorthboundShip.Baskets;i++)
                 if(deck.Live[i].Place==BasketPlace.Hands){var t=crabber.Basket(i);Press(deck.Live[i].Where,t.position,t.rotation*Quaternion.Euler(0,-90,0),new Vector3(.318f,.24f,-.02f));} // It is carried a quarter turn round.
+            for(int i=0;deck!=null && i<6;i++)
+                if(deck.Jar(i) && deck.Inside!=i){var s=world.At(i);Press(i,hull.TransformPoint(s.Pos.U()+Quaternion.Euler(0,s.Yaw,0)*new Vector3(0,1.12f,.46f)),hull.rotation*Quaternion.Euler(0,s.Yaw,0),new Vector3(.068f,0,0));} // A jar of bait, as BaitView draws it.
         }
+        public Minnow.Pots.CrabHaulHost.Pose Pot=>crabber==null?default:crabber.Pose; // The pot at the Northbound's rail as drawn.
+        public float HookClock=>crabber?.HookClock??0;                    // Trip clock that its bait hook is drawn at, ticks.
+        public void Chop(int seat)=>crabber?.Strike(seat);                // This player's knife comes down at the bait bench.
         readonly LooseView[] loose=new LooseView[3];             // Things that slide and fall, by Deck.Boat. Made on first use. The Blue Heron's place stays empty.
         // Lets the mugs, plates and the like of the boat that sails slide with her. frame: the boat as drawn, with her speeds. dt: seconds since the last frame.
         // tidy: put them all back instead. host: this game decides where they go. Otherwise ReadLoose does.
@@ -531,6 +536,14 @@ namespace Minnow
             {
                 pitch=-17;armAngle=88;
             }
+            else if (s.Mode==Mode.InPot)
+            {
+                // On the belly with the head to starboard, as the pot lies. The boots stick out of it, .95 m from the belt, and kick while they wriggle.
+                float tilt=(float)Pot.Angle*Mathf.Rad2Deg;
+                basis*=Quaternion.Euler(0,0,tilt);
+                pos-=basis*Vector3.right*.95f;
+                yaw=90;pitch=88+3*Mathf.Sin(Time.time*5+i);armAngle=150;
+            }
             else if (s.Mode==Mode.Ski) SkiView.Pose(s,frame,out yaw,out pitch,out roll,out armAngle);
             else if (s.Holding) {armAngle=72;pitch=6;}
             else if (s.ShoveCooldown>19) armAngle=94;
@@ -542,6 +555,7 @@ namespace Minnow
             var offset=(upright*middle-rotation*middle);
             if (s.Mode==Mode.Ski && !Ski.Down(s)) offset=Vector3.zero; // Turns about the feet, which stay on the board.
             if (Ski.OnDuck(s) && !Ski.Down(s)) offset=rotation*Vector3.up*SkiView.Seat; // Sits on its back.
+            if (s.Mode==Mode.InPot) offset=Vector3.zero; // Turns about the boots.
             if (s.Mode==Mode.Down || s.Mode==Mode.Held)
                 offset=Vector3.ProjectOnPlane(offset,basis*Vector3.up);
             model.localScale=new Vector3(1,height/1.78f,1);

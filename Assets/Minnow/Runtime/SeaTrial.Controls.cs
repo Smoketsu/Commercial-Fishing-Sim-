@@ -133,6 +133,7 @@ namespace Minnow
             if(SkiInput(self,k,mouse))return;
             if(TrailInput(self,k))return;
             if(LookoutInput(self,k,mouse))return;
+            if(PotInput(self,k))return;
             if(JunkInput(k))return;
             if(ViceInput(self,k)) return;
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
@@ -201,6 +202,7 @@ namespace Minnow
 #if DEVELOPMENT_BUILD
             if(testCrew!=null)return TestInput(seq);
 #endif
+            bool tap=grab;grab=false; // Used up here, so a click before the chart or a menu opened can't come out later.
             var aim=TableAim(); // Correction for their hand on a sorting table, degrees.
             var cmd=new Command{Seq=seq,Yaw=yaw,Pitch=pitch,HandYaw=aim.Yaw,HandPitch=aim.Pitch,Drawn=(ushort)(long)(turned*1000),Press=winch.Presses};
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -226,7 +228,7 @@ namespace Minnow
                 if (k.qKey.isPressed) cmd.Keys|=Buttons.Brace;
                 if (Mouse.current!=null && Mouse.current.rightButton.isPressed) cmd.Keys|=Buttons.Ease;
                 if (jump) cmd.Keys|=Buttons.Jump;
-                if (grab) cmd.Keys|=Buttons.Reel;
+                if (tap) cmd.Keys|=Buttons.Reel;
                 if (activeGesture!=0 && k.eKey.isPressed) cmd.Keys|=Buttons.Grip;
                 bool click=Mouse.current!=null && Mouse.current.leftButton.isPressed;
                 harpoonPress=click && (harpoonPress || HarpoonMine);
@@ -234,7 +236,7 @@ namespace Minnow
                 if(AtNetControl || AskedNet)cmd.Keys=winch.Keys(cmd.Keys);
                 RepairCommand(latest.Get(Me),ref cmd);
             }
-            jump=grab=false;
+            jump=false;
             Stumble(ref cmd);
             if(SlapPlanted){cmd.X=cmd.Z=0;cmd.Keys=0;} // As the host does, so a guest does not predict a step.
             return cmd;
@@ -271,6 +273,7 @@ namespace Minnow
                 eyes.transform.LookAt(focus);
                 return;
             }
+            if (PotCamera(s,f)) return;
             var tilt=Tilt(s,f);
             Vector3 up=s.Local ? f.Rotation.U()*Vector3.up : Vector3.up;
             bool standing=(s.Mode==Mode.Helm || s.Afoot) && s.Duck==0;
