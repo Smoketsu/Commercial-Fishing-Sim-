@@ -52,17 +52,21 @@ namespace Minnow
                 Assert.That(watch.Raid.Here && company.Book.Stage==TripStage.Sailing,Is.True,"the pelicans come first");
                 yield return new WaitForSecondsRealtime(2);
                 yield return Picture("Coming");
-                bool slapped=false,seen=false;int stolen=0;           // One got a slap. One was drawn on deck. Fish they took.
+                bool slapped=false,seen=false;int stolen=0;           // One got a slap. That one was drawn on deck. Fish they took.
                 for(float end=Time.realtimeSinceStartup+70;watch.Raid.Busy && Time.realtimeSinceStartup<end;)
                 {
-                    for(int i=0;i<PelicanRaid.Most && !slapped && watch.Raid.Stolen>0;i++)
+                    for(int i=0;i<PelicanRaid.Most && !slapped;i++)
                     {
-                        if(watch.Raid[i].Act!=PelicanAct.Grab)continue;
-                        var s=watch.Crew[0];s.Board(watch.Raid[i].Spot-V.UnitZ*1.2f);s.Yaw=0;s.Pitch=20;watch.Crew[0]=s;
-                        Field("yaw").SetValue(trial,0f);Field("pitch").SetValue(trial,20f);
+                        if(watch.Raid[i].Act!=PelicanAct.Grab || watch.Raid[i].Left<PelicanRaid.Grabbing*3/4)continue; // One that has just landed. The picture and the walk below take half a second, and it stays for two.
+                        // Half a metre from it, on the side toward the open middle of the deck. The places lie over a metre apart, so no other bird is nearer.
+                        V spot=watch.Raid[i].Spot,way=V.Normalize(new V(0,0,-2.2f)-spot); // spot: where it stands, deck metres. way: from there toward the middle.
+                        float yaw=Mathf.Atan2(-way.X,-way.Z)*Mathf.Rad2Deg; // The way the player faces the bird, degrees.
+                        var s=watch.Crew[0];s.Board(spot+way*.5f);s.Yaw=yaw;s.Pitch=55;watch.Crew[0]=s;
+                        Field("yaw").SetValue(trial,yaw);Field("pitch").SetValue(trial,55f);
                         yield return new WaitForSecondsRealtime(.2f);
-                        foreach(var bird in ((BirdView)Field("birdView").GetValue(trial)).Seen)seen|=bird.Kind==BirdKind.BrownPelican && bird.Perched && bird.Id>=1<<30;
+                        seen=false;foreach(var bird in ((BirdView)Field("birdView").GetValue(trial)).Seen)seen|=bird.Kind==BirdKind.BrownPelican && bird.Perched && bird.Id==(1<<30|i); // The raiders' numbers start at 1<<30.
                         yield return Picture("OnDeck");
+                        if(watch.Raid.At(watch.Crew[0].Pos)!=i)continue; // It has left, after a long frame.
                         int nerve=watch.Raid[i].Nerve;                // Slaps it still takes. A theft leaves that alone.
                         trial.Use(1,ActionKey.Shoo);
                         slapped=watch.Raid[i].Nerve==nerve-1;

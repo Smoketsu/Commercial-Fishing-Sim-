@@ -1,6 +1,6 @@
 # Tin Minnow 0.9.4 | Ocean and vessel physics
 
-Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f600df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use matching builds on all PCs. The standalone ocean branch uses protocol 15. Preserve the current integrated protocol for net testing. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
+Branch `feature/0.9.4-ocean` starts at integrated main `7ad96af66b6cd133ce7b7f4d87fa047f612df93b`. Target Unity 6000.0 LTS HDRP 17.0.x on Windows. Use matching builds on all PCs. The standalone ocean branch uses protocol 15. Preserve the current integrated protocol for net testing. CFY4 and packet sizes are unchanged. This is an isolated integration candidate.
 
 ## Water color and storm clearing
 

@@ -22,11 +22,21 @@ namespace Minnow
             // From the feet of the ladder, just clear of the wall, to a little above the roof. It leans where the roof is farther in.
             Vector3 low=Lookout.Foot.U(),high=Lookout.Edge.U();
             var wall=Vector3.ProjectOnPlane(high-low,Vector3.up).normalized; // Towards the wheelhouse, level.
-            high-=wall*.1f;low+=wall*Mathf.Min(.3f,Vector3.Dot(high-low,wall));
+            bool upright=Deck.Boat==Boat.Northbound; // Hers stands in front of the edge of her roof, and does not lean.
+            if(upright){low+=wall*.22f;high=new Vector3(low.x,high.y,low.z);}
+            else{high-=wall*.1f;low+=wall*Mathf.Min(.3f,Vector3.Dot(high-low,wall));}
             var up=(high-low).normalized;var across=Vector3.Cross(Vector3.up,wall)*Half; // Along the ladder, and from its middle to one side.
             for(int side=-1;side<=1;side+=2)NetRigView.Pipe(root,alloy,low+across*side,high+up*.5f+across*side,.022f);
             for(float at=Step;at<(high-low).magnitude;at+=Step) // Metres up the ladder.
                 NetRigView.Pipe(root,alloy,low+up*at-across,low+up*at+across,.015f);
+            for(int side=-1;upright && side<=1;side+=2)
+            {
+                foreach(float at in new[]{.9f,2.5f,3.6f,5.55f}) // Metres up. Stays to the wall behind, which is .33 to .36 away, and none in front of the windows.
+                    NetRigView.Pipe(root,alloy,low+up*at+across*side,low+up*at+across*side+wall*.36f,.015f);
+                Vector3 top=high+up*.5f+across*side,over=top+wall*.4f; // A grab rail from the ladder's top to the roof.
+                NetRigView.Pipe(root,alloy,top,over,.022f);
+                NetRigView.Pipe(root,alloy,over,over-up*.52f,.022f);
+            }
             for(int i=0;i<2;i++)
             {
                 var g=glasses[i]=NetRigView.Group(root,"Binoculars",Vector3.zero);

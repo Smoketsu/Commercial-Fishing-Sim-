@@ -52,6 +52,7 @@ namespace Minnow
         public void Show(Threat t,in Snapshot world,ulong me,Transform eye,SharkView sharks,Ocean ocean)
         {
             Bar=false;
+            Vector3 Afloat(Vector3 at){var w=hull.TransformPoint(at);w.y=ocean.DisplayHeight(w.N());return hull.InverseTransformPoint(w);} // On the drawn water above or below a place. at: hull metres.
             // Somebody who joins just after a throw into the boat finds the harpoon where it lies.
             bool late=fresh && t.Flight>0 && t.Struck==SharkHarpoon.OnBoat;
             if(late)Rest(t,world,me,eye);
@@ -60,8 +61,7 @@ namespace Minnow
             {
                 flown=back=0;start=harpoon.localPosition;aim=harpoon.localRotation;
                 Vector3 o=harpoon.position,d=harpoon.up; // Its middle and its way.
-                var fall=o+d*(d.y<-.05f?Mathf.Clamp((ocean.DisplayHeight((o+d*6).N())-o.y)/d.y,2,SharkHarpoon.Reach):SharkHarpoon.Reach); // Where a miss comes down, in the world. A level pole gets there too.
-                fall.y=ocean.DisplayHeight(fall.N());end=hull.InverseTransformPoint(fall);
+                end=Afloat(hull.InverseTransformPoint(o+d*(d.y<-.05f?Mathf.Clamp((ocean.DisplayHeight((o+d*6).N())-o.y)/d.y,2,SharkHarpoon.Reach):SharkHarpoon.Reach))); // Where a miss comes down. A level pole gets there too.
                 Aboard=t.Struck==SharkHarpoon.OnBoat;           // The thrower's screen decided that, for everybody.
                 if(Aboard)
                 {
@@ -81,6 +81,7 @@ namespace Minnow
             if(Aloft)
             {
                 if(t.Hit>=0 && sharks!=null)end=hull.InverseTransformPoint(sharks.Fin(t.Hit)); // The shark swims on while it flies.
+                else if(!Aboard)end=Afloat(end);    // The boat rolls and the waves move while it flies.
                 flown=Mathf.Min(1,flown+Time.deltaTime*TunaView.Throw/Mathf.Max(1,Vector3.Distance(start,end)));
                 harpoon.localPosition=SharkHarpoon.Along(start.N(),end.N(),flown,rise).U();harpoon.localRotation=aim;
                 // A crewmate's arms stay out behind it until it lands. This player's own hands are free.

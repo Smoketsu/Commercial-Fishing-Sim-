@@ -120,7 +120,7 @@ Screen and network:
 | `OceanBench.Model.Pivot` | Tools/Checks | The anchor holds the model's origin, as in Unity, instead of her centre of mass |
 | `OceanBench.Anchored`: `knock`, `sea`, `load`, `angle`, `peak`, `over` | Tools/Checks | Measures the anchored boat in waves: rogue waves or not, which sea, how she is loaded, where the waves come from, her fastest speed in knots and the ticks above `Calm` |
 | `tuna`, `tunaSeen`, `TunaNow` | SeaTrial.Tuna.cs | The host's gear, the last state received, and that state when it belongs to this trip |
-| `tunaPractice`, `HostTunaTrial`, `TunaPracticeProtocol` = 604 | SeaTrial.Tuna.cs, SeaTrial.cs | The practice, starting it, and its network version |
+| `tunaPractice`, `HostTunaTrial`, `TunaPracticeProtocol` = 616 | SeaTrial.Tuna.cs, SeaTrial.cs | The practice, starting it, and its network version |
 | `TunaOrderRpc`, `TunaChangeRpc`, `TunaMotionRpc` | CrewPeer.cs | An order to the host, a state that must arrive, and one that may be lost |
 | `sentTuna`, `tunaHeard`, `nextRatchet` | SeaTrial.Tuna.cs | The stage last sent, the state at the last sound, and when the reel clicks next |
 | `Way(at)`, `AloneAboard` | SeaTrial.Tuna.cs | The fish's side of the boat in words, and whether nobody else is aboard |
@@ -150,7 +150,8 @@ Screen and network:
 | in it: `flat`, `cap`, `pass`, `end`, `near`, `far` | Core/Tuna.cs | How much of the way is level. Height just over the bulwark, .64 m, and up to .78 m toward the bow. Height to pass the side at: 1.08 m, down to `cap` in a crouch. Where a level pole would end, metres to starboard. 0 half a metre short of the rail and 1 at it, so that the pole comes up smoothly while they turn. Level metres to the rail, or to the end of a pole that does not get there |
 | in it: `down`, `deck`, `rail`, `least` | Core/Tuna.cs | The steepest way over the deck, per metre of pole and per level metre. The steepest over the rail. What comes of both |
 | `low` in `Hold`, `CrewFigure.Crouch` | TunaView.cs, CrewFigure.cs | How far down a crewmate is drawn in a crouch, 0 to 1. The hands and the pole go down with the body, in a sixth of a second |
-| `fall` in `Show` | TunaView.cs, HarpoonView.cs | Where a miss comes down, in the world: 2 to 8 m off, 12 m for the shark harpoon, and always on the drawn water |
+| `splash` in TunaView, `end` in HarpoonView | TunaView.cs, HarpoonView.cs | Where a miss comes down, hull metres: 2 to 8 m off, 12 m for the shark harpoon. `Afloat` puts it on the drawn water in every frame of the flight, because the boat rolls and the waves move meanwhile |
+| `Afloat(at, under)` in `Show` | TunaView.cs, HarpoonView.cs | The place on the drawn water above or below `at`, hull metres. `under`: metres below the surface, .2 for a tuna and 0 for a harpoon. HarpoonView has no `under` |
 | `ahead`, `reach`, `tip`, `spot`, `way` in `Hold` | TunaView.cs | How far the right hand is before the body, and metres of pole ahead of it. True for a crewmate's harpoon, which uses `Shallow`. This player's own poles and the gaff use `TunaRig.Lift`, which raises the hands. The point `at` and the way of the pole, in the hull |
 | `Hand(slot, target)`: `from`, `facing`, `to`, `front` | TunaView.cs | Puts a pole in both hands of a crew slot. Their eyes or a crewmate's chest (`chest`, just below the shoulders of their own `figure`), the way they face, what the pole points at, and the left hand |
 | `head`, `look` | TunaView.cs | Where the gaff holds, and the way a pole points |

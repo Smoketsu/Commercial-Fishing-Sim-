@@ -18,7 +18,8 @@ namespace Minnow
         // Meshes of the model that are not drawn at all, because the Northbound's own detailed pieces, see Place, take their whole room.
         static readonly string[] gone={"Hull - formed plates","Hull - strakes","Main deck","Deck","Deck fittings","Deck - recovery fittings",
             "Forecastle","Rail","Mast - signal gear","House","House - exterior trim","House - portholes and vents",
-            "Engineering - prior refit","Live wells","Cold hold","Lower passage"};
+            "Engineering - prior refit","Live wells","Cold hold","Lower passage",
+            "Engine stair tread 11","Engine stair tread 12","Engine stair landing"}; // The last three are NorthboundWalkBuilder's plain blocks. NorthboundEngine has those steps itself.
         // Middle of each window pane of the lower house, model metres. The first eight look to the sides, the last two forward.
         public static readonly Vector3[] Panes={new Vector3(-2.66f,1.9f,2.35f),new Vector3(-2.66f,1.9f,4.35f),new Vector3(-2.66f,1.9f,6.3f),new Vector3(-2.66f,1.9f,8.7f),
             new Vector3(3.41f,1.9f,2.35f),new Vector3(3.41f,1.9f,4.35f),new Vector3(3.41f,1.9f,6.3f),new Vector3(3.41f,1.9f,8.7f),
