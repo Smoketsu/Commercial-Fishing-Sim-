@@ -774,7 +774,7 @@ namespace Minnow
                         float pitch=new[]{0,45,30,13,-44}[n%5],turn=new[]{180,-120,0,90}[n%4],even=new[]{1/60f,.02f,1/144f,1/30f}[n/4%4];
                         var r=See(Stand(p,n*67%360),30+n%2,turn,1+n%6,n%3==1,n%3==2,pitch,pitch==0,even,.01f+n%7*.005f,n%8<4);
                         string when=$"{boat}, case {n} at {p}: {r}";
-                        Check(r.under<.12f,"Drawn into the deck, "+when);
+                        Check(r.under<.001f,"Drawn into the deck, "+when);
                         Check(r.step<r.old+.8f,"Jumps, "+when);        // A tote that bounces onto a stair beside it comes down sooner than anybody could tell, about half a metre away. Whether it does hangs on rounding.
                         if(r.step>r.old+.2f || r.snap>.3f)worse++;
                         if(r.step<r.old-.2f)better++;

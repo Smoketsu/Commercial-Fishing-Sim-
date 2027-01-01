@@ -102,7 +102,7 @@ namespace Minnow
             int epoch=-1,seen=-1;var copy=NorthboundShip.Read(b.Ship.Write(1,1),ref epoch,ref seen);
             Check(copy!=null && copy.Inside==2 && copy.Jar(2) && MathF.Abs(copy.Hang-b.Ship.Hang)<.01f && copy.Bench.Batch==b.Ship.Bench.Batch && copy.Bench.Busy==b.Ship.Bench.Busy,"guest sees who is in the pot");
             b.W.Act(2,ActionKey.Use,b.Hull);b.Run();
-            Check(crew.Mode==Mode.Deck && crew.Pos==NorthboundHull.Sorting && b.Ship.Jar(2) && crew.Hands==HandPose.Crate,"climbs out with the jar");
+            Check(crew.Mode==Mode.Deck && V.Distance(crew.Pos,NorthboundHull.Sorting)<.001f && b.Ship.Jar(2) && crew.Hands==HandPose.Crate,"climbs out with the jar");
             b.Must(3,CrabJob.Climb);
             for(int t=0;t<130;t++){b.Inputs[2]=AtHook(b);b.Run();}
             Check(b.Ship.Pots[b.Ship.Rail].Bait && !b.Ship.Jar(2) && b.Ship.Hang==0,"the bait hangs");

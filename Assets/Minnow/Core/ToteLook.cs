@@ -123,11 +123,12 @@ namespace Minnow
             if(box.Mode==ToteMode.Flight && slip.Y<0 && !(up && rise>0))less.Y=Math.Max(less.Y,mode==ToteMode.Flight ? Math.Min(0,height-high):0);
             slip-=less;high=height;
             Middle=at+slip;
-            // slip never draws it down into the deck.
+            // Neither slip nor the straight line from the hands draws it down into the deck or a stair.
             V low=hull.Local(Middle);
-            if(slip.Y<0 && Deck.Supported(low))
+            float least=Math.Min(hull.Local(box.World(hull)).Y,Rest(low)); // As low as it may be drawn there, deck metres.
+            if(low.Y<least && Deck.Supported(low))
             {
-                low.Y=Math.Max(low.Y,Math.Min(hull.Local(at).Y,Rest(low)));
+                low.Y=least;
                 Middle=hull.World(low);slip=Middle-at;
             }
             float angle=2*MathF.Acos(Math.Min(1,MathF.Abs(Q.Dot(Turn,lies))))*180/MathF.PI; // Between the two, degrees.

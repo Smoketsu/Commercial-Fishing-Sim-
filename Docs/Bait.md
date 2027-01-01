@@ -2,7 +2,7 @@
 
 A job for a third person and up on the [Northbound](Northbound-Working-Boat.md). Chop a jar of bait while the pots soak, climb into the next pot and hang it there. A pot with bait fills in 2 minutes 40 seconds instead of four. Nobody has to do it: a pot without bait works as it always did, so a crew of two loses nothing.
 
-Status: the rules are checked without Unity. Nobody has seen it in the game yet. Sea Trial has to be generated again, because the bench model is new on this boat. Everyone aboard needs the same build. Saves don't change.
+Status: the rules are checked without Unity. A host and a guest have also gone through all of it in Unity with scripts, over a slow line too. Nobody has played it by hand yet. Sea Trial has to be generated again, because the bench model is new on this boat. Everyone aboard needs the same build. Saves don't change.
 
 ## How to play
 
@@ -126,6 +126,7 @@ In `SeaTrial.Northbound.cs`:
 | `grab` | true or false | You clicked. It goes out with the next command as `tap`, so a very short click also chops. The chart or a menu forgets it. The water ski uses it too |
 | `chop` | | Where your hand is over the bench |
 | `heardChops`, `heardInside` | | Blows, and who was in the pot, in the last frame. For the sounds and **went over with the pot!** |
+| `AtTable` | true or false | Fish lie on the bench and you stand at it. Then the prompt is lower on the screen, like at the shrimp table, and hides no fish |
 | `cut` | true or false | Your hand is hurt by a knife, not by a crab |
 
 ## Limits
@@ -138,6 +139,7 @@ In `SeaTrial.Northbound.cs`:
 - In a boat over 3 knots the pot stops where it is, even in the air, and E gets you out. Otherwise you could be stuck there.
 - Somebody who jumps on the bench is set down beside it.
 - A damaged network packet with impossible bait values is not refused. The next valid packet that is accepted puts it right, and the host's own state is never touched.
+- From outside, the pot's net runs across the hips of whoever lies in it, and the hem of their coat cuts slightly into the red board.
 - There is no bait station on the Blue Heron or Tin Minnow.
 
 ## Checks
