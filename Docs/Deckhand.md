@@ -142,6 +142,7 @@ The longline earns less than its quota with two players as well. The rods make u
 | `inWater` | ticks | Time the net has been in the water |
 | `jammed` | false | It locked the chute to free a jam or mend the handwheel, so it unlocks it again |
 | `broken` | true or false | The chute is jammed, or a crate broke the handwheel below. The deckhand locks the feed on deck and frees or mends it below. The panel says "Freeing the chute" or "Mending the handwheel" |
+| `holds` | true or false | It leaves the pot on the launcher, because somebody lies in it or has a jar of [bait](Bait.md). Meanwhile it looks after the wells |
 | `beat`, `holding` | ticks, false | Time spent on one stray on the sorting table, and whether it is in the hand |
 | `apart` | 15 m | Distance between two pots |
 

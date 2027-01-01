@@ -145,6 +145,7 @@ namespace Minnow
                 if(mouse!=null && !menu && Application.isFocused && mouse.leftButton.wasPressedThisFrame && Time.time>chopAt && !s.Bench.Hurt(seat))
                 {
                     view.Chop(seat);chopAt=Time.time+.3f; // As long as BaitBench makes them wait.
+                    grab=true;                        // So a click that ends before the next command still counts.
                     Spot("Thud",BaitBench.Spot-V.UnitX*.6f+V.UnitY*BaitBench.Top,.2f);
                 }
             }

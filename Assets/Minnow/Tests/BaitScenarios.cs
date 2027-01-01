@@ -119,11 +119,10 @@ namespace Minnow
             Check(b.Ship.Table==NorthboundShip.PerBasket && !b.Ship.Pots.Any(p=>p.Bait),"the crab ate the bait");
         });
 
-        // The hired deckhand waits for a jar on its way to the pot and for whoever is in it, and never tips them over the side.
-        static void BaitDeckhand()=>OnNorthbound(()=>
+        // The skipper of a boat with a deckhand chops a jar and takes it. click: presses of E so far.
+        static void CarryJar(HandBoat b,ref int click)
         {
-            var b=new HandBoat();var ship=b.W.Crab;int click=0;
-            b.Hull=HandBoat.Still(Harbor.Berth);                 // No crab ground, so it keeps the pots aboard while the bait is chopped.
+            var ship=b.W.Crab;
             b.W.Crew[0].Board(BaitBench.Spot);
             for(int k=0;k<BaitBench.Most;k++)for(int n=0;n<2;n++)
             {
@@ -133,6 +132,13 @@ namespace Minnow
             }
             b.Keys[0]=default;b.Run();
             Check(ship.Jars==1 && b.W.CrabRequest(1,++click,CrabJob.Jar,b.Hull),"a jar to carry");
+        }
+        // The hired deckhand waits for a jar on its way to the pot and for whoever is in it, and never tips them over the side.
+        static void BaitDeckhand()=>OnNorthbound(()=>
+        {
+            var b=new HandBoat();var ship=b.W.Crab;int click=0;
+            b.Hull=HandBoat.Still(Harbor.Berth);                 // No crab ground, so it keeps the pots aboard while the bait is chopped.
+            CarryJar(b,ref click);
             b.Hull=HandBoat.Still(CrabGround.All[1].Point);
             b.Until(()=>ship.Rail>=0,6000,"a pot on the launcher");
             b.Run(1500);Check(ship.Open && b.Hand.Doing=="Waiting for the bait","waits for the jar: "+b.Hand.Doing);
@@ -148,6 +154,21 @@ namespace Minnow
                 ship.Live[0]=new Basket{Place=BasketPlace.Deck,Point=at,Count=5,Id=9};
                 b.Until(()=>ship.Live[0].Place==BasketPlace.Well && ship.Live[0].Latched,6000,"a basket at "+at);
                 ship.Live[0]=default;
+            }
+            // The return pipe blocks while it waits. It clears the pipe before the crab lose their grade, and then waits on.
+            foreach(bool inside in new[]{false,true})
+            {
+                b=new HandBoat();ship=b.W.Crab;click=0;b.Hull=HandBoat.Still(Harbor.Berth);
+                CarryJar(b,ref click);
+                ship.Live[0]=new Basket{Place=BasketPlace.Well,Count=5,Id=9,Latched=true,Clock=true,Booked=true};
+                b.Hull=HandBoat.Still(CrabGround.All[1].Point);
+                b.Until(()=>ship.Open,6000,"a pot to wait at");
+                b.W.Crew[0].Board(NorthboundHull.Sorting);
+                if(inside)Check(b.W.CrabRequest(1,++click,CrabJob.Climb,b.Hull),"climbs in before the pipe blocks");
+                b.Until(()=>ship.Blocked,10000,"the pipe blocks");
+                b.Until(()=>!ship.Blocked,2000,"clears the pipe while it waits");
+                b.Run(1500);
+                Check(ship.Live[0].LostAt==0 && ship.Open && b.Hand.Doing=="Waiting for the bait" && ship.Inside==(inside?0:-1),"waits on, and the crab keep their grade: "+b.Hand.Doing);
             }
         });
 

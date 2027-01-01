@@ -26,7 +26,7 @@ On the bridge, beside the red mug, is [a button that nobody should press](Rave.m
 | Put a pot on the launcher | Winch controls or the starboard rail | E |
 | If somebody has time, hang [bait](Bait.md) in it. Then it fills half again as fast | Bait bench at the port rail, then the pot | LMB, E |
 | Tip it over the rail | Winch and rail together | Hold LMB at the winch, RMB at the rail |
-| Let it soak. A pot on a crab ground is full after four minutes | | |
+| Let it soak. A pot on a crab ground is full after four minutes, one with bait after 2:40 | | |
 | Come back within 12 m of the buoy and start the lift | Winch or rail | E |
 | Throw the hook and pull in the buoy line | Rail | Hold RMB |
 | Lead the line into the hauler | Rail | E |

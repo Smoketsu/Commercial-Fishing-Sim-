@@ -469,7 +469,7 @@ namespace Minnow
                 case CrabJob.Power:return "E  Reset breaker";
                 case CrabJob.Ladder:return arg%2==0?"E  Climb up":"E  Climb down";
                 case CrabJob.Climb:return "E  Climb into the pot     G  Put the jar back";
-                case CrabJob.Jar:return s.Bench.Busy?"E  Take a jar of bait     LMB  Chop at the marks":"E  Take a jar of bait";
+                case CrabJob.Jar:return "E  Take a jar of bait"+(!s.Bench.Busy?"":s.Bench.Hurt(seat)?"     Watch your fingers":"     LMB  Chop at the marks");
             }
             if(s.Jar(seat))return (!s.Open?"Carry bait to the next pot on the launcher":s.Inside>=0?"Somebody is in the pot already":s.Pots[s.Rail].Bait?"This pot has bait":"Carry the bait to the pot")+"     G  Put the jar back";
             if(s.Held(seat)>=0)
@@ -511,7 +511,7 @@ namespace Minnow
         }
         // What the pot is doing, short enough for the readout at the top right. Rail tells the two people at the stations what to do.
         public static string Pot(NorthboundShip s)=>s.TooFast?"Too fast, slow down":!s.Power && s.Pose.Phase!=SetPhase.Set?"No power":s.Pose.Phase switch{
-            SetPhase.Ready or SetPhase.Tilting=>s.Inside>=0?"Somebody is in it":s.Pots[s.Rail].Bait?"On the launcher, with bait":"On the launcher",
+            SetPhase.Ready or SetPhase.Tilting=>s.Inside>=0?s.Pots[s.Rail].Bait?"Somebody is in it, with bait":"Somebody is in it":s.Pots[s.Rail].Bait?"On the launcher, with bait":"On the launcher",
             SetPhase.Rolling or SetPhase.Released or SetPhase.Sinking or SetPhase.Settling=>"Going down",
             SetPhase.Set=>"Buoy ready to hook",
             SetPhase.Casting or SetPhase.Recovering=>"Catching the buoy line",

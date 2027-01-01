@@ -19,7 +19,7 @@ While you are in there, the two at the pot controls can hold LMB and RMB as alwa
 - The bait is eaten when the pot comes up, so every set needs a new jar.
 - The four baskets still limit a day to $1,000. Bait makes the day shorter, or leaves time for a pot on poor bottom.
 - A fall, a storm wave or a player who leaves costs no bait. The jar stands on the bench again.
-- The [hired deckhand](Deckhand.md) chops no bait. It waits with the next pot while you have a jar in your hands or lie in the pot, and never tips you over.
+- The [hired deckhand](Deckhand.md) chops no bait. It waits with the next pot while you have a jar in your hands or lie in the pot, and never tips you over. Meanwhile it still clears the return pipe, latches wells and takes baskets below.
 - In the wheelhouse the panel shows how many jars are ready, and whether the pot on the launcher has bait.
 
 Real crews do this. On crab boats the [bait station](https://www.distractify.com/p/deadliest-catch-jobs) is a job of its own, and [somebody fastens the bait inside each pot](https://jobs.alaska.gov/seafood/seafood_harvest_jobs.html) before it goes over the rail. That a baited pot fills half again as fast, and that one without any catches at all, was chosen for the game.
@@ -123,6 +123,7 @@ In `SeaTrial.Northbound.cs`:
 | `inPot` | true or false | You lay in the pot in the last frame |
 | `OnHook` | true or false | The hook is in your crosshair |
 | `chopAt` | 0.3 s after a blow | When your knife can come down again |
+| `grab` | true or false | You clicked. It goes out with the next command, so a very short click also chops. The water ski uses it too |
 | `chop` | | Where your hand is over the bench |
 | `heardChops`, `heardInside` | | Blows, and who was in the pot, in the last frame. For the sounds and **went over with the pot!** |
 | `cut` | true or false | Your hand is hurt by a knife, not by a crab |
@@ -131,8 +132,14 @@ In `SeaTrial.Northbound.cs`:
 
 - A jar that is dropped is back on the bench at once. It never lies on the deck.
 - A crewmate's arms in the pot only reach forward. They don't follow the jar.
+- On a guest's screen the view in the pot and the hook's colour are one frame behind the pot, and the knife ring can be a little off while a position correction is smoothed away.
+- When two people chop at the same spot in the same moment, who gets hurt can depend on the order of their crew slots.
+- Somebody who has just been helped up is protected, and a wave leaves the jar in their hands.
+- In a boat over 3 knots the pot stops where it is, even in the air, and E gets you out. Otherwise you could be stuck there.
+- Somebody who jumps on the bench is set down beside it.
+- A damaged network packet with impossible bait values is not refused. The next one puts it right, and the host's own state is never touched.
 - There is no bait station on the Blue Heron or Tin Minnow.
 
 ## Checks
 
-`dotnet run -c Release --project Tools/Checks -- only Bait` checks the chopping and the hurt hand, where jars go when somebody falls or leaves, hanging the bait, the faster pot, what a guest sees, the deckhand's waiting, and going over the side with the pot before and after the bait hangs.
+`dotnet run -c Release --project Tools/Checks -- only Bait` checks the chopping and the hurt hand, where jars go when somebody falls or leaves, hanging the bait, the faster pot, what a guest sees, the deckhand's waiting with a blocked pipe and dropped baskets, and going over the side with the pot before and after the bait hangs.
