@@ -3,7 +3,7 @@ using V = System.Numerics.Vector3;
 
 namespace Minnow
 {
-    public enum Mode : byte { Deck, Air, Swim, Climbing, Helm, Towed, Stagger, Down, Held, Ghost, Ashore, Ski, Lookout, Trail }
+    public enum Mode : byte { Deck, Air, Swim, Climbing, Helm, Towed, Stagger, Down, Held, Ghost, Ashore, Ski, Lookout, Trail, InPot }
     [Flags] public enum Buttons : byte { Sprint=1, Duck=2, Jump=4, Brace=8, Reel=16, Grip=32, Ease=64, Work=128 }
     public struct Command
     {
@@ -46,11 +46,11 @@ namespace Minnow
         public ushort Exposed,SignalTicks;
         public bool Player => Id!=0 && Id!=Deckhand.Id; // A real person: not an empty slot and not the hired deckhand.
         public bool Holding => Partner!=0 && Mode!=Mode.Held;
-        public bool Local => Mode==Mode.Ghost || Mode==Mode.Deck || Mode==Mode.Helm || Mode==Mode.Climbing || Mode==Mode.Down || Mode==Mode.Held || Mode==Mode.Stagger || Mode==Mode.Lookout || Mode==Mode.Trail;
+        public bool Local => Mode==Mode.Ghost || Mode==Mode.Deck || Mode==Mode.Helm || Mode==Mode.Climbing || Mode==Mode.Down || Mode==Mode.Held || Mode==Mode.Stagger || Mode==Mode.Lookout || Mode==Mode.Trail || Mode==Mode.InPot;
         public bool Afoot => Mode==Mode.Deck || Mode==Mode.Ashore; // Walking, at sea or in port.
         public bool FromBow => Local || Mode==Mode.Ski; // Yaw is measured from the bow, not from north.
         public V World(Frame frame) => Local ? frame.World(Pos) : Mode==Mode.Ski ? Ski.World(frame,Pos) : Pos;
-        public float Height => Mode==Mode.Down ? .68f : Mode==Mode.Held ? 1.22f : Duck==1 && !(Mode==Mode.Ski && Ski.Down(this)) ? 1.16f : 1.78f;
+        public float Height => Mode==Mode.Down || Mode==Mode.InPot ? .68f : Mode==Mode.Held ? 1.22f : Duck==1 && !(Mode==Mode.Ski && Ski.Down(this)) ? 1.16f : 1.78f;
         public void KnockDown()
         {
             if(Mode==Mode.Trail)Trail.Off(ref this);
@@ -96,7 +96,7 @@ namespace Minnow
                     Deck.Pick(new V(1.95f,0,4.2f),new V(2.9f,0,5.4f),new V(4,0,9)));
                 return;
             }
-            if (s.Mode==Mode.Helm || s.Mode==Mode.Towed || s.Mode==Mode.Held) return;
+            if (s.Mode==Mode.Helm || s.Mode==Mode.Towed || s.Mode==Mode.Held || s.Mode==Mode.InPot) return; // InPot: the host moves them with the pot.
             if (s.Mode==Mode.Lookout) {Lookout.Step(ref s);return;}
             if (s.Mode==Mode.Trail) {Trail.Step(ref s,up,now);return;}
             if (s.Mode==Mode.Ski) {Ski.Step(ref s,input,previous,now);return;}

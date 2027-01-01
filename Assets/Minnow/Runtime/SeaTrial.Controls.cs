@@ -133,6 +133,7 @@ namespace Minnow
             if(SkiInput(self,k,mouse))return;
             if(TrailInput(self,k))return;
             if(LookoutInput(self,k,mouse))return;
+            if(PotInput(self,k))return;
             if(JunkInput(k))return;
             if(ViceInput(self,k)) return;
             if(board!=null && board.Lines!=0 && (self.Mode==Mode.Deck || self.Mode==Mode.Helm))
@@ -271,6 +272,7 @@ namespace Minnow
                 eyes.transform.LookAt(focus);
                 return;
             }
+            if (PotCamera(s,f)) return;
             var tilt=Tilt(s,f);
             Vector3 up=s.Local ? f.Rotation.U()*Vector3.up : Vector3.up;
             bool standing=(s.Mode==Mode.Helm || s.Afoot) && s.Duck==0;

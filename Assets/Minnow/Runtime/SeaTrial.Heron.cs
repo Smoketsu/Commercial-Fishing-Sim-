@@ -70,7 +70,7 @@ namespace Minnow
             if(Plant==null && Crab==null && !throws || display.Tick==0)return default; // Neither a sorting table nor a harpoon, or nothing shown yet.
             var hull=display.Hull;
             var aim=SortTable.Turn(yaw,pitch,(Quaternion.Inverse(hull.Rotation.U())*Tilt(latest.Get(Me),hull)).N());
-            return (Mathf.DeltaAngle(yaw,aim.Yaw),Mathf.Clamp(SortTable.Level(aim.Pitch,Deck.Eye(view.heightTrial),throws?tuna.At.Y:Crab!=null?CrabTable.Top:ShrimpTable.Top),-89.9f,89.9f)-pitch); // The host refuses more than 90.
+            return (Mathf.DeltaAngle(yaw,aim.Yaw),Mathf.Clamp(SortTable.Level(aim.Pitch,Deck.Eye(view.heightTrial),throws?tuna.At.Y:Crab!=null?BaitBench.At(CrabFeet(latest.Get(Me)))?BaitBench.Top:CrabTable.Top:ShrimpTable.Top),-89.9f,89.9f)-pitch); // The host refuses more than 90.
         }
         public void HostHeronTrial()
         {

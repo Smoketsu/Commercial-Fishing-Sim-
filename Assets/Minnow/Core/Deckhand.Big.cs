@@ -250,6 +250,7 @@ namespace Minnow
                 if(!Go(ref cmd,NorthboundHull.Guide))return;
                 Look(ref cmd,NorthboundHull.Launcher);
                 if(s.Context(slot,Self.Pos,false,false,out _)==CrabJob.Lead && Ready())w.CrabRequest(Id,++click,CrabJob.Lead,hull);
+                if(s.Inside>=0 || s.Open && s.AnyJar && !s.Pots[s.Rail].Bait){Doing="Waiting for the bait";return;} // It never tips anybody over the side.
                 cmd.Keys=CrabCrew.Hold(s.Pose,true)|CrabCrew.Hold(s.Pose,false); // Alone at the rail it works both controls.
                 return;
             }

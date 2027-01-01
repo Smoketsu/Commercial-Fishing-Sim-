@@ -223,7 +223,7 @@ namespace Minnow
             bool falling=s.Mode==Mode.Ski && Ski.Down(s) || s.Mode==Mode.Down || s.Mode==Mode.Stagger || s.Mode==Mode.Held || ((s.Mode==Mode.Air || s.Mode==Mode.Ashore) && s.Thrown!=0);
             if(falling)mood=Mood.Alarm;
             else if(s.ShoveCooldown>19 || s.Mode==Mode.Ski)mood=Mood.Grin;
-            else if(s.Holding || s.Braced!=0 || s.Mode==Mode.Swim || s.Mode==Mode.Climbing)mood=Mood.Strain;
+            else if(s.Holding || s.Braced!=0 || s.Mode==Mode.Swim || s.Mode==Mode.Climbing || s.Mode==Mode.InPot)mood=Mood.Strain;
             else if(mood==Mood.Alarm || mood==Mood.Sheepish && face.Jaw>3.5f)mood=Mood.Sheepish; // Back on their feet.
             else if(busy)mood=Mood.Strain;
             // Now and then a look to the side, at a different moment for each of them.

@@ -24,6 +24,7 @@ On the bridge, beside the red mug, is [a button that nobody should press](Rave.m
 | --- | --- | --- |
 | Steer to a crab ground and stop under 3 knots | Bridge | E, W and S, A and D |
 | Put a pot on the launcher | Winch controls or the starboard rail | E |
+| If somebody has time, hang [bait](Bait.md) in it. Then it fills half again as fast | Bait bench at the port rail, then the pot | LMB, E |
 | Tip it over the rail | Winch and rail together | Hold LMB at the winch, RMB at the rail |
 | Let it soak. A pot on a crab ground is full after four minutes | | |
 | Come back within 12 m of the buoy and start the lift | Winch or rail | E |
@@ -69,7 +70,7 @@ The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs).
 | `At(feet)`, `Aim(feet, yaw, pitch)` | 1.3 m | Someone stands at the table and away from the pot controls, and the spot they look at |
 | `ids` | | Who had each crew slot in the last tick, so that a newcomer's hand starts empty |
 | `NorthboundShip.Back`, `Table` | | The throwbacks, and the keepers waiting on the table |
-| `NorthboundShip.Bytes` | 6 more for each throwback | Length of the deck packet, at most 357 bytes |
+| `NorthboundShip.Bytes` | 6 more for each throwback | Length of the deck packet, at most 367 bytes |
 | `CrabCrew.beat`, `holding`, `Clean` | | The scripted worker's ticks on one crab, whether that crab is in its hand, and its way of clearing the table |
 | `NorthboundView.back`, `seen`, `ring`, `ringLook`, `free`, `hurt` | | The drawn throwbacks, which of them were drawn last frame, and the ring at your hand with its two colours |
 | `NorthboundView.loose`, `circle` | 1, 0.7 and 0.58 in scale | The drawn keepers, and the shape of the ring. Sizes of a keeper, a female and a small male, all from the `KingCrab` model. The nine crab in a basket are at 0.6 |
@@ -102,7 +103,7 @@ The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs).
 | `Motor.ChutePull` | 3 m/s | How fast the sides of the chute bring a falling person to its middle |
 | `NorthboundHull.RudderForce`, `YawDamping`, `Inertia` | 45 kN, 45, (99, 102, 9.6) | How she turns, pitches and rolls |
 
-Not built: nothing aboard fills her 20 boxes yet, bait is free and always ready, and ice does not form on her. The live tank practice counts Reserve Air as a backup, and she does not have it yet. Two power units are kept free for heating against ice.
+Not built: nothing aboard fills her 20 boxes yet, and ice does not form on her. The live tank practice counts Reserve Air as a backup, and she does not have it yet. Two power units are kept free for heating against ice.
 
 She needs four cleared contracts, which a company reaches by signing [generated contracts](Contracts.md). `NorthboundCareer` plays an ordinary company from its first day to buying her and clearing a crab contract. The contract generator asks a company with her for crab, and counts on $1,000 a day.
 
@@ -115,6 +116,7 @@ One balance point to decide: four baskets are at most $1,000 a day, and a Blue H
 | [NorthboundHull.cs](../Assets/Minnow/Core/NorthboundHull.cs) | Where every working place is, how she floats, and where a person can stand |
 | [NorthboundMap.cs](../Assets/Minnow/Core/NorthboundMap.cs) | Footing on every 5 cm of the real ship. [DeckMap.py](../Tools/Northbound/R6/DeckMap.py) writes it. Run that again when the ship changes |
 | [NorthboundShip.cs](../Assets/Minnow/Core/NorthboundShip.cs) | Pots, crab, baskets, wells, power, prompts and the packet guests read |
+| [Bait.cs](../Assets/Minnow/Core/Bait.cs) | The bench where [bait](Bait.md) is chopped, and hanging it in the pot |
 | [CrabWater.cs](../Assets/Minnow/Core/CrabWater.cs) | The 60 second water clock, now shared with the live tank practice |
 | [CrabCrew.cs](../Assets/Minnow/Core/CrabCrew.cs) | A scripted worker for the tests, never part of normal play |
 | [SeaTrial.Northbound.cs](../Assets/Minnow/Runtime/SeaTrial.Northbound.cs) | Keys, prompts, readouts and her state between players. SeaTrial.Heron.cs changes boats and calls it |

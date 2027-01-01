@@ -87,6 +87,7 @@ namespace Minnow
             if(s.Mode==Mode.Helm) s.Board(Deck.Pilot);
             if(s.Mode==Mode.Lookout) s.Board(Lookout.Foot);
             if(s.Mode==Mode.Trail) s.Board(s.Pos);
+            if(s.Mode==Mode.InPot) s.Board(NorthboundHull.Sorting);
             if(s.Mode==Mode.Towed) s.Mode=Mode.Swim;
             if(s.Mode==Mode.Ski){Ski.Off(ref s);s.Board(Deck.Landing);} // They rejoin aboard.
             Duties[i]?.BreakObservation();
@@ -136,6 +137,7 @@ namespace Minnow
             if (s.Mode==Mode.Climbing) return "Boarding";
             if (s.Mode==Mode.Ski) return Ski.Prompt(s,f);
             if (s.Mode==Mode.Trail) return Trail.Prompt(s,f);
+            if (s.Mode==Mode.InPot) return ""; // See CrabGuide.Inside.
             if (line.State==RingMode.Held && line.User==s.Id) return "LMB  Throw ring     G  Put down";
             if (s.Mode==Mode.Swim && line.State==RingMode.Floating && Reach(s,line))
                 return "E  Catch ring";
@@ -246,6 +248,7 @@ namespace Minnow
             if (s.Mode==Mode.Helm) {Release(s.Id); s.Board(Deck.Pilot);return;}
             if (s.Mode==Mode.Lookout) {if (s.Progress>.4f) {s.Board(Lookout.Foot);cameDown[i]=Fishing.Hold.Clock;}return;} // Not on a second press of the E that sent them up.
             if (s.Mode==Mode.Trail) {s.Board(s.Pos);cameDown[i]=Fishing.Hold.Clock;return;}
+            if (s.Mode==Mode.InPot) {if (Crab!=null && Crab.LetOut(Fishing.Hold.Clock)) s.Board(NorthboundHull.Sorting);return;}
             if (s.Mode==Mode.Ski) {if (s.SignalTicks>=25) s.Rescue^=1;return;} // Reel in, or let the rope out again. A second press of the E that began the ride does neither.
             if (Line.State==RingMode.Held && Line.User==s.Id) return;
             if (s.Mode==Mode.Swim && Line.State==RingMode.Floating && Reach(s,Line))
