@@ -100,7 +100,7 @@ namespace Minnow
                 yaw=Mathf.Repeat(yaw+delta.x,360);pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
             var self=net.IsServer?latest.Get(Me):predicted;
-            if(self.Mode==Mode.Swim){if(k.rKey.wasPressedThisFrame)local.UseRpc(ActionKey.Respawn);return;}
+            if(self.Mode==Mode.Swim){if(k.eKey.wasPressedThisFrame)local.UseRpc(ActionKey.Respawn);return;}
             if(SlapInput(k))return;
             if(k.spaceKey.wasPressedThisFrame)jump=true;
             if(ViceInput(self,k))return;
@@ -148,7 +148,7 @@ namespace Minnow
                 ActionHint(end.Y>self.Pos.Y?"E  Climb up":"E  Climb down");
             if(self.Mode==Mode.Swim)
             {
-                ActionHint("R  Return to the quay");
+                ActionHint("E  Return to the quay");
                 PinWorld(Quayside.Foot.U()+Vector3.up*1.3f,"Ladder",honey);
             }
             if(below)return;              // Signs on the quay would show through her hull.

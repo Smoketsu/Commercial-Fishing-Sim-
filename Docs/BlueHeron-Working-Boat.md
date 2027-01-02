@@ -27,7 +27,7 @@ The quickest way in a company is **Practice → More → Start or resume a test 
 | Shoot the net, then haul it | Winch controls at the stern | E |
 | Sort, cut, and lift an iced crate | Benches to port | E |
 | Send the crate down | Chute to starboard | E |
-| Go below | Ladder amidships, or the one in the wheelhouse | E |
+| Go below | Ladder amidships, or the one in the wheelhouse | E. Going up past a loose crate that has E: R |
 | Take the crate and stack it in an open rack | Hold | E, and R opens or latches a rack |
 | Latch the rack. Only latched crates are sold | Hold | R |
 

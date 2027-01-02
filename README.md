@@ -29,16 +29,16 @@ A card on screen tells a new crew what to do next. See [main menu, keys and the 
 
 **Alone.** Choose **Learn to fish**. You start at the fish and nothing is saved.
 
-1. Walk to a numbered rail and press **R** to take the rod. Face the gulls and click to cast.
+1. Walk to a numbered rail and press **E** to take the rod. Face the gulls and click to cast.
 2. Click when the float dips. Hold left mouse to reel, and ease with right mouse when the fish surges. Click to swing it aboard.
-3. Turn inboard and press **R** near the flopping fish before it slides to the stern.
-4. At the port ice chest, press **E** to open the lid and **R** to put the fish in. Use **R** again to ice, seal, carry and latch the box at the highlighted pad.
+3. Turn inboard and press **E** near the flopping fish before it slides to the stern.
+4. At the port ice chest, press **E** to open the lid and again to put the fish in. Keep using **E** to ice, seal, carry and latch the box at the highlighted pad.
 
 **With a crew, or alone with a hired deckhand.** One player can leave the pier. The game then sends a computer deckhand along, who works the gear while you steer. You pick who comes and pay them a share of the sale. Press **V** to make them work or stand by. See the [deckhand guide](Docs/Deckhand.md).
 
 1. One player chooses **Start a company**, enters a name and a company name, and gives friends the join code. The rest choose **Join a crew**. Later, **Continue** opens the newest company. Always use the same name.
 2. At the pier, choose the captain, pick a training job in the locker and turn on your microphone under **Crew voice** if you want voice. The game remembers that choice. The captain signs the sales target.
-3. You have 21 minutes at sea each day, and three days to reach the first target. Look for diving gulls, or press **N** at the chart table left of the wheel to scan.
+3. You have 21 minutes at sea each day, and three days to reach the first target. Look for diving gulls, or press **E** at the chart table left of the wheel to scan.
 4. Come back inside the four lamps below 2 knots and press **M** to tie up. Hold **H** until the sale confirms.
 5. The captain enters every wage, including $0, then reviews and signs. Training and gear are available again before the next day.
 6. When a contract is cleared, the captain signs one of three new ones. They differ in fish, days, weather and target, and get harder. The shop opens too, with a net, a longline kit, a [gillnet](Docs/Gillnets.md) and later the Blue Heron. See [how contracts are made](Docs/Contracts.md).
@@ -90,7 +90,7 @@ These are the standard keys for the Tin Minnow. Change them under **Settings →
 | Left Shift, Left Ctrl, Space | Sprint or swim faster, crouch, jump |
 | Hold Q | Brace in place on deck |
 | I | Take a [break](Docs/Breaks.md): beer, cigarette, or dice with the crew mate you face. Also accepts their dice offer |
-| E | Use a nearby station, take or leave the wheel, open or close the ice chest and stern hatch, climb from the water |
+| E | Use a nearby station, take or leave the wheel, open or close the ice chest and stern hatch, climb from the water. Nearly every prompt is on E. Only where two meet does the second keep [a key of its own](Docs/Prompts.md#one-key-first), and the screen shows which |
 | W/S, A/D at the wheel | Change throttle, which stays where you leave it and goes into reverse. Steer |
 | Hold Space at the wheel | [Hard stop](Docs/Anchor.md). The boat stops within a few seconds and the engine goes to neutral |
 | X at the wheel | Drop the [anchor](Docs/Anchor.md), or raise it. It stops the boat and holds her in place, also with nobody at the wheel |
@@ -112,11 +112,11 @@ E also works the light switch just inside the port side of the cabin, and in pra
 
 | Input | Result |
 | --- | --- |
-| R | Take a rod, or ask for one another player is holding. Press it again to hand yours over when asked |
-| R near a loose fish or the open chest | Pick up the fish, put it in, then ice, seal, carry and latch the box |
+| E at a rail | Take a rod, or ask for one another player is holding. Press it again to hand yours over when asked. With a crewmate right in front of you it is R, because E grabs them |
+| E near a loose fish or the ice chest | Pick up the fish, open the lid, put the fish in, then ice, seal, carry and latch the box. R closes the lid |
 | Left click with a rod | Cast, strike, or lift a fish that is alongside |
 | Hold left mouse, right mouse | Reel in, ease the line |
-| B, X with a rod | Change bait, cut the line |
+| E, X with a rod | Change bait, cut the line |
 | G | Park the rod or put down the fish |
 | Left click with a fish | Tap for a short pass, or hold and release for a longer throw |
 | Hold left mouse with empty hands | Raise your hands to catch a pass |
@@ -125,7 +125,7 @@ E also works the light switch just inside the port side of the cabin, and in pra
 
 | Input | Result |
 | --- | --- |
-| N at the chart table | Open or close the chart and sonar |
+| E or N at the chart table | Open or close the chart and sonar |
 | Hold N | Watch the gauges at the wheel or open stern hatch |
 | At the wheel | The sonar shows bottom right. Turn it off under F1, **Sonar at the wheel** |
 | Middle mouse | Tap to mark a station or share a chart contact. Hold and drag to give an order |
@@ -147,12 +147,12 @@ The chart needs moving schools, so it works in a company or **Moving grounds see
 | Hold E near a crew member | Grab them or stop a fall. Release E or press G to set them down |
 | Space or E while held | Break free |
 | Right click, left click while carrying | Shove, throw a lifted crew member. The host can turn pranks off |
-| P at the open stern hatch | Start or stop the bilge pump |
-| T at the open stern hatch, then left click at the leak | Take a patch, then hang its plate |
+| E at the open stern hatch, with a bare leak | Start the bilge pump, then take a patch. Without a leak E closes the hatch. P always works the pump and T always takes a patch |
+| Left click at the leak, with a patch | Hang its plate |
 | Hold left mouse on a bolt, Q when the sea surges | [Tighten the plate over a leak](Docs/Repairs.md) |
-| B at the open stern hatch, then mouse and hold left mouse | [Turn a hook and pull weed off the cooling intake](Docs/Repairs.md) |
+| E at the open stern hatch with weed in the intake, then mouse and hold left mouse | [Turn a hook and pull weed off the cooling intake](Docs/Repairs.md) |
 | L beside a crewmate | [Rock paper scissors](Docs/Rock-Paper-Scissors.md). They press L to accept, then both press 1, 2 or 3. The winner slaps the loser off their feet. Also on the quay |
-| F near the cargo tote | Pick it up. Left click throws it |
+| E near the cargo tote | Pick it up, or F where E has another job. Left click throws it |
 | O when aground | Call the rescue launch, which [tows the boat to deep water](Docs/Shallow-Water.md) |
 | Space during a tow or return | Skip it, host only |
 

@@ -64,6 +64,7 @@ namespace Minnow
             var hold=Walk(Deck.Hatch,true);
             Check(deck.Count*cell*cell>20 && hold.Count*cell*cell>10,"room to work on both decks");
             // The jobs the machines offer from every reachable cell, exactly as HeronWatch decides them.
+            var second=new HashSet<Chore>{Chore.None,Chore.Gate,Chore.Release}; // All that R may do on a boat without gear on the winch. It once climbed the ladders too.
             var jobs=new HashSet<Chore>();var racks=new HashSet<int>();var stations=new HashSet<Fixture>();int seams=0;
             var plant=new HeronWatch{Fitted=true};var hand=plant.Crew[0];hand.Active=true;
             foreach(bool below in new[]{false,true})
@@ -71,9 +72,14 @@ namespace Minnow
                 {
                     var p=new V(x*cell,below?HeronHull.Low:0,z*cell);p.Y=Deck.Floor(p);
                     hand.Pos=p+V.UnitZ*HeronHull.Mid;
+                    Check(second.Contains(plant.Context(0,true)),"R does "+plant.Context(0,true)+", which is E's job");
                     jobs.Add(plant.Context(0));racks.Add(plant.Bay(hand.Pos));
                     stations.Add(Deck.Nearby(p,Mode.Deck,0));seams|=Danger.Nearby(p);
                 }
+            // A loose crate at the foot of a ladder has E, so R climbs there.
+            hand.Pos=new V(1.36f,HeronDeck.Floor,4.15f);plant.Loose[0]=new FreeBox{On=true,X=1.1f,Z=4.15f};
+            Check(plant.Context(0)==Chore.Pickup && plant.Context(0,true)==Chore.Ladder && HeronUI.Prompt(plant,0).EndsWith("R  Go up"),"shut in by a crate: "+HeronUI.Prompt(plant,0));
+            plant.Loose[0]=default;
             foreach(var job in new[]{Chore.Net,Chore.Sort,Chore.Cut,Chore.Pack,Chore.Lock,Chore.Ladder,Chore.Escape,Chore.Power,Chore.Gate})
                 Check(jobs.Contains(job),"no way to "+job);
             Check(!jobs.Contains(Chore.Helm) && !jobs.Contains(Chore.Chart),"the main game owns the helm and the chart");

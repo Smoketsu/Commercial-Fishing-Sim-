@@ -8,7 +8,7 @@ Clearing the intake and sealing a leak used to be a held button. Each is now a s
 
 ## Clear the intake
 
-1. Open the stern hatch with **E** and press **B**. You take the hook, and the view moves in over the strainer from the side where you stand. Your body stays where it is.
+1. Open the stern hatch with **E** and press **E** again. You take the hook, and the view moves in over the strainer from the side where you stand. Your body stays where it is.
 2. Turn the hook with the mouse and hold **left mouse** to pull.
 3. Watch the bar above the half circle. Three strands hold the strainer shut, and each gives at its own angle. The further one comes, the closer the hook is.
 4. Pull a stuck strand for a second and the hook slips off. Only that strand's pull is lost, and an arrow shows which way to turn.
@@ -20,7 +20,7 @@ B, E, G, Space or a step away puts the hook down. Strands that are out stay out,
 
 ![Tightening the bolts](Repairs/Bolts.jpg)
 
-1. Take a patch with **T** at the open stern hatch. **Left click** at the leak hangs the plate and uses the patch.
+1. Take a patch with **E** at the open stern hatch, once the pump runs, or with **T** at any time. **Left click** at the leak hangs the plate and uses the patch.
 2. Look at a bolt and hold **left mouse** until it is snug. Do all four, then go round again until they are tight.
 3. No bolt can get ahead of the loosest one, and the game picks one that still needs turning if you look near it. Let go after each bolt. The bolt diagonally opposite the last one turns quicker.
 4. Every 6 seconds the sea surges. Hold **Q** to lean on the plate, or it loses one step of one bolt.

@@ -231,15 +231,15 @@ namespace Minnow
             else if(over && dragged && !fixedPlan)Ask(movingNode==-3?Plot.Insert:Plot.Revise,movingNode==-3?insertAt:movingNode,dragPoint);
             movingNode=-1;refreshChart=0;
         }
-        // N opens and closes the chart at the table. Esc and the button on the chart close it too.
-        // Returns true when it used the key, so that Esc doesn't also open the menu.
+        // N opens and closes the chart at the table. E does too, see PromptLine.OnUse. Esc and the button on the chart close it too.
+        // Returns true when it used the key, so that Esc doesn't also open the menu, or E work the table behind the chart.
         bool ChartKeys(Keyboard k,Sailor self)
         {
             if(menu || self.Id==0)return false;
             int holder=latest.Panel.Navigator-1; // Crew slot at the chart now, or -1.
             if(!HasChart(self) || holder>=0 && latest.At(holder).Id!=Me)chartWanted=false;
             else if(k.nKey.wasPressedThisFrame){chartWanted=!chartWanted;menuNext=false;}
-            else if(chartWanted && k.escapeKey.wasPressedThisFrame){chartWanted=false;return true;}
+            else if(chartWanted && (k.escapeKey.wasPressedThisFrame || k.eKey.wasPressedThisFrame)){chartWanted=false;return true;}
             return false;
         }
         void HoldChart(bool held,Sailor self)

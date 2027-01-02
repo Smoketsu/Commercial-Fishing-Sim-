@@ -17,7 +17,7 @@ A night trip in Gull Inlet on Tin Minnow. One player works the lamps that gather
 | Look up sharply, then let the jigs sink. The squid grab on the fall | Jigger | Mouse |
 | Haul with one arm, then the other, at an even pace | Jigger | LMB and RMB in turn |
 | Duck or look away when the squid reach the surface. They squirt ink | Jigger | Ctrl |
-| Take twenty squid from a basket to the ice chest | Anyone | R, then E |
+| Take twenty squid from a basket to the ice chest | Anyone | E, or R where a line has E |
 
 - **The depth is a thing to say out loud.** Only the lamp hand sees how deep the squid are and on which side. A jigger sees only the length of their own line. Someone alone on the boat sees both.
 - **One lamp at a time.** Two switches within 4 seconds, or all of them at once, scare the school down for 10 seconds.

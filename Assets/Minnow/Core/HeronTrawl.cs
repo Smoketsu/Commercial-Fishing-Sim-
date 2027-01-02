@@ -138,8 +138,8 @@ namespace Minnow.Heron
             var h=w.Crew[seat];
             if(h.Box)return Job.None;
             if(alternate && !Holds(seat) && Nearest(h.Pos)>=0)return Job.Toss; // First, so that a fish beside a station is never out of reach.
-            if(Landed && !Open && Near(h.Pos,Knot,.6f))return Job.Untie;
-            if(Near(h.Pos,Rack,.8f) && (Holds(seat) || Held(-1)>=0))return Holds(seat)?Job.HangUp:Job.TakePusher;
+            if(!alternate && Landed && !Open && Near(h.Pos,Knot,.6f))return Job.Untie;
+            if(!alternate && Near(h.Pos,Rack,.8f) && (Holds(seat) || Held(-1)>=0))return Holds(seat)?Job.HangUp:Job.TakePusher;
             if(!alternate || Holds(seat))return Job.None;
             if(w.NetPhase==0 && !Landed && Near(h.Pos,new F(-.48f,1.45f),1.21f))return Next;
             return Job.None;
