@@ -80,7 +80,7 @@ namespace Minnow
             {
                 for(int n=0;n<=ticks && !gut.Hurt(0);n++)me.To(gut.Line(from+(to-from)*n/ticks)+new F(beside?.Invoke()??0,0),gut.Top);
             }
-            me.To(gut.Line(.5f),gut.Top,false);me.To(gut.Line(.5f),gut.Top);Check(gut.Seat<0,"the knife goes in at the ring only");
+            var off=gut.Line(0)+new F(0,.08f);me.To(off,gut.Top,false);me.To(off,gut.Top);Check(gut.Seat<0,"the knife goes in at the ring only");
             me.Off();Draw(0,.5f,15);
             Check(gut.Seat==0 && MathF.Abs(gut.Cut-.5f)<.05f && Seen(t).Plant.Trawl.Gut.Seat==0 && MathF.Abs(Seen(t).Plant.Trawl.Gut.Cut-gut.Cut)<.01f,"half done, on every screen: "+gut.Cut);
             Check(ShipGuide.Hint(Seen(t),0)=="Draw the knife along the line","words: "+ShipGuide.Hint(Seen(t),0));

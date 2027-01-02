@@ -69,7 +69,7 @@ Every number marked "trial" is an assumption, to be changed after people have pl
 | --- | --- | --- |
 | `Plate` | 0.92 m | Height of the board above the deck, measured on the boat's model |
 | `X`, `Z` | -2.1, 6.67 | Middle of the line, model metres |
-| `share`, `shortest`, `longest` | 0.45, 0.14 m, 0.32 m | The line's length against the fish's, and its limits. Trial |
+| `share`, `shortest`, `longest` | 0.45, 0.1 m, 0.32 m | The line's length against the fish's, and its limits. The shortest one still fits on the smallest herring and mackerel, 13 to 16 cm as drawn. Trial |
 | `bow` | 0.18 | How far the middle of the line bends towards the player, against its length. Above about 0.2 m of line a straight pull slips. Trial |
 | `start` | 0.07 m | How close to the ring the knife goes in. Trial |
 | `slip` | 0.035 m | How far beside the line it slips out. Trial |
@@ -123,7 +123,8 @@ In [BenchView.cs](../Assets/Minnow/Runtime/Heron/BenchView.cs), called from `Tra
 | `plate`, `belt`, `middle` | 0.95, 0.947 m, -1.84 | Height of the rollers and of the belt's edges, and the middle of the belt across the boat. Measured on the boat's model |
 | `gap` | 0.69 m | From the gutting board to the fish that wait on the belt, and to those that are done |
 | `longest` | 0.5 m | A longer fish is drawn this long in the box of ice, so that it fits |
-| `dots`, `chips` | 15, 14 | Marks along the line, and pieces of ice on one part |
+| `dots`, `chips` | 15, 14 | Most marks along the line, and pieces of ice on one part |
+| `l`, `marks`, `step` | | In `Gut`: the line's length, how many marks it gets, about one every 2 cm, and the metres between two. A mark is half as wide as that, so that a small fish shows between them, and the ring where the knife goes in is smaller on a short line |
 | `shape`, `meat`, `scoop`, `note` | | Put the model of a fish, a scallop's meat or a scoop of shrimp under a parent, and list a fish for the label over it. From `TrawlView` |
 | `fish`, `kinds`, `shrimp`, `junk`, `seen` | | Four fish for each bench and the kind they show, boxes of shrimp, the can and the crab, and what lay on the table in the last frame |
 | `line`, `lineLook`, `start` | | The line along the belly, and the ring where the knife goes in |

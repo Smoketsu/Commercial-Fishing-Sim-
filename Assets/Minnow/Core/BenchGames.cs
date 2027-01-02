@@ -91,7 +91,7 @@ namespace Minnow.Heron
     {
         public const float Plate=.92f;                 // Height of the cutting board above the deck, metres. Measured on the boat's model.
         public const float X=-2.1f,Z=6.67f;            // Middle of the line, model metres.
-        const float share=.45f,shortest=.14f,longest=.32f; // Length of the line against the fish's own, and its limits, metres. Trial.
+        const float share=.45f,shortest=.1f,longest=.32f; // Length of the line against the fish's own, and its limits, metres. Trial.
         const float bow=.18f;                          // How far its middle bends towards the player, against its length. Trial.
         const float start=.07f;                        // The knife goes in this close to where the cut begins, metres. Trial.
         const float slip=.035f;                        // It slips out this far beside the line, metres. Trial.
