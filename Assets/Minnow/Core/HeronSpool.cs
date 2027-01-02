@@ -48,7 +48,7 @@ namespace Minnow.Heron
                 if(net<0)return rope;
                 if(towed)return .5f+.055f*net-.05f*MathF.Exp(-net*6); // Every turn lies on the last one.
                 float layer=net/across,part=layer-MathF.Floor(layer); // It climbs onto the next layer at the cheek.
-                return .5f+.095f*(MathF.Floor(layer)+Math.Clamp((part-.92f)/.08f,0,1));
+                return .5f+.088f*(MathF.Floor(layer)+Math.Clamp((part-.92f)/.08f,0,1));
             }
             const float across=3.9f;             // Turns that the ring net takes from one cheek to the other.
             // Where the middle of the net lies along the axle, metres to starboard of the drum's middle.
@@ -96,7 +96,7 @@ namespace Minnow.Heron
             }
         }
 
-        public Coil Net;                         // The net that is fitted.
+        public Coil Net {get;private set;}       // The net that is fitted.
         public float Coiled {get;private set;}   // How far the drum has turned since it was bare, radians.
         public float Face {get;private set;}     // Where the net leaves the drum, as an angle from its top that grows forward.
         public float Turned=>Coiled+Face;        // Turn of the drum, radians. It grows while the top goes forward, which brings a net in.
@@ -113,6 +113,8 @@ namespace Minnow.Heron
             float way=Meet(to)-Face;
             Face+=dt<0?way:Math.Clamp(way*(1-MathF.Exp(-8*dt)),-4*dt,4*dt);
         }
+        /// <summary>Another net is fitted. All of it is on, and its end lies on top.</summary>
+        public void Fit(Coil net){Net=net;Coiled=net.Most;Face=0;}
         /// <summary>Puts so many metres on without turning End.</summary>
         public void Hold(float on)=>Coiled=Net.Angle(on);
         /// <summary>Turns the drum that much farther. The end of the net comes on at the top, and then goes round with it.</summary>

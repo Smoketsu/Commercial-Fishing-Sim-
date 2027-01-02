@@ -218,7 +218,7 @@ namespace Minnow.Heron
             var drum=parts["drum"];
             drum.localRotation=Quaternion.Euler(spin*Mathf.Rad2Deg,0,0);
             drum.localPosition=hub-drum.localRotation*hub;
-            if(wound)wound.gameObject.SetActive(trawl==null||w.Trawl==null); // Aboard, TrawlView draws the net on the drum, coil by coil.
+            if(wound)wound.gameObject.SetActive(w.Trawl==null); // Aboard, TrawlView draws the net on the drum, coil by coil.
             var net=parts["wing"];
             bool plain=w.NetPhase!=0&&w.Trawl==null; // Only the practice scene shows the ring as one stiff model. Aboard, TrawlView draws it.
             net.gameObject.SetActive(plain);

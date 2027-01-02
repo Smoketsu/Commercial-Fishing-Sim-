@@ -71,6 +71,7 @@ namespace Minnow.Heron
         float lead=run_;                         // Seconds of the shooting until the end of the net is at the sea.
         const float run_=1.4f;                   // Those seconds from the drum.
         static float Sheds(HeronTrawl t)=>t.On?2.6f:1.7f; // And from the deck with the empty bag.
+        float ajar;                              // How far the mouth of the trawl is open, half with too little speed, 1 with enough. Smoothed.
         float let=99;                            // Seconds since the crane let the end of a new net go at the sea.
         bool was,hung;                           // There was a bag in the last frame, and it hung over the deck.
 
@@ -83,10 +84,10 @@ namespace Minnow.Heron
             time+=dt;Wet+=dt;burst+=dt;
             float wound=Wind(gone);if(!shed)gone+=dt;wound=Wind(gone)-wound; // wound: how much farther the drum has wound the empty bag up now, radians.
             Anew=w.Tick<tick-100;tick=w.Tick;    // The count starts again with each trip. A guest's own may run two seconds ahead at most.
-            if(Anew){was=hung=ring=shed=false;gone=burst=Wet=99;Crane.Reset();}
+            if(Anew){burst=Wet=99;Crane.Reset();}
             var net=t.On?trawl:seine;
             bool fresh=Anew || Spool.Net!=net;   // Nothing of this net was seen before.
-            if(fresh){Spool.Net=net;known=false;}
+            if(fresh){Spool.Fit(net);was=hung=ring=shed=known=false;gone=let=99;lies=wound=0;} // An empty bag of the last net goes away with that net.
             if(wound>0 && was){Spool.Spin(wound);on=aim=Spool.On;miss=0;known=true;}
             bool hangs=t.Landed || t.Open,empty=hung && !hangs && t.Bag==0; // The bag hangs over the deck, and the last fish has just left it.
             if(empty)gone=0;
@@ -131,9 +132,9 @@ namespace Minnow.Heron
             for(int k=0;k<=8;k++){float u=k/4f-1;trawl.Corks.Add((trawl.Angle(trawl.Lead+Brail*(1-MathF.Abs(u))),u*.8f,.24f));}
             seine=new HeronSpool.Coil(false,0,Held+whole+Long);
             for(int i=0;i<floats;i++){float d=-whole+i*gap;seine.Corks.Add((seine.Angle(Held+whole-MathF.Abs(d)),d<0?-.8f:.8f,.2f));}
-            Spool.Net=seine;Spool.Hold(seine.Full);
+            Spool.Fit(seine);
         }
-        const float Held=8.5f;                   // Metres of the ring net without corks, between the drum and the sea while it is out.
+        const float Held=10.5f;                  // Metres of the ring net without corks, between the drum and the sea while it is out.
         const float Brail=1.5f;                  // The ends of the trawl's headline come aboard that many metres before its middle.
         const int floats=44;                     // Corks on the line of the ring net, and pieces of netting between them.
         const float whole=MathF.PI*Ring,gap=2*whole/floats; // Half the length of the ring net, and metres from one cork to the next.
@@ -354,7 +355,7 @@ namespace Minnow.Heron
                 float off_=(peak.X-start_.X)/MathF.Max(.1f,far),turns=line.Count==1?Ease((MathF.Abs(off_)-.4f)/.5f):0; // How far it runs off sideways, -1 to 1, and how far its rows should turn for that, 0 to 1. They only do where it folds back over the coils.
                 lies=was?lies+Math.Clamp(turns-lies,-2.5f*dt,2.5f*dt):turns;
                 bool folded=line.Count==1;
-                V sideways=V.UnitZ*MathF.Sign(off_); // The way its rows lie once they have turned.
+                V sideways=V.UnitZ*(off_<0?-1:1); // The way its rows lie once they have turned.
                 V Rows(float much)=>V.Normalize(V.Lerp(V.UnitX,sideways,Ease(much*lies)));
                 float flat_=wide;wide+=(.17f-wide)*lies; // flat_: half its width on the coils.
                 if(folded && lies>0)line[0]=(start_-V.Normalize(start_-hub-V.UnitX*(start_.X-hub.X))*(.07f*lies),wide,tall,Rows(1)); // Its end is tucked into the coils there.
@@ -486,7 +487,7 @@ namespace Minnow.Heron
             for(int n=0;n<line.Count;n++)
             {
                 var (at,wide,tall,flat)=line[n];
-                V along=V.Normalize(line[Math.Min(n+1,line.Count-1)].At-line[Math.Max(n-1,0)].At),one=Across(along,flat,ref wide,tall),up=V.Normalize(V.Cross(one,along))*(tall*.6f+.012f); // The ways along and across it, and out of it.
+                V along=Ahead(line,n),one=Across(along,flat,ref wide,tall),up=V.Normalize(V.Cross(one,along))*(tall*.6f+.012f); // The ways along and across it, and out of it.
                 V a=at-one*(wide*.8f)+up,b=at+one*(wide*.8f)+up;
                 if(n>0)
                 {
@@ -502,6 +503,11 @@ namespace Minnow.Heron
                 port=a;right=b;
             }
             return from;
+        }
+        // The way that line runs at its point n. Straight up if the points next to that lie in one place.
+        static V Ahead(List<(V At,float Wide,float Tall,V Flat)> line,int n)
+        {
+            V way=line[Math.Min(n+1,line.Count-1)].At-line[Math.Max(n-1,0)].At;return way.LengthSquared()<1e-10f?V.UnitY:V.Normalize(way);
         }
         // The way across a net that runs along some direction. flat: the way it is spread. Where it runs off sideways, its rows slide past each other instead of turning. So a bend makes it narrower, and its inner edge does not cross itself. w: half its width, which this makes smaller. h: half its thickness, the least that w can be.
         static V Across(V along,V flat,ref float w,float h)
@@ -520,7 +526,7 @@ namespace Minnow.Heron
             for(int n=0;n<line.Count;n++)
             {
                 var (at,w,h,flat)=line[n];
-                V along=V.Normalize(line[Math.Min(n+1,line.Count-1)].At-line[Math.Max(n-1,0)].At);
+                V along=Ahead(line,n);
                 V one=Across(along,flat,ref w,h),two=V.Normalize(V.Cross(along,one));
                 if(n>0)m+=(at-line[n-1].At).Length();
                 float Fold(float a)=>.8f+.13f*MathF.Sin(a*3+m*2.3f+MathF.Sin(m*1.9f))+.1f*MathF.Sin(a*5-m*3.1f)+.07f*MathF.Sin(m*7.3f+a);
@@ -551,13 +557,16 @@ namespace Minnow.Heron
             if(shed || catching && w.NetPhase==3 && left<=Rise)return; // Lift draws the rest.
             bool lifts=catching && w.NetPhase==3; // The crane takes the cod end over at the stern.
             float net=b+Tail+Brail,far=share<half?net*share/half:net+(HeronTrawl.Warp-Brail)*(share-half)/(1-half); // Metres from the drum to the cod end when the headline lies on the drum, and now. The winch hauls the thin ropes quicker than the net.
+            float gape=t.Shut?.5f:1;
+            ajar=known?ajar+(gape-ajar)*(1-MathF.Exp(-2*dt)):gape;
+            // With a bag the drum already stops, or only starts, at the length that Lift has there, and the crane draws the net aside in the meantime. Else the drum would turn back.
+            Reel(trawl.Full-(lifts || again?MathF.Max(far,Long+(Spool.End-Aboard(Rise,afloat)).Length()):far),roller,dt); // It turns as the winch pays out, not as the boat moves.
             if(lifts || again)far=MathF.Max(far,b+.4f); // A full cod end waits at the stern until the crane has it.
-            Reel(trawl.Full-far,roller,dt); // The drum turns as the winch pays out, not as the boat moves.
             far=MathF.Min(far,b+reach+Tail);     // The ropes are slack until the boat has drawn them out.
             if(far<=0)return;
             float aside=lifts?Ease(1-(left-Rise)/1.5f):again?Ease(1-(Since(w)-lead)/1.5f):0; // How far its end is drawn to where the crane takes the bag, 0 to 1.
             float open=Math.Clamp(reach/HeronTrawl.Warp,0,1)*MathF.Min(1,share*1.3f); // It opens as it goes out.
-            float spread=MathF.Max(t.Bag>0?.27f:.12f,open*(t.Shut?.5f:1))*t.Half/HeronTrawl.HalfMouth;
+            float spread=MathF.Max(t.Bag>0?.27f:.12f,open*ajar)*t.Half/HeronTrawl.HalfMouth;
             V across=V.Normalize(V.Cross(V.UnitY,-dir)),over=V.UnitX; // To starboard, out there and at the transom.
             float deep=t.Shrimping?t.Deep:0;
             // Middle of the net s metres from the drum. wet: the share of the way down to the depth it works at.
