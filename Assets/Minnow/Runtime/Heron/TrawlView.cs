@@ -207,7 +207,7 @@ namespace Minnow.Heron
             float open=ring?nets.Room/HeronShip.RingRadius:Mathf.Clamp01((deck.TransformPoint(0,0,0)-mouth).magnitude/HeronTrawl.Warp); // 1 with the net all the way out, 0 when it is in.
             var middle=root.TransformPoint(nets.Shoal.U());
             float room=NetBall.Fit(nets.Room,open); // Radius of the ball they swim in, metres. 0 at the end, when they are in the bag.
-            int n=water!=null && room>0 && (ring || towing)?t.Within.Count:0; // Fish to draw.
+            int n=water!=null && room>0 && (ring || towing) && pour.Packed==0?t.Within.Count:0; // Fish to draw. None once they are seen in the bag.
             float spread=ring?open:1.5f*open;                        // The trawl is twice as far from the crew as any other net.
             for(int i=0;i<caught.Length;i++)
             {

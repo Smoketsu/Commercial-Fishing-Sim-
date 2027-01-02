@@ -179,7 +179,7 @@ The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) a
 
 Each screen works out the picture by itself from what the packet already held, so these animations cost no traffic. The packet layout is 155 since the turn of a fish on deck takes one byte instead of two, which keeps the packet of a usual haul in one datagram.
 
-The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It has no Unity in it, so the checks can watch it (`only HeronNetLook`, `only HeronNetLengths` for every length on the way out and in, and `only HeronNetAgain` for a net that goes out again straight after a haul):
+The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It has no Unity in it, so the checks can watch it (`only HeronNetLook`, `only HeronNetLengths` for every length on the way out and in, `only HeronNetRise` for full nets that come out of a rough sea, and `only HeronNetAgain` for a net that goes out again straight after a haul):
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -198,6 +198,7 @@ The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It
 | `Held`, `Brail`, `floats`, `whole`, `gap` | 10.5, 1.5, 44 | Metres of the ring net without corks, metres by which the ends of the trawl's headline come aboard before its middle, corks on the ring net, half its length, and metres from cork to cork |
 | `Bag`, `Hook`, `Low`, `Tied`, `Gape` | | Whether the bag is in sight, its upper and lower end, that nobody has untied it, and how far its mouth is open, 0 to 1 |
 | `Afloat`, `trail`, `cod`, `lying` | | A bag with fish still floats at the end of the net, and the crane has not taken it. `Bag` is false then. `trail` is the line through its middle, which `Towed` and `Ringed` give to `Lift`, and `cod` the metres at the end of the trawl that `Lift` draws instead of `Towed`. `lying`: the crane has it, but its neck is not out of the water yet, so the fish still float |
+| `foot`, `head`, `under`, `lies_` | | Metres from the drum between which the trawl's netting hangs in the air, metres from the cod end's float up to the sea, and that somebody who has just come sees a bag that still floats |
 | `Drip(place,wide,afloat)`, `Drop(i,round)`, `Fall(at,age,full,floor)` | 30 | Water that runs out of a net on its way in. `place` gives the middle of the net from the sea (0) to where it is dry (1), `wide` is half its width. `Drop` tells how many seconds ago drop `i` fell and how often it has, and `Fall` draws it. The bag uses those two as well |
 | `Kind`, `Mates` | | What is in it, and how many fish are drawn beside each counted one |
 | `load`, `Fat`, `Deep` | | Smoothed weight of the bag, in mackerel. From it come half its thickness and how high the fish stand in it |
