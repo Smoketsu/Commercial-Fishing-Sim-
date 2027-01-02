@@ -175,6 +175,16 @@ Shader "Minnow/Sailing foam"
                     }
                 }
                 float edge=saturate(1-dot(i.uv.xy,i.uv.xy));
+                if(i.uv.w<-2.5)
+                {
+                    // A puff of spindrift, torn along the wind. The number tells the puffs apart.
+                    float2 q=i.uv.xy*float2(1.5,1.9)+round(i.uv.w)*float2(5.7,9.1);
+                    float torn=.62*Noise(q*1.7)+.38*Noise(q*5.3);
+                    // Fade out in front of anything solid instead of cutting a straight line into it.
+                    float gap=LinearEyeDepth(LoadCameraDepth((uint2)i.clip.xy),_ZBufferParams)-i.clip.w;
+                    float body=edge*edge*smoothstep(.22,.78,torn+.3*edge)*saturate(gap*1.4);
+                    return i.lightAndVisibility*float4(.87,.95,1,body*i.uv.z);
+                }
                 if(i.uv.w<-1.5)
                 {
                     float2 st=i.uv.xy*float2(6,3.4)-float2(0,_Time.y*5);

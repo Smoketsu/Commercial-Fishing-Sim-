@@ -128,7 +128,7 @@ namespace Minnow
             Cargo=side; return true;
         }
 
-        public const string Steering="WASD  Engine and steering     E  Leave"; // The prompt at the wheel of every boat.
+        public const string Steering="WASD  Engine and steering     Hold H  Horn     E  Leave"; // The prompt at the wheel of every boat.
         public const string Shifting="E  Move ballast"; // The prompt at the weight.
         public static string Prompt(Sailor s, Frame f, Ring line, int cargo, ulong pilot, bool hatch=false, bool ice=false)
         {
