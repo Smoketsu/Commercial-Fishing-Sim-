@@ -125,7 +125,7 @@ namespace Minnow.Editor
                 for(int i=0;i<n;i++)
                 {
                     int k=(i+1)%n;
-                    soil=j>2?Soil.Rock:Soil.Plain;      // The wet foot and the pale tide line stay painted.
+                    soil=j>1?Soil.Rock:Soil.Plain;      // The wet foot stays painted.
                     if(j>0)Quad(Shade(j==1?0x424e50:j==2?0xb7ad93:0x797871,R(.76f,1.18f)),prev[i],ring[i],ring[k],prev[k]);
                     if(j==4)Tri(0x83816e,ring[k],ring[i],p+P(lean,h*1.06f,0));
                 }

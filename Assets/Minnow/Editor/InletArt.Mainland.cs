@@ -83,7 +83,7 @@ namespace Minnow.Editor
                 if(tidal){c.X=BankLine.East(a.Z);d.X=BankLine.East(b.Z);}
                 soil=Sand(a.Z)>.5f?Soil.Sand:Soil.Rock;
                 Quad(Sand(a.Z)>.5f?0xa28462:0x696661,b,d,c,a);
-                soil=Soil.Plain;
+                if(soil==Soil.Rock)soil=Soil.Plain;    // The wet foot of the rocks stays painted. A beach runs on under the water.
                 V down=P(tidal?-5:0,Deep,0);           // To the bottom, and a little inland, so that the coast's corners fade out.
                 Quad(0x334242,d,d+down,c+down,c);
             }

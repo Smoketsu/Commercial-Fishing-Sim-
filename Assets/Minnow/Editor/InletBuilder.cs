@@ -245,7 +245,7 @@ namespace Minnow.Editor
                 m.SetColor("_BaseColor"+i,layer.Tint);
                 m.SetFloat("_NormalScale"+i,layer.Bump);
                 m.SetFloat("_SmoothnessRemapMin"+i,0);m.SetFloat("_SmoothnessRemapMax"+i,layer.Gloss);
-                m.SetFloat("_UVBase"+i,i==0?5:4);            // HDRP's mappings: 5 from three sides, for the cliffs, and 4 from above.
+                m.SetFloat("_UVBase"+i,layer.Surface=="Turf"?4:5); // HDRP's mappings: 5 from three sides, for cliffs and the steep edge of a beach, and 4 from above.
                 m.SetFloat("_TexWorldScale"+i,1/layer.Width);
             }
             m.SetTexture("_LayerMaskMap",BellSurfaceBake.Write("Inlet-Land","Grain",InletArt.Patches(1024)));

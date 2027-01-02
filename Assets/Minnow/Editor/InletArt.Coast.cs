@@ -28,7 +28,7 @@ namespace Minnow.Editor
                 {
                     int k=(i+1)%n;
                     int c=j==1?0x394849:j==2?0xcac4aa:j==3?0x716e63:id==3?0xb5a182:0x686c69;
-                    soil=j<3?Soil.Plain:id!=3?Soil.Rock:j<5?Soil.Sand:Soil.Heath; // The Kettle is a beach. The others are rock.
+                    soil=id!=3?j<2?Soil.Plain:Soil.Rock:j<5?Soil.Sand:Soil.Heath; // The Kettle is a beach. The others are rock with a wet foot, which stays painted.
                     if(j>0)
                     {
                         Tri(Shade(c,R(.68f,1.08f)),prev[i],ring[i],ring[k]);

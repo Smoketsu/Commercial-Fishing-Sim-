@@ -7,7 +7,7 @@ namespace Minnow.Editor
     // What Gull Inlet's land is made of, and how its textures blend. InletBuilder turns this into normals and vertex colors.
     public sealed partial class InletArt
     {
-        // One for each triangle. Plain triangles keep their single paint color: buildings, trees, and rock at and under the waterline.
+        // One for each triangle. Plain triangles keep their single paint color: buildings, trees, and the wet foot of the rocks.
         public enum Soil { Plain, Rock, Heath, Turf, Sand, Woods, Fell }
         Soil soil;                                      // What Tri writes down for the triangles it adds. Begin sets it back to Plain.
         // How much grass (X), sand (Y) and forest (Z) lies on each kind of ground, 0 to 1. Bare rock is what is left.
@@ -54,9 +54,10 @@ namespace Minnow.Editor
                     if(V.Dot(own,V.Normalize(faces[k]))>Crease)way+=faces[k];
                 }
                 normals[i]=V.Normalize(way);mix/=near.Count;
-                // Grass and sand slide off steep rock. Trees hold on a little longer.
-                float flat=Inlet.Ease(.42f,.72f,normals[i].Y),held=Inlet.Ease(.3f,.58f,normals[i].Y); // 0 on a cliff, 1 on a gentle slope.
-                shares[i]=P(mix.X*flat,mix.Y*flat,mix.Z*held);
+                // Grass and sand slide off steep rock. Trees hold on a little longer. The low edge of a beach is sand however steep it is drawn.
+                float flat=Inlet.Ease(.54f,.8f,normals[i].Y),held=Inlet.Ease(.3f,.58f,normals[i].Y); // 0 on a cliff, 1 on a gentle slope.
+                float edge=Inlet.Ease(1.5f,.9f,part.Points[i].Y);                                    // 0 above the edge of the water, 1 at it.
+                shares[i]=P(mix.X*flat,mix.Y*Max(flat,edge),mix.Z*held);
             }
             return (normals,shares);
         }
