@@ -119,7 +119,7 @@ namespace Minnow
             int n=r.ReadByte();Check(n>=1);
             for(int i=1;i<n;i++)t.signed.Add(contracts?ReadContract(r,strict):Contract.Classic(r.ReadInt32()));
             if(contracts && b.Stage!=TripStage.Pier){b.signed=ReadContract(r,strict);Check(b.signed.Target==b.Target);}
-            n=r.ReadByte();Check(n<=Enum.GetValues(typeof(Installation)).Length); // One order for each Installation.
+            n=r.ReadByte(); // Orders. ValidateTrade refuses the same gear twice.
             for(int i=0;i<n;i++)t.purchases.Add(new Purchase(contracts?r.ReadUInt16():r.ReadByte(),r.ReadByte(),r.ReadInt32(),
                 (Installation)r.ReadByte(),r.ReadInt32()));
             if(format==Format.Public)
@@ -214,7 +214,8 @@ namespace Minnow
             // The test menu may give or take away any gear at any time, so a test company's past days may use all of it.
             if(b.Testing)
             {
-                Check(t.purchases.Select(p=>p.Item).Distinct().Count()==t.purchases.Count);
+                var gear=t.purchases.Where(p=>!p.Reroll).Select(p=>p.Item).ToArray(); // Everything ordered, without the fees for new offers.
+                Check(gear.Distinct().Count()==gear.Length);
                 foreach(Installation item in Enum.GetValues(typeof(Installation)))owned.Add(item);
                 while(order<t.purchases.Count && t.purchases[order].AfterDay==0)Check(t.purchases[order++].Price==0);
             }
@@ -238,7 +239,8 @@ namespace Minnow
                 var contract=job<t.signed.Count?t.signed[job]:b.Contract; // The one this day belongs to.
                 Check(d.Other==0 || contract.Strict && !d.Late && d.Other>0 && d.Other<=d.Gross);
                 cash=d.Closing;credit+=d.Credit;
-                if(d.Day==contract.Days && !unpaid)
+                bool desk=d.Day==contract.Days && !unpaid; // The contract ended with this day, so the next offers were on the desk.
+                if(desk)
                 {
                     int target=contract.Target;
                     Check(ValidTarget(++job,target));
@@ -249,6 +251,12 @@ namespace Minnow
                 while(order<t.purchases.Count && t.purchases[order].AfterDay==past+i+1)
                 {
                     var x=t.purchases[order++];
+                    if(x.Reroll)
+                    {
+                        Check(desk && !(i==all.Length-1 && b.Finished && !b.Continue) && x.Price>0 && cash>=x.Price && x.Signer>=0 && x.Signer<b.Members.Count &&
+                            (b.Testing || x.Generation>serial && x.Generation<=b.Generation));
+                        cash-=x.Price;serial=x.Generation;continue; // Any price, so that changing it never closes a save.
+                    }
                     if(b.Testing)
                     {
                         Check(Enum.IsDefined(typeof(Installation),x.Item) && (x.Price==0 || x.Price==Commercial.Cost(x.Item)) && cash>=x.Price);

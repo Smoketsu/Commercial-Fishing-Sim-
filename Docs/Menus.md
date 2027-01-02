@@ -14,7 +14,7 @@ It opens in port. The bar at the top has the tabs, **Walk the quay (Esc)**, the 
 
 | Tab | What it shows |
 | --- | --- |
-| Trip | Each job is a postcard of its place on a wooden table. The picked one is large. The line under it names the fish, the sales needed and the days. Its stamp is the real chart without depth numbers, with the dock and a ring around the ground where that fish gathers. A dashed line joins them when the boat can go straight there. Red labels warn of weather, sharks and missing gear. Click a small card to pick it |
+| Trip | Each job is a postcard of its place on a wooden table. The picked one is large. The line under it names the fish, the sales needed and the days. Its stamp is the real chart without depth numbers, with the dock and a ring around the ground where that fish gathers. A dashed line joins them when the boat can go straight there. Red labels warn of weather, sharks and missing gear. Click a small card to pick it. The captain can [pay for new offers](Contracts.md#pay-for-new-offers) with the button under the large card, which shows the price |
 | Shop | A page with the [better gear for every boat](Upgrades.md), then one poster for each item, over the whole screen. The arrows at the sides turn the page. **<** on the first poster opens the page with better gear. The poster has the fish it brings in with their prices, and the price of the item. **Buy** asks once more before it spends money |
 | Crew | A card with a photo of each player, their wallet and their rank |
 | Training | Skills, boots, coat and reel, paid from your own wallet. Once you own one, its place sells the [better one](Upgrades.md) |

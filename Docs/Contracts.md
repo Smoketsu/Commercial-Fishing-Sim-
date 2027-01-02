@@ -39,6 +39,24 @@ A player who sails alone with the [hired deckhand](Deckhand.md) gets the same of
 
 The desk keeps the offers made when the last contract was cleared, so buying gear does not reshuffle them. An offer the company can no longer fish, for example after spending the money it needed, gives way to a new one. The new one then stays too, with its days, weather and quota, while the crew goes on shopping.
 
+### Pay for new offers
+
+The captain can press **New offers** under the large card to replace all three. It costs company money: $100 for the first time on a desk, then $100 more each time ($200, $300 and so on). The next contract starts at $100 again. It can't be undone.
+
+Jobs the crew has seen least often on this desk come first, so paying brings other jobs while there are any. The first one still needs no purchase, and the rules for regions, quotas, weather and threats are the same as for the free offers. A company that only owns the Northbound can only fish crab, so one of its three jobs may come straight back.
+
+| Name | Where | What it means |
+| --- | --- | --- |
+| `Reroll` | Commercial.cs | Number 255 in place of an item, so the fee is saved like an order of gear. It is not in the list of gear, and no shop shows it. `Purchase.Reroll` is true for such an order |
+| `RerollStep` | Commercial.cs | $100: the first price, and how much each further one adds. Change the price here. Older saves still open, because each one keeps what was paid |
+| `MostRerolls` | Commercial.cs | 240 in a whole career, because the save counts all orders in one byte. After that the button is gray |
+| `RerollPrice(day)` | Commercial.cs | The next price. `day`: days fished when the last contract was cleared |
+| `RerollCost`, `CanReroll` | Payday.cs | The price now, 0 when there is nothing to replace, and whether the button works |
+| `Reroll(actor, revision, generation, quoted)` | Commercial.cs | The host's check. `actor`: who asked, who must be the captain. `revision`, `generation`: the books they saw. `quoted`: the price they saw, in dollars |
+| `PortAction.Reroll` | Payday.cs | The order a guest sends when they are captain. `A` is the price, `Trip` the generation |
+| `seen` | Contracts.cs | Offers of this contract that were paid to be replaced. `past` is how many, and mixes up the shuffle. `Shown` counts how many of them were the same fish in the same region |
+| `desk` | PortCodec.Commercial.cs | While a save is checked: whether the offers were on the desk after that day. A fee is only allowed then |
+
 Some offers need gear the company does not own yet. The captain buys it first and signs then. The host refuses the signature until the gear is there.
 
 Between the days of a signed contract, the shop does not sell a boat that would leave the company without gear for it. For example, both big boats leave Tin Minnow's tuna rods ashore, so they wait until a tuna job is done. The shop then says "Finish this contract first".
@@ -51,6 +69,7 @@ A company keeps its gear, money, crew and training from one contract to the next
 - Older saves open, including finished companies, which can now go on. Nothing in the file changes until the crew acts.
 - An older build cannot open a company that is past contract one. Back up saves before trying an older build.
 - Every contract is saved whole, so changing the generator later never changes a signed one.
+- Paying for new offers is saved as an order with the number 255 and changes no mark. A build from before it opens every save in which nobody has paid, and refuses the others.
 - Saves past contract one have new marks since only the contract's fish counts, `CFYD` and `CFYZ`. Saves with the older marks open as before. Builds up to version 49 refuse the new ones, because they would count every sale.
 
 ## Add a region

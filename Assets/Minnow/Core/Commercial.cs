@@ -11,6 +11,7 @@ namespace Minnow
     {
         public readonly int AfterDay,Signer,Generation,Price;
         public readonly Installation Item;
+        public bool Reroll=>Item==Commercial.Reroll; // Paid for new offers on the desk, and is no gear.
         public Purchase(int after,int signer,int generation,Installation item,int price)
         {AfterDay=after;Signer=signer;Generation=generation;Item=item;Price=price;}
     }
@@ -26,6 +27,13 @@ namespace Minnow
         public int Period=>signed.Count+1;
         public int Archived=>signed.Sum(c=>c.Days); // Days in finished contracts. Guests get this without the receipts.
         public const int LastPeriod=255;            // The save has one byte for the contract number.
+        // What the books write as the item when the captain paid for new offers. Not in the list of gear, so no shop shows it and a build that doesn't know it refuses the save.
+        public const Installation Reroll=(Installation)255;
+        public const int RerollStep=100;            // Dollars the first new desk of a contract costs. Each further one costs this much more than the one before.
+        // shortcut: at most 240 new desks in a whole career, because the save counts all orders in one byte and the gear needs the rest. Widen the count when the save format next changes.
+        public const int MostRerolls=240;
+        /// <summary>Dollars for the next new desk. day: days fished when the last contract was cleared, as in Purchase.AfterDay.</summary>
+        public int RerollPrice(int day)=>RerollStep*(1+purchases.Count(p=>p.Reroll && p.AfterDay==day));
         public bool Owns(Installation item)=>purchases.Any(p=>p.Item==item);
         public int Capacity=>Owns(Installation.Heron)?CommercialHold.Racks:Owns(Installation.Northbound)?20:6; // Boxes. Live wells come on top.
         // The kit that catches a contract's fish, when the company owns it. Otherwise choice, the captain's last pick.
@@ -151,6 +159,15 @@ namespace Minnow
                 fits==null || !fits(item))return false;
             var next=PortCodec.Copy(b);
             next.Trade.purchases.Add(new Purchase(t.Archived+b.Days.Count,b.Captain,generation+1,item,quoted));
+            return Commit(next);
+        }
+        // The captain pays for three new offers while the next contract is unsigned. generation: the books they saw. quoted: the price they saw, dollars.
+        public bool Reroll(ulong actor,int revision,int generation,int quoted)
+        {
+            var b=Book;
+            if(!Captain(actor,revision) || generation!=b.Generation || !b.CanReroll || quoted!=b.RerollCost)return false;
+            var next=PortCodec.Copy(b);
+            next.Trade.purchases.Add(new Purchase(b.Trade.Archived+b.Days.Count,b.Captain,generation+1,Commercial.Reroll,quoted));
             return Commit(next);
         }
         // For test builds: writes a new save that has just cleared its first contract, so the shop is open.

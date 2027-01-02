@@ -274,6 +274,7 @@ namespace Minnow
                     if(order.Seat>=0 && order.Seat<Enum.GetValues(typeof(Installation)).Length)
                         company.PurchaseFit(sender,rev,order.Trip,(Installation)order.Seat,order.A,FitsTrial);
                     break;
+                case PortAction.Reroll:company.Reroll(sender,rev,order.Trip,order.A);break;
                 case PortAction.Rail:
                     if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain || OwnGear(company.Book) ||
                         (TwoBoats(company.Book)?order.Seat!=(int)RailKit.None && order.Seat!=(int)RailKit.Drum:
