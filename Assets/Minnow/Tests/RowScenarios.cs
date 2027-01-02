@@ -161,7 +161,12 @@ namespace Minnow
                     "visit"=>v.CallOnPearl(1,bank),_=>v.Accept(1,v.Dice.Number,Docked(),bank,luck)} && bank.Frozen,what+" frozen");
                 Check(v.Habits.SequenceEqual(calm) && v.Crew[0].Pos==place && v.ViceChange==change && !v.Dice.Rolled && bank.WalletOf(1)==100,what+" kept back");
                 Check(!bank.Retry(),"still broken");v.StepVices(Docked(),bank);Check(v.ViceChange==change,what+" still kept back");
-                broken=false;Check(bank.Retry(),"saved");v.StepVices(Docked(),bank);
+                broken=false;Check(bank.Retry(),"saved");
+                // The same order again in the same instant, before the next tick, is refused and costs nothing.
+                int paid=bank.WalletOf(1),other=bank.WalletOf(2);var dice=v.Dice;
+                Check(!(what switch{"game"=>v.Gamble(1,ViceAct.Slots,20,bank,luck),"pint"=>v.BuyPint(1,bank),"bilge"=>v.BuyBilge(1,bank),"round"=>v.BuyRound(1,2*LanternRow.Pint,bank),
+                    "visit"=>v.CallOnPearl(1,bank),_=>v.Accept(1,v.Dice.Number,Docked(),bank,luck)}) && bank.WalletOf(1)==paid && bank.WalletOf(2)==other && v.Dice.Equals(dice),what+" only once");
+                v.StepVices(Docked(),bank);
                 var mine=v.Habits[0];
                 Check(what switch{"game"=>mine.Stake==20 && mine.Won==20*LanternRow.Pays(mine.A,mine.B,mine.C) && mine.Busy==LanternRow.Spin-1 && mine.Cash==80+mine.Won,
                     "pint"=>mine.Beers==1 && mine.Cash==100-LanternRow.Pint,"bilge"=>mine.Beers==Vices.Limit,"round"=>mine.Beers==1 && v.Habits[1].Beers==1 && mine.Cash==100-2*LanternRow.Pint,

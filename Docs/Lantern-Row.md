@@ -30,14 +30,14 @@ The reels and the ball take three seconds. The host books the result at once, bu
 
 ## What the others see and hear
 
-Crew mates hear the machine, the ball and the door. Someone who is at Madam Pearl's is out of sight until they come out. When the captain departs, everyone is brought aboard from wherever they are. The host saves each order before anyone sees what it brought. If a save fails, play stops with **TRY AGAIN** on the host's desk, and the same result shows once when the save has gone through. A host who leaves instead goes back to the last save, without that order.
+Crew mates hear the machine, the ball and the door. Someone who is at Madam Pearl's is out of sight until they come out. When the captain departs, everyone is brought aboard from wherever they are. The host saves each order before anyone sees what it brought. If a save fails, play stops with **TRY AGAIN** on the host's desk, and the same result shows once when the save has gone through. A host who leaves instead goes back to what is on the disk. That is the last save, without the order, unless the disk took it and only failed to say so. Someone who drops out before the retry has paid all the same, but does not get the drink or see the result.
 
-Money that only moves between wallets does not raise the company's `Revision` (`purse` in `Payday.Commit`). So the desk does not blink for the others each time someone plays, and the captain can depart. A guest captain who buys gear or new offers in the same instant may have to press again, because those orders also check `Generation`. Dice on the quay work the same way.
+Money that only moves between wallets does not raise the company's `Revision` (`purse` in `Payday.Commit`). So the desk does not blink for the others each time someone plays, and the captain can depart. A guest captain who buys gear in the same instant may have to press again, because that order also checks `Generation`. Dice on the quay work the same way.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `purse` | `Payday.Commit` | Only wallets changed, so `Revision` stays |
-| `owed` | `Watch.Once` | What a payment brings, kept back while its save has not gone through |
+| `owed` | `Payday.Once` | What a payment brings, kept back while its save has not gone through. `Payday.Retry` does it |
 | `price` | `Watch.BuyRound` | Dollars for the round on the buyer's screen. The order is refused when the round now costs something else |
 | `roundPrice` | SeaTrial.Row.cs | The same, as last drawn. 0 when nobody can drink |
 | `limit` | `LanternRow.Floor` | Nothing higher counts as floor. Under the porch the pier goes on |
