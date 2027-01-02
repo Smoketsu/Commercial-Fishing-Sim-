@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
 namespace Minnow
@@ -184,6 +185,20 @@ namespace Minnow
                     Check(player.Now==Updater.Step.Ready && SameBuild(two,fresh),"a folder that cannot be deleted: "+player.Problem);
                     player.Dispose();
 
+                    // A script up to version 49 left a file of the player's in "old". It is saved before the old version goes, once the list of that version can be read.
+                    string rest=Path.Combine(game,Updater.Work,"rest"),before=Path.Combine(game,Updater.Work,"old","Minnow_Data");
+                    void Left(){WriteBuild(before,("level0",big),("mine",Noise(20,10)));File.WriteAllText(rest,"old");}
+                    Left();Updater.Stamp(before,1,open);
+                    web.Down="v1/";player=New();player.Look().Wait();web.Down="-";
+                    Check(File.Exists(rest) && File.Exists(Path.Combine(before,"mine")),"nothing goes unchecked");
+                    player=New();player.Look().Wait();
+                    string Spare(string name)=>Path.Combine(game,name,"Minnow_Data");
+                    Check(player.Now==Updater.Step.Found && !Directory.Exists(before) && !File.Exists(rest),"cleared after the check: "+player.Problem);
+                    Check(File.ReadAllBytes(Path.Combine(Spare("Your files"),"mine")).SequenceEqual(Noise(20,10)) && !File.Exists(Path.Combine(Spare("Your files"),"level0")),"the player's file is saved, the game's is not");
+                    Left();                                 // Nothing tells which version this was, so all of it is kept.
+                    player=New();player.Look().Wait();
+                    Check(!Directory.Exists(before) && File.Exists(Path.Combine(Spare("Your files 2"),"mine")) && File.Exists(Path.Combine(Spare("Your files 2"),"level0")),"an unknown version is kept whole");
+
                     // A file of the player's own copy was damaged, and another is gone.
                     using(var file=File.OpenWrite(Path.Combine(game,"Minnow_Data/level0"))){file.Position=2500000;file.WriteByte(1);file.WriteByte(2);}
                     player=New();player.Look().Wait();
@@ -249,6 +264,16 @@ namespace Minnow
             finally{try{Directory.Delete(root,true);}catch(Exception){}}
         }
 
+        // Puts a mark on a Windows folder that is neither a link nor one of OneDrive, or takes it off.
+        [DllImport("kernel32",CharSet=CharSet.Unicode,SetLastError=true)] static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string path,uint access,uint share,IntPtr security,uint how,uint flags,IntPtr template);
+        [DllImport("kernel32",SetLastError=true)] static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle file,uint order,byte[] give,int given,IntPtr take,int taken,out int got,IntPtr later);
+        static void Odd(string folder,bool on)
+        {
+            byte[] mark=BitConverter.GetBytes(0x10004D4Eu).Concat(new byte[]{(byte)(on?4:0),0,0,0}).Concat(new Guid("6f0c1f0e-3a52-4c1e-9d0b-4d696e6e6f77").ToByteArray()).Concat(new byte[on?4:0]).ToArray(); // Tag, length, owner and 4 bytes of data.
+            using(var file=CreateFileW(folder,0x40000000,7,IntPtr.Zero,3,0x02200000,IntPtr.Zero)) // Write, shared with all, an existing folder itself.
+                Check(!file.IsInvalid && DeviceIoControl(file,on?0x900A4u:0x900ACu,mark,mark.Length,IntPtr.Zero,0,out _,IntPtr.Zero),"marking a folder: "+Marshal.GetLastWin32Error());
+        }
+
         // The swap itself, with the real script and a small Windows program in place of the game. Needs the PowerShell of Windows.
         // It is also stopped before every single move, as a power cut would, and must then finish from there. And files vanish or change under it.
         static void UpdateSwap()
@@ -284,12 +309,13 @@ namespace Minnow
                     // cut: the move before which the power fails, or 0.
                     // lose: what goes wrong before the script starts or goes on, with | between: "level0" is changed, the old version's "gone" lies there again,
                     // something else lies in the place of the player's "mine", "late" is new,
+                    // "odd" marks the old version's data as something Windows PowerShell does not know, like a folder in OneDrive.
                     // "link" replaces the folder "old" with a link to another folder, others vanish. With "old" goes the last of the player's own files.
                     const string Fresh=Updater.Work+"/new/",Old=Updater.Work+"/old/",Mine="Minnow_Data/Mods/mine",Late="Minnow_Data/late",Level="Minnow_Data/level0",Gone="Minnow_Data/gone";
                     foreach(var (busy,cut,lose) in new[]{(false,0,""),(true,0,""),(false,0,Fresh+"Minnow.exe"),(false,0,Fresh+Level),(false,5,Fresh+"Minnow.exe"),(false,9,Level),
                             (false,6,Old+"Minnow.exe"),(false,6,Old+"Minnow.exe|"+Fresh+Level),(false,8,Old+"Minnow_Data|Minnow_Data/gone|"+Level),(false,9,"Minnow_Data/gone"),
                             (false,8,Mine),(false,8,Mine+"|"+Level),(false,6,Late),(false,10,Updater.Work+"/old"),(false,10,Level),(false,10,"link")}
-                        .Concat(Enumerable.Range(1,10).Select(i=>(false,i,""))).Concat(Enumerable.Range(7,5).Select(i=>(true,i,""))))
+                        .Concat(Path.DirectorySeparatorChar=='\\'?new[]{(false,9,"odd")}:new (bool,int,string)[0]).Concat(Enumerable.Range(1,10).Select(i=>(false,i,""))).Concat(Enumerable.Range(7,5).Select(i=>(true,i,""))))
                     {
                         string game=Path.Combine(root,$"game {busy} {cut} {lose.Length}"),work=Path.Combine(game,Updater.Work),name=$"busy {busy}, cut {cut}, lose {lose}: ";
                         string repair=Path.Combine(game,Updater.Repair),plan=Path.Combine(work,"plan");
@@ -298,7 +324,8 @@ namespace Minnow
                         void Lose()
                         {
                             foreach(string file in lose.Split(new[]{'|'},StringSplitOptions.RemoveEmptyEntries))
-                                if(file=="link")
+                                if(file=="odd")Odd(Path.Combine(work,"old","Minnow_Data"),true);
+                                else if(file=="link")
                                 {
                                     WriteBuild(game+" other",("x",Noise(15,10)));Directory.Delete(Path.Combine(work,"old"),true);
                                     using(var make=Path.DirectorySeparatorChar=='\\'?Start("cmd.exe",$"/c mklink /J \"{Path.Combine(work,"old")}\" \"{game} other\""):Start("ln",$"-s \"{game} other\" \"{Path.Combine(work,"old")}\""))make.WaitForExit();
@@ -371,6 +398,16 @@ namespace Minnow
                             Check(File.Exists(plan) && File.Exists(repair),name+"not forgotten");continue;
                         }
                         Check(!File.Exists(plan) && !File.Exists(repair),name+"finished");
+                        if(lose=="odd")                     // The script leaves that folder alone and the note for the game, which keeps all of it.
+                        {
+                            Check(File.ReadAllText(Path.Combine(work,"rest"))=="old" && Directory.Exists(Path.Combine(work,"old","Minnow_Data")),name+"left for the game");
+                            Thread.Sleep(1500);
+                            player=new Updater(web.Site,game,2,open,_=>{});player.Look().Wait();
+                            string kept=Path.Combine(game,"Your files 2","Minnow_Data");Odd(kept,false);
+                            Check(File.ReadAllBytes(Path.Combine(kept,"new")).SequenceEqual(own[3].bytes) && !Directory.Exists(Path.Combine(work,"old")),name+"kept whole");
+                            continue;
+                        }
+                        Check(!File.Exists(Path.Combine(work,"rest")),name+"nothing left to check");
                         bool back=busy && cut==0 || lose.Contains("/new/") || lose.Contains(Level) && cut<10; // Everything was put back. A swap that was cut short goes forward instead.
                         Is(back?one:two);
                         if(cut>0 && !back)continue;
