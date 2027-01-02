@@ -523,7 +523,7 @@ namespace Minnow.Longline
             last.Kit.Stow(box=>books.Transfer(1,books.Revision,last.W.Grounds.Tick,5,box),true);
             Check(last.Kit.Iced.Count==0 && books.Count==4,"the last box can be sold");
             int cents=0;foreach(var x in hold.Batches(b.W.Grounds.Tick))cents+=x.Cents;
-            Check(cents==5*4000+5500,"cod and halibut keep their own prices");
+            Check(cents==5*Prices.Of(MarketFish.Cod,Prices.Now)+Prices.Of(MarketFish.Halibut,Prices.Now),"cod and halibut keep their own prices: "+cents);
         }
 
         // A guest who knows only what the packets say, and acts only on the prompts the game shows.
