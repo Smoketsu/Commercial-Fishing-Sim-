@@ -157,10 +157,11 @@ namespace Minnow.Heron
             !Dredging && ScallopGround.Here?Job.FitDredge:Job.FitRing;
         // The net takes no more, because what lies in it and on deck is as much as there is room for.
         public bool Stuffed=>Bag+Loose.Count>=Heap;
-        // Slot of the loose fish nearest to p, or -1. p: feet in model metres.
-        public int Nearest(V p)
+        // Slot of the loose fish nearest to p, or -1. p: feet in model metres. less: metres less than the arm reaches.
+        // A guest knows a fish to the millimetre only, so a script that walks up to one comes closer than it has to.
+        public int Nearest(V p,float less=0)
         {
-            int best=-1;float near=throwReach*throwReach;
+            int best=-1;float near=(throwReach-less)*(throwReach-less);
             foreach(var f in Loose)
             {
                 float d=HeronDeck.Range(p,f.At.X,f.At.Y);
@@ -387,8 +388,9 @@ namespace Minnow.Heron
             if(Open)
             {
                 int since=w.Tick-opened;         // Ticks since somebody untied it.
-                // The bag bursts open and the rest pours after. A full net of 96 takes two and a half seconds, a school of 30 one.
-                for(int more=since<1?0:since<=gush?2:net.Count>40 || since%2==0?1:0;more>0 && net.Count>0;more--)
+                // The bag bursts open, the rest pours after, and the last ones trail out. A full net of 96 takes just over two seconds, a school of 30 one.
+                // Faster, and the packet of a usual haul no longer fits one datagram, see HeronTrawling.
+                for(int more=since<1?0:since<=gush?2:net.Count>8 || since%2==0?1:0;more>0 && net.Count>0;more--)
                 {
                     if(deck.Count==SpillBed.Capacity)Renew(); // Pole fish took the last places. Space leaves room for what is still in the net.
                     var next=net[0];next.Spilled=now; // The fish that falls out now.
@@ -478,6 +480,8 @@ namespace Minnow.Heron
             }
         }
 
+        /// <summary>Moves p, a place on deck in model metres, out of everything that stands there. For the fish that are only drawn.</summary>
+        internal static void Block(ref F p)=>Bed.Clear(ref p);
         // The deck the fish slide on: every fitting of HeronHull that stands on it, and the barred hatch.
         sealed class Bed : SpillBed
         {
@@ -516,8 +520,12 @@ namespace Minnow.Heron
             }
             protected override void Hold(ref F p)
             {
-                foreach(var wall in walls)Leave(ref p,wall);
                 if(Solid)Leave(ref p,bag);
+                Clear(ref p);
+            }
+            public static void Clear(ref F p)   // What is solid for every fish.
+            {
+                foreach(var wall in walls)Leave(ref p,wall);
                 p.X=Math.Clamp(p.X,-3.26f+Radius,3.26f-Radius);p.Y=Math.Clamp(p.Y,.11f+Radius,fore-Radius);
             }
         }
@@ -535,7 +543,7 @@ namespace Minnow.Heron
             {
                 w.Write((byte)f.Slot);w.Write((short)MathF.Round(f.At.X*1000));w.Write((short)MathF.Round(f.At.Y*1000));
                 int time=f.Fall>0?f.Fall:f.Out<DeckFish.Fresh?SpillBed.DropTicks+1+f.Out/4:0; // Five bits: a fall ends after 18 ticks, and the numbers above that are a fresh fish, in steps of 4 ticks.
-                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(time|Array.IndexOf(loose,f.Kind)<<5));
+                w.Write((sbyte)MathF.Round(f.Yaw*40));w.Write((byte)(time|Array.IndexOf(loose,f.Kind)<<5));
                 w.Write(f.Mark.Bits);
             }
             w.Write((byte)BenchKind);w.Write((byte)Bench.Count);
@@ -563,7 +571,7 @@ namespace Minnow.Heron
             }
             for(int n=r.ReadByte();n>0;n--)
             {
-                var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadInt16()*.0001f};
+                var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadSByte()*.025f}; // Yaw to 1.4 degrees, because every byte counts with 50 fish on deck.
                 int tail=r.ReadByte();f.Mark=new FishMark(r.ReadUInt16());
                 if(tail>>5>=loose.Length)throw new InvalidDataException();
                 int time=tail&31;         // See Write.

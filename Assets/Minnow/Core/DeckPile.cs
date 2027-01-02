@@ -6,7 +6,7 @@ using F=System.Numerics.Vector2;
 
 namespace Minnow.Heron
 {
-    // How the loose catch on the Blue Heron's deck looks: fish pour out of the net, tumble, land on each other, flap for a while and lie in a heap.
+    // How scallops, rubble and scoops of shrimp look on the Blue Heron's deck: they fall out of the net, tumble, bounce once and lie on each other. FishPour does the same for fish.
     // SpillBed knows where each one is on deck. This works out the rest for each screen, only for the picture, so nothing of it is in the packet.
     // Metres, seconds and radians. A fish model lies on its side with its nose toward +Z.
     public static class DeckPile
@@ -15,15 +15,13 @@ namespace Minnow.Heron
         const float high=.55f;              // Highest that anything lies over the deck.
         const float deep=.19f;              // Height of a fish from back to belly as a share of its length. Lying on its side, that is its width.
         const float ends=.32f;              // Where the two places are that it rests on, as shares of its length from its middle.
-        public const float Lively=14;       // How long a fish flaps after it has landed. Trial.
 
-        static bool Hard(StockKind kind)=>kind==ScallopGround.Kind || kind==Rubble.Kind || kind==ShrimpGround.Kind; // No fish: it neither flaps nor lies on one of two sides.
         /// <summary>Length of the model of this kind, metres.</summary>
         public static float Long(StockKind kind)=>kind==ScallopGround.Kind?.17f:kind==PoleRig.Skipjack || kind==(StockKind)(byte)MarketFish.Salmon?.6f:kind==StockKind.Pollock?.48f:kind==StockKind.Herring?.26f:.31f;
         /// <summary>Height of its middle over what it lies on, metres. Scallops and rubble stand on their own origin.</summary>
         public static float Thick(StockKind kind)=>kind==ScallopGround.Kind || kind==Rubble.Kind?0:kind==PoleRig.Skipjack?.06f:kind==(StockKind)(byte)MarketFish.Salmon?.045f:kind==StockKind.Pollock?.036f:kind==StockKind.Herring?.018f:.025f;
         static float Half(StockKind kind)=>kind==ScallopGround.Kind?.018f:kind==Rubble.Kind?.05f:Thick(kind); // Half the room it takes up in a heap, metres.
-        static float Wide(in DeckFish f)=>Hard(f.Kind)?.13f:Long(f.Kind)*Scale(f)*deep; // And its width there.
+        static float Wide(in DeckFish f)=>!FishPour.Soft(f.Kind)?.13f:Long(f.Kind)*Scale(f)*deep; // And its width there.
         static float Scale(in DeckFish f)=>f.Kind==ShrimpGround.Kind || f.Kind==Rubble.Kind?1:f.Mark.Scale;
 
         // How high each piece lies on those that were there before it. fish: the loose catch in the order in which it came. lie: for each of them the height of its
@@ -65,9 +63,8 @@ namespace Minnow.Heron
         /// </summary>
         public static void Pose(int n,StockKind kind,float age,(float Up,float Lean) lie,float from,out float up,out Q turn)
         {
-            bool hard=Hard(kind);
             float start=from+.25f*(Any(n,0)-.5f),drop=MathF.Sqrt(MathF.Max(.02f,2*(start-lie.Up)/G)); // Where it leaves the net, and the seconds until it lands.
-            float tilt=MathF.Atan2(lie.Lean,2*ends*Long(kind)),roll=hard?0:(Any(n,1)<.5f?0:MathF.PI)+(Any(n,2)-.5f)*MathF.Min(.9f,8*lie.Up); // Nose up, and the side it lies on. In a heap it also leans against others.
+            float tilt=MathF.Atan2(lie.Lean,2*ends*Long(kind)),roll=0; // Nose up, and about its own length.
             float side=Any(n,3)<.5f?-1:1;
             up=lie.Up;turn=Q.Identity;
             if(age<drop)
@@ -75,23 +72,10 @@ namespace Minnow.Heron
                 up=MathF.Max(lie.Up,start-G*age*age/2);
                 turn=Q.CreateFromYawPitchRoll(side*3*(drop-age),(8+9*Any(n,4))*(drop-age),side*(5+12*Any(n,5))*(drop-age)); // It tumbles, and is flat again when it lands.
             }
-            else if(age<drop+Lively)
+            else
             {
                 float since=age-drop,hop=.5f+.9f*Any(n,6),bounce=hop*since-G*since*since/2; // Its bounce: how fast it springs up, m/s, and how high it is.
                 if(bounce>0){up+=bounce;roll+=side*bounce*14;tilt+=(Any(n,7)-.5f)*bounce*12;}
-                else if(!hard)
-                {
-                    // It flaps in short bursts, less and less often and hard: it springs off its side, slaps its tail and lands again.
-                    float every=.7f+1.5f*Any(n,8),turnNo=MathF.Floor(since/every),t=since-turnNo*every-.15f,left=1-since/Lively; // turnNo: which burst. t: seconds into it. left: its strength, 1 to 0.
-                    int burst=n*31+(int)turnNo;
-                    const float slap=.3f;       // Length of one burst.
-                    if(t>0 && t<slap && Any(burst,9)<.35f+.6f*left)
-                    {
-                        float arc=MathF.Sin(MathF.PI*t/slap),strong=left*(.4f+.6f*Any(burst,10)); // 0 to 1 and back, and how hard this one is.
-                        up+=.11f*strong*arc;roll+=(Any(burst,11)<.5f?-1.1f:1.1f)*strong*arc;tilt+=.5f*strong*MathF.Sin(2*MathF.PI*t/slap);
-                        turn=Q.CreateFromAxisAngle(V.UnitY,.6f*strong*MathF.Sin(3*MathF.PI*t/slap));
-                    }
-                }
             }
             turn=turn*Q.CreateFromAxisAngle(V.UnitX,-tilt)*Q.CreateFromAxisAngle(V.UnitZ,roll);
         }

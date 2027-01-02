@@ -6,12 +6,22 @@ namespace Minnow.Heron
 {
     // Draws the Blue Heron's nets: the trawl or the dredge's wire astern, the ring net, the bag that comes aboard, loose fish, the barred hatch and the two pushers. Also the fish in the nets.
     // Only draws. HeronTrawl owns the rules. Every place is in model metres, Z from the transom, like the rest of HeronView.
-    // HeronNets works out where every strand of the nets and the bag is, and DeckPile how each fish falls, flaps and lies. This only shows it.
+    // HeronNets works out where every strand of the nets and the bag is, FishPour every fish in the bag and on deck, and DeckPile how everything else lies there. This only shows it.
     sealed class TrawlView
     {
         readonly Transform deck,root;       // The boat model, and the parent of everything here.
         readonly HeronNets nets=new HeronNets(); // The shape of the trawl, the shrimp net and the ring net.
-        readonly StrandMesh twine,ropes,drops; // Their netting, their ropes, and the water that runs out of the bag.
+        readonly FishPour pour=new FishPour(); // The fish in the bag, in the air and on deck.
+        readonly StrandMesh twine,ropes,drops; // Their netting, their ropes, and the water that runs out of the bag and splashes off the fish.
+        readonly ClothMesh folds,heart;     // Gathered netting, and the dark inside of the full bag.
+        readonly Material inside;           // Of that inside.
+        // One fish of the pour: the object that is moved, the part of it that holds the mesh, its filter and renderer, and the look it has now.
+        struct Limp{public Transform Root,Part;public MeshFilter Mesh;public MeshRenderer Skin;public Look Look;}
+        readonly List<Limp> limp=new List<Limp>(); // As many as were ever needed at once.
+        // A kind of fish: its materials, how its mesh stands in the model, and that mesh bent in Bends steps, made as they are needed. The middle one is straight.
+        sealed class Look{public Material[] Skins;public Mesh[] Bent=new Mesh[Bends];public Mesh Straight;public Vector3 At,Scale;public Quaternion Turn;public float Long;}
+        const int Bends=13;
+        readonly Dictionary<int,Look> looks=new Dictionary<int,Look>(); // By kind, and 256 more for the pollock of the other ocean.
         readonly List<Transform> corks=new List<Transform>(); // Their floats, made as they are needed.
         readonly Material orange;           // Of those floats.
         readonly Transform[] warps=new Transform[2],tools=new Transform[2]; // The dredge's wire, or the two ropes that lift it, and the pushers.
@@ -20,7 +30,6 @@ namespace Minnow.Heron
         readonly MarketFish[] caughtKind=new MarketFish[HeronTrawl.Shown]; // The kind each of those shows now. 0 before the first.
         readonly float[] fell=new float[Minnow.Spill.SpillBed.Capacity]; // When the fish in each slot came out of the cod end, seconds.
         readonly int[] wet=new int[Minnow.Spill.SpillBed.Capacity]; // Ticks that the fish in each slot still counted as fresh in the last frame, 0 for an empty slot.
-        readonly Transform bag,tie;         // The bag of each net, and the rope that ties it. Null in a scene without the model.
         readonly List<Transform> fish=new List<Transform>(); // One model for each slot of the deck, reused by the next bag.
         readonly List<int> kinds=new List<int>(); // What each of those models shows now: the kind of fish, and for rubble 256 times its look more. -1 before the first.
         readonly Transform[] bench=new Transform[HeronShip.PerBox]; // The fish of the next box, on the table or a bench.
@@ -67,21 +76,28 @@ namespace Minnow.Heron
                 add?.Invoke("DeckPusher",tool,Vector3.zero,0);
                 NetRigView.Part(tool,PrimitiveType.Cube,bands[n],new Vector3(0,.2f,HeronTrawl.Arm),new Vector3(2*Minnow.Spill.Blade.Half+.004f,.045f,.068f));
             }
-            // The bag, tied off at the lower end, and the strands of everything else.
-            bag=NetRigView.Group(root,"Cod end",Vector3.zero);
-            var net=add?.Invoke("CodEnd",bag,Vector3.zero,0);
-            if(net)tie=net.Find("Tie");
+            // The strands of the nets and of the bag.
             StrandMesh Strands(string name,Material look_,int most)=>new StrandMesh(NetRigView.Group(root,name,Vector3.zero),look_,name,most);
-            twine=Strands("Netting",Paint("Twine",new Color(.045f,.24f,.21f),0),800);ropes=Strands("Net ropes",rope,200);
+            twine=Strands("Netting",Paint("Twine",new Color(.045f,.24f,.21f),0),2400);ropes=Strands("Net ropes",rope,400);
             var clear=Paint("Running water",new Color(.75f,.85f,.88f),0);clear.SetFloat("_Smoothness",.9f);
-            drops=Strands("Dripping water",clear,40);
+            drops=Strands("Dripping water",clear,180);
+            var wet_=Paint("Wet netting",new Color(.022f,.11f,.095f),0);wet_.SetFloat("_Smoothness",.5f);
+            inside=Paint("Inside of the bag",dark,0);inside.SetFloat("_Smoothness",.15f);
+            folds=new ClothMesh(NetRigView.Group(root,"Gathered netting",Vector3.zero),wet_,"Gathered netting");
+            heart=new ClothMesh(NetRigView.Group(root,"Inside of the bag",Vector3.zero),inside,"Inside of the bag");
             if(rod!=null && sea!=null)water=new NettedFish(root,rod,paints,lit,HeronTrawl.Shown,sea);
             for(int n=0;n<2;n++)warps[n]=NetRigView.Part(root,PrimitiveType.Cylinder,rope,Vector3.zero,Vector3.one);
             telltale=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.36f);
             trip=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.9f);
             shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);mend=new MendView(root,Paint);
         }
-        public void Dispose(){twine.Dispose();ropes.Dispose();drops.Dispose();shrimp.Dispose();scallops.Dispose();mend.Dispose();foreach(var m in paints)Object.Destroy(m);} // The boat model destroys the rest.
+        static readonly Color dark=new Color(.03f,.04f,.045f),pink=new Color(.42f,.15f,.09f); // Behind fish, and a bag full of shrimp.
+        public void Dispose()
+        {
+            folds.Dispose();heart.Dispose();
+            foreach(var l in looks.Values)if(l!=null)foreach(var m in l.Bent)if(m!=l.Straight)Object.Destroy(m);
+            twine.Dispose();ropes.Dispose();drops.Dispose();shrimp.Dispose();scallops.Dispose();mend.Dispose();foreach(var m in paints)Object.Destroy(m);
+        } // The boat model destroys the rest.
         internal static void Stretch(Transform rod,Vector3 a,Vector3 b,float radius) // From a to b in the parent's metres.
         {
             rod.localPosition=(a+b)/2;rod.localRotation=Quaternion.FromToRotation(Y,b-a);
@@ -103,7 +119,7 @@ namespace Minnow.Heron
         {
             var t=w.Trawl;
             float near=1-Mathf.Exp(-16*Time.deltaTime); // Share of the way to a new place in this frame.
-            Net(w,t,sea);Catch(w,t);Bag(w,t);Cloth();Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);scallops.Show(w,me,near);scallops.Flags(t,sea);mend.Show(w);
+            Net(w,t,sea);pour.Step(w,nets,Time.deltaTime);Catch(w,t);Hoist(w,t);Cloth();Pour();Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);scallops.Show(w,me,near);scallops.Flags(t,sea);mend.Show(w);
             for(int n=0;n<2;n++)
             {
                 var p=t.Pushers[n];var tool=tools[n];
@@ -152,7 +168,12 @@ namespace Minnow.Heron
             {
                 mesh.Begin();foreach(var s in strands)mesh.Thread(s.A.U(),s.B.U(),s.Radius);mesh.Show();
             }
-            Draw(twine,nets.Twine);Draw(ropes,nets.Rope);Draw(drops,nets.Drops);
+            Draw(twine,nets.Twine);Draw(ropes,nets.Rope);
+            drops.Begin();
+            foreach(var s in nets.Drops)drops.Thread(s.A.U(),s.B.U(),s.Radius);
+            foreach(var (at,speed) in pour.Spray)drops.Thread(at.U(),(at-speed*.02f).U(),.006f);
+            drops.Show();
+            folds.Show(nets.Folds);heart.Show(nets.Heart);inside.SetColor("_BaseColor",nets.Kind==ShrimpGround.Kind?pink:dark);
             while(corks.Count<nets.Corks.Count)corks.Add(NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one));
             for(int i=0;i<corks.Count;i++)
             {
@@ -188,7 +209,8 @@ namespace Minnow.Heron
             water?.Rest(n);
             if(n==0 && nets.Bag && nets.Wet<3)water?.Splash(0,root.TransformPoint(nets.Broke.U()),nets.Wet,2.2f); // The bag breaks the surface.
         }
-        void Bag(HeronWatch w,HeronTrawl t)
+        // The ropes of the dredge on its way aboard.
+        void Hoist(HeronWatch w,HeronTrawl t)
         {
             if(scallops.Dredge(w,t) is Vector3 ring)
             {
@@ -196,14 +218,66 @@ namespace Minnow.Heron
                 for(int n=0;n<2;n++)
                     if(aloft){warps[n].gameObject.SetActive(true);Stretch(warps[n],hoists[n],ring,.018f);}
             }
-            bag.gameObject.SetActive(nets.Bag);
-            if(!nets.Bag)return;
-            // The model lies flat with its tied end toward +Z. Hanging, that end is below, and the fish make it round.
-            const float flat=.45f;               // Half its height as it lies, metres.
-            bag.localScale=new Vector3(.62f*nets.Girth,1.05f*nets.Girth,nets.Stretch);
-            bag.localRotation=nets.BagTurn.U()*Quaternion.Euler(90,0,0);
-            bag.localPosition=nets.BagAt.U()-bag.localRotation*Y*(flat*bag.localScale.y);
-            if(tie)tie.gameObject.SetActive(nets.Tied);
+        }
+        // Every fish that FishPour has: packed in the bag, falling, or in the heap.
+        void Pour()
+        {
+            for(int i=0;i<pour.Shown.Count || i<limp.Count;i++)
+            {
+                if(i>=pour.Shown.Count){limp[i].Root.gameObject.SetActive(false);continue;}
+                if(i==limp.Count)
+                {
+                    var made=NetRigView.Group(root,"Limp fish "+i,Vector3.zero);var part=NetRigView.Group(made,"Model",Vector3.zero);
+                    limp.Add(new Limp{Root=made,Part=part,Mesh=part.gameObject.AddComponent<MeshFilter>(),Skin=part.gameObject.AddComponent<MeshRenderer>()});
+                }
+                var f=pour.Shown[i];var one=limp[i];var look=LookOf(f.Kind);
+                one.Root.gameObject.SetActive(look!=null);
+                if(look==null)continue;
+                if(one.Look!=look)
+                {
+                    one.Look=look;one.Skin.sharedMaterials=look.Skins;limp[i]=one;
+                    one.Part.localPosition=look.At;one.Part.localRotation=look.Turn;one.Part.localScale=look.Scale;
+                }
+                int step=Mathf.Clamp(Mathf.RoundToInt(f.Bend/.2f*(Bends/2)),-(Bends/2),Bends/2)+Bends/2; // .2: as far as FishPour bends one.
+                one.Mesh.sharedMesh=look.Bent[step]?look.Bent[step]:look.Bent[step]=Bend(look,(step-Bends/2)*.2f/(Bends/2));
+                one.Root.localPosition=f.At.U();one.Root.localRotation=f.Turn.U();one.Root.localScale=Vector3.one*f.Mark.Scale;
+                if(i>=pour.Packed)Note(one.Root,f.Kind,f.Mark);
+            }
+        }
+        // The look of a kind, taken from its model. Null in a scene without it.
+        Look LookOf(StockKind kind)
+        {
+            int key=(byte)kind+(Region.Now.Rod==MarketFish.Pollock?256:0);
+            if(looks.TryGetValue(key,out var look))return look;
+            var model=NetRigView.Group(root,"Model of a limp fish",Vector3.zero);Shape(model,kind);
+            var parts=model.GetComponentsInChildren<MeshFilter>(true);
+            if(parts.Length>0)
+            {
+                // shortcut: of a model with a fine and a simple shape only the simple one, the last, is used, because there may be 220 fish. Add the fine one for those at arm's length when anybody misses it.
+                var from=parts[parts.Length-1];
+                float whole=model.lossyScale.x;  // Size of the boat model in the world. The fish's own is measured against it.
+                var turn=Quaternion.Inverse(model.rotation);
+                look=new Look{Straight=from.sharedMesh,Skins=from.GetComponent<MeshRenderer>().sharedMaterials,Long=Long(kind),
+                    At=model.InverseTransformPoint(from.transform.position),Turn=turn*from.transform.rotation,Scale=from.transform.lossyScale/whole};
+            }
+            Object.Destroy(model.gameObject);
+            return looks[key]=look;
+        }
+        // The mesh of a look, bent. A mesh that the game may not read stays straight, see AstraModels.
+        static Mesh Bend(Look look,float bend)
+        {
+            if(bend==0 || !look.Straight.isReadable)return look.Straight;
+            var mesh=Object.Instantiate(look.Straight);mesh.name=look.Straight.name+" bent";
+            var points=mesh.vertices;var facing=mesh.normals;
+            var way=Matrix4x4.TRS(look.At,look.Turn,look.Scale);var back=way.inverse; // From the mesh to the model with its nose toward +Z, and back.
+            for(int i=0;i<points.Length;i++)
+            {
+                var at=way.MultiplyPoint3x4(points[i]).N();var normal=(look.Turn*(facing.Length>0?facing[i]:Y)).N();
+                FishPour.Curl(ref at,ref normal,look.Long,bend);
+                points[i]=back.MultiplyPoint3x4(at.U());if(facing.Length>0)facing[i]=Quaternion.Inverse(look.Turn)*normal.U();
+            }
+            mesh.vertices=points;mesh.normals=facing;mesh.RecalculateBounds();mesh.UploadMeshData(true);
+            return mesh;
         }
         // Fills one with the model of a dead fish on its side, its middle at the origin and its nose toward +Z. Whatever was in it goes.
         // mark: tells what a piece of rubble is.
@@ -260,16 +334,17 @@ namespace Minnow.Heron
             for(int i=0;i<t.Loose.Count;i++)
             {
                 var f=t.Loose[i];
+                if(FishPour.Soft(f.Kind))continue; // See Pour.
                 while(fish.Count<=f.Slot)
                 {
                     var made=NetRigView.Group(root,"Loose fish "+fish.Count,Vector3.zero);
                     fish.Add(made);kinds.Add(-1);made.gameObject.SetActive(false);
                 }
                 var one=fish[f.Slot];
-                int looks=(byte)f.Kind+(f.Kind==Rubble.Kind?256*(int)Rubble.Look(f.Mark):0);
-                if(kinds[f.Slot]!=looks)
+                int look=(byte)f.Kind+(f.Kind==Rubble.Kind?256*(int)Rubble.Look(f.Mark):0);
+                if(kinds[f.Slot]!=look)
                 {
-                    kinds[f.Slot]=looks;Shape(one,f.Kind,f.Mark);
+                    kinds[f.Slot]=look;Shape(one,f.Kind,f.Mark);
                 }
                 float fall=f.Fall*HeronWatch.Dt; // Seconds since it went over the hatch.
                 float size=f.Kind==ShrimpGround.Kind?1:f.Mark.Scale; // A scoop of shrimp is always the same.
