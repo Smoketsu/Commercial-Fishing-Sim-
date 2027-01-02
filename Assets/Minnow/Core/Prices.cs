@@ -13,7 +13,7 @@ namespace Minnow
     {
         public const byte First=0;     // The list of every company from before the lists had numbers.
         public const byte Now=1;       // The list of every contract signed today, with the prices of real docks. Saved by number: to change a price that has been published, add a list and raise this.
-        internal static byte Opening=Now; // The list of contract one of a new company. Only tests change it.
+        internal static byte Opening=Now; // The list of a new contract. Only tests change it.
         public static byte At {get;private set;}=Now; // The list of the trip being sailed. Rod fish, labels and counts go by it.
         /// <summary>Sets At. Called wherever the region of a trip is set. list: of the contract.</summary>
         public static void Use(byte list)=>At=list;

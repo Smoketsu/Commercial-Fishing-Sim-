@@ -116,7 +116,7 @@ sealed partial class InteractionBench : ISea
                 }
             }
             foreach(var v in view)
-                Require(v.State.Hold.Count==1 && v.State.Hold.CurrentCents==2500 && v.State.Pending==0 &&
+                Require(v.State.Hold.Count==1 && v.State.Hold.CurrentCents==1600 && v.State.Pending==0 &&
                     v.State.Hold.FirstLanding==w.Fishing.Hold.FirstLanding && v.State.A.Owner==0 &&
                     v.State.A.Revision==w.Fishing.A.Revision && v.State.Hold.Revision==w.Fishing.Hold.Revision,
                     $"Relay {count}/{run} catch={pivot} final={w.Fishing.A.Phase} pos={w.Fishing.A.Point}");

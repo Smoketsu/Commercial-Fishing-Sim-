@@ -530,7 +530,7 @@ namespace Minnow
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
                 Assert.That(trial.Ledger.Last.Deposited,Is.EqualTo(6));
-                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(225)); // $150 for the full box, $75 for the half box.
+                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(168)); // $112 for the full box, $56 for the half box.
             }
             finally
             {
@@ -656,7 +656,7 @@ namespace Minnow
                 int clock=watch.Fishing.Hold.Clock; // Trip tick when they were caught and iced.
                 var plant=watch.Ship.Plant;
                 racks[1].Add(new FishLot{Id=1,School=1,Fish=15,Kind=StockKind.Herring,Air=clock,Ice=clock}); // 15 is fish 0 to 3.
-                int cents=0; // What the four bring while fresh. Each is paid by its size, and those are larger when the day's school starts far out: $134 to $136 in most trips.
+                int cents=0; // What the four lots bring while fresh. Each is paid by its size, and those are larger when the day's school starts far out, which makes it a little more than $112 in most trips.
                 for(int i=0;i<4;i++)cents+=FishMark.Pay(Prices.Of(MarketFish.Herring,Prices.Now),watch.Grounds.Groups[1].Size(i),0,3);
                 plant.Count[1]=1;plant.Shut[1]=true;plant.Gate[1]=0;
                 yield return new WaitForSecondsRealtime(.3f);
@@ -751,7 +751,7 @@ namespace Minnow
                 trial.PortRequest(1,Order(PortAction.Bell));
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
-                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(2000)); // Eighty crab at $25.
+                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(2080)); // 1,600 crab at $1.30.
 
                 // A game without her model refuses the company, as host and as guest.
                 byte[] report=PortCodec.Report(company.Book); // What the host would send a guest.

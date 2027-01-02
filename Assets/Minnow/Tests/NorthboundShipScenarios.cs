@@ -831,9 +831,9 @@ namespace Minnow
                 Check(PortCodec.ReadReport(PortCodec.Report(p.Book)).Freight.Length==3,"guests see box and baskets");
                 ReturnToBuyer(p);
                 Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f),"sale "+p.Error);
-                Check(p.Book.Last.Gross==150+2000+1000,"box, whole basket and half price basket, got "+p.Book.Last.Gross);
+                Check(p.Book.Last.Gross==112+2080+1040,"box, whole basket and half price basket, got "+p.Book.Last.Gross);
                 Check(p.Pay(1,p.Book.Revision,new[]{0}),"pay "+p.Error);Resume();
-                Check(p.Book.Last.Gross==3150 && p.Book.Last.Cargo.Length==3,"receipt reloads");
+                Check(p.Book.Last.Gross==3232 && p.Book.Last.Cargo.Length==3,"receipt reloads");
             }
             finally{Directory.Delete(folder,true);}
         }

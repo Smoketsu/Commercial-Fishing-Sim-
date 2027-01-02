@@ -113,6 +113,7 @@ namespace Minnow
 
         static void ReceiptMath()
         {
+            using var old=new OldPrices();
             var t=new Trip();t.Land();
             var tub=t.w.Fishing.Hold;
             Check(tub.NextGradeTicks>0,"Fresh grade");

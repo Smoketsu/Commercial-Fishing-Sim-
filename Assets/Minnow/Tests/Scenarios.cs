@@ -41,7 +41,7 @@ namespace Minnow
         sealed class Sea : ISea { public float Height(V p) => 0; }
         static readonly ISea sea=new Sea();
         /// <summary>Until it is disposed, new companies and rod fish use the first price list, with $25 for any rod fish. For tests of the books and the ice chest that were written in round dollars. They also keep that list working.</summary>
-        sealed class OldPrices:IDisposable
+        internal sealed class OldPrices:IDisposable
         {
             readonly byte at=Prices.At;  // The list to go back to.
             public OldPrices(){Prices.Opening=Prices.First;Prices.Use(Prices.First);}

@@ -873,7 +873,7 @@ namespace Minnow
                 var f=default(Fishery);
                 Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref f,LoadBoxes(1,MarketFish.Herring)),"land herring");
                 ReturnToBuyer(p);
-                Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f) && p.Book.Last.Gross==150 && p.Pay(1,p.Book.Revision,new[]{0,0}),"a box of herring sells for 150 dollars");
+                Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f) && p.Book.Last.Gross==112 && p.Pay(1,p.Book.Revision,new[]{0,0}),"a box of herring sells for 112 dollars");
                 Resume();
                 Check(p.Book.Last.Audit.Count==4 && p.Book.Trade.Owns(Installation.Net),"receipt reloads");
             }

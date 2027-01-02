@@ -1243,7 +1243,7 @@ namespace Minnow
                         p.HoldCount==12 && p.HoldGrams>12*NetHaul.HerringGrams*.7f-12 && p.HoldGrams<=12*NetHaul.MackerelGrams*1.3f,"three boxes of four in the company's hold");
                     Sell(t.W.Fishing);
                 });
-                Check(p.Book.Last.Gross==worth && worth>200 && p.Book.Last.Audit.Count==12,"sold once at the net fish price, got "+p.Book.Last.Gross);
+                Check(p.Book.Last.Gross==worth && worth>150 && p.Book.Last.Audit.Count==12,"sold once at the net fish price, got "+p.Book.Last.Gross);
                 Resume();
                 Check(p.Book.Last.Gross==worth && p.Book.Trade.Owns(Installation.Heron),"receipt reloads");
             }

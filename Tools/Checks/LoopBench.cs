@@ -11,6 +11,7 @@ static class LoopBench
     static void Need(bool ok,string what){if(!ok) throw new Exception(what);}
     public static void Run()
     {
+        using var list=new Scenarios.OldPrices(); // These books count in fish of $25.
         string dir=Path.Combine(Path.GetTempPath(),"minnow-"+Guid.NewGuid().ToString("N"));
         try
         {

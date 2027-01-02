@@ -41,7 +41,7 @@ namespace Minnow
             // Two full sets of 12 baskets at $28.
             new CatchPlan{Fish=MarketFish.Herring,Gear="Net",Day=670,Buy=Installation.Net},
             // Three or four hooks come up with fish, $60 each.
-            new CatchPlan{Fish=MarketFish.Cod,Gear="Longline kit",Day=220,Buy=Installation.LineKit},
+            new CatchPlan{Fish=MarketFish.Cod,Gear="Longline kit",Day=200,Buy=Installation.LineKit},
             // Two halibut of $175, less a little for the days that bring one.
             new CatchPlan{Fish=MarketFish.Halibut,Gear="Longline kit",Day=300,Buy=Installation.LineKit},
             // About two thirds of what seven hauls bring.
@@ -67,9 +67,9 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.Skipjack,Gear="Blue Heron poles",Day=4000,Buy=Installation.Heron,Heron=true},
             // One load of two beds, 64 bags at $48.
             new CatchPlan{Fish=MarketFish.Scallop,Gear="Blue Heron dredge",Day=2800,Buy=Installation.Heron,Heron=true},
-            // What a script brings of each fish on a middling day, see Docs/Gillnets.md. For pollock the rods help.
-            new CatchPlan{Fish=MarketFish.Cod,Gear="Gillnet",Day=650,Buy=Installation.Gillnet},
-            new CatchPlan{Fish=MarketFish.Pollock,Gear="Gillnet",Day=350,Buy=Installation.Gillnet},
+            // What a script brings of each fish on a middling day, see Docs/Gillnets.md. For pollock four rods stay in reach, and bring most of it. So they count as much as on the rods alone.
+            new CatchPlan{Fish=MarketFish.Cod,Gear="Gillnet",Day=500,Buy=Installation.Gillnet},
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Gillnet",Day=600,Buy=Installation.Gillnet},
         }; // Add new ones at the end. The shuffle of the offers goes by their place here.
     }
 
@@ -145,7 +145,7 @@ namespace Minnow
                 var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish && Meets(next.plan,t.Kind)).ToArray();
                 uint threat=Roll(slot,0,3)%(uint)(threats.Length+1); // Zero is a quiet contract.
                 offers.Add(new Contract(next.place.Id,next.plan.Fish,days,Target(period,seats,days,next.place,next.plan),
-                    next.place.Weather[Roll(slot,0,4)%(uint)next.place.Weather.Length],threat==0?ThreatKind.None:threats[threat-1].Kind));
+                    next.place.Weather[Roll(slot,0,4)%(uint)next.place.Weather.Length],threat==0?ThreatKind.None:threats[threat-1].Kind,list:Prices.Opening));
                 used.Add((next.place,next.plan));
             }
             return offers.ToArray();
@@ -183,7 +183,7 @@ namespace Minnow
                 // days always works: there are three lengths, and the other two jobs can only take two of them.
                 var own=PlanFor(now[0],period,cashNow,ownsNow);
                 var more=Enumerable.Range(Shortest,Longest-Shortest+1).Select(days=>
-                    new Contract(now[0].Region,now[0].Fish,days,Target(period,seats,days,Region.Of(now[0].Region),own),now[0].Weather,now[0].Threat));
+                    new Contract(now[0].Region,now[0].Fish,days,Target(period,seats,days,Region.Of(now[0].Region),own),now[0].Weather,now[0].Threat,list:Prices.Opening));
                 desk[i]=now.Concat(more).First(n=>Can(n,i>0) && !desk.Where((d,k)=>k!=i).Any(d=>Same(d,n)));
             }
         }
