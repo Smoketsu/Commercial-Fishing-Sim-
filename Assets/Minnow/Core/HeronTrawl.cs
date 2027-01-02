@@ -372,13 +372,13 @@ namespace Minnow.Heron
                 var f=old.At(i);
                 if(kept[i].Gone)continue;
                 if(f.State==Phase.Falling){if(kept[i].Kind!=Rubble.Kind)hopper.Add(kept[i]);}
-                else Spill(kept[i],f.Center,F.Zero,MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y),kept[i].Spilled!=0);
+                else Spill(kept[i],f.Center,F.Zero,MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y),false,f.Firm); // An old heap does not slide apart once more.
             }
         }
-        // heap: see SpillBed.TrySpill.
-        void Spill(Catch fish,F at,F speed,float yaw,bool heap=false)
+        // heap, firm: see SpillBed.TrySpill.
+        void Spill(Catch fish,F at,F speed,float yaw,bool heap=false,float firm=0)
         {
-            if(!bed.TrySpill(new Tag(bags,deck.Count,Origin.Trawl),at,speed,yaw,heap))throw new InvalidOperationException("No place for a fish on deck");
+            if(!bed.TrySpill(new Tag(bags,deck.Count,Origin.Trawl),at,speed,yaw,heap,firm))throw new InvalidOperationException("No place for a fish on deck");
             bed.Rock[deck.Count]=fish.Kind==Rubble.Kind;deck.Add(fish);
         }
         // One tick on deck. packed: called with each box that is ready for the sorting table. clock: trip tick.
@@ -569,6 +569,7 @@ namespace Minnow.Heron
                 if(seat<-1 || seat>13 || seat==6 || seat==7)throw new InvalidDataException();
                 t.Pushers[n]=new Pusher{Seat=down?seat-8:seat,Down=down,Yaw=r.ReadInt16()*.0001f};
             }
+            var taken=new bool[SpillBed.Capacity]; // Slots that this packet has named. Each holds one fish.
             for(int n=r.ReadByte();n>0;n--)
             {
                 var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadSByte()*.025f}; // Yaw to 1.4 degrees, because every byte counts with 50 fish on deck.
@@ -576,7 +577,8 @@ namespace Minnow.Heron
                 if(tail>>5>=loose.Length)throw new InvalidDataException();
                 int time=tail&31;         // See Write.
                 f.Fall=time<=SpillBed.DropTicks?time:0;f.Out=time>SpillBed.DropTicks?(time-SpillBed.DropTicks-1)*4:DeckFish.Fresh;f.Kind=loose[tail>>5];
-                if(f.Slot>=SpillBed.Capacity)throw new InvalidDataException();
+                if(f.Slot>=SpillBed.Capacity || taken[f.Slot])throw new InvalidDataException();
+                taken[f.Slot]=true;
                 t.Loose.Add(f);
             }
             t.BenchKind=(MarketFish)r.ReadByte();
