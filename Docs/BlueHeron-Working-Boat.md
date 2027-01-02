@@ -49,6 +49,8 @@ She carries a second net on the same drum. It takes more fish at once and more w
 | Throw a fish by hand that a blade cannot reach | Beside the fish | R, with free hands |
 | Put the pusher back | Anywhere, or at the bulwark | G, or E |
 
+Between two hauls a third person can [mend the net](Net-Mending.md) at the tub beside the drum. The next haul then brings more.
+
 The winch has a third net, for [shrimp](Shrimp.md), and a dredge for [scallops](Scallops.md). In Noio Bay the Blue Heron fishes [with poles](Poles.md) for skipjack, and her ring net brings live bait into a tank.
 
 The ropes and doors ahead of an open trawl drive fish sideways into its path. So a tow that passes up to about 20 m beside a school still meets it, and the engine does not send the school down. In simulated tows of 1.5 m/s in Gull Inlet, with the engine running, a pass 10 m beside a school's middle caught 16 fish on average and one straight over it 12. Before this it was 7 either way.
@@ -116,8 +118,10 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 | --- | --- | --- |
 | `ShootSeconds`, `HaulSeconds` | 8, 14 | Winch time out and in. Trial |
 | `Warp` | 30 | Metres from the stern to the mouth of the net. Trial |
-| `HalfMouth` | 6 | Half the width of the mouth, metres. Trial |
-| `Reach` | 16 | Deepest fish it catches, metres. The ring net stops at 4. Trial |
+| `HalfMouth` | 6 | Half the width of the mouth of a torn net, metres. Trial |
+| `Half` | 6 to 9.6 | The same with the tears that are [mended](Net-Mending.md), 1.2 m more for each. The dredge keeps its own |
+| `Mend` | | The `NetBench` where the crew mends it |
+| `Reach` | 16 | Deepest fish it catches, metres. The ring net stops at 4, or up to 13 when it is mended. Trial |
 | `MinPace` | .6 | Below this speed in metres a second the mouth hangs shut. Trial |
 | `throwTicks`, `throwReach` | 75, .9 | Ticks for one hand-thrown fish, and how close it must be in metres. Trial |
 | `HatchHalf`, `HatchAft`, `HatchFore` | .62, 3.3, 4.9 | Edges of the barred hatch, model metres |
@@ -161,7 +165,7 @@ The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 | --- | --- | --- |
 | `MaxBoxes`, `PerBox` | 12, 4 | Crates aboard, fish per crate |
 | `NetHaul.MackerelGrams`, `HerringGrams`, `PollockGrams` | 380, 135, 1,100 | Typical weight of one fish in grams, on both boats. `NetHaul.Weigh` varies it by up to 30 percent |
-| `RingRadius`, `RingDepth` | 6, 4 | Size of the net ring, metres |
+| `RingRadius`, `RingDepth` | 6, 4 | Size of the net ring, metres. Each [mended](Net-Mending.md) tear lets it reach 3 m deeper |
 | `RingCentre` | 10 m to port, 7 m aft | Middle of the ring beside the boat |
 | `SounderRange` | 150 | How far away a school is shown, metres |
 | `SpillKnots` | 4.5 | Hauling faster than this loses the catch |
@@ -169,7 +173,7 @@ The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 | `overloadTicks` | 50 | Ticks above the limit before the breaker trips. 50 ticks is one second |
 | `FishLot` | | The fish in one crate: `Id`, `School`, `Fish` (one bit each), `Kind`, `Air` (tick caught), `Ice` (tick iced, −1 before) |
 | `InRing`, `Aboard`, `Booked` | | Fish in the ring that a haul would bring, crates aboard, and crates latched and counted |
-| `Bait(kind)`, `Room(kind)` | 12 | Whether a kind goes into the bait tank, and the most fish of a kind that one haul can take now |
+| `Bait(kind)`, `Room(kind)` | 12 to 24 | Whether a kind goes into the bait tank, and the most fish of a kind that one haul can take now |
 | `Tripped`, `Escaped` | | The breaker opened by itself, and the last haul lost its fish |
 
 Code and network:
@@ -182,7 +186,7 @@ Code and network:
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
 | `HeronPracticeProtocol` = 636 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 630, commercial builds 631 and test companies 634 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
-| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. The fish in the net add up to 36 more while it is out. With a deck full of rock and scallops up to 870. It carries `layout` = 150, raised for the [dredge](Scallops.md). Sent reliably on every change and otherwise 12 times a second |
+| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. The fish in the net add up to 36 more while it is out. With a deck full of rock and scallops up to 870. It carries `layout` = 151, raised for [net mending](Net-Mending.md), which adds 7 bytes. Sent reliably on every change and otherwise 12 times a second |
 | `ShipPacket.Predict` | Core/HeronShip.cs | Runs a guest's deck on by one tick until the next packet, for at most half a second. It holds `NetTime` at .1 s or more, because only the host ends a haul. Otherwise a guest would see four boxes of plain fish on the table before the real catch arrives |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |
 | `Permits` | Core/Commercial.cs | Which gear may sell a species. Owning the Heron now counts as a net |

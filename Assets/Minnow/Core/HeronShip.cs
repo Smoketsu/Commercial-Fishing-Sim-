@@ -26,6 +26,8 @@ namespace Minnow
         public const int PerBox=4;                    // Fish in one box, as on Tin Minnow.
         public const float RingRadius=6;              // Radius of the floating net ring, metres. Matches the model.
         public const float RingDepth=4;               // Depth the netting reaches, metres.
+        const int more=PerBox;                        // Fish that each closed tear adds to the most that one haul of the ring net brings. Trial.
+        const float deeper=3;                         // And metres that it then reaches deeper. Trial.
         public static readonly V RingCentre=new V(-10,0,2-HeronHull.Mid); // Middle of the ring beside the boat, deck metres.
         public const float SounderRange=150;          // The net sounder shows schools closer than this, metres.
         const float shrimpRange=5000;                 // Shrimp and scallops stay put, so their grounds are charted and always shown, metres.
@@ -45,8 +47,8 @@ namespace Minnow
         readonly FishLot[] held=new FishLot[6],loose=new FishLot[96]; // By crew slot, and by crate on the hold floor.
         readonly List<FishLot>[] racks=new List<FishLot>[12];
         readonly ulong[] seats=new ulong[6];          // Player id mirrored into each hand, 0 when empty.
-        long claim;                                   // Population claim of the haul under way, 0 when none.
-        FishLot haul;                                 // School and fish of that claim.
+        readonly List<long> claims=new List<long>();  // Population claims of the haul under way, each of at most 12 fish.
+        FishLot haul;                                 // School and fish of those claims.
         int lastLot,booked,overload;                  // booked: boxes already in the company's books.
         // Boxes worth of fish anywhere aboard, finished or not.
         public int Aboard=>Stowed+Trawl.BoxCount();
@@ -71,7 +73,7 @@ namespace Minnow
                 V feet=s.Local?s.Pos:hull.Local(s.World(hull));
                 if(!s.Local && feet.Y>-.9f)feet.Y=0; // A jump ends on this spot.
                 astern|=s.Id!=0 && s.Mode!=Mode.Ghost && HeronHull.CodEnd.Contains(feet,Deck.Radius,1.78f);
-                if(seats[i]!=s.Id){Trawl.PutBack(i);Plant.Poles?.PutBack(i);Trawl.Table.Leave(i);Trawl.Shuck.Leave(i);Plant.Crew[i]=new Hand();seats[i]=s.Id;}
+                if(seats[i]!=s.Id){Trawl.PutBack(i);Plant.Poles?.PutBack(i);Trawl.Table.Leave(i);Trawl.Shuck.Leave(i);Trawl.Mend.Leave(i);Plant.Crew[i]=new Hand();seats[i]=s.Id;}
                 var h=Plant.Crew[i];
                 h.Active=s.Id!=0 && s.Mode==Mode.Deck;h.Engaged=s.Patch!=0 || !CrewRules.Available(s,tote,ring);
                 h.Pos=s.Pos+V.UnitZ*HeronHull.Mid;
@@ -80,8 +82,8 @@ namespace Minnow
             }
         }
         bool Bait(StockKind kind)=>kind==PoleRig.Nehu && Plant.Poles!=null; // Live bait goes into the tank and takes no box.
-        // Most fish of this kind that one haul of the ring net can take now. Population hands out at most 12 at once.
-        int Room(StockKind kind)=>Math.Min(12,Bait(kind)?PoleRig.Tank-Plant.Poles.Bait:(MaxBoxes-Aboard)*PerBox);
+        // Most fish of this kind that one haul of the ring net can take now: 12, and more when it is mended.
+        int Room(StockKind kind)=>Math.Min(12+more*Trawl.Mend.Closed,Bait(kind)?PoleRig.Tank-Plant.Poles.Bait:(MaxBoxes-Aboard)*PerBox);
         // The fish of the best school inside the ring. ring: middle of the ring in the world.
         FishLot Look(Population grounds,V ring)
         {
@@ -104,7 +106,7 @@ namespace Minnow
                 {
                     if((school.Free&(1u<<n))==0)continue;
                     var fish=school.Sample(n,grounds.Tick);
-                    if(fish.Depth<=RingDepth && Inlet.Range(fish.Point,ring)<=RingRadius)inside|=1u<<n;
+                    if(fish.Depth<=RingDepth+deeper*Trawl.Mend.Closed && Inlet.Range(fish.Point,ring)<=RingRadius)inside|=1u<<n;
                 }
                 if(Count(inside)>Count(best.Fish))best=new FishLot{School=i,Fish=inside,Kind=school.Species};
             }
@@ -132,9 +134,14 @@ namespace Minnow
                 if(Plant.NetPhase==2 && Plant.Context(i,alt)==Chore.Net && Plant.NetTime<=0 && Plant.Power)
                 {
                     haul=Look(grounds,hull.World(RingCentre));
-                    long op=grounds.NextRodOperation();
-                    haul.Fish=haul.Fish==0?0:grounds.Reserve(op,haul.School,grounds.Tick,haul.Fish,Room(haul.Kind));
-                    claim=haul.Fish==0?0:op;
+                    uint seen=haul.Fish;haul.Fish=0; // seen: the fish inside the ring, one bit each.
+                    for(int room=Room(haul.Kind);seen!=0 && room>0;room=Room(haul.Kind)-Count(haul.Fish)) // Population hands out at most 12 at once.
+                    {
+                        long op=grounds.NextRodOperation();
+                        uint some=grounds.Reserve(op,haul.School,grounds.Tick,seen,room);
+                        if(some==0)break;
+                        claims.Add(op);haul.Fish|=some;seen&=~some;
+                    }
                     Plant.Haul=Bait(haul.Kind)?0:(Count(haul.Fish)+PerBox-1)/PerBox;
                     if(Plant.Use(i,click,expected,alt))return true;
                     Release(grounds);return false;
@@ -163,14 +170,14 @@ namespace Minnow
         }
         void Release(Population grounds)
         {
-            if(claim!=0)grounds?.Close(claim,false);
-            claim=0;haul=default;Plant.Haul=0;
+            foreach(long op in claims)grounds?.Close(op,false);
+            claims.Clear();haul=default;Plant.Haul=0;
         }
         // The boat is picked up and thrown: a net in the water goes with its catch, and so does every crate that isn't behind a closed gate or in somebody's arms.
         // shortcut: a new net is on the drum at once and costs nothing, charge for it when the kraken comes in contracts
         internal void Shaken(Population grounds)
         {
-            if(Plant.NetPhase!=0){Release(grounds);if(Trawl.On)Trawl.Lose(grounds);Plant.NetPhase=0;Plant.NetTime=0;}
+            if(Plant.NetPhase!=0){Release(grounds);if(Trawl.On)Trawl.Lose(grounds);Trawl.Mend.Tear();Plant.NetPhase=0;Plant.NetTime=0;}
             Array.Clear(Plant.Loose,0,96);Array.Clear(loose,0,96);
             for(int b=0;b<12;b++)
                 while(!Plant.Shut[b] && Plant.Count[b]>Plant.Strapped[b]){Plant.Count[b]--;racks[b].RemoveAt(racks[b].Count-1);}
@@ -207,7 +214,7 @@ namespace Minnow
             Span<bool> was=stackalloc bool[96];
             for(int k=0;k<96;k++)was[k]=Plant.Loose[k].On;
             bool hauling=Plant.NetPhase==3;
-            if(hauling && claim!=0 && MathF.Abs(Plant.Knots)>SpillKnots){Release(grounds);Escaped=true;}
+            if(hauling && claims.Count>0 && MathF.Abs(Plant.Knots)>SpillKnots){Release(grounds);Escaped=true;}
             Trawl.Blocked=hauling && Trawl.On && astern && Plant.NetTime<=.1f;
             if(Trawl.Blocked)Plant.NetTime=.1f; // The winch waits until they stand clear.
             if(!PoleRig.Here)Plant.Poles=null;else Plant.Poles??=new PoleRig();
@@ -222,11 +229,12 @@ namespace Minnow
             if(hauling && Plant.NetPhase==0)
             {
                 if(Trawl.On)Trawl.Land(grounds,clock);else Land(grounds,clock);
+                Trawl.Mend.Tear();
             }
             Plant.Poles?.Step(Plant,grounds,hull,PoleRoom,
                 (school,index,at,speed,yaw)=>Trawl.Swing(school,index,at,speed,yaw,clock));
             Trawl.Step(Plant,lot=>{lot.Id=++lastLot;raw.Add(lot);Plant.Raw++;Plant.Made++;Plant.Revision++;},clock);
-            for(int n=0;n<32 && Plant.NetPhase==3;n++) // The ring net's catch. A claim is at most as many as are shown.
+            for(int n=0;n<32 && Plant.NetPhase==3 && Trawl.Within.Count<HeronTrawl.Shown;n++) // The ring net's catch.
                 if((haul.Fish&(1u<<n))!=0)Trawl.Within.Add(((MarketFish)(byte)haul.Kind,new FishMark(Trawl.Size(haul.School,n),100)));
             var table=Trawl.Table;
             if(table.Clean){table.Clear();sorted.Add(Take(raw));Plant.Raw--;Plant.Sorted++;Plant.Revision++;}
@@ -273,15 +281,16 @@ namespace Minnow
         }
         void Land(Population grounds,int clock)
         {
-            if(claim!=0)grounds.Close(claim,true);
-            if(haul.Kind==PoleRig.Nehu){Plant.Poles?.Fill(Count(haul.Fish));claim=0;haul=default;return;}
+            foreach(long op in claims)grounds.Close(op,true);
+            claims.Clear();
+            if(haul.Kind==PoleRig.Nehu){Plant.Poles?.Fill(Count(haul.Fish));haul=default;return;}
             for(uint left=haul.Fish;left!=0;)
             {
                 var lot=haul;lot.Id=++lastLot;lot.Fish=0;lot.Air=clock;lot.Ice=-1;
                 for(int n=0;n<PerBox && left!=0;n++){lot.Fish|=left&unchecked(0u-left);left&=left-1;}
                 raw.Add(lot);
             }
-            claim=0;haul=default;
+            haul=default;
         }
         // Books every new box behind a fully closed rack gate. commit: puts the fish in the company's hold and
         // says whether it accepted them. Null in practice, where boxes are only counted.
@@ -316,7 +325,7 @@ namespace Minnow
     // of about 450 bytes, up to 900 with a full bag of fish on deck. Every packet is complete, so a lost one needs no repair.
     public sealed class ShipPacket
     {
-        const byte layout=150;                        // Raise when the fields below or in HeronTrawl.Write change.
+        const byte layout=151;                        // Raise when the fields below or in HeronTrawl.Write change.
         public HeronWatch Plant {get;private set;}    // Null until the first packet.
         public int Epoch {get;private set;}=-1;       // Trial the packet belongs to, the same number as Snapshot.Epoch.
         public int InRing,Aboard,Booked,SchoolRange,SchoolBearing; // Same meaning as in HeronShip.
@@ -414,13 +423,16 @@ namespace Minnow
                     "Hold LMB  Grab a crab or fish, flick it over the side";
             if(t.Holds(seat))return job==Chore.HangUp?"E  Hang up pusher":(t.Loose.Exists(f=>f.Kind==Rubble.Kind)?"Hold LMB  Push rock out of the port to starboard     G  Put down":"Hold LMB  Walk to push fish     G  Put down");
             if(job==Chore.TakePusher)return "E  Take deck pusher";
+            if(job==Chore.None && t.Mend.Busy && NetBench.At(w,seat))
+                return t.Mend.Hurt(seat)?"You skipped a knot   The twine is tangled":Array.Exists(new[]{0,1,2},n=>t.Mend.Holder(n)==seat)?"Draw it to the next knot   Skip none":
+                    $"Hold LMB on a needle  Mend the net   /   {NetBench.Tears-t.Mend.Closed} torn";
             if(job==Chore.None && other==Chore.None && !h.Box)return w.Fault==1 && h.Lower?"Chute jammed. Lock the feed on deck":null;
             if(job==Chore.Net && w.NetTime<=0 && w.Power && Math.Abs(w.Knots)<=3)
             {
                 string gear=t.Dredging?"dredge":t.Shrimping?"shrimp net":t.On?"trawl":"net",swap=other==Chore.FitRing?"     R  Fit ring net":
                     other==Chore.FitTrawl?"     R  Fit trawl":other==Chore.FitShrimp?"     R  Fit shrimp net":other==Chore.FitDredge?"     R  Fit scallop dredge":"";
                 return w.NetPhase==0?t.Landed?t.Dredging?"Empty the dredge first":"Empty the cod end first":
-                    p.Full?$"Hold full   /   {HeronShip.MaxBoxes} boxes aboard":"E  Shoot "+gear+swap:
+                    p.Full?$"Hold full   /   {HeronShip.MaxBoxes} boxes aboard":(t.Mend.Wanted?"Somebody is mending the net!   ":"")+"E  Shoot "+gear+swap:
                     $"E  Haul {gear}   /   "+(t.Dredging?some:$"{p.InRing} {(t.Shrimping?"scoops":"fish")} in the {(t.On?"net":"ring")}");
             }
             if(job==Chore.Power && !w.Power)return p.Tripped?"E  Reset breaker":"E  Restore power";
@@ -450,11 +462,12 @@ namespace Minnow
             if(t.Stuffed && !p.Full)return (w.NetPhase==0?"On the drum":some)+clear;
             if(t.Shrimping && w.NetPhase==2 && !p.Full)
                 return (t.Snagged?"Snagged   Speed up":t.Shut?"Mouth shut   Tow faster":(t.Above<.5f?"On the bottom":$"{t.Above:F0} m off the bottom")+(t.Above>HeronTrawl.Band?"   Too fast":""))+"   "+some;
-            if(t.On)return w.NetPhase==0?"On the drum":p.Full?some+"   Enough for the hold":
+            if(t.On)return w.NetPhase==0?Drum(t):p.Full?some+"   Enough for the hold":
                 (t.Shut?"Mouth shut   Tow faster":"Towing")+"   "+some;
             if(w.NetPhase==2)return $"Set   {p.InRing} fish in the ring";
-            return p.Escaped?"Too fast   Catch lost":"On the drum";
+            return p.Escaped?"Too fast   Catch lost":Drum(t);
         }
+        static string Drum(HeronTrawl t)=>"On the drum"+(t.Mend.Closed>0?$"   {t.Mend.Closed} of {NetBench.Tears} mended":"");
         // What lies loose on deck, each kind by its own name whatever gear is on the winch now. Null for a clear deck.
         public static string Pile(HeronTrawl t)
         {
@@ -502,7 +515,9 @@ namespace Minnow
             if(s.Hands==HandPose.Gnome || s.Mode!=Mode.Deck || s.Partner!=0 || s.Patch!=0 && job!=Chore.Ladder && job!=Chore.Escape && job!=Chore.Power ||
                 !crate && !CrewRules.Available(s,Box.Owner,Line.User))return false;
             Ship.Mirror(Crew,null,hull,Box.Owner,Line.User);
+            bool shoot=job==Chore.Net && Ship.Plant.NetPhase==0;
             if(!Ship.Use(i,click,job,alt,Grounds,hull,Fishing.Hold.Clock))return false;
+            if(shoot)Snatch(Ship.Trawl.Mend.Snatch(Ship.Plant,i),hull);
             var h=Ship.Plant.Crew[i];
             if(job==Chore.Ladder || job==Chore.Escape)
             {
@@ -511,6 +526,19 @@ namespace Minnow
             }
             s.Hands=h.Box?HandPose.Crate:Ship.Holds(i)?HandPose.Pusher:HandPose.Idle;
             return true;
+        }
+        // The net runs out with somebody's hands still in it. over: who, a bit for each crew slot. It pulls them up over the tub and out over the port rail.
+        void Snatch(int over,Frame hull)
+        {
+            for(int i=0;i<6;i++)
+            {
+                if((over>>i&1)==0)continue;
+                ref var s=ref Crew[i];
+                // Above the tub and the rail, and clear of the drum and the canopy's post.
+                s.Pos=hull.World(new V(s.Pos.X,1.15f,Math.Clamp(s.Pos.Z,2.7f-HeronHull.Mid,3.85f-HeronHull.Mid)));
+                s.Velocity=hull.At(s.Pos)+hull.Direction(new V(-6.5f,3.2f,0)); // Trial.
+                s.Mode=Mode.Air;s.Duck=s.Braced=s.Thrown=0;s.Revision++;
+            }
         }
         void StepShip(Command[] inputs,Frame hull)
         {

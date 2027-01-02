@@ -198,6 +198,8 @@ namespace Minnow
                 if(pole)HoldRod(i,pole.rotation,pole.TransformPoint(Minnow.Heron.PoleView.Grip(-1)),pole.TransformPoint(Minnow.Heron.PoleView.Grip(1)),-1); // Neither hand is on a crank.
                 var h=w.Crew[i];
                 if(h.Active && h.Box)Press(i,heron.Deck.TransformPoint(Minnow.Heron.HeronView.Crate(h,h.Yaw)),heron.Deck.rotation*Quaternion.Euler(0,h.Yaw,0),new Vector3(.245f,.09f,-.06f));
+                var needle=heron.Needle(w,i); // The left glove round the handle of the needle that somebody mends with. Their own hidden body never clears its hands.
+                if(needle && sailors[i].gameObject.activeInHierarchy)Hold(i,needle.TransformPoint(0,0,-.12f),needle.rotation*new Vector3(.5f,-.85f,0),needle.forward);
             }
         }
         // This player's own gloves on the crate, pusher or crab basket that ShowHeron or ShowNorthbound just drew. eye: camera.

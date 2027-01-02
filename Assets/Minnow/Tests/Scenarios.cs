@@ -32,7 +32,7 @@ namespace Minnow
             IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,SoundingChart,SoundingRegion,SoundingScenery,NoioChart,NoioRegion,NoioJobs,PoleGrounds,PoleBait,PoleFrenzy,PoleSwing,PoleLastBox,PoleTrip,PoleWire,SoloPoles,SoloPolesFull,SoloHandwheel,SoloUnstuck,CareerNoio,NoioGround,
             BoatIceDeck,BoatIceDavit,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,
-            NorthboundWalk,NorthboundChute,NorthboundOverboard,NorthboundTote,NorthboundCrab,NorthboundPrompts,NorthboundSorting,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,BaitBenchWork,BaitInPot,BaitDeckhand,BaitOverboard,HullDents,HullStrikes,
+            NorthboundWalk,NorthboundChute,NorthboundOverboard,NorthboundTote,NorthboundCrab,NorthboundPrompts,NorthboundSorting,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,BaitBenchWork,BaitInPot,BaitDeckhand,BaitOverboard,MendTears,MendHaul,MendOverboard,MendWaits,HullDents,HullStrikes,
             KrakenPlaces,KrakenLetsGo,KrakenSuckers,KrakenThrow,KrakenAlone,KrakenButton,KrakenAloft,KrakenGrounded,KrakenLines,KrakenSquall,KrakenNewcomers,KrakenLandings,KrakenCrates,KrakenGrooves,KrakenWords,
             TutorialWords,TutorialRods,TutorialNet,TutorialSquid,TutorialRing,TutorialTrawl,TutorialDrawnPath,TutorialShrimp,TutorialPoles,TutorialTowByLand,TutorialCrab,TutorialTuna,TutorialIce,TutorialRepairs,
             LandmarkRoute,WetBoundary,PassageClock,NoFalseMark,SceneryParity,OverBow,

@@ -165,6 +165,7 @@ namespace Minnow
             if(ship.Full){Doing="The hold is full";return;}
             if(p.Poles?.Bait>0 && p.Poles.School>0){Doing="Take a pole and fish";return;}
             if(p.Poles?.Bait==PoleRig.Tank){Doing="The bait tank is full";return;}
+            if(t.Mend.Wanted){Doing="Waiting for the net to be mended";return;} // It never sends anybody over the side.
             bool shrimp=Target==MarketFish.Shrimp && !t.Shrimping && ShrimpGround.Here;
             if(shrimp || Target==MarketFish.Scallop && !t.Dredging && ScallopGround.Here){Doing=shrimp?"Fitting the shrimp net":"Fitting the dredge";Do(ref cmd,at,t.Next,true);return;}
             bool there=t.On?ship.SchoolRange>0 && ship.SchoolRange<80:ship.InRing>=Enough; // Fish are where the net can take them.
