@@ -236,18 +236,18 @@ These are the names and values you are most likely to meet:
 
 | Name | Where | Meaning |
 | --- | --- | --- |
-| `Protocol` = 642 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. Joined playtest builds use 200 and up, with a new block of eleven for each build given to friends. |
-| `NetPracticeProtocol` = 644 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
-| `LinePracticeProtocol` = 645 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
-| `NetFishingProtocol` = 647 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
-| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 643 and uses separate saves. |
-| `TestProtocol` = 646 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
-| `HeronPracticeProtocol` = 648 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
-| `IcePracticeProtocol` = 650 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
-| `NorthboundPracticeProtocol` = 649 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
-| `SquidPracticeProtocol` = 651 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for squid jigging practice. |
-| `TunaPracticeProtocol` = 652 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for tuna practice. |
-| `GillPracticeProtocol` = 653 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for gillnet practice. |
+| `Protocol` = 654 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | Network version of the company game and ordinary practice. Host and guests must match. Raise it when the layout of network data changes. Joined playtest builds use 200 and up, with a new block of eleven for each build given to friends. |
+| `NetPracticeProtocol` = 656 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net practice. |
+| `LinePracticeProtocol` = 657 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Tin Minnow longline practice. |
+| `NetFishingProtocol` = 659 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for net fishing practice. |
+| `MINNOW_COMMERCIAL` | Unity scripting define, off by default | Turns on the [commercial ledger trial](Docs/Operations/README.md). It changes `Protocol` to 655 and uses separate saves. |
+| `TestProtocol` = 658 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same as `Protocol`, for test companies. |
+| `HeronPracticeProtocol` = 660 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Blue Heron practice in the main game. |
+| `IcePracticeProtocol` = 662 | [SeaTrial.Ice.cs](Assets/Minnow/Runtime/SeaTrial.Ice.cs) | The same, for Ice Strait practice. |
+| `NorthboundPracticeProtocol` = 661 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for Northbound practice in the main game. |
+| `SquidPracticeProtocol` = 663 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for squid jigging practice. |
+| `TunaPracticeProtocol` = 664 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for tuna practice. |
+| `GillPracticeProtocol` = 665 | [SeaTrial.cs](Assets/Minnow/Runtime/SeaTrial.cs) | The same, for gillnet practice. |
 | `MINNOW_NO_TEST_MENU` | Unity scripting define, off by default | Leaves the [test menu](Docs/Test-Menu.md) out of a build. |
 | `-Project` | `Tools/Install.ps1` | Path of the Unity project to install into. |
 | `-trial` | All-trials `Minnow.exe` | Opens a trial instead of the main menu, by number or title, such as `-trial 3`. |
