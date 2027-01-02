@@ -41,6 +41,7 @@ E does almost everything. Nate asked for this after the playtest of 1 January 20
 - At the wheel E always leaves it, so nothing moves there. Hold a course with P.
 - The screen says in every frame which key E stands in for, or that it stands in for none. So when the prompt changes to a real E, such as `E  Catch Mate now`, the next press is that E.
 - At the open ice chest E does the one job on the box that the prompt shows, and R closes the lid only if the prompt shows that. If a crewmate was faster, the press does nothing and the next prompt says what is left.
+- In the buyer's berth that job, or a loose fish, stands first and the buyer's words beside it: `E  Add ice to this batch     Hold H  Sell $225, end day`. While H is held only the sale shows.
 - What a press of E means is settled when it goes down and stays so until it is released.
 - With a crewmate right in front of you E grabs them, so a rod or a loose fish stays on R for that moment.
 
@@ -62,6 +63,9 @@ On the Blue Heron R used to do E's job at every station, so it also climbed the 
 | `BoxWork`, `LidKey`, `LidWords` | SeaTrial.Fishing.cs | Whether the box at the open chest can be worked on, and the prompt's end and words for closing the lid |
 | `boxJobs` | SeaTrial.Fishing.cs | The three jobs on the box, in the order of `Pack`, each with the prompt's words |
 | `boxOffer`, `lidOffer` | SeaTrial.Fishing.cs | Which of those jobs the prompt shows now, -1 for none, and whether it shows R for the lid |
+| `boxRevision` | SeaTrial.Fishing.cs | The version of the box that the prompt was about. After any change to the box the press does nothing |
+| `CatchWork`, `first` | SeaTrial.Fishing.cs | The part of a prompt about the catch that stays in sight beside the buyer's words |
+| `catchWork` | SeaTrial.DeckHud.cs | That part for this frame, or null |
 | `work`, `use`, `drop` in `FishInput` | SeaTrial.Fishing.cs | The job on the box that E was pressed for, R or E standing in for it, and G |
 | `alternate` in `Context` | HeronWatch.cs, HeronTrawl.cs, PoleRig.cs | R instead of E on the Blue Heron |
 

@@ -105,6 +105,7 @@ namespace Minnow
                 return;
             }
             var station=Deck.Nearby(self.Pos,self.Mode,latest.Cargo);
+            if(station==Fixture.Ice && BoxWork(self,latest.Fishing.Hold) && CrewRules.Available(self,latest.Box.Owner,latest.Line.User))return; // R shuts the lid on a box that free hands can still work on.
             if (latest.Box.CanTake(self,latest.Cargo,latest.Line) && station==Fixture.None)
                 AskTote(ToteAction.Take);
             else if (station==Fixture.Ballast && GillNow is GillState gear && GillGuide.Holds(self,gear,latest.Cargo)) return; // See GillHint.
