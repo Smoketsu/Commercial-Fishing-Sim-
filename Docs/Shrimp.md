@@ -24,7 +24,7 @@ A third net on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch. It is towed 
 - **Several people** can pick at the same table. A ring shows where each hand is, red while it hurts.
 - **Shrimp keeps as long as fish**: four minutes from landing until it loses a fifth, eight until half. Ice stops that.
 
-Shrimp is counted in scoops. Four scoops fill a box, and a scoop sells for $37.50, the same as a herring until prices are balanced. No other price changed.
+Shrimp is counted in scoops. Four scoops fill a box, and a scoop of 1,000 shrimp sells for [$50](Prices.md).
 
 ## Where the ideas come from
 
@@ -87,7 +87,7 @@ The rest:
 | `layout` = 155 | HeronShip.cs | Version of the deck packet |
 | `Population.WithShrimp` | Grounds.cs | Stocks the grounds, on trips of the Blue Heron only |
 | `Hand.Engaged` | HeronWatch.cs | The player is busy with a crewmate, a patch, the tote or the life ring, so their hand stays off the table |
-| `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,200 a day is an estimate |
+| `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,800 a day, one landing |
 | `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 678 to 689. Everybody needs the same build |
 
 What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpView.cs), called from `TrawlView`:

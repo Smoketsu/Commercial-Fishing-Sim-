@@ -30,7 +30,7 @@ A day trip in Gull Inlet on Tin Minnow. The crew baits the water, hooks one gian
 - **Get it aboard first.** A tuna still on the line or beside the boat is lost when you sell or the day ends. A warning comes up at the dock and in the last five minutes, and the sell prompt says so.
 - **Alone,** one person does it all: the rod waits in its holder while you steer or fetch the harpoon.
 
-A tuna of 240 kg sells for $600, a day's work, and others by their weight, from about $370 to $820. In practice: **Practice → TUNA**. It starts on a ground.
+A tuna of 240 kg sells for [$2,600](Prices.md), and others by their weight, from about $1,600 to $3,550. In practice: **Practice → TUNA**. It starts on a ground.
 
 ## Where the ideas come from
 
@@ -57,7 +57,7 @@ A script that reads only what a guest is sent fishes 14 minutes on one ground, f
 | 2 | 1.2 | 648 | 4.7 min |
 | 4 | 1.2 | 720 | 4.6 min |
 
-The contracts count on $600 a day (`CatchPlan.Day`).
+The contracts count on $2,400 a day (`CatchPlan.Day`).
 
 ## Names and values
 

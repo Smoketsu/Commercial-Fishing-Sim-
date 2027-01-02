@@ -39,28 +39,21 @@ Nate asked for more schools all over the map, farther away, so that a long trip 
 What a long trip gives:
 - **Larger fish.** They grow with the distance up to 1,600 m, before up to 1,000. See [where the big ones are](Fish-Size.md#where-the-big-ones-are).
 - **Full schools.** A rod school whose bank is more than 900 m out has 32 fish, and all of them feed all day until noise scares them. The others rise and sink in turns of 170 seconds. That goes for the older banks out there too. Before, they had 24 to 32, and in many a part rested below.
-- **Six hauls in one place.** Gannet bank, Long water and Cape deep each have four herring schools beside their two rod schools. That fills the Blue Heron.
+- **Six hauls in one place.** Gannet bank, Long water and Cape deep each have four herring schools beside their two rod schools. That is a whole day for the Blue Heron.
 
 What a day in Gull Inlet brings, from `Tools/CampaignTrial`'s scripted players. The boat is put beside the fish, so finding them is not counted, and real players land less.
 
 Tin Minnow with two rods fills up with 24 mackerel near and far, because there is time enough:
 
-| Ground | Metres | Sailing out and home | 24 mackerel |
+| Ground | Metres | Sailing out and home | 24 lines of mackerel, worked out from [their mean size](Fish-Size.md#where-the-big-ones-are) |
 | --- | --- | --- | --- |
-| Stack race | 214 | 2 to 3 min | $624 |
-| Long ledge | 495 | 4 to 5 min | $693 |
-| Blue reach | 704 | 5 to 6 min | $738 |
-| Gannet bank | 1,226 | 8 to 9 min | $820 |
-| Long water | 1,333 | 9 to 10 min | $841 |
+| Stack race | 214 | 2 to 3 min | $470 |
+| Long ledge | 495 | 4 to 5 min | $600 |
+| Blue reach | 704 | 5 to 6 min | $680 |
+| Gannet bank | 1,226 | 8 to 9 min | $850 |
+| Long water | 1,333 | 9 to 10 min | $880 |
 
-The Blue Heron fills her hold with six hauls. Counted with the fish that really are at one place, on three days each:
-
-| Place | Sailing out and home | What she nets | A full hold |
-| --- | --- | --- | --- |
-| Schools within 300 m of Lamp run | 3 min | Four to six herring schools, the rest mackerel | $6,560 to $7,470 |
-| Gannet bank | 9 min | Four herring and two mackerel schools | $8,770 to $8,780 |
-| Long water | 10 min | The same | $8,360 to $8,500 |
-| Cape deep | 9 min | Four herring and two pollock schools | $8,990 to $9,030 |
+The Blue Heron never fills her hold of 96 boxes in a day, so time is what counts for her, and until fish paid by weight a far day brought her less. Now it brings about half as much again: $3,570 to $7,450 in Gull Inlet against $3,900 to $3,990 near the harbor. See [Near and far](Prices.md#near-and-far) for how that was measured.
 
 - The farthest net ground, Outer edge in Bell Bank, takes the Blue Heron 12.9 of the day's 21 minutes out and home. A scripted helm reached every new net and longline ground and came home without touching anything.
 - Jobs still send the crew to one of the nearest good grounds, never only to the far ones. A few halibut jobs now name a new ground. No job names a cod or halibut ground more than 1,600 m out, such as Far hole in Ice Strait: sailing there and back and one longline take nearly the whole day. They stay on the map.
@@ -140,9 +133,9 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `PollockFight` | Grounds.cs | | One tick of its fight. `atlantic` picks the Atlantic fish, `demanding` turns on the pumping, `company` keeps the main game's forgiving line |
 | `done`, `touch` | Watch.Fishing.cs | | That tick was a pollock's, and the player's Light touch rank |
 | `MarketFish.JonahCrab` | CommercialHold.cs | 9 | New kind, saved by number |
-| `MarketFish.Skipjack` | CommercialHold.cs | 12 | New kind, saved by number. $37.50 a fish, as a herring |
+| `MarketFish.Skipjack` | CommercialHold.cs | 12 | New kind, saved by number. $22 a fish |
 | `CommercialHold.Live(kind)` | CommercialHold.cs | | Crab, which are sold alive |
-| Price of a pollock, a Jonah crab | CommercialHold.cs | $25, $25 | As a mackerel and a king crab |
+| Price of a pollock, a Jonah crab | Prices.cs | $4, $1.30 | See [Prices](Prices.md) |
 | `NorthboundShip.Kind`, `CrabGrams` | NorthboundShip.cs | 600 or 5,000 g | The crab of the water she sails, and the weight of one |
 | `PollockGrams` | NetHaul.cs | 1,100 | Weight of a netted pollock |
 | `Moved(c)` | PortCodec.Commercial.cs | | The contract with the fish that took the old one's place |
@@ -163,7 +156,7 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `NorthboundView.Dress`, `dressed`, `crab` | NorthboundView.cs | | Puts the right crab aboard, which kind it is, and every one of them |
 | `NorthboundPotTrial.Fill(name)` | NorthboundPotTrial.cs | 28 | Crab drawn in a hauled pot, in two layers of 14 |
 | `MarketFish.Salmon`, `SalmonRun.Kind` | CommercialHold.cs, SoundingSalmon.cs | 10 | New kind, saved by number, and the same for a school |
-| Price of a salmon, `SalmonGrams` | CommercialHold.cs, NetHaul.cs | $37.50, 2,700 g | As a herring, and the weight of a usual one |
+| Price of a salmon, `SalmonGrams` | Prices.cs, NetHaul.cs | $10.50, 2,700 g | See [Prices](Prices.md), and the weight of a usual one |
 | `SalmonRun.Stream`, `Closed` | SoundingSalmon.cs | 450 east, 1,230 north; 457 m | The stream, and how far round it nets are closed |
 | `Swim`, `Rest`, `Pace` | SoundingSalmon.cs | 100 s, 100 s, 1.1 m/s | One swim, one rest, and the speed of a swim |
 | `Waves`, `Stock` | SoundingSalmon.cs | 6, 28 | Schools in a day, and fish in each |
