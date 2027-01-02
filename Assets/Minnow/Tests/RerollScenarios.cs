@@ -117,6 +117,22 @@ namespace Minnow
             Check(Throws<InvalidDataException>(()=>PortCodec.Copy(over)) && Throws<InvalidDataException>(()=>PortCodec.ReadReport(PortCodec.Report(over))),"241 are refused");
             var start=PortCodec.Copy(Tester(2).Book);start.Trade.purchases.Add(new Purchase(0,0,0,Commercial.Reroll,0));
             Check(Throws<InvalidDataException>(()=>PortCodec.Copy(start)),"a fee is no free starting gear");
+            // Edited orders for gear. items: their numbers. after: days before them, 0 for free starting gear and 3 for an order from the contract before.
+            void Orders(bool good,string why,int after,params int[] items)
+            {
+                var t=Tester(2);Check(t.TestDay(3,1),"two contracts cleared");
+                var b=PortCodec.Copy(t.Book);b.Generation+=500;
+                b.Trade.purchases.AddRange(items.Select((x,i)=>new Purchase(after,0,i+1,(Installation)x,0)));
+                Check(Throws<InvalidDataException>(()=>PortCodec.Copy(b))!=good && Throws<InvalidDataException>(()=>PortCodec.ReadReport(PortCodec.Report(b)))!=good,why+", after day "+after);
+            }
+            int kinds=Enum.GetValues(typeof(Installation)).Length; // Kinds of gear the shop knows.
+            foreach(int after in new[]{0,3,6})
+            {
+                Orders(true,"every kind once",after,Enumerable.Range(0,kinds).ToArray());
+                Orders(false,"an unknown kind",after,kinds);Orders(false,"the last number before the fee",after,254);Orders(false,"the same twice",after,0,0);
+                Orders(false,"255 made-up kinds",after,Enumerable.Range(0,255).ToArray());Orders(false,"256 orders",after,Enumerable.Range(0,256).Select(x=>x%kinds).ToArray());
+            }
+            Check(kinds+Commercial.MostRerolls<=byte.MaxValue,"all gear and all fees fit one byte");
             // Jumping to another day keeps the gear and drops the fees.
             rich=Tester(2);
             Check(rich.TestDay(2,1) && rich.TestMoney(1000,0) && Reroll(rich) && Reroll(rich) && rich.TestGear(Installation.Net,true) && rich.TestGear(Installation.Net,false) && rich.Book.Cash==900,"test company pays too");

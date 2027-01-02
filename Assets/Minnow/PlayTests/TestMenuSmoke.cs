@@ -5,6 +5,8 @@ using System.IO;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -532,6 +534,79 @@ namespace Minnow
             }
             finally
             {
+                foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
+            }
+        }
+        // In the buyer's berth E still picks up a fish and ices, seals and lifts the box, before and after tying up. Presses real keys.
+        [UnityTest]
+        public IEnumerator BoxIsPackedInTheBerth()
+        {
+            if(Application.isBatchMode || SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("E does what the prompt shows, and without a window no prompt is drawn.");
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            string slot="qa"+System.Guid.NewGuid().ToString("N").Substring(0,14); // Throwaway save name.
+            string path=Path.Combine(Application.persistentDataPath,"Payday-Test","company-"+slot+".bin");
+            var board=InputSystem.AddDevice<Keyboard>();      // A pretend keyboard.
+            // Lets it work while another window has the focus. Both are put back at the end.
+            var settings=InputSystem.settings;
+            var away=settings.backgroundBehavior;var editor=settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            IEnumerator Tap(Key key) // Presses a key for a moment, then gives the host and the prompt time to follow.
+            {
+                InputSystem.QueueStateEvent(board,new KeyboardState(key));
+                yield return new WaitForSecondsRealtime(.1f);
+                InputSystem.QueueStateEvent(board,new KeyboardState());
+                yield return new WaitForSecondsRealtime(.4f);
+            }
+            try
+            {
+                Field("slotName").SetValue(trial,slot);
+                trial.HostTestSession();
+                yield return new WaitForSecondsRealtime(2);
+                var company=(Payday)Field("company").GetValue(trial);
+                PortOrder Order(PortAction action)=>new PortOrder{Action=action,Revision=company.Book.Revision,
+                    Trip=company.Book.Generation,Lines=company.Book.Lines};
+                trial.PortRequest(1,Order(PortAction.Depart));
+                yield return new WaitForSecondsRealtime(1);
+                var watch=(Watch)Field("sim").GetValue(trial);
+                trial.vessel.body.linearVelocity=trial.vessel.body.angularVelocity=Vector3.zero;
+                trial.vessel.body.position=Harbor.Berth.U()+Vector3.up*.8f;trial.vessel.body.rotation=Quaternion.identity;
+                yield return new WaitForSecondsRealtime(4);
+                void Stand(System.Numerics.Vector3 at){var s=watch.Crew[0];s.Board(at);watch.Crew[0]=s;} // Puts the player at a place on deck, metres.
+                var chest=new System.Numerics.Vector3(-.8f,0,-.35f); // Beside the ice chest.
+                foreach(bool tied in new[]{false,true})
+                {
+                    string when=tied?" while tied up":" before tying up";
+                    if(tied){trial.PortRequest(1,Order(PortAction.Tie));yield return new WaitForSecondsRealtime(1);}
+                    Assert.That(company.Book.Tied,Is.EqualTo(tied));
+                    Stand(chest);watch.IceOpen=true;
+                    // A loose fish at their feet. It has no school, so it is taken away again and the tub is filled by hand.
+                    watch.Fishing.A=new Rod{Fish=1,Phase=RodPhase.Loose,Point=chest+System.Numerics.Vector3.UnitY*.052f,Revision=watch.Fishing.A.Revision+1};
+                    yield return new WaitForSecondsRealtime(.5f);
+                    yield return Tap(Key.E);
+                    Assert.That((watch.Fishing.A.Phase,watch.Fishing.A.Owner),Is.EqualTo((RodPhase.Held,1ul)),"picks the fish up"+when);
+                    watch.Fishing.A=new Rod{Revision=watch.Fishing.A.Revision+1};
+                    for(int i=0;i<4;i++)watch.Fishing.Hold.Land();
+                    yield return new WaitForSecondsRealtime(.5f);
+                    yield return Tap(Key.E);
+                    Assert.That(watch.Fishing.Hold.Stage,Is.EqualTo(Pack.Iced),"ices it"+when);
+                    yield return Tap(Key.E);
+                    Assert.That(watch.Fishing.Hold.Stage,Is.EqualTo(Pack.Closed),"seals it"+when);
+                    yield return Tap(Key.E);
+                    Assert.That(watch.Fishing.Hold.Carrier,Is.EqualTo(1ul),"lifts it"+when);
+                    Assert.That(watch.IceOpen,Is.True,"and never shuts the lid"+when);
+                    Stand(Deck.Pad(watch.Fishing.Hold.Pad));
+                    yield return new WaitForSecondsRealtime(.5f);
+                    yield return Tap(Key.E);
+                    Assert.That((int)watch.Fishing.Hold.Slots,Is.EqualTo(tied?2:1),"latches it"+when);
+                }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(board);
+                settings.backgroundBehavior=away;settings.editorInputBehaviorInPlayMode=editor;
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }

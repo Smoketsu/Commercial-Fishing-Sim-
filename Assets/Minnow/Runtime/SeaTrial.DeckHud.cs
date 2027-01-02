@@ -102,7 +102,10 @@ namespace Minnow
                     else if(pilot && steer=="" && risk.Enabled!=0 && alive==1)hint=risk.Auto!=0?"P  Stop holding course":"P  Hold course";
                     if(!sealing && water.Total==0 && water.Holes==0 && CanClear(self))hint="B  Clear intake";
                     if(dock!=null && (saleHeld>0 || !service && !sealing && !fish.Busy(Me)))
-                    {hint=dock;if(saleHeld>0)progress=saleHeld/SaleSeconds;}
+                    {
+                        string catchWork=saleHeld>0?null:CatchWork(hint,fish.Hold); // What is left to do with the catch right here. It comes first, because E only does what is shown.
+                        hint=catchWork==null?dock:catchWork+"     "+dock;if(saleHeld>0)progress=saleHeld/SaleSeconds;
+                    }
                 }
                 if(!focus && !wheel)
                 {
@@ -134,6 +137,7 @@ namespace Minnow
                     Keys.Lend(lent);
                     if(drawn && latest.Ice!=0)
                     {
+                        boxRevision=fish.Hold.Revision;
                         for(int i=0;i<boxJobs.Length;i++)if(PromptLine.Offers(shown,"E",boxJobs[i].Words))boxOffer=i;
                         lidOffer=PromptLine.Offers(shown,"R",LidWords);
                     }

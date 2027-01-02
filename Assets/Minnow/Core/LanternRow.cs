@@ -122,27 +122,19 @@ namespace Minnow
             int i=id==0?-1:Find(id);
             return i>=0 && Crew[i].Mode==Mode.Ashore && Idle(i) && Habits[i].Away==0 && Quayside.Near(Crew[i].Pos)==stop?i:-1;
         }
-        Action owed;                                       // What a payment brings, while its save has not gone through yet. Otherwise null.
-        // Does deed, what a payment just made brings. After a failed save it waits for the retry, so nobody sees a result that the host could
-        // still undo by leaving. Play is frozen until then, so there is never a second one. Always true.
-        bool Once(Payday bank,Action deed)
-        {
-            if(bank!=null && bank.Frozen)owed=deed;else deed();
-            return true;
-        }
         // Could drink a beer now: hands empty of a can, and not cut off.
         bool Thirsty(int i){Know(i);return !Habits[i].Can && Habits[i].Beers<Vices.Limit;}
         public bool BuyPint(ulong id,Payday bank)
         {
             int i=At(id,Stop.Bar);
-            return i>=0 && Thirsty(i) && bank!=null && bank.Purse(id,LanternRow.Pint,0) && Once(bank,()=>Drink(id));
+            return i>=0 && Thirsty(i) && bank!=null && bank.Purse(id,LanternRow.Pint,0) && bank.Once(()=>Drink(id));
         }
         // The house special: as drunk as anyone gets ashore, at once.
         public bool BuyBilge(ulong id,Payday bank)
         {
             int i=At(id,Stop.Bar);
             return i>=0 && Thirsty(i) && bank!=null && bank.Purse(id,LanternRow.Bilge,0) &&
-                Once(bank,()=>{if(Drink(id))Habits[Find(id)].Beers=Vices.Limit;});
+                bank.Once(()=>{if(Drink(id))Habits[Find(id)].Beers=Vices.Limit;});
         }
         // Who in the bar would get a pint if id bought a round, one bit for each place. 0 when id cannot buy one.
         public int Round(ulong id)
@@ -159,7 +151,7 @@ namespace Minnow
             int who=Round(id),heads=0;                     // heads: pints to pay for.
             for(int i=0;i<6;i++)heads+=who>>i&1;
             if(heads==0 || price!=heads*LanternRow.Pint || bank==null || !bank.Purse(id,price,0))return false;
-            return Once(bank,()=>{for(int i=0;i<6;i++)if((who>>i&1)!=0)Drink(Crew[i].Id);});
+            return bank.Once(()=>{for(int i=0;i<6;i++)if((who>>i&1)!=0)Drink(Crew[i].Id);});
         }
         // One game at the casino. act: the reels or a colour. stake: one of LanternRow.Stakes.
         public bool Gamble(ulong id,ViceAct act,int stake,Payday bank,Random luck)
@@ -178,7 +170,7 @@ namespace Minnow
             }
             else return false;
             if(!bank.Purse(id,stake,pays*stake))return false;
-            return Once(bank,()=>
+            return bank.Once(()=>
             {
                 i=Find(id);if(i<0)return;                  // They left before the save went through. It is booked all the same.
                 Know(i);ref var h=ref Habits[i];
@@ -191,7 +183,7 @@ namespace Minnow
         {
             int i=At(id,Stop.Pearl);
             if(i<0 || bank==null || !bank.Purse(id,LanternRow.Evening,0))return false;
-            return Once(bank,()=>
+            return bank.Once(()=>
             {
                 i=Find(id);if(i<0)return;
                 Know(i);ref var h=ref Habits[i];
@@ -214,6 +206,14 @@ namespace Minnow
 
     public sealed partial class Payday
     {
+        Action owed;                                       // What the payment now waiting for its retry brings, or null.
+        // Does deed, what a payment just made brings. After a failed save Retry does it in the moment the save goes through. So nobody sees a
+        // result that the host could still undo by leaving, and nobody can order again in between. Always true.
+        public bool Once(Action deed)
+        {
+            if(Frozen)owed=deed;else deed();
+            return true;
+        }
         // Takes price dollars from the player's own wallet and puts won into it, saved at once. False when they cannot pay or nobody may
         // spend now. In port only: CanWager also holds at sea, but nobody at sea stands at a counter.
         public bool Purse(ulong peer,int price,int won)
@@ -221,7 +221,7 @@ namespace Minnow
             if(won<0 || !CanWager(peer,price) || WalletOf(peer)-price>int.MaxValue-won)return false;
             var next=PortCodec.Copy(Book);                 // The book that takes the change.
             next.Members[next.Seat(peer)].Wallet+=won-price;
-            return Commit(next,true) || Frozen;            // A failed save freezes play until the retry, which still books this, so it counts. Watch.Once keeps the result back.
+            return Commit(next,true) || Frozen;            // A failed save freezes play until the retry, which still books this, so it counts. Once keeps the result back.
         }
     }
 }
