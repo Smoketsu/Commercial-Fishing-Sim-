@@ -124,11 +124,11 @@ namespace Minnow
                 string undone=Path.Combine(work,"undone");  // The script leaves its reason here when it put everything back.
                 string why=File.Exists(undone)?File.ReadAllText(undone):null;
                 // Without a plan every swap is over, and this game has started. So nobody needs the version before any more.
-                foreach(string path in Directory.GetDirectories(work))Remove(path);
+                foreach(string path in Directory.GetDirectories(work))Clear(path);
                 File.Delete(Path.Combine(folder,Repair));   // Without a plan it does nothing.
-                foreach(string path in Directory.GetFiles(work))if(!Stays(Path.GetFileName(path)))File.Delete(path);
+                foreach(string path in Directory.GetFiles(work))if(!Stays(Path.GetFileName(path))){Free(path);File.Delete(path);}
                 if(why==null)return true;
-                Fail("The update could not be finished, so nothing was changed. Close every window of the game and try again.","The swap was undone: "+why);return false;
+                Fail("The update could not be finished, so nothing was changed. Close every window of the game and try again. If the game is in a OneDrive folder, move it to Downloads first.","The swap was undone: "+why);return false;
             }
             catch(Exception e) when(e is IOException || e is UnauthorizedAccessException){log("Could not clear "+work+": "+e.Message);return true;}
             finally{Unlock();}
@@ -143,10 +143,23 @@ namespace Minnow
         {
             if(!Link(path))
             {
+                Free(path);
                 foreach(string inside in Directory.GetDirectories(path))Remove(inside);
-                foreach(string file in Directory.GetFiles(path))File.Delete(file);
+                foreach(string file in Directory.GetFiles(path)){if(!Link(file))Free(file);File.Delete(file);}
             }
             Directory.Delete(path);
+        }
+        // Windows refuses to delete anything marked read-only. Folders get that mark without the player's doing, for example in OneDrive, and keep it when they are moved.
+        static void Free(string path)
+        {
+            var marks=File.GetAttributes(path);
+            if((marks&FileAttributes.ReadOnly)!=0)File.SetAttributes(path,marks&~FileAttributes.ReadOnly);
+        }
+        // The same as Remove for a folder in the work folder. If Windows keeps the folder itself although it is empty, that does no harm.
+        static void Clear(string path)
+        {
+            try{Remove(path);}
+            catch(IOException) when(!Link(path) && !Directory.EnumerateFileSystemEntries(path).Any()){}
         }
         // Every file in a folder, and every link to a folder without following it.
         static IEnumerable<string> Walk(string folder)
@@ -254,7 +267,7 @@ namespace Minnow
                     now=Step.Ready;
                 }
                 catch(OperationCanceledException){Unlock();now=Step.Found;}
-                catch(UnauthorizedAccessException e){Unlock();Fail("The game may not write in its own folder. Move that folder to Documents or another drive.",e);}
+                catch(UnauthorizedAccessException e){Unlock();Fail("The game may not write in its own folder. Move that folder to Downloads or another drive.",e);}
                 catch(HttpRequestException e){Unlock();Fail("The download stopped. Check the internet connection.",e);}
                 catch(InvalidDataException e){Unlock();Fail("The download was damaged. Try again later.",e);}
                 catch(Exception e){Unlock();Fail("The update did not work: "+e.Message,e);}
@@ -278,7 +291,12 @@ namespace Minnow
             foreach(string name in new[]{"new","old"})
             {
                 string path=Path.Combine(work,name);
-                if(Directory.Exists(path))Remove(path);
+                try{if(Directory.Exists(path))Clear(path);}
+                catch(Exception e) when(e is IOException || e is UnauthorizedAccessException)
+                {
+                    log("Could not clear "+path+": "+e);
+                    throw new IOException("Windows does not let the game delete what the last update left. Close the game, delete the folder "+Work+" beside Minnow.exe, and start the game again."); // No swap is open, so nothing in it is needed.
+                }
                 Directory.CreateDirectory(path);
             }
             if(!File.Exists(Path.Combine(work,"parts")))got.Clear();
@@ -625,7 +643,8 @@ function Test-Files($place,$list,$full)
         if(!$same){throw ""$($file[2]) has changed""}
     }
 }
-function Test-Link($path){[IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint}
+# A real link. PowerShell also shows ordinary folders in OneDrive as reparse points, but without a link type.
+function Test-Link($path){[bool](Get-Item -LiteralPath $path -Force).LinkType}
 function Get-Rest($folder)
 {
     # Somebody deleted it, or put a link in its place that leads to other files. Either way nothing here is left to save.
