@@ -73,22 +73,23 @@ namespace Minnow
         {
             var t=new HeronTrip(3);t.Haul();t.Bench(1,0);t.Run(2);
             var gut=t.Ship.Trawl.Gut;var plant=t.Ship.Plant;
-            Check(gut.Busy && gut.Left==4,"four fish on the board");
+            Check(gut.Busy && gut.Left==GutBench.ByHand,"a box on the board");
+            var box=t.Ship.Trawl.Benches[1]; // What lies there. Loading it again starts it over.
             var me=new Worker(t,0,1);Check(!t.Do(1,Chore.Cut) && plant.Context(0)==Chore.None,"a key press guts none of them");
             // Cuts from one place on the line to another. beside: metres beside it, a new number for each tick.
             void Draw(float from,float to,int ticks,Func<float> beside=null)
             {
                 for(int n=0;n<=ticks && !gut.Hurt(0);n++)me.To(gut.Line(from+(to-from)*n/ticks)+new F(beside?.Invoke()??0,0),gut.Top);
             }
-            me.To(gut.Line(.5f),gut.Top,false);me.To(gut.Line(.5f),gut.Top);Check(gut.Seat<0,"the knife goes in at the ring only");
+            var off=gut.Line(0)+new F(0,.08f);me.To(off,gut.Top,false);me.To(off,gut.Top);Check(gut.Seat<0,"the knife goes in at the ring only");
             me.Off();Draw(0,.5f,15);
             Check(gut.Seat==0 && MathF.Abs(gut.Cut-.5f)<.05f && Seen(t).Plant.Trawl.Gut.Seat==0 && MathF.Abs(Seen(t).Plant.Trawl.Gut.Cut-gut.Cut)<.01f,"half done, on every screen: "+gut.Cut);
             Check(ShipGuide.Hint(Seen(t),0)=="Draw the knife along the line","words: "+ShipGuide.Hint(Seen(t),0));
             me.Off();Check(gut.Seat<0 && gut.Cut>.45f,"letting go keeps the cut");
-            Draw(gut.Cut,1.1f,15);Check(gut.Now==1 && gut.Cut==0,"gutted");
+            Draw(gut.Cut,1.1f,15);Check(gut.Left==GutBench.ByHand-1 && gut.Now==(gut.Left>0?1:4) && gut.Cut==0,"one gutted, and after the last one by hand the machine does the rest");
             // Off the line the knife slips, and that fish starts over.
-            me.Off();Draw(0,.6f,15);me.To(gut.Line(.6f)+new F(.06f,0),gut.Top);
-            Check(gut.Hurt(0) && gut.Seat<0 && gut.Cut==0 && gut.Now==1 && ShipGuide.Hint(Seen(t),0).StartsWith("The knife slipped"),"slipped");
+            gut.Load(gut.Box,box);me.Off();Draw(0,.6f,15);me.To(gut.Line(.6f)+new F(.06f,0),gut.Top);
+            Check(gut.Hurt(0) && gut.Seat<0 && gut.Cut==0 && gut.Now==0 && ShipGuide.Hint(Seen(t),0).StartsWith("The knife slipped"),"slipped");
             me.Off(60);
             // Somebody else may go on with it, and only one has the knife in.
             Draw(0,.4f,10);var mate=new Worker(t,1,1);t.Stand(2,-1.35f,7.1f);
@@ -96,26 +97,23 @@ namespace Minnow
             me.Off();mate.To(gut.Line(.4f),gut.Top,false);mate.To(gut.Line(gut.Cut),gut.Top);Check(gut.Seat==1,"then the other one");mate.Off();
             int was=plant.Cut;t.Bench(1,1);Check(plant.Cut==was+1 && plant.Sorted==0 && !gut.Busy,"on to the ice");
             // Every size of every kind: an unsteady hand manages it, and with a big fish a straight pull does not.
-            var box=new BenchBox();var dice=new Random(5);int slips=0,cuts=0;
-            t.Bench(1,0);t.Run(2);me=new Worker(t,0,1);
+            box=new BenchBox();var dice=new Random(5);int slips=0,cuts=0;
+            t.Bench(1,0);t.Run(2);me=new Worker(t,0,1);int id=gut.Box;
+            void Again(){gut.Load(id,box);me.Off(45);} // A new box under the same number, before the gutted one moves on.
             foreach(var kind in new[]{MarketFish.Mackerel,MarketFish.Herring,MarketFish.Pollock,MarketFish.Salmon,MarketFish.Skipjack})
                 for(int size=0;size<=FishMark.Steps;size+=31)
                 {
                     box.Kind=kind;box.Fish.Clear();for(int k=0;k<4;k++)box.Fish.Add(new FishMark(size,100));
-                    gut.Load(gut.Box,box);me.Off(45);
                     for(int k=0;k<2;k++)                     // 1.2 cm to either side.
                     {
-                        Draw(0,1.1f,35,()=>.012f*(2*(float)dice.NextDouble()-1));cuts++;if(gut.Now!=k+1)slips++;me.Off(45);
-                        if(gut.Now!=k+1)Draw(0,1.1f,35);me.Off(5);
+                        Again();Draw(0,1.1f,35,()=>.012f*(2*(float)dice.NextDouble()-1));cuts++;if(gut.Now==0)slips++;
                     }
-                    var a=gut.Line(0);var b=gut.Line(1);float length=b.Y-a.Y;
+                    Again();var a=gut.Line(0);var b=gut.Line(1);float length=b.Y-a.Y;
                     for(int n=0;n<=3;n++)me.To(a+(b-a)*(n*.4f),gut.Top);           // Four frames of a slow computer, straight from end to end.
-                    Check(gut.Hurt(0)==length>.2f && gut.Now==(length>.2f?2:3),$"{kind} {size}: a straight pull over {length:F2} m, now {gut.Now} cut {gut.Cut} seat {gut.Seat} hurt {gut.Hurt(0)}");
+                    Check(gut.Hurt(0)==length>.2f && (gut.Now==0)==length>.2f,$"{kind} {size}: a straight pull over {length:F2} m, now {gut.Now} cut {gut.Cut} seat {gut.Seat} hurt {gut.Hurt(0)}");
                     // One jump to far beyond the gills, as after a long frame, is no way round the belly either. On a big fish the knife slipped, so it starts at the vent again.
-                    me.Off(45);gut.Load(gut.Box==0?1:gut.Box,box);t.Run(1);
-                    me.To(a,gut.Top,false);me.To(a,gut.Top);me.To(a+(b-a)*8.3f,gut.Top);
-                    Check(gut.Hurt(0)==length>.2f && gut.Now==(length>.2f?0:1),$"{kind} {size}: one jump over {length:F2} m, now {gut.Now} seat {gut.Seat} hurt {gut.Hurt(0)}");
-                    me.Off(45);gut.Clear();t.Run(2);
+                    Again();me.To(a,gut.Top,false);me.To(a,gut.Top);me.To(a+(b-a)*8.3f,gut.Top);
+                    Check(gut.Hurt(0)==length>.2f && (gut.Now==0)==length>.2f,$"{kind} {size}: one jump over {length:F2} m, now {gut.Now} seat {gut.Seat} hurt {gut.Hurt(0)}");
                 }
             Check(slips==0,$"{slips} of {cuts} cuts slipped");
         });

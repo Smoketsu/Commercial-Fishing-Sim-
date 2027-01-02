@@ -455,7 +455,7 @@ namespace Minnow
                 }
                 if(t.Gut.Busy && ShrimpTable.At(h,1))
                     return t.Gut.Hurt(seat)?"The knife slipped   Follow the line":t.Gut.Left==0?"All gutted":t.Gut.Seat==seat?"Draw the knife along the line":
-                        t.Gut.Seat>=0?"Somebody has the knife in":"Hold LMB at the ring  Gut the fish   /   "+t.Gut.Left+" left";
+                        t.Gut.Seat>=0?"Somebody has the knife in":"Hold LMB at the ring  Gut the fish"+(t.Gut.Left>1?"   /   "+t.Gut.Left+" left":"");
                 if(t.Icing.Busy && ShrimpTable.At(h,2))
                     return t.Icing.Scoop(seat)==0?"Hold LMB on the ice  Fill the scoop":"Hold LMB  Shake ice over the whole box";
             }

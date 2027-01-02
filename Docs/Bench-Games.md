@@ -6,14 +6,14 @@ Each of the three benches on the [Blue Heron](BlueHeron-Working-Boat.md) has a s
 
 *The boat's real models with the games drawn over them, rendered outside Unity. Colours and light differ in the game.*
 
-**Status:** the rules are checked without Unity, and the code compiles against Unity's own engine modules. Nobody has seen it in Unity or played it yet. Everyone aboard needs the same build. Saves and prices don't change, and Sea Trial need not be generated again.
+**Status:** the rules are checked without Unity, and the code compiles against Unity's own engine modules. It ran in Unity with version 53 and scripted players. Nobody has played it by hand yet, and one fish per box is newer than that run. Everyone aboard needs the same build. Saves and prices don't change, and Sea Trial need not be generated again.
 
 ## How to play
 
 All three use the left mouse button and the look, like [sorting shrimp](Shrimp.md). A yellow ring shows where your hand is.
 
 1. **Sort.** Four fish come with a beer can, a crab or both. Hold **LMB** on a fish, swing to the right and let go: it flies on to the gutting bench. Flick the rubbish away from you, over the side. The wrong way does no harm, because the thing lands on the table again. Take a crab from behind, or it pinches and that hand rests for just over a second.
-2. **Gut.** Hold **LMB** at the pulsing ring and draw the knife along the yellow line to the gills. Off the line the knife slips: that hand rests for 0.8 seconds and the fish starts over. Letting go is fine, the cut stays. A small fish takes one short pull. A big one has a belly to follow.
+2. **Gut.** One fish of each box is yours, and the machine does the rest. Hold **LMB** at the pulsing ring and draw the knife along the yellow line to the gills. Off the line the knife slips: that hand rests for 0.8 seconds and the fish starts over. Letting go is fine, the cut stays. A small fish takes one short pull. A big one has a belly to follow.
 3. **Ice.** Hold **LMB** on the heap of ice to fill the scoop, then hold it over the box and move across the whole box. One scoop covers a little over half, so it takes two. When all of it is white, **E** takes the crate.
 
 | Catch | Sort | Gut | Ice |
@@ -26,7 +26,7 @@ All three use the left mouse button and the look, like [sorting shrimp](Shrimp.m
 - A box that somebody puts back on the ice bench stays iced. A half iced one keeps its ice while another box is in front of it.
 - Several people can work at one bench. Only the knife is for one at a time.
 - The [hired deckhand](Deckhand.md) plays all three.
-- A script that never misses takes 3.3 seconds to sort a box, 5.4 to gut it and 1.6 to ice it. The speed is the script's own, so it says nothing about how long people take.
+- A script that never misses takes 3.3 seconds to sort a box, 1.5 to gut it and 1.6 to ice it. Testers in Unity took about 11 to sort, 6 for each fish they gutted and 3 to ice.
 
 The one-player lesson for the ring net teaches all three.
 
@@ -67,9 +67,10 @@ Every number marked "trial" is an assumption, to be changed after people have pl
 
 | Name | Value | Meaning |
 | --- | --- | --- |
+| `ByHand` | 1 | Fish of each box that are gutted by hand, 1 to 4. The machine does the others as soon as those are done. Change only this number to make the game longer or shorter. It decides how long a box takes here, and so how much two people can sell in a day, so measure [the Blue Heron's quotas](Contracts.md) again after a change. Trial |
 | `Plate` | 0.92 m | Height of the board above the deck, measured on the boat's model |
 | `X`, `Z` | -2.1, 6.67 | Middle of the line, model metres |
-| `share`, `shortest`, `longest` | 0.45, 0.14 m, 0.32 m | The line's length against the fish's, and its limits. Trial |
+| `share`, `shortest`, `longest` | 0.45, 0.1 m, 0.32 m | The line's length against the fish's, and its limits. The shortest one still fits on the smallest herring and mackerel, 13 to 16 cm as drawn. Trial |
 | `bow` | 0.18 | How far the middle of the line bends towards the player, against its length. Above about 0.2 m of line a straight pull slips. Trial |
 | `start` | 0.07 m | How close to the ring the knife goes in. Trial |
 | `slip` | 0.035 m | How far beside the line it slips out. Trial |
@@ -78,7 +79,7 @@ Every number marked "trial" is an assumption, to be changed after people have pl
 | `length`, `top`, `count` | | For each fish its line and the height of its upper side, metres, and how many there are |
 | `knife`, `grip` | | Where the knife is, and how far the hand is beside it. `grip` shrinks by 7% a tick, so a press a little off the ring doesn't slip at once. Host only |
 | `Box` | | Number of the box on the bench, 0 without one. Guests get 1 |
-| `Now`, `Left`, `Cut`, `Seat` | | The fish under the knife, fish still to do, how much of its line is cut from 0 to 1, and the crew slot that has the knife in, or -1 |
+| `Now`, `Left`, `Cut`, `Seat` | | The fish under the knife, fish still to do by hand, how much of its line is cut from 0 to 1, and the crew slot that has the knife in, or -1 |
 | `Busy`, `Clean`, `wait` | | As in `FishTable` |
 | `Top` | | The height the hands work with. It follows the fish, so the crosshair lies on the line on a thin herring and on a thick salmon |
 | `Line(u)` | | A place on the line, `u` from 0 at the vent to 1 at the gills |
@@ -123,7 +124,8 @@ In [BenchView.cs](../Assets/Minnow/Runtime/Heron/BenchView.cs), called from `Tra
 | `plate`, `belt`, `middle` | 0.95, 0.947 m, -1.84 | Height of the rollers and of the belt's edges, and the middle of the belt across the boat. Measured on the boat's model |
 | `gap` | 0.69 m | From the gutting board to the fish that wait on the belt, and to those that are done |
 | `longest` | 0.5 m | A longer fish is drawn this long in the box of ice, so that it fits |
-| `dots`, `chips` | 15, 14 | Marks along the line, and pieces of ice on one part |
+| `dots`, `chips` | 15, 14 | Most marks along the line, and pieces of ice on one part |
+| `l`, `marks`, `step` | | In `Gut`: the line's length, how many marks it gets, about one every 2 cm, and the metres between two. A mark is half as wide as that, so that a small fish shows between them, and the ring where the knife goes in is smaller on a short line |
 | `shape`, `meat`, `scoop`, `note` | | Put the model of a fish, a scallop's meat or a scoop of shrimp under a parent, and list a fish for the label over it. From `TrawlView` |
 | `fish`, `kinds`, `shrimp`, `junk`, `seen` | | Four fish for each bench and the kind they show, boxes of shrimp, the can and the crab, and what lay on the table in the last frame |
 | `line`, `lineLook`, `start` | | The line along the belly, and the ring where the knife goes in |
