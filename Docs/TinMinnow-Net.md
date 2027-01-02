@@ -262,7 +262,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `Core/NetGear.cs` | The net and winch. New here: hooking the marker, shutting the bottom, and the last metres that stay out |
 | `Core/NetHaul.cs` | Host: which fish are caught, and each one's way to a box |
 | `Core/HaulGuide.cs` | What guests receive (`HaulState`, at most 1,045 bytes), and the prompts made from it |
-| `Core/Grounds.cs` | `HerringGround`: the 18 herring grounds of Gull Inlet |
+| `Core/Grounds.cs` | `HerringGround`: the 24 herring grounds of Gull Inlet |
 | `Core/WellPile.cs` | How the fish in the well fall and lie |
 | `Core/NetDrill.cs` | Scripted skipper (`Return`) and deckhand (`NetCrew`) for tests |
 | `Runtime/SeaTrial.NetHaul.cs` | Keys, messages, weights, readout and sound |

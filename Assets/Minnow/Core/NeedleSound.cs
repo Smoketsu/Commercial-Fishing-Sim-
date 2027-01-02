@@ -48,7 +48,7 @@ namespace Minnow
             Rod("West bay",Habitat.Cove,P(330,760)),Rod("South wall",Habitat.Headland,P(700,260)),
             Rod("Island lee",Habitat.Headland,P(850,480)),Rod("North race",Habitat.Channel,P(1010,820)),
             // Past the needles: long trips, for full schools of larger fish.
-            Rod("South gate",Habitat.Headland,P(1390,380)),Rod("Needle gate",Habitat.Channel,P(1550,580)),
+            Rod("South pass",Habitat.Headland,P(1390,380)),Rod("Needle gate",Habitat.Channel,P(1550,580)),
             Rod("North gate",Habitat.Channel,P(1290,770)),Rod("East mouth",Habitat.Offshore,P(1860,560)),Rod("Open door",Habitat.Offshore,P(1860,700))};
         // Deep in the middle, deeper to the east.
         protected override float Floor(V c)=>24+3*Sin(c.X*.012f+c.Z*.006f)+10*Exp(-Pow((c.Z-620-90*Sin(c.X*.004f))/170,2))+8/(1+Exp((1300-c.X)/70));

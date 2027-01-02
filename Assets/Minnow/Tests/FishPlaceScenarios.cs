@@ -56,15 +56,42 @@ namespace Minnow
                     Region.Use(place.Id);
                     if(Banks.All.Length==0)continue; // Noio Bay has no rod schools.
                     var w=new Watch();w.StartTrip(83);w.EnableGrounds(83);
-                    var far=w.Grounds.Groups.Skip(1).Where(s=>!s.Bottom && !s.netOnly && Population.Full(s.den)).ToArray(); // Rod schools a long trip away.
+                    var far=w.Grounds.Groups.Skip(1).Where(s=>s.Rich).ToArray(); // Rod schools a long trip away.
                     Check(far.Length>=4 && far.All(s=>s.Stock==Population.MaxFish && s.Feeders==Population.MaxFish || place.Id==RegionId.BellBank && s.Id==1),$"{far.Length} far schools in {place.Name}");
                     foreach(var s in w.Grounds.Groups.Skip(1))
                         Check(2*Inlet.Range(s.Center,Harbor.Berth)/sea<Harbor.DayTicks*Motor.Dt*.65f,$"no time to fish school {s.Id} of {place.Name}");
+                    for(int t=1;t<=34000;t++) // Four turns of the feeding of the other schools, 170 seconds each, while the boat lies still at the berth.
+                    {
+                        w.Grounds.Advance(Harbor.Berth,0,0);
+                        if(t%250==0)foreach(var s in far)Check(s.Feeding==s.Feeders && s.Feeders==s.peak,$"{s.Feeding} of {s.peak} feed in school {s.Id} of {place.Name} after {t/50} s");
+                    }
                 }
             }
             finally{Region.Use(before);}
             double Pay(float metres)=>Enumerable.Range(0,20000).Average(i=>FishMark.Worth(CatchHold.Usual,FishMark.Grown(FishMark.Roll(i/32,i%32),metres))); // Mean cents of a rod fish.
             Check(Pay(1000)>Pay(200)*1.2 && Pay(1600)>Pay(1000)*1.08,$"a long trip pays {Pay(200):F0}, {Pay(1000):F0} and {Pay(1600):F0} cents a fish");
+        }
+        // A longline and a net leave out the schools that NetHaul.Near says are too far away. That must never leave out a fish they could have caught.
+        static void SchoolsInReach()
+        {
+            var dice=new Random(7);var fish=new FishSample[Population.MaxFish]; // fish: the free ones of one school.
+            foreach(var day in new[]{Population.WithHerring(83),new Population(83,true)})
+                for(int t=1;t<=6000;t++)
+                {
+                    day.Advance(day.Groups[1+t/500].Center,1,8); // A loud boat on a school spreads it out.
+                    if(t%100!=0)continue;
+                    for(int g=1;g<day.Groups.Length;g++)
+                    {
+                        int count=day.Query(g,day.Tick,fish,out _);
+                        for(int i=0;i<count;i++)
+                        {
+                            float reach=3+17*(float)dice.NextDouble(); // A hook's reach up to that of a whole ring, metres.
+                            V p=fish[i].Point+Soundings.Unit(360*(float)dice.NextDouble())*(reach*.999f); // A hook or a ring that just reaches this fish.
+                            Check(NetHaul.Near(day.Groups[g],p,reach),$"a fish of school {g} is left out");
+                        }
+                    }
+                    Check(!NetHaul.Near(day.Groups[2],day.Groups[2].Center+V.UnitX*(day.Groups[2].Spread+21),20),"a far school is searched");
+                }
         }
         // A job signed for a fish that has moved goes on for the one that took its place, in a save and in a guest's copy.
         static void FishMovedJobs()

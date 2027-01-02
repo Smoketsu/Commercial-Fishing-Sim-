@@ -21,6 +21,7 @@ namespace Minnow
     public sealed class JobChart
     {
         const int Choices=3;      // A job names one of this many good grounds, so not every job goes to the same place.
+        const float LineTrip=1600; // Metres from the dock beyond which no job names a cod or halibut ground. Sailing there and back leaves too little of the day for a longline.
         const float Good=.75f;    // A good ground has at least this share of the fish of the best one.
 
         /// <summary>Every ground for the fish of a job, nearest to the dock first.</summary>
@@ -51,9 +52,11 @@ namespace Minnow
             int schools=index<Banks.Inshore?(Population.PerDay-1-index)/Banks.Inshore+1:Population.Apiece; // Schools are dealt to the first banks in turn.
             return 30*schools*Math.Min(1,3600/(b.Width*b.Width));         // About 30 fish each, anywhere in the bank.
         }
-        /// <summary>The good grounds among all, nearest first, at most three.</summary>
-        static JobSpot[] Best(JobSpot[] all)
+        /// <summary>The good grounds for a job, nearest first, at most three.</summary>
+        static JobSpot[] Best(Contract job)
         {
+            var all=Spots(job);              // Those it may name.
+            if(job.Fish is MarketFish.Cod or MarketFish.Halibut)all=all.Where(s=>Inlet.Range(s.Point,Harbor.Berth)<=LineTrip).ToArray();
             float most=all.Take(Choices).Select(s=>s.Fish).DefaultIfEmpty().Max(); // Fish at the best of the nearest grounds. Richer ones far out must not push these off the list.
             return all.Where(s=>s.Fish>=Good*most).Take(Choices).ToArray();
         }
@@ -63,7 +66,7 @@ namespace Minnow
         /// </summary>
         public static JobSpot? Pick(Contract job)
         {
-            var best=Best(Spots(job));
+            var best=Best(job);
             return best.Length==0?(JobSpot?)null:best[(job.Days+(int)job.Weather+(int)job.Threat)%best.Length];
         }
 
@@ -107,7 +110,7 @@ namespace Minnow
             if(water==null)depth=Soundings.GullDepth;else depth=water.Depth;
             // The window holds the dock and every good ground, in the part of the page the menu leaves free.
             const float edge=95;             // Page units kept free around them, for the ring and the names.
-            var show=Best(Spots(job)).Select(s=>s.Point).Append(Harbor.Berth).ToArray(); // What has to be in view.
+            var show=Best(job).Select(s=>s.Point).Append(Harbor.Berth).ToArray(); // What has to be in view.
             float x0=show.Min(p=>p.X),x1=show.Max(p=>p.X),z0=show.Min(p=>p.Z),z1=show.Max(p=>p.Z);
             float freeW=wide-right,freeH=high-top; // Size of the free part.
             Zoom=Math.Min(2,Math.Min((freeW-2*edge)/Math.Max(1,x1-x0),(freeH-2*edge)/Math.Max(1,z1-z0)));

@@ -40,8 +40,8 @@ Existing species at their existing prices. Every ground is stocked fresh each da
 | Fish | Gear | Where |
 | --- | --- | --- |
 | Pollock | Rods | Ten schools. Six are near the land, most of them in sheltered water, and four are farther out in the wind |
-| Herring | Nets | Five grounds, all in the wind |
-| Cod, halibut | Longline | Three and two grounds. Halibut lie in the trench and the East hole |
+| Herring | Nets | Seven grounds, all in the wind |
+| Cod, halibut | Longline | Four and three grounds. Halibut lie in the trench, the East hole and the Far hole. No job names the Far hole, because it is too far for a longline in one day |
 
 ## Names and values
 
@@ -60,7 +60,7 @@ All in [IceStrait.cs](../Assets/Minnow/Core/IceStrait.cs). Distances are metres.
 | `Names`, `Routes` | The two channels and the way into the cove, as turning points |
 | `Cove` | Middle of Stillwater Cove |
 | `Banks`, `Herring`, `Bottom` | Rod, net and longline grounds, in the same form as Gull Inlet's |
-| `RodFish` | Fish in each pollock school on a new day, 24 |
+| `RodFish` | Fish in a pollock school on a new day, 24. Those more than 900 m out have 32 |
 | `Shallow` | Least depth away from the shores, 20 |
 | `Clearance(p)` | Distance to the nearest coast, iceberg or chart edge. Negative inside one |
 | `Depth(p)` | Depth. A trench runs along the north channel and widens in the east, to about 55 |

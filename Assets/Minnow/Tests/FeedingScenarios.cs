@@ -109,7 +109,7 @@ namespace Minnow
                     Check(s.Stock>=26 && s.Stock<=Population.MaxFish,"small school "+s.Stock);
                     if(s.Species==StockKind.Herring)herring++;else rods++;
                 }
-                Check(rods==50 && herring==HerringGround.All.Length && herring==18,$"{rods} mackerel and {herring} herring schools");
+                Check(rods==50 && herring==HerringGround.All.Length && herring==24,$"{rods} mackerel and {herring} herring schools");
                 var near=pop.Groups[1];
                 for(int t=0;t<200;t++)pop.Advance(near.Center,Fishery.Quiet,8);
                 Check(near.Alarm==0,"a quiet engine scattered the school");

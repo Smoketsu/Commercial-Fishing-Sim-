@@ -29,7 +29,7 @@ Nate asked for more schools all over the map, farther away, so that a long trip 
 
 | Region | Rod schools | Herring schools | Cod and halibut grounds | Farthest new ground |
 | --- | --- | --- | --- | --- |
-| Gull Inlet | 32, now 50 | 9, now 18 | 6, now 13 | Deep ledge, 1,410 m |
+| Gull Inlet | 32, now 50 | 9, now 24 | 6, now 13 | Deep ledge, 1,410 m |
 | Bell Bank | 1, now 6 | 6, now 8 | none | North edge, 1,860 m |
 | Needle Sound | 6, now 11 | none | 8, now 11 | Open door, 1,680 m |
 | Ice Strait | 6, now 10 | 5, now 7 | 5, now 7 | North mouth, 1,780 m |
@@ -38,21 +38,32 @@ Nate asked for more schools all over the map, farther away, so that a long trip 
 
 What a long trip gives:
 - **Larger fish.** They grow with the distance up to 1,600 m, before up to 1,000. See [where the big ones are](Fish-Size.md#where-the-big-ones-are).
-- **Full schools.** A rod school whose bank is more than 900 m out has 32 fish and all of them feed. That goes for the older banks out there too. Before, they had 24 to 32, and in many a part rested below.
-- **Two sets in one trip.** Gannet bank, Long water and Cape deep each have two herring schools about 100 m apart.
+- **Full schools.** A rod school whose bank is more than 900 m out has 32 fish, and all of them feed all day until noise scares them. The others rise and sink in turns of 170 seconds. That goes for the older banks out there too. Before, they had 24 to 32, and in many a part rested below.
+- **Six hauls in one place.** Gannet bank, Long water and Cape deep each have four herring schools beside their two rod schools. That fills the Blue Heron.
 
-What a whole day in Gull Inlet brings, from `Tools/CampaignTrial`'s scripted players with the price by size added. The boat is put beside the fish, so finding them is not counted, and real players land less. The catch is the same near and far, because there is still time to fill up:
+What a day in Gull Inlet brings, from `Tools/CampaignTrial`'s scripted players. The boat is put beside the fish, so finding them is not counted, and real players land less.
 
-| Ground | Metres | Sailing out and home | Tin Minnow, 24 rod mackerel | Blue Heron, 192 herring |
-| --- | --- | --- | --- | --- |
-| Stack race | 214 | 2 to 3 min | $624 | $7,490 |
-| Long ledge | 495 | 4 to 5 min | $693 | $8,310 |
-| Blue reach | 704 | 5 to 6 min | $738 | $8,850 |
-| Gannet bank | 1,226 | 8 to 9 min | $820 | $9,840 |
-| Long water | 1,333 | 9 to 10 min | $841 | $10,090 |
+Tin Minnow with two rods fills up with 24 mackerel near and far, because there is time enough:
+
+| Ground | Metres | Sailing out and home | 24 mackerel |
+| --- | --- | --- | --- |
+| Stack race | 214 | 2 to 3 min | $624 |
+| Long ledge | 495 | 4 to 5 min | $693 |
+| Blue reach | 704 | 5 to 6 min | $738 |
+| Gannet bank | 1,226 | 8 to 9 min | $820 |
+| Long water | 1,333 | 9 to 10 min | $841 |
+
+The Blue Heron fills her hold with six hauls. Counted with the fish that really are at one place, on three days each:
+
+| Place | Sailing out and home | What she nets | A full hold |
+| --- | --- | --- | --- |
+| Schools within 300 m of Lamp run | 3 min | Four to six herring schools, the rest mackerel | $6,560 to $7,470 |
+| Gannet bank | 9 min | Four herring and two mackerel schools | $8,770 to $8,780 |
+| Long water | 10 min | The same | $8,360 to $8,500 |
+| Cape deep | 9 min | Four herring and two pollock schools | $8,990 to $9,030 |
 
 - The farthest net ground, Outer edge in Bell Bank, takes the Blue Heron 12.9 of the day's 21 minutes out and home. A scripted helm reached every new net and longline ground and came home without touching anything.
-- Jobs still send the crew to one of the nearest good grounds, never only to the far ones. A few halibut jobs now name a new ground.
+- Jobs still send the crew to one of the nearest good grounds, never only to the far ones. A few halibut jobs now name a new ground. No job names a cod or halibut ground more than 1,600 m out, such as Far hole in Ice Strait: sailing there and back and one longline take nearly the whole day. They stay on the map.
 - The new grounds in the five charted regions lie where squalls pass, as the older ones do. Only Bell Bank's five rod banks were not placed by that. So a long trip can meet weather. Those of Gull Inlet don't have to.
 - Every kind stays in the region it already lived in. Crab, shrimp, squid, tuna and scallops have no new grounds: all but tuna and scallops pay one price whatever their size, so a far ground would only cost time, and those two already bring the most.
 - Nothing more is sent over the network. Guests only ever get the three feeding schools closest to the boat. Saves are unchanged.
@@ -115,6 +126,10 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `full`, `home` | `Population(seed)` | | Whether the school being placed is such a one, and the number of its bank |
 | `ChartedWater.RodStock(p)`, `Stock(s,first)` | ChartedWater.cs | 24 or 32 | Fish in the rod school that lives at `p`, and the call that fills a school. `first` is the one nearest the quay, which all feeds |
 | `Rods`, `lines`, `bank` | BellWater.cs | 6 | Place in `Banks` of the first bank with a mackerel school of its own, number of the first such school, and the bank of the one being placed |
+| `School.Rich` | Grounds.cs | | Whether a school is a rod school of a bank beyond `Outer`, which feeds all day |
+| `NetHaul.Near(s,p,reach)` | NetHaul.cs | | Whether a fish of school `s` can be within `reach` metres of `p`. A longline's hooks and Tin Minnow's net skip the other schools, so more schools cost the host little |
+| `middle`, `wide` | `NetHaul.Encircle` | | Middle of the floats, and metres from there to the farthest one |
+| `JobChart.LineTrip` | JobChart.cs | 1,600 m | Farthest cod or halibut ground that a job names |
 | `most` | `JobChart.Best` | | Fish at the best of the three nearest grounds, which the others are measured against |
 | `Banks.Kind(p)` | Grounds.cs | | Fish of a rod school at a place. Guests are not told it, so every screen works it out |
 | `best`, `near` | `Banks.Kind` | | The closest bank so far, and its distance in widths of that bank |
@@ -170,7 +185,7 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 
 ## Checks
 
-`FishPlaces`, `LongTrips`, `FishMovedJobs`, `PollockFight`, `PollockTub`, `SalmonDay`, `SalmonNet` and `SalmonHeron` run in `Tools/Checks`, and `HalibutGoBack` in `Tools/Longline`.
+`FishPlaces`, `LongTrips`, `SchoolsInReach`, `FishMovedJobs`, `PollockFight`, `PollockTub`, `SalmonDay`, `SalmonNet` and `SalmonHeron` run in `Tools/Checks`, and `HalibutGoBack` in `Tools/Longline`.
 
 ## Later
 

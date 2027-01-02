@@ -119,7 +119,7 @@ namespace Minnow
             Rod("Cape lee",Habitat.Headland,P(1240,360)),Rod("West bay",Habitat.Cove,P(300,830)),
             // These lie in the wind. Long trips, for full schools of larger fish.
             Rod("Berg water",Habitat.Channel,P(1120,930)),Rod("Strait end",Habitat.Channel,P(1480,900)),
-            Rod("Far ice",Habitat.Offshore,P(1850,800)),Rod("North mouth",Habitat.Offshore,P(1840,1040))};
+            Rod("Far hole",Habitat.Offshore,P(1850,800)),Rod("North mouth",Habitat.Offshore,P(1840,1040))};
 
         // Only the map's edges. The shores and bergs have collision shapes.
         public float Bare(V p)

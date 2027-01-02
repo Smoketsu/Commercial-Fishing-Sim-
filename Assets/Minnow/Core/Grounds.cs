@@ -166,16 +166,22 @@ namespace Minnow
             new HerringGround("Hook water",-20,190,32),
             new HerringGround("Middle ground",170,130,32),
             new HerringGround("Drift edge",230,-260,32),
-            // Farther out. From Gannet bank on they come in pairs, so one trip has two sets.
+            // Farther out. From Gannet bank on they come in fours. With the two rod schools there, one trip fills the Blue Heron.
             new HerringGround("North rip",360,470,32),
             new HerringGround("South rip",330,-520,32),
             new HerringGround("Blue reach",560,330,32),
             new HerringGround("Gannet bank",940,560,32),
             new HerringGround("Gannet bank",1040,600,32),
+            new HerringGround("Gannet bank",900,660,32),
+            new HerringGround("Gannet bank",1020,710,32),
             new HerringGround("Long water",1220,-360,32),
             new HerringGround("Long water",1310,-310,32),
+            new HerringGround("Long water",1200,-460,32),
+            new HerringGround("Long water",1380,-400,32),
             new HerringGround("Cape deep",400,-1100,32),
-            new HerringGround("Cape deep",500,-1130,32)};
+            new HerringGround("Cape deep",500,-1130,32),
+            new HerringGround("Cape deep",340,-1190,32),
+            new HerringGround("Cape deep",530,-1230,32)};
         public static int Nearest(V p) // Index into All. p: world position.
         {
             int best=0;
@@ -227,6 +233,8 @@ namespace Minnow
             // Cod, halibut, shrimp and scallops lie on the bottom, below any rod, so rods and gulls ignore them.
             public bool Bottom=>Species==StockKind.Cod || Species==StockKind.Halibut || Species==ShrimpGround.Kind || Species==ScallopGround.Kind;
             internal bool netOnly; // Gulls and the chart show this school, but rods cannot catch from it.
+            /// <summary>Whether this is a rod school of a far bank, which feeds all day. It goes by the bank, wherever the school swims or a net drives it.</summary>
+            public bool Rich=>!netOnly && !Bottom && Population.Full(den-driven);
             internal float left,clocked; // Salmon: metres to the closed water, and seconds into the current swim and rest. See SalmonRun.
             internal int penned=-9; // Last tick that a closing net was round it.
             internal uint alive,held;
@@ -433,7 +441,7 @@ namespace Minnow
                 V away=s.Center-Fishery.Flat(boat);
                 float d=away.Length(),threat=noise*Math.Clamp((31-d)/16,0,1);
                 s.Alarm=Max(Min(threat,s.Alarm+.018f),Max(0,s.Alarm-.0025f));
-                if(s.Id>1 && s.peak>0)
+                if(s.Id>1 && s.peak>0 && !s.Rich)
                 {
                     float feed=.5f+.5f*Sin(Tick*Motor.Dt*.037f+s.startPhase);
                     float target=s.peak*(.22f+.78f*feed);
