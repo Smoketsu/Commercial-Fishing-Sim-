@@ -120,6 +120,13 @@ namespace Minnow
                 string file=Path.Combine(folder,path);Directory.CreateDirectory(Path.GetDirectoryName(file));File.WriteAllBytes(file,bytes);
             }
         }
+        // Makes a link to a folder.
+        static void LinkTo(string link,string folder)
+        {
+            var make=Path.DirectorySeparatorChar=='\\'?new System.Diagnostics.ProcessStartInfo("cmd.exe",$"/c mklink /J \"{link.Replace('/','\\')}\" \"{folder.Replace('/','\\')}\""):new System.Diagnostics.ProcessStartInfo("ln",$"-s \"{folder}\" \"{link}\"");
+            make.UseShellExecute=false;make.CreateNoWindow=true;
+            using(var run=System.Diagnostics.Process.Start(make))run.WaitForExit();
+        }
         static bool SameBuild(string a,string b)
         {
             string[] Names(string folder)=>Directory.GetFiles(folder,"*",SearchOption.AllDirectories).Select(f=>f.Substring(folder.Length+1)).OrderBy(f=>f,StringComparer.Ordinal).ToArray();
@@ -209,6 +216,40 @@ namespace Minnow
                     Check(!File.Exists(Path.Combine(before,"level0")) && File.Exists(Path.Combine(Spare("Your files"),"mine")),"what was checked is done");
                     player=New();player.Look().Wait();
                     Check(!Directory.Exists(before) && !File.Exists(rest) && File.ReadAllBytes(Path.Combine(Spare("Your files 2"),"late")).SequenceEqual(Noise(22,10)),"the next start saves it");
+                    // Meanwhile somebody replaces the folder with a link to another one, which even has a file of the game's.
+                    string outside=Path.Combine(root,"outside"),aside=Path.Combine(root,"aside");
+                    WriteBuild(outside,("level0",big),("mine",Noise(20,10)));
+                    Clean();Left();Updater.Stamp(before,1,open);
+                    web.Asked=()=>{Directory.Move(before,aside);LinkTo(before,outside);};
+                    player=New();player.Look().Wait();
+                    Check((File.GetAttributes(before)&FileAttributes.ReparsePoint)!=0 && File.Exists(rest),"stopped at the link");
+                    Check(File.Exists(Path.Combine(outside,"level0")) && File.Exists(Path.Combine(outside,"mine")) && !Directory.Exists(Path.Combine(game,"Your files")),"nothing goes through the link");
+                    Directory.Delete(before);Directory.Delete(aside,true);
+                    // While "new" is checked, a file arrives in "old", which was empty.
+                    WriteBuild(Path.Combine(fresh,"Minnow_Data"),("level0",late));Updater.Stamp(Path.Combine(fresh,"Minnow_Data"),2,open);
+                    web.Asked=()=>WriteBuild(before,("late",Noise(22,10)));
+                    player=New();player.Look().Wait();
+                    Check(!Directory.Exists(fresh) && File.Exists(rest) && File.Exists(Path.Combine(before,"late")),"the note stays for the other folder");
+                    player=New();player.Look().Wait();player.Fetch().Wait();
+                    Check(player.Now==Updater.Step.Ready && !File.Exists(rest) && File.ReadAllBytes(Path.Combine(Spare("Your files 2"),"late")).SequenceEqual(Noise(22,10)),"saved at the next start, before the next download: "+player.Problem);
+                    player.Dispose();
+                    if(Path.DirectorySeparatorChar=='\\')   // While a file of the game's is checked, another program keeps trying to put one of the player's in its place.
+                    {
+                        string theirs=Path.Combine(root,"theirs"),target=Path.Combine(before,"level0"),ahead=Path.Combine(before,"empty"); // ahead: goes just before.
+                        Clean();Left();WriteBuild(before,("empty",new byte[0]));Updater.Stamp(before,1,open);
+                        File.WriteAllBytes(theirs,Noise(23,10));
+                        var swap=new Thread(()=>
+                        {
+                            while(File.Exists(ahead))Thread.Yield();
+                            while(File.Exists(target) && File.Exists(theirs))
+                                try{File.Move(target,aside);File.Move(theirs,target);}catch(Exception e) when(e is IOException || e is UnauthorizedAccessException){}
+                        }){IsBackground=true};
+                        web.Asked=()=>swap.Start();
+                        player=New();player.Look().Wait();
+                        Check(swap.Join(30000),"the other program ends");
+                        player=New();player.Look().Wait();
+                        Check(!File.Exists(rest) && Directory.GetFiles(root,"*",SearchOption.AllDirectories).Any(f=>new FileInfo(f).Length==10 && File.ReadAllBytes(f).SequenceEqual(Noise(23,10))),"a file put in place of a checked one is not lost");
+                    }
                     Clean();WriteBuild(Spare("Your files"),("mine",Noise(20,10)));
                     // The number in the folder is that of another version, whose list has files of the same names. The note says "new", but was cut off.
                     string undone=Path.Combine(fresh,"Minnow_Data");
@@ -395,7 +436,7 @@ namespace Minnow
                                     string at=Path.Combine(work,file=="parent"?"old/Minnow_Data/Mods":file=="named"?"old/Minnow_Data/level0":"old");
                                     WriteBuild(game+" other",("x",Noise(15,10)),("mine",Noise(16,10)));
                                     string link=game+" link";  // Made elsewhere first, so that the folder is gone for a moment only. A waiting script would make it again.
-                                    using(var make=Path.DirectorySeparatorChar=='\\'?Start("cmd.exe",$"/c mklink /J \"{link}\" \"{game} other\""):Start("ln",$"-s \"{game} other\" \"{link}\""))make.WaitForExit();
+                                    LinkTo(link,game+" other");
                                     if(file=="link")Directory.Delete(at,true);else if(file=="named")File.Delete(at);else Directory.Move(at,game+" aside");
                                     Directory.Move(link,at);
                                     Check(File.Exists(Path.Combine(at,"x")),name+"the link");
