@@ -76,9 +76,15 @@ namespace Minnow
                     jobs.Add(plant.Context(0));racks.Add(plant.Bay(hand.Pos));
                     stations.Add(Deck.Nearby(p,Mode.Deck,0));seams|=Danger.Nearby(p);
                 }
-            // A loose crate at the foot of a ladder has E, so R climbs there.
-            hand.Pos=new V(1.36f,HeronDeck.Floor,4.15f);plant.Loose[0]=new FreeBox{On=true,X=1.1f,Z=4.15f};
-            Check(plant.Context(0)==Chore.Pickup && plant.Context(0,true)==Chore.Ladder && HeronUI.Prompt(plant,0).EndsWith("R  Go up"),"shut in by a crate: "+HeronUI.Prompt(plant,0));
+            // A loose crate at the foot of the forward ladder has E, so R climbs there. The crate lies as close as it can slide.
+            plant.Loose[0]=new FreeBox{On=true,X=-.735f,Z=13.4f};int shut=0; // shut: spots where the crate has E and R climbs.
+            foreach(var (x,z) in hold.Keys)
+            {
+                hand.Pos=new V(x*cell,HeronDeck.Floor,z*cell+HeronHull.Mid);
+                if(plant.Context(0)!=Chore.Pickup || plant.Context(0,true)!=Chore.Escape)continue;
+                shut++;Check(HeronUI.Prompt(plant,0).EndsWith("R  Go up"),"shut in by a crate: "+HeronUI.Prompt(plant,0));
+            }
+            Check(shut>0,"no spot with both the crate and the ladder");
             plant.Loose[0]=default;
             foreach(var job in new[]{Chore.Net,Chore.Sort,Chore.Cut,Chore.Pack,Chore.Lock,Chore.Ladder,Chore.Escape,Chore.Power,Chore.Gate})
                 Check(jobs.Contains(job),"no way to "+job);
