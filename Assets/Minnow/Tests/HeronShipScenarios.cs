@@ -892,6 +892,31 @@ namespace Minnow
             FishPour.Curl(ref mid,ref up,.31f,.1f);FishPour.Curl(ref nose,ref ahead,.31f,.1f);
             Check(mid.Y>.01f && nose.Y<-.01f && up.Y>.999f && MathF.Abs(ahead.Z)>.2f && MathF.Abs(ahead.Length()-1)<1e-4f,$"a bent fish: {mid}, {nose}, {ahead}");
         });
+        // Every length that a net passes through on its way out and in gives a line of few points. In Unity this once never ended, see HeronNets.Towed.
+        static void HeronNetLengths()=>OnHeron(()=>
+        {
+            foreach(bool trawling in new[]{false,true})
+            {
+                var t=new HeronTrip(1);var nets=new HeronNets();var plant=t.Ship.Plant;
+                if(!trawling)t.Park(1);
+                t.Stand(1,.3f,1.45f);if(trawling)t.Must(1,Chore.FitTrawl,true);
+                int most=0,frames=0;              // Most rings of netting in one tube, and how often that was looked at.
+                void Look(float dt)               // dt: seconds since the last look.
+                {
+                    nets.Step(plant,t.Hull.Local(t.Ship.Trawl.Mouth)+V.UnitZ*HeronHull.Mid,p=>new V(p.X,-1.25f,p.Z),dt);frames++;
+                    foreach(int rings in nets.Folds.Ends)most=Math.Max(most,rings);
+                    Check(most<100,$"{most} rings of netting in one piece, phase {plant.NetPhase}, {plant.NetTime:F2} s left");
+                }
+                void Move()                       // Until the net is out, or in again.
+                {
+                    for(int n=0;n<5;n++)Look(1e-6f); // It has hardly left the drum.
+                    for(int n=0;n<3000 && plant.NetPhase%2==1;n++){t.Run(1);for(int k=0;k<8;k++)Look(HeronWatch.Dt/8);}
+                }
+                t.Must(1,Chore.Net);Move();Check(plant.NetPhase==2,"the net is out");
+                t.Stand(1,.3f,1.45f);t.Must(1,Chore.Net);Move();
+                Check(plant.NetPhase==0 && most>10 && frames>3000,$"{frames} looks at a net on its way, {most} rings");
+            }
+        });
         // The crane that holds the nets and the dredge: it stays in one piece wherever it goes, gets there in time, and folds back.
         static void HeronCraneArm()=>OnHeron(()=>
         {
