@@ -571,9 +571,17 @@ namespace Minnow
                 trial.PortRequest(1,Order(PortAction.Depart));
                 yield return new WaitForSecondsRealtime(1);
                 var watch=(Watch)Field("sim").GetValue(trial);
-                trial.vessel.body.linearVelocity=trial.vessel.body.angularVelocity=Vector3.zero;
-                trial.vessel.body.position=Harbor.Berth.U()+Vector3.up*.8f;trial.vessel.body.rotation=Quaternion.identity;
+                void Place(System.Numerics.Vector3 at) // Moves the boat to a world point, stopped and level.
+                {
+                    trial.vessel.body.linearVelocity=trial.vessel.body.angularVelocity=Vector3.zero;
+                    trial.vessel.body.position=at.U()+Vector3.up*.8f;trial.vessel.body.rotation=Quaternion.identity;
+                }
+                Place(Harbor.Berth+System.Numerics.Vector3.UnitX*100); // The buyer only deals with a boat that has been out.
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That((int)company.Book.Lines,Is.Not.EqualTo(0),"the company saw her leave");
+                Place(Harbor.Berth);
                 yield return new WaitForSecondsRealtime(4);
+                Assert.That(Harbor.Inside(trial.Latest.Hull) && Harbor.Safe(trial.Latest.Hull,0),Is.True,"lies still in the berth");
                 void Stand(System.Numerics.Vector3 at){var s=watch.Crew[0];s.Board(at);watch.Crew[0]=s;} // Puts the player at a place on deck, metres.
                 var chest=new System.Numerics.Vector3(-.8f,0,-.35f); // Beside the ice chest.
                 foreach(bool tied in new[]{false,true})
