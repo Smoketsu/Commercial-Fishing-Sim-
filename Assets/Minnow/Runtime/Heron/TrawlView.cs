@@ -36,6 +36,7 @@ namespace Minnow.Heron
         readonly System.Func<string,Transform,Vector3,float,Transform> add; // ShipView.AddGear. Null, or a null answer, leaves that piece out.
         readonly float[] turn=new float[2]; // Way each held pusher faces now, degrees.
         readonly bool[] held=new bool[2];   // It was in somebody's hands in the last frame.
+        readonly Transform trip;            // The orange float straight above the dredge, so that the skipper can steer it between the flags of a bed.
         readonly Transform telltale;        // The orange float on the dredge's wire. It jumps when something goes in, and the skipper sees it from the wheel.
         Vector3 mouth;                      // Smoothed mouth of the net in the world.
         bool towing,hauled;                 // The net, and the cod end, were drawn in the last frame.
@@ -83,6 +84,7 @@ namespace Minnow.Heron
             if(rod!=null && sea!=null)water=new NettedFish(root,rod,paints,lit,HeronTrawl.Shown,sea);
             for(int n=0;n<2;n++)warps[n]=NetRigView.Part(root,PrimitiveType.Cylinder,rope,Vector3.zero,Vector3.one);
             telltale=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.36f);
+            trip=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.9f);
             shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);
         }
         public void Dispose(){shrimp.Dispose();scallops.Dispose();foreach(var m in paints)Object.Destroy(m);} // The boat model destroys the rest.
@@ -105,7 +107,7 @@ namespace Minnow.Heron
         {
             var t=w.Trawl;
             float near=1-Mathf.Exp(-16*Time.deltaTime); // Share of the way to a new place in this frame.
-            Net(w,t,sea);Catch(w,t);Bag(w,t);Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);scallops.Show(w,me,near);
+            Net(w,t,sea);Catch(w,t);Bag(w,t);Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);scallops.Show(w,me,near);scallops.Flags(t,sea);
             for(int n=0;n<2;n++)
             {
                 var p=t.Pushers[n];var tool=tools[n];
@@ -131,7 +133,7 @@ namespace Minnow.Heron
             bool show=t.On && w.NetPhase!=0 && !(w.NetPhase==3 && w.NetTime<=rise); // At the end the cod end takes its place.
             astern.gameObject.SetActive(show);
             foreach(var rod in warps)rod.gameObject.SetActive(show);
-            telltale.gameObject.SetActive(show && t.Dredging);
+            telltale.gameObject.SetActive(show && t.Dredging);trip.gameObject.SetActive(show && t.Dredging && w.NetPhase==2);
             if(!show){towing=false;return;}
             astern.gameObject.SetActive(!t.Dredging); // The dredge works out of sight.
             var at=t.Mouth.U();
@@ -149,7 +151,7 @@ namespace Minnow.Heron
                 const float along=3.1f;          // Metres of wire from the post to the float, which is then behind the transom at the height of the horizon.
                 Vector3 end=root.InverseTransformPoint(middle),knee=Vector3.MoveTowards(hoists[1],end,along)+scallops.Shake(t);
                 Stretch(warps[0],hoists[1],knee,.016f);Stretch(warps[1],knee,end,.016f);
-                telltale.localPosition=knee;
+                telltale.localPosition=knee;trip.position=middle+Y*t.Deep; // On the surface.
                 return;
             }
             for(int n=0;n<2;n++)

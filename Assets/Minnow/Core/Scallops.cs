@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using V=System.Numerics.Vector3;
 using F=System.Numerics.Vector2; // A place on the deck: X starboard, Y forward. Model metres from the transom, as in HeronDeck.
@@ -10,26 +11,42 @@ namespace Minnow
     {
         // Same number as MarketFish.Scallop. Not in the StockKind list, because Tools/Operations builds with an older Grounds.cs.
         public const StockKind Kind=(StockKind)13;
-        public readonly string Name; // Shown on the job chart.
+        public readonly string Name; // Of the ground, shown on the job chart. Its beds share it.
         public readonly V Point;     // Middle of the bed, world metres. Scallops stay where they are.
         public readonly int Stock;   // Scallops on it each new day, at most 32. Trial value.
         readonly float turn;         // Where its first boulder lies, degrees.
-        ScallopGround(string name,float x,float z,int stock,float turn){Name=name;Point=new V(x,0,z);Stock=stock;this.turn=turn;}
-        public const float Radius=16;  // Size of the bed, metres.
-        public const int Boulders=3;   // Big rocks on each bed.
+        ScallopGround(string name,V point,float turn){Name=name;Point=point;Stock=32;this.turn=turn;}
+        public const float Radius=9;   // Size of the bed, metres. Small enough that one tow takes most of it. Trial.
+        public const int Boulders=3;   // Big rocks on and beside each bed.
+        public const int Patches=3;    // Beds on one ground, in a row. The first in the list is the middle one.
+        public const float Apart=45;   // Metres between two of them. Trial.
+        public const int Thin=8;       // With fewer scallops left than this a bed is done: no flags, and the panel points to the next one. Trial.
+        public const float Flag=8;     // Each bed has four flag buoys, this far east or west and north or south of its middle, metres.
         // One of them, world metres. k: 0 to Boulders-1. The same ones every day, so a crew can learn them.
         public V Boulder(int k)
         {
             float a=(turn+k*137)*.017453293f; // Radians.
             return Point+new V(MathF.Sin(a),0,MathF.Cos(a))*(4+k*4.5f);
         }
-        static ScallopGround Bell(string name,float east,float north,float turn)=>
-            new ScallopGround(name,Harbor.Berth.X+east-225,Harbor.Berth.Z+north-300,32,turn); // The numbers of BellWater.P.
-        static readonly ScallopGround[] none=Array.Empty<ScallopGround>(),bell={
-            Bell("Bell rocks",420,560,20),Bell("Middle shell",560,560,75),Bell("North shell",420,1010,130),Bell("Rib gravel",1050,700,250)},
-            gull={
-            new ScallopGround("Lamp gravel",150,20,32,40),new ScallopGround("East gravel",330,60,32,110),
-            new ScallopGround("South gravel",220,-260,32,200),new ScallopGround("North gravel",160,340,32,300)};
+        // The beds of one ground. east, north: its middle, world metres. turn: as above, for the first bed. row: the way the beds lie, degrees from north.
+        static ScallopGround[] Ground(string name,float east,float north,float turn,float row)
+        {
+            var beds=new ScallopGround[Patches];
+            for(int k=0;k<Patches;k++)beds[k]=new ScallopGround(name,new V(east,0,north)+Soundings.Unit(row)*(k==0?0:k==1?-Apart:Apart),turn+k*50);
+            return beds;
+        }
+        static ScallopGround[] Bell(string name,float east,float north,float turn,float row)=>
+            Ground(name,Harbor.Berth.X+east-225,Harbor.Berth.Z+north-300,turn,row); // The numbers of BellWater.P.
+        static ScallopGround[] Join(params ScallopGround[][] grounds)
+        {
+            var all=new List<ScallopGround>();foreach(var g in grounds)all.AddRange(g);
+            return all.ToArray();
+        }
+        static readonly ScallopGround[] none=Array.Empty<ScallopGround>(),bell=Join(
+            Bell("Bell rocks",420,560,20,0),Bell("Middle shell",560,560,75,30),Bell("North shell",420,1010,130,105),Bell("Rib gravel",1050,700,250,15)),
+            gull=Join(
+            Ground("Lamp gravel",150,20,40,0),Ground("East gravel",330,60,110,30),
+            Ground("South gravel",220,-260,200,150),Ground("North gravel",160,340,300,15));
         // The beds of a region. Empty where there are none.
         public static ScallopGround[] In(RegionId id)=>id==RegionId.BellBank?bell:id==RegionId.GullInlet?gull:none;
         public static ScallopGround[] All=>In(Region.Now.Id); // In the water the boat sails.
@@ -41,8 +58,8 @@ namespace Minnow
     public static class Rubble
     {
         public const StockKind Kind=(StockKind)100;  // Never in a school or in the books.
-        public const float Step=4;                   // Metres of bottom that bring up one piece. Trial.
-        public const int Most=28;                    // Pieces in one haul. Trial.
+        public const float Step=8;                   // Metres of bottom that bring up one piece. Trial.
+        public const int Most=12;                    // Pieces in one haul. Leaves room for 48 scallops, a full hold, in HeronTrawl.Heap. Trial.
         // One piece. key: any number. The look travels in the place where a fish has its freshness.
         public static FishMark Piece(long key)
         {

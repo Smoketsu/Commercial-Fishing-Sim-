@@ -74,7 +74,7 @@ Scripted: the boat is held beside the fish, and the player does nothing but stee
 | Tuna, boat following it | 1 tuna, $600 | 4.5 min | $525 |
 | Blue Heron, ring net | 11 of 12 boxes | 2.5 min | $1,050 for mackerel, which is 11 boxes |
 | Blue Heron, shrimp | 9 boxes, $1,350 | 6 min | $1,050 |
-| Blue Heron, scallops | 8 boxes, $1,200 | 9.3 min | $1,050 |
+| Blue Heron, scallops | 9 boxes, $1,350 | 11.6 min | $1,050 |
 | Northbound | 80 crab, $1,000 | 8.4 min | $875 |
 
 The longline earns less than its quota with two players as well. The rods make up for it on the same day.

@@ -335,6 +335,7 @@ namespace Minnow
                 string alert=reviewing?"PIER PREVIEW   /   ESC CLOSE":latest.Risk.Water.Alarm?"BILGE ALARM":
                     latest.Risk.Alert?"SQUALL. HOLD Q TO BRACE":null;
                 for(int i=0;i<6;i++)if(latest.At(i).Id!=0 && Danger.Wet(latest.At(i).Mode))alert="CREW OVERBOARD";
+                chart.Beds=Deck.Boat!=Boat.BlueHeron?0:reviewing || Plant==null?-1:Plant.Trawl.Beds; // At the pier every bed of the day to come.
                 chart.Birds=reviewing?default:BirdsNow;chart.BirdTick=latest.Tick;
                 chart.Solo=!reviewing && CanDraw;chart.Track=chart.Solo?sim.Path:null;
                 var here=Region.Now.Id; // The boat's own region, put back after drawing.
@@ -405,6 +406,12 @@ namespace Minnow
             }
             ChartPins();
         }
+        // Whether a world point is on this player's screen.
+        bool InView(Vector3 at)
+        {
+            var seen=eyes.WorldToViewportPoint(at);
+            return seen.z>0 && seen.x>=0 && seen.x<=1 && seen.y>=0 && seen.y<=1;
+        }
         // The chart's markers in the world. The next marker and the shared fish also point the way when they are out of view.
         void ChartPins()
         {
@@ -412,8 +419,7 @@ namespace Minnow
             for(int i=0;i<r.Count;i++)
             {
                 var at=r.At(i).U()+Vector3.up*3; // Above the swell.
-                var seen=eyes.WorldToViewportPoint(at);
-                if(i>0 && (seen.z<=0 || seen.x<0 || seen.x>1 || seen.y<0 || seen.y>1))continue;
+                if(i>0 && !InView(at))continue;
                 PinWorld(at,$"Marker {i+1} · {Inlet.Range(boat,r.At(i)):F0} m",seaGlass);
             }
             if(markShown && plot.MarkNumber>0)
