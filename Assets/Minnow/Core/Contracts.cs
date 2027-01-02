@@ -185,6 +185,8 @@ namespace Minnow
         public static CatchPlan PlanFor(Contract c,int period,int cash,Func<Installation,bool> owns)=>CatchPlan.All
             .Where(p=>p.Fish==c.Fish && Meets(p,c.Threat) && c.Target<=Most(Region.Of(c.Region),p,c.Days) && (p.Ready(owns) || InReach(p,period,cash,owns)))
             .OrderBy(p=>p.Ready(owns)?0:1).FirstOrDefault();
+        /// <summary>Which of the two big boats goes out for a signed contract while the captain has not picked one. True: the Blue Heron, which catches its fish. False: the Northbound, also where her crab counts as well because every sale does.</summary>
+        public static bool ForHeron(Contract c)=>CatchPlan.All.Any(p=>p.Heron && p.Fish==c.Fish) && (c.Strict || !Region.Of(c.Region).Fish.Any(CommercialHold.Live));
         // One purchase away: the shop would sell it, the company can pay, and the plan then works.
         static bool InReach(CatchPlan plan,int period,int cash,Func<Installation,bool> owns)=>
             plan.Buy is Installation item && Commercial.Allowed(item,period-1,owns) && Commercial.Cost(item)<=cash && plan.Ready(x=>x==item || owns(x));

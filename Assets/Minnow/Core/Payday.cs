@@ -121,7 +121,7 @@ namespace Minnow
         public bool AtCounter=>Continue || Trade!=null && Stage==TripStage.Paid;
         public int LoadGrams,LoadCount,CargoRevision;
         public bool CounterReady,SimulatedFits;
-        public RailKit Rail; // Which kit the captain chose for the next trip when the company owns both. Drum picks the Blue Heron over the Northbound. Sent to guests, never saved.
+        public RailKit Rail; // Which kit goes out next: the captain's pick, or else the one for the contract. Drum picks the Blue Heron over the Northbound. Sent to guests, never saved.
         public CargoBatch[] Freight=Array.Empty<CargoBatch>();
         public int Cash=>Trade?.Cash(this) ?? Last?.Closing ?? 200;
         public int CargoValue(bool loose,bool late=false)
