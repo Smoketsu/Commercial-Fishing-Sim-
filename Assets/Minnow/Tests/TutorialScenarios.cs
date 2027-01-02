@@ -113,6 +113,8 @@ namespace Minnow
             var l=new Lesson(lesson,()=>t.Hull,()=>$"net {t.Ship.Plant.NetPhase}, aboard {t.Ship.Aboard}");t.Each=l.Step;t.Run(1);
             t.Stand(1,.3f,1.45f);l.On("Shoot the net");t.Must(1,Chore.Net);t.Run(210);
             l.On("Haul the net");t.Must(1,Chore.Net);t.Run(310);
+            l.On("Take a deck pusher");t.Stand(1,HeronTrawl.Rack.X,HeronTrawl.Rack.Y);t.Must(1,Chore.TakePusher);t.Run(2);
+            l.On("Push them down the hatch");t.Must(1,Chore.HangUp);Toss(t); // By hand, which does as well.
             l.On("Sort a box");t.Stand(1,-1.3f,5.17f);t.Must(1,Chore.Sort);t.Run(2);
             l.On("Gut it");t.Stand(1,-1.3f,6.67f);t.Must(1,Chore.Cut);t.Run(2);
             l.On("Pack it in ice");t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);t.Run(2);

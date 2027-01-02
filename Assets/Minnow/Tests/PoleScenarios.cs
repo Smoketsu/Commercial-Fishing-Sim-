@@ -70,9 +70,9 @@ namespace Minnow
             var plant=t.Ship.Plant;var rig=plant.Poles;
             t.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);Check(!t.Do(1,Chore.Chum),"no bait yet");
             Net(t);
-            Check(rig.Bait==12 && plant.Raw==0 && t.Ship.Aboard==0,"a haul fills half the tank, got "+rig.Bait+" and boxes "+plant.Raw);
-            Net(t);Net(t);
-            Check(rig.Bait==PoleRig.Tank && plant.Raw==0,"a full tank, got "+rig.Bait);
+            Check(rig.Bait==PoleRig.Tank && plant.Raw==0 && t.Ship.Aboard==0 && t.Ship.Trawl.Loose.Count==0,"one haul fills the tank, got "+rig.Bait+" and boxes "+plant.Raw);
+            rig.Fill(-5);int left=t.W.Grounds.Captured;Net(t); // The next one takes no more than there is room for.
+            Check(rig.Bait==PoleRig.Tank && t.W.Grounds.Captured==left+5,"a full tank, got "+rig.Bait);
             plant.Power=false;t.Run(PoleRig.DryTicks-5);Check(rig.Bait==PoleRig.Tank,"a short outage does no harm");
             plant.Power=true;t.Run(1000);plant.Power=false;t.Run(900);Check(rig.Bait==PoleRig.Tank,"they recover while the water runs");
             t.Run(200);Check(rig.Bait==PoleRig.Tank/2,"half die without water, left "+rig.Bait);
@@ -146,7 +146,7 @@ namespace Minnow
             p=Fish(good,quick,1500,()=>{if(good.W.Crew[2].Mode!=Mode.Deck)fell++;});
             Check(p.Landed>3 && fell>0,"a fish hits whoever stands behind, landed "+p.Landed);
             int gone=stock-good.W.Grounds.Groups[First(good,PoleRig.Skipjack)].Stock;
-            Check(gone==p.Landed && good.W.Grounds.Captured==p.Landed+12,"every fish leaves the school once, "+gone+" of "+p.Landed);
+            Check(gone==p.Landed && good.W.Grounds.Captured==p.Landed+PoleRig.Tank,"every fish leaves the school once, "+gone+" of "+p.Landed);
             // Hanging the pole up with a fish in the air and taking it again at once doesn't lose the fish.
             for(int tick=1500;tick<4000 && p.Phase!=PolePhase.Fly;tick++){Beside(good,First(good,PoleRig.Skipjack));if(good.Ship.Plant.Poles.Frenzy<.6f)good.Do(1,Chore.Chum);quick.Step(tick);good.Run(1);}
             Check(p.Phase==PolePhase.Fly,"no fish in the air");
@@ -166,12 +166,13 @@ namespace Minnow
         {
             var t=new HeronTrip(2);t.Run(1);var ship=t.Ship;var rig=ship.Plant.Poles;var pole=rig.Poles[1];Net(t);
             int school=First(t,PoleRig.Skipjack),tick=1;
+            for(int b=0;b<12;b++)ship.Plant.Count[b]=7; // Made up, so that there is room for twelve more boxes.
             for(int n=0;n<44;n++)                        // Eleven boxes from other schools, dropped through the hatch.
             {
                 ship.Trawl.Swing(school+1+n/16,n%16,new System.Numerics.Vector2(0,(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2),default,0,0);
                 if(n%4==3)t.Run(100);                    // Four at once, so that they share a box.
             }
-            Toss(t);Check(ship.Plant.Raw==11 && ship.Aboard==11,"eleven boxes, got "+ship.Aboard);
+            Toss(t);Check(ship.Plant.Raw==11 && ship.Aboard==95,"eleven boxes, got "+ship.Aboard);
             var fisher=new Fisher(t,2,1);
             for(int want=1;want<=2;want++)               // The first fish goes down the hatch, the second is still in the air.
             {
@@ -184,20 +185,20 @@ namespace Minnow
                 t.Must(2,Chore.HangPole);
                 if(want==1){t.Run(PoleRig.FlyTicks);Toss(t);}
             }
-            Check(pole.Phase==PolePhase.Fly && ship.Trawl.Loose.Count==0 && ship.Aboard==12,"one in the last box and one in the air");
+            Check(pole.Phase==PolePhase.Fly && ship.Trawl.Loose.Count==0 && ship.Full,"one in the last box and one in the air");
             Beside(t,school,200);t.Run(PoleRig.FlyTicks+5);Toss(t);
-            Check(ship.Plant.Raw==HeronShip.MaxBoxes && ship.Aboard==HeronShip.MaxBoxes && Raw(ship)==46,$"both in the twelfth box, got {ship.Aboard} boxes and {Raw(ship)} fish");
+            Check(ship.Plant.Raw==12 && ship.Aboard==HeronShip.MaxBoxes && Raw(ship)==46,$"both in the last box, got {ship.Aboard} boxes and {Raw(ship)} fish");
         });
         // Player 1 throws whatever lies on deck into the hatch, as after a tow. Does nothing while the deck is clear.
         static void Toss(HeronTrip t)
         {
             var ship=t.Ship;
-            for(int n=0;n<4000 && ship.Trawl.Loose.Count>0;n++)
+            for(int n=0;n<9000 && ship.Trawl.Loose.Count>0;n++)
             {
                 if(n%80==0)              // Beside the first of them, as close as one can stand.
                 {
                     var f=ship.Trawl.Loose[0];
-                    t.W.Crew[0].Board(Enumerable.Range(0,1200).Select(i=>new V(-2.4f+.2f*(i%25),0,2.6f+.15f*(i/25)-HeronHull.Mid))
+                    t.W.Crew[0].Board(Enumerable.Range(0,1600).Select(i=>new V(-2.4f+.2f*(i%25),0,.3f+.15f*(i/25)-HeronHull.Mid))
                         .Where(p=>!Deck.Blocked(p,1.78f,0) && Deck.Supported(p)).OrderBy(p=>HeronDeck.Range(p+V.UnitZ*HeronHull.Mid,f.At.X,f.At.Y)).First());
                 }
                 t.Do(1,Chore.Toss,true);
@@ -219,7 +220,7 @@ namespace Minnow
             }
             t.Must(2,Chore.HangPole);t.Hull=Hull(t.Hull.Origin+V.UnitX*200);t.Run(100); // Away from the school, so that its last box closes.
             Toss(t);
-            int bay=ship.Plant.Count[1]<=4?1:3,done=0;   // Rack for these boxes, and ticks spent on them.
+            int bay=Array.FindIndex(ship.Plant.Count,0,6,n=>n==0),done=0; // Empty rack for these boxes, and ticks spent on them.
             var stower=new HeronCrew(true,99,bay);var hand=new HeronCrew(false,99); // 99: they never shoot the net.
             var seen=new ShipPacket();                   // What both screens know.
             for(int raw=ship.Plant.Raw;raw>0 && !stower.Done;done++)
@@ -367,7 +368,8 @@ namespace Minnow
             b.Hull=HandBoat.Still(w.Grounds.Groups[school].Center+V.UnitX*8);rig.Fill(PoleRig.Tank);
             w.Crew[0].Board(new V(PoleRig.Rail[1].X,0,PoleRig.Rail[1].Y-HeronHull.Mid));b.Run();
             Check(w.ShipRequest(1,1000000,Chore.TakePole,false,b.Hull),"takes a pole");
-            Fish(HeronShip.MaxBoxes*HeronShip.PerBox-1);
+            for(int k=0;k<12;k++)p.Count[k]=7; // Made up, so that there is room for twelve more boxes.
+            Fish(12*HeronShip.PerBox-1);
             Stay(()=>ship.Full && ship.Trawl.Loose.Count==0,500,"twelve boxes begun");
             int thrown=rig.Throws;Stay(()=>rig.Throws>thrown,3000,"bait for the last place");
             Fish(dropped+1);Stay(()=>ship.PoleRoom(school)==0,500,"the last place is taken");

@@ -78,6 +78,7 @@ namespace Minnow
     public sealed class CommercialHold
     {
         // Live wells of the Northbound. Their baskets come after the boxes and do not use up a box place.
+        public const int Racks=96; // Boxes in the twelve racks of the Blue Heron, eight in each.
         public const int LiveSlot=20,LiveSlots=4,LiveCount=20; // Number of the first well, wells, and crab in a full one.
         /// <summary>Crab, which are kept and sold alive.</summary>
         public static bool Live(MarketFish kind)=>kind==MarketFish.KingCrab || kind==MarketFish.JonahCrab;
@@ -109,7 +110,7 @@ namespace Minnow
         public IEnumerable<CargoItem> Items=>items.Values;
         public CommercialHold(int trip,int capacity)
         {
-            if(trip<1 || capacity!=6 && capacity!=12 && capacity!=20)throw new ArgumentOutOfRangeException();
+            if(trip<1 || capacity!=6 && capacity!=20 && capacity!=Racks)throw new ArgumentOutOfRangeException();
             Trip=trip;Capacity=capacity;
         }
         // Validate a whole scoop before changing either the hold or the batch revision.

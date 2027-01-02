@@ -315,9 +315,9 @@ namespace Minnow
             for(int n=0;n<boxes;n++)
             {
                 t.Stand(1,-1.3f,6.67f);t.Must(1,Chore.Cut);t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);
-                t.Lower(1);t.Shelve(2,n<8?1:3);
+                t.Lower(1);t.Shelve(2,1+n/8*2);
             }
-            foreach(int b in new[]{1,3})if(!plant.Shut[b]){t.Stand(2,-.6f,HeronDeck.BayZ[b],true);t.Must(2,Chore.Release,true);}
+            t.Latch(2);
             t.Run(60);
             Check(!trawl.ShrimpNext,"the benches are empty");
             Check(t.Ship.Stow(commit) && t.Ship.Booked==boxes,"every box is booked");
@@ -326,7 +326,7 @@ namespace Minnow
 
         static void ShrimpTrip()=>OnHeron(()=>
         {
-            var t=Shrimping();var trawl=t.Ship.Trawl;var hold=new CommercialHold(1,12); // The company's own strict hold.
+            var t=Shrimping();var trawl=t.Ship.Trawl;var hold=new CommercialHold(1,CommercialHold.Racks); // The company's own strict hold.
             int bag=LandShrimp(t,ShrimpGround.All.Length,box=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box));
             Check(hold.Aboard==bag && hold.Items.All(p=>p.Kind==MarketFish.Shrimp && p.Fresh==3750),"the whole bag is sold as shrimp, "+hold.Aboard);
             // Only a company with the Blue Heron is asked for it, and only where the grounds are.

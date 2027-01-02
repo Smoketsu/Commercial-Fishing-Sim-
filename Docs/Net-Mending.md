@@ -1,6 +1,6 @@
 # Mending the net
 
-A job for a third person and up on the [Blue Heron](BlueHeron-Working-Boat.md). While the net is on its drum, a piece of it lies over the tub beside the drum, with three tears in it. Lace them up while you sail out or look for the next school, and the next haul brings more fish. Nobody has to do it: a torn net catches what it always did, so a crew of two loses nothing.
+A job for a third person and up on the [Blue Heron](BlueHeron-Working-Boat.md). While the net is on its drum, a piece of it lies over the tub beside the drum, with three tears in it. Lace them up while you sail out or look for the next school, and the next haul reaches deeper or wider. Nobody has to do it: a torn net catches what it always did, so a crew of two loses nothing.
 
 ![The net lies over the tub beside the drum, one tear closed and one half done](Nets/Mending.jpg)
 
@@ -20,15 +20,16 @@ Look where the net is going. If somebody lets it out while you have a needle in 
 
 | Net | Torn | Each tear you close | All three closed |
 | --- | --- | --- | --- |
-| Ring net | Up to 12 fish a haul, down to 4 m | 4 more fish, 3 m deeper | Up to 24 fish, down to 13 m |
+| Ring net | Down to 4 m | 4 m deeper | Down to 16 m |
 | Trawl | 12 m wide mouth | 2.4 m wider | 19.2 m wide |
 | Shrimp net | 12 m wide mouth | 2.4 m wider | 19.2 m wide |
 | Dredge | Nothing to mend | | |
 
-- In the tests, four tows of a trawl brought 67 fish with a torn net and 102 with a mended one. How much it helps depends on how well the tow goes across the school.
+- The ring net takes the whole school, torn or mended. A torn one reaches only schools that feed near the top. One closed tear also brings up a school that noise has driven down, and three bring up one that isn't feeding, at about 14 m. Over a deeper school the panel says **School too deep**.
+- In the tests, four tows of a trawl brought 67 fish with a torn net and 124 with a mended one. How much it helps depends on how well the tow goes across the school.
 - Every haul tears the net again. So does the kraken when it takes the net.
 - Each net keeps its own tears. Changing the net at the winch loses nothing.
-- A full hold is still 12 boxes, so mending fills it sooner and doesn't make it worth more.
+- Mending changes nothing about how much fits [on deck and in the hold](BlueHeron-Working-Boat.md#one-catch-start-to-finish).
 - When the ring net is for live bait, the tank's room is still the limit.
 - The [hired deckhand](Deckhand.md) mends nothing. It leaves the net on the drum while you mend and for five seconds after, so it never takes you overboard.
 - The panel at the top right shows how many tears are closed.
@@ -43,7 +44,7 @@ The host owns everything. Mending uses the same hands as [sorting shrimp](Shrimp
 | --- | --- |
 | [NetMending.cs](../Assets/Minnow/Core/NetMending.cs) | `NetBench`: the tears, the needles, and who goes over with the net |
 | [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs) | The wider mouth |
-| [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs) | The bigger haul of the ring net, new tears after a haul, the prompts, and the throw over the rail |
+| [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs) | The deeper reach of the ring net, new tears after a haul, the prompts, and the throw over the rail |
 | [Deckhand.Big.cs](../Assets/Minnow/Core/Deckhand.Big.cs) | The deckhand waits |
 | [MendView.cs](../Assets/Minnow/Runtime/Heron/MendView.cs) | Draws the netting, knots, twine, needles and hands |
 | [SeaTrial.Heron.cs](../Assets/Minnow/Runtime/SeaTrial.Heron.cs) | The mouse, sounds and messages |
@@ -89,8 +90,7 @@ The host owns everything. Mending uses the same hands as [sorting shrimp](Shrimp
 | --- | --- | --- |
 | `HeronTrawl.wider` | 1.2 m | What each closed tear adds to the mouth on both sides. Trial |
 | `HeronTrawl.Half` | 6 to 9.6 m | Half the width that the net fishes now |
-| `HeronShip.more` | 4 fish | What each closed tear adds to the most that one haul of the ring net brings, one box. Trial |
-| `HeronShip.deeper` | 3 m | How much deeper it then reaches. Trial |
+| `HeronShip.deeper` | 4 m | How much deeper each closed tear lets the ring net reach. Trial |
 | `HeronShip.claims` | | The fish of one haul are reserved in portions of at most 12. These are their numbers |
 | `Watch.Snatch(over, hull)` | 6.5 m/s to port, 3.2 up | Throws the people in `over` across the port rail. Trial |
 
@@ -125,4 +125,4 @@ In `SeaTrial.Heron.cs`:
 
 ## Checks
 
-`dotnet run -c Release --project Tools/Checks -- only Mend` checks the lacing, a skipped knot, two people at once, each net's own tears, the bigger hauls, what a guest sees, going over the rail from every side of the tub, and the waiting deckhand.
+`dotnet run -c Release --project Tools/Checks -- only Mend` checks the lacing, a skipped knot, two people at once, each net's own tears, which schools each net reaches, what a guest sees, going over the rail from every side of the tub, and the waiting deckhand.

@@ -8,7 +8,7 @@ The main job of [Noio Bay](Noio-Bay.md): skipjack, swung aboard one by one with 
 
 | Step | Where | Key |
 | --- | --- | --- |
-| Net live bait in the lagoon with the ring net. The panel shows the nearest place. Two hauls fill the tank | Winch controls at the stern | E |
+| Net live bait in the lagoon with the ring net. The panel shows the nearest place. One haul fills the tank | Winch controls at the stern | E |
 | Go out through the channel and look for diving birds | Wheel | W and S, A and D |
 | Stop beside the school, under 3 knots and within 28 m | Wheel | W and S |
 | Turn on the spray, then throw bait. Throw more when they lose interest | Bait well, port side near the stern | R, then E |
@@ -27,7 +27,7 @@ The main job of [Noio Bay](Noio-Bay.md): skipjack, swung aboard one by one with 
 - **The deckhand** nets the bait, throws it and runs the spray while you hold a pole, and puts the catch away afterwards. Once the hold takes no more of that school, it stops throwing bait and puts the catch away at once. So one player can fish too.
 - **Skipjack keeps as long as other fish**, and sells for $37.50, the same as a herring until prices are balanced.
 
-In a check with scripted players, three poles land 45 fish in 83 seconds of feeding, which is a full hold. One pole gets 11 from a school. Real players will be slower.
+In a check with scripted players, three poles land 64 fish in 129 seconds of feeding, which is 16 boxes. One pole gets 11 from a school. Real players will be slower.
 
 A good day counts as six boxes (`Day=900` in [Contracts.cs](../Assets/Minnow/Core/Contracts.cs)). Two scripted players, one on the bait and one on a pole, bring home 18 to 25 fish, $676 to $938, and the most a contract asks is $630 a day. The last box of a school is often part full, so boxes say little about the money. The bait runs out before the day does, so they never need a third school. Measured with `dotnet run -c Release --project Tools/CampaignTrial -- day`.
 
@@ -50,7 +50,7 @@ The game squeezes this a lot. A real boat baits at night or at dawn, fishes for 
 | --- | --- | --- |
 | `Skipjack`, `MarketFish.Skipjack` | 12 | Number of skipjack among the schools and in the books. They must be equal |
 | `Nehu` | 30 | Number of the bait fish among the schools. It is never sold |
-| `Tank`, `Bait` | 24 | Scoops of live bait the tank holds, and how many are in it. One haul brings 12. Trial |
+| `Tank`, `Bait` | 24 | Scoops of live bait the tank holds, and how many are in it. One haul fills it. Trial |
 | `DryTicks`, `Dry` | 3000 | Ticks without moving water until half the bait dies, and how many have passed |
 | `ThrowTicks`, `Throws` | 40 | Fewest ticks between two scoops, and scoops thrown so far, for the sound. Trial |
 | `Frenzy`, `Scoop`, `Fade` | 0 to 1, .3, .0008 | How wildly the school feeds, what a scoop adds, and what it loses each tick. Trial |
@@ -106,13 +106,13 @@ The model is the game's bluefin at 60 cm, a close relative of nearly the same sh
 | `PoleFrenzy` | No bait, no bites. A school goes down, its birds leave, and it comes back |
 | `PoleSwing` | Late and early swings catch nothing, a fish knocks down whoever stands behind, and one in the air lands even when its pole is hung up |
 | `PoleLastBox` | At a full hold, the last box waits for a fish in the air, also when the school is gone |
-| `PoleTrip` | Three poles fill the hold, every fish ends in one box, and a guest sees the same poles |
+| `PoleTrip` | Three poles fish until 16 boxes are aboard, every fish ends in one box, and a guest sees the same poles |
 | `PoleWire` | A damaged packet is refused |
 | `TutorialPoles` | One player finishes the tutorial, however long they wait. Hanging the pole up too soon leads back, and the lesson waits for a fish in the air |
 | `CareerNoio` | A company with the bay open plays until it has cleared a skipjack contract there |
 | `SoloUnstuck` | The deckhand gets on with a crate in its arms and no power, with a crate at the foot of a ladder, on its way up and down, and with a fish on the deck above it |
 | `SoloPoles` | One player with the deckhand fills the tank, fishes and books the catch. The deckhand comes up from the hold to throw bait at each new school |
-| `SoloPolesFull` | The hold fills up while somebody holds a pole. The deckhand throws bait for the last place, then none, and stows all twelve boxes |
+| `SoloPolesFull` | The hold fills up while somebody holds a pole. The deckhand throws bait for the last place, then none, and stows the last twelve boxes |
 
 `dotnet run -c Release --project Tools/Checks -- only Pole` runs those that start with that word.
 

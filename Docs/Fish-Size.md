@@ -103,7 +103,7 @@ The size of a fish comes from which fish it is, its school and its place there, 
 | In the tray | Size in the top bits of the four stamps the snapshot already had. The snapshot is as long as before |
 | Tin Minnow's net | Two bytes for each fish in `HaulState`. The largest message is 1,040 bytes |
 | Longline | Two bytes for each hook |
-| Blue Heron | Two bytes for each loose fish, and the kind and two bytes each for the next box on the benches, and for up to 12 fish in the net. Layout number 150 |
+| Blue Heron | Two bytes for each loose fish, and the kind and two bytes each for the next box on the benches, and for up to 12 fish in the net. Layout number 152 |
 
 ## Settings
 

@@ -14,7 +14,7 @@ namespace Minnow
         }
         static void HoldLimits()
         {
-            foreach(int capacity in new[]{6,12,20})
+            foreach(int capacity in new[]{6,20,CommercialHold.Racks})
             foreach(var kind in new[]{MarketFish.Herring,MarketFish.Mackerel,MarketFish.Pollock,MarketFish.Cod,MarketFish.Halibut})
             {
                 var h=new CommercialHold(3,capacity);

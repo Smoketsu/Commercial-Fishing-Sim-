@@ -14,7 +14,7 @@ namespace Minnow
         const int CFYC=0x43594643; // These three add who was hired for each day, the size of every fish sold and what the rod fish lost by lying warm: a company without commercial books,
         const int CFY9=0x39594643; // one with them,
         const int CFYX=0x58594643; // and a test company. An older build must not open them, because it would read a size as a gutted fish.
-        const int Largest=8388608; // Most bytes in a save. The Northbound full every day for 255 contracts comes to about five million.
+        const int Largest=33554432; // Most bytes in a save. The Blue Heron full every day for 255 contracts comes to about 15 million.
         const int CFYT=0x54594643; // A test company. Ordinary companies never carry it, so neither kind opens as the other.
 
         // The id of the books an ordinary company opens. Worked out from what never changes after contract one, so the
@@ -141,7 +141,7 @@ namespace Minnow
         }
         static CargoBatch[] ReadBatches(BinaryReader r)
         {
-            int n=r.ReadByte();Check(n<=CommercialHold.LiveSlot+CommercialHold.LiveSlots);
+            int n=r.ReadByte();Check(n<=CommercialHold.Racks);
             int well=CommercialHold.LiveSlot; // Lowest live well the next crab basket may stand in.
             var bins=new CargoBatch[n];int slot=0;
             for(int i=0;i<n;i++)
@@ -186,7 +186,7 @@ namespace Minnow
                 Check(sized || look<=1);
                 d.Items[i]=new CargoItem(lot,offset,school,sample,kind,air,grams,place,slot,ice,(look&1)!=0,supported,(look>>1)-1);
             }
-            var hold=new CommercialHold(1,20);
+            var hold=new CommercialHold(1,CommercialHold.Racks);
             Check(hold.Transfer(1,0,d.Ticks,0,d.Items));
             d.Cargo=hold.Batches(d.Ticks);
         }
@@ -226,7 +226,7 @@ namespace Minnow
                 Check(!active || d.Deposited==0 && d.Items.Length==0 && d.Awards.Length==0 && d.Ticks==0 &&
                     d.Disaster==Loss.None && !d.Late);
                 Check(d.Boxes.Length+d.Cargo.Count(x=>!CommercialHold.Live(x.Kind))+(d.LooseCount>0?1:0)<=
-                    (owned.Contains(Installation.Northbound)?20:owned.Contains(Installation.Heron)?12:6));
+                    (owned.Contains(Installation.Heron)?CommercialHold.Racks:owned.Contains(Installation.Northbound)?20:6));
                 Check(d.Packed>=0 && (d.Packed&CatchHold.BoxBits)>>(3*d.Boxes.Length)==0 && d.RodLoss<=d.Boxes.Sum()+d.LooseCents);
                 for(int k=0;k<d.Boxes.Length;k++)Check(ValidRod(d.InBox(k),d.Boxes[k]) && d.InBox(k)>0);
                 Check(ValidRod(d.LooseCount,d.LooseCents));

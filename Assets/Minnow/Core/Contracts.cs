@@ -40,7 +40,7 @@ namespace Minnow
             // The kit lands two or three fish a set, and a set takes about eight minutes. Two boxes, and four of rod fish.
             new CatchPlan{Fish=MarketFish.Cod,Gear="Longline kit",Day=640,Buy=Installation.LineKit},
             new CatchPlan{Fish=MarketFish.Halibut,Gear="Longline kit",Day=640,Buy=Installation.LineKit},
-            // Twelve boxes from her stern net.
+            // Twelve boxes from her stern net, a small part of what she can carry.
             new CatchPlan{Fish=MarketFish.Mackerel,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},
             new CatchPlan{Fish=MarketFish.Herring,Gear="Blue Heron net",Day=1800,Buy=Installation.Heron,Heron=true},
             // Four live baskets of 20 crab at $12.50.

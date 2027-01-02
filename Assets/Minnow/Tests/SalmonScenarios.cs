@@ -148,7 +148,7 @@ namespace Minnow
             var t=new HeronTrip(1);
             var school=t.W.Grounds.Groups.First(g=>g.Species==SalmonRun.Kind);
             NextRest(t.W.Grounds,school);
-            Check(t.Haul(school.Id)>=2 && t.W.Grounds.Captured>=8 && school.Capacity-school.Stock==t.W.Grounds.Captured,"salmon in her ring net "+t.W.Grounds.Captured);
+            Check(t.Haul(school.Id)>=2 && t.W.Grounds.Captured>=8 && school.Capacity-school.Stock==t.W.Grounds.Captured && Raw(t.Ship)==t.W.Grounds.Captured,"salmon in her ring net "+t.W.Grounds.Captured);
             Check(!CatchPlan.All.Any(p=>p.Fish==MarketFish.Salmon && p.Ready(x=>x==Installation.LineKit)),"salmon without a net");
         }));
     }

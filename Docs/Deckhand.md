@@ -20,7 +20,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | [Gillnet](Gillnets.md) | Throw the marker and set the net. Later press V and bring a marker to the hauler | Hooks it, hauls, pulls the fish free and ices them. Fishes with a rod until then and afterwards |
 | Squid | Anchor on the ground. Take the lamps, which pays best | Jigs and ices. Works the lamps too when you do not |
 | Tuna | Stop on the ground. Once one is on, follow it, and tow it at 1 to 6 knots while it bleeds | Baits, chums, and does every job of the fight that you leave open |
-| Blue Heron, ring net | Hold her with the school in the ring | Shoots and hauls the net, cuts, packs, and latches the boxes in the racks. It [mends](Net-Mending.md) no net, and waits with this one, the trawl and the shrimp net while you do |
+| Blue Heron, ring net | Hold her with the school in the ring | Shoots the net, waits up to 30 seconds for the whole school, hauls it, throws the fish from the deck into the hatch, cuts, packs, and latches the boxes in the racks. It [mends](Net-Mending.md) no net, and waits with this one, the trawl and the shrimp net while you do |
 | Blue Heron, shrimp | Tow across the mud, then stop | Fits the shrimp net, shoots, hauls, clears the deck, sorts and stows |
 | Blue Heron, scallops | Tow slowly across the bed, then leave the engine in neutral for 5 seconds to have it hauled. When a boulder holds the dredge, neutral for a second or two frees it and the tow goes on | Fits the dredge, shoots, hauls, clears the deck, shucks and stows |
 | Blue Heron, poles | Stop beside the school and take a [pole](Poles.md) | Nets bait, throws it, runs the spray while you hold a pole, clears the deck and stows |
@@ -48,7 +48,7 @@ A Tin Minnow full of rod fish and the other gear, scripted as in the table furth
 | --- | --- | --- | --- |
 | Rods, 24 mackerel, mean of 12 days | 8.1 min | 6.3 min | 5.4 min |
 | Rods, pollock, mean of 12 days | 15 fish in 18 min | 21 fish in 16 min | 24 fish in 7.4 min |
-| Blue Heron, ring net, 11 boxes | 3.7 min | 2.5 min | 1.9 min |
+| Blue Heron, ring net, 11 boxes, before it took whole schools | 3.7 min | 2.5 min | 1.9 min |
 | Northbound, 80 crab | 9.6 min | 8.6 min | 8.2 min |
 | Squid in 18 min | $450 | $525 | $525 |
 | A leak on Tin Minnow | 37 s | 31 s | 27 s |
@@ -72,7 +72,7 @@ Scripted: the boat is held beside the fish, and the player does nothing but stee
 | Squid | $525 | 18 min | $525 |
 | Tuna, boat lying still | 1 tuna, $480 | 5.5 min | $525, so land two |
 | Tuna, boat following it | 1 tuna, $600 | 4.5 min | $525 |
-| Blue Heron, ring net | 11 of 12 boxes | 2.5 min | $1,050 for mackerel, which is 11 boxes |
+| Blue Heron, ring net | 12 boxes of the first 16 | 3.3 min | $1,050 for mackerel, which is 11 boxes |
 | Blue Heron, shrimp | 9 boxes, $1,350 | 6 min | $1,050 |
 | Blue Heron, scallops | 8 boxes, $1,200 | 9.3 min | $1,050 |
 | Northbound | 80 crab, $1,000 | 8.4 min | $875 |

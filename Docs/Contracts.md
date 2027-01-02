@@ -198,9 +198,9 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Longline kit, cod or halibut | 640 | An estimate. The scripted crew landed 15 fish in six sets, so two boxes of cod and four of rod fish |
 | Gillnet, cod | 640 | The longline's number, until prices are balanced. One scripted person lands $520 to $880 a day in Gull Inlet |
 | Gillnet, pollock | 600 | The rods' number. The net alone lands $75 to $350 a day in Gull Inlet, so the rods make up for it |
-| Blue Heron, mackerel | 1,200 | Twelve boxes |
-| Blue Heron, pollock | 1,200 | Twelve boxes |
-| Blue Heron, herring | 1,800 | Twelve boxes |
+| Blue Heron, mackerel | 1,200 | Twelve boxes, from when her hold took no more. It now takes 96, and the contracts stayed as they were |
+| Blue Heron, pollock | 1,200 | The same |
+| Blue Heron, herring | 1,800 | The same |
 | Northbound, king crab or Jonah crab | 1,000 | Four live baskets of 20 at $12.50 |
 | Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
 | Blue Heron dredge, scallops | 1,200 | Eight boxes at $150. Two scripted players land that in one landing of 7.2 minutes, walking not counted |

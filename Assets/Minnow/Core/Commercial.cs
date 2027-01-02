@@ -27,7 +27,7 @@ namespace Minnow
         public int Archived=>signed.Sum(c=>c.Days); // Days in finished contracts. Guests get this without the receipts.
         public const int LastPeriod=255;            // The save has one byte for the contract number.
         public bool Owns(Installation item)=>purchases.Any(p=>p.Item==item);
-        public int Capacity=>Owns(Installation.Northbound)?20:Owns(Installation.Heron)?12:6; // Boxes. Live wells come on top.
+        public int Capacity=>Owns(Installation.Heron)?CommercialHold.Racks:Owns(Installation.Northbound)?20:6; // Boxes. Live wells come on top.
         // The kit that catches a contract's fish, when the company owns it. Otherwise choice, the captain's last pick.
         public RailKit KitFor(MarketFish fish,RailKit choice)=>
             fish==MarketFish.Tuna?RailKit.Tuna: // Comes with Tin Minnow too.
