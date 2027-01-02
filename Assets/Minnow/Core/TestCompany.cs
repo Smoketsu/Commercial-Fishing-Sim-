@@ -101,14 +101,14 @@ namespace Minnow
     public sealed partial class Watch
     {
         // Fills every free pad with a sealed box of four fresh mackerel, or pollock, and tops up the open tub first.
-        // Refuses while a fish or a box is in someone's hands. pollock: which of the two.
-        public bool TestFill(bool pollock=false)
+        // Refuses while a fish or a box is in someone's hands. pollock: which of the two. size: their size number, see FishMark.
+        public bool TestFill(bool pollock=false,int size=FishMark.Usual)
         {
             ref CatchHold h=ref Fishing.Hold;
             if(h.Full || h.Carrier!=0 || h.Stage!=Pack.Filling || h.Netted || Fishing.Pending>0)return false;
             while(!h.Full)
             {
-                while(h.Count<4)h.Land(h.Clock,pollock?1:0);
+                while(h.Count<4)h.Land(h.Clock,pollock?1:0,size);
                 h.FrozenCents=h.CurrentCents;h.Latch();
             }
             return true;
