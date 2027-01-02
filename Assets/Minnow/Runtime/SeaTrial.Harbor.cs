@@ -103,10 +103,10 @@ namespace Minnow
             if(self.Mode==Mode.Swim){if(k.eKey.wasPressedThisFrame)local.UseRpc(ActionKey.Respawn);return;}
             if(SlapInput(k))return;
             if(k.spaceKey.wasPressedThisFrame)jump=true;
-            if(ViceInput(self,k))return;
+            if(RowInput(self,k) || ViceInput(self,k))return;
             var near=Quayside.Near(self.Pos);
             if(!k.eKey.wasPressedThisFrame)return;
-            if(near!=Stop.None)OpenDesk(near);
+            if(near!=Stop.None && !Quayside.OnRow(near))OpenDesk(near);
             else if(Quayside.Ladder(self.Pos,latest.Hull,Quayside.OnShow(board),out _))local.UseRpc(ActionKey.Use);
         }
 
@@ -134,12 +134,14 @@ namespace Minnow
             layout.Reserve(new Box(w/2-25,h/2-25,50,50)); // Middle of the view.
             Solid(w/2-3,h/2-3,6,6,deep);
             Solid(w/2-2,h/2-2,4,4,paper);
+            if(EveningHud(w,h))return;
             var self=net.IsServer?latest.Get(Me):predicted;
             Tile(16,16,300,38,$"Company ${board.Cash}   ·   Esc  Full desk",honey,DeckIcon.None,17);
             VoiceHud(w);
             Tile(16,59,300,34,"I  Take a break",seaGlass,DeckIcon.None,17);
             SlapHud(w,h);
             ViceHud(self,w,h);
+            RowHud(self,w,h);
             var near=self.Mode==Mode.Ashore?Quayside.Near(self.Pos):Stop.None;
             foreach(var stop in Quayside.Stops)
                 if(stop.kind==near)ActionHint("E  "+stop.name);

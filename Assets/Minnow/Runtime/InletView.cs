@@ -21,6 +21,10 @@ namespace Minnow
             [System.NonSerialized] public bool shown;
         }
         public Piece[] parts;
+        public Light[] rooms=System.Array.Empty<Light>(); // The lights in Lantern Row's two rooms. Empty in an older scene.
+        Piece row;                           // Lantern Row's houses and what stands in them. Null until Low graphics first needs it.
+        float[] full;                        // Their strength in clear weather, candela.
+        float share=1;                       // How much of it they give now, see Ocean.RoomLight.
         public const float Near=70;          // Within this many metres of the quay its detailed models are drawn.
         public bool solarSky=true;
         public bool atmosphere=true;
@@ -35,7 +39,15 @@ namespace Minnow
             wasOn=false;                                         // The first frame back draws everything afresh.
             daylight.Restore();
             if(!gameObject.activeInHierarchy)return;             // The workers go away with it.
-            Hand(0,0,false);Hand(1,0,false);                     // Update brings them back.
+            Hand(0,0,false);Hand(1,0,false);Keepers(default,false); // Update brings them back.
+        }
+        // Keeps the two rooms as bright as in clear weather while the camera opens up at night or in a storm, or their walls turn white. now: Ocean.RoomLight.
+        void DimRooms(float now)
+        {
+            if(Mathf.Abs(now-share)<.002f)return;                // Too little to see.
+            share=now;
+            full??=System.Array.ConvertAll(rooms,l=>l.intensity);
+            for(int i=0;i<rooms.Length;i++)rooms[i].intensity=full[i]*share;
         }
         /// <summary>True for a scene generated before Mac's round rope, or before the workers' boots were a part of their own.</summary>
         public bool Outdated=>!rope || !System.Array.Exists(parts,p=>p.kind==InletMotion.Joint && p.id==InletMotionSet.Slot(1,InletMotionSet.Joint.Boots));
@@ -113,6 +125,21 @@ namespace Minnow
             hands[id]?.Show(near);
             if(id==1)line?.Show(near);
         }
+        readonly DockHand[] keepers=new DockHand[LanternRow.Staff.Length]; // The staff of Lantern Row, made the first time the camera is near.
+        readonly bool[] serving=new bool[LanternRow.Staff.Length];         // Whose crew model is on show.
+        // Draws them where LanternRow puts them. eye: the camera. visible: this harbor is on screen.
+        void Keepers(Vector3 eye,bool visible)
+        {
+            for(int i=0;i<keepers.Length;i++)
+            {
+                var (who,x,y,z,way)=LanternRow.Staff[i];
+                var feet=(Harbor.Berth+new V(x,y,z)).U();
+                bool near=serving[i]=closet && visible && DockHand.Close(Vector3.Distance(eye,feet),lowDetail,serving[i]);
+                if(near)keepers[i]??=DockHand.Hire(transform,closet,who=="Barkeep"?DockHand.Barkeep:who=="Croupier"?DockHand.Croupier:DockHand.Pearl);
+                keepers[i]?.Show(near);
+                if(near)keepers[i]?.Wait(feet,Quaternion.Euler(0,90*way,0));
+            }
+        }
         // Moves that model to where the simple shapes would be. at: the worker's own pivot.
         void PoseHand(int id,Transform at)
         {
@@ -185,7 +212,7 @@ namespace Minnow
                 if(wasOn || parts[0].pivot.gameObject.activeSelf)
                 {
                     foreach(var part in parts)if(part.parent<0)part.pivot.gameObject.SetActive(false);
-                    Hand(0,0,false);Hand(1,0,false);
+                    Hand(0,0,false);Hand(1,0,false);Keepers(default,false);
                     foreach(var source in sounds)source.Stop();
                 }
                 ActivePieces=0;wasOn=false;return;
@@ -247,6 +274,10 @@ namespace Minnow
             }
             lastTime=f.Time;
             motion.Sample(f);
+            Keepers(eye,true);
+            if(ocean)DimRooms(ocean.RoomLight);
+            bool pier=lowDetail && LanternRow.On(eye.N()-Harbor.Berth); // On Low, yet on Lantern Row, where the simple shapes have no wheel, no reels and no bar roof.
+            if(pier)row??=System.Array.Find(parts,x=>x.pivot.name=="Lantern Row");
             int sampled=0;ActivePieces=0;
             foreach(var part in parts)
             {
@@ -289,7 +320,7 @@ namespace Minnow
                 }
                 if(part.near || part.plain)
                 {
-                    bool close=!part.plain || !lowDetail && d<Near; // Models without simple shapes always show.
+                    bool close=!part.plain || d<Near && (!lowDetail || pier && part==row); // Models without simple shapes always show.
                     if(part.near && part.near.activeSelf!=close)part.near.SetActive(close);
                     if(part.plain)part.plain.enabled=!close;
                 }

@@ -67,7 +67,7 @@ namespace Minnow
             var t=next.Trade;
             var crew=Enumerable.Range(0,next.Members.Count).Where(next.Connected).ToArray(); // Seats aboard now.
             int cash=next.Cash;                                  // Carried over unchanged.
-            var owned=t.purchases.Select(p=>p.Item).ToArray();   // Gear carried over unchanged.
+            var owned=t.purchases.Where(p=>!p.Reroll).Select(p=>p.Item).ToArray(); // Gear carried over unchanged.
             bool signing=day==1 && contract>1;                   // The last contract is cleared and the next one unsigned.
             int open=signing?contract-1:contract;                // Contract whose days are still on the desk.
             int past=signing?3:day-1;                            // Finished days of that contract.

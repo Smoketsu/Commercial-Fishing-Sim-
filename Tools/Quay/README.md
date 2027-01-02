@@ -1,6 +1,6 @@
 # The Gull Inlet quay's models
 
-`models.py` has one function for each model on the quay, `minnow.py` has the Tin Minnow's fittings, and `kit.py` has the shapes and surfaces they share. They are written by hand, with no Astra request, and use the same baking, file layout and import settings as `Tools/Astra`.
+`models.py` has one function for each model on the quay, `minnow.py` has the Tin Minnow's fittings, `row.py` has [Lantern Row](../../Docs/Lantern-Row.md) (its pictures come from `row_screens.py`), and `kit.py` has the shapes and surfaces they share. They are written by hand, with no Astra request, and use the same baking, file layout and import settings as `Tools/Astra`.
 
 ```
 python Tools/Quay/build.py D:/quay-full QuayPost        # one model, about 1 to 4 minutes

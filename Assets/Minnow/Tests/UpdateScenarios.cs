@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
 namespace Minnow
@@ -72,6 +73,7 @@ namespace Minnow
             public string Down="-";                         // Answers for a path that starts with this are errors.
             public long Sent;                               // Bytes of packs sent so far.
             public int Break;                               // How many of the next answers end half way.
+            public Action Asked;                            // Happens once, at the next question.
             public Releases(string folder)
             {
                 Folder=folder;
@@ -88,6 +90,7 @@ namespace Minnow
                     try{call=server.GetContext();}catch(Exception){return;} // Closed.
                     try
                     {
+                        Interlocked.Exchange(ref Asked,null)?.Invoke();
                         string path=call.Request.Url.AbsolutePath.TrimStart('/');
                         path=path.StartsWith("latest/download/")?Latest+path.Substring("latest/download".Length):path.Substring("download/".Length);
                         if(path.StartsWith(Down)){call.Response.StatusCode=503;call.Response.Close();continue;}
@@ -116,6 +119,13 @@ namespace Minnow
             {
                 string file=Path.Combine(folder,path);Directory.CreateDirectory(Path.GetDirectoryName(file));File.WriteAllBytes(file,bytes);
             }
+        }
+        // Makes a link to a folder.
+        static void LinkTo(string link,string folder)
+        {
+            var make=Path.DirectorySeparatorChar=='\\'?new System.Diagnostics.ProcessStartInfo("cmd.exe",$"/c mklink /J \"{link.Replace('/','\\')}\" \"{folder.Replace('/','\\')}\""):new System.Diagnostics.ProcessStartInfo("ln",$"-s \"{folder}\" \"{link}\"");
+            make.UseShellExecute=false;make.CreateNoWindow=true;
+            using(var run=System.Diagnostics.Process.Start(make))run.WaitForExit();
         }
         static bool SameBuild(string a,string b)
         {
@@ -184,6 +194,82 @@ namespace Minnow
                     Check(player.Now==Updater.Step.Ready && SameBuild(two,fresh),"a folder that cannot be deleted: "+player.Problem);
                     player.Dispose();
 
+                    // A script up to version 49 left a file of the player's in "old". It is saved before the old version goes, once the list of that version can be read.
+                    string rest=Path.Combine(game,Updater.Work,"rest"),before=Path.Combine(game,Updater.Work,"old","Minnow_Data");
+                    void Left(){if(Directory.Exists(fresh))Directory.Delete(fresh,true);WriteBuild(before,("level0",big),("mine",Noise(20,10)));File.WriteAllText(rest,"old");}
+                    Left();Updater.Stamp(before,1,open);
+                    web.Down="v1/";player=New();player.Look().Wait();web.Down="-";
+                    Check(File.Exists(rest) && File.Exists(Path.Combine(before,"mine")),"nothing goes unchecked");
+                    player=New();player.Look().Wait();
+                    string Spare(string name)=>Path.Combine(game,name,"Minnow_Data");
+                    Check(player.Now==Updater.Step.Found && !Directory.Exists(before) && !File.Exists(rest),"cleared after the check: "+player.Problem);
+                    Check(File.ReadAllBytes(Path.Combine(Spare("Your files"),"mine")).SequenceEqual(Noise(20,10)) && !File.Exists(Path.Combine(Spare("Your files"),"level0")),"the player's file is saved, the game's is not");
+                    // While the game asks for the list, another file of the player's arrives, as OneDrive could bring one.
+                    void Clean()                            // Takes away what was saved so far.
+                    {
+                        foreach(string path in Directory.GetDirectories(game,"Your files*"))Directory.Delete(path,true);
+                    }
+                    Clean();Left();Updater.Stamp(before,1,open);
+                    web.Asked=()=>WriteBuild(before,("late",Noise(22,10)));
+                    player=New();player.Look().Wait();
+                    Check(File.Exists(rest) && File.ReadAllBytes(Path.Combine(before,"late")).SequenceEqual(Noise(22,10)),"what was not checked stays, and the note too");
+                    Check(!File.Exists(Path.Combine(before,"level0")) && File.Exists(Path.Combine(Spare("Your files"),"mine")),"what was checked is done");
+                    player=New();player.Look().Wait();
+                    Check(!Directory.Exists(before) && !File.Exists(rest) && File.ReadAllBytes(Path.Combine(Spare("Your files 2"),"late")).SequenceEqual(Noise(22,10)),"the next start saves it");
+                    // Meanwhile somebody replaces the folder with a link to another one, which even has a file of the game's.
+                    string outside=Path.Combine(root,"outside"),aside=Path.Combine(root,"aside");
+                    WriteBuild(outside,("level0",big),("mine",Noise(20,10)));
+                    Clean();Left();Updater.Stamp(before,1,open);
+                    web.Asked=()=>{Directory.Move(before,aside);LinkTo(before,outside);};
+                    player=New();player.Look().Wait();
+                    Check((File.GetAttributes(before)&FileAttributes.ReparsePoint)!=0 && File.Exists(rest),"stopped at the link");
+                    Check(File.Exists(Path.Combine(outside,"level0")) && File.Exists(Path.Combine(outside,"mine")) && !Directory.Exists(Path.Combine(game,"Your files")),"nothing goes through the link");
+                    Directory.Delete(before);Directory.Delete(aside,true);
+                    // While "new" is checked, a file arrives in "old", which was empty.
+                    WriteBuild(Path.Combine(fresh,"Minnow_Data"),("level0",late));Updater.Stamp(Path.Combine(fresh,"Minnow_Data"),2,open);
+                    web.Asked=()=>WriteBuild(before,("late",Noise(22,10)));
+                    player=New();player.Look().Wait();
+                    Check(!Directory.Exists(fresh) && File.Exists(rest) && File.Exists(Path.Combine(before,"late")),"the note stays for the other folder");
+                    player=New();player.Look().Wait();player.Fetch().Wait();
+                    Check(player.Now==Updater.Step.Ready && !File.Exists(rest) && File.ReadAllBytes(Path.Combine(Spare("Your files 2"),"late")).SequenceEqual(Noise(22,10)),"saved at the next start, before the next download: "+player.Problem);
+                    player.Dispose();
+                    if(Path.DirectorySeparatorChar=='\\')   // While a file of the game's is checked, another program keeps trying to put one of the player's in its place.
+                    {
+                        string theirs=Path.Combine(root,"theirs"),target=Path.Combine(before,"level0"),ahead=Path.Combine(before,"empty"); // ahead: goes just before.
+                        Clean();Left();WriteBuild(before,("empty",new byte[0]));Updater.Stamp(before,1,open);
+                        File.WriteAllBytes(theirs,Noise(23,10));
+                        var swap=new Thread(()=>
+                        {
+                            while(File.Exists(ahead))Thread.Yield();
+                            while(File.Exists(target) && File.Exists(theirs))
+                                try{File.Move(target,aside);File.Move(theirs,target);}catch(Exception e) when(e is IOException || e is UnauthorizedAccessException){}
+                        }){IsBackground=true};
+                        web.Asked=()=>swap.Start();
+                        player=New();player.Look().Wait();
+                        Check(swap.Join(30000),"the other program ends");
+                        player=New();player.Look().Wait();
+                        Check(!File.Exists(rest) && Directory.GetFiles(root,"*",SearchOption.AllDirectories).Any(f=>new FileInfo(f).Length==10 && File.ReadAllBytes(f).SequenceEqual(Noise(23,10))),"a file put in place of a checked one is not lost");
+                    }
+                    Clean();WriteBuild(Spare("Your files"),("mine",Noise(20,10)));
+                    // The number in the folder is that of another version, whose list has files of the same names. The note says "new", but was cut off.
+                    string undone=Path.Combine(fresh,"Minnow_Data");
+                    WriteBuild(undone,("level0",late),("sub/new",Noise(21,10)));
+                    Updater.Stamp(undone,2,open);File.WriteAllText(rest,"n");
+                    if(Path.DirectorySeparatorChar=='\\')   // Another program keeps everybody from looking into it at first.
+                        using(var held=CreateFileW(undone,0x80000000,0,IntPtr.Zero,3,0x02000000,IntPtr.Zero)) // Read, shared with nobody, an existing folder.
+                        {
+                            Check(!held.IsInvalid && Throws<IOException>(()=>Directory.GetFiles(undone)),"the folder is shut");
+                            player=New();player.Look().Wait();
+                            Check(player.Now==Updater.Step.Found && File.Exists(rest) && Directory.Exists(undone),"a folder that cannot be read stays: "+player.Now);
+                            player.Fetch().Wait();
+                            Check(player.Now==Updater.Step.Failed && File.Exists(rest) && Directory.Exists(undone),"also when asked to download: "+player.Problem);
+                        }
+                    player=New();player.Look().Wait();
+                    Check(!Directory.Exists(undone) && !File.Exists(rest) && File.ReadAllBytes(Path.Combine(Spare("Your files 2"),"sub","new")).SequenceEqual(Noise(21,10)) && !File.Exists(Path.Combine(Spare("Your files 2"),"level0")),"a name on the list is not enough");
+                    Left();                                 // Nothing tells which version this was, so all of it is kept.
+                    player=New();player.Look().Wait();
+                    Check(!Directory.Exists(before) && File.Exists(Path.Combine(Spare("Your files 3"),"mine")) && File.Exists(Path.Combine(Spare("Your files 3"),"level0")),"an unknown version is kept whole");
+
                     // A file of the player's own copy was damaged, and another is gone.
                     using(var file=File.OpenWrite(Path.Combine(game,"Minnow_Data/level0"))){file.Position=2500000;file.WriteByte(1);file.WriteByte(2);}
                     player=New();player.Look().Wait();
@@ -249,6 +335,37 @@ namespace Minnow
             finally{try{Directory.Delete(root,true);}catch(Exception){}}
         }
 
+        // Puts a mark on a Windows folder that is neither a link nor one of OneDrive, or takes it off.
+        [DllImport("kernel32",CharSet=CharSet.Unicode,SetLastError=true)] static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string path,uint access,uint share,IntPtr security,uint how,uint flags,IntPtr template);
+        [DllImport("kernel32",SetLastError=true)] static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle file,uint order,byte[] give,int given,IntPtr take,int taken,out int got,IntPtr later);
+        static void Odd(string folder,bool on)
+        {
+            byte[] mark=BitConverter.GetBytes(0x10004D4Eu).Concat(new byte[]{(byte)(on?4:0),0,0,0}).Concat(new Guid("6f0c1f0e-3a52-4c1e-9d0b-4d696e6e6f77").ToByteArray()).Concat(new byte[on?4:0]).ToArray(); // Tag, length, owner and 4 bytes of data.
+            using(var file=CreateFileW(folder,0x40000000,7,IntPtr.Zero,3,0x02200000,IntPtr.Zero)) // Write, shared with all, an existing folder itself.
+                Check(!file.IsInvalid && DeviceIoControl(file,on?0x900A4u:0x900ACu,mark,mark.Length,IntPtr.Zero,0,out _,IntPtr.Zero),"marking a folder: "+Marshal.GetLastWin32Error());
+        }
+
+        // Makes folders real cloud folders, with the part of Windows that OneDrive uses. The sizes and numbers are those of cfapi.h.
+        [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct CloudName{public int Size;public string Name,Version;public IntPtr Root;public int RootSize;public IntPtr File;public int FileSize;public Guid Id;}
+        [StructLayout(LayoutKind.Sequential)] struct CloudRules{public int Size;public short Hydration,HydrationMore,Population,PopulationMore;public int InSync,HardLink,Placeholders;}
+        [DllImport("cldapi",CharSet=CharSet.Unicode)] static extern int CfRegisterSyncRoot(string path,ref CloudName name,ref CloudRules rules,int flags);
+        [DllImport("cldapi",CharSet=CharSet.Unicode)] static extern int CfUnregisterSyncRoot(string path);
+        [DllImport("cldapi")] static extern int CfConvertToPlaceholder(Microsoft.Win32.SafeHandles.SafeFileHandle file,byte[] id,int size,int flags,IntPtr usn,IntPtr later);
+        static void Cloud(string root)
+        {
+            var name=new CloudName{Size=Marshal.SizeOf<CloudName>(),Name="MinnowTest",Version="1",Id=Guid.NewGuid()};
+            var rules=new CloudRules{Size=Marshal.SizeOf<CloudRules>(),Hydration=2,Population=3,Placeholders=7}; // Everything is on this PC, and every program may change it.
+            int wrong=CfRegisterSyncRoot(root,ref name,ref rules,6);
+            Check(wrong==0,"a cloud folder: "+wrong.ToString("x"));
+            foreach(string path in Directory.GetFileSystemEntries(root,"*",SearchOption.AllDirectories))
+                using(var file=CreateFileW(path,0x40000000,7,IntPtr.Zero,3,0x02200000,IntPtr.Zero))
+                {
+                    if(file.IsInvalid)continue;             // The updater's lock.
+                    wrong=CfConvertToPlaceholder(file,new byte[]{1,2,3,4},4,1,IntPtr.Zero,IntPtr.Zero);
+                    Check(wrong==0,"into the cloud: "+path+" "+wrong.ToString("x"));
+                }
+        }
+
         // The swap itself, with the real script and a small Windows program in place of the game. Needs the PowerShell of Windows.
         // It is also stopped before every single move, as a power cut would, and must then finish from there. And files vanish or change under it.
         static void UpdateSwap()
@@ -284,25 +401,45 @@ namespace Minnow
                     // cut: the move before which the power fails, or 0.
                     // lose: what goes wrong before the script starts or goes on, with | between: "level0" is changed, the old version's "gone" lies there again,
                     // something else lies in the place of the player's "mine", "late" is new,
+                    // "odd" marks the old version's data as something Windows does not know. "parent" replaces a folder of the player's in it with a link to another folder.
+                    // "later" does that to the folder "old", while a move waits. "named" puts one where a file of the old version was.
+                    // "closed" keeps the script from looking into the old version's data when it goes on. That is before the 10th move.
+                    // "cloud" makes the game's folder one like in OneDrive. With "refused" the script also fails to ask Windows to hide that.
                     // "link" replaces the folder "old" with a link to another folder, others vanish. With "old" goes the last of the player's own files.
                     const string Fresh=Updater.Work+"/new/",Old=Updater.Work+"/old/",Mine="Minnow_Data/Mods/mine",Late="Minnow_Data/late",Level="Minnow_Data/level0",Gone="Minnow_Data/gone";
                     foreach(var (busy,cut,lose) in new[]{(false,0,""),(true,0,""),(false,0,Fresh+"Minnow.exe"),(false,0,Fresh+Level),(false,5,Fresh+"Minnow.exe"),(false,9,Level),
                             (false,6,Old+"Minnow.exe"),(false,6,Old+"Minnow.exe|"+Fresh+Level),(false,8,Old+"Minnow_Data|Minnow_Data/gone|"+Level),(false,9,"Minnow_Data/gone"),
-                            (false,8,Mine),(false,8,Mine+"|"+Level),(false,6,Late),(false,10,Updater.Work+"/old"),(false,10,Level),(false,10,"link")}
-                        .Concat(Enumerable.Range(1,10).Select(i=>(false,i,""))).Concat(Enumerable.Range(7,5).Select(i=>(true,i,""))))
+                            (false,8,Mine),(false,8,Mine+"|"+Level),(false,6,Late),(false,10,Updater.Work+"/old"),(false,10,Level),(false,10,"link"),(false,8,"parent"),(false,10,"named"),(true,0,"later")}
+                        .Concat(Path.DirectorySeparatorChar=='\\'?new[]{(false,9,"odd"),(false,10,"odd"),(false,10,"closed"),(false,0,"cloud"),(false,0,"cloud|refused"),(false,3,"cloud|refused")}:new (bool,int,string)[0]).Concat(Enumerable.Range(1,10).Select(i=>(false,i,""))).Concat(Enumerable.Range(7,5).Select(i=>(true,i,""))))
                     {
                         string game=Path.Combine(root,$"game {busy} {cut} {lose.Length}"),work=Path.Combine(game,Updater.Work),name=$"busy {busy}, cut {cut}, lose {lose}: ";
                         string repair=Path.Combine(game,Updater.Repair),plan=Path.Combine(work,"plan");
                         // The player's own files. The new version needs the places of the last two: one for a folder, and one for a file.
                         var own=new (string path,byte[] bytes)[]{("Mine.txt",Noise(6,10)),("Minnow_Data/Mods/mine",Noise(7,10)),("Added",Noise(9,10)),("Minnow_Data/new",Noise(10,10))};
+                        Microsoft.Win32.SafeHandles.SafeFileHandle shut=null;
                         void Lose()
                         {
                             foreach(string file in lose.Split(new[]{'|'},StringSplitOptions.RemoveEmptyEntries))
-                                if(file=="link")
+                                if(file=="refused")continue;
+                                else if(file=="odd")Odd(Path.Combine(work,"old","Minnow_Data"),true);
+                                else if(file=="cloud")
                                 {
-                                    WriteBuild(game+" other",("x",Noise(15,10)));Directory.Delete(Path.Combine(work,"old"),true);
-                                    using(var make=Path.DirectorySeparatorChar=='\\'?Start("cmd.exe",$"/c mklink /J \"{Path.Combine(work,"old")}\" \"{game} other\""):Start("ln",$"-s \"{game} other\" \"{Path.Combine(work,"old")}\""))make.WaitForExit();
-                                    Check(File.Exists(Path.Combine(work,"old","x")),name+"the link");
+                                    Cloud(game);
+                                    using(var look=Start(Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe"),$"-NoProfile -Command \"exit ([int][IO.File]::GetAttributes('{work}') -band 1024)\""))
+                                    {
+                                        look.WaitForExit();Check(look.ExitCode==1024,name+"PowerShell sees something odd: "+look.ExitCode);
+                                    }
+                                }
+                                else if(file=="closed")shut=CreateFileW(Path.Combine(work,"old","Minnow_Data"),0x80000000,0,IntPtr.Zero,3,0x02000000,IntPtr.Zero); // As in UpdateTrip.
+                                else if(file=="link" || file=="parent" || file=="later" || file=="named")
+                                {
+                                    string at=Path.Combine(work,file=="parent"?"old/Minnow_Data/Mods":file=="named"?"old/Minnow_Data/level0":"old");
+                                    WriteBuild(game+" other",("x",Noise(15,10)),("mine",Noise(16,10)));
+                                    string link=game+" link";  // Made elsewhere first, so that the folder is gone for a moment only. A waiting script would make it again.
+                                    LinkTo(link,game+" other");
+                                    if(file=="link")Directory.Delete(at,true);else if(file=="named")File.Delete(at);else Directory.Move(at,game+" aside");
+                                    Directory.Move(link,at);
+                                    Check(File.Exists(Path.Combine(at,"x")),name+"the link");
                                 }
                                 else if(file==Late)WriteBuild(game,(file,Noise(13,10)),("Your files",Noise(14,10))); // And a plain file has the folder's name.
                                 else if(file.EndsWith("level0"))WriteBuild(game,(file,Noise(11,50000))); // The same length, other bytes.
@@ -331,15 +468,27 @@ namespace Minnow
                         WriteBuild(game,own);
                         var player=new Updater(web.Site,game,1,open,_=>{});
                         player.Look().Wait();player.Fetch().Wait();Check(player.Now==Updater.Step.Ready,name+"ready: "+player.Problem);
-                        if(cut==0)Lose();
+                        bool later=lose=="later",refused=lose=="cloud|refused";
+                        if(cut==0 && !later)Lose();
                         using(var held=busy?File.OpenRead(Path.Combine(game,"Minnow_Data/level0")):null)
                         {
-                            player.Install(gone,2,cut).Wait();Check(player.Now==Updater.Step.Leaving,name+"the script runs: "+player.Problem);
+                            player.Install(gone,later?20:2,refused && cut==0?99:cut).Wait();Check(player.Now==Updater.Step.Leaving,name+"the script runs: "+player.Problem);
+                            if(later)                       // The 5th move is done, and the 6th one waits for the open file.
+                            {
+                                for(int wait=0;!File.Exists(Path.Combine(game,"Minnow.exe")) || File.Exists(Path.Combine(game,Fresh+"Minnow.exe"));wait++){Check(wait<300,name+"the 5th move");Thread.Sleep(100);}
+                                Lose();
+                            }
                             Check(!busy || cut>0 || Updater.Swapping(game),name+"a game opened now would quit");
                             Wait();
                         }
                         player.Dispose();
-                        Check(File.Exists(plan)==(cut>0) && File.Exists(repair)==(cut>0),name+"the repair file is there only while it is needed. "+(File.Exists(Path.Combine(work,"undone"))?File.ReadAllText(Path.Combine(work,"undone")):""));
+                        Check(File.Exists(plan)==(cut>0 || later) && File.Exists(repair)==(cut>0 || later),name+"the repair file is there only while it is needed. "+(File.Exists(Path.Combine(work,"undone"))?File.ReadAllText(Path.Combine(work,"undone")):""));
+                        if(later)                           // Neither forward nor back through the link. Once the folder is there again, it goes on.
+                        {
+                            Check(Directory.GetFileSystemEntries(game+" other").Length==2,name+"nothing went through the link");
+                            Directory.Delete(Path.Combine(work,"old"));Directory.Move(game+" aside",Path.Combine(work,"old"));
+                            Check(Updater.Resume(game,gone,1),name+"goes on once it is right");
+                        }
                         if(cut>0)Lose();
                         if(lose==Mine+"|"+Level)            // The power fails again, after the undo and before its 8th move, which saves the player's file.
                         {
@@ -364,15 +513,54 @@ namespace Minnow
                                 string wrong=cmd.StandardError.ReadToEnd();cmd.WaitForExit();
                                 Check(wrong=="",name+"the repair file says: "+wrong);
                             }
+                        else if(refused && cut>0)Start(Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe"),$"-NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(work,"swap.ps1")}\" -Patience 1 -Cut 99").WaitForExit();
                         else if(cut>0)Check(Updater.Resume(game,gone,1),name+"goes on");
                         Wait();
+                        if(shut!=null)                      // The new version is whole, so it may open. The game saves the last file when it can.
+                        {
+                            Check(!shut.IsInvalid && !File.Exists(plan) && File.Exists(Path.Combine(work,"rest")) && File.Exists(Path.Combine(work,"old","Minnow_Data","new")),name+"the note stays");
+                            shut.Dispose();Thread.Sleep(1500);
+                            player=new Updater(web.Site,game,2,open,_=>{});player.Look().Wait();
+                            Check(player.Now==Updater.Step.None,name+"the game checks: "+player.Now);
+                        }
+                        if(refused)
+                        {
+                            if(cut>0)                       // Some moves are done, so it waits with the plan until PowerShell can ask again.
+                            {
+                                Check(File.Exists(plan) && File.Exists(repair),name+"stopped with the plan");
+                                Check(Updater.Resume(game,gone,1),name+"goes on once it is right");Wait();
+                            }
+                            else Check(File.Exists(Path.Combine(work,"undone")) && File.ReadAllText(Path.Combine(work,"undone")).Contains("not an ordinary folder"),name+"why nothing moved");
+                        }
                         if(lose.Contains("/old/") && lose.Contains("|"))              // The new version is damaged and a file of the old one is gone. That must not count as done.
                         {
                             Check(File.Exists(plan) && File.Exists(repair),name+"not forgotten");continue;
                         }
+                        if(lose=="odd" && cut==9)           // Neither forward nor back without going through it. So the plan waits until that is put right.
+                        {
+                            Check(File.Exists(plan) && File.Exists(repair),name+"stopped with the plan");
+                            Odd(Path.Combine(work,"old","Minnow_Data"),false);
+                            Check(Updater.Resume(game,gone,1),name+"goes on once it is right");Wait();
+                        }
                         Check(!File.Exists(plan) && !File.Exists(repair),name+"finished");
-                        bool back=busy && cut==0 || lose.Contains("/new/") || lose.Contains(Level) && cut<10; // Everything was put back. A swap that was cut short goes forward instead.
+                        if(lose=="parent")                  // The last move would go through the link, so the old version comes back, with the link as it is.
+                        {
+                            Check(File.Exists(Path.Combine(game+" other","mine")) && Updater.ReadStamp(Path.Combine(game,"Minnow_Data"),out int now,out _) && now==1 && (File.GetAttributes(Path.Combine(game,"Minnow_Data","Mods"))&FileAttributes.ReparsePoint)!=0,name+"what the link leads to is left alone");
+                            continue;
+                        }
+                        if(lose=="odd" && cut==10)          // It goes to the player's files as one thing.
+                        {
+                            string kept=Path.Combine(game,"Your files 2","Minnow_Data");Odd(kept,false);
+                            Check(File.ReadAllBytes(Path.Combine(kept,"new")).SequenceEqual(own[3].bytes),name+"kept whole");continue;
+                        }
+                        Check(!File.Exists(Path.Combine(work,"rest")),name+"nothing left to check");
+                        if(lose=="named")                   // It goes to the player's files as one thing, although a file of the game had that name.
+                        {
+                            Check((File.GetAttributes(Path.Combine(game,"Your files 2","Minnow_Data","level0"))&FileAttributes.ReparsePoint)!=0 && File.Exists(Path.Combine(game+" other","x")),name+"kept whole");continue;
+                        }
+                        bool back=busy && cut==0 && !later || refused && cut==0 || lose.Contains("/new/") || lose.Contains(Level) && cut<10; // Everything was put back. A swap that was cut short goes forward instead.
                         Is(back?one:two);
+                        if(lose.StartsWith("cloud")){Thread.Sleep(1500);Check(CfUnregisterSyncRoot(game)==0,name+"back from the cloud");}
                         if(cut>0 && !back)continue;
                         Thread.Sleep(1500);                 // The script starts the program, which must have ended before its folder goes.
                         player=new Updater(web.Site,game,back?1:2,open,_=>{});player.Look().Wait();

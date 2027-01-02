@@ -189,11 +189,19 @@ namespace Minnow
             if(sky!="" || threat!="")notes.Add(sky==""?threat:threat==""?sky:$"{sky}, {threat.ToLowerInvariant()}");
             return notes;
         }
+        Contract[] offered;                     // The offers last worked out,
+        Company offeredTo;                      // and the books they are for. Every report brings new books.
+        // Company.Offers for the desk, which draws several times a frame. Each time the crew paid for new ones makes working them out slower.
+        Contract[] Offered(Company b)
+        {
+            if(offeredTo!=b){offered=b.Offers();offeredTo=b;}
+            return offered;
+        }
         // The jobs to choose from once a contract is done.
         void Offers(Company b)
         {
             bool captain=b.Seat(Me)==b.Captain;
-            var desk=b.Offers();
+            var desk=Offered(b);
             offer=Mathf.Clamp(offer,0,desk.Length-1);
             var plans=desk.Select(job=>Contracts.PlanFor(job,b.Period+1,b.Cash,b.Trade.Owns)).ToArray(); // How this company would fish each job.
             int small=0,next=offer;             // Small cards laid down so far, and the job picked from here on.
@@ -209,6 +217,9 @@ namespace Minnow
                 small++;
             }
             NextBoat(b);
+            // Between the large card and the strip of the test tools, for the captain only. The price is the company's money, and rises with every press.
+            if(captain && Apart(PaperLook.Button(new Rect(left+38,pageHigh-52,340,38),$"NEW OFFERS, {Money(b.RerollCost)}",26,on:b.CanReroll)))
+            {Request(PortAction.Reroll,a:b.RerollCost);offer=0;return;}
             var pick=desk[offer];var plan=plans[offer];
             if(next!=offer){if(Apart(true))offer=next;return;} // The button below was still for the job before, and a double click picks one card only.
             if(!b.Equipped(pick))
@@ -278,7 +289,7 @@ namespace Minnow
         string NoCrab(Company b)
         {
             // Places the next trip can go that hold no crab: every contract on offer, or the one already signed.
-            var bare=(b.Continue?b.Offers():new[]{b.Contract}).Select(c=>Region.Of(c.Region))
+            var bare=(b.Continue?Offered(b):new[]{b.Contract}).Select(c=>Region.Of(c.Region))
                 .Where(r=>!System.Array.Exists(r.Fish,CommercialHold.Live)).Select(r=>r.Name).Distinct().ToArray();
             return bare.Length>0?$"No crab in {string.Join(" or ",bare)}":"";
         }

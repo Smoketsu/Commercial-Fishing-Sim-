@@ -46,6 +46,8 @@ namespace Minnow.Editor
                         AstraModels.Place(model.Name,near,model.At.U(),model.Yaw).localScale=model.Size.U();
                 }
                 if(part.Name=="Yard lamps")Lamps(t);
+                if(part.Name=="Lantern Row lamps")RowLamps(t);
+                if(part.Name=="Lantern Row rooms")root.rooms=RowRooms(t);
                 if(part.Points.Count==0)continue;
                 var renderer=go.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial=part.Glow?glow:lit;
@@ -90,6 +92,36 @@ namespace Minnow.Editor
         {
             foreach(var place in InletArt.YardLamps)          // place: a bulb. The light points down and 2 m out, to the middle of the planks.
                 Floodlight.Hang(t,place.U()+Vector3.down*.1f,new Vector3(place.X+2,Quayside.Top,place.Z),Floodlight.DockLux);
+        }
+        const float PorchLux=14000,RowFade=90;               // Light at Madam Pearl's door, lux, and how far away Lantern Row's lights still show, metres.
+        const float BarPower=30000,CasinoPower=50000,RoomReach=9; // Strength of each light in the two rooms, candela, and how far it shines, metres. The casino's red walls take in more.
+        // Lantern Row's street, lit like the yard: one light between every two lantern posts, and a pink one over Madam Pearl's porch. t: the glowing bulbs' part.
+        static void RowLamps(Transform t)
+        {
+            const float street=(LanternRow.Front+LanternRow.Edge)/2; // Middle of the boards in front of the houses.
+            float[] posts=LanternRow.Lanterns;
+            for(int i=1;i<posts.Length;i++)
+            {
+                float z=(posts[i-1]+posts[i])/2;
+                Floodlight.Hang(t,new Vector3(LanternRow.Edge,Quayside.Top+2.9f,z),new Vector3(street,Quayside.Top,z),Floodlight.DockLux*.7f,125,0,RowFade);
+            }
+            var porch=new Vector3(LanternRow.PorchEdge-.3f,LanternRow.PorchTop+2.1f,LanternRow.Pearl.Z);
+            Floodlight.Hang(t,porch,new Vector3(LanternRow.Front,LanternRow.PorchTop+.6f,LanternRow.Pearl.Z),PorchLux,110,0,RowFade).color=new Color(1,.45f,.62f);
+        }
+        // Inside the bar and the casino, by day too. They shine all round, because the models let no sky light into a closed room, so nothing
+        // else reaches the walls, the ceiling and the faces. t: the part with their bulbs. Returns the lights, whose strength InletView keeps in step with the camera.
+        static Light[] RowRooms(Transform t)
+        {
+            var lights=new List<Light>();
+            void Bulb(Vector3 at,float power)                // at: from the berth, metres. power: candela.
+            {
+                var bulb=Floodlight.Hang(t,at,at+Vector3.down,power,fade:RowFade); // Lux one metre away are candela.
+                bulb.type=LightType.Point;bulb.range=RoomReach;
+                lights.Add(bulb);
+            }
+            foreach(var lamp in InletArt.BarLamps)Bulb(lamp.U()+Vector3.up*.4f,BarPower);
+            foreach(var hub in InletArt.Chandeliers)for(int side=-1;side<=1;side+=2)Bulb(hub.U()+Vector3.right*(1.6f*side),CasinoPower); // Two to a chandelier, beside it, so that none hangs over the players' heads.
+            return lights.ToArray();
         }
         static void Atmosphere(InletView owner)
         {

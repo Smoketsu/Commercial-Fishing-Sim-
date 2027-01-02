@@ -26,8 +26,8 @@ namespace Minnow
         static readonly HashSet<Key> muted=new HashSet<Key>();   // Hidden from the game until they are released.
         static string asked;                                     // The game key that Ask was called for, or null.
         static int shownAt=-10;                                  // Last frame the key page was drawn.
-        static Key lent;                                         // The key that E stands in for while the prompt says so.
-        static int lentAt=-10;                                   // Last frame such a prompt was drawn.
+        static Key lent;                                         // The key that E stands in for while the prompt says so. None: E is itself.
+        static int lentAt=-10;                                   // Last frame the deck's display said so.
         static Key standIn;                                      // The key that the E held now is pressing instead. None: E is itself.
         static bool used;                                        // E was down at the last event.
         /// <summary>The game key that is waiting for a new key, or null. It stops waiting when the key page is no longer shown.</summary>
@@ -86,8 +86,11 @@ namespace Minnow
             StandIn(board,sent);
             (down,now)=(now,down);
         }
-        /// <summary>The prompt on screen offers one of the game's keys on E. Call it in every frame that draws the prompt.</summary>
-        public static void Lend(string game){lent=Enum.Parse<Key>(game);lentAt=Time.frameCount;}
+        /// <summary>
+        /// Says in every frame which of the game's keys the prompt on screen offers on E. game: that key, or null when it offers none,
+        /// so that a prompt with a real E gets its press at once.
+        /// </summary>
+        public static void Lend(string game){lent=game==null?Key.None:Enum.Parse<Key>(game);lentAt=Time.frameCount;}
         // Turns E into the key it stands in for. What a press means is settled when it goes down and stays so until it is released,
         // because the prompt often changes under a held key.
         static void StandIn(Keyboard board,InputEventPtr sent)

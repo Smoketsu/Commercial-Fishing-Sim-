@@ -4,7 +4,7 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 
 ## The rules
 
-1. **Two actions at most** in the middle of the view. A short note may stand beside them.
+1. **Two actions at most** in the middle of the view. A short note may stand beside them. Only the short lesson at the wheel shows three: steering, the horn and leaving.
 2. **Up to 5 words after a key, up to 8 in a tip.** If it needs more, it is two steps.
 3. **Say what to do,** not only what is wrong. Leave out a line that tells the player nothing they need, such as what a crewmate is doing.
 4. **One name for each thing:**
@@ -39,8 +39,11 @@ E does almost everything. Nate asked for this after the playtest of 1 January 20
 - The old key still works everywhere, also where the screen shows E. The one change is the open ice chest: E puts the fish in, ices, seals and lifts the box, and R closes the lid.
 - G puts down, X cuts or stops, M ties up and H sells. These never move to E, so that nobody does them by accident.
 - At the wheel E always leaves it, so nothing moves there. Hold a course with P.
+- The screen says in every frame which key E stands in for, or that it stands in for none. So when the prompt changes to a real E, such as `E  Catch Mate now`, the next press is that E.
+- At the open ice chest E does the one job on the box that the prompt shows, and R closes the lid only if the prompt shows that. If a crewmate was faster, the press does nothing and the next prompt says what is left.
+- In the buyer's berth that job, or a loose fish, stands first and the buyer's words beside it: `E  Add ice to this batch     Hold H  Sell $225, end day`. While H is held only the sale shows.
 - What a press of E means is settled when it goes down and stays so until it is released.
-- With a crewmate right in front of you E grabs them, so a rod or a loose fish stays on R for that moment.
+- With a crewmate right in front of you E grabs them, so a rod or a loose fish stays on R for that moment. In the buyer's berth there is no room to show the grab beside it, but the fish stays on R there too.
 
 On the Blue Heron R used to do E's job at every station, so it also climbed the ladders. Now it only throws fish and rocks off the deck, changes the gear on the winch, works the spray and the rack gates. R climbs in one case: a loose crate lies at the foot of the ladder and has E. The prompt then says so.
 
@@ -48,14 +51,23 @@ On the Blue Heron R used to do E's job at every station, so it also climbed the 
 | --- | --- | --- |
 | `text`, `key` in `OnUse` | PromptLine.cs | The prompt as written, and the key that E stands in for, or null |
 | `lone` | PromptLine.cs | Finds the first action on a key that may move |
-| `lent` | Keys.cs | The key that E stands in for while the prompt says so |
-| `lentAt` | Keys.cs | Last frame such a prompt was drawn. After three frames E is itself again |
+| `lent` | Keys.cs | The key that E stands in for while the prompt says so. `None` when E is itself |
+| `lentAt` | Keys.cs | Last frame the deck's display said so. After three frames without it E is itself again |
+| `game` in `Lend` | Keys.cs | The key that the prompt offers on E in this frame, or null for none |
+| `second` | SeaTrial.DeckHud.cs | The key that E would stand in for, before a crewmate in front claims E |
+| `text`, `key`, `words` in `Offers` | PromptLine.cs | The prompt, the key and the exact words of the action that is looked for among the two drawn |
 | `standIn` | Keys.cs | The key that the E held now is pressing instead. `None` when E is itself |
 | `used` | Keys.cs | E was down at the last keyboard event |
 | `lent`, `shown` | SeaTrial.DeckHud.cs | The same key for this frame, and the prompt as drawn |
 | `clear` in `WorkHud` | SeaTrial.Outfit.cs | The key that clears the intake now, E or B |
-| `BoxWork`, `LidKey` | SeaTrial.Fishing.cs | Whether E works on the box at the open chest, and the words for closing its lid |
-| `work`, `use`, `drop` in `FishInput` | SeaTrial.Fishing.cs | E on the box in the tub, R or E standing in for it, and G |
+| `BoxWork`, `LidKey`, `LidWords` | SeaTrial.Fishing.cs | Whether the box at the open chest can be worked on, and the prompt's end and words for closing the lid |
+| `boxJobs` | SeaTrial.Fishing.cs | The three jobs on the box, in the order of `Pack`, each with the prompt's words |
+| `boxOffer`, `lidOffer` | SeaTrial.Fishing.cs | Which of those jobs the prompt shows now, -1 for none, and whether it shows R for the lid |
+| `boxRevision` | SeaTrial.Fishing.cs | The version of the box that the prompt was about. After any change to the box E no longer ices, seals or lifts it. Shutting the lid and latching a carried box go by the box as it is |
+| `grab` | SeaTrial.DeckHud.cs | E grabs the crewmate in front, so a rod or a loose fish is on R |
+| `CatchWork`, `first` | SeaTrial.Fishing.cs | The part of a prompt about the catch that stays in sight beside the buyer's words |
+| `catchWork` | SeaTrial.DeckHud.cs | That part for this frame, or null |
+| `work`, `use`, `drop` in `FishInput` | SeaTrial.Fishing.cs | The job on the box that E was pressed for, R or E standing in for it, and G |
 | `alternate` in `Context` | HeronWatch.cs, HeronTrawl.cs, PoleRig.cs | R instead of E on the Blue Heron |
 
 ## Danger lines

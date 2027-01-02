@@ -89,7 +89,7 @@ namespace Minnow
             string tip=DeskTip();               // Next step for a new player, or null. Counts the steps, so it runs on every tab.
             bool frozen=latest.DayClock==-2 || company!=null && company.Frozen; // The save failed, and nothing else works until it is retried.
             if(deskTab==Tab.Trip && !frozen)PaintTable();
-            else if(deskTab!=Tab.Shop || b.Trade==null || frozen)PaintChart(b.Continue?b.Offers()[Mathf.Clamp(offer,0,2)]:b.Contract);
+            else if(deskTab!=Tab.Shop || b.Trade==null || frozen)PaintChart(b.Continue?Offered(b)[Mathf.Clamp(offer,0,2)]:b.Contract);
             if(frozen)SaveFailed();
             else switch(deskTab)
             {

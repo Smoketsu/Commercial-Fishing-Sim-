@@ -93,17 +93,20 @@ namespace Minnow
         // company: the company's own id, saved with it. period: number of the contract to be signed, 2 or more.
         // seats: crew size, 2 to 6. cash and owns: money and gear when the last contract was cleared, so shopping does not reshuffle the desk.
         // The first offer can always be fished with gear already aboard. The others may need one purchase the company can pay for.
-        public static Contract[] Offers(Guid company,int period,int seats,int cash,Func<Installation,bool> owns)
+        // seen: offers of this contract that the captain paid to replace, or null. Jobs shown least often come first, so paying brings other jobs while there are any.
+        public static Contract[] Offers(Guid company,int period,int seats,int cash,Func<Installation,bool> owns,IReadOnlyCollection<Contract> seen=null)
         {
             if(period<2 || seats<2 || seats>6)throw new ArgumentOutOfRangeException();
             uint seed=2166136261;
             foreach(byte b in company.ToByteArray())seed=unchecked((seed^b)*16777619);
+            int past=seen?.Count??0;                    // Offers replaced so far. 0 leaves the desk as it always was.
+            int Shown(Region place,MarketFish fish)=>past==0?0:seen.Count(s=>s.Region==place.Id && s.Fish==fish); // How many of them were this job.
             uint Roll(int a,int b,int c)
             {
-                uint n=unchecked(seed+(uint)period*2654435761u+(uint)a*2246822519u+(uint)b*3266489917u+(uint)c*668265263u);
+                uint n=unchecked(seed+(c==2?0:(uint)past*374761393u)+(uint)period*2654435761u+(uint)a*2246822519u+(uint)b*3266489917u+(uint)c*668265263u);
                 n^=n>>16;n=unchecked(n*0x7feb352du);n^=n>>15;n=unchecked(n*0x846ca68bu);return n^(n>>16);
             }
-            var able=new List<(Region place,CatchPlan plan,bool ready,uint order)>();
+            var able=new List<(Region place,CatchPlan plan,bool ready,int shown,uint order)>();
             foreach(var place in Region.All)
             {
                 if(!place.Open || place.From>period)continue;
@@ -113,7 +116,7 @@ namespace Minnow
                     if(Array.IndexOf(place.Fish,plan.Fish)<0)continue;
                     bool ready=plan.Ready(owns);
                     if(!ready && !InReach(plan,period,cash,owns))continue;
-                    able.Add((place,plan,ready,Roll((int)place.Id,k,1)));
+                    able.Add((place,plan,ready,Shown(place,plan.Fish),Roll((int)place.Id,k,1)));
                 }
             }
             if(!able.Any(x=>x.ready))throw new InvalidOperationException("No contract fits this boat.");
@@ -123,9 +126,11 @@ namespace Minnow
             {
                 // A pair that is not on the desk yet, then a new region, then a new fish, then the shuffle. The last offer may be in a
                 // region already on the desk, or with three regions open every desk would hold one job from each.
+                // On a desk that was paid for, a job the crew has seen least often goes before a new region.
                 var next=able.Where(x=>offers.Count>0 || x.ready).OrderBy(x=>used.Count(u=>u.place==x.place && u.plan==x.plan))
+                    .ThenBy(x=>past==0?0:x.shown+used.Count(u=>u.place==x.place && u.plan.Fish==x.plan.Fish))
                     .ThenBy(x=>offers.Count<Offered-1?used.Count(u=>u.place==x.place):0).ThenBy(x=>used.Count(u=>u.plan.Fish==x.plan.Fish)).ThenBy(x=>x.order).First();
-                int again=used.Count(u=>u.place==next.place && u.plan.Fish==next.plan.Fish); // The same fish there again gets a different length.
+                int again=next.shown+used.Count(u=>u.place==next.place && u.plan.Fish==next.plan.Fish); // The same fish there again gets a different length.
                 int slot=offers.Count,days=Shortest+(int)((Roll((int)next.place.Id,(int)next.plan.Fish,2)%3+again)%3);
                 // Threats this job can meet.
                 var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish && Meets(next.plan,t.Kind)).ToArray();
@@ -140,22 +145,26 @@ namespace Minnow
         // What the crew sees: the offers from when the last contract was cleared, less any that gear or money spent since has put out of reach.
         // Those give way to offers made for the company as it is now. Buying the gear an offer asks for never removes that offer.
         // cash and owns: as in Offers. bought: purchases since then, oldest first. They are replayed one at a time, so an offer that
-        // came onto the desk after one purchase also stays as it was after the next.
+        // came onto the desk after one purchase also stays as it was after the next. Paying for new offers is one of them, and replaces all three.
         public static Contract[] Desk(Guid company,int period,int seats,int cash,Func<Installation,bool> owns,IEnumerable<Purchase> bought)
         {
             var desk=Offers(company,period,seats,cash,owns);
             var added=new List<Installation>(); // Gear bought so far.
+            var seen=new List<Contract>();      // Offers the captain paid to replace.
             foreach(var p in bought)
             {
-                added.Add(p.Item);cash-=p.Price;
-                Restock(desk,company,period,seats,cash,x=>owns(x) || added.Contains(x));
+                cash-=p.Price;
+                bool Now(Installation x)=>owns(x) || added.Contains(x); // Gear the company has by then.
+                if(p.Reroll){seen.AddRange(desk);desk=Offers(company,period,seats,cash,Now,seen);continue;}
+                added.Add(p.Item);
+                Restock(desk,company,period,seats,cash,Now,seen);
             }
             return desk;
         }
-        // Replaces the offers on desk that a company with this money and gear can no longer fish.
-        static void Restock(Contract[] desk,Guid company,int period,int seats,int cashNow,Func<Installation,bool> ownsNow)
+        // Replaces the offers on desk that a company with this money and gear can no longer fish. seen: as in Offers.
+        static void Restock(Contract[] desk,Guid company,int period,int seats,int cashNow,Func<Installation,bool> ownsNow,List<Contract> seen)
         {
-            var now=Offers(company,period,seats,cashNow,ownsNow);
+            var now=Offers(company,period,seats,cashNow,ownsNow,seen);
             bool Can(Contract c,bool bought)=>PlanFor(c,period,cashNow,ownsNow) is CatchPlan p && (bought || p.Ready(ownsNow));
             bool Same(Contract a,Contract b)=>a.Region==b.Region && a.Fish==b.Fish && a.Days==b.Days;
             for(int i=0;i<desk.Length;i++)

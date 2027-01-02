@@ -25,7 +25,8 @@ namespace Minnow
         {
             if(Event.current.type!=EventType.Repaint)return;
             ReadyType();
-            layout.Begin(w,h);GlassHud(w,h);junkOffer=danceOffer=false;
+            layout.Begin(w,h);GlassHud(w,h);junkOffer=danceOffer=lidOffer=false;boxOffer=-1;
+            Keys.Lend(null);                // Nothing is offered until a prompt is drawn below.
             var fish=latest.Fishing;
             int rail=fish.Owned(Me);
             var rod=fish.At(rail);
@@ -74,7 +75,9 @@ namespace Minnow
                 if(station==Fixture.Chart && free && !rescue)hint=TableAction(self);
                 else hint=CrewPrompt(self,hint);
                 if(self.Mode!=Mode.Ghost)hint=FishingPrompt(self,w,h,hint);
-                if(target.Id!=0 && !rescue && hint!=null && hint.StartsWith("R  "))hint+="     "+GrabWords(target); // E is taken by the crewmate in front of them, so the rod or fish stays on R.
+                bool grab=false;                // E grabs the crewmate in front of them, so a rod or a fish is on R.
+                if(target.Id!=0 && !rescue && free && PromptLine.OnUse(hint,out string second)!=null && second=="R") // second: the key that E would stand in for.
+                    {grab=true;hint+="     "+GrabWords(target);}
                 var risk=latest.Risk;var water=risk.Water;
                 bool service=DeckDisplay.OfferService(self,free,rescue,risk,latest.Hatch!=0);
                 string repair=RepairHint(self,out float progress);  // What to do at the intake or the plate, or null.
@@ -100,7 +103,10 @@ namespace Minnow
                     else if(pilot && steer=="" && risk.Enabled!=0 && alive==1)hint=risk.Auto!=0?"P  Stop holding course":"P  Hold course";
                     if(!sealing && water.Total==0 && water.Holes==0 && CanClear(self))hint="B  Clear intake";
                     if(dock!=null && (saleHeld>0 || !service && !sealing && !fish.Busy(Me)))
-                    {hint=dock;if(saleHeld>0)progress=saleHeld/SaleSeconds;}
+                    {
+                        string catchWork=saleHeld>0?null:CatchWork(hint,fish.Hold); // What is left to do with the catch right here. It comes first, because E only does what is shown.
+                        hint=catchWork==null?dock:catchWork+"     "+dock;if(saleHeld>0)progress=saleHeld/SaleSeconds;
+                    }
                 }
                 if(!focus && !wheel)
                 {
@@ -126,9 +132,16 @@ namespace Minnow
                     // A held fish lies where the keys usually are, so they go under the hands. Drawn back for a throw, it is lower and leaves that place free.
                     bool under=mine>=0 && fish.At(mine).Phase==RodPhase.Held && windRail!=mine;
                     string lent=null;               // The key that E stands in for. At the wheel E always leaves it.
-                    string shown=pilot?hint:PromptLine.OnUse(hint,out lent);
+                    string shown=pilot || grab && hint.StartsWith("R  Pick up fish")?hint:PromptLine.OnUse(hint,out lent); // Beside the buyer's words there is no room to show the grab, but E still does it.
                     bool drawn=under?ActionHint(shown,progress,1-eyes.WorldToViewportPoint(eyes.transform.TransformPoint(new Vector3(0,-.3f,.55f))).y):ActionHint(shown,progress,AtTable?.84f:.66f);
-                    if(drawn && lent!=null)Keys.Lend(lent);
+                    if(!drawn)lent=null;
+                    Keys.Lend(lent);
+                    if(drawn && latest.Ice!=0)
+                    {
+                        boxRevision=fish.Hold.Revision;
+                        for(int i=0;i<boxJobs.Length;i++)if(PromptLine.Offers(shown,"E",boxJobs[i].Words))boxOffer=i;
+                        lidOffer=PromptLine.Offers(shown,"R",LidWords);
+                    }
                     if(drawn && pilot && wheelSince<0 && hint==Watch.Steering) // Only a lesson that was really shown counts.
                     {
                         wheelSince=Time.unscaledTime;PlayerPrefs.SetInt(WheelPref,PlayerPrefs.GetInt(WheelPref,0)+1);
@@ -186,7 +199,7 @@ namespace Minnow
             for(int i=0;i<6;i++)
             {
                 var s=display.At(i);
-                if(s.Id==0 || s.Id==Me || s.Mode==Mode.Ghost || Danger.Wet(s.Mode))continue;
+                if(s.Id==0 || s.Id==Me || s.Mode==Mode.Ghost || Danger.Wet(s.Mode) || Vice.Get(s.Id).Away>0)continue; // Away: behind Madam Pearl's door.
                 PinWorld(s.World(display.Hull).U()+Vector3.up*(s.Height+.14f),NameOf(s.Id)+(s.Protected>0?" · Safe":"")+SlapTag(s.Id,target),seaGlass,false);
             }
         }

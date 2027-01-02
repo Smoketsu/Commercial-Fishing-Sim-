@@ -42,9 +42,12 @@ namespace Minnow
             if(net.IsServer && company!=null && company.Book.Seat(sender)>=0) publish=true;
         }
         bool Sailing=>!returnClock.Active && (company==null || (!company.Frozen && company.Book.Stage==TripStage.Sailing));
-        PortView ScreenState=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.BookGeneration,latest.RecoveryClock.Active,board);
+        // What the newest snapshot and report together allow. Waiting until both tell of the same company.
+        PortView Synced=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.BookGeneration,latest.RecoveryClock.Active,board);
         // The same, but still the desk while a report and its snapshot arrive apart in port.
-        PortView ShownScreen=>ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
+        PortView ShownScreen=>Synced==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:Synced;
+        // Decides the keys, the mouse and the signs. Someone walking the quay keeps them while the two arrive apart. The desk waits, because its buttons need the newest books.
+        PortView ScreenState=>ashore?ShownScreen:Synced;
         bool AtPier=>ScreenState==PortView.Desk;
         Training SkillsOf(ulong id)
         {
@@ -101,7 +104,7 @@ namespace Minnow
                     if(testRequest && !File.Exists(path))book=Company.Test();
                     if(book.Testing!=testRequest)throw new InvalidDataException("Test and ordinary companies cannot open each other's saves.");
                     if(Lacks(book))throw new InvalidDataException(NoNorthbound);
-                    company=new Payday(book,b=>PortCodec.Save(path,b),Guid.NewGuid().GetHashCode());
+                    company=new Payday(book,b=>Keep(path,b),Guid.NewGuid().GetHashCode());
                     if(!company.Admits(profile) || (book.Members.Count>0 && book.Members[0].Profile!=profile))
                     {
                         status="Resume as "+book.Members[0].Name+" or choose a new save slot.";
@@ -271,6 +274,7 @@ namespace Minnow
                     if(order.Seat>=0 && order.Seat<Enum.GetValues(typeof(Installation)).Length)
                         company.PurchaseFit(sender,rev,order.Trip,(Installation)order.Seat,order.A,FitsTrial);
                     break;
+                case PortAction.Reroll:company.Reroll(sender,rev,order.A);break;
                 case PortAction.Rail:
                     if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain || OwnGear(company.Book) ||
                         (TwoBoats(company.Book)?order.Seat!=(int)RailKit.None && order.Seat!=(int)RailKit.Drum:
@@ -301,6 +305,15 @@ namespace Minnow
             }
             PortTransition(before);
         }
+        // Writes the company to its file. A test build also says when that held up the game: the time in milliseconds and the clean-ups of
+        // memory meanwhile. None means that the disk was slow. A slow frame without this line has another cause than the save.
+        static void Keep(string path,Company book)
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();int sweeps=GC.CollectionCount(0);
+            PortCodec.Save(path,book);
+            if(Debug.isDebugBuild && clock.ElapsedMilliseconds>=20)
+                Debug.Log($"[Minnow QA] the save took {clock.ElapsedMilliseconds} ms, clean-ups of memory {GC.CollectionCount(0)-sweeps}");
+        }
         public void ReadBoard(byte[] bytes)
         {
             var next=PortCodec.ReadReport(bytes);
@@ -314,7 +327,7 @@ namespace Minnow
             if(board!=null && board.Lines!=next.Lines) saleHeld=0;
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
-            Expect(board.Contract.Region);foreach(var offer in board.Offers())Expect(offer.Region);
+            Expect(board.Contract.Region);foreach(var offer in Offered(board))Expect(offer.Region);
             // Host and guests change boats on the same report, so both see her at the dock as soon as she is bought.
             FitBoat(BoatFor(board,board.Rail));
             Region.Use(Waters(board));

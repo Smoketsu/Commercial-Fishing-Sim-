@@ -74,7 +74,7 @@ namespace Minnow
             w.Write((byte)t.Period);
             foreach(var c in t.signed)WriteContract(w,c);
             if(b.Stage!=TripStage.Pier)WriteContract(w,b.Contract);
-            w.Write((byte)t.purchases.Count);
+            Check(t.purchases.Count<=byte.MaxValue);w.Write((byte)t.purchases.Count);
             foreach(var x in t.purchases)
             {
                 w.Write((ushort)x.AfterDay);w.Write((byte)x.Signer);w.Write(x.Generation);
@@ -119,7 +119,7 @@ namespace Minnow
             int n=r.ReadByte();Check(n>=1);
             for(int i=1;i<n;i++)t.signed.Add(contracts?ReadContract(r,strict):Contract.Classic(r.ReadInt32()));
             if(contracts && b.Stage!=TripStage.Pier){b.signed=ReadContract(r,strict);Check(b.signed.Target==b.Target);}
-            n=r.ReadByte();Check(n<=Enum.GetValues(typeof(Installation)).Length); // One order for each Installation.
+            n=r.ReadByte(); // Orders. ValidateOrders refuses unknown gear, the same gear twice and too many fees.
             for(int i=0;i<n;i++)t.purchases.Add(new Purchase(contracts?r.ReadUInt16():r.ReadByte(),r.ReadByte(),r.ReadInt32(),
                 (Installation)r.ReadByte(),r.ReadInt32()));
             if(format==Format.Public)
@@ -195,6 +195,20 @@ namespace Minnow
         }
         // Contract one has five possible quotas. Later ones are kept as signed, because a newer generator may write others.
         static bool ValidTarget(int period,int target)=>period>1?target>0 && target<=10000000:Enumerable.Range(2,5).Any(n=>Harbor.Target(n)==target);
+        // The orders, in saves and in what guests get. Gear is known to the shop and bought once. Fees for new offers were paid while offers were on
+        // the desk, each at its own price. Together they are never so many that their count outgrows its byte. If RerollStep ever changes, saves from before need the old price here.
+        static void ValidateOrders(Company b)
+        {
+            var gear=b.Trade.purchases.Where(p=>!p.Reroll).Select(p=>p.Item).ToArray();
+            Check(gear.All(x=>Enum.IsDefined(typeof(Installation),x)) && gear.Distinct().Count()==gear.Length);
+            var fees=b.Trade.purchases.Where(p=>p.Reroll).ToArray();
+            Check(fees.Length<=Commercial.MostRerolls);
+            var desks=new HashSet<int>();int day=0; // Days fished when each contract was cleared, and so far.
+            foreach(var c in b.Trade.signed)desks.Add(day+=c.Days);
+            if(b.Continue)desks.Add(day+b.Days.Count);
+            foreach(var desk in fees.GroupBy(p=>p.AfterDay))
+                Check(desks.Contains(desk.Key) && desk.Select((p,i)=>p.Price==Commercial.RerollStep*(i+1)).All(right=>right));
+        }
         static void ValidateTrade(Company b,Format format)
         {
             var t=b.Trade;
@@ -205,6 +219,7 @@ namespace Minnow
             Check(b.Stage==TripStage.Pier ? b.Period==1 && b.Target==0 : ValidTarget(b.Period,b.Target));
             Check(b.Finished ? b.Days.Count==b.Contract.Days && (b.Owed==0)==(b.Stage==TripStage.Cleared) :
                 b.Stage!=TripStage.Paid || b.Days.Count<b.Contract.Days);
+            ValidateOrders(b);
             var all=t.history.Concat(b.Days).ToArray();
             // A guest's copy starts at the current contract. The host has already checked everything before it.
             int past=format==Format.Public?t.Archived:0; // Days missing from this copy.
@@ -214,7 +229,6 @@ namespace Minnow
             // The test menu may give or take away any gear at any time, so a test company's past days may use all of it.
             if(b.Testing)
             {
-                Check(t.purchases.Select(p=>p.Item).Distinct().Count()==t.purchases.Count);
                 foreach(Installation item in Enum.GetValues(typeof(Installation)))owned.Add(item);
                 while(order<t.purchases.Count && t.purchases[order].AfterDay==0)Check(t.purchases[order++].Price==0);
             }
@@ -249,9 +263,14 @@ namespace Minnow
                 while(order<t.purchases.Count && t.purchases[order].AfterDay==past+i+1)
                 {
                     var x=t.purchases[order++];
+                    if(x.Reroll)
+                    {
+                        Check(cash>=x.Price && x.Signer>=0 && x.Signer<b.Members.Count && (b.Testing || x.Generation>serial && x.Generation<=b.Generation));
+                        cash-=x.Price;serial=x.Generation;continue; // The rest is checked in ValidateOrders.
+                    }
                     if(b.Testing)
                     {
-                        Check(Enum.IsDefined(typeof(Installation),x.Item) && (x.Price==0 || x.Price==Commercial.Cost(x.Item)) && cash>=x.Price);
+                        Check((x.Price==0 || x.Price==Commercial.Cost(x.Item)) && cash>=x.Price);
                         cash-=x.Price;continue;
                     }
                     Check(!unpaid && !(i==all.Length-1 && b.Finished && !b.Continue) &&

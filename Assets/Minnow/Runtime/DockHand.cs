@@ -18,7 +18,11 @@ namespace Minnow
             Signaller={"Beanpole","raincoat","Brown","wonky","hook","grin","handlebar","none","Black","souwester"},
             Sorter={"Nugget","oilskins","Olive","worried","bulb","grump","walrus","fringe","Brown","beanie"},
             Sol={"Fisherman","oilskins","Tan","sleepy","bulb","grin","beard","fringe","Brown","beanie"},
-            Mac={"Beanpole","oilskins","Brown","fierce","droop","grump","walrus","fringe","Black","beanie"};
+            Mac={"Beanpole","oilskins","Brown","fierce","droop","grump","walrus","fringe","Black","beanie"},
+            // The keepers of Lantern Row, see LanternRow.Staff.
+            Barkeep={"Fisherman","holiday","Sunburnt","sleepy","spud","grump","walrus","none","Grey","none"},
+            Croupier={"Beanpole","lifevest","Olive","wide","hook","beam","handlebar","fringe","Black","captain"},
+            Pearl={"Nugget","raincoat","Peach","wide","button","beam","none","shaggy","White","duck"};
 
         public struct Pose
         {
@@ -74,6 +78,12 @@ namespace Minnow
             // Hands that work keep the eyes on the work. Otherwise they shift their weight and look around a little.
             bool idle=!p.LeftHolds || !p.RightHolds;
             figure.Move(new CrewMotion.State{Sway=idle ? .8f:.4f,Glance=idle ? .5f:0});
+        }
+        /// <summary>Stands still with hanging arms and looks around a little. feet: world. way: where they face.</summary>
+        public void Wait(Vector3 feet,Quaternion way)
+        {
+            Take(new Pose{Hip=feet+Vector3.up*InletMotionSet.Hip,Body=way,StandingHip=InletMotionSet.Hip,Feet=way,
+                LeftFoot=feet+way*InletMotionSet.Boot(-1).U(),RightFoot=feet+way*InletMotionSet.Boot(1).U()});
         }
         static void Plant(Transform boot,Vector3 at,Quaternion turn)=>boot.SetPositionAndRotation(at,turn);
         // As ShipView.Reach. An arm of any length but 1 counts as holding something.

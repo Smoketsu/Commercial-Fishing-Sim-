@@ -28,7 +28,7 @@ Look where the net is going. If somebody lets it out while you have a needle in 
 - The ring net takes the whole school, torn or mended. A torn one reaches only schools that feed near the top. One closed tear also brings up a school that noise has driven down, and three bring up one that isn't feeding, at about 14 m. Over a deeper school the panel says **School too deep**.
 - In the tests, four tows of a trawl brought 67 fish with a torn net and 124 with a mended one. How much it helps depends on how well the tow goes across the school.
 - Every haul tears the net again. So does the kraken when it takes the net.
-- Each net keeps its own tears. Changing the net at the winch loses nothing.
+- Each net keeps its own tears. Changing the net at the winch loses nothing, and the new net or the dredge never takes along somebody who mended the one before.
 - Mending changes nothing about how much fits [on deck and in the hold](BlueHeron-Working-Boat.md#one-catch-start-to-finish).
 - When the ring net is for live bait, the tank's room is still the limit.
 - The [hired deckhand](Deckhand.md) mends nothing. It leaves the net on the drum while you mend and for five seconds after, so it never takes you overboard.
@@ -65,12 +65,13 @@ The host owns everything. Mending uses the same hands as [sorting shrimp](Shrimp
 | `catches`, `slip` | 0.035, 0.03 m | How close to the next knot the needle goes through, and how close to a later one it tangles. Trial |
 | `loses`, `tangle` | 2, 30 ticks | Stitches that a tangle pulls out, and how long that hand rests: 0.6 s. Trial |
 | `snatch` | 50 ticks, 1 s | How long after the last stitch the net still takes you along. Trial |
-| `patience` | 250 ticks, 5 s | How long after it the deckhand still waits and the winch still warns. Trial |
+| `patience` | 250 ticks, 5 s | How long after the last stitch, also the one that closes the last tear, the deckhand still waits and the winch still warns. Trial |
 | `near` | 1.2 m | How close to the middle of the tub you have to stand |
 | `laced` | 0 to 8 | Knots done, for each net (0 ring net, 1 trawl, 2 shrimp net) and tear. Guests know only the net on the drum |
 | `net` | -1 to 2 | The net on the drum, as in `laced`. -1 for the dredge |
 | `hold` | -1 to 5 | Crew slot of whoever has the needle of each tear, or -1 |
-| `grip` | ticks | Counts down from `patience` since each person last had a needle. Host only |
+| `grip` | ticks | Counts down from `patience` since each person last had a needle. 0 for everybody when another net is fitted. Host only |
+| `Fit(t)` | | Looks which net is on the drum. Runs every tick, and again when the net goes out, because it can have been fitted in that very tick |
 | `Spread` | true or false | The net lies over the tub |
 | `Busy` | true or false | There is something to mend |
 | `Wanted` | true or false | Somebody mends, or did in the last 5 seconds |

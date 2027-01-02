@@ -70,15 +70,21 @@ namespace Minnow
     {
         public ulong Carrier;
         // Packed: three bits for the fish in each latched box, 18 in all. Above them, with rod fish in the tub, three for the kind of each, see Sort. With net fish in it, their one kind instead, and bit 30 (NetBit) is set.
-        public int Revision,Clock,Packed,StoredCents,FrozenCents,FirstLanding;
+        public int Revision,Clock,Packed,FrozenCents,FirstLanding;
         int a,b,c,d; // One fish in the tub each: the tick it left the water, and its size number from bit StampBits up. See Age and Mark.
         public int Escaped;
         public int Spoiled;            // Cents that the fish in the latched boxes lost before they were iced.
-        // Six exact amounts in half-dollar units (the smallest grade step), ten bits each. Four of the largest trophies make 600.
-        ulong batches;
-        public int BatchCents(int i)=>i>=0 && i<Slots ? (int)((batches>>(10*i))&1023)*50:0;
         public byte Count,Slots;
         public Pack Stage;
+        public byte ReservedSlots;
+        // What each latched box brings: six exact amounts in half-dollar units (the smallest grade step), ten bits each. Four of the largest trophies make 600.
+        // batches: all of its fish. mackerel, pollock: only those. Contracts ask for no other rod fish. They stand last, so that the struct has no gaps and the snapshot stays as long as it was.
+        ulong batches,mackerel,pollock;
+        static int Cents(ulong amounts,int i)=>(int)(amounts>>10*i&1023)*50;                      // Amount i of one of them, in cents.
+        static ulong With(ulong amounts,int i,int cents)=>amounts&~(1023UL<<10*i)|(ulong)(cents/50)<<10*i; // The same with a new amount i.
+        public int BatchCents(int i)=>i>=0 && i<Slots ? Cents(batches,i):0;
+        /// <summary>Cents that all latched boxes bring.</summary>
+        public int StoredCents {get{int cents=0;for(int i=0;i<Slots;i++)cents+=Cents(batches,i);return cents;}}
         public const int BoxBits=(1<<18)-1; // The part of Packed that counts boxed fish.
         public const int Usual=2500;        // Cents for a fresh rod fish of the usual size, whatever its kind.
         public int InSlot(int i)=>(Packed>>(3*i))&7;
@@ -93,8 +99,6 @@ namespace Minnow
         {
             get {int n=Count;for(int i=0;i<Slots;i++) n+=InSlot(i);return n;}
         }
-        public byte ReservedSlots;
-        uint schools; // What the mackerel (low 16 bits) and the pollock (high 16) in the latched boxes brought, in the same half-dollar units as batches. Contracts ask for no other rod fish. At most 3600 each. It fills the struct's last gap, so the snapshot stays as long as it was.
         public bool Full=>Slots+ReservedSlots>=6;
         public bool Room=>!Full && Count<4 && Stage==Pack.Filling && !Netted; // For one more rod fish.
         const int GradeTicks=FishMark.GradeTicks;
@@ -129,12 +133,12 @@ namespace Minnow
         }
         public int CurrentCents=>Stage!=Pack.Filling ? FrozenCents :
             Price(0)+Price(1)+Price(2)+Price(3);
-        /// <summary>Cents that the rod fish of this kind aboard bring, in the latched boxes and the tub. Always 0 for what is neither mackerel nor pollock.</summary>
-        public int Worth(MarketFish kind)
+        /// <summary>Cents that the rod fish of this kind in latched box i bring, or with i=Slots those in the tub. Always 0 for what is neither mackerel nor pollock.</summary>
+        public int Worth(MarketFish kind,int i)
         {
             if(kind!=MarketFish.Mackerel && kind!=MarketFish.Pollock)return 0;
-            int sort=kind==MarketFish.Pollock?1:0; // See RodFish.Sort.
-            return (int)(schools>>16*sort&0xffff)*50+InTub(sort);
+            bool second=kind==MarketFish.Pollock; // Its sort is 1, and that of mackerel 0. See RodFish.Sort.
+            return i<Slots ? Cents(second?pollock:mackerel,i):InTub(second?1:0);
         }
         // Cents that the rod fish of one sort in the tub bring. Mark knows the grade before and after they are iced.
         int InTub(int sort)
@@ -170,9 +174,7 @@ namespace Minnow
         public void Latch()
         {
             Spoiled=Lost;
-            batches|=(ulong)(FrozenCents/50)<<(10*Slots);
-            StoredCents+=FrozenCents;
-            schools+=(uint)(InTub(0)/50|InTub(1)/50<<16);
+            batches=With(batches,Slots,FrozenCents);mackerel=With(mackerel,Slots,InTub(0));pollock=With(pollock,Slots,InTub(1));
             int box=Count<<(3*Slots); // Its count, in place in Packed.
             Slots++;Clear();Packed|=box;
         }
@@ -188,13 +190,11 @@ namespace Minnow
             if(box<0)return false;
             int cents=BatchCents(box),left=InSlot(box)-1; // What the box is worth, and how many fish stay in it.
             int price=cents/InSlot(box)/50*50;   // Cents the bird takes: the average fish in the box, in steps of 50. The box doesn't know what each one is worth.
-            Spoiled=(int)((long)Spoiled*(StoredCents-price)/StoredCents)/50*50; // The loss of warm fish shrinks with the theft. Set before StoredCents changes.
-            // shortcut: every kind loses its share of what the bird took, because a box doesn't know its kinds. Store the kinds of each box if that is ever shown.
-            int stored=StoredCents;              // Cents before the theft.
-            uint Less(uint worth)=>(uint)((long)worth*(stored-price)/stored); // worth: of one kind, in the units of schools.
-            schools=Less(schools&0xffff)|Less(schools>>16)<<16;
-            batches=batches&~(1023UL<<10*box)|(ulong)((cents-price)/50)<<10*box;
-            StoredCents-=price;Packed=Packed&~(7<<3*box)|left<<3*box;
+            Spoiled=(int)((long)Spoiled*(StoredCents-price)/StoredCents)/50*50; // The loss of warm fish shrinks with the theft. Set before the box changes.
+            // In a box of several kinds each loses its share, because nobody knows which fish went. Rounded down, so that together they never bring more than the box.
+            ulong Less(ulong amounts)=>With(amounts,box,(int)((long)Cents(amounts,box)*(cents-price)/cents)); // amounts: batches, mackerel or pollock.
+            mackerel=Less(mackerel);pollock=Less(pollock);batches=With(batches,box,cents-price);
+            Packed=Packed&~(7<<3*box)|left<<3*box;
             Revision++;return true;
         }
     }

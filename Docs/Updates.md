@@ -54,16 +54,21 @@ Saves are elsewhere on the PC and are not touched. Files a player added to the g
 
 **If the power fails during the swap:** the plan is still on the disk, and each step can be seen there as done or not. If the game still starts, it goes on with the swap by itself. If not, open **Repair Minnow.cmd** beside `Minnow.exe`. It is only there while a swap is open.
 
+**In OneDrive**, Windows PowerShell shows ordinary folders with the same flag as links. The script asks Windows to hide that, which it does for cloud folders only. What still has the flag could lead to another folder. The script never goes through that. It looks at every folder on the way before the first move, and again at each one. When something is wrong before the first move, for example because a virus scanner keeps the script from asking Windows, nothing moves and the old version opens and says so. When it only shows later, the script puts the old version back, or stops with the plan as it is. After the swap it moves such a thing as a whole to `Your files`.
+
+Scripts up to version 49 could miss a player's files in OneDrive. They leave the note `rest` in `MinnowUpdate`. Later ones leave it only when they could not save every file. When the game finds it at the start, it checks `old` and `new`: it gets the signed list of the version that is in there, and only what has both the name and the contents of a file on that list may go. Everything else moves to `Your files`. That reads the whole old version once, in the background. Without internet, or when Windows does not let the game read a folder, nothing unchecked is deleted, and the next start tries again. The same goes for a file that arrives during the check. If there is no list, everything in the folder goes to `Your files`.
+
 Later versions must still understand the plan as it is written today, because a new version can have to finish the plan of the one before it.
 
 The name `Repair Minnow.cmd` in the game's folder belongs to the updater. A file of your own with that name is deleted.
 
 **If that does not work either**, for example because the PC does not allow PowerShell, put the old version back by hand:
 
-1. Close the game. Make a new folder somewhere else, for example on the desktop.
-2. Look at what is in `MinnowUpdate\old`. Move everything with the same names from the game's folder into the new folder.
-3. Move everything from `MinnowUpdate\old` into the game's folder, and start the game.
-4. If it runs, delete `MinnowUpdate` and `Repair Minnow.cmd`. Files of your own that are missing are in the new folder or in `Your files`. Copy them back before you delete the new folder.
+1. Close the game, and do not open it before step 5. It would go on with the swap. Make a new folder somewhere else, for example in Downloads.
+2. Look into `old` and `new` in `MinnowUpdate`. Copy anything you put into the game's folder yourself, such as a mod, into the new folder.
+3. Make a second new folder. Move everything from the game's folder into it that has the same name as something in `MinnowUpdate\old`. Then move everything from `MinnowUpdate\old` into the game's folder. If `old` is empty, nothing has moved, and there is nothing to do in this step.
+4. Delete `MinnowUpdate` and `Repair Minnow.cmd`. That ends the swap.
+5. Start the game. Files of your own that are missing are in one of the two new folders or in `Your files`. Copy them back before you delete the new folders.
 
 The updater only deletes things in a `MinnowUpdate` folder it made itself, which it knows by the file `About this folder.txt`. It refuses one that is a link to another place.
 
@@ -71,8 +76,8 @@ The update needs as much free space as the game takes, for a while.
 
 ### When Windows refuses
 
-- **"Access to the path ...\MinnowUpdate\new is denied"**, up to version 49: the folder left by the last update is marked read-only, which OneDrive can do. Moving the game does not help, because the mark moves along. Close the game, delete `MinnowUpdate` beside `Minnow.exe`, and start the game again. Later versions clear the mark themselves. If they still can't delete it, they say the same in words.
-- **Never delete `MinnowUpdate` while `Repair Minnow.cmd` is beside `Minnow.exe`.** Then a swap is open, and that folder can hold the only copy of some files.
+- **"Access to the path ...\MinnowUpdate\new is denied"**, up to version 49: the folder left by the last update is marked read-only, which OneDrive can do. Moving the game does not help, because the mark moves along. Close the game. Look into `old` and `new` in `MinnowUpdate` and take out anything you put into the game's folder yourself, such as a mod. Those versions could miss such files in a OneDrive folder. Then delete `MinnowUpdate` and start the game again. Later versions clear the mark themselves.
+- **Never delete `MinnowUpdate` while `Repair Minnow.cmd` is beside `Minnow.exe`**, except in step 4 above. Then a swap is open, and that folder can hold the only copy of some files.
 - A place outside OneDrive, such as Downloads, is better for the game. Desktop and Documents are often in OneDrive, and Windows can protect them against unknown programs.
 
 ### Why a numbered build is not packed
@@ -143,10 +148,18 @@ Nothing here needs a published version except points 5 to 9.
 | `Hash`, `Text` | same | The fingerprint of a stream, and any fingerprint as text |
 | `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `file`, `was`: length, fingerprint and path of a new and of an old file. `aside`, `in`, `keep`: moves from one place to another, for the old version, the new one and a player's files. `end`: the last line, with the fingerprint of all lines above it, so a damaged plan is refused |
 | `Was`, `Theirs`, `Taken` | in `Plan` | Notes a file of the old version, whether a file is the player's, and whether the new version needs its place |
-| `Clear`, `Free` | same | Like `Remove` for one in the work folder, which may stay if it is empty. Take the read-only mark off a `path`, whose attributes are `marks` |
+| `Clear`, `Free` | same | Like `Remove` for one in the work folder, which may stay if it is empty. Take the read-only mark off a `path`, whose attributes are `marks`. `files`: false when only empty folders may go |
+| `Rescue` | same | What the paragraph above on scripts up to version 49 describes. `note`: the file `rest`. `places`: `old` and `new`. `place`: one of them. `files`: what lies there. `ours`: path and fingerprint of the game's files in that version, `number`. `data`: that version's data folder. `spare`: where the player's files go. `inside`, `to`: a file's path in `place`, and its new one. `hash`: what its contents should be. `stamp`: that version's `Update.txt`. `saved`: its answer, true when there was a note |
+| `Drop`, `Way` | same | Delete a `file` if its fingerprint is `hash`, through the same open handle, `held`, that it was read with, so nothing can take its place. Stop when a folder on the way to it, `up`, is a link by now. `gone`: 1, tells Windows to delete it. `CreateFileW` and `SetFileInformationByHandle` are the Windows functions for it, used because .NET cannot delete an open file |
+| `There` | same | Whether anything is at a path. Throws when Windows refuses to tell |
+| `Published` | same | The signed list of version `number` |
+| `RtlSetProcessPlaceholderCompatibilityMode` | same | A Windows function. With `mode` 1, OneDrive folders look ordinary to the game |
 | `Get-Rest`, `Save-Rest`, `$spare` | in `Swap` | List the files in a folder without following links, and move those that are in no list to `$spare`: `Your files`, or the first such name that is free |
 | `Set-Rest`, `$rest` | in `Swap` | Notes in the file `rest` that the swap or the undo is finished and checked. From then on only the player's files are saved: from `old` after a swap, from `new` after an undo |
-| `Test-Link` | in `Swap` | Whether a path is a real link, which an ordinary folder in OneDrive is not |
+| `Test-There` | in `Swap` | The same as `There`, in the script |
+| `$whole` | in `Swap` | True for a folder or a link among the files to save. It always goes to `$spare` |
+| `Test-Plain`, `$asked`, `Test-Way`, `Test-Any`, `$parent` | in `Swap` | Whether a folder is an ordinary one or a cloud folder, and whether Windows was already asked to hide the flag of those. `Test-Way` stops when a `$parent` folder on the way to a path is not ordinary. `Test-Any`: that, and then whether anything is there |
+| `$unsure` | in `Swap` | True when not every file of the player's could be saved, or the folder they are in was neither ordinary nor a link. Then `rest` stays for the game |
 | `Stop-Here`, `$why` | in `Swap` | Tells the player that the swap could not finish and keeps the plan. Why it had to be undone, or empty |
 | `Launch`, `Running` | same | Starts the script and waits until `Running` finds its answer in the file `started` |
 | `WriteThrough` | same | Writes a file and waits until it is on the disk itself |
@@ -157,7 +170,7 @@ Nothing here needs a published version except points 5 to 9.
 | `draft`, `plan` | same | The plan before the first move, and from then until the swap is over. While `plan` exists nothing is deleted |
 | `started`, `undone` | same | The script's answer that it can do the plan, with the id it was started with, and why it put everything back |
 | `Stamp`, `ReadStamp` | `Core/Updater.cs` | Write and read `Minnow_Data/Update.txt`: the version in the first line, the public key after it |
-| `Swap` | same | The PowerShell script. `Game`: the process to wait for. `Id`: the plan's id. `Patience`: how often it tries to move a file in use, every half second. `Cut`: only for tests, the move before which it stops, or one more than there are to stop after the last |
+| `Swap` | same | The PowerShell script. `Game`: the process to wait for. `Id`: the plan's id. `Patience`: how often it tries to move a file in use, every half second. `Cut`: only for tests, the move before which it stops, or one more than there are to stop after the last. With 99 it stops nowhere, but fails to ask Windows about OneDrive folders |
 | `$again`, `$files`, `$was`, `$steps`, `$asides`, `$ins` | in `Swap` | True when it goes on with a plan that was already begun. The new files, the old ones, the moves, where each part of the old version goes, and where each part of the new one comes from |
 | `$lines`, `$text` | in `Swap` | The plan's lines, and all but the last as one text |
 | `Get-Hash`, `Test-Files`, `Move-Soon`, `Clear-Empty` | in `Swap` | Take a fingerprint, compare files in `$place` with a `$list` from the plan (`$full`: by fingerprint, not only by length), move something and try again while it is in use, and delete a folder without files |

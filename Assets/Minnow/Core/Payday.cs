@@ -7,7 +7,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     public enum TripStage : byte { Pier, Sailing, Replay, Settlement, Paid, Cleared, Failed }
-    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry, Tie, CastOff, Train, Spec, Buy, Install, Rail }
+    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry, Tie, CastOff, Train, Spec, Buy, Install, Rail, Reroll }
 
     public static class Harbor
     {
@@ -69,11 +69,12 @@ namespace Minnow
         public int Gross=>Disaster!=Loss.None ? 0:Cargo.Sum(c=>Late && c.Loose?0:Harbor.Price(c.Cents,Late))+Boxes.Sum(c=>Harbor.Price(c,Late))+(Late ? 0:Harbor.Price(LooseCents,false));
         public int Other;                       // Dollars of Gross from fish the contract did not ask for. They don't count toward its quota. 0 where every sale counts.
         public int Credit=>Late ? 0:Gross-Other; // Dollars that count toward the quota.
-        // Works out Other for a day that has just been sold. fish: what the contract asks for. rods: worth of the rod fish of that kind, in cents.
-        internal void Sort(MarketFish fish,int rods)
+        // Works out Other for a day that has just been sold. fish: what the contract asks for. hold: the rod fish that were sold, which Boxes and LooseCents come from.
+        // Every box, and the tub after them, is rounded by itself as in Gross. So nothing in one box can change what another counts.
+        internal void Sort(MarketFish fish,CatchHold hold)
         {
-            int all=Boxes.Sum()+LooseCents,sold=Boxes.Sum(c=>Harbor.Price(c,false))+Harbor.Price(LooseCents,false); // What all rod fish were worth, cents, and brought, dollars. Every box was rounded by itself.
-            Other=Credit==0?0:sold-(rods==all?sold:Math.Min(sold,Harbor.Price(rods,false)))+Cargo.Where(c=>c.Kind!=fish).Sum(c=>Harbor.Price(c.Cents,false));
+            Other=Credit==0?0:Enumerable.Range(0,Boxes.Length+1).Sum(i=>Harbor.Price(i<Boxes.Length?Boxes[i]:LooseCents,false)-Harbor.Price(hold.Worth(fish,i),false))+
+                Cargo.Where(c=>c.Kind!=fish).Sum(c=>Harbor.Price(c.Cents,false));
         }
         public int Closing=>Opening+Gross-HandPay-Wages.Sum();
     }
@@ -113,6 +114,8 @@ namespace Minnow
             int day=Trade.Archived+Days.Count; // Purchases with this number were made since the contract was cleared.
             return Contracts.Desk(Trade.Id,Period+1,Seats,Last.Closing,x=>Trade.Orders.Any(p=>p.Item==x && p.AfterDay<day),Trade.Orders.Where(p=>p.AfterDay>=day));
         }
+        public int RerollCost=>Continue?Trade.RerollPrice(Trade.Archived+Days.Count):0; // Dollars for three new offers now. 0 while there are none to replace.
+        public bool CanReroll=>Continue && Cash>=RerollCost && Trade.Orders.Count(p=>p.Reroll)<Commercial.MostRerolls;
         // The company already owns gear that can reach this offer's quota. Until then it cannot sign it.
         public bool Equipped(Contract offer)=>Contracts.PlanFor(offer,Period+1,Cash,Trade.Owns)?.Ready(Trade.Owns)==true;
         public bool AtCounter=>Continue || Trade!=null && Stage==TripStage.Paid;
@@ -320,7 +323,7 @@ namespace Minnow
             d.LooseCents=h.CurrentCents;
             d.Escaped=h.Escaped;d.Packed=h.Packed&CatchHold.BoxBits|h.Lost/50<<18;d.Uncollected=state.Pending;
             RecordCargo(d);
-            if(next.Contract.Strict)d.Sort(next.Contract.Fish,h.Worth(next.Contract.Fish));
+            if(next.Contract.Strict)d.Sort(next.Contract.Fish,h);
             SettleTraining(next);
             next.Stage=TripStage.Settlement;
             return Commit(next);
@@ -347,9 +350,12 @@ namespace Minnow
             if(Career)PortCodec.OpenBooks(next);
             return Commit(next);
         }
-        bool Commit(Company next)
+        // next: the book to save and use from now on. purse: only wallets changed. Then Revision stays, as with a bet at sea, so nobody's
+        // desk waits for the new report and no order of the captain is refused as out of date.
+        bool Commit(Company next,bool purse=false)
         {
-            next.Revision++;next.Generation++;
+            if(!purse)next.Revision++;
+            next.Generation++;
             if(next.Trade!=null)next.Trade.CommitId=Guid.NewGuid();
             pending=next;
             return Retry();
@@ -368,6 +374,7 @@ namespace Minnow
                 new CommercialHold(pending.Generation,pending.Trade.Capacity):null;
             Book=pending;pending=null;Error="";
             Left=Book.Stage==TripStage.Sailing ? Harbor.DayTicks:0;
+            var deed=owed;owed=null;deed?.Invoke(); // Before anyone can order again. See Once.
             return true;
         }
     }
