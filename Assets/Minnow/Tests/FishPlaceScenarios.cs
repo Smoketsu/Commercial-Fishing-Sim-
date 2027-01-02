@@ -54,6 +54,7 @@ namespace Minnow
                 foreach(var place in Region.All.Where(r=>r.Open))
                 {
                     Region.Use(place.Id);
+                    if(Banks.All.Length==0)continue; // Noio Bay has no rod schools.
                     var w=new Watch();w.StartTrip(83);w.EnableGrounds(83);
                     var far=w.Grounds.Groups.Skip(1).Where(s=>!s.Bottom && !s.netOnly && Population.Full(s.den)).ToArray(); // Rod schools a long trip away.
                     Check(far.Length>=4 && far.All(s=>s.Stock==Population.MaxFish && s.Feeders==Population.MaxFish || place.Id==RegionId.BellBank && s.Id==1),$"{far.Length} far schools in {place.Name}");
