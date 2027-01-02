@@ -56,6 +56,7 @@ namespace Minnow.Editor
             if(System.Array.Exists(NorthboundDents.Detailed,n=>assetPath.StartsWith(Source+n+"/")) || System.Array.Exists(NorthboundDents.Heron,n=>assetPath.StartsWith(Source+n+"/")))
                 importer.isReadable=true;                        // plating that ice or the kraken bends in the game
             if(assetPath.EndsWith("/LooseMackerel.fbx") || assetPath.EndsWith("/LooseHerring.fbx"))importer.isReadable=true; // TrawlView bends the limp fish
+            if(assetPath.StartsWith(Source+"HeronGantry/") || assetPath.StartsWith(Source+"HeronMast/"))importer.isReadable=true; // CraneView moves the crane, and its cable on the mast
             importer.materialImportMode=ModelImporterMaterialImportMode.None;
             bool bones=assetPath.EndsWith("/WorkGlove.fbx");     // the only model with a skeleton; GloveHand bends it
             importer.animationType=bones?ModelImporterAnimationType.Generic:ModelImporterAnimationType.None;

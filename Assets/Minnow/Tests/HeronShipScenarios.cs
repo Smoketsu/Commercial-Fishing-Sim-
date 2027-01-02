@@ -884,6 +884,81 @@ namespace Minnow
             FishPour.Curl(ref mid,ref up,.31f,.1f);FishPour.Curl(ref nose,ref ahead,.31f,.1f);
             Check(mid.Y>.01f && nose.Y<-.01f && up.Y>.999f && MathF.Abs(ahead.Z)>.2f && MathF.Abs(ahead.Length()-1)<1e-4f,$"a bent fish: {mid}, {nose}, {ahead}");
         });
+        // The crane that holds the nets and the dredge: it stays in one piece wherever it goes, gets there in time, and folds back.
+        static void HeronCraneArm()=>OnHeron(()=>
+        {
+            var crane=new HeronCrane();V drop=HeronCrane.End-HeronCrane.Axle; // drop: from the block up to the end of the boom.
+            foreach(HeronCrane.Bone b in Enum.GetValues(typeof(HeronCrane.Bone)))
+                Check((crane.Move(b,new V(1,2,3))-new V(1,2,3)).Length()<4e-3f,$"{b} rests where the model has it, off by {crane.Move(b,new V(1,2,3))-new V(1,2,3)}");
+            // The joints hold and the cylinders reach, everywhere it may be sent.
+            void Whole(string when)
+            {
+                float Gap(HeronCrane.Bone a,HeronCrane.Bone b,V p)=>(crane.Move(a,p)-crane.Move(b,p)).Length(); // How far a joint at p is torn open.
+                Check(Gap(HeronCrane.Bone.Fixed,HeronCrane.Bone.Crown,new V(HeronCrane.Foot.X,0,HeronCrane.Foot.Z))<1e-3f && Gap(HeronCrane.Bone.Crown,HeronCrane.Bone.Inner,HeronCrane.Foot)<1e-3f &&
+                    Gap(HeronCrane.Bone.Inner,HeronCrane.Bone.Outer,HeronCrane.Elbow)<1e-3f && Gap(HeronCrane.Bone.Tip,HeronCrane.Bone.Block,HeronCrane.End)<1e-3f && Gap(HeronCrane.Bone.Block,HeronCrane.Bone.Wheel,HeronCrane.Axle)<1e-3f,"the joints hold "+when);
+                V heel=crane.Move(HeronCrane.Bone.HeelRod,new V(-2.91f,3.76f,8.41f)),knee=crane.Move(HeronCrane.Bone.KneeRod,new V(-3.08f,5.9f,3.6f)); // The upper pins of the two cylinders.
+                float low=(heel-crane.Move(HeronCrane.Bone.HeelBarrel,new V(-2.88f,2.86f,9.52f))).Length(),high=(knee-crane.Move(HeronCrane.Bone.KneeBarrel,new V(-3.01f,6.22f,4.97f))).Length();
+                Check(Gap(HeronCrane.Bone.HeelRod,HeronCrane.Bone.Inner,new V(-2.91f,3.76f,8.41f))<1e-3f && Gap(HeronCrane.Bone.KneeRod,HeronCrane.Bone.Outer,new V(-3.08f,5.9f,3.6f))<1e-3f,"the cylinders push the booms "+when);
+                Check(low>1.15f && low<1.75f && high>1.2f && high<1.65f,$"the cylinders are {low:F2} and {high:F2} m long {when}");
+                Check(crane.Out>=0 && crane.Out<=HeronCrane.Slide,$"its beam is {crane.Out:F2} m out {when}");
+            }
+            foreach(float x in new[]{-5f,-3,-1,1,2.5f})foreach(float z in new[]{-.6f,1,2.5f})foreach(float y in new[]{4.6f,5.2f,6})
+            {
+                var to=new V(x,y,z);
+                for(int n=0;n<500;n++)crane.Step(to,3,0,-V.UnitY,V.Zero,HeronWatch.Dt);
+                Check((crane.Tip-to).Length()<.06f || crane.Out>HeronCrane.Slide-.01f && (crane.Tip-to).Length()<.8f,$"it reaches {to}, and is at {crane.Tip} with its beam {crane.Out:F2} m out");Whole($"at {to}");
+            }
+            // One haul with each gear. hangs: what its block holds.
+            foreach(string gear in new[]{"trawl","ring net","dredge"})
+            {
+                HeronTrip t;
+                if(gear=="trawl"){t=Trawling();for(int s=1;s<9 && t.Ship.Trawl.Bag<32;s++)TowPast(t,s,1.5f);}
+                else if(gear=="ring net"){t=new HeronTrip(1);t.Park(1);t.Stand(1,.3f,1.45f);}
+                else{t=new HeronTrip(2);t.Stand(1,.3f,1.45f);for(int n=0;n<3 && !t.Ship.Trawl.Dredging;n++)t.Must(1,t.Ship.Trawl.Next,true);}
+                var nets=new HeronNets();var plant=t.Ship.Plant;var trawl=t.Ship.Trawl;crane=nets.Crane;
+                V last=default;float time=0,most=0,far=0,held=0,spun=0;V turn=default; // Its block in the last tick, seconds, the fastest it moved, how far it went from its rest, seconds that it held a bag over the deck, and how the sheave turned.
+                void Watch(int ticks)
+                {
+                    for(;ticks>0;ticks--)
+                    {
+                        t.Run(1);nets.Step(plant,t.Hull.Local(trawl.Mouth)+V.UnitZ*HeronHull.Mid,p=>new V(p.X,-1.25f,p.Z),HeronWatch.Dt);
+                        V hub=crane.Hub;Whole($"with the {gear}, phase {plant.NetPhase}, {plant.NetTime:F1} s left");
+                        if(time>0)most=MathF.Max(most,(hub-last).Length()/HeronWatch.Dt);
+                        last=hub;time+=HeronWatch.Dt;far=MathF.Max(far,(hub-HeronCrane.Axle).Length());
+                        V rim=crane.Move(HeronCrane.Bone.Wheel,HeronCrane.Axle+V.UnitY*.3f)-hub;if(time>.1f)spun+=(rim-turn).Length();turn=rim;
+                        Check(hub.Y>2.9f,"nobody gets the block on the head, "+hub);
+                        Check((new V(hub.X,0,hub.Z)-new V(3.24f,0,1.16f)).Length()>.65f,"it keeps off the exhaust pipe, "+hub);
+                        if(!nets.Bag || nets.Hook.Z<.5f || MathF.Abs(nets.Hook.X)>2.5f || trawl.Bag==0)continue;
+                        held+=HeronWatch.Dt;V gap=hub-nets.Hook;
+                        Check(gap.Y>.45f && gap.Length()<1.5f && MathF.Sqrt(gap.X*gap.X+gap.Z*gap.Z)<.9f,$"the block is over the bag, {hub} and {nets.Hook}, {plant.NetTime:F1} s left");
+                    }
+                }
+                Watch(50);Check(far<.3f,$"it rests before the {gear} goes out, {far}");
+                if(gear!="trawl"){t.Must(1,Chore.Net);Watch(450);}
+                if(gear=="dredge")Check((crane.Hub-HeronCrane.Axle).Length()>4 && crane.Hub.X>2.2f,"it tows from starboard, "+crane.Hub);
+                t.Must(1,Chore.Net);t.Stand(1,2.6f,5);
+                for(int n=0;n<900 && plant.NetPhase!=0;n++)Watch(1);
+                if(gear=="dredge")Check((crane.Tip-new V(HeronTrawl.Knot.X,5.9f,1.2f)).Length()<1,"it swung the dredge in, "+crane.Tip);
+                if(gear=="trawl"){Watch(100);t.Stand(1,HeronTrawl.Knot.X,HeronTrawl.Knot.Y);t.Must(1,Chore.Untie);}
+                Watch(900);
+                Check((crane.Hub-HeronCrane.Axle).Length()<.15f && crane.Out==0,"it folds back, "+crane.Hub);
+                Check(far>3.5f && most<5 && (held>.5f || gear=="dredge") && spun>1,$"{gear}: it went {far:F1} m, at most {most:F1} m/s, held the bag {held:F1} s, and its sheave turned {spun:F1}");
+                Console.WriteLine($"      {gear}: the block goes {far:F1} m, at most {most:F1} m/s");
+            }
+            // Pieces of the model, as boxes, and the parts that they have to move with. A piece that goes with the wrong part would tear off.
+            foreach(var (low,high,want) in new[]{
+                (new V(-3.27f,.2f,9.2f),new V(-2.46f,3.17f,10.06f),HeronCrane.Bone.Fixed),(new V(-2.66f,2.62f,9.73f),new V(-1.52f,3.57f,12.43f),HeronCrane.Bone.Fixed),(new V(3.05f,.04f,.97f),new V(3.43f,4.2f,1.35f),HeronCrane.Bone.Fixed),
+                (new V(-3.32f,3.13f,9.2f),new V(-2.45f,3.81f,10.07f),HeronCrane.Bone.Crown),(new V(-3.18f,3.35f,5.01f),new V(-2.7f,6.1f,9.7f),HeronCrane.Bone.Inner),(new V(-3.28f,5.7f,4.85f),new V(-2.72f,6.2f,5.35f),HeronCrane.Bone.Inner),
+                (new V(-3.36f,5.07f,1.81f),new V(-2.81f,6.1f,5.14f),HeronCrane.Bone.Outer),(new V(-3.43f,5,1.64f),new V(-2.91f,5.42f,2.06f),HeronCrane.Bone.Tip),(new V(-3.65f,3.63f,1.5f),new V(-3.42f,4.32f,2.19f),HeronCrane.Bone.Block),
+                (new V(-3.36f,3.53f,1.41f),new V(-2.98f,4.41f,2.29f),HeronCrane.Bone.Wheel),(new V(-3.02f,2.81f,8.76f),new V(-2.76f,3.51f,9.55f),HeronCrane.Bone.HeelBarrel),(new V(-3.07f,3.63f,8.28f),new V(-2.75f,3.89f,8.54f),HeronCrane.Bone.HeelRod),
+                (new V(-3.16f,5.92f,4.09f),new V(-2.91f,6.3f,4.97f),HeronCrane.Bone.KneeBarrel),(new V(-3.21f,5.79f,3.49f),new V(-2.95f,6.01f,3.71f),HeronCrane.Bone.KneeRod)})
+            {
+                var corners=new[]{low,high,new V(low.X,high.Y,low.Z),new V(high.X,low.Y,high.Z)};var first=new HeronCrane.Bone[4];var second=new HeronCrane.Bone[4];var share=new float[4];
+                HeronCrane.Bind(corners,new[]{0,1,2,1,2,3},first,second,share);
+                Check(first.All(b=>b==want) && second.All(b=>b==want),$"the piece from {low} to {high} moves with {want}, not {first[0]}");
+            }
+            Check(HeronCrane.OnCable(new V(-1.4f,6,9.2f)) && !HeronCrane.OnCable(new V(0,6.4f,13.1f)) && !HeronCrane.OnCable(new V(.9f,5.13f,12.9f)),"only the cable leaves the mast");
+        });
         // Fish left on deck, people who let go, a storm, and how long the deck takes with fewer or no pushers.
         static void HeronDeckFish()=>OnHeron(()=>
         {
