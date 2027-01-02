@@ -916,7 +916,7 @@ namespace Minnow
                     days++;
                 }while(p.Book.Stage==TripStage.Paid);
                 p=Open(file);
-                Check(p.Book.Continue && p.Book.Period==period && p.Book.Cash==cash+8000*days,"cleared with crab at $2,000 a basket");
+                Check(p.Book.Continue && p.Book.Period==period && p.Book.Cash==cash+8320*days,"cleared with crab at $2,080 a basket");
             }
             finally{foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
         }

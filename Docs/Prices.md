@@ -78,7 +78,7 @@ Some prices per animal are rounded, so that a piece comes to a whole amount.
 
 | Boat and gear | Where | Landed | Sold | Most asked |
 | --- | --- | --- | ---: | ---: |
-| Tin Minnow, rods | Gull Inlet, mackerel | 24 lines, 768 fish | $870 to $1,040 | $525 |
+| Tin Minnow, rods | Gull Inlet, mackerel | 24 lines, 768 fish | $870 to $1,040 | $437 |
 | Tin Minnow, net | Gull Inlet, herring | 24 baskets, 4,800 fish | $670 | $586 |
 | Tin Minnow, gillnet | Gull Inlet, cod | 15 to 19 lots of three | $900 to $1,140 | $437 |
 | Tin Minnow, longline | Gull Inlet, cod | 2 to 5 lots of three | $120 to $300, and the rods beside it | $175 |
@@ -110,12 +110,13 @@ A far day brings about half as much again. One of the nine was worse than stayin
 ## What did not change
 
 - Boats, gear, training, new offers and everything on Lantern Row cost what they did. Near the harbor a full chest on Tin Minnow brings about $390 to $500, before $600 and up. Farther out it brings more than before. The big boats earn far more than they cost, and pay for themselves in a day or two.
-- Contract one still asks $1,200 of a crew of four and $840 of two, and every fish counts. A scripted player alone with the deckhand sells $1,221 in the three days.
 - Crab, shrimp and squid have one price for every size.
 
 ## Contracts
 
-A quota is now a share of what good days bring in the contract's own fish, and no longer a fixed curve:
+Contract one asks $800 of a crew of four, before $1,200, because a full chest from near the dock brings less than it did. Two players owe $560, three $680, five $920 and six $1,040. Every fish counts. In `Tools/Economy`, which plays a thousand first contracts for each crew size, 70 to 75 in a hundred are cleared. A scripted player alone with the deckhand sells $1,221 in the three days and owes $560.
+
+From contract two a quota is a share of what good days bring in the contract's own fish, and no longer a fixed curve:
 
 `Day` × the region's `Share` × days × `Contracts.Share(period)` × `Contracts.Crew(seats)`, and never more than seven eighths of the good days.
 
@@ -158,6 +159,7 @@ Prices are numbered lists. Each contract names its list and keeps it to its last
 | `Company.list` | Payday.cs | The list of contract one |
 | `CatchPlan.Day` | Contracts.cs | Dollars one good day brings in this fish |
 | `Contracts.Share(period)`, `Crew(seats)` | Contracts.cs | The two tables above, in percent |
+| `Harbor.Target(crew, list)` | Payday.cs | What contract one asks of a crew on that price list |
 | `Contracts.Quota(period)` | Contracts.cs | The old curve. Only the test menu's stand-in contracts use it |
 | `HeronTrawl.Tally`, `HeronShip.Ringed` | HeronTrawl.cs, HeronShip.cs | Animals in the Blue Heron's net, and inside her open ring |
 | `OldPrices` | Scenarios.cs | In tests: the first list until it is disposed |

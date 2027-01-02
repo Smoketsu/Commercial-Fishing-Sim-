@@ -243,7 +243,7 @@ namespace Minnow
         void Planning(Company b,string tip)
         {
             bool replay=b.Stage==TripStage.Replay;
-            int goal=b.Target>0?b.Target:b.Crewed?Harbor.Target(b.Seats):0; // Sales needed, or 0 while the crew is too small to know.
+            int goal=b.Target>0?b.Target:b.Crewed?Harbor.Target(b.Seats,b.Contract.List):0; // Sales needed, or 0 while the crew is too small to know.
             int days=b.Contract.Days-b.Days.Count+(replay?1:0);             // Days still to fish.
             var notes=new List<string>();       // Warnings about this day. Those about the place are on the card.
             // need: fresh mackerel that would cover what is owed. A full Tin Minnow holds 24.

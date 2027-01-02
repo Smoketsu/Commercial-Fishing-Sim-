@@ -22,11 +22,11 @@ namespace Minnow
         public static float Speed(Frame f)=>Fishery.Flat(f.Velocity).Length()*MetresToKnots;
         public static float DockLimit(int rank)=>LimitKnots*(1+.05f*Math.Clamp(rank,0,4));
         public static bool Safe(Frame f,int rank=0)=>Inside(f) && Speed(f)<DockLimit(rank);
-        // What contract one asks of this crew, dollars. Four of them owe the middle number, and each one more or fewer changes it by 15%.
-        public static int Target(int crew)
+        // What contract one asks of this crew, dollars. Four of them owe the middle number, and each one more or fewer changes it by 15%. That is about 60% of three full chests from near the dock. list: see Prices.
+        public static int Target(int crew,byte list=Prices.Now)
         {
             if(crew<2 || crew>6)throw new ArgumentOutOfRangeException(nameof(crew));
-            return 1200*Contracts.Crew(crew)/100;
+            return (list==Prices.First?1200:800)*Contracts.Crew(crew)/100;
         }
         // Positive cents. Apply the discount before rounding each batch, ties up.
         public static int Price(int cents,bool late)=>late ? (cents+100)/200:(cents+50)/100;
@@ -261,7 +261,7 @@ namespace Minnow
             }
             else
             {
-                if(next.Stage==TripStage.Pier)next.Target=Harbor.Target(next.Seats);
+                if(next.Stage==TripStage.Pier)next.Target=Harbor.Target(next.Seats,next.list);
                 next.Days.Add(new Receipt{Day=next.Days.Count+1,Seed=Contracts.DaySeed(unchecked(seed+7919*((next.Trade?.Archived??0)+next.Days.Count)),next.Contract.Weather),Opening=next.Cash,Crew=crew});
             }
             // The previous day's mate may be offline on a restored Paid save.

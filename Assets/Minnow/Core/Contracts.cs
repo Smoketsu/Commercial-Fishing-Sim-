@@ -37,7 +37,7 @@ namespace Minnow
         // Day is on the cautious side of what two scripted players bring in Gull Inlet, see Tools/CampaignTrial -- day and Docs/Prices.md. Region.Share lowers it elsewhere.
         public static readonly CatchPlan[] All={
             // 24 lines of 32, $16 each by the dock and twice that far out, less a quarter for the other kinds that take a rod's hook, see RodFish.
-            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Rods",Day=600},
+            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Rods",Day=500},
             // Two full sets of 12 baskets at $28.
             new CatchPlan{Fish=MarketFish.Herring,Gear="Net",Day=670,Buy=Installation.Net},
             // Three or four hooks come up with fish, $60 each.
@@ -56,7 +56,7 @@ namespace Minnow
             // One fish, a little lighter than the usual $2,600. The limit of three is left for a very good crew.
             new CatchPlan{Fish=MarketFish.Tuna,Gear="Tuna rods and harpoon",Day=2400},
             // The same as mackerel.
-            new CatchPlan{Fish=MarketFish.Pollock,Gear="Rods",Day=600},
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Rods",Day=500},
             new CatchPlan{Fish=MarketFish.Pollock,Gear="Blue Heron net",Day=4000,Buy=Installation.Heron,Heron=true},
             // Two full sets of 12 at $31.50.
             new CatchPlan{Fish=MarketFish.Salmon,Gear="Net",Day=750,Buy=Installation.Net},
@@ -69,7 +69,7 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.Scallop,Gear="Blue Heron dredge",Day=2800,Buy=Installation.Heron,Heron=true},
             // What a script brings of each fish on a middling day, see Docs/Gillnets.md. For pollock four rods stay in reach, and bring most of it. So they count as much as on the rods alone.
             new CatchPlan{Fish=MarketFish.Cod,Gear="Gillnet",Day=500,Buy=Installation.Gillnet},
-            new CatchPlan{Fish=MarketFish.Pollock,Gear="Gillnet",Day=600,Buy=Installation.Gillnet},
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Gillnet",Day=500,Buy=Installation.Gillnet},
         }; // Add new ones at the end. The shuffle of the offers goes by their place here.
     }
 

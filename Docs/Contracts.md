@@ -232,14 +232,14 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 
 | `CatchPlan` | Dollars a day | From |
 | --- | --- | --- |
-| Rods, mackerel | 600 | 24 lines, $16 each by the dock and twice that far out, less a quarter for the other kinds |
-| Rods, pollock | 600 | The same |
+| Rods, mackerel | 500 | 24 lines, $16 each by the dock and twice that far out, less a quarter for the other kinds |
+| Rods, pollock | 500 | The same |
 | Net, herring | 670 | Two full sets of 12 at $28 |
 | Net, salmon | 750 | Two full sets of 12 at $31.50 |
 | Longline kit, cod | 200 | Three or four hooks at $60. The rods beside it earn more, but don't count |
 | Longline kit, halibut | 300 | Two at $175, less a little for the days that bring one |
 | Gillnet, cod | 500 | One scripted person lands $120 to $1,140 a day, and $420 on average on the poorest ground |
-| Gillnet, pollock | 600 | The rods' number. The net alone lands $0 to $384 a day, and four rods stay in reach |
+| Gillnet, pollock | 500 | The rods' number. The net alone lands $0 to $384 a day, and four rods stay in reach |
 | Blue Heron, mackerel or pollock | 4,000 | Two thirds of what seven hauls bring |
 | Blue Heron, herring | 5,500 | The same |
 | Blue Heron, salmon | 6,500 | A little under that |

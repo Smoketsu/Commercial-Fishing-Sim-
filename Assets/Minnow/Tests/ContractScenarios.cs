@@ -21,7 +21,7 @@ namespace Minnow
         static void ContractQuotas()
         {
             for(int seats=2;seats<=6;seats++)
-                Check(Commercial.Target(1,seats)==1200*(70+15*(seats-2))/100 && Harbor.Target(seats)==Commercial.Target(1,seats),"contract one");
+                Check(Commercial.Target(1,seats)==800*(70+15*(seats-2))/100 && Harbor.Target(seats)==Commercial.Target(1,seats) && Harbor.Target(seats,Prices.First)==1200*(70+15*(seats-2))/100,"contract one");
             Check(Contracts.Quota(4)==3200 && Contracts.Quota(5)==4400 && Contracts.Quota(6)==4840 && Contracts.Quota(7)==5320,"design curve");
             for(int p=2;p<=255;p++)Check(Contracts.Quota(p)>=Contracts.Quota(p-1) && Contracts.Quota(p)<1200000,"curve range");
         }
@@ -220,6 +220,23 @@ namespace Minnow
                 // Two such boxes of pollock sell for the next whole dollar each. They count as much with a rockfish in the tub.
                 var odd=Chest(true,1,1);Check(Day(MarketFish.Pollock,odd,0)==2*whole && p.Book.Last.Gross==2*whole,"every box is rounded by itself");
                 odd.Hold.Land(1,2);Check(Day(MarketFish.Pollock,odd,0)==2*whole && p.Book.Last.Gross==2*whole+16,"another fish takes no credit away");
+            }
+            finally{System.IO.File.Delete(file);System.IO.File.Delete(file+".lock");}
+        }
+        // The two price lists, and a contract with a list that this build does not know.
+        static void ContractPrices()
+        {
+            var rods=new[]{MarketFish.Mackerel,MarketFish.Pollock,MarketFish.Haddock,MarketFish.Wolffish,MarketFish.Redfish,MarketFish.BlackRockfish,MarketFish.AtkaMackerel};
+            foreach(var kind in rods)Check(Math.Abs(Prices.Each(kind)*Prices.Pack(kind,Prices.Now)-Prices.Rod(Prices.Now))<=2,"a line of "+kind+" is worth one price"); // Redfish is 2 cents off.
+            Check(Prices.Of(MarketFish.Herring,Prices.Now)==2800 && Prices.Of(MarketFish.Herring,Prices.First)==3750 && Prices.CutCod(Prices.First)==5000 && Prices.Count(MarketFish.JonahCrab,80)=="1,600","both lists, and animals on a screen");
+            // A guest gets the older job, then the same one with a list from a later version.
+            string file=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                System.IO.File.WriteAllBytes(file,Convert.FromBase64String(LooseSave));var book=PortCodec.Load(file);var c=book.signed;
+                Check(c.List==Prices.First && PortCodec.ReadReport(PortCodec.Report(book)).Contract.List==Prices.First,"an older job keeps its list");
+                book.signed=new Contract(c.Region,c.Fish,c.Days,c.Target,c.Weather,c.Threat,c.Strict,Prices.Now+1);
+                Check(Throws<Exception>(()=>PortCodec.ReadReport(PortCodec.Report(book))),"refuses a list from a later version");
             }
             finally{System.IO.File.Delete(file);System.IO.File.Delete(file+".lock");}
         }

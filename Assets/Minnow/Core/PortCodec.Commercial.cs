@@ -198,7 +198,7 @@ namespace Minnow
             d.Cargo=hold.Batches(d.Ticks);
         }
         // Contract one has five possible quotas. Later ones are kept as signed, because a newer generator may write others.
-        static bool ValidTarget(int period,int target)=>period>1?target>0 && target<=10000000:Enumerable.Range(2,5).Any(n=>Harbor.Target(n)==target);
+        static bool ValidTarget(int period,int target,byte list)=>period>1?target>0 && target<=10000000:Enumerable.Range(2,5).Any(n=>Harbor.Target(n,list)==target);
         // The orders, in saves and in what guests get. Gear is known to the shop and bought once. Fees for new offers were paid while offers were on
         // the desk, each at its own price. Together they are never so many that their count outgrows its byte. If RerollStep ever changes, saves from before need the old price here.
         static void ValidateOrders(Company b)
@@ -220,7 +220,7 @@ namespace Minnow
                 b.Members.Where(m=>m.Peer!=0).Select(m=>m.Peer).Distinct().Count()==b.Online);
             if(format!=Format.Public)Check(b.Members.All(m=>m.Profile!=Guid.Empty) &&
                 b.Members.Select(m=>m.Profile).Distinct().Count()==b.Members.Count);
-            Check(b.Stage==TripStage.Pier ? b.Period==1 && b.Target==0 : ValidTarget(b.Period,b.Target));
+            Check(b.Stage==TripStage.Pier ? b.Period==1 && b.Target==0 : ValidTarget(b.Period,b.Target,b.Contract.List));
             Check(b.Finished ? b.Days.Count==b.Contract.Days && (b.Owed==0)==(b.Stage==TripStage.Cleared) :
                 b.Stage!=TripStage.Paid || b.Days.Count<b.Contract.Days);
             ValidateOrders(b);
@@ -259,7 +259,7 @@ namespace Minnow
                 if(d.Day==contract.Days && !unpaid)
                 {
                     int target=contract.Target;
-                    Check(ValidTarget(++job,target));
+                    Check(ValidTarget(++job,target,contract.List));
                     if(credit>=target)cleared++;
                     else Check(i==all.Length-1 && b.Stage==TripStage.Failed);
                     credit=0;

@@ -65,7 +65,7 @@ Scripted: the boat is held beside the fish, and the player does nothing but stee
 
 | Gear | Landed | In | Most asked |
 | --- | --- | --- | --- |
-| Rods | 24 lines, $384 of the usual size and [more far out](Fish-Size.md#where-the-big-ones-are) | 6.3 min | $525 |
+| Rods | 24 lines, $384 of the usual size and [more far out](Fish-Size.md#where-the-big-ones-are) | 6.3 min | $437 |
 | Ring net, one set | 12 herring, half of six boxes | 1.7 min | $586, two sets |
 | Longline, one line | 4 cod | 5.4 min | $175, one line |
 | Gillnet, one net of 12 cod | $720 | 5.5 min to haul and ice | $437 |
@@ -81,7 +81,7 @@ A player alone signs as a crew of two, so the quota is never more than 60% of a 
 
 The longline leaves boxes empty. Rod fish fill them on the same day. They bring money but don't count for a cod or halibut job.
 
-`SoloContract` plays all of contract one: the game's own autopilot sails a boat with real hull forces out and home for three days, and the game is closed at sea once. It sold $1,221 against a quota of $840, and was done on the second day.
+`SoloContract` plays all of contract one: the game's own autopilot sails a boat with real hull forces out and home for three days, and the game is closed at sea once. It sold $1,221 against a quota of $560, and was done on the second day.
 
 ## Names and values
 

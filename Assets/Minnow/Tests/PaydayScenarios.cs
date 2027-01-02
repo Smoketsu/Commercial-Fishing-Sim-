@@ -148,7 +148,7 @@ namespace Minnow
             Check(solo.Depart(1,solo.Book.Revision) && solo.Book.Hired && !solo.Admits(guest) && solo.Refusal.Contains("alone"),"a friend hears why the host cannot take them");
             Check(r.Join(Guid.NewGuid(),"Relief",3)==2 && r.Depart(1,b.Revision),"Replacement crew");
             Check(r.Book.Last.Day==2 && r.Book.Last.Seed==seed && r.Book.Last.Opening==165 &&
-                r.Book.Target==840 && !r.Admits(guest) && r.Book.Last.Crew[1]==2,"Same contract");
+                r.Book.Target==560 && !r.Admits(guest) && r.Book.Last.Crew[1]==2,"Same contract");
             ReturnToBuyer(r);
             Check(r.Bell(3,r.Book.Generation,r.Book.Lines,Dock(),default) &&
                 r.Pay(1,r.Book.Revision,new[]{0,5}) && r.Join(guest,"Original",4)==1 &&
@@ -209,7 +209,7 @@ namespace Minnow
             Check(p.Book.Captain==0 && p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),default) &&
                 p.Pay(1,p.Book.Revision,new[]{0,100,0}) && p.Book.Alone && p.Book.Crewed,"Lone return");
             Check(p.Join(key,"Return",9)==1 && p.Book.Members[1].Wallet==100 && p.Depart(1,p.Book.Revision)
-                && p.Book.Target==1020,"Locked quota or wallet");
+                && p.Book.Target==680,"Locked quota or wallet");
             var report=PortCodec.ReadReport(PortCodec.Report(p.Book));
             Check(report.Members[1].Profile==Guid.Empty && report.Members[1].Peer==9 && report.Cash==100,"Public report");
         }
