@@ -118,7 +118,7 @@ namespace Minnow
             bool Commit(CargoItem[] box)
             {
                 if(!p.TransferCargo(p.Book.Generation,p.HoldRevision,ref b.W.Fishing,box))return false;
-                landed+=box.Length;worth+=box.Sum(f=>f.Cents(b.W.Fishing.Hold.Clock));return true;
+                landed+=box.Length;worth+=box.Sum(f=>f.Cents(b.W.Fishing.Hold.Clock,Prices.Now));return true;
             }
             b.Commit=Commit;
             for(int i=0;i<12000 && !b.Script.Done;i++){b.Step();p.Tick(b.W.Fishing);}

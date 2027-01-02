@@ -70,7 +70,7 @@ namespace Minnow
                 Debug.LogError("Generate Sea Trial again. This scene has no "+missing+".");
                 return;
             }
-            Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
+            Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);Prices.Use(Prices.Now);
             Application.runInBackground=true;
             sim.Log=Debug.Log;
             PrepareDial();PrepareRepairs();PrepareGlyphs();PrepareKeys();
@@ -480,7 +480,7 @@ namespace Minnow
             }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
-                RemoveNet();RemoveLine();RemoveSquid();RemoveTuna();RemoveGill();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);
+                RemoveNet();RemoveLine();RemoveSquid();RemoveTuna();RemoveGill();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);Prices.Use(Prices.Now);
                 ocean.Set(0,1,0); // The last trip's storm must not follow the crew into the menu.
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);

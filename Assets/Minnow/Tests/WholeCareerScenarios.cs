@@ -243,8 +243,8 @@ namespace Minnow
                 {
                     int slot=first+k,now=Harbor.DayTicks-P.Left; // Place to fill, and the time.
                     if(P.Inventory().Any(b=>b.Slot==slot))continue;
-                    CargoItem Animal(int n)=>new CargoItem(1000+slot,n,1000+slot,n,c.Fish,now,600,crab?Custody.Well:Custody.Box,slot,crab?-1:now,crab,c.Fish==MarketFish.Halibut); // A halibut may only leave the water in the cradle.
-                    int count=Math.Min(most,((goal-Worth())*100+Animal(0).Fresh-1)/Animal(0).Fresh); // Animals still missing.
+                    CargoItem Animal(int n)=>new CargoItem(1000+slot,n,1000+slot,n,c.Fish,now,600,crab?Custody.Well:Custody.Box,slot,crab?-1:now,false,c.Fish==MarketFish.Halibut); // A halibut may only leave the water in the cradle.
+                    int count=Math.Min(most,((goal-Worth())*100+Animal(0).Fresh(Prices.Now)-1)/Animal(0).Fresh(Prices.Now)); // Animals still missing.
                     Check(P.TransferCargo(P.Book.Generation,P.HoldRevision,ref load,Enumerable.Range(0,count).Select(Animal).ToArray()),"box "+slot);
                 }
                 Check(Worth()>=goal,$"a good day of {c.Fish} brings only ${Worth()} of ${goal}");

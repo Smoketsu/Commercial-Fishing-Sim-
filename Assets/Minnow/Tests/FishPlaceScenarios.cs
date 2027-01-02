@@ -23,7 +23,7 @@ namespace Minnow
                     Check(!north || !Holds(place.Id,MarketFish.Mackerel) && !Holds(place.Id,MarketFish.JonahCrab),"an Atlantic fish in "+place.Name);
                     Check(north || !Holds(place.Id,MarketFish.KingCrab),"king crab in "+place.Name);
                     Check(!place.Fish.Contains(place.Protected),"a job for a protected fish in "+place.Name);
-                    foreach(var plan in CatchPlan.All)Check(CommercialHold.Price(plan.Fish)>0,"no price for "+plan.Fish);
+                    foreach(var plan in CatchPlan.All)Check(Prices.Of(plan.Fish,Prices.Now)>0,"no price for "+plan.Fish);
                     Region.Use(place.Id);
                     for(int seed=0;seed<12;seed++)
                     {

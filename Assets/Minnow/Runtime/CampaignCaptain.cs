@@ -54,7 +54,7 @@ namespace Minnow
         {
             aboard??=Array.Empty<CargoBatch>();
             int goal=plan.Day*Region.Of(c.Region).Share/100*eighths/8*100-aboard.Sum(b=>b.Cents); // Cents still to bring home.
-            int price=CommercialHold.Price(c.Fish);                                      // Cents for one animal.
+            int price=Prices.Of(c.Fish,c.List);                                      // Cents for one animal.
             bool crab=CommercialHold.Live(c.Fish);
             int first=crab?CommercialHold.LiveSlot:0,most=crab?CommercialHold.LiveCount:4; // Number of the first place, and animals in each.
             if(crab)room=CommercialHold.LiveSlots;
@@ -65,7 +65,7 @@ namespace Minnow
             {
                 int slot=first+boxes.Count;
                 boxes.Add(Enumerable.Range(0,Math.Min(most,left)).Select(n=>new CargoItem(1000+slot,n,1000+slot,n,c.Fish,clock,600,
-                    crab?Custody.Well:Custody.Box,slot,crab?-1:clock,crab,supported:c.Fish==MarketFish.Halibut)).ToArray()); // 600: grams each. Halibut are landed in the cradle.
+                    crab?Custody.Well:Custody.Box,slot,crab?-1:clock,supported:c.Fish==MarketFish.Halibut)).ToArray()); // 600: grams each. Halibut are landed in the cradle.
             }
             return boxes;
         }

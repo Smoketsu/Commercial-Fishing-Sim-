@@ -800,7 +800,7 @@ namespace Minnow
                     Check(b.Kit.Request(2,HaulAct.Tip) && b.Kit.Count(Berth.Deck)==1 && b.Kit.Request(2,HaulAct.Take) && b.Kit.Held(1)==3,"three in hand, one on deck");
                     b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"three in the tub");
                     b.Stand(1,b.Kit.All.First(f=>f.At==Berth.Deck).Spot);Check(b.Kit.Request(2,HaulAct.Pick),"the fourth");
-                    int Worth(Berth at)=>b.Kit.All.Where(f=>f.At==at).Sum(f=>FishMark.Worth(CommercialHold.Price(f.Kind),f.Size)); // Cents for the fish there.
+                    int Worth(Berth at)=>b.Kit.All.Where(f=>f.At==at).Sum(f=>FishMark.Worth(Prices.Of(f.Kind,Prices.Now),f.Size)); // Cents for the fish there.
                     int four=Harbor.Price(Worth(Berth.Iced)+Worth(Berth.Held),true),three=Harbor.Price(Worth(Berth.Iced),true); // Dollars for the box at the late price, with and without the fourth.
                     b.Stand(1,ChestFeet);
                     while(Harbor.DayTicks-p.Left<b.W.Fishing.Hold.Clock)p.Tick(default);

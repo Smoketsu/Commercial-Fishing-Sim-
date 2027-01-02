@@ -328,7 +328,7 @@ namespace Minnow
         {
             var t=Shrimping();var trawl=t.Ship.Trawl;var hold=new CommercialHold(1,CommercialHold.Racks); // The company's own strict hold.
             int bag=LandShrimp(t,ShrimpGround.All.Length,box=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box));
-            Check(hold.Aboard==bag && hold.Items.All(p=>p.Kind==MarketFish.Shrimp && p.Fresh==3750),"the whole bag is sold as shrimp, "+hold.Aboard);
+            Check(hold.Aboard==bag && hold.Items.All(p=>p.Kind==MarketFish.Shrimp && p.Fresh(Prices.Now)==3750),"the whole bag is sold as shrimp, "+hold.Aboard);
             // Only a company with the Blue Heron is asked for it, and only where the grounds are.
             var offers=Enumerable.Range(0,300).SelectMany(n=>Contracts.Offers(new Guid(n,1,2,new byte[8]),4,4,600,x=>x==Installation.Heron)).ToArray();
             Check(offers.Any(o=>o.Fish==MarketFish.Shrimp) && offers.All(o=>o.Fish!=MarketFish.Shrimp || o.Region==RegionId.GullInlet),"offered in Gull Inlet");

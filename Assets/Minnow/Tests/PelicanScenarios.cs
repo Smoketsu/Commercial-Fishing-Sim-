@@ -137,7 +137,7 @@ namespace Minnow
                 Check(w.Fishing.Hold.Count==0 && !w.Fishing.Hold.Netted && (gill?rig.Tally(Berth.Iced):net.Count(Berth.Iced))==0,"the tub is empty");
                 Check(p.Book.LoadCount==3 && p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),w.Fishing),"sold "+p.Error);
                 var last=p.Book.Last;       // The receipt.
-                Check(last.Deposited==9 && last.Boxes.Sum()==6*CatchHold.Usual && last.RodLoss==0 && last.Cargo.All(c=>c.Kind==kind) && last.Cargo.Select(c=>c.Count).OrderBy(n=>n).SequenceEqual(new[]{1,2}),$"{last.Deposited} paid for");
+                Check(last.Deposited==9 && last.Boxes.Sum()==6*Prices.Rod(Prices.Now) && last.RodLoss==0 && last.Cargo.All(c=>c.Kind==kind) && last.Cargo.Select(c=>c.Count).OrderBy(n=>n).SequenceEqual(new[]{1,2}),$"{last.Deposited} paid for");
                 Check(last.Gross==(gill?270:263),"$"+last.Gross); // Six rod fish at $25, and three cod at $40 or herring at $37.50 with the odd half dollars rounded up.
             }
         }
@@ -189,7 +189,7 @@ namespace Minnow
             // Two full boxes of the largest trophies, whose amounts need all their bits. A theft from one leaves the other alone.
             f=default;f.Hold.Clock=1;
             for(int n=0;n<8;n++){f.Hold.Land(1,0,FishMark.Steps);if(n%4==3){f.Hold.Freeze();f.Hold.Latch();}}
-            int top=FishMark.Worth(CatchHold.Usual,FishMark.Steps); // Cents for one of them.
+            int top=FishMark.Worth(Prices.Rod(Prices.Now),FishMark.Steps); // Cents for one of them.
             for(int n=1;n<=6;n++)
                 Check(f.Hold.Steal() && f.Hold.BatchCents(1)==top*Math.Max(1,4-n) && f.Hold.BatchCents(0)==top*Math.Min(4,7-n) && f.Hold.StoredCents==top*(8-n) && f.Hold.Total==8-n && f.Hold.Spoiled==0,"trophy "+n);
             Check(!f.Hold.Steal(),"one trophy left in each box");

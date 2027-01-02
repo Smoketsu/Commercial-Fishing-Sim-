@@ -97,7 +97,9 @@ namespace Minnow
         public static Company Test()=>new Company{Trade=new Commercial(),Testing=true};
         public bool Testing {get;internal set;} // Started from the test menu. Saved, sent to guests, and never changes.
         internal bool Folded;                   // Read from a file that still had a First mate. Not saved.
-        public int Start=200;                   // Dollars the company began with. Only a test company may differ.
+        internal byte list=Prices.Now;          // What contract one sells by, see Prices.
+        int? start;                             // Dollars a test company began with. Null for the usual sum.
+        public int Start {get=>start??Prices.Start(list);set=>start=value;} // Dollars the company began with. Only a test company may differ.
         public bool Crewed=>Online>=1;                 // Enough players to leave the pier. One alone takes a deckhand, see Alone.
         public bool Alone=>!Testing && Online==1;      // One player is connected, so a hired deckhand would come along on the next trip.
         // The hired deckhand is on this trip: its manifest names one player. Every screen can work this out, and who was hired is on the receipt.
@@ -106,7 +108,7 @@ namespace Minnow
         public int Period=>Trade?.Period??1;
         public bool Continue=>Trade!=null && Stage==TripStage.Cleared && Period<Commercial.LastPeriod;
         internal Contract signed;                  // Set when signing. Companies from before contracts were generated leave it empty.
-        public Contract Contract=>signed.Days>0?signed:Contract.Classic(Target); // The job being worked, or just finished.
+        public Contract Contract=>signed.Days>0?signed:Contract.Classic(Target,list); // The job being worked, or just finished.
         // The jobs on the buyer's desk once a contract is cleared. Everyone works out the same ones.
         public Contract[] Offers()
         {
@@ -123,7 +125,7 @@ namespace Minnow
         public bool CounterReady,SimulatedFits;
         public RailKit Rail; // Which kit goes out next: the captain's pick, or else the one for the contract. Drum picks the Blue Heron over the Northbound. Sent to guests, never saved.
         public CargoBatch[] Freight=Array.Empty<CargoBatch>();
-        public int Cash=>Trade?.Cash(this) ?? Last?.Closing ?? 200;
+        public int Cash=>Trade?.Cash(this) ?? Last?.Closing ?? Start;
         public int CargoValue(bool loose,bool late=false)
         {
             int amount=0;
@@ -371,7 +373,8 @@ namespace Minnow
             }
             if(pending.Stage==TripStage.Sailing) Array.Clear(duties,0,duties.Length);
             hold=pending.Trade!=null && pending.Stage==TripStage.Sailing ?
-                new CommercialHold(pending.Generation,pending.Trade.Capacity):null;
+                new CommercialHold(pending.Generation,pending.Trade.Capacity,pending.Contract.List):null;
+            if(pending.Stage==TripStage.Sailing)Prices.Use(pending.Contract.List); // Before the first fish is landed.
             Book=pending;pending=null;Error="";
             Left=Book.Stage==TripStage.Sailing ? Harbor.DayTicks:0;
             var deed=owed;owed=null;deed?.Invoke(); // Before anyone can order again. See Once.

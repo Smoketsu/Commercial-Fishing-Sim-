@@ -16,6 +16,9 @@ namespace Minnow
         const int CFYX=0x58594643; // and a test company. An older build must not open them, because it would read a size as a gutted fish.
         const int CFYD=0x44594643; // These two add whether only the contract's own fish counts toward its quota, and what the others brought each day: a company with commercial books,
         const int CFYZ=0x5A594643; // and a test company. An older build must not open them, because it would count every sale.
+        const int CFYE=0x45594643; // These three add the number of the price list that each contract sells by: a company without commercial books,
+        const int CFYF=0x46594643; // one with them,
+        const int CFYG=0x47594643; // and a test company. An older build must not open them, because it would sell by its own prices.
         const int Largest=50331648; // Most bytes in a save, 48 MiB. Sixteen full crab baskets, 1,280 crab of 31 bytes each, on all 1,004 days of 251 contracts come to about 40 million.
         const int CFYT=0x54594643; // A test company. Ordinary companies never carry it, so neither kind opens as the other.
 
@@ -89,15 +92,16 @@ namespace Minnow
         }
         static void WriteContract(BinaryWriter w,Contract c)
         {
-            w.Write((byte)c.Region);w.Write((byte)c.Fish);w.Write((byte)c.Days);w.Write(c.Target);w.Write((byte)c.Weather);w.Write((byte)c.Threat);w.Write(c.Strict);
+            w.Write((byte)c.Region);w.Write((byte)c.Fish);w.Write((byte)c.Days);w.Write(c.Target);w.Write((byte)c.Weather);w.Write((byte)c.Threat);w.Write(c.Strict);w.Write(c.List);
         }
         // Refuses a job in a region without fish. Nobody could finish it, and no desk offers one. It does not ask whether the region is
         // Open, because tests close and open regions while jobs there go on. So an edited save could hold a job in a closed region.
         // strict: the file says whether only the job's own fish counts. In older files every sale does.
-        static Contract ReadContract(BinaryReader r,bool strict)
+        // listed: the file says which price list the job sells by. In older files it is the first one.
+        static Contract ReadContract(BinaryReader r,bool strict,bool listed)
         {
-            var c=new Contract((RegionId)r.ReadByte(),(MarketFish)r.ReadByte(),r.ReadByte(),r.ReadInt32(),(TripWeather)r.ReadByte(),(ThreatKind)r.ReadByte(),strict && r.ReadBoolean());
-            Check(Region.Of(c.Region)?.Fish.Length>0 && Enum.IsDefined(typeof(MarketFish),c.Fish) && c.Fish<=MarketFish.Scallop && // No job asks for the kinds that only a rod takes.
+            var c=new Contract((RegionId)r.ReadByte(),(MarketFish)r.ReadByte(),r.ReadByte(),r.ReadInt32(),(TripWeather)r.ReadByte(),(ThreatKind)r.ReadByte(),strict && r.ReadBoolean(),listed?r.ReadByte():Prices.First);
+            Check(Prices.Known(c.List) && Region.Of(c.Region)?.Fish.Length>0 && Enum.IsDefined(typeof(MarketFish),c.Fish) && c.Fish<=MarketFish.Scallop && // No job asks for the kinds that only a rod takes.
                 c.Days>=Contracts.Shortest && c.Days<=Contracts.Longest &&
                 Enum.IsDefined(typeof(TripWeather),c.Weather) && Enum.IsDefined(typeof(ThreatKind),c.Threat));
             return Moved(c);
@@ -109,16 +113,16 @@ namespace Minnow
             var fish=c.Fish==MarketFish.Mackerel && Region.Of(c.Region).Rod==MarketFish.Pollock?MarketFish.Pollock:
                 c.Fish==MarketFish.KingCrab && c.Region==RegionId.GullInlet?MarketFish.JonahCrab:
                 c.Fish==MarketFish.Halibut && Region.Of(c.Region).Protected==MarketFish.Halibut?MarketFish.Cod:c.Fish;
-            return new Contract(c.Region,fish,c.Days,c.Target,c.Weather,c.Threat,c.Strict);
+            return new Contract(c.Region,fish,c.Days,c.Target,c.Weather,c.Threat,c.Strict,c.List);
         }
-        // contracts: the file has them. Older files only have quotas, all for three days in Gull Inlet. strict: as in ReadContract.
-        static void ReadTrade(BinaryReader r,Company b,Format format,bool contracts,bool strict)
+        // contracts: the file has them. Older files only have quotas, all for three days in Gull Inlet. strict, listed: as in ReadContract.
+        static void ReadTrade(BinaryReader r,Company b,Format format,bool contracts,bool strict,bool listed)
         {
             var t=b.Trade=new Commercial(new Guid(r.ReadBytes(16)));
             if(format!=Format.Public)t.CommitId=new Guid(r.ReadBytes(16));
             int n=r.ReadByte();Check(n>=1);
-            for(int i=1;i<n;i++)t.signed.Add(contracts?ReadContract(r,strict):Contract.Classic(r.ReadInt32()));
-            if(contracts && b.Stage!=TripStage.Pier){b.signed=ReadContract(r,strict);Check(b.signed.Target==b.Target);}
+            for(int i=1;i<n;i++)t.signed.Add(contracts?ReadContract(r,strict,listed):Contract.Classic(r.ReadInt32(),Prices.First));
+            if(contracts && b.Stage!=TripStage.Pier){b.signed=ReadContract(r,strict,listed);Check(b.signed.Target==b.Target);}
             n=r.ReadByte(); // Orders. ValidateOrders refuses unknown gear, the same gear twice and too many fees.
             for(int i=0;i<n;i++)t.purchases.Add(new Purchase(contracts?r.ReadUInt16():r.ReadByte(),r.ReadByte(),r.ReadInt32(),
                 (Installation)r.ReadByte(),r.ReadInt32()));
@@ -126,7 +130,7 @@ namespace Minnow
             {
                 b.CounterReady=r.ReadBoolean();b.SimulatedFits=r.ReadBoolean();b.Rail=(RailKit)r.ReadByte();Check(b.Rail<=RailKit.Gill); // Drum: the Blue Heron, for a company with both big boats.
                 b.LoadGrams=r.ReadInt32();b.LoadCount=r.ReadInt32();b.CargoRevision=r.ReadInt32();
-                b.Freight=ReadBatches(r);
+                b.Freight=ReadBatches(r,b.Contract.List);
                 Check(b.LoadGrams>=0 && b.LoadGrams<=256000000 && b.LoadCount>=0 && b.LoadCount<=CommercialHold.Most &&
                     b.CargoRevision>=0 && b.Freight.Count(x=>!CommercialHold.Live(x.Kind))<=t.Capacity && b.Freight.Sum(x=>x.Count)<=b.LoadCount &&
                     b.Freight.Sum(x=>x.Grams)<=b.LoadGrams &&
@@ -142,7 +146,7 @@ namespace Minnow
                 w.Write(x.Fresh);w.Write(x.Cents);w.Write(x.Grams);
             }
         }
-        static CargoBatch[] ReadBatches(BinaryReader r)
+        static CargoBatch[] ReadBatches(BinaryReader r,byte list) // list: what they are priced by, see Prices.
         {
             int n=r.ReadByte();Check(n<=CommercialHold.Racks);
             int well=CommercialHold.LiveSlot; // Lowest place in the live wells that the next crab basket may stand in.
@@ -155,12 +159,11 @@ namespace Minnow
                 Check(crab?x.Slot>=well && x.Slot<CommercialHold.LiveSlot+CommercialHold.LiveSlots:x.Loose?i==0:x.Slot==slot++);
                 if(crab)well=x.Slot+1;
                 Check(x.Count>=1 && x.Count<=(crab?CommercialHold.LiveCount:4) && x.Grams>0 && x.Grams<=500000*x.Count);
-                int unit=CommercialHold.Price(x.Kind); // Cents for one of the usual size. Refuses an unknown kind.
+                int unit=Prices.Of(x.Kind,list); // Cents for one of the usual size. Refuses an unknown kind.
                 bool sized=CommercialHold.Sized(x.Kind);
-                int least=sized?FishMark.Worth(unit,0):crab?CommercialHold.OldCrab:unit; // Cents for the smallest and, on the next line, the largest one.
-                int most=sized?FishMark.Worth(x.Kind==MarketFish.Cod?CommercialHold.CutCod:unit,FishMark.Steps):unit;
-                Check(x.Fresh>=least*x.Count && x.Fresh<=most*x.Count && x.Fresh%50==0 && x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh &&
-                    (!crab || x.Fresh==least*x.Count || x.Fresh==most*x.Count)); // A basket has one price, the old one or the new one.
+                int least=sized?FishMark.Worth(unit,0):unit; // Cents for the smallest and, on the next line, the largest one.
+                int most=sized?FishMark.Worth(x.Kind==MarketFish.Cod?Prices.CutCod(list):unit,FishMark.Steps):unit;
+                Check(x.Fresh>=least*x.Count && x.Fresh<=most*x.Count && x.Fresh%50==0 && x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh);
             }
             return bins;
         }
@@ -175,10 +178,10 @@ namespace Minnow
                 w.Write((byte)(p.Prepared?1|p.Size+1<<1:p.Size+1<<1));w.Write(p.Supported); // Bit 0: prepared. Above it the size number plus one, which is 0 for a fish without one.
             }
         }
-        // sized: the save has the size of every fish.
-        static void ReadCargo(BinaryReader r,Receipt d,Format format,bool sized)
+        // sized: the save has the size of every fish. list: what the day sold by, see Prices.
+        static void ReadCargo(BinaryReader r,Receipt d,Format format,bool sized,byte list)
         {
-            if(format==Format.Public){d.Cargo=ReadBatches(r);return;}
+            if(format==Format.Public){d.Cargo=ReadBatches(r,list);return;}
             int n=r.ReadUInt16();Check(n<=CommercialHold.Most);
             if(n==0)return;
             d.Items=new CargoItem[n];
@@ -190,7 +193,7 @@ namespace Minnow
                 Check(sized || look<=1);
                 d.Items[i]=new CargoItem(lot,offset,school,sample,kind,air,grams,place,slot,ice,(look&1)!=0,supported,(look>>1)-1);
             }
-            var hold=new CommercialHold(1,CommercialHold.Racks);
+            var hold=new CommercialHold(1,CommercialHold.Racks,list);
             Check(hold.Transfer(1,0,d.Ticks,0,d.Items));
             d.Cargo=hold.Batches(d.Ticks);
         }
@@ -246,11 +249,11 @@ namespace Minnow
                 Check(d.Boxes.Length+d.Cargo.Count(x=>!CommercialHold.Live(x.Kind))+(d.LooseCount>0?1:0)<=
                     (owned.Contains(Installation.Heron)?CommercialHold.Racks:owned.Contains(Installation.Northbound)?20:6));
                 Check(d.Packed>=0 && (d.Packed&CatchHold.BoxBits)>>(3*d.Boxes.Length)==0 && d.RodLoss<=d.Boxes.Sum()+d.LooseCents);
-                for(int k=0;k<d.Boxes.Length;k++)Check(ValidRod(d.InBox(k),d.Boxes[k]) && d.InBox(k)>0);
-                Check(ValidRod(d.LooseCount,d.LooseCents));
+                var contract=job<t.signed.Count?t.signed[job]:b.Contract; // The one this day belongs to.
+                for(int k=0;k<d.Boxes.Length;k++)Check(ValidRod(d.InBox(k),d.Boxes[k],contract.List) && d.InBox(k)>0);
+                Check(ValidRod(d.LooseCount,d.LooseCents,contract.List));
                 bool Permitted(MarketFish kind)=>Commercial.Permits(kind,owned.Contains);
                 Check(d.Cargo.All(x=>Permitted(x.Kind)) && d.Items.All(x=>Permitted(x.Kind)));
-                var contract=job<t.signed.Count?t.signed[job]:b.Contract; // The one this day belongs to.
                 Check(d.Other==0 || contract.Strict && !d.Late && d.Other>0 && d.Other<=d.Gross);
                 cash=d.Closing;credit+=d.Credit;
                 if(d.Day==contract.Days && !unpaid)
@@ -282,8 +285,8 @@ namespace Minnow
             }
             Check(order==t.purchases.Count && b.Cash==cash);
         }
-        static readonly int TopRod=FishMark.Worth(CatchHold.Usual,FishMark.Steps); // Cents for the largest fresh rod fish.
-        // Whether count rod fish can be worth this. The smallest one, long spoiled, brings half of half the usual price.
-        static bool ValidRod(int count,int cents)=>count>=0 && count<=4 && cents%50==0 && cents>=count*(CatchHold.Usual/4) && cents<=count*TopRod;
+        static int TopRod(byte list)=>FishMark.Worth(Prices.Rod(list),FishMark.Steps); // Cents for the largest fresh rod fish.
+        // Whether count rod fish can be worth this. The smallest one, long spoiled, brings half of half the usual price. list: what they sold by, see Prices.
+        static bool ValidRod(int count,int cents,byte list)=>count>=0 && count<=4 && cents%50==0 && cents>=count*(Prices.Rod(list)/4) && cents<=count*TopRod(list);
     }
 }

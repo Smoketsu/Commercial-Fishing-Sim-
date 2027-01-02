@@ -82,6 +82,7 @@ namespace Minnow
                 var p=Open(path);var desk=p.Book.Offers();
                 Check(p.Book.Cash==1550 && p.Book.Continue && p.Book.Period==1 && desk.Length==3,"a finished company goes on");
                 Check(before.SequenceEqual(File.ReadAllBytes(path)) && desk.SequenceEqual(Open(path).Book.Offers()),"looking changes nothing");
+                Check(p.Book.Contract.List==Prices.First && desk.All(c=>c.List==Prices.Now),"finished jobs keep the old prices, and the next one has today's");
                 var stale=Open(path); // A second copy of the game with the same company open.
                 int pick=Array.FindLastIndex(desk,p.Book.Equipped),shop=Array.FindIndex(desk,c=>!p.Book.Equipped(c)); // One to sign now, and one that needs gear.
                 Check(shop>0 && !p.Depart(1,p.Book.Revision,shop) && !p.Frozen,"gear comes first");
@@ -112,7 +113,7 @@ namespace Minnow
                 Put(SailingSave);
                 p=Open(path);
                 Check(p.Book.Stage==TripStage.Replay && p.Book.Period==2 && p.Book.Target==1120 && p.Book.Cash==1400 && p.Book.Last.Day==2 &&
-                    p.Book.Trade.Owns(Installation.Net) && p.Book.Contract.Equals(Contract.Classic(1120)),"commercial save");
+                    p.Book.Trade.Owns(Installation.Net) && p.Book.Contract.Equals(Contract.Classic(1120,Prices.First)),"commercial save");
                 Work(p);Work(p);p=Open(path);
                 Check(p.Book.Continue && p.Book.Banked==1800 && p.Book.Trade.History.Count==3,"commercial save goes on");
 
@@ -132,7 +133,7 @@ namespace Minnow
                         if(pass==0){Check(p.Pay(1,p.Book.Revision,new[]{0,0}),"wages "+p.Error);p=Open(path);}
                     }
                     string now=File.ReadAllText(path)[..4];
-                    Check(new[]{"CFYC","CFYD","CFYZ"}.Contains(now) && now!=mark,"an older build refuses "+now);
+                    Check(new[]{"CFYE","CFYF","CFYG"}.Contains(now) && now!=mark,"an older build refuses "+now);
                     // Marks of two test versions that kept only the deckhand or only the sizes. Nobody outside had them, so they are refused, never guessed at.
                     foreach(string odd in new[]{"CFYA","CFY7","CFYV","CFYB","CFY8","CFYW"})
                     {

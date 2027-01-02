@@ -169,7 +169,7 @@ namespace Minnow
                 var p=Open(file);
                 Check(!p.Book.Contract.Strict && p.Book.Contract.Fish==MarketFish.Herring && (p.Book.Banked,p.Book.Owed)==(400,720),"an older job keeps its rule");
                 Work(p);p=Open(file);
-                Check(!p.Book.Contract.Strict && p.Book.Banked==1000 && System.IO.File.ReadAllText(file)[..4]=="CFYD","and its next day counts whole, "+p.Book.Banked);
+                Check(!p.Book.Contract.Strict && p.Book.Banked==1000 && System.IO.File.ReadAllText(file)[..4]=="CFYF","and its next day counts whole, "+p.Book.Banked);
                 // A day's sale for a job. fish: what it asks for. rods: the rod fish aboard. boxes: full boxes of herring beside them. Returns what counts.
                 int Day(MarketFish fish,Fishery rods,int boxes)
                 {
@@ -192,7 +192,7 @@ namespace Minnow
                 // One box with a pollock, a mackerel, a large pollock and a rockfish, iced late, and a spoiled pollock in the tub.
                 var mixed=default(Fishery);ref var h=ref mixed.Hold;const int grade=FishMark.GradeTicks;
                 h.Clock=2*grade;h.Land(h.Clock,1);h.Land(h.Clock,0);h.Land(grade,1,50);h.Land(h.Clock,2);
-                int large=FishMark.Pay(CatchHold.Usual,50,1);           // Cents for the large pollock, which lay warm for one grade.
+                int large=FishMark.Pay(Prices.Rod(Prices.Now),50,1);           // Cents for the large pollock, which lay warm for one grade.
                 Check(h.Worth(MarketFish.Pollock,0)==2500+large && h.Worth(MarketFish.Mackerel,0)==2500 && h.Worth(MarketFish.BlackRockfish,0)==0,"in the tub");
                 h.Freeze();Check(h.Worth(MarketFish.Pollock,0)==2500+large,"on ice");
                 h.Latch();h.Land(0,1);

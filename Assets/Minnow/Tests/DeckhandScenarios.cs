@@ -154,7 +154,7 @@ namespace Minnow
                 if(t%(SquidRig.Startle+5)==0){int want=rig.Gather>.9f || rig.Lit<4 && t>9000?2:4;if(rig.Lit!=want)rig.Request(1,rig.Lit<want?SquidAct.LampUp:SquidAct.LampDown,0);}
                 b.Run();
             }
-            int dollars=CommercialHold.Price(MarketFish.Squid)*rig.Iced/100;
+            int dollars=Prices.Of(MarketFish.Squid,Prices.Now)*rig.Iced/100;
             Console.WriteLine($"      ${dollars} in {b.Tick/3000f:F1} min");
             Check(dollars>=525,$"squid ${dollars}: "+b.Log.Tail);
         }
@@ -555,7 +555,7 @@ namespace Minnow
                 }
                 b.Run();
             }
-            ship.Stow(null);int crab=ship.Live.Where(x=>x.Booked).Sum(x=>x.Count),dollars=CommercialHold.Price(MarketFish.JonahCrab)*crab/100;
+            ship.Stow(null);int crab=ship.Live.Where(x=>x.Booked).Sum(x=>x.Count),dollars=Prices.Of(MarketFish.JonahCrab,Prices.Now)*crab/100;
             Console.WriteLine($"      ${dollars}, {crab} crab in {b.Tick/3000f:F1} min");
             Check(ship.Booked==6 && crab==480,$"{crab} crab in {ship.Booked} baskets: "+b.Log.Tail);
         });

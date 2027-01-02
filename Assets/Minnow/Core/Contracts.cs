@@ -14,11 +14,12 @@ namespace Minnow
         public readonly TripWeather Weather; // Weather on every day of it.
         public readonly ThreatKind Threat;   // The one threat that may turn up, or None.
         public readonly bool Strict;         // Only Fish counts toward the quota. Other kinds still bring money. False for contract one, and for those signed before this rule: there every sale counts.
+        public readonly byte List;           // What its days sell by, see Prices.
         public bool Night=>Fish==MarketFish.Squid; // Squid come to a light only in the dark, so its days at sea are nights.
-        public Contract(RegionId region,MarketFish fish,int days,int target,TripWeather weather,ThreatKind threat,bool strict=true)
-        {Region=region;Fish=fish;Days=days;Target=target;Weather=weather;Threat=threat;Strict=strict;}
+        public Contract(RegionId region,MarketFish fish,int days,int target,TripWeather weather,ThreatKind threat,bool strict=true,byte list=Prices.Now)
+        {Region=region;Fish=fish;Days=days;Target=target;Weather=weather;Threat=threat;Strict=strict;List=list;}
         // Contract one, and every contract from before they were generated.
-        public static Contract Classic(int target)=>new Contract(RegionId.GullInlet,MarketFish.Mackerel,3,target,TripWeather.Unsettled,ThreatKind.None,false);
+        public static Contract Classic(int target,byte list=Prices.Now)=>new Contract(RegionId.GullInlet,MarketFish.Mackerel,3,target,TripWeather.Unsettled,ThreatKind.None,false,list);
     }
 
     // A way to fill the hold. One row in All lets the generator ask for that fish.

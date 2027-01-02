@@ -822,18 +822,18 @@ namespace Minnow
                     PortCodec.ReadReport(PortCodec.Report(p.Book)).Trade.Owns(Installation.Northbound),"she survives a reload, and guests see her");
                 Check(p.Depart(1,p.Book.Revision),"first trip aboard her "+p.Error);
                 var f=default(Fishery);
-                CargoItem[] Basket(int id,int well,int lost,bool old=false)=>Enumerable.Range(0,old?20:80).Select(n=>new CargoItem(id,n,id,n,MarketFish.JonahCrab,0,
-                    NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,lost,!old)).ToArray(); // well: place in the wells. old: as the game wrote them while a basket held twenty and a crab brought $12.50.
+                CargoItem[] Basket(int id,int well,int lost)=>Enumerable.Range(0,80).Select(n=>new CargoItem(id,n,id,n,MarketFish.JonahCrab,0,
+                    NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,lost)).ToArray(); // well: place in the wells.
                 bool Land(CargoItem[] c)=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref f,c);
-                Check(!Land(Basket(101,16,-1)) && Land(Basket(101,15,-1)) && Land(Basket(103,1,-1,true)) && !Land(Basket(102,15,-1)) && Land(Basket(102,0,-1)) && Land(Basket(102,0,0)),
+                Check(!Land(Basket(101,16,-1)) && Land(Basket(101,15,-1)) && !Land(Basket(102,15,-1)) && Land(Basket(102,0,-1)) && Land(Basket(102,0,0)),
                     "one basket in each of sixteen places, and a grade lost later");
-                Check(!Land(Basket(101,2,-1)) && Land(LoadBoxes(1,MarketFish.Herring)) && p.HoldCount==184,"a latched basket stays, and boxes still fit");
-                Check(PortCodec.ReadReport(PortCodec.Report(p.Book)).Freight.Length==4,"guests see box and baskets");
+                Check(!Land(Basket(101,2,-1)) && Land(LoadBoxes(1,MarketFish.Herring)) && p.HoldCount==164,"a latched basket stays, and boxes still fit");
+                Check(PortCodec.ReadReport(PortCodec.Report(p.Book)).Freight.Length==3,"guests see box and baskets");
                 ReturnToBuyer(p);
                 Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f),"sale "+p.Error);
-                Check(p.Book.Last.Gross==150+2000+1000+250,"box, whole basket, half price basket and one from an old save, got "+p.Book.Last.Gross);
+                Check(p.Book.Last.Gross==150+2000+1000,"box, whole basket and half price basket, got "+p.Book.Last.Gross);
                 Check(p.Pay(1,p.Book.Revision,new[]{0}),"pay "+p.Error);Resume();
-                Check(p.Book.Last.Gross==3400 && p.Book.Last.Cargo.Length==4,"receipt reloads");
+                Check(p.Book.Last.Gross==3150 && p.Book.Last.Cargo.Length==3,"receipt reloads");
             }
             finally{Directory.Delete(folder,true);}
         }
@@ -849,7 +849,7 @@ namespace Minnow
                 var b=PortCodec.Copy(p.Book);int cash=b.Cash; // cash: what the next day opens with.
                 var job=new Contract(RegionId.GullInlet,MarketFish.JonahCrab,4,5000,TripWeather.Fair,ThreatKind.None);
                 CargoItem[] Load()=>Enumerable.Range(0,CommercialHold.Most).Select(n=>new CargoItem(1+n/80,n%80,1+n/80,n%80,MarketFish.JonahCrab,0,
-                    NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+n/80,-1,true)).ToArray(); // Sixteen baskets of eighty.
+                    NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+n/80)).ToArray(); // Sixteen baskets of eighty.
                 var hold=new CommercialHold(1,20);Check(hold.Transfer(1,0,0,0,Load()),"a full hold");
                 Receipt Sold(int day)
                 {
@@ -877,7 +877,7 @@ namespace Minnow
                 ReturnToBuyer(p);
                 Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),chest) && p.Pay(1,p.Book.Revision,new[]{0,0}),"sold and paid "+p.Error);
                 p=Reopen();
-                Check(p.Book.Continue && p.Book.Cash==cash+CommercialHold.Price(MarketFish.JonahCrab)/100*CommercialHold.Most,"and opens again");
+                Check(p.Book.Continue && p.Book.Cash==cash+Prices.Of(MarketFish.JonahCrab,Prices.Now)/100*CommercialHold.Most,"and opens again");
             }
             finally{foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
         }
@@ -910,7 +910,7 @@ namespace Minnow
                     var hold=default(Fishery); // The live catch of this day.
                     for(int well=0;well<4;well++)
                         Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref hold,Enumerable.Range(0,80).Select(n=>new CargoItem(101+well,n,101+well,n,
-                            MarketFish.JonahCrab,0,NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,-1,true)).ToArray()),"basket "+well);
+                            MarketFish.JonahCrab,0,NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well)).ToArray()),"basket "+well);
                     ReturnToBuyer(p);
                     Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),hold) && p.Pay(1,p.Book.Revision,new[]{0,0}),"day sold and paid");
                     days++;

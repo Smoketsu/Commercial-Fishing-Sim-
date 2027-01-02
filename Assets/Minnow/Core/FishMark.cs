@@ -87,7 +87,7 @@ namespace Minnow
         /// <summary>What stands over a fish: its name, its length, its freshness and what it brings today. Gutting a cod adds to that. A kind nobody buys has no price.</summary>
         public string Label(MarketFish kind)
         {
-            int price=kind>MarketFish.Scallop?CatchHold.Usual:CommercialHold.Price(kind); // Cents for a fresh one of the usual size. The kinds only a rod takes all pay alike.
+            int price=kind>MarketFish.Scallop?Prices.Rod(Prices.At):Prices.Of(kind,Prices.At); // Cents for a fresh one of the usual size. The kinds only a rod takes all pay alike.
             string worth=RodFish.Sells(kind)?$" · ${Harbor.Price(Pay(price,Size,Grade),false)}":"";
             return $"{(Size>=Trophy?"Trophy "+MenuWords.Fish(kind).ToLowerInvariant():MenuWords.Fish(kind))} · {MathF.Round(Length(kind)*Scale):F0} cm · {Fresh}%{worth}";
         }

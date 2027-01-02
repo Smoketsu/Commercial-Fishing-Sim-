@@ -376,7 +376,7 @@ namespace Minnow
                 // boxes yet. Whoever adds that must keep the two kinds of number apart.
                 for(int n=0;n<b.Count;n++) // Crab has no school, so its basket number stands in for one.
                     crab[n]=new CargoItem(b.Id,n,b.Id,n,Kind,b.Air,CrabGrams,Custody.Well,
-                        CommercialHold.LiveSlot+b.Where,b.LostAt==0?-1:b.LostAt,true);
+                        CommercialHold.LiveSlot+b.Where,b.LostAt==0?-1:b.LostAt);
                 if(commit!=null && !commit(crab))continue;
                 b.Booked=true;b.Marked=b.LostAt!=0;Revision++;changed=true;
             }

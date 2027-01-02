@@ -28,7 +28,7 @@ namespace Minnow
             {
                 var item=new CargoItem(1,0,1,1,MarketFish.Mackerel,100,380,Custody.Table);
                 int grade=FishMark.GradeAt(100,-1,100+age);
-                Check(item.Cents(100+age)==item.Fresh*FishMark.Percent(grade)/100 && FishMark.Percent(grade)==(age>=24000?50:age>=12000?80:100),"pay at "+age);
+                Check(item.Cents(100+age,Prices.Now)==item.Fresh(Prices.Now)*FishMark.Percent(grade)/100 && FishMark.Percent(grade)==(age>=24000?50:age>=12000?80:100),"pay at "+age);
                 Check(new FishMark(0,FishMark.FreshAt(100,-1,100+age)).Grade==grade && FishMark.FreshOf(age)>50==age<12000,$"{FishMark.FreshOf(age)}% at {age}");
             }
             Check(FishMark.FreshAt(-1,-1,50000)==100 && FishMark.FreshAt(100,200,50000)==100 && FishMark.FreshOf(6000)==75 && FishMark.FreshOf(24000)==0,"in the water or on ice it stays fresh");
@@ -48,7 +48,7 @@ namespace Minnow
             for(int size=0;size<=FishMark.Steps;size++)foreach(int age in new[]{0,FishMark.GradeTicks,2*FishMark.GradeTicks})
             {
                 var tub=new CatchHold{Clock=age};tub.Land(0,1,size);
-                int cents=new CargoItem(1,0,5,0,MarketFish.Pollock,0,1100,Custody.Table,size:size).Cents(age);
+                int cents=new CargoItem(1,0,5,0,MarketFish.Pollock,0,1100,Custody.Table,size:size).Cents(age,Prices.Now);
                 Check(tub.CurrentCents==cents && new FishMark(size,FishMark.FreshOf(age)).Label(MarketFish.Pollock).EndsWith("$"+Harbor.Price(cents,false)),$"size {size} after {age}: {tub.CurrentCents} and {cents} cents");
             }
 

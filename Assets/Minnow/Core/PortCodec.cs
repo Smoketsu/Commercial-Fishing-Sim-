@@ -20,10 +20,10 @@ namespace Minnow
             using var stream=new MemoryStream();
             using var w=new BinaryWriter(stream,Encoding.UTF8,true);
             bool trade=book.Trade!=null;
-            w.Write(book.Testing?CFYZ:trade?CFYD:CFYC);
+            w.Write(book.Testing?CFYG:trade?CFYF:CFYE);
             w.Write((byte)format);
             w.Write((byte)book.Stage);
-            w.Write(book.Generation);w.Write(book.Revision);w.Write(book.Target);
+            w.Write(book.list);w.Write(book.Generation);w.Write(book.Revision);w.Write(book.Target);
             w.Write(book.Captain);w.Write(book.Mate);
             w.Write((byte)book.Members.Count);
             foreach(var person in book.Members)
@@ -63,16 +63,17 @@ namespace Minnow
             using var stream=new MemoryStream(bytes);
             using var r=new BinaryReader(stream);
             int version=r.ReadInt32();
-            bool strict=version==CFYD || version==CFYZ; // Contracts say whether only their own fish counts, and receipts what the others brought.
+            bool listed=version==CFYE || version==CFYF || version==CFYG; // Contracts say which price list they sell by.
+            bool strict=listed || version==CFYD || version==CFYZ; // Contracts say whether only their own fish counts, and receipts what the others brought.
             bool sized=strict || version==CFYC || version==CFY9 || version==CFYX; // Fish are priced by their size, and receipts say who was hired.
-            bool test=version==CFYT || version==CFYU || version==CFYX || version==CFYZ;
-            bool trade=version==CFY5 || version==CFY6 || version==CFY9 || version==CFYD || test;
-            bool training=trade || version==CFYC || version==0x34594643;
+            bool test=version==CFYT || version==CFYU || version==CFYX || version==CFYZ || version==CFYG;
+            bool trade=version==CFY5 || version==CFY6 || version==CFY9 || version==CFYD || version==CFYF || test;
+            bool training=trade || version==CFYC || version==CFYE || version==0x34594643;
             Check((training || version==0x33594643 || version==0x32594643) && r.ReadByte()==(byte)format);
-            var b=new Company{Testing=test,Stage=(TripStage)r.ReadByte(),Generation=r.ReadInt32(),Revision=r.ReadInt32(),
+            var b=new Company{Testing=test,Stage=(TripStage)r.ReadByte(),list=listed?r.ReadByte():Prices.First,Generation=r.ReadInt32(),Revision=r.ReadInt32(),
                 Target=r.ReadInt32(),Captain=r.ReadInt32(),Mate=r.ReadInt32()};
             int count=r.ReadByte();
-            Check(count<=18 && b.Captain>=-1 && b.Captain<count && b.Mate>=-1 && b.Mate<count);
+            Check(Prices.Known(b.list) && count<=18 && b.Captain>=-1 && b.Captain<count && b.Mate>=-1 && b.Mate<count);
             for(int i=0;i<count;i++)
             {
                 var m=new Account();
@@ -95,7 +96,7 @@ namespace Minnow
                 }
                 b.Members.Add(m);
             }
-            if(trade) ReadTrade(r,b,format,version!=CFY5 && version!=CFYT,strict);
+            if(trade) ReadTrade(r,b,format,version!=CFY5 && version!=CFYT,strict,listed);
             if(test) {b.Start=r.ReadInt32();Check(b.Start>=0 && b.Start<=Payday.TestStartLimit);}
             int days=r.ReadByte();
             Check(days<=b.Contract.Days && (days==0)==(b.Stage==TripStage.Pier) && (int)b.Stage<=(int)TripStage.Failed);
@@ -109,6 +110,8 @@ namespace Minnow
             int archived=format==Format.Public?0:b.Trade?.Archived??0;
             // Day number each receipt must carry: 1, 2, 3 and so on, starting again with each contract.
             var order=(archived>0?b.Trade.signed.Select(c=>c.Days):Enumerable.Empty<int>()).Append(days).SelectMany(n=>Enumerable.Range(1,n)).ToArray();
+            // The price list of each of those days.
+            var lists=(archived>0?b.Trade.signed.SelectMany(c=>Enumerable.Repeat(c.List,c.Days)):Enumerable.Empty<byte>()).Concat(Enumerable.Repeat(b.Contract.List,days)).ToArray();
             for(int i=0;i<days+archived;i++)
             {
                 var d=new Receipt{Day=r.ReadInt32(),Seed=r.ReadInt32(),Opening=r.ReadInt32(),Signer=r.ReadInt32(),
@@ -129,16 +132,16 @@ namespace Minnow
                 if(!sized) // Every rod fish was worth the same fresh, so what they lost follows from how many there were.
                 {
                     Check(d.Packed>=0 && d.Packed<=CatchHold.BoxBits);
-                    int loss=(d.LooseCount+Enumerable.Range(0,d.Boxes.Length).Sum(d.InBox))*CatchHold.Usual-d.Boxes.Sum()-d.LooseCents; // Cents.
+                    int loss=(d.LooseCount+Enumerable.Range(0,d.Boxes.Length).Sum(d.InBox))*Prices.Rod(Prices.First)-d.Boxes.Sum()-d.LooseCents; // Cents.
                     Check(loss>=0);d.Packed|=loss/50<<18;
                 }
-                if(strict) d.Other=r.ReadInt32();
-                if(trade) ReadCargo(r,d,format,sized);
+                if(strict && trade) d.Other=r.ReadInt32();
+                if(trade) ReadCargo(r,d,format,sized,lists[i]);
                 Check(d.Day==order[i] && (trade || d.Opening==b.Cash) && d.Crew.Length>=1 &&
                     d.Crew.Distinct().Count()==d.Crew.Length && d.Crew.All(k=>k>=0 && k<count));
                 Check(d.Signer>=-1 && d.Signer<count && d.Wages.Length==(d.Signer==-1 ? 0:d.Crew.Length) &&
-                    d.Wages.All(v=>v>=0 && v<=Payday.MaxWage) && d.Boxes.All(v=>v>0 && v<=4*TopRod) &&
-                    d.LooseCount>=0 && d.LooseCount<=4 && d.LooseCents>=0 && d.LooseCents<=4*TopRod && d.Closing>=0);
+                    d.Wages.All(v=>v>=0 && v<=Payday.MaxWage) && d.Boxes.All(v=>v>0 && v<=4*TopRod(lists[i])) &&
+                    d.LooseCount>=0 && d.LooseCount<=4 && d.LooseCents>=0 && d.LooseCents<=4*TopRod(lists[i]) && d.Closing>=0);
                 if(i<archived)b.Trade.history.Add(d);else b.Days.Add(d);
             }
             if(format==Format.Public) b.Lines=r.ReadInt32();
@@ -151,7 +154,7 @@ namespace Minnow
         {
             if(!File.Exists(path)) return new Company();
             var data=File.ReadAllBytes(path);
-            Check(data.Length>32 && data.Length<(BitConverter.ToInt32(data,0) is CFY5 or CFYT or CFY6 or CFYU or CFY9 or CFYX or CFYD or CFYZ?Largest:8192));
+            Check(data.Length>32 && data.Length<(BitConverter.ToInt32(data,0) is CFY5 or CFYT or CFY6 or CFYU or CFY9 or CFYX or CFYD or CFYZ or CFYF or CFYG?Largest:8192));
             int n=data.Length-32;
             using var hash=SHA256.Create();
             Check(hash.ComputeHash(data,0,n).SequenceEqual(data.Skip(n)));

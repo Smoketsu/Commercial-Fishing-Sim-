@@ -71,7 +71,7 @@ namespace Minnow
             bool signing=day==1 && contract>1;                   // The last contract is cleared and the next one unsigned.
             int open=signing?contract-1:contract;                // Contract whose days are still on the desk.
             int past=signing?3:day-1;                            // Finished days of that contract.
-            t.history.Clear();t.signed.Clear();next.signed=default;t.purchases.Clear();next.Days.Clear();
+            t.history.Clear();t.signed.Clear();next.signed=default;t.purchases.Clear();next.Days.Clear();next.list=Prices.Now;
             next.Start=cash;
             foreach(var item in owned)t.purchases.Add(new Purchase(0,0,next.Generation+1,item,0));
             // The takings go out as wages on paper, so each stand-in day closes with the cash it opened with.
