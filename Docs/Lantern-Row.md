@@ -83,7 +83,12 @@ Money that only moves between wallets does not raise the company's `Revision` (`
 | `Payday.Purse` | Takes `price` from a wallet and puts `won` into it in one save |
 | `counter`, `stakeAt`, `curtain` in `SeaTrial.Row.cs` | The open menu, the chosen roulette stake, and when the black has cleared |
 | `evenings`, `Fade` | What the screen says after a visit, and the seconds the black takes to clear |
-| `RoomLux`, `RowFade` in `InletBuilder` | Light on the floors of the two rooms, and the distance from which the pier's lights are not drawn |
+| `PorchLux`, `RowFade` in `InletBuilder` | Light at Madam Pearl's door in lux, and the distance in metres from which the pier's lights are not drawn |
+| `BarPower`, `CasinoPower`, `RoomReach` in `InletBuilder` | Strength of each light in the bar and in the casino in candela, and how far it shines in metres. Four lights hang in each room. They shine all round, because no sky light gets into the models' closed rooms |
+| `rooms`, `full`, `share` in `InletView` | Those eight lights, their strength in clear weather, and the part of it they give now. `DimRooms` lowers it while the camera opens up at night or in a storm, so the rooms always look the same |
+| `had`, `glass` in `ViceView` | For each crew place, whether they held a drink at the last look, and whether it is a pint. A drink that starts in the bar is a pint, any other is a can. Every screen works this out itself, so nothing more is sent |
+| `beer`, `foam` in `ViceView` | The colours of the pint and its head |
+| `clock`, `sweeps` in `SeaTrial.Keep` | How long a save took, and the memory clean-ups before it. A test build writes both to its log when a save takes 20 ms or more |
 | `BarLamps`, `Chandeliers` in `InletArt` | Where the lights in the two rooms hang |
 
 The network messages changed, so a version with this needs new network numbers. The save format did not change. Sea Trial must be generated again with **Minnow → 1 Generate and open Sea Trial**.

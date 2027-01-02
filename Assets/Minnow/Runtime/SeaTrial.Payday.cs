@@ -105,7 +105,7 @@ namespace Minnow
                     if(testRequest && !File.Exists(path))book=Company.Test();
                     if(book.Testing!=testRequest)throw new InvalidDataException("Test and ordinary companies cannot open each other's saves.");
                     if(Lacks(book))throw new InvalidDataException(NoNorthbound);
-                    company=new Payday(book,b=>PortCodec.Save(path,b),Guid.NewGuid().GetHashCode());
+                    company=new Payday(book,b=>Keep(path,b),Guid.NewGuid().GetHashCode());
                     if(!company.Admits(profile) || (book.Members.Count>0 && book.Members[0].Profile!=profile))
                     {
                         status="Resume as "+book.Members[0].Name+" or choose a new save slot.";
@@ -306,6 +306,15 @@ namespace Minnow
                 default:return;
             }
             PortTransition(before);
+        }
+        // Writes the company to its file. A test build also says when that held up the game: the time in milliseconds and the clean-ups of
+        // memory meanwhile. None means that the disk was slow. A slow frame without this line has another cause than the save.
+        static void Keep(string path,Company book)
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();int sweeps=GC.CollectionCount(0);
+            PortCodec.Save(path,book);
+            if(Debug.isDebugBuild && clock.ElapsedMilliseconds>=20)
+                Debug.Log($"[Minnow QA] the save took {clock.ElapsedMilliseconds} ms, clean-ups of memory {GC.CollectionCount(0)-sweeps}");
         }
         public void ReadBoard(byte[] bytes)
         {

@@ -21,6 +21,9 @@ namespace Minnow
             [System.NonSerialized] public bool shown;
         }
         public Piece[] parts;
+        public Light[] rooms=System.Array.Empty<Light>(); // The lights in Lantern Row's two rooms. Empty in an older scene.
+        float[] full;                        // Their strength in clear weather, candela.
+        float share=1;                       // How much of it they give now, see Ocean.RoomLight.
         public const float Near=70;          // Within this many metres of the quay its detailed models are drawn.
         public bool solarSky=true;
         public bool atmosphere=true;
@@ -36,6 +39,14 @@ namespace Minnow
             daylight.Restore();
             if(!gameObject.activeInHierarchy)return;             // The workers go away with it.
             Hand(0,0,false);Hand(1,0,false);Keepers(default,false); // Update brings them back.
+        }
+        // Keeps the two rooms as bright as in clear weather while the camera opens up at night or in a storm, or their walls turn white. now: Ocean.RoomLight.
+        void DimRooms(float now)
+        {
+            if(Mathf.Abs(now-share)<.002f)return;                // Too little to see.
+            share=now;
+            full??=System.Array.ConvertAll(rooms,l=>l.intensity);
+            for(int i=0;i<rooms.Length;i++)rooms[i].intensity=full[i]*share;
         }
         /// <summary>True for a scene generated before Mac's round rope, or before the workers' boots were a part of their own.</summary>
         public bool Outdated=>!rope || !System.Array.Exists(parts,p=>p.kind==InletMotion.Joint && p.id==InletMotionSet.Slot(1,InletMotionSet.Joint.Boots));
@@ -263,6 +274,7 @@ namespace Minnow
             lastTime=f.Time;
             motion.Sample(f);
             Keepers(eye,true);
+            if(ocean)DimRooms(ocean.RoomLight);
             int sampled=0;ActivePieces=0;
             foreach(var part in parts)
             {

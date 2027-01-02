@@ -13,6 +13,8 @@ namespace Minnow
         readonly ShipView ship;
         readonly Transform root;                            // Parent of everything that is not in somebody's hand or mouth.
         readonly List<Material> paints=new List<Material>();// Destroyed with the view.
+        readonly bool[] had=new bool[6],glass=new bool[6];  // By crew place: whether they held a drink at the last look, and whether it is a pint from the tap.
+        readonly Material beer,foam;                        // The pint and its head.
         readonly Material can,band,lid,paper,ember,coal,smoke,bone,red,pip; // ember: tip of the plain cigarette. coal: tip of the detailed one.
         readonly Transform[] cans=new Transform[6],cigs=new Transform[6]; // One for each crew place.
         readonly Transform[] plumes=new Transform[6];      // The smoke above each crew place's cigarette.
@@ -31,6 +33,7 @@ namespace Minnow
             Material Paint(string name,Color tint,float metal=0)=>NetRigView.Paint(paints,lit,name,tint,metal);
             can=Paint("Can",new Color(.05f,.36f,.42f),.3f);band=Paint("Can label",new Color(.93f,.86f,.66f));
             lid=Paint("Can lid",new Color(.72f,.74f,.75f),.8f);
+            beer=Paint("Beer",new Color(.78f,.45f,.07f));foam=Paint("Foam",new Color(.95f,.92f,.82f));
             paper=Paint("Cigarette",new Color(.92f,.9f,.84f));ember=Paint("Ember",new Color(1,.3f,.06f));
             smoke=new Material(Resources.Load<Shader>("Vices/CigaretteSmoke")){name="Cigarette smoke"};paints.Add(smoke);
             coal=new Material(Resources.Load<Shader>("Vices/CigaretteEmber")){name="Cigarette ember"};paints.Add(coal);
@@ -60,6 +63,15 @@ namespace Minnow
             NetRigView.Part(c,PrimitiveType.Cylinder,can,Vector3.zero,new Vector3(.066f,.058f,.066f));
             NetRigView.Part(c,PrimitiveType.Cylinder,band,Vector3.zero,new Vector3(.0675f,.022f,.0675f));
             NetRigView.Part(c,PrimitiveType.Cylinder,lid,Vector3.up*.06f,new Vector3(.056f,.004f,.056f));
+            return c;
+        }
+        // As tall as a can, so that the same hand and the same sip fit it.
+        Transform BuildPint()
+        {
+            var c=NetRigView.Group(root,"Pint",Vector3.zero);
+            NetRigView.Part(c,PrimitiveType.Cylinder,lid,Vector3.down*.06f,new Vector3(.068f,.006f,.068f)); // The glass's foot.
+            NetRigView.Part(c,PrimitiveType.Cylinder,beer,Vector3.down*.006f,new Vector3(.076f,.05f,.076f));
+            NetRigView.Part(c,PrimitiveType.Cylinder,foam,Vector3.up*.057f,new Vector3(.079f,.013f,.079f));
             return c;
         }
         // Points along +Z from the lips to the lit end.
@@ -134,7 +146,14 @@ namespace Minnow
                 bool firstPerson=me && !outside,known=s.Id!=0 && s.Id==h.Id && s.Mode!=Mode.Ghost;
                 var figure=ship.Figure(i);                  // Null for the plain box crew.
                 bool drinks=known && h.Can && Vices.Free(s,world.Box.Owner,world.Line.User,world.Fishing.Busy(s.Id)) && !(figure && figure.Busy);
-                if(drinks && !cans[i])cans[i]=BuildCan();
+                if(known && h.Can && !had[i])               // A new drink. In the bar it comes in a glass.
+                {
+                    bool tap=LanternRow.InBar(s.Pos-Harbor.Berth);
+                    if(tap!=glass[i] && cans[i]){Object.Destroy(cans[i].gameObject);cans[i]=null;}
+                    glass[i]=tap;
+                }
+                had[i]=known && h.Can;
+                if(drinks && !cans[i])cans[i]=glass[i]?BuildPint():BuildCan();
                 if(cans[i])cans[i].gameObject.SetActive(drinks && !firstPerson); // OwnCan shows this player's own.
                 if(drinks && !firstPerson)
                 {
