@@ -14,7 +14,7 @@ Status: a scripted player finishes every one in the engine-free checks. In Unity
 | Blue Heron | Ring net | A box is latched in the hold |
 | Blue Heron | Trawl | The deck is clear |
 | Blue Heron | Shrimp | The first box is picked clean |
-| Blue Heron | [Pole fishing](Poles.md) in Noio Bay. Shows once the bay is open | Three skipjack are down the hatch |
+| Blue Heron | [Pole fishing](Poles.md) in Noio Bay | Three skipjack are down the hatch |
 | Ice Strait | Mallet and pusher, on Tin Minnow | The rail and roof ice have been broken off and the deck swept |
 | Northbound | Crab pots | A basket is latched in a well |
 | Repairs | Weed on the engine's intake, then a leak, on Tin Minnow | The plate over the leak is tight |

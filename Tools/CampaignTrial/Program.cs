@@ -62,7 +62,7 @@ namespace Minnow
                 string.Join(", ",Enumerable.Range(0,all.Length).Where(n=>all[n]>0).OrderBy(n=>all[n]).Take(5).Select(n=>$"{n} in {all[n]}")));
             Check(took>0 && all.Count(n=>n>0)>30,"the scripted captain does not get through the campaign");
         }
-        const int Smoke=29;                       // First number of the company's id in CampaignSmoke.
+        const int Smoke=15;                       // First number of the company's id in CampaignSmoke.
         public static void CampaignTrialMain(string[] args)
         {
             if(args.Length>0 && args[0]=="day"){if(args.Length>1)hands=int.Parse(args[1]);DayMain();return;}

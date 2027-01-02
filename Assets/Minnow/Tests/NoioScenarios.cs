@@ -35,11 +35,11 @@ namespace Minnow
             float berth=map.Depth(Harbor.Berth),sea=map.Depth(ChartedWater.P(1900,1400)); // Metres.
             Check(berth>5 && berth<9 && sea>25,"sea floor, berth "+berth+", ocean "+sea);
         }
-        // Noio Bay as a region: closed until it has fish, and its reefs and sandbar stop a keel although nothing walls them off.
+        // Noio Bay as a region: open from contract eight, and its reefs and sandbar stop a keel although nothing walls them off.
         static void NoioRegion()
         {
             var map=NoioBay.Map;var region=Region.Of(RegionId.NoioBay);
-            Check(region.Code==NoioBay.Id && !region.Open && region.Fish.SequenceEqual(new[]{MarketFish.Skipjack}),"closed, and the same name as its chart");
+            Check(region.Code==NoioBay.Id && region.Open && region.From==8 && region.Fish.SequenceEqual(new[]{MarketFish.Skipjack}),"open from contract eight, and the same name as its chart");
             try
             {
                 Region.Use(RegionId.NoioBay);

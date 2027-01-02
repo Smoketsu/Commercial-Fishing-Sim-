@@ -23,7 +23,7 @@ The number is how many of 100 rod fish are of that kind, on average, where the w
 - Haddock, redfish, wolffish, black rockfish, kelp greenling, lingcod, Irish lord and the two sculpins dive on the hook, so the rod has to be pumped as for a [pollock](Fish-Places.md#pollock-on-the-rods). Striped bass, Arctic char and Atka mackerel run across, as mackerel do. In Alaska every rod fish dives, as before.
 - Contracts, nets, the longline and the gillnet do not know these kinds. No fishing ground is new.
 - White Shelf is mostly fished with the Northbound, which has no rods. There a crew sees its new fish in the schools.
-- Noio Bay is not open and has no rod fish, so it got none.
+- Noio Bay has no rod fish, so it got none.
 
 ## What is true and what is chosen
 

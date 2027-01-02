@@ -70,8 +70,8 @@ namespace Minnow
                 Squalls=new[]{new SquallPath(675,124,.15f),new SquallPath(675,414,.15f)}, // Along the town's shore, or Flats edge, Mud line and the salmon runs.
                 Fish=new[]{MarketFish.Herring,MarketFish.Cod,MarketFish.Halibut,MarketFish.Salmon},Rod=MarketFish.Pollock,
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled,TripWeather.Rough}},
-            // Closed until it has been played in Unity. What is left to do: Docs/Noio-Bay.md.
-            new Region{Id=RegionId.NoioBay,Code="q8.noio-bay.01",Name="Noio Bay",From=8,Share=80,
+            // Open for playtesting. Nobody has played a whole day there by hand yet: Docs/Noio-Bay.md.
+            new Region{Id=RegionId.NoioBay,Code="q8.noio-bay.01",Name="Noio Bay",From=8,Open=true,Share=80,
                 Fish=new[]{MarketFish.Skipjack},
                 Weather=new[]{TripWeather.Fair,TripWeather.Unsettled}},
         };

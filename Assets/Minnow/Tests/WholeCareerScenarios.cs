@@ -7,7 +7,7 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // One ordinary company from its first day until it has cleared a contract in both of the last regions: contracts, regions, all three boats, wages, lockers and one save file.
+    // One ordinary company from its first day until it has cleared a contract in the last three regions: contracts, regions, all three boats, wages, lockers and one save file.
     public static partial class Scenarios
     {
         static void CareerWhole()
@@ -29,19 +29,7 @@ namespace Minnow
             Check(worked.Contains((Boat.BlueHeron,RegionId.GullInlet,MarketFish.Shrimp)),"never went shrimping, only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.TinMinnow,RegionId.GullInlet,MarketFish.Tuna)),"never fished for tuna, only "+string.Join(" ",worked));
             Check(worked.Contains((Boat.TinMinnow,RegionId.GullInlet,MarketFish.Squid)),"never jigged for squid, only "+string.Join(" ",worked));
-        }
-        // The same with Noio Bay open. Once it is open in the game, CareerWhole does this by itself.
-        static void CareerNoio()
-        {
-            var bay=Region.Of(RegionId.NoioBay);bool open=bay.Open; // open: as the game has it, put back at the end.
-            var worked=new HashSet<(Boat,RegionId,MarketFish)>();
-            bay.Open=true;
-            var c=new CareerRun(4,worked);
-            try{c.Play();}
-            catch(Exception e){throw new Exception($"contract {c.P.Book.Period} day {c.P.Book.Days.Count}, {c.P.Book.Contract.Fish} in {c.P.Book.Contract.Region}: {e.Message}",e);}
-            finally{c.Dispose();bay.Open=open;}
-            Check(worked.Contains((Boat.BlueHeron,RegionId.NoioBay,MarketFish.Skipjack)),"never fished with poles");
-            Check(MenuWords.Catches(Installation.Heron).Contains(MarketFish.Skipjack)==open,"the shop shows skipjack only while the bay is open");
+            Check(MenuWords.Catches(Installation.Heron).Contains(MarketFish.Skipjack),"the shop shows skipjack while Noio Bay is open");
         }
         sealed class CareerRun : IDisposable
         {
@@ -93,7 +81,7 @@ namespace Minnow
             public void Play()
             {
                 var cleared=new HashSet<RegionId>(); // Regions with a cleared contract.
-                for(int day=0;!(cleared.Contains(RegionId.WhiteShelf) && cleared.Contains(RegionId.TheSounding) && (cleared.Contains(RegionId.NoioBay) || !Region.Of(RegionId.NoioBay).Open));day++)
+                for(int day=0;!(cleared.Contains(RegionId.WhiteShelf) && cleared.Contains(RegionId.TheSounding) && cleared.Contains(RegionId.NoioBay));day++)
                 {
                     Check(day<200,"no end in sight, only "+string.Join(" ",cleared));
                     Shop();Lockers();

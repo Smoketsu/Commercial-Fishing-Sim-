@@ -2,7 +2,7 @@
 
 Contract one is always the same. From contract two, the game writes three offers for the crew to choose from. This page is for anyone adding a region, a fish or a threat.
 
-**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. The first six regions are open: Gull Inlet from contract one, then Bell Bank, Needle Sound, [Ice Strait](Ice-Strait.md), the White Shelf and [The Sounding](Sounding.md), one more with each contract up to six. The White Shelf is offered only to a company that owns the Northbound or can buy her. The campaign has no end. Bell Bank herring jobs for Tin Minnow's net can have [sharks](Sharks.md). Ice Strait contracts have freezing weather, which puts ice on the boat.
+**Status:** a company that clears contract one goes on, and its captain signs one of three offers at the desk each time. All seven regions are open: Gull Inlet from contract one, then Bell Bank, Needle Sound, [Ice Strait](Ice-Strait.md), the White Shelf and [The Sounding](Sounding.md), one more with each contract up to six, and [Noio Bay](Noio-Bay.md) from contract eight. The White Shelf is offered only to a company that owns the Northbound or can buy her. The campaign has no end. Bell Bank herring jobs for Tin Minnow's net can have [sharks](Sharks.md). Ice Strait contracts have freezing weather, which puts ice on the boat.
 
 **Turn it off:** set `Career` to false in [Payday.cs](../Assets/Minnow/Core/Payday.cs). Ordinary companies then stop after contract one, as before. A company already past it still opens and goes on.
 
@@ -122,7 +122,7 @@ The herring grounds of Gull Inlet are stocked on trips with Tin Minnow's net and
 
 Signing a contract fits the kit its fish needs, when the company owns it: the net for herring, the longline for halibut, the [gillnet](Gillnets.md) for pollock, and for cod the gillnet or the longline, whichever was bought last. The captain can change it at the desk between days, and that pick lasts until the contract ends. A reload forgets the pick, so the desk also offers the change before a day is replayed.
 
-A [squid](Squid.md) contract always goes out at night on Tin Minnow with the jigging gear, and a [tuna](Tuna.md) contract by day with the heavy rods, so there is no kit to pick (`OwnGear`). Neither is offered to a company with a bigger boat. [Skipjack](Poles.md) is for the Blue Heron only, which brings her poles. No desk offers it until Noio Bay opens.
+A [squid](Squid.md) contract always goes out at night on Tin Minnow with the jigging gear, and a [tuna](Tuna.md) contract by day with the heavy rods, so there is no kit to pick (`OwnGear`). Neither is offered to a company with a bigger boat. [Skipjack](Poles.md) is for the Blue Heron only, which brings her poles. It is offered from contract eight, when Noio Bay opens, to a company that owns her or can buy her.
 
 ## Add a catch
 
@@ -267,7 +267,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 
 `dotnet run -c Release --project Tools/Checks -- only Contract`, `only Region` and `only Career`. The last one opens four real saves from the version before this, plays 30 contracts in a row, and runs `CareerWhole`.
 
-`CareerWhole` plays one ordinary company with two, four and six crew from its first day until it has cleared a contract in both the White Shelf and The Sounding. It buys the net, the Blue Heron and the Northbound, and the crew of four also the longline kit. Together the three crews work all six regions. Each company pays everyone $25 a day, uses the lockers, and reopens the save after every step. On the first day of each job a scripted crew really catches fish of the kind the contract asks for. Tin Minnow's rods and longline use a ready-filled chest instead. The rest of each day is topped up to seven eighths of `CatchPlan.Day`, the most any contract asks. It does not test sailing time, or anything drawn by Unity.
+`CareerWhole` plays one ordinary company with two, four and six crew from its first day until it has cleared a contract in the White Shelf, The Sounding and Noio Bay. It buys the net, the Blue Heron and the Northbound, and the crew of four also the longline kit. Together the three crews work all seven regions. Each company pays everyone $25 a day, uses the lockers, and reopens the save after every step. On the first day of each job a scripted crew really catches fish of the kind the contract asks for. Tin Minnow's rods and longline use a ready-filled chest instead. The rest of each day is topped up to seven eighths of `CatchPlan.Day`, the most any contract asks. It does not test sailing time, or anything drawn by Unity.
 
 | Name in `CareerRun` | Meaning |
 | --- | --- |
@@ -284,7 +284,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | --- | --- | --- |
 | `Wage`, `Most`, `Beyond` | CampaignSmoke.cs | Dollars paid a day (25), contracts before the test gives up (20), and contracts after everything has been worked (3) |
 | `Outside` | CampaignSmoke.cs | From the berth to open water, 100 m east, clear of the shore in every region |
-| `29` in the company's id | CampaignSmoke.cs | Decides the offers. With it everything is worked in fourteen contracts and the test ends after seventeen. `dotnet run -c Release --project Tools/CampaignTrial -- captain` checks that without Unity, and names other good numbers |
+| `15` in the company's id | CampaignSmoke.cs | Decides the offers. With it everything is worked in seventeen contracts and the test ends after twenty. `dotnet run -c Release --project Tools/CampaignTrial -- captain` checks that without Unity, and names other good numbers |
 | `took` | CampaignSmoke.cs | How long the game stood still when the boat left, seconds. In the log as `departure` |
 | `Gear`, `Places`, `Boats` | CampaignCaptain.cs | Kinds of job, regions and boats finished so far |
 | `Everything` | CampaignCaptain.cs | All of them are done |
