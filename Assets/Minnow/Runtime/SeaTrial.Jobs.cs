@@ -150,8 +150,8 @@ namespace Minnow
                 }
             }
         }
-        // What a card says: the fish the buyer asks for, the sales needed and the days for it. target: 0 while it is not known yet.
-        static string Sell(Contract job,int target)=>$"{MenuWords.Fish(job.Fish)}: {(target==0?"":$"sell {Money(target)} in ")}{Days(job.Days)}";
+        // What a card says: the fish that counts, the sales needed and the days for it. target: 0 while it is not known yet.
+        static string Sell(Contract job,int target)=>$"{(job.Strict?MenuWords.Fish(job.Fish):"Any fish")}: {(target==0?"":$"sell {Money(target)} in ")}{Days(job.Days)}";
 
         // tip: the next step for a new player, or null.
         void JobsPage(Company b,string tip)
@@ -238,6 +238,7 @@ namespace Minnow
             // need: fresh mackerel that would cover what is owed. A full Tin Minnow holds 24.
             int need=(b.Owed+24)/25;
             if(b.Period==1 && b.Target>0 && BoatFor(b,b.Rail)==Boat.TinMinnow && need>days*24)notes.Add($"{(days==1?"A full boat":days+" full boats")} would fall short");
+            if(b.Contract.Strict)notes.Add($"Only {MenuWords.Fish(b.Contract.Fish).ToLowerInvariant()} counts");
             if(replay)notes.Add("The catch from the cut trip is gone");
             Picked(b.Contract,Sell(b.Contract,goal),Dangers(b.Contract));
             var at=new Rect(left+1180,TopBar+22,388,162+27*notes.Count);

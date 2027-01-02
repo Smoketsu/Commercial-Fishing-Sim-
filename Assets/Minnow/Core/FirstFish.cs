@@ -94,6 +94,7 @@ namespace Minnow
             get {int n=Count;for(int i=0;i<Slots;i++) n+=InSlot(i);return n;}
         }
         public byte ReservedSlots;
+        uint schools; // What the mackerel (low 16 bits) and the pollock (high 16) in the latched boxes brought, in the same half-dollar units as batches. Contracts ask for no other rod fish. At most 3600 each. It fills the struct's last gap, so the snapshot stays as long as it was.
         public bool Full=>Slots+ReservedSlots>=6;
         public bool Room=>!Full && Count<4 && Stage==Pack.Filling && !Netted; // For one more rod fish.
         const int GradeTicks=FishMark.GradeTicks;
@@ -128,6 +129,20 @@ namespace Minnow
         }
         public int CurrentCents=>Stage!=Pack.Filling ? FrozenCents :
             Price(0)+Price(1)+Price(2)+Price(3);
+        /// <summary>Cents that the rod fish of this kind aboard bring, in the latched boxes and the tub. Always 0 for what is neither mackerel nor pollock.</summary>
+        public int Worth(MarketFish kind)
+        {
+            if(kind!=MarketFish.Mackerel && kind!=MarketFish.Pollock)return 0;
+            int sort=kind==MarketFish.Pollock?1:0; // See RodFish.Sort.
+            return (int)(schools>>16*sort&0xffff)*50+InTub(sort);
+        }
+        // Cents that the rod fish of one sort in the tub bring. Mark knows the grade before and after they are iced.
+        int InTub(int sort)
+        {
+            int cents=0;
+            for(int i=0;i<Count && !Netted;i++)if(Sort(i)==sort)cents+=FishMark.Pay(Usual,Mark(i).Size,Mark(i).Grade);
+            return cents;
+        }
         public void Land() => RecordLanding(Clock,0,FishMark.Usual);
         // Capture an already exposed net fish. Rod landings still stamp the current clock. sort: what it is, see RodFish. size: its size number, see FishMark.
         public void Land(int exposure,int sort=0,int size=FishMark.Usual)
@@ -157,6 +172,7 @@ namespace Minnow
             Spoiled=Lost;
             batches|=(ulong)(FrozenCents/50)<<(10*Slots);
             StoredCents+=FrozenCents;
+            schools+=(uint)(InTub(0)/50|InTub(1)/50<<16);
             int box=Count<<(3*Slots); // Its count, in place in Packed.
             Slots++;Clear();Packed|=box;
         }
@@ -173,6 +189,10 @@ namespace Minnow
             int cents=BatchCents(box),left=InSlot(box)-1; // What the box is worth, and how many fish stay in it.
             int price=cents/InSlot(box)/50*50;   // Cents the bird takes: the average fish in the box, in steps of 50. The box doesn't know what each one is worth.
             Spoiled=(int)((long)Spoiled*(StoredCents-price)/StoredCents)/50*50; // The loss of warm fish shrinks with the theft. Set before StoredCents changes.
+            // shortcut: every kind loses its share of what the bird took, because a box doesn't know its kinds. Store the kinds of each box if that is ever shown.
+            int stored=StoredCents;              // Cents before the theft.
+            uint Less(uint worth)=>(uint)((long)worth*(stored-price)/stored); // worth: of one kind, in the units of schools.
+            schools=Less(schools&0xffff)|Less(schools>>16)<<16;
             batches=batches&~(1023UL<<10*box)|(ulong)((cents-price)/50)<<10*box;
             StoredCents-=price;Packed=Packed&~(7<<3*box)|left<<3*box;
             Revision++;return true;

@@ -198,7 +198,7 @@ namespace Minnow
         bool CampaignFill(CatchPlan plan)
         {
             StowLast(); // Books what the crew iced, part-full boxes too. Otherwise it would find its place taken when the catch is sold.
-            if(plan.Gear=="Rods")return sim.TestFill();
+            if(plan.Gear=="Rods")return sim.TestFill(company.Book.Contract.Fish==MarketFish.Pollock);
             return CampaignCaptain.Catch(company.Book.Contract,plan,sim.Fishing.Hold.Clock,company.Book.Trade?.Capacity??6,company.Inventory(),8)
                 .All(box=>CommitLanding(company.Book.Generation,LandingRevision,box));
         }

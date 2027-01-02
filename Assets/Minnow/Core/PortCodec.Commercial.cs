@@ -14,6 +14,8 @@ namespace Minnow
         const int CFYC=0x43594643; // These three add who was hired for each day, the size of every fish sold and what the rod fish lost by lying warm: a company without commercial books,
         const int CFY9=0x39594643; // one with them,
         const int CFYX=0x58594643; // and a test company. An older build must not open them, because it would read a size as a gutted fish.
+        const int CFYD=0x44594643; // These two add whether only the contract's own fish counts toward its quota, and what the others brought each day: a company with commercial books,
+        const int CFYZ=0x5A594643; // and a test company. An older build must not open them, because it would count every sale.
         const int Largest=8388608; // Most bytes in a save. The Northbound full every day for 255 contracts comes to about five million.
         const int CFYT=0x54594643; // A test company. Ordinary companies never carry it, so neither kind opens as the other.
 
@@ -87,13 +89,14 @@ namespace Minnow
         }
         static void WriteContract(BinaryWriter w,Contract c)
         {
-            w.Write((byte)c.Region);w.Write((byte)c.Fish);w.Write((byte)c.Days);w.Write(c.Target);w.Write((byte)c.Weather);w.Write((byte)c.Threat);
+            w.Write((byte)c.Region);w.Write((byte)c.Fish);w.Write((byte)c.Days);w.Write(c.Target);w.Write((byte)c.Weather);w.Write((byte)c.Threat);w.Write(c.Strict);
         }
         // Refuses a job in a region without fish. Nobody could finish it, and no desk offers one. It does not ask whether the region is
         // Open, because tests close and open regions while jobs there go on. So an edited save could hold a job in a closed region.
-        static Contract ReadContract(BinaryReader r)
+        // strict: the file says whether only the job's own fish counts. In older files every sale does.
+        static Contract ReadContract(BinaryReader r,bool strict)
         {
-            var c=new Contract((RegionId)r.ReadByte(),(MarketFish)r.ReadByte(),r.ReadByte(),r.ReadInt32(),(TripWeather)r.ReadByte(),(ThreatKind)r.ReadByte());
+            var c=new Contract((RegionId)r.ReadByte(),(MarketFish)r.ReadByte(),r.ReadByte(),r.ReadInt32(),(TripWeather)r.ReadByte(),(ThreatKind)r.ReadByte(),strict && r.ReadBoolean());
             Check(Region.Of(c.Region)?.Fish.Length>0 && Enum.IsDefined(typeof(MarketFish),c.Fish) && c.Fish<=MarketFish.Scallop && // No job asks for the kinds that only a rod takes.
                 c.Days>=Contracts.Shortest && c.Days<=Contracts.Longest &&
                 Enum.IsDefined(typeof(TripWeather),c.Weather) && Enum.IsDefined(typeof(ThreatKind),c.Threat));
@@ -106,16 +109,16 @@ namespace Minnow
             var fish=c.Fish==MarketFish.Mackerel && Region.Of(c.Region).Rod==MarketFish.Pollock?MarketFish.Pollock:
                 c.Fish==MarketFish.KingCrab && c.Region==RegionId.GullInlet?MarketFish.JonahCrab:
                 c.Fish==MarketFish.Halibut && Region.Of(c.Region).Protected==MarketFish.Halibut?MarketFish.Cod:c.Fish;
-            return new Contract(c.Region,fish,c.Days,c.Target,c.Weather,c.Threat);
+            return new Contract(c.Region,fish,c.Days,c.Target,c.Weather,c.Threat,c.Strict);
         }
-        // contracts: the file has them. Older files only have quotas, all for three days in Gull Inlet.
-        static void ReadTrade(BinaryReader r,Company b,Format format,bool contracts)
+        // contracts: the file has them. Older files only have quotas, all for three days in Gull Inlet. strict: as in ReadContract.
+        static void ReadTrade(BinaryReader r,Company b,Format format,bool contracts,bool strict)
         {
             var t=b.Trade=new Commercial(new Guid(r.ReadBytes(16)));
             if(format!=Format.Public)t.CommitId=new Guid(r.ReadBytes(16));
             int n=r.ReadByte();Check(n>=1);
-            for(int i=1;i<n;i++)t.signed.Add(contracts?ReadContract(r):Contract.Classic(r.ReadInt32()));
-            if(contracts && b.Stage!=TripStage.Pier){b.signed=ReadContract(r);Check(b.signed.Target==b.Target);}
+            for(int i=1;i<n;i++)t.signed.Add(contracts?ReadContract(r,strict):Contract.Classic(r.ReadInt32()));
+            if(contracts && b.Stage!=TripStage.Pier){b.signed=ReadContract(r,strict);Check(b.signed.Target==b.Target);}
             n=r.ReadByte();Check(n<=Enum.GetValues(typeof(Installation)).Length); // One order for each Installation.
             for(int i=0;i<n;i++)t.purchases.Add(new Purchase(contracts?r.ReadUInt16():r.ReadByte(),r.ReadByte(),r.ReadInt32(),
                 (Installation)r.ReadByte(),r.ReadInt32()));
@@ -232,8 +235,9 @@ namespace Minnow
                 Check(ValidRod(d.LooseCount,d.LooseCents));
                 bool Permitted(MarketFish kind)=>Commercial.Permits(kind,owned.Contains);
                 Check(d.Cargo.All(x=>Permitted(x.Kind)) && d.Items.All(x=>Permitted(x.Kind)));
-                cash=d.Closing;credit+=d.Credit;
                 var contract=job<t.signed.Count?t.signed[job]:b.Contract; // The one this day belongs to.
+                Check(d.Other==0 || contract.Strict && !d.Late && d.Other>0 && d.Other<=d.Gross);
+                cash=d.Closing;credit+=d.Credit;
                 if(d.Day==contract.Days && !unpaid)
                 {
                     int target=contract.Target;

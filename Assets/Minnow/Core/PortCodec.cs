@@ -20,7 +20,7 @@ namespace Minnow
             using var stream=new MemoryStream();
             using var w=new BinaryWriter(stream,Encoding.UTF8,true);
             bool trade=book.Trade!=null;
-            w.Write(book.Testing?CFYX:trade?CFY9:CFYC);
+            w.Write(book.Testing?CFYZ:trade?CFYD:CFYC);
             w.Write((byte)format);
             w.Write((byte)book.Stage);
             w.Write(book.Generation);w.Write(book.Revision);w.Write(book.Target);
@@ -48,7 +48,7 @@ namespace Minnow
                 w.Write(d.Day);w.Write(d.Seed);w.Write(d.Opening);w.Write(d.Signer);
                 w.Write(d.Ticks);w.Write(d.LooseCount);w.Write(d.LooseCents);w.Write(d.Escaped);w.Write(d.Packed);w.Write(d.Uncollected);w.Write(d.Late);w.Write((byte)d.Disaster);
                 Numbers(d.Crew);Numbers(d.Wages);Numbers(d.Boxes);Numbers(d.Awards);w.Write((byte)d.Hand);
-                if(trade) WriteCargo(w,d,format);
+                if(trade) {w.Write(d.Other);WriteCargo(w,d,format);}
             }
             if(format==Format.Public) w.Write(book.Lines);
             w.Flush();
@@ -63,9 +63,10 @@ namespace Minnow
             using var stream=new MemoryStream(bytes);
             using var r=new BinaryReader(stream);
             int version=r.ReadInt32();
-            bool sized=version==CFYC || version==CFY9 || version==CFYX; // Fish are priced by their size, and receipts say who was hired.
-            bool test=version==CFYT || version==CFYU || version==CFYX;
-            bool trade=version==CFY5 || version==CFY6 || version==CFY9 || test;
+            bool strict=version==CFYD || version==CFYZ; // Contracts say whether only their own fish counts, and receipts what the others brought.
+            bool sized=strict || version==CFYC || version==CFY9 || version==CFYX; // Fish are priced by their size, and receipts say who was hired.
+            bool test=version==CFYT || version==CFYU || version==CFYX || version==CFYZ;
+            bool trade=version==CFY5 || version==CFY6 || version==CFY9 || version==CFYD || test;
             bool training=trade || version==CFYC || version==0x34594643;
             Check((training || version==0x33594643 || version==0x32594643) && r.ReadByte()==(byte)format);
             var b=new Company{Testing=test,Stage=(TripStage)r.ReadByte(),Generation=r.ReadInt32(),Revision=r.ReadInt32(),
@@ -94,7 +95,7 @@ namespace Minnow
                 }
                 b.Members.Add(m);
             }
-            if(trade) ReadTrade(r,b,format,version!=CFY5 && version!=CFYT);
+            if(trade) ReadTrade(r,b,format,version!=CFY5 && version!=CFYT,strict);
             if(test) {b.Start=r.ReadInt32();Check(b.Start>=0 && b.Start<=Payday.TestStartLimit);}
             int days=r.ReadByte();
             Check(days<=b.Contract.Days && (days==0)==(b.Stage==TripStage.Pier) && (int)b.Stage<=(int)TripStage.Failed);
@@ -131,6 +132,7 @@ namespace Minnow
                     int loss=(d.LooseCount+Enumerable.Range(0,d.Boxes.Length).Sum(d.InBox))*CatchHold.Usual-d.Boxes.Sum()-d.LooseCents; // Cents.
                     Check(loss>=0);d.Packed|=loss/50<<18;
                 }
+                if(strict) d.Other=r.ReadInt32();
                 if(trade) ReadCargo(r,d,format,sized);
                 Check(d.Day==order[i] && (trade || d.Opening==b.Cash) && d.Crew.Length>=1 &&
                     d.Crew.Distinct().Count()==d.Crew.Length && d.Crew.All(k=>k>=0 && k<count));
@@ -149,7 +151,7 @@ namespace Minnow
         {
             if(!File.Exists(path)) return new Company();
             var data=File.ReadAllBytes(path);
-            Check(data.Length>32 && data.Length<(BitConverter.ToInt32(data,0) is CFY5 or CFYT or CFY6 or CFYU or CFY9 or CFYX?Largest:8192));
+            Check(data.Length>32 && data.Length<(BitConverter.ToInt32(data,0) is CFY5 or CFYT or CFY6 or CFYU or CFY9 or CFYX or CFYD or CFYZ?Largest:8192));
             int n=data.Length-32;
             using var hash=SHA256.Create();
             Check(hash.ComputeHash(data,0,n).SequenceEqual(data.Skip(n)));

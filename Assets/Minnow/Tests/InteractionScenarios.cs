@@ -119,11 +119,12 @@ namespace Minnow
             Toss(t);
             return t;
         }
-        static void SeedTray(Trip t,int count)
+        // sort: what the fish are, see RodFish.Sort.
+        static void SeedTray(Trip t,int count,int sort=0)
         {
             for(int i=0;i<count;i++)
             {
-                t.w.Fishing.F=LoadFish(2,201+i);
+                t.w.Fishing.F=LoadFish(2,201+i);t.w.Fishing.F.Sort=sort;
                 Check(t.Ask(1,FishAction.Deposit,5),"Preload via hand delivery");
             }
         }

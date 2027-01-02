@@ -223,6 +223,7 @@ namespace Minnow
             {
                 void Row(string text,Color tint,DeckIcon icon=DeckIcon.None){Tile(16,y,310,35,text,tint,icon,17);y+=40;}
                 Row($"Banked ${board.Banked}    Owed ${board.Owed}",paper);
+                if(board.Contract.Strict)Row($"Target: only {MenuWords.Fish(board.Contract.Fish).ToLowerInvariant()} counts",paper);
                 Row($"Stored fish ${Harbor.Secured(h)+board.CargoValue(false)}",honey,DeckIcon.Box);
                 Row($"Loose fish ${Harbor.Price(h.CurrentCents,false)+board.CargoValue(true)}, can be lost"+(latest.Fishing.Pending>0?$" · {latest.Fishing.Pending} pending":""),honey,DeckIcon.Fish);
                 Row($"If you get home late ${Harbor.Secured(h,true)+board.CargoValue(false,true)}",paper);
