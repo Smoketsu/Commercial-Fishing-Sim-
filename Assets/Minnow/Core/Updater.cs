@@ -178,7 +178,8 @@ namespace Minnow
         {
             string note=Path.Combine(work,"rest");
             if(!There(note))return false;
-            foreach(string place in new[]{Path.Combine(work,"old"),Path.Combine(work,"new")})
+            var places=new[]{Path.Combine(work,"old"),Path.Combine(work,"new")};
+            foreach(string place in places)
             {
                 if(!There(place))continue;
                 if(Link(place))throw new IOException(place+" is a link");
@@ -194,20 +195,45 @@ namespace Minnow
                 {
                     string inside=file.Substring(place.Length+1),to=Path.Combine(spare,inside);
                     // The name alone is not enough, because the number of the version could be damaged and name another one.
-                    if(ours.TryGetValue(inside.Replace('\\','/'),out string hash) && !Link(file))
-                    {
-                        Free(file);
-                        using(var from=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete)) // Nobody can write to it between the check and the end.
-                            if(Hash(from)==hash){File.Delete(file);continue;}
-                    }
+                    if(ours.TryGetValue(inside.Replace('\\','/'),out string hash) && !Link(file) && Drop(file,hash))continue;
+                    Way(file);
                     Directory.CreateDirectory(Path.GetDirectoryName(to));
                     if(Directory.Exists(file))Directory.Move(file,to);else File.Move(file,to); // A link to a folder moves as it is.
                 }
                 Clear(place,false);
             }
+            foreach(string place in places)                 // Something can come into the first one while the second one is checked.
+                if(There(place) && Directory.EnumerateFileSystemEntries(place).Any())throw new IOException("Something new is in "+place);
             Free(note);File.Delete(note);
             return true;
         }
+        // Throws when a folder on the way from the game's folder to a file is a link by now.
+        void Way(string file)
+        {
+            for(string up=Path.GetDirectoryName(file);up.Length>folder.Length;up=Path.GetDirectoryName(up))if(Link(up))throw new IOException(up+" is a link");
+        }
+        // Deletes a file if its contents have this fingerprint, and tells whether they had. While it is open here, Windows lets nobody change, move or replace it,
+        // or move a folder it is in. So what goes is what was checked.
+        bool Drop(string file,string hash)
+        {
+            bool windows=Path.DirectorySeparatorChar=='\\'; // Only the tests run elsewhere.
+            using(var held=windows?CreateFileW(file,0x80010000,1,IntPtr.Zero,3,0,IntPtr.Zero):null) // To read and delete, others may only read, an existing file.
+            {
+                if(windows && held.IsInvalid)throw new IOException("Windows does not open "+file+": "+Marshal.GetLastWin32Error());
+                using(var from=windows?new FileStream(held,FileAccess.Read):File.OpenRead(file))
+                {
+                    Way(file);
+                    if(Hash(from)!=hash)return false;
+                    Free(file);
+                    byte gone=1;
+                    if(!windows)File.Delete(file);
+                    else if(!SetFileInformationByHandle(held,4,ref gone,1))throw new IOException("Windows does not delete "+file+": "+Marshal.GetLastWin32Error()); // 4: whether it goes when it is closed.
+                }
+            }
+            return true;
+        }
+        [DllImport("kernel32",CharSet=CharSet.Unicode,SetLastError=true)] static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string path,uint access,uint share,IntPtr security,uint how,uint flags,IntPtr template);
+        [DllImport("kernel32",SetLastError=true)] static extern bool SetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file,int kind,ref byte value,int size);
         // The same as Remove for a folder in the work folder. If Windows keeps the folder itself although it is empty, that does no harm.
         static void Clear(string path,bool files=true)
         {
