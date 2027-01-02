@@ -18,6 +18,7 @@ Unity's HDRP smears a moving picture by default, and the game never turned that 
 | Glow around bright lights, and sharpened edges when the picture is enlarged | off | on | on |
 | Extra sea triangles near the eye | off | on | on |
 | Full trees and small quay details at Gull Inlet | off | on | on |
+| [Ray-traced reflections](Ray-Tracing.md), off until the player turns them on. Needs a card with ray tracing | no | no | a switch |
 | [Textured land](Land-Materials.md) at Gull Inlet instead of plain paint | off | on | on |
 | Pictures on models, share of their width and height. Signs, papers and menus stay sharp | 50% | 100% | 100% |
 
@@ -57,7 +58,7 @@ About 2.5 ms of "Deferred Lighting" is the same on both levels and belongs to no
 | `Scale`, `ShadowPixels`, `ShadowLayers`, `ShadowReach`, `Extras`, `FineWater`, `FineShore`, `Polish`, `Halved` | `Core/GraphicsChoice.cs` | The rows of the table above |
 | `Of(level)` | `Core/GraphicsChoice.cs` | The values of a level. Change them here |
 | `Suggest(card, memory)` | `Core/GraphicsChoice.cs` | The first level, from the card's name and its memory in MB |
-| `UseGraphics(level, smear)` | `Runtime/SeaTrial.Graphics.cs` | Applies a level, and the blur if `smear` is true |
+| `UseGraphics(level, smear, trace)` | `Runtime/SeaTrial.Graphics.cs` | Applies a level, the blur if `smear` is true, and ray-traced reflections if `trace` is true |
 | `pictureScale` | `Runtime/SeaTrial.Graphics.cs` | Percent of the screen's size drawn now. HDRP reads it every frame |
 | `FirstLevel()`, `FirstPictures()` | `Runtime/SeaTrial.Graphics.cs` | The level a game starts with, and the size of its pictures, set before Unity's splash screen |
 | `SizePictures(halved)` | `Runtime/SeaTrial.Graphics.cs` | Halves the pictures on models that many times. 0 is full size |

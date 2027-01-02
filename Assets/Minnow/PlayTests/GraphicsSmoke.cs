@@ -146,6 +146,57 @@ namespace Minnow
             finally{QualitySettings.vSyncCount=sync;trial.enabled=true;trial.net.Shutdown();}
         }
 
+        // Mirrors in the sea with and without ray tracing, for the eye, and what the rays cost. Guide: Docs/Ray-Tracing.md.
+        [UnityTest,Timeout(180000)]
+        public IEnumerator RaysMirrorWhatTheCameraMisses()
+        {
+            if(!SeaTrial.CanTrace && !SystemInfo.supportsRayTracing)Assert.Ignore("This test requires a graphics card with ray tracing, and Direct3D 12.");
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            Assert.That(SeaTrial.CanTrace,Is.True,"Generate Sea Trial again");
+            var trial=SeaTrial.Active;
+            yield return null;
+            string folder=Path.Combine(Application.temporaryCachePath,"Graphics"); // Same place as the other tests' pictures.
+            Directory.CreateDirectory(folder);
+            int sync=QualitySettings.vSyncCount;                 // Put back at the end. Waiting for the screen would hide the cost.
+            try
+            {
+                QualitySettings.vSyncCount=0;
+                trial.HostTrial();
+                yield return new WaitForSecondsRealtime(4);
+                trial.UseGraphics(GraphicsLevel.High,false);
+                yield return new WaitForSecondsRealtime(2);
+                trial.enabled=false;                             // Nobody else moves the camera, and no text covers the picture.
+                var hull=trial.view.hull;
+                // Where the camera stands and what it looks at, world metres.
+                var views=new (string name,Vector3 from,Vector3 to)[]{
+                    ("beside the hull",hull.TransformPoint(new Vector3(9,2.2f,0)),hull.TransformPoint(new Vector3(3,-1.5f,0))), // The cabin is above the picture.
+                    ("quay",new Vector3(12,3,-80),new Vector3(-12,-3,-94)),
+                    ("open water",new Vector3(-66,2.4f,60),new Vector3(-110,0,90))};
+                foreach(var (place,from,to) in views)
+                {
+                    trial.eyes.transform.SetPositionAndRotation(from,Quaternion.LookRotation(to-from));
+                    var cost=new float[2];                       // Milliseconds a frame without rays, and with them.
+                    for(int on=0;on<2;on++)
+                    {
+                        trial.UseGraphics(GraphicsLevel.High,false,on==1);
+                        for(int i=0;i<60;i++)yield return null;
+                        var clock=System.Diagnostics.Stopwatch.StartNew();
+                        for(int i=0;i<120;i++)yield return null;
+                        cost[on]=(float)clock.Elapsed.TotalMilliseconds/120;
+                        yield return new WaitForEndOfFrame();
+                        var shot=ScreenCapture.CaptureScreenshotAsTexture();
+                        File.WriteAllBytes(Path.Combine(folder,$"Rays {place} {on}.png"),shot.EncodeToPNG());
+                        Object.Destroy(shot);
+                    }
+                    Debug.Log($"Rays {place}: {cost[0]:F2} ms a frame without, {cost[1]:F2} with them. {folder}");
+                }
+                Assert.That(GameObject.Find("Ray-traced mirrors"),Is.Not.Null,"High draws them when asked");
+                trial.UseGraphics(GraphicsLevel.Medium,false,true);
+                Assert.That(GameObject.Find("Ray-traced mirrors"),Is.Null,"Medium never does");
+            }
+            finally{QualitySettings.vSyncCount=sync;trial.enabled=true;trial.net.Shutdown();}
+        }
+
         // Gull Inlet's land in its textures and in its old plain paint, for the eye, and what the textures cost. Guide: Docs/Land-Materials.md.
         [UnityTest,Timeout(180000)]
         public IEnumerator GullInletLandHasTextures()

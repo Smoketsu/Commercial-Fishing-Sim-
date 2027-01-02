@@ -6,7 +6,7 @@ namespace Minnow
     // Graphics level and motion blur. Every value is this player's own, and nothing here changes the waves or the rules.
     public sealed partial class SeaTrial
     {
-        const string GraphicsPref="minnow.graphics",BlurPref="minnow.blur"; // Where the choices are kept. Written only when the player picks.
+        const string GraphicsPref="minnow.graphics",BlurPref="minnow.blur",RaysPref="minnow.rays"; // Where the choices are kept. Written only when the player picks.
         static readonly string[] levelNames={"Low","Medium","High"};        // In the order of GraphicsLevel.
         // Parts of the picture that Low and Medium leave out.
         static readonly FrameSettingsField[] extras={FrameSettingsField.SSAO,FrameSettingsField.ContactShadows,
@@ -17,6 +17,13 @@ namespace Minnow
         Volume shadowRules;              // How many layers the sun's shadow has, and how far it reaches.
         Volume haze;                     // Lights the fog near the eye, on High only. Off behind the menu, whose picture was matched without it.
         const float HazeReach=100;       // Metres from the eye to where the light in the fog ends. Farther off the fog keeps one even color. A longer reach makes the beams coarser.
+
+        Volume tracer;                   // Turns mirrors in the sea and on wet decks into ray-traced ones. Null until they are first wanted.
+        bool rays;                       // The player wants them. They show on High only.
+        const float RayReach=600;        // Metres a ray flies before it shows the sky instead. Enough for the far side of every harbor.
+        /// <summary>This computer's card can trace rays, and Sea Trial was generated with ray tracing allowed.</summary>
+        public static bool CanTrace=>SystemInfo.supportsRayTracing &&
+            GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset hd && hd.currentPlatformRenderPipelineSettings.supportRayTracing;
 
         // The level the player picked, or the one that suits this computer.
         static GraphicsLevel FirstLevel()
@@ -49,13 +56,17 @@ namespace Minnow
             Debug.Log($"Graphics {level} on {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsMemorySize} MB");
             QualitySettings.maxQueuedFrames=1;                              // Finished frames that may wait for the card. Each one shows the mouse later.
             DynamicResolutionHandler.SetDynamicResScaler(()=>pictureScale,DynamicResScalePolicyType.ReturnsPercentage);
-            UseGraphics(level,PlayerPrefs.GetInt(BlurPref,0)!=0);
+            UseGraphics(level,PlayerPrefs.GetInt(BlurPref,0)!=0,PlayerPrefs.GetInt(RaysPref,0)!=0);
         }
         /// <summary>Draws at this level from the next frame on. Does not save it.</summary>
-        public void UseGraphics(GraphicsLevel level,bool smear)
+        /// <param name="level">Low, Medium or High.</param>
+        /// <param name="smear">Motion blur.</param>
+        /// <param name="trace">Ray-traced mirrors. Only High draws them, and only on a card that can.</param>
+        public void UseGraphics(GraphicsLevel level,bool smear,bool trace=false)
         {
-            graphics=level;blur=smear;
+            graphics=level;blur=smear;rays=trace;
             var choice=GraphicsChoice.Of(level);
+            Trace(trace && choice.Extras && CanTrace);
             pictureScale=choice.Scale;SizePictures(choice.Halved);
             if(eyes.TryGetComponent(out HDAdditionalCameraData view))
             {
@@ -109,15 +120,41 @@ namespace Minnow
                 shadows.cascadeShadowSplit2.Override(far ? .2f:.3f);
             }
         }
+        // Switches ray-traced mirrors on or off. HDRP then first follows each mirrored ray through the picture, as without them, and traces it through
+        // the real scene only where it leaves the picture. So things the camera does not see are mirrored too. Guide: Docs/Ray-Tracing.md.
+        void Trace(bool on)
+        {
+            if(eyes.TryGetComponent(out HDAdditionalCameraData view))
+            {
+                view.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.RayTracing]=true;
+                view.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.RayTracing,on);
+            }
+            if(on && !tracer)
+            {
+                tracer=new GameObject("Ray-traced mirrors").AddComponent<Volume>();
+                tracer.transform.SetParent(transform,false);
+                tracer.isGlobal=true;tracer.priority=320;                   // Above the sea's own, whose mirrors see only the picture.
+                var mirror=tracer.profile.Add<ScreenSpaceReflection>(true); // true: every number below counts. Some can't be marked one by one.
+                mirror.tracing.value=RayCastingMode.Mixed;
+                mirror.mode.value=RayTracingMode.Performance;
+                mirror.quality.levelAndOverride=(0,true);                   // true: these numbers, not the ones of the project's quality tier.
+                mirror.minSmoothness=.78f;mirror.smoothnessFadeStart=.88f;  // As in TrialBuilder: no mirror below the first, a full one above the second.
+                mirror.rayLength=RayReach;
+                mirror.rayMaxIterationsRT=64;                               // Most steps through the picture before the ray is traced.
+                mirror.fullResolution=false;                                // A quarter of the rays.
+            }
+            if(tracer)tracer.gameObject.SetActive(on);
+        }
         // Part of the settings, in the main menu and in the F1 menu.
         void GraphicsOptions()
         {
             MenuLook.Title("Graphics");
             int level=MenuLook.Row((int)graphics,levelNames);              // The one clicked, or the one in use.
             bool smear=MenuLook.Switch(blur,"Motion blur");
-            if(level==(int)graphics && smear==blur)return;
-            UseGraphics((GraphicsLevel)level,smear);
-            PlayerPrefs.SetInt(GraphicsPref,level);PlayerPrefs.SetInt(BlurPref,smear ? 1:0);
+            bool trace=graphics==GraphicsLevel.High && CanTrace ? MenuLook.Switch(rays,"Ray-traced reflections"):rays; // Not offered where it can't show.
+            if(level==(int)graphics && smear==blur && trace==rays)return;
+            UseGraphics((GraphicsLevel)level,smear,trace);
+            PlayerPrefs.SetInt(GraphicsPref,level);PlayerPrefs.SetInt(BlurPref,smear ? 1:0);PlayerPrefs.SetInt(RaysPref,trace ? 1:0);
         }
     }
 }

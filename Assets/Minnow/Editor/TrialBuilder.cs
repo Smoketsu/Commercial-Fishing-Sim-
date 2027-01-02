@@ -145,7 +145,8 @@ namespace Minnow.Editor
             var size=settings.dynamicResolutionSettings;   // Lets a player draw the 3D picture smaller than the screen, see SeaTrial.Graphics.
             bool mirrors=settings.supportSSR && settings.supportSSRTransparent && settings.supportTransparentDepthPrepass; // Boats, cliffs and piers mirrored in the sea.
             if (mirrors && settings.supportWater && settings.supportWaterDecals && settings.supportWaterExclusion &&
-                size.enabled && !size.forceResolution && size.minPercentage<=50 && size.maxPercentage>=100) return;
+                size.enabled && !size.forceResolution && size.minPercentage<=50 && size.maxPercentage>=100 &&
+                settings.supportRayTracing && settings.supportedRayTracingMode==RenderPipelineSettings.SupportedRayTracingMode.Performance) return;
             size.enabled=true;size.forceResolution=false;
             size.dynResType=DynamicResolutionType.Software;                 // Works on every graphics card.
             size.upsampleFilter=DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres; // FSR 1. Keeps edges sharp without needing earlier frames.
@@ -155,6 +156,8 @@ namespace Minnow.Editor
             settings.supportWaterDecals=true;
             settings.supportWater=true;
             settings.supportSSR=settings.supportSSRTransparent=settings.supportTransparentDepthPrepass=true; // Only High draws them, see SeaTrial.Graphics.
+            settings.supportRayTracing=true; // Only lets a player turn it on, see SeaTrial.Graphics. Cards without it ignore this.
+            settings.supportedRayTracingMode=RenderPipelineSettings.SupportedRayTracingMode.Performance; // The quick way, the only one the game uses.
             hd.currentPlatformRenderPipelineSettings=settings;
             EditorUtility.SetDirty(hd);
         }
