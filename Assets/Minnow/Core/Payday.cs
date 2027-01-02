@@ -7,7 +7,7 @@ using V=System.Numerics.Vector3;
 namespace Minnow
 {
     public enum TripStage : byte { Pier, Sailing, Replay, Settlement, Paid, Cleared, Failed }
-    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry, Tie, CastOff, Train, Spec, Buy, Install, Rail }
+    public enum PortAction : byte { Captain, Mate, Depart, Bell, Payroll, Retry, Tie, CastOff, Train, Spec, Buy, Install, Rail, Reroll }
 
     public static class Harbor
     {
@@ -113,6 +113,8 @@ namespace Minnow
             int day=Trade.Archived+Days.Count; // Purchases with this number were made since the contract was cleared.
             return Contracts.Desk(Trade.Id,Period+1,Seats,Last.Closing,x=>Trade.Orders.Any(p=>p.Item==x && p.AfterDay<day),Trade.Orders.Where(p=>p.AfterDay>=day));
         }
+        public int RerollCost=>Continue?Trade.RerollPrice(Trade.Archived+Days.Count):0; // Dollars for three new offers now. 0 while there are none to replace.
+        public bool CanReroll=>Continue && Cash>=RerollCost && Trade.Orders.Count(p=>p.Reroll)<Commercial.MostRerolls;
         // The company already owns gear that can reach this offer's quota. Until then it cannot sign it.
         public bool Equipped(Contract offer)=>Contracts.PlanFor(offer,Period+1,Cash,Trade.Owns)?.Ready(Trade.Owns)==true;
         public bool AtCounter=>Continue || Trade!=null && Stage==TripStage.Paid;

@@ -209,6 +209,9 @@ namespace Minnow
                 small++;
             }
             NextBoat(b);
+            // Between the large card and the strip of the test tools, for the captain only. The price is the company's money, and rises with every press.
+            if(captain && Apart(PaperLook.Button(new Rect(left+38,pageHigh-52,340,38),$"NEW OFFERS, {Money(b.RerollCost)}",26,on:b.CanReroll)))
+            {Request(PortAction.Reroll,a:b.RerollCost);offer=0;return;}
             var pick=desk[offer];var plan=plans[offer];
             if(next!=offer){if(Apart(true))offer=next;return;} // The button below was still for the job before, and a double click picks one card only.
             if(!b.Equipped(pick))
