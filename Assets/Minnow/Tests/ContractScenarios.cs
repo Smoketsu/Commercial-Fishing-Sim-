@@ -52,7 +52,7 @@ namespace Minnow
                             Check(CatchPlan.All.Any(p=>p.Fish==o.Fish && o.Target<=Contracts.Most(place,p,o.Days) && (p.Ready(owns) ||
                                 p.Buy is Installation x && Commercial.Allowed(x,period-1,owns) && Commercial.Cost(x)<=cash &&
                                 p.Ready(y=>y==x || owns(y)))),"can be finished");
-                            Check(o.Target<=Contracts.Quota(period)*13/10*o.Days/3,"never above the curve");
+                            Check(o.Target<=Contracts.Quota(period)*13/10*(CommercialHold.Live(o.Fish)?3:1)*o.Days/3,"never above the curve, or three times the curve for crab");
                             // Crew size changes the money only, so the desk keeps its offers when somebody joins.
                             Check(o.Region==small[i].Region && o.Fish==small[i].Fish && o.Days==small[i].Days && o.Weather==small[i].Weather &&
                                 o.Threat==small[i].Threat && o.Target>=small[i].Target,"crew size");
@@ -65,6 +65,17 @@ namespace Minnow
             MarketFish[] Asked(params Installation[] fleet)=>Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),5,4,6000,fleet.Contains))
                 .Select(o=>o.Fish).Distinct().ToArray();
             Check(Contracts.Offers(Firm(1),5,4,0,x=>x==Installation.Northbound).All(o=>CommercialHold.Live(o.Fish)),"only crab for a crab boat");
+            // Crab jobs of a company with only the Northbound. period and seats: as in Offers. inlet and shelf: dollars a day each job asks there.
+            void Crab(int period,int seats,int inlet,int shelf)
+            {
+                var jobs=Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),period,seats,0,x=>x==Installation.Northbound)).ToArray();
+                Check(jobs.Any(o=>o.Region==RegionId.GullInlet) && jobs.Any(o=>o.Region==RegionId.WhiteShelf) &&
+                    jobs.All(o=>o.Target/o.Days/10==(o.Region==RegionId.GullInlet?inlet:shelf)/10),"crab jobs ask "+string.Join(" ",jobs.Select(o=>o.Target/o.Days).Distinct()));
+            }
+            Crab(5,2,3080,3080);Crab(5,4,4400,4200);Crab(5,6,5250,4200); // Three times the curve, or Most.
+            Crab(60,2,5250,4200);                                         // Most in both.
+            // A crab contract signed while a day was $1,000 keeps its quota, and the Northbound can still fish it.
+            Check(Contracts.PlanFor(new Contract(RegionId.GullInlet,MarketFish.JonahCrab,3,2620,TripWeather.Fair,ThreatKind.None),5,0,x=>x==Installation.Northbound)!=null,"an old crab contract");
             Check(Asked(Installation.Heron,Installation.Northbound) is var both && both.Contains(MarketFish.JonahCrab) && both.Contains(MarketFish.Herring),
                 "work for both big boats");
             Check(Asked().Contains(MarketFish.JonahCrab) && !Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),4,4,6000,x=>false))

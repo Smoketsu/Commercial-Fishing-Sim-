@@ -48,7 +48,7 @@ namespace Minnow
             float y=a.y;                        // Top of the next line.
             void Sum(string name,string value,Color c,int size=28){Entry(new Rect(a.x,y,a.width,42),name,value,c,size);y+=44;}
             Sum(d.Deposited+" landed",Cents(d.FreshCents),PaperLook.Ink);
-            if(stale>0)Sum("Not iced in time",Cents(-stale),PaperLook.Crimson);
+            if(stale>0)Sum(d.Cargo.Any(x=>CommercialHold.Live(x.Kind))?"Lost freshness":"Not iced in time",Cents(-stale),PaperLook.Crimson);
             if(lost>0)Sum(d.Disaster!=Loss.None?"Lost at sea":"Late",Money(-lost),PaperLook.Crimson);
             PaperLook.Fill(new Rect(a.x,y+4,a.width,3),PaperLook.Ink);y+=12;
             Sum("Sold",Money(d.Gross),PaperLook.Green,44);
@@ -76,7 +76,7 @@ namespace Minnow
             }
             foreach(var bin in d.Cargo)
             {
-                string where=bin.Loose?"Loose":CommercialHold.Live(bin.Kind)?$"Well {bin.Slot-CommercialHold.LiveSlot+1}":$"Lot {bin.Slot+1}";
+                string where=bin.Loose?"Loose":CommercialHold.Live(bin.Kind)?"Well "+CrabGuide.Spot(bin.Slot-CommercialHold.LiveSlot):$"Lot {bin.Slot+1}";
                 Row($"{where}, {bin.Count} {MenuWords.Fish(bin.Kind).ToLowerInvariant()}",Money(wreck || bin.Loose && d.Late?0:Harbor.Price(bin.Cents,d.Late)));
             }
             if(d.Escaped>0)Row("Got away",d.Escaped.ToString());

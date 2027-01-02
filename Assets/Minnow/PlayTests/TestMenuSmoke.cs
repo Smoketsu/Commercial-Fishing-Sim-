@@ -740,9 +740,9 @@ namespace Minnow
                 Assert.That(trial.vessel.body.position.y,Is.EqualTo(NorthboundHull.Float).Within(.4f),"floats at her own height");
 
                 // One latched basket, because working a real pot takes minutes.
-                watch.Crab.Live[0]=new Basket{Place=BasketPlace.Well,Where=2,Count=20,Id=1,Latched=true,Clock=true,Air=watch.Fishing.Hold.Clock};
+                watch.Crab.Live[0]=new Basket{Place=BasketPlace.Well,Where=2,Count=80,Id=1,Latched=true,Clock=true,Air=watch.Fishing.Hold.Clock};
                 yield return new WaitForSecondsRealtime(.3f);
-                Assert.That(company.HoldCount,Is.EqualTo(20),"the basket is in the company's books");
+                Assert.That(company.HoldCount,Is.EqualTo(80),"the basket is in the company's books");
                 Place(Harbor.Berth);
                 yield return new WaitForSecondsRealtime(4);
                 trial.PortRequest(1,Order(PortAction.Tie));
@@ -751,7 +751,7 @@ namespace Minnow
                 trial.PortRequest(1,Order(PortAction.Bell));
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
-                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(250)); // Twenty crab at $12.50.
+                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(2000)); // Eighty crab at $25.
 
                 // A game without her model refuses the company, as host and as guest.
                 byte[] report=PortCodec.Report(company.Book); // What the host would send a guest.

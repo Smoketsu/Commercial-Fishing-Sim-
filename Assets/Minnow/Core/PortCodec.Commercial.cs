@@ -16,7 +16,7 @@ namespace Minnow
         const int CFYX=0x58594643; // and a test company. An older build must not open them, because it would read a size as a gutted fish.
         const int CFYD=0x44594643; // These two add whether only the contract's own fish counts toward its quota, and what the others brought each day: a company with commercial books,
         const int CFYZ=0x5A594643; // and a test company. An older build must not open them, because it would count every sale.
-        const int Largest=33554432; // Most bytes in a save. The Blue Heron full every day for 255 contracts comes to about 15 million.
+        const int Largest=50331648; // Most bytes in a save, 48 MiB. Sixteen full crab baskets, 1,280 crab of 31 bytes each, on all 1,004 days of 251 contracts come to about 40 million.
         const int CFYT=0x54594643; // A test company. Ordinary companies never carry it, so neither kind opens as the other.
 
         // The id of the books an ordinary company opens. Worked out from what never changes after contract one, so the
@@ -127,7 +127,7 @@ namespace Minnow
                 b.CounterReady=r.ReadBoolean();b.SimulatedFits=r.ReadBoolean();b.Rail=(RailKit)r.ReadByte();Check(b.Rail<=RailKit.Gill); // Drum: the Blue Heron, for a company with both big boats.
                 b.LoadGrams=r.ReadInt32();b.LoadCount=r.ReadInt32();b.CargoRevision=r.ReadInt32();
                 b.Freight=ReadBatches(r);
-                Check(b.LoadGrams>=0 && b.LoadGrams<=256000000 && b.LoadCount>=0 && b.LoadCount<=512 &&
+                Check(b.LoadGrams>=0 && b.LoadGrams<=256000000 && b.LoadCount>=0 && b.LoadCount<=CommercialHold.Most &&
                     b.CargoRevision>=0 && b.Freight.Count(x=>!CommercialHold.Live(x.Kind))<=t.Capacity && b.Freight.Sum(x=>x.Count)<=b.LoadCount &&
                     b.Freight.Sum(x=>x.Grams)<=b.LoadGrams &&
                     (b.Stage==TripStage.Sailing || b.LoadGrams==0 && b.LoadCount==0 && b.CargoRevision==0));
@@ -145,7 +145,7 @@ namespace Minnow
         static CargoBatch[] ReadBatches(BinaryReader r)
         {
             int n=r.ReadByte();Check(n<=CommercialHold.Racks);
-            int well=CommercialHold.LiveSlot; // Lowest live well the next crab basket may stand in.
+            int well=CommercialHold.LiveSlot; // Lowest place in the live wells that the next crab basket may stand in.
             var bins=new CargoBatch[n];int slot=0;
             for(int i=0;i<n;i++)
             {
@@ -157,9 +157,10 @@ namespace Minnow
                 Check(x.Count>=1 && x.Count<=(crab?CommercialHold.LiveCount:4) && x.Grams>0 && x.Grams<=500000*x.Count);
                 int unit=CommercialHold.Price(x.Kind); // Cents for one of the usual size. Refuses an unknown kind.
                 bool sized=CommercialHold.Sized(x.Kind);
-                int least=sized?FishMark.Worth(unit,0):unit; // Cents for the smallest and, on the next line, the largest one.
+                int least=sized?FishMark.Worth(unit,0):crab?CommercialHold.OldCrab:unit; // Cents for the smallest and, on the next line, the largest one.
                 int most=sized?FishMark.Worth(x.Kind==MarketFish.Cod?CommercialHold.CutCod:unit,FishMark.Steps):unit;
-                Check(x.Fresh>=least*x.Count && x.Fresh<=most*x.Count && x.Fresh%50==0 && x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh);
+                Check(x.Fresh>=least*x.Count && x.Fresh<=most*x.Count && x.Fresh%50==0 && x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh &&
+                    (!crab || x.Fresh==least*x.Count || x.Fresh==most*x.Count)); // A basket has one price, the old one or the new one.
             }
             return bins;
         }
@@ -178,7 +179,7 @@ namespace Minnow
         static void ReadCargo(BinaryReader r,Receipt d,Format format,bool sized)
         {
             if(format==Format.Public){d.Cargo=ReadBatches(r);return;}
-            int n=r.ReadUInt16();Check(n<=512);
+            int n=r.ReadUInt16();Check(n<=CommercialHold.Most);
             if(n==0)return;
             d.Items=new CargoItem[n];
             for(int i=0;i<n;i++)

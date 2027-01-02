@@ -65,7 +65,7 @@ namespace Minnow
             {
                 int slot=first+boxes.Count;
                 boxes.Add(Enumerable.Range(0,Math.Min(most,left)).Select(n=>new CargoItem(1000+slot,n,1000+slot,n,c.Fish,clock,600,
-                    crab?Custody.Well:Custody.Box,slot,crab?-1:clock,supported:c.Fish==MarketFish.Halibut)).ToArray()); // 600: grams each. Halibut are landed in the cradle.
+                    crab?Custody.Well:Custody.Box,slot,crab?-1:clock,crab,supported:c.Fish==MarketFish.Halibut)).ToArray()); // 600: grams each. Halibut are landed in the cradle.
             }
             return boxes;
         }

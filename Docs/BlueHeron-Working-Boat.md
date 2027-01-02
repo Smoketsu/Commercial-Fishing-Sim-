@@ -285,7 +285,7 @@ The working deck, in [HeronShip.cs](../Assets/Minnow/Core/HeronShip.cs):
 | --- | --- | --- |
 | `MaxBoxes`, `PerBox` | 96, 4 | Crates that her racks hold (`CommercialHold.Racks`), fish per crate |
 | `CommercialHold.Racks` | 96 | In Core/CommercialHold.cs: twelve racks of eight. The company's books and the save use the same number. The save looks as before, but an older build refuses one with more than 12 crates in a trip |
-| `PortCodec.Largest` | 32 MB | In Core/PortCodec.Commercial.cs: most bytes in a save. A full hold every day for 255 contracts comes to about 15 MB |
+| `PortCodec.Largest` | 48 MB | In Core/PortCodec.Commercial.cs: most bytes in a save. Her full hold every day for 255 contracts comes to about 15 MB, and sixteen full crab baskets on the Northbound to about 40 MB |
 | `Whole` | | The ring holds everything that is left of its school. The hired deckhand waits for it. Host only |
 | `NetHaul.MackerelGrams`, `HerringGrams`, `PollockGrams` | 380, 135, 1,100 | Typical weight of one fish in grams, on both boats. `NetHaul.Weigh` varies it by up to 30 percent |
 | `RingRadius`, `RingDepth` | 6, 4 | Size of the net ring, metres. Each [mended](Net-Mending.md) tear lets it reach 4 m deeper (`deeper`). A school whose middle is in the ring comes up whole as soon as one of its fish is within reach |
