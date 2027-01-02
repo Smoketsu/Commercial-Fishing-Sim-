@@ -74,7 +74,7 @@ namespace Minnow.Heron
             var t=w.Trawl;
             clock+=dt;
             if(nets.Anew){fish.Clear();Spray.Clear();packed.Clear();Array.Clear(slots,0,slots.Length);} // Another trip: nothing of the last one is on deck.
-            bool full=nets.Bag && Soft(nets.Kind); // There is a bag with fish in it.
+            bool full=(nets.Bag || nets.Afloat) && Soft(nets.Kind); // There is a bag with fish in it.
             Match(t,nets);
             int want=full?t.Bag*(1+nets.Mates):0;
             while(packed.Count>want)packed.RemoveAt(0);
@@ -111,8 +111,8 @@ namespace Minnow.Heron
             {
                 if(!Soft(f.Kind))continue;
                 var one=old[f.Slot];
-                // Not the body of a fish that had this slot before the next bag: one on its way down the hatch, one farther off or of another size, or one that was out for longer.
-                if(one!=null && (f.Fall>0 || !one.Down) && one.Mark.Scale==f.Mark.Scale && F.DistanceSquared(one.Goal,f.At)<1 && f.Out>one.Out-8){Take(one,f);old[f.Slot]=null;}
+                // Not the body of a fish that had this slot before the next bag: one on its way down the hatch, one farther off or of another kind or size, or one that was out for longer.
+                if(one!=null && (f.Fall>0 || !one.Down) && one.Kind==f.Kind && one.Mark.Scale==f.Mark.Scale && F.DistanceSquared(one.Goal,f.At)<1 && f.Out>one.Out-8){Take(one,f);old[f.Slot]=null;}
                 else if(f.Fall==0)homeless.Add(f); // Its body may be down there before the host has counted it.
             }
             foreach(var f in homeless)

@@ -12,12 +12,14 @@ namespace Minnow.Heron
         readonly Transform[] bones=new Transform[HeronCrane.Bones]; // By HeronCrane.Bone, in model metres. Empty without a model that the game may read, and then the crane stands still.
         readonly Transform hold;                 // Their parent.
         readonly Transform[] beams=new Transform[2]; // The thick and the thin half of the beam that slides out of the outer boom.
+        readonly Transform[] collars=new Transform[2]; // The steel collar that each of those halves slides out of.
+        readonly Transform[] rams=new Transform[2]; // The cylinder on top that pushes the beam out, and the bright rod that comes out of it.
         readonly List<Object> made=new List<Object>(); // Meshes to destroy with the view.
 
         public bool Moves {get;}                 // It has its bones, and the cable to the mast is not in the mast's model any more.
 
-        // deck: the boat model, with the detailed models that HeronFit put there. paint: colour of the beam.
-        public CraneView(HeronCrane crane,Transform deck,Material paint)
+        // deck: the boat model, with the detailed models that HeronFit put there. paint: colour of the beam. steel: bare metal, for the rod that pushes it.
+        public CraneView(HeronCrane crane,Transform deck,Material paint,Material steel)
         {
             this.crane=crane;hold=NetRigView.Group(deck,"Moving crane",Vector3.zero);
             var model=deck.Find("HeronGantry");  // Null in an older scene, or on the plain boat.
@@ -37,7 +39,12 @@ namespace Minnow.Heron
                 levels.SetLODs(lods);
             }
             foreach(var old in skins.Keys)old.enabled=false;
-            for(int i=0;i<2;i++)beams[i]=NetRigView.Part(hold,PrimitiveType.Cube,paint,Vector3.zero,Vector3.one);
+            for(int i=0;i<2;i++)
+            {
+                beams[i]=NetRigView.Part(hold,PrimitiveType.Cube,paint,Vector3.zero,Vector3.one);
+                collars[i]=NetRigView.Part(hold,PrimitiveType.Cube,paint,Vector3.zero,new Vector3(.39f-.05f*i,.27f-.05f*i,.1f));
+                rams[i]=NetRigView.Part(hold,PrimitiveType.Cylinder,i==0?paint:steel,Vector3.zero,Vector3.one);
+            }
             Cut(deck.Find("HeronMast"));
             Moves=true;Show();
         }
@@ -83,12 +90,18 @@ namespace Minnow.Heron
             if(!Moves)return;
             for(int i=0;i<bones.Length;i++){var (turn,shift)=crane.Pose((Bone)i);bones[i].localPosition=shift.U();bones[i].localRotation=turn.U();}
             var along=crane.Along.U();
+            bool seen=crane.Out>.02f;            // Something of the beam sticks out.
+            var turned=Quaternion.LookRotation(along,Vector3.up); // The way all its pieces face.
             for(int i=0;i<2;i++)
             {
                 float half=crane.Out/2,size=half+.25f; // How far each half is out, and its length. The rest of it is inside the one before.
-                beams[i].gameObject.SetActive(crane.Out>.02f);
-                beams[i].localPosition=crane.Tip.U()-along*(half*(1-i)+size/2-.04f);beams[i].localRotation=Quaternion.LookRotation(along,Vector3.up);
+                beams[i].gameObject.SetActive(seen);collars[i].gameObject.SetActive(seen);rams[i].gameObject.SetActive(seen);
+                beams[i].localPosition=crane.Tip.U()-along*(half*(1-i)+size/2-.04f);beams[i].localRotation=turned;
                 beams[i].localScale=new Vector3(.33f-.06f*i,.21f-.06f*i,size);
+                collars[i].localPosition=crane.Tip.U()-along*(crane.Out-half*i+.02f);collars[i].localRotation=turned;
+                // The cylinder lies on the thick half and the rod on the thin one. Unity's cylinder is two metres long and one thick.
+                rams[i].localPosition=crane.Tip.U()-along*(half*(1.5f-i)+.02f)+turned*Vector3.up*.155f;rams[i].localRotation=turned*Quaternion.Euler(90,0,0);
+                rams[i].localScale=new Vector3(.085f-.035f*i,half/2+.03f,.085f-.035f*i);
             }
         }
         public void Dispose(){foreach(var one in made)Object.Destroy(one);} // The boat model destroys the rest.

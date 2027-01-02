@@ -41,7 +41,7 @@ Every caught fish has its own size, from half to one and a half times the usual 
 | **Trophy**, from 1.4 times up | $70 | $105 | $112.50 | $154.50 |
 | One and a half times, the largest | $75 | $112.50 | $120 | $165 |
 
-- The pay goes by length, and a **trophy** pays double. Its name says so: **Trophy mackerel · 52 cm · 100% · $72**. About one fish in forty is one by the dock and one in eleven far out.
+- The pay goes by length, and a **trophy** pays double. Its name says so: **Trophy mackerel · 52 cm · 100% · $72**. About one fish in forty is one by the dock, one in eleven at 1,000 m and one in seven at 1,600.
 - The price of a usual fish is what it was, and near the dock a catch brings the same on average. Contracts ask for the same money and give the same days.
 - Freshness takes its share after that. Gutting a usual cod still adds $10, and more to a larger one. The label leaves that out.
 - A giant tuna goes by weight: $600 for one of 240 kg, from about $370 to $820. Crab, shrimp and squid keep one price each.
@@ -54,8 +54,11 @@ Every caught fish has its own size, from half to one and a half times the usual 
 | Up to 200 | 1.00 | 2.7% | $26 |
 | 400 | 1.07 | 4.2% | $28 |
 | 700 | 1.14 | 6.3% | $31 |
-| 1,000 and more | 1.19 | 8.9% | $33 |
+| 1,000 | 1.19 | 8.9% | $33 |
+| 1,300 | 1.23 | 11.8% | $35 |
+| 1,600 and more | 1.26 | 15.0% | $37 |
 
+- Until version 52 fish stopped growing at 1,000 m. [Long trips](Fish-Places.md#schools-and-long-trips) says what lives beyond.
 - It goes for every kind with a size, on every gear and in every region. The largest fish are no larger out there. There are only more of them and fewer small ones.
 - A school's fish grow by the place where the school starts the day. A rod fish grows by where it bites.
 - In Gull Inlet every rod school starts the day at least 170 m from the berth, before 75 m, and does not come nearer than 150 m. The nearest cod and herring grounds lie farther out too, and so does **Pier head** in Needle Sound, Ice Strait and White Shelf, at 190 m instead of about 100.
@@ -111,8 +114,8 @@ The size of a fish comes from which fish it is, its school and its place there, 
 | --- | --- | --- | --- |
 | `Least`, `Most` | FishMark.cs | 0.5, 1.5 | Smallest and largest length against the usual one |
 | `Steps`, `Usual` | FishMark.cs | 62, 31 | Number of the largest size, and of the usual one |
-| `Near`, `Remote` | FishMark.cs | 200, 1000 | Metres from the berth where fish start to grow larger, and where they stop |
-| `Grown(size,metres)`, `far` | FishMark.cs | | Size number of a fish that lives so far out, and that distance as 0 near to 1 remote |
+| `Near`, `Fifth`, `Remote` | FishMark.cs | 200, 1000, 1600 | Metres from the berth where fish start to grow larger, where a usual one is a fifth longer, and where they stop |
+| `Grown(size,metres)`, `far` | FishMark.cs | | Size number of a fish that lives so far out, and that distance as 0 at `Near`, 1 at `Fifth` and 1.75 at `Remote` |
 | `Trophy` | FishMark.cs | 56 | Smallest size number of a trophy, 1.4 times the usual length |
 | `Worth(price,size)` | FishMark.cs | | Cents for a fresh fish, to the nearest 50. `price` is for the usual size. A size below 0 has none and brings `price` |
 | `Pay(price,size,grade)` | FishMark.cs | | Cents for a fish of that size and freshness, the same on its label, in the tray and in the books. To the nearest 50 when it has a size |

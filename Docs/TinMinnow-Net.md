@@ -14,11 +14,11 @@ Host and guests must use the same build.
 
 | Mode | Network version |
 | --- | --- |
-| Normal company and rod practice | 690 |
-| Net rig practice (winch only, no fish) | 692 |
-| Longline practice | 693 |
-| Commercial test build | 691 |
-| Net fishing practice | 695 |
+| Normal company and rod practice | 702 |
+| Net rig practice (winch only, no fish) | 704 |
+| Longline practice | 705 |
+| Commercial test build | 703 |
+| Net fishing practice | 707 |
 
 ## One set, step by step
 
@@ -262,7 +262,7 @@ Paths are under `Assets/Minnow`. Each field and value has a comment in the code.
 | `Core/NetGear.cs` | The net and winch. New here: hooking the marker, shutting the bottom, and the last metres that stay out |
 | `Core/NetHaul.cs` | Host: which fish are caught, and each one's way to a box |
 | `Core/HaulGuide.cs` | What guests receive (`HaulState`, at most 1,045 bytes), and the prompts made from it |
-| `Core/Grounds.cs` | `HerringGround`: the nine herring grounds |
+| `Core/Grounds.cs` | `HerringGround`: the 24 herring grounds of Gull Inlet |
 | `Core/WellPile.cs` | How the fish in the well fall and lie |
 | `Core/NetDrill.cs` | Scripted skipper (`Return`) and deckhand (`NetCrew`) for tests |
 | `Runtime/SeaTrial.NetHaul.cs` | Keys, messages, weights, readout and sound |

@@ -71,7 +71,7 @@ namespace Minnow.Heron
         /// <summary>Turns the sheave. metres: how much rope or net has run over it in all.</summary>
         public void Feed(float metres)
         {
-            if(MathF.Abs(metres-fed)<.5f)spin=(spin+(metres-fed)/Groove)%(2*MathF.PI); // Anything more is another net.
+            if(MathF.Abs(metres-fed)<1.5f)spin=(spin+(metres-fed)/Groove)%(2*MathF.PI); // Anything more is another net.
             fed=metres;
         }
         // Puts every part where the end of the boom asks for it. dip: as in Step.

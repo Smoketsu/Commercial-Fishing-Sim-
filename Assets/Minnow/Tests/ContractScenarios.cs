@@ -410,7 +410,7 @@ namespace Minnow
                 Check(faces>150000 && faces<=440000,"scenery of "+faces+" triangles");
                 Check(art.FoldedStrips==0,art.FoldedStrips+" folded strips of wet rock round the island");
                 var w=new Watch();w.StartTrip(5);w.FitLine(true);w.EnableGrounds(5);
-                Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==5 && w.Grounds.Groups.Where(g=>g.Species==StockKind.Halibut).Sum(g=>g.Stock)==17 &&
+                Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==8 && w.Grounds.Groups.Where(g=>g.Species==StockKind.Halibut).Sum(g=>g.Stock)==17 &&
                     w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
             }
             finally{Region.Use(RegionId.GullInlet);}
@@ -477,7 +477,7 @@ namespace Minnow
                 Check(Region.Now.Name=="Bell Bank" && Soundings.Depth(deep)==BellWater.Map.Depth(deep) && Soundings.Depth(deep)!=gull,"depth");
                 Check(InletShore.Open(deep,true) && !InletShore.Open(beach,true) && !Soundings.Leg(deep,beach) &&
                     Soundings.Leg(BellWater.Routes[1][0],BellWater.Routes[1][1],1),"coast");
-                Check(Banks.All.All(b=>BellWater.Map.Depth(b.Point)>5) && HerringGround.All.Length==5 && BottomGround.All.Length==0,"grounds");
+                Check(Banks.All.All(b=>BellWater.Map.Depth(b.Point)>5) && HerringGround.All.Length==7 && BottomGround.All.Length==0,"grounds");
                 WalkShore(p=>BellWater.Map.Clearance(p),BellWater.Land[1]);
                 // Sail at the reef, a buoy, an island and all four edges. The boat always stops short, and a clear course is never touched.
                 foreach(var goal in new[]{BellWater.Reef,BellWater.Low,BellWater.P(900,400),BellWater.P(2100,1000),BellWater.P(1300,1600),BellWater.P(1200,-100)})
@@ -488,13 +488,15 @@ namespace Minnow
                 // A net trip finds herring, and rods cannot reach them.
                 var w=new Watch();w.StartTrip(5);w.EnableGrounds(5);
                 var herring=w.Grounds.Groups.Where(g=>g.Species==StockKind.Herring).ToArray();
-                Check(herring.Length==6 && herring.Count(g=>g.Feeding>0 && Inlet.Range(g.Center,Harbor.Berth)<600)==3 && herring.All(g=>w.Grounds.Patch(g.Center)==-1) &&
+                Check(herring.Length==8 && herring.Count(g=>g.Feeding>0 && Inlet.Range(g.Center,Harbor.Berth)<600)==3 && herring.All(g=>w.Grounds.Patch(g.Center)==-1) &&
                     w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
+                var lines=w.Grounds.Groups.Skip(1+herring.Length+1).ToArray(); // The mackerel schools beside the practice's own one.
+                Check(lines.Length==5 && lines.All(g=>g.Species==StockKind.Mackerel && w.Grounds.Patch(g.Center)==g.Id),"mackerel for rods all over the map");
                 // Each feeding school stays on its charted ground, so the net readout can say "On West lip".
                 for(int t=0;t<60*600;t++)
                 {
                     w.Grounds.Advance(Harbor.Berth,0,0);
-                    foreach(var (school,ground) in new[]{(2,0),(4,1),(5,2),(6,3),(7,4)}) // Numbers in Groups and in Herring.
+                    foreach(var (school,ground) in new[]{(2,0),(4,1),(5,2),(6,3),(7,4),(8,5),(9,6)}) // Numbers in Groups and in Herring.
                         Check(Inlet.Range(w.Grounds.Groups[school].Center,HerringGround.All[ground].Point)<=HerringGround.Width,"school left its ground");
                 }
                 var away=Page(chart);
@@ -502,7 +504,7 @@ namespace Minnow
             }
             finally{Region.Use(RegionId.GullInlet);}
             Check(Page(chart).SequenceEqual(home),"chart back home");
-            Check(Region.Fend(BellWater.Reef,V.UnitX,3,6.3f)==V.UnitX && Soundings.Depth(deep)==gull && Banks.All.Length==12 && InletShore.Open(deep,true),"back in Gull Inlet");
+            Check(Region.Fend(BellWater.Reef,V.UnitX,3,6.3f)==V.UnitX && Soundings.Depth(deep)==gull && Banks.All.Length==21 && InletShore.Open(deep,true),"back in Gull Inlet");
         }
     }
 }
