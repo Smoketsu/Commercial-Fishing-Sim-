@@ -26,8 +26,8 @@ namespace Minnow.Heron
         public float Yaw;         // Way the blade faces, radians. Turns slower than the head does.
     }
 
-    // The Blue Heron's trawl. The crew tows it through the schools, winches it in, unties the heavy bag on the stern
-    // deck and pushes the loose fish into the hatch. From there they are ordinary raw boxes on the sorting table.
+    // The Blue Heron's trawl. The crew tows it through the schools, winches it in, unties the heavy bag that hangs over the
+    // stern deck, and pushes the loose fish into the hatch. From there they are ordinary raw boxes on the sorting table.
     // HeronWatch owns the winch and its phases, which the ring net shares. HeronShip owns the boxes.
     // The ring net needs no untying: at the end of its haul it drops its fish on the same deck by itself, see Dump.
     // The shrimp net is the same trawl with small meshes, towed along the bottom. The boat's pace sets its depth: slow sinks
@@ -55,7 +55,10 @@ namespace Minnow.Heron
         public static readonly F Rack=new F(2.75f,7);       // Where to stand to take a pusher.
         public static readonly V Stern=new V(0,0,-.3f-HeronHull.Mid); // Where the warps leave the boat, deck metres.
         public const float Arm=.83f;            // From the feet to the middle of the blade, metres.
-        const float mouthZ=2.56f;               // Fish slide out of the cod end here.
+        public static readonly F Pour=new F(Knot.X,1.95f); // Middle of the cod end while it hangs over the deck. The fish fall out under it.
+        public const float High=.8f;            // And how high over the deck they come out, metres.
+        const float mouthZ=2.56f;               // Scallops and rock slide out of the dredge here.
+        const int gush=6;                       // Ticks after the untying in which the bag bursts open and the fish come fastest. Trial.
         const float throwReach=.9f;             // A fish this close to the feet can be thrown by hand, metres.
         const int throwTicks=75;                // Ticks for one hand-thrown fish, a second and a half. Trial.
         public const float HalfDredge=6;        // Half the width of bottom the dredge clears, metres. Wider than the steel, because nobody sees the bed. Trial.
@@ -368,27 +371,33 @@ namespace Minnow.Heron
                 var f=old.At(i);
                 if(kept[i].Gone)continue;
                 if(f.State==Phase.Falling){if(kept[i].Kind!=Rubble.Kind)hopper.Add(kept[i]);}
-                else Spill(kept[i],f.Center,F.Zero,MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y));
+                else Spill(kept[i],f.Center,F.Zero,MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y),kept[i].Spilled!=0);
             }
         }
-        void Spill(Catch fish,F at,F speed,float yaw)
+        // heap: see SpillBed.TrySpill.
+        void Spill(Catch fish,F at,F speed,float yaw,bool heap=false)
         {
-            if(!bed.TrySpill(new Tag(bags,deck.Count,Origin.Trawl),at,speed,yaw))throw new InvalidOperationException("No place for a fish on deck");
+            if(!bed.TrySpill(new Tag(bags,deck.Count,Origin.Trawl),at,speed,yaw,heap))throw new InvalidOperationException("No place for a fish on deck");
             bed.Rock[deck.Count]=fish.Kind==Rubble.Kind;deck.Add(fish);
         }
         // One tick on deck. packed: called with each box that is ready for the sorting table. clock: trip tick.
         internal void Step(HeronWatch w,Action<FishLot> packed,int clock)
         {
             now=clock;
-            if(Open && (w.Tick-opened)%10==1)
-                for(int lane=0;lane<7 && net.Count>0;lane++) // Side by side, spaced as in the deck practice.
+            if(Open)
+            {
+                int since=w.Tick-opened;         // Ticks since somebody untied it.
+                // The bag bursts open and the rest pours after. A full net of 96 takes two and a half seconds, a school of 30 one.
+                for(int more=since<1?0:since<=gush?2:net.Count>40 || since%2==0?1:0;more>0 && net.Count>0;more--)
                 {
                     if(deck.Count==SpillBed.Capacity)Renew(); // Pole fish took the last places. Space leaves room for what is still in the net.
-                    float x=(lane-3)*.233f,jitter=MathF.Sin(deck.Count*31.75f);
-                    var next=net[0];next.Spilled=now; // The fish that slides out now.
-                    Spill(next,new F(Knot.X+x,mouthZ),new F(x*.72f+jitter*.26f,1.9f+.45f*jitter),jitter*.48f);
+                    var next=net[0];next.Spilled=now; // The fish that falls out now.
+                    float a=Any(0),b=Any(1),c=Any(2); // Its own way out of the crowd.
+                    if(Dredging)Spill(next,new F(Knot.X+.7f*a,mouthZ),new F(.6f*a+.3f*c,1.9f+.45f*b),.5f*c,true);
+                    else Spill(next,Pour+new F(.38f*a,.26f*b),new F(.5f*c-.25f,.8f+.6f*Any(3))*(deck.Count%3==0?2.6f:1),MathF.PI*Any(4),true); // Forward, toward the hatch. Every third one skids away from the heap.
                     net.RemoveAt(0);
                 }
+            }
             Bag=net.Count;Keep=net.FindAll(f=>f.Kind==ScallopGround.Kind).Count;Within.Clear();
             for(int i=0;i<Bag && i<Shown && On && !Shrimping && !Dredging && !Landed;i++)Within.Add(((MarketFish)(byte)net[i].Kind,new FishMark(Size(net[i].School,net[i].Index),100)));
             if(Open && Bag==0)Open=Landed=false; // The empty net goes back on the drum.
@@ -407,7 +416,7 @@ namespace Minnow.Heron
             }
             if(deck.Exists(f=>!f.Gone))
             {
-                bed.Solid=Landed;bed.Blades=blades;
+                bed.Solid=Landed && Dredging;bed.Blades=blades; // Fish slide through under a hanging bag.
                 // The same slopes that slide crates in the hold.
                 bed.Step(new F(-9.81f*MathF.Sin(w.Roll*.017453293f),9.81f*MathF.Sin(w.Pitch*.017453293f)),blades[0],blades[1]);
                 for(int i=0;i<deck.Count;i++)
@@ -422,6 +431,12 @@ namespace Minnow.Heron
             Table.Step(w,new F(-9.81f*MathF.Sin(w.Roll*.017453293f),9.81f*MathF.Sin(w.Pitch*.017453293f)));
             Shuck.Step(w);Mend.Step(w);
             List();
+        }
+        // A number from -1 to 1 for the next piece that comes out. k: which of its numbers.
+        float Any(int k)
+        {
+            float a=MathF.Sin(deck.Count*12.9898f+bags*4.1414f+k*78.233f)*43758.5453f;
+            return 2*(a-MathF.Floor(a))-1;
         }
         void List() // Fills Loose from the bed.
         {
@@ -467,7 +482,7 @@ namespace Minnow.Heron
         sealed class Bed : SpillBed
         {
             const float fore=10.4f;             // The fish stay aft of the wheelhouse steps.
-            public bool Solid;                  // The cod end lies on deck.
+            public bool Solid;                  // The dredge lies on deck.
             struct Wall{public float L,R,A,B;}  // Left, right, aft and forward edges, model metres.
             static Wall Edge(Block b)=>new Wall{L=b.Centre.X-b.Size.X/2,R=b.Centre.X+b.Size.X/2,
                 A=b.Centre.Z-b.Size.Z/2+HeronHull.Mid,B=b.Centre.Z+b.Size.Z/2+HeronHull.Mid};
@@ -478,7 +493,8 @@ namespace Minnow.Heron
                 var all=new List<Wall>();
                 foreach(var b in HeronHull.Blocks)
                     if(b.Centre.Y+b.Size.Y/2>.1f && b.Centre.Z-b.Size.Z/2+HeronHull.Mid<fore)all.Add(Edge(b));
-                // Kick boards close the two pockets to port, where no blade could get behind a fish.
+                // Kick boards close the three pockets to port, where no blade could get behind a fish. The first is behind the winch controls.
+                all.Add(new Wall{L=-3.4f,R=-.05f,A=-.1f,B=.6f});
                 all.Add(new Wall{L=-3.4f,R=-1.03f,A=2.35f,B=4.41f});
                 all.Add(new Wall{L=-3.4f,R=-1.72f,A=8.9f,B=fore+.2f});
                 return all.ToArray();

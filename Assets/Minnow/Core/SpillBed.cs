@@ -44,6 +44,7 @@ namespace Minnow.Spill
             public V A, B;
             internal V VA, VB, OldA, OldB;
             public int FallTicks;
+            internal float Firm; // Share of Radius that it keeps others off by, see TrySpill.
             public V Center => (A + B) * .5f;
         }
 
@@ -71,11 +72,15 @@ namespace Minnow.Spill
             Falling++;
             return true;
         }
+        const float Heap = .1f, Rest = .36f;    // Firm of a fish that drops into a heap, and of one that has lain there for a while. Trial.
+        const float Slump = (Rest - Heap) / 400; // How much it grows in each step, so a heap slides apart for four seconds.
         static bool Finite(V p) => Math.Abs(p.X) < 10000 && Math.Abs(p.Y) < 10000;
 
         // False leaves custody with the caller. One bed per live set, no recycling
         // even after receipt. Retry identity is lot + offset, independent of method.
-        public bool TrySpill(Tag id, V center, V velocity, float yaw)
+        // heap: it falls in among others and may lie on them. They then share their place on deck, and DeckPile tells how high each one lies.
+        // Without it every fish has the deck for itself, as in the practice.
+        public bool TrySpill(Tag id, V center, V velocity, float yaw, bool heap = false)
         {
             if (Count == Capacity || id.Lot <= 0 || id.Offset < 0 ||
                 !Finite(center) || !Finite(velocity) || !(Math.Abs(yaw) <= 360) || !Fits(center))
@@ -83,7 +88,7 @@ namespace Minnow.Spill
             for (int i = 0; i < Count; ++i)
                 if (pool[i].Id.Lot == id.Lot && pool[i].Id.Offset == id.Offset) return false;
             V d = new V(MathF.Sin(yaw), MathF.Cos(yaw)) * (Spine * .5f);
-            pool[Count++] = new Fish { Id = id, A = center - d, B = center + d, VA = Limit(velocity), VB = Limit(velocity) };
+            pool[Count++] = new Fish { Id = id, A = center - d, B = center + d, VA = Limit(velocity), VB = Limit(velocity), Firm = heap ? Heap : 1 };
             return true;
         }
 
@@ -95,12 +100,13 @@ namespace Minnow.Spill
             return speed < .008f ? V.Zero : Limit(v * (.994f - .008f / speed));
         }
 
-        static void Separate(ref V a, ref V b)
+        // room: how far each of them keeps the other off, metres.
+        static void Separate(ref V a, ref V b, float room)
         {
             V d = b - a;
             float d2 = d.LengthSquared();
-            if (d2 >= 4 * Radius * Radius) return;
-            V shift = d2 < 1e-10f ? new V(Radius, 0) : d * (Radius / MathF.Sqrt(d2) - .5f);
+            if (d2 >= 4 * room * room) return;
+            V shift = d2 < 1e-10f ? new V(room, 0) : d * (room / MathF.Sqrt(d2) - .5f);
             a -= shift;
             b += shift;
         }
@@ -159,6 +165,7 @@ namespace Minnow.Spill
                     f.OldA = f.A; f.OldB = f.B;
                     f.A += Slide(f.VA, gravity) * Dt;
                     f.B += Slide(f.VB, gravity) * Dt;
+                    if (f.Firm < Rest) f.Firm += Slump;
                 }
                 for (int pass = 0; pass < 3; pass++)
                 {
@@ -171,10 +178,11 @@ namespace Minnow.Spill
                             ref Fish other = ref pool[j];
                             if (other.State != Phase.Loose ||
                                 V.DistanceSquared(f.Center, other.Center) > .40f * .40f) continue;
-                            Separate(ref f.A, ref other.A);
-                            Separate(ref f.A, ref other.B);
-                            Separate(ref f.B, ref other.A);
-                            Separate(ref f.B, ref other.B);
+                            float room = f.Firm == 1 && other.Firm == 1 ? Radius : Radius * (f.Firm + other.Firm) * .5f;
+                            Separate(ref f.A, ref other.A, room);
+                            Separate(ref f.A, ref other.B, room);
+                            Separate(ref f.B, ref other.A, room);
+                            Separate(ref f.B, ref other.B, room);
                         }
                         if (Push(ref f.A, port) | Push(ref f.B, port)) touches[0]++;
                         if (Push(ref f.A, starboard) | Push(ref f.B, starboard)) touches[1]++;

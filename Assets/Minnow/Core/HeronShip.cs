@@ -263,7 +263,7 @@ namespace Minnow
             Trawl.BenchKind=(MarketFish)(byte)front.Kind;Trawl.Bench.Clear();
             for(int n=0;n<32;n++)
                 if((front.Fish&(1u<<n))!=0)Trawl.Bench.Add(new FishMark(Trawl.Size(front.School,n),FishMark.FreshAt(front.Air,front.Ice,clock)));
-            HeronHull.Bagged=Trawl.Landed;
+            HeronHull.Bagged=Trawl.Landed;HeronHull.Hanging=!Trawl.Dredging;
             int next=0; // Crates falling from racks this tick took free places in the same order as the racks.
             for(int b=0;b<12;b++)
                 if(Plant.Count[b]<before[b])
@@ -385,7 +385,7 @@ namespace Minnow
             }
             catch(Exception e) when(e is IOException || e is InvalidDataException){return false;} // The second is not an IOException.
             if(epoch==Epoch && next.Tick<=tick)return false;
-            next.Fitted=true;Plant=next;HeronHull.Bagged=next.Trawl.Landed;Epoch=epoch;tick=next.Tick;
+            next.Fitted=true;Plant=next;HeronHull.Bagged=next.Trawl.Landed;HeronHull.Hanging=!next.Trawl.Dredging;Epoch=epoch;tick=next.Tick;
             InRing=data[4];Aboard=data[5];Booked=data[6];Tripped=(data[7]&1)!=0;Escaped=(data[7]&2)!=0;
             SchoolRange=BitConverter.ToUInt16(data,8);SchoolBearing=BitConverter.ToUInt16(data,10);
             return true;
