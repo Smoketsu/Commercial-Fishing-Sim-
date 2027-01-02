@@ -42,10 +42,12 @@ namespace Minnow
         /// <summary>
         /// The same for the prompt in the middle of the view, which shows two actions at most. Writers put the important ones
         /// first, so the rest is left out. This only matters where two sources are joined, such as a person beside a station.
+        /// The lesson at the wheel stands alone and shows all three of its actions.
         /// </summary>
         public static List<PromptPart> Middle(string text)
         {
             var parts=Read(text);
+            if(text==Watch.Steering)return parts;
             int keyed=0; // Actions with keys so far.
             parts.RemoveAll(p=>p.Keys.Length>0 && ++keyed>2);
             return parts;

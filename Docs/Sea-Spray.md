@@ -1,6 +1,6 @@
 # Spray off the sea
 
-The wind tears spray off the sea. There is none beside the pier and close to land, and the farther out the boat is, the more there is. A storm adds to it everywhere. In Ice Strait the spray is stronger still, and the snow is driven sideways in open water.
+The wind tears spray off the sea. On an ordinary day there is none beside the pier and close to land, and the farther out the boat is, the more there is. A storm adds to it everywhere, and blows up to 30 % of its full spray even close to land. In Ice Strait the spray is stronger still, and the snow is driven sideways in open water.
 
 - **Only to see and hear.** It moves no boat, and ice builds up on the boat exactly as before. Each PC works the spray out from the boat's place and the sea, so nothing is sent.
 - **Ordinary day.** Open water gets about a third of the spray of a full storm.

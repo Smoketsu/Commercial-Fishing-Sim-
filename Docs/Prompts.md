@@ -4,7 +4,7 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 
 ## The rules
 
-1. **Two actions at most** in the middle of the view. A short note may stand beside them.
+1. **Two actions at most** in the middle of the view. A short note may stand beside them. Only the short lesson at the wheel shows three: steering, the horn and leaving.
 2. **Up to 5 words after a key, up to 8 in a tip.** If it needs more, it is two steps.
 3. **Say what to do,** not only what is wrong. Leave out a line that tells the player nothing they need, such as what a crewmate is doing.
 4. **One name for each thing:**

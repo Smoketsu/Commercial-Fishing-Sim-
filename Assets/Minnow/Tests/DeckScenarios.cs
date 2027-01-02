@@ -83,6 +83,7 @@ namespace Minnow
                 ("Hands up    /    Grip gloves","Hands up|Grip gloves"),("A strong squall","A strong squall"),("LINE   Link lost","LINE   Link lost"),("",""),(null,"")})
                 Check(Show(PromptLine.Read(text))==want,text+" gave "+Show(PromptLine.Read(text)));
             Check(Show(PromptLine.Middle("Full    E  Take wheel     Hold E  Grab Mate 1    RMB  Shove"))=="Full|[E] Take wheel|Hold [E] Grab Mate 1","two actions at most");
+            Check(Show(PromptLine.Middle(Watch.Steering))=="[W][A][S][D] Engine and steering|Hold [H] Horn|[E] Leave","the lesson at the wheel lost an action");
             Check(PromptLine.HasKeys(PromptLine.Read("Wait    G  Put down")) && !PromptLine.HasKeys(PromptLine.Read("Heat 40% / Normal")),"which lines have keys");
             // An action counts as offered only if it is one of the two that are drawn, on that key.
             string chest="E  Add ice to this batch     R  Close ice chest",ice="Add ice to this batch"; // The prompt at the open chest, and its first action.

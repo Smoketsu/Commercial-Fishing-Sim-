@@ -22,7 +22,8 @@ namespace Minnow
             float cross=ocean.settings?ocean.settings.crossWind*Mathf.Deg2Rad:0; // Way of the wind, radians from east toward north.
             var way=IceNow!=null?-Soundings.Unit(IceStrait.WindFrom): // The wind that the snow flies on.
                 V.Lerp(new V(Mathf.Cos(cross),0,Mathf.Sin(cross)),V.UnitX*rainWay,Mathf.Clamp01(rainShown)); // In rain, the way the rain is driven.
-            contact.Gale=windy;contact.GaleWay=V.Normalize(way);
+            // Two opposite winds can cancel out halfway from one to the other. The spray then keeps its last direction.
+            contact.Gale=windy;if(way.LengthSquared()>1e-6f)contact.GaleWay=V.Normalize(way);
         }
     }
 }
