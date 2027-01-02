@@ -12,7 +12,7 @@ The 34 m Northbound sails in the main game. She sets and lifts crab pots, keeps 
 
 In a company she costs $5,200 after four cleared contracts. The quickest way is **Host test company**: tick **Northbound** in the [test menu](Test-Menu.md) at the pier, then depart. At sea the same menu can ripen every pot in the water, so nobody has to wait four minutes.
 
-A company that owns both the Blue Heron and the Northbound picks one for each trip at the shop desk. Until the captain picks, the game takes the one that catches the fish of the signed contract (`Contracts.ForHeron`), and it forgets the pick when that contract is done. The pick is not saved, so after a reload the game chooses again. Tin Minnow's net and line kit fit neither.
+A company that owns both the Blue Heron and the Northbound always goes out with the one that catches the fish of the signed contract, and the desk shows only that one (`Contracts.OnlyBoat`). Nothing the other caught would count. The captain picks where either may go: in contract one, in contracts from before only their own fish counted, and where neither boat catches the fish. Until they pick, the game does (`Contracts.ForHeron`), and it forgets the pick when that contract is done. The pick is not saved, so after a reload the game chooses again. Tin Minnow's net and line kit fit neither.
 
 In port she lies at the quay with her stern at the gangway. The crew boards through the gap in her stern rail. [Harbor on foot](Harbor-1.7.md) explains walking there.
 
@@ -130,7 +130,8 @@ The names a change is most likely to need:
 | --- | --- |
 | `practiceBoat` | The bigger boat hosted or joined for practice. Tin Minnow in every other game |
 | `BoatFor(company, choice)` | The boat that sails next. `choice` is the captain's pick at the desk, or else the game's, see `NextRail` |
-| `Contracts.ForHeron(c)` | Whether the Blue Heron goes out for contract `c` while the captain of both big boats has not picked. False is the Northbound |
+| `Contracts.OnlyBoat(c)` | The one big boat whose catch counts toward contract `c`, or null where either may go |
+| `Contracts.ForHeron(c, pick)` | Whether the Blue Heron goes out for contract `c`. False is the Northbound. `pick` is what the captain of both chose, and only counts where either may go. Without it, what the game picks by itself |
 | `NorthboundHull.Rollers` | The bottom of the open chute, 1.79 m below the main deck, in its middle |
 | `NorthboundHull.Receiver` | The floor beside it, where somebody who came down the chute ends up |
 | `NorthboundHull.Chute(p)` | Whether feet at `p` are in the chute, or at most 1.7 m above the deck over it. A jump goes 1.3 m up, and higher on a wave |

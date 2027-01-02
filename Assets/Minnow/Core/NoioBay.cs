@@ -17,7 +17,7 @@ namespace Minnow
         // Shore first, then the pier, the boats in their slips and the piles that mark the ways.
         public override V[][] Land {get;}=Coast.Concat(Docks).Concat(NoioLand.Moored()).Concat(NoioLand.Marks()).ToArray();
         public override Stack[] Stacks {get;}={};
-        // Empty until the region's own fish are in the game.
+        // No fish for rods, lines or Tin Minnow's net. Skipjack and bait are in NoioFish.
         public override Bank[] Banks {get;}={};
         public override BottomGround[] Bottom {get;}={};
         public override HerringGround[] Herring {get;}={};

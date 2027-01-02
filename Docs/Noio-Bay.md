@@ -113,4 +113,4 @@ Its postcard for the job table is `MenuCard-NoioBay.jpg`, see [Menus.md](Menus.m
 
 Done outside Unity: the quota, the tutorial, the shop's list of fish, and the scripted companies in `CareerWhole` and `CampaignTrial`. The boat needs 10.8 minutes from the pier to the reef edge and home, about as long as the longest way in [The Sounding](Sounding.md), which has 85. So `Share` stays 80.
 
-After that, more fish, and squalls.
+After that, more fish, and squall paths of its own. Squalls take Gull Inlet's path here, see [Danger.md](Danger.md).

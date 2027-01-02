@@ -65,7 +65,7 @@ namespace Minnow
             var book=Company.Book;var trial=SeaTrial.Active;
             if(book.Trade.Owns(Installation.Heron) && book.Trade.Owns(Installation.Northbound))
             {
-                Order(PortAction.Rail,(int)(plan.Heron?RailKit.Drum:RailKit.None)); // The captain's choice of boat.
+                Order(PortAction.Rail,(int)(plan.Heron?RailKit.None:RailKit.Drum)); // The wrong boat of the two. The game must still send the one that the job needs.
                 yield return null;
             }
             float before=Time.realtimeSinceStartup; // Seconds.

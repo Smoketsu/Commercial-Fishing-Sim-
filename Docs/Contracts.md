@@ -200,7 +200,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `SeaTrial.coast`, `coastOf` | SeaTrial.Region.cs | The coast on show, and the region it was built for |
 | `SeaTrial.coastRetry` | SeaTrial.Region.cs | When a coast that failed to build may be tried again, 5 s later. 0 otherwise |
 | `Commercial.KitFor` | Commercial.cs | The kit for a contract's fish, or the captain's last pick |
-| `SeaTrial.railChoice`, `NextRail` | SeaTrial.Payday.cs | The captain's pick, null until there is one, and the kit that will be fitted next. With both big boats it stands for the boat: `Drum` is the Blue Heron and `None` the Northbound. Host only |
+| `SeaTrial.railChoice`, `NextRail` | SeaTrial.Payday.cs | The captain's pick, null until there is one, and the kit that will be fitted next. With both big boats it stands for the boat: `Drum` is the Blue Heron and `None` the Northbound. It only counts where either boat may go, see `Contracts.OnlyBoat`. Host only |
 | `SeaTrial.KitPick` | SeaTrial.Desk.cs | The captain's button to change the kit |
 | `Contracts.Most` | Contracts.cs | The most a contract may ask for one gear, place and length |
 | `Contract.Strict` | Contracts.cs | True when only the contract's own fish counts toward the quota. False for contract one and for contracts signed before this rule |

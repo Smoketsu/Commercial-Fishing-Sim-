@@ -224,11 +224,6 @@ namespace Minnow
                 int days;                              // Length of this contract.
                 do
                 {
-                    if(TwoBoats(company.Book)) // The captain's choice of boat.
-                    {
-                        Request(PortAction.Rail,(int)(plan.Heron?RailKit.Drum:RailKit.None));
-                        yield return new WaitForSecondsRealtime(.5f);
-                    }
                     yield return CampaignOrder(PortAction.Depart,()=>company.Book.Stage==TripStage.Sailing,offer);
                     var job=company.Book.Contract;days=job.Days;
                     int day=company.Book.Last.Day;

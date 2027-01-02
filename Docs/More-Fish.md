@@ -1,6 +1,6 @@
 # More fish
 
-Twelve more kinds live in the six open regions. They take a rod's hook beside the mackerel or pollock of the school, and four of them, which swim in schools, can be seen among it. Some sell. Nobody buys the others, and the crew throws them back.
+Twelve more kinds live in the first six regions. [Noio Bay](Noio-Bay.md) has no fish for rods. They take a rod's hook beside the mackerel or pollock of the school, and four of them, which swim in schools, can be seen among it. Some sell. Nobody buys the others, and the crew throws them back.
 
 ![The twelve kinds](MoreFish/Kinds.jpg)
 
@@ -103,6 +103,6 @@ The measurements and painters of `Tools/Fish` are explained in its files.
 
 ## Tests
 
-`RodFishTable`: three to six kinds in each open region, their shares over 20,000 fish at five depths, none out of its depth, water of the right depth for each, the first four fish, and that each kind has a size, a place, no contract, and a price on its label only if it sells. `RodFishThrownBack`: a striped bass goes over the side from every free spot tried on the open deck, the chest keeps a haddock, and the hired deckhand throws a fish back, from inside the wheelhouse too. `RodFishReserves`: a fish nobody buys leaves the fourth place in the tub, the icing, the net's last box and the pay sheet alone, and no save, copy or report brings a job for these kinds. `PollockTub`: the tub keeps the sort of each fish and the books do not.
+`RodFishTable`: three to six kinds in each open region with water for rods, their shares over 20,000 fish at five depths, none out of its depth, water of the right depth for each, the first four fish, and that each kind has a size, a place, no contract, and a price on its label only if it sells. `RodFishThrownBack`: a striped bass goes over the side from every free spot tried on the open deck, the chest keeps a haddock, and the hired deckhand throws a fish back, from inside the wheelhouse too. `RodFishReserves`: a fish nobody buys leaves the fourth place in the tub, the icing, the net's last box and the pay sheet alone, and no save, copy or report brings a job for these kinds. `PollockTub`: the tub keeps the sort of each fish and the books do not.
 
 Not checked: Arctic char in Unity, and a day played by hand.
