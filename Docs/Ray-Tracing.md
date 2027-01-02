@@ -4,7 +4,7 @@
 
 Without it, the sea mirrors only what is in the picture: look down beside the boat and the cabin above the picture's edge is missing from the water. With it, the card follows the mirrored light through the real scene, so the cabin, the quay behind you and the hills show up too. Smooth surfaces such as wet steel do the same.
 
-**Status:** compiles against Unity 6000.0.58 and HDRP 17. Not yet run, seen or timed in Unity. Don't publish it before that.
+**Status:** run once in Unity, on January 2, 2027 (commit 02bd6264). It mirrors what the camera does not see, such as the lighthouse beside the picture, for 2.8 to 7.0 ms a frame on an RTX 3060. With a quarter of the rays the sea far off broke into bright squares, so it now uses one ray for each pixel. That costs more and has not been seen or timed in Unity yet. Don't publish it before that.
 
 ## What it can't do
 
@@ -25,7 +25,7 @@ Without it, the sea mirrors only what is in the picture: look down beside the bo
 | `tracing`, `mode` | the same | `Mixed`: first through the picture, then through the scene. `Performance`: one ray for each pixel it is drawn at |
 | `minSmoothness`, `smoothnessFadeStart` | the same | Duller things than 0.78 mirror nothing, smoother ones than 0.88 fully. The same as for the usual mirrors |
 | `rayMaxIterationsRT` | the same | Most steps through the picture before the ray is traced, 64 |
-| `fullResolution` | the same | `false`: half the width and height, a quarter of the rays |
+| `fullResolution` | the same | `true`: one ray for each pixel. `false` would take a quarter of the rays, but HDRP smooths no mirrors on water, so the sea far off turns into bright squares |
 | `supportRayTracing`, `supportedRayTracingMode` in `EnableWater` | `Editor/TrialBuilder.cs` | Let the project trace rays at all, in the quick way only. **Generate Sea Trial again**, and expect a longer first build, because Unity compiles the shaders for it |
 
 ## Tests

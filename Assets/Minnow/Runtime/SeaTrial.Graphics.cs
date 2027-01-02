@@ -95,7 +95,7 @@ namespace Minnow
                 var fog=haze.profile.Add<Fog>();                            // A copy of its own, gone with the scene.
                 fog.enableVolumetricFog.Override(true);
                 fog.depthExtent.Override(HazeReach);
-                fog.anisotropy.Override(.35f);                              // 0 glows the same from all sides, 1 only toward the light. Some, so that beams stand out against the sun.
+                fog.anisotropy.Override(.5f);                               // 0 glows the same from all sides, 1 only toward the light. Some, so that beams stand out against the sun.
                 fog.denoisingMode.Override(FogDenoisingMode.Gaussian);      // Evens out the grain within one frame. Using earlier frames leaves ghosts behind a moving boat.
                 fog.quality.Override((int)ScalableSettingLevelParameter.Level.Medium); // HDRP's middle grid: finer costs more on the graphics card.
             }
@@ -141,7 +141,7 @@ namespace Minnow
                 mirror.minSmoothness=.78f;mirror.smoothnessFadeStart=.88f;  // As in TrialBuilder: no mirror below the first, a full one above the second.
                 mirror.rayLength=RayReach;
                 mirror.rayMaxIterationsRT=64;                               // Most steps through the picture before the ray is traced.
-                mirror.fullResolution=false;                                // A quarter of the rays.
+                mirror.fullResolution=true;                                 // One ray for each pixel. HDRP smooths no mirrors on water, so with fewer rays the sea far off turned into bright squares.
             }
             if(tracer)tracer.gameObject.SetActive(on);
         }

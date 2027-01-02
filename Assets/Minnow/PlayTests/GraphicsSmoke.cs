@@ -76,8 +76,12 @@ namespace Minnow
             finally{QualitySettings.vSyncCount=sync;QualitySettings.globalTextureMipmapLimit=halved;trial.net.Shutdown();}
         }
 
+        // Holds the whole game still for pictures: nobody moves the camera, no text covers it, and the boat stays afloat where she is.
+        // Switching off SeaTrial alone is not enough. It holds the boat up, so she would fall through the sea while the pictures are taken.
+        static void Freeze(SeaTrial trial){Time.timeScale=0;trial.enabled=false;}
+
         // Beams in the haze on High: each place with them and without, for the eye, and what they cost. Guide: Docs/Light-In-Fog.md.
-        [UnityTest,Timeout(300000)]
+        [UnityTest,Timeout(480000)]
         public IEnumerator LightShowsInTheFog()
         {
             if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)
@@ -89,6 +93,7 @@ namespace Minnow
             Directory.CreateDirectory(folder);
             int sync=QualitySettings.vSyncCount;                 // Put back at the end. Waiting for the screen would hide the cost.
             var eyes=trial.eyes.transform;
+            var faint=new List<(string name,float gain)>();      // How much brighter the beam makes the picture, for each night view of the deck.
             try
             {
                 QualitySettings.vSyncCount=0;
@@ -102,48 +107,61 @@ namespace Minnow
                     Assert.That(haze,Is.Not.Null,"High draws light in the fog");
                     foreach(int weather in new[]{0,1,2})         // Clear, overcast, rain.
                     {
-                        trial.enabled=true;                      // The sky follows the weather only while the game runs.
+                        Time.timeScale=1;trial.enabled=true;     // The sky follows the weather only while the game runs.
                         trial.ocean.Set(trial.ocean.SeaState,trial.ocean.Gain,weather);
                         yield return new WaitForSecondsRealtime(9); // The light eases over, and the sky follows it.
-                        trial.enabled=false;                     // Nobody else moves the camera, and no text covers the picture.
+                        Freeze(trial);
                         var hull=trial.view.hull;
                         var sun=trial.ocean.sun.transform.forward;sun.y=0;
-                        var lamp=Object.FindObjectsByType<LampGlow>(FindObjectsSortMode.None).Where(l=>!l.casts && !l.transform.IsChildOf(hull))
-                            .OrderBy(l=>(l.transform.position-hull.position).sqrMagnitude).FirstOrDefault(); // The nearest lamp ashore.
+                        var deck=hull.GetComponentsInChildren<LampGlow>().FirstOrDefault(l=>l.casts); // One of the two deck lamps.
+                        Assert.That(deck,Is.Not.Null,"the deck lamps burn");
+                        var berth=trial.inlet.transform.TransformPoint(Harbor.Berth.U()+new Vector3(-16.55f,3.65f,0)); // The middle lamp of Gull Inlet's yard, see InletArt.YardLamps.
+                        var lamp=trial.inlet.GetComponentsInChildren<LampGlow>(true).OrderBy(l=>(l.transform.position-berth).sqrMagnitude).First();
+                        for(var t=lamp.transform;t;t=t.parent)t.gameObject.SetActive(true); // By day, and from afar, the harbor keeps it off.
                         var views=new List<(string name,Vector3 from,Vector3 to)>{
                             ("deck",hull.TransformPoint(new Vector3(2.6f,3.2f,-9)),hull.TransformPoint(new Vector3(0,2.5f,0))),
                             ("against the sun",hull.position+sun.normalized*14+Vector3.up*2.5f,hull.position+Vector3.up*3),
-                            ("at the wheel",hull.TransformPoint(new Vector3(0,2,1.9f)),hull.TransformPoint(new Vector3(0,1.7f,12)))};
-                        if(lamp)views.Add(("quay lamp",lamp.transform.position+new Vector3(-13,-1,5),lamp.transform.position+Vector3.down*2));
+                            ("at the wheel",hull.TransformPoint(new Vector3(0,2,1.9f)),hull.TransformPoint(new Vector3(0,1.7f,12))),
+                            ("quay lamp",lamp.transform.position+new Vector3(8,-.6f,6),lamp.transform.position+Vector3.down)}; // From over the water.
                         foreach(var (place,from,to) in views)
                         {
                             eyes.SetPositionAndRotation(from,Quaternion.LookRotation(to-from));
                             string name=$"Haze {(night?"night":"day")} {new[]{"clear","overcast","rain"}[weather]} {place}";
-                            var cost=new float[2];               // Milliseconds a frame without beams, and with them.
-                            for(int lit=0;lit<2;lit++)
+                            var near=(place=="quay lamp"?lamp:deck).transform;
+                            var spot=trial.eyes.WorldToScreenPoint(near.position+near.forward*.9f); // In the beam, 0.9 m from the lamp.
+                            var cost=new float[3];               // Milliseconds a frame: as on Medium, with beams alone, and with the deck lamps' shadows too.
+                            var bright=new float[3];             // How bright the picture is at that spot, 0 to 1.
+                            for(int lit=0;lit<3;lit++)
                             {
-                                haze.SetActive(lit==1);LampGlow.Draw(lit==1);
+                                haze.SetActive(lit>0);LampGlow.Draw(lit>0,lit==2);
                                 for(int i=0;i<30;i++)yield return null;
                                 var clock=System.Diagnostics.Stopwatch.StartNew();
                                 for(int i=0;i<120;i++)yield return null;
                                 cost[lit]=(float)clock.Elapsed.TotalMilliseconds/120;
                                 yield return new WaitForEndOfFrame();
                                 var shot=ScreenCapture.CaptureScreenshotAsTexture();
-                                File.WriteAllBytes(Path.Combine(folder,$"{name} {lit}.png"),shot.EncodeToPNG());
+                                const int half=10;               // Pixels from the spot to the edge of the square that is measured.
+                                int x=(int)spot.x-half,y=(int)spot.y-half;
+                                if(x>=0 && y>=0 && x+2*half<=shot.width && y+2*half<=shot.height)
+                                    bright[lit]=shot.GetPixels(x,y,2*half,2*half).Average(c=>c.grayscale);
+                                if(lit!=1)File.WriteAllBytes(Path.Combine(folder,$"{name} {lit/2}.png"),shot.EncodeToPNG());
                                 Object.Destroy(shot);
                             }
-                            Debug.Log($"{name}: {cost[0]:F2} ms a frame without beams, {cost[1]:F2} with them. {Path.Combine(folder,name)}");
+                            Debug.Log($"{name}: {cost[0]:F2} ms a frame without beams, {cost[1]:F2} with them, {cost[2]:F2} with lamp shadows too. "+
+                                $"Brightness in the lamp's beam {bright[0]:F3}, {bright[1]:F3}, {bright[2]:F3}. {Path.Combine(folder,name)}");
+                            if(night && place=="deck")faint.Add((name,bright[1]-bright[0]));
                         }
                     }
-                    trial.enabled=true;
+                    Time.timeScale=1;trial.enabled=true;
                     trial.net.Shutdown();
                     yield return new WaitForSecondsRealtime(2);
                 }
+                foreach(var (name,gain) in faint)Assert.That(gain,Is.GreaterThan(.04f),name+": the deck lamp's beam shows"); // Last, so that every picture is there.
                 trial.UseGraphics(GraphicsLevel.Low,false);
                 Assert.That(GameObject.Find("Light in the fog"),Is.Null,"Low draws none");
                 Assert.That(Object.FindObjectsByType<HDAdditionalLightData>(FindObjectsSortMode.None).Where(l=>l.GetComponent<LampGlow>()).All(l=>l.volumetricDimmer==0),Is.True,"no beams on Low");
             }
-            finally{QualitySettings.vSyncCount=sync;trial.enabled=true;trial.net.Shutdown();}
+            finally{QualitySettings.vSyncCount=sync;Time.timeScale=1;trial.enabled=true;trial.net.Shutdown();}
         }
 
         // Mirrors in the sea with and without ray tracing, for the eye, and what the rays cost. Guide: Docs/Ray-Tracing.md.
@@ -165,7 +183,7 @@ namespace Minnow
                 yield return new WaitForSecondsRealtime(4);
                 trial.UseGraphics(GraphicsLevel.High,false);
                 yield return new WaitForSecondsRealtime(2);
-                trial.enabled=false;                             // Nobody else moves the camera, and no text covers the picture.
+                Freeze(trial);
                 var hull=trial.view.hull;
                 // Where the camera stands and what it looks at, world metres.
                 var views=new (string name,Vector3 from,Vector3 to)[]{
@@ -194,7 +212,7 @@ namespace Minnow
                 trial.UseGraphics(GraphicsLevel.Medium,false,true);
                 Assert.That(GameObject.Find("Ray-traced mirrors"),Is.Null,"Medium never does");
             }
-            finally{QualitySettings.vSyncCount=sync;trial.enabled=true;trial.net.Shutdown();}
+            finally{QualitySettings.vSyncCount=sync;Time.timeScale=1;trial.enabled=true;trial.net.Shutdown();}
         }
 
         // Gull Inlet's land in its textures and in its old plain paint, for the eye, and what the textures cost. Guide: Docs/Land-Materials.md.
@@ -217,7 +235,7 @@ namespace Minnow
                 trial.UseGraphics(GraphicsLevel.High,false);
                 yield return new WaitForSecondsRealtime(2);
                 Assert.That(trial.inlet.land,Is.Not.Null,"Generate Sea Trial again");
-                trial.enabled=false;                             // Nobody else moves the camera or changes the land, and no text covers the picture.
+                Freeze(trial);
                 // Where the camera stands and what it looks at, world metres.
                 var views=new (string name,Vector3 from,Vector3 to)[]{
                     ("quay",new Vector3(20,4,-72),new Vector3(-60,14,-85)),("lighthouse",new Vector3(-20,4,-60),new Vector3(-190,40,260)),
@@ -242,7 +260,7 @@ namespace Minnow
                     Debug.Log($"Land {place}: {cost[0]:F2} ms a frame in plain paint, {cost[1]:F2} with textures. {folder}");
                 }
             }
-            finally{QualitySettings.vSyncCount=sync;trial.enabled=true;trial.net.Shutdown();}
+            finally{QualitySettings.vSyncCount=sync;Time.timeScale=1;trial.enabled=true;trial.net.Shutdown();}
         }
 
         // Which part of the game takes the time, for the processor on Low and for the graphics card on Low and High. Only logs: a slow PC is no failure.

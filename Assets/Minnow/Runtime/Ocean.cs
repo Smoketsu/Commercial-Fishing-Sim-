@@ -362,7 +362,7 @@ namespace Minnow
                 float good=Mathf.InverseLerp(Mathf.Log(85),Mathf.Log(2100),-now.w);
                 float sight=Mathf.Exp(-now.w)*Mathf.Pow(clear,good); // Metres until two thirds is lost.
                 fog.meanFreePath.Override(sight);
-                LampGlow.Sight(sight);
+                LampGlow.Air(sight,lens?lens.fixedExposure.value:12.6f); // 12.6: the clear day's setting.
             }
             if(sun.TryGetComponent(out HDAdditionalLightData beams))beams.volumetricDimmer=StormLight.SunHaze(storm); // Counts only on High graphics, see SeaTrial.Graphics.
         }

@@ -47,9 +47,15 @@ static class OceanSpectrum
             throw new Exception("Storm light endpoint");
         // The middle weather must look brighter than the storm, and darker than clear by day, on deck and in the sky, with the sun high or low.
         // Shown: camera light in stops, from the sun's lux, the sky's EV and the camera's stops.
-        // Haze in the light: a beam must stay visible in clear air and grow with the haze, but far less than the haze itself.
-        float Beam(float sight)=>Minnow.StormLight.LampHaze(sight)/sight; // Brightness of a beam, in no particular unit.
-        if(!(Beam(85)>Beam(370) && Beam(370)>Beam(2100) && Beam(85)<4*Beam(2100)) || Minnow.StormLight.SunHaze(1)>=Minnow.StormLight.SunHaze(0) || Minnow.StormLight.SunHaze(1)<=0)
+        // Haze in the light: a beam must show in clear air and grow with the haze, but far less than the haze itself, by day and on a dim squid night.
+        foreach(var (candela,ev) in new[]{(315000f,12.6f),(17500f,9.4f)}) // The deck lamp's strength and the camera's setting, by day and on a squid night.
+        {
+            float white=1.2f*MathF.Pow(2,ev);          // What the camera shows as white, nits.
+            float Beam(float sight)=>Minnow.StormLight.LampHaze(sight,candela,white)*candela/(4*sight)/white; // Brightness one metre from the lamp, as a share of white.
+            if(!(Beam(2100)>.03f && Beam(370)>Beam(2100) && Beam(85)>Beam(370) && Beam(85)<.35f))
+                throw new Exception($"Lamp beams {Beam(2100)} {Beam(370)} {Beam(85)}");
+        }
+        if(Minnow.StormLight.SunHaze(1)>=Minnow.StormLight.SunHaze(0) || Minnow.StormLight.SunHaze(1)<=0)
             throw new Exception("light in the haze");
         float Shown(float lux,float ev,float strength,float sunY)=>MathF.Log2(lux)+Minnow.StormLight.Stops(strength)+
             (float.IsNaN(sunY) ? 0:Minnow.StormLight.SkyLift(Minnow.StormLight.Overcast(ev),sunY));
