@@ -3,8 +3,9 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // What a player asks for from the break menu. Accept answers a dice offer.
-    public enum ViceAct : byte { Beer, Smoke, Bet, Accept }
+    // What a player asks for from the break menu, and from Pint on at a counter on Lantern Row. Accept answers a dice offer.
+    // Green, Red and Black are bets at the roulette table, in the order of LanternRow.Colour.
+    public enum ViceAct : byte { Beer, Smoke, Bet, Accept, Pint, Round, Bilge, Slots, Green, Red, Black, Pearl }
 
     // One crew member's beer and cigarette. Times are ticks, 50 a second. Sent to guests, never saved.
     public struct Habit
@@ -14,6 +15,13 @@ namespace Minnow
         public ushort Beer;  // Time until the newest beer wears off.
         public ushort Smoke; // Time until the lit cigarette burns out. 0 when none is lit.
         public byte Beers;   // Beers still felt, 0 to Vices.Limit.
+        // Lantern Row, see LanternRow.cs.
+        public ushort Busy;  // Ticks until the last game's result shows and the next one may start.
+        public ushort Away;  // Ticks left behind Madam Pearl's door. 0 when they are not there.
+        public byte Visits;  // How often they went in, which picks the words on the way out.
+        public ViceAct Game; // The last game at the casino: Slots, Green, Red or Black. Beer before the first one.
+        public byte A,B,C;   // Its three signs, or its pocket in A.
+        public int Stake,Won;// Dollars it cost and paid back.
         public float Held=>Beers==0?-1:(Vices.Mellow-Beer)*Motor.Dt;   // Seconds since the last can was opened, or -1.
         public bool Can=>Held>=0 && Held<Vices.CanSeconds;             // The can is still in their hand.
         // How far they sway: 1 for each beer. A lit cigarette steadies them.
@@ -137,6 +145,7 @@ namespace Minnow
                 Know(i);
                 ref var h=ref Habits[i];
                 if(h.Id==0)continue;
+                StepRow(i);
                 bool can=h.Can;                         // Still held before this tick.
                 h.Cash=bank?.WalletOf(h.Id)??0;
                 if(h.Beers>0 && --h.Beer==0){if(--h.Beers>0)h.Beer=(ushort)(Vices.Mellow-(int)(Vices.CanSeconds/Motor.Dt));ViceChange++;} // The next one, without a new can.

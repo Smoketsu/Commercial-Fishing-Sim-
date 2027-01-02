@@ -46,6 +46,8 @@ namespace Minnow.Editor
                         AstraModels.Place(model.Name,near,model.At.U(),model.Yaw).localScale=model.Size.U();
                 }
                 if(part.Name=="Yard lamps")Lamps(t);
+                if(part.Name=="Lantern Row lamps")RowLamps(t);
+                if(part.Name=="Lantern Row rooms")RowRooms(t);
                 if(part.Points.Count==0)continue;
                 var renderer=go.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial=part.Glow?glow:lit;
@@ -90,6 +92,26 @@ namespace Minnow.Editor
         {
             foreach(var place in InletArt.YardLamps)          // place: a bulb. The light points down and 2 m out, to the middle of the planks.
                 Floodlight.Hang(t,place.U()+Vector3.down*.1f,new Vector3(place.X+2,Quayside.Top,place.Z),Floodlight.DockLux);
+        }
+        const float RoomLux=14000,RowFade=90;                // Light on the floors of Lantern Row's two rooms, lux, and how far away her lights still show, metres.
+        // Lantern Row's street, lit like the yard: one light between every two lantern posts, and a pink one over Madam Pearl's porch. t: the glowing bulbs' part.
+        static void RowLamps(Transform t)
+        {
+            const float street=(LanternRow.Front+LanternRow.Edge)/2; // Middle of the boards in front of the houses.
+            float[] posts=LanternRow.Lanterns;
+            for(int i=1;i<posts.Length;i++)
+            {
+                float z=(posts[i-1]+posts[i])/2;
+                Floodlight.Hang(t,new Vector3(LanternRow.Edge,Quayside.Top+2.9f,z),new Vector3(street,Quayside.Top,z),Floodlight.DockLux*.7f,125,0,RowFade);
+            }
+            var porch=new Vector3(LanternRow.PorchEdge-.3f,LanternRow.PorchTop+2.1f,LanternRow.Pearl.Z);
+            Floodlight.Hang(t,porch,new Vector3(LanternRow.Front,LanternRow.PorchTop+.6f,LanternRow.Pearl.Z),RoomLux,110,0,RowFade).color=new Color(1,.45f,.62f);
+        }
+        // Inside the bar and the casino, by day too. t: the part with their bulbs.
+        static void RowRooms(Transform t)
+        {
+            foreach(var at in new[]{InletArt.BarLamps[0]/2+InletArt.BarLamps[1]/2,InletArt.BarLamps[2]/2+InletArt.BarLamps[3]/2,InletArt.Chandeliers[0],InletArt.Chandeliers[1]}) // at: a lamp, or the middle of two.
+                Floodlight.Hang(t,at.U()+Vector3.up*.5f,new Vector3(at.X,Quayside.Top,at.Z),RoomLux,140,0,RowFade);
         }
         static void Atmosphere(InletView owner)
         {

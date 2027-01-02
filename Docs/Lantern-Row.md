@@ -1,0 +1,80 @@
+# Lantern Row: the bar, the casino and Madam Pearl's
+
+A pier at the south end of the Gull Inlet quay with three places to lose your wages. Close the desk with **Esc**, walk past the boats board and turn right. The board over the boards says LANTERN ROW.
+
+Walk up to a counter and press **E** for its menu, then a number key. **E** again, or walking away, closes it. Everything is paid from your own wallet, never with company money, and the places open after payday, like the outfitter. Nothing here is needed to fish, and nothing makes you better at it.
+
+| Place | Where to stand | What it sells |
+| --- | --- | --- |
+| **The Soggy Gull**, the bar | The middle of the counter | **1** a pint, $4. **2** a round, $4 for each crew mate in the bar who can still drink. **3** Bilgewater, $12, which makes you as drunk as the bar allows at once. |
+| **The Lucky Lobster**, the casino | The middle one of the three slot machines | **1** to **3** one pull for $5, $20 or $50 |
+| | The roulette table | **1** red, **2** black, **3** the green zero, **4** changes the stake between $5, $20 and $50 |
+| **Madam Pearl's** | Her front door | **1** an evening in, $40. The door shuts behind you, the screen goes dark for six seconds and tells you how the evening went, and you come out sober. |
+
+- The pint works like the can from the [break menu](Breaks.md): the view rolls and your steps wander for 90 seconds a beer, and you are cut off at three. The can from the break menu is still free. The bar sells company, the round and the Bilgewater.
+- Madam Pearl's is a joke, not a show. Her door stays shut, nobody sees inside, and the evenings are about dominoes, soup and knitting.
+- All money is the game's own. There is nothing to buy with real money.
+
+## The odds
+
+The reels have ten places each: three boots, three herrings, two cod, a crab and a lobster.
+
+| Reels | Pays, in stakes |
+| --- | --- |
+| Three lobsters, crabs, cod, herrings, boots | 100, 50, 24, 8, 2 |
+| Two lobsters, two herrings | 4, 1 |
+
+A machine pays back 90.9 cents of a dollar over time. The wheel has 37 pockets and one zero. Red and black pay 2 stakes and zero pays 36, which is 97.3 cents of a dollar. `RowOdds` in the checks counts both, so a change to the reels or the prizes shows up there.
+
+The reels and the ball take three seconds. The host books the result at once, but the wallet on your screen shows a win only when they have stopped.
+
+## What the others see and hear
+
+Crew mates hear the machine, the ball and the door. Someone who is at Madam Pearl's is out of sight until they come out. When the captain departs, everyone is brought aboard from wherever they are. A dropped connection or a failed save never loses or doubles a bet: the host saves each one before it shows, as it does with a purchase.
+
+## For developers
+
+`Core/LanternRow.cs` holds the places, walls, prices, odds and host rules. `InletArt.Row.cs` draws them. Lengths are metres from `Harbor.Berth`, and a tick is 1/50 second.
+
+| Name in `LanternRow` | Meaning |
+| --- | --- |
+| `Front`, `Back` | Street side and water side of every house |
+| `Edge`, `South` | Outer edge and far end of the boards |
+| `Link`, `LinkSouth` | East and south edges of the boards that join the pier to the quay |
+| `Head`, `Wall`, `Gap` | Ceiling height, wall thickness and height of an open doorway |
+| `PorchTop`, `PorchEdge` | Madam Pearl's porch: its boards above the water, and its outer edge |
+| `House` | One house: `Name`, middle `Z`, width `Wide`, and half the width of its doorway `Door` (0 is a shut door) |
+| `Bar`, `Casino`, `Pearl`, `Houses` | The three houses, and all of them north to south |
+| `Stops` | Where **E** opens each menu, with its prompt |
+| `Parlour`, `Out` | The room behind Madam Pearl's door, and where people come out |
+| `Staff` | Who works here, where their feet are, and whether they face the street (1) |
+| `Solids` | Every solid thing. `Quayside.Props` includes them |
+| `Lanterns` | Where the posts with the strings of lamps stand |
+| `Floor`, `On`, `InBar` | Height of the boards under a point, whether it is on the pier, and whether it is in the bar |
+| `Pint`, `Bilge`, `Evening`, `Stakes` | Prices and stakes in dollars |
+| `Spin`, `Visit` | Ticks that a game and an evening take, 150 and 300 |
+| `Signs`, `Strip` | Names of the signs, and which sign each place of a reel shows |
+| `triple`, `Pays` | What three of a sign pay, and what a whole result pays, in stakes |
+| `Colour`, `reds`, `Of` | The colours of the wheel, its red pockets, and the colour of a pocket |
+
+| Elsewhere | Meaning |
+| --- | --- |
+| `Stop.Bar`, `Slots`, `Wheel`, `Pearl` | The four counters. `Quayside.OnRow` is true for them |
+| `ViceAct.Pint` to `Pearl` | Orders a player sends. `Green`, `Red` and `Black` are bets on the wheel |
+| `Habit.Busy` | Ticks until the last game's result shows |
+| `Habit.Away`, `Visits` | Ticks left at Madam Pearl's, and how often this player went in, which picks the words |
+| `Habit.Game`, `A`, `B`, `C` | The last game and its three signs, or its pocket in `A` |
+| `Habit.Stake`, `Won` | What that game cost and paid back, in dollars |
+| `Watch.BuyPint`, `BuyRound`, `BuyBilge`, `Gamble`, `CallOnPearl` | The host's side of each order. Each one checks the place, the hands and the wallet |
+| `Watch.Round` | Who would get a pint from a round, one bit for each crew place |
+| `Payday.Purse` | Takes `price` from a wallet and puts `won` into it in one save |
+| `counter`, `stakeAt`, `curtain` in `SeaTrial.Row.cs` | The open menu, the chosen roulette stake, and when the black has cleared |
+| `evenings`, `Fade` | What the screen says after a visit, and the seconds the black takes to clear |
+| `RoomLux`, `RowFade` in `InletBuilder` | Light on the floors of the two rooms, and the distance from which the pier's lights are not drawn |
+| `BarLamps`, `Chandeliers` in `InletArt` | Where the lights in the two rooms hang |
+
+The network messages changed, so a version with this needs new network numbers. The save format did not change. Sea Trial must be generated again with **Minnow → 1 Generate and open Sea Trial**.
+
+The models are `RowBar`, `RowCasino` and the others that start with `Row` in [row.py](../Tools/Quay/row.py). [row_screens.py](../Tools/Quay/row_screens.py) draws the wheel, the cloth, the front of the slot machine and the drinks board, with the prices and prizes written on them. Change both when a price changes. Madam Pearl's house is the village's own `HouseTallRed`.
+
+The harbor launch that tows a grounded boat now keeps the width of its hull clear of piers on its way in. Before, it only checked the line of its middle, and the new pier's corner was on one of its routes.

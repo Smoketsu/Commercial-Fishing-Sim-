@@ -33,6 +33,7 @@ namespace Minnow
             new Shore(new V(-83.5f,0,-109.5f),53.5f,48.5f),
             new Shore(new V(-23.25f,0,-96),6.75f,17),
             new Shore(Inlet.Slip,2,5.2f),
+            new Shore(new V(-23.6f,0,-128),6.4f,15),new Shore(new V(-14.8f,0,-114.15f),2.4f,1.15f), // Lantern Row's pier, and the boards from it to the quay.
             new Shore(new V(-13.91f,0,-96),2.59f,17)};
         public static bool Open(V p,bool quay,float pad=.3f)
         {

@@ -16,6 +16,8 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 | Boat gear | The net, the line kit and [better parts for every boat](Upgrades.md), paid by the company. **Look at the net** or **line kit** draws it on Tin Minnow's rail first. |
 | Boats for sale | The Blue Heron and the Northbound, paid by the company. A captain who owns both picks the next one here. The Northbound is on offer only in a game built with her model. |
 
+South of the boats board a pier leads to [Lantern Row](Lantern-Row.md), with a bar, a casino and Madam Pearl's. **E** at a counter there opens that counter's own menu.
+
 - Until the crew owns a Blue Heron, one lies at the south end of the quay in commercial and test companies. Walk past the boats board, up the platform and over her stern. **E** at a ladder goes down to the hold and back up.
 - Looking at a kit is only on your own screen. It costs nothing, and the others don't see it.
 - Anyone may look. Only the captain can spend company money, with the same review and confirm steps as before. The host still decides every purchase.
@@ -46,7 +48,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | `Mode.Ashore` | `Motor.cs` | On foot in port, on the quay or on the moored boat. Added last, so older numbers keep their meaning. |
 | `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 642 for ordinary builds, 643 for commercial builds, 646 for test companies. Practice modes have no port and their own numbers. |
 | `Sailor.Afoot` | `Motor.cs` | Walking, at sea or in port. Used for steps, arms and eye height. |
-| `Stop` | `Quayside.cs` | The places that open part of the desk. |
+| `Stop` | `Quayside.cs` | The places that open part of the desk, and from `Bar` on the counters of [Lantern Row](Lantern-Row.md). |
 | `Top`, `Landing` | `Quayside.cs` | Height of the quay and gangway planks above flat water, 0.702 and 0.75 m. |
 | `step` | `Quayside.cs` | Highest step a person walks up, 0.45 m. |
 | `slope` | `Quayside.cs` | How far under a floor falling feet can be and still land on it, 0.1 m. The Blue Heron's steps rise 0.07 m under a sprint in one tick. The Northbound's stairs are steeper, up to 0.14 m, and there `step` lifts the feet. Without it a jump through the Blue Heron's wheelhouse door went through the sloping floor, and the player stayed stuck under it. |

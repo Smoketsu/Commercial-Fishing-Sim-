@@ -45,7 +45,7 @@ namespace Minnow
 
         void RemoveVices()
         {
-            vices?.Dispose();vices=null;viceSeen=default;breakOpen=false;offerShown=-1;menuMate=0;
+            vices?.Dispose();vices=null;viceSeen=default;breakOpen=false;counter=Stop.None;curtain=-1;offerShown=-1;menuMate=0;
         }
 
         // Host. id: who asks. target: the other player of a bet. value: the stake in dollars, or the number of the offer
@@ -54,7 +54,8 @@ namespace Minnow
         {
             if(!net.IsServer || seen!=epoch || !(Sailing || AtQuay))return;
             var before=company?.Book.Stage??TripStage.Sailing;
-            if(act==ViceAct.Beer)sim.Drink(id);
+            if(act>=ViceAct.Pint){if(company!=null && RowOrder(id,act,value))PortTransition(before);} // A counter on Lantern Row.
+            else if(act==ViceAct.Beer)sim.Drink(id);
             else if(act==ViceAct.Smoke)sim.Light(id);
             // The practice mate has nobody at the keys, so it always accepts.
             else if(act==ViceAct.Bet && sim.Bet(id,target,value,vessel.Pose,company) && target==PracticeId)
@@ -85,6 +86,7 @@ namespace Minnow
                 if(now.Id==0 || now.Id!=old.Id)continue;
                 if(now.Can && now.Beer>old.Beer)ViceSound("Can",now.Id,.6f);
                 if(now.Smoke>old.Smoke)ViceSound("Lighter",now.Id,.5f);
+                RowSounds(old,now);
             }
             if(next.Game.Rolled && !(was.Game.Rolled && was.Game.Number==next.Game.Number))ViceSound("Dice",next.Game.To,.7f);
         }

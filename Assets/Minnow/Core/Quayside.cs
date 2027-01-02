@@ -4,8 +4,9 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // Places on the quay where E opens part of the company desk. Desk is the whole desk.
-    public enum Stop : byte { None, Desk, Outfitter, Gear, Boats }
+    // Places on the quay where E opens part of the company desk. Desk is the whole desk. From Bar on they are on Lantern Row,
+    // where E opens that counter's own menu.
+    public enum Stop : byte { None, Desk, Outfitter, Gear, Boats, Bar, Slots, Wheel, Pearl }
 
     // Walking around Gull Inlet between trips. Nothing here runs at sea or touches the company books.
     // The crewed boat lies alongside with her stern at the gangway, level and still, so feet are plain world metres.
@@ -76,6 +77,7 @@ namespace Minnow
             (Stop.Outfitter,"Outfitter",Harbor.Berth+new V(-15,Top,12.6f)),
             (Stop.Gear,"Boat gear",Harbor.Berth+new V(-13.9f,Top,14.6f)),
             (Stop.Boats,"Boats for sale",Harbor.Berth+new V(-14.9f,Top,-13.6f))};
+        public static bool OnRow(Stop stop)=>stop>=Stop.Bar;
         public const float Reach=1.3f;
         public static Stop Near(V feet)
         {
@@ -83,6 +85,11 @@ namespace Minnow
             foreach(var stop in Stops)
             {
                 float d=V.DistanceSquared(feet,stop.point);
+                if(d<best){best=d;found=stop.kind;}
+            }
+            foreach(var stop in LanternRow.Stops)
+            {
+                float d=V.DistanceSquared(feet,Harbor.Berth+stop.point);
                 if(d<best){best=d;found=stop.kind;}
             }
             return found;
@@ -110,6 +117,7 @@ namespace Minnow
                 new Block("Boat board",-15.95f,1.7f,-13.6f,.3f,2,2.4f)
             };
             for(int i=-6;i<=6;i++)list.Add(new Block("Edge post",-11.76f,1.05f,i*2.51f,.4f,.7f,.4f));
+            list.AddRange(LanternRow.Solids);
             return list.ToArray();
         }
 
@@ -121,6 +129,7 @@ namespace Minnow
             void Try(float y){if(y<=limit && y>best)best=y;}
             V q=p-Harbor.Berth;                           // From the berth.
             if(q.X>=-16.5f && q.X<=QuayEdge && MathF.Abs(q.Z)<=17)Try(Top);
+            Try(LanternRow.Floor(q));
             if(q.X>=-11.55f && q.X<=GangwayEnd(Deck.Boat) && q.Z>=GangwayAft && q.Z<=GangwayFore)Try(Landing);
             if(show && q.X>=ShowLeft && q.X<=ShowRight && q.Z>=ShowAft && q.Z<=ShowFore)Try(Landing);
             Aboard(hull,Deck.Boat);
@@ -173,7 +182,7 @@ namespace Minnow
         {
             s.Board(point);s.Mode=Mode.Ashore;
         }
-        public static bool Ashore(V p)=>p.X<=Harbor.Berth.X+QuayEdge && p.Z>=Harbor.Berth.Z-17; // On the quay rather than the gangway or the boat.
+        public static bool Ashore(V p)=>p.X<=Harbor.Berth.X+QuayEdge && p.Z>=Harbor.Berth.Z-17 || LanternRow.On(p-Harbor.Berth); // On the quay or Lantern Row rather than the gangway or the boat.
         // Clear place on the quay for crew slot 0-5, used when the boat under them is replaced.
         public static V Spot(int slot)=>Harbor.Berth+new V(-12.6f-slot%2,Top,-1.6f+slot/2);
 

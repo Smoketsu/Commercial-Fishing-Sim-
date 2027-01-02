@@ -36,7 +36,7 @@ namespace Minnow
                 var line=new V[InletMainland.Count];
                 for(int i=0;i<line.Length;i++)line[i]=InletMainland.Point(i);
                 Trace(line,false);
-                for(int i=0;i<6;i++)         // The last two are the slip and the company's own fender, both behind the quay's face.
+                for(int i=0;i<6;i++)         // The last four are the slip, Lantern Row's pier and boards, and the company's own fender, all behind the quay's face.
                 {
                     var s=InletShore.Land[i];
                     if(s.Round)Ring(s.Center,s.X);
