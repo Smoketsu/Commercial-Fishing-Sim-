@@ -75,8 +75,9 @@ namespace Minnow
                 if(station==Fixture.Chart && free && !rescue)hint=TableAction(self);
                 else hint=CrewPrompt(self,hint);
                 if(self.Mode!=Mode.Ghost)hint=FishingPrompt(self,w,h,hint);
+                bool grab=false;                // E grabs the crewmate in front of them, so a rod or a fish is on R.
                 if(target.Id!=0 && !rescue && free && PromptLine.OnUse(hint,out string second)!=null && second=="R") // second: the key that E would stand in for.
-                    hint+="     "+GrabWords(target); // E is taken by the crewmate in front of them, so the rod or fish stays on R.
+                    {grab=true;hint+="     "+GrabWords(target);}
                 var risk=latest.Risk;var water=risk.Water;
                 bool service=DeckDisplay.OfferService(self,free,rescue,risk,latest.Hatch!=0);
                 string repair=RepairHint(self,out float progress);  // What to do at the intake or the plate, or null.
@@ -131,7 +132,7 @@ namespace Minnow
                     // A held fish lies where the keys usually are, so they go under the hands. Drawn back for a throw, it is lower and leaves that place free.
                     bool under=mine>=0 && fish.At(mine).Phase==RodPhase.Held && windRail!=mine;
                     string lent=null;               // The key that E stands in for. At the wheel E always leaves it.
-                    string shown=pilot?hint:PromptLine.OnUse(hint,out lent);
+                    string shown=pilot || grab && hint.StartsWith("R  Pick up fish")?hint:PromptLine.OnUse(hint,out lent); // Beside the buyer's words there is no room to show the grab, but E still does it.
                     bool drawn=under?ActionHint(shown,progress,1-eyes.WorldToViewportPoint(eyes.transform.TransformPoint(new Vector3(0,-.3f,.55f))).y):ActionHint(shown,progress,AtTable?.84f:.66f);
                     if(!drawn)lent=null;
                     Keys.Lend(lent);
