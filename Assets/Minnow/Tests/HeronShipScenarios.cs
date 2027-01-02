@@ -882,10 +882,10 @@ namespace Minnow
             int more=trawl.Bag;bag+=more;
             Check(left>0 && trawl.Landed && Fish()==bag,"second bag aboard, left from the first "+left);
             // The slots change when the cod end opens. A throw in the same tick takes the fish at the thrower's feet.
-            var close=trawl.Loose[trawl.Loose.Count-1].At;
+            var close=trawl.Loose.OrderByDescending(f=>trawl.Loose.Min(g=>g.Slot==f.Slot?99:(g.At-f.At).Length())).First().At; // The one with the most room round it, because in a heap they lie on each other.
             t.Stand(1,1.45f,2.8f);t.Must(1,Chore.Untie);
             t.W.Crew[1].Board(new V(close.X,0,close.Y-HeronHull.Mid));t.Must(3,Chore.Toss,true);slid=Slid(1);
-            Check(trawl.Loose.Exists(f=>f.Fall>0) && !trawl.Loose.Exists(f=>f.Fall==0 && (f.At-close).Length()<.05f),"the near fish is thrown");
+            Check(trawl.Loose.Exists(f=>f.Fall>0) && !trawl.Loose.Exists(f=>f.Fall==0 && f.Out==DeckFish.Fresh && (f.At-close).Length()<.05f),"the near fish is thrown");
             slid+=Slid(300);Check(slid==more,$"{slid} of {more} fish tumble out of the second bag, and none that lay there"); // Its fish took the slots of the first bag's.
             // Ten minutes of rolling with nobody at work. No fish leaves the deck except through the hatch.
             var at=t.Hull.Origin;int most=0;double busy=0;
