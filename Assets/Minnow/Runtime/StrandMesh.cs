@@ -70,6 +70,8 @@ namespace Minnow
             shown=used;
             cloth.RecalculateBounds();
         }
+        // Draws only the first ones of what Show was given. strands: how many.
+        public void Cut(int strands)=>cloth.SetSubMesh(0,new UnityEngine.Rendering.SubMeshDescriptor(0,Mathf.Min(strands*18,used*3)){bounds=cloth.bounds},UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
         public void Dispose()=>Object.Destroy(cloth);
     }
 
@@ -114,6 +116,12 @@ namespace Minnow
             cloth.SetVertices(points);
             if(!same)cloth.SetTriangles(faces,0,false);
             cloth.RecalculateNormals();cloth.RecalculateBounds();
+        }
+        // Draws only the first rings of the one tube that Show was given. rings: how many.
+        public void Cut(int rings)
+        {
+            owner.SetActive(rings>1);
+            if(rings>1)cloth.SetSubMesh(0,new UnityEngine.Rendering.SubMeshDescriptor(0,Mathf.Min((rings-1)*Minnow.Heron.HeronNets.Sides*6,faces.Count)){bounds=cloth.bounds},UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
         }
         public void Dispose()=>Object.Destroy(cloth);
     }

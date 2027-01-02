@@ -68,7 +68,7 @@ namespace Minnow.Heron
 
         Transform wound;                      // The net on the drum, apart from the drum itself. Null before the model is in.
         static readonly Vector3 hub=new Vector3(-2.07f,1.15f,1.07f); // Middle of the net drum.
-        // Takes the wound net out of the drum's mesh and makes it a part of its own, so that it can get thinner. drum: that part. mesh: its shapes.
+        // Takes the wound net out of the drum's mesh and makes it a part of its own, so that TrawlView can show its own instead. drum: that part. mesh: its shapes.
         void Unwind(Transform drum,Mesh mesh)
         {
             const float left=-2.92f,right=-1.22f,bare=.45f; // Inner faces of the drum's two cheeks, and the radius of the steel between them, metres.
@@ -218,10 +218,7 @@ namespace Minnow.Heron
             var drum=parts["drum"];
             drum.localRotation=Quaternion.Euler(spin*Mathf.Rad2Deg,0,0);
             drum.localPosition=hub-drum.localRotation*hub;
-            if(wound){ // The net on the drum gets thinner as it runs out.
-                float thick=trawl!=null&&w.Trawl!=null?trawl.Wound:1;
-                wound.localScale=new Vector3(1,thick,thick);wound.localPosition=new Vector3(0,hub.y,hub.z)*(1-thick);
-            }
+            if(wound)wound.gameObject.SetActive(trawl==null||w.Trawl==null); // Aboard, TrawlView draws the net on the drum, coil by coil.
             var net=parts["wing"];
             bool plain=w.NetPhase!=0&&w.Trawl==null; // Only the practice scene shows the ring as one stiff model. Aboard, TrawlView draws it.
             net.gameObject.SetActive(plain);

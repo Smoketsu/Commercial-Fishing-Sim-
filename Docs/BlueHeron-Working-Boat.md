@@ -193,17 +193,20 @@ The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It
 | `Crane`, `Swing(w,afloat,catching,dt)` | | The crane below, and what sends it to where it is needed next |
 | `side_`, `tow`, `fall` | .85 m | Middle of the crane's block while the ring net runs over it and while it tows the dredge, and the rope between that and the bag's ring |
 | `Reeve(from,radius)` | | The rope from the bag's ring up over the sheave and back |
-| `Turned`, `reeled`, `Reel(out_)` | radians | How far the drum has turned. It grows while the top goes forward, which brings a net in. `Reel` turns it by the metres of net that went off it or onto it since the last frame, which `reeled` remembers. `paid` tells that this is known, and false lets the next net start from nothing |
-| `OnDrum(to,much,sunk)`, `lay`, `hub`, `drum` | .7, .8 m | Starts `line` with the piece of a net that lies on the drum, and gives the place where the net leaves it towards `to`. `much` is how much of that piece there is, `sunk` how deep it lies in the other layers. `lay` is half its width there, `hub` the middle of the drum and `drum` its radius with all its net |
-| `Wound`, `core` | 1 to .66 | Size of the net on the drum. `HeronView.Unwind` takes that net out of the drum's mesh, and `wound` is scaled by it |
+| `Spool`, `trawl`, `seine` | | The net on the drum, see below, and the two nets that can be wound up there |
+| `Reel(to,from,dt)`, `on`, `aim`, `miss`, `known` | m | Winds the net until `to` metres are on the drum, coming from the point `from`. `on` is what is there, `aim` what should be, and `miss` the difference that is left when the net passes from one hand to the next, such as from the winch to the crane. It evens out within a second. `known` is false before the first frame of a net, which then lies there at once |
+| `Held`, `Brail`, `floats`, `whole`, `gap` | 8.5, 1.5, 44 | Metres of the ring net without corks, metres by which the ends of the trawl's headline come aboard before its middle, corks on the ring net, half its length, and metres from cork to cork |
 | `Bag`, `Hook`, `Low`, `Tied`, `Gape` | | Whether the bag is in sight, its upper and lower end, that nobody has untied it, and how far its mouth is open, 0 to 1 |
 | `Kind`, `Mates` | | What is in it, and how many fish are drawn beside each counted one |
 | `load`, `Fat`, `Deep` | | Smoothed weight of the bag, in mackerel. From it come half its thickness and how high the fish stand in it |
-| `chain`, `old`, `side`, `links` | 9 | Points of the line through the middle of the bag, where they were a hundredth of a second ago, and a way across the bag at each. They hang, swing and fold like a rope, stiffer where the fish are. `Rail` keeps them over the transom and the bulwark |
+| `chain`, `old`, `side`, `links` | 9 | Points of the line through the middle of the bag, where they were a hundredth of a second ago, and a way across the bag at each. They hang, swing and fold like a rope, stiffer where the fish are. `Rail` keeps them off the transom and the bulwark: `Wall` pushes a point out at the side if it is nearer to that than to the top. After a frame of more than `longest` (.3 s) the bag moves along with its hook |
 | `bob`, `heave`, `sag`, `heavy`, `beat`, `rest` | .2 m, 170, 8, 2.6 | How far its ropes have stretched and how fast, how far a full bag stretches them, the load that counts as full, and the pace and calming of that spring. An emptied bag jumps up |
 | `Thick(d)`, `Surface(d,a,more)` | | Half the thickness of the bag `d` metres over the knot, and the place there at the angle `a` round it |
 | `Within(p,r)` | | Keeps one ball of a fish, `r` half as wide, inside the netting while it pours out. False once it is under the mouth |
-| `Bundle(from)`, `line` | | Gathered netting along `line`: folded cloth with twine wound round it. Each point of `line` has its place (`At`), half the thickness of the netting both ways (`Wide`, `Tall`) and the way it is spread (`Flat`). `from` makes the folds travel with the net |
+| `Gather(line,from,folds,twine)`, `line`, `Twines` | 6 | Gathered netting along `line`: folded cloth with twine wound round it, `Twines` strands each way. Each point of `line` has its place (`At`), half the thickness of the netting both ways (`Wide`, `Tall`) and the way it is spread (`Flat`). `from` is the metres of net up to the first point, so that the folds travel with the net |
+| `Across(along,flat,w,h)` | | The way across a net that runs along `along`. Where it runs off sideways its rows slide past each other, so a bend makes it narrower (`w`) and it does not cross itself |
+| `Lace(from,all)` | | The two ropes along the edges of the netting in `line`, and the floats that are not on the drum yet |
+| `lies`, `turns`, `sideways`, `folded` | 0 to 1 | In `Lift`: how far the rows of the net to the hanging bag have turned where it folds back over the coils, how far they should, the way they lie then, and whether it does fold back |
 | `knee`, `lift`, `slip` | | In `Lift`, for the slack net behind the bag: where along it the roller on the transom is, 0 to 1, how far that holds it up, metres, and how far the empty ring net has slipped off the crane's block |
 | `Wet`, `Broke` | | Seconds since the bag broke the surface, and where |
 | `Anew`, `tick` | | This was the first step of a trip, seen by `HeronWatch.Tick` starting again. `HeronNets` and `FishPour` then forget the last trip |
@@ -213,14 +216,32 @@ The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It
 | `gone`, `burst` | | Seconds since the last fish left the bag and since it was untied |
 | `idle`, `carry`, `leave` | .4, 3.3, 6.2 s | How long the empty bag still hangs there, how long the crane then takes to lay its neck on the drum, and when the drum has wound it up, counted from the last fish |
 | `shed`, `Shed(w)`, `Out(since,afloat)` | | A new net goes out while the crane still holds the empty bag. The bag is the end of that net, so the crane takes it out to the sea again: `Shed` starts that, and `Out` is where its ring then is. Once the bag lies on the drum it goes out with the net instead |
-| `lead`, `run_`, `sheds`, `Since(w)` | 1, 2.6 s | Seconds of the shooting until the net's end is at the sea, which are `run_` from the drum and `sheds` with the empty bag on the crane, and how long the shooting has lasted |
+| `lead`, `run_`, `Sheds(t)`, `Since(w)` | 1.4, 2.6 or 1.7 s | Seconds of the shooting until the net's end is at the sea, which are `run_` from the drum and `Sheds` with the empty bag on the crane (trawl, ring net), and how long the shooting has lasted |
+| `let`, `low` | | Seconds since the crane let go of the end of a new net, and how far its bare hook is down at the sea, 0 to 1. It goes down before a haul and up again after a net went out |
 | `part`, `again`, `lifts`, `aside` | | In `Towed`: share of the net between drum and stern that is out while the crane has the bag, whether the crane takes it out first or lifts it in, and how far the net's end is drawn across to where the crane takes it, 0 to 1 |
 | `Wind(since)`, `wind`, `laid` | 4.4 | How far the drum has turned by then to wind up the empty bag, and how far it turns in all, radians. `laid` tells that the neck is on the drum and the crane has let go |
 | `share`, `far`, `reach`, `open`, `spread` | | In `Towed`: share of net and ropes that is out, metres from the drum to the cod end and from the transom to the mouth, and how wide the mouth is |
 | `Middle(s)`, `Wide(m)` | | Middle of the net `s` metres from the drum, and half its width `m` metres from its cod end |
+| `half`, `sure`, `drawn`, `tip` | | In `Towed`: share of the time that the net itself takes and not its ropes, how much the net points to its mouth and not straight astern, how far the headline is drawn out along the net, 0 to 1, and metres from the drum to where the netting starts |
 | `At(d)`, `run`, `tail` | | In `Ringed`: a place on the cork line, `d` metres of net from the far side of the ring, metres of each half that are out of the water, and how far the end of the net is from the water, on its way out from the drum or in again |
 | `road`, `mile`, `Road(p)`, `Way(s)` | | In `Ringed`: the way of the net through the air, as points and the metres to each, from the water over the sheave to the drum and round it. `Road` adds a point, and `Way` gives the place `s` metres along |
 | `Spread(s)`, `Half(s)`, `pull`, `corner` | −.05 m | Which way the net is spread there and half how wide, how much of the ring is drawn to the corner of the boat, and how far forward of the transom that corner lies |
+
+The net on the drum, in [HeronSpool.cs](../Assets/Minnow/Core/HeronSpool.cs). Each net is worked out once as a long spiral, and every metre that comes in or goes out is a metre of it. So the net grows coil by coil, and its floats lie where they came on:
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `Hub`, `Brim`, `bit` | .74 m, .2 rad | Middle of the drum, how far from its axle the whole net reaches, and the turn from one ring of cloth to the next |
+| `Coil(towed,lead,net)` | | One net, wound up: `towed` for the trawl, which lies wide over its own ropes, and not for the ring net, which goes from cheek to cheek (`across`, 3.9 turns) and then starts the next layer. `lead` and `net` are metres of rope and of netting |
+| `Cloth`, `Twine`, `Rope`, `Corks` | | Its tube of cloth, its strands, and its floats, each with the turn it lies at, its place across the net and its size. All as they lie at a turn of 0 |
+| `Full`, `Lead`, `Most`, `Bare`, `first`, `metre` | | Metres of it, metres of rope at its start, the turn with all of it on, rings of the spiral that have no netting, the turn where the netting starts, and the metres at every `bit` |
+| `Far(turn)`, `Along(turn)`, `Wide(turn)`, `Tall(turn)`, `Last(turn)` | | How far from the axle and along it the net lies at a turn, half its width and thickness, and how far it is drawn together at its end |
+| `Ring(turn,drum)`, `Edge(turn,side,drum)` | | The ring of cloth and a place on the outside there, with the drum turned by `drum` |
+| `Angle(on)`, `Metres(turn)` | | The turn at which so many metres are on, and back |
+| `Net`, `On`, `Coiled`, `Face`, `Turned` | | The net that is fitted, its metres on the drum, the turn of the drum since it was bare, where the net leaves it as an angle from the top, and the turn of the drum: `Coiled` and `Face` together. It grows while the top goes forward, which brings a net in |
+| `Rings`, `Threads`, `Bits`, `End` | | How many rings of `Cloth`, strands of `Twine` and pieces of each rope are on, and where the net leaves the drum |
+| `Wind(on,to,dt)`, `Hold(on)`, `Spin(turn)`, `Meet(to)` | | Winds it to `on` metres with the net coming from `to`, does that without turning `Face`, turns the drum on with the end of the net, and the angle where a net from there meets the drum |
+| `Leave(line,to,from)` | | Starts a line of free netting at the drum. Gives the place where it leaves and the metres up to its first ring (`from`) |
 
 The folding crane on the port side holds all of this, in [HeronCrane.cs](../Assets/Minnow/Core/HeronCrane.cs). Like the nets it is only a picture that each screen works out by itself: nobody bumps into it, it is not in the packet, and no rule waits for it. It swings out over the stern when a haul starts, lifts the bag with its block, dips under the weight, springs up as the fish run out, and folds back. The ring net runs over its block on the port side, and the dredge is towed and lifted by it. `only HeronCraneArm` checks it:
 
@@ -279,6 +300,7 @@ What [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) keeps for the f
 | --- | --- | --- |
 | `nets`, `pour` | | The `HeronNets` and the `FishPour` of this screen |
 | `twine`, `ropes`, `drops`, `corks`, `folds`, `heart`, `inside` | | The three `StrandMesh`es that show the strands, the floats, the two `ClothMesh`es for the tubes of cloth, and the paint of the bag's inside, which is pink behind shrimp |
+| `spool`, `coil`, `coilTwine`, `coilRopes`, `coiled` | | What turns with the drum: the cloth, twine and ropes of `HeronSpool.Coil`, and the net that they show. They are built once for each net, and `Cut` then draws as much of them as is on the drum. `HeronView` hides the net of the drum's own model |
 | `limp`, `Limp`, `looks`, `Look`, `Bends` | 13 | One object for each fish of the pour, and for each kind its materials and its mesh bent in 13 steps. Only a mesh that the game may read can be bent, so `AstraModels` keeps `LooseMackerel` and `LooseHerring` readable. Another one stays straight |
 | `water` | | The [NettedFish](../Assets/Minnow/Runtime/NettedFish.cs) that moves the fish and makes their splashes. Tin Minnow's net uses the same class |
 | `caught`, `caughtKind` | | Models of those fish, and the kind each one shows now |

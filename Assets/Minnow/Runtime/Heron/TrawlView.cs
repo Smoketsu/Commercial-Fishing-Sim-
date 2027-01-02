@@ -16,6 +16,11 @@ namespace Minnow.Heron
         readonly StrandMesh twine,ropes,drops; // Their netting, their ropes, and the water that runs out of the bag and splashes off the fish.
         readonly ClothMesh folds,heart;     // Gathered netting, and the dark inside of the full bag.
         readonly Material inside;           // Of that inside.
+        // The net on the drum, see HeronSpool: everything that turns with the drum, its cloth, its twine and its ropes, and the net that they show now.
+        readonly Transform spool;
+        readonly ClothMesh coil;
+        readonly StrandMesh coilTwine,coilRopes;
+        HeronSpool.Coil coiled;
         // One fish of the pour: the object that is moved, the part of it that holds the mesh, its filter and renderer, and the look it has now.
         struct Limp{public Transform Root,Part;public MeshFilter Mesh;public MeshRenderer Skin;public Look Look;}
         readonly List<Limp> limp=new List<Limp>(); // As many as were ever needed at once.
@@ -49,10 +54,8 @@ namespace Minnow.Heron
         Vector3 mouth;                      // Smoothed mouth of the net in the world.
         bool towing;                        // The net was drawn in the last frame.
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
-        // Share of the full net that is still on the drum, see HeronNets. HeronView draws that.
-        public float Wound=>nets.Wound;
-        // How far the drum has turned to bring its nets in, radians. See HeronNets.
-        public float Turned=>nets.Turned;
+        // How far the drum has turned to bring its nets in, radians. See HeronSpool.
+        public float Turned=>nets.Spool.Turned;
         readonly List<(float Up,float Lean)> lie=new List<(float,float)>(); // How each loose fish lies on the others, see DeckPile.Settle.
         readonly Vector3[] ground=new Vector3[Minnow.Spill.SpillBed.Capacity]; // Where the fish in each slot would lie on the bare deck. Runs smoothly between two packets.
         readonly Quaternion[] face=new Quaternion[Minnow.Spill.SpillBed.Capacity]; // And how it would be turned there.
@@ -79,24 +82,29 @@ namespace Minnow.Heron
             }
             // The strands of the nets and of the bag.
             StrandMesh Strands(string name,Material look_,int most)=>new StrandMesh(NetRigView.Group(root,name,Vector3.zero),look_,name,most);
-            twine=Strands("Netting",Paint("Twine",new Color(.045f,.24f,.21f),0),2400);ropes=Strands("Net ropes",rope,420);
+            var twine_=Paint("Twine",new Color(.045f,.24f,.21f),0);
+            twine=Strands("Netting",twine_,2400);ropes=Strands("Net ropes",rope,420);
             var clear=Paint("Running water",new Color(.75f,.85f,.88f),0);clear.SetFloat("_Smoothness",.9f);
             drops=Strands("Dripping water",clear,180);
-            var wet_=Paint("Wet netting",new Color(.022f,.11f,.095f),0);wet_.SetFloat("_Smoothness",.5f);
+            var wet_=Paint("Wet netting",new Color(.03f,.15f,.125f),0);wet_.SetFloat("_Smoothness",.5f);
             inside=Paint("Inside of the bag",dark,0);inside.SetFloat("_Smoothness",.15f);
             folds=new ClothMesh(NetRigView.Group(root,"Gathered netting",Vector3.zero),wet_,"Gathered netting");
             heart=new ClothMesh(NetRigView.Group(root,"Inside of the bag",Vector3.zero),inside,"Inside of the bag");
+            spool=NetRigView.Group(root,"Net on the drum",Vector3.zero);
+            coil=new ClothMesh(NetRigView.Group(spool,"Coils",Vector3.zero),wet_,"Coils");
+            StrandMesh Wound(string name,Material look_,int most)=>new StrandMesh(NetRigView.Group(spool,name,Vector3.zero),look_,name,most);
+            coilTwine=Wound("Twine of the coils",twine_,3200);coilRopes=Wound("Ropes of the coils",rope,1000);
             if(rod!=null && sea!=null)water=new NettedFish(root,rod,paints,lit,HeronTrawl.Shown,sea);
             for(int n=0;n<2;n++)warps[n]=NetRigView.Part(root,PrimitiveType.Cylinder,rope,Vector3.zero,Vector3.one);
             telltale=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.36f);
             trip=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.9f);
             shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);mend=new MendView(root,Paint);
-            crane=new CraneView(nets.Crane,deck,Paint("Crane beam",new Color(.6f,.48f,.32f)),Paint("Crane rod",new Color(.75f,.77f,.8f),.9f));
+            crane=new CraneView(nets.Crane,deck,Paint("Crane beam",new Color(.6f,.48f,.32f)),Paint("Crane rod",new Color(.2f,.24f,.33f),.9f));
         }
         static readonly Color dark=new Color(.03f,.04f,.045f),pink=new Color(.42f,.15f,.09f); // Behind fish, and a bag full of shrimp.
         public void Dispose()
         {
-            folds.Dispose();heart.Dispose();
+            folds.Dispose();heart.Dispose();coil.Dispose();coilTwine.Dispose();coilRopes.Dispose();
             foreach(var l in looks.Values)if(l!=null)foreach(var m in l.Bent)if(m!=l.Straight)Object.Destroy(m);
             twine.Dispose();ropes.Dispose();drops.Dispose();shrimp.Dispose();scallops.Dispose();mend.Dispose();crane.Dispose();foreach(var m in paints)Object.Destroy(m);
         } // The boat model destroys the rest.
@@ -178,6 +186,11 @@ namespace Minnow.Heron
             foreach(var (at,speed) in pour.Spray)drops.Thread(at.U(),(at-speed*.02f).U(),.006f);
             drops.Show();
             folds.Show(nets.Folds);heart.Show(nets.Heart);inside.SetColor("_BaseColor",nets.Kind==ShrimpGround.Kind?pink:dark);
+            // The coils are built once for each net. After that they only turn, and as many of them are seen as are on the drum.
+            var reel=nets.Spool;
+            if(coiled!=reel.Net){coiled=reel.Net;coil.Show(coiled.Cloth);Draw(coilTwine,coiled.Twine);Draw(coilRopes,coiled.Rope);}
+            coil.Cut(reel.Rings);coilTwine.Cut(reel.Threads);coilRopes.Cut(2*reel.Bits);
+            var hub=HeronSpool.Hub.U();spool.localRotation=Quaternion.Euler(reel.Turned*Mathf.Rad2Deg,0,0);spool.localPosition=hub-spool.localRotation*hub;
             while(corks.Count<nets.Corks.Count)corks.Add(NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one));
             for(int i=0;i<corks.Count;i++)
             {
