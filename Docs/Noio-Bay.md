@@ -107,10 +107,9 @@ Generate Sea Trial first. Then run the play test `ShowsNoioBay` and take picture
 
 ## Next
 
-Before the bay opens (`Open` in [Region.cs](../Assets/Minnow/Core/Region.cs)):
+Before the bay opens (`Open` in [Region.cs](../Assets/Minnow/Core/Region.cs)), play a day there by hand, alone and with two or more players, and the tutorial for the [poles](Poles.md) to its end. In Unity only scripted play tests have fished so far, and the tutorial has only been started.
 
-1. Play a day there by hand, alone and with two or more players, and the tutorial for the [poles](Poles.md) to its end. In Unity only scripted play tests have fished so far, and the tutorial has only been started.
-2. Paint the postcard, `MenuCard-NoioBay.jpg`, see [Menus.md](Menus.md). Without it the job shows the bay's name on plain paper.
+Its postcard for the job table is `MenuCard-NoioBay.jpg`, see [Menus.md](Menus.md). It has not been seen in Unity yet.
 
 Done outside Unity: the quota, the tutorial, the shop's list of fish, and the scripted companies in `CareerNoio` and `CampaignTrial`. The boat needs 10.8 minutes from the pier to the reef edge and home, about as long as the longest way in [The Sounding](Sounding.md), which has 85. So `Share` stays 80.
 
