@@ -74,7 +74,7 @@ namespace Minnow.Heron
             var t=w.Trawl;
             clock+=dt;
             if(nets.Anew){fish.Clear();Spray.Clear();packed.Clear();Array.Clear(slots,0,slots.Length);} // Another trip: nothing of the last one is on deck.
-            bool full=nets.Bag && Soft(nets.Kind); // There is a bag with fish in it.
+            bool full=(nets.Bag || nets.Afloat) && Soft(nets.Kind); // There is a bag with fish in it.
             Match(t,nets);
             int want=full?t.Bag*(1+nets.Mates):0;
             while(packed.Count>want)packed.RemoveAt(0);

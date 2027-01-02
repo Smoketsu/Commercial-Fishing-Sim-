@@ -758,7 +758,7 @@ namespace Minnow
                 if(trawling)nets.Step(plant,default,p=>p,HeronWatch.Dt);
                 foreach(var p in nets.Spool.Net.Cloth.Points)Check(MathF.Abs(p.X-HeronSpool.Hub.X)<.84f && new V(0,p.Y-HeronSpool.Hub.Y,p.Z-HeronSpool.Hub.Z).Length()<.78f,$"the wound net reaches {p}, out between the cheeks of the drum");
                 double spent=0;                   // Milliseconds that the fish took in all.
-                float thin=1,low=99,wet=0;int bags=0; // Thinnest net on the drum, lowest lower end of the bag over the deck, seconds it dripped, and how often a bag came into sight.
+                float thin=1,low=99,wet=0;int bags=0,swam=0; // Thinnest net on the drum, lowest lower end of the bag over the deck, seconds it dripped, how often a bag came into sight, and how many ticks it floated before that.
                 float aside=0,stands=-99,flips=-99,turned_=float.NaN,jerk=0; // How far the full bag swings out from under its hook at most, how high the end of the empty one and of the full one comes over that, how far the drum had turned in the last frame, and the most in one frame.
                 void Watch(int ticks)
                 {
@@ -773,7 +773,7 @@ namespace Minnow
                             Check(f.At.Y>-1.2f && f.At.Y<5 && MathF.Abs(f.At.X)<6 && f.At.Z>-3 && f.At.Z<11 && MathF.Abs(f.Turn.Length()-1)<1e-3f && MathF.Abs(f.Bend)<.3f || !trawl.Landed && !trawl.Open && pour.Loose==0,$"a fish at {f.At}, bent {f.Bend}");
                         thin=MathF.Min(thin,nets.Spool.On/nets.Spool.Net.Full);
                         if(turned_==turned_)jerk=MathF.Max(jerk,MathF.Abs(nets.Spool.Turned-turned_));turned_=nets.Spool.Turned;
-                        Check(nets.Twine.Count<2400 && nets.Rope.Count<400 && nets.Drops.Count<80,$"{nets.Twine.Count} strands, {nets.Rope.Count} ropes and {nets.Drops.Count} drops have room"); // See TrawlView.
+                        Check(nets.Twine.Count<3500 && nets.Rope.Count<560 && nets.Drops.Count<110,$"{nets.Twine.Count} strands, {nets.Rope.Count} ropes and {nets.Drops.Count} drops have room"); // See TrawlView.
                         foreach(var cloth in new[]{nets.Folds,nets.Heart})
                         {
                             Check(cloth.Points.Count==cloth.Ends.Sum()*HeronNets.Sides,"whole rings");
@@ -790,7 +790,7 @@ namespace Minnow
                             Check((s.A-s.B).Length()<60 && MathF.Abs(s.A.X)<80 && MathF.Abs(s.A.Y)<20 && MathF.Abs(s.A.Z)<80,"strand from "+s.A+" to "+s.B);
                         if(nets.Bag)
                         {
-                            if(!had)bags++;
+                            if(!had){bags++;if(trawl.Bag>0)Check((nets.Low-last).Length()<.2f && swam>25,$"the crane takes the bag at {nets.Low}, {swam} ticks long it floated, last at {last}");}
                             else Check((nets.Low-last).Length()<(trawl.Bag>0?.2f:.5f),$"the bag jumps from {last} to {nets.Low} in phase {plant.NetPhase}, {plant.NetTime:F1} s left");
                             float end=nets.Low.Y; // Its lower end.
                             if(trawl.Bag>0 && nets.Hook.Y>.2f)flips=MathF.Max(flips,end-nets.Hook.Y);
@@ -803,7 +803,7 @@ namespace Minnow
                             Check(nets.Tied==(!trawl.Open && trawl.Bag>0),"tied until somebody unties it");
                             if(nets.Drops.Count>0)wet+=HeronWatch.Dt;
                         }
-                        had=nets.Bag;last=nets.Low;
+                        swam=nets.Afloat?swam+1:nets.Bag?swam:0;had=nets.Bag;last=nets.Low;
                     }
                 }
                 if(trawling)for(int s=1;s<9 && trawl.Bag<32;s++)TowPast(t,s,1.5f);
@@ -1010,7 +1010,7 @@ namespace Minnow
                 {
                     t.Run(1);if(++wait<(n%40<20?20:1))continue;
                     nets.Step(plant,t.Hull.Local(trawl.Mouth)+V.UnitZ*HeronHull.Mid,p=>new V(p.X,sea,p.Z),HeronWatch.Dt*wait);wait=0;
-                    if(nets.Bag)over=MathF.Max(over,nets.Low.Y-nets.Hook.Y);
+                    if(nets.Bag && nets.Hook.Y>.2f)over=MathF.Max(over,nets.Low.Y-nets.Hook.Y); // Before that it still floats.
                 }
                 Check(trawl.Landed && over<-1.3f,$"the end of the full bag comes {over:F2} m over its hook");
             }
@@ -1024,7 +1024,7 @@ namespace Minnow
                     t.Hull=Hull(t.Hull.Origin+V.UnitZ*(speed*Motor.Dt),speed);t.Run(1);float before=nets.Spool.Turned;
                     nets.Step(plant,t.Hull.Local(trawl.Mouth)+V.UnitZ*HeronHull.Mid,p=>new V(p.X,sea,p.Z),HeronWatch.Dt);
                     if(n<=450)continue;
-                    V end=nets.Corks.First(c=>c.Size>.4f).At;var line=nets.Corks.Where(c=>c.Size<.4f).ToArray();float now=(line[0].At-line[^1].At).Length(); // The headline's floats.
+                    V end=nets.Corks.First(c=>c.Size==HeronNets.Buoy).At;var line=nets.Corks.Where(c=>c.Size<HeronNets.Buoy).ToArray();float now=(line[0].At-line[^1].At).Length(); // The headline's floats.
                     if(n>451)opens=MathF.Max(opens,MathF.Abs(now-wide));
                     wide=now;
                     if(n>451)jump=MathF.Max(jump,(end-last).Length());
@@ -1043,9 +1043,14 @@ namespace Minnow
                 if(!trawling)t.Park(1);
                 t.Stand(1,.3f,1.45f);if(trawling)t.Must(1,Chore.FitTrawl,true);
                 int most=0,frames=0;              // Most rings of netting in one tube, and how often that was looked at.
+                void Real(V p,string what)=>Check(float.IsFinite(p.X+p.Y+p.Z),$"{what} is at {p}, phase {plant.NetPhase}, {plant.NetTime:F2} s left"); // p: a place that has to be made of real numbers. what: its name.
                 void Look(float dt)               // dt: seconds since the last look.
                 {
-                    nets.Step(plant,t.Hull.Local(t.Ship.Trawl.Mouth)+V.UnitZ*HeronHull.Mid,p=>new V(p.X,-1.25f,p.Z),dt);frames++;
+                    nets.Step(plant,t.Hull.Local(t.Ship.Trawl.Mouth)+V.UnitZ*HeronHull.Mid,p=>{Real(p,"a place on the sea");return new V(p.X,-1.25f,p.Z);},dt);frames++;
+                    foreach(var c in nets.Corks)Real(c.At,"a float");
+                    foreach(var p in nets.Folds.Points)Real(p,"the cloth");
+                    foreach(var l in new[]{nets.Twine,nets.Rope})foreach(var x in l)Real(x.A+x.B,"a strand");
+                    Check(!trawling || nets.Corks.Count(c=>c.Size==HeronNets.Buoy)<=1,$"two floats on the cod end, phase {plant.NetPhase}, {plant.NetTime:F2} s left");
                     foreach(int rings in nets.Folds.Ends)most=Math.Max(most,rings);
                     Check(most<100,$"{most} rings of netting in one piece, phase {plant.NetPhase}, {plant.NetTime:F2} s left");
                 }
@@ -1057,6 +1062,48 @@ namespace Minnow
                 t.Must(1,Chore.Net);Move();Check(plant.NetPhase==2,"the net is out");
                 t.Stand(1,.3f,1.45f);t.Must(1,Chore.Net);Move();
                 Check(plant.NetPhase==0 && most>10 && frames>3000,$"{frames} looks at a net on its way, {most} rings");
+            }
+        });
+        // Three full hauls in waves, from the first tick of the winch until the bag hangs: its float stays with it, water only runs out of netting, and it does not spin.
+        static void HeronNetRise()=>OnHeron(()=>
+        {
+            foreach(string gear in new[]{"trawl","shrimp net","ring net"})
+            {
+                HeronTrip t;
+                if(gear=="shrimp net"){t=Shrimping();TowMud(t,FirstShrimp(t),null);}
+                else if(gear=="trawl"){t=Trawling();for(int s=1;s<9 && t.Ship.Trawl.Bag<32;s++)TowPast(t,s,1.5f);}
+                else{t=new HeronTrip(1);t.Park(1);t.Stand(1,.3f,1.45f);t.Must(1,Chore.Net);t.Run(260);}
+                var plant=t.Ship.Plant;var trawl=t.Ship.Trawl;var nets=new HeronNets();
+                float clock=0,spin=1,strays=0,astray=0;int swam=0; // Seconds gone, least that the bag still looks the same way as one tick before (1 is the same), how far water starts from any netting and the float from the bag at most, metres, and ticks that the bag floated.
+                V was=default;bool had=false;     // The way one side of the bag looked in the last tick, and whether there was one.
+                V Sea(V p)=>new V(p.X,-1.25f+.2f*MathF.Sin(p.X*.5f+p.Z*.7f+clock*1.4f)+.1f*MathF.Sin(p.Z*1.6f-clock*2.3f),p.Z); // The place on the sea at p.
+                void Look()
+                {
+                    clock+=HeronWatch.Dt;
+                    nets.Step(plant,t.Hull.Local(trawl.Mouth)+V.UnitZ*HeronHull.Mid,Sea,HeronWatch.Dt);
+                }
+                for(int n=0;n<200;n++)Look();
+                t.Hull=Hull(t.Hull.Origin);t.Stand(1,.3f,1.45f);if(trawl.On)t.Stand(2,2.6f,5);
+                t.Run(1);t.Must(1,Chore.Net);
+                Check(trawl.Bag>0 || gear=="ring net",gear+" has a catch");
+                for(int n=0;n<900 && !trawl.Landed && !trawl.Open;n++)
+                {
+                    t.Run(1);Look();
+                    if(nets.Afloat)swam++;
+                    bool there=nets.Afloat || nets.Bag;
+                    if(there)
+                    {
+                        nets.Surface(.5f,0,0,out _,out _,out _,out V away);
+                        if(had)spin=MathF.Min(spin,V.Dot(away,was));was=away;
+                        // The float may be up to the length of the bag over it, but it does not leave it for the surface.
+                        if(gear!="ring net")astray=MathF.Max(astray,(nets.Corks.Single(c=>c.Size>=HeronNets.Buoy).At-nets.Low).Length());
+                    }
+                    had=there;
+                    if(!nets.Bag)foreach(var d in nets.Drops) // The bag's own run off the bag.
+                        strays=MathF.Max(strays,nets.Folds.Points.Count==0?99:nets.Folds.Points.Min(p=>new System.Numerics.Vector2(p.X-d.A.X,p.Z-d.A.Z).Length()));
+                }
+                Console.WriteLine($"      {gear}: {trawl.Bag} in the bag, afloat for {swam} ticks, turns {spin:F3}, float {astray:F2} m off, water {strays:F2} m from the net");
+                Check((trawl.Landed || trawl.Open) && nets.Bag && swam>25 && spin>.9f && astray<2.3f && strays<.35f,$"{gear}: afloat for {swam} ticks, turns {spin:F3}, its float {astray:F2} m off, water {strays:F2} m from the net");
             }
         });
         // The crane that holds the nets and the dredge: it stays in one piece wherever it goes, gets there in time, and folds back.
