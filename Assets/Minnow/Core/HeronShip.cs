@@ -475,7 +475,7 @@ namespace Minnow
             if(job==Chore.Sort && w.Raw==0)return "Nothing to sort";
             if(job==Chore.Cut && w.Sorted==0)return "Nothing to gut";
             if(job==Chore.Cut && t.Benches[1].Kind==MarketFish.Scallop)return "E  Bag the meat  /  "+w.Sorted+" waiting";
-            if(job==Chore.Pack)return w.Cut==0?"Nothing to ice":"E  Take iced crate"+(w.Cut>1?"  /  "+(w.Cut-1)+" more to ice":"");
+            if(job==Chore.Pack)return w.Cut==0?"Nothing to ice":"E  Take iced crate"+(w.Cut>1?"  /  "+(w.Cut-1)+" more waiting":"");
             string text=HeronUI.Prompt(w,seat);
             return h.Box?text+"     G  Put down":text;
         }

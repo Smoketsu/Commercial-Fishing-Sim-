@@ -320,7 +320,7 @@ namespace Minnow
                 new TutorialStep("Push them down the hatch",()=>Down() && (shrimp || T().Loose.Count==0 && !T().Landed),
                     Post(0,(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2))}.ToList();
             if(shrimp)steps.Add(new TutorialStep("Clear crabs and fish off",()=>P().Sorted+P().Cut+P().Boxes>0,Post(-1.77f,5.17f),"Grab crabs from behind, they pinch"));
-            return new Tutorial(shrimp?TutorialKind.Shrimp:TutorialKind.Trawl,"Gut, ice and stow them as always",steps.ToArray(),Help,
+            return new Tutorial(shrimp?TutorialKind.Shrimp:TutorialKind.Trawl,"Sort, gut, ice and stow the catch",steps.ToArray(),Help,
                 at=>at>1 && at<5 && !Ashore() && P().NetPhase==0?1:at,pen-Soundings.Unit(course)*gone,course);
         }
         /// <summary>Pole fishing for skipjack in Noio Bay, beside a school that stays put and hungry. The bait is aboard already.</summary>
@@ -344,7 +344,7 @@ namespace Minnow
                 w.Hold(fish,Fishery.Flat(hull.World(beside)));
                 if(fed)R().Tease();
             }
-            return new Tutorial(TutorialKind.Poles,"Gut, ice and stow them as always",new[]{
+            return new Tutorial(TutorialKind.Poles,"Sort, gut, ice and stow the catch",new[]{
                 new TutorialStep("Turn on the spray",()=>R()?.Spray==true,well,"It hides the boat from the fish"),
                 new TutorialStep("Throw bait twice",()=>fed,well,"Real trips: net the bait inshore first"),
                 new TutorialStep("Take a pole",()=>Mine()>=0,Post(PoleRig.Rail[2].X,PoleRig.Rail[2].Y),"In a crew, one keeps throwing bait"), // The third pole. Fish from the first two drop through the hatch by themselves.

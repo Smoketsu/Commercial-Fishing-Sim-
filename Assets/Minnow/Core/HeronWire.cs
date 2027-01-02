@@ -6,7 +6,7 @@ namespace Minnow.Heron
 {
     public static class HeronWire
     {
-        public const byte Layout=142; // Raise when the fields below change. Also the practice scene's protocol number.
+        public const byte Layout=143; // Raise when the fields below or the choice of a bench (HeronWatch.Context) change. Also the practice scene's protocol number.
         // Snapshots contain all moving cargo, including after a late join. A dropped datagram
         // never strands a crate. The host alone accepts commands and assigns crew slots.
         public static byte[] Write(HeronWatch w,int seat)

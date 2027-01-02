@@ -163,7 +163,7 @@ namespace Minnow
 
                 GUILayout.Space(8);GUILayout.Label("<b>Fish</b>");
                 // The chest and its pads are Tin Minnow's. The Heron keeps her catch in crates in the hold.
-                if(Deck.Big)GUILayout.Label(Deck.Pick("","The Blue Heron has no ice chest to fill. Catch fish with her net.",
+                if(Deck.Big)GUILayout.Label(Deck.Pick("","The Blue Heron has no ice chest to fill. Catch fish with her "+(Region.Now.Id==RegionId.NoioBay?"poles.":"net."),
                     "The Northbound has no ice chest to fill. Catch crab with her pots."));
                 if(sim.Crab!=null && GUILayout.Button("Pots in the water are ready to lift"))
                     Say(sim.Crab.Ripen(),"Every pot in the water has soaked long enough","No pot is in the water");
