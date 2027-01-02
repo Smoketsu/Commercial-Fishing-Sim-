@@ -44,7 +44,7 @@ namespace Minnow
             // Twelve boxes from her stern net, a small part of what she can carry.
             new CatchPlan{Fish=MarketFish.Mackerel,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},
             new CatchPlan{Fish=MarketFish.Herring,Gear="Blue Heron net",Day=1800,Buy=Installation.Heron,Heron=true},
-            // Four live baskets of 20 crab at $12.50.
+            // Less than one basket of 20 crab at $75. Left as it was when four baskets at $12.50 were all she could bring.
             new CatchPlan{Fish=MarketFish.KingCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
             // Eight boxes of four scoops at $37.50. Fewer than herring, because each box is picked clean by hand. An estimate.
             new CatchPlan{Fish=MarketFish.Shrimp,Gear="Blue Heron shrimp net",Day=1200,Buy=Installation.Heron,Heron=true},
@@ -58,7 +58,7 @@ namespace Minnow
             // The same boxes as herring at the same price.
             new CatchPlan{Fish=MarketFish.Salmon,Gear="Net",Day=900,Buy=Installation.Net},
             new CatchPlan{Fish=MarketFish.Salmon,Gear="Blue Heron ring net",Day=1800,Buy=Installation.Heron,Heron=true},
-            // The same baskets as king crab.
+            // The same as king crab.
             new CatchPlan{Fish=MarketFish.JonahCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
             // Six boxes of four at $37.50. Two scripted players, one of them on the bait, bring 18 to 25 fish home from two schools. More poles fill the twelve boxes.
             new CatchPlan{Fish=MarketFish.Skipjack,Gear="Blue Heron poles",Day=900,Buy=Installation.Heron,Heron=true},

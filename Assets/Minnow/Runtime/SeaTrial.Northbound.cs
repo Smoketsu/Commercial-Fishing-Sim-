@@ -121,7 +121,7 @@ namespace Minnow
                 if(b.Place==BasketPlace.None)continue;
                 if(!b.Booked)open++;
             }
-            if(open+s.Booked>0)ShipRow(ref y,$"Wells {s.Booked}/{NorthboundShip.Baskets}    {CrabGuide.Water(s)}",!s.Flow);
+            if(open+s.Booked>0)ShipRow(ref y,$"Baskets {s.Booked}/{NorthboundShip.Baskets}    {CrabGuide.Water(s)}",!s.Flow);
             string dry=CrabGuide.Dry(s,out int left); // left: seconds until the price drops.
             if(dry!=null)ShipRow(ref y,dry,left<30);
             if(open>0 && board!=null && board.Tied)ShipRow(ref y,$"{open} not latched   Will not sell",true);

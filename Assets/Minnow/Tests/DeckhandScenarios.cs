@@ -541,13 +541,13 @@ namespace Minnow
             // One pot is down and the boat stays beside it: there is room for more, so it asks to move on.
             b.Hull=HandBoat.Still(ground-V.UnitZ*24);b.Until(()=>ship.Rail<0 && ship.Pots.Any(p=>p.State==CrabPotState.Down),6000,"a pot goes down");
             b.Run(100);Check(ship.Hooks(b.Hull) && b.Hand.Doing=="Move on for the next pot","asks to move on: "+b.Hand.Doing);
-            for(int t=0;t<39000 && ship.Live.Count(x=>x.Latched)<4;t++)
+            for(int t=0;t<48000 && ship.Live.Count(x=>x.Latched)<6;t++) // The fifth and sixth come from pots that it sets again.
             {
                 if(t%100==0 && ship.Rail<0 && ship.Table==0)
                 {
                     int down=ship.Pots.Count(p=>p.State==CrabPotState.Down),used=ship.Live.Count(x=>x.Place!=BasketPlace.None);
                     if(down+used<4)b.Hull=HandBoat.Still(ground+V.UnitZ*16*(down-1.5f));
-                    else if(down>0)
+                    else if(down==4) // With fewer she stays where the last one came up, and it goes over the side there again.
                     {
                         var next=ship.Pots.Where(p=>p.State==CrabPotState.Down).OrderBy(p=>p.Since).First();
                         b.Hull=HandBoat.Still(next.Point-Fishery.Flat(NorthboundHull.Launcher));
@@ -557,7 +557,7 @@ namespace Minnow
             }
             ship.Stow(null);int crab=ship.Live.Where(x=>x.Booked).Sum(x=>x.Count),dollars=CommercialHold.Price(MarketFish.JonahCrab)*crab/100;
             Console.WriteLine($"      ${dollars}, {crab} crab in {b.Tick/3000f:F1} min");
-            Check(dollars>=875,$"crab ${dollars}: "+b.Log.Tail);
+            Check(ship.Booked==6 && crab==120,$"{crab} crab in {ship.Booked} baskets: "+b.Log.Tail);
         });
 
         // The breaker trips while a pot hangs at the rail. The deckhand goes below, resets it and brings the pot aboard.

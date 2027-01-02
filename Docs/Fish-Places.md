@@ -86,7 +86,7 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `MarketFish.JonahCrab` | CommercialHold.cs | 9 | New kind, saved by number |
 | `MarketFish.Skipjack` | CommercialHold.cs | 12 | New kind, saved by number. $37.50 a fish, as a herring |
 | `CommercialHold.Live(kind)` | CommercialHold.cs | | Crab, which are sold alive |
-| Price of a pollock, a Jonah crab | CommercialHold.cs | $25, $12.50 | As a mackerel and a king crab |
+| Price of a pollock, a Jonah crab | CommercialHold.cs | $25, $75 | As a mackerel and a king crab |
 | `NorthboundShip.Kind`, `CrabGrams` | NorthboundShip.cs | 600 or 5,000 g | The crab of the water she sails, and the weight of one |
 | `PollockGrams` | NetHaul.cs | 1,100 | Weight of a netted pollock |
 | `Moved(c)` | PortCodec.Commercial.cs | | The contract with the fish that took the old one's place |

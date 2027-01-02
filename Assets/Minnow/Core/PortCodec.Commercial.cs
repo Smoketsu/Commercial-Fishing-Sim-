@@ -145,7 +145,7 @@ namespace Minnow
         static CargoBatch[] ReadBatches(BinaryReader r)
         {
             int n=r.ReadByte();Check(n<=CommercialHold.Racks);
-            int well=CommercialHold.LiveSlot; // Lowest live well the next crab basket may stand in.
+            int well=CommercialHold.LiveSlot; // Lowest place in the live wells that the next crab basket may stand in.
             var bins=new CargoBatch[n];int slot=0;
             for(int i=0;i<n;i++)
             {
@@ -157,7 +157,7 @@ namespace Minnow
                 Check(x.Count>=1 && x.Count<=(crab?CommercialHold.LiveCount:4) && x.Grams>0 && x.Grams<=500000*x.Count);
                 int unit=CommercialHold.Price(x.Kind); // Cents for one of the usual size. Refuses an unknown kind.
                 bool sized=CommercialHold.Sized(x.Kind);
-                int least=sized?FishMark.Worth(unit,0):unit; // Cents for the smallest and, on the next line, the largest one.
+                int least=sized?FishMark.Worth(unit,0):crab?CommercialHold.OldCrab:unit; // Cents for the smallest and, on the next line, the largest one.
                 int most=sized?FishMark.Worth(x.Kind==MarketFish.Cod?CommercialHold.CutCod:unit,FishMark.Steps):unit;
                 Check(x.Fresh>=least*x.Count && x.Fresh<=most*x.Count && x.Fresh%50==0 && x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh);
             }

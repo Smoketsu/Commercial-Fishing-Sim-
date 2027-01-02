@@ -44,7 +44,7 @@ The intake hatch is also a way down. Jump at it from the deck, from up to 1 m aw
 What can go wrong:
 
 - A crab turns its claws toward a hand. Taken from the front, or held for 2.5 seconds, it pinches, and that hand can grab nothing for just over a second.
-- With all four baskets in use no more pots can be lifted.
+- The wells hold sixteen baskets, four side by side in each. With all of them in use no more pots can be lifted. No crew has time for that many in a day.
 - When several buoys are in reach, the readout shows the fullest pot, and that one comes up.
 - Let go of LMB after the haul. The brake needs a new press.
 - Above 3 knots the pot stops until the boat slows down.
@@ -82,20 +82,24 @@ The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs).
 
 ## Values
 
-**From the design:** price $5,200 after the fourth cleared contract, 20 boxes, four live baskets, 10 power units, 20 crab and 100 kg in a basket worth $250, and half value after 60 seconds without water.
+**From the design:** price $5,200 after the fourth cleared contract, 20 boxes, four live wells, 10 power units, 20 crab and 100 kg in a basket, and half value after 60 seconds without water. The design had one basket in each well and $250 for a basket.
 
 **Trial values, chosen here and easy to change:**
 
 | Name | Value | Meaning |
 | --- | --- | --- |
-| `MarketFish.KingCrab`, `JonahCrab` price | $12.50 | One crab. It makes the design's $250 basket |
+| `MarketFish.KingCrab`, `JonahCrab` price | $75 | One crab, so $1,500 a basket. See [what a day brings](#what-a-day-brings) |
+| `CommercialHold.OldCrab` | $12.50 | One crab sold before that. Only old saves have them |
+| `NorthboundShip.Wells` | 4 | Live wells aboard |
+| `NorthboundShip.Baskets`, `CommercialHold.LiveSlots` | 16 | Places for baskets in those wells. Place `n` is in well `n % 4` |
+| `NorthboundView.Seat(i)` | 80 by 84 cm apart | Where the basket at place `i` stands. `well` and `spot`: which well, and which of its four places |
 | `NorthboundShip.PotCount` | 4 | Pots aboard |
 | `NorthboundShip.SoakTicks` | 4 minutes | Time to fill a pot on a crab ground |
 | `NorthboundShip.PoorBottom` | 5 | How many times slower a pot fills anywhere else |
 | `NorthboundShip.BuoyReach` | 12 m | How close the buoy must be to lift its pot |
 | `NorthboundShip.WorkSpeed` | 1.6 m/s | Fastest speed for pot work |
 | `NorthboundShip.BlockAt` | 1 to 3 minutes | Running water before the return pipe blocks. The day's seed picks it |
-| `CrabGround.All` | 3 grounds | Name, position and crab on each. 60, 80 and 100 crab a day |
+| `CrabGround.All` | 3 grounds | Name, position and crab on each. 120, 160 and 200 crab a day, 480 in all. The same in the White Shelf |
 | `CrabGround.Radius` | 45 m | Size of a ground. The panel at the top right shows the way to the nearest one, and to the best buoy |
 | `NorthboundHull.DryKg` | 380 t | Her weight. The model gives no displacement, so this comes from her size and waterline |
 | `NorthboundHull.Thrust`, `DragScale` | 150 kN, 0.35 | Together about 10 knots |
@@ -105,9 +109,25 @@ The rules are `CrabTable` in [SortTable.cs](../Assets/Minnow/Core/SortTable.cs).
 
 Not built: nothing aboard fills her 20 boxes yet, and ice does not form on her. The live tank practice counts Reserve Air as a backup, and she does not have it yet. Two power units are kept free for heating against ice.
 
-She needs four cleared contracts, which a company reaches by signing [generated contracts](Contracts.md). `NorthboundCareer` plays an ordinary company from its first day to buying her and clearing a crab contract. The contract generator asks a company with her for crab, and counts on $1,000 a day.
+She needs four cleared contracts, which a company reaches by signing [generated contracts](Contracts.md). `NorthboundCareer` plays an ordinary company from its first day to buying her and clearing a crab contract. The contract generator asks a company with her for crab, and still counts on $1,000 a day, from when four baskets at $250 were all she could bring. So her contracts are easy, as the Blue Heron's are.
 
-One balance point to decide: four baskets are at most $1,000 a day, and a Blue Heron brings $150 for each box of herring, so $1,800 for twelve, for a boat that costs a third as much. Since her ring net takes whole schools and her hold 96 boxes, she can bring home a good deal more than that.
+## What a day brings
+
+A good day should bring more than one on the Blue Heron, because the Northbound is the bigger and later boat. Until version 53 four baskets filled her, which was $1,000 a day. Now time is what ends the day.
+
+Scripted, with two players who never miss. The way out and home is sailed, and the boat is put beside each school or buoy, so a real crew brings less on both boats. `dotnet run -c Release --project Tools/CampaignTrial -- day` prints the whole table.
+
+| Boat | Ground | Landed | Sold |
+| --- | --- | --- | --- |
+| Northbound | East hole, Gull Inlet | 7 baskets in 12.8 min, the day is over | $10,500 |
+| Northbound | Blue reach, Gull Inlet | 6 baskets in 11.6 min, the day is over | $9,000 |
+| Northbound | Priest bank, White Shelf | 4 baskets in 8.8 min, the day is over | $6,000 |
+| Northbound | Outer shelf, White Shelf | 3 baskets in 7.6 min, the day is over | $4,500 |
+| Blue Heron, herring | Gull Inlet | 6 schools in 9 min, without the way between them | $7,200 |
+| Blue Heron, mackerel | Gull Inlet | The same in 8.5 min | $4,700 |
+| Blue Heron, scallops | One row of beds | 76 scallops | $2,850 |
+
+Room alone was not enough: seven baskets at the old price are $1,750. More hands and [bait](Bait.md) bring more than this, because the script uses no bait and lifts the next pot only when the last basket is in its well.
 
 ## How it fits together
 
@@ -149,7 +169,7 @@ On screen the pot and the moving table are the ones from the [pot practice](Crab
 
 `Deck.Boat` says which boat sails. `Deck.Pick(tin, heron, northbound)` gives the value for that boat. `Deck.Big` is true on both bigger boats.
 
-In the company's books a basket is up to 20 crab in slot 20 to 23, `CommercialHold.LiveSlot` onwards, and does not use a box place. `CargoItem.Ice` of a crab is the tick its grade was lost, or -1. The save layout did not change, so older saves still open. An older build cannot open a save that holds crab or the Northbound.
+In the company's books a basket is up to 20 crab in slot 20 to 35, `CommercialHold.LiveSlot` onwards, and does not use a box place. Slots 20 to 23 are the first place in each well, as in older saves. A crab is booked with `Prepared` set, which gives it today's price. One without it, from an older save, keeps $12.50, so every old day still adds up. `CargoItem.Ice` of a crab is the tick its grade was lost, or -1. The save layout did not change, so older saves still open. An older build cannot open a save that holds crab or the Northbound, and a build before version 53 cannot open one with crab sold from that version on.
 
 ## Hull damage
 

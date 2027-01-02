@@ -751,7 +751,7 @@ namespace Minnow
                 trial.PortRequest(1,Order(PortAction.Bell));
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
-                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(250)); // Twenty crab at $12.50.
+                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(1500)); // Twenty crab at $75.
 
                 // A game without her model refuses the company, as host and as guest.
                 byte[] report=PortCodec.Report(company.Book); // What the host would send a guest.

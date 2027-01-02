@@ -505,7 +505,7 @@ namespace Minnow
             bool Commit(CargoItem[] crab)=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,crab);
             Check(ship.Stow(Commit) && !ship.Stow(Commit) && hold.Aboard==20 && hold.Used==0,"booked once, without using a box place");
             var lot=hold.Batches(t.W.Fishing.Hold.Clock).Single();
-            Check(lot.Cents==25000 && lot.Count==20 && lot.Grams==20*600 && lot.Kind==MarketFish.JonahCrab && lot.Slot==22,"a full basket is worth $250");
+            Check(lot.Cents==150000 && lot.Count==20 && lot.Grams==20*600 && lot.Kind==MarketFish.JonahCrab && lot.Slot==22,"a full basket is worth $1,500");
             // The poor pot.
             t.Hull=Ship(home+new V(0,0,-60));t.Run(20);
             t.Stand(1,NorthboundHull.Brake);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift the poor pot after a miss",700);
@@ -638,7 +638,7 @@ namespace Minnow
             }
             Check(moved>.3f,"the roll slides them");
             // Damaged packets are refused and never throw.
-            byte[] data=ship.Write(1,1);Check(data.Length==NorthboundShip.Bytes+36 && data.Length<500 && Guest()!=null,"full packet "+data.Length);
+            byte[] data=ship.Write(1,1);Check(data.Length==NorthboundShip.Bytes+36 && data.Length<700 && Guest()!=null,"full packet "+data.Length);
             for(int n=0;n<data.Length;n++){int epoch=-1,tick=0;Check(NorthboundShip.Read(data.Take(n).ToArray(),ref epoch,ref tick)==null,"cut at "+n);}
             foreach(int n in new[]{NorthboundShip.Bytes-2,NorthboundShip.Bytes-1,NorthboundShip.Bytes})
             {
@@ -691,21 +691,24 @@ namespace Minnow
             Check(ship.Flow && ship.Live[0].Debt<CrabWater.Limit-600 && !ship.Stow(Commit) && CrabGuide.Dry(ship,out _)==null,"recovers slowly, with no warning");
             t.Overheat();t.Run(CrabWater.Limit);
             Check(ship.Live[0].LostAt!=0 && ship.Stow(Commit) && !ship.Stow(Commit) &&
-                hold.Batches(t.W.Fishing.Hold.Clock).Single().Cents==12500,"a lost grade halves the price once");
+                hold.Batches(t.W.Fishing.Hold.Clock).Single().Cents==75000,"a lost grade halves the price once");
             t.Cool();t.Stand(1,NorthboundHull.Service);t.Must(1,CrabJob.Power);
-            // Four baskets fill her. A fifth pot stays in the water with its crab.
-            for(int n=1;n<4;n++){Catch();t.ToWell(1,n);}
-            Check(ship.Full && ship.Stow(Commit) && hold.Aboard==80 && hold.Used==0,"four baskets");
-            Check(ship.Stock[1]==0,"the ground is fished out");
-            ship.Stock[1]=20;t.Stand(1,NorthboundHull.Brake);t.Stand(2,NorthboundHull.Guide);
-            t.Must(1,CrabJob.Launch);t.Work(1,2,"set the fifth");t.Run(NorthboundShip.SoakTicks+10);
-            Check(ship.Hooks(t.Hull) && ship.BuoyCrab==20 && !t.Do(1,CrabJob.Recover) && ship.Rail<0 && ship.Table==0 && ship.Stock[1]==20,"no fifth lift");
-            Check(CrabGuide.Hint(ship,0,t.W.Crew[0].Pos,true,false)=="All four baskets are in use","says why");
+            // A basket in each well does not fill her. The fifth stands beside the first one.
+            for(int n=1;n<5;n++){Catch();t.ToWell(1,n%4);}
+            Check(!ship.Full && ship.Stow(Commit) && hold.Aboard==100 && hold.Used==0 && ship.InWell(0)>=0 && ship.InWell(4)>=0 && ship.InWell(5)<0,"five baskets, two of them in the first well");
+            Check(ship.Stock[1]==60,"crab left on the ground, got "+ship.Stock[1]);
+            // Sixteen do. The next pot stays in the water with its crab. The others are made up here.
+            t.Stand(1,NorthboundHull.Brake);t.Stand(2,NorthboundHull.Guide);
+            t.Must(1,CrabJob.Launch);t.Work(1,2,"set the last");ship.Ripen();t.Run(10);
+            for(int n=5;n<NorthboundShip.Baskets;n++)ship.Live[n]=new Basket{Place=BasketPlace.Well,Where=(byte)n,Count=20,Id=100+n,Latched=true,Clock=true,Air=t.W.Fishing.Hold.Clock};
+            Check(ship.Full && ship.Stow(Commit) && hold.Aboard==320 && hold.Used==0 && hold.Batches(t.W.Fishing.Hold.Clock).Length==16,"sixteen baskets in the books");
+            Check(ship.Hooks(t.Hull) && ship.BuoyCrab==20 && !t.Do(1,CrabJob.Recover) && ship.Rail<0 && ship.Table==0 && ship.Stock[1]==60,"no lift without room");
+            Check(CrabGuide.Hint(ship,0,t.W.Crew[0].Pos,true,false)=="The live wells are full","says why");
             // What guests see.
             t.Stand(1,NorthboundHull.Brake);
             byte[] data=ship.Write(3,100);int epoch=-1,tick=0;
             var seen=NorthboundShip.Read(data,ref epoch,ref tick);
-            Check(data.Length==NorthboundShip.Bytes && data.Length<500 && seen!=null && epoch==3 && tick==100 && seen.Table==ship.Table &&
+            Check(data.Length==NorthboundShip.Bytes && data.Length<700 && seen!=null && epoch==3 && tick==100 && seen.Table==ship.Table &&
                 seen.Pots.SequenceEqual(ship.Pots) && seen.Live.Select(b=>(b.Place,b.Where,b.Count,b.Latched,b.LostAt)).SequenceEqual(
                     ship.Live.Select(b=>(b.Place,b.Where,b.Count,b.Latched,b.LostAt))) && seen.Pose.Phase==ship.Pose.Phase &&
                 Math.Abs(seen.Pose.Immersion-ship.Pose.Immersion)<1e-5,"crew packet "+data.Length);
@@ -816,18 +819,18 @@ namespace Minnow
                     PortCodec.ReadReport(PortCodec.Report(p.Book)).Trade.Owns(Installation.Northbound),"she survives a reload, and guests see her");
                 Check(p.Depart(1,p.Book.Revision),"first trip aboard her "+p.Error);
                 var f=default(Fishery);
-                CargoItem[] Basket(int id,int well,int lost)=>Enumerable.Range(0,20).Select(n=>new CargoItem(id,n,id,n,MarketFish.JonahCrab,0,
-                    NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,lost)).ToArray();
+                CargoItem[] Basket(int id,int well,int lost,bool old=false)=>Enumerable.Range(0,20).Select(n=>new CargoItem(id,n,id,n,MarketFish.JonahCrab,0,
+                    NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,lost,!old)).ToArray(); // well: place in the wells. old: as the game wrote them before crab went up in price.
                 bool Land(CargoItem[] c)=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref f,c);
-                Check(!Land(Basket(101,4,-1)) && Land(Basket(101,3,-1)) && !Land(Basket(102,3,-1)) && Land(Basket(102,0,-1)) && Land(Basket(102,0,0)),
-                    "one basket in each of four wells, and a grade lost later");
-                Check(!Land(Basket(101,1,-1)) && Land(LoadBoxes(1,MarketFish.Herring)) && p.HoldCount==44,"a latched basket stays, and boxes still fit");
-                Check(PortCodec.ReadReport(PortCodec.Report(p.Book)).Freight.Length==3,"guests see box and baskets");
+                Check(!Land(Basket(101,16,-1)) && Land(Basket(101,15,-1)) && Land(Basket(103,1,-1,true)) && !Land(Basket(102,15,-1)) && Land(Basket(102,0,-1)) && Land(Basket(102,0,0)),
+                    "one basket in each of sixteen places, and a grade lost later");
+                Check(!Land(Basket(101,2,-1)) && Land(LoadBoxes(1,MarketFish.Herring)) && p.HoldCount==64,"a latched basket stays, and boxes still fit");
+                Check(PortCodec.ReadReport(PortCodec.Report(p.Book)).Freight.Length==4,"guests see box and baskets");
                 ReturnToBuyer(p);
                 Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f),"sale "+p.Error);
-                Check(p.Book.Last.Gross==150+250+125,"box, whole basket and half price basket, got "+p.Book.Last.Gross);
+                Check(p.Book.Last.Gross==150+1500+750+250,"box, whole basket, half price basket and one from an old save, got "+p.Book.Last.Gross);
                 Check(p.Pay(1,p.Book.Revision,new[]{0}),"pay "+p.Error);Resume();
-                Check(p.Book.Last.Gross==525 && p.Book.Last.Cargo.Length==3,"receipt reloads");
+                Check(p.Book.Last.Gross==2650 && p.Book.Last.Cargo.Length==4,"receipt reloads");
             }
             finally{Directory.Delete(folder,true);}
         }
@@ -860,13 +863,13 @@ namespace Minnow
                     var hold=default(Fishery); // The live catch of this day.
                     for(int well=0;well<4;well++)
                         Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref hold,Enumerable.Range(0,20).Select(n=>new CargoItem(101+well,n,101+well,n,
-                            MarketFish.JonahCrab,0,NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,-1)).ToArray()),"basket "+well);
+                            MarketFish.JonahCrab,0,NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,-1,true)).ToArray()),"basket "+well);
                     ReturnToBuyer(p);
                     Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),hold) && p.Pay(1,p.Book.Revision,new[]{0,0}),"day sold and paid");
                     days++;
                 }while(p.Book.Stage==TripStage.Paid);
                 p=Open(file);
-                Check(p.Book.Continue && p.Book.Period==period && p.Book.Cash==cash+1000*days,"cleared with crab at $1,000 a day");
+                Check(p.Book.Continue && p.Book.Period==period && p.Book.Cash==cash+6000*days,"cleared with crab at $1,500 a basket");
             }
             finally{foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
         }

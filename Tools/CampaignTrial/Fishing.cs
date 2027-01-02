@@ -116,35 +116,39 @@ namespace Minnow
                 if(tick%50==0 && hand.AtNet)t.Park(Best());
                 t.Run(1);
             }
-            ship.Stow(null);note=$"{hauls} hauls, aboard {ship.Aboard}, booked {ship.Booked}, caught {t.W.Grounds.Captured}, raw {ship.Plant.Raw}";
+            ship.Stow(null);note=$"{hauls} hauls by {t.W.Fishing.Hold.Clock/3000f:F1} min, aboard {ship.Aboard}, booked {ship.Booked}, caught {t.W.Grounds.Captured}, raw {ship.Plant.Raw}";
             return Money(fish,ship.Booked*4);
         }
+        // Four pots out, 14 m apart. Each one that comes up goes over the side again in the same place as soon as its basket is in a well.
         static int CrabDay(int ticks,V ground,int seed,out string note)
         {
-            var t=new CrabTrip(hands);var ship=t.Ship;var log=new List<string>();
-            int well=0;const int pots=4;CrabCrew New(bool winch)=>new CrabCrew(winch,well,well==0?pots:0);
-            var winch=New(true);var guide=New(false);int was=-1;
-            for(int k=1;k<=ticks && well<4;k++)
+            var t=new CrabTrip(hands);var ship=t.Ship;var log=new List<string>(); // log: minutes at which each basket was latched.
+            var hold=new CommercialHold(1,20);
+            int well=0,was=-1;const int pots=4;CrabCrew New(bool winch)=>new CrabCrew(winch,well,pots); // well: place for the next basket. was: pots down when the boat was last moved. 
+            var winch=New(true);var guide=New(false);
+            for(int k=1;k<=ticks && well<NorthboundShip.Baskets;k++)
             {
                 int down=ship.Pots.Count(p=>p.State==CrabPotState.Down);
                 if(ship.Rail<0 && ship.Table==0)
                 {
                     if(well==0 && down<pots && down!=was){t.Hull=Ship(ground+V.UnitZ*14*(down-1.5f));was=down;}
-                    else if(down==pots || well>0)
+                    else if(down==pots)
                     {
                         // Over the pot that went down first.
-                        var next=ship.Pots.Where(p=>p.State==CrabPotState.Down).OrderBy(p=>p.Since).FirstOrDefault();
-                        if(next.State==CrabPotState.Down && Inlet.Range(next.Point,t.Hull.World(NorthboundHull.Launcher))>2)
-                            t.Hull=Ship(next.Point-Fishery.Flat(t.Hull.Direction(NorthboundHull.Launcher)));
+                        var next=ship.Pots.Where(p=>p.State==CrabPotState.Down).OrderBy(p=>p.Since).First();
+                        if(Inlet.Range(next.Point,t.Hull.World(NorthboundHull.Launcher))>2)t.Hull=Ship(next.Point-Fishery.Flat(t.Hull.Direction(NorthboundHull.Launcher)));
                     }
                 }
                 t.Inputs[0]=winch.Step(k,t.W.Crew[0],ship,0,ship.Hooks(t.Hull),false,out var job);if(job!=CrabJob.None)t.Do(1,job);
                 t.Inputs[1]=guide.Step(k,t.W.Crew[1],ship,1,ship.Hooks(t.Hull),false,out job);if(job!=CrabJob.None)t.Do(2,job);
-                t.Run();
-                if(CrabCrew.Stowed(ship,well)){log.Add($"{k/3000f:F1}");well++;ship.Stow(null);if(well<4){winch=New(true);guide=New(false);}}
+                t.Run();ship.Stow(crab=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,crab));
+                if(CrabCrew.Stowed(ship,well))
+                {
+                    log.Add($"{k/3000f:F1}");well++;winch=New(true);guide=New(false);
+                }
             }
-            note="baskets latched at "+string.Join(" ",log)+" min, crab "+string.Join(" ",ship.Live.Select(b=>b.Count))+$" rail {ship.Rail} {ship.Pose.Phase} table {ship.Table} buoy {ship.BuoyRange} {ship.BuoyCrab}";
-            return Money(MarketFish.KingCrab,ship.Live.Where(b=>b.Booked).Sum(b=>b.Count));
+            note="baskets latched at "+string.Join(" ",log)+$" min, {hold.Aboard} crab";
+            return hold.Batches(t.W.Fishing.Hold.Clock).Sum(x=>x.Cents)/100;
         }
         static int SquidDay(int ticks,int seed,out string note)
         {

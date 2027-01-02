@@ -76,7 +76,7 @@ namespace Minnow
             }
             foreach(var bin in d.Cargo)
             {
-                string where=bin.Loose?"Loose":CommercialHold.Live(bin.Kind)?$"Well {bin.Slot-CommercialHold.LiveSlot+1}":$"Lot {bin.Slot+1}";
+                string where=bin.Loose?"Loose":CommercialHold.Live(bin.Kind)?$"Well {(bin.Slot-CommercialHold.LiveSlot)%NorthboundShip.Wells+1}":$"Lot {bin.Slot+1}";
                 Row($"{where}, {bin.Count} {MenuWords.Fish(bin.Kind).ToLowerInvariant()}",Money(wreck || bin.Loose && d.Late?0:Harbor.Price(bin.Cents,d.Late)));
             }
             if(d.Escaped>0)Row("Got away",d.Escaped.ToString());

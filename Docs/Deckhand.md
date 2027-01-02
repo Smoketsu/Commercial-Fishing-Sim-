@@ -75,7 +75,7 @@ Scripted: the boat is held beside the fish, and the player does nothing but stee
 | Blue Heron, ring net | 12 boxes of the first 16 | 3.3 min | $1,050 for mackerel, which is 11 boxes |
 | Blue Heron, shrimp | 9 boxes, $1,350 | 6 min | $1,050 |
 | Blue Heron, scallops | 9 boxes, $1,350 | 11.6 min | $1,050 |
-| Northbound | 80 crab, $1,000 | 8.4 min | $875 |
+| Northbound | 80 crab, $6,000, and then the next pots | 8.6 min | $875 |
 
 The longline leaves boxes empty. Rod fish fill them on the same day. They bring money but don't count for a cod or halibut job.
 

@@ -241,7 +241,7 @@ namespace Minnow
             {
                 Doing="Carrying a basket";
                 if(!low){if(At(BasketPlace.Receiver)<0)Do(ref cmd,NorthboundHull.Intake,CrabJob.Lower);else w.Act(slot,ActionKey.Drop,hull);return;}
-                for(int n=0;n<NorthboundShip.Baskets;n++)if(s.InWell(n)<0){Do(ref cmd,NorthboundHull.Well(n),CrabJob.Seat);return;}
+                for(int n=0;n<NorthboundShip.Baskets;n++)if(s.InWell(n)<0){Do(ref cmd,NorthboundHull.Well(n%NorthboundShip.Wells),CrabJob.Seat);return;}
                 return;
             }
             if(!s.Power && w.Readings.Red==0){Doing="Resetting the breaker";Do(ref cmd,NorthboundHull.Service,CrabJob.Power);return;} // Before the pot, because the rail and the breaker are two places.
@@ -250,7 +250,7 @@ namespace Minnow
             for(int n=0;n<NorthboundShip.Baskets;n++)
             {
                 int b=s.InWell(n);
-                if(b>=0 && !s.Live[b].Latched){Doing="Latching a well";Do(ref cmd,NorthboundHull.Well(n),CrabJob.Latch);return;}
+                if(b>=0 && !s.Live[b].Latched){Doing="Latching a well";Do(ref cmd,NorthboundHull.Well(n%NorthboundShip.Wells),CrabJob.Latch);return;}
             }
             bool holds=s.Inside>=0 || s.Open && s.AnyJar && !s.Pots[s.Rail].Bait; // For a crewmate's bait. It looks after the crab below meanwhile, and never tips anybody over the side.
             if(s.Rail>=0 && !holds)
@@ -274,7 +274,7 @@ namespace Minnow
                 else Do(ref cmd,NorthboundHull.Sorting,CrabJob.Sort);
                 return;
             }
-            if(s.Full){Doing="All four baskets are in use";return;}
+            if(s.Full){Doing="The live wells are full";return;}
             bool slow=Fishery.Flat(hull.Velocity).Length()<NorthboundShip.WorkSpeed;
             int down=0,used=0,stowed=0;           // Pots in the water, baskets in use, and pots aboard.
             foreach(var q in s.Pots)if(q.State==CrabPotState.Down)down++;else if(q.State==CrabPotState.Aboard)stowed++;

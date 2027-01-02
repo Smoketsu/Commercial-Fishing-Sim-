@@ -9,7 +9,7 @@ namespace Minnow
     // two-window drill both use it. It is never part of normal play.
     public sealed class CrabCrew
     {
-        readonly int well;                // Live well that takes the basket. 0 is the port side, aft.
+        readonly int well;                // Place in the wells that takes the basket, see Basket.Where. 0 is the port side, aft.
         readonly int pots;                // Pots to put out before the first is lifted. The skipper moves her more than BuoyReach after each.
         readonly bool winch;              // True works the winch, then waits below. False works the rail, the table and the hatch.
         readonly DeckWalk walk=new DeckWalk();
@@ -63,11 +63,12 @@ namespace Minnow
             bool below=self.Pos.Y<-1,landed=lifted && s.Rail<0;
             if(winch)
             {
+                if(below && s.Blocked && s.Held(seat)<0){at=NorthboundHull.Valve;return CrabJob.Clear;} // Or the crab lose their grade.
                 if(!landed && below){at=NorthboundHull.Ladders[0];return CrabJob.Ladder;} // Back up for the next pot.
                 if(!landed){at=NorthboundHull.Brake;return s.Rail>=0?CrabJob.None:set?s.BuoyCrab>=NorthboundShip.PerBasket?CrabJob.Recover:CrabJob.None:CrabJob.Launch;}
                 if(!below){at=NorthboundHull.Ladders[1];return CrabJob.Ladder;}
                 bool seated=s.InWell(well)>=0;
-                at=seated || s.Held(seat)>=0?NorthboundHull.Well(well):NorthboundHull.Receiver;
+                at=seated || s.Held(seat)>=0?NorthboundHull.Well(well%NorthboundShip.Wells):NorthboundHull.Receiver;
                 return seated?s.Live[s.InWell(well)].Latched?CrabJob.None:CrabJob.Latch:s.Held(seat)>=0?CrabJob.Seat:CrabJob.Take;
             }
             at=NorthboundHull.Guide;

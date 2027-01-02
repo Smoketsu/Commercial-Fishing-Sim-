@@ -249,7 +249,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Blue Heron, mackerel | 1,200 | Twelve boxes, from when her hold took no more. It now takes 96, and the contracts stayed as they were |
 | Blue Heron, pollock | 1,200 | The same |
 | Blue Heron, herring | 1,800 | The same |
-| Northbound, king crab or Jonah crab | 1,000 | Four live baskets of 20 at $12.50 |
+| Northbound, king crab or Jonah crab | 1,000 | Four live baskets of 20 at $12.50, from when that was all she could bring. She now holds sixteen at $75 a crab, and the contracts stayed as they were |
 | Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
 | Blue Heron dredge, scallops | 1,200 | Eight boxes at $150. Two scripted players land a full hold of twelve in one landing of 6.8 minutes, walking not counted |
 | Blue Heron poles, skipjack | 900 | Six boxes at $150. Two scripted players land $676 to $938 a day |
