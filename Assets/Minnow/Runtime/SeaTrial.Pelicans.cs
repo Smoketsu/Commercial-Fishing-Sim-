@@ -110,14 +110,12 @@ namespace Minnow
             return RaidNow.Here && i>=0 && Watch.CanSwat(self,i,history[sequence%128],latest.Fishing,latest.Box.Owner,latest.Line.User,slapSeen,Menace.Harpooner,
                 NetAboard && netNow.Epoch==latest.Epoch?netNow.Owner:0,Rope?.Working(i+1)==true,HaulNow,SquidNow,TunaNow,GillNow)?RaidNow.At(self.Pos):-1;
         }
-        // L goes to a pelican in reach before it asks a crewmate for rock paper scissors. True when it did.
-        bool PelicanInput(Sailor self,Keyboard k)
+        // A right click slaps the pelican in reach. CrewInput leaves the click alone then, so that it shoves nobody.
+        void PelicanInput(Sailor self,Mouse mouse)
         {
-            if(!k.lKey.wasPressedThisFrame || PelicanBy(self)<0)return false;
-            local.UseRpc(ActionKey.Shoo);
-            return true;
+            if(mouse!=null && mouse.rightButton.wasPressedThisFrame && PelicanBy(self)>=0)local.UseRpc(ActionKey.Shoo);
         }
-        string PelicanHint(Sailor self,string hint)=>PelicanBy(self)<0?hint:"L  Slap the pelican";
+        string PelicanHint(Sailor self,string hint)=>PelicanBy(self)<0?hint:"RMB  Slap the pelican";
         // Its line in the warning strip.
         void PelicanNotice()
         {

@@ -163,7 +163,7 @@ namespace Minnow
                 return;
             }
             if (mouse!=null && mouse.rightButton.wasPressedThisFrame && target.Id!=0 &&
-                !CrewRules.Rescue(target) && Focus(self,true).Id==target.Id)
+                !CrewRules.Rescue(target) && Focus(self,true).Id==target.Id && PelicanBy(self)<0)
             {
                 local.CrewRpc(CrewAction.Shove,target.Id,self.Revision,target.Revision,++nextGesture);
                 return;

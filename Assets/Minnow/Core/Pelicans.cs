@@ -198,7 +198,7 @@ namespace Minnow
             return best;
         }
         // Held down for work: hauling at a rail, scooping, the intake's hook and more. Whoever holds one has no hand free, even with nothing in it.
-        const Buttons Working=Buttons.Reel|Buttons.Ease|Buttons.Work;
+        const Buttons Working=Buttons.Reel|Buttons.Work; // Not Ease: that is the right button, which slaps.
         /// <summary>Whether person s in crew slot i has a hand free for a slap. The host asks with the game as it is, the key and the prompt with what
         /// their computer last heard. input: their last command. fish, tote, ring: the rods, and who has the tote and the life ring. slap: the round of
         /// rock paper scissors. harpooner: crew slot with the shark harpoon, counted from 1. winch: who works the net's winch. line: they work the
