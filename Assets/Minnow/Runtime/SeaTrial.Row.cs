@@ -9,6 +9,7 @@ namespace Minnow
     public sealed partial class SeaTrial
     {
         Stop counter;                   // Whose menu is on this player's screen, or Stop.None.
+        int roundPrice;                 // Dollars for a round as last drawn. A press of 2 offers to pay this and no more. 0 when nobody can drink.
         int stakeAt;                    // Which of LanternRow.Stakes the roulette bets use.
         float curtain=-1;               // Unscaled time in seconds when the black of an evening at Madam Pearl's is gone again.
         const float Fade=.5f;           // Seconds that takes.
@@ -27,10 +28,10 @@ namespace Minnow
         float SpinLeft(in Habit h)=>h.Busy*Motor.Dt-ViceAge;                 // Seconds until the last game's result shows.
         bool Inside=>Vice.Get(Me).Away>0;                                    // This player is behind Madam Pearl's door.
 
-        // Host. One order at a counter. id: who asks. value: the stake of a game in dollars.
+        // Host. One order at a counter. id: who asks. value: dollars, the stake of a game or the price of a round on their screen.
         bool RowOrder(ulong id,ViceAct act,int value)=>act switch{
             ViceAct.Pint=>sim.BuyPint(id,company),
-            ViceAct.Round=>sim.BuyRound(id,company),
+            ViceAct.Round=>sim.BuyRound(id,value,company),
             ViceAct.Bilge=>sim.BuyBilge(id,company),
             ViceAct.Pearl=>sim.CallOnPearl(id,company),
             _=>sim.Gamble(id,act,value,company,luck)};
@@ -62,7 +63,7 @@ namespace Minnow
             bool spinning=SpinLeft(Vice.Get(Me))>0;     // The last game is still running. The host checks again.
             switch(counter)
             {
-                case Stop.Bar:if(pick<=3)Ask(pick==1?ViceAct.Pint:pick==2?ViceAct.Round:ViceAct.Bilge);break;
+                case Stop.Bar:if(pick==2){if(roundPrice>0)Ask(ViceAct.Round,roundPrice);}else if(pick<=3)Ask(pick==1?ViceAct.Pint:ViceAct.Bilge);break;
                 case Stop.Slots:if(pick<=LanternRow.Stakes.Length && !spinning)Ask(ViceAct.Slots,LanternRow.Stakes[pick-1]);break;
                 case Stop.Wheel:
                     if(pick==4)stakeAt=(stakeAt+1)%LanternRow.Stakes.Length;
@@ -104,9 +105,10 @@ namespace Minnow
                         var s=latest.At(i);var habit=Vice.Get(s.Id);
                         if(s.Id!=0 && s.Mode==Mode.Ashore && LanternRow.InBar(s.Pos-Harbor.Berth) && !habit.Can && habit.Beers<Vices.Limit)heads++;
                     }
+                    roundPrice=heads*LanternRow.Pint;
                     bool full=mine.Beers>=Vices.Limit;  // Has had enough.
                     Line(mine.Can?"1  Finish this one first":full?"1  You have had enough":$"1  Pint   ·   ${LanternRow.Pint}",seaGlass);
-                    Line(heads==0?"2  Nobody here can drink more":$"2  Round for {heads}   ·   ${heads*LanternRow.Pint}",seaGlass);
+                    Line(heads==0?"2  Nobody here can drink more":$"2  Round for {heads}   ·   ${roundPrice}",seaGlass);
                     if(!full && !mine.Can)Line($"3  Bilgewater, very strong   ·   ${LanternRow.Bilge}",seaGlass);
                     break;
                 case Stop.Slots:

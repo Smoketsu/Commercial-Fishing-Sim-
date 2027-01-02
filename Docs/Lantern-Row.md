@@ -6,7 +6,7 @@ Walk up to a counter and press **E** for its menu, then a number key. **E** agai
 
 | Place | Where to stand | What it sells |
 | --- | --- | --- |
-| **The Soggy Gull**, the bar | The middle of the counter | **1** a pint, $4. **2** a round, $4 for each crew mate in the bar who can still drink. **3** Bilgewater, $12, which makes you as drunk as the bar allows at once. |
+| **The Soggy Gull**, the bar | The middle of the counter | **1** a pint, $4. **2** a round, $4 for each crew mate in the bar who can still drink. If that changes as you press, nothing is sold and the menu shows the new price. **3** Bilgewater, $12, which makes you as drunk as the bar allows at once. |
 | **The Lucky Lobster**, the casino | The middle one of the three slot machines | **1** to **3** one pull for $5, $20 or $50 |
 | | The roulette table | **1** red, **2** black, **3** the green zero, **4** changes the stake between $5, $20 and $50 |
 | **Madam Pearl's** | Her front door | **1** an evening in, $40. The door shuts behind you, the screen goes dark for six seconds and tells you how the evening went, and you come out sober. |
@@ -26,17 +26,21 @@ The reels have ten places each: three boots, three herrings, two cod, a crab and
 
 A machine pays back 90.9 cents of a dollar over time. The wheel has 37 pockets and one zero. Red and black pay 2 stakes and zero pays 36, which is 97.3 cents of a dollar. `RowOdds` in the checks counts both, so a change to the reels or the prizes shows up there.
 
-The reels and the ball take three seconds. The host books the result at once, but the wallet on your screen shows a win only when they have stopped.
+The reels and the ball take three seconds. The host books the result at once, but the counter shows a win only when they have stopped.
 
 ## What the others see and hear
 
-Crew mates hear the machine, the ball and the door. Someone who is at Madam Pearl's is out of sight until they come out. When the captain departs, everyone is brought aboard from wherever they are. A dropped connection or a failed save never loses or doubles a bet: the host saves each one before it shows, as it does with a purchase.
+Crew mates hear the machine, the ball and the door. Someone who is at Madam Pearl's is out of sight until they come out. When the captain departs, everyone is brought aboard from wherever they are. The host saves each order before anyone sees what it brought. If a save fails, play stops with **TRY AGAIN** on the host's desk, and the same result shows once when the save has gone through. A host who leaves instead goes back to the last save, without that order.
 
-Money that only moves between wallets does not raise the company's `Revision` (`purse` in `Payday.Commit`). So the desk does not blink for the others, and the captain's orders are not refused, each time someone plays. Dice on the quay work the same way.
+Money that only moves between wallets does not raise the company's `Revision` (`purse` in `Payday.Commit`). So the desk does not blink for the others each time someone plays, and the captain can depart. A guest captain who buys gear or new offers in the same instant may have to press again, because those orders also check `Generation`. Dice on the quay work the same way.
 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `purse` | `Payday.Commit` | Only wallets changed, so `Revision` stays |
+| `owed` | `Watch.Once` | What a payment brings, kept back while its save has not gone through |
+| `price` | `Watch.BuyRound` | Dollars for the round on the buyer's screen. The order is refused when the round now costs something else |
+| `roundPrice` | SeaTrial.Row.cs | The same, as last drawn. 0 when nobody can drink |
+| `limit` | `LanternRow.Floor` | Nothing higher counts as floor. Under the porch the pier goes on |
 | `Synced` | SeaTrial.Payday.cs | What the newest snapshot and company report together allow |
 | `ShownScreen` | SeaTrial.Payday.cs | The same for the picture: still the desk while the two arrive apart in port |
 | `ScreenState` | SeaTrial.Payday.cs | The same for keys, mouse and signs: `ShownScreen` while this player walks the quay, otherwise `Synced` |

@@ -58,6 +58,19 @@ namespace Minnow
                     foreach(var solid in LanternRow.Solids)Check(!solid.Contains(q,Deck.Radius,1),"Inside "+solid.Name);
                 }
             }
+            // Falling or jumping onto the porch over any of its open edges ends on its boards, also when the feet cross the edge lower than it is.
+            // x, z: on the edge. yaw: towards the porch. back: centimetres from the edge at the start. cm: height at the start, 0 for a jump.
+            foreach(var (x,z,yaw) in new[]{(LanternRow.PorchEdge,-42.2f,270f),(-20.3f,-38.56f,180f),(-20.3f,-45.84f,0f)})
+                for(int back=10;back<=300;back+=5)
+                for(int cm=0;cm<=60;cm+=3)
+                {
+                    V ahead=Motor.Wish(new Command{Z=1,Yaw=yaw});
+                    var start=new V(x,Quayside.Top+cm*.01f,z)-ahead*(back*.01f);
+                    if(!LanternRow.On(start))continue;
+                    Sailor s=default;Quayside.Place(ref s,Harbor.Berth+start);
+                    for(int t=0;t<100;t++)Quayside.Step(ref s,new Command{Z=(s.Pos-Harbor.Berth-start).Length()<(back+40)*.01f?1:0,Yaw=yaw,Keys=t==0 && cm==0?Buttons.Jump:0},hull,sea,false);
+                    Check(s.Mode==Mode.Ashore && MathF.Abs(s.Pos.Y-LanternRow.PorchTop)<.01f,$"The porch from {start}: {s.Mode} at {s.Pos-Harbor.Berth}");
+                }
             // A swimmer between the pier and the Blue Heron is not stuck there, and reaches the ladder.
             Sailor wet=default;wet.Id=1;wet.Mode=Mode.Swim;wet.Pos=InletShore.Water(Harbor.Berth+new V(-16.5f,-1.22f,-30),true);
             (float x,float z)[] way={(-16.3f,-42),(-5,-42),(-5,-13.2f),(-11,-13.2f)};int leg=0; // Round her bow. leg: the point being swum to.
@@ -80,10 +93,10 @@ namespace Minnow
             Check(!w.BuyPint(1,p) && p.WalletOf(1)==200-LanternRow.Pint,"one at a time, and nothing paid for none");
             // A round is for everyone in the bar who can still drink. Player 1 has a full hand, player 3 is out on the quay.
             Stand(w,2,Stop.Bar);
-            Check(w.Round(2)==2 && w.BuyRound(2,p) && p.WalletOf(2)==200-LanternRow.Pint && w.Habits[1].Beers==1 && w.Habits[2].Beers==0,"a round for who is there");
+            Check(w.Round(2)==2 && !w.BuyRound(2,2*LanternRow.Pint,p) && w.BuyRound(2,LanternRow.Pint,p) && p.WalletOf(2)==200-LanternRow.Pint && w.Habits[1].Beers==1 && w.Habits[2].Beers==0,"a round for who is there");
             Stand(w,3,Stop.Bar);
             for(int i=0;i<500;i++)w.StepVices(Docked(),p);
-            Check(w.Round(3)==7 && w.BuyRound(3,p) && p.WalletOf(3)==200-3*LanternRow.Pint && w.Habits.Take(3).Select(h=>(int)h.Beers).SequenceEqual(new[]{2,2,1}),"a round for three");
+            Check(w.Round(3)==7 && !w.BuyRound(3,LanternRow.Pint,p) && p.WalletOf(3)==200 && w.BuyRound(3,3*LanternRow.Pint,p) && p.WalletOf(3)==200-3*LanternRow.Pint && w.Habits.Take(3).Select(h=>(int)h.Beers).SequenceEqual(new[]{2,2,1}),"a round for three");
             for(int i=0;i<500;i++)w.StepVices(Docked(),p);
             Check(w.BuyBilge(3,p) && w.Habits[2].Beers==Vices.Limit && p.WalletOf(3)==200-3*LanternRow.Pint-LanternRow.Bilge,"the special");
             for(int i=0;i<500;i++)w.StepVices(Docked(),p);
@@ -134,6 +147,27 @@ namespace Minnow
             broken=false;
             Check(shaky.Retry() && shaky.WalletOf(1)==140,"booked once");
             Check(!shaky.Purse(1,0,50) && !shaky.Purse(1,-20,0) && !shaky.Purse(1,20,-1) && !shaky.Purse(1,141,1000) && shaky.WalletOf(1)==140,"bad sums");
+            // Nobody sees what a game, a drink, a visit or a throw of the dice brought before its save went through. Then it shows once.
+            foreach(string what in new[]{"game","pint","bilge","round","visit","dice"})
+            {
+                broken=false;
+                var bank=Tester(2,b=>{if(broken)throw new System.IO.IOException("disk");});
+                Check(bank.TestMoney(0,100),"wallets");
+                var v=new Watch();for(ulong id=1;id<=2;id++){v.Join(id);Stand(v,id,what=="game"?Stop.Slots:what=="visit"?Stop.Pearl:Stop.Bar);}
+                v.StepVices(Docked(),bank);if(what=="dice")Check(v.Bet(2,1,5,Docked(),bank),"offer");
+                var calm=(Habit[])v.Habits.Clone();var place=v.Crew[0].Pos;int change=v.ViceChange; // All that the others can see.
+                broken=true;
+                Check(what switch{"game"=>v.Gamble(1,ViceAct.Slots,20,bank,luck),"pint"=>v.BuyPint(1,bank),"bilge"=>v.BuyBilge(1,bank),"round"=>v.BuyRound(1,2*LanternRow.Pint,bank),
+                    "visit"=>v.CallOnPearl(1,bank),_=>v.Accept(1,v.Dice.Number,Docked(),bank,luck)} && bank.Frozen,what+" frozen");
+                Check(v.Habits.SequenceEqual(calm) && v.Crew[0].Pos==place && v.ViceChange==change && !v.Dice.Rolled && bank.WalletOf(1)==100,what+" kept back");
+                Check(!bank.Retry(),"still broken");v.StepVices(Docked(),bank);Check(v.ViceChange==change,what+" still kept back");
+                broken=false;Check(bank.Retry(),"saved");v.StepVices(Docked(),bank);
+                var mine=v.Habits[0];
+                Check(what switch{"game"=>mine.Stake==20 && mine.Won==20*LanternRow.Pays(mine.A,mine.B,mine.C) && mine.Busy==LanternRow.Spin-1 && mine.Cash==80+mine.Won,
+                    "pint"=>mine.Beers==1 && mine.Cash==100-LanternRow.Pint,"bilge"=>mine.Beers==Vices.Limit,"round"=>mine.Beers==1 && v.Habits[1].Beers==1 && mine.Cash==100-2*LanternRow.Pint,
+                    "visit"=>mine.Away==LanternRow.Visit-1 && v.Crew[0].Pos==LanternRow.Parlour,_=>v.Dice.Rolled && bank.WalletOf(v.Dice.Winner)==105},what+" shown after the retry");
+                change=v.ViceChange;v.StepVices(Docked(),bank);Check(v.ViceChange==change,what+" shown once");
+            }
             // The change survives the file.
             string path=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"row-"+Guid.NewGuid());
             try

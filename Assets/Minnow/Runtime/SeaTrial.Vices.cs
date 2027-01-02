@@ -48,8 +48,8 @@ namespace Minnow
             vices?.Dispose();vices=null;viceSeen=default;breakOpen=false;counter=Stop.None;curtain=-1;offerShown=-1;menuMate=0;
         }
 
-        // Host. id: who asks. target: the other player of a bet. value: the stake in dollars, or the number of the offer
-        // being accepted. seen: the trial on the asker's screen.
+        // Host. id: who asks. target: the other player of a bet. value: dollars, the stake or the price of a round
+        // on the asker's screen, or the number of the offer being accepted. seen: the trial on the asker's screen.
         public void HandleVice(ulong id,ViceAct act,ulong target,int value,int seen)
         {
             if(!net.IsServer || seen!=epoch || !(Sailing || AtQuay))return;
