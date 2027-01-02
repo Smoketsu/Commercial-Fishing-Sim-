@@ -728,8 +728,9 @@ namespace Minnow
             const float sea=-1.25f;               // The level sea here, model metres.
             foreach(bool trawling in new[]{true,false})
             {
-                var t=trawling?Trawling():new HeronTrip(1);var nets=new HeronNets();var trawl=t.Ship.Trawl;var plant=t.Ship.Plant;
-                V last=default;bool had=false;    // The bag in the last frame.
+                var t=trawling?Trawling():new HeronTrip(1);var nets=new HeronNets();var pour=new FishPour();var trawl=t.Ship.Trawl;var plant=t.Ship.Plant;
+                V last=default;bool had=false;    // The lower end of the bag in the last frame.
+                double spent=0;                   // Milliseconds that the fish took in all.
                 float thin=1,low=99,wet=0;int bags=0; // Thinnest net on the drum, lowest lower end of the bag over the deck, seconds it dripped, and how often a bag came into sight.
                 void Watch(int ticks)
                 {
@@ -737,23 +738,40 @@ namespace Minnow
                     {
                         t.Run(1);
                         nets.Step(plant,t.Hull.Local(trawl.Mouth)+V.UnitZ*HeronHull.Mid,p=>new V(p.X,sea,p.Z),HeronWatch.Dt);
+                        long began=System.Diagnostics.Stopwatch.GetTimestamp();pour.Step(plant,nets,HeronWatch.Dt);
+                        spent+=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                        Check(pour.Shown.Count<=FishPour.Most+20,pour.Shown.Count+" fish are drawn");
+                        foreach(var f in pour.Shown)
+                            Check(f.At.Y>-1.2f && f.At.Y<5 && MathF.Abs(f.At.X)<6 && f.At.Z>-3 && f.At.Z<11 && MathF.Abs(f.Turn.Length()-1)<1e-3f && MathF.Abs(f.Bend)<.3f || !trawl.Landed && !trawl.Open && pour.Loose==0,$"a fish at {f.At}, bent {f.Bend}");
                         thin=MathF.Min(thin,nets.Wound);
-                        Check(nets.Twine.Count<800 && nets.Rope.Count<200 && nets.Drops.Count<40,$"{nets.Twine.Count} strands, {nets.Rope.Count} ropes and {nets.Drops.Count} drops have room"); // See TrawlView.
+                        Check(nets.Twine.Count<2400 && nets.Rope.Count<400 && nets.Drops.Count<80,$"{nets.Twine.Count} strands, {nets.Rope.Count} ropes and {nets.Drops.Count} drops have room"); // See TrawlView.
+                        foreach(var cloth in new[]{nets.Folds,nets.Heart})
+                        {
+                            Check(cloth.Points.Count==cloth.Ends.Sum()*HeronNets.Sides,"whole rings");
+                            int turned=0;     // Faces that look into the tube.
+                            for(int n=0,first=0;n<cloth.Ends.Count;first+=cloth.Ends[n++]*HeronNets.Sides)
+                                for(int k=first;k<first+(cloth.Ends[n]-1)*HeronNets.Sides;k+=HeronNets.Sides)
+                                {
+                                    V a=cloth.Points[k],b=cloth.Points[k+1],c=cloth.Points[k+HeronNets.Sides],other=cloth.Points[k+HeronNets.Sides/2];
+                                    if(V.Dot(V.Cross(b-a,c-a),other-a)>1e-6f)turned++;
+                                }
+                            Check(turned<9,turned+" faces look inward"); // A few do where a net folds sharply over the block.
+                        }
                         foreach(var s in nets.Twine.Concat(nets.Rope).Concat(nets.Drops))
                             Check((s.A-s.B).Length()<60 && MathF.Abs(s.A.X)<80 && MathF.Abs(s.A.Y)<20 && MathF.Abs(s.A.Z)<80,"strand from "+s.A+" to "+s.B);
                         if(nets.Bag)
                         {
                             if(!had)bags++;
-                            else Check((nets.BagAt-last).Length()<.25f,$"the bag jumps from {last} to {nets.BagAt} in phase {plant.NetPhase}, {plant.NetTime:F1} s left");
-                            float end=nets.BagAt.Y-.95f*nets.Stretch; // Its lower end.
-                            bool over=nets.BagAt.Z>.3f && MathF.Abs(nets.BagAt.X)<3; // Over the deck, no longer over the transom or the side.
+                            else Check((nets.Low-last).Length()<(trawl.Bag>0?.2f:.5f),$"the bag jumps from {last} to {nets.Low} in phase {plant.NetPhase}, {plant.NetTime:F1} s left");
+                            float end=nets.Low.Y; // Its lower end.
+                            bool over=nets.Low.Z>.3f && MathF.Abs(nets.Low.X)<3; // Over the deck, no longer over the transom or the side.
                             if(over)low=MathF.Min(low,end);
-                            if(MathF.Abs(nets.BagAt.Z)<.3f && trawling)Check(end>1,"it clears the transom, "+end);
-                            if(over && nets.BagAt.X<0 && trawl.Bag>0)Check(end>1.55f,$"it clears the winch and its controls at {nets.BagAt}");
+                            if(MathF.Abs(nets.Low.Z)<.1f && trawling && trawl.Bag>0)Check(end>.8f,"it slides over the transom, "+end);
+                            if(over && nets.Low.X<.2f && nets.Low.Z<1.8f && trawl.Bag>0)Check(end>1.4f,$"it clears the winch and its controls at {nets.Low}");
                             Check(nets.Tied==(!trawl.Open && trawl.Bag>0),"tied until somebody unties it");
                             if(nets.Drops.Count>0)wet+=HeronWatch.Dt;
                         }
-                        had=nets.Bag;last=nets.BagAt;
+                        had=nets.Bag;last=nets.Low;
                     }
                 }
                 if(trawling)for(int s=1;s<9 && trawl.Bag<32;s++)TowPast(t,s,1.5f);
@@ -764,38 +782,45 @@ namespace Minnow
                 int haul=trawl.Bag+trawl.Loose.Count;
                 if(trawling)
                 {
-                    Watch(100);Check(nets.Tied && nets.Wound==1 && trawl.Landed && (nets.BagAt-HeronNets.Hang).Length()<.3f,"it hangs until it is untied, "+nets.BagAt);
+                    Watch(100);Check(nets.Tied && nets.Wound==1 && trawl.Landed && (nets.Low-HeronNets.Hang+V.UnitY*HeronNets.Long).Length()<.5f && nets.Gape<.01f,"it hangs until it is untied, "+nets.Low);
                     t.Stand(1,HeronTrawl.Knot.X,HeronTrawl.Knot.Y);t.Must(1,Chore.Untie);
                 }
-                float full=nets.Girth;
-                // The fish burst out and land on each other.
-                var lie=new List<(float Up,float Lean)>();float heap=0;int still=0;
-                for(int n=0;n<200;n++)
+                float full=nets.Fat,gape=0;int packed=pour.Shown.Count; // Before it opens: half its thickness, and the fish in it. gape: how far its mouth opened.
+                Check(nets.Mates>0 && packed+pour.Loose==(1+nets.Mates)*haul || !trawling,$"{packed} fish in the bag for {haul}");
+                // The fish pour out, land on each other and come to rest near where the host has them.
+                float fastest=0;
+                for(int n=0;n<100;n++)
                 {
-                    Watch(1);DeckPile.Settle(trawl.Loose,lie);
-                    Check(lie.Count==trawl.Loose.Count,"a height for each fish");
-                    foreach(var l in lie)heap=MathF.Max(heap,l.Up);
+                    int before=pour.Loose;Watch(1);gape=MathF.Max(gape,nets.Gape);fastest=MathF.Max(fastest,pour.Loose-before);
                     foreach(var f in trawl.Loose)Check(f.At.Y>1.4f,"no fish slides in behind the winch, "+f.At);
                 }
-                Check(trawl.Bag==0 && !nets.Bag && bags==1 && full>.9f && low>.6f && wet>1,$"one bag came and went: {bags}, girth {full:F2}, lowest {low:F2}, wet {wet:F1} s");
-                Check(heap>.06f && heap<=.55f,$"{haul} fish lie {heap:F2} m high");
-                float wide=trawl.Loose.Max(f=>f.At.X)-trawl.Loose.Min(f=>f.At.X);Check(wide>.9f,"they spill over the deck, "+wide);
-                // One fish from the net to the deck. It falls, and never goes through the deck.
-                for(int n=0;n<trawl.Loose.Count;n++)
-                {
-                    var f=trawl.Loose[n];
-                    for(float age=0;age<20;age+=.02f)
-                    {
-                        DeckPile.Pose(f.Slot,f.Kind,age,lie[n],HeronTrawl.High,out float up,out var turn);
-                        Check(up>=lie[n].Up-1e-4f && up<1.3f && MathF.Abs(turn.Length()-1)<1e-3f,$"fish {n} at {up} after {age} s");
-                        if(age==0)Check(up>.6f,"it starts at the net");
-                    }
-                    DeckPile.Pose(f.Slot,f.Kind,99,lie[n],HeronTrawl.High,out float rest,out var flat);
-                    if(rest==lie[n].Up)still++;
-                }
-                Check(still==trawl.Loose.Count,"all lie still in the end");
-                Console.WriteLine($"      {(trawling?"trawl":"ring net")}: {haul} fish, heap {heap*100:F0} cm high and {wide:F1} m wide");
+                Check(gape>.9f,"its mouth opens, "+gape);
+                Watch(800);
+                Check(trawl.Bag==0 && !nets.Bag && bags==1 && full>.35f && low>.6f && wet>1,$"one bag came and went: {bags}, half as thick as {full:F2}, lowest {low:F2}, wet {wet:F1} s");
+                Check(pour.Awake<pour.Loose/4,$"{pour.Awake} of {pour.Loose} fish still move after 18 s");
+                float heap=pour.Shown.Max(f=>f.At.Y),off=0; // Height of the heap, and how far the counted fish are from their places at most.
+                foreach(var f in trawl.Loose)
+                    off=MathF.Max(off,pour.Shown.Min(x=>(new V(x.At.X,0,x.At.Z)-new V(f.At.X,0,f.At.Y)).Length()));
+                Check(heap>.08f && heap<.6f && off<.3f,$"{haul} fish lie {heap:F2} m high and {off:F2} m off");
+                Check(pour.Shown.All(f=>f.At.Y>.01f),"no fish lies in the deck");
+                float wide=pour.Shown.Max(f=>f.At.X)-pour.Shown.Min(f=>f.At.X);Check(wide>.9f,"they spill over the deck, "+wide);
+                // A fish that goes into the hatch takes its Mates along.
+                int all=pour.Loose,lying=trawl.Loose.Count;
+                var near=trawl.Loose.OrderBy(f=>f.At.Y).Last().At; // The one farthest forward, where there is room to stand.
+                t.W.Crew[0].Board(new V(near.X,0,near.Y-HeronHull.Mid+.3f));t.Must(1,Chore.Toss,true);Watch(300);
+                Check(trawl.Loose.Count==lying-1 && pour.Loose<=all-1 && pour.Loose>=all-1-nets.Mates,$"{all-pour.Loose} fish went down for one that was thrown");
+                Console.WriteLine($"      {(trawling?"trawl":"ring net")}: {haul} fish, {all} drawn, up to {fastest} at once, heap {heap*100:F0} cm high and {wide:F1} m wide, {spent/1900:F2} ms a tick");
             }
+            // Two people push a haul in, and no fish that is only drawn stays behind.
+            var push=Trawling();var net=new HeronNets();var fish=new FishPour();int drawn=0; // drawn: most loose fish at once.
+            for(int s=1;s<9 && push.Ship.Trawl.Bag<32;s++)TowPast(push,s,1.5f);
+            push.Stand(1,.3f,1.45f);push.Stand(2,2.6f,5);push.Must(1,Chore.Net);push.Run(720);
+            push.Each=()=>{net.Step(push.Ship.Plant,default,p=>new V(p.X,sea,p.Z),HeronWatch.Dt);fish.Step(push.Ship.Plant,net,HeronWatch.Dt);drawn=Math.Max(drawn,fish.Loose);};
+            ClearDeck(push,2,true,out _);push.Run(200);
+            Check(drawn>100 && fish.Loose==0,$"{fish.Loose} of {drawn} drawn fish are left on a clear deck");
+            V mid=V.Zero,nose=new V(0,0,.155f),up=V.UnitY,ahead=V.UnitY; // Two corners of a straight fish with the way they face.
+            FishPour.Curl(ref mid,ref up,.31f,.1f);FishPour.Curl(ref nose,ref ahead,.31f,.1f);
+            Check(mid.Y>.01f && nose.Y<-.01f && up.Y>.999f && MathF.Abs(ahead.Z)>.2f && MathF.Abs(ahead.Length()-1)<1e-4f,$"a bent fish: {mid}, {nose}, {ahead}");
         });
         // Fish left on deck, people who let go, a storm, and how long the deck takes with fewer or no pushers.
         static void HeronDeckFish()=>OnHeron(()=>

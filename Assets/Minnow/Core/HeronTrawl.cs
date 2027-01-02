@@ -387,8 +387,9 @@ namespace Minnow.Heron
             if(Open)
             {
                 int since=w.Tick-opened;         // Ticks since somebody untied it.
-                // The bag bursts open and the rest pours after. A full net of 96 takes two and a half seconds, a school of 30 one.
-                for(int more=since<1?0:since<=gush?2:net.Count>40 || since%2==0?1:0;more>0 && net.Count>0;more--)
+                // The bag bursts open, the rest pours after, and the last ones trail out. A full net of 96 takes just over two seconds, a school of 30 one.
+                // Faster, and the packet of a usual haul no longer fits one datagram, see HeronTrawling.
+                for(int more=since<1?0:since<=gush?2:net.Count>8 || since%2==0?1:0;more>0 && net.Count>0;more--)
                 {
                     if(deck.Count==SpillBed.Capacity)Renew(); // Pole fish took the last places. Space leaves room for what is still in the net.
                     var next=net[0];next.Spilled=now; // The fish that falls out now.
@@ -478,6 +479,8 @@ namespace Minnow.Heron
             }
         }
 
+        /// <summary>Moves p, a place on deck in model metres, out of everything that stands there. For the fish that are only drawn.</summary>
+        internal static void Block(ref F p)=>Bed.Clear(ref p);
         // The deck the fish slide on: every fitting of HeronHull that stands on it, and the barred hatch.
         sealed class Bed : SpillBed
         {
@@ -516,8 +519,12 @@ namespace Minnow.Heron
             }
             protected override void Hold(ref F p)
             {
-                foreach(var wall in walls)Leave(ref p,wall);
                 if(Solid)Leave(ref p,bag);
+                Clear(ref p);
+            }
+            public static void Clear(ref F p)   // What is solid for every fish.
+            {
+                foreach(var wall in walls)Leave(ref p,wall);
                 p.X=Math.Clamp(p.X,-3.26f+Radius,3.26f-Radius);p.Y=Math.Clamp(p.Y,.11f+Radius,fore-Radius);
             }
         }
