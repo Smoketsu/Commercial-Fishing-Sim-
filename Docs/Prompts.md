@@ -43,7 +43,7 @@ E does almost everything. Nate asked for this after the playtest of 1 January 20
 - At the open ice chest E does the one job on the box that the prompt shows, and R closes the lid only if the prompt shows that. If a crewmate was faster, the press does nothing and the next prompt says what is left.
 - In the buyer's berth that job, or a loose fish, stands first and the buyer's words beside it: `E  Add ice to this batch     Hold H  Sell $225, end day`. While H is held only the sale shows.
 - What a press of E means is settled when it goes down and stays so until it is released.
-- With a crewmate right in front of you E grabs them, so a rod or a loose fish stays on R for that moment.
+- With a crewmate right in front of you E grabs them, so a rod or a loose fish stays on R for that moment. In the buyer's berth there is no room to show the grab beside it, but the fish stays on R there too.
 
 On the Blue Heron R used to do E's job at every station, so it also climbed the ladders. Now it only throws fish and rocks off the deck, changes the gear on the winch, works the spray and the rack gates. R climbs in one case: a loose crate lies at the foot of the ladder and has E. The prompt then says so.
 
@@ -63,7 +63,8 @@ On the Blue Heron R used to do E's job at every station, so it also climbed the 
 | `BoxWork`, `LidKey`, `LidWords` | SeaTrial.Fishing.cs | Whether the box at the open chest can be worked on, and the prompt's end and words for closing the lid |
 | `boxJobs` | SeaTrial.Fishing.cs | The three jobs on the box, in the order of `Pack`, each with the prompt's words |
 | `boxOffer`, `lidOffer` | SeaTrial.Fishing.cs | Which of those jobs the prompt shows now, -1 for none, and whether it shows R for the lid |
-| `boxRevision` | SeaTrial.Fishing.cs | The version of the box that the prompt was about. After any change to the box the press does nothing |
+| `boxRevision` | SeaTrial.Fishing.cs | The version of the box that the prompt was about. After any change to the box E no longer ices, seals or lifts it. Shutting the lid and latching a carried box go by the box as it is |
+| `grab` | SeaTrial.DeckHud.cs | E grabs the crewmate in front, so a rod or a loose fish is on R |
 | `CatchWork`, `first` | SeaTrial.Fishing.cs | The part of a prompt about the catch that stays in sight beside the buyer's words |
 | `catchWork` | SeaTrial.DeckHud.cs | That part for this frame, or null |
 | `work`, `use`, `drop` in `FishInput` | SeaTrial.Fishing.cs | The job on the box that E was pressed for, R or E standing in for it, and G |
