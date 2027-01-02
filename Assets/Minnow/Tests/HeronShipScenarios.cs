@@ -793,6 +793,8 @@ namespace Minnow
                 }
                 float full=nets.Fat,gape=0;int packed=pour.Shown.Count; // Before it opens: half its thickness, and the fish in it. gape: how far its mouth opened.
                 Check(nets.Mates>0 && packed+pour.Loose==(1+nets.Mates)*haul || !trawling,$"{packed} fish in the bag for {haul}");
+                nets.Surface(.4f,1,.2f,out V beside,out _,out _,out _);V held=beside,under=nets.Low-V.UnitY*.3f; // beside: 20 cm outside the netting. under: below the mouth.
+                Check(nets.Within(ref held,.02f) && MathF.Abs((held-beside).Length()-.22f)<.08f && !nets.Within(ref under,.02f),$"the netting holds what is beside its mouth, {beside} to {held}");
                 // The fish pour out, land on each other and come to rest near where the host has them.
                 float fastest=0;
                 for(int n=0;n<100;n++)

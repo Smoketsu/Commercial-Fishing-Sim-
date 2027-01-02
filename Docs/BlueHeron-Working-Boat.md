@@ -197,6 +197,7 @@ The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It
 | `chain`, `old`, `side`, `links` | 9 | Points of the line through the middle of the bag, where they were a hundredth of a second ago, and a way across the bag at each. They hang, swing and fold like a rope, stiffer where the fish are. `Rail` keeps them over the transom and the bulwark |
 | `bob`, `heave`, `sag`, `heavy`, `beat`, `rest` | .2 m, 170, 8, 2.6 | How far its ropes have stretched and how fast, how far a full bag stretches them, the load that counts as full, and the pace and calming of that spring. An emptied bag jumps up |
 | `Thick(d)`, `Surface(d,a,more)` | | Half the thickness of the bag `d` metres over the knot, and the place there at the angle `a` round it |
+| `Within(p,r)` | | Keeps one ball of a fish, `r` half as wide, inside the netting while it pours out. False once it is under the mouth |
 | `Bundle(wide,tall,flat,from)`, `line` | | Gathered netting along `line`: folded cloth with twine wound round it. `from` makes the folds travel with the net |
 | `Wet`, `Broke` | | Seconds since the bag broke the surface, and where |
 | `Shoal`, `Room` | | Middle of the fish still in the water, and half the net's width there |
@@ -218,6 +219,7 @@ The fish in the bag and on deck, in [FishPour.cs](../Assets/Minnow/Core/FishPour
 | `One.Slot`, `Lead`, `Off`, `Goal` | | Its slot on deck, or the counted fish it belongs to and where beside that one it wants to lie, and where it is drawn to |
 | `One.Cheek`, `Spin`, `Radius`, `Gap` | | The way its upper cheek faces, how fast it rolls, half the width of a ball, and metres from ball to ball |
 | `One.Down`, `Landed`, `Keen` | | It goes into the hatch, it has touched the deck or another fish, and it is so far from its goal that the others give way |
+| `One.Inside`, `Net` | | Some of the fish is still in the bag, and the step that keeps it from going through the netting |
 | `One.Still`, `Asleep` | .7 s | Seconds since it last moved. After that it rests and costs nothing until something touches it |
 | `One.Flap`, `Hard`, `Lively` | 12 s | Seconds into a burst of flapping, how hard it is, and how long a fish flaps after it came out. Trial |
 | `packed` | | For each fish in the bag how far up it lies, and its own number. The lowest leave first and the others sink |

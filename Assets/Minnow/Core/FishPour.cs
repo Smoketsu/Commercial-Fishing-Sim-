@@ -42,6 +42,7 @@ namespace Minnow.Heron
             public V Cheek=V.UnitY;              // The way its upper cheek faces.
             public float Spin,Radius,Gap;        // Turning about its own length, radians a second. Half the width of a ball, and metres from one to the next.
             public F Goal;                       // Where HeronTrawl has it, or wants it.
+            public bool Inside;                  // Some of it is still in the bag, and the netting holds it.
             public bool Down,Landed,Keen;        // It goes into the hatch. It has touched the deck or another fish. It is far from its goal, so the others give way.
             public float Age,Still,Flap=-1;      // Seconds since it came out, since it last moved, and into its present burst of flapping, below 0 between two of them.
             public float Hard;                   // How hard that burst is, 0 to 1.
@@ -81,7 +82,7 @@ namespace Minnow.Heron
             {
                 Awake=0;
                 foreach(var f in fish)if(!f.Asleep || f.Down || pushed)Awake++;
-                if(Awake>0)Move(w);
+                if(Awake>0)Move(w,nets);
                 for(int i=Spray.Count-1;i>=0;i--)
                 {
                     var (at,speed)=Spray[i];speed.Y-=G*h;at+=speed*h;
@@ -182,7 +183,7 @@ namespace Minnow.Heron
                 float u=i-(dots-1)/2f;
                 f.P[i]=at+way*(f.Gap*u);f.O[i]=f.P[i]-(speed+tumble*u)*h;
             }
-            f.Spin=14*(Any(s,14)-.5f);f.Cheek=away;
+            f.Spin=14*(Any(s,14)-.5f);f.Cheek=away;f.Inside=true;
             return f;
         }
 
@@ -190,7 +191,7 @@ namespace Minnow.Heron
         readonly List<(int A,int B)> pairs=new List<(int,int)>(); // Balls that may touch in this step: the number of the fish times dots, plus that of the ball.
         readonly int[] cells=new int[4096];      // The last ball in each cell of a grid, or -1. Cells far apart may share a place, and the distance sorts that out.
         int[] next=new int[64];                  // For each ball the one before it in the same cell.
-        void Move(HeronWatch w)
+        void Move(HeronWatch w,HeronNets nets)
         {
             const float deg=.017453293f;
             V down=new V(-G*MathF.Sin(w.Roll*deg),-G,G*MathF.Sin(w.Pitch*deg));
@@ -224,6 +225,7 @@ namespace Minnow.Heron
                 foreach(var (a,b) in pairs)Touch(fish[a/dots],a%dots,fish[b/dots],b%dots);
                 foreach(var f in fish)if(!f.Asleep || f.Down)Ground(f,k==0);
                 Blades(w);
+                foreach(var f in fish)if(f.Inside)Net(f,nets);
             }
             foreach(var f in fish)
             {
@@ -318,6 +320,12 @@ namespace Minnow.Heron
             f.P[i]+=slip*mine;g.P[k]-=slip*theirs;
             // A hard bump wakes the one below.
             if((f.Asleep || g.Asleep) && s>.006f){f.Still=MathF.Min(f.Still,.3f);g.Still=MathF.Min(g.Still,.3f);}
+        }
+        // It leaves the bag through the mouth only.
+        static void Net(One f,HeronNets nets)
+        {
+            f.Inside=false;
+            if(nets.Bag && f.Age<1.5f)for(int i=0;i<dots;i++)f.Inside|=nets.Within(ref f.P[i],f.Radius);
         }
         // The deck, its bulwarks and what stands on it.
         void Ground(One f,bool first)

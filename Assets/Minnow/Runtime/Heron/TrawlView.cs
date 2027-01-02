@@ -82,7 +82,7 @@ namespace Minnow.Heron
             var clear=Paint("Running water",new Color(.75f,.85f,.88f),0);clear.SetFloat("_Smoothness",.9f);
             drops=Strands("Dripping water",clear,180);
             var wet_=Paint("Wet netting",new Color(.022f,.11f,.095f),0);wet_.SetFloat("_Smoothness",.5f);
-            inside=Paint("Inside of the bag",dark,0);inside.SetFloat("_Smoothness",.6f);
+            inside=Paint("Inside of the bag",dark,0);inside.SetFloat("_Smoothness",.15f);
             folds=new ClothMesh(NetRigView.Group(root,"Gathered netting",Vector3.zero),wet_,"Gathered netting");
             heart=new ClothMesh(NetRigView.Group(root,"Inside of the bag",Vector3.zero),inside,"Inside of the bag");
             if(rod!=null && sea!=null)water=new NettedFish(root,rod,paints,lit,HeronTrawl.Shown,sea);

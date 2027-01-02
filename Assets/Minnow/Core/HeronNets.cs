@@ -153,7 +153,7 @@ namespace Minnow.Heron
             }
             // Its shape follows the fish: round where they are, and drawn together above them.
             float shake=t.Open?MathF.Min(1,load/40):0;
-            Fat=.5f*MathF.Pow(MathF.Min(1.15f,load/200),1/3f);Deep=Fat<.02f?0:.1f+2.25f*Fat;
+            Fat=.44f*MathF.Pow(MathF.Min(1.15f,load/200),1/3f);Deep=Fat<.02f?0:.1f+2.25f*Fat;
             V over=V.UnitZ;
             for(int i=0;i<links;i++) // The ways across, each as near to the one above it as it can be.
             {
@@ -182,11 +182,11 @@ namespace Minnow.Heron
                 {
                     float u=n/(rings-1f),shut=MathF.Min(1,MathF.Min(u,1-u)*6+.05f); // Closed at both ends.
                     float d=until+(from-until)*u,a=k*(2*MathF.PI)/Sides;
-                    Surface(d,a,-inset-(1-shut)*(Thick(d)-inset)*.95f+(inset<.02f?.02f*MathF.Sin(a*4+d*3):0),out V p,out _,out _,out _);to_.Points.Add(p);
+                    Surface(d,a,-inset-(1-shut)*(Thick(d)-inset)*.95f+(inset<.02f?.02f*MathF.Sin(a*4+d*3):.025f*MathF.Sin(k*2.6f+n*2.1f)),out V p,out _,out _,out _);to_.Points.Add(p);
                 }
                 to_.Ends.Add(rings);
             }
-            if(Fat>.13f)Tube(Heart,.09f,Deep*.97f,.075f);
+            if(Fat>.13f)Tube(Heart,.09f,Deep*.97f,.1f);
             Tube(Folds,MathF.Min(Deep*1.02f+.1f,Long-.3f),Long+.02f,.012f);
             // Ropes: round the neck, two round its belly, and the knot with its loose end.
             void Loop(float d,float more,float thick)
@@ -277,6 +277,21 @@ namespace Minnow.Heron
             else if(u<1)bag=Fat*(1-.5f*MathF.Pow((u-.42f)/.58f,1.8f));
             else bag=.05f+MathF.Max(0,.5f*Fat-.05f)*MathF.Exp(-(d-Deep)/(.3f*MathF.Max(.1f,Long-Deep)+.05f));
             return MathF.Max(MathF.Max(bag,.05f),(Tied?.03f:open)*MathF.Exp(-d/(Tied?.1f:.22f)));
+        }
+        /// <summary>Keeps a fish that pours out from going through the netting. p: one ball of it. r: half the width of that ball. False once it is under the mouth.</summary>
+        public bool Within(ref V p,float r)
+        {
+            float best=99,d=0;V axis=default;    // Nearest place on the line through the bag: how far off it is, squared, metres over the knot, and where.
+            for(int i=links-1;i>0;i--)
+            {
+                V piece=chain[i-1]-chain[i];float u=V.Dot(p-chain[i],piece)/MathF.Max(1e-6f,piece.LengthSquared()); // u: how far up this piece, 0 to 1.
+                if(i==links-1 && u<0)return false;
+                V on=chain[i]+piece*Math.Clamp(u,0,1);float far=V.DistanceSquared(p,on);
+                if(far<best){best=far;axis=on;d=Long*(links-1-i+Math.Clamp(u,0,1))/(links-1);}
+            }
+            float room=MathF.Max(.01f,Thick(d)-r);
+            if(best>room*room)p=axis+(p-axis)*(room/MathF.Sqrt(best));
+            return true;
         }
         /// <summary>A place on the bag. d: as in Thick. a: angle round it. more: metres outside the netting. down: along the bag to the knot. around: the way a grows. away: straight out of it.</summary>
         public void Surface(float d,float a,float more,out V at,out V down,out V around,out V away)
