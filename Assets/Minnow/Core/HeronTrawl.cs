@@ -372,13 +372,13 @@ namespace Minnow.Heron
                 var f=old.At(i);
                 if(kept[i].Gone)continue;
                 if(f.State==Phase.Falling){if(kept[i].Kind!=Rubble.Kind)hopper.Add(kept[i]);}
-                else Spill(kept[i],f.Center,F.Zero,MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y),false,f.Firm); // An old heap does not slide apart once more.
+                else Spill(kept[i],f.Center,F.Zero,MathF.Atan2(f.B.X-f.A.X,f.B.Y-f.A.Y),kept[i].Spilled!=0);
             }
         }
-        // heap, firm: see SpillBed.TrySpill.
-        void Spill(Catch fish,F at,F speed,float yaw,bool heap=false,float firm=0)
+        // heap: see SpillBed.TrySpill.
+        void Spill(Catch fish,F at,F speed,float yaw,bool heap=false)
         {
-            if(!bed.TrySpill(new Tag(bags,deck.Count,Origin.Trawl),at,speed,yaw,heap,firm))throw new InvalidOperationException("No place for a fish on deck");
+            if(!bed.TrySpill(new Tag(bags,deck.Count,Origin.Trawl),at,speed,yaw,heap))throw new InvalidOperationException("No place for a fish on deck");
             bed.Rock[deck.Count]=fish.Kind==Rubble.Kind;deck.Add(fish);
         }
         // One tick on deck. packed: called with each box that is ready for the sorting table. clock: trip tick.

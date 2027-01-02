@@ -11,6 +11,7 @@ namespace Minnow.Heron
     {
         readonly Transform deck,root;       // The boat model, and the parent of everything here.
         readonly HeronNets nets=new HeronNets(); // The shape of the trawl, the shrimp net and the ring net.
+        readonly CraneView crane;           // The crane that holds them.
         readonly FishPour pour=new FishPour(); // The fish in the bag, in the air and on deck.
         readonly StrandMesh twine,ropes,drops; // Their netting, their ropes, and the water that runs out of the bag and splashes off the fish.
         readonly ClothMesh folds,heart;     // Gathered netting, and the dark inside of the full bag.
@@ -24,7 +25,7 @@ namespace Minnow.Heron
         readonly Dictionary<int,Look> looks=new Dictionary<int,Look>(); // By kind, and 256 more for the pollock of the other ocean.
         readonly List<Transform> corks=new List<Transform>(); // Their floats, made as they are needed.
         readonly Material orange;           // Of those floats.
-        readonly Transform[] warps=new Transform[2],tools=new Transform[2]; // The dredge's wire, or the two ropes that lift it, and the pushers.
+        readonly Transform[] warps=new Transform[2],tools=new Transform[2]; // The dredge's wire, which also lifts it, and the pushers.
         readonly NettedFish water;          // Moves the fish that are still in a net, with their splashes. Null without a rod to copy those from.
         readonly Transform[] caught=new Transform[HeronTrawl.Shown]; // Their models, nose toward +X and back up.
         readonly MarketFish[] caughtKind=new MarketFish[HeronTrawl.Shown]; // The kind each of those shows now. 0 before the first.
@@ -55,8 +56,6 @@ namespace Minnow.Heron
         readonly Quaternion[] face=new Quaternion[Minnow.Spill.SpillBed.Capacity]; // And how it would be turned there.
         readonly Vector2[] lift=new Vector2[Minnow.Spill.SpillBed.Capacity]; // What lie says about the fish in each slot, smoothed, so that a heap sinks gently when a fish is taken out of it.
 
-        static readonly Vector3[] hoists={HeronNets.Hoists[0].U(),HeronNets.Hoists[1].U()}; // Where the lifting ropes leave the port power block and the starboard post. The dredge is towed from the post.
-
         // sights: where drawn fish are listed for the label over them, or null. rod: see water. sea: height of the drawn sea at a world point, or null. add: copies a detailed model by name, see ShipView.AddGear. deck: parent, the boat model. look: any lit material, for its shader when HDRP/Lit is missing.
         public TrawlView(Transform deck,Material look,System.Func<string,Transform,Vector3,float,Transform> add,FishSights sights=null,FishView.Rig rod=null,System.Func<Vector3,float> sea=null)
         {
@@ -78,7 +77,7 @@ namespace Minnow.Heron
             }
             // The strands of the nets and of the bag.
             StrandMesh Strands(string name,Material look_,int most)=>new StrandMesh(NetRigView.Group(root,name,Vector3.zero),look_,name,most);
-            twine=Strands("Netting",Paint("Twine",new Color(.045f,.24f,.21f),0),2400);ropes=Strands("Net ropes",rope,400);
+            twine=Strands("Netting",Paint("Twine",new Color(.045f,.24f,.21f),0),2400);ropes=Strands("Net ropes",rope,420);
             var clear=Paint("Running water",new Color(.75f,.85f,.88f),0);clear.SetFloat("_Smoothness",.9f);
             drops=Strands("Dripping water",clear,180);
             var wet_=Paint("Wet netting",new Color(.022f,.11f,.095f),0);wet_.SetFloat("_Smoothness",.5f);
@@ -90,13 +89,14 @@ namespace Minnow.Heron
             telltale=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.36f);
             trip=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.9f);
             shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);mend=new MendView(root,Paint);
+            crane=new CraneView(nets.Crane,deck,Paint("Crane beam",new Color(.6f,.48f,.32f)));
         }
         static readonly Color dark=new Color(.03f,.04f,.045f),pink=new Color(.42f,.15f,.09f); // Behind fish, and a bag full of shrimp.
         public void Dispose()
         {
             folds.Dispose();heart.Dispose();
             foreach(var l in looks.Values)if(l!=null)foreach(var m in l.Bent)if(m!=l.Straight)Object.Destroy(m);
-            twine.Dispose();ropes.Dispose();drops.Dispose();shrimp.Dispose();scallops.Dispose();mend.Dispose();foreach(var m in paints)Object.Destroy(m);
+            twine.Dispose();ropes.Dispose();drops.Dispose();shrimp.Dispose();scallops.Dispose();mend.Dispose();crane.Dispose();foreach(var m in paints)Object.Destroy(m);
         } // The boat model destroys the rest.
         internal static void Stretch(Transform rod,Vector3 a,Vector3 b,float radius) // From a to b in the parent's metres.
         {
@@ -119,7 +119,7 @@ namespace Minnow.Heron
         {
             var t=w.Trawl;
             float near=1-Mathf.Exp(-16*Time.deltaTime); // Share of the way to a new place in this frame.
-            Net(w,t,sea);pour.Step(w,nets,Time.deltaTime);Catch(w,t);Hoist(w,t);Cloth();Pour();Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);scallops.Show(w,me,near);scallops.Flags(t,sea);mend.Show(w);
+            Net(w,t,sea);crane.Show();pour.Step(w,nets,Time.deltaTime);Catch(w,t);Hoist(w,t);Cloth();Pour();Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);scallops.Show(w,me,near);scallops.Flags(t,sea);mend.Show(w);
             for(int n=0;n<2;n++)
             {
                 var p=t.Pushers[n];var tool=tools[n];
@@ -154,11 +154,11 @@ namespace Minnow.Heron
             Vector3 Afloat(Vector3 p){p.y=sea!=null?sea(p):0;return p;} // The place on the sea at p, both in the world.
             nets.Step(w,root.InverseTransformPoint(mouth).N(),p=>root.InverseTransformPoint(Afloat(root.TransformPoint(p.U()))).N(),Time.deltaTime);
             if(!show || !t.Dredging)return;
-            // One wire, from the starboard post, where neither the frame between the after windows nor the canopy hides it from the wheel. It bends at the float.
+            // One wire, from the crane's block, which waits where neither the frame between the after windows nor the canopy hides it from the wheel. It bends at the float.
             var middle=Afloat(mouth);
-            const float along=3.1f;              // Metres of wire from the post to the float, which is then behind the transom at the height of the horizon.
-            Vector3 end=root.InverseTransformPoint(middle-Y*t.Deep),knee=Vector3.MoveTowards(hoists[1],end,along)+scallops.Shake(t); // The dredge itself works out of sight.
-            Stretch(warps[0],hoists[1],knee,.016f);Stretch(warps[1],knee,end,.016f);
+            const float along=3.1f;              // Metres of wire from the block to the float, which is then behind the transom at the height of the horizon.
+            Vector3 end=root.InverseTransformPoint(middle-Y*t.Deep),from=nets.Crane.Hub.U()-Y*HeronCrane.Groove,knee=Vector3.MoveTowards(from,end,along)+scallops.Shake(t); // The dredge itself works out of sight.
+            Stretch(warps[0],from,knee,.016f);Stretch(warps[1],knee,end,.016f);
             telltale.localPosition=knee;trip.position=middle; // On the surface.
         }
         // Shows what HeronNets worked out: netting, ropes, floats and running water.
@@ -166,7 +166,9 @@ namespace Minnow.Heron
         {
             void Draw(StrandMesh mesh,List<HeronNets.Strand> strands)
             {
-                mesh.Begin();foreach(var s in strands)mesh.Thread(s.A.U(),s.B.U(),s.Radius);mesh.Show();
+                mesh.Begin();foreach(var s in strands)mesh.Thread(s.A.U(),s.B.U(),s.Radius);
+                if(mesh==ropes && crane.Moves)for(int i=1;i<nets.Crane.Cable.Count;i++)mesh.Thread(nets.Crane.Cable[i-1].U(),nets.Crane.Cable[i].U(),.008f); // The crane's cable.
+                mesh.Show();
             }
             Draw(twine,nets.Twine);Draw(ropes,nets.Rope);
             drops.Begin();
@@ -209,14 +211,13 @@ namespace Minnow.Heron
             water?.Rest(n);
             if(n==0 && nets.Bag && nets.Wet<3)water?.Splash(0,root.TransformPoint(nets.Broke.U()),nets.Wet,2.2f); // The bag breaks the surface.
         }
-        // The ropes of the dredge on its way aboard.
+        // The wire of the dredge on its way aboard, from the crane's block.
         void Hoist(HeronWatch w,HeronTrawl t)
         {
             if(scallops.Dredge(w,t) is Vector3 ring)
             {
-                bool aloft=w.NetPhase==3;                // It hangs from both hoists on its way aboard.
-                for(int n=0;n<2;n++)
-                    if(aloft){warps[n].gameObject.SetActive(true);Stretch(warps[n],hoists[n],ring,.018f);}
+                bool aloft=w.NetPhase==3;                // It hangs from the crane on its way aboard.
+                if(aloft){warps[0].gameObject.SetActive(true);Stretch(warps[0],nets.Crane.Hub.U()-Y*HeronCrane.Groove,ring,.018f);}
             }
         }
         // Every fish that FishPour has: packed in the bag, falling, or in the heap.

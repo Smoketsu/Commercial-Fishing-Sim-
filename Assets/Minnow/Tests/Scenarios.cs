@@ -28,7 +28,7 @@ namespace Minnow
             VoiceDevices,VoiceContinuity,BellBankSqualls,SeaUnderCloud,FarSqualls,
             LaunchControl,RudderBurst,PropWash,WakeContinuity,WetShoulder,NightFoam,RegionWater,SurfLines,
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
-            HeronWalk,HeronOverboard,ToteUnderWay,HeronFishing,HeronDump,HeronFullHold,HeronTrouble,HeronDrill,HeronTrawling,HeronDeckFish,HeronNetLook,ShrimpTow,ShrimpSorting,ShrimpTrip,ScallopBeds,ScallopTow,ScallopBoulder,ScallopDeck,ScallopLeftRock,ScallopShucking,ScallopTrip,GillSet,GillCatch,GillAlone,GillRail,GillSeal,GillLoss,GillWords,GillPurchase,GillPen,HeronStability,HeronPurchase,HeronLastTick,QuayWalk,QuayEdge,DisplayWalk,
+            HeronWalk,HeronOverboard,ToteUnderWay,HeronFishing,HeronDump,HeronFullHold,HeronTrouble,HeronDrill,HeronTrawling,HeronDeckFish,HeronNetLook,HeronCraneArm,ShrimpTow,ShrimpSorting,ShrimpTrip,ScallopBeds,ScallopTow,ScallopBoulder,ScallopDeck,ScallopLeftRock,ScallopShucking,ScallopTrip,GillSet,GillCatch,GillAlone,GillRail,GillSeal,GillLoss,GillWords,GillPurchase,GillPen,HeronStability,HeronPurchase,HeronLastTick,QuayWalk,QuayEdge,DisplayWalk,
             IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,SoundingChart,SoundingRegion,SoundingScenery,NoioChart,NoioRegion,NoioJobs,PoleGrounds,PoleBait,PoleFrenzy,PoleSwing,PoleLastBox,PoleTrip,PoleWire,SoloPoles,SoloPolesFull,SoloHandwheel,SoloUnstuck,CareerNoio,NoioGround,
             BoatIceDeck,BoatIceDavit,BoatIceCorners,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,
