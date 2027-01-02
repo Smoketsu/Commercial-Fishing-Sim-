@@ -673,7 +673,7 @@ namespace Minnow
             load.gameObject.SetActive(world.Cargo!=0);
             load.localPosition=Deck.Cargo(world.Cargo).U();
             Fittings(world,false);Cable(world.Anchored);
-            DeckLight(world.Lamp!=0);
+            DeckLight((world.Lamp&Snapshot.LampLit)!=0);
             for(int i=0;i<sailors.Length;i++)
             {
                 var s=world.At(i); var model=sailors[i];

@@ -81,7 +81,7 @@ namespace Minnow.Heron
             if(w.Scenario==Run.Spill&&!w.Shut[2]&&h.Lower&&job==Job.None&&!h.Box&&w.Tick<502)
                 return "Rack P3 is open. Latch it";
             switch(job){
-                case Job.Helm:return w.Pilot==i?Watch.Steering:w.Pilot>=0?"Wheel in use":"E  Take the wheel";
+                case Job.Helm:return w.Pilot==i?"WASD  Engine and steering     E  Leave":w.Pilot>=0?"Wheel in use":"E  Take the wheel";
                 case Job.Net:return w.NetTime>0?(Math.Abs(w.Knots)>3.5f?"Slow down to resume":"Winch  "+w.NetTime.ToString("0.0")+" s"):
                     !w.Power?"Restore power":Math.Abs(w.Knots)>3?"Slow below 3 kn":w.Made>92?"Hold limit reached":w.NetPhase==0?"E  Shoot net":"E  Haul net";
                 case Job.Sort:return "E  Sort catch  /  "+w.Raw+" waiting";

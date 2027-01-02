@@ -12,6 +12,8 @@ namespace Minnow
         public Instruments Panel;
         public float Gain, Throttle, Rudder, OceanTime, Support;
         public byte Lamp,Pranks,Hatch,Ice,Sea,Weather;
+        public const byte LampLit=1,HornOn=2; // Bits of Lamp, which has room to spare, so the snapshot keeps its size.
+        public bool Horn=>(Lamp&HornOn)!=0; // The captain sounds the horn.
         public AnchorState Anchored; // Fills a spare byte, so the snapshot keeps its size.
         public byte BookGeneration;  // Lowest 8 bits of the number of the company's trip. Fills the last spare byte before Risk.
         public Danger Risk;
