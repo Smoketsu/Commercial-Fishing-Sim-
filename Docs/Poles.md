@@ -2,7 +2,7 @@
 
 The main job of [Noio Bay](Noio-Bay.md): skipjack, swung aboard one by one with a pole, a short line and a hook without a barb. The [Blue Heron](BlueHeron-Working-Boat.md) carries five poles, a bait tank and a spray along her starboard side while she is there.
 
-**Status:** the rules pass the portable checks, and the play test passed in Unity on 27 December 2026. Nobody has played it by hand yet. The bay is still closed, so no desk offers the job. Every number marked trial is a guess.
+**Status:** the rules pass the portable checks, and the play test passed in Unity on 27 December 2026. Nobody has played it by hand yet. The job is offered from contract eight. Every number marked trial is a guess.
 
 ## How to play it
 
@@ -31,7 +31,7 @@ In a check with scripted players, three poles land 64 fish in 129 seconds of fee
 
 A good day counts as six boxes (`Day=900` in [Contracts.cs](../Assets/Minnow/Core/Contracts.cs)). Two scripted players, one on the bait and one on a pole, bring home 18 to 25 fish, $676 to $938, and the most a contract asks is $630 a day. The last box of a school is often part full, so boxes say little about the money. The bait runs out before the day does, so they never need a third school. Measured with `dotnet run -c Release --project Tools/CampaignTrial -- day`.
 
-**Learn it alone:** the tutorial **Pole fishing** on the Blue Heron's practice page, which shows once the bay is open. The tank is full, the boat lies beside a school, and the school stays put and hungry. See [Tutorials.md](Tutorials.md).
+**Learn it alone:** the tutorial **Pole fishing** on the Blue Heron's practice page. The tank is full, the boat lies beside a school, and the school stays put and hungry. See [Tutorials.md](Tutorials.md).
 
 ## Where the ideas come from
 
@@ -109,7 +109,7 @@ The model is the game's bluefin at 60 cm, a close relative of nearly the same sh
 | `PoleTrip` | Three poles fish until 16 boxes are aboard, every fish ends in one box, and a guest sees the same poles |
 | `PoleWire` | A damaged packet is refused |
 | `TutorialPoles` | One player finishes the tutorial, however long they wait. Hanging the pole up too soon leads back, and the lesson waits for a fish in the air |
-| `CareerNoio` | A company with the bay open plays until it has cleared a skipjack contract there |
+| `CareerWhole` | Companies of two, four and six play from contract one until each has cleared a skipjack contract there |
 | `SoloUnstuck` | The deckhand gets on with a crate in its arms and no power, with a crate at the foot of a ladder, on its way up and down, and with a fish on the deck above it |
 | `SoloPoles` | One player with the deckhand fills the tank, fishes and books the catch. The deckhand comes up from the hold to throw bait at each new school |
 | `SoloPolesFull` | The hold fills up while somebody holds a pole. The deckhand throws bait for the last place, then none, and stows the last twelve boxes |
@@ -145,9 +145,14 @@ Third run, the same day: the pole bends clearly, the well is green and the ring 
 - 30 birds of the bay (`BirdView.Flock`) fly over each school in sight, in place of three gulls. `ground` in `ShowBirds` is the number of the school's ground, so that each flock keeps its kinds. In the bay two of every three birds are brown boobies and great frigatebirds, 1.45 and 2.15 m across, which fish over skipjack in Hawaii too. `birds` in `BirdLife.Feed` is how many there are, and every ten more fly wider and higher.
 - Skipjack that feed at the top whip up the same white water as beside the boat, in place of a ring of beads.
 
-To play it by hand, set `Open=true` and `From=6` for Noio Bay in [Region.cs](../Assets/Minnow/Core/Region.cs) without saving that to the branch. Start a [test company](Test-Menu.md), take the Heron and go to contract 6, day 1. Sign for skipjack when the desk offers it. A test company has no deckhand, so throw the bait yourself or bring a friend. Things only a person can judge: whether the flick of the mouse feels right, whether a bite is long enough, and whether the way out is too long.
+## Play it by hand
+
+The quickest way to hold a pole is the tutorial: **Practice → Blue Heron → Pole fishing tutorial** in the main menu. It starts beside the fish.
+
+For a whole day, start a [test company](Test-Menu.md): **Practice → More → Start or resume a test company**. In the yellow strip's tools at the pier, add $1,000, own the Heron and go to contract 8, day 1. Sign for skipjack. About one desk in three has it. If yours doesn't, press **NEW OFFERS** on the desk. In 300 made-up companies with the Heron and $1,200, three presses were always enough. Richer companies and those with the Northbound see more kinds of job, and can need four.
+
+A test company has no deckhand, so throw the bait yourself or bring a friend. Things only a person can judge: whether the flick of the mouse feels right, whether a bite is long enough, and whether the way out is too long.
 
 ## Known limits
 
 - A person can walk through the low edge of the bait well.
-- The shop shows skipjack among the Blue Heron's fish only once the bay is open.

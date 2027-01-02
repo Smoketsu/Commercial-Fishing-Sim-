@@ -210,13 +210,12 @@ namespace Minnow
                 var notes=Dangers(desk[i]);
                 if(plans[i]==null)notes.Add("No way to fish this yet");
                 else if(!b.Equipped(desk[i]))notes.Add($"Needs {MenuWords.One(plans[i].Buy.Value)}, {Money(Commercial.Cost(plans[i].Buy.Value))}");
-                else if(TwoBoats(b) && BoatFor(b,b.Rail)!=(plans[i].Heron?Boat.BlueHeron:Boat.Northbound))notes.Add("Take the "+(plans[i].Heron?"Blue Heron":"Northbound"));
                 string line=Sell(desk[i],desk[i].Target);
                 if(i==offer){Picked(desk[i],line,notes);continue;}
                 if(Postcard(desk[i],small==0?new Vector2(left+1096,92):new Vector2(left+1082,458),SmallCard,small==0?1.8f:-1.6f,line,notes,false))next=i;
                 small++;
             }
-            NextBoat(b);
+            NextBoat(b,desk[offer]);
             // Between the large card and the strip of the test tools, for the captain only. The price is the company's money, and rises with every press.
             if(captain && Apart(PaperLook.Button(new Rect(left+38,pageHigh-52,340,38),$"NEW OFFERS, {Money(b.RerollCost)}",26,on:b.CanReroll)))
             {Request(PortAction.Reroll,a:b.RerollCost);offer=0;return;}
@@ -260,17 +259,23 @@ namespace Minnow
             for(int i=0;i<notes.Count;i++)PaperLook.Say(new Rect(at.x+20,at.y+150+27*i,348,27),notes[i],25,PaperLook.Crimson);
             if(PaperLook.Button(new Rect(at.x,at.yMax+14,388,48),"WHOLE CHART",28)){reviewing=true;refreshChart=0;}
             Tip(tip,at.yMax+76);
-            NextBoat(b);
+            NextBoat(b,b.Contract);
             if(SailButton(b,replay || b.Days.Count>0?$"START DAY {(replay?b.Last.Day:b.Days.Count+1)}":"SET SAIL"))Request(PortAction.Depart,a:(int)Hiring);
         }
         // A kit for Tin Minnow's port rail, in the words of the desk and the shop.
         static string KitName(RailKit kit)=>kit==RailKit.Net?"ring net":kit==RailKit.Longline?"longline":"gillnet";
         // The captain picks what goes out next when the company owns more than fits at once. It lies between the large card and the button.
-        void NextBoat(Company b)
+        // job: the contract the next day is for. Where only one of the two big boats can work it, that one stands there alone.
+        void NextBoat(Company b,Contract job)
         {
             if(b.Trade==null || b.Seat(Me)!=b.Captain)return;
             bool boats=TwoBoats(b),kits=!b.Continue && !OwnGear(b) && b.Trade.Kits.Count()>1 && BoatFor(b,b.Rail)==Boat.TinMinnow;
             if(!boats && !kits)return;
+            if(boats && Contracts.OnlyBoat(job) is Boat only)
+            {
+                PaperLook.Button(new Rect(left+780,pageHigh-62,384,48),only==Boat.BlueHeron?"BLUE HERON":"NORTHBOUND",28,PaperLook.Ink);
+                return;
+            }
             var picks=boats?new[]{RailKit.Drum,RailKit.None}:b.Trade.Kits.OrderBy(k=>k).ToArray(); // What each button asks for. Drum is the Blue Heron and None the Northbound.
             int now=boats?BoatFor(b,b.Rail)==Boat.BlueHeron?0:1:System.Array.IndexOf(picks,b.Trade.Fit(b.Rail)); // What goes out as things stand.
             float step=390f/picks.Length;                                 // From one button to the next, page units.

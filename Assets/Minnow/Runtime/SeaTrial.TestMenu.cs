@@ -2,6 +2,7 @@
 // Project Settings > Player > Scripting Define Symbols. Add it for a serious playthrough.
 #if !MINNOW_NO_TEST_MENU
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace Minnow
@@ -30,6 +31,7 @@ namespace Minnow
             Vector2 scroll;              // Panel scroll position.
             GUIStyle strip;              // Text of the TEST COMPANY strip. Made on first use.
             static readonly int[] Minutes={15,10,5,2}; // Choices for the time left.
+            static readonly string[] contracts=Enumerable.Range(1,Payday.TestContracts).Select(n=>n.ToString()).ToArray(); // One button for each contract the menu can jump to.
 
             // This player hosts, and the company was started as a test. Checked again inside every ledger change.
             public bool Allowed=>trial.net.IsHost && trial.local!=null && trial.company!=null && trial.company.Book.Testing;
@@ -112,8 +114,8 @@ namespace Minnow
                 GUILayout.Space(8);GUILayout.Label("<b>Crew</b>");
                 if(GUILayout.Button("All personal gear and full training for all"))Book(p=>p.TestCrew(),"Crew equipped and trained");
 
-                GUILayout.Space(8);GUILayout.Label("<b>Day</b>    Money, gear and crew carry over.");
-                contract=1+GUILayout.Toolbar(contract-1,new[]{"Contract 1","2","3","4","5","6"}); // As many as Payday.TestContracts.
+                GUILayout.Space(8);GUILayout.Label("<b>Contract and day</b>    Money, gear and crew carry over.");
+                contract=1+GUILayout.Toolbar(contract-1,contracts);
                 day=1+GUILayout.Toolbar(day-1,new[]{"Day 1","2","3"});
                 if(GUILayout.Button($"Go to contract {contract}, day {day}"))
                     Book(p=>p.TestDay(contract,day),$"Now at contract {contract}, day {day}");

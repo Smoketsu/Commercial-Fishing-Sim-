@@ -30,9 +30,9 @@ namespace Minnow
         // shortcut: not saved, so after a reload the game picks again. Save it when the save format next changes.
         RailKit? railChoice;
         // Host only. The kit to fit next: the captain's pick, or else the one that catches the signed contract's fish.
-        // With both bigger boats it is the boat, in the same way. A contract for squid or tuna always takes their gear on Tin Minnow.
-        RailKit NextRail=>OwnGear(company.Book)?company.Book.Trade.KitFor(company.Book.Contract.Fish,RailKit.None):railChoice is RailKit pick?pick:
-            TwoBoats(company.Book)?Contracts.ForHeron(company.Book.Contract)?RailKit.Drum:RailKit.None:
+        // With both bigger boats it is the boat, but a pick never sends out one whose catch doesn't count, see Contracts.OnlyBoat. A contract for squid or tuna always takes their gear on Tin Minnow.
+        RailKit NextRail=>OwnGear(company.Book)?company.Book.Trade.KitFor(company.Book.Contract.Fish,RailKit.None):
+            TwoBoats(company.Book)?Contracts.ForHeron(company.Book.Contract,railChoice)?RailKit.Drum:RailKit.None:railChoice is RailKit pick?pick:
             company.Book.Trade==null || company.Book.Continue?RailKit.None:company.Book.Trade.KitFor(company.Book.Contract.Fish,RailKit.None);
         // The signed contract goes out on Tin Minnow with the squid or tuna gear that comes with her, so there is no kit to choose.
         static bool OwnGear(Company b)=>b.Trade!=null && !b.Continue && b.Trade.KitFor(b.Contract.Fish,RailKit.None) is RailKit.Squid or RailKit.Tuna &&
@@ -278,13 +278,13 @@ namespace Minnow
                     break;
                 case PortAction.Reroll:company.Reroll(sender,rev,order.A);break;
                 case PortAction.Rail:
-                    if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain || OwnGear(company.Book) ||
-                        (TwoBoats(company.Book)?order.Seat!=(int)RailKit.None && order.Seat!=(int)RailKit.Drum:
-                            company.Book.Continue || company.Book.Trade?.Kits.Contains((RailKit)order.Seat)!=true))return;
+                    if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain || OwnGear(company.Book) || company.Book.Continue ||
+                        (TwoBoats(company.Book)?order.Seat!=(int)RailKit.None && order.Seat!=(int)RailKit.Drum || Contracts.OnlyBoat(company.Book.Contract)!=null:
+                            company.Book.Trade?.Kits.Contains((RailKit)order.Seat)!=true))return;
                     railChoice=(RailKit)order.Seat;break;
                 case PortAction.Depart:
                     if(order.A<0 || order.A>(int)Hire.OldHand)return; // Before it becomes a byte, where 257 would be a greenhorn.
-                    if(company.Book.Continue && !TwoBoats(company.Book))railChoice=null; // The new contract may need the other kit.
+                    if(company.Book.Continue)railChoice=null; // The new contract may need the other kit.
                     company.Depart(sender,rev,order.Seat,(Hire)order.A);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);

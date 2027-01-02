@@ -56,7 +56,7 @@ namespace Minnow
             }
             return Commit(next);
         }
-        public const int TestContracts=6; // Contracts the menu can jump to.
+        public const int TestContracts=8; // Contracts the menu can jump to. Eight is the first with every region.
         // Goes to the pier on the morning of a day. contract: 1 to TestContracts. day: 1 to 3. Day 1 of a later contract opens its offers.
         // The other days are three-day jobs in Gull Inlet, with a quota the stand-in days can meet.
         // Earlier days become stand-ins with a full, sold chest. Money, gear and crew carry over.

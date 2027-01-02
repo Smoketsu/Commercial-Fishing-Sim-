@@ -339,7 +339,7 @@ namespace Minnow
             {
                 if(R()==null)return;
                 R().Fill(PoleRig.Tank);
-                fed|=R().Frenzy>.5f;
+                fed|=R().Throws>1;
                 if(Landed()>=enough)return;
                 w.Hold(fish,Fishery.Flat(hull.World(beside)));
                 if(fed)R().Tease();

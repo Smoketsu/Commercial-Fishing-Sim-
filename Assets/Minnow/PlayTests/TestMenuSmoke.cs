@@ -416,7 +416,7 @@ namespace Minnow
                 foreach(string suffix in new[]{"",".lock",".new"})if(File.Exists(path+suffix))File.Delete(path+suffix);
             }
         }
-        // Noio Bay is closed, so no crew can sign for it yet. This shows it at the dock instead: her ground, textures and water.
+        // Noio Bay at the dock, without a signed job, which PolesSmoke has: her ground, textures and water.
         [UnityTest]
         public IEnumerator ShowsNoioBay()
         {
