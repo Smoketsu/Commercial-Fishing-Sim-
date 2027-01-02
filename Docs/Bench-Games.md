@@ -13,7 +13,7 @@ Each of the three benches on the [Blue Heron](BlueHeron-Working-Boat.md) has a s
 All three use the left mouse button and the look, like [sorting shrimp](Shrimp.md). A yellow ring shows where your hand is.
 
 1. **Sort.** Four fish come with a beer can, a crab or both. Hold **LMB** on a fish, swing to the right and let go: it flies on to the gutting bench. Flick the rubbish away from you, over the side. The wrong way does no harm, because the thing lands on the table again. Take a crab from behind, or it pinches and that hand rests for just over a second.
-2. **Gut.** Hold **LMB** at the pulsing ring and draw the knife along the yellow line to the gills. Off the line the knife slips: that hand rests for 0.8 seconds and the fish starts over. Letting go is fine, the cut stays. A small fish takes one short pull. A big one has a belly to follow.
+2. **Gut.** One fish of each box is yours, and the machine does the rest. Hold **LMB** at the pulsing ring and draw the knife along the yellow line to the gills. Off the line the knife slips: that hand rests for 0.8 seconds and the fish starts over. Letting go is fine, the cut stays. A small fish takes one short pull. A big one has a belly to follow.
 3. **Ice.** Hold **LMB** on the heap of ice to fill the scoop, then hold it over the box and move across the whole box. One scoop covers a little over half, so it takes two. When all of it is white, **E** takes the crate.
 
 | Catch | Sort | Gut | Ice |
@@ -67,6 +67,7 @@ Every number marked "trial" is an assumption, to be changed after people have pl
 
 | Name | Value | Meaning |
 | --- | --- | --- |
+| `ByHand` | 1 | Fish of each box that are gutted by hand, 1 to 4. The machine does the others as soon as those are done. Change only this number to make the game longer or shorter. It decides how long a box takes here, and so how much two people can sell in a day, so measure [the Blue Heron's quotas](Contracts.md) again after a change. Trial |
 | `Plate` | 0.92 m | Height of the board above the deck, measured on the boat's model |
 | `X`, `Z` | -2.1, 6.67 | Middle of the line, model metres |
 | `share`, `shortest`, `longest` | 0.45, 0.1 m, 0.32 m | The line's length against the fish's, and its limits. The shortest one still fits on the smallest herring and mackerel, 13 to 16 cm as drawn. Trial |
@@ -78,7 +79,7 @@ Every number marked "trial" is an assumption, to be changed after people have pl
 | `length`, `top`, `count` | | For each fish its line and the height of its upper side, metres, and how many there are |
 | `knife`, `grip` | | Where the knife is, and how far the hand is beside it. `grip` shrinks by 7% a tick, so a press a little off the ring doesn't slip at once. Host only |
 | `Box` | | Number of the box on the bench, 0 without one. Guests get 1 |
-| `Now`, `Left`, `Cut`, `Seat` | | The fish under the knife, fish still to do, how much of its line is cut from 0 to 1, and the crew slot that has the knife in, or -1 |
+| `Now`, `Left`, `Cut`, `Seat` | | The fish under the knife, fish still to do by hand, how much of its line is cut from 0 to 1, and the crew slot that has the knife in, or -1 |
 | `Busy`, `Clean`, `wait` | | As in `FishTable` |
 | `Top` | | The height the hands work with. It follows the fish, so the crosshair lies on the line on a thin herring and on a thick salmon |
 | `Line(u)` | | A place on the line, `u` from 0 at the vent to 1 at the gills |
