@@ -51,6 +51,8 @@ namespace Minnow.Heron
         static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
         // Share of the full net that is still on the drum, see HeronNets. HeronView draws that.
         public float Wound=>nets.Wound;
+        // How far the drum has turned to bring its nets in, radians. See HeronNets.
+        public float Turned=>nets.Turned;
         readonly List<(float Up,float Lean)> lie=new List<(float,float)>(); // How each loose fish lies on the others, see DeckPile.Settle.
         readonly Vector3[] ground=new Vector3[Minnow.Spill.SpillBed.Capacity]; // Where the fish in each slot would lie on the bare deck. Runs smoothly between two packets.
         readonly Quaternion[] face=new Quaternion[Minnow.Spill.SpillBed.Capacity]; // And how it would be turned there.
@@ -89,7 +91,7 @@ namespace Minnow.Heron
             telltale=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.36f);
             trip=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.9f);
             shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);mend=new MendView(root,Paint);
-            crane=new CraneView(nets.Crane,deck,Paint("Crane beam",new Color(.6f,.48f,.32f)));
+            crane=new CraneView(nets.Crane,deck,Paint("Crane beam",new Color(.6f,.48f,.32f)),Paint("Crane rod",new Color(.75f,.77f,.8f),.9f));
         }
         static readonly Color dark=new Color(.03f,.04f,.045f),pink=new Color(.42f,.15f,.09f); // Behind fish, and a bag full of shrimp.
         public void Dispose()

@@ -18,20 +18,22 @@ namespace Minnow.Heron
         public const int Sides=14;
         public readonly Cloth Folds=new Cloth(),Heart=new Cloth(); // Gathered netting wherever a net is in the air, and the dark inside of the bag behind the fish.
 
-        public const float Rise=4,RingRise=3; // Seconds before the end of a haul when the bag leaves the water, for the trawl and for the ring net.
+        public const float Rise=5.5f,RingRise=5.5f; // Seconds before the end of a haul when the bag leaves the water, for the trawl and for the ring net.
         public const float Tail=11;              // Length of the trawl behind its headline.
         public const float Long=1.7f;            // Length of the bag from the rope that lifts it to the knot at its end.
         public static readonly V Hang=new V(HeronTrawl.Pour.X,2.95f,HeronTrawl.Pour.Y); // Where the lifting ropes hold the bag while it waits to be untied.
         public readonly HeronCrane Crane=new HeronCrane(); // Its block holds the bag, the ring net and the dredge's wire.
-        static readonly V side_=new V(-4.1f,3.55f,2.1f),tow=new V(2.45f,4.4f,.9f); // Middle of that block while the ring net runs over it, and while it tows the dredge, where the wheel sees the wire.
+        static readonly V side_=new V(-3.2f,4.3f,-.1f),tow=new V(2.45f,4.4f,.9f); // Middle of that block while the ring net runs over it, and while it tows the dredge, where the wheel sees the wire.
         const float fall=.85f;                   // Rope between the block's middle and the ring of the bag, metres.
         static readonly V hub=new V(-2.07f,1.15f,1.07f),roller=new V(-2.05f,1,-.03f); // Middle of the net drum, and top of the roller on the transom behind it.
         const float drum=.8f,core=.66f;          // Radius of the drum with all its net, and how much smaller it is with the net out, as a share.
-        const float Ring=HeronShip.RingRadius,near=-4; // The ring net's nearest edge lies here, metres to starboard.
-        const float leave=1.7f;                  // Seconds that the empty bag takes back to the drum.
+        const float Ring=HeronShip.RingRadius,near=-4,corner=-.05f; // The ring net's nearest edge lies here, metres to starboard, and it leaves the water this far forward of the transom.
+        const float idle=.4f,carry=3.3f,leave=6.2f; // Seconds that the empty bag still hangs there, that the crane then takes to lay its neck on the drum, and until the drum has wound it up.
+        const float wind=4.4f;                   // How far the drum turns for that, radians.
 
         // ---- What the last Step worked out. ----
         public float Wound {get;private set;}=1; // Size of the net on the drum, 1 with all of it.
+        public float Turned {get;private set;}   // Turn of the drum, radians. It grows while the top goes forward, which brings a net in.
         public bool Bag {get;private set;}       // The bag is in sight: on its way up, hanging, or going back empty.
         public V Hook {get;private set;}         // Where the ropes hold it.
         public V Low=>chain[links-1];            // Its lower end, at the knot.
@@ -62,6 +64,7 @@ namespace Minnow.Heron
         int tick=int.MaxValue;                   // HeronWatch.Tick in the last frame.
         const int cells=10;                      // Diamonds across the trawl.
         V[] front=new V[cells+1],back=new V[cells+1]; // The row of knots that is being placed, and the one before it.
+        float reeled;                            // Metres of net that were off the drum in the last frame.
         bool was,hung;                           // There was a bag in the last frame, and it hung over the deck.
 
         /// <summary>One frame. mouth: middle of the trawl's headline, model metres. afloat: gives the place on the drawn sea straight above or below a point. dt: seconds since the last one.</summary>
@@ -69,7 +72,7 @@ namespace Minnow.Heron
         {
             var t=w.Trawl;
             Twine.Clear();Rope.Clear();Drops.Clear();Corks.Clear();Folds.Points.Clear();Folds.Ends.Clear();Heart.Points.Clear();Heart.Ends.Clear();Room=0;Wound=1;
-            time+=dt;Wet+=dt;gone+=dt;burst+=dt;
+            time+=dt;Wet+=dt;gone+=dt*(w.NetPhase==0?1:4);burst+=dt;
             Anew=w.Tick<tick-100;tick=w.Tick;    // The count starts again with each trip. A guest's own may run two seconds ahead at most.
             if(Anew){was=hung=ring=false;gone=burst=Wet=99;Crane.Reset();}
             if(phase!=w.NetPhase)left=w.NetTime;
@@ -91,12 +94,21 @@ namespace Minnow.Heron
         V Aboard(float left,Func<V,V> afloat)
         {
             float u=Ease(1-left/(ring?RingRise:Rise));
-            V from=afloat(ring?new V(-4.3f,0,2.4f):new V(.5f,0,-2.1f))-V.UnitY*.3f;
-            // The trawl's slides over the transom to starboard of the winch controls, the ring net's comes over the port side behind the canopy.
-            return ring?Curve(from,new V(-4.6f,4.2f,2.4f),new V(-2.2f,4.1f,2.5f),Hang,u):Curve(from,new V(.5f,3.4f,-1.6f),new V(.8f,4,-.4f),Hang,u);
+            V from=afloat(ring?new V(-4.2f,0,corner):new V(.5f,0,-2.1f))-V.UnitY*.3f;
+            // The trawl's slides over the transom to starboard of the winch controls, the ring net's comes up behind the port corner and goes over the drum.
+            return ring?Curve(from,new V(-4.4f,5.4f,-.6f),new V(-1.9f,5.9f,.2f),Hang,u):Curve(from,new V(.5f,3.4f,-1.6f),new V(.8f,4,-.4f),Hang,u);
         }
-        // And on its way to the drum, empty. back: share of that way.
-        static V Away(float back)=>Curve(Hang,Hang+new V(-.3f,.9f,0),new V(-1.9f,3.9f,1.2f),hub+V.UnitY*(drum+.1f),Ease(back)); // Over the controls and onto the drum.
+        // The neck of the empty bag on its way to the drum. since: seconds since the last fish fell out. The crane takes it round over the stern and lays it on top, so that the bag lies behind it, and the drum winds it up from there.
+        static V Away(float since)
+        {
+            float turn=Wind(since);
+            return turn>0?hub+new V(0,MathF.Cos(turn),MathF.Sin(turn))*(drum-.02f):Curve(Hang,new V(.2f,4.4f,1.2f),new V(-2.3f,4.6f,-1.4f),hub+V.UnitY*(drum-.02f),Ease((since-idle)/carry));
+        }
+        // How far the drum has turned then to wind up the empty bag, radians. It starts gently.
+        static float Wind(float since)
+        {
+            float on=Math.Clamp((since-idle-carry)/(leave-idle-carry),0,1);return wind*on*on*(1.6f-.6f*on);
+        }
         // Sends the crane to where it is needed next. catching: as in Step.
         void Swing(HeronWatch w,Func<V,V> afloat,bool catching,float dt)
         {
@@ -105,7 +117,7 @@ namespace Minnow.Heron
             V drop=HeronCrane.End-HeronCrane.Axle; // From the middle of the block up to the end of the boom.
             V pull=new V(-MathF.Sin(w.Roll*deg),-1,MathF.Sin(w.Pitch*deg)),way=V.Zero; // Straight down, as the leaning boat has it, and the way the net runs over the block.
             V? over=null;float quick=1.1f;       // See HeronCrane.Step.
-            bool hauls=w.NetPhase==3,holds=(t.Landed || t.Open) && !t.Dredging,hooked=was && (holds || hauls) && Hook.Y>0; // hooked: the weight of the bag is on the block.
+            bool hauls=w.NetPhase==3,holds=(t.Landed || t.Open) && !t.Dredging,hooked=was && (holds || hauls || gone<idle+carry) && Hook.Y>0; // hooked: the weight of the bag is on the block.
             if(t.Dredging)
             {
                 if(w.NetPhase>0)over=tow+drop;
@@ -120,8 +132,8 @@ namespace Minnow.Heron
                 over=new V(bag.X,MathF.Max(bag.Y+fall,3.3f),MathF.Max(bag.Z,-.6f))+drop;quick=holds || left<Rise?4:1.1f;
             }
             else if(!t.On && w.NetPhase>0)over=side_+drop;
-            else if(gone<.9f)over=Hang+V.UnitY*fall+drop; // The bag is empty and hangs there for another moment.
-            if(ring || !t.On && w.NetPhase>0)way=new V(hub.X-Crane.Hub.X,0,hub.Z-Crane.Hub.Z); // The ring net runs on to the drum.
+            else if(gone<idle+carry){over=Away(MathF.Min(gone+.35f,idle+carry))+V.UnitY*fall+drop;quick=4;} // It carries the empty bag to the drum.
+            if(ring || !t.On && w.NetPhase>0){way=new V(hub.X-Crane.Hub.X,0,hub.Z-Crane.Hub.Z);if(way.LengthSquared()<.6f)way=V.Zero;} // The ring net runs on to the drum.
             if(hooked){V lean=Hook-Crane.Tip;if(lean.Y<-.5f)pull=lean;}
             Crane.Step(over,quick,hooked?-.7f*bob:0,pull,way,dt);
         }
@@ -154,9 +166,9 @@ namespace Minnow.Heron
             if(!Bag){was=ring=false;load=Gape=0;return;}
             // Where its ropes hold it.
             V to=Hang;
-            float back=leaving?Math.Clamp((gone-.5f)/(leave-.5f),0,1):0; // Share of its way to the drum. It hangs empty for a moment first.
+            bool laid=leaving && gone>idle+carry; // Its neck is on the drum, and the crane has let go.
             if(coming)to=Aboard(left,afloat);
-            else if(leaving)to=Away(back);
+            else if(leaving)to=Away(gone);
             if(!was)
             {
                 path=Hook=to;burst=99;heave=spare=0;
@@ -166,13 +178,14 @@ namespace Minnow.Heron
             load+=(t.Bag*(1+Mates)*FishPour.Bulk(Kind)-load)*(1-MathF.Exp(-9*dt));
             if(t.Open && Tied){burst=0;heave-=.5f;} // It jerks when the knot goes.
             Tied=!t.Open && !leaving;
-            Gape+=((Tied?0:leaving?.45f:1)-Gape)*(1-MathF.Exp(-(Tied?60:14)*dt));
-            path=(to-path).Length()>1?to:V.Lerp(path,to,1-MathF.Exp(-25*dt));
+            Gape+=((Tied?0:laid?.1f:leaving?.45f:1)-Gape)*(1-MathF.Exp(-(Tied?60:14)*dt));
+            path=(to-path).Length()>1?to:V.Lerp(path,to,1-MathF.Exp(-25*dt));if(laid){heave=bob=0;Turned+=Wind(gone)-Wind(gone-dt);}
             // The ropes give under the weight and spring back when it runs out. The bag hangs from them like a heavy, limp sausage and swings with the boat.
             const float beat=8,rest=2.6f,h=.01f; // Its bobs, radians a second, how fast they die out, 1/s, and seconds in one step.
             const float deg=.017453293f;
             V pull=new V(-MathF.Sin(w.Roll*deg),-1,MathF.Sin(w.Pitch*deg))*9.81f; // Down, as the leaning boat has it.
-            float piece=Long/(links-1)*(1-.75f*back); // Metres from one point of the line to the next. The drum takes the empty bag in.
+            const float piece=Long/(links-1);    // Metres from one point of the line to the next.
+            const float calm=.986f;              // Share of its speed that it keeps in each step.
             V slow=path+V.UnitY*bob;             // Where the hook is before these steps.
             spare=MathF.Min(spare+dt,.06f);
             int steps=(int)(spare/h);spare-=steps*h;
@@ -183,7 +196,7 @@ namespace Minnow.Heron
                 for(int i=1;i<links;i++)
                 {
                     bool sunk=chain[i].Y<afloat(chain[i]).Y;
-                    V speed=(chain[i]-old[i])*(sunk?.93f:.9965f);
+                    V speed=(chain[i]-old[i])*(sunk?.93f:calm);
                     old[i]=chain[i];chain[i]+=speed+pull*(h*h*(sunk?.15f:1));
                 }
                 for(int k=0;k<12;k++)
@@ -198,7 +211,7 @@ namespace Minnow.Heron
                         float stiff=.3f*Math.Clamp((Deep-Long*(1-(i-1f)/(links-1)))*4,0,1);
                         V bend=(chain[i-2]+chain[i])*.5f-chain[i-1];chain[i-1]+=bend*stiff;chain[i]-=bend*(stiff*.5f);
                     }
-                    if(!leaving)for(int i=1;i<links;i++)Rail(ref chain[i],Thick(Long*(1-i/(links-1f))));
+                    for(int i=1;i<links;i++)if(Rail(ref chain[i],Thick(Long*(1-i/(links-1f)))))old[i]=V.Lerp(old[i],chain[i],.15f); // It does not slide far over the drum.
                 }
             }
             // Its shape follows the fish: round where they are, and drawn together above them.
@@ -211,7 +224,7 @@ namespace Minnow.Heron
                 over=V.Normalize(over-along*V.Dot(over,along)+V.UnitX*1e-4f);side[i]=over;
             }
             const int rows=22;                   // Rows of knots round the bag.
-            const float skirt=.24f;              // Metres of loose netting under the knot.
+            float skirt=.24f*(1-Wind(leaving?gone:0)/wind); // Metres of loose netting under the knot.
             V Knot(int n,int k)                  // Knot k of row n, counted from the lower edge.
             {
                 float d=(Long+skirt)*n/rows-skirt,a=(k+.5f*(n&1))*(2*MathF.PI)/Sides;
@@ -253,27 +266,38 @@ namespace Minnow.Heron
                 for(int k=0;k<5;k++)Line(Rope,knot+down*(.07f*k)+away*(.03f*MathF.Sin(k*1.3f)),knot+down*(.07f*(k+1))+away*(.03f*MathF.Sin((k+1)*1.3f)),.011f);
             }
             else Loop(-skirt*.9f,0,.012f);      // The rope in the edge of its open mouth.
-            V top=Hook+V.UnitY*.06f;Loopless(top);
+            V top=Hook+V.UnitY*.06f;if(!laid)Loopless(top);
             float sea=afloat(Low).Y;
             if(coming && Hook.Y-.5f<afloat(Hook).Y)Wet=99;
             else if(coming && Wet>90){Wet=0;Broke=afloat(Hook);}
-            if(!leaving || back<.1f)Reeve(top,.016f);
+            if(!laid)Reeve(top,.016f);
             // The slack net from the drum or the block to the hook.
-            bool low=!ring && coming && top.Z<.4f; // It still comes over the roller, and not straight from the top of the drum.
-            V start_=V.Lerp(ring?Crane.Hub+V.UnitY*(HeronCrane.Groove+.05f):hub+new V(0,.7f,low?-.6f:.2f)*drum,hub+new V(0,.9f,0)*drum,leaving?Ease(back*2):0);
+            line.Clear();
+            float slip=leaving?Ease(gone/.9f):0; // The empty net slides off the block.
+            bool block=ring && slip<1;           // It still runs over that. Then only the neck of the bag hangs from there, and the rest goes on to the drum.
+            V start_=block?V.Lerp(Crane.Hub+V.UnitY*(HeronCrane.Groove+.05f),top,slip):OnDrum(laid?Hook:V.Lerp(roller,top,Ease(top.Y-.9f)),1,laid?.16f*MathF.Min(1,Wind(gone)/2.2f):0); // For the trawl the net still comes over the roller while the bag is low.
             float gap=(top-start_).Length(),hangs_=.28f*MathF.Min(1,gap/4);
-            if(gap>.5f)
+            if(laid && Wind(gone)<2.2f)Bundle(0); // It goes round with the drum and gets lost between the other layers.
+            else if(!laid)
             {
-                line.Clear();
                 const int bits=16;               // Pieces along it.
-                for(int n=0;n<=bits;n++){float u=n/(float)bits;V p=V.Lerp(start_,top,u)-V.UnitY*(hangs_*4*u*(1-u)+.02f*MathF.Sin(time*1.7f+u*9)*u*(1-u)*4);if(p.Z>-.45f && p.Z<.4f)p.Y=MathF.Max(p.Y,roller.Y+.1f-.3f*MathF.Abs(p.Z));line.Add(p);} // Over the roller or the transom.
-                Bundle(n=>.085f+.12f*MathF.Pow(1-n/(float)bits,5),n=>.085f,V.UnitZ,-gap);
-                if(ring && !coming && back<.5f) // The rest of the ring net still runs from there down to the drum.
+                // Where it would sink under the roller on the transom, that holds it up. knee: how far along it the roller is, 0 to 1. lift: how far it is held up there, metres.
+                float knee=start_.Z>roller.Z && top.Z<roller.Z?(start_.Z-roller.Z)/(start_.Z-top.Z):0;
+                float lift=knee>0 && !block?MathF.Max(0,roller.Y+.1f-start_.Y-(top.Y-start_.Y)*knee+hangs_*4*knee*(1-knee)):0;
+                if(block)line.Clear();
+                for(int n=1;n<=bits;n++)
+                {
+                    float u=n/(float)bits;V p=V.Lerp(start_,top,u)-V.UnitY*(hangs_*4*u*(1-u)+.02f*MathF.Sin(time*1.7f+u*9)*u*(1-u)*4);
+                    if(lift>0)p.Y+=lift*(u<knee?u/knee:(1-u)/(1-knee));
+                    line.Add((p,.085f+(block?.06f:lay-.085f)*MathF.Pow(1-u,5),.085f,V.UnitX));
+                }
+                if(gap>.3f)Bundle(-gap);
+                if(block && !coming) // The rest of the ring net still runs from there down to the drum.
                 {
                     line.Clear();
-                    V end_=hub+new V(0,drum*.8f,.1f);
-                    for(int n=0;n<=12;n++){float u=n/12f;line.Add(V.Lerp(start_,end_,u)-V.UnitY*(.16f*4*u*(1-u)));}
-                    Bundle(n=>.14f+.4f*MathF.Pow(n/12f,4),n=>.12f,V.UnitZ,0);
+                    V end_=OnDrum(start_,1);
+                    for(int n=1;n<=12;n++){float u=n/12f;line.Add((V.Lerp(end_,start_,u)-V.UnitY*((.16f+.12f*slip)*4*u*(1-u)),.14f-.05f*slip+(lay-.14f)*MathF.Pow(1-u,4),.12f-.03f*slip,V.UnitX));}
+                    Bundle(0);
                 }
             }
             // The sea runs out of it: streams at first, drops at the end.
@@ -292,7 +316,19 @@ namespace Minnow.Heron
             was=true;
         }
         const float sag=.2f,heavy=170;           // How far a full bag stretches its ropes, metres, and the load that counts as full.
-        readonly List<V> line=new List<V>();     // The line that Bundle follows.
+        readonly List<(V At,float Wide,float Tall,V Flat)> line=new List<(V,float,float,V)>(); // The line that Bundle follows: each point, half the thickness of the netting there along Flat and across it, and that way.
+        const float lay=.7f;                     // Half the width of a net where it lies on the drum.
+        // Starts line with the piece of a net that lies on the drum, and returns where it leaves the drum towards a point. much: how much of that piece there is, 0 to 1. sunk: how deep it lies in the net that is there already, metres.
+        V OnDrum(V to,float much,float sunk=0)
+        {
+            float y=to.Y-hub.Y,z=to.Z-hub.Z,far=MathF.Sqrt(y*y+z*z),round=drum*Wound-.06f-sunk; // That point from the axle, and how far from the axle the net lies.
+            float turn=MathF.Atan2(z,y)+MathF.Acos(MathF.Min(1,round/MathF.Max(.01f,far))); // Where the net meets the drum, as an angle from its top that grows forward. Every net goes on in that way, over the top and down the front.
+            float x=Math.Clamp(to.X-hub.X,-.12f,.12f);
+            V P(float a)=>hub+new V(x,MathF.Cos(a)*round,MathF.Sin(a)*round);
+            line.Clear();
+            for(int n=0;n<=8;n++){float u=n/8f;line.Add((P(turn+1.7f*much*(1-u)),lay,.045f,V.UnitX));}
+            return P(turn);
+        }
         void Loopless(V top)                     // The steel ring that the two ropes lift the bag by.
         {
             for(int k=0;k<8;k++)
@@ -301,14 +337,19 @@ namespace Minnow.Heron
                 Line(Rope,top+new V(MathF.Cos(a),MathF.Sin(a),0)*.07f,top+new V(MathF.Cos(b),MathF.Sin(b),0)*.07f,.016f);
             }
         }
-        // Keeps a point of the bag, which is r thick there, over the transom and the port bulwark.
-        static void Rail(ref V p,float r)
+        // Keeps a point of the bag, which is r thick there, over the transom and the port bulwark, and off the drum and the deck. True when it touches the drum.
+        static bool Rail(ref V p,float r)
         {
             const float aft=.05f,port=-3.38f;    // Middle of the transom and of the bulwark.
             float off=MathF.Abs(p.Z-aft);
             if(MathF.Abs(p.X)<3.5f && off<r && p.Y>.2f)p.Y=MathF.Max(p.Y,.82f+MathF.Sqrt(r*r-off*off)*.9f);
             off=MathF.Abs(p.X-port);
             if(p.Z>0 && off<r && p.Y>.2f)p.Y=MathF.Max(p.Y,HeronHull.Bulwark+MathF.Sqrt(r*r-off*off)*.9f);
+            float y=p.Y-hub.Y,z=p.Z-hub.Z,far=MathF.Sqrt(y*y+z*z),round=drum-.07f+r; // From the axle of the drum, and how near it may come.
+            bool touch=MathF.Abs(p.X-hub.X)<1 && far<round && far>.01f;
+            if(touch){p.Y=hub.Y+y*round/far;p.Z=hub.Z+z*round/far;}
+            if(p.Z>.2f && MathF.Abs(p.X)<3.3f)p.Y=MathF.Max(p.Y,r*.6f);
+            return touch;
         }
         /// <summary>Half the thickness of the bag d metres over its knot. Below 0 it is the loose netting under that.</summary>
         public float Thick(float d)
@@ -352,22 +393,21 @@ namespace Minnow.Heron
             away=across*MathF.Cos(a)+other*MathF.Sin(a);around=other*MathF.Cos(a)-across*MathF.Sin(a);
             at=mid+away*(Thick(d)+more);
         }
-        // Gathered netting along line, which is where a net goes through the air: folds of dark cloth with twine over them.
-        // wide, tall: half its thickness at point n, along flat and across it. from: metres of net from its end to the first point, so that the folds travel with the net.
-        void Bundle(Func<int,float> wide,Func<int,float> tall,V flat,float from)
+        // Gathered netting along line, which is where a net goes through the air: folds of dark cloth with twine over them. from: metres of net from its end to the first point, so that the folds travel with the net.
+        void Bundle(float from)
         {
             const int twines=6;                  // Strands that wind each way round it.
             float m=from;
             V[] last=null;
             for(int n=0;n<line.Count;n++)
             {
-                V along=V.Normalize(line[Math.Min(n+1,line.Count-1)]-line[Math.Max(n-1,0)]);
+                var (at,w,h,flat)=line[n];
+                V along=V.Normalize(line[Math.Min(n+1,line.Count-1)].At-line[Math.Max(n-1,0)].At);
                 V one=flat-along*V.Dot(flat,along);one=V.Normalize(one.LengthSquared()<1e-5f?V.Cross(along,flat.X!=0?V.UnitZ:V.UnitX):one); // A net that runs along flat itself takes another way across.
                 V two=V.Cross(along,one);
-                if(n>0)m+=(line[n]-line[n-1]).Length();
-                float w=wide(n),h=tall(n);
+                if(n>0)m+=(at-line[n-1].At).Length();
                 float Fold(float a)=>.8f+.13f*MathF.Sin(a*3+m*2.3f+MathF.Sin(m*1.9f))+.1f*MathF.Sin(a*5-m*3.1f)+.07f*MathF.Sin(m*7.3f+a);
-                V On(float a,float r)=>line[n]+one*(MathF.Cos(a)*w*r)+two*(MathF.Sin(a)*h*r);
+                V On(float a,float r)=>at+one*(MathF.Cos(a)*w*r)+two*(MathF.Sin(a)*h*r);
                 for(int k=0;k<Sides;k++){float a=k*(2*MathF.PI)/Sides;Folds.Points.Add(On(a,Fold(a)));}
                 var now=new V[2*twines];
                 for(int k=0;k<2*twines;k++){float a=(k%twines)*(2*MathF.PI)/twines+(k<twines?1:-1)*m*4.1f;now[k]=On(a,Fold(a)+.05f);}
@@ -375,6 +415,12 @@ namespace Minnow.Heron
                 last=now;
             }
             if(line.Count>0)Folds.Ends.Add(line.Count);
+        }
+        // Turns the drum by the net that runs off it. out_: metres of net that are off it now.
+        void Reel(float out_)
+        {
+            if(MathF.Abs(out_-reeled)<1)Turned+=(reeled-out_)/(drum*Wound);
+            reeled=out_;
         }
 
         // ---- The trawl and the shrimp net astern. ----
@@ -390,9 +436,9 @@ namespace Minnow.Heron
             V dir=reach<.5f || flat.Z>0?-V.UnitZ:flat/reach,top=hub+new V(0,.72f,-.66f)*(drum*(1+(core-1)*share)); // The way it trails, and where it leaves the drum.
             if(reach<.5f || flat.Z>0)reach=MathF.Min(reach,.5f);
             float a=(roller-top).Length(),b=a+(entry-roller).Length(),all=b+reach+Tail; // Metres of net from the drum to the roller, to the sea, and to its far end.
-            float far=all*share;                 // The cod end is this far from the drum.
-            if(share<=0)return;
-            Wound=1+(core-1)*MathF.Min(1,far/(b+Tail)); // The long ropes at the end take no room on the drum.
+            float far=catching?MathF.Max(all*share,b+.4f):all*share; // The cod end is this far from the drum. A full one waits at the stern until the crane has it.
+            if(share<=0 || catching && w.NetPhase==3 && left<=Rise){if(w.NetPhase==3)Reel(0);return;}
+            Wound=1+(core-1)*MathF.Min(1,far/(b+Tail));Reel(far); // The long ropes at the end take no room on the drum.
             float open=Math.Clamp(reach/HeronTrawl.Warp,0,1)*MathF.Min(1,share*1.3f); // It opens as it goes out.
             float spread=MathF.Max(t.Bag>0?.27f:.12f,open*(t.Shut?.5f:1))*t.Half/HeronTrawl.HalfMouth;
             V across=V.Normalize(V.Cross(V.UnitY,-dir)),over=V.UnitX; // To starboard, out there and at the transom.
@@ -413,23 +459,19 @@ namespace Minnow.Heron
             }
             // Over the roller and down to the sea it is one gathered bundle, wide where it lies on the drum and the roller.
             {
-                line.Clear();
                 float dry=MathF.Min(far,b+.5f);  // Metres of net that are in the air.
-                int pieces=Math.Max(2,(int)(dry/.16f)); // The line has one point more than that.
-                float step=dry/pieces;           // Metres from one point to the next.
+                int pieces=Math.Max(2,(int)(dry/.16f)); // The line has this many points after the ones on the drum.
+                top=OnDrum(roller,1);
                 // Counted in whole numbers, here and in Ringed. Unity's Mono reckons floats in double precision, so a length that grows by a step may never reach its end.
-                for(int n=0;n<=pieces;n++)
+                for(int n=1;n<=pieces;n++)
                 {
-                    float s=n*step;
+                    float s=dry*n/pieces,loose=Math.Clamp((s-a)/MathF.Max(.3f,b-a),0,1); // loose: the share of the way from the roller to the sea.
                     V p=Middle(s,out _,out _);
                     if(s>b)p=afloat(p)-V.UnitY*.06f;
-                    line.Add(p+V.UnitY*(.1f*MathF.Min(1,s/a)+(s>a && s<b?.05f*MathF.Sin(time*2.3f+s*3):0)));
+                    float wide=(.62f-.3f*MathF.Sin(MathF.PI*MathF.Min(1,loose*1.1f)))*MathF.Min(1,.25f+(far-s)*.5f),tall=.05f+.05f*MathF.Min(1,s/a)+.05f*MathF.Sin(MathF.PI*loose);
+                    line.Add((p+V.UnitY*(.1f*MathF.Min(1,s/a)+(s>a && s<b?.05f*MathF.Sin(time*2.3f+s*3):0)),wide,tall,V.UnitX));
                 }
-                if(line.Count>2 && far>a)Bundle(n=>
-                {
-                    float s=n*step,loose=Math.Clamp((s-a)/MathF.Max(.3f,b-a),0,1); // loose: the share of the way from the roller to the sea.
-                    return (.62f-.3f*MathF.Sin(MathF.PI*MathF.Min(1,loose*1.1f)))*MathF.Min(1,.25f+(far-s)*.5f);
-                },n=>.05f+.05f*MathF.Min(1,n*step/a)+.05f*MathF.Sin(MathF.PI*Math.Clamp((n*step-a)/MathF.Max(.3f,b-a),0,1)),V.UnitX,-far);
+                if(far>a)Bundle(-far);
             }
             const float every=.34f;              // Metres from one row of knots to the next.
             int rows=(int)(Tail/every);
@@ -482,52 +524,65 @@ namespace Minnow.Heron
         {
             if(w.NetPhase==0)return;
             float end=catching?RingRise-.5f:.15f; // As in Towed.
-            float share=w.NetPhase==1?1-left/4:w.NetPhase==3?Math.Clamp((left-end)/(6-end),0,1):1;
+            float share=w.NetPhase==1?1-left/HeronWatch.RingShoot:w.NetPhase==3?Math.Clamp((left-end)/(HeronWatch.RingHaul-end),0,1):1;
             Wound=1+(core-1)*share;
             float r=Ring*share;                  // The ring is as large as the net that is out.
-            V middle=new V(near-r,0,2),block=Crane.Hub+V.UnitY*(HeronCrane.Groove+.05f),top=hub+new V(0,drum*Wound,.1f),side=afloat(new V(near,0,2));
+            V middle=new V(near-r,0,2),side=afloat(new V(near-.1f,0,corner)),level=new V(hub.X-Crane.Hub.X,0,hub.Z-Crane.Hub.Z); // Where it leaves the water, and the level way from the block to the drum.
+            level=level.LengthSquared()<.01f?V.UnitZ:V.Normalize(level);
             Shoal=new V(near-MathF.Max(r,.8f),0,2);Room=r;
-            float a=(block-side).Length(),b=a+(top-block).Length(); // Metres from the water to the block, and to the drum.
-            float tail=catching && w.NetPhase==3?Math.Clamp((end-left)/1.3f,0,1)*a:0; // Metres that the last of it has risen out of the water, on its way to the block.
+            // The way of the net through the air: up out of the water, over the sheave, down to the drum and round it.
+            road.Clear();mile.Clear();
+            const float groove=HeronCrane.Groove+.05f;
+            V over=V.Cross(V.UnitY,level);       // The way the axle of the sheave lies, and the way the net is spread there.
+            V up=Crane.Hub-level*groove,off=Crane.Hub+level*groove; // Where it meets the sheave and where it leaves it.
+            for(int n=0;n<10;n++){float u=n/10f;Road(V.Lerp(side,up,u)+new V(-.28f*4*u*(1-u),0,.05f*MathF.Sin(time*2.6f+u*8)*4*u*(1-u)));}
+            float a=0,b;                         // Metres from the water to the top of the block, and to the drum.
+            for(int n=0;n<=6;n++){float turn=MathF.PI*n/7.5f;Road(Crane.Hub-level*(groove*MathF.Cos(turn))+V.UnitY*(groove*MathF.Sin(turn)));if(n==3)a=mile[mile.Count-1];}
+            off=road[road.Count-1];
+            V down=OnDrum(Crane.Hub,1);          // Where it meets the drum.
+            for(int n=1;n<8;n++){float u=n/8f;Road(V.Lerp(off,down,u)-V.UnitY*(.14f*4*u*(1-u)+.03f*MathF.Sin(time*2.1f+u*7)*u*(1-u)*4));}
+            b=mile[mile.Count-1]+(road[road.Count-1]-down).Length();
+            for(int n=8;n>=0;n--)Road(line[n].At);
+            float whole_=mile[mile.Count-1];     // All of that way.
+            float tail=catching && w.NetPhase==3?Math.Clamp((end-left)/2.2f,0,1)*a:0; // Metres that the last of it has risen out of the water, on its way to the block.
+            V Spread(float s)=>s<a?over:V.Normalize(V.Lerp(over,V.UnitX,MathF.Min(1,(s-a)/(b-a)))+V.UnitX*1e-3f); // The way the net is spread there.
             // A place on the cork line. d: metres of net from the far side of the ring, below 0 for its aft half.
             V At(float d)
             {
                 float m=MathF.Abs(d),s=m-MathF.PI*r+tail,aft=d<0?-1:1; // s: metres that it is out of the water already.
-                if(s<=0){float turn=r<.01f?0:m/r;return afloat(middle+new V(-MathF.Cos(turn),0,aft*MathF.Sin(turn))*r)+V.UnitY*.04f;}
-                float apart=.2f*aft*MathF.Min(1,s);  // The two halves hang side by side, each on its side of the bundle.
-                if(s<a){float u=s/a;return V.Lerp(side,block,u)+new V(-.12f-.28f*4*u*(1-u),0,apart+.05f*MathF.Sin(time*2.6f+s*1.4f)*u*(1-u)*4);}
-                {float u=MathF.Min(1,(s-a)/(b-a));return V.Lerp(block,top,u)+new V(0,.12f-.16f*4*u*(1-u),apart);}
+                if(s<=0)
+                {
+                    float turn=r<.01f?MathF.PI:m/r,pull=MathF.Pow(.5f-.5f*MathF.Cos(turn),8); // pull: how much the crane draws this part of the ring to the corner of the boat.
+                    return afloat(middle+new V(-MathF.Cos(turn),0,aft*MathF.Sin(turn))*r+new V(-.1f,0,corner-2)*pull)+V.UnitY*.04f;
+                }
+                float wide=Half(s);              // The two halves hang side by side, each on its side of the bundle.
+                return Way(s)+Spread(s)*(aft*wide*.8f*MathF.Min(1,s))+V.UnitY*(s>a?.1f:0)-V.UnitX*(s<a?.1f:0);
             }
+            // Half the width of the bundle. It is pinched in the sheave, spreads in the water, and lies wide on the drum.
+            float Half(float s)=>.2f+.4f*MathF.Exp(-s*1.6f)-.06f*MathF.Exp(-(s-a)*(s-a)*4)+(lay-.2f)*MathF.Exp(-MathF.Max(0,b-s)*1.8f);
             const int floats=44;                 // Corks on the line, and pieces of netting between them.
             float whole=MathF.PI*Ring,gap=2*whole/floats; // Half the length of the net, and metres from one cork to the next.
             float run=whole-MathF.PI*r+tail;     // Metres of each half that are out of the water.
             if(!was)Crane.Feed(run);
+            Reel(-run);                          // What is out of the water comes off the metres in it.
             // In the air both halves hang in one thick bundle, up over the block and down to the drum.
             if(run>.3f)
             {
                 line.Clear();
-                const float step=.17f;           // Metres from one point of the line to the next.
-                float until=MathF.Min(run,b);
-                int pieces=Math.Max(0,(int)MathF.Ceiling((until-tail)/step-.01f)); // The line has one point more than that. The last piece may be shorter, or a hundredth longer.
+                float until=MathF.Min(run,whole_); // Metres from the water to the end of it in the air, or all of the way.
+                int pieces=Math.Max(2,(int)((until-tail)/.17f)); // The line has one point more than that.
                 for(int n=0;n<=pieces;n++)
                 {
-                    float s=n<pieces?tail+n*step:until;
-                    V p=s<a?V.Lerp(side,block,s/a):V.Lerp(block,top,MathF.Min(1,(s-a)/(b-a)));
-                    float u=s<a?s/a:(s-a)/(b-a),slack=4*u*(1-u); // 1 in the middle of its way through the air.
-                    if(run>=b && n==pieces)p-=V.UnitY*.15f; // Its end is on the drum.
-                    line.Add(p+new V(s<a?-.28f*slack:0,s<a?0:-.16f*slack,(.05f*MathF.Sin(time*2.6f+s*1.4f)+.03f*MathF.Sin(time*4.3f-s*2.1f))*slack));
+                    float s=tail+(until-tail)*n/pieces,wide=Half(s)*(run<whole_?MathF.Min(1,.15f+(until-s)*1.5f):1)*(tail>0?MathF.Min(1,.2f+(s-tail)*1.5f):1); // Both its ends are narrow in the air.
+                    line.Add((Way(s),wide,.15f-.05f*MathF.Exp(-(s-a)*(s-a)*6)-.1f*MathF.Exp(-MathF.Max(0,b-s)*2.4f),Spread(s)));
                 }
-                if(line.Count>2)Bundle(n=>
-                {
-                    float s=tail+n*step;         // It spreads in the water and on the drum, and the block pinches it. Both its ends are narrow in the air.
-                    return (.2f+.45f*MathF.Exp(-s*1.6f)-.07f*MathF.Exp(-(s-a)*(s-a)*6)+.34f*MathF.Exp(-MathF.Max(0,b-s)*2.4f))*(run<b?MathF.Min(1,.15f+(until-s)*1.5f):1)*(tail>0?MathF.Min(1,.2f+(s-tail)*1.5f):1);
-                },n=>.17f-.05f*MathF.Exp(-(tail+n*step-a)*(tail+n*step-a)*6),V.UnitZ,MathF.PI*r);
+                if(until-tail>.3f)Bundle(MathF.PI*r);
             }
             V q=default;bool known=false;        // The end of the last piece, where the next one starts, and whether that was worked out.
             for(int i=0;i<floats;i++)
             {
                 float d=-whole+i*gap,e=d+gap,out_=MathF.Min(MathF.Abs(d),MathF.Abs(e))-MathF.PI*r+tail; // The two ends of this piece, and how far its first one is from the water.
-                if(out_>b){known=false;continue;} // On the drum.
+                if(out_>b+.5f){known=false;continue;} // On the drum.
                 V p=known?q:At(d);q=At(e);known=true;
                 Line(Rope,p,q,.016f);Corks.Add((p,.2f));
                 if(out_>0)continue;              // Its netting is in the bundle.
@@ -543,7 +598,16 @@ namespace Minnow.Heron
                     Line(Twine,p00,p11,.008f);Line(Twine,p01,p10,.008f);
                 }
             }
-            if(tail==0)Line(Rope,side,block,.018f);Line(Rope,block,top,.018f); // The purse line, which also holds the ring while it lies there.
+            for(int i=1;i<road.Count && mile[i]<=b;i++)if(mile[i-1]>=tail)Line(Rope,road[i-1],road[i],.018f); // The purse line, which also holds the ring while it lies there.
+        }
+        readonly List<V> road=new List<V>();     // The way of the ring net through the air, from the water to the drum and round it. See Ringed.
+        readonly List<float> mile=new List<float>(); // Metres from the start of road to each of its points.
+        void Road(V p){mile.Add(road.Count==0?0:mile[mile.Count-1]+(p-road[road.Count-1]).Length());road.Add(p);}
+        // The place s metres along road.
+        V Way(float s)
+        {
+            int i=1;while(i<road.Count-1 && mile[i]<s)i++;
+            return V.Lerp(road[i-1],road[i],Math.Clamp((s-mile[i-1])/MathF.Max(1e-4f,mile[i]-mile[i-1]),0,1));
         }
 
         static void Line(List<Strand> to,V a,V b,float radius)=>to.Add(new Strand{A=a,B=b,Radius=radius});

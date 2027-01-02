@@ -15,7 +15,7 @@ Branch `feature/1.4-blue-heron` builds a separate 18.5 m practice vessel. It has
 
 | Exercise | Expected |
 | --- | --- |
-| Fishing trip | Start at helm. Release wheel and reach stern. Set for 4 s, haul for 6 s, sort and process four 25 kg lots. Transfer two down the lift. The third stays in your hands until you return it or feed it. Stow below and use both exits. |
+| Fishing trip | Start at helm. Release wheel and reach stern. Set for 4 s, haul for 10 s, sort and process four 25 kg lots. Transfer two down the lift. The third stays in your hands until you return it or feed it. Stow below and use both exits. |
 | Balanced and Port heavy | Identical storm timing and 1,200 kg of catch. Six closed racks keep all 48 boxes. Moving the weight to port produces a small static port list. |
 | Missed latch | At about 10 s P3 swings open. At rest in the starting position six crates slip out, the bottom pair stay, and the crank takes a hit. A player in the path can change the result. Secure P3 early for the control case. Check brace, pickup, restack and crank repair. |
 | Chute jam | Lock from deck. Set brake below. Interrupt and resume winding. Empty and inspect the chute, close it and reset. Return to release the deck lock. Try cycling auxiliary power by the diesel. |

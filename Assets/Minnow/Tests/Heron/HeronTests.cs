@@ -60,7 +60,7 @@ namespace Minnow.Heron
             Start();Act(Job.Helm);Act(Job.Helm);
             Walk(0,13.6f);Walk(0,2.24f);Act(Job.Net);
             Require(!w.Use(0,++seq,Job.Net),"Early haul");
-            Advance(205);Act(Job.Net);Advance(305);
+            Advance(205);Act(Job.Net);Advance(505);
             Require(w.Raw==4,"Winch yield");
             Walk(0,5.17f);Walk(-1.1f,5.17f);
             for(int i=0;i<4;i++)Act(Job.Sort);

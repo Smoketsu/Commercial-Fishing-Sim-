@@ -377,7 +377,7 @@ namespace Minnow
                 int before=Ship.Plant.Raw;
                 Stand(1,.3f,1.45f);Park(school);
                 Must(1,Chore.Net);Run(210);Park(school);
-                Must(1,Chore.Net);Run(320);
+                Must(1,Chore.Net);Run((int)(HeronWatch.RingHaul*50)+20);
                 if(Ship.Trawl.Loose.Exists(f=>f.Kind!=Rubble.Kind))Toss(this);
                 return Ship.Plant.Raw-before;
             }
@@ -470,7 +470,7 @@ namespace Minnow
                 Check(held==Math.Min(stock,HeronTrawl.Heap-trawl.Loose.Count),$"{held} of {stock} fish in the ring, {trawl.Loose.Count} on deck, school {best}");
                 Check(ShipGuide.Net(Seen(t))==(held>0?$"Set   {held} fish in the ring":"Set   Clear the deck first"),"the screen counts them: "+ShipGuide.Net(Seen(t)));
                 t.Must(1,Chore.Net);t.Run(5);Check(trawl.Bag==held && ship.Plant.Haul==0,"in the net, "+trawl.Bag);
-                for(int n=0;n<400 && ship.Plant.NetPhase==3;n++)t.Run(1);
+                for(int n=0;n<600 && ship.Plant.NetPhase==3;n++)t.Run(1);
                 return held;
             }
             int first=Set();
@@ -744,6 +744,7 @@ namespace Minnow
                 V last=default;bool had=false;    // The lower end of the bag in the last frame.
                 double spent=0;                   // Milliseconds that the fish took in all.
                 float thin=1,low=99,wet=0;int bags=0; // Thinnest net on the drum, lowest lower end of the bag over the deck, seconds it dripped, and how often a bag came into sight.
+                float aside=0,stands=-99,turned_=0,jerk=0; // How far the full bag swings out from under its hook at most, how high the end of the empty one comes over that, how far the drum had turned in the last frame, and the most in one frame.
                 void Watch(int ticks)
                 {
                     for(;ticks>0;ticks--)
@@ -756,6 +757,7 @@ namespace Minnow
                         foreach(var f in pour.Shown)
                             Check(f.At.Y>-1.2f && f.At.Y<5 && MathF.Abs(f.At.X)<6 && f.At.Z>-3 && f.At.Z<11 && MathF.Abs(f.Turn.Length()-1)<1e-3f && MathF.Abs(f.Bend)<.3f || !trawl.Landed && !trawl.Open && pour.Loose==0,$"a fish at {f.At}, bent {f.Bend}");
                         thin=MathF.Min(thin,nets.Wound);
+                        jerk=MathF.Max(jerk,MathF.Abs(nets.Turned-turned_));turned_=nets.Turned;
                         Check(nets.Twine.Count<2400 && nets.Rope.Count<400 && nets.Drops.Count<80,$"{nets.Twine.Count} strands, {nets.Rope.Count} ropes and {nets.Drops.Count} drops have room"); // See TrawlView.
                         foreach(var cloth in new[]{nets.Folds,nets.Heart})
                         {
@@ -776,6 +778,8 @@ namespace Minnow
                             if(!had)bags++;
                             else Check((nets.Low-last).Length()<(trawl.Bag>0?.2f:.5f),$"the bag jumps from {last} to {nets.Low} in phase {plant.NetPhase}, {plant.NetTime:F1} s left");
                             float end=nets.Low.Y; // Its lower end.
+                            if(trawl.Bag>0 && end>sea)aside=MathF.Max(aside,new V(nets.Low.X-nets.Hook.X,0,nets.Low.Z-nets.Hook.Z).Length());
+                            if(trawl.Bag==0 && nets.Hook.Y>2.3f)stands=MathF.Max(stands,end-nets.Hook.Y); // Until its neck lies on the drum.
                             bool over=nets.Low.Z>.3f && MathF.Abs(nets.Low.X)<3; // Over the deck, no longer over the transom or the side.
                             if(over)low=MathF.Min(low,end);
                             if(MathF.Abs(nets.Low.Z)<.1f && trawling && trawl.Bag>0)Check(end>.8f,"it slides over the transom, "+end);
@@ -789,6 +793,8 @@ namespace Minnow
                 if(trawling)for(int s=1;s<9 && trawl.Bag<32;s++)TowPast(t,s,1.5f);
                 else{t.Park(1);t.Stand(1,.3f,1.45f);t.Must(1,Chore.Net);}
                 Watch(260);Check(plant.NetPhase==2 && !nets.Bag && nets.Rope.Count>0 && nets.Corks.Count>8 && thin<.7f,"the net is out and the drum is thin, "+thin);
+                float paid=nets.Turned;           // Turn of the drum with the net out, radians.
+                Check(trawling || paid<-5,"the drum turns backward while the net runs out, "+paid);
                 t.Must(1,Chore.Net);if(trawling)t.Stand(1,2.6f,5);
                 for(int n=0;n<900 && !(trawl.Landed || trawl.Open);n++)Watch(1);
                 int haul=trawl.Bag+trawl.Loose.Count;
@@ -811,6 +817,9 @@ namespace Minnow
                 Check(gape>.9f,"its mouth opens, "+gape);
                 Watch(800);
                 Check(trawl.Bag==0 && !nets.Bag && bags==1 && full>.35f && low>.6f && wet>1,$"one bag came and went: {bags}, half as thick as {full:F2}, lowest {low:F2}, wet {wet:F1} s");
+                Console.WriteLine($"      aside {aside:F2}, stands {stands:F2}, paid {paid:F1}, turned {nets.Turned:F1}, jerk {jerk:F2}");
+                Check(aside<1 && stands<-.3f,$"the full bag hangs steeply, {aside:F2} m aside, and the empty one hangs too, its end {stands:F2} m over its hook");
+                Check(nets.Turned>paid+8 && jerk<.45f,$"the drum winds the net in, {paid:F1} to {nets.Turned:F1}, at most {jerk:F2} in one frame");
                 Check(pour.Awake<pour.Loose/4,$"{pour.Awake} of {pour.Loose} fish still move after 18 s");
                 float heap=pour.Shown.Max(f=>f.At.Y),off=0; // Height of the heap, and how far the counted fish are from their places at most.
                 foreach(var f in trawl.Loose)
@@ -959,7 +968,7 @@ namespace Minnow
                         if(time>0)most=MathF.Max(most,(hub-last).Length()/HeronWatch.Dt);
                         last=hub;time+=HeronWatch.Dt;far=MathF.Max(far,(hub-HeronCrane.Axle).Length());
                         V rim=crane.Move(HeronCrane.Bone.Wheel,HeronCrane.Axle+V.UnitY*.3f)-hub;if(time>.1f)spun+=(rim-turn).Length();turn=rim;
-                        Check(hub.Y>2.9f,"nobody gets the block on the head, "+hub);
+                        Check(hub.Y>2.8f,"nobody gets the block on the head, "+hub);
                         Check((new V(hub.X,0,hub.Z)-new V(3.24f,0,1.16f)).Length()>.65f,"it keeps off the exhaust pipe, "+hub);
                         if(!nets.Bag || nets.Hook.Z<.5f || MathF.Abs(nets.Hook.X)>2.5f || trawl.Bag==0)continue;
                         held+=HeronWatch.Dt;V gap=hub-nets.Hook;

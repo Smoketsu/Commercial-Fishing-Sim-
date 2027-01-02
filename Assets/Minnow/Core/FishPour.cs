@@ -111,8 +111,8 @@ namespace Minnow.Heron
             {
                 if(!Soft(f.Kind))continue;
                 var one=old[f.Slot];
-                // Not the body of a fish that had this slot before the next bag: one on its way down the hatch, one farther off or of another size, or one that was out for longer.
-                if(one!=null && (f.Fall>0 || !one.Down) && one.Mark.Scale==f.Mark.Scale && F.DistanceSquared(one.Goal,f.At)<1 && f.Out>one.Out-8){Take(one,f);old[f.Slot]=null;}
+                // Not the body of a fish that had this slot before the next bag: one on its way down the hatch, one farther off or of another kind or size, or one that was out for longer.
+                if(one!=null && (f.Fall>0 || !one.Down) && one.Kind==f.Kind && one.Mark.Scale==f.Mark.Scale && F.DistanceSquared(one.Goal,f.At)<1 && f.Out>one.Out-8){Take(one,f);old[f.Slot]=null;}
                 else if(f.Fall==0)homeless.Add(f); // Its body may be down there before the host has counted it.
             }
             foreach(var f in homeless)

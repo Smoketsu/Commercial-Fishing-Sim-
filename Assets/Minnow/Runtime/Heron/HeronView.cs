@@ -212,8 +212,9 @@ namespace Minnow.Heron
         void Gear(HeronWatch w)
         {
             bool trawling=w.Trawl!=null&&w.Trawl.On; // The trawl is on the drum, not the ring net.
-            float shoot=trawling?HeronTrawl.ShootSeconds:4,haul=trawling?HeronTrawl.HaulSeconds:6; // Winch seconds.
-            float spin=w.NetPhase==1?(shoot-w.NetTime)*3:w.NetPhase==3?-(haul-w.NetTime)*3:0;
+            float shoot=trawling?HeronTrawl.ShootSeconds:HeronWatch.RingShoot,haul=trawling?HeronTrawl.HaulSeconds:HeronWatch.RingHaul; // Winch seconds.
+            // Turn of the net drum, radians. Aboard it follows the net that runs over it. Only the practice scene, which draws no such net, turns it by the clock.
+            float spin=trawl!=null&&w.Trawl!=null?trawl.Turned:w.NetPhase==1?-(shoot-w.NetTime)*3:w.NetPhase==3?(haul-w.NetTime)*3:0;
             var drum=parts["drum"];
             drum.localRotation=Quaternion.Euler(spin*Mathf.Rad2Deg,0,0);
             drum.localPosition=hub-drum.localRotation*hub;
