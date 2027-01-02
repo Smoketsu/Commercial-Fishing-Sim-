@@ -245,13 +245,13 @@ namespace Minnow
             while(w.Raid.A.Act!=PelicanAct.Grab)w.StepRaid(()=>MarketFish.Cod);
             w.Crew[0].Pos=w.Raid.A.Spot+V.UnitZ;
             Check(!w.Swat(0,line:true) && !w.Swat(0,haul:new HaulState{Held={[0]=1}}),"gear in hand");
-            foreach(var held in new[]{new Command{Keys=Buttons.Reel},new Command{Keys=Buttons.Ease},new Command{Keys=Buttons.Work},new Command{Panel=1}})Check(!w.Swat(0,held),"slapped while working");
+            foreach(var held in new[]{new Command{Keys=Buttons.Reel},new Command{Keys=Buttons.Work},new Command{Panel=1}})Check(!w.Swat(0,held),"slapped while working");
             w.Slap=new SlapRound{A=1,B=2,Phase=SlapPhase.Asked};
             foreach(var phase in new[]{SlapPhase.Counting,SlapPhase.Shown,SlapPhase.Slapping}){w.Slap.Phase=phase;Check(!w.Swat(0),"slapped in the middle of rock paper scissors");}
             w.Slap.Phase=SlapPhase.Asked;
             w.Threat.Harpooner=1;Check(!w.Swat(0),"slapped with the harpoon in hand");w.Threat.Harpooner=0;
             w.Crew[0].Patch=1;Check(!w.Swat(0),"slapped with a patch in hand");w.Crew[0].Patch=0;
-            Check(w.Swat(0,new Command{Keys=Buttons.Sprint|Buttons.Duck}),"free hands, with an invitation waiting");
+            Check(w.Swat(0,new Command{Keys=Buttons.Sprint|Buttons.Duck|Buttons.Ease}),"free hands and the right button down, with an invitation waiting");
             // Whoever hauls the gillnet has empty hands and still no hand free.
             var b=new GillBoat(1);b.W.StartRaid(40);
             while(b.W.Raid.A.Act!=PelicanAct.Grab)b.W.StepRaid(()=>MarketFish.Cod);

@@ -12,7 +12,7 @@ Pelicans are here because Nate asked for them. Brown pelicans only stray to Main
 - **Trips with a raid:** there are six. That is the only sign.
 1. Tie up and hold **H** to sell. If at least 8 fish can be stolen, the pelicans come first and the sale waits. **M** does nothing until they are gone.
 2. A pelican dives, lands on deck and pulls at a fish. After 2 seconds it flies off with the fish, which is missing from the sale.
-3. Stand beside it and press **L**. The slap sends it back up without a fish. After three slaps that pelican gives up and flies home.
+3. Stand beside it and right click. The slap sends it back up without a fish. After three slaps that pelican gives up and flies home.
 4. After 45 seconds, or as soon as every pelican has given up or they have enough, the last ones leave and the sale goes through by itself.
 
 - One player meets three pelicans, two meet four, three meet five, and bigger crews six. The hired deckhand does not count and does not slap.
@@ -21,8 +21,8 @@ Pelicans are here because Nate asked for them. Brown pelicans only stray to Main
 - There is no raid while the boat has a leak or water in her, or when a squall is about to hit. If that starts during a raid, the sale goes through at once, because a boat that sinks is paid nothing.
 - If the boat drifts off her lines, the pelicans go home and take nothing more. The next sale of that trip has none.
 - If the sale does not go through after a raid, the warning strip says so for 8 seconds, and the crew sells again.
-- Only free hands slap: not while holding fish, a rod, a line, a harpoon, the net's winch, a tote or a patch, and not while a work button is held down, for example to haul the gillnet. A slap stops no other key, so an emergency stop pressed with it still works.
-- **L** goes to the pelican when one is in reach, and to [rock paper scissors](Rock-Paper-Scissors.md) otherwise.
+- Only free hands slap: not while holding fish, a rod, a line, a harpoon, the net's winch, a tote or a patch, and not while the left button or **T** is held down for work, for example to haul the gillnet. A slap stops no other key, so an emergency stop pressed with it still works.
+- With a pelican in reach, a right click slaps it and does not shove a crewmate. **L** always stays [rock paper scissors](Rock-Paper-Scissors.md).
 - To try it, host a test session, get at least 11 fish into boxes, press **Pelicans** in the [test menu](Test-Menu.md) and sell.
 
 Not in: a reward for losing nothing, pelicans that react while they sit, and sounds of their own. They use the sounds of the slap, the wind and a landed fish. Every stolen fish looks like a mackerel.

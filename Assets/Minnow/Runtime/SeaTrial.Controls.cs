@@ -126,7 +126,8 @@ namespace Minnow
                 if (exterior) orbitHeight=Mathf.Clamp(orbitHeight-delta.y,10,69);
                 else pitch=Mathf.Clamp(pitch-delta.y,-83,83);
             }
-            if(!PelicanInput(self,k) && SlapInput(k)){NetStop(self,k);return;} // The winch's emergency stop works in any frame. A slap at a pelican stops no other key at all.
+            PelicanInput(self,mouse); // Stops no other key.
+            if(SlapInput(k)){NetStop(self,k);return;} // The winch's emergency stop works in any frame.
             PowerInput(k,self);
             DamageInput(k,self);
             if(returnClock.Active) return;

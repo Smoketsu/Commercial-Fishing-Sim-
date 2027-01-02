@@ -13,7 +13,7 @@ Two crewmates play a round, and the winner slaps the loser off their feet. Statu
 - **A draw goes again** at once, until somebody wins.
 - **Nobody is slapped** if one of them does not pick in time, walks more than 3 m away before the count, or is grabbed or knocked down.
 - Nobody can be asked at the wheel, with a rod, tote, ring or crate, or while down. It works at sea and on the quay.
-- A [pelican](Pelicans.md) in reach gets the slap instead. That needs no pranks switch.
+- A [pelican](Pelicans.md) is slapped with a right click. That needs no pranks switch.
 - The host's **Allow crew pranks** switch turns it off too.
 - The [break menu](Breaks.md) closes when a round starts, because both use the number keys. A repair is put down when the count starts.
 - The whole crew plays one round at a time.
@@ -51,7 +51,7 @@ The host decides everything. Guests send only "ask" or their pick. The host send
 | `slapHeard` | yes or no | The slap of this round has sounded |
 | `playSign`, `playReach`, `playWay`, `playPalm` | one frame | What `CrewFigure.Play` was given |
 | `Sailor.Thrown` | 1 | In port: flying from a slap, so the player cannot steer until they land |
-| `Protocol` | 630, commercial 631, test company 634 | Network versions. Everybody needs the same build |
+| `Protocol` | 642, commercial 643, test company 646 | Network versions. Everybody needs the same build |
 
 ## Tests
 

@@ -113,7 +113,7 @@ Paths are under `Assets/Minnow`. Each field also has a comment in the code.
 | `SharkView.fled` | metres | How far a driven shark has swum out from the circle. 0 again when a new visit starts |
 | `HarpoonView.flown`, `back` | 0 to 1 | How far the throw has flown, and how far it is pulled back |
 | `Contract.Threat` | none or sharks | What the crew signed for. Set by `Contracts.Offers`, and read at each departure in `Runtime/SeaTrial.Payday.cs` |
-| `Protocol`, `TestProtocol` | 630, 631 with `MINNOW_COMMERCIAL`, 634 for test companies | Network versions. New numbers, because host and guest each work out the offers, and these now name sharks |
+| `Protocol`, `TestProtocol` | 642, 643 with `MINNOW_COMMERCIAL`, 646 for test companies | Network versions. New numbers, because host and guest each work out the offers, and these now name sharks |
 
 ### Adding another threat
 

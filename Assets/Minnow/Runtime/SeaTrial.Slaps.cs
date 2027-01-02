@@ -71,7 +71,6 @@ namespace Minnow
         {
             if(slapSeen.Phase!=SlapPhase.None || latest.Pranks==0 || HarpoonMine)return 0;
             var self=latest.Get(Me);self.Yaw=yaw;
-            if(PelicanBy(self)>=0)return 0; // L is for the pelican then.
             if(!SlapRound.Free(self,latest.Fishing,latest.Box.Owner,latest.Line.User))return 0;
             ulong found=0;float best=float.MaxValue; // The best placed so far, and how well.
             for(int i=0;i<6;i++)
@@ -145,7 +144,7 @@ namespace Minnow
         void SlapHud(float w,float h)
         {
             var r=slapSeen;
-            if(!r.Has(Me) || r.Phase==SlapPhase.Asked && PelicanBy(latest.Get(Me))>=0)return; // L is for the pelican then.
+            if(!r.Has(Me))return;
             string other=NameOf(r.A==Me ? r.B:r.A);
             float y=h*.24f;
             void Say(string text,Color tint,HandSign sign=HandSign.None,float fill=-1,int size=22)
