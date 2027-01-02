@@ -14,7 +14,7 @@ A third net on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch. It is towed 
 | Keep it just above the mud. Slower sinks it, faster lifts it, and it follows about 3 seconds late | Wheel | W and S |
 | Haul, untie and clear the deck, as with the trawl | Stern and deck | E, and the pushers |
 | Pick the crabs and small fish out of each box and flick them over the port side | Sorting table | Look at one, hold the left mouse button, swing to port and let go |
-| Cut, ice and stow, as with any fish | Benches, chute and hold | E |
+| Pass the box on with E, [ice it](Bench-Games.md) and stow it | Benches, chute and hold | E, and the left mouse button at the ice |
 
 - **On the bottom** the net slides over the mud and still catches. Much too slow for 3 seconds, and it digs in and snags. Then it catches nothing until it lifts off, and digs up to three crabs into the catch. Speed up.
 - **More than 6 m off the bottom** it passes over the shrimp. Slow down.
@@ -55,7 +55,6 @@ The grounds and the table, in [Shrimp.cs](../Assets/Minnow/Core/Shrimp.cs). The 
 | `Scoops`, `Busy`, `Count`, `Clean` | | Scoops on the table, whether there are any, strays left, and ready to move on |
 | `Hurt(seat)`, `At(hand)`, `Aim(…)` | | This crew slot was pinched, somebody stands at the table with free hands, and the spot they look at |
 | `Turn(yaw, pitch, lean)`, `TableAim` | | Turns the way the camera looks into deck directions, because by default the camera takes only 12% of the boat's lean and the table takes all of it. `TableAim` in SeaTrial.Heron.cs uses it, then `Level`, on a boat with a sorting table |
-| `ShrimpNext` | | The box on the gutting or icing bench holds shrimp, so both screens draw shrimp there instead of fish. One bit of the ship packet |
 | `HandYaw`, `HandPitch`, `Hand(hand)` | 0 | `Command` in Motor.cs carries what `TableAim` works out as degrees to add to the yaw and pitch. `Hand` adds them, so only the hand on the table moves. Walking and the body use the plain yaw and pitch. Only turning the look counts as a flick, so a rolling boat or a step can't throw a fish |
 | `Level(pitch, eye)` | | Corrects the camera's pitch for the SHORT and TALL eye heights of the pause menu, because the host aims every hand from `Eye`. `TableAim` uses it with the player's standing eye height, so crouching doesn't move the hand |
 | `Load`, `Clear`, `Leave`, `Step`, `Write`, `Read` | | Put a box on the table, empty it, let go for a crew slot that changes hands, run one tick, and the packet |
@@ -84,7 +83,7 @@ The rest:
 | `Job.FitShrimp` | HeronWatch.cs | Fits the shrimp net. At the end of the list, because the number goes over the network |
 | `FishLot.Crabs`, `Strays` | HeronShip.cs | Crabs and small fish still in a box |
 | `shrimpRange` = 5000 | HeronShip.cs | The nearest ground is always shown, metres. Other schools show at 150 |
-| `layout` = 155 | HeronShip.cs | Version of the deck packet |
+| `layout` = 156 | HeronShip.cs | Version of the deck packet |
 | `Population.WithShrimp` | Grounds.cs | Stocks the grounds, on trips of the Blue Heron only |
 | `Hand.Engaged` | HeronWatch.cs | The player is busy with a crewmate, a patch, the tote or the life ring, so their hand stays off the table |
 | `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,200 a day is an estimate |
@@ -97,7 +96,6 @@ What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpV
 | `circle` | Shape of a hand's ring, about 240 triangles |
 | `add`, `free`, `hurt` | Copies a detailed model into the scene, and the colours of a hand and a pinched hand |
 | `table`, `heaps`, `crabs`, `fish`, `rings`, `ringLook` | Everything on the table: two layers of heaps, of which a small box shows only the first, a crab and a small fish for each stray, and a ring for each crew slot |
-| `bench` | The box of shrimp on the gutting or icing bench |
 | `step`, `bed`, `layer` | Metres between two heaps, height of the table's plate, and height of one layer of shrimp |
 | `claws`, `pincers`, `hinge`, `alarm` | The crab's moving parts, the axes its pincers open about, and how far it holds them up and open, 0 to 1. A hand close enough to turn its claws raises them too. A new crab starts with its own claws, not those of the last one |
 | `seen` | The stray was drawn in the last frame. Otherwise it appears in place instead of sliding there |
@@ -109,7 +107,6 @@ What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpV
 
 - The models are `LooseShrimp`, `TableCrab` and `TableFish`. A scene generated before they were added shows none of them: generate Sea Trial again.
 - Shrimp is only in Gull Inlet.
-- On the cutting and icing benches the box still shows fish.
 - The net itself is not drawn under water. Its floats sink out of sight, so no catch is seen in it until the bag comes up. The panel counts the scoops, also while it is hauled.
 
 ## Checks

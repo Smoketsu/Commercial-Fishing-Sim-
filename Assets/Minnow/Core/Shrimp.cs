@@ -46,8 +46,8 @@ namespace Minnow.Heron
 
         public ShrimpTable():base(Most,Left,Right,Aft,Fore,sea){}
         protected override float Height=>Top;
-        // Whether h stands at the table with free hands.
-        public static bool At(Hand h)=>h.Active && !h.Lower && !h.Box && !h.Engaged && h.Stun<=0 && h.Climb<=0 && HeronDeck.Range(h.Pos,-1.77f,5.17f)<=1.15f*1.15f;
+        // Whether h stands at the table with free hands. bench: another one of the three, as in HeronDeck.Bench.
+        public static bool At(Hand h,int bench=0)=>h.Active && !h.Lower && !h.Box && !h.Engaged && h.Stun<=0 && h.Climb<=0 && HeronDeck.Bench(h.Pos)==bench;
         // SortTable's rules for a table of this height.
         public static float Level(float pitch,float eye)=>Level(pitch,eye,Top);
         public static F? Aim(V feet,float yaw,float pitch)=>Aim(feet,yaw,pitch,Top);

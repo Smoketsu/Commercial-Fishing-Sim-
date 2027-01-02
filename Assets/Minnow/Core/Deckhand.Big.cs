@@ -22,6 +22,7 @@ namespace Minnow
         // ---- The Blue Heron ----
         // x, z: model metres, as in HeronDeck. low: in the hold.
         static V Spot(float x,float z,bool low=false)=>new V(x,low?HeronHull.Low:HeronDeck.Height(x,z,false),z-HeronHull.Mid);
+        readonly BenchHand hand=new BenchHand();  // Plays the games at the three benches.
         // Walks to a station and presses its key. alt: R instead of E.
         void Do(ref Command cmd,V at,Chore job,bool alt=false){if(Go(ref cmd,at) && Ready())w.ShipRequest(Id,++click,job,alt,hull);}
         void Heron(ref Command cmd)
@@ -96,9 +97,13 @@ namespace Minnow
                 if(Go(ref cmd,Spot(-1.4f,5.17f)))Open(ref cmd,t.Shuck);
                 return;
             }
-            if(p.Raw>0){Do(ref cmd,Spot(-1.3f,5.17f),Chore.Sort);return;}
-            if(p.Sorted>0){Do(ref cmd,Spot(-1.3f,6.67f),Chore.Cut);return;}
-            if(p.Cut>0){Do(ref cmd,Spot(-1.3f,8.17f),Chore.Pack);return;}
+            int bench=p.Raw>0?0:p.Sorted>0?1:p.Cut>0?2:-1; // The bench it works at, as in HeronDeck.Bench. It finishes one before it goes to the next.
+            if(bench>=0)
+            {
+                var at=Spot(-1.3f,5.17f+1.5f*bench);
+                if(Go(ref cmd,at) && !hand.Step(ref cmd,t,bench,slot,Self.Pos+V.UnitZ*HeronHull.Mid) && bench>0)Do(ref cmd,at,bench==1?Chore.Cut:Chore.Pack);
+                return;
+            }
             Winch(ref cmd,ship);
         }
         // Throws bait and runs the spray while somebody fishes with a pole. False when nobody does, there is nothing to throw it to, or the hold takes no more of that school.
