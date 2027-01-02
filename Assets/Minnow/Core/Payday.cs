@@ -69,11 +69,12 @@ namespace Minnow
         public int Gross=>Disaster!=Loss.None ? 0:Cargo.Sum(c=>Late && c.Loose?0:Harbor.Price(c.Cents,Late))+Boxes.Sum(c=>Harbor.Price(c,Late))+(Late ? 0:Harbor.Price(LooseCents,false));
         public int Other;                       // Dollars of Gross from fish the contract did not ask for. They don't count toward its quota. 0 where every sale counts.
         public int Credit=>Late ? 0:Gross-Other; // Dollars that count toward the quota.
-        // Works out Other for a day that has just been sold. fish: what the contract asks for. rods: worth of the rod fish of that kind, in cents.
-        internal void Sort(MarketFish fish,int rods)
+        // Works out Other for a day that has just been sold. fish: what the contract asks for. hold: the rod fish that were sold, which Boxes and LooseCents come from.
+        // Every box, and the tub after them, is rounded by itself as in Gross. So nothing in one box can change what another counts.
+        internal void Sort(MarketFish fish,CatchHold hold)
         {
-            int all=Boxes.Sum()+LooseCents,sold=Boxes.Sum(c=>Harbor.Price(c,false))+Harbor.Price(LooseCents,false); // What all rod fish were worth, cents, and brought, dollars. Every box was rounded by itself.
-            Other=Credit==0?0:sold-(rods==all?sold:Math.Min(sold,Harbor.Price(rods,false)))+Cargo.Where(c=>c.Kind!=fish).Sum(c=>Harbor.Price(c.Cents,false));
+            Other=Credit==0?0:Enumerable.Range(0,Boxes.Length+1).Sum(i=>Harbor.Price(i<Boxes.Length?Boxes[i]:LooseCents,false)-Harbor.Price(hold.Worth(fish,i),false))+
+                Cargo.Where(c=>c.Kind!=fish).Sum(c=>Harbor.Price(c.Cents,false));
         }
         public int Closing=>Opening+Gross-HandPay-Wages.Sum();
     }
@@ -322,7 +323,7 @@ namespace Minnow
             d.LooseCents=h.CurrentCents;
             d.Escaped=h.Escaped;d.Packed=h.Packed&CatchHold.BoxBits|h.Lost/50<<18;d.Uncollected=state.Pending;
             RecordCargo(d);
-            if(next.Contract.Strict)d.Sort(next.Contract.Fish,h.Worth(next.Contract.Fish));
+            if(next.Contract.Strict)d.Sort(next.Contract.Fish,h);
             SettleTraining(next);
             next.Stage=TripStage.Settlement;
             return Commit(next);

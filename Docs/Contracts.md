@@ -206,9 +206,10 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Contract.Strict` | Contracts.cs | True when only the contract's own fish counts toward the quota. False for contract one and for contracts signed before this rule |
 | `CatchPlan.Day` | Contracts.cs | Dollars one good day brings in the plan's own fish at fresh prices |
 | `Receipt.Other`, `Credit` | Payday.cs | Dollars of a day's sale from other fish, 0 where every sale counts, and the dollars that count toward the quota |
-| `Receipt.Sort(fish,rods)` | Payday.cs | Works out `Other` at the sale. `fish`: what the contract asks for. `rods`: cents that the rod fish of that kind are worth. `all`, `sold`: cents and dollars of all rod fish |
-| `CatchHold.Worth(kind)`, `InTub(sort)` | FirstFish.cs | Cents that the rod fish of one kind aboard bring, and those of one sort in the tub |
-| `CatchHold.schools` | FirstFish.cs | What the mackerel and the pollock in the latched boxes brought, 16 bits each, in half dollars. Needed because a latched box keeps only its worth. After a theft by pelicans each kind loses the same share |
+| `Receipt.Sort(fish,hold)` | Payday.cs | Works out `Other` at the sale. `fish`: what the contract asks for. `hold`: the rod fish that were sold. Every box, and the tub, is rounded to whole dollars by itself, as in `Gross`, so fish in one box never change what another counts |
+| `CatchHold.Worth(kind,i)`, `InTub(sort)` | FirstFish.cs | Cents that the rod fish of one kind bring in latched box `i`, or in the tub with `i` equal to `Slots`, and those of one sort in the tub |
+| `CatchHold.batches`, `mackerel`, `pollock` | FirstFish.cs | What each latched box brings with all its fish, with its mackerel and with its pollock: six amounts of ten bits, in half dollars. A pelican's theft only touches the box it comes from. With several kinds in that box each loses its share, rounded down to half a dollar |
+| `CatchHold.StoredCents`, `Cents(amounts,i)`, `With(amounts,i,cents)` | FirstFish.cs | The worth of all latched boxes, worked out from `batches`. Reads amount `i` of one of the three fields, and returns the field with a new amount |
 | `CFYD`, `CFYZ`, `strict` | PortCodec.Commercial.cs, PortCodec.cs | Marks of saves and reports that hold `Strict` and `Other`: an ordinary company past contract one, and a test company. `strict`: whether the file being read has one |
 | `TestFill(pollock)` | TestCompany.cs | The test menu and the scripted campaign fill the chest with mackerel, or with pollock for a pollock job |
 | `LooseSave`, `AnyFish` | ContractScenarios.cs, CareerScenarios.cs | A save of version 49 in the middle of a herring job, and the helper that gives a job the old rule in checks about money and days |

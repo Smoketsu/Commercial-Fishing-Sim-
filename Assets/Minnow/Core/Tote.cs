@@ -12,10 +12,10 @@ namespace Minnow
         public const float Radius=.28f, HalfHeight=.185f;
         public static V Home=>Deck.Pick(new V(1.8f,HalfHeight,-.38f),HeronHull.ToteHome,NorthboundHull.ToteHome);
         public static Tote Initial => new Tote{Point=Home,Revision=1};
-        public ToteMode Mode;
         public ulong Owner;
         public int Revision;
         public V Point, Velocity;
+        public ToteMode Mode; // Last, so that the struct has no gap before Owner. The boxes in CatchHold use the 8 bytes of the snapshot that this saves.
         public bool OnHull => Mode==ToteMode.Deck || Mode==ToteMode.Held;
         public V World(Frame f) => OnHull ? f.World(Point) : Point;
 
