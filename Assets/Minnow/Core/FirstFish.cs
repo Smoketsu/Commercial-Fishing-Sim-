@@ -77,7 +77,7 @@ namespace Minnow
         public byte Count,Slots;
         public Pack Stage;
         public byte ReservedSlots;
-        // What each latched box brings: six exact amounts in half-dollar units (the smallest grade step), ten bits each. Four of the largest trophies make 600.
+        // What each latched box brings: six exact amounts in half-dollar units (the smallest grade step), ten bits each. Four of the largest trophies make 864.
         // batches: all of its fish. mackerel, pollock: only those. Contracts ask for no other rod fish. They stand last, so that the struct has no gaps and the snapshot stays as long as it was.
         ulong batches,mackerel,pollock;
         static int Cents(ulong amounts,int i)=>(int)(amounts>>10*i&1023)*50;                      // Amount i of one of them, in cents.

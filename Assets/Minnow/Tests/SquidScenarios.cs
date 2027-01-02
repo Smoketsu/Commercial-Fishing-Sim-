@@ -201,7 +201,7 @@ namespace Minnow
             t.Run(1);Check(idle.Phase==JigPhase.Down && idle.Squid==5,$"{idle.Phase} with {idle.Squid} after 100 ticks");
             // Close under the surface too, one pull lands what is on the line.
             idle.Depth=.3f;t.Run(1);
-            Check(SquidGuide.Find(t.W.Crew[1],t.Seen,1,0,true,false,out _,out _,out _,out _,out _)=="5 on the line     LMB  Haul in","and the prompt says so");
+            Check(SquidGuide.Find(t.W.Crew[1],t.Seen,1,0,true,false,out _,out _,out _,out _,out _)=="25 on the line     LMB  Haul in","and the prompt says so");
             t.Keys[1].Keys=Buttons.Reel;t.Run(1);t.Keys[1].Keys=0;t.Run(SquidRig.RailTicks+1);
             Check(t.Rig.Loose(4)==5 && idle.Squid==0,$"{t.Rig.Loose(4)} landed from .3 m");
             // Squid at the rail are not thrown away to empty the basket.

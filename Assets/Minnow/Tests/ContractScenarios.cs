@@ -237,6 +237,13 @@ namespace Minnow
                 Check(c.List==Prices.First && PortCodec.ReadReport(PortCodec.Report(book)).Contract.List==Prices.First,"an older job keeps its list");
                 book.signed=new Contract(c.Region,c.Fish,c.Days,c.Target,c.Weather,c.Threat,c.Strict,Prices.Now+1);
                 Check(Throws<Exception>(()=>PortCodec.ReadReport(PortCodec.Report(book))),"refuses a list from a later version");
+                // A company saved by version 52 before it ever sailed has signed nothing, so it starts at today's prices.
+                System.IO.File.Delete(file);var pier=PortCodec.Copy(Tester(4).Book);pier.list=Prices.First;pier.Generation=1;PortCodec.Save(file,pier);
+                Check(PortCodec.Load(file).list==Prices.First,"a pier save of this version keeps what it says");
+                // The same bytes as version 52 wrote them: its mark for a test company, CFYZ, no list number after the mark, the format and the stage, and a fresh checksum.
+                var body=System.IO.File.ReadAllBytes(file)[..^32].ToList();body[3]=(byte)'Z';body.RemoveAt(6);
+                using(var hash=System.Security.Cryptography.SHA256.Create())System.IO.File.WriteAllBytes(file,body.Concat(hash.ComputeHash(body.ToArray())).ToArray());
+                Check(PortCodec.Load(file) is var fresh && fresh.Stage==TripStage.Pier && fresh.list==Prices.Now,"and an older one gets the new prices");
             }
             finally{System.IO.File.Delete(file);System.IO.File.Delete(file+".lock");}
         }

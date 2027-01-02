@@ -99,6 +99,7 @@ namespace Minnow
             if(trade) ReadTrade(r,b,format,version!=CFY5 && version!=CFYT,strict,listed);
             if(test) {b.Start=r.ReadInt32();Check(b.Start>=0 && b.Start<=Payday.TestStartLimit);}
             int days=r.ReadByte();
+            if(!listed && days==0)b.list=Prices.Opening; // It never sailed, so nothing was signed or sold at the old prices.
             Check(days<=b.Contract.Days && (days==0)==(b.Stage==TripStage.Pier) && (int)b.Stage<=(int)TripStage.Failed);
             int[] Numbers()
             {

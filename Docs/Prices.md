@@ -41,6 +41,8 @@ The crew still works with the same number of pieces, so a box, a full chest and 
 
 - Labels: **32 mackerel · 36 cm · 100% · $16**.
 - The deck, the nets, the table, the receipt and the sea's catch line count animals: **1,600 fish in the ring**.
+- Where a count mixes several kinds of fish it is in pieces, because their animals can't be added up: what the pelicans got, and what got away or stayed on deck on the receipt.
+- The gillnet shows how full it is in percent. Heads that a seal left take up room, so they count, and the eaten share stands beside it.
 - Tin Minnow's net shows how full it is, in percent, because the count is not known before it closes.
 - The drawn fish are the same as before. One fish on the hook stands for the line.
 
@@ -135,9 +137,13 @@ The old curve rose from $1,600 to $4,400 and then by a tenth each time, whatever
 Prices are numbered lists. Each contract names its list and keeps it to its last day.
 
 - A company from an older version opens, and its contract goes on at the old prices. The next contract it signs has the new ones.
+- A company that was saved before it ever sailed has signed nothing, so it starts at today's prices and owes $800, not $1,200.
+- An old contract on the Northbound lands 80 crab to a basket at $12.50 each. A basket brings $1,000 until that contract ends, and in version 52 it brought $250.
+- While an old contract runs, the shop's signs show the prices of that contract.
 - Past sales never change, because each receipt is checked with the list of its own contract.
 - Crab sold in an older save keep $12.50.
 - Saves written by this version have new marks: `CFYE` in contract one, `CFYF` after it, `CFYG` for a test company. Older versions refuse them.
+- Friends need the same build. The network numbers went up by 36, to 714 to 725, because the company report, the offers and the Blue Heron's packet changed. The next joined version writes its own numbers into the other guides.
 - To change a price after it was published, add a list and raise `Now`. Never edit a list that is in somebody's save.
 
 ## Names

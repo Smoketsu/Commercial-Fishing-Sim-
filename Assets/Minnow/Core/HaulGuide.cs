@@ -149,7 +149,7 @@ namespace Minnow
             if(held>0)
             {
                 drop=HaulAct.Drop;
-                string load=$"{held} {s.HeldKind[slot].ToString().ToLowerInvariant()}";
+                string load=$"{Prices.Count(s.HeldKind[slot],held)} {s.HeldKind[slot].ToString().ToLowerInvariant()}";
                 if(Fishery.AtIce(self.Pos,cargo))
                 {
                     if(!iceOpen)return "E  Open ice chest     G  Put down";

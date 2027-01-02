@@ -173,8 +173,9 @@ namespace Minnow
             if((alarm || !TipHidden && !rod) && (self.Mode==Mode.Helm || self.Mode==Mode.Deck && (rod || LineHandsFree(self))))
                 Row(GillGuide.Step(s,seat-1,latest.Pilot==Me,latest.Pilot!=0,latest.Hull,ground),alarm?honey:seaGlass,DeckIcon.Net);
             bool more=fresh>0 && Time.unscaledTime<freshUntil; // Fish have just swum in.
+            string gain=$"+{fresh*100/GillRig.MostFish}%"; // How much fuller the net is for it.
             string inside=GillGuide.Inside(s);
-            if(inside!=null)Row(more?$"{inside}    +{fresh}":inside,more?honey:seaGlass,DeckIcon.Fish);
+            if(inside!=null)Row(more?$"{inside}    {gain}":inside,more?honey:seaGlass,DeckIcon.Fish);
             if(summary)Row($"Kept  {Prices.Count(MarketFish.Cod,s.Iced[0])} cod  {Prices.Count(MarketFish.Pollock,s.Iced[1])} pollock    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
             if(s.Stage==GillStage.Aboard)
                 foreach(var fish in GillRig.Kinds)
@@ -191,7 +192,7 @@ namespace Minnow
                 bool pulled=more && s.Last>(s.Nodes.Length-1)*GillRig.Pitch/2==(end==1);
                 float range=Inlet.Range(place,latest.Hull.World(GillGear.Guide));
                 place.Y=0;
-                PinWorld(place.U()+Vector3.up*1.9f,pulled?$"Net marker   {range:F0} m   +{fresh}":$"Net marker   {range:F0} m",pulled?honey:seaGlass);
+                PinWorld(place.U()+Vector3.up*1.9f,pulled?$"Net marker   {range:F0} m   {gain}":$"Net marker   {range:F0} m",pulled?honey:seaGlass);
             }
         }
         void ShowGill()
@@ -232,9 +233,9 @@ namespace Minnow
                 {
                     int more=(byte)(s.Struck-heardStruck); // Fish that swam in since the last frame. The counter runs round after 255.
                     fresh=Time.unscaledTime<freshUntil?fresh+more:more;freshUntil=Time.unscaledTime+NewFish;
-                    Spot("Splash",Beside(s.Last),.3f);Caption(more==1?"A fish swam into the net":"Fish swam into the net");
+                    Spot("Splash",Beside(s.Last),.3f);Caption("Fish swam into the net");
                 }
-                if(s.Bitten!=heardBitten){Spot("Splash",Beside(s.Last),.45f,Bus.Environment);Caption("A seal took a fish");}
+                if(s.Bitten!=heardBitten){Spot("Splash",Beside(s.Last),.45f,Bus.Environment);Caption("A seal took some fish");}
                 else if(s.Seal && !heardSeal)Caption("A seal at the net");
                 if(s.Stage!=heardGill)
                 {

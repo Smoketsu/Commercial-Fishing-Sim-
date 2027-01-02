@@ -214,7 +214,7 @@ namespace Minnow
             var h=latest.Fishing.Hold;
             if(board==null || latest.DayClock<=0)
             {
-                if(summary)Tile(16,16,320,40,$"Practice   ·   {h.Total} fish   ·   {h.Slots}/6 stowed",seaGlass,DeckIcon.Box);
+                if(summary)Tile(16,16,320,40,$"Practice   ·   {h.Total} {(h.Total==1?"line":"lines")} of fish   ·   {h.Slots}/6 stowed",seaGlass,DeckIcon.Box);
                 return null;
             }
             var f=latest.Hull;

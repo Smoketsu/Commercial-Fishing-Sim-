@@ -36,6 +36,8 @@ namespace Minnow
                 var c=signing?p.Book.Offers()[offer]:p.Book.Contract;var plan=CampaignCaptain.Plan(p.Book,c);
                 var kit=p.Book.Trade.KitFor(c.Fish,RailKit.None); // What Tin Minnow sails with.
                 Check(BoatOf(plan)!=Boat.TinMinnow || Commercial.KitOf(plan.Buy)==(kit is RailKit.Squid or RailKit.Tuna?RailKit.None:kit),$"{plan.Gear} planned for {c.Fish}, but {kit} is fitted");
+                int catches=CampaignCaptain.Catch(c,plan,0,p.Book.Trade.Capacity).Sum(box=>Harbor.Price(box.Sum(x=>x.Cents(0,c.List)),false)); // Dollars his day brings.
+                Check(c.List==Prices.First || catches>=plan.Day*Region.Of(c.Region).Share/100*7/8,$"his boxes of {c.Fish} bring only ${catches}");
                 for(int day=1;day<=c.Days;day++)
                 {
                     Check(p.Depart(1,p.Book.Revision,offer),"depart");
