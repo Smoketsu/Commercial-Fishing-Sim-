@@ -43,7 +43,7 @@ def mouth(out, x0, w, h, z, top, arch, teeth, gold=(), tongue=(.056, .040, .022,
     Every tooth stands behind the lip it grows from, never in front of it. fit.py measures that."""
     L = skull()
     if chin: L.add(ball(p(0, chin[0], chin[1]), chin[2]), .05)
-    for s in (1, -1):
+    for s in (1, -1) if fold else ():
         q = [front(L, s * x, z) + A(0, y, 0) for x, y, z in ((.062, -.003, -.028), (.040 + .75 * w, -.003, -.074), (.056 + .75 * w, -.006, -.122))]          # a groove along the skin that fades out, not a hole
         for a, b in zip(q, q[1:]): L.cut(cone(a, b, .006 * fold, .005 * fold), .016)
     m, lo, hi = ball(p(x0, -.170, z), (w, .085, h))

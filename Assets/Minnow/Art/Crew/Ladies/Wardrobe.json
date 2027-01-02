@@ -1,0 +1,174 @@
+{
+ "Slots": [
+  {
+   "Key": "body",
+   "Title": "Body",
+   "Items": [
+    "Lady"
+   ]
+  },
+  {
+   "Key": "outfit",
+   "Title": "Outfit",
+   "Items": [
+    "dots",
+    "sailor",
+    "boa"
+   ]
+  },
+  {
+   "Key": "skin",
+   "Title": "Skin",
+   "Items": [
+    "Peach",
+    "Sunburnt",
+    "Olive",
+    "Tan",
+    "Brown",
+    "Deep brown"
+   ]
+  },
+  {
+   "Key": "eyes",
+   "Title": "Eyes",
+   "Items": [
+    "doe",
+    "sly"
+   ]
+  },
+  {
+   "Key": "nose",
+   "Title": "Nose",
+   "Items": [
+    "small"
+   ]
+  },
+  {
+   "Key": "mouth",
+   "Title": "Mouth",
+   "Items": [
+    "smile",
+    "laugh",
+    "kiss"
+   ]
+  },
+  {
+   "Key": "beard",
+   "Title": "Facial hair",
+   "Items": [
+    "none"
+   ]
+  },
+  {
+   "Key": "hair",
+   "Title": "Hair",
+   "Items": [
+    "none",
+    "rolls",
+    "waves",
+    "beehive"
+   ]
+  },
+  {
+   "Key": "dye",
+   "Title": "Hair colour",
+   "Items": [
+    "White",
+    "Grey",
+    "Blond",
+    "Ginger",
+    "Brown",
+    "Black",
+    "Seaweed"
+   ]
+  },
+  {
+   "Key": "hat",
+   "Title": "Headgear",
+   "Items": [
+    "none",
+    "scarf",
+    "dixie",
+    "ribbon"
+   ]
+  }
+ ],
+ "Shapes": [
+  {
+   "Key": "Lady",
+   "Face": {
+    "x": 0,
+    "y": 1.58,
+    "z": 0.03
+   },
+   "Stretch": {
+    "x": 0.74,
+    "y": 0.84,
+    "z": 0.78
+   },
+   "Beard": -3,
+   "Mane": -50
+  }
+ ],
+ "Skins": [
+  "f6ab82",
+  "f08a68",
+  "d0986a",
+  "b87848",
+  "9a5e3c",
+  "6e4230"
+ ],
+ "Dyes": [
+  "f4ecdc",
+  "a8a49c",
+  "e8b85c",
+  "d86a24",
+  "7a4a2a",
+  "33261f",
+  "4f8a4a"
+ ],
+ "Looks": [
+  {
+   "Worn": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    1,
+    3,
+    1
+   ]
+  },
+  {
+   "Worn": [
+    0,
+    1,
+    2,
+    0,
+    0,
+    0,
+    0,
+    2,
+    2,
+    2
+   ]
+  },
+  {
+   "Worn": [
+    0,
+    2,
+    4,
+    1,
+    0,
+    2,
+    0,
+    3,
+    5,
+    3
+   ]
+  }
+ ]
+}

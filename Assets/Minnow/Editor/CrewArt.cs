@@ -44,17 +44,23 @@ namespace Minnow.Editor
         /// </summary>
         public static CrewCloset Closet()
         {
-            var wardrobe=AssetDatabase.LoadAssetAtPath<TextAsset>(Source+"/Wardrobe.json");
+            var closet=Closet(Source,TrialBuilder.Dir+"/Crew");
+            if(closet){closet.ladies=Closet(Source+"/Ladies",TrialBuilder.Dir+"/Crew/Ladies");EditorUtility.SetDirty(closet);}
+            return closet;
+        }
+        // One closet. source: folder of its models and textures. folder: where its materials and the closet itself go.
+        static CrewCloset Closet(string source,string folder)
+        {
+            var wardrobe=AssetDatabase.LoadAssetAtPath<TextAsset>(source+"/Wardrobe.json");
             if(!wardrobe)return null;
-            var heads=AssetDatabase.LoadAssetAtPath<GameObject>(Source+"/Heads.fbx");
+            var heads=AssetDatabase.LoadAssetAtPath<GameObject>(source+"/Heads.fbx");
             var bodies=System.Array.ConvertAll(JsonUtility.FromJson<CrewWardrobe>(wardrobe.text).Shapes,
-                s=>AssetDatabase.LoadAssetAtPath<GameObject>(Source+"/"+s.Key+".fbx"));
+                s=>AssetDatabase.LoadAssetAtPath<GameObject>(source+"/"+s.Key+".fbx"));
             if(!heads || System.Array.Exists(bodies,b=>!b))
             {
-                Debug.LogWarning("Crew models are missing from "+Source+". The box crew is used.");
+                Debug.LogWarning("Crew models are missing from "+source+". They are not drawn, or as the box crew.");
                 return null;
             }
-            string folder=TrialBuilder.Dir+"/Crew";
             Directory.CreateDirectory(folder);AssetDatabase.Refresh();
             var closet=AssetDatabase.LoadAssetAtPath<CrewCloset>(folder+"/Closet.asset");
             if(!closet)
@@ -64,12 +70,12 @@ namespace Minnow.Editor
             }
             closet.wardrobe=wardrobe;
             closet.heads=heads;closet.bodies=bodies;
-            var paints=new List<Material>{Flat("Ice","DFF2FA",.9f),Flat("Grips","F0641E",.55f)}; // Two plain ones, for what the game shows and hides.
-            foreach(string file in Directory.GetFiles(Source,"*-Colour.jpg"))
+            var paints=new List<Material>{Flat(folder,"Ice","DFF2FA",.9f),Flat(folder,"Grips","F0641E",.55f)}; // Two plain ones, for what the game shows and hides.
+            foreach(string file in Directory.GetFiles(source,"*-Colour.jpg"))
             {
                 string set=Path.GetFileName(file).Replace("-Colour.jpg","");
-                Texture2D Map(string kind)=>AssetDatabase.LoadAssetAtPath<Texture2D>(Source+"/"+set+"-"+kind); // kind: end of the file name.
-                var paint=Paint(set);
+                Texture2D Map(string kind)=>AssetDatabase.LoadAssetAtPath<Texture2D>(source+"/"+set+"-"+kind); // kind: end of the file name.
+                var paint=Paint(folder,set);
                 paint.SetColor("_BaseColor",Color.white);
                 paint.SetTexture("_BaseColorMap",Map("Colour.jpg"));
                 paint.SetTexture("_NormalMap",Map("Normal.jpg"));
@@ -83,9 +89,9 @@ namespace Minnow.Editor
             return closet;
         }
         // The material called name in the generated folder.
-        static Material Paint(string name)
+        static Material Paint(string folder,string name)
         {
-            string path=TrialBuilder.Dir+"/Crew/"+name+".mat";
+            string path=folder+"/"+name+".mat";
             var paint=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(paint)return paint;
             paint=new Material(Shader.Find("HDRP/Lit"));
@@ -94,9 +100,9 @@ namespace Minnow.Editor
         }
         static Material Ready(Material paint){HDMaterial.ValidateMaterial(paint);EditorUtility.SetDirty(paint);return paint;}
         // hex: sRGB colour. smooth: 0 matt to 1 polished.
-        static Material Flat(string name,string hex,float smooth)
+        static Material Flat(string folder,string name,string hex,float smooth)
         {
-            var paint=Paint(name);
+            var paint=Paint(folder,name);
             ColorUtility.TryParseHtmlString("#"+hex,out var colour);
             paint.SetColor("_BaseColor",colour);paint.SetFloat("_Smoothness",smooth);
             return Ready(paint);

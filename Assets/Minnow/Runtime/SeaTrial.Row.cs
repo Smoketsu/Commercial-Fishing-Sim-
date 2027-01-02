@@ -24,6 +24,14 @@ namespace Minnow
             "You swore not to talk about it. You lost at bingo.",
             "They let you sing. They will not let you sing again."};
 
+        // What the women outside Madam Pearl's call out, in turns: the first line is the first woman's, the second the second's. At most 340 readout units wide.
+        static readonly string[] calls={
+            "Ahoy, sailor! Wipe your boots!","Nice rod! Shame about the catch.","Mind the hair, sugar. It took all week.",
+            "Yoo-hoo! Bingo starts at eight!","You smell of cod, darling. Lovely.","Buy a lady some chowder?",
+            "Hey, gorgeous! Yes, you with the gills!","Permission to come aboard? Denied!","I don't bite, honey. The crabs do.",
+            "Big spender! I saw you tip a whole dime!","At ease, captain. Tuck your shirt in.","Is that a mackerel in your hat?"};
+        const float CallEvery=6,CallShown=4.2f;                              // Seconds from one call to the next, and how long its words stay.
+
         bool RowOpen=>board!=null && board.LockerOpen;                       // Wallets can be used in port.
         float SpinLeft(in Habit h)=>h.Busy*Motor.Dt-ViceAge;                 // Seconds until the last game's result shows.
         bool Inside=>Vice.Get(Me).Away>0;                                    // This player is behind Madam Pearl's door.
@@ -88,6 +96,13 @@ namespace Minnow
             {
                 var door=Harbor.Berth+new V(LanternRow.Front+.4f,Quayside.Top+2.9f,house.Z);
                 if(V.Distance(door,self.Pos)>7)PinWorld(door.U(),house.Name,honey,false);
+            }
+            if(counter==Stop.None && !Inside && view.closet && view.closet.ladies && Time.time%CallEvery<CallShown)
+            {
+                int call=(int)(Time.time/CallEvery)%calls.Length;            // Which line is being said.
+                var she=LanternRow.Ladies[call%LanternRow.Ladies.Length];
+                var words=Harbor.Berth+new V(she.x,she.y+(call%3==2?2.45f:2.05f),she.z); // Over her hair, which is the tallest on the third.
+                if(V.Distance(words,self.Pos)<9)PinWorld(words.U(),calls[call],paper,false);
             }
             if(counter==Stop.None || counter!=near)return;
             var mine=Vice.Get(Me);
