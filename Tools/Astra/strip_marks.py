@@ -1,8 +1,8 @@
-"""Takes the raised blocks that stood in for painted deck marks out of the Northbound's finished models.
+"""Takes the raised blocks that stood in for painted deck marks out of the Northbound's and the Blue Heron's finished models.
 
-    python northbound_strip_marks.py ../../Assets/Minnow/Art/Astra      needs bpy; overwrites the four FBX files
+    python strip_marks.py ../../Assets/Minnow/Art/Astra      needs bpy; overwrites the FBX files that still have such blocks
 
-The marks themselves are flat paint now, see northbound_hull_signs.py. Running it again changes nothing.
+The marks themselves are flat paint now, see northbound_hull_signs.py and heron_hull_signs.py. Running it again changes nothing.
 """
 import os, sys
 import bpy
@@ -17,6 +17,8 @@ BOXES = [
     ("NorthboundRails", (-.45, -.01, 16.4), (4.25, .035, 20.2)),     # dashes round the pot launcher
     ("NorthboundDeck", (.28, -.01, 21.3), (.34, .04, 23.25)),        # dashes on both sides of the deck wash
     ("NorthboundDeck", (1.22, -.01, 21.3), (1.28, .04, 23.25)),
+    ("HeronHull", (1.99, -.01, .6), (2.05, .01, 10.5)),              # two rows of dashes along the starboard walkway
+    ("HeronHull", (3.11, -.01, .6), (3.17, .01, 10.5)),
 ]
 
 

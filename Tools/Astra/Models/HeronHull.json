@@ -14,5 +14,5 @@
     "texture_used": 0.577
   },
   "status": "Built, checked and approved.",
-  "by_hand": "One scupper moved .22 m forward by a script edit, clear of the hold opening. The closed well under the deck opening was taken out, because the hold is its own model."
+  "by_hand": "One scupper moved .22 m forward by a script edit, clear of the hold opening. The closed well under the deck opening was taken out, because the hold is its own model. The 22 raised dashes along the starboard walkway were taken out by strip_marks.py. They are paint in HeronHullSigns now."
 }
