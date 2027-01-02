@@ -47,6 +47,10 @@ static class OceanSpectrum
             throw new Exception("Storm light endpoint");
         // The middle weather must look brighter than the storm, and darker than clear by day, on deck and in the sky, with the sun high or low.
         // Shown: camera light in stops, from the sun's lux, the sky's EV and the camera's stops.
+        // Haze in the light: a beam must stay visible in clear air and grow with the haze, but far less than the haze itself.
+        float Beam(float sight)=>Minnow.StormLight.LampHaze(sight)/sight; // Brightness of a beam, in no particular unit.
+        if(!(Beam(85)>Beam(370) && Beam(370)>Beam(2100) && Beam(85)<4*Beam(2100)) || Minnow.StormLight.SunHaze(1)>=Minnow.StormLight.SunHaze(0) || Minnow.StormLight.SunHaze(1)<=0)
+            throw new Exception("light in the haze");
         float Shown(float lux,float ev,float strength,float sunY)=>MathF.Log2(lux)+Minnow.StormLight.Stops(strength)+
             (float.IsNaN(sunY) ? 0:Minnow.StormLight.SkyLift(Minnow.StormLight.Overcast(ev),sunY));
         foreach(float sunY in new[]{float.NaN,.8f,.3f,.1f}) // NaN: the direct sun, without the sky.

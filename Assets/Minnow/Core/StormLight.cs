@@ -30,5 +30,13 @@ namespace Minnow
         // The nearest of steps too small to see, for the sky's exposure, which would otherwise change every frame as the sun moves.
         // Frames at the quay took 25 ms instead of 17 while the sky's brightness crept like that. value: EV.
         public static float Steady(float value)=>MathF.Round(value*50)/50;
+
+        // Share of the sunlight that may light up the haze. intensity: storm strength, 0 to 1. Under thick cloud no beams come through,
+        // and at full strength rain in front of the eye would turn several times brighter than the rain behind it. Trial.
+        public static float SunHaze(float intensity)=>.6f-.5f*Math.Clamp(intensity,0,1);
+
+        // How strongly a lamp lights up the haze around it, 1 as in nature. sight: metres until two thirds is lost in haze, 2100 in clear weather and 85 in full rain.
+        // Clear air gets help, or no beam would show. Thick air gets less, or the lamps would blind the crew. A beam still looks about three times brighter in rain. Trial.
+        public static float LampHaze(float sight)=>2*MathF.Pow(Math.Clamp(sight,1,2100)/2100,2f/3);
     }
 }

@@ -76,6 +76,76 @@ namespace Minnow
             finally{QualitySettings.vSyncCount=sync;QualitySettings.globalTextureMipmapLimit=halved;trial.net.Shutdown();}
         }
 
+        // Beams in the haze on High: each place with them and without, for the eye, and what they cost. Guide: Docs/Light-In-Fog.md.
+        [UnityTest,Timeout(300000)]
+        public IEnumerator LightShowsInTheFog()
+        {
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("This test requires a graphics device and HDRP.");
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            yield return null;
+            string folder=Path.Combine(Application.temporaryCachePath,"Graphics"); // Same place as the other tests' pictures.
+            Directory.CreateDirectory(folder);
+            int sync=QualitySettings.vSyncCount;                 // Put back at the end. Waiting for the screen would hide the cost.
+            var eyes=trial.eyes.transform;
+            try
+            {
+                QualitySettings.vSyncCount=0;
+                foreach(bool night in new[]{false,true})
+                {
+                    if(night)trial.HostSquidTrial();else trial.HostTrial();
+                    yield return new WaitForSecondsRealtime(4);
+                    Assert.That(trial.net.IsHost,Is.True);
+                    trial.UseGraphics(GraphicsLevel.High,false);
+                    var haze=GameObject.Find("Light in the fog");
+                    Assert.That(haze,Is.Not.Null,"High draws light in the fog");
+                    foreach(int weather in new[]{0,1,2})         // Clear, overcast, rain.
+                    {
+                        trial.enabled=true;                      // The sky follows the weather only while the game runs.
+                        trial.ocean.Set(trial.ocean.SeaState,trial.ocean.Gain,weather);
+                        yield return new WaitForSecondsRealtime(9); // The light eases over, and the sky follows it.
+                        trial.enabled=false;                     // Nobody else moves the camera, and no text covers the picture.
+                        var hull=trial.view.hull;
+                        var sun=trial.ocean.sun.transform.forward;sun.y=0;
+                        var lamp=Object.FindObjectsByType<LampGlow>(FindObjectsSortMode.None).Where(l=>!l.casts && !l.transform.IsChildOf(hull))
+                            .OrderBy(l=>(l.transform.position-hull.position).sqrMagnitude).FirstOrDefault(); // The nearest lamp ashore.
+                        var views=new List<(string name,Vector3 from,Vector3 to)>{
+                            ("deck",hull.TransformPoint(new Vector3(2.6f,3.2f,-9)),hull.TransformPoint(new Vector3(0,2.5f,0))),
+                            ("against the sun",hull.position+sun.normalized*14+Vector3.up*2.5f,hull.position+Vector3.up*3),
+                            ("at the wheel",hull.TransformPoint(new Vector3(0,2,1.9f)),hull.TransformPoint(new Vector3(0,1.7f,12)))};
+                        if(lamp)views.Add(("quay lamp",lamp.transform.position+new Vector3(-13,-1,5),lamp.transform.position+Vector3.down*2));
+                        foreach(var (place,from,to) in views)
+                        {
+                            eyes.SetPositionAndRotation(from,Quaternion.LookRotation(to-from));
+                            string name=$"Haze {(night?"night":"day")} {new[]{"clear","overcast","rain"}[weather]} {place}";
+                            var cost=new float[2];               // Milliseconds a frame without beams, and with them.
+                            for(int lit=0;lit<2;lit++)
+                            {
+                                haze.SetActive(lit==1);LampGlow.Draw(lit==1);
+                                for(int i=0;i<30;i++)yield return null;
+                                var clock=System.Diagnostics.Stopwatch.StartNew();
+                                for(int i=0;i<120;i++)yield return null;
+                                cost[lit]=(float)clock.Elapsed.TotalMilliseconds/120;
+                                yield return new WaitForEndOfFrame();
+                                var shot=ScreenCapture.CaptureScreenshotAsTexture();
+                                File.WriteAllBytes(Path.Combine(folder,$"{name} {lit}.png"),shot.EncodeToPNG());
+                                Object.Destroy(shot);
+                            }
+                            Debug.Log($"{name}: {cost[0]:F2} ms a frame without beams, {cost[1]:F2} with them. {Path.Combine(folder,name)}");
+                        }
+                    }
+                    trial.enabled=true;
+                    trial.net.Shutdown();
+                    yield return new WaitForSecondsRealtime(2);
+                }
+                trial.UseGraphics(GraphicsLevel.Low,false);
+                Assert.That(GameObject.Find("Light in the fog"),Is.Null,"Low draws none");
+                Assert.That(Object.FindObjectsByType<HDAdditionalLightData>(FindObjectsSortMode.None).Where(l=>l.GetComponent<LampGlow>()).All(l=>l.volumetricDimmer==0),Is.True,"no beams on Low");
+            }
+            finally{QualitySettings.vSyncCount=sync;trial.enabled=true;trial.net.Shutdown();}
+        }
+
         // Which part of the game takes the time, for the processor on Low and for the graphics card on Low and High. Only logs: a slow PC is no failure.
         [UnityTest,Timeout(240000)]
         public IEnumerator WhereTheTimeGoes()

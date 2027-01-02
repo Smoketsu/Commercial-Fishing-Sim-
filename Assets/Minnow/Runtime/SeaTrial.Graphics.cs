@@ -15,6 +15,8 @@ namespace Minnow
         GraphicsLevel graphics;          // The level in use.
         bool blur;                       // Smears the picture while it moves. Off unless the player turns it on.
         Volume shadowRules;              // How many layers the sun's shadow has, and how far it reaches.
+        Volume haze;                     // Lights the fog near the eye, on High only. Off behind the menu, whose picture was matched without it.
+        const float HazeReach=100;       // Metres from the eye to where the light in the fog ends. Farther off the fog keeps one even color. A longer reach makes the beams coarser.
 
         // The level the player picked, or the one that suits this computer.
         static GraphicsLevel FirstLevel()
@@ -74,6 +76,20 @@ namespace Minnow
             }
             if(ocean.sun && ocean.sun.TryGetComponent(out HDAdditionalLightData sun))sun.SetShadowResolution(choice.ShadowPixels);
             ocean.water.tessellation=choice.FineWater;
+            if(!haze)
+            {
+                haze=new GameObject("Light in the fog").AddComponent<Volume>();
+                haze.transform.SetParent(transform,false);
+                haze.isGlobal=true;haze.priority=310;                       // Above the sea's own. It leaves the fog's thickness to the weather.
+                var fog=haze.profile.Add<Fog>();                            // A copy of its own, gone with the scene.
+                fog.enableVolumetricFog.Override(true);
+                fog.depthExtent.Override(HazeReach);
+                fog.anisotropy.Override(.35f);                              // 0 glows the same from all sides, 1 only toward the light. Some, so that beams stand out against the sun.
+                fog.denoisingMode.Override(FogDenoisingMode.Gaussian);      // Evens out the grain within one frame. Using earlier frames leaves ghosts behind a moving boat.
+                fog.quality.Override((int)ScalableSettingLevelParameter.Level.Medium); // HDRP's middle grid: finer costs more on the graphics card.
+            }
+            haze.gameObject.SetActive(choice.Extras);
+            LampGlow.Draw(choice.Extras);
             if(inlet)inlet.lowDetail=!choice.FineShore;
             if(!shadowRules)
             {

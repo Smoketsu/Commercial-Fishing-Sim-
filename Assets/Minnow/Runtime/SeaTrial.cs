@@ -101,6 +101,7 @@ namespace Minnow
         void OnDestroy()
         {
             if(outdated)return;                                  // Nothing was set up.
+            LampGlow.Draw(false);                                // Practice scenes have no graphics levels.
             evidence?.Dispose();
             RemoveVices();RemoveSki();RemoveTrail();RemoveTuning();RemoveLookout();RemoveJunk();RemoveNet();RemoveLine();RemoveSquid();RemoveTuna();RemoveGill();RemoveIce();iceCoast?.Dispose();IceScenery.Forget();NeedleView.Forget();BellPractice.Forget();ShelfView.Forget();SoundingView.Forget();NoioView.Forget();Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
             DisposeEngineering();ClearChart();if(marine) Destroy(marine);if(sonarScreen)Destroy(sonarScreen);
@@ -516,6 +517,7 @@ namespace Minnow
             ShowIceCoast();
             if(launchDrawn && (local==null || latest.RecoveryClock.Active || latest.DayClock<0))HideLaunch();
             bool buoyed=idle && menuScene && evidence==null && !Scouting; // The buoy and its own view are on screen.
+            if(haze)haze.enabled=!buoyed;
             // In port a new report may arrive just before or after its snapshot. Keep the quay up between them.
             var place=ShownScreen;
             ShowNight(place);                                           // Before the coast, whose sky follows it.

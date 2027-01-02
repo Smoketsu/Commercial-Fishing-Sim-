@@ -13,7 +13,8 @@ Unity's HDRP smears a moving picture by default, and the game never turned that 
 | 3D picture, share of the screen's width and height. Text stays sharp | 60% | 80% | 100% |
 | Pixels across each layer of the sun's shadow | 1024 | 1024 | 2048 |
 | Shadow layers and reach | 2, 120 m | 4, 250 m | 4, 500 m |
-| Soft corner shade, contact shadows, light in fog, mirrored objects | off | off | the project's own |
+| Soft corner shade, contact shadows, mirrored objects | off | off | the project's own |
+| [Light in the fog](Light-In-Fog.md), and shadows from the boat's deck lamps | off | off | on |
 | Glow around bright lights, and sharpened edges when the picture is enlarged | off | on | on |
 | Extra sea triangles near the eye | off | on | on |
 | Full trees and small quay details at Gull Inlet | off | on | on |

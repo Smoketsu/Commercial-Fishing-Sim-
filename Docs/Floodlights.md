@@ -22,4 +22,4 @@ Shade in the game is nearly black at dusk and in storms. These lamps light the p
 
 The four [squid](Squid.md) lamps use `Hang` too, with their own light in `SquidView.Glow`.
 
-Limits: the lamps cast no shadows, so some light also reaches under decks and roofs. Each fades out 250 m from the camera. They draw no glowing cones in haze (`volumetricDimmer` 0).
+Limits: only the boat's two deck lamps cast shadows, and only on High graphics, so other light also reaches under decks and roofs. Each fades out 250 m from the camera. On High they draw glowing cones in the haze, see [Light in the fog](Light-In-Fog.md).
