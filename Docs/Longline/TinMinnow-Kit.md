@@ -9,7 +9,7 @@ A crew of two or three can bait, set and haul an eight-hook line from Tin Minnow
 3. Choose **Minnow → 2 Build Windows test player**. Copy the same build to every PC.
 4. A company can buy the kit once it has cleared its first contract. No special build is needed.
 
-Host and guests must use the same build. The kit practice uses network version 669. Normal play uses 666 and the commercial test build 667. The net practice uses 668.
+Host and guests must use the same build. The kit practice uses network version 681. Normal play uses 678 and the commercial test build 679. The net practice uses 680.
 
 ## Practice trip
 
