@@ -420,7 +420,7 @@ namespace Minnow
                 p=Blend(from,to,Mathf.Clamp01((Time.unscaledTime-changed)/follow));
             }
             shown=p;
-            table.Show(p);pot.Present(p);
+            table.Show(p);pot.Present(p,!s.Laden);
             // The crane carries the pot only over the rail. Up from the bottom the hauler block does.
             fall.enabled=p.Phase==SetPhase.Landing;
             fall.SetPosition(0,craneTip);fall.SetPosition(1,new Vector3((float)p.HookS,(float)p.HookU,20));

@@ -195,7 +195,8 @@ namespace Minnow.Pots
             cameraRig.position = deck.TransformPoint(At(5.4,view.U+1.65,13.5));
             cameraRig.LookAt(pot.position);
         }
-        public void Present(CrabHaulHost.Pose p)
+        // p: where everything is. empty: the pot comes up without a catch.
+        public void Present(CrabHaulHost.Pose p,bool empty=false)
         {
             view = p;
             if (hull == null)
@@ -211,7 +212,7 @@ namespace Minnow.Pots
             var eye = At(p.EyeS,p.EyeU);
             bool full=p.Phase!=SetPhase.HaulOnly;
             bool loaded=!full || p.Phase>=SetPhase.Power; // On its way up with a catch.
-            catchLoad.gameObject.SetActive(loaded);
+            catchLoad.gameObject.SetActive(loaded && !empty);
             bait.gameObject.SetActive(!loaded && !bare);
             mainLine.enabled=!full || p.Feed>=1;
             guideLine.enabled=!full || p.TransferAt>=0 && p.Tick-p.TransferAt>=150;

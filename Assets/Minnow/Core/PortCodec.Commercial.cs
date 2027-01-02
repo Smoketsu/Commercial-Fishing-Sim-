@@ -16,7 +16,7 @@ namespace Minnow
         const int CFYX=0x58594643; // and a test company. An older build must not open them, because it would read a size as a gutted fish.
         const int CFYD=0x44594643; // These two add whether only the contract's own fish counts toward its quota, and what the others brought each day: a company with commercial books,
         const int CFYZ=0x5A594643; // and a test company. An older build must not open them, because it would count every sale.
-        const int Largest=33554432; // Most bytes in a save. The Blue Heron full every day for 255 contracts comes to about 15 million.
+        const int Largest=50331648; // Most bytes in a save, 48 MiB. Sixteen full crab baskets, 1,280 crab of 31 bytes each, on all 1,004 days of 251 contracts come to about 40 million.
         const int CFYT=0x54594643; // A test company. Ordinary companies never carry it, so neither kind opens as the other.
 
         // The id of the books an ordinary company opens. Worked out from what never changes after contract one, so the

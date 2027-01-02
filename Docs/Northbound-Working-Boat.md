@@ -46,6 +46,7 @@ What can go wrong:
 - A crab turns its claws toward a hand. Taken from the front, or held for 2.5 seconds, it pinches, and that hand can grab nothing for just over a second.
 - The wells hold sixteen baskets, four side by side in each. With all of them in use no more pots can be lifted. No crew has time for that many in a day.
 - When several buoys are in reach, the readout shows the fullest pot, and that one comes up.
+- A pot without a catch comes up empty on every screen. `NorthboundShip.Laden` says whether there is crab in the pot on its way up. Guests get it as bit 4 of the flags in the deck packet, whose size stays the same.
 - Let go of LMB after the haul. The brake needs a new press.
 - Above 3 knots the pot stops until the boat slows down.
 - A pot that is not braked in time swings past the table. After 20 seconds it hangs over the water again for another try.

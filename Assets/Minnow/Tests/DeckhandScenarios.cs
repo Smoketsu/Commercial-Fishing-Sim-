@@ -577,6 +577,7 @@ namespace Minnow
                     else if(b.Hand.Doing!="Lifting a pot" && b.Hand.Doing!="Pot still filling")b.Hull=HandBoat.Still(CrabGround.All[at].Point+V.UnitZ*16*(down-1.5f));
                 }
                 b.Run();
+                Check(b.Hand.Doing!="Move on for the next pot" || at==1 || ship.Spare(0)>0,"sent on to set a pot where no crab are left for it");
                 Check(ship.Rail<0 || ship.Pose.Phase!=Minnow.Pots.SetPhase.Ready || at==1 || ship.Spare(0)>0,"a pot for a ground without crab");
             }
             var got=ship.Live.Where(x=>x.Latched).Select(x=>(int)x.Count).ToArray(); // Crab in each basket.

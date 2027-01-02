@@ -111,6 +111,7 @@ namespace Minnow
         int water;                                    // Ticks during which at least one basket had water.
         int sequence,lastBasket,cycles;               // Count up, so inputs, baskets and pot cycles stay distinct.
         int landing;                                  // Crab in the pot on its way up.
+        public bool Laden=>landing>0;                 // There are any. Guests know only this, not how many.
 
         public NorthboundShip(){for(int i=0;i<Stock.Length;i++)Stock[i]=CrabGround.All[i].Stock;}
         // Ticks of running water until the return pipe blocks, once a trip: one to three minutes. Trial value.
@@ -390,7 +391,7 @@ namespace Minnow
             void Put(V p){w.Write(p.X);w.Write(p.Y);w.Write(p.Z);}
             w.Write(epoch);w.Write(tick);w.Write(Revision);
             w.Write((sbyte)Rail);w.Write((byte)Table);w.Write((byte)Units);
-            w.Write((byte)((Power?1:0)|(Blocked?2:0)|(Winding?4:0)|(TooFast?8:0)));
+            w.Write((byte)((Power?1:0)|(Blocked?2:0)|(Winding?4:0)|(TooFast?8:0)|(Laden?16:0)));
             w.Write((short)BuoyRange);w.Write((short)BuoyBearing);w.Write((byte)BuoyCrab);
             foreach(var p in Pots){w.Write((byte)((int)p.State|(p.Bait?4:0)));Put(p.Point);w.Write(p.Since);w.Write(p.Ground);}
             foreach(var b in Live)
@@ -420,7 +421,7 @@ namespace Minnow
             int epoch=r.ReadInt32(),tick=r.ReadInt32();
             if(epoch<seenEpoch || epoch==seenEpoch && tick<=seenTick)return null;
             var s=new NorthboundShip{Revision=r.ReadInt32(),Rail=r.ReadSByte(),Table=r.ReadByte(),Units=r.ReadByte()};
-            int f=r.ReadByte();s.Power=(f&1)!=0;s.Blocked=(f&2)!=0;s.Winding=(f&4)!=0;s.TooFast=(f&8)!=0;
+            int f=r.ReadByte();s.Power=(f&1)!=0;s.Blocked=(f&2)!=0;s.Winding=(f&4)!=0;s.TooFast=(f&8)!=0;s.landing=f>>4&1;
             s.BuoyRange=r.ReadInt16();s.BuoyBearing=r.ReadInt16();s.BuoyCrab=r.ReadByte();
             for(int i=0;i<PotCount;i++)
             {

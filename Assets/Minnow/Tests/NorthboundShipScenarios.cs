@@ -552,7 +552,11 @@ namespace Minnow
         {
             var t=new CrabTrip(2);var ship=t.Ship;V home=t.Hull.Origin;
             t.Stand(1,NorthboundHull.Brake);t.Stand(2,NorthboundHull.Guide);
-            t.Must(1,CrabJob.Launch);t.Work(1,2,"set the first");
+            NorthboundShip Guest(){int epoch=-1,tick=0;return NorthboundShip.Read(ship.Write(1,1),ref epoch,ref tick);}
+            t.Must(1,CrabJob.Launch);t.Work(1,2,"set the first");t.Run(20);
+            ship.Pots[0].Since=t.W.Fishing.Hold.Clock;t.Must(1,CrabJob.Recover); // Lifted at once, so it has caught nothing.
+            Check(!ship.Laden && !Guest().Laden,"an empty pot comes up empty on every screen");t.Work(1,2,"lift it empty");
+            t.Must(1,CrabJob.Launch);t.Work(1,2,"set it again");
             t.Hull=Ship(home+new V(0,0,14));
             t.Must(1,CrabJob.Launch);t.Work(1,2,"set the second");
             t.Hull=Ship(home+new V(0,0,8));
@@ -563,9 +567,8 @@ namespace Minnow
             t.Run(20);Check(ship.BuoyCrab==40 && ship.BuoyRange<3,"a pot in reach comes before a fuller one out of reach");
             t.Hull=Ship(home+new V(0,0,8));
             t.Run();Check(ship.BuoyCrab==80,"the readout follows within one tick");
-            t.Must(1,CrabJob.Recover);Check(ship.Rail==0,"the pot on the readout comes up");
+            t.Must(1,CrabJob.Recover);Check(ship.Rail==0 && ship.Laden && Guest().Laden,"the pot on the readout comes up, with crab on every screen");
             string Hint(NorthboundShip s)=>CrabGuide.Hint(s,0,t.W.Crew[0].Pos,false,false); // The winch hand's prompt on this copy.
-            NorthboundShip Guest(){int epoch=-1,tick=0;return NorthboundShip.Read(ship.Write(1,1),ref epoch,ref tick);}
             for(int n=0;n<9000 && ship.Pose.Phase!=SetPhase.Landing;n++)
             {
                 t.Inputs[0].Keys=Buttons.Reel;t.Inputs[1].Keys=ship.Pose.Phase<SetPhase.Feeding?Buttons.Ease:0;
@@ -833,6 +836,50 @@ namespace Minnow
                 Check(p.Book.Last.Gross==3400 && p.Book.Last.Cargo.Length==4,"receipt reloads");
             }
             finally{Directory.Delete(folder,true);}
+        }
+        // The longest career, with sixteen full baskets on every day, still fits in the save: it opens, sells another day, pays and opens again.
+        static void NorthboundLongCareer()
+        {
+            const int finished=250;      // Contracts of four days before the one being fished.
+            string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var p=Tester(2);
+                Check(p.TestGear(Installation.Northbound,true),"hers from the test menu");
+                var b=PortCodec.Copy(p.Book);int cash=b.Cash; // cash: what the next day opens with.
+                var job=new Contract(RegionId.GullInlet,MarketFish.JonahCrab,4,5000,TripWeather.Fair,ThreatKind.None);
+                CargoItem[] Load()=>Enumerable.Range(0,CommercialHold.Most).Select(n=>new CargoItem(1+n/80,n%80,1+n/80,n%80,MarketFish.JonahCrab,0,
+                    NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+n/80,-1,true)).ToArray(); // Sixteen baskets of eighty.
+                var hold=new CommercialHold(1,20);Check(hold.Transfer(1,0,0,0,Load()),"a full hold");
+                Receipt Sold(int day)
+                {
+                    var d=new Receipt{Day=day,Opening=cash,Crew=new[]{0,1},Wages=new[]{0,0},Signer=0,Ticks=Harbor.DayTicks-1,Items=hold.Items.ToArray(),Cargo=hold.Batches(Harbor.DayTicks-1)};
+                    cash=d.Closing;return d;
+                }
+                for(int n=0;n<finished;n++)
+                {
+                    b.Trade.signed.Add(n>0?job:new Contract(job.Region,job.Fish,4,Harbor.Target(2),job.Weather,job.Threat)); // The first has the harbor's own quota.
+                    for(int day=1;day<=4;day++)b.Trade.history.Add(Sold(day));
+                }
+                Payday Reopen()
+                {
+                    var q=new Payday(PortCodec.Load(file),x=>PortCodec.Save(file,x),5);
+                    for(int i=0;i<2;i++)Check(q.Join(b.Members[i].Profile,b.Members[i].Name,(ulong)i+1)==i,"crew back");
+                    return q;
+                }
+                b.signed=job;b.Target=job.Target;for(int day=1;day<=3;day++)b.Days.Add(Sold(day));
+                b.Stage=TripStage.Paid;b.Generation=1;PortCodec.Save(file,b);
+                Check(new FileInfo(file).Length>33554432,"longer than the old limit, "+new FileInfo(file).Length);
+                p=Reopen();
+                Check(p.Book.Cash==cash && p.Depart(1,p.Book.Revision),"opens and sails "+p.Error);
+                var chest=default(Fishery); // No rod fish.
+                Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref chest,Load()),"another full hold");
+                ReturnToBuyer(p);
+                Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),chest) && p.Pay(1,p.Book.Revision,new[]{0,0}),"sold and paid "+p.Error);
+                p=Reopen();
+                Check(p.Book.Continue && p.Book.Cash==cash+CommercialHold.Price(MarketFish.JonahCrab)/100*CommercialHold.Most,"and opens again");
+            }
+            finally{foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
         }
         // An ordinary company fishes with rods until the shop sells her the Northbound, then clears a contract with crab alone.
         static void NorthboundCareer()
