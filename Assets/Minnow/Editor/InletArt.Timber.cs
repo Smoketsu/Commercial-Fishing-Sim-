@@ -110,9 +110,11 @@ namespace Minnow.Editor
                     V baseL=Stone(-.5f,.012f,-.36f),baseR=Stone(.49f,.012f,-.36f);
                     Tri(wet,baseL,l,mid);Tri(Shade(c,.7f),mid,r,baseR);
                     Tri(wet,baseL,mid,baseR);
+                    soil=Soil.Rock;                         // Above the weed.
                     Tri(c,l,tip,mid);Tri(Shade(c,1.08f),mid,tip,r);
                     Tri(c,tip,l,Stone(-.48f,1.1f,.14f));
                     Tri(c,r,tip,Stone(.47f,.9f,.09f));
+                    soil=Soil.Plain;
                 }
             }
             Begin("Salt grass • low juniper and driftwood",range:420,fine:true);
@@ -161,9 +163,11 @@ namespace Minnow.Editor
             for(int k=0;k<6;k++)
             {
                 V a=Corner(k,1),b=Corner(k+1,1),c=Corner(k,2),e=Corner(k+1,2);
+                soil=Soil.Rock;
                 Quad(key%4==1?0x485033:0x414946,Corner(k,0),a,b,Corner(k+1,0));
                 Quad(Shade(stone,.76f+.09f*(k%4)),a,c,e,b);
                 Tri(stone,c,peak,e);
+                soil=Soil.Plain;
             }
         }
     }

@@ -67,8 +67,11 @@ namespace Minnow
             var cast=new Ray(new Vector3(0,.1f,72.5f),Vector3.left);
             Assert.That(mainland.Raycast(cast,out RaycastHit hit,200),Is.True);
             Assert.That(hit.point.x,Is.EqualTo(InletMainland.East(72.5f)).Within(.01f));
+            var ground=System.Array.Find(inlet.parts,p=>p.pivot.name=="Western ranges • mainland").land; // The hills and mountains.
+            Assert.That(ground.sharedMaterials[1],Is.EqualTo(inlet.land),"textured land");
             inlet.scenery=true;inlet.lowDetail=true;
             yield return new WaitForSeconds(.1f);
+            Assert.That(ground.sharedMaterials[1],Is.EqualTo(inlet.flat),"plain land on Low");
             Assert.That(tower.gameObject.activeInHierarchy,Is.True);
             Assert.That(trial.ReturnDrill(ReturnKind.Wipe),Is.True);
             yield return new WaitForSeconds(.2f);

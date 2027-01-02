@@ -61,7 +61,8 @@ namespace Minnow.Editor
             if(!trial.view.northbound)Debug.LogWarning("No Northbound in this game. Run Minnow/Northbound/Generate and open walkable ship first, then generate Sea Trial again.");
             BoatBuilder.BuildRecovery(trial);
             trial.harbor=BoatBuilder.BuildHarbor();
-            trial.inlet=InletBuilder.Build();
+            trial.needleSurfaces=BellSurfaceBake.Needle(); // Needle Sound's textures. Gull Inlet's land uses some of them too.
+            trial.inlet=InletBuilder.Build(trial.needleSurfaces);
             BindGulls(trial.inlet);
             // The main menu's view. It stays off until SeaTrial shows it, so scenes copied from this one never see it.
             var menu=new GameObject("Main menu view").AddComponent<MenuScene>();
@@ -69,7 +70,6 @@ namespace Minnow.Editor
             MenuAir(menu);
             menu.gameObject.SetActive(false);trial.menuScene=menu;
             CoastKit(RegionId.BellBank,BellSurfaceBake.Build(),null,BellBuilder.Pier()); // Textures of Bell Bank's gear and coast, and the front of her pier.
-            trial.needleSurfaces=BellSurfaceBake.Needle(); // Needle Sound's textures.
             CoastKit(RegionId.WhiteShelf,ShelfSurfaceBake.Build(),ShelfSurfaceBake.Scans()); // The White Shelf's textures, and the shapes of its scanned rock.
             CoastKit(RegionId.TheSounding,BellSurfaceBake.Sounding(),null,SoundingBuilder.Gear()); // The Sounding's textures and detailed models.
             CoastKit(RegionId.NoioBay,BellSurfaceBake.Noio(),null); // Noio Bay's sea floor, hills and pier.

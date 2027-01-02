@@ -18,9 +18,12 @@ namespace Minnow
             public bool fine;
             public GameObject near;          // Detailed models that stand here, or null.
             public MeshRenderer plain;       // Simple shapes that show only from farther than Near, or null when they always show.
+            public MeshRenderer land;        // Its hills, rocks or beach in the second material, or null when it has none.
             [System.NonSerialized] public bool shown;
         }
         public Piece[] parts;
+        public Material land,flat;           // The land's textured material, and the plain paint it gets on Low. Set by InletBuilder. Null in an older scene.
+        bool flattened;                      // The land shows its plain paint now.
         public Light[] rooms=System.Array.Empty<Light>(); // The lights in Lantern Row's two rooms. Empty in an older scene.
         Piece row;                           // Lantern Row's houses and what stands in them. Null until Low graphics first needs it.
         float[] full;                        // Their strength in clear weather, candela.
@@ -40,6 +43,14 @@ namespace Minnow
             daylight.Restore();
             if(!gameObject.activeInHierarchy)return;             // The workers go away with it.
             Hand(0,0,false);Hand(1,0,false);Keepers(default,false); // Update brings them back.
+        }
+        // Gives the land its plain paint on Low, where one texture is all it costs. low: that is wanted.
+        public void Flatten(bool low)
+        {
+            if(low==flattened || !land)return;
+            flattened=low;
+            var pair=new[]{flat,low?flat:land};                  // For the painted triangles, and for the land.
+            foreach(var part in parts)if(part.land)part.land.sharedMaterials=pair;
         }
         // Keeps the two rooms as bright as in clear weather while the camera opens up at night or in a storm, or their walls turn white. now: Ocean.RoomLight.
         void DimRooms(float now)
@@ -203,6 +214,7 @@ namespace Minnow
         {
             Queries=0;
             Viewer=camera;
+            Flatten(lowDetail);
             // Another region has its own coast, and SeaTrial hides this one there. Only the sun and sky here still follow the time of day.
             bool away=Region.Now.Id!=RegionId.GullInlet;
             if(!scenery || !solarSky)daylight.Restore();

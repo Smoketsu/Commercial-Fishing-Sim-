@@ -146,6 +146,54 @@ namespace Minnow
             finally{QualitySettings.vSyncCount=sync;trial.enabled=true;trial.net.Shutdown();}
         }
 
+        // Gull Inlet's land in its textures and in its old plain paint, for the eye, and what the textures cost. Guide: Docs/Land-Materials.md.
+        [UnityTest,Timeout(180000)]
+        public IEnumerator GullInletLandHasTextures()
+        {
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("This test requires a graphics device and HDRP.");
+            yield return SceneManager.LoadSceneAsync("Assets/MinnowGenerated/SeaTrial.unity");
+            var trial=SeaTrial.Active;
+            yield return null;
+            string folder=Path.Combine(Application.temporaryCachePath,"Graphics"); // Same place as the other tests' pictures.
+            Directory.CreateDirectory(folder);
+            int sync=QualitySettings.vSyncCount;                 // Put back at the end. Waiting for the screen would hide the cost.
+            try
+            {
+                QualitySettings.vSyncCount=0;
+                trial.HostTrial();
+                yield return new WaitForSecondsRealtime(4);
+                trial.UseGraphics(GraphicsLevel.High,false);
+                yield return new WaitForSecondsRealtime(2);
+                Assert.That(trial.inlet.land,Is.Not.Null,"Generate Sea Trial again");
+                trial.enabled=false;                             // Nobody else moves the camera or changes the land, and no text covers the picture.
+                // Where the camera stands and what it looks at, world metres.
+                var views=new (string name,Vector3 from,Vector3 to)[]{
+                    ("quay",new Vector3(20,4,-72),new Vector3(-60,14,-85)),("lighthouse",new Vector3(-20,4,-60),new Vector3(-190,40,260)),
+                    ("rocky shore",new Vector3(-66,2.4f,60),new Vector3(-110,6,90)),("beach",new Vector3(-92,2.2f,62),new Vector3(-99,3.5f,60)),
+                    ("mountains",new Vector3(30,5,0),new Vector3(-700,60,500))};
+                foreach(var (place,from,to) in views)
+                {
+                    trial.eyes.transform.SetPositionAndRotation(from,Quaternion.LookRotation(to-from));
+                    var cost=new float[2];                       // Milliseconds a frame in plain paint, and with the textures.
+                    for(int real=0;real<2;real++)
+                    {
+                        trial.inlet.Flatten(real==0);
+                        for(int i=0;i<30;i++)yield return null;
+                        var clock=System.Diagnostics.Stopwatch.StartNew();
+                        for(int i=0;i<120;i++)yield return null;
+                        cost[real]=(float)clock.Elapsed.TotalMilliseconds/120;
+                        yield return new WaitForEndOfFrame();
+                        var shot=ScreenCapture.CaptureScreenshotAsTexture();
+                        File.WriteAllBytes(Path.Combine(folder,$"Land {place} {real}.png"),shot.EncodeToPNG());
+                        Object.Destroy(shot);
+                    }
+                    Debug.Log($"Land {place}: {cost[0]:F2} ms a frame in plain paint, {cost[1]:F2} with textures. {folder}");
+                }
+            }
+            finally{QualitySettings.vSyncCount=sync;trial.enabled=true;trial.net.Shutdown();}
+        }
+
         // Which part of the game takes the time, for the processor on Low and for the graphics card on Low and High. Only logs: a slow PC is no failure.
         [UnityTest,Timeout(240000)]
         public IEnumerator WhereTheTimeGoes()

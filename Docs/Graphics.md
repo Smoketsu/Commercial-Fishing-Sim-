@@ -18,6 +18,7 @@ Unity's HDRP smears a moving picture by default, and the game never turned that 
 | Glow around bright lights, and sharpened edges when the picture is enlarged | off | on | on |
 | Extra sea triangles near the eye | off | on | on |
 | Full trees and small quay details at Gull Inlet | off | on | on |
+| [Textured land](Land-Materials.md) at Gull Inlet instead of plain paint | off | on | on |
 | Pictures on models, share of their width and height. Signs, papers and menus stay sharp | 50% | 100% | 100% |
 
 High is the picture the game had before, without the blur and with longer sun shadows. They used to end 150 m from the eye, the project's own setting, which is nearer than on Medium. Beyond that the low sun shone through the hills at dusk and drew thin bright stripes on Needle Sound's shaded rock columns. `cascadeShadowSplit0` to `2` put the ends of the first three layers at 8, 25 and 100 m on High (before: 7.5, 22.5 and 45 m), so that near shadows stay about as sharp. The longer reach has not been seen or timed in Unity yet. Medium and Low still end sooner, to save the graphics card, so there such stripes can show beyond 250 and 120 m.

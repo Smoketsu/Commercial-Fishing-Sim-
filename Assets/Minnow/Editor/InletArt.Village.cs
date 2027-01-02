@@ -28,8 +28,12 @@ namespace Minnow.Editor
             }
             for(int i=0;i<n;i++)
             for(int j=0;j<n;j++)
+            {
+                soil=i<4?Soil.Heath:Soil.Turf;
                 Quad(Shade(i<4?0x8f836b:0x5f6741,.92f+.04f*((i*7+j)%5)),
                      Point(i,j),Point(i+1,j),Point(i+1,j+1),Point(i,j+1));
+            }
+            soil=Soil.Plain;
             // Close the full perimeter below the waves, with a dark intertidal strip.
             void Edge(V a,V b)
             {
