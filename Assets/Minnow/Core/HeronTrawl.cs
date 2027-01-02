@@ -41,6 +41,7 @@ namespace Minnow.Heron
         public const float ShootSeconds=8,HaulSeconds=14; // Winch time out and in. Trial.
         public const float Warp=30;             // Metres from the stern to the mouth of the net. Trial.
         public const float HalfMouth=6;         // Half the width of the mouth, metres. Trial.
+        const float wider=1.2f;                 // Each closed tear holds the mouth this much wider on both sides, metres. Trial.
         public const float Reach=16;            // Catches fish down to this depth, metres. The ring net stops at 4. Trial.
         public const float MinPace=.6f;         // Slower than this, in metres a second, the mouth hangs shut. Trial.
         public const float HatchHalf=.62f,HatchAft=3.3f,HatchFore=4.9f; // The barred fish hatch, on the model's own deck plate.
@@ -118,6 +119,8 @@ namespace Minnow.Heron
         int mud;                                       // Ticks digging into the bottom without a break.
         public float Above=>MathF.Max(0,Soundings.Depth(Mouth)-Deep); // Metres from the shrimp net to the bottom.
         public readonly ShrimpTable Table=new ShrimpTable();
+        public readonly NetBench Mend=new NetBench();  // The piece of net over the tub, where the crew mends it.
+        public float Half=>Dredging?HalfDredge:HalfMouth+wider*Mend.Closed; // Half the width that it fishes now, metres.
         public bool Landed {get;private set;}          // The cod end lies on the stern deck with fish in it.
         public bool Open {get;private set;}            // It is untied and running out.
         public bool Blocked {get;internal set;}        // Somebody stands where the cod end comes down, so the winch waits.
@@ -225,7 +228,7 @@ namespace Minnow.Heron
             else if(Shrimping)Sink(taut && w.NetPhase==2);
             else if(w.NetPhase==2 && !Shut && grounds!=null)Herd(grounds,pull/MathF.Max(.01f,length));
             if(w.NetPhase!=2 || Shut && !Dredging || Shrimping && (!taut || Snagged || Above>Band) || Dredging && (Fast || Broke || Above>touch) || grounds==null || grounds.Tick%10!=0)return;
-            float half=Dredging?HalfDredge:HalfMouth;
+            float half=Half;
             for(int i=1;i<grounds.Groups.Length;i++)
             {
                 var school=grounds.Groups[i];
@@ -405,7 +408,7 @@ namespace Minnow.Heron
             }
             Pack(w,packed);
             Table.Step(w,new F(-9.81f*MathF.Sin(w.Roll*.017453293f),9.81f*MathF.Sin(w.Pitch*.017453293f)));
-            Shuck.Step(w);
+            Shuck.Step(w);Mend.Step(w);
             List();
         }
         void List() // Fills Loose from the bed.
@@ -491,7 +494,7 @@ namespace Minnow.Heron
             }
         }
 
-        // ---- Packet: 25 bytes, 9 for each loose fish, 2 for each on the bench, 3 for each one drawn in the net, and the sorting table twice, for shrimp and for scallops. ----
+        // ---- Packet: 25 bytes, 9 for each loose fish, 2 for each on the bench, 3 for each one drawn in the net, the sorting table twice, for shrimp and for scallops, and 7 for mending. ----
         internal void Write(BinaryWriter w)
         {
             w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)|(Blocked?16:0)|(Shrimping?32:0)|(Snagged?64:0)|(taut?128:0)));w.Write((byte)Bag);
@@ -511,7 +514,7 @@ namespace Minnow.Heron
             foreach(var m in Bench)w.Write(m.Bits);
             w.Write((byte)Within.Count);
             foreach(var f in Within){w.Write((byte)f.Kind);w.Write(f.Mark.Bits);}
-            Table.Write(w);Shuck.Write(w);
+            Table.Write(w);Shuck.Write(w);Mend.Write(w);
         }
         static readonly StockKind[] loose={StockKind.Mackerel,StockKind.Herring,ShrimpGround.Kind,StockKind.Pollock,PoleRig.Skipjack,ScallopGround.Kind,Rubble.Kind}; // What can lie on deck, by its number in the packet.
         // Throws InvalidDataException or EndOfStreamException when the packet is damaged.
@@ -550,7 +553,7 @@ namespace Minnow.Heron
                 if(kind!=MarketFish.Mackerel && kind!=MarketFish.Herring && kind!=MarketFish.Pollock && kind!=MarketFish.Salmon && kind!=(MarketFish)(byte)PoleRig.Nehu)throw new InvalidDataException();
                 t.Within.Add((kind,new FishMark(r.ReadUInt16())));
             }
-            t.Table.Read(r);t.Shuck.Read(r);
+            t.Table.Read(r);t.Shuck.Read(r);t.Mend.Read(r);
             return t;
         }
     }

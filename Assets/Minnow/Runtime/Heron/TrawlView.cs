@@ -31,6 +31,7 @@ namespace Minnow.Heron
         readonly FishSights sights;
         readonly ShrimpView shrimp;         // Scoops of shrimp, and the sorting table while they lie on it.
         readonly ScallopView scallops;      // The dredge, scallops, rubble, and the same table while scallops lie on it.
+        readonly MendView mend;             // The piece of net over the tub, and everybody who mends it.
         readonly bool[] placed=new bool[Minnow.Spill.SpillBed.Capacity]; // The slot held a fish in the last frame.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
         readonly System.Func<string,Transform,Vector3,float,Transform> add; // ShipView.AddGear. Null, or a null answer, leaves that piece out.
@@ -83,10 +84,10 @@ namespace Minnow.Heron
             if(rod!=null && sea!=null)water=new NettedFish(root,rod,paints,lit,HeronTrawl.Shown,sea);
             for(int n=0;n<2;n++)warps[n]=NetRigView.Part(root,PrimitiveType.Cylinder,rope,Vector3.zero,Vector3.one);
             telltale=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.36f);
-            shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);
+            shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);mend=new MendView(root,Paint);
         }
-        public void Dispose(){shrimp.Dispose();scallops.Dispose();foreach(var m in paints)Object.Destroy(m);} // The boat model destroys the rest.
-        static void Stretch(Transform rod,Vector3 a,Vector3 b,float radius) // From a to b in the parent's metres.
+        public void Dispose(){shrimp.Dispose();scallops.Dispose();mend.Dispose();foreach(var m in paints)Object.Destroy(m);} // The boat model destroys the rest.
+        internal static void Stretch(Transform rod,Vector3 a,Vector3 b,float radius) // From a to b in the parent's metres.
         {
             rod.localPosition=(a+b)/2;rod.localRotation=Quaternion.FromToRotation(Y,b-a);
             rod.localScale=new Vector3(2*radius,(b-a).magnitude/2,2*radius);
@@ -100,12 +101,14 @@ namespace Minnow.Heron
             return null;
         }
 
+        // The needle that crew slot seat mends with, see MendView.Held.
+        public Transform Needle(HeronTrawl t,int seat)=>mend.Held(t,seat);
         // w: machines and crew. me: this player's crew slot. yaw, pitch: way their camera looks, degrees. sea: height of the drawn sea at a world point.
         public void Show(HeronWatch w,int me,float yaw,float pitch,System.Func<Vector3,float> sea)
         {
             var t=w.Trawl;
             float near=1-Mathf.Exp(-16*Time.deltaTime); // Share of the way to a new place in this frame.
-            Net(w,t,sea);Catch(w,t);Bag(w,t);Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);scallops.Show(w,me,near);
+            Net(w,t,sea);Catch(w,t);Bag(w,t);Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);scallops.Show(w,me,near);mend.Show(w);
             for(int n=0;n<2;n++)
             {
                 var p=t.Pushers[n];var tool=tools[n];
@@ -139,7 +142,7 @@ namespace Minnow.Heron
             towing=true;
             Vector3 stern=deck.TransformPoint(0,.85f,0),pull=stern-mouth;pull.y=0; // From the net to the boat.
             if(pull.sqrMagnitude<.01f)pull=Z;
-            astern.localScale=new Vector3(Mathf.Max(t.Within.Count>0?least:.05f,Mathf.Clamp01(pull.magnitude/HeronTrawl.Warp)*(t.Shut?.5f:1)),1,1); // It opens as it goes out.
+            astern.localScale=new Vector3(Mathf.Max(t.Within.Count>0?least:.05f,Mathf.Clamp01(pull.magnitude/HeronTrawl.Warp)*(t.Shut?.5f:1))*t.Half/HeronTrawl.HalfMouth,1,1); // It opens as it goes out.
             Vector3 Afloat(Vector3 p){p.y=(sea!=null?sea(p):0)-(t.Shrimping || t.Dredging?t.Deep:0);return p;} // The shrimp net and the dredge sink out of sight.
             var middle=Afloat(mouth);
             astern.position=middle;astern.rotation=Quaternion.LookRotation(middle-Afloat(mouth-pull.normalized*tail)); // It lies on the swell.

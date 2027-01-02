@@ -56,7 +56,7 @@ namespace Minnow
                 ("Walking",new[]{"WASD  Walk","Shift  Run","Space  Jump","E  Use what you look at","G  Put down","Q  Hold on"}),
                 ("Wheel",practice?new[]{"E  Take or leave the wheel","WASD  Engine and steering","Hold Space  Hard stop","X  Anchor","C  Outside camera","N  Chart and sonar"}:
                     new[]{"E  Take or leave the wheel","WASD  Engine and steering","Hold Space  Hard stop","X  Anchor","C  Outside camera","N  Chart and sonar","M  Tie up or cast off","Hold H  Sell for the day"})};
-            if(boat==Boat.BlueHeron)groups.Add(("Blue Heron",new[]{"E  Use a station","R  Open or latch a rack","G  Put a crate down","Hold Q  Push loose crates","Hold LMB  Sort crabs, shuck"}));
+            if(boat==Boat.BlueHeron)groups.Add(("Blue Heron",new[]{"E  Use a station","R  Open or latch a rack","G  Put a crate down","Hold Q  Push loose crates","Hold LMB  Sort, shuck, mend"}));
             if(boat==Boat.BlueHeron && PoleRig.Here)groups.Add(("Poles",new[]{"E  Take a pole or throw bait","R  Spray on or off","Look down  Lower the hook","Flick up  Swing the fish aboard","G  Hang the pole up"}));
             else if(boat==Boat.Northbound)groups.Add(("Crab pots",new[]{"E  Use a station","LMB  Winch and brake","RMB  Guide, hook and pull","LMB  Chop and hang bait","G  Put a basket down"}));
             else if(rig==RailKit.Net)groups.Add(("Ring net",new[]{"E  Take winch or marker","LMB  Pay out","Shift + LMB  Close, then haul","RMB  Brake","X  Stop","R  Take a fish"}));
