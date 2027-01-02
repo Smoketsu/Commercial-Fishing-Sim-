@@ -230,7 +230,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Blue Heron, herring | 1,800 | The same |
 | Northbound, king crab or Jonah crab | 1,000 | Four live baskets of 20 at $12.50 |
 | Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
-| Blue Heron dredge, scallops | 1,200 | Eight boxes at $150. Two scripted players land that in one landing of 7.2 minutes, walking not counted |
+| Blue Heron dredge, scallops | 1,200 | Eight boxes at $150. Two scripted players land a full hold of twelve in one landing of 6.8 minutes, walking not counted |
 | Blue Heron poles, skipjack | 900 | Six boxes at $150. Two scripted players land $676 to $938 a day |
 | Tuna rods and harpoon, tuna | 600 | One fish. A scripted crew of four lands $720 a day in 14 minutes |
 | Jig lines at night, squid | 600 | A scripted crew of four lands $900 in 14 minutes and never misses, so a real one is given less |

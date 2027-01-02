@@ -84,6 +84,8 @@ namespace Minnow
         bool Bait(StockKind kind)=>kind==PoleRig.Nehu && Plant.Poles!=null; // Live bait goes into the tank and takes no box.
         // Most fish of this kind that one haul of the ring net can take now: what the tank, or the hold and the deck, have room for.
         int Room(StockKind kind)=>Bait(kind)?PoleRig.Tank-Plant.Poles.Bait:Math.Min((MaxBoxes-Aboard)*PerBox,Trawl.Space);
+        // Whether the sounder points to a school. A scallop bed with only a few left is not worth a tow.
+        static bool Worth(Population.School s)=>s.Species==ScallopGround.Kind?s.Available>=ScallopGround.Thin:s.Free!=0;
         // The fish of the best school inside the ring. ring: middle of the ring in the world. The net closes under a school whose
         // middle is in the ring, so that comes up whole as soon as the net is deep enough for one of its fish.
         FishLot Look(Population grounds,V ring)
@@ -96,7 +98,7 @@ namespace Minnow
                 var school=grounds.Groups[i];  // School.Bottom says the same, but Tools/Operations builds with an older Grounds.cs.
                 if(!Trawl.Takes(school.Species))continue;
                 float range=Inlet.Range(school.Center,ring);
-                if(range<near && school.Free!=0)
+                if(range<near && Worth(school))
                 {
                     near=range;SchoolRange=Math.Max(1,(int)range);
                     V to=school.Center-ring;SchoolBearing=((int)(MathF.Atan2(to.X,to.Z)*57.29578f)+360)%360;
@@ -280,6 +282,8 @@ namespace Minnow
                 var look=Look(grounds,Trawl.On?hull.Origin:hull.World(RingCentre));
                 int inside=Math.Min(Count(look.Fish),Room(look.Kind)); // No more than the crew will get.
                 Whole=look.Fish!=0 && look.Fish==grounds.Groups[look.School].Free;
+                Trawl.Beds=0;int bed=0; // bed: its place in ScallopGround.All, in the same order as their schools.
+                foreach(var s in grounds.Groups)if(s.Species==ScallopGround.Kind){if(Worth(s))Trawl.Beds|=1<<bed;bed++;}
                 InRing=Trawl.Dredging?Trawl.Keep:Trawl.On?Trawl.Bag:Plant.NetPhase==3?Count(haul.Fish):inside;
             }
         }
@@ -323,7 +327,7 @@ namespace Minnow
     // of about 450 bytes, up to 2100 with fish all over the deck and crates all over the hold. Every packet is complete, so a lost one needs no repair.
     public sealed class ShipPacket
     {
-        const byte layout=152;                        // Raise when the fields below or in HeronTrawl.Write change.
+        const byte layout=154;                        // Raise when the fields below or in HeronTrawl.Write change.
         public HeronWatch Plant {get;private set;}    // Null until the first packet.
         public int Epoch {get;private set;}=-1;       // Trial the packet belongs to, the same number as Snapshot.Epoch.
         public int InRing,Aboard,Booked,SchoolRange,SchoolBearing; // Same meaning as in HeronShip.

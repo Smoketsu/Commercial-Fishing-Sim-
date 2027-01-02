@@ -234,6 +234,20 @@ namespace Minnow
             int loose=0; // Crates sliding about on the hold floor.
             foreach(var b in Plant.Loose)if(b.On)loose++;
             if(loose>0)Row(loose+(loose==1?" loose crate below":" loose crates below"),true);
+            ScallopPins();
+        }
+        // Names over the flags of the nearest beds while the dredge can use them. The very nearest also points the way when it is out of view.
+        void ScallopPins()
+        {
+            var t=Plant.Trawl;
+            if(!t.Dredging || t.Landed || t.Stuffed || shipSeen.Full || Plant.NetPhase is 1 or 3)return;
+            var boat=display.Hull.Origin;
+            var near=ScallopGround.All.Where((g,k)=>(t.Beds>>k&1)!=0).OrderBy(g=>Inlet.Range(boat,g.Point)).Take(ScallopGround.Patches).ToArray(); // Beds worth a tow, nearest first.
+            for(int i=0;i<near.Length;i++)
+            {
+                var at=near[i].Point.U()+Vector3.up*5; // Above the flags.
+                if(i==0 || InView(at))PinWorld(at,$"Scallops · {Inlet.Range(boat,near[i].Point):F0} m",honey);
+            }
         }
         const float ShipWidth=316; // Same column as the line kit and voice tiles.
         float ColumnTop=>(IceNow!=null?170:96)+TutorialRoom; // Top of the first readout of the deck, net or longline. The two ice tiles and a tutorial's step come before it.

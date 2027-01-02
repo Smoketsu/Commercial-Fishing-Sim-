@@ -15,8 +15,12 @@ namespace Minnow.Heron
         static readonly Vector3 rest=HeronHull.CodEnd.Centre.U()+Vector3.forward*HeronHull.Mid-Vector3.up*(HeronHull.CodEnd.Size.Y/2); // Middle of the dredge on deck.
 
         readonly System.Func<string,Transform,Vector3,float,Transform> add; // Copies a detailed model, see ShipView.AddGear. Null without them.
+        const int Corners=4;                     // Flag buoys round each bed.
+        const float tall=2.5f,sight=450;         // How much larger than the real ones they are drawn, so that a skipper sees them, and how far off they are drawn, metres.
+        readonly Transform[] flags=new Transform[16*Corners]; // All of them, bed after bed. Each is made when it first comes into sight. HeronTrawl.Beds has 16 bits.
+        readonly Transform root;                 // The boat model.
         readonly Transform dredge,load;          // The dredge, and the rock that shows between its rings. load is null in an older scene.
-        readonly Transform[] kept=new Transform[HeronTrawl.Shown]; // The first scallops in the dredge, on top of the rock.
+        readonly Transform[] kept=new Transform[36]; // The first scallops in the dredge, on top of the rock.
         readonly Quaternion[] rolled=new Quaternion[Minnow.Spill.SpillBed.Capacity]; // How the rock in each place on deck has rolled.
         const float steady=2.5f;                 // How fast a shaking wire comes to rest, 1/s.
         int hadKeep=-1,hadRock;                  // Most scallops and most rubble in the dredge so far on this tow. -1 before the first tow is seen, because what is in it then is not news.
@@ -35,7 +39,7 @@ namespace Minnow.Heron
         // root: parent, on the boat model. paint: makes a material from a name, a colour and how metallic it is. add: ShipView.AddGear.
         public ScallopView(Transform root,System.Func<string,Color,float,Material> paint,System.Func<string,Transform,Vector3,float,Transform> add)
         {
-            this.add=add;
+            this.add=add;this.root=root;
             add?.Invoke("FreeingPort",root,new Vector3(3.24f,0,(HeronTrawl.PortAft+HeronTrawl.PortFore)/2),0);
             dredge=NetRigView.Group(root,"Dredge",parked);
             var steel=add?.Invoke("ScallopDredge",dredge,Vector3.zero,0);
@@ -175,12 +179,39 @@ namespace Minnow.Heron
             {
                 kept[i].gameObject.SetActive(i<t.Keep);
                 if(i>=t.Keep)continue;
-                float u=-.6f+.4f*(i*3%4)+.07f*(i%3-1),v=.18f+.28f*(i%3)+.05f*(i%2); // Its place on the bag. Spread out, however few there are.
+                float u=-.75f+1.5f*Mathf.Repeat(.3f+i*.7549f,1),v=.1f+.75f*Mathf.Repeat(.5f+i*.5698f,1); // Its place on the bag. These steps spread them out, however few there are.
                 Vector3 p=Skin(u,v),up=Vector3.Cross(Skin(u,v+.05f)-p,Skin(u+.05f,v)-p).normalized; // up: away from the bag.
                 p-=up*.035f;p.y*=full;
                 kept[i].localPosition=p;kept[i].localRotation=Quaternion.FromToRotation(Vector3.up,up.y<0?-up:up)*Quaternion.Euler(0,i*77,0);
             }
             return dredge.localPosition+dredge.localRotation*new Vector3(0,.34f,eye);
+        }
+
+        // The flag buoys round every bed that is worth a tow. sea: height of the drawn sea at a world point, null in the practice scene.
+        public void Flags(HeronTrawl t,System.Func<Vector3,float> sea)
+        {
+            var beds=ScallopGround.All;
+            for(int n=0;n<flags.Length;n++)
+            {
+                int k=n/Corners;                 // The bed it belongs to.
+                var at=Vector3.zero;             // Where it floats, world metres.
+                bool show=sea!=null && k<beds.Length && (t.Beds>>k&1)!=0;
+                if(show)
+                {
+                    at=beds[k].Point.U()+new Vector3(n%2*2-1,0,n/2%2*2-1)*ScallopGround.Flag;
+                    var aboard=root.InverseTransformPoint(at); // The same on the boat model. She pushes under what she sails over.
+                    show=aboard.sqrMagnitude<sight*sight && !(Mathf.Abs(aboard.x)<4 && aboard.z>-1 && aboard.z<HeronHull.Length+3);
+                }
+                if(show && !flags[n])
+                {
+                    flags[n]=NetRigView.Group(root,"Scallop flag",Vector3.zero);flags[n].localScale=Vector3.one*tall;
+                    add?.Invoke("FlagBuoy",flags[n],Vector3.down*.32f,0); // Its float sits this far up in the model.
+                }
+                if(flags[n])flags[n].gameObject.SetActive(show);
+                if(!show)continue;
+                at.y=sea(at);
+                flags[n].SetPositionAndRotation(at,Quaternion.Euler(6*Mathf.Sin(Time.time*1.1f+n),n*77,5*Mathf.Sin(Time.time*.9f+n*2))); // It nods in the swell.
+            }
         }
 
         // w: machines and crew, with this player looking the way their camera does. me: this player's crew slot. near: share of the way to a new place in this frame.

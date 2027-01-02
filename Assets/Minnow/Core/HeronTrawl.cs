@@ -58,7 +58,7 @@ namespace Minnow.Heron
         const float mouthZ=2.56f;               // Fish slide out of the cod end here.
         const float throwReach=.9f;             // A fish this close to the feet can be thrown by hand, metres.
         const int throwTicks=75;                // Ticks for one hand-thrown fish, a second and a half. Trial.
-        public const float HalfDredge=4;        // Half the width of bottom the dredge clears, metres. Wider than the steel, because nobody sees the bed. Trial.
+        public const float HalfDredge=6;        // Half the width of bottom the dredge clears, metres. Wider than the steel, because nobody sees the bed. Trial.
         const float steel=60,rises=20;          // The dredge hangs at steel-rises*Pace metres. It stays down in 20 m under 3.9 knots, in 30 m under 2.9. Trial.
         const float plunge=1.5f;                // Seconds it takes to follow a new pace. Trial.
         const float touch=.5f;                  // Nearer the bottom than this it digs, metres.
@@ -108,6 +108,7 @@ namespace Minnow.Heron
         public bool Fast {get;private set;}            // A boulder holds the dredge, and the dredge holds the boat.
         public bool Broke {get;private set;}           // Its weak link has parted and it lies on its side. Haul it and shoot it again.
         public int Keep {get;private set;}             // Scallops in the dredge. The rest of Bag is rubble.
+        public int Beds;                               // Scallop beds worth a tow, a bit each in the order of ScallopGround.All. HeronShip sets it.
         public float Sway {get;private set;}           // How far the hanging dredge has swung to starboard, metres. 0 unless it hangs.
         public V Hold {get;private set;}               // Pull of the wire on the boat while a boulder holds the dredge, newtons in the world. Host only.
         public readonly ShuckTable Shuck=new ShuckTable();
@@ -115,7 +116,7 @@ namespace Minnow.Heron
         float dragged;                                 // Metres over the bottom since the last piece of rubble.
         int pieces;                                    // Pieces of rubble this trip.
         int idle,pull;                                 // Ticks with the engine idle, and of pulling, while Fast.
-        uint stuck;                                    // The boulders that have held it on this tow, a bit each: bed*Boulders+k. None holds it twice.
+        ulong stuck;                                   // The boulders that have held it on this tow, a bit each: bed*Boulders+k. None holds it twice.
         bool taut;                                     // The boat has pulled the whole warp tight since the net was shot. Until then it hangs near the surface.
         int mud;                                       // Ticks digging into the bottom without a break.
         public float Above=>MathF.Max(0,Soundings.Depth(Mouth)-Deep); // Metres from the shrimp net to the bottom.
@@ -282,7 +283,7 @@ namespace Minnow.Heron
             }
             var beds=ScallopGround.All;
             for(int n=0;n<beds.Length*ScallopGround.Boulders;n++)
-                if((stuck&1u<<n)==0 && Inlet.Range(beds[n/ScallopGround.Boulders].Boulder(n%ScallopGround.Boulders),Mouth)<bump){stuck|=1u<<n;Fast=true;idle=pull=0;}
+                if((stuck&1ul<<n)==0 && Inlet.Range(beds[n/ScallopGround.Boulders].Boulder(n%ScallopGround.Boulders),Mouth)<bump){stuck|=1ul<<n;Fast=true;idle=pull=0;}
         }
         // Middle of the hanging dredge in model metres, over the transom and forward to where it is put down. left: seconds to the end of the haul.
         public static F Hung(float left,float sway)=>new F(Knot.X+sway,1.45f-3*Math.Clamp(left/Hang,0,1));
@@ -505,11 +506,11 @@ namespace Minnow.Heron
             }
         }
 
-        // ---- Packet: 25 bytes, 9 for each loose fish, 2 for each on the bench, 3 for each one drawn in the net, the sorting table twice, for shrimp and for scallops, and 7 for mending. ----
+        // ---- Packet: 27 bytes, 9 for each loose fish, 2 for each on the bench, 3 for each one drawn in the net, the sorting table twice, for shrimp and for scallops, and 7 for mending. ----
         internal void Write(BinaryWriter w)
         {
             w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)|(Blocked?16:0)|(Shrimping?32:0)|(Snagged?64:0)|(taut?128:0)));w.Write((byte)Bag);
-            w.Write((byte)((Dredging?1:0)|(Fast?2:0)|(Broke?4:0)));w.Write((byte)Keep);w.Write((sbyte)MathF.Round(Sway*100));
+            w.Write((byte)((Dredging?1:0)|(Fast?2:0)|(Broke?4:0)));w.Write((byte)Keep);w.Write((ushort)Beds);w.Write((sbyte)MathF.Round(Sway*100));
             w.Write((byte)MathF.Round(Math.Clamp(Deep*4,0,255)));
             w.Write(Mouth.X);w.Write(Mouth.Z);
             foreach(var p in Pushers){w.Write((sbyte)(p.Down?p.Seat+8:p.Seat));w.Write((short)MathF.Round(p.Yaw*10000));}
@@ -534,7 +535,7 @@ namespace Minnow.Heron
             int flags=r.ReadByte();
             var t=new HeronTrawl{On=(flags&1)!=0,Landed=(flags&2)!=0,Open=(flags&4)!=0,Blocked=(flags&16)!=0,Shrimping=(flags&32)!=0,Snagged=(flags&64)!=0,taut=(flags&128)!=0,
                 Pace=(flags&8)!=0?0:MinPace,Bag=r.ReadByte()};
-            int more=r.ReadByte();t.Dredging=(more&1)!=0;t.Fast=(more&2)!=0;t.Broke=(more&4)!=0;t.Keep=r.ReadByte();t.Sway=r.ReadSByte()*.01f;
+            int more=r.ReadByte();t.Dredging=(more&1)!=0;t.Fast=(more&2)!=0;t.Broke=(more&4)!=0;t.Keep=r.ReadByte();t.Beds=r.ReadUInt16();t.Sway=r.ReadSByte()*.01f;
             t.Deep=r.ReadByte()*.25f;
             t.Mouth=new V(r.ReadSingle(),0,r.ReadSingle());
             for(int n=0;n<2;n++)
