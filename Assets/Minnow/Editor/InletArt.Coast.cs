@@ -28,15 +28,18 @@ namespace Minnow.Editor
                 {
                     int k=(i+1)%n;
                     int c=j==1?0x394849:j==2?0xcac4aa:j==3?0x716e63:id==3?0xb5a182:0x686c69;
+                    soil=id!=3?j<2?Soil.Plain:Soil.Rock:j<5?Soil.Sand:Soil.Heath; // The Kettle is a beach. The others are rock with a wet foot, which stays painted.
                     if(j>0)
                     {
                         Tri(Shade(c,R(.68f,1.08f)),prev[i],ring[i],ring[k]);
                         Tri(Shade(c,R(.76f,1.14f)),ring[k],prev[k],prev[i]);
                     }
+                    if(j==6)soil=id==0 || id==3?Soil.Turf:Soil.Rock; // The top.
                     if(j==6)Tri(Shade(id==0||id==3?0x78804c:0x988e71,R(.89f,1.04f)),ring[k],ring[i],Y*h);
                 }
                 prev=ring;
             }
+            soil=Soil.Plain;
         }
         void Coast()
         {

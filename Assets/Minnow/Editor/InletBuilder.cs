@@ -11,7 +11,8 @@ namespace Minnow.Editor
         const string Folder=TrialBuilder.Dir+"/Inlet";
         const int Tile=32,Size=2048;
 
-        public static InletView Build()
+        // needle: Needle Sound's materials, in the order of NeedleArt.Surfaces. The land takes its textures from them.
+        public static InletView Build(Material[] needle)
         {
             if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder(TrialBuilder.Dir,"Inlet");
             var root=new GameObject("Gull Inlet • world").AddComponent<InletView>();
@@ -22,6 +23,7 @@ namespace Minnow.Editor
             var atlas=Paint(art,distant,palette);
             var lit=MaterialFor(atlas,false);
             var glow=MaterialFor(atlas,true);
+            root.land=Land(needle);root.flat=lit;
             root.parts=new InletView.Piece[art.Parts.Count];
             for(int i=0;i<art.Parts.Count;i++)
             {
@@ -51,6 +53,11 @@ namespace Minnow.Editor
                 if(part.Points.Count==0)continue;
                 var renderer=go.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial=part.Glow?glow:lit;
+                if(part.Soil.Exists(s=>s!=InletArt.Soil.Plain)) // It has land, which Bake puts behind the painted triangles.
+                {
+                    renderer.sharedMaterials=new[]{lit,root.land};
+                    item.land=renderer;
+                }
                 if(part.Replaced)item.plain=renderer;
                 if(part.Fine || part.Glow || part.Motion>=InletMotion.Back && part.Motion!=InletMotion.Gangway)renderer.shadowCastingMode=ShadowCastingMode.Off;
                 item.filter=go.AddComponent<MeshFilter>();
@@ -213,6 +220,41 @@ namespace Minnow.Editor
             if(fresh)AssetDatabase.CreateAsset(mat,path);else EditorUtility.SetDirty(mat);
             return mat;
         }
+        // The land's material: HDRP's LayeredLit with bare rock below and grass, sand and far forest on top. Every texture is laid on in world
+        // metres, so the meshes need no texture places of their own. Where each lies comes from the vertex colors, frayed by InletArt.Patches.
+        static Material Land(Material[] needle)
+        {
+            const float patches=700;                         // Width of one repeat of the blend map, metres.
+            // Surface: the texture set. Width: metres in one repeat. Tint: brings the texture to the color the land had before. Over 1 brightens.
+            // Bump: strength of its normal map. Gloss: share of its own smoothness that is left. Without the cut, grass shines like snow against a low sun.
+            (string Surface,float Width,Color Tint,float Bump,float Gloss)[] layers={
+                ("Dolerite",8,new Color(1.3f,1.33f,1.42f),.8f,1),     // Rock.
+                ("Turf",9.6f,new Color(1.15f,1.12f,1.1f),.8f,.6f),     // Grass.
+                ("Shell",6,new Color(1.42f,1.26f,.94f),.6f,1),         // Sand.
+                ("Turf",75,new Color(1,1.08f,1.9f),1.2f,.5f)};         // Forest from afar: the grass again, with tufts as wide as trees.
+            const string path=Folder+"/Land.mat";
+            var m=AssetDatabase.LoadAssetAtPath<Material>(path);
+            bool fresh=!m;
+            if(fresh)m=new Material(Shader.Find("HDRP/LayeredLit"));
+            m.SetFloat("_LayerCount",layers.Length);
+            for(int i=0;i<layers.Length;i++)
+            {
+                var layer=layers[i];
+                var from=needle[System.Array.IndexOf(NeedleArt.Surfaces,layer.Surface)]; // Needle Sound's material with this texture set.
+                foreach(string map in new[]{"_BaseColorMap","_NormalMap","_MaskMap"})m.SetTexture(map+i,from.GetTexture(map));
+                m.SetColor("_BaseColor"+i,layer.Tint);
+                m.SetFloat("_NormalScale"+i,layer.Bump);
+                m.SetFloat("_SmoothnessRemapMin"+i,0);m.SetFloat("_SmoothnessRemapMax"+i,layer.Gloss);
+                m.SetFloat("_UVBase"+i,layer.Surface=="Turf"?4:5); // HDRP's mappings: 5 from three sides, for cliffs and the steep edge of a beach, and 4 from above.
+                m.SetFloat("_TexWorldScale"+i,1/layer.Width);
+            }
+            m.SetTexture("_LayerMaskMap",BellSurfaceBake.Write("Inlet-Land","Grain",InletArt.Patches(1024)));
+            m.SetFloat("_UVBlendMask",4);m.SetFloat("_TexWorldScaleBlendMask",1/patches);
+            m.SetFloat("_VertexColorMode",2);                // Blend map plus twice the vertex color less one.
+            HDMaterial.ValidateMaterial(m);
+            if(fresh)AssetDatabase.CreateAsset(m,path);else EditorUtility.SetDirty(m);
+            return m;
+        }
         static Mesh Bake(InletArt.Part part,string label,Dictionary<int,int> palette)
         {
             string path=Folder+"/"+label+".asset";
@@ -221,15 +263,30 @@ namespace Minnow.Editor
             if(fresh)mesh=new Mesh{name=part.Name};else mesh.Clear();
             int n=part.Points.Count;
             mesh.indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16;
-            var verts=new Vector3[n];var uv=new Vector2[n];var indices=new int[n];
+            var verts=new Vector3[n];var uv=new Vector2[n];
+            var painted=new List<int>();var textured=new List<int>();   // Corners of the triangles in one plain color, and of the land's.
             for(int i=0;i<n;i++)
             {
                 int cell=palette[part.Paint[i/3]];
-                verts[i]=part.Points[i].U();indices[i]=i;
+                verts[i]=part.Points[i].U();
+                (part.Soil[i/3]==InletArt.Soil.Plain?painted:textured).Add(i);
                 uv[i]=new Vector2(cell%64*Tile+(i%3==1?26:6),cell/64*Tile+(i%3==2?26:6))/Size;
             }
-            mesh.vertices=verts;mesh.uv=uv;mesh.triangles=indices;
-            mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
+            mesh.vertices=verts;mesh.uv=uv;
+            if(textured.Count==0)
+            {
+                mesh.SetTriangles(painted,0);
+                mesh.RecalculateNormals();
+            }
+            else
+            {
+                var (normals,shares)=InletArt.Dress(part);
+                mesh.subMeshCount=2;
+                mesh.SetTriangles(painted,0);mesh.SetTriangles(textured,1);
+                mesh.normals=System.Array.ConvertAll(normals,v=>v.U());
+                mesh.colors32=System.Array.ConvertAll(shares,v=>(Color32)new Color(v.X,v.Y,v.Z,1)); // How much grass, sand and forest. Land reads them.
+            }
+            mesh.RecalculateTangents();mesh.RecalculateBounds();
             if(fresh)AssetDatabase.CreateAsset(mesh,path);else EditorUtility.SetDirty(mesh);
             return mesh;
         }

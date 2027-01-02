@@ -24,6 +24,7 @@ namespace Minnow.Editor
             public string Bone;                           // Moving child of the parent part's model that this part turns, or null.
             public List<V> Points=new List<V>();
             public List<int> Paint=new List<int>();
+            public readonly List<Soil> Soil=new List<Soil>(); // What each triangle is made of, see InletArt.Ground.cs.
         }
         public readonly List<Part> Parts=new List<Part>();
         readonly bool distant;
@@ -46,7 +47,7 @@ namespace Minnow.Editor
         int Begin(string name,V pos=default,InletMotion motion=0,int id=0,int parent=-1,
             float range=2000,bool fine=false,bool glow=false)
         {
-            shift=default;angle=0;
+            shift=default;angle=0;soil=Soil.Plain;
             mesh=new Part{Name=name,Origin=pos,Motion=motion,Id=id,Parent=parent,Range=range,Fine=fine,Glow=glow};
             Parts.Add(mesh);return Parts.Count-1;
         }
@@ -54,7 +55,7 @@ namespace Minnow.Editor
         void Tri(int c,V a,V b,V d)
         {
             if(V.Cross(b-a,d-a).LengthSquared()<1e-16f)return;
-            mesh.Points.Add(Map(a));mesh.Points.Add(Map(b));mesh.Points.Add(Map(d));mesh.Paint.Add(c);
+            mesh.Points.Add(Map(a));mesh.Points.Add(Map(b));mesh.Points.Add(Map(d));mesh.Paint.Add(c);mesh.Soil.Add(soil);
         }
         void Quad(int c,V a,V b,V d,V e){Tri(c,a,b,d);Tri(c,d,e,a);}
         void Box(int c,V p,V dims,Q rot=default)
@@ -124,11 +125,13 @@ namespace Minnow.Editor
                 for(int i=0;i<n;i++)
                 {
                     int k=(i+1)%n;
+                    soil=j>1?Soil.Rock:Soil.Plain;      // The wet foot stays painted.
                     if(j>0)Quad(Shade(j==1?0x424e50:j==2?0xb7ad93:0x797871,R(.76f,1.18f)),prev[i],ring[i],ring[k],prev[k]);
                     if(j==4)Tri(0x83816e,ring[k],ring[i],p+P(lean,h*1.06f,0));
                 }
                 prev=ring;
             }
+            soil=Soil.Plain;
         }
         // Gables face the working water (+X). Trim stands clear of the cladding.
         void Shed(V at,float w,float d,float h,int siding,int roof,bool detailed)

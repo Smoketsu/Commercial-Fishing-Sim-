@@ -360,8 +360,11 @@ namespace Minnow
             {
                 // The clear air of a region counts fully in good weather and not at all in a storm. The two numbers are Front's fog, metres.
                 float good=Mathf.InverseLerp(Mathf.Log(85),Mathf.Log(2100),-now.w);
-                fog.meanFreePath.Override(Mathf.Exp(-now.w)*Mathf.Pow(clear,good));
+                float sight=Mathf.Exp(-now.w)*Mathf.Pow(clear,good); // Metres until two thirds is lost.
+                fog.meanFreePath.Override(sight);
+                LampGlow.Air(sight,lens?lens.fixedExposure.value:12.6f); // 12.6: the clear day's setting.
             }
+            if(sun.TryGetComponent(out HDAdditionalLightData beams))beams.volumetricDimmer=StormLight.SunHaze(storm); // Counts only on High graphics, see SeaTrial.Graphics.
         }
         // Writes nothing once settled. Bell Bank's practice sets its own light every frame.
         void Update()

@@ -86,6 +86,7 @@ namespace Minnow
             beam.spotAngle=115;beam.range=80;
             ColorUtility.TryParseHtmlString("#"+WhiteShelfArt.Lamp,out Color warm);beam.color=warm;
             beam.shadows=LightShadows.None;
+            go.AddComponent<LampGlow>(); // Its beam in the haze, on High graphics only.
         }
     }
 }

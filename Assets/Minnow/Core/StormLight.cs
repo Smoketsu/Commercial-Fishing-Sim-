@@ -30,5 +30,20 @@ namespace Minnow
         // The nearest of steps too small to see, for the sky's exposure, which would otherwise change every frame as the sun moves.
         // Frames at the quay took 25 ms instead of 17 while the sky's brightness crept like that. value: EV.
         public static float Steady(float value)=>MathF.Round(value*50)/50;
+
+        // Share of the sunlight that may light up the haze. intensity: storm strength, 0 to 1. Under thick cloud no beams come through,
+        // and at full strength rain in front of the eye would turn several times brighter than the rain behind it. Trial.
+        public static float SunHaze(float intensity)=>MathF.Max(.05f,1-intensity);
+
+        // How strongly a lamp lights up the haze around it, 1 as in nature and 16 the most HDRP takes. The game shows the night far brighter
+        // than it is, so a natural beam would be too faint to see. This gives every lamp a beam of the same brightness, whatever its strength.
+        // sight: metres until two thirds is lost in haze, 2100 in clear weather and 85 in full rain. candela: the lamp's strength.
+        // white: the brightness that the camera shows as white, nits.
+        public static float LampHaze(float sight,float candela,float white)
+        {
+            float beam=.1f*MathF.Cbrt(2100/Math.Clamp(sight,1,2100)); // Brightness of the beam one metre from the lamp, as a share of white: 0.1 in clear air, 0.29 in full rain. Trial.
+            // Seen from the side, haze at that distance sends back candela/(4*sight) nits along the whole line of sight.
+            return Math.Clamp(beam*white*4*sight/MathF.Max(1,candela),0,16);
+        }
     }
 }

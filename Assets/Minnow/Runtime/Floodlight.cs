@@ -13,7 +13,7 @@ namespace Minnow
         // parent: what the lamp hangs on. from: the lamp. at: the middle of what it lights. Both in the parent's metres. lux: light there.
         // cone: degrees across. inner: share of the cone, in percent, that is lit in full before the light starts to fade toward the edge.
         // fade: a camera farther away than this does not draw it, metres. Returns the light, for a caller that wants another colour.
-        // shortcut: no shadows, so light also reaches under decks and roofs. Add them if that shows, at a cost in frame time.
+        // shortcut: no shadows except from a boat's deck lamps on High, so other light also reaches under decks and roofs. Use LampGlow.Cast if that shows, at a cost in frame time.
         public static Light Hang(Transform parent,Vector3 from,Vector3 at,float lux,float cone=110,float inner=0,float fade=250)
         {
             var lamp=new GameObject("Floodlight").AddComponent<Light>();
@@ -28,7 +28,7 @@ namespace Minnow
             lamp.range=way.magnitude*3;                         // Fades to nothing here, metres.
             lamp.color=Warm;lamp.shadows=LightShadows.None;
             data.fadeDistance=fade;
-            data.volumetricDimmer=0;                            // No glowing cones in haze.
+            lamp.gameObject.AddComponent<LampGlow>();           // Its beam in the haze, on High graphics only.
             return lamp;
         }
         // A lantern on the harbor quay of a charted region. lamp: its underside, world metres. floor: height of the planks.
@@ -64,7 +64,7 @@ namespace Minnow
                 // bridge roof. The pairs of the two big boats are not in the middle.
                 var from=Deck.Pick(new Vector3(1.03f*side,4.55f,.76f),new Vector3(1.085f*side+.635f,3.08f,3.25f),new Vector3(2.75f*side+.36f,5.78f,-6.55f));
                 var at=Deck.Pick(new Vector3(.4f*side,0,-3),new Vector3(.8f*side,0,-3),new Vector3(1.2f*side,0,2.5f));
-                Hang(root,from,at,lux);
+                Hang(root,from,at,lux).GetComponent<LampGlow>().Cast(); // The crew and the gear throw shadows on deck.
                 if(!glass)continue;
                 var pane=GameObject.CreatePrimitive(PrimitiveType.Cube);pane.name="Lamp glass";
                 Object.Destroy(pane.GetComponent<Collider>());

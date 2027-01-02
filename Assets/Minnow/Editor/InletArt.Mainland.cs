@@ -81,7 +81,9 @@ namespace Minnow.Editor
             {
                 V c=P(a.X,Min(.34f,a.Y*.64f),a.Z),d=P(b.X,Min(.34f,b.Y*.64f),b.Z);
                 if(tidal){c.X=BankLine.East(a.Z);d.X=BankLine.East(b.Z);}
+                soil=Sand(a.Z)>.5f?Soil.Sand:Soil.Rock;
                 Quad(Sand(a.Z)>.5f?0xa28462:0x696661,b,d,c,a);
+                if(soil==Soil.Rock)soil=Soil.Plain;    // The wet foot of the rocks stays painted. A beach runs on under the water.
                 V down=P(tidal?-5:0,Deep,0);           // To the bottom, and a little inland, so that the coast's corners fade out.
                 Quad(0x334242,d,d+down,c+down,c);
             }
@@ -90,7 +92,11 @@ namespace Minnow.Editor
             {
                 for(int k=0;k<kept[i+1].Length-1;k++)
                     foreach(var (p,q,r) in Cell(i,k))
-                        Tri(Strata(rows[Math.Min(p.Row,Math.Min(q.Row,r.Row))],Depths[i]),Slope(rows,p),Slope(rows,q),Slope(rows,r));
+                    {
+                        float z=rows[Math.Min(p.Row,Math.Min(q.Row,r.Row))]; // Its southern end.
+                        soil=Bed(z,Depths[i]);
+                        Tri(Strata(z,Depths[i]),Slope(rows,p),Slope(rows,q),Slope(rows,r));
+                    }
                 Skirt(Ground(0,i+1),Ground(0,i));
                 Skirt(Ground(end,i),Ground(end,i+1));
             }

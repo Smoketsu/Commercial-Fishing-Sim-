@@ -14,6 +14,7 @@ namespace Minnow
         readonly Transform root;                             // Everything here, in deck metres.
         readonly PartyView dots;                             // Spots of light on the walls of the bridge.
         readonly Light[] washes=new Light[Washes];
+        readonly LampGlow[] hazes=new LampGlow[Washes];      // The beams of those lamps in the haze.
         readonly LineRenderer[] lasers=new LineRenderer[Lasers];
         readonly Material[] beams=new Material[Lasers];      // One for each beam. Destroyed with the view.
 
@@ -27,6 +28,7 @@ namespace Minnow
                 // Two at each front corner of the bridge roof, beside her floodlights. Show aims them.
                 Floodlight.Hang(root,new Vector3(i%2==0?-2.4f:3.1f,5.8f,-6.5f),new Vector3(0,0,8),1,55);
                 washes[i]=root.GetChild(root.childCount-1).GetComponent<Light>();
+                hazes[i]=washes[i].GetComponent<LampGlow>();
                 washes[i].name="Rave lamp "+(i+1);
             }
             for(int i=0;i<Lasers;i++)
@@ -53,7 +55,8 @@ namespace Minnow
                 float swing=Mathf.Sin(beat*Bar+i*1.7f);      // -1 to 1 across the deck.
                 var way=new Vector3(3.2f*swing,0,i<2?1:9)-lamp.transform.localPosition; // To the pot deck, or toward the bow.
                 lamp.transform.localRotation=Quaternion.LookRotation(way);
-                lamp.intensity=(daylight*Day+Dark)*glow*way.sqrMagnitude; // Light falls with the square of the distance.
+                float full=(daylight*Day+Dark)*way.sqrMagnitude; // At its brightest, candela. Light falls with the square of the distance.
+                lamp.intensity=full*glow;hazes[i].Full(full);
                 lamp.color=Tint(i*.27f);
             }
             for(int i=0;i<Lasers;i++)
