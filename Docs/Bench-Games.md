@@ -22,7 +22,7 @@ All three use the left mouse button and the look, like [sorting shrimp](Shrimp.m
 | [Shrimp](Shrimp.md) | Picking out crabs and small fish, as before | E | The game above |
 | [Scallops](Scallops.md) | Shucking, as before | E bags the meat | The game above |
 
-- No fish can be lost or lose value by playing badly. It only takes longer, and [the clock on fresh fish](BlueHeron-Working-Boat.md) runs until the box is iced.
+- No fish can be lost in these three games. Playing badly only takes longer. Fish that wait more than four minutes for ice are worth less, as [before](BlueHeron-Working-Boat.md).
 - A box that somebody puts back on the ice bench stays iced. A half iced one keeps its ice while another box is in front of it.
 - Several people can work at one bench. Only the knife is for one at a time.
 - The [hired deckhand](Deckhand.md) plays all three.
@@ -82,22 +82,23 @@ Every number marked "trial" is an assumption, to be changed after people have pl
 | `Busy`, `Clean`, `wait` | | As in `FishTable` |
 | `Top` | | The height the hands work with. It follows the fish, so the crosshair lies on the line on a thin herring and on a thick salmon |
 | `Line(u)` | | A place on the line, `u` from 0 at the vent to 1 at the gills |
-| `Act` | | The knife in one tick. It checks eight places between the last one and this one, so a slow computer can't jump over the curve |
+| `Act` | | The knife in one tick. It checks eight places between the last one and this one, and only on the way beside the line, so neither a slow computer nor one long jump gets past the curve |
+| `vent`, `gills`, `way` | | In `Act`: where the line begins and ends along the boat, and the knife's way in this tick |
 
 ### Icing, in `IceBench`
 
 | Name | Value | Meaning |
 | --- | --- | --- |
-| `Cells`, `All` | 6, 63 | Parts of a box, two across and three along, and the bits of all of them |
+| `Cells`, `All`, `Whole` | 6, 63, 0x888888 | Parts of a box, two across and three along, the bits of all of them, and `Laid` of a covered box |
 | `X`, `Z`, `Top` | -1.84, 8.17, 1.02 m | Middle of the box on the belt, and the height of the fish in it |
 | `Wide`, `Long` | 0.13, 0.16 m | Size of one part |
 | `HeapX`, `HeapZ`, `deep`, `along` | -2.22, 8.2, 0.2 m, 0.3 m | The heap of ice and half its size, measured on the boat's model |
 | `Full`, `fill` | 30, 2 a tick | Ice in a full scoop, and how fast it fills: 0.3 s. Trial |
 | `needs` | 8 | Ice that covers one part. Over the box 1 falls out in each tick. Trial |
-| `laid`, `scoop` | | Ice on each part so far, and in each crew slot's scoop. `laid` is known to the host only |
+| `Laid`, `scoop` | | Ice on each part so far, four bits each, and in each crew slot's scoop. Guests know only which parts are covered |
 | `Box`, `Cover`, `Busy` | | Number of the box, one bit for each part that is covered, and whether it still needs ice |
 | `Cell(n)`, `Heap(at)` | | Middle of a part, and whether a place is on the heap |
-| `FishLot.Cover` | | In HeronShip.cs: the same bits, kept with the box |
+| `FishLot.Laid` | | In HeronShip.cs: the same number, kept with the box, so that no ice is lost when another box comes in front of it |
 
 ### Around the benches
 
@@ -106,10 +107,10 @@ Every number marked "trial" is an assumption, to be changed after people have pl
 | `BenchBox`, `Benches` | BenchGames.cs, HeronTrawl.cs | The next box at each bench: `Kind`, and `Fish` with the size and freshness of each. They replace `ShrimpNext`, `BenchKind` and `Bench`, which knew only one box for all three |
 | `Fish`, `Gut`, `Icing` | HeronTrawl.cs | The three games |
 | `Playing(bench)`, `Height(bench)` | HeronTrawl.cs | That bench has a game now, and the height its hands work with |
-| `HeronDeck.Bench(p)`, `n`, `reach` | HeronDeck.cs | The bench somebody stands at: 0 sort, 1 gut, 2 ice, -1 none. Between two it is the nearer one. `reach` is 1.15 m, and 1.21 m at the ice |
+| `HeronDeck.Bench(p)`, `n`, `reach` | HeronDeck.cs | The bench somebody stands at: 0 sort, 1 gut, 2 ice, -1 none. It is the nearest one in reach. `reach` is 1.15 m, and 1.21 m at the ice |
 | `ShrimpTable.At(h, bench)` | Shrimp.cs | Somebody stands at that bench with free hands |
 | `Gutted(kind)` | HeronShip.cs | The knife goes to it at the second bench: everything but shrimp and scallops |
-| `StepBenches(clock)`, `lot`, `from` | HeronShip.cs | Once a tick after the crew has worked: moves finished boxes on, loads the next ones and fills `Benches`. `lot` is the box at the front of the list `from` |
+| `StepBenches(clock)`, `lot`, `from` | HeronShip.cs | Once a tick after the crew has worked: moves finished boxes on, loads the next ones and fills `Benches`. `lot` is the box at the front of the list `from`, and `on` the place of the box that got ice in this tick |
 | `BenchHand`, `beat`, `holding`, `pouring` | BenchGames.cs | Plays any of the games from what a screen shows. Ticks since it took or let go of something, whether it holds something, and whether the scoop was full and is not empty yet |
 | `layout` = 156 | HeronShip.cs | Version of the deck packet. The three games take 3 bytes while the benches are empty, and with a box on each about 70 more than before |
 
@@ -144,8 +145,8 @@ In SeaTrial.Heron.cs `Playing()` is the bench with a game that you stand at, or 
 `dotnet run -c Release --project Tools/Checks -- only Bench` runs:
 
 - `BenchSort`: fish only leave forward and rubbish only over the side, also on a deck that leans 9 degrees. A crab pinches from the front.
-- `BenchGut`: the ring, the slip, going on with a cut, two people, an unsteady hand on every kind and size, and a straight pull.
-- `BenchIce`: one scoop is not enough and two are, and boxes that come back.
+- `BenchGut`: the ring, the slip, going on with a cut, two people, an unsteady hand on small, middling and large fish of every kind, a straight pull, and one long jump.
+- `BenchIce`: one scoop is not enough and two are, boxes that come back, and ice on a part that isn't covered yet. Also which bench is in reach.
 - `BenchPacket`: three people at three benches, the same on a guest's screen, and damaged packets.
 
 The scripted trips, the lesson and the hired deckhand's trips play the games too.

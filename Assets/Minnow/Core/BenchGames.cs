@@ -154,6 +154,10 @@ namespace Minnow.Heron
             if(!down){Seat=-1;return false;}           // The cut stays where it is.
             grip*=.93f;
             F from=knife,to=HandAt(i).Value-grip;knife=to;
+            float vent=Line(0).Y,gills=Line(1).Y+.001f; // Both ends of the line along the boat. A millimetre more, so that rounding never stops a cut just before its end.
+            F way=to-from;
+            if(from.Y<vent && to.Y>vent)from+=way*((vent-from.Y)/way.Y);  // Only the part of the way that lies beside the line,
+            if(to.Y>gills && from.Y<gills)to=from+way*((gills-from.Y)/way.Y); // or a long jump would pass the belly unseen.
             for(int n=1;n<=8;n++)                      // A slow computer sends a jump. The knife then went straight.
             {
                 var at=from+(to-from)*(n/8f);
@@ -191,6 +195,7 @@ namespace Minnow.Heron
     public sealed class IceBench : SortTable
     {
         public const int Cells=6,All=(1<<Cells)-1;     // Parts of a box that need ice, and the bits of all of them.
+        public const uint Whole=0x888888;              // Laid of a box that is covered.
         public const float X=-1.84f,Z=8.17f;           // Middle of the box, model metres. It lies on the belt.
         public const float Wide=.13f,Long=.16f;        // One part: across the boat and along her, metres. There are two across and three along.
         public const float HeapX=-2.22f,HeapZ=8.2f;    // Middle of the heap of ice, model metres. Measured on the boat's model.
@@ -198,10 +203,10 @@ namespace Minnow.Heron
         public const int Full=30;                      // Ice in a full scoop. Each tick over the box shakes out 1. Trial.
         const int fill=2,needs=8;                      // Ice a scoop takes in a tick, and ice that covers one part. So a box takes two scoops. Trial.
         const float deep=.2f,along=.3f;                // Half the size of the heap, across the boat and along her, metres.
-        readonly int[] laid=new int[Cells];            // Ice on each part that is not covered yet. Host only.
         readonly int[] scoop=new int[6];               // Ice in the scoop of each crew slot, 0 to Full. Guests know it to 2.
         public int Box {get;private set;}              // FishLot.Id of the box, 0 without one. Guests know only that there is one.
-        public int Cover {get;private set;}            // One bit for each part that is covered.
+        public uint Laid {get;private set;}            // Ice on each part, 0 to needs, four bits each. Guests know only which parts are covered.
+        public int Cover {get{int bits=0;for(int n=0;n<Cells;n++)if((Laid>>4*n&15)>=needs)bits|=1<<n;return bits;}} // One bit for each part that is covered.
         public bool Busy=>Box!=0 && Cover!=All;        // A box still needs ice.
         public int Scoop(int seat)=>scoop[seat];
 
@@ -210,8 +215,8 @@ namespace Minnow.Heron
         // Middle of part n of the box.
         public static F Cell(int n)=>new F(X+(n%2-.5f)*Wide,Z+(n/2-1)*Long);
         public static bool Heap(F at)=>MathF.Abs(at.X-HeapX)<deep && MathF.Abs(at.Y-HeapZ)<along;
-        // Lays a box on the bench. id: of the box. cover: what is covered already.
-        public void Load(int id,int cover){Box=id;Cover=cover;Array.Clear(laid,0,Cells);}
+        // Lays a box on the bench. id: of the box. laid: the ice that is on it already, see Laid.
+        public void Load(int id,uint laid){Box=id;Laid=laid;}
         internal void Clear()=>Load(0,0);
         internal override void Leave(int seat){base.Leave(seat);scoop[seat]=0;}
         // One tick of 1/50 s.
@@ -233,7 +238,7 @@ namespace Minnow.Heron
             int a=(int)MathF.Floor((at.X-X)/Wide+1),b=(int)MathF.Floor((at.Y-Z)/Long+1.5f); // Across and along.
             if(a<0 || a>1 || b<0 || b>2 || scoop[i]==0)return false;
             scoop[i]--;
-            if(++laid[a+2*b]>=needs)Cover|=1<<a+2*b;
+            if((Cover>>a+2*b&1)==0)Laid+=1u<<4*(a+2*b);
             return false;
         }
 
@@ -248,7 +253,8 @@ namespace Minnow.Heron
         {
             int head=r.ReadByte();
             if(head>1+All)throw new InvalidDataException();
-            if(head>0)Load(1,head-1);
+            uint laid=0;for(int n=0;n<Cells;n++)if((head-1>>n&1)!=0)laid|=(uint)needs<<4*n;
+            if(head>0)Load(1,laid);
             if(Busy)for(int i=0;i<6;i+=2){int two=r.ReadByte();scoop[i]=(two&15)*2;scoop[i+1]=(two>>4)*2;}
         }
     }
@@ -286,7 +292,7 @@ namespace Minnow.Heron
             {
                 int ice=t.Icing.Scoop(seat);
                 pouring=ice>=IceBench.Full || pouring && ice>0;
-                int n=0;while((t.Icing.Cover>>n&1)!=0)n++; // The first part without ice.
+                int n=0;while(n<IceBench.Cells-1 && (t.Icing.Cover>>n&1)!=0)n++; // The first part without ice.
                 top=IceBench.Top;spot=pouring?IceBench.Cell(n):new F(IceBench.HeapX,IceBench.HeapZ);
                 down=true;
             }

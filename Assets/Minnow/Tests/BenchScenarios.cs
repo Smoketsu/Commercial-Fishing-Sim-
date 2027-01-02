@@ -111,6 +111,10 @@ namespace Minnow
                     var a=gut.Line(0);var b=gut.Line(1);float length=b.Y-a.Y;
                     for(int n=0;n<=3;n++)me.To(a+(b-a)*(n*.4f),gut.Top);           // Four frames of a slow computer, straight from end to end.
                     Check(gut.Hurt(0)==length>.2f && gut.Now==(length>.2f?2:3),$"{kind} {size}: a straight pull over {length:F2} m, now {gut.Now} cut {gut.Cut} seat {gut.Seat} hurt {gut.Hurt(0)}");
+                    // One jump to far beyond the gills, as after a long frame, is no way round the belly either. On a big fish the knife slipped, so it starts at the vent again.
+                    me.Off(45);gut.Load(gut.Box==0?1:gut.Box,box);t.Run(1);
+                    me.To(a,gut.Top,false);me.To(a,gut.Top);me.To(a+(b-a)*8.3f,gut.Top);
+                    Check(gut.Hurt(0)==length>.2f && gut.Now==(length>.2f?0:1),$"{kind} {size}: one jump over {length:F2} m, now {gut.Now} seat {gut.Seat} hurt {gut.Hurt(0)}");
                     me.Off(45);gut.Clear();t.Run(2);
                 }
             Check(slips==0,$"{slips} of {cuts} cuts slipped");
@@ -132,9 +136,17 @@ namespace Minnow
             t.Must(1,Chore.Pack);t.Run(2);Check(ice.Busy && ice.Cover==0 && plant.Cut==1,"the next one has none");
             var mate=new Worker(t,1,2);t.Stand(2,-1.35f,7.75f);mate.To(heap,IceBench.Top,true,20);
             for(int k=0;k<8;k++)mate.To(IceBench.Cell(0),IceBench.Top);
-            Check(ice.Cover==1,"one part");t.Stand(1,-1.35f,8.5f);t.Must(1,Chore.Return);t.Run(2);
+            for(int k=0;k<7;k++)mate.To(IceBench.Cell(1),IceBench.Top);
+            Check(ice.Cover==1,"one part, and nearly a second one");mate.Off(1);t.Stand(1,-1.35f,8.5f);t.Must(1,Chore.Return);t.Run(2);
             Check(!ice.Busy && plant.Cut==2,"the one brought back is ready");t.Must(1,Chore.Pack);t.Run(2);
             Check(ice.Busy && ice.Cover==1,"and the other still has its ice");
+            mate.To(heap,IceBench.Top,true,20);mate.To(IceBench.Cell(1),IceBench.Top);Check(ice.Cover==3,"also on the part that was nearly covered");
+            // Ice that lands in the same tick as a box is put in front of it counts as well.
+            for(int k=0;k<7;k++)mate.To(IceBench.Cell(2),IceBench.Top);
+            t.Must(1,Chore.Return);mate.To(IceBench.Cell(2),IceBench.Top);mate.Off(1);t.Must(1,Chore.Pack);t.Run(2);
+            Check(ice.Cover==7,"no ice is lost: "+ice.Cover);
+            // Between the gutting bench and the ice only the one in reach counts.
+            Check(HeronDeck.Bench(new V(-.86f,0,7.41f))==2 && HeronDeck.Bench(new V(-1.3f,0,7.3f))==1 && HeronDeck.Bench(new V(-1.3f,0,7.5f))==2 && HeronDeck.Bench(new V(0,0,7.41f))==-1,"the nearest bench in reach");
             Check(ShipGuide.Hint(Seen(t),1).StartsWith("Hold LMB"),"words: "+ShipGuide.Hint(Seen(t),1));
         });
 

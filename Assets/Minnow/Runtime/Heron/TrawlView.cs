@@ -84,11 +84,11 @@ namespace Minnow.Heron
             folds=new ClothMesh(NetRigView.Group(root,"Gathered netting",Vector3.zero),wet_,"Gathered netting");
             heart=new ClothMesh(NetRigView.Group(root,"Inside of the bag",Vector3.zero),inside,"Inside of the bag");
             if(rod!=null && sea!=null)water=new NettedFish(root,rod,paints,lit,HeronTrawl.Shown,sea);
-            benches=new BenchView(root,Paint,add,(one,kind)=>Shape(one,kind),one=>scallops.Meat(one),one=>shrimp.Scoop(one),Note);
             for(int n=0;n<2;n++)warps[n]=NetRigView.Part(root,PrimitiveType.Cylinder,rope,Vector3.zero,Vector3.one);
             telltale=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.36f);
             trip=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.9f);
             shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);mend=new MendView(root,Paint);
+            benches=new BenchView(root,Paint,add,(one,kind)=>Shape(one,kind),one=>scallops.Meat(one),one=>shrimp.Scoop(one),Note); // Needs the two above at once.
             crane=new CraneView(nets.Crane,deck,Paint("Crane beam",new Color(.6f,.48f,.32f)));
         }
         static readonly Color dark=new Color(.03f,.04f,.045f),pink=new Color(.42f,.15f,.09f); // Behind fish, and a bag full of shrimp.

@@ -16,7 +16,7 @@ namespace Minnow
         public StockKind Kind;  // Species of the school.
         public byte Crabs,Strays; // Crabs and small fish still among a box of shrimp.
         public int Air,Ice;     // Trip clock when the fish left the water and when the box was iced. Ice is -1 before that.
-        public byte Cover;      // Parts of the box that the ice covers so far, one bit each, see IceBench.
+        public uint Laid;       // Ice on each part of the box so far, see IceBench.Laid.
     }
 
     // The Blue Heron's working deck in the main game. HeronWatch runs the machines, exactly as in the practice
@@ -287,14 +287,15 @@ namespace Minnow
             if(fish.Clean){fish.Clear();sorted.Add(Take(raw));Plant.Raw--;Plant.Sorted++;Plant.Revision++;}
             if(!fish.Busy && raw.Count>0 && Gutted(raw[0].Kind)){fish.Load(Count(raw[0].Fish),raw[0].Id);Plant.Revision++;}
             if(gut.Clean){gut.Clear();iced.Add(Take(sorted));Plant.Sorted--;Plant.Cut++;Plant.Revision++;}
-            if(iced.Count==0)ice.Clear();
-            else if(ice.Box!=iced[0].Id)ice.Load(iced[0].Id,iced[0].Ice<0?iced[0].Cover:IceBench.All); // One that somebody brought back is ready.
-            else
+            int on=iced.FindIndex(l=>l.Id==ice.Box); // The box that got ice in this tick. Somebody may just have put another one in front of it.
+            if(on>=0)
             {
-                var lot=iced[0];lot.Cover=(byte)ice.Cover;
+                var lot=iced[on];lot.Laid=ice.Laid;
                 if(lot.Ice<0 && !ice.Busy){lot.Ice=clock;Plant.Revision++;}
-                iced[0]=lot;
+                iced[on]=lot;
             }
+            if(iced.Count==0)ice.Clear();
+            else if(ice.Box!=iced[0].Id)ice.Load(iced[0].Id,iced[0].Ice<0?iced[0].Laid:IceBench.Whole); // One that somebody brought back is ready.
             for(int b=0;b<3;b++)
             {
                 var from=b==0?raw:b==1?sorted:iced;var lot=from.Count>0?from[0]:default; // The box at the front of this bench.
