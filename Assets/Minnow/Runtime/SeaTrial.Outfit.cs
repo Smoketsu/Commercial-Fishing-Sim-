@@ -110,7 +110,8 @@ namespace Minnow
                 practiceBuoy.position=Instruments.FloatPoint.U()+Vector3.up*ocean.DisplayHeight(Instruments.FloatPoint);
         }
 
-        void WorkHud(Sailor s,float w,float h)
+        // clear: the key that clears the intake now, E or B.
+        void WorkHud(Sailor s,float w,float h,string clear)
         {
             if(menu || s.Mode==Mode.Ghost || ShowingHelm) return;
             var p=latest.Panel;
@@ -119,7 +120,7 @@ namespace Minnow
             {
                 string status=p.Red!=0 ? "REDLINE · Half speed":p.Blocked!=0 ? "Intake fouled":"Normal";
                 string action=s.Mode==Mode.Helm ? "N  Monitor helm":
-                    p.Blocked!=0 ? $"B  Clear intake  {Weed.Strand(p.Clear)}/{Weed.Strands} out":"Hold N  Monitor";
+                    p.Blocked!=0 ? $"{clear}  Clear intake  {Weed.Strand(p.Clear)}/{Weed.Strands} out":"Hold N  Monitor";
                 if(s.Mode==Mode.Deck && p.Engineer>0 && latest.At(p.Engineer-1).Id!=s.Id)
                     action="In use by "+NameOf(latest.At(p.Engineer-1).Id);
                 line=$"Heat {p.Heat}% {(latest.Throttle>.9f && p.Heat<100?"rising":latest.Throttle<=.9f && p.Heat>0?"falling":"steady")} · {status} / {action}";

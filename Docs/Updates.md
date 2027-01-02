@@ -69,6 +69,12 @@ The updater only deletes things in a `MinnowUpdate` folder it made itself, which
 
 The update needs as much free space as the game takes, for a while.
 
+### When Windows refuses
+
+- **"Access to the path ...\MinnowUpdate\new is denied"**, up to version 49: the folder left by the last update is marked read-only, which OneDrive can do. Moving the game does not help, because the mark moves along. Close the game, delete `MinnowUpdate` beside `Minnow.exe`, and start the game again. Later versions clear the mark themselves. If they still can't delete it, they say the same in words.
+- **Never delete `MinnowUpdate` while `Repair Minnow.cmd` is beside `Minnow.exe`.** Then a swap is open, and that folder can hold the only copy of some files.
+- A place outside OneDrive, such as Downloads, is better for the game. Desktop and Documents are often in OneDrive, and Windows can protect them against unknown programs.
+
 ### Why a numbered build is not packed
 
 The test release build packs its data (LZ4HC), which makes the folder smaller and the first start from a hard disk about 9 seconds faster, see [Speed](Speed.md#starting-the-game). A change in packed data shifts everything after it, so most of it has to be downloaded again. Measured on builds from this repository's release page:
@@ -137,9 +143,10 @@ Nothing here needs a published version except points 5 to 9.
 | `Hash`, `Text` | same | The fingerprint of a stream, and any fingerprint as text |
 | `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `file`, `was`: length, fingerprint and path of a new and of an old file. `aside`, `in`, `keep`: moves from one place to another, for the old version, the new one and a player's files. `end`: the last line, with the fingerprint of all lines above it, so a damaged plan is refused |
 | `Was`, `Theirs`, `Taken` | in `Plan` | Notes a file of the old version, whether a file is the player's, and whether the new version needs its place |
+| `Clear`, `Free` | same | Like `Remove` for one in the work folder, which may stay if it is empty. Take the read-only mark off a `path`, whose attributes are `marks` |
 | `Get-Rest`, `Save-Rest`, `$spare` | in `Swap` | List the files in a folder without following links, and move those that are in no list to `$spare`: `Your files`, or the first such name that is free |
 | `Set-Rest`, `$rest` | in `Swap` | Notes in the file `rest` that the swap or the undo is finished and checked. From then on only the player's files are saved: from `old` after a swap, from `new` after an undo |
-| `Test-Link` | in `Swap` | Whether a path is a link |
+| `Test-Link` | in `Swap` | Whether a path is a real link, which an ordinary folder in OneDrive is not |
 | `Stop-Here`, `$why` | in `Swap` | Tells the player that the swap could not finish and keeps the plan. Why it had to be undone, or empty |
 | `Launch`, `Running` | same | Starts the script and waits until `Running` finds its answer in the file `started` |
 | `WriteThrough` | same | Writes a file and waits until it is on the disk itself |

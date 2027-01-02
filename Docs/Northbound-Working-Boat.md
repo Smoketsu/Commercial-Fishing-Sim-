@@ -107,7 +107,7 @@ Not built: nothing aboard fills her 20 boxes yet, and ice does not form on her. 
 
 She needs four cleared contracts, which a company reaches by signing [generated contracts](Contracts.md). `NorthboundCareer` plays an ordinary company from its first day to buying her and clearing a crab contract. The contract generator asks a company with her for crab, and counts on $1,000 a day.
 
-One balance point to decide: four baskets are at most $1,000 a day, and a Blue Heron with twelve boxes of herring brings $1,800 for a boat that costs a third as much.
+One balance point to decide: four baskets are at most $1,000 a day, and a Blue Heron brings $150 for each box of herring, so $1,800 for twelve, for a boat that costs a third as much. Since her ring net takes whole schools and her hold 96 boxes, she can bring home a good deal more than that.
 
 ## How it fits together
 
@@ -142,7 +142,7 @@ The names a change is most likely to need:
 | `NorthboundView.Chart`, `ShipView.BridgeChart` | The chart screen on her bridge. The model's own picture on it is a fixed drawing, so the game always covers it |
 | `ShowBridgeChart`, `bridgePicture` | Puts the crew's live chart on that screen while you stand on the bridge at sea, and a dark screen otherwise. `show` says which, `picture` is what goes on |
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
-| `NorthboundPracticeProtocol` = 649 | Network version of her practice |
+| `NorthboundPracticeProtocol` = 661 | Network version of her practice |
 
 On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The table, its bed, the rams, hauling block, buoys, crab baskets and signal lamps are detailed models from `Tools/Quay`, and the pot practice keeps plain shapes. The guide's lamp stands on a post beside the table. A player who carries a basket sees their gloves on its sides, through `FishView.HoldLoad` like the Blue Heron's crates. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 

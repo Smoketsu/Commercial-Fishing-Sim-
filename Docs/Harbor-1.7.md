@@ -24,7 +24,7 @@ South of the boats board a pier leads to [Lantern Row](Lantern-Row.md), with a b
 - The catch is still sold from the boat: **M** ties up, holding **H** sells.
 - There is no clock in port. Walking earns and costs nothing.
 - Anyone who falls between the quay and the boat stays in that gap, squeezed between the two, and can swim or be hauled along it to a ladder.
-- Anyone who falls in can swim to the yellow ladder, or press **R** to be put back on the quay.
+- Anyone who falls in can swim to the yellow ladder, or press **E** to be put back on the quay.
 - When the captain departs, everyone still on the quay is brought aboard. The depart button says how many that is.
 - If a save fails, the desk comes back for everyone until the host retries.
 - A bought or chosen boat is at the quay at once. Anyone who stood on the old one is moved to the quay.
@@ -46,7 +46,7 @@ The solid sizes in `Quayside.Props` must match what `InletArt` draws. The stack 
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Mode.Ashore` | `Motor.cs` | On foot in port, on the quay or on the moored boat. Added last, so older numbers keep their meaning. |
-| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 642 for ordinary builds, 643 for commercial builds, 646 for test companies. Practice modes have no port and their own numbers. |
+| `Protocol`, `TestProtocol` | `SeaTrial.cs` | Network versions: 654 for ordinary builds, 655 for commercial builds, 658 for test companies. Practice modes have no port and their own numbers. |
 | `Sailor.Afoot` | `Motor.cs` | Walking, at sea or in port. Used for steps, arms and eye height. |
 | `Stop` | `Quayside.cs` | The places that open part of the desk, and from `Bar` on the counters of [Lantern Row](Lantern-Row.md). |
 | `Top`, `Landing` | `Quayside.cs` | Height of the quay and gangway planks above flat water, 0.702 and 0.75 m. |

@@ -68,7 +68,7 @@ Every caught fish has its own size, from half to one and a half times the usual 
 ### Weight and labels
 
 - Weight grows with the cube of the length, so a boat with big halibut sits a little deeper.
-- The numbers show over the fish at the crosshair, up to 3 m away. When the crosshair is on none, they show the fish that **R** would pick up, and then the ones in your own hands. An armful shows how many, the shortest, the longest and the lowest freshness: **3 mackerel · 28-41 cm · 60%**.
+- The numbers show over the fish at the crosshair, up to 3 m away. When the crosshair is on none, they show the fish that **E** would pick up, and then the ones in your own hands. An armful shows how many, the shortest, the longest and the lowest freshness: **3 mackerel · 28-41 cm · 60%**.
 - A fish in the water has no numbers, so nobody can choose it by size before it is landed. In the closed ice chest it has none either.
 - Not scaled: crab, because a legal crab has a set least width, and scoops of shrimp and bundles of squid, which are many animals. A giant tuna weighs 150 to 330 kg, and its model keeps one length.
 
@@ -103,7 +103,7 @@ The size of a fish comes from which fish it is, its school and its place there, 
 | In the tray | Size in the top bits of the four stamps the snapshot already had. The snapshot is as long as before |
 | Tin Minnow's net | Two bytes for each fish in `HaulState`. The largest message is 1,040 bytes |
 | Longline | Two bytes for each hook |
-| Blue Heron | Two bytes for each loose fish, and the kind and two bytes each for the next box on the benches, and for up to 12 fish in the net. Layout number 150 |
+| Blue Heron | Two bytes for each loose fish, and the kind and two bytes each for the next box on the benches, and for up to 12 fish in the net. Layout number 152 |
 
 ## Settings
 
@@ -160,7 +160,7 @@ The size of a fish comes from which fish it is, its school and its place there, 
 | `Handful` | FishView.cs | 0.75 | A crewmate holds a shorter fish than this in the left hand alone, just before the tail fin. Two gloves would hide it. A share of a usual mackerel's length |
 | `top` | SeaTrial.Panels.cs | 0.66 | Upper edge of the live keys, as a share of the picture's height |
 | `under` | SeaTrial.DeckHud.cs | | The keys go under the hands, because a held fish lies in their usual place |
-| `pickFish` | SeaTrial.DeckHud.cs | | Rod whose fish **R** would pick up now, -1 for none |
+| `pickFish` | SeaTrial.DeckHud.cs | | Rod whose fish **E** would pick up now, -1 for none |
 
 ## Checks
 

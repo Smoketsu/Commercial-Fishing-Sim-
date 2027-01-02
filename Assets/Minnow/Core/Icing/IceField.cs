@@ -226,7 +226,11 @@ namespace Minnow.Icing
                     c.VS *= keep; c.VF *= keep;
                     c.S += c.VS * Dt; c.F += c.VF * Dt;
                 }
+                double s0 = c.S, f0 = c.F;                       // m, where it slid to
                 Plan.Eject(ref c.S, ref c.F);
+                // A fitting in the way stops it. Otherwise it would gather speed against it and stay there long after the boat rolls back.
+                if (c.S != s0) c.VS = 0;
+                if (c.F != f0) c.VF = 0;
                 // The sill holds sliding ice aboard. Only a pusher lifts it over.
                 double edge = Plan.Half(c.F) - Plan.Sill;
                 if (Math.Abs(c.S) > edge) { c.S = Math.Sign(c.S) * edge; c.VS = 0; }

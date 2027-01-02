@@ -215,6 +215,8 @@ namespace Minnow
             }
         }
         int lastBell=-1;
+        // Seconds from one bell to the other. Each rings every second time. The fog and night practices steer by ear, so there they stay close together.
+        float BellPause=>visiting?30:4;
         // t: seconds on the shared clock. boat: where the observer is.
         void MoveCoast(float t,V boat)
         {
@@ -225,9 +227,9 @@ namespace Minnow
                 marks[i].position=q.U()+Vector3.up*ocean.DisplayHeight(q);
                 marks[i].rotation=Quaternion.Euler(0,0,6*Mathf.Sin(2*t+i));
             }
-            if((int)(t/4)!=lastBell)
+            if((int)(t/BellPause)!=lastBell)
             {
-                lastBell=(int)(t/4);int i=lastBell%2;
+                lastBell=(int)(t/BellPause);int i=lastBell%2;
                 if(Inlet.Range(i==0?Low:Pair,boat)<355)bells[i].Play();
             }
             Breakers(t,boat);

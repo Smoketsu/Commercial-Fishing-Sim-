@@ -592,6 +592,18 @@
       "samples": 17280,
       "sha256": "29e27166576cce6310689b3bdd101ca62cd528b73a7ced558e05dfd3b2077ae5"
     },
+    "Horn": {
+      "inputs": [
+        [
+          252866,
+          0.77,
+          1.75
+        ]
+      ],
+      "loop": true,
+      "samples": 24175,
+      "sha256": "f48ba3fd77972097fb88397f5cea8ee5b79f0b0357d236dff1fa0b17cf69e99c"
+    },
     "Ice": {
       "inputs": [
         [

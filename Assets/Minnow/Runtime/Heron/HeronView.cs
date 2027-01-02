@@ -245,6 +245,8 @@ namespace Minnow.Heron
         }
         // The pusher that crew slot seat holds in the last frame drawn, or null.
         public Transform Pusher(HeronWatch w,int seat)=>w.Trawl==null?null:trawl?.Held(w.Trawl,seat);
+        // The needle that crew slot seat mends the net with, see MendView.Held.
+        public Transform Needle(HeronWatch w,int seat)=>w.Trawl==null?null:trawl?.Needle(w.Trawl,seat);
         // The same for a fishing pole, see PoleView.Grip.
         public Transform Pole(HeronWatch w,int seat)=>w.Poles==null?null:poles?.Held(w.Poles,seat);
         // What this player's own hands hold in the last frame drawn. The main game puts its gloves there, see FishView.HoldLoad.

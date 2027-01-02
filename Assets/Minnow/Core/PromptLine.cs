@@ -24,6 +24,7 @@ namespace Minnow
         static readonly Regex gap=new Regex(@"\s+[/·]\s+|\s{4,}");                         // Between two actions.
         static readonly Regex keyed=new Regex($@"^(?:(Hold|Release) )?({Key}(?: ?\+ ?{Key})*)\s{{2,3}}(\S.*)$");
         static readonly Regex plus=new Regex(@" ?\+ ?");                                   // Between two keys pressed together.
+        static readonly Regex lone=new Regex(@"(^|\s[/·]\s+|\s{4})((?:Hold |Release )?)([RFBTPN])(?=\s{2,3}\S)"); // An action on a key that E can stand in for.
         static readonly string[] none=new string[0];
 
         /// <summary>The actions in a text, in order. A text without keys gives one plain part.</summary>
@@ -48,6 +49,21 @@ namespace Minnow
             int keyed=0; // Actions with keys so far.
             parts.RemoveAll(p=>p.Keys.Length>0 && ++keyed>2);
             return parts;
+        }
+        /// <summary>
+        /// Puts the first action on R, F, B, T, P or N on E, if nothing else in the text uses E. So one key does most of the work, and
+        /// the others are only needed where two actions meet. key: the key that E then stands in for, or null when nothing changed.
+        /// G, X, H and M never move, because they put things down, cut, stop, sell and cast off.
+        /// </summary>
+        public static string OnUse(string text,out string key)
+        {
+            key=null;
+            if(string.IsNullOrEmpty(text) || Read(text).Exists(p=>Array.IndexOf(p.Keys,"E")>=0))return text;
+            var m=lone.Match(text);                 // The action to move.
+            if(!m.Success)return text;
+            var at=m.Groups[3];                     // Its key.
+            key=at.Value;
+            return text.Substring(0,at.Index)+"E"+text.Substring(at.Index+1);
         }
         /// <summary>Whether any action in a text starts with a key. The others are drawn as they are written.</summary>
         public static bool HasKeys(List<PromptPart> parts)

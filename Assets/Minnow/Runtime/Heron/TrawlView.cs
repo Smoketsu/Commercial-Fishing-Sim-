@@ -4,12 +4,12 @@ using Object=UnityEngine.Object;
 
 namespace Minnow.Heron
 {
-    // Draws the Blue Heron's trawl: the net or the dredge's wire astern, the cod end, loose fish, the barred hatch and the two pushers. Also the fish in the ring net.
+    // Draws the Blue Heron's trawl: the net or the dredge's wire astern, the cod end, also of the ring net when it comes aboard, loose fish, the barred hatch and the two pushers. Also the fish in the ring net.
     // Only draws. HeronTrawl owns the rules. Every place is in model metres, Z from the transom, like the rest of HeronView.
     // shortcut: the towed net is floats, ropes and coarse netting, until it gets a model
     sealed class TrawlView
     {
-        const float rise=4;                 // Seconds before the end of a haul when the cod end shows at the stern.
+        const float rise=4,ringRise=2;      // Seconds before the end of a haul when the cod end shows at the stern, and the same for the ring net.
         readonly Transform deck,root;       // The boat model, and the parent of everything here.
         readonly Transform astern;          // Floats on the headline of the towed net. Placed in the world.
         readonly Transform[] warps=new Transform[2],tools=new Transform[2]; // Towing ropes, which also lift the cod end, and the pushers.
@@ -21,8 +21,6 @@ namespace Minnow.Heron
         readonly MarketFish[] caughtKind=new MarketFish[HeronTrawl.Shown]; // The kind each of those shows now. 0 before the first.
         readonly float[] fell=new float[Minnow.Spill.SpillBed.Capacity]; // When the fish in each slot came out of the cod end, seconds.
         readonly int[] wet=new int[Minnow.Spill.SpillBed.Capacity]; // Ticks that the fish in each slot still counted as fresh in the last frame, 0 for an empty slot.
-        float tipped=-9;                    // When the ring net was last emptied on the sorting table, seconds.
-        bool ringed;                        // The ring net was coming in with fish for that table in the last frame, and the table was empty.
         readonly Transform bag,tie;         // The cod end, and the rope that ties it. Null in a scene without the model.
         readonly List<Transform> fish=new List<Transform>(); // One model for each slot of the deck, reused by the next bag.
         readonly List<int> kinds=new List<int>(); // What each of those models shows now: the kind of fish, and for rubble 256 times its look more. -1 before the first.
@@ -31,11 +29,13 @@ namespace Minnow.Heron
         readonly FishSights sights;
         readonly ShrimpView shrimp;         // Scoops of shrimp, and the sorting table while they lie on it.
         readonly ScallopView scallops;      // The dredge, scallops, rubble, and the same table while scallops lie on it.
+        readonly MendView mend;             // The piece of net over the tub, and everybody who mends it.
         readonly bool[] placed=new bool[Minnow.Spill.SpillBed.Capacity]; // The slot held a fish in the last frame.
         readonly List<Material> paints=new List<Material>(); // Destroyed with the view.
         readonly System.Func<string,Transform,Vector3,float,Transform> add; // ShipView.AddGear. Null, or a null answer, leaves that piece out.
         readonly float[] turn=new float[2]; // Way each held pusher faces now, degrees.
         readonly bool[] held=new bool[2];   // It was in somebody's hands in the last frame.
+        readonly Transform trip;            // The orange float straight above the dredge, so that the skipper can steer it between the flags of a bed.
         readonly Transform telltale;        // The orange float on the dredge's wire. It jumps when something goes in, and the skipper sees it from the wheel.
         Vector3 mouth;                      // Smoothed mouth of the net in the world.
         bool towing,hauled;                 // The net, and the cod end, were drawn in the last frame.
@@ -83,10 +83,11 @@ namespace Minnow.Heron
             if(rod!=null && sea!=null)water=new NettedFish(root,rod,paints,lit,HeronTrawl.Shown,sea);
             for(int n=0;n<2;n++)warps[n]=NetRigView.Part(root,PrimitiveType.Cylinder,rope,Vector3.zero,Vector3.one);
             telltale=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.36f);
-            shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);
+            trip=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.9f);
+            shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);mend=new MendView(root,Paint);
         }
-        public void Dispose(){shrimp.Dispose();scallops.Dispose();foreach(var m in paints)Object.Destroy(m);} // The boat model destroys the rest.
-        static void Stretch(Transform rod,Vector3 a,Vector3 b,float radius) // From a to b in the parent's metres.
+        public void Dispose(){shrimp.Dispose();scallops.Dispose();mend.Dispose();foreach(var m in paints)Object.Destroy(m);} // The boat model destroys the rest.
+        internal static void Stretch(Transform rod,Vector3 a,Vector3 b,float radius) // From a to b in the parent's metres.
         {
             rod.localPosition=(a+b)/2;rod.localRotation=Quaternion.FromToRotation(Y,b-a);
             rod.localScale=new Vector3(2*radius,(b-a).magnitude/2,2*radius);
@@ -100,12 +101,14 @@ namespace Minnow.Heron
             return null;
         }
 
+        // The needle that crew slot seat mends with, see MendView.Held.
+        public Transform Needle(HeronTrawl t,int seat)=>mend.Held(t,seat);
         // w: machines and crew. me: this player's crew slot. yaw, pitch: way their camera looks, degrees. sea: height of the drawn sea at a world point.
         public void Show(HeronWatch w,int me,float yaw,float pitch,System.Func<Vector3,float> sea)
         {
             var t=w.Trawl;
             float near=1-Mathf.Exp(-16*Time.deltaTime); // Share of the way to a new place in this frame.
-            Net(w,t,sea);Catch(w,t);Bag(w,t);Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);scallops.Show(w,me,near);
+            Net(w,t,sea);Catch(w,t);Bag(w,t);Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);scallops.Show(w,me,near);scallops.Flags(t,sea);mend.Show(w);
             for(int n=0;n<2;n++)
             {
                 var p=t.Pushers[n];var tool=tools[n];
@@ -131,7 +134,7 @@ namespace Minnow.Heron
             bool show=t.On && w.NetPhase!=0 && !(w.NetPhase==3 && w.NetTime<=rise); // At the end the cod end takes its place.
             astern.gameObject.SetActive(show);
             foreach(var rod in warps)rod.gameObject.SetActive(show);
-            telltale.gameObject.SetActive(show && t.Dredging);
+            telltale.gameObject.SetActive(show && t.Dredging);trip.gameObject.SetActive(show && t.Dredging && w.NetPhase==2);
             if(!show){towing=false;return;}
             astern.gameObject.SetActive(!t.Dredging); // The dredge works out of sight.
             var at=t.Mouth.U();
@@ -139,7 +142,7 @@ namespace Minnow.Heron
             towing=true;
             Vector3 stern=deck.TransformPoint(0,.85f,0),pull=stern-mouth;pull.y=0; // From the net to the boat.
             if(pull.sqrMagnitude<.01f)pull=Z;
-            astern.localScale=new Vector3(Mathf.Max(t.Within.Count>0?least:.05f,Mathf.Clamp01(pull.magnitude/HeronTrawl.Warp)*(t.Shut?.5f:1)),1,1); // It opens as it goes out.
+            astern.localScale=new Vector3(Mathf.Max(t.Within.Count>0?least:.05f,Mathf.Clamp01(pull.magnitude/HeronTrawl.Warp)*(t.Shut?.5f:1))*t.Half/HeronTrawl.HalfMouth,1,1); // It opens as it goes out.
             Vector3 Afloat(Vector3 p){p.y=(sea!=null?sea(p):0)-(t.Shrimping || t.Dredging?t.Deep:0);return p;} // The shrimp net and the dredge sink out of sight.
             var middle=Afloat(mouth);
             astern.position=middle;astern.rotation=Quaternion.LookRotation(middle-Afloat(mouth-pull.normalized*tail)); // It lies on the swell.
@@ -149,7 +152,7 @@ namespace Minnow.Heron
                 const float along=3.1f;          // Metres of wire from the post to the float, which is then behind the transom at the height of the horizon.
                 Vector3 end=root.InverseTransformPoint(middle),knee=Vector3.MoveTowards(hoists[1],end,along)+scallops.Shake(t);
                 Stretch(warps[0],hoists[1],knee,.016f);Stretch(warps[1],knee,end,.016f);
-                telltale.localPosition=knee;
+                telltale.localPosition=knee;trip.position=middle+Y*t.Deep; // On the surface.
                 return;
             }
             for(int n=0;n<2;n++)
@@ -191,14 +194,17 @@ namespace Minnow.Heron
                 for(int n=0;n<2;n++)
                     if(aloft){warps[n].gameObject.SetActive(true);Stretch(warps[n],hoists[n],ring,.018f);}
             }
-            bool coming=t.On && !t.Dredging && w.NetPhase==3 && w.NetTime<=rise && t.Bag>0,show=coming || t.Landed && !t.Dredging;
+            bool bait=t.Within.Count>0 && t.Within[0].Kind==(MarketFish)(byte)PoleRig.Nehu; // It goes into the tank, not on deck.
+            float start=t.On?rise:ringRise;
+            // On its way aboard. The ring net also stays up there, upside down, until all its fish have dropped on deck.
+            bool coming=!t.Dredging && (w.NetPhase==3 && w.NetTime<=start && t.Bag>0 && !bait || t.Open && !t.Landed),show=coming || t.Landed && !t.Dredging;
             bag.gameObject.SetActive(show);
             if(!show){hauled=false;return;}
             var at=rest;var way=Quaternion.identity; // Where it lies, and how it is turned.
             if(coming)
             {
                 // Up from the water with the tied end down, over the transom beside the life ring's post, and it hangs above the deck until the winch lets go.
-                float u=Mathf.InverseLerp(rise,.1f,w.NetTime); // Share of the path.
+                float u=Mathf.InverseLerp(start,.1f,w.NetTime); // Share of the path.
                 Vector3 a=new Vector3(-.5f,-2.2f,-2.85f),b=new Vector3(-.5f,3.8f,-1.85f),c=rest+new Vector3(0,1.6f,-.45f); // Start, bend and end of the path.
                 way=Quaternion.Euler(90,0,0);
                 at=Vector3.Lerp(Vector3.Lerp(a,b,u),Vector3.Lerp(b,c,u),u);
@@ -242,8 +248,6 @@ namespace Minnow.Heron
             var kind=(StockKind)(byte)t.BenchKind;
             bool fresh=t.Bench.Count>0 && benchKind!=t.BenchKind && kind!=ShrimpGround.Kind; // Another kind than the last box.
             if(fresh)benchKind=t.BenchKind;
-            if(ringed && w.NetPhase==0 && w.Raw>0)tipped=Time.time; // Its catch comes in over the table. What the trawl and the poles catch comes up through the hatch.
-            ringed=!t.On && w.NetPhase==3 && w.Raw==0 && t.Within.Count>0 && t.Within[0].Kind!=(MarketFish)(byte)PoleRig.Nehu; // Bait goes into the tank. A table with boxes shows the first of them, which lies there already.
             for(int i=0;i<bench.Length;i++)
             {
                 if(!bench[i]){bench[i]=NetRigView.Group(root,"Bench fish "+i,Vector3.zero);bench[i].gameObject.SetActive(false);}
@@ -262,7 +266,6 @@ namespace Minnow.Heron
                     scallop?new Vector3(-2.08f,.92f,bed+.18f*(i-1.5f)):
                     new Vector3(-2.15f+.14f*(i%2),.92f+up+(i<2?0:Thick(kind)*(t.Bench[i-2].Scale+.3f)),bed+(i<2?-.12f:.12f));
                 one.localRotation=Quaternion.Euler(0,i%2*8-4,0);one.localScale=Vector3.one*size;
-                if(sort)Tumble(one,i,Time.time-tipped-.09f*i);
                 Note(one,kind,t.Bench[i]);
             }
         }

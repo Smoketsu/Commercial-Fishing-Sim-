@@ -234,8 +234,8 @@ namespace Minnow
             void Fill(Boat boat,Contract c,ref Fishery load)
             {
                 var plan=CatchPlan.All.First(x=>x.Fish==c.Fish && x.Heron==(boat==Boat.BlueHeron));
-                int goal=plan.Day*Region.Of(c.Region).Share/100*7/8; // Dollars.
-                if(boat==Boat.TinMinnow && c.Fish is MarketFish.Mackerel or MarketFish.Pollock){load=RodLoad(goal/100,(goal%100+24)/25);return;} // Fish are $25 each, so round up.
+                int goal=(c.Strict?plan.Day:600)*Region.Of(c.Region).Share/100*7/8; // Dollars. In contract one the whole chest counts.
+                if(boat==Boat.TinMinnow && c.Fish is MarketFish.Mackerel or MarketFish.Pollock){load=RodLoad(goal/100,(goal%100+24)/25,c.Fish==MarketFish.Pollock?1:0);return;} // Fish are $25 each, so round up.
                 bool crab=CommercialHold.Live(c.Fish);
                 int Worth()=>P.Inventory().Sum(b=>Harbor.Price(b.Cents,false)); // Dollars aboard.
                 int first=crab?CommercialHold.LiveSlot:0,room=crab?CommercialHold.LiveSlots:P.Book.Trade.Capacity,most=crab?CommercialHold.LiveCount:4; // First place, places, and animals in each.

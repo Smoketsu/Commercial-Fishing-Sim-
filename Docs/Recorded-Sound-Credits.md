@@ -1,6 +1,6 @@
 # Recorded sound effects · Tin Minnow
 
-The 88 edited WAVs use 69 Freesound recordings marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The source links below credit the recordists. No endorsement is implied. The approved gull calls have [separate credits](Gull-Audio-Credits.md).
+The 89 edited WAVs use 69 Freesound recordings marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The source links below credit the recordists. No endorsement is implied. The approved gull calls have [separate credits](Gull-Audio-Credits.md).
 
 The edits use the public Freesound MP3 previews. Converting them to mono 24 kHz PCM16 does not restore the original lossless recordings. Processing includes trimming, equalization, level control, layering, short fades and crossfaded loop joins. The [manifest](../Tools/Sound/recordings.json) identifies input times, original preview URLs, license URLs and SHA-256 hashes of sources and output. Keep these files with the branch.
 
@@ -68,7 +68,7 @@ The edits use the public Freesound MP3 previews. Converting them to mono 24 kHz 
 | [Windshield Wiper In Car.mp3](https://freesound.org/people/RutgerMuller/sounds/50768/) | RutgerMuller | BladeBack, BladeOut |
 | [WATER SPRAY - 2](https://freesound.org/people/SamuelGremaud/sounds/411811/) | SamuelGremaud | InletBlow, InletBreath |
 | [Diesel engine 1.WAV](https://freesound.org/people/Sandermotions/sounds/328615/) | Sandermotions | TowDiesel |
-| [queen-mary-2_NY-3.wav](https://freesound.org/people/skitchscharff/sounds/252866/) | skitchscharff | TugHorn, Rave (only its horn, see [Rave](Rave.md)) |
+| [queen-mary-2_NY-3.wav](https://freesound.org/people/skitchscharff/sounds/252866/) | skitchscharff | TugHorn, Horn, Rave (only its horn, see [Rave](Rave.md)) |
 | [whip03.wav](https://freesound.org/people/snowflakes/sounds/72191/) | snowflakes | Snap |
 | [Ship Bell Single Ring](https://freesound.org/people/Sojan/sounds/353233/) | Sojan | Bell |
 | [Lighter.mp3](https://freesound.org/people/SomeoneCool15/sounds/423777/) | SomeoneCool15 | Lighter |

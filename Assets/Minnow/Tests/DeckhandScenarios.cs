@@ -505,9 +505,9 @@ namespace Minnow
             int slowRock=0,slowFree=0; // Ticks below a knot with only rock in the dredge, and after a boulder let go.
             for(int tow=0;tow<9 && b.W.Ship.Booked<7 && b.Tick<60000;tow++)
             {
-                var bed=ScallopGround.All[tow/3].Point;V at=bed-V.UnitZ*52;at.X=ScallopGround.All[tow/3].Boulder(tow%3).X; // Straight at a boulder.
+                var ground=ScallopGround.All[6+tow/3];var bed=ground.Point;V at=bed-V.UnitZ*52;at.X=ground.Boulder(tow%3).X; // Straight at a boulder, on North shell, whose beds lie side by side on this course.
                 b.Hull=HandBoat.Still(at);b.Until(()=>trawl.Dredging && plant.NetPhase==2,9000,"dredge in the water");
-                float v=0;int slack=0; // Her speed, metres a second, and ticks until the skipper gives power again after a boulder, two seconds after it let go.
+                float v=0;int slack=0;bool met=false; // met: a boulder has held it on this tow. The others: her speed, metres a second, and ticks until the skipper gives power again after a boulder, two seconds after it let go.
                 void Sail(float push)
                 {
                     b.W.Throttle=push;
@@ -516,8 +516,8 @@ namespace Minnow
                 }
                 while(at.Z<bed.Z+55)
                 {
-                    slack=trawl.Fast?100:slack-1;
-                    float pace=trawl.Keep==0?.45f:1.2f;    // Below a knot until the first scallop, with only rock in the dredge.
+                    slack=trawl.Fast?100:slack-1;met|=trawl.Fast;
+                    float pace=trawl.Keep==0 || !met?.45f:1.2f; // Below a knot until the boulder, at first with only rock in the dredge.
                     Sail(slack>0?0:v<pace?.4f:0);
                     slowRock+=trawl.Keep==0 && trawl.Bag>0 && v<.5f?1:0;slowFree+=slack>0 && !trawl.Fast && v<.5f?1:0;
                     Check(plant.NetPhase==2,$"it hauls in the middle of a tow, with {trawl.Keep} scallops at {v:F1} m/s");

@@ -14,24 +14,24 @@ Host and guests must use the same build.
 
 | Mode | Network version |
 | --- | --- |
-| Normal company and rod practice | 642 |
-| Net rig practice (winch only, no fish) | 644 |
-| Longline practice | 645 |
-| Commercial test build | 643 |
-| Net fishing practice | 647 |
+| Normal company and rod practice | 654 |
+| Net rig practice (winch only, no fish) | 656 |
+| Longline practice | 657 |
+| Commercial test build | 655 |
+| Net fishing practice | 659 |
 
 ## One set, step by step
 
 1. Host presses **Practice / Host net fishing**. Guests enter the address and press **Join net fishing**.
 2. Steer to a school. The top right names the nearest herring ground, with its distance and bearing. Mackerel can be ringed too. Schools keep swimming, so put the ring a little ahead of them. Once 33 m of net is out, a school within 20 m of the middle of the ring gathers toward that middle, so the turn does not have to be exact. In most regions the place it keeps to moves along with it for the rest of the day, but never by more than 50 m. In Gull Inlet it swims home afterwards.
 3. A deckhand looks at the winch lever at the left rear corner and presses **E** to take the winch. Hold **LMB** to pay out.
-4. The skipper turns left round the school at 4 to 5 knots. With about 60 m of net out, steer back to the marker and slow to a crawl beside it. A label shows how far it is, and a line at the top right counts the fish in the ring. If the skipper leaves the wheel, the engine order and rudder go to zero. A player alone draws a path at the chart table instead (**N** opens the chart, then **P**), and the [autopilot](Navigator-Guide.md#sailing-alone-draw-a-path) rings the school and comes back to the marker.
+4. The skipper turns left round the school at 4 to 5 knots. With about 60 m of net out, steer back to the marker and slow to a crawl beside it. A label shows how far it is, and a line at the top right counts the fish in the ring. If the skipper leaves the wheel, the engine order and rudder go to zero. A player alone draws a path at the chart table instead (**E** opens the chart, then **P**), and the [autopilot](Navigator-Guide.md#sailing-alone-draw-a-path) rings the school and comes back to the marker.
 5. When the prompt says so, press **E** to hook the marker. The marker must be within 14 m of the left rear corner for half a second, passing slower than 6 knots, with at least 33 m of net out. It may lie as far over as the middle of the stern.
 6. Let go of the mouse, then hold **Shift + LMB** to shut the bottom, about 8 seconds. There is no rush: no fish starts to dive for the first ten seconds after the marker is hooked. After that they go one by one until the bottom is shut. More than 36% engine makes them dive sooner.
 7. Keep holding **Shift + LMB** to haul. The winch stops by itself with the last 9 m and the fish alongside.
 8. Press **E** to leave the winch, then go to the well beside the davit. **E** dips the scoop. When it hangs over the well, wait until it is steady and press **E** to tip it. Tip while it swings and one or two fish land on deck. **E** picks them up.
-9. **R** takes up to four fish of one kind from the well. Carry them to the ice chest and press **E** to put them in the tub. If the chest is closed, **E** opens it first.
-10. Pack each box by hand, as with the rods: **R** adds ice, **R** seals it, **R** picks it up, and **R** latches it on the pad that the marker shows. One box holds four fish of one kind, so a box that is full or holds the other kind has to go first. The last box of a set may have fewer than four.
+9. **E** takes up to four fish of one kind from the well, or **R** while **E** still works the scoop. Carry them to the ice chest and press **E** to put them in the tub. If the chest is closed, **E** opens it first.
+10. Pack each box by hand, as with the rods: **E** adds ice, **E** seals it, **E** picks it up, and **E** latches it on the pad that the marker shows. One box holds four fish of one kind, so a box that is full or holds the other kind has to go first. The last box of a set may have fewer than four.
 11. When the pocket is empty, go back to the lever and haul in the rest.
 
 | Key | Action |
@@ -41,7 +41,7 @@ Host and guests must use the same build.
 | RMB, X | Brake, or emergency stop |
 | Shift + X after a stop | Cut the net away. A spare is ready in 30 seconds |
 | E, R, G at the well | Scoop or tip, take fish, let the last fish go when no box is left |
-| R at the ice chest, hands empty | Add ice, seal, pick up. At its pad: latch |
+| E at the ice chest, hands empty | Add ice, seal, pick up. At its pad: latch |
 | G with a box in hand | Put it back in the chest |
 | G with fish in hand | Put them down. At the chest with no box left, throw them back |
 | Delete | Practice host only: winch power off or on |

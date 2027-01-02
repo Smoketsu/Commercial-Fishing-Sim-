@@ -138,12 +138,13 @@ namespace Minnow.Heron
                     var own=Trawl.Context(this,i,alternate);
                     if(own!=Job.None||Trawl.Holds(i))return own;
                 }
+                if(alternate)return Job.None;    // R has jobs of its own only at the net, the poles and the racks. Everything else is on E.
                 if(h.Box)return Near(1.1f,8.67f,1.21f)?Job.Load:Near(-1.77f,8.17f,1.21f)?Job.Return:Job.None;
                 if(!Fitted&&Near(-.835f,14.81f,1.15f))return Job.Helm;
                 if(!Fitted&&Near(.931f,14.81f,1.06f))return Job.Chart;
                 if(Near(-1.442f,13.37f,.77f))return Job.Escape;
                 if(Near(1.58f,3.45f,1.09f))return Job.Ladder;
-                if(Near(-.48f,1.45f,1.47f))return alternate&&Poles!=null?Job.None:Job.Net; // R changes the net, and in Noio Bay there is no other.
+                if(Near(-.48f,1.45f,1.47f))return Job.Net;
                 if(Near(1.13f,8.67f,1.17f))return Locked?Job.Unlock:Job.Lock;
                 if(Near(-1.77f,5.17f,1.15f))return Trawl!=null&&(Trawl.Table.Busy||Trawl.Shuck.Busy)?Job.None:Job.Sort; // Shrimp and scallops are worked with the mouse, see ShrimpTable and ShuckTable.
                 if(Near(-1.77f,6.67f,1.15f))return Job.Cut;
@@ -153,9 +154,10 @@ namespace Minnow.Heron
             int bay=Bay(p);
             if(!h.Box&&Nearest(p)>=0&&!alternate)return Job.Pickup;
             if(bay>=0)return alternate?(Shut[bay]?Job.Gate:Job.Release):h.Box?Job.Stow:Shut[bay]?Job.Gate:Count[bay]>Strapped[bay]?Job.Remove:Job.Release;
-            if(h.Box)return Job.None;
-            if(Near(1.57f,3.45f,1.18f))return Job.Ladder;
+            if(h.Box||alternate&&Nearest(p)<0)return Job.None;
+            if(Near(1.57f,3.45f,1.18f))return Job.Ladder; // On R only while a loose crate beside it has E, or nobody could get out past one.
             if(Near(-1.48f,13.4f,1.05f))return Job.Escape;
+            if(alternate)return Job.None;
             if(Near(1.79f,5.62f,1.24f))return Job.Power;
             if(Near(.98f,8.67f,1.14f)){
                 if(Damage)return Job.Repair;
@@ -189,7 +191,7 @@ namespace Minnow.Heron
                     if(!Passable(h,dest))return false;
                     h.Pos=dest;h.Climb=.95f;break;
                 case Job.Net:
-                    if(!Power||Abs(Knots)>3||NetTime>0||Raw+Sorted+Cut+Boxes>92)return false;
+                    if(!Power||Abs(Knots)>3||NetTime>0||!Fitted&&Raw+Sorted+Cut+Boxes>92)return false;
                     if(NetPhase==0) {NetPhase=1;NetTime=4;}
                     else if(NetPhase==2){NetPhase=3;NetTime=6;}
                     else return false;

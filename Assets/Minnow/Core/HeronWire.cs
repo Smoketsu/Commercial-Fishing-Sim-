@@ -81,7 +81,7 @@ namespace Minnow.Heron
             if(w.Scenario==Run.Spill&&!w.Shut[2]&&h.Lower&&job==Job.None&&!h.Box&&w.Tick<502)
                 return "Rack P3 is open. Latch it";
             switch(job){
-                case Job.Helm:return w.Pilot==i?Watch.Steering:w.Pilot>=0?"Wheel in use":"E  Take the wheel";
+                case Job.Helm:return w.Pilot==i?"WASD  Engine and steering     E  Leave":w.Pilot>=0?"Wheel in use":"E  Take the wheel";
                 case Job.Net:return w.NetTime>0?(Math.Abs(w.Knots)>3.5f?"Slow down to resume":"Winch  "+w.NetTime.ToString("0.0")+" s"):
                     !w.Power?"Restore power":Math.Abs(w.Knots)>3?"Slow below 3 kn":w.Made>92?"Hold limit reached":w.NetPhase==0?"E  Shoot net":"E  Haul net";
                 case Job.Sort:return "E  Sort catch  /  "+w.Raw+" waiting";
@@ -95,7 +95,7 @@ namespace Minnow.Heron
                 case Job.Brake:return "E  Set brake";
                 case Job.Reset:return "E  Reset brake and drive";
                 case Job.Take:return w.Drop>0?"Indexing...":"E  Take from chute";
-                case Job.Pickup:return "E  Pick up loose crate    Hold Q  Push it aside";
+                case Job.Pickup:return "E  Pick up loose crate    "+(w.Context(i,true) is Job.Ladder or Job.Escape?"R  Go up":"Hold Q  Push it aside");
                 case Job.Repair:return w.Locked?"E  Repair handwheel":"Lock feed on deck before repair";
                 case Job.Power:return w.Power?"E  Isolate auxiliary power":"E  Restore power";
                 case Job.Chart:return w.Made==0?"E  Plot fishing course 012°":"E  Plot return course 192°";

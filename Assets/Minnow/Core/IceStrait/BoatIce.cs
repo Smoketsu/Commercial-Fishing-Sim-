@@ -45,7 +45,7 @@ namespace Minnow.Icing
                 P("HS1", 2.3, 3.2, 3.5, 9, .8, .6, .9, .2, -1, 2.2), P("HS2", -2.3, 3.2, 3.5, 9, -.8, .6, .9, .2, -1, 1.85),
                 P("DR1", -2.2, -7.7, 2.1, 8, -.8, 0, .7, .3, 1, 1.4),
             },
-            Bite = 20000, Stern = -8.6, Bow = 3.2, Sill = .3, Half = f => 3.3, Eject = Clear
+            Bite = 20000, Stern = -8.6, Bow = 1.5, Sill = .3, Half = f => 3.3, Eject = Clear // Bow: as far forward as anyone can stand, short of the wheelhouse steps.
         };
         // The Northbound's working deck, between the front of her house and her forecastle. Ice lies on her pot stack too.
         // shortcut: her stern, house and foredeck stay clear, add patches there once loose ice can lie on a second deck
@@ -69,24 +69,36 @@ namespace Minnow.Icing
         // Sideways pull of the ice, kg times metres off the middle, that puts the low rail under. Tuned in Docs/Ice-Strait.md.
         public static double Awash => Deck.Pick(900, 11000, 13000);
 
+        const double gap = .2; // m kept between a piece and a fitting so a pusher can get at it
+        // The edges round fitting b that keep that gap, in metres: port, starboard, aft and forward. False when b never stops ice.
+        static bool Edges(Block b, out double s0, out double s1, out double f0, out double f1)
+        {
+            s0 = b.Centre.X - b.Size.X / 2 - gap; s1 = b.Centre.X + b.Size.X / 2 + gap; f0 = b.Centre.Z - b.Size.Z / 2 - gap; f1 = b.Centre.Z + b.Size.Z / 2 + gap;
+            if (b.Centre.Y - b.Size.Y / 2 > .4 || b.Centre.Y + b.Size.Y / 2 < .1) return false; // overhead, or level with the deck
+            // Sill, Stern and Bow already hold ice short of the rails, the transom and the bow.
+            var plan = Plan; double edge = plan.Half((f0 + f1) / 2) - plan.Sill; // m from the middle where the sill holds ice
+            return s0 + gap <= edge && s1 - gap >= -edge && f1 - gap >= plan.Stern && f0 + gap <= plan.Bow;
+        }
         // Slides a loose piece out of the nearest face of any solid fitting it has drifted into.
         static void Clear(ref double s, ref double f)
         {
-            const double gap = .2; // m kept between the piece and the face so a pusher can get at it
-            var plan = Plan;
-            foreach (var b in Deck.Blocks)
+            var plan = Plan; var blocks = Deck.Blocks;
+            for (int i = 0; i < blocks.Length; i++)
             {
-                double s0 = b.Centre.X - b.Size.X / 2, s1 = b.Centre.X + b.Size.X / 2, f0 = b.Centre.Z - b.Size.Z / 2, f1 = b.Centre.Z + b.Size.Z / 2; // faces, m
-                if (b.Centre.Y - b.Size.Y / 2 > .4 || b.Centre.Y + b.Size.Y / 2 < .1) continue; // overhead, or level with the deck
-                // Sill, Stern and Bow already hold ice short of the rails, the transom and the bow.
-                if (s0 > plan.Half(f) - plan.Sill || s1 < plan.Sill - plan.Half(f) || f1 < plan.Stern || f0 > plan.Bow) continue;
-                if (s <= s0 - gap || s >= s1 + gap || f <= f0 - gap || f >= f1 + gap) continue;
-                double a = s - s0 + gap, c = s1 + gap - s, d = f - f0 + gap, e = f1 + gap - f; // depth past each face, m
-                // Fittings against a rail leave only their inboard side free.
-                if (s0 < .6 - plan.Half(f)) a = 99;
-                if (s1 > plan.Half(f) - .6) c = 99;
-                double least = Math.Min(Math.Min(a, c), Math.Min(d, e));
-                if (least == a) s = s0 - gap; else if (least == c) s = s1 + gap; else if (least == d) f = f0 - gap; else f = f1 + gap;
+                if (!Edges(blocks[i], out double s0, out double s1, out double f0, out double f1) || s <= s0 || s >= s1 || f <= f0 || f >= f1) continue;
+                double half = plan.Half(f), least = 99, toS = s, toF = f; // m: deck half width, the shortest way out so far, and where it leads
+                void Way(double depth, double ns, double nf, bool open)
+                {
+                    if (!open || depth >= least) return;
+                    // Nobody fits between two fittings that stand together, so ice never goes there.
+                    for (int k = 0; k < blocks.Length; k++)
+                        if (k != i && Edges(blocks[k], out double a0, out double a1, out double b0, out double b1) && ns > a0 && ns < a1 && nf > b0 && nf < b1) return;
+                    least = depth; toS = ns; toF = nf;
+                }
+                // Fittings against a rail, the stern or the bow leave only their other sides free.
+                Way(s - s0, s0, f, s0 + gap >= .6 - half); Way(s1 - s, s1, f, s1 - gap <= half - .6);
+                Way(f - f0, s, f0, f0 >= plan.Stern); Way(f1 - f, s, f1, f1 <= plan.Bow);
+                s = toS; f = toF;
             }
         }
 

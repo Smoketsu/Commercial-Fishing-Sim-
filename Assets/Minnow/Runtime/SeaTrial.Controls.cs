@@ -225,7 +225,7 @@ namespace Minnow
                 if(AtLamps)cmd.X=cmd.Z=0; // These keys work the lamps.
                 if (latest.Pilot==Me ? k.spaceKey.isPressed:k.leftShiftKey.isPressed) cmd.Keys|=Buttons.Sprint; // At the wheel: the hard stop.
                 if (k.leftCtrlKey.isPressed) cmd.Keys|=Buttons.Duck;
-                if (k.tKey.isPressed || handwheel) cmd.Keys|=Buttons.Work;
+                if (latest.Pilot==Me ? k.hKey.isPressed && board?.Tied!=true:k.tKey.isPressed || handwheel) cmd.Keys|=Buttons.Work; // At the wheel: the horn. Tied up, H sells the catch.
                 if (k.qKey.isPressed) cmd.Keys|=Buttons.Brace;
                 if (Mouse.current!=null && Mouse.current.rightButton.isPressed) cmd.Keys|=Buttons.Ease;
                 if (jump) cmd.Keys|=Buttons.Jump;

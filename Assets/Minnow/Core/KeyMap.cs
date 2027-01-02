@@ -16,10 +16,10 @@ namespace Minnow
         public static readonly (string Name,string Job)[] Rows={
             ("W","Walk forward, more throttle"),("S","Walk back, less throttle"),("A","Walk left, steer to port"),("D","Walk right, steer to starboard"),
             ("LeftShift","Run"),("LeftCtrl","Crouch"),("Space","Jump, break free"),("Q","Brace, hold on"),
-            ("E","Use, take, climb, grab"),("R","Rod, fish and ice boxes"),("G","Put down, rack the rod"),("F","Take the cargo tote"),
+            ("E","Use, take, climb, grab"),("R","Second job, when E is taken"),("G","Put down, rack the rod"),("F","Take the cargo tote"),
             ("X","Cut the line, emergency stop"),("Z","Longline: cut a hook"),("B","Change bait, clear the intake"),("T","Take a patch, seal a leak"),
             ("P","Bilge pump, hold the course"),("O","Call a tow"),("N","Chart table and gauges"),("I","Break menu, chart: meet the fish"),
-            ("M","Tie up, cast off"),("H","Sell the catch"),("V","Crew radio, orders for the deckhand"),("L","Rock paper scissors"),("C","Outside camera"),("Tab","Trip summary"),
+            ("M","Tie up, cast off"),("H","Horn at the wheel, sell the catch"),("V","Crew radio, orders for the deckhand"),("L","Rock paper scissors"),("C","Outside camera"),("Tab","Trip summary"),
             ("U","Power board: use"),("Y","Power board: select"),("J","Power board: release"),("K","Power board: stop"),
         };
         // Keys that open menus or work only in practice. Nothing may trade places with them.

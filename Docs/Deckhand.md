@@ -20,7 +20,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | [Gillnet](Gillnets.md) | Throw the marker and set the net. Later press V and bring a marker to the hauler | Hooks it, hauls, pulls the fish free and ices them. Fishes with a rod until then and afterwards |
 | Squid | Anchor on the ground. Take the lamps, which pays best | Jigs and ices. Works the lamps too when you do not |
 | Tuna | Stop on the ground. Once one is on, follow it, and tow it at 1 to 6 knots while it bleeds | Baits, chums, and does every job of the fight that you leave open |
-| Blue Heron, ring net | Hold her with the school in the ring | Shoots and hauls the net, cuts, packs, and latches the boxes in the racks |
+| Blue Heron, ring net | Hold her with the school in the ring | Shoots the net, waits up to 30 seconds for the whole school, hauls it, throws the fish from the deck into the hatch, cuts, packs, and latches the boxes in the racks. It [mends](Net-Mending.md) no net, and waits with this one, the trawl and the shrimp net while you do |
 | Blue Heron, shrimp | Tow across the mud, then stop | Fits the shrimp net, shoots, hauls, clears the deck, sorts and stows |
 | Blue Heron, scallops | Tow slowly across the bed, then leave the engine in neutral for 5 seconds to have it hauled. When a boulder holds the dredge, neutral for a second or two frees it and the tow goes on | Fits the dredge, shoots, hauls, clears the deck, shucks and stows |
 | Blue Heron, poles | Stop beside the school and take a [pole](Poles.md) | Nets bait, throws it, runs the spray while you hold a pole, clears the deck and stows |
@@ -48,7 +48,7 @@ A Tin Minnow full of rod fish and the other gear, scripted as in the table furth
 | --- | --- | --- | --- |
 | Rods, 24 mackerel, mean of 12 days | 8.1 min | 6.3 min | 5.4 min |
 | Rods, pollock, mean of 12 days | 15 fish in 18 min | 21 fish in 16 min | 24 fish in 7.4 min |
-| Blue Heron, ring net, 11 boxes | 3.7 min | 2.5 min | 1.9 min |
+| Blue Heron, ring net, 11 boxes, before it took whole schools | 3.7 min | 2.5 min | 1.9 min |
 | Northbound, 80 crab | 9.6 min | 8.6 min | 8.2 min |
 | Squid in 18 min | $450 | $525 | $525 |
 | A leak on Tin Minnow | 37 s | 31 s | 27 s |
@@ -61,23 +61,23 @@ The ring net on Tin Minnow, the gillnet, tuna and scallops hardly differ, becaus
 
 ## What a day alone brings in
 
-Scripted: the boat is held beside the fish, and the player does nothing but steer, or hold the lamps for squid. "Most asked" is the most a contract in Gull Inlet asks for one day.
+Scripted: the boat is held beside the fish, and the player does nothing but steer, or hold the lamps for squid. "Most asked" is the most a contract in Gull Inlet asks for one day, [in its own fish](Contracts.md#how-an-offer-is-made).
 
 | Gear | Landed | In | Most asked |
 | --- | --- | --- | --- |
-| Rods | $600, 24 fish | 6.3 min | $525 |
+| Rods | $600, 24 fish | 6.3 min | $393 |
 | Ring net, one set | 12 herring, half of six boxes | 1.7 min | $787, two sets |
-| Longline, one line | 4 cod | 5.4 min | See below |
-| Gillnet, one net of 12 cod | $480 | 5.5 min to haul and ice | $560 |
+| Longline, one line | 4 cod | 5.4 min | $280, two lines |
+| Gillnet, one net of 12 cod | $480 | 5.5 min to haul and ice | $350 |
 | Squid | $525 | 18 min | $525 |
 | Tuna, boat lying still | 1 tuna, $480 | 5.5 min | $525, so land two |
 | Tuna, boat following it | 1 tuna, $600 | 4.5 min | $525 |
-| Blue Heron, ring net | 11 of 12 boxes | 2.5 min | $1,050 for mackerel, which is 11 boxes |
+| Blue Heron, ring net | 12 boxes of the first 16 | 3.3 min | $1,050 for mackerel, which is 11 boxes |
 | Blue Heron, shrimp | 9 boxes, $1,350 | 6 min | $1,050 |
-| Blue Heron, scallops | 8 boxes, $1,200 | 9.3 min | $1,050 |
+| Blue Heron, scallops | 9 boxes, $1,350 | 11.6 min | $1,050 |
 | Northbound | 80 crab, $1,000 | 8.4 min | $875 |
 
-The longline earns less than its quota with two players as well. The rods make up for it on the same day.
+The longline leaves boxes empty. Rod fish fill them on the same day. They bring money but don't count for a cod or halibut job.
 
 `SoloContract` plays all of contract one: the game's own autopilot sails a boat with real hull forces out and home for three days, and the game is closed at sea once. It sold $1,650 against a quota of $840.
 
@@ -142,6 +142,7 @@ The longline earns less than its quota with two players as well. The rods make u
 | `inWater` | ticks | Time the net has been in the water |
 | `jammed` | false | It locked the chute to free a jam or mend the handwheel, so it unlocks it again |
 | `broken` | true or false | The chute is jammed, or a crate broke the handwheel below. The deckhand locks the feed on deck and frees or mends it below. The panel says "Freeing the chute" or "Mending the handwheel" |
+| `NetBench.Wanted` | true or false | Somebody is [mending the net](Net-Mending.md), or did in the last 5 seconds. The deckhand leaves the net on the drum and the panel says "Waiting for the net to be mended" |
 | `holds` | true or false | It leaves the pot on the launcher, because somebody lies in it or has a jar of [bait](Bait.md). Meanwhile it takes baskets below. A blocked return pipe and a well that is not latched come before any work on a pot |
 | `beat`, `holding` | ticks, false | Time spent on one stray on the sorting table, and whether it is in the hand |
 | `apart` | 15 m | Distance between two pots |
@@ -152,7 +153,7 @@ The longline earns less than its quota with two players as well. The rods make u
 
 `Core/Payday.cs`: `Refusal` is what a guest reads when the host turns them away, `Full` is that text for a full crew, and `NoAnswer` is what they read when no reason arrived. `Crewed` is one player or more, `Alone` is exactly one outside a test company, and `Hired` is a day at sea that one player began. `Receipt.Hand` is who was hired for that day and `Receipt.HandPay` their share in dollars, rounded down. In `Depart`, `hand` is who to hire, and None means the plain deckhand. `Company.LastHire` is whoever was hired last in any contract, or None. Only the host has all the books for it.
 
-`Core/PortCodec.Commercial.cs`: `CFYC`, `CFY9` and `CFYX` mark saves and reports that say who was hired and [how large each fish was](Fish-Size.md): a company without commercial books, one with them, and a test company. All older saves still open.
+`Core/PortCodec.Commercial.cs`: `CFYC`, `CFY9` and `CFYX`, and `CFYD` and `CFYZ` [after them](Contracts.md#names-and-values), mark saves and reports that say who was hired and [how large each fish was](Fish-Size.md): a company without commercial books, one with them, and a test company. All older saves still open.
 
 `Core/NorthboundHull.cs`: `mount`, 0.52 m, is the tallest ledge that feet follow below the engine stair, and `Reach` says where it holds. Someone who stepped off the engine stair while running used to be shut in the port passage for good.
 

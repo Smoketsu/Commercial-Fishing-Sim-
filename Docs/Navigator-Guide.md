@@ -4,7 +4,7 @@ The chart table shows a chart of the area on the left and the sonar on the right
 
 ## Open and close it
 
-Stand at the chart table and press **N**. Press **N** or **Esc**, or click **Close**, to leave. One person can use it at a time. It needs moving fish, so it works in a company, in **Moving grounds seed** practice and in the practice trips with real schools.
+Stand at the chart table and press **E**. Press **E**, **N** or **Esc**, or click **Close**, to leave. One person can use it at a time. It needs moving fish, so it works in a company, in **Moving grounds seed** practice and in the practice trips with real schools.
 
 At the pier, open the chart from the company desk to look around and compare fishing grounds. Esc goes back.
 

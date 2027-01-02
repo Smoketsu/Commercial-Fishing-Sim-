@@ -18,8 +18,8 @@ A wall of thin mesh that stands on the bottom and fishes by itself. The crew set
 | Come back beside either marker, slower than 3 knots, and hook it | At the hauler | E |
 | Haul. The net pulls the boat along itself, so nobody has to steer in calm water | At the hauler | Hold the left mouse button |
 | Pull the fish out of the mesh. Each takes two to four pulls | At the fish pen | E |
-| Take up to four from the pen, open the ice chest and put them in the tub | Pen, then chest | R, then E |
-| Pack each box as with the rods: add ice, seal it, pick it up, latch it. One kind of fish in a box | Ice chest, then the marked pad | R, four times |
+| Take up to four from the pen, open the ice chest and put them in the tub | Pen, then chest | E, or R where the pen still has E |
+| Pack each box as with the rods: add ice, seal it, pick it up, latch it. One kind of fish in a box | Ice chest, then the marked pad | E, four times |
 | Let the marker go again, before any net is in | At the hauler | X |
 | Throw fish back that no box has room for | Open ice chest | X |
 
@@ -44,7 +44,7 @@ A wall of thin mesh that stands on the bottom and fishes by itself. The crew set
 
 ## Prices, unchanged
 
-No price was tuned. The gillnet costs **$300, the price of the longline kit**. A cod sells for $40 and a pollock for $25, as before. What a contract asks for a day is also borrowed: $640 for cod from the longline and $600 for pollock from the rods. Pollock can also come from the rods, so a pollock contract does not need the net.
+No price was tuned. The gillnet costs **$300, the price of the longline kit**. A cod sells for $40 and a pollock for $25, as before. What a contract takes as a good day is $400 for cod and $450 for pollock, from the table below, because only the contract's own fish [counts toward its quota](Contracts.md#how-an-offer-is-made). Pollock can also come from the rods, so a pollock contract does not need the net.
 
 ## What is true and what is chosen
 
@@ -72,12 +72,12 @@ A whole day with nothing but the net, one set of four minutes after another, one
 
 | Ground | Dollars a day | Most a contract asks |
 | --- | --- | --- |
-| Gull Inlet cod | $520 to $880 | $560 |
-| Needle Sound cod | $480 to $680 | $504 |
-| Ice Strait cod | $160 to $480 | $448 |
-| The Sounding cod | $240 to $680 | $476 |
-| Gull Inlet pollock | $75 to $350 | $525 |
-| Ice Strait pollock | $75 to $600 | $420 |
+| Gull Inlet cod | $520 to $880 | $350 |
+| Needle Sound cod | $480 to $680 | $315 |
+| Ice Strait cod | $160 to $480 | $280 |
+| The Sounding cod | $240 to $680 | $297 |
+| Gull Inlet pollock | $75 to $350 | $393 |
+| Ice Strait pollock | $75 to $600 | $315 |
 
 The rods fill the time while the net lies. For pollock they are needed.
 
@@ -140,7 +140,7 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `NewFish` | 4 s | How long a fresh catch stays marked |
 | `OnCod`, `OnPollock` | 30, 60 m | Distance from the middle of a ground at which the tip says to set the net |
 | `gill`, `gillSeen`, `gillView` | | The host's rules, the last message, and the picture |
-| `gillPractice`, `GillPracticeProtocol` = 653 | | The practice and its network version |
+| `gillPractice`, `GillPracticeProtocol` = 665 | | The practice and its network version |
 | `gillChanged`, `sentGill` | | Something has to be sent at once, and the last stage sent |
 | `fresh`, `freshUntil` | | The number after the +, and until when it shows |
 | `heard...` | | What this screen has already made a sound for |
@@ -151,7 +151,7 @@ The rods fill the time while the net lies. For pollock they are needed.
 
 `Core/WellPile.cs`: `new WellPile(true)` is the pen. `Wide` 0.33 and `Long` 0.53 m are its inside half sizes, and `Half(kind)` is half the thickness of each fish.
 
-Elsewhere: `Installation.Gillnet` and `RailKit.Gill` are new at the end of their lists. `Commercial.Kits` lists the owned kits for the left rail in the order they were bought, and the desk offers all of them. `Protocol` is 642, commercial 643 and test companies 646, because offers and shop changed.
+Elsewhere: `Installation.Gillnet` and `RailKit.Gill` are new at the end of their lists. `Commercial.Kits` lists the owned kits for the left rail in the order they were bought, and the desk offers all of them. `Protocol` is 654, commercial 655 and test companies 658, because offers and shop changed.
 
 ## Known limits
 

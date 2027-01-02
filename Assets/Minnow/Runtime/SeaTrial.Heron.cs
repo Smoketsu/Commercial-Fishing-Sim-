@@ -35,6 +35,7 @@ namespace Minnow
         int heardShells;                  // Work left on the shucking table in the last frame: 3 for a shut shell, 2 for a cut one, 1 for an open one.
         int heardStrays;                  // Crabs and fish on the sorting table in the last frame.
         int heardThrows,heardLanded,heardShaken,heardBites; // Scoops of bait thrown, fish swung aboard, fish that got off and hooks with a fish on, for all poles together.
+        int heardMesh,heardStitches,heardClosed,heardDrags; // Which net lay over the tub in the last frame, its knots and tears that were done, and how often the net had taken somebody along.
         bool heardNip;                    // This player's hand was pinched in the last frame.
         AudioSource netWinch;             // Winch loop of the big boats.
         readonly HeronWatch idlePlant=new HeronWatch{Fitted=true,Trawl=new HeronTrawl()}; // An empty working deck to draw until a trip starts.
@@ -55,8 +56,10 @@ namespace Minnow
         // The working deck now, or null aboard another boat and before the first packet of this trial.
         HeronWatch Plant=>Deck.Boat==Boat.BlueHeron && shipSeen.Epoch==latest.Epoch ? shipSeen.Plant:null;
 
-        // This player works at the table with shrimp or shells on it, or at the Northbound's bait bench. The usual place of the keys would hide what lies nearest to them.
-        bool AtTable=>Crab!=null?Crab.Bench.Busy && LineSeat()>0 && BaitBench.At(CrabFeet(latest.Get(Me))):Plant is HeronWatch w && LineSeat()>0 && (w.Trawl.Shuck.Busy || w.Trawl.Table.Busy) && ShrimpTable.At(w.Crew[LineSeat()-1]);
+        // This player stands at the tub with a torn net over it, and the mouse mends it.
+        bool Mending=>Plant is HeronWatch w && LineSeat()>0 && w.Trawl.Mend.Busy && NetBench.At(w,LineSeat()-1);
+        // This player works at the table with shrimp or shells on it, at a torn net, or at the Northbound's bait bench. The usual place of the keys would hide what lies nearest to them.
+        bool AtTable=>Crab!=null?Crab.Bench.Busy && LineSeat()>0 && BaitBench.At(CrabFeet(latest.Get(Me))):Mending || Plant is HeronWatch w && LineSeat()>0 && (w.Trawl.Shuck.Busy || w.Trawl.Table.Busy) && ShrimpTable.At(w.Crew[LineSeat()-1]);
 
         // The host works out a hand on a sorting table from an average eye height and in deck directions. These are the degrees
         // to add to the camera's yaw and pitch for a short or tall player and for a boat that leans more than the camera, so the hand is where the crosshair is.
@@ -70,7 +73,7 @@ namespace Minnow
             if(Plant==null && Crab==null && !throws || display.Tick==0)return default; // Neither a sorting table nor a harpoon, or nothing shown yet.
             var hull=display.Hull;
             var aim=SortTable.Turn(yaw,pitch,(Quaternion.Inverse(hull.Rotation.U())*Tilt(latest.Get(Me),hull)).N());
-            return (Mathf.DeltaAngle(yaw,aim.Yaw),Mathf.Clamp(SortTable.Level(aim.Pitch,Deck.Eye(view.heightTrial),throws?tuna.At.Y:Crab!=null?BaitBench.At(CrabFeet(latest.Get(Me)))?BaitBench.Top:CrabTable.Top:ShrimpTable.Top),-89.9f,89.9f)-pitch); // The host refuses more than 90.
+            return (Mathf.DeltaAngle(yaw,aim.Yaw),Mathf.Clamp(SortTable.Level(aim.Pitch,Deck.Eye(view.heightTrial),throws?tuna.At.Y:Crab!=null?BaitBench.At(CrabFeet(latest.Get(Me)))?BaitBench.Top:CrabTable.Top:NetBench.Beside(latest.Get(Me).Pos+V.UnitZ*HeronHull.Mid)?NetBench.Hands:ShrimpTable.Top),-89.9f,89.9f)-pitch); // The host refuses more than 90.
         }
         public void HostHeronTrial()
         {
@@ -133,7 +136,7 @@ namespace Minnow
             if(!change && tick%4!=1)return;
             byte[] data=ShipPacket.Write(sim.Ship,epoch);
             // Presses, fish and crates go reliably at once. Between those a lost packet does no harm.
-            if(change){shipSent=sim.Ship.Plant.Revision;local.ShipChangeRpc(data);}
+            if(change || data.Length>ShipPacket.Datagram){shipSent=sim.Ship.Plant.Revision;local.ShipChangeRpc(data);}
             else local.ShipMotionRpc(data);
         }
         public void ReadShip(byte[] data)
@@ -186,13 +189,15 @@ namespace Minnow
             handwheel=job==Chore.Wind && k.eKey.isPressed;
             if((alt || k.eKey.wasPressedThisFrame) && job!=Chore.None && job!=Chore.Wind)
                 local.ShipOrderRpc(latest.Epoch,++shipClick,(byte)job,alt);
-            return crate || job!=Chore.None && (alt || k.eKey.isPressed);
+            return crate || Mending && self.Patch==0 || job!=Chore.None && (alt || k.eKey.isPressed); // Mending, the mouse must not also start a throw or a shove.
         }
         string ShipHint(Sailor self,string fallback)
         {
             if(Deck.Boat==Boat.Northbound)return CrabHint(self,fallback);
             int seat=ShipSeat(self);
-            return seat<0 || self.Patch!=0 && ShipJob(self,seat,false)==Chore.None?fallback:ShipGuide.Hint(shipSeen,seat)??fallback;
+            if(seat<0 || self.Patch!=0 && ShipJob(self,seat,false)==Chore.None || ShipGuide.Hint(shipSeen,seat) is not string ship)return fallback; // ship: what the working deck offers here.
+            // The life ring's post stands in reach of the winch and of loose fish. Hauling the line in takes the mouse and those take keys, so both are shown.
+            return self.Hands<HandPose.Crate && fallback.StartsWith(Watch.Hauling)?Watch.Hauling+"     "+ship:ship;
         }
         void ShipHud(float w,float h)
         {
@@ -222,13 +227,27 @@ namespace Minnow
             if(ShipGuide.Pile(trawl) is string pile)Row(pile,false);
             if(Plant.Raw+Plant.Sorted+Plant.Cut>0)
                 Row($"{(trawl.Shuck.Busy?"Shuck":"Sort")} {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
-            Row($"Hold {shipSeen.Booked}/{HeronShip.MaxBoxes}    Chute {ShipGuide.Chute(Plant)}",Plant.Fault!=0 || Plant.Damage);
+            Row($"Hold {shipSeen.Booked}    Chute {ShipGuide.Chute(Plant)}",Plant.Fault!=0 || Plant.Damage);
             int open=shipSeen.Aboard-shipSeen.Booked; // Crates the buyer would not count.
             if(open>0 && board!=null && board.Tied)Row($"{open} not latched   Will not sell",true);
             if(!Plant.Power)Row(shipSeen.Tripped?"Breaker tripped   Engine room":"Deck power off   Engine room",true);
             int loose=0; // Crates sliding about on the hold floor.
             foreach(var b in Plant.Loose)if(b.On)loose++;
             if(loose>0)Row(loose+(loose==1?" loose crate below":" loose crates below"),true);
+            ScallopPins();
+        }
+        // Names over the flags of the nearest beds while the dredge can use them. The very nearest also points the way when it is out of view.
+        void ScallopPins()
+        {
+            var t=Plant.Trawl;
+            if(!t.Dredging || t.Landed || t.Stuffed || shipSeen.Full || Plant.NetPhase is 1 or 3)return;
+            var boat=display.Hull.Origin;
+            var near=ScallopGround.All.Where((g,k)=>(t.Beds>>k&1)!=0).OrderBy(g=>Inlet.Range(boat,g.Point)).Take(ScallopGround.Patches).ToArray(); // Beds worth a tow, nearest first.
+            for(int i=0;i<near.Length;i++)
+            {
+                var at=near[i].Point.U()+Vector3.up*5; // Above the flags.
+                if(i==0 || InView(at))PinWorld(at,$"Scallops · {Inlet.Range(boat,near[i].Point):F0} m",honey);
+            }
         }
         const float ShipWidth=316; // Same column as the line kit and voice tiles.
         float ColumnTop=>(IceNow!=null?170:96)+TutorialRoom; // Top of the first readout of the deck, net or longline. The two ice tiles and a tutorial's step come before it.
@@ -309,8 +328,29 @@ namespace Minnow
             if(!first && table.Busy && table.Count<heardStrays)Spot("Splash",new V(-4,-1.2f,5.1f-HeronHull.Mid),.35f);
             if(nip && !heardNip)Spot("Slap1",self.Pos+V.UnitY,.5f,Bus.Gear,shuck.Busy?"The knife slips into your glove":"A crab pinches you");
             heardStrays=table.Busy?table.Count:0;heardNip=nip;
-            HearPoles(w.Poles,first);
+            HearMending(w.Trawl,first);HearPoles(w.Poles,first);
             heardOpen=w.Trawl.Open;heardFalling=falling;
+        }
+        // The sounds of mending, and who goes over the side with the net. first: as below.
+        void HearMending(HeronTrawl t,bool first)
+        {
+            var net=t.Mend;
+            int mesh=net.Worn*4+(t.Dredging?3:t.Shrimping?2:t.On?1:0),stitches=0;  // As in the fields.
+            for(int n=0;n<NetBench.Tears;n++)stitches+=net.Laced(n);
+            var tub=new V(NetBench.Middle.X,NetBench.Top,NetBench.Middle.Y-HeronHull.Mid); // Deck metres.
+            if(!first && mesh==heardMesh)
+            {
+                if(net.Closed>heardClosed)Spot("Clunk",tub,.45f,Bus.Gear,net.Busy?"A tear is closed":"The net is whole");
+                else if(stitches>heardStitches)Spot("Latch",tub,.25f);
+                else if(stitches<heardStitches)Spot("Snap",tub,.35f,Bus.Gear,"The twine tangles");
+            }
+            if(!first && net.Drags!=heardDrags)
+            {
+                Spot("Whoosh",tub,.9f);
+                for(int i=0;i<6;i++)
+                    if((net.Taken>>i&1)!=0 && latest.At(i).Id is var gone && gone!=0)Caption(gone==Me?"You went over with the net!":NameOf(gone)+" went over with the net!",4);
+            }
+            heardMesh=mesh;heardStitches=stitches;heardClosed=net.Closed;heardDrags=net.Drags;
         }
         // The sounds of pole fishing. rig: null outside Noio Bay. first: just came aboard, so nothing is news.
         void HearPoles(PoleRig rig,bool first)

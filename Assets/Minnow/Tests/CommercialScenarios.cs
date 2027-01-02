@@ -14,7 +14,7 @@ namespace Minnow
         }
         static void HoldLimits()
         {
-            foreach(int capacity in new[]{6,12,20})
+            foreach(int capacity in new[]{6,20,CommercialHold.Racks})
             foreach(var kind in new[]{MarketFish.Herring,MarketFish.Mackerel,MarketFish.Pollock,MarketFish.Cod,MarketFish.Halibut})
             {
                 var h=new CommercialHold(3,capacity);
@@ -44,17 +44,18 @@ namespace Minnow
                 odd.Transfer(1,0,0,0,LoadBoxes(1,MarketFish.Cod,true)) && odd.Batches(0)[0].Cents==20000,"cod value");
         }
         // A day of rod fishing. boxes: stowed boxes of four. loose: fish left in the open tub.
-        static Fishery RodLoad(int boxes,int loose=0)
+        // Rod fish in the chest. sort: what they are, see RodFish.Sort: 0 mackerel, 1 pollock.
+        static Fishery RodLoad(int boxes,int loose=0,int sort=0)
         {
             var t=new Trip();t.w.IceOpen=true;
             for(int i=0;i<boxes;i++)
             {
                 Aim(t,1,new V(-.8f,0,-.35f),0);
-                SeedTray(t,4);t.PackBox(1);
+                SeedTray(t,4,sort);t.PackBox(1);
                 t.w.Crew[1].Board(Deck.Pad(i));
                 Check(t.Ask(1,FishAction.Stow,-1),"rod stow");
             }
-            if(loose>0){Aim(t,1,new V(-.8f,0,-.35f),0);SeedTray(t,loose);}
+            if(loose>0){Aim(t,1,new V(-.8f,0,-.35f),0);SeedTray(t,loose,sort);}
             return t.w.Fishing;
         }
         static void CommercialTrip()
@@ -104,7 +105,7 @@ namespace Minnow
                     job2=Array.FindIndex(Contracts.Desk(id,2,2,2000,x=>false,new[]{Buy(Installation.Net)}),c=>c.Days==3 && c.Target==1120 && Contracts.PlanFor(c,2,1400,Owns2).Ready(Owns2));
                     job3=Array.FindIndex(Contracts.Desk(id,3,2,4020,Owns2,new[]{Buy(Installation.Heron),Buy(Installation.Rack),Buy(Installation.Icer)}),c=>c.Days==3 && c.Target==1610 && Contracts.PlanFor(c,3,1420,Owns3).Ready(Owns3));
                 }
-                void Resume(){p=new Payday(PortCodec.Load(file),Save,77);Join();}
+                void Resume(){p=new Payday(PortCodec.Load(file),Save,77);Join();AnyFish(p);} // It sells whatever fits the step, so every sale has to count.
                 Resume();
                 int rev=p.Book.Revision,gen=p.Book.Generation;
                 var rival=new Payday(PortCodec.Load(file),Save,77);
@@ -160,7 +161,7 @@ namespace Minnow
                     Resume();
                 }
                 Check(p.Book.Cash==before-2600 && p.Book.Banked==2650 && p.Book.Trade.Orders.Count==4,"order chain");
-                Check(p.Depart(2,p.Book.Revision,job3) && p.Book.Target==1610,"Q3");
+                Check(p.Depart(2,p.Book.Revision,job3) && p.Book.Target==1610,"Q3");AnyFish(p);
                 f=default;
                 var mixed=LoadBoxes(11,MarketFish.Halibut).Concat(new[]{
                     new CargoItem(77,0,7,7,MarketFish.Cod,0,900,Custody.Tub)}).ToArray();

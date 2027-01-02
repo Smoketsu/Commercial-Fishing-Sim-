@@ -183,6 +183,7 @@ namespace Minnow
             }
         }
 
+        string GrabWords(Sailor target)=>$"Hold E  Grab {NameOf(target.Id)}"; // target: the crewmate in reach.
         string CrewPrompt(Sailor self,string fallback)
         {
             if (self.Mode==Mode.Held) return $"Held by {NameOf(self.Partner)}     Space  Break free";
@@ -198,7 +199,7 @@ namespace Minnow
             if (target.Id==0) return fallback;
             if (CrewRules.Rescue(target))
                 return target.Mode==Mode.Down ? $"Hold E  Help {NameOf(target.Id)} up" : $"E  Catch {NameOf(target.Id)} now";
-            string hint=$"Hold E  Grab {NameOf(target.Id)}";
+            string hint=GrabWords(target);
             if (Focus(self,true).Id==target.Id) hint+="    RMB  Shove";
             return fallback.Length>0 ? fallback+"     "+hint:hint; // The work here comes first. Two actions fit.
         }

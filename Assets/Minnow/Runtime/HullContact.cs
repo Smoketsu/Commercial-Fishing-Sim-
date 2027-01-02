@@ -18,6 +18,9 @@ namespace Minnow
         public float Overwash=>field.Overwash;
         public int ActiveDecals {get;private set;}
         readonly SailingWater field=new SailingWater();
+        readonly SeaSpray spindrift=new SeaSpray(); // Spray the wind tears off the crests, all around the camera.
+        public float Gale;              // How hard the wind blows spray off the sea here, 0 to 1. Whoever calls Show sets it. 0 in the practices.
+        public V GaleWay=V.UnitX;       // Way that spray flies, one metre long and level.
         public const int Lifts=15;      // Most water decals the boat's own waves use at once.
         readonly WaterDecal[] crests=new WaterDecal[Lifts];
         readonly List<Vector3> points=new List<Vector3>(6000);
@@ -99,7 +102,7 @@ namespace Minnow
             Boils.Clear();
             if(!showing)return;
             showing=false;
-            field.Clear();mesh.Clear();hitIndex=0;LastImpact=0;
+            field.Clear();spindrift.Clear();mesh.Clear();hitIndex=0;LastImpact=0;
             if(windshield)windshield.Show(field.Glass);
             Trim(0);
             wash.Stop();lap.Stop();hiss.Stop();impact.Stop();
@@ -149,12 +152,13 @@ namespace Minnow
             field.Lifetime=s.wakeSeconds;
             field.Beam=s.halfBeam;field.Transom=s.transom;field.Stem=s.stem;
             field.Lip=s.lipForward;field.LipHeight=s.lipHeight;
-            field.PropDepth=s.propDepth;field.SprayScale=spray?s.spray:0;
+            field.PropDepth=s.propDepth;field.SprayScale=spray?s.spray*(1+.8f*Gale):0; // The bow throws more where the wind is up.
             float angle=s.crossWind*Mathf.Deg2Rad;
             field.Wind=new V(Mathf.Cos(angle),0,Mathf.Sin(angle));
             field.Step(frame,this,clock,epoch,lever,ocean.Severity*.5f);
             if(windshield)windshield.Show(field.Glass);
             BuildSurface(frame,eyes,false);
+            if(spray)Spindrift(frame,eyes.transform);else spindrift.Clear();
             Boils.Clear(); // Whoever wants them fills them again for the next frame.
             FinishSurface(frame,duck);
         }
@@ -367,6 +371,36 @@ namespace Minnow
                 }
             }
         }
+        // Blows the spindrift on by one frame and adds it to the mesh. frame: the hull. eye: the camera.
+        void Spindrift(Frame frame,Transform eye)
+        {
+            var s=ocean.settings;
+            spindrift.Step(Time.deltaTime,eye.position.N(),GaleWay,Gale*s.spray,this);
+            bool indoors=Danger.InCabin(frame.Local(eye.position.N())-V.UnitY*1.6f); // The camera is in a cabin or the hold.
+            for(int i=0;i<spindrift.Count;i++)
+            {
+                var p=spindrift.Puffs[i];
+                float far=Vector3.Distance(p.At.U(),eye.position);      // Metres from the eye.
+                float show=p.Show*Mathf.InverseLerp(2,11,far);        // Thin close by, where a card would look like a gray blob.
+                if(show<.01f)continue;
+                V q=frame.Local(p.At);                                  // On the boat, deck metres.
+                float room=indoors?p.Size+.5f:0;                        // From indoors a whole card must stay outside, or its edge shows in the room.
+                bool over=Mathf.Abs(q.X)<s.halfBeam+room && q.Z>-s.transom-room && q.Z<s.stem+room && q.Y<Lookout.Top+room; // Over the boat, below the roof.
+                if(over && (indoors || q.Y<.3f || Danger.InCabin(q-V.UnitY)))continue;
+                var view=p.At.U()-eye.position;                         // From the eye to the puff.
+                var along=Vector3.ProjectOnPlane(p.Velocity.U(),view);  // The way it flies, as the eye sees it.
+                along=along.sqrMagnitude>.01f?along.normalized:eye.up;
+                var across=Vector3.Cross(along,view).normalized;
+                float stretch=1+.9f*Mathf.Clamp01(Vector3.ProjectOnPlane(p.Velocity.U(),view).magnitude/12); // Long when it crosses the view, round when it comes straight at it.
+                Card(p.At.U(),across*(p.Size*.5f),along*(p.Size*stretch),show*.34f,-3-p.Seed%64);
+                for(int k=0;k<SeaSpray.Drops;k++)
+                {
+                    var (at,size)=p.Drop(k);                            // Place of one drop, and half its thickness, metres.
+                    size=Mathf.Max(size,far*.0011f);                    // Never thinner than about a pixel, or it flickers.
+                    Billboard(at.U(),across*size,along*(size+.03f*p.Velocity.Length()*.5f),show*.8f);
+                }
+            }
+        }
         // A patch of churning white water. center: on the drawn sea. normal: way the sea faces there. forward: level, length and width are half its
         // sizes along and across it, metres. lift: height of its middle over the sea, metres. seed: 0 to 3.4, so that two patches differ.
         void Froth(Vector3 center,Vector3 normal,Vector3 forward,float length,float width,float lift,float strength,float seed)
@@ -412,14 +446,16 @@ namespace Minnow
                 hitIndex=1-hitIndex;
             }
         }
-        void Billboard(Vector3 p,Vector3 across,Vector3 along,float opacity)
+        void Billboard(Vector3 p,Vector3 across,Vector3 along,float opacity)=>Card(p,across,along,opacity,-1);
+        // look: what the shader paints on it. -1 a round drop, -3 and below a torn puff of spray, each number a different one.
+        void Card(Vector3 p,Vector3 across,Vector3 along,float opacity,float look)
         {
             int start=points.Count;
             for(int y=-1;y<=1;y+=2)
             for(int x=-1;x<=1;x+=2)
             {
                 points.Add(p+across*x+along*y);
-                uv.Add(new Vector4(x,y,opacity,-1));
+                uv.Add(new Vector4(x,y,opacity,look));
             }
             Quad(start,2);
         }

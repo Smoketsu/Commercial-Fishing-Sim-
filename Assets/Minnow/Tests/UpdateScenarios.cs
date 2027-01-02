@@ -171,6 +171,19 @@ namespace Minnow
                     Check(other.Now==Updater.Step.Failed && other.Problem.Contains("another window"),"two windows at once");
                     player.Dispose();
 
+                    // What an update left behind is read-only, as in a folder of OneDrive.
+                    foreach(string left in new[]{"Minnow_Data/level0","Minnow_Data",""})File.SetAttributes(Path.Combine(fresh,left),FileAttributes.ReadOnly);
+                    player=New();player.Look().Wait();player.Fetch().Wait();
+                    Check(player.Now==Updater.Step.Ready && SameBuild(two,fresh),"read-only leftovers: "+player.Problem);
+                    player.Dispose();
+                    // Windows does not let the empty folder itself go.
+                    string at=Directory.GetCurrentDirectory();
+                    Directory.SetCurrentDirectory(fresh);
+                    try{player=New();player.Look().Wait();player.Fetch().Wait();}
+                    finally{Directory.SetCurrentDirectory(at);}
+                    Check(player.Now==Updater.Step.Ready && SameBuild(two,fresh),"a folder that cannot be deleted: "+player.Problem);
+                    player.Dispose();
+
                     // A file of the player's own copy was damaged, and another is gone.
                     using(var file=File.OpenWrite(Path.Combine(game,"Minnow_Data/level0"))){file.Position=2500000;file.WriteByte(1);file.WriteByte(2);}
                     player=New();player.Look().Wait();

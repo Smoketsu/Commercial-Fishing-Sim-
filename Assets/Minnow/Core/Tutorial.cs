@@ -254,6 +254,7 @@ namespace Minnow
             Hand Me()=>P().Crew[Array.FindIndex(w.Crew,s=>s.Id!=0)];
             bool Below()=>Me().Lower;
             bool Racked()=>P().Count.Any(n=>n>0);
+            bool Down()=>P().Raw+P().Sorted+P().Cut+P().Boxes>0; // A box of them has gone down the hatch.
             bool Boxed()=>P().Boxes>0;                // A box is packed, wherever it is now.
             bool Sent()=>P().Waiting>0 || Boxed() && Below() || Racked(); // It went down the chute.
             return new Tutorial(TutorialKind.Ring,"Tin Minnow's net and line don't fit her",new[]{
@@ -261,6 +262,8 @@ namespace Minnow
                 new TutorialStep("Let the net settle",()=>P().NetPhase==2 || w.Ship.Aboard>0,fact:Salmon),
                 new TutorialStep("Haul the net",()=>P().NetPhase==3 || w.Ship.Aboard>0,drum),
                 new TutorialStep("Wait for the fish",()=>w.Ship.Aboard>0),
+                new TutorialStep("Take a deck pusher",()=>w.Ship.Trawl.Pushers.Any(p=>p.Seat>=0) || Down(),Post(HeronTrawl.Rack.X,HeronTrawl.Rack.Y)),
+                new TutorialStep("Push them down the hatch",Down,Post(0,(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2)),
                 new TutorialStep("Sort a box",()=>P().Sorted+P().Cut>0 || Boxed(),Post(-1.77f,5.17f)),
                 new TutorialStep("Gut it",()=>P().Cut>0 || Boxed(),Post(-1.77f,6.67f)),
                 new TutorialStep("Pack it in ice",Boxed,Post(-1.77f,8.17f),"Fish lose value after four minutes"),

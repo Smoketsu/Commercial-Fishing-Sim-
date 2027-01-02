@@ -40,7 +40,7 @@ namespace Minnow
             var hand=w.Crew[seat];
             hand.Pos=self.Pos+V.UnitZ*HeronHull.Mid;hand.Active=true;
             if(Range(self.Pos,at)>.15f)return walk.Step(seq,self,at);
-            if(want!=Chore.None && wait==0 && w.Context(seat,alt)==want){job=want;wait=25;if(want==Chore.Net && w.NetPhase==2)hauls++;}
+            if(want!=Chore.None && wait==0 && w.Context(seat,alt)==want){job=want;wait=want==Chore.Toss?76:25;if(want==Chore.Net && w.NetPhase==2)hauls++;}
             return still;
         }
         static float Range(V a,V b)=>DeckWalk.Range(a,b);
@@ -53,6 +53,11 @@ namespace Minnow
             if(!stower)
             {
                 if(crate){at=Spot(.6f,8.67f);return w.Waiting==0 && w.Drop<=0?Chore.Load:Chore.None;}
+                if(w.Trawl.Loose.Exists(f=>f.Fall==0)) // The net has dropped its fish. Each one goes into the hatch by hand.
+                {
+                    alt=true;at=self.Pos;
+                    return w.Trawl.Nearest(self.Pos+V.UnitZ*HeronHull.Mid)>=0 || TrawlCrew.Closest(w.Trawl,self,null,out at)?Chore.Toss:Chore.None;
+                }
                 if(w.Cut>0){at=Spot(-1.3f,8.17f);return Chore.Pack;}
                 if(w.Sorted>0){at=Spot(-1.3f,6.67f);return Chore.Cut;}
                 if(w.Raw>0){at=Spot(-1.3f,5.17f);return Chore.Sort;}
@@ -67,7 +72,7 @@ namespace Minnow
                 return seen.InRing>=catchFish?Chore.Net:Chore.None;
             }
             if(self.Pos.Y>-1){at=Spot(-1.2f,13.31f);return Chore.Escape;} // Down the ladder in the wheelhouse.
-            bool finished=w.Count[bay]>0 && w.Raw+w.Sorted+w.Cut+w.Waiting==0 && !crate && !Array.Exists(w.Crew,h=>h.Active && h.Box);
+            bool finished=w.Count[bay]>0 && w.Raw+w.Sorted+w.Cut+w.Waiting+w.Trawl.BoxCount()==0 && !crate && !Array.Exists(w.Crew,h=>h.Active && h.Box);
             Done=finished && w.Shut[bay] && w.Gate[bay]<=.01f;
             if(crate || finished)
             {

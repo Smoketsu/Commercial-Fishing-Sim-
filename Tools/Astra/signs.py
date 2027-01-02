@@ -134,10 +134,16 @@ def draw(name, signs, out):
                         d.rectangle((x + a / 2 - px * .028, i * step, x + a / 2 + px * .028, (i + 1) * step), fill=(0, 0, 0, 0))
                     x += a + px * .05
             shine = .3
-        elif kind == "mark":                                  # stripes and arrows on a deck: text = ["line"], ["dash"] or ["arrow"]
+        elif kind == "mark":                                  # stripes and arrows on a deck: text = ["line"], ["dash"], ["arrow"] or ["hazard"]
             if lines[0] == "arrow":                           # points down the card, its arms run up to the corners
                 arm = s["arm"] * PX * k                       # thickness of an arm along the card
                 d.polygon([(0, 0), (W / 2, H - arm), (W, 0), (W, arm), (W / 2, H), (0, arm)], fill=s["tone"] + (255,))
+            elif lines[0] == "hazard":                        # leaning stripes, as wide as the gaps between them
+                n = s["stripes"]                              # how many
+                step = (W + H) / n                            # from one stripe to the next; each leans H sideways, which is 45 degrees
+                for i in range(n):
+                    x = i * step - H + step / 4
+                    d.polygon([(x, 0), (x + step / 2, 0), (x + step / 2 + H, H), (x + H, H)], fill=s["tone"] + (255,))
             else:
                 d.rectangle((0, 0, W, H), fill=s["tone"] + (255,))
             shine = .3
@@ -282,6 +288,9 @@ def place(name, signs, out, models, rooms):
             for i in range(nx + 1):
                 x, y = (i / nx - .5) * s["w"], (.5 - j / ny) * s["h"]
                 p = eye + right * x + up * y
+                if s.get("loose"):                                          # its surface is in no finished model, so "at" is the exact place
+                    points.append(p)
+                    continue
                 hit = tree.ray_cast(p, way, 9)
                 assert hit[0], (s["text"], "meets nothing")
                 depth.append(hit[3])
@@ -290,12 +299,12 @@ def place(name, signs, out, models, rooms):
                     hit = (hit[0] + way * (min(near) - hit[3]), *hit[1:])
                 points.append(hit[0] + (hit[1] if hit[1].dot(way) < 0 else -hit[1]) * s.get("lift", .002))
         # Looks at nine more spots, so that a bolt or a frame under the card is noticed.
-        more = [tree.ray_cast(eye + right * a * s["w"] + up * b * s["h"], way, 4)[3] or 9 for a in (-.45, -.25, 0, .25, .45) for b in (-.45, 0, .45)]
+        more = [] if s.get("loose") else [tree.ray_cast(eye + right * a * s["w"] + up * b * s["h"], way, 4)[3] or 9 for a in (-.45, -.25, 0, .25, .45) for b in (-.45, 0, .45)]
         if s["kind"] == "dial":                                             # round face inside a ring: only the middle counts, the clear corners lie behind the ring
             deep = tree.ray_cast(eye, way, 9)[3]
             for q in range(4):
                 points[base + q] = eye + way * (deep - s.get("lift", .002)) + (points[base + q] - eye) - way * (points[base + q] - eye).dot(way)
-        elif not bend:
+        elif not bend and not s.get("loose"):
             near, far = min(depth + more), max(depth + more)
             print(f"{s['text'][0]:26s} depth {near:.3f} to {far:.3f}", "" if far - near < .004 else "  <-- NOT FLAT")
             if far - near >= .0005:                                         # flat card in front of the highest spot
@@ -327,6 +336,7 @@ if __name__ == "__main__":
     step, name, rooms, out = sys.argv[1:5]
     names = {k: v for k, v in globals().items() if k.isupper()}
     r = runpy.run_path(rooms, init_globals=names)
+    SHEET = r.get("SHEET", SHEET)                             # a short list may ask for a smaller sheet
     os.makedirs(out, exist_ok=True)
     if step == "draw":
         draw(name, r["SIGNS"], out)
