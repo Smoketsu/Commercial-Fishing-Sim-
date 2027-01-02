@@ -38,11 +38,32 @@ namespace Minnow
                             w.Grounds.Advance(new V(9000,0,9000),0,0);
                         }
                         if(place.Id==RegionId.GullInlet)
-                            Check(w.Grounds.Groups[1].Species==StockKind.Mackerel && w.Grounds.Groups.Count(s=>s.Species==StockKind.Pollock) is >=6 and <=9,"pollock schools in Gull Inlet");
+                            Check(w.Grounds.Groups[1].Species==StockKind.Mackerel && w.Grounds.Groups.Count(s=>s.Species==StockKind.Pollock) is >=10 and <=13,"pollock schools in Gull Inlet");
                     }
                 }
             }
             finally{Region.Use(before);}
+        }
+        // Every open region has full schools a long trip away, a straight run there and back leaves time to fish, and the fish are larger.
+        static void LongTrips()
+        {
+            const float sea=5;                      // Speed of a boat under way, metres a second.
+            var before=Region.Now.Id;               // The region to go back to.
+            try
+            {
+                foreach(var place in Region.All.Where(r=>r.Open))
+                {
+                    Region.Use(place.Id);
+                    var w=new Watch();w.StartTrip(83);w.EnableGrounds(83);
+                    var far=w.Grounds.Groups.Skip(1).Where(s=>!s.Bottom && !s.netOnly && Population.Full(s.den)).ToArray(); // Rod schools a long trip away.
+                    Check(far.Length>=4 && far.All(s=>s.Stock==Population.MaxFish && s.Feeders==Population.MaxFish || place.Id==RegionId.BellBank && s.Id==1),$"{far.Length} far schools in {place.Name}");
+                    foreach(var s in w.Grounds.Groups.Skip(1))
+                        Check(2*Inlet.Range(s.Center,Harbor.Berth)/sea<Harbor.DayTicks*Motor.Dt*.65f,$"no time to fish school {s.Id} of {place.Name}");
+                }
+            }
+            finally{Region.Use(before);}
+            double Pay(float metres)=>Enumerable.Range(0,20000).Average(i=>FishMark.Worth(CatchHold.Usual,FishMark.Grown(FishMark.Roll(i/32,i%32),metres))); // Mean cents of a rod fish.
+            Check(Pay(1000)>Pay(200)*1.2 && Pay(1600)>Pay(1000)*1.08,$"a long trip pays {Pay(200):F0}, {Pay(1000):F0} and {Pay(1600):F0} cents a fish");
         }
         // A job signed for a fish that has moved goes on for the one that took its place, in a save and in a guest's copy.
         static void FishMovedJobs()

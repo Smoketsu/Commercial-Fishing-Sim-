@@ -23,6 +23,40 @@ Every region holds the fish of the real place it is modelled on. Beside the rod 
 
 Sources: NOAA Fisheries on [Atlantic mackerel](https://www.fisheries.noaa.gov/species/atlantic-mackerel), [Alaska pollock](https://www.fisheries.noaa.gov/species/alaska-pollock), [Atlantic pollock](https://www.fisheries.noaa.gov/species/atlantic-pollock), [red king crab](https://www.fisheries.noaa.gov/species/red-king-crab) and [Jonah crab](https://www.fisheries.noaa.gov/species/jonah-crab). Iceland's Marine and Freshwater Research Institute, hafogvatn.is, on halibut.
 
+## Schools and long trips
+
+Nate asked for more schools all over the map, farther away, so that a long trip is rewarded.
+
+| Region | Rod schools | Herring schools | Cod and halibut grounds | Farthest new ground |
+| --- | --- | --- | --- | --- |
+| Gull Inlet | 32, now 50 | 9, now 18 | 6, now 13 | Deep ledge, 1,410 m |
+| Bell Bank | 1, now 6 | 6, now 8 | none | North edge, 1,860 m |
+| Needle Sound | 6, now 11 | none | 8, now 11 | Open door, 1,680 m |
+| Ice Strait | 6, now 10 | 5, now 7 | 5, now 7 | North mouth, 1,780 m |
+| White Shelf | 4, now 8 | none | none | Far shelf, 1,720 m |
+| The Sounding | 5, now 7 | 4, now 5 | 5, now 7 | Outer bay, 1,690 m |
+
+What a long trip gives:
+- **Larger fish.** They grow with the distance up to 1,600 m, before up to 1,000. See [where the big ones are](Fish-Size.md#where-the-big-ones-are).
+- **Full schools.** A rod school whose bank is more than 900 m out has 32 fish and all of them feed. That goes for the older banks out there too. Before, they had 24 to 32, and in many a part rested below.
+- **Two sets in one trip.** Gannet bank, Long water and Cape deep each have two herring schools about 100 m apart.
+
+What a whole day in Gull Inlet brings, from `Tools/CampaignTrial`'s scripted players with the price by size added. The boat is put beside the fish, so finding them is not counted, and real players land less. The catch is the same near and far, because there is still time to fill up:
+
+| Ground | Metres | Sailing out and home | Tin Minnow, 24 rod mackerel | Blue Heron, 192 herring |
+| --- | --- | --- | --- | --- |
+| Stack race | 214 | 2 to 3 min | $624 | $7,490 |
+| Long ledge | 495 | 4 to 5 min | $693 | $8,310 |
+| Blue reach | 704 | 5 to 6 min | $738 | $8,850 |
+| Gannet bank | 1,226 | 8 to 9 min | $820 | $9,840 |
+| Long water | 1,333 | 9 to 10 min | $841 | $10,090 |
+
+- The farthest net ground, Outer edge in Bell Bank, takes the Blue Heron 12.9 of the day's 21 minutes out and home. A scripted helm reached every new net and longline ground and came home without touching anything.
+- Jobs still send the crew to one of the nearest good grounds, never only to the far ones. A few halibut jobs now name a new ground.
+- The new grounds in the five charted regions lie where squalls pass, as the older ones do. So a long trip can meet weather. Those of Gull Inlet don't have to.
+- Every kind stays in the region it already lived in. Crab, shrimp, squid, tuna and scallops have no new grounds: all but tuna and scallops pay one price whatever their size, so a far ground would only cost time, and those two already bring the most.
+- Nothing more is sent over the network. Guests only ever get the three feeding schools closest to the boat. Saves are unchanged.
+
 ## Pollock on the rods
 
 A pollock dives instead of running across, and reeling alone hardly moves it. Raise the rod to lift it, then reel while lowering the rod, as the prompt says. In `PollockFight`, a player who follows the prompt lands 220 of 220 in about 10 seconds each. One who only holds and eases the button lands 146 to 174 of 220, in about 33 seconds each. These are scripted players in still water. Nobody has played it yet.
@@ -74,10 +108,17 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `Region.Rod` | Region.cs | Mackerel or Pollock | Fish of its rod schools |
 | `Region.Protected` | Region.cs | Halibut at Needle Sound | Fish that must go back alive. 0 is none |
 | `Region.RodOf(water)` | Region.Water.cs | | The same, for a water |
-| `Banks.PollockBank(i)` | Grounds.cs | 4, 6, 10 | Banks of Gull Inlet with pollock: Long ledge, South drift and Cape edge |
+| `Banks.PollockBank(i)` | Grounds.cs | 4, 6, 10, 19, 20 | Banks of Gull Inlet with pollock: Long ledge, South drift, Cape edge, North deep and Cape deep |
+| `Banks.Inshore` | Grounds.cs | 12 | The first banks of Gull Inlet, which share `PerDay` schools |
+| `Population.PerDay`, `Apiece` | Grounds.cs | 32, 2 | Schools on those banks each day, and on each of the other nine |
+| `Population.Outer`, `Full(p)` | Grounds.cs | 900 m | How far from the berth a rod school's bank must lie for a full school, and whether `p` is that far |
+| `full`, `home` | `Population(seed)` | | Whether the school being placed is such a one, and the number of its bank |
+| `ChartedWater.RodStock(p)`, `Stock(s,first)` | ChartedWater.cs | 24 or 32 | Fish in the rod school that lives at `p`, and the call that fills a school. `first` is the one nearest the quay, which all feeds |
+| `Rods`, `lines`, `bank` | BellWater.cs | 6 | Place in `Banks` of the first bank with a mackerel school of its own, number of the first such school, and the bank of the one being placed |
+| `most` | `JobChart.Best` | | Fish at the best of the three nearest grounds, which the others are measured against |
 | `Banks.Kind(p)` | Grounds.cs | | Fish of a rod school at a place. Guests are not told it, so every screen works it out |
 | `best`, `near` | `Banks.Kind` | | The closest bank so far, and its distance in widths of that bank |
-| `RodFish` | ChartedWater.cs, IceStrait.cs | 24 | Fish in a rod school on a new day |
+| `RodFish` | ChartedWater.cs | 24 | Fish in a rod school on a new day, up to 900 m from the berth |
 | `Rod.Pollock` | FirstFish.cs | bit 128 of `signals` | The fish on this hook bit in a school of pollock |
 | `CatchHold.Packed`, `BoxBits` | FirstFish.cs | 18 bits, then 12, then 1 | Fish in each of six boxes, then three bits for what each rod fish in the tub is, or the one kind of net fish in it. The last bit, `NetBit`, says that they are net fish |
 | `CatchHold.Sort(i)` | FirstFish.cs | | Reads those bits, see [More fish](More-Fish.md) |
@@ -129,7 +170,7 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 
 ## Checks
 
-`FishPlaces`, `FishMovedJobs`, `PollockFight`, `PollockTub`, `SalmonDay`, `SalmonNet` and `SalmonHeron` run in `Tools/Checks`, and `HalibutGoBack` in `Tools/Longline`.
+`FishPlaces`, `LongTrips`, `FishMovedJobs`, `PollockFight`, `PollockTub`, `SalmonDay`, `SalmonNet` and `SalmonHeron` run in `Tools/Checks`, and `HalibutGoBack` in `Tools/Longline`.
 
 ## Later
 

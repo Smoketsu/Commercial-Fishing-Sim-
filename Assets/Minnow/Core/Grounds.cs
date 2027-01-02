@@ -83,10 +83,21 @@ namespace Minnow
             new Bank("Outer sound",Habitat.Offshore,778,-670,218),
             new Bank("North race",Habitat.Channel,70,811,205),
             new Bank("Cape edge",Habitat.Headland,-82,-853,116),
-            new Bank("Far shelf",Habitat.Offshore,1120,55,244)};
-        // Banks of Gull Inlet that hold pollock instead of mackerel: Long ledge, South drift and Cape edge. They lie away from the
+            new Bank("Far shelf",Habitat.Offshore,1120,55,244),
+            // From here on between and beyond the twelve above. Population deals them their schools last, so those of the twelve stay where they were.
+            new Bank("North rip",Habitat.Channel,330,540,100),
+            new Bank("South rip",Habitat.Channel,390,-590,95),
+            new Bank("Middle ledge",Habitat.Offshore,440,-200,90),
+            new Bank("Grey water",Habitat.Offshore,800,-210,110),
+            new Bank("Gannet bank",Habitat.Offshore,980,640,110),
+            new Bank("Deep ledge",Habitat.Offshore,1320,400,110),
+            new Bank("Long water",Habitat.Offshore,1290,-430,110),
+            new Bank("North deep",Habitat.Channel,400,1210,120),
+            new Bank("Cape deep",Habitat.Channel,430,-1190,120)};
+        internal const int Inshore=12; // The first banks of Gull, which share Population.PerDay schools.
+        // Banks of Gull Inlet that hold pollock instead of mackerel: Long ledge, South drift, Cape edge, North deep and Cape deep. They lie away from the
         // harbor, so a new crew meets mackerel first. i: index into Gull.
-        internal static bool PollockBank(int i)=>i==4 || i==6 || i==10;
+        internal static bool PollockBank(int i)=>i==4 || i==6 || i==10 || i==19 || i==20;
         // Which fish a rod school at p is, in the region the game is in. Guests get no species with a school, so they ask here.
         // The bank it keeps to is the one it is closest to, counted in widths of that bank.
         public static StockKind Kind(V p)
@@ -120,7 +131,15 @@ namespace Minnow
             new BottomGround("East bank",StockKind.Cod,244,53,26),
             new BottomGround("South drift",StockKind.Halibut,119,-361,14),
             new BottomGround("East hole",StockKind.Halibut,365,103,14),
-            new BottomGround("Blue reach",StockKind.Halibut,636,273,18)};
+            new BottomGround("Blue reach",StockKind.Halibut,636,273,18),
+            // Farther out, with more fish on each.
+            new BottomGround("North rip",StockKind.Cod,330,540,30),
+            new BottomGround("Grey water",StockKind.Cod,800,-210,30),
+            new BottomGround("Gannet bank",StockKind.Cod,980,640,32),
+            new BottomGround("Long water",StockKind.Cod,1290,-430,32),
+            new BottomGround("South rip",StockKind.Halibut,390,-590,18),
+            new BottomGround("Deep ledge",StockKind.Halibut,1320,400,26),
+            new BottomGround("Cape deep",StockKind.Halibut,430,-1190,24)};
         public static int Nearest(V p) // Index into All. p: world position.
         {
             int best=0;
@@ -146,7 +165,17 @@ namespace Minnow
             new HerringGround("Harbor run",150,-215,32),
             new HerringGround("Hook water",-20,190,32),
             new HerringGround("Middle ground",170,130,32),
-            new HerringGround("Drift edge",230,-260,32)};
+            new HerringGround("Drift edge",230,-260,32),
+            // Farther out. From Gannet bank on they come in pairs, so one trip has two sets.
+            new HerringGround("North rip",360,470,32),
+            new HerringGround("South rip",330,-520,32),
+            new HerringGround("Blue reach",560,330,32),
+            new HerringGround("Gannet bank",940,560,32),
+            new HerringGround("Gannet bank",1040,600,32),
+            new HerringGround("Long water",1220,-360,32),
+            new HerringGround("Long water",1310,-310,32),
+            new HerringGround("Cape deep",400,-1100,32),
+            new HerringGround("Cape deep",500,-1130,32)};
         public static int Nearest(V p) // Index into All. p: world position.
         {
             int best=0;
@@ -172,7 +201,11 @@ namespace Minnow
     public sealed class Population
     {
         public const int MaxFish=32;
-        internal const int PerDay=32;           // Mackerel and pollock schools in Gull Inlet each day.
+        internal const int PerDay=32;           // Mackerel and pollock schools on the first Banks.Inshore banks of Gull Inlet each day.
+        internal const int Apiece=2;            // Schools on each of its other banks.
+        public const float Outer=900;           // Metres from the berth beyond which a rod school is a full one, and all of it feeds.
+        /// <summary>Whether a rod school that lives at p is a full one. p: world position.</summary>
+        public static bool Full(V p)=>Inlet.Range(p,Harbor.Berth)>Outer;
         public const float Quay=170;            // Metres from the berth that every school in Gull Inlet starts the day beyond.
         const float Shy=20;                     // Metres nearer than that which one may stray later.
         // Whether a school may swim at p. radius: water it needs around it, metres.
@@ -347,12 +380,12 @@ namespace Minnow
             Seed=seed;
             uint state=unchecked((uint)seed*2654435761u+17);
             float Roll(){state=unchecked(1664525u*state+1013904223u);return (state>>8)/16777216f;}
-            Groups=new School[PerDay+1];
+            Groups=new School[1+PerDay+Apiece*(Banks.Gull.Length-Banks.Inshore)];
             // Group zero is the bounded incidental catch pool. It produces no acoustic target.
             Groups[0]=new School();Groups[0].Start(6,0);
             for(int i=1;i<Groups.Length;i++)
             {
-                int home=(i-1)%Banks.Gull.Length;
+                int home=i<=PerDay?(i-1)%Banks.Inshore:Banks.Inshore+(i-1-PerDay)/Apiece; // Index into Gull.
                 Bank bank=Banks.Gull[home];
                 var habitat=HabitatProfile.Mackerel(bank.Zone);
                 V p=bank.Point;
@@ -370,8 +403,9 @@ namespace Minnow
                 var s=Groups[i]=new School{Id=i,Home=home,den=bank.Point,range=bank.Width,Center=p,habitat=habitat,Species=Banks.PollockBank(home)?StockKind.Pollock:habitat.Species,Radius=habitat.Radius,
                     course=Roll()*360,phase=Roll()*6.28f,cruise=habitat.Speed+Roll()*.36f,
                     CoreDepth=i%4==0?14:8+Roll()*3};
-                int size=Math.Min(MaxFish,(far?30:26)+(int)(Roll()*7));
-                s.Start(size,i==1?size:i%4==0?0:i%3==0?12:size*3/4);
+                int size=Math.Min(MaxFish,(far?30:26)+(int)(Roll()*7));bool full=Full(bank.Point);
+                if(full)size=MaxFish;
+                s.Start(size,i==1 || full?size:i%4==0?0:i%3==0?12:size*3/4);
                 s.Velocity=Soundings.Unit(s.course)*s.cruise;
             }
         }

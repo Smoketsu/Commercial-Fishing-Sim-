@@ -39,7 +39,7 @@ Existing species at their existing prices. Every ground is stocked fresh each da
 
 | Fish | Gear | Where |
 | --- | --- | --- |
-| Pollock | Rods | Six schools, most of them near sheltered water |
+| Pollock | Rods | Ten schools. Six are near the land, most of them in sheltered water, and four are farther out in the wind |
 | Herring | Nets | Five grounds, all in the wind |
 | Cod, halibut | Longline | Three and two grounds. Halibut lie in the trench and the East hole |
 

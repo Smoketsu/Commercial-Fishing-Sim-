@@ -47,14 +47,14 @@ namespace Minnow
         // Rod fish to expect near a bank. water: its region, null in Gull Inlet. index: place of the bank in its list.
         static float RodFish(IPracticeWater water,Bank b,int index)
         {
-            if(water!=null)return ChartedWater.RodFish; // One school keeps to each bank.
-            int schools=(Population.PerDay-1-index)/Banks.Gull.Length+1; // Schools are dealt to the banks in turn.
+            if(water!=null)return ChartedWater.RodStock(b.Point); // One school keeps to each bank.
+            int schools=index<Banks.Inshore?(Population.PerDay-1-index)/Banks.Inshore+1:Population.Apiece; // Schools are dealt to the first banks in turn.
             return 30*schools*Math.Min(1,3600/(b.Width*b.Width));         // About 30 fish each, anywhere in the bank.
         }
         /// <summary>The good grounds among all, nearest first, at most three.</summary>
         static JobSpot[] Best(JobSpot[] all)
         {
-            float most=all.Length==0?0:all.Max(s=>s.Fish); // Fish at the best ground.
+            float most=all.Take(Choices).Select(s=>s.Fish).DefaultIfEmpty().Max(); // Fish at the best of the nearest grounds. Richer ones far out must not push these off the list.
             return all.Where(s=>s.Fish>=Good*most).Take(Choices).ToArray();
         }
         /// <summary>

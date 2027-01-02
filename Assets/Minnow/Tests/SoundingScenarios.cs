@@ -56,8 +56,8 @@ namespace Minnow
                 foreach(var g in map.Herring)Reach(g.Point,g.Name,60,25);
                 foreach(var b in map.Banks)Reach(b.Point,b.Name,40,15);
                 var w=new Watch();w.StartTrip(5);w.FitLine(true);w.EnableGrounds(5);
-                Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==3 && w.Grounds.Groups.Count(g=>g.Species==StockKind.Halibut)==2 &&
-                    w.Grounds.Groups.Count(g=>g.Species==StockKind.Herring)==4,"schools");
+                Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==4 && w.Grounds.Groups.Count(g=>g.Species==StockKind.Halibut)==3 &&
+                    w.Grounds.Groups.Count(g=>g.Species==StockKind.Herring)==5,"schools");
             }
             finally{Region.Use(RegionId.GullInlet);}
             AllOpen(()=>
