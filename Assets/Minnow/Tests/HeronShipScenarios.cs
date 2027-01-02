@@ -742,6 +742,8 @@ namespace Minnow
             {
                 var t=trawling?Trawling():new HeronTrip(1);var nets=new HeronNets();var pour=new FishPour();var trawl=t.Ship.Trawl;var plant=t.Ship.Plant;
                 V last=default;bool had=false;    // The lower end of the bag in the last frame.
+                if(trawling)nets.Step(plant,default,p=>p,HeronWatch.Dt);
+                foreach(var p in nets.Spool.Net.Cloth.Points)Check(MathF.Abs(p.X-HeronSpool.Hub.X)<.84f && new V(0,p.Y-HeronSpool.Hub.Y,p.Z-HeronSpool.Hub.Z).Length()<.78f,$"the wound net reaches {p}, out between the cheeks of the drum");
                 double spent=0;                   // Milliseconds that the fish took in all.
                 float thin=1,low=99,wet=0;int bags=0; // Thinnest net on the drum, lowest lower end of the bag over the deck, seconds it dripped, and how often a bag came into sight.
                 float aside=0,stands=-99,flips=-99,turned_=float.NaN,jerk=0; // How far the full bag swings out from under its hook at most, how high the end of the empty one and of the full one comes over that, how far the drum had turned in the last frame, and the most in one frame.

@@ -48,7 +48,7 @@ namespace Minnow.Heron
                 if(net<0)return rope;
                 if(towed)return .5f+.055f*net-.05f*MathF.Exp(-net*6); // Every turn lies on the last one.
                 float layer=net/across,part=layer-MathF.Floor(layer); // It climbs onto the next layer at the cheek.
-                return .5f+.115f*(MathF.Floor(layer)+Math.Clamp((part-.92f)/.08f,0,1));
+                return .5f+.095f*(MathF.Floor(layer)+Math.Clamp((part-.92f)/.08f,0,1));
             }
             const float across=3.9f;             // Turns that the ring net takes from one cheek to the other.
             // Where the middle of the net lies along the axle, metres to starboard of the drum's middle.
@@ -64,7 +64,7 @@ namespace Minnow.Heron
             {
                 float net=turn-first;
                 if(net<0)return .9f-.03f*turn/(2*MathF.PI);
-                return (towed?.28f+.16f*MathF.Min(1,net*.4f)+.03f*MathF.Sin(net*2.3f):.205f+.025f*MathF.Sin(net*1.3f))*(.2f+.8f*Last(turn));
+                return (towed?.28f+.16f*MathF.Min(1,net*.4f)+.03f*MathF.Sin(net*2.3f):.205f+.025f*MathF.Sin(net*1.3f))*(.2f+.8f*Last(turn))*(.35f+.65f*MathF.Min(1,net*1.2f)); // Its first end is drawn together too.
             }
             float Last(float turn)=>Math.Clamp((Most-turn)*1.5f,0,1); // 0 at the very end of the net, where it is drawn together.
             /// <summary>Half its thickness there.</summary>

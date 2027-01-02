@@ -90,10 +90,12 @@ namespace Minnow.Heron
             inside=Paint("Inside of the bag",dark,0);inside.SetFloat("_Smoothness",.15f);
             folds=new ClothMesh(NetRigView.Group(root,"Gathered netting",Vector3.zero),wet_,"Gathered netting");
             heart=new ClothMesh(NetRigView.Group(root,"Inside of the bag",Vector3.zero),inside,"Inside of the bag");
+            var hub_=HeronSpool.Hub.U();        // Middle of the drum.
             spool=NetRigView.Group(root,"Net on the drum",Vector3.zero);
+            NetRigView.Part(spool,PrimitiveType.Cylinder,Paint("Drum barrel",new Color(.16f,.2f,.24f),.6f),hub_,new Vector3(.84f,.85f,.84f)).localRotation=Quaternion.Euler(0,0,90); // The steel under the net. The model only has a thin axle there.
             coil=new ClothMesh(NetRigView.Group(spool,"Coils",Vector3.zero),wet_,"Coils");
             StrandMesh Wound(string name,Material look_,int most)=>new StrandMesh(NetRigView.Group(spool,name,Vector3.zero),look_,name,most);
-            coilTwine=Wound("Twine of the coils",twine_,3200);coilRopes=Wound("Ropes of the coils",rope,1000);
+            coilTwine=Wound("Twine of the coils",twine_,3400);coilRopes=Wound("Ropes of the coils",rope,1000);
             if(rod!=null && sea!=null)water=new NettedFish(root,rod,paints,lit,HeronTrawl.Shown,sea);
             for(int n=0;n<2;n++)warps[n]=NetRigView.Part(root,PrimitiveType.Cylinder,rope,Vector3.zero,Vector3.one);
             telltale=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.36f);

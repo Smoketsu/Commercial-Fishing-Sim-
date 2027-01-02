@@ -103,7 +103,7 @@ namespace Minnow.Heron
             }
             phase=w.NetPhase;left+=(w.NetTime-left)*(1-MathF.Exp(-18*dt));
             if(shed && (w.NetPhase!=1 || Since(w)>=lead)){shed=false;gone=99;}
-            if(t.Dredging){Swing(w,afloat,false,dt);Bag=was=hung=shed=false;gone=99;Spool.Hold(net.Full);return;}
+            if(t.Dredging){Swing(w,afloat,false,dt);Bag=was=hung=shed=false;gone=99;Spool.Hold(net.Full);Floats(99);return;}
             bool bait=t.Within.Count>0 && t.Within[0].Kind==(MarketFish)(byte)PoleRig.Nehu; // It goes into the tank, not on deck.
             bool catching=t.Bag>0 && !bait;      // A bag will come aboard.
             if(t.Within.Count>0)Kind=(StockKind)(byte)t.Within[0].Kind;
@@ -114,8 +114,10 @@ namespace Minnow.Heron
             else Ringed(w,afloat,catching,dt);
             Lift(w,afloat,catching,dt);
             if(w.NetPhase==0 && !Bag){if(MathF.Abs(net.Full-aim)>.01f)miss+=net.Full-aim;if(!known)miss=0;miss*=MathF.Exp(-3*dt);aim=net.Full;on=aim-miss;Spool.Hold(on);known=true;}
-            if(t.On || w.NetPhase==0 || shed)foreach(var c in net.Corks)if(c.Turn<=Spool.Coiled)Corks.Add((net.Edge(c.Turn,c.Side,Spool.Turned),c.Size)); // The floats that are wound up. Ringed has its own.
+            if(t.On || w.NetPhase==0 || shed)Floats(Spool.Coiled); // Ringed has its own.
         }
+        // The floats that are wound up. until: the turn up to which they are.
+        void Floats(float until){foreach(var c in Spool.Net.Corks)if(c.Turn<=until)Corks.Add((Spool.Net.Edge(c.Turn,c.Side,Spool.Turned),c.Size));}
         // Winds the net so far that to metres of it are on the drum. from: where it comes from. dt: seconds since the last time.
         void Reel(float to,V from,float dt)
         {

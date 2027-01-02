@@ -300,7 +300,7 @@ What [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) keeps for the f
 | --- | --- | --- |
 | `nets`, `pour` | | The `HeronNets` and the `FishPour` of this screen |
 | `twine`, `ropes`, `drops`, `corks`, `folds`, `heart`, `inside` | | The three `StrandMesh`es that show the strands, the floats, the two `ClothMesh`es for the tubes of cloth, and the paint of the bag's inside, which is pink behind shrimp |
-| `spool`, `coil`, `coilTwine`, `coilRopes`, `coiled` | | What turns with the drum: the cloth, twine and ropes of `HeronSpool.Coil`, and the net that they show. They are built once for each net, and `Cut` then draws as much of them as is on the drum. `HeronView` hides the net of the drum's own model |
+| `spool`, `coil`, `coilTwine`, `coilRopes`, `coiled` | | What turns with the drum: the cloth, twine and ropes of `HeronSpool.Coil`, and the net that they show. They are built once for each net, and `Cut` then draws as much of them as is on the drum. `HeronView` hides the net of the drum's own model, and a steel barrel (`Drum barrel`, .42 m) fills the drum under the coils |
 | `limp`, `Limp`, `looks`, `Look`, `Bends` | 13 | One object for each fish of the pour, and for each kind its materials and its mesh bent in 13 steps. Only a mesh that the game may read can be bent, so `AstraModels` keeps `LooseMackerel` and `LooseHerring` readable. Another one stays straight |
 | `water` | | The [NettedFish](../Assets/Minnow/Runtime/NettedFish.cs) that moves the fish and makes their splashes. Tin Minnow's net uses the same class |
 | `caught`, `caughtKind` | | Models of those fish, and the kind each one shows now |

@@ -71,14 +71,14 @@ namespace Minnow.Heron
         // Takes the wound net out of the drum's mesh and makes it a part of its own, so that TrawlView can show its own instead. drum: that part. mesh: its shapes.
         void Unwind(Transform drum,Mesh mesh)
         {
-            const float left=-2.92f,right=-1.22f,bare=.45f; // Inner faces of the drum's two cheeks, and the radius of the steel between them, metres.
+            const float left=-2.92f,right=-1.22f,bare=.45f; // Inner faces of the drum's two cheeks, and a radius that the steel between them does not reach, metres.
             var points=mesh.vertices;
             var net=new List<int>();var steel=new List<int>(); // Triangles of each.
             var all=mesh.triangles;
             for(int i=0;i<all.Length;i+=3)
             {
-                float across=0,far=0;            // Middle of the triangle along the axle, and how far from that it is.
-                for(int k=0;k<3;k++){var p=points[all[i+k]]-hub;across+=(p.x+hub.x)/3;far+=new Vector2(p.y,p.z).magnitude/3;}
+                float across=0,far=0;            // Middle of the triangle along the axle, and how far from that it reaches. The model's net is a row of discs, so their sides start at the axle.
+                for(int k=0;k<3;k++){var p=points[all[i+k]]-hub;across+=(p.x+hub.x)/3;far=Mathf.Max(far,new Vector2(p.y,p.z).magnitude);}
                 var to=across>left && across<right && far>bare?net:steel;
                 for(int k=0;k<3;k++)to.Add(all[i+k]);
             }
