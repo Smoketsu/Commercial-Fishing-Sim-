@@ -253,7 +253,7 @@ namespace Minnow
                 for(int n=0;n<300;n++){t.Run(1);most=Math.Max(most,ShipPacket.Write(t.Ship,1).Length);}
                 t.Stand(2,2.6f,5);
             }
-            Check(trawl.Loose.Count<=HeronTrawl.Heap && most<1150,$"{trawl.Loose.Count} pieces on deck, packet of {most} bytes");
+            Check(trawl.Loose.Count<=HeronTrawl.Heap && most<2048,$"{trawl.Loose.Count} pieces on deck, packet of {most} bytes");
             Check(trawl.Loose.Any(f=>f.Kind==Rubble.Kind && Rubble.Look(f.Mark)>=RubbleLook.Boot) || Enumerable.Range(0,600).Any(n=>Rubble.Look(Rubble.Piece(n))>=RubbleLook.Boot),"now and then something that nobody ordered");
             Console.WriteLine($"      four hauls and nobody clears up: {trawl.Loose.Count} pieces on deck, packet up to {most} bytes");
         });
@@ -261,7 +261,7 @@ namespace Minnow
         // Rock that nobody cleared away takes the room of what the next net brings, whichever net that is.
         static void ScallopLeftRock()=>OnBed(RegionId.GullInlet,()=>
         {
-            foreach(var (shrimp,dredges) in new[]{(false,3),(true,3),(false,1)}) // shrimp: that net comes next, not the trawl. dredges: hauls of rock before it.
+            foreach(var (shrimp,dredges) in new[]{(false,4),(true,4),(false,1)}) // shrimp: that net comes next, not the trawl. dredges: hauls of rock before it.
             {
                 var t=Dredging();var trawl=t.Ship.Trawl;int most=0; // most: size of the largest packet, bytes.
                 void Aboard() // Hauls, empties the net on deck and waits until everything lies still.
@@ -290,13 +290,13 @@ namespace Minnow
                 Check(first+trawl.Loose.Count<=HeronTrawl.Heap && first>0==trawl.Loose.Count<HeronTrawl.Heap,$"{first} more on top of {trawl.Loose.Count}");
                 if(trawl.Stuffed)Check(ShipGuide.Net(Seen(t)).EndsWith("Clear the deck first"),"the screen says why nothing more comes in: "+ShipGuide.Net(Seen(t)));
                 Aboard();
-                Check(!trawl.Landed && trawl.Loose.Count<=HeronTrawl.Heap && most<1000,$"{trawl.Loose.Count} pieces on deck, packet of {most} bytes");
+                Check(!trawl.Landed && trawl.Loose.Count<=HeronTrawl.Heap && most<2048,$"{trawl.Loose.Count} pieces on deck, packet of {most} bytes");
                 int kept=trawl.Loose.Count(f=>f.Kind==ScallopGround.Kind),rest=trawl.Loose.Count(f=>f.Kind==Rubble.Kind);string pile=ShipGuide.Pile(trawl); // Scallops and rocks there now, and what the screen says.
                 Check(pile.EndsWith(rest+" rocks on deck") && pile.Contains(" scallops")==kept>0 && pile.Contains(shrimp?" scoops":" fish")==trawl.Loose.Count>kept+rest,"each kind by its own name: "+pile);
-                if(rest==HeronTrawl.Heap && !shrimp) // The ring net still fishes, because its catch goes to the table.
+                if(rest==HeronTrawl.Heap && !shrimp) // The ring net drops its fish on deck too, so it gets none either.
                 {
                     while(trawl.On)t.Must(1,trawl.Next,true);
-                    Check(t.Haul(Array.FindIndex(t.W.Grounds.Groups,g=>g.Species==StockKind.Herring))==3 && trawl.Loose.Count==rest && trawl.Loose.All(f=>f.Kind==Rubble.Kind),$"{t.Ship.Plant.Raw} boxes on the table, {trawl.Loose.Count} pieces on deck");
+                    Check(t.Haul(Array.FindIndex(t.W.Grounds.Groups,g=>g.Species==StockKind.Herring))==0 && trawl.Loose.Count==rest && trawl.Loose.All(f=>f.Kind==Rubble.Kind),$"{t.Ship.Plant.Raw} boxes on the table, {trawl.Loose.Count} pieces on deck");
                 }
                 Console.WriteLine($"      {pile}. {rocks} rocks left on deck, then the {(shrimp?"shrimp net":"trawl")} takes {first}: {trawl.Loose.Count} pieces, packet up to {most} bytes");
             }
@@ -379,9 +379,9 @@ namespace Minnow
             for(int n=0;n<boxes;n++)
             {
                 t.Stand(1,-1.3f,6.67f);t.Must(1,Chore.Cut);t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);
-                t.Lower(1);t.Shelve(2,n<8?1:3);
+                t.Lower(1);t.Shelve(2,1+n/8*2);
             }
-            foreach(int b in new[]{1,3})if(!plant.Shut[b]){t.Stand(2,-.6f,HeronDeck.BayZ[b],true);t.Must(2,Chore.Release,true);}
+            t.Latch(2);
             t.Run(60);Check(t.Ship.Stow(commit) && t.Ship.Booked==boxes,"every box is booked");
             return keep;
         }
@@ -389,7 +389,7 @@ namespace Minnow
         {
             foreach(var place in new[]{RegionId.BellBank,RegionId.GullInlet})OnBed(place,()=>
             {
-                var t=Dredging();var hold=new CommercialHold(1,12); // The company's own strict hold.
+                var t=Dredging();var hold=new CommercialHold(1,CommercialHold.Racks); // The company's own strict hold.
                 int sold=LandScallops(t,2,box=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box));
                 Check(hold.Aboard==sold && hold.Items.All(p=>p.Kind==MarketFish.Scallop && p.Fresh==FishMark.Worth(3750,p.Size)),"all of it is sold as scallops, "+hold.Aboard);
                 // A box from which two were cut to pieces goes on with the other two, and an empty one does not go on at all.

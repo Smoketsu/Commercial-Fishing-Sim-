@@ -119,7 +119,7 @@ namespace Minnow
             for(int k=0;k<12;k++)
             {
                 int b=k/2+(k%2==0?0:6);           // 0, 6, 1, 7 and so on.
-                if(p.Count[b]>=6)continue;
+                if(p.Count[b]>=8)continue;
                 if(!p.Shut[b])return b;           // One it has open already.
                 if(best<0 || k<2 && p.Count[b]<p.Count[best])best=b;
             }
@@ -154,7 +154,7 @@ namespace Minnow
             // The trawl comes in once the skipper stops, or when it holds all that there is room for. The dredge is towed so slowly that its speed says nothing.
             if(t.Dredging)return knots<3 && (t.Broke || !t.Fast && t.Bag>0 && (neutral>=stopped || t.Stuffed || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())));
             if(t.On)return t.Bag>0 && (knots<1 || t.Stuffed || t.BoxCount()>=HeronShip.MaxBoxes-(ship.Aboard-t.BoxCount())) && knots<3;
-            return knots<3 && (inWater>150 && ship.InRing>=Enough || inWater>patience);
+            return knots<3 && (inWater>150 && ship.InRing>=Enough && ship.Whole || inWater>patience); // The whole school, unless the last of it stays away.
         }
         void Winch(ref Command cmd,HeronShip ship)
         {

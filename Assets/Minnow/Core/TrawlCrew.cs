@@ -63,15 +63,15 @@ namespace Minnow
                 }
                 bool rack=pushes && t.Pushers[0].Seat!=-1 && t.Pushers[1].Seat!=-1; // Both are taken.
                 if(t.Holds(seat)?!stay:pushes && !rack && bags==0){at=Spot(HeronTrawl.Rack.X,HeronTrawl.Rack.Y);want=t.Holds(seat)?Chore.HangUp:Chore.TakePusher;}
-                else if(!t.Holds(seat) && lying>0 && Closest(t,self,out at))want=Chore.Toss;
+                else if(!t.Holds(seat) && lying>0 && Closest(t,self,lead,out at))want=Chore.Toss;
                 else {at=lead?Spot(-.3f,6.2f):Spot(2.6f,5);want=Chore.None;}
             }
             if(DeckWalk.Range(self.Pos,at)>.2f && !(want==Chore.Toss && t.Nearest(hand.Pos)>=0))return legs.Step(seq,self,at);
             if(want!=Chore.None && wait==0 && w.Context(seat,alt)==want){job=want;wait=want==Chore.Toss?76:25;}
             return still;
         }
-        // A place to stand within reach of the nearest loose fish.
-        bool Closest(HeronTrawl t,Sailor self,out V at)
+        // A place to stand within reach of the nearest loose fish. aft: prefer the fish aft of split, or with false those forward of it. Null for no preference.
+        internal static bool Closest(HeronTrawl t,Sailor self,bool? aft,out V at)
         {
             at=self.Pos;float near=99;
             foreach(var f in t.Loose)
@@ -80,7 +80,7 @@ namespace Minnow
                 for(int k=0;k<8;k++) // Eight places round the fish.
                 {
                     V spot=Spot(f.At.X+.55f*MathF.Cos(k*.785f),f.At.Y+.55f*MathF.Sin(k*.785f));
-                    float d=DeckWalk.Range(self.Pos,spot)+(lead==f.At.Y>split?side:0);
+                    float d=DeckWalk.Range(self.Pos,spot)+(aft==f.At.Y>split?side:0);
                     if(d<near && Deck.Supported(spot) && !Deck.Blocked(spot,1.78f,0)){near=d;at=spot;}
                 }
             }

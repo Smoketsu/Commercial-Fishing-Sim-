@@ -136,7 +136,7 @@ namespace Minnow
             if(!change && tick%4!=1)return;
             byte[] data=ShipPacket.Write(sim.Ship,epoch);
             // Presses, fish and crates go reliably at once. Between those a lost packet does no harm.
-            if(change){shipSent=sim.Ship.Plant.Revision;local.ShipChangeRpc(data);}
+            if(change || data.Length>ShipPacket.Datagram){shipSent=sim.Ship.Plant.Revision;local.ShipChangeRpc(data);}
             else local.ShipMotionRpc(data);
         }
         public void ReadShip(byte[] data)
@@ -225,7 +225,7 @@ namespace Minnow
             if(ShipGuide.Pile(trawl) is string pile)Row(pile,false);
             if(Plant.Raw+Plant.Sorted+Plant.Cut>0)
                 Row($"{(trawl.Shuck.Busy?"Shuck":"Sort")} {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
-            Row($"Hold {shipSeen.Booked}/{HeronShip.MaxBoxes}    Chute {ShipGuide.Chute(Plant)}",Plant.Fault!=0 || Plant.Damage);
+            Row($"Hold {shipSeen.Booked}    Chute {ShipGuide.Chute(Plant)}",Plant.Fault!=0 || Plant.Damage);
             int open=shipSeen.Aboard-shipSeen.Booked; // Crates the buyer would not count.
             if(open>0 && board!=null && board.Tied)Row($"{open} not latched   Will not sell",true);
             if(!Plant.Power)Row(shipSeen.Tripped?"Breaker tripped   Engine room":"Deck power off   Engine room",true);

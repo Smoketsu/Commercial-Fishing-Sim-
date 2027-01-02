@@ -75,17 +75,20 @@ namespace Minnow
         }
         static void MendHaul()=>OnHeron(()=>
         {
-            int last=0;
-            for(int tears=0;tears<=3;tears++)
-            {
-                var t=new HeronTrip(2);int fish=Ring(t,tears);
-                Check(fish==12+4*tears && t.Ship.Plant.Raw==3+tears,$"{tears} tears closed, {fish} fish in {t.Ship.Plant.Raw} boxes");
-                Check(t.Ship.Trawl.Mend.Closed==0 && t.Ship.Trawl.Mend.Worn==1,"that haul tore it again");
-                last=fish;
-            }
-            // A full hold is still twelve boxes, and a haul never brings more than fits.
-            var full=new HeronTrip(2);for(int s=1;s<5 && !full.Ship.Full;s++)Ring(full,3,s);
-            Check(full.Ship.Aboard==HeronShip.MaxBoxes && full.W.Grounds.Captured<=48,$"{full.Ship.Aboard} boxes, {full.W.Grounds.Captured} fish");
+            // A school that feeds near the top comes up whole with any net. Noise drives it down, and one that doesn't feed keeps still deeper.
+            // group: the school. least: tears that must be closed to reach it.
+            foreach(var (group,scared,least) in new[]{(1,false,0),(1,true,1),(4,false,3)})
+                for(int tears=0;tears<=3;tears++)
+                {
+                    var t=new HeronTrip(2);var school=t.W.Grounds.Groups[group];int stock=school.Stock;
+                    if(scared)t.Each=()=>school.Alarm=.9f;
+                    int fish=Ring(t,tears,group);
+                    Check(fish==(tears<least?0:stock) && t.Ship.Plant.Raw==(fish+3)/4,$"{tears} tears closed, school {group} scared {scared}, {fish} of {stock} fish in {t.Ship.Plant.Raw} boxes");
+                    Check(t.Ship.Trawl.Mend.Closed==0 && t.Ship.Trawl.Mend.Worn==1,"that haul tore it again");
+                }
+            // The screen says why the ring stays empty over a deep one.
+            var deep=new HeronTrip(1);deep.Stand(1,.3f,1.45f);deep.Park(4);deep.Must(1,Chore.Net);deep.Run(210);deep.Park(4);deep.Run(20);
+            Check(ShipGuide.Net(Seen(deep))=="Set   School too deep   Mend the net",ShipGuide.Net(Seen(deep)));
             // Too fast, and all claims on the fish are given back.
             var quick=new HeronTrip(2);quick.Stand(2,-.65f,3.55f);quick.Run(2);for(int n=0;n<3;n++)Lace(quick,1,n);
             int free=quick.W.Grounds.Groups[1].Available;quick.Stand(1,.3f,1.45f);quick.Stand(2,2.5f,6);quick.Run(60);quick.Park(1);

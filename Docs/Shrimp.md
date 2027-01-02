@@ -124,6 +124,6 @@ dotnet run -c Release --project Tools/Checks -- only Shrimp
 - `MainMenuSmoke.LeftButtonGrabsAtTheShrimpTable`, in Unity's Play Mode with the Game view in focus: a real press of the left mouse button takes a fish off the table.
 - `CareerWhole` also works a shrimp contract.
 
-In `ShrimpTrip` a script that never misses throws out 40 crabs and fish from 12 boxes in about 25 seconds. A person will take several times as long.
+In `ShrimpTrip` a script that never misses throws out 84 crabs and fish from 22 boxes. A person will take several times as long.
 
 In Unity, still to look at: the net sinking, the table from a standing player's eyes, whether the ring sits under the crosshair, and whether a flick with a normal mouse feels right.

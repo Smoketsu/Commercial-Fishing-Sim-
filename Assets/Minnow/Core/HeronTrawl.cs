@@ -29,6 +29,7 @@ namespace Minnow.Heron
     // The Blue Heron's trawl. The crew tows it through the schools, winches it in, unties the heavy bag on the stern
     // deck and pushes the loose fish into the hatch. From there they are ordinary raw boxes on the sorting table.
     // HeronWatch owns the winch and its phases, which the ring net shares. HeronShip owns the boxes.
+    // The ring net needs no untying: at the end of its haul it drops its fish on the same deck by itself, see Dump.
     // The shrimp net is the same trawl with small meshes, towed along the bottom. The boat's pace sets its depth: slow sinks
     // it into the mud, fast lifts it over the shrimp. One "fish" of it is a scoop of shrimp, often with a crab or a small
     // fish in it, which ShrimpTable has the crew pick out.
@@ -64,7 +65,7 @@ namespace Minnow.Heron
         const float bump=2.5f;                  // A boulder this close to it stops it, metres. Trial.
         const float spring=60000,strain=200000; // The tight wire holds the boat back with spring newtons for each metre past Warp, at most strain. Trial.
         const int slackTicks=50,weakTicks=200;  // Ticks with the engine idle that free it, and ticks of pulling on that part its weak link. Trial.
-        public const int Heap=60;               // Most pieces in a net that is towed and on deck together. A full hold is 48 fish, so only what was left on deck brings it here. SpillBed and the deck packet have no room for many more.
+        public const int Heap=SpillBed.Capacity; // Most pieces in a net and on deck together, 96. The deck has no places for more.
         public const float PortAft=2.6f,PortFore=5.4f; // The freeing port in the starboard bulwark, model metres.
         public const float Hang=4;              // Seconds before the end of a haul when the dredge comes over the transom. Trial.
         const float wire=3.2f,calm=.35f;        // Metres of wire it swings on, and how fast a swing dies out, 1/s. Trial.
@@ -79,7 +80,7 @@ namespace Minnow.Heron
             public int Spilled;                 // Trip tick it slid out of the cod end, 0 before that.
             public byte Stray;                  // In a scoop of shrimp: 0 clean, 1 a crab, 2 a small fish.
         }
-        readonly List<Catch> net=new List<Catch>();    // In the towed net or the tied cod end.
+        readonly List<Catch> net=new List<Catch>();    // In the towed net, the tied cod end, or the ring net while it runs out on deck.
         readonly List<Catch> deck=new List<Catch>();   // One for each slot of the bed, also after that fish has gone down.
         readonly List<Catch> hopper=new List<Catch>(); // Under the hatch, waiting for a full box of one school.
         readonly List<long> claims=new List<long>();   // Population claims of the fish in the towed net.
@@ -122,9 +123,9 @@ namespace Minnow.Heron
         public readonly NetBench Mend=new NetBench();  // The piece of net over the tub, where the crew mends it.
         public float Half=>Dredging?HalfDredge:HalfMouth+wider*Mend.Closed; // Half the width that it fishes now, metres.
         public bool Landed {get;private set;}          // The cod end lies on the stern deck with fish in it.
-        public bool Open {get;private set;}            // It is untied and running out.
+        public bool Open {get;private set;}         // The cod end is untied and running out. Also the ring net while it drops its fish, and then Landed is false.
         public bool Blocked {get;internal set;}        // Somebody stands where the cod end comes down, so the winch waits.
-        public int Bag {get;private set;}              // Fish in the net or cod end.
+        public int Bag {get;internal set;}             // Fish in the net or cod end, or in the ring net from the haul on.
         public V Mouth {get;private set;}              // Mouth of the towed net in the world, at sea level.
         public float Pace {get;private set;}           // Smoothed speed of the mouth, metres a second. Host only.
         public bool Shut=>Pace<MinPace;
@@ -144,14 +145,14 @@ namespace Minnow.Heron
             if(Landed && !Open && Near(h.Pos,Knot,.6f))return Job.Untie;
             if(Near(h.Pos,Rack,.8f) && (Holds(seat) || Held(-1)>=0))return Holds(seat)?Job.HangUp:Job.TakePusher;
             if(!alternate || Holds(seat))return Job.None;
-            if(w.NetPhase==0 && !Landed && Near(h.Pos,new F(-.48f,1.45f),1.21f))return Next;
+            if(w.NetPhase==0 && !Landed && !Open && Near(h.Pos,new F(-.48f,1.45f),1.21f))return Next;
             return Job.None;
         }
         // The gear that R puts on the winch now: trawl, shrimp net, dredge and ring net in turn, without those that have no ground here.
         public Job Next=>!On?(PoleRig.Here?Job.None:Job.FitTrawl):!Shrimping && !Dredging && ShrimpGround.Here?Job.FitShrimp:
             !Dredging && ScallopGround.Here?Job.FitDredge:Job.FitRing;
         // The net takes no more, because what lies in it and on deck is as much as there is room for.
-        public bool Stuffed=>On && Bag+Loose.Count>=Heap;
+        public bool Stuffed=>Bag+Loose.Count>=Heap;
         // Slot of the loose fish nearest to p, or -1. p: feet in model metres.
         public int Nearest(V p)
         {
@@ -204,7 +205,7 @@ namespace Minnow.Heron
         {
             var lying=new List<Catch>(hopper);
             for(int i=0;i<deck.Count;i++)if(!deck[i].Gone)lying.Add(deck[i]);
-            return Landed?Boxes(net,lying):Boxes(net)+Boxes(lying);
+            return Landed || Open?Boxes(net,lying):Boxes(net)+Boxes(lying);
         }
 
         // The net on the winch can catch this kind. The sounder shows no other. Skipjack dive out under the ring.
@@ -244,7 +245,7 @@ namespace Minnow.Heron
                 if(inside==0)continue;
                 int mine=net.FindAll(f=>f.School==i).Count; // They may top up a box this school has started.
                 int space=(room-BoxCount())*HeronShip.PerBox+(HeronShip.PerBox-mine%HeronShip.PerBox)%HeronShip.PerBox;
-                space=Math.Min(space,Heap-Pieces);
+                space=Math.Min(space,Space);
                 if(space<=0)continue;
                 long op=grounds.NextRodOperation();
                 inside=grounds.Reserve(op,i,grounds.Tick,inside,space);
@@ -256,6 +257,7 @@ namespace Minnow.Heron
             Bag=net.Count;
         }
         int Pieces=>net.Count+deck.FindAll(f=>!f.Gone).Count; // In the net and on deck together.
+        internal int Space=>Heap-Pieces;       // How many more the deck has places for.
         // The dredge while a boulder holds it. past: metres the boat has gone beyond the length of the wire. way: from the dredge to the boat, length 1.
         void Heave(HeronWatch w,Population grounds,float past,V way)
         {
@@ -342,6 +344,14 @@ namespace Minnow.Heron
             for(int i=0;i<net.Count;i++){var f=net[i];f.Air=clock;net[i]=f;}
             Landed=net.Count>0;Pace=Sway=swing=0;Broke=false;
         }
+        // The ring net is over the stern and opens by itself. haul: the fish of one school that it brought. clock: trip tick, from
+        // which they begin to age. tick: the plant's tick.
+        internal void Dump(FishLot haul,int clock,int tick)
+        {
+            for(int n=0;n<32;n++) // n: fish of that school.
+                if((haul.Fish&(1u<<n))!=0)net.Add(new Catch{School=haul.School,Index=n,Kind=haul.Kind,Air=clock});
+            if(net.Count>0)Untie(tick);
+        }
         void Untie(int tick)
         {
             Renew();
@@ -372,6 +382,7 @@ namespace Minnow.Heron
             if(Open && (w.Tick-opened)%10==1)
                 for(int lane=0;lane<7 && net.Count>0;lane++) // Side by side, spaced as in the deck practice.
                 {
+                    if(deck.Count==SpillBed.Capacity)Renew(); // Pole fish took the last places. Space leaves room for what is still in the net.
                     float x=(lane-3)*.233f,jitter=MathF.Sin(deck.Count*31.75f);
                     var next=net[0];next.Spilled=now; // The fish that slides out now.
                     Spill(next,new F(Knot.X+x,mouthZ),new F(x*.72f+jitter*.26f,1.9f+.45f*jitter),jitter*.48f);
@@ -438,7 +449,7 @@ namespace Minnow.Heron
             {
                 int school=hopper[i].School;
                 var box=hopper.FindAll(f=>f.School==school);
-                if(box.Count<HeronShip.PerBox && (w.Poles?.Expects(school)==true || deck.Exists(f=>!f.Gone && f.School==school) || Landed && net.Exists(f=>f.School==school)))
+                if(box.Count<HeronShip.PerBox && (w.Poles?.Expects(school)==true || deck.Exists(f=>!f.Gone && f.School==school) || (Landed || Open) && net.Exists(f=>f.School==school)))
                 {i++;continue;} // More of them are still to come.
                 var lot=new FishLot{School=school,Kind=box[0].Kind,Air=box[0].Air,Ice=-1};
                 for(int n=0;n<box.Count && n<HeronShip.PerBox;n++)
@@ -516,7 +527,7 @@ namespace Minnow.Heron
             foreach(var f in Within){w.Write((byte)f.Kind);w.Write(f.Mark.Bits);}
             Table.Write(w);Shuck.Write(w);Mend.Write(w);
         }
-        static readonly StockKind[] loose={StockKind.Mackerel,StockKind.Herring,ShrimpGround.Kind,StockKind.Pollock,PoleRig.Skipjack,ScallopGround.Kind,Rubble.Kind}; // What can lie on deck, by its number in the packet.
+        static readonly StockKind[] loose={StockKind.Mackerel,StockKind.Herring,ShrimpGround.Kind,StockKind.Pollock,PoleRig.Skipjack,ScallopGround.Kind,Rubble.Kind,(StockKind)(byte)MarketFish.Salmon}; // What can lie on deck, by its number in the packet.
         // Throws InvalidDataException or EndOfStreamException when the packet is damaged.
         internal static HeronTrawl Read(BinaryReader r)
         {

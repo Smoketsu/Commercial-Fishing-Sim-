@@ -189,7 +189,7 @@ namespace Minnow.Heron
                     if(!Passable(h,dest))return false;
                     h.Pos=dest;h.Climb=.95f;break;
                 case Job.Net:
-                    if(!Power||Abs(Knots)>3||NetTime>0||Raw+Sorted+Cut+Boxes>92)return false;
+                    if(!Power||Abs(Knots)>3||NetTime>0||!Fitted&&Raw+Sorted+Cut+Boxes>92)return false;
                     if(NetPhase==0) {NetPhase=1;NetTime=4;}
                     else if(NetPhase==2){NetPhase=3;NetTime=6;}
                     else return false;

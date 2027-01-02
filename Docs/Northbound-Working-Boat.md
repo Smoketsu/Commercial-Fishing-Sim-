@@ -107,7 +107,7 @@ Not built: nothing aboard fills her 20 boxes yet, and ice does not form on her. 
 
 She needs four cleared contracts, which a company reaches by signing [generated contracts](Contracts.md). `NorthboundCareer` plays an ordinary company from its first day to buying her and clearing a crab contract. The contract generator asks a company with her for crab, and counts on $1,000 a day.
 
-One balance point to decide: four baskets are at most $1,000 a day, and a Blue Heron with twelve boxes of herring brings $1,800 for a boat that costs a third as much.
+One balance point to decide: four baskets are at most $1,000 a day, and a Blue Heron brings $150 for each box of herring, so $1,800 for twelve, for a boat that costs a third as much. Since her ring net takes whole schools and her hold 96 boxes, she can bring home a good deal more than that.
 
 ## How it fits together
 
