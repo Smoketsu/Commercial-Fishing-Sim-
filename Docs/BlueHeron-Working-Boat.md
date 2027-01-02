@@ -69,7 +69,7 @@ The count at the top right goes on while the trawl is hauled. Everyone sees the 
 
 The net runs off the drum and over the roller on the transom, cod end first, and opens as the two ropes pay out. The drum gets thinner meanwhile. In the air it is one gathered bundle, and in the water it spreads. Hauled in, it narrows and winds up again until only the full bag is left behind the boat. Two ropes lift that over the transom, streaming with water. It is a bag of netting packed with fish: it hangs limp under its steel ring, stretches its ropes and swings with the boat until somebody unties it. Then its mouth opens, the fish pour out, and the bag sinks in above them as they go. They fall, bump into each other, bend, pile up and flap for some seconds. A few skid straight into the hatch. The empty bag dangles for a moment and goes back to the drum. The ring net opens out from the port side, comes back over the port power block, and its bag empties itself over the same spot.
 
-For each counted fish up to three more are drawn beside it, so that a haul looks like one. They lie near it, can be pushed like it and go down the hatch with it. The count on screen, the crates and the pay only know the counted ones. The more fish a haul has, the fewer are added, and never more than 220 are drawn.
+For each counted fish up to three more are drawn beside it, so that a haul looks like one. They lie near it, can be pushed like it and go down the hatch with it. The count on screen, the crates and the pay only know the counted ones. The more fish a haul has, the fewer are added, and never more than 220 are drawn for one haul. Those of a haul before it that still lie on deck come on top.
 
 Below the hatch the fish fill crates by school, and from the sorting table on it is the ordinary work above. The fish count as caught once the bag is aboard. The bag is solid, and the next haul waits until it is empty. Fish left on deck slide with the roll, and the next bag may be opened on top of them.
 
@@ -172,7 +172,7 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 | `Pour`, `High` | 1.45, 1.95 and .8 | Under the middle of the hanging bag, model metres, and how high over the deck the fish leave it. They start forward from there, every third one 2.6 times as fast |
 | `gush` | 6 | Ticks after the untying in which two fish come out in each tick. After that one a tick, and one in two ticks for the last 8. Faster, and the packet of a usual haul no longer fits one datagram. Trial |
 | `Any(k)` | −1 to 1 | The next fish's own number `k`, for its place, speed and turn |
-| `SpillBed.Fish.Firm`, `Heap`, `Rest`, `Slump` | .1, .36, 4 s | Share of its room on deck that a fish keeps others off. It is `Heap` when it falls in among others, and grows to `Rest` in four seconds, which makes the heap slide apart. The fish of the deck practice and the ones from the poles keep 1 |
+| `SpillBed.Fish.Firm`, `Heap`, `Rest`, `Slump` | .1, .36, 4 s | Share of its room on deck that a fish keeps others off. It is `Heap` when it falls in among others, and grows to `Rest` in four seconds, which makes the heap slide apart. A fish that still lies there when the next bag opens keeps the one it has (`firm`). The fish of the deck practice and the ones from the poles keep 1 |
 | `HandPose.Pusher` | after `Crate` | Both hands hold a pusher. Walking is at most 1.3 m/s with the blade down and 2.4 with it up |
 
 The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. The hatch, pushers, loose fish and the net bag on deck are copies of the detailed models in [Tools/Astra](../Tools/Astra/README.md), so generate Sea Trial again after pulling them. A coloured band on the blade tells the two pushers apart. The rope on the bag (`Tie`) is hidden once the bag is open. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
@@ -200,6 +200,7 @@ The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It
 | `Within(p,r)` | | Keeps one ball of a fish, `r` half as wide, inside the netting while it pours out. False once it is under the mouth |
 | `Bundle(wide,tall,flat,from)`, `line` | | Gathered netting along `line`: folded cloth with twine wound round it. `from` makes the folds travel with the net |
 | `Wet`, `Broke` | | Seconds since the bag broke the surface, and where |
+| `Anew`, `tick` | | This was the first step of a trip, seen by `HeronWatch.Tick` starting again. `HeronNets` and `FishPour` then forget the last trip |
 | `Shoal`, `Room` | | Middle of the fish still in the water, and half the net's width there |
 | `left`, `phase`, `spare` | | Seconds left of the haul or the shooting, smoothed, the winch's phase in the last frame, and seconds not yet stepped |
 | `cells`, `front`, `back` | 10 | Diamonds across the trawl, and the two rows of knots that are being tied together |
@@ -213,6 +214,8 @@ The fish in the bag and on deck, in [FishPour.cs](../Assets/Minnow/Core/FishPour
 | Name | Value | Meaning |
 | --- | --- | --- |
 | `Step(w,nets,dt)`, `Shown`, `Packed` | | One frame after `HeronNets.Step`, every fish to draw with its place, turn and bend, and how many of them are still in the bag |
+| `Place(slot)` | | Middle of the drawn body of the counted fish in that slot of the deck, or null |
+| `One.Out` | | What the host said last of how long that fish has been out. When it goes back, another fish has the slot. `Match` also tells fish apart by their size, and never gives a fish on deck the body of one that is on its way down the hatch |
 | `Most`, `Mates(haul,kind)` | 220 | Most fish drawn for one haul, and how many are drawn beside each counted one |
 | `Bulk(kind)` | | Room that one takes in the bag, in mackerel |
 | `One.P`, `One.O`, `dots` | 4 | The balls that a fish is made of, from tail to nose, now and one step ago. Their speed is the difference |

@@ -43,6 +43,7 @@ namespace Minnow.Heron
         public V Broke {get;private set;}        // And where that was.
         public V Shoal {get;private set;}        // Middle of the fish that are still in the water.
         public float Room {get;private set;}     // Half the width of the net there. 0 when nothing of it is in the water.
+        public bool Anew {get;private set;}=true; // The last Step was the first one of a trip. Whatever was seen before it is gone.
 
         float load;                              // Smoothed weight of the bag, in fish as large as a mackerel, with the ones that are only drawn.
         const int links=9;                       // Points of the line through the middle of the bag, from the hook to the knot.
@@ -56,6 +57,7 @@ namespace Minnow.Heron
         V path;                                  // Smoothed place of its ropes.
         float left;                              // Seconds left of the haul or the shooting, smoothed, because the winch only moves 50 times a second and a guest's is put right by packets.
         int phase;                               // HeronWatch.NetPhase in the last frame.
+        int tick=int.MaxValue;                   // HeronWatch.Tick in the last frame.
         const int cells=10;                      // Diamonds across the trawl.
         V[] front=new V[cells+1],back=new V[cells+1]; // The row of knots that is being placed, and the one before it.
         bool was,hung;                           // There was a bag in the last frame, and it hung over the deck.
@@ -66,6 +68,8 @@ namespace Minnow.Heron
             var t=w.Trawl;
             Twine.Clear();Rope.Clear();Drops.Clear();Corks.Clear();Folds.Points.Clear();Folds.Ends.Clear();Heart.Points.Clear();Heart.Ends.Clear();Room=0;Wound=1;
             time+=dt;Wet+=dt;gone+=dt;burst+=dt;
+            Anew=w.Tick<tick-100;tick=w.Tick;    // The count starts again with each trip. A guest's own may run two seconds ahead at most.
+            if(Anew){was=hung=ring=false;gone=burst=Wet=99;}
             if(phase!=w.NetPhase)left=w.NetTime;
             phase=w.NetPhase;left+=(w.NetTime-left)*(1-MathF.Exp(-18*dt));
             if(t.Dredging){Bag=was=hung=false;gone=99;return;}
@@ -109,7 +113,7 @@ namespace Minnow.Heron
             }
             if(!was)
             {
-                path=to;burst=99;heave=spare=0;
+                path=Hook=to;burst=99;heave=spare=0;
                 Mates=FishPour.Mates(t.Bag+t.Loose.Count,Kind);load=t.Bag*(1+Mates)*FishPour.Bulk(Kind);bob=-sag*MathF.Min(1,load/heavy);
                 for(int i=0;i<links;i++)chain[i]=old[i]=to-V.UnitY*(Long*i/(links-1));
             }
@@ -319,7 +323,8 @@ namespace Minnow.Heron
             for(int n=0;n<line.Count;n++)
             {
                 V along=V.Normalize(line[Math.Min(n+1,line.Count-1)]-line[Math.Max(n-1,0)]);
-                V one=V.Normalize(flat-along*V.Dot(flat,along)),two=V.Cross(along,one);
+                V one=flat-along*V.Dot(flat,along);one=V.Normalize(one.LengthSquared()<1e-5f?V.Cross(along,flat.X!=0?V.UnitZ:V.UnitX):one); // A net that runs along flat itself takes another way across.
+                V two=V.Cross(along,one);
                 if(n>0)m+=(line[n]-line[n-1]).Length();
                 float w=wide(n),h=tall(n);
                 float Fold(float a)=>.8f+.13f*MathF.Sin(a*3+m*2.3f+MathF.Sin(m*1.9f))+.1f*MathF.Sin(a*5-m*3.1f)+.07f*MathF.Sin(m*7.3f+a);

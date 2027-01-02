@@ -24,6 +24,8 @@ namespace Minnow.Heron
         public readonly List<Body> Shown=new List<Body>(); // What the last Step worked out.
         public int Loose=>fish.Count;            // Fish out of the bag, with the Mates.
         public int Awake {get;private set;}      // Those that still move.
+        /// <summary>Middle of the counted fish that is drawn for this slot of the deck. Null when there is none, or when it goes down the hatch.</summary>
+        public V? Place(int slot)=>slots[slot] is One f && !f.Down?(f.P[1]+f.P[2])/2:(V?)null;
         public readonly List<(V At,V Speed)> Spray=new List<(V,V)>(); // Drops of water that the landing fish throw up.
 
         public const int Most=220;               // Most fish that are drawn for one haul, in the bag and on deck. Those of a haul before it come on top.
@@ -48,6 +50,7 @@ namespace Minnow.Heron
             public float Hard;                   // How hard that burst is, 0 to 1.
             public bool Asleep=>Still>.7f;
             public int Seed;                     // For its own look.
+            public int Out;                      // What DeckFish.Out said of it last.
         }
         readonly List<One> fish=new List<One>();
         readonly One[] slots=new One[Minnow.Spill.SpillBed.Capacity]; // The counted fish by their slots on deck.
@@ -70,6 +73,7 @@ namespace Minnow.Heron
         {
             var t=w.Trawl;
             clock+=dt;
+            if(nets.Anew){fish.Clear();Spray.Clear();packed.Clear();Array.Clear(slots,0,slots.Length);} // Another trip: nothing of the last one is on deck.
             bool full=nets.Bag && Soft(nets.Kind); // There is a bag with fish in it.
             Match(t,nets);
             int want=full?t.Bag*(1+nets.Mates):0;
@@ -89,7 +93,12 @@ namespace Minnow.Heron
                     if(at.Y<.01f){Spray[i]=Spray[Spray.Count-1];Spray.RemoveAt(Spray.Count-1);}else Spray[i]=(at,speed);
                 }
             }
-            fish.RemoveAll(f=>f.Down && (f.P[1].Y<-.7f || f.Still>90)); // Still counts up for a Mate that does not find the hatch, see Move.
+            fish.RemoveAll(f=>
+            {
+                if(!f.Down || f.P[1].Y>=-.7f && f.Still<=90)return false; // Still counts up for a Mate that does not find the hatch, see Move.
+                if(f.Slot>=0 && slots[f.Slot]==f)slots[f.Slot]=null;
+                return true;
+            });
             Show(nets,dt);
         }
 
@@ -102,17 +111,18 @@ namespace Minnow.Heron
             {
                 if(!Soft(f.Kind))continue;
                 var one=old[f.Slot];
-                if(one!=null && F.DistanceSquared(one.Goal,f.At)<1 && !(one.Age>1.5f && f.Out<DeckFish.Fresh/2)){Take(one,f);old[f.Slot]=null;}
-                else homeless.Add(f);
+                // Not the body of a fish that had this slot before the next bag: one on its way down the hatch, one farther off or of another size, or one that was out for longer.
+                if(one!=null && (f.Fall>0 || !one.Down) && one.Mark.Scale==f.Mark.Scale && F.DistanceSquared(one.Goal,f.At)<1 && f.Out>one.Out-8){Take(one,f);old[f.Slot]=null;}
+                else if(f.Fall==0)homeless.Add(f); // Its body may be down there before the host has counted it.
             }
             foreach(var f in homeless)
             {
                 One one=null;
                 if(f.Out>=DeckFish.Fresh || !nets.Bag) // The next bag gives the fish that still lie there new slots.
                 {
-                    int near=-1;float best=.25f; // The nearest body without a slot, and how far off it is, squared.
+                    int near=-1;float best=.25f; // The nearest body of its size without a slot, and how far off it is, squared.
                     for(int i=0;i<old.Length;i++)
-                        if(old[i]!=null && old[i].Kind==f.Kind && F.DistanceSquared(old[i].Goal,f.At)<best){near=i;best=F.DistanceSquared(old[i].Goal,f.At);}
+                        if(old[i]!=null && !old[i].Down && old[i].Kind==f.Kind && old[i].Mark.Scale==f.Mark.Scale && F.DistanceSquared(old[i].Goal,f.At)<best){near=i;best=F.DistanceSquared(old[i].Goal,f.At);}
                     if(near>=0){one=old[near];old[near]=null;}
                     else one=Lie(f);             // It was there before this screen came, or a pole swung it aboard.
                 }
@@ -131,6 +141,7 @@ namespace Minnow.Heron
             foreach(var f in fish)
             {
                 if(f.Lead==null)continue;
+                f.Mark=f.Lead.Mark;              // As fresh as that one is now.
                 if(f.Lead.Down && !f.Down){f.Down=true;f.Still=0;}
                 F goal=f.Lead.Goal+f.Off;
                 // Near the hatch they lie on its after side, or they would all be in it before their fish is.
@@ -139,7 +150,7 @@ namespace Minnow.Heron
             }
             void Take(One one,in DeckFish f)
             {
-                slots[f.Slot]=one;one.Slot=f.Slot;one.Mark=f.Mark;
+                slots[f.Slot]=one;one.Slot=f.Slot;one.Mark=f.Mark;one.Out=f.Out;
                 if(one.Kind!=f.Kind)Size(one,f.Kind);
                 if(f.Fall>0 && !one.Down){one.Down=true;one.Still=0;}
                 Aim(one,f.At);

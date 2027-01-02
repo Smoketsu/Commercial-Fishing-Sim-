@@ -835,6 +835,44 @@ namespace Minnow
                 Console.WriteLine($"      second haul: {lay} lie there, {old} then {nets.Mates} beside each, {pour.Shown.Count} drawn, {moved} moved");
                 Check(lay>20 && moved<=was.Count/20 && pour.Shown.Count<FishPour.Most*3/2+20,$"{moved} of {was.Count} fish slide when the next bag opens, {pour.Shown.Count} drawn");
             }
+            // Somebody throws a fish down the hatch, and the next bag opens before it has landed there. Every fish that stays keeps a body of its own, and the old heap does not slide again.
+            {
+                var t=Trawling();var nets=new HeronNets();var pour=new FishPour();var trawl=t.Ship.Trawl;
+                t.Each=()=>{nets.Step(t.Ship.Plant,default,p=>new V(p.X,sea,p.Z),HeronWatch.Dt);pour.Step(t.Ship.Plant,nets,HeronWatch.Dt);};
+                void All(string when)
+                {
+                    foreach(var f in trawl.Loose)
+                        if(f.Fall==0)Check(pour.Place(f.Slot) is V at && (new V(at.X,0,at.Z)-new V(f.At.X,0,f.At.Y)).Length()<.6f,$"the fish in slot {f.Slot} at {f.At} is seen {when}, {pour.Place(f.Slot)}");
+                }
+                void Haul(int first,int last)
+                {
+                    t.Stand(1,.3f,1.45f);t.Stand(2,2.6f,5);t.Must(1,Chore.Net);t.Run(420);
+                    for(int s=first;s<last;s++)TowPast(t,s,1.5f);
+                    t.Stand(1,.3f,1.45f);t.Must(1,Chore.Net);t.Run(720);t.Stand(1,HeronTrawl.Knot.X,HeronTrawl.Knot.Y);
+                }
+                TowPast(t,1,1.5f);
+                t.Stand(1,.3f,1.45f);t.Stand(2,2.6f,5);t.Must(1,Chore.Net);t.Run(720);t.Stand(1,HeronTrawl.Knot.X,HeronTrawl.Knot.Y);
+                t.Must(1,Chore.Untie);t.Run(900);All("after the first haul");Haul(2,4);
+                var far=trawl.Loose.OrderBy(f=>f.At.Y).Last().At;t.W.Crew[1].Board(new V(far.X,0,far.Y-HeronHull.Mid+.3f)); // The one farthest forward, where there is room to stand.
+                var was=trawl.Loose.Select(f=>f.At).ToList();t.Must(2,Chore.Toss,true);t.Must(1,Chore.Untie);
+                Check(trawl.Open && trawl.Loose.Count<was.Count+3,"the bag opens while that fish falls");
+                t.Run(20);int moved=was.Count(a=>trawl.Loose.Min(f=>(f.At-a).Length())>.05f);t.Run(300);All("after the second haul");
+                Check(moved<=was.Count/6+1,$"{moved} of {was.Count} old fish slide for the host when the next bag opens");
+                // A packet that stands still, as in a bad connection: the same fish do not come out again and again.
+                int lie=pour.Loose;t.Each=null;for(int n=0;n<300;n++){nets.Step(t.Ship.Plant,default,p=>new V(p.X,sea,p.Z),HeronWatch.Dt);pour.Step(t.Ship.Plant,nets,HeronWatch.Dt);}
+                Check(pour.Loose==lie,$"{pour.Loose} fish and not {lie} after three seconds without news");
+                // The boat's next trip starts with a clean deck.
+                var next=new HeronTrip(1);nets.Step(next.Ship.Plant,default,p=>new V(p.X,sea,p.Z),HeronWatch.Dt);pour.Step(next.Ship.Plant,nets,HeronWatch.Dt);
+                Check(nets.Anew && pour.Loose==0 && pour.Shown.Count==0 && !nets.Bag,$"{pour.Loose} fish of the last trip are on deck");
+                // Two fish in one slot: a damaged packet, which changes nothing.
+                var good=ShipPacket.Write(t.Ship,2);var seen=new ShipPacket();Check(seen.Read(good) && seen.Plant.Trawl.Loose.Count==trawl.Loose.Count,"whole packet with fish on deck");
+                var one=trawl.Loose[0];var two=trawl.Loose[1];var spot=new byte[5]; // spot: the start of the second fish in the packet.
+                spot[0]=(byte)two.Slot;BitConverter.GetBytes((short)MathF.Round(two.At.X*1000)).CopyTo(spot,1);BitConverter.GetBytes((short)MathF.Round(two.At.Y*1000)).CopyTo(spot,3);
+                int place=good.AsSpan().IndexOf(spot);Check(place>0 && good[place-9]==one.Slot,"both fish are in the packet");
+                t.Run(1);var bad=ShipPacket.Write(t.Ship,2);place=bad.AsSpan().IndexOf(spot);
+                Check(place>0,"the second fish lies still");bad[place]=(byte)one.Slot;var old=seen.Plant;
+                Check(!seen.Read(bad) && seen.Plant==old,"refuses two fish in one slot");
+            }
             // Two people push a haul in, and no fish that is only drawn stays behind.
             var push=Trawling();var net=new HeronNets();var fish=new FishPour();int drawn=0; // drawn: most loose fish at once.
             for(int s=1;s<9 && push.Ship.Trawl.Bag<32;s++)TowPast(push,s,1.5f);
