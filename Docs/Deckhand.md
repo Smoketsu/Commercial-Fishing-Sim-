@@ -61,14 +61,14 @@ The ring net on Tin Minnow, the gillnet, tuna and scallops hardly differ, becaus
 
 ## What a day alone brings in
 
-Scripted: the boat is held beside the fish, and the player does nothing but steer, or hold the lamps for squid. "Most asked" is the most a contract in Gull Inlet asks for one day.
+Scripted: the boat is held beside the fish, and the player does nothing but steer, or hold the lamps for squid. "Most asked" is the most a contract in Gull Inlet asks for one day, [in its own fish](Contracts.md#how-an-offer-is-made).
 
 | Gear | Landed | In | Most asked |
 | --- | --- | --- | --- |
-| Rods | $600, 24 fish | 6.3 min | $525 |
+| Rods | $600, 24 fish | 6.3 min | $393 |
 | Ring net, one set | 12 herring, half of six boxes | 1.7 min | $787, two sets |
-| Longline, one line | 4 cod | 5.4 min | See below |
-| Gillnet, one net of 12 cod | $480 | 5.5 min to haul and ice | $560 |
+| Longline, one line | 4 cod | 5.4 min | $280, two lines |
+| Gillnet, one net of 12 cod | $480 | 5.5 min to haul and ice | $350 |
 | Squid | $525 | 18 min | $525 |
 | Tuna, boat lying still | 1 tuna, $480 | 5.5 min | $525, so land two |
 | Tuna, boat following it | 1 tuna, $600 | 4.5 min | $525 |
@@ -77,7 +77,7 @@ Scripted: the boat is held beside the fish, and the player does nothing but stee
 | Blue Heron, scallops | 8 boxes, $1,200 | 9.3 min | $1,050 |
 | Northbound | 80 crab, $1,000 | 8.4 min | $875 |
 
-The longline earns less than its quota with two players as well. The rods make up for it on the same day.
+The longline leaves boxes empty. Rod fish fill them on the same day. They bring money but don't count for a cod or halibut job.
 
 `SoloContract` plays all of contract one: the game's own autopilot sails a boat with real hull forces out and home for three days, and the game is closed at sea once. It sold $1,650 against a quota of $840.
 
@@ -153,7 +153,7 @@ The longline earns less than its quota with two players as well. The rods make u
 
 `Core/Payday.cs`: `Refusal` is what a guest reads when the host turns them away, `Full` is that text for a full crew, and `NoAnswer` is what they read when no reason arrived. `Crewed` is one player or more, `Alone` is exactly one outside a test company, and `Hired` is a day at sea that one player began. `Receipt.Hand` is who was hired for that day and `Receipt.HandPay` their share in dollars, rounded down. In `Depart`, `hand` is who to hire, and None means the plain deckhand. `Company.LastHire` is whoever was hired last in any contract, or None. Only the host has all the books for it.
 
-`Core/PortCodec.Commercial.cs`: `CFYC`, `CFY9` and `CFYX` mark saves and reports that say who was hired and [how large each fish was](Fish-Size.md): a company without commercial books, one with them, and a test company. All older saves still open.
+`Core/PortCodec.Commercial.cs`: `CFYC`, `CFY9` and `CFYX`, and `CFYD` and `CFYZ` [after them](Contracts.md#names-and-values), mark saves and reports that say who was hired and [how large each fish was](Fish-Size.md): a company without commercial books, one with them, and a test company. All older saves still open.
 
 `Core/NorthboundHull.cs`: `mount`, 0.52 m, is the tallest ledge that feet follow below the engine stair, and `Reach` says where it holds. Someone who stepped off the engine stair while running used to be shut in the port passage for good.
 

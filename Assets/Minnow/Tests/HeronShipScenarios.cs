@@ -947,7 +947,7 @@ namespace Minnow
                 for(int day=0;!p.Book.Continue || p.Book.Period<2;day++) // Contract two may last two to four days.
                 {
                     if(day==3){Resume();Check(!Buy(1800),"not before the second contract is cleared");}
-                    Check(p.Depart(1,p.Book.Revision),"depart");Sell(rods);
+                    Check(p.Depart(1,p.Book.Revision),"depart");AnyFish(p);Sell(rods);
                 }
                 int cash=p.Book.Cash;
                 Check(!Buy(1700) && Buy(1800) && !Buy(1800) && p.Book.Cash==cash-1800,"one debit at the listed price");

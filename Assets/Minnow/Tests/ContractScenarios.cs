@@ -133,10 +133,65 @@ namespace Minnow
                 int job=Array.FindIndex(p.Book.Offers(),c=>c.Fish==fish && p.Book.Equipped(c));
                 if(job<0)continue;
                 Work(p,job);
+                if(p.Book.Owed==0)continue; // One day was enough for this one.
                 Check(p.Book.Stage==TripStage.Paid && p.Book.Contract.Fish==fish && p.Book.Period==5,"between the days of the job");
                 return p;
             }
             throw new Exception("no company was offered "+fish);
+        }
+        // Ordinary company written by commit fc2c512c, when every sale still counted: day one of a three-day herring job for $1,120 in Ice Strait, sold as 16 mackerel for $400.
+        const string LooseSave=
+            "Q0ZZOQEEDQAAABcAAABgBAAAAAAAAP////8CAQAAAAIAAwAEBQYHCAkKCwdTa2lwcGVyAAAAAAAAAAABAAAAAAEAAAAAAQAAAAABAAACAAAAAgADAAQFBgcICQoLBE1h"+
+            "dGUAAAAAAAAAAAEAAAAAAQAAAAABAAAAAAEAABc93omkbRZ3XT9D2kaxVCzq7Q/YkSyuTbDOPs8iIQhhAgABA0gDAAAAAAMCA2AEAAADAAEDAAAKAAAAAFgCAAABAQAA"+
+            "AAkAAADIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkSQIAAAAAAAAAAgAAAAABAAAAAgAAAAAAAAAABhAnAAAQJwAAECcAABAnAAAQJwAAECcAAAIAAAAAAAAAAAAAAAIA"+
+            "AAD4HgAAIAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJEkCAAAAAAAAAAIAAAAAAQAAAAIAAAAAAAAAAAYQJwAAECcAABAnAAAQJwAAECcAABAnAAACAAAAAAAAAAAAAAAD"+
+            "AAAA5z0AAHgFAAAAAAAAAAAAAAAAAAAAAAAAAAAAACRJAgAAAAAAAAACAAAAAAEAAAACAAAAAAAAAAAGECcAABAnAAAQJwAAECcAABAnAAAQJwAAAgAAAAAAAAAAAAAA"+
+            "AQAAANZcAAB4BQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkCQAAAAAAAAAAAgAAAAABAAAAAgAAAAAAAAAABBAnAAAQJwAAECcAABAnAAACAAAAAAAAAAAAAADCda/1JwwT"+
+            "YRld/xM8CTDh9NxEYFnePIxWZNDoc2pSNQ==";
+        // Only the fish of the contract counts toward its quota. The rest is paid all the same.
+        static void ContractFish()
+        {
+            string file=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                System.IO.File.WriteAllBytes(file,Convert.FromBase64String(LooseSave));
+                var p=Open(file);
+                Check(!p.Book.Contract.Strict && p.Book.Contract.Fish==MarketFish.Herring && (p.Book.Banked,p.Book.Owed)==(400,720),"an older job keeps its rule");
+                Work(p);p=Open(file);
+                Check(!p.Book.Contract.Strict && p.Book.Banked==1000 && System.IO.File.ReadAllText(file)[..4]=="CFYD","and its next day counts whole, "+p.Book.Banked);
+                // A day's sale for a job. fish: what it asks for. rods: the rod fish aboard. boxes: full boxes of herring beside them. Returns what counts.
+                int Day(MarketFish fish,Fishery rods,int boxes)
+                {
+                    System.IO.File.WriteAllBytes(file,Convert.FromBase64String(LooseSave));p=Open(file);
+                    p.Book.signed=new Contract(fish==MarketFish.Mackerel?RegionId.GullInlet:RegionId.IceStrait,fish,3,1120,TripWeather.Freezing,ThreatKind.None); // No mackerel live in Ice Strait.
+                    Check(p.Depart(1,p.Book.Revision) && (boxes==0 || p.TransferCargo(p.Book.Generation,0,ref rods,LoadBoxes(boxes,MarketFish.Herring))),"loaded");
+                    int cash=p.Book.Cash,had=p.Book.Banked;
+                    ReturnToBuyer(p);Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),rods),"sold "+p.Error);
+                    var d=p.Book.Last;var back=PortCodec.Load(file);var guest=PortCodec.ReadReport(PortCodec.Report(p.Book));
+                    Check(p.Book.Cash==cash+d.Gross && d.Other==d.Gross-(p.Book.Banked-had),"everything is paid");
+                    Check((back.Banked,back.Cash,guest.Banked,guest.Cash)==(p.Book.Banked,p.Book.Cash,p.Book.Banked,p.Book.Cash) && guest.Contract.Strict,"the save and a guest agree");
+                    Check(p.Pay(1,p.Book.Revision,new[]{0,0}),"paid");
+                    return p.Book.Banked-had;
+                }
+                // As in Nate's playtest: pollock in the chest of a herring job. A box of herring is $150, one of pollock $100.
+                Check(Day(MarketFish.Herring,RodLoad(3,1,1),0)==0 && p.Book.Last.Gross==325,"pollock don't count for herring");
+                Check(Day(MarketFish.Herring,RodLoad(3,1,1),2)==300 && p.Book.Last.Gross==625,"only the herring counts");
+                Check(Day(MarketFish.Pollock,RodLoad(3,1,1),2)==325 && p.Book.Last.Gross==625,"only the pollock counts");
+                Check(Day(MarketFish.Pollock,RodLoad(3),0)==0 && Day(MarketFish.Mackerel,RodLoad(3),0)==300,"mackerel for mackerel");
+                // One box with a pollock, a mackerel, a large pollock and a rockfish, iced late, and a spoiled pollock in the tub.
+                var mixed=default(Fishery);ref var h=ref mixed.Hold;const int grade=FishMark.GradeTicks;
+                h.Clock=2*grade;h.Land(h.Clock,1);h.Land(h.Clock,0);h.Land(grade,1,50);h.Land(h.Clock,2);
+                int large=FishMark.Pay(CatchHold.Usual,50,1);           // Cents for the large pollock, which lay warm for one grade.
+                Check(h.Worth(MarketFish.Pollock)==2500+large && h.Worth(MarketFish.Mackerel)==2500 && h.Worth(MarketFish.BlackRockfish)==0,"in the tub");
+                h.Freeze();Check(h.Worth(MarketFish.Pollock)==2500+large,"on ice");
+                h.Latch();h.Land(0,1);
+                Check(h.Worth(MarketFish.Pollock)==2500+large+1250 && h.Worth(MarketFish.Mackerel)==2500,"in the box and the tub");
+                Check(Day(MarketFish.Pollock,mixed,0)==Harbor.Price(3750+large,false),"part of a box counts");
+                // A pelican takes an average fish, and from boxes of one kind exactly that.
+                Check(h.Steal() && h.Worth(MarketFish.Pollock)<2500+large+1250 && h.Worth(MarketFish.Pollock)+h.Worth(MarketFish.Mackerel)<=h.StoredCents+h.CurrentCents,"a bird's share");
+                var pure=RodLoad(2,0,1).Hold;Check(pure.Steal() && pure.Steal() && pure.Worth(MarketFish.Pollock)==pure.StoredCents,"all of it still counts");
+            }
+            finally{System.IO.File.Delete(file);System.IO.File.Delete(file+".lock");}
         }
         // Between the days of a contract the shop sells no boat that would leave the crew unable to finish it.
         static void ContractPurchase()

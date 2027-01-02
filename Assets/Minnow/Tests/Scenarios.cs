@@ -5,7 +5,7 @@ namespace Minnow
 {
     public static partial class Scenarios
     {
-        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetHeldButton,NetLostPresses,NetMouse,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,UpgradePurchase,CrewGearPurchase,ReelFight,UpgradeHaul,UpgradeEffects,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,RodFishTable,RodFishThrownBack,RodFishReserves,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishPrices,FishDistance,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,Permissions,ToteAuthority,ToteMotion,ToteRest,ToteLands,ToteDrawn,ToteLetGo,ToteThrow,ToteHangs,CrewStuck,CrewNotStuck,
+        public static readonly Action[] All={PoweredWater,BracedRepair,WeedGives,PlateBolts,LeakSprays,RepairGrip,BatchRelay,OverloadRace,IsolationAndStop,PowerOwnership,ParkOrWait,AgedCut,IntakeLimits,WinchAuthority,NetHeldButton,NetLostPresses,NetMouse,NetDeployment,NetBreakaway,NetClearance,HoldLimits,ContractQuotas,ContractOffers,ContractThreats,ContractWeather,ContractPurchase,ContractFish,UpgradePurchase,CrewGearPurchase,ReelFight,UpgradeHaul,UpgradeEffects,KitForFish,FishPlaces,FishMovedJobs,PollockFight,PollockTub,RodFishTable,RodFishThrownBack,RodFishReserves,SalmonDay,SalmonNet,SalmonHeron,FishSizes,FishPrices,FishDistance,FishFreshness,FishTub,FishColours,FishAirborne,FishLook,JobGrounds,JobChartPicture,MenuKeys,MenuCatches,RegionSwitch,NeedleWater,WhiteShelfWater,CareerOldSaves,CareerEndless,CareerDesk,CareerWhole,CommercialTrip,LineKitLayout,LineKitPurchase,LineKitTestCompany,UnpaidGuestReturn,ExposureSurvivesThrow,RouteAndFix,ChartMarkers,ChartQueue,HelmSonar,SounderEvidence,PocketLedger,DynamicRail,CompoundClaims,ChartGeometry,Idle,Jump,Walk,Weight,Station,Recovery,LineRescue,ThrownRing,MovingRescue,RingUnderWay,Permissions,ToteAuthority,ToteMotion,ToteRest,ToteLands,ToteDrawn,ToteLetGo,ToteThrow,ToteHangs,CrewStuck,CrewNotStuck,
             PlantedBoots,LadderSightline,ImmersionRig,SprayBudget,SwimRecovery,RailTransfer,SplashDirection,BoardingPace,EntryCrown,
             CrewReach,CrewLooks,CrewBodies,CrewFeet,CrewStops,CrewStairs,CrewTurns,CrewRenew,GripLifetime,SafeCarry,ThrowAndRecover,ShoveAndCatch,GripCleanup,CrewPermissions,SlapRules,SlapInPort,SlapUnderRoof,
             SixRails,TwoCrewCircuit,AccessRules,ForepeakRecovery,
@@ -30,7 +30,7 @@ namespace Minnow
             MarineSpeed,MarineDrive,MarineAlarm,HelmRelief,BusyDeck,
             HeronWalk,HeronOverboard,ToteUnderWay,HeronFishing,HeronDump,HeronFullHold,HeronTrouble,HeronDrill,HeronTrawling,HeronDeckFish,ShrimpTow,ShrimpSorting,ShrimpTrip,ScallopBeds,ScallopTow,ScallopBoulder,ScallopDeck,ScallopLeftRock,ScallopShucking,ScallopTrip,GillSet,GillCatch,GillAlone,GillRail,GillSeal,GillLoss,GillWords,GillPurchase,GillPen,HeronStability,HeronPurchase,HeronLastTick,QuayWalk,QuayEdge,DisplayWalk,
             IceStraitChart,IceStraitNorthbound,IceStraitShelter,IceStraitFish,IceStraitRegion,IceStraitShapes,SoundingChart,SoundingRegion,SoundingScenery,NoioChart,NoioRegion,NoioJobs,PoleGrounds,PoleBait,PoleFrenzy,PoleSwing,PoleLastBox,PoleTrip,PoleWire,SoloPoles,SoloPolesFull,SoloHandwheel,SoloUnstuck,CareerNoio,NoioGround,
-            BoatIceDeck,BoatIceDavit,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
+            BoatIceDeck,BoatIceDavit,BoatIceCorners,BoatIceFull,BoatIceShapes,BoatIceTools,BoatIceGrowth,BoatIceWash,BoatIcePacket,BoatIceGuide,
             KeysTradePlaces,PromptPictures,DangerWords,FirstTripSteps,TipsRetire,
             NorthboundWalk,NorthboundChute,NorthboundOverboard,NorthboundTote,NorthboundCrab,NorthboundPrompts,NorthboundSorting,NorthboundCrew,NorthboundTrouble,NorthboundStability,NorthboundPurchase,NorthboundCareer,BaitBenchWork,BaitInPot,BaitDeckhand,BaitOverboard,MendTears,MendHaul,MendOverboard,MendWaits,HullDents,HullStrikes,
             KrakenPlaces,KrakenLetsGo,KrakenSuckers,KrakenThrow,KrakenAlone,KrakenButton,KrakenAloft,KrakenGrounded,KrakenLines,KrakenSquall,KrakenNewcomers,KrakenLandings,KrakenCrates,KrakenGrooves,KrakenWords,
@@ -280,6 +280,28 @@ namespace Minnow
                 }
             }
         }
+
+        // The line comes in on a boat that still has way on, as fast as on one that lies still. 5 m/s is the Blue Heron's full speed.
+        static void RingUnderWay()=>EveryBoat(()=>
+        {
+            foreach(float knots in new[]{0f,10f})foreach(float turn in new[]{0f,130f})foreach(float from in new[]{0f,90f,180f,270f})foreach(bool towed in new[]{false,true})
+            {
+                var heading=Quaternion.CreateFromYawPitchRoll(turn*.01745f,0,0);V way=V.Transform(V.UnitZ,heading)*knots/Harbor.MetresToKnots; // m/s over the ground.
+                Frame Hull(int t){V at=new V(1000,Deck.Pick(.8f,HeronHull.Float,NorthboundHull.Float),1000)+way*t*Motor.Dt;return new Frame(at,heading,way,V.Zero,at);}
+                var w=new Watch();w.Join(1);w.Join(2);
+                w.Crew[0].Board(Deck.Rack-V.UnitY*1.08f);
+                V start=Hull(0).World(Deck.Ladder)+28*new V(MathF.Sin(from*.01745f),0,MathF.Cos(from*.01745f));start.Y=0; // Where the ring floats, 28 m off.
+                w.Line=new Ring{State=towed?RingMode.Attached:RingMode.Floating,User=towed?2u:0,Point=start};
+                if(towed){w.Crew[1].Mode=Mode.Towed;w.Crew[1].Pos=start-V.UnitY*1.3f;}
+                var input=new Command[6];int t=0;
+                for(;t<750 && (towed?w.Crew[1].Mode!=Mode.Climbing:w.Line.State!=RingMode.Rack);t++)
+                {
+                    input[0]=new Command{Seq=t+1,Yaw=180,Keys=Buttons.Reel};input[1]=new Command{Seq=t+1};
+                    w.Tick(input,Hull(t),Hull(t+1),sea);
+                }
+                Check(t<750,$"{(towed?"Swimmer":"Ring")} still out after 15 s at {knots} knots, {from} degrees round, turned {turn}, {Hull(t).Local(w.Line.Point)}");
+            }
+        });
 
         static readonly Frame Level=new Frame(new V(0,.8f,0),Quaternion.Identity,V.Zero,V.Zero,V.Zero);
         static void AtBox(Watch w,int i)

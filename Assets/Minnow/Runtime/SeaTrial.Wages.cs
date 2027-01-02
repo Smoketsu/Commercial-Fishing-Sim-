@@ -57,6 +57,7 @@ namespace Minnow
             PaperLook.Bar(new Rect(a.x,y,a.width,26),b.Target>0?b.Banked/(float)b.Target:1);y+=34;
             int days=b.Contract.Days-b.Days.Count; // Days still to fish.
             Sum($"{Money(b.Banked)} of {Money(b.Target)}",days<=0?"":Days(days)+" left",PaperLook.Ink);
+            if(d.Other>0)Sum("Other fish, not counted",Money(d.Other),PaperLook.Ink);
             if(b.Owed==0)Sum("Target made","",PaperLook.Green);
         }
         // Every box of the day and what each of the crew learned.

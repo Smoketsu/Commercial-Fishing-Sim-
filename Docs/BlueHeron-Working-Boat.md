@@ -84,6 +84,21 @@ What can go wrong:
 - Roll 10 degrees while a crate is in the chute and it jams. Lock the feed on deck, then set the brake and hold E at the handwheel below.
 - Run the net, the bilge pump and the chute together for a second and the breaker trips. Any two are fine. An overheated engine trips it too. Reset it at the board in the engine room.
 
+## The life ring
+
+Its post is at the stern to starboard, in reach of the winch controls and of fish that lie loose on deck. Take the ring with E, throw it with the left mouse button, and hold the same button beside the post, with free hands, to haul it in.
+
+The line comes in at 5.6 m/s past the boat, whatever way she has on. Before, it came in at that speed through the water, so at her full speed of about 5 m/s the ring hardly got nearer, and it looked as if hauling did nothing. Boat and ring were measured at -2 to 7 m/s, from eight sides, up to 28 m off, level and rolling, with and without a swimmer: 960 cases on each of the three boats, and every one comes aboard.
+
+The prompt for hauling now stays beside the prompt of the working deck. Before, a loose fish or the winch in reach hid it.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `gone` in `Watch.StepRing` | Watch.cs | How far the ladder moved over the water in this tick, metres. The ring moves as far while it is hauled |
+| `tickHull` | Watch.cs | The boat at the start of the tick |
+| `Watch.Hauling` | Watch.cs | The prompt "Hold LMB  Haul line" |
+| `ship` in `SeaTrial.ShipHint` | SeaTrial.Heron.cs | What the working deck offers where the player stands. Shown behind `Hauling` when both apply |
+
 ## Provisional choices
 
 These are the easiest versions to change later. None of them is approved yet.

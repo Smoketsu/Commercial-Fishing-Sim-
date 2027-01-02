@@ -8,16 +8,17 @@ namespace Minnow
     public readonly struct Contract
     {
         public readonly RegionId Region;     // Where it is fished.
-        public readonly MarketFish Fish;     // What the buyer asks for. Every sale still counts toward the quota.
+        public readonly MarketFish Fish;     // What the buyer asks for.
         public readonly int Days;            // Days to reach the quota, 2 to 4.
         public readonly int Target;          // Quota in dollars, for the crew that signs.
         public readonly TripWeather Weather; // Weather on every day of it.
         public readonly ThreatKind Threat;   // The one threat that may turn up, or None.
+        public readonly bool Strict;         // Only Fish counts toward the quota. Other kinds still bring money. False for contract one, and for those signed before this rule: there every sale counts.
         public bool Night=>Fish==MarketFish.Squid; // Squid come to a light only in the dark, so its days at sea are nights.
-        public Contract(RegionId region,MarketFish fish,int days,int target,TripWeather weather,ThreatKind threat)
-        {Region=region;Fish=fish;Days=days;Target=target;Weather=weather;Threat=threat;}
+        public Contract(RegionId region,MarketFish fish,int days,int target,TripWeather weather,ThreatKind threat,bool strict=true)
+        {Region=region;Fish=fish;Days=days;Target=target;Weather=weather;Threat=threat;Strict=strict;}
         // Contract one, and every contract from before they were generated.
-        public static Contract Classic(int target)=>new Contract(RegionId.GullInlet,MarketFish.Mackerel,3,target,TripWeather.Unsettled,ThreatKind.None);
+        public static Contract Classic(int target)=>new Contract(RegionId.GullInlet,MarketFish.Mackerel,3,target,TripWeather.Unsettled,ThreatKind.None,false);
     }
 
     // A way to fill the hold. One row in All lets the generator ask for that fish.
@@ -25,7 +26,7 @@ namespace Minnow
     {
         public MarketFish Fish;       // What it catches.
         public string Gear;           // Shown to players.
-        public int Day;               // Dollars one good day brings at fresh prices. Quotas are kept below this.
+        public int Day;               // Dollars one good day brings in this fish at fresh prices. Other fish in the same hold don't count toward a quota. Quotas are kept below this.
         public Installation? Buy;     // Gear to buy first. Null when the starting boat already has it.
         public bool Heron;            // Needs the Blue Heron. A plan that buys the Northbound needs her. The rest need Tin Minnow, because her gear fits neither.
         // A company with both big boats picks one each day, so the plans of both are ready.
@@ -33,13 +34,13 @@ namespace Minnow
             Buy==Installation.Northbound || !owns(Installation.Heron) && !owns(Installation.Northbound));
 
         public static readonly CatchPlan[] All={
-            // Six boxes of four. $25 mackerel.
-            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Rods",Day=600},
+            // Six boxes of four at $25, less a quarter for the other kinds that take a rod's hook, see RodFish.
+            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Rods",Day=450},
             // Two full sets of 12 at $37.50.
             new CatchPlan{Fish=MarketFish.Herring,Gear="Net",Day=900,Buy=Installation.Net},
-            // The kit lands two or three fish a set, and a set takes about eight minutes. Two boxes, and four of rod fish.
-            new CatchPlan{Fish=MarketFish.Cod,Gear="Longline kit",Day=640,Buy=Installation.LineKit},
-            new CatchPlan{Fish=MarketFish.Halibut,Gear="Longline kit",Day=640,Buy=Installation.LineKit},
+            // The kit lands two or three fish a set, and a set takes about eight minutes. Two boxes.
+            new CatchPlan{Fish=MarketFish.Cod,Gear="Longline kit",Day=320,Buy=Installation.LineKit},
+            new CatchPlan{Fish=MarketFish.Halibut,Gear="Longline kit",Day=320,Buy=Installation.LineKit},
             // Twelve boxes from her stern net, a small part of what she can carry.
             new CatchPlan{Fish=MarketFish.Mackerel,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},
             new CatchPlan{Fish=MarketFish.Herring,Gear="Blue Heron net",Day=1800,Buy=Installation.Heron,Heron=true},
@@ -51,8 +52,8 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.Squid,Gear="Jig lines at night",Day=600},
             // One fish. The limit of three is left for a very good crew. An estimate.
             new CatchPlan{Fish=MarketFish.Tuna,Gear="Tuna rods and harpoon",Day=600},
-            // The same boxes as mackerel at the same price. An estimate, because a pollock takes longer to bring in.
-            new CatchPlan{Fish=MarketFish.Pollock,Gear="Rods",Day=600},
+            // The same as mackerel. An estimate, because a pollock takes longer to bring in.
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Rods",Day=450},
             new CatchPlan{Fish=MarketFish.Pollock,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},
             // The same boxes as herring at the same price.
             new CatchPlan{Fish=MarketFish.Salmon,Gear="Net",Day=900,Buy=Installation.Net},
@@ -63,9 +64,9 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.Skipjack,Gear="Blue Heron poles",Day=900,Buy=Installation.Heron,Heron=true},
             // Eight boxes of four at $37.50. Fewer than herring, because every shell is opened by hand and the rock has to go back. An estimate.
             new CatchPlan{Fish=MarketFish.Scallop,Gear="Blue Heron dredge",Day=1200,Buy=Installation.Heron,Heron=true},
-            // What a good day brings with the longline kit and with rods. The net can bring more. Left alike until prices are balanced.
-            new CatchPlan{Fish=MarketFish.Cod,Gear="Gillnet",Day=640,Buy=Installation.Gillnet},
-            new CatchPlan{Fish=MarketFish.Pollock,Gear="Gillnet",Day=600,Buy=Installation.Gillnet},
+            // What a script brings of each fish on a middling day, see Docs/Gillnets.md. For pollock the rods help.
+            new CatchPlan{Fish=MarketFish.Cod,Gear="Gillnet",Day=400,Buy=Installation.Gillnet},
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Gillnet",Day=450,Buy=Installation.Gillnet},
         }; // Add new ones at the end. The shuffle of the offers goes by their place here.
     }
 

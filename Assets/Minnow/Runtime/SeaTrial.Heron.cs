@@ -195,7 +195,9 @@ namespace Minnow
         {
             if(Deck.Boat==Boat.Northbound)return CrabHint(self,fallback);
             int seat=ShipSeat(self);
-            return seat<0 || self.Patch!=0 && ShipJob(self,seat,false)==Chore.None?fallback:ShipGuide.Hint(shipSeen,seat)??fallback;
+            if(seat<0 || self.Patch!=0 && ShipJob(self,seat,false)==Chore.None || ShipGuide.Hint(shipSeen,seat) is not string ship)return fallback; // ship: what the working deck offers here.
+            // The life ring's post stands in reach of the winch and of loose fish. Hauling the line in takes the mouse and those take keys, so both are shown.
+            return self.Hands<HandPose.Crate && fallback.StartsWith(Watch.Hauling)?Watch.Hauling+"     "+ship:ship;
         }
         void ShipHud(float w,float h)
         {

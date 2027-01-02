@@ -55,10 +55,17 @@ namespace Minnow
             Check(p.Join(OldHost,"Skipper",1)==0 && p.Join(OldMate,"Mate",2)==1,"crew back");
             return p;
         }
+        // Turns the signed job into one from before only its own fish counted, for tests about money and days that always sell mackerel. What a job counts: ContractFish.
+        static void AnyFish(Payday p)
+        {
+            var c=p.Book.signed;
+            if(c.Strict)p.Book.signed=new Contract(c.Region,c.Fish,c.Days,c.Target,c.Weather,c.Threat,false);
+        }
         // Sails and settles one day with a full chest of mackerel. offer: contract to sign, when one is due.
         static void Work(Payday p,int offer=0)
         {
             Check(p.Depart(1,p.Book.Revision,offer),"depart");ReturnToBuyer(p);
+            AnyFish(p);
             Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),RodLoad(6)) && p.Pay(1,p.Book.Revision,new[]{0,0}),"day");
         }
         static void CareerOldSaves()
@@ -125,7 +132,7 @@ namespace Minnow
                         if(pass==0){Check(p.Pay(1,p.Book.Revision,new[]{0,0}),"wages "+p.Error);p=Open(path);}
                     }
                     string now=File.ReadAllText(path)[..4];
-                    Check(new[]{"CFYC","CFY9","CFYX"}.Contains(now) && now!=mark,"an older build refuses "+now);
+                    Check(new[]{"CFYC","CFYD","CFYZ"}.Contains(now) && now!=mark,"an older build refuses "+now);
                     // Marks of two test versions that kept only the deckhand or only the sizes. Nobody outside had them, so they are refused, never guessed at.
                     foreach(string odd in new[]{"CFYA","CFY7","CFYV","CFYB","CFY8","CFYW"})
                     {
@@ -185,7 +192,7 @@ namespace Minnow
                         guest.Offers().SequenceEqual(p.Book.Offers()),"guest agrees");
                 }while(p.Book.Stage==TripStage.Paid);
                 Check(p.Book.Continue && p.Book.Period==period && p.Book.Days.Count==p.Book.Contract.Days && p.Book.Cash==opening+600*p.Book.Days.Count &&
-                    (period==1 || p.Book.Contract.Equals(desk[0])),"contract "+period);
+                    (period==1 || (p.Book.Contract.Region,p.Book.Contract.Fish,p.Book.Contract.Days,p.Book.Contract.Target)==(desk[0].Region,desk[0].Fish,desk[0].Days,desk[0].Target)),"contract "+period);
             }
             Check(past.Distinct().Count()>past.Count*9/10 && biggest<2000,"days differ, and reports stay small "+biggest);
         }
