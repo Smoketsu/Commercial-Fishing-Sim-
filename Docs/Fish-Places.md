@@ -53,7 +53,7 @@ What a whole day in Gull Inlet brings, from `Tools/CampaignTrial`'s scripted pla
 
 - The farthest net ground, Outer edge in Bell Bank, takes the Blue Heron 12.9 of the day's 21 minutes out and home. A scripted helm reached every new net and longline ground and came home without touching anything.
 - Jobs still send the crew to one of the nearest good grounds, never only to the far ones. A few halibut jobs now name a new ground.
-- The new grounds in the five charted regions lie where squalls pass, as the older ones do. So a long trip can meet weather. Those of Gull Inlet don't have to.
+- The new grounds in the five charted regions lie where squalls pass, as the older ones do. Only Bell Bank's five rod banks were not placed by that. So a long trip can meet weather. Those of Gull Inlet don't have to.
 - Every kind stays in the region it already lived in. Crab, shrimp, squid, tuna and scallops have no new grounds: all but tuna and scallops pay one price whatever their size, so a far ground would only cost time, and those two already bring the most.
 - Nothing more is sent over the network. Guests only ever get the three feeding schools closest to the boat. Saves are unchanged.
 
