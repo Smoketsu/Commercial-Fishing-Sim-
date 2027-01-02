@@ -70,6 +70,12 @@ namespace Minnow
             shown=used;
             cloth.RecalculateBounds();
         }
+        // Draws only the first ones of what Show was given. strands: how many.
+        public void Cut(int strands)
+        {
+            int ends=Mathf.Min(strands*6,used); // Corners of those strands. Three times as many make their triangles.
+            cloth.SetSubMesh(0,new UnityEngine.Rendering.SubMeshDescriptor(0,ends*3){bounds=cloth.bounds,vertexCount=ends},UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds); // The bounds of all of it do, and the range is given here, so Unity need not look at every corner.
+        }
         public void Dispose()=>Object.Destroy(cloth);
     }
 
@@ -114,6 +120,14 @@ namespace Minnow
             cloth.SetVertices(points);
             if(!same)cloth.SetTriangles(faces,0,false);
             cloth.RecalculateNormals();cloth.RecalculateBounds();
+        }
+        // Draws only the first rings of the one tube that Show was given. rings: how many.
+        public void Cut(int rings)
+        {
+            owner.SetActive(rings>1);
+            const int round=Minnow.Heron.HeronNets.Sides;
+            int ends=Mathf.Min(rings*round,points.Count); // Corners of those rings.
+            if(rings>1)cloth.SetSubMesh(0,new UnityEngine.Rendering.SubMeshDescriptor(0,(ends-round)*6){bounds=cloth.bounds,vertexCount=ends},UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds); // As in StrandMesh.Cut.
         }
         public void Dispose()=>Object.Destroy(cloth);
     }

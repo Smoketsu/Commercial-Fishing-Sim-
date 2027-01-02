@@ -521,8 +521,8 @@ namespace Minnow.Heron
             {
                 float l=p.X-w.L+Radius,r=w.R+Radius-p.X,a=p.Y-w.A+Radius,b=w.B+Radius-p.Y;
                 if(l<=0 || r<=0 || a<=0 || b<=0)return;
-                float least=MathF.Min(MathF.Min(l,r),MathF.Min(a,b));
-                if(least==b)p.Y+=b;else if(least==l)p.X-=l;else if(least==r)p.X+=r;else p.Y-=a;
+                // Never with ==: Unity's Mono reckons in double precision, and a number that it has stored may differ from the same one just worked out.
+                if(b<=MathF.Min(a,MathF.Min(l,r)))p.Y+=b;else if(l<=MathF.Min(r,a))p.X-=l;else if(r<=a)p.X+=r;else p.Y-=a;
             }
             protected override void Hold(ref F p)
             {

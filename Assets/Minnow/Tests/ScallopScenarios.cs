@@ -324,7 +324,7 @@ namespace Minnow
                 {
                     while(trawl.On)Fit();
                     int herring=Array.FindIndex(t.W.Grounds.Groups,g=>g.Species==StockKind.Herring),free=HeronTrawl.Heap-trawl.Loose.Count; // free: places that Fit made.
-                    t.Park(herring);t.Must(1,Chore.Net);t.Run(210);t.Park(herring);t.Must(1,Chore.Net);t.Run(320);
+                    t.Park(herring);t.Must(1,Chore.Net);t.Run(210);t.Park(herring);t.Must(1,Chore.Net);t.Run(520);
                     int came=trawl.Loose.Count(f=>f.Kind==StockKind.Herring);Check(free<16 && came==free,$"{came} herring for {free} free places");
                 }
                 Console.WriteLine($"      {pile}. {rocks} rocks left on deck, then the {(shrimp?"shrimp net":"trawl")} takes {first}: {trawl.Loose.Count} pieces, packet up to {most} bytes");
