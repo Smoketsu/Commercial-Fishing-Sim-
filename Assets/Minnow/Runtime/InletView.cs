@@ -126,6 +126,9 @@ namespace Minnow
             if(id==1)line?.Show(near);
         }
         readonly DockHand[] keepers=new DockHand[LanternRow.Staff.Length]; // The staff of Lantern Row, made the first time the camera is near.
+        readonly DockHand[] ladies=new DockHand[LanternRow.Ladies.Length]; // The women outside Madam Pearl's, made the same way.
+        readonly bool[] charming=new bool[LanternRow.Ladies.Length];       // Which of them are on show.
+        readonly float[] turned=new float[LanternRow.Ladies.Length];       // How far each has turned to the camera from where she faces, degrees to the right.
         readonly bool[] serving=new bool[LanternRow.Staff.Length];         // Whose crew model is on show.
         // Draws them where LanternRow puts them. eye: the camera. visible: this harbor is on screen.
         void Keepers(Vector3 eye,bool visible)
@@ -138,6 +141,20 @@ namespace Minnow
                 if(near)keepers[i]??=DockHand.Hire(transform,closet,who=="Barkeep"?DockHand.Barkeep:who=="Croupier"?DockHand.Croupier:DockHand.Pearl);
                 keepers[i]?.Show(near);
                 if(near)keepers[i]?.Wait(feet,Quaternion.Euler(0,90*way,0));
+            }
+            for(int i=0;i<ladies.Length;i++)
+            {
+                var (x,y,z,way)=LanternRow.Ladies[i];
+                var feet=(Harbor.Berth+new V(x,y,z)).U();
+                var to=eye-feet;                                 // From her to the camera.
+                bool near=charming[i]=closet && visible && DockHand.Close(to.magnitude,lowDetail,charming[i]);
+                if(near)ladies[i]??=DockHand.Lady(transform,closet.ladies,i);
+                ladies[i]?.Show(near);
+                if(!near)continue;
+                // They turn to whoever comes within 9 m, up to 65 degrees.
+                float asked=to.magnitude<9 ? Mathf.Clamp(Mathf.DeltaAngle(90*way,Mathf.Atan2(to.x,to.z)*Mathf.Rad2Deg),-65,65):0;
+                turned[i]=Mathf.MoveTowards(turned[i],asked,Time.deltaTime*80);
+                ladies[i]?.Charm(feet,Quaternion.Euler(0,90*way+turned[i],0),i,Time.time+2.1f*i);
             }
         }
         // Moves that model to where the simple shapes would be. at: the worker's own pivot.

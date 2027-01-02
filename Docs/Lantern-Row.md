@@ -13,6 +13,7 @@ Walk up to a counter and press **E** for its menu, then a number key. **E** agai
 
 - The pint works like the can from the [break menu](Breaks.md): the view rolls and your steps wander for 90 seconds a beer, and you are cut off at three. The can from the break menu is still free. The bar sells company, the round and the Bilgewater.
 - Madam Pearl's is a joke, not a show. Her door stays shut, nobody sees inside, and the evenings are about dominoes, soup and knitting.
+- Three women in 1940s dresses stand outside her house. They turn to whoever comes near, wave, salute or pat a tower of hair, and call out to passing fishermen. They sell nothing and there is no key to press.
 - All money is the game's own. There is nothing to buy with real money.
 
 ## The odds
@@ -61,7 +62,8 @@ Money that only moves between wallets does not raise the company's `Revision` (`
 | `Stops` | Where **E** opens each menu, with its prompt |
 | `Parlour`, `Out` | The room behind Madam Pearl's door, and where people come out |
 | `Staff` | Who works here, where their feet are, and whether they face the street (1) |
-| `Solids` | Every solid thing. `Quayside.Props` includes them |
+| `Ladies` | The three women outside Madam Pearl's: where their feet are, and whether they face the street from the houses' side (1) or from the water's side (-1). First the one in polka dots, then the sailor, then the one with the feather boa |
+| `Solids` | Every solid thing. `Quayside.Props` includes them. A change here needs new network numbers, because host and guests must bump into the same things |
 | `Lanterns` | Where the posts with the strings of lamps stand |
 | `Floor`, `On`, `InBar` | Height of the boards under a point, whether it is on the pier, and whether it is in the bar |
 | `Pint`, `Bilge`, `Evening`, `Stakes` | Prices and stakes in dollars |
@@ -83,6 +85,16 @@ Money that only moves between wallets does not raise the company's `Revision` (`
 | `Payday.Purse` | Takes `price` from a wallet and puts `won` into it in one save |
 | `counter`, `stakeAt`, `curtain` in `SeaTrial.Row.cs` | The open menu, the chosen roulette stake, and when the black has cleared |
 | `evenings`, `Fade` | What the screen says after a visit, and the seconds the black takes to clear |
+| `calls` in `SeaTrial.Row.cs` | What the women call out. Lines take turns, and line 1, 4, 7 and so on belong to the first woman. Each player sees their own, nothing is sent |
+| `CallEvery`, `CallShown` in `SeaTrial.Row.cs` | Seconds from one call to the next, and how long its words stay |
+| `call`, `she`, `words` in `SeaTrial.RowHud` | Which line is being said, who says it, and the point over her hair where it is written. Only within 9 m |
+| `ladies`, `charming`, `turned` in `InletView` | Their models, which of them are on show, and how far each has turned towards the camera, in degrees to the right |
+| `asked` in `InletView.Keepers` | How far she would like to turn: up to 65 degrees to a camera within 9 m, otherwise 0. She turns 80 degrees a second |
+| `DockHand.Lady(parent, closet, who)` | Makes one of them. `closet`: theirs, `CrewCloset.ladies`. `who`: 0 to 2, as in `Ladies` |
+| `DockHand.Charm(feet, way, who, clock)` | Poses one of them each frame. `feet`, `way`: where she stands and faces. `clock`: seconds, different for each of them |
+| `since`, `up`, `beat` in `Charm` | Seconds since her gesture began, how far her hands are in it from 0 to 1, and the beat of the waving and patting from -1 to 1 |
+| `palm`, `fingers`, `thumb`, `share`, `mirror` in `Charm` | Where a hand goes in the gesture and the ways its fingers and thumb point, how much of the gesture that hand makes, and the turn that makes a right hand's numbers fit the left |
+| `CrewFigure.Smile` | A big smile for one frame |
 | `PorchLux`, `RowFade` in `InletBuilder` | Light at Madam Pearl's door in lux, and the distance in metres from which the pier's lights are not drawn |
 | `BarPower`, `CasinoPower`, `RoomReach` in `InletBuilder` | Strength of each light in the bar and in the casino in candela, and how far it shines in metres. Four lights hang in each room. They shine all round, because no sky light gets into the models' closed rooms |
 | `rooms`, `full`, `share` in `InletView` | Those eight lights, their strength in clear weather, and the part of it they give now. `DimRooms` lowers it while the camera opens up at night or in a storm, so the rooms always look the same |

@@ -58,6 +58,14 @@ namespace Minnow
                     foreach(var solid in LanternRow.Solids)Check(!solid.Contains(q,Deck.Radius,1),"Inside "+solid.Name);
                 }
             }
+            // The women outside Madam Pearl's stand on the boards, inside nothing else, and leave room at her door and along the street.
+            foreach(var (x,y,z,_) in LanternRow.Ladies)
+            {
+                var at=new V(x,y,z);
+                Check(LanternRow.Floor(at,y)==y,$"A lady in the air at {at}");
+                Check(LanternRow.Solids.Count(b=>b.Contains(at,.2f,1.8f))==1,$"A lady inside something at {at}");
+                Check(V.Distance(at+Harbor.Berth,LanternRow.Out)>1.2f && MathF.Abs(x+18.6f)>.25f+Deck.Radius,$"A lady in the way at {at}");
+            }
             // Falling or jumping onto the porch over any of its open edges ends on its boards, also when the feet cross the edge lower than it is.
             // x, z: on the edge. yaw: towards the porch. back: centimetres from the edge at the start. cm: height at the start, 0 for a jump.
             foreach(var (x,z,yaw) in new[]{(LanternRow.PorchEdge,-42.2f,270f),(-20.3f,-38.56f,180f),(-20.3f,-45.84f,0f)})
