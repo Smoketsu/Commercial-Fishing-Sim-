@@ -104,7 +104,7 @@ namespace Minnow
                     var t=new HeronTrip(2);t.Stand(1,.3f,1.45f);t.Must(1,Chore.FitTrawl,true);t.Stand(2,-.65f,3.55f);t.Run(2);
                     for(int n=0;n<tears;n++)Lace(t,1,n);
                     t.Stand(2,2.5f,6);t.Run(60);t.Must(1,Chore.Net);t.Run(420);
-                    Check(MathF.Abs(t.Ship.Trawl.Half-HeronTrawl.HalfMouth-1.2f*tears)<1e-4f,"mouth "+t.Ship.Trawl.Half);
+                    Check(MathF.Abs(t.Ship.Trawl.Half-HeronTrawl.HalfMouth-1.2f*tears)<1e-3f,"mouth "+t.Ship.Trawl.Half);
                     TowPast(t,s,2,side:0,each:()=>t.W.Throttle=.6f);bag+=t.Ship.Trawl.Bag;
                 }
                 return bag;

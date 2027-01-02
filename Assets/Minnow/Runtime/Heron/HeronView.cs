@@ -68,17 +68,17 @@ namespace Minnow.Heron
 
         Transform wound;                      // The net on the drum, apart from the drum itself. Null before the model is in.
         static readonly Vector3 hub=new Vector3(-2.07f,1.15f,1.07f); // Middle of the net drum.
-        // Takes the wound net out of the drum's mesh and makes it a part of its own, so that it can get thinner. drum: that part. mesh: its shapes.
+        // Takes the wound net out of the drum's mesh and makes it a part of its own, so that TrawlView can show its own instead. drum: that part. mesh: its shapes.
         void Unwind(Transform drum,Mesh mesh)
         {
-            const float left=-2.92f,right=-1.22f,bare=.45f; // Inner faces of the drum's two cheeks, and the radius of the steel between them, metres.
+            const float left=-2.92f,right=-1.22f,bare=.45f; // Inner faces of the drum's two cheeks, and a radius that the steel between them does not reach, metres.
             var points=mesh.vertices;
             var net=new List<int>();var steel=new List<int>(); // Triangles of each.
             var all=mesh.triangles;
             for(int i=0;i<all.Length;i+=3)
             {
-                float across=0,far=0;            // Middle of the triangle along the axle, and how far from that it is.
-                for(int k=0;k<3;k++){var p=points[all[i+k]]-hub;across+=(p.x+hub.x)/3;far+=new Vector2(p.y,p.z).magnitude/3;}
+                float across=0,far=0;            // Middle of the triangle along the axle, and how far from that it reaches. The model's net is a row of discs, so their sides start at the axle.
+                for(int k=0;k<3;k++){var p=points[all[i+k]]-hub;across+=(p.x+hub.x)/3;far=Mathf.Max(far,new Vector2(p.y,p.z).magnitude);}
                 var to=across>left && across<right && far>bare?net:steel;
                 for(int k=0;k<3;k++)to.Add(all[i+k]);
             }
@@ -212,15 +212,13 @@ namespace Minnow.Heron
         void Gear(HeronWatch w)
         {
             bool trawling=w.Trawl!=null&&w.Trawl.On; // The trawl is on the drum, not the ring net.
-            float shoot=trawling?HeronTrawl.ShootSeconds:4,haul=trawling?HeronTrawl.HaulSeconds:6; // Winch seconds.
-            float spin=w.NetPhase==1?(shoot-w.NetTime)*3:w.NetPhase==3?-(haul-w.NetTime)*3:0;
+            float shoot=trawling?HeronTrawl.ShootSeconds:HeronWatch.RingShoot,haul=trawling?HeronTrawl.HaulSeconds:HeronWatch.RingHaul; // Winch seconds.
+            // Turn of the net drum, radians. Aboard it follows the net that runs over it. Only the practice scene, which draws no such net, turns it by the clock.
+            float spin=trawl!=null&&w.Trawl!=null?trawl.Turned:w.NetPhase==1?-(shoot-w.NetTime)*3:w.NetPhase==3?(haul-w.NetTime)*3:0;
             var drum=parts["drum"];
             drum.localRotation=Quaternion.Euler(spin*Mathf.Rad2Deg,0,0);
             drum.localPosition=hub-drum.localRotation*hub;
-            if(wound){ // The net on the drum gets thinner as it runs out.
-                float thick=trawl!=null&&w.Trawl!=null?trawl.Wound:1;
-                wound.localScale=new Vector3(1,thick,thick);wound.localPosition=new Vector3(0,hub.y,hub.z)*(1-thick);
-            }
+            if(wound)wound.gameObject.SetActive(w.Trawl==null); // Aboard, TrawlView draws the net on the drum, coil by coil.
             var net=parts["wing"];
             bool plain=w.NetPhase!=0&&w.Trawl==null; // Only the practice scene shows the ring as one stiff model. Aboard, TrawlView draws it.
             net.gameObject.SetActive(plain);
@@ -289,11 +287,12 @@ namespace Minnow.Heron
             Carried=Load.None;
             if(!fitted)root.SetPositionAndRotation(new Vector3(w.X,w.Heave,w.Z),Quaternion.Euler(-w.Pitch,w.Heading,w.Roll));
             Power(w.Power);
-            Gear(w);Cargo(w);
+            Cargo(w);
             if(w.Trawl!=null){
                 trawl??=new TrawlView(deck,paint,AddGear,Fish,Rod,SeaLevel);
                 trawl.Show(w,me,yaw,pitch,SeaLevel);
             }
+            Gear(w);                             // After TrawlView, which tells how far the drum has turned.
             if(w.Poles!=null){
                 poles??=new PoleView(deck,paint,AddGear);
                 poles.Show(w,me,yaw,SeaLevel);
