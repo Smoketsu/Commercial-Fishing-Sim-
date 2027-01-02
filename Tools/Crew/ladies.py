@@ -14,20 +14,20 @@ p = A
 # ---------------------------------------------------------------- body
 SHAPE = Body("Lady", (0, .10, .80, 1.00, 1.05, 1.17, 1.23, 1.34, 1.46), .62, (((.085, 0, .85), (.080, -.02, .48), (.078, .01, .12)), (.080, .055, .040)), dict(x0=.085, top=.24, turn=12),
              ((.150, .005, 1.285), (.255, .018, 1.050), (.350, -.030, .840)), .5, (.98, .0150), ((0, .004, 1.27), (0, -.012, 1.450), .043), ((0, -.030, 1.580), (.74, .78, .84)), (-3, -50), None)
-WAIST, HEM = 1.055, .385                                     # heights of the belt and of the skirt's edge, metres
+WAIST, HEM, TRIM = 1.055, .385, .086                         # heights of the belt and of the skirt's edge, and how far the belt is from the middle of the waist, metres
 
 
 def bodice():
     """Chest and shoulders down to the waist."""
     L = Lump((-.30, -.24, .96), (.30, .24, 1.44), .0036)
-    L.add(ball((0, .002, 1.185), (.126, .094, .150)), .04).add(ball((0, -.028, 1.205), (.112, .080, .080)), .05).add(cone((0, 0, 1.10), (0, 0, 1.02), .097, .100), .05)
+    L.add(ball((0, .002, 1.185), (.126, .094, .150)), .04).add(ball((0, -.028, 1.205), (.112, .080, .080)), .05).add(cone((0, 0, 1.09), (0, 0, 1.02), TRIM - .006, TRIM - .003), .045)
     for s in (1, -1): L.add(ball((s * .122, .005, 1.285), .050), .05)
     return L.add(cone((0, .004, 1.29), (0, -.004, 1.36), .060, .050), .05)
 
 
 def flare(z, out=0.0):
     """Radius of the full skirt at height z. out: metres outside it."""
-    return .102 + .235 * np.clip((WAIST - z) / (WAIST - HEM), 0, 1.1) ** .72 + out
+    return TRIM - .001 + .252 * np.clip((WAIST - .022 - z) / (WAIST - HEM), 0, 1.1) ** .62 + out          # below 1, the power rounds the hips. .022: below the belt
 
 
 def skirt(low, high, out=0.0, folds=13, deep=.014, thick=.012):
@@ -93,8 +93,8 @@ def dress(out, bones, kind="shirt", **extra):
     n = SHAPE.neck[2]; B.keep(lambda x, y, z: np.maximum(z - 1.348, WAIST - .02 - z) + 0 * x + 0 * y, .006).cut(cone((0, -.002, 1.30), (0, -.010, 1.42), n + .004, n + .008), .006); solid(out, "bodice", B, kind, .8, **extra)
     solid(out, "skirt", skirt(HEM, WAIST + .005), kind, .6, **extra)
     solid(out, "petticoat", skirt(HEM - .035, HEM + .05, -.034, 26, .006, .009), "white", .5)
-    W = Lump((-.16, -.15, WAIST - .05), (.16, .15, WAIST + .05), .0028); W.add(ring((0, 0, WAIST), (0, 0, 1), .1035, .0085, 2.6), .003); solid(out, "belt", W, "gloss", .5)
-    K = Lump((-.05, -.15, WAIST - .05), (.05, -.08, WAIST + .05), .0018); K.add(box((0, -.1125, WAIST), (.030, .006, .027), .005), .001).cut(box((0, -.118, WAIST), (.018, .010, .015), .003), .002); solid(out, "buckle", K, "metal")
+    W = Lump((-.16, -.15, WAIST - .05), (.16, .15, WAIST + .05), .0028); W.add(ring((0, 0, WAIST), (0, 0, 1), TRIM, .0085, 2.6), .003); solid(out, "belt", W, "gloss", .5)
+    K = Lump((-.05, -.15, WAIST - .05), (.05, -.08, WAIST + .05), .0018); K.add(box((0, -TRIM - .009, WAIST), (.030, .006, .027), .005), .001).cut(box((0, -TRIM - .0145, WAIST), (.018, .010, .015), .003), .002); solid(out, "buckle", K, "metal")
     return top
 
 
@@ -288,7 +288,7 @@ bodies.DYES = {("Lady", "dots"): {**SHOES, "shirt": "d12a2e", "print1": "fff6e6"
                ("Lady", "boa"): {**SHOES, "coat": "12837c", "pom": "ff6fa8", "gloss": "1b1820", "gloss shoe": "1b1820"}}
 paint.DYES.update({"gloss lipstick": "c8142a", "gloss mole": "3a1c16", "shirt": "d12a2e", "print1": "fff6e6", "oil": "ff6fa8", "white": "fbf4e6", "freckles": .0, "thread": "b9c4cf"})          # colours on the head, and no freckles
 build.LOOKS = ["Lady dots Peach doe small laugh none rolls Ginger scarf", "Lady sailor Olive doe small smile none waves Blond dixie", "Lady boa Brown sly small kiss none beehive Black ribbon"]          # the three women, in the order of LanternRow.Ladies
-build.SIZE = {k: 1024 for k in ("Skin", "Hair", "Gear", "Lady-dots", "Lady-sailor", "Lady-boa")}; build.CLEAN = ("Heads", "Lady"); build.OUT = build.OUT / "Ladies"; build.WORK = build.WORK / "ladies"; build.WORK.mkdir(parents=True, exist_ok=True)
+build.SIZE = dict(Skin=1024, Hair=1024, Gear=1024); build.CLEAN = ("Heads", "Lady"); build.OUT = build.OUT / "Ladies"; build.WORK = build.WORK / "ladies"; build.WORK.mkdir(parents=True, exist_ok=True)
 build.BUDGET.update(glove=2600, stocking=500, shoe=900, bodice=1800, skirt=3000, petticoat=1400, belt=400, buckle=200, collar=900, trim=300, sleeve=900, scarf=1500, band0=900, band1=900, boa=10000, buttons=400, lash=700, lipstick=900, mole=60, hair=6000, pearl=300, ribbon=900, hat=1800)
 ease = bodies.ease; head_weights, body_weights = heads.weights, bodies.weights
 

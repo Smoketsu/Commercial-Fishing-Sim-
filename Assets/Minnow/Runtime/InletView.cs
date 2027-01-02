@@ -39,7 +39,7 @@ namespace Minnow
             wasOn=false;                                         // The first frame back draws everything afresh.
             daylight.Restore();
             if(!gameObject.activeInHierarchy)return;             // The workers go away with it.
-            Hand(0,0,false);Hand(1,0,false);Keepers(default,false); // Update brings them back.
+            Hand(0,0,false);Hand(1,0,false);Keepers(default,false);Charm(default,false); // Update brings them back.
         }
         // Keeps the two rooms as bright as in clear weather while the camera opens up at night or in a storm, or their walls turn white. now: Ocean.RoomLight.
         void DimRooms(float now)
@@ -142,6 +142,10 @@ namespace Minnow
                 keepers[i]?.Show(near);
                 if(near)keepers[i]?.Wait(feet,Quaternion.Euler(0,90*way,0));
             }
+        }
+        // Draws the women outside Madam Pearl's, every frame: a hand only stays where Charm puts it for one. eye, visible: as above.
+        void Charm(Vector3 eye,bool visible)
+        {
             for(int i=0;i<ladies.Length;i++)
             {
                 var (x,y,z,way)=LanternRow.Ladies[i];
@@ -229,13 +233,14 @@ namespace Minnow
                 if(wasOn || parts[0].pivot.gameObject.activeSelf)
                 {
                     foreach(var part in parts)if(part.parent<0)part.pivot.gameObject.SetActive(false);
-                    Hand(0,0,false);Hand(1,0,false);Keepers(default,false);
+                    Hand(0,0,false);Hand(1,0,false);Keepers(default,false);Charm(default,false);
                     foreach(var source in sounds)source.Stop();
                 }
                 ActivePieces=0;wasOn=false;return;
             }
             float now=Time.unscaledTime;
             bool cut=!wasOn || epoch!=snap.Epoch;
+            if(!away)Charm(camera.transform.position,true);      // Before the next line, which skips frames on Low.
             if(!cut && now<updateAt && !away)return;
             wasOn=true;epoch=snap.Epoch;
             bool company=book!=null && state!=PortView.Waiting && connected;

@@ -89,7 +89,7 @@ Money that only moves between wallets does not raise the company's `Revision` (`
 | `CallEvery`, `CallShown` in `SeaTrial.Row.cs` | Seconds from one call to the next, and how long its words stay |
 | `call`, `she`, `words` in `SeaTrial.RowHud` | Which line is being said, who says it, and the point over her hair where it is written. Only within 9 m |
 | `ladies`, `charming`, `turned` in `InletView` | Their models, which of them are on show, and how far each has turned towards the camera, in degrees to the right |
-| `asked` in `InletView.Keepers` | How far she would like to turn: up to 65 degrees to a camera within 9 m, otherwise 0. She turns 80 degrees a second |
+| `asked` in `InletView.Charm` | How far she would like to turn: up to 65 degrees to a camera within 9 m, otherwise 0. She turns 80 degrees a second |
 | `DockHand.Lady(parent, closet, who)` | Makes one of them. `closet`: theirs, `CrewCloset.ladies`. `who`: 0 to 2, as in `Ladies` |
 | `DockHand.Charm(feet, way, who, clock)` | Poses one of them each frame. `feet`, `way`: where she stands and faces. `clock`: seconds, different for each of them |
 | `since`, `up`, `beat` in `Charm` | Seconds since her gesture began, how far her hands are in it from 0 to 1, and the beat of the waving and patting from -1 to 1 |

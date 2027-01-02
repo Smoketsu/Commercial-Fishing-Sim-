@@ -168,7 +168,7 @@ A new head part shares textures with the others in its set, so bake that whole s
 
 `ladies.py` makes one body, three dresses, and their own faces, hair and hats, and writes them to `Art/Crew/Ladies`. They have their own
 closet with their own `Wardrobe.json`, so no player can pick their clothes and the crew's textures never need baking again for them.
-The body has the crew's bones, so `CrewFigure` moves it. It has ordinary grown-up proportions: the fun is in the hair, hats, lashes and poses.
+The body has the crew's bones, so `CrewFigure` moves it. It has ordinary grown-up proportions with a belted waist: the fun is in the hair, hats, lashes and poses.
 
        cd Tools/Crew
        python ladies.py sculpt && python ladies.py low
@@ -179,6 +179,7 @@ The body has the crew's bones, so `CrewFigure` moves it. It has ordinary grown-u
 |---|---|
 | `SHAPE` | The body's measurements, in the order that `Body` in `bodies.py` explains |
 | `WAIST`, `HEM` | Heights of the belt and of the skirt's edge, metres |
+| `TRIM` | How far the belt is from the middle of the waist, metres. Smaller is a narrower waist. The skirt and the bodice follow it |
 | `flare(z, out)` | Radius of the full skirt at height `z`, `out` metres outside it |
 | `skirt(low, high, out, folds, deep, thick)` | A skirt between two heights. `folds`: how many pleats, `deep`: of how many metres, `thick`: of the cloth |
 | `dotted(out, key, size, gap, seed)` | Polka dots on part `key`. `size`: radius, `gap`: least distance apart, `seed`: which layout |
