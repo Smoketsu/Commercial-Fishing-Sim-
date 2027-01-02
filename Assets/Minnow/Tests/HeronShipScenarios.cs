@@ -475,7 +475,7 @@ namespace Minnow
             Check(!trawl.Open && trawl.Bag==0 && trawl.Loose.Count>first-10 && trawl.Loose.Count+Hopper(trawl)+Raw(ship)==first,$"{trawl.Loose.Count} of {first} fish on deck, {ship.Plant.Raw} boxes");
             for(int haul=1;haul<4;haul++){Set();for(int n=0;n<100;n++){t.Run(1);most=Math.Max(most,ShipPacket.Write(ship,1).Length);}}
             Check(trawl.Loose.Count>HeronTrawl.Heap-12 && trawl.Loose.Count<=HeronTrawl.Heap,"a full deck: "+trawl.Loose.Count);
-            Check(most>ShipPacket.Datagram && Seen(t).Plant.Trawl.Loose.Count==trawl.Loose.Count,$"a guest sees all of them, packet of {most} bytes");
+            Check(most<=ShipPacket.Datagram && Seen(t).Plant.Trawl.Loose.Count==trawl.Loose.Count,$"a guest sees all of them, packet of {most} bytes");
             // Every one of them goes into a box once.
             int aboard=grounds.Captured;Toss(t);Check(Raw(ship)==aboard && ship.Plant.Raw>HeronTrawl.Heap/4-3,$"{Raw(ship)} of {aboard} fish in {ship.Plant.Raw} boxes");
             // Full racks are the only end. The boxes in them are made up here.

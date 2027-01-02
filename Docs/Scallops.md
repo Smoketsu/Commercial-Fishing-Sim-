@@ -122,7 +122,7 @@ The rest:
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Job.FitDredge` | HeronWatch.cs | Fits the dredge. At the end of the list, because the number goes over the network |
-| `layout` = 154 | HeronShip.cs | Version of the deck packet: 150 brought 3 bytes more for the dredge and the shucking table, 153 two more for `Beds`. 151 was for net mending and 152 for the ring net. 154 is all of them together |
+| `layout` = 155 | HeronShip.cs | Version of the deck packet: 150 brought 3 bytes more for the dredge and the shucking table, 153 two more for `Beds`. 151 was for net mending and 152 for the ring net. 154 is all of them together, and 155 sends the turn of a fish on deck in one byte |
 | `Worth(s)` | HeronShip.cs | Whether the sounder points to school `s`. A scallop bed needs `Thin` scallops, any other school one fish |
 | `Some(t)` | HeronShip.cs | Words for what is in the net |
 | `Pile(t)` | HeronShip.cs | The panel's line on what lies loose on deck, each kind by its own name. `t`: the trawl gear, which holds the pile. Null for a clear deck |

@@ -543,7 +543,7 @@ namespace Minnow.Heron
             {
                 w.Write((byte)f.Slot);w.Write((short)MathF.Round(f.At.X*1000));w.Write((short)MathF.Round(f.At.Y*1000));
                 int time=f.Fall>0?f.Fall:f.Out<DeckFish.Fresh?SpillBed.DropTicks+1+f.Out/4:0; // Five bits: a fall ends after 18 ticks, and the numbers above that are a fresh fish, in steps of 4 ticks.
-                w.Write((short)MathF.Round(f.Yaw*10000));w.Write((byte)(time|Array.IndexOf(loose,f.Kind)<<5));
+                w.Write((sbyte)MathF.Round(f.Yaw*40));w.Write((byte)(time|Array.IndexOf(loose,f.Kind)<<5));
                 w.Write(f.Mark.Bits);
             }
             w.Write((byte)BenchKind);w.Write((byte)Bench.Count);
@@ -571,7 +571,7 @@ namespace Minnow.Heron
             }
             for(int n=r.ReadByte();n>0;n--)
             {
-                var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadInt16()*.0001f};
+                var f=new DeckFish{Slot=r.ReadByte(),At=new F(r.ReadInt16()*.001f,r.ReadInt16()*.001f),Yaw=r.ReadSByte()*.025f}; // Yaw to 1.4 degrees, because every byte counts with 50 fish on deck.
                 int tail=r.ReadByte();f.Mark=new FishMark(r.ReadUInt16());
                 if(tail>>5>=loose.Length)throw new InvalidDataException();
                 int time=tail&31;         // See Write.
