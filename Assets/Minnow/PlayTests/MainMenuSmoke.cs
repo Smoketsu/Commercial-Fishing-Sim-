@@ -178,6 +178,7 @@ namespace Minnow
                 Assert.That(Keys.Changed,Is.False);
 
                 // While the prompt offers R on E, a press of E is R until it is released, also when the prompt is gone by then.
+                // The boat's display is not drawn here, so nothing else lends a key.
                 InputSystem.QueueStateEvent(board,new KeyboardState());
                 InputSystem.Update();
                 Keys.Lend("R");
@@ -194,6 +195,17 @@ namespace Minnow
                 InputSystem.QueueStateEvent(board,new KeyboardState(Key.E));
                 InputSystem.Update();
                 Assert.That(board.eKey.isPressed && !board.rKey.isPressed,Is.True,"E is itself again");
+                // A prompt with a real E takes over at once, without waiting for the loan to run out.
+                InputSystem.QueueStateEvent(board,new KeyboardState());
+                InputSystem.Update();
+                Keys.Lend("R");Keys.Lend(null);
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.E));
+                InputSystem.Update();
+                Assert.That(board.eKey.isPressed && !board.rKey.isPressed,Is.True,"the new prompt's own E");
+                Keys.Lend("R");
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.E,Key.W));
+                InputSystem.Update();
+                Assert.That(board.eKey.isPressed && !board.rKey.isPressed,Is.True,"and a press under way keeps its meaning");
             }
             finally
             {

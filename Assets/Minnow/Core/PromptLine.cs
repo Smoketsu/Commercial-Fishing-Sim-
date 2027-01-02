@@ -50,6 +50,8 @@ namespace Minnow
             parts.RemoveAll(p=>p.Keys.Length>0 && ++keyed>2);
             return parts;
         }
+        /// <summary>Whether the prompt in the middle of the view shows this action. key: the key before it. words: exactly what follows.</summary>
+        public static bool Offers(string text,string key,string words)=>Middle(text).Exists(p=>p.Words==words && Array.IndexOf(p.Keys,key)>=0);
         /// <summary>
         /// Puts the first action on R, F, B, T, P or N on E, if nothing else in the text uses E. So one key does most of the work, and
         /// the others are only needed where two actions meet. key: the key that E then stands in for, or null when nothing changed.

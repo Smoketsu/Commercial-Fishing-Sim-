@@ -25,7 +25,8 @@ namespace Minnow
         {
             if(Event.current.type!=EventType.Repaint)return;
             ReadyType();
-            layout.Begin(w,h);GlassHud(w,h);junkOffer=danceOffer=false;
+            layout.Begin(w,h);GlassHud(w,h);junkOffer=danceOffer=lidOffer=false;boxOffer=-1;
+            Keys.Lend(null);                // Nothing is offered until a prompt is drawn below.
             var fish=latest.Fishing;
             int rail=fish.Owned(Me);
             var rod=fish.At(rail);
@@ -74,7 +75,8 @@ namespace Minnow
                 if(station==Fixture.Chart && free && !rescue)hint=TableAction(self);
                 else hint=CrewPrompt(self,hint);
                 if(self.Mode!=Mode.Ghost)hint=FishingPrompt(self,w,h,hint);
-                if(target.Id!=0 && !rescue && hint!=null && hint.StartsWith("R  "))hint+="     "+GrabWords(target); // E is taken by the crewmate in front of them, so the rod or fish stays on R.
+                if(target.Id!=0 && !rescue && free && PromptLine.OnUse(hint,out string second)!=null && second=="R") // second: the key that E would stand in for.
+                    hint+="     "+GrabWords(target); // E is taken by the crewmate in front of them, so the rod or fish stays on R.
                 var risk=latest.Risk;var water=risk.Water;
                 bool service=DeckDisplay.OfferService(self,free,rescue,risk,latest.Hatch!=0);
                 string repair=RepairHint(self,out float progress);  // What to do at the intake or the plate, or null.
@@ -128,7 +130,13 @@ namespace Minnow
                     string lent=null;               // The key that E stands in for. At the wheel E always leaves it.
                     string shown=pilot?hint:PromptLine.OnUse(hint,out lent);
                     bool drawn=under?ActionHint(shown,progress,1-eyes.WorldToViewportPoint(eyes.transform.TransformPoint(new Vector3(0,-.3f,.55f))).y):ActionHint(shown,progress,AtTable?.84f:.66f);
-                    if(drawn && lent!=null)Keys.Lend(lent);
+                    if(!drawn)lent=null;
+                    Keys.Lend(lent);
+                    if(drawn && latest.Ice!=0)
+                    {
+                        for(int i=0;i<boxJobs.Length;i++)if(PromptLine.Offers(shown,"E",boxJobs[i].Words))boxOffer=i;
+                        lidOffer=PromptLine.Offers(shown,"R",LidWords);
+                    }
                     if(drawn && pilot && wheelSince<0 && hint==Watch.Steering) // Only a lesson that was really shown counts.
                     {
                         wheelSince=Time.unscaledTime;PlayerPrefs.SetInt(WheelPref,PlayerPrefs.GetInt(WheelPref,0)+1);
