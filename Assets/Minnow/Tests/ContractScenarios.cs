@@ -182,14 +182,31 @@ namespace Minnow
                 var mixed=default(Fishery);ref var h=ref mixed.Hold;const int grade=FishMark.GradeTicks;
                 h.Clock=2*grade;h.Land(h.Clock,1);h.Land(h.Clock,0);h.Land(grade,1,50);h.Land(h.Clock,2);
                 int large=FishMark.Pay(CatchHold.Usual,50,1);           // Cents for the large pollock, which lay warm for one grade.
-                Check(h.Worth(MarketFish.Pollock)==2500+large && h.Worth(MarketFish.Mackerel)==2500 && h.Worth(MarketFish.BlackRockfish)==0,"in the tub");
-                h.Freeze();Check(h.Worth(MarketFish.Pollock)==2500+large,"on ice");
+                Check(h.Worth(MarketFish.Pollock,0)==2500+large && h.Worth(MarketFish.Mackerel,0)==2500 && h.Worth(MarketFish.BlackRockfish,0)==0,"in the tub");
+                h.Freeze();Check(h.Worth(MarketFish.Pollock,0)==2500+large,"on ice");
                 h.Latch();h.Land(0,1);
-                Check(h.Worth(MarketFish.Pollock)==2500+large+1250 && h.Worth(MarketFish.Mackerel)==2500,"in the box and the tub");
-                Check(Day(MarketFish.Pollock,mixed,0)==Harbor.Price(3750+large,false),"part of a box counts");
-                // A pelican takes an average fish, and from boxes of one kind exactly that.
-                Check(h.Steal() && h.Worth(MarketFish.Pollock)<2500+large+1250 && h.Worth(MarketFish.Pollock)+h.Worth(MarketFish.Mackerel)<=h.StoredCents+h.CurrentCents,"a bird's share");
-                var pure=RodLoad(2,0,1).Hold;Check(pure.Steal() && pure.Steal() && pure.Worth(MarketFish.Pollock)==pure.StoredCents,"all of it still counts");
+                Check(h.Worth(MarketFish.Pollock,0)==2500+large && h.Worth(MarketFish.Pollock,1)==1250 && h.Worth(MarketFish.Mackerel,0)==2500 && h.Worth(MarketFish.Mackerel,1)==0,"in the box and the tub");
+                Check(Day(MarketFish.Pollock,mixed,0)==Harbor.Price(2500+large,false)+Harbor.Price(1250,false),"part of a box counts");
+                // A pelican takes an average fish, and every kind in that box loses its share.
+                int part=h.Worth(MarketFish.Pollock,0),box=h.BatchCents(0); // Cents for the pollock and for the whole box, before the theft.
+                Check(h.Steal() && h.Worth(MarketFish.Pollock,0)==(int)((long)part*h.BatchCents(0)/box)/50*50 && h.Worth(MarketFish.Pollock,1)==1250,"a bird's share");
+                // Latched boxes of four rod fish. sorts: what is in each, 1 for pollock and 2 for black rockfish. small: one fish of each box is the smallest there is.
+                Fishery Chest(bool small,params int[] sorts)
+                {
+                    var f=default(Fishery);f.Hold.Clock=1;
+                    foreach(int sort in sorts)
+                    {
+                        for(int n=0;n<4;n++)f.Hold.Land(1,sort,small && n==0?0:FishMark.Usual);
+                        f.Hold.Freeze();f.Hold.Latch();
+                    }
+                    return f;
+                }
+                // The bird takes from the last box. That is missing from the kind in it and from no other.
+                var last=Chest(false,1,2);Check(last.Hold.Steal() && Day(MarketFish.Pollock,last,0)==100 && p.Book.Last.Gross==175,"a stolen rockfish costs no credit");
+                last=Chest(false,2,1);Check(last.Hold.Steal() && Day(MarketFish.Pollock,last,0)==75 && p.Book.Last.Gross==175,"a stolen pollock does");
+                // Two boxes of pollock at $87.50 sell for $88 each. They count as much with a rockfish in the tub.
+                var odd=Chest(true,1,1);Check(Day(MarketFish.Pollock,odd,0)==176 && p.Book.Last.Gross==176,"every box is rounded by itself");
+                odd.Hold.Land(1,2);Check(Day(MarketFish.Pollock,odd,0)==176 && p.Book.Last.Gross==201,"another fish takes no credit away");
             }
             finally{System.IO.File.Delete(file);System.IO.File.Delete(file+".lock");}
         }
