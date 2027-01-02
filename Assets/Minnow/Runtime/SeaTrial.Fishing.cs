@@ -25,7 +25,14 @@ namespace Minnow
         // What E does to the box in the tub, in the order of Pack. Words: how the prompt says it.
         static readonly (string Words,FishAction Action)[] boxJobs={("Add ice to this batch",FishAction.Ice),("Seal the iced box",FishAction.Seal),("Pick up sealed box",FishAction.Carry)};
         int boxOffer=-1;                    // Which of boxJobs the prompt on screen shows, -1 for none. DeckHud sets it, and E does that one or nothing.
+        int boxRevision;                    // The box as it was then. Any change to it since makes the press do nothing.
         bool lidOffer;                      // The prompt on screen shows R for closing the lid.
+        // The first action of a prompt if it is about a loose fish or the box in the ice chest, or null. It stays in sight beside the buyer's words.
+        static string CatchWork(string hint,CatchHold h)
+        {
+            string first=hint?.Split("     ")[0]; // What the prompt offers on E.
+            return first=="R  Pick up fish" || first=="E  Open ice chest" && h.Count>0 || System.Array.Exists(boxJobs,j=>first=="E  "+j.Words)?first:null;
+        }
         bool FishInput(Sailor s,Keyboard k,Mouse mouse)
         {
             var fish=latest.Fishing;
@@ -70,7 +77,7 @@ namespace Minnow
                 || CrewRules.Rescue(Focus(s))) return false;
             if(work>=0)
             {
-                if(BoxWork(s,h) && work==(int)h.Stage)local.FishRpc(boxJobs[work].Action,-1,h.Revision); // Or a crewmate was faster, and the next prompt says what is left.
+                if(BoxWork(s,h) && h.Revision==boxRevision)local.FishRpc(boxJobs[work].Action,-1,h.Revision); // Or a crewmate was faster, and the next prompt says what is left.
                 return true;
             }
             int loose=fish.ClosestFish(s.Pos,latest.Cargo);
