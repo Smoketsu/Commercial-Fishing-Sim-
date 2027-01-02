@@ -199,16 +199,15 @@ namespace Minnow
                     string undone=Path.Combine(fresh,"Minnow_Data");
                     WriteBuild(undone,("level0",late),("sub/new",Noise(21,10)));
                     Updater.Stamp(undone,2,open);File.WriteAllText(rest,"n");
-                    if(Path.DirectorySeparatorChar=='\\')   // Windows lets nobody look into it at first.
-                    {
-                        void Deny(string how){using(var tool=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("icacls",$"\"{undone}\" {how}"){UseShellExecute=false,RedirectStandardOutput=true})){tool.StandardOutput.ReadToEnd();tool.WaitForExit();}}
-                        Deny("/deny *S-1-1-0:(RD)");
-                        player=New();player.Look().Wait();
-                        Check(player.Now==Updater.Step.Found && File.Exists(rest) && Directory.Exists(undone),"a folder that cannot be read stays");
-                        player.Fetch().Wait();
-                        Check(player.Now==Updater.Step.Failed && File.Exists(rest) && Directory.Exists(undone),"also when asked to download: "+player.Problem);
-                        Deny("/remove:d *S-1-1-0");
-                    }
+                    if(Path.DirectorySeparatorChar=='\\')   // Another program keeps everybody from looking into it at first.
+                        using(var held=CreateFileW(undone,0x80000000,0,IntPtr.Zero,3,0x02000000,IntPtr.Zero)) // Read, shared with nobody, an existing folder.
+                        {
+                            Check(!held.IsInvalid && Throws<IOException>(()=>Directory.GetFiles(undone)),"the folder is shut");
+                            player=New();player.Look().Wait();
+                            Check(player.Now==Updater.Step.Found && File.Exists(rest) && Directory.Exists(undone),"a folder that cannot be read stays: "+player.Now);
+                            player.Fetch().Wait();
+                            Check(player.Now==Updater.Step.Failed && File.Exists(rest) && Directory.Exists(undone),"also when asked to download: "+player.Problem);
+                        }
                     player=New();player.Look().Wait();
                     Check(!Directory.Exists(undone) && !File.Exists(rest) && File.ReadAllBytes(Path.Combine(Spare("Your files 2"),"sub","new")).SequenceEqual(Noise(21,10)) && !File.Exists(Path.Combine(Spare("Your files 2"),"level0")),"a name on the list is not enough");
                     Left();                                 // Nothing tells which version this was, so all of it is kept.
