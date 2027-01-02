@@ -59,5 +59,17 @@ namespace Minnow.Heron
         };
         public static V Spawn(int i)=>Muster[i%Muster.Length];
         public static float Range(V p,float x,float z)=>(p.X-x)*(p.X-x)+(p.Z-z)*(p.Z-z);
+        // The bench that somebody on deck stands at: 0 sort, 1 gut, 2 ice, or -1. Of those in reach it is the nearest one, so that
+        // the prompt and the hand never belong to different benches. p: feet, model metres.
+        public static int Bench(V p)
+        {
+            int best=-1;float least=9;        // The nearest one so far, and how far away it is, metres squared.
+            for(int n=0;n<3;n++)
+            {
+                float reach=n==2?1.21f:1.15f,far=Range(p,-1.77f,5.17f+1.5f*n); // From the middle of the bench, metres. They stand 1.5 m apart.
+                if(far<=reach*reach && far<least){best=n;least=far;}
+            }
+            return best;
+        }
     }
 }

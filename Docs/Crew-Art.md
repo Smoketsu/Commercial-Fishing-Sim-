@@ -26,10 +26,11 @@ Players choose their own on the main menu under **Your crew member**. Everyone a
 | `Tools/Crew/bodies.py` | The three bodies, their skeleton and measurements, and the four outfits |
 | `Tools/Crew/paint.py` | Painted surfaces |
 | `Tools/Crew/build.py` | Sculpts, makes game models, bakes textures, exports |
+| `Tools/Crew/ladies.py` | The women outside Madam Pearl's, made with the same kit but kept apart. See [The women outside Madam Pearl's](#the-women-outside-madam-pearls) |
 | `Tools/Crew/sheet.py` | Quick contact sheet of head parts |
 | `Tools/Crew/fit.py` | Measures where any choice runs into another, in the game's own poses |
 | `Editor/CrewArt.cs` | Import settings, materials, the closet asset and the creation screen's camera and light |
-| `Runtime/CrewCloset.cs` | One asset holding every model and material. The boat and the menu use the same one |
+| `Runtime/CrewCloset.cs` | One asset holding every model and material. The boat and the menu use the same one. Its `ladies` is a second closet, for the women outside Madam Pearl's |
 | `Runtime/CrewWardrobe.cs` | Reads `Wardrobe.json` and keeps this player's own look |
 | `Runtime/CrewCreator.cs` | The character creation screen |
 | `Runtime/CrewFigure.cs` | One crew member: worn pieces, tints, joints, hands, face, wet and ice |
@@ -162,6 +163,43 @@ A mesh is named `slot_item~Set`. `Set` is the group of textures and the material
    skipping this leaves the old box crew aboard.
 
 A new head part shares textures with the others in its set, so bake that whole set again.
+
+## The women outside Madam Pearl's
+
+`ladies.py` makes one body, three dresses, and their own faces, hair and hats, and writes them to `Art/Crew/Ladies`. They have their own
+closet with their own `Wardrobe.json`, so no player can pick their clothes and the crew's textures never need baking again for them.
+The body has the crew's bones, so `CrewFigure` moves it. It has ordinary grown-up proportions with a belted waist: the fun is in the hair, hats, lashes and poses.
+
+       cd Tools/Crew
+       python ladies.py sculpt && python ladies.py low
+       python ladies.py bake Lady-dots     # also Lady-sailor, Lady-boa, Skin, Hair and Gear
+       python ladies.py export
+
+| Name in `ladies.py` | What it is |
+|---|---|
+| `SHAPE` | The body's measurements, in the order that `Body` in `bodies.py` explains |
+| `WAIST`, `HEM` | Heights of the belt and of the skirt's edge, metres |
+| `TRIM` | How far the belt is from the middle of the waist, metres. Smaller is a narrower waist. The skirt and the bodice follow it |
+| `flare(z, out)` | Radius of the full skirt at height `z`, `out` metres outside it |
+| `skirt(low, high, out, folds, deep, thick)` | A skirt between two heights. `folds`: how many pleats, `deep`: of how many metres, `thick`: of the cloth |
+| `dotted(out, key, size, gap, seed)` | Polka dots on part `key`. `size`: radius, `gap`: least distance apart, `seed`: which layout |
+| `bow(L, c, size, tilt, k)` | A ribbon bow on solid `L`. `c`: its knot, `size`: half its width, `tilt`: how far its left end is up, `k`: how softly it joins |
+| `limbs`, `puffs`, `dress`, `collar` | Arms, stockings and shoes; the sleeves; everything all three wear; a collar cut from the bodice |
+| `dots`, `sailor`, `boa` | The three outfits |
+| `look(out, left, right, brow)` | Eyes as `eyes` in `heads.py`, with painted lids and seven long lashes each. `rim`: points along the lid's edge |
+| `lips(out, w, h, z, top, arch, smile, teeth, gold, mole)` | A mouth as in `heads.py`, with lipstick. `mole`: a beauty spot |
+| `ROW(w, n, hh, z)` | `n` even teeth over a width of 2 `w`. `hh`: half their height, `z`: their middle |
+| `cap(B, off)`, `roll(B, c, axis, R, r, turns, wide, n)` | Hair drawn back from the face, `off` metres off the skin. A curl: `c` its middle, `axis` through it, `R` its radius, `r` the strand, `wide` its length, `n` its steps |
+| `rolls`, `waves`, `beehive`, `scarf`, `dixie`, `ribbon` | The three hairdos, and what goes on top of each |
+| `SHOES`, `bodies.DYES`, `paint.DYES` | Colours all three share, colours of each dress, and colours on the head |
+| `on_head`, `on_body` | Which bones move each part. Lashes close with the lid, and the skirt hangs from the hips |
+
+| Name in `build.py` | What it is |
+|---|---|
+| `SIZE` | Pixels across the textures of a set. Sets that aren't named get 2048 |
+| `CLEAN` | Files whose parts gather no dirt towards the deck |
+| `LOOKS` | What the usual crew places wear, one item for each slot. For the women, who wears what |
+| `first()` | The outfit whose hands give a body its finger bones |
 
 ## Keeping every choice to one standard
 

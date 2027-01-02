@@ -146,10 +146,9 @@ namespace Minnow.Heron
                 if(Near(1.58f,3.45f,1.09f))return Job.Ladder;
                 if(Near(-.48f,1.45f,1.47f))return Job.Net;
                 if(Near(1.13f,8.67f,1.17f))return Locked?Job.Unlock:Job.Lock;
-                if(Near(-1.77f,5.17f,1.15f))return Trawl!=null&&(Trawl.Table.Busy||Trawl.Shuck.Busy)?Job.None:Job.Sort; // Shrimp and scallops are worked with the mouse, see ShrimpTable and ShuckTable.
-                if(Near(-1.77f,6.67f,1.15f))return Job.Cut;
-                if(Near(-1.77f,8.17f,1.21f))return Job.Pack;
-                return Job.None;
+                int bench=HeronDeck.Bench(p);
+                if(bench<0||Trawl!=null&&Trawl.Playing(bench))return Job.None; // A bench with a game is worked with the mouse, see BenchGames.cs.
+                return bench==0?Job.Sort:bench==1?Job.Cut:Job.Pack;
             }
             int bay=Bay(p);
             if(!h.Box&&Nearest(p)>=0&&!alternate)return Job.Pickup;

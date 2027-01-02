@@ -23,6 +23,12 @@ BUDGET = dict(face=3200, lidU=260, eye=420, brow=360, nose=700, lips=600, mouthi
               bootband=700, soles=560, bib=3600, hem=900, pocket=260, flap=220, patches=320, straps=700, buttons=500, vest=3000, vestband0=460, vestband1=460, buckle0=220, buckle1=220, flippers=2000, ribs=800, ankle=220,
               sleeve=1300, coat=3600, coathem=500, placket=460, coatcollar=700, coatflaps=260, yoke=600, rearpockets=260, johns=1500, shorts=1500, shirt=2800, short=700)
 FLESH, HAIR = ("skin", "nose"), ("beard", "brow")
+SIZE = dict(Skin=4096, Gear=4096)                            # pixels across the textures of a set. Sets not named get 2048
+CLEAN = ("Heads",)                                           # files whose parts gather no dirt towards the deck
+# What the six crew places wear before anyone chooses, one item for each slot. _ stands for a space.
+LOOKS = ["Fisherman oilskins Peach wonky bulb grin beard fringe White souwester", "Beanpole oilskins Sunburnt worried droop buck walrus fringe Ginger beanie", "Nugget lifevest Brown wide button beam none none Black goggles",
+         "Fisherman holiday Olive sleepy spud blep chops shaggy Brown captain", "Beanpole raincoat Deep_brown fierce hook grump handlebar fringe Black mackerel", "Nugget holiday Peach worried bulb whistle goatee shaggy Blond duck"]
+first = lambda: next(iter(bodies.OUTFITS))                   # the outfit whose gloves give a body its finger bones
 stem = lambda part: part[:-2] if part[-2:] in (".L", ".R") else part
 
 
@@ -40,21 +46,23 @@ def carve(job):
 
 
 def pieces(got):
-    """Every part as (file, piece, part, set, dyes, sculpt). The set is the group of textures it is painted in."""
+    """Every part as (file, piece, part, set, dyes, sculpt, parts). The set is the group of textures it is painted in. parts: everything sculpted along with it."""
     for (kind, a, b), (parts, _) in got.items():
         for part, q in parts.items():
             if "~" in part: continue
             if kind == "head":
-                make = "Ice" if a == "state" else "Skin" if q[2] in FLESH else "Hair" if q[2] in HAIR else "Gear"; yield "Heads", f"{a}_{b}", part, make, None, q
-            elif b == "neck": yield a, "body_neck", part, "Skin", None, q
+                make = "Ice" if a == "state" else "Skin" if q[2] in FLESH else "Hair" if q[2] in HAIR else "Gear"; yield "Heads", f"{a}_{b}", part, make, None, q, parts
+            elif b == "neck": yield a, "body_neck", part, "Skin", None, q, parts
             elif part.startswith("grips"):
-                if b == "oilskins": yield a, "state_grips", part, "Grips", None, q
-            else: yield a, "outfit_" + b, part, f"{a}-{b}", bodies.DYES[(a, b)], q
+                if b == first(): yield a, "state_grips", part, "Grips", None, q, parts
+            elif q[2] in FLESH:                              # bare arms, the same under every outfit
+                if b == first(): yield a, "body_arms", part, "Skin", None, q, parts
+            else: yield a, "outfit_" + b, part, f"{a}-{b}", bodies.DYES[(a, b)], q, parts
 
 
 def load(): return pickle.load(open(WORK / "sculpt.pkl", "rb"))
 def sets(got): return list(dict.fromkeys(p[3] for p in pieces(got) if p[3] not in ("Ice", "Grips")))
-def joints(name, got): return heads.BONES if name == "Heads" else bodies.skeleton(bodies.BODIES[name], got[("body", name, "oilskins")][1])
+def joints(name, got): return heads.BONES if name == "Heads" else bodies.skeleton(bodies.BODIES[name], got[("body", name, first())][1])
 
 
 def do_sculpt(only):
@@ -90,7 +98,7 @@ def do_low():
     """Cut every part down to game size and lay out its textures."""
     import bpy
     got = load(); bpy.ops.wm.read_factory_settings(use_empty=True)
-    for file, piece, part, make, _, q in pieces(got):
+    for file, piece, part, make, _, q, _ in pieces(got):
         o = mesh(f"{file}|{piece}|{part}|{make}", q); n = len(q[1]); m = o.modifiers.new("d", "DECIMATE"); m.ratio = min(1, BUDGET.get(stem(part), 500) / n); m.use_collapse_triangulate = True
         bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="d"); o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
         if stem(part) == "eye": v, t = np.asarray(q[0]), q[3]["t"]; mid = v.mean(0); o["gaze"] = (v[np.argmin(t)] - mid).tolist(); o["mid"] = mid.tolist()          # where it looks, and its middle
@@ -124,12 +132,12 @@ def do_bake(make, size):
     b = sc.render.bake; b.use_selected_to_active = True; b.cage_extrusion = .012; b.max_ray_distance = .03; b.margin = 0; b.use_clear = False       # do_bake fills the gaps itself
     mat = bpy.data.materials.new("target"); mat.use_nodes = True; node = mat.node_tree.nodes.new("ShaderNodeTexImage"); mat.node_tree.nodes.active = node
     highs, lows = [], []
-    for file, piece, part, m, dyes, q in pieces(got):
+    for file, piece, part, m, dyes, q, parts in pieces(got):
         if m != make: continue
         away = (3.0 * len(lows), 0, 0)                       # each part is painted on its own, clear of its neighbours, so one bake does them all
-        low = bpy.data.objects[f"{file}|{piece}|{part}|{make}"]; low.data.materials.clear(); low.data.materials.append(mat); parts = got[("head", *piece.split("_", 1)) if file == "Heads" else ("body", file, "neck" if part == "neck" else piece.split("_", 1)[1])][0]
+        low = bpy.data.objects[f"{file}|{piece}|{part}|{make}"]; low.data.materials.clear(); low.data.materials.append(mat)
         for k in (part, part + "~thread"):
-            if k in parts: o = mesh("high " + k, parts[k]); o.data.materials.append(surface(parts[k][2], stem(k.split("~")[0]), dyes, worn_low=file != "Heads")); o.location = away; highs.append(o)
+            if k in parts: o = mesh("high " + k, parts[k]); o.data.materials.append(surface(parts[k][2], stem(k.split("~")[0]), dyes, worn_low=file not in CLEAN)); o.location = away; highs.append(o)
         low.location = away; lows.append(low)
     bpy.ops.object.select_all(action="DESELECT"); img = {}
     for o in lows: o.select_set(True)
@@ -222,20 +230,21 @@ def do_export():
     none = lambda d: ["none", *d]
     slots = [slot("body", "Body", [s["Key"] for s in shapes]), slot("outfit", "Outfit", list(bodies.OUTFITS)), slot("skin", "Skin", list(SKINS)), slot("eyes", "Eyes", list(heads.EYESETS)), slot("nose", "Nose", list(heads.NOSES)), slot("mouth", "Mouth", list(heads.MOUTHS)),
              slot("beard", "Facial hair", none(heads.BEARDS)), slot("hair", "Hair", none(heads.HAIRS)), slot("dye", "Hair colour", list(DYES)), slot("hat", "Headgear", none(heads.HATS))]
-    looks = ["Fisherman oilskins Peach wonky bulb grin beard fringe White souwester", "Beanpole oilskins Sunburnt worried droop buck walrus fringe Ginger beanie", "Nugget lifevest Brown wide button beam none none Black goggles",
-             "Fisherman holiday Olive sleepy spud blep chops shaggy Brown captain", "Beanpole raincoat Deep brown fierce hook grump handlebar fringe Black mackerel", "Nugget holiday Peach worried bulb whistle goatee shaggy Blond duck"]
     worn = []                                                # the six crew places before anyone chooses: one index per slot
-    for look in looks: w = look.replace("Deep brown", "Deep_brown").split(); worn.append(dict(Worn=[s["Items"].index(k.replace("_", " ")) for s, k in zip(slots, w)]))
+    for look in LOOKS: w = look.split(); worn.append(dict(Worn=[s["Items"].index(k.replace("_", " ")) for s, k in zip(slots, w)]))
     (OUT / "Wardrobe.json").write_text(json.dumps(dict(Slots=slots, Shapes=shapes, Skins=list(SKINS.values()), Dyes=list(DYES.values()), Looks=worn), indent=1) + "\n")
 
 
-if __name__ == "__main__":
+def main():
     what, *rest = sys.argv[1:]; t = time.time()
     if what == "check":                                      # mend() must fill a gap from its own part, even when another part is nearer
         a, b = np.array([[1, 1, 1, 1, 2, 2]]), np.array([[0, 0, 0, 1, 0, 0]], bool); a[0, 2] = 0; y, x = mend(b | (a == 0), a); assert x[0, 3] == 1 and x[0, 4] == 4, x
     elif what == "sculpt": do_sculpt(rest)
     elif what == "low": do_low()
     elif what == "sets": print(*sets(load()))
-    elif what == "bake": do_bake(rest[0], int(rest[1]) if len(rest) > 1 else 4096 if rest[0] in ("Skin", "Gear") else 2048)
+    elif what == "bake": do_bake(rest[0], int(rest[1]) if len(rest) > 1 else SIZE.get(rest[0], 2048))
     elif what == "export": do_export()
     print(what, round(time.time() - t), "s", file=sys.stderr)          # not on the line that sets prints
+
+
+if __name__ == "__main__": main()

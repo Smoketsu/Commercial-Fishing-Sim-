@@ -1,6 +1,6 @@
 # Noio Bay
 
-The warm-water region, planned for contract eight onward. **Status:** closed. The place is in the game: water, sea floor, hills, mountains, harbor, birds and chart. Its main job is [pole-and-line tuna](Poles.md). No desk offers it until it has been played. The bay was first seen in Unity on 27 December 2026, see [Check in Unity](#check-in-unity). So were the poles.
+The warm-water region, offered from contract eight onward, to companies that own the Blue Heron or can buy her. **Status:** open since 2 January 2027, when Nate asked for it in the main game to playtest it there. The place is in the game: water, sea floor, hills, mountains, harbor, birds and chart. Its main job is [pole-and-line tuna](Poles.md). Nobody has played a whole day there by hand yet. The bay was first seen in Unity on 27 December 2026, see [Check in Unity](#check-in-unity). So were the poles.
 
 It is **Kāneʻohe Bay on Oʻahu, Hawaii**, with the pier at Heʻeia Kea as home. Nate chose the place on 25 December 2026 and said yes to the [map](https://claude.ai/artifact/DDqGKKqvB22UeM6mYHUDYY) on 27 December. The name is invented: the noio is the black noddy, the bird that shows Hawaiian fishermen where the tuna are.
 
@@ -16,7 +16,7 @@ The bay is larger than a chart, so distances are squeezed to about a quarter. De
 
 The islet of Kapapa and the sandbar are only shapes here. Kapapa has a shrine, and people tell of burials on the sandbar. Neither is mentioned in the game.
 
-**A signed job there.** No desk offers the bay while it is closed, and `PortCodec` refuses any save, copy or host's report that holds a job in a region without fish. The bay has skipjack now, so the protocol numbers went up. That also means a job there now passes. It would take an edited save, because no desk offers one, and the company could sail and finish it. `PortCodec` does not ask whether a region is open, on purpose: tests close and open regions while jobs there go on. The check is `NoioJobs`.
+**A signed job there.** `PortCodec` refuses any save, copy or host's report that holds a job in a region without fish. `PortCodec` does not ask whether a region is open, on purpose: tests close and open regions while jobs there go on. The check is `NoioJobs`.
 
 **Not for real navigation.** The depths were not compared with a nautical chart.
 
@@ -107,11 +107,10 @@ Generate Sea Trial first. Then run the play test `ShowsNoioBay` and take picture
 
 ## Next
 
-Before the bay opens (`Open` in [Region.cs](../Assets/Minnow/Core/Region.cs)):
+Play a day there by hand, alone and with two or more players, and the tutorial for the [poles](Poles.md) to its end. In Unity only scripted play tests have fished so far, and the tutorial has only been started. [Poles.md](Poles.md#play-it-by-hand) has the quickest ways in. `Open=false` in [Region.cs](../Assets/Minnow/Core/Region.cs) takes the bay off every desk again. A contract already signed there can still be finished.
 
-1. Play a day there by hand, alone and with two or more players, and the tutorial for the [poles](Poles.md) to its end. In Unity only scripted play tests have fished so far, and the tutorial has only been started.
-2. Paint the postcard, `MenuCard-NoioBay.jpg`, see [Menus.md](Menus.md). Without it the job shows the bay's name on plain paper.
+Its postcard for the job table is `MenuCard-NoioBay.jpg`, see [Menus.md](Menus.md). It has not been seen in Unity yet.
 
-Done outside Unity: the quota, the tutorial, the shop's list of fish, and the scripted companies in `CareerNoio` and `CampaignTrial`. The boat needs 10.8 minutes from the pier to the reef edge and home, about as long as the longest way in [The Sounding](Sounding.md), which has 85. So `Share` stays 80.
+Done outside Unity: the quota, the tutorial, the shop's list of fish, and the scripted companies in `CareerWhole` and `CampaignTrial`. The boat needs 10.8 minutes from the pier to the reef edge and home, about as long as the longest way in [The Sounding](Sounding.md), which has 85. So `Share` stays 80.
 
-After that, more fish, and squalls.
+After that, more fish, and squall paths of its own. Squalls take Gull Inlet's path here, see [Danger.md](Danger.md).

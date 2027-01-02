@@ -17,8 +17,8 @@ namespace Minnow
         public int Held;         // Ticks in somebody's hand. Host only.
     }
 
-    // A table where the crew grabs strays with the mouse and flicks them over the side. ShrimpTable and CrabTable say what is on it.
-    // ShuckTable uses the same hands for a knife.
+    // A table where the crew grabs strays with the mouse and flicks them over the side. ShrimpTable, FishTable and CrabTable say what is on it.
+    // ShuckTable and GutBench use the same hands for a knife, and IceBench for a scoop.
     // The hand is where the player looks, so this needs no messages of its own. Only the host moves anything.
     // Every number marked "trial" is an assumption.
     public abstract class SortTable
@@ -31,6 +31,7 @@ namespace Minnow
         const float room=.3f,crawl=.5f;                // A loose crab keeps this far from the rim on every side but the players', so a hand fits behind it. Metres, and metres a second. Trial.
         const int nipTicks=60,patience=125;            // How long a pinched hand hurts, and how long a crab stays quiet in it. Trial.
         const int flight=22;                           // Ticks a flicked stray flies.
+        const float ahead=.45f;                        // A keeper this far past the fore rim has landed on the next bench, metres. Trial.
         const float dt=.02f;                           // One tick, seconds.
 
         readonly float left,right,aft,fore;            // Rim of the table.
@@ -63,8 +64,12 @@ namespace Minnow
         }
         // Height of the table above the deck, metres.
         protected abstract float Height {get;}
-        // Metres that x lies beyond the rim they are thrown over. Negative on the table.
-        float Past(float x)=>side<0?left-x:x-right;
+        // Whether stray k is a keeper, which goes forward to the next bench. Everything else goes over the side.
+        protected virtual bool Onward(int k)=>false;
+        // Whether stray k flops about by itself.
+        protected virtual bool Flops(int k)=>!Strays[k].Crab;
+        // Metres that stray k lies beyond the rim it has to cross. Negative on the table.
+        float Past(int k)=>Onward(k)?Strays[k].At.Y-fore:side<0?left-Strays[k].At.X:Strays[k].At.X-right;
 
         public bool Hurt(int seat)=>nip[seat]>0;
         // The pitch that aims from Eye at what a camera at another height has in its crosshair. pitch: of the camera, degrees down.
@@ -123,7 +128,7 @@ namespace Minnow
         protected virtual bool Act(int i,bool down,bool fresh)
         {
             int mine=Array.FindIndex(Strays,s=>s.On && s.Seat==i);
-            if(mine>=0){Carry(ref Strays[mine],i,down);return false;}
+            if(mine>=0){Carry(mine,i,down);return false;}
             if(!fresh)return false;
             Grab(i,hand[i].Value);
             return Array.Exists(Strays,s=>s.On && s.Seat==i);
@@ -153,8 +158,9 @@ namespace Minnow
             nip[seat]=nipTicks;s.Seat=-1;
             s.At=Inside(s.At);s.Speed=-Way(s.Yaw)*.8f; // It backs away.
         }
-        void Carry(ref Stray s,int seat,bool down)
+        void Carry(int k,int seat,bool down)
         {
+            ref var s=ref Strays[k];
             if(down)
             {
                 s.At=hand[seat].Value;
@@ -164,17 +170,19 @@ namespace Minnow
             // Let go. A quick hand throws it. Past the rim it goes over in any case.
             s.Seat=-1;
             s.Speed=speed[seat].Length()>4?F.Normalize(speed[seat])*4:speed[seat];
-            if(Past(s.At.X)>0 || s.Speed.Length()>=flick)s.Air=flight;
+            if(Past(k)>0 || s.Speed.Length()>=flick)s.Air=flight;
             else {s.At=Inside(s.At);s.Speed=F.Zero;}
         }
         void Slide(ref Stray s,int k,F slope)
         {
             if(s.Air>0)
             {
-                if(Past(s.At.X)>0)s.Speed.X=side*MathF.Max(side*s.Speed.X,1.5f); // Clears the gap to the bulwark.
+                bool on=Onward(k);
+                if(Past(k)>0){if(on)s.Speed.Y=MathF.Max(s.Speed.Y,1.5f);else s.Speed.X=side*MathF.Max(side*s.Speed.X,1.5f);} // Clears the gap to the next bench, or to the bulwark.
                 s.At+=s.Speed*dt;
-                if((s.At.X-sea)*side>0)s.On=false;
-                else if(Past(s.At.X)<=0 && --s.Air==0){s.At=Inside(s.At);s.Speed*=.3f;}
+                if(on)s.At.X=Inside(s.At).X;           // Nobody loses a keeper over the side.
+                if(on?Past(k)>ahead:(s.At.X-sea)*side>0)s.On=false;
+                else if(Past(k)<=0 && --s.Air==0){s.At=Inside(s.At);s.Speed*=.3f;}
                 return;
             }
             F touch=default;float near=.45f; // The closest hand on the table, and how far a crab notices it.
@@ -189,7 +197,7 @@ namespace Minnow
                 var way=new F(Math.Clamp(s.At.X,side<0?left+room:left,side<0?right:right-room),Math.Clamp(s.At.Y,aft+room,fore-room))-s.At; // Away from the rim.
                 if(way.Length()>0)s.At+=way*MathF.Min(1,crawl*dt/way.Length());
             }
-            if(!s.Crab && (clock+k*37)%90==0) // A fish flops.
+            if(Flops(k) && (clock+k*37)%90==0) // A fish flops.
             {
                 s.Yaw=MathF.IEEERemainder(s.Yaw+1.9f,2*MathF.PI);s.Speed+=Way(s.Yaw)*.7f;
             }

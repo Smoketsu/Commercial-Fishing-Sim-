@@ -15,6 +15,7 @@ namespace Minnow
         readonly bool stower;             // True works the hold. False works the net, the benches and the chute.
         readonly int catchFish;           // Shoot and haul only with this many fish in the ring.
         readonly DeckWalk walk=new DeckWalk();
+        readonly BenchHand bench=new BenchHand(); // Plays the games at the three benches.
         int wait;                         // Ticks until the next press, so that the answer can arrive first.
         int set;                          // Ticks the net has lain in the water.
         int hauls;                        // Nets hauled so far.
@@ -40,6 +41,7 @@ namespace Minnow
             var hand=w.Crew[seat];
             hand.Pos=self.Pos+V.UnitZ*HeronHull.Mid;hand.Active=true;
             if(Range(self.Pos,at)>.15f)return walk.Step(seq,self,at);
+            if(want is Chore.Sort or Chore.Cut or Chore.Pack && bench.Step(ref still,w.Trawl,want==Chore.Sort?0:want==Chore.Cut?1:2,seat,hand.Pos))return still;
             if(want!=Chore.None && wait==0 && w.Context(seat,alt)==want){job=want;wait=want==Chore.Toss?76:25;if(want==Chore.Net && w.NetPhase==2)hauls++;}
             return still;
         }

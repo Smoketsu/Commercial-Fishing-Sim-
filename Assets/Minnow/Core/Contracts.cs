@@ -29,7 +29,7 @@ namespace Minnow
         public int Day;               // Dollars one good day brings in this fish at fresh prices. Other fish in the same hold don't count toward a quota. Quotas are kept below this.
         public Installation? Buy;     // Gear to buy first. Null when the starting boat already has it.
         public bool Heron;            // Needs the Blue Heron. A plan that buys the Northbound needs her. The rest need Tin Minnow, because her gear fits neither.
-        // A company with both big boats picks one each day, so the plans of both are ready.
+        // A company with both big boats has the one that the contract needs each day, see OnlyBoat, so the plans of both are ready.
         public bool Ready(Func<Installation,bool> owns)=>(Buy==null || owns(Buy.Value)) && (Heron?owns(Installation.Heron):
             Buy==Installation.Northbound || !owns(Installation.Heron) && !owns(Installation.Northbound));
 
@@ -187,6 +187,14 @@ namespace Minnow
             .OrderBy(p=>p.Ready(owns)?0:1).FirstOrDefault();
         /// <summary>Which of the two big boats goes out for a signed contract while the captain has not picked one. True: the Blue Heron, which catches its fish. False: the Northbound, also where her crab counts as well because every sale does.</summary>
         public static bool ForHeron(Contract c)=>CatchPlan.All.Any(p=>p.Heron && p.Fish==c.Fish) && (c.Strict || !Region.Of(c.Region).Fish.Any(CommercialHold.Live));
+        /// <summary>The one of the two big boats whose catch counts toward a contract, or null where either may: every sale counts, or neither boat catches its fish.</summary>
+        public static Boat? OnlyBoat(Contract c)
+        {
+            bool heron=CatchPlan.All.Any(p=>p.Heron && p.Fish==c.Fish),north=CatchPlan.All.Any(p=>p.Buy==Installation.Northbound && p.Fish==c.Fish); // Which of them catches the fish it asks for.
+            return !c.Strict || heron==north?(Boat?)null:heron?Boat.BlueHeron:Boat.Northbound;
+        }
+        /// <summary>Whether the Blue Heron goes out and not the Northbound. pick: what the captain of both chose, Drum for the Blue Heron, or null. It only counts where either boat may go.</summary>
+        public static bool ForHeron(Contract c,RailKit? pick)=>OnlyBoat(c) is Boat only?only==Boat.BlueHeron:pick is RailKit kit?kit==RailKit.Drum:ForHeron(c);
         // One purchase away: the shop would sell it, the company can pay, and the plan then works.
         static bool InReach(CatchPlan plan,int period,int cash,Func<Installation,bool> owns)=>
             plan.Buy is Installation item && Commercial.Allowed(item,period-1,owns) && Commercial.Cost(item)<=cash && plan.Ready(x=>x==item || owns(x));

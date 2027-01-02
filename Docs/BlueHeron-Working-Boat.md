@@ -26,7 +26,7 @@ The quickest way in a company is **Practice → More → Start or resume a test 
 | Stop with the school beside the port rail, under 3 knots | Wheel | E, W and S, A and D |
 | Shoot the net, then haul it | Winch controls at the stern | E |
 | Push the fish into the barred hatch with a deck pusher, or carry them | Middle of the deck | Hold the left mouse button and walk, as after the [trawl](#trawling) |
-| Sort, cut, and lift an iced crate | Benches to port | E |
+| [Sort, gut and ice](Bench-Games.md) each box, a little game at each bench, then take the crate | Benches to port | Hold the left mouse button and turn the look, then E |
 | Send the crate down | Chute to starboard | E |
 | Go below | Ladder amidships, or the one in the wheelhouse | E. Going up past a loose crate that has E: R |
 | Take the crate and stack it in an open rack | Hold | E, and R opens or latches a rack |
@@ -177,7 +177,7 @@ The trawl, in [HeronTrawl.cs](../Assets/Minnow/Core/HeronTrawl.cs). The design h
 
 The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) as the [deck practice](Deck-Spill-Unity.md). [TrawlView.cs](../Assets/Minnow/Runtime/Heron/TrawlView.cs) draws everything. The hatch, pushers, loose fish and the net bag on deck are copies of the detailed models in [Tools/Astra](../Tools/Astra/README.md), so generate Sea Trial again after pulling them. A coloured band on the blade tells the two pushers apart. The rope on the bag (`Tie`) is hidden once the bag is open. [TrawlCrew.cs](../Assets/Minnow/Core/TrawlCrew.cs) is the scripted deckhand of the checks.
 
-Each screen works out the picture by itself from what the packet already held, so these animations cost no traffic. The packet layout is 155 since the turn of a fish on deck takes one byte instead of two, which keeps the packet of a usual haul in one datagram.
+Each screen works out the picture by itself from what the packet already held, so these animations cost no traffic. The packet layout has been 155 or higher since the turn of a fish on deck takes one byte instead of two, which keeps the packet of a usual haul in one datagram.
 
 The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It has no Unity in it, so the checks can watch it (`only HeronNetLook`, and `only HeronNetLengths` for every length on the way out and in):
 
@@ -307,9 +307,9 @@ Code and network:
 | `HeronWatch.Fitted` | Core/HeronWatch.cs | True when the machines run in the main game, which then owns the crew, helm and hull |
 | `HeronWatch.Haul`, `Strapped` | Core/HeronWatch.cs | Crates that a haul puts on the sorting table, only in the old practice scene now, and crates per rack already sold to the books |
 | `RailKit.Drum` | Core/LineRig.cs | The Heron's own net. It switches off every rod holder |
-| `HeronPracticeProtocol` = 684 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 678, commercial builds 679 and test companies 682 |
+| `HeronPracticeProtocol` = 696 | SeaTrial.cs | Network version of the new practice. Ordinary builds are 690, commercial builds 691 and test companies 694 |
 | `HeronWire.Layout` = 142 | Core/HeronWire.cs | Version of the machinery packet, and the old practice scene's protocol. Rebuild that scene for all players |
-| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. The fish in the net add up to 36 more while it is out. With 96 fish on deck about 1,130, and with a hold full of crates in hands and on the floor up to 2,100. `Datagram` = 1,200: a longer one goes reliably, because only then does the network cut it into pieces. With a deck full of rock and scallops about 1,200. It carries `layout` = 155. 151 was for [net mending](Net-Mending.md), which adds 7 bytes, and 152 for the ring net, which adds no bytes but lets salmon lie on deck, 153 for the [scallop beds](Scallops.md), which add 2, 154 is all three together, and 155 sends the turn of a fish on deck in one byte. Sent reliably on every change and otherwise 12 times a second |
+| `ShipPacket` | Core/HeronShip.cs | About 450 bytes of deck state, and up to 850 with a full trawl bag loose on deck. With shrimp on the table a few dozen bytes more. The fish in the net add up to 36 more while it is out. With 96 fish on deck about 1,130, and with a hold full of crates in hands and on the floor up to 2,100. `Datagram` = 1,200: a longer one goes reliably, because only then does the network cut it into pieces. With a deck full of rock and scallops about 1,200. A box on each of the [benches](Bench-Games.md) adds about 70. It carries `layout` = 156. 151 was for [net mending](Net-Mending.md), which adds 7 bytes, and 152 for the ring net, which adds no bytes but lets salmon lie on deck, 153 for the [scallop beds](Scallops.md), which add 2, 154 is all three together, 155 sends the turn of a fish on deck in one byte, and 156 is for the games at the benches. Sent reliably on every change and otherwise 12 times a second |
 | `ShipPacket.Predict` | Core/HeronShip.cs | Runs a guest's deck on by one tick until the next packet, for at most half a second. It holds `NetTime` at .1 s or more, because only the host ends a haul. Otherwise a guest would see four boxes of plain fish on the table before the real catch arrives |
 | `practiceBoat`, `shipSeen` | SeaTrial.Heron.cs | The boat hosted for practice, and what this screen knows about the deck |
 | `Permits` | Core/Commercial.cs | Which gear may sell a species. Owning the Heron now counts as a net |

@@ -33,8 +33,7 @@ namespace Minnow.Heron
         readonly int[] wet=new int[Minnow.Spill.SpillBed.Capacity]; // Ticks that the fish in each slot still counted as fresh in the last frame, 0 for an empty slot.
         readonly List<Transform> fish=new List<Transform>(); // One model for each slot of the deck, reused by the next bag.
         readonly List<int> kinds=new List<int>(); // What each of those models shows now: the kind of fish, and for rubble 256 times its look more. -1 before the first.
-        readonly Transform[] bench=new Transform[HeronShip.PerBox]; // The fish of the next box, on the table or a bench.
-        MarketFish benchKind;               // The kind those models show now. 0 before the first.
+        readonly BenchView benches;         // The next box at each bench, and the games there.
         readonly FishSights sights;
         readonly ShrimpView shrimp;         // Scoops of shrimp, and the sorting table while they lie on it.
         readonly ScallopView scallops;      // The dredge, scallops, rubble, and the same table while scallops lie on it.
@@ -89,6 +88,7 @@ namespace Minnow.Heron
             telltale=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.36f);
             trip=NetRigView.Part(root,PrimitiveType.Sphere,orange,Vector3.zero,Vector3.one*.9f);
             shrimp=new ShrimpView(root,Paint,add);scallops=new ScallopView(root,Paint,add);mend=new MendView(root,Paint);
+            benches=new BenchView(root,Paint,add,(one,kind)=>Shape(one,kind),one=>scallops.Meat(one),one=>shrimp.Scoop(one),Note); // Needs the two above at once.
             crane=new CraneView(nets.Crane,deck,Paint("Crane beam",new Color(.6f,.48f,.32f)));
         }
         static readonly Color dark=new Color(.03f,.04f,.045f),pink=new Color(.42f,.15f,.09f); // Behind fish, and a bag full of shrimp.
@@ -96,7 +96,7 @@ namespace Minnow.Heron
         {
             folds.Dispose();heart.Dispose();
             foreach(var l in looks.Values)if(l!=null)foreach(var m in l.Bent)if(m!=l.Straight)Object.Destroy(m);
-            twine.Dispose();ropes.Dispose();drops.Dispose();shrimp.Dispose();scallops.Dispose();mend.Dispose();crane.Dispose();foreach(var m in paints)Object.Destroy(m);
+            twine.Dispose();ropes.Dispose();drops.Dispose();benches.Dispose();shrimp.Dispose();scallops.Dispose();mend.Dispose();crane.Dispose();foreach(var m in paints)Object.Destroy(m);
         } // The boat model destroys the rest.
         internal static void Stretch(Transform rod,Vector3 a,Vector3 b,float radius) // From a to b in the parent's metres.
         {
@@ -119,7 +119,7 @@ namespace Minnow.Heron
         {
             var t=w.Trawl;
             float near=1-Mathf.Exp(-16*Time.deltaTime); // Share of the way to a new place in this frame.
-            Net(w,t,sea);crane.Show();pour.Step(w,nets,Time.deltaTime);Catch(w,t);Hoist(w,t);Cloth();Pour();Deck(t,near);Bench(w,t);shrimp.Show(w,me,near);scallops.Show(w,me,near);scallops.Flags(t,sea);mend.Show(w);
+            Net(w,t,sea);crane.Show();pour.Step(w,nets,Time.deltaTime);Catch(w,t);Hoist(w,t);Cloth();Pour();Deck(t,near);benches.Show(w,me,near);shrimp.Show(w,me,near);scallops.Show(w,me,near);scallops.Flags(t,sea);mend.Show(w);
             for(int n=0;n<2;n++)
             {
                 var p=t.Pushers[n];var tool=tools[n];
@@ -299,33 +299,6 @@ namespace Minnow.Heron
         void Note(Transform one,StockKind kind,FishMark mark)
         {
             if(kind!=ShrimpGround.Kind && kind!=Rubble.Kind)sights?.Add(one.TransformPoint(Z*(Long(kind)/2)),one.TransformPoint(-Z*(Long(kind)/2)),(MarketFish)(byte)kind,mark);
-        }
-        // The four fish of the next box, where HeronView would put its heap: on the sorting table, then the gutting bench, then the icing bench.
-        void Bench(HeronWatch w,HeronTrawl t)
-        {
-            var kind=(StockKind)(byte)t.BenchKind;
-            bool fresh=t.Bench.Count>0 && benchKind!=t.BenchKind && kind!=ShrimpGround.Kind; // Another kind than the last box.
-            if(fresh)benchKind=t.BenchKind;
-            for(int i=0;i<bench.Length;i++)
-            {
-                if(!bench[i]){bench[i]=NetRigView.Group(root,"Bench fish "+i,Vector3.zero);bench[i].gameObject.SetActive(false);}
-                var one=bench[i];
-                bool scallop=kind==ScallopGround.Kind;   // On the table ScallopView draws them. On the benches only the meat is left.
-                if(fresh && !scallop)Shape(one,kind);
-                else if(fresh){foreach(Transform old in one)Object.Destroy(old.gameObject);scallops.Meat(one);}
-                bool sort=w.Raw>0 && !t.Shuck.Busy; // They lie on the sorting table. While ScallopView has shells there, these are the next box on the benches.
-                bool show=i<t.Bench.Count && kind!=ShrimpGround.Kind && (!t.Shuck.Busy || w.Sorted+w.Cut>0);
-                one.gameObject.SetActive(show);
-                if(!show)continue;
-                float size=t.Bench[i].Scale,up=Thick(kind)*size; // up: from the plate to its middle, metres.
-                float bed=w.Sorted>0?6.67f:8.17f;       // Middle of the gutting bench, or of the icing bench.
-                // Side by side on the wide table. On the narrow edge of a bench two lie on two, and round scallop meat lies in one row, clear of the front edge.
-                one.localPosition=sort?new Vector3(-2.6f+.15f*i,.95f+up,5.1f+.03f*(i%2)):
-                    scallop?new Vector3(-2.08f,.92f,bed+.18f*(i-1.5f)):
-                    new Vector3(-2.15f+.14f*(i%2),.92f+up+(i<2?0:Thick(kind)*(t.Bench[i-2].Scale+.3f)),bed+(i<2?-.12f:.12f));
-                one.localRotation=Quaternion.Euler(0,i%2*8-4,0);one.localScale=Vector3.one*size;
-                Note(one,kind,t.Bench[i]);
-            }
         }
         void Deck(HeronTrawl t,float near)
         {

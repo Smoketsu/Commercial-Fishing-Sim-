@@ -37,6 +37,9 @@ namespace Minnow
         // Who works here and where their feet are, x and z. They face the street (1) or the water (-1).
         public static readonly (string who,float x,float y,float z,int way)[] Staff={
             ("Barkeep",-28.55f,Quayside.Top,-23.2f,1),("Croupier",-27.5f,Quayside.Top,-34.3f,1),("Pearl",-20.5f,PorchTop,-40.7f,1)};
+        // The three women outside Madam Pearl's, as Staff: one on her porch and two across the street from it, clear of the door and of the way past.
+        public static readonly (float x,float y,float z,int way)[] Ladies={
+            (-20.8f,PorchTop,-43.35f,1),(-17.85f,Quayside.Top,-40.6f,-1),(-17.85f,Quayside.Top,-43.9f,-1)};
 
         // Solid things. Name says what InletArt.Row draws for it far away.
         public static readonly Block[] Solids=Build();
@@ -72,6 +75,7 @@ namespace Minnow
             Add("Wheel",-26.9f,-25.5f,-35.7f,-32.9f,0,.95f);
             Add("Cage",-29.4f,-28.3f,-31.6f,-28,0,2.3f);   // The cashier's.
             foreach(var (who,x,y,z,_) in Staff)Add(who,x-.25f,x+.25f,z-.25f,z+.25f,y-Quayside.Top,y-Quayside.Top+1.8f);
+            foreach(var (x,y,z,_) in Ladies)Add("Lady",x-.25f,x+.25f,z-.25f,z+.25f,y-Quayside.Top,y-Quayside.Top+1.8f);
             foreach(float z in Lanterns)Add("Lantern post",-17.55f,-17.35f,z-.1f,z+.1f,0,3.2f);
             return list.ToArray();
         }

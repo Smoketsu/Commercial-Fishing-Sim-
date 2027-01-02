@@ -65,7 +65,7 @@ namespace Minnow
             var book=Company.Book;var trial=SeaTrial.Active;
             if(book.Trade.Owns(Installation.Heron) && book.Trade.Owns(Installation.Northbound))
             {
-                Order(PortAction.Rail,(int)(plan.Heron?RailKit.Drum:RailKit.None)); // The captain's choice of boat.
+                Order(PortAction.Rail,(int)(plan.Heron?RailKit.None:RailKit.Drum)); // The wrong boat of the two. The game must still send the one that the job needs.
                 yield return null;
             }
             float before=Time.realtimeSinceStartup; // Seconds.
@@ -141,9 +141,9 @@ namespace Minnow
                 typeof(SeaTrial).GetField("slotName",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(trial,slot);
                 trial.HostTestSession();
                 Assert.That(Company.Book.Generation==0 && trial.Ledger==null,Is.True,"not saved or sent yet");
-                // The desk depends on the company's random id. This one is offered every kind of job within fourteen contracts.
+                // The desk depends on the company's random id. This one is offered every kind of job within seventeen contracts.
                 // If the offers change and it takes longer than Most, try other first numbers here. "Tools/CampaignTrial captain" names good ones.
-                typeof(Commercial).GetField("Id").SetValue(Company.Book.Trade,new Guid(29,7,9,1,2,3,4,5,6,7,8));
+                typeof(Commercial).GetField("Id").SetValue(Company.Book.Trade,new Guid(15,7,9,1,2,3,4,5,6,7,8));
                 yield return Until(()=>trial.Ledger!=null && Company.Book.Crewed,20,()=>"company did not open");
                 Assert.That((Company.Book.Cash,Company.Book.Period),Is.EqualTo((200,1)));
 

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using V=System.Numerics.Vector3;
 
@@ -440,6 +441,25 @@ namespace Minnow
             }
             Contract Loose(RegionId place)=>new Contract(place,MarketFish.Herring,3,100,TripWeather.Fair,ThreatKind.None,false); // A job where every sale counts.
             Check(!Contracts.ForHeron(Loose(RegionId.GullInlet)) && Contracts.ForHeron(Loose(RegionId.IceStrait)),"the Northbound only where she finds crab");
+            Check(Contracts.OnlyBoat(Loose(RegionId.GullInlet))==null && Contracts.ForHeron(Loose(RegionId.GullInlet),RailKit.Drum) && !Contracts.ForHeron(Loose(RegionId.IceStrait),RailKit.None),"the captain's pick where every sale counts");
+            // A company with both, whose captain picks the wrong one, on the day it signs, on a later day and on a day played again after a reload.
+            foreach(var fish in new[]{MarketFish.Skipjack,MarketFish.KingCrab})
+            {
+                bool heron=fish==MarketFish.Skipjack;             // Whether the Blue Heron is the right boat.
+                string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N")); // The save.
+                var p=new Payday(Company.Test(),b=>PortCodec.Save(file,b),5);p.Join(new Guid(1,2,3,4,5,6,7,8,9,10,11),"Tester",1);
+                Check(p.TestMoney(100000,0) && p.TestGear(Installation.Heron,true) && p.TestGear(Installation.Northbound,true) && p.TestDay(8,1),"both boats");
+                int At()=>Array.FindIndex(p.Book.Offers(),o=>o.Fish==fish); // Place of the job on the desk, or -1.
+                for(int n=0;At()<0;n++)Check(n<20 && p.Reroll(1,p.Book.Revision,p.Book.RerollCost),"never offered "+fish);
+                void Right(string when)=>Check(Contracts.ForHeron(p.Book.Contract,heron?RailKit.None:RailKit.Drum)==heron && Contracts.ForHeron(p.Book.Contract,null)==heron,fish+" "+when);
+                Check(Contracts.OnlyBoat(p.Book.Offers()[At()])==(heron?Boat.BlueHeron:Boat.Northbound),"what the desk shows for "+fish);
+                Check(p.Depart(1,p.Book.Revision,At()),"signs");Right("on the first day");
+                ReturnToBuyer(p);Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),default) && p.Pay(1,p.Book.Revision,new[]{0}),"sold");Right("between days");
+                Check(p.Depart(1,p.Book.Revision),"second day");Right("on a later day");
+                p=new Payday(PortCodec.Load(file),_=>{},6);p.Join(new Guid(1,2,3,4,5,6,7,8,9,10,11),"Tester",1);
+                Check(p.Book.Stage==TripStage.Replay && p.Depart(1,p.Book.Revision),"plays it again");Right("after a reload");
+                foreach(string suffix in new[]{"",".lock",".new"})File.Delete(file+suffix);
+            }
         }
         static void RegionSwitch()
         {

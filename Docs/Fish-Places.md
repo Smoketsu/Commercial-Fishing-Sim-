@@ -10,7 +10,7 @@ Every region holds the fish of the real place it is modelled on. Beside the rod 
 | Ice Strait | Kodiak, Alaska | Pollock, herring, cod, halibut | Pollock |
 | White Shelf | Unalaska, Alaska | King crab | Pollock |
 | The Sounding | Seward, Alaska | Salmon, herring, cod, halibut | Pollock |
-| Noio Bay, not open yet | Oʻahu, Hawaii | [Skipjack](Poles.md) | None |
+| Noio Bay | Oʻahu, Hawaii | [Skipjack](Poles.md) | None |
 
 ## What is true and what is chosen
 

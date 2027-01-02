@@ -115,9 +115,9 @@ namespace Minnow
             l.On("Haul the net");t.Must(1,Chore.Net);t.Run(310);
             l.On("Take a deck pusher");t.Stand(1,HeronTrawl.Rack.X,HeronTrawl.Rack.Y);t.Must(1,Chore.TakePusher);t.Run(2);
             l.On("Push them down the hatch");t.Must(1,Chore.HangUp);Toss(t); // By hand, which does as well.
-            l.On("Sort a box");t.Stand(1,-1.3f,5.17f);t.Must(1,Chore.Sort);t.Run(2);
-            l.On("Gut it");t.Stand(1,-1.3f,6.67f);t.Must(1,Chore.Cut);t.Run(2);
-            l.On("Pack it in ice");t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);t.Run(2);
+            l.On("Sort a box");t.Bench(1,0);t.Run(2);
+            l.On("Gut it");t.Bench(1,1);t.Run(2);
+            l.On("Ice it and take it");t.Bench(1,2);t.Must(1,Chore.Pack);t.Run(2);
             l.On("Send it down the chute");t.Stand(1,.6f,8.67f);t.Must(1,Chore.Load);t.Run(100);
             l.On("Climb down to the hold");t.Stand(1,.4f,8.67f,true);t.Run(2);
             l.On("Take the box");t.Must(1,Chore.Take);t.Run(60);
@@ -187,7 +187,7 @@ namespace Minnow
             var l=new Lesson(lesson,()=>t.Hull,()=>$"pole {t.Ship.Plant.Poles.Poles[2].Phase}, frenzy {t.Ship.Plant.Poles.Frenzy}");t.Each=l.Step;t.Run(2);
             var rig=t.Ship.Plant.Poles;var pole=rig.Poles[2];
             l.On("Turn on the spray");t.Stand(1,PoleRig.Well.X,PoleRig.Well.Y);t.Must(1,Chore.Spray,true);t.Run(2);
-            l.On("Throw bait twice");t.Must(1,Chore.Chum);t.Run(PoleRig.ThrowTicks);l.On("Throw bait twice");t.Must(1,Chore.Chum);t.Run(2);
+            l.On("Throw bait twice");t.Must(1,Chore.Chum);t.Run(500);Check(rig.Frenzy==0,"ten seconds, and the first scoop is forgotten");l.On("Throw bait twice");t.Must(1,Chore.Chum);t.Run(2);
             l.On("Take a pole");t.Run(PoleRig.Hunger*2); // Dawdles past the time any school would stay.
             Check(rig.School>0 && rig.Frenzy>=.7f,"the school waits, frenzy "+rig.Frenzy);
             t.Stand(1,PoleRig.Rail[2].X,PoleRig.Rail[2].Y);t.Must(1,Chore.TakePole);t.Run(2);l.On("Look down at the water");

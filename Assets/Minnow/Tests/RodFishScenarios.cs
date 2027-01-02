@@ -17,9 +17,10 @@ namespace Minnow
                 foreach(var place in Region.All.Where(r=>r.Open))
                 {
                     var kinds=RodFish.In(place.Id);
+                    Region.Use(place.Id);
+                    if(Banks.All.Length==0){Check(kinds.Length==0,"no water for rods, but fish for them in "+place.Name);continue;} // Noio Bay, which is fished with poles.
                     int all=kinds.Sum(k=>k.Share),idle=kinds.Where(k=>!RodFish.Sells(k.Kind)).Sum(k=>k.Share); // Of 100 fish: other kinds, and those nobody buys.
                     Check(kinds.Length is >=3 and <=6 && all is >20 and <40 && idle is >0 and <=12,$"{place.Name}: {kinds.Length} kinds, {all}% of the fish, {idle}% unsold");
-                    Region.Use(place.Id);
                     var water=Banks.All.SelectMany(k=>Enumerable.Range(0,200).Select(i=>k.Point+Soundings.Unit(i*137.5f)*(k.Width*MathF.Sqrt(i/200f)))).Where(p=>Soundings.Suitable(p)).Select(Soundings.Depth).ToArray(); // Depths a rod can fish there, metres.
                     foreach(var k in kinds)
                         Check(water.Count(d=>d>=k.Least && d<=k.Most)>water.Length/20,$"no water deep or shallow enough for {k.Kind} in {place.Name}");
