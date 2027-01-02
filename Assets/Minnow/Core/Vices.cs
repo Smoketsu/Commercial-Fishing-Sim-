@@ -130,7 +130,9 @@ namespace Minnow
             do{d.A=Roll();d.B=Roll();d.C=Roll();d.D=Roll();}while(d.A+d.B==d.C+d.D); // A tie is rolled again.
             if(d.Stake>0 && !bank.Wager(d.Loser,d.Winner,d.Stake))return false;
             d.Left=Vices.Show;
-            return Once(bank,()=>{Dice=d;ViceChange++;});
+            void Show(){Dice=d;ViceChange++;}
+            if(d.Stake==0){Show();return true;}         // For fun, also in practice, where there is no bank.
+            return bank.Once(Show);
         }
         // Someone new in this place starts sober.
         void Know(int i)
@@ -140,7 +142,6 @@ namespace Minnow
         // Once a tick, at sea and in port.
         public void StepVices(Frame hull,Payday bank)
         {
-            if(owed!=null && bank?.Frozen!=true){var deed=owed;owed=null;deed();} // The save went through at last.
             for(int i=0;i<6;i++)
             {
                 Know(i);
@@ -162,7 +163,7 @@ namespace Minnow
         }
         void ResetVices()
         {
-            owed=null;Array.Clear(Habits,0,6);Dice=new Dice{Number=Dice.Number};ViceChange++;
+            Array.Clear(Habits,0,6);Dice=new Dice{Number=Dice.Number};ViceChange++;
         }
     }
 

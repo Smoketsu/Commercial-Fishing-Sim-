@@ -371,6 +371,7 @@ namespace Minnow
                 new CommercialHold(pending.Generation,pending.Trade.Capacity):null;
             Book=pending;pending=null;Error="";
             Left=Book.Stage==TripStage.Sailing ? Harbor.DayTicks:0;
+            var deed=owed;owed=null;deed?.Invoke(); // Before anyone can order again. See Once.
             return true;
         }
     }
