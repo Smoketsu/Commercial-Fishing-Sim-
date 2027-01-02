@@ -97,9 +97,7 @@ namespace Minnow.Heron
         internal int Size(int school,int index)=>Stock==null?FishMark.Roll(school,index):Stock.Groups[school].Size(index);
 
         public bool On;                                // The trawl is on the drum. Otherwise the ring net is.
-        public bool ShrimpNext;                        // The next box to gut, or to ice when none is left to gut, holds shrimp. For drawing the benches.
-        public MarketFish BenchKind;                   // The fish of the next box to sort, gut or ice, for drawing the benches. 0 when there is none.
-        public readonly List<FishMark> Bench=new List<FishMark>(); // Its fish: their size and freshness.
+        public readonly BenchBox[] Benches={new BenchBox(),new BenchBox(),new BenchBox()}; // The next box to sort, to gut and to ice.
         public const int Shown=12;                     // Most fish that are drawn in the net. Tin Minnow's net holds as many.
         // Kind, size and freshness of the first fish in the towed trawl, or of those in the ring net while it is hauled, for drawing them in
         // the water. The shrimp net has none, because it works out of sight on the bottom.
@@ -115,6 +113,13 @@ namespace Minnow.Heron
         public float Sway {get;private set;}           // How far the hanging dredge has swung to starboard, metres. 0 unless it hangs.
         public V Hold {get;private set;}               // Pull of the wire on the boat while a boulder holds the dredge, newtons in the world. Host only.
         public readonly ShuckTable Shuck=new ShuckTable();
+        public readonly FishTable Fish=new FishTable(); // The games at the three benches, for any other fish. The third ices shrimp and scallops as well.
+        public readonly GutBench Gut=new GutBench();
+        public readonly IceBench Icing=new IceBench();
+        // Height that a hand works with at a bench, see SortTable. bench: as in HeronDeck.Bench.
+        public float Height(int bench)=>bench==1?Gut.Top:bench==2?IceBench.Top:ShrimpTable.Top;
+        // Whether a bench is worked with the mouse now.
+        public bool Playing(int bench)=>bench==0?Table.Busy||Shuck.Busy||Fish.Busy:bench==1?Gut.Busy:Icing.Busy;
         float swing;                                   // Speed of Sway, metres a second.
         float dragged;                                 // Metres over the bottom since the last piece of rubble.
         int pieces;                                    // Pieces of rubble this trip.
@@ -430,8 +435,9 @@ namespace Minnow.Heron
                 }
             }
             Pack(w,packed);
-            Table.Step(w,new F(-9.81f*MathF.Sin(w.Roll*.017453293f),9.81f*MathF.Sin(w.Pitch*.017453293f)));
-            Shuck.Step(w);Mend.Step(w);
+            var slope=new F(-9.81f*MathF.Sin(w.Roll*.017453293f),9.81f*MathF.Sin(w.Pitch*.017453293f)); // Pull of the roll and pitch along a table, metres a second squared.
+            Table.Step(w,slope);Fish.Step(w,slope);
+            Shuck.Step(w);Gut.Step(w);Icing.Step(w);Mend.Step(w);
             List();
         }
         // A number from -1 to 1 for the next piece that comes out. k: which of its numbers.
@@ -546,11 +552,10 @@ namespace Minnow.Heron
                 w.Write((sbyte)MathF.Round(f.Yaw*40));w.Write((byte)(time|Array.IndexOf(loose,f.Kind)<<5));
                 w.Write(f.Mark.Bits);
             }
-            w.Write((byte)BenchKind);w.Write((byte)Bench.Count);
-            foreach(var m in Bench)w.Write(m.Bits);
+            foreach(var b in Benches)b.Write(w);
             w.Write((byte)Within.Count);
             foreach(var f in Within){w.Write((byte)f.Kind);w.Write(f.Mark.Bits);}
-            Table.Write(w);Shuck.Write(w);Mend.Write(w);
+            Table.Write(w);Shuck.Write(w);Mend.Write(w);Fish.Write(w);Gut.Write(w);Icing.Write(w);
         }
         static readonly StockKind[] loose={StockKind.Mackerel,StockKind.Herring,ShrimpGround.Kind,StockKind.Pollock,PoleRig.Skipjack,ScallopGround.Kind,Rubble.Kind,(StockKind)(byte)MarketFish.Salmon}; // What can lie on deck, by its number in the packet.
         // Throws InvalidDataException or EndOfStreamException when the packet is damaged.
@@ -581,8 +586,7 @@ namespace Minnow.Heron
                 taken[f.Slot]=true;
                 t.Loose.Add(f);
             }
-            t.BenchKind=(MarketFish)r.ReadByte();
-            for(int n=r.ReadByte();n>0;n--)t.Bench.Add(new FishMark(r.ReadUInt16()));
+            foreach(var b in t.Benches)b.Read(r);
             int inside=r.ReadByte();            // Fish drawn in the net.
             if(inside>Shown)throw new InvalidDataException();
             for(;inside>0;inside--)
@@ -591,7 +595,7 @@ namespace Minnow.Heron
                 if(kind!=MarketFish.Mackerel && kind!=MarketFish.Herring && kind!=MarketFish.Pollock && kind!=MarketFish.Salmon && kind!=(MarketFish)(byte)PoleRig.Nehu)throw new InvalidDataException();
                 t.Within.Add((kind,new FishMark(r.ReadUInt16())));
             }
-            t.Table.Read(r);t.Shuck.Read(r);t.Mend.Read(r);
+            t.Table.Read(r);t.Shuck.Read(r);t.Mend.Read(r);t.Fish.Read(r);t.Gut.Read(r,t.Benches[1]);t.Icing.Read(r);
             return t;
         }
     }

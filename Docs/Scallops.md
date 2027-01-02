@@ -21,7 +21,7 @@ A fourth gear on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch, at Bell Ba
 | Push the pile to starboard. Rock goes out of the port in the bulwark, scallops drop through the bars of the hatch | Stern deck | Pusher: hold the left mouse button and walk |
 | Throw one by hand. Scallops go down the hatch, everything else goes over the side | Beside it | R, with free hands |
 | Shuck: slide the knife slowly across, flick the shell open, then slide slowly to scoop the meat out | Sorting table | Hold the left mouse button on a shell and turn the look |
-| Bag the meat, ice and stow | Benches, chute and hold | E |
+| Bag the meat with E, [ice it](Bench-Games.md) and stow it | Benches, chute and hold | E, and the left mouse button at the ice |
 
 - **Line up the row.** Every ground has three beds in a row, 45 m apart. One slow pull along all three brings about 75 scallops, which is 19 boxes or more, because each bed fills boxes of its own. Across one bed it is about 25.
 - **A bed that is fished out loses its flags**, its label and its mark on the chart. They come back the next day, or at once when the weak link breaks and the catch falls back.
@@ -122,7 +122,7 @@ The rest:
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Job.FitDredge` | HeronWatch.cs | Fits the dredge. At the end of the list, because the number goes over the network |
-| `layout` = 155 | HeronShip.cs | Version of the deck packet: 150 brought 3 bytes more for the dredge and the shucking table, 153 two more for `Beds`. 151 was for net mending and 152 for the ring net. 154 is all of them together, and 155 sends the turn of a fish on deck in one byte |
+| `layout` = 156 | HeronShip.cs | Version of the deck packet: 150 brought 3 bytes more for the dredge and the shucking table, 153 two more for `Beds`. 151 was for net mending and 152 for the ring net. 154 is all of them together, 155 sends the turn of a fish on deck in one byte, and 156 is for the [games at the benches](Bench-Games.md) |
 | `Worth(s)` | HeronShip.cs | Whether the sounder points to school `s`. A scallop bed needs `Thin` scallops, any other school one fish |
 | `Some(t)` | HeronShip.cs | Words for what is in the net |
 | `Pile(t)` | HeronShip.cs | The panel's line on what lies loose on deck, each kind by its own name. `t`: the trawl gear, which holds the pile. Null for a clear deck |
@@ -172,8 +172,7 @@ What the screen shows, in [ScallopView.cs](../Assets/Minnow/Runtime/Heron/Scallo
 | `DredgeWater`, `DredgeDrops`, `breaks`, `force`, `low` | 180 drops, 3.7 s | In SeaTrial.Heron.cs: white water where the dredge comes up and water running out of its rings, most drops at once, when it breaks the surface before the end of the haul, how strong the white water is, 0 to 1, and how high on the bag a drop leaves it, 0 at its lower end to 1. Trial |
 | `size`, `stretch` | 1, 2.6 | In SeaTrial.Ski.cs: how large the drops of `Boil` are against its usual ones, .4 for the dredge, and half the length of a `FlyingDrop` in radii. Falling water is drawn as longer streaks |
 | `AtTable` | .84 | In SeaTrial.Heron.cs: this player works at the table with shells or shrimp on it. The keys are then shown lower, at this share of the screen's height, and do not cover the nearest shells |
-| `sort` | | In TrawlView.cs: the fish of the next box lie on the sorting table. While shells are being shucked they are on the benches, where `BenchKind` and `Bench` then give the finished meat |
-| `bed` | 6.67, 8.17 | In TrawlView.cs: middle of the gutting or the icing bench, metres from the transom. Meat lies there in one row, .18 m apart, clear of the front edge |
+| `Benches` | | In HeronTrawl.cs: the next box at each bench, see [Sort, gut and ice](Bench-Games.md). BenchView.cs draws the finished meat on the second in one row, .18 m apart, clear of the front edge, and on the third in the box of ice |
 
 The models are `ScallopDredge`, `Scallop`, `DeckRock` and `FreeingPort`, made by [Tools/Quay](../Tools/Quay/README.md). Crab, boot, underpants, beer can and knife are models the game had. The picture on the job slip is `MenuFish-Scallop.png`.
 
