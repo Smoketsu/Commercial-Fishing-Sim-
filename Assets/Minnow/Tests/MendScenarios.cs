@@ -151,6 +151,24 @@ namespace Minnow
                 t.Must(way<2?1ul:2,Chore.Net);t.Run(5);
                 Check(t.W.Crew[1].Mode==Mode.Deck && t.Ship.Trawl.Mend.Drags==0,"stays aboard, way "+way);
             }
+            // The stitch that closes the last tear is no safer than the others, and the winch still warns.
+            {
+                var t=new HeronTrip(2);t.Stand(1,2.5f,6);t.Stand(2,-.65f,3.55f);t.Run(2);for(int n=0;n<3;n++)Lace(t,1,n);
+                t.Stand(1,.3f,1.45f);t.Run(1);var net=t.Ship.Trawl.Mend;
+                Check(net.Closed==3 && net.Wanted && ShipGuide.Hint(Seen(t),0).StartsWith("Somebody is mending the net!"),"a warning after the last stitch: "+ShipGuide.Hint(Seen(t),0));
+                t.Must(1,Chore.Net);Check(t.W.Crew[1].Mode==Mode.Air && net.Taken==2,"and it takes them along");
+            }
+            // Another net or the dredge never takes along whoever mended the one before, also when it is shot in the very tick it is fitted.
+            foreach(var fit in new[]{new[]{Chore.FitTrawl},new[]{Chore.FitTrawl,Chore.FitShrimp,Chore.FitDredge}})
+                foreach(int ticks in new[]{0,1})
+                {
+                    var t=new HeronTrip(2);t.Stand(1,.3f,1.45f);t.Stand(2,-.65f,3.55f);t.Run(2);
+                    var net=t.Ship.Trawl.Mend;var at=net.Rest(1);Draw(t,1,at,at,false);Draw(t,1,at,at,true);Check(net.Holder(1)==1,"mends the ring net");
+                    foreach(var job in fit)t.Must(1,job,true);
+                    if(ticks>0){t.Run(ticks);Check(!net.Wanted,"nobody mends this one");}
+                    t.Must(1,Chore.Net);t.Run(5);
+                    Check(t.Ship.Plant.NetPhase==1 && t.W.Crew[1].Mode==Mode.Deck && net.Drags==0,$"stays aboard with {fit.Last()} after {ticks} ticks");
+                }
         });
         // The hired deckhand leaves the net on the drum while somebody mends it, and shoots it soon after they stop.
         static void MendWaits()=>OnHeron(()=>
@@ -167,6 +185,19 @@ namespace Minnow
             b.Keys[0]=default;
             for(int n=0;n<1500 && ship.Plant.NetPhase==0;n++){if(n%50==0)Still();b.Run();}
             Check(ship.Plant.NetPhase==1 && b.W.Crew[0].Mode==Mode.Deck,"then shoots it: "+b.Hand.Doing);
+            // Somebody who closes all three tears is as safe from it: it waits just as long after the last stitch.
+            b=new HandBoat();b.Hand.Target=MarketFish.Mackerel;ship=b.W.Ship;net=ship.Trawl.Mend;
+            b.W.Crew[0].Board(new V(-.65f,0,3.55f-HeronHull.Mid));
+            int ran=0,since=0; // Ticks so far, and ticks between the last stitch and the net going out.
+            void Go(F at,bool hold){if(ran++%50==0)Still();b.Keys[0]=AtNet(b.W.Crew[0],at,hold);b.Run();}
+            for(int tear=0;tear<NetBench.Tears;tear++)
+            {
+                var at=net.Rest(tear);Go(at,false);Go(at,true);
+                for(int n=0;n<400 && net.Laced(tear)<NetBench.Knots;n++){var way=net.Knot(tear,net.Laced(tear))-at;at+=way*Math.Min(1,.02f/way.Length());Go(at,true);}
+            }
+            Check(net.Closed==3 && ship.Plant.NetPhase==0,"closed all three, "+net.Closed);
+            for(;since<1500 && ship.Plant.NetPhase==0;since++)Go(net.Rest(0),false);
+            Check(since>=240 && ship.Plant.NetPhase==1 && b.W.Crew[0].Mode==Mode.Deck && net.Drags==0,$"shoots the whole net {since} ticks after the last stitch, {b.W.Crew[0].Mode}");
         });
     }
 }
