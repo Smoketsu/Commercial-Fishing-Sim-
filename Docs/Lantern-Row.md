@@ -86,6 +86,7 @@ Money that only moves between wallets does not raise the company's `Revision` (`
 | `PorchLux`, `RowFade` in `InletBuilder` | Light at Madam Pearl's door in lux, and the distance in metres from which the pier's lights are not drawn |
 | `BarPower`, `CasinoPower`, `RoomReach` in `InletBuilder` | Strength of each light in the bar and in the casino in candela, and how far it shines in metres. Four lights hang in each room. They shine all round, because no sky light gets into the models' closed rooms |
 | `rooms`, `full`, `share` in `InletView` | Those eight lights, their strength in clear weather, and the part of it they give now. `DimRooms` lowers it while the camera opens up at night or in a storm, so the rooms always look the same |
+| `row`, `pier` in `InletView` | The part with the detailed houses, and whether this player stands on the pier with Low graphics. Low draws simple shapes everywhere else, but the rooms need their wheel, reels and roof |
 | `had`, `glass` in `ViceView` | For each crew place, whether they held a drink at the last look, and whether it is a pint. A drink that starts in the bar is a pint, any other is a can. Every screen works this out itself, so nothing more is sent |
 | `beer`, `foam` in `ViceView` | The colours of the pint and its head |
 | `clock`, `sweeps` in `SeaTrial.Keep` | How long a save took, and the memory clean-ups before it. A test build writes both to its log when a save takes 20 ms or more |

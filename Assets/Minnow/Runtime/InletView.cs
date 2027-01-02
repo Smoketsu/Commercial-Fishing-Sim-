@@ -22,6 +22,7 @@ namespace Minnow
         }
         public Piece[] parts;
         public Light[] rooms=System.Array.Empty<Light>(); // The lights in Lantern Row's two rooms. Empty in an older scene.
+        Piece row;                           // Lantern Row's houses and what stands in them. Null until Low graphics first needs it.
         float[] full;                        // Their strength in clear weather, candela.
         float share=1;                       // How much of it they give now, see Ocean.RoomLight.
         public const float Near=70;          // Within this many metres of the quay its detailed models are drawn.
@@ -275,6 +276,8 @@ namespace Minnow
             motion.Sample(f);
             Keepers(eye,true);
             if(ocean)DimRooms(ocean.RoomLight);
+            bool pier=lowDetail && LanternRow.On(eye.N()-Harbor.Berth); // On Low, yet on Lantern Row, where the simple shapes have no wheel, no reels and no bar roof.
+            if(pier)row??=System.Array.Find(parts,x=>x.pivot.name=="Lantern Row");
             int sampled=0;ActivePieces=0;
             foreach(var part in parts)
             {
@@ -317,7 +320,7 @@ namespace Minnow
                 }
                 if(part.near || part.plain)
                 {
-                    bool close=!part.plain || !lowDetail && d<Near; // Models without simple shapes always show.
+                    bool close=!part.plain || d<Near && (!lowDetail || pier && part==row); // Models without simple shapes always show.
                     if(part.near && part.near.activeSelf!=close)part.near.SetActive(close);
                     if(part.plain)part.plain.enabled=!close;
                 }
