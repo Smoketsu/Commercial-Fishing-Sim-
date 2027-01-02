@@ -186,7 +186,7 @@ namespace Minnow
             for(int i=0;i<6;i++)
             {
                 var s=display.At(i);
-                if(s.Id==0 || s.Id==Me || s.Mode==Mode.Ghost || Danger.Wet(s.Mode))continue;
+                if(s.Id==0 || s.Id==Me || s.Mode==Mode.Ghost || Danger.Wet(s.Mode) || Vice.Get(s.Id).Away>0)continue; // Away: behind Madam Pearl's door.
                 PinWorld(s.World(display.Hull).U()+Vector3.up*(s.Height+.14f),NameOf(s.Id)+(s.Protected>0?" · Safe":"")+SlapTag(s.Id,target),seaGlass,false);
             }
         }

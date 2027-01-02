@@ -121,6 +121,11 @@ namespace Minnow
             int before=p.WalletOf(2);
             Check(w.Gamble(2,ViceAct.Red,20,p,luck) && p.WalletOf(2)==before+(LanternRow.Of(w.Habits[1].A)==LanternRow.Colour.Red?20:-20),"red");
             Check(p.Book.Cash==company && p.WalletOf(3)==200,"nobody else pays");
+            // A guest whose report is still on its way keeps the desk, and an order the captain gave just before is not out of date.
+            var old=PortCodec.ReadReport(PortCodec.Report(p.Book)); // What the guest still knows.
+            Check(p.Purse(3,20,0) && p.Wager(3,2,5) && p.Book.Generation==old.Generation+2,"two saves");
+            Check(PortSync.Resolve(true,-1,p.Book.Revision,(byte)p.Book.Generation,false,old)==PortView.Desk,"the desk stays");
+            Check(p.Depart(1,old.Revision) && p.Book.Revision==old.Revision+1,"the captain departs all the same");
             // A save that fails books the game once, when it is tried again.
             bool broken=false;
             var shaky=Tester(1,b=>{if(broken)throw new System.IO.IOException("disk");});

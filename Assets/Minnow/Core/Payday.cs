@@ -347,9 +347,12 @@ namespace Minnow
             if(Career)PortCodec.OpenBooks(next);
             return Commit(next);
         }
-        bool Commit(Company next)
+        // next: the book to save and use from now on. purse: only wallets changed. Then Revision stays, as with a bet at sea, so nobody's
+        // desk waits for the new report and no order of the captain is refused as out of date.
+        bool Commit(Company next,bool purse=false)
         {
-            next.Revision++;next.Generation++;
+            if(!purse)next.Revision++;
+            next.Generation++;
             if(next.Trade!=null)next.Trade.CommitId=Guid.NewGuid();
             pending=next;
             return Retry();
