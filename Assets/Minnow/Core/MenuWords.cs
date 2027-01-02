@@ -53,20 +53,20 @@ namespace Minnow
         public static List<(string Title,string[] Lines)> Keys(Boat boat,RailKit rig,bool ice,bool power,bool practice)
         {
             var groups=new List<(string,string[])>{
-                ("Walking",new[]{"WASD  Walk","Shift  Run","Space  Jump","E  Use what you look at","G  Put down","Q  Hold on"}),
+                ("Walking",new[]{"WASD  Walk","Shift  Run","Space  Jump","E  Use what you look at","R  Second job there","G  Put down","Q  Hold on"}),
                 ("Wheel",practice?new[]{"E  Take or leave the wheel","WASD  Engine and steering","Hold Space  Hard stop","Hold H  Horn","X  Anchor","C  Outside camera","N  Chart and sonar"}:
                     new[]{"E  Take or leave the wheel","WASD  Engine and steering","Hold Space  Hard stop","Hold H  Horn","X  Anchor","C  Outside camera","N  Chart and sonar","M  Tie up or cast off","Hold H  Sell for the day"})};
             if(boat==Boat.BlueHeron)groups.Add(("Blue Heron",new[]{"E  Use a station","R  Open or latch a rack","G  Put a crate down","Hold Q  Push loose crates","Hold LMB  Sort, shuck, mend"}));
             if(boat==Boat.BlueHeron && PoleRig.Here)groups.Add(("Poles",new[]{"E  Take a pole or throw bait","R  Spray on or off","Look down  Lower the hook","Flick up  Swing the fish aboard","G  Hang the pole up"}));
             else if(boat==Boat.Northbound)groups.Add(("Crab pots",new[]{"E  Use a station","LMB  Winch and brake","RMB  Guide, hook and pull","LMB  Chop and hang bait","G  Put a basket down"}));
-            else if(rig==RailKit.Net)groups.Add(("Ring net",new[]{"E  Take winch or marker","LMB  Pay out","Shift + LMB  Close, then haul","RMB  Brake","X  Stop","R  Take a fish"}));
-            else if(rig==RailKit.Longline)groups.Add(("Longline",new[]{"Hold LMB  Bait at a tub","E  Next step","LMB  Run the line","Shift + LMB  Run it slowly","RMB  Brake","R  Let line out",
+            else if(rig==RailKit.Net)groups.Add(("Ring net",new[]{"E  Take winch or marker","LMB  Pay out","Shift + LMB  Close, then haul","RMB  Brake","X  Stop","E  Scoop, then take fish"}));
+            else if(rig==RailKit.Longline)groups.Add(("Longline",new[]{"Hold LMB  Bait at a tub","E  Next step","LMB  Run the line","Shift + LMB  Run it slowly","RMB  Brake","E  Let line out",
                 "X  Emergency stop","Shift + X  Unlock cutting","Z  Cut the hook","Shift + Z  Cut the line","Ctrl + Z  Give up the line"}));
-            else if(rig==RailKit.Squid)groups.Add(("Squid",new[]{"E  Take line or lamps","RMB  Let line out","LMB + RMB  Haul in turn","R  Take squid","G  Put down","X  Cut line, lamps out","W + S  Lamps on or off","A + D  Lean the lamps"}));
-            else if(rig==RailKit.Gill)groups.Add(("Gillnet",new[]{"E  Throw, hook, free fish","Hold LMB  Haul","R  Take fish","G  Put down","X  Let go, throw back"}));
+            else if(rig==RailKit.Squid)groups.Add(("Squid",new[]{"E  Take line or lamps","RMB  Let line out","LMB + RMB  Haul in turn","E  Take squid","G  Put down","X  Cut line, lamps out","W + S  Lamps on or off","A + D  Lean the lamps"}));
+            else if(rig==RailKit.Gill)groups.Add(("Gillnet",new[]{"E  Throw, hook, take fish","Hold LMB  Haul","G  Put down","X  Let go, throw back"}));
             else if(rig==RailKit.Tuna)groups.Add(("Tuna",new[]{"E  Use what you stand at","LMB  Wind or throw","RMB  Ease or tighten the drag","LMB + RMB  Pull in turn","R  Rope the tail","G  Tip the ice out"}));
-            if(boat==Boat.TinMinnow && rig is RailKit.None or RailKit.Gill)groups.Add(("Rod",new[]{"R  Take rod, fish or box","LMB  Cast, strike and wind","RMB  Ease the line","X  Cut the line","B  Change bait"}));
-            groups.Add(("Trouble",new[]{"P  Bilge pump","T  Take a patch","LMB  Tighten bolts","B  Clear the intake"}));
+            if(boat==Boat.TinMinnow && rig is RailKit.None or RailKit.Gill)groups.Add(("Rod",new[]{"E  Take rod, fish or box","LMB  Cast, strike and wind","RMB  Ease the line","X  Cut the line","E  Change bait","R  Close the ice chest"}));
+            groups.Add(("Trouble",new[]{"E  Pump, patch, intake","LMB  Tighten bolts"}));
             if(ice)groups.Add(("Ice",new[]{"E  Take the mallet","R  Take the pusher","Hold LMB  Swing or push","G  Put it down"}));
             if(power)groups.Add(("Power board",new[]{"U  Use","Y  Select","J  Release","K  Stop"}));
             groups.Add(("Crew",new[]{"V  Radio, or deckhand","MMB  Point, hold for orders","E  Pull up a crewmate","I  Take a break","L  Rock paper scissors","Tab  Money and catch"}));

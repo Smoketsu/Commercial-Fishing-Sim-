@@ -22,7 +22,7 @@ Between trips the crew can close the desk and walk around Gull Inlet. They can s
 - The catch is still sold from the boat: **M** ties up, holding **H** sells.
 - There is no clock in port. Walking earns and costs nothing.
 - Anyone who falls between the quay and the boat stays in that gap, squeezed between the two, and can swim or be hauled along it to a ladder.
-- Anyone who falls in can swim to the yellow ladder, or press **R** to be put back on the quay.
+- Anyone who falls in can swim to the yellow ladder, or press **E** to be put back on the quay.
 - When the captain departs, everyone still on the quay is brought aboard. The depart button says how many that is.
 - If a save fails, the desk comes back for everyone until the host retries.
 - A bought or chosen boat is at the quay at once. Anyone who stood on the old one is moved to the quay.

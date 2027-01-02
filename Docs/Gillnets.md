@@ -18,8 +18,8 @@ A wall of thin mesh that stands on the bottom and fishes by itself. The crew set
 | Come back beside either marker, slower than 3 knots, and hook it | At the hauler | E |
 | Haul. The net pulls the boat along itself, so nobody has to steer in calm water | At the hauler | Hold the left mouse button |
 | Pull the fish out of the mesh. Each takes two to four pulls | At the fish pen | E |
-| Take up to four from the pen, open the ice chest and put them in the tub | Pen, then chest | R, then E |
-| Pack each box as with the rods: add ice, seal it, pick it up, latch it. One kind of fish in a box | Ice chest, then the marked pad | R, four times |
+| Take up to four from the pen, open the ice chest and put them in the tub | Pen, then chest | E, or R where the pen still has E |
+| Pack each box as with the rods: add ice, seal it, pick it up, latch it. One kind of fish in a box | Ice chest, then the marked pad | E, four times |
 | Let the marker go again, before any net is in | At the hauler | X |
 | Throw fish back that no box has room for | Open ice chest | X |
 

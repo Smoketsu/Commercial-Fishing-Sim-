@@ -84,6 +84,12 @@ namespace Minnow
                 Check(Show(PromptLine.Read(text))==want,text+" gave "+Show(PromptLine.Read(text)));
             Check(Show(PromptLine.Middle("Full    E  Take wheel     Hold E  Grab Mate 1    RMB  Shove"))=="Full|[E] Take wheel|Hold [E] Grab Mate 1","two actions at most");
             Check(PromptLine.HasKeys(PromptLine.Read("Wait    G  Put down")) && !PromptLine.HasKeys(PromptLine.Read("Heat 40% / Normal")),"which lines have keys");
+            // E stands in for the first key that may move, but only while nothing else in the prompt is on E.
+            foreach(var (text,want,lent) in new[]{("R  Take rod 3","E  Take rod 3","R"),("LMB  Cast     B  Bait (Strip)","LMB  Cast     E  Bait (Strip)","B"),("Hold N  Scan ahead","Hold E  Scan ahead","N"),
+                ("P  Start pump     T  Take patch","E  Start pump     T  Take patch","P"),("T  Take patch     P  Stop pump","E  Take patch     P  Stop pump","T"),("     F  Take tote","     E  Take tote","F"),
+                ("Fish on! / R  Take rod","Fish on! / E  Take rod","R"),("E  Open ice chest     F  Take tote","E  Open ice chest     F  Take tote",null),("R  Take rod 3     Hold E  Grab Mate","R  Take rod 3     Hold E  Grab Mate",null),
+                ("Carry to pad 3     G  Put down","Carry to pad 3     G  Put down",null),("LMB + RMB  Untangle     X  Cut the line","LMB + RMB  Untangle     X  Cut the line",null),("M  Tie up","M  Tie up",null),("Rig R  works","Rig R  works",null),("","",null),(null,null,null)})
+                Check(PromptLine.OnUse(text,out var key)==want && key==lent,text+" gave "+PromptLine.OnUse(text,out _)+" for "+key);
             // How orange a spot is, from the middle of a picture in readout units, y down. It is the red byte less the blue one.
             int Orange(KeyShape shape,float x,float y)
             {

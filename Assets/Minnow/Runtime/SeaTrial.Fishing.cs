@@ -17,12 +17,16 @@ namespace Minnow
         }
         bool AtTub(Sailor s,CatchHold h)=>h.Count>0 && h.Carrier==0 &&
             !WorkingRail(s) && Fishery.AtIce(s.Pos,latest.Cargo);
+        // The open chest has work for the box in the tub, so E does that and R shuts the lid. Not while a fish may still be caught.
+        bool BoxWork(Sailor s,CatchHold h)=>AtTub(s,h) && latest.Ice!=0 && (h.Stage!=Pack.Filling || latest.Fishing.Pending==0 || h.Netted);
+        // The end of a prompt at the open chest. The lid only answers from right beside it.
+        string LidKey(Sailor s)=>Deck.Nearby(s.Pos,s.Mode,latest.Cargo)==Fixture.Ice?"     R  Close ice chest":"";
         bool FishInput(Sailor s,Keyboard k,Mouse mouse)
         {
             var fish=latest.Fishing;
             int rail=fish.Owned(Me);
             var h=fish.Hold;
-            bool use=k.rKey.wasPressedThisFrame,drop=k.gKey.wasPressedThisFrame;
+            bool use=k.rKey.wasPressedThisFrame,drop=k.gKey.wasPressedThisFrame; // use: also E, wherever the prompt shows it. See PromptLine.OnUse.
             if(rail>=0)
             {
                 var r=fish.At(rail);
@@ -31,7 +35,11 @@ namespace Minnow
                 {
                     if(drop) Send(FishAction.DropFish);
                     else if(k.eKey.wasPressedThisFrame && Fishery.AtIce(s.Pos,latest.Cargo))
-                        local.UseRpc(latest.Ice==0 ? ActionKey.OpenIce:ActionKey.CloseIce);
+                    {
+                        if(latest.Ice==0) local.UseRpc(ActionKey.OpenIce);
+                        else Send(FishAction.Deposit);
+                    }
+                    else if(use && Fishery.AtIce(s.Pos,latest.Cargo) && latest.Ice!=0 && RodFish.Sells(fish.Kind(r))) local.UseRpc(ActionKey.CloseIce);
                     else if(use) Send(FishAction.Deposit);
                     return true;
                 }
@@ -52,7 +60,8 @@ namespace Minnow
                 if(drop || use) local.FishRpc(drop ? FishAction.Return:FishAction.Stow,-1,h.Revision);
                 return true;
             }
-            if(!use || activeGesture!=0 || pendingPerson!=0 || !CrewRules.Available(s,latest.Box.Owner,latest.Line.User)
+            bool work=k.eKey.wasPressedThisFrame && BoxWork(s,h) && fish.ClosestFish(s.Pos,latest.Cargo)<0; // E on the box in the tub.
+            if(!use && !work || activeGesture!=0 || pendingPerson!=0 || !CrewRules.Available(s,latest.Box.Owner,latest.Line.User)
                 || CrewRules.Rescue(Focus(s))) return false;
             int loose=fish.ClosestFish(s.Pos,latest.Cargo);
             if(loose>=0)
@@ -60,6 +69,7 @@ namespace Minnow
                 local.FishRpc(FishAction.GrabFish,loose,fish.At(loose).Revision);
                 return true;
             }
+            if(use && BoxWork(s,h) && LidKey(s)!="") {local.UseRpc(ActionKey.CloseIce);return true;}
             if(AtTub(s,h) && latest.Ice!=0)
             {
                 var action=h.Stage==Pack.Filling ? FishAction.Ice : h.Stage==Pack.Iced ? FishAction.Seal : FishAction.Carry;
@@ -300,10 +310,10 @@ namespace Minnow
                 {
                     if(latest.Ice==0) return Deck.Nearby(self.Pos,self.Mode,latest.Cargo)==Fixture.Ice ?
                         "E  Open ice chest" : "Go to the ice chest on the left";
-                    if(h.Stage==Pack.Closed) return "R  Pick up sealed box";
-                    if(h.Stage==Pack.Iced) return "R  Seal the iced box";
+                    if(h.Stage==Pack.Closed) return "E  Pick up sealed box"+LidKey(self);
+                    if(h.Stage==Pack.Iced) return "E  Seal the iced box"+LidKey(self);
                     if(fish.Pending>0 && !h.Netted) return "Hold LMB  Catch     E  Close ice chest";
-                    return "R  Add ice to this batch";
+                    return "E  Add ice to this batch"+LidKey(self);
                 }
                 n=Fishery.Nearest(self.Pos);
                 if(n<0) return string.IsNullOrEmpty(fallback) && CanReceive(self) ? "Hold LMB   Catch":fallback;
@@ -326,7 +336,10 @@ namespace Minnow
             {
                 RodHud(r,n,width,height);
                 if(r.Challenger!=0)
-                    Centred($"{NameOf(r.Challenger)} wants the rod    R  Pass    Q  Keep",width/2,height-240,20);
+                {
+                    Centred($"{NameOf(r.Challenger)} wants the rod    E  Pass    Q  Keep",width/2,height-240,20);
+                    Keys.Lend("R");
+                }
                 return null; // Suppress the generic interaction strip for this frame.
             }
             if(r.Challenger!=0) return $"{NameOf(r.Challenger)} wants the rod    R  Pass    Q  Keep    {r.Tug*Motor.Dt:F1}s";
@@ -340,7 +353,7 @@ namespace Minnow
                         if(self.Gloves==0 && FishGrip.Strength(r)>.15f)return windRail==n?"Release LMB  Throw · Fish thrashing":"Hold LMB  Throw · Fish thrashing";
                         return windRail==n?"Release LMB  Throw     RMB  Cancel":"Hold LMB  Throw fish     G  Put down";
                     }
-                    return latest.Ice==0 ? "E  Open ice chest" : h.Netted ? "Pack the net fish first     G  Put down" : "R  Ice the fish    E  Close ice chest";
+                    return latest.Ice==0 ? "E  Open ice chest" : h.Netted ? "Pack the net fish first     G  Put down" : "E  Ice the fish     R  Close ice chest";
                 case RodPhase.Waiting:
                     if(r.Wary && r.Source>=0) return "Fish are spooked. Wait for a dip";
                     return "Wait for a full dip     X  Reel in";

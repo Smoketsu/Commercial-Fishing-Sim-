@@ -95,7 +95,7 @@ namespace Minnow.Heron
                 case Job.Brake:return "E  Set brake";
                 case Job.Reset:return "E  Reset brake and drive";
                 case Job.Take:return w.Drop>0?"Indexing...":"E  Take from chute";
-                case Job.Pickup:return "E  Pick up loose crate    Hold Q  Push it aside";
+                case Job.Pickup:return "E  Pick up loose crate    "+(w.Context(i,true) is Job.Ladder or Job.Escape?"R  Go up":"Hold Q  Push it aside");
                 case Job.Repair:return w.Locked?"E  Repair handwheel":"Lock feed on deck before repair";
                 case Job.Power:return w.Power?"E  Isolate auxiliary power":"E  Restore power";
                 case Job.Chart:return w.Made==0?"E  Plot fishing course 012°":"E  Plot return course 192°";
