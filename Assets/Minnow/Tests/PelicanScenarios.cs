@@ -110,6 +110,7 @@ namespace Minnow
         // Rod fish in boxes, a net box on its pad and two net fish still in the tub, for the ring net and the gillnet. The pelicans take five, and the rest is sold. A real raid takes one of nine fish at most, so this tries the books and not a raid.
         static void PelicanMixed()
         {
+            using var old=new OldPrices();
             foreach(bool gill in new[]{false,true})
             {
                 var p=Tester();var kind=gill?MarketFish.Cod:MarketFish.Herring; // kind: what the net has caught.
@@ -137,7 +138,7 @@ namespace Minnow
                 Check(w.Fishing.Hold.Count==0 && !w.Fishing.Hold.Netted && (gill?rig.Tally(Berth.Iced):net.Count(Berth.Iced))==0,"the tub is empty");
                 Check(p.Book.LoadCount==3 && p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),w.Fishing),"sold "+p.Error);
                 var last=p.Book.Last;       // The receipt.
-                Check(last.Deposited==9 && last.Boxes.Sum()==6*CatchHold.Usual && last.RodLoss==0 && last.Cargo.All(c=>c.Kind==kind) && last.Cargo.Select(c=>c.Count).OrderBy(n=>n).SequenceEqual(new[]{1,2}),$"{last.Deposited} paid for");
+                Check(last.Deposited==9 && last.Boxes.Sum()==6*Prices.Rod(Prices.First) && last.RodLoss==0 && last.Cargo.All(c=>c.Kind==kind) && last.Cargo.Select(c=>c.Count).OrderBy(n=>n).SequenceEqual(new[]{1,2}),$"{last.Deposited} paid for");
                 Check(last.Gross==(gill?270:263),"$"+last.Gross); // Six rod fish at $25, and three cod at $40 or herring at $37.50 with the odd half dollars rounded up.
             }
         }
@@ -180,16 +181,16 @@ namespace Minnow
             f=default;
             foreach(int old in new[]{0,FishMark.GradeTicks,2*FishMark.GradeTicks,2*FishMark.GradeTicks}){f.Hold.Clock=2*FishMark.GradeTicks;f.Hold.Land(2*FishMark.GradeTicks-old);} // old: ticks since it was caught.
             f.Hold.Freeze();f.Hold.Latch();
-            Check(f.Hold.BatchCents(0)==2500+2000+1250+1250,"mixed box");
-            Check(p.Steal(ref f,MarketFish.Pollock)==MarketFish.Pollock && f.Hold.BatchCents(0)==5250 && f.Hold.InSlot(0)==3,"an average one goes");
+            Check(f.Hold.BatchCents(0)==1600+1300+800+800,"mixed box "+f.Hold.BatchCents(0));
+            Check(p.Steal(ref f,MarketFish.Pollock)==MarketFish.Pollock && f.Hold.BatchCents(0)==3400 && f.Hold.InSlot(0)==3,"an average one goes");
             ReturnToBuyer(p);
-            Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f) && p.Book.Last.Deposited==3 && p.Book.Last.Boxes[0]==5250 && p.Book.Last.RodLoss==2250,"sale without it"); // Three quarters of 7000 cents, and of the 3000 lost by lying warm.
+            Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f) && p.Book.Last.Deposited==3 && p.Book.Last.Boxes[0]==3400 && p.Book.Last.RodLoss==1400,"sale without it, "+p.Book.Last.RodLoss); // Three quarters of 4500 cents, and of the 1900, in steps of 50 lost by lying warm.
             Check(!p.Frozen && saved!=null && p.Steal(ref f,MarketFish.Mackerel)==0,"nothing to take after the sale");
 
             // Two full boxes of the largest trophies, whose amounts need all their bits. A theft from one leaves the other alone.
             f=default;f.Hold.Clock=1;
             for(int n=0;n<8;n++){f.Hold.Land(1,0,FishMark.Steps);if(n%4==3){f.Hold.Freeze();f.Hold.Latch();}}
-            int top=FishMark.Worth(CatchHold.Usual,FishMark.Steps); // Cents for one of them.
+            int top=FishMark.Worth(Prices.Rod(Prices.Now),FishMark.Steps,3); // Cents for one of them.
             for(int n=1;n<=6;n++)
                 Check(f.Hold.Steal() && f.Hold.BatchCents(1)==top*Math.Max(1,4-n) && f.Hold.BatchCents(0)==top*Math.Min(4,7-n) && f.Hold.StoredCents==top*(8-n) && f.Hold.Total==8-n && f.Hold.Spoiled==0,"trophy "+n);
             Check(!f.Hold.Steal(),"one trophy left in each box");

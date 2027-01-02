@@ -71,7 +71,7 @@ namespace Minnow
             bool signing=day==1 && contract>1;                   // The last contract is cleared and the next one unsigned.
             int open=signing?contract-1:contract;                // Contract whose days are still on the desk.
             int past=signing?3:day-1;                            // Finished days of that contract.
-            t.history.Clear();t.signed.Clear();next.signed=default;t.purchases.Clear();next.Days.Clear();
+            t.history.Clear();t.signed.Clear();next.signed=default;t.purchases.Clear();next.Days.Clear();next.list=Prices.Now;
             next.Start=cash;
             foreach(var item in owned)t.purchases.Add(new Purchase(0,0,next.Generation+1,item,0));
             // The takings go out as wages on paper, so each stand-in day closes with the cash it opened with.
@@ -101,14 +101,14 @@ namespace Minnow
     public sealed partial class Watch
     {
         // Fills every free pad with a sealed box of four fresh mackerel, or pollock, and tops up the open tub first.
-        // Refuses while a fish or a box is in someone's hands. pollock: which of the two.
-        public bool TestFill(bool pollock=false)
+        // Refuses while a fish or a box is in someone's hands. pollock: which of the two. size: their size number, see FishMark.
+        public bool TestFill(bool pollock=false,int size=FishMark.Usual)
         {
             ref CatchHold h=ref Fishing.Hold;
             if(h.Full || h.Carrier!=0 || h.Stage!=Pack.Filling || h.Netted || Fishing.Pending>0)return false;
             while(!h.Full)
             {
-                while(h.Count<4)h.Land(h.Clock,pollock?1:0);
+                while(h.Count<4)h.Land(h.Clock,pollock?1:0,size);
                 h.FrozenCents=h.CurrentCents;h.Latch();
             }
             return true;

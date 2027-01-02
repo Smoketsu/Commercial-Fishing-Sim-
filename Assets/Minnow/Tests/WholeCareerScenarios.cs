@@ -46,8 +46,8 @@ namespace Minnow
             {
                 this.worked=worked;
                 Directory.CreateDirectory(folder);
-                // Fixed profiles, because the first one decides which offers the company gets. With 152, the three crews together are offered all the jobs CareerWhole checks.
-                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,152,new byte[8])).ToArray();
+                // Fixed profiles, because the first one decides which offers the company gets. With 159, the three crews together are offered all the jobs CareerWhole checks.
+                crew=Enumerable.Range(1,seats).Select(i=>new Guid(i,(short)seats,159,new byte[8])).ToArray();
                 Open();
             }
             public void Dispose(){Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);Directory.Delete(folder,true);}
@@ -223,7 +223,14 @@ namespace Minnow
             {
                 var plan=CatchPlan.All.First(x=>x.Fish==c.Fish && x.Heron==(boat==Boat.BlueHeron));
                 int goal=(c.Strict?plan.Day:600)*Region.Of(c.Region).Share/100*7/8; // Dollars. In contract one the whole chest counts.
-                if(boat==Boat.TinMinnow && c.Fish is MarketFish.Mackerel or MarketFish.Pollock){load=RodLoad(goal/100,(goal%100+24)/25,c.Fish==MarketFish.Pollock?1:0);return;} // Fish are $25 each, so round up.
+                if(boat==Boat.TinMinnow && c.Fish is MarketFish.Mackerel or MarketFish.Pollock)
+                {
+                    // The chest holds 24 pieces, so they are as heavy as it takes. That is how large rod fish are far out.
+                    int size=FishMark.Usual;while(FishMark.Worth(1600,size,3)*24<goal*100+300)size++; // size: of each piece. The $3 cover the rounding of six boxes.
+                    load=default;load.Hold.Clock=1;
+                    for(int n=0;n<24;n++){load.Hold.Land(1,c.Fish==MarketFish.Pollock?1:0,size);if(n%4==3){load.Hold.Freeze();load.Hold.Latch();}}
+                    return;
+                }
                 bool crab=CommercialHold.Live(c.Fish);
                 int Worth()=>P.Inventory().Sum(b=>Harbor.Price(b.Cents,false)); // Dollars aboard.
                 int first=crab?CommercialHold.LiveSlot:0,room=crab?CommercialHold.LiveSlots:P.Book.Trade.Capacity,most=crab?CommercialHold.LiveCount:4; // First place, places, and animals in each.
@@ -231,8 +238,8 @@ namespace Minnow
                 {
                     int slot=first+k,now=Harbor.DayTicks-P.Left; // Place to fill, and the time.
                     if(P.Inventory().Any(b=>b.Slot==slot))continue;
-                    CargoItem Animal(int n)=>new CargoItem(1000+slot,n,1000+slot,n,c.Fish,now,600,crab?Custody.Well:Custody.Box,slot,crab?-1:now,supported:c.Fish==MarketFish.Halibut); // A halibut may only leave the water in the cradle.
-                    int count=Math.Min(most,((goal-Worth())*100+Animal(0).Fresh-1)/Animal(0).Fresh); // Animals still missing.
+                    CargoItem Animal(int n)=>new CargoItem(1000+slot,n,1000+slot,n,c.Fish,now,600,crab?Custody.Well:Custody.Box,slot,crab?-1:now,false,c.Fish==MarketFish.Halibut); // A halibut may only leave the water in the cradle.
+                    int count=Math.Min(most,((goal-Worth())*100+Animal(0).Fresh(Prices.Now)-1)/Animal(0).Fresh(Prices.Now)); // Animals still missing.
                     Check(P.TransferCargo(P.Book.Generation,P.HoldRevision,ref load,Enumerable.Range(0,count).Select(Animal).ToArray()),"box "+slot);
                 }
                 Check(Worth()>=goal,$"a good day of {c.Fish} brings only ${Worth()} of ${goal}");

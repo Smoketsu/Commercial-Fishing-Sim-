@@ -86,12 +86,15 @@ namespace Minnow.Heron
         }
     }
 
-    // Gutting a box of fish: draw the knife along the belly of each, from the vent to the gills. A knife that leaves the line slips.
+    // Gutting a box of fish: draw the knife along the belly of one, from the vent to the gills, and the machine does the rest of the box. A knife that leaves the line slips.
     public sealed class GutBench : SortTable
     {
+        // Fish of each box that are gutted by hand, 1 to HeronShip.PerBox. The machine does the others as soon as those are done. This one number decides how long a box takes
+        // here, and so how much two people sell in a day: with all four by hand they could not reach the Blue Heron's quotas. Trial.
+        public const int ByHand=1;
         public const float Plate=.92f;                 // Height of the cutting board above the deck, metres. Measured on the boat's model.
         public const float X=-2.1f,Z=6.67f;            // Middle of the line, model metres.
-        const float share=.45f,shortest=.14f,longest=.32f; // Length of the line against the fish's own, and its limits, metres. Trial.
+        const float share=.45f,shortest=.1f,longest=.32f; // Length of the line against the fish's own, and its limits, metres. Trial.
         const float bow=.18f;                          // How far its middle bends towards the player, against its length. Trial.
         const float start=.07f;                        // The knife goes in this close to where the cut begins, metres. Trial.
         const float slip=.035f;                        // It slips out this far beside the line, metres. Trial.
@@ -105,7 +108,7 @@ namespace Minnow.Heron
         public int Now {get;private set;}              // The fish under the knife. The ones before it are done.
         public float Cut {get;private set;}            // How much of its line is cut, 0 to 1.
         public int Seat {get;private set;}=-1;         // Crew slot of whoever has the knife in, -1 when nobody does.
-        public int Left=>count-Now;                    // Fish still to do.
+        public int Left=>Math.Max(0,Math.Min(ByHand,count)-Now); // Fish still to do by hand.
         public bool Clean=>Busy && wait<=0;            // Ready to move on.
 
         public GutBench():base(0,-3,-1.5f,6,7.4f,-3.6f){} // The rim only matters for strays, and here are none.
@@ -164,7 +167,7 @@ namespace Minnow.Heron
                 float u=Math.Clamp((at.Y-Line(0).Y)/(Line(1).Y-Line(0).Y),0,1);
                 if(MathF.Abs(at.X-Line(u).X)>slip){Sting(i,sting);Cut=0;Seat=-1;return false;}
                 Cut=MathF.Max(Cut,u);
-                if(Cut>=1){Now++;Cut=0;Seat=-1;return false;}
+                if(Cut>=1){Now=Left>1?Now+1:count;Cut=0;Seat=-1;return false;}
             }
             return false;
         }

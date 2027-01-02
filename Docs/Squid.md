@@ -26,7 +26,7 @@ A night trip in Gull Inlet on Tin Minnow. One player works the lamps that gather
 - **Sharks** may come on a contract that says so. They wind up in the lines, one every 10 seconds. Untangle with 14 pulls, or cut the line or let go of it and wait 15 seconds for a new one. The [harpoon](Sharks.md#the-harpoon) drives them off one by one. Putting all lamps out sends them away, and scares the squid too.
 - **A squall, a running engine or a moving boat** loses the school.
 
-Ten squid travel together and sell as one, for $37.50, the same as a herring until prices are balanced. Four tens fill a box, and six boxes fill the deck.
+Fifty squid travel together and sell as one basket, for [$36](Prices.md). Four baskets fill a box, and six boxes fill the deck.
 
 In practice: **Practice → SQUID**. It starts on a ground. **Delete** switches the lamps' power.
 
@@ -54,7 +54,7 @@ A script that reads only what a guest is sent plays 14 minutes on one ground:
 | 2 | 220 | 825 |
 | 4 | 240, full after 6 minutes | 900 |
 
-The contracts count on $600 a night (`CatchPlan.Day`). The script never misses a stroke, so a real crew needs longer.
+The contracts count on $700 a night (`CatchPlan.Day`). The script never misses a stroke, so a real crew needs longer.
 
 ## Names and values
 
@@ -107,7 +107,7 @@ Screen and network:
 | `SquidGuide.Find`, `Step` | SquidGuide.cs | The words in the middle of the screen with what E, R, G and X do, and the tip at the top right |
 | `squid`, `squidSeen`, `SquidNow` | SeaTrial.Squid.cs | The host's gear, the last state received, and that state when it belongs to this trip |
 | `squidPractice`, `HostSquidTrial` | SeaTrial.Squid.cs | The practice without a company, and starting it |
-| `SquidPracticeProtocol` = 711 | SeaTrial.cs | Network version of the practice |
+| `SquidPracticeProtocol` = 723 | SeaTrial.cs | Network version of the practice |
 | `SquidOrderRpc`, `SquidChangeRpc`, `SquidMotionRpc` | CrewPeer.cs | An order to the host, a state that must arrive, and one that may be lost |
 | `AtLamps` | SeaTrial.Squid.cs | This player has the lamps, so W, S, A and D do not walk |
 | `SquidSmoke` | PlayTests | Hosts the practice in the real scene: night, lamps, a line, and the rods and daylight back afterwards. Not run yet |

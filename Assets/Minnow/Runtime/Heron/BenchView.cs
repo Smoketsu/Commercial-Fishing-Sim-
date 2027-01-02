@@ -13,7 +13,7 @@ namespace Minnow.Heron
         const float middle=-1.84f;               // Middle of that belt, across the boat.
         const float gap=.69f;                    // From the middle of the gutting board to the fish that wait on the belt aft of it, and to those that are done, forward of it, metres.
         const float longest=.5f;                 // A longer fish is drawn this long in the box of ice, metres, so that it fits.
-        const int dots=15,chips=14;              // Marks along the line, and pieces of ice on one part of a box.
+        const int dots=15,chips=14;              // Most marks along the line, and pieces of ice on one part of a box.
         readonly System.Action<Transform,StockKind> shape; // Puts the model of a fish under a parent, see TrawlView.Shape.
         readonly System.Action<Transform> meat,scoop;      // The same for the meat of a scallop, and for a scoop of shrimp.
         readonly System.Action<Transform,StockKind,FishMark> note; // Lists a drawn fish for the label over it, see TrawlView.Note.
@@ -195,16 +195,18 @@ namespace Minnow.Heron
                 one.localRotation=Quaternion.Euler(0,i==gut.Now?0:n*7-7,kind is StockKind.Mackerel or StockKind.Herring?180:0);one.localScale=Vector3.one*size;
                 note(one,kind,box.Fish[i]);
             }
+            float l=works?(gut.Line(1)-gut.Line(0)).Y:0; // Length of the line, metres.
+            int marks=Mathf.Clamp(Mathf.RoundToInt(l/.02f)+1,2,dots); // About one every 2 cm, so that a small fish shows between them.
             for(int i=0;i<dots;i++)
             {
-                line[i].gameObject.SetActive(works);
-                if(!works)continue;
-                float u=i/(dots-1f);
-                line[i].localPosition=At(gut.Line(u),y);line[i].localScale=Vector3.one*(u<=gut.Cut?.008f:.011f);
+                line[i].gameObject.SetActive(works && i<marks);
+                if(!works || i>=marks)continue;
+                float u=i/(marks-1f),step=l/(marks-1); // step: from one mark to the next, metres.
+                line[i].localPosition=At(gut.Line(u),y);line[i].localScale=Vector3.one*(step*(u<=gut.Cut?.36f:.5f));
                 lineLook[i].sharedMaterial=u<gut.Cut?cut:todo;
             }
             start.gameObject.SetActive(works && gut.Seat<0);
-            if(works){start.localPosition=At(gut.Line(gut.Cut),y);start.localScale=Vector3.one*(.45f+.1f*Mathf.Sin(Time.time*7));}
+            if(works){start.localPosition=At(gut.Line(gut.Cut),y);start.localScale=Vector3.one*(Mathf.Min(.45f,3*l)*(1+.22f*Mathf.Sin(Time.time*7)));}
             for(int i=0;i<6 && gut.Busy;i++)
             {
                 if(!(Hand(w,i,1) is System.Numerics.Vector2 hand) || !Pointing(i,1,At(hand,y),gut.Hurt(i)))continue;
@@ -237,9 +239,9 @@ namespace Minnow.Heron
                 ice[n].gameObject.SetActive(on);
                 if(on)ice[n].localScale=Vector3.Lerp(ice[n].localScale,Vector3.one,near);
             }
-            for(int i=0;i<6 && bench.Busy;i++)
+            for(int i=0;i<6;i++)
             {
-                if(!(Hand(w,i,2) is System.Numerics.Vector2 hand))continue;
+                if(!bench.Busy || !(Hand(w,i,2) is System.Numerics.Vector2 hand)){had[i]=0;continue;} // The scoop is put down empty, and nothing fell out of it.
                 var at=At(hand,IceBench.Top+SortTable.Over);
                 if(!Pointing(i,2,at,false))continue;
                 int load=bench.Scoop(i);         // Ice in it, 0 to IceBench.Full.

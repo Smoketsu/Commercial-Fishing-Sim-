@@ -332,7 +332,7 @@ namespace Minnow
             Expect(board.Contract.Region);foreach(var offer in Offered(board))Expect(offer.Region);
             // Host and guests change boats on the same report, so both see her at the dock as soon as she is bought.
             FitBoat(BoatFor(board,board.Rail));
-            Region.Use(Waters(board));
+            Region.Use(Waters(board));Prices.Use(board.Contract.List); // Guests put the same prices on fish as the host.
 #if MINNOW_OPS_TRACE
             TracePort("report");
 #endif

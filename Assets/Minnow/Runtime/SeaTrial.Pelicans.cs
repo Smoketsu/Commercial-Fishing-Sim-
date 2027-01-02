@@ -80,7 +80,7 @@ namespace Minnow
             raidSeen=next;raidReceived=Time.unscaledTime;
             var now=next.State;
             if(now.Here && !was.Here)Caption("Pelicans! They are after the catch",3);
-            if(was.Here && !now.Here)Caption(now.Stolen==0?"The pelicans leave hungry":now.Stolen==1?"The pelicans got one fish":$"The pelicans got {now.Stolen} fish",3);
+            if(was.Here && !now.Here)Caption(now.Stolen==0?"The pelicans leave hungry":now.Stolen==1?"The pelicans got one piece of the catch":$"The pelicans got {now.Stolen} pieces of the catch",3);
             if(!was.Here || !now.Here)return;
             for(int i=0;i<PelicanRaid.Most;i++)
             {

@@ -33,7 +33,7 @@ A fourth gear on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch, at Bell Ba
 - **Several people** can shuck at the same table, each with a knife, and one can push rock while another shucks. One person can do it all, more slowly, and the [deckhand](Deckhand.md) does everything but the steering.
 - **Now and then** the pile holds somebody's boot, underpants or a beer can.
 
-A scallop sells for $37.50, the same as a herring until prices are balanced. Four fill a box. No other price changed.
+Scallops travel in bags of 40, and a bag sells for [$48](Prices.md). Four bags fill a box. The tables below count bags.
 
 ## What is true and what is chosen
 
@@ -47,7 +47,7 @@ NOAA Fisheries describes the dredge as a [mouth frame with a collection bag, tow
 | One slow tow along a row of three beds | 76 scallops, 12 rocks, 21 boxes |
 | Two people, two beds, one landing | 12 boxes with 48 scallops in 6.8 minutes, walking not counted |
 | Part of that: clearing the deck by hand, and shucking | 40 and 112 seconds, by a script that never slips |
-| 12 boxes | $1,800 for scallops of the usual size, against a most-asked quota of $1,050 in Gull Inlet and $525 at Bell Bank |
+| 12 boxes | $2,304 for scallops of the usual size, against a most-asked quota of $2,450 in Gull Inlet and $1,225 at Bell Bank |
 | One player who only steers, with the deckhand | 9 boxes in 11.6 minutes, with one bed in each tow, most of it below a knot |
 
 ## Names and values
@@ -122,7 +122,7 @@ The rest:
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Job.FitDredge` | HeronWatch.cs | Fits the dredge. At the end of the list, because the number goes over the network |
-| `layout` = 156 | HeronShip.cs | Version of the deck packet: 150 brought 3 bytes more for the dredge and the shucking table, 153 two more for `Beds`. 151 was for net mending and 152 for the ring net. 154 is all of them together, 155 sends the turn of a fish on deck in one byte, and 156 is for the [games at the benches](Bench-Games.md) |
+| `layout` = 157 | HeronShip.cs | Version of the deck packet: 150 brought 3 bytes more for the dredge and the shucking table, 153 two more for `Beds`. 151 was for net mending and 152 for the ring net. 154 is all of them together, 155 sends the turn of a fish on deck in one byte, 156 is for the [games at the benches](Bench-Games.md), and 157 sends how many animals are in the net (`Ringed`, 4 bytes, see [Prices.md](Prices.md)) |
 | `Worth(s)` | HeronShip.cs | Whether the sounder points to school `s`. A scallop bed needs `Thin` scallops, any other school one fish |
 | `Some(t)` | HeronShip.cs | Words for what is in the net |
 | `Pile(t)` | HeronShip.cs | The panel's line on what lies loose on deck, each kind by its own name. `t`: the trawl gear, which holds the pile. Null for a clear deck |
@@ -130,7 +130,7 @@ The rest:
 | `Population.WithScallops` | Grounds.cs | Stocks the beds, on trips of the Blue Heron only. Scallops stay where they lie and nothing frightens them |
 | `ScallopGrams` = 35 | NetHaul.cs | Weight of one meat, which is all that goes in the box |
 | 13 cm | FishMark.cs | Usual width of a shell. Each has its own size, see [Fish size](Fish-Size.md) |
-| `CatchPlan` row | Contracts.cs | Scallop contracts, for the Blue Heron only. $1,200 a day |
+| `CatchPlan` row | Contracts.cs | Scallop contracts, for the Blue Heron only. $2,800 a day |
 | `neutral`, `stopped`, `idle`, `CountNeutral(ship)` | Deckhand.Big.cs | Ticks in a row that the engine has been in neutral with no boulder holding the dredge, how many tell the deckhand to haul (250, which is 5 seconds), the largest engine setting that counts as neutral, and the count, made in every tick whatever the deckhand is doing. `idle` is 5 percent, forward or back. No key sets the lever to exactly 0. The 10 percent that free a boulder would be too much, because she still tows at about a knot with them |
 | `Target`, `Point`, `Open`, `stage` | Deckhand.Big.cs | The contract's catch, look at a place on a table, shuck one shell, and the stage of the one in its hand in the last tick |
 | `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | Not raised here. Whoever joins the next version raises them. Everybody needs the same build |

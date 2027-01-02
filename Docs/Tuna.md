@@ -30,7 +30,7 @@ A day trip in Gull Inlet on Tin Minnow. The crew baits the water, hooks one gian
 - **Get it aboard first.** A tuna still on the line or beside the boat is lost when you sell or the day ends. A warning comes up at the dock and in the last five minutes, and the sell prompt says so.
 - **Alone,** one person does it all: the rod waits in its holder while you steer or fetch the harpoon.
 
-A tuna of 240 kg sells for $600, a day's work, and others by their weight, from about $370 to $820. In practice: **Practice → TUNA**. It starts on a ground.
+A tuna of 240 kg sells for [$2,600](Prices.md), and others by their weight, from about $1,600 to $3,550. In practice: **Practice → TUNA**. It starts on a ground.
 
 ## Where the ideas come from
 
@@ -57,7 +57,7 @@ A script that reads only what a guest is sent fishes 14 minutes on one ground, f
 | 2 | 1.2 | 648 | 4.7 min |
 | 4 | 1.2 | 720 | 4.6 min |
 
-The contracts count on $600 a day (`CatchPlan.Day`).
+The contracts count on $2,400 a day (`CatchPlan.Day`).
 
 ## Names and values
 
@@ -120,7 +120,7 @@ Screen and network:
 | `OceanBench.Model.Pivot` | Tools/Checks | The anchor holds the model's origin, as in Unity, instead of her centre of mass |
 | `OceanBench.Anchored`: `knock`, `sea`, `load`, `angle`, `peak`, `over` | Tools/Checks | Measures the anchored boat in waves: rogue waves or not, which sea, how she is loaded, where the waves come from, her fastest speed in knots and the ticks above `Calm` |
 | `tuna`, `tunaSeen`, `TunaNow` | SeaTrial.Tuna.cs | The host's gear, the last state received, and that state when it belongs to this trip |
-| `tunaPractice`, `HostTunaTrial`, `TunaPracticeProtocol` = 712 | SeaTrial.Tuna.cs, SeaTrial.cs | The practice, starting it, and its network version |
+| `tunaPractice`, `HostTunaTrial`, `TunaPracticeProtocol` = 724 | SeaTrial.Tuna.cs, SeaTrial.cs | The practice, starting it, and its network version |
 | `TunaOrderRpc`, `TunaChangeRpc`, `TunaMotionRpc` | CrewPeer.cs | An order to the host, a state that must arrive, and one that may be lost |
 | `sentTuna`, `tunaHeard`, `nextRatchet` | SeaTrial.Tuna.cs | The stage last sent, the state at the last sound, and when the reel clicks next |
 | `Way(at)`, `AloneAboard` | SeaTrial.Tuna.cs | The fish's side of the boat in words, and whether nobody else is aboard |

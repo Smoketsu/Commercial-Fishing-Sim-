@@ -355,7 +355,7 @@ namespace Minnow
             Func<Installation,bool> none=x=>false,heron=x=>x==Installation.Heron;
             Contract[] All(Func<Installation,bool> owns)=>Enumerable.Range(0,400).SelectMany(n=>Contracts.Offers(new Guid(n,1,2,new byte[8]),3,4,600,owns)).ToArray();
             var offers=All(none).Where(o=>o.Fish==MarketFish.Tuna).ToArray();
-            Check(offers.Length>0 && offers.All(o=>!o.Night && o.Region==RegionId.GullInlet && o.Threat==ThreatKind.None && o.Target<=600*o.Days),"offered to Tin Minnow in Gull Inlet by day, "+offers.Length);
+            Check(offers.Length>0 && offers.All(o=>!o.Night && o.Region==RegionId.GullInlet && o.Threat==ThreatKind.None && o.Target<=2100*o.Days),"offered to Tin Minnow in Gull Inlet by day, "+offers.Length);
             Check(All(heron).All(o=>o.Fish!=MarketFish.Tuna),"not to the Blue Heron");
             Check(JobChart.Pick(offers[0]) is JobSpot spot && TunaGround.All.Any(g=>g.Name==spot.Name),"a ground on the chart");
             var trade=new Commercial();

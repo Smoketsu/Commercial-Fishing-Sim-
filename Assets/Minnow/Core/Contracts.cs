@@ -14,11 +14,12 @@ namespace Minnow
         public readonly TripWeather Weather; // Weather on every day of it.
         public readonly ThreatKind Threat;   // The one threat that may turn up, or None.
         public readonly bool Strict;         // Only Fish counts toward the quota. Other kinds still bring money. False for contract one, and for those signed before this rule: there every sale counts.
+        public readonly byte List;           // What its days sell by, see Prices.
         public bool Night=>Fish==MarketFish.Squid; // Squid come to a light only in the dark, so its days at sea are nights.
-        public Contract(RegionId region,MarketFish fish,int days,int target,TripWeather weather,ThreatKind threat,bool strict=true)
-        {Region=region;Fish=fish;Days=days;Target=target;Weather=weather;Threat=threat;Strict=strict;}
+        public Contract(RegionId region,MarketFish fish,int days,int target,TripWeather weather,ThreatKind threat,bool strict=true,byte list=Prices.Now)
+        {Region=region;Fish=fish;Days=days;Target=target;Weather=weather;Threat=threat;Strict=strict;List=list;}
         // Contract one, and every contract from before they were generated.
-        public static Contract Classic(int target)=>new Contract(RegionId.GullInlet,MarketFish.Mackerel,3,target,TripWeather.Unsettled,ThreatKind.None,false);
+        public static Contract Classic(int target,byte list=Prices.Now)=>new Contract(RegionId.GullInlet,MarketFish.Mackerel,3,target,TripWeather.Unsettled,ThreatKind.None,false,list);
     }
 
     // A way to fill the hold. One row in All lets the generator ask for that fish.
@@ -33,40 +34,42 @@ namespace Minnow
         public bool Ready(Func<Installation,bool> owns)=>(Buy==null || owns(Buy.Value)) && (Heron?owns(Installation.Heron):
             Buy==Installation.Northbound || !owns(Installation.Heron) && !owns(Installation.Northbound));
 
+        // Day is on the cautious side of what two scripted players bring in Gull Inlet, see Tools/CampaignTrial -- day and Docs/Prices.md. Region.Share lowers it elsewhere.
         public static readonly CatchPlan[] All={
-            // Six boxes of four at $25, less a quarter for the other kinds that take a rod's hook, see RodFish.
-            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Rods",Day=450},
-            // Two full sets of 12 at $37.50.
-            new CatchPlan{Fish=MarketFish.Herring,Gear="Net",Day=900,Buy=Installation.Net},
-            // The kit lands two or three fish a set, and a set takes about eight minutes. Two boxes.
-            new CatchPlan{Fish=MarketFish.Cod,Gear="Longline kit",Day=320,Buy=Installation.LineKit},
-            new CatchPlan{Fish=MarketFish.Halibut,Gear="Longline kit",Day=320,Buy=Installation.LineKit},
-            // Twelve boxes from her stern net, a small part of what she can carry.
-            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},
-            new CatchPlan{Fish=MarketFish.Herring,Gear="Blue Heron net",Day=1800,Buy=Installation.Heron,Heron=true},
-            // Four live baskets of 20 crab at $12.50.
-            new CatchPlan{Fish=MarketFish.KingCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
-            // Eight boxes of four scoops at $37.50. Fewer than herring, because each box is picked clean by hand. An estimate.
-            new CatchPlan{Fish=MarketFish.Shrimp,Gear="Blue Heron shrimp net",Day=1200,Buy=Installation.Heron,Heron=true},
-            // Four boxes of four tens at $37.50. The full six are left for a crew that works the lamps well. An estimate.
-            new CatchPlan{Fish=MarketFish.Squid,Gear="Jig lines at night",Day=600},
-            // One fish. The limit of three is left for a very good crew. An estimate.
-            new CatchPlan{Fish=MarketFish.Tuna,Gear="Tuna rods and harpoon",Day=600},
-            // The same as mackerel. An estimate, because a pollock takes longer to bring in.
-            new CatchPlan{Fish=MarketFish.Pollock,Gear="Rods",Day=450},
-            new CatchPlan{Fish=MarketFish.Pollock,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},
-            // The same boxes as herring at the same price.
-            new CatchPlan{Fish=MarketFish.Salmon,Gear="Net",Day=900,Buy=Installation.Net},
-            new CatchPlan{Fish=MarketFish.Salmon,Gear="Blue Heron ring net",Day=1800,Buy=Installation.Heron,Heron=true},
-            // The same baskets as king crab.
-            new CatchPlan{Fish=MarketFish.JonahCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
-            // Six boxes of four at $37.50. Two scripted players, one of them on the bait, bring 18 to 25 fish home from two schools. More poles fill the twelve boxes.
-            new CatchPlan{Fish=MarketFish.Skipjack,Gear="Blue Heron poles",Day=900,Buy=Installation.Heron,Heron=true},
-            // Eight boxes of four at $37.50. Fewer than herring, because every shell is opened by hand and the rock has to go back. An estimate.
-            new CatchPlan{Fish=MarketFish.Scallop,Gear="Blue Heron dredge",Day=1200,Buy=Installation.Heron,Heron=true},
-            // What a script brings of each fish on a middling day, see Docs/Gillnets.md. For pollock the rods help.
-            new CatchPlan{Fish=MarketFish.Cod,Gear="Gillnet",Day=400,Buy=Installation.Gillnet},
-            new CatchPlan{Fish=MarketFish.Pollock,Gear="Gillnet",Day=450,Buy=Installation.Gillnet},
+            // 24 lines of 32, $16 each by the dock and twice that far out, less a quarter for the other kinds that take a rod's hook, see RodFish.
+            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Rods",Day=500},
+            // Two full sets of 12 baskets at $28.
+            new CatchPlan{Fish=MarketFish.Herring,Gear="Net",Day=670,Buy=Installation.Net},
+            // Three or four hooks come up with fish, $60 each.
+            new CatchPlan{Fish=MarketFish.Cod,Gear="Longline kit",Day=200,Buy=Installation.LineKit},
+            // Two halibut of $175, less a little for the days that bring one.
+            new CatchPlan{Fish=MarketFish.Halibut,Gear="Longline kit",Day=300,Buy=Installation.LineKit},
+            // What a script that never misses sells in a day, with the time people need at the benches, see Docs/Prices.md. Two players owe 52 to 71% of it at the most.
+            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Blue Heron net",Day=3400,Buy=Installation.Heron,Heron=true},
+            new CatchPlan{Fish=MarketFish.Herring,Gear="Blue Heron net",Day=4000,Buy=Installation.Heron,Heron=true},
+            // Three baskets of 80 at $68. Two scripted players land three or four.
+            new CatchPlan{Fish=MarketFish.KingCrab,Gear="Northbound crab pots",Day=16000,Buy=Installation.Northbound},
+            // One landing of 36 scoops at $50.
+            new CatchPlan{Fish=MarketFish.Shrimp,Gear="Blue Heron shrimp net",Day=1800,Buy=Installation.Heron,Heron=true},
+            // Five of the six boxes, $36 for a basket of fifty.
+            new CatchPlan{Fish=MarketFish.Squid,Gear="Jig lines at night",Day=700},
+            // One fish, a little lighter than the usual $2,600. The limit of three is left for a very good crew.
+            new CatchPlan{Fish=MarketFish.Tuna,Gear="Tuna rods and harpoon",Day=2400},
+            // The same as mackerel.
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Rods",Day=500},
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Blue Heron net",Day=3200,Buy=Installation.Heron,Heron=true},
+            // Two full sets of 12 at $31.50.
+            new CatchPlan{Fish=MarketFish.Salmon,Gear="Net",Day=750,Buy=Installation.Net},
+            new CatchPlan{Fish=MarketFish.Salmon,Gear="Blue Heron ring net",Day=3000,Buy=Installation.Heron,Heron=true},
+            // Five baskets of 1,600 crab at $2,080. Two scripted players land six or seven.
+            new CatchPlan{Fish=MarketFish.JonahCrab,Gear="Northbound crab pots",Day=10000,Buy=Installation.Northbound},
+            // Two scripted players, one of them on the bait, bring $4,400 to $6,200 from two schools.
+            new CatchPlan{Fish=MarketFish.Skipjack,Gear="Blue Heron poles",Day=4000,Buy=Installation.Heron,Heron=true},
+            // One load of two beds, 64 bags at $48.
+            new CatchPlan{Fish=MarketFish.Scallop,Gear="Blue Heron dredge",Day=2800,Buy=Installation.Heron,Heron=true},
+            // What a script brings of each fish on a middling day, see Docs/Gillnets.md. For pollock four rods stay in reach, and bring most of it. So they count as much as on the rods alone.
+            new CatchPlan{Fish=MarketFish.Cod,Gear="Gillnet",Day=500,Buy=Installation.Gillnet},
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Gillnet",Day=500,Buy=Installation.Gillnet},
         }; // Add new ones at the end. The shuffle of the offers goes by their place here.
     }
 
@@ -75,7 +78,7 @@ namespace Minnow
     {
         public const int Offered=3;              // Offers on the desk.
         public const int Shortest=2,Longest=4;   // Days in a generated contract.
-        static readonly int[] quota={1200,1600,2300,3200,4400}; // The design's quotas for four crew and three days.
+        static readonly int[] quota={1200,1600,2300,3200,4400}; // The design's quotas for four crew and three days. Only the test menu's stand-in contracts still use them, see Commercial.Target.
 
         // Quota for four crew and three days. After contract five it rises 10% each time, rounded to $10.
         public static int Quota(int period)
@@ -88,7 +91,13 @@ namespace Minnow
         }
         // The most a contract may ask: seven eighths of what good days bring there, the largest share contract one asks of any crew.
         public static int Most(Region place,CatchPlan plan,int days)=>plan.Day*place.Share/100*days*7/8;
-        static int Target(int period,int seats,int days,int most)=>Math.Min(Quota(period)*(70+15*(seats-2))/100*days/3,most)/10*10;
+        // What a new contract asks, in dollars: this share of the good days of its own fish, for this crew, but no more than Most.
+        static int Target(int period,int seats,int days,Region place,CatchPlan plan)=>
+            Math.Max(10,Math.Min((int)((long)plan.Day*place.Share/100*days*Share(period)*Crew(seats)/10000),Most(place,plan,days))/10*10);
+        /// <summary>Percent of good days' catch that a contract asks of four crew. 60 for the second contract, and 5 more for each later one up to 85. period: its number, from 2.</summary>
+        public static int Share(int period)=>Math.Min(85,50+5*period);
+        /// <summary>What a crew owes against four of them, percent. seats: 2 to 6.</summary>
+        public static int Crew(int seats)=>70+15*(seats-2);
 
         // company: the company's own id, saved with it. period: number of the contract to be signed, 2 or more.
         // seats: crew size, 2 to 6. cash and owns: money and gear when the last contract was cleared, so shopping does not reshuffle the desk.
@@ -135,8 +144,8 @@ namespace Minnow
                 // Threats this job can meet.
                 var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish && Meets(next.plan,t.Kind)).ToArray();
                 uint threat=Roll(slot,0,3)%(uint)(threats.Length+1); // Zero is a quiet contract.
-                offers.Add(new Contract(next.place.Id,next.plan.Fish,days,Target(period,seats,days,Most(next.place,next.plan,days)),
-                    next.place.Weather[Roll(slot,0,4)%(uint)next.place.Weather.Length],threat==0?ThreatKind.None:threats[threat-1].Kind));
+                offers.Add(new Contract(next.place.Id,next.plan.Fish,days,Target(period,seats,days,next.place,next.plan),
+                    next.place.Weather[Roll(slot,0,4)%(uint)next.place.Weather.Length],threat==0?ThreatKind.None:threats[threat-1].Kind,list:Prices.Opening));
                 used.Add((next.place,next.plan));
             }
             return offers.ToArray();
@@ -174,7 +183,7 @@ namespace Minnow
                 // days always works: there are three lengths, and the other two jobs can only take two of them.
                 var own=PlanFor(now[0],period,cashNow,ownsNow);
                 var more=Enumerable.Range(Shortest,Longest-Shortest+1).Select(days=>
-                    new Contract(now[0].Region,now[0].Fish,days,Target(period,seats,days,Most(Region.Of(now[0].Region),own,days)),now[0].Weather,now[0].Threat));
+                    new Contract(now[0].Region,now[0].Fish,days,Target(period,seats,days,Region.Of(now[0].Region),own),now[0].Weather,now[0].Threat,list:Prices.Opening));
                 desk[i]=now.Concat(more).First(n=>Can(n,i>0) && !desk.Where((d,k)=>k!=i).Any(d=>Same(d,n)));
             }
         }

@@ -135,6 +135,8 @@ namespace Minnow.Heron
         public bool Open {get;private set;}         // The cod end is untied and running out. Also the ring net while it drops its fish, and then Landed is false.
         public bool Blocked {get;internal set;}        // Somebody stands where the cod end comes down, so the winch waits.
         public int Bag {get;internal set;}             // Fish in the net or cod end, or in the ring net from the haul on.
+        public int Tally {get;internal set;}           // Animals that Bag stands for, or those Keep does with the dredge. See Prices.Pack.
+        int Animals {get{int n=0;foreach(var f in net)if(f.Kind!=Rubble.Kind)n+=Prices.Pack((MarketFish)(byte)f.Kind,Prices.At);return n;}}
         public V Mouth {get;private set;}              // Mouth of the towed net in the world, at sea level.
         public float Pace {get;private set;}           // Smoothed speed of the mouth, metres a second. Host only.
         public bool Shut=>Pace<MinPace;
@@ -264,7 +266,7 @@ namespace Minnow.Heron
                 for(int n=0;n<school.Capacity;n++)
                     if((inside&(1u<<n))!=0)net.Add(new Catch{School=i,Index=n,Kind=school.Species,Stray=Mixed(op*32+n)});
             }
-            Bag=net.Count;
+            Bag=net.Count;Tally=Animals;
         }
         int Pieces=>net.Count+deck.FindAll(f=>!f.Gone).Count; // In the net and on deck together.
         internal int Space=>Heap-Pieces;       // How many more the deck has places for.
@@ -344,7 +346,7 @@ namespace Minnow.Heron
         internal void Lose(Population grounds)
         {
             foreach(long op in claims)grounds?.Close(op,false);
-            claims.Clear();net.Clear();Within.Clear();Bag=Keep=0;Pace=Deep=Sway=swing=0;Hold=V.Zero;Fast=Broke=Snagged=taut=false;
+            claims.Clear();net.Clear();Within.Clear();Bag=Keep=Tally=0;Pace=Deep=Sway=swing=0;Hold=V.Zero;Fast=Broke=Snagged=taut=false;
         }
         // The winch has the cod end aboard. clock: trip tick, from which the fish begin to age.
         internal void Land(Population grounds,int clock)
@@ -405,7 +407,7 @@ namespace Minnow.Heron
                     net.RemoveAt(0);
                 }
             }
-            Bag=net.Count;Keep=net.FindAll(f=>f.Kind==ScallopGround.Kind).Count;Within.Clear();
+            Bag=net.Count;Tally=Animals;Keep=net.FindAll(f=>f.Kind==ScallopGround.Kind).Count;Within.Clear();
             for(int i=0;i<Bag && i<Shown && On && !Shrimping && !Dredging && !Landed;i++)Within.Add(((MarketFish)(byte)net[i].Kind,new FishMark(Size(net[i].School,net[i].Index),100)));
             if(Open && Bag==0)Open=Landed=false; // The empty net goes back on the drum.
             var blades=new Blade[2];
@@ -536,10 +538,10 @@ namespace Minnow.Heron
             }
         }
 
-        // ---- Packet: 27 bytes, 9 for each loose fish, 2 for each on the bench, 3 for each one drawn in the net, the sorting table twice, for shrimp and for scallops, and 7 for mending. ----
+        // ---- Packet: 31 bytes, 9 for each loose fish, 2 for each on the bench, 3 for each one drawn in the net, the sorting table twice, for shrimp and for scallops, and 7 for mending. ----
         internal void Write(BinaryWriter w)
         {
-            w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)|(Blocked?16:0)|(Shrimping?32:0)|(Snagged?64:0)|(taut?128:0)));w.Write((byte)Bag);
+            w.Write((byte)((On?1:0)|(Landed?2:0)|(Open?4:0)|(Shut?8:0)|(Blocked?16:0)|(Shrimping?32:0)|(Snagged?64:0)|(taut?128:0)));w.Write((byte)Bag);w.Write(Tally);
             w.Write((byte)((Dredging?1:0)|(Fast?2:0)|(Broke?4:0)));w.Write((byte)Keep);w.Write((ushort)Beds);w.Write((sbyte)MathF.Round(Sway*100));
             w.Write((byte)MathF.Round(Math.Clamp(Deep*4,0,255)));
             w.Write(Mouth.X);w.Write(Mouth.Z);
@@ -563,7 +565,7 @@ namespace Minnow.Heron
         {
             int flags=r.ReadByte();
             var t=new HeronTrawl{On=(flags&1)!=0,Landed=(flags&2)!=0,Open=(flags&4)!=0,Blocked=(flags&16)!=0,Shrimping=(flags&32)!=0,Snagged=(flags&64)!=0,taut=(flags&128)!=0,
-                Pace=(flags&8)!=0?0:MinPace,Bag=r.ReadByte()};
+                Pace=(flags&8)!=0?0:MinPace,Bag=r.ReadByte(),Tally=r.ReadInt32()};
             int more=r.ReadByte();t.Dredging=(more&1)!=0;t.Fast=(more&2)!=0;t.Broke=(more&4)!=0;t.Keep=r.ReadByte();t.Beds=r.ReadUInt16();t.Sway=r.ReadSByte()*.01f;
             t.Deep=r.ReadByte()*.25f;
             t.Mouth=new V(r.ReadSingle(),0,r.ReadSingle());

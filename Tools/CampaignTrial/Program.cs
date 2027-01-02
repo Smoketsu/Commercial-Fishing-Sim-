@@ -26,7 +26,6 @@ namespace Minnow
         {
             var p=Tester();var captain=new CampaignCaptain();
             typeof(Commercial).GetField("Id").SetValue(p.Book.Trade,new Guid(first,7,9,1,2,3,4,5,6,7,8)); // As in CampaignSmoke.
-            var rods=RodLoad(6);                  // A full chest of rod fish.
             for(;p.Book.Period<most;)
             {
                 while(captain.Buy(p.Book) is Installation item)
@@ -39,12 +38,18 @@ namespace Minnow
                 for(int day=1;day<=c.Days;day++)
                 {
                     Check(p.Depart(1,p.Book.Revision,offer),"depart");
-                    var state=plan.Gear=="Rods"?rods:default;
-                    if(plan.Gear!="Rods")
+                    Fishery state=default;
+                    if(plan.Gear=="Rods")
+                    {
+                        var boat=new Trip().w;Check(boat.TestFill(c.Fish==MarketFish.Pollock,CampaignCaptain.RodSize(c,plan)),"rod boxes"); // As in CampaignSmoke.
+                        state=boat.Fishing;
+                    }
+                    else
                         foreach(var box in CampaignCaptain.Catch(c,plan,0,p.Book.Trade.Capacity))
                             Check(p.TransferCargo(p.Book.Generation,p.Book.CargoRevision,ref state,box),$"box {box[0].Slot} of {c.Fish}");
                     ReturnToBuyer(p);
                     Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),state) && p.Pay(1,p.Book.Revision,new[]{25}),"sold and paid");
+                    Check(p.Book.Last.Gross>=plan.Day*Region.Of(c.Region).Share/100*7/8,$"${p.Book.Last.Gross} is no good day's money for {c.Fish} in {c.Region}"); // As CampaignSmoke asks.
                 }
                 Check(p.Book.Stage==TripStage.Cleared,$"${p.Book.Banked} of ${c.Target} for {c.Fish} in {c.Region} with {plan.Gear}");
                 captain.Cleared(c,plan);
@@ -65,7 +70,22 @@ namespace Minnow
         const int Smoke=15;                       // First number of the company's id in CampaignSmoke.
         public static void CampaignTrialMain(string[] args)
         {
-            if(args.Length>0 && args[0]=="day"){if(args.Length>1)hands=int.Parse(args[1]);DayMain();return;}
+            if(args.Length>0 && args[0]=="day")
+            {
+                string only=null;              // "day GullInlet" measures one region, so several can run side by side.
+                for(int i=1;i<args.Length;i++)if(int.TryParse(args[i],out int n))hands=n;else only=args[i];
+                DayMain(only);return;
+            }
+            if(args.Length>1 && args[0]=="trip") // "trip BellBank": a whole day aboard the Blue Heron that nets every kind, near the harbor and far out.
+            {
+                Region.Use((RegionId)Enum.Parse(typeof(RegionId),args[1]));Deck.Use(Boat.BlueHeron);
+                foreach(bool far in new[]{false,true})for(int seed=1;seed<=3;seed++)
+                {
+                    int sale=RingDay(Harbor.DayTicks-3000,0,seed*83,far,out string note);
+                    Console.WriteLine($"{args[1]} {(far?"far ":"near")} ${sale} | {note}");
+                }
+                return;
+            }
             if(args.Length>0 && args[0]=="captain"){CaptainMain();return;}
             trace=args.Length>0;
             foreach(var place in Region.All)foreach(Boat boat in Enum.GetValues(typeof(Boat)))

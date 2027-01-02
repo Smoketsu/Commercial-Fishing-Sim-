@@ -30,7 +30,7 @@ namespace Minnow
         // name: shown on the pot readout. p: middle. stock: keepers each new day, trial values.
         static CrabGround Pots(string name,V p,int stock)=>new CrabGround(name,p.X,p.Z,stock);
         public static readonly CrabGround[] Crab={
-            Pots("Spit shelf",P(900,480),60),Pots("Priest bank",P(1200,1020),80),Pots("Outer shelf",P(1600,880),100)};
+            Pots("Spit shelf",P(900,480),480),Pots("Priest bank",P(1200,1020),640),Pots("Outer shelf",P(1600,880),800)};
         // Her contracts ask for crab only, so the longline and the net have no charted grounds here.
         public override BottomGround[] Bottom {get;}={};
         public override HerringGround[] Herring {get;}={};

@@ -46,6 +46,8 @@ namespace Minnow
         public int Room(MarketFish kind)=>kind==MarketFish.Herring?RoomHerring:RoomBig;
         public int Space(MarketFish kind)=>kind==MarketFish.Herring?SpaceHerring:SpaceBig;
         public int InWell=>Big+Herring;
+        /// <summary>How many fish the pieces in the pocket stand for, see Prices.Pack.</summary>
+        public string InPocket=>Prices.Say(PocketHerring*Prices.Pack(MarketFish.Herring,Prices.At)+(Pocket-PocketHerring)*Prices.Pack(NetHaul.Large,Prices.At));
         /// <summary>Fish of this kind in the well.</summary>
         public int Well(MarketFish kind)=>kind==MarketFish.Herring?Herring:Big;
         /// <summary>Fish that still fit in the box in the ice chest are aboard or in the closed net, also when the well has no room for them yet. kind: what is in that box. slot: who asks, whose own fish don't count. spot: place in OnDeck of such a fish, or -1.</summary>
@@ -147,7 +149,7 @@ namespace Minnow
             if(held>0)
             {
                 drop=HaulAct.Drop;
-                string load=$"{held} {s.HeldKind[slot].ToString().ToLowerInvariant()}";
+                string load=$"{Prices.Count(s.HeldKind[slot],held)} {s.HeldKind[slot].ToString().ToLowerInvariant()}";
                 if(Fishery.AtIce(self.Pos,cargo))
                 {
                     if(!iceOpen)return "E  Open ice chest     G  Put down";
@@ -174,7 +176,7 @@ namespace Minnow
             if(s.Phase==HaulPhase.Pocket && s.Pocket>0)
             {
                 if(s.RoomBig+s.RoomHerring==0){drop=HaulAct.Open;return "No boxes left     G  Let the last fish go"+tray;}
-                use=HaulAct.Scoop;return $"E  Scoop fish     {s.Pocket} in the pocket"+tray;
+                use=HaulAct.Scoop;return $"E  Scoop fish     {s.InPocket} in the pocket"+tray;
             }
             return take==HaulAct.None?null:"R  Take fish from the well";
         }
@@ -228,7 +230,7 @@ namespace Minnow
                     if(winch)return "E  Leave the winch to scoop fish";
                     if(s.Scoop>0 && s.InWell+s.Scoop<=NetHaul.WellFish)return "Tip the scoop when it is steady";
                     if(s.Scoop==0 && s.RoomBig+s.RoomHerring==0)return "No boxes left. Let the last fish go";
-                    if(s.Scoop==0 && s.InWell+NetHaul.ScoopFish<=NetHaul.WellFish)return $"Scoop fish at the well, {s.Pocket} left";
+                    if(s.Scoop==0 && s.InWell+NetHaul.ScoopFish<=NetHaul.WellFish)return $"Scoop fish at the well, {s.InPocket} left";
                     return "Take fish from the well to the ice"; // With no box for them, the chest is also where they go over the side.
             }
             // After a brake by hand the winch starts only on a fresh press.
@@ -242,7 +244,7 @@ namespace Minnow
             bool open=s.Phase==HaulPhase.Setting; // The ring still has a gap, so fish can swim in or out.
             if(s.Phase==HaulPhase.Ready || s.Phase==HaulPhase.Spare || open && metres<NetGear.HookNet)return null;
             if(s.Netted==0)return open?"No fish in the ring yet":s.Phase==HaulPhase.Pocket?null:"No fish in the net"; // An empty pocket is one they have just emptied.
-            return $"Fish in the {(open?"ring":"net")}   {s.Netted} of {NetHaul.MostFish}";
+            return $"The {(open?"ring":"net")} is {s.Netted*100/NetHaul.MostFish}% full";
         }
         const float TurnBack=60;           // Metres of net out when the skipper leaves the circle for the marker.
         const float Approach=15;           // Metres from the marker where the hook's limits start to matter.

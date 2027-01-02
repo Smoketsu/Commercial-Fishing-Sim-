@@ -79,8 +79,8 @@ namespace Minnow
             float speed=Fishery.Flat(f.Velocity).Length();
             return speed>.7f?speed:Planned(red,sea,load);
         }
-        // Metres a second she can count on under engine. red: the breaker has tripped. sea: sea state. load: fish aboard.
-        public static float Planned(bool red,int sea,int load)=>4.6f*(red?.5f:1)/(1+.12f*sea+.014f*load);
+        // Metres a second she can count on under engine. red: the breaker has tripped. sea: sea state. load: fish aboard. Only the first 24 count, Tin Minnow's full chest, because crab and the Blue Heron's racks run to hundreds.
+        public static float Planned(bool red,int sea,int load)=>4.6f*(red?.5f:1)/(1+.12f*sea+.014f*Math.Min(load,24));
         public static bool Meet(V from,V fix,V v,float speed,out V point,out float seconds)
         {
             point=default;seconds=0;

@@ -226,7 +226,7 @@ namespace Minnow
             var trawl=Plant.Trawl;
             if(ShipGuide.Catch(shipSeen,Time.time<gainEnd?gained:0) is string kept)Row(kept,false);
             if(Plant.NetPhase!=1 && Plant.NetPhase!=3 && !shipSeen.Full && !trawl.Landed)
-                Row(shipSeen.InRing>0 && !trawl.On?$"{shipSeen.InRing} fish beside the port rail":shipSeen.SchoolRange>0?
+                Row(shipSeen.InRing>0 && !trawl.On?$"{Prices.Say(shipSeen.Ringed)} fish beside the port rail":shipSeen.SchoolRange>0?
                     (trawl.Shrimping?"Shrimp":trawl.Dredging?"Scallops":Plant.Poles!=null?"Bait fish":"School")+$"   {shipSeen.SchoolRange} m   {shipSeen.SchoolBearing:000}°":trawl.Shrimping?"No shrimp here":trawl.Dredging?"No scallops left":"No school in net range",false);
             if(Plant.Poles is PoleRig poles)
             {

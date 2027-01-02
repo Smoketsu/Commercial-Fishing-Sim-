@@ -67,7 +67,7 @@ namespace Minnow
             bool Fresh()=>Hold().Count>0 || Boxed();  // A fish is in the ice chest, or further on.
             bool Landed()=>Fresh() || Has(RodPhase.Loose,RodPhase.Held); // A fish is aboard.
             var chest=(Func<V?>)(()=>IceStation.Opening);
-            return new Tutorial(TutorialKind.Rods,"Four fish fill a box",new[]{
+            return new Tutorial(TutorialKind.Rods,"Four catches fill a box",new[]{
                 new TutorialStep("Take a rod",()=>w.Fishing.Owned(Player(w).Id)>=0 || Landed(),
                     ()=>Enumerable.Range(0,6).Select(Deck.Socket).OrderBy(at=>V.DistanceSquared(at,Player(w).Pos)).First(),""), // Any of the six will do, so the nearest.
                 new TutorialStep("Cast at the gulls",()=>Mine().Fishing || Landed(),fact:""),
@@ -106,7 +106,7 @@ namespace Minnow
                 new TutorialStep("Haul in",()=>Phase()==HaulPhase.Pocket,winch),
                 new TutorialStep("Scoop at the well",()=>Aboard()+Iced()>0,well,Salmon),
                 new TutorialStep("Carry fish to the ice",()=>Iced()>0,()=>kit().Count(Berth.Held)>0?IceStation.Opening:NetHaul.Well,"They lose value after four minutes"),
-                new TutorialStep("Add ice",()=>w.Fishing.Hold.Stage!=Pack.Filling || kit().Boxes>0,()=>IceStation.Opening,fact:"Four fish fill a box"),
+                new TutorialStep("Add ice",()=>w.Fishing.Hold.Stage!=Pack.Filling || kit().Boxes>0,()=>IceStation.Opening,fact:"Four catches fill a box"),
                 new TutorialStep("Seal the box",()=>w.Fishing.Hold.Stage>=Pack.Closed || kit().Boxes>0,()=>IceStation.Opening,fact:""),
                 new TutorialStep("Carry it to a pad",()=>kit().Boxes>0,()=>w.Fishing.Hold.Carrier!=0?Deck.Pad(w.Fishing.Hold.Pad)+V.UnitY*.3f:IceStation.Opening,"Only latched boxes are safe")},
                 // The net was cut, or came home empty.
@@ -132,7 +132,7 @@ namespace Minnow
                 new TutorialStep("Lower it to the squid",()=>Line()>=0 && MathF.Abs(rig().Lines[Line()].Depth-rig().Deep)<=1.5f || Jigging() || Caught()),
                 new TutorialStep("Jig until they grab",()=>Jigging() || Caught()),
                 new TutorialStep("Haul the line in",Caught),
-                new TutorialStep("Catch ten",()=>Tens()>0),
+                new TutorialStep("Fill a basket",()=>Tens()>0),
                 new TutorialStep("Carry them to the ice",()=>rig().Iced>0,()=>rig().Count(Berth.Held)>0?IceStation.Opening:Basket(),fact:"")},
                 hull=>{if(Tens()==0)w.Park(hull);},at=>at==5 && Line()<0 && !Caught()?4:at);
             V Basket()=>Deck.Socket(Socket(n=>rig().Basket(n)>0,3)); // The one with ten in it.
@@ -350,7 +350,7 @@ namespace Minnow
                 new TutorialStep("Take a pole",()=>Mine()>=0,Post(PoleRig.Rail[2].X,PoleRig.Rail[2].Y),"In a crew, one keeps throwing bait"), // The third pole. Fish from the first two drop through the hatch by themselves.
                 new TutorialStep("Look down at the water",()=>Wet() || Landed()>0,fact:"The hook goes where you look"),
                 new TutorialStep("Bite? Look up fast",()=>Landed()>0,fact:"The hook has no barb, so hurry"),
-                new TutorialStep("Swing three aboard",()=>Landed()>=enough,fact:"Nobody should stand behind you"),
+                new TutorialStep("Swing three catches aboard",()=>Landed()>=enough,fact:"Nobody should stand behind you"),
                 new TutorialStep("Hang up the pole",()=>Mine()<0,fact:""),
                 new TutorialStep("Throw them down the hatch",()=>w.Ship.Trawl.Loose.Count==0 && !Array.Exists(R().Poles,p=>p.Phase==PolePhase.Fly),Post(0,(HeronTrawl.HatchAft+HeronTrawl.HatchFore)/2))}, // The last fish may still be in the air.
                 Help,at=>at is >2 and <6 && Mine()<0?2:at,Fishery.Flat(fish.Center));
@@ -385,7 +385,7 @@ namespace Minnow
                 new TutorialStep("Climb down to it",()=>Below() || Placed(BasketPlace.Well),Spot(NorthboundHull.Ladders[1])),
                 new TutorialStep("Carry it to a well",()=>Placed(BasketPlace.Well),()=>Placed(BasketPlace.Receiver)?NorthboundHull.Receiver+V.UnitY*Hand:NorthboundHull.Well(0)+V.UnitY*Hand),
                 new TutorialStep("Latch it",()=>S().Booked>0,
-                    ()=>NorthboundHull.Well(Enumerable.Range(0,4).FirstOrDefault(i=>S().InWell(i)>=0 && !S().Live[S().InWell(i)].Latched))+V.UnitY*Hand, // The well that holds the loose basket.
+                    ()=>NorthboundHull.Well(Enumerable.Range(0,NorthboundShip.Baskets).FirstOrDefault(i=>S().InWell(i)>=0 && !S().Live[S().InWell(i)].Latched)%NorthboundShip.Wells)+V.UnitY*Hand, // The well that holds the loose basket.
                     "A minute without water halves the price")},
                 hull=>{if(!Up())w.Park(hull);if(S().Rail<0 && Wet() && !Up() && S().BuoyCrab<NorthboundShip.PerBasket)S().Ripen();},
                 at=>at==6 && !Up() && S().Rail>=0 && S().Pose.Phase<SetPhase.Landing?5:at, // It missed the table and is lifted again.
