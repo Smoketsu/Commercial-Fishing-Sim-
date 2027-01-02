@@ -213,7 +213,7 @@ The fish in the bag and on deck, in [FishPour.cs](../Assets/Minnow/Core/FishPour
 | Name | Value | Meaning |
 | --- | --- | --- |
 | `Step(w,nets,dt)`, `Shown`, `Packed` | | One frame after `HeronNets.Step`, every fish to draw with its place, turn and bend, and how many of them are still in the bag |
-| `Most`, `Mates(haul,kind)` | 220 | Most fish drawn at once, and how many are drawn beside each counted one |
+| `Most`, `Mates(haul,kind)` | 220 | Most fish drawn for one haul, and how many are drawn beside each counted one |
 | `Bulk(kind)` | | Room that one takes in the bag, in mackerel |
 | `One.P`, `One.O`, `dots` | 4 | The balls that a fish is made of, from tail to nose, now and one step ago. Their speed is the difference |
 | `One.Slot`, `Lead`, `Off`, `Goal` | | Its slot on deck, or the counted fish it belongs to and where beside that one it wants to lie, and where it is drawn to |

@@ -26,7 +26,7 @@ namespace Minnow.Heron
         public int Awake {get;private set;}      // Those that still move.
         public readonly List<(V At,V Speed)> Spray=new List<(V,V)>(); // Drops of water that the landing fish throw up.
 
-        public const int Most=220;               // Most fish that are drawn at once, in the bag and on deck.
+        public const int Most=220;               // Most fish that are drawn for one haul, in the bag and on deck. Those of a haul before it come on top.
         public const float Lively=12;            // How long a fish flaps after it has come out, seconds. Trial.
         const int dots=4;                        // Balls in each fish.
         const float h=.01f,G=9.81f;              // Seconds in one step, and gravity.
@@ -61,7 +61,7 @@ namespace Minnow.Heron
         public static bool Soft(StockKind kind)=>kind!=ScallopGround.Kind && kind!=Rubble.Kind && kind!=ShrimpGround.Kind;
         /// <summary>Room that one piece takes up in the bag, in fish as large as a mackerel.</summary>
         public static float Bulk(StockKind kind)=>!Soft(kind)?3:MathF.Pow(DeckPile.Long(kind)/.31f,2.2f);
-        /// <summary>How many fish are drawn beside each counted one. haul: counted fish in the bag.</summary>
+        /// <summary>How many fish are drawn beside each counted one. haul: counted fish in the bag, with those that still lie on deck.</summary>
         public static int Mates(int haul,StockKind kind)=>!Soft(kind) || haul<=0?0:
             Math.Clamp((int)(Most/(haul*MathF.Max(1,Bulk(kind)*.7f)))-1,0,3);
 
@@ -427,6 +427,7 @@ namespace Minnow.Heron
         // The turn of a model with its nose toward way and its upper cheek toward cheek.
         static Q Look(V way,V cheek)
         {
+            way=V.Normalize(way);
             V x=V.Normalize(V.Cross(cheek,way)),y=V.Cross(way,x);
             return Q.CreateFromRotationMatrix(new System.Numerics.Matrix4x4(x.X,x.Y,x.Z,0,y.X,y.Y,y.Z,0,way.X,way.Y,way.Z,0,0,0,0,1));
         }

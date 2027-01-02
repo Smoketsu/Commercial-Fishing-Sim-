@@ -110,7 +110,7 @@ namespace Minnow.Heron
             if(!was)
             {
                 path=to;burst=99;heave=spare=0;
-                Mates=FishPour.Mates(t.Bag,Kind);load=t.Bag*(1+Mates)*FishPour.Bulk(Kind);bob=-sag*MathF.Min(1,load/heavy);
+                Mates=FishPour.Mates(t.Bag+t.Loose.Count,Kind);load=t.Bag*(1+Mates)*FishPour.Bulk(Kind);bob=-sag*MathF.Min(1,load/heavy);
                 for(int i=0;i<links;i++)chain[i]=old[i]=to-V.UnitY*(Long*i/(links-1));
             }
             load+=(t.Bag*(1+Mates)*FishPour.Bulk(Kind)-load)*(1-MathF.Exp(-9*dt));
