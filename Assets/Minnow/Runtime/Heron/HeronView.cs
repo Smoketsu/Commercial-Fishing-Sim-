@@ -61,10 +61,33 @@ namespace Minnow.Heron
                     mesh.SetTriangles(part.Lit,1,false);
                     look.sharedMaterials=new[]{paint,instruments};
                 }
+                if(part.Name=="drum")Unwind(obj.transform,mesh);
                 mesh.UploadMeshData(true);
             }
         }
 
+        Transform wound;                      // The net on the drum, apart from the drum itself. Null before the model is in.
+        static readonly Vector3 hub=new Vector3(-2.07f,1.15f,1.07f); // Middle of the net drum.
+        // Takes the wound net out of the drum's mesh and makes it a part of its own, so that it can get thinner. drum: that part. mesh: its shapes.
+        void Unwind(Transform drum,Mesh mesh)
+        {
+            const float left=-2.92f,right=-1.22f,bare=.45f; // Inner faces of the drum's two cheeks, and the radius of the steel between them, metres.
+            var points=mesh.vertices;
+            var net=new List<int>();var steel=new List<int>(); // Triangles of each.
+            var all=mesh.triangles;
+            for(int i=0;i<all.Length;i+=3)
+            {
+                float across=0,far=0;            // Middle of the triangle along the axle, and how far from that it is.
+                for(int k=0;k<3;k++){var p=points[all[i+k]]-hub;across+=(p.x+hub.x)/3;far+=new Vector2(p.y,p.z).magnitude/3;}
+                var to=across>left && across<right && far>bare?net:steel;
+                for(int k=0;k<3;k++)to.Add(all[i+k]);
+            }
+            mesh.SetTriangles(steel,0,false);
+            var cloth=new Mesh{name="Wound net",indexFormat=IndexFormat.UInt32,vertices=points,normals=mesh.normals,uv=mesh.uv};
+            cloth.SetTriangles(net,0);cloth.UploadMeshData(true);meshes.Add(cloth);
+            wound=new GameObject("Wound net").transform;wound.SetParent(drum,false);
+            wound.gameObject.AddComponent<MeshFilter>().sharedMesh=cloth;wound.gameObject.AddComponent<MeshRenderer>().sharedMaterial=paint;
+        }
         Light Fixture(string name,Vector3 position,float range,Color tint)
         {
             var obj=new GameObject(name);
@@ -192,12 +215,16 @@ namespace Minnow.Heron
             float shoot=trawling?HeronTrawl.ShootSeconds:4,haul=trawling?HeronTrawl.HaulSeconds:6; // Winch seconds.
             float spin=w.NetPhase==1?(shoot-w.NetTime)*3:w.NetPhase==3?-(haul-w.NetTime)*3:0;
             var drum=parts["drum"];
-            var hub=new Vector3(-2.07f,1.15f,1.07f);
             drum.localRotation=Quaternion.Euler(spin*Mathf.Rad2Deg,0,0);
             drum.localPosition=hub-drum.localRotation*hub;
+            if(wound){ // The net on the drum gets thinner as it runs out.
+                float thick=trawl!=null&&w.Trawl!=null?trawl.Wound:1;
+                wound.localScale=new Vector3(1,thick,thick);wound.localPosition=new Vector3(0,hub.y,hub.z)*(1-thick);
+            }
             var net=parts["wing"];
-            net.gameObject.SetActive(w.NetPhase!=0&&!trawling);
-            if(w.NetPhase!=0&&!trawling){
+            bool plain=w.NetPhase!=0&&w.Trawl==null; // Only the practice scene shows the ring as one stiff model. Aboard, TrawlView draws it.
+            net.gameObject.SetActive(plain);
+            if(plain){
                 // Lie on the swell. The floats stand only 11 cm proud, so a level ring would sink into every crest.
                 var ring=deck.TransformPoint(-10,0,2);
                 var turn=Quaternion.Euler(0,w.Heading,0);
