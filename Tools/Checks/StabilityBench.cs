@@ -12,6 +12,7 @@ static class StabilityBench
     static void Need(bool value,string why) {if(!value) throw new Exception(why);}
     public static void Run()
     {
+        using var list=new Scenarios.OldPrices(); // These books count in fish of $25.
         string dir=Path.Combine(Path.GetTempPath(),"minnow-qa-"+Guid.NewGuid().ToString("N"));
         try
         {

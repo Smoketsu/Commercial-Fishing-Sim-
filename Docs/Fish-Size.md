@@ -1,6 +1,6 @@
 # Fish size and freshness
 
-Every caught fish has its own size, from half to one and a half times the usual length of its kind. Look at a fish to read it: **Mackerel · 45 cm · 76% · $31**. The percentage is its freshness, and the dollars are what it brings today. A longer fish brings more, and longer fish live farther from the dock.
+Every caught fish has its own size, from half to one and a half times the usual length of its kind. Look at a fish to read it: **32 mackerel · 45 cm · 76% · $31**. The percentage is its freshness, and the dollars are what it brings today. A longer fish brings more, and longer fish live farther from the dock.
 
 ## In the game
 
@@ -33,29 +33,34 @@ Every caught fish has its own size, from half to one and a half times the usual 
 
 ### What size pays
 
-| Length against the usual one | Mackerel, pollock, and the [others on the rods](More-Fish.md) that sell | Herring, salmon, skipjack, scallop | Cod | Halibut |
-| --- | --- | --- | --- | --- |
-| Half, the smallest | $12.50 | $19 | $20 | $27.50 |
-| The usual one | $25 | $37.50 | $40 | $55 |
-| Just under a trophy | $34.50 | $52 | $55.50 | $76.50 |
-| **Trophy**, from 1.4 times up | $70 | $105 | $112.50 | $154.50 |
-| One and a half times, the largest | $75 | $112.50 | $120 | $165 |
+| Length against the usual one | Against the usual price | Anything from the rods | Herring, a basket | Cod | Halibut |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Half, the smallest | 1/8 | $2 | $3.50 | $7.50 | $22 |
+| The usual one | 1 | $16 | $28 | $60 | $175 |
+| Just under a trophy | 2.7 times | $42.50 | $74.50 | $160 | $467 |
+| **Trophy**, from 1.4 times up | 5.5 times | $88.50 | $154.50 | $331.50 | $967 |
+| One and a half times, the largest | 6.75 times | $108 | $189 | $405 | $1,181 |
 
-- The pay goes by length, and a **trophy** pays double. Its name says so: **Trophy mackerel · 52 cm · 100% · $72**. About one fish in forty is one by the dock and one in eleven far out.
-- The price of a usual fish is what it was, and near the dock a catch brings the same on average. Contracts ask for the same money and give the same days.
-- Freshness takes its share after that. Gutting a usual cod still adds $10, and more to a larger one. The label leaves that out.
-- A giant tuna goes by weight: $600 for one of 240 kg, from about $370 to $820. Crab, shrimp and squid keep one price each.
+- The pay goes **by weight**, like at a real dock, and a **trophy** pays double. Its name says so: **32 trophy mackerel · 52 cm · 100% · $96**. About one fish in forty is one by the dock, one in eleven at 1,000 m and one in seven at 1,600.
+- Salmon, skipjack and scallops go by the same shares of [their usual price](Prices.md).
+- Fish come by the line, the lot or the basket, and all in one have the same size.
+- Contracts signed in an older version still pay by length, and at the old prices.
+- Freshness takes its share after that. Gutting cod still adds a quarter. The label leaves that out.
+- A giant tuna brings $2,600 at 240 kg, from about $1,600 to $3,550. Crab, shrimp and squid keep one price each.
 - Fish sold before this change keep the price they were sold for.
 
 ### Where the big ones are
 
-| Metres from the berth | Mean length | Trophies | A mean mackerel, fresh |
+| Metres from the berth | Mean length | Trophies | A mean line of mackerel, fresh |
 | --- | --- | --- | --- |
-| Up to 200 | 1.00 | 2.7% | $26 |
-| 400 | 1.07 | 4.2% | $28 |
-| 700 | 1.14 | 6.3% | $31 |
-| 1,000 and more | 1.19 | 8.9% | $33 |
+| Up to 200 | 1.00 | 2.7% | $19 |
+| 400 | 1.07 | 4.2% | $23 |
+| 700 | 1.14 | 6.3% | $28 |
+| 1,000 | 1.19 | 8.9% | $32 |
+| 1,300 | 1.23 | 11.8% | $36 |
+| 1,600 and more | 1.26 | 15.0% | $40 |
 
+- Until version 52 fish stopped growing at 1,000 m. [Long trips](Fish-Places.md#schools-and-long-trips) says what lives beyond.
 - It goes for every kind with a size, on every gear and in every region. The largest fish are no larger out there. There are only more of them and fewer small ones.
 - A school's fish grow by the place where the school starts the day. A rod fish grows by where it bites.
 - In Gull Inlet every rod school starts the day at least 170 m from the berth, before 75 m, and does not come nearer than 150 m. The nearest cod and herring grounds lie farther out too, and so does **Pier head** in Needle Sound, Ice Strait and White Shelf, at 190 m instead of about 100.
@@ -68,7 +73,7 @@ Every caught fish has its own size, from half to one and a half times the usual 
 ### Weight and labels
 
 - Weight grows with the cube of the length, so a boat with big halibut sits a little deeper.
-- The numbers show over the fish at the crosshair, up to 3 m away. When the crosshair is on none, they show the fish that **E** would pick up, and then the ones in your own hands. An armful shows how many, the shortest, the longest and the lowest freshness: **3 mackerel · 28-41 cm · 60%**.
+- The numbers show over the fish at the crosshair, up to 3 m away. When the crosshair is on none, they show the fish that **E** would pick up, and then the ones in your own hands. An armful shows how many, the shortest, the longest and the lowest freshness: **96 mackerel · 28-41 cm · 60%**.
 - A fish in the water has no numbers, so nobody can choose it by size before it is landed. In the closed ice chest it has none either.
 - Not scaled: crab, because a legal crab has a set least width, and scoops of shrimp and bundles of squid, which are many animals. A giant tuna weighs 150 to 330 kg, and its model keeps one length.
 
@@ -111,18 +116,18 @@ The size of a fish comes from which fish it is, its school and its place there, 
 | --- | --- | --- | --- |
 | `Least`, `Most` | FishMark.cs | 0.5, 1.5 | Smallest and largest length against the usual one |
 | `Steps`, `Usual` | FishMark.cs | 62, 31 | Number of the largest size, and of the usual one |
-| `Near`, `Remote` | FishMark.cs | 200, 1000 | Metres from the berth where fish start to grow larger, and where they stop |
-| `Grown(size,metres)`, `far` | FishMark.cs | | Size number of a fish that lives so far out, and that distance as 0 near to 1 remote |
+| `Near`, `Fifth`, `Remote` | FishMark.cs | 200, 1000, 1600 | Metres from the berth where fish start to grow larger, where a usual one is a fifth longer, and where they stop |
+| `Grown(size,metres)`, `far` | FishMark.cs | | Size number of a fish that lives so far out, and that distance as 0 at `Near`, 1 at `Fifth` and 1.75 at `Remote` |
 | `Trophy` | FishMark.cs | 56 | Smallest size number of a trophy, 1.4 times the usual length |
-| `Worth(price,size)` | FishMark.cs | | Cents for a fresh fish, to the nearest 50. `price` is for the usual size. A size below 0 has none and brings `price` |
-| `Pay(price,size,grade)` | FishMark.cs | | Cents for a fish of that size and freshness, the same on its label, in the tray and in the books. To the nearest 50 when it has a size |
-| `CommercialHold.Sized(kind)`, `CutCod` | CommercialHold.cs | , 5000 | Whether a kind pays by size, and cents for a gutted cod of the usual size |
+| `Worth(price,size,power)` | FishMark.cs | | Cents for a fresh fish, to the nearest 50. `price` is for the usual size. `power` is that of its length, see `Prices.Power`: 3 pays by weight. A size below 0 has none and brings `price` |
+| `Pay(price,size,grade,power)` | FishMark.cs | | Cents for a fish of that size and freshness, the same on its label, in the tray and in the books. To the nearest 50 when it has a size |
+| `CommercialHold.Sized(kind)` | CommercialHold.cs | | Whether a kind pays by size |
 | `CargoItem.Size` | CommercialHold.cs | -1 to 62 | Size number of a fish in the books, -1 for none |
 | `CFYC`, `CFY9`, `CFYX` | PortCodec.Commercial.cs | | Marks at the start of a save with sizes and with who was hired: a company in contract one, one after it, and a test company |
 | `sized`, `loss` | PortCodec.cs | | Whether a save has such a mark, and the cents its rod fish lost when it has not |
 | `look` | PortCodec.Commercial.cs | | Saved byte of a fish: bit 0 for gutted, and the size number plus one above it |
 | `least`, `most` | PortCodec.Commercial.cs | | Cents for the smallest and the largest fish of a kind, which a saved box must lie between |
-| `TopRod`, `ValidRod` | PortCodec.Commercial.cs | $75 | The largest rod fish, and whether so many of them can bring that much |
+| `TopRod(list)`, `ValidRod(count,cents,list)` | PortCodec.Commercial.cs | $108 | The largest rod fish, and whether so many of them can bring that much |
 | `School.Size(i)`, `home` | Grounds.cs | | Size number of fish `i` of a school, and the metres from the berth to where the school starts the day |
 | `Quay`, `Shy` | Grounds.cs | 170, 20 | Metres from the berth that every rod school in Gull Inlet starts beyond, and how much nearer one may stray later |
 | `Room(p,radius)` | Grounds.cs | | Whether a school may swim there |

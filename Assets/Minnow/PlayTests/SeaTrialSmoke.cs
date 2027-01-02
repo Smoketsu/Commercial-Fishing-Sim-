@@ -663,7 +663,7 @@ namespace Minnow
         }
 
 #if !MINNOW_COMMERCIAL
-        // An ordinary trip without any kit: one full box of fresh mackerel is worth $100 at the buyer.
+        // An ordinary trip without any kit: one full box of fresh mackerel is worth $64 at the buyer.
         // Uses nothing newer than the company game, so it also runs on versions without the longline kit.
         [UnityTest]
         public IEnumerator OrdinaryCatchSells()
@@ -711,7 +711,7 @@ namespace Minnow
                 yield return new WaitForSecondsRealtime(.5f);
                 Assert.That(trial.Ledger.Stage,Is.EqualTo(TripStage.Settlement));
                 Assert.That(trial.Ledger.Last.Deposited,Is.EqualTo(4));
-                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(100));
+                Assert.That(trial.Ledger.Last.Gross,Is.EqualTo(64));
             }
             finally
             {

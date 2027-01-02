@@ -120,7 +120,7 @@ namespace Minnow
                     case JigPhase.Rerig:return $"New line in {l.Seconds} s"+(take==SquidAct.None?"":"     R  Take squid");
                     default:
                         if(!wet)return "Hold RMB  Let line out"+(take==SquidAct.None?"     E  Put down":"     R  Take squid");
-                        return l.Squid>0?$"{l.Squid} on the line     LMB  Haul in":"Hold RMB  Let line out     LMB  Haul in";
+                        return l.Squid>0?$"{l.Squid*Prices.Pack(MarketFish.Squid,Prices.At)/SquidRig.Ten} on the line     LMB  Haul in":"Hold RMB  Let line out     LMB  Haul in";
                 }
             }
             for(int n=0;n<6;n++)if(Fishery.Reach(self.Pos,n) && (place<0 || V.Distance(self.Pos,Deck.Casting(n))<V.Distance(self.Pos,Deck.Casting(place))))place=n;
@@ -128,7 +128,7 @@ namespace Minnow
             if(held>0)
             {
                 drop=SquidAct.Drop;
-                string load=$"{held*SquidRig.Ten} squid"; // What the arms hold.
+                string load=$"{Prices.Count(MarketFish.Squid,held)} squid"; // What the arms hold.
                 if(Fishery.AtIce(self.Pos,cargo))
                 {
                     if(!iceOpen)return "E  Open ice chest     G  Put down";

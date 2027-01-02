@@ -44,7 +44,7 @@ A wall of thin mesh that stands on the bottom and fishes by itself. The crew set
 
 ## Prices, unchanged
 
-No price was tuned. The gillnet costs **$300, the price of the longline kit**. A cod sells for $40 and a pollock for $25, as before. What a contract takes as a good day is $400 for cod and $450 for pollock, from the table below, because only the contract's own fish [counts toward its quota](Contracts.md#how-an-offer-is-made). Pollock can also come from the rods, so a pollock contract does not need the net.
+No price was tuned. The gillnet costs **$300, the price of the longline kit**. A lot of three cod sells for $60 and four pollock for $16, see [Prices](Prices.md). What a contract takes as a good day is $500 for cod and for pollock, from the table below, because only the contract's own fish [counts toward its quota](Contracts.md#how-an-offer-is-made). Pollock can also come from the rods, so a pollock contract does not need the net.
 
 ## What is true and what is chosen
 
@@ -72,12 +72,12 @@ A whole day with nothing but the net, one set of four minutes after another, one
 
 | Ground | Dollars a day | Most a contract asks |
 | --- | --- | --- |
-| Gull Inlet cod | $520 to $880 | $350 |
-| Needle Sound cod | $480 to $680 | $315 |
-| Ice Strait cod | $160 to $480 | $280 |
-| The Sounding cod | $240 to $680 | $297 |
-| Gull Inlet pollock | $75 to $350 | $393 |
-| Ice Strait pollock | $75 to $600 | $315 |
+| Gull Inlet cod | $900 to $1,140 | $437 |
+| Needle Sound cod | $660 to $960 | $393 |
+| Ice Strait cod | $300 to $1,080 | $350 |
+| The Sounding cod | $120 to $1,020 | $371 |
+| Gull Inlet pollock | $0 to $304 | $437 |
+| Ice Strait pollock | $16 to $384 | $350 |
 
 The rods fill the time while the net lies. For pollock they are needed.
 

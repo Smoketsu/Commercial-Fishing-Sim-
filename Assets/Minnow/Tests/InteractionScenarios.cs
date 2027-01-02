@@ -130,6 +130,7 @@ namespace Minnow
         }
         static void ExposureSurvivesThrow()
         {
+            using var old=new OldPrices();
             var t=new Trip();var w=t.w;
             t.Hook();t.Reel(0);
             int air=w.Fishing.Hold.Clock;
@@ -149,6 +150,7 @@ namespace Minnow
 
         static void ReservedThrows()
         {
+            using var old=new OldPrices();
             var t=ToIce();var w=t.w;
             SeedTray(t,3);
             w.Fishing.D=new Rod{Phase=RodPhase.Alongside,Fish=98,Owner=3};
@@ -229,10 +231,11 @@ namespace Minnow
             t.PackBox(2);
             w.Crew[2].Board(Deck.Pad(0));
             Check(t.Ask(2,FishAction.Stow,-1) && !t.Ask(2,FishAction.Stow,-1) &&
-                w.Fishing.Hold.BatchCents(0)==2500 && w.Fishing.Hold.Total==1,"Latch once");
+                w.Fishing.Hold.BatchCents(0)==1600 && w.Fishing.Hold.Total==1,"Latch once");
         }
         static void PassSettlement()
         {
+            using var old=new OldPrices();
             foreach(bool sink in new[]{true,false})
             {
                 var p=Staff(2);Check(p.Depart(1,p.Book.Revision),"Depart");

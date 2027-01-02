@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Box=Minnow.DeckLayout.Box;
@@ -213,7 +214,7 @@ namespace Minnow
             var h=latest.Fishing.Hold;
             if(board==null || latest.DayClock<=0)
             {
-                if(summary)Tile(16,16,320,40,$"Practice   ·   {h.Total} fish   ·   {h.Slots}/6 stowed",seaGlass,DeckIcon.Box);
+                if(summary)Tile(16,16,320,40,$"Practice   ·   {h.Total} {(h.Total==1?"line":"lines")} of fish   ·   {h.Slots}/6 stowed",seaGlass,DeckIcon.Box);
                 return null;
             }
             var f=latest.Hull;
@@ -246,7 +247,7 @@ namespace Minnow
                 Row($"Stored fish ${Harbor.Secured(h)+board.CargoValue(false)}",honey,DeckIcon.Box);
                 Row($"Loose fish ${Harbor.Price(h.CurrentCents,false)+board.CargoValue(true)}, can be lost"+(latest.Fishing.Pending>0?$" · {latest.Fishing.Pending} pending":""),honey,DeckIcon.Fish);
                 Row($"If you get home late ${Harbor.Secured(h,true)+board.CargoValue(false,true)}",paper);
-                if(board.LoadCount>0)Row($"Net and pots {board.LoadCount} fish    {board.LoadGrams/1000f:F1} kg",paper,DeckIcon.Box);
+                if(board.LoadCount>0)Row($"Net and pots {Prices.Say(board.Freight.Sum(b=>b.Count*Prices.Pack(b.Kind,board.Contract.List)))} fish",paper,DeckIcon.Box);
                 Row($"Rod boxes {h.Slots}/{6-h.ReservedSlots}    In the tub {h.Count}/4",paper);
                 if(h.NextGradeTicks>=0 && h.Stage==Pack.Filling && h.Count>0)Row($"Price drops in {(h.NextGradeTicks+49)/50}s",honey);
                 if(!latest.Fishing.Port.Moving && h.FirstLanding>0 && h.Slots<6 && self.Mode!=Mode.Ghost)

@@ -247,10 +247,10 @@ namespace Minnow
         public static bool At(V feet)=>V.DistanceSquared(feet,NorthboundHull.Sorting)<=1.3f*1.3f && !NorthboundShip.AtPots(feet);
         // The spot on the table that somebody looks at. feet: deck metres. yaw, pitch: degrees in deck directions, pitch down.
         public static F? Aim(V feet,float yaw,float pitch)=>Aim(feet+V.UnitZ*NorthboundHull.Mid,yaw,pitch,Top);
-        // Puts the throwbacks of a new pot on the table, three for every ten keepers. keepers: 0 to 20. mix: any number, spreads them differently.
+        // Puts the throwbacks of a new pot on the table, Most for a full pot and fewer for less. keepers: 0 to NorthboundShip.PerBasket. mix: any number, spreads them differently.
         public void Load(int keepers,int mix)
         {
-            int count=Math.Min(Most,(keepers*3+9)/10);
+            int count=Math.Min(Most,(keepers*Most+NorthboundShip.PerBasket-1)/NorthboundShip.PerBasket);
             for(int i=0;i<Most;i++)
             {
                 float turn=(mix*.37f+i*.61f)%1*2*MathF.PI; // Any direction.

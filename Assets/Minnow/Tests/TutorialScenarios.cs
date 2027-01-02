@@ -332,7 +332,7 @@ namespace Minnow
             t.Stand(1,NorthboundHull.Guide);t.Run();
             l.On("Put a pot out");t.Must(1,CrabJob.Launch);t.Run();
             l.On("Tip it over the side");t.Work(1,1,"set");t.Run(3000); // A minute, so the pot is full and stays full.
-            l.On("Lift the full pot");Check(ship.BuoyCrab==20,"it is full already, "+ship.BuoyCrab);
+            l.On("Lift the full pot");Check(ship.BuoyCrab==80,"it is full already, "+ship.BuoyCrab);
             t.Must(1,CrabJob.Recover);t.Work(1,1,"lift");t.Run();
             l.On("Throw back the small ones");t.Clean(1);
             l.On("Pack the crab");t.Must(1,CrabJob.Sort);t.Run();

@@ -36,13 +36,20 @@ namespace Minnow
             // A few halibut among the cod. They are protected here, so nobody fishes for them, but they do take a hook.
             Deep("Needle foot",StockKind.Halibut,P(520,720),5),
             Deep("Island trench",StockKind.Halibut,P(860,660),6),
-            Deep("Outer needles",StockKind.Halibut,P(1420,600),6)};
+            Deep("Outer needles",StockKind.Halibut,P(1420,600),6),
+            // Farther out, with more fish on each.
+            Deep("South gate",StockKind.Cod,P(1750,500),32),
+            Deep("Needle gate",StockKind.Cod,P(1600,640),32),
+            Deep("East mouth",StockKind.Cod,P(1850,620),32)};
         public override HerringGround[] Herring {get;}={};
         // Mackerel shelter beside every longline ground, so nobody waits with idle rods while a line soaks.
         public override Bank[] Banks {get;}={
             Rod("Pier head",Habitat.Cove,P(290,480)),Rod("First needle",Habitat.Channel,P(450,460)),
             Rod("West bay",Habitat.Cove,P(330,760)),Rod("South wall",Habitat.Headland,P(700,260)),
-            Rod("Island lee",Habitat.Headland,P(850,480)),Rod("North race",Habitat.Channel,P(1010,820))};
+            Rod("Island lee",Habitat.Headland,P(850,480)),Rod("North race",Habitat.Channel,P(1010,820)),
+            // Past the needles: long trips, for full schools of larger fish.
+            Rod("South pass",Habitat.Headland,P(1390,380)),Rod("Needle gate",Habitat.Channel,P(1550,580)),
+            Rod("North gate",Habitat.Channel,P(1290,770)),Rod("East mouth",Habitat.Offshore,P(1860,560)),Rod("Open door",Habitat.Offshore,P(1860,700))};
         // Deep in the middle, deeper to the east.
         protected override float Floor(V c)=>24+3*Sin(c.X*.012f+c.Z*.006f)+10*Exp(-Pow((c.Z-620-90*Sin(c.X*.004f))/170,2))+8/(1+Exp((1300-c.X)/70));
     }

@@ -454,7 +454,7 @@ namespace Minnow
             t.Must(2,Chore.Gate,true);t.Run(60);
             Check(ship.Plant.Context(1)!=Chore.Remove && !t.Do(2,Chore.Remove),"booked boxes stay in the rack");
             t.Must(2,Chore.Release,true);t.Run(60);
-            Check(hold.Batches(t.W.Fishing.Hold.Clock).Sum(b=>b.Cents)==hold.Items.Sum(f=>FishMark.Worth(2500,f.Size)),"fresh price");
+            Check(hold.Batches(t.W.Fishing.Hold.Clock).Sum(b=>b.Cents)==hold.Items.Sum(f=>FishMark.Worth(1600,f.Size,3)),"fresh price");
         });
         // The ring net brings the whole school and drops it on deck, haul after haul, until the deck has no more places. Only full racks stop her.
         static void HeronDump()=>OnHeron(()=>
@@ -468,7 +468,7 @@ namespace Minnow
                 t.Stand(1,.3f,1.45f);t.Park(best);t.Run(20);t.Must(1,Chore.Net);t.Run(210);t.Park(best);t.Run(20);
                 int held=ship.InRing,stock=grounds.Groups[best].Stock;
                 Check(held==Math.Min(stock,HeronTrawl.Heap-trawl.Loose.Count),$"{held} of {stock} fish in the ring, {trawl.Loose.Count} on deck, school {best}");
-                Check(ShipGuide.Net(Seen(t))==(held>0?$"Set   {held} fish in the ring":"Set   Clear the deck first"),"the screen counts them: "+ShipGuide.Net(Seen(t)));
+                Check(ShipGuide.Net(Seen(t))==(held>0?$"Set   {Prices.Say(ship.Ringed)} fish in the ring":"Set   Clear the deck first"),"the screen counts them: "+ShipGuide.Net(Seen(t)));
                 t.Must(1,Chore.Net);t.Run(5);Check(trawl.Bag==held && ship.Plant.Haul==0,"in the net, "+trawl.Bag);
                 for(int n=0;n<400 && ship.Plant.NetPhase==3;n++)t.Run(1);
                 return held;
@@ -502,7 +502,7 @@ namespace Minnow
             Check(!p.TransferCargo(p.Book.Generation,p.HoldRevision,ref load,Box(CommercialHold.Racks)) && p.HoldCount==384,"and no more than the racks hold");
             Check(PortCodec.ReadReport(PortCodec.Report(p.Book)).Freight.Length==CommercialHold.Racks,"guests see every box");
             ReturnToBuyer(p);Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),load),"sale");
-            Check(p.Book.Last.Cargo.Length==CommercialHold.Racks && p.Book.Last.Gross==384*CommercialHold.Price(MarketFish.Herring)/100,"all sold, $"+p.Book.Last.Gross);
+            Check(p.Book.Last.Cargo.Length==CommercialHold.Racks && p.Book.Last.Gross==384*Prices.Of(MarketFish.Herring,Prices.Now)/100,"all sold, $"+p.Book.Last.Gross);
             Check(p.Pay(1,p.Book.Revision,new[]{0}),"paid "+p.Error);
             var back=PortCodec.Load(file);Check(back.Cash==p.Book.Cash && back.Last.Cargo.Length==CommercialHold.Racks,"the save opens again");
             foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);
@@ -704,7 +704,7 @@ namespace Minnow
             }
             // The winch waits for whoever stands where the cod end comes down.
             t.Must(1,Chore.Net);t.Run(50);
-            Check(ShipGuide.Net(Seen(t))==$"Hauling   13 s   {bag} fish" && trawl.Within.Count==HeronTrawl.Shown,"the haul shows its fish: "+ShipGuide.Net(Seen(t)));
+            Check(ShipGuide.Net(Seen(t))==$"Hauling   13 s   {Prices.Say(trawl.Tally)} fish" && trawl.Within.Count==HeronTrawl.Shown,"the haul shows its fish: "+ShipGuide.Net(Seen(t)));
             t.Stand(2,1.4f,1.5f);t.Run(1000);
             Check(plant.NetPhase==3 && !trawl.Landed && ShipGuide.Net(Seen(t)).StartsWith("Stand clear"),"waits for the stern");
             int jumps=0; // Ticks in the air.
@@ -1183,7 +1183,7 @@ namespace Minnow
                     void Stow()=>t.Ship.Stow(box=>
                     {
                         bool took=p.TransferCargo(p.Book.Generation,p.HoldRevision,ref t.W.Fishing,box);
-                        if(took && sold)paid+=Harbor.Price(box.Sum(f=>f.Fresh),true);
+                        if(took && sold)paid+=Harbor.Price(box.Sum(f=>f.Fresh(Prices.Now)),true);
                         return took;
                     });
                     bool over=p.Tick(t.W.Fishing,p.Left==1?loss:Loss.None,book?()=>{calls++;Stow();return t.W.Fishing;}:(Func<Fishery>)null);
@@ -1239,11 +1239,11 @@ namespace Minnow
                     for(int n=0;n<3;n++){t.Prepare(1);t.Lower(1);t.Shelve(2,1);}
                     t.Stand(2,-.6f,HeronDeck.BayZ[1],true);t.Must(2,Chore.Release,true);t.Run(60);
                     while(Harbor.DayTicks-p.Left<t.W.Fishing.Hold.Clock)p.Tick(t.W.Fishing); // Same clock as the boat.
-                    Check(t.Ship.Stow(box=>{worth+=Harbor.Price(box.Sum(f=>f.Fresh),false);return p.TransferCargo(p.Book.Generation,p.HoldRevision,ref t.W.Fishing,box);}) &&
+                    Check(t.Ship.Stow(box=>{worth+=Harbor.Price(box.Sum(f=>f.Fresh(Prices.Now)),false);return p.TransferCargo(p.Book.Generation,p.HoldRevision,ref t.W.Fishing,box);}) &&
                         p.HoldCount==12 && p.HoldGrams>12*NetHaul.HerringGrams*.7f-12 && p.HoldGrams<=12*NetHaul.MackerelGrams*1.3f,"three boxes of four in the company's hold");
                     Sell(t.W.Fishing);
                 });
-                Check(p.Book.Last.Gross==worth && worth>200 && p.Book.Last.Audit.Count==12,"sold once at the net fish price, got "+p.Book.Last.Gross);
+                Check(p.Book.Last.Gross==worth && worth>150 && p.Book.Last.Audit.Count==12,"sold once at the net fish price, got "+p.Book.Last.Gross);
                 Resume();
                 Check(p.Book.Last.Gross==worth && p.Book.Trade.Owns(Installation.Heron),"receipt reloads");
             }

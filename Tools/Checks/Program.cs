@@ -28,7 +28,8 @@ if(args.Length==1 && args[0]=="anchored"){OceanBench.Anchored();return;}
 string only=args.Length>=2 && args[0]=="only" ? args[1] : "";
 // Every case runs here. "only Launch --sample" runs the few that Unity's Edit Mode does.
 Scenarios.Full=Array.IndexOf(args,"--sample")<0;
-foreach (var scenario in Array.FindAll(Scenarios.All,s=>s.Method.Name.StartsWith(only)))
+bool benches=args.Length==1 && args[0]=="benches"; // Just what comes after the scenarios, so that both halves can run side by side.
+foreach (var scenario in Array.FindAll(Scenarios.All,s=>!benches && s.Method.Name.StartsWith(only)))
 {
     scenario();
     Console.WriteLine("PASS  " + scenario.Method.Name);

@@ -236,7 +236,7 @@ namespace Minnow
             if(summary)
             {
                 Row($"{s.Returned}/{s.Hooks.Length} hooks back    {s.Load*.001f:F1} kN",heavy?honey:seaGlass);
-                if(lineSeen.Cod+lineSeen.Halibut>0)Row($"Iced  {lineSeen.Cod} cod  {lineSeen.Halibut} halibut    {lineSeen.Boxes} boxed",seaGlass,DeckIcon.Ice);
+                if(lineSeen.Cod+lineSeen.Halibut>0)Row($"Iced  {Prices.Count(MarketFish.Cod,lineSeen.Cod)} cod  {lineSeen.Halibut} halibut    {lineSeen.Boxes} boxed",seaGlass,DeckIcon.Ice);
                 return;
             }
             bool alarm=stale; // Something is wrong.

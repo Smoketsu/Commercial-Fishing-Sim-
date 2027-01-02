@@ -21,8 +21,7 @@ namespace Minnow
         static void ContractQuotas()
         {
             for(int seats=2;seats<=6;seats++)
-                Check(Commercial.Target(1,seats)==Harbor.Target(seats) && Commercial.Target(2,seats)==1600*(70+15*(seats-2))/100 &&
-                    Commercial.Target(3,seats)==2300*(70+15*(seats-2))/100,"existing quotas");
+                Check(Commercial.Target(1,seats)==800*(70+15*(seats-2))/100 && Harbor.Target(seats)==Commercial.Target(1,seats) && Harbor.Target(seats,Prices.First)==1200*(70+15*(seats-2))/100,"contract one");
             Check(Contracts.Quota(4)==3200 && Contracts.Quota(5)==4400 && Contracts.Quota(6)==4840 && Contracts.Quota(7)==5320,"design curve");
             for(int p=2;p<=255;p++)Check(Contracts.Quota(p)>=Contracts.Quota(p-1) && Contracts.Quota(p)<1200000,"curve range");
         }
@@ -52,7 +51,8 @@ namespace Minnow
                             Check(CatchPlan.All.Any(p=>p.Fish==o.Fish && o.Target<=Contracts.Most(place,p,o.Days) && (p.Ready(owns) ||
                                 p.Buy is Installation x && Commercial.Allowed(x,period-1,owns) && Commercial.Cost(x)<=cash &&
                                 p.Ready(y=>y==x || owns(y)))),"can be finished");
-                            Check(o.Target<=Contracts.Quota(period)*13/10*o.Days/3,"never above the curve");
+                            Check(CatchPlan.All.Any(p=>p.Fish==o.Fish && o.Target==Math.Min(p.Day*place.Share/100*o.Days*Contracts.Share(period)/100*Contracts.Crew(seats)/100,Contracts.Most(place,p,o.Days))/10*10 ||
+                                p.Fish==o.Fish && Math.Abs(o.Target-p.Day*place.Share/100f*o.Days*Contracts.Share(period)*Contracts.Crew(seats)/10000f)<=11),"a share of good days of its own fish");
                             // Crew size changes the money only, so the desk keeps its offers when somebody joins.
                             Check(o.Region==small[i].Region && o.Fish==small[i].Fish && o.Days==small[i].Days && o.Weather==small[i].Weather &&
                                 o.Threat==small[i].Threat && o.Target>=small[i].Target,"crew size");
@@ -65,6 +65,17 @@ namespace Minnow
             MarketFish[] Asked(params Installation[] fleet)=>Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),5,4,6000,fleet.Contains))
                 .Select(o=>o.Fish).Distinct().ToArray();
             Check(Contracts.Offers(Firm(1),5,4,0,x=>x==Installation.Northbound).All(o=>CommercialHold.Live(o.Fish)),"only crab for a crab boat");
+            // Crab jobs of a company with only the Northbound. period and seats: as in Offers. inlet and shelf: dollars a day each job asks there.
+            void Crab(int period,int seats,int inlet,int shelf)
+            {
+                var jobs=Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),period,seats,0,x=>x==Installation.Northbound)).ToArray();
+                Check(jobs.Any(o=>o.Region==RegionId.GullInlet) && jobs.Any(o=>o.Region==RegionId.WhiteShelf) &&
+                    jobs.All(o=>o.Target/o.Days/10==(o.Region==RegionId.GullInlet?inlet:shelf)/10),"crab jobs ask "+string.Join(" ",jobs.Select(o=>o.Target/o.Days).Distinct()));
+            }
+            Crab(5,2,5250,6720);Crab(5,4,7500,9600);Crab(5,6,8750,11200); // 75% of the good days, for two, four and six players, or Most.
+            Crab(60,2,5950,7610);Crab(60,6,8750,11200);                    // 85%, and Most for six.
+            // A crab contract signed while a day was $1,000 keeps its quota, and the Northbound can still fish it.
+            Check(Contracts.PlanFor(new Contract(RegionId.GullInlet,MarketFish.JonahCrab,3,2620,TripWeather.Fair,ThreatKind.None),5,0,x=>x==Installation.Northbound)!=null,"an old crab contract");
             Check(Asked(Installation.Heron,Installation.Northbound) is var both && both.Contains(MarketFish.JonahCrab) && both.Contains(MarketFish.Herring),
                 "work for both big boats");
             Check(Asked().Contains(MarketFish.JonahCrab) && !Enumerable.Range(0,60).SelectMany(n=>Contracts.Offers(Firm(n),4,4,6000,x=>false))
@@ -158,7 +169,7 @@ namespace Minnow
                 var p=Open(file);
                 Check(!p.Book.Contract.Strict && p.Book.Contract.Fish==MarketFish.Herring && (p.Book.Banked,p.Book.Owed)==(400,720),"an older job keeps its rule");
                 Work(p);p=Open(file);
-                Check(!p.Book.Contract.Strict && p.Book.Banked==1000 && System.IO.File.ReadAllText(file)[..4]=="CFYD","and its next day counts whole, "+p.Book.Banked);
+                Check(!p.Book.Contract.Strict && p.Book.Banked==1000 && System.IO.File.ReadAllText(file)[..4]=="CFYF","and its next day counts whole, "+p.Book.Banked);
                 // A day's sale for a job. fish: what it asks for. rods: the rod fish aboard. boxes: full boxes of herring beside them. Returns what counts.
                 int Day(MarketFish fish,Fishery rods,int boxes)
                 {
@@ -173,40 +184,66 @@ namespace Minnow
                     Check(p.Pay(1,p.Book.Revision,new[]{0,0}),"paid");
                     return p.Book.Banked-had;
                 }
-                // As in Nate's playtest: pollock in the chest of a herring job. A box of herring is $150, one of pollock $100.
-                Check(Day(MarketFish.Herring,RodLoad(3,1,1),0)==0 && p.Book.Last.Gross==325,"pollock don't count for herring");
-                Check(Day(MarketFish.Herring,RodLoad(3,1,1),2)==300 && p.Book.Last.Gross==625,"only the herring counts");
-                Check(Day(MarketFish.Pollock,RodLoad(3,1,1),2)==325 && p.Book.Last.Gross==625,"only the pollock counts");
-                Check(Day(MarketFish.Pollock,RodLoad(3),0)==0 && Day(MarketFish.Mackerel,RodLoad(3),0)==300,"mackerel for mackerel");
+                Prices.Use(Prices.Now); // The older job left its own list behind, and the chests below are filled before the next trip starts.
+                // As in Nate's playtest: pollock in the chest of a herring job. A box of herring is $112, one of pollock $64.
+                Check(Day(MarketFish.Herring,RodLoad(3,1,1),0)==0 && p.Book.Last.Gross==208,"pollock don't count for herring $"+p.Book.Last.Gross);
+                Check(Day(MarketFish.Herring,RodLoad(3,1,1),2)==224 && p.Book.Last.Gross==432,"only the herring counts");
+                Check(Day(MarketFish.Pollock,RodLoad(3,1,1),2)==208 && p.Book.Last.Gross==432,"only the pollock counts");
+                Check(Day(MarketFish.Pollock,RodLoad(3),0)==0 && Day(MarketFish.Mackerel,RodLoad(3),0)==192,"mackerel for mackerel");
                 // One box with a pollock, a mackerel, a large pollock and a rockfish, iced late, and a spoiled pollock in the tub.
                 var mixed=default(Fishery);ref var h=ref mixed.Hold;const int grade=FishMark.GradeTicks;
                 h.Clock=2*grade;h.Land(h.Clock,1);h.Land(h.Clock,0);h.Land(grade,1,50);h.Land(h.Clock,2);
-                int large=FishMark.Pay(CatchHold.Usual,50,1);           // Cents for the large pollock, which lay warm for one grade.
-                Check(h.Worth(MarketFish.Pollock,0)==2500+large && h.Worth(MarketFish.Mackerel,0)==2500 && h.Worth(MarketFish.BlackRockfish,0)==0,"in the tub");
-                h.Freeze();Check(h.Worth(MarketFish.Pollock,0)==2500+large,"on ice");
+                int large=FishMark.Pay(Prices.Rod(Prices.Now),50,1,3);           // Cents for the large pollock, which lay warm for one grade.
+                Check(h.Worth(MarketFish.Pollock,0)==1600+large && h.Worth(MarketFish.Mackerel,0)==1600 && h.Worth(MarketFish.BlackRockfish,0)==0,"in the tub");
+                h.Freeze();Check(h.Worth(MarketFish.Pollock,0)==1600+large,"on ice");
                 h.Latch();h.Land(0,1);
-                Check(h.Worth(MarketFish.Pollock,0)==2500+large && h.Worth(MarketFish.Pollock,1)==1250 && h.Worth(MarketFish.Mackerel,0)==2500 && h.Worth(MarketFish.Mackerel,1)==0,"in the box and the tub");
-                Check(Day(MarketFish.Pollock,mixed,0)==Harbor.Price(2500+large,false)+Harbor.Price(1250,false),"part of a box counts");
+                Check(h.Worth(MarketFish.Pollock,0)==1600+large && h.Worth(MarketFish.Pollock,1)==800 && h.Worth(MarketFish.Mackerel,0)==1600 && h.Worth(MarketFish.Mackerel,1)==0,"in the box and the tub");
+                Check(Day(MarketFish.Pollock,mixed,0)==Harbor.Price(1600+large,false)+Harbor.Price(800,false),"part of a box counts");
                 // A pelican takes an average fish, and every kind in that box loses its share.
                 int part=h.Worth(MarketFish.Pollock,0),box=h.BatchCents(0); // Cents for the pollock and for the whole box, before the theft.
-                Check(h.Steal() && h.Worth(MarketFish.Pollock,0)==(int)((long)part*h.BatchCents(0)/box)/50*50 && h.Worth(MarketFish.Pollock,1)==1250,"a bird's share");
-                // Latched boxes of four rod fish. sorts: what is in each, 1 for pollock and 2 for black rockfish. small: one fish of each box is the smallest there is.
+                Check(h.Steal() && h.Worth(MarketFish.Pollock,0)==(int)((long)part*h.BatchCents(0)/box)/50*50 && h.Worth(MarketFish.Pollock,1)==800,"a bird's share");
+                // Latched boxes of four rod fish. sorts: what is in each, 1 for pollock and 2 for black rockfish. small: one fish of each box is the smallest whose price ends in 50 cents.
+                int half=Enumerable.Range(0,FishMark.Steps).First(n=>FishMark.Worth(1600,n,3)%100==50),whole=(4800+FishMark.Worth(1600,half,3)+50)/100; // half: that size. whole: dollars for its box, rounded up.
                 Fishery Chest(bool small,params int[] sorts)
                 {
                     var f=default(Fishery);f.Hold.Clock=1;
                     foreach(int sort in sorts)
                     {
-                        for(int n=0;n<4;n++)f.Hold.Land(1,sort,small && n==0?0:FishMark.Usual);
+                        for(int n=0;n<4;n++)f.Hold.Land(1,sort,small && n==0?half:FishMark.Usual);
                         f.Hold.Freeze();f.Hold.Latch();
                     }
                     return f;
                 }
                 // The bird takes from the last box. That is missing from the kind in it and from no other.
-                var last=Chest(false,1,2);Check(last.Hold.Steal() && Day(MarketFish.Pollock,last,0)==100 && p.Book.Last.Gross==175,"a stolen rockfish costs no credit");
-                last=Chest(false,2,1);Check(last.Hold.Steal() && Day(MarketFish.Pollock,last,0)==75 && p.Book.Last.Gross==175,"a stolen pollock does");
-                // Two boxes of pollock at $87.50 sell for $88 each. They count as much with a rockfish in the tub.
-                var odd=Chest(true,1,1);Check(Day(MarketFish.Pollock,odd,0)==176 && p.Book.Last.Gross==176,"every box is rounded by itself");
-                odd.Hold.Land(1,2);Check(Day(MarketFish.Pollock,odd,0)==176 && p.Book.Last.Gross==201,"another fish takes no credit away");
+                var last=Chest(false,1,2);Check(last.Hold.Steal() && Day(MarketFish.Pollock,last,0)==64 && p.Book.Last.Gross==112,"a stolen rockfish costs no credit");
+                last=Chest(false,2,1);Check(last.Hold.Steal() && Day(MarketFish.Pollock,last,0)==48 && p.Book.Last.Gross==112,"a stolen pollock does");
+                // Two such boxes of pollock sell for the next whole dollar each. They count as much with a rockfish in the tub.
+                var odd=Chest(true,1,1);Check(Day(MarketFish.Pollock,odd,0)==2*whole && p.Book.Last.Gross==2*whole,"every box is rounded by itself");
+                odd.Hold.Land(1,2);Check(Day(MarketFish.Pollock,odd,0)==2*whole && p.Book.Last.Gross==2*whole+16,"another fish takes no credit away");
+            }
+            finally{System.IO.File.Delete(file);System.IO.File.Delete(file+".lock");}
+        }
+        // The two price lists, and a contract with a list that this build does not know.
+        static void ContractPrices()
+        {
+            var rods=new[]{MarketFish.Mackerel,MarketFish.Pollock,MarketFish.Haddock,MarketFish.Wolffish,MarketFish.Redfish,MarketFish.BlackRockfish,MarketFish.AtkaMackerel};
+            foreach(var kind in rods)Check(Math.Abs(Prices.Each(kind)*Prices.Pack(kind,Prices.Now)-Prices.Rod(Prices.Now))<=2,"a line of "+kind+" is worth one price"); // Redfish is 2 cents off.
+            Check(Prices.Of(MarketFish.Herring,Prices.Now)==2800 && Prices.Of(MarketFish.Herring,Prices.First)==3750 && Prices.CutCod(Prices.First)==5000 && Prices.Count(MarketFish.JonahCrab,80)=="1,600","both lists, and animals on a screen");
+            // A guest gets the older job, then the same one with a list from a later version.
+            string file=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                System.IO.File.WriteAllBytes(file,Convert.FromBase64String(LooseSave));var book=PortCodec.Load(file);var c=book.signed;
+                Check(c.List==Prices.First && PortCodec.ReadReport(PortCodec.Report(book)).Contract.List==Prices.First,"an older job keeps its list");
+                book.signed=new Contract(c.Region,c.Fish,c.Days,c.Target,c.Weather,c.Threat,c.Strict,Prices.Now+1);
+                Check(Throws<Exception>(()=>PortCodec.ReadReport(PortCodec.Report(book))),"refuses a list from a later version");
+                // A company saved by version 52 before it ever sailed has signed nothing, so it starts at today's prices.
+                System.IO.File.Delete(file);var pier=PortCodec.Copy(Tester(4).Book);pier.list=Prices.First;pier.Generation=1;PortCodec.Save(file,pier);
+                Check(PortCodec.Load(file).list==Prices.First,"a pier save of this version keeps what it says");
+                // The same bytes as version 52 wrote them: its mark for a test company, CFYZ, no list number after the mark, the format and the stage, and a fresh checksum.
+                var body=System.IO.File.ReadAllBytes(file)[..^32].ToList();body[3]=(byte)'Z';body.RemoveAt(6);
+                using(var hash=System.Security.Cryptography.SHA256.Create())System.IO.File.WriteAllBytes(file,body.Concat(hash.ComputeHash(body.ToArray())).ToArray());
+                Check(PortCodec.Load(file) is var fresh && fresh.Stage==TripStage.Pier && fresh.list==Prices.Now,"and an older one gets the new prices");
             }
             finally{System.IO.File.Delete(file);System.IO.File.Delete(file+".lock");}
         }
@@ -409,7 +446,7 @@ namespace Minnow
                 Check(faces>150000 && faces<=440000,"scenery of "+faces+" triangles");
                 Check(art.FoldedStrips==0,art.FoldedStrips+" folded strips of wet rock round the island");
                 var w=new Watch();w.StartTrip(5);w.FitLine(true);w.EnableGrounds(5);
-                Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==5 && w.Grounds.Groups.Where(g=>g.Species==StockKind.Halibut).Sum(g=>g.Stock)==17 &&
+                Check(w.Grounds.Groups.Count(g=>g.Species==StockKind.Cod)==8 && w.Grounds.Groups.Where(g=>g.Species==StockKind.Halibut).Sum(g=>g.Stock)==17 &&
                     w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
             }
             finally{Region.Use(RegionId.GullInlet);}
@@ -457,7 +494,7 @@ namespace Minnow
                 Check(Region.Now.Name=="Bell Bank" && Soundings.Depth(deep)==BellWater.Map.Depth(deep) && Soundings.Depth(deep)!=gull,"depth");
                 Check(InletShore.Open(deep,true) && !InletShore.Open(beach,true) && !Soundings.Leg(deep,beach) &&
                     Soundings.Leg(BellWater.Routes[1][0],BellWater.Routes[1][1],1),"coast");
-                Check(Banks.All.All(b=>BellWater.Map.Depth(b.Point)>5) && HerringGround.All.Length==5 && BottomGround.All.Length==0,"grounds");
+                Check(Banks.All.All(b=>BellWater.Map.Depth(b.Point)>5) && HerringGround.All.Length==7 && BottomGround.All.Length==0,"grounds");
                 WalkShore(p=>BellWater.Map.Clearance(p),BellWater.Land[1]);
                 // Sail at the reef, a buoy, an island and all four edges. The boat always stops short, and a clear course is never touched.
                 foreach(var goal in new[]{BellWater.Reef,BellWater.Low,BellWater.P(900,400),BellWater.P(2100,1000),BellWater.P(1300,1600),BellWater.P(1200,-100)})
@@ -468,13 +505,15 @@ namespace Minnow
                 // A net trip finds herring, and rods cannot reach them.
                 var w=new Watch();w.StartTrip(5);w.EnableGrounds(5);
                 var herring=w.Grounds.Groups.Where(g=>g.Species==StockKind.Herring).ToArray();
-                Check(herring.Length==6 && herring.Count(g=>g.Feeding>0 && Inlet.Range(g.Center,Harbor.Berth)<600)==3 && herring.All(g=>w.Grounds.Patch(g.Center)==-1) &&
+                Check(herring.Length==8 && herring.Count(g=>g.Feeding>0 && Inlet.Range(g.Center,Harbor.Berth)<600)==3 && herring.All(g=>w.Grounds.Patch(g.Center)==-1) &&
                     w.Grounds.Patch(w.Grounds.Groups[1].Center)==1,"schools");
+                var lines=w.Grounds.Groups.Skip(1+herring.Length+1).ToArray(); // The mackerel schools beside the practice's own one.
+                Check(lines.Length==5 && lines.All(g=>g.Species==StockKind.Mackerel && w.Grounds.Patch(g.Center)==g.Id),"mackerel for rods all over the map");
                 // Each feeding school stays on its charted ground, so the net readout can say "On West lip".
                 for(int t=0;t<60*600;t++)
                 {
                     w.Grounds.Advance(Harbor.Berth,0,0);
-                    foreach(var (school,ground) in new[]{(2,0),(4,1),(5,2),(6,3),(7,4)}) // Numbers in Groups and in Herring.
+                    foreach(var (school,ground) in new[]{(2,0),(4,1),(5,2),(6,3),(7,4),(8,5),(9,6)}) // Numbers in Groups and in Herring.
                         Check(Inlet.Range(w.Grounds.Groups[school].Center,HerringGround.All[ground].Point)<=HerringGround.Width,"school left its ground");
                 }
                 var away=Page(chart);
@@ -482,7 +521,7 @@ namespace Minnow
             }
             finally{Region.Use(RegionId.GullInlet);}
             Check(Page(chart).SequenceEqual(home),"chart back home");
-            Check(Region.Fend(BellWater.Reef,V.UnitX,3,6.3f)==V.UnitX && Soundings.Depth(deep)==gull && Banks.All.Length==12 && InletShore.Open(deep,true),"back in Gull Inlet");
+            Check(Region.Fend(BellWater.Reef,V.UnitX,3,6.3f)==V.UnitX && Soundings.Depth(deep)==gull && Banks.All.Length==21 && InletShore.Open(deep,true),"back in Gull Inlet");
         }
     }
 }

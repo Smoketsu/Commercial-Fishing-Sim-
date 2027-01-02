@@ -47,8 +47,8 @@ namespace Minnow
             int stale=d.GradeLossCents,lost=d.OnTimeValue-d.Gross; // Cents lost while the fish lay warm. Dollars lost by coming late or sinking.
             float y=a.y;                        // Top of the next line.
             void Sum(string name,string value,Color c,int size=28){Entry(new Rect(a.x,y,a.width,42),name,value,c,size);y+=44;}
-            Sum(d.Deposited+" landed",Cents(d.FreshCents),PaperLook.Ink);
-            if(stale>0)Sum("Not iced in time",Cents(-stale),PaperLook.Crimson);
+            Sum("Landed",Cents(d.FreshCents),PaperLook.Ink);
+            if(stale>0)Sum(d.Cargo.Any(x=>CommercialHold.Live(x.Kind))?"Lost freshness":"Not iced in time",Cents(-stale),PaperLook.Crimson);
             if(lost>0)Sum(d.Disaster!=Loss.None?"Lost at sea":"Late",Money(-lost),PaperLook.Crimson);
             PaperLook.Fill(new Rect(a.x,y+4,a.width,3),PaperLook.Ink);y+=12;
             Sum("Sold",Money(d.Gross),PaperLook.Green,44);
@@ -64,6 +64,8 @@ namespace Minnow
         void BoxList(Company b,Receipt d,Rect a)
         {
             bool wreck=d.Disaster!=Loss.None;
+            // n: pieces of the catch, which may be of several kinds, so their animals can't be counted. In old contracts nearly every piece was one fish.
+            string Pieces(int n)=>b.Contract.List==Prices.First?n.ToString():n==1?"1 piece":n+" pieces";
             GUILayout.BeginArea(a);
             scroll=GUILayout.BeginScrollView(scroll);
             void Row(string name,string value){var at=GUILayoutUtility.GetRect(60,32,GUILayout.ExpandWidth(true));Entry(new Rect(at.x,at.y,at.width-8,at.height),name,value,PaperLook.Ink,24);}
@@ -72,15 +74,15 @@ namespace Minnow
                 bool tub=k==d.Boxes.Length;     // The last line is the fish not in a box.
                 if(tub && d.LooseCount==0)continue;
                 int count=tub?d.LooseCount:d.InBox(k),cents=tub?d.LooseCents:d.Boxes[k];
-                Row($"{(tub?"Loose":"Box "+(k+1))}, {count} fish",wreck?"Lost":tub && d.Late?"Spoiled":Money(Harbor.Price(cents,d.Late)));
+                Row($"{(tub?"Loose":"Box "+(k+1))}, {count} {(b.Contract.List==Prices.First?"fish":count==1?"line of fish":"lines of fish")}",wreck?"Lost":tub && d.Late?"Spoiled":Money(Harbor.Price(cents,d.Late)));
             }
             foreach(var bin in d.Cargo)
             {
-                string where=bin.Loose?"Loose":CommercialHold.Live(bin.Kind)?$"Well {bin.Slot-CommercialHold.LiveSlot+1}":$"Lot {bin.Slot+1}";
-                Row($"{where}, {bin.Count} {MenuWords.Fish(bin.Kind).ToLowerInvariant()}",Money(wreck || bin.Loose && d.Late?0:Harbor.Price(bin.Cents,d.Late)));
+                string where=bin.Loose?"Loose":CommercialHold.Live(bin.Kind)?"Well "+CrabGuide.Spot(bin.Slot-CommercialHold.LiveSlot):$"Lot {bin.Slot+1}";
+                Row($"{where}, {Prices.Say(bin.Count*Prices.Pack(bin.Kind,b.Contract.List))} {MenuWords.Fish(bin.Kind).ToLowerInvariant()}",Money(wreck || bin.Loose && d.Late?0:Harbor.Price(bin.Cents,d.Late)));
             }
-            if(d.Escaped>0)Row("Got away",d.Escaped.ToString());
-            if(d.Uncollected>0)Row("Left on deck",d.Uncollected.ToString());
+            if(d.Escaped>0)Row("Got away",Pieces(d.Escaped));
+            if(d.Uncollected>0)Row("Left on deck",Pieces(d.Uncollected));
             Row("Time at sea",$"{d.Ticks/50/60:00}:{d.Ticks/50%60:00}");
             for(int i=0;i<d.Awards.Length;i++)Row($"{b.Label(d.Crew[i])}, {Training.Name(d.Awards[i]/1000).ToLowerInvariant()}",$"+{d.Awards[i]%1000} XP");
             GUILayout.EndScrollView();

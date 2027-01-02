@@ -128,6 +128,7 @@ static class PaydayBench
 
     public static void Run()
     {
+        using var list=new Scenarios.OldPrices(); // These books count in fish of $25.
         Races();
         string root=Path.Combine(Path.GetTempPath(),"minnow-"+Guid.NewGuid().ToString("N"));
         try

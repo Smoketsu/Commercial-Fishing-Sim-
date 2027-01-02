@@ -46,19 +46,19 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=679;
+        public const ushort Protocol=715;
 #else
-        public const ushort Protocol=678;
+        public const ushort Protocol=714;
 #endif
-        public const ushort NetPracticeProtocol=680;
-        public const ushort LinePracticeProtocol=681;
-        public const ushort TestProtocol=682; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=683;
-        public const ushort HeronPracticeProtocol=684;
-        public const ushort NorthboundPracticeProtocol=685;
-        public const ushort SquidPracticeProtocol=687;
-        public const ushort TunaPracticeProtocol=688;
-        public const ushort GillPracticeProtocol=689;
+        public const ushort NetPracticeProtocol=716;
+        public const ushort LinePracticeProtocol=717;
+        public const ushort TestProtocol=718; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=719;
+        public const ushort HeronPracticeProtocol=720;
+        public const ushort NorthboundPracticeProtocol=721;
+        public const ushort SquidPracticeProtocol=723;
+        public const ushort TunaPracticeProtocol=724;
+        public const ushort GillPracticeProtocol=725;
 
         void Awake()
         {
@@ -70,7 +70,7 @@ namespace Minnow
                 Debug.LogError("Generate Sea Trial again. This scene has no "+missing+".");
                 return;
             }
-            Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);
+            Active=this;Deck.Use(Boat.TinMinnow);Region.Use(RegionId.GullInlet);Prices.Use(Prices.Now);
             Application.runInBackground=true;
             sim.Log=Debug.Log;
             PrepareDial();PrepareRepairs();PrepareGlyphs();PrepareKeys();
@@ -480,7 +480,7 @@ namespace Minnow
             }
             if (running && !net.IsListening && !net.ShutdownInProgress)
             {
-                RemoveNet();RemoveLine();RemoveSquid();RemoveTuna();RemoveGill();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);
+                RemoveNet();RemoveLine();RemoveSquid();RemoveTuna();RemoveGill();RemoveHeron();RemoveIce();Region.Use(RegionId.GullInlet);Prices.Use(Prices.Now);
                 ocean.Set(0,1,0); // The last trip's storm must not follow the crew into the menu.
                 harbor.gameObject.SetActive(false);
                 ClearPower();ClearChart();ResetComms();local=null; running=false;menu=false;Unlock();vessel.ResetAtSea(false);

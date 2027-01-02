@@ -385,7 +385,7 @@ namespace Minnow
                 new TutorialStep("Climb down to it",()=>Below() || Placed(BasketPlace.Well),Spot(NorthboundHull.Ladders[1])),
                 new TutorialStep("Carry it to a well",()=>Placed(BasketPlace.Well),()=>Placed(BasketPlace.Receiver)?NorthboundHull.Receiver+V.UnitY*Hand:NorthboundHull.Well(0)+V.UnitY*Hand),
                 new TutorialStep("Latch it",()=>S().Booked>0,
-                    ()=>NorthboundHull.Well(Enumerable.Range(0,4).FirstOrDefault(i=>S().InWell(i)>=0 && !S().Live[S().InWell(i)].Latched))+V.UnitY*Hand, // The well that holds the loose basket.
+                    ()=>NorthboundHull.Well(Enumerable.Range(0,NorthboundShip.Baskets).FirstOrDefault(i=>S().InWell(i)>=0 && !S().Live[S().InWell(i)].Latched)%NorthboundShip.Wells)+V.UnitY*Hand, // The well that holds the loose basket.
                     "A minute without water halves the price")},
                 hull=>{if(!Up())w.Park(hull);if(S().Rail<0 && Wet() && !Up() && S().BuoyCrab<NorthboundShip.PerBasket)S().Ripen();},
                 at=>at==6 && !Up() && S().Rail>=0 && S().Pose.Phase<SetPhase.Landing?5:at, // It missed the table and is lifted again.

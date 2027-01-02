@@ -156,7 +156,7 @@ namespace Minnow
             if(held>0)
             {
                 drop=GillAct.Drop;
-                string load=$"{held} {MenuWords.Fish(kind).ToLowerInvariant()}"; // What the arms hold.
+                string load=$"{Prices.Count(kind,held)} {MenuWords.Fish(kind).ToLowerInvariant()}"; // What the arms hold.
                 if(!Fishery.AtIce(self.Pos,cargo))return $"Carry {load} to the ice chest     G  Put down";
                 if(!iceOpen)return "E  Open ice chest     G  Put down";
                 if(s.RoomFor(kind)==0){cut=GillAct.Toss;return $"No box left for {load}     X  Throw back";} // Not on G: a crewmate may take the last room after this player has read "Put down".
@@ -246,8 +246,8 @@ namespace Minnow
                     return pilot?"Stop. Throw the marker at the left rail":"Throw the marker at the hauler";
             }
         }
-        /// <summary>What the net holds, for the panel, or null while it is not fishing.</summary>
+        /// <summary>What the net holds, for the panel, or null while it is not fishing. A head a seal left takes up its place, so it counts as full.</summary>
         public static string Inside(GillState s)=>s.Stage<GillStage.Fishing?null:
-            $"Fish in the net   {s.InNet} of {GillRig.MostFish}"+(s.Heads>0?$"    {s.Heads} eaten":"");
+            $"The net is {s.Count(Berth.Pocket)*100/GillRig.MostFish}% full"+(s.Heads>0?$"    {s.Heads*100/GillRig.MostFish}% eaten":"");
     }
 }

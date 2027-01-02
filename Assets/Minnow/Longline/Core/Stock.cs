@@ -38,9 +38,9 @@ namespace Minnow.Longline
             float best=9;
             for(int group=1;group<day.Groups.Length;group++)
             {
-                int count=day.Query(group,tick,fish,out var school);
-                var kind=identify(school.Species);
-                if(kind==Species.None)continue;
+                var kind=identify(day.Groups[group].Species);
+                if(kind==Species.None || !NetHaul.Near(day.Groups[group],point,3))continue; // 3: metres a hook draws fish from, the root of best.
+                int count=day.Query(group,tick,fish,out _);
                 for(int i=0;i<count;i++)
                 {
                     var p=fish[i].Point;p.Y=-fish[i].Depth;

@@ -261,7 +261,7 @@ namespace Minnow
             Says("Keep holding while the boat circles",HaulPhase.Setting,With(hand,NetDrive.Paying),null,1);
             var hook=steer;hook.Manned=false;hook.Ready=true;Says("Hook the marker at the winch",HaulPhase.Setting,hook,null,1); // Still at the wheel.
             Says("Take the winch, left rear corner",HaulPhase.Pursing,hook,null,1);
-            Says("Scoop fish at the well, 4 left",HaulPhase.Pocket,hook,s=>s.Pocket=4,1);
+            Says("Scoop fish at the well, 128 left",HaulPhase.Pocket,hook,s=>s.Pocket=4,1);
             Check(waiting<150,"holding still beside the marker leads to the hook, "+waiting);
             if(Environment.GetEnvironmentVariable("NET_TIPS")!=null)foreach(var t in said)Console.WriteLine("  "+string.Join("\n  ",t.Distinct())+"\n");
         }
@@ -352,9 +352,9 @@ namespace Minnow
             Check(Words()==null && b.Kit.Netted==0,"no count while the net is too short to close");
             b.Until(()=>b.Rig.MarkerReady,5000,"back to the marker");
             int open=Seen().Netted; // Fish counted just before the hook.
-            Check(open>=8 && Words()==$"Fish in the ring   {open} of 12","counted while the ring is open: "+Words());
+            Check(open>=8 && Words()==$"The ring is {open*100/12}% full","counted while the ring is open: "+Words());
             b.Pull=false;Check(b.Order(NetOrder.Hook) && Seen().Netted==open,"the count stays while the hook takes hold");b.Step();
-            Check(Math.Abs(Seen().Netted-open)<=1 && Words().StartsWith("Fish in the net"),$"the hook keeps the fish that were counted, {open} then {Seen().Netted}");
+            Check(Math.Abs(Seen().Netted-open)<=1 && Words().StartsWith("The net is"),$"the hook keeps the fish that were counted, {open} then {Seen().Netted}");
             b.Haul();
             Check(Seen().Netted==b.Kit.Count(Berth.Pocket) && Seen().Netted==Seen().Pocket,"the pocket holds what the count says");
             byte[] old=HaulState.From(b.Kit,1,0).Write();Array.Resize(ref old,old.Length-1); // As a build without the count sends it.
@@ -800,7 +800,7 @@ namespace Minnow
                     Check(b.Kit.Request(2,HaulAct.Tip) && b.Kit.Count(Berth.Deck)==1 && b.Kit.Request(2,HaulAct.Take) && b.Kit.Held(1)==3,"three in hand, one on deck");
                     b.Stand(1,ChestFeet);Check(b.Kit.Request(2,HaulAct.Ice),"three in the tub");
                     b.Stand(1,b.Kit.All.First(f=>f.At==Berth.Deck).Spot);Check(b.Kit.Request(2,HaulAct.Pick),"the fourth");
-                    int Worth(Berth at)=>b.Kit.All.Where(f=>f.At==at).Sum(f=>FishMark.Worth(CommercialHold.Price(f.Kind),f.Size)); // Cents for the fish there.
+                    int Worth(Berth at)=>b.Kit.All.Where(f=>f.At==at).Sum(f=>FishMark.Worth(Prices.Of(f.Kind,Prices.Now),f.Size,3)); // Cents for the fish there.
                     int four=Harbor.Price(Worth(Berth.Iced)+Worth(Berth.Held),true),three=Harbor.Price(Worth(Berth.Iced),true); // Dollars for the box at the late price, with and without the fourth.
                     b.Stand(1,ChestFeet);
                     while(Harbor.DayTicks-p.Left<b.W.Fishing.Hold.Clock)p.Tick(default);
@@ -873,7 +873,7 @@ namespace Minnow
                 var f=default(Fishery);
                 Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref f,LoadBoxes(1,MarketFish.Herring)),"land herring");
                 ReturnToBuyer(p);
-                Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f) && p.Book.Last.Gross==150 && p.Pay(1,p.Book.Revision,new[]{0,0}),"a box of herring sells for 150 dollars");
+                Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f) && p.Book.Last.Gross==112 && p.Pay(1,p.Book.Revision,new[]{0,0}),"a box of herring sells for 112 dollars");
                 Resume();
                 Check(p.Book.Last.Audit.Count==4 && p.Book.Trade.Owns(Installation.Net),"receipt reloads");
             }

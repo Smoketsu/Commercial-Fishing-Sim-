@@ -92,6 +92,7 @@ namespace Minnow
         // What a hired deckhand costs: a share of the sale, taken before wages, and nothing for a day that sold nothing or was sailed by a crew.
         static void SoloShare()
         {
+            using var old=new OldPrices();
             var full=default(Fishery);               // Six boxes of fresh mackerel, $600.
             for(int box=0;box<6;box++)
             {
@@ -154,9 +155,9 @@ namespace Minnow
                 if(t%(SquidRig.Startle+5)==0){int want=rig.Gather>.9f || rig.Lit<4 && t>9000?2:4;if(rig.Lit!=want)rig.Request(1,rig.Lit<want?SquidAct.LampUp:SquidAct.LampDown,0);}
                 b.Run();
             }
-            int dollars=CommercialHold.Price(MarketFish.Squid)*rig.Iced/100;
+            int dollars=Prices.Of(MarketFish.Squid,Prices.Now)*rig.Iced/100;
             Console.WriteLine($"      ${dollars} in {b.Tick/3000f:F1} min");
-            Check(dollars>=525,$"squid ${dollars}: "+b.Log.Tail);
+            Check(dollars>=504,$"squid ${dollars}: "+b.Log.Tail);
         }
         static void SoloTuna()
         {
@@ -541,13 +542,13 @@ namespace Minnow
             // One pot is down and the boat stays beside it: there is room for more, so it asks to move on.
             b.Hull=HandBoat.Still(ground-V.UnitZ*24);b.Until(()=>ship.Rail<0 && ship.Pots.Any(p=>p.State==CrabPotState.Down),6000,"a pot goes down");
             b.Run(100);Check(ship.Hooks(b.Hull) && b.Hand.Doing=="Move on for the next pot","asks to move on: "+b.Hand.Doing);
-            for(int t=0;t<39000 && ship.Live.Count(x=>x.Latched)<4;t++)
+            for(int t=0;t<48000 && ship.Live.Count(x=>x.Latched)<6;t++) // The fifth and sixth come from pots that it sets again.
             {
                 if(t%100==0 && ship.Rail<0 && ship.Table==0)
                 {
                     int down=ship.Pots.Count(p=>p.State==CrabPotState.Down),used=ship.Live.Count(x=>x.Place!=BasketPlace.None);
                     if(down+used<4)b.Hull=HandBoat.Still(ground+V.UnitZ*16*(down-1.5f));
-                    else if(down>0)
+                    else if(down==4 || b.Hand.Doing=="Pots are down") // Otherwise she stays where the last one came up, and it goes over the side there again.
                     {
                         var next=ship.Pots.Where(p=>p.State==CrabPotState.Down).OrderBy(p=>p.Since).First();
                         b.Hull=HandBoat.Still(next.Point-Fishery.Flat(NorthboundHull.Launcher));
@@ -555,11 +556,34 @@ namespace Minnow
                 }
                 b.Run();
             }
-            ship.Stow(null);int crab=ship.Live.Where(x=>x.Booked).Sum(x=>x.Count),dollars=CommercialHold.Price(MarketFish.JonahCrab)*crab/100;
+            ship.Stow(null);int crab=ship.Live.Where(x=>x.Booked).Sum(x=>x.Count),dollars=Prices.Of(MarketFish.JonahCrab,Prices.Now)*crab/100;
             Console.WriteLine($"      ${dollars}, {crab} crab in {b.Tick/3000f:F1} min");
-            Check(dollars>=875,$"crab ${dollars}: "+b.Log.Tail);
+            Check(ship.Booked==6 && crab==480,$"{crab} crab in {ship.Booked} baskets: "+b.Log.Tail);
         });
 
+        // A ground with a pot and a half of crab left. The deckhand takes them all, sets no pot where nothing is left, brings the rest home and
+        // fishes on at the next ground. The captain only steers: to the pot that the readout names, or where the deckhand asks to go.
+        static void SoloEmpty()=>OnNorthbound(()=>
+        {
+            var b=new HandBoat();var ship=b.W.Crab;
+            int at=0;bool told=false;ship.Stock[0]=120; // at: ground the captain steers for. told: the deckhand has said that it is empty.
+            for(int t=0;t<48000 && ship.Live.Count(x=>x.Latched)<3;t++)
+            {
+                if(t%100==0 && ship.Rail<0 && ship.Table==0)
+                {
+                    if(b.Hand.Doing.StartsWith("No crab left here")){told=true;at=1;}
+                    int down=ship.Pots.Count(p=>p.State==CrabPotState.Down);
+                    if(b.Hand.Doing is "Pots are down" or "No crab left there, fetch the pots")
+                        b.Hull=HandBoat.Still(ship.Pots.Where(p=>p.State==CrabPotState.Down).OrderBy(p=>p.Since).First().Point-Fishery.Flat(NorthboundHull.Launcher));
+                    else if(b.Hand.Doing!="Lifting a pot" && b.Hand.Doing!="Pot still filling")b.Hull=HandBoat.Still(CrabGround.All[at].Point+V.UnitZ*16*(down-1.5f));
+                }
+                b.Run();
+                Check(b.Hand.Doing!="Move on for the next pot" || at==1 || ship.Spare(0)>0,"sent on to set a pot where no crab are left for it");
+                Check(ship.Rail<0 || ship.Pose.Phase!=Minnow.Pots.SetPhase.Ready || at==1 || ship.Spare(0)>0,"a pot for a ground without crab");
+            }
+            var got=ship.Live.Where(x=>x.Latched).Select(x=>(int)x.Count).ToArray(); // Crab in each basket.
+            Check(told && ship.Stock[0]==0 && got.SequenceEqual(new[]{80,40,80}),$"told {told}, baskets {string.Join(" ",got)}, {ship.Stock[0]} crab left: "+b.Hand.Doing+" "+b.Log.Tail);
+        });
         // The breaker trips while a pot hangs at the rail. The deckhand goes below, resets it and brings the pot aboard.
         static void SoloBreaker()=>OnNorthbound(()=>
         {

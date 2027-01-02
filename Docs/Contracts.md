@@ -13,27 +13,18 @@ Contract one is always the same. From contract two, the game writes three offers
 1. List every open region with every catch it holds, and drop those the company has no gear for and cannot buy gear for.
 2. Pick three. The first needs no purchase. The second prefers a new region, and both prefer a new fish.
 3. Give each one 2 to 4 days, weather from the region's list, and at most one threat.
-4. Set the quota from the design's curve: $1,200, $1,600, $2,300, $3,200 and $4,400 for four crew and three days, then 10% more each time. Crew size changes it as before, and so does the number of days.
-5. Lower the quota if it is above seven eighths of what the gear brings on good days in that region. Contract one asks up to 87% of a full Tin Minnow, so no offer asks for a larger share than that. This changes no price.
+4. Set the quota from what good days bring in that fish: 60% of them for contract two, then 5 points more for each later contract, up to 85%. That is for four crew, and crew size changes it as before. See [Prices](Prices.md#contracts).
+5. Lower the quota if it is above seven eighths of what the gear brings on good days in that region. No offer asks for a larger share than that.
 
 Only the fish the buyer asked for counts toward the quota. Everything else is still paid, and the money is the company's. So pollock from the rods earn cash on a herring job, but bring its quota no nearer. Three places say so:
 
-- The card of the job: "Herring: sell $1,120 in 3 days", and "Only herring counts" beside it between the days.
+- The card of the job: "Herring: sell $840 in 3 days", and "Only herring counts" beside it between the days.
 - The summary at sea, while Tab is held: "Target: only herring counts".
 - The PAY tab after a sale: "Other fish, not counted", with the dollars.
 
 In contract one every fish counts, so a new crew can't go wrong with its first catch, and its card says "Any fish". A contract signed before this rule keeps the old one to its end, because a signed contract never changes. Its card says "Any fish" too.
 
-`Day` in `CatchPlan.All` is therefore the money one good day brings **in that fish**. It went down for the gear that needed other fish beside it, and the quotas with it:
-
-| Gear | Day before | Day now | Why |
-| --- | ---: | ---: | --- |
-| Rods, mackerel or pollock | $600 | $450 | About a quarter of what a rod lands is another kind, see [More fish](More-Fish.md) |
-| Longline, cod or halibut | $640 | $320 | Two boxes. The other $320 were rod fish |
-| Gillnet, cod | $640 | $400 | The middle of [what a script catches](Gillnets.md) |
-| Gillnet, pollock | $600 | $450 | Nets and rods together |
-
-These are estimates, not measured with players. The quota is never above seven eighths of them.
+`Day` in `CatchPlan.All` is therefore the money one good day brings **in that fish**. The numbers are on the cautious side of [what scripted players bring](Prices.md#what-a-day-brings), and not measured with real ones. The quota is never above seven eighths of them.
 
 A player who sails alone with the [hired deckhand](Deckhand.md) gets the same offers and quotas as a crew of two.
 
@@ -72,6 +63,7 @@ A company keeps its gear, money, crew and training from one contract to the next
 - Every contract is saved whole, so changing the generator later never changes a signed one.
 - Paying for new offers is saved as an order with the number 255 and changes no mark. A build from before it opens every save in which nobody has paid, and refuses the others.
 - Saves past contract one have new marks since only the contract's fish counts, `CFYD` and `CFYZ`. Saves with the older marks open as before. Builds up to version 49 refuse the new ones, because they would count every sale.
+- Since prices are numbered lists there are newer marks again: `CFYE`, `CFYF` and `CFYG`, see [Prices](Prices.md#old-saves). Each contract is saved with the number of its list.
 
 ## Add a region
 
@@ -91,7 +83,7 @@ In the company game the contract picks the region. The host switches as the trip
 ## Bell Bank
 
 - Herring only, so it is offered to companies that own a net or the Blue Heron, or can buy one.
-- Three herring schools of 32 lie on the way out: Quay reach, Middle sound and Pair approach, about 50 seconds, 1 minute 40 and 2 minutes from the quay at 4.6 m/s. The two big grounds, West lip and Outer rib, are 5 minutes 40 and 6 minutes 20 out. This is worked out from the chart, not measured with players. `Share` is still 50, from when only the far grounds held feeding herring.
+- Three herring schools of 32 lie on the way out: Quay reach, Middle sound and Pair approach, about 50 seconds, 1 minute 40 and 2 minutes from the quay at 4.6 m/s. The two big grounds, West lip and Outer rib, are 5 minutes 40 and 6 minutes 20 out. Middle lip and Outer edge, added later, are about 4 and 6 minutes out. This is worked out from the chart, not measured with players. `Share` is still 50, from when only the far grounds held feeding herring.
 - In `BellWater.Open`, `Far` is the number of herring grounds the practice already had, and `first` is the number of the first school near the quay. The practice does not get the near schools.
 - Its feeding herring stay within 23 m of their charted grounds. In the separate practice they roam further and swim too fast for Tin Minnow's net. The practice is unchanged.
 - `BellArt` draws the land, town, sea stacks, lighthouse and buoys, here and in the practice. `BellPort.Gear` keeps the quay's working surface, crane and yard. Shores and depths still come from `BellWater`, so routes and fishing grounds are unchanged. The lighthouse beam in the night practice still stops at the older hills. The practice's sky, fog and night return are not used.
@@ -100,7 +92,7 @@ In the company game the contract picks the region. The host switches as the trip
 ## Needle Sound
 
 - Cod only, so it is offered from contract three to companies that own the longline kit or can buy it. The Blue Heron's net cannot catch them, so her crews are not sent here.
-- Five cod grounds. The nearest is 190 m from the quay. Three of them also have a few halibut, which are protected here and go back alive, see [Fish places](Fish-Places.md). Mackerel for the rods sit beside them. `Share` is 90, worked out from the chart, not measured with players.
+- Eight cod grounds. The nearest is 190 m from the quay. Three of them also have a few halibut, which are protected here and go back alive, see [Fish places](Fish-Places.md). Mackerel for the rods sit beside them. `Share` is 90, worked out from the chart, not measured with players.
 - A scripted crew sets and hauls one line on every ground in `Tools/Longline`.
 - The map is data: [NeedleSound.cs](../Assets/Minnow/Core/NeedleSound.cs) lists coasts, needles and grounds, and [ChartedWater.cs](../Assets/Minnow/Core/ChartedWater.cs) turns any such list into water. A new region can use it instead of writing its own water.
 - [NeedleArt.cs](../Assets/Minnow/Core/NeedleArt.cs) builds the cliffs, needles, lighthouse and works from the same map, so scenery and shore cannot drift apart. Dark columns that lean, curve and break off fill the lower half of the two harbor walls. Heavy rough rock hangs over them, with bays, three sea caves and grass on top. Farther out, columns form a lower band, as on Staffa. Other stretches and the island are steep, bare brown rock, broken into slabs and ledges under a grass cap, as on Heimaey. On the mainland that rock steps back in bays with beaches or low rock at the foot, and three deep gullies cut it from top to bottom. The charted shore stays where it was, and every loose stone lies fully inside it. The needles have ledges, clefts and bird stains, after Stac Lee and Súlnasker, and the birds around them are still scenery. The whole coast is 398,000 triangles; keep it under 400,000. The columns have a fixed share, and loose rocks fill whatever is left, so detail added elsewhere leaves fewer of them. The same file paints its 32 surfaces, which are baked when the scene is generated, so **generate the scene again** or the coast stays plain grey. Astra designed the coast, working from photos of both places.
@@ -240,21 +232,25 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 
 | `CatchPlan` | Dollars a day | From |
 | --- | --- | --- |
-| Rods, mackerel | 600 | Six boxes of four at $25 |
-| Rods, pollock | 600 | The same boxes and price as mackerel. An estimate, because a pollock takes longer |
-| Net, herring | 900 | Two full sets of 12 at $37.50 |
-| Longline kit, cod or halibut | 640 | An estimate. The scripted crew landed 15 fish in six sets, so two boxes of cod and four of rod fish |
-| Gillnet, cod | 640 | The longline's number, until prices are balanced. One scripted person lands $520 to $880 a day in Gull Inlet |
-| Gillnet, pollock | 600 | The rods' number. The net alone lands $75 to $350 a day in Gull Inlet, so the rods make up for it |
-| Blue Heron, mackerel | 1,200 | Twelve boxes, from when her hold took no more. It now takes 96, and the contracts stayed as they were |
-| Blue Heron, pollock | 1,200 | The same |
-| Blue Heron, herring | 1,800 | The same |
-| Northbound, king crab or Jonah crab | 1,000 | Four live baskets of 20 at $12.50 |
-| Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
-| Blue Heron dredge, scallops | 1,200 | Eight boxes at $150. Two scripted players land a full hold of twelve in one landing of 6.8 minutes, walking not counted |
-| Blue Heron poles, skipjack | 900 | Six boxes at $150. Two scripted players land $676 to $938 a day |
-| Tuna rods and harpoon, tuna | 600 | One fish. A scripted crew of four lands $720 a day in 14 minutes |
-| Jig lines at night, squid | 600 | A scripted crew of four lands $900 in 14 minutes and never misses, so a real one is given less |
+| Rods, mackerel | 500 | 24 lines, $16 each by the dock and twice that far out, less a quarter for the other kinds |
+| Rods, pollock | 500 | The same |
+| Net, herring | 670 | Two full sets of 12 at $28 |
+| Net, salmon | 750 | Two full sets of 12 at $31.50 |
+| Longline kit, cod | 200 | Three or four hooks at $60. The rods beside it earn more, but don't count |
+| Longline kit, halibut | 300 | Two at $175, less a little for the days that bring one |
+| Gillnet, cod | 500 | One scripted person lands $120 to $1,140 a day, and $420 on average on the poorest ground |
+| Gillnet, pollock | 500 | The rods' number. The net alone lands $0 to $384 a day, and four rods stay in reach |
+| Blue Heron, mackerel | 3,400 | What two scripted players sell in a day, with the time people need at the benches. See [The bench games](Prices.md#the-blue-herons-bench-games) |
+| Blue Heron, pollock | 3,200 | The same, less for the far ground |
+| Blue Heron, herring | 4,000 | The same |
+| Blue Heron, salmon | 3,000 | The same, $2,500 in a region with a share of 85% |
+| Northbound, Jonah crab | 10,000 | Five baskets at $2,080. Two scripted players land six or seven |
+| Northbound, king crab | 16,000 | Three baskets at $5,440. They land three or four |
+| Blue Heron, shrimp | 1,800 | One landing of 36 scoops |
+| Blue Heron dredge, scallops | 2,800 | One load of two beds |
+| Blue Heron poles, skipjack | 4,000 | The poorest of three scripted days is $4,020 |
+| Tuna rods and harpoon, tuna | 2,400 | One fish |
+| Jig lines at night, squid | 700 | Five of six boxes |
 
 | `TripWeather` | Meaning |
 | --- | --- |
@@ -273,7 +269,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | --- | --- |
 | `cleared` | Regions where this company has finished a contract |
 | `line` | True while the crew of four still has to work Needle Sound with the longline, so it buys no boat the kit does not fit |
-| `152` in `crew` | Part of every scripted player's profile, which decides the offers. If the offers change and a job is never worked, try other numbers |
+| `159` in `crew` | Part of every scripted player's profile, which decides the offers. If the offers change and a job is never worked, try other numbers |
 | `least` in `HeronShipScenarios.Work` | Fish the Blue Heron's net must take from the school. 8 in her own checks, 6 in a career, where the school of the day may be a loose one |
 
 ### The campaign in Unity

@@ -96,7 +96,7 @@ namespace Minnow
             float gap=trial.vessel.body.position.y-trial.vessel.FloatHeight; // Metres above her usual height in still water.
             Assert.That(gap,Is.InRange(-3f,3f),"afloat in "+Region.Now.Name);
             Assert.That(trial.vessel.body.position.x,Is.GreaterThan(Harbor.Berth.X+80),"in open water in "+Region.Now.Name);
-            if(plan.Gear=="Rods")Assert.That(Trip.TestFill(c.Fish==MarketFish.Pollock),Is.True,"rod boxes");
+            if(plan.Gear=="Rods")Assert.That(Trip.TestFill(c.Fish==MarketFish.Pollock,CampaignCaptain.RodSize(c,plan)),Is.True,"rod boxes");
             else
                 foreach(var box in CampaignCaptain.Catch(c,plan,Trip.Fishing.Hold.Clock,Company.Book.Trade.Capacity))
                     Assert.That(trial.CommitLanding(Company.Book.Generation,trial.LandingRevision,box),Is.True,$"box {box[0].Slot} of {c.Fish}");
@@ -171,7 +171,7 @@ namespace Minnow
                         if(!signing && day==1) // Contract one gets its target when she first leaves the pier.
                         {
                             c=Company.Book.Contract;
-                            Assert.That(Company.Book.Target,Is.EqualTo(Harbor.Target(2)),"contract one's quota for the smallest crew"); // $840.
+                            Assert.That(Company.Book.Target,Is.EqualTo(Harbor.Target(2)),"contract one's quota for the smallest crew"); // $560.
                         }
                         Assert.That(Company.Book.Contract,Is.EqualTo(c),"the signed offer");
                         if(day==2 && !captain.Places.Contains(c.Region)) // The game closes at sea, once in every region. The day starts again.
