@@ -179,7 +179,7 @@ The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) a
 
 Each screen works out the picture by itself from what the packet already held, so these animations cost no traffic. The packet layout is 155 since the turn of a fish on deck takes one byte instead of two, which keeps the packet of a usual haul in one datagram.
 
-The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It has no Unity in it, so the checks can watch it (`only HeronNetLook`, and `only HeronNetLengths` for every length on the way out and in):
+The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It has no Unity in it, so the checks can watch it (`only HeronNetLook`, `only HeronNetLengths` for every length on the way out and in, and `only HeronNetAgain` for a net that goes out again straight after a haul):
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -193,7 +193,7 @@ The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It
 | `Crane`, `Swing(w,afloat,catching,dt)` | | The crane below, and what sends it to where it is needed next |
 | `side_`, `tow`, `fall` | .85 m | Middle of the crane's block while the ring net runs over it and while it tows the dredge, and the rope between that and the bag's ring |
 | `Reeve(from,radius)` | | The rope from the bag's ring up over the sheave and back |
-| `Turned`, `reeled`, `Reel(out_)` | radians | How far the drum has turned. It grows while the top goes forward, which brings a net in. `Reel` turns it by the metres of net that went off it or onto it since the last frame, which `reeled` remembers |
+| `Turned`, `reeled`, `Reel(out_)` | radians | How far the drum has turned. It grows while the top goes forward, which brings a net in. `Reel` turns it by the metres of net that went off it or onto it since the last frame, which `reeled` remembers. `paid` tells that this is known, and false lets the next net start from nothing |
 | `OnDrum(to,much,sunk)`, `lay`, `hub`, `drum` | .7, .8 m | Starts `line` with the piece of a net that lies on the drum, and gives the place where the net leaves it towards `to`. `much` is how much of that piece there is, `sunk` how deep it lies in the other layers. `lay` is half its width there, `hub` the middle of the drum and `drum` its radius with all its net |
 | `Wound`, `core` | 1 to .66 | Size of the net on the drum. `HeronView.Unwind` takes that net out of the drum's mesh, and `wound` is scaled by it |
 | `Bag`, `Hook`, `Low`, `Tied`, `Gape` | | Whether the bag is in sight, its upper and lower end, that nobody has untied it, and how far its mouth is open, 0 to 1 |
@@ -211,11 +211,14 @@ The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It
 | `left`, `phase`, `spare` | | Seconds left of the haul or the shooting, smoothed, the winch's phase in the last frame, and seconds not yet stepped |
 | `cells`, `front`, `back` | 10 | Diamonds across the trawl, and the two rows of knots that are being tied together |
 | `gone`, `burst` | | Seconds since the last fish left the bag and since it was untied |
-| `idle`, `carry`, `leave` | .4, 3.3, 6.2 s | How long the empty bag still hangs there, how long the crane then takes to lay its neck on the drum, and when the drum has wound it up, counted from the last fish. A new haul that starts meanwhile makes it four times as quick |
+| `idle`, `carry`, `leave` | .4, 3.3, 6.2 s | How long the empty bag still hangs there, how long the crane then takes to lay its neck on the drum, and when the drum has wound it up, counted from the last fish |
+| `shed`, `Shed(w)`, `Out(since,afloat)` | | A new net goes out while the crane still holds the empty bag. The bag is the end of that net, so the crane takes it out to the sea again: `Shed` starts that, and `Out` is where its ring then is. Once the bag lies on the drum it goes out with the net instead |
+| `lead`, `run_`, `sheds`, `Since(w)` | 1, 2.6 s | Seconds of the shooting until the net's end is at the sea, which are `run_` from the drum and `sheds` with the empty bag on the crane, and how long the shooting has lasted |
+| `part`, `again`, `lifts`, `aside` | | In `Towed`: share of the net between drum and stern that is out while the crane has the bag, whether the crane takes it out first or lifts it in, and how far the net's end is drawn across to where the crane takes it, 0 to 1 |
 | `Wind(since)`, `wind`, `laid` | 4.4 | How far the drum has turned by then to wind up the empty bag, and how far it turns in all, radians. `laid` tells that the neck is on the drum and the crane has let go |
 | `share`, `far`, `reach`, `open`, `spread` | | In `Towed`: share of net and ropes that is out, metres from the drum to the cod end and from the transom to the mouth, and how wide the mouth is |
 | `Middle(s)`, `Wide(m)` | | Middle of the net `s` metres from the drum, and half its width `m` metres from its cod end |
-| `At(d)`, `run`, `tail` | | In `Ringed`: a place on the cork line, `d` metres of net from the far side of the ring, metres of each half that are out of the water, and how far the last of it has risen |
+| `At(d)`, `run`, `tail` | | In `Ringed`: a place on the cork line, `d` metres of net from the far side of the ring, metres of each half that are out of the water, and how far the end of the net is from the water, on its way out from the drum or in again |
 | `road`, `mile`, `Road(p)`, `Way(s)` | | In `Ringed`: the way of the net through the air, as points and the metres to each, from the water over the sheave to the drum and round it. `Road` adds a point, and `Way` gives the place `s` metres along |
 | `Spread(s)`, `Half(s)`, `pull`, `corner` | −.05 m | Which way the net is spread there and half how wide, how much of the ring is drawn to the corner of the boat, and how far forward of the transom that corner lies |
 

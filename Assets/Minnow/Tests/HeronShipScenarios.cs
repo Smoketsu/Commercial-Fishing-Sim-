@@ -901,6 +901,46 @@ namespace Minnow
             FishPour.Curl(ref mid,ref up,.31f,.1f);FishPour.Curl(ref nose,ref ahead,.31f,.1f);
             Check(mid.Y>.01f && nose.Y<-.01f && up.Y>.999f && MathF.Abs(ahead.Z)>.2f && MathF.Abs(ahead.Length()-1)<1e-4f,$"a bent fish: {mid}, {nose}, {ahead}");
         });
+        // A new net goes out while the empty bag of the last one is still on its way to the drum. Nothing jumps, the bag stays on its ropes, and the drum turns as far as the net is long at any frame rate.
+        static void HeronNetAgain()=>OnHeron(()=>
+        {
+            const float sea=-1.25f;
+            foreach(bool trawling in new[]{false,true})foreach(int wait in new[]{0,50,180,225,300})
+            {
+                var t=trawling?Trawling():new HeronTrip(1);var plant=t.Ship.Plant;var trawl=t.Ship.Trawl;
+                int[] every={1,3,12};             // Ticks between two frames of the three screens that watch.
+                var nets=every.Select(_=>new HeronNets()).ToArray();
+                float rope=0,jump=0,turn=0;V low=default,cork=default;bool had=false,wet=false; // Longest lifting rope, farthest that the end of the bag, or the cork of the ring that is farthest off, went in a tick, and the most the drum turned in one.
+                int clock=0;
+                void Watch(int ticks)
+                {
+                    for(;ticks>0;ticks--,clock++)
+                    {
+                        t.Run(1);float before=nets[0].Turned;
+                        for(int i=0;i<every.Length;i++)if(clock%every[i]==0)nets[i].Step(plant,t.Hull.Local(trawl.Mouth)+V.UnitZ*HeronHull.Mid,p=>new V(p.X,sea,p.Z),HeronWatch.Dt*every[i]);
+                        var n=nets[0];turn=MathF.Max(turn,MathF.Abs(n.Turned-before));
+                        if(n.Bag && n.Hook.Y>2.3f)rope=MathF.Max(rope,(n.Crane.Hub-n.Hook).Length());
+                        if(n.Bag && had && n.Hook.Y>0)jump=MathF.Max(jump,(n.Low-low).Length());
+                        had=n.Bag;low=n.Low;
+                        bool there=!trawling && n.Corks.Count>1; // The one in the middle of the list is at the far side of the ring.
+                        if(there && wet)jump=MathF.Max(jump,(n.Corks[n.Corks.Count/2].At-cork).Length());
+                        wet=there;if(there)cork=n.Corks[n.Corks.Count/2].At;
+                    }
+                }
+                void Net(){t.Stand(1,.3f,1.45f);if(!trawling)t.Park(1);t.Must(1,Chore.Net);}
+                if(trawling)for(int s=1;s<9 && trawl.Bag<32;s++)TowPast(t,s,1.5f);else{Net();Watch(260);}
+                Net();if(trawling)t.Stand(2,2.6f,5);
+                for(int n=0;n<900 && !(trawl.Landed || trawl.Open);n++)Watch(1);
+                if(trawling){t.Stand(1,HeronTrawl.Knot.X,HeronTrawl.Knot.Y);t.Must(1,Chore.Untie);}
+                for(int n=0;n<300 && trawl.Bag>0;n++)Watch(1);
+                Check(trawl.Bag==0 && trawl.Loose.Count>0,"the bag is empty");
+                Watch(wait);float start=nets[0].Turned;rope=0;Net();Watch(trawling?420:220);
+                Console.WriteLine($"      {(trawling?"trawl":"ring")} after {wait}: rope {rope:F2}, jump {jump:F2}, turn {turn:F2}, drum {start:F1} to {string.Join(" ",nets.Select(n=>n.Turned.ToString("F1")))}");
+                Check(plant.NetPhase==2 && !nets[0].Bag,"the net is out again and the bag went with it");
+                Check(rope<2.2f && jump<.45f && turn<.6f,$"shot again after {wait} ticks: the bag hangs on {rope:F2} m of rope, jumps {jump:F2} m, and the drum turns {turn:F2} in a tick");
+                Check(nets[0].Turned<start-5 && nets.All(n=>MathF.Abs(n.Turned-nets[0].Turned)<4),"the drum turns as far on a slow screen");
+            }
+        });
         // Every length that a net passes through on its way out and in gives a line of few points. In Unity this once never ended, see HeronNets.Towed.
         static void HeronNetLengths()=>OnHeron(()=>
         {
