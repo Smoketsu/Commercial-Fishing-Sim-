@@ -9,7 +9,7 @@ namespace Minnow
     public static partial class Scenarios
     {
         // Asks for new offers as the captain's desk does. price: dollars, or null for the price on the button.
-        static bool Reroll(Payday p,int? price=null)=>p.Reroll(1,p.Book.Revision,p.Book.Generation,price??p.Book.RerollCost);
+        static bool Reroll(Payday p,int? price=null)=>p.Reroll(1,p.Book.Revision,price??p.Book.RerollCost);
 
         // Every new desk follows the rules of a free one, and brings other jobs while there are any.
         static void RerollDesk()
@@ -57,8 +57,8 @@ namespace Minnow
                 File.WriteAllBytes(path,Convert.FromBase64String(ClearedSave));
                 var p=Open(path);var free=p.Book.Offers();
                 Check(p.Book.Cash==1550 && p.Book.RerollCost==100 && p.Book.CanReroll,"$100 first");
-                Check(!p.Reroll(2,p.Book.Revision,p.Book.Generation,100) && !p.Reroll(1,p.Book.Revision-1,p.Book.Generation,100) &&
-                    !p.Reroll(1,p.Book.Revision,p.Book.Generation-1,100) && !Reroll(p,99) && !Reroll(p,0) && !Reroll(p,-100) && p.Book.Offers().SequenceEqual(free),"only the captain, with the newest books and the right price");
+                Check(!p.Reroll(2,p.Book.Revision,100) && !p.Reroll(1,p.Book.Revision-1,100) &&
+                    !Reroll(p,99) && !Reroll(p,0) && !Reroll(p,-100) && p.Book.Offers().SequenceEqual(free),"only the captain, with the newest books and the right price");
                 int cash=1550; // Dollars that should be left.
                 for(int turn=1;turn<=3;turn++)
                 {
@@ -81,25 +81,42 @@ namespace Minnow
                 while(!p.Book.Continue)Work(p);
                 p=Open(path);Check(p.Book.Period==2 && p.Book.RerollCost==100 && Reroll(p) && PortCodec.ReadReport(PortCodec.Report(p.Book)).Offers().SequenceEqual(p.Book.Offers()),"$100 again on the next desk");
 
-                // Edited books are refused. after: days before the fee. price: dollars.
-                void Refused(int after,int price,string why)
+                // Edited books are refused, as a save and as a guest's report. good: whether they should open. edit: changes the list of orders. Everything else in them is right.
+                void Edited(bool good,string why,Action<List<Purchase>> edit)
                 {
-                    var bad=PortCodec.Copy(p.Book);
-                    bad.Trade.purchases.Add(new Purchase(after,0,bad.Generation,Commercial.Reroll,price));
-                    Check(Throws<InvalidDataException>(()=>PortCodec.ReadReport(PortCodec.Report(bad))) && Throws<InvalidDataException>(()=>PortCodec.Copy(bad)),why);
+                    var b=PortCodec.Copy(p.Book);b.Generation+=500; // Room for orders with a number of their own.
+                    edit(b.Trade.purchases);
+                    Check(Throws<InvalidDataException>(()=>PortCodec.ReadReport(PortCodec.Report(b)))!=good && Throws<InvalidDataException>(()=>PortCodec.Copy(b))!=good,why);
                 }
-                int days=p.Book.Trade.Archived+p.Book.Days.Count; // Fished so far.
-                Refused(days,0,"never free");Refused(days,p.Book.Cash+1,"not without the money");Refused(days+1,100,"not in the future");
+                int days=p.Book.Trade.Archived+p.Book.Days.Count,next=p.Book.Generation+1; // Days fished so far, and the number of the next order.
+                Purchase Fee(int after,int price,int number=0)=>new Purchase(after,0,next+number,Commercial.Reroll,price); // after: days before the fee. price: dollars.
+                Check(p.Book.Cash>=500,"money for the fees below");
+                Edited(true,"the right price",o=>o.Add(Fee(days,200)));
+                foreach(int price in new[]{-200,0,1,100,199,201,300})Edited(false,"second fee of $"+price,o=>o.Add(Fee(days,price)));
+                Edited(false,"not in the future",o=>o.Add(Fee(days+1,100)));
+                int old=p.Book.Trade.purchases.FindIndex(o=>o.Reroll); // Place of the first fee, from the contract before.
+                foreach(int price in new[]{1,200})Edited(false,"an old fee of $"+price,o=>o[old]=new Purchase(o[old].AfterDay,0,o[old].Generation,Commercial.Reroll,price));
+                Edited(false,"an old fee between two desks",o=>o[old]=new Purchase(o[old].AfterDay+1,0,o[old].Generation,Commercial.Reroll,100));
             }
             finally{Directory.Delete(dir,true);}
 
-            // At most 240 in a career, so the count of orders still fits the save.
-            var rich=Tester(2);Check(rich.TestDay(2,1) && rich.TestMoney(1000000-rich.Book.Cash,0),"rich test company");
+            // At most 240 in a career, so the count of orders still fits the save. Here with four desks of 60, and then every piece of gear.
+            var rich=Tester(2);
+            Check(rich.TestDay(5,1),"four contracts cleared");
+            rich.Book.Start+=900000;foreach(var d in rich.Book.Trade.history.Concat(rich.Book.Days))d.Opening+=900000;
+            for(int contract=1;contract<=4;contract++)
+            {
+                for(int k=1;k<=60;k++)rich.Book.Trade.purchases.Add(new Purchase(3*contract,0,0,Commercial.Reroll,100*k));
+                foreach(var d in rich.Book.Trade.history.Concat(rich.Book.Days).Skip(3*contract))d.Opening-=183000; // What 60 cost.
+            }
+            Check(!rich.Book.CanReroll && !Reroll(rich),"no more after 240");
             foreach(Installation item in Enum.GetValues(typeof(Installation)))Check(rich.TestGear(item,true),"owns "+item);
-            for(int k=0;k<100;k++)Check(Reroll(rich),"new desk "+k);
-            Check(rich.Book.Cash==1000000-505000 && rich.Book.Offers().Length==3,"a hundred new desks");
-            for(int k=100;k<Commercial.MostRerolls;k++)rich.Book.Trade.purchases.Add(new Purchase(3,0,0,Commercial.Reroll,0));
-            Check(rich.Book.Trade.Orders.Count<=255 && !rich.Book.CanReroll && !Reroll(rich),"the last one");
+            Check(rich.Book.Trade.Orders.Count==255 && !rich.Frozen && PortCodec.ReadReport(PortCodec.Report(rich.Book)).Trade.Orders.Count==255,"the fullest books still open");
+            var over=PortCodec.Copy(rich.Book);
+            over.Trade.purchases.RemoveAll(o=>!o.Reroll);over.Trade.purchases.Add(new Purchase(12,0,0,Commercial.Reroll,6100));
+            Check(Throws<InvalidDataException>(()=>PortCodec.Copy(over)) && Throws<InvalidDataException>(()=>PortCodec.ReadReport(PortCodec.Report(over))),"241 are refused");
+            var start=PortCodec.Copy(Tester(2).Book);start.Trade.purchases.Add(new Purchase(0,0,0,Commercial.Reroll,0));
+            Check(Throws<InvalidDataException>(()=>PortCodec.Copy(start)),"a fee is no free starting gear");
             // Jumping to another day keeps the gear and drops the fees.
             rich=Tester(2);
             Check(rich.TestDay(2,1) && rich.TestMoney(1000,0) && Reroll(rich) && Reroll(rich) && rich.TestGear(Installation.Net,true) && rich.TestGear(Installation.Net,false) && rich.Book.Cash==900,"test company pays too");
