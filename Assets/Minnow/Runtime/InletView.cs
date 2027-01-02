@@ -39,7 +39,7 @@ namespace Minnow
             wasOn=false;                                         // The first frame back draws everything afresh.
             daylight.Restore();
             if(!gameObject.activeInHierarchy)return;             // The workers go away with it.
-            Hand(0,0,false);Hand(1,0,false);Keepers(default,false); // Update brings them back.
+            Hand(0,0,false);Hand(1,0,false);Keepers(default,false);Charm(default,false); // Update brings them back.
         }
         // Keeps the two rooms as bright as in clear weather while the camera opens up at night or in a storm, or their walls turn white. now: Ocean.RoomLight.
         void DimRooms(float now)
@@ -126,6 +126,9 @@ namespace Minnow
             if(id==1)line?.Show(near);
         }
         readonly DockHand[] keepers=new DockHand[LanternRow.Staff.Length]; // The staff of Lantern Row, made the first time the camera is near.
+        readonly DockHand[] ladies=new DockHand[LanternRow.Ladies.Length]; // The women outside Madam Pearl's, made the same way.
+        readonly bool[] charming=new bool[LanternRow.Ladies.Length];       // Which of them are on show.
+        readonly float[] turned=new float[LanternRow.Ladies.Length];       // How far each has turned to the camera from where she faces, degrees to the right.
         readonly bool[] serving=new bool[LanternRow.Staff.Length];         // Whose crew model is on show.
         // Draws them where LanternRow puts them. eye: the camera. visible: this harbor is on screen.
         void Keepers(Vector3 eye,bool visible)
@@ -138,6 +141,24 @@ namespace Minnow
                 if(near)keepers[i]??=DockHand.Hire(transform,closet,who=="Barkeep"?DockHand.Barkeep:who=="Croupier"?DockHand.Croupier:DockHand.Pearl);
                 keepers[i]?.Show(near);
                 if(near)keepers[i]?.Wait(feet,Quaternion.Euler(0,90*way,0));
+            }
+        }
+        // Draws the women outside Madam Pearl's, every frame: a hand only stays where Charm puts it for one. eye, visible: as above.
+        void Charm(Vector3 eye,bool visible)
+        {
+            for(int i=0;i<ladies.Length;i++)
+            {
+                var (x,y,z,way)=LanternRow.Ladies[i];
+                var feet=(Harbor.Berth+new V(x,y,z)).U();
+                var to=eye-feet;                                 // From her to the camera.
+                bool near=charming[i]=closet && visible && DockHand.Close(to.magnitude,lowDetail,charming[i]);
+                if(near)ladies[i]??=DockHand.Lady(transform,closet.ladies,i);
+                ladies[i]?.Show(near);
+                if(!near)continue;
+                // They turn to whoever comes within 9 m, up to 65 degrees.
+                float asked=to.magnitude<9 ? Mathf.Clamp(Mathf.DeltaAngle(90*way,Mathf.Atan2(to.x,to.z)*Mathf.Rad2Deg),-65,65):0;
+                turned[i]=Mathf.MoveTowards(turned[i],asked,Time.deltaTime*80);
+                ladies[i]?.Charm(feet,Quaternion.Euler(0,90*way+turned[i],0),i,Time.time+2.1f*i);
             }
         }
         // Moves that model to where the simple shapes would be. at: the worker's own pivot.
@@ -212,13 +233,14 @@ namespace Minnow
                 if(wasOn || parts[0].pivot.gameObject.activeSelf)
                 {
                     foreach(var part in parts)if(part.parent<0)part.pivot.gameObject.SetActive(false);
-                    Hand(0,0,false);Hand(1,0,false);Keepers(default,false);
+                    Hand(0,0,false);Hand(1,0,false);Keepers(default,false);Charm(default,false);
                     foreach(var source in sounds)source.Stop();
                 }
                 ActivePieces=0;wasOn=false;return;
             }
             float now=Time.unscaledTime;
             bool cut=!wasOn || epoch!=snap.Epoch;
+            if(!away)Charm(camera.transform.position,true);      // Before the next line, which skips frames on Low.
             if(!cut && now<updateAt && !away)return;
             wasOn=true;epoch=snap.Epoch;
             bool company=book!=null && state!=PortView.Waiting && connected;

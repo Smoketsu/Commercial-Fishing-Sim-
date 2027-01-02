@@ -17,7 +17,7 @@ namespace Minnow
     {
         CrewCloset closet;int[] worn;                            // Models and paints, and the item worn in each slot.
         bool brim;                                               // Wearing a hat that sits low in front. Eyebrows that rise or tilt would come through it.
-        GameObject ice,grips;                                    // Icicles, and the cuffs that show handling gloves are on.
+        GameObject ice,grips;                                    // Icicles, and the cuffs that show handling gloves are on. Bare hands have none.
         readonly Dictionary<string,Material> paints=new Dictionary<string,Material>(); // This figure's own copies by texture set, so each can be tinted and wetted.
         readonly Dictionary<string,Color> tints=new Dictionary<string,Color>();        // Colour each of those is when dry.
         readonly Transform[] boots=new Transform[2],shoulders=new Transform[2]; // Boxes to follow, left then right.
@@ -219,7 +219,7 @@ namespace Minnow
         public void Feel(Sailor s,bool busy)
         {
             pitch=s.Pitch;
-            if(grips.activeSelf!=(s.Gloves!=0))grips.SetActive(s.Gloves!=0);
+            if(grips && grips.activeSelf!=(s.Gloves!=0))grips.SetActive(s.Gloves!=0);
             bool falling=s.Mode==Mode.Ski && Ski.Down(s) || s.Mode==Mode.Down || s.Mode==Mode.Stagger || s.Mode==Mode.Held || ((s.Mode==Mode.Air || s.Mode==Mode.Ashore) && s.Thrown!=0);
             if(falling)mood=Mood.Alarm;
             else if(s.ShoveCooldown>19 || s.Mode==Mode.Ski)mood=Mood.Grin;
@@ -229,6 +229,8 @@ namespace Minnow
             // Now and then a look to the side, at a different moment for each of them.
             else mood=Mathf.Repeat(Time.time+blinkAt*5,17)<1.4f ? Mood.Glance:Mood.Calm;
         }
+        // A big smile instead of the mood that Feel chose. Lasts until the next Feel.
+        public void Smile()=>mood=Mood.Grin;
         // eye, basis: frame of the palms. hands: the pair the swim or ladder motion just worked out. Lasts one frame.
         public void Stroke(Vector3 eye,Quaternion basis,Oilskins hands)
         {

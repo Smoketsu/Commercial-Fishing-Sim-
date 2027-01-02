@@ -39,14 +39,14 @@ namespace Minnow
         readonly CrewFigure figure;
         readonly Transform[] boots=new Transform[2],arms=new Transform[2]; // The stand's parts, left then right.
 
-        DockHand(Transform parent,CrewCloset closet,string[] look)
+        DockHand(Transform parent,CrewCloset closet,int[] worn)
         {
             stand=CrewCreator.Stand(parent);
             foreach(Transform part in stand)
             {
                 if(part.name=="Boot")boots[boots[0] ? 1:0]=part;else arms[arms[0] ? 1:0]=part; // Left ones come first.
             }
-            figure=CrewFigure.Dress(stand,closet,Worn(closet.Clothes,look));
+            figure=CrewFigure.Dress(stand,closet,worn);
         }
         // Item numbers for look, one a slot. A name the wardrobe no longer has gives the first item.
         static int[] Worn(CrewWardrobe clothes,string[] look)
@@ -57,7 +57,10 @@ namespace Minnow
         }
         /// <summary>One new worker, or null when this build has no crew models. parent: goes away with it. look: see the lists above.</summary>
         public static DockHand Hire(Transform parent,CrewCloset closet,string[] look)=>
-            closet && closet.wardrobe ? new DockHand(parent,closet,look):null;
+            closet && closet.wardrobe ? new DockHand(parent,closet,Worn(closet.Clothes,look)):null;
+        /// <summary>One of the women outside Madam Pearl's, or null when this build has no models of them. closet: theirs. who: 0 to 2, as in LanternRow.Ladies.</summary>
+        public static DockHand Lady(Transform parent,CrewCloset closet,int who)=>
+            closet && closet.wardrobe ? new DockHand(parent,closet,closet.Clothes.Looks[who].Worn):null;
         /// <summary>True when a figure at distance metres from the camera should be drawn. low: Low graphics.
         /// shown: it is drawn now, and stays for 2 m more so that it does not flicker at the edge.</summary>
         public static bool Close(float distance,bool low,bool shown)=>distance<(low?NearLow:Near)+(shown?2:0);
@@ -84,6 +87,31 @@ namespace Minnow
         {
             Take(new Pose{Hip=feet+Vector3.up*InletMotionSet.Hip,Body=way,StandingHip=InletMotionSet.Hip,Feet=way,
                 LeftFoot=feet+way*InletMotionSet.Boot(-1).U(),RightFoot=feet+way*InletMotionSet.Boot(1).U()});
+        }
+        /// <summary>A woman outside Madam Pearl's: hands on her hips, and every few seconds a grand gesture. feet: world. way: where she faces.
+        /// who: 0 waves with both arms, 1 salutes, 2 pats her tower of hair. clock: seconds, different for each of them.</summary>
+        public void Charm(Vector3 feet,Quaternion way,int who,float clock)
+        {
+            float since=Mathf.Repeat(clock,6+who);               // Seconds since the gesture began. It takes 3.6.
+            float up=Mathf.SmoothStep(0,1,Mathf.Min(since,3.6f-since)/.4f); // How far the hands are in it, 0 to 1.
+            float beat=Mathf.Sin(clock*8);                       // Of the waving and the patting, -1 to 1.
+            Take(new Pose{Hip=feet+way*new Vector3(.025f*Mathf.Sin(clock*1.9f),InletMotionSet.Hip-(who==0 ? .03f*up*Mathf.Abs(beat):0),0), // The first one bounces.
+                Body=way,StandingHip=InletMotionSet.Hip,Feet=way,
+                LeftFoot=feet+way*InletMotionSet.Boot(-1).U(),RightFoot=feet+way*InletMotionSet.Boot(1).U()});
+            // Open hands. side: 0 left, 1 right. palm, fingers, thumb: where the middle of the palm goes in the gesture, and the ways the fingers and the
+            // thumb point, for a right hand, from her feet: outwards, up and ahead, metres. share: how much of the gesture this hand makes.
+            void Hand(int side,Vector3 palm,Vector3 fingers,Vector3 thumb,float share)
+            {
+                var mirror=new Vector3(side*2-1,1,1);              // Turns outwards into her right or left.
+                Vector3 Way(Vector3 hip,Vector3 then)=>way*Vector3.Scale(Vector3.Lerp(hip,then,share),mirror); // From the hand on her hip to the gesture.
+                figure.Press(side,feet+Way(new Vector3(.155f,.98f,.03f),palm),Way(new Vector3(-.45f,-.35f,.8f),fingers),Way(new Vector3(0,.9f,.4f),thumb));
+            }
+            Vector3 wave=new Vector3(.36f+.12f*beat,1.68f,.12f),tip=new Vector3(.45f*beat,1,0);
+            Hand(0,wave,tip,Vector3.left,who==0 ? up:0);
+            if(who==0)Hand(1,wave,tip,Vector3.left,up);
+            if(who==1)Hand(1,new Vector3(.24f,1.56f,.13f),new Vector3(-.8f,.4f,.1f),new Vector3(0,-.6f,-.8f),up);
+            if(who==2)Hand(1,new Vector3(.13f+.02f*beat,1.72f,.03f),new Vector3(-.5f,.8f,0),Vector3.back,up);
+            if(up>0)figure.Smile();
         }
         static void Plant(Transform boot,Vector3 at,Quaternion turn)=>boot.SetPositionAndRotation(at,turn);
         // As ShipView.Reach. An arm of any length but 1 counts as holding something.
