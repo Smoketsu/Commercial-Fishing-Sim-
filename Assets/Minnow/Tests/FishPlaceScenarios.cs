@@ -23,7 +23,7 @@ namespace Minnow
                     Check(!north || !Holds(place.Id,MarketFish.Mackerel) && !Holds(place.Id,MarketFish.JonahCrab),"an Atlantic fish in "+place.Name);
                     Check(north || !Holds(place.Id,MarketFish.KingCrab),"king crab in "+place.Name);
                     Check(!place.Fish.Contains(place.Protected),"a job for a protected fish in "+place.Name);
-                    foreach(var plan in CatchPlan.All)Check(CommercialHold.Price(plan.Fish)>0,"no price for "+plan.Fish);
+                    foreach(var plan in CatchPlan.All)Check(Prices.Of(plan.Fish,Prices.Now)>0,"no price for "+plan.Fish);
                     Region.Use(place.Id);
                     for(int seed=0;seed<12;seed++)
                     {
@@ -68,8 +68,8 @@ namespace Minnow
                 }
             }
             finally{Region.Use(before);}
-            double Pay(float metres)=>Enumerable.Range(0,20000).Average(i=>FishMark.Worth(CatchHold.Usual,FishMark.Grown(FishMark.Roll(i/32,i%32),metres))); // Mean cents of a rod fish.
-            Check(Pay(1000)>Pay(200)*1.2 && Pay(1600)>Pay(1000)*1.08,$"a long trip pays {Pay(200):F0}, {Pay(1000):F0} and {Pay(1600):F0} cents a fish");
+            double Pay(float metres)=>Enumerable.Range(0,20000).Average(i=>FishMark.Worth(Prices.Rod(Prices.Now),FishMark.Grown(FishMark.Roll(i/32,i%32),metres),3)); // Mean cents of a rod fish.
+            Check(Pay(1000)>Pay(200)*1.6 && Pay(1300)>Pay(200)*1.8 && Pay(1600)>Pay(1000)*1.15,$"a long trip pays {Pay(200):F0}, {Pay(1000):F0} and {Pay(1600):F0} cents a fish");
         }
         // A longline and a net leave out the schools that NetHaul.Near says are too far away. That must never leave out a fish they could have caught.
         static void SchoolsInReach()
@@ -169,6 +169,7 @@ namespace Minnow
         // The kind of fish follows it from the hook into the tub, and never into the day's books.
         static void PollockTub()
         {
+            using var old=new OldPrices();
             var h=default(CatchHold);h.Clock=9;
             for(int box=0;box<6;box++)
             {

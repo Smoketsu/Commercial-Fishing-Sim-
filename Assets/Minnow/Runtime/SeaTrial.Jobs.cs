@@ -242,11 +242,11 @@ namespace Minnow
         void Planning(Company b,string tip)
         {
             bool replay=b.Stage==TripStage.Replay;
-            int goal=b.Target>0?b.Target:b.Crewed?Harbor.Target(b.Seats):0; // Sales needed, or 0 while the crew is too small to know.
+            int goal=b.Target>0?b.Target:b.Crewed?Harbor.Target(b.Seats,b.Contract.List):0; // Sales needed, or 0 while the crew is too small to know.
             int days=b.Contract.Days-b.Days.Count+(replay?1:0);             // Days still to fish.
             var notes=new List<string>();       // Warnings about this day. Those about the place are on the card.
-            // need: fresh mackerel that would cover what is owed. A full Tin Minnow holds 24.
-            int need=(b.Owed+24)/25;
+            // rod: cents for a fresh piece of rod fish of the usual size. need: how many of them would cover what is owed. A full Tin Minnow holds 24.
+            int rod=Prices.Rod(b.Contract.List),need=(b.Owed*100+rod-1)/rod;
             if(b.Period==1 && b.Target>0 && BoatFor(b,b.Rail)==Boat.TinMinnow && need>days*24)notes.Add($"{(days==1?"A full boat":days+" full boats")} would fall short");
             if(b.Contract.Strict)notes.Add($"Only {MenuWords.Fish(b.Contract.Fish).ToLowerInvariant()} counts");
             if(replay)notes.Add("The catch from the cut trip is gone");

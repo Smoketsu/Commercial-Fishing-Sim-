@@ -25,18 +25,18 @@ namespace Minnow
         }
         public CargoItem Move(Custody place,int slot=-1,int ice=-1,bool prepare=false,bool support=false)=>
             new CargoItem(Lot,Offset,School,Sample,Kind,Air,Grams,place,slot,ice<0?Ice:ice,Prepared||prepare,Supported||support,Size);
-        int Price=>Kind==MarketFish.Cod && Prepared?CommercialHold.CutCod:CommercialHold.Price(Kind); // Cents for a fresh one of the usual size.
-        public int Fresh=>FishMark.Worth(Price,Size);
+        int Price(byte list)=>Kind==MarketFish.Cod && Prepared?Prices.CutCod(list):Prices.Of(Kind,list); // Cents for a fresh one of the usual size. list: see Prices.
+        public int Fresh(byte list)=>FishMark.Worth(Price(list),Size,Prices.Power(Kind,list));
         // Crab is sold alive. Its Ice is the tick it went too long without water, and then it is worth half.
-        public int Cents(int tick)
+        public int Cents(int tick,byte list)
         {
-            if(CommercialHold.Live(Kind))return Ice<0?Fresh:Fresh/2;
-            return FishMark.Pay(Price,Size,FishMark.GradeAt(Air,Ice,tick));
+            if(CommercialHold.Live(Kind))return Ice<0?Fresh(list):Fresh(list)/2;
+            return FishMark.Pay(Price(list),Size,FishMark.GradeAt(Air,Ice,tick),Prices.Power(Kind,list));
         }
         internal bool Valid(int tick,int slots)
         {
             bool crab=CommercialHold.Live(Kind);
-            return Lot>0 && Offset>=0 && Offset<(crab?CommercialHold.LiveCount:16) && School>=0 && Sample>=0 && Sample<64 &&
+            return Lot>0 && Offset>=0 && Offset<(crab?CommercialHold.LiveCount:16) && School>=0 && Sample>=0 && Sample<(crab?CommercialHold.LiveCount:64) &&
                 (byte)Kind>=1 && (byte)Kind<=(byte)MarketFish.Scallop && (!Prepared || Kind==MarketFish.Cod) &&
                 Air>=0 && Air<=tick && (Ice==-1 || Ice>=Air && Ice<=tick) &&
                 Grams>0 && Grams<=500000 && Size>=-1 && Size<=FishMark.Steps && (Size<0 || CommercialHold.Sized(Kind)) && (byte)Place<=(byte)Custody.Lost &&
@@ -79,24 +79,12 @@ namespace Minnow
     {
         // Live wells of the Northbound. Their baskets come after the boxes and do not use up a box place.
         public const int Racks=96; // Boxes in the twelve racks of the Blue Heron, eight in each.
-        public const int LiveSlot=20,LiveSlots=4,LiveCount=20; // Number of the first well, wells, and crab in a full one.
+        public const int LiveSlot=20,LiveSlots=16,LiveCount=80; // Number of the first basket place, places in the four wells, and crab in a full basket. Place n is in well n%4.
+        public const int Most=LiveSlots*LiveCount; // Animals in one hold: sixteen full baskets. The Blue Heron's racks take 384 fish.
         /// <summary>Crab, which are kept and sold alive.</summary>
         public static bool Live(MarketFish kind)=>kind==MarketFish.KingCrab || kind==MarketFish.JonahCrab;
         /// <summary>Fish whose size varies, and with it their price.</summary>
         public static bool Sized(MarketFish kind)=>FishMark.Length(kind)>0 || kind==MarketFish.Tuna;
-        public const int CutCod=5000; // Cents for a gutted cod of the usual size.
-        /// <summary>What one fresh fish of the usual size sells for, cents. See FishMark.Worth for the others.</summary>
-        public static int Price(MarketFish fish)=>fish switch {
-            MarketFish.Mackerel=>2500, MarketFish.Herring=>3750, MarketFish.Cod=>4000, MarketFish.Halibut=>5500,
-            MarketFish.KingCrab=>1250, MarketFish.Shrimp=>3750, // A scoop of shrimp. The same as a herring until prices are balanced.
-            MarketFish.Squid=>3750, // Ten squid. The same again.
-            MarketFish.Pollock=>2500, // The same as a mackerel, because the rod boxes count and grade both alike.
-            MarketFish.Salmon=>3750, // The same as a herring until prices are balanced.
-            MarketFish.JonahCrab=>1250, // The same as a king crab until prices are balanced.
-            MarketFish.Tuna=>60000, // One fish for a day's work until prices are balanced. A real one brings thousands.
-            MarketFish.Skipjack=>3750, // The same as a herring until prices are balanced.
-            MarketFish.Scallop=>3750, // The same again.
-            _=>throw new InvalidDataException("Unpriced species") };
         readonly Dictionary<(long,int),CargoItem> items=new Dictionary<(long,int),CargoItem>();
         public int Trip {get;}
         public int Capacity {get;}
@@ -108,16 +96,17 @@ namespace Minnow
         public int LoadGrams {get;private set;}
         public int Aboard {get;private set;}
         public IEnumerable<CargoItem> Items=>items.Values;
-        public CommercialHold(int trip,int capacity)
+        public readonly byte List; // What its fish sell by, see Prices.
+        public CommercialHold(int trip,int capacity,byte list=Prices.Now)
         {
             if(trip<1 || capacity!=6 && capacity!=20 && capacity!=Racks)throw new ArgumentOutOfRangeException();
-            Trip=trip;Capacity=capacity;
+            Trip=trip;Capacity=capacity;List=list;
         }
         // Validate a whole scoop before changing either the hold or the batch revision.
         public bool Transfer(int trip,int revision,int tick,int rodSlots,params CargoItem[] changes)
         {
             if(trip!=Trip || revision!=Revision || tick<Clock || tick>Harbor.DayTicks || rodSlots<0 || rodSlots>6 ||
-                changes==null || changes.Length==0 || changes.Length>512)return false;
+                changes==null || changes.Length==0 || changes.Length>Most)return false;
             var next=new Dictionary<(long,int),CargoItem>(items);
             var seen=new HashSet<(long,int)>();
             foreach(var p in changes)
@@ -127,7 +116,7 @@ namespace Minnow
                 if(items.TryGetValue(key,out var old) && !p.Follows(old))return false;
                 next[key]=p;
             }
-            if(next.Count>512)return false;
+            if(next.Count>Most)return false;
             var samples=new HashSet<(int,int)>();
             var bins=new Dictionary<int,(MarketFish kind,int count)>();
             var wells=new Dictionary<int,long>(); // Basket in each live well.
@@ -182,7 +171,7 @@ namespace Minnow
             }
             return Items.Where(p=>p.Place==Custody.Box || p.Place==Custody.Tub || Live(p.Kind))
                 .GroupBy(p=>p.Slot).OrderBy(g=>g.Key).Select(g=>new CargoBatch{Slot=g.Key,Kind=g.First().Kind,
-                    Count=g.Count(),Cents=g.Sum(p=>p.Cents(tick)),Fresh=g.Sum(p=>p.Fresh),Grams=g.Sum(p=>p.Grams)}).ToArray();
+                    Count=g.Count(),Cents=g.Sum(p=>p.Cents(tick,List)),Fresh=g.Sum(p=>p.Fresh(List)),Grams=g.Sum(p=>p.Grams)}).ToArray();
         }
     }
 }

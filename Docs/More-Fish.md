@@ -18,7 +18,7 @@ Twelve more kinds live in the first six regions. [Noio Bay](Noio-Bay.md) has no 
 The number is how many of 100 rod fish are of that kind, on average, where the water is of its depth. Elsewhere it does not bite. The rest are the mackerel or pollock of the school.
 
 - The first four fish hooked on a trip are always of the school, because the first trip's tips are about them. One that gets away counts, so the first box can still hold another kind.
-- A kind that sells pays what a mackerel does, by [size](Fish-Size.md#what-size-pays) and freshness: $25 for a fresh one of its usual length, and double for a trophy. The label over it shows the dollars. Over a fish nobody buys it shows none. It goes in the ice chest and in the same boxes. The pay sheet calls all of them "fish", because the books count fish and not kinds.
+- A line of any kind that sells pays what a line of mackerel does, by [size](Fish-Size.md#what-size-pays) and freshness: $16 for a fresh one of the usual length, and double for a trophy. [How many fish](Prices.md#what-the-dock-pays) that is depends on the kind. The label over it shows the dollars. Over a fish nobody buys it shows none. It goes in the ice chest and in the same boxes. The pay sheet calls all of them "fish", because the books count fish and not kinds.
 - The ice chest refuses a fish nobody buys, also when it is thrown in. With one in your hands the prompt says **R  Throw it back**, anywhere on deck. It flies over the nearer side. Inside the wheelhouse it lands on the floor. It does not count under "Got away" on the pay sheet. The hired deckhand throws them back too, and walks out of the wheelhouse first. Such a fish takes no place in the tub or in a box, and it is not counted as left on deck.
 - Haddock, redfish, wolffish, black rockfish, kelp greenling, lingcod, Irish lord and the two sculpins dive on the hook, so the rod has to be pumped as for a [pollock](Fish-Places.md#pollock-on-the-rods). Striped bass, Arctic char and Atka mackerel run across, as mackerel do. In Alaska every rod fish dives, as before.
 - Contracts, nets, the longline and the gillnet do not know these kinds. No fishing ground is new.
@@ -92,7 +92,7 @@ The host draws the kind at the strike, from the region, the trip's seed, the fis
 | `Lose` | DeckCatch.cs | | A fish is back in the sea. Counts it as lost only if it sells |
 | `sells` in `Surfaces` | FishFlight.cs | true | False makes the ice chest's opening solid for this fish |
 | `FishMark.Length` | FishMark.cs | 25 to 55 cm | Usual lengths of the new kinds |
-| `price`, `worth` in `FishMark.Label` | FishMark.cs | 2500 | Cents for a fresh one of the usual size, and the dollars at the end of the label, empty for a kind nobody buys. `CommercialHold.Price` still refuses the new kinds, so no box can hold one |
+| `price`, `worth` in `FishMark.Label` | FishMark.cs | 1600 | Cents for a fresh piece of the usual size, and the dollars at the end of the label, empty for a kind nobody buys. `Prices.Of` still prices none of them for a box, and the hold refuses the new kinds, so no box can hold one |
 | `Look(kind)`, `Long(look)` | FishView.cs | | Place of a kind in `near` and `light`, and its usual length against a mackerel's |
 | `stray`, `own` | FishView.Feeding.cs | | The kind a school member would be by the same draw, and what it is drawn as. The three leaders at the top are always of the school |
 | `100000+i*Members+j` | FishView.Feeding.cs | | The number that member `j` of the drawn school `i` uses for that draw, far above any number on a rod |

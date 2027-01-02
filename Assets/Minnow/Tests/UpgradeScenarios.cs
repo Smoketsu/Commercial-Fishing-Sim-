@@ -12,6 +12,7 @@ namespace Minnow
         // Every step is bought in order with real money, and the save opens again.
         static void UpgradePurchase()
         {
+            using var old=new OldPrices();
             string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
             try
             {

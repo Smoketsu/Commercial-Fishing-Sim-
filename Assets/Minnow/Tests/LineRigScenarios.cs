@@ -99,6 +99,7 @@ namespace Minnow
         // Buying the small kit, landing cod with it, and reloading the save.
         static void LineKitPurchase()
         {
+            using var old=new OldPrices();
             string folder=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             try

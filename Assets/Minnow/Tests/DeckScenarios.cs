@@ -185,6 +185,7 @@ namespace Minnow
         }
         static void CargoForecast()
         {
+            using var old=new OldPrices();
             var book=new Company{Target=1200};
             book.Days.Add(new Receipt{Boxes=new[]{85000}});
             var t=new Trip();

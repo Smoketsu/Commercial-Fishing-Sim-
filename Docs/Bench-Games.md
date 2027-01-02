@@ -112,7 +112,7 @@ Every number marked "trial" is an assumption, to be changed after people have pl
 | `Gutted(kind)` | HeronShip.cs | The knife goes to it at the second bench: everything but shrimp and scallops |
 | `StepBenches(clock)`, `lot`, `from` | HeronShip.cs | Once a tick after the crew has worked: moves finished boxes on, loads the next ones and fills `Benches`. `lot` is the box at the front of the list `from`, and `on` the place of the box that got ice in this tick |
 | `BenchHand`, `beat`, `holding`, `pouring` | BenchGames.cs | Plays any of the games from what a screen shows. Ticks since it took or let go of something, whether it holds something, and whether the scoop was full and is not empty yet |
-| `layout` = 156 | HeronShip.cs | Version of the deck packet. The three games take 3 bytes while the benches are empty, and with a box on each about 70 more than before |
+| `layout` = 157 | HeronShip.cs | Version of the deck packet. The three games take 3 bytes while the benches are empty, and with a box on each about 70 more than before |
 
 ### On the screen
 

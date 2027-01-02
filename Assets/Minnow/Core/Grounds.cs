@@ -166,7 +166,7 @@ namespace Minnow
             new HerringGround("Hook water",-20,190,32),
             new HerringGround("Middle ground",170,130,32),
             new HerringGround("Drift edge",230,-260,32),
-            // Farther out. From Gannet bank on they come in fours. With the two rod schools there, one trip fills the Blue Heron.
+            // Farther out. From Gannet bank on they come in fours. With the two rod schools there, one trip brings the Blue Heron more than a day near the harbor.
             new HerringGround("North rip",360,470,32),
             new HerringGround("South rip",330,-520,32),
             new HerringGround("Blue reach",560,330,32),

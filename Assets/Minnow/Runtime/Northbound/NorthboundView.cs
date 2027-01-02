@@ -33,7 +33,7 @@ namespace Minnow
         readonly Transform cap;           // Red cap of the button marked DO NOT PRESS. Null in an older scene.
         readonly Transform[] buoys=new Transform[NorthboundShip.PotCount];
         readonly Transform[] baskets=new Transform[NorthboundShip.Baskets];
-        readonly Transform[] bars=new Transform[NorthboundShip.Baskets]; // Latch across each live well.
+        readonly Transform[] bars=new Transform[NorthboundShip.Baskets]; // Latch across each place in the live wells.
         readonly Transform[] loose=new Transform[10]; // Keepers on the sorting table. Each stands for two.
         readonly Transform[] back=new Transform[CrabTable.Most];  // Crab that must go back. The females carry eggs.
         readonly List<GameObject> crab=new List<GameObject>(); // Every crab on the table and in the baskets, for Dress to replace.
@@ -115,9 +115,14 @@ namespace Minnow
             mesh.SetVertices(points);mesh.SetNormals(normals);mesh.SetUVs(0,new Vector2[points.Count]);mesh.SetIndices(corners,MeshTopology.Quads,0);
             return mesh;
         }
-        // Bottom of a basket in live well i, model metres. The well comes from Stations.json. The model's water is at -1.73,
-        // so the crab are under it and the basket's rim shows.
-        static Vector3 Seat(int i)=>new Vector3(i<2?-2.14f:2.14f,-2,i%2==0?16.91f:18.83f);
+        // Bottom of a basket at place i in the wells, model metres. The middle of a well comes from Stations.json. Inside it is 1.72 by 1.8
+        // metres, so four baskets stand side by side, the two at the aisle first. The model's water is at -1.74, so the crab are under it and the
+        // rims, at -1.72, just show. The grab bars over each well begin at -1.71.
+        static Vector3 Seat(int i)
+        {
+            int well=i%NorthboundShip.Wells,spot=i/NorthboundShip.Wells; // spot: 0 and 1 at the aisle, 2 and 3 outboard. Even ones are aft.
+            return new Vector3((well<2?-1:1)*(spot<2?1.74f:2.54f),-2.04f,(well%2==0?16.91f:18.83f)+(spot%2==0?-.42f:.42f));
+        }
 
         // prefab: the ship saved by NorthboundWalkBuilder. paint: a plain HDRP/Lit material. hull: the moving boat. gear: copies the detailed pot.
         public NorthboundView(GameObject prefab,Material paint,Transform hull,ShipView gear)
@@ -228,11 +233,11 @@ namespace Minnow
                 return one;
             }
             foreach(var b in baskets)
-                for(int n=0;n<9;n++) // Nine crab stand for the whole basket.
+                for(int n=0;n<18;n++) // Eighteen crab in two layers stand for the whole basket.
                 {
-                    var lying=Add(far,b,new Vector3((n%3-1)*.18f,.08f+n%2*.06f,(n/3-1)*.18f),n*97);
+                    var lying=Add(far,b,new Vector3((n%3-1)*.18f,.08f+n%2*.06f+n/9*.1f,(n/3%3-1)*.18f),n*97);
                     if(lying)lying.localScale*=own?1:.6f; // So that they fit. Jonah crab are small enough.
-                    else crab.Add(Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f,(n/3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere).gameObject);
+                    else crab.Add(Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f+n/9*.1f,(n/3%3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere).gameObject);
                 }
             foreach(var keeper in loose)
             {
@@ -329,7 +334,7 @@ namespace Minnow
                 buoys[i].SetPositionAndRotation(new Vector3(at.X,sea.DisplayHeight(at),at.Z),
                     Quaternion.Euler(7*Mathf.Sin(Time.time*1.3f+i),i*70,6*Mathf.Sin(Time.time*1.1f+i*2)));
             }
-            for(int i=0;i<loose.Length;i++)loose[i].gameObject.SetActive(i*2<s.Table);
+            for(int i=0;i<loose.Length;i++)loose[i].gameObject.SetActive(i*NorthboundShip.PerBasket<s.Table*loose.Length);
             Throwbacks(s.Back,seat,hand,world,self,me);
             valve.localRotation=Quaternion.Euler(0,s.Blocked?90:0,0);
             foreach(var bar in bars)bar.gameObject.SetActive(false);
@@ -415,7 +420,7 @@ namespace Minnow
                 p=Blend(from,to,Mathf.Clamp01((Time.unscaledTime-changed)/follow));
             }
             shown=p;
-            table.Show(p);pot.Present(p);
+            table.Show(p);pot.Present(p,!s.Laden);
             // The crane carries the pot only over the rail. Up from the bottom the hauler block does.
             fall.enabled=p.Phase==SetPhase.Landing;
             fall.SetPosition(0,craneTip);fall.SetPosition(1,new Vector3((float)p.HookS,(float)p.HookU,20));

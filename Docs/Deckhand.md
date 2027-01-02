@@ -24,7 +24,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | Blue Heron, shrimp | Tow across the mud, then stop | Fits the shrimp net, shoots, hauls, clears the deck, sorts and stows |
 | Blue Heron, scallops | Tow slowly across the bed, then leave the engine in neutral for 5 seconds to have it hauled. When a boulder holds the dredge, neutral for a second or two frees it and the tow goes on | Fits the dredge, shoots, hauls, clears the deck, shucks and stows |
 | Blue Heron, poles | Stop beside the school and take a [pole](Poles.md) | Nets bait, throws it, runs the spray while you hold a pole, clears the deck and stows |
-| Northbound | Stop on crab ground, move 15 m between pots, come back to the buoys | Sets and lifts the pots, sorts, and carries the baskets to the wells. It hangs no [bait](Bait.md), and waits with the pot while you do |
+| Northbound | Stop on crab ground, move 15 m between pots, come back to the buoys | Sets and lifts the pots, sorts, and carries the baskets to the wells. It lifts a pot once waiting brings no more crab, also where the ground is fished empty, sets none where nothing would be left for it, and then asks for another ground. It hangs no [bait](Bait.md), and waits with the pot while you do |
 
 Leaks and a fouled intake come before any other work, also while the deckhand stands by. They hold on when a squall is about to strike.
 
@@ -49,8 +49,8 @@ A Tin Minnow full of rod fish and the other gear, scripted as in the table furth
 | Rods, 24 mackerel, mean of 12 days | 8.1 min | 6.3 min | 5.4 min |
 | Rods, pollock, mean of 12 days | 15 fish in 18 min | 21 fish in 16 min | 24 fish in 7.4 min |
 | Blue Heron, ring net, 11 boxes, before it took whole schools | 3.7 min | 2.5 min | 1.9 min |
-| Northbound, 80 crab | 9.6 min | 8.6 min | 8.2 min |
-| Squid in 18 min | $450 | $525 | $525 |
+| Northbound, four baskets | 9.6 min | 8.6 min | 8.2 min |
+| Squid in 18 min | $432 | $504 | $504 |
 | A leak on Tin Minnow | 37 s | 31 s | 27 s |
 
 Pollock have to be fought with the rod pointed at them. The other two do not aim, so they break about one line a day (greenhorn) or three (deckhand), and it is worth taking the pollock rods yourself.
@@ -65,21 +65,23 @@ Scripted: the boat is held beside the fish, and the player does nothing but stee
 
 | Gear | Landed | In | Most asked |
 | --- | --- | --- | --- |
-| Rods | $600, 24 fish | 6.3 min | $393 |
-| Ring net, one set | 12 herring, half of six boxes | 1.7 min | $787, two sets |
-| Longline, one line | 4 cod | 5.4 min | $280, two lines |
-| Gillnet, one net of 12 cod | $480 | 5.5 min to haul and ice | $350 |
-| Squid | $525 | 18 min | $525 |
-| Tuna, boat lying still | 1 tuna, $480 | 5.5 min | $525, so land two |
-| Tuna, boat following it | 1 tuna, $600 | 4.5 min | $525 |
-| Blue Heron, ring net | 12 boxes of the first 16 | 3.3 min | $1,050 for mackerel, which is 11 boxes |
-| Blue Heron, shrimp | 9 boxes, $1,350 | 6 min | $1,050 |
-| Blue Heron, scallops | 9 boxes, $1,350 | 11.6 min | $1,050 |
-| Northbound | 80 crab, $1,000 | 8.4 min | $875 |
+| Rods | 24 lines, $384 of the usual size and [more far out](Fish-Size.md#where-the-big-ones-are) | 6.3 min | $437 |
+| Ring net, one set | 12 herring, half of six boxes | 1.7 min | $586, two sets |
+| Longline, one line | 4 cod | 5.4 min | $175, one line |
+| Gillnet, one net of 12 cod | $720 | 5.5 min to haul and ice | $437 |
+| Squid | $504 | 18 min | $612 |
+| Tuna, boat lying still | 1 tuna, $2,080 | 5.5 min | $2,100 |
+| Tuna, boat following it | 1 tuna, $2,600 | 4.5 min | $2,100 |
+| Blue Heron, ring net | 12 boxes of the first 16 | 3.3 min | $3,500 for mackerel, so go to several schools |
+| Blue Heron, shrimp | 9 boxes, $1,800 | 6 min | $1,575 |
+| Blue Heron, scallops | 9 boxes, $1,728 | 11.6 min | $2,450 |
+| Northbound | 6 baskets, $12,480 | 12 min | $8,750 |
+
+A player alone signs as a crew of two, so the quota is never more than 60% of a good day: $416 for squid and $1,666 for scallops, for example.
 
 The longline leaves boxes empty. Rod fish fill them on the same day. They bring money but don't count for a cod or halibut job.
 
-`SoloContract` plays all of contract one: the game's own autopilot sails a boat with real hull forces out and home for three days, and the game is closed at sea once. It sold $1,650 against a quota of $840.
+`SoloContract` plays all of contract one: the game's own autopilot sails a boat with real hull forces out and home for three days, and the game is closed at sea once. It sold $1,221 against a quota of $560, and was done on the second day.
 
 ## Names and values
 

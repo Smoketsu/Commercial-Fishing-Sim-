@@ -53,19 +53,23 @@ namespace Minnow
         public static List<CargoItem[]> Catch(Contract c,CatchPlan plan,int clock,int room,CargoBatch[] aboard=null,int eighths=7)
         {
             aboard??=Array.Empty<CargoBatch>();
-            int goal=plan.Day*Region.Of(c.Region).Share/100*eighths/8*100-aboard.Sum(b=>b.Cents); // Cents still to bring home.
-            int price=CommercialHold.Price(c.Fish);                                      // Cents for one animal.
+            int goal=plan.Day*Region.Of(c.Region).Share/100*eighths/8*100-aboard.Where(b=>!c.Strict || b.Kind==c.Fish).Sum(b=>b.Cents); // Cents still to bring home. Only what the contract counts.
+            int price=Prices.Of(c.Fish,c.List),size=-1;                              // Cents for one piece, and its size number. -1 is the usual one.
             bool crab=CommercialHold.Live(c.Fish);
             int first=crab?CommercialHold.LiveSlot:0,most=crab?CommercialHold.LiveCount:4; // Number of the first place, and animals in each.
             if(crab)room=CommercialHold.LiveSlots;
             int taken=aboard.Count(b=>CommercialHold.Live(b.Kind)==crab);                 // Places that are full already. They fill from the first.
             first+=taken;room-=taken;
             var boxes=new List<CargoItem[]>();
-            for(int left=(goal+price-1)/price;left>0 && boxes.Count<room;left-=most) // left: animals still to stow.
+            if(goal<=0)return boxes;
+            goal+=50*room;                      // Each box is paid in whole dollars, which may cost up to 50 cents.
+            // Where usual fish can't fill the boxes with enough, they are larger, as far out.
+            for(int s=FishMark.Usual+1;s<FishMark.Trophy && CommercialHold.Sized(c.Fish) && price*room*most<goal;s++){size=s;price=FishMark.Worth(Prices.Of(c.Fish,c.List),s,Prices.Power(c.Fish,c.List));}
+            for(int left=(goal+price-1)/price;left>0 && boxes.Count<room;left-=most) // left: pieces still to stow.
             {
                 int slot=first+boxes.Count;
                 boxes.Add(Enumerable.Range(0,Math.Min(most,left)).Select(n=>new CargoItem(1000+slot,n,1000+slot,n,c.Fish,clock,600,
-                    crab?Custody.Well:Custody.Box,slot,crab?-1:clock,supported:c.Fish==MarketFish.Halibut)).ToArray()); // 600: grams each. Halibut are landed in the cradle.
+                    crab?Custody.Well:Custody.Box,slot,crab?-1:clock,supported:c.Fish==MarketFish.Halibut,size:size)).ToArray()); // 600: grams each. Halibut are landed in the cradle.
             }
             return boxes;
         }

@@ -143,7 +143,7 @@ namespace Minnow
             if((self.Mode==Mode.Helm || self.Mode==Mode.Deck) && (!s.Powered || !HarpoonMine && (!TipHidden || s.Scared)))
                 Row(SquidGuide.Step(s,seat-1,latest.Pilot==Me,Harbor.Speed(latest.Hull),latest.Anchored==AnchorState.Holding),
                     s.Scared || !s.Powered?honey:seaGlass,DeckIcon.Fish);
-            if(summary){Row($"Iced  {s.Iced*SquidRig.Ten} squid    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);return;}
+            if(summary){Row($"Iced  {Prices.Count(MarketFish.Squid,s.Iced)} squid    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);return;}
             if(!s.Near)
             {
                 var g=SquidGround.All[SquidGround.Nearest(at)]; // Closest ground.

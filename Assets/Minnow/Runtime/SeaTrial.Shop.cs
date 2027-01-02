@@ -89,7 +89,8 @@ namespace Minnow
                 PaperLook.Fill(new Rect(0,0,pageWide,pageHigh),PaperLook.Card);
                 PaperLook.Say(new Rect(left+80,180,1440,240),Loud(MenuWords.Name(item)),190,PaperLook.Ink,PaperLook.Type.Slab,TextAnchor.MiddleCenter);
             }
-            // What it catches, with the prices.
+            // What it catches, with the prices. Between the days of a contract they are its own, and else those of the next one.
+            byte list=b.Continue?Prices.Now:b.Contract.List;
             var fish=MenuWords.Catches(item);
             // Three fish beside a high price are drawn smaller, so the two boxes never touch.
             float room=1600-2*76-24-30-316-PaperLook.Width(Money(Commercial.Cost(item)),82,PaperLook.Type.Slab); // Left for the fish by the price in Till.
@@ -100,8 +101,8 @@ namespace Minnow
             {
                 float x=box.x+20+i*wide;         // Left edge of this fish.
                 PaintFish(new Rect(x,box.y+14*k,150*k,75*k),fish[i]);
-                PaperLook.Say(new Rect(x+160*k,box.y+12*k,150*k,32*k),fish[i]==MarketFish.Shrimp?"Shrimp scoop":MenuWords.Fish(fish[i]),Mathf.RoundToInt(30*k),paint.Words);
-                PaperLook.Say(new Rect(x+160*k,box.y+44*k,150*k,46*k),Cents(CommercialHold.Price(fish[i])),Mathf.RoundToInt(40*k),paint.Price,PaperLook.Type.Slab);
+                PaperLook.Say(new Rect(x+160*k,box.y+12*k,150*k,32*k),MenuWords.Fish(fish[i]),Mathf.RoundToInt(30*k),paint.Words);
+                PaperLook.Say(new Rect(x+160*k,box.y+44*k,150*k,46*k),Cents(Prices.Of(fish[i],list)/Prices.Pack(fish[i],list)),Mathf.RoundToInt(40*k),paint.Price,PaperLook.Type.Slab);
             }
             Till(b,item,paint);
         }

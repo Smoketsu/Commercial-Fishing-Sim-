@@ -27,7 +27,7 @@ namespace Minnow
             foreach(Installation item in Enum.GetValues(typeof(Installation)))foreach(var fish in MenuWords.Catches(item))
             {
                 Check(Commercial.Permits(fish,owned=>owned==item),$"{item} does not land {fish}");
-                Check(CommercialHold.Price(fish)>0,"no price for "+fish);
+                Check(Prices.Of(fish,Prices.Now)>0,"no price for "+fish);
             }
         }
     }

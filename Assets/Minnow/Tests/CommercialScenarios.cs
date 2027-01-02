@@ -21,7 +21,7 @@ namespace Minnow
                 var rows=LoadBoxes(capacity,kind);
                 Check(!h.Transfer(3,0,0,1,rows) && !h.Transfer(2,0,0,0,rows) && h.Count==0,"atomic capacity");
                 Check(h.Transfer(3,0,0,0,rows) && !h.Transfer(3,1,0,0,rows),"sealed replay");
-                int expected=kind==MarketFish.Herring?15000:kind is MarketFish.Mackerel or MarketFish.Pollock?10000:kind==MarketFish.Cod?16000:22000;
+                int expected=kind==MarketFish.Herring?11200:kind is MarketFish.Mackerel or MarketFish.Pollock?6400:kind==MarketFish.Cod?24000:70000;
                 Check(h.LoadGrams==2000*capacity && h.Batches(63000).All(b=>b.Cents==expected) &&
                     h.Batches(0).Length==capacity,"high value capacity");
             }
@@ -33,15 +33,15 @@ namespace Minnow
                 !test.Transfer(9,1,1,0,new CargoItem(1,0,2,3,MarketFish.Herring,1,130,Custody.Well)) &&
                 !test.Transfer(9,1,1,0,new CargoItem(2,0,3,0,MarketFish.Halibut,0,130,Custody.Table)),"identity and support");
             Check(test.Transfer(9,1,1,0,a.Move(Custody.Well)) && test.Transfer(9,2,2,0,a.Move(Custody.Tub)) &&
-                test.Batches(2)[0].Cents==3750 && test.Batches(12000)[0].Cents==3000,"through tub");
+                test.Batches(2)[0].Cents==2800 && test.Batches(12000)[0].Cents==2240,"through tub");
             Check(test.Transfer(9,3,24000,0,a.Move(Custody.Box,0,24000)) &&
-                test.Batches(63000)[0].Cents==1875 && Harbor.Price(1875,false)==19,"half grade");
+                test.Batches(63000)[0].Cents==1400 && Harbor.Price(1850,false)==19,"half grade");
             var b=new CargoItem(2,0,2,4,MarketFish.Cod,0,500,Custody.Table);
             Check(test.Transfer(9,4,24000,0,b) && test.Transfer(9,5,24000,0,b.Move(Custody.Bait)) &&
                 !test.Transfer(9,6,24000,0,b) && test.LoadGrams==130,"bait terminal");
             var odd=new CommercialHold(1,6);
             Check(!odd.Transfer(1,0,0,0,a.Move(Custody.Box,0,0),b.Move(Custody.Box,0,0)) &&
-                odd.Transfer(1,0,0,0,LoadBoxes(1,MarketFish.Cod,true)) && odd.Batches(0)[0].Cents==20000,"cod value");
+                odd.Transfer(1,0,0,0,LoadBoxes(1,MarketFish.Cod,true)) && odd.Batches(0)[0].Cents==30000,"cod value");
         }
         // A day of rod fishing. boxes: stowed boxes of four. loose: fish left in the open tub.
         // Rod fish in the chest. sort: what they are, see RodFish.Sort: 0 mackerel, 1 pollock.
@@ -60,6 +60,7 @@ namespace Minnow
         }
         static void CommercialTrip()
         {
+            using var prices=new OldPrices();
             string folder=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             try
@@ -84,7 +85,7 @@ namespace Minnow
                     Check(p.Bell(1,g,l,Dock(),state) && !p.Bell(2,g,l,Dock(),state),"sale once");
                 }
                 var rods=RodLoad(6);
-                // The script below needs a three-day job in contracts two and three. Start companies until one is offered both.
+                // The script below needs a three-day job in contracts two and three that its sales can fill. Start companies until one is offered both.
                 int job2=-1,job3=-1; // Places of those jobs on the desk.
                 bool Owns2(Installation x)=>x==Installation.Net;
                 bool Owns3(Installation x)=>x!=Installation.LineKit && x!=Installation.Northbound;
@@ -102,8 +103,8 @@ namespace Minnow
                     }
                     Check(p.Book.Trade!=null && p.Book.Continue && p.Book.Cash==2000,"an ordinary company goes on");
                     var id=p.Book.Trade.Id;
-                    job2=Array.FindIndex(Contracts.Desk(id,2,2,2000,x=>false,new[]{Buy(Installation.Net)}),c=>c.Days==3 && c.Target==1120 && Contracts.PlanFor(c,2,1400,Owns2).Ready(Owns2));
-                    job3=Array.FindIndex(Contracts.Desk(id,3,2,4020,Owns2,new[]{Buy(Installation.Heron),Buy(Installation.Rack),Buy(Installation.Icer)}),c=>c.Days==3 && c.Target==1610 && Contracts.PlanFor(c,3,1420,Owns3).Ready(Owns3));
+                    job2=Array.FindIndex(Contracts.Desk(id,2,2,2000,x=>false,new[]{Buy(Installation.Net)}),c=>c.Days==3 && c.Target<=2650 && Contracts.PlanFor(c,2,1400,Owns2).Ready(Owns2));
+                    job3=Array.FindIndex(Contracts.Desk(id,3,2,4020,Owns2,new[]{Buy(Installation.Heron),Buy(Installation.Rack),Buy(Installation.Icer)}),c=>c.Days==3 && c.Target<=2640 && Contracts.PlanFor(c,3,1420,Owns3).Ready(Owns3));
                 }
                 void Resume(){p=new Payday(PortCodec.Load(file),Save,77);Join();AnyFish(p);} // It sells whatever fits the step, so every sale has to count.
                 Resume();
@@ -118,7 +119,7 @@ namespace Minnow
                 Check(p.Retry() && !Net(2,600,true) && p.Book.Cash==1400 && p.Book.Banked==1800,"single debit");
                 Check(!rival.PurchaseFit(2,rev,gen,Installation.Net,600,x=>true) && rival.Frozen,"concurrent write");
                 Resume();
-                Check(p.Book.Trade.Orders.Count==1 && !p.Depart(2,p.Book.Revision,3) && !p.Depart(2,p.Book.Revision,-1) && p.Depart(2,p.Book.Revision,job2) && p.Book.Target==1120 &&
+                Check(p.Book.Trade.Orders.Count==1 && !p.Depart(2,p.Book.Revision,3) && !p.Depart(2,p.Book.Revision,-1) && p.Depart(2,p.Book.Revision,job2) && p.Book.Contract.Days==3 &&
                     p.Book.Trade.History.Count==3 && p.Book.Last.Opening==1400 && p.Book.Banked==0,"rollover");
                 int old=p.Book.Generation;
                 var f=default(Fishery);
@@ -161,7 +162,7 @@ namespace Minnow
                     Resume();
                 }
                 Check(p.Book.Cash==before-2600 && p.Book.Banked==2650 && p.Book.Trade.Orders.Count==4,"order chain");
-                Check(p.Depart(2,p.Book.Revision,job3) && p.Book.Target==1610,"Q3");AnyFish(p);
+                Check(p.Depart(2,p.Book.Revision,job3) && p.Book.Contract.Days==3,"Q3");AnyFish(p);
                 f=default;
                 var mixed=LoadBoxes(11,MarketFish.Halibut).Concat(new[]{
                     new CargoItem(77,0,7,7,MarketFish.Cod,0,900,Custody.Tub)}).ToArray();

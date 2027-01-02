@@ -55,11 +55,11 @@ namespace Minnow
             Check(p.Join(OldHost,"Skipper",1)==0 && p.Join(OldMate,"Mate",2)==1,"crew back");
             return p;
         }
-        // Turns the signed job into one from before only its own fish counted, for tests about money and days that always sell mackerel. What a job counts: ContractFish.
+        // Turns the signed job into one from before only its own fish counted, for tests about money and days that always sell mackerel, and keeps its quota to what those rods bring. What a job counts: ContractFish.
         static void AnyFish(Payday p)
         {
             var c=p.Book.signed;
-            if(c.Strict)p.Book.signed=new Contract(c.Region,c.Fish,c.Days,c.Target,c.Weather,c.Threat,false);
+            if(c.Strict)p.Book.signed=new Contract(c.Region,c.Fish,c.Days,p.Book.Target=Math.Min(c.Target,300*c.Days),c.Weather,c.Threat,false,c.List);
         }
         // Sails and settles one day with a full chest of mackerel. offer: contract to sign, when one is due.
         static void Work(Payday p,int offer=0)
@@ -82,6 +82,7 @@ namespace Minnow
                 var p=Open(path);var desk=p.Book.Offers();
                 Check(p.Book.Cash==1550 && p.Book.Continue && p.Book.Period==1 && desk.Length==3,"a finished company goes on");
                 Check(before.SequenceEqual(File.ReadAllBytes(path)) && desk.SequenceEqual(Open(path).Book.Offers()),"looking changes nothing");
+                Check(p.Book.Contract.List==Prices.First && desk.All(c=>c.List==Prices.Now),"finished jobs keep the old prices, and the next one has today's");
                 var stale=Open(path); // A second copy of the game with the same company open.
                 int pick=Array.FindLastIndex(desk,p.Book.Equipped),shop=Array.FindIndex(desk,c=>!p.Book.Equipped(c)); // One to sign now, and one that needs gear.
                 Check(shop>0 && !p.Depart(1,p.Book.Revision,shop) && !p.Frozen,"gear comes first");
@@ -112,7 +113,7 @@ namespace Minnow
                 Put(SailingSave);
                 p=Open(path);
                 Check(p.Book.Stage==TripStage.Replay && p.Book.Period==2 && p.Book.Target==1120 && p.Book.Cash==1400 && p.Book.Last.Day==2 &&
-                    p.Book.Trade.Owns(Installation.Net) && p.Book.Contract.Equals(Contract.Classic(1120)),"commercial save");
+                    p.Book.Trade.Owns(Installation.Net) && p.Book.Contract.Equals(Contract.Classic(1120,Prices.First)),"commercial save");
                 Work(p);Work(p);p=Open(path);
                 Check(p.Book.Continue && p.Book.Banked==1800 && p.Book.Trade.History.Count==3,"commercial save goes on");
 
@@ -132,7 +133,7 @@ namespace Minnow
                         if(pass==0){Check(p.Pay(1,p.Book.Revision,new[]{0,0}),"wages "+p.Error);p=Open(path);}
                     }
                     string now=File.ReadAllText(path)[..4];
-                    Check(new[]{"CFYC","CFYD","CFYZ"}.Contains(now) && now!=mark,"an older build refuses "+now);
+                    Check(new[]{"CFYE","CFYF","CFYG"}.Contains(now) && now!=mark,"an older build refuses "+now);
                     // Marks of two test versions that kept only the deckhand or only the sizes. Nobody outside had them, so they are refused, never guessed at.
                     foreach(string odd in new[]{"CFYA","CFY7","CFYV","CFYB","CFY8","CFYW"})
                     {
@@ -173,7 +174,7 @@ namespace Minnow
             byte[] disk=null;int biggest=0;
             var p=new Payday(new Company(),b=>{},4);
             p.Join(OldHost,"Skipper",1);p.Join(OldMate,"Mate",2);
-            var past=new System.Collections.Generic.List<int>(); // Seeds of every day so far.
+            var past=new System.Collections.Generic.List<int>(); // Seeds of every day so far. Each day brings 24 pieces of rod fish at $16.
             for(int period=1;period<=30;period++)
             {
                 var desk=p.Book.Offers();
@@ -191,8 +192,8 @@ namespace Minnow
                     Check(guest.Cash==p.Book.Cash && guest.Period==period && guest.Banked==p.Book.Banked && guest.Contract.Equals(c) &&
                         guest.Offers().SequenceEqual(p.Book.Offers()),"guest agrees");
                 }while(p.Book.Stage==TripStage.Paid);
-                Check(p.Book.Continue && p.Book.Period==period && p.Book.Days.Count==p.Book.Contract.Days && p.Book.Cash==opening+600*p.Book.Days.Count &&
-                    (period==1 || (p.Book.Contract.Region,p.Book.Contract.Fish,p.Book.Contract.Days,p.Book.Contract.Target)==(desk[0].Region,desk[0].Fish,desk[0].Days,desk[0].Target)),"contract "+period);
+                Check(p.Book.Continue && p.Book.Period==period && p.Book.Days.Count==p.Book.Contract.Days && p.Book.Cash==opening+384*p.Book.Days.Count &&
+                    (period==1 || (p.Book.Contract.Region,p.Book.Contract.Fish,p.Book.Contract.Days,p.Book.Contract.Target)==(desk[0].Region,desk[0].Fish,desk[0].Days,Math.Min(desk[0].Target,300*desk[0].Days))),"contract "+period);
             }
             Check(past.Distinct().Count()>past.Count*9/10 && biggest<2000,"days differ, and reports stay small "+biggest);
         }
